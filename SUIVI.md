@@ -53,7 +53,7 @@ Construire la **V3** de LMU Stats Viewer :
 | **Site unique** | **Décidé (2026-10-09)** — supersède « site dédié séparé de la vitrine » (ligne « Base communautaire ») et l'hébergement de la vitrine sur le Docker domestique. **Un seul site, `lmu.cparfait.ovh`, sur le VPS** (même conteneur que l'API) : vitrine à la racine (`/`, `/changelog.html`), classements sur `/classements.html` (`/combo.html`, `/pilote.html` inchangés : liens des apps installées valables). `lmustatsviewer.cparfait.ovh` **redirige en 301** (chemin conservé). **Palette de l'app partout** (orange `#D93B00`, clair par défaut), en-tête / pied de page / langue / thème communs. La vitrine vit désormais dans le dépôt (`community/site`) ; `C:\tmp\__DEV__\lmusv-site` est obsolète. |
 | **Aides de pilotage publiques** | **Décidé (2026-10-08)** — les aides (TC, aide au freinage/direction, boîte auto) sont envoyées au serveur mais **jamais publiées pilote par pilote** (classements, comparaison `combos/compare`, fiche pilote). Elles ne servent qu'aux filtres et agrégats (ex. « Sans aide au freinage »). |
 | **Mémoire des filtres** | **Décidé (2026-09-30)** — filtres, tris, page et vue de chaque page conservés **le temps que l'app tourne** (`usePageState`, en mémoire) ; remis à zéro au redémarrage. Un lien profond (`?track=…`) impose ses filtres. |
-| **Moteurs de voix** | **Décidé (2026-10-15)** — **Piper reste le moteur par défaut et le repli**. La **voix en ligne** (clé de l'utilisateur : OpenAI, ElevenLabs, Cartesia) est un réglage **désactivé par défaut**. Elle n'est **jamais** utilisée pour la sécurité (`critical` : drapeaux, crevaison, box…), le spotter, le coach par virage ni « Répète ». Piper reprend la phrase en cas d'erreur ou au-delà de 3 s. Le relais Rust n'accepte que les hôtes de la liste blanche. « Préparer la voix » ne génère que les phrases fixes que la voix en ligne peut dire, sur clic, après affichage du coût estimé. **Kokoro-82M écarté** pour l'instant (pas d'allemand, 4 à 8 fois plus lent que Piper, 325 Mo) ; détail dans `voice-eval/README.md`. |
+| **Moteurs de voix** | **Décidé (2026-10-15)** — **Piper reste le moteur par défaut et le repli**. La **voix en ligne** (clé de l'utilisateur : OpenAI, ElevenLabs, Cartesia) est un réglage **désactivé par défaut**. **Révisé le 2026-10-16 (demande du mainteneur : « si on active voix IA il faut qu'elle dise tout »)** : information et réponses en direct ; sécurité (`critical`), spotter, coach et « Répète » **seulement depuis le cache** (phrase préparée), jamais en attente du réseau, Piper sinon (`cloudModeFor` : live / cached / off). Réglage « Alertes en voix locale » = ancien comportement (jamais pour l'urgent). Piper reprend la phrase en cas d'erreur ou au-delà de 3 s. Le relais Rust n'accepte que les hôtes de la liste blanche. « Préparer la voix » génère, sur clic et après affichage du coût estimé, les phrases fixes de l'information **et** les phrases urgentes (`CLOUD_PREP_ALERT_KEYS`), sauf « Alertes en voix locale ». **Kokoro-82M écarté** pour l'instant (pas d'allemand, 4 à 8 fois plus lent que Piper, 325 Mo) ; détail dans `voice-eval/README.md`. |
 
 ---
 
@@ -776,6 +776,30 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 ## 8. Journal de bord
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
+
+### 2026-10-16 — Voix IA en ligne : elle dit tout (alertes depuis le cache)
+
+**Demande** : « si on active voix IA il faut qu'elle dise tout » ; « le bouton préparer la voix peut
+servir à ça ? » → oui : une phrase préparée se joue sans délai, donc l'urgent peut passer par la voix
+IA sans jamais attendre le réseau.
+
+- ✅ `cloudVoicePrep.ts` : `cloudModeFor(priorité, cloudOk, alertsLocal)` → `live` (information,
+  réponses), `cached` (critical, spotter, coach, « Répète »), `off` (urgent avec « Alertes en voix
+  locale »). `CLOUD_PREP_ALERT_KEYS` (21 gabarits : drapeaux, box, crevaison, roue, pénalité, dégâts,
+  surchauffes, limiteur, 7 phrases du spotter, 2 conseils fixes du coach de relais) ; `cloudPrepKeys`.
+- ✅ `voice.ts` : mode `cached` = cache mémoire puis cache disque (`cloudCachedAudio` : présence via
+  `tts_cloud_cache_missing`, relecture sans réseau), jamais de requête ; phrase fixe non préparée →
+  Piper + compteur « relais ». `prewarmSpeech` charge aussi en mémoire les phrases déjà préparées
+  (drapeaux, spotter… au début de séance). Utilisable même pendant la pause réseau (`cloudVoiceOn`).
+- ✅ Réglage « Alertes en voix locale » (`voice_cloud.alertsLocal`, défaut non) dans le bloc Voix IA ;
+  textes sécurité / préparation selon le réglage. i18n 5 langues ; changelog 1.0.10 (2 entrées voix IA
+  corrigées, version pas encore sortie).
+- ⏳ Limite : les conseils du coach par virage et les alertes à chiffre (« carburant pour 3 tours »)
+  ne sont pas préparables → Piper. Aucun changement côté Rust.
+- ✅ Tests : npm 692 (dont mode par priorité, couverture des gabarits urgents relue dans
+  `useRaceEngineer.ts`, 5 langues), tsc, eslint. Branche `feat/cloud-voice-all`.
+- 📋 **Prochaine étape** : en jeu avec une clé, « Préparer la voix » puis vérifier qu'un drapeau
+  jaune et « voiture à gauche » sortent en voix IA sans retard, puis couper le réseau (cache encore lu).
 
 ### 2026-10-16 — Intro de lancement : seulement le plan du titre
 

@@ -830,7 +830,21 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
-### 2026-11-05 — CI Rust : dossier Piper manquant (non commité)
+### 2026-11-05 — Décisions du mainteneur appliquées (« ok sur tout », non commité)
+
+- ✅ **Alt+C** : comportement gardé (raccourcis non réservés sans annonces, après relance).
+- ✅ **Base abîmée** : `copy_identity` (`db.rs`) reprend en lecture seule, tout ou rien, identifiant, tag, jeton, puis mode anonyme, Steam et avatar. **Pas `community_enabled`** : le partage reste à réactiver. Notes du coach non reprises. L'accueil dit si l'identité a été retrouvée.
+- ✅ **Tables de crans** : `learnableEntries` et `learnSelf` : seuls les fichiers du jeu apprennent. Les couples faux déjà en table ne sont pas effacés ; un fichier du jeu les écrase au cas par cas.
+- ✅ **Logos** : repris de `@lobehub/icons-static-svg` 1.102.0 (MIT d'après son `package.json`), avec Groq, NVIDIA, Hugging Face, Cohere et Kilo en plus ; README dans `src/assets/provider-icons`. OVHcloud et LLM7 absents du paquet : initiale. Exception : `openrouter.svg` vient du dossier Kiro, celui du paquet étant illisible à 18 px (licence non indiquée pour ce fichier). Les logos restent des marques.
+- ⏳ **Non vérifié** : reprise sur un vrai fichier abîmé (une corruption peut toucher `config`, dans ce cas rien n'est repris) et jeton relu après mise de côté ; rendu des nouveaux logos dans l'app.
+- 📋 **Prochaine étape** : commit + push, déployer le site, puis `VALIDATION-EN-JEU.md` § 000.
+
+### 2026-11-05 — CI entièrement verte sur `42b35a4`
+
+- ✅ `checks`, `community` et `rust` (compilation et tests compris) passent, pour la première fois depuis le 2026-10-16. `release.yml` n'a pas été rejoué : son étape sherpa-onnx utilise le même script, à vérifier à la publication de la 1.0.10.
+- 📋 **Prochaine étape** : déployer le site, puis `VALIDATION-EN-JEU.md` § 000.
+
+### 2026-11-05 — CI Rust : dossier Piper manquant (commité `42b35a4`)
 
 - ✅ **`326daf9` : sherpa-onnx réglé**, l'étape passe en 5 s avec 7z (`tar -xjf` était bien en cause).
 - ✅ **Échec suivant, dans le journal** : `resource path resources\tts\piper doesn't exist` à la compilation. `tauri.conf.json` déclare ce dossier, que le job de tests ne télécharge pas. Ajout d'un dossier temporaire dans `ci.yml`, sans téléchargement.

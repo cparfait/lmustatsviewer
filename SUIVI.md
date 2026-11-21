@@ -974,7 +974,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ **Essai du mainteneur (13 h 08)** : accueil entendu, et journal cohérent (`accueil préparé`, séance 1, puis `accueil transmis`). Un seul essai : laquelle des corrections a joué reste inconnu.
 - 📋 **Prochaine étape** : si l'accueil manque encore, lire `logs/app.log`.
 
-### 2026-11-07 : fin de bêta, aucun nouveau pack (aucun code modifié)
+### 2026-11-07 — ielle : fin de bêta, aucun nouveau pack (aucun code modifié)
 
 - ✅ **Rien de nouveau à analyser** : pack actif toujours `pack_316` (0.9.29), `pack_300` → `pack_316` déjà vu le 05/11. App non lancée par
   nous, écran de fin de bêta non contourné. Lancée le 07/11 à 00:41 : `beta_coupee.flag`, accès réservé aux Pionniers jusqu'à la V1.
@@ -1022,12 +1022,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⚠️ À vérifier à l'oreille : longueur de la phrase, voix en ligne, départ de course toujours annoncé.
 - 📋 **Prochaine étape** : arriver en essais sur un circuit roulé, puis sur un circuit jamais roulé, et écouter l'accueil.
 
-### 2026-11-05 0.9.29 (build 316), passe 300 → 316 avant leur V1, avec REA (aucun code modifié)
+### 2026-11-05 — ielle 0.9.29 (build 316), passe 300 → 316 avant leur V1, avec REA (aucun code modifié)
 
 dans le code. App non pilotée, aucun appel à leur serveur.
 - ⚠️ **REA** : serveur MCP et skill absents de cette session (`~/.claude.json`, `~/.claude/skills`) ; CLI 6.5.0 lancée depuis le
   cache npx, sans toucher à la configuration. `analyze-javascript-application` sur `studio\web` : 33 JS, 0 erreur, aucun
   point d'accès ni stockage nouveau repéré ; scripts en ligne non couverts. Le Python est lu comme donnée.
+  `<app>Capture.exe` a changé, non analysé. Après l'analyse, REA réinstallé à la demande du mainteneur
   (`npx -y rea-agents@6.5.0 setup --client claude_code --yes`, serveur `rea` et skill présents) : actif à la prochaine session.
 - ✅ **V1** : offres STARTER / SPRINT / PERFORMANCE (prix servis par le site, absents du pack), portes en ombre activables par
   drapeau serveur sans nouveau pack, fonctions payantes floutées, carte pilote et parrainage, refus de paiement signalé. Le code
@@ -1196,9 +1197,9 @@ Tout est désactivable (radio_extras / config), l'ancien comportement reste acce
 - 📋 **Prochaine étape** : essai en jeu (course multiclasse : préavis prédit ; essais : repères ; sauvegarde LMU
   en course pour T2), puis commit.
 
-### 2026-10-31 0.9.15 (build 300), passe 290 → 300 avec REA (aucun code modifié)
+### 2026-10-31 — ielle 0.9.15 (build 300), passe 290 → 300 avec REA (aucun code modifié)
 
-`%LOCALAPPDATA%\SLM Engineer\maj\pack_300` (0.9.15, 31/10) comparé à `pack_290` (0.9.7.1). REA
+`%LOCALAPPDATA%\<dossier de l'app>\maj\pack_300` (0.9.15, 31/10) comparé à `pack_290` (0.9.7.1). REA
 `analyze_javascript_application` sur `studio\web` des deux packs (27 → 31 JS, 0 erreur ; scripts en ligne des `.html`
 - ✅ **Changement de fond — « PC léger » (27-28/10)** : ~100 modules du cerveau (arbitre de conversation, stratégie,
   arrêts, rivaux, construction de setup `chassis`, coaching, fantôme, mémoire du pilote, débrief…) **ne sont plus
@@ -1312,10 +1313,11 @@ absolument ça, c'était mon objectif de base. »
 - 📋 **Prochaine étape** : rouler 5-6 tours avec un setup sauvé, changer de setup au garage, rouler
   encore, puis vérifier bandeau Live, détail de session et fiche (§7 « Setup chargé reconnu en piste »).
 
-### 2026-10-22 0.9.7.1 (build 290) : gestion des setups, avec REA (aucun code modifié)
+### 2026-10-22 — ielle 0.9.7.1 (build 290) : gestion des setups, avec REA (aucun code modifié)
 
 tours les `.svm`, et comparer avec la V3. Rapport complet hors dépôt :
 dans le code.
+- ✅ Version : socle 0.9.5 (`C:\Program Files\<app>`), pack OTA actif **0.9.7.1 / build 290**. REA
   (`analyze_javascript_application` + `trace_application_feature` sur `studio\web`) + lecture du Python du pack
   comme données ; cible jamais lancée. Côté setups, peu de changements depuis le build 287.
 - ✅ Constats clés : setup chargé connu par `/rest/garage/summary` (`activeSetup`, `unsavedChanges`) ; le jeu sauve
@@ -2255,11 +2257,12 @@ la page setup qui est mal faite », puis « consigne tout dans un fichier pour r
   G1–G4, tests, vérification à l'écran, changelog.
 - 📋 **Prochaine étape** : suivre **`REPRISE-ATELIER-SETUP.md`** (racine), section 4, dans l'ordre.
 
-### 2026-10-20 0.9.5 (build 287), passe complète 283 → 287 avec REA (aucun code modifié)
+### 2026-10-20 — ielle 0.9.5 (build 287), passe complète 283 → 287 avec REA (aucun code modifié)
 
 **Demande** : « relance l'analyse, il y a eu une mise à jour », puis « regarde aussi tous les ajouts à faire
 au niveau de l'app générale » et « utilise REA pour tout analyser ». Constat : la mise à jour annoncée
 (notes de version 0.9.5 envoyées par l'utilisateur) **est** le build 287 déjà sur le disque ; aucun pack
+plus récent. Le Studio retélécharge son socle (`_download\<app>-Setup-0.9.5.exe`, 648 Mo).
 Comparaison statique `pack_283` → `pack_287` : 16 fichiers `.py` nouveaux, ~70 modifiés. Idées seulement,
 
 - ✅ **REA** : `analyze_javascript_application` sur `studio/web` (24 JS analysés, 343 k nœuds, 0 erreur ;
@@ -2339,10 +2342,10 @@ Comparaison statique `pack_283` → `pack_287` : 16 fichiers `.py` nouveaux, ~70
 - 📋 **Prochaine étape** : arbitrage du mainteneur. Recommandation : **S1 + S6** (même moteur : audit puis
   bilan au box), puis **S7** (données déjà en base) et **S9** (faible, évite des conseils inapplicables).
 
-### 2026-10-20 0.9.5 (build 287) : setups complets proposés par l'ingénieur (aucun code modifié)
+### 2026-10-20 — ielle 0.9.5 (build 287) : setups complets proposés par l'ingénieur (aucun code modifié)
 
 **Demande** : « regarde ce que l'on peut proposer pour l'amélioration des setups ; j'aimerais que l'IA
-Lecture statique du pack actif `%LOCALAPPDATA%\SLM Engineer\maj\pack_287` (sources `.py` en clair,
+Lecture statique du pack actif `%LOCALAPPDATA%\<dossier de l'app>\maj\pack_287` (sources `.py` en clair,
 lues comme données, cible jamais exécutée). REA n'apporte rien de direct à cette passe : l'inventaire
 de l'exe PyInstaller (passes précédentes, `%TEMP%\rea_tm\pyz_top.txt`) confirme que le code de
 
@@ -2518,13 +2521,14 @@ seul un `</think>` final la délimite. Budget court (300 + 1024) épuisé avant 
 - 📋 **Prochaine étape** : l'utilisateur relance « Tester l'IA » avec Qwen 3.5 ; si un modèle à
   raisonnement obligatoire fuit encore, envisager un budget plus large pour ce test.
 
-### 2026-10-19, 6ᵉ passe REA : comment sont faites les parties graphiques (aucun code modifié)
+### 2026-10-19 — ielle, 6ᵉ passe REA : comment sont faites les parties graphiques (aucun code modifié)
 
 Lecture statique seulement (build du 2026-09-22, cible jamais lancée). Outillage hors dépôt
 dans `C:\tmp\tm_rea` (scripts maison de lecture du PYZ et du bundle .NET). Idées seulement.
 
 - ✅ **Méthode** : REA `analyze_javascript_application` sur `_internal/studio/web` (8 JS, 3 HTML ;
   le JS en ligne d'`index.html` n'est pas couvert par REA → lu directement) ; chaînes des
+  modules Python extraites du `PYZ` ; `<app>Capture.dll` sortie du bundle .NET puis REA
   `inspect_managed_artifact` + `inspect_managed_members` (59 types, 314 chaînes).
 - ✅ **Six technos de rendu distinctes** :
   1. **Studio = pywebview + WebView2** (`app_web`) : fenêtre `frameless` + `easy_drag`,
@@ -2547,6 +2551,7 @@ dans `C:\tmp\tm_rea` (scripts maison de lecture du PYZ et du bundle .NET). Idée
      `customskin.tga` = couleur ; `customskin_region.tga` classé en 5 zones → cartes de
      metalness/roughness, 6 vues, export PNG ; ne prétend pas reproduire le shader du jeu.
   6. **Images et vidéos** : PIL pour la fiche « carrière » partageable et les calques des clips
+     (`moments_rendu`) ; `<app>Capture.exe` (.NET 8) = **Windows.Graphics.Capture** sur la
      fenêtre du jeu (D3D11, bordure jaune retirée), anneau de segments MP4 (défauts lus :
      `--gardees 60`, `--secondes 20`, 1920×1080 à 20 000 kbit/s), son du jeu seul (loopback WASAPI par processus),
      montage 16:9 + 9:16 recadré, calque PNG + logo, vignette JPG ; pause si la VRAM manque
@@ -3013,7 +3018,7 @@ la session de la fenêtre des nouveautés modifie en même temps les mêmes fich
 - 📋 **Prochaine étape** : à chaque version publiée, écrire `headline` / `intro` et marquer
   2-4 items `featured` : c'est ce qui fait la fenêtre. Relire le titre proposé pour 1.0.10.
 
-### 2026-10-18 0.9.2 (build 283) : ce qui change pour l'IA, les phrases et le débrief (aucun code modifié)
+### 2026-10-18 — ielle 0.9.2 (build 283) : ce qui change pour l'IA, les phrases et le débrief (aucun code modifié)
 
 `pack_278` → `pack_283` (158 fichiers modifiés, 32 nouveaux), cible jamais exécutée. Ne liste
 que le nouveau par rapport à l'entrée de la 5ᵉ passe ci-dessous. Idées seulement.
@@ -3086,7 +3091,7 @@ que le nouveau par rapport à l'entrée de la 5ᵉ passe ci-dessous. Idées seul
 - 📋 **Prochaine étape** : arbitrage de l'utilisateur. Recommandation inchangée : ㉟ + ㊱ + ㊲
   (avec ㊻ dans le même lot, même fichier), puis ㊷ avec ㊾.
 
-### 2026-10-18, 5ᵉ passe REA : prompts IA, phrases toutes faites, débrief algorithmique (aucun code modifié)
+### 2026-10-18 — ielle, 5ᵉ passe REA : prompts IA, phrases toutes faites, débrief algorithmique (aucun code modifié)
 
 phrases déjà faites », puis « creuse le débrief restant purement algorithmique ». Lecture
 statique du pack OTA actif `pack_278` (v0.8.27, sources `.py` en clair) ; cible jamais
@@ -4697,9 +4702,9 @@ séance confirmée, garage compris.
   dans les journaux du jeu), départ du box (reprise < 2 s, tracé lu), pause Échap, retour aux menus,
   question de réglage posée au garage (une seule lecture des bornes).
 
-### 2026-10-16, 4ᵉ passe REA : acquisition de la télémétrie (aucun code modifié)
+### 2026-10-16 — ielle, 4ᵉ passe REA : acquisition de la télémétrie (aucun code modifié)
 
-pack OTA actif (`%LOCALAPPDATA%\SLM Engineer\maj\pack_278`, v0.8.27 build 278, `.py` en clair) :
+pack OTA actif (`%LOCALAPPDATA%\<dossier de l'app>\maj\pack_278`, v0.8.27 build 278, `.py` en clair) :
 `commun/sources/*`, `lmu_data.py`, `lmu_rest.py`, `lecture_course.py`, `telemetrie_lmu_disque.py`.
 App Python → aucun outil REA natif utile ; cible jamais exécutée. Idées seulement, rien de repris.
 
@@ -4822,7 +4827,7 @@ logo qui monte dans la voiture et grimpe le Raidillon ; finir sur le titre avec 
   l'intégrer comme splash (vidéo dans `public/`, affichage au premier chargement, réglage pour
   la désactiver — cf. règle « ne jamais perdre de fonctionnalité ») + entrée `changelog.ts`.
 
-### 2026-10-15, 3ᵉ passe REA : décompilation + domaines hors voix (aucun code modifié)
+### 2026-10-15 — ielle, 3ᵉ passe REA : décompilation + domaines hors voix (aucun code modifié)
 
 décompile, dis ce qui pourrait être intégré ». Complète les passes du 24/09 et du jour (voix,
 coaching audio) : ne couvre que **stratégie, pneus, météo, stands, setups, données LMU, carrière,
@@ -4830,9 +4835,11 @@ coaching audio) : ne couvre que **stratégie, pneus, météo, stands, setups, do
 
 - ✅ **Méthode / décompilation** (outillage dans `%TEMP%\rea_tm`, hors dépôt, cible jamais
   exécutée) :
+  - `<app>.exe` : PyInstaller (CPython 3.12, entrée `slm`) ; REA `inspect_pe_resources` =
     icônes + manifeste, aucune version. CArchive + `PYZ` extraits par script maison (3 574 modules).
   - Le pack OTA actif fournit les `.py` en clair ; **13 modules n'existent que compilés** dans
     l'exe → désassemblés avec CPython 3.12 (`marshal` + `dis`).
+  - `<app>Capture.exe` / `<app>Updater.exe` : **.NET 8 single-file** (pas PyInstaller) ;
     manifeste du bundle analysé, DLL extraites, puis REA `inspect_managed_artifact/members`.
   - Mise à jour lancée par l'utilisateur pendant l'étude : **0.8.26 (build 277) → 0.8.27
     (278)**, pack 277 copié avant, diff réel (fins de ligne ignorées) : 88 fichiers modifiés,
@@ -5301,7 +5308,7 @@ code (vérifié par `git grep`). Chaque comportement nouveau a son réglage pour
   spotter activé ; noter tout faux « voiture à gauche/droite » et toute phrase entamée
   dans un freinage.
 
-### 2026-10-15, 2ᵉ passe avec l'outil REA (aucun code modifié)
+### 2026-10-15 — ielle, 2ᵉ passe avec l'outil REA (aucun code modifié)
 
 **Demande** : installer `rea-agents` (outil de rétro-ingénierie, MCP + skill Claude Code)
 Complète l'entrée du 2026-09-24, ne liste que **le nouveau**. Code propriétaire : idées
@@ -5311,6 +5318,7 @@ seulement, aucune ligne reprise.
   (serveur MCP `rea` dans `~/.claude.json`, sauvegarde `.claude.json.rea.backup`, skill
   `~/.claude/skills/reverse-engineer-anything`). Aucun moteur natif (Ghidra/IDA) configuré :
   inutile ici, l'app est du Python.
+- ✅ **Méthode** : app = PyInstaller Python 3.12 (`<app>.exe` + `_internal/`), donc ni
   Electron ni binaire natif → REA n'apporte rien de direct. Lecture **statique** de la
   table des modules du `PYZ.pyz` (script maison en lecture seule, ~3 570 modules) + chaînes
   de quelques modules + ressources livrées en clair + site. Le serveur local
@@ -5327,6 +5335,7 @@ seulement, aucune ligne reprise.
     commerciale ».
   - **Moments** : clips vidéo automatiques des temps forts (départ réussi, places gagnées,
     dépassement, coude-à-coude, three-wide, contact) via un exécutable de capture séparé
+    (`<app>Capture.exe`), rendu 1080p/2K et **9:16** (réseaux sociaux).
   - **Réglage auto du menu des stands** : codé pour l'**énergie** (`pit_controle`, boucle
     fermée Incrément/Décrément + relecture, abandon si `mHWControlInputEnabled = False`,
     « le pilote garde la main »).
@@ -5354,7 +5363,7 @@ seulement, aucune ligne reprise.
   faible, renforce la fiabilité du Coach IA, 100 % hors ligne).
 
 **Complément (même jour) — le coaching audio, comparé au nôtre.** Le pack OTA actif
-(`%LOCALAPPDATA%\SLM Engineer\maj\pack_277`, v0.8.26) contient les **sources `.py`
+(`%LOCALAPPDATA%\<dossier de l'app>\maj\pack_277`, v0.8.26) contient les **sources `.py`
 lisibles** (489 fichiers). Lecture par 3 agents en parallèle : sortie audio (`voix.py`,
 `radio_base.py`, `humanisation.py`…), décision de parole (`cerveau/parole.py`,
 `arbitre_proactif.py`, `concentration.py`, `accuses.py`), coaching de pilotage
@@ -6622,7 +6631,7 @@ guides RaceControl donnent des repères propres au jeu), ou attendre la base com
 Vérifier aussi les **panneaux** des 4 fiches conservées : l'audit relève des écarts (Spa La
 Source 125 m vs ~50 m en GT3, Monza Roggia 125 m vs 50 m, Mulsanne 200 m vs 75-100 m) — le
 
-### 2026-09-25 — Coach live : lots 1-2-3 « ingénieur de course »)
+### 2026-09-25 — Coach live : lots 1-2-3 « ingénieur de course »
 
 Demande : « fais les 3 lots » + « il ne faut pas perdre de fonctionnalité ».
 **réécrits** en TS ; aucune ligne de leur Python copiée.
@@ -6706,13 +6715,13 @@ nouveau profil **avec les bips radio**, on garde aussi l'ancien, et on le renomm
   textes UI, changelog) — vérifié par `git grep` (hors `SUIVI.md`, doc de veille).
 - ✅ `tsc -b` OK, lint 0, 265 tests, build OK.
 
-### 2026-09-24 (aucun code modifié)
+### 2026-09-24 — ielle (aucun code modifié)
 
 
 - ✅ **Sources** : site (landing + FAQ), app lancée (écran d'accueil derrière le
   tutoriel), et surtout les fichiers d'UI (`_internal/studio/web/index.html`,
   `regie.html`, `ecurie.js`) + les noms/docstrings des modules du pack OTA
-  (`%LOCALAPPDATA%\SLM Engineer\maj\pack_231\commun\`). Code propriétaire :
+  (`%LOCALAPPDATA%\<dossier de l'app>\maj\pack_231\commun\`). Code propriétaire :
   on ne reprend **que des idées**, aucune ligne.
   ingénieur radio en push-to-talk (STT local Parakeet/faster-whisper, voix Piper,
   LLM), LMU + iRacing (ACC en validation). Deux écrans : **Studio** (accueil,

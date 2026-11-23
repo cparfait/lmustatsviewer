@@ -396,8 +396,20 @@ export interface OverlaySituation {
   inPits: boolean;
   /** Type de séance ; null hors session (rien n'est filtré). */
   session: OverlaySessionKind | null;
-  /** Pas en piste : jeu fermé, menus (séance quittée), jeu en pause, aucune voiture joueur. */
+  /** Hors jeu : jeu fermé, menus (séance quittée), jeu en pause, aucune voiture joueur. */
   offTrack: boolean;
+  /** Voiture du joueur dans son box de garage (`mInGarageStall`). */
+  inGarage: boolean;
+}
+
+/** Réglages globaux du masquage automatique (« Masquer hors piste »). */
+export interface OverlayAutoHide {
+  /** Masque tout hors jeu (jeu fermé, pause, menus). */
+  enabled: boolean;
+  /** Masque aussi quand la voiture est dans son box au garage. */
+  garage: boolean;
+  /** Masque aussi dans la voie des stands (entrée, arrêt, sortie). */
+  pitLane: boolean;
 }
 
 /**
@@ -407,6 +419,7 @@ export interface OverlaySituation {
 export function overlaySituation(data: {
   connected?: boolean;
   paused?: boolean;
+  player_in_garage_stall?: boolean;
   session: { session: number } | null;
   player: { pit_state: number } | null;
   standings: Array<{ is_player: boolean; in_pits: boolean }>;
@@ -414,21 +427,30 @@ export function overlaySituation(data: {
   const me = data.standings.find((s) => s.is_player);
   const inPits = (me?.in_pits ?? false) || (data.player?.pit_state ?? 0) >= 2;
   const offTrack = data.connected === false || !!data.paused || !data.session || !me;
-  return { inPits, session: data.session ? overlaySessionKind(data.session.session) : null, offTrack };
+  return {
+    inPits,
+    session: data.session ? overlaySessionKind(data.session.session) : null,
+    offTrack,
+    inGarage: !!data.player_in_garage_stall,
+  };
 }
 
 /**
  * L'overlay doit-il être masqué dans cette situation ? (réglages absents = toujours affiché)
- * `autoHide` (réglage global) masque tout hors piste : jeu fermé, menus du jeu,
- * pause, garage ou stands — y compris par-dessus les pages de l'app quand on ne
- * roule pas. Comme le masquage automatique de TinyPedal.
+ * `auto` (réglage global « Masquer hors piste ») masque tout hors jeu (jeu fermé,
+ * menus, pause) — y compris par-dessus les pages de l'app — et, au choix, au box
+ * du garage et dans la voie des stands. Comme le masquage automatique de TinyPedal.
  */
 export function overlayHidden(
   v: OverlayVisibility | undefined,
   sit: OverlaySituation,
-  autoHide = false,
+  auto?: OverlayAutoHide,
 ): boolean {
-  if (autoHide && (sit.offTrack || sit.inPits)) return true;
+  if (auto?.enabled) {
+    if (sit.offTrack) return true;
+    if (auto.garage && sit.inGarage) return true;
+    if (auto.pitLane && sit.inPits) return true;
+  }
   if (!v) return false;
   if (v.hideInPits && sit.inPits) return true;
   if (sit.session && v.sessions?.[sit.session] === false) return true;

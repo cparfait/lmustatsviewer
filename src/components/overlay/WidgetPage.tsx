@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { Check, Copy, ExternalLink, Flag, Glasses, MonitorPlay } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { useOverlaysStore, type OverlaysConfig } from "@/stores/overlays";
+import { useOverlaysStore, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
 import { OVERLAY_BY_ID, OVERLAY_DEFS, overlayHidden, overlaySituation, type OverlayId } from "@/lib/overlays";
 import { widgetLink } from "@/lib/widgetLink";
 import { OPENKNEEBOARD_URL } from "@/lib/widgetServer";
@@ -137,7 +137,7 @@ export function WidgetPage({ id }: { id: string }) {
   const Widget = WIDGETS[def.id];
   const live = data ?? EMPTY_LIVE_DATA;
   // Même filtre que la fenêtre overlay (hors piste, stand, type de séance).
-  const hidden = overlayHidden(settings, overlaySituation(live), cfg.autoHide);
+  const hidden = overlayHidden(settings, overlaySituation(live), autoHideOf(cfg));
 
   return (
     <OverlayLookContext.Provider value={cfg.look}>

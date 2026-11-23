@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
-import { useOverlaysStore, OVERLAYS_SRC, type OverlaysConfig } from "@/stores/overlays";
+import { useOverlaysStore, OVERLAYS_SRC, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
 import {
   OVERLAY_DEFS,
   overlayHidden,
@@ -227,7 +227,7 @@ export function OverlayRoot() {
         if (!settings?.enabled) return null;
         // Hors piste (global) / stand / type de séance : masqué en jeu, toujours visible en édition
         // et tant que la page Overlays de l'app est ouverte.
-        if (!editMode && !preview && overlayHidden(settings, situation, cfg.autoHide)) return null;
+        if (!editMode && !preview && overlayHidden(settings, situation, autoHideOf(cfg))) return null;
         const Widget = WIDGETS[def.id];
         return (
           <OverlayFrame

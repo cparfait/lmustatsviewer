@@ -82,44 +82,95 @@ export function Track3D({
     return { points: pts, colors: cols, size: sz, carPoints: pts, proj: { latC, lonC, lonScale, DEG } };
   }, [lat, lon, elevation, throttle, brake, zScale]);
 
-  // Ruban de piste 3D : maillage entre bord gauche et bord droit. L'altitude de
-  // chaque sommet est reprise du point de la trajectoire le plus proche (la piste
-  // est ~plane latéralement → bonne approximation, dévers ignoré).
+  // Ruban de piste 3D : maillage entre bord gauche et bord droit.
+  //
+  // Altitude d'une section (paire gauche/droite) = altitude de la trajectoire au
+  // même endroit du tour. Recherche **guidée par la progression** (fenêtre autour
+  // de l'index attendu) au lieu d'un plus proche voisin sur toute la boucle : sinon
+  // là où deux portions se frôlent (épingle, droites parallèles, pit lane) le bord
+  // prenait l'altitude de l'autre portion → lames et marches. Une seule altitude
+  // par section (dévers ignoré) → plus de ruban vrillé, puis lissage le long du
+  // tour pour gommer le bruit résiduel.
   const roadGeom = useMemo(() => {
     if (!trackSurface || !proj || points.length < 2) return null;
     const { latC, lonC, lonScale, DEG } = proj;
     const m = Math.min(trackSurface.leftLat.length, trackSurface.rightLat.length);
     if (m < 3) return null;
 
-    // Altitude par plus proche voisin (échantillonnage de la trajectoire).
     const rn = points.length;
-    const searchStep = Math.max(1, Math.floor(rn / 1200));
-    const nearestY = (x: number, z: number): number => {
+    const prog = trackSurface.progress;
+    const win = Math.max(20, Math.round(rn * 0.06)); // ±6 % du tour
+    // Au-delà, le point trouvé dans la fenêtre n'est pas la bonne portion
+    // (tour partiel, sortie des stands…) → repli sur une recherche globale.
+    const maxD2 = 40 * 40;
+    // Altitude projetée sur le segment le plus proche (interpolée, pas en
+    // escalier).
+    const yOnSegment = (j: number, x: number, z: number): number => {
+      const a = points[j];
+      const k = j + 1 < rn ? j + 1 : j;
+      const b = points[k];
+      const sx = b[0] - a[0];
+      const sz = b[2] - a[2];
+      const l2 = sx * sx + sz * sz;
+      const t = l2 > 1e-9 ? Math.min(1, Math.max(0, ((x - a[0]) * sx + (z - a[2]) * sz) / l2)) : 0;
+      return a[1] + (b[1] - a[1]) * t;
+    };
+    const nearestIn = (x: number, z: number, lo: number, hi: number) => {
       let bestD = Infinity;
-      let bestY = 0;
-      for (let j = 0; j < rn; j += searchStep) {
+      let bestJ = 0;
+      for (let jj = lo; jj <= hi; jj++) {
+        const j = ((jj % rn) + rn) % rn;
         const dx = points[j][0] - x;
         const dz = points[j][2] - z;
         const d = dx * dx + dz * dz;
         if (d < bestD) {
           bestD = d;
-          bestY = points[j][1];
+          bestJ = j;
         }
       }
-      return bestY;
+      return { d: bestD, j: bestJ };
     };
+    const sectionY = (i: number, x: number, z: number): number => {
+      const p = prog?.[i];
+      let hit =
+        p != null && Number.isFinite(p)
+          ? nearestIn(x, z, Math.round(p * (rn - 1)) - win, Math.round(p * (rn - 1)) + win)
+          : null;
+      if (!hit || hit.d > maxD2) hit = nearestIn(x, z, 0, rn - 1);
+      return yOnSegment(hit.j, x, z);
+    };
+
+    // 1) Projection des bords + altitude brute par section (au milieu L/R).
+    const L: [number, number][] = new Array(m);
+    const R: [number, number][] = new Array(m);
+    const yRaw = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      const lx = (trackSurface.leftLon[i] - lonC) * lonScale * DEG;
+      const lz = -(trackSurface.leftLat[i] - latC) * DEG;
+      const rx = (trackSurface.rightLon[i] - lonC) * lonScale * DEG;
+      const rz = -(trackSurface.rightLat[i] - latC) * DEG;
+      L[i] = [lx, lz];
+      R[i] = [rx, rz];
+      yRaw[i] = sectionY(i, (lx + rx) / 2, (lz + rz) / 2);
+    }
+    // 2) Lissage circulaire (moyenne glissante ±4 sections) le long du tour.
+    const sw = 4;
+    const ys = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      let s = 0;
+      for (let w = -sw; w <= sw; w++) s += yRaw[(((i + w) % m) + m) % m];
+      ys[i] = s / (2 * sw + 1);
+    }
 
     const drop = Math.max(0.5, size * 0.0015); // ruban juste sous la ligne
     const positions = new Float32Array(m * 2 * 3);
     const leftLine: [number, number, number][] = new Array(m);
     const rightLine: [number, number, number][] = new Array(m);
     for (let i = 0; i < m; i++) {
-      const lx = (trackSurface.leftLon[i] - lonC) * lonScale * DEG;
-      const lz = -(trackSurface.leftLat[i] - latC) * DEG;
-      const rx = (trackSurface.rightLon[i] - lonC) * lonScale * DEG;
-      const rz = -(trackSurface.rightLat[i] - latC) * DEG;
-      const ly = nearestY(lx, lz) - drop;
-      const ry = nearestY(rx, rz) - drop;
+      const [lx, lz] = L[i];
+      const [rx, rz] = R[i];
+      const ly = ys[i] - drop;
+      const ry = ly;
       positions[i * 6] = lx;
       positions[i * 6 + 1] = ly;
       positions[i * 6 + 2] = lz;

@@ -64,7 +64,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const isLive = location.pathname.startsWith("/live");
-  const { configLoaded, isConfigured, onboardingSkipped, init } = useAppStore();
+  const { configLoaded, isConfigured, onboardingSkipped, onboardingActive, init } = useAppStore();
   const whatsNewOpen = useWhatsNewStore((s) => s.open);
 
   useEffect(() => {
@@ -164,7 +164,9 @@ export default function App() {
   // L'onboarding peut être passé (`onboardingSkipped`) pour entrer dans l'app
   // sans le jeu. Le choix n'est **pas** persisté : au prochain lancement,
   // l'assistant revient tant que rien n'est renseigné.
-  const needsOnboarding = !isConfigured && !onboardingSkipped && !isLive;
+  // `onboardingActive` : l'assistant reste affiché jusqu'à son bilan, même si
+  // l'import vient de rendre l'app « configurée ».
+  const needsOnboarding = (!isConfigured || onboardingActive) && !onboardingSkipped && !isLive;
   const showSetupReminder = !isConfigured && onboardingSkipped && !isLive;
 
   return (

@@ -37,6 +37,7 @@ export function Onboarding() {
   const { t } = useTranslation();
   const runSetup = useAppStore((s) => s.runSetup);
   const skipOnboarding = useAppStore((s) => s.skipOnboarding);
+  const setOnboardingActive = useAppStore((s) => s.setOnboardingActive);
   const [step, setStep] = useState<Step>("idle");
   const [detectResult, setDetectResult] = useState<DetectResult | null>(null);
   // Nom retenu : le plus probable par défaut, modifiable dans la liste.
@@ -67,6 +68,8 @@ export function Onboarding() {
   };
 
   const doSetup = async (lmuPath: string, playerName: string) => {
+    // Garde l'assistant affiché jusqu'au bilan (sinon l'import terminé le ferme).
+    setOnboardingActive(true);
     setStep("indexing");
     try {
       const result = await runSetup(lmuPath, playerName);
@@ -96,6 +99,7 @@ export function Onboarding() {
 
   const handleManualSetup = async () => {
     if (!manualPath.trim()) return;
+    setOnboardingActive(true);
     setStep("indexing");
     try {
       const detected = await config.inspectLmu(manualPath.trim());
@@ -107,11 +111,11 @@ export function Onboarding() {
     }
   };
 
-  // L'application sort de l'onboarding automatiquement (isConfigured passe à true
-  // après runSetup). On enchaîne sur la visite guidée (explication de toutes les
-  // fonctions) — relançable ensuite via l'aide « ? » du header.
+  // L'assistant reste affiché pendant l'import et jusqu'au bilan (`onboardingActive`),
+  // puis ce bouton entre dans l'app et ouvre la visite guidée (un passage par menu)
+  // — relançable ensuite via l'aide « ? » du header.
   const handleFinish = () => {
-    useAppStore.setState({ isConfigured: true });
+    useAppStore.setState({ isConfigured: true, onboardingActive: false });
     useTourStore.getState().setOpen(true);
   };
 

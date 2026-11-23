@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ChevronLeft,
@@ -24,6 +24,7 @@ import {
   ToggleRight,
   Palette,
   Glasses,
+  Flag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,7 +42,13 @@ import { cn } from "@/lib/utils";
 import { overlay as overlayApi, type OverlayScreen } from "@/lib/api";
 import { toastError } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
-import { OVERLAY_DEFS, OVERLAY_BY_ID, OVERLAY_SESSION_KINDS, type OverlayId } from "@/lib/overlays";
+import {
+  OVERLAY_DEFS,
+  OVERLAY_BY_ID,
+  OVERLAY_SESSION_KINDS,
+  overlayPreviewMsg,
+  type OverlayId,
+} from "@/lib/overlays";
 import {
   useOverlaysStore,
   OVERLAYS_SRC,
@@ -93,6 +100,7 @@ export function Overlays() {
   const updateSettings = useOverlaysStore((s) => s.updateSettings);
   const updateContent = useOverlaysStore((s) => s.updateContent);
   const setHighFps = useOverlaysStore((s) => s.setHighFps);
+  const setAutoHide = useOverlaysStore((s) => s.setAutoHide);
   const setEditMode = useOverlaysStore((s) => s.setEditMode);
   const setAllEnabled = useOverlaysStore((s) => s.setAllEnabled);
   const setMasterEnabled = useOverlaysStore((s) => s.setMasterEnabled);
@@ -129,6 +137,30 @@ export function Overlays() {
     }
     prevSavedRef.current = saved;
   }, [saved]);
+
+  // Page ouverte → la fenêtre overlay montre tous les overlays activés, même hors
+  // piste (« Masquer hors piste » ne s'applique qu'en dehors de cette page).
+  useEffect(() => {
+    emit("overlay-preview", overlayPreviewMsg(true)).catch(() => {});
+    let unlisten: (() => void) | undefined;
+    let alive = true;
+    listen("overlay-preview-request", () => {
+      emit("overlay-preview", overlayPreviewMsg(true)).catch(() => {});
+    }).then((fn) => {
+      if (alive) unlisten = fn;
+      else fn();
+    });
+    // Filet de sécurité : renvoi peu après l'ouverture de la page.
+    const retry = setTimeout(() => {
+      emit("overlay-preview", overlayPreviewMsg(true)).catch(() => {});
+    }, 500);
+    return () => {
+      alive = false;
+      clearTimeout(retry);
+      unlisten?.();
+      emit("overlay-preview", overlayPreviewMsg(false)).catch(() => {});
+    };
+  }, []);
 
   // Ouverture de la fenêtre overlay avec retour utilisateur en cas d'échec
   // (sinon : on active un overlay et rien n'apparaît, sans explication).
@@ -547,6 +579,17 @@ export function Overlays() {
               <EyeOff className="h-4 w-4" />
             )}
             {cfg.masterEnabled ? t("overlays.shown") : t("overlays.hidden")}
+          </Button>
+          {/* Masquage auto : tout disparaît hors piste (menus, garage, stands), sauf en Mode Édition. */}
+          <Button
+            variant={cfg.autoHide ? "default" : "outline"}
+            size="sm"
+            className="gap-1.5"
+            title={t("overlays.autoHideHint")}
+            onClick={() => setAutoHide(!cfg.autoHide)}
+          >
+            <Flag className="h-4 w-4" />
+            {t("overlays.autoHide")} {cfg.autoHide ? "ON" : "OFF"}
           </Button>
           <Button
             variant={cfg.highFps ? "default" : "outline"}

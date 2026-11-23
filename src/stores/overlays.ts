@@ -12,7 +12,12 @@
 import { create } from "zustand";
 import { emit } from "@tauri-apps/api/event";
 import { config, overlay as overlayApi } from "@/lib/api";
-import { OVERLAY_DEFS, type OverlayId, type OverlaySessionKind } from "@/lib/overlays";
+import {
+  OVERLAY_DEFS,
+  type OverlayAutoHide,
+  type OverlayId,
+  type OverlaySessionKind,
+} from "@/lib/overlays";
 import { DEFAULT_LOOK, mergeLook, type OverlayLook } from "@/components/overlay/look";
 
 const CONFIG_KEY = "overlays_config";
@@ -54,6 +59,10 @@ export interface OverlaysConfig {
   /** Masquage automatique global : tous les overlays disparaissent hors piste
    *  (pas de séance, garage, stands). Activé par défaut. Jamais appliqué en Mode Édition. */
   autoHide: boolean;
+  /** Masquage auto : aussi quand la voiture est dans son box au garage (défaut ON). */
+  autoHideGarage: boolean;
+  /** Masquage auto : aussi dans la voie des stands (défaut OFF). */
+  autoHidePitLane: boolean;
   /** Opacité générale (0 → 1), multipliée à l'opacité de chaque overlay. */
   globalOpacity: number;
   /** Profils nommés. */
@@ -62,6 +71,11 @@ export interface OverlaysConfig {
   activeProfile: string;
   /** Apparence de tous les overlays (style Classique par défaut). */
   look: OverlayLook;
+}
+
+/** Réglages du masquage auto au format attendu par `overlayHidden`. */
+export function autoHideOf(cfg: OverlaysConfig): OverlayAutoHide {
+  return { enabled: cfg.autoHide, garage: cfg.autoHideGarage, pitLane: cfg.autoHidePitLane };
 }
 
 /** Construit la config par défaut depuis le registre. */
@@ -88,6 +102,8 @@ function defaults(): OverlaysConfig {
     highFps: true,
     masterEnabled: true,
     autoHide: true,
+    autoHideGarage: true,
+    autoHidePitLane: false,
     globalOpacity: 1,
     profiles: {},
     activeProfile: "",
@@ -137,6 +153,8 @@ function merge(stored: Partial<OverlaysConfig> | null): OverlaysConfig {
     highFps: stored.highFps ?? base.highFps,
     masterEnabled: stored.masterEnabled ?? base.masterEnabled,
     autoHide: stored.autoHide ?? base.autoHide,
+    autoHideGarage: stored.autoHideGarage ?? base.autoHideGarage,
+    autoHidePitLane: stored.autoHidePitLane ?? base.autoHidePitLane,
     globalOpacity: stored.globalOpacity ?? base.globalOpacity,
     profiles: stored.profiles ?? {},
     activeProfile: stored.activeProfile ?? "",
@@ -179,6 +197,8 @@ interface OverlaysStore {
   setHighFps: (v: boolean) => void;
   /** Masquage automatique global hors piste. */
   setAutoHide: (v: boolean) => void;
+  /** Options du masquage auto (garage, voie des stands). */
+  setAutoHideOptions: (patch: { autoHideGarage?: boolean; autoHidePitLane?: boolean }) => void;
   setEditMode: (v: boolean) => Promise<void>;
   /** Met à jour l'état édition local uniquement (réception event, pas de backend). */
   applyEditMode: (v: boolean) => void;
@@ -280,6 +300,8 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
   setHighFps: (v) => mutate(set, get, { ...get().cfg, highFps: v }),
 
   setAutoHide: (v) => mutate(set, get, { ...get().cfg, autoHide: v }),
+
+  setAutoHideOptions: (patch) => mutate(set, get, { ...get().cfg, ...patch }),
 
   setEditMode: async (v) => {
     set(() => ({ editMode: v }));

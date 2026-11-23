@@ -90,7 +90,7 @@ function Slider({
 }
 
 export function Overlays() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const cfg = useOverlaysStore((s) => s.cfg);
   const loaded = useOverlaysStore((s) => s.loaded);
   const saved = useOverlaysStore((s) => s.saved);
@@ -101,6 +101,7 @@ export function Overlays() {
   const updateContent = useOverlaysStore((s) => s.updateContent);
   const setHighFps = useOverlaysStore((s) => s.setHighFps);
   const setAutoHide = useOverlaysStore((s) => s.setAutoHide);
+  const setAutoHideOptions = useOverlaysStore((s) => s.setAutoHideOptions);
   const setEditMode = useOverlaysStore((s) => s.setEditMode);
   const setAllEnabled = useOverlaysStore((s) => s.setAllEnabled);
   const setMasterEnabled = useOverlaysStore((s) => s.setMasterEnabled);
@@ -209,6 +210,17 @@ export function Overlays() {
   }, [load, applyRemote, applyEditMode, setEditMode, openOverlay]);
 
   const activeCount = Object.values(cfg.overlays).filter((o) => o.enabled).length;
+  // Tri des cartes : actifs d'abord, puis ordre alphabétique du titre (langue courante).
+  const byActiveThenTitle = (a: { id: OverlayId }, b: { id: OverlayId }): number => {
+    const ea = cfg.overlays[a.id]?.enabled ? 0 : 1;
+    const eb = cfg.overlays[b.id]?.enabled ? 0 : 1;
+    if (ea !== eb) return ea - eb;
+    return t(`overlays.items.${a.id}.title`).localeCompare(
+      t(`overlays.items.${b.id}.title`),
+      i18n.language,
+      { sensitivity: "base" },
+    );
+  };
 
   // Écrans actifs, pour indiquer sur lequel se trouve chaque overlay. Relu quand
   // le nombre d'overlays actifs change : c'est là que la fenêtre s'ouvre ou se
@@ -612,6 +624,30 @@ export function Overlays() {
         </div>
       </div>
 
+      {/* Options de « Masquer hors piste » : où masquer en plus du hors-jeu,
+          juste sous le bouton, aligné à droite comme la barre. */}
+      {cfg.autoHide && (
+        <div className="-mt-2 mb-4 flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+          <span className="text-sm font-medium text-muted-foreground">
+            {t("overlays.autoHideAlso")}
+          </span>
+          <label className="flex cursor-pointer items-center gap-2">
+            <Switch
+              checked={cfg.autoHideGarage}
+              onCheckedChange={(v) => setAutoHideOptions({ autoHideGarage: v })}
+            />
+            <span className="text-sm">{t("overlays.autoHideGarage")}</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <Switch
+              checked={cfg.autoHidePitLane}
+              onCheckedChange={(v) => setAutoHideOptions({ autoHidePitLane: v })}
+            />
+            <span className="text-sm">{t("overlays.autoHidePitLane")}</span>
+          </label>
+        </div>
+      )}
+
       {/* Ligne secondaire : opacité générale + profils */}
       <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card/40 px-4 py-3">
         <div className="flex min-w-[240px] flex-1 items-center gap-3">
@@ -680,7 +716,8 @@ export function Overlays() {
       {vrMode && <VrBanner base={vr.base} error={vr.error} />}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {OVERLAY_DEFS.map((def) => {
+        {/* Actifs d'abord, puis inactifs ; chaque groupe par ordre alphabétique du titre traduit. */}
+        {[...OVERLAY_DEFS].sort(byActiveThenTitle).map((def) => {
           const s = cfg.overlays[def.id];
           const Icon = def.icon;
           return (

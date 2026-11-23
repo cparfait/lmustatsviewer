@@ -911,6 +911,8 @@ export interface LiveData {
   rules?: LiveRules | null;
   /** État des sources de données (absent des anciennes trames). */
   diag?: LiveDiag;
+  /** Voiture du joueur dans son box de garage (`mInGarageStall`). */
+  player_in_garage_stall?: boolean;
 }
 
 // ─── Pont REST du jeu (`lmu_rest`, lecture seule) ───────────────────────────

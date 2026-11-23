@@ -246,22 +246,27 @@ export function run(): void {
     eq(overlayHidden({ sessions: { ...all, race: false } }, sit(12, false)), true, "course décochée : masqué en course");
     eq(overlayHidden({ sessions: { ...all, race: false } }, sit(6, false)), false, "course décochée : affiché en qualif");
     eq(overlayHidden({ sessions: { practice: false, qualify: false, race: false } }, sit(null, false)), false, "hors session : rien filtré");
-    eq(overlayHidden(undefined, sit(null, false), true), true, "masquage auto : hors séance");
-    eq(overlayHidden(undefined, sit(10, true), true), true, "masquage auto : garage/stands");
-    eq(overlayHidden(undefined, sit(10, false, 3), true), true, "masquage auto : arrêt au stand");
-    eq(overlayHidden(undefined, sit(10, false), true), false, "masquage auto : en piste, affiché");
-    const off = (o: { connected?: boolean; paused?: boolean; noPlayer?: boolean }) =>
+    const auto = (garage = true, pitLane = false) => ({ enabled: true, garage, pitLane });
+    const off = (o: { connected?: boolean; paused?: boolean; noPlayer?: boolean; stall?: boolean; pits?: boolean }) =>
       overlaySituation({
         connected: o.connected ?? true,
         paused: o.paused ?? false,
+        player_in_garage_stall: o.stall ?? false,
         session: { session: 10 },
         player: { pit_state: 0 },
-        standings: o.noPlayer ? [] : [{ is_player: true, in_pits: false }],
+        standings: o.noPlayer ? [] : [{ is_player: true, in_pits: o.pits ?? false }],
       });
-    eq(overlayHidden(undefined, off({ connected: false }), true), true, "masquage auto : jeu fermé");
-    eq(overlayHidden(undefined, off({ paused: true }), true), true, "masquage auto : pause / séance quittée");
-    eq(overlayHidden(undefined, off({ noPlayer: true }), true), true, "masquage auto : pas de voiture joueur");
-    eq(overlayHidden(undefined, off({ paused: true }), false), false, "sans masquage auto : pause affichée");
-    eq(overlayHidden({ sessions: { ...all, race: false } }, sit(12, false), true), true, "masquage auto + course décochée");
+    eq(overlayHidden(undefined, sit(null, false), auto()), true, "masquage auto : hors séance");
+    eq(overlayHidden(undefined, off({ connected: false }), auto()), true, "masquage auto : jeu fermé");
+    eq(overlayHidden(undefined, off({ paused: true }), auto()), true, "masquage auto : pause / séance quittée");
+    eq(overlayHidden(undefined, off({ noPlayer: true }), auto()), true, "masquage auto : pas de voiture joueur");
+    eq(overlayHidden(undefined, off({}), auto()), false, "masquage auto : en piste, affiché");
+    eq(overlayHidden(undefined, off({ stall: true, pits: true }), auto()), true, "masquage auto : box du garage (défaut)");
+    eq(overlayHidden(undefined, off({ stall: true, pits: true }), auto(false)), false, "masquage auto sans garage : box affiché");
+    eq(overlayHidden(undefined, off({ pits: true }), auto()), false, "masquage auto : voie des stands affichée (défaut)");
+    eq(overlayHidden(undefined, off({ pits: true }), auto(true, true)), true, "masquage auto + voie des stands : masqué");
+    eq(overlayHidden(undefined, sit(10, false, 3), auto(true, true)), true, "masquage auto + voie des stands : arrêt au stand");
+    eq(overlayHidden(undefined, off({ paused: true }), { enabled: false, garage: true, pitLane: true }), false, "masquage auto OFF : rien");
+    eq(overlayHidden({ sessions: { ...all, race: false } }, sit(12, false), auto()), true, "masquage auto + course décochée");
   }
 }

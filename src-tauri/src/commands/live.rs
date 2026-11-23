@@ -948,9 +948,10 @@ pub struct LiveData {
     /// État des sources de données.
     #[serde(default)]
     pub diag: LiveDiag,
-    /// Voiture du joueur dans son box de garage (`mInGarageStall`). Interne :
-    /// sert seulement à suspendre le pont REST hors piste (`set_player_spot`).
-    #[serde(skip)]
+    /// Voiture du joueur dans son box de garage (`mInGarageStall`). Sert à
+    /// suspendre le pont REST hors piste (`set_player_spot`) et au masquage
+    /// automatique des overlays (« Masquer hors piste »).
+    #[serde(default)]
     pub player_in_garage_stall: bool,
 }
 

@@ -842,6 +842,9 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Correctif aperçu : en revenant sur la page, les overlays restaient masqués (StrictMode envoie true/false/true coup sur coup, et les `emit` Tauri peuvent arriver dans le désordre → dernier reçu = false). Message `{ open, seq }` (`overlayPreviewMsg`, seq croissant) : la fenêtre overlay ignore tout message plus ancien que le dernier appliqué ; renvoi de sécurité 500 ms après l'ouverture de la page. ✅ Confirmé par l'utilisateur dans l'app (2026-11-23).
 - ✅ Textes 5 langues, entrée changelog 1.0.10, 9 tests (`overlays.visibility`) ; tsc, ESLint, 8267 tests OK.
 - ⚠️ Non vérifié en jeu : valeurs de `paused`/`connected` dans les menus LMU et en replay.
+- ✅ **Choix utilisateur** (« il faut avoir le choix ») : options globales `autoHideGarage` (défaut ON, box du garage) et `autoHidePitLane` (défaut OFF, voie des stands), affichées sous la barre quand « Masquer hors piste » est actif. `overlayHidden(v, sit, OverlayAutoHide)` ; `OverlaySituation.inGarage` séparé de `offTrack` (hors jeu seulement). Helper `autoHideOf(cfg)` (store).
+- ↩️ Essai annulé (même jour) : limiter l'aperçu de la page Overlays au hors-jeu pour voir l'effet de « garage/stands ». Choix utilisateur : **sur la page Overlays, tout reste affiché** ; on teste le masquage en changeant de page.
+- ✅ Page Overlays : cartes triées actifs d'abord, puis ordre alphabétique du titre traduit (`localeCompare`, langue courante) — demande utilisateur.
 
 **📋 Prochaine étape** : valider en jeu (menus, garage, sortie des stands, replay) puis publier la 1.0.10 pour que les testeurs aient le masquage aux stands, le filtre par séance et ce réglage.
 

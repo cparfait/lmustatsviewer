@@ -396,6 +396,8 @@ export interface OverlaySituation {
   inPits: boolean;
   /** Type de séance ; null hors session (rien n'est filtré). */
   session: OverlaySessionKind | null;
+  /** Pas en piste : jeu fermé, menus (séance quittée), jeu en pause, aucune voiture joueur. */
+  offTrack: boolean;
 }
 
 /**
@@ -403,19 +405,50 @@ export interface OverlaySituation {
  * `pit_state` ≥ 2 (entrée, arrêt, sortie des stands ; 1 = simple demande en piste).
  */
 export function overlaySituation(data: {
+  connected?: boolean;
+  paused?: boolean;
   session: { session: number } | null;
   player: { pit_state: number } | null;
   standings: Array<{ is_player: boolean; in_pits: boolean }>;
 }): OverlaySituation {
   const me = data.standings.find((s) => s.is_player);
   const inPits = (me?.in_pits ?? false) || (data.player?.pit_state ?? 0) >= 2;
-  return { inPits, session: data.session ? overlaySessionKind(data.session.session) : null };
+  const offTrack = data.connected === false || !!data.paused || !data.session || !me;
+  return { inPits, session: data.session ? overlaySessionKind(data.session.session) : null, offTrack };
 }
 
-/** L'overlay doit-il être masqué dans cette situation ? (réglages absents = toujours affiché) */
-export function overlayHidden(v: OverlayVisibility | undefined, sit: OverlaySituation): boolean {
+/**
+ * L'overlay doit-il être masqué dans cette situation ? (réglages absents = toujours affiché)
+ * `autoHide` (réglage global) masque tout hors piste : jeu fermé, menus du jeu,
+ * pause, garage ou stands — y compris par-dessus les pages de l'app quand on ne
+ * roule pas. Comme le masquage automatique de TinyPedal.
+ */
+export function overlayHidden(
+  v: OverlayVisibility | undefined,
+  sit: OverlaySituation,
+  autoHide = false,
+): boolean {
+  if (autoHide && (sit.offTrack || sit.inPits)) return true;
   if (!v) return false;
   if (v.hideInPits && sit.inPits) return true;
   if (sit.session && v.sessions?.[sit.session] === false) return true;
   return false;
+}
+
+// ── Aperçu : page Overlays de l'app ouverte ──────────────────────────────────
+
+/** Message « page Overlays ouverte/fermée » envoyé à la fenêtre overlay. */
+export interface OverlayPreviewMsg {
+  open: boolean;
+  /** Numéro d'ordre croissant : les envois Tauri peuvent arriver dans le désordre
+   *  (montage/démontage/montage coup sur coup) ; seul le plus récent compte. */
+  seq: number;
+}
+
+let previewCounter = 0;
+
+/** Construit un message d'aperçu (horodatage + compteur : croissant même après rechargement). */
+export function overlayPreviewMsg(open: boolean): OverlayPreviewMsg {
+  previewCounter = (previewCounter + 1) % 1000;
+  return { open, seq: Date.now() * 1000 + previewCounter };
 }

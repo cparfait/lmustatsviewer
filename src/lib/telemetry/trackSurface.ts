@@ -33,6 +33,13 @@ export interface TrackSurface {
   /** Bord « droit », en lat/lon. */
   rightLat: number[];
   rightLon: number[];
+  /**
+   * Progression dans le tour (0 → 1) de chaque section gauche/droite (index
+   * source / longueur du tour). Sert à la vue 3D pour aller chercher l'altitude
+   * au bon endroit du tour, sans se tromper de portion là où deux morceaux de
+   * piste se frôlent (épingles, lignes droites parallèles).
+   */
+  progress: number[];
 }
 
 /**
@@ -141,6 +148,7 @@ export function reconstructTrackSurface(
   const leftLon: number[] = [];
   const rightLat: number[] = [];
   const rightLon: number[] = [];
+  const progress: number[] = [];
   const toLat = (y: number) => lat0 + y / M_PER_DEG;
   const toLon = (x: number) => lon0 + x / (M_PER_DEG * cosLat);
   let lastLat = 0;
@@ -161,6 +169,7 @@ export function reconstructTrackSurface(
 
     // Latéral lissé (fenêtre voisine).
     const idx = origIdx[i];
+    progress.push(idx / (n - 1));
     let sl = 0;
     let cl = 0;
     for (let j = Math.max(0, idx - edgeWin); j <= Math.min(pathLateral.length - 1, idx + edgeWin); j++) {
@@ -194,5 +203,5 @@ export function reconstructTrackSurface(
     rightLon.push(toLon(p.x + nx * rOff));
   }
 
-  return { leftLat, leftLon, rightLat, rightLon };
+  return { leftLat, leftLon, rightLat, rightLon, progress };
 }

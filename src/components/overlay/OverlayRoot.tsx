@@ -7,11 +7,16 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import { useOverlaysStore, OVERLAYS_SRC, type OverlaysConfig } from "@/stores/overlays";
-import { OVERLAY_DEFS, overlayHidden, overlaySituation } from "@/lib/overlays";
+import {
+  OVERLAY_DEFS,
+  overlayHidden,
+  overlaySituation,
+  type OverlayPreviewMsg,
+} from "@/lib/overlays";
 import { overlay as overlayApi } from "@/lib/api";
 import { EMPTY_LIVE_DATA, useOverlayData } from "./useOverlayData";
 import { OverlayFrame } from "./OverlayFrame";
@@ -26,6 +31,9 @@ export function OverlayRoot() {
   const load = useOverlaysStore((s) => s.load);
   const applyRemote = useOverlaysStore((s) => s.applyRemote);
   const [editMode, setEditMode] = useState(false);
+  // Page Overlays de l'app ouverte : on montre tous les overlays activés pour
+  // pouvoir les régler, même hors piste (comme en Mode Édition, sans la poignée).
+  const [preview, setPreview] = useState(false);
   // La fenêtre couvre tous les écrans ; son origine est le coin haut-gauche du
   // bureau virtuel, pas celui de l'écran principal. Les positions des widgets
   // restant relatives à l'écran principal, on décale tout le calque d'autant.
@@ -56,6 +64,17 @@ export function OverlayRoot() {
     listen<boolean>("overlay-edit-mode", (e) => setEditMode(e.payload)).then((fn) =>
       unlisteners.push(fn),
     );
+    let lastPreviewSeq = 0;
+    listen<OverlayPreviewMsg>("overlay-preview", (e) => {
+      // Ignore les messages arrivés en retard (ordre d'envoi ≠ ordre de réception).
+      if (e.payload.seq <= lastPreviewSeq) return;
+      lastPreviewSeq = e.payload.seq;
+      setPreview(e.payload.open);
+    }).then((fn) => {
+      unlisteners.push(fn);
+      // La fenêtre peut s'ouvrir après la page : on demande l'état actuel.
+      emit("overlay-preview-request").catch(() => {});
+    });
     return () => unlisteners.forEach((fn) => fn());
   }, [load, applyRemote]);
 
@@ -206,8 +225,9 @@ export function OverlayRoot() {
       {OVERLAY_DEFS.map((def) => {
         const settings = cfg.overlays[def.id];
         if (!settings?.enabled) return null;
-        // Stand / type de séance : masqué en jeu, toujours visible en édition.
-        if (!editMode && overlayHidden(settings, situation)) return null;
+        // Hors piste (global) / stand / type de séance : masqué en jeu, toujours visible en édition
+        // et tant que la page Overlays de l'app est ouverte.
+        if (!editMode && !preview && overlayHidden(settings, situation, cfg.autoHide)) return null;
         const Widget = WIDGETS[def.id];
         return (
           <OverlayFrame

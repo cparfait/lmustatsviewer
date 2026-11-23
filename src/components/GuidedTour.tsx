@@ -11,27 +11,37 @@
  * (`tour.*`). L'état d'ouverture vit dans `stores/tour.ts`.
  */
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
-  BarChart2,
   Brain,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Flag,
+  Fuel,
   Gauge,
   LayoutGrid,
+  List,
   Mic,
   Radio,
   Rocket,
+  Settings,
+  Trophy,
+  User,
+  Volume2,
+  VolumeX,
   Warehouse,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { narrate, setTourVoiceEnabled, stopNarration, tourVoiceEnabled } from "@/lib/tourNarration";
+import { onSpeechEvent } from "@/lib/voice";
 import { useTourStore } from "@/stores/tour";
 
 interface Slide {
@@ -45,22 +55,33 @@ interface Slide {
   target?: string;
 }
 
+// Une étape par entrée du menu, dans l'ordre de la barre (gauche → droite), puis
+// les deux fonctions vocales réglées dans Config, le bouton de lancement du jeu
+// et l'aide. Live n'a pas de `route` : la page s'ouvre en plein écran, sans la
+// barre de menu (`App` : `isLive`), ce qui ferait disparaître la visite.
 const SLIDES: Slide[] = [
-  { key: "stats", icon: <BarChart2 className="h-5 w-5" />, points: 3, route: "/", target: "nav-records" },
-  { key: "refs", icon: <Gauge className="h-5 w-5" />, points: 2, route: "/classement", target: "nav-community" },
-  { key: "garage", icon: <Warehouse className="h-5 w-5" />, points: 3, route: "/setups", target: "nav-setups" },
+  { key: "welcome", icon: <Compass className="h-5 w-5" />, points: 3 },
+  { key: "profile", icon: <User className="h-5 w-5" />, points: 3, route: "/profile", target: "nav-profile" },
+  { key: "records", icon: <Trophy className="h-5 w-5" />, points: 3, route: "/", target: "nav-records" },
+  { key: "sessions", icon: <List className="h-5 w-5" />, points: 3, route: "/sessions", target: "nav-sessions" },
+  { key: "community", icon: <Gauge className="h-5 w-5" />, points: 3, route: "/classement", target: "nav-community" },
+  { key: "setups", icon: <Warehouse className="h-5 w-5" />, points: 3, route: "/setups", target: "nav-setups" },
   { key: "live", icon: <Radio className="h-5 w-5" />, points: 3, target: "nav-live" },
-  { key: "tele", icon: <Activity className="h-5 w-5" />, points: 3, route: "/telemetry", target: "nav-telemetry" },
+  { key: "strategy", icon: <Fuel className="h-5 w-5" />, points: 3, route: "/strategy", target: "nav-strategy" },
+  { key: "overlays", icon: <LayoutGrid className="h-5 w-5" />, points: 3, route: "/overlays", target: "nav-overlays" },
+  { key: "telemetry", icon: <Activity className="h-5 w-5" />, points: 3, route: "/telemetry", target: "nav-telemetry" },
+  { key: "config", icon: <Settings className="h-5 w-5" />, points: 3, route: "/config", target: "nav-config" },
   { key: "spotter", icon: <Mic className="h-5 w-5" />, points: 3, route: "/config?cat=voice", target: "nav-config" },
   { key: "coach", icon: <Brain className="h-5 w-5" />, points: 3, route: "/config?cat=coach", target: "nav-config" },
-  { key: "overlays", icon: <LayoutGrid className="h-5 w-5" />, points: 3, route: "/overlays", target: "nav-overlays" },
   { key: "play", icon: <Rocket className="h-5 w-5" />, points: 1, target: "play" },
   { key: "finish", icon: <Flag className="h-5 w-5" />, points: 3, route: "/", target: "help" },
 ];
 
 /** Marge autour de l'élément entouré (px). */
 const PAD = 6;
-const CARD_W = 380;
+const CARD_W = 440;
+/** Hauteur estimée de la bulle (choix au-dessus / au-dessous de l'élément). */
+const CARD_H = 400;
 
 interface Box {
   top: number;
@@ -108,12 +129,38 @@ function useTargetBox(target: string | undefined, key: string): Box | null {
 }
 
 export function GuidedTour() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const open = useTourStore((s) => s.open);
   const setOpen = useTourStore((s) => s.setOpen);
   const [step, setStep] = useState(0);
+  const [voiceOn, setVoiceOn] = useState(tourVoiceEnabled);
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Voix off : chaque étape lit son texte parlé (`tour.<key>Voice`), après un court
+  // délai pour laisser la page s'ouvrir ; changer d'étape coupe la phrase en cours.
+  useEffect(() => {
+    if (!open || !voiceOn) return;
+    const key = SLIDES[step].key;
+    const id = setTimeout(() => narrate(t(`tour.${key}Voice`), i18n.language), 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- relancée au changement d'étape seulement
+  }, [open, step, voiceOn]);
+
+  // Visite fermée : on ne laisse pas une phrase se finir dans le vide. Seulement
+  // au passage ouverte → fermée : au démarrage de l'app (jamais ouverte), couper
+  // la voix interromprait une annonce de l'ingénieur.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) stopNarration();
+    wasOpen.current = open;
+  }, [open]);
+
+  const toggleVoice = () => {
+    const on = !voiceOn;
+    setTourVoiceEnabled(on);
+    setVoiceOn(on);
+  };
 
   // Repart de la première étape à chaque ouverture.
   useEffect(() => {
@@ -142,11 +189,22 @@ export function GuidedTour() {
 
   const box = useTargetBox(open ? slide.target : undefined, `${step}:${location.pathname}`);
 
+  // La voix parle-t-elle ? (égaliseur animé dans le bouton haut-parleur)
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    return onSpeechEvent((e) => setSpeaking(e.type === "start"));
+  }, [open]);
+
   if (!open) return null;
 
   const isLast = step === SLIDES.length - 1;
+  const total = SLIDES.length;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  // Accueil et fin (sans élément visé) : bulle plus large, au centre.
+  const hero = !box;
+  const cardW = Math.min(hero ? 540 : CARD_W, vw - 24);
 
   // Bulle sous l'élément s'il y a la place, sinon au-dessus ; centrée sur lui,
   // gardée dans l'écran. Sans élément : au centre.
@@ -154,19 +212,20 @@ export function GuidedTour() {
   let arrowLeft = 0;
   let below = true;
   if (box) {
-    const w = Math.min(CARD_W, vw - 24);
-    const left = Math.max(12, Math.min(vw - w - 12, box.left + box.width / 2 - w / 2));
-    below = box.top + box.height + 260 < vh;
+    const left = Math.max(12, Math.min(vw - cardW - 12, box.left + box.width / 2 - cardW / 2));
+    below = box.top + box.height + CARD_H < vh;
     cardStyle = below
-      ? { position: "fixed", top: box.top + box.height + PAD + 12, left, width: w }
-      : { position: "fixed", bottom: vh - box.top + PAD + 12, left, width: w };
-    arrowLeft = Math.max(16, Math.min(w - 16, box.left + box.width / 2 - left));
+      ? { position: "fixed", top: box.top + box.height + PAD + 14, left, width: cardW }
+      : { position: "fixed", bottom: vh - box.top + PAD + 14, left, width: cardW };
+    arrowLeft = Math.max(20, Math.min(cardW - 20, box.left + box.width / 2 - left));
   } else {
-    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: Math.min(520, vw - 24) };
+    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: cardW };
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[60]" onClick={() => setOpen(false)}>
+    // Un clic à côté de la bulle ne ferme PAS la visite (fermeture accidentelle) : le
+    // voile absorbe le clic. On quitte par « Passer », la croix, Échap ou la fin.
+    <div className="fixed inset-0 z-[60]">
       {box ? (
         // Découpe : tout est assombri sauf l'élément, entouré d'un anneau qui pulse.
         <div
@@ -176,7 +235,8 @@ export function GuidedTour() {
             left: box.left - PAD,
             width: box.width + PAD * 2,
             height: box.height + PAD * 2,
-            boxShadow: "0 0 0 9999px rgba(0,0,0,0.62)",
+            boxShadow:
+              "0 0 0 9999px rgba(0,0,0,0.62), 0 0 24px 4px color-mix(in oklab, var(--color-primary) 55%, transparent)",
           }}
         >
           <span className="absolute inset-0 animate-ping rounded-lg ring-2 ring-primary/60" />
@@ -185,84 +245,145 @@ export function GuidedTour() {
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
       )}
 
-      <div
-        className="rounded-xl border border-border bg-background shadow-2xl"
-        style={cardStyle}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {box && (
-          <span
-            className={cn(
-              "absolute h-3 w-3 rotate-45 border-border bg-background",
-              below ? "-top-1.5 border-l border-t" : "-bottom-1.5 border-b border-r",
-            )}
-            style={{ left: arrowLeft - 6 }}
-          />
-        )}
-        <div className="flex items-start gap-3 p-4 pb-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            {slide.icon}
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base font-bold leading-tight">{t(`tour.${slide.key}Title`)}</h2>
-            <p className="text-[11px] text-muted-foreground">
-              {step + 1} / {SLIDES.length}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            aria-label={t("tour.skip")}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      <div style={cardStyle}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tour-title"
+          // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
+          className="animate-tour-pop-in relative rounded-2xl bg-background ring-2 ring-primary/80"
+          style={{
+            boxShadow:
+              "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
+          }}
+        >
+          {/* Flèche vers l'élément entouré (couleur du bandeau, ou du pied si la bulle est au-dessus). */}
+          {box && (
+            <span
+              className={cn(
+                "absolute z-0 h-3.5 w-3.5 rotate-45",
+                below ? "-top-[8px] bg-primary" : "-bottom-[8px] border-b-2 border-r-2 border-primary/80 bg-muted",
+              )}
+              style={{ left: arrowLeft - 7 }}
+            />
+          )}
 
-        <div className="space-y-2 px-4 pb-3">
-          <p className="text-sm leading-relaxed text-muted-foreground">{t(`tour.${slide.key}Desc`)}</p>
-          <ul className="space-y-1.5">
-            {Array.from({ length: slide.points }, (_, i) => (
-              <li key={i} className="flex gap-2 text-[13px]">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                <span>{t(`tour.${slide.key}P${i + 1}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+          <div className="relative overflow-hidden rounded-2xl">
+            {/* ── Bandeau : icône, étape, titre, voix, fermer ───────────────── */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-3 pt-4 text-primary-foreground">
+              {/* Grande icône décorative, en filigrane. */}
+              <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
+                {slide.icon}
+              </div>
+              <div className="relative flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
+                  {slide.icon}
+                </div>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/75">
+                    {t("tour.stepOf", { n: step + 1, total })}
+                  </p>
+                  <h2 id="tour-title" className="text-lg font-bold leading-snug">
+                    {t(`tour.${slide.key}Title`)}
+                  </h2>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                    aria-label={voiceOn ? t("tour.voiceOn") : t("tour.voiceOff")}
+                    aria-pressed={voiceOn}
+                    title={voiceOn ? t("tour.voiceOn") : t("tour.voiceOff")}
+                  >
+                    {voiceOn && speaking ? (
+                      <span className="flex h-4 items-end gap-[3px]" aria-hidden>
+                        {[0, 0.15, 0.3, 0.1].map((d, i) => (
+                          <span
+                            key={i}
+                            className="animate-tour-eq h-full w-[3px] rounded-full bg-current"
+                            style={{ animationDelay: `${d}s` }}
+                          />
+                        ))}
+                      </span>
+                    ) : voiceOn ? (
+                      <Volume2 className="h-4 w-4" />
+                    ) : (
+                      <VolumeX className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                    aria-label={t("tour.skip")}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5">
-          <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="text-muted-foreground">
-            {t("tour.skip")}
-          </Button>
-          <div className="flex items-center gap-1">
-            {SLIDES.map((s, i) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setStep(i)}
-                aria-label={`${i + 1}`}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === step ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60",
-                )}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            {step > 0 && (
-              <Button variant="outline" size="sm" onClick={() => setStep((s) => s - 1)}>
-                <ChevronLeft className="h-4 w-4" />
+              {/* Progression : un segment par étape, cliquable. */}
+              <div className="relative mt-3 flex gap-1">
+                {SLIDES.map((s, i) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => setStep(i)}
+                    aria-label={t("tour.stepOf", { n: i + 1, total })}
+                    aria-current={i === step ? "step" : undefined}
+                    className={cn(
+                      "h-1.5 flex-1 rounded-full transition-colors",
+                      i <= step ? "bg-white" : "bg-white/25 hover:bg-white/45",
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* ── Contenu de l'étape (transition à chaque changement) ───────── */}
+            <div key={step} className="animate-tour-step-in space-y-3 px-5 pb-4 pt-4">
+              <p className="text-sm leading-relaxed text-foreground/80">{t(`tour.${slide.key}Desc`)}</p>
+              <ul className="space-y-1.5">
+                {Array.from({ length: slide.points }, (_, i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/40 px-3 py-2 text-[13px] leading-snug"
+                  >
+                    <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-primary" />
+                    <span>{t(`tour.${slide.key}P${i + 1}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* ── Pied : passer, raccourcis, précédent / suivant ────────────── */}
+            <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3">
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="text-muted-foreground">
+                {t("tour.skip")}
               </Button>
-            )}
-            <Button
-              size="sm"
-              onClick={() => (isLast ? setOpen(false) : setStep((s) => s + 1))}
-              className="gap-1"
-            >
-              {isLast ? t("tour.start") : t("tour.next")}
-              {!isLast && <ChevronRight className="h-4 w-4" />}
-            </Button>
+              <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex" aria-hidden>
+                <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">←</kbd>
+                <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">→</kbd>
+                <span className="mx-0.5">·</span>
+                <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">Esc</kbd>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {step > 0 && (
+                  <Button variant="outline" size="sm" onClick={() => setStep((s) => s - 1)} aria-label={t("tour.back")}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  onClick={() => (isLast ? setOpen(false) : setStep((s) => s + 1))}
+                  className="gap-1.5 px-4 shadow-md shadow-primary/25"
+                >
+                  {isLast ? t("tour.start") : t("tour.next")}
+                  {isLast ? <Rocket className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

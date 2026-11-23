@@ -51,6 +51,9 @@ export interface OverlaysConfig {
   highFps: boolean;
   /** Interrupteur global : masque/ferme tous les overlays sans perdre leur état. */
   masterEnabled: boolean;
+  /** Masquage automatique global : tous les overlays disparaissent hors piste
+   *  (pas de séance, garage, stands). Activé par défaut. Jamais appliqué en Mode Édition. */
+  autoHide: boolean;
   /** Opacité générale (0 → 1), multipliée à l'opacité de chaque overlay. */
   globalOpacity: number;
   /** Profils nommés. */
@@ -84,6 +87,7 @@ function defaults(): OverlaysConfig {
     overlays,
     highFps: true,
     masterEnabled: true,
+    autoHide: true,
     globalOpacity: 1,
     profiles: {},
     activeProfile: "",
@@ -132,6 +136,7 @@ function merge(stored: Partial<OverlaysConfig> | null): OverlaysConfig {
     overlays: mergeOverlays(stored.overlays, base.overlays),
     highFps: stored.highFps ?? base.highFps,
     masterEnabled: stored.masterEnabled ?? base.masterEnabled,
+    autoHide: stored.autoHide ?? base.autoHide,
     globalOpacity: stored.globalOpacity ?? base.globalOpacity,
     profiles: stored.profiles ?? {},
     activeProfile: stored.activeProfile ?? "",
@@ -172,6 +177,8 @@ interface OverlaysStore {
   updateSettings: (id: OverlayId, patch: Partial<OverlaySettings>) => void;
   updateContent: (id: OverlayId, key: string, value: boolean) => void;
   setHighFps: (v: boolean) => void;
+  /** Masquage automatique global hors piste. */
+  setAutoHide: (v: boolean) => void;
   setEditMode: (v: boolean) => Promise<void>;
   /** Met à jour l'état édition local uniquement (réception event, pas de backend). */
   applyEditMode: (v: boolean) => void;
@@ -271,6 +278,8 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
   },
 
   setHighFps: (v) => mutate(set, get, { ...get().cfg, highFps: v }),
+
+  setAutoHide: (v) => mutate(set, get, { ...get().cfg, autoHide: v }),
 
   setEditMode: async (v) => {
     set(() => ({ editMode: v }));

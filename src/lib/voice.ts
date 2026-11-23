@@ -1132,6 +1132,13 @@ function normalizeForTts(text: string, lang: string): string {
   // « médium » donne la prononciation attendue (le texte affiché n'est pas touché).
   if (norm(lang) === "fr") {
     s = s.replace(/\b([Mm])edium(s?)\b/g, (_m, c: string, pl: string) => `${c}édium${pl}`);
+    // Mots anglais mal lus par la voix française : graphies phonétiques retenues
+    // après écoute de la voix Piper (visite guidée, 2026-11-23).
+    s = s.replace(/\bLMU Stats Viewer\b/gi, "L M U Stat vieweur");
+    s = s.replace(/\bLe Mans Ultimate\b/gi, "Leman ultimète");
+    // « Salut » : Piper fait sonner le « t » final.
+    s = s.replace(/\b([Ss])alut\b/g, (_m, c: string) => `${c}alu`);
+    s = s.replace(/\b([Oo])verlays?\b/g, (_m, c: string) => `${c}veurlaid`);
   }
   // Unités.
   s = s.replace(/\bkm\/h\b/gi, w.kmh);

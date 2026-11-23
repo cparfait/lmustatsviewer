@@ -75,6 +75,14 @@ interface AppState {
    * prochain lancement, si rien n'est renseigné, l'onboarding est reproposé.
    */
   onboardingSkipped: boolean;
+  /**
+   * Onboarding en cours (import lancé, bilan pas encore validé). `runSetup` passe
+   * `isConfigured` à vrai dès la fin de l'import : sans ce drapeau, l'app quittait
+   * l'onboarding avant l'écran « Configuration terminée », dont le bouton ouvre la
+   * visite guidée — qui ne s'affichait donc jamais après la première configuration.
+   */
+  onboardingActive: boolean;
+  setOnboardingActive: (active: boolean) => void;
 
   // Configuration
   playerName: string;
@@ -474,6 +482,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   configLoaded: false,
   isConfigured: false,
   onboardingSkipped: false,
+  onboardingActive: false,
+  setOnboardingActive: (active) => set({ onboardingActive: active }),
   playerName: "",
   lmuPath: "",
   resultsDir: "",

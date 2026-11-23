@@ -148,6 +148,33 @@
   animation: pulse-glow 2s infinite;
 }
 
+/* Visite guidée : apparition de la bulle, transition entre étapes, égaliseur de la voix. */
+@keyframes tour-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+.animate-tour-pop-in {
+  animation: tour-pop-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes tour-step-in {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.animate-tour-step-in {
+  animation: tour-step-in 0.24s ease-out both;
+}
+@keyframes tour-eq {
+  0%, 100% { transform: scaleY(0.35); }
+  50%      { transform: scaleY(1); }
+}
+.animate-tour-eq {
+  animation: tour-eq 0.9s ease-in-out infinite;
+  transform-origin: bottom;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-tour-pop-in, .animate-tour-step-in, .animate-tour-eq { animation: none; }
+}
+
 /* Clignotement « drapeau » des bords de l'écran (page Live). */
 @keyframes flag-blink {
   0%, 100% { opacity: 0.12; }

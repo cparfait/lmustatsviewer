@@ -948,6 +948,43 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-11-23 — Overlays : masquage automatique global « Masquer hors piste » (non commité)
+
+Retours testeurs (« cacher les overlays quand on n'est pas en course, comme TinyPedal » ; « ne pas les afficher dans les autres menus de l'app »).
+- ✅ Nouveau réglage global `OverlaysConfig.autoHide` (**activé par défaut**, y compris pour les configs existantes sans la clé ; hors profils) + bouton « Masquer hors piste ON/OFF » dans la barre de la page Overlays.
+- ✅ `overlaySituation` expose `offTrack` = jeu non connecté, `paused` (pause ou séance quittée), pas de séance, ou pas de voiture joueur. `overlayHidden(v, sit, autoHide)` masque tout si `autoHide && (offTrack || inPits)` ; les filtres par overlay (stands, séances) restent cumulables. Jamais appliqué en Mode Édition. Appliqué à la fenêtre overlay et aux pages VR/OBS.
+- ✅ Conséquence : jeu fermé ou en menu → plus aucun overlay par-dessus les pages de l'app.
+- ✅ Page Overlays ouverte = aperçu : elle émet `overlay-preview` (true au montage, false au démontage ; la fenêtre overlay redemande l'état via `overlay-preview-request` à son ouverture) → tous les overlays activés restent visibles pour les régler, malgré le masquage. Retour utilisateur : sans ça, plus rien ne s'affichait sur la page une fois la conf validée.
+- ✅ Correctif aperçu : en revenant sur la page, les overlays restaient masqués (StrictMode envoie true/false/true coup sur coup, et les `emit` Tauri peuvent arriver dans le désordre → dernier reçu = false). Message `{ open, seq }` (`overlayPreviewMsg`, seq croissant) : la fenêtre overlay ignore tout message plus ancien que le dernier appliqué ; renvoi de sécurité 500 ms après l'ouverture de la page. ⚠️ Cause déduite du code, à confirmer dans l'app.
+- ✅ Textes 5 langues, entrée changelog 1.0.10, 9 tests (`overlays.visibility`) ; tsc, ESLint, 8267 tests OK.
+- ⚠️ Non vérifié en jeu : valeurs de `paused`/`connected` dans les menus LMU et en replay.
+
+**📋 Prochaine étape** : valider en jeu (menus, garage, sortie des stands, replay) puis publier la 1.0.10 pour que les testeurs aient le masquage aux stands, le filtre par séance et ce réglage.
+
+### 2026-11-23 — Vue 3D : hauteurs des bordures de piste fiabilisées (non commité)
+
+**Demande** : « améliorer les soucis de hauteurs de routes bordure ».
+
+- ✅ **Cause** : `Track3D` donnait à chaque sommet de bord l'altitude du point de trajectoire le plus proche **en 2D, sur toute la boucle** (sous-échantillonné rn/1200), gauche et droite cherchés séparément. Là où deux portions se frôlent (épingle, droites parallèles, pit lane), le bord prenait l'altitude de l'autre portion → lames, marches, ruban vrillé.
+- ✅ `trackSurface.ts` : `TrackSurface.progress` (0→1, index source / longueur du tour) par section.
+- ✅ `Track3D` : recherche **guidée par la progression** (fenêtre ±6 % du tour, bouclée), repli global si le point trouvé est à > 40 m (tour partiel, stands) ; altitude **projetée sur le segment** (plus d'escalier) ; **une altitude par section** (milieu L/R, dévers ignoré) ; lissage circulaire ±4 sections.
+- ✅ `tsc` propre. Changelog 1.0.10 (fixed), 5 langues.
+- 📋 **Prochaine étape** : contrôle visuel en vue 3D sur Spa (La Source / pit lane) et Sebring ; si un décalage persiste sur des tours très différents du plus rapide, passer la progression en distance (`Lap Dist`) plutôt qu'en index.
+
+### 2026-11-23 — Visite guidée : un passage par menu, et ouverture après l'onboarding réparée (non commité)
+
+**Demande** : après un test de l'onboarding sur base vierge, « il faudrait [une visite] pour expliquer comment utiliser l'app et expliquer chaque menu ».
+
+- ✅ **Bug** : la visite ne s'ouvrait jamais après la première configuration. `runSetup` passe `isConfigured` à vrai dès la fin de l'import → `App` démontait `Onboarding` avant l'écran « Configuration terminée », dont le bouton (`handleFinish`) ouvre la visite. Correctif : `onboardingActive` (store `app`), mis à vrai au lancement de l'import (`doSetup`, `handleManualSetup`), levé par `handleFinish` ; `needsOnboarding = (!isConfigured || onboardingActive) && …`.
+- ✅ **Contenu** (`GuidedTour.tsx`, `tour.*` × 5 langues) : 15 étapes — accueil (navigation ← → / Échap), puis **une par menu dans l'ordre de la barre** (Profil, Records, Sessions, Classements, Setups, Live, Stratégie, Overlays, Télémétrie, Config), puis ingénieur vocal et coach (Config), bouton de lancement du jeu, aide. Chaque étape ouvre sa page et entoure `nav-<clé>`. **Live sans `route`** : la page `/live` est plein écran sans barre (`isLive`), la visite y perdrait ses cibles. Anciennes clés `stats|refs|garage|tele` retirées (textes datés : « page Références ») ; `spotter|coach|play|finish` conservées. Contrôle : toutes les clés présentes dans les 5 langues.
+- ✅ Changelog 1.0.10 (« added ») ; `tsc -b` et ESLint OK.
+- ⏳ Non vérifié à l'écran : parcours complet de la visite dans l'app (une autre fenêtre était au premier plan) et enchaînement onboarding → bilan → visite sur base vierge.
+- ✅ Voix off de la visite : texte FR de référence dans [VISITE-VOIX.md](VISITE-VOIX.md) (écrit pour la synthèse vocale, ~4 min 30). **Décision : voix Piper d'abord, Cartesia ensuite.** Intégré : `tour.<étape>Voice` + `tour.voiceOn|voiceOff` (5 langues) ; `src/lib/tourNarration.ts` = point unique (`narrate`, `stopNarration`, préférence `lmusv.tour.voice` en `localStorage`), moteur actuel `previewVoice(…, { localOnly: true })` (Piper, repli voix système), comme « Tester » en Config. `GuidedTour` lit l'étape 350 ms après son ouverture (le changement d'étape coupe la phrase), coupe la voix à la fermeture **seulement au passage ouverte → fermée** (au démarrage, `cancelSpeech` couperait l'ingénieur), bouton haut-parleur dans la bulle. Persona première personne (étapes 12 et 15) gardée : même voix que l'ingénieur.
+- ✅ **Bulle redessinée** (retours à l'écran) : bandeau dégradé `primary` (icône, « Étape n sur 15 » `tour.stepOf`, titre, icône en filigrane), barre de progression en 15 segments cliquables (remplace les points), points en cartes cochées, transition par étape, égaliseur animé dans le bouton voix pendant la lecture (`onSpeechEvent`), pied avec rappel ← → Esc. **Liseré `ring-2 ring-primary` + halo** : la bulle se perdait en thème sombre. ⚠️ Le jeton CSS est `--color-primary` (Tailwind 4) : un `var(--primary)` dans un `box-shadow` invalide **toute** la déclaration — l'assombrissement autour de l'élément entouré avait disparu (corrigé, vérifié à l'écran). Animations maison dans `index.css` (`tour-pop-in`, `tour-step-in`, `tour-eq`, coupées si `prefers-reduced-motion`) — `tw-animate-css` n'est **pas** installé, les classes `animate-in` présentes ailleurs dans le code sont sans effet. Pastilles des menus à l'accueil essayées puis retirées (demande).
+- ✅ **Prononciation FR** (`normalizeForTts`, voix française, texte affiché inchangé) : « LMU Stats Viewer » → « L M U Stat vieweur », « Le Mans Ultimate » → « Leman ultimète », « Overlay(s) » → « Oveurlaid », « Salut » → « Salu » — graphies données après écoute ; valent aussi pour l'ingénieur.
+- ✅ `tour.recordsP2` : « … de la communauté et OhneSpeed » (5 langues).
+- 📋 **Prochaine étape** — Sur base vierge : onboarding jusqu'au bilan, clic « Accéder au dashboard », parcourir les 15 étapes (cibles entourées, pages ouvertes, Live sans quitter la barre). Écouter la narration Piper (FR, puis au moins une autre langue) : prononciation, durée par étape, coupure au changement d'étape et à la fermeture. Ensuite : narration Cartesia dans `tourNarration.ts`.
+
 ### 2026-11-23 — Audit : constats restants (crates Rust, multiclasse, atelier, homonymes, modales, chargement, régie) (non commité)
 
 **Demande** : « fais ce qu'il reste à faire » → fin de l'[audit](AUDIT-2026-11-23.md).

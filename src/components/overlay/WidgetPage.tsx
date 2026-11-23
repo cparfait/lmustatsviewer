@@ -136,8 +136,8 @@ export function WidgetPage({ id }: { id: string }) {
   const settings = cfg.overlays[def.id];
   const Widget = WIDGETS[def.id];
   const live = data ?? EMPTY_LIVE_DATA;
-  // Même filtre que la fenêtre overlay (stand, type de séance).
-  const hidden = overlayHidden(settings, overlaySituation(live));
+  // Même filtre que la fenêtre overlay (hors piste, stand, type de séance).
+  const hidden = overlayHidden(settings, overlaySituation(live), cfg.autoHide);
 
   return (
     <OverlayLookContext.Provider value={cfg.look}>

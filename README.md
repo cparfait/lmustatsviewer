@@ -11,9 +11,17 @@
 
 **L'outil tout-en-un pour [Le Mans Ultimate](https://www.lemansultimate.com/) — stats, records, setups, télémétrie, live timing, overlays in-game, spotter vocal et coach IA.**
 
-[📥 Télécharger](https://github.com/cparfait/lmustatsviewer/releases) · [🐛 Signaler un bug](https://github.com/cparfait/lmustatsviewer/issues) · [💬 Discord](https://discord.gg/G9ng9GdvSU)
+[📥 Télécharger](https://github.com/cparfait/lmustatsviewer/releases) · [🏆 LMU Leaderboards](https://lmu.cparfait.ovh/classements.html) · [🐛 Signaler un bug](https://github.com/cparfait/lmustatsviewer/issues) · [💬 Discord](https://discord.gg/G9ng9GdvSU)
 
 </div>
+
+---
+
+## 🏆 Classements communautaires (LMU Leaderboards)
+
+Les meilleurs tours des pilotes, circuit par circuit et par classe (Hypercar, LMP2, LMP3, GT3), lus dans les fichiers du jeu : **[LMU Leaderboards — Le Mans Ultimate lap times by track & class](https://lmu.cparfait.ovh/classements.html)**.
+
+> 🇬🇧 Community **Le Mans Ultimate leaderboards**: best lap times by track, class, car and game version — [lmu.cparfait.ovh](https://lmu.cparfait.ovh/classements.html).
 
 ---
 

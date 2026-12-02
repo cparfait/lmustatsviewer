@@ -160,5 +160,7 @@ jobs:
             cliquer sur « Informations complémentaires » puis « Exécuter quand même ».
 
             Les mises à jour suivantes seront proposées automatiquement dans l'application.
+
+            🏆 Classements communautaires / LMU Leaderboards : https://lmu.cparfait.ovh/classements.html
           releaseDraft: true
           prerelease: false

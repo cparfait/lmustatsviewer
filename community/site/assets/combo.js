@@ -1,5 +1,5 @@
 // Page combo circuit × classe : répartition, position d'un temps, classement, par voiture.
-/* global lbRowHtml, driverMarks, driversWord, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
+/* global setPageMeta, lbRowHtml, driverMarks, driversWord, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
 "use strict";
 
 const RANKED_MIN = 20;
@@ -41,7 +41,8 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     return;
   }
   unskel();
-  document.title = `${q.course} · ${q.class || t("f.allClasses")} — LMU Stats Viewer`;
+  const metaVars = { course: q.course, class: q.class || t("f.allClasses") };
+  setPageMeta(t("meta.comboTitle", metaVars), t("meta.comboDesc", metaVars));
   $("crumbTrack").textContent = q.course;
   $("crumbClass").textContent = q.class || t("f.allClasses");
   $("title").textContent = q.course;

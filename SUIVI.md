@@ -955,6 +955,21 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-02 — Site communautaire : référencement (« lmu leaderboards », non commité)
+
+**Demande** (suggestion d'un utilisateur) : être trouvé sur « lmu leaderboards » / « lmu stats », pas seulement « lmu stats viewer ».
+- ✅ Titres et descriptions orientés recherche, traduits (FR/EN/ES/DE/IT) dans le dictionnaire de `site/assets/site.js`
+  (`meta.lbTitle/lbDesc/comboTitle/comboDesc/pilotTitle/pilotDesc`), seule source des textes. `classements.html`,
+  `combo.html`, `pilote.html` : `lang="en"` et textes anglais par défaut (langue par défaut de `boot.js`), `og:*`, `twitter:card`.
+  `chrome()` gère `data-i18n-attr` ; `setPageMeta()` précise titre/description sur combo (circuit, classe) et pilote (nom).
+- ✅ `api/src/seo.ts` (ce qui découle de l'adresse seulement) : `<link rel="canonical">`, `og:url`, `hreflang` (5 langues +
+  `x-default`, via `?lang=`) injectés dans les pages indexables ; canonique d'un combo = circuit, tracé, classe (filtres exclus).
+  `GET /robots.txt` et `GET /sitemap.xml` (un classement par circuit × tracé × classe, variantes de langue).
+- ✅ Version des fichiers du site passée à `?v=76`. Tests : `api/test/seo.test.ts` (9) ; suite API 76/76 ; titres vérifiés
+  dans le navigateur (`community-site`) en EN/FR/DE, sans erreur console.
+- 📋 **Prochaine étape** : déployer, puis déclarer le site et `https://lmu.cparfait.ovh/sitemap.xml` dans Google Search Console
+  et Bing Webmaster Tools (action du mainteneur). Piste suivante si besoin : rendu serveur du titre des pages combo.
+
 ### 2026-12-02 — Tests : état des lieux et lot 1 (règles verrouillées §3)
 
 **Demande** : conseil d'un utilisateur (« tout couvrir de tests »). État des lieux, plan par risque, puis lot 1

@@ -49,6 +49,7 @@ import {
   type Filters,
 } from "./stats.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
+import { injectHead, isIndexedPage, robotsTxt, seoHeadLinks, sitemapXml } from "./seo.js";
 import {
   deleteSetup,
   exportShared,
@@ -653,6 +654,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
     app.use("/assets/*", cache);
     app.use("/cflags/*", cache);
+    // Référencement : robots.txt, sitemap des classements, liens canonique / hreflang.
+    app.get("/robots.txt", (c) => c.text(robotsTxt(publicUrl)));
+    app.get("/sitemap.xml", cache, async (c) => {
+      const combos = await comboList(db, { aids: "clean", conditions: "dry" }, "all");
+      return c.body(sitemapXml(publicUrl, combos), 200, { "Content-Type": "application/xml; charset=utf-8" });
+    });
+    app.use("/*", async (c, next) => {
+      await next();
+      if (c.req.method !== "GET" || c.res.status !== 200 || !isIndexedPage(c.req.path)) return;
+      if (!(c.res.headers.get("content-type") ?? "").startsWith("text/html")) return;
+      const links = seoHeadLinks(publicUrl, c.req.path, new URL(c.req.url).searchParams);
+      const headers = new Headers(c.res.headers);
+      headers.delete("content-length");
+      const html = injectHead(await c.res.text(), links);
+      // Remise à zéro d'abord : sinon Hono recopie les en-têtes d'origine (dont la longueur).
+      c.res = undefined;
+      c.res = new Response(html, { status: 200, headers });
+    });
     // Pages HTML : toujours revalidées (une mise à jour du site est visible tout de suite).
     app.use("/*", async (c, next) => {
       await next();

@@ -122,3 +122,92 @@ pub struct PurgeReport {
     /// Candidats écartés : le XML a changé depuis le dernier scan ou est illisible.
     pub skipped_changed: u32,
 }
+
+/// Règles verrouillées de SUIVI.md §3.2 et §3.6 : ces tests figent le
+/// comportement actuel (aucune règle n'est modifiée ici).
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn class_order_follows_locked_ranking() {
+        let ordered = ["Hyper", "LMP2 WEC", "LMP2 ELMS", "LMP3", "GT3", "GTE"];
+        let ranks: Vec<i32> = ordered.iter().map(|c| class_order(c)).collect();
+        assert_eq!(ranks, vec![1, 2, 3, 4, 5, 6]);
+        // LMP2 non résolu : reste dans la famille LMP2, avant LMP3.
+        assert_eq!(class_order("LMP2"), 3);
+        assert_eq!(class_order("Inconnue"), 99);
+        assert_eq!(class_order(""), 99);
+    }
+
+    #[test]
+    fn hyper_is_kept_whatever_the_case() {
+        assert_eq!(normalize_car_class("Hyper", ""), "Hyper");
+        assert_eq!(normalize_car_class(" hyper ", "WEC 2024"), "Hyper");
+    }
+
+    #[test]
+    fn lmp2_variants_are_normalized() {
+        for raw in ["LMP2 ELMS", "LMP2_ELMS", "LMP2 Elms", "lmp2_elms"] {
+            assert_eq!(normalize_car_class(raw, ""), "LMP2 ELMS", "{raw}");
+        }
+        assert_eq!(normalize_car_class("LMP2_WEC", ""), "LMP2 WEC");
+        assert_eq!(normalize_car_class("LMP2 wec", ""), "LMP2 WEC");
+    }
+
+    #[test]
+    fn bare_lmp2_is_resolved_by_category() {
+        assert_eq!(normalize_car_class("LMP2", "ELMS 2025"), "LMP2 ELMS");
+        assert_eq!(normalize_car_class("LMP2", "elms"), "LMP2 ELMS");
+        assert_eq!(normalize_car_class("LMP2", "WEC 2024"), "LMP2 WEC");
+        assert_eq!(normalize_car_class("LMP2", "Autre"), "LMP2");
+        assert_eq!(normalize_car_class("lmp2", ""), "LMP2");
+    }
+
+    #[test]
+    fn other_classes_are_only_trimmed() {
+        assert_eq!(normalize_car_class("  GT3 ", "WEC 2024"), "GT3");
+        assert_eq!(normalize_car_class("GTE", ""), "GTE");
+        assert_eq!(normalize_car_class("LMP3", "ELMS"), "LMP3");
+        assert_eq!(normalize_car_class("", ""), "");
+    }
+
+    #[test]
+    fn unique_car_name_splits_peugeot_vintages() {
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", "WEC 2024"), "Peugeot 9x8 (2024/25)");
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", "WEC 2025"), "Peugeot 9x8 (2024/25)");
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", "WEC 2023"), "Peugeot 9x8 (2023)");
+        assert_eq!(
+            compute_unique_car_name("Peugeot 9x8", "Hypercar WEC 2026 Evo"),
+            "Peugeot 9x8 (2026)"
+        );
+    }
+
+    #[test]
+    fn unique_car_name_is_car_type_otherwise() {
+        // Pas de catégorie « WEC YYYY » exploitable.
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", ""), "Peugeot 9x8");
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", "WEC 24"), "Peugeot 9x8");
+        assert_eq!(compute_unique_car_name("Peugeot 9x8", "ELMS 2024"), "Peugeot 9x8");
+        // Autre voiture : jamais de millésime.
+        assert_eq!(compute_unique_car_name("Ferrari 499P", "WEC 2024"), "Ferrari 499P");
+    }
+
+    #[test]
+    fn game_version_is_major_plus_four_digit_minor() {
+        assert_eq!(format_game_version("0.92"), "0.9200");
+        assert_eq!(format_game_version("1.0110"), "1.0110");
+        assert_eq!(format_game_version("1.1.2"), "1.1200");
+        // Mineur tronqué à 4 chiffres après concaténation des segments.
+        assert_eq!(format_game_version("1.12.345"), "1.1234");
+        assert_eq!(format_game_version("1"), "1.0000");
+        assert_eq!(format_game_version(""), ".0000");
+    }
+
+    #[test]
+    fn optimal_lap_needs_three_sectors() {
+        assert_eq!(compute_optimal_lap(Some(30.0), Some(31.5), Some(29.25)), Some(90.75));
+        assert_eq!(compute_optimal_lap(Some(30.0), None, Some(29.0)), None);
+        assert_eq!(compute_optimal_lap(None, None, None), None);
+    }
+}

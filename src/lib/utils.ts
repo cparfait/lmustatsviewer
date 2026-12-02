@@ -28,6 +28,9 @@ export function classOrder(cls: string): number {
     Hyper: 1,
     "LMP2 WEC": 2,
     "LMP2 ELMS": 3,
+    // LMP2 non résolu (catégorie sans WEC/ELMS) : reste dans la famille LMP2,
+    // avant LMP3 — comme `class_order` côté Rust (`models.rs`).
+    LMP2: 3,
     LMP3: 4,
     GT3: 5,
     GTE: 6,

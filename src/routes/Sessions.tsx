@@ -21,7 +21,7 @@ import { TrackFlag } from "@/components/TrackFlag";
 import { CarLogo } from "@/components/CarLogo";
 import { cn, formatTime, formatDateTime } from "@/lib/utils";
 import { finishStatusLabel } from "@/lib/finishStatus";
-import { usePageState, useChangeEffect } from "@/lib/usePageState";
+import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePageState";
 import {
   ChevronRight,
   Eye,
@@ -58,21 +58,23 @@ import type {
 const PAGE_SIZE_KEY = "sessions-page-size";
 
 /** Colonnes triables — clés reconnues par le backend (V1 `columnMap`). */
-type SortKey =
-  | "Date"
-  | "Track"
-  | "TrackCourse"
-  | "Setting"
-  | "SessionType"
-  | "Class"
-  | "Car"
-  | "Livery"
-  | "BestLap"
-  | "GridPos"
-  | "Position"
-  | "Progression"
-  | "Pitstops"
-  | "GameVersion";
+const SORT_KEYS = [
+  "Date",
+  "Track",
+  "TrackCourse",
+  "Setting",
+  "SessionType",
+  "Class",
+  "Car",
+  "Livery",
+  "BestLap",
+  "GridPos",
+  "Position",
+  "Progression",
+  "Pitstops",
+  "GameVersion",
+] as const;
+type SortKey = (typeof SORT_KEYS)[number];
 
 function ProgCell({ row }: { row: SessionListRow }) {
   if (row.session_type !== "Race" || row.progression == null) {
@@ -171,27 +173,45 @@ export function Sessions() {
     (k) => searchParams.has(k)
   );
   const [track, setTrack] = usePageState(
-    "sessions.track", () => searchParams.get("track") ?? "", deepLink
-  );
+    "sessions.track", () => searchParams.get("track") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
   const [trackCourse, setTrackCourse] = usePageState(
-    "sessions.trackCourse", () => searchParams.get("course") ?? "", deepLink
-  );
+    "sessions.trackCourse", () => searchParams.get("course") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
   const [carClass, setCarClass] = usePageState(
-    "sessions.carClass", () => searchParams.get("class") ?? "", deepLink
-  );
+    "sessions.carClass", () => searchParams.get("class") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
   const [car, setCar] = usePageState(
-    "sessions.car", () => searchParams.get("car") ?? "", deepLink
-  );
+    "sessions.car", () => searchParams.get("car") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
   const [sessionType, setSessionType] = usePageState(
-    "sessions.sessionType", () => searchParams.get("session_type") ?? "", deepLink
-  );
+    "sessions.sessionType", () => searchParams.get("session_type") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
   const [setting, setSetting] = usePageState(
-    "sessions.setting", () => searchParams.get("setting") ?? "", deepLink
-  );
+    "sessions.setting", () => searchParams.get("setting") ?? "", {
+    fresh: deepLink,
+    persist: true,
+  });
 
   // Tri + pagination
-  const [sortBy, setSortBy] = usePageState<SortKey>("sessions.sortBy", "Date");
-  const [sortDir, setSortDir] = usePageState<"asc" | "desc">("sessions.sortDir", "desc");
+  const [sortBy, setSortBy] = usePageState<SortKey>("sessions.sortBy", "Date", {
+    persist: true,
+    allowed: SORT_KEYS,
+  });
+  const [sortDir, setSortDir] = usePageState<"asc" | "desc">("sessions.sortDir", "desc", {
+    persist: true,
+    allowed: ["asc", "desc"],
+  });
   const [page, setPage] = usePageState("sessions.page", 1, deepLink);
   const [perPage, setPerPage] = useState(() => {
     const s = localStorage.getItem(PAGE_SIZE_KEY);
@@ -222,6 +242,13 @@ export function Sessions() {
         .map((c) => c.car),
     [filterOptions, carClass]
   );
+  // Filtres relus d'un lancement précédent : valeur disparue des données → « tous ».
+  useDropStaleChoice(track, setTrack, filterOptions?.tracks, "");
+  useDropStaleChoice(trackCourse, setTrackCourse, filterOptions ? layouts : null, "");
+  useDropStaleChoice(carClass, setCarClass, filterOptions?.classes, "");
+  useDropStaleChoice(car, setCar, filterOptions ? cars : null, "");
+  useDropStaleChoice(sessionType, setSessionType, filterOptions?.session_types, "");
+  useDropStaleChoice(setting, setSetting, filterOptions?.settings, "");
 
   useEffect(() => {
     queries.getSessionsOverview().then(setOverview).catch(() => {});

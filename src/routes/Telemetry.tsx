@@ -24,7 +24,7 @@ import { isTauri, telemetry } from "@/lib/api";
 import type { TelemetryFileInfo, TelemetryFolderStatus } from "@/lib/api";
 import { FLAG_OFFICIAL_LAPS, FLAG_TELEM_DIAG, useConfigFlag } from "@/lib/configFlag";
 import { sessionTypeFromFile } from "@/lib/ai/context/session-telemetry";
-import { usePageState, useChangeEffect } from "@/lib/usePageState";
+import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePageState";
 import { formatDateTime, formatTime } from "@/lib/utils";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
 
@@ -36,6 +36,9 @@ const PAGE_SIZE_KEY = "telemetry-page-size";
  */
 /** En dessous, un enregistrement sans tour complet est un fragment (s). */
 const FRAGMENT_MAX_S = 120;
+
+const SORT_KEYS = ["track", "layout", "car", "class", "session", "driver", "bestlap", "date"] as const;
+type SortKey = (typeof SORT_KEYS)[number];
 
 /** Aucun tour complet et durée connue et courte (durée inconnue : on ne masque pas). */
 function isFragment(f: TelemetryFileInfo): boolean {
@@ -73,26 +76,23 @@ export function Telemetry() {
       .catch(() => setFolder(null));
   }, [diagOn, rawFiles]);
 
-  const [fTrack, setFTrack] = usePageState("telemetry.track", "");
-  const [fClass, setFClass] = usePageState("telemetry.class", "");
-  const [fCar, setFCar] = usePageState("telemetry.car", "");
-  const [fSession, setFSession] = usePageState("telemetry.session", "");
+  const [fTrack, setFTrack] = usePageState("telemetry.track", "", { persist: true });
+  const [fClass, setFClass] = usePageState("telemetry.class", "", { persist: true });
+  const [fCar, setFCar] = usePageState("telemetry.car", "", { persist: true });
+  const [fSession, setFSession] = usePageState("telemetry.session", "", { persist: true });
   // Fragments (aucun tour complet ET moins de 2 min : sortie du garage, retour au
   // stand…) : masqués par défaut, une case les réaffiche. Un long enregistrement
   // sans passage sur la ligne reste visible (il contient de vraies données).
-  const [hideNoLap, setHideNoLap] = usePageState("telemetry.hideNoLap", true);
+  const [hideNoLap, setHideNoLap] = usePageState("telemetry.hideNoLap", true, { persist: true });
 
-  type SortKey =
-    | "track"
-    | "layout"
-    | "car"
-    | "class"
-    | "session"
-    | "driver"
-    | "bestlap"
-    | "date";
-  const [sortBy, setSortBy] = usePageState<SortKey>("telemetry.sortBy", "date");
-  const [sortDir, setSortDir] = usePageState<"asc" | "desc">("telemetry.sortDir", "desc");
+  const [sortBy, setSortBy] = usePageState<SortKey>("telemetry.sortBy", "date", {
+    persist: true,
+    allowed: SORT_KEYS,
+  });
+  const [sortDir, setSortDir] = usePageState<"asc" | "desc">("telemetry.sortDir", "desc", {
+    persist: true,
+    allowed: ["asc", "desc"],
+  });
   const onSort = (k: SortKey) => {
     if (k === sortBy) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else {
@@ -145,6 +145,11 @@ export function Telemetry() {
       sessions: [...sessionsT].sort(),
     };
   }, [files, fClass]);
+  // Filtres relus d'un lancement précédent : valeur disparue des fichiers → « tous ».
+  useDropStaleChoice(fTrack, setFTrack, files ? options.tracks : null, "");
+  useDropStaleChoice(fClass, setFClass, files ? options.classes : null, "");
+  useDropStaleChoice(fCar, setFCar, files ? options.cars : null, "");
+  useDropStaleChoice(fSession, setFSession, files ? options.sessions : null, "");
 
   const filteredFiles = useMemo(() => {
     return (files ?? []).filter((f) => {

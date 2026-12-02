@@ -27,7 +27,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { SessionBadge } from "@/components/SessionBadge";
 import { sessionTypeLabel as sharedSessionTypeLabel } from "@/lib/sessionLabels";
 import { getCircuitFlagUrlSync, classChartColor } from "@/lib/staticData";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import {
   cn,
   chartTooltipStyle,
@@ -86,12 +86,12 @@ export function Dashboard() {
   } = useAppStore();
 
   // Filtres (barre de recherche `index.php` V1) — appliqués côté client.
-  const [track, setTrack] = usePageState("dashboard.track", "");
-  const [trackCourse, setTrackCourse] = usePageState("dashboard.trackCourse", "");
-  const [carClass, setCarClass] = usePageState("dashboard.carClass", "");
-  const [car, setCar] = usePageState("dashboard.car", "");
-  const [sessionType, setSessionType] = usePageState("dashboard.sessionType", "");
-  const [setting, setSetting] = usePageState("dashboard.setting", "");
+  const [track, setTrack] = usePageState("dashboard.track", "", { persist: true });
+  const [trackCourse, setTrackCourse] = usePageState("dashboard.trackCourse", "", { persist: true });
+  const [carClass, setCarClass] = usePageState("dashboard.carClass", "", { persist: true });
+  const [car, setCar] = usePageState("dashboard.car", "", { persist: true });
+  const [sessionType, setSessionType] = usePageState("dashboard.sessionType", "", { persist: true });
+  const [setting, setSetting] = usePageState("dashboard.setting", "", { persist: true });
   const [collapsed, setCollapsed] = usePageState<Set<string>>("dashboard.collapsed", () => new Set());
 
   // Modale graphe de tours
@@ -142,6 +142,13 @@ export function Dashboard() {
     }
     return Array.from(set).sort();
   }, [bestLaps, carClass]);
+  // Filtres relus d'un lancement précédent : valeur disparue des données → « tous ».
+  useDropStaleChoice(track, setTrack, filterOptions?.tracks, "");
+  useDropStaleChoice(trackCourse, setTrackCourse, filterOptions ? layouts : null, "");
+  useDropStaleChoice(carClass, setCarClass, classes, "");
+  useDropStaleChoice(car, setCar, cars, "");
+  useDropStaleChoice(sessionType, setSessionType, filterOptions?.session_types, "");
+  useDropStaleChoice(setting, setSetting, filterOptions?.settings, "");
 
   // Filtrage des meilleurs tours (règle `index.php` array_filter).
   const visibleBestLaps = useMemo(() => {

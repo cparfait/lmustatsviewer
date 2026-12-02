@@ -17,7 +17,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { community, isTauri, setups as setupsApi, type CommunitySharedSetup, type SetupEntry } from "@/lib/api";
 import { APP_VERSION } from "@/lib/changelog";
 import { importShared, isTestBuild, sharedKey } from "@/lib/setupSharing";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { cn, formatTime } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
@@ -32,9 +32,9 @@ export function CommunitySetupsView({ lmuPath, onImported }: { lmuPath: string; 
   const [facets, setFacets] = useState<Facets | null>(null);
   const [rows, setRows] = useState<CommunitySharedSetup[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [cls, setCls] = usePageState("setups.community.class", "");
-  const [car, setCar] = usePageState("setups.community.car", "");
-  const [track, setTrack] = usePageState("setups.community.track", "");
+  const [cls, setCls] = usePageState("setups.community.class", "", { persist: true });
+  const [car, setCar] = usePageState("setups.community.car", "", { persist: true });
+  const [track, setTrack] = usePageState("setups.community.track", "", { persist: true });
   const [query, setQuery] = usePageState("setups.community.query", "");
   const [fetching, setFetching] = useState<number | null>(null);
   // Mon repère : mes propres setups s'ouvrent, ils ne se téléchargent pas.
@@ -81,6 +81,13 @@ export function CommunitySetupsView({ lmuPath, onImported }: { lmuPath: string; 
 
   const classes = useMemo(() => [...new Set((facets?.cars ?? []).map((c) => c.car_class))].sort(), [facets]);
   const cars = useMemo(() => (facets?.cars ?? []).filter((c) => !cls || c.car_class === cls), [facets, cls]);
+  // Filtres relus d'un lancement précédent : classe, voiture ou circuit sans
+  // setup partagé → « tous ».
+  const carFolders = useMemo(() => (facets ? cars.map((c) => c.car_folder) : null), [facets, cars]);
+  const trackNames = useMemo(() => facets?.tracks.map((x) => x.track) ?? null, [facets]);
+  useDropStaleChoice(cls, setCls, facets ? classes : null, "");
+  useDropStaleChoice(car, setCar, carFolders, "");
+  useDropStaleChoice(track, setTrack, trackNames, "");
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (rows ?? []).filter(

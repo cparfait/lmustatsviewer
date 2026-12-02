@@ -49,7 +49,7 @@ import {
 } from "@/lib/utils";
 import { records as recordsApi } from "@/lib/api";
 import type { RecordOverviewRow, RecordProgression } from "@/lib/api";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { useAppStore } from "@/stores/app";
 import {
   fetchBenchmarks,
@@ -205,12 +205,14 @@ function Overview({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [query, setQuery] = usePageState("records.query", "");
-  const [classFilter, setClassFilter] = usePageState("records.class", "");
+  const [classFilter, setClassFilter] = usePageState("records.class", "", { persist: true });
 
   const classes = useMemo(
     () => [...new Set(rows.map((r) => r.car_class))].sort(),
     [rows]
   );
+  // Classe relue d'un lancement précédent et disparue des records → « toutes ».
+  useDropStaleChoice(classFilter, setClassFilter, classes, "");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

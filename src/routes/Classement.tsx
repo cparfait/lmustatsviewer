@@ -31,7 +31,7 @@ import {
   type MyCombo,
 } from "@/lib/api";
 import { cn, formatTime } from "@/lib/utils";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { useAppStore } from "@/stores/app";
 import { TierBadge } from "@/components/TierBadge";
 import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
@@ -1558,15 +1558,21 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
   }, [open, openTrack]);
   const [collapsed, setCollapsed] = usePageState<Set<string>>("classement.collapsed", () => new Set());
   // Filtres (barre + clic sur une cellule, comme Sessions / Records).
-  const [fTrack, setFTrack] = usePageState("classement.track", "");
-  const [fCourse, setFCourse] = usePageState("classement.course", "");
-  const [fClass, setFClass] = usePageState("classement.class", "");
-  const [fCar, setFCar] = usePageState("classement.car", "");
-  const [fSession, setFSession] = usePageState<"" | "race" | "qualify" | "practice">("classement.session", "");
-  const [fMode, setFMode] = usePageState<"" | "online" | "offline">("classement.mode", "");
+  const [fTrack, setFTrack] = usePageState("classement.track", "", { persist: true });
+  const [fCourse, setFCourse] = usePageState("classement.course", "", { persist: true });
+  const [fClass, setFClass] = usePageState("classement.class", "", { persist: true });
+  const [fCar, setFCar] = usePageState("classement.car", "", { persist: true });
+  const [fSession, setFSession] = usePageState<"" | "race" | "qualify" | "practice">("classement.session", "", {
+    persist: true,
+    allowed: ["", "race", "qualify", "practice"],
+  });
+  const [fMode, setFMode] = usePageState<"" | "online" | "offline">("classement.mode", "", {
+    persist: true,
+    allowed: ["", "online", "offline"],
+  });
   // « Mes combos » : n'affiche que les combos roulés, teintés orange (re-clic = liste complète).
-  // Désactivé au lancement de l'app, puis retenu d'une visite à l'autre comme les filtres.
-  const [showMine, setShowMine] = usePageState("classement.showMine", false);
+  // Retenu d'une visite et d'un lancement à l'autre, comme les filtres.
+  const [showMine, setShowMine] = usePageState("classement.showMine", false, { persist: true });
   const gameVersions = useAppStore((s) => s.gameVersions);
   const selectedVersion = useAppStore((s) => s.selectedVersion);
   const setSelectedVersion = useAppStore((s) => s.setSelectedVersion);
@@ -1627,6 +1633,12 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
       cars: uniq(all.filter((r) => !fClass || r.combo.car_class === fClass).map((r) => r.combo.car_model)),
     };
   }, [rows, fTrack, fClass]);
+  // Filtres relus d'un lancement précédent : circuit, tracé, classe ou voiture
+  // disparus des données → retour à « tous ».
+  useDropStaleChoice(fTrack, setFTrack, rows ? options.tracks : null, "");
+  useDropStaleChoice(fCourse, setFCourse, rows ? options.courses : null, "");
+  useDropStaleChoice(fClass, setFClass, rows ? options.classes : null, "");
+  useDropStaleChoice(fCar, setFCar, rows ? options.cars : null, "");
 
   const groups = useMemo(() => {
     const m = new Map<string, Row[]>();

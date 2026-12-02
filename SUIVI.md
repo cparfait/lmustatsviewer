@@ -273,6 +273,13 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
 
 - ⏳ **Audit V3 (2026-11-23)** — [rapport et ordre de traitement](AUDIT-2026-11-23.md). ✅ Lot intégrité traité le 2026-11-23 (liens setup/session stables, dernier import valide conservé, verrou et revalidation disque de la purge, scan incomplet) ; ✅ Dépendances npm (communauté + application) et garde-fous de signature traités le 2026-11-23. ✅ Constats restants traités le même jour (crates Rust, multiclasse, valeurs du jeu, atelier, homonymes, modales, chargement, régie). Reste : validation dans l'app et en piste, mise à jour signée, restauration PostgreSQL, redéploiement du service communautaire. Les parcours en piste et l'auto-update signé restent à valider.
 
+- ✅ **Ordre de la classe « LMP2 » seule (2026-12-02, trouvé par les tests)** : `classOrder("LMP2")` valait 99
+  côté TS contre 3 côté Rust. **Aligné sur le Rust** (mainteneur : « Oui, aligner ») : LMP2 seule = 3. Sources : la
+  LMP2 se classe après l'Hypercar et avant LMP3 / LMGT3 (WEC au Mans, ELMS). Les 224 XML du jeu n'ont aucune
+  LMP2 « seule » (WEC 2023-2026 ou ELMS 2025) : filet de sécurité, sans effet visible aujourd'hui.
+- ⏳ **Tests, lots 2 et 3 (2026-12-02)** : calculs TS de télémétrie et du coach, puis site (`esc()`, formats) et
+  `/health`. Détail dans le journal du 2026-12-02.
+
 - ⏳ **Libellé des classes (2026-10-21, reporté par le mainteneur)** : les XML du jeu écrivent
   `<CarClass>` = `GT3` / `GTE` / `Hyper` / `LMP2` / `LMP2_ELMS` / `LMP3` (227 fichiers vérifiés) ;
   « LMGT3 » n'apparaît que dans les noms de voitures (`<CarType>`). Option : afficher « LMGT3 » (et
@@ -947,6 +954,37 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 ## 8. Journal de bord
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
+
+### 2026-12-02 — Tests : état des lieux et lot 1 (règles verrouillées §3)
+
+**Demande** : conseil d'un utilisateur (« tout couvrir de tests »). État des lieux, plan par risque, puis lot 1
+validé par le mainteneur (« Oui, lot 1 + SQL »). Tests seuls : aucun comportement modifié.
+- ✅ **État des lieux** : testkit de l'app (23 suites, ~8 500 assertions), Rust (~230 tests), API communautaire
+  (76 tests, toutes les routes sauf `/health`). Le live est bien couvert ; le manque était le socle d'indexation :
+  règles §3.2 à §3.6 sans test direct. Lots suivants proposés : lot 2 = calculs TS de télémétrie et du coach
+  (`lapMetrics`, `theoreticalBest`, `coach/apex`, `coach/predictive`) ; lot 3 = site (`esc()` contre le XSS,
+  `fmtTime`, `slugify`, `classKey` via `node:vm`) + `/health`.
+- ✅ **Rust, 20 tests** : `models.rs` (normalisation de classe, nom unique Peugeot 2024/25, `format_game_version`,
+  `class_order`, tour optimal) ; `indexer.rs` (agrégats §3.2 complets, progression, Driver Swap par XML,
+  groupement d'événements §3.3 au seuil de 7 200 s, normalisation écrite en base) ; `queries.rs`
+  (`compare_versions`, stats du tableau de bord §3.4 sur 5 séances indexées + base vide).
+- ✅ **Refactor mécanique validé** : le corps de `get_dashboard_stats` est passé dans `dashboard_stats(&Connection)`,
+  même SQL, pour le tester sans état Tauri.
+- ✅ **TS** : nouvelle suite `rules.suite.ts` (`formatTime`, `formatGap`, `formatSectorSeconds`, `classOrder`,
+  `compareVersions`, dates avec fuseau, `carNumberPrefix`).
+- ✅ `cargo test --lib` : **241 réussis**, 7 ignorés. Le binaire de test a besoin des DLL natives dans le `PATH`
+  (sinon `STATUS_DLL_NOT_FOUND`) : `resources/stt/lib` (Vosk) et `resources/stt/sherpa`. API : 76/76.
+- ⚠️ `npm test` : 6 échecs dans `radio.suite` (`vHazardAhead`, `vCautionBox`… pas encore dans les phrases
+  préparées) et `tsc -b` en erreur sur `Classement.tsx` (`useDropStaleChoice`) : chantiers en cours d'autres
+  sessions, hors de ce lot. Aucun échec dans les suites de ce lot.
+- ⚠️ **Écart trouvé, non corrigé** (hors périmètre, décision du mainteneur) : `classOrder("LMP2")` vaut 99 côté TS
+  (`src/lib/utils.ts`) contre 3 côté Rust (`models.rs`) → une LMP2 sans catégorie WEC/ELMS est triée après la GTE
+  dans l'interface. `rules.suite.ts` fige la valeur actuelle : à mettre à jour si on aligne.
+- ✅ **Écart aligné ensuite** (mainteneur : « Oui, aligner », après recherche) : `classOrder("LMP2")` = 3 dans
+  `src/lib/utils.ts`, `rules.suite.ts` mis à jour, changelog 1.0.10 « fixed » (5 langues). Les 224 XML du jeu
+  n'ont aucune LMP2 sans WEC/ELMS : aucun effet visible aujourd'hui. `npm test` : 8 865 réussis, 0 échec ;
+  `tsc -b` propre.
+- 📋 **Prochaine étape** : lot 2 de tests (calculs TS de télémétrie et du coach).
 
 ### 2026-12-02 — Filtres retrouvés au redémarrage de l'app
 

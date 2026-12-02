@@ -77,6 +77,11 @@ pub struct DashboardStats {
 #[tauri::command]
 pub fn get_dashboard_stats(db: State<'_, DbState>) -> Result<DashboardStats, AppError> {
     let conn = get_conn(&db)?;
+    dashboard_stats(&conn)
+}
+
+/// Corps de `get_dashboard_stats`, sur une connexion (testable sans état Tauri).
+fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
     let mut stats = DashboardStats::default();
 
     conn.query_row(
@@ -1065,4 +1070,139 @@ pub fn save_text_file(path: String, content: String) -> Result<(), AppError> {
     }
     std::fs::write(&path, content)?;
     Ok(())
+}
+
+/// Règles verrouillées SUIVI.md §3.4 (stats du tableau de bord) et filtre de
+/// version : ces tests figent le comportement actuel.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cmp::Ordering;
+    use std::time::UNIX_EPOCH;
+
+    #[test]
+    fn versions_compare_segment_by_segment() {
+        assert_eq!(compare_versions("1.0110", "0.9200"), Ordering::Greater);
+        assert_eq!(compare_versions("0.9200", "1.0110"), Ordering::Less);
+        assert_eq!(compare_versions("1.1200", "1.1200"), Ordering::Equal);
+        // Comparaison numérique, pas textuelle.
+        assert_eq!(compare_versions("1.10", "1.9"), Ordering::Greater);
+        // Segment manquant ou illisible = 0.
+        assert_eq!(compare_versions("1", "1.0000"), Ordering::Equal);
+        assert_eq!(compare_versions("1.x", "1.0"), Ordering::Equal);
+    }
+
+    fn driver(name: &str, car: &str, pos: i32, grid: i32, status: &str, laps: &str) -> String {
+        format!(
+            "<Driver><Name>{name}</Name><CarClass>GT3</CarClass><CarType>{car}</CarType>\
+             <ClassPosition>{pos}</ClassPosition><ClassGridPos>{grid}</ClassGridPos>\
+             <FinishStatus>{status}</FinishStatus>{laps}</Driver>"
+        )
+    }
+
+    fn lap(n: i32, t: f64) -> String {
+        let s = t / 3.0;
+        format!("<Lap num=\"{n}\" p=\"1\" s1=\"{s}\" s2=\"{s}\" s3=\"{s}\">{t}</Lap>")
+    }
+
+    fn write(dir: &std::path::Path, name: &str, ts: i64, setting: &str, track: &str, section: &str, drivers: &str) {
+        let xml = format!(
+            "<?xml version=\"1.0\"?><rFactorXML><RaceResults><Setting>{setting}</Setting>\
+             <DateTime>{ts}</DateTime><TrackVenue>{track}</TrackVenue><TrackCourse>{track}</TrackCourse>\
+             <{section}>{drivers}</{section}></RaceResults></rFactorXML>"
+        );
+        let path = dir.join(name);
+        std::fs::write(&path, xml).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_000_000))
+            .unwrap();
+    }
+
+    fn approx(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-9, "{a} ≠ {b}");
+    }
+
+    /// §3.4 sur une base indexée depuis 5 séances : 3 courses en ligne (dont un
+    /// abandon), 1 course hors ligne, 1 séance d'essais.
+    #[test]
+    fn dashboard_stats_follow_locked_rules() {
+        let dir = std::env::temp_dir().join(format!("lmusv-dashboard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. En ligne, Sebring : P2 depuis P5 ; un rival plus rapide dans la classe.
+        let me1 = driver("Me", "Car A", 2, 5, "Finished Normally", &lap(1, 90.0));
+        let rival = driver("Rival", "Car A", 1, 1, "Finished Normally", &lap(1, 89.0));
+        write(&dir, "1.xml", 10_000, "Multiplayer", "Sebring", "Race", &format!("{me1}{rival}"));
+        // 2. En ligne, Spa : victoire depuis la pole.
+        let me2 = driver("Me", "Car B", 1, 1, "Finished Normally", &format!("{}{}", lap(1, 100.0), lap(2, 100.0)));
+        write(&dir, "2.xml", 50_000, "Multiplayer", "Spa", "Race", &me2);
+        // 3. Hors ligne, Monza : P3 depuis P8.
+        let me3 = driver("Me", "Car A", 3, 8, "Finished Normally", &lap(1, 95.0));
+        write(&dir, "3.xml", 90_000, "Race Weekend", "Monza", "Race", &me3);
+        // 4. En ligne, Spa : abandon, un tour sans chrono.
+        let me4 = driver("Me", "Car A", 10, 2, "DNF", "<Lap num=\"1\" p=\"1\">--.----</Lap>");
+        write(&dir, "4.xml", 130_000, "Multiplayer", "Spa", "Race", &me4);
+        // 5. Essais hors ligne, Spa : 3 tours valides.
+        let me5 = driver("Me", "Car B", 1, 0, "None", &format!("{}{}{}", lap(1, 100.0), lap(2, 100.0), lap(3, 100.0)));
+        write(&dir, "5.xml", 170_000, "Race Weekend", "Spa", "Practice1", &me5);
+
+        let mut conn = crate::db::open_test_db();
+        let report = crate::commands::indexer::sync_results(&mut conn, &dir, "Me").unwrap();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        let s = dashboard_stats(&conn).unwrap();
+
+        assert_eq!(s.total_sessions, 5);
+        // Meilleur résultat : en ligne + arrivée normale seulement.
+        assert_eq!(s.best_finish, Some(1));
+        assert_eq!(s.best_progression, Some(5));
+        assert_eq!((s.podiums, s.wins, s.top10), (3, 1, 3));
+        assert_eq!((s.races_total, s.races_finished, s.dnf), (4, 3, 1));
+        approx(s.avg_progression.unwrap(), 8.0 / 3.0);
+
+        assert_eq!((s.online_wins, s.online_podiums, s.online_top5, s.online_top10), (1, 2, 2, 2));
+        assert_eq!((s.online_races_total, s.online_races_finished, s.online_dnf), (3, 2, 1));
+        approx(s.online_avg_progression.unwrap(), 1.5);
+
+        assert_eq!((s.offline_wins, s.offline_podiums, s.offline_top5, s.offline_top10), (0, 1, 1, 1));
+        assert_eq!((s.offline_races_total, s.offline_races_finished, s.offline_dnf), (1, 1, 0));
+        approx(s.offline_avg_progression.unwrap(), 5.0);
+        assert_eq!(s.offline_best_finish, Some(3));
+
+        // Meilleur tour de la classe : Sebring perdu face au rival, Spa et Monza gagnés.
+        assert_eq!(s.fastest_laps, 2);
+
+        // Tours 4-chronos (§3.4) : 1 + 2 + 1 + 0 + 3 ; temps 685 s → 0,2 h.
+        assert_eq!(s.total_laps_valid, 7);
+        assert_eq!(s.total_laps, 8);
+        assert_eq!(s.total_laps_invalid, 1);
+        approx(s.total_driving_hours, 0.2);
+
+        // Favoris : max de tours valides cumulés.
+        assert_eq!(s.favorite_track.as_deref(), Some("Spa"));
+        assert_eq!(s.favorite_car.as_deref(), Some("Car B"));
+        assert_eq!(s.best_finish_track.as_deref(), Some("Spa"));
+        assert_eq!(s.best_finish_car.as_deref(), Some("Car B"));
+        assert_eq!(s.best_progression_track.as_deref(), Some("Monza"));
+        assert_eq!(s.best_progression_car.as_deref(), Some("Car A"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Base vide : aucun « N/A » inventé, compteurs à zéro.
+    #[test]
+    fn dashboard_stats_on_empty_db() {
+        let conn = crate::db::open_test_db();
+        let s = dashboard_stats(&conn).unwrap();
+        assert_eq!(s.total_sessions, 0);
+        assert_eq!(s.best_finish, None);
+        assert_eq!(s.best_progression, None);
+        assert_eq!(s.podiums, 0);
+        assert_eq!(s.total_laps_valid, 0);
+        assert_eq!(s.favorite_track, None);
+        assert_eq!(s.best_finish_track, None);
+    }
 }

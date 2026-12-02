@@ -1322,4 +1322,261 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    // ── Règles verrouillées SUIVI.md §3.2 / §3.3 : agrégats, relais, événements ──
+
+    fn driver(laps: Vec<crate::xml_parser::ParsedLap>) -> crate::xml_parser::ParsedDriver {
+        crate::xml_parser::ParsedDriver {
+            name: "Me".into(),
+            veh_file: String::new(),
+            veh_name: String::new(),
+            category: String::new(),
+            car_type: String::new(),
+            car_class: String::new(),
+            car_number: 0,
+            team_name: String::new(),
+            is_player: true,
+            position: 1,
+            grid_pos: 5,
+            class_position: 2,
+            class_grid_pos: 5,
+            best_lap_time: 0.0,
+            total_laps: laps.len() as i32,
+            finish_time: 0.0,
+            finish_status: "Finished Normally".into(),
+            dnf_reason: String::new(),
+            pitstops: 0,
+            control_aids: String::new(),
+            laps,
+        }
+    }
+
+    fn approx(a: Option<f64>, b: f64) {
+        let v = a.expect("valeur attendue");
+        assert!((v - b).abs() < 1e-9, "{v} ≠ {b}");
+    }
+
+    /// §3.2 : best_lap (4 chronos) et ses secteurs, abs_best par secteur (tous
+    /// tours), optimal, tours valides et temps total, vmax, tours en tête,
+    /// carburant départ / arrivée, médiane, écart-type de population, moyenne des 5.
+    #[test]
+    fn aggregates_follow_locked_rules() {
+        let mut l1 = lap(1, 92.0, Some((31.0, 30.5, 30.5)), false);
+        l1.position = 2;
+        l1.top_speed = 280.0;
+        l1.fuel = Some(0.8);
+        l1.fuel_used = Some(0.05);
+        let mut l2 = lap(2, 90.0, Some((30.0, 30.2, 29.8)), false);
+        l2.top_speed = 290.0;
+        l2.fuel = Some(0.75);
+        l2.fuel_used = Some(0.05);
+        let mut l3 = lap(3, 91.0, Some((29.5, 31.0, 30.5)), false);
+        l3.top_speed = 285.0;
+        l3.fuel = Some(0.70);
+        // Tour chronométré sans s1/s3 : pas « valide », mais son s2 compte en absolu.
+        let mut l4 = lap(4, 95.0, None, false);
+        l4.s2 = Some(29.9);
+        l4.fuel = Some(0.65);
+        // Tour sans temps : ignoré partout sauf « tours en tête » (ici 3e).
+        let mut l5 = lap(5, 0.0, None, false);
+        l5.position = 3;
+        l5.fuel = Some(0.1);
+
+        let a = compute_aggregates(&driver(vec![l1, l2, l3, l4, l5]), "Race");
+        assert_eq!(a.best_lap, Some(90.0));
+        assert_eq!((a.best_lap_s1, a.best_lap_s2, a.best_lap_s3), (Some(30.0), Some(30.2), Some(29.8)));
+        assert_eq!((a.abs_best_s1, a.abs_best_s2, a.abs_best_s3), (Some(29.5), Some(29.9), Some(29.8)));
+        approx(a.optimal_lap, 29.5 + 29.9 + 29.8);
+        assert_eq!(a.total_laps_valid, 3);
+        approx(Some(a.total_lap_time), 273.0);
+        assert_eq!(a.vmax, Some(290.0));
+        assert_eq!(a.laps_led, 3);
+        approx(a.start_fuel, 85.0);
+        approx(a.finish_fuel, 65.0);
+        // Temps > 0 : 90, 91, 92, 95.
+        approx(a.median_lap, 91.5);
+        approx(a.std_dev, 3.5f64.sqrt());
+        approx(a.avg_best_5, 92.0);
+        assert_eq!(a.progression, Some(3));
+    }
+
+    #[test]
+    fn aggregates_without_laps_are_empty() {
+        let a = compute_aggregates(&driver(vec![]), "Race");
+        assert_eq!(a.best_lap, None);
+        assert_eq!(a.optimal_lap, None);
+        assert_eq!(a.vmax, None);
+        assert_eq!(a.total_laps_valid, 0);
+        assert_eq!(a.median_lap, None);
+        assert_eq!(a.std_dev, None);
+        assert_eq!(a.avg_best_5, None);
+        assert_eq!(a.start_fuel, None);
+    }
+
+    /// Moyenne des 5 meilleurs (pas de tous) ; un seul tour → pas d'écart-type.
+    #[test]
+    fn average_of_five_best_and_single_lap() {
+        let laps = (0..7).map(|i| lap(i + 1, 106.0 - i as f64, None, false)).collect();
+        let a = compute_aggregates(&driver(laps), "Practice1");
+        approx(a.avg_best_5, 102.0);
+        approx(a.median_lap, 103.0);
+        assert_eq!(a.best_lap, None, "aucun tour à 4 chronos");
+
+        let a = compute_aggregates(&driver(vec![lap(1, 100.0, None, false)]), "Practice1");
+        approx(a.median_lap, 100.0);
+        assert_eq!(a.std_dev, None);
+    }
+
+    /// Optimal absent si un secteur n'a jamais été chronométré.
+    #[test]
+    fn optimal_lap_missing_sector_is_none() {
+        let mut l = lap(1, 95.0, None, false);
+        l.s1 = Some(30.0);
+        l.s2 = Some(31.0);
+        let a = compute_aggregates(&driver(vec![l]), "Practice1");
+        assert_eq!(a.optimal_lap, None);
+        assert_eq!(a.abs_best_s1, Some(30.0));
+    }
+
+    /// §3.2 : progression = classGridPos − classPosition, en course, arrivée
+    /// normale et place de départ connue seulement.
+    #[test]
+    fn progression_only_for_finished_races_with_grid() {
+        let laps = || vec![lap(1, 90.0, Some((30.0, 30.0, 30.0)), false)];
+        assert_eq!(compute_aggregates(&driver(laps()), "Race").progression, Some(3));
+
+        let mut back = driver(laps());
+        back.class_grid_pos = 1;
+        back.class_position = 4;
+        assert_eq!(compute_aggregates(&back, "Race").progression, Some(-3));
+
+        assert_eq!(compute_aggregates(&driver(laps()), "Qualify").progression, None);
+
+        let mut dnf = driver(laps());
+        dnf.finish_status = "DNF".into();
+        assert_eq!(compute_aggregates(&dnf, "Race").progression, None);
+
+        let mut no_grid = driver(laps());
+        no_grid.class_grid_pos = 0;
+        assert_eq!(compute_aggregates(&no_grid, "Race").progression, None);
+    }
+
+    fn results_xml(ts: i64, setting: &str, track: &str, section: &str, driver: &str) -> String {
+        format!(
+            "<?xml version=\"1.0\"?><rFactorXML><RaceResults>\
+             <Setting>{setting}</Setting><DateTime>{ts}</DateTime>\
+             <TrackVenue>{track}</TrackVenue><TrackCourse>{track}</TrackCourse>\
+             <GameVersion>1.1.2</GameVersion>\
+             <{section}>{driver}</{section}></RaceResults></rFactorXML>"
+        )
+    }
+
+    fn me(class: &str, category: &str, car: &str, status: &str, laps: &str) -> String {
+        format!(
+            "<Driver><Name>Me</Name><CarClass>{class}</CarClass><Category>{category}</Category>\
+             <CarType>{car}</CarType><ClassPosition>2</ClassPosition><ClassGridPos>5</ClassGridPos>\
+             <FinishStatus>{status}</FinishStatus>{laps}</Driver>"
+        )
+    }
+
+    const ONE_LAP: &str = "<Lap num=\"1\" p=\"1\" s1=\"30.0\" s2=\"30.0\" s3=\"30.0\">90.0</Lap>";
+
+    fn player_status(dir: &Path, xml: &str) -> String {
+        let f = dir.join("swap.xml");
+        std::fs::write(&f, xml).unwrap();
+        let parsed = crate::xml_parser::parse_xml_file(&f).unwrap();
+        parsed.sessions[0].drivers[0].finish_status.clone()
+    }
+
+    /// §3.2 Driver Swap : course + DNF + dernier tour au stand ET chronométré.
+    #[test]
+    fn driver_swap_detection() {
+        let dir = test_dir("swap");
+        let pit_lap = format!("{ONE_LAP}<Lap num=\"2\" p=\"1\" pit=\"1\">95.0</Lap>");
+        let pit_untimed = format!("{ONE_LAP}<Lap num=\"2\" p=\"1\" pit=\"1\">--.----</Lap>");
+        let no_pit = format!("{ONE_LAP}<Lap num=\"2\" p=\"1\">95.0</Lap>");
+        let race = |laps: &str, status: &str| {
+            results_xml(1_000, "Race Weekend", "Sebring", "Race", &me("GT3", "", "Car", status, laps))
+        };
+        assert_eq!(player_status(&dir, &race(&pit_lap, "DNF")), "Driver Swap");
+        assert_eq!(player_status(&dir, &race(&pit_untimed, "DNF")), "DNF");
+        assert_eq!(player_status(&dir, &race(&no_pit, "DNF")), "DNF");
+        assert_eq!(player_status(&dir, &race(&pit_lap, "Finished Normally")), "Finished Normally");
+        let quali = results_xml(1_000, "Race Weekend", "Sebring", "Qualify", &me("GT3", "", "Car", "DNF", &pit_lap));
+        assert_eq!(player_status(&dir, &quali), "DNF");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// §3.3 : en ligne, même circuit et moins de 7 200 s après la première
+    /// séance du groupe → même événement ; hors ligne, seulement au même timestamp.
+    #[test]
+    fn event_groups_follow_locked_rule() {
+        let dir = test_dir("events");
+        let d = me("GT3", "", "Car", "Finished Normally", ONE_LAP);
+        let files = [
+            ("a.xml", 10_000, "Multiplayer", "Sebring"),
+            ("b.xml", 10_000 + 7_199, "Multiplayer", "Sebring"), // rejoint a
+            ("c.xml", 10_000 + 7_200, "Multiplayer", "Sebring"), // seuil atteint → nouveau
+            ("d.xml", 17_300, "Multiplayer", "Spa"),             // autre circuit → nouveau
+            ("e.xml", 18_000, "Race Weekend", "Spa"),            // hors ligne → nouveau
+            ("f.xml", 18_000, "Race Weekend", "Spa"),            // même timestamp → rejoint e
+            ("g.xml", 18_100, "Race Weekend", "Spa"),            // hors ligne, autre ts → nouveau
+        ];
+        for (name, ts, setting, track) in files {
+            write_xml(&dir.join(name), &results_xml(ts, setting, track, "Race", &d), 1_000_000);
+        }
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let ev = |name: &str| -> i64 {
+            conn.query_row("SELECT event_id FROM xml_index WHERE filename = ?1", params![name], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(ev("a.xml"), 10_000);
+        assert_eq!(ev("b.xml"), 10_000);
+        assert_eq!(ev("c.xml"), 17_200);
+        assert_eq!(ev("d.xml"), 17_300);
+        assert_eq!(ev("e.xml"), 18_000);
+        assert_eq!(ev("f.xml"), 18_000);
+        assert_eq!(ev("g.xml"), 18_100);
+        // Les séances suivent l'événement de leur fichier.
+        let mismatched: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sessions s JOIN xml_index x ON x.id = s.xml_id WHERE s.event_id <> x.event_id",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(mismatched, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// §3.2 de bout en bout : classe normalisée, nom unique, version formatée et
+    /// agrégats écrits en base pour le joueur.
+    #[test]
+    fn indexed_player_row_applies_normalization() {
+        let dir = test_dir("normalize");
+        let peugeot = me("Hyper", "WEC 2025", "Peugeot 9x8", "Finished Normally", ONE_LAP);
+        let lmp2 = me("LMP2", "ELMS 2025", "Oreca 07", "Finished Normally", ONE_LAP);
+        write_xml(&dir.join("p.xml"), &results_xml(1_000, "Multiplayer", "Sebring", "Race", &peugeot), 1_000_000);
+        write_xml(&dir.join("o.xml"), &results_xml(9_000, "Multiplayer", "Spa", "Race", &lmp2), 1_000_000);
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let row = |file: &str| -> (String, String, String, Option<f64>, Option<i64>) {
+            conn.query_row(
+                "SELECT r.car_class, r.unique_car_name, x.game_version, r.best_lap, r.progression
+                 FROM results r JOIN sessions s ON s.id = r.session_id JOIN xml_index x ON x.id = s.xml_id
+                 WHERE r.is_player = 1 AND x.filename = ?1",
+                params![file],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            row("p.xml"),
+            ("Hyper".into(), "Peugeot 9x8 (2024/25)".into(), "1.1200".into(), Some(90.0), Some(3))
+        );
+        assert_eq!(row("o.xml").0, "LMP2 ELMS");
+        assert_eq!(row("o.xml").1, "Oreca 07");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

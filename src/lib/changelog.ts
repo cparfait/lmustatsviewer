@@ -935,6 +935,7 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Filter bleiben jetzt nach einem Neustart der App erhalten: Strecke, Layout, Klasse, Auto, Sessiontyp, Version, Sortierung und Optionen auf den Seiten Dashboard, Sessions, Rekorde, Referenzen, Rangliste, Telemetrie, Setups (und Community-Setups) sowie in der Karriere im Profil. Eine Auswahl, die es nicht mehr gibt (Strecke, Auto oder Version aus deinen Daten verschwunden), springt auf „Alle“ zurück. Suchfelder und Seitennummer starten weiterhin leer.",
               it: "I filtri ora restano quando riavvii l'app: circuito, tracciato, classe, auto, tipo di sessione, versione, ordinamento e opzioni delle pagine Dashboard, Sessioni, Record, Riferimenti, Classifica, Telemetria, Setup (e setup della community) e della carriera nel Profilo. Una scelta che non esiste più (circuito, auto o versione spariti dai tuoi dati) torna a «Tutti». I campi di ricerca e il numero di pagina ripartono sempre vuoti.",
             },
+          },
           {
             text: {
               en: "Piper voice: after installing a voice, the app offers to generate its fixed phrases on your PC (about one minute and 30 MB, nothing sent online). They then play without waiting for Piper, from the very first launch. A “Prepared Piper phrases” row does the same for the chosen voice.",
@@ -1748,6 +1749,15 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            text: {
+              en: "Class order: an LMP2 whose results file says neither WEC nor ELMS is now sorted with the LMP2s, before the LMP3, instead of after the GTE.",
+              fr: "Ordre des classes : une LMP2 dont le fichier de résultats n'indique ni WEC ni ELMS est désormais rangée avec les LMP2, avant la LMP3, et non plus après la GTE.",
+              es: "Orden de clases: un LMP2 cuyo archivo de resultados no indica ni WEC ni ELMS se ordena ahora con los LMP2, antes del LMP3, y ya no después del GTE.",
+              de: "Klassenreihenfolge: Ein LMP2, dessen Ergebnisdatei weder WEC noch ELMS angibt, wird jetzt bei den LMP2 vor dem LMP3 einsortiert statt nach dem GTE.",
+              it: "Ordine delle classi: una LMP2 il cui file dei risultati non indica né WEC né ELMS ora viene ordinata con le LMP2, prima della LMP3, e non più dopo la GTE.",
+            },
+          },
           {
             text: {
               en: "Telemetry, 3D view: the track surface no longer shows spikes, steps or twists where two parts of the circuit run close together (hairpins, parallel straights, pit lane). Each section now takes its height from the right place in the lap, and the ribbon is smoothed.",

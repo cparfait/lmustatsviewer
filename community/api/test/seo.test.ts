@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { describe, test } from "node:test";
+import { injectHead, isIndexedPage, robotsTxt, seoHeadLinks, sitemapXml, SITE_LANGS } from "../src/seo.js";
+import { populate, setup } from "./helpers.js";
+
+const URL_ = "https://lmu.example";
+
+describe("seo : liens canonique et hreflang", () => {
+  test("pages indexables seulement", () => {
+    for (const p of ["/", "/index.html", "/classements.html", "/combo.html", "/pilote.html", "/changelog.html"]) assert.ok(isIndexedPage(p), p);
+    for (const p of ["/setups.html", "/assets/site.js", "/api/v1/combos"]) assert.ok(!isIndexedPage(p), p);
+    assert.equal(seoHeadLinks(URL_, "/setups.html", new URLSearchParams()), "");
+  });
+
+  test("classements : canonique sans paramètre, une variante par langue et x-default", () => {
+    const html = seoHeadLinks(URL_, "/classements.html", new URLSearchParams("sort=az"));
+    assert.match(html, /<link rel="canonical" href="https:\/\/lmu\.example\/classements\.html">/);
+    assert.match(html, /<meta property="og:url" content="https:\/\/lmu\.example\/classements\.html">/);
+    assert.match(html, /hreflang="x-default" href="https:\/\/lmu\.example\/classements\.html"/);
+    for (const l of SITE_LANGS) assert.match(html, new RegExp(`hreflang="${l}" href="https://lmu\\.example/classements\\.html\\?lang=${l}"`));
+  });
+
+  test("une version linguistique est son propre canonique ; langue inconnue ignorée", () => {
+    assert.match(seoHeadLinks(URL_, "/classements.html", new URLSearchParams("lang=FR")), /rel="canonical" href="https:\/\/lmu\.example\/classements\.html\?lang=fr"/);
+    assert.match(seoHeadLinks(URL_, "/classements.html", new URLSearchParams("lang=xx")), /rel="canonical" href="https:\/\/lmu\.example\/classements\.html"/);
+  });
+
+  test("combo : seuls circuit, tracé et classe restent dans le canonique, échappés", () => {
+    const q = new URLSearchParams({ track: "Spa", course: "Spa \"GP\"", class: "GT3", car: "BMW", version: "1.2", lang: "de" });
+    const html = seoHeadLinks(URL_, "/combo.html", q);
+    assert.match(html, /rel="canonical" href="https:\/\/lmu\.example\/combo\.html\?track=Spa&amp;course=Spa\+%22GP%22&amp;class=GT3&amp;lang=de"/);
+    assert.doesNotMatch(html, /car=|version=/);
+  });
+
+  test("index.html et / partagent le canonique /", () => {
+    assert.match(seoHeadLinks(URL_, "/index.html", new URLSearchParams()), /rel="canonical" href="https:\/\/lmu\.example\/"/);
+  });
+
+  test("insertion avant </head>, page sans </head> inchangée", () => {
+    assert.equal(injectHead("<head><title>x</title></head><body>", "<link>"), "<head><title>x</title><link>\n</head><body>");
+    assert.equal(injectHead("<p>x</p>", "<link>"), "<p>x</p>");
+    assert.equal(injectHead("<head></head>", ""), "<head></head>");
+  });
+});
+
+describe("seo : robots.txt et sitemap.xml", () => {
+  test("robots.txt pointe le sitemap et ferme l'API", () => {
+    const txt = robotsTxt(URL_);
+    assert.match(txt, /^Sitemap: https:\/\/lmu\.example\/sitemap\.xml$/m);
+    assert.match(txt, /^Disallow: \/api\/$/m);
+  });
+
+  test("sitemap : pages fixes, un combo par circuit × tracé × classe (doublons de version fusionnés)", () => {
+    const row = { track: "Le Mans", track_course: "Circuit de la Sarthe", car_class: "Hypercar" };
+    const xml = sitemapXml(URL_, [row, { ...row }, { ...row, car_class: "GT3" }]);
+    assert.equal(xml.match(/<url>/g)?.length, 3 + 2);
+    assert.match(xml, /<loc>https:\/\/lmu\.example\/combo\.html\?track=Le\+Mans&amp;course=Circuit\+de\+la\+Sarthe&amp;class=Hypercar<\/loc>/);
+    assert.match(xml, /<xhtml:link rel="alternate" hreflang="it" href="https:\/\/lmu\.example\/classements\.html\?lang=it"\/>/);
+    assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+  });
+});
+
+describe("seo : servi par l'application", () => {
+  test("pages HTML enrichies, robots.txt et sitemap des combos réels", async () => {
+    const ctx = await setup({ siteDir: resolve("../site"), publicUrl: URL_ });
+    await populate(ctx.app, 2);
+
+    const page = await ctx.app.request("/classements.html?lang=es");
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("cache-control"), "no-cache");
+    assert.equal(page.headers.get("content-length"), null);
+    const html = await page.text();
+    assert.match(html, /<link rel="canonical" href="https:\/\/lmu\.example\/classements\.html\?lang=es">\n[\s\S]*<\/head>/);
+    assert.match(html, /<title data-i18n="meta\.lbTitle">LMU Leaderboards/);
+
+    // Page hors index (setups) : servie telle quelle.
+    assert.doesNotMatch(await (await ctx.app.request("/setups.html")).text(), /rel="canonical"/);
+
+    const robots = await ctx.app.request("/robots.txt");
+    assert.equal(robots.status, 200);
+    assert.match(await robots.text(), /Sitemap: https:\/\/lmu\.example\/sitemap\.xml/);
+
+    const sitemap = await ctx.app.request("/sitemap.xml");
+    assert.equal(sitemap.status, 200);
+    assert.match(sitemap.headers.get("content-type") ?? "", /application\/xml/);
+    assert.match(await sitemap.text(), /combo\.html\?track=Michelin\+Raceway\+Road\+Atlanta&amp;course=Michelin\+Raceway\+Road\+Atlanta&amp;class=GT3<\/loc>/);
+    await ctx.close();
+  });
+});

@@ -1,6 +1,6 @@
 // Fiche pilote : son rang sur chaque combo, une carte par circuit (même présentation que
 // l'accueil et que la page Classements de l'app). Un pilote anonyme n'a pas de fiche.
-/* global toggleInlineBoard, avatarImg, initialsBadge, countryFlag, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, flagImg, carImg, classBadge, chrome, dataReady */
+/* global setPageMeta, toggleInlineBoard, avatarImg, initialsBadge, countryFlag, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, flagImg, carImg, classBadge, chrome, dataReady */
 "use strict";
 
 const RANKED_MIN = 20;
@@ -36,7 +36,7 @@ chrome();
     return;
   }
   $("notice").innerHTML = ""; // squelette de chargement retiré
-  document.title = `${p.name} — LMU Stats Viewer`;
+  setPageMeta(t("meta.pilotTitle", { name: p.name }), t("meta.pilotDesc", { name: p.name }));
   $("head").hidden = false;
   $("bar").hidden = false;
   // Avatar Steam s'il l'a choisi, sinon son initiale.

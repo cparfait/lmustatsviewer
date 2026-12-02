@@ -80,7 +80,10 @@ export function Setups() {
   // Défaut « Tous les setups » : c'est la vue tableau plat qui sert d'index
   // d'entrée — l'utilisateur peut ensuite basculer vers la vue par voiture
   // ou par circuit pour explorer.
-  const [savedView, setView] = usePageState<"car" | "global" | "circuit" | "community">("setups.view", "global");
+  const [savedView, setView] = usePageState<"car" | "global" | "circuit" | "community">("setups.view", "global", {
+    persist: true,
+    allowed: ["car", "global", "circuit", "community"],
+  });
   // Vue « Communauté » : seulement avec l'option Atelier › Partage de setups.
   const shareOn = useConfigFlag(FLAG_SETUP_SHARING);
   const view = savedView === "community" && !shareOn ? "global" : savedView;
@@ -917,7 +920,10 @@ function GlobalView({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = usePageState("setups.query", "");
-  const [type, setType] = usePageState<string>("setups.type", "");
+  const [type, setType] = usePageState<string>("setups.type", "", {
+    persist: true,
+    allowed: ["", "Course", "Qualif", "Autres"],
+  });
 
   // Aplatit toute la hiérarchie (voiture → circuit → setups) en lignes.
   // Tri : ordre canonique des classes V1 (Hyper, LMP2 ELMS, LMP2 WEC, LMP2,

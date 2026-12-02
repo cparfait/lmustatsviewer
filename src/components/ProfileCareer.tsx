@@ -4,7 +4,7 @@ import { Award, CalendarRange } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { isTauri, queries, type CareerRace } from "@/lib/api";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { filterRaces, highlights, recurring, summarize, type OnlineFilter } from "@/lib/career";
 
 const fmtDate = (ts: number, lang: string) => new Date(ts * 1000).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" });
@@ -19,8 +19,11 @@ const fmtDate = (ts: number, lang: string) => new Date(ts * 1000).toLocaleDateSt
 export function ProfileCareer() {
   const { t, i18n } = useTranslation();
   const [races, setRaces] = useState<CareerRace[] | null>(null);
-  const [online, setOnline] = usePageState<OnlineFilter>("career.online", "all");
-  const [cls, setCls] = usePageState("career.cls", "");
+  const [online, setOnline] = usePageState<OnlineFilter>("career.online", "all", {
+    persist: true,
+    allowed: ["all", "online", "offline"],
+  });
+  const [cls, setCls] = usePageState("career.cls", "", { persist: true });
   const [year, setYear] = usePageState("career.year", String(new Date().getFullYear()));
 
   useEffect(() => {
@@ -33,6 +36,8 @@ export function ProfileCareer() {
 
   const years = useMemo(() => [...new Set((races ?? []).map((r) => new Date(r.timestamp * 1000).getFullYear()))].sort((a, b) => b - a), [races]);
   const classes = useMemo(() => [...new Set((races ?? []).map((r) => r.car_class))].sort(), [races]);
+  // Classe relue d'un lancement précédent et absente des courses → « toutes ».
+  useDropStaleChoice(cls, setCls, classes, "");
   const period = useMemo(() => {
     if (year === "all") return { from: null, to: null };
     const y = Number(year);

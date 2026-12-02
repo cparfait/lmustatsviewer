@@ -27,7 +27,7 @@ import { TrackFlag } from "@/components/TrackFlag";
 import { queries, type BestLapRow } from "@/lib/api";
 import { formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
-import { usePageState } from "@/lib/usePageState";
+import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import {
   fetchBenchmarks,
   mapTrackName,
@@ -50,6 +50,8 @@ const CLASS_DISPLAY: { cls: CarClass; label: string }[] = [
   { cls: "LMP2_WEC", label: "LMP2 WEC" },
   { cls: "LMP3", label: "LMP3" },
 ];
+/** Valeurs acceptées pour le filtre de classe relu d'un lancement précédent. */
+const CLASS_FILTER_VALUES: string[] = ["", ...CLASS_DISPLAY.map(({ cls }) => cls)];
 
 function fmt(ms: number): string {
   return ms > 0 ? formatTime(ms / 1000) : "—";
@@ -86,11 +88,11 @@ export function References() {
   const [benchmarks, setBenchmarks] = useState<PaceBenchmark[] | null>(null);
   const [bestLaps, setBestLaps] = useState<BestLapRow[]>([]);
   const [error, setError] = useState(false);
-  const [filter, setFilter] = usePageState("references.track", ""); // circuit (sélection exacte)
-  const [classFilter, setClassFilter] = usePageState("references.class", "");
-  const [carFilter, setCarFilter] = usePageState("references.car", ""); // modèle (sans version)
-  const [versionFilter, setVersionFilter] = usePageState("references.version", "");
-  const [showLevel, setShowLevel] = usePageState("references.showLevel", false);
+  const [filter, setFilter] = usePageState("references.track", "", { persist: true }); // circuit (sélection exacte)
+  const [classFilter, setClassFilter] = usePageState("references.class", "", { persist: true, allowed: CLASS_FILTER_VALUES });
+  const [carFilter, setCarFilter] = usePageState("references.car", "", { persist: true }); // modèle (sans version)
+  const [versionFilter, setVersionFilter] = usePageState("references.version", "", { persist: true });
+  const [showLevel, setShowLevel] = usePageState("references.showLevel", false, { persist: true });
 
   useEffect(() => {
     fetchBenchmarks()
@@ -176,6 +178,11 @@ export function References() {
     }
     return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [benchmarks, classFilter, carFilter]);
+  // Filtres relus d'un lancement précédent : circuit, voiture ou version disparus
+  // de la feuille de référence → « tous ».
+  useDropStaleChoice(filter, setFilter, benchmarks ? circuitOptions : null, "");
+  useDropStaleChoice(carFilter, setCarFilter, benchmarks ? carOptions : null, "");
+  useDropStaleChoice(versionFilter, setVersionFilter, benchmarks ? versionOptions : null, "");
 
   return (
     <div className="flex flex-col gap-5">

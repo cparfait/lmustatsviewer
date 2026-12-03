@@ -14,6 +14,7 @@
 <meta property="og:image" content="assets/img/shots/records-dark.png">
 <link rel="stylesheet" href="/assets/site.css?v=76">
 <link rel="stylesheet" href="/assets/css/vitrine.css?v=76">
+<link rel="stylesheet" href="/assets/css/accueil.css?v=80">
 
 <!-- Thème et langue posés avant le premier rendu (fichier commun à tout le site). -->
 <script src="/assets/boot.js?v=76"></script>
@@ -74,15 +75,105 @@
 
 <header class="site-header"></header>
 
-<main id="main">
+<main id="main" class="acc">
 
-  <!-- ───────────────── HERO ───────────────── -->
-  <section class="hero">
-    <div class="wrap">
-      <!-- Vidéo de présentation en tête de l'accueil, avant le texte : une version par langue,
-           la source suit la langue de la page (cf. setPromoVideo dans assets/js/app.js).
-           Seule l'affiche est chargée avant le clic (preload="none"). -->
-      <figure class="hero-shot video-shot">
+  <!-- Accueil « course » : titres condensés, bandes aux couleurs des classes.
+       Styles : assets/css/accueil.css ; meilleurs temps en direct : assets/js/best.js. -->
+  <div class="acc-stripes" aria-hidden="true"><i class="k-hyper"></i><i class="k-lmp2"></i><i class="k-lmp3"></i><i class="k-gt3"></i></div>
+
+  <!-- 1. Premier écran : ce que c'est, le bouton, l'app -->
+  <section class="acc-hero">
+    <div class="acc-wrap acc-hero-grid">
+      <div>
+        <h1>
+          <span class="acc-kw" data-i18n="h.kw">LMU Stats Viewer — stats, télémétrie et classements pour Le Mans Ultimate</span>
+          <span class="acc-slogan acc-display"><span data-i18n="h.l1">Chaque tour.</span><br><span data-i18n="h.l2">Chaque secteur.</span><br><em data-i18n="h.l3">Chaque dixième.</em></span>
+        </h1>
+        <p class="acc-lead" data-i18n="h.lead">L'app gratuite qui lit vos fichiers Le Mans Ultimate : vos records, votre télémétrie, et un ingénieur qui vous parle en course.</p>
+        <div class="acc-cta">
+          <a class="acc-btn" data-dl="hero" href="https://github.com/cparfait/lmustatsviewer/releases" data-i18n="hero.cta1">Télécharger pour Windows</a>
+          <a class="acc-btn ghost" href="classements.html" data-i18n="h.cta2">Voir les classements</a>
+        </div>
+        <p class="acc-fine"><span data-i18n="h.f1">Gratuit</span><span data-i18n="h.f2">Open source</span><span data-i18n="h.f3">Sans compte</span><span>Windows 10 / 11</span><a class="acc-ver" id="verTag" href="changelog.html" hidden></a></p>
+      </div>
+      <figure class="acc-screen"><button class="acc-zoom" type="button" data-zoom><img data-shot="telemetry" src="assets/img/shots/telemetry-dark.png" alt="" data-i18n="shot.telemetry.t" data-i18n-attr="alt" width="1920" height="1009"></button>
+      </figure>
+    </div>
+
+    <!-- 2. Meilleurs temps de la communauté, en direct -->
+    <div class="acc-timing is-empty" id="accTiming">
+      <div class="acc-wrap acc-timing-head">
+        <h2 class="acc-display" data-i18n="best.title">Meilleurs temps</h2>
+        <span class="acc-live" data-i18n="best.live">En direct</span>
+        <a class="acc-more" href="classements.html" data-i18n="best.all">Tous les classements →</a>
+      </div>
+      <div class="acc-wrap acc-rows" id="accRows" aria-live="polite"></div>
+      <div class="acc-wrap acc-stats">
+        <div class="acc-stat"><b id="accDrivers">–</b><span data-i18n="best.s.drivers">Pilotes</span></div>
+        <div class="acc-stat"><b id="accSessions">–</b><span data-i18n="best.s.sessions">Sessions partagées</span></div>
+        <div class="acc-stat"><b id="accLayouts">–</b><span data-i18n="best.s.layouts">Circuits et tracés</span></div>
+        <div class="acc-stat"><b id="accBoards">–</b><span data-i18n="best.s.boards">Classements</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Ce que fait l'app, d'un coup d'œil -->
+  <section class="acc-does" id="app">
+    <div class="acc-wrap">
+      <div class="acc-does-head">
+        <h2 class="acc-display" data-i18n="does.title">Ce que fait l'app</h2>
+        <p data-i18n="does.lead"></p>
+      </div>
+      <ul class="acc-tiles">
+        <li class="acc-tile k-gt3"><div class="acc-when" data-i18n="does.w.after"></div><h3 data-i18n="does.1.t"></h3><p data-i18n="does.1.d"></p></li>
+        <li class="acc-tile k-lmp2"><div class="acc-when" data-i18n="does.w.after"></div><h3 data-i18n="does.2.t"></h3><p data-i18n="does.2.d"></p></li>
+        <li class="acc-tile k-hyper"><div class="acc-when" data-i18n="does.w.race"></div><h3 data-i18n="does.3.t"></h3><p data-i18n="does.3.d"></p></li>
+        <li class="acc-tile k-lmp3"><div class="acc-when" data-i18n="does.w.race"></div><h3 data-i18n="does.4.t"></h3><p data-i18n="does.4.d"></p></li>
+        <li class="acc-tile k-hyper"><div class="acc-when" data-i18n="does.w.before"></div><h3 data-i18n="does.5.t"></h3><p data-i18n="does.5.d"></p></li>
+        <li class="acc-tile k-gt3"><div class="acc-when" data-i18n="does.w.before"></div><h3 data-i18n="does.6.t"></h3><p data-i18n="does.6.d"></p></li>
+        <li class="acc-tile k-lmp2"><div class="acc-when" data-i18n="does.w.race"></div><h3 data-i18n="does.7.t"></h3><p data-i18n="does.7.d"></p></li>
+        <li class="acc-tile k-lmp3"><div class="acc-when" data-i18n="does.w.comm"></div><h3 data-i18n="does.8.t"></h3><p data-i18n="does.8.d"></p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4. Trois écrans forts -->
+  <section class="acc-feat" id="features">
+    <div class="acc-wrap">
+      <div class="acc-feat-row">
+        <div class="acc-txt">
+          <div class="acc-num" data-i18n="feat2.1.n"></div>
+          <h3 class="acc-display" data-i18n="feat2.1.t"></h3>
+          <p data-i18n="feat2.1.d"></p>
+        </div>
+        <figure class="acc-shot k-lmp2"><button class="acc-zoom" type="button" data-zoom><img data-shot="telemetry" src="assets/img/shots/telemetry-dark.png" alt="" loading="lazy" width="1920" height="1009"></button></figure>
+      </div>
+      <div class="acc-feat-row flip">
+        <div class="acc-txt">
+          <div class="acc-num" data-i18n="feat2.2.n"></div>
+          <h3 class="acc-display" data-i18n="feat2.2.t"></h3>
+          <p data-i18n="feat2.2.d"></p>
+        </div>
+        <figure class="acc-shot k-hyper"><button class="acc-zoom" type="button" data-zoom><img data-shot="live-overview" src="assets/img/shots/live-overview-dark.png" alt="" loading="lazy" width="1920" height="1009"></button></figure>
+      </div>
+      <div class="acc-feat-row">
+        <div class="acc-txt">
+          <div class="acc-num" data-i18n="feat2.3.n"></div>
+          <h3 class="acc-display" data-i18n="feat2.3.t"></h3>
+          <p data-i18n="feat2.3.d"></p>
+        </div>
+        <figure class="acc-shot k-gt3"><button class="acc-zoom" type="button" data-zoom><img data-shot="overlays" src="assets/img/shots/overlays-dark.png" alt="" loading="lazy" width="1920" height="1009"></button></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Galerie (vidéo de présentation, puis captures) -->
+  <section class="section" id="gallery">
+    <div class="acc-wrap">
+      <div class="acc-gal-head">
+        <h2 class="acc-display" data-i18n="gallery.title">L'application en images</h2>
+      </div>
+      <figure class="hero-shot video-shot acc-video">
         <div class="win-bar" aria-hidden="true">
           <span class="win-dots"><i></i><i></i><i></i></span>
           <span class="win-title">LMU Stats Viewer</span>
@@ -95,456 +186,81 @@
         </video>
       </figure>
 
-      <!-- Aucun numéro de version en dur : le badge n'apparaît que si la
-           dernière release a pu être lue sur GitHub (cf. assets/js/app.js). -->
-      <p class="eyebrow">
-        <span class="dot"></span>
-        <span data-i18n="hero.badge">Windows 10 / 11 · Gratuit · Open source</span>
-        <a class="ver" id="verTag" href="changelog.html" hidden></a>
-      </p>
-      <h1 data-i18n="hero.title">Toute votre saison Le Mans Ultimate, sur votre PC et nulle part ailleurs</h1>
-      <p class="lead" data-i18n="hero.lead">Gratuite, open source, sans compte ni abonnement. LMU Stats Viewer lit les fichiers de votre jeu — résultats, télémétrie, réglages — et en tire vos records, votre place dans les classements de la communauté et l'analyse virage par virage. Et en course : live timing, 24 overlays et un ingénieur de course qui vous parle.</p>
-
-      <div class="cta-row">
-        <a class="btn btn-primary btn-lg" data-dl="hero" href="https://github.com/cparfait/lmustatsviewer/releases">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></svg>
-          <span data-i18n="hero.cta1">Télécharger pour Windows</span>
-        </a>
-        <a class="btn btn-ghost btn-lg" href="https://github.com/cparfait/lmustatsviewer">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.4 5 18.4 5.3 18.4 5.3c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
-          <span data-i18n="hero.cta2">Code source</span>
-        </a>
-      </div>
-      <p class="fineprint" data-i18n="hero.fineprint">Licence MIT · Aucun compte, aucune inscription · Mise à jour automatique intégrée</p>
-
-      <ul class="chips">
-        <li><strong>24</strong><span data-i18n="chips.overlays">overlays in-game</span></li>
-        <li><strong>5</strong><span data-i18n="chips.langs">langues</span></li>
-        <li><strong>0</strong><span data-i18n="chips.cloud">donnée envoyée sans votre accord</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- ───────────────── SPOTLIGHT ───────────────── -->
-  <section class="section alt" id="spotlight">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="spot.kicker">L'essentiel</p>
-        <h2 data-i18n="spot.title">Trois façons de gagner du temps au tour</h2>
-        <p class="section-lead" data-i18n="spot.lead">Avant la course pour comprendre, pendant la course pour réagir, après la course pour progresser.</p>
-      </header>
-
-      <div class="spot reveal">
-        <div class="spot-text">
-          <p class="spot-kicker" data-i18n="spot.1.k">Avant : l'analyse</p>
-          <h3 data-i18n="spot.1.t">Voyez précisément où part le temps</h3>
-          <p data-i18n="spot.1.d">La télémétrie du jeu, lue nativement : freinage, vitesse, gaz, direction sur une même vue, carte du circuit synchronisée avec les courbes, et le tour optimal théorique en face de votre meilleur tour.</p>
-          <ul class="ticks">
-            <li data-i18n="spot.1.b1">Carte 2D et 3D, curseur lié aux canaux</li>
-            <li data-i18n="spot.1.b2">Analyse virage par virage</li>
-            <li data-i18n="spot.1.b3">Comparaison A/B de vos réglages</li>
-          </ul>
-        </div>
-        <figure class="spot-shot">
-          <img data-shot="telemetry" src="assets/img/shots/telemetry-dark.png" data-i18n-attr="alt" data-i18n="spot.1.alt" alt="Vue télémétrie : carte du circuit et canaux synchronisés" loading="lazy" width="1920" height="1009">
-        </figure>
-      </div>
-
-      <div class="spot spot-rev reveal">
-        <div class="spot-text">
-          <p class="spot-kicker" data-i18n="spot.2.k">Pendant : la course</p>
-          <h3 data-i18n="spot.2.t">Les bonnes informations sans quitter la piste des yeux</h3>
-          <p data-i18n="spot.2.d">24 overlays translucides que vous placez où vous voulez, sur n'importe quel écran, un live timing complet et un ingénieur de course qui vous parle : l'écart qui se réduit, le trafic à venir, la fenêtre d'arrêt, la météo, les drapeaux — même application réduite.</p>
-          <ul class="ticks">
-            <li data-i18n="spot.2.b1">Delta, relatif, radar, pneus, carburant</li>
-            <li data-i18n="spot.2.b2">Stratégie carburant recalculée à chaque tour</li>
-            <li data-i18n="spot.2.b3">Questions et alertes à la voix, reconnaissance hors-ligne en 5 langues</li>
-          </ul>
-        </div>
-        <figure class="spot-shot">
-          <img data-shot="overlays" src="assets/img/shots/overlays-dark.png" data-i18n-attr="alt" data-i18n="spot.2.alt" alt="Page Overlays : 24 widgets à activer et positionner" loading="lazy" width="1920" height="1009">
-        </figure>
-      </div>
-
-      <div class="spot reveal">
-        <div class="spot-text">
-          <p class="spot-kicker" data-i18n="spot.3.k">Après : le débrief</p>
-          <h3 data-i18n="spot.3.t">Vos progrès, session après session</h3>
-          <p data-i18n="spot.3.d">Records par circuit avec secteurs et tour optimal, temps de piste, victoires, régularité et heatmap d'activité sur l'année. Vous voyez où vous en êtes, votre rang parmi les pilotes LMU Stats Viewer et de combien vous vous rapprochez des références de la communauté.</p>
-          <ul class="ticks">
-            <li data-i18n="spot.3.b1">Records, secteurs et tour optimal par circuit</li>
-            <li data-i18n="spot.3.b2">Votre rang communautaire et votre niveau, de Débutant à Alien</li>
-            <li><span data-i18n="spot.3.b3">En option, une analyse IA de votre course</span> <span class="tag-beta" data-i18n="tag.beta">bêta</span></li>
-          </ul>
-        </div>
-        <figure class="spot-shot">
-          <img data-shot="sessions" src="assets/img/shots/sessions-dark.png" data-i18n-attr="alt" data-i18n="spot.3.alt" alt="Historique des sessions : toutes vos courses, essais et qualifications" loading="lazy" width="1920" height="1009">
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────────── COMMUNITY ───────────────── -->
-  <section class="section" id="community">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="comm.kicker">Communauté</p>
-        <h2 data-i18n="comm.title">Où vous situez-vous parmi les autres pilotes ?</h2>
-        <p class="section-lead" data-i18n="comm.lead">Les meilleurs tours des pilotes LMU Stats Viewer, circuit par circuit, par classe, voiture et version du jeu — dans l'app, page Classements, et en ligne.</p>
-      </header>
-
-      <div class="grid features community">
-        <article class="card reveal">
-          <span class="ico ico-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></span>
-          <h3 data-i18n="comm.1.t">Votre rang sur chaque combo</h3>
-          <p data-i18n="comm.1.d">Calculé tout seul à partir de vos meilleurs tours : position, top %, écart au plus rapide et répartition des temps, à côté de votre niveau OhneSpeed.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-green"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span>
-          <h3 data-i18n="comm.2.t">Des chronos que personne ne saisit</h3>
-          <p data-i18n="comm.2.d">Seuls les tours validés par le jeu comptent, lus dans ses fichiers de résultats. Les secteurs incohérents et les temps impossibles sont écartés par le serveur.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></span>
-          <h3 data-i18n="comm.3.t">C'est vous qui décidez</h3>
-          <p data-i18n="comm.3.d">Partager vos tours est facultatif et passe par votre compte Steam : rien ne part sans votre clic, et nous gardons une empreinte de votre identifiant Steam, ainsi que l'identifiant lui-même pour afficher votre avatar, sauf si vous le retirez. Vous apparaissez sous votre nom de pilote LMU, ou restez anonyme ; vos tours s'effacent en un clic, depuis n'importe quel PC.</p>
-        </article>
-      </div>
-
-      <div class="cta-row center community-cta">
-        <a class="btn btn-primary btn-lg" href="/classements.html" data-i18n="comm.cta">Voir les classements en ligne</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────────── FEATURES ───────────────── -->
-  <section class="section alt" id="features">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="features.kicker">Fonctionnalités</p>
-        <h2 data-i18n="features.title">Tout ce que le jeu enregistre, exploité</h2>
-        <p class="section-lead" data-i18n="features.lead">Douze modules qui travaillent sur les mêmes fichiers : ceux que Le Mans Ultimate écrit déjà sur votre disque.</p>
-      </header>
-
-      <div class="grid features">
-        <article class="card reveal">
-          <span class="ico ico-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></span>
-          <h3 data-i18n="feat.records.t">Records &amp; meilleurs temps</h3>
-          <p data-i18n="feat.records.d">Vos meilleurs tours groupés par circuit, avec secteurs S1/S2/S3, tour optimal théorique, V-max, position d'arrivée et progression. Filtres par circuit, tracé, classe, voiture, type de session et version du jeu.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span>
-          <h3 data-i18n="feat.sessions.t">Historique des sessions</h3>
-          <p data-i18n="feat.sessions.d">Toutes vos sessions — essais, qualifications, courses — dans une liste paginée, triable et filtrable. Chaque cellule est un filtre : un clic sur un circuit ou une voiture et la liste s'ajuste.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-red"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg></span>
-          <h3 data-i18n="feat.detail.t">Détails de course</h3>
-          <p data-i18n="feat.detail.d">Classement par classe avec écarts, tour par tour de chaque pilote (secteurs, carburant, usure pneus), stratégie, incidents, pénalités, chat et comparaison de pilotes en tête-à-tête.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-green"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg></span>
-          <h3 data-i18n="feat.refs.t">Classements</h3>
-          <p data-i18n="feat.refs.d">Votre rang parmi les pilotes LMU Stats Viewer sur chaque combo, et les références OhneSpeed : votre niveau de Débutant à Alien, avec l'écart exact qui vous en sépare.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders"/></svg></span>
-          <h3 data-i18n="feat.setups.t">Garage &amp; réglages</h3>
-          <p data-i18n="feat.setups.d">Scan automatique de vos fichiers <code>.svm</code> et création de vos propres réglages. Éditeur lisible (moteur, pneus, suspension, amortisseurs, châssis), notes, duplication, export et comparaison A/B — et chaque setup se rattache à la session où il a servi.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-violet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg></span>
-          <h3 data-i18n="feat.telemetry.t">Télémétrie</h3>
-          <p data-i18n="feat.telemetry.d">Lecture native des enregistrements du jeu : graphes multi-canaux, carte 2D et 3D du circuit, curseur synchronisé carte ↔ courbes, analyse virage par virage et meilleur tour théorique.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-red"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-live"/></svg></span>
-          <h3 data-i18n="feat.live.t">Live timing</h3>
-          <p data-i18n="feat.live.d">Tableau de bord temps réel via le plugin de mémoire partagée : chronos, delta, classement complet, carte du circuit, drapeaux, pneus, et stratégie carburant recalculée à chaque tour.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-layers"/></svg></span>
-          <h3 data-i18n="feat.overlays.t">Overlays in-game</h3>
-          <p data-i18n="feat.overlays.d">24 widgets translucides par-dessus le jeu — delta, relatif, secteurs, radar, carte, pneus, carburant, G-force, coach… Placement libre en mode édition, sur n'importe lequel de vos écrans, opacité réglable et profils enregistrés.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-green"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></span>
-          <h3 data-i18n="feat.spotter.t">Ingénieur de course</h3>
-          <p data-i18n="feat.spotter.d">Il vous parle comme un ingénieur : l'écart qui se réduit, le trafic à venir, la fenêtre d'arrêt, la météo, les drapeaux, le carburant. Questions à la voix, alertes « préviens-moi », même application réduite. Reconnaissance 100 % hors-ligne dans les 5 langues. Voix neuronale hors ligne, ou voix IA en ligne en option avec votre propre clé.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"/></svg></span>
-          <h3 data-i18n="feat.profile.t">Profil pilote</h3>
-          <p data-i18n="feat.profile.d">Temps de piste, distance, tours, victoires et podiums en ligne et hors ligne, heatmap d'activité sur l'année et indicateurs de régularité.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></span>
-          <h3 data-i18n="feat.privacy.t">Local et privé</h3>
-          <p data-i18n="feat.privacy.d">Aucun compte. Tout est calculé sur votre machine, dans une base locale, et rien ne part sans votre accord : le partage de vos meilleurs tours est facultatif, le Coach IA ne contacte que le fournisseur choisi — ou personne avec Ollama — et la voix IA en ligne reste désactivée tant que vous ne l'activez pas.</p>
-        </article>
-        <article class="card reveal">
-          <span class="ico ico-violet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bot"/></svg></span>
-          <h3><span data-i18n="feat.ai.t">Coach IA</span> <span class="tag-beta" data-i18n="tag.beta">bêta</span></h3>
-          <p data-i18n="feat.ai.d">Analyse de course et de télémétrie avec votre propre clé API : Ollama en local, OpenAI, Anthropic, Google, Mistral, DeepSeek, OpenRouter, des offres gratuites (Groq, Hugging Face, Cohere…) ou tout service compatible OpenAI. Objectifs chiffrés vérifiés à la session suivante ; en course, les questions factuelles sont répondues tout de suite, sans IA ni coût.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────────── GALLERY ───────────────── -->
-  <section class="section" id="gallery">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="gallery.kicker">Captures d'écran</p>
-        <h2 data-i18n="gallery.title">L'application en images</h2>
-        <p class="section-lead" data-i18n="gallery.lead">Captures réelles, sur de vraies données de jeu. Les images suivent le thème du site : basculez en haut de page pour les voir en clair ou en sombre.</p>
-      </header>
-
-      <div class="tabs" id="galleryTabs" role="tablist" aria-label="Filtres de la galerie">
-        <button class="tab is-active" type="button" role="tab" aria-selected="true" data-filter="all" data-i18n="gallery.f.all">Tout</button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-filter="stats" data-i18n="gallery.f.stats">Stats</button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-filter="race" data-i18n="gallery.f.race">Course</button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-filter="tech" data-i18n="gallery.f.tech">Technique</button>
-        <button class="tab" type="button" role="tab" aria-selected="false" data-filter="config" data-i18n="gallery.f.config">Réglages</button>
-      </div>
-
-      <div class="grid gallery" id="galleryGrid">
+      <!-- Sept écrans choisis, titre seul (un clic agrandit). -->
+      <div class="grid gallery acc-gallery" id="galleryGrid">
         <figure class="shot" data-cat="stats">
           <button class="shot-open" type="button">
             <img data-shot="records" src="assets/img/shots/records-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.records.t">Records</strong><span data-i18n="shot.records.d">Meilleurs temps par circuit, secteurs et tour optimal</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="stats">
-          <button class="shot-open" type="button">
-            <img data-shot="profile" src="assets/img/shots/profile-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.profile.t">Profil</strong><span data-i18n="shot.profile.d">Temps de piste, résultats et heatmap d'activité</span></figcaption>
+          <figcaption><strong data-i18n="shot.records.t">Records</strong></figcaption>
         </figure>
         <figure class="shot" data-cat="stats">
           <button class="shot-open" type="button">
             <img data-shot="sessions" src="assets/img/shots/sessions-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.sessions.t">Sessions</strong><span data-i18n="shot.sessions.d">Historique complet, trié et filtrable</span></figcaption>
+          <figcaption><strong data-i18n="shot.sessions.t">Sessions</strong></figcaption>
         </figure>
         <figure class="shot" data-cat="race">
           <button class="shot-open" type="button">
-            <img data-shot="session-detail" src="assets/img/shots/session-detail-dark.png" alt="" loading="lazy" width="1920" height="1009">
+            <img data-shot="leaderboard" src="assets/img/shots/leaderboard-dark.png" alt="" loading="lazy" width="1920" height="1084">
           </button>
-          <figcaption><strong data-i18n="shot.detail.t">Détail de course</strong><span data-i18n="shot.detail.d">Classement par classe, écarts et statistiques du tour</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="race">
-          <button class="shot-open" type="button">
-            <img data-shot="session-laps" src="assets/img/shots/session-laps-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.laps.t">Tours de course</strong><span data-i18n="shot.laps.d">Tour par tour : secteurs, carburant, pneus, V-max</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="race">
-          <button class="shot-open" type="button">
-            <img data-shot="live-overview" src="assets/img/shots/live-overview-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.liveOverview.t">Live timing</strong><span data-i18n="shot.liveOverview.d">Position, chrono du tour, carburant et pneus en direct</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="race">
-          <button class="shot-open" type="button">
-            <img data-shot="live-standings" src="assets/img/shots/live-standings-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.liveStandings.t">Classement en direct</strong><span data-i18n="shot.liveStandings.d">Tout le plateau, secteur par secteur, avec les écarts</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="race">
-          <button class="shot-open" type="button">
-            <img data-shot="live-telemetry" src="assets/img/shots/live-telemetry-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.liveTelemetry.t">Données en direct</strong><span data-i18n="shot.liveTelemetry.d">Pilotage, carburant, pneus, dégâts et chronométrage</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="race">
-          <button class="shot-open" type="button">
-            <img data-shot="live-map" src="assets/img/shots/live-map-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.liveMap.t">Carte live</strong><span data-i18n="shot.liveMap.d">La position de toutes les voitures, en temps réel</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="stats">
-          <button class="shot-open" type="button">
-            <img data-shot="references" src="assets/img/shots/references-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.refs.t">Références</strong><span data-i18n="shot.refs.d">Temps de référence OhneSpeed et votre niveau</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="tech">
-          <button class="shot-open" type="button">
-            <img data-shot="setups" src="assets/img/shots/setups-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.setups.t">Garage</strong><span data-i18n="shot.setups.d">Ceux du jeu et les vôtres, au même endroit</span></figcaption>
+          <figcaption><strong data-i18n="shot.leaderboard.t">Classements</strong></figcaption>
         </figure>
         <figure class="shot" data-cat="tech">
           <button class="shot-open" type="button">
             <img data-shot="setup-editor" src="assets/img/shots/setup-editor-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.editor.t">Éditeur de réglages</strong><span data-i18n="shot.editor.d">Paramètres lisibles, notes et comparaison A/B</span></figcaption>
+          <figcaption><strong data-i18n="shot.editor.t">Éditeur de réglages</strong></figcaption>
         </figure>
-        <figure class="shot" data-cat="tech">
+        <figure class="shot" data-cat="race">
           <button class="shot-open" type="button">
-            <img data-shot="telemetry" src="assets/img/shots/telemetry-dark.png" alt="" loading="lazy" width="1920" height="1009">
+            <img data-shot="live-overview" src="assets/img/shots/live-overview-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.telemetry.t">Télémétrie</strong><span data-i18n="shot.telemetry.d">Carte du circuit et canaux synchronisés</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="tech">
-          <button class="shot-open" type="button">
-            <img data-shot="telemetry-list" src="assets/img/shots/telemetry-list-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.telemetryList.t">Enregistrements</strong><span data-i18n="shot.telemetryList.d">Vos fichiers de télémétrie, météo et meilleur tour</span></figcaption>
+          <figcaption><strong data-i18n="shot.liveOverview.t">Live timing</strong></figcaption>
         </figure>
         <figure class="shot" data-cat="tech">
           <button class="shot-open" type="button">
             <img data-shot="overlays" src="assets/img/shots/overlays-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.overlays.t">Overlays</strong><span data-i18n="shot.overlays.d">24 widgets à activer et positionner librement</span></figcaption>
+          <figcaption><strong data-i18n="shot.overlays.t">Overlays</strong></figcaption>
         </figure>
-        <figure class="shot" data-cat="config">
+        <figure class="shot" data-cat="tech">
           <button class="shot-open" type="button">
-            <img data-shot="config" src="assets/img/shots/config-dark.png" alt="" loading="lazy" width="1920" height="1009">
+            <img data-shot="telemetry" src="assets/img/shots/telemetry-dark.png" alt="" loading="lazy" width="1920" height="1009">
           </button>
-          <figcaption><strong data-i18n="shot.config.t">Configuration</strong><span data-i18n="shot.config.d">Dossiers détectés automatiquement au premier lancement</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="config">
-          <button class="shot-open" type="button">
-            <img data-shot="changelog" src="assets/img/shots/changelog-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong data-i18n="shot.changelog.t">Notes de version</strong><span data-i18n="shot.changelog.d">L'historique des versions, directement dans l'app</span></figcaption>
-        </figure>
-        <figure class="shot" data-cat="config">
-          <button class="shot-open" type="button">
-            <img data-shot="config-ai" src="assets/img/shots/config-ai-dark.png" alt="" loading="lazy" width="1920" height="1009">
-          </button>
-          <figcaption><strong><span data-i18n="shot.ai.t">Coach IA</span> <span class="tag-beta" data-i18n="tag.beta">bêta</span></strong><span data-i18n="shot.ai.d">Votre fournisseur, votre clé, chiffrée localement</span></figcaption>
+          <figcaption><strong data-i18n="shot.telemetry.t">Télémétrie</strong></figcaption>
         </figure>
       </div>
     </div>
   </section>
 
-  <!-- ───────────────── HOW IT WORKS ───────────────── -->
-  <section class="section alt" id="how">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="how.kicker">Fonctionnement</p>
-        <h2 data-i18n="how.title">Rien à saisir, rien d'envoyé sans votre accord</h2>
-        <p class="section-lead" data-i18n="how.lead">Le Mans Ultimate écrit déjà tout sur votre disque. L'application se contente de lire ces fichiers et de les indexer localement.</p>
-      </header>
-
-      <ol class="steps">
-        <li class="reveal">
-          <span class="step-n">1</span>
-          <h3 data-i18n="how.s1.t">Le jeu écrit ses fichiers</h3>
-          <p data-i18n="how.s1.d">Résultats XML après chaque session, télémétrie haute fréquence si vous l'activez, et vos réglages <code>.svm</code>.</p>
-        </li>
-        <li class="reveal">
-          <span class="step-n">2</span>
-          <h3 data-i18n="how.s2.t">L'app détecte et indexe</h3>
-          <p data-i18n="how.s2.d">Les dossiers sont trouvés automatiquement. Seuls les fichiers nouveaux ou modifiés sont relus : le chargement reste instantané même avec des centaines de sessions.</p>
-        </li>
-        <li class="reveal">
-          <span class="step-n">3</span>
-          <h3 data-i18n="how.s3.t">Vous analysez</h3>
-          <p data-i18n="how.s3.d">Records, écarts, secteurs, stratégie, virages. Et en course, le live timing, les overlays et le spotter prennent le relais.</p>
-        </li>
+  <!-- 6. Bande finale : installer -->
+  <section class="acc-final" id="install">
+    <div class="acc-wrap">
+      <h2 class="acc-display" data-i18n="fin.title">Roulez. Analysez. Progressez.</h2>
+      <ol class="acc-steps">
+        <li data-i18n="fin.s1">Téléchargez l'installeur</li>
+        <li data-i18n="fin.s2">Lancez l'app</li>
+        <li data-i18n="fin.s3">Vos sessions passées sont déjà là</li>
       </ol>
-
-      <div class="pillars">
-        <div><strong data-i18n="how.p1.t">Application native</strong><p data-i18n="how.p1.d">Pas de navigateur, pas de serveur local à lancer. Un <code>.exe</code>, et c'est tout.</p></div>
-        <div><strong data-i18n="how.p2.t">Base locale</strong><p data-i18n="how.p2.d">Vos sessions sont indexées dans une base sur votre disque. Rien n'en sort sans votre accord : vos meilleurs tours seulement si vous choisissez de les partager, vos données de course seulement si vous interrogez le Coach IA.</p></div>
-        <div><strong data-i18n="how.p3.t">Mises à jour signées</strong><p data-i18n="how.p3.d">L'app vérifie les nouvelles versions et s'installe en un clic.</p></div>
+      <div class="acc-cta">
+        <a class="acc-btn" data-dl="final" href="https://github.com/cparfait/lmustatsviewer/releases" data-i18n="final.cta1">Télécharger</a>
+        <a class="acc-btn ghost" href="https://discord.gg/G9ng9GdvSU" data-i18n="final.cta2">Rejoindre le Discord</a>
       </div>
+      <p class="acc-req" data-i18n="fin.req">Windows 10 / 11 (64 bits) et Le Mans Ultimate (Steam). Live et overlays : plugin de mémoire partagée rF2, un guide s'affiche dans l'app.</p>
     </div>
   </section>
 
-  <!-- ───────────────── INSTALL ───────────────── -->
-  <section class="section" id="install">
-    <div class="wrap">
-      <header class="section-head">
-        <p class="kicker" data-i18n="install.kicker">Installation</p>
-        <h2 data-i18n="install.title">Trois minutes, montre en main</h2>
-        <p class="section-lead" data-i18n="install.lead">Un installeur, un premier lancement, et vos sessions passées sont déjà là.</p>
-      </header>
-
-      <div class="split">
-        <ol class="install-steps">
-          <li><span data-i18n="install.s1">Téléchargez le fichier <code>LMU.Stats.Viewer_x.x.x_x64-setup.exe</code> depuis la page des versions.</span></li>
-          <li><span data-i18n="install.s2">Lancez l'installeur, puis ouvrez l'application depuis le bureau ou le menu Démarrer.</span></li>
-          <li><span data-i18n="install.s3">Au premier lancement, confirmez votre nom de pilote : les dossiers du jeu sont détectés tout seuls.</span></li>
-          <li><span data-i18n="install.s4">Pour le live timing et les overlays, copiez le plugin de mémoire partagée rF2 dans le dossier <code>Plugins</code> du jeu — un guide s'affiche dans l'app si besoin.</span></li>
-        </ol>
-
-        <div class="req">
-          <h3 data-i18n="install.req.t">Prérequis</h3>
-          <table>
-            <tr><th data-i18n="install.req.os">Système</th><td>Windows 10 / 11 (64 bits)</td></tr>
-            <tr><th data-i18n="install.req.game">Jeu</th><td>Le Mans Ultimate (Steam)</td></tr>
-            <tr><th data-i18n="install.req.runtime">Runtime</th><td data-i18n="install.req.runtimeV">Aucun — tout est inclus</td></tr>
-            <tr><th data-i18n="install.req.live">Live &amp; overlays</th><td data-i18n="install.req.liveV">Plugin mémoire partagée rF2 <em>(optionnel)</em></td></tr>
-            <tr><th data-i18n="install.req.tel">Télémétrie</th><td data-i18n="install.req.telV">« Telemetry Recording » activé en jeu <em>(optionnel)</em></td></tr>
-            <tr><th data-i18n="install.req.ai">Coach IA</th><td data-i18n="install.req.aiV">Une clé API, ou Ollama en local <em>(optionnel)</em></td></tr>
-          </table>
-          <a class="btn btn-primary" data-dl="installation" href="https://github.com/cparfait/lmustatsviewer/releases" data-i18n="install.cta">Télécharger l'application</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ───────────────── FAQ ───────────────── -->
-  <section class="section alt" id="faq">
-    <div class="wrap narrow">
-      <header class="section-head">
-        <p class="kicker" data-i18n="faq.kicker">Questions fréquentes</p>
-        <h2 data-i18n="faq.title">Bon à savoir</h2>
-      </header>
-
-      <details>
-        <summary data-i18n="faq.q1">L'application est-elle vraiment gratuite ?</summary>
-        <p data-i18n="faq.a1">Oui. Elle est gratuite, sous licence MIT, et son code est public. Si elle vous rend service, un café suffit à faire plaisir — mais rien n'est bridé sans cela.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q2">Mes données sont-elles envoyées quelque part ?</summary>
-        <p data-i18n="faq.a2">Rien ne part sans votre accord. Tout est lu et calculé sur votre PC. Les requêtes sortantes sont la vérification de mise à jour, les temps de référence et les classements communautaires — pour afficher votre place, l'app envoie un temps et un combo, sans identifiant. Le reste n'a lieu que si vous l'activez : le partage de vos meilleurs tours, les appels du Coach IA vers le fournisseur choisi (en local avec Ollama), la voix IA en ligne de l'ingénieur (avec votre propre clé) et le téléchargement des voix et modèles de reconnaissance que vous installez.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q3">Le live timing ne fonctionne pas, pourquoi ?</summary>
-        <p data-i18n="faq.a3">Le live, les overlays et le spotter reposent sur le plugin de mémoire partagée rF2, à copier dans le dossier <code>Plugins</code> du jeu puis à activer. Tant qu'il est absent, l'application affiche un guide d'installation ; le reste des fonctions marche normalement.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q4">Faut-il une clé API pour utiliser l'application ?</summary>
-        <p data-i18n="faq.a4">Non, le Coach IA est optionnel. Sans clé, toutes les autres fonctions restent disponibles. Si vous en voulez une, vous utilisez la vôtre : elle est chiffrée localement et vous gardez la maîtrise du coût.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q5">Mes anciennes sessions sont-elles prises en compte ?</summary>
-        <p data-i18n="faq.a5">Oui. Au premier lancement, tous les fichiers de résultats déjà présents sur votre disque sont indexés, y compris ceux de vos toutes premières sorties.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q6">Est-ce lié à Studio 397 ou à Le Mans Ultimate ?</summary>
-        <p data-i18n="faq.a6">Non. C'est un projet indépendant, réalisé par un joueur pour la communauté, sans affiliation avec Studio 397 ni Le Mans Ultimate.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q7">Comment fonctionnent les classements communautaires ?</summary>
-        <p data-i18n="faq.a7">Activez le partage dans l'app (Configuration → Communauté) en vous connectant avec Steam — c'est Steam qui confirme votre identité ; nous gardons une empreinte de votre identifiant, et l'identifiant lui-même pour afficher votre avatar, sauf si vous le retirez. Après chaque session, votre meilleur tour valide est envoyé — circuit, voiture, classe, temps et secteurs, rythme médian, aides, et votre nom de pilote LMU sauf si vous restez anonyme. Jamais les tours des autres pilotes, vos réglages ni votre télémétrie. Désactiver le partage anonymise vos tours ; « Supprimer mes données » les efface du serveur.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q8">Puis-je essayer l'application sans Le Mans Ultimate ?</summary>
-        <p data-i18n="faq.a8">Oui. Au premier lancement, « Continuer sans le jeu » ouvre directement l'application ; une bannière rouvre l'assistant en un clic le jour où le jeu est installé.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq.q9">L'application accède-t-elle aux serveurs de Le Mans Ultimate ?</summary>
-        <p data-i18n="faq.a9">Non. L'application ne contacte jamais les serveurs en ligne du jeu (RaceControl), n'utilise ni vos identifiants ni votre jeton de jeu, et ne lit pas vos rangs SR/DR. Elle se sert des fichiers du jeu sur votre PC et, en séance, des données que le jeu met à disposition sur votre machine. La connexion Steam, facultative, sert uniquement à vous identifier sur nos propres classements et à y afficher votre avatar : elle ne donne aucun accès à votre compte LMU.</p>
-      </details>
-    </div>
-  </section>
-
-  <!-- ───────────────── FINAL CTA ───────────────── -->
-  <section class="final">
-    <div class="wrap narrow center">
-      <h2 data-i18n="final.title">Votre prochain tour commence ici</h2>
-      <p data-i18n="final.lead">Installez l'application, lancez-la, et vos sessions apparaissent. Rien d'autre à configurer.</p>
-      <div class="cta-row center">
-        <a class="btn btn-primary btn-lg" data-dl="final" href="https://github.com/cparfait/lmustatsviewer/releases" data-i18n="final.cta1">Télécharger</a>
-        <a class="btn btn-ghost btn-lg" href="https://discord.gg/G9ng9GdvSU" data-i18n="final.cta2">Rejoindre le Discord</a>
-      </div>
+  <!-- 7. Questions -->
+  <section class="acc-wrap acc-faq" id="faq">
+    <h2 class="acc-display" data-i18n="faq.title2">Questions</h2>
+    <div>
+      <details><summary data-i18n="faq.q1"></summary><p data-i18n="faq.a1"></p></details>
+      <details><summary data-i18n="faq.q2"></summary><p data-i18n="faq.a2"></p></details>
+      <details><summary data-i18n="faq.q5"></summary><p data-i18n="faq.a5"></p></details>
+      <details><summary data-i18n="faq.q3"></summary><p data-i18n="faq.a3"></p></details>
+      <details><summary data-i18n="faq.q7"></summary><p data-i18n="faq.a7"></p></details>
+      <details><summary data-i18n="faq.q6"></summary><p data-i18n="faq.a6"></p></details>
     </div>
   </section>
 
@@ -566,8 +282,9 @@
 </div>
 
 <script src="/assets/site.js?v=76"></script>
-<script src="/assets/js/i18n.js?v=76"></script>
-<script src="/assets/js/app.js?v=76"></script>
+<script src="/assets/js/i18n.js?v=83"></script>
+<script src="/assets/js/app.js?v=77"></script>
+<script src="/assets/js/best.js?v=77"></script>
 <script src="/assets/js/analytics.js?v=76"></script>
 </body>
 </html>

@@ -10,7 +10,8 @@ import { config, isTauri, live, type LiveData } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
 import { engineer } from "@/lib/engineer/state";
 import { TyreWearTracker, wheelWear } from "@/lib/engineer/tyres";
-import { emptyPrep, PrepTracker, type PrepState } from "./prep";
+import { energyPerLap } from "@/lib/engineer/answers";
+import { emptyPrep, mergeMeasures, PrepTracker, type PrepState } from "./prep";
 
 interface PrepStore {
   byCombo: Record<string, PrepState>;
@@ -76,7 +77,8 @@ export function useRacePrep(): void {
           usePrepStore.setState({ current: c });
         }
         if (!combo) return;
-        if (laps >= 0 && p.total_laps > laps) {
+        const lapDone = laps >= 0 && p.total_laps > laps;
+        if (lapDone) {
           const w = wheelWear(d.telemetry?.wheels);
           if (w) wear.push(w);
         }
@@ -84,12 +86,29 @@ export function useRacePrep(): void {
         const store = usePrepStore.getState();
         const state = store.byCombo[combo] ?? emptyPrep();
         const cls = me.vehicle_class;
+        const pitLoss = useAppStore.getState().pitLossByCombo[combo];
         const next = tracker.push(d, state, {
-          pitLossKnown: useAppStore.getState().pitLossByCombo[combo] != null,
+          pitLossKnown: pitLoss != null,
           warmupKnown: engineer.warmup.median(cls) != null || engineer.warmupPrior[`${track}::${cls}`] != null,
           wearKnown: wear.perLap().some((x) => x != null),
         });
-        if (next) store.set(combo, next);
+        let out = next ?? state;
+        // Valeurs mesurées : relevées à chaque tour bouclé (et la perte au stand dès qu'elle est connue).
+        if (lapDone || (pitLoss != null && out.m?.pitLossS !== pitLoss)) {
+          const tel = d.telemetry;
+          const wears = wear.perLap().filter((x): x is number => x != null);
+          const m = mergeMeasures(out.m, {
+            lapS: lapDone && tracker.lastClean ? p.last_lap_time : undefined,
+            bestS: p.best_lap_time,
+            fuelPerLap: tel?.fuel_consumption,
+            fuelCap: tel?.fuel_capacity,
+            energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? (energyPerLap(d) ?? undefined) : undefined,
+            wearPerLap: wears.length ? Math.max(...wears) : undefined,
+            pitLossS: pitLoss,
+          });
+          if (m !== out.m) out = { ...out, m };
+        }
+        if (out !== state) store.set(combo, out);
       });
     })();
 

@@ -10,8 +10,10 @@
  * où la V2 est adoptée, on supprime l'ancienne page et la duplication disparaît.
  */
 
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore, Fragment } from "react";
-import { Link, useLocation } from "react-router";
+import { getMessageText } from "@/lib/voiceMessages";
+import { VOICE_NAMES } from "@/lib/voiceNames";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
+import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Card,
@@ -22,10 +24,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { COACH_PRESENCES, parsePresence } from "@/lib/coach/presence";
+import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import { Switch } from "@/components/ui/switch";
 /** Entre deux réglages encadrés : un espacement plutôt qu'un trait. */
-const Separator = (_: { className?: string }) => <div className="h-2" aria-hidden />;
+const Separator = (_: { className?: string }) => <div className="cfg-sep h-2" aria-hidden />;
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,7 +40,8 @@ import { RegieSettings } from "@/components/RegieSettings";
 import { ToolsSettings } from "@/components/ToolsSettings";
 import { InsightsToggle, TierSourceSelect } from "@/components/ClassementOptions";
 import { LabSettings } from "@/components/LabSettings";
-import { AnalysisNewsSettings, RecordAnnounceSetting, ReviewMarksSetting, SessionDetailSettings } from "@/components/AnalysisExtrasSettings";
+import { FineCornersSetting, WeeklyGoalsSetting, RecordAnnounceSetting, ReviewMarksSetting, SessionDetailSettings } from "@/components/AnalysisExtrasSettings";
+import { AchievementsSetting, RadioSplitSetting, StreamEventsSetting, TelemetryAnalysisRows } from "@/components/LabSettings";
 import {
   FolderOpen,
   RefreshCw,
@@ -55,8 +58,9 @@ import {
   HardDrive,
   Settings2,
   Wrench,
+  Heart,
+  ClipboardList,
   Info,
-  ChevronRight,
   FileText,
   Database,
   Zap,
@@ -71,7 +75,6 @@ import {
   Cpu,
   Monitor,
   LayoutGrid,
-  Heart,
   ExternalLink,
   HelpCircle,
   Target,
@@ -82,10 +85,10 @@ import {
   Upload,
   Users,
   Tablet,
-  Hammer,
   Trophy,
   Ear,
   Flag,
+  CloudSun,
   Gauge,
   Repeat,
   Timer,
@@ -93,22 +96,22 @@ import {
   Scale,
   Mic,
   AudioLines,
-  Gamepad2,
   MessageCircleQuestion,
   MapPin,
   PenLine,
   BatteryCharging,
   Film,
   Pencil,
-  FlaskConical,
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
-import { DictationEngine, VoiceDownloads } from "@/components/VoiceDownloads";
+import { VoiceDownloads } from "@/components/VoiceDownloads";
+import { SpeechModels } from "@/components/onboarding/SpeechModels";
 import { PiperPrepare } from "@/components/PiperPrepare";
+import { usePiperPick } from "@/lib/usePiperPick";
 import { RADIO_STYLES, toRadioStyle } from "@/lib/radioFx";
 import { useTheme } from "@/stores/theme";
 import { system, config as configApi, indexer, queries } from "@/lib/api";
-import { isTauri, type WheelBinding } from "@/lib/api";
+import { isTauri } from "@/lib/api";
 import { toast, toastSuccess, toastError } from "@/stores/dialogs";
 import {
   applyOrGeneratePhrasebank,
@@ -124,7 +127,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { cn, formatTime } from "@/lib/utils";
 import { checkForUpdate } from "@/lib/updater";
-import { cloudVoiceOn, cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
+import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
 import {
   listVoicesForLang,
   isNaturalVoice,
@@ -137,7 +140,7 @@ import { VoiceMessagesModal } from "@/components/VoiceMessagesModal";
 import { VoiceIntroModal } from "@/components/VoiceIntroModal";
 import { SpotterCommandsModal } from "@/components/SpotterCommandsModal";
 import { INTENTS } from "@/lib/spotterCommands";
-import { Tip, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { HelpTip, Tip, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import {
   DiagnosticsRows,
   RadioPresetAndExtras,
@@ -155,10 +158,25 @@ import { AiProvidersPanel } from "@/components/AiProvidersPanel";
 import { ProviderTabs } from "@/components/ProviderIcon";
 import { FREE_LIST_URL } from "@/lib/ai/providers/free";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
-import { CloudVoiceGuide } from "@/components/CloudVoiceGuide";
-import { EngineerTester } from "@/components/EngineerTester";
+import { CloudVoiceGuide, CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
+import { EngineerRaceTest } from "@/components/EngineerRaceTest";
+import { VoicePackRow } from "@/components/VoicePackRow";
+import { CloudVoiceQuick } from "@/components/CloudVoicePrepare";
+import { VoiceChooser } from "@/components/VoiceChooser";
+import { ConfigHome } from "@/components/config/ConfigHome";
+import { ConfigSearch } from "@/components/config/ConfigSearch";
+import { CATS_WITH_MORE, readMoreOpen, resolveCat, writeMoreOpen, type CatId } from "@/lib/configNav";
+import { ChoiceCards } from "@/components/ui/choice-cards";
+import { useVoiceChoice } from "@/lib/useVoiceChoice";
+import {
+  DriverNameRow,
+  MicDeviceRow,
+  ShortcutCapture,
+  ToggleRow,
+  WakeWordRow,
+  WheelButtonRow,
+} from "@/components/config/VoiceSetupRows";
 import { VoiceCoachConfig } from "@/components/VoiceCoachConfig";
-import { AiCoachHelpModal } from "@/components/AiCoachHelpModal";
 import { CommunitySettings } from "@/components/CommunitySettings";
 
 /** Clé effective d'un fournisseur : propre au custom, sinon créneau global. */
@@ -216,35 +234,93 @@ const TIMEZONES: string[] = (() => {
   }
 })();
 
-type CatId =
-  | "profile"
-  | "display"
-  | "voice"
-  | "coach"
-  | "lab"
-  | "community"
-  | "regie"
-  | "tools"
-  | "maintenance"
-  | "credits";
-
-const SIDEBAR: { id: CatId; icon: typeof User; labelKey: string }[] = [
-  { id: "profile", icon: User, labelKey: "config.playerAndDir" },
-  { id: "display", icon: Settings2, labelKey: "config.preferences" },
-  { id: "voice", icon: Volume2, labelKey: "config.audioVoice" },
-  { id: "coach", icon: Brain, labelKey: "config.aiCoach" },
-  { id: "lab", icon: FlaskConical, labelKey: "lab.settings.title" },
-  { id: "community", icon: Users, labelKey: "config.community" },
+/** Les 9 menus et la vue d'ensemble (refonte du 2026-12-03, `configNav.ts`). */
+const SIDEBAR: { id: CatId; icon: typeof User; labelKey: string; beta?: boolean }[] = [
+  { id: "home", icon: LayoutGrid, labelKey: "config.navHome" },
+  { id: "me", icon: User, labelKey: "config.navMe" },
+  { id: "radio", icon: Volume2, labelKey: "config.navRadio" },
+  { id: "coach", icon: Brain, labelKey: "config.navCoach", beta: true },
+  { id: "display", icon: Settings2, labelKey: "config.navDisplay" },
+  { id: "setups", icon: ClipboardList, labelKey: "nav.setups" },
   { id: "regie", icon: Tablet, labelKey: "config.regieNav" },
-  { id: "tools", icon: Hammer, labelKey: "config.toolsNav" },
-  { id: "maintenance", icon: Wrench, labelKey: "config.maintenance" },
-  { id: "credits", icon: Heart, labelKey: "config.credits" },
+  { id: "share", icon: Users, labelKey: "config.navShare" },
+  { id: "advanced", icon: Wrench, labelKey: "config.navAdvanced" },
+  { id: "credits", icon: Heart, labelKey: "config.navCredits" },
 ];
 
-/** Catégorie demandée par l'adresse (`?cat=community`), si elle existe. */
-function catFromSearch(search: string): CatId | null {
-  const wanted = new URLSearchParams(search).get("cat");
-  return SIDEBAR.find((c) => c.id === wanted)?.id ?? null;
+/** Étapes de la page Ingénieur radio, dans l'ordre, et la section de chacune. */
+type RadioStep = "voice" | "backup" | "sound" | "announces" | "tips" | "talk";
+const RADIO_STEPS: RadioStep[] = ["voice", "backup", "sound", "talk", "announces", "tips"];
+const STEP_ANCHOR: Record<RadioStep, string> = {
+  voice: "cfg-voice",
+  backup: "cfg-backup",
+  sound: "cfg-sound",
+  announces: "cfg-announces",
+  tips: "cfg-tips",
+  talk: "cfg-talk",
+};
+
+/** En-tête d'étape numérotée : un clic l'ouvre, un second la referme (chevron vers le haut). */
+function StepHeader({ id, n, title, desc, value, open, onOpen }: {
+  id: string;
+  n: number;
+  title: string;
+  desc: string;
+  /** Choix actuel, montré quand l'étape est fermée. */
+  value?: string;
+  open: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      id={id}
+      onClick={onOpen}
+      aria-expanded={open}
+      className={cn(
+        "mt-3 flex w-full scroll-mt-4 items-center gap-3 rounded-md border p-3 text-left transition-colors",
+        open ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/60",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+          open ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+        )}
+      >
+        {n}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-muted-foreground">{desc}</span>
+      </span>
+      {!open && value && <span className="shrink-0 text-xs font-medium text-primary">{value}</span>}
+      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+    </button>
+  );
+}
+
+/** Éléments comparés pour montrer ce que « Plus de réglages » ajoute (les blocs ajoutés
+ *  sont montés d'un coup : on garde le plus haut de chaque bloc). */
+const MORE_SEL = "#config-content *";
+
+/** Vrai tant que « Plus de réglages » est replié sur la page : les réglages fins
+ *  (`ExpertOnly`) sont masqués. */
+const SimpleCtx = createContext(false);
+
+/** Réglage fin : visible seulement avec « Plus de réglages » ouvert. */
+function ExpertOnly({ children }: { children: React.ReactNode }) {
+  return useContext(SimpleCtx) ? null : <>{children}</>;
+}
+
+/** Titre de section d'une page (une page = une colonne, sans onglets ni dépliants). */
+function PageSection({ id, title, desc }: { id?: string; title: string; desc?: string }) {
+  return (
+    <div id={id} className="scroll-mt-4 pt-4 first:pt-0">
+      <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{title}</h3>
+      {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
+    </div>
+  );
 }
 
 export function ConfigV2() {
@@ -255,11 +331,108 @@ export function ConfigV2() {
   // est déjà affichée (visite guidée, aide). `location.key` change à chaque navigation, même
   // vers la même adresse ; un clic dans la barre latérale ne navigue pas et reste maître.
   const location = useLocation();
-  const [cat, setCat] = useState<CatId>(() => catFromSearch(location.search) ?? "profile");
+  const [cat, setCat] = useState<CatId>(() => resolveCat(location.search)?.cat ?? "home");
+  /** Section où descendre (ancien lien, recherche) ou titre de réglage à montrer. */
+  const [target, setTarget] = useState<{ anchor?: string; label?: string } | null>(
+    () => (resolveCat(location.search)?.anchor ? { anchor: resolveCat(location.search)?.anchor } : null),
+  );
   useEffect(() => {
-    const wanted = catFromSearch(location.search);
-    if (wanted) setCat(wanted);
+    const wanted = resolveCat(location.search);
+    if (wanted) {
+      setCat(wanted.cat);
+      setTarget(wanted.anchor ? { anchor: wanted.anchor } : null);
+    }
   }, [location.key, location.search]);
+
+  // « Plus de réglages » par page (remplace l'ancien interrupteur global « Mode expert »).
+  const legacyExpert = useAppStore((s) => s.expertMode);
+  const [moreOpen, setMoreOpen] = useState(() => readMoreOpen(legacyExpert));
+  // Listes repliées par défaut (une ligne de résumé, « Modifier » pour déplier) : `FoldList`.
+  const [foldOpen, setFoldOpen] = useState<Record<string, boolean>>({});
+  const toggleFold = (id: string) => setFoldOpen((o) => ({ ...o, [id]: !o[id] }));
+  // Ingénieur radio pas à pas : une étape ouverte à la fois (voix → infos → conseils → lui parler).
+  // `null` : toutes les étapes repliées (un clic sur l'étape ouverte la referme).
+  const [radioStep, setRadioStep] = useState<RadioStep | null>("voice");
+  const goStep = (s: RadioStep) => {
+    setRadioStep(s);
+    window.setTimeout(() => document.getElementById(STEP_ANCHOR[s])?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+  // Recherche d'un réglage d'Ingénieur radio : étapes déjà ouvertes sans le trouver.
+  const stepsTried = useRef<Set<RadioStep>>(new Set());
+  // Éléments visibles avant « Plus de réglages » : ceux qui apparaissent ensuite sont
+  // surlignés un instant et la page descend au premier (ils sont répartis dans toute la page).
+  const beforeMore = useRef<Set<Element> | null>(null);
+  const toggleMore = (c: CatId, v: boolean) => {
+    beforeMore.current = v ? new Set(document.querySelectorAll(MORE_SEL)) : null;
+    const next = { ...moreOpen, [c]: v };
+    setMoreOpen(next);
+    writeMoreOpen(next);
+  };
+  const simple = CATS_WITH_MORE.includes(cat) && !moreOpen[cat];
+  const openCat = (c: CatId, opts?: { anchor?: string; label?: string; expert?: boolean }) => {
+    // Réglage fin trouvé par la recherche : la page l'affiche, sans changer le choix retenu.
+    if (opts?.expert && CATS_WITH_MORE.includes(c) && !moreOpen[c]) setMoreOpen({ ...moreOpen, [c]: true });
+    setCat(c);
+    setTarget(opts?.anchor || opts?.label ? { anchor: opts.anchor, label: opts.label } : null);
+  };
+  useEffect(() => {
+    const before = beforeMore.current;
+    if (!before) return;
+    beforeMore.current = null;
+    const added = Array.from(document.querySelectorAll<HTMLElement>(MORE_SEL)).filter(
+      (n) => !before.has(n) && n.offsetParent !== null && n.offsetHeight > 0,
+    );
+    const addedSet = new Set(added);
+    const top = added.filter((n) => !n.parentElement || !addedSet.has(n.parentElement));
+    if (!top.length) return;
+    top.forEach((n) => n.classList.add("cfg-new"));
+    top[0].scrollIntoView({ behavior: "smooth", block: "center" });
+    const id = window.setTimeout(() => top.forEach((n) => n.classList.remove("cfg-new")), 4000);
+    return () => window.clearTimeout(id);
+  }, [moreOpen]);
+  // Descend à la section visée, ou au réglage trouvé par la recherche (surligné un instant).
+  useEffect(() => {
+    stepsTried.current = new Set();
+  }, [target]);
+  useEffect(() => {
+    if (!target) return;
+    // Section d'une étape d'Ingénieur radio : l'étape s'ouvre, puis l'effet repasse.
+    const stepOfAnchor = RADIO_STEPS.find((s) => STEP_ANCHOR[s] === target.anchor);
+    if (cat === "radio" && stepOfAnchor && stepOfAnchor !== radioStep) {
+      setRadioStep(stepOfAnchor);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      let el: HTMLElement | null = target.anchor ? document.getElementById(target.anchor) : null;
+      if (!el && target.label) {
+        const wanted = target.label.trim();
+        const all = document.querySelectorAll<HTMLElement>("#config-content div, #config-content span, #config-content p, #config-content h3");
+        el = Array.from(all).find((n) => n.childElementCount <= 2 && n.textContent?.trim() === wanted) ?? null;
+      }
+      // Réglage introuvable sur Ingénieur radio : il est dans une autre étape, on les essaie.
+      if (!el && target.label && cat === "radio") {
+        if (radioStep) stepsTried.current.add(radioStep);
+        const next = RADIO_STEPS.find((s) => !stepsTried.current.has(s));
+        if (next) setRadioStep(next);
+        return;
+      }
+      if (!el) return;
+      // Réglage dans une liste repliée : elle s'ouvre, puis l'effet repasse (dépendance `foldOpen`).
+      const fold = el.closest<HTMLElement>("[data-fold]");
+      if (fold?.hidden && fold.dataset.fold) {
+        setFoldOpen((o) => ({ ...o, [fold.dataset.fold as string]: true }));
+        return;
+      }
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const box = (el.closest(".rounded-md") as HTMLElement | null) ?? el;
+      // Surlignage doux (fond teinté + halo arrondi qui s'efface), voir `.cfg-target` dans index.css.
+      box.classList.remove("cfg-target");
+      void box.offsetWidth;
+      box.classList.add("cfg-target");
+      window.setTimeout(() => box.classList.remove("cfg-target"), 2000);
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [target, cat, moreOpen, foldOpen, radioStep]);
 
   const playerName = useAppStore((s) => s.playerName);
   const lmuPath = useAppStore((s) => s.lmuPath);
@@ -285,8 +458,6 @@ export function ConfigV2() {
   const coachStint = useAppStore((s) => s.coachStint);
   const coachRisk = useAppStore((s) => s.coachRisk);
   const coachPhrasebank = useAppStore((s) => s.coachPhrasebank);
-  const pitLossSeconds = useAppStore((s) => s.pitLossSeconds);
-  const fuelReserveLaps = useAppStore((s) => s.fuelReserveLaps);
   const [pbBusy, setPbBusy] = useState(false);
   const [ghostBusy, setGhostBusy] = useState(false);
   // Enregistrement de corpus (§14.1) : `recBusy` reflète l'état du module,
@@ -304,10 +475,6 @@ export function ConfigV2() {
   const voiceUriByLang = useAppStore((s) => s.voiceUriByLang);
   const voiceLangCode = (i18n.language || "fr").slice(0, 2).toLowerCase();
   const voiceUri = voiceUriByLang[voiceLangCode] ?? "";
-  const piperVoiceByLang = useAppStore((s) => s.piperVoiceByLang);
-  const piperVoiceCur = piperVoiceByLang[voiceLangCode] ?? "";
-  const piperSpeakerByLang = useAppStore((s) => s.piperSpeakerByLang);
-  const piperSpeakerCur = piperSpeakerByLang[voiceLangCode] ?? 0;
   const voiceRate = useAppStore((s) => s.voiceRate);
   const voiceVolume = useAppStore((s) => s.voiceVolume);
   const voiceRadio = useAppStore((s) => s.voiceRadio);
@@ -348,7 +515,26 @@ export function ConfigV2() {
   const voiceLapPrecision = useAppStore((s) => s.voiceLapPrecision);
   const proximitySpotter = useAppStore((s) => s.proximitySpotter);
   const coachRigor = useAppStore((s) => s.coachRigor);
+  const coachSilenceNote = useAppStore((s) => s.coachSilenceNote);
+  const coachConditionsNote = useAppStore((s) => s.coachConditionsNote);
+  const coachStrictLimits = useAppStore((s) => s.coachStrictLimits);
   const coachPresence = useAppStore((s) => s.coachPresence);
+  const radioPreset = useAppStore((s) => s.radioPreset);
+  // Débit des annonces : « Complet » coupe les trois freins (phases, bavardage, questions),
+  // « Ingénieur » les rallume ; rallumer un frein en « Complet » repasse en « Ingénieur ».
+  const pickRadioMode = (m: "engineer" | "full") => {
+    const st = useAppStore.getState();
+    void st.setRadioMode(m);
+    const on = m === "engineer";
+    void st.setRadioPhases(on);
+    void st.setRadioBudgets(on);
+    void st.setRadioAskPrefs(on);
+  };
+  const setEngineerLimit = (setter: "setRadioPhases" | "setRadioBudgets" | "setRadioAskPrefs", v: boolean) => {
+    const st = useAppStore.getState();
+    void st[setter](v);
+    if (v && st.radioMode === "full") void st.setRadioMode("engineer");
+  };
   const micReady = useAppStore((s) => s.micReady);
   const wakeWordEnabled = useAppStore((s) => s.wakeWordEnabled);
   const radioStyleSetting = useAppStore((s) => s.radioStyle);
@@ -395,13 +581,69 @@ export function ConfigV2() {
 
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const [cloudGuideOpen, setCloudGuideOpen] = useState(false);
+  const [engineerGuideOpen, setEngineerGuideOpen] = useState(false);
   // Modale d'intro aux annonces vocales (explication + téléchargement de la
   // voix de la langue) — ouverte à l'activation du toggle si la voix manque.
   const [voiceIntroOpen, setVoiceIntroOpen] = useState(false);
   const [spotterCmdModalOpen, setSpotterCmdModalOpen] = useState(false);
   const [aiHelpOpen, setAiHelpOpen] = useState(false);
   /** Sous-onglet d'« Audio / Voix » (remplace le dépliant « Réglages des annonces »). */
-  const [voiceTab, setVoiceTab] = useState<"voice" | "announces" | "radio" | "coach">("voice");
+  const { choice: voiceChoice } = useVoiceChoice();
+  // Ingénieur radio : la voix, les infos de course, les conseils par virage et lui
+  // parler, l'un sous l'autre (la page Coach ne garde que le Coach IA).
+  const tabVoice = cat === "radio" && radioStep === "voice";
+  const tabAnnounces = cat === "radio" && radioStep === "announces";
+  const tabRadio = cat === "radio" && radioStep === "talk";
+  const tabCoach = cat === "radio" && radioStep === "tips";
+  const tabSound = cat === "radio" && radioStep === "sound";
+  // Voix de secours : une étape à elle seule derrière la voix naturelle ou en ligne ;
+  // avec la voix de l'ordinateur, c'est la voix choisie (réglée à l'étape 1).
+  const hasBackup = voiceChoice !== "pc";
+  const tabBackup = cat === "radio" && radioStep === "backup" && hasBackup;
+  const visibleSteps = RADIO_STEPS.filter((s) => s !== "backup" || hasBackup);
+  // Cadre de l'étape ouverte (de son en-tête à l'en-tête suivant), mesuré après rendu :
+  // le contenu d'une étape est fait de blocs voisins, sans conteneur commun.
+  const radioBoxRef = useRef<HTMLDivElement>(null);
+  const [stepBox, setStepBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = radioBoxRef.current;
+    if (!box) return setStepBox(null);
+    const measure = () => {
+      const head = radioStep ? document.getElementById(STEP_ANCHOR[radioStep]) : null;
+      if (!head) return setStepBox(null);
+      const heads = RADIO_STEPS.map((s) => document.getElementById(STEP_ANCHOR[s])).filter(
+        (e): e is HTMLElement => !!e,
+      );
+      const next = heads[heads.indexOf(head) + 1];
+      const b = box.getBoundingClientRect();
+      const top = head.getBoundingClientRect().top - b.top - 8;
+      const bottom = next ? next.getBoundingClientRect().top - b.top - 6 : b.height + 8;
+      setStepBox((o) => (o && o.top === top && o.height === bottom - top ? o : { top, height: bottom - top }));
+    };
+    measure();
+    // Le cadre suit tout changement de hauteur dans la page (liste dépliée, choix
+    // Auto / Personnalisé…) : la boîte et chacun de ses blocs sont observés.
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    for (const c of Array.from(box.children)) ro.observe(c);
+    const mo = new MutationObserver(() => requestAnimationFrame(measure));
+    mo.observe(box, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [radioStep, cat, voiceAnnouncements, voiceChoice]);
+  const stepHead = (s: RadioStep, title: string, desc: string, value?: string) => (
+    <StepHeader
+      id={STEP_ANCHOR[s]}
+      n={visibleSteps.indexOf(s) + 1}
+      title={title}
+      desc={desc}
+      value={value}
+      open={radioStep === s}
+      onOpen={() => (radioStep === s ? setRadioStep(null) : goStep(s))}
+    />
+  );
 
   const [aiModels, setAiModels] = useState<ModelInfo[]>([]);
   const [aiModelsLoading, setAiModelsLoading] = useState(false);
@@ -503,7 +745,6 @@ export function ConfigV2() {
 
   // « Tester l'IA » fait parler la voix IA en ligne : sans elle, le bouton est grisé.
   useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
-  const aiVoiceOn = cloudVoiceOn();
 
   const handleTestAiFun = async () => {
     const provider = getProvider(aiProvider);
@@ -611,58 +852,8 @@ export function ConfigV2() {
       .catch(() => setSttOk(false));
   }, [i18n.language, assetsVersion]);
 
-  type PiperVoiceInfo = {
-    id: string;
-    lang: string;
-    label: string;
-    num_speakers: number;
-    speakers: string[];
-  };
-  const [piperVoices, setPiperVoices] = useState<PiperVoiceInfo[]>([]);
-  useEffect(() => {
-    if (!isTauri()) {
-      setPiperVoices([]);
-      return;
-    }
-    invoke<PiperVoiceInfo[]>("tts_list_voices")
-      .then(setPiperVoices)
-      .catch(() => setPiperVoices([]));
-  }, [piperOk, assetsVersion]);
-  const piperSelected = piperVoices.find((v) => v.id === piperVoiceCur);
-  const piperNumSpeakers = piperSelected?.num_speakers ?? 1;
   const cap = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
-  const SPK_SEP = "::";
-  const piperOptions = piperVoices
-    .filter((v) => v.lang === voiceLangCode)
-    .flatMap((v) =>
-      v.num_speakers > 1
-        ? Array.from({ length: v.num_speakers }, (_, i) => ({
-            voiceId: v.id,
-            value: `${v.id}${SPK_SEP}${i}`,
-            // Affichés sous leur voix dans la liste (« UPMC » › « Jessica », « Pierre »).
-            label: v.speakers[i]
-              ? cap(v.speakers[i])
-              : `${v.label} ${t("config.voiceSpeakerN", { n: i })}`,
-          }))
-        : [{ voiceId: v.id, value: v.id, label: v.label }],
-    );
-  const piperVoiceValue = piperVoiceCur
-    ? piperNumSpeakers > 1
-      ? `${piperVoiceCur}${SPK_SEP}${piperSpeakerCur}`
-      : piperVoiceCur
-    : "";
-  const onPiperVoiceChange = (value: string) => {
-    const [id, sp] = value.split(SPK_SEP);
-    void useAppStore.getState().setPiperVoice(i18n.language, id);
-    void useAppStore
-      .getState()
-      .setPiperSpeaker(i18n.language, sp ? Number(sp) : 0);
-  };
-  /** Choisit la voix puis joue la phrase d'essai (liste des voix neuronales). */
-  const testPiperVoice = (value: string) => {
-    onPiperVoiceChange(value);
-    setTimeout(() => previewVoice(t("config.voiceTestPhrase"), i18n.language, { localOnly: true }), 150);
-  };
+  const piperPick = usePiperPick(`${piperOk}|${assetsVersion}`);
 
   const refreshEmptyCounts = () => {
     indexer.countEmptySessions("global").then(setEmptyGlobal).catch(() => {});
@@ -836,6 +1027,7 @@ export function ConfigV2() {
         <div className="flex min-h-[520px] flex-col sm:flex-row">
           {/* Navigation latérale */}
           <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-primary/5 p-2 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
+            <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
             {SIDEBAR.map((c) => {
               const Icon = c.icon;
               const on = c.id === cat;
@@ -843,7 +1035,7 @@ export function ConfigV2() {
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => setCat(c.id)}
+                  onClick={() => openCat(c.id)}
                   className={cn(
                     "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm font-semibold transition-colors whitespace-nowrap sm:whitespace-normal",
                     on
@@ -859,23 +1051,37 @@ export function ConfigV2() {
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </span>
-                  {t(c.labelKey)}
+                  <span>
+                    {t(c.labelKey)}
+                    {c.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
+                  </span>
                 </button>
               );
             })}
           </nav>
 
           {/* Contenu de la catégorie active */}
+          <SimpleCtx.Provider value={simple}>
           <section className="min-w-0 flex-1 p-5">
-            <div className="w-full">
-            <div className="mb-4 flex items-center gap-2">
-              <active.icon className="h-5 w-5 text-primary" />
-              <h2 className="text-base font-semibold">{t(active.labelKey)}</h2>
+            <div id="config-content" className="w-full">
+            <div className="mb-4">
+              <div className="flex items-center gap-2">
+                <active.icon className="h-5 w-5 text-primary" />
+                <h2 className="text-base font-semibold">
+                  {t(active.labelKey)}
+                  {active.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t(`config.pageDesc_${cat}`)}</p>
             </div>
 
+            {/* ── Vue d'ensemble : l'essentiel en cartes, un clic pour changer ── */}
+            {cat === "home" && <ConfigHome onOpen={(c, anchor) => openCat(c, { anchor })} />}
+
             {/* ── Profil & dossiers ── */}
-            {cat === "profile" && (
+            {cat === "me" && (
               <div className="space-y-3">
+                {!(playerAuto && lmuAuto && resultsAuto && telemetryAuto) && (
                 <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground/80">
                   <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-primary" />
                   <p className="leading-snug">
@@ -886,9 +1092,10 @@ export function ConfigV2() {
                     </span>
                   </p>
                 </div>
+                )}
 
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <label className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.playerNameField")}
                     {autoBadge(playerAuto)}
                   </label>
@@ -904,7 +1111,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <label className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.lmuPath")}
                     {autoBadge(lmuAuto)}
                   </label>
@@ -932,8 +1139,8 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1.5">
-                    {t("config.resultsPath")}
+                  <label className="text-sm font-medium flex items-center gap-1.5">
+                    <HelpTip content={t("config.resultsPathDesc")}>{t("config.resultsPath")}</HelpTip>
                     {autoBadge(resultsAuto)}
                   </label>
                   <div className="flex gap-1.5">
@@ -959,14 +1166,11 @@ export function ConfigV2() {
                       </Button>
                     </Tip>
                   </div>
-                  <p className="text-mini text-muted-foreground/70">
-                    {t("config.resultsPathDesc")}
-                  </p>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1.5">
-                    {t("config.telemetryPath")}
+                  <label className="text-sm font-medium flex items-center gap-1.5">
+                    <HelpTip content={t("config.telemetryPathDesc")}>{t("config.telemetryPath")}</HelpTip>
                     {autoBadge(telemetryAuto)}
                   </label>
                   <div className="flex gap-1.5">
@@ -992,9 +1196,6 @@ export function ConfigV2() {
                       </Button>
                     </Tip>
                   </div>
-                  <p className="text-mini text-muted-foreground/70">
-                    {t("config.telemetryPathDesc")}
-                  </p>
                 </div>
 
                 {(detectError || saveError) && (
@@ -1045,11 +1246,23 @@ export function ConfigV2() {
               </div>
             )}
 
+            {/* Cibles des objectifs de la semaine (affichés dans le bandeau de la page Profil). */}
+            {cat === "me" && (
+              <CollapsibleSection id="meSecOptions" title={t("config.meSecOptions")}>
+                <div>
+                  {/* Lanceur d'outils (était dans Outils & diagnostic), en tête : même bloc que les deux lignes dessous. */}
+                  <ToolsSettings part="launcher" highlight={target?.anchor === "cfg-launcher"} />
+                  <WeeklyGoalsSetting />
+                  <AchievementsSetting />
+                </div>
+              </CollapsibleSection>
+            )}
+
             {/* ── Affichage & menu (modules + apparence/langue) ── */}
             {cat === "display" && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="mb-2 font-semibold">
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
                     {t("config.preferences")}
                   </h3>
                   <SettingRow icon={<Sun className="h-4 w-4" />} label={t("config.theme")} tip={t("config.themeTip")}>
@@ -1175,76 +1388,32 @@ export function ConfigV2() {
                   />
                 </div>
 
-                <CollapsibleSection
-                  id="menuModules"
-                  title={t("config.menuModules")}
-                  desc={t("config.menuModulesDesc")}
-                >
+                {/* Pages du menu : un interrupteur par page, sans sous-options. */}
+                <div>
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
+                    <HelpTip content={`${t("config.menuModulesDesc")} ${t("config.menuModulesNote")}`}>{t("config.menuModules")}</HelpTip>
+                  </h3>
+                  <FoldList
+                    id="modules"
+                    open={!!foldOpen.modules}
+                    onToggle={() => toggleFold("modules")}
+                    summary={t("config.menuModulesSummary", {
+                      shown: MENU_MODULE_KEYS.filter((k) => menuModules[k] !== false).length + (showOhneSpeed ? 1 : 0),
+                      total: MENU_MODULE_KEYS.length + 1,
+                    })}
+                  >
                   {MENU_MODULE_KEYS.map((key, i) => (
                     <Fragment key={key}>
                       {i > 0 && <Separator />}
                       <ToggleRow
                         icon={<LayoutGrid className="h-4 w-4" />}
                         label={t(`nav.${key}`)}
-                        tip={t("config.menuModuleTip")}
+                        tip={t(`config.menuModuleTip_${key}`)}
                         checked={menuModules[key] !== false}
                         onChange={(v) =>
                           useAppStore.getState().setMenuModule(key, v)
                         }
                       />
-                      {key === "overlays" && (
-                        <Disclosure title={t("config.moduleOptions")}>
-                          <SettingRow
-                            icon={<Monitor className="h-4 w-4" />}
-                            label={t("config.overlayToggleKey")}
-                            desc={t("config.overlayToggleKeyDesc")}
-                          >
-                            <ShortcutCapture
-                              label=""
-                              value={overlayToggleKey || t("config.shortcutNone")}
-                              onChange={(a) =>
-                                useAppStore.getState().setOverlayToggleKey(a)
-                              }
-                              onClear={() =>
-                                useAppStore.getState().setOverlayToggleKey("")
-                              }
-                            />
-                          </SettingRow>
-                        </Disclosure>
-                      )}
-                      {key === "live" && (
-                        <Disclosure title={t("config.moduleOptions")}>
-                          <ToggleRow
-                            icon={<MapPin className="h-4 w-4" />}
-                            label={t("config.mapIncidents")}
-                            tip={t("config.mapIncidentsTip")}
-                            checked={mapIncidents}
-                            onChange={(v) => void useAppStore.getState().setMapIncidents(v)}
-                          />
-                          <ToggleRow
-                            icon={<MapPin className="h-4 w-4" />}
-                            label={t("config.mapNorthUp")}
-                            tip={t("config.mapNorthUpTip")}
-                            checked={mapNorthUp}
-                            onChange={(v) => void useAppStore.getState().setMapNorthUp(v)}
-                          />
-                          <ToggleRow
-                            icon={<PenLine className="h-4 w-4" />}
-                            label={t("config.gameWrites")}
-                            tip={t("config.gameWritesTip")}
-                            checked={gameWrites}
-                            onChange={(v) => void useAppStore.getState().setGameWrites(v)}
-                          />
-                          <ToggleRow
-                            icon={<BatteryCharging className="h-4 w-4" />}
-                            label={t("config.pitAutoEnergy")}
-                            tip={t("config.pitAutoEnergyTip")}
-                            checked={pitAutoEnergy}
-                            disabled={!gameWrites}
-                            onChange={(v) => void useAppStore.getState().setPitAutoEnergy(v)}
-                          />
-                        </Disclosure>
-                      )}
                       {key === "sessions" && (
                         <>
                           <Separator />
@@ -1257,67 +1426,125 @@ export function ConfigV2() {
                               useAppStore.getState().setShowOhneSpeed(v)
                             }
                           />
-                          <Disclosure title={t("config.moduleOptions")}>
-                            <div>
-                              <div className="text-xs font-medium">
-                                {t("config.ohneSpeed")}
-                              </div>
-                              <p className="text-[11px] leading-snug text-muted-foreground">
-                                {t("config.ohneSpeedDesc")}
-                              </p>
-                            </div>
-                            <TierSourceSelect />
-                            <InsightsToggle />
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="text-xs font-medium">
-                                  {t("config.overlayTarget")}
-                                </div>
-                                <Select
-                                  value={overlayTargetTier}
-                                  onValueChange={(v) =>
-                                    useAppStore.getState().setOverlayTargetTier(v)
-                                  }
-                                  ariaLabel={t("config.overlayTarget")}
-                                  className="h-8 max-w-[180px]"
-                                  options={[
-                                    { value: "alien", label: t("config.targetAlien") },
-                                    {
-                                      value: "competitive",
-                                      label: t("config.targetCompetitive"),
-                                    },
-                                    { value: "good", label: t("config.targetGood") },
-                                    { value: "midpack", label: t("config.targetMidpack") },
-                                  ]}
-                                />
-                              </div>
-                              <p className="text-[11px] leading-snug text-muted-foreground">
-                                {t("config.overlayTargetDesc")}
-                              </p>
-                            </div>
-                          </Disclosure>
                         </>
                       )}
                     </Fragment>
                   ))}
-                  <Separator />
-                  <p className="px-1 pt-2 text-xs text-muted-foreground">
-                    {t("config.menuModulesNote")}
-                  </p>
-                </CollapsibleSection>
-              </div>
-            )}
+                  </FoldList>
+                </div>
 
-            {cat === "display" && (
-              <div className="mt-4">
-                <SessionDetailSettings />
-                <AnalysisNewsSettings />
+                {/* Live, overlays et stands (étaient cachés sous « Options » des pages). */}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.prefLiveTitle")}</h3>
+                  <FoldList id="live" open={!!foldOpen.live} onToggle={() => toggleFold("live")} summary={t("config.foldSummary", { count: 6 })}>
+                  <SettingRow
+                    icon={<Monitor className="h-4 w-4" />}
+                    label={t("config.overlayToggleKey")}
+                    desc={t("config.overlayToggleKeyDesc")}
+                    tip={t("config.overlayToggleKeyTip")}
+                  >
+                    <ShortcutCapture
+                      label=""
+                      value={overlayToggleKey || t("config.shortcutNone")}
+                      onChange={(a) =>
+                        useAppStore.getState().setOverlayToggleKey(a)
+                      }
+                      onClear={() =>
+                        useAppStore.getState().setOverlayToggleKey("")
+                      }
+                    />
+                  </SettingRow>
+                  <ToggleRow
+                    icon={<MapPin className="h-4 w-4" />}
+                    label={t("config.mapIncidents")}
+                    tip={t("config.mapIncidentsTip")}
+                    checked={mapIncidents}
+                    onChange={(v) => void useAppStore.getState().setMapIncidents(v)}
+                  />
+                  <ToggleRow
+                    icon={<MapPin className="h-4 w-4" />}
+                    label={t("config.mapNorthUp")}
+                    tip={t("config.mapNorthUpTip")}
+                    checked={mapNorthUp}
+                    onChange={(v) => void useAppStore.getState().setMapNorthUp(v)}
+                  />
+                  <ToggleRow
+                    icon={<PenLine className="h-4 w-4" />}
+                    label={t("config.gameWrites")}
+                    tip={t("config.gameWritesTip")}
+                    checked={gameWrites}
+                    onChange={(v) => void useAppStore.getState().setGameWrites(v)}
+                  />
+                  <ToggleRow
+                    icon={<BatteryCharging className="h-4 w-4" />}
+                    label={t("config.pitAutoEnergy")}
+                    tip={t("config.pitAutoEnergyTip")}
+                    checked={pitAutoEnergy}
+                    disabled={!gameWrites}
+                    onChange={(v) => void useAppStore.getState().setPitAutoEnergy(v)}
+                  />
+                  <StreamEventsSetting />
+                  </FoldList>
+                </div>
+
+                {/* Analyse : détail des sessions, télémétrie, rythme ohne_speed. */}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.prefAnalysisTitle")}</h3>
+                  <FoldList id="analysis" open={!!foldOpen.analysis} onToggle={() => toggleFold("analysis")} summary={t("config.foldSummary", { count: 8 })}>
+                  <SessionDetailSettings />
+                  <TelemetryAnalysisRows />
+                  <FineCornersSetting />
+                  <div>
+                    <h4 className="pt-2 pb-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+                      <HelpTip content={t("config.ohneSpeedDesc")}>{t("config.ohneSpeed")}</HelpTip>
+                    </h4>
+                    <TierSourceSelect />
+                    <InsightsToggle />
+                    <div className="cfg-row space-y-1 rounded-md border border-border p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-sm font-medium">
+                          <HelpTip content={t("config.overlayTargetDesc")}>{t("config.overlayTarget")}</HelpTip>
+                        </div>
+                        <Select
+                          value={overlayTargetTier}
+                          onValueChange={(v) =>
+                            useAppStore.getState().setOverlayTargetTier(v)
+                          }
+                          ariaLabel={t("config.overlayTarget")}
+                          className="h-8 max-w-[180px]"
+                          options={[
+                            { value: "alien", label: t("config.targetAlien") },
+                            {
+                              value: "competitive",
+                              label: t("config.targetCompetitive"),
+                            },
+                            { value: "good", label: t("config.targetGood") },
+                            { value: "midpack", label: t("config.targetMidpack") },
+                          ]}
+                        />
+                      </div>
+                      <p className="cfg-desc text-[11px] leading-snug text-muted-foreground">
+                        {t("config.overlayTargetDesc")}
+                      </p>
+                    </div>
+                  </div>
+                  </FoldList>
+                </div>
               </div>
             )}
 
             {/* ── Voix & audio ── */}
-            {cat === "voice" && (
-              <div>
+            {cat === "radio" && (
+              <div ref={radioBoxRef} className="relative space-y-2">
+                {/* Cadre de l'étape ouverte : entoure son en-tête et son contenu. */}
+                {stepBox && voiceAnnouncements && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-x-2 rounded-lg border-2 border-primary/40"
+                    style={{ top: stepBox.top, height: stepBox.height }}
+                  />
+                )}
+                {cat === "radio" && (
                 <ToggleRow
                   icon={<Volume2 className="h-4 w-4" />}
                   label={t("config.voiceAnnounce")}
@@ -1332,110 +1559,100 @@ export function ConfigV2() {
                     // modale d'explication + proposition de téléchargement.
                     if (v && isTauri() && voiceEngine === "piper" && piperOk === false)
                       setVoiceIntroOpen(true);
+                    // Sinon, l'aide pas à pas de l'ingénieur (demande de Cris).
+                    else if (v) setEngineerGuideOpen(true);
                   }}
                 />
+                )}
+                {cat === "radio" && voiceAnnouncements && (
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => setEngineerGuideOpen(true)} className="flex items-center gap-1 text-xs text-primary hover:underline">
+                      <HelpCircle className="h-3.5 w-3.5" />
+                      {t("cloudGuide.button")}
+                    </button>
+                  </div>
+                )}
+                {/* Ingénieur coupé : la page s'arrête à l'interrupteur (demande de Cris). */}
+                {/* Onglet « Voix » : moteur, voix IA en ligne, voix, vitesse, volume,
+                    effet radio, bips, téléchargements, personnalisation. */}
+                {cat === "radio" && voiceAnnouncements && stepHead("voice", t("config.voiceTabVoice"), t("config.voiceTabVoiceDesc"), VOICE_NAMES[voiceChoice])}
                 {/* Bandeau bien visible (rien à déplier) tant que la voix
                     neuronale de la langue n'est pas téléchargée. */}
-                {voiceAnnouncements && voiceEngine === "piper" && (
+                {tabVoice && voiceAnnouncements && voiceEngine === "piper" && (voiceChoice === "pc" || !simple) && (
                   <VoiceDownloads
                     kind="tts"
                     variant="banner"
                     onInstalled={() => setAssetsVersion((v) => v + 1)}
                   />
                 )}
-                {/* Sous-onglets d'« Audio / Voix » (la page était devenue trop longue). */}
-                {voiceAnnouncements && (
-                <div className="flex flex-wrap gap-1 border-b border-border/50 pb-2 pt-1" role="tablist">
-                  {(
-                    [
-                      ["voice", "config.voiceTabVoice"],
-                      ["announces", "config.voiceTabAnnounces"],
-                      ["radio", "config.voiceTabRadio"],
-                      ["coach", "config.voiceTabCoach"],
-                    ] as const
-                  ).map(([id, key]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={voiceTab === id}
-                      onClick={() => setVoiceTab(id)}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                        voiceTab === id
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                      )}
-                    >
-                      {t(key)}
-                    </button>
-                  ))}
-                </div>
-                )}
-                {/* Records au volant : marche aussi sans annonces vocales (bips). */}
-                {voiceTab === "announces" && voiceAnnouncements && (
-                  <div className="py-2">
-                    <RecordAnnounceSetting />
-                  </div>
-                )}
-                {voiceTab === "announces" && voiceAnnouncements && (
-                  <div className="pb-2">
-      <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight">
-            {t("live.vmTitle")}
-          </div>
-          <div className="text-xs text-muted-foreground/80 mt-0.5">
-            {t("live.vmSubtitle")}
-          </div>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 shrink-0"
-          onClick={() => setVoiceModalOpen(true)}
-        >
-          <Pencil className="h-3.5 w-3.5" />
-          {t("live.vmOpen")}
-        </Button>
-      </div>
-                  </div>
-                )}
-                {!voiceAnnouncements && (
-                  <div className="space-y-2 py-2">
-                    <p className="text-xs text-muted-foreground">{t("config.voiceOffHint")}</p>
-                    <RecordAnnounceSetting />
-                    <ReviewMarksSetting />
-                  </div>
-                )}
-                {/* Onglet « Voix » : moteur, voix IA en ligne, voix, vitesse, volume,
-                    effet radio, bips, téléchargements, personnalisation. */}
-                {voiceTab === "voice" && voiceAnnouncements && speechSupported() && (
+                {(tabVoice || tabBackup || (cat === "radio" && hasBackup)) && voiceAnnouncements && speechSupported() && (
                   <div>
-                    {voiceEngine === "piper" && (
-                      <div className="flex justify-end">
-                        <span
-                          className={cn(
-                            "text-mini",
-                            piperOk === false ? "text-amber-500" : "text-success",
-                          )}
-                        >
-                          {piperOk === null
-                            ? "…"
-                            : piperOk
-                              ? t("config.voiceEngineActive")
-                              : t("config.voiceEngineFallback")}
-                        </span>
-                      </div>
-                    )}
                     {(
-                      <div className="pr-1 pb-1 pt-1 space-y-2">
-                        <CollapsibleSection id="voiceLocal" title={t("cloudGuide.localTitle")} defaultOpen>
+                      <div className="space-y-2">
+                        {tabVoice && <VoiceChooser
+                            below={
+                              voiceChoice === "natural" ? (
+                                <VoicePackRow hideSwitch part="row" />
+                              ) : voiceChoice === "pc" && voiceEngine === "piper" ? (
+                                <VoiceDownloads
+                                  kind="tts"
+                                  variant="single"
+                                  noName
+                                  onInstalled={() => setAssetsVersion((v) => v + 1)}
+                                  pick={piperPick}
+                                />
+                              ) : undefined
+                            }
+                            extra={
+                              voiceChoice === "natural" ? (
+                                <VoicePackRow hideSwitch part="inline" />
+                              ) : voiceChoice === "pc" && voiceEngine === "piper" ? (
+                                <VoiceDownloads kind="tts" variant="single" inline pick={piperPick} />
+                              ) : voiceChoice === "online" ? (
+                                <CloudVoiceQuick />
+                              ) : undefined
+                            }
+                          />}
+                        {/* Voix en ligne avec la clé de l'utilisateur : seulement si elle est choisie. */}
+                        {tabVoice && voiceChoice === "online" && isTauri() && (
+                          <CollapsibleSection
+                            id="voiceCloud"
+                            title={t("config.voiceChoiceOnline")}
+                            defaultOpen
+                            action={
+                              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setCloudGuideOpen(true)}>
+                                <HelpCircle className="h-3.5 w-3.5" />
+                                {t("cloudGuide.button")}
+                              </Button>
+                            }
+                          >
+                            <CloudVoiceSettings hideToggle />
+                          </CollapsibleSection>
+                        )}
+                        {hasBackup && stepHead("backup", t("config.voiceBackupTitle"), t("config.voiceBackupSummary"))}
+                        {/* Voix de l'ordinateur : choisie, ou en secours (noms, réponses libres)
+                            derrière la voix naturelle ou en ligne — alors en mode expert. */}
+                        {((voiceChoice === "pc" && tabVoice) || tabBackup) && (
+                        <CollapsibleSection
+                          id="voiceLocal"
+                          title={voiceChoice === "pc" && voiceEngine === "system" ? t("config.voiceChoicePc") : ""}
+                          defaultOpen
+                        >
+                        {/* Voix de secours derrière la voix naturelle ou en ligne : repliée
+                            (une ligne de résumé) ; ouverte quand c'est la voix choisie. */}
+                        <FoldList
+                          id="voiceBackup"
+                          open={!!foldOpen.voiceBackup}
+                          onToggle={() => toggleFold("voiceBackup")}
+                          summary={t("config.voiceBackupSummary")}
+                          unfolded
+                        >
                         <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
+                        {voiceEngine === "system" && (
+                        <div className="cfg-row flex items-start justify-between gap-3 rounded-md border border-border p-3">
                           <div className="min-w-0">
                             <div className="text-sm font-medium leading-tight">
-                              {t("config.voiceEngine")}
+                              <HelpTip content={t("config.voiceEngineTip")}>{t("config.voiceEngine")}</HelpTip>
                             </div>
                             {/* Une ligne par moteur (nom en gras), puis le repli. */}
                             <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
@@ -1463,35 +1680,33 @@ export function ConfigV2() {
                             ]}
                           />
                         </div>
+                        )}
                         {voiceEngine === "piper" && (
                           <>
-                            <div className="rounded-md border border-border p-3"><VoiceDownloads
+                            {/* Voix choisie : la ligne est sous sa carte (`VoiceChooser`). */}
+                            {voiceChoice !== "pc" && (
+                            <VoiceDownloads
                               kind="tts"
+                              variant="single"
                               onInstalled={() => setAssetsVersion((v) => v + 1)}
-                              pick={{
-                                options: piperOptions,
-                                value: piperVoiceValue,
-                                onSelect: onPiperVoiceChange,
-                                onTest: testPiperVoice,
-                              }}
-                            /></div>
-                            {piperOk && (
-                              <div className="rounded-md border border-border p-3">
-                                <PiperPrepare
-                                  voiceLabel={piperOptions.find((o) => o.value === piperVoiceValue)?.label ?? ""}
-                                  refreshKey={`${piperVoiceValue}|${voiceRate}|${assetsVersion}`}
-                                />
-                              </div>
+                              pick={piperPick}
+                            />
+                            )}
+                            {piperOk && !simple && (
+                              <PiperPrepare
+                                voiceLabel={VOICE_NAMES.pc}
+                                refreshKey={`${piperPick.value}|${voiceRate}|${assetsVersion}`}
+                              />
                             )}
                           </>
                         )}
                         {voiceEngine === "system" && (
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="min-w-0">
                             <div className="text-sm font-medium leading-tight">
-                              {t("config.voiceVoice")}
+                              <HelpTip content={t("config.voiceVoiceTip")}>{t("config.voiceVoice")}</HelpTip>
                             </div>
-                            <div className="text-xs text-muted-foreground/80 mt-0.5">
+                            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
                               {t("config.voiceVoiceDesc")}
                             </div>
                           </div>
@@ -1538,28 +1753,24 @@ export function ConfigV2() {
                           </div>
                         )}
                         </div>
+                        </FoldList>
                         </CollapsibleSection>
-                        {/* Voix en ligne avec la clé de l'utilisateur (bêta, désactivée par défaut). */}
-                        {voiceEngine === "piper" && isTauri() && (
-                          <CollapsibleSection
-                            id="voiceCloud"
-                            title={t("cloudGuide.cloudTitle")}
-                            defaultOpen
-                            action={
-                              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setCloudGuideOpen(true)}>
-                                <HelpCircle className="h-3.5 w-3.5" />
-                                {t("cloudGuide.button")}
-                              </Button>
-                            }
-                          >
-                            <CloudVoiceSettings />
-                          </CollapsibleSection>
                         )}
-                        <CollapsibleSection id="voiceSound" title={t("config.voiceGroupSound")} defaultOpen>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {cat === "radio" && voiceAnnouncements && stepHead("sound", t("config.voiceGroupSound"), t("config.stepSoundDesc"), t(voiceRadio ? "config.stepSoundRadioOn" : "config.stepSoundRadioOff"))}
+                {tabSound && voiceAnnouncements && speechSupported() && (
+                  <div>
+                    {(
+                      <div className="space-y-2">
+                        <CollapsibleSection id="voiceSound" title="" defaultOpen>
                         <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                        <ExpertOnly>
+                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="text-sm font-medium leading-tight">
-                            {t("config.voiceRate")}
+                            <HelpTip content={t("config.voiceRateTip")}>{t("config.voiceRate")}</HelpTip>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <input
@@ -1580,12 +1791,13 @@ export function ConfigV2() {
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                        </ExpertOnly>
+                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="min-w-0">
                             <div className="text-sm font-medium leading-tight">
-                              {t("config.voiceVolume")}
+                              <HelpTip content={t("config.voiceVolumeTip")}>{t("config.voiceVolume")}</HelpTip>
                             </div>
-                            <div className="text-xs text-muted-foreground/80 mt-0.5">
+                            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
                               {t("config.voiceVolumeDesc")}
                             </div>
                           </div>
@@ -1608,12 +1820,12 @@ export function ConfigV2() {
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="min-w-0">
                             <div className="text-sm font-medium leading-tight">
-                              {t("config.voiceRadio")}
+                              <HelpTip content={t("config.voiceRadioTip")}>{t("config.voiceRadio")}</HelpTip>
                             </div>
-                            <div className="text-xs text-muted-foreground/80 mt-0.5">
+                            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
                               {t("config.voiceRadioDesc")}
                             </div>
                           </div>
@@ -1625,14 +1837,15 @@ export function ConfigV2() {
                             className="shrink-0"
                           />
                         </div>
+                        <ExpertOnly>
                         {/* Profil de l'effet radio + comparaison à l'écoute (A puis B). */}
                         {voiceRadio && (
-                          <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                          <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                             <div className="min-w-0">
                               <div className="text-sm font-medium leading-tight">
-                                {t("config.radioStyle")}
+                                <HelpTip content={t("config.radioStyleTip")}>{t("config.radioStyle")}</HelpTip>
                               </div>
-                              <div className="text-xs text-muted-foreground/80 mt-0.5">
+                              <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
                                 {voiceEngine === "piper"
                                   ? t("config.radioStyleDesc")
                                   : t("config.radioStylePiperOnly")}
@@ -1646,11 +1859,18 @@ export function ConfigV2() {
                                 className="h-8 w-48 px-2.5 text-xs"
                                 options={RADIO_STYLES.map((rs) => ({ value: rs, label: t(`config.radioStyle_${rs}`) }))}
                               />
-                              {/* Joue une phrase avec le profil choisi, dans la voix active (Piper ou IA). */}
+                              {/* Joue une phrase avec le profil choisi, dans la voix choisie : une
+                                  phrase du paquet (drapeau vert), pour que Derek la dise lui-même
+                                  au lieu de Piper ; la voix de l'ordinateur ou en ligne la dit aussi. */}
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => previewVoice(t("config.radioCompareSample"), i18n.language)}
+                                onClick={() =>
+                                  previewVoice(
+                                    getMessageText(i18n.language.slice(0, 2), "vFlagGreen").split("|")[0].trim(),
+                                    i18n.language,
+                                  )
+                                }
                               >
                                 {t("config.voiceTest")}
                               </Button>
@@ -1658,192 +1878,11 @@ export function ConfigV2() {
                           </div>
                         )}
                         <RadioSoundRows />
+                        </ExpertOnly>
                         </div>
                         </CollapsibleSection>
                       </div>
                     )}
-                  </div>
-                )}
-                {/* Réglages des annonces regroupés en sections repliables (chaque réglage
-                    garde l'ancien comportement accessible : décoché = comme avant). */}
-                {voiceTab === "announces" && voiceAnnouncements && (
-                  <div className="space-y-2 pt-1">
-                    <CollapsibleSection id="announceGroupWhen" title={t("config.announceGroupWhen")} desc={t("config.announceGroupWhenDesc")}>
-                      <div className="space-y-2">
-<div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                    <div className="flex items-start gap-2 min-w-0">
-                      <Tip content={t("config.radioModeTip")} side="right">
-                        <span className="text-primary cursor-help mt-0.5 shrink-0">
-                          <Radio className="h-4 w-4" />
-                        </span>
-                      </Tip>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium leading-tight">
-                          {t("config.radioMode")}
-                        </div>
-                        <div className="text-xs text-muted-foreground/80 mt-0.5">
-                          {radioMode === "engineer"
-                            ? t("config.radioModeEngineerDesc")
-                            : t("config.radioModeFullDesc")}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex rounded-md border border-input overflow-hidden shrink-0">
-                      {(["engineer", "full"] as const).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => void useAppStore.getState().setRadioMode(m)}
-                          className={cn(
-                            "px-2.5 py-1 text-xs transition-colors",
-                            radioMode === m
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-transparent hover:bg-accent",
-                          )}
-                        >
-                          {t(m === "engineer" ? "config.radioModeEngineer" : "config.radioModeFull")}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-<ToggleRow
-                    icon={<Monitor className="h-4 w-4" />}
-                    label={t("config.announceEverywhere")}
-                    desc={t("config.announceEverywhereDesc")}
-                    tip={t("config.announceEverywhereTip")}
-                    checked={announceEverywhere}
-                    onChange={(v) => void useAppStore.getState().setAnnounceEverywhere(v)}
-                  />
-<ToggleRow
-                      icon={<Ear className="h-4 w-4" />}
-                      label={t("config.radioQuietZones")}
-                      desc={t("config.radioQuietZonesDesc")}
-                      tip={t("config.radioQuietZonesTip")}
-                      checked={radioQuietZones}
-                      onChange={(v) => void useAppStore.getState().setRadioQuietZones(v)}
-                    />
-<ToggleRow
-                      icon={<Flag className="h-4 w-4" />}
-                      label={t("config.radioPhases")}
-                      desc={t("config.radioPhasesDesc")}
-                      tip={t("config.radioPhasesTip")}
-                      checked={radioPhases}
-                      onChange={(v) => void useAppStore.getState().setRadioPhases(v)}
-                      disabled={radioMode === "full"}
-                    />
-<ToggleRow
-                      icon={<Gauge className="h-4 w-4" />}
-                      label={t("config.radioBudgets")}
-                      desc={t("config.radioBudgetsDesc")}
-                      tip={t("config.radioBudgetsTip")}
-                      checked={radioBudgets}
-                      onChange={(v) => void useAppStore.getState().setRadioBudgets(v)}
-                      disabled={radioMode === "full"}
-                    />
-<ToggleRow
-                      icon={<Repeat className="h-4 w-4" />}
-                      label={t("config.radioReplay")}
-                      desc={t("config.radioReplayDesc")}
-                      tip={t("config.radioReplayTip")}
-                      checked={radioReplay}
-                      onChange={(v) => void useAppStore.getState().setRadioReplay(v)}
-                    />
-<ToggleRow
-                      icon={<Flag className="h-4 w-4" />}
-                      label={t("config.debriefRadio")}
-                      desc={t("config.debriefRadioDesc")}
-                      tip={t("config.debriefRadioTip")}
-                      checked={debriefRadio}
-                      onChange={(v) => void useAppStore.getState().setDebriefRadio(v)}
-                    />
-<ToggleRow
-                      icon={<MapPin className="h-4 w-4" />}
-                      label={t("config.trackRecallRadio")}
-                      desc={t("config.trackRecallRadioDesc")}
-                      tip={t("config.trackRecallRadioTip")}
-                      checked={trackRecallRadio}
-                      onChange={(v) => void useAppStore.getState().setTrackRecallRadio(v)}
-                    />
-<ToggleRow
-                      icon={<Gauge className="h-4 w-4" />}
-                      label={t("config.paceOutlookRadio")}
-                      desc={t("config.paceOutlookRadioDesc")}
-                      tip={t("config.paceOutlookRadioTip")}
-                      checked={paceOutlookRadio}
-                      onChange={(v) => void useAppStore.getState().setPaceOutlookRadio(v)}
-                    />
-<ToggleRow
-                      icon={<MessageCircleQuestion className="h-4 w-4" />}
-                      label={t("config.radioAskPrefs")}
-                      desc={t("config.radioAskPrefsDesc")}
-                      tip={t("config.radioAskPrefsTip")}
-                      checked={radioAskPrefs}
-                      onChange={(v) => void useAppStore.getState().setRadioAskPrefs(v)}
-                      disabled={radioMode === "full"}
-                    />
-                      </div>
-                    </CollapsibleSection>
-                    <CollapsibleSection id="announceGroupWhat" title={t("config.announceGroupWhat")} desc={t("config.announceGroupWhatDesc")}>
-                      <div className="space-y-2">
-<ToggleRow
-                    icon={<Trophy className="h-4 w-4" />}
-                    label={t("config.classPositions")}
-                    desc={t("config.classPositionsDesc")}
-                    tip={t("config.classPositionsTip")}
-                    checked={classPositions}
-                    onChange={(v) => void useAppStore.getState().setClassPositions(v)}
-                  />
-<div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="flex items-start gap-2 min-w-0">
-                        <Tip content={t("config.voiceLapPrecisionTip")} side="right">
-                          <span className="text-primary cursor-help mt-0.5 shrink-0">
-                            <Timer className="h-4 w-4" />
-                          </span>
-                        </Tip>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight">
-                            {t("config.voiceLapPrecision")}
-                          </div>
-                          <div className="text-xs text-muted-foreground/80 mt-0.5">
-                            {t("config.voiceLapPrecisionDesc")}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex rounded-md border border-input overflow-hidden shrink-0">
-                        {(["tenth", "ms"] as const).map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => void useAppStore.getState().setVoiceLapPrecision(m)}
-                            className={cn(
-                              "px-2.5 py-1 text-xs transition-colors",
-                              voiceLapPrecision === m
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-transparent hover:bg-accent",
-                            )}
-                          >
-                            {t(m === "tenth" ? "config.voiceLapTenth" : "config.voiceLapMs")}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <DriverNameRow />
-                      </div>
-                    </CollapsibleSection>
-                    <CollapsibleSection id="announceGroupSpotter" title={t("config.announceGroupSpotter")} desc={t("config.announceGroupSpotterDesc")}>
-                      <div className="space-y-2">
-<ToggleRow
-                      icon={<ArrowLeftRight className="h-4 w-4" />}
-                      label={t("config.proximitySpotter")}
-                      desc={t("config.proximitySpotterDesc")}
-                      tip={t("config.proximitySpotterTip")}
-                      checked={proximitySpotter}
-                      onChange={(v) => void useAppStore.getState().setProximitySpotter(v)}
-                    />
-                    {proximitySpotter && <SpotterTuningRows />}
-                      </div>
-                    </CollapsibleSection>
-                    <RadioPresetAndExtras />
                   </div>
                 )}
                 {/* « Parler à l'ingénieur » : push-to-talk indépendant de l'IA
@@ -1852,36 +1891,33 @@ export function ConfigV2() {
                 {/* Onglet « Parler à l'ingénieur » (fusion ingénieur + spotter) :
                     une seule logique de réponse (`askEngineer`), une liste de
                     commandes commune, des raccourcis directs sans parler. */}
-                {voiceTab === "radio" && voiceAnnouncements && (
+                {cat === "radio" && voiceAnnouncements && stepHead("talk", t("config.voiceTabRadio"), t("config.voiceTabRadioDesc"))}
+                {tabRadio && voiceAnnouncements && (
                   <div className="space-y-2 py-2">
                     {/* 0. Reconnaissance vocale : en tête et ouverte (demande du 19/10) —
                         modèle Vosk de la langue + moteur de la dictée libre (Parakeet). */}
+                    {/* Vue simple : seulement s'il reste à la télécharger. */}
+                    {(!simple || sttOk === false) && (
                     <CollapsibleSection id="radioSecStt" title={t("config.radioSecStt")} defaultOpen>
-                      <div className="space-y-3">
-                      <div className="flex items-center justify-end">
-                        <span className={cn("text-mini", sttOk === false ? "text-amber-500" : "text-success")}>
-                          {sttOk === null
-                            ? "…"
-                            : sttOk
-                              ? t("config.spotterTalkActive")
-                              : t("config.spotterTalkFallback")}
-                        </span>
-                      </div>
-                      <DictationEngine />
-                      <VoiceDownloads kind="stt" onInstalled={() => setAssetsVersion((v) => v + 1)} />
-                      </div>
+                      {/* Un seul choix, comme dans l'assistant du premier lancement : Complète / Légère,
+                          en cartes comme le choix de la voix (coche verte dans la carte choisie). */}
+                      <SpeechModels cards onInstalled={() => setAssetsVersion((v) => v + 1)} />
                     </CollapsibleSection>
+                    )}
 
                     {/* 1. Parler */}
                     <CollapsibleSection id="radioSecTalk" title={t("config.radioSecTalk")} defaultOpen>
                       <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground/70">{t("config.engineerKeyDesc")}</p>
+                      {/* Touche, bouton du volant, micro et options : un seul bloc de lignes
+                          identiques (titre à gauche, réglage à droite, explication sous le « ? »). */}
+                      <div className="cfg-row divide-y divide-border rounded-md border border-border px-3 [&>*]:py-2.5">
                       <ShortcutCapture
                         label={t("config.engineerKey")}
                         value={spotterKeyCoach}
                         onChange={(accel) => void useAppStore.getState().setSpotterKey("coach", accel)}
                         onClear={() => void useAppStore.getState().setSpotterKey("coach", "")}
                       />
+                      <ExpertOnly>
                       <ShortcutCapture
                         label={t("config.engineerKey2")}
                         value={spotterKeyTalk}
@@ -1889,7 +1925,14 @@ export function ConfigV2() {
                         onClear={() => useAppStore.getState().setSpotterKey("talk", "")}
                       />
                       <div className="flex items-center justify-between gap-3">
-                        <div className="text-xs text-muted-foreground/80">{t("config.spotterPttMode")}</div>
+                        <div className="text-sm font-medium leading-tight">
+                          <HelpTip
+                            content={`${t("config.spotterPttHold")} — ${t("config.spotterPttHoldDesc")}
+${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
+                          >
+                            {t("config.spotterPttMode")}
+                          </HelpTip>
+                        </div>
                         <div className="flex rounded-md border border-input overflow-hidden shrink-0">
                           {(["hold", "toggle"] as const).map((m) => (
                             <button
@@ -1908,11 +1951,11 @@ export function ConfigV2() {
                           ))}
                         </div>
                       </div>
-                      <p className="text-mini text-muted-foreground/60 -mt-1">
-                        {spotterPttMode === "hold" ? t("config.spotterPttHoldDesc") : t("config.spotterPttToggleDesc")}
-                      </p>
+                      </ExpertOnly>
                       <WheelButtonRow />
                       {isTauri() && <MicDeviceRow />}
+                      </div>
+                      <ExpertOnly>
                       <ToggleRow
                         icon={<Mic className="h-4 w-4" />}
                         label={t("config.micReady")}
@@ -1930,10 +1973,10 @@ export function ConfigV2() {
                         onChange={(v) => void useAppStore.getState().setWakeWordEnabled(v)}
                       />
                       {wakeWordEnabled && <WakeWordRow />}
-                      <div className="flex items-center justify-between gap-3 py-1">
+                      <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                         <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight">{t("config.pttRecognition")}</div>
-                          <div className="text-xs text-muted-foreground/80 mt-0.5">
+                          <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.pttRecognitionTip")}>{t("config.pttRecognition")}</HelpTip></div>
+                          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
                             {pttRecognition === "dual"
                               ? t("config.pttRecognitionDualDesc")
                               : t("config.pttRecognitionStrictDesc")}
@@ -1957,12 +2000,12 @@ export function ConfigV2() {
                           ))}
                         </div>
                       </div>
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+    <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
       <div className="min-w-0">
         <div className="text-sm font-medium leading-tight">
-          {t("config.pttBeeps")}
+          <HelpTip content={t("config.pttBeepsTip")}>{t("config.pttBeeps")}</HelpTip>
         </div>
-        <div className="text-xs text-muted-foreground/80 mt-0.5">
+        <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
           {t("config.pttBeepsDesc")}
         </div>
       </div>
@@ -1978,17 +2021,20 @@ export function ConfigV2() {
         className="shrink-0"
       />
     </div>
+                      </ExpertOnly>
                       </div>
                     </CollapsibleSection>
 
                     {/* 2. Tester (avec / sans IA) */}
                     <CollapsibleSection id="radioSecTest" title={t("config.radioSecTest")}>
                       <div className="space-y-2">
-                      <EngineerTester />
+                      {/* Un seul banc : « Plus de réglages » ajoute Auto / Sans IA / Avec IA. */}
+                      <EngineerRaceTest modes={!simple} />
                       </div>
                     </CollapsibleSection>
 
                     {/* 3. Raccourcis sans parler (Statut / Mute / Répète) */}
+                    <ExpertOnly>
                     <CollapsibleSection id="radioSecDirect" title={t("config.radioSecDirect")}>
                       <div className="space-y-2">
                       <ToggleRow
@@ -2027,8 +2073,10 @@ export function ConfigV2() {
                       <ReviewMarksSetting />
                       </div>
                     </CollapsibleSection>
+                    </ExpertOnly>
 
 
+                    <ExpertOnly>
                     {/* 4. Commandes reconnues (liste commune, modifiable) */}
                     <CollapsibleSection id="radioSecCommands" title={t("config.radioSecCommands")}>
                       <div className="space-y-2">
@@ -2040,6 +2088,9 @@ export function ConfigV2() {
                         checked={localAnswers}
                         onChange={(v) => void useAppStore.getState().setLocalAnswers(v)}
                       />
+                      {/* Réglages des réponses du Coach IA : seulement quand il est activé. */}
+                      {aiCoachEnabled && (
+                      <>
                       <ToggleRow
                         icon={<Radio className="h-4 w-4" />}
                         label={t("config.aiVoiceRadioPrompt")}
@@ -2056,6 +2107,8 @@ export function ConfigV2() {
                         checked={aiVoiceGuard}
                         onChange={(v) => void useAppStore.getState().setAiVoiceGuard(v)}
                       />
+                      </>
+                      )}
                       <ToggleRow
                         icon={<Mic className="h-4 w-4" />}
                         label={t("config.sttConfirmUnsure")}
@@ -2064,6 +2117,7 @@ export function ConfigV2() {
                         checked={sttConfirmUnsure}
                         onChange={(v) => void useAppStore.getState().setSttConfirmUnsure(v)}
                       />
+                      {aiCoachEnabled && <RadioSplitSetting />}
                       <p className="text-xs text-muted-foreground/80">{t("config.radioSecCommandsDesc")}</p>
                       <div className="flex flex-wrap gap-x-1 gap-y-1 cursor-default">
                         {INTENTS.map((intent, idx) => (
@@ -2084,80 +2138,302 @@ export function ConfigV2() {
                       </Button>
                       </div>
                     </CollapsibleSection>
-
-                    {/* 5. Calculs utilisés par les réponses */}
-                    <CollapsibleSection id="radioSecCalc" title={t("config.radioSecCalc")}>
-                      <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-xs text-muted-foreground/80">{t("config.pitLoss")}</div>
-                          <p className="text-mini text-muted-foreground/60">{t("config.pitLossDesc")}</p>
-                        </div>
-                        <input
-                          type="number"
-                          min={1}
-                          max={120}
-                          step={1}
-                          value={pitLossSeconds}
-                          onChange={(e) => void useAppStore.getState().setPitLossSeconds(Number(e.target.value))}
-                          className="h-8 w-16 shrink-0 rounded-md border border-input bg-transparent px-2 text-sm tabular-nums"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-xs text-muted-foreground/80">{t("config.fuelReserve")}</div>
-                          <p className="text-mini text-muted-foreground/60">{t("config.fuelReserveDesc")}</p>
-                        </div>
-                        <input
-                          type="number"
-                          min={0}
-                          max={5}
-                          step={0.5}
-                          value={fuelReserveLaps}
-                          onChange={(e) => void useAppStore.getState().setFuelReserveLaps(Number(e.target.value))}
-                          className="h-8 w-16 shrink-0 rounded-md border border-input bg-transparent px-2 text-sm tabular-nums"
-                        />
-                      </div>
-                      </div>
-                    </CollapsibleSection>
+                    </ExpertOnly>
 
                   </div>
+                )}
+                {cat === "radio" && voiceAnnouncements && stepHead("announces", t("config.voiceTabAnnounces"), t("config.voiceTabAnnouncesDesc"), t(`config.radioPreset_${radioPreset}`))}
+                {/* La question principale d'abord ; en « Plus de réglages », la liste détaillée suit en bas. */}
+                {tabAnnounces && voiceAnnouncements && simple && <RadioPresetAndExtras presetOnly />}
+                {/* Records au volant : marche aussi sans annonces vocales (bips). */}
+                {tabAnnounces && voiceAnnouncements && (
+                  <div className="py-2">
+                    <ExpertOnly><RecordAnnounceSetting /></ExpertOnly>
+                  </div>
+                )}
+                {tabAnnounces && voiceAnnouncements && !simple && (
+                  <div className="pb-2">
+      <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium leading-tight">
+            <HelpTip content={t("config.vmTitleTip")}>{t("live.vmTitle")}</HelpTip>
+          </div>
+          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+            {t("live.vmSubtitle")}
+          </div>
+          {/* Derek parle avec des phrases enregistrées : une phrase modifiée est dite par Henri. */}
+          {voiceChoice === "natural" && (
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {t("config.vmNaturalNote", { natural: VOICE_NAMES.natural, pc: VOICE_NAMES.pc })}
+            </div>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 shrink-0"
+          onClick={() => setVoiceModalOpen(true)}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          {t("live.vmOpen")}
+        </Button>
+      </div>
+                  </div>
+                )}
+                {/* Réglages des annonces regroupés en sections repliables (chaque réglage
+                    garde l'ancien comportement accessible : décoché = comme avant). */}
+                {tabAnnounces && voiceAnnouncements && (
+                  <ExpertOnly><div className="space-y-2 pt-1">
+                    {/* En mode simple, seule la question « Que doit annoncer ton ingénieur ? »,
+                        en tête ; en expert, la liste détaillée suit en bas (ci-dessous). */}
+                    <CollapsibleSection id="announceGroupWhen" title={t("config.announceGroupWhen")} desc={t("config.announceGroupWhenDesc")}>
+                      <div className="space-y-2">
+<ExpertOnly>
+<div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Tip content={t("config.radioModeTip")} side="right">
+                        <span className="text-primary cursor-help mt-0.5 shrink-0">
+                          <Radio className="h-4 w-4" />
+                        </span>
+                      </Tip>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium leading-tight">
+                          <HelpTip content={t("config.radioModeTip")}>{t("config.radioMode")}</HelpTip>
+                        </div>
+                        <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+                          {radioMode === "engineer"
+                            ? t("config.radioModeEngineerDesc")
+                            : t("config.radioModeFullDesc")}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex rounded-md border border-input overflow-hidden shrink-0">
+                      {(["engineer", "full"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => pickRadioMode(m)}
+                          className={cn(
+                            "px-2.5 py-1 text-xs transition-colors",
+                            radioMode === m
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-transparent hover:bg-accent",
+                          )}
+                        >
+                          {t(m === "engineer" ? "config.radioModeEngineer" : "config.radioModeFull")}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+</ExpertOnly>
+<ToggleRow
+                    icon={<Monitor className="h-4 w-4" />}
+                    label={t("config.announceEverywhere")}
+                    desc={t("config.announceEverywhereDesc")}
+                    tip={t("config.announceEverywhereTip")}
+                    checked={announceEverywhere}
+                    onChange={(v) => void useAppStore.getState().setAnnounceEverywhere(v)}
+                  />
+<ExpertOnly>
+<ToggleRow
+                      icon={<Ear className="h-4 w-4" />}
+                      label={t("config.radioQuietZones")}
+                      desc={t("config.radioQuietZonesDesc")}
+                      tip={t("config.radioQuietZonesTip")}
+                      checked={radioQuietZones}
+                      onChange={(v) => void useAppStore.getState().setRadioQuietZones(v)}
+                    />
+<ToggleRow
+                      icon={<Repeat className="h-4 w-4" />}
+                      label={t("config.radioReplay")}
+                      desc={t("config.radioReplayDesc")}
+                      tip={t("config.radioReplayTip")}
+                      checked={radioReplay}
+                      example={t("config.radioEx_replay")}
+                      onChange={(v) => void useAppStore.getState().setRadioReplay(v)}
+                    />
+<ToggleRow
+                      icon={<Flag className="h-4 w-4" />}
+                      label={t("config.debriefRadio")}
+                      desc={t("config.debriefRadioDesc")}
+                      tip={t("config.debriefRadioTip")}
+                      checked={debriefRadio}
+                      example={t("config.radioEx_debrief")}
+                      onChange={(v) => void useAppStore.getState().setDebriefRadio(v)}
+                    />
+<ToggleRow
+                      icon={<MapPin className="h-4 w-4" />}
+                      label={t("config.trackRecallRadio")}
+                      desc={t("config.trackRecallRadioDesc")}
+                      tip={t("config.trackRecallRadioTip")}
+                      checked={trackRecallRadio}
+                      example={t("config.radioEx_trackRecall")}
+                      onChange={(v) => void useAppStore.getState().setTrackRecallRadio(v)}
+                    />
+<ToggleRow
+                      icon={<Gauge className="h-4 w-4" />}
+                      label={t("config.paceOutlookRadio")}
+                      desc={t("config.paceOutlookRadioDesc")}
+                      tip={t("config.paceOutlookRadioTip")}
+                      checked={paceOutlookRadio}
+                      example={t("config.radioEx_paceOutlook")}
+                      onChange={(v) => void useAppStore.getState().setPaceOutlookRadio(v)}
+                    />
+{/* Réglages du débit « Ingénieur » (sans effet en « Complet ») : en fin de liste ;
+    « Complet » les coupe, « Ingénieur » les rallume, en rallumer un repasse en Ingénieur. */}
+<ToggleRow
+                      icon={<Flag className="h-4 w-4" />}
+                      label={t("config.radioPhases")}
+                      desc={t("config.radioPhasesDesc")}
+                      tip={t("config.radioPhasesTip")}
+                      checked={radioPhases}
+                      onChange={(v) => setEngineerLimit("setRadioPhases", v)}
+                    />
+<ToggleRow
+                      icon={<Gauge className="h-4 w-4" />}
+                      label={t("config.radioBudgets")}
+                      desc={t("config.radioBudgetsDesc")}
+                      tip={t("config.radioBudgetsTip")}
+                      checked={radioBudgets}
+                      onChange={(v) => setEngineerLimit("setRadioBudgets", v)}
+                    />
+<ToggleRow
+                      icon={<MessageCircleQuestion className="h-4 w-4" />}
+                      label={t("config.radioAskPrefs")}
+                      desc={t("config.radioAskPrefsDesc")}
+                      tip={t("config.radioAskPrefsTip")}
+                      checked={radioAskPrefs}
+                      example={t("config.radioEx_askPrefs")}
+                      onChange={(v) => setEngineerLimit("setRadioAskPrefs", v)}
+                    />
+</ExpertOnly>
+                      </div>
+                    </CollapsibleSection>
+                    <CollapsibleSection id="announceGroupWhat" title={t("config.announceGroupWhat")} desc={t("config.announceGroupWhatDesc")}>
+                      <div className="space-y-2">
+<ToggleRow
+                    icon={<Trophy className="h-4 w-4" />}
+                    label={t("config.classPositions")}
+                    desc={t("config.classPositionsDesc")}
+                    tip={t("config.classPositionsTip")}
+                    checked={classPositions}
+                    example={t("config.radioEx_classPos")}
+                    onChange={(v) => void useAppStore.getState().setClassPositions(v)}
+                  />
+<ExpertOnly>
+<div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Tip content={t("config.voiceLapPrecisionTip")} side="right">
+                          <span className="text-primary cursor-help mt-0.5 shrink-0">
+                            <Timer className="h-4 w-4" />
+                          </span>
+                        </Tip>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium leading-tight">
+                            <HelpTip content={t("config.voiceLapPrecisionTip")}>{t("config.voiceLapPrecision")}</HelpTip>
+                          </div>
+                          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+                            {t("config.voiceLapPrecisionDesc")}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex rounded-md border border-input overflow-hidden shrink-0">
+                        {(["tenth", "ms"] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => void useAppStore.getState().setVoiceLapPrecision(m)}
+                            className={cn(
+                              "px-2.5 py-1 text-xs transition-colors",
+                              voiceLapPrecision === m
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-transparent hover:bg-accent",
+                            )}
+                          >
+                            {t(m === "tenth" ? "config.voiceLapTenth" : "config.voiceLapMs")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <DriverNameRow />
+</ExpertOnly>
+                      </div>
+                    </CollapsibleSection>
+                    <ExpertOnly>
+                    <CollapsibleSection id="announceGroupSpotter" title={t("config.announceGroupSpotter")} desc={t("config.announceGroupSpotterDesc")}>
+                      <div className="space-y-2">
+<ToggleRow
+                      icon={<ArrowLeftRight className="h-4 w-4" />}
+                      label={t("config.proximitySpotter")}
+                      desc={t("config.proximitySpotterDesc")}
+                      tip={t("config.proximitySpotterTip")}
+                      checked={proximitySpotter}
+                      onChange={(v) => void useAppStore.getState().setProximitySpotter(v)}
+                    />
+                    {proximitySpotter && <SpotterTuningRows />}
+                      </div>
+                    </CollapsibleSection>
+                    </ExpertOnly>
+                    <RadioPresetAndExtras />
+                  </div></ExpertOnly>
                 )}
                 {/* Coach par virage — modes avancés (mêmes réglages que Config V1,
                     gated sur les annonces vocales). Intertitre pour distinguer ce
                     coach déterministe du Coach IA (onglet dédié, LLM). */}
-                {voiceTab === "coach" && voiceAnnouncements && (
+                {cat === "radio" && voiceAnnouncements && stepHead("tips", t("config.coachTipsTitle"), t("config.voiceTabCoachDesc"), t(`config.coachPresence_${coachPresence}`))}
+                {tabCoach && voiceAnnouncements && (
                   <div className="space-y-2">
-                    <div className="pt-2">
-                      <div className="text-sm font-semibold">
-                        {t("config.coachSectionTitle")}
-                      </div>
-                      <p className="mt-0.5 mb-1 text-xs text-muted-foreground/80">
-                        {t("config.coachSectionDesc")}
-                      </p>
-                    </div>
-                    <CollapsibleSection id="coachGroupDrive" title={t("config.coachGroupDrive")} desc={t("config.coachGroupDriveDesc")} defaultOpen>
+                    {/* Sans titre de groupe : il répétait celui de l'étape (« Conseils de pilotage »). */}
+                    <CollapsibleSection id="coachGroupDrive" title="" defaultOpen>
                       <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium leading-tight">{t("config.coachPresence")}</div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{t("config.coachPresenceDesc")}</p>
-                      </div>
-                      <Select
-                        value={coachPresence}
-                        onValueChange={(v) => void useAppStore.getState().setCoachPresence(parsePresence(v))}
-                        ariaLabel={t("config.coachPresence")}
-                        className="h-8 shrink-0 px-2.5"
-                        options={COACH_PRESENCES.map((p) => ({ value: p, label: t(`config.coachPresence_${p}`) }))}
-                      />
-                    </div>
+                    {/* Présence du coach en cartes (comme le choix de la voix). */}
+                    <ChoiceCards<CoachPresence>
+                      title={t("config.coachPresenceQuestion")}
+                      value={coachPresence}
+                      onChange={(v) => void useAppStore.getState().setCoachPresence(parsePresence(v))}
+                      columns={4}
+                      cards={(["discreet", "normal", "present", "auto"] as const).map((p) => ({
+                        value: p,
+                        title: t(`config.coachPresence_${p}`),
+                        desc: t(`config.coachPresenceCard_${p}`),
+                      }))}
+                    />
+                    <ExpertOnly>
                     <ToggleRow
                       icon={<Scale className="h-4 w-4" />}
                       label={t("config.coachRigor")}
                       desc={t("config.coachRigorDesc")}
                       tip={t("config.coachRigorTip")}
                       checked={coachRigor}
+                      example={t("config.coachEx_rigor")}
                       onChange={(v) => void useAppStore.getState().setCoachRigor(v)}
+                    />
+                    <ToggleRow
+                      icon={<Flag className="h-4 w-4" />}
+                      label={t("config.coachStrictLimits")}
+                      desc={t("config.coachStrictLimitsDesc")}
+                      tip={t("config.coachStrictLimitsTip")}
+                      checked={coachStrictLimits}
+                      example={t("config.coachEx_strictLimits")}
+                      onChange={(v) => void useAppStore.getState().setCoachStrictLimits(v)}
+                    />
+                    <ToggleRow
+                      icon={<CloudSun className="h-4 w-4" />}
+                      label={t("config.coachConditionsNote")}
+                      desc={t("config.coachConditionsNoteDesc")}
+                      tip={t("config.coachConditionsNoteTip")}
+                      checked={coachConditionsNote}
+                      example={t("config.coachEx_conditionsNote")}
+                      onChange={(v) => void useAppStore.getState().setCoachConditionsNote(v)}
+                    />
+                    <ToggleRow
+                      icon={<MessageCircleQuestion className="h-4 w-4" />}
+                      label={t("config.coachSilenceNote")}
+                      desc={t("config.coachSilenceNoteDesc")}
+                      tip={t("config.coachSilenceNoteTip")}
+                      checked={coachSilenceNote}
+                      example={t("config.coachEx_silenceNote")}
+                      onChange={(v) => void useAppStore.getState().setCoachSilenceNote(v)}
                     />
                     <ToggleRow
                       icon={<Target className="h-4 w-4" />}
@@ -2165,6 +2441,7 @@ export function ConfigV2() {
                       desc={t("config.coachDrillDesc")}
                       tip={t("config.coachDrillTip")}
                       checked={coachDrill}
+                      example={t("config.coachEx_drill")}
                       onChange={(v) => void useAppStore.getState().setCoachDrill(v)}
                     />
                     <ToggleRow
@@ -2173,6 +2450,7 @@ export function ConfigV2() {
                       desc={t("config.coachStintDesc")}
                       tip={t("config.coachStintTip")}
                       checked={coachStint}
+                      example={t("config.coachEx_stint")}
                       onChange={(v) => void useAppStore.getState().setCoachStint(v)}
                     />
                     <ToggleRow
@@ -2181,10 +2459,120 @@ export function ConfigV2() {
                       desc={t("config.coachRiskDesc")}
                       tip={t("config.coachRiskTip")}
                       checked={coachRisk}
+                      example={t("config.coachEx_risk")}
                       onChange={(v) => void useAppStore.getState().setCoachRisk(v)}
                     />
+                    </ExpertOnly>
                       </div>
                     </CollapsibleSection>
+                    <ExpertOnly>
+                    <CollapsibleSection id="coachGroupTools" title={t("config.coachGroupTools")} desc={t("config.coachGroupToolsDesc")}>
+                      <div className="space-y-2">
+                    <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Tip content={t("config.coachGhostTip")} side="right">
+                          <span className="mt-0.5 shrink-0 cursor-help text-primary">
+                            <Upload className="h-4 w-4" />
+                          </span>
+                        </Tip>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium leading-tight">
+                            <HelpTip content={t("config.coachGhostTip")}>{t("config.coachGhost")}</HelpTip>
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground/80">
+                            {t("config.coachGhostDesc")}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={ghostBusy}
+                        onClick={async () => {
+                          const combo = coachComboInfo();
+                          if (!combo.track || !combo.carModel) {
+                            toast(t("config.ghostNoCombo"));
+                            return;
+                          }
+                          const { open } = await import(
+                            "@tauri-apps/plugin-dialog"
+                          );
+                          const sel = await open({
+                            multiple: false,
+                            filters: [
+                              { name: "Ghost lap", extensions: ["duckdb", "ld"] },
+                            ],
+                          });
+                          if (!sel || typeof sel !== "string") return;
+                          setGhostBusy(true);
+                          try {
+                            const r = await importGhost(sel, {
+                              track: combo.track,
+                              carModel: combo.carModel,
+                              carClass: combo.carClass,
+                            });
+                            toastSuccess(
+                              t("config.ghostImportOk", {
+                                corners: r.corners,
+                                time: r.lapTime.toFixed(1),
+                              }),
+                            );
+                          } catch {
+                            toastError(t("config.ghostImportErr"));
+                          } finally {
+                            setGhostBusy(false);
+                          }
+                        }}
+                      >
+                        {ghostBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        {t("config.ghostImport")}
+                      </Button>
+                    </div>
+                      </div>
+                    </CollapsibleSection>
+                    </ExpertOnly>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Coach IA ── */}
+            {cat === "coach" && (
+              <div>
+                <PageSection id="cfg-ai" title={t("config.aiCoach")} desc={t("config.coachAiSectionDesc")} />
+                <div className="mb-1 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setAiHelpOpen(true)}
+                    aria-label={t("config.aiHelpAria")}
+                    title={t("config.aiHelpTitle")}
+                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    {t("cloudGuide.button")}
+                  </button>
+                </div>
+                <ToggleRow
+                  icon={<Brain className="h-4 w-4" />}
+                  label={t("config.aiCoachEnable")}
+                  desc={t("config.aiCoachEnableDesc")}
+                  tip={t("config.aiCoachDesc")}
+                  checked={aiCoachEnabled}
+                  onChange={(v) => {
+                    void useAppStore.getState().setAICoachEnabled(v);
+                    // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
+                    if (v) setAiHelpOpen(true);
+                  }}
+                />
+                {/* Phrases variées : générées par l'IA, donc ici et pas dans « Conseils par virage »
+                    (qui se fait sans IA). Seulement quand le coach IA est activé. */}
+                {aiCoachEnabled && (
+                <>
                     <CollapsibleSection id="coachGroupPhrases" title={t("config.coachGroupPhrases")} desc={t("config.coachGroupPhrasesDesc")}>
                       <div className="space-y-2">
                     <ToggleRow
@@ -2245,157 +2633,8 @@ export function ConfigV2() {
                     )}
                       </div>
                     </CollapsibleSection>
-                    <CollapsibleSection id="coachGroupTools" title={t("config.coachGroupTools")} desc={t("config.coachGroupToolsDesc")}>
-                      <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <Tip content={t("config.coachGhostTip")} side="right">
-                          <span className="mt-0.5 shrink-0 cursor-help text-primary">
-                            <Upload className="h-4 w-4" />
-                          </span>
-                        </Tip>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight">
-                            {t("config.coachGhost")}
-                          </div>
-                          <div className="mt-0.5 text-xs text-muted-foreground/80">
-                            {t("config.coachGhostDesc")}
-                          </div>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={ghostBusy}
-                        onClick={async () => {
-                          const combo = coachComboInfo();
-                          if (!combo.track || !combo.carModel) {
-                            toast(t("config.ghostNoCombo"));
-                            return;
-                          }
-                          const { open } = await import(
-                            "@tauri-apps/plugin-dialog"
-                          );
-                          const sel = await open({
-                            multiple: false,
-                            filters: [
-                              { name: "Ghost lap", extensions: ["duckdb", "ld"] },
-                            ],
-                          });
-                          if (!sel || typeof sel !== "string") return;
-                          setGhostBusy(true);
-                          try {
-                            const r = await importGhost(sel, {
-                              track: combo.track,
-                              carModel: combo.carModel,
-                              carClass: combo.carClass,
-                            });
-                            toastSuccess(
-                              t("config.ghostImportOk", {
-                                corners: r.corners,
-                                time: r.lapTime.toFixed(1),
-                              }),
-                            );
-                          } catch {
-                            toastError(t("config.ghostImportErr"));
-                          } finally {
-                            setGhostBusy(false);
-                          }
-                        }}
-                      >
-                        {ghostBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Upload className="h-3.5 w-3.5" />
-                        )}
-                        {t("config.ghostImport")}
-                      </Button>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <Tip content={t("config.coachRecordTip")} side="right">
-                          <span className="mt-0.5 shrink-0 cursor-help text-primary">
-                            <Disc className="h-4 w-4" />
-                          </span>
-                        </Tip>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight">
-                            {t("config.coachRecord")}
-                          </div>
-                          <div className="mt-0.5 text-xs text-muted-foreground/80">
-                            {recBusy
-                              ? t("config.coachRecordRunning", { n: recFrames })
-                              : t("config.coachRecordDesc")}
-                          </div>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={recBusy ? "destructive" : "outline"}
-                        onClick={async () => {
-                          if (recBusy) {
-                            const combo = coachComboInfo();
-                            const label =
-                              `${combo.track || "session"}-${combo.carModel || ""}`.trim();
-                            try {
-                              const path = await stopCorpusRecording(label);
-                              setRecBusy(false);
-                              setRecFrames(0);
-                              if (path) toastSuccess(t("config.coachRecordSaved", { path }));
-                              else toast(t("config.coachRecordEmpty"));
-                            } catch (e) {
-                              setRecBusy(false);
-                              setRecFrames(0);
-                              toastError(String(e));
-                            }
-                            return;
-                          }
-                          await startCorpusRecording();
-                          setRecBusy(true);
-                        }}
-                      >
-                        {recBusy ? (
-                          <Square className="h-3.5 w-3.5" />
-                        ) : (
-                          <Disc className="h-3.5 w-3.5" />
-                        )}
-                        {recBusy
-                          ? t("config.coachRecordStop")
-                          : t("config.coachRecordStart")}
-                      </Button>
-                    </div>
-                      </div>
-                    </CollapsibleSection>
-                  </div>
+                </>
                 )}
-              </div>
-            )}
-
-            {/* ── Coach IA ── */}
-            {cat === "coach" && (
-              <div>
-                <div className="mb-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setAiHelpOpen(true)}
-                    aria-label={t("config.aiHelpAria")}
-                    title={t("config.aiHelpTitle")}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
-                  >
-                    <HelpCircle className="h-3.5 w-3.5" />
-                    {t("config.aiHelpTitle")}
-                  </button>
-                </div>
-                <ToggleRow
-                  icon={<Brain className="h-4 w-4" />}
-                  label={t("config.aiCoachEnable")}
-                  desc={t("config.aiCoachEnableDesc")}
-                  tip={t("config.aiCoachDesc")}
-                  checked={aiCoachEnabled}
-                  onChange={(v) => void useAppStore.getState().setAICoachEnabled(v)}
-                />
                 {aiCoachEnabled && (
                   <>
                     <Separator />
@@ -2455,10 +2694,14 @@ export function ConfigV2() {
                       />
                     </SettingRow>
 
+                    {/* IA des questions en course : par défaut la même que l'analyse. */}
+                    <ExpertOnly>
                     <VoiceCoachConfig />
+                    </ExpertOnly>
                     </>
                     )}
 
+                    <ExpertOnly>
                     <Separator />
                     <div className="py-2">
                       <button
@@ -2533,12 +2776,7 @@ export function ConfigV2() {
                         </div>
                       )}
                     </div>
-                    <Separator />
-                    <div className="py-2 space-y-1.5">
-                      <p className="text-xs text-muted-foreground/70">
-                        {t("config.aiVoiceKeyMoved")}
-                      </p>
-                    </div>
+                    </ExpertOnly>
                     <Separator />
                     <div className="flex items-center justify-end gap-2 py-2">
                       {/* « Connexion OK » à côté du bouton ; une erreur, souvent longue
@@ -2560,23 +2798,14 @@ export function ConfigV2() {
                         )}
                         {t("config.aiTestConnection")}
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5"
-                        onClick={() => previewVoice(t("config.voiceTestPhrase"), i18n.language, { localOnly: true })}
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                        {t("config.voiceTest")}
-                      </Button>
-                      {/* Un bouton désactivé ne reçoit pas le survol : l'explication est sur son parent. */}
-                      <span title={aiVoiceOn ? undefined : t("config.aiTestFunNeedsVoice")}>
+                      {/* Lu par la voix de l'ingénieur (voix en ligne si elle est active, sinon Henri). */}
+                      <span>
                         <Button
                           variant="outline"
                           size="sm"
                           className="h-8 gap-1.5"
                           onClick={() => void handleTestAiFun()}
-                          disabled={!aiVoiceOn || aiFunTesting || !aiModel || (aiNeedsKey && !aiActiveKey)}
+                          disabled={aiFunTesting || !aiModel || (aiNeedsKey && !aiActiveKey)}
                         >
                           {aiFunTesting ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2604,18 +2833,21 @@ export function ConfigV2() {
                         {aiFunResult.text ?? aiFunResult.error}
                       </div>
                     )}
+                    <ExpertOnly>
                     <Separator />
                     <p className="text-xs text-muted-foreground/70 py-2">
                       {t("config.aiKeyNote")}
                     </p>
+                    </ExpertOnly>
                   </>
                 )}
               </div>
             )}
 
             {/* ── Maintenance (+ version / mises à jour) ── */}
-            {cat === "maintenance" && (
-              <div className="space-y-1">
+            {cat === "advanced" && (
+              <div id="cfg-maintenance" className="space-y-2">
+                <CollapsibleSection id="maintSecSessions" title={t("config.maintSecSessions")}>
                 <ToggleRow
                   icon={<Zap className="h-4 w-4" />}
                   label={t("config.autoIndex")}
@@ -2624,7 +2856,7 @@ export function ConfigV2() {
                   checked={autoIndex}
                   onChange={(v) => useAppStore.getState().setAutoIndex(v)}
                 />
-                <Separator />
+                <ExpertOnly>
                 <ToggleRow
                   icon={<Radio className="h-4 w-4" />}
                   label={t("config.restPollOffTrack")}
@@ -2633,7 +2865,7 @@ export function ConfigV2() {
                   checked={restPollOffTrack}
                   onChange={(v) => useAppStore.getState().setRestPollOffTrack(v)}
                 />
-                <Separator />
+                </ExpertOnly>
                 <ActionRow
                   icon={<RefreshCw className={cn("h-4 w-4", indexing && "animate-spin")} />}
                   label={t("config.syncDelta")}
@@ -2648,6 +2880,9 @@ export function ConfigV2() {
                   onClick={handleReindex}
                   disabled={indexing}
                 />
+                </CollapsibleSection>
+                <ExpertOnly>
+                <CollapsibleSection id="maintSecCleanup" title={t("config.maintSecCleanup")}>
                 <ActionRow
                   icon={<Eraser className="h-4 w-4" />}
                   label={t("config.purgeEmpty")}
@@ -2678,8 +2913,19 @@ export function ConfigV2() {
                   tip={t("config.clearCacheTip")}
                   onClick={handleClearCache}
                   disabled={indexing}
-                  destructive
                 />
+                {/* Mode dev uniquement : rejouer l'assistant de première configuration. */}
+                {import.meta.env.DEV && (
+                  <ActionRow
+                    icon={<Sparkles className="h-4 w-4" />}
+                    label={t("config.replayOnboarding")}
+                    tip={t("config.replayOnboardingTip")}
+                    onClick={() => useAppStore.getState().replayOnboarding()}
+                    disabled={indexing}
+                  />
+                )}
+                </CollapsibleSection>
+                </ExpertOnly>
 
                 {maintMsg && (
                   <div className="text-xs text-success bg-success/5 px-2.5 py-1.5 rounded-md mt-0.5">
@@ -2728,11 +2974,77 @@ export function ConfigV2() {
                   </div>
                 )}
 
-                <Separator />
-                <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-muted/40">
-                  <span className="text-xs text-muted-foreground">
-                    {t("config.version")}
-                  </span>
+                {/* Diagnostic : PC (lecture seule), rapport de bug, captures et rejeu (ex-menu Outils & diagnostic). */}
+                <div id="cfg-tools">
+                <CollapsibleSection id="diagTitle" title={t("config.diagTitle")}>
+                  <ToolsSettings part="diag" />
+                  <DiagnosticsRows basic={simple} />
+                  {/* Enregistrement de session pour le coach (était dans Conseils de pilotage › Outils). */}
+                  <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <Tip content={t("config.coachRecordTip")} side="right">
+                        <span className="mt-0.5 shrink-0 cursor-help text-primary">
+                          <Disc className="h-4 w-4" />
+                        </span>
+                      </Tip>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium leading-tight">
+                          <HelpTip content={t("config.coachRecordTip")}>{t("config.coachRecord")}</HelpTip>
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted-foreground/80">
+                          {recBusy
+                            ? t("config.coachRecordRunning", { n: recFrames })
+                            : t("config.coachRecordDesc")}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={recBusy ? "destructive" : "outline"}
+                      onClick={async () => {
+                        if (recBusy) {
+                          const combo = coachComboInfo();
+                          const label =
+                            `${combo.track || "session"}-${combo.carModel || ""}`.trim();
+                          try {
+                            const path = await stopCorpusRecording(label);
+                            setRecBusy(false);
+                            setRecFrames(0);
+                            if (path) toastSuccess(t("config.coachRecordSaved", { path }));
+                            else toast(t("config.coachRecordEmpty"));
+                          } catch (e) {
+                            setRecBusy(false);
+                            setRecFrames(0);
+                            toastError(String(e));
+                          }
+                          return;
+                        }
+                        await startCorpusRecording();
+                        setRecBusy(true);
+                      }}
+                    >
+                      {recBusy ? (
+                        <Square className="h-3.5 w-3.5" />
+                      ) : (
+                        <Disc className="h-3.5 w-3.5" />
+                      )}
+                      {recBusy
+                        ? t("config.coachRecordStop")
+                        : t("config.coachRecordStart")}
+                    </Button>
+                  </div>
+                </CollapsibleSection>
+                </div>
+                {/* Outils réservés au développement (banc de rejeu de l'ingénieur) : version de dev seulement. */}
+                {import.meta.env.DEV && (
+                  <CollapsibleSection id="devTools" title={t("config.devTools")} desc={t("config.devToolsDesc")}>
+                    <ReplayBenchPanel />
+                  </CollapsibleSection>
+                )}
+                <CollapsibleSection id="maintSecUpdates" title={t("config.maintSecUpdates")}>
+                <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                  <span className="text-sm font-medium">{t("config.version")}</span>
                   <span className="font-mono text-sm font-semibold text-primary">
                     v{appVersion}
                   </span>
@@ -2745,20 +3057,9 @@ export function ConfigV2() {
                   checked={autoUpdate}
                   onChange={(v) => useAppStore.getState().setAutoUpdate(v)}
                 />
-                <Link
-                  to="/changelog"
-                  className="flex items-center justify-between px-2.5 py-2 rounded-md bg-muted/40 hover:bg-muted/60 transition-colors group"
-                >
-                  <span className="flex items-center gap-1.5 text-sm">
-                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                    {t("changelog.title")}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start gap-1.5 h-8 text-xs"
+                <ActionRow
+                  icon={updateStatus === "checking" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                  label={t("updater.checkButton")}
                   disabled={updateStatus === "checking"}
                   onClick={async () => {
                     setUpdateStatus("checking");
@@ -2778,14 +3079,8 @@ export function ConfigV2() {
                       setTimeout(() => setUpdateStatus("idle"), 5000);
                     }
                   }}
-                >
-                  {updateStatus === "checking" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                  {t("updater.checkButton")}
-                </Button>
+                />
+                </CollapsibleSection>
                 {updateStatus === "uptodate" && (
                   <p className="flex items-center gap-1.5 px-1 text-xs text-success">
                     <Check className="h-3 w-3" />
@@ -2798,50 +3093,66 @@ export function ConfigV2() {
                     {t("updater.error")}
                   </p>
                 )}
-                <Separator />
-                <CollapsibleSection id="diagTitle" title={t("config.diagTitle")} desc={t("config.diagDesc")}>
-                  <DiagnosticsRows />
-                </CollapsibleSection>
-                {/* Outils réservés au développement (banc de rejeu de l'ingénieur) : repliés. */}
-                <CollapsibleSection id="devTools" title={t("config.devTools")} desc={t("config.devToolsDesc")}>
-                  <ReplayBenchPanel />
-                </CollapsibleSection>
               </div>
             )}
 
-            {/* ── Atelier (outils de setup et d'analyse, opt-in) ── */}
-            {cat === "lab" && <LabSettings />}
+            {/* ── Setups : son propre menu (ex-menu « Atelier », puis section d'Affichage) ── */}
+            {cat === "setups" && (
+              <div id="cfg-setups">
+                <LabSettings />
+              </div>
+            )}
 
-            {/* ── Communauté (partage des meilleurs tours, opt-in) ── */}
-            {cat === "community" && <CommunitySettings />}
+            {/* ── Partager : communauté ── */}
+            {cat === "share" && (
+              <div className="space-y-2">
+                <PageSection id="cfg-community" title={t("config.community")} />
+                <CommunitySettings />
+              </div>
+            )}
 
-            {/* ── Régie tablette (lecture seule, opt-in) ── */}
+            {/* ── Régie tablette : son propre menu ── */}
             {cat === "regie" && <RegieSettings />}
 
-            {/* ── Outils & diagnostic (lanceur opt-in, diagnostic en lecture seule) ── */}
-            {cat === "tools" && <ToolsSettings />}
-
-            {/* ── Crédits ── */}
+            {/* ── Crédits : leur propre menu ── */}
             {cat === "credits" && (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground/80">
-                  {t("config.creditsDesc")}
-                </p>
-                {CREDIT_SOURCES.map((c) => (
-                  <CreditRow
-                    key={c.name}
-                    name={c.name}
-                    role={t(`config.${c.roleKey}`)}
-                    url={c.url}
-                  />
-                ))}
+              <div id="cfg-credits" className="space-y-2" role="region" aria-label={t("config.credits")}>
+                <div className="divide-y divide-border rounded-md border border-border">
+                  {CREDIT_SOURCES.map((c) => (
+                    <CreditRow
+                      key={c.name}
+                      name={c.name}
+                      role={t(`config.${c.roleKey}`)}
+                      url={c.url}
+                    />
+                  ))}
+                </div>
                 <p className="px-1 pt-1 text-[11px] leading-snug text-muted-foreground/70">
                   {t("config.creditsNote")}
                 </p>
               </div>
             )}
+            {/* « Plus de réglages » : les réglages fins de la page, repliés par défaut. */}
+            {/* Voix coupée : la page Ingénieur radio n'a pas de réglage fin à montrer. */}
+            {CATS_WITH_MORE.includes(cat) && !(cat === "radio" && !voiceAnnouncements) && (
+              <button
+                type="button"
+                onClick={() => toggleMore(cat, !moreOpen[cat])}
+                aria-expanded={!!moreOpen[cat]}
+                className="mt-6 flex w-full items-center justify-between gap-3 rounded-md border border-dashed border-border px-3 py-2.5 text-left hover:bg-accent/40"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">
+                    {t(moreOpen[cat] ? "config.lessSettings" : "config.moreSettings")}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">{t(`config.moreSettingsDesc_${cat}`)}</span>
+                </span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", moreOpen[cat] && "rotate-180")} />
+              </button>
+            )}
             </div>
           </section>
+          </SimpleCtx.Provider>
         </div>
       </Card>
 
@@ -2884,6 +3195,7 @@ export function ConfigV2() {
       )}
 
       {cloudGuideOpen && <CloudVoiceGuide onClose={() => setCloudGuideOpen(false)} />}
+      {engineerGuideOpen && <EngineerGuide onClose={() => setEngineerGuideOpen(false)} />}
       {voiceModalOpen && (
         <VoiceMessagesModal onClose={() => setVoiceModalOpen(false)} />
       )}
@@ -2896,7 +3208,7 @@ export function ConfigV2() {
       {spotterCmdModalOpen && (
         <SpotterCommandsModal onClose={() => setSpotterCmdModalOpen(false)} />
       )}
-      {aiHelpOpen && <AiCoachHelpModal onClose={() => setAiHelpOpen(false)} />}
+      {aiHelpOpen && <CoachGuide onClose={() => setAiHelpOpen(false)} />}
     </div>
   );
 }
@@ -2912,7 +3224,7 @@ function CreditRow({
   url?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
       {url ? (
         <a
           href={url}
@@ -2931,6 +3243,47 @@ function CreditRow({
   );
 }
 
+/** Liste repliée par défaut : une ligne de résumé et « Modifier » ; les lignes restent dans
+ *  la page (masquées) pour que la recherche les trouve et ouvre la liste. */
+function FoldList({
+  id,
+  open,
+  onToggle,
+  summary,
+  children,
+  unfolded = false,
+}: {
+  id: string;
+  open: boolean;
+  onToggle: () => void;
+  summary: string;
+  children: React.ReactNode;
+  /** Vrai : la liste s'affiche telle quelle, sans ligne de résumé. */
+  unfolded?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (unfolded) return <>{children}</>;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="cfg-row cfg-fold-head flex w-full items-center justify-between gap-4 rounded-md border border-border bg-muted/60 p-3 text-left hover:bg-muted"
+      >
+        <span className="text-sm text-muted-foreground">{summary}</span>
+        <span className="flex items-center gap-1 text-xs font-medium text-primary">
+          {open ? t("config.listClose") : t("config.listEdit")}
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+        </span>
+      </button>
+      <div data-fold={id} hidden={!open} className="cfg-fold-body">
+        {children}
+      </div>
+    </>
+  );
+}
+
 function SettingRow({
   icon,
   label,
@@ -2945,92 +3298,23 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+    <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-start gap-2.5">
         {tip ? (
           <Tip content={tip} side="right">
-            <span className="mt-0.5 shrink-0 cursor-help text-primary">{icon}</span>
+            <span className="cfg-icon mt-0.5 shrink-0 cursor-help text-primary">{icon}</span>
           </Tip>
         ) : (
-          <span className="mt-0.5 shrink-0 text-primary">{icon}</span>
+          <span className="cfg-icon mt-0.5 shrink-0 text-primary">{icon}</span>
         )}
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium">{label}</div>
-          {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
+          <div className="text-sm font-medium">
+            <HelpTip content={tip ?? desc}>{label}</HelpTip>
+          </div>
+          {desc && <div className="cfg-desc text-xs text-muted-foreground">{desc}</div>}
         </div>
       </div>
       {children}
-    </div>
-  );
-}
-
-/** Capture d'un raccourci clavier → chaîne d'accélérateur Tauri (ex. "Alt+S"). */
-function ShortcutCapture({
-  label,
-  value,
-  onChange,
-  onClear,
-}: {
-  label: string;
-  value: string;
-  onChange: (accel: string) => void;
-  onClear?: () => void;
-}) {
-  const { t } = useTranslation();
-  const [recording, setRecording] = useState(false);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!recording) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const key = e.key;
-    if (key === "Escape") {
-      setRecording(false);
-      return;
-    }
-    if (["Control", "Alt", "Shift", "Meta"].includes(key)) return;
-    const mods: string[] = [];
-    if (e.ctrlKey) mods.push("Control");
-    if (e.altKey) mods.push("Alt");
-    if (e.shiftKey) mods.push("Shift");
-    if (e.metaKey) mods.push("Super");
-    const main = key.length === 1 ? key.toUpperCase() : key;
-    onChange([...mods, main].join("+"));
-    setRecording(false);
-  };
-
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setRecording(true)}
-          onBlur={() => setRecording(false)}
-          onKeyDown={onKeyDown}
-          className={cn(
-            "h-8 min-w-[8rem] px-3 rounded-md border text-xs font-medium tabular-nums transition-colors",
-            recording
-              ? "border-primary text-primary animate-pulse"
-              : "border-input hover:bg-muted/50",
-          )}
-        >
-          {recording
-            ? t("config.spotterRecording")
-            : value || t("config.shortcutNone")}
-        </button>
-        {onClear && (
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label={t("config.clearShortcut")}
-            title={t("config.clearShortcut")}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-input text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-          >
-            <Eraser className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
     </div>
   );
 }
@@ -3068,6 +3352,8 @@ function CollapsibleSection({
     const saved = id ? readSectionsOpen()[id] : undefined;
     return typeof saved === "boolean" ? saved : defaultOpen;
   });
+  // Une page = une colonne : plus de dépliants, le contenu suit son intertitre.
+  const flat = true;
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -3078,6 +3364,20 @@ function CollapsibleSection({
       /* stockage indisponible : l'état vaut pour cette visite */
     }
   };
+  // Menu simplifié : rien à déplier, le contenu est affiché sous un simple intertitre.
+  if (flat) {
+    return (
+      <div className={cn("space-y-2", (title || action) && "pt-3")}>
+        {(title || action) && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-primary">{title}</div>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="rounded-md border border-border">
       <div className="flex items-start gap-2 p-3">
@@ -3089,366 +3389,13 @@ function CollapsibleSection({
         >
           <ChevronDown className={cn("mt-0.5 h-4 w-4 shrink-0 text-primary transition-transform", !open && "-rotate-90")} />
           <div className="min-w-0">
-            <div className="font-semibold">{title}</div>
+            <div className="text-sm font-semibold">{title}</div>
             {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
           </div>
         </button>
         {action && <div className="shrink-0">{action}</div>}
       </div>
       {open && <div className="px-3 pb-3">{children}</div>}
-    </div>
-  );
-}
-
-function Disclosure({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="ml-7 mb-1">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-orange-500 hover:bg-orange-500/10 hover:text-orange-400"
-      >
-        <ChevronDown
-          className={cn("h-3.5 w-3.5 transition-transform", !open && "-rotate-90")}
-        />
-        {title}
-      </button>
-      {open && (
-        <div className="space-y-2.5 px-2 pb-2 pt-1">{children}</div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Bouton de volant du push-to-talk : « Capter » attend l'appui (10 s) sur
- * n'importe quel volant / boîtier, lu en arrière-plan (le jeu garde le focus).
- */
-function WheelButtonRow() {
-  const { t } = useTranslation();
-  const binding = useAppStore((s) => s.pttWheel);
-  const [capturing, setCapturing] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const capture = async () => {
-    setCapturing(true);
-    setFailed(false);
-    try {
-      const b = await invoke<WheelBinding | null>("wheel_capture", { timeoutMs: 10000 });
-      if (b) await useAppStore.getState().setPttWheel(b);
-      else setFailed(true);
-    } catch {
-      setFailed(true);
-    } finally {
-      setCapturing(false);
-    }
-  };
-  return (
-    <div className="flex items-center justify-between py-2 gap-3">
-      <div className="flex items-start gap-2 min-w-0">
-        <Tip content={t("config.wheelButtonTip")} side="right">
-          <span className="text-muted-foreground cursor-help mt-0.5 shrink-0">
-            <Gamepad2 className="h-4 w-4" />
-          </span>
-        </Tip>
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight">{t("config.wheelButton")}</div>
-          <div className="text-xs text-muted-foreground/80 mt-0.5 truncate">
-            {capturing
-              ? t("config.wheelButtonWaiting")
-              : failed
-                ? t("config.wheelButtonNone")
-                : binding?.label || t("config.wheelButtonUnset")}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5 shrink-0">
-        <Button size="sm" variant="outline" disabled={capturing} onClick={() => void capture()}>
-          {capturing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("config.wheelButtonCapture")}
-        </Button>
-        {binding && !capturing && (
-          <Button
-            size="sm"
-            variant="ghost"
-            title={t("config.wheelButtonClear")}
-            onClick={() => void useAppStore.getState().setPttWheel(null)}
-          >
-            <Eraser className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Micro proposé par le moteur d'écoute (nom Windows). */
-interface MicDeviceInfo {
-  name: string;
-  is_default: boolean;
-}
-
-/**
- * Micro de l'ingénieur (écoute continue, push-to-talk, dictée) : « Micro par
- * défaut de Windows » en premier (= comportement historique), puis les entrées
- * vues par Windows. Un micro choisi mais débranché reste affiché (repli sur le
- * défaut tant qu'il manque). Vumètre en dessous.
- */
-function MicDeviceRow() {
-  const { t } = useTranslation();
-  const saved = useAppStore((s) => s.micDevice);
-  const [devices, setDevices] = useState<MicDeviceInfo[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      setDevices(await invoke<MicDeviceInfo[]>("voice_input_devices"));
-    } catch {
-      setDevices([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  const list = devices ?? [];
-  const options = [
-    { value: "", label: t("config.micDeviceDefault") },
-    ...list.map((d) => ({
-      value: d.name,
-      label: d.is_default ? `${d.name} · ${t("config.micDeviceIsDefault")}` : d.name,
-    })),
-    ...(saved && devices && !list.some((d) => d.name === saved)
-      ? [{ value: saved, label: t("config.micDeviceAbsent", { name: saved }) }]
-      : []),
-  ];
-  return (
-    <div className="py-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
-          <Tip content={t("config.micDeviceTip")} side="right">
-            <span className="text-muted-foreground cursor-help mt-0.5 shrink-0">
-              <Mic className="h-4 w-4" />
-            </span>
-          </Tip>
-          <div className="min-w-0">
-            <div className="text-sm font-medium leading-tight">{t("config.micDevice")}</div>
-            <div className="text-xs text-muted-foreground/80 mt-0.5">{t("config.micDeviceDesc")}</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Select
-            value={saved}
-            onValueChange={(v) => void useAppStore.getState().setMicDevice(v)}
-            ariaLabel={t("config.micDevice")}
-            className="h-8 w-56 px-2.5"
-            options={options}
-          />
-          <Tip content={t("config.micDeviceRefresh")}>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8"
-              aria-label={t("config.micDeviceRefresh")}
-              onClick={() => void refresh()}
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            </Button>
-          </Tip>
-        </div>
-      </div>
-      <MicLevelMeter />
-    </div>
-  );
-}
-
-/**
- * Vumètre du micro qui écoute (moteur natif) et son nom. Le moteur ne tourne
- * qu'avec « Micro prêt » ou le mot déclencheur : sinon, une ligne d'aide.
- */
-function MicLevelMeter() {
-  const { t } = useTranslation();
-  const [st, setSt] = useState<{ device: string; fallback: boolean; level: number } | null | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      invoke<{ device: string; fallback: boolean; level: number } | null>("voice_input_status")
-        .then((s) => alive && setSt(s))
-        .catch(() => alive && setSt(null));
-    };
-    tick();
-    const id = window.setInterval(tick, 120);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, []);
-  if (st === undefined) return null;
-  if (st === null) {
-    return <p className="text-mini text-muted-foreground/60 pl-6 mt-1">{t("config.micLevelOff")}</p>;
-  }
-  // Racine carrée : la voix normale remplit la moitié de la barre, pas un dixième.
-  const pct = Math.min(100, Math.round(Math.sqrt(st.level) * 100));
-  const label = !st.device
-    ? t("config.micDeviceNone")
-    : st.fallback
-      ? t("config.micInUseFallback", { name: st.device })
-      : t("config.micInUse", { name: st.device });
-  return (
-    <div className="flex items-center gap-2 pl-6 mt-1.5">
-      <div
-        className="h-1.5 w-40 shrink-0 rounded-full bg-muted overflow-hidden"
-        role="meter"
-        aria-label={t("config.micLevel")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-100", pct >= 95 ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className={cn("text-mini truncate", st.fallback || !st.device ? "text-amber-500" : "text-muted-foreground/70")}>
-        {label}
-      </span>
-    </div>
-  );
-}
-
-/** Mot déclencheur (bêta) : vide = mot par défaut de la langue. */
-function WakeWordRow() {
-  const { t } = useTranslation();
-  const saved = useAppStore((s) => s.wakeWord);
-  const [draft, setDraft] = useState(saved);
-  useEffect(() => setDraft(saved), [saved]);
-  const commit = () => {
-    if (draft.trim() !== saved) void useAppStore.getState().setWakeWord(draft);
-  };
-  return (
-    <div className="flex items-center justify-between py-1 pl-6 gap-3">
-      <div className="text-xs text-muted-foreground/80">{t("config.wakeWordPhrase")}</div>
-      <Input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-        }}
-        placeholder={t("live.wakeWordDefault")}
-        maxLength={30}
-        className="h-8 w-36 text-sm shrink-0"
-      />
-    </div>
-  );
-}
-
-/**
- * Prénom dit à la radio (avec parcimonie : départ, dernier tour, prise de tête,
- * record). Vide = jamais. Enregistré à la sortie du champ.
- */
-function DriverNameRow() {
-  const { t, i18n } = useTranslation();
-  const saved = useAppStore((s) => s.radioDriverName);
-  const [draft, setDraft] = useState(saved);
-  useEffect(() => setDraft(saved), [saved]);
-  const commit = () => {
-    if (draft.trim() !== saved) void useAppStore.getState().setRadioDriverName(draft);
-  };
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-      <div className="flex items-start gap-2 min-w-0">
-        <Tip content={t("config.radioDriverNameTip")} side="right">
-          <span className="text-primary cursor-help mt-0.5 shrink-0">
-            <User className="h-4 w-4" />
-          </span>
-        </Tip>
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight">{t("config.radioDriverName")}</div>
-          <div className="text-xs text-muted-foreground/80 mt-0.5">{t("config.radioDriverNameDesc")}</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-          }}
-          placeholder={t("config.radioDriverNamePlaceholder")}
-          maxLength={40}
-          className="h-8 w-36 text-sm"
-        />
-        {/* Écoute : le prénom tel que l'ingénieur le dit (« Cris, … »), avec la voix
-            des annonces d'information (voix IA en ligne si elle est active). */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8"
-          disabled={!draft.trim()}
-          onClick={() => {
-            commit();
-            announceAnswer(t("config.radioDriverNameTestPhrase", { name: draft.trim() }), i18n.language);
-          }}
-        >
-          {t("config.voiceTest")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ToggleRow({
-  icon,
-  label,
-  desc,
-  tip,
-  checked,
-  onChange,
-  disabled,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  desc?: string;
-  tip?: string;
-  checked: boolean;
-  onChange: (b: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-center justify-between gap-4 rounded-md border border-border p-3",
-        disabled && "opacity-50",
-      )}
-    >
-      <div className="flex min-w-0 items-start gap-2.5">
-        <Tip content={tip ?? ""} side="right">
-          <span className="mt-0.5 shrink-0 cursor-help text-primary">
-            {icon}
-          </span>
-        </Tip>
-        <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium leading-tight">{label}</div>
-          {desc && (
-            <div className="text-xs text-muted-foreground">{desc}</div>
-          )}
-        </div>
-      </div>
-      <Switch
-        checked={checked}
-        onCheckedChange={onChange}
-        disabled={disabled}
-        className="shrink-0"
-      />
     </div>
   );
 }
@@ -3475,15 +3422,15 @@ function ActionRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "flex items-center gap-2 w-full px-2.5 py-2 rounded-md border text-sm transition-colors",
+        "cfg-row flex w-full items-center gap-2.5 rounded-md border p-3 text-left text-sm font-medium transition-colors",
         destructive
           ? "border-destructive/30 text-destructive hover:bg-destructive/10"
-          : "border-border bg-muted/30 text-foreground hover:bg-muted/70",
+          : "border-border text-foreground hover:bg-accent/40",
         disabled && "opacity-50 cursor-not-allowed",
       )}
     >
       <span
-        className={cn(destructive ? "text-destructive/70" : "text-muted-foreground")}
+        className={cn("shrink-0", destructive ? "text-destructive/70" : "text-primary")}
       >
         {icon}
       </span>

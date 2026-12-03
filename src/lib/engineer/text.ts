@@ -38,6 +38,9 @@ export function radioClass(raw: string): string {
 
 const RADIO_RANK: Record<string, number> = { Hypercar: 1, LMP2: 2, LMP3: 4, GT3: 5, GTE: 6 };
 
+/** Noms de classe que `radioClass` peut dire (morceaux du paquet de voix préparée). */
+export const RADIO_CLASSES: readonly string[] = Object.keys(RADIO_RANK);
+
 /**
  * Rang de vitesse d'une classe (plus petit = plus rapide), à partir du nom brut
  * du live (« Hypercar », « LMGT3 », « LMP2_ELMS »…) ; 99 si inconnue.

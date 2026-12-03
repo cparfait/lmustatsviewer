@@ -12,6 +12,7 @@
  *   un record personnel. Rien n'est partagé tant que le joueur n'a pas cliqué « Activer
  *   le partage » (consentement explicite) : le bouton est seulement mis en avant.
  */
+import { HelpTip } from "@/components/ui/tooltip";
 import { useBriefingSetting } from "@/lib/briefing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,10 +49,12 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 function Row({ title, desc, children }: { title: string; desc?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-card px-4 py-3">
+    <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
       <div className="min-w-0">
-        <p className="text-sm font-semibold">{title}</p>
-        {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
+        <p className="text-sm font-medium">
+          <HelpTip content={desc}>{title}</HelpTip>
+        </p>
+        {desc && <p className="cfg-desc mt-0.5 text-xs text-muted-foreground">{desc}</p>}
       </div>
       {children && <div className="shrink-0">{children}</div>}
     </div>
@@ -222,11 +225,13 @@ export function CommunitySettings() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
+      <div className="cfg-row rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold">{t("community.shareTitle")}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("community.shareDesc")}</p>
+            <p className="text-sm font-medium">
+              <HelpTip content={t("community.shareDesc")}>{t("community.shareTitle")}</HelpTip>
+            </p>
+            <p className="cfg-desc mt-0.5 text-xs text-muted-foreground">{t("community.shareDesc")}</p>
           </div>
           <Switch checked={!!status?.enabled} disabled={busy || !status} onCheckedChange={onToggle} />
         </div>

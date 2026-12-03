@@ -599,7 +599,8 @@ fn stopped() -> RegieStatus {
 }
 
 /// Démarre la régie (idempotent : renvoie l'état courant si elle tourne).
-#[tauri::command]
+/// `async` : hors du thread principal (QR code, ouverture du port), l'app ne fige pas.
+#[tauri::command(async)]
 pub fn regie_start(app: AppHandle, port: Option<u16>) -> Result<RegieStatus, AppError> {
     let mut g = SERVER.lock().map_err(|e| AppError::Internal(format!("regie lock: {e}")))?;
     if let Some(r) = g.as_ref() {
@@ -643,7 +644,7 @@ pub fn regie_start(app: AppHandle, port: Option<u16>) -> Result<RegieStatus, App
     Ok(st)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn regie_stop() -> Result<RegieStatus, AppError> {
     let mut g = SERVER.lock().map_err(|e| AppError::Internal(format!("regie lock: {e}")))?;
     if let Some(r) = g.take() {

@@ -239,6 +239,20 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
 ## A.6 Checklist de release
 
 - [ ] Code prêt : `npm test` ✅, `npm run build` ✅, `cargo check` ✅ (dans `src-tauri`).
+- [ ] **Sources créditées revues** (carte Crédits de la Config) : dire à l'assistant « vérifie les
+  mises à jour des sources créditées ». Il compare l'app à l'état du jour et consigne le résultat
+  dans `SUIVI.md` (modèle : entrée du 2026-12-03) :
+  - **Unleashed Drivers** : playlist `PLk_3Ekb3fRQgMjnknAxq5ZGiT3sUOyFA7` contre
+    `video-guides-data.ts` (nouveaux guides, guides « UPDATED ») + transcription dans
+    `video-transcripts-data.ts` ;
+  - **HYMO Academy / GO Setups** : dernières vidéos LMU, pour les combos circuit × classe sans guide
+    (tracé confirmé seulement, cf. règle « Références circuit ») ;
+  - **OhneSpeed** : la feuille se lit toujours (structure des colonnes), nouveaux circuits ou tracés
+    à relier dans `TRACK_MAP` / `COURSE_MAP` de `ohne_speed.ts` ;
+  - **ApexPoints** : nouveaux circuits ou fiches corrigées (ne jamais régénérer
+    `braking-guide-data.ts` à l'aveugle) ;
+  - **awesome-free-llm-apis** : fournisseurs retirés ou ajoutés, et modèles de repli de
+    `providers/free.ts` encore au catalogue (appel réel sans clé pour OVHcloud, Kilo, LLM7).
 - [ ] `version.json` bumpé (SemVer).
 - [ ] Commit + `git tag vX.Y.Z` + `git push` du commit **et** du tag.
 - [ ] Workflow *Release* vert (Actions).
@@ -248,6 +262,11 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
   publiée : depuis `community/site`, `powershell -ExecutionPolicy Bypass -File
   ../site-tools/capture-set.ps1 -Theme dark` puis `-Theme light` (cf. `community/README.md`),
   puis redéployer le site (`community\scripts\deploy.cmd --smoke`).
+  Par défaut (`-Set site`), le script ne demande que les **8 écrans que le site affiche** depuis la
+  refonte de l'accueil : `telemetry`, `live-overview` (page Live, en séance), `overlays`, `records`,
+  `sessions`, `leaderboard`, `setup-editor`, `changelog`. `-Set all` reprend toute la liste, dont
+  les 5 écrans de la 1.0.10 (`-Set new`) que l'accueil n'affiche plus.
+  Relire aussi les légendes devenues fausses (« 24 widgets » des Overlays, notamment).
 - [ ] (Facultatif) Tester l'auto-update depuis une version précédente installée.
 
 ---

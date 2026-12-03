@@ -258,6 +258,8 @@ async function saveGhostFromBuffer(
     noYellow: true,
     tiresOk: true,
     minGapAhead: 999,
+    limitsOk: true,
+    limitsGained: 0,
   };
   const lap: CompletedLap = {
     lapNum,
@@ -282,6 +284,9 @@ async function saveGhostFromBuffer(
     tcMap: 0,
     absMap: 0,
     lapsSincePit: 0,
+    tyreLeft: 0,
+    windSpeed: 0,
+    windDir: 0,
   };
   const payload = buildRefPayload(lap, meta, "ghost");
   if (!payload) throw new Error("ref-build-failed");

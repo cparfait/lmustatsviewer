@@ -38,6 +38,11 @@ import {
   setStintMode,
   setRiskMode,
   setCoachRigor,
+  setCoachStrictLimits,
+  setCoachConditionsNote,
+  onCoachConditions,
+  setCoachSilenceNote,
+  onCoachSilence,
   setCoachPresence,
   resolveCoachPhrase,
   setCoachPhraseBank,
@@ -49,6 +54,8 @@ import {
   resetPhrasebankApplied,
 } from "@/lib/coachPhrasebank";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
+import { radioLog } from "@/lib/engineer/radioFeedback";
+import { rowAmount, rowPhraseKey } from "@/lib/coach/conditionsDiff";
 
 /**
  * Numéro officiel (et nom) du virage à la place du numéro du coach, quand le
@@ -71,6 +78,9 @@ export function useCornerCoach() {
   const riskMode = useAppStore((s) => s.coachRisk);
   const phrasebankMode = useAppStore((s) => s.coachPhrasebank);
   const rigor = useAppStore((s) => s.coachRigor);
+  const strictLimits = useAppStore((s) => s.coachStrictLimits);
+  const conditionsNote = useAppStore((s) => s.coachConditionsNote);
+  const silenceNote = useAppStore((s) => s.coachSilenceNote);
   const presence = useAppStore((s) => s.coachPresence);
   const lang = i18n.language;
 
@@ -110,6 +120,9 @@ export function useCornerCoach() {
       // Coach rigoureux : la 1ʳᵉ fois qu'un conseil est dit, on annonce qu'on va
       // vérifier son effet sur les prochains passages.
       const text = msg.follow ? `${base} ${say("vCornerWatching")}` : base;
+      // Revue radio : le conseil est notable comme une annonce ; une famille
+      // jugée surtout inutile ou fausse devient plus rare (jamais un positif).
+      if (!msg.positive && !radioLog.coachSay(msg.kind, text)) return;
       speak(text, langRef.current, "coach");
       // Miroir visuel (P2.3) : le widget overlay `cornercoach` affiche le même
       // conseil + le détail chiffré exact que la voix n'énonce pas (§1.2). Porte
@@ -168,6 +181,44 @@ export function useCornerCoach() {
         sign: 0,
         positive: false,
       };
+      void emit("coach-corner", ev);
+    });
+
+    // Conditions de la réf vs maintenant : « une partie de l'écart vient de là ».
+    // Une phrase (verdict + jusqu'à trois écarts), miroir widget en style débrief.
+    const offConditions = onCoachConditions((diff) => {
+      if (disposed) return;
+      if (!useAppStore.getState().voiceAnnouncements) return;
+      const tr = tRef.current;
+      const items = diff.rows
+        .slice(0, 3)
+        .map((r) => tr(`live.${rowPhraseKey(r)}`, { n: rowAmount(r) }));
+      if (!items.length || diff.verdict === "none") return;
+      const list =
+        items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")}${tr("live.vCondAnd")}${items[items.length - 1]}`;
+      const text = say(`vCond_${diff.verdict}`, { list });
+      if (!text) return;
+      speak(text, langRef.current, "coach", REPORT_TTL_MS);
+      const ev: CoachCornerEvent = {
+        text,
+        corner: 0,
+        code: "report",
+        magnitude: 0,
+        unit: "",
+        sign: 0,
+        positive: false,
+      };
+      void emit("coach-corner", ev);
+    });
+
+    // Silence motivé : après deux tours sans conseil, le coach dit pourquoi (une fois).
+    const offSilence = onCoachSilence((why) => {
+      if (disposed) return;
+      if (!useAppStore.getState().voiceAnnouncements) return;
+      const text = say(`vSilence_${why}`);
+      if (!text) return;
+      speak(text, langRef.current, "coach");
+      const ev: CoachCornerEvent = { text, corner: 0, code: "report", magnitude: 0, unit: "", sign: 0, positive: false };
       void emit("coach-corner", ev);
     });
 
@@ -266,6 +317,8 @@ export function useCornerCoach() {
       offPredict();
       offTargets();
       offReport();
+      offConditions();
+      offSilence();
       offRecall();
       offDrill();
       offStint();
@@ -291,6 +344,21 @@ export function useCornerCoach() {
   useEffect(() => {
     setCoachRigor(rigor);
   }, [rigor]);
+
+  // Silence motivé : reflète Config.
+  useEffect(() => {
+    setCoachSilenceNote(silenceNote);
+  }, [silenceNote]);
+
+  // Conditions de la réf comparées à maintenant : reflète Config.
+  useEffect(() => {
+    setCoachConditionsNote(conditionsNote);
+  }, [conditionsNote]);
+
+  // Tours suspects (coupures de piste) écartés des références : reflète Config.
+  useEffect(() => {
+    setCoachStrictLimits(strictLimits);
+  }, [strictLimits]);
 
   // Niveau de présence du coach en roulant : reflète le choix Config.
   useEffect(() => {

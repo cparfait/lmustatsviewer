@@ -253,23 +253,63 @@ export async function runPitCommand(
   t: TFunction,
   o: { allowed: boolean; reserveLaps: number },
 ): Promise<string> {
+  const r = await preparePitCommand(cmd, data, norm, t, o);
+  return r.changes ? applyPitChanges(r.changes, t) : r.text;
+}
+
+/**
+ * Pénalité reçue : met l'élément « pénalité » du menu sur « purger » s'il existe et
+ * n'y est pas déjà. Vrai seulement si le jeu a relu le changement (rien à dire sinon).
+ */
+export async function servePenaltyInMenu(): Promise<boolean> {
+  const menu = await live.pitMenu();
+  const plan = planPitCommand("pitServePenalty", menu);
+  if ("error" in plan) return false;
+  const c = plan.changes[0];
+  const item = menu.find((m) => m.name === c.name);
+  if (!item || item.current === c.index) return false;
+  return (await live.setPitMenuItem(c.name, c.index).catch(() => false)) === true;
+}
+
+/** Réglages uniques d'un plan, dits à la radio (« 75l, Medium »). */
+export function changesLabel(changes: PitChange[]): string {
+  return [...new Set(changes.map((c) => c.label.trim()))].join(", ");
+}
+
+/**
+ * Première moitié d'une commande : lit le menu et choisit les réglages, **sans rien
+ * écrire**. `changes` absent = rien à écrire, `text` est la réponse à dire (plan du
+ * menu, refus, élément introuvable).
+ */
+export async function preparePitCommand(
+  cmd: PitCmd,
+  data: LiveData | null,
+  norm: string,
+  t: TFunction,
+  o: { allowed: boolean; reserveLaps: number },
+): Promise<{ text: string; changes?: PitChange[] }> {
   let menu: PitMenuItem[];
   try {
     menu = await live.pitMenu();
   } catch {
-    return t("live.pitCmdNoGame");
+    return { text: t("live.pitCmdNoGame") };
   }
-  if (cmd === "pitPlan") return describeMenu(menu, t) || t("live.pitCmdNoItem");
-  if (!o.allowed) return t("live.pitCmdWritesOff");
+  if (cmd === "pitPlan") return { text: describeMenu(menu, t) || t("live.pitCmdNoItem") };
+  if (!o.allowed) return { text: t("live.pitCmdWritesOff") };
   const plan = planPitCommand(cmd, menu, pitCtxFrom(data, norm, o.reserveLaps));
   if ("error" in plan) {
-    return t(plan.error === "noItem" ? "live.pitCmdNoItem" : plan.error === "noData" ? "live.pitCmdNoData" : "live.pitCmdNoOption");
+    return {
+      text: t(plan.error === "noItem" ? "live.pitCmdNoItem" : plan.error === "noData" ? "live.pitCmdNoData" : "live.pitCmdNoOption"),
+    };
   }
-  const okLabels: string[] = [];
-  for (const c of plan.changes) {
+  return { text: "", changes: plan.changes };
+}
+
+/** Seconde moitié : écrit les réglages un à un, chacun relu par le jeu. */
+export async function applyPitChanges(changes: PitChange[], t: TFunction): Promise<string> {
+  for (const c of changes) {
     const ok = await live.setPitMenuItem(c.name, c.index).catch(() => false);
     if (!ok) return t("live.pitCmdNotConfirmed");
-    okLabels.push(c.label);
   }
-  return t("live.pitCmdDone", { what: [...new Set(okLabels)].join(", ") });
+  return t("live.pitCmdDone", { what: changesLabel(changes) });
 }

@@ -393,6 +393,20 @@ describe("site public servi par le même service", () => {
     await ctx.close();
   });
 
+  test("paquets de voix : servis sous /packs/ avec un cache long, rien d'autre", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "packs-"));
+    writeFileSync(join(dir, "voice-pack-fr-v1.zip"), "zip");
+    const ctx = await setup({ packsDir: dir });
+    const res = await ctx.app.request("/packs/voice-pack-fr-v1.zip");
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), "zip");
+    assert.match(res.headers.get("cache-control") ?? "", /immutable/);
+    assert.equal((await ctx.app.request("/packs/absent.zip")).status, 404);
+    assert.equal((await ctx.app.request("/packs/..%2f..%2fpackage.json")).status, 404);
+    await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   test("ancienne adresse de la vitrine : 301 vers le site unique, chemin et paramètres conservés", async () => {
     const ctx = await setup();
     const old = (path: string) => ctx.app.request(`http://lmustatsviewer.cparfait.ovh${path}`, { headers: { host: "lmustatsviewer.cparfait.ovh" } });

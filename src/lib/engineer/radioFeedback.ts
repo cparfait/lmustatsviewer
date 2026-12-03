@@ -86,6 +86,10 @@ export class RadioLog {
   stats: Stats = {};
   private nextId = 1;
   private listeners = new Set<() => void>();
+  /** Séance de la dernière annonce notée par l'ingénieur (le coach s'y range). */
+  lastSessionKey = "";
+  /** Dernière fois (ms) qu'une famille du coach a été dite (malus de redite). */
+  private coachSaidAt = new Map<string, number>();
   /** Appelé après chaque note (persistance). */
   onStatsChanged: ((s: Stats) => void) | null = null;
 
@@ -101,6 +105,7 @@ export class RadioLog {
   /** Annonces réellement retenues par l'arbitre (une entrée par annonce, fusions dépliées). */
   record(spoken: { key: string; text: string }[], session: string, at = Date.now()): void {
     if (!spoken.length) return;
+    this.lastSessionKey = session;
     for (const c of spoken) {
       this.entries.push({ id: this.nextId++, at, key: c.key, family: familyOf(c.key), text: c.text, session });
     }
@@ -134,11 +139,36 @@ export class RadioLog {
     return last ? this.entries.filter((e) => e.session === last.session) : [];
   }
 
+  /**
+   * Conseil du coach : passe par le même journal (revue d'après séance, note
+   * vocale « inutile »). Une famille de conseils pénalisée n'est redite qu'après
+   * `COACH_PENALTY_MS` : renvoie faux s'il faut se taire cette fois.
+   */
+  coachSay(code: string, text: string, at = Date.now()): boolean {
+    const key = coachKey(code);
+    const family = familyOf(key);
+    if (penalized(this.stats[family])) {
+      const last = this.coachSaidAt.get(family) ?? -Infinity;
+      if (at - last < COACH_PENALTY_MS) return false;
+    }
+    this.coachSaidAt.set(family, at);
+    this.record([{ key, text }], this.lastSessionKey || "coach", at);
+    return true;
+  }
+
   resetStats(): void {
     this.stats = {};
     this.onStatsChanged?.(this.stats);
     this.notify();
   }
 }
+
+/** Clé de journal d'un conseil du coach (`coach:brake_timing`). */
+export function coachKey(code: string): string {
+  return `coach:${code.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+}
+
+/** Délai minimal entre deux conseils d'une famille du coach jugée inutile ou fausse. */
+export const COACH_PENALTY_MS = 180_000;
 
 export const radioLog = new RadioLog();

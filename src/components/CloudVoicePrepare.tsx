@@ -5,8 +5,11 @@
  */
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { HelpTip } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2 } from "lucide-react";
+import { Check, CheckCircle2, Play, Zap } from "lucide-react";
+import { announce } from "@/lib/voice";
+import { getMessageText } from "@/lib/voiceMessages";
 import { Button } from "@/components/ui/button";
 import {
   cancelCloudPrep,
@@ -25,11 +28,24 @@ import { isTauri } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
-export function Row({ label, desc, children }: { label: string; desc?: string; children: React.ReactNode }) {
+export function Row({
+  label,
+  desc,
+  tip,
+  children,
+}: {
+  label: string;
+  desc?: string;
+  /** Explication au survol du titre (petit « ? »). */
+  tip?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-sm font-medium leading-tight">{label}</div>
+        <div className="text-sm font-medium leading-tight">
+          <HelpTip content={tip}>{label}</HelpTip>
+        </div>
         {desc && <div className="text-xs text-muted-foreground/80 mt-0.5">{desc}</div>}
       </div>
       <div className="flex items-center gap-2 shrink-0">{children}</div>
@@ -41,19 +57,20 @@ export function Row({ label, desc, children }: { label: string; desc?: string; c
  * « Préparer la voix » : devis (phrases, caractères, coût) calculé localement,
  * puis génération des phrases fixes absentes du cache — seulement sur clic.
  */
-export function PrepareVoice() {
+/**
+ * Devis de préparation de la voix en ligne (phrases déjà en cache ou à générer),
+ * recalculé quand la voix, la langue ou la vitesse change et après chaque préparation.
+ */
+function useCloudPrepPlan() {
   const { t, i18n: i18nInst } = useTranslation();
   const snap = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
-  const { settings, hasKey, prep, lastError } = snap;
+  const { settings, hasKey, prep } = snap;
   const lang = i18nInst.language;
   const rate = useAppStore((s) => s.voiceRate);
   const running = prep?.running === true;
   const [plan, setPlan] = useState<CloudPrepPlan | null>(null);
   const [segmentCount, setSegmentCount] = useState(0);
   const trackNames = usePrepTrackNames();
-  /** Erreur du fournisseur en clair (jamais le JSON brut du service). */
-  const explain = (raw: string) => explainCloudError(raw, getCloudVoiceProvider(settings.provider).name, t);
-
   // Devis recalculé quand la voix (fournisseur, modèle, voix), la langue ou la
   // vitesse change, et après chaque préparation : un devis périmé n'est jamais affiché.
   useEffect(() => {
@@ -74,6 +91,46 @@ export function PrepareVoice() {
       setPlan(null);
     };
   }, [settings, hasKey, lang, rate, running, prep?.outcome, t, i18nInst, trackNames]);
+  return { plan, segmentCount, running, ready: !running && !!plan && plan.missing.length === 0 };
+}
+
+/**
+ * Voix en ligne choisie (`VoiceChooser`) : coche verte et « Tester » à côté du prénom,
+ * seulement une fois la voix préparée — le test lit alors une phrase du cache, sans
+ * appel payant au fournisseur.
+ */
+export function CloudVoiceQuick() {
+  const { t, i18n: i18nInst } = useTranslation();
+  const { ready } = useCloudPrepPlan();
+  if (!ready) return null;
+  const lang = i18nInst.language.slice(0, 2);
+  return (
+    <span className="flex items-center gap-1.5">
+      <span title={t("config.cloudVoicePrepReadyBadge")}>
+        <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.cloudVoicePrepReadyBadge")} />
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-6 gap-1 px-2 text-xs"
+        onClick={() => announce(getMessageText(lang, "vFlagGreen").split("|")[0].trim(), i18nInst.language)}
+      >
+        <Play className="h-3 w-3" />
+        {t("config.voiceTest")}
+      </Button>
+    </span>
+  );
+}
+
+export function PrepareVoice() {
+  const { t, i18n: i18nInst } = useTranslation();
+  const snap = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
+  const { settings, prep, lastError } = snap;
+  const lang = i18nInst.language;
+  const { plan, segmentCount, running } = useCloudPrepPlan();
+  /** Erreur du fournisseur en clair (jamais le JSON brut du service). */
+  const explain = (raw: string) => explainCloudError(raw, getCloudVoiceProvider(settings.provider).name, t);
+
 
   const start = async () => {
     if (!plan) return;
@@ -116,10 +173,20 @@ export function PrepareVoice() {
   // Tout est déjà dans le cache : un repère vert « Voix prête » à la place d'un
   // bouton grisé (qui laissait croire à un blocage).
   const allReady = !running && !!plan && plan.missing.length === 0;
+  // Tout est prêt : la ligne disparaît (demande de Cris, comme pour Piper).
+  if (allReady) return null;
 
   return (
     <div className="space-y-1.5">
-      <Row label={t("config.cloudVoicePrep")} desc={desc}>
+      {/* Pourquoi préparer : visible tant que la voix n'est pas prête (l'explication de la
+          ligne n'apparaît qu'au survol du « ? »). */}
+      {!allReady && !running && (
+        <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
+          <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          <span>{t("config.cloudVoicePrepWhy")}</span>
+        </div>
+      )}
+      <Row tip={t("config.cloudVoicePrepTip")} label={t("config.cloudVoicePrep")} desc={desc}>
         {allReady ? (
           <span
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400"

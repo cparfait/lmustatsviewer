@@ -9,20 +9,26 @@
  * version installée comme vue. Réglage d'affichage désactivé : la version est
  * marquée comme vue en silence (le réactiver ne ressort pas tout l'historique).
  *
+ * Au-dessus des nouveautés : les téléchargements que cette version rend périmés
+ * (`lib/postUpdate.ts`, ex. paquet de voix de l'ingénieur), à mettre à jour en un
+ * clic. Fenêtre désactivée : un simple message signale qu'il y en a.
+ *
  * Rendue dans `document.body` (portail), comme la fenêtre d'aide.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Download, Loader2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
 import { SECTION_META, leadSep, splitLead } from "@/lib/changelogView";
 import { digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
+import { pendingUpdateTasks, type UpdateTask } from "@/lib/postUpdate";
+import { toast, toastError } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useWhatsNewStore } from "@/stores/whatsNew";
@@ -35,12 +41,20 @@ export function WhatsNewHost({ blocked }: { blocked: boolean }) {
   const lastSeen = useAppStore((s) => s.lastSeenVersion);
   const tourOpen = useTourStore((s) => s.open);
   const open = useWhatsNewStore((s) => s.open);
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!configLoaded || blocked || tourOpen || open) return;
     if (!isUpgrade(lastSeen)) return;
     if (enabled && pendingEntries(lastSeen).length) useWhatsNewStore.getState().show(false);
-    else void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+    else {
+      // Fenêtre coupée ou rien à raconter : on signale quand même un téléchargement périmé.
+      void pendingUpdateTasks().then((tasks) => {
+        if (tasks.length) toast(t("postUpdate.toast"));
+      });
+      void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configLoaded, blocked, tourOpen, open, enabled, lastSeen]);
 
   if (!open || blocked) return null;
@@ -75,6 +89,16 @@ function WhatsNewModal() {
 
   const shownVersion = entries[0]?.version ?? APP_VERSION;
 
+  // Téléchargements périmés par la version installée (aussi dans l'aperçu : ils restent à faire).
+  const [tasks, setTasks] = useState<UpdateTask[]>([]);
+  useEffect(() => {
+    let gone = false;
+    void pendingUpdateTasks().then((list) => !gone && setTasks(list));
+    return () => {
+      gone = true;
+    };
+  }, []);
+
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
@@ -84,7 +108,7 @@ function WhatsNewModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* En-tête */}
@@ -112,6 +136,7 @@ function WhatsNewModal() {
 
         {/* Contenu */}
         <div className="flex flex-col gap-6 overflow-y-auto p-4">
+          {tasks.length > 0 && <UpdateTasks tasks={tasks} lang={lang} />}
           {entries.length === 0 && <p className="text-sm text-muted-foreground">{t("whatsNew.empty")}</p>}
           {entries.map((entry) => (
             <EntryBlock key={entry.version} entry={entry} lang={lang} showVersion={entries.length > 1} onNavigate={close} />
@@ -144,6 +169,70 @@ function WhatsNewModal() {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** « À mettre à jour » : une ligne par téléchargement périmé, lancé au clic. */
+function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<Record<string, { pct: number; done: boolean } | undefined>>({});
+  const langName = (code: string) => {
+    try {
+      return new Intl.DisplayNames([lang], { type: "language" }).of(code) ?? code.toUpperCase();
+    } catch {
+      return code.toUpperCase();
+    }
+  };
+  const run = async (task: UpdateTask) => {
+    setState((s) => ({ ...s, [task.id]: { pct: 0, done: false } }));
+    try {
+      await task.run((pct) => setState((s) => ({ ...s, [task.id]: { pct, done: false } })));
+      setState((s) => ({ ...s, [task.id]: { pct: 100, done: true } }));
+    } catch (e) {
+      setState((s) => ({ ...s, [task.id]: undefined }));
+      toastError(t("config.assetDlError", { msg: String(e) }));
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+      <div>
+        <h3 className="text-sm font-bold text-foreground">{t("postUpdate.title")}</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("postUpdate.intro")}</p>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {tasks.map((task) => {
+          const st = state[task.id];
+          return (
+            <li key={task.id} className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">{t(`postUpdate.task_${task.kind}`, { lang: langName(task.lang) })}</div>
+                <p className="text-xs text-muted-foreground">{t(`postUpdate.task_${task.kind}Desc`)}</p>
+              </div>
+              {st?.done ? (
+                <span className="flex items-center gap-1 text-xs text-success">
+                  <Check className="h-3.5 w-3.5" />
+                  {t("postUpdate.done")}
+                </span>
+              ) : st ? (
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="relative h-1.5 w-24 overflow-hidden rounded-full bg-muted">
+                    <span className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width]" style={{ width: `${st.pct}%` }} />
+                  </span>
+                  <span className="w-9 text-right tabular-nums">{st.pct}%</span>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                </span>
+              ) : (
+                <Button size="sm" className="h-7 gap-1.5" onClick={() => void run(task)}>
+                  <Download className="h-3.5 w-3.5" />
+                  {t("postUpdate.btn", { size: task.sizeMb })}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

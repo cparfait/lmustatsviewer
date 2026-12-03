@@ -9,7 +9,9 @@ import { fitTransform, heatSegments, principalAngle, runIndices, splitRuns, tick
 import { LiveHeat, miniDuel, deltaColor } from "@/lib/liveHeat";
 import { detectTrackCorners, officialCornerLabels, cornerTableFor } from "@/lib/trackCorners";
 import { CORNER_TABLE } from "@/data/cornerNames";
-import { adjust, addRating, familyOf, penalized, RadioLog } from "@/lib/engineer/radioFeedback";
+import { adjust, addRating, coachKey, familyOf, penalized, RadioLog, COACH_PENALTY_MS } from "@/lib/engineer/radioFeedback";
+import { chaseRotationDeg, cumulative, distanceGapAt, headingAt, headingAtDist, indexAtOrAfter, interpAt, makeProjection, pedalRuns, pointAt, projectPoints, smoothAngle } from "@/lib/telemetry/studioGeom";
+import { drivingRadar, focusGroups } from "@/lib/telemetry/drivingRadar";
 import { classSolidColor } from "@/lib/staticData";
 import { route } from "@/lib/engineer/router";
 import atlanta from "../../../../../src-tauri/src/data/tracks/michelin_raceway_road_atlanta.json";
@@ -190,9 +192,68 @@ export function run(): void {
     eq(log.stats["pit:open"].late, 1, "cumul");
     log.rate(1, "useful");
     eq(log.stats["pit:open"], { useful: 1, useless: 0, late: 0, wrong: 0 }, "note remplacée");
+    // Conseils du coach dans la même revue, malus de redite par famille.
+    eq(coachKey("brake-timing"), "coach:brake_timing", "clé de journal du coach");
+    eq(familyOf(coachKey("brake-timing")), "coach:brake_timing", "famille par type de conseil");
+    const cl = new RadioLog();
+    cl.record([{ key: "pit:open", text: "x" }], "spa|10", 0);
+    ok(cl.coachSay("brake-timing", "Freine plus tard", 10), "1er conseil dit");
+    eq(cl.lastSession().length, 2, "rangé dans la séance de l'ingénieur");
+    for (let i = 0; i < 3; i++) {
+      cl.coachSay("brake-timing", "Freine plus tard", 20 + i);
+      cl.rateLast("useless", 20 + i);
+    }
+    ok(penalized(cl.stats["coach:brake_timing"]), "famille pénalisée après 3 « inutile »");
+    ok(!cl.coachSay("brake-timing", "Freine plus tard", 1000), "redite trop tôt : tue");
+    ok(cl.coachSay("brake-timing", "Freine plus tard", 1000 + COACH_PENALTY_MS), "après le délai : redit");
+    ok(cl.coachSay("lockup", "Blocage", 1001), "autre famille intacte");
     eq(route("inutile", "fr").intent, "rateUseless", "« inutile » reconnu");
     eq(route("too late", "en").intent, "rateLate", "« too late » reconnu");
     eq(route("zu spät", "de").intent, "rateLate", "« zu spät » reconnu");
+  }
+
+  section("vue Studio — géométrie");
+  {
+    const proj = makeProjection([0, 48.0, 48.001], [0, 2.0, 2.0])!;
+    eq(proj.lat0, 48.0, "1er point valide (GPS à 0 ignoré)");
+    const pts = projectPoints(proj, [48.0, 48.001], [2.0, 2.0]);
+    ok(Math.abs(pts[1].y + 110.54) < 0.01 && Math.abs(pts[1].x) < 1e-9, "0,001° de latitude ≈ 110 m vers le nord (y négatif)");
+    const east = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
+    eq(Math.round(chaseRotationDeg(headingAt(east, 1, 1))), -90, "cap est → rotation −90° (vers le haut)");
+    eq(indexAtOrAfter([0, 1, 2, 3], 2.5), 3, "recherche dichotomique");
+    eq(interpAt([0, 10], [0, 100], 2.5), 25, "interpolation");
+    // Référence 10 m devant au même instant.
+    eq(distanceGapAt(5, 50, 0, 0, [0, 5, 10], [0, 60, 120]), 10, "écart en mètres : la référence devant");
+    eq(distanceGapAt(5, 50, 0, 0, [], []), null, "sans référence : rien");
+    eq(pedalRuns([100, 100, 0, 0], [0, 0, 80, 0], 4).map((r) => r.state), ["throttle", "brake", "coast"], "courses de pédales");
+    eq(pointAt(east, 0.5), { x: 5, y: 0 }, "position interpolée entre deux échantillons");
+    // Bruit latéral d'un point : le cap sur ±20 m reste droit.
+    const noisy = Array.from({ length: 60 }, (_, k) => ({ x: k, y: k === 30 ? 0.8 : 0 }));
+    ok(Math.abs(headingAtDist(noisy, cumulative(noisy), 30, 20)) < 0.01, "cap insensible au bruit d'un échantillon");
+    ok(Math.abs(headingAt(noisy, 31, 1)) > 0.3, "(un cap point à point, lui, tremble)");
+    ok(Math.abs(smoothAngle(0, 0.5, 0.2) - 0.1) < 1e-9, "rotation lissée");
+    ok(Math.abs(smoothAngle(3.1, -3.1, 0.5) - (3.1 + 0.0416)) < 0.01, "lissage par le plus court chemin à ±π");
+    eq(smoothAngle(0, 2.5, 0.2), 2.5, "grand saut : cap repris d'un coup");
+  }
+
+  section("vue Studio — radar et points à travailler");
+  {
+    const same = Array.from({ length: 100 }, (_, k) => (k % 20) * 5);
+    const r = drivingRadar({ throttle: same, brake: same, steering: same, refThrottle: same, refBrake: same, refSteering: same, corners: [{ minSpeed: 100, refMinSpeed: 100 }], lapTimes: [90, 90, 90] });
+    eq([r.throttle, r.brake, r.steering, r.cornering, r.consistency], [100, 100, 100, 100, 100], "identique à la référence : 100 partout");
+    const none = drivingRadar({ throttle: same, brake: same, steering: same, corners: [], lapTimes: [90] });
+    eq([none.throttle, none.cornering, none.consistency], [null, null, null], "sans référence ni tours : axes inconnus, jamais 0");
+    const slow = drivingRadar({ throttle: same, brake: same, steering: same, corners: [{ minSpeed: 95, refMinSpeed: 100 }], lapTimes: [90, 91, 89] });
+    eq(slow.cornering, 50, "95 % de la vitesse mini → 50");
+    eq(
+      focusGroups([
+        { n: 1, timeLost: 0.1, phase: "braking" },
+        { n: 3, timeLost: 0.2, phase: "braking" },
+        { n: 5, timeLost: 0.05, phase: "exit" },
+      ]).map((g) => [g.phase, g.corners]),
+      [["braking", [1, 3]], ["exit", [5]]],
+      "pertes regroupées par phase, la plus grosse d'abord",
+    );
   }
 
   section("couleurs de classe");

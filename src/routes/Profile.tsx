@@ -33,6 +33,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { TrackFlag } from "@/components/TrackFlag";
 import { ProfileActivity } from "@/components/ProfileActivity";
 import { ProfileCareer } from "@/components/ProfileCareer";
+import { WeeklyGoalsCard } from "@/components/WeeklyGoalsCard";
 import type {
   RaceActivityRow,
   RecordOverviewRow,
@@ -907,7 +908,7 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
   return (
     <div className="flex flex-col gap-4">
       <Card className="overflow-hidden">
-        <div className="flex items-center gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
           <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-primary-foreground text-2xl font-black shadow-md shrink-0">
             {initial}
           </div>
@@ -922,6 +923,9 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
               {stats.tracksVisited} circuits · {stats.carsUsed} voitures · {stats.totalSessions} sessions
             </p>
           </div>
+          {/* Objectifs de la semaine, dans le bandeau (cibles dans Config › Préférences ;
+              rien si toutes à 0). Passe sous le nom quand la fenêtre est étroite. */}
+          <WeeklyGoalsCard inline className="w-full shrink-0 lg:w-[460px] lg:border-l lg:border-border/60 lg:pl-5" />
         </div>
       </Card>
 

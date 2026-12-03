@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { HelpTip } from "@/components/ui/tooltip";
 import { config, isTauri } from "@/lib/api";
 import { setTierSource, TIER_SOURCE_KEY, type TierSource } from "@/lib/ohne_speed";
 import { INSIGHTS_KEY } from "@/routes/ClassementInsights";
@@ -32,9 +33,11 @@ export function TierSourceSelect() {
   };
 
   return (
-    <div className="space-y-1">
+    <div className="cfg-row space-y-1 rounded-md border border-border p-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-medium">{t("config.tierSource")}</div>
+        <div className="text-sm font-medium">
+          <HelpTip content={t("config.tierSourceDesc")}>{t("config.tierSource")}</HelpTip>
+        </div>
         <Select
           value={src}
           onValueChange={change}
@@ -46,7 +49,7 @@ export function TierSourceSelect() {
           ]}
         />
       </div>
-      <p className="text-[11px] leading-snug text-muted-foreground">{t("config.tierSourceDesc")}</p>
+      <p className="cfg-desc text-[11px] leading-snug text-muted-foreground">{t("config.tierSourceDesc")}</p>
     </div>
   );
 }
@@ -65,9 +68,11 @@ export function InsightsToggle() {
   }, []);
 
   return (
-    <div className="space-y-1">
+    <div className="cfg-row space-y-1 rounded-md border border-border p-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-xs font-medium">{t("config.insights")}</div>
+        <div className="text-sm font-medium">
+          <HelpTip content={t("config.insightsDesc")}>{t("config.insights")}</HelpTip>
+        </div>
         <Switch
           checked={on}
           onCheckedChange={(v: boolean) => {
@@ -76,7 +81,7 @@ export function InsightsToggle() {
           }}
         />
       </div>
-      <p className="text-[11px] leading-snug text-muted-foreground">{t("config.insightsDesc")}</p>
+      <p className="cfg-desc text-[11px] leading-snug text-muted-foreground">{t("config.insightsDesc")}</p>
     </div>
   );
 }

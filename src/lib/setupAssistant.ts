@@ -21,7 +21,18 @@ import { paramId, topIndex, withResolvedIndices, type NotchTable } from "@/lib/s
 
 export type Symptom = "understeer" | "oversteer" | "brakeInstability" | "bottoming" | "kerbs" | "topSpeed" | "lowGrip";
 export type Phase = "entry" | "mid" | "exit";
-export type Regime = "slow" | "fast";
+/**
+ * Type de virage. `medium` (virages moyens) mêle les deux chaînes : levier
+ * mécanique des virages lents et levier aéro des rapides, en alternance.
+ */
+export type Regime = "slow" | "medium" | "fast";
+type TableRegime = "slow" | "fast";
+
+/** Gravité ressentie : nombre de crans d'un essai (1 par défaut, comme avant). */
+export type Severity = "light" | "strong";
+export function stepsFor(severity: Severity): number {
+  return severity === "strong" ? 2 : 1;
+}
 
 export type LeverId =
   | "frontArb"
@@ -69,7 +80,7 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
 /** Chaîne ordonnée : [réglage, sens (+1 = monter l'index)]. */
 type Chain = [LeverId, 1 | -1][];
 
-const TABLE: Record<Symptom, Partial<Record<Phase, Record<Regime, Chain>>> & { any?: Record<Regime, Chain> }> = {
+const TABLE: Record<Symptom, Partial<Record<Phase, Record<TableRegime, Chain>>> & { any?: Record<TableRegime, Chain> }> = {
   understeer: {
     entry: {
       slow: [["frontArb", -1], ["diffCoast", -1], ["rearBrake", 1], ["frontSprings", -1]],
@@ -195,6 +206,17 @@ export function unknownLevers(svm: SvmFile, table?: NotchTable): LeverId[] {
   );
 }
 
+/** Alterne deux chaînes (a0, b0, a1, b1…) sans répéter un même réglage. */
+function interleave(a: Chain, b: Chain): Chain {
+  const out: Chain = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    for (const item of [a[i], b[i]]) {
+      if (item && !out.some(([l]) => l === item[0])) out.push(item);
+    }
+  }
+  return out;
+}
+
 /** Recommandations pour un symptôme, sur un `.svm` donné (3 au plus). */
 export function recommend(
   svm: SvmFile,
@@ -206,7 +228,8 @@ export function recommend(
   table?: NotchTable,
 ): Recommendation[] {
   const t = TABLE[symptom];
-  const chain = (PHASED.includes(symptom) ? t[phase] : t.any)?.[regime] ?? [];
+  const byRegime = PHASED.includes(symptom) ? t[phase] : t.any;
+  const chain = regime === "medium" ? interleave(byRegime?.slow ?? [], byRegime?.fast ?? []) : (byRegime?.[regime] ?? []);
   const out: Recommendation[] = [];
   for (const [lever, dir] of chain) {
     const { values, inferred, top } = leverState(svm, lever, bounds, table);
@@ -241,8 +264,8 @@ export function editedPatches(before: SvmFile["sections"], draft: SvmFile["secti
 }
 
 /** Sections modifiées pour appliquer un cran (`setups.update`). */
-export function applyStep(svm: SvmFile, rec: Recommendation): SectionPatch[] {
-  return applyChanges([{ values: rec.values, delta: rec.dir, max: rec.max }]);
+export function applyStep(svm: SvmFile, rec: Recommendation, steps = 1): SectionPatch[] {
+  return applyChanges([{ values: rec.values, delta: rec.dir * Math.max(1, Math.round(steps)), max: rec.max }]);
 }
 
 /**

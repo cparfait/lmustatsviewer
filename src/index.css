@@ -198,3 +198,83 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-muted-foreground);
 }
+
+/* Config (refonte « lisibilité », 2026-12-03) : une option = une ligne (titre + « ? » +
+   réglage). L'explication passe au survol du « ? » ; les lignes qui se suivent forment
+   un seul bloc. La raison d'une option grisée reste affichée. */
+#config-content .cfg-desc {
+  display: none;
+}
+#config-content .cfg-row[data-disabled] .cfg-desc {
+  display: block;
+}
+#config-content .cfg-row .cfg-icon,
+#config-content .cfg-row span:has(> .cfg-icon:only-child),
+#config-content .cfg-row span:has(> svg.h-4:only-child),
+#config-content .cfg-row span:has(> span > svg.h-4:only-child):not(:has(> :nth-child(2))) {
+  display: none;
+}
+#config-content .cfg-row {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}
+#config-content .cfg-row:has(+ .cfg-row) {
+  margin-bottom: 0 !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* Espace (`Separator` de la Config) entre deux lignes : inutile, elles forment déjà un bloc. */
+#config-content .cfg-row + .cfg-sep:has(+ .cfg-row) {
+  display: none;
+}
+#config-content .cfg-row:has(+ .cfg-sep + .cfg-row) {
+  margin-bottom: 0 !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#config-content .cfg-row + .cfg-sep + .cfg-row {
+  margin-top: -1px !important;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+#config-content .cfg-row + .cfg-row {
+  margin-top: -1px !important;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* Liste repliée (`FoldList`) : la ligne de résumé et les lignes dépliées forment un bloc. */
+#config-content .cfg-fold-head:has(+ .cfg-fold-body:not([hidden])) {
+  margin-bottom: 0 !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#config-content .cfg-fold-head + .cfg-fold-body:not([hidden]) {
+  margin-top: -1px !important;
+}
+#config-content .cfg-fold-body > .cfg-row:first-child {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* Réglage ouvert depuis la Vue d'ensemble ou la recherche : fond teinté et halo arrondi qui s'effacent. */
+#config-content .cfg-target {
+  border-radius: 0.5rem;
+  animation: cfg-target-flash 2s ease-out;
+}
+@keyframes cfg-target-flash {
+  0%, 45% {
+    background-color: color-mix(in oklab, var(--color-primary) 9%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-primary) 9%, transparent);
+  }
+  100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; }
+}
+
+/* Réglages qui viennent d'apparaître avec « Plus de réglages » : surlignés un instant. */
+#config-content .cfg-new {
+  animation: cfg-new-flash 4s ease-out;
+}
+@keyframes cfg-new-flash {
+  0%, 60% { box-shadow: inset 3px 0 0 var(--color-primary); background-color: color-mix(in oklab, var(--color-primary) 10%, transparent); }
+  100% { box-shadow: inset 3px 0 0 transparent; background-color: transparent; }
+}

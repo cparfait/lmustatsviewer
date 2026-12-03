@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { CircleHelp } from "lucide-react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
 
@@ -50,4 +51,25 @@ function Tip({
   );
 }
 
-export { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent, Tip };
+/**
+ * Titre de réglage suivi d'un petit « ? » : l'explication s'affiche au survol du titre
+ * (ou au focus clavier), sans alourdir la page. Sans `content`, le titre seul.
+ */
+function HelpTip({ content, children }: { content?: string; children?: React.ReactNode }) {
+  if (!content) return <>{children}</>;
+  return (
+    <Tooltip delayDuration={200}>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="group inline-flex cursor-help items-center gap-1.5 rounded outline-none focus-visible:ring-1 focus-visible:ring-ring">
+          {children}
+          <CircleHelp aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 group-hover:text-primary group-focus-visible:text-primary" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-sm whitespace-pre-line">
+        {content}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent, Tip, HelpTip };

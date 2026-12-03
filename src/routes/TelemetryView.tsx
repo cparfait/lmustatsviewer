@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TelemetryLabPanel } from "@/components/TelemetryLabPanel";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
-import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2 } from "lucide-react";
+import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2, Clapperboard } from "lucide-react";
+import { TelemetryStudio } from "@/components/telemetry/studio/TelemetryStudio";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { TrackFlag } from "@/components/TrackFlag";
@@ -60,9 +61,11 @@ import { useTheme } from "@/stores/theme";
 import { formatGap, formatDateTime, formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { sessionTypeLabel } from "@/lib/sessionLabels";
-import { FLAG_EVIDENCE_CARDS, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_PEAK_PEDALS, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
+import { FLAG_CHASSIS_LANES, FLAG_CORNER_BUBBLE, FLAG_EVIDENCE_CARDS, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_PEAK_PEDALS, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
 import { fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
 import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
+import { axleLane, RIDE_TO_MM } from "@/lib/telemetry/chassisLanes";
+import { cornerAdvice } from "@/lib/telemetry/cornerAdvice";
 
 // Tous les canaux nécessaires à la page (carte + graphes + dashboard live).
 const VIEW_CHANNELS = [
@@ -147,6 +150,8 @@ const CHART_DEFS: {
 ];
 
 const WHEELS = ["FL", "FR", "RL", "RR"];
+/** Canal lu en plus quand les voies châssis / pneus sont activées. */
+const LANE_CHANNELS = [...VIEW_CHANNELS, "RideHeights"];
 const SPEEDS = [0.5, 1, 2, 4];
 
 /** Phase où l'on perd le plus de temps dans un virage (pour le libellé UI). */
@@ -219,6 +224,9 @@ export function TelemetryView() {
   const linkOn = useConfigFlag(FLAG_TELEM_LINK);
   const cardsOn = useConfigFlag(FLAG_EVIDENCE_CARDS);
   const peakOn = useConfigFlag(FLAG_PEAK_PEDALS);
+  const bubbleOn = useConfigFlag(FLAG_CORNER_BUBBLE);
+  const lanesOn = useConfigFlag(FLAG_CHASSIS_LANES);
+  const viewChannels = lanesOn ? LANE_CHANNELS : VIEW_CHANNELS;
   const fineCorners = useConfigFlag(FLAG_FINE_CORNERS);
   /** Tour le plus rapide : au chrono officiel (tours valides hors pause) si l'option est active. */
   const pickFastest = (laps: TelemetryLapInfo[]) =>
@@ -254,6 +262,13 @@ export function TelemetryView() {
   // « Points faibles du tour » : nombre de zones à mettre en avant (1–5, défaut 3).
   // Pilote aussi les 🔥 de la carte Analyse / carte / sélecteur de virage.
   const [weakCountRaw, setWeakCount] = usePageState<number>("telemetry.weakCount", FOCUS_COUNT);
+  // Vue « Studio » (carte plein cadre, caméra de poursuite) ou vue classique.
+  const [studio, setStudio] = usePageState<boolean>("telemetry.studio", false);
+  // Sortie de Studio : un double-clic sur « Vue classique » tombait sur « Retour »
+  // (même place à l'écran) et renvoyait à la liste. Clics ignorés juste après.
+  const leftStudioAt = useRef(0);
+  // Même garde à l'entrée : un double-clic sur « Vue Studio » ne doit pas ressortir aussitôt.
+  const enteredStudioAt = useRef(0);
   const weakCount = clampFocusCount(weakCountRaw);
 
   // Tête de lecture.
@@ -347,7 +362,7 @@ export function TelemetryView() {
     if (!path || !meta) return;
     let cancelled = false;
     telemetry
-      .getChannels(path, VIEW_CHANNELS, lap, 4000, peakOn && lap === null)
+      .getChannels(path, viewChannels, lap, 4000, peakOn && lap === null)
       .then((d) => {
         if (!cancelled) {
           setData(d);
@@ -361,7 +376,7 @@ export function TelemetryView() {
     return () => {
       cancelled = true;
     };
-  }, [path, meta, lap, peakOn]);
+  }, [path, meta, lap, peakOn, viewChannels]);
 
   // Surface de piste reconstruite (vraie largeur) à partir du **tour le plus
   // rapide** — méthode de LMU Telemetry Lab : bords = trajectoire ± largeur via
@@ -449,13 +464,13 @@ export function TelemetryView() {
     }
     let cancelled = false;
     telemetry
-      .getChannels(refPath, VIEW_CHANNELS, refLap, 4000)
+      .getChannels(refPath, viewChannels, refLap, 4000)
       .then((d) => !cancelled && setRefData(d))
       .catch(() => !cancelled && setRefData(null));
     return () => {
       cancelled = true;
     };
-  }, [refPath, refLap]);
+  }, [refPath, refLap, viewChannels]);
 
   // ── Comparaison (réalignement par distance) ──────────────────────────────────
   const compare = useMemo(() => {
@@ -480,9 +495,14 @@ export function TelemetryView() {
     refData.channels.forEach((c) => {
       map[c.name] = resample(refData.dist, c.values[0]);
     });
+    // Canaux par roue de la référence, réalignés roue par roue (voies châssis / pneus).
+    const wheels: Record<string, number[][]> = {};
+    refData.channels.forEach((c) => {
+      if (c.values.length === 4) wheels[c.name] = c.values.map((v) => resample(refData.dist, v));
+    });
     const refTime = resample(refData.dist, refData.time);
     const delta = data.time.map((tm, k) => tm - refTime[k]);
-    return { map, delta };
+    return { map, delta, wheels };
   }, [lap, data, refData]);
 
   const comparing = compare !== null;
@@ -599,6 +619,36 @@ export function TelemetryView() {
     }[];
   }, [data, comparing, compare, t]);
 
+  // Voies châssis / pneus (opt-in) : une courbe par essieu, référence en pointillés.
+  const lanes = useMemo(() => {
+    if (!lanesOn || !data) return [];
+    const defs = [
+      { key: "laneRide", ch: "RideHeights", factor: RIDE_TO_MM, scale: "ride", unit: "mm" },
+      { key: "laneTyre", ch: "TyresTempCentre", factor: 1, scale: "tyreT", unit: "°C" },
+    ];
+    const axles = [
+      { axle: "front" as const, label: t("telemetry.laneFront"), color: "#38bdf8", refColor: "#fb7185" },
+      { axle: "rear" as const, label: t("telemetry.laneRear"), color: "#f59e0b", refColor: "#818cf8" },
+    ];
+    return defs.flatMap((def) => {
+      const cur = data.channels.find((c) => c.name === def.ch)?.values;
+      const ref = comparing && compare ? compare.wheels[def.ch] : null;
+      const series: TelemetrySeries[] = [];
+      const pair: number[][] = [];
+      for (const a of axles) {
+        const main = axleLane(cur, a.axle, def.factor);
+        if (!main) return [];
+        pair.push(main);
+        series.push({ label: a.label, values: main, color: a.color, scale: def.scale, unit: def.unit, width: 1.5 });
+        const r = axleLane(ref, a.axle, def.factor);
+        if (r) {
+          series.push({ label: `${a.label} ${t("telemetry.refTag")}`, values: r, color: a.refColor, scale: def.scale, unit: def.unit, dash: [4, 4] });
+        }
+      }
+      return [{ key: def.key, unit: def.unit, title: t(`telemetry.${def.key}`), series, pair }];
+    });
+  }, [lanesOn, data, comparing, compare, t]);
+
   // Série du graphe de delta — mémoïsée (sinon recréée à chaque frame → uPlot
   // reconstruit le graphe en boucle pendant la lecture = scintillement).
   const deltaSeries = useMemo<TelemetrySeries[]>(
@@ -651,6 +701,15 @@ export function TelemetryView() {
     const ch = (n: string) => refData.channels.find((c) => c.name === n)?.values[0] ?? [];
     return { dist: refData.dist, speed: ch("Ground Speed"), brake: ch("Brake Pos") };
   }, [refData, comparing]);
+
+  // ── « Ton ingénieur » sur le virage choisi (réglage) : faits mesurés + piste à essayer ──
+  const cornerBubble = useMemo(() => {
+    if (!bubbleOn || focusCorner == null || !analysis?.hasRef) return null;
+    const c = analysis.corners.find((x) => x.n === focusCorner);
+    if (!c) return null;
+    const advice = cornerAdvice(c, curTrace && refTrace ? brakeZoneEvidence(c, curTrace, refTrace) : null);
+    return advice ? { n: c.n, advice } : null;
+  }, [bubbleOn, focusCorner, analysis, curTrace, refTrace]);
 
   // ── Points faibles du tour : focus zones classées + part de l'écart total ──
   const weak = useMemo(() => {
@@ -800,71 +859,9 @@ export function TelemetryView() {
   // Virages disponibles pour la barre de sélection (analyse enrichie si dispo).
   const cornerChips = data.dist.length > 0 ? analysis?.corners ?? corners : [];
 
-  return (
-    <div className="grid grid-cols-[260px_1fr_300px] gap-3 max-[1400px]:grid-cols-[220px_1fr] max-[1100px]:grid-cols-1">
-      {/* ─── Colonne gauche : infos session ─── */}
-      <div className="flex flex-col gap-3">
-        <button
-          onClick={() => navigate("/telemetry")}
-          className="inline-flex items-center gap-1.5 self-start rounded-md border border-border px-2.5 py-1 text-sm text-muted-foreground hover:bg-accent/60"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t("telemetry.back")}
-        </button>
-
-        <Card>
-          <CardContent className="flex flex-col gap-3 p-3">
-            <SessionBadge type={meta.info.session_type} className="self-start" />
-            <div className="flex items-center gap-2">
-              <TrackFlag track={meta.info.track} className="h-4 w-auto" />
-              <div className="min-w-0">
-                <div className="truncate font-bold">{meta.info.track}</div>
-                <div className="truncate text-micro text-muted-foreground">
-                  {meta.info.track_layout}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <CarLogo carName={meta.info.car_model || meta.info.car_name} className="h-5 w-auto" />
-              <div className="min-w-0">
-                <div className="truncate font-semibold">
-                  {meta.info.car_model || meta.info.car_name}
-                </div>
-                <div className="truncate text-micro text-muted-foreground">
-                  {meta.info.car_name}
-                </div>
-              </div>
-              <ClassBadge carClass={meta.info.car_class} />
-            </div>
-            <div className="text-sm">
-              <span className="text-muted-foreground">{meta.info.driver}</span>
-            </div>
-            {sessionLink && (
-              <button
-                type="button"
-                onClick={() => navigate(`/sessions/${sessionLink.session_id}`)}
-                className="inline-flex items-center gap-1.5 self-start rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/20"
-                title={t("news.sessionLinkTip", { n: sessionLink.matched })}
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                {t("news.openSession")}
-              </button>
-            )}
-            <InfoRow label={t("telemetry.weather")} value={meta.info.weather} />
-            <InfoRow
-              label={t("telemetry.trackTemp")}
-              value={`${(at(scal("Track Temperature")) ?? 0).toFixed(0)} °C`}
-            />
-            <InfoRow
-              label={t("telemetry.sessionTime")}
-              value={meta.metadata["SessionTime"] ?? "—"}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Sélecteurs de tour */}
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-3">
+  // Sélecteurs de tour et de référence (vue classique et vue Studio).
+  const lapSelectors = (
+    <>
             <label className={SECTION_TITLE}>
               {t("telemetry.selectLap")}
             </label>
@@ -962,6 +959,119 @@ export function TelemetryView() {
                 )}
               </>
             )}
+    </>
+  );
+
+  if (studio) {
+    return (
+      <TelemetryStudio
+        meta={meta}
+        refMeta={refMeta}
+        data={data}
+        refData={comparing ? refData : null}
+        lap={lap}
+        refLap={refLap}
+        lapTime={lapDetail?.cur.lap ?? null}
+        refLapTime={lapDetail?.ref?.lap ?? null}
+        compare={compare}
+        analysis={analysis}
+        trackSurface={trackSurface}
+        idx={
+          // Pendant la lecture, la tête de lecture prime : le survol ne déplace rien.
+          !playing && hoverIdx != null && hoverIdx >= 0 && hoverIdx < n
+            ? hoverIdx
+            : Math.min(Math.max(0, idx), Math.max(0, n - 1))
+        }
+        playIdx={Math.min(Math.max(0, idx), Math.max(0, n - 1))}
+        setIdx={setIdx}
+        playing={playing}
+        togglePlay={togglePlay}
+        setPlaying={setPlaying}
+        speed={speed}
+        setSpeed={setSpeed}
+        setHoverIdx={setHoverIdx}
+        theme={theme}
+        controls={<div className="flex flex-col gap-2">{lapSelectors}</div>}
+        onExit={() => {
+          if (Date.now() - enteredStudioAt.current < 600) return;
+          leftStudioAt.current = Date.now();
+          setStudio(false);
+        }}
+        onList={() => navigate("/telemetry")}
+        dominantPhase={dominantPhaseKey}
+      />
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[260px_1fr_300px] gap-3 max-[1400px]:grid-cols-[220px_1fr] max-[1100px]:grid-cols-1">
+      {/* ─── Colonne gauche : infos session ─── */}
+      <div className="flex flex-col gap-3">
+        <button
+          onClick={() => {
+            if (Date.now() - leftStudioAt.current < 600) return;
+            navigate("/telemetry");
+          }}
+          className="inline-flex items-center gap-1.5 self-start rounded-md border border-border px-2.5 py-1 text-sm text-muted-foreground hover:bg-accent/60"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {t("telemetry.back")}
+        </button>
+
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-3">
+            <SessionBadge type={meta.info.session_type} className="self-start" />
+            <div className="flex items-center gap-2">
+              <TrackFlag track={meta.info.track} className="h-4 w-auto" />
+              <div className="min-w-0">
+                <div className="truncate font-bold">{meta.info.track}</div>
+                <div className="truncate text-micro text-muted-foreground">
+                  {meta.info.track_layout}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <CarLogo carName={meta.info.car_model || meta.info.car_name} className="h-5 w-auto" />
+              <div className="min-w-0">
+                <div className="truncate font-semibold">
+                  {meta.info.car_model || meta.info.car_name}
+                </div>
+                <div className="truncate text-micro text-muted-foreground">
+                  {meta.info.car_name}
+                </div>
+              </div>
+              <ClassBadge carClass={meta.info.car_class} />
+            </div>
+            <div className="text-sm">
+              <span className="text-muted-foreground">{meta.info.driver}</span>
+            </div>
+            {sessionLink && (
+              <button
+                type="button"
+                onClick={() => navigate(`/sessions/${sessionLink.session_id}`)}
+                className="inline-flex items-center gap-1.5 self-start rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/20"
+                title={t("news.sessionLinkTip", { n: sessionLink.matched })}
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                {t("news.openSession")}
+              </button>
+            )}
+            <InfoRow label={t("telemetry.weather")} value={meta.info.weather} />
+            <InfoRow
+              label={t("telemetry.trackTemp")}
+              value={`${(at(scal("Track Temperature")) ?? 0).toFixed(0)} °C`}
+            />
+            <InfoRow
+              label={t("telemetry.sessionTime")}
+              value={meta.metadata["SessionTime"] ?? "—"}
+            />
+          </CardContent>
+        </Card>
+
+        {/* Sélecteurs de tour */}
+        <Card>
+          <CardContent className="flex flex-col gap-2 p-3">
+            {lapSelectors}
           </CardContent>
         </Card>
 
@@ -1204,6 +1314,21 @@ export function TelemetryView() {
           </CardContent>
         </Card>
 
+        {/* Ouverture de la vue Studio, sous la carte (loin des boutons de Studio en haut à gauche). */}
+        <button
+          type="button"
+          onClick={() => {
+            enteredStudioAt.current = Date.now();
+            setStudio(true);
+          }}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/20"
+          title={t("studio.openHint")}
+        >
+          <Clapperboard className="h-4 w-4" />
+          {t("studio.open")}
+          <span className="font-normal text-muted-foreground">— {t("studio.openHint")}</span>
+        </button>
+
         {/* Sélecteur de virage (P5.2) : zoome tous les graphes sur T1..Tn */}
         {cornerChips.length > 0 && (
           <Card>
@@ -1246,6 +1371,27 @@ export function TelemetryView() {
                   </button>
                 );
               })}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* « Ton ingénieur » sur le virage choisi : mesures face à la référence + piste à essayer. */}
+        {bubbleOn && cornerBubble && (
+          <Card>
+            <CardContent className="space-y-1 p-2 px-3">
+              <div className={SECTION_TITLE}>{t("telemetry.bubbleTitle", { n: cornerBubble.n })}</div>
+              <p className="text-sm">
+                {t(`telemetry.bubble_${cornerBubble.advice.verdict}`, { s: Math.abs(cornerBubble.advice.deltaS).toFixed(2) })}
+                {cornerBubble.advice.facts.map((f) => (
+                  <span key={f.key}> {t(`telemetry.bubbleFact_${f.key}`, "m" in f ? { m: f.m } : { kmh: f.kmh })}</span>
+                ))}
+              </p>
+              {cornerBubble.advice.tip && (
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">{t("telemetry.bubbleTry")}</span>{" "}
+                  {t(`telemetry.bubbleTip_${cornerBubble.advice.tip}`)}
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
@@ -1474,6 +1620,52 @@ export function TelemetryView() {
                       height={160}
                       syncKey="tlmview"
                       yRange={c.yRange}
+                      cursorIdx={dispIdx}
+                      zoom={zoom}
+                      onZoom={onChartZoom}
+                      onHoverIdx={setHoverIdx}
+                      theme={theme}
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
+
+        {/* Voies châssis / pneus (opt-in) : avant / arrière */}
+        {lanes.map((c) => {
+          const isCollapsed = collapsed.has(c.key);
+          const val = (arr: number[]) => {
+            const v = at(arr);
+            return v != null && isFinite(v) ? v.toFixed(1) : "—";
+          };
+          return (
+            <Card key={c.key}>
+              <CardContent className="p-2">
+                <div className="flex items-center gap-2 px-1">
+                  <span className={SECTION_TITLE}>{c.title}</span>
+                  <span className="ml-auto text-sm font-semibold tabular-nums">
+                    {val(c.pair[0])} / {val(c.pair[1])}
+                    <span className="ml-0.5 text-micro text-muted-foreground">{c.unit}</span>
+                  </span>
+                  <button
+                    onClick={() => toggleCollapse(c.key)}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent/60"
+                    aria-label={c.title}
+                    aria-expanded={!isCollapsed}
+                  >
+                    {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {!isCollapsed && (
+                  <div className="mt-1">
+                    <TelemetryChart
+                      x={chartX}
+                      series={c.series}
+                      xLabel={t("telemetry.axisDistanceShort")}
+                      height={160}
+                      syncKey="tlmview"
                       cursorIdx={dispIdx}
                       zoom={zoom}
                       onZoom={onChartZoom}

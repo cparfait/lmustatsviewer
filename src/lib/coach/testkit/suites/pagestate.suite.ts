@@ -7,6 +7,8 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { section, ok, eq } from "../assert";
+import { resolveCat } from "@/lib/configNav";
+import { CONFIG_SEARCH } from "@/lib/configSearchIndex";
 import {
   PERSIST_STORAGE_KEY,
   isStaleChoice,
@@ -42,6 +44,21 @@ function firstRender<T>(key: string, initial: T, options: boolean | PageStateOpt
 }
 
 export function run(): void {
+  section("config — menus et anciens liens");
+  eq(resolveCat(""), null, "sans ?cat : vue d'ensemble");
+  eq(resolveCat("?cat=radio"), { cat: "radio" }, "nouveau menu lu tel quel");
+  eq(resolveCat("?cat=voice"), { cat: "radio" }, "ancien Audio / Voix → Ingénieur radio");
+  eq(resolveCat("?cat=profile"), { cat: "me" }, "ancien Joueur & dossiers → Le jeu et moi");
+  eq(resolveCat("?cat=lab"), { cat: "setups" }, "ancien Atelier → menu Setups");
+  eq(resolveCat("?cat=community"), { cat: "share", anchor: "cfg-community" }, "ancien Communauté → Partager");
+  eq(resolveCat("?cat=regie"), { cat: "regie" }, "lien Régie (page Live) → menu Régie tablette");
+  eq(resolveCat("?cat=tools"), { cat: "advanced", anchor: "cfg-tools" }, "ancien Outils & diagnostic → Maintenance");
+  eq(resolveCat("?cat=maintenance"), { cat: "advanced", anchor: "cfg-maintenance" }, "ancienne Maintenance → Avancé");
+  eq(resolveCat("?cat=ai"), { cat: "coach", anchor: "cfg-ai" }, "lien Coach IA → Coach, section IA");
+  eq(resolveCat("?cat=nimporte"), null, "menu inconnu ignoré");
+  ok(CONFIG_SEARCH.length > 100, `index de recherche rempli (${CONFIG_SEARCH.length} réglages)`);
+  for (const c of ["me", "radio", "coach", "display", "setups", "share", "regie", "advanced", "credits"] as const)
+    ok(CONFIG_SEARCH.some((e) => e.cat === c), `recherche : au moins un réglage dans « ${c} »`);
   section("pageState — aller-retour disque");
   {
     const s = new FakeStorage();

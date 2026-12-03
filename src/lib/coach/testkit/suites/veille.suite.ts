@@ -115,8 +115,12 @@ export function run(): void {
   eq(vid("Circuit of the Americas", "Circuit of the Americas", "GT3"), "WY0RYBKw5PM", "COTA principal → guide principal");
   eq(vid("Bahrain International Circuit", "Bahrain International Circuit", "GT3"), "OeMKUsb54zM", "Bahrain principal → guide principal");
   eq(vid("Bahrain International Circuit", undefined, "GT3"), "OeMKUsb54zM", "tracé inconnu de l'appelant → guide principal");
-  eq(vid("Circuit de la Sarthe", "Circuit de la Sarthe", "GT3"), "HVb9K1uodtA", "Le Mans principal → guide principal");
-  eq(vid("Le Mans", "Circuit de la Sarthe", "GT3"), "HVb9K1uodtA", "alias du circuit, tracé principal → guide principal");
+  eq(vid("Circuit de la Sarthe", "Circuit de la Sarthe", "GT3"), "UMQXf24G33I", "Le Mans principal → guide principal (version mise à jour)");
+  eq(vid("Le Mans", "Circuit de la Sarthe", "GT3"), "UMQXf24G33I", "alias du circuit, tracé principal → guide principal");
+  ok(/Auto-caption transcript/.test(buildVideoGuideText({ track: "Circuit de la Sarthe", trackCourse: "Circuit de la Sarthe", carClass: "GT3" })), "transcription du guide Le Mans GT3 mis à jour injectée");
+  eq(vid("Fuji Speedway", "Fuji Speedway", "Hypercar"), "a76E4Klf-f0", "Fuji Hypercar → guide HYMO");
+  eq(vid("Bahrain International Circuit", "Bahrain Paddock Circuit", "LMP3"), "C3jJKyT0KGU", "Bahrain Paddock LMP3 → son guide");
+  eq(vid("Bahrain International Circuit", "Bahrain International Circuit", "LMP3"), "EmaBhGdnccw", "Bahrain principal LMP3 inchangé");
   ok(vid("Sebring International Raceway", "Sebring International Raceway", "Hypercar") !== null, "Sebring principal → guide");
   ok(vid("Daytona International Speedway", "Daytona International Speedway Road Course", "LMP2 WEC") !== null, "Daytona Road Course = tracé principal");
   ok(/Auto-caption transcript/.test(buildVideoGuideText({ track: "Michelin Raceway Road Atlanta", carClass: "GT3" })), "transcription du guide Road Atlanta GT3 injectée");

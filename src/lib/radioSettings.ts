@@ -9,7 +9,10 @@ import type { WheelBinding } from "@/lib/api";
 import type { PressureUnit, PressureWindow } from "@/lib/engineer/pressures";
 import { sanitizeTuning, type SpotterTuning } from "@/lib/engineer/proximity";
 
-/** Familles d'annonces ajoutées (toutes actives par défaut : information pure). */
+/**
+ * Familles d'annonces ajoutées (actives par défaut : information pure), sauf
+ * celles de `EXTRAS_OFF_BY_DEFAULT` (nouveautés de veille, cf. SUIVI § 2).
+ */
 export const RADIO_EXTRAS = [
   "safetyCar",
   "penaltyDetail",
@@ -27,11 +30,25 @@ export const RADIO_EXTRAS = [
   "trafficPredict",
   "roundedNumbers",
   "paceTiers",
+  "driverSwap",
+  // Veille du 2026-12-02 : activées par défaut (décision du mainteneur, 2026-12-02).
+  "pitReadback",
+  "penaltyMenu",
+  "cautionPit",
+  "lapReports",
+  "fuelEnergy",
+  "pitEntry",
+  "hazards",
+  "limitsPace",
 ] as const;
 export type RadioExtra = (typeof RADIO_EXTRAS)[number];
 
+export const EXTRAS_OFF_BY_DEFAULT: readonly RadioExtra[] = [
+  "driverSwap",
+];
+
 export const DEFAULT_EXTRAS: Record<RadioExtra, boolean> = Object.fromEntries(
-  RADIO_EXTRAS.map((k) => [k, true]),
+  RADIO_EXTRAS.map((k) => [k, !EXTRAS_OFF_BY_DEFAULT.includes(k)]),
 ) as Record<RadioExtra, boolean>;
 
 export function parseExtras(raw: string | undefined | null): Record<RadioExtra, boolean> {
@@ -92,10 +109,14 @@ export function parsePressureWindows(raw: string | undefined | null): Record<str
 }
 
 /**
- * Préréglages de radio : un clic règle d'un coup débit, phases, budgets, spotter
- * et familles d'annonces. « Personnalisé » = réglages laissés tels quels.
+ * Profil des annonces : « Auto » (défaut) choisit à chaque séance un profil de course
+ * (`radioAuto.ts` : course courte, endurance ou en ligne) ; « Personnalisé » = les
+ * réglages du joueur, laissés tels quels. Les anciennes valeurs enregistrées
+ * (`sprint`, `endurance`, `online`, choix manuels d'avant) se lisent « Personnalisé ».
  */
-export type RadioPreset = "custom" | "sprint" | "endurance" | "online";
+export type RadioPreset = "auto" | "custom";
+/** Profil de course appliqué par « Auto ». */
+export type RaceKind = "sprint" | "endurance" | "online";
 
 export interface PresetValues {
   radioMode: "engineer" | "full";
@@ -105,7 +126,7 @@ export interface PresetValues {
   extras: Partial<Record<RadioExtra, boolean>>;
 }
 
-export const RADIO_PRESETS: Record<Exclude<RadioPreset, "custom">, PresetValues> = {
+export const RACE_PROFILES: Record<RaceKind, PresetValues> = {
   // Course courte : spotter, fin de course, peu de stratégie.
   sprint: {
     radioMode: "engineer",
@@ -132,6 +153,7 @@ export const RADIO_PRESETS: Record<Exclude<RadioPreset, "custom">, PresetValues>
   },
 };
 
+/** Valeur absente = « Auto » (défaut) ; toute autre valeur que « auto » = « Personnalisé ». */
 export function parsePreset(raw: string | undefined | null): RadioPreset {
-  return raw === "sprint" || raw === "endurance" || raw === "online" ? raw : "custom";
+  return raw == null || raw === "" || raw === "auto" ? "auto" : "custom";
 }

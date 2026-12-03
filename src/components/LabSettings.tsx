@@ -1,9 +1,12 @@
 /**
- * Config › Atelier : outils de setup et d'analyse issus de la veille, tous
- * désactivés par défaut sauf « Reconnaître le setup chargé » (objectif de base de
- * l'app). Un interrupteur par option ; le style du pilote se choisit sous son
- * interrupteur.
+ * Config › Setups (ex-« Atelier ») : options de la page Setups et du setup en piste,
+ * désactivées par défaut sauf « Noms compatibles » et « Reconnaître le setup chargé ».
+ * Les autres options de l'ancien Atelier sont exportées ici et affichées là où elles
+ * agissent (réorganisation du 2026-12-02) : Succès → Joueur & dossiers, analyse de la
+ * télémétrie → Préférences, réponses radio découpées → Audio / Voix, événements de
+ * course → Préférences › Live, overlays et stands.
  */
+import { HelpTip } from "@/components/ui/tooltip";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Activity, Award, CaseSensitive, Crosshair, Gauge, Lock, Map as MapIcon, Radio, Scissors, Share2, Sparkles, UserRound, Wand2, Wrench } from "lucide-react";
@@ -85,13 +88,15 @@ function DefaultOnRow({
     void apply(v).catch(() => setOn(!v));
   };
   return (
-    <div className="space-y-2 rounded-md border border-border p-3">
+    <div className="cfg-row space-y-2 rounded-md border border-border p-3">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 text-primary">{icon}</span>
           <div className="space-y-0.5">
-            <p className="text-sm font-medium">{title}</p>
-            <p className="text-xs text-muted-foreground">{desc}</p>
+            <p className="text-sm font-medium">
+              <HelpTip content={desc}>{title}</HelpTip>
+            </p>
+            <p className="cfg-desc text-xs text-muted-foreground">{desc}</p>
           </div>
         </div>
         <Switch checked={on} onCheckedChange={toggle} />
@@ -103,7 +108,7 @@ function DefaultOnRow({
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-micro font-bold uppercase tracking-[0.18em] text-muted-foreground">{title}</h4>
+      <h4 className="text-xs font-bold uppercase tracking-wider text-primary">{title}</h4>
       {children}
     </section>
   );
@@ -113,9 +118,7 @@ export function LabSettings() {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      {/* Le titre « Atelier » est déjà dans l'en-tête de la catégorie. */}
-      <p className="text-xs text-muted-foreground">{t("lab.settings.desc")}</p>
-
+      {/* La phrase d'explication est celle du menu Setups (`config.pageDesc_setups`). */}
       <Group title={t("lab.settings.groupSetup")}>
         <DefaultOnRow
           configKey="setup_ascii_names"
@@ -137,7 +140,6 @@ export function LabSettings() {
         <FlagRow flag={FLAG_DRIVER_STYLE} icon={<UserRound className="h-4 w-4" />} title={t("lab.settings.styleTitle")} desc={t("lab.settings.styleDesc")}>
           <StylePicker />
         </FlagRow>
-        <FlagRow flag={FLAG_ACHIEVEMENTS} icon={<Award className="h-4 w-4" />} title={t("lab.settings.achTitle")} desc={t("lab.settings.achDesc")} />
       </Group>
 
       <Group title={t("lab.settings.groupTrack")}>
@@ -152,15 +154,35 @@ export function LabSettings() {
         <FlagRow flag={FLAG_FIXED_SETUP} icon={<Lock className="h-4 w-4" />} title={t("lab.settings.fixedTitle")} desc={t("lab.settings.fixedDesc")} />
       </Group>
 
-      <Group title={t("lab.settings.groupAnalysis")}>
-        <FlagRow flag={FLAG_AIDS_ZONES} icon={<Activity className="h-4 w-4" />} title={t("lab.settings.aidsTitle")} desc={t("lab.settings.aidsDesc")} />
-        <FlagRow flag={FLAG_PLATFORM_WATCH} icon={<Gauge className="h-4 w-4" />} title={t("lab.settings.platformTitle")} desc={t("lab.settings.platformDesc")} />
-      </Group>
-
-      <Group title={t("lab.settings.groupRadio")}>
-        <FlagRow flag={FLAG_RADIO_SPLIT} icon={<Scissors className="h-4 w-4" />} title={t("lab.settings.radioSplitTitle")} desc={t("lab.settings.radioSplitDesc")} />
-        <FlagRow flag={FLAG_STREAM_EVENTS} icon={<Radio className="h-4 w-4" />} title={t("lab.settings.streamTitle")} desc={t("lab.settings.streamDesc")} />
-      </Group>
     </div>
   );
+}
+
+/** Joueur & dossiers : section « Succès » du Profil. */
+export function AchievementsSetting() {
+  const { t } = useTranslation();
+  return <FlagRow flag={FLAG_ACHIEVEMENTS} icon={<Award className="h-4 w-4" />} title={t("lab.settings.achTitle")} desc={t("lab.settings.achDesc")} />;
+}
+
+/** Préférences › Analyse : zones ABS / TC et vigie de la plateforme (vue télémétrie). */
+export function TelemetryAnalysisRows() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <FlagRow flag={FLAG_AIDS_ZONES} icon={<Activity className="h-4 w-4" />} title={t("lab.settings.aidsTitle")} desc={t("lab.settings.aidsDesc")} />
+      <FlagRow flag={FLAG_PLATFORM_WATCH} icon={<Gauge className="h-4 w-4" />} title={t("lab.settings.platformTitle")} desc={t("lab.settings.platformDesc")} />
+    </>
+  );
+}
+
+/** Audio / Voix › Parler : longues réponses du Coach IA découpées à la radio. */
+export function RadioSplitSetting() {
+  const { t } = useTranslation();
+  return <FlagRow flag={FLAG_RADIO_SPLIT} icon={<Scissors className="h-4 w-4" />} title={t("lab.settings.radioSplitTitle")} desc={t("lab.settings.radioSplitDesc")} />;
+}
+
+/** Préférences › Live, overlays et stands : événements de course pour les widgets. */
+export function StreamEventsSetting() {
+  const { t } = useTranslation();
+  return <FlagRow flag={FLAG_STREAM_EVENTS} icon={<Radio className="h-4 w-4" />} title={t("lab.settings.streamTitle")} desc={t("lab.settings.streamDesc")} />;
 }

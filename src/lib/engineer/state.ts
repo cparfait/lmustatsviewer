@@ -18,10 +18,13 @@ import { StintRegistry } from "./rivalStints";
 import { TyreWearTracker, WarmupTracker, WetnessTrend } from "./tyres";
 import type { LapPref, LapPrefs, SessionKind } from "./prefs";
 import { PenaltyTracker } from "./penalties";
+import { DriverSwapTracker } from "./driverSwap";
 import { PressureWatcher } from "./pressures";
 import { PitTrafficWatcher } from "./pitTraffic";
 import { AlarmClock } from "./alarm";
 import { QuestionBook } from "./questions";
+import { PitOrderBook } from "./pitOrder";
+import { LapReports } from "./lapReports";
 
 export interface ForecastState {
   data: WetData;
@@ -36,6 +39,10 @@ class EngineerState {
   pit = new PitWindowTracker();
   /** Questions dites au pilote, en attente d'une réponse courte (« ok », « oui », « non »). */
   questions = new QuestionBook();
+  /** Ordre du menu des stands relu, en attente du « oui » du pilote. */
+  pitOrders = new PitOrderBook();
+  /** Points réguliers demandés à la voix (« mon écart à chaque tour »). */
+  lapReports = new LapReports();
   /** Arrêts et relais de tout le plateau (registre des arrêts adverses). */
   stints = new StintRegistry();
   /** Usure des pneus du joueur par roue et par tour. */
@@ -80,6 +87,8 @@ class EngineerState {
   driver: DriverSnapshot | null = null;
   /** Pénalités (compteur + centre de messages du jeu) — réponses « ai-je une pénalité ? ». */
   penalties = new PenaltyTracker();
+  /** Relais pilote (SteamID de la voiture du joueur). */
+  driverSwap = new DriverSwapTracker();
   /** Pressions des pneus (perte de pression, fenêtre). */
   pressures = new PressureWatcher();
   /** Box partagé et trafic à la sortie des stands. */
@@ -113,6 +122,8 @@ class EngineerState {
     this.pads.reset();
     this.pit.reset();
     this.questions.reset();
+    this.pitOrders.reset();
+    this.lapReports.clear();
     this.stints.reset();
     this.tyreWear.reset();
     this.wetness.reset();
@@ -124,6 +135,7 @@ class EngineerState {
     this.pitstops = 0;
     this.policy.reset();
     this.penalties.reset();
+    this.driverSwap.reset();
     this.pressures.reset();
     this.pitTraffic.reset();
     // Les freinages appris restent : ils appartiennent au circuit, pas à la

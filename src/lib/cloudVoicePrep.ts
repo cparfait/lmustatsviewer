@@ -76,6 +76,7 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vAskLapPref",
   // Annonces de course (sans variable, information).
   "vPenaltyServed",
+  "vDriverSwapAnon",
   "vPitsClosed",
   "vPitsOpen",
   "vFoCatchUpSc",
@@ -92,6 +93,12 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vHeadlights",
   "vCrewReady",
   "vTierTop",
+  // Veille du 2026-12-02 (réglages désactivés par défaut).
+  "vPenMenuSet",
+  "vCautionBox",
+  "vCautionStay",
+  "vFuelBeforeEnergy",
+  "vTrackLimitsPace",
 ];
 
 /**
@@ -134,6 +141,8 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vBlueWarning",
   "vPenOneLap",
   "vPenEnterPits",
+  "vPitEntrySoon",
+  "vHazardAhead",
 ];
 
 /**
@@ -160,6 +169,7 @@ export const CLOUD_PREP_ANSWER_KEYS: readonly string[] = [
   "coach.voiceUnclear",
   "coach.voiceUnavailable",
   "coach.voiceNotUnderstood",
+  "coach.voiceTestNeedsAi",
   "coach.voiceHintModel",
   "coach.voiceHintKey",
   "coach.voiceUnsure",

@@ -1,16 +1,21 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Languages, Sparkles } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { ArrowLeft, ChevronDown, Languages, Sparkles } from "lucide-react";
 import {
   APP_VERSION,
   CHANGELOG,
   type ChangelogEntry,
+  type ChangelogItem,
+  type ChangelogSectionKind,
   normalizeItem,
   pickLang,
 } from "@/lib/changelog";
-import { SECTION_META, leadSep, splitLead } from "@/lib/changelogView";
+import { SECTION_META, groupByTheme, shortDetail, splitItem, type ThemeGroup } from "@/lib/changelogView";
 import { useWhatsNewStore } from "@/stores/whatsNew";
+import { useAppStore } from "@/stores/app";
+import { pendingEntries } from "@/lib/whatsNew";
 import { cn } from "@/lib/utils";
 
 const LANG_MAP: Record<string, string> = {
@@ -20,6 +25,16 @@ const LANG_MAP: Record<string, string> = {
   de: "de",
   it: "it",
 };
+
+/**
+ * Dev seulement : rejoue le premier lancement après une mise à jour. La dernière
+ * version vue recule d'une version du journal ; `WhatsNewHost` ouvre alors la vraie
+ * fenêtre (nouveautés + téléchargements à mettre à jour), qui la remet à jour en se fermant.
+ */
+function simulateUpdate() {
+  const previous = pendingEntries("0.0.0")[1]?.version ?? "0.0.0";
+  void useAppStore.getState().setLastSeenVersion(previous);
+}
 
 async function translateEntry(entry: ChangelogEntry, targetLang: string) {
   const text = entry.sections
@@ -37,11 +52,33 @@ async function translateEntry(entry: ChangelogEntry, targetLang: string) {
   }
 }
 
+/** Jusqu'à ce nombre de nouveautés, les thèmes d'une version s'affichent dépliés. */
+const THEMES_OPEN_MAX = 15;
+
+/** Jusqu'à cette longueur, une nouveauté s'affiche en entier, sans détail à déplier. */
+const ITEM_INLINE_MAX = 240;
+
+/**
+ * Journal des versions, pensé pour être parcouru : colonne large (une nouveauté par ligne), une
+ * version dépliée à la fois (la plus récente et celle installée au départ), les
+ * nouveautés rangées par thème (ingénieur, voix, coach, télémétrie…), et pour
+ * chacune un titre court ; le détail s'ouvre au clic.
+ */
 export function Changelog() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set([CHANGELOG[0]?.version, APP_VERSION].filter(Boolean) as string[]),
+  );
+  const toggle = (version: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(version)) next.delete(version);
+      else next.add(version);
+      return next;
+    });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex w-full flex-col gap-4">
       <div>
         <Link
           to="/config"
@@ -55,121 +92,255 @@ export function Changelog() {
         <p className="text-sm text-muted-foreground">
           {t("changelog.subtitle")}
         </p>
+        {import.meta.env.DEV && (
+          <button
+            type="button"
+            onClick={simulateUpdate}
+            className="mt-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-2.5 py-1 text-xs font-medium text-yellow-500 hover:bg-yellow-500/20"
+          >
+            DEV · Simuler une mise à jour de l'app
+          </button>
+        )}
       </div>
 
       {CHANGELOG.map((entry, index) => (
-        <Card key={entry.version} className="overflow-hidden">
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-border/60 bg-primary/5">
-            <span
-              className={cn(
-                "rounded-md px-2.5 py-1 text-sm font-bold",
-                entry.dev
-                  ? "bg-yellow-500/20 text-yellow-500"
-                  : "bg-primary/20 text-primary"
-              )}
-            >
-              v{entry.version}
-            </span>
-            <span className="text-sm text-muted-foreground font-mono">
-              {entry.date}
-            </span>
-            {entry.dev && (
-              <span className="text-xs text-yellow-500/80 uppercase tracking-wide">
-                {t("changelog.dev")}
-              </span>
-            )}
-            {/* Aperçu de la fenêtre « Mise à jour installée » : version installée et
-                dernière version du journal. */}
-            {(index === 0 || entry.version === APP_VERSION) && (
-              <button
-                onClick={() => useWhatsNewStore.getState().show(true, entry.version)}
-                className="ml-auto flex items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                title={t("whatsNew.previewTip")}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {t("whatsNew.preview")}
-              </button>
-            )}
-            {!entry.localized && (
-              <button
-                onClick={() => translateEntry(entry, i18n.language)}
-                className="ml-auto flex items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                title={t("changelog.translate")}
-              >
-                <Languages className="h-3.5 w-3.5" />
-                {t("changelog.translate")}
-              </button>
-            )}
-          </div>
-          <CardContent className="p-4 flex flex-col gap-4">
-            {(entry.headline || entry.intro) && (
-              <div>
-                {entry.headline && (
-                  <h2 className="text-base font-bold">{pickLang(entry.headline, i18n.language)}</h2>
-                )}
-                {entry.intro && (
-                  <p className="text-sm text-muted-foreground mt-0.5">{pickLang(entry.intro, i18n.language)}</p>
-                )}
-              </div>
-            )}
-            {entry.sections.map((section) => {
-              const meta = SECTION_META[section.kind];
-              return (
-                <div key={section.kind}>
-                  <h3
-                    className={cn(
-                      "text-sm font-bold mb-1.5 flex items-center gap-1.5",
-                      meta.color
-                    )}
-                  >
-                    <span>{meta.icon}</span>
-                    {t(`changelog.${section.kind}`)}
-                  </h3>
-                  <ul className="flex flex-col gap-1 pl-1">
-                    {section.items.map((item, i) => {
-                      const norm = normalizeItem(item);
-                      const text = pickLang(norm.text, i18n.language);
-                      if (norm.featured) {
-                        const { lead, rest } = splitLead(text);
-                        return (
-                          <li
-                            key={i}
-                            className="text-sm flex gap-2 items-start rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1.5"
-                          >
-                            <span className="text-primary select-none leading-5">
-                              ★
-                            </span>
-                            <span className="text-foreground/90">
-                              {lead && (
-                                <span className="font-bold text-primary">
-                                  {lead}
-                                  {leadSep(i18n.language)}
-                                </span>
-                              )}
-                              {lead ? rest : text}
-                            </span>
-                          </li>
-                        );
-                      }
-                      return (
-                        <li
-                          key={i}
-                          className="text-sm text-foreground/90 flex gap-2"
-                        >
-                          <span className="text-muted-foreground/50 select-none">
-                            •
-                          </span>
-                          <span>{text}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+        <VersionCard
+          key={entry.version}
+          entry={entry}
+          open={open.has(entry.version)}
+          onToggle={() => toggle(entry.version)}
+          canPreview={index === 0 || entry.version === APP_VERSION}
+        />
       ))}
     </div>
+  );
+}
+
+function VersionCard({
+  entry,
+  open,
+  onToggle,
+  canPreview,
+}: {
+  entry: ChangelogEntry;
+  open: boolean;
+  onToggle: () => void;
+  canPreview: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const groups = groupByTheme(entry);
+  const total = entry.sections.reduce((n, sct) => n + sct.items.length, 0);
+  const counts = entry.sections
+    .filter((s) => s.items.length > 0)
+    .map((s) => t(`whatsNew.rest_${s.kind}`, { count: s.items.length }));
+
+  return (
+    <Card className="overflow-hidden">
+      <div className={cn("flex items-center gap-2 px-4 py-3", open && "border-b border-border/60 bg-primary/5")}>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <span
+            className={cn(
+              "shrink-0 rounded-md px-2.5 py-1 text-sm font-bold",
+              entry.dev ? "bg-yellow-500/20 text-yellow-500" : "bg-primary/20 text-primary",
+            )}
+          >
+            v{entry.version}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">
+              {entry.headline ? pickLang(entry.headline, lang) : entry.date}
+              {entry.dev && (
+                <span className="ml-2 text-xs font-normal uppercase tracking-wide text-yellow-500/80">
+                  {t("changelog.dev")}
+                </span>
+              )}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {entry.headline && <span className="font-mono">{entry.date} · </span>}
+              {counts.join(" · ")}
+            </span>
+          </span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+        {/* Aperçu de la fenêtre « Mise à jour installée » : version installée et
+            dernière version du journal. */}
+        {canPreview && (
+          <button
+            onClick={() => useWhatsNewStore.getState().show(true, entry.version)}
+            className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+            title={t("whatsNew.previewTip")}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {t("whatsNew.preview")}
+          </button>
+        )}
+        {!entry.localized && (
+          <button
+            onClick={() => translateEntry(entry, lang)}
+            className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+            title={t("changelog.translate")}
+          >
+            <Languages className="h-3.5 w-3.5" />
+            {t("changelog.translate")}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="flex flex-col gap-2 p-4">
+          {entry.intro && (
+            <p className="mb-2 text-sm leading-relaxed text-muted-foreground">{pickLang(entry.intro, lang)}</p>
+          )}
+          {groups.map((g) => (
+            <ThemeBlock key={g.theme} group={g} lang={lang} defaultOpen={total <= THEMES_OPEN_MAX} />
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Ordre des types à l'intérieur d'un thème. */
+const KIND_ORDER: ChangelogSectionKind[] = ["added", "improved", "changed", "fixed", "removed"];
+
+/**
+ * Un thème d'une version : un gros bloc replié, avec son nombre de nouveautés. Déplié,
+ * il range ses nouveautés par type (ajouts, améliorations, corrections), mises en
+ * avant d'abord.
+ */
+function ThemeBlock({ group, lang, defaultOpen }: { group: ThemeGroup; lang: string; defaultOpen: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(defaultOpen);
+  const kinds = KIND_ORDER.filter((k) => group.items.some((x) => x.kind === k));
+  const counts = kinds.map((k) => t(`whatsNew.rest_${k}`, { count: group.items.filter((x) => x.kind === k).length }));
+
+  return (
+    <section className={cn("rounded-lg border", open ? "border-primary/40" : "border-border/60")}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold">{t(`changelog.theme_${group.theme}`)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{counts.join(" · ")}</span>
+        </span>
+        <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold tabular-nums">
+          {group.items.length}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 border-t border-border/60 px-4 py-3">
+          {kinds.map((k) => (
+            <KindList
+              key={k}
+              kind={k}
+              lang={lang}
+              items={group.items.filter((x) => x.kind === k).map((x) => x.item)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Toutes les nouveautés d'un type dans un thème. */
+function KindList({ kind, items, lang }: { kind: ChangelogSectionKind; items: ChangelogItem[]; lang: string }) {
+  const { t } = useTranslation();
+  const meta = SECTION_META[kind];
+  // Mises en avant d'abord, sans changer l'ordre du reste.
+  const sorted = [...items].sort((x, y) => Number(normalizeItem(y).featured) - Number(normalizeItem(x).featured));
+
+  return (
+    <div>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {meta.icon} {t(`changelog.${kind}`)} · {items.length}
+      </h3>
+      <ul className="flex flex-col divide-y divide-border/40">
+        {sorted.map((item, i) => (
+          <ItemRow key={i} item={item} kind={kind} lang={lang} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Une nouveauté : type, titre toujours visible, détail au clic (déplié d'office si mise en avant). */
+function ItemRow({ item, kind, lang }: { item: ChangelogItem; kind: ChangelogSectionKind; lang: string }) {
+  const { t } = useTranslation();
+  const norm = normalizeItem(item);
+  const text = pickLang(norm.text, lang);
+  const { lead, title, body } = splitItem(text);
+  const [open, setOpen] = useState(norm.featured);
+  // Détail : l'essentiel d'abord (une phrase), le reste sur demande.
+  const [full, setFull] = useState(false);
+  const { short, rest } = shortDetail(body);
+  const meta = SECTION_META[kind];
+  const head = (
+    <>
+      <span className="select-none text-xs leading-5" title={t(`changelog.${kind}`)}>
+        {norm.featured ? "★" : meta.icon}
+      </span>
+      <span className={cn("flex-1 text-sm leading-snug", norm.featured ? "text-primary" : "text-foreground")}>
+        {lead && <span className="text-muted-foreground">{lead} · </span>}
+        <span className="font-semibold">{title}</span>
+      </span>
+    </>
+  );
+
+  // Texte court (la règle depuis la 1.0.10) : tout se lit d'un coup, sans clic.
+  if (text.length <= ITEM_INLINE_MAX) {
+    const colon = lead ? text.indexOf(":") : -1;
+    const rest = colon >= 0 ? text.slice(colon + 1).trim() : text;
+    if (!body) return <li className="flex items-start gap-2 py-2">{head}</li>;
+  return (
+      <li className="flex items-start gap-2 py-2">
+        <span className="select-none text-xs leading-5" title={t(`changelog.${kind}`)}>
+          {norm.featured ? "★" : meta.icon}
+        </span>
+        <span className="flex-1 text-sm leading-snug text-foreground">
+          {lead && <span className={cn("font-semibold", norm.featured && "text-primary")}>{lead} · </span>}
+          {rest.charAt(0).toUpperCase() + rest.slice(1)}
+        </span>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-start gap-2 py-2 text-left"
+      >
+        {head}
+        <ChevronDown
+          className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open && (
+        <p className="pb-3 pl-6 pr-6 text-sm leading-relaxed text-muted-foreground">
+          {full ? body : short}
+          {rest && (
+            <button
+              type="button"
+              onClick={() => setFull((v) => !v)}
+              className="ml-1.5 text-xs font-medium text-primary hover:underline"
+            >
+              {t(full ? "changelog.readLess" : "changelog.readMore")}
+            </button>
+          )}
+        </p>
+      )}
+    </li>
   );
 }

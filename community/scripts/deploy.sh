@@ -16,6 +16,7 @@
 #      DEPLOY_TARGET=debian@lmu.cparfait.ovh
 #      DEPLOY_PORT=22222
 #      DEPLOY_DIR=docker/lmustatsviewer     (relatif au dossier personnel du VPS, sans « ~ »)
+#      DEPLOY_SSH_KEY=$HOME/.ssh/id_ed25519_openssh   (facultatif ; clé OpenSSH, pas .ppk)
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -35,6 +36,9 @@ done
 [ -f "$HERE/.deploy.env" ] && . "$HERE/.deploy.env"
 : "${DEPLOY_TARGET:?DEPLOY_TARGET à définir dans community/.deploy.env (ex. debian@lmu.cparfait.ovh)}"
 DEPLOY_PORT="${DEPLOY_PORT:-22}"
+# Clé SSH au format OpenSSH (facultatif) : ssh ne lit pas les clés PuTTY (.ppk).
+SSH_OPTS=(-p "$DEPLOY_PORT")
+[ -n "${DEPLOY_SSH_KEY:-}" ] && SSH_OPTS+=(-i "$DEPLOY_SSH_KEY")
 DEPLOY_DIR="${DEPLOY_DIR:-docker/lmustatsviewer}"
 SITE_URL="${SITE_URL:-https://lmu.cparfait.ovh}"
 
@@ -70,7 +74,7 @@ echo "  $(du -h "$TMP/release.tar.gz" | cut -f1)"
 say "Envoi et mise à jour sur $DEPLOY_TARGET"
 # Le VPS reçoit l'archive sur l'entrée standard, puis exécute le update.sh qu'elle
 # contient (toujours la version à jour du script).
-ssh -p "$DEPLOY_PORT" "$DEPLOY_TARGET" "
+ssh "${SSH_OPTS[@]}" "$DEPLOY_TARGET" "
   set -e
   f=\$(mktemp); u=\$(mktemp)
   trap 'rm -f \"\$f\" \"\$u\"' EXIT

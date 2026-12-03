@@ -24,7 +24,9 @@ import {
   type CompletedLap,
   type CornerMeasurement,
 } from "./engine";
-import { buildRefPayload, captureMetaFromLive, rebuildRefCorners } from "./capture";
+import { buildRefPayload, captureMetaFromLive, conditionsFromCapture, rebuildRefCorners } from "./capture";
+import { conditionsFromMeta, diffConditions, type ConditionsDiff } from "./conditionsDiff";
+import { createSilenceState, noteLap, noteVerdict, type SilenceReason, type SilenceState } from "./silence";
 import { CONFIG_FLAG_EVENT, FLAG_FINE_CORNERS, cachedConfigFlag, readConfigFlag } from "@/lib/configFlag";
 import {
   createDiagState,
@@ -427,6 +429,12 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       rebuildUidToMacroN();
       loadRefFor(ev.track, ev.carModel);
     } else if (ev.type === "lap-completed") {
+      // Silence motivé : jugé avant la capture (la réf de CE tour n'existait pas
+      // encore quand les virages ont été mesurés).
+      if (silenceActive) {
+        const why = noteLap(silence, state.ref != null, ev.lap.eligibility);
+        if (why) for (const l of silenceListeners) l(why);
+      }
       maybeCaptureRef(ev.lap);
       calibrateFromLap(ev.lap);
       refreshPredictiveTargets(ev.lap);
@@ -485,6 +493,7 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
   });
   // Le passage courant nourrit l'habitude pour les virages suivants (§3.3).
   updateShortRef(shortRef, measurement);
+  noteVerdict(silence, result.kind, result.kind === "muted" ? result.reason : undefined);
   // « Pourquoi ? » (§12) : mémorise les derniers diagnostics chiffrés pour les
   // injecter au contexte live si le pilote demande une explication vocale (Alt+C).
   if (result.kind === "diagnostic") {
@@ -864,6 +873,9 @@ function maybeResetSession(frame: CoachFrame): void {
   recentDiags = [];
   lastDiagByUid = new Map();
   sideQueue = []; // conseils de la session précédente : caducs
+  conditionsNotedRef = null; // conditions de la nouvelle séance : à redire
+  conditionsNotedTier = 0;
+  silence = createSilenceState();
   lastInPits = frame.inPits;
   sessionBestSaved = Infinity; // la meilleure réf de session se rejoue à neuf
   recallDone = false; // le rappel inter-sessions se redonne une fois
@@ -881,8 +893,10 @@ function onLive(data: LiveData): void {
   // Nouvelle session sur le même combo (essais → qualif → course, ou
   // redémarrage) : à traiter AVANT le pas moteur, qui va écraser `state.lapNum`.
   maybeResetSession(frame);
+  state.strictLimits = strictLimitsActive;
   const { events } = stepCoach(state, frame);
   if (events.length) dispatch(events, frame);
+  if (conditionsActive && events.some((e) => e.type === "lap-completed")) noteConditions(data, frame);
 
   // Débrief de relais (§11, P4.1) : sur le **front** d'entrée aux stands, si assez
   // de passages ont été accumulés, résume + persiste + délivre le rapport « 1+1+1 ».
@@ -957,6 +971,7 @@ export async function startCoachService(): Promise<void> {
   state = createCoachState();
   diag = createDiagState();
   voice = createCoachVoiceState();
+  silence = createSilenceState();
   shortRef = createShortRefState();
   predict = createPredictiveState();
   drill = createDrillState();
@@ -1197,6 +1212,66 @@ export function setRiskMode(active: boolean): void {
  */
 export function setCoachRigor(active: boolean): void {
   rigorActive = active;
+}
+
+/**
+ * Conditions de la réf vs maintenant (`conditionsDiff.ts`) : dites une fois par
+ * réf, au premier tour bouclé, si un écart atteint le palier 2 ; redites seulement
+ * si l'écart grandit (pluie qui arrive…). Désactivé par défaut (veille).
+ */
+let conditionsActive = false;
+let conditionsNotedRef: number | null = null;
+let conditionsNotedTier = 0;
+type ConditionsListener = (d: ConditionsDiff) => void;
+const conditionsListeners = new Set<ConditionsListener>();
+export function setCoachConditionsNote(active: boolean): void {
+  conditionsActive = active;
+}
+export function onCoachConditions(listener: ConditionsListener): () => void {
+  conditionsListeners.add(listener);
+  return () => conditionsListeners.delete(listener);
+}
+function noteConditions(data: LiveData, frame: CoachFrame): void {
+  const ref = state.ref;
+  if (!ref) return;
+  const diff = diffConditions(conditionsFromMeta(ref.meta_json), conditionsFromCapture(captureMetaFromLive(data, frame)));
+  if (diff.maxTier < 2) return;
+  if (conditionsNotedRef === ref.id && diff.maxTier <= conditionsNotedTier) return;
+  conditionsNotedRef = ref.id;
+  conditionsNotedTier = diff.maxTier;
+  for (const l of conditionsListeners) l(diff);
+}
+
+/**
+ * Conditions de la réf dense chargée vs maintenant (contexte du coach IA).
+ * `null` sans réf ni données live.
+ */
+export function coachConditionsNow(): ConditionsDiff | null {
+  const ref = state.ref;
+  if (!ref || !lastData) return null;
+  const frame = frameFromLive(lastData);
+  if (!frame) return null;
+  return diffConditions(conditionsFromMeta(ref.meta_json), conditionsFromCapture(captureMetaFromLive(lastData, frame)));
+}
+
+/** Silence motivé (`silence.ts`) : désactivé par défaut (veille). */
+let silenceActive = false;
+let silence: SilenceState = createSilenceState();
+type SilenceListener = (why: SilenceReason) => void;
+const silenceListeners = new Set<SilenceListener>();
+export function setCoachSilenceNote(active: boolean): void {
+  silenceActive = active;
+  if (!active) silence = createSilenceState();
+}
+export function onCoachSilence(listener: SilenceListener): () => void {
+  silenceListeners.add(listener);
+  return () => silenceListeners.delete(listener);
+}
+
+/** Tours « suspects » (coupures de piste comptées pendant le tour) écartés des références. */
+let strictLimitsActive = false;
+export function setCoachStrictLimits(active: boolean): void {
+  strictLimitsActive = active;
 }
 
 /** Niveau de présence du coach en roulant (`presence.ts`). */

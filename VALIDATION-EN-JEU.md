@@ -12,6 +12,14 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 0000. Annonces en mode Auto (2026-12-03)
+
+- [ ] Partie **hors ligne** : `session.game_mode` vaut 0 (sinon le profil « en ligne » serait pris à tort). Partie **en ligne** (client) : 2.
+- [ ] Course hors ligne de plus d'une heure : pas de compte à rebours de fin, annonces de trafic aux stands présentes.
+- [ ] Course hors ligne courte (≤ 1 h) : fin de course annoncée, pas de trafic aux stands.
+
+---
+
 ## 000. Correctifs de l'audit de la 1.0.10 (2026-11-05)
 
 Vérifiés par les tests et à la lecture du code, rien n'a roulé. À faire en premier.
@@ -45,6 +53,71 @@ Vérifiés par les tests et à la lecture du code, rien n'a roulé. À faire en 
 - [ ] Barre d'icônes des fournisseurs avec beaucoup de fournisseurs : retour à la ligne correct, en clair et en sombre.
 - [ ] Visite guidée : l'étape Coach ouvre sa catégorie. Onglet Coach : pas de gel avec un long historique.
 - [ ] Démarrage : durée acceptable avec le `quick_check`, surtout sur disque lent.
+
+---
+
+## 000. Idées de veille du 2026-12-02 (toutes désactivées par défaut)
+
+Vérifié par les tests, jamais en jeu ni à l'écran. Activer chaque option avant le test
+(Config › Voix › Annonces pour l'ingénieur ; Préférences › Analyse : nouveautés pour la télémétrie).
+
+**Stands**
+- [ ] Relecture d'un ordre : « mets 40 litres » → l'ingénieur relit, rien n'est écrit ;
+      « oui » → menu modifié ; « non » → annulé ; sans réponse 30 s ou au tour suivant → périmé.
+- [ ] Pénalité dans le menu : prendre un drive-through → l'élément du menu est coché et
+      l'annonce tombe une fois. Noter le nom exact de l'élément dans le menu LMU.
+- [ ] Neutralisation : sous voiture de sécurité, stands ouverts → « rentre » ou « reste » une
+      fois ; rien tant que les stands sont fermés. Noter les valeurs de `yellow_flag_state`.
+- [ ] Entrée des stands : après 3 entrées sur un circuit, rappel dans le tour de rentrée
+      avant la ligne ; rien sur un circuit neuf.
+
+**Course**
+- [ ] Essence avant l'énergie : voiture à énergie virtuelle, essence courte → annonce après
+      2 tours, une seule fois par relais.
+- [ ] Voiture arrêtée devant : une IA immobile en piste → annonce avant d'arriver dessus,
+      pas d'annonce pour une voiture aux stands ni derrière soi.
+- [ ] Limites de piste : compteur qui avance plus vite que la course → une alerte.
+- [ ] Points réguliers : « l'essence tous les 3 tours » → point tous les 3 tours ; « arrête
+      les points » → plus rien.
+
+**Voix préparée**
+- [ ] « Préparer la voix » relancé une fois : seules les nouvelles phrases sont générées,
+      et les 7 nouvelles annonces sortent avec la voix préparée.
+
+**Télémétrie**
+- [ ] Bulle par virage : tour + référence, clic sur un virage → carte « Ton ingénieur »,
+      chiffres cohérents avec les courbes ; virage gagné → pas de conseil.
+- [ ] Voies châssis et pneus : deux graphes en bas, valeurs de hauteur plausibles en mm,
+      référence en pointillés ; vieux fichier sans `RideHeights` → seul le graphe pneus.
+
+---
+## 000. Idées de veille du 2026-11-24 (toutes désactivées par défaut)
+
+Vérifié par les tests (TS et Rust), jamais en jeu. Activer chaque option avant le test.
+
+**Lecture du jeu**
+- [ ] Pénalités en attente (Voix › Annonces › Pénalités détaillées › flux du jeu) : en
+      séance, prendre un drive-through → l'ingénieur nomme le bon type même sans message
+      du jeu. Vérifier qu'aucun plantage de LMU n'arrive au chargement (le websocket
+      `6398` n'est ouvert qu'après `sessionInfo`). Noter le sens réel de `TIME`.
+- [ ] Relais pilote (Annonces › Relais pilote) : en endurance à deux, au changement de
+      pilote, l'annonce tombe une fois ; `steam_id` non vide dans une capture Live.
+
+**Coach**
+- [ ] Conditions de la référence (Config › Coach) : rouler avec 30 L de plus que la
+      référence → phrase « conditions plus dures… » au 1ᵉʳ tour bouclé, une seule fois.
+- [ ] Silences du coach : rester derrière une voiture 2 tours → « pas encore de
+      référence : trafic » ; rien de plus ensuite.
+- [ ] Tours suspects : avec l'option, un tour avec limites de piste ne remplace pas la réf.
+- [ ] Bips de freinage : réf présente → 3 bips puis un aigu au freinage, pas de bips aux
+      stands ; bip d'angle mort quand une voiture arrive à côté.
+
+**Écrans**
+- [ ] Overlay Météo : option « Prévision » → 4 points à venir, rien si la prévision ne
+      colle pas à l'air mesuré.
+- [ ] Assistant setup : gravité « forte » écrit 2 crans ; verdict « Réglé, mais un autre
+      problème » affiche le conseil.
+- [ ] Stratégie : tour de formation « Compté » ajoute un tour au 1ᵉʳ relais.
 
 ---
 

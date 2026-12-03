@@ -3,11 +3,14 @@
  * compatibles OpenAI (`/chat/completions` + `/models`).
  *
  * Sélection faite d'après la liste publique « awesome-free-llm-apis »
- * (github.com/mnfst/awesome-free-llm-apis, état d'octobre 2026). Écartés :
+ * (github.com/mnfst/awesome-free-llm-apis, revue le 2026-12-03). Écartés :
  * Cloudflare Workers AI (l'URL contient l'identifiant de compte → à ajouter en
  * fournisseur personnalisé), ModelScope et SiliconFlow (vérification d'identité
  * réservée aux pièces chinoises), Aion Labs (20 000 tokens/jour, spécialisé jeu
- * de rôle : une seule analyse post-course les épuise).
+ * de rôle : une seule analyse post-course les épuise), AxForge (carte bancaire
+ * demandée), Gonka Broker (SMS), Runcrate (compte GitHub). Ollama Cloud a été
+ * retiré de la liste le 2026-10-29 (plus d'offre gratuite) : il reste proposé,
+ * avec les fournisseurs classiques (`index.ts`).
  *
  * Trois services répondent **sans compte ni clé** (vérifié par un appel réel
  * le 2026-10-21) : OVHcloud AI Endpoints, Kilo Gateway et LLM7. Une clé y reste
@@ -42,9 +45,8 @@ export const nvidiaProvider = makeOpenAICompatProvider({
   freeTier: { limits: "40 req/min par modèle", mayLog: true },
   keyUrl: "https://build.nvidia.com/settings/api-keys",
   fallbackModels: [
-    { id: "nvidia/nemotron-3-super-120b-a12b", label: "Nemotron 3 Super 120B" },
-    { id: "google/gemma-4-31b-it", label: "Gemma 4 31B" },
-    { id: "openai/gpt-oss-20b", label: "gpt-oss-20b" },
+    { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra 550B" },
+    { id: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Nemotron 3.5 Lightning 30B" },
   ],
   docsUrl: "https://build.nvidia.com/models",
 });
@@ -104,13 +106,15 @@ export const cohereProvider = makeOpenAICompatProvider({
   docsUrl: "https://docs.cohere.com/docs/models",
 });
 
-/** Grands modèles ouverts hébergés par Ollama (distinct d'Ollama en local). */
+/**
+ * Grands modèles ouverts hébergés par Ollama (distinct d'Ollama en local).
+ * Plus d'offre gratuite depuis fin octobre 2026 : classé avec les classiques.
+ */
 export const ollamaCloudProvider = makeOpenAICompatProvider({
   id: "ollama-cloud",
   name: "Ollama Cloud",
   chatEndpoint: "https://ollama.com/v1/chat/completions",
   modelsEndpoint: "https://ollama.com/v1/models",
-  freeTier: { limits: "quotas par session (5 h) et par semaine" },
   keyUrl: "https://ollama.com/settings/keys",
   fallbackModels: [
     { id: "gpt-oss:120b", label: "gpt-oss 120B" },
@@ -136,12 +140,13 @@ export const ovhcloudProvider = makeOpenAICompatProvider({
     noKey: true,
     eu: true,
     keyBills: true,
-    fallbackModel: "Mistral-Small-3.2-24B-Instruct-2506",
+    // Mistral Small 3.2 (ancien repli) est annoncé en fin de vie par OVHcloud.
+    fallbackModel: "Meta-Llama-3_3-70B-Instruct",
   },
   fallbackModels: [
-    { id: "Mistral-Small-3.2-24B-Instruct-2506", label: "Mistral Small 3.2 24B" },
-    { id: "gpt-oss-120b", label: "gpt-oss-120b" },
     { id: "Meta-Llama-3_3-70B-Instruct", label: "Llama 3.3 70B" },
+    { id: "gpt-oss-120b", label: "gpt-oss-120b" },
+    { id: "Qwen3.8-27B", label: "Qwen 3.8 27B" },
     { id: "Qwen3.5-397B-A17B", label: "Qwen 3.5 397B" },
   ],
   docsUrl: "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
@@ -172,7 +177,7 @@ export const kiloProvider = makeOpenAICompatProvider({
   modelFilter: (id) => id.endsWith(":free") || id.endsWith("/free"),
   fallbackModels: [
     { id: "kilo-auto/free", label: "kilo-auto/free (routeur gratuit)" },
-    { id: "nvidia/nemotron-3-super-120b-a12b:free", label: "Nemotron 3 Super 120B" },
+    { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra 550B" },
   ],
   docsUrl: "https://kilo.ai/docs/gateway/models-and-providers",
 });
@@ -199,7 +204,7 @@ export const llm7Provider = makeOpenAICompatProvider({
   fallbackModels: [
     { id: "gpt-oss:20b", label: "gpt-oss 20B" },
     { id: "mistral-Nemo-Instruct-2407", label: "Mistral Nemo" },
-    { id: "DeepSeek-V4-Flash-0731", label: "DeepSeek V4 Flash" },
+    { id: "codestral-latest", label: "Codestral" },
   ],
   docsUrl: "https://docs.llm7.io/guides/models-api",
 });
@@ -217,7 +222,6 @@ export const FREE_PROVIDERS = [
   llm7Provider,
   groqProvider,
   nvidiaProvider,
-  ollamaCloudProvider,
   huggingfaceProvider,
   cohereProvider,
 ];
@@ -234,14 +238,13 @@ export function isFreeListProvider(id: string): boolean {
  */
 export const DUAL_SECTION_IDS = ["zai"];
 
-/** Menu d'ajout de la section gratuite : la liste gratuite + Z.ai (après Ollama Cloud). */
+/** Menu d'ajout de la section gratuite : la liste gratuite + Z.ai (après NVIDIA NIM). */
 export const FREE_SECTION_PROVIDERS = [
   ovhcloudProvider,
   kiloProvider,
   llm7Provider,
   groqProvider,
   nvidiaProvider,
-  ollamaCloudProvider,
   zaiProvider,
   huggingfaceProvider,
   cohereProvider,

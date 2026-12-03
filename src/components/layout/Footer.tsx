@@ -12,8 +12,9 @@ export function Footer() {
   // Easter egg : un clic sur le pilote rejoue l'animation complète.
   const [easterEgg, setEasterEgg] = useState(false);
   return (
-    <footer className="mt-12 border-t border-border/60 bg-background/60">
-      <div className="mx-auto max-w-[1800px] px-4 py-6 flex items-center justify-between flex-wrap gap-4">
+    // Collé au bas de la fenêtre : toujours visible, quelle que soit la longueur de la page.
+    <footer className="sticky bottom-0 z-40 mt-12 border-t border-border/60 bg-background/95 backdrop-blur">
+      <div className="mx-auto max-w-[1800px] px-4 py-2 flex items-center justify-between flex-wrap gap-x-4 gap-y-1">
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="font-mono">LMU Stats Viewer · v{APP_VERSION}</span>
           <span className="text-muted-foreground/40">·</span>

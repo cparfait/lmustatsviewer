@@ -70,6 +70,10 @@ export const ollamaProvider: AIProvider = {
     model,
     messages, // Ollama accepte le rôle "system" tel quel.
     stream,
+    // Réponse courte (radio, ≤ 300 jetons) : pas de « réflexion ». Vérifié en local
+    // (2026-12-03) : un modèle qui réfléchit épuisait tout le budget (1 184 jetons,
+    // 67 s) et renvoyait une réponse vide ; gemma4 / qwen3.5 répondent alors direct.
+    ...(maxTokens <= 300 ? { think: false } : {}),
     options: { num_predict: maxTokens + 1024, num_ctx: OLLAMA_NUM_CTX },
   }),
 

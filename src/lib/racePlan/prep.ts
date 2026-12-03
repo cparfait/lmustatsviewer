@@ -35,6 +35,53 @@ export interface PrepState {
   longRun: number;
   warmup: number;
   wet: number;
+  /** Valeurs mesurées en essais (absentes tant que rien n'est mesuré). */
+  m?: PrepMeasures;
+}
+
+/** Ce que les essais ont mesuré, réutilisé par la feuille de relais. */
+export interface PrepMeasures {
+  /** Moyenne des tours propres (s). */
+  lapS?: number;
+  /** Nombre de tours dans la moyenne (plafonné : la moyenne suit l'évolution). */
+  lapN?: number;
+  /** Meilleur tour (s). */
+  bestS?: number;
+  /** Conso de carburant (L/tour). */
+  fuelPerLap?: number;
+  /** Capacité du réservoir (L). */
+  fuelCap?: number;
+  /** Conso d'énergie virtuelle (fraction/tour). */
+  energyPerLap?: number;
+  /** Usure du pneu le plus sollicité (% de gomme / tour). */
+  wearPerLap?: number;
+  /** Perte d'un arrêt complet (s). */
+  pitLossS?: number;
+}
+
+/** Tours au plus dans la moyenne de rythme. */
+export const LAP_AVG_MAX = 20;
+
+/**
+ * Fusionne une mesure dans les valeurs gardées : moyenne glissante du rythme,
+ * meilleur tour au minimum, dernière valeur pour le reste. Renvoie l'objet
+ * d'origine si rien ne change (pas d'écriture inutile).
+ */
+export function mergeMeasures(prev: PrepMeasures | undefined, x: PrepMeasures): PrepMeasures {
+  const out: PrepMeasures = { ...prev };
+  const pos = (v: number | undefined): v is number => v != null && isFinite(v) && v > 0;
+  if (pos(x.lapS)) {
+    const n = Math.min(out.lapN ?? 0, LAP_AVG_MAX - 1);
+    out.lapS = pos(out.lapS) ? (out.lapS * n + x.lapS) / (n + 1) : x.lapS;
+    out.lapN = n + 1;
+  }
+  if (pos(x.bestS)) out.bestS = pos(out.bestS) ? Math.min(out.bestS, x.bestS) : x.bestS;
+  for (const k of ["fuelPerLap", "fuelCap", "energyPerLap", "wearPerLap", "pitLossS"] as const) {
+    if (pos(x[k])) out[k] = x[k];
+  }
+  const keys = new Set([...Object.keys(prev ?? {}), ...Object.keys(out)]) as Set<keyof PrepMeasures>;
+  for (const k of keys) if ((prev ?? {})[k] !== out[k]) return out;
+  return prev ?? out;
 }
 
 export const emptyPrep = (): PrepState => ({ pace: 0, fuel: 0, wear: 0, fullTank: 0, pitLoss: 0, longRun: 0, warmup: 0, wet: 0 });
@@ -67,8 +114,11 @@ export class PrepTracker {
   private fullTankStint = false;
   private fullTankLaps = 0;
   private wasInPits = true;
+  /** Le tour bouclé lors du dernier `push` était propre (null : aucun tour bouclé). */
+  lastClean: boolean | null = null;
 
   reset(): void {
+    this.lastClean = null;
     this.laps = -1;
     this.stops = -1;
     this.stintLap = 0;
@@ -83,9 +133,10 @@ export class PrepTracker {
     const me = d.standings.find((s) => s.is_player);
     const p = d.player;
     const tel = d.telemetry;
+    this.lastClean = null;
     if (!me || !p) return null;
     let next: PrepState | null = null;
-    const bump = (k: keyof PrepState, v: number) => {
+    const bump = (k: PrepTask, v: number) => {
       const cur = (next ?? state)[k];
       if (v > cur) next = { ...(next ?? state), [k]: v };
     };
@@ -111,6 +162,7 @@ export class PrepTracker {
       const lap = p.last_lap_time;
       const clean = this.stintLap >= 1 && lap > 0 && p.best_lap_time > 0 && lap <= p.best_lap_time * CLEAN_FACTOR;
       this.stintLap++;
+      this.lastClean = clean;
       if (clean) {
         bump("pace", state.pace + 1);
         if (tel && tel.fuel_consumption > 0) bump("fuel", state.fuel + 1);

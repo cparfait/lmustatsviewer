@@ -1,5 +1,5 @@
 /**
- * Bouton « Jouer » de l'en-tête (icône volant) : lance Le Mans Ultimate (par Steam, sinon l'exe du
+ * Bouton « Lancer LMU » de l'en-tête (petite pastille discrète, texte court) : lance Le Mans Ultimate (par Steam, sinon l'exe du
  * dossier détecté). Pastille verte quand le jeu tourne déjà ; rien à faire alors.
  * Backend : `launch_lmu` / `lmu_is_running` (`src-tauri/src/commands/tools.rs`).
  */
@@ -7,22 +7,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Loader2, Play } from "lucide-react";
 import { isTauri } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
 import { toast, toastError } from "@/stores/dialogs";
-
-/** Volant (même tracé que les icônes de l'app : 24 px, trait 2). */
-function SteeringWheel({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M2.5 10.5 9.6 11.2M14.4 11.2l7.1-.7M12 14.5V22" />
-    </svg>
-  );
-}
+import { cn } from "@/lib/utils";
 
 export function PlayLmuButton() {
   const { t } = useTranslation();
@@ -58,22 +47,28 @@ export function PlayLmuButton() {
 
   const label = running ? t("header.lmuRunning") : t("header.playLmu");
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <button
+      type="button"
       onClick={() => void launch()}
       disabled={busy}
       aria-label={label}
       title={label}
       data-tour="play"
-      className="relative"
+      className={cn(
+        "mr-1 inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium leading-none transition-colors disabled:opacity-70",
+        running
+          ? "cursor-default border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
+      )}
     >
       {busy ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : running ? (
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
       ) : (
-        <SteeringWheel className={running ? "h-4 w-4 text-emerald-500" : "h-4 w-4 text-primary"} />
+        <Play className="h-3 w-3 fill-current" />
       )}
-      {running && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />}
-    </Button>
+      {running ? t("header.lmuRunningShort") : t("header.playLmuShort")}
+    </button>
   );
 }

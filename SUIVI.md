@@ -41,7 +41,7 @@ Construire la **V3** de LMU Stats Viewer :
 | **NON retenu de V2** | Multi-profils — V3 reste **mono-profil** comme la V1 (un seul nom de joueur). |
 | **Garage / car_config** | **Exception à la règle V1** : la gestion des configs/garage est reprise de la **V2** (plus poussée — parser/writer `.svm`, scan dossier Settings, CRUD, comparaison diff A/B). |
 | **Langues** | FR / EN / ES / DE / **IT** (i18n complet). Italien ajouté le 2026-10-05 (app, voix, commandes vocales, coach IA, site communautaire, vitrine). Toute nouvelle chaîne/annonce/entrée de changelog = **5 langues**. |
-| **Thèmes** | Dark + Light, toggle header. Palette « Le Mans dark » (#0A0E1A + #FFB400). **Défaut = Light** depuis la préparation « public large » (clé `lmu-theme-v2`, cf. `stores/theme.ts`) ; l'ancien défaut Dark est conservé comme thème au choix. *(Màj 2026-07-06 — supersède « dark par défaut ».)* |
+| **Thèmes** | Dark + Light, toggle header. Palette « Le Mans dark » (#0A0E1A + #FFB400). **Défaut = Light** depuis la préparation « public large » (clé `lmu-theme-v2`, cf. `stores/theme.ts`) ; l'ancien défaut Dark est conservé comme thème au choix. *(Màj 2026-07-06 — supersède « dark par défaut ».)* **Révisé le 2026-11-23 (mainteneur) : défaut = Dark** pour les nouvelles installations (`index.html` démarre déjà en `class="dark"` : les premières fenêtres et l'assistant étaient sombres puis basculaient en clair). Les installations existantes gardent leur thème (valeur déjà enregistrée). |
 | **Distribution** | `.exe` Windows, installeur Tauri (NSIS), auto-update GitHub. |
 | **Langue de travail** | Réponses + docs en FR ; code/variables/fichiers en anglais. |
 | **Cadence** | Développement autonome jusqu'à blocage ou point de décision. |
@@ -49,6 +49,9 @@ Construire la **V3** de LMU Stats Viewer :
 | **Overlays en VR** | 🧪 **Décidé (2026-09-23), en attente de validation anti-triche** — la VR passe par **OpenKneeboard** (signé, OpenXR + SteamVR) via ses **Web Dashboards** : l'app sert chaque widget sur une URL locale (fond transparent, données live par WebSocket). **Pas de couche OpenXR maison** tant qu'on n'a pas de certificat de signature de code : une DLL non signée chargée dans LMU se heurterait à Easy Anti-Cheat (actif depuis LMU 1.2). Cibles de test : Pimax (Pimax Play OpenXR) + Quest 3 (Virtual Desktop / VDXR). Rouvre partiellement la Phase 9. **Étape 1 livrée (2026-10-17, branche `feat/veille-pistes`)** : widgets servis par adresse locale + WebSocket (`widget_server.rs`, section « Widgets par adresse » de `/overlays`), aussi pour OBS et un 2ᵉ écran. |
 | **Nouveautés issues de la veille** | **Décidé (2026-10-17)** — tout ce qui vient de la veille RaceLab / pitlane / MySIMRace est **désactivé par défaut** et s'active dans la Configuration ; l'existant ne change pas (paliers ohne_speed par défaut, aucune lecture/écriture supplémentaire de l'API du jeu). VR : OpenKneeboard seul (pas de couche OpenXR maison). Développé sur la branche `feat/veille-pistes`, **fusionné dans `main` le 2026-10-18** (via `feat/radio-parity`). |
 | **Annonces de course (passe 2026-10-18)** | **Décidé (mainteneur, 2026-10-18)** — issues de l'analyse REA d'un ingénieur radio du marché (rapport hors dépôt, `C:\tmp\rea-crewchief\`). **Informations activées par défaut** (pénalités détaillées, limites de piste, avertissements du jeu, voiture de sécurité, pressions, stands, fin de course, pneus, choc, noms de virages et de rivaux, notes vocales), chacune désactivable (Configuration › Audio / Voix › Annonces). **Actions désactivées par défaut** : son du jeu baissé, écritures dans le jeu (menu des stands à la voix), mode cohabitation. Supersède, pour cette passe seulement, « Nouveautés issues de la veille : désactivé par défaut ». Lecture **seule** de deux nouvelles sources : zone « Rules » du plugin et dernier message du centre de messages (`Extended`). Aucune ligne de code tiers reprise : les comportements ont été réimplémentés ; les dispositions mémoire viennent du format public du plugin rF2. Développé sur `feat/radio-parity`, **fusionné dans `main` le 2026-10-18** (demande du mainteneur) avant la validation en jeu : `VALIDATION-EN-JEU.md` § 00 reste à dérouler. |
+| **Ingénieur : 8 réglages de la veille du 2026-12-02** | **Décidé (mainteneur, 2026-12-02 : « il faut les activer »)** — `pitReadback`, `penaltyMenu`, `cautionPit`, `lapReports`, `fuelEnergy`, `pitEntry`, `hazards`, `limitsPace` sont **activés par défaut** (exception à « Nouveautés issues de la veille : désactivé par défaut ») ; chacun se coupe dans Config › Voix › Annonces. `penaltyMenu` et `pitReadback` restent sans effet tant que les écritures dans le jeu (désactivées par défaut) ne sont pas autorisées. |
+| **Analyse : 9 fonctions de la veille du 2026-10-21, toujours actives** | **Décidé (mainteneur, 2026-12-02 : « mettre tout ça actif et ne pas permettre de désactiver »)** — `an_telemetry_link`, `an_official_laps`, `an_evidence_cards`, `an_consistency_dots`, `an_best_session`, `an_peak_pedals`, `an_telemetry_diag`, `an_corner_bubble`, `an_chassis_lanes` n'ont plus d'interrupteur (exception à « Nouveautés issues de la veille : désactivé par défaut ») : `ALWAYS_ON` dans `configFlag.ts`, la valeur enregistrée n'est plus lue. Le bloc « Analyse : nouveautés » de la Config disparaît ; restent les cibles des objectifs de la semaine (0 = objectif masqué). **Exceptions : `an_weekly_goals`** (objectifs de la semaine) reste désactivable, actif par défaut ; **`an_fine_corners`** (détection fine des virages) garde son interrupteur, éteint par défaut, en mode expert — elle change les virages du coach en direct et n'a jamais été validée en piste (les 10 autres : tests automatiques, plusieurs jamais vues à l'écran, à contrôler avant de publier la 1.0.10). |
+| **Config : vue d'ensemble + 9 menus (Crédits à part, Coach IA, Outils fusionné dans Maintenance), tout visible (plus de « Plus de réglages » depuis le 2026-12-03 soir, demande de Cris)** | **Décidé (mainteneur, 2026-12-03 : « s'il faut changer tout pour une meilleure lisibilité, propose » → « tout »)** — remplace « mode simple / mode expert » du 2026-12-02. La Config s'ouvre sur une **vue d'ensemble** (cartes : joueur et jeu, voix, annonces, conseils, Coach IA, version ; un clic ouvre le bon endroit) avec une **recherche** de réglages en haut du menu (`ConfigSearch`, index généré par `scripts/gen-config-search.py`). **8 menus** au lieu de 10 : Le jeu et moi, Ingénieur radio, Coach, Affichage, Régie tablette (menu à part, demande de Cris le même jour), Partager, Outils & diagnostic (menu à part, demande de Cris le même jour), Avancé (`lib/configNav.ts`) ; les anciens liens `?cat=voice|ai|lab|community|regie|tools|maintenance|credits…` restent valables et descendent à la section. Même gabarit partout : intertitres de section (`PageSection`), **ni sous-onglets ni sections repliables**. L'interrupteur global « Mode expert » disparaît : un bouton **« Plus de réglages »** en bas des pages Ingénieur radio et Avancé (retiré de Coach le 2026-12-03 : la page ne garde que le Coach IA, tout affiché), retenu par page sur ce PC (`lmu-config-more`) ; l'ancien `expert_mode` à vrai ouvre tout au premier lancement. Aucun réglage enregistré n'est modifié. |
 | **Setup chargé reconnu en piste** | **Décidé (mainteneur, 2026-10-22 : « je veux absolument ça, c'était mon objectif de base »)** — l'app lit `activeSetup` / `unsavedChanges` dans `garage/summary` (lecture seule, en piste seulement, même régime que `getPlayerGarageData`) et note chaque tour bouclé avec le setup chargé (`setup_laps`). **Activé par défaut** (exception à « Nouveautés issues de la veille : désactivé par défaut ») ; Config › Atelier › « Reconnaître le setup chargé » le coupe (ancien comportement : lien manuel seul). Quand il est actif, la lecture live tourne en arrière-plan (consommateur Rust `setup-watch`) même page Live fermée. Sessions reconnues par **empreinte des chronos** (2 ms, numéro ±1), jamais « au plus proche » ; le lien de référence `linked_session_id` n'est rempli **que s'il est vide**. |
 | **Veille concurrents** | **Décidé (2026-09-25)** — on s'inspire des idées et des réglages d'outils concurrents, mais **aucun nom de concurrent dans le code** (identifiants, commentaires, textes UI, changelog) et aucune ligne de leur code reprise. **Précisé (2026-11-05)** : les noms restent permis pour les programmes tiers que l'app lance ou détecte (Outils & diagnostic : SimHub, Crew Chief, OpenKneeboard), car le pilote doit les reconnaître ; jamais pour dire d'où vient une idée. Les analyses restent dans `SUIVI.md` (doc de veille). |
 | **Débit des annonces live** | **Décidé (2026-09-25)** — deux modes, **mêmes annonces** : `Ingénieur` (défaut : arbitre radio, point de tour fusionné, anti-radotage, ton « pousse/gère ») et `Complet` (comportement historique exact). Règle : une amélioration du coach ne supprime jamais une annonce existante ; elle la filtre dans le mode Ingénieur et la laisse intacte en Complet. |
@@ -955,26 +958,227 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
-### 2026-12-02 — Site communautaire : référencement (« lmu leaderboards »)
+### 2026-12-04 — Sortie de la 1.0.10
 
-**Demande** (suggestion d'un utilisateur) : être trouvé sur « lmu leaderboards » / « lmu stats », pas seulement « lmu stats viewer ».
-- ✅ Titres et descriptions orientés recherche, traduits (FR/EN/ES/DE/IT) dans le dictionnaire de `site/assets/site.js`
-  (`meta.lbTitle/lbDesc/comboTitle/comboDesc/pilotTitle/pilotDesc`), seule source des textes. `classements.html`,
-  `combo.html`, `pilote.html` : `lang="en"` et textes anglais par défaut (langue par défaut de `boot.js`), `og:*`, `twitter:card`.
-  `chrome()` gère `data-i18n-attr` ; `setPageMeta()` précise titre/description sur combo (circuit, classe) et pilote (nom).
-- ✅ `api/src/seo.ts` (ce qui découle de l'adresse seulement) : `<link rel="canonical">`, `og:url`, `hreflang` (5 langues +
-  `x-default`, via `?lang=`) injectés dans les pages indexables ; canonique d'un combo = circuit, tracé, classe (filtres exclus).
-  `GET /robots.txt` et `GET /sitemap.xml` (un classement par circuit × tracé × classe, variantes de langue).
-- ✅ Version des fichiers du site passée à `?v=76`. Tests : `api/test/seo.test.ts` (9) ; suite API 76/76 ; titres vérifiés
-  dans le navigateur (`community-site`) en EN/FR/DE, sans erreur console.
-- ✅ Commité (`37884c8`), poussé et déployé. Site déclaré dans Google Search Console et Bing Webmaster Tools (validation DNS
-  OVH), `sitemap.xml` envoyé aux deux. Lien « LMU Leaderboards » ajouté au README (`6746804`), au modèle de `release.yml`, aux
-  notes de la v1.0.9 (via `gh`) et en pied de `scripts/release-notes.mjs` (toutes les langues sur la page Notes de version).
-- ✅ 2026-12-03, avec l'accord du mainteneur : image de partage des pages de classement → `leaderboard-dark.png`, et
-  titre/description « toutes classes » (`meta.comboTitleAll/DescAll`) au lieu de « All classes » glissé dans la phrase.
-- ⏳ Discord et forum LMU : message prêt, publié à la version finale (choix du mainteneur). Message Reddit prêt, à publier par lui.
-- 📋 **Prochaine étape** : vers le 2026-12-16, vérifier que Google et Bing ont lu le sitemap et quelles requêtes amènent des visites.
-  Pages de classement verrouillées (mémoire) : toute autre retouche visible (ex. titre H1) se propose d'abord.
+- ✅ `version.json` → 1.0.10 (propagé par `cargo check` dans `package.json`, `Cargo.toml`, `tauri.conf.json`) ; entrée 1.0.10 du changelog datée du 2026-12-04, `dev` retiré.
+- ✅ Changelog 1.0.10 : anciens chemins de menus remplacés par les menus actuels dans les 5 langues (Audio / Voix → Ingénieur radio, › Annonces → › Infos de course, Coach par virage / Config › Coach → Conseils de pilotage, Préférences → Affichage, Atelier → Setups, Communauté → Partager, noms de la Régie alignés) : 247 remplacements.
+- ✅ `npm test` 9630/9630, `npm run build`, `cargo check` OK. Tout l'état du dossier commité (travail de plusieurs sessions, sur demande du mainteneur), tag `v1.0.10` poussé → CI *Release* (brouillon).
+- ⚠️ Revue des sources créditées **non refaite** pour cette sortie (choix du mainteneur ; la dernière date du 2026-12-03, ci-dessous).
+- Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), posts Discord / forum / Reddit, vidéo YouTube 5 langues.
+
+### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)
+
+**Demande** : vérifier si les sources de la carte Crédits ont des mises à jour utiles. Revue précédente : 2026-10-17 (circuits), 2026-10-21 (IA gratuites).
+
+- ⏳ **Unleashed Drivers** : playlist à 46 vidéos (45 dans l'app). Seule nouveauté : « UPDATED Le Mans Lap Guide (GT3) » `UMQXf24G33I` (2026-10-22, 17 min, sous-titres auto) ; l'ancienne `HVb9K1uodtA`, encore pointée par `video-guides-data.ts`, est renommée « CHECK UPDATED LAP GUIDE ». À remplacer (URL + transcription).
+- ⏳ **HYMO Academy** (150 dernières vidéos) : combos absents de l'app — Fuji Hypercar `a76E4Klf-f0` (2026-10-13), Paul Ricard Hypercar sans variante `goSvYCYMZgg` (2026-11-24 ; `-7_jyUlbwqc`, même titre, a une description « LMGT3 » : à regarder avant de la classer), Bahrain Paddock LMP3 `C3jJKyT0KGU` (2026-11-18). Rééditions de combos déjà pointés (Silverstone GT3/Hypercar du 2026-12-01, Barcelone Hypercar, LMP3 Sebring/Spa/Monza/Fuji/Portimao) : anciens liens toujours en ligne. Portimao Hypercar : seulement un guide « Genesis GMR » (voiture précise).
+- ✅ **GO Setups** : rien de nouveau hors combos déjà couverts par Unleashed. Aucune vidéo LMP2 pour Imola, Interlagos, COTA, Barcelone, Paul Ricard, Silverstone, Long Beach.
+- ✅ **OhneSpeed** : feuille du 2026-12-01, patch « 1.4+ », même structure (26 colonnes). Elle couvre désormais Long Beach et Road Atlanta → références affichées sans changement de code (`TRACK_MAP` les prévoyait ; son commentaire « tant qu'elle ne couvre pas » est périmé). Lignes sans correspondance dans `COURSE_MAP` : Paul Ricard (1A), Paul Ricard (3A), Silverstone (National), Silverstone (International) — nom `TrackCourse` du jeu inconnu de la base.
+- ✅ **ApexPoints** : toujours 12 circuits, 81 virages ; Road Atlanta toujours faux (T3 « Bus Stop », T10A à fond). Rien à reprendre.
+- ⏳ **awesome-free-llm-apis** (données du 2026-11-15, commits jusqu'au 2026-11-30) : **Ollama Cloud retiré le 2026-10-29** (plus d'offre gratuite sur sa page de tarifs) alors qu'il est dans `FREE_PROVIDERS` ; LLM7 ne documente plus son accès gratuit (appel sans clé encore en HTTP 200 ce jour, `gpt-oss:20b`), `DeepSeek-V4-Flash-0731` de son repli est passé en palier `pro` ; OVHcloud annonce la fin de `Mistral-Small-3.2-24B-Instruct-2506` (modèle de repli de l'app) au 2026-11-04, mais il répond encore (HTTP 200 ce jour) ; Kilo : `nemotron-3-super-120b-a12b:free` du repli absent du catalogue. Nouveaux : AxForge (UE, 3 M tokens / 30 j, carte demandée), Gonka Broker (SMS), Runcrate (connexion GitHub). Limites Groq inchangées (30 req/min, 1 000 req/jour).
+
+**Fait (feu vert du mainteneur le jour même)**
+- ✅ `video-guides-data.ts` : Le Mans GT3 → `UMQXf24G33I` ; transcription remplacée dans `video-transcripts-data.ts` (19,8 k car., sous-titres auto nettoyés). Ajouts HYMO : Fuji Hypercar, Bahrain Paddock LMP3 (`layout: "Short"`, comme le guide GT3 du même tracé).
+- ❌ **Paul Ricard Hypercar HYMO non repris** : hotlap muet, titre sans variante, tracé impossible à confirmer (lecteur YouTube illisible depuis l'outil) → règle « Références circuit ». À regarder à la main : `goSvYCYMZgg`.
+- ✅ **Ollama Cloud** : sorti de `FREE_PROVIDERS` et de `FREE_SECTION_PROVIDERS`, `freeTier` retiré, ajouté en fin de `PROVIDERS` (id `ollama-cloud` inchangé : les cartes déjà configurées passent dans la section classique). Retrait repris de la liste, non vérifié avec une clé.
+- ✅ **Modèles de repli** (appels réels sans clé, HTTP 200) : OVHcloud `Meta-Llama-3_3-70B-Instruct` (bascule + tête de liste, `Qwen3.8-27B` ajouté) ; Kilo et OpenRouter `nvidia/nemotron-3-ultra-550b-a55b:free` ; NVIDIA NIM `nemotron-3-ultra-550b-a55b` et `nemotron-3.5-lightning-30b-a3b` (présents au catalogue, non appelés faute de clé) ; LLM7 `codestral-latest` à la place de DeepSeek (au catalogue en palier `turbo`, mais l'appel de test a répondu 429).
+- ✅ **Contrôle de publication** : case « Sources créditées revues » ajoutée à `RELEASE.md` § A.6 (demande : « ajoute ça au contrôle de publication, pour les prochaines fois »).
+- ✅ Tests `veille.suite.ts` (+4) et `freeai.suite.ts` ; `npm test` : 9 602 réussis, 0 échec ; `tsc -b` sans erreur. Changelog 1.0.10 (5 langues). Rien vérifié dans l'app lancée.
+- 📋 **Prochaine étape** : ouvrir Config › Coach IA dans `npx tauri dev` pour voir Ollama Cloud dans la liste classique ; regarder la vidéo Paul Ricard Hypercar pour trancher son tracé ; proposer le commit.
+
+### 2026-12-03 — Config : refonte « lisibilité » (vue d'ensemble, recherche, 6 menus, non commité)
+
+**Demande** (Cris) : « s'il faut changer tout pour une meilleure lisibilité, propose » ; proposition en 3 étapes, réponse « tout ».
+
+- ✅ **Navigation** : `lib/configNav.ts` (`CatId`, `resolveCat` avec la table des anciens menus, `readMoreOpen` / `writeMoreOpen`). Liens internes `?cat=coach` (Coach IA) passés en `?cat=ai` (AICoachPanel, HelpModal, GuidedTour), qui ouvre Coach › `cfg-ai`.
+- ✅ **Vue d'ensemble** (`config/ConfigHome.tsx`) : 6 cartes avec l'état actuel et un bouton qui ouvre le menu et descend à la section.
+- ✅ **Recherche** (`config/ConfigSearch.tsx`) : titre + explication au survol, sans accents, 12 résultats max ; un clic ouvre le menu, déplie « Plus de réglages » sans l'enregistrer si le réglage est fin, fait défiler et entoure le réglage. Index `lib/configSearchIndex.ts` (181 réglages) généré par `python scripts/gen-config-search.py` — **à relancer après tout ajout de réglage**.
+- ✅ **ConfigV2** : 7 entrées de menu, `PageSection` pour chaque bloc (`cfg-voice`, `cfg-announces`, `cfg-talk`, `cfg-ai`, `cfg-setups`, `cfg-community`, `cfg-regie`, `cfg-maintenance`, `cfg-tools`, `cfg-credits`), onglets audio supprimés (la voix, ce qu'il dit, lui parler à la suite sur Ingénieur radio ; conseils de pilotage sur Coach, avec renvoi vers la voix si elle est coupée), `CollapsibleSection` toujours à plat, bouton « Plus de réglages » / « Moins de réglages » (radio, coach, avancé) à la place de l'interrupteur expert. Phrase de description par page (`config.pageDesc_*`).
+- ✅ i18n 5 langues (`config.nav*`, `pageDesc_*`, `home*`, `search*`, `moreSettings*`, `coachTips*`). Changelog 1.0.10 : l'entrée mise en avant décrit la refonte (l'ancienne parlait du mode expert) ; phrase sur les onglets audio retirée.
+- ✅ Tests : section « config — menus et anciens liens » dans `pagestate.suite.ts` (anciens liens, taille de l'index, au moins un réglage par menu). tsc, eslint, `npm test` (9 578) OK.
+- ⏳ **Pas encore vu à l'écran** : l'accès à la fenêtre de dev n'a pas pu être accordé pendant la session (l'app installée 1.0.9 porte le même nom).
+- ⏳ Nettoyage possible : clés `config.simpleHidden` / `expertMode*` et `expertMode` du store (encore lu une fois pour la migration).
+- ✅ **Après coup d'œil dans l'app** (Cris : « trop bordélique encore », « toute la Config », « mais surtout la voix ») :
+  - Vue simple d'Ingénieur radio : dans « Ce qu'il dit », seule la question Auto / Personnalisé, en premier (records, bips, groupes d'annonces et liste sous « Plus de réglages ») ; un seul test de l'ingénieur (`EngineerTester` en réglage fin) ; texte de la carte Personnalisé sans « mode expert ».
+  - Voix : la voix naturelle choisie = une ligne d'état (installée · Tester) au lieu du grand encadré ; « Piper actif », vitesse de parole et bandeau de téléchargement Piper (si la voix choisie n'est pas l'ordinateur) passent en réglage fin.
+  - **Style « une option = une ligne »** dans toute la Config, en CSS limité à `#config-content` (`index.css`) : lignes marquées `cfg-row` (ToggleRow, SettingRow, Row des annonces, Row de Communauté, lignes faites main de ConfigV2), icône masquée, description (`cfg-desc`) masquée et reprise dans le « ? » quand l'option n'a pas d'explication propre, sauf pour une option grisée ; les lignes qui se suivent forment un seul bloc. L'assistant de premier lancement garde ses descriptions.
+  - ⚠️ Incident : un script a vidé `components/config/VoiceSetupRows.tsx` (non suivi par git). Reconstruit depuis la version commitée de `ConfigV2.tsx` (blocs extraits le 23/11, même script) + retouches du 03/12 (aide « ? ») ; numéros de ligne identiques aux relevés du matin, tsc / eslint / tests OK. Les scripts de patch écrivent désormais tout à la fin, après vérification.
+  - ✅ **Vu à l'écran** dans `npm run tauri dev`, page par page, puis corrigé (la fenêtre qui bloquait était la boîte « Erreur système » d'une copie de l'exe lancée sans ses DLL ; ne jamais ouvrir l'exe de dev par `open_application`).
+  - `Separator` de ConfigV2 est un espace local (`div h-2`), pas le trait Radix : classe `cfg-sep`, masquée entre deux `cfg-row` (les modules du menu, langue / fuseau forment un bloc). Emplacement d'icône de `SettingRow` marqué `cfg-icon` (masque aussi les emojis).
+  - Affichage : « Niveaux des pilotes » = intertitre + 3 lignes (`ClassementOptions` en `cfg-row`, explications sous le « ? »).
+  - Le jeu et moi : bandeau d'auto-détection affiché seulement si un champ n'est pas détecté ; explications des dossiers sous le « ? » ; Objectifs + Succès en un bloc.
+  - Partager : « Partager mes meilleurs tours » en ligne ; Régie : « Activer la régie » + Port en un bloc, les 4 remarques seulement régie en marche.
+  - Avancé : lanceur d'outils réduit à une ligne « Lancer mes outils avec LMU » (liste, suggestions et remarques une fois activé) ; diagnostic du PC = une ligne avec son bouton ; capture brute et rejeu sous « Plus de réglages » (`DiagnosticsRows basic`, restent visibles si une capture ou un rejeu tourne).
+  - Index de recherche régénéré (185 réglages). tsc, eslint, `npm test` (9 578) OK.
+  - Cris : « Modules du menu, il faut réduire ce type de liste par défaut » → liste repliée derrière une ligne « 8 pages sur 8 affichées dans le menu · Modifier » (`modulesOpen`, non retenu) ; la recherche d'une page du menu la déplie.
+  - Cris : « fais un menu Régie tablette à part » → **7 menus** : `regie` ajouté à `CatId` (`configNav.ts`), entrée de menu (icône tablette), page dédiée (`RegieSettings`, explication passée dans `config.pageDesc_regie`) ; `?cat=regie` (bouton du Live) ouvre ce menu ; Partager = communauté seule. Index de recherche (`gen-config-search.py` : RegieSettings → `regie`), test des liens et changelog (« 7 menus ») mis à jour.
+  - Cris : « oui, replie-les » → composant `FoldList` (ConfigV2) : ligne de résumé (« 6 réglages · Modifier ») + lignes masquées par `hidden` (toujours dans la page : la recherche les trouve, ouvre la liste via `data-fold` puis entoure le réglage). Appliqué à Modules du menu, Live / overlays / stands, Analyse (avec Niveaux des pilotes). Jonction en CSS (`cfg-fold-head` / `cfg-fold-body`). Changelog : une phrase sur les listes repliées. Vu à l'écran, recherche « nord » OK.
+  - Cris : « il faut changer des couleurs ou styles de polices, on confond tout » → 3 niveaux distincts : intertitres de section (`PageSection`, gros, trait au-dessus) ; titres de groupe en petites capitales grises (`h3` d'Affichage, `h4` Niveaux, `Group` de LabSettings, titre des `CollapsibleSection` à plat) ; ligne de résumé des listes repliées sur fond gris, texte gris ; options en noir sur blanc. Vu à l'écran (Affichage, Ingénieur radio).
+
+- ✅ Menu renommé « Le jeu et moi » (demande de Cris), 5 langues.
+- ✅ Cartes de la vue d'ensemble : titres parlants (« Annonces » ne disait rien) → Le jeu et moi, Voix de l'ingénieur, Infos de course, Conseils par virage (`config.home*`, 5 langues ; « Ce que dit l'ingénieur » / « Conseils de pilotage » jugés confus par Cris : tous deux sont dits par l'ingénieur). Titre de section Coach aligné (`coachTipsTitle`).
+- ✅ Ordre du menu : Régie tablette avant Partager (demande de Cris).
+- ✅ « Conseils par virage » déplacé de Coach vers Ingénieur radio, entre Infos de course et Lui parler (`tabCoach` = radio, ancre `cfg-tips`, carte de la vue d'ensemble pointée dessus) — choix de Cris. Page Coach = Coach IA seul, sans « Plus de réglages » (`CATS_WITH_MORE` = radio, advanced) ; descriptions `pageDesc_coach` / `pageDesc_radio` / `moreSettingsDesc_radio` mises à jour, index de recherche régénéré. Clés orphelines possibles : `coachTipsNeedVoice`, `moreSettingsDesc_coach*`.
+- ✅ « Outils & diagnostic » devient un menu à part (`tools`, entre Partager et Avancé, icône stéthoscope) : lanceur, diagnostic du PC, rapport de bug ; « Plus de réglages » y montre captures, rejeu et banc de rejeu. Ancien lien `?cat=tools` → ce menu. Avancé = Maintenance + version + crédits. Index de recherche régénéré (183).
+- ✅ Voix de secours (voix de l'ordinateur derrière la voix naturelle ou en ligne) repliée en une ligne « Sert seulement pour les noms et les réponses libres · Modifier » ; affichée telle quelle quand la voix de l'ordinateur est la voix choisie (`FoldList unfolded`, clé `voiceBackupSummary`).
+- ✅ Voix en ligne : encadré visible « pourquoi préparer » (`cloudVoicePrepWhy`, `CloudVoicePrepare.tsx`) tant que la voix n'est pas prête ni en préparation.
+- ✅ Titres de groupe (PRÉFÉRENCES, VOIX DE L'ORDINATEUR…) trop pâles (retour de Cris) : passés en orange gras (`text-primary font-bold`) au lieu de gris.
+- ✅ Le jeu et moi : libellés des champs (nom, dossiers) au même style que les options (`text-sm font-medium`, au lieu de petit gris) ; Objectifs + Succès collés en un bloc (wrapper `mt-6` retiré de `WeeklyGoalsSetting`).
+- ✅ Ingénieur radio, voix coupée : la page s'arrête à l'interrupteur (demande de Cris) — plus de texte d'aide ni des 4 réglages à bips (record, freinage, angle mort, repères de revue), accessibles voix allumée. **Conséquence** : ces bips ne se règlent plus voix coupée. Clé orpheline : `voiceOffHint`.
+- ✅ **Ingénieur radio pas à pas** (demande de Cris : « phase par phase ») : 5 étapes numérotées (`RadioStep` : voice, sound, announces, tips, talk ; ancres `cfg-voice`, `cfg-sound`, `cfg-announces`, `cfg-tips`, `cfg-talk`), une seule ouverte (`StepHeader`), bouton « Suivant : … » en bas de chaque étape, choix actuel affiché à droite des étapes fermées (voix choisie, effet radio, preset d'annonces, présence du coach). « Son et effet radio » sorti de l'étape voix ; « Piper actif » retiré ; « Ce qu'il dit » renommé « Infos de course ». Recherche : ouvre l'étape de l'ancre, ou essaie les étapes une à une pour un réglage cherché par son nom. L'étape ouverte n'est pas retenue (revient à 1 à chaque visite).
+- ✅ Suite (retours de Cris) : étape **Voix de secours** à part (n° 2, seulement si la voix naturelle ou en ligne est choisie ; numérotation calculée sur les étapes visibles) ; boutons « Suivant » **retirés** ; **« Plus / Moins de réglages » retiré d'Ingénieur radio** (`CATS_WITH_MORE` = tools, advanced) — tout est rangé dans les étapes ; voix Piper **imposée**, plus de liste de voix ni de choix du moteur (`VoiceDownloads variant="single"` : une ligne « Voix : Pierre · Installée · Tester » ou « Télécharger » ; locuteur imposé `DEFAULT_SPEAKER` = fr → pierre, sélectionné d'office ; le choix du moteur ne reste visible que si la voix Windows est réglée, pour revenir à Piper) ; « Annonces de course » (RadioExtras) au format titre de groupe + ligne repliée, lignes collées ; libellé « Voix naturelle à télécharger » sur la ligne vide du paquet ; « Ce qu'il dit » → « Infos de course ». Prénoms des voix (décision de Cris : pilotes connus, même prénom dans toutes les langues) : **Derek** (naturelle), **Henri** (ordinateur), **Allan** (en ligne) — Bell, Pescarolo, McNish, légendes du Mans (Jacky et Tom refusés, puis Ayrton et Niki : « prénoms F1 »), `lib/voiceNames.ts` ; titres des cartes de l'étape 1, valeur de l'étape fermée, carte de la vue d'ensemble, ligne « Voix : Henri », guide. Nom d'affichage seulement (FR ordinateur = Piper UPMC « Pierre »).
+- ✅ **Aide de l'ingénieur** à l'activation de « Ton ingénieur te parle en course » (demande de Cris) : `EngineerGuide` (4 écrans : ce qu'il fait, 3 voix, ce qu'il dit, lui parler ; `engineerGuide.*` 5 langues), même gabarit que l'aide de la voix IA (`StepGuide` commun dans `CloudVoiceGuide.tsx`). Ne s'ouvre pas si la modale « voix à télécharger » s'ouvre à la place. Lien « Comment ça marche ? » sous l'interrupteur pour la revoir.
+- ✅ Vérifié à l'écran (app relancée) : cartes Derek / Henri / Allan, guide, étape Voix de secours. Retours traités dans la foulée : « Phrases préparées » (Piper et voix en ligne) **masqué quand tout est prêt** ; « … prêtes avec Henri » (prénom d'affichage) ; **cadre orange autour de l'étape ouverte** (en-tête + contenu, mesuré après rendu : `stepBox`, `useLayoutEffect` + `ResizeObserver`, car le contenu d'une étape n'a pas de conteneur commun) ; « Tester » du profil radio joue une phrase du paquet (drapeau vert, `getMessageText`) pour que Derek la dise lui-même au lieu de Piper.
+- ✅ Menu **Setups** à part (après Affichage) : options de la page Setups et du setup en piste (`LabSettings`), ancien lien `lab` redirigé ; Planche illustrée confirmée en place (onglet « Planche » de la fiche setup). Chevron retiré de l'étape ouverte de l'Ingénieur radio (une étape ne se replie pas).
+- ✅ « Tester » sous la carte de la voix choisie (`ChoiceCards` prop `below`) : Derek (`VoicePackRow`) et Henri (`VoiceDownloads single noName`) ; en secours, la ligne « Voix : Henri » reste dans l'étape 2. Vérifié à l'écran pour Derek et l'étape 2 ; Henri choisi pas testé à l'écran (aurait changé la voix de l'utilisateur).
+- ✅ Vue d'ensemble refaite : 3 cartes (Le jeu et moi, Ingénieur radio, Coach IA ; cartes Infos de course, Conseils par virage et Version retirées) + groupe « Allumer ou couper » (ingénieur — coupe aussi les raccourcis directs —, régie tablette ; seulement les fonctions principales, sans effet radio, demande de Cris : pas d'indexation ni de mises à jour ici). **Régie tablette activée par défaut** : `useRegieAutostart` démarre sauf si `regie_enabled = "0"` (serveur LAN protégé par code, écoute sur l'IP locale). Vérifié à l'écran.
+- ✅ « Plus de réglages » supprimé partout (`CATS_WITH_MORE = []`, `MORE` vide dans `gen-config-search.py`) : chaque page montre tout ; changelog ajusté.
+- ✅ Avancé harmonisé : `PageSection` en titre de groupe orange (comme partout), `ActionRow` / Version / Notes de version / Vérifier les mises à jour en lignes `cfg-row` jointes (même bloc que les interrupteurs), crédits dans une liste encadrée. Vérifié à l'écran.
+- ✅ Voix choisie : coche verte + « Tester » à côté du prénom dans la carte (`ChoiceCard.extra`, carte devenue `div role=radio` pour accepter un bouton) ; la ligne sous la carte ne sert plus qu'au téléchargement / à la mise à jour. Le bouton « Supprimer » de la voix naturelle n'est plus affiché ici. Vérifié à l'écran (Derek).
+- ✅ Effet radio retiré de la vue d'ensemble ; Mises à jour auto et Indexation automatique restent dans Avancé (déplacement vers Le jeu et moi annulé à la demande de Cris).
+- ✅ Guides pas à pas (`StepGuide` : ingénieur, voix en ligne) refaits plus sobres et plus larges (max-w-3xl) : étapes numérotées à gauche, texte à droite, liste simple, compteur en pied ; plus de pastille d'icône ni de sur-titre. Pas encore vu à l'écran.
+- ✅ Allan choisi : coche verte + « Tester » à côté du prénom seulement si la voix est préparée (`CloudVoiceQuick`, hook interne `useCloudPrepPlan` partagé avec `PrepareVoice`) ; le test lit une phrase du cache (pas d'appel payant).
+- ✅ Débit des annonces : Phases de course, Limiter le bavardage et Questions de préférences toujours visibles, en fin de liste « Quand l'ingénieur parle » ; un clic sur « Complet » les coupe, « Ingénieur » les rallume, en rallumer une repasse en « Ingénieur » (`pickRadioMode` / `setEngineerLimit` dans ConfigV2 ; le moteur les ignorait déjà en Complet). L'interrupteur reflète donc toujours l'état réel (Cris : « grisé mais actif, pas logique »).
+- ✅ « Ton prénom à la radio » : mention « dit par Henri » / « dit par Allan » (la voix naturelle ne sait pas dire un prénom), `radioDriverNameVoice`.
+- ✅ « Phrases variées (via IA) » (groupe Phrases du coach) sorti de l'étape « Conseils par virage » (annoncée « sans IA ») : déplacé dans la page Coach, sous l'interrupteur du coach IA, affiché seulement quand il est activé.
+- ✅ Guides pas à pas : taille fixe d'une page à l'autre (toutes les étapes superposées dans la même case de grille, une seule visible).
+- ✅ Étape « Lui parler » harmonisée : reconnaissance vocale en cartes (`SpeechModels cards`, coche verte dans la carte choisie, téléchargement sous la carte) ; ligne d'état « Reconnaissance vocale active » et paragraphe d'explication retirés ; toutes les lignes en `text-sm font-medium` (touches, mode du « Parler » avec son explication sous le « ? »), Reconnaissance et Bips joints au même bloc. Vérifié à l'écran.
+- ✅ Étapes de l'Ingénieur radio repliables : un clic sur l'étape ouverte la referme (`radioStep` peut valoir `null`), chevron revenu (vers le haut quand ouverte). Pas encore vu à l'écran.
+- ✅ « Mode du Parler » : l'aide du « ? » décrit les deux modes (Maintenir et Bascule), `HelpTip` en `whitespace-pre-line`.
+- ✅ Infos de course : choix Auto / Personnalisé et liste des annonces dans un seul bloc encadré ; la liste n'apparaît qu'en Personnalisé, sans ligne de résumé « Modifier / Fermer » (composant `Section` supprimé) ; unité et fenêtres de pression + mode cohabitation restent affichés dans les deux modes. Texte de la carte Personnalisé corrigé (plus de « Plus de réglages »).
+- ✅ Bouton ▶ « Écouter un exemple » à côté de chaque annonce activée (`extraEx_*`, 26 phrases × 5 langues, lues par `announce`).
+- ✅ Cadre orange de l'étape ouverte : recalculé aussi sur changement d'un bloc interne (`ResizeObserver` sur chaque enfant + `MutationObserver`) — il débordait / s'arrêtait trop tôt.
+- ✅ Voix en ligne : la voix par défaut du fournisseur (exemple) est grisée dans le champ ; texte normal seulement pour une voix choisie par le joueur.
+- ✅ « Personnaliser les annonces » avec Derek : ligne grisée « Avec Derek, une phrase modifiée sera dite par Henri. » (`vmNaturalNote` ; conforme à `voicePack.ts` : phrases personnalisées → Piper).
+- ✅ Étape « Conseils par virage » renommée **« Conseils de pilotage »** (elle contient aussi le suivi du relais, les silences, la référence) ; description « virage par virage et sur ton relais » ; titre de groupe « Conseils en roulant » retiré (doublon). 5 langues, guide de l'ingénieur, description de page et changelog suivis.
+- ✅ Prononciation FR : « drive-through / drive thru » dit « draïve frou » (`normalizeForTts`, 3 tests).
+- ✅ Exemples ▶ avec Derek : 12 annonces ont une vraie phrase fixe (`EXTRA_FIXED_KEY` : vScOut, vHeadlights, vExitTraffic, vTyresDirty, vCrashCheck, vDriverSwapAnon, vPenMenuSet, vCautionBox, vFuelBeforeEnergy, vPitEntrySoon, vHazardAhead, vTrackLimitsPace) jouée avec la voix de Derek si elle est dans son paquet (`voicePackMissing`) ; sinon l'exemple écrit (dit par Henri). Les annonces à chiffres ou à noms n'ont pas de phrase fixe. Pas encore écouté.
+- ✅ Commandes reconnues : « Prompt radio dédié », « Vérifier les réponses du coach vocal » et « Réponses radio longues découpées » affichés seulement si le Coach IA est activé (ils ne concernent que ses réponses, pas la voix Allan).
+- ✅ Calculs (perte au stand, réserve carburant) **retirés de la Config** (demande de Cris : « pas utile comme paramétrage ») : la perte au stand est mesurée à chaque arrêt, la réserve garde sa valeur enregistrée (défaut). Les réglages du store restent, seule l'UI disparaît.
+- ✅ Guide du Coach IA (`CoachGuide`, `coachGuide.*`, 4 pages × 5 langues) : ouvert à l'activation et par « Comment ça marche ? » (remplace la modale `AiCoachHelpModal`, désormais inutilisée).
+- ✅ « Tester l'IA » : n'exige plus la voix en ligne (`cloudVoiceOn`) ; la réponse est lue par `announceAnswer` (voix en ligne si active, sinon Henri).
+- ✅ **Menu « Crédits » à part** (10e menu, après Avancé, icône cœur) : liste des sources + remerciements ; `CatId` `credits`, ancien lien `?cat=credits` → ce menu, trouvable par la recherche ; Avancé = « Entretien des données ».
+- ✅ Outils & diagnostic allégé : « Outils de développement » (banc de rejeu) réservé à la version de dev (`import.meta.env.DEV`, retiré de la recherche) ; « Lancer mes outils avec LMU » déplacé dans **Le jeu et moi** et « Diagnostic du PC » dans **Maintenance** (section « Ton PC ») via `ToolsSettings part="launcher" | "diag"`. Le menu ne garde que rapport de bug, capture brute et rejeu de capture. Recherche : `tools.title` ajouté à la main, `DROP` pour les clés à ne pas proposer.
+- ✅ **Menu « Outils & diagnostic » fusionné dans Maintenance** (demande de Cris) : section « Diagnostic » = diagnostic du PC + rapport de bug, capture brute, rejeu de capture ; outils de dev en dessous (dev seulement). `CatId` `tools` supprimé, ancien lien `?cat=tools` → Maintenance (`cfg-tools`). **9 menus**.
+- ✅ Vue d'ensemble : interrupteur on/off sur les cartes Ingénieur radio (`voiceAnnouncements`, coupe aussi les raccourcis directs) et Coach IA (`aiCoachEnabled`) — cartes en `div role="button"` pour pouvoir y loger le `Switch` ; puis (demande de Cris : « que des blocs, pas de lignes ») Régie tablette et **Mes outils** (lanceur, `saveLauncherConfig`) deviennent aussi des cartes avec interrupteur ; la liste « Allumer ou couper » disparaît (`homeSwitches` retiré).
+- ✅ Vue d'ensemble : Coach IA réglé → nom du fournisseur (`getProvider(aiProvider).name`) ; Mes outils → noms des outils (nom connu, sinon fichier sans .exe) ; Régie → noms des appareils vus, jamais « Configurer » (l'activation sans tablette déjà vue ouvre toujours la page). Ces valeurs en orange (`accent`), voix de l'ingénieur comprise ; régie allumée sans appareil : « Activée » en vert.
+- ✅ Régie lente à l'écran : la page Régie tablette ne relisait l'état que toutes les 3 s → événement fenêtre `lmu-regie-status` + `regiePending()` (`lib/regie.ts`) : la page affiche l'état demandé tout de suite, même ouverte pendant le démarrage ; son propre interrupteur bascule aussi sans attendre.
+- ✅ Régie tablette : port modifiable même allumée ; à la validation (sortie du champ / Entrée) il est enregistré et la régie redémarre sur le nouveau port si besoin.
+- ✅ Exemples ▶ (prop `example` de `ToggleRow`) : 7 conseils de pilotage + 6 réglages de l'ingénieur (redite, bilan, rappel du circuit, tendance, préférences, positions de classe). Lecture via `announceAnswer` → voix en ligne (Cartesia…) si activée, sinon Piper (`announce` seul ne lit la voix en ligne que depuis le cache). Paquet de voix (Derek) : `scripts/voice-pack/entry.ts` inclut désormais `config.coachEx_*` / `radioEx_*` → 13 phrases à générer par langue (≈ 0,04 $ chacune), paquet à republier (nouvelle version) pour que Derek les dise. → Généré (13/13 × 5 langues), archives v3 dans `voice-pack/`, `VOICE_PACKS` passé en v3 dans `assets.rs` ; zips v3 en ligne sur le serveur (2026-12-03, tailles vérifiées). Puis exemples des infos de course (extraEx_*) ajoutés au paquet : v4 générée (FR 1018, EN 1007, ES 1027, DE 1012, IT 1010), zips dans voice-pack/, en ligne (tailles vérifiées), VOICE_PACKS en v4.
+- ✅ Easter egg insultes (`src/lib/engineer/insults.ts`, branché dans `askEngineer` après le routeur) : juron seul → réponse amusée avec le nom (prénom radio, sinon nom de joueur entier, sinon « pilote ») : coach IA consigne « très drôle » (`insultAiBrief`) s'il est branché, sinon phrase fixe en voix locale (`announceLocal`, aucun coût) ; juron + vraie question → phrase fixe + « bon, je te donne quand même l'info » + la réponse ; 5e d'affilée (< 2 min d'écart) → « dernier avertissement… drive-through », une seule fois. Mots entiers, anglais valable partout, listes par langue (« con » FR seulement). En course et dans Tester l'ingénieur. Tests dans `radio.suite.ts`.
+- ✅ Ollama : `think: false` pour les réponses courtes (≤ 300 jetons, radio). Constaté : inkling-2-mini réfléchissait 1 184 jetons / 67 s → contenu vide (et « injoignable » au-delà du délai de 60 s du client non streamé). inkling ignore `think:false` ; gemma4:12b et qwen3.5:9b répondent direct (conseillé : gemma4:12b).
+- ✅ Vue d'ensemble : carte Coach IA = fournisseur · modèle. Ingénieur radio : étape « Lui parler » avant « Infos de course ».
+- ✅ Tester l'ingénieur : un seul banc (`EngineerRaceTest`) ; « Plus de réglages » ajoute le sélecteur Auto / Sans IA / Avec IA et la source de chaque réponse. `EngineerTester.tsx` supprimé (+ clés `engineerTestDesc` / `engineerTestExamples`). Easter egg IA : consigne « vraie blague » passée dans la question (le prompt radio l'emportait sur le contexte).
+- ✅ Piper FR (`localPronunciation`) : « Le Mans » → « Le Man », « podium » → « podiome » (tests dans `voice.suite.ts`).
+- ✅ « Enregistrer une session (diagnostic) » déplacé de Conseils de pilotage › Outils vers Maintenance › Diagnostic ; « Vider le cache d'indexation » n'est plus en rouge ; titre/sous-titre de la page Setups réécrits.
+- ✅ Audit aide/tuto : textes mentionnant les anciens menus (Audio / Voix, Communauté, Joueur & dossiers, coach par virage, volant, Outils & diagnostic) réécrits dans les 5 langues (+ `lab.share.needCommunity`). `tour.*Voice` volontairement inchangés (narration du paquet de voix). Clés mortes restantes : toolsNav, playerAndDir, audioVoice, aiVoiceKeyMoved.
+- Prochaine étape : vérifier en jeu les exemples ▶ avec Cartesia ; décider si l'import du tour de référence (lié au combo live) doit aussi être proposé depuis la Télémétrie ; supprimer les clés i18n mortes.
+- ✅ Lanceur d'outils : cadre orange et en-tête teinté seulement à l'arrivée depuis la Vue d'ensemble (`highlight`, ancre `cfg-launcher`) ; sinon présentation sobre. L'activation déplie la liste.
+- ✅ « draïve frou » réservé aux voix locales (`localPronunciation` dans `voice.ts`, appliqué avant Piper et la voix système) : Derek / Allan (Cartesia) lisent « drive-through » tel quel, le paquet de voix FR redevient complet (979/979, vérifié avec `scripts/voice-pack/build.mjs` sur une copie du paquet installé).
+- ✅ Liste « Tes outils » : nom connu de l'outil (« Crew Chief ») ou fichier sans .exe, en orange.
+- ✅ Setups › Tous les setups : tableau au gabarit des Références — en-tête teinté (`bg-primary/30`, titre majuscule, compteur en pastille) au lieu du bandeau orange plein, titres de colonnes alignés sur leur contenu (gauche / droite au lieu de centrés), texte `text-xs`, voiture en gras, zébrage `bg-muted/30`.
+- ✅ Lanceur d'outils repliable (chevron à côté de l'interrupteur, retenu dans `lmu-launcher-open`, `tools.collapse/expand`).
+- ✅ Ollama ajouté aux outils détectés (`KNOWN` dans `tools.rs` : `%LOCALAPPDATA%\Programs\Ollama\ollama app.exe` ou registre), rôle `tools.role_ollama`. Changelog : entrées Outils & diagnostic / diagnostic PC mises à jour (Le jeu et moi, Maintenance).
+- ✅ Vue d'ensemble › Ingénieur radio : allumé sans voix prête (Derek par défaut sans son paquet installé) → « Configurer » et l'activation ouvre l'étape « Sa voix » (`cfg-voice`). Henri et Allan comptent comme choisis.
+- ✅ Vue d'ensemble › Régie tablette : l'interrupteur bascule tout de suite (affichage optimiste, retour en arrière si le démarrage échoue) ; lecture du port et écriture de `regie_enabled` en parallèle. `regie_start` / `regie_stop` passés en `#[tauri::command(async)]` (hors du thread principal : QR code et ouverture du port ne figent plus l'app).
+- ✅ Lanceur d'outils allumé : en-tête teinté, titre orange (comme l'étape ouverte de l'Ingénieur radio) ; sans outil, plus de phrase d'état ni de « Tes outils » vide quand des outils sont trouvés sur le PC (on passe directement à « Trouvés sur ton PC »).
+- ✅ Vue d'ensemble : carte « Le jeu et moi » retirée (inutile, demande de Cris) ; 4 cartes en 2 colonnes (Ingénieur radio, Coach IA, Régie tablette, Mes outils).
+- ✅ Vue d'ensemble : « Configurer » (ambre) au lieu de « Changer » tant que rien n'est réglé — Régie : aucune tablette encore connectée (retenu dans `lmu-regie-seen`), Mes outils : 0 outil ; l'activation par la carte ouvre alors la page (Régie, ou Le jeu et moi › lanceur). « Configurer » seulement quand l'interrupteur est allumé ; fonction coupée : valeur « Coupé(e) » et aucun lien dessous (l'interrupteur suffit), Coach IA compris. Plus aucun « Changer » (la carte entière ouvre la page) ; Coach IA réglé : « Actif » (`homeActive`).
+- ✅ Le jeu et moi : Objectifs de la semaine, Succès et Lancer mes outils réunis en un seul bloc sous l'intertitre orange « Options » (lanceur en tête, demande de Cris) (`meSecOptions`) ; lanceur coupé = ligne nue collée aux deux autres (`ToolsSettings part="launcher"` renvoie la ligne seule), allumé = cadre orange séparé.
+- ✅ Profil › Saison remis au gabarit du Profil : bandeau avec compteur de courses, filtres dessous, puis deux cartes comme Activité / Régularité — « Temps forts » (lg:col-span-3, une icône par type : victoire, meilleur résultat, remontée, plus longue course) et « Progression » (lg:col-span-2, gros chiffre coloré + défaut récurrent dans un encart ambre).
+- ✅ Surlignage à l'arrivée depuis la Vue d'ensemble / la recherche : `ring-2` brut remplacé par `.cfg-target` (fond teinté + halo arrondi de 6 px qui s'efface en 2 s, `index.css`).
+- ✅ Fenêtres d'aide (`StepGuide` : Ingénieur radio, Coach IA, voix en ligne) au design de la visite guidée : bandeau orange dégradé avec icône, « Étape n sur N », barre de progression cliquable, points cochés en pastilles, pied Passer / ← → Esc / Suivant ; un clic à côté ne ferme plus. Taille fixe conservée (étapes empilées).
+- ✅ En-tête : l'icône volant seule devient une petite pastille texte « Lancer LMU » (orange pâle, h-7, même taille de texte que les onglets, ▶) / « LMU lancé » (verte) — `PlayLmuButton`, clés `playLmuShort` / `lmuRunningShort`.
+- ✅ Cadre du lanceur d'outils aligné sur la largeur des lignes (plus de débord), marge intérieure p-3.
+- ✅ « Lancer mes outils avec LMU » activé : cadre orange (`border-2 border-primary/40`) autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
+- ✅ Maintenance › Version et mises à jour : ligne « Notes de version » retirée (déjà accessible en bas de l'app).
+- ✅ Cartes de voix : Derek « Textes fixes ; les textes dynamiques sont dits par Henri », Henri et Allan « Textes fixes et dynamiques » (`voiceChoice*Desc`, 5 langues).
+- ✅ Menu « Avancé » renommé **« Maintenance »** (`navAdvanced`, id `advanced` inchangé) et page remise au gabarit des autres : trois intertitres orange (`CollapsibleSection`) Sessions · Nettoyage · Version et mises à jour, au lieu d'un seul bloc mêlant tout ; intertitre « Maintenance » retiré (doublon du titre).
+- ✅ Menu « Coach » renommé **« Coach IA »** (pas de coach sans IA) : `navCoach` 5 langues, suivi d'un petit « (beta) » (`betaTag`) dans le menu et le titre de page.
+- 📋 **Prochaine étape** : vérifier à l'écran le nouveau guide, la carte Henri choisie et Allan préparé, puis commit de la refonte Config sur demande.
+- ✅ « Plus de réglages » : avec la voix coupée, la page Ingénieur radio n'avait qu'un réglage fin (Repères de revue) alors que le bouton promettait moteur de voix, annonces… → bouton masqué sur cette page quand la voix est coupée, Repères de revue toujours affiché avec les bips, texte `voiceOffHint` reformulé (nomme le vrai interrupteur). Coach voix coupée : description `moreSettingsDesc_coachNoVoice`. À l'ouverture, les éléments apparus (comparaison du DOM avant/après) sont surlignés 4 s (`.cfg-new`) et la page descend au premier.
+
+**Prochaine étape** : faire valider la Config par Cris dans l'app (vue simple de chaque menu, « ? » au survol) ; ensuite nettoyage des clés i18n orphelines (`aiVoiceKeyMoved`, `simpleHidden`, `expertMode*`) et lot 2 (niveaux Discret / Normal / Bavard).
+
+### 2026-12-02 — Config : mode simple par défaut et mode expert (lot 1, non commité)
+
+**Demande** : retours utilisateurs — trop de paramètres, trop de menus / sous-menus dans la Config. Décision (Cris) : un mode simple par défaut, un « Mode expert » pour le détail, et **les 10 menus de gauche restent affichés dans les deux modes**.
+
+- ✅ Nouveau réglage `expert_mode` (store `expertMode` / `setExpertMode`, **faux par défaut**, y compris pour les installations existantes) ; interrupteur « Mode expert » en bas du menu de la Config. Aucun réglage enregistré n'est touché : le mode simple masque, il ne remet rien à zéro.
+- ✅ `ConfigV2.tsx` : contexte `SimpleCtx` + composant `ExpertOnly` (réglage avancé masqué en mode simple) ; `CollapsibleSection` s'affiche à plat (intertitre, rien à déplier) en mode simple.
+- ✅ **Audio / Voix** en mode simple : les 4 sous-onglets restent (retour de Cris : « on doit pouvoir régler le principal, les options fines peuvent être en expert » — une première version sans sous-onglets masquait trop). **Voix** : voix, voix IA en ligne, vitesse, volume, effet radio ; en expert : moteur, pré-génération, profil de l'effet radio, sons radio. **Annonces** : bips (records, freinage, angle mort), débit des annonces, annonces sur toutes les pages, positions dans la classe, spotter de proximité, profil de course (`RadioPresetAndExtras presetOnly`) ; en expert : textes personnalisés, zones calmes, phases, budgets, répétition, bilans, chronos, nom du pilote, réglage fin du spotter, annonce par annonce, pressions, cohabitation. **Parler** : reconnaissance vocale, touche, bouton du volant, micro, test de l'ingénieur, raccourcis Statut / Mute / Répète ; en expert : 2ᵉ touche, mode du push-to-talk, micro permanent, mot déclencheur, bips, actions du volant, repères de revue, commandes, calculs. **Coach** : présence, Drill, stint, risque ; en expert : rigueur, limites strictes, notes d'explication, phrases IA, outils.
+- ✅ **Préférences** : fuseau, zone de notification, intro, nouveautés, « Modules du menu », « Détail des séances » et « Analyse : nouveautés » passent en expert (retour de Cris : sans cela la page ne changeait presque pas) ; il reste thème et langue. **Maintenance** : restent synchroniser, réindexer, version, notes de version, vérifier les mises à jour ; le reste en expert.
+- ✅ Inchangés dans ce lot : Joueur & dossiers, Coach IA, Atelier, Communauté, Régie, Outils, Crédits.
+- ✅ i18n 5 langues (`config.expertMode`, `expertModeDesc`, `simpleHidden` — rappel en bas des pages qui masquent des réglages), changelog 1.0.10 (improved, à la une). `tsc`, ESLint propres, 9 536 tests OK.
+- ✅ **« Analyse : nouveautés » supprimé de la Config** (décision §2) : 10 fonctions sont toujours actives (`ALWAYS_ON`, `configFlag.ts` — `useConfigFlag`, `readConfigFlag`, `cachedConfigFlag` rendent vrai). `AnalysisNewsSettings` remplacé par `WeeklyGoalsSetting` (cibles de la semaine, visibles dans les deux modes). Changelog 1.0.10 : les 3 entrées « added » de ces fonctions ne disent plus « désactivé par défaut » (version non publiée, pas d'entrée en double). Les clés i18n `news.*Title` / `news.*Desc` des 10 autres fonctions et `news.title` / `news.desc` ne servent plus (laissées en place).
+- ✅ Détection fine des virages (`an_fine_corners`) : d'abord forcée avec les autres, puis **remise derrière son interrupteur** (`FineCornersSetting`, Préférences, mode expert, éteint par défaut) après relecture du journal — jamais écoutée en piste.
+- ⏳ Les 10 fonctions forcées n'ont pas été contrôlées à l'écran dans cette session (carte « Objectifs de la semaine », **déplacée de la page Records (`Dashboard.tsx`) vers la page Profil** à la demande de Cris, intégrée au bandeau du pilote (`WeeklyGoalsCard inline`, à droite du nom ; sous le nom en fenêtre étroite), cartes et pastilles du débrief, bulle et voies de la télémétrie) : à vérifier avant publication.
+- ✅ **Préférences sans mode simple** (demande de Cris : « il faut tout mettre, pas de mode expert ») : `simple = !expertMode && cat !== "display"`, les `ExpertOnly` de la page sont retirés ; elle s'affiche en entier dans les deux modes (remplace la ligne « Préférences » ci-dessus).
+- ✅ **Onglet Régularité et badge « tours comparables » actifs par défaut** (`DEFAULT_ON` dans `configFlag.ts` : valeur absente = actif, « 0 » = coupé ; toujours désactivables dans Préférences › Détail des séances). Changelog 1.0.10 ajusté. Le badge indique « serveur inconnu » pour les sessions importées avant cette version tant qu'on n'a pas réindexé.
+- ✅ **Objectifs de la semaine** : réglage déplacé de Préférences vers Config › Joueur & dossiers (`WeeklyGoalsSetting`), avec un **interrupteur** (demande de Cris : « il faut pouvoir désactiver ») ; `an_weekly_goals` passe de `ALWAYS_ON` à `DEFAULT_ON` (actif par défaut, « 0 » = coupé). Il reste **9** fonctions d'analyse toujours actives.
+- ⏳ Détection fine des virages : interrupteur visible dans Préférences (plus de mode expert sur cette page), **toujours éteint par défaut** en attendant la réponse de Cris.
+- ✅ **Réorganisation des menus** (demande de Cris : « analyse tous les menus, remets-les où il faut, quelque chose de simple sans perdre de fonctionnalités ») — aucun réglage supprimé, les 10 menus restent :
+  - **Préférences** : 4 blocs à plat, plus de sous-dépliants « Options » (`Disclosure` supprimé) : Apparence et démarrage · Pages du menu (un interrupteur par page) · **Live, overlays et stands** (raccourci overlays, incidents, nord en haut, écritures dans le jeu, énergie auto, événements de course pour les widgets) · **Analyse des sessions et de la télémétrie** (Régularité, tours comparables, zones ABS / TC, vigie de la plateforme, détection fine des virages, niveaux ohne_speed et rythme cible). Clés `config.prefLiveTitle` / `prefAnalysisTitle`.
+  - **Atelier → Setups** (libellé `nav.setups`) : ne garde que la fiche du setup, le style de pilotage et le suivi en piste. Succès → Joueur & dossiers (`AchievementsSetting`) ; zones ABS / TC et plateforme → Préférences (`TelemetryAnalysisRows`) ; réponses radio découpées → Audio / Voix › Parler › Commandes reconnues (`RadioSplitSetting`, mode expert) ; événements de course → Préférences (`StreamEventsSetting`). Description `lab.settings.desc` réécrite (5 langues).
+  - **Coach IA** : bouton « Tester » (voix Piper locale) retiré — c'est un réglage audio, déjà dans Audio / Voix › Voix. « Tester l'IA » reste.
+  - **Diagnostic** (rapport de bug, captures, rejeu) et **outils de développement** : de Maintenance vers Outils & diagnostic (outils de dev en mode expert).
+  - Changelog 1.0.10 : entrée « à la une » et entrée « Atelier » réécrites (version non publiée).
+- ✅ **Voix compréhensibles** (Cris : « on comprend rien pour les voix (Piper, IA en ligne, IA générée) », « optimise pour qu'un enfant puisse comprendre ») :
+  - Onglet « La voix » : nouveau `VoiceChooser` (3 cartes radio) — **Voix naturelle** (paquet préparé, recommandée ; grisée « pas encore disponible dans ta langue » sans paquet ni entrée `voicepack` au catalogue), **Voix de l'ordinateur** (Piper / Windows), **Voix en ligne** (clé payante). Le choix pilote seulement `setVoicePackEnabled` et `updateCloudVoice({ enabled })` : l'ordre de lecture de `voice.ts` ne change pas. Hook `src/lib/useVoiceChoice.ts`.
+  - Sous les cartes, seuls les réglages de la voix choisie : `VoicePackRow hideSwitch`, section Piper (titrée « Voix de secours » et en mode expert si la voix choisie n'est pas l'ordinateur), `CloudVoiceSettings hideToggle`.
+  - Onglets renommés avec une phrase d'explication : La voix · Ce qu'il dit · Lui parler · Conseils de pilotage. Interrupteur principal : « Ton ingénieur te parle en course ». Clés `config.voiceChoice*`, `voiceBackupTitle`, `voiceTab*Desc` (5 langues).
+- ✅ **Cartes de choix réutilisées** (Cris : « Quelle voix pour ton ingénieur est top, fais ça ailleurs ») : composant générique `src/components/ui/choice-cards.tsx` (`ChoiceCards`, une question + une carte titre/phrase par option, rôle radio), repris par `VoiceChooser` et par :
+  - « Ce qu'il dit » : **Que doit annoncer ton ingénieur ?** — **Auto** (recommandé) / **Personnalisé**. Voir la ligne « Profil d'annonces Auto » ci-dessous.
+  - « Conseils de pilotage » : **Combien de conseils pendant que tu roules ?** — Discret / Normal / Présent / Auto (`setCoachPresence`, inchangé). Clés `config.coachPresenceQuestion`, `coachPresenceCard_*`.
+  - Écartés : mode du bouton « Parler » (déjà en mode expert, deux boutons clairs), listes longues (fuseau, micro, sortie audio, voix Windows), profil radio (liste de 6+ profils avec bouton Tester).
+- ✅ **Profil d'annonces Auto** (Cris : « Quel genre de course ? ne doit pas être auto selon la course ? » puis « vrai mode auto ») : les préréglages manuels Sprint / Endurance / En ligne disparaissent.
+  - `RadioPreset` = `auto` | `custom` ; **valeur absente = Auto** (défaut des nouvelles installations), anciennes valeurs `sprint`/`endurance`/`online`/`custom` lues « Personnalisé » (leurs réglages sont gardés). Choisir Auto remet les familles d'annonces par défaut ; toucher une famille repasse en Personnalisé (inchangé).
+  - `src/lib/radioAuto.ts` (pur) : `raceKindOf(session)` → **en ligne** si `game_mode` 2 (client) ou 3 (serveur et client), sinon **endurance** si `end_et` > 3 600 s, sinon **course courte** ; `effectiveExtras` pose les familles du profil (`RACE_PROFILES`, ex-`RADIO_PRESETS`) par-dessus les réglages, en course seulement (`useRaceEngineer`), sans rien enregistrer. Débit, phases, budgets et spotter restent ceux du joueur.
+  - Rust : `LiveSession.game_mode` (`mGameMode`, `#[serde(default)]`) exposé au front. Valeurs rF2 à confirmer dans LMU (→ `VALIDATION-EN-JEU.md`).
+  - Tests : section « radio · profil d'annonces Auto » (17 assertions) dans `radio.suite.ts`.
+- ✅ **Aide au survol de chaque option** (Cris : « il faut une aide qui explique chaque option », « non au survol, sinon ça alourdit ») : composant `HelpTip` (`ui/tooltip.tsx`) — le titre suivi d'un petit « ? » ; l'explication (`tip`, déjà écrite pour la plupart des options) s'affiche au survol du titre ou au focus clavier, au lieu d'être cachée sur l'icône. Branché dans `ToggleRow`, `SettingRow`, `Row` (annonces) et les lignes faites à la main (débit radio, précision des chronos, fantôme, enregistrement, bouton du volant, micro, prénom, fournisseur / modèle du coach vocal). Pages du menu : une explication par page (`config.menuModuleTip_*`, 5 langues) au lieu du texte commun. Aucune ligne de texte ajoutée à l'écran. **2ᵉ passe** (« il manque des ? ») : 30 explications écrites (5 langues, `config.*Tip`) pour les options qui n'en avaient pas — voix (moteur, voix Windows, vitesse, volume, effet et profil radio, voix naturelle, voix en ligne : fournisseur, clé, modèle, alertes locales, phrases avec chiffres, préparation), sortie audio, baisse du son du jeu, blocage de roue, unité et fenêtres de pression, reconnaissance et bips du « Parler », dictée, captures / rejeu, relais IA gratuite, IA des questions en course, régie tablette, raccourci overlays. `CloudVoicePrepare.Row` prend une prop `tip`. Restent sans « ? » : la liste des annonces et les réglages fins du spotter (mode expert, phrase visible sous chacune), le bloc « Tester l'ingénieur » et « Personnaliser les annonces ». **3ᵉ passe** : faits aussi — 25 annonces (`config.extra_*Tip`), 4 réglages fins du spotter (`spotter*Tip`), « Personnaliser les annonces » (`vmTitleTip`) et « Tester l'ingénieur » (`engineerTestTip`), 5 langues. Plus aucune option de Config sans « ? » d'après le script de repérage.
+- ✅ **Passe « approfondis les menus »** (Cris : « c'est pas encore top ») :
+  - Coach IA : le **prompt système** (instructions du coach) passe en mode expert ; en simple restent activation, fournisseurs, modèle, voix du coach, test de connexion.
+  - Audio / Voix › Ce qu'il dit : en mode simple, la question **Auto / Personnalisé en tête** de l'onglet ; en expert, la liste détaillée reste en bas.
+  - Libellés sans jargon (5 langues) : « Niveaux de rythme ohne_speed » → Niveaux des pilotes (Alien, Compétitif…) ; « Rythme cible (overlays) » → Temps visé dans les overlays ; « Mode Drill » → Travailler mes virages faibles ; « Coaching de stint » → Suivi pendant un relais ; « Risque & cible de classe » → Éviter les risques inutiles ; « Coach de pilotage (automatique) » → Conseils de pilotage automatiques ; « Synchroniser (delta) » → Chercher les nouvelles sessions ; « Réindexer tous les XML » → Tout relire depuis le début.
+  - Suite (Cris : « les trois points ») — passent en mode expert : **débit des annonces** (Engineer / Complet) et **spotter de proximité** (section entière, réglages fins compris) dans « Ce qu'il dit » ; **raccourcis sans parler** (Statut / Mute / Répète, actions du volant, marques de revue) dans « Lui parler » ; **Travailler mes virages faibles / Suivi pendant un relais / Éviter les risques inutiles** dans « Conseils de pilotage ». En mode simple, chaque onglet audio se résume à sa question principale et à 2-4 réglages. Rien de supprimé, valeurs inchangées.
+- ⏳ Lot 2 : niveaux Discret / Normal / Bavard (liste des annonces par niveau à valider par Cris). Lot 3 : bandeau à la mise à jour (« tes réglages sont conservés »), assistant de première configuration aligné, passe sur Coach IA / Communauté.
+
+**📋 Prochaine étape** : contrôle à l'écran en `tauri dev` (Audio / Voix : les 3 cartes de voix et le basculement ; Maintenance ; modes simple et expert), puis proposer la liste des annonces de chaque niveau du lot 2.
+
+### 2026-12-02 — Captures du site : liste alignée sur le nouvel accueil
+
+**Demande** : « refaire les captures du site, le site a changé ».
+- ✅ Constat : depuis la refonte de l'accueil, le site n'affiche plus que **8 écrans** : `telemetry`, `live-overview`, `overlays`,
+  `records`, `sessions`, `leaderboard` (déjà refaite le 2026-12-02), `setup-editor` et `changelog` (page des notes, `og:image`).
+  Les 5 écrans 1.0.10 (`strategy`, `telemetry-studio`…) ne sont plus dans la galerie ; 11 images du 9 octobre ne servent plus
+  (`profile`, `references`, `config`, `config-ai`, `setups`, `session-detail`, `session-laps`, `telemetry-list`, `live-map`,
+  `live-standings`, `live-telemetry`). **Supprimées** (22 fichiers, mainteneur : « Oui, supprime » ; récupérables dans git).
+- ✅ `capture-set.ps1` : nouveau jeu `-Set site` (par défaut) avec ces 8 écrans ; `-Set all` garde toute la liste. `RELEASE.md` A.6 à jour.
+- 📋 **Prochaine étape** : prendre les captures avec la 1.0.10 (dark puis light ; `live-overview` en séance dans le jeu), redéployer le site.
+
+### 2026-12-02 — Les 8 réglages de l'ingénieur activés par défaut
+
+**Demande** : « les 8 réglages de l'ingénieur ajoutés : il faut les activer ». Décision ajoutée en section 2.
+- ✅ `radioSettings.ts` : les 8 clés retirées de `EXTRAS_OFF_BY_DEFAULT` (reste `driverSwap`). Mention « (désactivé par défaut) »
+  retirée des 8 descriptions, 5 langues. `race.suite.ts` : `pitReadback` et `cautionPit` attendus actifs. Changelog 1.0.10 réécrit
+  (« chacune se coupe dans… »). `tsc -b` propre, `npm test` 9 534 / 0 échec.
+- ⚠️ Une valeur déjà enregistrée l'emporte (`parseExtras`) : un PC de test qui a enregistré ces clés à `false` les garde coupées. Les
+  joueurs n'ont pas ces clés (1.0.10 non publiée). Avec ces réglages actifs, la validation en jeu (`VALIDATION-EN-JEU.md`, section du
+  2026-12-02) devient bloquante pour la sortie.
+- 📋 **Prochaine étape** : valider les 8 en jeu, réglages actifs d'office.
+
+### 2026-12-02 — Fenêtre d'aide redessinée
+
+**Demande** : « l'aide est moche, fais quelque chose de plus joli ». Présentation seule : mêmes contenus, mêmes liens.
+- ✅ **`HelpModal.tsx`** : raccourcis dans un panneau teinté, une carte par fonction (Spotter, Coach IA, Overlays),
+  touches dessinées une à une (« Alt+S » → [Alt] [S]) ; prérequis en lignes avec icône, entièrement cliquables
+  (chevron au survol) au lieu de cartes grises avec un lien « Ouvrir ». Notes de version et Discord en boutons bordés.
+- ✅ **Aucune clé i18n modifiée** : les libellés « Fonction — détail (précision) » sont découpés à l'affichage
+  (`splitLabel`), la forme étant identique dans les 5 langues. Un libellé sans « — » s'affiche tel quel.
+- ✅ Vérifié en thème clair et sombre (harnais temporaire hors Tauri, supprimé), `tsc` propre. Changelog 5 langues.
+- 📋 **Prochaine étape** : relecture dans l'app réelle (fenêtre étroite, EN/DE/IT plus longs) ; reprendre le même
+  langage visuel dans `AiCoachHelpModal` si le résultat plaît.
 
 ### 2026-12-02 — Tests : état des lieux et lot 1 (règles verrouillées §3)
 
@@ -1032,9 +1236,423 @@ décision « Mémoire des filtres » (section 2).
 - ✅ **Vérifié dans l'app** (`tauri dev`, binaire `target\debug`) : filtre Voiture des Records et tri par circuit des
   Sessions retrouvés après arrêt forcé + relance et après rechargement ; page Classements OK ; filtres de test remis à zéro.
   Le cas « valeur disparue » n'a pas été rejoué dans l'app (la console DevTools bloque le collage) : il est couvert par les tests.
-  `tauri dev` (Git Bash ou PowerShell) : ajouter `src-tauriesources\stt\lib` et `...\stt\sherpa` au `PATH`, sinon `STATUS_DLL_NOT_FOUND`.
+  `tauri dev` (Git Bash ou PowerShell) : ajouter `src-tauri
+esources\stt\lib` et `...\stt\sherpa` au `PATH`, sinon `STATUS_DLL_NOT_FOUND`.
 - 📋 **Prochaine étape** : faire valider par le mainteneur la liste des pages / exclusions ci-dessus (ex. persister aussi l'année
   de la carrière ou la version du jeu ?), puis commit.
+
+### 2026-12-02 — Veille concurrentielle 1.2 (build 332), passe 328 → 332 (aucun code modifié)
+
+**Demande** : relancer l'analyse de l'app concurrente pour voir les nouveautés utiles. Lecture statique de `pack_332` (chaînes des `.pyc`
+dont la source est datée du 23/11 au 30/11, 121 modules ; diffs de l'interface web contre leur installation de base du 18/11), 4 agents
+par domaine. App non lancée, aucun appel à leur serveur, aucun nom de concurrent dans notre code, aucune ligne reprise.
+- ✅ **Version** : `pack_332`, **v1.2**, installé le 01/12 ; `pack_328` supprimé par leur updater. Le PYZ de base ne contient pas leurs
+  modules : pas de diff Python, nouveauté **déduite par différence** avec l'entrée du 21/11. Valeurs des constantes (seuils, délais) illisibles.
+- ✅ **Stands / jeu** : pneus du menu **roue par roue selon le stock** (`TireManagement`), repli sur train usé, relecture après écriture ;
+  **ratio essence/énergie mesuré** puis proposé à la voix ; **pénalité à servir = menu vidé** puis ordre remis ; **main du pilote respectée**
+  (modif manuelle détectée, l'ingé cède) ; plein de départ écrit au garage ; **ligne d'entrée des stands apprise** par circuit + décompte
+  limiteur ; relance assistée du jeu après réparation du plugin ; scènes OBS automatiques ; replay instantané en overlay + commande du chat Twitch ;
+  capture rejouable des séances (standings en deltas, garage, `/rest/sessions`).
+- ✅ **Cerveau** : dangers localisés devant (voiture arrêtée / sortie, lieu, côté, forme courte si le temps manque) ; jaunes par secteur affinés ;
+  **conseil d'arrêt sous neutralisation** (box / reste) ; annonces de grip de piste ; **abonnements vocaux par tour** (position, écarts, conso,
+  pneus, voiture précise) ; sujets coupables à la voix + silence « hors volant » ; garde anti-yoyo des ordres box ; contrôle du plein sur la grille ;
+  limites de piste projetées sur la course restante ; alerte vocale « tu roules mais aucune télémétrie ».
+- ✅ **Dialogue / voix / IA** : compréhension par **appels d'outils** sur un petit modèle hébergé (texte libre jamais prononcé, arguments
+  validés contre les mots du pilote), réservée à des volontaires ; fil du dialogue (question en attente typée, « redis-moi », reproche, moral) ;
+  **read-back avant écriture** d'un ordre (négation / question / hypothèse détectées, unité manquante → question, ordre périmé au changement de tour) ;
+  **moteur de stratégie déporté côté serveur** avec mode ombre (comparaison PC / serveur) et « PC léger » ; 5 langues déclarées (allemand livré,
+  1,4 Mo) ; lexique de corrections phonétiques, micro muet annoncé ; volet social (bavardage, « X a battu ton temps »).
+- ✅ **Interface** : Dojo renommé ; **courbes face au « tour type » d'un palier de la flotte** (médiane → top 1 %) ; comparaison de deux tours
+  en 3 groupes de voies (Pilote / Châssis / Pneus) ; **bulle de l'ingé au clic sur un virage** (mesures seules + piste à essayer) + question libre
+  par virage (palier payant) ; remise à zéro par voiture ; relecture auto de la page au focus ; carte « Ma régie » en 3 tuiles ; première sortie
+  guidée (15 min d'essai) ; parrainage en entonnoir.
+- ✅ **Écarts vérifiés chez nous (grep)** : aucun `TireManagement` / `tireInventory` / `VM_FUEL_LEVEL` / obs-websocket ; `pitVoice.ts` sans
+  détection de modification manuelle ; `penalties.ts` détecte sans agir sur le menu ; `prefs.ts` = chrono seul ; `RideHeights` lu seulement dans
+  `telemetry_lab.rs` ; écouteurs focus/visibilité présents dans `App.tsx` (relecture au focus : à vérifier, pas « absent »).
+- 📋 **Idées classées** : K1 pénalité → menu vidé puis remis ; K2 main du pilote respectée sur le menu ; K3 read-back avant écriture + ordre périmé ;
+  K4 abonnements vocaux par tour ; K5 conseil d'arrêt sous neutralisation ; K6 pneus roue par roue selon le stock ; K7 ratio essence/énergie mesuré ;
+  K8 ligne d'entrée des stands apprise + décompte limiteur ; K9 bulle de l'ingé par virage dans `TelemetryView` ; K10 voies Châssis / Pneus dans la
+  comparaison de tours ; K11 dangers localisés devant ; K12 petits gains (anti-yoyo box, limites de piste projetées, alerte télémétrie muette,
+  lexique de dictée, relance assistée du jeu). Restent ouverts de la passe précédente : J4 (jaunes par secteur), J8 (contrôles au départ).
+  Écartés : moteur déporté côté serveur et carnet social synchronisé (contraire à « rien ne quitte le PC sans accord »), parrainage, écurie ouverte,
+  Twitch / replay vidéo, plein écrit au garage (risque d'écrire sur le mauvais setup).
+- 📋 **Prochaine étape** : arbitrage du mainteneur ; si go, K1 + K2 + K3 ensemble (même zone `pitVoice.ts`, faible effort, désactivés par
+  défaut selon la règle « Nouveautés issues de la veille »), format `TireManagement` à capturer en jeu avant K6.
+
+### 2026-12-02 — Idées de veille K1 à K12 : implémentation (non commité, rien de vérifié en jeu)
+
+**Demande** : « fais tout » sur la liste K1 à K12 de l'entrée précédente. Tout est **désactivé par défaut** (règle « Nouveautés issues de la
+veille »), aucun nom de concurrent dans le code, aucune ligne reprise, aucun Rust modifié.
+- ✅ **Ingénieur, 8 réglages** (`RADIO_EXTRAS`, tous dans `EXTRAS_OFF_BY_DEFAULT`, interrupteurs dans Config › Voix › Annonces) :
+  `pitReadback` (K3 : `preparePitCommand` calcule le plan sans écrire, relecture, « oui / non », ordre périmé après 30 s, changement de tour
+  ou entrée aux stands — `pitOrder.ts`) ; `penaltyMenu` (K1 : `servePenaltyInMenu`) ; `cautionPit` (K5 : `cautionPit.ts`, box si les arrêts
+  restants ne changent pas) ; `lapReports` (K4 : « l'essence tous les 3 tours », 3 abonnements au plus — `lapReports.ts`) ; `fuelEnergy`
+  (K7 : essence avant l'énergie, tenu 2 tours, une fois par relais — `fuelEnergy.ts`) ; `pitEntry` (K8 : ligne d'entrée apprise par circuit,
+  médiane de 3 entrées, config `pit_entry_lines` — `pitEntry.ts`) ; `hazards` (K11 : voiture immobile 3 s devant, préavis ≤ 12 s —
+  `hazards.ts`) ; `limitsPace` (K12 : `limitsOnPace` dans `penalties.ts`).
+- ✅ **Voix** : 7 annonces déclarées au catalogue et dans les listes de préparation (`vPenMenuSet`, `vCautionBox`, `vCautionStay`,
+  `vFuelBeforeEnergy`, `vTrackLimitsPace` ; urgentes : `vPitEntrySoon`, `vHazardAhead`), plus 7 réponses `live.sp*`. **Voix préparée** :
+  relancer « Préparer la voix » une fois, seules les nouvelles phrases sont générées (le cache garde le reste).
+- ✅ **Télémétrie, 2 drapeaux** (Préférences › Analyse : nouveautés) : `an_corner_bubble` (K9 : `cornerAdvice.ts`, faits mesurés + une piste
+  à essayer, sans IA, carte « Ton ingénieur · T{n} » dans `TelemetryView`) ; `an_chassis_lanes` (K10 : `chassisLanes.ts`, hauteur de caisse
+  et température des pneus par essieu, référence en pointillés ; `RideHeights` n'est demandé au backend que drapeau actif).
+- ✅ **Déjà couverts, rien à coder** : K2 (main du pilote : `usePitAutoEnergy.ts`, `handsOff`) ; anti-yoyo des ordres box
+  (`PitWindowTracker`, une annonce par relais) ; menu des pneus par roue déjà reconnu (`FL TIRE`, `F TIRES`).
+- ⏸ **Non faits** : K6 partie « stock de trains » (format jamais capturé, pas de code à l'aveugle) ; voie « glissement » de K10 (aucun canal
+  vérifié dans nos fichiers) ; K12 alerte « aucune télémétrie », lexique de dictée, relance assistée du jeu.
+- ✅ **Vérifs** : `npm test` 8 870 réussis, 0 échec (tests des nouveaux modules dans `race.suite.ts`, `watch1202`) ; ESLint propre sur les
+  fichiers touchés ; `tsc -b` sans erreur hors `src/routes/Classement.tsx` (`useDropStaleChoice`, autre session). Changelog 1.0.10
+  « added » (3 items, 5 langues). Points en jeu listés dans `VALIDATION-EN-JEU.md` (section du 2026-12-02).
+- ⚠️ **Hypothèses à confirmer en jeu** : nom de l'élément « pénalité » du menu LMU (K1) ; `yellow_flag_state` 1/2 = stands fermés (K5) ;
+  `in_pits` vrai dès la ligne d'entrée (K8) ; cadence du classement suffisante pour l'immobilité (K11) ; unité de `RideHeights` (mètres,
+  vue dans les tests Rust) à l'écran (K10).
+- ✅ **Paquets de voix v2 générés et mis en ligne** : les v1 (sains, identiques en local, en ligne et installés) avaient 41 morceaux de retard
+  par langue (21 de ce lot, 21 du lot du 24/11). `build.mjs --langs fr,en,es,de,it --generate --yes --zip --version 2` : 41/41 partout,
+  ≈ 0,50 $, 0 manquante, archives `voice-pack/voice-pack-<langue>-v2.zip` (hors git), v1 conservés. La relecture d'ordre
+  (`spPitOrderConfirm`, texte variable) n'est pas dans le paquet : dite par Piper. Envoi des seuls `-v2.zip` (commandes de `upload-packs.sh` à la main : le script prend aussi les v1 et s'arrête sur `--keep-old-files`) ; v1 toujours servis ; empreinte publique = locale pour les 5. `VOICE_PACKS` passé en version 2 dans `assets.rs`, `cargo test --lib assets` OK (4/4) :
+  - `VoicePackAsset { lang: "fr", version: 2, label: "Cartesia", size: 26031000, sha256: "071c182e287a9543b49b1abe2a9997f96fb5495cfe887af8ed43e15cb4815ef4" },`
+  - `VoicePackAsset { lang: "en", version: 2, label: "Cartesia", size: 26615946, sha256: "9d84096645b30d8988d9bfa06dfe5351908826323ccb43860764913e7e894ec7" },`
+  - `VoicePackAsset { lang: "es", version: 2, label: "Cartesia", size: 30282766, sha256: "89fd50fe6a144fb54bd301d4c1f0710a6aaa64f6a8acc7cad2c672abe7477ca8" },`
+  - `VoicePackAsset { lang: "de", version: 2, label: "Cartesia", size: 29862264, sha256: "c10a4f592b34af97f3223fc3ea0070e7b9c1e5023ffcbc078e34696a330aa51a" },`
+  - `VoicePackAsset { lang: "it", version: 2, label: "Cartesia", size: 30761271, sha256: "e506c76c01bd9148c122f50e21b506d421f82cc0c3d33ea87e356e534971c309" },`
+  ⚠️ Deux clés Cartesia ont été collées dans la conversation de cette session : à révoquer. Si un texte d'annonce change après la
+  validation en jeu, relancer la même commande (seuls les morceaux modifiés sont régénérés) et refaire les lignes.
+- ✅ **Mises à jour proposées après une mise à jour de l'app** (demande du mainteneur : « afficher le changelog et proposer les mises à
+  jour nécessaires », en tenant compte de la version installée et de la nouvelle). L'app jugeait un paquet « installé » dès que
+  `manifest.json` existait, sans version : un joueur en v1 n'aurait jamais reçu le v2.
+  - **Rust** : `pack.version` écrit à l'installation (`assets.rs`), lu par `voice_pack::installed_version` (absent = 1, cas des paquets
+    déjà installés) ; `AssetInfo.update_to` = version publiée si l'installée est plus ancienne, sinon 0 (`pack_update`).
+  - **Système** : `src/lib/postUpdate.ts`, liste de sources `() => Promise<UpdateTask[]>` (aujourd'hui les paquets de voix, toutes langues
+    installées) ; ajouter une source = une fonction + ses textes `postUpdate.task_<kind>`. Rien n'est lancé d'office.
+  - **Interface** : la fenêtre « Mise à jour installée » (`WhatsNewModal`, déjà pilotée par `lastSeenVersion` → version installée)
+    affiche une section « À mettre à jour » au-dessus du changelog, avec bouton, progression et état ; fenêtre désactivée dans les
+    réglages → un message à la place ; `VoicePackRow` (Config › Audio / Voix) affiche « mise à jour disponible » et le même bouton.
+  - **Vérifs** : `npm test` 8 872 / 0 échec (`whatsnew.suite` : `outdatedVoicePacks`), `cargo test --lib -- assets voice_pack` 8/8, ESLint
+    propre, `tsc -b` sans erreur hors `Classement.tsx`. Changelog 1.0.10 « improved » (5 langues). **Jamais vu à l'écran** (Tauri requis).
+    Ce PC a les 5 paquets v1 installés sans `pack.version` : cas de test tout prêt pour le premier lancement de l'app de dev.
+- ✅ **Vu dans l'app de dev** (lancée avec `resources/stt/lib` et `stt/sherpa` dans le `PATH`) : bouton **DEV · Simuler une mise à
+  jour de l'app** en tête du journal (`import.meta.env.DEV`, recule `last_seen_version` d'une version) → la vraie fenêtre s'ouvre avec
+  « À mettre à jour » et les 5 paquets ; le mainteneur a lancé les 5 téléchargements : `pack.version` = 2 partout, 979 phrases en
+  français. Retours appliqués : nom de la voix sur la ligne (« Voix naturelle de l'ingénieur (français) », sans nom de fournisseur à la demande du mainteneur), fenêtre
+  élargie (`max-w-3xl`), section aussi visible dans l'aperçu.
+- ✅ **Journal des versions lisible** (retour : « illisible ») : `Changelog.tsx` réécrit — colonne `max-w-3xl`, une carte par version
+  repliable (dernière + installée ouvertes) avec titre de version et compte par type, chaque nouveauté = titre court + détail au clic
+  (`splitItem` dans `changelogView.ts` : coupe au premier « : », « ( », « — » ou fin de phrase dans les 90 premiers caractères ; les
+  mises en avant restent dépliées). `npm test` 9 174 / 0 échec, ESLint propre. Changelog 1.0.10 « improved ».
+- ✅ **Journal par thème** (retour : « classer par thème sinon on ne comprend pas ») : `changelogView.ts` — 11 thèmes
+  (`CHANGELOG_THEMES` : ingénieur et radio, voix, coach, télémétrie, stratégie et stands, setups, overlays, régie tablette, classements
+  et site, sessions et Live, application), déduits du texte **anglais** par mots-clés (`itemTheme` : sujet en tête, puis titre, puis
+  texte entier ; `theme` facultatif sur un élément pour l'imposer). `groupByTheme` ; chaque thème est un bloc repliable avec son compte
+  par type, déplié d'office si la version a 15 nouveautés au plus ou si le thème a une mise en avant. `splitItem` rend aussi le sujet
+  en tête (« Télémétrie · Nouvelle vue Studio »).
+- ✅ **Détail raccourci** (retour : « on donne trop d'infos inutiles ») : `shortDetail` n'affiche que la première phrase du détail,
+  « Tout lire » pour le reste. C'est un pansement d'affichage : les **textes eux-mêmes restent trop longs** (281 éléments en 1.0.10).
+  **Règle pour la suite** : un élément de changelog = ce qui change pour le joueur en une ou deux phrases, sans chiffres de mesure ni
+  détails de fonctionnement.
+- ✅ **Pied de page fixe** (demande) : `Footer` en `sticky bottom-0`, plus compact ; bouton « haut de page », messages et carte de
+  débrief remontés pour ne pas le recouvrir. Vu dans l'app de dev. `npm test` 9 528 / 0 échec, ESLint propre.
+- ✅ **Textes de la 1.0.10 réécrits en court** (retour : « le changelog est pour les joueurs ») : les 282 nouveautés, 5 langues,
+  au format « Sujet : ce qui change pour le joueur » (142 caractères en moyenne, 212 au plus ; aucun nom de moteur ou de fournisseur,
+  aucun chiffre de mesure, emplacement du réglage gardé). Rapport 1 pour 1 : ordre, type et mises en avant inchangés. Les libellés de
+  menus cités en es/de/it n'ont pas tous été vérifiés contre `src/i18n` — **à relire**.
+- ✅ **Journal en gros blocs** (retours : « fais des grosses sections que l'on déplie », « il faut tout afficher ») : chaque thème est
+  un bloc **replié** avec son total ; déplié, il montre **toutes** ses nouveautés rangées par type (ajouts, améliorations, corrections),
+  mises en avant d'abord. Un texte de 240 caractères au plus s'affiche en entier, sans clic (`ITEM_INLINE_MAX`). Colonne sur toute la largeur de la page (retour : « on peut utiliser plus de largeur »). Vu dans l'app de dev.
+  `npm test` 9 530 / 0 échec, ESLint propre.
+- ✅ **Largeur** : journal des versions en pleine largeur (changelog 1.0.10 « improved »). La page Config, élargie à la demande puis
+  jugée trop large par le mainteneur, est **revenue à `max-w-4xl`**.
+- ✅ **« (Cartesia) » retiré** de la description du paquet de voix (`voicePack.desc`, 5 langues), à la demande. Les listes de
+  fournisseurs de la voix IA en ligne (`prefsCloudVoice`, `s1P2`) gardent le nom : c'est un choix proposé au joueur.
+- ✅ **Captures du site préparées pour la 1.0.10** (à prendre à la sortie, avec le reste) : `capture-set.ps1` gagne 5 écrans
+  (`strategy`, `telemetry-studio`, `setup-compare`, `session-debrief`, `tablet` capturé dans Edge via `p`/`w`) et `-Set new` ;
+  la galerie de `index.html` a leurs 5 vignettes (légendes 5 langues dans `i18n.js`), **cachées tant que l'image n'existe
+  pas** (`data-pending`, montrées par `app.js` au chargement, filtres compris). Vérifié en local (`community-site`) : 18
+  vignettes sans les images ; avec une fausse `strategy-dark.png`, elle apparaît (repli de thème compris), puis retirée.
+  `RELEASE.md` A.6 complété. Les 36 captures existantes (9 octobre) restent à refaire avec la 1.0.10 publiée.
+- ✅ **Accueil du site refait, direction « course »** (maquette `community/mockups/accueil-lmu.html` validée par le
+  mainteneur, qui veut l'ADN de l'app et la page Classements inchangée) : `<main>` de `index.html` réécrit — titre condensé
+  incliné « Chaque tour. Chaque secteur. Chaque dixième. » (le `<h1>` porte aussi « LMU Stats Viewer — … Le Mans Ultimate »
+  pour le référencement ; `<head>` et SEO du commit `37884c8` intacts), **meilleurs temps en direct** (`assets/js/best.js` :
+  pour Hypercar/LMP2/LMP3/GT3, le combo le plus roulé avec pilote nommé, lien vers `combo.html` ; chiffres de `/stats`),
+  « Ce que fait l'app » (8 tuiles), 3 écrans forts, vidéo, galerie réduite à la demande (« trop d'info, peu
+  lisible ») aux 7 écrans choisis par le mainteneur (records, sessions, classements — nouvelle capture `leaderboard-{light,dark}.png`
+  de la page Classements de l'app, ajoutée à `capture-set.ps1` —, éditeur de réglages, live,
+  overlays, télémétrie ; 4 puis 3, centrés), titre seul, sans filtres ; les 5 vignettes 1.0.10 en attente n'y sont plus, bande finale d'installation, FAQ réduite à 6
+  questions existantes. Styles à part (`assets/css/accueil.css`, classes `acc-*`, variables de `site.css` : clair et
+  sombre) ; 53 clés i18n × 5 langues. Retirés de l'accueil : spotlight, communauté, « fonctionnement », tableau des
+  prérequis (leurs clés restent dans `i18n.js`). Ancres de l'en-tête (`#features #gallery #install #faq`), `[data-dl]`,
+  `#verTag` gardés. `site.css`, en-tête commun, classements/combo/pilote **non touchés**. Vérifié en local : clair, sombre,
+  téléphone (pas de débordement, Télécharger visible sans défiler) ; ~5 écrans sur grand écran après la galerie réduite (13 avant). Police des titres : pile système (Bahnschrift sous Windows) — une police condensée auto-hébergée
+  reste à télécharger, avec accord. Non déployé, non commité.
+- ✅ Accueil, retouches : les grandes images (premier écran, 3 écrans forts) ouvrent la visionneuse sur la même capture
+  (`[data-zoom]`, `app.js`) ; titre de la bande finale « Roulez. Analysez. Progressez. » (5 langues, choisi par le mainteneur).
+- ✅ Revue de l'accueil face à la 1.0.10 : FAQ a7 corrigée (« Config › Partager », 5 langues). Constats : les captures
+  du 9 octobre montrent l'ancien menu (Références, ni Classements ni Stratégie) à côté de la nouvelle `leaderboard` ;
+  Overlays vide (0 actif), Télémétrie en vue classique avec le Coach IA non configuré ; Coach IA et Débrief absents des
+  tuiles. À refaire à la sortie 1.0.10 (le pied de page de l'app de dev affiche encore v1.0.9).
+- ✅ Tuiles de l'accueil : « Records, sessions et débrief » et « Setups et Coach IA » (fournisseurs gratuits), 5 langues.
+  `capture-set.ps1` (déjà réduit à `-Set site` = 8 écrans affichés, hors de cette session) : consignes précisées —
+  `telemetry` en **vue Studio**, `overlays` avec widgets actifs, `live-overview` en session. 24 captures inutilisées
+  supprimées du dépôt (hors de cette session ; plus aucune référence).
+- 💡 **Idée (mainteneur) : se connecter avec Steam sur le site** pour voir directement son classement. Le serveur a déjà
+  l'OpenID Steam (`api/src/steam.ts`) et le site un repère « moi » (`?me=#xxxx` depuis l'app, « C'est moi ») ; il
+  manquerait un mode « site », un cookie de session et un bouton dans l'en-tête — touche la page Classements, donc à
+  proposer en détail avant.
+- 📋 **Prochaine étape** : relecture de l'accueil par le mainteneur puis déploiement ; relecture des textes courts (surtout es/de/it) et des thèmes ; séance de validation en jeu des 8 réglages un par un, puis capture du menu des stands avec stock de pneus
+  limité (course d'endurance) pour décider de K6 ; commit après validation du mainteneur.
+
+### 2026-12-02 — Site communautaire : référencement (« lmu leaderboards »)
+
+**Demande** (suggestion d'un utilisateur) : être trouvé sur « lmu leaderboards » / « lmu stats », pas seulement « lmu stats viewer ».
+- ✅ Titres et descriptions orientés recherche, traduits (FR/EN/ES/DE/IT) dans le dictionnaire de `site/assets/site.js`
+  (`meta.lbTitle/lbDesc/comboTitle/comboDesc/pilotTitle/pilotDesc`), seule source des textes. `classements.html`,
+  `combo.html`, `pilote.html` : `lang="en"` et textes anglais par défaut (langue par défaut de `boot.js`), `og:*`, `twitter:card`.
+  `chrome()` gère `data-i18n-attr` ; `setPageMeta()` précise titre/description sur combo (circuit, classe) et pilote (nom).
+- ✅ `api/src/seo.ts` (ce qui découle de l'adresse seulement) : `<link rel="canonical">`, `og:url`, `hreflang` (5 langues +
+  `x-default`, via `?lang=`) injectés dans les pages indexables ; canonique d'un combo = circuit, tracé, classe (filtres exclus).
+  `GET /robots.txt` et `GET /sitemap.xml` (un classement par circuit × tracé × classe, variantes de langue).
+- ✅ Version des fichiers du site passée à `?v=76`. Tests : `api/test/seo.test.ts` (9) ; suite API 76/76 ; titres vérifiés
+  dans le navigateur (`community-site`) en EN/FR/DE, sans erreur console.
+- ✅ Commité (`37884c8`), poussé et déployé. Site déclaré dans Google Search Console et Bing Webmaster Tools (validation DNS
+  OVH), `sitemap.xml` envoyé aux deux. Lien « LMU Leaderboards » ajouté au README (`6746804`), au modèle de `release.yml`, aux
+  notes de la v1.0.9 (via `gh`) et en pied de `scripts/release-notes.mjs` (toutes les langues sur la page Notes de version).
+- ✅ 2026-12-03, avec l'accord du mainteneur : image de partage des pages de classement → `leaderboard-dark.png`, et
+  titre/description « toutes classes » (`meta.comboTitleAll/DescAll`) au lieu de « All classes » glissé dans la phrase.
+- ⏳ Discord et forum LMU : message prêt, publié à la version finale (choix du mainteneur). Message Reddit prêt, à publier par lui.
+- 📋 **Prochaine étape** : vers le 2026-12-16, vérifier que Google et Bing ont lu le sitemap et quelles requêtes amènent des visites.
+  Pages de classement verrouillées (mémoire) : toute autre retouche visible (ex. titre H1) se propose d'abord.
+
+### 2026-12-01 — Ménage du projet (caches et builds)
+
+- ✅ Supprimés (tous régénérables, ignorés par git) : `src-tauri/target` (~184 Go), `dist`, `.vite`, `tsconfig.*.tsbuildinfo`, `scripts/stt-eval/__pycache__`, caches hyperframes de `videos/lmu-splash-motion` (`.hyperframes`, `.media`, `.thumbnails`, `.waveform-cache`).
+- 📋 Conservés volontairement : `node_modules`, `brag-output`, `videos/*/renders`, `.claude/worktrees`, `voice-pack`, modèles STT/TTS, clés et `.env`.
+- 📋 **Prochaine étape** : le prochain `tauri dev`/`build` recompilera Rust depuis zéro (long).
+
+### 2026-11-24 — Télémétrie : vue Studio (non commité)
+
+**Demande** : « je veux la vue que propose [l'outil étudié] pour la télémétrie », construite **à côté** de la vue classique.
+- ✅ `components/telemetry/studio/` : `TelemetryStudio` (mise en page), `StudioMap` (carte plein cadre SVG, caméra de poursuite
+  qui tourne avec la voiture ou vue d'ensemble, trajectoire colorée par pédales, référence en pointillés, fantôme au même
+  instant, numéros de virage redressés), `StudioRadar`. Bouton « Vue Studio » dans `TelemetryView` (`usePageState
+  telemetry.studio`) ; même état de données (tour, référence, réalignement, analyse, lecture), sélecteurs réutilisés.
+- ✅ Purs et testés : `lib/telemetry/studioGeom.ts` (projection en mètres, cap sur ±20 m, position interpolée, lissage
+  angulaire, écart en mètres au même instant), `lib/telemetry/drivingRadar.ts` (5 axes, `null` si incalculable ; points à
+  travailler groupés par phase).
+- ✅ `TelemetryChart` : options `compact` (ni légende ni graduations X) et `fill` (aire sous la courbe) ; vue classique inchangée.
+- ✅ Corrigé après essai du mainteneur (« l'image tremble ») : cap point à point → cap sur ±20 m + rotation lissée + position
+  interpolée entre échantillons.
+- ✅ Vu dans l'app (`tauri dev`, Spa), avec référence (« Cette session ») : cartes pilote, fantôme, écart en m.
+- ✅ Retours du mainteneur (« les graphiques sont sur le tracé », « ça saccade encore ») : carte passée en **canvas**
+  (`Path2D` préparés une fois, seule la caméra change), voiture centrée dans la zone libre entre les panneaux (mesurés en
+  direct), panneaux opaques, vue toujours sombre (portée `.dark` sur le bloc, design « verre »), écart rapporté au début du
+  tour (il partait de −49 s), courbes pleine hauteur, cadrage par défaut 420 m. **Validé par le mainteneur** (« c'est bon »).
+- ✅ 2ᵉ retour (« pas top », « le retour à la vue classique renvoie à la liste », « thème pas adapté ») : garde de 600 ms
+  sur « Retour » après la sortie de Studio (un double-clic sur « Vue classique » tombait sur « Retour », même place) +
+  bouton « Liste » séparé dans Studio ; Studio suit le thème de l'app (plus de sombre forcé, palettes claire et sombre) ;
+  courbes en **fenêtre glissante ±300 m** (±9 s en temps) autour du curseur en mode poursuite ; carte : halo de fond,
+  bords de piste lumineux, trajectoire « néon » (double trait, pas de `shadowBlur` coûteux), référence en points ronds,
+  voiture plus grande. **Validé par le mainteneur** (« c'est mieux »).
+- ✅ 3ᵉ retour (« Vue Studio ne fonctionne pas, le bouton doit être sous la carte ») : bouton déplacé sous la carte de la
+  vue classique (pleine largeur) ; garde de 600 ms à l'entrée (un double-clic retombait sur « Vue classique », même
+  place en haut à gauche, et ressortait aussitôt). Pas revu à l'écran (RustDesk au premier plan).
+- ❌→✅ « Toujours pas » : vraie cause = **boucle infinie** introduite par la fenêtre glissante des courbes. uPlot
+  signale le changement d'échelle après la garde `applyingZoomRef` ; chaque graphe renvoyait donc le zoom imposé comme
+  zoom utilisateur → `setZoom` → nouveau zoom → … (moteur de page à 100 %, fenêtre figée sur la vue classique, F5 sans
+  effet). Corrigé dans `TelemetryChart` (dernière plage appliquée mémorisée, jamais renvoyée) + filet dans Studio
+  (`onChartZoom` ignore une plage égale à l'affichée). Vérifié dans l'app : Studio s'ouvre, lecture fluide, CPU au repos 0 %.
+  Leçon : tout zoom piloté qui change à chaque image doit être neutre côté `onZoom`. **Confirmé par le mainteneur.**
+- 📋 **Prochaine étape** : commit de la passe veille + Studio.
+
+### 2026-11-24 — Idées de veille implémentées (non commité)
+
+**Demande** : « fais tout » après l'étude du jour, puis mettre à jour aides, visite, onboarding, prompts.
+Toutes les nouveautés sont **désactivées par défaut** (règle « Nouveautés issues de la veille », § 2).
+- ✅ **G9 pénalités en attente** : `src-tauri/src/commands/lmu_ui_socket.rs` (client RFC 6455 sans dépendance,
+  `ws://127.0.0.1:6398/websocket/ui`, abonnement `LiveStandings`, `penalties.DT/SG/TIME` par `slotID`), lancé avec le pont REST,
+  seulement après `session_ready()` ; réglage `lmu_ui_socket` (store `uiPenaltyFeed`, sous « Pénalités détaillées ») ; exposé
+  `rest.ui_penalties` ; `PenaltyTracker.update(…, ui)` type la pénalité quand le centre de messages se tait. `b64` de
+  `widget_server.rs` passé `pub(crate)`.
+- ✅ **G12 relais pilote** : `mSteamID` lu dans `LMU_Data` (`vehScoringInfo` à 1632 + 560, pas 584, +536 ; disposition recoupée
+  avec `mIsFixedSetup` = 1980 et `LMU_TELEM_BASE` = 128464), gardé seulement si le nom du pilote concorde avec le bloc rF2 ;
+  `LiveStanding.steam_id` (texte) ; `engineer/driverSwap.ts` ; famille radio `driverSwap` (1ʳᵉ de `EXTRAS_OFF_BY_DEFAULT`).
+- ✅ **G10 tours suspects** : `LapEligibility.limitsOk/limitsGained`, `state.strictLimits` (réglage `coach_strict_limits`).
+- ✅ **G1 conditions** : `coach/conditionsDiff.ts` (paliers 1-3, effet plus dur / plus facile / neutre ; vent en km/h comme
+  `LiveWeather`), méta de réf enrichie (`tyreLeft`, `windSpeed`, `windDir`), annonce une fois par réf et par séance
+  (`coach_conditions_note`) ; contexte IA « Conditions vs coach reference » + « Pending penalties » ; prompt système (< 6 500 car.).
+- ✅ **G2 silences** : `coach/silence.ts`, motif dominant après 2 tours sans diagnostic (`coach_silence_note`).
+- ✅ **G13 avis par conseil** : `radioLog.coachSay` (clé `coach:<code>`), conseils du coach dans la revue radio, malus de redite 3 min.
+- ✅ **G11 bips** : `brakeCue.ts` (3-2-1 + freinage, repères `brake_dist` de la réf coach chargée par le hook), bip d'angle mort
+  (même `ProximitySpotter`), `useDriveCues` dans `App` ; drapeaux `brake_cues` / `blind_spot_beep` (Voix › Annonces + onboarding « Sons »).
+- ✅ **Assistant setup** : gravité (1 ou 2 crans), virages moyens (chaînes lentes/rapides alternées), 4ᵉ verdict + conseil de suite.
+- ✅ **Stratégie** : tour de formation en option (1er relais + total). **Overlay Météo** : élément « Prévision » (off).
+- ✅ Corrigé : contexte IA « wind … m/s » alors que la valeur est en km/h.
+- ✅ Visite guidée (coachP1, setupsP2), changelog 1.0.10 (5 langues), `VALIDATION-EN-JEU.md` § 000.
+- ✅ Tests : 8 517 TS, Rust OK (dont 5 du websocket) ; typecheck `tsconfig.app.json` et lint propres. Pas d'essai en jeu.
+- ⏳ Écarté après analyse : outil de pression à froid (déjà couvert par la fenêtre de pression de l'ingénieur), chat de stream,
+  Event Booth, abonnement. **G3 vidéo par tour** non commencé : demande ffmpeg (téléchargement à valider) ou Media Foundation.
+- 📋 **Prochaine étape** : dérouler `VALIDATION-EN-JEU.md` § 000 en jeu (surtout le websocket 6398 au chargement), puis décider de G3.
+
+### 2026-11-24 — Veille concurrentielle : GO Fast 3.1.0 (lecture statique REA, aucun code modifié)
+
+- ✅ **Cible** : `%LOCALAPPDATA%\GOFast\current` (Velopack), `GOFast.App.dll` 3.1.0, .NET 9, WPF + Blazor WebView2, SQLite/EF Core,
+  Kestrel local (source navigateur OBS, accès LAN). Multi-jeux : LMU, iRacing, ACC, AC, AMS2, F1. Lecture des métadonnées (REA
+  `inspect_managed_artifact`) et des chaînes ; membres trop volumineux pour REA (budget 64 Mo). App non lancée, aucun appel réseau.
+- ✅ **LMU** : shared memory rF2 + lecteur natif, import des `.duckdb` du jeu (via le `duckdb.dll` de LMU), REST (`/rest/watch/*`,
+  `/rest/garage/getPlayerGarageData`, `/rest/garage/UIScreen/RepairAndRefuel`, `/rest/sessions/weather`), **websocket `/websocket/ui`**,
+  installation auto des `.svm`, fin de séance LMU auto, touche « cache-setup » pour le stream.
+- ✅ **Neura** (ingénieur IA, cloud `neura.gofast.gg`) : analyse par virage contre un tour de comparaison (Pro Lap / classement / perso),
+  phases Braking/Coasting, points de focus + « habitudes », radar de compétences, **refus explicites** quand la preuve manque, correction des
+  conditions (piste, vent, carburant plus lourd que la référence).
+- ✅ **Autres** : vidéo par tour (capture D3D11 + ffmpeg, buffer tournant, quota disque) synchronisée au replay avec épingles Neura ;
+  optimiseur de setup par questionnaire (problème / zone / vitesse / gravité, puis suivi « résolu / autre problème ») ; outil pression pneus ;
+  overlays (bips avant point de freinage, angle mort, météo prévue, chat Twitch/Kick/YouTube) ; mode événement (rig, classement) ; VR OpenXR.
+- 📋 **Idées retenues pour arbitrage** : G1 correction conditions/carburant dans la comparaison au tour de référence ; G2 refus motivés du coach ;
+  G3 vidéo par tour liée à la télémétrie ; G4 questionnaire « problème de comportement » → réglages ; G5 bip d'angle mort ; G6 mode « cache-setup »
+  pour le stream ; G7 sonder `/websocket/ui` ; G8 radar de compétences. Détail : réponse de session du 24/11.
+- 📋 **Prochaine étape** : arbitrage du mainteneur ; si go, G1 + G2 (logique coach seulement, sans nouvelle dépendance).
+- ✅ **Passe approfondie (même jour)** : REA refuse les membres de `GOFast.App.dll` même filtrés (budget de 64 Mo) → désassembleur IL
+  maison en Python (scratchpad, `ildump.py` : chaînes, appels, champs, constantes par méthode, 28 897 méthodes). REA utilisé sur
+  `GoFastOverlays.Components.dll` (`ev_d0d50a1f…`) et le JS `wwwroot` (`ev_a8c52112…`, JS lisible et commenté).
+  Constats vérifiés dans le code IL :
+  - **Websocket LMU** `ws://127.0.0.1:6398/websocket/ui`, envoi `{"messageType":"SUB","topic":"LiveStandings"}`, lecture
+    `body[].slotID` + `penalties.{DT,SG,TIME}` → type de pénalité par voiture. Chez nous : rien sur 6398.
+  - **REST** : `VM_STEER_LOCK` (angle de braquage, pour l'échelle du volant à l'import), `WM_COMPOUND-W_FL…RR` (gomme par roue),
+    `wearables.body.aero/suspension`, `/rest/watch/sessionInfo` (`endEventTime`, `maxTime`), prévision `WNV_*` sur 5 nœuds (déjà chez nous).
+  - **Tours** : un tour « valide » qui gagne des pas de limites de piste pendant le tour est marqué SUSPECT ; la complétion attend la
+    confirmation du jeu (`mTotalLaps`) et rejette les « téléportations ». Changement de pilote détecté par steamId (relais).
+  - **Conditions vs référence** (`ConditionsDiffService`) : piste, air, carburant (poids), âge des pneus, humidité, densité de l'air,
+    vent (force + direction, 8 secteurs), gomme (5 niveaux LMU), humidité de piste (sec < 0,33 humide < 0,66 mouillé), composé ;
+    seuils par jeu sur 3 paliers ; phrase « plus facile / plus dur / mixte » + effet du vent sur les lignes droites.
+    Chez nous : `staleness.ts` bascule seulement fresh/indicative (temp > 8 °C, humidité > 0,1, composé, build), sans rien dire au pilote.
+  - **Neura** : radar local à 3 axes (virages = vitesses mini/moyennes vs réf ; volant = variation totale du braquage normalisé ;
+    pédales = écart de traces sur une grille filtrée médiane) ; contrôle « tour complet » d'une réf (≥ 90 % de points X/Y, longueur
+    ±5 % de la carte) ; taxonomie de 17 constats (brakePoint, peakBrake, brakeRamp, brakeRelease, trailBrake, entrySpeed, turnIn,
+    apexLine, apexPoint, coast, throttlePickup, fullThrottle, exitLine, steering…) ; résumés en cache marqués FRESH/STALE selon la
+    version du moteur ; avis sur un constat avec 5 raisons (inexact, mauvais endroit, peu clair, inutile, autre).
+  - **Overlays** : compte à rebours sonore 3-2-1 avant le point de freinage de la réf (Web Audio, 3 styles, avance réglable, position
+    extrapolée entre deux lectures) ; analyse du virage en direct (temps et vitesse à l'apex vs réf) ; alerte « classe plus rapide »
+    avec ETA ; mesure de fraîcheur des données affichées (lecture → affichage, horloges calées).
+  - **Vidéo** : capture de la fenêtre du jeu, ffmpeg `h264_nvenc/amf/qsv` sinon CPU, segments en anneau (`ringMinutes`), son du seul
+    jeu (repli « tout ce que j'entends »), découpe par tour, diagnostic de saccades, lecture synchronisée de 2 vidéos côte à côte.
+  - Hors sujet pour nous : boutique de setups, outil de pression ACC (cibles 27/30 psi), tâches internes, Event Booth (QR par relais).
+- 📋 **Idées révisées** (détail dans la réponse de session) : G1 conditions vs réf montrées au pilote ; G2 refus motivés ;
+  G9 pénalités par le websocket 6398 ; G10 tour « suspect » (limites gagnées pendant le tour) ; G11 bip de freinage 3-2-1 ;
+  G12 relais pilote par steamId ; G13 avis par constat du coach ; G3 vidéo par tour (gros chantier).
+
+### 2026-11-23 — Voix préparée : noms de classe recollés depuis le paquet (non commité)
+
+**Demande** : « c'est Piper qui me donne les messages de test » / « on a les phrases enregistrées pour ça », puis « Oui, ajoute-les ».
+
+- ✅ **Diagnostic** (journal `absent du paquet de voix, Piper : …` + empreintes du paquet FR installé) : les réponses chiffrées du banc d'essai sont bien recollées (« 42 minutes restantes », « pneus à 85 degrés »…). Piper ne prenait la main que sur les phrases avec une classe (« Position 2 en LMP2… ») ou un nom de pilote (« Devant toi, J. Weber… », voulu). Cause : `cls` figurait dans `FREE_TEXT_VARS`, donc tout gabarit avec `{{cls}}` était écarté.
+- ✅ `cloudVoiceSegments.ts` : `buildLexicon(…, classNames)`. Avec une liste, `{{cls}}` est un morceau nommé (comme le circuit de l'accueil), accepté sans chiffre si le texte cite une classe connue (`mentionsClass`) ; `classPieces` → morceaux à préparer. `voice.ts` passe `RADIO_CLASSES` (nouvel export de `engineer/text.ts` = Hypercar, LMP2, LMP3, GT3, GTE, les noms que `radioClass` peut dire) et ajoute les morceaux à `cloudSegmentPrepTexts` (donc à « Préparer la voix » et au script du paquet). Classe hors liste → Piper comme avant.
+- ✅ Tests : `radio.suite` (+7 : deux gabarits enchaînés, classe sans chiffre, classe hors liste, nom de pilote). `voice.suite` « liste du banc : toute préparée d'un coup » prépare maintenant `list.all` comme le bouton (l'ancien raccourci `prepare` filtrait les textes à chiffre, « L M P 2 »). `tsc`, eslint, `npm test` 8350/8350.
+- ✅ **Paquets regénérés** (clé fournie par le mainteneur dans la conversation, passée en variable d'environnement seulement ; ⚠️ à révoquer) : 31 FR, 28 EN, 30 ES, 32 DE, 31 IT morceaux, 0 échec, ≈ 0,10 $. Archives `voice-pack/voice-pack-<langue>-v1.zip` refaites (on reste en v1 : jamais publiés dans une version de l'app), `VOICE_PACKS` (tailles + sha256) mis à jour dans `assets.rs`. Copiés dans `%APPDATA%/com.cparfait.lmustatsviewer/voice_pack/<langue>` du poste de dev : « Position 2 en LMP2, 1.7 sur le leader », « En tête en Hypercar », « GT3 derrière, 2 secondes » entièrement couverts.
+- ✅ **Mis en ligne** (demande du mainteneur) : les 5 anciens `voice-pack-*-v1.zip` supprimés sur le VPS, nouveaux envoyés par `upload-packs.sh`, tailles publiques vérifiées, sha256 du FR public = celui de `VOICE_PACKS` (pas de cache intermédiaire, openresty seul). Un navigateur qui aurait déjà téléchargé un paquet v1 dans la semaine peut le garder en cache (`immutable`) : l'app vérifie le sha256 et refuserait l'ancien.
+- 📋 **Prochaine étape** : relancer l'app (manifestes relus au démarrage), rejouer « quelle position » dans le banc d'essai (voix du paquet attendue) ; révoquer la clé Cartesia donnée dans la conversation.
+
+### 2026-11-23 — Page Stratégie refondue en 3 étapes (non commité)
+
+**Demande** : « je ne trouve pas que la page soit bien explicite actuellement et optimisée », puis « Tout (points 1 à 4) ».
+
+- ✅ **Parcours en 3 étapes** (`Strategy.tsx` réécrit) : bandeau cliquable Essais → Plan de course → En course, chaque étape avec son état ; chaque carte numérotée avec une ligne « pourquoi ».
+- ✅ **Valeurs mesurées en essais** : `PrepState.m?: PrepMeasures` (rythme moyen glissant sur 20 tours propres, meilleur tour, L/tour, réservoir, énergie/tour, usure du pneu le plus usé, perte au stand), fusion pure `mergeMeasures` (renvoie le même objet si rien ne change), relevé à chaque tour bouclé dans `useRacePrep` (`PrepTracker.lastClean`). Stocké dans `race_prep_map` existant (champ optionnel, rétrocompatible). Bouton « Utiliser ces mesures dans le plan ».
+- ✅ **Feuille de relais** : un seul état `strategy.form` (usePageState, mémoire seulement), champs groupés Course / Voiture et rythme / Équipe (réglages d'équipe masqués en solo), badge « jeu » / « essais » sur les champs pré-remplis (effacé à la saisie), bouton « Reprendre depuis le jeu » (écrase) + alerte si le circuit du jeu ≠ celui de la feuille, tours par relais calculés si vides (réservoir ÷ conso, ou énergie), erreurs par champ, liste de ce qui manque. Nouveaux champs conso L/tour, réservoir, énergie %/tour. `planStints` calcule `fuelL` / `energy` par relais (tours + 1 tour de marge `FUEL_MARGIN_LAPS`, plafonnés au plein), `totalLaps`, `fuelTotalL`. Résumé chiffré + colonne carburant/énergie + légende.
+- ✅ **Menu des stands** : interrupteur `gameWrites` sur place (même réglage que Config), bloc « Arrêt prévu » (arrêt par défaut = `num_pitstops` de la séance de course), bouton « Préparer cet arrêt dans le jeu » → `planStop` (nouveau `racePlan/stopPlan.ts`, réutilise `planPitCommand` : `pitFuelEnd` avec besoin d'énergie ou litres à embarquer, `pitTyresAll` / `pitTyresNone`), chaque écriture confirmée puis menu relu.
+- ✅ i18n 5 langues (≈ 75 clés `strategy.*` ajoutées, 6 obsolètes retirées), changelog 1.0.10 (improved). Tests : `plan.suite` + carburant par relais, `plan.measures`, `plan.stop`. `tsc` propre, eslint propre, `npm test` 8343/8343.
+- ⏳ Pneus neufs : la gomme choisie est la première du menu hors « No Change » / pluie (pas la gomme montée). Pas vérifié dans le jeu (écriture du menu, relevé des mesures en vraie séance).
+- ✅ **Retour utilisateur (capture)** : les placeholders (6:00, 1:58.4, 20, 25, 3.2, 90) passaient pour des valeurs saisies, d'où « il manque : Durée… » sur des champs qui semblaient remplis. Les exemples s'affichent maintenant « ex. … » en italique pâle ; les champs requis vides ont un bord pointillé ambre et un badge « à remplir » ; perte au stand vide → indication « Vide : 25 s, la valeur de Config » ; volant max vide → « sans limite ». Curseurs demandés puis abandonnés par l'utilisateur (« Reprendre depuis le jeu » suffit).
+- 📋 **Prochaine étape** : en `tauri dev` avec LMU, rouler 5-6 tours puis un arrêt en essais, vérifier les valeurs de l'étape 1, « Utiliser ces mesures », puis en course « Préparer cet arrêt » sur une voiture à énergie et une GT sans énergie.
+
+### 2026-11-23 — Onboarding : bouton dev « Rejouer l'assistant » + icône voix déplacée (non commité)
+
+- ✅ **Config › Maintenance** : action « Rejouer l'assistant de configuration (dev) », visible seulement si `import.meta.env.DEV` (absente des builds de release). Nouvelle action de store `replayOnboarding()` (`onboardingActive: true`, `onboardingSkipped: false`) : la config enregistrée n'est pas touchée, mais terminer l'assistant relance `runSetup` (import complet). Libellés `config.replayOnboarding(Tip)` en 5 langues.
+- ✅ **Assistant** : le bouton haut-parleur (voix de l'assistant) n'est plus en haut à droite de l'en-tête. Il est posé **dans** le bloc de l'étape courante, en haut à droite (position absolue ; à l'étape Préférences, il se cale sur le bandeau d'import). Fonctionnalité pas encore publiée, donc pas d'entrée de changelog.
+- ✅ **Phrase radio `coach.voiceUnavailable`** réécrite (5 langues, 3 variantes ≤ 70 car.) : elle explique que la question demande le coach IA en ligne et qu'il ne répond pas (avant : « Coach IA injoignable, vérifie qu'il est bien branché », peu parlant). Même clé, donc même logique (`noAnswerKey` / `radioErrorKey`). La voix préparée en ligne se régénère depuis le nouveau texte. Entrée de changelog 1.0.10 ajoutée.
+- ✅ **Banc d'essai de l'ingénieur** (assistant, Config — `askEngineer` en `dryRun`) : sans réponse locale, hors test « sans IA », il dit la nouvelle phrase `coach.voiceTestNeedsAi` (« Pour cette question, il me faut le coach IA. Tu pourras le configurer plus tard dans Config, rubrique Coach IA. »), que le coach soit coupé ou incomplet. En course, rien ne change. `noAnswerKey(enabled, mode, testing)`. La clé est ajoutée à `CLOUD_PREP_ANSWER_KEYS`, 3 cas de test en plus.
+- ✅ **Visite guidée** : `tour.welcomeVoice` ne salue plus (« Salut, et bienvenue… » retiré, 5 langues). Elle commence par « Je vais te faire le tour du propriétaire… », car l'assistant vient déjà d'accueillir. ⚠️ Les paquets de voix préparée v1 (`VOICE_PACKS`) contiennent l'ancien texte entier (empreinte du texte complet). Sans nouveau paquet, l'intro de la visite est donc dite par Piper.
+- ✅ `tsc` propre, `npm test` 8329/8329. ⏳ Non vérifié dans l'app.
+- ✅ **Paquets de voix regénérés** (jamais publiés, donc on reste en version 1) : 5 phrases par langue générées (≈ 0,12 $), archives `voice-pack/voice-pack-<lang>-v1.zip` refaites, `VOICE_PACKS` (taille + sha256) mis à jour dans `assets.rs`. ✅ **Uploadés** : les 5 adresses `https://lmu.cparfait.ovh/packs/voice-pack-<lang>-v1.zip` répondent avec la bonne taille. Sur le VPS, `docker/lmustatsviewer/packs` appartenait à root (créé par Docker au montage), d'où un `tar: Permission denied` ; il appartient maintenant à `debian` (`sudo chown`). Le premier essai a échoué (`Load key … error in libcrypto`) car `~/.ssh/id_ed25519` est une clé PuTTY. `deploy.sh` et `upload-packs.sh` acceptent maintenant `DEPLOY_SSH_KEY` (option `-i`), réglée dans `community/.deploy.env` sur `~/.ssh/id_ed25519_openssh`, la même clé au format OpenSSH. Un paquet installé n'est jamais comparé à la version publiée (seul `manifest.json` compte) : sur le poste de dev, il faut supprimer puis retélécharger chaque paquet après l'upload.
+- 📋 **Prochaine étape** : en `tauri dev`, rejouer l'assistant depuis Config et vérifier la place de l'icône à chaque écran (accueil, préférences, bilan).
+
+### 2026-11-23 — Prompt système du Coach IA aligné sur le contexte actuel (non commité)
+
+**Demande** : « est-ce que ce prompt système est encore à jour ? » puis « Oui, mets à jour ».
+
+- ✅ Constat : `prompts/system.ts` (réécrit le 18/10, 7957a7c) ignorait les sections ajoutées depuis au contexte. `radio.ts` les connaissait déjà.
+- ✅ 5 langues, structure en 5 parties gardée : règle 3 → « Facts computed by the app » et « Computed tyre/brake insights » priment, sans recalcul ; méthode étape 3 → noms de virage seulement depuis « Corners of this track », secteurs sinon ; exemple « freine 10 m plus tard au virage 1 » → sans virage nommé ; tours `invalid` / `pause` / `partial` exclus du rythme ; pneus **et freins** ; « Fixed setup » → aucun changement de setup ; nouvelles puces Références (Ideal braking reference, Video lap guide, Engineering notes = cibles, pas des mesures, source citée) et « estimate » (arrêts des rivaux). Ligne « Question radio » gardée : sert encore quand le prompt radio dédié est désactivé.
+- ✅ Taille : FR 6 303 caractères (max des 5), sous la borne de 6 500 du test. `postrace.suite` : +8 contrôles par langue (renvois aux sections, pas de « virage 1 » inventé). 8 319 tests, `tsc` OK. Changelog 1.0.10 (improved), 5 langues.
+- ⏳ Un prompt personnalisé dans Config › Coach IA n'est pas touché (voulu). Pas testé sur un vrai modèle.
+
+**📋 Prochaine étape** : lancer une analyse post-course sur une session avec virages et setup fixe, et vérifier que le coach cite les noms de la liste et ne recalcule pas les « Facts ».
+
+### 2026-11-23 — Config : tailles de texte harmonisées (non commité)
+
+**Demande** : « la taille des polices n'est pas la même pour tous les menus principaux » (capture : Config › Maintenance).
+
+- ✅ `ConfigV2.tsx` : `ActionRow` en `text-sm font-medium` (comme `ToggleRow`) ; titre de `CollapsibleSection` en `text-sm font-semibold` (était en taille de base, plus gros — vaut pour toutes les sections repliables de la Config) ; « Version » en `text-sm` (était `text-xs`) ; « Notes de version » en `font-medium`, icône 16 px ; « Vérifier les mises à jour » en `text-sm`, hauteur 36 px (était `text-xs`). Changelog 1.0.10 (fixed), 5 langues. `tsc`, ESLint OK.
+- ⏳ Non vérifié à l'écran (la Config ne s'affiche pas hors Tauri).
+
+**📋 Prochaine étape** : contrôle visuel de Config › Maintenance et Audio / Voix (sections repliables) dans l'app.
+
+### 2026-11-23 — Voix préparée : lots A et C en français, en local (non commité)
+
+**Demande** : « Oui, lot A + C FR » ([PLAN-VOIX-PREPAREE.md](PLAN-VOIX-PREPAREE.md)).
+
+- ✅ **Lot A** : `scripts/voice-pack/build.mjs` + `entry.ts` (bundle esbuild, comme les tests du coach). Liste = `buildPrepList` sur les textes par défaut + noms de circuit du catalogue ; empreinte = `cloudPhraseKey` (nouvelle fonction exportée de `cloudVoice.ts`, même formule que le cache : un fichier du cache se reprend tel quel) ; voix Cartesia par défaut de la langue (`defaultVoiceByLang`), `sonic-3.6`, vitesse 1,05. Reprend le cache local (`%LOCALAPPDATA%\com.cparfait.lmustatsviewer	ts_cloud`), génère le reste seulement avec `CARTESIA_API_KEY` + `--generate --yes` après devis (clé jamais écrite ni affichée). Sortie `<out>/<langue>/<empreinte>.audio` + `manifest.json` (+ `missing.txt`). **FR : 318/318 repris du cache, 9,4 Mo, 0 $.** `/voice-pack/` ignoré par git.
+- ✅ **Lot C** : `commands/voice_pack.rs` (`voice_pack_manifest|missing|read`, dossier `<app_data>/voice_pack/<langue>/`, lecture seule, langue et empreinte validées, 2 tests) ; `lib/voicePack.ts` (manifestes chargés au démarrage, réglage `voice_pack` activé par défaut) ; `voice.ts` : `packOn(code)` = pas de voix en ligne active + paquet installé et activé → phrase entière ou annonce chiffrée recollée depuis le paquet, **toutes priorités**, jamais le réseau, Piper sinon ; trace `absent du paquet de voix, Piper : …` dans `app.log`. Paquet lu quelle que soit la vitesse réglée (D2). `localOnly` (visite, « Tester ») reste en Piper. Moteur « voix système » : pas de paquet.
+- ✅ Tests `voice.suite` (+7) : paquet pour l'urgent et l'info, aucune requête, Piper pour une phrase absente, couverture, réglage coupé, joueur avec sa clé. `tsc -b`, ESLint, 8277 tests, `cargo test voice_pack` OK.
+- ✅ Paquet FR installé en local dans `%APPDATA%\com.cparfait.lmustatsvieweroice_packr` pour écoute.
+- ⏳ Pas de changelog : rien de visible pour les joueurs tant que le paquet n'est pas distribué (lots B et D). Non vérifié à l'oreille.
+
+- ✅ **Lot B + début du lot D** (« faire un pack téléchargeable pour ne pas avoir à le refaire pour les joueurs ») : script `--zip [--version N]` → `voice-pack/voice-pack-<langue>-vN.zip` (racine `<langue>/`, PowerShell `Compress-Archive`) + taille + sha256 + ligne à coller. `assets.rs` : type `voicepack`, `VOICE_PACKS` (vide tant que rien n'est publié), URL `github.com/cparfait/lmustatsviewer/releases/download/voice-packs-vN/voice-pack-<langue>-vN.zip`, extraction dans `<langue>.new` puis remplacement, suppression ; test `voice_packs_are_pinned`. `VoicePackRow` (télécharger, interrupteur, Tester, supprimer) dans Config › Audio / Voix › Voix et dans l'assistant ; rendu seulement si un paquet est publié ou installé. Changelog 1.0.10, 5 langues.
+- ✅ Mesure : **≈ 318 phrases et morceaux par langue** (pas 850). FR complet depuis le cache (archive v1 : 9 786 138 octets, sha256 `a5e4b7b9…dd5a`). EN/ES/DE/IT : 0 dans le cache, 1 271 à générer, ≈ 2,15 $ (devis du script).
+- ⏳ Génération EN/ES/DE/IT : à lancer par le mainteneur avec sa clé (`CARTESIA_API_KEY`). Publication (release `voice-packs-v1` + lignes `VOICE_PACKS`) : attend la réponse écrite de Cartesia.
+
+- ✅ **Hébergement sur le VPS, pas GitHub** (demande du mainteneur) : `VOICE_PACK_BASE = https://lmu.cparfait.ovh/packs`, URL `…/packs/voice-pack-<langue>-vN.zip`. Serveur : option `packsDir` (`PACKS_DIR`), route `/packs/*` en lecture seule, `Cache-Control: public, max-age=604800, immutable` (noms versionnés), test API (67/67) ; compose : volume `./packs:/app/packs:ro` ; `update.sh` ne touche pas `packs/`. Dépôt : `community/scripts/upload-packs.sh|.cmd [langues]` (même `.deploy.env` que deploy.sh, une connexion SSH, `tar --keep-old-files` : jamais d'écrasement, puis vérification de la taille publique). **Ordre de mise en ligne** : `deploy.cmd` une fois (volume), puis `upload-packs.cmd`, puis lignes `VOICE_PACKS` + release de l'app.
+- ✅ Cartesia en tête de la liste des voix IA et fournisseur par défaut (`DEFAULTS.provider`) ; listes de fournisseurs des textes réordonnées (5 langues) ; changelog.
+
+- ✅ **Génération lancée avec la clé fournie par le mainteneur** (passée en variable d'environnement seulement ; ⚠️ clé visible dans la conversation : à révoquer et remplacer après coup).
+- ✅ **Voix off de la visite guidée dans le paquet** : `entry.ts` ajoute les `tour.<étape>Voice` (normalisés par `normalizeForTts`, désormais exporté) ; `SpeakOpts.packOnly` (texte long dit entier depuis le paquet, sinon Piper, jamais le réseau ni le recollage) ; `tourNarration.narrate` → `announce(…, { packOnly: true })`. Test `voice.suite`.
+- ✅ **Voix de l'assistant du premier lancement** (« il faut une voix à l'arrivée pour expliquer les paramétrages ») : textes `onboardingVoice.{welcome,app,voice,sound,mic,test,done}` × 5 langues ; **livrée avec l'app** (`public/voice/onboarding/<langue>/<écran>.mp3` + `manifest.json` = sha256 du texte : texte modifié → fichier non lu) car aucune voix n'est installée au premier lancement ; `--onboarding` dans le script (régénère seulement les textes changés) ; 35 fichiers, 4,4 Mo, ≈ 0,25 $. `lib/onboardingNarration.ts` (HTMLAudio, même préférence que la voix de la visite, silence si fichier absent ou lecture refusée avant tout geste) ; bouton haut-parleur sur l'assistant ; `SetupPreferences.onPage`. Changelog 5 langues. ⚠️ Mêmes conditions Cartesia que le paquet (fichiers distribués dans l'installeur).
+
+- ✅ **5 paquets complets** (voix off de la visite comprise), 0 échec, ≈ 3,25 $ au total (paquets + visite + assistant). Archives `voice-pack/voice-pack-<langue>-v1.zip` (hors git), lignes prêtes pour `VOICE_PACKS` :
+  - `VoicePackAsset { lang: "fr", version: 1, label: "Cartesia", size: 12590815, sha256: "02404d0050c2213c088debb84c21d2365b07af951fd12db6cdcb071014d24bc2" },`
+  - `VoicePackAsset { lang: "en", version: 1, label: "Cartesia", size: 12825453, sha256: "382f607acbe42c76e18126d9b0b75039cbd5aef5e2c266ddafcb2e0134ad1fc8" },`
+  - `VoicePackAsset { lang: "es", version: 1, label: "Cartesia", size: 14785758, sha256: "46c64b8f960a350aeded825b69817bf5c5d143f768bd277d724310b25c0c7398" },`
+  - `VoicePackAsset { lang: "de", version: 1, label: "Cartesia", size: 14523815, sha256: "1fd6ffb9acba9fa1b2b6a451238c66f4871c43995e1a998103b9faebf68e160f" },`
+  - `VoicePackAsset { lang: "it", version: 1, label: "Cartesia", size: 14813497, sha256: "e001a2bc7abf20c0ced2aeb535cd8b6fb2889d5d54530dd7b89fd0f8305cf353" },`
+  Paquet FR à jour copié dans `%APPDATA%\com.cparfait.lmustatsvieweroice_packr` pour écoute.
+
+- 🐛 **Retour du mainteneur (banc de test en Piper)** : cause principale = paquet **sans morceaux** (le script n'appelait pas `setCloudSegmentSource(segmentTemplates)` → `cloudSegmentPrepTexts` vide : 318 phrases entières au lieu de ≈ 900 avec nombres, unités et parties fixes ; aucune réponse chiffrée ne se recollait). Corrigé dans `entry.ts`, ≈ 570 morceaux par langue générés en plus (≈ 2,45 $), archives refaites (les lignes `VOICE_PACKS` ci-dessus sont **périmées**, cf. sortie du script). Vérifié par sonde : « position » et « qui est devant » contiennent un nom de pilote → Piper (attendu). Dans le test sur base vierge, le paquet n'était de toute façon pas installé (pas publié).
+- ✅ **Morceaux générés** (2ᵉ passe) : FR 906, EN 898, ES 916, DE 899 complets ; **IT d'abord 855/898 : crédits Cartesia épuisés, complété ensuite (898/898)** (HTTP 402 `quota_exceeded`) sur les 43 derniers (surtout des noms de circuit, `voice-pack/it/missing.txt`) → archive IT non créée. Relancer `--langs it --generate --yes --zip` après recharge (≈ 0,03 $). Lignes `VOICE_PACKS` à jour (remplacent les précédentes) :
+  - `VoicePackAsset { lang: "fr", version: 1, label: "Cartesia", size: 23378043, sha256: "7bb8443be535e5572fb61854bfa83cb8997c6421dee91eb9b70f74739719c9cc" },`
+  - `VoicePackAsset { lang: "en", version: 1, label: "Cartesia", size: 24043529, sha256: "574b5470b17b4f68bffb17ea63f3a60ded3341508171f1e3110734e88332073e" },`
+  - `VoicePackAsset { lang: "es", version: 1, label: "Cartesia", size: 27228057, sha256: "6d339253cf946d9aed45a9d5b9c28c7692c0b07bb8dbb66a0d3a800c8d02a60c" },`
+  - `VoicePackAsset { lang: "de", version: 1, label: "Cartesia", size: 26822085, sha256: "b93790402116d07c1d8b6743b1fc274b34d33cc2c3f73cbdcd7f28046b85c57a" },`
+  - `VoicePackAsset { lang: "it", version: 1, label: "Cartesia", size: 27683034, sha256: "e61a147c2d9d976637888e609ab4b32ef7d8f46beab8431d9dc11adbb4224a78" },` (43 derniers morceaux générés avec une 2ᵉ clé fournie par le mainteneur, elle aussi à révoquer.)
+- ✅ Banc : « tu es combien », « on est combien » → position (`router.ts`) ; question non comprise : la réponse « pas compris » s'affiche aussi dans le fil (`emit coach-voice`, avant : « … » sans fin).
+
+**📋 Prochaine étape** : écouter (assistant sur base vierge, visite guidée, banc de test) ; révoquer la clé Cartesia exposée ; après accord écrit de Cartesia : `deploy.cmd`, `upload-packs.cmd`, coller les 5 lignes ci-dessus dans `VOICE_PACKS`, publier.
+
+### 2026-11-23 — Premier lancement : préférences réglées pendant l'import (non commité)
+
+**Demande** : « des réglages qu'on pourrait demander au lancement la première fois ? micro, sons, voix à télécharger… liste tout et ajoute ça au parcours ».
+
+- ✅ **Inventaire retenu** (ce qui sert au premier lancement, le reste reste en Config) : langue ; thème, icône de la barre des tâches, mises à jour auto, intro, voix de la visite ; ingénieur vocal (activation, voix Piper de la langue à télécharger + génération des phrases proposée après téléchargement, débit Ingénieur/Complet, volume, effet radio, prénom à la radio, écoute d'un exemple) ; sons (sortie audio, son du jeu baissé, bips PTT) ; micro et commandes vocales (modèle Vosk, dictée Parakeet, micro + vumètre, touche « Parler », bouton du volant, Maintenir/Bascule). **Écartés** : coach IA (clé tierce, renvoyé à Config › Coach IA dans le bilan), communauté (déjà proposée au lancement par `CommunityInvite`, après l'assistant), overlays (masquage auto déjà par défaut), fuseau horaire, raccourcis secondaires.
+- ✅ `Onboarding.tsx` : sélecteur de langue (drapeaux) sur l'écran d'accueil. L'import part puis l'assistant enchaîne sur l'étape `prefs` **pendant** l'import (`startImport`) ; bilan quand les deux sont finis (sinon écran d'attente). Erreur d'import → écran d'erreur comme avant. Étape `indexing` supprimée. Le bilan rappelle la visite et le coach IA (`onboarding.doneNext`).
+- ✅ `components/onboarding/SetupPreferences.tsx` (chargé en `lazy`) : 4 écrans, Sons et Micro seulement si l'ingénieur vocal est activé ; tout facultatif.
+- ✅ Refactor : `ShortcutCapture`, `WheelButtonRow`, `MicDeviceRow` (+ vumètre), `WakeWordRow`, `DriverNameRow`, `ToggleRow` sortis de `ConfigV2.tsx` vers `components/config/VoiceSetupRows.tsx` (partagés, comportement inchangé).
+- ✅ Textes `onboarding.prefs*` × 5 langues, changelog 1.0.10 (added). `tsc -b`, ESLint, 8270 tests OK. Rendu des 4 écrans vérifié au navigateur (montage manuel, hors Tauri : catalogues de voix vides).
+- ⏳ Non vérifié dans l'app Tauri : téléchargements pendant l'import, vumètre, capture du bouton volant, sélecteur de langue de l'accueil.
+
+- ✅ **Retours du premier essai** : (1) écran Micro incompréhensible (Vosk / Parakeet / moteur de dictée) → `onboarding/SpeechModels.tsx` : un seul choix « Complète (recommandée) » (Vosk + Parakeet, dictée Parakeet) ou « Légère » (Vosk seul), un bouton qui télécharge ce qui manque ; le détail reste en Config. (2) « tester l'ingénieur comme si on était en course pour qu'il réponde à des questions test » → `EngineerRaceTest.tsx` : course d'exemple (`sampleLiveData`, déjà utilisée par « Tester »), questions à la voix **ou** tapées, fil questions / réponses (événement `coach-voice`). Pendant qu'il est affiché, `lib/engineer/testMode.ts` (compteur) fait passer la touche « Parler », le bouton du volant et le mot déclencheur en `dryRun` (`useCoachVoice`) : course d'exemple hors séance, commandes reconnues non exécutées. Placé à la fin de l'écran Micro et dans Config › Parler › Tester (au-dessus de l'ancien testeur local / IA). Une « course de démo » scriptée a été essayée puis retirée (ce n'était pas la demande). Changelog 1.0.10, 5 langues ; tsc, ESLint, 8270 tests OK.
+- ✅ **Retours suivants** : banc de test **au micro** avec des **questions sûres** (pour ne pas entendre « pas compris ») : `engineerTest.questions`, 8 questions par langue vérifiées une à une (routeur + réponse sur `sampleLiveData`, sonde esbuild hors dépôt) — carburant, écart, position, dernier tour, temps restant, température des pneus, pilote devant, arrêt. Bouton « Maintenir pour parler » qui émet `ptt-wheel` (même chemin que le volant). Banc en **dernier écran** (`test`) de l'assistant, **seulement si l'ingénieur vocal est activé** (demande : « si la personne l'active »). Config › Parler : `SpeechModels` remplace `DictationEngine` + liste Vosk (« pareil sur la config pour alléger »). Thème sombre par défaut (section 2).
+- ✅ Choix de la voix dans l'assistant (« utiliser Pierre par défaut ou faire tester les voix pour faire choisir ») : `lib/usePiperPick.ts` (sorti de `ConfigV2`, partagé) → l'écran Ingénieur vocal liste chaque voix installée et chaque locuteur (UPMC › Jessica, Pierre) avec « Tester » et un bouton radio. **Pierre par défaut (décision du mainteneur 2026-11-23)** : la préférence FR valait déjà UPMC / locuteur 1 (`stores/app.ts`, non persistée), mais le catalogue proposait Tom au téléchargement → on entendait Tom. `assets.rs::default_voice_id` : en FR, la voix proposée (étiquette « voix par défaut », bandeau, accueil de la voix) est UPMC ; test du catalogue étendu. Choix explicite existant inchangé ; un joueur qui n'a que Tom garde Tom (repli de `resolve_model`).
+- ✅ Voix IA en ligne expliquée (« il faut l'expliquer ») : ligne + bouton « Comment ça marche ? » (`CloudVoiceGuide`) sur l'écran Ingénieur vocal de l'assistant ; guide complété (`cloudGuide.s1P4` : visite et « Tester » toujours en voix locale ; `s3P4` : phrases préparées seulement avec la voix IA activée).
+- 💡 **Redemandé (2026-11-23)** : « proposer les voix Cartesia par défaut, sauf quand on n'a pas la phrase » = la demande du 2026-11-06 (voix préparée livrée avec le logiciel). Plan rédigé : [PLAN-VOIX-PREPAREE.md](PLAN-VOIX-PREPAREE.md) (paquet par langue téléchargeable, lu « paquet d'abord, Piper sinon », 5 lots, 6 décisions D1-D6). Conditions Cartesia lues le 2026-11-23 : redistribution ni autorisée ni interdite, usage commercial selon l'abonnement → mail à Cartesia avant toute publication ; dev et tests locaux possibles avant.
+- ⚠️ Bases de test dans `%APPDATA%\com.cparfait.lmustatsviewer` : vraie base = `test_bak_lmu_cache.db*`, voix/modèles d'origine = `test_bak_tts` / `test_bak_stt` ; premier essai = `test_run1_lmu_cache.db*`. À restaurer après les tests.
+
+**📋 Prochaine étape** : sur base vierge dans l'app, dérouler accueil (changer de langue) → import → 4 écrans (télécharger la voix et le modèle Vosk pendant l'import, tester micro et volant) → bilan → visite guidée narrée avec la voix téléchargée.
 
 ### 2026-11-23 — Overlays : masquage automatique global « Masquer hors piste » (non commité)
 

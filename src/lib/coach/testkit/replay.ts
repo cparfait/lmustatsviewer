@@ -31,8 +31,13 @@ export interface ReplayResult {
  * après le `combo-changed` initial (comme le fait le service async) → les fenêtres
  * sont projetées et des `corner-passed` sont émis.
  */
-export function replayEngine(frames: CoachFrame[], ref?: CoachRef | null): ReplayResult {
+export function replayEngine(
+  frames: CoachFrame[],
+  ref?: CoachRef | null,
+  opts: { strictLimits?: boolean } = {},
+): ReplayResult {
   const state = createCoachState();
+  state.strictLimits = opts.strictLimits ?? false;
   const events: CoachEvent[] = [];
   for (const f of frames) {
     const r = stepCoach(state, f);
@@ -76,6 +81,9 @@ export function refFromLapFrames(frames: CoachFrame[]): CoachRef | null {
       tcMap: 1,
       absMap: 1,
       lapsSincePit: 0,
+      tyreLeft: 0,
+      windSpeed: 0,
+      windDir: 0,
     },
     "ghost",
   );

@@ -18,8 +18,11 @@
  * liste se voit dans le bandeau, et le bandeau disparaît dès qu'elle est installée.
  */
 
+import { VOICE_NAMES } from "@/lib/voiceNames";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { HelpTip } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 import { create } from "zustand";
 import { AlertTriangle, Check, Download, Loader2, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -62,13 +65,20 @@ export function VoiceDownloads({
   variant = "list",
   onInstalled,
   pick,
+  noName = false,
+  inline = false,
 }: {
   kind: "tts" | "stt";
-  variant?: "banner" | "list";
+  /** `single` : une seule voix, celle de la langue (FR : Pierre), sans choix. */
+  variant?: "banner" | "list" | "single";
   /** Appelé après une installation réussie (pour rafraîchir tts/stt_available). */
   onInstalled?: () => void;
   /** Voix TTS : choisir et écouter directement dans la liste. */
   pick?: PiperPick;
+  /** `single` sous la carte de la voix (`VoiceChooser`) : le prénom y est déjà. */
+  noName?: boolean;
+  /** `single` dans la carte : seulement la coche verte et « Tester » (voix installée). */
+  inline?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [catalog, setCatalog] = useState<AssetInfo[]>([]);
@@ -120,6 +130,17 @@ export function VoiceDownloads({
   }, []);
   // Au montage, puis après chaque installation ou suppression (quel que soit le rendu).
   useEffect(refresh, [rev]);
+
+  // Voix imposée (`single`) : la voix par défaut de la langue, et son locuteur imposé
+  // (UPMC → Pierre en français), choisis d'office dès qu'elle est installée.
+  const langCode = (i18n.language || "en").slice(0, 2).toLowerCase();
+  const mainVoice = catalog.find((a) => a.kind === "tts" && a.lang === langCode && a.is_default);
+  const forced = variant === "single" && mainVoice?.installed && pick
+    ? pick.options.find((o) => o.voiceId === mainVoice.id && o.label.toLowerCase() === (DEFAULT_SPEAKER[langCode] ?? o.label.toLowerCase()))
+    : undefined;
+  useEffect(() => {
+    if (forced && pick && pick.value !== forced.value) pick.onSelect(forced.value);
+  }, [forced, pick]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -211,6 +232,57 @@ export function VoiceDownloads({
       {t("config.assetDlBtn", { size: a.size_mb })}
     </Button>
   );
+
+  if (variant === "single") {
+    const main = rows.find((a) => a.is_default) ?? rows[0];
+    // Prénom d'affichage commun à toutes les langues (`voiceNames.ts`).
+    const name = VOICE_NAMES.pc;
+    if (inline) {
+      if (!main.installed || !forced || !pick) return null;
+      return (
+        <span className="flex items-center gap-1.5">
+          <span title={t("config.assetInstalled")}>
+            <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.assetInstalled")} />
+          </span>
+          <TestButton onClick={() => pick.onTest(forced.value)} />
+        </span>
+      );
+    }
+    // Sous la carte : la ligne ne sert plus qu'à télécharger (installée → dans la carte).
+    if (noName && main.installed && busyId !== main.id) return null;
+    // Installée : la coche et « Tester » juste à droite du prénom (comme dans les cartes).
+    if (!noName && main.installed) {
+      return (
+        <div className="cfg-row flex items-center gap-2 rounded-md border border-border p-3">
+          <span className="text-sm font-medium">{t("config.voiceSingle", { name })}</span>
+          <span title={t("config.assetInstalled")}>
+            <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.assetInstalled")} />
+          </span>
+          {forced && pick && <TestButton onClick={() => pick.onTest(forced.value)} />}
+        </div>
+      );
+    }
+    return (
+      <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+        {!noName && <span className="text-sm font-medium">{t("config.voiceSingle", { name })}</span>}
+        <span className={cn("flex flex-wrap items-center gap-2", noName && "w-full justify-between")}>
+          {main.installed ? (
+            <>
+              <span className="flex items-center gap-1 text-xs text-success">
+                <Check className="h-3.5 w-3.5" />
+                {t("config.assetInstalled")}
+              </span>
+              {forced && pick && <TestButton onClick={() => pick.onTest(forced.value)} />}
+            </>
+          ) : busyId === main.id ? (
+            progressBar
+          ) : (
+            downloadButton(main)
+          )}
+        </span>
+      </div>
+    );
+  }
 
   if (variant === "banner") {
     // Modèle proposé : la voix par défaut (TTS) / le modèle unique (STT). Le bandeau
@@ -322,6 +394,9 @@ function Radio({ checked, onClick }: { checked: boolean; onClick: () => void }) 
     </button>
   );
 }
+
+/** Locuteur imposé d'une voix à plusieurs locuteurs, par langue. */
+const DEFAULT_SPEAKER: Record<string, string> = { fr: "pierre" };
 
 function TestButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
@@ -449,7 +524,7 @@ export function DictationEngine() {
 
   return (
     <div className="space-y-1.5">
-      <div className="text-sm font-medium leading-tight">{t("config.dictTitle")}</div>
+      <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.dictTitleTip")}>{t("config.dictTitle")}</HelpTip></div>
       <p className="text-xs text-muted-foreground/80">{t("config.dictHint")}</p>
 
       <div className="flex items-center justify-between gap-3 py-0.5">

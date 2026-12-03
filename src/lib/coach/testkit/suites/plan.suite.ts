@@ -11,10 +11,12 @@ import { chooseEnergy, energyItem, energyNeed, energyOptions, EnergyWatch } from
 import { parseJsonl, slimFrame, toJsonl, type RecordedFrame } from "@/lib/replay/format";
 import { mmss, runBench } from "@/lib/replay/bench";
 import { filterRaces, highlights, matchRounds, recurring, standings, summarize, titleMath, type Championship } from "@/lib/career";
-import { recommend, applyStep, nextVersionName } from "@/lib/setupAssistant";
+import { recommend, applyStep, nextVersionName, stepsFor } from "@/lib/setupAssistant";
 import { trackSun, trackGeo, isNight } from "@/lib/racePlan/sun";
 import { planStints, clock, fullStintLaps, hm, type PlanInput } from "@/lib/racePlan/stintPlan";
-import { PrepTracker, emptyPrep, ready, isDone, type PrepState } from "@/lib/racePlan/prep";
+import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, type PrepState } from "@/lib/racePlan/prep";
+import { planStop } from "@/lib/racePlan/stopPlan";
+import type { PitMenuItem } from "@/lib/api";
 
 const base: PlanInput = {
   raceS: 3600,
@@ -70,6 +72,55 @@ export function run(): void {
     eq(fullStintLaps(15, null), 15, "sans énergie virtuelle : le réservoir");
     eq(fullStintLaps(null, 0.04), 25, "sans mesure carburant : l'énergie");
     eq(fullStintLaps(null, null), null, "rien de connu");
+
+    // Carburant par relais : tours + 1 tour de marge, plafonné au réservoir ; total sur la course.
+    const fuelPlan = planStints({ ...base, fuelPerLap: 3, fuelCap: 32, energyPerLap: 0.05 })!;
+    eq(fuelPlan.stints[0].fuelL, 32, "relais plein : plafonné au réservoir (11 tours × 3 L > 32 L)");
+    eq(fuelPlan.stints[0].energy, 0.55, "énergie : (10 + 1) × 5 %");
+    const lastStint = fuelPlan.stints[fuelPlan.stints.length - 1];
+    eq(lastStint.fuelL, (lastStint.laps + 1) * 3, "dernier relais : juste de quoi finir + marge");
+    eq(fuelPlan.totalLaps, fuelPlan.stints.reduce((a, s) => a + s.laps, 0), "tours estimés");
+    eq(fuelPlan.fuelTotalL, fuelPlan.totalLaps * 3, "carburant total");
+    eq(planStints(base)!.stints[0].fuelL, null, "sans conso : pas de carburant");
+    const formation = planStints({ ...base, fuelPerLap: 3, fuelCap: 100, energyPerLap: 0.05, formationLap: true })!;
+    ok(Math.abs((formation.stints[0].energy ?? 0) - 0.6) < 1e-9, "tour de formation : (10 + 1 + 1) × 5 % au 1er relais");
+    eq(formation.stints[1].energy, 0.55, "relais suivants inchangés");
+    eq(formation.fuelTotalL, (formation.totalLaps + 1) * 3, "total : un tour de plus");
+  }
+
+  section("plan.measures");
+  {
+    const m1 = mergeMeasures(undefined, { lapS: 100, bestS: 99, fuelPerLap: 3.2 });
+    eq(m1, { lapS: 100, lapN: 1, bestS: 99, fuelPerLap: 3.2 }, "première mesure");
+    const m2 = mergeMeasures(m1, { lapS: 102, bestS: 100, wearPerLap: 1.5 });
+    eq([m2.lapS, m2.lapN, m2.bestS, m2.wearPerLap], [101, 2, 99, 1.5], "moyenne du rythme, meilleur tour au minimum");
+    ok(mergeMeasures(m2, { fuelPerLap: 3.2, bestS: 105 }) === m2, "rien de neuf : même objet (pas d'écriture)");
+    ok(mergeMeasures(m2, { lapS: 0, fuelPerLap: NaN }) === m2, "valeurs nulles ou illisibles ignorées");
+    let avg = mergeMeasures(undefined, { lapS: 100 });
+    for (let i = 0; i < 40; i++) avg = mergeMeasures(avg, { lapS: 110 });
+    ok(avg.lapN === LAP_AVG_MAX && avg.lapS! > 109, "moyenne glissante : suit l'évolution du rythme");
+  }
+
+  section("plan.stop");
+  {
+    const stint = { index: 1, driver: "A", startS: 0, endS: 1000, laps: 10, newTyres: true, night: false, last: false, fuelL: 33, energy: 0.55 };
+    const veMenu: PitMenuItem[] = [
+      { name: "VIRTUAL ENERGY:", current: 0, options: ["No Change", "40% 8.1 laps", "60% 12.1 laps", "100% 20.2 laps"] },
+      { name: "TIRES:", current: 0, options: ["No Change", "Medium", "Hard", "Wet"] },
+    ];
+    eq(planStop(veMenu, stint, 5), {
+      changes: [{ name: "VIRTUAL ENERGY:", index: 2, label: "60% 12.1 laps" }, { name: "TIRES:", index: 1, label: "Medium" }],
+      missing: [],
+    }, "énergie 55 % → 60 %, pneus neufs");
+    const fuelMenu: PitMenuItem[] = [
+      { name: "FUEL:", current: 0, options: ["+ 0.0L", "+ 10.0L", "+ 20.0L", "+ 30.0L"] },
+      { name: "TIRES:", current: 1, options: ["No Change", "Medium"] },
+    ];
+    eq(planStop(fuelMenu, { ...stint, energy: null, newTyres: false }, 8).changes, [
+      { name: "FUEL:", index: 3, label: "+ 30.0L" },
+      { name: "TIRES:", index: 0, label: "No Change" },
+    ], "ajout relatif : 33 L visés, 8 L à bord → +30 L ; on garde les pneus");
+    eq(planStop([{ name: "TIRES:", current: 0, options: ["No Change", "Medium"] }], { ...stint, energy: null, fuelL: null }, 0).missing, ["fuel"], "conso inconnue : carburant non réglé");
   }
 
   section("setup.assistant");
@@ -97,6 +148,11 @@ export function run(): void {
       { name: "FRONTLEFT", params: [{ key: "SpringSetting", value: "6", comment: null }] },
       { name: "FRONTRIGHT", params: [{ key: "SpringSetting", value: "6", comment: null }] },
     ], "un cran sur les deux roues de l'essieu");
+    eq(applyStep(svm, springs, stepsFor("strong"))[0].params[0].value, "5", "gêne forte : deux crans");
+    eq(stepsFor("light"), 1, "gêne légère : un cran (comme avant)");
+    const medium = recommend(svm, "understeer", "entry", "medium", null, 4).map((x) => x.lever);
+    ok(medium.length > 0 && new Set(medium).size === medium.length, "virages moyens : chaîne mêlée sans doublon");
+    eq(medium[0], recommend(svm, "understeer", "entry", "slow")[0].lever, "virages moyens : commence par le levier des virages lents");
     eq(nextVersionName("Spa course V3"), "Spa course V4", "version suivante");
     eq(nextVersionName("Spa course"), "Spa course V2", "première version");
   }

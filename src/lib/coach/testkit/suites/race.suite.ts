@@ -9,7 +9,8 @@
 import { section, ok, eq, approx } from "../assert";
 import type { LiveRules, LiveStanding, LiveWheel, PitMenuItem } from "@/lib/api";
 import { GameMessageTracker, parseGameMessage } from "@/lib/engineer/gameMessages";
-import { PenaltyTracker, TYPE_WAIT_S } from "@/lib/engineer/penalties";
+import { PenaltyTracker, TYPE_WAIT_S, uiPenaltyRise } from "@/lib/engineer/penalties";
+import { DriverSwapTracker } from "@/lib/engineer/driverSwap";
 import { PressureWatcher, convertPressure, formatPressure, outOfWindow } from "@/lib/engineer/pressures";
 import { FrozenOrderTracker, frozenState } from "@/lib/engineer/frozenOrder";
 import { PitTrafficWatcher, aheadDist } from "@/lib/engineer/pitTraffic";
@@ -24,6 +25,15 @@ import { cornerTableFor } from "@/lib/trackCorners";
 import { ProximitySpotter, occupiedSides, sanitizeTuning, DEFAULT_SPOTTER } from "@/lib/engineer/proximity";
 import { parseExtras, parsePressureWindows, parseSpotterTuning, parseWheelActions, DEFAULT_EXTRAS } from "@/lib/radioSettings";
 import { cornerForNote, noteDue } from "@/lib/useVoiceNotes";
+import { PIT_ORDER_TTL_S, PitOrderBook } from "@/lib/engineer/pitOrder";
+import { CautionPitCaller, cautionPitAdvice } from "@/lib/engineer/cautionPit";
+import { FuelEnergyWatch, fuelRunsOutFirst } from "@/lib/engineer/fuelEnergy";
+import { PitEntryLearner, PitEntryReminder, distToLine, parseEntryLines } from "@/lib/engineer/pitEntry";
+import { HazardWatch } from "@/lib/engineer/hazards";
+import { LapReports, everyLaps, parseLapReport } from "@/lib/engineer/lapReports";
+import { limitsOnPace } from "@/lib/engineer/penalties";
+import { cornerAdvice } from "@/lib/telemetry/cornerAdvice";
+import { axleLane } from "@/lib/telemetry/chassisLanes";
 import type { Candidate } from "@/lib/engineer/arbiter";
 import type { Tr } from "@/i18n";
 
@@ -120,6 +130,35 @@ function penalties() {
   eq(p.update(30, 2, null), [{ kind: "served" }], "baisse du compteur : purgée");
   eq(p.outstanding, 2, "pénalités en cours");
   eq(p.lastTyped, { type: "driveThrough", cause: "falseStart" }, "dernière typée");
+
+  section("course — pénalités par le flux « interface »");
+  const z = { drive_through: 0, stop_go: 0, time: 0 };
+  eq(uiPenaltyRise(null, { ...z, stop_go: 1 }), "stopGo", "hausse stop-and-go");
+  eq(uiPenaltyRise({ ...z, drive_through: 1 }, { ...z, drive_through: 1 }), null, "rien de neuf");
+  eq(uiPenaltyRise(z, null), null, "flux muet");
+  const u = new PenaltyTracker();
+  u.update(0, 0, null, z);
+  u.update(5, 0, null, { ...z, drive_through: 1 });
+  u.update(5.2, 1, null, { ...z, drive_through: 1 });
+  eq(u.update(5.2 + TYPE_WAIT_S + 0.01, 1, null, { ...z, drive_through: 1 }), [{ kind: "penalty", type: "driveThrough", cause: null }], "sans message du jeu : type donné par le flux");
+  const v = new PenaltyTracker();
+  v.update(0, 0, null, null);
+  v.update(5, 1, null, null);
+  eq(v.update(5 + TYPE_WAIT_S + 0.01, 1, null, null), [{ kind: "penalty", type: null, cause: null }], "réglage coupé : comportement d'avant");
+  const w = new PenaltyTracker();
+  w.update(0, 0, null, z);
+  w.update(1, 0, parseGameMessage("Stop/Go Penalty: Cut Track"), { ...z, drive_through: 1 });
+  eq(w.update(1.2, 1, null, { ...z, drive_through: 1 }), [{ kind: "penalty", type: "stopGo", cause: "cutTrack" }], "message du jeu prioritaire");
+
+  section("course — relais pilote (SteamID)");
+  const ds = new DriverSwapTracker();
+  eq(ds.update(7, "111", "A. Un"), null, "1re valeur : base");
+  eq(ds.update(7, "111", "A. Un"), null, "même pilote");
+  eq(ds.update(7, "", "A. Un"), null, "lecture ratée : rien");
+  eq(ds.update(7, "222", "B. Deux"), { driver: "B. Deux" }, "relais annoncé");
+  eq(ds.update(9, "333", "C. Trois"), null, "autre voiture : base");
+  eq(DEFAULT_EXTRAS.driverSwap, false, "désactivé par défaut");
+  eq(DEFAULT_EXTRAS.penaltyDetail, true, "familles existantes inchangées");
 
   section("course — limites de piste");
   const q = new PenaltyTracker();
@@ -490,7 +529,173 @@ function spotterAndSettings() {
   eq(noteDue(corners, new Set([3]), 1000, 4000, 70), null, "virage sans note");
 }
 
+function watch1202() {
+  section("course — ordre du menu relu avant écriture");
+  const change = [{ name: "FUEL:", index: 3, label: "75L" }];
+  const b = new PitOrderBook();
+  eq(b.take(10, 5, false), { kind: "none" }, "aucun ordre : rien");
+  b.open({ changes: change, lap: 5, at: 10 });
+  ok(b.waiting, "ordre en attente");
+  eq(b.take(20, 5, false), { kind: "go", changes: change }, "« oui » dans le délai, même tour : écrit");
+  ok(!b.waiting, "ordre retiré après le oui");
+  b.open({ changes: change, lap: 5, at: 10 });
+  eq(b.take(10 + PIT_ORDER_TTL_S + 1, 5, false), { kind: "stale" }, "délai dépassé : périmé");
+  b.open({ changes: change, lap: 5, at: 10 });
+  eq(b.take(15, 6, false), { kind: "stale" }, "tour changé : périmé");
+  b.open({ changes: change, lap: 5, at: 10 });
+  eq(b.take(15, 5, true), { kind: "stale" }, "déjà aux stands : périmé");
+  b.open({ changes: change, lap: 5, at: 10 });
+  ok(b.cancel() && !b.waiting, "« non » : abandonné");
+  b.open({ changes: [], lap: 5, at: 10 });
+  ok(!b.waiting, "ordre vide ignoré");
+  eq(DEFAULT_EXTRAS.pitReadback, true, "relecture activée par défaut");
+
+  section("course — arrêt sous neutralisation");
+  const base = { pitsClosed: false, required: true, rangeLaps: 6, lapsLeft: 20, fullStintLaps: 20 };
+  eq(cautionPitAdvice(base), "box", "un arrêt dû, le plein va au bout : rentre");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 30 }), "box", "même nombre d'arrêts en rentrant maintenant : rentre");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 41 }), "stay", "rentrer maintenant coûterait un arrêt de plus");
+  eq(cautionPitAdvice({ ...base, required: false, rangeLaps: 25 }), "stay", "autonomie suffisante : reste");
+  eq(cautionPitAdvice({ ...base, pitsClosed: true }), null, "stands fermés : rien");
+  eq(cautionPitAdvice({ ...base, fullStintLaps: null }), null, "relais à plein inconnu : rien");
+  eq(cautionPitAdvice({ ...base, lapsLeft: null }), null, "tours restants inconnus : rien");
+  const cp = new CautionPitCaller();
+  eq(cp.update(false, false, base), null, "pas de neutralisation");
+  eq(cp.update(true, false, { ...base, pitsClosed: true }), null, "stands fermés : attend");
+  eq(cp.update(true, false, base), "box", "stands ouverts : conseil");
+  eq(cp.update(true, false, base), null, "une fois par neutralisation");
+  cp.update(false, false, base);
+  eq(cp.update(true, true, base), null, "déjà aux stands : rien");
+  eq(DEFAULT_EXTRAS.cautionPit, true, "activé par défaut");
+
+  section("course — essence avant énergie");
+  ok(fuelRunsOutFirst(4, 6), "essence plus courte que l'énergie");
+  ok(!fuelRunsOutFirst(5.6, 6), "écart sous la marge");
+  ok(!fuelRunsOutFirst(4, null), "sans énergie virtuelle");
+  const fe = new FuelEnergyWatch();
+  ok(!fe.lap(4, 6, 0), "premier passage : attend");
+  ok(fe.lap(3, 5, 0), "tenu deux tours : annonce");
+  ok(!fe.lap(2, 4, 0), "une fois par relais");
+  ok(!fe.lap(4, 6, 1), "nouveau relais : repart");
+  ok(fe.lap(3, 5, 1), "annonce de nouveau après l'arrêt");
+
+  section("course — ligne d'entrée des stands apprise");
+  const car = (id: number, in_pits: boolean, lap_dist: number) => ({ id, driver: `d${id}`, in_pits, lap_dist });
+  const le = new PitEntryLearner();
+  le.setTrack(null);
+  eq(le.observe([car(1, true, 50)], 5000), null, "vue d'abord aux stands : ne compte pas");
+  for (const [id, d] of [[2, 4800], [3, 4810], [4, 4790]] as const) {
+    le.observe([car(id, false, d - 40)], 5000);
+    le.observe([car(id, true, d)], 5000);
+  }
+  eq(le.line, 4800, "médiane de trois entrées");
+  le.observe([car(5, false, 2000)], 5000);
+  le.observe([car(5, true, 30)], 5000);
+  eq(le.line, 4800, "téléportation au garage ignorée");
+  const le2 = new PitEntryLearner();
+  le2.setTrack(4700);
+  eq(le2.line, 4700, "ligne mémorisée reprise");
+  eq(distToLine(4900, 100, 5000), 200, "distance par-delà la ligne de départ");
+  eq(parseEntryLines('{"Spa":4800,"x":"bad"}'), { Spa: 4800 }, "lignes valides seulement");
+  eq(parseEntryLines("{abîmé"), {}, "JSON abîmé");
+  const rem = new PitEntryReminder();
+  const at = (lapDist: number, requested = true, inPits = false) =>
+    rem.update({ requested, inPits, lapDist, speedMs: 50, line: 4800, trackLength: 5000 });
+  ok(!at(3000), "trop loin (36 s)");
+  ok(at(4400), "8 s avant la ligne : rappel");
+  ok(!at(4500), "une fois par approche");
+  ok(!at(4400, false), "sans demande d'arrêt : rien");
+  ok(!rem.update({ requested: true, inPits: false, lapDist: 4400, speedMs: 50, line: null, trackLength: 5000 }), "ligne inconnue : rien");
+
+  section("course — voiture arrêtée devant");
+  const hc = (id: number, lap_dist: number, o: { is_player?: boolean; in_pits?: boolean; finish_status?: number } = {}) => ({
+    id,
+    driver: `d${id}`,
+    is_player: false,
+    in_pits: false,
+    finish_status: 0,
+    lap_dist,
+    ...o,
+  });
+  const hz = new HazardWatch();
+  const me = hc(0, 1000, { is_player: true });
+  eq(hz.update(0, [me, hc(1, 1400)], 5000, 60), null, "première vue");
+  eq(hz.update(2, [me, hc(1, 1401)], 5000, 60), null, "immobile depuis 2 s : attend");
+  eq(hz.update(3.5, [me, hc(1, 1401)], 5000, 60)?.driver, "d1", "immobile 3 s, à 6,7 s devant : alerte");
+  eq(hz.update(4, [me, hc(1, 1401)], 5000, 60), null, "une fois par arrêt");
+  const hz2 = new HazardWatch();
+  hz2.update(0, [me, hc(2, 1400, { in_pits: true })], 5000, 60);
+  eq(hz2.update(5, [me, hc(2, 1400, { in_pits: true })], 5000, 60), null, "aux stands : ignorée");
+  const hz3 = new HazardWatch();
+  hz3.update(0, [me, hc(3, 1400)], 5000, 10);
+  eq(hz3.update(5, [me, hc(3, 1400)], 5000, 10), null, "joueur au ralenti : rien");
+  const hz4 = new HazardWatch();
+  hz4.update(0, [me, hc(4, 3000)], 5000, 60);
+  eq(hz4.update(5, [me, hc(4, 3000)], 5000, 60), null, "trop loin (33 s)");
+  const hz5 = new HazardWatch();
+  hz5.update(0, [hc(0, 4900, { is_player: true }), hc(5, 200)], 5000, 60);
+  eq(hz5.update(5, [hc(0, 4900, { is_player: true }), hc(5, 200)], 5000, 60)?.aheadM, 300, "par-delà la ligne de départ");
+
+  section("course — points réguliers à la voix");
+  eq(everyLaps("donne moi mon ecart a chaque tour", "fr"), 1, "FR chaque tour");
+  eq(everyLaps("l essence tous les trois tours", "fr"), 3, "FR tous les trois tours");
+  eq(everyLaps("fuel every 2 laps", "en"), 2, "EN every 2 laps");
+  eq(everyLaps("abstand jede runde", "de"), 1, "DE jede runde");
+  eq(everyLaps("distacco ogni giro", "it"), 1, "IT ogni giro");
+  eq(everyLaps("gasolina cada vuelta", "es"), 1, "ES cada vuelta");
+  eq(everyLaps("mon ecart", "fr"), null, "sans cadence");
+  eq(parseLapReport("mon ecart a chaque tour", "fr", "gap"), { kind: "add", topic: "gap", every: 1 }, "abonnement à l'écart");
+  eq(parseLapReport("mes chronos a chaque tour", "fr", "lapPrefEvery"), null, "le chrono garde son propre réglage");
+  eq(parseLapReport("mon ecart", "fr", "gap"), null, "question simple : pas d'abonnement");
+  eq(parseLapReport("arrete les rappels", "fr", null), { kind: "clear" }, "FR arrêt des rappels");
+  eq(parseLapReport("stop the lap reports", "en", null), { kind: "clear" }, "EN arrêt des rappels");
+  const lr = new LapReports();
+  lr.add("gap", 1, 10);
+  lr.add("fuel", 3, 10);
+  eq(lr.due(10), [], "rien au tour de la demande");
+  eq(lr.due(11), ["gap"], "écart au tour suivant");
+  eq(lr.due(13), ["gap", "fuel"], "essence tous les trois tours");
+  lr.add("gap", 2, 13);
+  eq(lr.due(14), [], "cadence remplacée");
+  lr.add("tyres", 1, 13);
+  lr.add("position", 1, 13);
+  eq(lr.size, 3, "trois points au plus");
+  eq(lr.clear(), 3, "tout effacé");
+  eq(lr.due(20), [], "plus rien après l'effacement");
+
+  section("course — limites de piste projetées");
+  ok(limitsOnPace(3, 5, 6, 10), "3 coupures en 6 tours, 10 restants : seuil atteint");
+  ok(!limitsOnPace(2, 8, 10, 5), "rythme faible : pas d'alerte");
+  ok(!limitsOnPace(1, 4, 10, 30), "une seule coupure : pas de projection");
+  ok(!limitsOnPace(3, 5, 2, 30), "moins de 3 tours : pas de recul");
+  ok(!limitsOnPace(3, 5, 6, null), "tours restants inconnus");
+
+  section("télémétrie — bulle de l'ingénieur par virage");
+  const bz = { brakeDist: 1000, refBrakeDist: 1022, minSpeed: 90, refMinSpeed: 95, exitSpeed: 140, refExitSpeed: 146, zoneDelta: 0.2 };
+  const lost = cornerAdvice({ timeLost: 0.21, speedDelta: -5, phaseLoss: { braking: 0.15, mid: 0.04, exit: 0.02 } }, bz);
+  eq(lost?.verdict, "lost", "virage perdu");
+  eq(lost?.facts, [{ key: "brakeEarlier", m: 20 }, { key: "slowerApex", kmh: 5 }, { key: "slowerExit", kmh: 6 }], "faits mesurés, arrondis");
+  eq(lost?.tip, "brakeLater", "freinage trop tôt : retarder");
+  eq(cornerAdvice({ timeLost: 0.1, speedDelta: -1, phaseLoss: { braking: 0.08, mid: 0.01, exit: 0.01 } }, { ...bz, refBrakeDist: 1003 })?.tip, "brakeShorter", "freinage au même point mais plus long");
+  eq(cornerAdvice({ timeLost: 0.1, speedDelta: -4, phaseLoss: { braking: 0.01, mid: 0.08, exit: 0.01 } }, null)?.tip, "carrySpeed", "perte au milieu");
+  eq(cornerAdvice({ timeLost: 0.1, speedDelta: 0, phaseLoss: { braking: 0, mid: 0.01, exit: 0.09 } }, null)?.tip, "throttleEarlier", "perte en sortie");
+  eq(cornerAdvice({ timeLost: 0.1, speedDelta: 0, phaseLoss: null }, null)?.tip, "cleanLine", "aucun écart net : trajectoire");
+  const gained = cornerAdvice({ timeLost: -0.12, speedDelta: 3, phaseLoss: null }, null);
+  eq([gained?.verdict, gained?.tip], ["gained", null], "virage gagné : pas de conseil");
+  eq(cornerAdvice({ timeLost: 0.01, speedDelta: 0, phaseLoss: null }, null)?.verdict, "even", "à niveau");
+  eq(cornerAdvice({ timeLost: null, speedDelta: null, phaseLoss: null }, null), null, "sans référence : rien");
+
+  section("télémétrie — voies châssis et pneus par essieu");
+  const w4 = [[0.05, 0.052], [0.054, NaN], [0.07, 0.07], [0.072, 0.074]];
+  eq(axleLane(w4, "front", 1000)?.map((v) => Math.round(v)), [52, 52], "avant : moyenne, une roue muette ne fausse rien");
+  eq(axleLane(w4, "rear", 1000)?.map((v) => Math.round(v)), [71, 72], "arrière : moyenne en mm");
+  ok(Number.isNaN(axleLane([[NaN], [NaN], [1], [1]], "front")![0]), "deux roues muettes : pas de valeur");
+  eq(axleLane([[1], [2]], "front"), null, "canal sans 4 roues : rien");
+  eq(axleLane(undefined, "rear"), null, "canal absent : rien");
+}
+
 export function run(): void {
+  watch1202();
   messages();
   penalties();
   pressures();

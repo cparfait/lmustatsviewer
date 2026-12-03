@@ -6,6 +6,9 @@
 import { section, ok, eq } from "../assert";
 import { digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
+import { outdatedVoicePacks } from "@/lib/postUpdate";
+import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
+import type { AssetInfo } from "@/lib/api";
 
 const entry = (version: string, featured = 0, plain = 0, fixed = 0): ChangelogEntry => ({
   version,
@@ -57,6 +60,92 @@ export function run(): void {
   const d2 = digestEntry(entry("2.0.1", 0, 3, 4), 5);
   eq(d2.plain.length, 5, "sans mise en avant : les 5 premiers items");
   eq(d2.rest, { fixed: 2 }, "le reste compté");
+
+  section("Après une mise à jour : téléchargements périmés");
+  const asset = (kind: AssetInfo["kind"], id: string, installed: boolean, update_to?: number): AssetInfo => ({
+    kind,
+    id,
+    lang: id,
+    label: id,
+    size_mb: 25,
+    installed,
+    is_default: true,
+    deletable: installed,
+    update_to,
+  });
+  eq(
+    outdatedVoicePacks([
+      asset("voicepack", "fr", true, 2),
+      asset("voicepack", "en", true, 0),
+      asset("voicepack", "de", false, 0),
+      asset("voicepack", "it", true),
+      asset("tts", "es", true, 2),
+    ]).map((a) => a.id),
+    ["fr"],
+    "seul un paquet de voix installé et en retard est proposé",
+  );
+  eq(outdatedVoicePacks([]).length, 0, "catalogue vide : rien");
+
+  section("Journal : titre court et détail d'une nouveauté");
+  eq(
+    splitItem("Correction d'un plantage au démarrage."),
+    { lead: null, title: "Correction d'un plantage au démarrage.", body: "" },
+    "texte court : d'un seul tenant",
+  );
+  const long1 = "Télémétrie : nouvelle vue Studio (bouton en haut à gauche d'un enregistrement). La piste occupe tout l'écran et la caméra suit la voiture.";
+  eq([splitItem(long1).lead, splitItem(long1).title], ["Télémétrie", "Nouvelle vue Studio"], "sujet en tête, puis titre avec majuscule");
+  ok(splitItem(long1).body.startsWith("(bouton"), "le détail reprend après le titre");
+  const long2 = "Ingénieur de course, huit nouvelles annonces au choix (Config › Voix › Annonces, toutes désactivées par défaut) : il relit un ordre.";
+  eq(splitItem(long2).title, "Ingénieur de course, huit nouvelles annonces au choix", "coupe avant la parenthèse");
+  const long3 = "Les filtres sont conservés sur chaque page. Quittez une page et revenez-y, vous retrouvez les mêmes filtres, le même tri et la même vue.";
+  eq(splitItem(long3).title, "Les filtres sont conservés sur chaque page", "coupe à la fin de la première phrase");
+  const long4 = "a".repeat(30) + " " + "b".repeat(200);
+  ok(splitItem(long4).title.endsWith("…") && splitItem(long4).body === long4, "aucune coupe naturelle : titre tronqué, détail entier");
+
+  section("Journal : l'essentiel d'un détail");
+  eq(
+    shortDetail("Parakeet, hors-ligne dans les 5 langues. Sur nos essais, 62 % de phrases exactes au lieu de 42 %, et une réponse 5 fois plus rapide (0,3 s). Téléchargement unique de 640 Mo."),
+    { short: "Parakeet, hors-ligne dans les 5 langues.", rest: "Sur nos essais, 62 % de phrases exactes au lieu de 42 %, et une réponse 5 fois plus rapide (0,3 s). Téléchargement unique de 640 Mo." },
+    "première phrase seule, le reste sur demande",
+  );
+  eq(shortDetail("Oui. Il répond maintenant en local. Et plus vite.").short, "Oui. Il répond maintenant en local.", "première phrase trop courte : deux phrases");
+  eq(shortDetail("Une seule phrase, avec 0,3 s et 62 % dedans."), { short: "Une seule phrase, avec 0,3 s et 62 % dedans.", rest: "" }, "une phrase : rien à replier");
+
+  section("Journal : classement par thème");
+  const th = (en: string) => itemTheme({ en });
+  eq(th("Telemetry: new Studio view (button at the top left of a recording). The track fills the screen."), "telemetry", "sujet en tête");
+  eq(th("AI Coach: lap times cited in an answer are now links to the session they come from, and nothing else changes."), "coach", "le sujet l'emporte sur le reste du texte");
+  eq(th("Race engineer, eight new optional calls (Config › Voice › Announcements, all off by default): he reads back a pit order."), "engineer", "ingénieur");
+  eq(th("Online AI voice: new “Prepare the voice” button for the race engineer."), "voice", "voix");
+  eq(th("Setup comparison: pick A or B for each setting that differs."), "setups", "setups");
+  eq(th("Tablet race control: your sectors in colour."), "tablet", "régie tablette");
+  eq(th("Overlays page: active overlays now come first."), "overlays", "overlays");
+  eq(th("New Strategy page"), "strategy", "stratégie");
+  eq(th("Leaderboards: a click on a driver's name opens all their ranked combos."), "community", "classements");
+  eq(th("Filters are now kept when you restart the app"), "sessions", "sessions");
+  eq(th("Confirmation windows work fully with the keyboard"), "app", "application");
+  eq(th("Something nobody could classify"), "app", "sans mot-clé : application");
+  eq(itemTheme({ text: { en: "Telemetry: whatever" }, theme: "voice" }), "voice", "thème imposé sur l'élément");
+  for (const e of CHANGELOG) {
+    const groups = groupByTheme(e);
+    const total = e.sections.reduce((n, sct) => n + sct.items.length, 0);
+    eq(groups.reduce((n, g) => n + g.items.length, 0), total, `aucune nouveauté perdue (${e.version})`);
+    ok(groups.every((g) => (CHANGELOG_THEMES as readonly string[]).includes(g.theme)), `thèmes connus (${e.version})`);
+    eq(
+      groups.map((g) => CHANGELOG_THEMES.indexOf(g.theme)),
+      groups.map((g) => CHANGELOG_THEMES.indexOf(g.theme)).sort((x, y) => x - y),
+      `thèmes dans l'ordre (${e.version})`,
+    );
+  }
+  for (const sct of CHANGELOG[0].sections) {
+    for (const it of sct.items) {
+      const raw = typeof it === "string" ? it : "text" in it ? it.text : it;
+      for (const lg of ["fr", "en"]) {
+        const sp = splitItem(pickLang(raw, lg));
+        ok(sp.title.length > 0 && sp.title.length <= 92, `titre lisible en ${lg} : ${sp.title.slice(0, 30)}`);
+      }
+    }
+  }
 
   section("Nouveautés : journal réel");
   for (const e of CHANGELOG.filter((x) => x.headline || x.intro)) {

@@ -27,7 +27,7 @@ IMAGE="lmu-community-api"
 SITE_URL="${SITE_URL:-https://lmu.cparfait.ovh}"
 KEEP_RELEASES=5
 # Tout ce que l'archive fournit — et donc tout ce qu'on remplace. Le reste
-# (.env, backups/, .releases/) appartient au serveur.
+# (.env, backups/, packs/, .releases/) appartient au serveur.
 CODE=(api shared site scripts public package.json package-lock.json docker-compose.yml
       docker-compose.local.yml README.md .env.example .dockerignore .gitattributes VERSION)
 

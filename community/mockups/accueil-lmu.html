@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — accueil LMU Stats Viewer</title>
+<!--
+  MAQUETTE de l'accueil du site (direction « agressive, qui fait penser à LMU »).
+  Fichier autonome, hors du site déployé. Les captures et la vidéo viennent du site
+  (chemins relatifs) ; les chiffres et les meilleurs temps sont un instantané de l'API
+  pris le 2026-12-02 (sur le vrai site, ils seraient lus en direct).
+  Police : Bahnschrift (Windows) pour la maquette ; sur le site, une police condensée
+  auto-hébergée (ex. Barlow Condensed) prendrait le relais.
+-->
+<style>
+  :root {
+    /* ADN de l'app (src/index.css, thème sombre) */
+    --bg: #0b101f;
+    --bg-2: #131a30;
+    --line: #1f2945;
+    --text: #e6e9f0;
+    --mute: #8a93ab;
+    --red: #D93B00;
+    --hyper: #f87171; --lmp2: #60a5fa; --lmp3: #c084fc; --gt3: #4ade80;
+    --purple: #b388ff;
+    --cond: "Bahnschrift", "Barlow Condensed", "Arial Narrow", sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--text); font: 16px/1.5 "Inter", "Segoe UI", system-ui, sans-serif; }
+  body { overflow-x: hidden; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  .wrap { width: min(1280px, 100% - 48px); margin-inline: auto; }
+
+  /* Titres : condensés, gras, inclinés comme une livrée */
+  .display {
+    font-family: var(--cond);
+    font-stretch: condensed;
+    font-weight: 700;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 0.92;
+  }
+
+  /* ── Bandeau de classes : la signature visuelle ─────────────────────────── */
+  .stripes { display: flex; height: 6px; }
+  .stripes i { flex: 1; transform: skewX(-30deg); margin-right: 4px; }
+  .stripes i:nth-child(1) { background: var(--hyper); }
+  .stripes i:nth-child(2) { background: var(--lmp2); }
+  .stripes i:nth-child(3) { background: var(--lmp3); }
+  .stripes i:nth-child(4) { background: var(--gt3); }
+
+  /* ── En-tête ────────────────────────────────────────────────────────────── */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(11, 16, 31, 0.88); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar { display: flex; align-items: center; gap: 32px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 20px; letter-spacing: 0.02em; }
+  .brand img { width: 34px; height: 34px; border-radius: 8px; }
+  .brand b { color: var(--red); }
+  nav { display: flex; gap: 24px; margin-left: auto; font-family: var(--cond); text-transform: uppercase; font-size: 15px; letter-spacing: 0.06em; color: var(--mute); }
+  nav a:hover { color: var(--text); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase;
+    letter-spacing: 0.04em; font-size: 16px;
+    padding: 12px 26px; background: var(--red); color: #fff;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    transition: background .15s;
+  }
+  .btn:hover { background: #f04a0a; }
+  .btn.small { padding: 8px 18px; font-size: 14px; }
+  .btn.ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 2px var(--line); clip-path: none; }
+  .btn.ghost:hover { box-shadow: inset 0 0 0 2px var(--mute); }
+
+  /* ── Premier écran ──────────────────────────────────────────────────────── */
+  .hero { position: relative; padding: 56px 0 0; overflow: hidden; }
+  .hero::before {
+    /* lueur de projecteurs, la nuit au Mans */
+    content: ""; position: absolute; inset: -20% -10% auto; height: 120%;
+    background:
+      radial-gradient(60% 50% at 80% 10%, rgba(217, 59, 0, 0.24), transparent 70%),
+      radial-gradient(40% 40% at 10% 0%, rgba(96, 165, 250, 0.10), transparent 70%);
+    pointer-events: none;
+  }
+  .hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .hero h1 { font-size: clamp(46px, 6vw, 88px); }
+  .hero h1 em { color: var(--red); font-style: italic; }
+  .hero p.lead { margin: 22px 0 32px; max-width: 30em; font-size: 19px; color: #c6ccd6; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .fine { margin-top: 16px; font-size: 13px; color: var(--mute); }
+  .fine span + span::before { content: "/"; margin: 0 8px; color: #3a404a; }
+
+  /* Écran de l'app, incliné, avec un liseré rouge */
+  .screen { position: relative; transform: perspective(1600px) rotateY(-9deg) rotateX(3deg); }
+  .screen img { width: 100%; border: 1px solid var(--line); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), -12px 12px 0 var(--red); border-radius: 10px; }
+
+  /* ── Tableau des temps (aperçu en direct) ───────────────────────────────── */
+  .timing { position: relative; margin-top: 56px; border-top: 1px solid var(--line); background: var(--bg-2); }
+  .timing-head { display: flex; align-items: baseline; gap: 16px; padding: 22px 0 14px; }
+  .timing-head h2 { font-size: 30px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; color: var(--red); }
+  .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .timing-head a { margin-left: auto; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.06em; font-size: 14px; color: var(--mute); }
+  .timing-head a:hover { color: var(--text); }
+  .rows { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+  .row { padding: 18px 20px 20px; border-right: 1px solid var(--line); position: relative; }
+  .row:last-child { border-right: 0; }
+  .row::before { content: ""; position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--c); }
+  .cls { font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 15px; letter-spacing: 0.05em; color: var(--c); }
+  .trk { font-size: 13px; color: var(--mute); }
+  .time { margin: 10px 0 6px; font-family: var(--mono); font-size: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .who { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .who img { width: 18px; height: 12px; object-fit: cover; }
+  .car { font-size: 13px; color: var(--mute); }
+  .stats { display: flex; gap: 48px; padding: 18px 0 22px; border-top: 1px solid var(--line); }
+  .stat b { display: block; font-family: var(--mono); font-size: 26px; font-variant-numeric: tabular-nums; }
+  .stat span { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; color: var(--mute); }
+
+  /* ── Ce que fait l'app ──────────────────────────────────────────────────── */
+  section.does { padding: 100px 0 0; }
+  .does-head { display: flex; align-items: end; justify-content: space-between; gap: 32px; margin-bottom: 36px; }
+  .does-head h2 { font-size: clamp(40px, 5vw, 68px); }
+  .does-head p { max-width: 30em; color: #c6ccd6; font-size: 17px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .tile { position: relative; padding: 22px 22px 24px; background: var(--bg-2); }
+  .tile::before { content: ""; position: absolute; left: 22px; top: 0; width: 36px; height: 4px; background: var(--c, var(--red)); transform: skewX(-30deg); }
+  .tile h4 { margin: 6px 0 8px; font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 22px; letter-spacing: 0.01em; }
+  .tile p { font-size: 14.5px; color: #b4bccb; }
+  .tile .when { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: var(--mute); }
+
+  /* ── Trois écrans forts ─────────────────────────────────────────────────── */
+  section.feat { padding: 120px 0 0; }
+  .feat-row { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 64px; align-items: center; margin-bottom: 120px; }
+  .feat-row.flip { grid-template-columns: 1.15fr 0.85fr; }
+  .feat-row.flip .txt { order: 2; }
+  .num { font-family: var(--cond); font-style: italic; font-weight: 700; font-size: 18px; color: var(--red); letter-spacing: 0.08em; }
+  .feat-row h3 { margin: 10px 0 18px; font-size: clamp(40px, 5vw, 68px); }
+  .feat-row p { font-size: 18px; color: #c6ccd6; max-width: 26em; }
+  .shot { position: relative; }
+  .shot img { width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+  .shot::after { content: ""; position: absolute; right: -14px; bottom: -14px; width: 40%; height: 6px; background: var(--c, var(--red)); transform: skewX(-30deg); }
+
+  /* ── Bande finale ───────────────────────────────────────────────────────── */
+  .final { position: relative; padding: 110px 0; background: var(--red); color: #fff; overflow: hidden; clip-path: polygon(0 40px, 100% 0, 100% 100%, 0 100%); }
+  .final::after { content: "24"; position: absolute; right: -2%; bottom: -18%; font-family: var(--cond); font-weight: 700; font-style: italic; font-size: 420px; line-height: 1; color: rgba(0, 0, 0, 0.14); }
+  .final h2 { font-size: clamp(48px, 7vw, 96px); max-width: 12em; }
+  .final .cta { margin-top: 30px; position: relative; z-index: 1; }
+  .final .btn { background: #fff; color: var(--red); }
+  .final .btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6); }
+
+  /* ── FAQ courte ─────────────────────────────────────────────────────────── */
+  .faq { padding: 100px 0; display: grid; grid-template-columns: 1fr 2fr; gap: 64px; }
+  .faq h2 { font-size: 44px; }
+  details { border-top: 1px solid var(--line); padding: 18px 0; }
+  details:last-child { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; font-weight: 600; font-size: 17px; }
+  summary::after { content: "+"; font-family: var(--mono); color: var(--red); }
+  details[open] summary::after { content: "−"; }
+  details p { margin-top: 10px; color: #c6ccd6; max-width: 40em; }
+
+  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; font-size: 13px; color: var(--mute); }
+  footer .wrap { display: flex; gap: 24px; flex-wrap: wrap; }
+  footer .wrap span:first-child { margin-right: auto; }
+
+  .note { position: fixed; left: 12px; bottom: 12px; z-index: 20; padding: 6px 10px; background: #ffd60a; color: #000; font: 600 12px/1.3 system-ui; }
+
+  /* ── Téléphone ──────────────────────────────────────────────────────────── */
+  @media (max-width: 860px) {
+    nav { display: none; }
+    .brand .v { display: none; }
+    .bar { gap: 12px; justify-content: space-between; }
+    .hero { padding-top: 36px; }
+    .hero-grid, .feat-row, .feat-row.flip, .faq { grid-template-columns: 1fr; gap: 32px; }
+    .feat-row.flip .txt { order: 0; }
+    .screen { transform: none; }
+    .rows { grid-template-columns: 1fr 1fr; }
+    .does-head { display: block; }
+    .does-head p { margin-top: 14px; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { padding: 18px 16px 20px; }
+    .tile::before { left: 16px; }
+    .row:nth-child(2) { border-right: 0; }
+    .row:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+    .time { font-size: 26px; }
+    .stats { gap: 24px; flex-wrap: wrap; }
+    section.feat { padding-top: 72px; }
+    .feat-row { margin-bottom: 72px; }
+    .final::after { font-size: 220px; }
+    .faq { padding: 72px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="note">MAQUETTE — accueil uniquement, la page Classements ne change pas</div>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#"><img src="../site/assets/icon-128.png" alt=""> LMU <b>Stats</b><span class="v">&nbsp;Viewer</span></a>
+    <nav>
+      <a href="#app">L'app</a>
+      <a href="../site/classements.html">Classements</a>
+      <a href="../site/changelog.html">Nouveautés</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn small" href="#">Télécharger</a>
+  </div>
+  <div class="stripes"><i></i><i></i><i></i><i></i></div>
+</header>
+
+<main>
+  <!-- 1. Premier écran : le titre, le bouton, l'app -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1 class="display">Chaque tour.<br>Chaque secteur.<br><em>Chaque dixième.</em></h1>
+        <p class="lead">L'app gratuite qui lit vos fichiers Le Mans Ultimate : vos records, votre télémétrie, et un ingénieur qui vous parle en course.</p>
+        <div class="cta">
+          <a class="btn" href="#">Télécharger pour Windows</a>
+          <a class="btn ghost" href="../site/classements.html">Voir les classements</a>
+        </div>
+        <p class="fine"><span>Gratuit</span><span>Open source</span><span>Sans compte</span><span>v1.0.9</span></p>
+      </div>
+      <div class="screen">
+        <img src="../site/assets/img/shots/telemetry-dark.png" alt="Télémétrie de LMU Stats Viewer">
+      </div>
+    </div>
+
+    <!-- 2. Le tableau des temps : la preuve que la communauté roule -->
+    <div class="timing">
+      <div class="wrap">
+        <div class="timing-head">
+          <h2 class="display">Meilleurs temps</h2>
+          <span class="live">En direct</span>
+          <a href="../site/classements.html">Tous les classements →</a>
+        </div>
+      </div>
+      <div class="wrap rows" id="rows"></div>
+      <div class="wrap stats">
+        <div class="stat"><b>155</b><span>Pilotes</span></div>
+        <div class="stat"><b>68 630</b><span>Sessions partagées</span></div>
+        <div class="stat"><b>39</b><span>Circuits et tracés</span></div>
+        <div class="stat"><b>200</b><span>Classements</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 bis. Ce que fait l'app, d'un coup d'œil -->
+  <section class="does" id="app">
+    <div class="wrap">
+      <div class="does-head">
+        <h2 class="display">Ce que fait l'app</h2>
+        <p>Elle lit les fichiers que Le Mans Ultimate écrit déjà sur votre PC. Rien à saisir : vos sessions passées apparaissent dès le premier lancement.</p>
+      </div>
+      <div class="tiles">
+        <div class="tile" style="--c: var(--gt3)"><div class="when">Après la course</div><h4>Records & sessions</h4><p>Tous vos tours, triés par circuit et par voiture : meilleurs temps, secteurs, tour optimal.</p></div>
+        <div class="tile" style="--c: var(--lmp2)"><div class="when">Après la course</div><h4>Télémétrie</h4><p>Votre tour face à votre meilleur, virage par virage, sur la carte du circuit.</p></div>
+        <div class="tile" style="--c: var(--hyper)"><div class="when">En course</div><h4>Ingénieur de course</h4><p>Il annonce écarts, trafic, arrêts, météo et pénalités, et répond à la voix.</p></div>
+        <div class="tile" style="--c: var(--lmp3)"><div class="when">En course</div><h4>Overlays</h4><p>Delta, relatif, radar, pneus, carburant : par-dessus le jeu, dans OBS ou en VR.</p></div>
+        <div class="tile" style="--c: var(--hyper)"><div class="when">Avant la course</div><h4>Stratégie</h4><p>Plan de course, carburant et arrêts, envoyés au menu des stands du jeu.</p></div>
+        <div class="tile" style="--c: var(--gt3)"><div class="when">Avant la course</div><h4>Setups</h4><p>Vos réglages lisibles, comparés A/B et reliés aux sessions où ils ont servi.</p></div>
+        <div class="tile" style="--c: var(--lmp2)"><div class="when">En course</div><h4>Régie tablette</h4><p>Le classement et vos données sur une tablette, un téléphone ou un 2ᵉ écran.</p></div>
+        <div class="tile" style="--c: var(--lmp3)"><div class="when">Communauté</div><h4>Classements</h4><p>Votre rang sur chaque circuit face aux autres pilotes, sans rien saisir.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Trois écrans forts, une grande capture chacun -->
+  <section class="feat" id="features">
+    <div class="wrap">
+      <div class="feat-row">
+        <div class="txt">
+          <div class="num">01 / Analyse</div>
+          <h3 class="display">Trouvez le dixième</h3>
+          <p>Votre tour face à votre meilleur, virage par virage. Freinage, vitesse, trajectoire : vous voyez exactement où le temps s'en va.</p>
+        </div>
+        <div class="shot" style="--c: var(--lmp2)"><img src="../site/assets/img/shots/telemetry-dark.png" alt=""></div>
+      </div>
+
+      <div class="feat-row flip">
+        <div class="txt">
+          <div class="num">02 / Course</div>
+          <h3 class="display">Un ingénieur dans l'oreille</h3>
+          <p>Écarts, trafic, fenêtre d'arrêt, météo, pénalités. Il vous parle, vous lui répondez, sans lâcher le volant.</p>
+        </div>
+        <div class="shot" style="--c: var(--hyper)"><img src="../site/assets/img/shots/live-overview-dark.png" alt=""></div>
+      </div>
+
+      <div class="feat-row">
+        <div class="txt">
+          <div class="num">03 / Overlays</div>
+          <h3 class="display">Tout à l'écran, rien en trop</h3>
+          <p>Delta, relatif, radar, pneus, carburant. Placez vos widgets où vous voulez, sur l'écran, dans OBS ou en VR.</p>
+        </div>
+        <div class="shot" style="--c: var(--gt3)"><img src="../site/assets/img/shots/overlays-dark.png" alt=""></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Bande finale -->
+  <section class="final">
+    <div class="wrap">
+      <h2 class="display">Votre prochain relais commence ici</h2>
+      <div class="cta">
+        <a class="btn" href="#">Télécharger</a>
+        <a class="btn ghost" href="#">Rejoindre le Discord</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. FAQ courte -->
+  <section class="wrap faq" id="faq">
+    <h2 class="display">Questions</h2>
+    <div>
+      <details open><summary>C'est vraiment gratuit ?</summary><p>Oui, gratuit et open source, sans compte ni abonnement.</p></details>
+      <details><summary>Mes données partent quelque part ?</summary><p>Non. Tout reste sur votre PC. Le partage de vos meilleurs tours pour les classements est facultatif.</p></details>
+      <details><summary>Mes anciennes sessions sont prises en compte ?</summary><p>Oui, l'app lit tout l'historique que le jeu a déjà enregistré.</p></details>
+      <details><summary>C'est lié à Studio 397 ?</summary><p>Non, c'est un projet indépendant de la communauté.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap"><span>LMU Stats Viewer — projet indépendant, non affilié à Le Mans Ultimate</span><a href="#">GitHub</a><a href="#">Discord</a><a href="../site/changelog.html">Nouveautés</a></div>
+</footer>
+
+<script>
+  // Instantané de l'API (2026-12-02) : le combo le plus roulé de chaque classe.
+  const BEST = [
+    { cls: "Hypercar", c: "--hyper", track: "Circuit de la Sarthe", time: 203.687, car: "Porsche 963", name: "David Danneker", flag: "de" },
+    { cls: "LMP2", c: "--lmp2", track: "Circuit de la Sarthe", time: 215.458, car: "Oreca 07", name: "Benni Schaefer", flag: "de" },
+    { cls: "LMP3", c: "--lmp3", track: "Circuit de la Sarthe", time: 225.863, car: "Ginetta G61-LT-P325 Evo", name: "Kevin Smilodon", flag: "fr" },
+    { cls: "GT3", c: "--gt3", track: "Monza", time: 107.783, car: "Ferrari 296 LMGT3", name: "Daniele D'Aprano", flag: "it" },
+  ];
+  const fmt = (s) => {
+    const m = Math.floor(s / 60);
+    return `${m}:${(s - m * 60).toFixed(3).padStart(6, "0")}`;
+  };
+  document.getElementById("rows").innerHTML = BEST.map((b) => `
+    <a class="row" href="../site/classements.html" style="--c: var(${b.c})">
+      <div class="cls">${b.cls}</div>
+      <div class="trk">${b.track}</div>
+      <div class="time">${fmt(b.time)}</div>
+      <div class="who"><img src="../../public/flags/${b.flag}.png" alt="">${b.name}</div>
+      <div class="car">${b.car}</div>
+    </a>`).join("");
+</script>
+</body>
+</html>

@@ -41,6 +41,17 @@ const LMU_PLAYER_IDX_OFF: usize = LMU_TELEM_BASE + 1; // playerVehicleIdx : u8
 const LMU_PLAYER_HAS_OFF: usize = LMU_TELEM_BASE + 2; // playerHasVehicle : bool
 const LMU_TELEMINFO_OFF: usize = LMU_TELEM_BASE + 4; // début de l'array telemInfo
 const LMU_VEH_STRIDE: usize = 1888; // sizeof(LMUVehicleTelemetry)
+// Bloc `scoring` (LMUScoringData) : ScoringInfoV01 (548 o, pack 4) à 1632, puis
+// `scoringStreamSize` (8 o) et l'array `vehScoringInfo[104]` à 1632 + 560.
+// Recoupé : 1632 + 348 = 1980 (`mIsFixedSetup`, ci-dessous) et
+// 1632 + 560 + 104 × 584 + 65536 (flux) = 128464 (`LMU_TELEM_BASE`).
+const LMU_SCORING_BASE: usize = 1632;
+const LMU_NUM_VEHICLES_OFF: usize = LMU_SCORING_BASE + 104; // mNumVehicles : i32
+const LMU_VEH_SCORING_OFF: usize = LMU_SCORING_BASE + 560;
+const LMU_VEH_SCORING_STRIDE: usize = 584; // sizeof(VehicleScoringInfoV01)
+const LMU_VS_DRIVER_OFF: usize = 4; // mDriverName : [u8; 32]
+const LMU_VS_STEAM_OFF: usize = 536; // mSteamID : u64
+const LMU_VEH_SCORING_MAX: usize = 104; // taille de l'array vehScoringInfo
 // Offsets dans une LMUVehicleTelemetry (u8 sauf indication).
 const LMU_OFF_TC: usize = 750;
 const LMU_OFF_TC_MAX: usize = 751;
@@ -192,6 +203,37 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
         Some(_) => (None, LmuDataState::Implausible),
         None => (None, LmuDataState::Ok),
     }
+}
+
+/// Identifiant Steam de chaque voiture (`mID` → (SteamID, nom du pilote)) lu dans
+/// `vehScoringInfo` de la mémoire native LMU. Sert à reconnaître un **relais** :
+/// le jeu garde parfois le même `mDriverName` après un changement de pilote.
+/// Le nom est rendu pour recouper avec le bloc rF2 (une entrée dont le nom ne
+/// correspond pas est ignorée : offsets faux ⇒ aucune valeur, jamais une fausse).
+fn read_lmu_steam_ids(shm: &mut shm::ShmReader) -> HashMap<i32, (u64, String)> {
+    let mut out = HashMap::new();
+    if shm.region_len(LMU_DATA_MAP).is_none_or(|l| l < LMU_DATA_SIZE) {
+        return out;
+    }
+    let Some(nb) = shm.read_range(LMU_DATA_MAP, LMU_NUM_VEHICLES_OFF, 4) else { return out };
+    let n = i32::from_le_bytes([nb[0], nb[1], nb[2], nb[3]]).clamp(0, LMU_VEH_SCORING_MAX as i32) as usize;
+    if n == 0 {
+        return out;
+    }
+    let Some(block) = shm.read_range(LMU_DATA_MAP, LMU_VEH_SCORING_OFF, n * LMU_VEH_SCORING_STRIDE) else {
+        return out;
+    };
+    for chunk in block.chunks_exact(LMU_VEH_SCORING_STRIDE) {
+        let id = i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        let name = c_str(&chunk[LMU_VS_DRIVER_OFF..LMU_VS_DRIVER_OFF + 32]);
+        let mut s = [0u8; 8];
+        s.copy_from_slice(&chunk[LMU_VS_STEAM_OFF..LMU_VS_STEAM_OFF + 8]);
+        let steam = u64::from_le_bytes(s);
+        if steam != 0 {
+            out.insert(id, (steam, name));
+        }
+    }
+    out
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -737,6 +779,10 @@ pub struct LiveStanding {
     /// Derniers temps des mini-secteurs (s, 0 = inconnu), cf. `minisectors.rs`.
     #[serde(default)]
     pub mini: Vec<f32>,
+    /// SteamID du pilote au volant (mémoire native LMU, en texte : u64 hors de
+    /// portée des nombres JS) ; "" si inconnu. Change lors d'un relais.
+    #[serde(default)]
+    pub steam_id: String,
 }
 
 /// Emplacement de la zone des stands lu dans le jeu (type `watch/trackmap`).
@@ -760,6 +806,10 @@ pub struct LiveSession {
     pub track_length: f64,
     /// Phase de jeu (`mGamePhase` : 3 = tour de formation, 5 = vert…).
     pub game_phase: u8,
+    /// Mode de jeu (`mGameMode` rF2 : 0 = hors ligne, 1 = serveur, 2 = client,
+    /// 3 = serveur et client). Sert au profil d'annonces « Auto » (partie en ligne).
+    #[serde(default)]
+    pub game_mode: u8,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1742,6 +1792,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     // Maps électroniques embarquées (ABS/TC réels) depuis la mémoire native LMU :
     // le bloc rF2 ci-dessus ne les contient pas (seules les aides de difficulté).
     let (lmu_elec, lmu_state) = read_lmu_electronics(&mut state.shm);
+    let steam_ids = read_lmu_steam_ids(&mut state.shm);
 
     let scor_info: ScoringInfo =
         match unsafe { read_at(&scor_buf, offset_of!(Scoring, m_scoring_info)) } {
@@ -2246,6 +2297,11 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             pit_state: v.m_pit_state,
             id: v.m_id,
             mini: state.mini.as_ref().map(|m| m.times(v.m_id)).unwrap_or_default(),
+            steam_id: steam_ids
+                .get(&v.m_id)
+                .filter(|(_, n)| *n == c_str(&v.m_driver_name))
+                .map(|(s, _)| s.to_string())
+                .unwrap_or_default(),
         });
     }
 
@@ -2431,6 +2487,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             num_vehicles: n as i32,
             track_length: scor_info.m_lap_dist,
             game_phase: scor_info.m_game_phase,
+            game_mode: scor_info.m_game_mode,
         }),
         standings,
         weather: Some(LiveWeather {

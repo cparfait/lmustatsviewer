@@ -16,7 +16,8 @@
  * gère » lu par le coach par virage.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
 import { appLog, config, live as liveApi, type LiveData } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import {
@@ -56,7 +57,15 @@ import { brakeAvgLimits } from "./brakes";
 import { isWetCompound, wheelWear } from "./tyres";
 import { radioClass, radioName } from "./text";
 import { isMulticlass, scopedPosition } from "@/lib/livePosition";
+import { CautionPitCaller } from "./cautionPit";
+import { FuelEnergyWatch } from "./fuelEnergy";
+import { PitEntryLearner, PitEntryReminder, parseEntryLines } from "./pitEntry";
+import { HazardWatch } from "./hazards";
+import { limitsOnPace } from "./penalties";
+import { servePenaltyInMenu } from "./pitVoice";
 import {
+  answerIntent,
+  energyPerLap,
   currentForecast,
   currentPitWindow,
   rankGap,
@@ -383,6 +392,18 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const rivalPits = useRef(new RivalPitWatcher());
   const battery = useRef(new BatteryWatcher());
   const vigie = useRef(new VigieTracker());
+  // Veille du 2026-12-02 (réglages désactivés par défaut).
+  const cautionPit = useRef(new CautionPitCaller());
+  const fuelEnergy = useRef(new FuelEnergyWatch());
+  const entryLearner = useRef(new PitEntryLearner());
+  const entryReminder = useRef(new PitEntryReminder());
+  const entryTrack = useRef("");
+  /** Lignes d'entrée des stands mémorisées par circuit (null = pas encore lues). */
+  const entryLines = useRef<Record<string, number> | null>(null);
+  const hazards = useRef(new HazardWatch());
+  const limitsPaceSaid = useRef(false);
+  /** Annonces issues d'une action asynchrone (écriture au menu), dites à la trame suivante. */
+  const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number }[]>([]);
   const lastAnnouncedPb = useRef(0);
   const lapsSinceLapCallout = useRef(99);
   const formationSaid = useRef(false);
@@ -415,7 +436,15 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const proximity = useAppStore((s) => s.proximitySpotter);
   const spotterTuning = useAppStore((s) => s.spotterTuning);
   const coexistMode = useAppStore((s) => s.coexistMode);
-  const extras = useAppStore((s) => s.radioExtras);
+  // « Auto » : familles d'annonces du profil de la séance (course courte, endurance, en ligne).
+  const storedExtras = useAppStore((s) => s.radioExtras);
+  const radioPreset = useAppStore((s) => s.radioPreset);
+  const raceKind = raceKindOf(data?.session);
+  const extras = useMemo(
+    () => effectiveExtras(radioPreset, storedExtras, data?.session),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul le profil de la séance compte
+    [radioPreset, storedExtras, raceKind],
+  );
   const lockAlertMode = useAppStore((s) => s.lockAlertMode);
   const pressureUnit = useAppStore((s) => s.pressureUnit);
   const pressureWindows = useAppStore((s) => s.pressureWindows);
@@ -607,6 +636,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       const picked = variants.current.pick(key, text);
       cands.push({ key, text: picked, prio, ...opts, canon: picked !== text ? text : undefined });
     };
+    // Annonces différées (résultat d'une écriture au menu des stands).
+    if (lateSays.current.length) {
+      for (const d of lateSays.current.splice(0)) say(d.key, d.text, d.prio, { score: d.score });
+    }
 
     // ── (Re)démarrage de session + warm-up ───────────────────────────────────
     // Au tout début d'une course (grille / formation), la télémétrie n'est pas
@@ -651,6 +684,12 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       outLap.current = true;
       battery.current.reset();
       vigie.current.reset();
+      cautionPit.current.reset();
+      fuelEnergy.current.reset();
+      entryReminder.current.reset();
+      hazards.current.reset();
+      limitsPaceSaid.current = false;
+      lateSays.current = [];
       engineer.resetSession();
       lastAnnouncedPb.current = 0;
       lapsSinceLapCallout.current = 99;
@@ -1338,18 +1377,53 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // Le message du jeu donne le type et la cause ; sans lui (ou réglage
       // coupé), l'annonce générique « pénalité reçue » d'avant.
       const gm: GameMsg | null = gameMsgs.current.push(data.extended?.history_message, data.extended?.history_ticks);
-      for (const ev of engineer.penalties.update(nowS, player.num_penalties, gm)) {
+      // Flux « interface » du jeu (réglage) : pénalités en attente du joueur.
+      const uiPen =
+        playerStanding?.id != null && data.rest?.ui_penalties
+          ? (data.rest.ui_penalties.find((p) => p.slot_id === playerStanding.id) ?? {
+              slot_id: playerStanding.id,
+              drive_through: 0,
+              stop_go: 0,
+              time: 0,
+            })
+          : null;
+      for (const ev of engineer.penalties.update(nowS, player.num_penalties, gm, uiPen)) {
         if (ev.kind === "penalty") {
           if (ev.type && extras.penaltyDetail) {
             say("penalty", t(`live.vPen_${ev.type}`, { cause: t(`live.penCause.${ev.cause ?? "other"}`) }), "critical");
           } else {
             say("penalty", t("live.vPenalty"), "critical");
           }
+          // Réglage « pénalité au menu » : le menu des stands passe sur « purger la
+          // pénalité » (écritures dans le jeu autorisées, type connu, à purger au stand).
+          if (
+            extras.penaltyMenu &&
+            useAppStore.getState().gameWrites &&
+            (ev.type === "stopGo" || ev.type === "driveThrough")
+          ) {
+            void servePenaltyInMenu()
+              .then((done) => {
+                if (done) lateSays.current.push({ key: "pen:menu", text: t("live.vPenMenuSet"), prio: "normal", score: 60 });
+              })
+              .catch(() => {});
+          }
         } else if (ev.kind === "served" && extras.penaltyDetail) {
           say("pen:served", t("live.vPenaltyServed"), "normal", { score: 60 });
         }
       }
       prevPenalties.current = player.num_penalties;
+      // ── Relais pilote : le compte Steam au volant de la voiture a changé ──
+      if (extras.driverSwap) {
+        const swap = engineer.driverSwap.update(playerStanding?.id, playerStanding?.steam_id, playerStanding?.driver ?? "");
+        if (swap) {
+          say(
+            "driverSwap",
+            swap.driver ? t("live.vDriverSwap", { driver: swap.driver }) : t("live.vDriverSwapAnon"),
+            "normal",
+            { score: 70 },
+          );
+        }
+      }
       if (gm && extras.gameWarnings) {
         if (gm.kind === "warning") {
           const w = warningCall(gm.warning, t);
@@ -1367,6 +1441,22 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
             tl.last ? "critical" : "normal",
             { score: 65 },
           );
+        }
+        // Réglage « rythme des coupures » : à ce rythme, la pénalité tombe avant
+        // l'arrivée (une fois par compteur ; il repart de zéro après une pénalité).
+        const xl = data.extended;
+        if (xl && xl.track_limits === 0) limitsPaceSaid.current = false;
+        if (
+          extras.limitsPace &&
+          isRace &&
+          xl &&
+          !limitsPaceSaid.current &&
+          tl?.kind === "trackLimits" &&
+          !tl.last &&
+          limitsOnPace(tl.count, tl.max, player.total_laps, strat?.sessionLapsLeft ?? null)
+        ) {
+          limitsPaceSaid.current = true;
+          say("limits:pace", t("live.vTrackLimitsPace"), "normal", { score: 60 });
         }
       }
 
@@ -1426,6 +1516,24 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
             }
           }
         }
+      }
+
+      // ── Neutralisation : rentrer ou rester dehors (réglage) ──────────────
+      if (extras.cautionPit && isRace && warmedUp) {
+        const ys = data.flags?.yellow_flag_state ?? 0;
+        const scOn = !!data.rules && data.rules.safety_car_exists && data.rules.safety_car_active;
+        const perE = energyPerLap(data);
+        const stintFuel = tel && tel.fuel_consumption > 0 && tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : null;
+        const stintEnergy = perE ? 1 / perE : null;
+        const fullStint = stintFuel != null && stintEnergy != null ? Math.min(stintFuel, stintEnergy) : (stintEnergy ?? stintFuel);
+        const advice = cautionPit.current.update(flag === "fcy" || scOn, inPits, {
+          pitsClosed: ys === 1 || ys === 2,
+          required: !!pw?.required,
+          rangeLaps: pw?.rangeLaps ?? 0,
+          lapsLeft: strat?.sessionLapsLeft ?? null,
+          fullStintLaps: fullStint,
+        });
+        if (advice) say("sc:advice", t(advice === "box" ? "live.vCautionBox" : "live.vCautionStay"), "normal", { score: 85 });
       }
 
       // ── Stands : box partagé, trafic à la sortie ─────────────────────────
@@ -1555,6 +1663,52 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         }
       }
 
+      // ── Ligne d'entrée des stands apprise + rappel à l'approche (réglage) ─
+      if (extras.pitEntry && sc.track) {
+        if (entryLines.current == null) {
+          entryLines.current = {};
+          void config
+            .get("pit_entry_lines")
+            .then((raw) => {
+              entryLines.current = { ...parseEntryLines(raw), ...entryLines.current };
+              entryTrack.current = ""; // relit la ligne du circuit courant
+            })
+            .catch(() => {});
+        }
+        if (entryTrack.current !== sc.track) {
+          entryTrack.current = sc.track;
+          entryLearner.current.setTrack(entryLines.current[sc.track] ?? null);
+          entryReminder.current.reset();
+        }
+        const learned = entryLearner.current.observe(data.standings, sc.track_length);
+        if (learned != null) {
+          entryLines.current = { ...entryLines.current, [sc.track]: learned };
+          void config.set("pit_entry_lines", JSON.stringify(entryLines.current)).catch(() => {});
+        }
+        if (
+          tel &&
+          warmedUp &&
+          playerStanding &&
+          entryReminder.current.update({
+            requested: player.pit_state === 1,
+            inPits,
+            lapDist: playerStanding.lap_dist,
+            speedMs: tel.speed_kmh / 3.6,
+            line: entryLearner.current.line,
+            trackLength: sc.track_length,
+          })
+        ) {
+          say("pit:entrySoon", t("live.vPitEntrySoon"), "critical", { ttlMs: 4000 });
+        }
+      }
+
+      // ── Voiture arrêtée devant, sur la piste (réglage) ───────────────────
+      if (extras.hazards && tel && warmedUp && racing && sc.game_phase !== 3) {
+        if (hazards.current.update(nowS, data.standings, sc.track_length, tel.speed_kmh / 3.6)) {
+          say("hazard:stopped", t("live.vHazardAhead"), "critical", { ttlMs: 4000 });
+        }
+      }
+
       // ── Tour de formation : briefing ─────────────────────────────────────
       if (isRace && sc.game_phase === 3 && clockRunning.current && !formationSaid.current && tel && tel.fuel > 0) {
         formationSaid.current = true;
@@ -1600,6 +1754,30 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (level === "attaque" && raceFraction != null && raceFraction >= 0.8 && !postureSaid.current && !inPits) {
         postureSaid.current = true;
         say("posture:attack", t("live.vPostureAttack"), "chatty", { score: 25 });
+      }
+
+      // ── Essence qui lâchera avant l'énergie virtuelle (réglage) ──────────
+      if (extras.fuelEnergy && lapDone && isRace && warmedUp && !inPits && tel) {
+        const ve = data.extended?.virtual_energy ?? 0;
+        const perE = energyPerLap(data);
+        const eLaps = ve > 0 && perE ? ve / perE : null;
+        if (fuelEnergy.current.lap(tel.fuel_laps_remaining, eLaps, player.num_pitstops)) {
+          say("fuel:beforeEnergy", t("live.vFuelBeforeEnergy"), "normal", { score: 75 });
+        }
+      }
+
+      // ── Points réguliers demandés à la voix (« mon écart à chaque tour ») ─
+      if (extras.lapReports && lapDone && warmedUp && !inPits && engineer.lapReports.size) {
+        const st = useAppStore.getState();
+        for (const topic of engineer.lapReports.due(player.total_laps)) {
+          const text = answerIntent(topic, data, t, {
+            pitLossSec: effectivePitLoss(data, st.pitLossSeconds, st.pitLaneLoss),
+            fuelReserveLaps: st.fuelReserveLaps,
+            classPositions: st.classPositions,
+            pressureUnit: st.pressureUnit,
+          });
+          if (text) say(`sub:${topic}`, text, "normal", { score: 65 });
+        }
       }
 
       // ── Alertes « préviens-moi » posées au push-to-talk ──────────────────

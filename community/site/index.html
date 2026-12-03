@@ -14,7 +14,7 @@
 <meta property="og:image" content="assets/img/shots/records-dark.png">
 <link rel="stylesheet" href="/assets/site.css?v=76">
 <link rel="stylesheet" href="/assets/css/vitrine.css?v=76">
-<link rel="stylesheet" href="/assets/css/accueil.css?v=80">
+<link rel="stylesheet" href="/assets/css/accueil.css?v=81">
 
 <!-- Thème et langue posés avant le premier rendu (fichier commun à tout le site). -->
 <script src="/assets/boot.js?v=76"></script>
@@ -167,25 +167,12 @@
     </div>
   </section>
 
-  <!-- 5. Galerie (vidéo de présentation, puis captures) -->
+  <!-- 5. Galerie (captures, puis vidéo de présentation) -->
   <section class="section" id="gallery">
     <div class="acc-wrap">
       <div class="acc-gal-head">
         <h2 class="acc-display" data-i18n="gallery.title">L'application en images</h2>
       </div>
-      <figure class="hero-shot video-shot acc-video">
-        <div class="win-bar" aria-hidden="true">
-          <span class="win-dots"><i></i><i></i><i></i></span>
-          <span class="win-title">LMU Stats Viewer</span>
-          <span class="win-ctrls"><i></i><i></i><i></i></span>
-        </div>
-        <video id="promoVideo" controls preload="none" playsinline width="1920" height="1080"
-               poster="assets/video/presentation-fr.jpg" data-i18n="video.alt" data-i18n-attr="aria-label"
-               aria-label="Vidéo de présentation de LMU Stats Viewer">
-          <source src="assets/video/presentation-fr.mp4" type="video/mp4">
-        </video>
-      </figure>
-
       <!-- Sept écrans choisis, titre seul (un clic agrandit). -->
       <div class="grid gallery acc-gallery" id="galleryGrid">
         <figure class="shot" data-cat="stats">
@@ -231,6 +218,19 @@
           <figcaption><strong data-i18n="shot.telemetry.t">Télémétrie</strong></figcaption>
         </figure>
       </div>
+
+      <figure class="hero-shot video-shot acc-video">
+        <div class="win-bar" aria-hidden="true">
+          <span class="win-dots"><i></i><i></i><i></i></span>
+          <span class="win-title">LMU Stats Viewer</span>
+          <span class="win-ctrls"><i></i><i></i><i></i></span>
+        </div>
+        <video id="promoVideo" controls preload="none" playsinline width="1920" height="1080"
+               poster="assets/video/presentation-fr.jpg" data-i18n="video.alt" data-i18n-attr="aria-label"
+               aria-label="Vidéo de présentation de LMU Stats Viewer">
+          <source src="assets/video/presentation-fr.mp4" type="video/mp4">
+        </video>
+      </figure>
     </div>
   </section>
 

@@ -964,7 +964,10 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 - ✅ Changelog 1.0.10 : anciens chemins de menus remplacés par les menus actuels dans les 5 langues (Audio / Voix → Ingénieur radio, › Annonces → › Infos de course, Coach par virage / Config › Coach → Conseils de pilotage, Préférences → Affichage, Atelier → Setups, Communauté → Partager, noms de la Régie alignés) : 247 remplacements.
 - ✅ `npm test` 9630/9630, `npm run build`, `cargo check` OK. Tout l'état du dossier commité (travail de plusieurs sessions, sur demande du mainteneur), tag `v1.0.10` poussé → CI *Release* (brouillon).
 - ⚠️ Revue des sources créditées **non refaite** pour cette sortie (choix du mainteneur ; la dernière date du 2026-12-03, ci-dessous).
-- Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), posts Discord / forum / Reddit, vidéo YouTube 5 langues.
+- ✅ Site déployé (`deploy.sh --smoke` OK) ; galerie de l'accueil : la vidéo de présentation passe **sous** les captures (`index.html`, `.acc-video` margin haut, `accueil.css?v=81`).
+- ✅ `ANNONCES-1.0.10.md` : Discord 5 langues (< 2 000 car.), forum FR/EN/IT, Reddit EN + variante FR. Rien de posté sans feu vert.
+- ⏳ Vidéo YouTube 1.0.10 : choix à faire entre 5 vidéos (comme la 1.0.9, `brag-output/youtube/urls.json`) et une seule vidéo avec pistes audio multilingues + sous-titres.
+- Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
 ### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)
 

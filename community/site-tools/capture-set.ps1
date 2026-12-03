@@ -51,6 +51,7 @@ $new = @(
   @{ f = "telemetry-studio"; d = "Telemetrie - vue Studio, un virage selectionne, reference chargee" },
   @{ f = "setup-compare";    d = "Setups - comparaison A/B avec l'analyse detaillee ouverte" },
   @{ f = "session-debrief";  d = "Detail d'une course - onglet Debrief" },
+  @{ f = "config-home";      d = "Config - vue d'ensemble (cartes), ingenieur radio et Coach IA actives" },
   @{ f = "tablet";           d = "Regie tablette - ecran Classement, dans Edge en plein ecran (F11)"; p = "msedge"; w = "" }
 )
 

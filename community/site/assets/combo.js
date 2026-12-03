@@ -41,8 +41,10 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     return;
   }
   unskel();
-  const metaVars = { course: q.course, class: q.class || t("f.allClasses") };
-  setPageMeta(t("meta.comboTitle", metaVars), t("meta.comboDesc", metaVars));
+  // Sans classe : variante « toutes classes » (le libellé du filtre ne se glisse pas dans une phrase).
+  const all = q.class ? "" : "All";
+  const metaVars = { course: q.course, class: q.class };
+  setPageMeta(t(`meta.comboTitle${all}`, metaVars), t(`meta.comboDesc${all}`, metaVars));
   $("crumbTrack").textContent = q.course;
   $("crumbClass").textContent = q.class || t("f.allClasses");
   $("title").textContent = q.course;

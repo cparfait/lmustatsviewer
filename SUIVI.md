@@ -955,7 +955,7 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
-### 2026-12-02 — Site communautaire : référencement (« lmu leaderboards », non commité)
+### 2026-12-02 — Site communautaire : référencement (« lmu leaderboards »)
 
 **Demande** (suggestion d'un utilisateur) : être trouvé sur « lmu leaderboards » / « lmu stats », pas seulement « lmu stats viewer ».
 - ✅ Titres et descriptions orientés recherche, traduits (FR/EN/ES/DE/IT) dans le dictionnaire de `site/assets/site.js`
@@ -967,8 +967,14 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
   `GET /robots.txt` et `GET /sitemap.xml` (un classement par circuit × tracé × classe, variantes de langue).
 - ✅ Version des fichiers du site passée à `?v=76`. Tests : `api/test/seo.test.ts` (9) ; suite API 76/76 ; titres vérifiés
   dans le navigateur (`community-site`) en EN/FR/DE, sans erreur console.
-- 📋 **Prochaine étape** : déployer, puis déclarer le site et `https://lmu.cparfait.ovh/sitemap.xml` dans Google Search Console
-  et Bing Webmaster Tools (action du mainteneur). Piste suivante si besoin : rendu serveur du titre des pages combo.
+- ✅ Commité (`37884c8`), poussé et déployé. Site déclaré dans Google Search Console et Bing Webmaster Tools (validation DNS
+  OVH), `sitemap.xml` envoyé aux deux. Lien « LMU Leaderboards » ajouté au README (`6746804`), au modèle de `release.yml`, aux
+  notes de la v1.0.9 (via `gh`) et en pied de `scripts/release-notes.mjs` (toutes les langues sur la page Notes de version).
+- ✅ 2026-12-03, avec l'accord du mainteneur : image de partage des pages de classement → `leaderboard-dark.png`, et
+  titre/description « toutes classes » (`meta.comboTitleAll/DescAll`) au lieu de « All classes » glissé dans la phrase.
+- ⏳ Discord et forum LMU : message prêt, publié à la version finale (choix du mainteneur). Message Reddit prêt, à publier par lui.
+- 📋 **Prochaine étape** : vers le 2026-12-16, vérifier que Google et Bing ont lu le sitemap et quelles requêtes amènent des visites.
+  Pages de classement verrouillées (mémoire) : toute autre retouche visible (ex. titre H1) se propose d'abord.
 
 ### 2026-12-02 — Tests : état des lieux et lot 1 (règles verrouillées §3)
 

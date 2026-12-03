@@ -966,7 +966,8 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 - ⚠️ Revue des sources créditées **non refaite** pour cette sortie (choix du mainteneur ; la dernière date du 2026-12-03, ci-dessous).
 - ✅ Site déployé (`deploy.sh --smoke` OK) ; galerie de l'accueil : la vidéo de présentation passe **sous** les captures (`index.html`, `.acc-video` margin haut, `accueil.css?v=81`).
 - ✅ `ANNONCES-1.0.10.md` : Discord 5 langues (< 2 000 car.), forum FR/EN/IT, Reddit EN + variante FR. Rien de posté sans feu vert.
-- ⏳ Vidéo YouTube 1.0.10 : choix à faire entre 5 vidéos (comme la 1.0.9, `brag-output/youtube/urls.json`) et une seule vidéo avec pistes audio multilingues + sous-titres.
+- ✅ Décision (mainteneur) : vidéo YouTube 1.0.10 = **une seule vidéo**, textes à l'écran en anglais, 5 pistes audio (voix off Cartesia, voix de Derek) + sous-titres 5 langues + titres/descriptions traduits, pour regrouper les vues.
+- ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
 ### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)

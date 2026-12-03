@@ -70,7 +70,10 @@ for (const { code, title } of LANGS) {
   blocks.push(lines.join("\n").trimEnd());
 }
 
-const md = blocks.join("\n\n---\n\n") + "\n";
+// Lien des classements, après un dernier « --- » et sans phrase dans une langue :
+// la page « Notes de version » du site l'affiche alors dans toutes les langues.
+const LEADERBOARDS_FOOTER = "🏆 **LMU Leaderboards** : https://lmu.cparfait.ovh/classements.html";
+const md = [...blocks, LEADERBOARDS_FOOTER].join("\n\n---\n\n") + "\n";
 if (outFile) {
   writeFileSync(resolve(process.cwd(), outFile), md, "utf8");
   console.error(`Notes ${entry.version} écrites dans ${outFile}`);

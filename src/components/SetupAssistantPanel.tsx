@@ -7,7 +7,7 @@ import { Select } from "@/components/ui/select";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
-import { applyStep, nextVersionName, PHASED, recommend, unknownLevers, type Phase, type Recommendation, type Regime, type Symptom } from "@/lib/setupAssistant";
+import { applyStep, nextVersionName, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
@@ -35,6 +35,9 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
   const [symptom, setSymptom] = usePageState<Symptom>("setupAssistant.symptom", "understeer");
   const [phase, setPhase] = usePageState<Phase>("setupAssistant.phase", "entry");
   const [regime, setRegime] = usePageState<Regime>("setupAssistant.regime", "slow");
+  const [severity, setSeverity] = usePageState<Severity>("setupAssistant.severity", "light");
+  /** Conseil affiché après un verdict (« essaie le suivant », « décris le nouveau problème »). */
+  const [hint, setHint] = useState<string | null>(null);
   const [bounds, setBounds] = useState<RestSettingBound[] | null>(null);
   const [table, setTable] = useState<NotchTable | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -73,8 +76,9 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
     try {
       const name = nextVersionName(entry.name.replace(/\.svm$/i, ""));
       const copy = await setupsApi.duplicate(entry.id, name);
-      await setupsApi.update({ id: copy.id, sections: applyStep(svm, r) });
-      const sign = r.dir > 0 ? "+1" : "−1";
+      const steps = stepsFor(severity);
+      await setupsApi.update({ id: copy.id, sections: applyStep(svm, r, steps) });
+      const sign = `${r.dir > 0 ? "+" : "−"}${steps}`;
       const line = `${name} ← #${entry.id} : ${paramLabel(r.values[0].key)} ${sign} (${symptomLabel})`;
       await setupsApi.setNotes(copy.id, notes ? `${notes}\n${line}` : line);
       toastSuccess(t("setupAssistant.created", { name }));
@@ -86,11 +90,22 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
     }
   };
 
-  const verdict = async (v: "better" | "same" | "worse") => {
+  const verdict = async (v: "better" | "same" | "worse" | "solvedOther") => {
     const line = `${t("setupAssistant.verdictNote")} : ${t(`setupAssistant.v.${v}`)} (${new Date().toISOString().slice(0, 10)})`;
     try {
       await setupsApi.setNotes(entry.id, notes ? `${notes}\n${line}` : line);
       onNotes();
+      // Suite de la boucle : même problème → réglage suivant de la liste ;
+      // réglé mais un autre apparaît → décrire le nouveau (la lignée continue).
+      setHint(
+        v === "same"
+          ? t("setupAssistant.hintSame")
+          : v === "solvedOther"
+            ? t("setupAssistant.hintOther")
+            : v === "worse"
+              ? t("setupAssistant.hintWorse")
+              : null,
+      );
     } catch (e) {
       toastError(String(e));
     }
@@ -101,7 +116,7 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p className="text-xs text-muted-foreground">{t("setupAssistant.intro")}</p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <Select
           value={symptom}
           onValueChange={(v) => setSymptom(v as Symptom)}
@@ -119,7 +134,13 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
           value={regime}
           onValueChange={(v) => setRegime(v as Regime)}
           ariaLabel={t("setupAssistant.regimeLabel")}
-          options={(["slow", "fast"] as Regime[]).map((r) => ({ value: r, label: t(`setupAssistant.regime.${r}`) }))}
+          options={(["slow", "medium", "fast"] as Regime[]).map((r) => ({ value: r, label: t(`setupAssistant.regime.${r}`) }))}
+        />
+        <Select
+          value={severity}
+          onValueChange={(v) => setSeverity(v as Severity)}
+          ariaLabel={t("setupAssistant.severityLabel")}
+          options={(["light", "strong"] as Severity[]).map((s) => ({ value: s, label: t(`setupAssistant.sev.${s}`) }))}
         />
       </div>
 
@@ -166,14 +187,15 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
           <li>{t("setupAssistant.check3")}</li>
         </ul>
         {parent != null && <MeasuredVerdict parentId={parent} entry={entry} />}
-        <div className="flex gap-2">
-          {(["better", "same", "worse"] as const).map((v) => (
+        <div className="flex flex-wrap gap-2">
+          {(["better", "same", "worse", "solvedOther"] as const).map((v) => (
             <Button key={v} size="sm" variant="outline" onClick={() => void verdict(v)}>
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
               {t(`setupAssistant.v.${v}`)}
             </Button>
           ))}
         </div>
+        {hint && <p className="text-xs text-primary">{hint}</p>}
       </div>
     </div>
   );

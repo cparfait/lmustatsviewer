@@ -8,12 +8,11 @@
  * repliables) pour rester homogène avec le reste de la page.
  */
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
-  ChevronDown,
   CircleDot,
   Disc3,
   Eraser,
@@ -21,7 +20,6 @@ import {
   Gamepad2,
   Gauge,
   Headphones,
-  Layers,
   Loader2,
   Play,
   Radio,
@@ -31,41 +29,60 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { Tip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { appLog, gameAudio, isTauri, live, type DuckStatus, type ShmStatus, type WheelBinding } from "@/lib/api";
 import { listOutputDevices } from "@/lib/useRadioAudio";
-import { RADIO_EXTRAS, WHEEL_ACTIONS, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
+import { RADIO_EXTRAS, WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
 import { convertPressure, type PressureUnit } from "@/lib/engineer/pressures";
 import type { LockAlertMode } from "@/lib/engineer/tyreEvents";
 import { DEFAULT_SPOTTER, sanitizeTuning } from "@/lib/engineer/proximity";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
+import { announce, announceExample } from "@/lib/voice";
+import { getMessageText } from "@/lib/voiceMessages";
+import { voicePackActive, voicePackMissing } from "@/lib/voicePack";
+
+/**
+ * Vraie phrase de l'ingénieur (sans chiffre ni nom) pour l'exemple ▶ : avec Derek
+ * (paquet de voix préparée), elle est jouée telle qu'enregistrée ; les annonces sans
+ * phrase fixe gardent leur exemple écrit, dit par Henri.
+ */
+const EXTRA_FIXED_KEY: Partial<Record<RadioExtra, string>> = {
+  safetyCar: "vScOut",
+  gameWarnings: "vHeadlights",
+  pitTraffic: "vExitTraffic",
+  tyreEvents: "vTyresDirty",
+  crashCheck: "vCrashCheck",
+  driverSwap: "vDriverSwapAnon",
+  penaltyMenu: "vPenMenuSet",
+  cautionPit: "vCautionBox",
+  fuelEnergy: "vFuelBeforeEnergy",
+  pitEntry: "vPitEntrySoon",
+  hazards: "vHazardAhead",
+  limitsPace: "vTrackLimitsPace",
+};
+
+/** Joue l'exemple : phrase fixe présente dans la voix de Derek si possible, sinon le texte d'exemple. */
+async function playExample(example: string, lang: string, fixedKey?: string) {
+  if (fixedKey && voicePackActive(lang)) {
+    const variants = getMessageText(lang.slice(0, 2), fixedKey)
+      .split("|")
+      .map((v) => v.trim())
+      .filter((v) => v && !v.includes("{{"));
+    if (variants.length) {
+      const missing = new Set(await voicePackMissing(variants, lang));
+      const ready = variants.find((v) => !missing.has(v));
+      if (ready) return announce(ready, lang);
+    }
+  }
+  announceExample(example, lang);
+}
 
 // ── Briques visuelles (identiques à ConfigV2) ────────────────────────────────
-
-function Section({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-md border border-border">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-start gap-2 p-3 text-left"
-      >
-        <ChevronDown className={cn("mt-0.5 h-4 w-4 shrink-0 text-primary transition-transform", !open && "-rotate-90")} />
-        <div className="min-w-0">
-          <div className="font-semibold">{title}</div>
-          {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
-        </div>
-      </button>
-      {open && <div className="space-y-2 px-3 pb-3">{children}</div>}
-    </div>
-  );
-}
 
 function Row({
   icon,
@@ -81,14 +98,16 @@ function Row({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+    <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-start gap-2.5">
         <Tip content={tip ?? ""} side="right">
           <span className="mt-0.5 shrink-0 cursor-help text-primary">{icon}</span>
         </Tip>
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium leading-tight">{label}</div>
-          {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
+          <div className="text-sm font-medium leading-tight">
+            <HelpTip content={tip ?? desc}>{label}</HelpTip>
+          </div>
+          {desc && <div className="cfg-desc text-xs text-muted-foreground">{desc}</div>}
         </div>
       </div>
       {children}
@@ -103,10 +122,29 @@ function Toggle(props: {
   tip?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  /** Phrase d'exemple : bouton ▶ à côté de l'interrupteur quand l'annonce est activée. */
+  example?: string;
+  /** Clé d'une vraie phrase fixe (jouée avec la voix de Derek si elle y est). */
+  fixedKey?: string;
 }) {
+  const { t, i18n } = useTranslation();
   return (
     <Row icon={props.icon} label={props.label} desc={props.desc} tip={props.tip}>
-      <Switch checked={props.checked} onCheckedChange={props.onChange} className="shrink-0" />
+      <div className="flex shrink-0 items-center gap-2">
+        {props.checked && props.example && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-primary"
+            title={t("config.extraListen")}
+            aria-label={t("config.extraListen")}
+            onClick={() => void playExample(props.example!, i18n.language, props.fixedKey)}
+          >
+            <Play className="h-3.5 w-3.5" />
+          </Button>
+        )}
+        <Switch checked={props.checked} onCheckedChange={props.onChange} className="shrink-0" />
+      </div>
     </Row>
   );
 }
@@ -141,41 +179,62 @@ function Segmented<T extends string>({
 
 // ── Voix › Annonces : préréglages, familles, pressions, cohabitation ────────
 
-export function RadioPresetAndExtras() {
+/** `presetOnly` : seulement le profil de course (menu simplifié de la Config). */
+export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: boolean } = {}) {
   const { t } = useTranslation();
   const preset = useAppStore((s) => s.radioPreset);
   const extras = useAppStore((s) => s.radioExtras);
   const coexist = useAppStore((s) => s.coexistMode);
   const unit = useAppStore((s) => s.pressureUnit);
   const lockMode = useAppStore((s) => s.lockAlertMode);
+  const uiPenaltyFeed = useAppStore((s) => s.uiPenaltyFeed);
   const st = useAppStore.getState;
   return (
     <>
-      <Section title={t("config.radioPresetTitle")} desc={t("config.radioPresetDesc")}>
-        <Row icon={<Layers className="h-4 w-4" />} label={t("config.radioPreset")} tip={t("config.radioPresetTip")}>
-          <Segmented<RadioPreset>
-            value={preset}
-            onChange={(p) => void st().applyRadioPreset(p)}
-            options={(["custom", "sprint", "endurance", "online"] as const).map((p) => ({
-              value: p,
-              label: t(`config.radioPreset_${p}`),
-            }))}
-          />
-        </Row>
-      </Section>
-      <Section title={t("config.radioExtrasTitle")} desc={t("config.radioExtrasDesc")}>
+      {/* Un seul bloc : la question Auto / Personnalisé et, en Personnalisé, la liste des
+          annonces juste dessous (demande de Cris : « bloc commun », sans ligne de résumé). */}
+      <div className="space-y-2 rounded-lg border border-border p-3">
+      {/* Auto (profil choisi à chaque séance, `radioAuto.ts`) ou Personnalisé (réglages du joueur). */}
+      <ChoiceCards<RadioPreset>
+        title={t("config.radioPresetQuestion")}
+        value={preset}
+        onChange={(p) => void st().applyRadioPreset(p)}
+        columns={2}
+        cards={[
+          { value: "auto", title: t("config.radioPreset_auto"), desc: t("config.radioPresetCard_auto"), tag: t("voicePack.recommended") },
+          { value: "custom", title: t("config.radioPreset_custom"), desc: t("config.radioPresetCard_custom") },
+        ]}
+      />
+      {!presetOnly && preset === "custom" && (
+      <div>
         {RADIO_EXTRAS.map((k) => (
-          <Toggle
-            key={k}
-            icon={<Radio className="h-4 w-4" />}
-            label={t(`config.extra_${k}`)}
-            desc={t(`config.extra_${k}Desc`)}
-            checked={extras[k]}
-            onChange={(v) => void st().setRadioExtra(k, v)}
-          />
+          <Fragment key={k}>
+            <Toggle
+              icon={<Radio className="h-4 w-4" />}
+              label={t(`config.extra_${k}`)}
+              desc={t(`config.extra_${k}Desc`)}
+              tip={t(`config.extra_${k}Tip`)}
+              checked={extras[k]}
+              onChange={(v) => void st().setRadioExtra(k, v)}
+              example={t(`config.extraEx_${k}`)}
+              fixedKey={EXTRA_FIXED_KEY[k]}
+            />
+            {k === "penaltyDetail" && extras.penaltyDetail && (
+              <Toggle
+                icon={<AlertTriangle className="h-4 w-4" />}
+                label={t("config.uiPenaltyFeed")}
+                desc={t("config.uiPenaltyFeedDesc")}
+                tip={t("config.uiPenaltyFeedTip")}
+                checked={uiPenaltyFeed}
+                onChange={(v) => void st().setUiPenaltyFeed(v)}
+                example={t("config.extraEx_uiPenaltyFeed")}
+              />
+            )}
+          </Fragment>
         ))}
         {extras.tyreEvents && (
-          <Row icon={<Disc3 className="h-4 w-4" />} label={t("config.lockAlert")} desc={t("config.lockAlertDesc")}>
+          <Row icon={<Disc3 className="h-4 w-4" />} tip={t("config.lockAlertTip")}
+          label={t("config.lockAlert")} desc={t("config.lockAlertDesc")}>
             <Segmented<LockAlertMode>
               value={lockMode}
               onChange={(m) => void st().setLockAlertMode(m)}
@@ -183,7 +242,14 @@ export function RadioPresetAndExtras() {
             />
           </Row>
         )}
-        <Row icon={<Gauge className="h-4 w-4" />} label={t("config.pressureUnit")} desc={t("config.pressureUnitDesc")}>
+      </div>
+      )}
+      </div>
+      {/* Réglages valables en Auto comme en Personnalisé. */}
+      {!presetOnly && (
+      <div>
+        <Row icon={<Gauge className="h-4 w-4" />} tip={t("config.pressureUnitTip")}
+          label={t("config.pressureUnit")} desc={t("config.pressureUnitDesc")}>
           <Segmented<PressureUnit>
             value={unit}
             onChange={(u) => void st().setPressureUnit(u)}
@@ -199,7 +265,8 @@ export function RadioPresetAndExtras() {
           checked={coexist}
           onChange={(v) => void st().setCoexistMode(v)}
         />
-      </Section>
+      </div>
+      )}
     </>
   );
 }
@@ -236,7 +303,7 @@ function PressureWindowsEditor() {
   };
   return (
     <div className="space-y-2 rounded-md border border-border p-3">
-      <div className="text-sm font-medium">{t("config.pressureWindows")}</div>
+      <div className="text-sm font-medium"><HelpTip content={t("config.pressureWindowsTip")}>{t("config.pressureWindows")}</HelpTip></div>
       <div className="text-xs text-muted-foreground">{t("config.pressureWindowsDesc")}</div>
       {Object.entries(windows).map(([k, w]) => (
         <div key={k} className="flex items-center justify-between gap-2 text-xs">
@@ -267,8 +334,8 @@ export function SpotterTuningRows() {
   const { t } = useTranslation();
   const tuning = useAppStore((s) => s.spotterTuning);
   const set = (patch: Partial<typeof tuning>) => void useAppStore.getState().setSpotterTuning(sanitizeTuning({ ...tuning, ...patch }));
-  const num = (key: keyof typeof tuning, step: number, label: string, desc: string) => (
-    <Row icon={<CircleDot className="h-4 w-4" />} label={label} desc={desc}>
+  const num = (key: keyof typeof tuning, step: number, label: string, desc: string, tip: string) => (
+    <Row icon={<CircleDot className="h-4 w-4" />} label={label} desc={desc} tip={tip}>
       <Input
         type="number"
         step={step}
@@ -280,10 +347,10 @@ export function SpotterTuningRows() {
   );
   return (
     <div className="space-y-2">
-      {num("carLength", 0.1, t("config.spotterCarLength"), t("config.spotterCarLengthDesc"))}
-      {num("clearFrames", 1, t("config.spotterClearFrames"), t("config.spotterClearFramesDesc"))}
-      {num("stillEveryS", 1, t("config.spotterStillEvery"), t("config.spotterStillEveryDesc"))}
-      {num("minSpeedKmh", 5, t("config.spotterMinSpeed"), t("config.spotterMinSpeedDesc"))}
+      {num("carLength", 0.1, t("config.spotterCarLength"), t("config.spotterCarLengthDesc"), t("config.spotterCarLengthTip"))}
+      {num("clearFrames", 1, t("config.spotterClearFrames"), t("config.spotterClearFramesDesc"), t("config.spotterClearFramesTip"))}
+      {num("stillEveryS", 1, t("config.spotterStillEvery"), t("config.spotterStillEveryDesc"), t("config.spotterStillEveryTip"))}
+      {num("minSpeedKmh", 5, t("config.spotterMinSpeed"), t("config.spotterMinSpeedDesc"), t("config.spotterMinSpeedTip"))}
       <Button size="sm" variant="ghost" onClick={() => void useAppStore.getState().setSpotterTuning(DEFAULT_SPOTTER)}>
         {t("config.spotterTuningReset")}
       </Button>
@@ -314,7 +381,8 @@ export function RadioSoundRows() {
   ];
   return (
     <div className="space-y-2">
-      <Row icon={<Headphones className="h-4 w-4" />} label={t("config.radioOutput")} desc={t("config.radioOutputDesc")}>
+      <Row icon={<Headphones className="h-4 w-4" />} tip={t("config.radioOutputTip")}
+          label={t("config.radioOutput")} desc={t("config.radioOutputDesc")}>
         <Select
           value={device}
           onValueChange={(v) => void useAppStore.getState().setRadioOutputDevice(v)}
@@ -333,6 +401,7 @@ export function RadioSoundRows() {
       {ducking && (
         <Row
           icon={<Volume2 className="h-4 w-4" />}
+          tip={t("config.gameDuckLevelTip")}
           label={t("config.gameDuckLevel", { pct: Math.round(level * 100) })}
           desc={
             status
@@ -416,7 +485,8 @@ export function WheelActionsRows() {
 
 // ── Maintenance : captures brutes et rapport de bug ──────────────────────────
 
-export function DiagnosticsRows() {
+/** `basic` : vue simple, seul le rapport de bug s'affiche (sauf capture ou rejeu en cours). */
+export function DiagnosticsRows({ basic = false }: { basic?: boolean } = {}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<ShmStatus | null>(null);
   const [replayPath, setReplayPath] = useState("");
@@ -458,7 +528,10 @@ export function DiagnosticsRows() {
           </Button>
         </div>
       </Row>
-      <Row icon={<Disc3 className="h-4 w-4" />} label={t("config.captureTitle")} desc={t("config.captureDesc")}>
+      {(!basic || status?.recording || status?.replaying) && (
+      <>
+      <Row icon={<Disc3 className="h-4 w-4" />} tip={t("config.captureTitleTip")}
+          label={t("config.captureTitle")} desc={t("config.captureDesc")}>
         {status?.recording ? (
           <Button size="sm" variant="outline" onClick={() => void live.recordStop().then(refresh)}>
             <Square className="mr-1 h-3.5 w-3.5" />
@@ -472,7 +545,8 @@ export function DiagnosticsRows() {
         )}
       </Row>
       {status?.last_capture && <p className="px-1 text-xs text-muted-foreground">{t("config.captureLast", { path: status.last_capture })}</p>}
-      <Row icon={<Play className="h-4 w-4" />} label={t("config.replayTitle")} desc={t("config.replayDesc")}>
+      <Row icon={<Play className="h-4 w-4" />} tip={t("config.replayTitleTip")}
+          label={t("config.replayTitle")} desc={t("config.replayDesc")}>
         {status?.replaying ? (
           <Button size="sm" variant="outline" onClick={() => void live.replayStop().then(refresh)}>
             <Square className="mr-1 h-3.5 w-3.5" />
@@ -501,6 +575,8 @@ export function DiagnosticsRows() {
           </div>
         )}
       </Row>
+      </>
+      )}
       {status?.error && (
         <p className="flex items-center gap-1.5 px-1 text-xs text-destructive">
           <AlertTriangle className="h-3 w-3" />

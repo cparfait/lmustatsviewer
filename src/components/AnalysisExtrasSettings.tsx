@@ -8,41 +8,39 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
-import { Activity, Bell, Waypoints, Bookmark, BookOpenCheck, CircleDot, FolderSearch, Gauge, History, Link2, Loader2, ShieldCheck, Target, Timer, Volume2, X } from "lucide-react";
+import { Bell, Bookmark, Gauge, Loader2, ShieldCheck, Target, Timer, Volume2, Waypoints, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 import { config, isTauri, type WheelBinding } from "@/lib/api";
 import {
   FLAG_COMPARABLE,
-  FLAG_CONSISTENCY_DOTS,
-  FLAG_EVIDENCE_CARDS,
   FLAG_FINE_CORNERS,
-  FLAG_OFFICIAL_LAPS,
-  FLAG_PEAK_PEDALS,
-  FLAG_BEST_SESSION,
   FLAG_RECORD_BEEPS,
+  FLAG_BRAKE_CUES,
+  FLAG_BLIND_SPOT_BEEP,
   FLAG_REGULARITY,
   FLAG_REVIEW_MARKS,
-  FLAG_TELEM_DIAG,
-  FLAG_TELEM_LINK,
   FLAG_WEEKLY_GOALS,
   setConfigFlag,
   useConfigFlag,
 } from "@/lib/configFlag";
 import { GOAL_DEFAULTS, GOAL_KEYS, GOAL_MAX, parseGoal, type GoalKind } from "@/lib/weeklyGoals";
-import { recordBeeps } from "@/lib/radioFx";
+import { blindSpotCue, brakeCue, recordBeeps } from "@/lib/radioFx";
 import { MARK_BINDINGS_EVENT, MARK_KEY_KEY, MARK_WHEEL_KEY } from "@/lib/reviewMarks";
 
 export function FlagRow({ flag, icon, title, desc, children }: { flag: string; icon: React.ReactNode; title: string; desc: string; children?: React.ReactNode }) {
   const on = useConfigFlag(flag);
   return (
-    <div className="space-y-2 rounded-md border border-border p-3">
+    <div className="cfg-row space-y-2 rounded-md border border-border p-3">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 text-primary">{icon}</span>
           <div className="space-y-0.5">
-            <p className="text-sm font-medium">{title}</p>
-            <p className="text-xs text-muted-foreground">{desc}</p>
+            <p className="text-sm font-medium">
+              <HelpTip content={desc}>{title}</HelpTip>
+            </p>
+            <p className="cfg-desc text-xs text-muted-foreground">{desc}</p>
           </div>
         </div>
         <Switch checked={on} onCheckedChange={(v: boolean) => void setConfigFlag(flag, v)} />
@@ -147,23 +145,71 @@ function MarkBindings() {
   );
 }
 
-/** Préférences › « Détail des séances » : onglet Régularité et badge « tours comparables ». */
+/** Préférences › Analyse : onglet Régularité et badge « tours comparables » (détail d'une session). */
 export function SessionDetailSettings() {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
-      <div>
-        <h3 className="font-semibold">{t("extras.detailTitle")}</h3>
-        <p className="text-xs text-muted-foreground">{t("extras.detailDesc")}</p>
-      </div>
+    <>
       <FlagRow flag={FLAG_REGULARITY} icon={<Gauge className="h-4 w-4" />} title={t("extras.regTitle")} desc={t("extras.regDesc")} />
       <FlagRow flag={FLAG_COMPARABLE} icon={<ShieldCheck className="h-4 w-4" />} title={t("extras.cmpTitle")} desc={t("extras.cmpDesc")} />
-    </div>
+    </>
   );
+}
+
+/**
+ * Préférences : détection fine des virages. Seule fonction de l'ancien bloc
+ * « Analyse : nouveautés » à garder son interrupteur, éteint par défaut : elle change les
+ * virages du coach en direct et n'a pas encore été validée en piste.
+ */
+export function FineCornersSetting() {
+  const { t } = useTranslation();
+  return <FlagRow flag={FLAG_FINE_CORNERS} icon={<Waypoints className="h-4 w-4" />} title={t("news.fineTitle")} desc={t("news.fineDesc")} />;
 }
 
 /** Audio / Voix › Annonces : records au volant (phrase de l'ingénieur ou bips). */
 export function RecordAnnounceSetting() {
+  return (
+    <>
+      <RecordBeepsRow />
+      <DriveCueSettings />
+    </>
+  );
+}
+
+/** Bips de pilotage (freinage 3-2-1, angle mort) : aussi dans l'assistant de premier lancement. */
+export function DriveCueSettings() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <FlagRow flag={FLAG_BRAKE_CUES} icon={<Timer className="h-4 w-4" />} title={t("extras.brakeCuesTitle")} desc={t("extras.brakeCuesDesc")}>
+        <div className="flex flex-wrap gap-2 pl-7">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => {
+              [0, 400, 800].forEach((ms) => setTimeout(() => brakeCue("tick"), ms));
+              setTimeout(() => brakeCue("brake"), 1200);
+            }}
+          >
+            <Volume2 className="h-3 w-3" />
+            {t("extras.cueTest")}
+          </Button>
+        </div>
+      </FlagRow>
+      <FlagRow flag={FLAG_BLIND_SPOT_BEEP} icon={<Bell className="h-4 w-4" />} title={t("extras.blindSpotTitle")} desc={t("extras.blindSpotDesc")}>
+        <div className="flex flex-wrap gap-2 pl-7">
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => blindSpotCue()}>
+            <Volume2 className="h-3 w-3" />
+            {t("extras.cueTest")}
+          </Button>
+        </div>
+      </FlagRow>
+    </>
+  );
+}
+
+function RecordBeepsRow() {
   const { t } = useTranslation();
   return (
     <FlagRow flag={FLAG_RECORD_BEEPS} icon={<Bell className="h-4 w-4" />} title={t("extras.beepsTitle")} desc={t("extras.beepsDesc")}>
@@ -206,7 +252,7 @@ function WeeklyGoalTargets() {
     window.dispatchEvent(new Event(GOALS_EVENT));
   };
   return (
-    <div className="flex flex-wrap gap-3 pl-7 text-xs">
+    <div className="flex flex-wrap gap-3 text-xs">
       {(Object.keys(GOAL_KEYS) as GoalKind[]).map((k) => (
         <label key={k} className="flex items-center gap-1.5">
           <span className="text-muted-foreground">{t(`news.goal_${k}`)}</span>
@@ -228,29 +274,16 @@ function WeeklyGoalTargets() {
 export const GOALS_EVENT = "lmusv:weekly-goals";
 
 /**
- * Préférences › Affichage › « Analyse : nouveautés » (veille 2026-10-21) : chaque
- * nouveauté a son interrupteur, toutes désactivées par défaut ; rien ne change tant
- * qu'on ne les active pas.
+ * Joueur & dossiers › « Objectifs de la semaine » : interrupteur (actif par défaut) et
+ * cibles de la carte du bandeau de la page Profil (0 = objectif masqué).
  */
-export function AnalysisNewsSettings() {
+export function WeeklyGoalsSetting() {
   const { t } = useTranslation();
   return (
-    <div className="mt-6 space-y-2">
-      <div>
-        <h3 className="font-semibold">{t("news.title")}</h3>
-        <p className="text-xs text-muted-foreground">{t("news.desc")}</p>
-      </div>
-      <FlagRow flag={FLAG_TELEM_LINK} icon={<Link2 className="h-4 w-4" />} title={t("news.linkTitle")} desc={t("news.linkDesc")} />
-      <FlagRow flag={FLAG_OFFICIAL_LAPS} icon={<Timer className="h-4 w-4" />} title={t("news.lapsTitle")} desc={t("news.lapsDesc")} />
-      <FlagRow flag={FLAG_EVIDENCE_CARDS} icon={<BookOpenCheck className="h-4 w-4" />} title={t("news.cardsTitle")} desc={t("news.cardsDesc")} />
-      <FlagRow flag={FLAG_CONSISTENCY_DOTS} icon={<CircleDot className="h-4 w-4" />} title={t("news.dotsTitle")} desc={t("news.dotsDesc")} />
-      <FlagRow flag={FLAG_BEST_SESSION} icon={<History className="h-4 w-4" />} title={t("news.bestTitle")} desc={t("news.bestDesc")} />
-      <FlagRow flag={FLAG_WEEKLY_GOALS} icon={<Target className="h-4 w-4" />} title={t("news.goalsTitle")} desc={t("news.goalsDesc")}>
+    <FlagRow flag={FLAG_WEEKLY_GOALS} icon={<Target className="h-4 w-4" />} title={t("news.goalsTitle")} desc={t("news.goalsDesc")}>
+      <div className="pl-7">
         <WeeklyGoalTargets />
-      </FlagRow>
-      <FlagRow flag={FLAG_FINE_CORNERS} icon={<Waypoints className="h-4 w-4" />} title={t("news.fineTitle")} desc={t("news.fineDesc")} />
-      <FlagRow flag={FLAG_PEAK_PEDALS} icon={<Activity className="h-4 w-4" />} title={t("news.peakTitle")} desc={t("news.peakDesc")} />
-      <FlagRow flag={FLAG_TELEM_DIAG} icon={<FolderSearch className="h-4 w-4" />} title={t("news.diagTitle")} desc={t("news.diagDesc")} />
-    </div>
+      </div>
+    </FlagRow>
   );
 }

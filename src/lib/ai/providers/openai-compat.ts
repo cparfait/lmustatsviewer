@@ -245,7 +245,7 @@ export const openrouterProvider = makeOpenAICompatProvider({
   keyUrl: "https://openrouter.ai/keys",
   fallbackModels: [
     { id: "openrouter/free", label: "openrouter/free (routeur gratuit)" },
-    { id: "nvidia/nemotron-3-super-120b-a12b:free", label: "Nemotron 3 Super 120B (gratuit)" },
+    { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra 550B (gratuit)" },
     { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B (gratuit)" },
   ],
   docsUrl: "https://openrouter.ai/models",

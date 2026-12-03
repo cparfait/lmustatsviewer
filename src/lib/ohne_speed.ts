@@ -129,8 +129,7 @@ const TRACK_MAP: Record<string, string> = {
   "Daytona International Speedway": "Daytona",
   "WeatherTech Raceway Laguna Seca": "Laguna Seca",
   // US Track Pack 2 (22/09/2026). Noms de gauche = `TrackVenue` exact des XML.
-  // À droite, le nom attendu côté feuille communautaire : tant qu'elle ne couvre
-  // pas ces circuits, aucun benchmark ne sort — exactement comme sans entrée.
+  // À droite, le nom de la ligne de la feuille (couverts depuis fin 2026).
   "Grand Prix of Long Beach": "Long Beach",
   "Michelin Raceway Road Atlanta": "Road Atlanta",
 };

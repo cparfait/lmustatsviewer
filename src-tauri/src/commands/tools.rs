@@ -610,7 +610,7 @@ struct KnownSpec {
     radio_engineer: bool,
 }
 
-const KNOWN: [KnownSpec; 3] = [
+const KNOWN: [KnownSpec; 4] = [
     KnownSpec {
         id: "openkneeboard",
         name: "OpenKneeboard",
@@ -634,6 +634,15 @@ const KNOWN: [KnownSpec; 3] = [
         rel: &[r"Britton IT Ltd\CrewChiefV4\CrewChiefV4.exe"],
         needle: "CrewChief",
         radio_engineer: true,
+    },
+    // IA locale du Coach IA (installée par utilisateur dans %LOCALAPPDATA%\Programs).
+    KnownSpec {
+        id: "ollama",
+        name: "Ollama",
+        exe: "ollama app.exe",
+        rel: &[r"Ollama\ollama app.exe"],
+        needle: "Ollama",
+        radio_engineer: false,
     },
 ];
 

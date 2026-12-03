@@ -6,6 +6,8 @@
  */
 
 import { section, ok, eq, approx } from "../assert";
+import { effectiveExtras, raceKindOf, ENDURANCE_MIN_S } from "@/lib/radioAuto";
+import { DEFAULT_EXTRAS, parsePreset } from "@/lib/radioSettings";
 import { BrakeMap, driverBusy, QUIET_BEFORE_BRAKE_M } from "@/lib/engineer/focus";
 import { RadioPolicy, classOf, rivalOf, type PolicyCtx } from "@/lib/engineer/policy";
 import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "@/lib/engineer/arbiter";
@@ -20,6 +22,7 @@ import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
 import { buildGrammar, matchIntent } from "@/lib/spotterCommands";
 import { PIT_CMDS } from "@/lib/engineer/pitVoice";
 import { engineer } from "@/lib/engineer/state";
+import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import type { LiveTelemetry } from "@/lib/api";
 import {
   CLOUD_PREP_ALERT_KEYS,
@@ -40,6 +43,7 @@ import {
 import {
   assembleSegments,
   buildLexicon,
+  classPieces,
   formBefore,
   isSegmentTemplateKey,
   joinPcm,
@@ -294,6 +298,10 @@ function radioErrorsSuite() {
   eq(noAnswerKey(false, "auto"), "coach.voiceNotUnderstood", "coach IA coupé : pas compris");
   eq(noAnswerKey(true, "auto"), "coach.voiceUnavailable", "coach IA activé mais incomplet : vérifier le branchement");
   eq(noAnswerKey(true, "local"), "coach.voiceNotUnderstood", "test « sans IA » : pas compris");
+  // Banc d'essai (assistant du premier lancement, Config) : la question demande le coach IA.
+  eq(noAnswerKey(true, "auto", true), "coach.voiceTestNeedsAi", "banc d'essai, coach incomplet : il faut le coach IA");
+  eq(noAnswerKey(false, "auto", true), "coach.voiceTestNeedsAi", "banc d'essai, coach coupé : il faut le coach IA");
+  eq(noAnswerKey(true, "local", true), "coach.voiceNotUnderstood", "banc d'essai « sans IA » : pas compris");
   hinted.clear();
   eq(radioErrorKey("model", hinted), "coach.voiceHintModel", "après une réponse réussie : rappel de nouveau");
 
@@ -319,6 +327,30 @@ function radioErrorsSuite() {
 }
 
 function proximitySuite() {
+  section("radio — easter egg insultes");
+  ok(isInsult("ta mère", "fr"), "FR : ta mère");
+  ok(isInsult("Putain !", "fr"), "FR : putain, ponctuation");
+  ok(isInsult("espèce d'enculé", "fr"), "FR : accents ignorés");
+  ok(isInsult("fuck", "fr") && isInsult("fuick", "fr"), "anglais valable en français (et la faute de frappe)");
+  ok(!isInsult("contrôle de traction", "fr"), "FR : « con » seulement en mot entier");
+  ok(!isInsult("réputation des pneus", "fr"), "FR : « pute » seulement en mot entier");
+  ok(!isInsult("con gasolina", "es") && !isInsult("con la benzina", "it"), "ES/IT : « con » = avec");
+  ok(isInsult("Scheiße", "de") && isInsult("vaffanculo", "it") && isInsult("mierda", "es"), "DE/IT/ES");
+  ok(!route("ta mère", "fr").intent, "« ta mère » : aucune intention, l'easter egg répond");
+  ok(!!route("putain combien d'essence", "fr").intent, "juron + vraie question : la question gagne");
+  eq(withoutInsults("Putain mais donne-moi les pneus", "fr"), "mais donne moi les pneus", "jurons retirés");
+  eq(withoutInsults("espèce de fils de pute", "fr"), "espece de", "expression longue retirée d'un bloc");
+  ok(hasRequest(withoutInsults("putain mais donne moi les pneus", "fr")), "juron + demande : demande gardée");
+  ok(!hasRequest(withoutInsults("ta mère la pute", "fr")), "juron seul : pas de demande");
+  ok(!hasRequest(withoutInsults("putain de merde", "fr")), "juron seul (de) : pas de demande");
+  resetInsults();
+  eq(countInsult(1_000), 1, "série : 1re");
+  eq(countInsult(2_000), 2, "série : 2e");
+  for (let i = 3; i <= INSULT_WARN_AT; i++) countInsult(i * 1_000);
+  eq(INSULT_WARN_AT, 5, "avertissement à la 5e insulte d'affilée");
+  eq(countInsult(400_000), 1, "série remise à zéro après 2 min");
+  resetInsults();
+
   section("radio — spotter de proximité");
   const none = { left: false, right: false };
   ok(occupiedSides([{ lat: -2.5, lon: 1, dv: 0 }], none).left, "voiture à gauche");
@@ -717,6 +749,20 @@ function cloudSegmentsSuite() {
   eq(say("Tu reprends 0.4 au tour sur Dupont, sur lui dans environ 3 tours"), null, "nom propre : Piper");
   eq(say("Drapeau jaune, attention"), null, "phrase sans chiffre : chemin des phrases fixes");
   eq(say("Il fait 3 fois rien"), null, "phrase inconnue : Piper");
+  // Noms de classe dits à la radio : morceaux connus quand le lexique en a la liste.
+  eq(say("Position 2 en LMP2, 1.7 sur le leader"), null, "classe sans liste : Piper");
+  const clsLex = buildLexicon("fr", entries(fr as never), (s) => s, ["Hypercar", "LMP2", "GT3"]);
+  const sayCls = (text: string) => assembleSegments(text, clsLex)?.map((x) => x.text) ?? null;
+  eq(
+    sayCls("Position 2 en LMP2, 1.7 sur le leader"),
+    ["Position", "deux", "en", "LMP2", "un virgule sept", "sur le leader"],
+    "position en classe + écart au leader (deux gabarits)",
+  );
+  eq(sayCls("En tête en Hypercar"), ["En tête en", "Hypercar"], "classe sans chiffre : reconnue");
+  eq(sayCls("En tête en LMP3"), null, "classe hors liste : Piper");
+  eq(sayCls("Devant toi, J. Weber, P1 en LMP2, à 1.7 secondes"), null, "nom de pilote : toujours Piper");
+  eq(sayCls("Drapeau jaune, attention"), null, "sans chiffre ni classe : chemin des phrases fixes");
+  ok(classPieces(clsLex).includes("LMP2") && classPieces(clsLex).length === 3, "morceaux des classes à préparer");
   const pauses = assembleSegments("P3, place gagnée", frLex)!.map((x) => x.pauseMs);
   ok(pauses[0] === 0 && pauses[2] > pauses[1], `silence plus long à la virgule (${pauses.join(",")})`);
 
@@ -907,7 +953,30 @@ function cloudBenchSuite() {
   }
 }
 
+function autoProfileSuite() {
+  section("radio · profil d'annonces Auto");
+  eq(raceKindOf(null), "sprint", "séance inconnue → course courte");
+  eq(raceKindOf({ end_et: 1800, game_mode: 0 }), "sprint", "30 min hors ligne → course courte");
+  eq(raceKindOf({ end_et: ENDURANCE_MIN_S + 1, game_mode: 0 }), "endurance", "plus d'une heure → endurance");
+  eq(raceKindOf({ end_et: 6000 }), "endurance", "mode de jeu absent → durée seule");
+  eq(raceKindOf({ end_et: 6000, game_mode: 2 }), "online", "client en ligne → en ligne, même long");
+  eq(raceKindOf({ end_et: 900, game_mode: 3 }), "online", "serveur et client → en ligne");
+  eq(raceKindOf({ end_et: 900, game_mode: 1 }), "sprint", "serveur seul (dédié) → pas en ligne côté pilote");
+  const stored = { ...DEFAULT_EXTRAS, endgame: false };
+  eq(effectiveExtras("custom", stored, { end_et: 900 }).endgame, false, "Personnalisé : réglages tels quels");
+  eq(effectiveExtras("auto", stored, { end_et: 900 }).endgame, true, "Auto course courte : fin de course");
+  eq(effectiveExtras("auto", DEFAULT_EXTRAS, { end_et: 900 }).pitTraffic, false, "Auto course courte : pas de trafic aux stands");
+  eq(effectiveExtras("auto", DEFAULT_EXTRAS, { end_et: 7200 }).endgame, false, "Auto endurance : pas de compte à rebours de fin");
+  eq(effectiveExtras("auto", DEFAULT_EXTRAS, { end_et: 7200 }).pitTraffic, true, "Auto endurance : trafic aux stands");
+  eq(effectiveExtras("auto", DEFAULT_EXTRAS, { end_et: 900 }).voiceNotes, DEFAULT_EXTRAS.voiceNotes, "Auto : familles hors profil inchangées");
+  eq(parsePreset(undefined), "auto", "aucun choix enregistré → Auto");
+  eq(parsePreset("auto"), "auto", "auto lu");
+  eq(parsePreset("sprint"), "custom", "ancien profil manuel → Personnalisé (réglages gardés)");
+  eq(parsePreset("custom"), "custom", "personnalisé lu");
+}
+
 export function run() {
+  autoProfileSuite();
   focusSuite();
   policySuite();
   arbiterSuite();

@@ -62,9 +62,12 @@ export function PiperPrepare({
         ? t("config.piperPrepReady", { total: plan.total, voice })
         : t("config.piperPrepPlan", { n: plan.missing.length, total: plan.total, voice });
 
+  // Phrases déjà toutes prêtes : rien à faire, la ligne n'apparaît pas (demande de Cris).
+  if (allReady) return null;
+
   return (
-    <div className="space-y-1.5">
-      <Row label={t("config.piperPrep")} desc={desc}>
+    <div className="cfg-row space-y-1.5 rounded-md border border-border p-3">
+      <Row label={t("config.piperPrep")} tip={t("config.piperPrepTip")} desc={desc}>
         {allReady ? (
           <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3.5 w-3.5" />

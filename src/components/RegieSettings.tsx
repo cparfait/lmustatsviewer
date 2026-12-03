@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { HelpTip } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import { Loader2, MonitorSmartphone } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +23,9 @@ import {
   regiePort as portOf,
   REGIE_DEFAULT_PORT,
   REGIE_SCREENS,
+  REGIE_STATUS_EVENT,
+  regiePending,
+  type RegieStatusEvent,
   type RegieDevice,
   type RegieScreen,
   type RegieStatus,
@@ -96,7 +100,9 @@ export function RegieSettings() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<RegieStatus | null>(null);
   const [port, setPort] = useState(String(REGIE_DEFAULT_PORT));
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(() => regiePending() != null);
+  /** État demandé pendant un démarrage / arrêt en cours (affiché sans attendre). */
+  const [pending, setPending] = useState<boolean | null>(() => regiePending()?.on ?? null);
   const [error, setError] = useState("");
   const [screen, setScreen] = useState<RegieScreen>("timing");
 
@@ -116,11 +122,24 @@ export function RegieSettings() {
     const poll = () => void regie.status().then(setStatus).catch(() => {});
     poll();
     const id = setInterval(poll, 3000);
-    return () => clearInterval(id);
+    // Démarrage lancé depuis la Vue d'ensemble : interrupteur tout de suite dans le bon état.
+    const onEvent = (e: Event) => {
+      const d = (e as CustomEvent<RegieStatusEvent>).detail;
+      setBusy(d.pending);
+      setPending(d.pending ? d.on : null);
+      if (d.status) setStatus(d.status);
+      else if (!d.pending) poll();
+    };
+    window.addEventListener(REGIE_STATUS_EVENT, onEvent);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener(REGIE_STATUS_EVENT, onEvent);
+    };
   }, []);
 
   const toggle = async (on: boolean) => {
     setBusy(true);
+    setPending(on);
     setError("");
     try {
       const p = portOf(port);
@@ -132,20 +151,41 @@ export function RegieSettings() {
       await config.set("regie_enabled", "0").catch(() => {});
     } finally {
       setBusy(false);
+      setPending(null);
     }
   };
 
-  const running = status?.running ?? false;
+  const running = pending ?? status?.running ?? false;
+
+  // Port validé (sortie du champ ou Entrée) : enregistré ; régie allumée sur un autre port →
+  // redémarrage sur le nouveau, sans devoir la couper soi-même.
+  const applyPort = async () => {
+    const p = portOf(port);
+    setPort(String(p));
+    await config.set("regie_port", String(p)).catch(() => {});
+    const current = status?.running ? Number(new URL(status.url).port) : null;
+    if (current == null || current === p) return;
+    setBusy(true);
+    setError("");
+    try {
+      await regie.stop();
+      setStatus(await regie.start(p));
+    } catch (e) {
+      setError(String(e));
+      void regie.status().then(setStatus).catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section className="space-y-4">
-      {/* Le titre « Régie tablette » est déjà celui de la catégorie : l'explication suffit. */}
-      <p className="text-sm text-muted-foreground">{t("config.regieDesc")}</p>
-
-      <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+      {/* Titre et explication (`config.pageDesc_regie`) : en-tête de la page de la Config. */}
+      <div>
+      <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
         <div className="space-y-0.5">
-          <p className="text-sm font-medium">{t("config.regieEnable")}</p>
-          <p className="text-xs text-muted-foreground">{t("config.regieEnableHint")}</p>
+          <p className="text-sm font-medium"><HelpTip content={t("config.regieEnableTip")}>{t("config.regieEnable")}</HelpTip></p>
+          <p className="cfg-desc text-xs text-muted-foreground">{t("config.regieEnableHint")}</p>
         </div>
         <div className="flex items-center gap-2">
           {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
@@ -153,18 +193,23 @@ export function RegieSettings() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <label className="text-sm text-muted-foreground" htmlFor="regie-port">
+      <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
+        <label className="text-sm font-medium" htmlFor="regie-port">
           {t("config.regiePort")}
         </label>
         <Input
           id="regie-port"
-          className="w-28 font-mono"
+          className="h-8 w-28 font-mono"
           inputMode="numeric"
           value={port}
-          disabled={running || busy}
+          disabled={busy}
           onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))}
+          onBlur={() => void applyPort()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
         />
+      </div>
       </div>
 
       {error && <p className="text-sm text-destructive">{t("config.regieError", { error })}</p>}
@@ -194,13 +239,13 @@ export function RegieSettings() {
       {running && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
           <div className="min-w-0 space-y-0.5">
-            <p className="text-sm font-medium">{t("config.regieScreen")}</p>
+            <p className="text-sm font-medium"><HelpTip content={t("config.regieScreenTip")}>{t("config.regieScreen")}</HelpTip></p>
             <p className="text-xs text-muted-foreground">{t("config.regieScreenHint")}</p>
           </div>
           <div className="w-full space-y-1.5">
             {/* Toutes les tablettes, puis chaque appareil (nom modifiable, écran à lui). */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1.5">
-              <span className="text-sm font-medium">{t("config.regieAllDevices")}</span>
+              <span className="text-sm font-medium"><HelpTip content={t("config.regieAllDevicesTip")}>{t("config.regieAllDevices")}</HelpTip></span>
               <div className="flex items-center gap-2">
                 <Select
                   value={screen}
@@ -225,12 +270,15 @@ export function RegieSettings() {
         </div>
       )}
 
+      {/* Remarques utiles une fois la régie en marche (pare-feu, réseau, écrans). */}
+      {running && (
       <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-1">
         <li>{t("config.regieNoteFirewall")}</li>
         <li>{t("config.regieNoteReadOnly")}</li>
         <li>{t("config.regieNoteNetwork")}</li>
         <li>{t("config.regieNoteTemplates")}</li>
       </ul>
+      )}
     </section>
   );
 }

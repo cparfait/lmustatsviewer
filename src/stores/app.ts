@@ -6,6 +6,7 @@
  * stockée en base via les commandes `config`. Aucune donnée mockée.
  */
 
+import { loadVoicePacks } from "@/lib/voicePack";
 import { create } from "zustand";
 import { config, dictation, indexer, queries, ai, system, type PurgeReport, type WheelBinding } from "@/lib/api";
 import { setAppTimezone } from "@/lib/utils";
@@ -27,7 +28,7 @@ import {
   parsePressureWindows,
   parseSpotterTuning,
   parseWheelActions,
-  RADIO_PRESETS,
+  DEFAULT_EXTRAS,
   type RadioExtra,
   type RadioPreset,
   type WheelAction,
@@ -107,6 +108,8 @@ interface AppState {
   pitAutoEnergy: boolean;
   /** Courte animation (volet + titre) au lancement de l'app. */
   launchIntro: boolean;
+  /** Config : mode expert (tous les réglages). Faux = menu simplifié. */
+  expertMode: boolean;
   /** Fenêtre « Mise à jour installée » au premier lancement après une mise à jour. */
   whatsNew: boolean;
   /** Dernière version dont le pilote a vu les nouveautés ("" = avant ce suivi). */
@@ -114,6 +117,9 @@ interface AppState {
   /** Pont REST : interroger aussi les écrans du jeu au garage, en pause et aux
    *  menus (ancien comportement ; off par défaut, LMU y plante parfois). */
   restPollOffTrack: boolean;
+  /** Pénalités en attente lues sur le flux « interface » du jeu (websocket local,
+   *  nouveauté de veille : off par défaut). Appliqué à chaud côté Rust. */
+  uiPenaltyFeed: boolean;
   /** Rythme cible de l'overlay live (clé tier ohne_speed : alien/competitive/good/midpack). */
   overlayTargetTier: string;
   /** Modules du menu activés (clé nav → bool). Absent/true = visible. */
@@ -235,6 +241,12 @@ interface AppState {
   radioDriverName: string;
   /** Coach par virage rigoureux : verdict mesuré, « oublie mon conseil », virage clos. */
   coachRigor: boolean;
+  /** Le coach dit pourquoi il se tait après deux tours sans conseil (veille : off par défaut). */
+  coachSilenceNote: boolean;
+  /** Le coach dit en quoi les conditions diffèrent de celles de la référence (veille : off par défaut). */
+  coachConditionsNote: boolean;
+  /** Tours « suspects » (coupures de piste comptées pendant le tour) écartés des références du coach (veille : off par défaut). */
+  coachStrictLimits: boolean;
   /** Niveau de présence du coach en roulant (`coach/presence.ts`). */
   coachPresence: CoachPresence;
   /** Spotter de proximité (voiture à gauche / à droite / libre). */
@@ -353,6 +365,11 @@ interface AppState {
   skipOnboarding: () => void;
   /** Rouvre l'assistant de configuration depuis la bannière. */
   resumeOnboarding: () => void;
+  /**
+   * Mode dev : réaffiche l'assistant complet sans toucher à la config enregistrée
+   * (le terminer relance l'import, comme une vraie première configuration).
+   */
+  replayOnboarding: () => void;
   runSetup: (
     lmuPath: string,
     playerName: string,
@@ -379,9 +396,11 @@ interface AppState {
   setGameWrites: (v: boolean) => Promise<void>;
   setPitAutoEnergy: (v: boolean) => Promise<void>;
   setLaunchIntro: (v: boolean) => Promise<void>;
+  setExpertMode: (v: boolean) => Promise<void>;
   setWhatsNew: (v: boolean) => Promise<void>;
   setLastSeenVersion: (v: string) => Promise<void>;
   setRestPollOffTrack: (v: boolean) => Promise<void>;
+  setUiPenaltyFeed: (v: boolean) => Promise<void>;
   setOverlayTargetTier: (v: string) => Promise<void>;
   setMenuModule: (key: string, value: boolean) => Promise<void>;
   setVoiceAnnouncements: (v: boolean) => Promise<void>;
@@ -433,6 +452,9 @@ interface AppState {
   setVoiceLapPrecision: (v: "tenth" | "ms") => Promise<void>;
   setRadioDriverName: (v: string) => Promise<void>;
   setCoachRigor: (v: boolean) => Promise<void>;
+  setCoachSilenceNote: (v: boolean) => Promise<void>;
+  setCoachConditionsNote: (v: boolean) => Promise<void>;
+  setCoachStrictLimits: (v: boolean) => Promise<void>;
   setCoachPresence: (v: CoachPresence) => Promise<void>;
   setProximitySpotter: (v: boolean) => Promise<void>;
   setSpotterTuning: (v: SpotterTuning) => Promise<void>;
@@ -498,9 +520,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   gameWrites: false,
   pitAutoEnergy: false,
   launchIntro: true,
+  expertMode: false,
   whatsNew: true,
   lastSeenVersion: "",
   restPollOffTrack: false,
+  uiPenaltyFeed: false,
   overlayTargetTier: "competitive",
   menuModules: {},
   voiceAnnouncements: false,
@@ -549,6 +573,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceLapPrecision: "tenth",
   radioDriverName: "",
   coachRigor: true,
+  coachSilenceNote: false,
+  coachConditionsNote: false,
+  coachStrictLimits: false,
   coachPresence: "normal",
   proximitySpotter: false,
   spotterTuning: parseSpotterTuning(null),
@@ -561,7 +588,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   coexistMode: false,
   radioExtras: parseExtras(null),
   wheelActions: {},
-  radioPreset: "custom",
+  radioPreset: "auto",
   pttWheel: null,
   micReady: true,
   wakeWordEnabled: false,
@@ -727,6 +754,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     initVoiceOverrides(cfg.voice_overrides);
     // Voix en ligne (option, désactivée par défaut) : réglages + clé du fournisseur.
     await initCloudVoice(cfg.voice_cloud, cfg.voice_cloud_usage).catch(() => {});
+    // Paquet de voix préparée (phrases Cartesia livrées, lues sur le disque).
+    await loadVoicePacks().catch(() => {});
     initCommandOverrides(cfg.spotter_commands);
     // Noms de fichiers de setup en ASCII (le jeu masquerait sinon le fichier) : défaut oui.
     setAsciiSetupNames(cfg.setup_ascii_names !== "0");
@@ -748,9 +777,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       gameWrites: cfg.game_writes === "true",
       pitAutoEnergy: cfg.pit_auto_energy === "true",
       launchIntro: cfg.launch_intro !== "false",
+      expertMode: cfg.expert_mode === "true",
       whatsNew: cfg.whats_new !== "false",
       lastSeenVersion,
       restPollOffTrack: cfg.rest_poll_off_track === "true",
+      uiPenaltyFeed: cfg.lmu_ui_socket === "true",
       overlayTargetTier: cfg.overlay_target_tier || "competitive",
       menuModules,
       voiceAnnouncements: cfg.voice_announcements === "true",
@@ -815,6 +846,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       voiceLapPrecision: cfg.voice_lap_precision === "ms" ? "ms" : "tenth",
       radioDriverName: cfg.voice_driver_name ?? "",
       coachRigor: cfg.coach_rigor !== "false",
+      coachSilenceNote: cfg.coach_silence_note === "true",
+      coachConditionsNote: cfg.coach_conditions_note === "true",
+      coachStrictLimits: cfg.coach_strict_limits === "true",
       coachPresence: parsePresence(cfg.coach_presence),
       proximitySpotter: cfg.spotter_proximity === "true",
       spotterTuning: parseSpotterTuning(cfg.spotter_tuning),
@@ -890,6 +924,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   skipOnboarding: () => set({ onboardingSkipped: true }),
 
   resumeOnboarding: () => set({ onboardingSkipped: false }),
+
+  replayOnboarding: () => set({ onboardingSkipped: false, onboardingActive: true }),
 
   runSetup: async (lmuPath, playerName, resultsDir, telemetryDir) => {
     set({ indexing: true, indexReport: null });
@@ -1044,6 +1080,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ showOhneSpeed: v });
   },
 
+  setExpertMode: async (v) => {
+    await config.set("expert_mode", v ? "true" : "false");
+    set({ expertMode: v });
+  },
   setLaunchIntro: async (v) => {
     await config.set("launch_intro", v ? "true" : "false");
     set({ launchIntro: v });
@@ -1065,6 +1105,27 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Appliqué à chaud côté Rust par `set_config`.
     await config.set("rest_poll_off_track", v ? "true" : "false");
     set({ restPollOffTrack: v });
+  },
+
+  setUiPenaltyFeed: async (v) => {
+    // Appliqué à chaud côté Rust par `set_config`.
+    await config.set("lmu_ui_socket", v ? "true" : "false");
+    set({ uiPenaltyFeed: v });
+  },
+
+  setCoachStrictLimits: async (v) => {
+    await config.set("coach_strict_limits", v ? "true" : "false");
+    set({ coachStrictLimits: v });
+  },
+
+  setCoachConditionsNote: async (v) => {
+    await config.set("coach_conditions_note", v ? "true" : "false");
+    set({ coachConditionsNote: v });
+  },
+
+  setCoachSilenceNote: async (v) => {
+    await config.set("coach_silence_note", v ? "true" : "false");
+    set({ coachSilenceNote: v });
   },
 
   setOverlayTargetTier: async (v) => {
@@ -1420,13 +1481,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   applyRadioPreset: async (p) => {
-    if (p !== "custom") {
-      const v = RADIO_PRESETS[p];
-      await get().setRadioMode(v.radioMode);
-      await get().setRadioPhases(v.radioPhases);
-      await get().setRadioBudgets(v.radioBudgets);
-      await get().setProximitySpotter(v.proximitySpotter);
-      const extras = { ...get().radioExtras, ...v.extras };
+    // « Auto » repart des annonces par défaut ; le profil de la séance s'y ajoute en
+    // course (`radioAuto.ts`). « Personnalisé » garde les réglages tels quels.
+    if (p === "auto") {
+      const extras = { ...DEFAULT_EXTRAS };
       await config.set("radio_extras", JSON.stringify(extras));
       setRadioRounding(extras.roundedNumbers);
       set({ radioExtras: extras });

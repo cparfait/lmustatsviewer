@@ -12,7 +12,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Rocket,
   Stethoscope,
   Loader2,
   Plus,
@@ -22,10 +21,13 @@ import {
   TriangleAlert,
   CircleX,
   Info,
+  ChevronDown,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { HelpTip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { isTauri } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { openExternal, OPENKNEEBOARD_URL } from "@/lib/widgetServer";
 import {
   tools,
@@ -50,11 +52,15 @@ const STATUS_ICON: Record<DiagStatus, { icon: typeof Info; className: string }> 
   info: { icon: Info, className: "text-sky-500" },
 };
 
+const LAUNCHER_OPEN_KEY = "lmu-launcher-open";
+
 const samePath = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-export function ToolsSettings() {
+/** `part` : n'afficher que le lanceur (Le jeu et moi) ou que le diagnostic PC (Maintenance). */
+/** `highlight` : arrivée depuis la Vue d'ensemble → cadre orange et en-tête teinté (sinon présentation sobre). */
+export function ToolsSettings({ part, highlight = false }: { part?: "launcher" | "diag"; highlight?: boolean } = {}) {
   const { t } = useTranslation();
   const [cfg, setCfg] = useState<LauncherConfig>(EMPTY_LAUNCHER);
   const [status, setStatus] = useState<LauncherStatus | null>(null);
@@ -67,6 +73,13 @@ export function ToolsSettings() {
   const [dmaConfirm, setDmaConfirm] = useState(false);
   const [dmaBusy, setDmaBusy] = useState(false);
   const [dmaMsg, setDmaMsg] = useState("");
+  /** Liste des outils dépliée (retenu sur ce PC ; dépliée par défaut). */
+  const [open, setOpen] = useState(() => localStorage.getItem(LAUNCHER_OPEN_KEY) !== "0");
+  const toggleOpen = () =>
+    setOpen((o) => {
+      localStorage.setItem(LAUNCHER_OPEN_KEY, o ? "0" : "1");
+      return !o;
+    });
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -156,30 +169,61 @@ export function ToolsSettings() {
     .sort((a, b) => a.name.localeCompare(b.name));
   const launchedPids = new Map((status?.launched ?? []).map((l) => [l.path.toLowerCase(), l.pid]));
 
+  const launcherRow = (
+    // Allumé : en-tête teinté et titre orange, comme l'étape ouverte de l'Ingénieur radio.
+    <div
+      id="cfg-launcher"
+      className={cn(
+        "cfg-row flex items-center justify-between gap-4 rounded-md border p-3",
+        cfg.enabled && highlight ? "border-primary/40 bg-primary/5" : "border-border",
+      )}
+    >
+      <div className="space-y-0.5">
+        <p className={cn("text-sm", cfg.enabled && highlight ? "font-semibold text-primary" : "font-medium")}>
+          <HelpTip content={`${t("tools.desc")} ${t("tools.enableHint")}`}>{t("tools.title")}</HelpTip>
+        </p>
+        <p className="cfg-desc text-xs text-muted-foreground">{t("tools.enableHint")}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Switch
+          checked={cfg.enabled}
+          onCheckedChange={(v: boolean) => {
+            // Activation : la liste se déplie pour ajouter ses outils.
+            if (v) {
+              setOpen(true);
+              localStorage.setItem(LAUNCHER_OPEN_KEY, "1");
+            }
+            void apply({ ...cfg, enabled: v });
+          }}
+        />
+        {/* Allumé : chevron pour replier / déplier la liste, comme les étapes de l'Ingénieur radio. */}
+        {cfg.enabled && (
+          <button
+            type="button"
+            onClick={toggleOpen}
+            aria-expanded={open}
+            aria-label={t(open ? "tools.collapse" : "tools.expand")}
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  // Lanceur seul et coupé : la ligne nue, pour se coller aux lignes voisines (même bloc).
+  if (part === "launcher" && !cfg.enabled) return launcherRow;
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-3">
       {/* ── Lanceur d'outils ── */}
-      <section className="space-y-4">
-        <div className="flex items-start gap-3">
-          <Rocket className="h-5 w-5 mt-0.5 text-primary shrink-0" />
-          <div className="space-y-1">
-            <h3 className="font-semibold">{t("tools.title")}</h3>
-            <p className="text-sm text-muted-foreground">{t("tools.desc")}</p>
-          </div>
-        </div>
+      {part !== "diag" && (
+      // Activé : cadre orange autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
+      <section className={cn("space-y-4", cfg.enabled && highlight && "rounded-lg border-2 border-primary/40 p-3", cfg.enabled && !open && "space-y-0", part === "launcher" && "mb-3")}>
+        {launcherRow}
 
-        <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium">{t("tools.enable")}</p>
-            <p className="text-xs text-muted-foreground">{t("tools.enableHint")}</p>
-          </div>
-          <Switch
-            checked={cfg.enabled}
-            onCheckedChange={(v: boolean) => void apply({ ...cfg, enabled: v })}
-          />
-        </div>
-
-        {cfg.enabled && status && (
+        {/* Sans outil, la liste vide dit déjà tout : pas de phrase d'état en doublon. */}
+        {cfg.enabled && open && status && cfg.tools.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {cfg.tools.length === 0
               ? t("tools.statusEmpty")
@@ -189,7 +233,12 @@ export function ToolsSettings() {
           </p>
         )}
 
+        {/* Liste des outils, suggestions et remarques : seulement une fois le lanceur activé. */}
+        {cfg.enabled && open && (
+        <>
         {/* Tes outils : ceux que l'app ouvrira avec LMU. */}
+        {/* Aucun outil mais des outils trouvés sur le PC : on passe directement à « Trouvés sur ton PC ». */}
+        {(cfg.tools.length > 0 || suggestions.length === 0) && (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("tools.yours")}</p>
           {cfg.tools.length === 0 && (
@@ -203,7 +252,10 @@ export function ToolsSettings() {
               <div key={tool.path} className="rounded-md border border-border p-3 space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{fileName(tool.path)}</p>
+                    {/* Nom de l'outil connu (« Crew Chief »), sinon le fichier sans .exe, en couleur. */}
+                    <p className="text-sm font-semibold text-primary truncate">
+                      {known.find((k) => samePath(k.path, tool.path))?.name ?? fileName(tool.path).replace(/\.exe$/i, "")}
+                    </p>
                     <p className="text-xs font-mono text-muted-foreground truncate" title={tool.path}>
                       {tool.path}
                     </p>
@@ -248,6 +300,7 @@ export function ToolsSettings() {
             );
           })}
         </div>
+        )}
 
         {/* Trouvés sur ton PC : une carte par outil connu, ajout en un clic. */}
         {suggestions.length > 0 && (
@@ -297,22 +350,23 @@ export function ToolsSettings() {
           <li>{t("tools.noteClose")}</li>
           <li>{t("tools.noteElevation")}</li>
         </ul>
+        </>
+        )}
       </section>
+      )}
 
       {/* ── Diagnostic PC (lecture seule) ── */}
+      {part !== "launcher" && (
       <section className="space-y-4">
-        <div className="flex items-start gap-3">
-          <Stethoscope className="h-5 w-5 mt-0.5 text-primary shrink-0" />
-          <div className="space-y-1">
-            <h3 className="font-semibold">{t("tools.diagTitle")}</h3>
-            <p className="text-sm text-muted-foreground">{t("tools.diagDesc")}</p>
-          </div>
+        <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
+          <p className="text-sm font-medium">
+            <HelpTip content={t("tools.diagDesc")}>{t("tools.diagTitle")}</HelpTip>
+          </p>
+          <Button size="sm" variant="outline" onClick={() => void runDiag()} disabled={diagBusy || !isTauri()}>
+            {diagBusy ? <Loader2 className="animate-spin" /> : <Stethoscope />}
+            {diagBusy ? t("tools.diagRunning") : t("tools.diagRun")}
+          </Button>
         </div>
-
-        <Button onClick={() => void runDiag()} disabled={diagBusy || !isTauri()}>
-          {diagBusy ? <Loader2 className="animate-spin" /> : <Stethoscope />}
-          {diagBusy ? t("tools.diagRunning") : t("tools.diagRun")}
-        </Button>
 
         {diagError && <p className="text-sm text-destructive">{diagError}</p>}
 
@@ -368,6 +422,7 @@ export function ToolsSettings() {
           </ul>
         )}
       </section>
+      )}
     </div>
   );
 }

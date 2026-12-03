@@ -72,7 +72,7 @@ export interface CloudVoiceSnapshot {
 
 const DEFAULTS: CloudVoiceSettings = {
   enabled: false,
-  provider: "openai",
+  provider: "cartesia",
   model: "",
   voice: "",
   voiceByLang: {},
@@ -312,7 +312,23 @@ export async function sha256Hex(text: string): Promise<string> {
  * n'est plus jamais relu (« Vider le cache » libère la place).
  */
 function cacheKeyFor(text: string, lang: string, rate: number): Promise<string> {
-  return sha256Hex(`${settings.provider}|${effectiveModel()}|${effectiveVoice(lang)}|${lang}|${rate}|${text}`);
+  return cloudPhraseKey(settings.provider, effectiveModel(), effectiveVoice(lang), lang, rate, text);
+}
+
+/**
+ * Empreinte d'une phrase rendue (nom du fichier audio) : la même formule sert au
+ * cache de la voix en ligne et au paquet de voix préparée (`voicePack.ts`,
+ * `scripts/voice-pack`) — un fichier du cache est donc reprenable tel quel.
+ */
+export function cloudPhraseKey(
+  provider: string,
+  model: string,
+  voice: string,
+  lang: string,
+  rate: number,
+  text: string,
+): Promise<string> {
+  return sha256Hex(`${provider}|${model}|${voice}|${lang}|${rate}|${text}`);
 }
 
 function base64ToArrayBuffer(b64: string): ArrayBuffer {

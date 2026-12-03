@@ -124,6 +124,24 @@
 
     var tabs = Array.prototype.slice.call(document.querySelectorAll("#galleryTabs .tab"));
     var shots = Array.prototype.slice.call(document.querySelectorAll("#galleryGrid .shot"));
+    var filter = "all";
+    function applyFilter() {
+      shots.forEach(function (s) {
+        s.hidden = s.hasAttribute("data-pending") || !(filter === "all" || s.dataset.cat === filter);
+      });
+    }
+    // Capture pas encore prise (écran ajouté avant sa photo) : la vignette reste
+    // cachée et ne compte pas dans la visionneuse ; elle apparaît dès que
+    // l'image se charge, dans un thème ou dans l'autre.
+    shots.forEach(function (s) {
+      if (!s.hasAttribute("data-pending")) return;
+      var img = s.querySelector("img");
+      if (!img) return;
+      img.addEventListener("load", function () {
+        s.removeAttribute("data-pending");
+        applyFilter();
+      });
+    });
 
     tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
@@ -132,10 +150,8 @@
           t.classList.toggle("is-active", on);
           t.setAttribute("aria-selected", String(on));
         });
-        var f = tab.dataset.filter;
-        shots.forEach(function (s) {
-          s.hidden = !(f === "all" || s.dataset.cat === f);
-        });
+        filter = tab.dataset.filter;
+        applyFilter();
       });
     });
 
@@ -189,6 +205,20 @@
       if (!btn) return;
       btn.addEventListener("click", function () {
         open(visibleShots().indexOf(fig), btn);
+      });
+    });
+
+    // Grandes images de l'accueil (premier écran, écrans forts) : elles ouvrent la
+    // visionneuse sur la même capture de la galerie.
+    document.querySelectorAll("[data-zoom]").forEach(function (btn) {
+      var shot = btn.querySelector("img") && btn.querySelector("img").dataset.shot;
+      var fig = shots.filter(function (f) { var i = f.querySelector("img"); return i && i.dataset.shot === shot; })[0];
+      if (!fig) return;
+      var strong = fig.querySelector("figcaption strong");
+      if (strong) btn.setAttribute("aria-label", strong.textContent);
+      btn.addEventListener("click", function () {
+        var i = visibleShots().indexOf(fig);
+        if (i !== -1) open(i, btn);
       });
     });
 

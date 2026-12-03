@@ -535,6 +535,38 @@ export function recordBeeps(count: 1 | 2 | 3) {
   }
 }
 
+/** Une note brève (fondus courts) sur la sortie de la radio. */
+function cueNote(c: AudioContext, t0: number, freq: number, dur: number, type: OscillatorType, gain: number) {
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  osc.connect(g);
+  g.connect(master(c));
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.005);
+  g.gain.setValueAtTime(gain, t0 + dur - 0.008);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.01);
+}
+
+/** Bips de freinage : `tick` = compte à rebours (court, grave), `brake` = freine (long, aigu). */
+export function brakeCue(kind: "tick" | "brake") {
+  const c = ac();
+  if (!c) return;
+  if (kind === "tick") cueNote(c, c.currentTime, 880, 0.06, "square", 0.12);
+  else cueNote(c, c.currentTime, 1320, 0.18, "square", 0.16);
+}
+
+/** Angle mort : double bip bref (triangle) quand une voiture arrive à côté. */
+export function blindSpotCue() {
+  const c = ac();
+  if (!c) return;
+  cueNote(c, c.currentTime, 990, 0.05, "triangle", 0.25);
+  cueNote(c, c.currentTime + 0.09, 990, 0.05, "triangle", 0.25);
+}
+
 export function pttBeep(kind: "open" | "send") {
   const c = ac();
   if (!c) return;

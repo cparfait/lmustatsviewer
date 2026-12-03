@@ -30,7 +30,6 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
-import { TableTitle } from "@/components/TableTitle";
 import { SourceBadge } from "@/components/SourceBadge";
 import {
   community,
@@ -1004,49 +1003,46 @@ function GlobalView({
           />
         </CardContent>
       </Card>
+    {/* Même présentation que les tableaux des Références : en-tête teinté, titres de colonnes alignés sur leur contenu. */}
     <Card className="overflow-hidden">
-      <TableTitle
-        title={
-          <span className="inline-flex items-center gap-2">
-            <TableIcon className="h-3.5 w-3.5" /> {t("setups.globalTitle")}
-          </span>
-        }
-      >
-        <span className="text-xs font-semibold">
-          {rows.length} {t("setups.setups")}
+      <div className="flex items-center gap-2 bg-primary/30 px-3 py-1.5 dark:bg-primary/25">
+        <TableIcon className="h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300" />
+        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 dark:text-yellow-300">{t("setups.globalTitle")}</h2>
+        <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300">
+          {rows.length}
         </span>
-      </TableTitle>
+      </div>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <Table className="w-full text-sm">
+          <Table className="w-full text-xs">
             <TableHeader>
-              <TableRow>
-                <TableHead className="px-3 py-1.5">
+              <TableRow className="border-primary/40">
+                <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.classTip")}>{t("setups.class")}</Tip>
                 </TableHead>
                 <TableHead className="px-1 py-1.5 w-7" aria-hidden />
-                <TableHead className="px-2 py-1.5">
+                <TableHead className="px-2 py-1.5 text-left font-medium">
                   <Tip content={t("setups.carTip")}>{t("setups.car")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5">
+                <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.circuitTip")}>{t("setups.circuit")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5">
+                <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.setupTip")}>{t("setups.setup")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5">
+                <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.newTypeTip")}>{t("setups.newType")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5 text-right">
+                <TableHead className="px-3 py-1.5 text-right font-medium">
                   <Tip content={t("setups.bestLapTip")}>{t("setups.bestLap")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5 text-right">
+                <TableHead className="px-3 py-1.5 text-right font-medium">
                   <Tip content={t("lab.stats.colTip")}>{t("lab.stats.col")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5">
+                <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.sourceLabelTip")}>{t("setups.sourceLabel")}</Tip>
                 </TableHead>
-                <TableHead className="px-3 py-1.5">
+                <TableHead className="px-3 py-1.5 text-right font-medium">
                   <Tip content={t("setups.modifiedTip")}>{t("setups.modified")}</Tip>
                 </TableHead>
               </TableRow>
@@ -1058,7 +1054,7 @@ function GlobalView({
                   onClick={() => navigate(`/setups/${r.setup.id}`)}
                   className={cn(
                     "border-b border-border/40 last:border-0 cursor-pointer hover:bg-accent/40 transition-colors",
-                    idx % 2 === 1 && "bg-muted/20"
+                    idx % 2 === 1 && "bg-muted/30"
                   )}
                 >
                   <TableCell className="px-3 py-1.5">
@@ -1070,7 +1066,7 @@ function GlobalView({
                       className="h-3.5 w-auto object-contain opacity-80"
                     />
                   </TableCell>
-                  <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                  <TableCell className="px-2 py-1.5 font-semibold whitespace-nowrap">
                     {r.car}
                   </TableCell>
                   <TableCell className="px-3 py-1.5 text-muted-foreground">

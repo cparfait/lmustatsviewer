@@ -13,6 +13,8 @@ export interface TelemetrySeries {
   /** Trait pointillé (ex. tour de comparaison). */
   dash?: number[];
   width?: number;
+  /** Remplissage sous la courbe (couleur CSS, ex. "rgba(34,197,94,0.2)"). */
+  fill?: string;
 }
 
 interface TelemetryChartProps {
@@ -38,6 +40,8 @@ interface TelemetryChartProps {
    * → permet de lier le curseur des graphes à la carte du circuit.
    */
   onHoverIdx?: (idx: number | null) => void;
+  /** Rendu dense (vue Studio) : ni légende ni graduations X, axe Y étroit. */
+  compact?: boolean;
   theme: "dark" | "light";
 }
 
@@ -56,6 +60,7 @@ export function TelemetryChart({
   zoom,
   onZoom,
   onHoverIdx,
+  compact = false,
   theme,
 }: TelemetryChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +72,11 @@ export function TelemetryChart({
   onHoverIdxRef.current = onHoverIdx;
   // Garde anti-boucle : true pendant qu'on applique un zoom programmatique.
   const applyingZoomRef = useRef(false);
+  // Dernière plage appliquée par le programme : uPlot peut signaler le changement
+  // d'échelle APRÈS la garde ci-dessus (rendu différé). Une plage identique n'est
+  // donc jamais renvoyée comme zoom utilisateur (sinon boucle sans fin quand le
+  // zoom suit la tête de lecture, vue Studio).
+  const lastAppliedRef = useRef<[number, number] | null>(null);
   // Curseur piloté (lecture/sync) → true pour ne PAS le confondre avec un survol.
   const settingCursorRef = useRef(false);
   // Souris réellement au-dessus de CE graphe (≠ curseur synchronisé).
@@ -99,6 +109,7 @@ export function TelemetryChart({
 
     const axes: uPlot.Axis[] = [
       {
+        show: !compact,
         stroke: axisColor,
         grid: { stroke: gridColor, width: 1 },
         ticks: { stroke: gridColor, width: 1 },
@@ -115,8 +126,9 @@ export function TelemetryChart({
       stroke: axisColor,
       grid: { stroke: gridColor, width: 1 },
       ticks: { stroke: gridColor, width: 1 },
-      font: "11px ui-sans-serif, system-ui, sans-serif",
-      size: 48,
+      font: compact ? "10px ui-sans-serif, system-ui, sans-serif" : "11px ui-sans-serif, system-ui, sans-serif",
+      size: compact ? 34 : 48,
+      ...(compact ? { ticks: { show: false }, splits: (u: uPlot, axisIdx: number, min: number, max: number) => [min, (min + max) / 2, max] } : {}),
     });
 
     const opts: uPlot.Options = {
@@ -124,7 +136,7 @@ export function TelemetryChart({
       height,
       scales,
       axes,
-      legend: { show: true, live: true },
+      legend: { show: !compact, live: true },
       cursor: {
         sync: syncKey ? { key: syncKey } : undefined,
         focus: { prox: 30 },
@@ -138,6 +150,9 @@ export function TelemetryChart({
             if (applyingZoomRef.current || !onZoomRef.current) return;
             const sx = u.scales.x;
             if (sx.min == null || sx.max == null || x.length < 2) return;
+            const last = lastAppliedRef.current;
+            const tol = (x[x.length - 1] - x[0] || 1) * 1e-4;
+            if (last && Math.abs(sx.min - last[0]) <= tol && Math.abs(sx.max - last[1]) <= tol) return;
             const span = x[x.length - 1] - x[0] || 1;
             const eps = span * 0.005;
             const full = sx.min <= x[0] + eps && sx.max >= x[x.length - 1] - eps;
@@ -166,6 +181,7 @@ export function TelemetryChart({
           width: s.width ?? 1.5,
           scale: s.scale ?? s.label,
           dash: s.dash,
+          fill: s.fill,
           points: { show: false },
           value: (_u: uPlot, v: number | null) =>
             v == null ? "—" : `${v.toFixed(1)}${s.unit ? " " + s.unit : ""}`,
@@ -202,7 +218,7 @@ export function TelemetryChart({
     };
     // Recréation complète quand la donnée/config change : sûr et suffisant ici
     // (les fichiers/tours ne changent pas à 60 fps).
-  }, [x, series, xLabel, height, syncKey, yRange, theme]);
+  }, [x, series, xLabel, height, syncKey, yRange, theme, compact]);
 
   // Curseur piloté par la tête de lecture (effet séparé → ne reconstruit PAS le
   // graphe ; juste un déplacement de curseur, peu coûteux à 60 fps).
@@ -227,8 +243,9 @@ export function TelemetryChart({
     const u = plotRef.current;
     if (!u || x.length < 2) return;
     applyingZoomRef.current = true;
-    if (zoom) u.setScale("x", { min: zoom[0], max: zoom[1] });
-    else u.setScale("x", { min: x[0], max: x[x.length - 1] });
+    const range: [number, number] = zoom ? [zoom[0], zoom[1]] : [x[0], x[x.length - 1]];
+    lastAppliedRef.current = range;
+    u.setScale("x", { min: range[0], max: range[1] });
     applyingZoomRef.current = false;
   }, [zoom, x]);
 

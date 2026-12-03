@@ -1,36 +1,45 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Circle, ClipboardCheck, Fuel, Moon, RotateCcw, Users, Wrench } from "lucide-react";
+import { ArrowDown, CheckCircle2, Circle, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Users, Wrench } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { isTauri, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { pitMenuErrorKey } from "@/lib/lmuRest";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { usePageState } from "@/lib/usePageState";
-import { GOALS, OPTIONAL, REQUIRED, emptyPrep, isDone, ready, type PrepTask } from "@/lib/racePlan/prep";
+import { GOALS, OPTIONAL, REQUIRED, emptyPrep, isDone, ready, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
 import { usePrepStore } from "@/lib/racePlan/useRacePrep";
-import { clock, fullStintLaps, hm, planStints } from "@/lib/racePlan/stintPlan";
+import { clock, fullStintLaps, hm, planStints, type Plan } from "@/lib/racePlan/stintPlan";
+import { planStop } from "@/lib/racePlan/stopPlan";
 import { trackSun } from "@/lib/racePlan/sun";
 import { cn } from "@/lib/utils";
 
-/** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi. */
+/** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi ; 0 si illisible. */
 function parseLap(s: string): number {
   const m = /^(\d+):(\d{1,2}(?:[.,]\d+)?)$/.exec(s.trim());
   if (m) return Number(m[1]) * 60 + Number(m[2].replace(",", "."));
-  const n = Number(s.replace(",", "."));
-  return isFinite(n) ? n : 0;
+  const n = Number(s.trim().replace(",", "."));
+  return s.trim() && isFinite(n) && n > 0 ? n : 0;
 }
 
-/** « 6:00 » → 6 h ; « 15:30 » → 15,5. */
+/** « 6:00 » → 6 h ; « 15:30 » → 15,5 ; NaN si illisible. */
 function parseHm(s: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
-  if (m) return Number(m[1]) + Number(m[2]) / 60;
-  const n = Number(s.replace(",", "."));
-  return isFinite(n) ? n : 0;
+  if (m) return Number(m[2]) < 60 ? Number(m[1]) + Number(m[2]) / 60 : NaN;
+  const n = Number(s.trim().replace(",", "."));
+  return s.trim() && isFinite(n) ? n : NaN;
+}
+
+/** Nombre saisi (virgule acceptée) ; null si vide, NaN si illisible. */
+function parseNum(s: string): number | null {
+  if (!s.trim()) return null;
+  const n = Number(s.trim().replace(",", "."));
+  return isFinite(n) ? n : NaN;
 }
 
 function fmtLap(s: number): string {
@@ -39,37 +48,244 @@ function fmtLap(s: number): string {
   return `${m}:${(s - m * 60).toFixed(1).padStart(4, "0")}`;
 }
 
-/**
- * Stratégie : préparation de course (programme d'essais coché tout seul) et
- * feuille de relais d'endurance (pilotes, pneus, nuit).
- */
-export function Strategy() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("strategy.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("strategy.subtitle")}</p>
-      </div>
-      <PrepCard />
-      <StintSheet />
-      <PitMenuCard />
-    </div>
-  );
+const round = (v: number, d: number) => String(Math.round(v * 10 ** d) / 10 ** d);
+
+function comboLabel(c: string): string {
+  const [track, car] = c.split("::");
+  return car ? `${track} — ${car}` : c;
 }
 
-/**
- * Menu des stands du jeu, lu en direct ; modifiable seulement si les écritures
- * dans le jeu sont autorisées (Config). Chaque changement est relu dans le jeu.
- */
-function PitMenuCard() {
-  const { t } = useTranslation();
-  const gameWrites = useAppStore((s) => s.gameWrites);
+const STEP_IDS = ["strategy-step-1", "strategy-step-2", "strategy-step-3"] as const;
+const scrollToStep = (i: number) => document.getElementById(STEP_IDS[i])?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+// ───────────────────────────── Feuille : état ─────────────────────────────
+
+interface SheetForm {
+  duration: string;
+  start: string;
+  date: string;
+  track: string;
+  lap: string;
+  stintLaps: string;
+  loss: string;
+  fuel: string;
+  tank: string;
+  energy: string;
+  /** Tour de formation compté dans le carburant du 1er relais ("yes" / "no"). */
+  formation: string;
+  tyreEvery: string;
+  drivers: string;
+  mode: "rotate" | "balance";
+  perDriver: string;
+  maxDrive: string;
+}
+type FieldKey = keyof SheetForm;
+/** D'où vient la valeur d'un champ pré-rempli (badge à côté du libellé). */
+type Origin = "game" | "prep";
+
+const emptyForm = (): SheetForm => ({
+  duration: "",
+  start: "15:00",
+  date: new Date().toISOString().slice(0, 10),
+  track: "",
+  lap: "",
+  stintLaps: "",
+  loss: "",
+  fuel: "",
+  tank: "",
+  energy: "",
+  formation: "no",
+  tyreEvery: "2",
+  drivers: "",
+  mode: "rotate",
+  perDriver: "2",
+  maxDrive: "",
+});
+
+/** Valeurs proposées par une séance du jeu en cours. */
+function fromGame(d: LiveData): Partial<SheetForm> {
+  const out: Partial<SheetForm> = {};
+  if (d.session?.track) out.track = d.session.track;
+  const best = d.player?.best_lap_time ?? 0;
+  if (best > 0) out.lap = fmtLap(best);
+  const tel = d.telemetry;
+  if (tel && tel.fuel_consumption > 0) out.fuel = round(tel.fuel_consumption, 2);
+  if (tel && tel.fuel_capacity > 0) out.tank = round(tel.fuel_capacity, 0);
+  if ((d.extended?.virtual_energy ?? 0) > 0) {
+    const e = energyPerLap(d);
+    if (e && e > 0) out.energy = round(e * 100, 1);
+  }
+  if (d.session && d.session.session >= 10 && d.session.end_et > 0) out.duration = hm(d.session.end_et);
+  return out;
+}
+
+/** Valeurs mesurées en essais pour un circuit × voiture. */
+function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined): Partial<SheetForm> {
+  const out: Partial<SheetForm> = { track: combo.split("::")[0] };
+  if (m?.lapS) out.lap = fmtLap(m.lapS);
+  else if (m?.bestS) out.lap = fmtLap(m.bestS * 1.01);
+  if (m?.fuelPerLap) out.fuel = round(m.fuelPerLap, 2);
+  if (m?.fuelCap) out.tank = round(m.fuelCap, 0);
+  if (m?.energyPerLap) out.energy = round(m.energyPerLap * 100, 1);
+  const loss = m?.pitLossS ?? playerLoss;
+  if (loss) out.loss = String(Math.round(loss));
+  return out;
+}
+
+function useStintSheet() {
+  const storeLoss = useAppStore((s) => s.pitLossSeconds);
+  const playerName = useAppStore((s) => s.playerName);
+  const [form, setForm] = usePageState<SheetForm>("strategy.form", emptyForm);
+  const [origin, setOrigin] = usePageState<Partial<Record<FieldKey, Origin>>>("strategy.origin", {});
+  const [pins, setPins] = usePageState<Record<number, string>>("strategy.pins", {});
+  const [autoFilled, setAutoFilled] = usePageState("strategy.autoFilled", false);
+
+  const edit = useCallback(
+    (k: FieldKey, v: string) => {
+      setForm((f) => ({ ...f, [k]: v }));
+      setOrigin((o) => {
+        if (!o[k]) return o;
+        const n = { ...o };
+        delete n[k];
+        return n;
+      });
+      if (k === "drivers") setPins({});
+    },
+    [setForm, setOrigin, setPins],
+  );
+
+  /** Applique des valeurs proposées ; sans `force`, seuls les champs vides sont remplis. Renvoie le nombre de champs changés. */
+  const apply = useCallback(
+    (vals: Partial<SheetForm>, src: Origin, force: boolean): number => {
+      const changed = (Object.keys(vals) as FieldKey[]).filter((k) => vals[k] != null && vals[k] !== "" && (force || !form[k]) && vals[k] !== form[k]);
+      if (!changed.length) return 0;
+      setForm((f) => {
+        const n = { ...f };
+        for (const k of changed) (n as Record<string, string>)[k] = vals[k] as string;
+        return n;
+      });
+      setOrigin((o) => {
+        const n = { ...o };
+        for (const k of changed) n[k] = src;
+        return n;
+      });
+      return changed.length;
+    },
+    [form, setForm, setOrigin],
+  );
+
+  const fillFromGame = useCallback(
+    async (force: boolean): Promise<boolean> => {
+      if (!isTauri()) return false;
+      const d = await live.getData().catch(() => null);
+      if (!d?.session) return false;
+      apply(fromGame(d), "game", force);
+      return true;
+    },
+    [apply],
+  );
+
+  // Premier affichage : valeurs de la séance en cours dans les champs encore vides
+  // (une fois une séance vraiment lue ; sinon on réessaie au prochain affichage).
+  useEffect(() => {
+    if (autoFilled) return;
+    void fillFromGame(false).then((ok) => ok && setAutoFilled(true));
+  }, [autoFilled, fillFromGame, setAutoFilled]);
+
+  const reset = () => {
+    setForm(emptyForm());
+    setOrigin({});
+    setPins({});
+  };
+
+  // ── Lecture et contrôle des champs ──
+  const durationH = parseHm(form.duration);
+  const startH = parseHm(form.start);
+  const lapS = parseLap(form.lap);
+  const fuel = parseNum(form.fuel);
+  const tank = parseNum(form.tank);
+  const energyPct = parseNum(form.energy);
+  const lossN = parseNum(form.loss);
+  const maxDriveH = form.maxDrive.trim() ? parseHm(form.maxDrive) : null;
+  const typed = parseNum(form.stintLaps);
+  /** Tours par relais déduits du réservoir et de la conso (si connus). */
+  const autoStintLaps = useMemo(() => {
+    const fuelLaps = fuel && fuel > 0 && tank && tank > 0 ? tank / fuel : null;
+    const e = energyPct && energyPct > 0 ? energyPct / 100 : null;
+    const l = fullStintLaps(fuelLaps, e);
+    return l != null && l >= 1 ? Math.floor(l) : null;
+  }, [fuel, tank, energyPct]);
+  const stintLaps = typed != null && !isNaN(typed) ? Math.floor(typed) : autoStintLaps;
+
+  const errors: Partial<Record<FieldKey, string>> = {};
+  if (form.duration.trim() && !(durationH > 0)) errors.duration = "strategy.errHm";
+  if (form.start.trim() && !(startH >= 0 && startH < 24)) errors.start = "strategy.errClock";
+  if (form.lap.trim() && !(lapS > 0)) errors.lap = "strategy.errLap";
+  if (typed != null && !(typed >= 1)) errors.stintLaps = "strategy.errStintLaps";
+  for (const k of ["fuel", "tank", "energy", "loss"] as const) {
+    const v = parseNum(form[k]);
+    if (v != null && !(v >= 0)) errors[k] = "strategy.errNumber";
+  }
+  if (maxDriveH != null && !(maxDriveH > 0)) errors.maxDrive = "strategy.errHm";
+
+  const missing: FieldKey[] = [];
+  if (!form.duration.trim()) missing.push("duration");
+  if (!form.lap.trim()) missing.push("lap");
+  if (stintLaps == null) missing.push("stintLaps");
+
+  const driverList = useMemo(() => {
+    const l = form.drivers.split(",").map((s) => s.trim()).filter(Boolean);
+    return l.length ? l : [playerName || "—"];
+  }, [form.drivers, playerName]);
+
+  const sun = useMemo(() => (form.track ? trackSun(form.track, new Date(`${form.date}T12:00:00Z`)) : null), [form.track, form.date]);
+  const lossS = lossN != null && !isNaN(lossN) ? lossN : storeLoss || 0;
+  const valid = Object.keys(errors).length === 0 && missing.length === 0;
+
+  const plan = useMemo<Plan | null>(
+    () =>
+      valid && stintLaps != null
+        ? planStints({
+            raceS: durationH * 3600,
+            startHour: isNaN(startH) ? 0 : startH,
+            lapS,
+            stintLaps: Math.max(1, stintLaps),
+            pitLossS: lossS,
+            drivers: driverList,
+            mode: form.mode,
+            perDriver: Number(form.perDriver) || 1,
+            tyreEvery: Number(form.tyreEvery) || 1,
+            maxDriveS: maxDriveH != null ? maxDriveH * 3600 : null,
+            sun,
+            pins,
+            fuelPerLap: fuel && fuel > 0 ? fuel : null,
+            fuelCap: tank && tank > 0 ? tank : null,
+            energyPerLap: energyPct && energyPct > 0 ? energyPct / 100 : null,
+            formationLap: form.formation === "yes",
+          })
+        : null,
+    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, fuel, tank, energyPct, form.formation],
+  );
+
+  return {
+    form, origin, pins, setPins, edit, apply, fillFromGame, reset,
+    errors, missing, plan, driverList, sun, autoStintLaps, storeLoss,
+    startHour: isNaN(startH) ? 0 : startH,
+    hasEnergy: energyPct != null && energyPct > 0,
+  };
+}
+type Sheet = ReturnType<typeof useStintSheet>;
+
+// ─────────────────────────── Menu des stands : état ───────────────────────────
+
+function usePitMenu() {
   const [menu, setMenu] = useState<PitMenuItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Arrêts déjà faits dans la séance lue (pour proposer le prochain). */
+  const [stopsDone, setStopsDone] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const read = async () => {
+  const read = useCallback(async () => {
     if (!isTauri()) return;
     try {
       setMenu(await live.pitMenu());
@@ -78,10 +294,492 @@ function PitMenuCard() {
       setMenu(null);
       setError(pitMenuErrorKey(e));
     }
-  };
+    const d = await live.getData().catch(() => null);
+    setStopsDone(d?.session && d.session.session >= 10 ? (d.player?.num_pitstops ?? null) : null);
+  }, []);
   useEffect(() => {
     void read();
-  }, []);
+  }, [read]);
+  return { menu, error, stopsDone, busy, setBusy, read };
+}
+type PitState = ReturnType<typeof usePitMenu>;
+
+// ───────────────────────────────── Page ─────────────────────────────────
+
+/**
+ * Stratégie, en trois étapes : 1. mesurer la voiture en essais (coché tout
+ * seul), 2. bâtir la feuille de relais à partir de ces mesures, 3. préparer
+ * chaque arrêt dans le menu des stands du jeu depuis le plan.
+ */
+export function Strategy() {
+  const { t } = useTranslation();
+  const sheet = useStintSheet();
+  const pit = usePitMenu();
+  const gameWrites = useAppStore((s) => s.gameWrites);
+  const byCombo = usePrepStore((s) => s.byCombo);
+  const current = usePrepStore((s) => s.current);
+  const [picked, setPicked] = usePageState("strategy.prepCombo", "");
+  const combos = useMemo(() => {
+    const all = new Set(Object.keys(byCombo));
+    if (current) all.add(current);
+    return [...all].sort();
+  }, [byCombo, current]);
+  const combo = picked && combos.includes(picked) ? picked : current || combos[0] || "";
+  const prep = byCombo[combo] ?? emptyPrep();
+  const doneCount = REQUIRED.filter((k) => isDone(prep, k)).length;
+
+  const steps = [
+    {
+      title: t("strategy.step1"),
+      status: !combo ? t("strategy.step1None") : ready(prep) ? t("strategy.ready") : t("strategy.step1Progress", { done: doneCount, total: REQUIRED.length }),
+      done: !!combo && ready(prep),
+    },
+    {
+      title: t("strategy.step2"),
+      status: sheet.plan ? t("strategy.step2Done", { count: sheet.plan.stints.length, stops: sheet.plan.stops }) : t("strategy.step2Todo"),
+      done: !!sheet.plan,
+    },
+    {
+      title: t("strategy.step3"),
+      status: !pit.menu ? t("strategy.step3Offline") : gameWrites ? t("strategy.step3Write") : t("strategy.step3Read"),
+      done: !!pit.menu && gameWrites,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">{t("strategy.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("strategy.subtitle")}</p>
+      </div>
+      <ol className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        {steps.map((s, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              onClick={() => scrollToStep(i)}
+              className={cn(
+                "w-full h-full text-left rounded-lg border p-3 flex items-start gap-3 transition-colors hover:bg-muted/50",
+                s.done ? "border-emerald-500/40 bg-emerald-500/5" : "border-border",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0",
+                  s.done ? "bg-emerald-500 text-white" : "bg-primary/15 text-primary",
+                )}
+              >
+                {s.done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{s.title}</span>
+                <span className="block text-xs text-muted-foreground">{s.status}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <PrepCard
+        combo={combo}
+        combos={combos}
+        current={current}
+        state={prep}
+        hasSaved={!!byCombo[combo]}
+        onPick={setPicked}
+        onUse={() => {
+          const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo]), "prep", true);
+          if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
+          scrollToStep(1);
+        }}
+      />
+      <StintSheet sheet={sheet} gameTrack={current.split("::")[0]} />
+      <PitCard pit={pit} sheet={sheet} gameWrites={gameWrites} />
+    </div>
+  );
+}
+
+function StepHeader({ n, icon, title, why, children }: { n: number; icon: ReactNode; title: string; why: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="h-6 w-6 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold shrink-0">{n}</span>
+        {icon}
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {children}
+      </div>
+      <p className="text-xs text-muted-foreground">{why}</p>
+    </div>
+  );
+}
+
+// ─────────────────────────── 1. Préparation ───────────────────────────
+
+function PrepCard({
+  combo, combos, current, state, hasSaved, onPick, onUse,
+}: {
+  combo: string;
+  combos: string[];
+  current: string;
+  state: PrepState;
+  hasSaved: boolean;
+  onPick: (c: string) => void;
+  onUse: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const m = state.m;
+  const nf = (v: number, d: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: d, minimumFractionDigits: d });
+
+  /** Valeur mesurée affichée à droite d'une tâche. */
+  const value = (task: PrepTask): string | null => {
+    if (!m) return null;
+    switch (task) {
+      case "pace":
+        return m.lapS ? t("strategy.valAvg", { v: fmtLap(m.lapS) }) : null;
+      case "fuel": {
+        const parts = [m.fuelPerLap ? t("strategy.valFuel", { v: nf(m.fuelPerLap, 2) }) : null, m.energyPerLap ? t("strategy.valEnergy", { v: nf(m.energyPerLap * 100, 1) }) : null];
+        return parts.filter(Boolean).join(" · ") || null;
+      }
+      case "wear":
+        return m.wearPerLap ? t("strategy.valWear", { v: nf(m.wearPerLap, 1) }) : null;
+      case "pitLoss":
+        return m.pitLossS ? t("strategy.valSeconds", { v: Math.round(m.pitLossS) }) : null;
+      default:
+        return null;
+    }
+  };
+
+  const row = (task: PrepTask, optional: boolean) => {
+    const done = isDone(state, task);
+    const goal = GOALS[task];
+    const v = value(task);
+    return (
+      <div key={task} className="flex items-start gap-3 py-2 border-b border-border/40 last:border-0">
+        {done ? <CheckCircle2 className="h-4 w-4 mt-0.5 text-emerald-500 shrink-0" /> : <Circle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />}
+        <div className="min-w-0 flex-1">
+          <div className={cn("text-sm font-medium", done && "text-muted-foreground")}>
+            {t(`strategy.task.${task}`)}
+            {optional && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("strategy.optional")}</span>}
+          </div>
+          <div className="text-xs text-muted-foreground">{t(`strategy.taskTip.${task}`)}</div>
+        </div>
+        <div className="text-right shrink-0">
+          {v && <div className="text-sm font-medium tabular-nums">{v}</div>}
+          {goal > 1 && (
+            <div className="text-xs tabular-nums text-muted-foreground">
+              {Math.min(state[task], goal)}/{goal}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <Card id={STEP_IDS[0]} className="scroll-mt-4">
+      <CardContent className="p-4 flex flex-col gap-3">
+        <StepHeader n={1} icon={<ClipboardCheck className="h-5 w-5 text-primary" />} title={t("strategy.prepTitle")} why={t("strategy.prepDesc")}>
+          {combo && ready(state) && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-600">{t("strategy.ready")}</span>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {combos.length > 0 && (
+              <Select
+                value={combo}
+                onValueChange={onPick}
+                className="w-72"
+                ariaLabel={t("strategy.combo")}
+                options={combos.map((c) => ({ value: c, label: c === current ? `● ${comboLabel(c)}` : comboLabel(c) }))}
+              />
+            )}
+            {hasSaved && (
+              <Button variant="outline" size="sm" onClick={() => usePrepStore.getState().clear(combo)}>
+                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                {t("strategy.restart")}
+              </Button>
+            )}
+          </div>
+        </StepHeader>
+        {!combo ? (
+          <p className="text-sm text-muted-foreground">{t("strategy.prepEmpty")}</p>
+        ) : (
+          <>
+            <div>
+              {REQUIRED.map((k) => row(k, false))}
+              {OPTIONAL.map((k) => row(k, true))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="sm" onClick={onUse}>
+                <ArrowDown className="h-3.5 w-3.5 mr-1" />
+                {t("strategy.useMeasures")}
+              </Button>
+              <span className="text-xs text-muted-foreground">{t("strategy.useMeasuresTip")}</span>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─────────────────────────── 2. Feuille de relais ───────────────────────────
+
+function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
+  const { t, i18n } = useTranslation();
+  const { form, origin, errors, missing, plan, edit, pins, setPins, driverList, sun, startHour } = sheet;
+  const team = driverList.length > 1;
+  const nf = (v: number, d: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: d });
+  const small = [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }));
+
+  const field = (k: FieldKey, label: string, el: ReactNode, hint?: string) => (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground min-w-0">
+      <span className="flex items-center gap-1.5">
+        {label}
+        {missing.includes(k) && (
+          <span className="rounded bg-amber-500/15 px-1 py-px text-[10px] font-medium text-amber-600">{t("strategy.toFill")}</span>
+        )}
+        {origin[k] && (
+          <span className="rounded bg-primary/10 px-1 py-px text-[10px] font-medium text-primary">
+            {t(origin[k] === "game" ? "strategy.fromGame" : "strategy.fromPrep")}
+          </span>
+        )}
+      </span>
+      {el}
+      {errors[k] ? <span className="text-destructive">{t(errors[k]!)}</span> : hint ? <span>{hint}</span> : null}
+    </label>
+  );
+  /** `example` : un exemple de saisie, affiché « ex. … » en italique pâle (jamais confondu avec une valeur). */
+  const input = (k: Exclude<FieldKey, "mode">, example?: string, type?: string) => (
+    <Input
+      value={form[k]}
+      type={type}
+      onChange={(e) => edit(k, e.target.value)}
+      placeholder={example ? t("strategy.example", { v: example }) : undefined}
+      className={cn(
+        "placeholder:italic placeholder:text-muted-foreground/50",
+        missing.includes(k) && "border-dashed border-amber-500/70",
+        errors[k] && "border-destructive focus-visible:ring-destructive",
+      )}
+    />
+  );
+  const group = (title: string, children: ReactNode) => (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{title}</legend>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{children}</div>
+    </fieldset>
+  );
+
+  const mismatch = gameTrack && form.track && gameTrack !== form.track;
+  const fuelCol = plan?.stints.some((s) => s.fuelL != null || s.energy != null);
+
+  return (
+    <Card id={STEP_IDS[1]} className="scroll-mt-4">
+      <CardContent className="p-4 flex flex-col gap-4">
+        <StepHeader n={2} icon={<Users className="h-5 w-5 text-primary" />} title={t("strategy.sheetTitle")} why={t("strategy.sheetDesc")}>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {isTauri() && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void sheet.fillFromGame(true).then((ok) => (ok ? toastSuccess(t("strategy.filledFromGame")) : toastError(t("strategy.noSession"))))}
+              >
+                <Download className="h-3.5 w-3.5 mr-1" />
+                {t("strategy.fillFromGame")}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={sheet.reset}>
+              <RotateCcw className="h-3.5 w-3.5 mr-1" />
+              {t("strategy.resetSheet")}
+            </Button>
+          </div>
+        </StepHeader>
+
+        {mismatch && (
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+            {t("strategy.trackMismatch", { game: gameTrack, sheet: form.track })}
+            <Button size="sm" variant="outline" className="ml-auto" onClick={() => void sheet.fillFromGame(true)}>
+              {t("strategy.fillFromGame")}
+            </Button>
+          </div>
+        )}
+
+        {group(
+          t("strategy.groupRace"),
+          <>
+            {field("duration", t("strategy.duration"), input("duration", "6:00"))}
+            {field("start", t("strategy.start"), input("start", "15:00"))}
+            {field("date", t("strategy.date"), input("date", undefined, "date"))}
+            {field(
+              "track",
+              t("strategy.track"),
+              input("track", "Circuit de la Sarthe"),
+              form.track ? (sun ? t("strategy.sun", { rise: clock(sun.rise, 0), set: clock(sun.set, 0) }) : t("strategy.sunUnknown")) : undefined,
+            )}
+          </>,
+        )}
+        {group(
+          t("strategy.groupCar"),
+          <>
+            {field("lap", t("strategy.lap"), input("lap", "1:58.4"), t("strategy.lapHint"))}
+            {field(
+              "stintLaps",
+              t("strategy.stintLaps"),
+              input("stintLaps", sheet.autoStintLaps != null ? undefined : "20", "number"),
+              sheet.autoStintLaps != null ? t("strategy.stintLapsAuto", { n: sheet.autoStintLaps }) : t("strategy.stintLapsHint"),
+            )}
+            {field("loss", t("strategy.pitLoss"), input("loss"), form.loss.trim() || !sheet.storeLoss ? t("strategy.pitLossHint") : t("strategy.pitLossDefault", { v: Math.round(sheet.storeLoss) }))}
+            {field("tyreEvery", t("strategy.tyreEvery"), <Select value={form.tyreEvery} onValueChange={(v) => edit("tyreEvery", v)} options={small} />)}
+            {field("fuel", t("strategy.fuel"), input("fuel", "3.2"))}
+            {field("tank", t("strategy.tank"), input("tank", "90"))}
+            {field("energy", t("strategy.energy"), input("energy"), t("strategy.energyHint"))}
+            {field(
+              "formation",
+              t("strategy.formation"),
+              <Select
+                value={form.formation ?? "no"}
+                onValueChange={(v) => edit("formation", v)}
+                options={[
+                  { value: "no", label: t("strategy.formationNo") },
+                  { value: "yes", label: t("strategy.formationYes") },
+                ]}
+              />,
+              t("strategy.formationHint"),
+            )}
+          </>,
+        )}
+        {group(
+          t("strategy.groupTeam"),
+          <>
+            <div className="col-span-2">{field("drivers", t("strategy.drivers"), input("drivers", "Alice, Bob"), team ? undefined : t("strategy.soloHint"))}</div>
+            {team && (
+              <>
+                {field(
+                  "mode",
+                  t("strategy.mode"),
+                  <Select
+                    value={form.mode}
+                    onValueChange={(v) => edit("mode", v)}
+                    options={[
+                      { value: "rotate", label: t("strategy.modeRotate") },
+                      { value: "balance", label: t("strategy.modeBalance") },
+                    ]}
+                  />,
+                )}
+                {field("perDriver", t("strategy.perDriver"), <Select value={form.perDriver} onValueChange={(v) => edit("perDriver", v)} options={small} />)}
+                {field("maxDrive", t("strategy.maxDrive"), input("maxDrive", "4:00"), t("strategy.maxDriveHint"))}
+              </>
+            )}
+          </>,
+        )}
+
+        {!plan ? (
+          <p className="text-sm text-muted-foreground rounded-md bg-muted/40 px-3 py-2">
+            {Object.keys(errors).length
+              ? t("strategy.fixErrors")
+              : t("strategy.missing", { fields: missing.map((k) => t(`strategy.${k}`)).join(", ") })}
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                [t("strategy.sumStints"), String(plan.stints.length)],
+                [t("strategy.sumStops"), String(plan.stops)],
+                [t("strategy.sumLaps"), `≈ ${plan.totalLaps}`],
+                [t("strategy.sumFuel"), plan.fuelTotalL != null ? `≈ ${nf(plan.fuelTotalL, 0)} L` : "—"],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-md bg-muted/40 px-3 py-2">
+                  <div className="text-xs text-muted-foreground">{k}</div>
+                  <div className="text-lg font-semibold tabular-nums">{v}</div>
+                </div>
+              ))}
+            </div>
+            {team && (
+              <div className="flex flex-wrap gap-4 text-sm">
+                <span className="text-muted-foreground">{t("strategy.driveTime")}</span>
+                {Object.entries(plan.driveS).map(([d, s]) => (
+                  <span key={d} className={cn(plan.overLimit.includes(d) && "text-destructive font-medium")}>
+                    {d} : {hm(s)}
+                    {plan.overLimit.includes(d) && ` — ${t("strategy.overLimit")}`}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr className="border-b border-border/60">
+                    <th className="text-left py-1.5 pr-3">#</th>
+                    {team && <th className="text-left py-1.5 pr-3">{t("strategy.colDriver")}</th>}
+                    <th className="text-left py-1.5 pr-3">{t("strategy.colStart")}</th>
+                    <th className="text-left py-1.5 pr-3">{t("strategy.colEnd")}</th>
+                    <th className="text-right py-1.5 pr-3">{t("strategy.colLaps")}</th>
+                    {fuelCol && <th className="text-right py-1.5 pr-3">{t(sheet.hasEnergy ? "strategy.colEnergy" : "strategy.colFuel")}</th>}
+                    <th className="text-center py-1.5 pr-3">{t("strategy.colTyres")}</th>
+                    <th className="text-center py-1.5">{t("strategy.colNight")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.stints.map((s) => (
+                    <tr key={s.index} className={cn("border-b border-border/30", s.night && "bg-indigo-500/5")}>
+                      <td className="py-1 pr-3 tabular-nums">{s.index + 1}</td>
+                      {team && (
+                        <td className="py-1 pr-3">
+                          <Select
+                            value={s.driver}
+                            onValueChange={(v) => setPins((p) => ({ ...p, [s.index]: v }))}
+                            className="h-7 w-40"
+                            options={driverList.map((d) => ({ value: d, label: pins[s.index] === d ? `📌 ${d}` : d }))}
+                          />
+                        </td>
+                      )}
+                      <td className="py-1 pr-3 tabular-nums">
+                        {clock(startHour, s.startS)} <span className="text-xs text-muted-foreground">({hm(s.startS)})</span>
+                      </td>
+                      <td className="py-1 pr-3 tabular-nums">
+                        {clock(startHour, s.endS)} <span className="text-xs text-muted-foreground">({hm(s.endS)})</span>
+                      </td>
+                      <td className="py-1 pr-3 text-right tabular-nums">{s.laps}</td>
+                      {fuelCol && (
+                        <td className="py-1 pr-3 text-right tabular-nums">
+                          {sheet.hasEnergy && s.energy != null ? `${Math.ceil(s.energy * 100)} %` : s.fuelL != null ? `${Math.ceil(s.fuelL)} L` : "—"}
+                        </td>
+                      )}
+                      <td className="py-1 pr-3 text-center">
+                        {s.newTyres ? <Wrench className="h-3.5 w-3.5 inline text-primary" aria-label={t("strategy.colTyres")} /> : ""}
+                      </td>
+                      <td className="py-1 text-center">{s.night ? <Moon className="h-3.5 w-3.5 inline text-indigo-400" /> : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><Wrench className="h-3 w-3 text-primary" /> {t("strategy.legendTyres")}</span>
+              <span className="inline-flex items-center gap-1"><Moon className="h-3 w-3 text-indigo-400" /> {t("strategy.legendNight")}</span>
+              {fuelCol && <span>{t("strategy.legendFuel")}</span>}
+              {team && <span>{t("strategy.legendPin")}</span>}
+              {Object.keys(pins).length > 0 && (
+                <Button variant="ghost" size="sm" className="h-6" onClick={() => setPins({})}>
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  {t("strategy.unpin")}
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─────────────────────────── 3. Menu des stands ───────────────────────────
+
+function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; gameWrites: boolean }) {
+  const { t } = useTranslation();
+  const { menu, error, busy, setBusy, read, stopsDone } = pit;
+  const plan = sheet.plan;
+  const stops = plan ? plan.stints.slice(1) : [];
+  const defaultStop = stopsDone != null ? Math.min(stopsDone, Math.max(0, stops.length - 1)) : 0;
+  const [stopPick, setStopPick] = useState<string>("");
+  const stopIdx = stopPick !== "" && Number(stopPick) < stops.length ? Number(stopPick) : defaultStop;
+  const next = stops[stopIdx];
 
   const change = async (item: PitMenuItem, index: number) => {
     setBusy(true);
@@ -97,315 +795,134 @@ function PitMenuCard() {
     }
   };
 
+  const applyStop = async () => {
+    if (!menu || !next) return;
+    setBusy(true);
+    try {
+      const d = await live.getData().catch(() => null);
+      const r = planStop(menu, next, d?.telemetry?.fuel ?? null);
+      const labels: string[] = [];
+      for (const c of r.changes) {
+        const ok = await live.setPitMenuItem(c.name, c.index).catch(() => false);
+        if (!ok) {
+          toastError(t("live.pitEnergyNotConfirmed"));
+          return;
+        }
+        labels.push(`${c.name.replace(/:$/, "")} ${c.label}`);
+      }
+      if (labels.length) toastSuccess(t("strategy.stopApplied", { what: labels.join(", ") }));
+      if (r.missing.length) toastError(t("strategy.stopMissing", { what: r.missing.map((x) => t(`strategy.stopPart.${x}`)).join(", ") }));
+    } finally {
+      setBusy(false);
+      void read();
+    }
+  };
+
+  const nextAmount = next
+    ? sheet.hasEnergy && next.energy != null
+      ? `${Math.ceil(next.energy * 100)} %`
+      : next.fuelL != null
+        ? `${Math.ceil(next.fuelL)} L`
+        : t("strategy.stopFuelUnknown")
+    : "";
+
   return (
-    <Card>
-      <CardContent className="p-4 flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <Fuel className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">{t("strategy.pitTitle")}</h2>
+    <Card id={STEP_IDS[2]} className="scroll-mt-4">
+      <CardContent className="p-4 flex flex-col gap-4">
+        <StepHeader n={3} icon={<Fuel className="h-5 w-5 text-primary" />} title={t("strategy.pitTitle")} why={t("strategy.pitDesc")}>
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => void read()} disabled={busy}>
             <RotateCcw className="h-3.5 w-3.5 mr-1" />
             {t("strategy.pitRead")}
           </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">{t(gameWrites ? "strategy.pitDescWrite" : "strategy.pitDescRead")}</p>
-        {error || !menu ? (
-          <p className="text-sm text-muted-foreground">{t(error ?? "strategy.pitNone")}</p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {menu.map((m) => (
-              <div key={m.name} className="flex items-center gap-3 text-sm">
-                <span className="w-44 shrink-0 text-muted-foreground truncate">{m.name.replace(/:$/, "")}</span>
-                {gameWrites && m.options.length > 1 ? (
-                  <Select
-                    value={String(m.current)}
-                    disabled={busy}
-                    onValueChange={(v) => void change(m, Number(v))}
-                    className="flex-1"
-                    options={m.options.map((o, i) => ({ value: String(i), label: o || "—" }))}
-                  />
-                ) : (
-                  <span className="font-medium">{m.options[m.current] ?? "—"}</span>
+        </StepHeader>
+
+        <label className="flex items-start gap-3 rounded-md border border-border/60 px-3 py-2 cursor-pointer">
+          <Switch checked={gameWrites} onCheckedChange={(v) => void useAppStore.getState().setGameWrites(v)} className="mt-0.5" />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{t("config.gameWrites")}</span>
+            <span className="block text-xs text-muted-foreground">{t("strategy.writesTip")}</span>
+          </span>
+        </label>
+
+        {/* Arrêt prévu par la feuille */}
+        <div className="rounded-md bg-muted/40 p-3 flex flex-col gap-2">
+          <div className="text-sm font-semibold">{t("strategy.nextStop")}</div>
+          {!plan ? (
+            <p className="text-sm text-muted-foreground">{t("strategy.nextStopNoPlan")}</p>
+          ) : !stops.length ? (
+            <p className="text-sm text-muted-foreground">{t("strategy.nextStopNone")}</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Select
+                  value={String(stopIdx)}
+                  onValueChange={setStopPick}
+                  className="w-72"
+                  ariaLabel={t("strategy.nextStop")}
+                  options={stops.map((s, i) => ({
+                    value: String(i),
+                    label: t("strategy.stopOption", { n: i + 1, at: clock(sheet.startHour, s.startS) }),
+                  }))}
+                />
+                {stopsDone != null && <span className="text-xs text-muted-foreground">{t("strategy.stopsDone", { count: stopsDone })}</span>}
+              </div>
+              {next && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">{t(sheet.hasEnergy ? "strategy.colEnergy" : "strategy.colFuel")} : </span>
+                    <span className="font-medium">{nextAmount}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">{t("strategy.colTyres")} : </span>
+                    <span className="font-medium">{t(next.newTyres ? "strategy.tyresNew" : "strategy.tyresKeep")}</span>
+                  </div>
+                  {sheet.driverList.length > 1 && (
+                    <div>
+                      <span className="text-muted-foreground">{t("strategy.colDriver")} : </span>
+                      <span className="font-medium">{next.driver}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button size="sm" disabled={!gameWrites || !menu || busy || !next} onClick={() => void applyStop()}>
+                  <Wrench className="h-3.5 w-3.5 mr-1" />
+                  {t("strategy.applyStop")}
+                </Button>
+                {(!gameWrites || !menu) && (
+                  <span className="text-xs text-muted-foreground">{t(!menu ? "strategy.applyNeedsTrack" : "strategy.applyNeedsWrites")}</span>
                 )}
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function comboLabel(c: string): string {
-  const [track, car] = c.split("::");
-  return car ? `${track} — ${car}` : c;
-}
-
-function PrepCard() {
-  const { t } = useTranslation();
-  const byCombo = usePrepStore((s) => s.byCombo);
-  const current = usePrepStore((s) => s.current);
-  const [picked, setPicked] = usePageState("strategy.prepCombo", "");
-  const combos = useMemo(() => {
-    const all = new Set(Object.keys(byCombo));
-    if (current) all.add(current);
-    return [...all].sort();
-  }, [byCombo, current]);
-  const combo = picked && combos.includes(picked) ? picked : current || combos[0] || "";
-  const state = byCombo[combo] ?? emptyPrep();
-
-  const row = (task: PrepTask, optional: boolean) => {
-    const done = isDone(state, task);
-    const goal = GOALS[task];
-    return (
-      <div key={task} className="flex items-start gap-3 py-2 border-b border-border/40 last:border-0">
-        {done ? <CheckCircle2 className="h-4 w-4 mt-0.5 text-emerald-500 shrink-0" /> : <Circle className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />}
-        <div className="min-w-0 flex-1">
-          <div className={cn("text-sm font-medium", done && "text-muted-foreground")}>
-            {t(`strategy.task.${task}`)}
-            {optional && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("strategy.optional")}</span>}
-          </div>
-          <div className="text-xs text-muted-foreground">{t(`strategy.taskTip.${task}`)}</div>
-        </div>
-        {goal > 1 && (
-          <span className="text-xs tabular-nums text-muted-foreground shrink-0">
-            {Math.min(state[task], goal)}/{goal}
-          </span>
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <Card>
-      <CardContent className="p-4 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <ClipboardCheck className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">{t("strategy.prepTitle")}</h2>
-          {combo && ready(state) && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-600">{t("strategy.ready")}</span>}
-          <div className="ml-auto flex items-center gap-2">
-            {combos.length > 0 && (
-              <Select
-                value={combo}
-                onValueChange={setPicked}
-                className="w-72"
-                ariaLabel={t("strategy.combo")}
-                options={combos.map((c) => ({ value: c, label: c === current ? `● ${comboLabel(c)}` : comboLabel(c) }))}
-              />
-            )}
-            {combo && byCombo[combo] && (
-              <Button variant="outline" size="sm" onClick={() => usePrepStore.getState().clear(combo)}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                {t("strategy.restart")}
-              </Button>
-            )}
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">{t("strategy.prepDesc")}</p>
-        {!combo ? (
-          <p className="text-sm text-muted-foreground">{t("strategy.prepEmpty")}</p>
-        ) : (
-          <div>
-            {REQUIRED.map((k) => row(k, false))}
-            {OPTIONAL.map((k) => row(k, true))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Valeurs de départ de la feuille : un champ encore à sa valeur de départ n'a pas été touché. */
-const DEFAULT_DURATION = "6:00";
-const DEFAULT_STINT_LAPS = "20";
-
-/** Tours d'un relais à plein dans la séance lue (réservoir et énergie virtuelle). */
-function liveStintLaps(d: LiveData): number | null {
-  const tel = d.telemetry;
-  const fuel = tel && tel.fuel_consumption > 0 && tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : null;
-  const perLap = (d.extended?.virtual_energy ?? 0) > 0 ? energyPerLap(d) : null;
-  return fullStintLaps(fuel, perLap);
-}
-
-function StintSheet() {
-  const { t } = useTranslation();
-  const storeLoss = useAppStore((s) => s.pitLossSeconds);
-  const playerName = useAppStore((s) => s.playerName);
-  const [duration, setDuration] = usePageState("strategy.duration", DEFAULT_DURATION);
-  const [start, setStart] = usePageState("strategy.start", "15:00");
-  const [date, setDate] = usePageState("strategy.date", () => new Date().toISOString().slice(0, 10));
-  const [track, setTrack] = usePageState("strategy.track", "");
-  const [lap, setLap] = usePageState("strategy.lap", "");
-  const [stintLaps, setStintLaps] = usePageState("strategy.stintLaps", DEFAULT_STINT_LAPS);
-  const [loss, setLoss] = usePageState("strategy.loss", "");
-  const [drivers, setDrivers] = usePageState("strategy.drivers", "");
-  const [mode, setMode] = usePageState<"rotate" | "balance">("strategy.mode", "rotate");
-  const [perDriver, setPerDriver] = usePageState("strategy.perDriver", "2");
-  const [tyreEvery, setTyreEvery] = usePageState("strategy.tyreEvery", "2");
-  const [maxDrive, setMaxDrive] = usePageState("strategy.maxDrive", "");
-  const [pins, setPins] = usePageState<Record<number, string>>("strategy.pins", {});
-  const [filled, setFilled] = usePageState("strategy.filled", false);
-
-  // Valeurs de départ prises dans la séance en cours : une fois, mais seulement quand une
-  // séance a vraiment été lue (hors séance, on réessaiera au prochain affichage de la page).
-  // Le remplissage peut donc arriver tard : ce que l'utilisateur a déjà saisi reste.
-  useEffect(() => {
-    if (filled || !isTauri()) return;
-    void live
-      .getData()
-      .then((d) => {
-        if (!d?.session) return;
-        setFilled(true);
-        if (d.session.track) setTrack((v) => v || d.session!.track);
-        const best = d.player?.best_lap_time ?? 0;
-        if (best > 0) setLap((v) => v || fmtLap(best));
-        const laps = liveStintLaps(d);
-        if (laps != null) setStintLaps((v) => (v === DEFAULT_STINT_LAPS ? String(Math.floor(laps)) : v));
-        if (d.session.session >= 10 && d.session.end_et > 0) setDuration((v) => (v === DEFAULT_DURATION ? hm(d.session!.end_et) : v));
-      })
-      .catch(() => {});
-  }, [filled, setFilled, setTrack, setLap, setStintLaps, setDuration]);
-
-  const driverList = useMemo(() => {
-    const l = drivers.split(",").map((s) => s.trim()).filter(Boolean);
-    return l.length ? l : [playerName || t("strategy.driverDefault")];
-  }, [drivers, playerName, t]);
-
-  const sun = useMemo(() => (track ? trackSun(track, new Date(`${date}T12:00:00Z`)) : null), [track, date]);
-  const startHour = parseHm(start);
-  const plan = useMemo(
-    () =>
-      planStints({
-        raceS: parseHm(duration) * 3600,
-        startHour,
-        lapS: parseLap(lap),
-        stintLaps: Math.max(1, Math.floor(Number(stintLaps) || 0)),
-        pitLossS: Number(loss.replace(",", ".")) || storeLoss || 0,
-        drivers: driverList,
-        mode,
-        perDriver: Number(perDriver) || 1,
-        tyreEvery: Number(tyreEvery) || 1,
-        maxDriveS: maxDrive ? parseHm(maxDrive) * 3600 : null,
-        sun,
-        pins,
-      }),
-    [duration, startHour, lap, stintLaps, loss, storeLoss, driverList, mode, perDriver, tyreEvery, maxDrive, sun, pins],
-  );
-
-  const field = (label: string, el: React.ReactNode) => (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      {el}
-    </label>
-  );
-  const small = [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }));
-
-  return (
-    <Card>
-      <CardContent className="p-4 flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <Users className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-semibold">{t("strategy.sheetTitle")}</h2>
-        </div>
-        <p className="text-xs text-muted-foreground">{t("strategy.sheetDesc")}</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {field(t("strategy.duration"), <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="6:00" />)}
-          {field(t("strategy.start"), <Input value={start} onChange={(e) => setStart(e.target.value)} placeholder="15:00" />)}
-          {field(t("strategy.date"), <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />)}
-          {field(t("strategy.track"), <Input value={track} onChange={(e) => setTrack(e.target.value)} placeholder="Circuit de la Sarthe" />)}
-          {field(t("strategy.lap"), <Input value={lap} onChange={(e) => setLap(e.target.value)} placeholder="3:28.5" />)}
-          {field(t("strategy.stintLaps"), <Input type="number" min={1} value={stintLaps} onChange={(e) => setStintLaps(e.target.value)} />)}
-          {field(t("strategy.pitLoss"), <Input value={loss} onChange={(e) => setLoss(e.target.value)} placeholder={storeLoss ? String(Math.round(storeLoss)) : "60"} />)}
-          {field(t("strategy.maxDrive"), <Input value={maxDrive} onChange={(e) => setMaxDrive(e.target.value)} placeholder="—" />)}
-          <div className="col-span-2">
-            {field(t("strategy.drivers"), <Input value={drivers} onChange={(e) => { setDrivers(e.target.value); setPins({}); }} placeholder={playerName || "Alice, Bob, Chloé"} />)}
-          </div>
-          {field(
-            t("strategy.mode"),
-            <Select
-              value={mode}
-              onValueChange={(v) => setMode(v as "rotate" | "balance")}
-              options={[
-                { value: "rotate", label: t("strategy.modeRotate") },
-                { value: "balance", label: t("strategy.modeBalance") },
-              ]}
-            />,
+            </>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            {field(t("strategy.perDriver"), <Select value={perDriver} onValueChange={setPerDriver} options={small} />)}
-            {field(t("strategy.tyreEvery"), <Select value={tyreEvery} onValueChange={setTyreEvery} options={small} />)}
-          </div>
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {sun
-            ? t("strategy.sun", { rise: clock(sun.rise, 0), set: clock(sun.set, 0) })
-            : t("strategy.sunUnknown")}
         </div>
 
-        {!plan ? (
-          <p className="text-sm text-muted-foreground">{t("strategy.sheetEmpty")}</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span>{t("strategy.stops", { count: plan.stops })}</span>
-              {Object.entries(plan.driveS).map(([d, s]) => (
-                <span key={d} className={cn(plan.overLimit.includes(d) && "text-destructive font-medium")}>
-                  {d} : {hm(s)}
-                  {plan.overLimit.includes(d) && ` — ${t("strategy.overLimit")}`}
-                </span>
+        {/* Menu tel qu'il est dans le jeu */}
+        <div className="flex flex-col gap-2">
+          <div className="text-sm font-semibold">{t("strategy.pitCurrent")}</div>
+          {error || !menu ? (
+            <p className="text-sm text-muted-foreground">{t(error ?? "strategy.pitNone")}</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {menu.map((m) => (
+                <div key={m.name} className="flex items-center gap-3 text-sm">
+                  <span className="w-44 shrink-0 text-muted-foreground truncate">{m.name.replace(/:$/, "")}</span>
+                  {gameWrites && m.options.length > 1 ? (
+                    <Select
+                      value={String(m.current)}
+                      disabled={busy}
+                      onValueChange={(v) => void change(m, Number(v))}
+                      className="flex-1"
+                      options={m.options.map((o, i) => ({ value: String(i), label: o || "—" }))}
+                    />
+                  ) : (
+                    <span className="font-medium">{m.options[m.current] ?? "—"}</span>
+                  )}
+                </div>
               ))}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-xs text-muted-foreground">
-                  <tr className="border-b border-border/60">
-                    <th className="text-left py-1.5 pr-3">#</th>
-                    <th className="text-left py-1.5 pr-3">{t("strategy.colDriver")}</th>
-                    <th className="text-left py-1.5 pr-3">{t("strategy.colStart")}</th>
-                    <th className="text-left py-1.5 pr-3">{t("strategy.colEnd")}</th>
-                    <th className="text-right py-1.5 pr-3">{t("strategy.colLaps")}</th>
-                    <th className="text-center py-1.5 pr-3">{t("strategy.colTyres")}</th>
-                    <th className="text-center py-1.5">{t("strategy.colNight")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plan.stints.map((s) => (
-                    <tr key={s.index} className={cn("border-b border-border/30", s.night && "bg-indigo-500/5")}>
-                      <td className="py-1 pr-3 tabular-nums">{s.index + 1}</td>
-                      <td className="py-1 pr-3">
-                        {driverList.length > 1 ? (
-                          <Select
-                            value={s.driver}
-                            onValueChange={(v) => setPins((p) => ({ ...p, [s.index]: v }))}
-                            className="h-7 w-40"
-                            options={driverList.map((d) => ({ value: d, label: pins[s.index] === d ? `📌 ${d}` : d }))}
-                          />
-                        ) : (
-                          s.driver
-                        )}
-                      </td>
-                      <td className="py-1 pr-3 tabular-nums">
-                        {clock(startHour, s.startS)} <span className="text-xs text-muted-foreground">({hm(s.startS)})</span>
-                      </td>
-                      <td className="py-1 pr-3 tabular-nums">
-                        {clock(startHour, s.endS)} <span className="text-xs text-muted-foreground">({hm(s.endS)})</span>
-                      </td>
-                      <td className="py-1 pr-3 text-right tabular-nums">{s.laps}</td>
-                      <td className="py-1 pr-3 text-center">{s.newTyres ? <Wrench className="h-3.5 w-3.5 inline text-primary" /> : ""}</td>
-                      <td className="py-1 text-center">{s.night ? <Moon className="h-3.5 w-3.5 inline text-indigo-400" /> : ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {Object.keys(pins).length > 0 && (
-              <Button variant="ghost" size="sm" className="self-start" onClick={() => setPins({})}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                {t("strategy.unpin")}
-              </Button>
-            )}
-          </>
-        )}
+          )}
+        </div>
       </CardContent>
     </Card>
   );

@@ -13,6 +13,7 @@
  * micro reste fermé et les touches restent libres (`voicePolicy.ts`).
  */
 
+import { engineerTestActive } from "@/lib/engineer/testMode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
@@ -184,6 +185,8 @@ export function useCoachVoice() {
           t: tRef.current,
           strict,
           confidence,
+          // Banc « Tester l'ingénieur » affiché : course d'exemple, commandes non exécutées.
+          dryRun: engineerTestActive(),
           disposed: () => disposed,
         });
       } finally {

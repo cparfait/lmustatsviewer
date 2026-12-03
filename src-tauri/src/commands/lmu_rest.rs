@@ -375,6 +375,9 @@ pub struct LmuRestLive {
     pub rivals: RestField<Vec<RestRival>>,
     /// État seul des bornes de setup (données via `get_lmu_garage_bounds`).
     pub garage_state: Freshness,
+    /// Pénalités en attente par voiture (flux « interface », `lmu_ui_socket.rs`) ;
+    /// absent si le réglage est coupé ou le flux muet.
+    pub ui_penalties: Option<Vec<crate::commands::lmu_ui_socket::SlotPenalties>>,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1018,6 +1021,7 @@ impl Store {
             setup: self.summary.view(now),
             rivals: self.rivals.view(now),
             garage_state: self.garage.freshness(now),
+            ui_penalties: crate::commands::lmu_ui_socket::penalties_view(),
         }
     }
 }
@@ -1370,6 +1374,7 @@ fn poll_due(client: &reqwest::blocking::Client, base: &str, sched: &mut Schedule
 /// Démarre le thread s'il ne tourne pas. Il s'arrête quand `keep_running`
 /// renvoie faux (plus aucune fenêtre n'écoute le flux live).
 pub fn ensure_worker(keep_running: fn() -> bool) {
+    crate::commands::lmu_ui_socket::ensure_worker(keep_running);
     if WORKER.swap(true, Ordering::SeqCst) {
         return;
     }

@@ -14,7 +14,8 @@ import { GOAL_DEFAULTS, GOAL_KEYS, goalRatio, parseGoal, weekStart, type GoalKin
 import { GOALS_EVENT } from "@/components/AnalysisExtrasSettings";
 import { cn } from "@/lib/utils";
 
-export function WeeklyGoalsCard({ refreshKey }: { refreshKey?: unknown }) {
+/** `inline` : sans carte, pour le bandeau du pilote (page Profil). */
+export function WeeklyGoalsCard({ refreshKey, inline = false, className }: { refreshKey?: unknown; inline?: boolean; className?: string }) {
   const { t } = useTranslation();
   const on = useConfigFlag(FLAG_WEEKLY_GOALS);
   const [progress, setProgress] = useState<WeeklyProgress | null>(null);
@@ -45,9 +46,8 @@ export function WeeklyGoalsCard({ refreshKey }: { refreshKey?: unknown }) {
   if (!on || !progress) return null;
   const goals = (Object.keys(GOAL_KEYS) as GoalKind[]).filter((k) => targets[k] > 0);
   if (goals.length === 0) return null;
-  return (
-    <Card>
-      <CardContent className="p-3">
+  const content = (
+    <>
         <div className="mb-2 flex items-center gap-2">
           <Target className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold">{t("news.goalsCard")}</span>
@@ -72,7 +72,12 @@ export function WeeklyGoalsCard({ refreshKey }: { refreshKey?: unknown }) {
             );
           })}
         </div>
-      </CardContent>
+    </>
+  );
+  if (inline) return <div className={className}>{content}</div>;
+  return (
+    <Card className={className}>
+      <CardContent className="p-3">{content}</CardContent>
     </Card>
   );
 }

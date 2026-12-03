@@ -17,7 +17,7 @@ import { getProvider } from "@/lib/ai/providers";
 import { fetchModels } from "@/lib/ai/models";
 import type { ModelInfo } from "@/lib/ai/types";
 import { Switch } from "@/components/ui/switch";
-import { Tip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { AiModelPicker } from "@/components/AiModelPicker";
 import { ProviderTabs } from "@/components/ProviderIcon";
 
@@ -86,7 +86,7 @@ export function VoiceCoachConfig() {
         <div className="flex items-center gap-2">
           <Cpu className="h-4 w-4 text-muted-foreground" />
           <div>
-            <div className="text-sm font-medium">{t("config.aiVoiceModel")}</div>
+            <div className="text-sm font-medium"><HelpTip content={t("config.aiVoiceModelTip")}>{t("config.aiVoiceModel")}</HelpTip></div>
             <div className="text-xs text-muted-foreground/70">
               {t("config.aiVoiceModelHint")}
             </div>
@@ -115,7 +115,7 @@ export function VoiceCoachConfig() {
                   <Globe className="h-3.5 w-3.5" />
                 </span>
               </Tip>
-              {t("config.aiVoiceProvider")}
+              <HelpTip content={t("config.aiVoiceProviderTip")}>{t("config.aiVoiceProvider")}</HelpTip>
             </span>
             <ProviderTabs
               value={voiceProviderId}
@@ -146,7 +146,7 @@ export function VoiceCoachConfig() {
                   <Cpu className="h-3.5 w-3.5" />
                 </span>
               </Tip>
-              {t("config.aiModel")}
+              <HelpTip content={t("config.aiModelTip")}>{t("config.aiModel")}</HelpTip>
             </span>
             <AiModelPicker
               provider={voiceProvider}

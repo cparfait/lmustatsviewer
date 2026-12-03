@@ -41,6 +41,9 @@ const publicDir = process.env.APP_PUBLIC_DIR ?? resolve(process.cwd(), "../../pu
 // Dossier d'état (bandeau de maintenance), monté en lecture seule par le compose.
 const stateDir = process.env.STATE_DIR;
 
+// Paquets de voix préparée de l'app, montés en lecture seule (servis sous /packs/).
+const packsDir = process.env.PACKS_DIR;
+
 // Adresse publique (retour de « Se connecter avec Steam »).
 const publicUrl = process.env.PUBLIC_URL;
 // Connexion Steam obligatoire pour envoyer (défaut). `REQUIRE_STEAM=0` : pile locale de test.
@@ -55,7 +58,7 @@ setTimeout(tick, 60_000).unref();
 // Anciennes adresses redirigées vers PUBLIC_URL (défaut : l'ancienne vitrine).
 const redirectHosts = process.env.REDIRECT_HOSTS?.split(",").map((h) => h.trim()).filter(Boolean);
 
-const server = serve({ fetch: createApp(db, { siteDir, publicDir, stateDir, publicUrl, redirectHosts, requireSteam, steamAvatars: avatars }).fetch, port: PORT, hostname: "0.0.0.0" }, (info) =>
+const server = serve({ fetch: createApp(db, { siteDir, publicDir, stateDir, packsDir, publicUrl, redirectHosts, requireSteam, steamAvatars: avatars }).fetch, port: PORT, hostname: "0.0.0.0" }, (info) =>
   console.log(JSON.stringify({ t: new Date().toISOString(), listening: info.port })),
 );
 

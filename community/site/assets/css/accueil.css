@@ -1,0 +1,210 @@
+/*
+ * Accueil du site (index.html seulement) — direction « course » : titres condensés
+ * inclinés, bandes aux couleurs des classes, chronos en chasse fixe.
+ * Repose sur les variables de site.css (--bg, --surface, --text, --amber…) : marche
+ * dans les deux thèmes. Toutes les classes sont préfixées `acc-` pour ne rien toucher
+ * des autres pages (vitrine.css reste chargé pour la galerie et la visionneuse).
+ */
+
+.acc {
+  --cond: "Bahnschrift", "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --acc-red: var(--amber);
+  /* Couleurs de classe : vives en sombre, assombries en clair pour rester lisibles. */
+  --k-hyper: #c62828; --k-lmp2: #1d5fc4; --k-lmp3: #7e3fc9; --k-gt3: #15803d; --k-gte: #c2570c;
+  --acc-lead: color-mix(in srgb, var(--text) 78%, var(--bg));
+  overflow-x: clip;
+}
+[data-theme="dark"] .acc {
+  --k-hyper: var(--c-hyper); --k-lmp2: var(--c-lmp2); --k-lmp3: var(--c-lmp3); --k-gt3: var(--c-gt3); --k-gte: var(--c-gte);
+}
+.acc .k-hyper { --c: var(--k-hyper); }
+.acc .k-lmp2 { --c: var(--k-lmp2); }
+.acc .k-lmp3 { --c: var(--k-lmp3); }
+.acc .k-gt3 { --c: var(--k-gt3); }
+.acc .k-gte { --c: var(--k-gte); }
+
+.acc-wrap { width: min(1280px, 100% - 48px); margin-inline: auto; }
+
+/* Titres : condensés, gras, inclinés comme une livrée. */
+.acc-display {
+  font-family: var(--cond);
+  font-stretch: condensed;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  margin: 0;
+}
+
+/* ── Bandeau de classes : la signature visuelle ─────────────────────────── */
+.acc-stripes { display: flex; height: 6px; overflow: hidden; }
+.acc-stripes i { flex: 1; transform: skewX(-30deg); margin-right: 4px; background: var(--c); }
+
+/* ── Boutons biseautés ──────────────────────────────────────────────────── */
+.acc-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase;
+  letter-spacing: 0.04em; font-size: 17px; line-height: 1.2;
+  padding: 13px 28px; background: var(--acc-red); color: #fff; text-decoration: none;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: filter .15s;
+}
+.acc-btn:hover { filter: brightness(1.12); color: #fff; }
+.acc-btn:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; clip-path: none; }
+.acc-btn.ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 2px var(--border); clip-path: none; }
+.acc-btn.ghost:hover { box-shadow: inset 0 0 0 2px var(--muted); filter: none; }
+
+/* ── Premier écran ──────────────────────────────────────────────────────── */
+.acc-hero { position: relative; padding: 52px 0 0; }
+.acc-hero::before {
+  /* lueur de projecteurs, la nuit au Mans */
+  content: ""; position: absolute; inset: -20% -10% auto; height: 120%;
+  background:
+    radial-gradient(60% 50% at 80% 10%, color-mix(in srgb, var(--acc-red) 22%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 10% 0%, color-mix(in srgb, var(--c-lmp2) 10%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.acc-hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+.acc-hero h1 { margin: 0; font: inherit; letter-spacing: normal; color: inherit; max-width: none; }
+.acc-kw { display: block; line-height: 1.4; margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+.acc-slogan { display: block; font-size: clamp(44px, 6vw, 88px); }
+.acc-slogan em { color: var(--acc-red); font-style: italic; }
+.acc-lead { margin: 22px 0 30px; max-width: 30em; font-size: 19px; line-height: 1.55; color: var(--acc-lead); }
+.acc-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.acc-fine { display: flex; flex-wrap: wrap; align-items: center; margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+.acc-fine > * + *::before { content: "/"; margin: 0 8px; opacity: .5; }
+.acc-fine .acc-ver { color: inherit; }
+
+/* Écran de l'app, incliné, avec un liseré de couleur */
+.acc-screen { position: relative; margin: 0; transform: perspective(1600px) rotateY(-9deg) rotateX(3deg); }
+.acc-screen img {
+  display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.35), -12px 12px 0 var(--acc-red);
+}
+
+/* ── Tableau des temps (en direct) ──────────────────────────────────────── */
+.acc-timing { position: relative; margin-top: 56px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); }
+.acc-timing-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px; padding: 22px 0 14px; }
+.acc-timing-head h2 { font-size: 30px; }
+.acc-live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; color: var(--acc-red); }
+.acc-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--acc-red); animation: acc-pulse 1.4s infinite; }
+@keyframes acc-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .acc-live::before { animation: none; } }
+.acc-more { margin-left: auto; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; color: var(--muted); text-decoration: none; }
+.acc-more:hover { color: var(--text); }
+.acc-rows { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); min-height: 150px; }
+.acc-row { position: relative; display: block; padding: 18px 20px 20px; border-right: 1px solid var(--border); color: var(--text); text-decoration: none; min-width: 0; }
+.acc-row:last-child { border-right: 0; }
+.acc-row::before { content: ""; position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--c); }
+.acc-row:hover { background: color-mix(in srgb, var(--c) 7%, transparent); }
+.acc-cls { font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 16px; letter-spacing: 0.05em; color: var(--c); }
+.acc-trk, .acc-car { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-time { margin: 10px 0 6px; font-family: var(--mono); font-size: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.acc-who { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.acc-who .cflag { width: 18px; height: 13px; flex: none; }
+.acc-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-stats { display: flex; flex-wrap: wrap; gap: 48px; padding: 18px 0 22px; border-top: 1px solid var(--border); }
+.acc-stat b { display: block; font-family: var(--mono); font-size: 26px; font-variant-numeric: tabular-nums; }
+.acc-stat span { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; color: var(--muted); }
+.acc-timing.is-empty .acc-rows, .acc-timing.is-empty .acc-stats { display: none; }
+
+/* ── Ce que fait l'app ──────────────────────────────────────────────────── */
+.acc-does { padding: 96px 0 0; }
+.acc-does-head { display: flex; align-items: end; justify-content: space-between; gap: 32px; margin-bottom: 36px; }
+.acc-does-head h2 { font-size: clamp(40px, 5vw, 68px); }
+.acc-does-head p { margin: 0; max-width: 30em; color: var(--acc-lead); font-size: 17px; }
+.acc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.acc-tile { position: relative; padding: 22px 22px 24px; background: var(--surface); }
+.acc-tile::before { content: ""; position: absolute; left: 22px; top: 0; width: 36px; height: 4px; background: var(--c, var(--acc-red)); transform: skewX(-30deg); }
+.acc-tile h3 { margin: 6px 0 8px; font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 22px; letter-spacing: 0.01em; line-height: 1.1; }
+.acc-tile p { margin: 0; font-size: 14.5px; color: var(--acc-lead); }
+.acc-when { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: var(--muted); }
+
+/* ── Trois écrans forts ─────────────────────────────────────────────────── */
+.acc-feat { padding: 112px 0 0; }
+.acc-feat-row { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 64px; align-items: center; margin-bottom: 112px; }
+.acc-feat-row.flip { grid-template-columns: 1.15fr 0.85fr; }
+.acc-feat-row.flip .acc-txt { order: 2; }
+.acc-num { font-family: var(--cond); font-style: italic; font-weight: 700; font-size: 18px; color: var(--acc-red); letter-spacing: 0.08em; text-transform: uppercase; }
+.acc-feat-row h3 { margin: 10px 0 18px; font-size: clamp(40px, 5vw, 68px); }
+.acc-feat-row p { margin: 0; font-size: 18px; color: var(--acc-lead); max-width: 26em; }
+.acc-shot { position: relative; margin: 0; }
+.acc-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; }
+.acc-shot::after { content: ""; position: absolute; right: -14px; bottom: -14px; width: 40%; height: 6px; background: var(--c, var(--acc-red)); transform: skewX(-30deg); }
+
+/* Galerie : titre au style de la page, le reste vient de vitrine.css. */
+.acc-gal-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.acc-gal-head h2 { font-size: clamp(36px, 4.5vw, 56px); }
+.acc-video { max-width: 960px; margin: 0 auto 40px; }
+
+/* ── Bande finale (installation) ────────────────────────────────────────── */
+.acc-final { position: relative; padding: 112px 0 96px; background: var(--acc-red); color: #fff; overflow: hidden; clip-path: polygon(0 40px, 100% 0, 100% 100%, 0 100%); }
+.acc-final::after { content: "24"; position: absolute; right: -2%; bottom: -18%; font-family: var(--cond); font-weight: 700; font-style: italic; font-size: 420px; line-height: 1; color: rgba(0, 0, 0, 0.14); pointer-events: none; }
+.acc-final h2 { position: relative; z-index: 1; font-size: clamp(46px, 7vw, 96px); max-width: 12em; }
+.acc-steps { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 26px 0 0; padding: 0; list-style: none; counter-reset: s; font-size: 17px; }
+.acc-steps li { counter-increment: s; }
+.acc-steps li::before { content: counter(s) " /"; margin-right: 8px; font-family: var(--cond); font-weight: 700; font-style: italic; opacity: .75; }
+.acc-final .acc-cta { position: relative; z-index: 1; margin-top: 30px; }
+.acc-final .acc-btn { background: #fff; color: var(--acc-red); }
+.acc-final .acc-btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.acc-final .acc-btn:focus-visible { outline-color: #fff; }
+.acc-final .acc-req { position: relative; z-index: 1; margin: 22px 0 0; font-size: 14px; opacity: .9; }
+
+/* ── FAQ courte ─────────────────────────────────────────────────────────── */
+.acc-faq { padding: 96px 0; display: grid; grid-template-columns: 1fr 2fr; gap: 64px; }
+.acc-faq h2 { font-size: 44px; }
+.acc-faq details { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 18px 0; background: none; }
+.acc-faq details:last-child { border-bottom: 1px solid var(--border); }
+.acc-faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; padding: 0; font-weight: 600; font-size: 17px; }
+.acc-faq summary::-webkit-details-marker { display: none; }
+.acc-faq summary::after { content: "+"; font-family: var(--mono); color: var(--acc-red); }
+.acc-faq details[open] summary::after { content: "−"; }
+.acc-faq details p { margin: 10px 0 0; padding: 0; color: var(--acc-lead); max-width: 44em; }
+
+/* ── Téléphone ──────────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .acc-wrap { width: calc(100% - 32px); }
+  .acc-hero { padding-top: 28px; }
+  .acc-hero-grid, .acc-feat-row, .acc-feat-row.flip, .acc-faq { grid-template-columns: 1fr; gap: 32px; }
+  .acc-feat-row.flip .acc-txt { order: 0; }
+  .acc-screen { transform: none; }
+  .acc-lead { font-size: 17px; margin: 18px 0 24px; }
+  .acc-rows { grid-template-columns: 1fr 1fr; }
+  .acc-row:nth-child(2) { border-right: 0; }
+  .acc-row:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+  .acc-time { font-size: 26px; }
+  .acc-stats { gap: 24px; }
+  .acc-does { padding-top: 72px; }
+  .acc-does-head { display: block; }
+  .acc-does-head p { margin-top: 14px; }
+  .acc-tiles { grid-template-columns: 1fr 1fr; }
+  .acc-tile { padding: 18px 16px 20px; }
+  .acc-tile::before { left: 16px; }
+  .acc-feat { padding-top: 72px; }
+  .acc-feat-row { margin-bottom: 72px; }
+  .acc-final::after { font-size: 220px; }
+  .acc-faq { padding: 72px 0; }
+}
+@media (max-width: 420px) {
+  .acc-tiles { grid-template-columns: 1fr; }
+  .acc-cta .acc-btn { flex: 1 1 100%; justify-content: center; }
+}
+
+/* ── Galerie : sept écrans, en grand, titre seul (4 puis 3, centrés) ─────── */
+.acc .acc-gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 24px; }
+.acc .acc-gallery .shot { flex: 0 1 calc((100% - 3 * 24px) / 4); background: none; border: 0; box-shadow: none; border-radius: 0; }
+.acc .acc-gallery .shot[hidden] { display: none; }
+.acc .acc-gallery .shot-open { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.acc .acc-gallery figcaption { padding: 10px 0 0; }
+.acc .acc-gallery figcaption strong {
+  font-family: var(--cond); font-weight: 700; font-style: italic; text-transform: uppercase;
+  letter-spacing: 0.04em; font-size: 17px;
+}
+@media (max-width: 1100px) { .acc .acc-gallery .shot { flex-basis: calc((100% - 2 * 24px) / 3); } }
+@media (max-width: 860px) { .acc .acc-gallery { gap: 20px 14px; } .acc .acc-gallery .shot { flex-basis: calc((100% - 14px) / 2); } }
+@media (max-width: 520px) { .acc .acc-gallery .shot { flex-basis: 100%; } }
+
+/* Grandes images : un clic les ouvre dans la visionneuse. */
+.acc-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; }
+.acc-zoom:focus-visible { outline: 3px solid var(--acc-red); outline-offset: 4px; }

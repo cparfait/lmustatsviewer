@@ -72,7 +72,7 @@ const SLIDES: Slide[] = [
   { key: "telemetry", icon: <Activity className="h-5 w-5" />, points: 3, route: "/telemetry", target: "nav-telemetry" },
   { key: "config", icon: <Settings className="h-5 w-5" />, points: 3, route: "/config", target: "nav-config" },
   { key: "spotter", icon: <Mic className="h-5 w-5" />, points: 3, route: "/config?cat=voice", target: "nav-config" },
-  { key: "coach", icon: <Brain className="h-5 w-5" />, points: 3, route: "/config?cat=coach", target: "nav-config" },
+  { key: "coach", icon: <Brain className="h-5 w-5" />, points: 3, route: "/config?cat=ai", target: "nav-config" },
   { key: "play", icon: <Rocket className="h-5 w-5" />, points: 1, target: "play" },
   { key: "finish", icon: <Flag className="h-5 w-5" />, points: 3, route: "/", target: "help" },
 ];

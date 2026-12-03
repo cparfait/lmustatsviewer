@@ -84,6 +84,74 @@ const OPENAI_VOICES = [
 const GOOGLE_LOCALE: Record<string, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES", de: "de-DE", it: "it-IT" };
 
 export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
+  // Cartesia en tête (mainteneur, 2026-11-23) : c'est la voix du paquet livré avec l'app.
+  {
+    id: "cartesia",
+    name: "Cartesia",
+    keyUrl: "https://play.cartesia.ai/keys",
+    // Doc API relue le 2026-10-15 : `sonic-3.6` = modèle recommandé (suit la dernière
+    // version stable), 44 langues dont FR/DE/ES/IT ; seule version d'API acceptée :
+    // 2026-08-14 ; vitesse dans `generation_config` (0,6-1,5, Sonic 3 et plus).
+    defaultModel: "sonic-3.6",
+    // Voix choisies par le mainteneur (2026-10-15), une par langue de l'app. `defaultVoice`
+    // (voix FR) ne sert que de filet pour une langue absente de la table.
+    defaultVoice: "8f1e9d27-96ff-405e-9213-7432a784ac0b",
+    defaultVoiceByLang: {
+      fr: "8f1e9d27-96ff-405e-9213-7432a784ac0b",
+      en: "5ee9feff-1265-424a-9d7f-8e4d431a12c7",
+      es: "21c2f7ab-dacb-4847-a593-3cd20668c4b3",
+      it: "c8403b5c-6465-4396-9065-a440d376528a",
+      de: "b7187e84-fe22-4344-ba4a-bc013fcb533e",
+    },
+    voiceExamples: "",
+    listVoices: {
+      page: ({ key, lang, cursor }) => ({
+        url:
+          `https://api.cartesia.ai/voices?limit=100&language=${encodeURIComponent(lang)}` +
+          (cursor ? `&starting_after=${encodeURIComponent(cursor)}` : ""),
+        headers: [
+          ["Authorization", `Bearer ${key}`],
+          ["Cartesia-Version", "2026-08-14"],
+        ],
+      }),
+      // Le filtre `language` de l'API laisse passer des voix d'autres langues
+      // (multilingues) : la locale de la voix (`accents[].locale`, à défaut
+      // `language`) décide de ce qui est proposé.
+      parse: (raw, lang) => {
+        const r = (raw ?? {}) as Record<string, unknown>;
+        const voices = arr(r.data).map((v) => {
+          const accents = arr(v.accents);
+          const own = accents.find((a) => str(a.locale).slice(0, 2) === lang) ?? accents[0];
+          const locale = str(own?.locale) || str(v.language);
+          const tag = str(v.tagline);
+          const extra = [locale, str(v.gender)].filter(Boolean).join(", ");
+          return {
+            id: str(v.id),
+            label: `${str(v.name)}${tag ? ` — ${tag}` : ""}${extra ? ` (${extra})` : ""}`,
+            match: locale.slice(0, 2).toLowerCase() === lang,
+            locale: locale || undefined,
+          };
+        });
+        return { voices: voices.filter((v) => v.id), next: r.has_more ? str(r.next_page) || undefined : undefined };
+      },
+    },
+    build: ({ text, lang, model, voice, rate, key }) => ({
+      url: "https://api.cartesia.ai/tts/bytes",
+      headers: [
+        ["Authorization", `Bearer ${key}`],
+        ["Cartesia-Version", "2026-08-14"],
+        ["Content-Type", "application/json"],
+      ],
+      body: {
+        model_id: model,
+        transcript: text,
+        voice: { id: voice },
+        output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 },
+        language: lang,
+        generation_config: { speed: clamp(rate, 0.6, 1.5) },
+      },
+    }),
+  },
   {
     id: "openai",
     name: "OpenAI",
@@ -154,73 +222,6 @@ export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
         model_id: model,
         language_code: lang,
         voice_settings: { speed: clamp(rate, 0.7, 1.2) },
-      },
-    }),
-  },
-  {
-    id: "cartesia",
-    name: "Cartesia",
-    keyUrl: "https://play.cartesia.ai/keys",
-    // Doc API relue le 2026-10-15 : `sonic-3.6` = modèle recommandé (suit la dernière
-    // version stable), 44 langues dont FR/DE/ES/IT ; seule version d'API acceptée :
-    // 2026-08-14 ; vitesse dans `generation_config` (0,6-1,5, Sonic 3 et plus).
-    defaultModel: "sonic-3.6",
-    // Voix choisies par le mainteneur (2026-10-15), une par langue de l'app. `defaultVoice`
-    // (voix FR) ne sert que de filet pour une langue absente de la table.
-    defaultVoice: "8f1e9d27-96ff-405e-9213-7432a784ac0b",
-    defaultVoiceByLang: {
-      fr: "8f1e9d27-96ff-405e-9213-7432a784ac0b",
-      en: "5ee9feff-1265-424a-9d7f-8e4d431a12c7",
-      es: "21c2f7ab-dacb-4847-a593-3cd20668c4b3",
-      it: "c8403b5c-6465-4396-9065-a440d376528a",
-      de: "b7187e84-fe22-4344-ba4a-bc013fcb533e",
-    },
-    voiceExamples: "",
-    listVoices: {
-      page: ({ key, lang, cursor }) => ({
-        url:
-          `https://api.cartesia.ai/voices?limit=100&language=${encodeURIComponent(lang)}` +
-          (cursor ? `&starting_after=${encodeURIComponent(cursor)}` : ""),
-        headers: [
-          ["Authorization", `Bearer ${key}`],
-          ["Cartesia-Version", "2026-08-14"],
-        ],
-      }),
-      // Le filtre `language` de l'API laisse passer des voix d'autres langues
-      // (multilingues) : la locale de la voix (`accents[].locale`, à défaut
-      // `language`) décide de ce qui est proposé.
-      parse: (raw, lang) => {
-        const r = (raw ?? {}) as Record<string, unknown>;
-        const voices = arr(r.data).map((v) => {
-          const accents = arr(v.accents);
-          const own = accents.find((a) => str(a.locale).slice(0, 2) === lang) ?? accents[0];
-          const locale = str(own?.locale) || str(v.language);
-          const tag = str(v.tagline);
-          const extra = [locale, str(v.gender)].filter(Boolean).join(", ");
-          return {
-            id: str(v.id),
-            label: `${str(v.name)}${tag ? ` — ${tag}` : ""}${extra ? ` (${extra})` : ""}`,
-            match: locale.slice(0, 2).toLowerCase() === lang,
-            locale: locale || undefined,
-          };
-        });
-        return { voices: voices.filter((v) => v.id), next: r.has_more ? str(r.next_page) || undefined : undefined };
-      },
-    },
-    build: ({ text, lang, model, voice, rate, key }) => ({
-      url: "https://api.cartesia.ai/tts/bytes",
-      headers: [
-        ["Authorization", `Bearer ${key}`],
-        ["Cartesia-Version", "2026-08-14"],
-        ["Content-Type", "application/json"],
-      ],
-      body: {
-        model_id: model,
-        transcript: text,
-        voice: { id: voice },
-        output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 },
-        language: lang,
-        generation_config: { speed: clamp(rate, 0.6, 1.5) },
       },
     }),
   },

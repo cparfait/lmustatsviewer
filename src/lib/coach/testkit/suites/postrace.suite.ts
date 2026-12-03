@@ -243,6 +243,11 @@ export function run(): void {
     // Mêmes repères dans chaque langue : sections, noms des réglages, renvoi aux données manquantes.
     ok(p.split("\n# ").length - 1 === 5, `${lang} : 5 sections (règles, méthode, données LMU, formats, vérification)`);
     for (const k of ["TC Cut", "TC Slip", "## Not available", "m:ss.mmm", "S1/S2/S3", "(+0.412 s)"]) ok(p.includes(k), `${lang} : « ${k} »`);
+    // Renvois aux sections du contexte ajoutées depuis (noms anglais, identiques dans chaque langue).
+    for (const k of ["Facts computed by the app", "Computed tyre/brake insights", "Corners of this track", "Fixed setup", "Ideal braking reference", "estimate", "partial"])
+      ok(p.includes(k), `${lang} : renvoie à « ${k} »`);
+    // L'exemple d'action ne nomme plus de virage inventé (« virage 1 ») : seuls les noms de la liste sont permis.
+    ok(!/(virage|turn|curva|Kurve) 1\b/.test(p), `${lang} : pas de virage inventé dans les exemples`);
     // Petit modèle local : le prompt doit laisser la place aux données.
     ok(p.length < 6500, `${lang} : prompt compact (${p.length} caractères)`);
   }

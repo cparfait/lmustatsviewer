@@ -15,6 +15,7 @@
  * ce module ne construit la charge que pour un tour retenu.
  */
 
+import type { ConditionsSnapshot } from "./conditionsDiff";
 import type { CoachRefSavePayload, CoachCornerRow, LiveData } from "@/lib/api";
 import { CHANNELS, assignUid, detectAllCorners, refToLapBuffer, type KnownApex, type LapBuffer, type DetectedCorner } from "./windows";
 import type { CoachRef } from "@/lib/api";
@@ -42,6 +43,11 @@ export interface CaptureMeta {
   tcMap: number;
   absMap: number;
   lapsSincePit: number;
+  /** Gomme restante moyenne des 4 pneus (%, 0 = inconnu). */
+  tyreLeft: number;
+  /** Vent (km/h) et cap (degrés). */
+  windSpeed: number;
+  windDir: number;
 }
 
 /** Champ du tampon correspondant à un canal de la grille (ordre §3.1). */
@@ -174,6 +180,9 @@ export function buildRefPayload(
     tcMap: meta.tcMap,
     absMap: meta.absMap,
     lapsSincePit: meta.lapsSincePit,
+    tyreLeft: meta.tyreLeft,
+    windSpeed: meta.windSpeed,
+    windDir: meta.windDir,
   });
 
   return {
@@ -212,5 +221,29 @@ export function captureMetaFromLive(data: LiveData, frame: CoachFrame): CaptureM
     tcMap: ext?.tc ?? 0,
     absMap: ext?.abs ?? 0,
     lapsSincePit: me?.num_pitstops ?? 0,
+    tyreLeft: tyreLeftAvg(tel?.wheels),
+    windSpeed: w?.wind_speed ?? 0,
+    windDir: w?.wind_dir_deg ?? 0,
+  };
+}
+
+/** Gomme restante moyenne (%), 0 si inconnue. */
+function tyreLeftAvg(wheels: { wear: number }[] | undefined): number {
+  const v = (wheels ?? []).map((w) => w.wear).filter((x) => Number.isFinite(x) && x > 0);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+}
+
+/** Conditions du moment au format de `conditionsDiff.ts`. */
+export function conditionsFromCapture(m: CaptureMeta): ConditionsSnapshot {
+  return {
+    trackTemp: m.trackTemp,
+    airTemp: m.airTemp,
+    wetness: m.wetness,
+    fuel: m.fuelAtStart,
+    compoundF: m.compoundF,
+    compoundR: m.compoundR,
+    tyreLeft: m.tyreLeft,
+    windSpeed: m.windSpeed,
+    windDir: m.windDir,
   };
 }

@@ -729,7 +729,8 @@ export interface LiveStanding {
   /** Identifiant stable de la voiture (`mID`). */
   id?: number;
   /** Derniers temps des mini-secteurs (s, 0 = inconnu). */
-  mini?: number[];
+  mini?: number[];  /** SteamID du pilote au volant (texte ; "" si inconnu) — change lors d'un relais. */
+  steam_id?: string;
 }
 
 /** Sauvegarde de course LMU lue sur le disque (`commands/race_save.rs`). */
@@ -754,6 +755,8 @@ export interface LiveSession {
   track_length: number;
   /** Phase de jeu rF2 (3 = tour de formation, 5 = vert, 6 = FCY…). */
   game_phase: number;
+  /** Mode de jeu rF2 (0 = hors ligne, 1 = serveur, 2 = client, 3 = serveur et client). */
+  game_mode?: number;
 }
 
 export interface LiveWeather {
@@ -1020,6 +1023,18 @@ export interface LmuRestLive {
   /** État et conso des voitures selon le jeu (`watch/standings`, `strategy/usage`). */
   rivals?: RestField<RestRival[]>;
   garage_state: RestFreshness;
+  /** Pénalités en attente par voiture (flux « interface » du jeu, réglage
+   *  désactivé par défaut) ; absent / null si coupé ou muet. */
+  ui_penalties?: RestSlotPenalties[] | null;
+}
+
+/** Pénalités en attente d'une voiture selon l'interface du jeu (`slot_id` = `mID`). */
+export interface RestSlotPenalties {
+  slot_id: number;
+  drive_through: number;
+  stop_go: number;
+  /** Pénalité en temps (valeur brute du jeu). */
+  time: number;
 }
 
 /** État d'une voiture selon le jeu. Une valeur inconnue reste `null`, jamais 0. */
@@ -1960,7 +1975,8 @@ export const overlay = {
 
 /** Voix Piper / modèle Vosk téléchargeable (`assets::AssetInfo`). */
 /** `tts` voix Piper, `stt` modèle Vosk d'une langue, `asr` dictée Parakeet (toutes langues). */
-export type AssetKind = "tts" | "stt" | "asr";
+/** `voicepack` : paquet de voix préparée d'une langue (PLAN-VOIX-PREPAREE.md). */
+export type AssetKind = "tts" | "stt" | "asr" | "voicepack";
 
 export interface AssetInfo {
   kind: AssetKind;
@@ -1974,6 +1990,8 @@ export interface AssetInfo {
   is_default: boolean;
   /** Téléchargé dans le dossier de l'app : supprimable (faux pour une voix fournie avec l'app). */
   deletable: boolean;
+  /** Paquet de voix installé en retard : version à télécharger (0 = à jour). */
+  update_to?: number;
 }
 
 /** Progression d'un téléchargement (`assets::AssetProgress`). */

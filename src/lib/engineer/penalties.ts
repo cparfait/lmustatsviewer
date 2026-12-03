@@ -6,7 +6,11 @@
  *    pénalité reçue, une de moins = une pénalité **purgée** ;
  *  - le centre de messages du jeu (`gameMessages.ts`) : type et cause exacts ;
  *  - le compteur de limites de piste de la mémoire native LMU (`track_limits`,
- *    `track_limits_per_penalty`).
+ *    `track_limits_per_penalty`) ;
+ *  - (réglage, désactivé par défaut) les pénalités en attente lues sur le flux
+ *    « interface » du jeu (`ui_penalties`) : quand le centre de messages se tait,
+ *    la catégorie qui vient d'augmenter donne le type à la place de l'annonce
+ *    générique.
  *
  * Le message du jeu et la hausse du compteur n'arrivent pas toujours dans la même
  * trame : la hausse attend `TYPE_WAIT_S` un message typé avant de se rabattre sur
@@ -20,6 +24,33 @@ export const TYPE_WAIT_S = 1.5;
 /** Un message typé arrivé jusqu'à ce délai avant la hausse s'y rattache (s). */
 const TYPE_BEFORE_S = 3;
 
+/** Pénalités en attente du joueur selon le flux « interface » du jeu. */
+export interface UiPenaltyCounts {
+  drive_through: number;
+  stop_go: number;
+  time: number;
+}
+
+/** Catégorie qui vient d'augmenter entre deux lectures du flux (sinon `null`). */
+export function uiPenaltyRise(prev: UiPenaltyCounts | null, cur: UiPenaltyCounts | null): PenaltyType | null {
+  if (!cur) return null;
+  const p = prev ?? { drive_through: 0, stop_go: 0, time: 0 };
+  if (cur.stop_go > p.stop_go) return "stopGo";
+  if (cur.drive_through > p.drive_through) return "driveThrough";
+  if (cur.time > p.time) return "time";
+  return null;
+}
+
+/**
+ * Limites de piste projetées : au rythme des coupures depuis le départ, le compteur
+ * atteindra-t-il le seuil de pénalité avant l'arrivée ? Faux sans assez de recul
+ * (moins de 3 tours ou moins de 2 coupures) ou si les tours restants sont inconnus.
+ */
+export function limitsOnPace(count: number, max: number, lapsDone: number, lapsLeft: number | null): boolean {
+  if (lapsLeft == null || lapsLeft <= 0 || lapsDone < 3 || count < 2 || !(max > 0) || count >= max) return false;
+  return count + (count / lapsDone) * lapsLeft >= max;
+}
+
 export type PenaltyEvent =
   | { kind: "penalty"; type: PenaltyType | null; cause: PenaltyCause | null }
   | { kind: "served" }
@@ -32,8 +63,13 @@ export class PenaltyTracker {
   /** Dernier message de pénalité reçu (pour rattacher une hausse qui suit). */
   private typed: { type: PenaltyType; cause: PenaltyCause; at: number; used: boolean } | null = null;
   private limits = -1;
+  /** Dernière lecture du flux « interface » et dernière hausse vue (type, date). */
+  private ui: UiPenaltyCounts | null = null;
+  private uiTyped: { type: PenaltyType; at: number } | null = null;
 
   reset() {
+    this.ui = null;
+    this.uiTyped = null;
     this.count = -1;
     this.pendingSince = null;
     this.typed = null;
@@ -50,8 +86,17 @@ export class PenaltyTracker {
     return this.typed ? { type: this.typed.type, cause: this.typed.cause } : null;
   }
 
-  update(nowS: number, numPenalties: number, msg: GameMsg | null): PenaltyEvent[] {
+  /**
+   * `ui` : pénalités en attente du joueur selon le flux « interface » (`null` si
+   * le réglage est coupé ou le flux muet — comportement d'avant à l'identique).
+   */
+  update(nowS: number, numPenalties: number, msg: GameMsg | null, ui: UiPenaltyCounts | null = null): PenaltyEvent[] {
     const out: PenaltyEvent[] = [];
+    if (ui) {
+      const rise = uiPenaltyRise(this.ui, ui);
+      if (rise && this.ui) this.uiTyped = { type: rise, at: nowS };
+      this.ui = { ...ui };
+    }
     if (msg?.kind === "penalty") {
       this.typed = { type: msg.type, cause: msg.cause, at: nowS, used: false };
       // Hausse déjà vue et en attente : elle devient typée tout de suite.
@@ -79,7 +124,14 @@ export class PenaltyTracker {
     }
     if (this.pendingSince != null && nowS - this.pendingSince >= TYPE_WAIT_S) {
       this.pendingSince = null;
-      out.push({ kind: "penalty", type: null, cause: null });
+      // Pas de message du jeu : le flux « interface » donne au moins le type.
+      const u = this.uiTyped;
+      if (u && nowS - u.at <= TYPE_WAIT_S + TYPE_BEFORE_S) {
+        this.uiTyped = null;
+        out.push({ kind: "penalty", type: u.type, cause: null });
+      } else {
+        out.push({ kind: "penalty", type: null, cause: null });
+      }
     }
     return out;
   }

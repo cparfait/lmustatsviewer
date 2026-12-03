@@ -244,8 +244,8 @@ export const VIDEO_GUIDES: VideoGuide[] = [
     "trackId": "le-mans",
     "classId": "gt3",
     "layout": null,
-    "title": "Le Mans Lap Guide",
-    "url": "https://youtu.be/HVb9K1uodtA"
+    "title": "UPDATED Le Mans Lap Guide",
+    "url": "https://youtu.be/UMQXf24G33I"
   },
   {
     "trackId": "cota",
@@ -542,6 +542,24 @@ export const VIDEO_GUIDES: VideoGuide[] = [
     "layout": null,
     "title": "Le Mans Ultimate Spa LMP3 Fixed Guide | HYMO Academy",
     "url": "https://youtu.be/nywmu4mDcYs",
+    "channel": "HYMO Academy"
+  },
+  // Ajouts du 2026-12-03 (revue des sources). Paul Ricard Hypercar « WEC-X »
+  // (goSvYCYMZgg) NON repris : titre sans variante, tracé non confirmé.
+  {
+    "trackId": "fuji",
+    "classId": "hypercar",
+    "layout": null,
+    "title": "Le Mans Ultimate Fuji Hypercar GMR Esports Series Guide | HYMO Academy",
+    "url": "https://youtu.be/a76E4Klf-f0",
+    "channel": "HYMO Academy"
+  },
+  {
+    "trackId": "bahrain",
+    "classId": "lmp3",
+    "layout": "Short",
+    "title": "Le Mans Ultimate Bahrain-Paddock LMP3 Fixed Guide | HYMO Academy",
+    "url": "https://youtu.be/C3jJKyT0KGU",
     "channel": "HYMO Academy"
   }
 ];

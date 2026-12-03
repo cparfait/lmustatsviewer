@@ -657,7 +657,7 @@ const fr = {
     intro: "Publie ce setup pour les autres pilotes de LMU Stats Viewer, ou récupère les leurs pour cette voiture. Rien n'est envoyé sans ton clic sur « Publier ».",
     noKey: "Voiture non reconnue dans ce fichier (ligne //VEH= absente) : ni publication ni recherche possibles pour ce setup.",
     publishTitle: "Publier ce setup",
-    needCommunity: "Active d'abord le partage communautaire (Configuration › Communauté, connexion Steam) : il identifie l'auteur des setups publiés.",
+    needCommunity: "Active d'abord le partage communautaire (Config › Partager, connexion Steam) : il identifie l'auteur des setups publiés.",
     name: "Nom affiché",
     notes: "Notes pour les autres pilotes",
     notesHint: "Les notes personnelles du setup ne sont pas envoyées : seulement celles-ci.",
@@ -699,7 +699,7 @@ const fr = {
   },
   settings: {
     title: "Atelier",
-    desc: "Outils de setup et d'analyse en essai. Tous désactivés par défaut : chaque option s'active ici.",
+    desc: "Options de la page Setups et du setup en piste. Chacune s'active ou se coupe ici.",
     groupSetup: "Fiche du setup",
     auditTitle: "Audit IA du setup",
     auditDesc:
@@ -1411,7 +1411,7 @@ const en: LabStrings = {
     intro: "Publish this setup for other LMU Stats Viewer drivers, or get theirs for this car. Nothing is sent until you click “Publish”.",
     noKey: "Car not recognised in this file (no //VEH= line): this setup can be neither published nor matched.",
     publishTitle: "Publish this setup",
-    needCommunity: "First turn on community sharing (Settings › Community, Steam sign-in): it identifies the author of published setups.",
+    needCommunity: "First turn on community sharing (Config › Share, Steam sign-in): it identifies the author of published setups.",
     name: "Displayed name",
     notes: "Notes for other drivers",
     notesHint: "The setup's personal notes are not sent: only these.",
@@ -1453,7 +1453,7 @@ const en: LabStrings = {
   },
   settings: {
     title: "Workshop",
-    desc: "Setup and analysis tools in testing. All disabled by default: each option is turned on here.",
+    desc: "Options for the Setups page and the setup on track. Turn each one on or off here.",
     groupSetup: "Setup sheet",
     auditTitle: "AI setup audit",
     auditDesc:
@@ -2161,7 +2161,7 @@ const es: LabStrings = {
     intro: "Publica este setup para los demás pilotos de LMU Stats Viewer, o descarga los suyos para este coche. No se envía nada hasta que pulses «Publicar».",
     noKey: "Coche no reconocido en este archivo (sin línea //VEH=): este setup no se puede publicar ni buscar.",
     publishTitle: "Publicar este setup",
-    needCommunity: "Activa primero el uso compartido de la comunidad (Configuración › Comunidad, conexión con Steam): identifica al autor de los setups publicados.",
+    needCommunity: "Activa primero el uso compartido de la comunidad (Config › Compartir, conexión con Steam): identifica al autor de los setups publicados.",
     name: "Nombre mostrado",
     notes: "Notas para los demás pilotos",
     notesHint: "Las notas personales del setup no se envían: solo estas.",
@@ -2203,7 +2203,7 @@ const es: LabStrings = {
   },
   settings: {
     title: "Taller",
-    desc: "Herramientas de setup y de análisis en pruebas. Todas desactivadas por defecto: cada opción se activa aquí.",
+    desc: "Opciones de la página Setups y del setup en pista. Cada una se activa o se desactiva aquí.",
     groupSetup: "Ficha del setup",
     auditTitle: "Auditoría IA del setup",
     auditDesc:
@@ -2912,7 +2912,7 @@ const de: LabStrings = {
     intro: "Veröffentliche dieses Setup für andere LMU-Stats-Viewer-Fahrer oder hol dir ihre für dieses Auto. Es wird nichts gesendet, bevor du auf „Veröffentlichen“ klickst.",
     noKey: "Auto in dieser Datei nicht erkannt (keine //VEH=-Zeile): Dieses Setup kann weder veröffentlicht noch zugeordnet werden.",
     publishTitle: "Dieses Setup veröffentlichen",
-    needCommunity: "Aktiviere zuerst das Community-Teilen (Einstellungen › Community, Steam-Anmeldung): Es weist den Autor veröffentlichter Setups aus.",
+    needCommunity: "Aktiviere zuerst das Community-Teilen (Einstellungen › Teilen, Steam-Anmeldung): Es weist den Autor veröffentlichter Setups aus.",
     name: "Angezeigter Name",
     notes: "Notizen für andere Fahrer",
     notesHint: "Die persönlichen Notizen des Setups werden nicht gesendet, nur diese.",
@@ -2954,7 +2954,7 @@ const de: LabStrings = {
   },
   settings: {
     title: "Werkstatt",
-    desc: "Setup- und Analysewerkzeuge im Test. Alle standardmäßig aus: Jede Option wird hier eingeschaltet.",
+    desc: "Optionen der Setups-Seite und des Setups auf der Strecke. Jede wird hier ein- oder ausgeschaltet.",
     groupSetup: "Setup-Blatt",
     auditTitle: "KI-Audit des Setups",
     auditDesc:
@@ -3663,7 +3663,7 @@ const it: LabStrings = {
     intro: "Pubblica questo setup per gli altri piloti di LMU Stats Viewer, o scarica i loro per questa auto. Non viene inviato nulla finché non clicchi «Pubblica».",
     noKey: "Auto non riconosciuta in questo file (manca la riga //VEH=): questo setup non può essere pubblicato né abbinato.",
     publishTitle: "Pubblica questo setup",
-    needCommunity: "Attiva prima la condivisione con la community (Configurazione › Community, accesso con Steam): identifica l'autore dei setup pubblicati.",
+    needCommunity: "Attiva prima la condivisione con la community (Config › Condividi, accesso con Steam): identifica l'autore dei setup pubblicati.",
     name: "Nome visualizzato",
     notes: "Note per gli altri piloti",
     notesHint: "Le note personali del setup non vengono inviate: solo queste.",
@@ -3705,7 +3705,7 @@ const it: LabStrings = {
   },
   settings: {
     title: "Officina",
-    desc: "Strumenti di setup e di analisi in prova. Tutti disattivati di default: ogni opzione si attiva qui.",
+    desc: "Opzioni della pagina Setups e del setup in pista. Ognuna si attiva o si disattiva qui.",
     groupSetup: "Scheda del setup",
     auditTitle: "Audit IA del setup",
     auditDesc:

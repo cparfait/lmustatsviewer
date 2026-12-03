@@ -31,6 +31,20 @@ export interface RegieDevice {
 
 export const REGIE_DEFAULT_PORT = 8790;
 
+/** Événement fenêtre : démarrage / arrêt lancé ailleurs (Vue d'ensemble), pour que la page
+ *  Régie tablette affiche l'état tout de suite au lieu d'attendre son relevé de 3 s. */
+export const REGIE_STATUS_EVENT = "lmu-regie-status";
+export type RegieStatusEvent = { pending: boolean; on: boolean; status?: RegieStatus };
+let lastPending: RegieStatusEvent | null = null;
+/** Démarrage / arrêt en cours lancé avant l'ouverture de la page (sinon null). */
+export function regiePending(): RegieStatusEvent | null {
+  return lastPending;
+}
+export function emitRegieStatus(detail: RegieStatusEvent): void {
+  lastPending = detail.pending ? detail : null;
+  window.dispatchEvent(new CustomEvent<RegieStatusEvent>(REGIE_STATUS_EVENT, { detail }));
+}
+
 /** Écrans de la tablette (mêmes clés que `regie.html` et `regie.rs`). */
 export const REGIE_SCREENS = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv"] as const;
 export type RegieScreen = (typeof REGIE_SCREENS)[number];
@@ -55,7 +69,7 @@ export function regiePort(v: string | null): number {
   return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : REGIE_DEFAULT_PORT;
 }
 
-/** Relance la régie au démarrage de l'app si l'utilisateur l'avait activée. */
+/** Lance la régie au démarrage de l'app : active par défaut, sauf si l'utilisateur l'a coupée. */
 export function useRegieAutostart(): void {
   // Orientation commune des cartes : suivie même régie arrêtée (gardée pour le démarrage).
   const northUp = useAppStore((s) => s.mapNorthUp);
@@ -67,7 +81,7 @@ export function useRegieAutostart(): void {
     if (!isTauri()) return;
     void (async () => {
       const [on, port] = await Promise.all([config.get("regie_enabled"), config.get("regie_port")]);
-      if (on === "1") await regie.start(regiePort(port)).catch(() => {});
+      if (on !== "0") await regie.start(regiePort(port)).catch(() => {});
     })();
   }, []);
 }

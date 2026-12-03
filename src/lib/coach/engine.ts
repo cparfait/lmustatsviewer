@@ -120,6 +120,24 @@ export interface LapEligibility {
   tiresOk: boolean;
   /** Écart mini à la voiture devant observé sur le tour (s). */
   minGapAhead: number;
+  /**
+   * Aucune coupure de piste comptée par le jeu pendant le tour. Un tour que le
+   * jeu chronomètre quand même est dit « suspect » : il n'entre dans `eligible`
+   * qu'avec le réglage « Écarter les tours suspects » (`strictLimits`).
+   */
+  limitsOk: boolean;
+  /** Coupures de piste comptées pendant le tour (hausses du compteur du jeu). */
+  limitsGained: number;
+}
+
+/** Hausses cumulées d'un compteur de coupures (une remise à zéro n'en est pas une). */
+export function limitsGainedOn(counts: readonly number[]): number {
+  let gained = 0;
+  for (let i = 1; i < counts.length; i++) {
+    const d = (counts[i] ?? 0) - (counts[i - 1] ?? 0);
+    if (d > 0) gained += d;
+  }
+  return gained;
 }
 
 /**
@@ -230,6 +248,8 @@ export interface CoachEngineState {
   lapMinGap: number;
   lapYellow: boolean;
   lapTiresOk: boolean;
+  /** Réglage : un tour avec coupures de piste n'est pas une référence (défaut : non). */
+  strictLimits: boolean;
 }
 
 function emptyBuffer(): LapBuffer {
@@ -264,6 +284,7 @@ export function createCoachState(): CoachEngineState {
     lapMinGap: Infinity,
     lapYellow: false,
     lapTiresOk: true,
+    strictLimits: false,
   };
 }
 
@@ -558,13 +579,17 @@ function finalizeLap(
     const gapOk = state.lapMinGap > GAP_MIN_S;
     const noYellow = !state.lapYellow;
     const tiresOk = state.lapTiresOk;
+    const limitsGained = limitsGainedOn(state.ctx.trackLimits);
+    const limitsOk = limitsGained === 0;
     const eligibility: LapEligibility = {
-      eligible: clean && gapOk && noYellow && tiresOk,
+      eligible: clean && gapOk && noYellow && tiresOk && (limitsOk || !state.strictLimits),
       clean,
       gapOk,
       noYellow,
       tiresOk,
       minGapAhead: state.lapMinGap === Infinity ? 999 : state.lapMinGap,
+      limitsOk,
+      limitsGained,
     };
     events.push({
       type: "lap-completed",

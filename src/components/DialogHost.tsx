@@ -65,7 +65,7 @@ export function DialogHost() {
   return (
     <>
       {/* ── Toasts ──────────────────────────────────────────────────────── */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-14 right-4 z-[60] flex w-full max-w-sm flex-col gap-2">
         {toasts.map((toast) => {
           const Icon =
             toast.variant === "success"

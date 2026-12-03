@@ -105,6 +105,12 @@ export interface AppOptions {
    * `maintenance.json`, le site affiche le bandeau « mise à jour en cours ».
    */
   stateDir?: string;
+  /**
+   * Paquets de voix préparée de l'app (`voice-pack-<langue>-v<N>.zip`, cf.
+   * PLAN-VOIX-PREPAREE.md), montés en lecture seule (`./packs` sur le VPS) et servis
+   * sous `/packs/`. Absent = route inactive.
+   */
+  packsDir?: string;
   /** Adresse publique du site (retour de Steam). Défaut : https://lmu.cparfait.ovh. */
   publicUrl?: string;
   /**
@@ -642,6 +648,19 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.route("/api/v1", v1);
+
+  // Paquets de voix préparée : noms versionnés, jamais modifiés une fois publiés
+  // (une nouvelle version = un nouveau nom) → cache long. L'app vérifie taille et SHA-256.
+  if (opts.packsDir) {
+    app.use(
+      "/packs/*",
+      async (c, next) => {
+        await next();
+        if (c.res.status === 200) c.header("Cache-Control", "public, max-age=604800, immutable");
+      },
+      serveStatic({ root: opts.packsDir, rewriteRequestPath: (p) => p.replace(/^\/packs/, "") }),
+    );
+  }
 
   // Site public (lot 3) : fichiers statiques servis par le même service.
   if (opts.siteDir) {

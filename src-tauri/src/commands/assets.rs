@@ -39,6 +39,17 @@ struct TtsVoice {
     sha256: &'static str,
 }
 
+/// Voix proposée par défaut au téléchargement pour une langue. En français : UPMC,
+/// dont le locuteur Pierre est la voix par défaut côté app (`stores/app.ts`, décision
+/// du mainteneur 2026-11-23) ; avant, Tom était proposé et Pierre n'était entendu
+/// que si UPMC avait été installé à part. Ailleurs : `<langue>.onnx`.
+fn default_voice_id(lang: &str) -> &str {
+    match lang {
+        "fr" => "fr_FR-upmc-medium",
+        other => other,
+    }
+}
+
 /// Même catalogue que l'ancien bundle (cf. `scripts/fetch-piper.ps1`) :
 /// `<langue>.onnx` = voix par défaut de la langue, le reste = alternatives.
 const TTS_VOICES: &[TtsVoice] = &[
@@ -58,6 +69,43 @@ const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "it_IT-serena-medium", lang: "it", label: "Serena", hf_path: "it/it_IT/serena/medium/it_IT-serena-medium", commit: HF_COMMIT_2026, size: 63_516_051, sha256: "fe4e26b2c1236e2a44d2e295cad564d94a0d8b0a9fca1ccdfd70dd4af3116eb5" },
     TtsVoice { id: "it_IT-riccardo-x_low", lang: "it", label: "Riccardo", hf_path: "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low", commit: HF_COMMIT, size: 28_130_791, sha256: "1368de15f123275a7ef951c9e5e30be0f58a032daa14a0da44037443c1d1d21b" },
 ];
+
+/// Paquets de voix préparée (PLAN-VOIX-PREPAREE.md, lot B) : une archive zip par
+/// langue (`<langue>/manifest.json` + `<empreinte>.audio`), produite par
+/// `scripts/voice-pack/build.mjs --zip`, déposée sur le serveur du site
+/// (`community/scripts/upload-packs.sh`, servie sous `/packs/`) et figée ici par
+/// taille + SHA-256. **Une ligne n'est ajoutée qu'une fois l'archive en ligne** : sinon
+/// le bouton de téléchargement mènerait à une erreur.
+const VOICE_PACK_BASE: &str = "https://lmu.cparfait.ovh/packs";
+
+struct VoicePackAsset {
+    lang: &'static str,
+    version: u32,
+    /// Nom de la voix affiché (« Cartesia — Jules »).
+    label: &'static str,
+    size: u64,
+    sha256: &'static str,
+}
+
+const VOICE_PACKS: &[VoicePackAsset] = &[
+    VoicePackAsset { lang: "fr", version: 4, label: "Cartesia", size: 27833887, sha256: "c388b2702330d2b363f44d28c7d1e4e6c6f410d19c07ef042698a3a00930dbcc" },
+    VoicePackAsset { lang: "en", version: 4, label: "Cartesia", size: 28504961, sha256: "641c01312cc4c1599aae03d781740ee486928122723a0ef9efaa8946cb231e5a" },
+    VoicePackAsset { lang: "es", version: 4, label: "Cartesia", size: 32389872, sha256: "04f9a376b72f2785d6905efd460fa6fb60fa567d6e5607465c5cda37f286b4e3" },
+    VoicePackAsset { lang: "de", version: 4, label: "Cartesia", size: 31963695, sha256: "2a5b9b0495cb1cbab2e0c2fdc02be2a88e1dbc79eb0d63a4861870bd811b4286" },
+    VoicePackAsset { lang: "it", version: 4, label: "Cartesia", size: 32818345, sha256: "0da5fc1e19752bbd8cd18d4d016620501364b9239461b517f17e2ff2beaa0dcb" },
+];
+
+/// Version à proposer quand le paquet installé (`have`) est plus ancien que le publié.
+fn pack_update(have: Option<u32>, published: u32) -> u32 {
+    match have {
+        Some(v) if v < published => published,
+        _ => 0,
+    }
+}
+
+fn voice_pack_url(p: &VoicePackAsset) -> String {
+    format!("{VOICE_PACK_BASE}/voice-pack-{l}-v{v}.zip", v = p.version, l = p.lang)
+}
 
 struct SttModel {
     lang: &'static str,
@@ -107,6 +155,9 @@ pub struct AssetInfo {
     /// Présent dans le dossier des téléchargements de l'app, donc supprimable (une voix
     /// lue ailleurs — ressources de l'app, dossier du projet en dev — ne l'est pas).
     pub deletable: bool,
+    /// Paquet de voix installé dans une version plus ancienne que celle publiée :
+    /// version à télécharger (0 = à jour, ou sans objet).
+    pub update_to: u32,
 }
 
 /// Progression poussée au frontend pendant `asset_download`.
@@ -181,8 +232,9 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
             label: v.label.into(),
             size_mb: (v.size / 1_048_576) as u32 + 1,
             installed: installed_voices.contains(v.id),
-            is_default: v.id == v.lang,
+            is_default: v.id == default_voice_id(v.lang),
             deletable: tts_dir.as_ref().is_some_and(|d| d.join(format!("{}.onnx", v.id)).is_file()),
+            update_to: 0,
         })
         .collect();
     out.extend(STT_MODELS.iter().map(|m| AssetInfo {
@@ -194,6 +246,24 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
         installed: stt_model_installed(&app, m.lang),
         is_default: true,
         deletable: stt_dir.as_ref().is_some_and(|d| d.join(m.lang).is_dir()),
+        update_to: 0,
+    }));
+    // Paquets de voix préparée publiés (lus par `voice_pack.rs`).
+    out.extend(VOICE_PACKS.iter().map(|p| {
+        let dir = super::voice_pack::pack_root(&app).map(|d| d.join(p.lang)).ok();
+        let installed = dir.as_ref().is_some_and(|d| d.join("manifest.json").is_file());
+        let have = dir.as_ref().filter(|_| installed).map(|d| super::voice_pack::installed_version(d));
+        AssetInfo {
+            kind: "voicepack".into(),
+            id: p.lang.into(),
+            lang: p.lang.into(),
+            label: p.label.into(),
+            size_mb: (p.size / 1_048_576) as u32 + 1,
+            installed,
+            is_default: true,
+            deletable: installed,
+            update_to: pack_update(have, p.version),
+        }
     }));
     // Dictée Parakeet : un seul modèle pour toutes les langues (`lang` vide).
     let parakeet = super::stt_parakeet::installed(&app);
@@ -206,6 +276,7 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
         installed: parakeet,
         is_default: true,
         deletable: super::stt_parakeet::model_path(&app).is_ok_and(|d| d.is_dir()),
+        update_to: 0,
     });
     out
 }
@@ -431,6 +502,37 @@ pub async fn asset_download(
             }
             let _ = app.emit("asset-progress", AssetProgress { downloaded: model.size, ..progress });
         }
+        "voicepack" => {
+            let pack = VOICE_PACKS
+                .iter()
+                .find(|p| p.lang == id)
+                .ok_or_else(|| AppError::NotFound(format!("paquet de voix inconnu: {id}")))?;
+            let root = super::voice_pack::pack_root(&app)?;
+            std::fs::create_dir_all(&root)?;
+            let progress = AssetProgress { kind, id: id.clone(), downloaded: 0, total: pack.size };
+            let zip_path = root.join(format!("voice-pack-{}.zip", pack.lang));
+            download_file(&app, &client, &voice_pack_url(pack), &zip_path, Some(pack.sha256), &progress).await?;
+            // Extrait à côté puis remplace : un paquet à moitié écrit n'est jamais lu.
+            let fresh = root.join(format!("{}.new", pack.lang));
+            if fresh.exists() {
+                std::fs::remove_dir_all(&fresh)?;
+            }
+            let extracted = extract_zip_strip_root(&zip_path, &fresh);
+            let _ = std::fs::remove_file(&zip_path);
+            extracted?;
+            if !fresh.join("manifest.json").is_file() {
+                let _ = std::fs::remove_dir_all(&fresh);
+                return Err(AppError::Internal("paquet de voix inattendu (manifest.json absent)".into()));
+            }
+            // Version publiée, pour proposer la suivante quand elle sortira.
+            std::fs::write(fresh.join(super::voice_pack::VERSION_FILE), pack.version.to_string())?;
+            let dest = root.join(pack.lang);
+            if dest.exists() {
+                remove_path(&dest)?;
+            }
+            std::fs::rename(&fresh, &dest)?;
+            let _ = app.emit("asset-progress", AssetProgress { downloaded: pack.size, ..progress });
+        }
         "asr" => {
             if id != PARAKEET_ID {
                 return Err(AppError::NotFound(format!("modèle de dictée inconnu: {id}")));
@@ -505,6 +607,16 @@ pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResul
             }
             Ok(())
         }
+        "voicepack" => {
+            let p = VOICE_PACKS
+                .iter()
+                .find(|p| p.lang == id)
+                .ok_or_else(|| AppError::Internal("unknown".into()))?;
+            if !remove_path(&super::voice_pack::pack_root(&app)?.join(p.lang))? {
+                return Err(AppError::Internal("not_downloaded".into()));
+            }
+            Ok(())
+        }
         "asr" if id == PARAKEET_ID => {
             // Le modèle chargé garde ses fichiers ouverts : on le libère d'abord.
             super::stt_parakeet::unload();
@@ -539,9 +651,30 @@ mod tests {
     }
 
     #[test]
+    fn pack_update_only_when_older() {
+        assert_eq!(pack_update(None, 2), 0, "pas installé : rien à mettre à jour");
+        assert_eq!(pack_update(Some(1), 2), 2);
+        assert_eq!(pack_update(Some(2), 2), 0);
+        assert_eq!(pack_update(Some(3), 2), 0, "paquet plus récent que l'app");
+    }
+
+    #[test]
+    fn voice_packs_are_pinned() {
+        for p in VOICE_PACKS {
+            assert!(["fr", "en", "es", "de", "it"].contains(&p.lang), "{}", p.lang);
+            assert_eq!(p.sha256.len(), 64, "{}", p.lang);
+            assert!(p.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", p.lang);
+            assert!(p.size > 0 && p.version > 0, "{}", p.lang);
+            assert!(voice_pack_url(p).ends_with(&format!("voice-pack-{}-v{}.zip", p.lang, p.version)));
+        }
+    }
+
+    #[test]
     fn catalog_has_one_default_per_language() {
         for lang in ["fr", "en", "es", "de", "it"] {
             assert_eq!(TTS_VOICES.iter().filter(|v| v.lang == lang && v.id == lang).count(), 1, "{lang}");
+            // La voix proposée par défaut existe dans le catalogue, dans la bonne langue.
+            assert!(TTS_VOICES.iter().any(|v| v.lang == lang && v.id == default_voice_id(lang)), "{lang}");
         }
         let ids: HashSet<_> = TTS_VOICES.iter().map(|v| v.id).collect();
         assert_eq!(ids.len(), TTS_VOICES.len(), "ids uniques");

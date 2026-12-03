@@ -19,7 +19,8 @@ import type { TFunction } from "i18next";
 import { useAppStore } from "@/stores/app";
 import { live, type LiveData } from "@/lib/api";
 import { effectivePitLoss } from "@/lib/lmuRest";
-import { announceAnswer, cancelSpeech, repeatLast } from "@/lib/voice";
+import { announceAnswer, announceLocal, cancelSpeech, repeatLast } from "@/lib/voice";
+import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
 import { askCoachVoice, classifyIntent, errorMessage, friendlyError } from "@/lib/ai/coach";
 import { sampleLiveData } from "@/components/overlay/sampleData";
@@ -43,7 +44,15 @@ import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { factsBlock } from "@/lib/ai/facts";
 import { radioCard } from "@/lib/ai/knowledge/engineering-cards";
-import { PIT_CMDS, runPitCommand, type PitCmd } from "@/lib/engineer/pitVoice";
+import {
+  PIT_CMDS,
+  applyPitChanges,
+  changesLabel,
+  preparePitCommand,
+  runPitCommand,
+  type PitCmd,
+} from "@/lib/engineer/pitVoice";
+import { parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
@@ -55,10 +64,33 @@ import { CLARIFY_MAX, THREAD_MS, clarifyStreak, isClarification, mayClarify, stt
 import { deliverRadio } from "@/lib/engineer/radioSplit";
 import { FLAG_RADIO_SPLIT, readConfigFlag } from "@/lib/configFlag";
 
+/** Horloge des ordres relus (s) : la même base que les questions de l'ingénieur. */
+const orderClockS = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+
 // Phrases radio d'échec (« pas compris », coach indisponible) : variantes
 // « A | B | C » en rotation ; rappels de cause déjà dits (cf. `radioErrorKey`).
 const radioPicker = new VariantPicker();
 const hintedErrors = new Set<AiErrorKind>();
+
+/** Consigne du coach IA pour l'easter egg (le pilote vient de jurer à la radio). */
+function insultAiBrief(name: string): string {
+  return [
+    `EASTER EGG — the driver (${name}) just swore at you on the radio instead of asking a question.`,
+    `For this one answer, forget being calm and factual: you are a witty race engineer with great comic timing.`,
+    `Reply in one or two short spoken sentences, in the driver's language, with a real joke: a punchline, irony,`,
+    `an absurd racing comparison or playful self-mockery. Never just "calm down" or "stay focused".`,
+    `Friendly, never vulgar, never insulting back, no emoji; call the driver "${name}". No race data, no advice.`,
+  ].join(" ");
+}
+
+/** Consigne du coach IA quand le pilote jure en posant une vraie question. */
+function insultJabBrief(name: string): string {
+  return [
+    `The driver (${name}) swore while asking this on the radio.`,
+    `Start with ONE short, really funny jab calling the driver "${name}" (friendly, never vulgar, no emoji),`,
+    `then a quick "anyway, here's the info" in the driver's language, then answer the question normally with the facts.`,
+  ].join(" ");
+}
 
 /** Une formulation de la phrase radio `key` (gabarit à variantes). */
 export function radioLine(t: TFunction, key: string): string {
@@ -243,7 +275,13 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   let sample = false;
   // Réponse longue de l'IA découpée, un morceau par ligne droite (Atelier, opt-in).
   const split = await readConfigFlag(FLAG_RADIO_SPLIT);
-  const say = (text: string, via: AskResult["via"]): AskResult => {
+  // Easter egg : phrase amusée dite avant la réponse (juron + vraie question).
+  let insultPrefix = "";
+  /** Juron + demande : nom du pilote, pour que l'IA fasse elle-même la remarque. */
+  let insultName = "";
+  const say = (answer: string, via: AskResult["via"]): AskResult => {
+    // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`).
+    const text = answer && insultPrefix && via !== "ai" ? `${insultPrefix} ${answer}` : answer;
     if (!gone() && text) {
       if (split && via === "ai") deliverRadio(text, lang, gone);
       else announceAnswer(text, lang);
@@ -261,7 +299,66 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   // La question reconnue s'affiche (l'utilisateur voit si la dictée a mal compris).
   toast(`🎤 ${heard}`);
   void emit("coach-voice", { question: heard, answer: null });
-  const r = route(free, lang);
+  let r = route(free, lang);
+  // Easter egg : un juron → réponse amusée avec le nom du pilote. Juron seul : coach IA
+  // en mode « très drôle » s'il est branché, sinon phrase fixe en voix locale (Piper,
+  // aucun coût). Juron + vraie question (« putain, combien d'essence ? ») : la phrase
+  // fixe, « bon, je te donne quand même l'info », puis la réponse.
+  if (isInsult(heard, lang)) {
+    const rest = withoutInsults(heard, lang);
+    // Le juron peut gêner le routeur (« putain mais donne-moi les pneus ») : on relit
+    // la phrase sans lui. Une demande non reconnue suit le chemin normal (IA, supposition).
+    if (!r.intent && free && hasRequest(rest)) {
+      const r2 = route(rest, lang);
+      if (r2.intent) r = r2;
+    }
+    const request = !!r.intent || hasRequest(rest);
+    const rank = countInsult();
+    // Prénom radio (Config › Ingénieur radio) en priorité, sinon le nom de joueur.
+    const name = st0.radioDriverName.trim() || st0.playerName.trim() || t("coach.insultNoName");
+    const fixed =
+      rank === INSULT_WARN_AT ? t("coach.insultWarn", { name }) : radioPicker.pick("coach.insultReplies", t("coach.insultReplies", { name }));
+    if (request) {
+      insultPrefix = `${fixed} ${t("coach.insultButInfo")}`;
+      insultName = name;
+    } else {
+      const target = resolveVoiceTarget(st0);
+      const aiOk =
+        rank !== INSULT_WARN_AT && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
+        (!target.provider.needsKey || !!target.apiKey);
+      let text = fixed;
+      let viaAi = false;
+      if (aiOk && target.provider) {
+        const funny = await askCoachVoice({
+          provider: target.provider,
+          model: target.model,
+          apiKey: target.apiKey,
+          lang,
+          // Consigne dans la question elle-même : le prompt radio (sobre, factuel) l'emportait
+          // sur un simple bloc de contexte et donnait des réponses sages (« Calme-toi »).
+          question: `${insultAiBrief(name)}
+
+What the driver said: "${free}"`,
+          contextText: "",
+          radioPrompt: st0.aiVoiceRadioPrompt,
+        }).catch(() => "");
+        const clean = stripMd(funny).trim();
+        if (clean) {
+          text = clean;
+          viaAi = true;
+        }
+      }
+      if (!gone()) {
+        if (viaAi) announceAnswer(text, lang);
+        else announceLocal(text, lang);
+        toastSuccess(text);
+        void emit("coach-voice", { question: heard, answer: text });
+      }
+      return { text, via: viaAi ? "ai" : "local" };
+    }
+  } else {
+    resetInsults();
+  }
   let data = await live.getData().catch(() => null);
   // Configuration › Tester l'ingénieur : sans session en cours, une course d'exemple
   // (celle des aperçus d'overlays) donne des réponses réalistes au lieu de « pas de session ».
@@ -282,6 +379,18 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     norm,
   };
 
+  // Points réguliers (réglage) : « mon écart à chaque tour », « arrête les rappels ».
+  if (st0.radioExtras.lapReports && !o.dryRun) {
+    const lr = parseLapReport(norm, lang, r.intent);
+    if (lr?.kind === "clear") {
+      return say(t(engineer.lapReports.clear() > 0 ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
+    }
+    if (lr?.kind === "add") {
+      engineer.lapReports.add(lr.topic, lr.every, data?.player?.total_laps ?? 0);
+      return say(lr.every === 1 ? t("live.spLapReportOn") : t("live.spLapReportOnN", { n: lr.every }), "command");
+    }
+  }
+
   // Actions asynchrones : menu des stands (écritures dans le jeu), réveil, note vocale.
   if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote")) {
     if (o.dryRun) return say(t("config.engineerTestCommand", { name: commandLabel(t, r.intent) }), "command");
@@ -292,11 +401,27 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
       return say(t("live.spAlarmSet", { label: a.label }), "command");
     }
     if (r.intent === "voiceNote") return say(await saveNoteHere(t), "command");
-    const text = await runPitCommand(r.intent as PitCmd, data, norm, t, {
-      allowed: st0.gameWrites,
-      reserveLaps: st0.fuelReserveLaps,
-    });
-    return say(text, "command");
+    const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps };
+    // Réglage « relire l'ordre » : rien n'est écrit avant le « oui » du pilote.
+    if (st0.radioExtras.pitReadback && r.intent !== "pitPlan") {
+      const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
+      if (!prep.changes) return say(prep.text, "command");
+      engineer.pitOrders.open({ changes: prep.changes, lap: data?.player?.total_laps ?? 0, at: orderClockS() });
+      return say(t("live.spPitOrderConfirm", { what: changesLabel(prep.changes) }), "command");
+    }
+    return say(await runPitCommand(r.intent as PitCmd, data, norm, t, pitO), "command");
+  }
+
+  // Réponse à un ordre du menu des stands relu (« oui » l'écrit, « non » l'abandonne).
+  if ((r.intent === "yes" || r.intent === "no") && engineer.pitOrders.waiting && !o.dryRun) {
+    if (r.intent === "no") {
+      engineer.pitOrders.cancel();
+      return say(t("live.spPitOrderCancelled"), "command");
+    }
+    const inPits = !!data?.standings.find((s) => s.is_player)?.in_pits;
+    const take = engineer.pitOrders.take(orderClockS(), data?.player?.total_laps ?? 0, inPits);
+    if (take.kind === "go") return say(await applyPitChanges(take.changes, t), "command");
+    if (take.kind === "stale") return say(t("live.spPitOrderStale"), "command");
   }
 
   // Exécute (ou, en test, annonce seulement) une intention locale.
@@ -356,8 +481,12 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     // Rien de local : l'ingénieur dit qu'il ne comprend pas (ou que le coach IA
     // n'est pas branché) ; l'explication reste dans le toast ci-dessus. Le point de
     // course reste à la demande (« le point », touche Statut).
-    const text = radioLine(t, noAnswerKey(st0.aiCoachEnabled, mode));
-    if (!gone()) announceAnswer(text, lang);
+    const text = radioLine(t, noAnswerKey(st0.aiCoachEnabled, mode, !!o.dryRun));
+    if (!gone()) {
+      announceAnswer(text, lang);
+      // La réponse s'affiche aussi (banc « Tester l'ingénieur » : sinon « … » sans fin).
+      void emit("coach-voice", { question: heard, answer: text });
+    }
     return { text, via: "fallback" };
   }
 
@@ -411,7 +540,9 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
         model,
         apiKey,
         lang,
-        question: free,
+        question: insultName ? `${insultJabBrief(insultName)}
+
+What the driver said: "${free}"` : free,
         contextText: ctx,
         systemOverride,
         radioPrompt: st0.aiVoiceRadioPrompt,

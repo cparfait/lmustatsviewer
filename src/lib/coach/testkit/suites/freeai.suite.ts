@@ -142,7 +142,7 @@ export async function run(): Promise<void> {
   const fromLlm7 = freeFallbackTargets("llm7", src);
   eq(
     fromLlm7.map((x) => `${x.provider.id}|${x.model}|${x.apiKey}`),
-    ["openrouter|openrouter/free|r", "ovhcloud|Mistral-Small-3.2-24B-Instruct-2506|", "kilo|kilo-auto/free|"],
+    ["openrouter|openrouter/free|r", "ovhcloud|Meta-Llama-3_3-70B-Instruct|", "kilo|kilo-auto/free|"],
     "cibles : gratuites, configurées, clé facturée retirée, Groq sans clé écarté",
   );
   ok(!freeFallbackTargets("kilo", src).some((x) => x.provider.id === "kilo"), "jamais le fournisseur d'origine");

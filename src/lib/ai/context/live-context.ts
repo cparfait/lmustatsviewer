@@ -14,6 +14,7 @@ import { playerClassPosition, gapBetween } from "../../livePosition";
 import type { LiveData, LiveStanding } from "../../api";
 import { restContextLines } from "../../lmuRest";
 import { engineer } from "../../engineer/state";
+import { coachConditionsNow } from "../../coach/service";
 
 function sessionTypeLabel(s: number): string {
   if (s === 0) return "Test";
@@ -193,10 +194,36 @@ export function buildLiveContext(data: LiveData): string {
     );
   }
 
+  // Pénalités en attente lues sur le flux « interface » du jeu (réglage).
+  const meId = data.standings.find((s) => s.is_player)?.id;
+  const pend = meId != null ? data.rest?.ui_penalties?.find((p) => p.slot_id === meId) : undefined;
+  if (pend && (pend.drive_through > 0 || pend.stop_go > 0 || pend.time > 0)) {
+    lines.push("");
+    lines.push("## Pending penalties");
+    const parts: string[] = [];
+    if (pend.drive_through > 0) parts.push(`drive-through ×${pend.drive_through}`);
+    if (pend.stop_go > 0) parts.push(`stop and go ×${pend.stop_go}`);
+    if (pend.time > 0) parts.push(`time penalty (${pend.time})`);
+    lines.push(parts.join(" · "));
+  }
+
+  // Conditions de la référence du coach vs maintenant (palier ≥ 2 seulement).
+  const cond = coachConditionsNow();
+  if (cond && cond.maxTier >= 2) {
+    lines.push("");
+    lines.push("## Conditions vs coach reference");
+    lines.push(
+      `Verdict: ${cond.verdict} (now vs reference) · ` +
+        cond.rows
+          .map((r) => `${r.field}${r.sign ? (r.sign > 0 ? " +" : " -") + Math.round(r.amount) : ""} (${r.effect}, tier ${r.tier})`)
+          .join(" · "),
+    );
+  }
+
   if (w) {
     lines.push("");
     lines.push("## Weather");
-    lines.push(`Air ${n(w.air_temp)}°C · track ${n(w.track_temp)}°C · rain ${n(w.rain * 100)}% · wind ${n(w.wind_speed, 1, " m/s")}`);
+    lines.push(`Air ${n(w.air_temp)}°C · track ${n(w.track_temp)}°C · rain ${n(w.rain * 100)}% · wind ${n(w.wind_speed, 0, " km/h")}`);
   }
 
   // Données lues dans le jeu (pont REST) : seulement si fraîches.

@@ -45,7 +45,7 @@ export function BoxDebriefCard() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg border border-primary/40 bg-card p-3 text-sm shadow-2xl">
+    <div className="fixed bottom-14 right-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg border border-primary/40 bg-card p-3 text-sm shadow-2xl">
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold">
           <Wrench className="h-4 w-4 text-primary" />

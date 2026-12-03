@@ -33,6 +33,7 @@ import { useRegieAutostart } from "@/lib/regie";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
 import { useRecordBeeps } from "@/lib/useRecordBeeps";
+import { useDriveCues } from "@/lib/useDriveCues";
 import { useReviewMarks } from "@/lib/reviewMarks";
 import { useRadioAudio } from "@/lib/useRadioAudio";
 import { useRadioFeedback } from "@/lib/engineer/useRadioFeedback";
@@ -100,6 +101,7 @@ export default function App() {
   useToolLauncher();
   useWidgetServerAutostart();
   useRecordBeeps();
+  useDriveCues();
   useReviewMarks();
   useRadioAudio();
   useRadioFeedback();

@@ -12,6 +12,9 @@
 
 import { isNight } from "./sun";
 
+/** Marge embarquée à chaque relais (tours de conso). */
+export const FUEL_MARGIN_LAPS = 1;
+
 export interface PlanInput {
   /** Durée de course (s). */
   raceS: number;
@@ -34,6 +37,17 @@ export interface PlanInput {
   sun: { rise: number; set: number } | null;
   /** Relais épinglés : index → pilote. */
   pins?: Record<number, string>;
+  /** Conso de carburant (L/tour), si connue : carburant de chaque relais. */
+  fuelPerLap?: number | null;
+  /** Capacité du réservoir (L), plafond du carburant d'un relais. */
+  fuelCap?: number | null;
+  /** Conso d'énergie virtuelle (fraction/tour), si la voiture en a. */
+  energyPerLap?: number | null;
+  /**
+   * Tour de formation avant le départ lancé : il consomme un tour de carburant et
+   * d'énergie, ajouté au **premier** relais (défaut : non, ancien calcul).
+   */
+  formationLap?: boolean;
 }
 
 export interface Stint {
@@ -48,6 +62,10 @@ export interface Stint {
   night: boolean;
   /** Dernier relais (plein partiel jusqu'au damier). */
   last: boolean;
+  /** Carburant à bord au départ du relais (L, marge comprise), si la conso est connue. */
+  fuelL: number | null;
+  /** Énergie virtuelle au départ du relais (0-1, marge comprise), si connue. */
+  energy: number | null;
 }
 
 export interface Plan {
@@ -57,6 +75,10 @@ export interface Plan {
   driveS: Record<string, number>;
   /** Pilotes au-delà du temps de volant maximal. */
   overLimit: string[];
+  /** Tours estimés sur toute la course. */
+  totalLaps: number;
+  /** Carburant brûlé sur toute la course (L), si la conso est connue. */
+  fuelTotalL: number | null;
 }
 
 /** Garde-fou : jamais plus de relais que ça (saisie absurde). */
@@ -101,11 +123,24 @@ export function planStints(i: PlanInput): Plan | null {
     driveS[driver] = (driveS[driver] ?? 0) + (end - t);
     const night = i.sun ? nightShare(t, end, i.startHour, i.sun) > 0.5 : false;
     const newTyres = idx > 0 && idx % Math.max(1, i.tyreEvery) === 0;
-    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, night, last });
+    const burnLaps = laps + (idx === 0 && i.formationLap ? 1 : 0);
+    const fuelL = need(burnLaps, i.fuelPerLap, i.fuelCap ?? null);
+    const energy = need(burnLaps, i.energyPerLap, 1);
+    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, night, last, fuelL, energy });
     t = end + i.pitLossS;
   }
   const overLimit = i.maxDriveS != null ? Object.keys(driveS).filter((d) => driveS[d] > i.maxDriveS!) : [];
-  return { stints, stops: Math.max(0, stints.length - 1), driveS, overLimit };
+  const totalLaps = stints.reduce((a, s) => a + s.laps, 0);
+  const burnTotal = totalLaps + (i.formationLap && stints.length ? 1 : 0);
+  const fuelTotalL = i.fuelPerLap && i.fuelPerLap > 0 ? burnTotal * i.fuelPerLap : null;
+  return { stints, stops: Math.max(0, stints.length - 1), driveS, overLimit, totalLaps, fuelTotalL };
+}
+
+/** Quantité à avoir au départ d'un relais : ses tours + la marge, plafonnée au plein. */
+function need(laps: number, perLap: number | null | undefined, cap: number | null): number | null {
+  if (!(perLap != null && perLap > 0)) return null;
+  const v = (laps + FUEL_MARGIN_LAPS) * perLap;
+  return cap != null && cap > 0 ? Math.min(cap, v) : v;
 }
 
 /** « 15:30 » (heure locale) depuis l'heure de départ et un temps de course. */

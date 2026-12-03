@@ -347,7 +347,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 1480,
     defaultY: 620,
     width: 320,
-    elements: [{ key: "temps" }, { key: "wind" }, { key: "rain" }],
+    elements: [{ key: "temps" }, { key: "wind" }, { key: "rain" }, { key: "forecast", default: false }],
   },
   {
     id: "dashboard",

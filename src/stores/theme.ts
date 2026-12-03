@@ -9,10 +9,11 @@ type Theme = "dark" | "light";
 const STORAGE_KEY = "lmu-theme-v2";
 
 function getInitialTheme(): Theme {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "dark";
   const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
   if (stored === "dark" || stored === "light") return stored;
-  return "light";
+  // Sombre par défaut (2026-11-23) : l'assistant et les premières fenêtres sont en sombre.
+  return "dark";
 }
 
 export function useTheme() {

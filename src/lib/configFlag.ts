@@ -1,7 +1,8 @@
 /**
  * Interrupteurs simples (« 1 » / absent) stockés en config, relus à chaud : un réglage
  * changé dans la Configuration prévient les composants et hooks déjà montés (évènement
- * fenêtre `lmusv:config-flag`). Toutes ces options sont désactivées par défaut.
+ * fenêtre `lmusv:config-flag`). Désactivées par défaut, sauf celles de `ALWAYS_ON`
+ * (fonctions d'analyse devenues permanentes, sans interrupteur).
  */
 import { useEffect, useState } from "react";
 import { config, isTauri } from "@/lib/api";
@@ -18,7 +19,8 @@ const known = new Map<string, boolean>();
  * code synchrone (contextes IA) appelé depuis une page qui lit déjà ce réglage.
  */
 export function cachedConfigFlag(key: string): boolean {
-  return known.get(key) ?? false;
+  if (ALWAYS_ON.has(key)) return true;
+  return known.get(key) ?? DEFAULT_ON.has(key);
 }
 
 /** Écrit l'interrupteur et prévient les abonnés de la fenêtre. */
@@ -30,15 +32,17 @@ export async function setConfigFlag(key: string, on: boolean): Promise<void> {
 
 /** Valeur courante d'un interrupteur (false tant qu'elle n'est pas lue). */
 export function useConfigFlag(key: string): boolean {
-  const [on, setOn] = useState(false);
+  const always = ALWAYS_ON.has(key);
+  const [on, setOn] = useState(() => DEFAULT_ON.has(key));
   useEffect(() => {
-    if (!isTauri()) return;
+    if (always || !isTauri()) return;
     let alive = true;
     void config
       .get(key)
       .then((v) => {
-        known.set(key, v === "1");
-        if (alive) setOn(v === "1");
+        const value = flagValue(key, v);
+        known.set(key, value);
+        if (alive) setOn(value);
       })
       .catch(() => {});
     const onChange = (e: Event) => {
@@ -50,8 +54,8 @@ export function useConfigFlag(key: string): boolean {
       alive = false;
       window.removeEventListener(EVENT, onChange);
     };
-  }, [key]);
-  return on;
+  }, [key, always]);
+  return always || on;
 }
 
 /** Clés des nouveautés d'analyse (veille 2026-10-17), toutes désactivées par défaut. */
@@ -59,6 +63,9 @@ export const FLAG_REGULARITY = "session_regularity";
 export const FLAG_COMPARABLE = "comparable_tags";
 export const FLAG_RECORD_BEEPS = "record_beeps";
 export const FLAG_REVIEW_MARKS = "review_marks_enabled";
+/** Bips de freinage 3-2-1 sur la référence du coach / bip d'angle mort (veille 2026-11-24). */
+export const FLAG_BRAKE_CUES = "brake_cues";
+export const FLAG_BLIND_SPOT_BEEP = "blind_spot_beep";
 
 /**
  * Atelier setup et analyses (veille du 2026-10-20), toutes désactivées par défaut
@@ -78,8 +85,10 @@ export const FLAG_STREAM_EVENTS = "lab_stream_events";
 export const FLAG_ACHIEVEMENTS = "lab_achievements";
 
 /**
- * Analyse et suivi (veille du 2026-10-21), tous désactivés par défaut
- * (Préférences › Affichage › « Analyse : nouveautés »).
+ * Analyse et suivi (veille du 2026-10-21) : d'abord au choix (Préférences › « Analyse :
+ * nouveautés »), **toujours actifs depuis le 2026-12-02** (décision du mainteneur, plus
+ * d'interrupteur) — voir `ALWAYS_ON`, sauf la détection fine des virages. Pour les
+ * fonctions permanentes, la valeur enregistrée en config n'est plus lue.
  */
 /** Relie un enregistrement télémétrie à sa session de résultats (empreinte des chronos). */
 export const FLAG_TELEM_LINK = "an_telemetry_link";
@@ -103,11 +112,46 @@ export const FLAG_PEAK_PEDALS = "an_peak_pedals";
 export const FLAG_FINE_CORNERS = "an_fine_corners";
 /** Page Télémétrie : diagnostic du dossier et type de session lu dans le nom du fichier. */
 export const FLAG_TELEM_DIAG = "an_telemetry_diag";
+/** Télémétrie : bulle « ton ingénieur » sur le virage choisi (veille du 2026-12-02). */
+export const FLAG_CORNER_BUBBLE = "an_corner_bubble";
+/** Télémétrie : graphes hauteur de caisse et température des pneus par essieu (veille du 2026-12-02). */
+export const FLAG_CHASSIS_LANES = "an_chassis_lanes";
+
+/**
+ * Fonctions d'analyse permanentes : vraies quelle que soit la config enregistrée.
+ * `FLAG_FINE_CORNERS` n'en fait pas partie : elle change les virages annoncés par le coach
+ * en direct et n'a jamais été écoutée en piste ; elle garde son interrupteur (Préférences,
+ * éteint par défaut).
+ */
+const ALWAYS_ON: ReadonlySet<string> = new Set([
+  FLAG_TELEM_LINK,
+  FLAG_OFFICIAL_LAPS,
+  FLAG_EVIDENCE_CARDS,
+  FLAG_CONSISTENCY_DOTS,
+  FLAG_BEST_SESSION,
+  FLAG_PEAK_PEDALS,
+  FLAG_TELEM_DIAG,
+  FLAG_CORNER_BUBBLE,
+  FLAG_CHASSIS_LANES,
+]);
+
+/**
+ * Interrupteurs actifs tant que l'utilisateur ne les a pas coupés (valeur absente = actif,
+ * « 0 » = coupé) : onglet Régularité, badge « tours comparables » et objectifs de la
+ * semaine (décisions du 2026-12-02).
+ */
+const DEFAULT_ON: ReadonlySet<string> = new Set([FLAG_REGULARITY, FLAG_COMPARABLE, FLAG_WEEKLY_GOALS]);
+
+/** Valeur d'un interrupteur d'après ce qui est enregistré (`null` / absent = valeur par défaut). */
+function flagValue(key: string, stored: string | null | undefined): boolean {
+  return DEFAULT_ON.has(key) ? stored !== "0" : stored === "1";
+}
 
 /** Lecture ponctuelle d'un interrupteur (hors composant React). */
 export async function readConfigFlag(key: string): Promise<boolean> {
-  if (!isTauri()) return false;
-  const on = (await config.get(key).catch(() => null)) === "1";
+  if (ALWAYS_ON.has(key)) return true;
+  if (!isTauri()) return DEFAULT_ON.has(key);
+  const on = flagValue(key, await config.get(key).catch(() => null));
   known.set(key, on);
   return on;
 }

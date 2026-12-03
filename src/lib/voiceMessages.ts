@@ -76,6 +76,9 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vFoCatchUpSc", vars: [] },
       { key: "vFoAllowPass", vars: ["name"], sample: { name: "Martin" } },
       { key: "vFoNoPassSc", vars: [] },
+      // Neutralisation : rentrer ou rester dehors (réglage).
+      { key: "vCautionBox", vars: [] },
+      { key: "vCautionStay", vars: [] },
     ],
   },
   {
@@ -83,6 +86,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
     items: [
       { key: "vFuelLaps", vars: ["n"], sample: { n: 3 } },
       { key: "vRefuelNeeded", vars: [] },
+      { key: "vFuelBeforeEnergy", vars: [] },
     ],
   },
   {
@@ -188,6 +192,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vPen_driveThrough", vars: ["cause"], sample: { cause: "excès de vitesse dans les stands" } },
       { key: "vPen_time", vars: ["cause"], sample: { cause: "coupure de piste" } },
       { key: "vPenaltyServed", vars: [] },
+      { key: "vDriverSwap", vars: ["driver"], sample: { driver: "J. Martin" } },
+      { key: "vDriverSwapAnon", vars: [] },
       { key: "vPenOneLap", vars: [] },
       { key: "vPenEnterPits", vars: [] },
       { key: "vLapAllowance", vars: [] },
@@ -201,6 +207,9 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vTrackLimitsLast", vars: ["n", "max"], sample: { n: 3, max: 4 } },
       { key: "vCrashCheck", vars: [] },
       { key: "vCrashResume", vars: [] },
+      { key: "vPenMenuSet", vars: [] },
+      { key: "vTrackLimitsPace", vars: [] },
+      { key: "vHazardAhead", vars: [] },
     ],
   },
   {
@@ -216,6 +225,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vLimiterForgotten", vars: [] },
       { key: "vPitEntryLimiter", vars: [] },
       { key: "vPitExitLimiterOn", vars: [] },
+      { key: "vPitEntrySoon", vars: [] },
       { key: "vCrewReady", vars: [] },
       { key: "vBoxOccupied", vars: ["name"], sample: { name: "Martin" } },
       { key: "vExitTraffic", vars: [] },

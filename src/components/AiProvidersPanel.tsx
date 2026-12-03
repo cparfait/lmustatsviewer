@@ -40,7 +40,7 @@ import { ai } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProviderIcon, ProviderTabs } from "@/components/ProviderIcon";
-import { Tip } from "@/components/ui/tooltip";
+import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 
 type Probe = "probing" | "ok" | "fail";
@@ -572,7 +572,7 @@ function FreeProvidersSection({
       {relayPossible ? (
         <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
           <div className="min-w-0">
-            <div className="text-sm font-medium leading-tight">{t("config.aiFreeFallback")}</div>
+            <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.aiFreeFallbackTip")}>{t("config.aiFreeFallback")}</HelpTip></div>
             <div className="mt-0.5 text-xs text-muted-foreground/80">
               {t("config.aiFreeFallbackDesc")}
             </div>

@@ -13,6 +13,10 @@ import { isCalmWindow } from "../../voice";
 import type { CoachWindow } from "../../windows";
 import { synthMeasurement, synthSession, noiseSpeed, duplicateFrames, shiftByOne } from "../synth";
 import { replayEngine, refFromLapFrames } from "../replay";
+import { limitsGainedOn } from "../../engine";
+import { angleGap, conditionsFromMeta, diffConditions, rowPhraseKey } from "../../conditionsDiff";
+import { createSilenceState, noteLap, noteVerdict } from "../../silence";
+import { createBrakeCueState, stepBrakeCue, CUE_STEP_S } from "@/lib/brakeCue";
 import { serializeFramesJsonl, parseFramesJsonl } from "../record";
 
 export function run(): void {
@@ -73,6 +77,86 @@ export function run(): void {
     const withCorners = laps.filter((l) => l.corners.length >= 2);
     ok(laps.length >= 2, "≥2 tours bouclés (3 tours générés)");
     ok(withCorners.length >= 1, "≥1 tour avec ≥2 virages détectés");
+  }
+
+  section("engine.suspectLaps (coupures de piste pendant le tour)");
+  {
+    eq(limitsGainedOn([0, 0, 1, 1, 2]), 2, "deux hausses");
+    eq(limitsGainedOn([3, 3, 0, 1]), 1, "remise à zéro ignorée");
+    eq(limitsGainedOn([]), 0, "vide");
+    const frames = synthSession(3);
+    const laps0 = replayEngine(frames).laps;
+    // Une coupure au milieu de chaque tour bouclé.
+    const cut = frames.map((f) => ({ ...f, trackLimits: f.dist > 800 ? 1 : 0 }));
+    const lax = replayEngine(cut).laps;
+    const strict = replayEngine(cut, null, { strictLimits: true }).laps;
+    ok(lax.some((l) => !l.eligibility.limitsOk), "tour marqué suspect");
+    eq(
+      lax.map((l) => l.eligibility.eligible),
+      laps0.map((l) => l.eligibility.eligible),
+      "réglage coupé : éligibilité inchangée",
+    );
+    ok(
+      strict.every((l) => l.eligibility.limitsOk || !l.eligibility.eligible),
+      "réglage actif : un tour suspect n'est jamais référence",
+    );
+  }
+
+  section("conditions de la réf vs maintenant");
+  {
+    const base = { trackTemp: 30, airTemp: 20, wetness: 0, fuel: 40, compoundF: "Medium", compoundR: "Medium", tyreLeft: 98, windSpeed: 8, windDir: 90 };
+    eq(diffConditions(base, base).verdict, "none", "mêmes conditions : rien");
+    const heavy = diffConditions(base, { ...base, fuel: 70 });
+    eq(heavy.verdict, "harder", "30 L de plus : plus dur");
+    eq(heavy.maxTier, 2, "palier 2");
+    eq(rowPhraseKey(heavy.rows[0]), "cond_fuel_more", "phrase essence en plus");
+    eq(diffConditions(base, { ...base, fuel: 10 }).verdict, "easier", "30 L de moins : plus facile");
+    eq(diffConditions(base, { ...base, fuel: 70, wetness: 0 , tyreLeft: 80 }).verdict, "harder", "pneus usés + essence : plus dur");
+    eq(diffConditions(base, { ...base, fuel: 70, tyreLeft: 99, wetness: 0, trackTemp: 30 }).rows.length, 1, "petit écart de pneus ignoré");
+    eq(diffConditions(base, { ...base, fuel: 10, wetness: 0.4 }).verdict, "mixed", "plus léger mais plus mouillé : mixte");
+    eq(diffConditions(base, { ...base, trackTemp: 38 }).verdict, "different", "température seule : différent");
+    eq(diffConditions({ ...base, trackTemp: 0 }, { ...base, trackTemp: 38 }).verdict, "none", "donnée absente côté réf : rien");
+    eq(diffConditions(base, { ...base, compoundF: "Soft" }).rows[0].field, "compound", "composé changé");
+    eq(angleGap(350, 10), 20, "écart d'angle à travers 0°");
+    eq(diffConditions({ ...base, windSpeed: 15, windDir: 0 }, { ...base, windSpeed: 15, windDir: 120 }).rows[0]?.field, "wind", "vent tourné");
+    eq(conditionsFromMeta("pas du json").fuel, 0, "méta illisible : zéro");
+    eq(conditionsFromMeta('{"fuelAtStart":55,"compoundF":"Soft"}').fuel, 55, "méta lue");
+  }
+
+  section("silence motivé du coach");
+  {
+    const ok = { eligible: true, clean: true, gapOk: true, noYellow: true, tiresOk: true, minGapAhead: 9, limitsOk: true, limitsGained: 0 };
+    const s = createSilenceState();
+    eq(noteLap(s, false, { ...ok, eligible: false, gapOk: false }), null, "1er tour muet : on attend");
+    eq(noteLap(s, false, { ...ok, eligible: false, gapOk: false }), "noRefTraffic", "2e tour : pas de réf à cause du trafic");
+    eq(noteLap(s, false, ok), null, "dit une seule fois");
+    noteVerdict(s, "diagnostic");
+    noteVerdict(s, "muted", "yellow");
+    noteVerdict(s, "muted", "yellow");
+    noteVerdict(s, "muted", "traffic-ahead");
+    noteLap(s, true, ok);
+    eq(noteLap(s, true, ok), "yellow", "réarmé par un diagnostic, motif dominant");
+    const c = createSilenceState();
+    noteLap(c, true, ok);
+    eq(noteLap(c, true, ok), "clean", "rien de mesurable");
+  }
+
+  section("bips de freinage 3-2-1");
+  {
+    const s = createBrakeCueState();
+    const v = 50; // m/s
+    const at = (tS: number) => 1000 - (tS + 0.15) * v; // position à tS secondes du repère (latence comprise)
+    const run = (tS: number) => stepBrakeCue(s, at(tS), v, 4000, [1000, 2500]);
+    eq(run(3), null, "trop loin : rien");
+    eq(run(3 * CUE_STEP_S - 0.01), "tick", "3");
+    eq(run(3 * CUE_STEP_S - 0.05), null, "pas deux fois");
+    eq(run(2 * CUE_STEP_S - 0.01), "tick", "2");
+    eq(run(CUE_STEP_S - 0.01), "tick", "1");
+    eq(run(-0.01), "brake", "freine");
+    eq(stepBrakeCue(s, 1100, v, 4000, [1000, 2500]), null, "repère passé : rien");
+    eq(stepBrakeCue(s, 2500 - 0.2 * v, 10, 4000, [1000, 2500]), null, "trop lent : rien");
+    const w = createBrakeCueState();
+    eq(stepBrakeCue(w, 3990, v, 4000, [20]), "tick", "repère après la ligne : distance bouclée");
   }
 
   section("engine.measurementsWithRef");

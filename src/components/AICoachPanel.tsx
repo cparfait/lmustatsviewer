@@ -744,7 +744,7 @@ export function CoachPanel({
         >
           {ready && (
             <Link
-              to="/config?cat=coach"
+              to="/config?cat=ai"
               title={t("coach.settings")}
               className="inline-flex max-w-[50vw] items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] text-primary-foreground hover:bg-white/25"
             >
@@ -768,7 +768,7 @@ export function CoachPanel({
             <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
               <p>{t("coach.notConfigured")}</p>
               <Button asChild variant="outline" size="sm" className="mt-2 gap-1.5">
-                <Link to="/config?cat=coach">
+                <Link to="/config?cat=ai">
                   {t("coach.goConfig")}
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
@@ -788,7 +788,7 @@ export function CoachPanel({
                       {t("coach.recheck")}
                     </Button>
                     <Button asChild variant="outline" size="sm" className="gap-1.5">
-                      <Link to="/config?cat=coach">
+                      <Link to="/config?cat=ai">
                         {t("coach.goConfig")}
                         <ChevronRight className="h-3.5 w-3.5" />
                       </Link>

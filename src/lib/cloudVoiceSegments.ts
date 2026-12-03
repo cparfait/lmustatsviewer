@@ -11,9 +11,10 @@
  * lecture recolle les morceaux (`joinPcm`) : sans réseau, donc sans délai.
  *
  * Non assemblable (→ Piper, ou en direct pour l'information) : noms propres et
- * textes libres (pilote, classe, repère…), nombres au-delà de 999, ordinaux
- * collés (« 3ᵉ »), et toute phrase qu'aucun gabarit ne reconnaît. Seule exception :
- * le nom du circuit de l'accueil, dont la liste est connue (`namePieces`).
+ * textes libres (pilote, repère…), nombres au-delà de 999, ordinaux
+ * collés (« 3ᵉ »), et toute phrase qu'aucun gabarit ne reconnaît. Exceptions, dont
+ * la liste est connue : le nom du circuit de l'accueil (`namePieces`) et le nom de
+ * classe dit à la radio (`{{cls}}` : « Hypercar », « LMP2 »…, `classPieces`).
  */
 
 import { splitVariants } from "@/lib/engineer/variants";
@@ -266,7 +267,10 @@ export function formBefore(after: string, lang: string): NumForm {
 
 // ── Gabarits ─────────────────────────────────────────────────────────────────
 
-/** Variables jamais assemblables : noms propres et textes libres. */
+/**
+ * Variables jamais assemblables : noms propres et textes libres. Sauf `cls`
+ * quand le lexique connaît les noms de classe (`buildLexicon(…, classNames)`).
+ */
 export const FREE_TEXT_VARS: ReadonlySet<string> = new Set([
   "name",
   "driver",
@@ -340,9 +344,11 @@ export interface SegmentLexicon {
   known: Set<string>;
   /** Morceaux des phrases-valeurs (`SEGMENT_PHRASE_KEYS`). */
   phraseSegments: string[];
+  /** Noms de classe dits à la radio : brut (« LMP2 ») → morceau normalisé (« L M P 2 »). */
+  classes: Map<string, string>;
 }
 
-function compileVariant(key: string, variant: string): CompiledVariant | null {
+function compileVariant(key: string, variant: string, allowCls = false): CompiledVariant | null {
   const v = variant.replace(/[\s,.;:!?]+$/, "");
   const fixed: string[] = [];
   const slots: string[] = [];
@@ -354,7 +360,7 @@ function compileVariant(key: string, variant: string): CompiledVariant | null {
   }
   fixed.push(v.slice(last));
   if (slots.length === 0) return null;
-  if (slots.some((s) => FREE_TEXT_VARS.has(s))) return null;
+  if (slots.some((s) => FREE_TEXT_VARS.has(s) && !(allowCls && s === "cls"))) return null;
   for (let i = 1; i < fixed.length; i++) {
     // Deux variables collées : découpe ambiguë. Lettre collée après : ordinal (« 3ᵉ »).
     if (i < fixed.length - 1 && fixed[i] === "") return null;
@@ -369,7 +375,12 @@ function compileVariant(key: string, variant: string): CompiledVariant | null {
  * normalisation que la voix (`normalizeForTts`) — un morceau doit être le texte
  * exact rangé dans le cache.
  */
-export function buildLexicon(lang: string, entries: SegmentEntry[], normalize: (text: string) => string): SegmentLexicon {
+export function buildLexicon(
+  lang: string,
+  entries: SegmentEntry[],
+  normalize: (text: string) => string,
+  classNames: readonly string[] = [],
+): SegmentLexicon {
   const variants: CompiledVariant[] = [];
   const known = new Set<string>();
   const phraseSegments: string[] = [];
@@ -382,13 +393,31 @@ export function buildLexicon(lang: string, entries: SegmentEntry[], normalize: (
         if (SEGMENT_PHRASE_KEYS.includes(key) && !/\d/.test(k)) phraseSegments.push(k);
         continue;
       }
-      const cv = compileVariant(key, variant);
+      const cv = compileVariant(key, variant, classNames.length > 0);
       if (!cv) continue;
       cv.forms = cv.slots.map((_, i) => formBefore(cv.fixed[i + 1], lang));
       variants.push(cv);
     }
   }
-  return { lang, normalize, variants, known, phraseSegments };
+  const classes = new Map<string, string>();
+  for (const c of classNames) {
+    const n = stripEdges(normalize(c));
+    if (n) classes.set(c, n);
+  }
+  return { lang, normalize, variants, known, phraseSegments, classes };
+}
+
+/** « Préparer la voix » : les morceaux des noms de classe connus. */
+export function classPieces(lex: SegmentLexicon): string[] {
+  return [...new Set(lex.classes.values())];
+}
+
+/** Le texte cite-t-il un nom de classe connu (mot entier) ? */
+function mentionsClass(text: string, lex: SegmentLexicon): boolean {
+  for (const c of lex.classes.keys()) {
+    if (new RegExp(`(^|[^\\p{L}\\d])${escapeRe(c)}($|[^\\p{L}\\d])`, "u").test(text)) return true;
+  }
+  return false;
 }
 
 /** Nom de circuit dit d'un seul morceau, ou `null` s'il n'en a pas la forme. */
@@ -440,8 +469,9 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
   if (!result) {
     for (const cv of lex.variants) {
       const named = TRACK_NAME_KEYS.has(cv.key);
-      // Sans chiffre, seul un gabarit à nom de circuit peut encore reconnaître le passage.
-      if (!digits && !named) continue;
+      const classed = lex.classes.size > 0 && cv.slots.includes("cls");
+      // Sans chiffre, seul un gabarit à nom de circuit ou de classe peut encore reconnaître le passage.
+      if (!digits && !named && !classed) continue;
       if (cv.head && !s.startsWith(cv.head.trimStart())) continue;
       const m = cv.re.exec(s);
       if (!m) continue;
@@ -451,7 +481,12 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
       for (let i = 0; i < cv.slots.length && okAll; i++) {
         pending = pushFixed(out, cv.fixed[i], lex, pending);
         const value = m[i + 1];
-        const name = named && cv.slots[i] === "track" ? namePiece(value, lex.normalize) : null;
+        const name =
+          named && cv.slots[i] === "track"
+            ? namePiece(value, lex.normalize)
+            : cv.slots[i] === "cls"
+              ? (lex.classes.get(stripEdges(value)) ?? null)
+              : null;
         const segs =
           valueSegments(value, lex.lang, cv.forms[i]) ??
           (name ? [{ text: name, pauseMs: 0 }] : null) ??
@@ -520,7 +555,7 @@ export function assembleSegments(raw: string, lex: SegmentLexicon): Segment[] | 
   const opensWithTrack = lex.variants.some(
     (cv) => TRACK_NAME_KEYS.has(cv.key) && cv.head && text.startsWith(cv.head.trimStart()),
   );
-  if (!/\d/.test(text) && !opensWithTrack) return null;
+  if (!/\d/.test(text) && !opensWithTrack && !mentionsClass(text, lex)) return null;
   const memo = new Map<string, Segment[] | null>();
   const whole = matchSpan(text, lex, 0, memo);
   if (whole) return whole;

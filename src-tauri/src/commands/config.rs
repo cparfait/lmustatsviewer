@@ -28,6 +28,9 @@ pub fn set_config(key: String, value: String, db: State<'_, DbState>) -> Result<
     if key == crate::commands::lmu_rest::CONFIG_POLL_OFF_TRACK {
         crate::commands::lmu_rest::set_poll_off_track(value == "true");
     }
+    if key == crate::commands::lmu_ui_socket::CONFIG_UI_SOCKET {
+        crate::commands::lmu_ui_socket::set_enabled(value == "true");
+    }
     Ok(())
 }
 

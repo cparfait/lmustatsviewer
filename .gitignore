@@ -102,3 +102,6 @@ __pycache__/
 
 # Vidéo de lancement générée par /brag
 brag-output/
+
+# Paquets de voix préparée générés (scripts/voice-pack)
+/voice-pack/

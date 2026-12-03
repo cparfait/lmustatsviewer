@@ -118,9 +118,13 @@ services:
       STATE_DIR: /app/state
       # Avatars Steam : clé de l'API Web Steam (facultative ; vide = profil public XML).
       STEAM_API_KEY: ${STEAM_API_KEY:-}
+      # Paquets de voix préparée de l'app, servis sous /packs/ (scripts/upload-packs.sh).
+      PACKS_DIR: /app/packs
     # Bandeau « mise à jour en cours » : scripts/update.sh y pose maintenance.json.
     volumes:
       - ./state:/app/state:ro
+      # Paquets de voix (voice-pack-<langue>-v<N>.zip), déposés par scripts/upload-packs.sh.
+      - ./packs:/app/packs:ro
     depends_on:
       db:
         condition: service_healthy

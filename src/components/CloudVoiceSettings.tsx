@@ -224,7 +224,9 @@ function VoicePicker() {
             ariaLabel={t("config.cloudVoiceVoice")}
             className={cn(
               "h-8 w-full rounded-md border border-input bg-background pl-2.5 pr-7 text-sm focus:outline-none focus:ring-1 focus:ring-ring",
-              active && "placeholder:text-foreground focus:placeholder:text-muted-foreground",
+              // Voix choisie par le joueur : texte normal ; voix par défaut du fournisseur
+              // (un exemple) : grisée comme une invite.
+              current && "placeholder:text-foreground focus:placeholder:text-muted-foreground",
             )}
           />
           <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -239,7 +241,8 @@ function VoicePicker() {
   );
 }
 
-export function CloudVoiceSettings() {
+/** `hideToggle` : sans l'interrupteur général, quand la voix est choisie au-dessus (`VoiceChooser`). */
+export function CloudVoiceSettings({ hideToggle = false }: { hideToggle?: boolean } = {}) {
   const { t } = useTranslation();
   const snap = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   const { settings, hasKey, usage, lastError } = snap;
@@ -268,16 +271,18 @@ export function CloudVoiceSettings() {
 
   return (
     <div className="space-y-3 rounded-md border border-dashed border-input p-2.5">
-      <Row label={t("config.cloudVoice")} desc={t("config.cloudVoiceDesc")}>
-        <Switch
-          checked={settings.enabled}
-          onCheckedChange={(v) => void updateCloudVoice({ enabled: v })}
-          className="shrink-0"
-        />
-      </Row>
+      {!hideToggle && (
+        <Row label={t("config.cloudVoice")} tip={t("config.cloudVoiceTip")} desc={t("config.cloudVoiceDesc")}>
+          <Switch
+            checked={settings.enabled}
+            onCheckedChange={(v) => void updateCloudVoice({ enabled: v })}
+            className="shrink-0"
+          />
+        </Row>
+      )}
       {settings.enabled && (
         <>
-          <Row label={t("config.cloudVoiceProvider")}>
+          <Row label={t("config.cloudVoiceProvider")} tip={t("config.cloudVoiceProviderTip")}>
             <Select
               value={settings.provider}
               onValueChange={(v) => void updateCloudVoice({ provider: v as CloudVoiceProviderId })}
@@ -287,7 +292,7 @@ export function CloudVoiceSettings() {
             />
           </Row>
           <Row
-            label={t("config.cloudVoiceKey")}
+            label={t("config.cloudVoiceKey")} tip={t("config.cloudVoiceKeyTip")}
             desc={
               provider.id === "google"
                 ? t("config.cloudVoiceGoogleHint")
@@ -310,7 +315,7 @@ export function CloudVoiceSettings() {
             />
           </Row>
           {!provider.noModel && (
-            <Row label={t("config.cloudVoiceModel")}>
+            <Row label={t("config.cloudVoiceModel")} tip={t("config.cloudVoiceModelTip")}>
               <CommitInput
                 value={settings.model}
                 placeholder={provider.defaultModel}
@@ -320,14 +325,14 @@ export function CloudVoiceSettings() {
             </Row>
           )}
           <VoicePicker />
-          <Row label={t("config.cloudVoiceAlertsLocal")} desc={t("config.cloudVoiceAlertsLocalDesc")}>
+          <Row label={t("config.cloudVoiceAlertsLocal")} tip={t("config.cloudVoiceAlertsLocalTip")} desc={t("config.cloudVoiceAlertsLocalDesc")}>
             <Switch
               checked={settings.alertsLocal}
               onCheckedChange={(v) => void updateCloudVoice({ alertsLocal: v })}
               className="shrink-0"
             />
           </Row>
-          <Row label={t("config.cloudVoiceNumbers")} desc={t("config.cloudVoiceNumbersDesc")}>
+          <Row label={t("config.cloudVoiceNumbers")} tip={t("config.cloudVoiceNumbersTip")} desc={t("config.cloudVoiceNumbersDesc")}>
             <Select
               value={settings.numbers}
               onValueChange={(v) => void updateCloudVoice({ numbers: v as CloudNumbersMode })}

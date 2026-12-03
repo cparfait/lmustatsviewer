@@ -321,6 +321,10 @@ pub fn run() {
             commands::tts_cloud::tts_cloud_cache_clear,
             commands::tts_cloud::tts_cloud_cache_missing,
             commands::tts_cloud::tts_cloud_get_json,
+            // Paquet de voix préparée (lu sur le disque, jamais le réseau)
+            commands::voice_pack::voice_pack_manifest,
+            commands::voice_pack::voice_pack_missing,
+            commands::voice_pack::voice_pack_read,
             // Téléchargement à la demande des modèles vocaux (voix Piper, Vosk)
             commands::assets::assets_catalog,
             commands::assets::asset_download,
@@ -428,6 +432,14 @@ pub fn run() {
                     .flatten()
                     .is_some_and(|v| v == "true"),
             );
+
+            // Pénalités en attente lues sur le flux « interface » du jeu (défaut : non).
+            commands::lmu_ui_socket::set_enabled(commands::lmu_ui_socket::enabled_from_config(
+                db::config_get(app.state::<DbState>().inner(), commands::lmu_ui_socket::CONFIG_UI_SOCKET)
+                    .ok()
+                    .flatten()
+                    .as_deref(),
+            ));
 
             // Setup chargé reconnu en piste (défaut : oui). Garde la lecture live
             // active même page Live fermée, pour noter chaque tour avec son setup.

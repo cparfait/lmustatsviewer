@@ -1026,13 +1026,22 @@ function ComboDetail({
   }, [qKey, myRank]);
 
   const isMe = (r: LbRow) => (myTag ? r.driver.tag === myTag : !!playerName && r.driver.name === playerName);
-  const all = (lb ?? []).filter((r): r is LbRow => !!r);
+  const all = useMemo(() => (lb ?? []).filter((r): r is LbRow => !!r), [lb]);
   // Filtre par classe : places et écarts recalculés dans la classe (ex-æquo au même rang).
-  const rows = cls
-    ? all
-        .filter((r) => r.car_class === cls)
-        .map((r, _i, same) => ({ ...r, rank: same.filter((x) => x.time < r.time).length + 1 }))
-    : all;
+  // Fait une fois par changement de données, pas à chaque rendu : la place d'un temps est
+  // sa première position dans la liste triée (= nombre de temps strictement meilleurs + 1).
+  const rows = useMemo(() => {
+    if (!cls) return all;
+    const same = all.filter((r) => r.car_class === cls);
+    const rankOf = new Map<number, number>();
+    same
+      .map((r) => r.time)
+      .sort((a, b) => a - b)
+      .forEach((time, i) => {
+        if (!rankOf.has(time)) rankOf.set(time, i + 1);
+      });
+    return same.map((r) => ({ ...r, rank: rankOf.get(r.time) ?? r.rank }));
+  }, [all, cls]);
   const list: (LbRow | null)[] | null = lb === null ? null : cls ? rows : lb;
   const me = rows.find(isMe) ?? null;
   const best = rows[0]?.time ?? null;

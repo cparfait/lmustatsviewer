@@ -865,6 +865,38 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 3) — Audit externe du 4/12 : premier tri, douze correctifs courts
+
+**Source** : `AUDIT-2026-12-04.md` et `A-FAIRE-AUDIT-2026-12-04.md` (51 tâches, non versionnés). Une quinzaine de constats vérifiés dans le code : presque tous exacts, gravité surévaluée pour une app de bureau mono-utilisateur. Écarts relevés : `npm audit --omit=dev` donnait 2 vulnérabilités (pas 5) ; la clé de signature est ignorée par git et n'a jamais été commitée ; la contradiction d'ordre des classes (§3.6, ligne « `CLASS_ORDER` ») est une ligne de doc périmée face au code (`LMP2 WEC` = 2, `LMP2 ELMS` = 3), à trancher par le mainteneur.
+
+Branche `audit/correctifs-rapides` (locale, non poussée), un commit par item :
+
+- ✅ **1.5** `npm audit fix` : `i18next` 26.7.2, `cross-spawn` 7.1.2 → 0 vulnérabilité.
+- ✅ **1.3 / 1.4** `release.yml` : job `release` sauté hors tag `v*` ; `permissions: contents: read` par défaut dans les deux workflows ; job `audit` dans `ci.yml` (`npm audit` bloquant à partir de `high`, `cargo audit` informatif). `target/` reste dans le cache de la release (le retirer = DuckDB recompilé à chaque version).
+- ✅ **2.1** `reset_index` dans une transaction. **2.4** `PRAGMA busy_timeout=5000` (mono-instance et dédoublonnage de `setup_laps` non faits).
+- ✅ **2.3** `scan_setups` : un `.svm` présent mais illisible garde sa ligne ; une date illisible n'annule plus le scan.
+- ✅ **3.3** Constance : `consistencyPct` (`lib/regularity.ts`), `null` sans écart-type → « — » (plus de 100 % sur un tour). Convention population/échantillon non unifiée.
+- ✅ **3.7** `lib/streamEvents.ts` (`isPenaltyOf`, `isContactOf`) : nom en tête de ligne + verbe (`received` / `served` / `finished before`), format relevé dans les fichiers de résultats. À noter, non modifié : une pénalité reçue puis purgée compte toujours pour deux lignes.
+- ✅ **3.9** Départage `s.id, r.id` sur tous les tris de la liste des séances. **3.10** `versions_at_least_sql` : filtre « version ≥ » par `compare_versions` (séances, records, « mes combos »).
+- ✅ **4.4** `lock().unwrap()` → `unwrap_or_else(|e| e.into_inner())` (saisie vocale, STT, assets, serveur de widgets).
+- ✅ **5.5** `lib/listenerBag.ts` : écouteurs retirés même si le composant est démonté avant la fin de `listen()`.
+- ✅ Changelog 1.0.11 (`dev`), section « fixed ». `tsc -b` OK, lint 0 erreur (6 avertissements existants), 9065 tests JS OK, `cargo test --lib` 248 OK. Non vérifié dans l'app lancée (ni `npm run build`).
+- ⏳ **En attente d'une décision du mainteneur** : définition unique du tour valide (3.1), tour optimal (3.2), compteur « Tours » du Profil (3.5), deux médianes (3.6), ordre des classes (3.8), purge avec quarantaine (2.2), SteamID (6.7), clé de signature (1.1 : régénérer la paire impose une version-pont signée par l'ancienne clé).
+- ⏳ **À vérifier** : `community/backups/` n'a plus de dump depuis le 2/10 et contient six fichiers de 0 octet (6.8).
+- 📋 **Prochaine étape** : relire et fusionner `audit/correctifs-rapides` dans `main` ; trancher les points en attente ci-dessus ; ensuite commandes d'indexation hors du thread principal (4.1, 4.2).
+
+### 2026-12-04 (suite 2) — Préparation du US Track Pack 3 (sortie le 8/12 avec LMU V1.5)
+
+**Annonce officielle (3/12)** : Watkins Glen (tracés GP et court) et Indianapolis Motor Speedway (tracé routier, pas l'ovale), le 8/12/2026 avec la V1.5 (départs par catégorie, voix du directeur de course, refonte RaceControl.gg, écran Daily Race, réseau).
+
+- ✅ `public/data/circuits.json` : drapeau `indianapolis` → us (`watkins`/`glen` y étaient). Liste `circuits` (noms de dossiers de setups) non touchée : noms exacts inconnus avant la sortie.
+- ✅ `src/lib/racePlan/sun.ts` : Watkins Glen, Indianapolis, et aussi Daytona et Laguna Seca qui manquaient (pas de lever/coucher du soleil dans le plan de course).
+- ✅ `src/lib/engineer/forecast.ts` : alias de dossiers `watkins`, `ims` (à confirmer).
+- ❌ Noms de virages Watkins Glen **non ajoutés** : numérotation ambiguë (Bus Stop non numéroté sur les cartes du circuit, 11 virages GP / 7 court, sources contradictoires) → règle §7 « numérotation ambiguë = non listé ». Indianapolis : version du tracé routier du jeu inconnue.
+- ✅ Changelog 1.0.11 (`dev`). `tsc -b` OK, lint 0 erreur (6 avertissements existants), 9035 tests OK.
+- ✅ Liste des vérifications du 8/12 : section « 00000 » en tête de `VALIDATION-EN-JEU.md` (sessions par tracé, fichiers à ramener, intégration, risques V1.5).
+- 📋 **Prochaine étape (8/12, suivre `VALIDATION-EN-JEU.md` § 00000)** : `TrackVenue` / `track_course` exacts → `TRACK_MAP` / `COURSE_MAP` d'`ohne_speed.ts` (tracé court ≠ GP) ; tracés embarqués `src-tauri/src/data/tracks/*.json` + `BUNDLED_TRACKS` (`live.rs`) + `community/site/assets/tracks.js` ; noms des dossiers de setups (`circuits.json`, `FOLDER_ALIASES`) ; détection des virages. Tester la V1.5 : départ par catégorie (détection grille/départ de `live.rs`), doublon voix du directeur de course / nos annonces SC et pénalités, REST et mémoire partagée.
+
 ### 2026-12-04 (suite) — CI Rust réparée, retours sur la 1.0.10
 
 - 🐛 **CI Rust en échec depuis le 21/11** (et donc release 1.0.10 jamais construite) : le binaire de test sortait en `STATUS_DLL_NOT_FOUND`. Cause : la nouvelle disposition « build-dir » de cargo (stable récente, CI) place l'exe de test sous `target/<profil>/build/<pkg>/<hash>/out/`, alors que `build.rs` copiait les DLL vosk/sherpa via `OUT_DIR.ancestors().nth(3)` (faux dans la nouvelle disposition) et que seul le dossier vosk était dans le PATH (link-search). Correctifs : `build.rs` remonte jusqu'au dossier `build` et déclare aussi `resources/stt/sherpa` en link-search ; `ci.yml` ajoute les deux dossiers au PATH de `cargo test`. En local (Rust 1.100) l'ancienne disposition masquait le problème.
@@ -874,7 +906,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - Le tag `v1.0.10` (aucune release publiée) doit être déplacé sur le commit du correctif pour relancer la release.
 - ✅ Tag `v1.0.10` déplacé sur `52e3641` (accord de Cris), CI verte, release relancée.
 - 🎬 Vidéo 1.0.10 revue avec Cris : ordre ingénieur (annonces) → répondant → setups → débrief → Live + tablette → overlays VR/OBS (BETA, nouvelle scène) → classements communautaires du site (nouvelle scène, capture EN sombre du site en ligne) → configuration (coach IA + lancement des outils) → télémétrie Studio en dernier → fin. 88,5 s ; timings centralisés dans `gen.py` (`ORDER` en temps de musique) → `vo/timing.json` lu par `vo-build.sh` et `subs.py`. Voix tablette/overlays/classements/config régénérées (clé Cartesia 1 épuisée, clé 2 utilisée). Chapitres YouTube : 0:00, 0:27, 0:42, 0:56, 1:11. Cris fera des captures vidéo en jeu ce soir.
-- 📋 **Prochaine étape** : captures (`-Set new` + `live-overview`) et vidéos en jeu de Cris dans la vidéo ; puis, vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes, publier ; puis captures `capture-set.ps1 -Set new` pour la vidéo.
+- ✅ **Brouillon de release v1.0.10 prêt** (`.exe`, `.sig`, `latest.json` 1.0.10). Notes complètes trop longues pour GitHub (227 000 car. > 125 000) : le brouillon porte FR + EN, et une ligne renvoie ES/DE/IT vers la fenêtre « Nouveautés » de l'app. Pas de lien vers le changelog du site : cette page lit les notes sur GitHub, elle n'aurait que FR/EN. Pas de redéploiement du site nécessaire pour le nouveau titre.
+- ✅ **Vidéo** : diapo Live/tablette, image en double corrigée (`tablet-dark.png` provisoire = carte Live, à remplacer par la vraie capture tablette) ; setups, « no AI needed » retiré (titre « Two setups, side by side », voix off 5 langues régénérée « côte à côte », fiche YouTube, `ANNONCES-1.0.10.md`).
+- ✅ **Vidéo 1.0.10 publiée sur YouTube** (https://youtu.be/zzeHS1HGKmE, publique le 2026-12-04 à la demande du mainteneur, release GitHub déjà publiée) : rendu provisoire (images provisoires), titre, description et chapitres EN, tags, langue anglaise, miniature « BIGGEST UPDATE! » (`youtube/miniature.jpg`, écrans de nouveautés seulement). Titre et description FR/ES/DE/IT dans Studio › Langues (titres DE/IT raccourcis sous 100 caractères dans `fiche.md`). Restent à faire par le mainteneur (sélecteurs de fichiers) : pistes audio `out/audio-xx.wav`, sous-titres `youtube/subs-xx.srt`, (la description annonce 5 pistes audio : à ajouter vite).
+- ✅ **Annonces simplifiées** (`ANNONCES-1.0.10.md`) : Discord en 5 messages courts au format de la 1.0.9, forum EN court ; lien vidéo à compléter.
+- ✅ **Discord** : 5 messages postés dans #annonces (2026-12-04, 11 h), lien GitHub entre `< >` pour ne garder que l'aperçu YouTube.
+- ✅ **Pistes audio FR/ES/DE/IT** importées sur YouTube (traitement en cours chez YouTube).
+- ✅ **Lien direct de l'installeur** (`releases/download/v1.0.10/LMU.Stats.Viewer_1.0.10_x64-setup.exe`) à la place de `releases/latest` dans les 5 messages Discord (modifiés) et dans tout `ANNONCES-1.0.10.md`.
+- ✅ **Overtake** : message de mise à jour FR + EN rédigé (section 5 de `ANNONCES-1.0.10.md`, même format que la 1.0.9), à poster par le mainteneur.
+- ✅ **Vidéos de présentation (7/11) → une seule vidéo multilingue** : pas de fusion possible des vues/commentaires sur YouTube. Vidéo principale = EN (176 vues). Voix FR/ES/DE/IT recalées scène par scène sur le montage EN de 81 s (script `realign.py` du scratchpad : passage parlé de chaque scène placé au début de la scène EN, resserré de 12 % max, débordement < 1 s), mixées sur le fond EN sans voix (`work/pres-bed`) → `brag-output/work/pres-multi/audio-{fr,es,de,it}.wav` (81 s, −15,8 LUFS comme les originaux). À faire : import des pistes sur la vidéo EN, titres/descriptions FR/ES/DE/IT, passage des 4 autres en non répertoriée + commentaire épinglé.
+- ✅ **Site** : « Captures » et « Installation » retirés du menu (`community/site/assets/site.js`, `NAV`) ; sections conservées sur la page d'accueil ; `site.js?v=83` sur toutes les pages (classements/combo/pilote étaient en v82). Déployé le 2026-12-04 (11 h 39), vérifié en ligne.
+- 📋 **Prochaine étape** : pistes audio de la présentation sur la vidéo EN ; poster la mise à jour sur Overtake (version `1.0.10`) ; sous-titres `subs-xx.srt` (facultatif) ; forum LMU et Reddit si voulu. Plus tard : captures réelles (`-Set new`, tablette, Studio) et vidéos en jeu, nouveau rendu et remplacement de la vidéo.
 
 ### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)
 

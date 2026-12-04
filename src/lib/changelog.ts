@@ -69,6 +69,73 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.0.11",
+    date: "2026-12-08",
+    dev: true,
+    localized: true,
+    sections: [
+      {
+        kind: "added",
+        items: [
+          {
+            en: "US Track Pack 3 ready: Watkins Glen and Indianapolis get their flag and their sunrise and sunset times in the race plan. Daytona and Laguna Seca get them too.",
+            fr: "US Track Pack 3 prêt : Watkins Glen et Indianapolis ont leur drapeau et leurs heures de lever et de coucher du soleil dans le plan de course. Daytona et Laguna Seca les reçoivent aussi.",
+            es: "US Track Pack 3 listo: Watkins Glen e Indianápolis tienen su bandera y sus horas de salida y puesta del sol en el plan de carrera. Daytona y Laguna Seca también.",
+            de: "US Track Pack 3 bereit: Watkins Glen und Indianapolis haben ihre Flagge sowie Sonnenauf- und -untergang im Rennplan. Daytona und Laguna Seca ebenfalls.",
+            it: "US Track Pack 3 pronto: Watkins Glen e Indianapolis hanno la loro bandiera e gli orari di alba e tramonto nel piano gara. Anche Daytona e Laguna Seca.",
+          },
+        ],
+      },
+      {
+        kind: "fixed",
+        items: [
+          {
+            en: "Single-lap session: consistency no longer shows 100%. With one lap, spread and consistency show a dash.",
+            fr: "Séance à un seul tour : la constance n'affiche plus 100 %. Avec un seul tour, l'écart-type et la constance affichent un tiret.",
+            es: "Sesión de una sola vuelta: la regularidad ya no muestra 100 %. Con una vuelta, la desviación y la regularidad muestran un guion.",
+            de: "Sitzung mit nur einer Runde: Die Konstanz zeigt nicht mehr 100 %. Bei einer Runde stehen Streuung und Konstanz als Strich.",
+            it: "Sessione di un solo giro: la costanza non mostra più 100 %. Con un giro, deviazione e costanza mostrano un trattino.",
+          },
+          {
+            en: "Debrief: penalties and contacts of a driver with a similar name are no longer counted as yours.",
+            fr: "Débrief : les pénalités et contacts d'un pilote au nom proche du vôtre ne vous sont plus attribués.",
+            es: "Informe: las penalizaciones y contactos de un piloto con un nombre parecido ya no se te atribuyen.",
+            de: "Debrief: Strafen und Kontakte eines Fahrers mit ähnlichem Namen werden dir nicht mehr zugerechnet.",
+            it: "Debrief: penalità e contatti di un pilota con un nome simile non ti vengono più attribuiti.",
+          },
+          {
+            en: "Game version filter: versions are compared as numbers, so a version 10 is no longer sorted before a version 9.",
+            fr: "Filtre par version du jeu : les versions sont comparées comme des nombres, une version 10 ne passe plus avant une version 9.",
+            es: "Filtro por versión del juego: las versiones se comparan como números, una versión 10 ya no queda antes que una 9.",
+            de: "Filter nach Spielversion: Versionen werden als Zahlen verglichen, eine Version 10 steht nicht mehr vor einer Version 9.",
+            it: "Filtro per versione del gioco: le versioni sono confrontate come numeri, una versione 10 non viene più prima di una 9.",
+          },
+          {
+            en: "Sessions list: a session no longer appears on two pages or goes missing when several rows tie on the sort.",
+            fr: "Liste des séances : une séance n'apparaît plus sur deux pages, ni ne disparaît, quand plusieurs lignes sont à égalité sur le tri.",
+            es: "Lista de sesiones: una sesión ya no aparece en dos páginas ni desaparece cuando varias filas empatan en el orden.",
+            de: "Sitzungsliste: Eine Sitzung erscheint nicht mehr auf zwei Seiten oder fehlt, wenn mehrere Zeilen in der Sortierung gleich sind.",
+            it: "Elenco sessioni: una sessione non compare più su due pagine né sparisce quando più righe sono pari nell'ordinamento.",
+          },
+          {
+            en: "Setups: a setup file that cannot be read for a moment keeps its type and its linked session.",
+            fr: "Setups : un fichier de setup momentanément illisible garde son type et sa séance liée.",
+            es: "Setups: un archivo de setup ilegible por un momento conserva su tipo y su sesión vinculada.",
+            de: "Setups: Eine kurzzeitig nicht lesbare Setup-Datei behält ihren Typ und ihre verknüpfte Sitzung.",
+            it: "Setup: un file di setup momentaneamente illeggibile conserva il tipo e la sessione collegata.",
+          },
+          {
+            en: "Reliability: a failed full reindex no longer leaves sessions without their laps, and a voice input error no longer closes the app.",
+            fr: "Fiabilité : une réindexation complète qui échoue ne laisse plus de séances sans leurs tours, et une erreur de la saisie vocale ne ferme plus l'app.",
+            es: "Fiabilidad: una reindexación completa fallida ya no deja sesiones sin sus vueltas, y un error de la entrada de voz ya no cierra la app.",
+            de: "Zuverlässigkeit: Eine fehlgeschlagene Neuindizierung lässt keine Sitzungen ohne Runden zurück, und ein Fehler der Spracheingabe schließt die App nicht mehr.",
+            it: "Affidabilità: una reindicizzazione completa fallita non lascia più sessioni senza giri, e un errore dell'input vocale non chiude più l'app.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.0.10",
     date: "2026-12-04",
     localized: true,

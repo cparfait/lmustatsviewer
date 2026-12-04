@@ -195,6 +195,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Leaderboards: in the main list, clicking the record holder now opens their combos (or the comparison for an anonymous driver).",
+            fr: "Classements : dans la liste générale, un clic sur le pilote du record ouvre maintenant ses combos (ou la comparaison pour un pilote anonyme).",
+            es: "Clasificaciones: en la lista general, un clic en el piloto del récord abre ahora sus combos (o la comparación si es anónimo).",
+            de: "Bestenlisten: In der Hauptliste öffnet ein Klick auf den Rekordhalter jetzt dessen Combos (oder den Vergleich bei einem anonymen Fahrer).",
+            it: "Classifiche: nell'elenco generale, un clic sul pilota del record apre ora i suoi combo (o il confronto per un pilota anonimo).",
+          },
+          {
+            en: "Leaderboards: in a driver's combos window, times and positions are now aligned from one row to the next.",
+            fr: "Classements : dans la fenêtre des combos d'un pilote, les temps et les places sont maintenant alignés d'une ligne à l'autre.",
+            es: "Clasificaciones: en la ventana de combos de un piloto, los tiempos y las posiciones ahora están alineados de una fila a otra.",
+            de: "Bestenlisten: Im Fenster mit den Combos eines Fahrers sind Zeiten und Plätze jetzt von Zeile zu Zeile ausgerichtet.",
+            it: "Classifiche: nella finestra dei combo di un pilota, tempi e posizioni sono ora allineati da una riga all'altra.",
+          },
+          {
             en: "Leaderboards: the driver comparison and driver combos windows now keep Tab inside them and give the focus back when closed; Escape closes only the window on top.",
             fr: "Classements : les fenêtres de comparaison et des combos d'un pilote gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture ; Échap ne ferme que la fenêtre du dessus.",
             es: "Clasificaciones: las ventanas de comparación y de combos de un piloto ahora mantienen Tab en su interior y devuelven el foco al cerrarse; Escape solo cierra la ventana de arriba.",

@@ -836,8 +836,11 @@ function DriverCombos({
                           </td>
                           <td className="px-2 py-1.5">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <CarLogo carName={c.car_model} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
-                              <span className="font-mono tabular-nums">{formatTime(c.time)}</span>
+                              {/* Logo et temps en largeur fixe : les temps et les places s'alignent d'une ligne à l'autre. */}
+                              <span className="flex w-8 shrink-0 justify-center">
+                                <CarLogo carName={c.car_model} className="h-3.5 w-auto object-contain opacity-80" />
+                              </span>
+                              <span className="w-[70px] shrink-0 text-right font-mono tabular-nums">{formatTime(c.time)}</span>
                               <span className="text-xs text-muted-foreground">
                                 P{c.rank}/{c.drivers}
                               </span>
@@ -847,8 +850,11 @@ function DriverCombos({
                             <td className="px-2 py-1.5">
                               {me ? (
                                 <span className="flex min-w-0 items-center gap-1.5">
-                                  <CarLogo carName={me.car_model} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
-                                  <span className="font-mono tabular-nums">{formatTime(me.time)}</span>
+                                  {/* Logo et temps en largeur fixe : les temps et les places s'alignent d'une ligne à l'autre. */}
+                                  <span className="flex w-8 shrink-0 justify-center">
+                                    <CarLogo carName={me.car_model} className="h-3.5 w-auto object-contain opacity-80" />
+                                  </span>
+                                  <span className="w-[70px] shrink-0 text-right font-mono tabular-nums">{formatTime(me.time)}</span>
                                   <span className="text-xs text-muted-foreground">
                                     P{me.rank}/{me.drivers}
                                   </span>
@@ -2214,13 +2220,41 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
   );
 }
 
-/** Pilote du record du combo : « Vous » si c'est le joueur, sinon son nom (ou son repère s'il est anonyme). */
+/**
+ * Pilote du record du combo : « Vous » si c'est le joueur, sinon son nom (ou son repère s'il
+ * est anonyme). Comme dans un classement ouvert : un clic sur un pseudo ouvre ses combos, un
+ * clic sur un anonyme (pas de profil) la comparaison sur ce combo — sans ouvrir la ligne.
+ */
 function LeaderCell({ row, myTag }: { row: Row; myTag: string | null }) {
   const { t } = useTranslation();
   const l = row.leader;
   const mine = !!l && !!myTag && l.tag === myTag;
+  const [prof, setProf] = useState(false);
+  const [remote, setRemote] = useState<Record<string, string> | null>(null);
+  const name = (d: LbRow["driver"]) =>
+    d.name ? (d.homonym ? `${d.name} · ${d.tag}` : d.name) : t("leaderboard.anonDriver", { tag: d.tag });
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <TableCell className="px-2 py-1.5">
+      {/* Les fenêtres sont portées hors du tableau, mais leurs clics remontent l'arbre React
+          jusqu'à la ligne (qui ouvre le combo) : on les arrête ici. */}
+      {l && !mine && (prof || remote) && (
+        <span className="contents" onClick={stop}>
+          {prof && (
+            <DriverCombos
+              driver={l}
+              meTag={myTag}
+              current={row.q}
+              onClose={() => setProf(false)}
+              onCompare={(cq) => {
+                setProf(false);
+                setRemote(cq);
+              }}
+            />
+          )}
+          {remote && <RemoteCompare q={remote} tag={l.tag} meTag={myTag} name={name} onClose={() => setRemote(null)} />}
+        </span>
+      )}
       {!l ? (
         <span className="text-muted-foreground">—</span>
       ) : mine ? (
@@ -2229,17 +2263,29 @@ function LeaderCell({ row, myTag }: { row: Row; myTag: string | null }) {
           {t("leaderboard.recordYou")}
         </span>
       ) : l.name ? (
-        <span className="flex min-w-0 items-center font-medium" title={l.homonym ? `${l.name} · ${l.tag}` : l.name}>
+        <span className="flex min-w-0 items-center font-medium">
           <DriverMarks d={l} cls={row.combo.car_class} />
-          <span className="truncate">
+          <button
+            type="button"
+            onClick={(e) => (e.stopPropagation(), setProf(true))}
+            title={t("leaderboard.profTip")}
+            className="cursor-pointer truncate text-left hover:text-primary"
+          >
             {l.name}
             {l.homonym && <span className="text-muted-foreground"> · {l.tag}</span>}
-          </span>
+          </button>
         </span>
       ) : (
         <span className="flex items-center italic text-muted-foreground">
           <DriverMarks d={{}} />
-          {t("community.anonTag", { tag: l.tag })}
+          <button
+            type="button"
+            onClick={(e) => (e.stopPropagation(), setRemote(row.q))}
+            title={t("leaderboard.cmpTip")}
+            className="cursor-pointer truncate text-left italic hover:text-primary"
+          >
+            {t("community.anonTag", { tag: l.tag })}
+          </button>
         </span>
       )}
     </TableCell>

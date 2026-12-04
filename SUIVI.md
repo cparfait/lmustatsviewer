@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 28) — Classements : pilote du record cliquable, colonnes alignées
+
+- ✅ **Demande du mainteneur (page verrouillée, accord donné)** : dans la liste générale, le nom du pilote du record (`LeaderCell`) est un bouton. Pseudo → fenêtre de ses combos (`DriverCombos`) ; anonyme (pas de profil) → comparaison sur ce combo (`RemoteCompare`) ; « Vous » reste un texte. Le clic n'ouvre pas la ligne (`stopPropagation`). Les fenêtres sont rendues dans la cellule : leurs clics remontent l'arbre React jusqu'à la ligne, un `span` enveloppe les arrête.
+- ✅ **Retour d'essai (capture)** : dans la fenêtre des combos d'un pilote, les temps et les places n'étaient pas alignés (logos de largeurs différentes). Logo dans une case de 32 px, temps sur 70 px aligné à droite, pour les deux colonnes (lui et vous).
+- ✅ **Vérifié dans un navigateur**, banc d'essai temporaire (supprimé), faux backend : clic sur le pilote du record → ses combos, la ligne ne s'ouvre pas, un clic dans la fenêtre non plus ; pilote anonyme → comparaison ; Échap ferme et rend le focus au nom cliqué ; largeurs 32 / 70 px mesurées dans les deux colonnes. Pas vu dans l'app avec de vraies données.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK.
+- 📋 **Prochaine étape** : essai du mainteneur ; question ouverte du mainteneur : mêmes informations entre le classement de l'app et celui du site ? (comparaison à faire, voir la réponse en séance).
+
 ### 2026-12-04 (suite 27) — Modales de Classements vérifiées dans un navigateur
 
 - ℹ️ Retour du mainteneur « le clic sur un pilote ne fonctionne pas », puis précision : le clic fonctionne une fois un circuit ouvert. **Pas de défaut, aucun code modifié.**

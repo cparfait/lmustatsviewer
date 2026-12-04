@@ -53,7 +53,9 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 {
+    // Chiffres hexadécimaux seulement : découper par octets une chaîne non ASCII
+    // (valeur de configuration abîmée) tomberait au milieu d'un caractère → panique.
+    if s.len() % 2 != 0 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..s.len())
@@ -481,4 +483,23 @@ pub async fn ai_list_models(
         .await
         .map_err(|e| net_err("requête list-models IA", e))?;
     read_json(resp).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une valeur stockée abîmée (non ASCII, signe, longueur impaire) est refusée
+    /// sans panique ; une clé chiffrée fait l'aller-retour.
+    #[test]
+    fn from_hex_rejects_anything_but_hex_digits() {
+        assert_eq!(from_hex("0aff"), Some(vec![0x0a, 0xff]));
+        assert_eq!(from_hex(""), Some(vec![]));
+        for bad in ["é0", "aé", "0é0", "€€", "+f", "abc", "zz"] {
+            assert_eq!(from_hex(bad), None, "{bad}");
+        }
+        assert!(decrypt_key("clé abîmée ééé").is_err());
+        let enc = encrypt_key("sk-test").unwrap();
+        assert_eq!(decrypt_key(&enc).unwrap(), "sk-test");
+    }
 }

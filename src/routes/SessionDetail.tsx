@@ -2025,6 +2025,12 @@ function StrategyTab({
 
 // ── Onglets : messages, incidents, pénalités ─────────────────────────────────
 
+/**
+ * Ligne du joueur dans les onglets d'événements : fond bleu léger et cadre bleu complet.
+ * Un contour (et non une bordure) : il entoure la ligne entière sans en changer la hauteur.
+ */
+const PLAYER_ROW_CLS = "bg-sky-500/10 outline-1 -outline-offset-1 outline-sky-500";
+
 /** Instant d'un événement dans la séance, en `m:ss`. */
 function EventTimeCell({ et }: { et: number }) {
   return (
@@ -2120,7 +2126,7 @@ function EventListTab({
               return (
                 <TableRow
                   key={i}
-                  className={cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500")}
+                  className={cn(i % 2 === 1 && "bg-muted/30", isPlayer && PLAYER_ROW_CLS)}
                 >
                   <EventTimeCell et={e.et} />
                   <TableCell className={cn("text-sm", isPlayer && "font-medium text-sky-600 dark:text-sky-300")}>
@@ -2177,7 +2183,7 @@ function IncidentsTab({
                 (inc
                   ? inc.driver === playerName || inc.other === playerName
                   : e.text.includes(playerName));
-              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && PLAYER_ROW_CLS);
               if (!inc) {
                 return (
                   <TableRow key={i} className={rowCls}>
@@ -2282,7 +2288,7 @@ function PenaltiesTab({
                     : null;
               const isPlayer = playerName !== "" && (driver ? driver === playerName : !p && e.text.includes(playerName));
               const time = <EventTimeCell et={e.et} />;
-              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && PLAYER_ROW_CLS);
               if (!p) {
                 return (
                   <TableRow key={i} className={rowCls}>
@@ -2468,7 +2474,7 @@ function TrackLimitsTab({
                   key={i}
                   className={cn(
                     i % 2 === 1 && "bg-muted/30",
-                    isPlayer && "bg-sky-500/10"
+                    isPlayer && PLAYER_ROW_CLS
                   )}
                 >
                   {/* Heure — format mm:ss.mmm */}

@@ -118,6 +118,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Penalità: una squalifica mostra il pilota quando il risultato della sessione ha un solo squalificato. Il messaggio del gioco non nomina nessuno.",
           },
           {
+            en: "Session detail: your rows in the chat, incidents, penalties and track limits tabs are framed in blue all the way round.",
+            fr: "Détail de séance : vos lignes dans les onglets Chat, Incidents, Pénalités et Limites de piste sont entourées de bleu sur tout le tour.",
+            es: "Detalle de sesión: tus filas en las pestañas Chat, Incidentes, Penalizaciones y Límites de pista tienen un marco azul completo.",
+            de: "Sitzungsdetail: Deine Zeilen in den Reitern Chat, Vorfälle, Strafen und Streckenbegrenzungen sind rundum blau umrahmt.",
+            it: "Dettaglio sessione: le tue righe nelle schede Chat, Incidenti, Penalità e Limiti di pista hanno una cornice blu completa.",
+          },
+          {
             en: "Session detail: every other row is shaded in the chat, incidents, penalties and track limits tabs.",
             fr: "Détail de séance : une ligne sur deux est colorée dans les onglets Chat, Incidents, Pénalités et Limites de piste.",
             es: "Detalle de sesión: una de cada dos filas está sombreada en las pestañas Chat, Incidentes, Penalizaciones y Límites de pista.",

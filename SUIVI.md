@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 15) — Détail de séance : ligne du joueur entourée de bleu
+
+- Retour du mainteneur (capture, onglet Pénalités) : seul le bas de la ligne du joueur était bleu (`border-sky-500` colorait la bordure basse de la ligne, plus le filet gauche).
+- ✅ `SessionDetail.tsx` : constante `PLAYER_ROW_CLS` (fond bleu léger + contour bleu complet, `outline` rentré d'un pixel) pour les onglets Chat, Incidents, Pénalités et Limites de piste.
+- ✅ `tsc -b`, eslint, `npm test` OK. Non vu à l'écran.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 14) — Détail de séance : une ligne sur deux colorée
 
 - Demande du mainteneur (capture de l'onglet Chat).

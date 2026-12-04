@@ -1,15 +1,5 @@
-import { useMemo, useState, useCallback } from "react";
+import { lazy, Suspense, useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
 import { useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,7 +20,6 @@ import { getCircuitFlagUrlSync, classChartColor } from "@/lib/staticData";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import {
   cn,
-  chartTooltipStyle,
   classOrder,
   formatTime,
   formatSectorSeconds,
@@ -58,7 +47,14 @@ import {
   Package,
 } from "lucide-react";
 import { FilterField } from "@/components/FilterField";
-import { LapChartModal } from "@/components/LapChartModal";
+
+// Recharts (~400 Ko) hors du démarrage (audit 5.2) : le Dashboard est la première page
+// affichée et fait partie du chunk initial. Le graphe et la fenêtre des tours arrivent
+// dans leur propre morceau, après le premier rendu.
+const RecordsByClassChart = lazy(() => import("@/components/RecordsByClassChart"));
+const LapChartModal = lazy(() =>
+  import("@/components/LapChartModal").then((m) => ({ default: m.LapChartModal })),
+);
 import { Tip } from "@/components/ui/tooltip";
 import { useAppStore } from "@/stores/app";
 import type { BestLapRow } from "@/lib/api";
@@ -538,49 +534,9 @@ export function Dashboard() {
           <TableTitle title={t("dashboard.recordsByClass")} />
           <CardContent className="pt-3">
             <div className="h-[230px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={lapsByClass}
-                  layout="vertical"
-                  margin={{ top: 5, right: 16, left: 50, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="var(--color-border)"
-                    horizontal={false}
-                  />
-                  <XAxis
-                    type="number"
-                    allowDecimals={false}
-                    tick={{
-                      fontSize: 10,
-                      fill: "var(--color-muted-foreground)",
-                    }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="class"
-                    tick={{
-                      fontSize: 10,
-                      fill: "var(--color-muted-foreground)",
-                    }}
-                    width={80}
-                  />
-                  <Tooltip {...chartTooltipStyle} />
-                  <Bar dataKey="records" radius={[0, 4, 4, 0]}>
-                    {lapsByClass.map((entry, idx) => (
-                      <Cell
-                        key={idx}
-                        fill={entry.fill}
-                        fillOpacity={0.65}
-                        stroke={entry.fill}
-                        strokeOpacity={0.85}
-                        strokeWidth={1}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={null}>
+                <RecordsByClassChart data={lapsByClass} />
+              </Suspense>
             </div>
           </CardContent>
         </Card>
@@ -588,7 +544,9 @@ export function Dashboard() {
 
       {/* Modale graphe de tours */}
       {lapChartSessionId != null && (
-        <LapChartModal sessionId={lapChartSessionId} onClose={closeLapChart} />
+        <Suspense fallback={null}>
+          <LapChartModal sessionId={lapChartSessionId} onClose={closeLapChart} />
+        </Suspense>
       )}
     </div>
   );

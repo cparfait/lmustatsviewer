@@ -33,6 +33,9 @@ use crate::xml_parser::{parse_xml_file, ParsedDriver};
 pub async fn sync_index(app: AppHandle) -> Result<IndexReport, AppError> {
     run_blocking(move || {
         let _guard = index_guard();
+        if let Ok(dir) = quarantine_dir(&app) {
+            clean_quarantine(&dir, now_secs());
+        }
         sync_index_in(&app.state::<DbState>(), &mut progress_emitter(&app))
     })
     .await
@@ -123,8 +126,8 @@ fn purge_filter_sql(purge_type: &str) -> &'static str {
 /// `purge_type` = `"global"` (défaut) ou `"player"`. Supprime les lignes
 /// `xml_index` concernées ; la cascade des clés étrangères nettoie
 /// `sessions` / `results` / `laps` / `stream_events`. Les `event_id`
-/// sont recalculés ensuite. Renvoie le nombre de fichiers XML purgés.
-/// (Reproduit `purgeEmptySessions` de la V1.)
+/// sont recalculés ensuite. Les XML partent en quarantaine (30 jours), ils ne
+/// sont plus effacés sur-le-champ.
 #[tauri::command]
 pub async fn purge_empty_sessions(
     purge_type: Option<String>,
@@ -133,36 +136,124 @@ pub async fn purge_empty_sessions(
     run_blocking(move || {
         let _guard = index_guard();
         let mode = purge_type.as_deref().unwrap_or("global");
+        let quarantine = quarantine_dir(&app)?;
         let db = app.state::<DbState>();
         let mut conn = get_conn(&db)?;
-        purge_empty_in(&mut conn, mode)
+        purge_empty_in(&mut conn, mode, &quarantine)
     })
     .await
 }
 
-/// Mtime (secondes) d'un fichier, `None` s'il est illisible.
-fn file_mtime_secs(path: &Path) -> Option<i64> {
-    std::fs::metadata(path)
-        .ok()?
-        .modified()
-        .ok()?
+/// Mtime d'un fichier à la précision du système de fichiers, `None` s'il est
+/// illisible.
+fn file_mtime(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).ok()?.modified().ok()
+}
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .ok()
         .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Sous-dossier des données de l'app où la purge range les XML retirés.
+const QUARANTINE_DIR: &str = "purged";
+/// Durée de garde d'un fichier en quarantaine.
+const QUARANTINE_KEEP_SECS: i64 = 30 * 86_400;
+/// Part des fichiers indexés au-delà de laquelle la purge est refusée d'un bloc :
+/// une lecture fautive (nouveau format du jeu) ferait passer tout l'historique
+/// pour vide.
+const PURGE_MAX_SHARE_PCT: usize = 50;
+/// En deçà de ce nombre de fichiers à retirer, le seuil ne s'applique pas : sur
+/// une petite base, quelques séances vides pèsent vite plus de la moitié.
+const PURGE_SHARE_FLOOR: usize = 10;
+
+fn quarantine_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
+    app.path()
+        .app_data_dir()
+        .map(|d| d.join(QUARANTINE_DIR))
+        .map_err(|e| AppError::Internal(format!("app_data_dir: {e}")))
+}
+
+/// Le fichier, relu maintenant, est-il toujours « vide » au sens du mode ?
+/// Illisible → non (prudence : on ne retire pas ce qu'on ne sait pas lire).
+fn still_empty(path: &Path, mode: &str, player_name: &str) -> bool {
+    let Ok(parsed) = parse_xml_file(path) else {
+        return false;
+    };
+    let mut drivers = parsed.sessions.iter().flat_map(|s| s.drivers.iter());
+    match mode {
+        "player" => {
+            !player_name.is_empty()
+                && !drivers.any(|d| d.name == player_name && d.total_laps > 0)
+        }
+        _ => !drivers.any(|d| !d.laps.is_empty()),
+    }
+}
+
+/// Déplace un XML en quarantaine sous `{date de purge}__{nom}`. Autre volume
+/// que le dossier de résultats : copie, puis suppression de l'original.
+fn move_to_quarantine(path: &Path, dir: &Path, now: i64) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let dest = dir.join(format!("{now}__{name}"));
+    if std::fs::rename(path, &dest).is_ok() {
+        return Ok(());
+    }
+    std::fs::copy(path, &dest)?;
+    if let Err(e) = std::fs::remove_file(path) {
+        let _ = std::fs::remove_file(&dest);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Efface de la quarantaine les fichiers gardés depuis plus de 30 jours. Seuls
+/// les fichiers au nom `{date}__{nom}` sont concernés. Renvoie le nombre effacé.
+pub(crate) fn clean_quarantine(dir: &Path, now: i64) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(stamp) = name.split_once("__").and_then(|(s, _)| s.parse::<i64>().ok()) else {
+            continue;
+        };
+        if now - stamp > QUARANTINE_KEEP_SECS && std::fs::remove_file(entry.path()).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 /// Corps de la purge, sur une connexion déjà verrouillée. Ne JAMAIS appeler
 /// `db::config_get` ici : il reprendrait le même verrou (`Mutex` non
 /// réentrant) et figerait l'application.
-pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeReport, AppError> {
+///
+/// Les XML retirés ne sont pas effacés : ils sont déplacés dans `quarantine`,
+/// où ils restent 30 jours (`clean_quarantine`).
+pub(crate) fn purge_empty_in(
+    conn: &mut Connection,
+    mode: &str,
+    quarantine: &Path,
+) -> Result<PurgeReport, AppError> {
     let filter = purge_filter_sql(mode);
+    let player_name: String = conn
+        .query_row("SELECT value FROM config WHERE key = 'player_name'", [], |r| r.get(0))
+        .optional()
+        .map_err(|e| AppError::Database(format!("purge player name: {e}")))?
+        .unwrap_or_default();
 
     // ── GARDE-FOU (mode « player ») ────────────────────────────────────────
     // Le filtre « player » sélectionne tout fichier SANS session du joueur. Or
     // `is_player` exige une égalité STRICTE entre `player_name` et le `<Name>`
     // du XML : pseudo changé en jeu, espace parasite ou config vidée → plus
-    // aucune ligne `is_player = 1` → le filtre retient 100 % des fichiers et la
-    // purge efface tout l'historique de résultats du jeu, définitivement.
+    // aucune ligne `is_player = 1` → le filtre retient 100 % des fichiers.
     // On refuse donc de purger tant qu'aucune session du joueur n'est indexée :
     // dans ce cas le problème est le nom du joueur, pas les fichiers.
     if mode == "player" {
@@ -172,17 +263,10 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
             })
             .map_err(|e| AppError::Database(format!("purge guard: {e}")))?;
         if player_rows == 0 {
-            let player_name: String = conn
-                .query_row("SELECT value FROM config WHERE key = 'player_name'", [], |r| {
-                    r.get(0)
-                })
-                .optional()
-                .map_err(|e| AppError::Database(format!("purge guard name: {e}")))?
-                .unwrap_or_default();
             return Err(AppError::Unsupported(format!(
                 "Purge annulée : aucune session n'est reconnue comme la tienne \
                  (nom de joueur « {} »). Vérifie le nom exact dans Config avant \
-                 de purger — sinon TOUS les fichiers de résultats seraient supprimés.",
+                 de purger — sinon TOUS les fichiers de résultats seraient retirés.",
                 if player_name.trim().is_empty() {
                     "(non renseigné)"
                 } else {
@@ -192,18 +276,14 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
         }
     }
 
-    let tx = conn
-        .transaction()
-        .map_err(|e| AppError::Database(format!("purge tx: {e}")))?;
-
     // 1. Récupérer la liste des (filename, file_path, mtime) à purger. On lit le
     //    `file_path` **stocké à l'indexation** plutôt que de le reconstruire
     //    depuis `results_dir` : si le dossier a changé en config depuis, on
-    //    effacerait un homonyme du nouveau dossier.
+    //    retirerait un homonyme du nouveau dossier.
     let list_sql =
         format!("SELECT id, filename, file_path, mtime FROM xml_index WHERE {filter}");
     let candidates: Vec<(i64, String, String, i64)> = {
-        let mut stmt = tx
+        let mut stmt = conn
             .prepare(&list_sql)
             .map_err(|e| AppError::Database(format!("purge list prepare: {e}")))?;
         let rows = stmt
@@ -218,34 +298,57 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
             .map_err(|e| AppError::Database(format!("purge list query: {e}")))?;
         rows.filter_map(|r| r.ok()).collect()
     };
+    let indexed: usize = conn
+        .query_row("SELECT COUNT(*) FROM xml_index", [], |r| r.get::<_, i64>(0))
+        .map_err(|e| AppError::Database(format!("purge count: {e}")))? as usize;
 
     // 1bis. Revalidation juste avant d'agir : l'index décrit le fichier tel
-    //   qu'il était au dernier scan. Un XML modifié depuis (rejoué, réécrit par
-    //   le jeu) peut avoir acquis des tours → on l'écarte, la prochaine sync le
-    //   réindexera. Un fichier présent mais illisible est écarté aussi (prudence).
-    //   Un fichier déjà absent du disque n'a rien à perdre : seule l'entrée
-    //   d'index part.
+    //   qu'il était au dernier scan. Chaque candidat encore présent est RELU :
+    //   il n'est retiré que s'il est toujours vide. La date de modification,
+    //   relevée à la précision du disque avant la lecture, est recontrôlée
+    //   après (et encore au moment du déplacement) : une réécriture dans la
+    //   même seconde ne passe plus pour « inchangé ». Un fichier illisible est
+    //   écarté (prudence). Un fichier déjà absent du disque n'a rien à perdre :
+    //   seule l'entrée d'index part.
     let mut report = PurgeReport::default();
-    let to_purge: Vec<(i64, String, String, i64)> = candidates
-        .into_iter()
-        .filter(|(_, _, file_path, mtime)| {
-            let path = Path::new(file_path);
-            if !path.exists() {
-                return true;
-            }
-            let unchanged = file_mtime_secs(path) == Some(*mtime);
-            if !unchanged {
-                report.skipped_changed += 1;
-            }
-            unchanged
-        })
-        .collect();
+    type Stamp = Option<std::time::SystemTime>;
+    let mut to_purge: Vec<(i64, String, String, i64, Stamp)> = Vec::new();
+    for (id, filename, file_path, mtime) in candidates {
+        let path = Path::new(&file_path);
+        if !path.exists() {
+            to_purge.push((id, filename, file_path, mtime, None));
+            continue;
+        }
+        let stamp = file_mtime(path);
+        let same_second = stamp
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+            == Some(mtime);
+        if same_second && still_empty(path, mode, &player_name) && file_mtime(path) == stamp {
+            to_purge.push((id, filename, file_path, mtime, stamp));
+        } else {
+            report.skipped_changed += 1;
+        }
+    }
+
+    // 1ter. Seuil : une purge qui retirerait plus de la moitié des fichiers
+    //   indexés est refusée d'un bloc, sans rien toucher.
+    if to_purge.len() > PURGE_SHARE_FLOOR && to_purge.len() * 100 > indexed * PURGE_MAX_SHARE_PCT {
+        return Err(AppError::Unsupported(format!(
+            "Purge annulée : elle retirerait {} fichiers sur {}, soit plus de la \
+             moitié de ton historique. Rien n'a été touché. Relance une \
+             réindexation complète ; si le compte reste le même, signale-le.",
+            to_purge.len(),
+            indexed
+        )));
+    }
+
+    let tx = conn
+        .transaction()
+        .map_err(|e| AppError::Database(format!("purge tx: {e}")))?;
 
     // 2. Mémoriser dans `purged_files` (filet de sécurité).
-    let now = std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let now = now_secs();
     {
         let mut stmt = tx
             .prepare(
@@ -257,7 +360,7 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
                     file_path = excluded.file_path",
             )
             .map_err(|e| AppError::Database(format!("purge remember prepare: {e}")))?;
-        for (_, filename, file_path, mtime) in &to_purge {
+        for (_, filename, file_path, mtime, _) in &to_purge {
             stmt.execute(params![filename, mtime, now, file_path])
                 .map_err(|e| AppError::Database(format!("purge remember: {e}")))?;
         }
@@ -269,7 +372,7 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
         let mut stmt = tx
             .prepare("DELETE FROM xml_index WHERE id = ?1")
             .map_err(|e| AppError::Database(format!("purge delete prepare: {e}")))?;
-        for (id, _, _, _) in &to_purge {
+        for (id, _, _, _, _) in &to_purge {
             report.index_removed += stmt
                 .execute(params![id])
                 .map_err(|e| AppError::Database(format!("purge delete: {e}")))?
@@ -280,25 +383,32 @@ pub(crate) fn purge_empty_in(conn: &mut Connection, mode: &str) -> Result<PurgeR
     tx.commit()
         .map_err(|e| AppError::Database(format!("purge commit: {e}")))?;
 
-    // 4. Supprimer physiquement les fichiers XML (règle V1 `_scan_empty_sessions`
-    //    avec `unlink`) — APRÈS le commit : si la transaction échoue, les
-    //    fichiers du joueur sont toujours là. En cas d'échec de suppression
-    //    (permissions, fichier verrouillé), l'entrée reste dans `purged_files`
-    //    comme filet de sécurité contre la réindexation au prochain lancement.
-    for (_, _, file_path, _) in &to_purge {
+    // 4. Sortir les XML du dossier de résultats, vers la quarantaine — APRÈS le
+    //    commit : si la transaction échoue, les fichiers du joueur sont toujours
+    //    là. En cas d'échec (permissions, fichier verrouillé), l'entrée reste
+    //    dans `purged_files` comme filet contre la réindexation au prochain
+    //    lancement. Un fichier réécrit depuis la relecture reste en place et
+    //    sort de `purged_files` : la prochaine indexation le reprend.
+    for (_, filename, file_path, _, stamp) in &to_purge {
         let path = PathBuf::from(file_path);
         if !path.is_file() {
-            continue; // déjà absent : rien à supprimer
+            continue; // déjà absent : rien à déplacer
         }
-        if std::fs::remove_file(&path).is_ok() {
+        if file_mtime(&path) != *stamp {
+            report.skipped_changed += 1;
+            let _ = conn.execute("DELETE FROM purged_files WHERE filename = ?1", params![filename]);
+            continue;
+        }
+        if move_to_quarantine(&path, quarantine, now).is_ok() {
             report.files_removed += 1;
         } else {
             report.files_failed += 1;
         }
     }
+    clean_quarantine(quarantine, now);
     if report.files_failed > 0 || report.skipped_changed > 0 {
         crate::app_warn!(
-            "[purge] index={} disque={} échecs disque={} écartés (modifiés)={}",
+            "[purge] index={} quarantaine={} échecs disque={} écartés (modifiés)={}",
             report.index_removed,
             report.files_removed,
             report.files_failed,
@@ -1418,7 +1528,7 @@ mod tests {
         let state = crate::db::state_from(crate::db::open_test_db());
         crate::db::config_set(&state, "player_name", "Ghost").unwrap();
         let mut conn = get_conn(&state).unwrap();
-        let err = purge_empty_in(&mut conn, "player").unwrap_err().to_string();
+        let err = purge_empty_in(&mut conn, "player", &test_dir("guard-q")).unwrap_err().to_string();
         assert!(err.contains("Ghost"), "{err}");
     }
 
@@ -1519,13 +1629,88 @@ mod tests {
 
         // b.xml rejoué après le scan : il contient désormais un tour.
         write_xml(&b, XML_LAPS, 2_000_000);
-        let report = purge_empty_in(&mut conn, "global").unwrap();
+        let quarantine = test_dir("purge-q");
+        let report = purge_empty_in(&mut conn, "global", &quarantine).unwrap();
         assert_eq!(report.index_removed, 1);
         assert_eq!(report.files_removed, 1);
         assert_eq!(report.skipped_changed, 1);
         assert_eq!(report.files_failed, 0);
-        assert!(!a.exists(), "a.xml (vide, inchangé) aurait dû être supprimé");
-        assert!(b.exists(), "b.xml (modifié) ne doit pas être supprimé");
+        assert!(!a.exists(), "a.xml (vide, inchangé) aurait dû quitter le dossier");
+        assert!(b.exists(), "b.xml (modifié) ne doit pas être retiré");
+        let kept: Vec<String> = std::fs::read_dir(&quarantine)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].ends_with("__a.xml"), "a.xml est gardé en quarantaine : {kept:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&quarantine);
+    }
+
+    /// Un XML vide réécrit avec un tour DANS LA MÊME SECONDE garde la même date
+    /// à la seconde : il est relu avant d'agir, et reste en place.
+    #[test]
+    fn purge_rereads_file_rewritten_in_the_same_second() {
+        let dir = test_dir("purge-same-second");
+        let a = dir.join("a.xml");
+        write_xml(&a, XML_EMPTY, 1_000_000);
+        write_xml(&dir.join("full.xml"), XML_LAPS, 1_000_000);
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+
+        write_xml(&a, XML_LAPS, 1_000_000);
+        let quarantine = test_dir("purge-same-second-q");
+        let report = purge_empty_in(&mut conn, "global", &quarantine).unwrap();
+        assert_eq!((report.index_removed, report.files_removed), (0, 0));
+        assert_eq!(report.skipped_changed, 1);
+        assert!(a.exists(), "le fichier a désormais un tour : il reste");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&quarantine);
+    }
+
+    /// Une purge qui retirerait plus de la moitié des fichiers indexés est
+    /// refusée d'un bloc : ni l'index ni le disque ne bougent.
+    #[test]
+    fn purge_refuses_more_than_half_of_the_files() {
+        let dir = test_dir("purge-share");
+        for i in 0..12 {
+            write_xml(&dir.join(format!("{i:02}.xml")), XML_EMPTY, 1_000_000);
+        }
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let quarantine = test_dir("purge-share-q");
+        let err = purge_empty_in(&mut conn, "global", &quarantine).unwrap_err().to_string();
+        assert!(err.contains("12 fichiers sur 12"), "{err}");
+        let indexed: i64 = conn.query_row("SELECT COUNT(*) FROM xml_index", [], |r| r.get(0)).unwrap();
+        assert_eq!(indexed, 12);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 12);
+
+        // Avec assez de séances pleines à côté, la même purge passe.
+        for i in 0..12 {
+            write_xml(&dir.join(format!("full{i:02}.xml")), XML_LAPS, 1_000_000);
+        }
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let report = purge_empty_in(&mut conn, "global", &quarantine).unwrap();
+        assert_eq!((report.index_removed, report.files_removed), (12, 12));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&quarantine);
+    }
+
+    /// La quarantaine s'efface au bout de 30 jours, pas avant, et ne touche
+    /// qu'aux fichiers qu'elle a nommés.
+    #[test]
+    fn quarantine_is_emptied_after_thirty_days() {
+        let dir = test_dir("quarantine");
+        let now = 2_000_000_000;
+        let old = dir.join(format!("{}__old.xml", now - QUARANTINE_KEEP_SECS - 1));
+        let recent = dir.join(format!("{}__recent.xml", now - QUARANTINE_KEEP_SECS + 60));
+        let foreign = dir.join("notes.txt");
+        for p in [&old, &recent, &foreign] {
+            std::fs::write(p, "x").unwrap();
+        }
+        assert_eq!(clean_quarantine(&dir, now), 1);
+        assert!(!old.exists() && recent.exists() && foreign.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -39,7 +39,7 @@ export interface IndexReport {
 export interface PurgeReport {
   /** Fichiers retirés de l'index. */
   indexRemoved: number;
-  /** XML supprimés du disque. */
+  /** XML sortis du dossier de résultats, gardés 30 jours en quarantaine. */
   filesRemoved: number;
   /** XML retirés de l'index mais restés sur le disque (verrouillés, droits). */
   filesFailed: number;

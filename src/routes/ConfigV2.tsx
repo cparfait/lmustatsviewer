@@ -1001,6 +1001,7 @@ export function ConfigV2() {
         .getState()
         .purgeEmptySessions(purgeType);
       const parts = [t("config.purgeDone", { count: report.indexRemoved })];
+      if (report.filesRemoved > 0) parts.push(t("config.purgeQuarantined"));
       if (report.skippedChanged > 0) {
         parts.push(t("config.purgeSkippedChanged", { count: report.skippedChanged }));
       }

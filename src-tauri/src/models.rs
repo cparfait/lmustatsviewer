@@ -127,7 +127,7 @@ pub struct IndexReport {
 pub struct PurgeReport {
     /// Fichiers retirés de l'index (avec leurs sessions).
     pub index_removed: u32,
-    /// Fichiers XML effectivement supprimés du disque.
+    /// Fichiers XML sortis du dossier de résultats (gardés 30 jours en quarantaine).
     pub files_removed: u32,
     /// Fichiers retirés de l'index mais restés sur le disque (verrouillés, droits).
     pub files_failed: u32,

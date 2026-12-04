@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { X, Brain } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 
@@ -16,12 +17,7 @@ export function AiCoachHelpModal({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Modal label={t("config.aiHelpTitle")} onClose={onClose} className="p-4">
       <div className="w-full max-w-lg rounded-lg border border-border/60 bg-card shadow-2xl">
         <div className="flex items-center gap-2 border-b border-primary/20 bg-primary/[0.08] px-4 py-3">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -72,6 +68,6 @@ export function AiCoachHelpModal({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

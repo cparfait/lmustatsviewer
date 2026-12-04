@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Keyboard: the AI coach help, cloud voice guide and test bench, and community sharing windows now keep Tab inside them and give the focus back when closed.",
+            fr: "Clavier : les fenêtres d'aide du coach IA, du guide et du banc d'essai des voix en ligne, et du partage communautaire gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.",
+            es: "Teclado: las ventanas de ayuda del coach IA, de la guía y del banco de pruebas de las voces en línea, y del uso compartido comunitario ahora mantienen Tab en su interior y devuelven el foco al cerrarse.",
+            de: "Tastatur: Die Fenster für die KI-Coach-Hilfe, die Anleitung und den Prüfstand der Online-Stimmen sowie das Community-Teilen halten Tab jetzt im Fenster und geben den Fokus beim Schließen zurück.",
+            it: "Tastiera: le finestre di aiuto del coach IA, della guida e del banco di prova delle voci online, e della condivisione con la community ora tengono Tab al loro interno e restituiscono il focus alla chiusura.",
+          },
+          {
             en: "Keyboard: the help, radio review, voice commands, voice messages and voice intro windows now keep Tab inside them and give the focus back when closed.",
             fr: "Clavier : les fenêtres d'aide, de revue radio, des commandes vocales, des messages vocaux et de présentation des voix gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.",
             es: "Teclado: las ventanas de ayuda, revisión de radio, comandos de voz, mensajes de voz y presentación de las voces ahora mantienen Tab en su interior y devuelven el foco al cerrarse.",

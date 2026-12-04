@@ -7,10 +7,11 @@
  * bouton génère, avec leur état dans le cache.
  */
 
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Headphones, Play, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PrepareVoice } from "@/components/CloudVoicePrepare";
@@ -258,7 +259,6 @@ const GeneratedPhrases = memo(function GeneratedPhrases({ lang, refresh }: { lan
 export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const overlayRef = useRef<HTMLDivElement>(null);
   const { settings, prep } = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   const [families] = useState(benchFamilies);
   const [vars, setVars] = useState<Record<string, Record<string, string>>>(() =>
@@ -268,27 +268,13 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
   const [freePrio, setFreePrio] = useState<VoicePriority>("critical");
   const [stamp, setStamp] = useState(0);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   // Verdicts resondés quand un réglage change, après une préparation, ou sur demande.
   const refresh = `${JSON.stringify(settings)}|${prep?.running ?? ""}|${prep?.outcome ?? ""}|${stamp}`;
   const textOf = (p: BenchPhrase) => benchText(getMessageText(lang, p.key), vars[p.key] ?? p.vars);
   const example = benchText(getMessageText(lang, "vFuelLaps"), { n: "2" });
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === overlayRef.current) onClose();
-      }}
-    >
+    <Modal label={t("config.cloudBenchTitle")} onClose={onClose} className="p-4">
       <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
@@ -385,6 +371,6 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
           <GeneratedPhrases lang={lang} refresh={refresh} />
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

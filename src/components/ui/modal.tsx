@@ -21,11 +21,14 @@ export function Modal({
   label,
   onClose,
   className,
+  backdropClose = true,
   children,
 }: {
   /** Nom annoncé par les lecteurs d'écran (titre de la modale). */
   label: string;
   onClose: () => void;
+  /** `false` : un clic sur le voile ne ferme pas (guides pas à pas). Échap ferme toujours. */
+  backdropClose?: boolean;
   /** Classes du voile (marges, z-index…). */
   className?: string;
   children: ReactNode;
@@ -59,7 +62,7 @@ export function Modal({
             className,
           )}
           onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
+            if (backdropClose && e.target === e.currentTarget) onClose();
           }}
         >
           <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>

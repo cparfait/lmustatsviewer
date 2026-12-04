@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 23) — Audit 7.1, troisième lot (12 modales sur 25)
+
+- ✅ **Migrées sur `ui/modal.tsx`** : `AiCoachHelpModal`, `CloudVoiceBench`, `CloudVoiceGuide` (guide pas à pas), et la modale locale de `CommunitySettings` (trois usages : aperçu de l'envoi ×2, fenêtre de partage), qui s'appuie maintenant sur la coquille partagée. Son bouton fermer avait `aria-label="close"` en dur : passé à `t("coach.close")`.
+- ✅ **Coquille** : nouvelle option `backdropClose={false}` (un clic sur le voile ne ferme pas ; Échap ferme toujours), pour `CloudVoiceGuide` qui refusait déjà la fermeture au clic à côté. Ses flèches gauche / droite gardent leur écouteur ; seule la branche Échap en est retirée (Radix s'en charge, sinon `onClose` partait deux fois).
+- ⏸️ **`IntroVideo` laissée telle quelle, exprès** : c'est la vidéo plein écran du lancement (z-200, fondu de sortie, lecture automatique), vue par tous au démarrage, et elle a déjà `role="dialog"`, `aria-modal` et Échap. Il ne lui manque qu'un nom accessible. La passer sur Radix sans pouvoir la voir risquerait le démarrage pour un gain faible.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Aucune de ces modales n'a été vue** dans l'app.
+- ⏳ **Reste** : `GuidedTour`, `OverlayLookSettings` (contient sans doute un `ColorPicker` à portail maison), les modales de `Classement` (page verrouillée : demander), `Live`, `Overlays` ; et `AICoachPanel`, `WhatsNewModal`, `ConfigV2` quand l'autre session aura commité.
+- 📋 **Prochaine étape** : essai du mainteneur au clavier sur les 12 modales migrées ; traiter le portail de `Combobox` / `ColorPicker` avant `OverlayLookSettings` ; puis `Live` et `Overlays`.
+
 ### 2026-12-04 (suite 22) — Audit 7.1, deuxième lot (8 modales sur 25)
 
 - ✅ **Migrées sur `ui/modal.tsx`** : `HelpModal` (son `createPortal` et ses `role` / `aria-*` posés à la main sont retirés), `RadioReviewModal`, `SpotterCommandsModal`, `VoiceMessagesModal`, `VoiceIntroModal`. Écouteurs `keydown` Échap maison retirés.

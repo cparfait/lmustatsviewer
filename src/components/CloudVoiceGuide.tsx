@@ -7,10 +7,10 @@
  */
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { BadgeEuro, Brain, CheckCircle2, ChevronLeft, ChevronRight, Gift, Hash, KeyRound, ListChecks, Mic, Radio, ShieldCheck, Siren, Sparkles, Zap, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 
 type GuideStep = { key: string; icon: React.ReactNode; points: number };
@@ -60,24 +60,20 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") setStep((n) => Math.min(n + 1, STEPS.length - 1));
       if (e.key === "ArrowLeft") setStep((n) => Math.max(n - 1, 0));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, STEPS.length]);
+  }, [STEPS.length]);
 
   // Même présentation que la visite guidée (`GuidedTour`) : bandeau orange avec icône, étape et
   // barre de progression, points cochés, pied avec raccourcis. Toutes les étapes sont empilées
   // dans la même case de grille (une seule visible) : la fenêtre ne change pas de taille.
-  return createPortal(
+  return (
     // Comme la visite : un clic à côté ne ferme pas (fermeture accidentelle).
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <Modal label={t(`${ns}.title`)} onClose={onClose} backdropClose={false} className="z-[60] bg-black/70 p-4">
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t(`${ns}.title`)}
         className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-background ring-2 ring-primary/80"
         style={{
           boxShadow:
@@ -181,7 +177,6 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
           </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

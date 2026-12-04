@@ -123,7 +123,7 @@ fn model_cache() -> &'static Mutex<HashMap<String, &'static Model>> {
 /// sans coût : il vit toute la durée de l'application, comme prévu pour un cache.
 pub(crate) fn get_model(app: &tauri::AppHandle, lang: &str) -> AppResult<&'static Model> {
     let code = lang.get(0..2).unwrap_or("en").to_lowercase();
-    let mut cache = model_cache().lock().unwrap();
+    let mut cache = model_cache().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(m) = cache.get(&code) {
         return Ok(*m);
     }

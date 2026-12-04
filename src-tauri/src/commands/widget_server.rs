@@ -650,7 +650,7 @@ pub fn widget_server_set_language(lang: String) -> Result<(), AppError> {
 mod tests {
     #[test]
     fn widget_page_title_uses_widget_name() {
-        *TITLES.lock().unwrap() = Some([("standings".to_string(), "Classement".to_string())].into_iter().collect());
+        *TITLES.lock().unwrap_or_else(|e| e.into_inner()) = Some([("standings".to_string(), "Classement".to_string())].into_iter().collect());
         let html = b"<html><head><title>LMU Stats Viewer</title></head></html>";
         let out = String::from_utf8(titled_page(html, "w=standings&bg=opaque").unwrap()).unwrap();
         assert!(out.contains("<title>LMU · Classement</title>"));

@@ -447,7 +447,7 @@ fn run(
     let mut opened = match open_stream(&tx, &wanted, &lost) {
         Ok(o) => {
             {
-                let mut c = ctl.lock().unwrap();
+                let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
                 c.device = o.name.clone();
                 c.fallback = o.fallback;
             }
@@ -518,7 +518,7 @@ fn run(
             match open_stream(&tx, &wanted, &lost) {
                 Ok(o) => {
                     let changed = {
-                        let mut c = ctl.lock().unwrap();
+                        let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
                         let changed = none_signaled || c.device != o.name || c.fallback != o.fallback;
                         c.device = o.name.clone();
                         c.fallback = o.fallback;
@@ -544,7 +544,7 @@ fn run(
                     if !none_signaled {
                         none_signaled = true;
                         crate::app_warn!("[voice_input] aucun micro : {e}");
-                        ctl.lock().unwrap().device.clear();
+                        ctl.lock().unwrap_or_else(|e| e.into_inner()).device.clear();
                         let _ = app.emit(
                             "voice-input-device",
                             DevicePayload { kind: "none", name: String::new(), wanted: wanted.clone() },
@@ -569,7 +569,7 @@ fn run(
 
         // Tampon circulaire + capture push-to-talk.
         let (muted, now, ptt_event) = {
-            let mut c = ctl.lock().unwrap();
+            let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
             c.level = peak_level(&chunk).max(c.level * 0.94);
             c.clock += chunk.len();
             c.ring.extend(chunk.iter().copied());
@@ -635,7 +635,7 @@ fn run(
         was_muted = false;
         let w = word.as_deref().unwrap_or("");
         // Copie du tampon circulaire, seulement quand on en a besoin.
-        let ring_now = || ctl.lock().unwrap().ring.iter().copied().collect::<Vec<i16>>();
+        let ring_now = || ctl.lock().unwrap_or_else(|e| e.into_inner()).ring.iter().copied().collect::<Vec<i16>>();
         wake = match std::mem::replace(&mut wake, Wake::Idle { hits: 0 }) {
             Wake::Idle { hits } => {
                 let _ = r.accept_waveform(&chunk);
@@ -732,8 +732,8 @@ pub struct MicStatus {
 /// `None` si le moteur ne tourne pas (micro ouvert à l'appui seulement).
 #[tauri::command]
 pub fn voice_input_status() -> Option<MicStatus> {
-    let slot = engine().lock().unwrap();
-    let c = slot.as_ref()?.ctl.lock().unwrap();
+    let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
+    let c = slot.as_ref()?.ctl.lock().unwrap_or_else(|e| e.into_inner());
     Some(MicStatus { device: c.device.clone(), fallback: c.fallback, level: c.level })
 }
 
@@ -748,9 +748,9 @@ pub fn voice_input_start(
 ) -> AppResult<MicOpened> {
     let device = device.unwrap_or_default().trim().to_string();
     let key = format!("{}|{}|{}", lang, wake_word.clone().unwrap_or_default(), device);
-    let mut slot = engine().lock().unwrap();
+    let mut slot = engine().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(e) = slot.as_ref().filter(|e| e.key == key) {
-        let c = e.ctl.lock().unwrap();
+        let c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
         return Ok(MicOpened { name: c.device.clone(), fallback: c.fallback, restarted: false });
     }
     *slot = None; // arrête l'ancien (Drop) : le micro est libéré avant d'ouvrir le nouveau
@@ -778,20 +778,20 @@ pub fn voice_input_start(
 /// Arrête le moteur (micro fermé).
 #[tauri::command]
 pub fn voice_input_stop() {
-    *engine().lock().unwrap() = None;
+    *engine().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// Le moteur tourne-t-il ?
 #[tauri::command]
 pub fn voice_input_running() -> bool {
-    engine().lock().unwrap().is_some()
+    engine().lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
 /// L'ingénieur parle : le mot déclencheur n'est pas cherché dans sa voix.
 #[tauri::command]
 pub fn voice_input_set_muted(muted: bool) {
-    if let Some(e) = engine().lock().unwrap().as_ref() {
-        e.ctl.lock().unwrap().muted = muted;
+    if let Some(e) = engine().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        e.ctl.lock().unwrap_or_else(|e| e.into_inner()).muted = muted;
     }
 }
 
@@ -800,9 +800,9 @@ pub fn voice_input_set_muted(muted: bool) {
 /// Renvoie `false` si le moteur ne tourne pas (l'appelant capte alors lui-même).
 #[tauri::command]
 pub fn ptt_begin(auto_send: bool) -> bool {
-    let slot = engine().lock().unwrap();
+    let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
     let Some(e) = slot.as_ref() else { return false };
-    let mut c = e.ctl.lock().unwrap();
+    let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
     let n = c.ring.len();
     let pre = (PREROLL_S * SR as f32) as usize;
     let buf: Vec<i16> = c.ring.iter().skip(n.saturating_sub(pre)).copied().collect();
@@ -834,9 +834,9 @@ pub(crate) fn take_last_utterance() -> Option<Vec<i16>> {
 #[tauri::command(async)]
 pub fn ptt_end(app: AppHandle, lang: String) -> AppResult<Option<String>> {
     let buf = {
-        let slot = engine().lock().unwrap();
+        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
         let Some(e) = slot.as_ref() else { return Ok(None) };
-        let mut c = e.ctl.lock().unwrap();
+        let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
         match c.ptt.take() {
             Some(p) => p.buf,
             None => return Ok(None),
@@ -864,9 +864,9 @@ pub struct PttTexts {
 #[tauri::command(async)]
 pub fn ptt_end_dual(app: AppHandle, lang: String, grammar: Vec<String>) -> AppResult<Option<PttTexts>> {
     let buf = {
-        let slot = engine().lock().unwrap();
+        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
         let Some(e) = slot.as_ref() else { return Ok(None) };
-        let mut c = e.ctl.lock().unwrap();
+        let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
         match c.ptt.take() {
             Some(p) => p.buf,
             None => return Ok(None),
@@ -882,8 +882,8 @@ pub fn ptt_end_dual(app: AppHandle, lang: String, grammar: Vec<String>) -> AppRe
 /// Abandonne la capture push-to-talk en cours (rien n'est dicté).
 #[tauri::command]
 pub fn ptt_cancel() {
-    if let Some(e) = engine().lock().unwrap().as_ref() {
-        e.ctl.lock().unwrap().ptt = None;
+    if let Some(e) = engine().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        e.ctl.lock().unwrap_or_else(|e| e.into_inner()).ptt = None;
     }
 }
 

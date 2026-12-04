@@ -76,7 +76,7 @@ fn create(dir: &std::path::Path) -> AppResult<OfflineRecognizer> {
 
 /// Charge le modèle (une fois) et le rend.
 fn load(app: &tauri::AppHandle) -> AppResult<Arc<OfflineRecognizer>> {
-    let mut slot = recognizer().lock().unwrap();
+    let mut slot = recognizer().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(r) = slot.as_ref() {
         return Ok(r.clone());
     }
@@ -87,7 +87,7 @@ fn load(app: &tauri::AppHandle) -> AppResult<Arc<OfflineRecognizer>> {
 
 /// Libère le modèle chargé (avant suppression des fichiers : Windows les garde ouverts).
 pub(crate) fn unload() {
-    *recognizer().lock().unwrap() = None;
+    *recognizer().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// Dictée libre d'échantillons 16 kHz mono (texte brut, ponctué).
@@ -137,7 +137,7 @@ pub struct ParakeetStatus {
 pub fn stt_parakeet_status(app: tauri::AppHandle) -> ParakeetStatus {
     ParakeetStatus {
         installed: installed(&app),
-        loaded: recognizer().lock().unwrap().is_some(),
+        loaded: recognizer().lock().unwrap_or_else(|e| e.into_inner()).is_some(),
         selected: PARAKEET_ON.load(Ordering::Relaxed),
     }
 }

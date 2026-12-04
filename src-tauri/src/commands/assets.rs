@@ -291,7 +291,7 @@ fn inflight() -> &'static Mutex<HashSet<String>> {
 struct InflightGuard(String);
 impl Drop for InflightGuard {
     fn drop(&mut self) {
-        inflight().lock().unwrap().remove(&self.0);
+        inflight().lock().unwrap_or_else(|e| e.into_inner()).remove(&self.0);
     }
 }
 
@@ -439,7 +439,7 @@ pub async fn asset_download(
     id: String,
 ) -> AppResult<()> {
     let key = format!("{kind}:{id}");
-    if !inflight().lock().unwrap().insert(key.clone()) {
+    if !inflight().lock().unwrap_or_else(|e| e.into_inner()).insert(key.clone()) {
         return Err(AppError::Internal("téléchargement déjà en cours".into()));
     }
     let _guard = InflightGuard(key);

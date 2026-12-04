@@ -16,9 +16,10 @@ use crate::error::AppError;
 use tauri::State;
 
 // ===========================================================================
-// Chiffrement local de la clé API (obfuscation : clé dérivée de la machine).
-// ⚠️ Protège contre la copie « brute » du fichier de base vers une autre
-// machine, PAS contre un attaquant local. À ne pas considérer comme un coffre.
+// Clés API. Elles vivent dans le coffre Windows (`secret_vault`, audit 6.4).
+// Le chiffrement ci-dessous (clé dérivée de la machine : une obfuscation, pas un
+// coffre) ne sert plus qu'à relire les clés rangées dans la base par une version
+// antérieure, et de repli là où le coffre n'existe pas.
 // ===========================================================================
 
 const KEY_ENC: &str = "ai_api_key_enc";
@@ -105,52 +106,75 @@ pub(crate) fn decrypt_key(hex: &str) -> Result<String, AppError> {
     Ok(String::from_utf8_lossy(plain).to_string())
 }
 
-/// Stocke la clé API chiffrée (vide = on efface l'entrée).
-#[tauri::command]
-pub fn ai_set_key(value: String, db: State<'_, DbState>) -> Result<(), AppError> {
-    let stored = if value.is_empty() {
-        String::new()
-    } else {
-        encrypt_key(&value)?
-    };
-    db::config_set(&db, KEY_ENC, &stored)?;
-    Ok(())
+/// Range un secret. Dans le coffre Windows quand il est disponible — la base n'en
+/// garde alors aucune trace ; sinon (autre système, coffre refusé) dans la base,
+/// chiffré comme avant. Vide = le secret est effacé partout.
+fn store_secret(db: &DbState, cfg_key: &str, value: &str) -> Result<(), AppError> {
+    use super::secret_vault as vault;
+    if value.is_empty() {
+        vault::delete(cfg_key);
+        return db::config_set(db, cfg_key, "");
+    }
+    if vault::put(cfg_key, value) {
+        return db::config_set(db, cfg_key, "");
+    }
+    vault::delete(cfg_key);
+    db::config_set(db, cfg_key, &encrypt_key(value)?)
 }
 
-/// Lit la clé API déchiffrée. Migration douce : si seul l'ancien stockage en
-/// clair existe, on le renvoie (l'UI le ré-enregistrera chiffré au prochain set).
+/// Lit un secret ("" s'il est absent). Un secret encore dans la base (version
+/// antérieure) est déplacé dans le coffre à la première lecture, puis retiré de la base.
+fn load_secret(db: &DbState, cfg_key: &str) -> Result<String, AppError> {
+    use super::secret_vault as vault;
+    if let Some(v) = vault::get(cfg_key) {
+        return Ok(v);
+    }
+    let Some(enc) = db::config_get(db, cfg_key)?.filter(|e| !e.is_empty()) else {
+        return Ok(String::new());
+    };
+    // Échec de déchiffrement (base copiée d'une autre machine) → clé vide.
+    let plain = decrypt_key(&enc).unwrap_or_default();
+    if !plain.is_empty() && vault::put(cfg_key, &plain) {
+        db::config_set(db, cfg_key, "")?;
+    }
+    Ok(plain)
+}
+
+/// Très ancien stockage en clair de la clé principale : déplacé une fois vers le
+/// stockage courant, puis effacé de la base. Sans effet s'il n'existe pas.
+fn migrate_legacy_key(db: &DbState) -> Result<(), AppError> {
+    let Some(old) = db::config_get(db, KEY_LEGACY)?.filter(|v| !v.is_empty()) else {
+        return Ok(());
+    };
+    if load_secret(db, KEY_ENC)?.is_empty() {
+        store_secret(db, KEY_ENC, &old)?;
+    }
+    db::config_set(db, KEY_LEGACY, "")
+}
+
+/// Stocke la clé API (vide = on efface l'entrée).
+#[tauri::command]
+pub fn ai_set_key(value: String, db: State<'_, DbState>) -> Result<(), AppError> {
+    store_secret(&db, KEY_ENC, &value)
+}
+
+/// Lit la clé API.
 #[tauri::command]
 pub fn ai_get_key(db: State<'_, DbState>) -> Result<String, AppError> {
-    if let Some(enc) = db::config_get(&db, KEY_ENC)? {
-        if !enc.is_empty() {
-            // Échec de déchiffrement (base copiée d'une autre machine) → clé vide.
-            return Ok(decrypt_key(&enc).unwrap_or_default());
-        }
-    }
-    Ok(db::config_get(&db, KEY_LEGACY)?.unwrap_or_default())
+    migrate_legacy_key(&db)?;
+    load_secret(&db, KEY_ENC)
 }
 
 /// Stocke la clé API du coach vocal (fournisseur distinct). Vide = efface.
 #[tauri::command]
 pub fn ai_set_voice_key(value: String, db: State<'_, DbState>) -> Result<(), AppError> {
-    let stored = if value.is_empty() {
-        String::new()
-    } else {
-        encrypt_key(&value)?
-    };
-    db::config_set(&db, VOICE_KEY_ENC, &stored)?;
-    Ok(())
+    store_secret(&db, VOICE_KEY_ENC, &value)
 }
 
-/// Lit la clé API déchiffrée du coach vocal ("" si absente).
+/// Lit la clé API du coach vocal ("" si absente).
 #[tauri::command]
 pub fn ai_get_voice_key(db: State<'_, DbState>) -> Result<String, AppError> {
-    if let Some(enc) = db::config_get(&db, VOICE_KEY_ENC)? {
-        if !enc.is_empty() {
-            return Ok(decrypt_key(&enc).unwrap_or_default());
-        }
-    }
-    Ok(String::new())
+    load_secret(&db, VOICE_KEY_ENC)
 }
 
 /// Valide un id de fournisseur custom avant d'en dériver une clé de config
@@ -169,36 +193,23 @@ fn provider_config_key(provider_id: &str) -> Result<String, AppError> {
     Ok(format!("ai_key_enc_{provider_id}"))
 }
 
-/// Stocke la clé API chiffrée d'un fournisseur custom (vide = efface).
+/// Stocke la clé API d'un fournisseur (vide = efface).
 #[tauri::command]
 pub fn ai_set_provider_key(
     provider_id: String,
     value: String,
     db: State<'_, DbState>,
 ) -> Result<(), AppError> {
-    let cfg_key = provider_config_key(&provider_id)?;
-    let stored = if value.is_empty() {
-        String::new()
-    } else {
-        encrypt_key(&value)?
-    };
-    db::config_set(&db, &cfg_key, &stored)?;
-    Ok(())
+    store_secret(&db, &provider_config_key(&provider_id)?, &value)
 }
 
-/// Lit la clé API déchiffrée d'un fournisseur custom ("" si absente).
+/// Lit la clé API d'un fournisseur ("" si absente).
 #[tauri::command]
 pub fn ai_get_provider_key(
     provider_id: String,
     db: State<'_, DbState>,
 ) -> Result<String, AppError> {
-    let cfg_key = provider_config_key(&provider_id)?;
-    if let Some(enc) = db::config_get(&db, &cfg_key)? {
-        if !enc.is_empty() {
-            return Ok(decrypt_key(&enc).unwrap_or_default());
-        }
-    }
-    Ok(String::new())
+    load_secret(&db, &provider_config_key(&provider_id)?)
 }
 
 fn build_client() -> Result<reqwest::Client, AppError> {
@@ -602,6 +613,43 @@ pub async fn ai_list_models(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit 6.4 : les clés vivent dans le coffre Windows, la base n'en garde rien ;
+    /// une clé laissée dans la base par une version antérieure y est déplacée.
+    #[cfg(windows)]
+    #[test]
+    fn keys_live_in_the_vault_and_old_ones_are_moved_there() {
+        use crate::commands::secret_vault as vault;
+        let db = db::state_from(db::open_test_db());
+        let stored = |k: &str| db::config_get(&db, k).unwrap().unwrap_or_default();
+        let (main, custom) = (KEY_ENC, "ai_key_enc_custom-test64");
+        vault::delete(main);
+        vault::delete(custom);
+
+        // Nouvelle clé : coffre seulement.
+        store_secret(&db, custom, "sk-new").unwrap();
+        assert_eq!(stored(custom), "", "rien dans la base");
+        assert_eq!(load_secret(&db, custom).unwrap(), "sk-new");
+
+        // Clé chiffrée dans la base par une version antérieure : déplacée à la lecture.
+        vault::delete(custom);
+        db::config_set(&db, custom, &encrypt_key("sk-old").unwrap()).unwrap();
+        assert_eq!(load_secret(&db, custom).unwrap(), "sk-old");
+        assert_eq!(stored(custom), "", "retirée de la base");
+        assert_eq!(vault::get(custom).as_deref(), Some("sk-old"));
+
+        // Très ancienne clé en clair : déplacée puis purgée.
+        db::config_set(&db, KEY_LEGACY, "sk-plain").unwrap();
+        migrate_legacy_key(&db).unwrap();
+        assert_eq!(stored(KEY_LEGACY), "", "plus de clé en clair");
+        assert_eq!(load_secret(&db, main).unwrap(), "sk-plain");
+
+        // Effacer : plus rien nulle part.
+        store_secret(&db, main, "").unwrap();
+        store_secret(&db, custom, "").unwrap();
+        assert_eq!(load_secret(&db, main).unwrap(), "");
+        assert_eq!(vault::get(custom), None);
+    }
 
     /// Audit 6.1 : l'adresse d'un appel IA est contrôlée avant toute requête.
     #[test]

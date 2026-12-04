@@ -503,6 +503,8 @@ fn accept_loop(listener: TcpListener, hub: Arc<Hub>, stop: Arc<AtomicBool>) {
 
 struct Running {
     stop: Arc<AtomicBool>,
+    /// Thread d'écoute : attendu à l'arrêt, pour que le port soit libre aussitôt.
+    accept: Option<std::thread::JoinHandle<()>>,
     hub: Arc<Hub>,
     listeners: Vec<EventId>,
 }
@@ -582,25 +584,30 @@ pub fn widget_server_start(app: AppHandle, port: Option<u16>) -> Result<WidgetSe
     }
 
     let stop = Arc::new(AtomicBool::new(false));
-    {
+    let accept = {
         let (hub, stop) = (hub.clone(), stop.clone());
-        std::thread::spawn(move || accept_loop(listener, hub, stop));
-    }
+        Some(std::thread::spawn(move || accept_loop(listener, hub, stop)))
+    };
     {
         let (hub, stop) = (hub.clone(), stop.clone());
         std::thread::spawn(move || broadcast_loop(hub, stop));
     }
-    let running = Running { stop, hub, listeners };
+    let running = Running { stop, accept, hub, listeners };
     let st = status_of(&running);
     *g = Some(running);
     Ok(st)
 }
 
-#[tauri::command]
+/// `async` : l'arrêt attend la fin de l'écoute (≤ 200 ms), hors du thread principal.
+#[tauri::command(async)]
 pub fn widget_server_stop(app: AppHandle) -> Result<WidgetServerStatus, AppError> {
     let mut g = SERVER.lock().map_err(|e| AppError::Internal(format!("widget server lock: {e}")))?;
-    if let Some(r) = g.take() {
+    if let Some(mut r) = g.take() {
         r.stop.store(true, Ordering::SeqCst);
+        // Sans cette attente, un redémarrage immédiat trouvait le port encore pris.
+        if let Some(t) = r.accept.take() {
+            let _ = t.join();
+        }
         for id in r.listeners {
             app.unlisten(id);
         }

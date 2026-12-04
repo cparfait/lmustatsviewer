@@ -86,6 +86,8 @@ struct Shared {
 
 struct Running {
     stop: Arc<AtomicBool>,
+    /// Thread d'écoute : attendu à l'arrêt, pour que le port soit libre aussitôt.
+    accept: Option<std::thread::JoinHandle<()>>,
     shared: Arc<Shared>,
     url: String,
     qr_svg: String,
@@ -598,6 +600,32 @@ fn stopped() -> RegieStatus {
     RegieStatus { running: false, url: String::new(), code: String::new(), qr_svg: String::new(), clients: 0, devices: Vec::new() }
 }
 
+/// Thread d'écoute de la régie. Il possède le port : celui-ci n'est libéré qu'à
+/// la fin du thread (voir `regie_stop`, qui l'attend).
+fn spawn_accept(
+    listener: TcpListener,
+    stop: Arc<AtomicBool>,
+    generation: u64,
+    shared: Arc<Shared>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation {
+            match listener.accept() {
+                Ok((s, peer)) => {
+                    let _ = s.set_nonblocking(false);
+                    let sh = shared.clone();
+                    // Une connexion = un thread court (tablettes peu nombreuses).
+                    std::thread::spawn(move || handle(s, peer.ip(), &sh));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(200)),
+            }
+        }
+    })
+}
+
 /// Démarre la régie (idempotent : renvoie l'état courant si elle tourne).
 /// `async` : hors du thread principal (QR code, ouverture du port), l'app ne fige pas.
 #[tauri::command(async)]
@@ -619,26 +647,8 @@ pub fn regie_start(app: AppHandle, port: Option<u16>) -> Result<RegieStatus, App
     let stop = Arc::new(AtomicBool::new(false));
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     live::acquire(&app, CONSUMER)?;
-    {
-        let (stop, shared) = (stop.clone(), shared.clone());
-        std::thread::spawn(move || {
-            while !stop.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation {
-                match listener.accept() {
-                    Ok((s, peer)) => {
-                        let _ = s.set_nonblocking(false);
-                        let sh = shared.clone();
-                        // Une connexion = un thread court (tablettes peu nombreuses).
-                        std::thread::spawn(move || handle(s, peer.ip(), &sh));
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        std::thread::sleep(Duration::from_millis(50));
-                    }
-                    Err(_) => std::thread::sleep(Duration::from_millis(200)),
-                }
-            }
-        });
-    }
-    let running = Running { stop, qr_svg: qr_svg(&login_url(&url, &shared.code)), shared, url };
+    let accept = Some(spawn_accept(listener, stop.clone(), generation, shared.clone()));
+    let running = Running { stop, accept, qr_svg: qr_svg(&login_url(&url, &shared.code)), shared, url };
     let st = status_of(&running);
     *g = Some(running);
     Ok(st)
@@ -647,8 +657,13 @@ pub fn regie_start(app: AppHandle, port: Option<u16>) -> Result<RegieStatus, App
 #[tauri::command(async)]
 pub fn regie_stop() -> Result<RegieStatus, AppError> {
     let mut g = SERVER.lock().map_err(|e| AppError::Internal(format!("regie lock: {e}")))?;
-    if let Some(r) = g.take() {
+    if let Some(mut r) = g.take() {
         r.stop.store(true, Ordering::SeqCst);
+        // Attendre la fin de l'écoute (≤ 200 ms) : sans cela, un redémarrage
+        // immédiat trouvait le port encore pris.
+        if let Some(t) = r.accept.take() {
+            let _ = t.join();
+        }
         live::release_window(CONSUMER);
     }
     clear_pushes();
@@ -676,6 +691,26 @@ pub fn regie_status() -> Result<RegieStatus, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Arrêt puis redémarrage immédiat : le port est libre dès que l'arrêt rend la main.
+    #[test]
+    fn port_is_free_right_after_stop() {
+        let sh = Arc::new(Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let mut listener = Some(listener);
+        for _ in 0..5 {
+            let stop = Arc::new(AtomicBool::new(false));
+            let l = listener.take().unwrap();
+            let t = spawn_accept(l, stop.clone(), GENERATION.load(Ordering::SeqCst), sh.clone());
+            stop.store(true, Ordering::SeqCst);
+            t.join().unwrap();
+            let again = TcpListener::bind(addr).expect("port libre après l'arrêt");
+            again.set_nonblocking(true).unwrap();
+            listener = Some(again);
+        }
+    }
 
     #[test]
     fn code_is_six_digits() {

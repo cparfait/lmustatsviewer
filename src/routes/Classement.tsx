@@ -18,6 +18,7 @@ import { TrackFlag } from "@/components/TrackFlag";
 import { Tip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { openExternal } from "@/lib/widgetServer";
 import { Select } from "@/components/ui/select";
 import {
   community,
@@ -766,6 +767,13 @@ function DriverCombos({
               href={`${SITE}/pilote.html?${new URLSearchParams({ tag: driver.tag })}`}
               target="_blank"
               rel="noreferrer"
+              // Ouverture explicite : depuis la liste générale, les clics de la fenêtre sont
+              // arrêtés avant `window` (pour ne pas ouvrir la ligne), là où le plugin opener
+              // intercepte d'ordinaire les liens externes.
+              onClick={(e) => {
+                e.preventDefault();
+                openExternal(e.currentTarget.href);
+              }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary"
             >
               <ExternalLink className="h-3.5 w-3.5" />

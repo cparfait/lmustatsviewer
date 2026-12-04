@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Leaderboards: the \"Profile on the site\" link of a driver's window now opens when the window comes from the main list.",
+            fr: "Classements : le lien « Profil sur le site » de la fenêtre d'un pilote s'ouvre désormais aussi quand elle vient de la liste générale.",
+            es: "Clasificaciones: el enlace «Perfil en el sitio» de la ventana de un piloto ahora se abre también cuando viene de la lista general.",
+            de: "Ranglisten: Der Link „Profil auf der Website“ im Fenster eines Fahrers öffnet sich jetzt auch, wenn es aus der Hauptliste kommt.",
+            it: "Classifiche: il link «Profilo sul sito» della finestra di un pilota ora si apre anche quando proviene dalla lista generale.",
+          },
+          {
             en: "Leaderboards: in the main list, clicking the record holder now opens their combos (or the comparison for an anonymous driver).",
             fr: "Classements : dans la liste générale, un clic sur le pilote du record ouvre maintenant ses combos (ou la comparaison pour un pilote anonyme).",
             es: "Clasificaciones: en la lista general, un clic en el piloto del récord abre ahora sus combos (o la comparación si es anónimo).",

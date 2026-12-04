@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 — Classements : lien « Profil sur le site » inerte depuis la liste générale
+
+- Retour d'essai du mainteneur : le lien ne s'ouvre pas en dev.
+- Cause : les liens `target="_blank"` sont ouverts par le script du plugin opener, qui écoute les clics sur `window`. Dans `LeaderCell` (suite 28), les clics de la fenêtre sont arrêtés (`stopPropagation`) pour ne pas ouvrir la ligne du combo : ils n'atteignaient plus `window`. Ouvert depuis un classement de circuit, le lien fonctionnait.
+- ✅ `Classement.tsx` (`DriverCombos`) : le lien appelle `openExternal` (`lib/widgetServer.ts`) lui-même.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9202 OK. **Non vu dans l'app** : à confirmer par le mainteneur.
+- 📋 **Prochaine étape** : confirmer le lien dans l'app ; décider de la suite côté site (comparaison quand le repère « c'est moi » est absent).
+
 ### 2026-12-04 (suite 28) — Classements : pilote du record cliquable, colonnes alignées
 
 - ✅ **Demande du mainteneur (page verrouillée, accord donné)** : dans la liste générale, le nom du pilote du record (`LeaderCell`) est un bouton. Pseudo → fenêtre de ses combos (`DriverCombos`) ; anonyme (pas de profil) → comparaison sur ce combo (`RemoteCompare`) ; « Vous » reste un texte. Le clic n'ouvre pas la ligne (`stopPropagation`). Les fenêtres sont rendues dans la cellule : leurs clics remontent l'arbre React jusqu'à la ligne, un `span` enveloppe les arrête.

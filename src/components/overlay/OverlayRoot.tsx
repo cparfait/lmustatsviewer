@@ -18,6 +18,7 @@ import {
   type OverlayPreviewMsg,
 } from "@/lib/overlays";
 import { overlay as overlayApi } from "@/lib/api";
+import { listenerBag } from "@/lib/listenerBag";
 import { EMPTY_LIVE_DATA, useOverlayData } from "./useOverlayData";
 import { OverlayFrame } from "./OverlayFrame";
 import { WIDGETS } from "./widgets";
@@ -57,13 +58,11 @@ export function OverlayRoot() {
     // Échec (ancien backend, moniteurs non énumérables) → (0,0), soit exactement
     // l'ancien comportement « tout sur l'écran principal ».
     overlayApi.getOrigin().then(setOrigin).catch(() => {});
-    const unlisteners: Array<() => void> = [];
+    const bag = listenerBag();
     listen<{ src: string; cfg: OverlaysConfig }>("overlays-config", (e) => {
       if (e.payload.src !== OVERLAYS_SRC) applyRemote(e.payload.cfg);
-    }).then((fn) => unlisteners.push(fn));
-    listen<boolean>("overlay-edit-mode", (e) => setEditMode(e.payload)).then((fn) =>
-      unlisteners.push(fn),
-    );
+    }).then(bag.add);
+    listen<boolean>("overlay-edit-mode", (e) => setEditMode(e.payload)).then(bag.add);
     let lastPreviewSeq = 0;
     listen<OverlayPreviewMsg>("overlay-preview", (e) => {
       // Ignore les messages arrivés en retard (ordre d'envoi ≠ ordre de réception).
@@ -71,11 +70,11 @@ export function OverlayRoot() {
       lastPreviewSeq = e.payload.seq;
       setPreview(e.payload.open);
     }).then((fn) => {
-      unlisteners.push(fn);
+      bag.add(fn);
       // La fenêtre peut s'ouvrir après la page : on demande l'état actuel.
       emit("overlay-preview-request").catch(() => {});
     });
-    return () => unlisteners.forEach((fn) => fn());
+    return bag.dispose;
   }, [load, applyRemote]);
 
   // Échap sort du mode Édition, quoi qu'il arrive. Filet de sécurité : en

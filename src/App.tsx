@@ -30,6 +30,7 @@ import { useCoachVoice } from "@/lib/useCoachVoice";
 import { useCornerCoach } from "@/lib/useCornerCoach";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart } from "@/lib/regie";
+import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
 import { useRecordBeeps } from "@/lib/useRecordBeeps";
@@ -145,12 +146,10 @@ export default function App() {
 
   // Navigation déclenchée depuis le menu du system tray.
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    listen<string>("tray-nav", (e) => navigate(e.payload)).then((fn) => {
-      unlisten = fn;
-    });
+    const bag = listenerBag();
+    listen<string>("tray-nav", (e) => navigate(e.payload)).then(bag.add);
     return () => {
-      if (unlisten) unlisten();
+      bag.dispose();
     };
   }, [navigate]);
 

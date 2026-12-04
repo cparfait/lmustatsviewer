@@ -10,6 +10,7 @@ import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { onAppEvent } from "@/lib/widgetLink";
 import type { RadioSubtitle } from "@/lib/useRadioAudio";
 import type { WidgetProps } from "./types";
+import { listenerBag } from "@/lib/listenerBag";
 
 const KEEP = 3;
 const HIDE_AFTER_MS = 20000;
@@ -24,17 +25,15 @@ function tone(priority: string, accent: string): string {
 export function RadioWidget({ accent, t }: WidgetProps) {
   const [lines, setLines] = useState<RadioSubtitle[]>([]);
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    const bag = listenerBag();
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     onAppEvent<RadioSubtitle>("radio-subtitle", (sub) => {
       setLines((prev) => [sub, ...prev.filter((l) => l.text !== sub.text)].slice(0, KEEP));
       if (hideTimer) clearTimeout(hideTimer);
       hideTimer = setTimeout(() => setLines([]), HIDE_AFTER_MS);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+    }).then(bag.add);
     return () => {
-      unlisten?.();
+      bag.dispose();
       if (hideTimer) clearTimeout(hideTimer);
     };
   }, []);

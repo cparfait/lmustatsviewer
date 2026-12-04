@@ -6,6 +6,7 @@ import { checkForUpdate, downloadAndRelaunch } from "@/lib/updater";
 import { useAppStore } from "@/stores/app";
 import { Button } from "@/components/ui/button";
 import { Download, Loader2, CheckCircle2, AlertTriangle, X } from "lucide-react";
+import { listenerBag } from "@/lib/listenerBag";
 
 type State =
   | { k: "hidden" }
@@ -45,12 +46,10 @@ export function UpdateBanner() {
 
   // Vérification manuelle (tray / Config).
   useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    listen("tray-check-update", () => doCheck(true)).then((fn) => {
-      unlisten = fn;
-    });
+    const bag = listenerBag();
+    listen("tray-check-update", () => doCheck(true)).then(bag.add);
     return () => {
-      if (unlisten) unlisten();
+      bag.dispose();
     };
   }, []);
 

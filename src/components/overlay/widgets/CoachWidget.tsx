@@ -5,6 +5,7 @@ import { MessageSquare } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { appSetting, onAppEvent } from "@/lib/widgetLink";
 import type { WidgetProps } from "./types";
+import { listenerBag } from "@/lib/listenerBag";
 
 interface CoachExchange {
   question: string;
@@ -25,17 +26,15 @@ export function CoachWidget({ accent, t }: WidgetProps) {
   // principale). Affiche la question dès la transcription, puis la réponse ;
   // efface l'échange 15 s après la réponse pour ne pas encombrer le HUD.
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    const bag = listenerBag();
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     onAppEvent<CoachExchange>("coach-voice", (payload) => {
       setEx(payload);
       if (hideTimer) clearTimeout(hideTimer);
       if (payload.answer) hideTimer = setTimeout(() => setEx(null), 15000);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+    }).then(bag.add);
     return () => {
-      if (unlisten) unlisten();
+      bag.dispose();
       if (hideTimer) clearTimeout(hideTimer);
     };
   }, []);

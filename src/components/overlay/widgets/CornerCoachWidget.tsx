@@ -14,6 +14,7 @@ import { Waypoints } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import type { CoachCornerEvent } from "@/lib/coach";
 import type { WidgetProps } from "./types";
+import { listenerBag } from "@/lib/listenerBag";
 
 /** Vert « validé » pour un renforcement positif §1.4 (distinct de l'accent thème). */
 const POSITIVE_COLOR = "#34d399";
@@ -35,17 +36,15 @@ export function CornerCoachWidget({ accent, t }: WidgetProps) {
   const [ev, setEv] = useState<CoachCornerEvent | null>(null);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    const bag = listenerBag();
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     onAppEvent<CoachCornerEvent>("coach-corner", (payload) => {
       setEv(payload);
       if (hideTimer) clearTimeout(hideTimer);
       hideTimer = setTimeout(() => setEv(null), 15000);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+    }).then(bag.add);
     return () => {
-      if (unlisten) unlisten();
+      bag.dispose();
       if (hideTimer) clearTimeout(hideTimer);
     };
   }, []);

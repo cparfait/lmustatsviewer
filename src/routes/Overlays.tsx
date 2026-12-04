@@ -39,6 +39,7 @@ import { VrBanner, VrCopyButton } from "@/components/OverlayVr";
 import { useVrBase } from "@/lib/widgetServer";
 import { usePageState } from "@/lib/usePageState";
 import { cn } from "@/lib/utils";
+import { listenerBag } from "@/lib/listenerBag";
 import { overlay as overlayApi, type OverlayScreen } from "@/lib/api";
 import { toastError } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
@@ -180,7 +181,7 @@ export function Overlays() {
       ).some((o) => o.enabled);
       if (enabled) openOverlay();
     });
-    const unlisteners: Array<() => void> = [];
+    const bag = listenerBag();
     listen<OverlayId>("overlay-open-config", (e) => {
       setSelected(e.payload);
       // Ouvert via le ⚙ → on était en édition : on y reviendra au retour.
@@ -193,20 +194,18 @@ export function Overlays() {
       const w = getCurrentWindow();
       w.unminimize().catch(() => {});
       w.setFocus().catch(() => {});
-    }).then((fn) => unlisteners.push(fn));
+    }).then(bag.add);
     // Synchro depuis la fenêtre overlay : quand on déplace un widget en mode
     // édition, la fenêtre overlay diffuse les nouvelles positions — la page doit
     // les appliquer, sinon « Mettre à jour » / activer un overlay ré-enregistrerait
     // d'anciennes positions et écraserait la disposition.
     listen<{ src: string; cfg: OverlaysConfig }>("overlays-config", (e) => {
       if (e.payload.src !== OVERLAYS_SRC) applyRemote(e.payload.cfg);
-    }).then((fn) => unlisteners.push(fn));
+    }).then(bag.add);
     // Synchro du mode édition (ex. bouton « Terminer l'édition » sur l'overlay) →
     // le bouton « Mode Édition » de la page repasse en OFF.
-    listen<boolean>("overlay-edit-mode", (e) => applyEditMode(e.payload)).then(
-      (fn) => unlisteners.push(fn),
-    );
-    return () => unlisteners.forEach((fn) => fn());
+    listen<boolean>("overlay-edit-mode", (e) => applyEditMode(e.payload)).then(bag.add);
+    return bag.dispose;
   }, [load, applyRemote, applyEditMode, setEditMode, openOverlay]);
 
   const activeCount = Object.values(cfg.overlays).filter((o) => o.enabled).length;

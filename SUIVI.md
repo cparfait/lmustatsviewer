@@ -872,7 +872,9 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✏️ Titre des nouveautés 1.0.10 : « L'ingénieur lit le jeu » → « Notre plus grosse mise à jour » (aligné sur la vidéo), intro qui liste Studio, ingénieur, setups, débrief, régie, overlays (5 langues).
 - ✏️ Config : la carte « Mes outils » ouvre la liste des outils dépliée (même lanceur coupé) ; l'état déplié n'est plus retenu (`lmu-launcher-open` supprimé) : la liste est repliée à chaque retour dans la Config. Décision : la mémoire des filtres ne concerne pas la Config.
 - Le tag `v1.0.10` (aucune release publiée) doit être déplacé sur le commit du correctif pour relancer la release.
-- 📋 **Prochaine étape** : déplacer `v1.0.10` sur le correctif (avec l'accord de Cris), vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes, publier ; puis captures `capture-set.ps1 -Set new` pour la vidéo.
+- ✅ Tag `v1.0.10` déplacé sur `52e3641` (accord de Cris), CI verte, release relancée.
+- 🎬 Vidéo 1.0.10 revue avec Cris : ordre ingénieur (annonces) → répondant → setups → débrief → Live + tablette → overlays VR/OBS (BETA, nouvelle scène) → classements communautaires du site (nouvelle scène, capture EN sombre du site en ligne) → configuration (coach IA + lancement des outils) → télémétrie Studio en dernier → fin. 88,5 s ; timings centralisés dans `gen.py` (`ORDER` en temps de musique) → `vo/timing.json` lu par `vo-build.sh` et `subs.py`. Voix tablette/overlays/classements/config régénérées (clé Cartesia 1 épuisée, clé 2 utilisée). Chapitres YouTube : 0:00, 0:27, 0:42, 0:56, 1:11. Cris fera des captures vidéo en jeu ce soir.
+- 📋 **Prochaine étape** : captures (`-Set new` + `live-overview`) et vidéos en jeu de Cris dans la vidéo ; puis, vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes, publier ; puis captures `capture-set.ps1 -Set new` pour la vidéo.
 
 ### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)
 

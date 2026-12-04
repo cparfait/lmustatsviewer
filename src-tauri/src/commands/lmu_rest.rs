@@ -1928,12 +1928,22 @@ mod tests {
 
     #[test]
     fn closed_port_is_unreachable() {
-        let port = {
-            let l = TcpListener::bind("127.0.0.1:0").unwrap();
-            l.local_addr().unwrap().port()
-        };
+        // Le port libéré peut être repris aussitôt par un autre test qui tourne en
+        // parallèle (mini serveurs) : on retente sur un autre port avant de conclure.
         let client = build_client().unwrap();
-        assert_eq!(fetch_json(&client, &loopback_base(port), ROUTE_SESSION), Err(FetchError::Unreachable));
+        let mut last = None;
+        for _ in 0..5 {
+            let port = {
+                let l = TcpListener::bind("127.0.0.1:0").unwrap();
+                l.local_addr().unwrap().port()
+            };
+            let r = fetch_json(&client, &loopback_base(port), ROUTE_SESSION);
+            if r == Err(FetchError::Unreachable) {
+                return;
+            }
+            last = Some(r);
+        }
+        panic!("port fermé jamais vu injoignable : {last:?}");
     }
 
     #[test]

@@ -73,18 +73,18 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-04",
     localized: true,
     headline: {
-      en: "The engineer reads the game",
-      fr: "L'ingénieur lit le jeu",
-      es: "El ingeniero lee el juego",
-      de: "Der Ingenieur liest das Spiel",
-      it: "L'ingegnere legge il gioco",
+      en: "Our biggest update yet",
+      fr: "Notre plus grosse mise à jour",
+      es: "Nuestra mayor actualización",
+      de: "Unser bisher größtes Update",
+      it: "Il nostro aggiornamento più grande",
     },
     intro: {
-      en: "Penalties, safety car, track limits: the engineer now calls what the game reports, and can set up your pit stop by voice. New screens too, for VR, OBS and a tablet.",
-      fr: "Pénalités, voiture de sécurité, limites de piste : l'ingénieur annonce maintenant ce que le jeu signale, et peut régler ton arrêt au stand à la voix. Nouveaux écrans aussi pour la VR, OBS et la tablette.",
-      es: "Penalizaciones, coche de seguridad, límites de pista: el ingeniero avisa ahora de lo que señala el juego y puede preparar tu parada en boxes por voz. También hay pantallas nuevas para la VR, OBS y la tablet.",
-      de: "Strafen, Safety-Car, Track Limits: Der Ingenieur sagt jetzt an, was das Spiel meldet, und kann deinen Boxenstopp per Stimme einstellen. Dazu neue Ansichten für VR, OBS und Tablet.",
-      it: "Penalità, safety car, limiti della pista: l'ingegnere ora annuncia ciò che segnala il gioco e può impostare la tua sosta ai box a voce. Anche nuove schermate per VR, OBS e tablet.",
+      en: "Telemetry Studio, a race engineer who calls what the game reports and talks back, setup comparison without AI, a debrief for every race, tablet race control and overlays for VR and OBS.",
+      fr: "Télémétrie Studio, un ingénieur qui annonce ce que le jeu signale et a du répondant, comparaison de setups sans IA, débrief de chaque course, régie sur tablette et overlays pour la VR et OBS.",
+      es: "Telemetría Studio, un ingeniero que avisa de lo que señala el juego y te contesta, comparación de setups sin IA, debrief de cada carrera, dirección en tablet y overlays para VR y OBS.",
+      de: "Telemetrie-Studio, ein Renningenieur, der ansagt, was das Spiel meldet, und Kontra gibt, Setup-Vergleich ohne KI, Debrief für jedes Rennen, Rennleitung auf dem Tablet und Overlays für VR und OBS.",
+      it: "Telemetria Studio, un ingegnere che annuncia ciò che segnala il gioco e risponde per le rime, confronto setup senza IA, debrief di ogni gara, direzione gara su tablet e overlay per VR e OBS.",
     },
     sections: [
       {
@@ -2180,6 +2180,15 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            text: {
+              en: "Settings: the « My tools » card opens the tool list unfolded, and the settings menus are folded again each time you come back.",
+              fr: "Configuration : la carte « Mes outils » ouvre la liste des outils dépliée, et les menus de la configuration sont repliés à chaque retour.",
+              es: "Configuración: la tarjeta « Mis programas » abre la lista de programas desplegada, y los menús de la configuración se pliegan en cada regreso.",
+              de: "Einstellungen: Die Karte « Meine Tools » öffnet die Tool-Liste aufgeklappt, und die Menüs der Einstellungen sind bei jeder Rückkehr wieder eingeklappt.",
+              it: "Configurazione: la scheda « I miei programmi » apre l'elenco dei programmi espanso, e i menu della configurazione si richiudono a ogni ritorno.",
+            },
+          },
           {
             text: {
               en: "Class order: some LMP2s are no longer sorted after the GTEs; they now sit with the other LMP2s.",

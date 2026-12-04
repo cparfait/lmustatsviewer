@@ -109,11 +109,17 @@ jobs:
           npm ci
           npm run build
 
+      # Les DLL vosk/sherpa sont liées au démarrage : elles doivent être dans le PATH du
+      # binaire de test (avec la nouvelle disposition de cargo, il n'est plus dans
+      # target/debug, où build.rs copie les DLL).
       - name: Rust tests
         working-directory: src-tauri
+        shell: pwsh
         env:
           CXXFLAGS: "/EHsc /std:c++17"
-        run: cargo test --lib
+        run: |
+          $env:Path = "$PWD\resources\stt\lib;$PWD\resources\stt\sherpa;" + $env:Path
+          cargo test --lib
 
   # Service communautaire (community/ : API + site de lmu.cparfait.ovh). Tests sur un
   # vrai Postgres embarqué (PGlite) : rien à provisionner. Le déploiement sur le VPS

@@ -4,14 +4,19 @@
 #   .\release.ps1                        -> invite version, build, instructions GitHub
 #   .\release.ps1 -Version 3.1.0         -> force une version precise (pas d'invite)
 #   .\release.ps1 -SkipBuild             -> repackage sans recompiler
-#   .\release.ps1 -Branch v1-legacy      -> pousse sur une autre branche (test)
+#   .\release.ps1 -Push                  -> en plus : commit du bump, push de la branche, tag pousse
+#   .\release.ps1 -Push -Branch v1-legacy -> pousse sur une autre branche (test)
+#
+# Sans -Push, le script n'ecrit rien dans git (ni commit, ni push, ni tag) :
+# il affiche les commandes a lancer a la main.
 #
 # Prerequis : Node.js, Rust/Cargo, _lmu_updater.key dans le dossier racine.
 
 param(
     [string]$Version   = "",
     [string]$Branch    = "main",
-    [switch]$SkipBuild = $false
+    [switch]$SkipBuild = $false,
+    [switch]$Push      = $false
 )
 
 Set-StrictMode -Version Latest
@@ -148,13 +153,17 @@ if ($Version -ne $currentVersion) {
     [System.IO.File]::WriteAllText($cargoToml, $rawCargo, [System.Text.UTF8Encoding]::new($false))
     Write-Ok "Cargo.toml mis a jour ($currentVersion -> $Version)"
 
-    try {
-        git add version.json package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock 2>&1 | Out-Null
-        $msg = "chore: bump version to $Version"
-        git commit -m $msg 2>&1 | Out-Null
-        Write-Ok "Commit cree"
-    } catch {
-        Write-Warn "Commit git echoue (continuons quand meme)"
+    if ($Push) {
+        try {
+            git add version.json package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock 2>&1 | Out-Null
+            $msg = "chore: bump version to $Version"
+            git commit -m $msg 2>&1 | Out-Null
+            Write-Ok "Commit cree"
+        } catch {
+            Write-Warn "Commit git echoue (continuons quand meme)"
+        }
+    } else {
+        Write-Warn "Sans -Push : le bump de version n'est pas commite"
     }
 } else {
     Write-Step "Version"
@@ -240,10 +249,20 @@ $pubDate     = (Get-Date -Format "yyyy-MM-ddTHH:mm:ssZ")
 $exeNameUrl  = $exeName -replace ' ', '.'
 $exeUrl      = "$repoBase/releases/download/v$Version/$exeNameUrl"
 
-# Echapper la signature pour JSON (remplacer les retours a la ligne)
-$sigJson   = $signature -replace '\\', '\\' -replace '"', '\"' -replace "`r`n", '\n' -replace "`n", '\n'
-
-$latestContent = "{`n  `"version`": `"$Version`",`n  `"notes`": `"LMU Stats Viewer v$Version`",`n  `"pub_date`": `"$pubDate`",`n  `"platforms`": {`n    `"windows-x86_64`": {`n      `"signature`": `"$sigJson`",`n      `"url`": `"$exeUrl`"`n    }`n  }`n}"
+# ConvertTo-Json echappe lui-meme la signature (guillemets, antislashs, retours
+# a la ligne) : le fichier reste du JSON valide quel que soit son contenu.
+$latest = [ordered]@{
+    version   = $Version
+    notes     = "LMU Stats Viewer v$Version"
+    pub_date  = $pubDate
+    platforms = [ordered]@{
+        "windows-x86_64" = [ordered]@{
+            signature = ($signature -replace "`r`n", "`n")
+            url       = $exeUrl
+        }
+    }
+}
+$latestContent = $latest | ConvertTo-Json -Depth 5
 [System.IO.File]::WriteAllText($jsonPath, $latestContent, [System.Text.UTF8Encoding]::new($false))
 Write-Ok "latest.json genere"
 
@@ -254,8 +273,16 @@ if ($signature -eq "") {
     Write-Warn "Signature absente - l'auto-update ne fonctionnera pas sans le .exe.sig"
 }
 
-# Push branche + tag (depuis V2)
-if ($Version -ne $currentVersion) {
+# Push branche + tag (depuis V2) : seulement avec -Push
+if ($Version -ne $currentVersion -and -not $Push) {
+    Write-Step "Git (rien n'a ete pousse : relancer avec -Push, ou a la main)"
+    Write-Host "    git add version.json package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock" -ForegroundColor Gray
+    Write-Host "    git commit -m `"chore: bump version to $Version`"" -ForegroundColor Gray
+    Write-Host "    git push origin $Branch" -ForegroundColor Gray
+    Write-Host "    git tag -a v$Version -m `"LMU Stats Viewer v$Version`"" -ForegroundColor Gray
+    Write-Host "    git push origin v$Version" -ForegroundColor Gray
+}
+if ($Push -and $Version -ne $currentVersion) {
     Write-Step "Push (branche $Branch)"
     try {
         git push origin $Branch 2>&1 | Out-Null

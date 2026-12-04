@@ -44,6 +44,30 @@ interface GeminiModelsResponse {
   models?: GeminiModel[];
 }
 
+/**
+ * Rang d'un modèle dans le sélecteur — le premier de la liste sert de modèle
+ * par défaut. L'API liste pêle-mêle les Gemini, leurs variantes spécialisées
+ * (image, voix, temps réel…) et les Gemma hébergés : sans tri, un Gemma se
+ * retrouvait proposé d'office à la saisie de la clé.
+ *   0 Gemini Flash stable · 1 Flash-Lite stable · 2 autres Gemini stables ·
+ *   3 préversions · 4 variantes spécialisées · 5 le reste (Gemma…).
+ */
+export function modelRank(id: string): number {
+  const s = id.toLowerCase();
+  if (!s.startsWith("gemini-")) return 5;
+  if (/(image|tts|audio|live|embedding|robotics|computer-use)/.test(s)) return 4;
+  if (/(preview|exp)/.test(s)) return 3;
+  if (s.includes("flash-lite")) return 1;
+  if (s.includes("flash")) return 0;
+  return 2;
+}
+
+/** Numéro de version d'un id (`gemini-3.7-flash` → 3.7), 0 pour un alias. */
+function modelVersion(id: string): number {
+  const m = /^gemini-(\d+(?:\.\d+)?)/i.exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
 export const googleProvider: AIProvider = {
   id: "google",
   name: "Google (Gemini)",
@@ -131,7 +155,10 @@ export const googleProvider: AIProvider = {
         label: m.displayName || (m.name ?? "").replace(/^models\//, ""),
         contextTokens: m.inputTokenLimit,
       }))
-      .filter((m) => m.id.length > 0);
+      .filter((m) => m.id.length > 0)
+      .map((m, i) => ({ m, i, rank: modelRank(m.id), version: modelVersion(m.id) }))
+      .sort((a, b) => a.rank - b.rank || b.version - a.version || a.i - b.i)
+      .map((x) => x.m);
   },
 
   // Repli best-effort si la clé n'est pas encore saisie. À garder à jour :

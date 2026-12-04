@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "AI Coach: with Google, the model proposed by default is now a Gemini Flash, no longer a Gemma model.",
+            fr: "Coach IA : avec Google, le modèle proposé par défaut est maintenant un Gemini Flash, et plus un modèle Gemma.",
+            es: "Coach IA: con Google, el modelo propuesto por defecto es ahora un Gemini Flash, ya no un modelo Gemma.",
+            de: "KI-Coach: Bei Google ist das vorgeschlagene Standardmodell jetzt ein Gemini Flash und kein Gemma-Modell mehr.",
+            it: "Coach IA: con Google, il modello proposto per impostazione predefinita è ora un Gemini Flash, non più un modello Gemma.",
+          },
+          {
             en: "Theme: the header button and the appearance card in Config now always agree.",
             fr: "Thème : le bouton de l'en-tête et la carte d'apparence de Config sont maintenant toujours d'accord.",
             es: "Tema: el botón de la cabecera y la tarjeta de apariencia de Config ahora siempre coinciden.",

@@ -18,6 +18,7 @@ import {
   ovhcloudProvider,
 } from "@/lib/ai/providers/free";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
+import { googleProvider } from "@/lib/ai/providers/google";
 import { OLLAMA_DEFAULT_PORT, ollamaProvider, parseOllamaPort, setOllamaPort } from "@/lib/ai/providers/ollama";
 import { friendlyError } from "@/lib/ai/coach";
 import { missingPermission, permissionLabel } from "@/lib/cloudVoiceProviders";
@@ -96,6 +97,36 @@ export async function run(): Promise<void> {
     })
     .map((m) => m.id);
   eq(llm7, ["gpt-oss:20b"], "LLM7 : palier gratuit et chat seulement");
+  // Google liste pêle-mêle Gemma, variantes spécialisées et Gemini : le premier
+  // de la liste sert de modèle par défaut, ce doit être un Gemini Flash stable.
+  const g = ["generateContent"];
+  const google = googleProvider
+    .parseModels({
+      models: [
+        { name: "models/gemma-4-26b-a4b-it", supportedGenerationMethods: g },
+        { name: "models/gemini-3.7-flash-image", supportedGenerationMethods: g },
+        { name: "models/gemini-3.8-pro-preview", supportedGenerationMethods: g },
+        { name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: g },
+        { name: "models/gemini-3.6-flash", supportedGenerationMethods: g },
+        { name: "models/gemini-3.7-pro", supportedGenerationMethods: g },
+        { name: "models/gemini-3.7-flash", supportedGenerationMethods: g },
+        { name: "models/gemini-embedding-2", supportedGenerationMethods: ["embedContent"] },
+      ],
+    })
+    .map((m) => m.id);
+  eq(
+    google,
+    [
+      "gemini-3.7-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.7-pro",
+      "gemini-3.8-pro-preview",
+      "gemini-3.7-flash-image",
+      "gemma-4-26b-a4b-it",
+    ],
+    "Google : Gemini Flash stable en tête, Gemma en dernier",
+  );
   ok(openrouterProvider.fallbackModels.some((m) => m.id === "openrouter/free"), "OpenRouter : routeur gratuit en repli");
 
   section("ai.free.erreur");

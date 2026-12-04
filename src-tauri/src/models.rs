@@ -102,11 +102,46 @@ pub fn format_game_version(raw: &str) -> String {
     }
 }
 
+/// LA définition du « tour valide » (SUIVI.md §3.2) : un temps ET ses trois
+/// secteurs, tous strictement positifs. Un tour chronométré sans ses secteurs
+/// (tour coupé, retour au garage) n'est pas valide. `laps.is_valid` porte cette
+/// valeur : l'interface la lit, elle ne la recalcule pas.
+pub fn is_lap_valid(lap_time: f64, s1: Option<f64>, s2: Option<f64>, s3: Option<f64>) -> bool {
+    let positive = |v: Option<f64>| v.is_some_and(|x| x > 0.0);
+    lap_time > 0.0 && positive(s1) && positive(s2) && positive(s3)
+}
+
 /// Calcule le tour optimal (somme des meilleurs secteurs). `None` si incomplet.
 pub fn compute_optimal_lap(s1: Option<f64>, s2: Option<f64>, s3: Option<f64>) -> Option<f64> {
     match (s1, s2, s3) {
         (Some(a), Some(b), Some(c)) => Some(a + b + c),
         _ => None,
+    }
+}
+
+/// Meilleurs secteurs cumulés sur plusieurs séances : LE tour optimal d'un
+/// groupe (combo circuit / voiture) est la somme de ces trois meilleurs
+/// secteurs, pas le plus petit des optimaux de chaque séance.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct BestSectors {
+    pub s1: Option<f64>,
+    pub s2: Option<f64>,
+    pub s3: Option<f64>,
+}
+
+impl BestSectors {
+    pub fn add(&mut self, s1: Option<f64>, s2: Option<f64>, s3: Option<f64>) {
+        let min = |a: Option<f64>, b: Option<f64>| match (a, b) {
+            (Some(x), Some(y)) => Some(x.min(y)),
+            (x, y) => x.or(y),
+        };
+        self.s1 = min(self.s1, s1);
+        self.s2 = min(self.s2, s2);
+        self.s3 = min(self.s3, s3);
+    }
+
+    pub fn optimal(&self) -> Option<f64> {
+        compute_optimal_lap(self.s1, self.s2, self.s3)
     }
 }
 
@@ -220,6 +255,28 @@ mod tests {
         assert_eq!(format_game_version("1.12.345"), "1.1234");
         assert_eq!(format_game_version("1"), "1.0000");
         assert_eq!(format_game_version(""), ".0000");
+    }
+
+    #[test]
+    fn valid_lap_needs_a_time_and_three_sectors() {
+        let s = Some(30.0);
+        assert!(is_lap_valid(95.0, s, s, s));
+        assert!(!is_lap_valid(95.0, None, None, None), "chrono sans secteurs");
+        assert!(!is_lap_valid(95.0, s, s, None));
+        assert!(!is_lap_valid(95.0, s, Some(0.0), s));
+        assert!(!is_lap_valid(0.0, s, s, s), "`--.----`");
+    }
+
+    /// Optimal d'un groupe = somme des meilleurs secteurs, toutes séances
+    /// confondues (plus petit que le meilleur optimal d'une seule séance).
+    #[test]
+    fn group_optimal_sums_best_sectors_across_sessions() {
+        let mut b = BestSectors::default();
+        b.add(Some(30.0), Some(31.0), Some(32.0)); // optimal 93.0
+        b.add(Some(29.0), Some(32.0), Some(33.0)); // optimal 94.0
+        b.add(None, None, None);
+        assert_eq!(b.optimal(), Some(29.0 + 31.0 + 32.0));
+        assert_eq!(BestSectors::default().optimal(), None);
     }
 
     #[test]

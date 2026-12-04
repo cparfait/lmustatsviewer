@@ -626,8 +626,22 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
             failed_at   INTEGER NOT NULL DEFAULT 0
         );",
     );
+    fix_lap_validity(&conn);
 
     Ok(conn)
+}
+
+/// Tour valide = 4 chronos (`models::is_lap_valid`). Une base indexée avant
+/// cette règle gardait `is_valid = 1` pour un tour chronométré sans ses trois
+/// secteurs : on la remet d'aplomb sans réindexation. Sans effet ensuite.
+pub(crate) fn fix_lap_validity(conn: &Connection) {
+    let _ = conn.execute(
+        "UPDATE laps SET is_valid = 0
+         WHERE is_valid = 1
+           AND NOT (COALESCE(lap_time, 0) > 0 AND COALESCE(s1, 0) > 0
+                    AND COALESCE(s2, 0) > 0 AND COALESCE(s3, 0) > 0)",
+        [],
+    );
 }
 
 /// État de base autour d'une connexion donnée (tests uniquement).

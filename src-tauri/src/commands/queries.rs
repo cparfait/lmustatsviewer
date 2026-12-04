@@ -10,7 +10,7 @@ use tauri::State;
 
 use crate::db::{get_conn, DbState};
 use crate::error::AppError;
-use crate::models::{class_order, class_order_sql, compute_optimal_lap};
+use crate::models::{class_order, class_order_sql, BestSectors};
 
 // ===========================================================================
 // Dashboard — statistiques globales
@@ -20,7 +20,7 @@ use crate::models::{class_order, class_order_sql, compute_optimal_lap};
 pub struct DashboardStats {
     /// Tous les tours (valides + invalides) depuis la table `laps`.
     pub total_laps: i64,
-    /// Tours avec `is_valid = 1` (lap_time > 0).
+    /// Tours valides (4 chronos, `models::is_lap_valid`).
     pub total_laps_valid: i64,
     /// Tours avec `is_valid = 0` (tours partiels, sorties des stands…).
     pub total_laps_invalid: i64,
@@ -210,8 +210,8 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
     // `totalLaps = SUM(total_laps_valid)` et `totalDrivingTime = SUM(total_lap_time)`,
     // sur les tours 4-chronos (lap_time ET s1/s2/s3 > 0) déjà pré-agrégés dans `results`.
     // On lit ces agrégats — et non la table `laps` — pour rester cohérent avec les
-    // favoris (basés sur SUM(r.total_laps_valid)) : sinon deux définitions de « tour
-    // valide » divergeraient (laps.is_valid = lap_time > 0 seul, sans les 4 chronos).
+    // favoris (basés sur SUM(r.total_laps_valid)). `laps.is_valid` porte la même
+    // définition (`models::is_lap_valid`).
     // track_length en mètres → distance en km.
     let valid_stats: (i64, f64, f64) = conn
         .query_row(
@@ -419,9 +419,7 @@ pub fn get_best_laps(db: State<'_, DbState>) -> Result<Vec<BestLapRow>, AppError
         );
         let mut j = i;
         // Les lignes sont triées : le 1er du groupe a le meilleur tour.
-        let mut min_abs_s1 = raws[i].abs_best_s1;
-        let mut min_abs_s2 = raws[i].abs_best_s2;
-        let mut min_abs_s3 = raws[i].abs_best_s3;
+        let mut sectors = BestSectors::default();
         let mut max_vmax = raws[i].vmax;
         while j < raws.len()
             && (
@@ -431,9 +429,7 @@ pub fn get_best_laps(db: State<'_, DbState>) -> Result<Vec<BestLapRow>, AppError
                 &raws[j].unique_car_name,
             ) == key
         {
-            min_abs_s1 = min_opt(min_abs_s1, raws[j].abs_best_s1);
-            min_abs_s2 = min_opt(min_abs_s2, raws[j].abs_best_s2);
-            min_abs_s3 = min_opt(min_abs_s3, raws[j].abs_best_s3);
+            sectors.add(raws[j].abs_best_s1, raws[j].abs_best_s2, raws[j].abs_best_s3);
             max_vmax = max_opt(max_vmax, raws[j].vmax);
             j += 1;
         }
@@ -456,10 +452,10 @@ pub fn get_best_laps(db: State<'_, DbState>) -> Result<Vec<BestLapRow>, AppError
             best_lap_s1: best.best_lap_s1,
             best_lap_s2: best.best_lap_s2,
             best_lap_s3: best.best_lap_s3,
-            abs_best_s1: min_abs_s1,
-            abs_best_s2: min_abs_s2,
-            abs_best_s3: min_abs_s3,
-            optimal_lap: compute_optimal_lap(min_abs_s1, min_abs_s2, min_abs_s3),
+            abs_best_s1: sectors.s1,
+            abs_best_s2: sectors.s2,
+            abs_best_s3: sectors.s3,
+            optimal_lap: sectors.optimal(),
             vmax: max_vmax,
             class_position: best.class_position,
             class_grid_pos: best.class_grid_pos,
@@ -485,14 +481,6 @@ pub fn get_best_laps(db: State<'_, DbState>) -> Result<Vec<BestLapRow>, AppError
     });
 
     Ok(out)
-}
-
-fn min_opt(a: Option<f64>, b: Option<f64>) -> Option<f64> {
-    match (a, b) {
-        (Some(x), Some(y)) => Some(x.min(y)),
-        (Some(x), None) => Some(x),
-        (None, y) => y,
-    }
 }
 
 fn max_opt(a: Option<f64>, b: Option<f64>) -> Option<f64> {

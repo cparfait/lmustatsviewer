@@ -367,8 +367,9 @@ function SessionView({ data }: { data: SessionDetailData }) {
   // consistency %, vmax, vitesse moyenne, conso essence par tour.
   const playerPerf = useMemo(() => {
     if (!playerResult) return null;
+    // Tour valide = 4 chronos, décidé côté Rust (`is_valid`) : jamais recalculé ici.
     const valid = playerLaps.filter(
-      (l) => l.lap_time != null && l.lap_time > 0 && !l.is_pit
+      (l) => l.is_valid && l.lap_time != null && l.lap_time > 0 && !l.is_pit
     );
     if (valid.length === 0) return null;
     const times = valid.map((l) => l.lap_time!);
@@ -391,18 +392,14 @@ function SessionView({ data }: { data: SessionDetailData }) {
         ? (fuelUsed.reduce((a, b) => a + b, 0) / fuelUsed.length) * 100
         : null;
 
-    // ── Theoretical best (#101) : combinaison des meilleurs secteurs du joueur ──
-    const minSec = (sel: (l: (typeof valid)[number]) => number | null) =>
-      valid.reduce<number | null>((m, l) => {
-        const v = sel(l);
-        return v != null && v > 0 && (m == null || v < m) ? v : m;
-      }, null);
-    const bestS1 = minSec((l) => l.s1);
-    const bestS2 = minSec((l) => l.s2);
-    const bestS3 = minSec((l) => l.s3);
+    // ── Tour optimal (#101) : celui calculé à l'indexation (SUIVI.md §3.2), le
+    // même que sur le Dashboard et les Records. Jamais recalculé ici.
+    const bestS1 = playerResult.abs_best_s1;
+    const bestS2 = playerResult.abs_best_s2;
+    const bestS3 = playerResult.abs_best_s3;
     const theoBest =
       bestS1 != null && bestS2 != null && bestS3 != null
-        ? bestS1 + bestS2 + bestS3
+        ? playerResult.optimal_lap
         : null;
     // Gain potentiel = meilleur tour réel − best théorique (≥ 0).
     const theoGain =

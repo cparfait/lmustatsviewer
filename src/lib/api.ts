@@ -62,7 +62,7 @@ export interface DetectResult {
 export interface DashboardStats {
   /** Tous les tours (valides + invalides) depuis la table laps. */
   total_laps: number;
-  /** Tours avec is_valid = 1 (lap_time > 0). */
+  /** Tours valides : temps et trois secteurs (règle unique, côté Rust). */
   total_laps_valid: number;
   /** Tours avec is_valid = 0 (tours partiels sans temps). */
   total_laps_invalid: number;

@@ -10,6 +10,7 @@ use tauri::State;
 
 use crate::db::{get_conn, DbState};
 use crate::error::AppError;
+use crate::models::BestSectors;
 
 // ─── Vue d'ensemble ──────────────────────────────────────────────────────────
 
@@ -50,6 +51,9 @@ struct Row {
     s2: Option<f64>,
     s3: Option<f64>,
     optimal_lap: Option<f64>,
+    abs_s1: Option<f64>,
+    abs_s2: Option<f64>,
+    abs_s3: Option<f64>,
     vmax: Option<f64>,
     total_lap_time: f64,
 }
@@ -64,7 +68,8 @@ fn fetch_player_rows(
         "SELECT s.id, s.track, s.track_course, s.timestamp, s.session_type, s.setting,
                 s.game_version, r.car_class, r.unique_car_name, r.car_type,
                 r.best_lap, r.best_lap_s1, r.best_lap_s2, r.best_lap_s3,
-                r.optimal_lap, r.vmax, r.total_lap_time
+                r.optimal_lap, r.vmax, r.total_lap_time,
+                r.abs_best_s1, r.abs_best_s2, r.abs_best_s3
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1 AND r.best_lap IS NOT NULL {where_extra}
          ORDER BY s.track, s.track_course, r.car_class, r.unique_car_name, s.timestamp ASC"
@@ -92,6 +97,9 @@ fn fetch_player_rows(
                 optimal_lap: r.get(14)?,
                 vmax: r.get(15)?,
                 total_lap_time: r.get(16)?,
+                abs_s1: r.get(17)?,
+                abs_s2: r.get(18)?,
+                abs_s3: r.get(19)?,
             })
         })
         .map_err(|e| AppError::Database(format!("records query: {e}")))?;
@@ -134,7 +142,9 @@ pub async fn get_records_overview(
         let mut record: &Row = &rows[i];
         let mut running_pb = f64::INFINITY;
         let mut improvements = 0;
-        let mut optimal: Option<f64> = None;
+        // Optimal du combo : somme des meilleurs secteurs de toutes ses séances
+        // (même définition que les meilleurs temps du Dashboard).
+        let mut sectors = BestSectors::default();
         let mut vmax: Option<f64> = None;
         let mut count = 0;
         while j < rows.len()
@@ -156,9 +166,7 @@ pub async fn get_records_overview(
             if r.best_lap < record.best_lap {
                 record = r;
             }
-            if let Some(o) = r.optimal_lap {
-                optimal = Some(optimal.map_or(o, |m: f64| m.min(o)));
-            }
+            sectors.add(r.abs_s1, r.abs_s2, r.abs_s3);
             if let Some(v) = r.vmax {
                 vmax = Some(vmax.map_or(v, |m: f64| m.max(v)));
             }
@@ -174,7 +182,7 @@ pub async fn get_records_overview(
             best_lap_s1: record.s1,
             best_lap_s2: record.s2,
             best_lap_s3: record.s3,
-            optimal_lap: optimal,
+            optimal_lap: sectors.optimal(),
             vmax,
             record_date: record.timestamp,
             game_version: record.game_version.clone(),
@@ -331,7 +339,7 @@ pub async fn get_record_progression(
     let mut running_pb = f64::INFINITY;
     let mut first_pb: Option<f64> = None;
     let mut nb_pb = 0;
-    let mut optimal: Option<f64> = None;
+    let mut sectors = BestSectors::default();
     let mut vmax: Option<f64> = None;
     let mut total_driving_time = 0.0;
     let mut last_pb_ts: Option<i64> = None;
@@ -366,9 +374,7 @@ pub async fn get_record_progression(
             .fold(None, |acc: Option<f64>, lap| {
                 Some(acc.map_or(lap, |m| m.min(lap)))
             });
-        if let Some(o) = r.optimal_lap {
-            optimal = Some(optimal.map_or(o, |m: f64| m.min(o)));
-        }
+        sectors.add(r.abs_s1, r.abs_s2, r.abs_s3);
         if let Some(v) = r.vmax {
             vmax = Some(vmax.map_or(v, |m: f64| m.max(v)));
         }
@@ -411,7 +417,7 @@ pub async fn get_record_progression(
             all_time_pb: if all_time_pb.is_finite() { all_time_pb } else { 0.0 },
             total_gain,
             nb_pb,
-            optimal,
+            optimal: sectors.optimal(),
             vmax,
             days_since_pb,
             total_driving_time,

@@ -16,7 +16,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::db::{self, get_conn, DbState};
 use crate::error::AppError;
 use crate::models::{
-    compute_optimal_lap, compute_unique_car_name, format_game_version, normalize_car_class,
+    compute_optimal_lap, compute_unique_car_name, format_game_version, is_lap_valid,
+    normalize_car_class,
     IndexReport, PurgeReport,
 };
 use crate::xml_parser::{parse_xml_file, ParsedDriver};
@@ -1141,7 +1142,7 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
         }
 
         // Meilleur tour : 4 chronos valides (temps + 3 secteurs > 0).
-        if lap.lap_time > 0.0 && lap.s1.is_some() && lap.s2.is_some() && lap.s3.is_some() {
+        if is_lap_valid(lap.lap_time, lap.s1, lap.s2, lap.s3) {
             total_laps_valid += 1;
             total_lap_time += lap.lap_time;
             if best_lap.map_or(true, |b| lap.lap_time < b) {
@@ -1199,6 +1200,10 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     };
 
     // Statistiques comparateur (sur les tours avec temps > 0, triés croissant).
+    // `median_lap` est donc la médiane de TOUS les tours chronométrés, passages aux
+    // stands compris (libellé « tous tours »). La médiane des tours propres — sans
+    // stands, sans tours invalides ni ralentis — est celle de `lib/regularity.ts`
+    // (libellé « tours propres ») : deux chiffres, deux noms.
     valid_times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let n = valid_times.len();
     let median_lap = if n > 0 {
@@ -1442,7 +1447,7 @@ mod tests {
             fcompound: String::new(),
             rcompound: String::new(),
             is_pit: pit,
-            is_valid: time > 0.0,
+            is_valid: is_lap_valid(time, sectors.map(|s| s.0), sectors.map(|s| s.1), sectors.map(|s| s.2)),
         }
     }
 
@@ -1695,6 +1700,32 @@ mod tests {
         assert_eq!((report.index_removed, report.files_removed), (12, 12));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&quarantine);
+    }
+
+    /// Un tour chronométré sans ses trois secteurs est invalide dès la lecture du
+    /// XML, et une base indexée avant la règle est remise d'aplomb à l'ouverture.
+    #[test]
+    fn timed_lap_without_sectors_is_invalid_everywhere() {
+        let dir = test_dir("valid-lap");
+        let xml = "<?xml version=\"1.0\"?><rFactorXML><RaceResults>\n            <TrackVenue>Sebring</TrackVenue>\n            <Race><Driver><Name>Me</Name>\n            <Lap num=\"1\" p=\"1\">95.0</Lap>\n            <Lap num=\"2\" p=\"1\" s1=\"30.0\" s2=\"30.0\" s3=\"30.0\">90.0</Lap>\n            </Driver></Race></RaceResults></rFactorXML>";
+        write_xml(&dir.join("a.xml"), xml, 1_000_000);
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let flags = |conn: &Connection| -> Vec<(i64, i64)> {
+            conn.prepare("SELECT lap_num, is_valid FROM laps ORDER BY lap_num")
+                .unwrap()
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .flatten()
+                .collect()
+        };
+        assert_eq!(flags(&conn), vec![(1, 0), (2, 1)]);
+
+        // Base d'avant : tout tour chronométré était marqué valide.
+        conn.execute("UPDATE laps SET is_valid = 1", []).unwrap();
+        crate::db::fix_lap_validity(&conn);
+        assert_eq!(flags(&conn), vec![(1, 0), (2, 1)]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// La quarantaine s'efface au bout de 30 jours, pas avant, et ne touche

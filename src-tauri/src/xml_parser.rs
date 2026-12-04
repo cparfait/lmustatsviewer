@@ -669,7 +669,7 @@ fn finalize_lap(driver: &mut Option<ParsedDriver>, text: &str) {
                 lap.is_valid = false;
             } else {
                 lap.lap_time = parse_f64(t);
-                lap.is_valid = lap.lap_time > 0.0;
+                lap.is_valid = crate::models::is_lap_valid(lap.lap_time, lap.s1, lap.s2, lap.s3);
             }
         }
     }

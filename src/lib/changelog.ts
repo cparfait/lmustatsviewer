@@ -151,6 +151,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "File dei risultati illeggibili: non vengono più riletti a ogni avvio, solo quando cambiano.",
           },
           {
+            en: "Setup notes: a line break or a // in a note no longer damages the setup file. The note is saved on one line.",
+            fr: "Notes de setup : un saut de ligne ou un // dans une note n'abîme plus le fichier du setup. La note est enregistrée sur une seule ligne.",
+            es: "Notas de setup: un salto de línea o un // en una nota ya no daña el archivo del setup. La nota se guarda en una sola línea.",
+            de: "Setup-Notizen: Ein Zeilenumbruch oder ein // in einer Notiz beschädigt die Setup-Datei nicht mehr. Die Notiz wird einzeilig gespeichert.",
+            it: "Note del setup: un a capo o un // in una nota non danneggia più il file del setup. La nota viene salvata su una sola riga.",
+          },
+          {
             en: "Tablet pit wall and widgets: stopping then restarting right away no longer fails on a busy port.",
             fr: "Régie tablette et widgets : un arrêt suivi d'un redémarrage immédiat n'échoue plus sur un port occupé.",
             es: "Muro de boxes en tableta y widgets: detener y reiniciar enseguida ya no falla por un puerto ocupado.",

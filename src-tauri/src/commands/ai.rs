@@ -204,6 +204,7 @@ pub fn ai_get_provider_key(
 fn build_client() -> Result<reqwest::Client, AppError> {
     reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(60))
+        .redirect(same_host_redirects())
         .build()
         .map_err(|e| AppError::Internal(format!("client HTTP IA: {e}")))
 }
@@ -221,8 +222,110 @@ fn build_stream_client() -> Result<reqwest::Client, AppError> {
         .connect_timeout(std::time::Duration::from_secs(15))
         // Délai d'inactivité : un flux vivant réarme ce compteur à chaque paquet.
         .read_timeout(std::time::Duration::from_secs(90))
+        .redirect(same_host_redirects())
         .build()
         .map_err(|e| AppError::Internal(format!("client HTTP IA: {e}")))
+}
+
+/// Hôtes des fournisseurs d'IA proposés par l'app (`src/lib/ai/providers/`).
+const AI_HOSTS: &[&str] = &[
+    "api.anthropic.com",
+    "generativelanguage.googleapis.com",
+    "api.openai.com",
+    "api.deepseek.com",
+    "api.mistral.ai",
+    "openrouter.ai",
+    "api.groq.com",
+    "integrate.api.nvidia.com",
+    "router.huggingface.co",
+    "api.z.ai",
+    "api.cohere.ai",
+    "ollama.com",
+    "oai.endpoints.kepler.ai.cloud.ovh.net",
+    "api.kilo.ai",
+    "api.llm7.io",
+];
+
+/// Clé de config des fournisseurs personnalisés (JSON `[{ id, name, baseUrl }]`).
+const CUSTOM_PROVIDERS_KEY: &str = "ai_custom_providers";
+
+fn is_loopback(u: &reqwest::Url) -> bool {
+    let Some(host) = u.host_str() else { return false };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    // Une IPv6 est rendue entre crochets par `host_str`.
+    host.trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Adresses de base des fournisseurs personnalisés enregistrés par l'utilisateur.
+fn custom_bases(json: Option<&str>) -> Vec<reqwest::Url> {
+    let Some(json) = json else { return Vec::new() };
+    let Ok(serde_json::Value::Array(defs)) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    defs.iter()
+        .filter_map(|d| d.get("baseUrl")?.as_str())
+        .filter_map(|s| reqwest::Url::parse(s.trim()).ok())
+        .collect()
+}
+
+/// Valide l'adresse d'un appel IA **avant** toute requête : la commande reçoit son URL
+/// de la fenêtre, et un contenu injecté dans la page ne doit pas pouvoir lui faire
+/// joindre n'importe quelle machine (réseau local compris).
+///
+/// Acceptés : en `https`, les fournisseurs proposés (`AI_HOSTS`) ; en `http` ou `https`,
+/// la boucle locale (Ollama, LM Studio) ; et, avec le même schéma, le même hôte et le
+/// même port, les fournisseurs personnalisés que l'utilisateur a enregistrés.
+fn check_ai_url(url: &str, custom_json: Option<&str>) -> Result<reqwest::Url, AppError> {
+    let refused = |host: &str| AppError::Internal(format!("hôte IA non autorisé : {host}"));
+    let u = reqwest::Url::parse(url).map_err(|_| AppError::Internal("URL IA invalide".into()))?;
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    if host.is_empty() || !u.username().is_empty() || u.password().is_some() {
+        return Err(refused(&host));
+    }
+    let https = u.scheme() == "https";
+    if !https && u.scheme() != "http" {
+        return Err(refused(&host));
+    }
+    if is_loopback(&u) || (https && AI_HOSTS.contains(&host.as_str())) {
+        return Ok(u);
+    }
+    let declared = custom_bases(custom_json).iter().any(|b| {
+        b.scheme() == u.scheme()
+            && b.host_str().is_some_and(|h| h.eq_ignore_ascii_case(&host))
+            && b.port_or_known_default() == u.port_or_known_default()
+    });
+    if declared {
+        Ok(u)
+    } else {
+        Err(refused(&host))
+    }
+}
+
+/// Lit les fournisseurs personnalisés puis valide l'adresse (voir `check_ai_url`).
+fn allowed_ai_url(db: &DbState, url: &str) -> Result<reqwest::Url, AppError> {
+    let custom = db::config_get(db, CUSTOM_PROVIDERS_KEY)?;
+    check_ai_url(url, custom.as_deref())
+}
+
+/// Une redirection n'est suivie que vers le même hôte : sinon un hôte autorisé
+/// pourrait renvoyer la requête (et sa clé) ailleurs.
+fn same_host_redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let same = attempt
+            .previous()
+            .last()
+            .is_some_and(|prev| prev.host_str() == attempt.url().host_str() && prev.scheme() == attempt.url().scheme());
+        if same && attempt.previous().len() < 5 {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
 }
 
 /// Message d'erreur réseau **sans l'URL**.
@@ -252,6 +355,11 @@ pub(crate) fn header_map(headers: Vec<(String, String)>) -> Result<reqwest::head
     for (k, v) in headers {
         let name = HeaderName::from_bytes(k.as_bytes())
             .map_err(|e| AppError::Internal(format!("en-tête invalide '{k}': {e}")))?;
+        // `Host` détournerait la requête sur un autre site du même serveur ; `Cookie`
+        // n'a rien à faire dans un appel d'API.
+        if name == reqwest::header::HOST || name == reqwest::header::COOKIE {
+            return Err(AppError::Internal(format!("en-tête refusé : {k}")));
+        }
         let value = HeaderValue::from_str(&v)
             .map_err(|e| AppError::Internal(format!("valeur d'en-tête invalide pour '{k}': {e}")))?;
         map.insert(name, value);
@@ -289,9 +397,11 @@ pub async fn ai_chat(
     url: String,
     headers: Vec<(String, String)>,
     body: serde_json::Value,
+    db: State<'_, DbState>,
 ) -> Result<serde_json::Value, AppError> {
+    let url = allowed_ai_url(&db, &url)?;
     let resp = build_client()?
-        .post(&url)
+        .post(url)
         .headers(header_map(headers)?)
         .json(&body)
         .send()
@@ -311,12 +421,14 @@ pub async fn ai_chat_stream(
     headers: Vec<(String, String)>,
     body: serde_json::Value,
     app: tauri::AppHandle,
+    db: State<'_, DbState>,
 ) -> Result<(), AppError> {
     use futures_util::StreamExt;
     use tauri::Emitter;
 
+    let url = allowed_ai_url(&db, &url)?;
     let resp = build_stream_client()?
-        .post(&url)
+        .post(url)
         .headers(header_map(headers)?)
         .json(&body)
         .send()
@@ -475,9 +587,11 @@ pub fn coach_note_delete(id: i64, db: State<'_, DbState>) -> Result<(), AppError
 pub async fn ai_list_models(
     url: String,
     headers: Vec<(String, String)>,
+    db: State<'_, DbState>,
 ) -> Result<serde_json::Value, AppError> {
+    let url = allowed_ai_url(&db, &url)?;
     let resp = build_client()?
-        .get(&url)
+        .get(url)
         .headers(header_map(headers)?)
         .send()
         .await
@@ -488,6 +602,48 @@ pub async fn ai_list_models(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit 6.1 : l'adresse d'un appel IA est contrôlée avant toute requête.
+    #[test]
+    fn ai_url_must_be_a_known_provider_loopback_or_declared_custom() {
+        let ok = |u: &str, c: Option<&str>| check_ai_url(u, c).is_ok();
+        // Fournisseurs proposés : https seulement.
+        assert!(ok("https://api.openai.com/v1/chat/completions", None));
+        assert!(ok("https://generativelanguage.googleapis.com/v1beta/models?key=x", None));
+        assert!(!ok("http://api.openai.com/v1/chat/completions", None));
+        // Boucle locale (Ollama, LM Studio).
+        assert!(ok("http://localhost:11434/api/chat", None));
+        assert!(ok("http://127.0.0.1:1234/v1/models", None));
+        assert!(ok("http://[::1]:11434/api/tags", None));
+        // Tout le reste est refusé sans requête.
+        assert!(!ok("http://192.168.1.1/", None));
+        assert!(!ok("https://192.168.1.1/", None));
+        assert!(!ok("https://evil.example/v1/chat/completions", None));
+        assert!(!ok("https://api.openai.com.evil.example/v1", None));
+        assert!(!ok("https://user:pw@api.openai.com/v1", None));
+        assert!(!ok("file:///C:/Windows/win.ini", None));
+        assert!(!ok("pas une url", None));
+        // Fournisseur personnalisé enregistré : même schéma, même hôte, même port.
+        let custom = r#"[{"id":"custom-1","name":"LAN","baseUrl":"http://192.168.1.50:1234/v1"},
+                         {"id":"custom-2","name":"xAI","baseUrl":" https://api.x.ai/v1/ "}]"#;
+        assert!(ok("http://192.168.1.50:1234/v1/chat/completions", Some(custom)));
+        assert!(ok("https://api.x.ai/v1/models", Some(custom)));
+        assert!(!ok("http://192.168.1.50:8080/v1/models", Some(custom)));
+        assert!(!ok("http://192.168.1.1/", Some(custom)));
+        assert!(!ok("http://api.x.ai/v1/models", Some(custom)));
+        // Config abîmée : aucun fournisseur personnalisé, pas de panique.
+        assert!(!ok("https://api.x.ai/v1/models", Some("{pas du json")));
+        // L'erreur ne recopie que l'hôte (jamais le chemin ni la clé en paramètre).
+        let e = check_ai_url("https://evil.example/v1?key=SECRET", None).unwrap_err().to_string();
+        assert!(e.contains("evil.example") && !e.contains("SECRET"), "{e}");
+    }
+
+    #[test]
+    fn host_and_cookie_headers_are_refused() {
+        assert!(header_map(vec![("Authorization".into(), "Bearer x".into())]).is_ok());
+        assert!(header_map(vec![("Host".into(), "intranet".into())]).is_err());
+        assert!(header_map(vec![("cookie".into(), "a=b".into())]).is_err());
+    }
 
     /// Une valeur stockée abîmée (non ASCII, signe, longueur impaire) est refusée
     /// sans panique ; une clé chiffrée fait l'aller-retour.

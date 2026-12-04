@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 26) — Audit 7.1 : modales de Classements (16 modales)
+
+- ✅ **`Classement.tsx`** (page verrouillée, modifiée avec l'accord du mainteneur) : la fenêtre de comparaison de pilotes (`DriverCompare`) et celle des combos d'un pilote sont migrées sur `ui/modal.tsx`. Leurs `createPortal`, leurs écouteurs Échap et leurs `overlayRef` sont retirés. Aucun changement de mise en page ni de contenu.
+- ⚠️ **Changement de comportement** : quand la comparaison est ouverte par-dessus les combos d'un pilote, Échap fermait les deux fenêtres d'un coup (deux écouteurs sur `window`) ; il ne ferme plus que celle du dessus.
+- ⏸️ **Voile d'attente de `RemoteCompare` laissé tel quel** (roue sur fond sombre, sans contenu) : le passer en modale ferait perdre le focus à l'arrivée de la vraie fenêtre (le focus serait relevé sur un voile en train de disparaître).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Pas vu dans l'app.**
+- ⏳ **Reste de 7.1** : `GuidedTour` (à étudier), `IntroVideo` (laissée exprès) ; `AICoachPanel`, `WhatsNewModal`, `ConfigV2` quand l'autre session aura commité.
+- 📋 **Prochaine étape** : essai du mainteneur au clavier sur les 16 modales migrées (Classements : clic sur un pilote, puis sur son pseudo, puis comparaison depuis ses combos) ; étudier `GuidedTour`.
+
 ### 2026-12-04 (suite 25) — Audit 7.1 : panneaux maison utilisables dans une modale, `OverlayLookSettings` (14 modales)
 
 - ✅ **`Combobox` et `ColorPicker` dans une modale Radix.** `use-anchored-panel.ts` expose `PanelContainerContext` / `usePanelContainer()` : hors modale le panneau est porté dans `document.body` comme avant ; dans `ui/modal.tsx`, il est porté dans le contenu de la modale (sinon : hors du dialogue, donc clics ignorés, masqué aux lecteurs d'écran, champ hex incapable de garder le focus). Le panneau porte `data-anchored-panel` ; la modale s'en sert dans `onEscapeKeyDown` : Échap ferme d'abord le panneau, puis la modale au second appui.

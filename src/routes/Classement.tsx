@@ -4,7 +4,7 @@
  * de ses meilleurs tours locaux. Classements ouverts à tous : la page fonctionne même
  * si le joueur ne partage pas ses tours (il n'y apparaît simplement pas).
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TrackFlag } from "@/components/TrackFlag";
 import { Tip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import {
   community,
@@ -314,7 +315,6 @@ function DriverCompare({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const overlayRef = useRef<HTMLDivElement>(null);
   const [tags, setTags] = useState<[string, string]>(() => {
     const tTag = target.driver.tag;
     const ti = rows.findIndex((r) => r.driver.tag === tTag);
@@ -327,12 +327,6 @@ function DriverCompare({
     return [ref ?? "", tTag];
   });
   const [extra, setExtra] = useState<Map<string, CommunityCompare["rows"][number]> | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const qKey = JSON.stringify(q);
   useEffect(() => {
@@ -645,12 +639,8 @@ function DriverCompare({
     );
   }
 
-  return createPortal(
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={(e) => e.target === overlayRef.current && onClose()}
-    >
+  return (
+    <Modal label={t("leaderboard.cmpTitle")} onClose={onClose} className="p-4">
       <div className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-3">
@@ -671,8 +661,7 @@ function DriverCompare({
         </div>
         {body}
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -718,7 +707,6 @@ function DriverCombos({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const overlayRef = useRef<HTMLDivElement>(null);
   const [his, setHis] = useState<DriverProfile | null | undefined>(undefined);
   const [mine, setMine] = useState<DriverProfile | null>(null);
   const [onlyCommon, setOnlyCommon] = useState(true);
@@ -740,12 +728,6 @@ function DriverCombos({
     };
   }, [driver.tag, meTag, self]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const myBy = new Map((mine?.combos ?? []).map((c) => [comboKey(c.track, c.track_course, c.car_class), c]));
   const curKey = comboKey(current.track ?? "", current.course ?? "", current.class ?? "");
   const all = (his?.combos ?? []).map((c) => ({ c, me: myBy.get(comboKey(c.track, c.track_course, c.car_class)) ?? null }));
@@ -758,12 +740,8 @@ function DriverCombos({
   const fmtGap = (g: number) => `${g > 0 ? "+" : g < 0 ? "−" : "±"}${Math.abs(g).toFixed(3)}`;
   const th = "px-2 py-1.5 font-medium";
 
-  return createPortal(
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={(e) => e.target === overlayRef.current && onClose()}
-    >
+  return (
+    <Modal label={label} onClose={onClose} className="p-4">
       <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -901,8 +879,7 @@ function DriverCombos({
           )}
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 

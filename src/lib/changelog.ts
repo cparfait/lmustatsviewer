@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Leaderboards: the driver comparison and driver combos windows now keep Tab inside them and give the focus back when closed; Escape closes only the window on top.",
+            fr: "Classements : les fenêtres de comparaison et des combos d'un pilote gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture ; Échap ne ferme que la fenêtre du dessus.",
+            es: "Clasificaciones: las ventanas de comparación y de combos de un piloto ahora mantienen Tab en su interior y devuelven el foco al cerrarse; Escape solo cierra la ventana de arriba.",
+            de: "Bestenlisten: Die Fenster für den Fahrervergleich und die Combos eines Fahrers halten Tab jetzt im Fenster und geben den Fokus beim Schließen zurück; Escape schließt nur das oberste Fenster.",
+            it: "Classifiche: le finestre di confronto e dei combo di un pilota ora tengono Tab al loro interno e restituiscono il focus alla chiusura; Esc chiude solo la finestra in primo piano.",
+          },
+          {
             en: "Keyboard: the overlay appearance window now keeps Tab inside it and gives the focus back when closed.",
             fr: "Clavier : la fenêtre d'apparence des overlays garde maintenant Tab à l'intérieur et rend le focus à la fermeture.",
             es: "Teclado: la ventana de apariencia de los overlays ahora mantiene Tab en su interior y devuelve el foco al cerrarse.",

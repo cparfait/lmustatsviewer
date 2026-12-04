@@ -2831,7 +2831,10 @@ pub fn list_weather_files(lmu_path: String) -> Result<Vec<WetFile>, AppError> {
     Ok(out)
 }
 
-#[tauri::command]
+/// `async` : hors du thread principal. Sans trame récente du flux, la lecture
+/// complète de la mémoire partagée se fait ici — sur le thread principal, elle
+/// figeait la fenêtre le temps de l'extraction.
+#[tauri::command(async)]
 pub fn get_live_data() -> Result<LiveData, AppError> {
     if let Ok(g) = LAST_FRAME.lock() {
         if let Some((at, d)) = g.as_ref() {

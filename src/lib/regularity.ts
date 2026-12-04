@@ -29,6 +29,15 @@ export interface Regularity {
   unstableSector: number | null;
 }
 
+/**
+ * Constance en % = 100 − coefficient de variation (écart-type / moyenne).
+ * `null` sans écart-type (séance à un seul tour) : pas de « 100 % » fabriqué.
+ */
+export function consistencyPct(stdDev: number | null | undefined, avg: number): number | null {
+  if (stdDev == null || !Number.isFinite(stdDev) || !(avg > 0)) return null;
+  return Math.max(0, Math.min(100, 100 - (stdDev / avg) * 100));
+}
+
 /** Bornes d'un tour exploitable (exclut les tours ralentis : drapeau, incident). */
 const SLOW_FACTOR = 1.07;
 

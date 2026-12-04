@@ -76,6 +76,7 @@ import { AICoachPanel } from "@/components/AICoachPanel";
 import { VideoGuideCard } from "@/components/VideoGuideCard";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { useAppStore } from "@/stores/app";
+import { consistencyPct } from "@/lib/regularity";
 import type { Tr } from "@/i18n";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -374,10 +375,10 @@ function SessionView({ data }: { data: SessionDetailData }) {
     const sum = times.reduce((a, b) => a + b, 0);
     const avg = sum / times.length;
     const worst = Math.max(...times);
-    const stdDev = playerResult.std_dev ?? 0;
+    // Absent sur une séance à un seul tour : ni « 0.000s » ni « 100 % » inventés.
+    const stdDev = playerResult.std_dev;
     // Consistency = 100 - (CV %). Plus la dispersion est faible, plus c'est haut.
-    const consistency =
-      avg > 0 ? Math.max(0, Math.min(100, 100 - (stdDev / avg) * 100)) : 0;
+    const consistency = consistencyPct(stdDev, avg);
     // Vitesse moyenne = distance / temps. track_length en mètres → diviser par 1000.
     const distanceKm = (session.track_length / 1000) * valid.length;
     const avgSpeed = sum > 0 ? distanceKm / (sum / 3600) : 0;
@@ -806,11 +807,11 @@ function SessionView({ data }: { data: SessionDetailData }) {
               />
               <PerfMetric
                 label={t("sessionDetail.mStdDev")}
-                value={`${playerPerf.stdDev.toFixed(3)}s`}
+                value={playerPerf.stdDev != null ? `${playerPerf.stdDev.toFixed(3)}s` : "—"}
               />
               <PerfMetric
                 label={t("sessionDetail.mConsistency")}
-                value={`${playerPerf.consistency.toFixed(1)}%`}
+                value={playerPerf.consistency != null ? `${playerPerf.consistency.toFixed(1)}%` : "—"}
                 accent="text-amber-500"
               />
               <PerfMetric

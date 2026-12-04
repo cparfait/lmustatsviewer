@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 14) — Détail de séance : une ligne sur deux colorée
+
+- Demande du mainteneur (capture de l'onglet Chat).
+- ✅ `SessionDetail.tsx` : `bg-muted/30` sur les lignes impaires des onglets Chat, Incidents, Pénalités et Limites de piste ; la ligne du joueur garde son bleu. Limites de piste : le fond ambre très léger des tours invalidés (presque toutes les lignes) est retiré au profit de l'alternance, le texte de la résolution reste coloré. Message du joueur dans le chat : `text-sky-600 dark:text-sky-300` (illisible en thème clair).
+- ✅ `tsc -b`, eslint, `npm test` OK. Non vu à l'écran.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 13) — Ouverture d'un filtre : la page ne bouge plus
 
 - Retour du mainteneur (capture, page Sessions) : ouvrir un filtre décale toute la page.

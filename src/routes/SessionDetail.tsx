@@ -2120,10 +2120,10 @@ function EventListTab({
               return (
                 <TableRow
                   key={i}
-                  className={cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500")}
+                  className={cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500")}
                 >
                   <EventTimeCell et={e.et} />
-                  <TableCell className={cn("text-sm", isPlayer && "font-medium text-sky-300")}>
+                  <TableCell className={cn("text-sm", isPlayer && "font-medium text-sky-600 dark:text-sky-300")}>
                     {e.text}
                   </TableCell>
                 </TableRow>
@@ -2177,7 +2177,7 @@ function IncidentsTab({
                 (inc
                   ? inc.driver === playerName || inc.other === playerName
                   : e.text.includes(playerName));
-              const rowCls = cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
               if (!inc) {
                 return (
                   <TableRow key={i} className={rowCls}>
@@ -2282,7 +2282,7 @@ function PenaltiesTab({
                     : null;
               const isPlayer = playerName !== "" && (driver ? driver === playerName : !p && e.text.includes(playerName));
               const time = <EventTimeCell et={e.et} />;
-              const rowCls = cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
               if (!p) {
                 return (
                   <TableRow key={i} className={rowCls}>
@@ -2467,8 +2467,8 @@ function TrackLimitsTab({
                 <TableRow
                   key={i}
                   className={cn(
-                    isPlayer && "bg-sky-500/10",
-                    isCut && "bg-amber-500/5"
+                    i % 2 === 1 && "bg-muted/30",
+                    isPlayer && "bg-sky-500/10"
                   )}
                 >
                   {/* Heure — format mm:ss.mmm */}

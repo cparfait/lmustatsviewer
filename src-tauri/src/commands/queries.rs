@@ -699,6 +699,31 @@ pub struct SessionsPage {
     pub total_pages: i64,
 }
 
+/// Condition SQL « version du jeu ≥ `min` » sur `column`.
+///
+/// La comparaison se fait segment par segment (`compare_versions`), pas en texte :
+/// en SQL, `'10.0000' >= '9.9'` est faux. Les versions présentes en base sont
+/// triées ici et la condition devient une liste `IN (…)`.
+pub fn versions_at_least_sql(conn: &Connection, column: &str, min: &str) -> Result<String, AppError> {
+    let dbe = |e: rusqlite::Error| AppError::Database(format!("versions: {e}"));
+    let mut stmt = conn.prepare("SELECT DISTINCT game_version FROM sessions").map_err(dbe)?;
+    let all: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(dbe)?
+        .collect::<Result<_, _>>()
+        .map_err(dbe)?;
+    let kept: Vec<String> = all
+        .iter()
+        .filter(|v| compare_versions(v, min) != std::cmp::Ordering::Less)
+        .map(|v| format!("'{}'", v.replace('\'', "''")))
+        .collect();
+    Ok(if kept.is_empty() {
+        "0".to_string()
+    } else {
+        format!("{column} IN ({})", kept.join(", "))
+    })
+}
+
 #[tauri::command]
 pub fn get_sessions_list(
     filters: SessionFilters,
@@ -709,6 +734,18 @@ pub fn get_sessions_list(
     db: State<'_, DbState>,
 ) -> Result<SessionsPage, AppError> {
     let conn = get_conn(&db)?;
+    sessions_list(&conn, &filters, sort_by, sort_dir, page, per_page)
+}
+
+/// Corps de `get_sessions_list`, testable sans état Tauri.
+pub(crate) fn sessions_list(
+    conn: &Connection,
+    filters: &SessionFilters,
+    sort_by: Option<String>,
+    sort_dir: Option<String>,
+    page: Option<i64>,
+    per_page: Option<i64>,
+) -> Result<SessionsPage, AppError> {
 
     // --- WHERE dynamique ---
     let mut conditions: Vec<String> = vec!["r.is_player = 1".into()];
@@ -730,9 +767,12 @@ pub fn get_sessions_list(
     add("s.setting", &filters.setting, &mut conditions, &mut sql_params);
     if let Some(v) = &filters.version {
         if v != "all" && !v.is_empty() {
-            sql_params.push(Value::Text(v.clone()));
-            let op = if filters.version_exact { "=" } else { ">=" };
-            conditions.push(format!("s.game_version {op} ?{}", sql_params.len()));
+            if filters.version_exact {
+                sql_params.push(Value::Text(v.clone()));
+                conditions.push(format!("s.game_version = ?{}", sql_params.len()));
+            } else {
+                conditions.push(versions_at_least_sql(conn, "s.game_version", v)?);
+            }
         }
     }
     let where_sql = format!("WHERE {}", conditions.join(" AND "));
@@ -772,6 +812,9 @@ pub fn get_sessions_list(
         ),
         _ => format!("ORDER BY s.event_id {dir}"),
     };
+    // Départage final unique : sans lui, deux lignes à égalité sur le tri peuvent
+    // changer d'ordre d'une page à l'autre (doublon sur une page, absent de l'autre).
+    let order_sql = format!("{order_sql}, s.id DESC, r.id DESC");
 
     let from = "FROM results r JOIN sessions s ON s.id = r.session_id";
 
@@ -1079,6 +1122,55 @@ mod tests {
     use super::*;
     use std::cmp::Ordering;
     use std::time::UNIX_EPOCH;
+
+    fn seed_sessions(conn: &Connection, versions: &[&str]) {
+        conn.execute("INSERT INTO xml_index (id, filename, file_path, mtime) VALUES (1, 'a.xml', 'a.xml', 0)", [])
+            .unwrap();
+        for (i, v) in versions.iter().enumerate() {
+            let id = i as i64 + 1;
+            conn.execute(
+                "INSERT INTO sessions (id, xml_id, session_type, timestamp, track, game_version) VALUES (?1, 1, 'Practice1', 1000, 'Spa', ?2)",
+                rusqlite::params![id, v],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO results (id, session_id, driver_name, is_player) VALUES (?1, ?1, 'Moi', 1)",
+                rusqlite::params![id],
+            )
+            .unwrap();
+        }
+    }
+
+    /// « Version ≥ 9.9000 » garde la 10.0000 (une comparaison de texte l'écartait).
+    #[test]
+    fn version_filter_is_numeric() {
+        let conn = crate::db::open_test_db();
+        seed_sessions(&conn, &["9.8000", "9.9000", "10.0000", "it's"]);
+        let filters = SessionFilters { version: Some("9.9000".into()), ..Default::default() };
+        let page = sessions_list(&conn, &filters, None, None, None, None).unwrap();
+        let mut got: Vec<String> = page.rows.iter().map(|r| r.game_version.clone()).collect();
+        got.sort();
+        assert_eq!(got, vec!["10.0000", "9.9000"]);
+        // Aucune version retenue : condition fausse, pas d'erreur SQL.
+        assert_eq!(versions_at_least_sql(&conn, "s.game_version", "99").unwrap(), "0");
+        // « Cette version uniquement » reste une égalité.
+        let exact = SessionFilters { version: Some("9.9000".into()), version_exact: true, ..Default::default() };
+        assert_eq!(sessions_list(&conn, &exact, None, None, None, None).unwrap().total, 1);
+    }
+
+    /// Séances à égalité sur le tri : chaque séance apparaît une fois sur l'ensemble des pages.
+    #[test]
+    fn pagination_has_a_unique_tie_break() {
+        let conn = crate::db::open_test_db();
+        seed_sessions(&conn, &["1.0"; 40]);
+        let f = SessionFilters::default();
+        let mut seen: Vec<i64> = Vec::new();
+        for p in 1..=3 {
+            let page = sessions_list(&conn, &f, Some("Track".into()), None, Some(p), Some(15)).unwrap();
+            seen.extend(page.rows.iter().map(|r| r.session_id));
+        }
+        assert_eq!(seen, (1..=40).rev().collect::<Vec<i64>>(), "ordre stable, sans doublon ni manque");
+    }
 
     #[test]
     fn versions_compare_segment_by_segment() {

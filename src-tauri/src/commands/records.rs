@@ -105,16 +105,16 @@ pub async fn get_records_overview(
     version_exact: Option<bool>,
     db: State<'_, DbState>,
 ) -> Result<Vec<RecordOverviewRow>, AppError> {
-    // Filtre version : sessions dont game_version >= min_version (ordre lexicographique
-    // LMU "0.9200" < "1.0" → ordre correct car le jeu utilise des chaînes dotted comparables).
+    // Filtre version : sessions dont game_version >= min_version, comparée segment
+    // par segment (`versions_at_least_sql`), pas en texte ("10.0" < "9.9" en SQL).
     // Si `version_exact`, on filtre `=` au lieu de `>=` (case « cette version uniquement »).
     let (where_clause, params) = match min_version.as_deref().filter(|v| !v.is_empty()) {
+        Some(v) if version_exact.unwrap_or(false) => {
+            (" AND s.game_version = ?".to_string(), vec![Value::Text(v.to_string())])
+        }
         Some(v) => {
-            let op = if version_exact.unwrap_or(false) { "=" } else { ">=" };
-            (
-                format!(" AND s.game_version {op} ?"),
-                vec![Value::Text(v.to_string())],
-            )
+            let cond = super::queries::versions_at_least_sql(&*get_conn(&db)?, "s.game_version", v)?;
+            (format!(" AND {cond}"), Vec::new())
         }
         None => (String::new(), Vec::new()),
     };
@@ -274,12 +274,13 @@ pub async fn get_record_progression(
         p.push(Value::Text(set.clone()));
     }
     if let Some(v) = filters.version.as_ref().filter(|v| !v.is_empty() && *v != "all") {
-        clauses.push_str(if filters.version_exact.unwrap_or(false) {
-            " AND s.game_version = ?"
+        if filters.version_exact.unwrap_or(false) {
+            clauses.push_str(" AND s.game_version = ?");
+            p.push(Value::Text(v.clone()));
         } else {
-            " AND s.game_version >= ?"
-        });
-        p.push(Value::Text(v.clone()));
+            let cond = super::queries::versions_at_least_sql(&*get_conn(&db)?, "s.game_version", v)?;
+            clauses.push_str(&format!(" AND {cond}"));
+        }
     }
     let rows = fetch_player_rows(&db, &clauses, p)?;
 

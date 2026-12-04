@@ -1370,9 +1370,13 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
     }
     let mut params: Vec<String> = Vec::new();
     if let Some(v) = f.version.as_deref().filter(|v| !v.is_empty() && *v != "all") {
-        params.push(v.to_string());
-        let op = if f.version_exact.unwrap_or(false) { "=" } else { ">=" };
-        extra.push_str(&format!(" AND s.game_version {op} ?1"));
+        if f.version_exact.unwrap_or(false) {
+            params.push(v.to_string());
+            extra.push_str(" AND s.game_version = ?1");
+        } else {
+            let cond = crate::commands::queries::versions_at_least_sql(&conn, "s.game_version", v)?;
+            extra.push_str(&format!(" AND {cond}"));
+        }
     }
     let sql = format!(
         "SELECT s.track, CASE WHEN s.track_course = '' THEN s.track ELSE s.track_course END,

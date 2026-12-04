@@ -557,7 +557,8 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
         "PRAGMA journal_mode=WAL;
          PRAGMA synchronous=NORMAL;
          PRAGMA foreign_keys=ON;
-         PRAGMA cache_size=-8000;",
+         PRAGMA cache_size=-8000;
+         PRAGMA busy_timeout=5000;",
     )
     .map_err(|e| classify_db_error("pragmas", e))?;
 
@@ -722,9 +723,15 @@ pub fn restore_setup_links(conn: &Connection) -> Result<(), AppError> {
 
 pub fn reset_index(db: &DbState) -> Result<(), AppError> {
     let conn = get_conn(db)?;
+    // Tout ou rien : un vidage interrompu (erreur, arrêt de l'app) laisserait des
+    // fichiers encore listés dans `xml_index` sans leurs tours, et la synchronisation
+    // suivante les sauterait (date de modification inchangée).
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
     // Mémoriser les liens setup → séance avant d'effacer les séances.
-    remember_setup_links(&conn)?;
-    conn.execute_batch(
+    remember_setup_links(&tx)?;
+    tx.execute_batch(
         "DELETE FROM stream_events;
          DELETE FROM laps;
          DELETE FROM results;
@@ -733,6 +740,8 @@ pub fn reset_index(db: &DbState) -> Result<(), AppError> {
          DELETE FROM purged_files;",
     )
     .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
+    tx.commit()
+        .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
     Ok(())
 }
 
@@ -786,6 +795,40 @@ mod open_tests {
         std::fs::write(&junk, b"pas une base").unwrap();
         assert!(!copy_identity(&junk, &to), "fichier illisible : rien, sans plantage");
         assert!(!copy_identity(&dir.join("absent.db"), &to), "fichier absent : rien");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Un vidage de l'index qui échoue en route ne doit rien avoir effacé.
+    #[test]
+    fn reset_index_is_all_or_nothing() {
+        let conn = open_test_db();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime) VALUES (1, 'a.xml', 'a.xml', 0);
+             DROP TABLE purged_files;",
+        )
+        .unwrap();
+        let db = state_from(conn);
+        assert!(reset_index(&db).is_err(), "le dernier DELETE échoue");
+        let n: i64 = get_conn(&db).unwrap().query_row("SELECT COUNT(*) FROM xml_index", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1, "rien n'est effacé si le vidage échoue");
+    }
+
+    /// Deux connexions sur le même fichier : la seconde attend la fin de l'écriture
+    /// de la première au lieu d'échouer aussitôt (SQLITE_BUSY).
+    #[test]
+    fn busy_writer_is_waited_for() {
+        let dir = temp_dir("busy");
+        let path = dir.join("lmu_cache.db");
+        let a = open_db_file(&path).unwrap();
+        let b = open_db_file(&path).unwrap();
+        a.execute_batch("BEGIN IMMEDIATE; INSERT INTO config (key, value) VALUES ('a', '1');").unwrap();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            a.execute_batch("COMMIT;").unwrap();
+        });
+        b.execute("INSERT INTO config (key, value) VALUES ('b', '2')", []).expect("attend le verrou");
+        t.join().unwrap();
+        drop(b);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

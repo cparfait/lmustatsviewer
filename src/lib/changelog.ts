@@ -104,6 +104,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Ordine delle classi: la LMP2 ELMS viene ora prima della LMP2 WEC in tutte le pagine.",
           },
           {
+            en: "Session detail: penalties and incidents are laid out in columns (driver, penalty, reason, what was hit) instead of the game's raw text. Driver names line up whatever the car number.",
+            fr: "Détail de séance : les pénalités et les incidents sont rangés en colonnes (pilote, pénalité, motif, ce qui a été touché) au lieu du texte brut du jeu. Les noms des pilotes sont alignés quel que soit le numéro de la voiture.",
+            es: "Detalle de sesión: las penalizaciones y los incidentes se ordenan en columnas (piloto, penalización, motivo, lo que se tocó) en lugar del texto bruto del juego. Los nombres de los pilotos quedan alineados sea cual sea el número del coche.",
+            de: "Sitzungsdetail: Strafen und Vorfälle stehen in Spalten (Fahrer, Strafe, Grund, was getroffen wurde) statt im Rohtext des Spiels. Die Fahrernamen sind unabhängig von der Startnummer ausgerichtet.",
+            it: "Dettaglio sessione: penalità e incidenti sono ordinati in colonne (pilota, penalità, motivo, cosa è stato toccato) invece del testo grezzo del gioco. I nomi dei piloti sono allineati qualunque sia il numero dell'auto.",
+          },
+          {
             en: "Empty session purge: removed files are kept for 30 days instead of being deleted at once. A purge that would remove more than half of your history is refused.",
             fr: "Purge des séances vides : les fichiers retirés sont gardés 30 jours au lieu d'être effacés tout de suite. Une purge qui retirerait plus de la moitié de l'historique est refusée.",
             es: "Purga de sesiones vacías: los archivos retirados se conservan 30 días en lugar de borrarse al momento. Se rechaza una purga que retiraría más de la mitad del historial.",
@@ -115,6 +122,13 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            en: "Session detail: the penalty count per driver always showed 0, and contacts between two cars were missing from the incident count. Both are now counted.",
+            fr: "Détail de séance : le nombre de pénalités par pilote affichait toujours 0, et les contacts entre deux voitures manquaient au nombre d'incidents. Les deux sont maintenant comptés.",
+            es: "Detalle de sesión: el número de penalizaciones por piloto mostraba siempre 0 y los contactos entre dos coches faltaban en el número de incidentes. Ahora se cuentan ambos.",
+            de: "Sitzungsdetail: Die Zahl der Strafen pro Fahrer zeigte immer 0, und Kontakte zwischen zwei Autos fehlten in der Zahl der Vorfälle. Beides wird jetzt gezählt.",
+            it: "Dettaglio sessione: il numero di penalità per pilota mostrava sempre 0 e i contatti tra due auto mancavano dal numero di incidenti. Ora vengono contati entrambi.",
+          },
           {
             en: "Single-lap session: consistency no longer shows 100%. With one lap, spread and consistency show a dash.",
             fr: "Séance à un seul tour : la constance n'affiche plus 100 %. Avec un seul tour, l'écart-type et la constance affichent un tiret.",

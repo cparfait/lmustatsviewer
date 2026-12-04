@@ -882,6 +882,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 9) — Détail de séance : pénalités et incidents en colonnes
+
+- Retour d'essai du mainteneur (captures) : onglets Pénalités et Incidents en texte brut du jeu, noms décalés par la largeur des numéros.
+- ✅ `lib/streamEvents.ts` : `parsePenalty` (reçue / purgée / non purgée à l'arrivée / disqualification), `penaltyReasonKey`, `penaltyTypeKey`, `parseIncident` (pilote, force, autre voiture ou objet), `incidentObjectKey`. Formes relevées dans la base réelle (445 pénalités, 15 654 incidents, toutes reconnues) ; une forme inconnue s'affiche telle quelle. Tests dans `postrace.suite.ts`.
+- ✅ `SessionDetail.tsx` : `PenaltiesTab` (Temps, Pilote, État, Pénalité, Motif) et `IncidentsTab` (Temps, Sévérité, Pilote, Contact avec) ; `EventListTab` ne sert plus qu'au chat. La colonne « Type » des incidents disparaît (remplacée par « Contact avec »).
+- ✅ **Deux compteurs faux corrigés** (`buildSummaries`) : les pénalités par pilote cherchaient `Penalty given to …`, forme absente des fichiers → toujours 0 ; les contacts entre deux voitures donnaient trois captures à l'ancienne expression et n'étaient pas comptés. Règle retenue : une ligne `received` = une pénalité ; un contact = une ligne, comptée pour le pilote qui la signale (83 % des contacts entre voitures sont signalés par les deux pilotes : compter aussi l'autre voiture doublerait).
+- ✅ **Seuils de sévérité** : 20 / 50 mettaient presque tout en rouge (médiane réelle ≈ 360, 3ᵉ quartile ≈ 860). Désormais orange à partir de 200, rouge à partir de 1000 — choix de ma part, à ajuster.
+- ✅ `CarNumber` : largeur minimale d'un numéro à trois chiffres (`min-w-8`), les noms restent alignés.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9116 OK. **Non vu à l'écran** : pas de rendu contrôlé dans l'app.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur (onglets Pénalités / Incidents, tableau « Meilleurs tours par pilote ») ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 8) — Audit 3.4 et 3.11 : carburant, signe, départages
 
 - **3.4, constat de l'audit en partie périmé** : `computeStrategy` ne lit pas une conso « sans garde ». Toute trame live passe par `enrichLive` (`api.ts` : `getData`, `onData` ; `widgetLink.ts`), qui applique `guardPerLap` avant tout consommateur — stratégie, ingénieur, overlays et page Live reçoivent déjà la valeur gardée. Rien à changer côté live.

@@ -79,6 +79,14 @@ import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { useAppStore } from "@/stores/app";
 import { consistencyPct } from "@/lib/regularity";
 import type { Tr } from "@/i18n";
+import {
+  incidentObjectKey,
+  parseIncident,
+  parsePenalty,
+  penaltyReasonKey,
+  penaltyTypeKey,
+  type PenaltyEvent,
+} from "@/lib/streamEvents";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -124,22 +132,17 @@ function buildSummaries(
   const penalties = new Map<string, number>();
   for (const ev of stream) {
     if (ev.event_type === "Penalty") {
-      const m = ev.text.match(/Penalty given to (.+?):/);
-      if (m) {
-        const d = m[1].trim();
-        if (driverNames.has(d))
-          penalties.set(d, (penalties.get(d) ?? 0) + 1);
-      }
+      // Une pénalité = une ligne « received » du jeu (les lignes « served » ou « finished
+      // before serving » parlent de la même pénalité).
+      const p = parsePenalty(ev.text);
+      if (p?.kind === "received" && driverNames.has(p.driver))
+        penalties.set(p.driver, (penalties.get(p.driver) ?? 0) + 1);
     } else if (ev.event_type === "Incident") {
-      const involved = [...ev.text.matchAll(/([\p{L}0-9_ .#-]+)\(/gu)].map(
-        (x) => x[1].trim()
-      );
-      if (involved.length === 1 || involved.length === 2) {
-        for (const d of involved) {
-          if (driverNames.has(d))
-            incidents.set(d, (incidents.get(d) ?? 0) + 1);
-        }
-      }
+      // Un contact = une ligne, comptée pour le pilote qui la signale : l'autre voiture
+      // signale le même choc de son côté, la compter ici le doublerait.
+      const inc = parseIncident(ev.text);
+      if (inc && driverNames.has(inc.driver))
+        incidents.set(inc.driver, (incidents.get(inc.driver) ?? 0) + 1);
     }
   }
   return { incidents, penalties };
@@ -955,22 +958,15 @@ function SessionView({ data }: { data: SessionDetailData }) {
             durationS={session.session_minutes > 0 ? session.session_minutes * 60 : 3 * 3600}
             isRace={isRace}
           />
-          <EventListTab
+          <IncidentsTab
             events={incidentEvents}
-            empty={t("sessionDetail.noIncidents")}
             playerName={playerName}
-            showSeverity
-            showType
-            driverNames={driverNames}
+            numberByDriver={numberByDriver}
           />
         </TabsContent>
 
         <TabsContent value="penalties">
-          <EventListTab
-            events={penaltyEvents}
-            empty={t("sessionDetail.noPenalties")}
-            playerName={playerName}
-          />
+          <PenaltiesTab events={penaltyEvents} playerName={playerName} numberByDriver={numberByDriver} />
         </TabsContent>
 
         <TabsContent value="chat">
@@ -2021,110 +2017,76 @@ function StrategyTab({
   );
 }
 
-// ── Onglet : liste d'événements (incidents / pénalités / chat) ───────────────
+// ── Onglets : messages, incidents, pénalités ─────────────────────────────────
 
-/** Extrait le score de sévérité d'un incident (dernier nombre entre parenthèses). */
-function parseSeverity(text: string): number | null {
-  const matches = [...text.matchAll(/\((\d+\.?\d*)\)/g)];
-  if (matches.length === 0) return null;
-  const val = parseFloat(matches[matches.length - 1][1]);
-  return isNaN(val) ? null : val;
+/** Instant d'un événement dans la séance, en `m:ss`. */
+function EventTimeCell({ et }: { et: number }) {
+  return (
+    <TableCell className="font-mono text-muted-foreground align-top">
+      {Math.floor(et / 60)}:{Math.floor(et % 60).toString().padStart(2, "0")}
+    </TableCell>
+  );
 }
 
-/** Badge de sévérité : faible / moyen / élevé selon le score LMU. */
-function SeverityBadge({ score }: { score: number | null }) {
-  if (score == null)
-    return <span className="text-muted-foreground/50 text-micro">—</span>;
-  if (score >= 50)
-    return (
-      <span className="inline-flex items-center gap-0.5 text-micro font-semibold text-destructive">
-        <AlertTriangle className="h-3 w-3" />
-        {score.toFixed(0)}
-      </span>
-    );
-  if (score >= 20)
-    return (
-      <span className="inline-flex items-center gap-0.5 text-micro font-semibold text-amber-500">
-        <AlertTriangle className="h-3 w-3" />
-        {score.toFixed(0)}
-      </span>
-    );
+/** Pilote d'une ligne d'événement, précédé de son numéro de voiture. */
+function EventDriver({
+  name,
+  numberByDriver,
+}: {
+  name: string;
+  numberByDriver: Map<string, number>;
+}) {
   return (
-    <span className="text-micro text-muted-foreground font-mono">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <CarNumber n={numberByDriver.get(name) ?? null} />
+      {name}
+    </span>
+  );
+}
+
+function EmptyEvents({ text }: { text: string }) {
+  return (
+    <Card>
+      <CardContent className="p-8 text-center text-muted-foreground">{text}</CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Force du choc relevée par le jeu. Seuils tirés des fichiers réels (médiane ≈ 360 entre
+ * voitures, un quart des chocs au-dessus de 860) : léger sous 200, fort à partir de 1000.
+ */
+function SeverityBadge({ score }: { score: number }) {
+  const cls =
+    score >= 1000
+      ? "font-semibold text-destructive"
+      : score >= 200
+        ? "font-semibold text-amber-500"
+        : "text-muted-foreground";
+  return (
+    <span className={cn("inline-flex items-center gap-0.5 text-micro font-mono tabular-nums", cls)}>
+      {score >= 200 && <AlertTriangle className="h-3 w-3" />}
       {score.toFixed(0)}
     </span>
   );
 }
 
-/**
- * Nombre de pilotes connus impliqués dans un incident (§3.7 V1) : sert à classer
- * un incident « entre voitures » (≥ 2) vs « individuel » (1). Filtré par
- * `driverNames` pour ne pas compter les scores de sévérité entre parenthèses.
- */
-function incidentInvolvedCount(text: string, driverNames: Set<string>): number {
-  const involved = new Set<string>();
-  for (const m of text.matchAll(/([\p{L}0-9_ .#-]+)\(/gu)) {
-    const d = m[1].trim();
-    if (driverNames.has(d)) involved.add(d);
-  }
-  return involved.size;
-}
-
-/** Badge de type d'incident : entre voitures (≥ 2 pilotes) vs individuel (1). */
-function IncidentTypeBadge({
-  count,
-  t,
-}: {
-  count: number;
-  t: (k: string) => string;
-}) {
-  if (count >= 2)
-    return (
-      <span className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-micro font-medium bg-amber-500/15 text-amber-500">
-        {t("sessionDetail.typeVehicle")}
-      </span>
-    );
-  return (
-    <span className="text-micro text-muted-foreground">
-      {t("sessionDetail.typeOther")}
-    </span>
-  );
-}
-
+/** Messages du chat de la séance. */
 function EventListTab({
   events,
   empty,
   playerName,
-  showSeverity = false,
-  showType = false,
-  driverNames,
 }: {
   events: SessionDetailData["stream"];
   empty: string;
-  /** Nom du joueur — surligne les events qui le mentionnent. Vide = pas de highlight. */
+  /** Nom du joueur — surligne les messages qui le mentionnent. Vide = pas de highlight. */
   playerName: string;
-  /** Affiche la colonne de sévérité (incidents uniquement). */
-  showSeverity?: boolean;
-  /** Affiche la colonne de type Vehicle/Other (incidents uniquement, §3.7). */
-  showType?: boolean;
-  /** Pilotes connus — pour classer les incidents par nb d'impliqués. */
-  driverNames?: Set<string>;
 }) {
   const { t } = useTranslation();
-
-  if (events.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          {empty}
-        </CardContent>
-      </Card>
-    );
-  }
+  if (events.length === 0) return <EmptyEvents text={empty} />;
 
   // Le chat LMU utilise une forme abrégée du nom : initiale du prénom + nom
-  // (« Cris Tof » → « C Tof »). On ajoute cette variante pour matcher les
-  // messages du joueur, en plus du nom complet (incidents/pénalités).
+  // (« Cris Tof » → « C Tof »), en plus du nom complet.
   const shortName = (() => {
     const parts = playerName.trim().split(/\s+/);
     if (parts.length < 2 || !parts[0]) return "";
@@ -2140,61 +2102,194 @@ function EventListTab({
               <TableHead className="w-14">
                 <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
               </TableHead>
-              {showSeverity && (
-                <TableHead className="w-16">
-                  <Tip content={t("sessionDetail.colSeverityTip")}>{t("sessionDetail.colSeverity")}</Tip>
-                </TableHead>
-              )}
-              {showType && (
-                <TableHead className="w-20">
-                  <Tip content={t("sessionDetail.colTypeTip")}>{t("sessionDetail.colType")}</Tip>
-                </TableHead>
-              )}
               <TableHead>{t("sessionDetail.colDescription")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {events.map((e, i) => {
-              // Implication du joueur : nom complet (incidents/pénalités, V1
-              // regex) OU forme abrégée « C Tof » (chat LMU). Match substring
-              // — couvre les 3 formats.
               const isPlayer =
                 playerName !== "" &&
                 (e.text.includes(playerName) ||
                   (shortName !== "" && e.text.includes(shortName)));
-              const severity = showSeverity ? parseSeverity(e.text) : null;
-              const involved =
-                showType && driverNames
-                  ? incidentInvolvedCount(e.text, driverNames)
-                  : 0;
               return (
                 <TableRow
                   key={i}
                   className={cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500")}
                 >
-                  <TableCell className="font-mono text-muted-foreground align-top">
-                    {Math.floor(e.et / 60)}:
-                    {Math.floor(e.et % 60)
-                      .toString()
-                      .padStart(2, "0")}
-                  </TableCell>
-                  {showSeverity && (
-                    <TableCell className="align-top">
-                      <SeverityBadge score={severity} />
-                    </TableCell>
-                  )}
-                  {showType && (
-                    <TableCell className="align-top">
-                      <IncidentTypeBadge count={involved} t={t} />
-                    </TableCell>
-                  )}
-                  <TableCell
-                    className={cn(
-                      "text-sm",
-                      isPlayer && "font-medium text-sky-300"
-                    )}
-                  >
+                  <EventTimeCell et={e.et} />
+                  <TableCell className={cn("text-sm", isPlayer && "font-medium text-sky-300")}>
                     {e.text}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Incidents de la séance, une ligne par contact signalé : force du choc, pilote, et ce
+ * qu'il a touché (une autre voiture ou un objet). Un message de forme inconnue s'affiche
+ * tel quel.
+ */
+function IncidentsTab({
+  events,
+  playerName,
+  numberByDriver,
+}: {
+  events: SessionDetailData["stream"];
+  playerName: string;
+  numberByDriver: Map<string, number>;
+}) {
+  const { t } = useTranslation();
+  if (events.length === 0) return <EmptyEvents text={t("sessionDetail.noIncidents")} />;
+  const playerCls = "font-medium text-sky-600 dark:text-sky-300";
+  return (
+    <Card>
+      <CardContent className="p-0 overflow-x-auto">
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-14">
+                <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
+              </TableHead>
+              <TableHead className="w-20">
+                <Tip content={t("sessionDetail.colSeverityTip")}>{t("sessionDetail.colSeverity")}</Tip>
+              </TableHead>
+              <TableHead>{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead>{t("sessionDetail.colIncidentWith")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {events.map((e, i) => {
+              const inc = parseIncident(e.text);
+              const isPlayer =
+                playerName !== "" &&
+                (inc
+                  ? inc.driver === playerName || inc.other === playerName
+                  : e.text.includes(playerName));
+              const rowCls = cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              if (!inc) {
+                return (
+                  <TableRow key={i} className={rowCls}>
+                    <EventTimeCell et={e.et} />
+                    <TableCell colSpan={3} className="text-sm">{e.text}</TableCell>
+                  </TableRow>
+                );
+              }
+              const objectKey = inc.object ? incidentObjectKey(inc.object) : null;
+              return (
+                <TableRow key={i} className={rowCls}>
+                  <EventTimeCell et={e.et} />
+                  <TableCell className="align-top">
+                    <SeverityBadge score={inc.force} />
+                  </TableCell>
+                  <TableCell className={cn("text-sm", inc.driver === playerName && playerCls)}>
+                    <EventDriver name={inc.driver} numberByDriver={numberByDriver} />
+                  </TableCell>
+                  <TableCell className={cn("text-sm", inc.other != null && inc.other === playerName && playerCls)}>
+                    {inc.other != null ? (
+                      <EventDriver name={inc.other} numberByDriver={numberByDriver} />
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {objectKey ? t(`sessionDetail.incObj_${objectKey}`) : inc.object}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Onglet : Pénalités ────────────────────────────────────────────────────────
+
+const PEN_STATE_CLS: Record<PenaltyEvent["kind"], string> = {
+  received: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  served: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  unserved: "bg-red-500/15 text-red-700 dark:text-red-300",
+  disqualified: "bg-red-500/15 text-red-700 dark:text-red-300",
+};
+
+/**
+ * Pénalités de la séance, une ligne par message du jeu : pilote, état (reçue, purgée,
+ * non purgée, disqualification), pénalité et motif traduits. Un message de forme
+ * inconnue s'affiche tel quel.
+ */
+function PenaltiesTab({
+  events,
+  playerName,
+  numberByDriver,
+}: {
+  events: SessionDetailData["stream"];
+  playerName: string;
+  numberByDriver: Map<string, number>;
+}) {
+  const { t } = useTranslation();
+  if (events.length === 0) return <EmptyEvents text={t("sessionDetail.noPenalties")} />;
+  const penaltyLabel = (penalty: string, seconds: number | null) => {
+    const key = penaltyTypeKey(penalty);
+    const name = key ? t(`sessionDetail.penType_${key}`) : penalty;
+    // Le jeu écrit « 0s » pour un drive-through : la durée n'est affichée que si elle existe.
+    return seconds != null && seconds > 0 ? `${name} ${seconds} s` : name;
+  };
+  const reasonLabel = (reason: string) => {
+    const key = penaltyReasonKey(reason);
+    return key ? t(`sessionDetail.penReason_${key}`) : reason;
+  };
+  return (
+    <Card>
+      <CardContent className="p-0 overflow-x-auto">
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-14">
+                <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
+              </TableHead>
+              <TableHead>{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead>{t("sessionDetail.colPenState")}</TableHead>
+              <TableHead>{t("sessionDetail.colPenalty")}</TableHead>
+              <TableHead>{t("sessionDetail.colPenReason")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {events.map((e, i) => {
+              const p = parsePenalty(e.text);
+              const driver = p && p.kind !== "disqualified" ? p.driver : null;
+              const isPlayer = playerName !== "" && (driver ? driver === playerName : !p && e.text.includes(playerName));
+              const time = <EventTimeCell et={e.et} />;
+              const rowCls = cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
+              if (!p) {
+                return (
+                  <TableRow key={i} className={rowCls}>
+                    {time}
+                    <TableCell colSpan={4} className="text-sm">{e.text}</TableCell>
+                  </TableRow>
+                );
+              }
+              return (
+                <TableRow key={i} className={rowCls}>
+                  {time}
+                  <TableCell className={cn("text-sm font-medium", isPlayer && "text-sky-600 dark:text-sky-300")}>
+                    {driver ? <EventDriver name={driver} numberByDriver={numberByDriver} /> : "—"}
+                  </TableCell>
+                  <TableCell>
+                    <span className={cn("inline-block rounded px-1.5 py-0.5 text-mini font-semibold whitespace-nowrap", PEN_STATE_CLS[p.kind])}>
+                      {t(`sessionDetail.penState_${p.kind}`, { s: p.kind === "unserved" ? p.seconds : "" })}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {p.kind === "received" ? penaltyLabel(p.penalty, p.seconds) : p.kind === "served" ? penaltyLabel(p.penalty, null) : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {p.kind === "received" && p.reason ? reasonLabel(p.reason) : "—"}
                   </TableCell>
                 </TableRow>
               );

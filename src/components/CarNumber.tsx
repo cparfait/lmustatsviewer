@@ -18,7 +18,9 @@ export function CarNumber({
       className={cn(
         "inline-flex items-center justify-center rounded-[3px] border border-border/60",
         "bg-muted/50 px-1 py-px font-mono text-micro font-semibold leading-none",
-        "text-muted-foreground tabular-nums align-middle shrink-0",
+        // Largeur minimale d'un numéro à trois chiffres : les noms qui suivent restent
+        // alignés d'une ligne à l'autre, que la voiture porte le #7 ou le #911.
+        "text-muted-foreground tabular-nums align-middle shrink-0 min-w-8",
         className
       )}
     >

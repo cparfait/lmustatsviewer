@@ -13,7 +13,7 @@ import { ollamaProvider, OLLAMA_NUM_CTX } from "@/lib/ai/providers/ollama";
 import type { SessionDetail, TelemetryFileInfo } from "@/lib/api";
 import { locateInLap, describeLocation, nearestCorner } from "@/lib/trackLimitsLocate";
 import { trackLimitLap } from "@/lib/eventLocator";
-import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
+import { incidentObjectKey, isContactOf, isPenaltyOf, parseIncident, parsePenalty, penaltyReasonKey, penaltyTypeKey } from "@/lib/streamEvents";
 import { consistencyPct } from "@/lib/regularity";
 import { listenerBag } from "@/lib/listenerBag";
 
@@ -211,6 +211,41 @@ export function run(): void {
   eq(isPenaltyOf("Cris Tof finished before serving penalty, added 25 seconds to totalET", "Cris Tof"), true, "pénalité non purgée à l'arrivée");
   eq(isPenaltyOf("Autre received Drive Thru penalty for hitting Cris Tof", "Cris Tof"), false, "nom cité ailleurs dans la ligne");
   eq(isPenaltyOf(pen, ""), false, "nom vide");
+
+  section("flux de résultats — ligne de pénalité découpée pour l'affichage");
+  eq(parsePenalty(pen), { kind: "received", driver: "Tommy", penalty: "Drive Thru", seconds: 0, reason: "Speeding" }, "reçue, motif entre guillemets");
+  eq(
+    parsePenalty("Cris Tof received Stop/Go penalty, 10s, 0laps for Speeding In Pitlane. Result: penalties=1, 1st=Stop/Go,10s"),
+    { kind: "received", driver: "Cris Tof", penalty: "Stop/Go", seconds: 10, reason: "Speeding In Pitlane" },
+    "reçue, motif sans guillemets",
+  );
+  eq(
+    parsePenalty("A B received Drive Thru penalty, 0s, 0laps for Exceeded energy allowance limit.. Result: penalties=1, 1st=Drive Thru,0s")?.kind === "received" &&
+      (parsePenalty("A B received Drive Thru penalty, 0s, 0laps for Exceeded energy allowance limit.. Result: penalties=1") as { reason: string }).reason,
+    "Exceeded energy allowance limit",
+    "motif terminé par un point",
+  );
+  eq(parsePenalty("Tom Smith served 1st Stop/Go penalty, result: penalties=0, 1st=Drive Thru,0s"), { kind: "served", driver: "Tom Smith", penalty: "Stop/Go" }, "purgée");
+  eq(parsePenalty("Cris Tof finished before serving penalty, added 25 seconds to totalET"), { kind: "unserved", driver: "Cris Tof", seconds: 25 }, "non purgée à l'arrivée");
+  eq(parsePenalty("Disqualify"), { kind: "disqualified" }, "disqualification");
+  eq(parsePenalty("Something new from the game"), null, "forme inconnue : texte brut");
+  eq(penaltyReasonKey("Speeding In Pitlane"), "speeding", "motif connu");
+  eq(penaltyReasonKey("Limite d'énergie autorisée dépassée."), "energy", "motif écrit dans la langue du jeu");
+  eq(penaltyReasonKey("Brand new reason"), null, "motif inconnu : affiché tel quel");
+  eq(penaltyTypeKey("Drive Thru"), "driveThrough", "type connu");
+  eq(penaltyTypeKey("Black flag"), null, "type inconnu");
+
+  section("flux de résultats — ligne d'incident découpée pour l'affichage");
+  eq(
+    parseIncident("Lucas Mason(7) reported contact (174.21) with another vehicle Jonathan Lourau(10)"),
+    { driver: "Lucas Mason", force: 174.21, other: "Jonathan Lourau", object: null },
+    "contact entre deux voitures",
+  );
+  eq(parseIncident("Cris Tof(3) reported contact (23.40) with Immovable"), { driver: "Cris Tof", force: 23.4, other: null, object: "Immovable" }, "contact avec un objet");
+  eq(parseIncident("J. (Jr) Doe(12) reported contact (5.00) with Cone")?.driver, "J. (Jr) Doe", "nom contenant des parenthèses");
+  eq(parseIncident("Something new from the game"), null, "forme inconnue : texte brut");
+  eq(incidentObjectKey("Immovable"), "immovable", "objet connu");
+  eq(incidentObjectKey("Spaceship"), null, "objet inconnu : affiché tel quel");
   eq(isContactOf("Cris Tof(0) reported contact (1375.90) with Immovable", "Cris Tof"), true, "contact signalé par le pilote");
   eq(isContactOf("Autre(3) reported contact (812.40) with another vehicle Cris Tof(0)", "Cris Tof"), true, "pilote = l'autre voiture");
   eq(isContactOf("Atom(3) reported contact (812.40) with Immovable", "Tom"), false, "« Atom » n'est pas « Tom »");

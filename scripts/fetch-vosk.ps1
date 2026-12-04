@@ -15,16 +15,27 @@ $ProgressPreference = "SilentlyContinue"  # speeds up Invoke-WebRequest
 # Native library (libvosk.dll + import lib + header), Windows x64.
 $VoskVersion = "0.3.45"
 $LibUrl = "https://github.com/alphacep/vosk-api/releases/download/v$VoskVersion/vosk-win64-$VoskVersion.zip"
+$LibSha256 = "f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b"
 
 # language code (2 letters) -> small model archive on alphacephei.com.
 $Models = @(
-  @{ code = "en"; name = "vosk-model-small-en-us-0.15" },
-  @{ code = "fr"; name = "vosk-model-small-fr-0.22" },
-  @{ code = "es"; name = "vosk-model-small-es-0.42" },
-  @{ code = "de"; name = "vosk-model-small-de-0.15" },
-  @{ code = "it"; name = "vosk-model-small-it-0.22" }
+  @{ code = "en"; name = "vosk-model-small-en-us-0.15"; sha256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498" },
+  @{ code = "fr"; name = "vosk-model-small-fr-0.22"; sha256 = "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad" },
+  @{ code = "es"; name = "vosk-model-small-es-0.42"; sha256 = "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f" },
+  @{ code = "de"; name = "vosk-model-small-de-0.15"; sha256 = "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43" },
+  @{ code = "it"; name = "vosk-model-small-it-0.22"; sha256 = "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267" }
 )
 $ModelBase = "https://alphacephei.com/vosk/models"
+
+# Integrity: a download whose SHA-256 differs from the pinned value is deleted and the
+# script stops (audit 6.5). To change a version, update the URL AND its hash together.
+function Assert-Sha256([string]$Path, [string]$Expected) {
+  $got = (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower()
+  if ($got -ne $Expected.ToLower()) {
+    Remove-Item $Path -Force
+    throw "[sha256] $(Split-Path -Leaf $Path): expected $Expected, got $got"
+  }
+}
 
 # --- Paths ---
 $Root = Split-Path -Parent $PSScriptRoot
@@ -41,6 +52,7 @@ else {
   Write-Host "[libvosk] downloading $LibUrl"
   $zip = Join-Path $env:TEMP "vosk-win64.zip"
   Invoke-WebRequest -Uri $LibUrl -OutFile $zip
+  Assert-Sha256 $zip $LibSha256
   $tmp = Join-Path $env:TEMP "vosk-win64"
   if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
@@ -70,6 +82,7 @@ foreach ($m in $Models) {
     Write-Host "[model:$($m.code)] downloading $($m.name)"
     $zip = Join-Path $env:TEMP "$($m.name).zip"
     Invoke-WebRequest -Uri $url -OutFile $zip
+    Assert-Sha256 $zip $m.sha256
     $tmp = Join-Path $env:TEMP "vosk-model-$($m.code)"
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
     Expand-Archive -Path $zip -DestinationPath $tmp -Force
@@ -82,6 +95,8 @@ foreach ($m in $Models) {
     Write-Host "[model:$($m.code)] OK -> $dest"
   }
   catch {
+    # A wrong hash is never a warning: stop the build.
+    if ($_.Exception.Message -like "*sha256*") { throw }
     Write-Warning "[model:$($m.code)] failed: $($_.Exception.Message)"
     Write-Warning "  -> check the model name at the top of the script (versions change) and re-run."
   }

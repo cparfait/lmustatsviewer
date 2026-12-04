@@ -111,14 +111,16 @@ struct SttModel {
     lang: &'static str,
     name: &'static str,
     size: u64,
+    /// SHA-256 de l'archive zip (relevé le 2026-12-04 sur alphacephei.com).
+    sha256: &'static str,
 }
 
 const STT_MODELS: &[SttModel] = &[
-    SttModel { lang: "en", name: "vosk-model-small-en-us-0.15", size: 41_205_931 },
-    SttModel { lang: "fr", name: "vosk-model-small-fr-0.22", size: 42_233_323 },
-    SttModel { lang: "es", name: "vosk-model-small-es-0.42", size: 39_817_833 },
-    SttModel { lang: "de", name: "vosk-model-small-de-0.15", size: 46_499_967 },
-    SttModel { lang: "it", name: "vosk-model-small-it-0.22", size: 49_665_141 },
+    SttModel { lang: "en", name: "vosk-model-small-en-us-0.15", size: 41_205_931, sha256: "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498" },
+    SttModel { lang: "fr", name: "vosk-model-small-fr-0.22", size: 42_233_323, sha256: "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad" },
+    SttModel { lang: "es", name: "vosk-model-small-es-0.42", size: 39_817_833, sha256: "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f" },
+    SttModel { lang: "de", name: "vosk-model-small-de-0.15", size: 46_499_967, sha256: "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43" },
+    SttModel { lang: "it", name: "vosk-model-small-it-0.22", size: 49_665_141, sha256: "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267" },
 ];
 
 /// Modèle de dictée Parakeet (sherpa-onnx), fichiers un par un sur HuggingFace, figés
@@ -486,7 +488,7 @@ pub async fn asset_download(
             };
             let url = format!("{VOSK_BASE}/{}.zip", model.name);
             let zip_path = dir.join(format!("{}.zip", model.name));
-            download_file(&app, &client, &url, &zip_path, None, &progress).await?;
+            download_file(&app, &client, &url, &zip_path, Some(model.sha256), &progress).await?;
             let dest = dir.join(&model.lang);
             if dest.exists() {
                 std::fs::remove_dir_all(&dest)?;
@@ -632,6 +634,15 @@ pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit 6.5 : chaque archive téléchargée par l'app porte une somme SHA-256 complète.
+    #[test]
+    fn every_download_has_a_full_sha256() {
+        let ok = |h: &str| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
+        assert!(STT_MODELS.iter().all(|m| ok(m.sha256) && m.size > 0));
+        assert!(TTS_VOICES.iter().all(|v| ok(v.sha256)));
+        assert!(VOICE_PACKS.iter().all(|p| ok(p.sha256)));
+    }
 
     #[test]
     fn strips_only_multi_codepoint_phonemes() {

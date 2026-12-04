@@ -17,6 +17,9 @@ $ProgressPreference = "SilentlyContinue"
 $Version = "1.13.8"
 $Archive = "sherpa-onnx-v$Version-win-x64-shared-MT-Release-lib"
 $Url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$Version/$Archive.tar.bz2"
+# SHA-256 of that archive: a different file is deleted and the script stops (audit 6.5).
+# Changing $Version means updating this hash too.
+$Sha256 = "b8eedf41bd6d3779218887b48367bb7a3ece5aaa7667f01f69ee823a12b0a9e7"
 $Keep = @("sherpa-onnx-c-api.dll", "sherpa-onnx-c-api.lib", "onnxruntime.dll", "onnxruntime.lib", "onnxruntime_providers_shared.dll")
 
 # --- Paths ---
@@ -39,6 +42,11 @@ $tarball = Join-Path $tmp "$Archive.tar.bz2"
 # (this step used to hang for hours in CI).
 & (Join-Path $env:SystemRoot "System32\curl.exe") -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o $tarball $Url
 if ($LASTEXITCODE -ne 0) { throw "[sherpa-onnx] download failed (curl exit $LASTEXITCODE)" }
+$got = (Get-FileHash -Algorithm SHA256 -Path $tarball).Hash.ToLower()
+if ($got -ne $Sha256) {
+  Remove-Item $tarball -Force
+  throw "[sha256] ${Archive}.tar.bz2: expected $Sha256, got $got"
+}
 Write-Host "[sherpa-onnx] extracting"
 # Windows 10+ ships bsdtar (System32\tar.exe). Called by full path: a GNU tar earlier
 # in PATH (Git for Windows) reads "C:" as a remote host.

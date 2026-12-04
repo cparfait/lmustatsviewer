@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 17) — Audit 6.5 : sommes SHA-256 des téléchargements
+
+- Accord du mainteneur pour télécharger les archives ; huit archives hachées le 2026-12-04 (tailles identiques à celles déjà notées dans `assets.rs`).
+- ✅ `commands/assets.rs` : `SttModel.sha256` pour les cinq modèles Vosk, passé à `download_file` (avant : `None`). Test `every_download_has_a_full_sha256` (Vosk, voix Piper, paquets de voix).
+- ✅ `scripts/fetch-vosk.ps1` (bibliothèque + cinq modèles), `fetch-piper.ps1` (moteur + onze voix), `fetch-sherpa.ps1` : `Get-FileHash` après chaque téléchargement ; somme différente → fichier supprimé et script arrêté (jamais un simple avertissement). Voix Piper figées sur le commit `e21c7de…` au lieu de `resolve/main`, avec les sommes de `TTS_VOICES`.
+- ✅ Vérifié : syntaxe des trois scripts (analyseur PowerShell) ; archive intacte acceptée, la même modifiée d'un octet refusée et supprimée ; une voix Piper retéléchargée à l'adresse figée donne la somme attendue. `cargo test --lib` 273 OK.
+- ⚠️ **Non exécuté** : les trois scripts en entier (ils sautent ce qui est déjà présent sur ce poste) ni la CI. Les clés de cache de `ci.yml` / `release.yml` dépendent du contenu des scripts : le prochain passage retéléchargera tout, donc exercera ces contrôles. Les `.onnx.json` des voix restent sans somme (figés par le commit seulement, comme dans l'app).
+- 📋 **Prochaine étape** : surveiller le premier passage de la CI après poussée ; essais du mainteneur listés en suite 16 ; puis 5.1 à 5.4, 5.6, 5.7, 5.9, 5.10.
+
 ### 2026-12-04 (suite 16) — Audit lot 6 : 6.1, 6.2, 6.3, 6.4, 6.6
 
 - ✅ **6.1** (`commands/ai.rs`) : `check_ai_url` valide l'adresse de `ai_chat`, `ai_chat_stream`, `ai_list_models` avant toute requête. Acceptés : `https` vers les 15 hôtes des fournisseurs proposés (`AI_HOSTS`) ; boucle locale en `http`/`https` (Ollama, LM Studio) ; fournisseur personnalisé **enregistré** dans `ai_custom_providers` (même schéma, hôte et port — un serveur du réseau local en `http` reste donc possible s'il est déclaré). Identifiants dans l'URL refusés. `header_map` refuse `Host` et `Cookie` (vaut aussi pour `tts_cloud`). Redirections suivies vers le même hôte seulement. L'erreur ne cite que l'hôte. Tests `ai_url_must_be_a_known_provider_loopback_or_declared_custom`, `host_and_cookie_headers_are_refused`. Limite connue : une page compromise peut encore écrire `ai_custom_providers` par la commande de config.

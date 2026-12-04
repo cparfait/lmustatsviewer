@@ -225,6 +225,19 @@ CREATE TABLE IF NOT EXISTS purged_files (
     file_path  TEXT
 );
 
+-- Fichiers XML que l'app n'a pas su lire. La sync delta ne les retente que si
+-- le fichier change (date, chemin) ou si l'app change de version (un lecteur
+-- corrigé doit pouvoir les reprendre) : sans cela, chaque démarrage relisait et
+-- journalisait les mêmes fichiers illisibles.
+CREATE TABLE IF NOT EXISTS failed_files (
+    filename    TEXT PRIMARY KEY,
+    file_path   TEXT NOT NULL,
+    mtime       INTEGER NOT NULL,
+    error       TEXT NOT NULL DEFAULT '',
+    app_version TEXT NOT NULL DEFAULT '',
+    failed_at   INTEGER NOT NULL DEFAULT 0
+);
+
 -- Objectifs de coaching épinglés par le pilote (mémoire longitudinale du
 -- Coach IA). Une note = un conseil/objectif retenu après une analyse, attaché
 -- à un combo circuit/voiture. Réinjectée dans le contexte IA à la prochaine
@@ -602,6 +615,17 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
         );",
     );
     let _ = conn.execute("ALTER TABLE purged_files ADD COLUMN file_path TEXT", []);
+    // Migration : table `failed_files` (base existante).
+    let _ = conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS failed_files (
+            filename    TEXT PRIMARY KEY,
+            file_path   TEXT NOT NULL,
+            mtime       INTEGER NOT NULL,
+            error       TEXT NOT NULL DEFAULT '',
+            app_version TEXT NOT NULL DEFAULT '',
+            failed_at   INTEGER NOT NULL DEFAULT 0
+        );",
+    );
 
     Ok(conn)
 }
@@ -743,7 +767,8 @@ pub fn reset_index(db: &DbState) -> Result<(), AppError> {
          DELETE FROM results;
          DELETE FROM sessions;
          DELETE FROM xml_index;
-         DELETE FROM purged_files;",
+         DELETE FROM purged_files;
+         DELETE FROM failed_files;",
     )
     .map_err(|e| AppError::Database(format!("reset_index: {e}")))?;
     tx.commit()

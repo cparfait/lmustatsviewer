@@ -492,7 +492,7 @@ pub fn sync_results_with<C: ConnSource>(
     report.files_scanned = fs_files.len();
 
     // --- 2 à 4. Plan et retraits, verrou tenu brièvement ---
-    let (to_process, existed, removed) = src.with_conn(|conn| {
+    let (to_process, existed, removed, failed) = src.with_conn(|conn| {
         // Avant toute suppression de séances : mémoriser la clé stable (fichier,
         // type, rang) des séances liées aux setups, pour les rattacher ensuite.
         db::remember_setup_links(conn)?;
@@ -509,7 +509,8 @@ pub fn sync_results_with<C: ConnSource>(
             if prev != player_name {
                 conn.execute_batch(
                     "DELETE FROM stream_events; DELETE FROM laps; DELETE FROM results;
-                     DELETE FROM sessions; DELETE FROM xml_index; DELETE FROM purged_files;",
+                     DELETE FROM sessions; DELETE FROM xml_index; DELETE FROM purged_files;
+                     DELETE FROM failed_files;",
                 )
                 .map_err(|e| AppError::Database(format!("reset on player change: {e}")))?;
             }
@@ -560,6 +561,29 @@ pub fn sync_results_with<C: ConnSource>(
             }
         }
 
+        // --- 2ter. Fichiers illisibles déjà tentés (à ignorer tant qu'ils n'ont pas
+        // changé et que l'app est la même version) ---
+        let mut failed: std::collections::HashMap<String, (i64, String, String)> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT filename, mtime, file_path, app_version FROM failed_files")
+                .map_err(|e| AppError::Database(format!("read failed: {e}")))?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                    ))
+                })
+                .map_err(|e| AppError::Database(format!("read failed rows: {e}")))?;
+            for row in rows.flatten() {
+                failed.insert(row.0, (row.1, row.2, row.3));
+            }
+        }
+
         // --- 3. Fichiers à traiter / supprimer ---
         // On saute les fichiers purgés dont le mtime n'a pas bougé depuis la purge.
         // Si le fichier a été modifié (rejoué) → on le réindexe et on retire l'entrée
@@ -571,6 +595,11 @@ pub fn sync_results_with<C: ConnSource>(
                     let same_file = pp.as_deref().map_or(true, |p| p == path.to_string_lossy());
                     if pm == mtime && same_file {
                         return false; // toujours purgé → on ignore
+                    }
+                }
+                if let Some((fm, fp, fv)) = failed.get(name) {
+                    if fm == mtime && fp.as_str() == path.to_string_lossy() && fv == APP_VERSION {
+                        return false; // déjà tenté, inchangé → on ignore
                     }
                 }
                 indexed.get(name).map_or(true, |(m, p)| {
@@ -617,11 +646,19 @@ pub fn sync_results_with<C: ConnSource>(
                     .map_err(|e| AppError::Database(format!("unpurge: {e}")))?;
             }
         }
+        // Un fichier illisible qui a disparu du disque n'a plus à être mémorisé.
+        if !scan_incomplete {
+            for filename in failed.keys().filter(|n| !fs_names.contains(n)) {
+                tx.execute("DELETE FROM failed_files WHERE filename = ?1", params![filename])
+                    .map_err(|e| AppError::Database(format!("cleanup failed: {e}")))?;
+            }
+        }
         tx.commit()
             .map_err(|e| AppError::Database(format!("commit: {e}")))?;
         let existed: std::collections::HashSet<String> = indexed.into_keys().collect();
         let removed = to_remove.len();
-        Ok((to_process, existed, removed))
+        let failed: std::collections::HashSet<String> = failed.into_keys().collect();
+        Ok((to_process, existed, removed, failed))
     })?;
     report.removed = removed;
 
@@ -630,15 +667,18 @@ pub fn sync_results_with<C: ConnSource>(
     // ou incomplet ne touche pas à la séance déjà indexée. Le remplacement
     // (suppression de l'ancienne entrée + insertions) se fait ensuite dans un
     // point de sauvegarde : une erreur d'écriture annule ce seul fichier, sans
-    // laisser d'état partiel. L'ancienne entrée garde son ancien `mtime`, donc
-    // le fichier sera retenté au prochain passage.
+    // laisser d'état partiel. Un fichier illisible est noté dans `failed_files` :
+    // il n'est retenté que s'il change (ou si l'app change de version). Une
+    // erreur d'ouverture ou d'écriture en base, elle, peut être passagère : le
+    // fichier est retenté au prochain passage.
     let total = to_process.len();
     let mut done = 0usize;
     let mut failure: Option<AppError> = None;
     for chunk in to_process.chunks(SYNC_BATCH) {
-        let parsed: Vec<_> = chunk.iter().map(|(_, path, _)| parse_xml_file(path)).collect();
+        let parsed: Vec<_> = chunk.iter().map(|(_, path, _)| read_xml(path)).collect();
         let report = &mut report;
         let existed = &existed;
+        let failed = &failed;
         let written = src.with_conn(|conn| {
             // Les fichiers réécrits de ce lot suppriment leurs anciennes séances.
             db::remember_setup_links(conn)?;
@@ -648,7 +688,18 @@ pub fn sync_results_with<C: ConnSource>(
             for ((filename, path, mtime), parsed) in chunk.iter().zip(parsed) {
                 let parsed = match parsed {
                     Ok(p) => p,
-                    Err(e) => {
+                    Err((e, lasting)) => {
+                        if lasting {
+                            tx.execute(
+                                "INSERT INTO failed_files (filename, file_path, mtime, error, app_version, failed_at)
+                                 VALUES (?1, ?2, ?3, ?4, ?5, strftime('%s','now'))
+                                 ON CONFLICT(filename) DO UPDATE SET file_path = excluded.file_path,
+                                    mtime = excluded.mtime, error = excluded.error,
+                                    app_version = excluded.app_version, failed_at = excluded.failed_at",
+                                params![filename, path.to_string_lossy(), mtime, e, APP_VERSION],
+                            )
+                            .map_err(|e| AppError::Database(format!("remember failed: {e}")))?;
+                        }
                         report.errors.push(format!("{filename}: {}", AppError::Parse(e)));
                         continue;
                     }
@@ -659,6 +710,10 @@ pub fn sync_results_with<C: ConnSource>(
                     Ok(sessions_created) => {
                         tx.execute_batch("RELEASE index_file")
                             .map_err(|e| AppError::Database(format!("release savepoint: {e}")))?;
+                        if failed.contains(filename) {
+                            tx.execute("DELETE FROM failed_files WHERE filename = ?1", params![filename])
+                                .map_err(|e| AppError::Database(format!("forget failed: {e}")))?;
+                        }
                         report.sessions_created += sessions_created;
                         if existed.contains(filename) {
                             report.updated += 1;
@@ -702,6 +757,20 @@ pub fn sync_results_with<C: ConnSource>(
     finished?;
 
     Ok(report)
+}
+
+/// Version de l'app, notée avec chaque fichier illisible (voir `failed_files`).
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Lit un XML de résultats. En cas d'échec, le booléen dit s'il est durable
+/// (contenu illisible : inutile de retenter tant que le fichier ne change pas)
+/// ou passager (fichier qu'on n'arrive pas à ouvrir : verrouillé, en cours
+/// d'écriture).
+fn read_xml(path: &Path) -> Result<crate::xml_parser::ParsedFile, (String, bool)> {
+    if let Err(e) = std::fs::File::open(path) {
+        return Err((format!("Impossible d'ouvrir {path:?}: {e}"), false));
+    }
+    parse_xml_file(path).map_err(|e| (e, true))
 }
 
 /// Remplace l'entrée d'un fichier XML déjà lu : supprime l'ancienne (cascade)
@@ -1389,6 +1458,51 @@ mod tests {
         // Second passage : rien à faire, aucun signal.
         let again = sync_results_with(&state, &dir, "Me", &mut |_, _| panic!("aucun lot attendu")).unwrap();
         assert_eq!((again.added, again.updated, again.removed), (0, 0, 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Un XML illisible n'est tenté qu'une fois : il est retenté quand il change,
+    /// et oublié quand il redevient lisible.
+    #[test]
+    fn unreadable_file_is_tried_once() {
+        let dir = test_dir("failed");
+        let bad = dir.join("bad.xml");
+        write_xml(&bad, "<?xml version=\"1.0\"?><rFactorXML><RaceResults></Oops>", 1_000_000);
+        write_xml(&dir.join("good.xml"), XML_LAPS, 1_000_000);
+        let mut conn = crate::db::open_test_db();
+        let failed = |conn: &Connection| -> i64 {
+            conn.query_row("SELECT COUNT(*) FROM failed_files", [], |r| r.get(0)).unwrap()
+        };
+
+        let first = sync_results(&mut conn, &dir, "Me").unwrap();
+        assert_eq!((first.added, first.errors.len()), (1, 1), "{:?}", first.errors);
+        assert_eq!(failed(&conn), 1);
+
+        let second = sync_results(&mut conn, &dir, "Me").unwrap();
+        assert!(second.errors.is_empty(), "pas de seconde tentative : {:?}", second.errors);
+
+        // Le fichier change mais reste illisible : une nouvelle tentative, une seule.
+        write_xml(&bad, "<?xml version=\"1.0\"?><rFactorXML></Oops>", 2_000_000);
+        assert_eq!(sync_results(&mut conn, &dir, "Me").unwrap().errors.len(), 1);
+        assert!(sync_results(&mut conn, &dir, "Me").unwrap().errors.is_empty());
+
+        // Une autre version de l'app le retente.
+        conn.execute("UPDATE failed_files SET app_version = '0.0.0'", []).unwrap();
+        assert_eq!(sync_results(&mut conn, &dir, "Me").unwrap().errors.len(), 1);
+
+        // Il redevient lisible : indexé, et oublié.
+        write_xml(&bad, XML_LAPS, 3_000_000);
+        let fixed = sync_results(&mut conn, &dir, "Me").unwrap();
+        assert_eq!((fixed.added, fixed.errors.len()), (1, 0));
+        assert_eq!(failed(&conn), 0);
+
+        // Illisible puis supprimé du disque : la mémoire est nettoyée.
+        write_xml(&bad, "<a></b>", 4_000_000);
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        assert_eq!(failed(&conn), 1);
+        std::fs::remove_file(&bad).unwrap();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        assert_eq!(failed(&conn), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

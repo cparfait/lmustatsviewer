@@ -27,5 +27,5 @@ export function isContactOf(text: string, driver: string): boolean {
   const name = driver.trim();
   if (!name) return false;
   const line = text.trimStart();
-  return line.startsWith(`${name}(`) || line.includes(` with another vehicle ${name}(`);
+  return line.startsWith(`${name}(`) || line.includes(` vehicle ${name}(`);
 }

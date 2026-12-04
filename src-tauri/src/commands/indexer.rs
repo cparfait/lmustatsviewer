@@ -1258,10 +1258,10 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
 
 /// Recalcule les `event_id` (`compute_event_groups` V1, seuil 7200 s).
 fn recompute_event_ids(tx: &Connection) -> Result<(), AppError> {
-    let rows: Vec<(i64, i64, String, String)> = {
+    let rows: Vec<(i64, i64, String, String, i64)> = {
         let mut stmt = tx
             .prepare(
-                "SELECT id, timestamp, track, setting FROM xml_index ORDER BY timestamp ASC",
+                "SELECT id, timestamp, track, setting, event_id FROM xml_index ORDER BY timestamp ASC",
             )
             .map_err(|e| AppError::Database(format!("event groups read: {e}")))?;
         let mapped = stmt
@@ -1271,6 +1271,7 @@ fn recompute_event_ids(tx: &Connection) -> Result<(), AppError> {
                     r.get::<_, i64>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
+                    r.get::<_, i64>(4)?,
                 ))
             })
             .map_err(|e| AppError::Database(format!("event groups map: {e}")))?;
@@ -1282,7 +1283,12 @@ fn recompute_event_ids(tx: &Connection) -> Result<(), AppError> {
     let mut group_track = String::new();
     let mut current_event_id: i64 = 0;
 
-    for (id, timestamp, track, setting) in rows {
+    // Le regroupement est recalculé en mémoire sur tous les fichiers (il dépend
+    // de leur ordre), mais seules les lignes dont l'`event_id` change sont écrites.
+    let mut update = tx
+        .prepare("UPDATE xml_index SET event_id = ?1 WHERE id = ?2")
+        .map_err(|e| AppError::Database(format!("update xml event_id prepare: {e}")))?;
+    for (id, timestamp, track, setting, stored) in rows {
         let is_multiplayer = setting == "Multiplayer";
         let can_join = current_event_id != 0
             && track == group_track
@@ -1298,17 +1304,22 @@ fn recompute_event_ids(tx: &Connection) -> Result<(), AppError> {
             timestamp
         };
 
-        tx.execute(
-            "UPDATE xml_index SET event_id = ?1 WHERE id = ?2",
-            params![event_id, id],
-        )
-        .map_err(|e| AppError::Database(format!("update xml event_id: {e}")))?;
-        tx.execute(
-            "UPDATE sessions SET event_id = ?1 WHERE xml_id = ?2",
-            params![event_id, id],
-        )
-        .map_err(|e| AppError::Database(format!("update session event_id: {e}")))?;
+        if event_id != stored {
+            update
+                .execute(params![event_id, id])
+                .map_err(|e| AppError::Database(format!("update xml event_id: {e}")))?;
+        }
     }
+
+    // Séances : alignées sur leur fichier, en une requête, seulement si elles diffèrent
+    // (séances neuves, fichiers dont le groupe vient de changer).
+    tx.execute(
+        "UPDATE sessions
+         SET event_id = (SELECT x.event_id FROM xml_index x WHERE x.id = sessions.xml_id)
+         WHERE event_id IS NOT (SELECT x.event_id FROM xml_index x WHERE x.id = sessions.xml_id)",
+        [],
+    )
+    .map_err(|e| AppError::Database(format!("update session event_id: {e}")))?;
 
     Ok(())
 }
@@ -1725,6 +1736,54 @@ mod tests {
         conn.execute("UPDATE laps SET is_valid = 1", []).unwrap();
         crate::db::fix_lap_validity(&conn);
         assert_eq!(flags(&conn), vec![(1, 0), (2, 1)]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Recalculer les événements sans rien de neuf n'écrit rien ; un fichier ajouté
+    /// dans un groupe existant ne réécrit que lui.
+    #[test]
+    fn event_ids_are_only_written_when_they_change() {
+        let dir = test_dir("event-writes");
+        let online = |name: &str, ts: u64| {
+            let xml = format!(
+                "<?xml version=\"1.0\"?><rFactorXML><RaceResults><Setting>Multiplayer</Setting>\
+                 <DateTime>{ts}</DateTime><TrackVenue>Sebring</TrackVenue>\
+                 <Race><Driver><Name>Me</Name><Lap num=\"1\" p=\"1\" s1=\"30.0\" s2=\"30.0\" s3=\"30.0\">90.0</Lap></Driver></Race>\
+                 </RaceResults></rFactorXML>"
+            );
+            write_xml(&dir.join(name), &xml, ts);
+        };
+        online("a.xml", 1_000_000);
+        online("b.xml", 1_003_000);
+        online("far.xml", 2_000_000);
+        let mut conn = crate::db::open_test_db();
+        sync_results(&mut conn, &dir, "Me").unwrap();
+        let changes = |conn: &Connection| -> i64 { conn.query_row("SELECT total_changes()", [], |r| r.get(0)).unwrap() };
+        let events = |conn: &Connection| -> Vec<(String, i64, i64)> {
+            conn.prepare(
+                "SELECT x.filename, x.event_id, s.event_id FROM xml_index x JOIN sessions s ON s.xml_id = x.id ORDER BY x.filename",
+            )
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .flatten()
+            .collect()
+        };
+        let grouped = events(&conn);
+        assert_eq!(grouped[0].1, grouped[1].1, "a et b : même événement (moins de 2 h)");
+        assert_ne!(grouped[0].1, grouped[2].1);
+        assert!(grouped.iter().all(|(_, x, s)| x == s && *x != 0), "{grouped:?}");
+
+        let before = changes(&conn);
+        recompute_event_ids(&conn).unwrap();
+        assert_eq!(changes(&conn), before, "rien de neuf : aucune écriture");
+
+        // Un groupe déplacé à la main : seules ses deux lignes (fichier + séance) sont réécrites.
+        conn.execute_batch("UPDATE xml_index SET event_id = 7 WHERE filename = 'far.xml'").unwrap();
+        let before = changes(&conn);
+        recompute_event_ids(&conn).unwrap();
+        assert_eq!(changes(&conn) - before, 1, "le fichier seul : sa séance n'avait pas bougé");
+        assert_eq!(events(&conn), grouped);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

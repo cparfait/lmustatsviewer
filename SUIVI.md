@@ -879,6 +879,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 8) — Audit 3.4 et 3.11 : carburant, signe, départages
+
+- **3.4, constat de l'audit en partie périmé** : `computeStrategy` ne lit pas une conso « sans garde ». Toute trame live passe par `enrichLive` (`api.ts` : `getData`, `onData` ; `widgetLink.ts`), qui applique `guardPerLap` avant tout consommateur — stratégie, ingénieur, overlays et page Live reçoivent déjà la valeur gardée. Rien à changer côté live.
+- ✅ **3.4** Écart réel, sur les séances passées : la carte du détail de séance moyennait `fuel_used` sans filtre, le coach (`postrace-context.ts`) écartait ravitaillements et valeurs > 15 %. Une seule règle, `meanFuelUse` (`lib/utils.ts`) : tours valides, hors stands, conso exploitable (`usableFuelUse`). Libellé « Carb./tour » → « % réservoir/tour » (5 langues).
+- ✅ **3.11** `formatSigned` : la meilleure progression du Dashboard ne peut plus s'écrire « +-3 ». Départages fixes dans `dashboard_stats` : favoris par ordre alphabétique, meilleur résultat et meilleure progression sur la séance la plus récente (et `class_position >= 1` pour la séance du meilleur résultat, comme pour le chiffre). Test `dashboard_ties_are_broken_the_same_way_every_time`.
+- **3.11, constats non retenus** : pas de sentinelle 99 côté Rust (`best_finish` est une `Option`, `NULL` sans course) — le `< 99` du Profil était un reste sans effet, remplacé par `>= 1` ; l'égalité de flottants de `fastest_laps` compare une valeur stockée au `MIN` de la même colonne, donc exacte — laissée.
+- ✅ `cargo test --lib` 261 OK, `tsc -b` OK, eslint 0 erreur. `npm test` : 9093 OK, **1 échec étranger à ce lot** — le garde « aucun secteur inventé » relève `src/__coachPreview.tsx`, fichier non suivi d'un travail en cours sur le Coach IA (autre session).
+- 📋 **Prochaine étape** : ordre proposé — 2.5, 2.7 (base), puis lot 6 (sécurité), 5.6 / 5.7, reste du lot 5, 1.2 / 1.6, lot 7. Essai réel de la branche avant d'aller plus loin.
+
 ### 2026-12-04 (suite 7) — Audit : points en attente de décision (2.2, puis lot 3)
 
 - Décisions du mainteneur : traiter toute la liste en attente **sauf 1.1** (clé de signature : ne pas y toucher) ; purge = quarantaine 30 jours, refus au-delà de 50 %.

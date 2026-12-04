@@ -13,6 +13,9 @@ import { ollamaProvider, OLLAMA_NUM_CTX } from "@/lib/ai/providers/ollama";
 import type { SessionDetail, TelemetryFileInfo } from "@/lib/api";
 import { locateInLap, describeLocation, nearestCorner } from "@/lib/trackLimitsLocate";
 import { trackLimitLap } from "@/lib/eventLocator";
+import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
+import { consistencyPct } from "@/lib/regularity";
+import { listenerBag } from "@/lib/listenerBag";
 
 const lap = (n: number, t: number | null, o: { valid?: boolean; used?: number; fuel?: number } = {}) => ({
   driver_name: "Cris Tof",
@@ -198,6 +201,39 @@ export function run(): void {
   );
   ok(located.includes("L3 at 6:49.4 — near T4 Raidillon"), "événement situé dans le texte du coach");
   ok(located.includes("ESTIMATED"), "estimation signalée au coach");
+
+  section("flux de résultats — pénalités et contacts attribués au bon pilote");
+  const pen = 'Tommy received Drive Thru penalty, 0s, 0laps for "Speeding". Result: penalties=1, 1st=Drive Thru,0s';
+  eq(isPenaltyOf(pen, "Tom"), false, "« Tommy » n'est pas « Tom »");
+  eq(isPenaltyOf(pen, "Tommy"), true, "pénalité reçue");
+  eq(isPenaltyOf("Tom Smith served 1st Stop/Go penalty, result: penalties=0", "Tom"), false, "« Tom Smith » n'est pas « Tom »");
+  eq(isPenaltyOf("Tom Smith served 1st Stop/Go penalty, result: penalties=0", "Tom Smith"), true, "pénalité purgée");
+  eq(isPenaltyOf("Cris Tof finished before serving penalty, added 25 seconds to totalET", "Cris Tof"), true, "pénalité non purgée à l'arrivée");
+  eq(isPenaltyOf("Autre received Drive Thru penalty for hitting Cris Tof", "Cris Tof"), false, "nom cité ailleurs dans la ligne");
+  eq(isPenaltyOf(pen, ""), false, "nom vide");
+  eq(isContactOf("Cris Tof(0) reported contact (1375.90) with Immovable", "Cris Tof"), true, "contact signalé par le pilote");
+  eq(isContactOf("Autre(3) reported contact (812.40) with another vehicle Cris Tof(0)", "Cris Tof"), true, "pilote = l'autre voiture");
+  eq(isContactOf("Atom(3) reported contact (812.40) with Immovable", "Tom"), false, "« Atom » n'est pas « Tom »");
+  eq(isContactOf("Autre(3) reported contact (812.40) with another vehicle Tommy(0)", "Tom"), false, "« Tommy » n'est pas « Tom »");
+
+  section("séance — constance");
+  eq(consistencyPct(null, 95), null, "un seul tour (pas d'écart-type) : pas de 100 %");
+  eq(consistencyPct(undefined, 95), null, "écart-type absent");
+  eq(consistencyPct(0.95, 95), 99, "100 − CV %");
+  eq(consistencyPct(0.5, 0), null, "moyenne nulle");
+
+  section("abonnements — désabonnement même si le composant est déjà démonté");
+  {
+    let off = 0;
+    const bag = listenerBag();
+    bag.add(() => off++);
+    bag.dispose();
+    eq(off, 1, "abonnement arrivé avant le démontage : retiré au démontage");
+    bag.add(() => off++);
+    eq(off, 2, "abonnement arrivé après le démontage : retiré aussitôt");
+    bag.dispose();
+    eq(off, 2, "second démontage sans effet");
+  }
 
   section("post-course — télémétrie de la session");
   eq(sessionLetter("Qualify"), "Q", "Qualify → Q");

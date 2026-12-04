@@ -180,13 +180,25 @@ export function SessionDetail() {
 
   useEffect(() => {
     if (!id) return;
+    // Navigation rapide d'une séance à l'autre : la réponse d'une séance quittée ne
+    // doit pas s'afficher par-dessus celle qu'on vient d'ouvrir.
+    let cancelled = false;
     setLoading(true);
     setError(null);
     queries
       .getSessionDetail(Number(id))
-      .then((d) => setData(d))
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
+      .then((d) => {
+        if (!cancelled) setData(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (loading) {

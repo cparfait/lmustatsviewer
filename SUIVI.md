@@ -882,6 +882,12 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 27) — Modales de Classements vérifiées dans un navigateur
+
+- ℹ️ Retour du mainteneur « le clic sur un pilote ne fonctionne pas », puis précision : le clic fonctionne une fois un circuit ouvert. **Pas de défaut, aucun code modifié.**
+- ✅ Vérifié au passage dans un navigateur, banc d'essai temporaire (supprimé) : page `Classement` montée sous `StrictMode` avec un faux backend (`__TAURI_INTERNALS__.invoke`, trois pilotes). Clic sur un pseudo → fenêtre des combos du pilote ; « Comparer » depuis ses combos → fenêtre de comparaison ; icône de comparaison du classement → idem ; liste de choix du pilote dans la comparaison (Radix `Select` dans la modale) → s'ouvre, le choix est pris en compte ; Échap ferme. Console sans erreur de la page.
+- 📋 **Prochaine étape** : inchangée (suite 26) — essai du mainteneur sur les 16 modales ; étudier `GuidedTour`.
+
 ### 2026-12-04 (suite 26) — Audit 7.1 : modales de Classements (16 modales)
 
 - ✅ **`Classement.tsx`** (page verrouillée, modifiée avec l'accord du mainteneur) : la fenêtre de comparaison de pilotes (`DriverCompare`) et celle des combos d'un pilote sont migrées sur `ui/modal.tsx`. Leurs `createPortal`, leurs écouteurs Échap et leurs `overlayRef` sont retirés. Aucun changement de mise en page ni de contenu.

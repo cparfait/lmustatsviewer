@@ -68,6 +68,9 @@ export async function refreshAvatars(db: Db, fetcher: AvatarFetcher, installIds?
   return rows.length;
 }
 
+/** Types d'image acceptés pour un avatar. */
+const AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 /** Image en mémoire (quelques Ko par pilote). */
 const images = new Map<string, { body: Uint8Array; type: string }>();
 const MAX_IMAGES = 1000;
@@ -81,8 +84,11 @@ export async function avatarImage(db: Db, hash: string): Promise<{ body: Uint8Ar
   if (hit) return hit;
   const res = await fetch(`https://avatars.steamstatic.com/${hash}_medium.jpg`, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) return null;
-  const type = res.headers.get("content-type") ?? "";
-  const img = { body: new Uint8Array(await res.arrayBuffer()), type: type.startsWith("image/") ? type : "image/jpeg" };
+  // Seuls les formats d'image attendus sont relayés ; tout autre type (SVG, HTML…)
+  // est refusé plutôt que resservi sous notre domaine.
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!AVATAR_TYPES.has(type)) return null;
+  const img = { body: new Uint8Array(await res.arrayBuffer()), type };
   if (images.size >= MAX_IMAGES) images.delete(images.keys().next().value as string);
   images.set(hash, img);
   return img;

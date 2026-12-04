@@ -133,13 +133,14 @@ export interface AppOptions {
 
 type Env = { Variables: { install: Install } };
 
-/** IP du client, fournie par le reverse proxy (jamais stockée, sert au limiteur). */
+/**
+ * IP du client (jamais stockée, sert au limiteur). Un seul en-tête de confiance :
+ * `X-Real-IP`, que le reverse proxy ÉCRASE avec l'adresse réelle. `X-Forwarded-For`
+ * est ignoré : le client peut y écrire ce qu'il veut, donc changer de « IP » à chaque
+ * requête pour contourner un quota.
+ */
 function clientIp(c: Context): string {
-  return (
-    c.req.header("x-real-ip") ??
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "direct"
-  );
+  return c.req.header("x-real-ip")?.trim() || "direct";
 }
 
 const comboQuery = z.object({
@@ -228,6 +229,18 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         frameAncestors: ["'none'"],
         baseUri: ["'none'"],
         formAction: ["'none'"],
+      },
+      // Le site n'utilise aucun capteur ni API sensible du navigateur : tout est coupé.
+      permissionsPolicy: {
+        camera: [],
+        microphone: [],
+        geolocation: [],
+        payment: [],
+        usb: [],
+        accelerometer: [],
+        gyroscope: [],
+        magnetometer: [],
+        displayCapture: [],
       },
     }),
   );

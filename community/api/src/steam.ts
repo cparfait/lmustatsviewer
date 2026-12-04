@@ -7,9 +7,12 @@
  * serveur la fait confirmer par Steam (`check_authentication`). Aucun mot de passe ne
  * transite par l'app ni par ce serveur, aucune clé d'API Steam n'est nécessaire.
  *
- * Vie privée : seul un HMAC du SteamID64 est conservé (`installs.steam_hash`), avec un
- * secret propre à ce serveur (`server_secrets`) — ni le SteamID, ni le pseudo, ni la
- * liste d'amis.
+ * Vie privée : l'installation est reconnue par un HMAC du SteamID64
+ * (`installs.steam_hash`), avec un secret propre à ce serveur (`server_secrets`). Le
+ * SteamID64 lui-même est AUSSI conservé (`installs.steam_id`) tant que l'avatar Steam
+ * est affiché — c'est le réglage par défaut — pour pouvoir relire cet avatar ; il est
+ * effacé quand le joueur retire son avatar (`avatar_off`). Ni le pseudo Steam, ni la
+ * liste d'amis ne sont conservés.
  *
  * L'app ne voit jamais la redirection : elle ouvre l'URL renvoyée par `start`, puis
  * interroge `poll` avec un identifiant secret (distinct du `state` visible dans l'URL).

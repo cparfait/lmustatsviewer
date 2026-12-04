@@ -165,7 +165,19 @@ describe("validation des envois", () => {
     const res = await c3.app.request("/api/v1/register", { method: "POST", headers: { "x-real-ip": "1.1.1.1" } });
     assert.equal(res.status, 429);
     assert.ok(res.headers.get("retry-after"));
+    // Changer `X-Forwarded-For` ne donne pas une nouvelle « IP » au limiteur.
+    const spoofed = await c3.app.request("/api/v1/register", { method: "POST", headers: { "x-real-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9" } });
+    assert.equal(spoofed.status, 429);
     await c3.close();
+  });
+
+  test("sans X-Real-IP, X-Forwarded-For ne sert pas d'identité", async () => {
+    const many = { max: 99, windowMs: 60_000 };
+    const c5 = await setup({ limits: { register: { max: 1, windowMs: 60_000 }, steam: many, writePerInstall: many, writePerIp: many, uploadPerInstall: many, uploadPerIp: many, read: many } });
+    const post = (xff: string) => c5.app.request("/api/v1/register", { method: "POST", headers: { "x-forwarded-for": xff } });
+    assert.equal((await post("1.1.1.1")).status, 201);
+    assert.equal((await post("2.2.2.2")).status, 429);
+    await c5.close();
   });
 });
 
@@ -369,6 +381,8 @@ describe("site public servi par le même service", () => {
     assert.equal(home.status, 200);
     assert.match(home.headers.get("content-type") ?? "", /text\/html/);
     assert.match(home.headers.get("content-security-policy") ?? "", /script-src 'self'/);
+    assert.match(home.headers.get("permissions-policy") ?? "", /camera=\(\)/);
+    assert.match(home.headers.get("permissions-policy") ?? "", /geolocation=\(\)/);
     assert.equal(home.headers.get("cache-control"), "no-cache");
     assert.equal((await ctx.app.request("/combo.html")).status, 200);
     // Site unique : la vitrine à la racine, les classements sur /classements.html.

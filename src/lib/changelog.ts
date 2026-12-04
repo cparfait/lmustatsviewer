@@ -96,6 +96,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Indizierung: Das Fenster friert nicht mehr ein, während Sitzungen indiziert, neu indiziert oder bereinigt oder Setups gescannt werden.",
             it: "Indicizzazione: la finestra non si blocca più durante l'indicizzazione, la reindicizzazione o la pulizia delle sessioni, né durante la scansione dei setup.",
           },
+          {
+            en: "Class order: LMP2 ELMS now comes before LMP2 WEC on every page.",
+            fr: "Ordre des classes : la LMP2 ELMS passe avant la LMP2 WEC sur toutes les pages.",
+            es: "Orden de las clases: LMP2 ELMS va ahora antes que LMP2 WEC en todas las páginas.",
+            de: "Klassenreihenfolge: LMP2 ELMS steht jetzt auf allen Seiten vor LMP2 WEC.",
+            it: "Ordine delle classi: la LMP2 ELMS viene ora prima della LMP2 WEC in tutte le pagine.",
+          },
         ],
       },
       {

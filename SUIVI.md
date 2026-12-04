@@ -113,7 +113,11 @@ Seuil 7200 s. Une session rejoint le groupe courant si : `event_id≠0` ET même
 
 ### 3.6 Ordre des classes
 
-`CLASS_ORDER = Hyper(1), LMP2 ELMS(2), LMP2(3), LMP3(4), GT3(5), GTE(6)`.
+`Hyper(1), LMP2 ELMS(2), LMP2 WEC(3), LMP2 non résolue(3), LMP3(4), GT3(5), GTE(6)`, inconnue = 99.
+
+- **LMP2 ELMS avant LMP2 WEC** (tranché le 2026-12-04, audit 3.8) : même châssis Oreca 07, mais la version ELMS (appui fort sur tous les circuits, plus légère) est la plus rapide en piste. C'était déjà l'ordre de la V1, du Profil, des Setups, de la page Classements et du site.
+- **GT3 avant GTE** : ordre V1 conservé (la classe actuelle avant celle retirée fin 2023), bien que la GTE soit plus rapide.
+- Une seule table par langage : `CLASS_RANKS` dans `src-tauri/src/models.rs` (`class_order`, `class_order_sql` pour les tris SQL) et dans `src/lib/utils.ts` (`classOrder`, qui accepte aussi « Hypercar » et « LMP2_ELMS »). Exceptions voulues : `classRank` de `lib/engineer/text.ts` (rang de **vitesse** pour la radio, LMP2 fusionnées), la page Classements et le site (motifs sur les noms de la communauté, même ordre), `References.tsx` (ordre de la source).
 
 ### 3.7 Détails de course (cf. `functions.php::process_session_data`)
 
@@ -864,6 +868,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Décision (mainteneur) : vidéo YouTube 1.0.10 = **une seule vidéo**, textes à l'écran en anglais, 5 pistes audio (voix off Cartesia, voix de Derek) + sous-titres 5 langues + titres/descriptions traduits, pour regrouper les vues.
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
+
+### 2026-12-04 (suite 6) — Audit 3.8 : ordre des classes tranché
+
+- ✅ Décision déléguée par le mainteneur (« au mieux d'après le jeu ou la vraie vie ») : **LMP2 ELMS avant LMP2 WEC** — §3.6 réécrit. Le code était partagé : WEC d'abord côté Rust, `classOrder`, contexte IA des records et filtre Live ; ELMS d'abord dans la doc, le Profil, les Setups, la page Classements et le site.
+- ✅ Une table par langage (`CLASS_RANKS`) : `class_order_sql` remplace le `CASE` recopié du tri « Classe » des séances ; `Profile.tsx`, `Setups.tsx` et `records-context.ts` passent par `classOrder` (plus de listes recopiées). Page Classements et site **non touchés** (déjà dans cet ordre).
+- Effet visible : Dashboard, détail de séance, tri « Classe » de la liste des séances et meilleurs temps listent la LMP2 ELMS avant la LMP2 WEC.
+- Non changé : GT3 avant GTE (ordre V1), alors que la GTE est plus rapide — à revoir si voulu.
+- ✅ `cargo test --lib` 254 OK, 9074 tests JS OK, `tsc -b` OK. Non vérifié dans l'app lancée.
+- 📋 **Prochaine étape** : essai réel ; décisions restantes (3.1, 3.2, 3.5, 3.6, 2.2, 6.7, 1.1).
 
 ### 2026-12-04 (suite 5) — Audit : fichiers illisibles, lecture live, correctifs ponctuels (2.6, 4.3, 4.5)
 

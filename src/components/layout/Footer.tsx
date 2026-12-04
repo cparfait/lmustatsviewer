@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Coffee, Github, Heart, ScrollText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { APP_VERSION } from "@/lib/changelog";
+import { APP_VERSION } from "@/lib/appVersion";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { IntroVideo } from "@/components/IntroVideo";

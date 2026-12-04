@@ -21,7 +21,7 @@ import {
   type SvmFile,
 } from "@/lib/api";
 import { carKeyOf } from "@/lib/setupNotches";
-import { APP_VERSION } from "@/lib/changelog";
+import { APP_VERSION } from "@/lib/appVersion";
 import { carFolderOf, importShared, isShareableCarKey, isTestBuild } from "@/lib/setupSharing";
 import { baseName, safeSetupName } from "@/lib/setupVersion";
 import { liveClassKey } from "@/lib/staticData";

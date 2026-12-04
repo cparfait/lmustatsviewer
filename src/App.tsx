@@ -14,7 +14,6 @@ import { NotFound } from "@/routes/NotFound";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { DialogHost } from "@/components/DialogHost";
 import { LaunchIntro } from "@/components/LaunchIntro";
-import { WhatsNewHost } from "@/components/WhatsNewModal";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
 import { fetchBenchmarks } from "@/lib/ohne_speed";
@@ -46,6 +45,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 // Pages chargées à la demande : seul l'accueil (Dashboard), l'onboarding et
 // la page 404 font partie du premier chargement. Le reste arrive au premier
 // passage sur la page (audit 2026-11-23 : 5 Mo de JS au démarrage).
+// Fenêtre « Mise à jour installée » : elle lit le journal des versions (~500 Ko), qui
+// ne fait donc plus partie du chargement initial (audit 5.1).
+const WhatsNewHost = lazy(() => import("@/components/WhatsNewModal").then((m) => ({ default: m.WhatsNewHost })));
 const Sessions = lazy(() => import("@/routes/Sessions").then((m) => ({ default: m.Sessions })));
 const SessionDetail = lazy(() => import("@/routes/SessionDetail").then((m) => ({ default: m.SessionDetail })));
 const Records = lazy(() => import("@/routes/Records").then((m) => ({ default: m.Records })));
@@ -230,7 +232,9 @@ export default function App() {
       {/* Visite guidée — ouverte à la fin de l'onboarding ou depuis l'aide « ? ». */}
       {!isLive && <GuidedTour />}
       {/* Nouveautés : au premier lancement qui suit une mise à jour (ou depuis le journal). */}
-      <WhatsNewHost blocked={isLive || needsOnboarding} />
+      <Suspense fallback={null}>
+        <WhatsNewHost blocked={isLive || needsOnboarding} />
+      </Suspense>
       {/* Invitation au partage communautaire : au lancement, puis une fois après un record. */}
       <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen} />
     </div>

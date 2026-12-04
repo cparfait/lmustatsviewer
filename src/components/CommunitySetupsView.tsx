@@ -15,7 +15,7 @@ import { TableTitle } from "@/components/TableTitle";
 import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
 import { community, isTauri, setups as setupsApi, type CommunitySharedSetup, type SetupEntry } from "@/lib/api";
-import { APP_VERSION } from "@/lib/changelog";
+import { APP_VERSION } from "@/lib/appVersion";
 import { importShared, isTestBuild, sharedKey } from "@/lib/setupSharing";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { cn, formatTime } from "@/lib/utils";

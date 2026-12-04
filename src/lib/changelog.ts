@@ -65,7 +65,9 @@ export function normalizeItem(item: ChangelogItem): {
   return { text: item, featured: false };
 }
 
-export const APP_VERSION: string = __APP_VERSION__;
+// Réexportée pour les modules qui lisent déjà le journal ; les autres la prennent
+// dans `appVersion.ts`, sans charger le journal.
+export { APP_VERSION } from "./appVersion";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {

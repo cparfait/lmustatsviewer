@@ -20,7 +20,7 @@ import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, type Ra
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
 import { logError } from "@/lib/log";
-import { APP_VERSION } from "@/lib/changelog";
+import { APP_VERSION } from "@/lib/appVersion";
 import {
   parseExtras,
   parsePreset,

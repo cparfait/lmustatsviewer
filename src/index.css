@@ -112,6 +112,13 @@
   html {
     scrollbar-gutter: stable;
   }
+  /* Listes déroulantes et fenêtres (Radix) : à l'ouverture, le défilement est bloqué
+     et une marge droite égale à la largeur de la barre est ajoutée au `body` pour
+     compenser sa disparition. Ici la gouttière reste réservée (règle ci-dessus) :
+     rien ne disparaît, et cette marge décalait toute la page vers la gauche. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);

@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 13) — Ouverture d'un filtre : la page ne bouge plus
+
+- Retour du mainteneur (capture, page Sessions) : ouvrir un filtre décale toute la page.
+- **Cause** : Radix (`react-remove-scroll-bar`) bloque le défilement à l'ouverture d'une liste ou d'une fenêtre et ajoute au `body` une marge droite égale à `innerWidth − clientWidth`, censée compenser la barre qui disparaît. Avec `scrollbar-gutter: stable` sur `html`, la gouttière reste réservée : rien ne disparaît, la marge s'ajoute en trop.
+- ✅ `index.css` : `html body[data-scroll-locked] { margin-right: 0 !important; }`. Vaut pour toutes les listes et fenêtres Radix de l'app.
+- ✅ `tsc -b` OK. **Non vu à l'écran** : à confirmer dans l'app (filtres de Sessions, fenêtres modales).
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 12) — Détail de séance : centrage, lisibilité, disqualification, badges
 
 - Retours du mainteneur (captures, thème clair) : texte jaune illisible, valeurs décalées par rapport aux titres, « Disqualification » sans pilote, badges d'en-tête de hauteurs différentes.

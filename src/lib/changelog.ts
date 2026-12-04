@@ -151,6 +151,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Filters and drop-down lists: opening one no longer shifts the whole page sideways.",
+            fr: "Filtres et listes déroulantes : en ouvrir une ne décale plus toute la page sur le côté.",
+            es: "Filtros y listas desplegables: abrir una ya no desplaza toda la página hacia un lado.",
+            de: "Filter und Auswahllisten: Das Öffnen verschiebt nicht mehr die ganze Seite zur Seite.",
+            it: "Filtri ed elenchi a discesa: aprirne uno non sposta più l'intera pagina di lato.",
+          },
+          {
             en: "Session detail: the penalty count per driver always showed 0, and contacts between two cars were missing from the incident count. Both are now counted.",
             fr: "Détail de séance : le nombre de pénalités par pilote affichait toujours 0, et les contacts entre deux voitures manquaient au nombre d'incidents. Les deux sont maintenant comptés.",
             es: "Detalle de sesión: el número de penalizaciones por piloto mostraba siempre 0 y los contactos entre dos coches faltaban en el número de incidentes. Ahora se cuentan ambos.",

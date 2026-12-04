@@ -600,6 +600,10 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
 
     // 1) Parcours du disque — aucun accès base ici.
     let mut scanned: Vec<ScannedSetup> = Vec::new();
+    // Fichiers présents mais illisibles pendant ce passage (verrou du jeu, écriture
+    // en cours, droits) : leur ligne en base est gardée telle quelle. Seul un
+    // fichier ABSENT du disque fait retirer sa ligne.
+    let mut unreadable: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     for circuit_entry in fs::read_dir(&settings_dir).map_err(|e| AppError::Io(e))? {
         let circuit_entry = circuit_entry.map_err(|e| AppError::Io(e))?;
@@ -623,18 +627,33 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
 
             // Les `.svm` du jeu peuvent être encodés en Windows-1252 : décodés
             // comme tels (accents conservés) quand ce n'est pas de l'UTF-8.
+            let mut skip = || {
+                unreadable.insert(svm_path.to_string_lossy().to_string());
+            };
             let bytes = match fs::read(&svm_path) {
                 Ok(b) => b,
-                Err(_) => continue,
+                Err(_) => {
+                    skip();
+                    continue;
+                }
             };
             let (content, _) = decode_svm_bytes(&bytes);
             let parsed = match parse_svm(&content) {
                 Ok(p) => p,
-                Err(_) => continue,
+                Err(_) => {
+                    skip();
+                    continue;
+                }
             };
 
-            let metadata = fs::metadata(&svm_path).map_err(|e| AppError::Io(e))?;
-            let modified = metadata.modified().map_err(|e| AppError::Io(e))?;
+            // Une date illisible sur UN fichier n'annule pas tout le scan.
+            let modified = match fs::metadata(&svm_path).and_then(|m| m.modified()) {
+                Ok(m) => m,
+                Err(_) => {
+                    skip();
+                    continue;
+                }
+            };
             let datetime: chrono::DateTime<chrono::Local> = modified.into();
 
             scanned.push(ScannedSetup {
@@ -713,7 +732,9 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
     {
         let kept: std::collections::HashSet<i64> = scanned
             .iter()
-            .filter_map(|s| existing_meta.get(&s.svm_path).map(|m| m.0))
+            .map(|s| &s.svm_path)
+            .chain(unreadable.iter())
+            .filter_map(|path| existing_meta.get(path).map(|m| m.0))
             .collect();
         let all_ids: Vec<i64> = {
             let mut stmt = tx
@@ -2173,6 +2194,35 @@ mod rescan_tests {
             .unwrap()
             .query_row("SELECT id FROM setups WHERE name = ?1", params![name], |r| r.get(0))
             .unwrap()
+    }
+
+    /// Un `.svm` présent mais illisible (ici : un dossier du même nom) garde sa
+    /// ligne et ses métadonnées ; il ne passe pas pour un fichier supprimé.
+    #[test]
+    fn rescan_keeps_unreadable_setup() {
+        let root = game_dir("unreadable");
+        fs::write(svm(&root, "A.svm"), SVM).unwrap();
+        fs::write(svm(&root, "B.svm"), SVM).unwrap();
+        let db = crate::db::state_from(crate::db::open_test_db());
+        let lmu = root.to_string_lossy().to_string();
+
+        scan_setups_in(&lmu, &db).unwrap();
+        let a = id_of(&db, "A.svm");
+        get_conn(&db)
+            .unwrap()
+            .execute("UPDATE setups SET source = 'app' WHERE id = ?1", params![a])
+            .unwrap();
+
+        fs::remove_file(svm(&root, "A.svm")).unwrap();
+        fs::create_dir(svm(&root, "A.svm")).unwrap();
+        scan_setups_in(&lmu, &db).unwrap();
+
+        let source: String = get_conn(&db)
+            .unwrap()
+            .query_row("SELECT source FROM setups WHERE id = ?1", params![a], |r| r.get(0))
+            .expect("la ligne de A.svm doit survivre");
+        assert_eq!(source, "app");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// Le rescan met à jour les lignes en place : identifiants et métadonnées

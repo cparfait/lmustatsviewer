@@ -35,7 +35,7 @@ $app = @(
   @{ f = "setups";         d = "Garage - liste des setups" },
   @{ f = "setup-editor";   d = "Editeur de setup" },
   @{ f = "telemetry-list"; d = "Telemetrie - liste des enregistrements" },
-  @{ f = "telemetry";      d = "Telemetrie - VUE STUDIO, un virage selectionne, reference chargee (premier ecran du site)" },
+  @{ f = "telemetry";      d = "Telemetrie - VUE STUDIO (pas la vue classique), un virage selectionne, reference chargee (premier ecran du site)" },
   @{ f = "overlays";       d = "Overlays - plusieurs widgets ACTIFS (pas la page vide)" },
   @{ f = "config-ai";      d = "Config - Coach IA" },
   @{ f = "config";         d = "Config - Joueur & dossiers" },
@@ -48,7 +48,7 @@ $app = @(
 # (la regie tablette s'affiche dans un navigateur).
 $new = @(
   @{ f = "strategy";         d = "Strategie - plan de course (etape 2), avec un plan rempli" },
-  @{ f = "telemetry-studio"; d = "Telemetrie - vue Studio, un virage selectionne, reference chargee" },
+  @{ f = "telemetry-studio"; d = "Telemetrie - VUE STUDIO (pas la vue classique), un virage selectionne, reference chargee" },
   @{ f = "setup-compare";    d = "Setups - comparaison A/B avec l'analyse detaillee ouverte" },
   @{ f = "session-debrief";  d = "Detail d'une course - onglet Debrief" },
   @{ f = "config-home";      d = "Config - vue d'ensemble (cartes), ingenieur radio et Coach IA actives" },

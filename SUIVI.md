@@ -843,6 +843,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-04 — Audit complet de l'application (rapport `AUDIT-2026-12-04.md`)
+
+**Demande** (Cris) : « fais un audit complet de mon application, analyse tout ». Audit en lecture seule sur `52e3641` (v1.0.10), quatre axes (backend Rust, frontend, logique métier et tests, sécurité/livraison), constats P1 revérifiés dans le code.
+
+- ✅ **Rapport livré** : `AUDIT-2026-12-04.md` — constats classés P1/P2/P3 avec preuve `fichier:ligne`, correction attendue, contrôle exécuté et ordre de traitement. Suivi des constats de l'audit du 23/11 inclus.
+- ✅ **Contrôles** : `tsc -b` 0 erreur ; ESLint 0 erreur / 8 avertissements ; `npm test` 9 632 assertions ; `npm run build` OK (chunk `index` 3,73 Mo, 1,21 Mo gzip) ; `npm audit --omit=dev` = 5 vulnérabilités de production ; `cargo audit` indisponible ici.
+- ⚠️ **Trois risques majeurs** : (1) `_lmu_updater.key` sans phrase de passe et lisible par `Authenticated Users`, actions GitHub non épinglées dans le job qui la détient ; (2) `reset_index` non transactionnel et purge qui efface des XML du jeu sans relecture ni garde-fou ; (3) quatre définitions concurrentes de « tour valide », de « tour optimal », de « médiane » et de « conso » → chiffres divergents entre pages, plus « cohérence 100 % » affichée sur une séance à un tour (`std_dev ?? 0`).
+- ⚠️ **Couverture de tests** : 250 tests Rust, mais **0** dans `records.rs`, `session_detail.rs`, `coach.rs`, `ai.rs` ; aucun test de composant ni de route côté interface ; `assert.eq` du testkit compare via `JSON.stringify` (donc `NaN` = `null`).
+- 📋 **Prochaine étape** : traiter le lot « chaîne de livraison » (phrase de passe + ACL sur la clé de signature, épinglage des actions par SHA, `npm audit`/`cargo audit` en CI) — aucun changement visible côté utilisateur, effet immédiat sur le risque ; puis le lot « intégrité » (transaction dans `reset_index`, purge en quarantaine avec relecture) à vérifier sur une copie des XML réels.
+
 ### 2026-12-04 — Sortie de la 1.0.10
 
 - ✅ `version.json` → 1.0.10 (propagé par `cargo check` dans `package.json`, `Cargo.toml`, `tauri.conf.json`) ; entrée 1.0.10 du changelog datée du 2026-12-04, `dev` retiré.

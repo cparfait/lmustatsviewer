@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 24) — Audit 7.1, quatrième lot (13 modales) + correctif de la coquille
+
+- ✅ **`Overlays.tsx`** : `CreateProfileModal` migrée sur `ui/modal.tsx` (elle n'avait pas d'Échap). Le `ColorPicker` de la page est hors de cette modale.
+- ℹ️ **`Live.tsx` : rien à migrer.** Ses deux `fixed inset-0` sont les liserés de drapeau (`pointer-events-none`), pas des modales. Le décompte de l'audit (25) les comptait.
+- 🐛 **Correctif de la coquille** : avec un champ `autoFocus` dans la modale (cas de `CreateProfileModal`), le champ prenait le focus au montage, avant le relevé de l'élément actif : c'est lui qui était retenu, et le focus n'était pas rendu à la fermeture. L'élément actif est maintenant relevé au premier rendu (`useState` à initialisation paresseuse), avant le montage du contenu. Vérifié dans un navigateur sur un banc d'essai temporaire (supprimé), modale avec et sans `autoFocus` : focus dans la modale à l'ouverture, Échap ferme, focus rendu au bouton d'ouverture dans les deux cas. Les 12 modales déjà migrées n'ont pas de champ `autoFocus` concerné par le défaut ; elles profitent du même correctif.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. `CreateProfileModal` elle-même n'a pas été vue dans l'app.
+- ⏳ **Reste** : `GuidedTour` (met en avant des éléments de la page derrière elle : à étudier avant de la rendre modale), `OverlayLookSettings` (portail maison du `ColorPicker` à traiter d'abord), modales de `Classement` (page verrouillée : demander), `IntroVideo` (laissée exprès, suite 23) ; `AICoachPanel`, `WhatsNewModal`, `ConfigV2` quand l'autre session aura commité.
+- 📋 **Prochaine étape** : essai du mainteneur au clavier sur les 13 modales migrées ; rendre `Combobox` / `ColorPicker` utilisables dans une modale Radix, puis `OverlayLookSettings`.
+
 ### 2026-12-04 (suite 23) — Audit 7.1, troisième lot (12 modales sur 25)
 
 - ✅ **Migrées sur `ui/modal.tsx`** : `AiCoachHelpModal`, `CloudVoiceBench`, `CloudVoiceGuide` (guide pas à pas), et la modale locale de `CommunitySettings` (trois usages : aperçu de l'envoi ×2, fenêtre de partage), qui s'appuie maintenant sur la coquille partagée. Son bouton fermer avait `aria-label="close"` en dur : passé à `t("coach.close")`.

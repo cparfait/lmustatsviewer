@@ -13,7 +13,7 @@
  * fonctionnent telles quelles.
  */
 
-import { useRef, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,11 @@ export function Modal({
 }) {
   // Modale ouverte par programme (pas de `Dialog.Trigger`) : Radix ne sait pas où
   // rendre le focus. On retient l'élément actif à l'ouverture et on le lui rend.
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  // Relevé au premier rendu, AVANT le montage du contenu : un champ `autoFocus`
+  // de la modale prend le focus au montage, et serait retenu à sa place.
+  const [opener] = useState<HTMLElement | null>(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   return (
     <DialogPrimitive.Root
       open
@@ -47,15 +51,9 @@ export function Modal({
         <DialogPrimitive.Content
           aria-describedby={undefined}
           aria-modal="true"
-          onOpenAutoFocus={() => {
-            returnFocusRef.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
-            const el = returnFocusRef.current;
-            returnFocusRef.current = null;
-            if (el && el.isConnected) el.focus();
+            if (opener && opener.isConnected) opener.focus();
           }}
           className={cn(
             "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm outline-none",

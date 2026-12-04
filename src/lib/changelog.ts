@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Keyboard: the overlay profile creation window now keeps Tab inside it, closes with Escape and gives the focus back when closed.",
+            fr: "Clavier : la fenêtre de création d'un profil d'overlays garde maintenant Tab à l'intérieur, se ferme avec Échap et rend le focus à la fermeture.",
+            es: "Teclado: la ventana de creación de un perfil de overlays ahora mantiene Tab en su interior, se cierra con Escape y devuelve el foco al cerrarse.",
+            de: "Tastatur: Das Fenster zum Erstellen eines Overlay-Profils hält Tab jetzt im Fenster, schließt mit Escape und gibt den Fokus beim Schließen zurück.",
+            it: "Tastiera: la finestra di creazione di un profilo di overlay ora tiene Tab al suo interno, si chiude con Esc e restituisce il focus alla chiusura.",
+          },
+          {
             en: "Keyboard: the AI coach help, cloud voice guide and test bench, and community sharing windows now keep Tab inside them and give the focus back when closed.",
             fr: "Clavier : les fenêtres d'aide du coach IA, du guide et du banc d'essai des voix en ligne, et du partage communautaire gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.",
             es: "Teclado: las ventanas de ayuda del coach IA, de la guía y del banco de pruebas de las voces en línea, y del uso compartido comunitario ahora mantienen Tab en su interior y devuelven el foco al cerrarse.",

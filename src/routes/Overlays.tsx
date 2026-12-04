@@ -27,6 +27,7 @@ import {
   Flag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Select } from "@/components/ui/select";
@@ -826,14 +827,8 @@ function CreateProfileModal({
   const canCreate = trimmed.length > 0 && !duplicate;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onCancel}
-    >
-      <Card
-        className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label={t("overlays.createTitle")} onClose={onCancel} className="p-4">
+      <Card className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden">
         <div className="border-b border-border p-4">
           <h2 className="text-lg font-bold">{t("overlays.createTitle")}</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -922,6 +917,6 @@ function CreateProfileModal({
           </Button>
         </div>
       </Card>
-    </div>
+    </Modal>
   );
 }

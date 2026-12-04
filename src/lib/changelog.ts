@@ -87,6 +87,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         ],
       },
       {
+        kind: "improved",
+        items: [
+          {
+            en: "Indexing: the window no longer freezes while sessions are indexed, reindexed or purged, or while setups are scanned.",
+            fr: "Indexation : la fenêtre ne se fige plus pendant l'indexation, la réindexation ou la purge des séances, ni pendant le scan des setups.",
+            es: "Indexación: la ventana ya no se congela mientras se indexan, reindexan o purgan las sesiones, ni al escanear los setups.",
+            de: "Indizierung: Das Fenster friert nicht mehr ein, während Sitzungen indiziert, neu indiziert oder bereinigt oder Setups gescannt werden.",
+            it: "Indicizzazione: la finestra non si blocca più durante l'indicizzazione, la reindicizzazione o la pulizia delle sessioni, né durante la scansione dei setup.",
+          },
+        ],
+      },
+      {
         kind: "fixed",
         items: [
           {

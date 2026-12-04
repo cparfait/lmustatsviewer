@@ -865,6 +865,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 4) — Audit : indexation hors du thread principal (4.1, 4.2)
+
+- ✅ **4.2** `sync_results_with` (`commands/indexer.rs`) : scan du dossier et lecture des XML **hors** du verrou SQLite ; écriture par lots de 25 fichiers (`SYNC_BATCH`), une transaction par lot ; `event_id` et liens de setups recalculés à la fin, même après un lot en échec. Trait `ConnSource` : même code sur une connexion en main (tests) ou sur `&DbState` (verrou repris à chaque étape). `sync_results(conn, …)` reste pour les tests.
+- ⚠️ Conséquence : une indexation n'est plus UNE transaction. Un arrêt en cours laisse les lots déjà écrits (repris au passage suivant par la date de modification) ; pendant le passage, les séances neuves ont `event_id = 0` jusqu'à l'étape finale.
+- ✅ **4.1** `sync_index`, `reindex_all`, `purge_empty_sessions`, `run_setup`, `scan_setups` : commandes `async` + `spawn_blocking` (`run_blocking`), l'état est repris par `AppHandle`. Garde `INDEX_GUARD` : une seule indexation / purge à la fois. Événement `index-progress` `{ done, total }` émis après chaque lot — **pas encore affiché** dans l'interface.
+- ✅ Test `sync_releases_the_database_between_batches` (53 fichiers, 3 lots, base libre à chaque signal). `cargo test --lib` 249 OK, `tsc -b` OK. **Non vérifié dans l'app lancée** : à essayer sur une réindexation complète réelle (fenêtre qui reste peinte, overlays qui continuent de bouger).
+- Non fait : la purge tient encore le verrou pendant ses vérifications de fichiers (courtes) ; `clear_index_cache` reste synchrone.
+- 📋 **Prochaine étape** : essai en conditions réelles d'une réindexation complète ; barre d'avancement sur `index-progress` si voulu ; puis points en attente de la « suite 3 ».
+
 ### 2026-12-04 (suite 3) — Audit externe du 4/12 : premier tri, douze correctifs courts
 
 **Source** : `AUDIT-2026-12-04.md` et `A-FAIRE-AUDIT-2026-12-04.md` (51 tâches, non versionnés). Une quinzaine de constats vérifiés dans le code : presque tous exacts, gravité surévaluée pour une app de bureau mono-utilisateur. Écarts relevés : `npm audit --omit=dev` donnait 2 vulnérabilités (pas 5) ; la clé de signature est ignorée par git et n'a jamais été commitée ; la contradiction d'ordre des classes (§3.6, ligne « `CLASS_ORDER` ») est une ligne de doc périmée face au code (`LMP2 WEC` = 2, `LMP2 ELMS` = 3), à trancher par le mainteneur.

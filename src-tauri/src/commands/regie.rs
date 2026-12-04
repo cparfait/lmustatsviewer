@@ -50,6 +50,17 @@ const CONSUMER: &str = "regie";
 const MAX_BODY: usize = 4096;
 const MAX_FAILS: u32 = 5;
 const LOCKOUT: Duration = Duration::from_secs(60);
+/// Requêtes traitées en même temps, au plus. Une requête de la régie est courte (la
+/// tablette interroge une fois par seconde) ; au-delà, la connexion reçoit un `503`
+/// au lieu d'ouvrir un thread de plus. 16 : deux tablettes qui chargent la page en
+/// même temps ouvrent chacune jusqu'à six connexions.
+const MAX_ACTIVE: usize = 16;
+/// Un jeton inutilisé depuis ce délai n'est plus valable (la tablette redemande le code).
+const TOKEN_TTL: Duration = Duration::from_secs(12 * 3600);
+/// Une tablette compte comme connectée si elle a interrogé la régie depuis ce délai.
+const CLIENT_WINDOW: Duration = Duration::from_secs(15);
+/// Cadence du ménage des jetons, des échecs de code et des tablettes oubliées.
+const SWEEP_EVERY: Duration = Duration::from_secs(60);
 /// Champs lourds retirés de `/api/live` (servis une fois par `/api/track`).
 const HEAVY: [&str; 4] = ["track_points", "track_dists", "pit_lane_points", "nearby"];
 
@@ -457,11 +468,60 @@ fn authorized(sh: &Shared, req: &Request) -> bool {
     let Some(tok) = bearer(req) else { return false };
     let Ok(mut t) = sh.tokens.lock() else { return false };
     match t.get_mut(tok) {
-        Some(seen) => {
+        Some(seen) if seen.elapsed() < TOKEN_TTL => {
             *seen = Instant::now();
             true
         }
+        Some(_) => {
+            t.remove(tok);
+            false
+        }
         None => false,
+    }
+}
+
+/// Tablettes connectées : jetons qui ont servi il y a moins de `CLIENT_WINDOW`
+/// (et non le nombre de jetons délivrés depuis le démarrage).
+fn active_clients(sh: &Shared) -> usize {
+    sh.tokens
+        .lock()
+        .map(|t| t.values().filter(|seen| seen.elapsed() < CLIENT_WINDOW).count())
+        .unwrap_or(0)
+}
+
+/// Ménage périodique : jetons expirés, échecs de code anciens, tablettes oubliées.
+fn sweep(sh: &Shared) {
+    if let Ok(mut t) = sh.tokens.lock() {
+        t.retain(|_, seen| seen.elapsed() < TOKEN_TTL);
+    }
+    if let Ok(mut f) = sh.fails.lock() {
+        f.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
+    }
+    if let Ok(mut d) = DEVICES.lock() {
+        d.retain(|(_, v)| v.seen.elapsed() < DEVICE_TTL);
+    }
+}
+
+/// Place prise par une requête en cours ; rendue quand elle se termine, même sur panique.
+struct ActiveSlot(Arc<std::sync::atomic::AtomicUsize>);
+
+impl ActiveSlot {
+    /// `None` si `MAX_ACTIVE` requêtes sont déjà en cours.
+    fn take(active: &Arc<std::sync::atomic::AtomicUsize>) -> Option<Self> {
+        let mut n = active.load(Ordering::SeqCst);
+        while n < MAX_ACTIVE {
+            match active.compare_exchange(n, n + 1, Ordering::SeqCst, Ordering::SeqCst) {
+                Ok(_) => return Some(ActiveSlot(active.clone())),
+                Err(seen) => n = seen,
+            }
+        }
+        None
+    }
+}
+
+impl Drop for ActiveSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -540,6 +600,13 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
                 }
             }
         }
+        // « Se déconnecter » sur la tablette : son jeton est oublié tout de suite.
+        ("POST", "/api/logout") => {
+            if let (Some(tok), Ok(mut t)) = (bearer(&req), sh.tokens.lock()) {
+                t.remove(tok);
+            }
+            json(&stream, "200 OK", &serde_json::json!({"ok": true}));
+        }
         ("GET", "/api/live") | ("GET", "/api/track") | ("GET", "/api/inputs") => {
             if !authorized(sh, &req) {
                 json(&stream, "401 Unauthorized", &serde_json::json!({"error": "auth"}));
@@ -591,7 +658,7 @@ fn status_of(r: &Running) -> RegieStatus {
         url: r.url.clone(),
         code: r.shared.code.clone(),
         qr_svg: r.qr_svg.clone(),
-        clients: r.shared.tokens.lock().map(|t| t.len()).unwrap_or(0),
+        clients: active_clients(&r.shared),
         devices: devices_list(),
     }
 }
@@ -609,13 +676,27 @@ fn spawn_accept(
     shared: Arc<Shared>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
+        let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut swept = Instant::now();
         while !stop.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation {
+            if swept.elapsed() >= SWEEP_EVERY {
+                sweep(&shared);
+                swept = Instant::now();
+            }
             match listener.accept() {
                 Ok((s, peer)) => {
                     let _ = s.set_nonblocking(false);
+                    // Une connexion = un thread court, dans la limite de `MAX_ACTIVE`.
+                    let Some(slot) = ActiveSlot::take(&active) else {
+                        let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
+                        respond(&s, "503 Service Unavailable", "text/plain", b"busy", "Retry-After: 1\r\n");
+                        continue;
+                    };
                     let sh = shared.clone();
-                    // Une connexion = un thread court (tablettes peu nombreuses).
-                    std::thread::spawn(move || handle(s, peer.ip(), &sh));
+                    std::thread::spawn(move || {
+                        let _slot = slot;
+                        handle(s, peer.ip(), &sh);
+                    });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(50));
@@ -760,6 +841,64 @@ mod tests {
         let l = light_frame(v);
         assert!(l.get("track_points").is_none() && l.get("nearby").is_none());
         assert!(l.get("standings").is_some());
+    }
+
+    /// Audit 6.6 : au-delà de `MAX_ACTIVE` requêtes en cours, la suivante reçoit un 503 ;
+    /// une place rendue resert.
+    #[test]
+    fn connections_over_the_cap_get_503() {
+        let sh = Arc::new(Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let t = spawn_accept(listener, stop.clone(), GENERATION.load(Ordering::SeqCst), sh);
+        // Connexions muettes : chacune occupe une place jusqu'au délai de lecture (3 s).
+        let held: Vec<TcpStream> = (0..MAX_ACTIVE).map(|_| TcpStream::connect(addr).unwrap()).collect();
+        std::thread::sleep(Duration::from_millis(400));
+        let ask = || {
+            let mut s = TcpStream::connect(addr).unwrap();
+            s.write_all(format!("GET / HTTP/1.1\r\nHost: {addr}\r\n\r\n").as_bytes()).unwrap();
+            let mut out = Vec::new();
+            let _ = s.read_to_end(&mut out);
+            String::from_utf8_lossy(&out).into_owned()
+        };
+        assert!(ask().starts_with("HTTP/1.1 503"), "la connexion de trop est refusée");
+        drop(held);
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(ask().starts_with("HTTP/1.1 200"), "les places rendues resservent");
+        stop.store(true, Ordering::SeqCst);
+        t.join().unwrap();
+    }
+
+    /// Audit 6.6 : `clients` = tablettes actives, pas les jetons délivrés ; un jeton
+    /// inutilisé depuis 12 h est refusé puis oublié ; « Se déconnecter » l'efface.
+    #[test]
+    fn clients_are_live_tokens_and_tokens_expire() {
+        let sh = Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) };
+        let now = Instant::now();
+        let Some(long_ago) = now.checked_sub(TOKEN_TTL + Duration::from_secs(1)) else { return };
+        let idle = now.checked_sub(CLIENT_WINDOW + Duration::from_secs(1)).unwrap();
+        {
+            let mut t = sh.tokens.lock().unwrap();
+            t.insert("live".into(), now);
+            t.insert("idle".into(), idle);
+            t.insert("old".into(), long_ago);
+        }
+        assert_eq!(active_clients(&sh), 1);
+        let req = |tok: &str| Request {
+            method: "GET".into(),
+            path: "/api/live".into(),
+            headers: HashMap::from([("authorization".to_string(), format!("Bearer {tok}"))]),
+            body: Vec::new(),
+        };
+        assert!(!authorized(&sh, &req("old")), "jeton expiré");
+        assert!(!sh.tokens.lock().unwrap().contains_key("old"), "et oublié");
+        assert!(authorized(&sh, &req("idle")), "jeton encore valable");
+        assert_eq!(active_clients(&sh), 2, "la tablette qui revient compte de nouveau");
+        sh.tokens.lock().unwrap().insert("old2".into(), long_ago);
+        sweep(&sh);
+        assert_eq!(sh.tokens.lock().unwrap().len(), 2, "le ménage retire les jetons expirés");
     }
 
     /// Bout en bout sur la boucle locale : page, refus sans jeton, connexion,

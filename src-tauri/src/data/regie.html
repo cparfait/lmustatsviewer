@@ -694,7 +694,11 @@
   $("set").onclick = () => $("sheet").classList.remove("hidden");
   $("closeSet").onclick = () => $("sheet").classList.add("hidden");
   $("sheet").onclick = (e) => { if (e.target === $("sheet")) $("sheet").classList.add("hidden"); };
-  $("out").onclick = () => { $("sheet").classList.add("hidden"); dropToken(); showLogin(); };
+  $("out").onclick = () => {
+    // Le serveur oublie le jeton tout de suite (sans attendre son expiration).
+    if (token) fetch("/api/logout", { method:"POST", headers:{ Authorization: "Bearer " + token } }).catch(() => {});
+    $("sheet").classList.add("hidden"); dropToken(); showLogin();
+  };
   applyPrefs();
   // Sans contexte sûr (HTTP sur le réseau local), l'API Wake Lock n'existe pas : on le dit.
   $("wakeHint").classList.toggle("hidden", !!window.isSecureContext);

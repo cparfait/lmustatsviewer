@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use rusqlite::{params, Connection, OptionalExtension};
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db::{self, get_conn, DbState};
 use crate::error::AppError;
@@ -26,20 +26,71 @@ use crate::xml_parser::{parse_xml_file, ParsedDriver};
 // ===========================================================================
 
 /// Sync delta à partir du dossier Results enregistré en config.
+///
+/// ⚠️ `async` + `spawn_blocking` : une commande synchrone s'exécute sur le thread
+/// principal (cf. `overlay.rs`) — une indexation longue y figeait la fenêtre.
 #[tauri::command]
-pub fn sync_index(db: State<'_, DbState>) -> Result<IndexReport, AppError> {
-    let results_dir = db::config_get(&db, "results_dir")?
-        .ok_or_else(|| AppError::Config("results_dir non configuré".into()))?;
-    let player_name = db::config_get(&db, "player_name")?.unwrap_or_default();
-    let mut conn = get_conn(&db)?;
-    sync_results(&mut conn, Path::new(&results_dir), &player_name)
+pub async fn sync_index(app: AppHandle) -> Result<IndexReport, AppError> {
+    run_blocking(move || {
+        let _guard = index_guard();
+        sync_index_in(&app.state::<DbState>(), &mut progress_emitter(&app))
+    })
+    .await
 }
 
 /// Réindexation complète (vide la base puis réindexe tout).
 #[tauri::command]
-pub fn reindex_all(db: State<'_, DbState>) -> Result<IndexReport, AppError> {
-    db::reset_index(&db)?;
-    sync_index(db)
+pub async fn reindex_all(app: AppHandle) -> Result<IndexReport, AppError> {
+    run_blocking(move || {
+        let _guard = index_guard();
+        let db = app.state::<DbState>();
+        db::reset_index(&db)?;
+        sync_index_in(&db, &mut progress_emitter(&app))
+    })
+    .await
+}
+
+/// Exécute un travail long hors du thread principal et hors des threads de
+/// l'exécuteur asynchrone (lecture disque, analyse XML, écritures SQLite).
+pub(crate) async fn run_blocking<T, F>(work: F) -> Result<T, AppError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, AppError> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| AppError::Internal(format!("tâche de fond : {e}")))?
+}
+
+/// Une seule indexation / purge à la fois. Le verrou SQLite n'étant plus tenu
+/// d'un bout à l'autre, deux passages lancés ensemble (démarrage + bouton)
+/// s'entrelaceraient ; ils se suivent.
+static INDEX_GUARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn index_guard() -> std::sync::MutexGuard<'static, ()> {
+    INDEX_GUARD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Avancement de l'indexation, émis vers l'interface après chaque lot.
+#[derive(Clone, serde::Serialize)]
+struct IndexProgress {
+    done: usize,
+    total: usize,
+}
+
+fn progress_emitter(app: &AppHandle) -> impl FnMut(usize, usize) + '_ {
+    move |done, total| {
+        let _ = app.emit("index-progress", IndexProgress { done, total });
+    }
+}
+
+/// Corps de `sync_index`, sur l'état partagé : le verrou SQLite n'est pris que
+/// le temps de chaque écriture (voir `sync_results_with`).
+fn sync_index_in(db: &DbState, progress: &mut dyn FnMut(usize, usize)) -> Result<IndexReport, AppError> {
+    let results_dir = db::config_get(db, "results_dir")?
+        .ok_or_else(|| AppError::Config("results_dir non configuré".into()))?;
+    let player_name = db::config_get(db, "player_name")?.unwrap_or_default();
+    sync_results_with(db, Path::new(&results_dir), &player_name, progress)
 }
 
 /// Vide le cache d'indexation (la prochaine sync relira tous les fichiers).
@@ -75,13 +126,18 @@ fn purge_filter_sql(purge_type: &str) -> &'static str {
 /// sont recalculés ensuite. Renvoie le nombre de fichiers XML purgés.
 /// (Reproduit `purgeEmptySessions` de la V1.)
 #[tauri::command]
-pub fn purge_empty_sessions(
+pub async fn purge_empty_sessions(
     purge_type: Option<String>,
-    db: State<'_, DbState>,
+    app: AppHandle,
 ) -> Result<PurgeReport, AppError> {
-    let mode = purge_type.as_deref().unwrap_or("global");
-    let mut conn = get_conn(&db)?;
-    purge_empty_in(&mut conn, mode)
+    run_blocking(move || {
+        let _guard = index_guard();
+        let mode = purge_type.as_deref().unwrap_or("global");
+        let db = app.state::<DbState>();
+        let mut conn = get_conn(&db)?;
+        purge_empty_in(&mut conn, mode)
+    })
+    .await
 }
 
 /// Mtime (secondes) d'un fichier, `None` s'il est illisible.
@@ -274,12 +330,27 @@ pub fn count_empty_sessions(
 /// `UserData/Telemetry`). Cela permet aux joueurs qui ont relocalisé ces
 /// dossiers de les pointer explicitement.
 #[tauri::command]
-pub fn run_setup(
+pub async fn run_setup(
     lmu_path: String,
     player_name: String,
     results_dir: Option<String>,
     telemetry_dir: Option<String>,
-    db: State<'_, DbState>,
+    app: AppHandle,
+) -> Result<IndexReport, AppError> {
+    run_blocking(move || {
+        let _guard = index_guard();
+        run_setup_in(&app.state::<DbState>(), lmu_path, player_name, results_dir, telemetry_dir, &mut progress_emitter(&app))
+    })
+    .await
+}
+
+fn run_setup_in(
+    db: &DbState,
+    lmu_path: String,
+    player_name: String,
+    results_dir: Option<String>,
+    telemetry_dir: Option<String>,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<IndexReport, AppError> {
     // Dossier des résultats : surcharge si fournie, sinon dérivé du chemin du jeu.
     let results_dir = results_dir
@@ -305,13 +376,12 @@ pub fn run_setup(
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(&lmu_path).join("UserData").join("Telemetry"));
 
-    db::config_set(&db, "lmu_path", &lmu_path)?;
-    db::config_set(&db, "results_dir", &results_dir.to_string_lossy())?;
-    db::config_set(&db, "telemetry_dir", &telemetry_dir.to_string_lossy())?;
-    db::config_set(&db, "player_name", &player_name)?;
+    db::config_set(db, "lmu_path", &lmu_path)?;
+    db::config_set(db, "results_dir", &results_dir.to_string_lossy())?;
+    db::config_set(db, "telemetry_dir", &telemetry_dir.to_string_lossy())?;
+    db::config_set(db, "player_name", &player_name)?;
 
-    let mut conn = get_conn(&db)?;
-    sync_results(&mut conn, &results_dir, &player_name)
+    sync_results_with(db, &results_dir, &player_name, progress)
 }
 
 // ===========================================================================
@@ -319,10 +389,61 @@ pub fn run_setup(
 // ===========================================================================
 
 /// Sync delta complet. Renvoie le bilan (ajouts / mises à jour / suppressions).
+/// Sur une connexion déjà en main (tests).
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn sync_results(
     conn: &mut Connection,
     results_dir: &Path,
     player_name: &str,
+) -> Result<IndexReport, AppError> {
+    sync_results_with(conn, results_dir, player_name, &mut |_, _| {})
+}
+
+/// Accès à la base pendant l'indexation : une connexion déjà en main (tests,
+/// appel direct) ou l'état partagé, verrouillé le temps de CHAQUE étape
+/// d'écriture seulement — jamais pendant le scan du dossier ni la lecture des XML.
+pub trait ConnSource {
+    fn with_conn<R>(
+        &mut self,
+        f: impl FnOnce(&mut Connection) -> Result<R, AppError>,
+    ) -> Result<R, AppError>;
+}
+
+impl ConnSource for &mut Connection {
+    fn with_conn<R>(
+        &mut self,
+        f: impl FnOnce(&mut Connection) -> Result<R, AppError>,
+    ) -> Result<R, AppError> {
+        f(&mut **self)
+    }
+}
+
+impl ConnSource for &DbState {
+    fn with_conn<R>(
+        &mut self,
+        f: impl FnOnce(&mut Connection) -> Result<R, AppError>,
+    ) -> Result<R, AppError> {
+        let mut conn = get_conn(*self)?;
+        f(&mut *conn)
+    }
+}
+
+/// Nombre de fichiers lus puis écrits d'un bloc. Entre deux lots la base est
+/// libre (le suivi des setups en piste et les lectures de l'interface passent)
+/// et l'avancement est signalé.
+const SYNC_BATCH: usize = 25;
+
+/// Sync delta en trois temps :
+/// 1. scan du dossier (hors base) ;
+/// 2. plan + retrait des fichiers disparus (base, court) ;
+/// 3. par lots : lecture des XML (hors base), puis écriture du lot (base).
+/// Les `event_id` et les liens de setups sont recalculés à la fin, même si un
+/// lot a échoué. `progress(faits, total)` est appelé après chaque lot, base libre.
+pub fn sync_results_with<C: ConnSource>(
+    mut src: C,
+    results_dir: &Path,
+    player_name: &str,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<IndexReport, AppError> {
     let mut report = IndexReport::default();
 
@@ -332,34 +453,6 @@ pub fn sync_results(
             results_dir.display()
         )));
     }
-
-    // Avant toute suppression de séances : mémoriser la clé stable (fichier,
-    // type, rang) des séances liées aux setups, pour les rattacher ensuite.
-    db::remember_setup_links(conn)?;
-
-    // --- Détection changement de joueur → réindexation complète ---
-    let indexed_player: Option<String> = conn
-        .query_row(
-            "SELECT value FROM config WHERE key = 'indexed_player'",
-            [],
-            |r| r.get(0),
-        )
-        .ok();
-    if let Some(prev) = &indexed_player {
-        if prev != player_name {
-            conn.execute_batch(
-                "DELETE FROM stream_events; DELETE FROM laps; DELETE FROM results;
-                 DELETE FROM sessions; DELETE FROM xml_index; DELETE FROM purged_files;",
-            )
-            .map_err(|e| AppError::Database(format!("reset on player change: {e}")))?;
-        }
-    }
-    conn.execute(
-        "INSERT INTO config (key, value) VALUES ('indexed_player', ?1)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![player_name],
-    )
-    .map_err(|e| AppError::Database(format!("set indexed_player: {e}")))?;
 
     // --- 1. Scanner le filesystem ---
     let mut fs_files: Vec<(String, PathBuf, i64)> = Vec::new();
@@ -398,149 +491,215 @@ pub fn sync_results(
     }
     report.files_scanned = fs_files.len();
 
-    // --- 2. Index DB existant ---
-    // (mtime, chemin complet) par nom de fichier. Le chemin compte : après un
-    // changement de dossier de résultats, un homonyme de même date dans le
-    // nouveau dossier n'est PAS le même fichier — il est réindexé (et son
-    // chemin mis à jour) au lieu de garder l'ancienne entrée.
-    let mut indexed: std::collections::HashMap<String, (i64, String)> =
-        std::collections::HashMap::new();
-    {
-        let mut stmt = conn
-            .prepare("SELECT filename, mtime, file_path FROM xml_index")
-            .map_err(|e| AppError::Database(format!("read index: {e}")))?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
-            })
-            .map_err(|e| AppError::Database(format!("read index rows: {e}")))?;
-        for row in rows.flatten() {
-            indexed.insert(row.0, (row.1, row.2));
-        }
-    }
+    // --- 2 à 4. Plan et retraits, verrou tenu brièvement ---
+    let (to_process, existed, removed) = src.with_conn(|conn| {
+        // Avant toute suppression de séances : mémoriser la clé stable (fichier,
+        // type, rang) des séances liées aux setups, pour les rattacher ensuite.
+        db::remember_setup_links(conn)?;
 
-    // --- 2bis. Fichiers purgés volontairement (à ignorer tant que mtime inchangé) ---
-    // (mtime, chemin) — chemin NULL pour une purge antérieure à sa mémorisation.
-    let mut purged: std::collections::HashMap<String, (i64, Option<String>)> =
-        std::collections::HashMap::new();
-    {
-        let mut stmt = conn
-            .prepare("SELECT filename, mtime, file_path FROM purged_files")
-            .map_err(|e| AppError::Database(format!("read purged: {e}")))?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?))
-            })
-            .map_err(|e| AppError::Database(format!("read purged rows: {e}")))?;
-        for row in rows.flatten() {
-            purged.insert(row.0, (row.1, row.2));
-        }
-    }
-
-    // --- 3. Fichiers à traiter / supprimer ---
-    // On saute les fichiers purgés dont le mtime n'a pas bougé depuis la purge.
-    // Si le fichier a été modifié (rejoué) → on le réindexe et on retire l'entrée
-    // de `purged_files`.
-    let to_process: Vec<(String, PathBuf, i64)> = fs_files
-        .iter()
-        .filter(|(name, path, mtime)| {
-            if let Some((pm, pp)) = purged.get(name) {
-                let same_file = pp.as_deref().map_or(true, |p| p == path.to_string_lossy());
-                if pm == mtime && same_file {
-                    return false; // toujours purgé → on ignore
-                }
+        // --- Détection changement de joueur → réindexation complète ---
+        let indexed_player: Option<String> = conn
+            .query_row(
+                "SELECT value FROM config WHERE key = 'indexed_player'",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        if let Some(prev) = &indexed_player {
+            if prev != player_name {
+                conn.execute_batch(
+                    "DELETE FROM stream_events; DELETE FROM laps; DELETE FROM results;
+                     DELETE FROM sessions; DELETE FROM xml_index; DELETE FROM purged_files;",
+                )
+                .map_err(|e| AppError::Database(format!("reset on player change: {e}")))?;
             }
-            indexed.get(name).map_or(true, |(m, p)| {
-                m != mtime || p.as_str() != path.to_string_lossy()
+        }
+        conn.execute(
+            "INSERT INTO config (key, value) VALUES ('indexed_player', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![player_name],
+        )
+        .map_err(|e| AppError::Database(format!("set indexed_player: {e}")))?;
+
+        // --- 2. Index DB existant ---
+        // (mtime, chemin complet) par nom de fichier. Le chemin compte : après un
+        // changement de dossier de résultats, un homonyme de même date dans le
+        // nouveau dossier n'est PAS le même fichier — il est réindexé (et son
+        // chemin mis à jour) au lieu de garder l'ancienne entrée.
+        let mut indexed: std::collections::HashMap<String, (i64, String)> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT filename, mtime, file_path FROM xml_index")
+                .map_err(|e| AppError::Database(format!("read index: {e}")))?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+                })
+                .map_err(|e| AppError::Database(format!("read index rows: {e}")))?;
+            for row in rows.flatten() {
+                indexed.insert(row.0, (row.1, row.2));
+            }
+        }
+
+        // --- 2bis. Fichiers purgés volontairement (à ignorer tant que mtime inchangé) ---
+        // (mtime, chemin) — chemin NULL pour une purge antérieure à sa mémorisation.
+        let mut purged: std::collections::HashMap<String, (i64, Option<String>)> =
+            std::collections::HashMap::new();
+        {
+            let mut stmt = conn
+                .prepare("SELECT filename, mtime, file_path FROM purged_files")
+                .map_err(|e| AppError::Database(format!("read purged: {e}")))?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<String>>(2)?))
+                })
+                .map_err(|e| AppError::Database(format!("read purged rows: {e}")))?;
+            for row in rows.flatten() {
+                purged.insert(row.0, (row.1, row.2));
+            }
+        }
+
+        // --- 3. Fichiers à traiter / supprimer ---
+        // On saute les fichiers purgés dont le mtime n'a pas bougé depuis la purge.
+        // Si le fichier a été modifié (rejoué) → on le réindexe et on retire l'entrée
+        // de `purged_files`.
+        let to_process: Vec<(String, PathBuf, i64)> = fs_files
+            .iter()
+            .filter(|(name, path, mtime)| {
+                if let Some((pm, pp)) = purged.get(name) {
+                    let same_file = pp.as_deref().map_or(true, |p| p == path.to_string_lossy());
+                    if pm == mtime && same_file {
+                        return false; // toujours purgé → on ignore
+                    }
+                }
+                indexed.get(name).map_or(true, |(m, p)| {
+                    m != mtime || p.as_str() != path.to_string_lossy()
+                })
             })
-        })
-        .cloned()
-        .collect();
-    let fs_names: std::collections::HashSet<&String> =
-        fs_files.iter().map(|(n, _, _)| n).collect();
-    let to_remove: Vec<String> = if scan_incomplete {
-        crate::app_warn!("[index] scan du dossier incomplet : aucune séance retirée ce passage");
-        Vec::new()
-    } else {
-        indexed
-            .keys()
-            .filter(|n| !fs_names.contains(n))
             .cloned()
-            .collect()
-    };
+            .collect();
+        let fs_names: std::collections::HashSet<&String> =
+            fs_files.iter().map(|(n, _, _)| n).collect();
+        let to_remove: Vec<String> = if scan_incomplete {
+            crate::app_warn!("[index] scan du dossier incomplet : aucune séance retirée ce passage");
+            Vec::new()
+        } else {
+            indexed
+                .keys()
+                .filter(|n| !fs_names.contains(n))
+                .cloned()
+                .collect()
+        };
 
-    let tx = conn
-        .transaction()
-        .map_err(|e| AppError::Database(format!("begin tx: {e}")))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| AppError::Database(format!("begin tx: {e}")))?;
 
-    // --- 4. Supprimer les fichiers disparus du disque (xml_index + purged_files) ---
-    for filename in &to_remove {
-        tx.execute("DELETE FROM xml_index WHERE filename = ?1", params![filename])
-            .map_err(|e| AppError::Database(format!("delete removed: {e}")))?;
-    }
-    // Nettoyage : un fichier purgé qui a disparu du disque n'a plus à être mémorisé.
-    let purged_names: Vec<String> = purged.keys().cloned().collect();
-    for filename in &purged_names {
-        if !scan_incomplete && !fs_names.contains(filename) {
-            tx.execute("DELETE FROM purged_files WHERE filename = ?1", params![filename])
-                .map_err(|e| AppError::Database(format!("cleanup purged: {e}")))?;
+        // --- 4. Supprimer les fichiers disparus du disque (xml_index + purged_files) ---
+        for filename in &to_remove {
+            tx.execute("DELETE FROM xml_index WHERE filename = ?1", params![filename])
+                .map_err(|e| AppError::Database(format!("delete removed: {e}")))?;
         }
-    }
-    // Pour chaque fichier qui va être réindexé : retirer son entrée `purged_files`
-    // (si présente) car il a été modifié depuis la purge.
-    for (filename, _, _) in &to_process {
-        if purged.contains_key(filename) {
-            tx.execute("DELETE FROM purged_files WHERE filename = ?1", params![filename])
-                .map_err(|e| AppError::Database(format!("unpurge: {e}")))?;
+        // Nettoyage : un fichier purgé qui a disparu du disque n'a plus à être mémorisé.
+        let purged_names: Vec<String> = purged.keys().cloned().collect();
+        for filename in &purged_names {
+            if !scan_incomplete && !fs_names.contains(filename) {
+                tx.execute("DELETE FROM purged_files WHERE filename = ?1", params![filename])
+                    .map_err(|e| AppError::Database(format!("cleanup purged: {e}")))?;
+            }
         }
-    }
-    report.removed = to_remove.len();
+        // Pour chaque fichier qui va être réindexé : retirer son entrée `purged_files`
+        // (si présente) car il a été modifié depuis la purge.
+        for (filename, _, _) in &to_process {
+            if purged.contains_key(filename) {
+                tx.execute("DELETE FROM purged_files WHERE filename = ?1", params![filename])
+                    .map_err(|e| AppError::Database(format!("unpurge: {e}")))?;
+            }
+        }
+        tx.commit()
+            .map_err(|e| AppError::Database(format!("commit: {e}")))?;
+        let existed: std::collections::HashSet<String> = indexed.into_keys().collect();
+        let removed = to_remove.len();
+        Ok((to_process, existed, removed))
+    })?;
+    report.removed = removed;
 
-    // --- 5. Indexer les fichiers nouveaux/modifiés ---
+    // --- 5. Indexer les fichiers nouveaux/modifiés, par lots ---
     // Chaque fichier est d'abord lu ENTIÈREMENT (hors base) : un XML illisible
     // ou incomplet ne touche pas à la séance déjà indexée. Le remplacement
     // (suppression de l'ancienne entrée + insertions) se fait ensuite dans un
     // point de sauvegarde : une erreur d'écriture annule ce seul fichier, sans
     // laisser d'état partiel. L'ancienne entrée garde son ancien `mtime`, donc
     // le fichier sera retenté au prochain passage.
-    for (filename, path, mtime) in &to_process {
-        let existed = indexed.contains_key(filename);
-        let parsed = match parse_xml_file(path) {
-            Ok(p) => p,
-            Err(e) => {
-                report.errors.push(format!("{filename}: {}", AppError::Parse(e)));
-                continue;
-            }
-        };
-        tx.execute_batch("SAVEPOINT index_file")
-            .map_err(|e| AppError::Database(format!("savepoint: {e}")))?;
-        match index_parsed_file(&tx, filename, path, *mtime, &parsed, player_name) {
-            Ok(sessions_created) => {
-                tx.execute_batch("RELEASE index_file")
-                    .map_err(|e| AppError::Database(format!("release savepoint: {e}")))?;
-                report.sessions_created += sessions_created;
-                if existed {
-                    report.updated += 1;
-                } else {
-                    report.added += 1;
+    let total = to_process.len();
+    let mut done = 0usize;
+    let mut failure: Option<AppError> = None;
+    for chunk in to_process.chunks(SYNC_BATCH) {
+        let parsed: Vec<_> = chunk.iter().map(|(_, path, _)| parse_xml_file(path)).collect();
+        let report = &mut report;
+        let existed = &existed;
+        let written = src.with_conn(|conn| {
+            // Les fichiers réécrits de ce lot suppriment leurs anciennes séances.
+            db::remember_setup_links(conn)?;
+            let tx = conn
+                .transaction()
+                .map_err(|e| AppError::Database(format!("begin tx: {e}")))?;
+            for ((filename, path, mtime), parsed) in chunk.iter().zip(parsed) {
+                let parsed = match parsed {
+                    Ok(p) => p,
+                    Err(e) => {
+                        report.errors.push(format!("{filename}: {}", AppError::Parse(e)));
+                        continue;
+                    }
+                };
+                tx.execute_batch("SAVEPOINT index_file")
+                    .map_err(|e| AppError::Database(format!("savepoint: {e}")))?;
+                match index_parsed_file(&tx, filename, path, *mtime, &parsed, player_name) {
+                    Ok(sessions_created) => {
+                        tx.execute_batch("RELEASE index_file")
+                            .map_err(|e| AppError::Database(format!("release savepoint: {e}")))?;
+                        report.sessions_created += sessions_created;
+                        if existed.contains(filename) {
+                            report.updated += 1;
+                        } else {
+                            report.added += 1;
+                        }
+                    }
+                    Err(e) => {
+                        tx.execute_batch("ROLLBACK TO index_file; RELEASE index_file")
+                            .map_err(|e| AppError::Database(format!("rollback savepoint: {e}")))?;
+                        report.errors.push(format!("{filename}: {e}"));
+                    }
                 }
             }
-            Err(e) => {
-                tx.execute_batch("ROLLBACK TO index_file; RELEASE index_file")
-                    .map_err(|e| AppError::Database(format!("rollback savepoint: {e}")))?;
-                report.errors.push(format!("{filename}: {e}"));
-            }
+            tx.commit()
+                .map_err(|e| AppError::Database(format!("commit: {e}")))
+        });
+        if let Err(e) = written {
+            failure = Some(e);
+            break;
         }
+        done += chunk.len();
+        progress(done, total);
     }
 
-    // --- 6. Recalculer les event_id ---
-    recompute_event_ids(&tx)?;
-
-    // --- 7. Rattacher les setups à leurs séances recréées ---
-    db::restore_setup_links(&tx)?;
-
-    tx.commit()
-        .map_err(|e| AppError::Database(format!("commit: {e}")))?;
+    // --- 6 et 7. Recalculer les event_id, rattacher les setups à leurs séances
+    // recréées. Toujours fait, même après un lot en échec : les lots déjà écrits
+    // doivent rester cohérents.
+    let finished = src.with_conn(|conn| {
+        let tx = conn
+            .transaction()
+            .map_err(|e| AppError::Database(format!("begin tx: {e}")))?;
+        recompute_event_ids(&tx)?;
+        db::restore_setup_links(&tx)?;
+        tx.commit()
+            .map_err(|e| AppError::Database(format!("commit: {e}")))
+    });
+    if let Some(e) = failure {
+        return Err(e);
+    }
+    finished?;
 
     Ok(report)
 }
@@ -1192,6 +1351,45 @@ mod tests {
         let mut conn = get_conn(&state).unwrap();
         let err = purge_empty_in(&mut conn, "player").unwrap_err().to_string();
         assert!(err.contains("Ghost"), "{err}");
+    }
+
+    /// Indexation sur l'état partagé : la base est libre entre deux lots (le suivi
+    /// des setups en piste et l'interface ne sont pas bloqués d'un bout à l'autre),
+    /// l'avancement est signalé, et le résultat est celui d'un passage d'un bloc.
+    #[test]
+    fn sync_releases_the_database_between_batches() {
+        let dir = test_dir("batches");
+        let n = SYNC_BATCH * 2 + 3;
+        for i in 0..n {
+            write_xml(&dir.join(format!("{i:03}.xml")), XML_LAPS, 1_000_000 + i as u64);
+        }
+        let state = crate::db::state_from(crate::db::open_test_db());
+        let mut steps: Vec<(usize, usize, bool)> = Vec::new();
+        let report = sync_results_with(&state, &dir, "Me", &mut |done, total| {
+            steps.push((done, total, crate::db::is_locked(&state)));
+        })
+        .unwrap();
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert_eq!(report.added, n);
+        assert_eq!(
+            steps,
+            vec![(SYNC_BATCH, n, false), (SYNC_BATCH * 2, n, false), (n, n, false)],
+            "un signal par lot, base libre à chaque fois"
+        );
+        let conn = get_conn(&state).unwrap();
+        let (files, sessions): (i64, i64) = conn
+            .query_row("SELECT (SELECT COUNT(*) FROM xml_index), (SELECT COUNT(*) FROM sessions)", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(files, n as i64);
+        assert_eq!(sessions as usize, report.sessions_created, "toutes les séances des lots sont en base");
+        assert!(sessions >= n as i64);
+        drop(conn);
+        // Second passage : rien à faire, aucun signal.
+        let again = sync_results_with(&state, &dir, "Me", &mut |_, _| panic!("aucun lot attendu")).unwrap();
+        assert_eq!((again.added, again.updated, again.removed), (0, 0, 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Un XML modifié depuis le dernier scan (il a peut-être acquis des tours)

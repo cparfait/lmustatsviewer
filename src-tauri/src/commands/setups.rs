@@ -580,8 +580,13 @@ struct ScannedSetup {
 }
 
 #[tauri::command]
-pub fn scan_setups(lmu_path: String, db: State<'_, DbState>) -> Result<Vec<SetupGroup>, AppError> {
-    scan_setups_in(&lmu_path, &db)
+pub async fn scan_setups(lmu_path: String, app: tauri::AppHandle) -> Result<Vec<SetupGroup>, AppError> {
+    // Hors du thread principal : le parcours de tous les `.svm` y figeait la fenêtre.
+    super::indexer::run_blocking(move || {
+        use tauri::Manager;
+        scan_setups_in(&lmu_path, &app.state::<DbState>())
+    })
+    .await
 }
 
 /// Corps de `scan_setups`, testable sans état Tauri.

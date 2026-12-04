@@ -612,6 +612,12 @@ pub fn state_from(conn: Connection) -> DbState {
     DbState { conn: Mutex::new(conn) }
 }
 
+/// La connexion est-elle verrouillée par quelqu'un ? (tests uniquement)
+#[cfg(test)]
+pub fn is_locked(db: &DbState) -> bool {
+    db.conn.try_lock().is_err()
+}
+
 pub fn get_conn(db: &DbState) -> Result<MutexGuard<'_, Connection>, AppError> {
     db.conn
         .lock()

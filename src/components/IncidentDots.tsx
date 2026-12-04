@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { nearestIndex } from "@/lib/trackMapGeom";
 import { INCIDENT_KINDS, type EventKind } from "@/lib/liveEvents";
@@ -17,8 +18,12 @@ export function IncidentDots({ track, pts, dists, project }: { track: string; pt
   const { t } = useTranslation();
   const show = useAppStore((s) => s.mapIncidents);
   const events = useEventsStore((s) => s.events);
+  // La liste ne change que quand un incident s'ajoute : pas de filtrage à chaque trame.
+  const list = useMemo(
+    () => events.filter((e) => e.track === track && INCIDENT_KINDS.includes(e.kind) && e.lapDist > 0).slice(-300),
+    [events, track],
+  );
   if (!show || !track || !dists.length) return null;
-  const list = events.filter((e) => e.track === track && INCIDENT_KINDS.includes(e.kind) && e.lapDist > 0).slice(-300);
   return (
     <g pointerEvents="none">
       {list.map((e, i) => {

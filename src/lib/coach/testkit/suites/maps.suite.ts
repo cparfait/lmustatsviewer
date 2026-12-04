@@ -5,7 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { section, ok, eq, approx } from "../assert";
-import { fitTransform, heatSegments, principalAngle, runIndices, splitRuns, tickNormal, trackTicks, type Pt } from "@/lib/trackMapGeom";
+import { fitTransform, heatSegments, nearestIndex, GAP_M, principalAngle, runIndices, splitRuns, tickNormal, trackTicks, type Pt } from "@/lib/trackMapGeom";
 import { LiveHeat, miniDuel, deltaColor } from "@/lib/liveHeat";
 import { detectTrackCorners, officialCornerLabels, cornerTableFor } from "@/lib/trackCorners";
 import { CORNER_TABLE } from "@/data/cornerNames";
@@ -118,6 +118,37 @@ export function run(): void {
       ok(Math.max(...ys) - Math.min(...ys) > w, `${name} portrait : plus haut que large`);
       ok(ps[0][1] >= (Math.max(...ys) + Math.min(...ys)) / 2, `${name} portrait : départ en bas`);
     }
+  }
+
+  section("trackMapGeom.nearestIndex : dichotomie = parcours linéaire");
+  {
+    // Référence : l'ancien parcours linéaire (premier indice au plus petit écart).
+    const linear = (ds: number[], x: number) => {
+      let best = -1;
+      let err = Infinity;
+      for (let i = 0; i < ds.length; i++) {
+        const e = Math.abs(ds[i] - x);
+        if (e < err) {
+          err = e;
+          best = i;
+        }
+      }
+      return err <= GAP_M ? best : -1;
+    };
+    const sorted = Array.from({ length: 300 }, (_, i) => 10 + i * 20);
+    const withHole = [...sorted.slice(0, 100), ...sorted.slice(140)]; // tracé incomplet
+    const dupes = [0, 20, 20, 20, 40, 60, 60, 80, 100, 120, 140];
+    const unsorted = [500, 20, 300, 40, 900, 60, 100, 700, 80, 120];
+    let same = true;
+    for (const ds of [sorted, withHole, dupes, unsorted]) {
+      for (let x = -80; x <= 6200; x += 7) if (nearestIndex(ds, x) !== linear(ds, x)) same = false;
+      for (const v of ds) for (const off of [-10, 0, 10]) if (nearestIndex(ds, v + off) !== linear(ds, v + off)) same = false;
+    }
+    ok(same, "mêmes indices sur tracé complet, troué, à doublons et non trié");
+    eq(nearestIndex(sorted, 30), 1, "point exact");
+    eq(nearestIndex(sorted, 20), 0, "à égale distance : le plus petit indice");
+    eq(nearestIndex(withHole, 2400), -1, "au milieu d'un trou : aucun point");
+    eq(nearestIndex([], 100), -1, "tracé vide");
   }
 
   section("trackMapGeom.heatSegments");

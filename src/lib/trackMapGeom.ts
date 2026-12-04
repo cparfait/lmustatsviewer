@@ -92,8 +92,46 @@ export function sectorOf(d: number, bounds: number[]): 0 | 1 | 2 {
   return bounds.length >= 2 ? 2 : bounds.length === 1 ? 1 : 0;
 }
 
-/** Indice du point le plus proche d'une distance-tour. */
+/** Les distances d'un tracé sont-elles croissantes ? Retenu par tableau (une passe). */
+const SORTED = new WeakMap<number[], boolean>();
+function isAscending(dists: number[]): boolean {
+  let known = SORTED.get(dists);
+  if (known === undefined) {
+    known = true;
+    for (let i = 1; i < dists.length; i++) {
+      if (dists[i] < dists[i - 1]) {
+        known = false;
+        break;
+      }
+    }
+    SORTED.set(dists, known);
+  }
+  return known;
+}
+
+/**
+ * Indice du point le plus proche d'une distance-tour (`-1` au-delà de `GAP_M`).
+ * Recherche par dichotomie quand les distances sont croissantes — le cas d'un tracé
+ * du jeu : la carte des incidents l'appelle jusqu'à 300 fois par trame, à 20 Hz.
+ */
 export function nearestIndex(dists: number[], d: number): number {
+  if (dists.length > 8 && isAscending(dists)) {
+    // Premier indice dont la distance est >= d ; le plus proche est lui ou son voisin.
+    let lo = 0;
+    let hi = dists.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dists[mid] < d) lo = mid + 1;
+      else hi = mid;
+    }
+    let near = lo;
+    if (lo === dists.length) near = lo - 1;
+    // À égalité d'écart, le plus petit indice (comme le parcours linéaire).
+    else if (lo > 0 && Math.abs(dists[lo - 1] - d) <= Math.abs(dists[lo] - d)) near = lo - 1;
+    // Valeurs répétées : remonter au premier indice de même distance.
+    while (near > 0 && dists[near - 1] === dists[near]) near--;
+    return Math.abs(dists[near] - d) <= GAP_M ? near : -1;
+  }
   let best = -1;
   let bestErr = Infinity;
   for (let i = 0; i < dists.length; i++) {

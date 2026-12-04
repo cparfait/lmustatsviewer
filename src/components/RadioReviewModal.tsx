@@ -5,10 +5,11 @@
  * signalée « plus rare » (malus appliqué par `radioFeedback.adjust`).
  */
 
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer } from "react";
 import { useTranslation } from "react-i18next";
 import { X, Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { penalized, radioLog, RATINGS, type Rating } from "@/lib/engineer/radioFeedback";
 
@@ -28,25 +29,15 @@ const TONE: Record<Rating, string> = {
 
 export function RadioReviewModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const overlayRef = useRef<HTMLDivElement>(null);
   const [, refresh] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => radioLog.subscribe(refresh), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const entries = radioLog.lastSession().slice().reverse();
   const stats = Object.entries(radioLog.stats).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => e.target === overlayRef.current && onClose()}
-    >
+    <Modal label={t("live.rrTitle")} onClose={onClose} className="p-4">
       <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
@@ -140,6 +131,6 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
           </section>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

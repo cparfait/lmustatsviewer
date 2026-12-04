@@ -12,11 +12,12 @@
  * passe mal.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X, RotateCcw, Mic, Square, Loader2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { isTauri } from "@/lib/api";
 import { startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
@@ -44,7 +45,6 @@ const toList = (text: string) =>
 export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   // Brouillons locaux : intention → texte (une phrase par ligne).
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -54,14 +54,6 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
     setDrafts(init);
   }, [lang]);
 
-  // Échap pour fermer.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const commit = (intent: Intent) => {
     void setCommandOverride(lang, intent, toList(drafts[intent] ?? ""));
@@ -163,13 +155,7 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === overlayRef.current) handleClose();
-      }}
-    >
+    <Modal label={t("config.spotterCmdTitle")} onClose={handleClose} className="p-4">
       <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* ── Header ── */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
@@ -309,6 +295,6 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
           })}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 22) — Audit 7.1, deuxième lot (8 modales sur 25)
+
+- ✅ **Migrées sur `ui/modal.tsx`** : `HelpModal` (son `createPortal` et ses `role` / `aria-*` posés à la main sont retirés), `RadioReviewModal`, `SpotterCommandsModal`, `VoiceMessagesModal`, `VoiceIntroModal`. Écouteurs `keydown` Échap maison retirés.
+- ⚠️ **Changement de comportement voulu** : dans `SpotterCommandsModal` et `VoiceMessagesModal`, Échap passait par `onClose` alors que la croix et le clic sur le voile passaient par `handleClose` (qui enregistre les brouillons non validés). Échap passe maintenant aussi par `handleClose` : un texte en cours de saisie est enregistré quelle que soit la façon de fermer. À dire au mainteneur s'il voulait qu'Échap annule.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Aucune de ces cinq modales n'a été vue**, ni dans l'app ni dans un navigateur : seule la coquille l'a été (suite 21).
+- ⏳ **Reste 17 modales** : `AiCoachHelpModal`, `AICoachPanel`, `CloudVoiceBench`, `CloudVoiceGuide`, `CommunitySettings`, `GuidedTour`, `IntroVideo`, `OverlayLookSettings`, `WhatsNewModal`, et celles de `Classement`, `ConfigV2`, `Live`, `Overlays`. `OverlayLookSettings` contient sans doute un `ColorPicker` (portail maison, voir le piège noté en suite 21).
+- 📋 **Prochaine étape** : essai du mainteneur au clavier (aide depuis l'en-tête, revue radio, commandes et messages vocaux, présentation des voix) ; puis `AiCoachHelpModal`, `CloudVoiceGuide`, `CloudVoiceBench`, `IntroVideo`, `CommunitySettings`.
+
 ### 2026-12-04 (suite 21) — Audit 7.1, premier lot (3 modales sur 25)
 
 - ✅ **Coquille commune `components/ui/modal.tsx`** (`<Modal label onClose className>`), posée sur Radix Dialog : `role="dialog"`, `aria-modal`, nom accessible (titre masqué), Tab / Maj+Tab confinés, Échap, clic sur le voile, focus rendu à l'élément actif à l'ouverture (mémorisé à la main comme dans `DialogHost` : sans `Dialog.Trigger`, Radix ne sait pas où le rendre). Le contenu Radix est le voile plein écran : la carte reste centrée par flex, la mise en page des modales ne change pas.

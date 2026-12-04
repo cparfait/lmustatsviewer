@@ -7,7 +7,7 @@
  * sont signalées et un avertissement s'affiche si l'une est supprimée.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   X,
@@ -30,6 +30,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { previewVoice } from "@/lib/voice";
@@ -69,7 +70,6 @@ const CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   // Brouillons locaux : suffixe → texte (initialisés depuis les overrides).
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -80,14 +80,6 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
     setDrafts(init);
   }, [lang]);
 
-  // Échap pour fermer.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const commit = (key: string) => {
     void setMessageOverride(lang, key, drafts[key] ?? "");
@@ -124,13 +116,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === overlayRef.current) handleClose();
-      }}
-    >
+    <Modal label={t("live.vmTitle")} onClose={handleClose} className="p-4">
       <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* ── Header ── */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
@@ -263,6 +249,6 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
           })}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

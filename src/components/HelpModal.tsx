@@ -14,9 +14,7 @@
  * l'en-tête (coupée en haut à gauche) au lieu de l'écran.
  */
 
-import { useEffect } from "react";
 import type { ComponentType } from "react";
-import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { DiscordIcon } from "@/components/DiscordIcon";
@@ -94,14 +93,6 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   const spotterKeyCoach = useAppStore((s) => s.spotterKeyCoach);
   const overlayToggleKey = useAppStore((s) => s.overlayToggleKey);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const shortcuts: { label: string; value: string; icon: Icon }[] = [
     { label: t("help.shortcutStatus"), value: spotterKeyStatus, icon: Radio },
     { label: t("help.shortcutMute"), value: spotterKeyMute, icon: Radio },
@@ -133,22 +124,13 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
     { title: t("help.reqCommunity"), desc: t("help.reqCommunityDesc"), icon: Trophy, to: "/config?cat=community" },
   ];
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="help-modal-title"
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal label={t("help.title")} onClose={onClose} className="bg-black/70 p-4">
+      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl">
         {/* En-tête : titre + actions principales */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3 border-b border-border/60 px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h2 id="help-modal-title" className="text-xl font-bold leading-tight tracking-tight">
+            <h2 className="text-xl font-bold leading-tight tracking-tight">
               {t("help.title")}
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">{t("help.subtitle")}</p>
@@ -276,7 +258,6 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           </section>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

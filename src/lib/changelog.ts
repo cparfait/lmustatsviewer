@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Keyboard: the help, radio review, voice commands, voice messages and voice intro windows now keep Tab inside them and give the focus back when closed.",
+            fr: "Clavier : les fenêtres d'aide, de revue radio, des commandes vocales, des messages vocaux et de présentation des voix gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.",
+            es: "Teclado: las ventanas de ayuda, revisión de radio, comandos de voz, mensajes de voz y presentación de las voces ahora mantienen Tab en su interior y devuelven el foco al cerrarse.",
+            de: "Tastatur: Die Fenster für Hilfe, Funkrückblick, Sprachbefehle, Sprachnachrichten und Stimmen-Einführung halten Tab jetzt im Fenster und geben den Fokus beim Schließen zurück.",
+            it: "Tastiera: le finestre di aiuto, revisione radio, comandi vocali, messaggi vocali e presentazione delle voci ora tengono Tab al loro interno e restituiscono il focus alla chiusura.",
+          },
+          {
             en: "Keyboard: the new setup, setup detail and lap chart windows now keep Tab inside them, close with Escape and give the focus back where it was.",
             fr: "Clavier : les fenêtres de nouveau setup, de détail d'un setup et du graphe de tours gardent maintenant Tab à l'intérieur, se ferment avec Échap et rendent le focus là où il était.",
             es: "Teclado: las ventanas de nuevo setup, detalle de un setup y gráfico de vueltas ahora mantienen Tab en su interior, se cierran con Escape y devuelven el foco a donde estaba.",

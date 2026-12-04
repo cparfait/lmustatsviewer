@@ -882,6 +882,18 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 19) — Audit 5.7 (en partie) + modèle Google par défaut du coach IA
+
+- ✅ **Retour d'essai — coach IA, Google** : à la saisie de la clé, le modèle amorcé était `gemma-4-26b-a4b-it`. Cause : l'amorçage prend le premier modèle de la liste, et l'API Google liste pêle-mêle Gemini, variantes spécialisées (image, voix, temps réel) et Gemma hébergés. `google.ts` trie désormais la liste (`modelRank` : Gemini Flash stable, Flash-Lite, autres Gemini stables, préversions, variantes spécialisées, le reste ; version décroissante à rang égal). Test dans `freeai.suite.ts`. Un modèle déjà enregistré n'est pas remplacé : à rechoisir à la main dans Config.
+- ✅ **5.7, en partie** (page Classements modifiée avec l'accord du mainteneur) : composant `components/LoadError.tsx` (message + « Réessayer », clé `errorBoundary.loadFailed` en 5 langues).
+  - Classements, détail d'un combo : un échec de lecture du classement n'affiche plus un tableau vide ni « pas encore fait », mais l'erreur avec « Réessayer ».
+  - Classements, « Ma position » : un échec de lecture des combos locaux n'est plus pris pour « aucun combo » ; sans donnée en cache, l'erreur remplace l'attente (avant : sablier sans fin). Avec une donnée en cache, elle reste affichée.
+  - Sessions : un échec de lecture de la liste est signalé sous le tableau avec « Réessayer ».
+  - `logError` (journal local, donc rapport de bug) à la place des `.catch(() => {})` : Classements (détail, comparaison, statut, positions), Sessions (aperçu, liste), Profil (trois blocs).
+- ⏳ **5.7, non fait** : pas de wrapper `safeInvoke` général ni d'état `{loading | error | empty | data}` sur les autres listes (Records, Dashboard, Setups, Profil sans message visible). Les replis `.catch(() => null)` voulus de Classements (colonne vide, hors ligne) sont conservés.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9160 OK. Rien n'a été vu dans l'app (ni essai réseau coupé).
+- 📋 **Prochaine étape** : essai du mainteneur (Classements réseau coupé puis « Réessayer » ; modèle Google proposé sur une clé neuve) ; puis 1.2, 1.6, 7.1 à 7.4 ; 5.6 et le volet `ConfigV2` de 5.10 quand l'autre session aura commité.
+
 ### 2026-12-04 (suite 18) — Audit lot 5 : 5.9, 5.2, 5.1 (partiel), 5.10 (partiel), 5.4 (partiel), 5.3 (partiel)
 
 - ✅ **5.9** `stores/theme.ts` : état unique au niveau du module + `useSyncExternalStore` (avant : un `useState` par appelant, cinq copies). Le thème enregistré est posé sur la page au premier abonné.

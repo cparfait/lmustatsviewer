@@ -3382,6 +3382,7 @@ export default {
     videoClose: "Video schließen",
   },
   errorBoundary: {
+    loadFailed: "Laden nicht möglich.",
     title: "Ein Fehler ist aufgetreten",
     desc: "Ein unerwartetes Problem hat diese Seite unterbrochen. Du kannst es erneut versuchen oder zum Dashboard zurückkehren.",
     retry: "Erneut versuchen",

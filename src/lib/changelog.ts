@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Leaderboards and Sessions: a failed load now shows a message with a Retry button instead of an empty table.",
+            fr: "Classements et Sessions : un chargement raté affiche maintenant un message avec un bouton Réessayer, au lieu d'un tableau vide.",
+            es: "Clasificaciones y Sesiones: una carga fallida muestra ahora un mensaje con un botón Reintentar en lugar de una tabla vacía.",
+            de: "Bestenlisten und Sitzungen: Ein fehlgeschlagenes Laden zeigt jetzt eine Meldung mit der Schaltfläche „Erneut versuchen“ statt einer leeren Tabelle.",
+            it: "Classifiche e Sessioni: un caricamento non riuscito mostra ora un messaggio con il pulsante Riprova invece di una tabella vuota.",
+          },
+          {
             en: "AI Coach: with Google, the model proposed by default is now a Gemini Flash, no longer a Gemma model.",
             fr: "Coach IA : avec Google, le modèle proposé par défaut est maintenant un Gemini Flash, et plus un modèle Gemma.",
             es: "Coach IA: con Google, el modelo propuesto por defecto es ahora un Gemini Flash, ya no un modelo Gemma.",

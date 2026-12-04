@@ -39,6 +39,8 @@ import { References } from "@/routes/References";
 import { CarIndexTab, INSIGHTS_KEY, PatchTab, RivalTab } from "@/routes/ClassementInsights";
 import { AvatarFetch } from "@/components/CommunitySettings";
 import { driverDotColor, mainClassOf } from "@/lib/driverHue";
+import { LoadError } from "@/components/LoadError";
+import { logError } from "@/lib/log";
 
 const RANKED_MIN = 20;
 /** Bloc « performance » teinté + séparateurs, comme les tableaux du tableau de bord. */
@@ -938,7 +940,10 @@ function RemoteCompare({
         for (const r of near?.rows ?? []) got.set(r.driver.tag, r);
       }
       if (alive) setRows([...got.values()].sort((a, b) => a.rank - b.rank));
-    })().catch(() => alive && setRows([]));
+    })().catch((e) => {
+      logError("classement.compare", e);
+      if (alive) setRows([]);
+    });
     return () => {
       alive = false;
     };
@@ -991,6 +996,14 @@ function ComboDetail({
   const playerName = useAppStore((s) => s.playerName);
   const [detail, setDetail] = useState<CommunityDetail | null>(null);
   const [lb, setLb] = useState<(LbRow | null)[] | null>(null);
+  /** Lecture du classement échouée : message et « Réessayer », pas un tableau vide. */
+  const [lbError, setLbError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retryLb = () => {
+    setLbError(false);
+    setLb(null);
+    setAttempt((n) => n + 1);
+  };
   /** Classement toutes classes : classe choisie d'un clic sur son badge (null = toutes). */
   const [cls, setCls] = useState<string | null>(null);
   /** Pilote cliqué : fenêtre de comparaison ouverte. */
@@ -1002,7 +1015,7 @@ function ComboDetail({
 
   const qKey = JSON.stringify(q);
   useEffect(() => {
-    community.get<CommunityDetail>("combos/detail", q).then(setDetail).catch(() => {});
+    community.get<CommunityDetail>("combos/detail", q).then(setDetail).catch((e) => logError("classement.detail", e));
     const rank = myRank ?? 1;
     (async () => {
       // Tous les pilotes, page par page (100 par requête, limite du serveur) ; au-delà de
@@ -1019,11 +1032,16 @@ function ComboDetail({
         if (nearRows.length && nearRows[0].rank > 1001) rows.push(null);
         rows.push(...nearRows);
       }
+      setLbError(false);
       setLb(rows);
-    })().catch(() => setLb([]));
+    })().catch((e) => {
+      logError("classement.leaderboard", e);
+      setLbError(true);
+      setLb([]);
+    });
     // `qKey` : même combo = pas de nouvelle requête (l'objet `q` est recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qKey, myRank]);
+  }, [qKey, myRank, attempt]);
 
   const isMe = (r: LbRow) => (myTag ? r.driver.tag === myTag : !!playerName && r.driver.name === playerName);
   const all = useMemo(() => (lb ?? []).filter((r): r is LbRow => !!r), [lb]);
@@ -1112,6 +1130,8 @@ function ComboDetail({
           {meCells ??
             (lb === null ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            ) : lbError ? (
+              <LoadError onRetry={retryLb} />
             ) : (
               <span className="text-sm font-semibold text-muted-foreground">{t("leaderboard.notDone")}</span>
             ))}
@@ -1186,6 +1206,13 @@ function ComboDetail({
               <tr>
                 <td colSpan={cols} className="px-2 py-3 text-center text-muted-foreground">
                   <Loader2 className="inline h-3.5 w-3.5 animate-spin" />
+                </td>
+              </tr>
+            )}
+            {lbError && (
+              <tr>
+                <td colSpan={cols} className="px-2 py-3 text-center">
+                  <LoadError onRetry={retryLb} />
                 </td>
               </tr>
             )}
@@ -1440,7 +1467,11 @@ async function fetchMyPositions({
       version: selectedVersion,
       version_exact: versionExact,
     })
-    .catch(() => [] as MyCombo[]);
+    .catch((e) => {
+      // Lecture de la base locale échouée : on le dit, au lieu d'un « aucun combo ».
+      logError("classement.myCombos", e);
+      throw e;
+    });
   // Filtres serveur équivalents. Version : « = v » → sa version mineure ; « ≥ v » → toutes
   // les versions du serveur à partir de celle-là ; aucune → la plus récente de chaque combo.
   const extra: Record<string, string> = {};
@@ -1555,6 +1586,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
   const [status, setStatus] = useState<CommunityStatus | null>(null);
   const [stats, setStats] = useState<CommunityStats | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
+  /** Lecture échouée sans rien à afficher : message et « Réessayer ». */
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   /** Circuit dont le classement toutes classes est ouvert (clic sur son nom). */
@@ -1605,7 +1639,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
   useEffect(() => {
     if (!isTauri()) return;
     let cancelled = false;
-    community.status().then((s) => !cancelled && setStatus(s)).catch(() => {});
+    community.status().then((s) => !cancelled && setStatus(s)).catch((e) => logError("classement.status", e));
     const q: MyPositionsQuery = {
       dataVersion,
       session: fSession,
@@ -1615,6 +1649,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     };
     const apply = (d: MyPositionsData) => {
       if (cancelled) return;
+      setLoadError(false);
       setOffline(d.offline);
       if (d.stats) setStats(d.stats);
       setRows(d.rows);
@@ -1625,12 +1660,18 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     if (cached) apply(cached);
     else setOffline(false);
     if (!cached || Date.now() - cached.at > POSITIONS_FRESH_MS) {
-      loadMyPositions(q).then(apply).catch(() => {});
+      loadMyPositions(q)
+        .then(apply)
+        .catch((e) => {
+          logError("classement.positions", e);
+          // Donnée déjà affichée (cache) : on la garde ; sinon l'erreur remplace l'attente.
+          if (!cancelled && !cached) setLoadError(true);
+        });
     }
     return () => {
       cancelled = true;
     };
-  }, [dataVersion, fSession, fMode, selectedVersion, versionExact]);
+  }, [dataVersion, fSession, fMode, selectedVersion, versionExact, attempt]);
 
   const options = useMemo(() => {
     const all = rows ?? [];
@@ -1778,7 +1819,15 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
         {t("leaderboard.banner")}
       </div>
 
-      {rows === null && (
+      {rows === null && loadError && (
+        <LoadError
+          onRetry={() => {
+            setLoadError(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
+      {rows === null && !loadError && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("leaderboard.loading")}

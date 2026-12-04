@@ -3381,6 +3381,7 @@ export default {
     videoClose: "Cerrar el vídeo",
   },
   errorBoundary: {
+    loadFailed: "No se pudo cargar.",
     title: "Se ha producido un error",
     desc: "Un problema inesperado interrumpió esta página. Puedes reintentar o volver al panel.",
     retry: "Reintentar",

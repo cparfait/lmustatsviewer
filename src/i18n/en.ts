@@ -3377,6 +3377,7 @@ export default {
     videoClose: "Close video",
   },
   errorBoundary: {
+    loadFailed: "Could not load.",
     title: "Something went wrong",
     desc: "An unexpected problem interrupted this page. You can retry or go back to the dashboard.",
     retry: "Retry",

@@ -49,6 +49,8 @@ import { Tip } from "@/components/ui/tooltip";
 import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
 import { useAppStore } from "@/stores/app";
 import { queries } from "@/lib/api";
+import { logError } from "@/lib/log";
+import { LoadError } from "@/components/LoadError";
 import type {
   SessionListRow,
   SessionsPage,
@@ -221,6 +223,8 @@ export function Sessions() {
   const [data, setData] = useState<SessionsPage | null>(null);
   const [overview, setOverview] = useState<SessionsOverview | null>(null);
   const [loading, setLoading] = useState(false);
+  /** Dernière lecture de la liste échouée : message et « Réessayer ». */
+  const [loadError, setLoadError] = useState(false);
 
   // Modale graphe de tours
   const [lapChartSessionId, setLapChartSessionId] = useState<number | null>(null);
@@ -251,7 +255,7 @@ export function Sessions() {
   useDropStaleChoice(setting, setSetting, filterOptions?.settings, "");
 
   useEffect(() => {
-    queries.getSessionsOverview().then(setOverview).catch(() => {});
+    queries.getSessionsOverview().then(setOverview).catch((e) => logError("sessions.overview", e));
   }, [dataVersion]);
 
   const load = useCallback(async () => {
@@ -274,10 +278,12 @@ export function Sessions() {
         perPage
       );
       setData(result);
+      setLoadError(false);
     } catch (e) {
-      // Échec backend (base verrouillée, filtre invalide…) : on trace au lieu de
-      // laisser une promesse rejetée non gérée. La liste garde son état précédent.
-      console.error("[Sessions] chargement de la liste échoué", e);
+      // Échec backend (base verrouillée, filtre invalide…) : tracé dans le journal
+      // (rapport de bug) et signalé sous la liste, qui garde son état précédent.
+      logError("sessions.list", e);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -870,7 +876,14 @@ export function Sessions() {
                   );
                 })}
 
-                {rows.length === 0 && !loading && (
+                {loadError && !loading && (
+                  <TableRow>
+                    <TableCell colSpan={showOhneSpeed ? 17 : 16} className="py-6 text-center">
+                      <LoadError onRetry={() => void load()} />
+                    </TableCell>
+                  </TableRow>
+                )}
+                {rows.length === 0 && !loading && !loadError && (
                   <TableRow>
                     <TableCell
                       colSpan={showOhneSpeed ? 17 : 16}

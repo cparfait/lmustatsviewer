@@ -34,6 +34,7 @@ import { TrackFlag } from "@/components/TrackFlag";
 import { ProfileActivity } from "@/components/ProfileActivity";
 import { ProfileCareer } from "@/components/ProfileCareer";
 import { WeeklyGoalsCard } from "@/components/WeeklyGoalsCard";
+import { logError } from "@/lib/log";
 import type {
   RaceActivityRow,
   RecordOverviewRow,
@@ -94,9 +95,9 @@ export function Profile() {
   const [raceActivity, setRaceActivity] = useState<RaceActivityRow[]>([]);
 
   useEffect(() => {
-    queries.getSessionsOverview().then(setSessionsOverview).catch(() => {});
-    records.getOverview().then(setRecordOverview).catch(() => {});
-    queries.getRaceActivity().then(setRaceActivity).catch(() => {});
+    queries.getSessionsOverview().then(setSessionsOverview).catch((e) => logError("profile.sessionsOverview", e));
+    records.getOverview().then(setRecordOverview).catch((e) => logError("profile.recordOverview", e));
+    queries.getRaceActivity().then(setRaceActivity).catch((e) => logError("profile.raceActivity", e));
   }, []);
 
   const stats = useMemo<ProfileStats>(() => {

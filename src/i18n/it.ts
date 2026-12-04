@@ -3377,6 +3377,7 @@ export default {
     videoClose: "Chiudi il video",
   },
   errorBoundary: {
+    loadFailed: "Caricamento non riuscito.",
     title: "Qualcosa è andato storto",
     desc: "Un problema imprevisto ha interrotto questa pagina. Puoi riprovare o tornare alla dashboard.",
     retry: "Riprova",

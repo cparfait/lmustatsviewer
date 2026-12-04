@@ -255,4 +255,9 @@ describe("steam return page language", () => {
     assert.match(html, /<html lang="it"/);
     assert.match(html, /Account Steam collegato/);
   });
+
+  test("the button opens the leaderboards, not the home page", () => {
+    const html = steamReturnPage("ok", "register", "fr");
+    assert.match(html, /<a class="btn btn-primary" href="\/classements\.html">Voir les classements<\/a>/);
+  });
 });

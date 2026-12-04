@@ -847,6 +847,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-04 — Coach IA : fenêtre d'analyse élargie, rubriques en cartes colorées
+
+**Demande** (Cris) : élargir la fenêtre d'analyse et la mettre en page plus lisiblement, avec quelques couleurs.
+
+- ✅ `AICoachPanel.tsx` : modale `max-w-3xl` → `max-w-6xl`, hauteur fixe `92vh` (plus de saut de taille pendant l'écriture).
+- ✅ `CoachMarkdown` réécrit (toujours sans dépendance) : la réponse est découpée en rubriques (`## Titre`, ligne entièrement en gras, ou `1. **Titre**`) rendues en cartes sur deux colonnes (`@3xl`), pastille numérotée + icône. Teinte déduite du titre par mots-clés 5 langues (`TONE_RULES`) : forces = vert, axes de progrès = ambre, secteurs = bleu, stratégie = violet, recommandations = orange ; titre non reconnu = neutre. Réponse sans titre (analyse rapide, question de suivi) = texte simple.
+- ✅ Écarts signés en secondes (`+0.357s`, `-0.082s`) colorés : rouge = perdu, vert = gagné, `0.000s` neutre (`DELTA_RE`, sans lookbehind). Objectifs mesurables en grille de 3.
+- ✅ Vérifié sur une page d'aperçu temporaire (texte de la capture, thèmes clair et sombre, les trois formes de titre) ; `tsc` et ESLint propres. Non rejoué dans l'app Tauri avec une vraie réponse en streaming.
+- 📋 **Prochaine étape** : lancer une analyse complète dans l'app et contrôler le rendu pendant l'écriture (la dernière rubrique passe en pleine largeur à la fin) ; ajuster `TONE_RULES` si un modèle titre ses rubriques autrement.
+
 ### 2026-12-04 — Audit complet de l'application (rapport `AUDIT-2026-12-04.md`)
 
 **Demande** (Cris) : « fais un audit complet de mon application, analyse tout ». Audit en lecture seule sur `52e3641` (v1.0.10), quatre axes (backend Rust, frontend, logique métier et tests, sécurité/livraison), constats P1 revérifiés dans le code.
@@ -887,6 +897,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ **6.8** `community/docker-compose.yml` : le dump quotidien est écrit en `pending.part`, vérifié (non vide, `pg_restore -l`), puis renommé ; dumps de 0 octet retirés ; anciens effacés seulement après un dump réussi. Syntaxe validée par `docker compose config`, **non exécuté**. Restent au mainteneur : chiffrement (`BACKUP_AGE_RECIPIENT` de `scripts/backup.sh`), sortie des dumps du poste, les six fichiers vides de `community/backups/`.
 - ✅ **5.8** (page Classements, verrouillée — accord du mainteneur pour la seule partie invisible) : dans `ComboDetail`, les places recalculées par classe passent par `useMemo` (liste triée + `Map` temps → place, au lieu d'un `filter` par ligne à chaque rendu). Places identiques, ex-æquo compris (comparé à l'ancien calcul sur 800 lignes). **Non fait, sur décision** : pagination au-delà de 200 lignes, `React.memo` sur la ligne.
 - **1.1** : laissé, sur décision.
+- ✅ Page de retour Steam (`steamReturnPage`, `community/api/src/steam.ts`) : le bouton « Voir les classements » pointait sur `/` — la vitrine depuis que le site est unique — au lieu de `/classements.html`. Corrigé, test ajouté (78 tests API OK). Côté serveur : effectif au prochain déploiement, pas de ligne au changelog de l'app.
 - ✅ `cargo test --lib` 260 OK, 9078 tests JS OK, `tsc -b` OK, eslint 0 erreur. **Non vérifié dans l'app lancée.**
 - 📋 **Prochaine étape** : essai réel (purge sur une copie des XML, détail d'une séance avec tour coupé, Records vs Dashboard) ; réponse sur 5.8 ; déploiement du service communautaire.
 

@@ -334,7 +334,7 @@ export function steamReturnPage(outcome: SteamOutcome, mode: SteamMode | null, l
       <span class="steam-ico ${ok ? "is-ok" : "is-err"}">${ok ? ICON_OK : ICON_ERR}</span>
       <h1>${title}</h1>
       <p class="muted">${body}</p>
-      <a class="btn btn-primary" href="/">${L.cta}</a>
+      <a class="btn btn-primary" href="/classements.html">${L.cta}</a>
     </div>
   </section>
 </main>

@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Leaderboards: \"Profile on the site\" now opens the driver's page with your times next to theirs, even if your browser did not know you yet.",
+            fr: "Classements : « Profil sur le site » ouvre désormais la fiche du pilote avec vos temps à côté des siens, même si votre navigateur ne vous connaissait pas encore.",
+            es: "Clasificaciones: «Perfil en el sitio» abre ahora la ficha del piloto con tus tiempos junto a los suyos, aunque tu navegador aún no te conociera.",
+            de: "Ranglisten: „Profil auf der Website“ öffnet die Fahrerseite jetzt mit deinen Zeiten neben seinen, auch wenn dein Browser dich noch nicht kannte.",
+            it: "Classifiche: «Profilo sul sito» apre ora la scheda del pilota con i tuoi tempi accanto ai suoi, anche se il browser non ti conosceva ancora.",
+          },
+          {
             en: "Leaderboards: the \"Profile on the site\" link of a driver's window now opens when the window comes from the main list.",
             fr: "Classements : le lien « Profil sur le site » de la fenêtre d'un pilote s'ouvre désormais aussi quand elle vient de la liste générale.",
             es: "Clasificaciones: el enlace «Perfil en el sitio» de la ventana de un piloto ahora se abre también cuando viene de la lista general.",

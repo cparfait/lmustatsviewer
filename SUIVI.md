@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 1) — Classements : « Profil sur le site » transmet le repère
+
+- Demande du mainteneur (accord donné, page verrouillée) : pouvoir comparer aussi sur le site. Constat : la fiche pilote du site compare déjà (colonnes Vous / Écart / Comparer) dès que le navigateur connaît le repère « c'est moi » ; le lien de l'app ne le transmettait pas.
+- ✅ `Classement.tsx` (`DriverCombos`) : le lien ajoute `me=<repère>` quand il est connu, comme le lien « Classements ». Le site (`getMe`, `site.js`) le mémorise puis le retire de l'adresse. Aucun fichier du site modifié.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non vu dans l'app ni sur le site** : à confirmer par le mainteneur.
+- 📋 **Prochaine étape** : confirmer dans l'app que la fiche s'ouvre avec la comparaison ; reprendre le reste de l'audit (7.1 restant, 7.2, 5.6).
+
 ### 2026-12-05 — Classements : lien « Profil sur le site » inerte depuis la liste générale
 
 - Retour d'essai du mainteneur : le lien ne s'ouvre pas en dev.

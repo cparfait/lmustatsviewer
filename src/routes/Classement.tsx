@@ -764,7 +764,9 @@ function DriverCombos({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <a
-              href={`${SITE}/pilote.html?${new URLSearchParams({ tag: driver.tag })}`}
+              // Votre repère suit (comme pour le lien « Classements ») : le site le retient et
+              // affiche vos temps à côté des siens, même si ce navigateur ne vous connaissait pas.
+              href={`${SITE}/pilote.html?${new URLSearchParams({ tag: driver.tag, ...(meTag ? { me: meTag } : {}) })}`}
               target="_blank"
               rel="noreferrer"
               // Ouverture explicite : depuis la liste générale, les clics de la fenêtre sont

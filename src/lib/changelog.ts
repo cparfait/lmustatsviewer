@@ -153,6 +153,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Dettaglio sessione: penalità e incidenti sono ordinati in colonne (pilota, penalità, motivo, cosa è stato toccato) invece del testo grezzo del gioco. I nomi dei piloti sono allineati qualunque sia il numero dell'auto.",
           },
           {
+            en: "AI API keys: they are now kept in the Windows credential vault instead of the app's database. Nothing to redo, existing keys are moved automatically.",
+            fr: "Clés API de l'IA : elles sont maintenant rangées dans le coffre de Windows et non plus dans la base de l'app. Rien à refaire, les clés existantes sont déplacées toutes seules.",
+            es: "Claves API de la IA: ahora se guardan en el almacén de credenciales de Windows y no en la base de la app. No hay que rehacer nada, las claves existentes se mueven solas.",
+            de: "KI-API-Schlüssel: Sie liegen jetzt im Windows-Anmeldeinformationsspeicher statt in der Datenbank der App. Nichts zu tun, vorhandene Schlüssel werden automatisch verschoben.",
+            it: "Chiavi API dell'IA: ora sono conservate nell'archivio credenziali di Windows e non più nel database dell'app. Niente da rifare, le chiavi esistenti vengono spostate da sole.",
+          },
+          {
+            en: "Remote panel: the device count shows the tablets actually in use. A tablet left unused for 12 hours asks for the code again.",
+            fr: "Régie : le nombre d'appareils compte les tablettes réellement en service. Une tablette inutilisée depuis 12 heures redemande le code.",
+            es: "Regie: el número de dispositivos cuenta las tabletas realmente en uso. Una tableta sin usar durante 12 horas vuelve a pedir el código.",
+            de: "Regie: Die Gerätezahl zählt die tatsächlich genutzten Tablets. Ein Tablet, das 12 Stunden ungenutzt war, fragt den Code erneut ab.",
+            it: "Regia: il numero di dispositivi conta i tablet realmente in uso. Un tablet inutilizzato da 12 ore richiede di nuovo il codice.",
+          },
+          {
             en: "Empty session purge: removed files are kept for 30 days instead of being deleted at once. A purge that would remove more than half of your history is refused.",
             fr: "Purge des séances vides : les fichiers retirés sont gardés 30 jours au lieu d'être effacés tout de suite. Une purge qui retirerait plus de la moitié de l'historique est refusée.",
             es: "Purga de sesiones vacías: los archivos retirados se conservan 30 días en lugar de borrarse al momento. Se rechaza una purga que retiraría más de la mitad del historial.",

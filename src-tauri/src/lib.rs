@@ -182,6 +182,7 @@ pub fn run() {
             commands::queries::get_career_races,
             commands::queries::get_class_results,
             commands::queries::save_image_file,
+            commands::save_paths::pick_save_path,
             // Détail d'une session + graphe de tours
             commands::session_detail::get_session_detail,
             commands::session_detail::get_lap_chart_data,

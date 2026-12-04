@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/SourceBadge";
 import { CarImage } from "@/components/CarImage";
 import {
+  queries,
   setups as setupsApi,
   type SetupEntry,
   type SetupSessionMatch,
@@ -338,11 +339,7 @@ export function SetupDetail() {
       // Destination choisie par l'utilisateur : sans cela le nom du setup était
       // pris pour un chemin et le fichier finissait dans le dossier courant du
       // processus (invisible pour l'utilisateur, voire refusé en écriture).
-      const { save } = await import("@tauri-apps/plugin-dialog");
-      const dest = await save({
-        defaultPath: entry.name,
-        filters: [{ name: "Setup LMU", extensions: ["svm"] }],
-      });
+      const dest = await queries.pickSavePath(entry.name, "Setup LMU", ["svm"]);
       if (!dest) return; // export annulé
       await setupsApi.export(entry.id, dest);
       toastSuccess(t("setupDetail.exported"));

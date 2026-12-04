@@ -572,11 +572,24 @@ pub async fn launch_lmu(lmu_path: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Le bouton « Tester » ne lance que ce que l'utilisateur a mis dans sa liste d'outils,
+/// ou un outil reconnu sur le poste : jamais un exécutable quelconque passé par la fenêtre.
+fn launch_allowed(path: &str, configured: &[String], known: &[String]) -> bool {
+    let key = |p: &str| p.trim().replace('/', "\\").to_lowercase();
+    let wanted = key(path);
+    !wanted.is_empty() && configured.iter().chain(known).any(|p| key(p) == wanted)
+}
+
 /// Bouton « Tester » : lance l'outil tout de suite. `false` = déjà ouvert
 /// (rien n'est relancé). L'outil n'est pas rattaché au cycle de LMU.
 #[tauri::command(async)]
 pub async fn tools_launch_now(path: String) -> Result<bool, String> {
+    let configured: Vec<String> = state().config.tools.iter().map(|t| t.path.clone()).collect();
     tauri::async_runtime::spawn_blocking(move || {
+        let known: Vec<String> = detect_known().into_iter().map(|k| k.path).collect();
+        if !launch_allowed(&path, &configured, &known) {
+            return Err("not_allowed".to_string());
+        }
         let names = process_names().unwrap_or_default();
         if is_process_running(&names, &exe_name(&path)) {
             return Ok(false);
@@ -1109,6 +1122,16 @@ mod tests {
         let me = exe_name(&me.to_string_lossy());
         let names = process_names().expect("instantané ToolHelp32");
         assert!(is_process_running(&names, &me), "{me} absent de l'instantané");
+    }
+
+    #[test]
+    fn test_button_only_launches_listed_or_known_tools() {
+        let configured = vec![r"C:\Tools\SimHub\SimHubWPF.exe".to_string()];
+        let known = vec![r"C:\Program Files\OpenKneeboard\bin\OpenKneeboardApp.exe".to_string()];
+        assert!(launch_allowed(r"c:/tools/simhub/simhubwpf.exe", &configured, &known));
+        assert!(launch_allowed(r"C:\Program Files\OpenKneeboard\bin\OpenKneeboardApp.exe", &configured, &known));
+        assert!(!launch_allowed(r"C:\Windows\System32\calc.exe", &configured, &known));
+        assert!(!launch_allowed("", &configured, &known));
     }
 
     #[test]

@@ -1071,8 +1071,9 @@ pub fn get_class_results(
     Ok(out)
 }
 
-/// Enregistre une image choisie par l'utilisateur (carte récap PNG). Le chemin
-/// vient de la boîte « Enregistrer sous » ; seules les extensions d'image passent.
+/// Enregistre une image choisie par l'utilisateur (carte récap PNG). Le chemin doit
+/// sortir de la boîte « Enregistrer sous » (`pick_save_path`) ; seules les extensions
+/// d'image passent.
 #[tauri::command]
 pub fn save_image_file(path: String, bytes: Vec<u8>) -> Result<(), AppError> {
     let lower = path.to_lowercase();
@@ -1082,6 +1083,7 @@ pub fn save_image_file(path: String, bytes: Vec<u8>) -> Result<(), AppError> {
     if bytes.len() > 20 * 1024 * 1024 {
         return Err(AppError::Unsupported("Image trop lourde.".to_string()));
     }
+    let path = super::save_paths::take(&path)?;
     std::fs::write(&path, bytes)?;
     Ok(())
 }
@@ -1097,6 +1099,7 @@ pub fn save_text_file(path: String, content: String) -> Result<(), AppError> {
     if content.len() > 200 * 1024 * 1024 {
         return Err(AppError::Unsupported("Fichier trop lourd.".to_string()));
     }
+    let path = super::save_paths::take(&path)?;
     std::fs::write(&path, content)?;
     Ok(())
 }

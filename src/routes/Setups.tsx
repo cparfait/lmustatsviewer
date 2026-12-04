@@ -34,6 +34,7 @@ import {
 import { SourceBadge } from "@/components/SourceBadge";
 import {
   community,
+  queries,
   setups as setupsApi,
   type SetupGroup,
   type SetupStats,
@@ -739,11 +740,7 @@ function QuickView({
                   // (souvent `C:\Program Files\...`), donc introuvable pour
                   // l'utilisateur — ou refusé faute de droits. On demande
                   // maintenant la destination via la boîte de dialogue système.
-                  const { save } = await import("@tauri-apps/plugin-dialog");
-                  const dest = await save({
-                    defaultPath: summary.setup.name,
-                    filters: [{ name: "Setup LMU", extensions: ["svm"] }],
-                  });
+                  const dest = await queries.pickSavePath(summary.setup.name, "Setup LMU", ["svm"]);
                   if (!dest) return; // export annulé par l'utilisateur
                   await setupsApi.export(setupId, dest);
                   toastSuccess(t("setups.exported"));

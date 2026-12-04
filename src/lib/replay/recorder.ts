@@ -53,9 +53,8 @@ export function stopRecording(): void {
 /** Enregistre la capture au chemin choisi ; renvoie false si annulé. */
 export async function saveRecording(): Promise<boolean> {
   if (!buffer.length) return false;
-  const { save } = await import("@tauri-apps/plugin-dialog");
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  const dest = await save({ defaultPath: `seance-${stamp}.jsonl`, filters: [{ name: "JSON Lines", extensions: ["jsonl"] }] });
+  const dest = await queries.pickSavePath(`seance-${stamp}.jsonl`, "JSON Lines", ["jsonl"]);
   if (!dest) return false;
   await queries.saveText(dest, toJsonl(buffer));
   return true;

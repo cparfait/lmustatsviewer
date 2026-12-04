@@ -1172,7 +1172,11 @@ pub fn export_setup(id: i64, dest_path: String, db: State<'_, DbState>) -> Resul
     // boîte de dialogue système. Un chemin relatif était écrit dans le dossier
     // courant du processus (souvent `C:\Program Files\...`) : l'export semblait
     // réussir mais le fichier restait introuvable, ou échouait faute de droits.
-    let dest = PathBuf::from(&dest_path);
+    if !dest_path.to_lowercase().ends_with(".svm") {
+        return Err(AppError::Unsupported("Extension attendue : .svm.".to_string()));
+    }
+    // Et il doit sortir de la boîte « Enregistrer sous » (`pick_save_path`).
+    let dest = super::save_paths::take(&dest_path)?;
     if !dest.is_absolute() {
         return Err(AppError::Unsupported(
             "Chemin d'export invalide : choisis un dossier de destination.".to_string(),

@@ -1680,6 +1680,12 @@ export const queries = {
   /** Résultats de tous les pilotes d'une classe sur une liste de courses (championnats). */
   getClassResults: (sessionIds: number[], carClass: string) =>
     invoke<ClassResult[]>("get_class_results", { sessionIds, carClass }),
+  /**
+   * Ouvre la boîte « Enregistrer sous » côté Rust et renvoie le chemin choisi (`null` si
+   * annulé). Les commandes d'écriture n'acceptent qu'un chemin obtenu ainsi, une seule fois.
+   */
+  pickSavePath: (defaultName: string, filterName: string, extensions: string[]) =>
+    invoke<string | null>("pick_save_path", { defaultName, filterName, extensions }),
   /** Enregistre une image (carte récap) au chemin choisi par l'utilisateur. */
   saveImage: (path: string, bytes: number[]) => invoke<void>("save_image_file", { path, bytes }),
   /** Enregistre un texte (`.jsonl` / `.json`) au chemin choisi par l'utilisateur. */

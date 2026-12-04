@@ -38,3 +38,4 @@ pub mod shm;
 pub mod audio_duck;
 pub mod applog;
 pub mod voice_notes;
+pub mod save_paths;

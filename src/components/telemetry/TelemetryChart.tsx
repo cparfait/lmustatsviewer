@@ -65,6 +65,12 @@ export function TelemetryChart({
 }: TelemetryChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<uPlot | null>(null);
+  // Verrou d'échelle lu par ses valeurs : un appelant qui écrit `yRange={{…}}` passe un
+  // objet neuf à chaque rendu, ce qui détruisait et recréait le graphe à chaque image
+  // de lecture (audit 5.3).
+  const yScale = yRange?.scale;
+  const yMin = yRange?.min;
+  const yMax = yRange?.max;
   // `onZoom` lu via ref → pas besoin de reconstruire le graphe quand il change.
   const onZoomRef = useRef(onZoom);
   onZoomRef.current = onZoom;
@@ -102,8 +108,8 @@ export function TelemetryChart({
     const scales: uPlot.Scales = { x: { time: false } };
     scaleKeys.forEach((k) => {
       scales[k] =
-        yRange && yRange.scale === k
-          ? { range: [yRange.min, yRange.max] }
+        yScale === k && yMin != null && yMax != null
+          ? { range: [yMin, yMax] }
           : {};
     });
 
@@ -218,7 +224,7 @@ export function TelemetryChart({
     };
     // Recréation complète quand la donnée/config change : sûr et suffisant ici
     // (les fichiers/tours ne changent pas à 60 fps).
-  }, [x, series, xLabel, height, syncKey, yRange, theme, compact]);
+  }, [x, series, xLabel, height, syncKey, yScale, yMin, yMax, theme, compact]);
 
   // Curseur piloté par la tête de lecture (effet séparé → ne reconstruit PAS le
   // graphe ; juste un déplacement de curseur, peu coûteux à 60 fps).

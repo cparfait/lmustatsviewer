@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 12) — Détail de séance : centrage, lisibilité, disqualification, badges
+
+- Retours du mainteneur (captures, thème clair) : texte jaune illisible, valeurs décalées par rapport aux titres, « Disqualification » sans pilote, badges d'en-tête de hauteurs différentes.
+- ✅ `TrackLimitsTab`, `PenaltiesTab`, `IncidentsTab` : cellules centrées comme leurs titres ; `text-amber-500` → `text-amber-700 dark:text-amber-400` (points, résolution), tirets en gris.
+- ✅ **Disqualification** : le jeu écrit `Disqualify` sans nom (vérifié sur les 7 lignes de la base). Le pilote est affiché seulement si le résultat de la séance compte **un seul** `finish_status = DQ` ; sinon « Non précisé par le jeu » (`penDriverUnknown`, 5 langues). Sur la base réelle : 3 séances sur 5 n'ont aucun DQ au résultat, 1 en a deux pour trois messages → pas de devinette.
+- ✅ Badges d'en-tête (`ComparableBadge`, lien télémétrie, `TierBadge` via nouvelle prop `className`) : même hauteur `h-[22px]`, même taille de texte.
+- ✅ `tsc -b`, eslint, `npm test` 9124 OK. Non vu à l'écran.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur dans les deux thèmes ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 11) — Détail de séance : titres de colonnes d'une seule couleur
 
 - Demande du mainteneur (capture « Limites de piste ») : titres tous de la même couleur.

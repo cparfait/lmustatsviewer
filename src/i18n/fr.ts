@@ -3606,6 +3606,7 @@ export default {
     penReason_jumpStart: "Départ anticipé",
     penReason_illegalPass: "Dépassement interdit",
     penReason_energy: "Limite d'énergie dépassée",
+    penDriverUnknown: "Non précisé par le jeu",
     colIncidentWith: "Contact avec",
     incObj_immovable: "Mur ou obstacle fixe",
     incObj_sign: "Panneau",

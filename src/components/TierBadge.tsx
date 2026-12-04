@@ -29,12 +29,15 @@ export function TierBadge({
   layout,
   carClass,
   lapSeconds,
+  className,
 }: {
   benchmarks: PaceBenchmark[] | null;
   track: string;
   layout?: string;
   carClass: string;
   lapSeconds: number | null;
+  /** Ajustements de taille (en-tête du détail de séance, à côté d'autres pastilles). */
+  className?: string;
 }) {
   const muted = <span className="text-muted-foreground/40">—</span>;
   if (!benchmarks || benchmarks.length === 0) return muted;
@@ -45,7 +48,7 @@ export function TierBadge({
   if (!bm) return muted;
   const { tier } = computeTier(lapSeconds * 1000, bm);
   return (
-    <span className={cn(BADGE_BASE, TIER_COLORS[tier])}>
+    <span className={cn(BADGE_BASE, TIER_COLORS[tier], className)}>
       {TIER_LABELS[tier]}
     </span>
   );

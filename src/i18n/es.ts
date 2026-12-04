@@ -3604,6 +3604,7 @@ export default {
     penReason_jumpStart: "Salida anticipada",
     penReason_illegalPass: "Adelantamiento ilegal",
     penReason_energy: "Límite de energía superado",
+    penDriverUnknown: "No indicado por el juego",
     colIncidentWith: "Contacto con",
     incObj_immovable: "Muro u obstáculo fijo",
     incObj_sign: "Cartel",

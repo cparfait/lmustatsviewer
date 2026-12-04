@@ -104,6 +104,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Ordine delle classi: la LMP2 ELMS viene ora prima della LMP2 WEC in tutte le pagine.",
           },
           {
+            en: "Session detail: values are centred under their titles (track limits, penalties, incidents), the yellow text is darker on a light background, and the badges next to the date are the same height.",
+            fr: "Détail de séance : les valeurs sont centrées sous leurs titres (limites de piste, pénalités, incidents), le texte jaune est plus foncé sur fond clair et les badges à côté de la date ont la même hauteur.",
+            es: "Detalle de sesión: los valores quedan centrados bajo sus títulos (límites de pista, penalizaciones, incidentes), el texto amarillo es más oscuro sobre fondo claro y las insignias junto a la fecha tienen la misma altura.",
+            de: "Sitzungsdetail: Die Werte stehen zentriert unter ihren Titeln (Streckenbegrenzungen, Strafen, Vorfälle), der gelbe Text ist auf hellem Grund dunkler, und die Abzeichen neben dem Datum sind gleich hoch.",
+            it: "Dettaglio sessione: i valori sono centrati sotto i titoli (limiti di pista, penalità, incidenti), il testo giallo è più scuro su sfondo chiaro e i badge accanto alla data hanno la stessa altezza.",
+          },
+          {
+            en: "Penalties: a disqualification shows the driver when the session result has a single disqualified driver. The game's message names no one.",
+            fr: "Pénalités : une disqualification affiche le pilote quand le résultat de la séance compte un seul disqualifié. Le message du jeu ne nomme personne.",
+            es: "Penalizaciones: una descalificación muestra el piloto cuando el resultado de la sesión tiene un solo descalificado. El mensaje del juego no nombra a nadie.",
+            de: "Strafen: Eine Disqualifikation zeigt den Fahrer, wenn das Sitzungsergebnis genau einen Disqualifizierten enthält. Die Meldung des Spiels nennt niemanden.",
+            it: "Penalità: una squalifica mostra il pilota quando il risultato della sessione ha un solo squalificato. Il messaggio del gioco non nomina nessuno.",
+          },
+          {
             en: "Session detail: column titles are all the same colour (track limits, lap table).",
             fr: "Détail de séance : les titres de colonnes sont tous de la même couleur (limites de piste, tableau des tours).",
             es: "Detalle de sesión: los títulos de las columnas tienen todos el mismo color (límites de pista, tabla de vueltas).",

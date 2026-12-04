@@ -495,7 +495,7 @@ function SessionView({ data }: { data: SessionDetailData }) {
                   key={l.path}
                   type="button"
                   onClick={() => openTelemetry(l)}
-                  className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                  className="inline-flex h-[22px] items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 text-[11px] font-semibold text-primary hover:bg-primary/20"
                   title={t("news.linkedTip", { file: l.filename, n: l.matched })}
                 >
                   <Link2 className="h-3.5 w-3.5" />
@@ -509,6 +509,7 @@ function SessionView({ data }: { data: SessionDetailData }) {
                   layout={session.track_course}
                   carClass={playerResult.car_class}
                   lapSeconds={playerResult.best_lap}
+                  className="h-[22px] px-2 text-[11px]"
                 />
               )}
               {showOhneSpeed && ohneOffline && (
@@ -966,7 +967,12 @@ function SessionView({ data }: { data: SessionDetailData }) {
         </TabsContent>
 
         <TabsContent value="penalties">
-          <PenaltiesTab events={penaltyEvents} playerName={playerName} numberByDriver={numberByDriver} />
+          <PenaltiesTab
+            events={penaltyEvents}
+            playerName={playerName}
+            numberByDriver={numberByDriver}
+            disqualified={results.filter((r) => r.finish_status === "DQ").map((r) => r.driver_name)}
+          />
         </TabsContent>
 
         <TabsContent value="chat">
@@ -2156,11 +2162,11 @@ function IncidentsTab({
               <TableHead className="w-14">
                 <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
               </TableHead>
-              <TableHead className="w-20">
+              <TableHead className="w-24 text-center">
                 <Tip content={t("sessionDetail.colSeverityTip")}>{t("sessionDetail.colSeverity")}</Tip>
               </TableHead>
-              <TableHead>{t("sessionDetail.colDriver")}</TableHead>
-              <TableHead>{t("sessionDetail.colIncidentWith")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colIncidentWith")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -2184,13 +2190,13 @@ function IncidentsTab({
               return (
                 <TableRow key={i} className={rowCls}>
                   <EventTimeCell et={e.et} />
-                  <TableCell className="align-top">
+                  <TableCell className="text-center">
                     <SeverityBadge score={inc.force} />
                   </TableCell>
-                  <TableCell className={cn("text-sm", inc.driver === playerName && playerCls)}>
+                  <TableCell className={cn("text-center text-sm", inc.driver === playerName && playerCls)}>
                     <EventDriver name={inc.driver} numberByDriver={numberByDriver} />
                   </TableCell>
-                  <TableCell className={cn("text-sm", inc.other != null && inc.other === playerName && playerCls)}>
+                  <TableCell className={cn("text-center text-sm", inc.other != null && inc.other === playerName && playerCls)}>
                     {inc.other != null ? (
                       <EventDriver name={inc.other} numberByDriver={numberByDriver} />
                     ) : (
@@ -2227,10 +2233,13 @@ function PenaltiesTab({
   events,
   playerName,
   numberByDriver,
+  disqualified,
 }: {
   events: SessionDetailData["stream"];
   playerName: string;
   numberByDriver: Map<string, number>;
+  /** Pilotes classés « DQ » au résultat : le message du jeu ne nomme personne. */
+  disqualified: string[];
 }) {
   const { t } = useTranslation();
   if (events.length === 0) return <EmptyEvents text={t("sessionDetail.noPenalties")} />;
@@ -2253,16 +2262,24 @@ function PenaltiesTab({
               <TableHead className="w-14">
                 <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
               </TableHead>
-              <TableHead>{t("sessionDetail.colDriver")}</TableHead>
-              <TableHead>{t("sessionDetail.colPenState")}</TableHead>
-              <TableHead>{t("sessionDetail.colPenalty")}</TableHead>
-              <TableHead>{t("sessionDetail.colPenReason")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colPenState")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colPenalty")}</TableHead>
+              <TableHead className="text-center">{t("sessionDetail.colPenReason")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {events.map((e, i) => {
               const p = parsePenalty(e.text);
-              const driver = p && p.kind !== "disqualified" ? p.driver : null;
+              // « Disqualify » ne nomme personne : le pilote n'est connu que si le résultat
+              // de la séance compte un seul disqualifié.
+              const driver = !p
+                ? null
+                : p.kind !== "disqualified"
+                  ? p.driver
+                  : disqualified.length === 1
+                    ? disqualified[0]
+                    : null;
               const isPlayer = playerName !== "" && (driver ? driver === playerName : !p && e.text.includes(playerName));
               const time = <EventTimeCell et={e.et} />;
               const rowCls = cn(isPlayer && "bg-sky-500/10 border-l-2 border-sky-500");
@@ -2277,18 +2294,22 @@ function PenaltiesTab({
               return (
                 <TableRow key={i} className={rowCls}>
                   {time}
-                  <TableCell className={cn("text-sm font-medium", isPlayer && "text-sky-600 dark:text-sky-300")}>
-                    {driver ? <EventDriver name={driver} numberByDriver={numberByDriver} /> : "—"}
+                  <TableCell className={cn("text-center text-sm font-medium", isPlayer && "text-sky-600 dark:text-sky-300")}>
+                    {driver ? (
+                      <EventDriver name={driver} numberByDriver={numberByDriver} />
+                    ) : (
+                      <span className="font-normal text-muted-foreground">{t("sessionDetail.penDriverUnknown")}</span>
+                    )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-center">
                     <span className={cn("inline-block rounded px-1.5 py-0.5 text-mini font-semibold whitespace-nowrap", PEN_STATE_CLS[p.kind])}>
                       {t(`sessionDetail.penState_${p.kind}`, { s: p.kind === "unserved" ? p.seconds : "" })}
                     </span>
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="text-center text-sm">
                     {p.kind === "received" ? penaltyLabel(p.penalty, p.seconds) : p.kind === "served" ? penaltyLabel(p.penalty, null) : "—"}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="text-center text-sm text-muted-foreground">
                     {p.kind === "received" && p.reason ? reasonLabel(p.reason) : "—"}
                   </TableCell>
                 </TableRow>
@@ -2406,10 +2427,10 @@ function TrackLimitsTab({
                   <TableHead className="text-center">
                     {t("sessionDetail.colLap")}
                   </TableHead>
-                  <TableHead className="text-right">
+                  <TableHead className="text-center">
                     <Tip content={t("sessionDetail.colWarningPtsTip")}>{t("sessionDetail.colWarningPts")}</Tip>
                   </TableHead>
-                  <TableHead className="text-right">
+                  <TableHead className="text-center">
                     <Tip content={t("sessionDetail.colTotalPtsTip")}>{t("sessionDetail.colTotalPts")}</Tip>
                   </TableHead>
                   <TableHead>{t("sessionDetail.colDriver")}</TableHead>
@@ -2451,7 +2472,7 @@ function TrackLimitsTab({
                   )}
                 >
                   {/* Heure — format mm:ss.mmm */}
-                  <TableCell className="font-mono text-muted-foreground">
+                  <TableCell className="text-center font-mono text-muted-foreground">
                     {Math.floor(r.et / 60)}:
                     {(r.et % 60).toFixed(3).padStart(6, "0")}
                   </TableCell>
@@ -2460,16 +2481,16 @@ function TrackLimitsTab({
                       <TableCell className="text-center font-mono">
                         {loc?.lap ?? r.lap ?? "—"}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-amber-500">
+                      <TableCell className={cn("text-center font-mono", r.warningPts != null ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                         {r.warningPts != null ? r.warningPts.toFixed(2) : "—"}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-amber-500">
+                      <TableCell className={cn("text-center font-mono", r.totalPts != null ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                         {r.totalPts != null ? r.totalPts.toFixed(2) : "—"}
                       </TableCell>
                       <TableCell
                         className={cn(
-                          "font-medium whitespace-nowrap",
-                          isPlayer && "text-sky-400"
+                          "text-center font-medium whitespace-nowrap",
+                          isPlayer && "text-sky-600 dark:text-sky-300"
                         )}
                       >
                         {r.driver ? (
@@ -2483,14 +2504,15 @@ function TrackLimitsTab({
                           "—"
                         )}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                      <TableCell className="text-center whitespace-nowrap text-muted-foreground">
                         {where || "—"}
                       </TableCell>
                     </>
                   )}
                   <TableCell
                     className={cn(
-                      isCut && "text-amber-500 font-medium"
+                      "text-center",
+                      isCut && "font-medium text-amber-700 dark:text-amber-400"
                     )}
                   >
                     {r.resolution || "—"}

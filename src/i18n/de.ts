@@ -3605,6 +3605,7 @@ export default {
     penReason_jumpStart: "Frühstart",
     penReason_illegalPass: "Unerlaubtes Überholen",
     penReason_energy: "Energielimit überschritten",
+    penDriverUnknown: "Vom Spiel nicht genannt",
     colIncidentWith: "Kontakt mit",
     incObj_immovable: "Mauer oder festes Hindernis",
     incObj_sign: "Schild",

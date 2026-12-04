@@ -3600,6 +3600,7 @@ export default {
     penReason_jumpStart: "Jump start",
     penReason_illegalPass: "Illegal pass",
     penReason_energy: "Energy limit exceeded",
+    penDriverUnknown: "Not named by the game",
     colIncidentWith: "Contact with",
     incObj_immovable: "Wall or fixed obstacle",
     incObj_sign: "Sign",

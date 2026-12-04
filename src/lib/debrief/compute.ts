@@ -15,6 +15,7 @@
 
 import type { LapRow, ResultRow, SessionDetail, StreamEventRow } from "@/lib/api";
 import { computeRegularity } from "@/lib/regularity";
+import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
 
 export type DebriefStatus = "finished" | "dnf" | "dq" | "unknown";
 
@@ -198,8 +199,8 @@ function lapOfEt(laps: LapRow[], et: number): number | null {
 /** Événements du joueur dans le flux du fichier de résultats, avec leur tour. */
 export function playerEvents(stream: StreamEventRow[], me: string, myLaps: LapRow[]) {
   const limits = stream.filter((e) => e.event_type === "TrackLimits" && (e.text.split("|")[3] ?? "").trim() === me);
-  const penalties = stream.filter((e) => e.event_type === "Penalty" && e.text.includes(me));
-  const contacts = stream.filter((e) => e.event_type === "Incident" && e.text.includes(`${me}(`));
+  const penalties = stream.filter((e) => e.event_type === "Penalty" && isPenaltyOf(e.text, me));
+  const contacts = stream.filter((e) => e.event_type === "Incident" && isContactOf(e.text, me));
   const lapsOf = (xs: StreamEventRow[]) => new Set(xs.map((e) => lapOfEt(myLaps, e.et)).filter((x): x is number => x != null));
   return {
     limits: limits.length,

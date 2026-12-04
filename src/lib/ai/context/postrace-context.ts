@@ -17,6 +17,7 @@
 import { formatTime, formatSectorSeconds } from "../../utils";
 import type { SessionDetail, LapRow, ResultRow, StreamEventRow } from "../../api";
 import { computeRegularity } from "../../regularity";
+import { isContactOf, isPenaltyOf } from "../../streamEvents";
 import { describeLocation } from "../../trackLimitsLocate";
 import { trackLimitLap, type EventLocator } from "../../eventLocator";
 
@@ -130,14 +131,14 @@ export function buildPlayerEventsText(stream: StreamEventRow[], player: string, 
     if (limits.length > MAX_EVENTS) lines.push(`… (${limits.length - MAX_EVENTS} more)`);
   }
 
-  const penalties = stream.filter((e) => e.event_type === "Penalty" && e.text.includes(player));
+  const penalties = stream.filter((e) => e.event_type === "Penalty" && isPenaltyOf(e.text, player));
   if (penalties.length > 0) {
     lines.push(`Penalties: ${penalties.length}`);
     for (const e of penalties.slice(0, MAX_EVENTS)) lines.push(`- ${sessionClock(e.et)}: ${e.text.trim()}`);
   }
 
   const contacts = stream
-    .filter((e) => e.event_type === "Incident" && e.text.includes(`${player}(`))
+    .filter((e) => e.event_type === "Incident" && isContactOf(e.text, player))
     .map((e) => {
       const force = Number(e.text.match(/contact \(([\d.]+)\)/)?.[1] ?? NaN);
       const target = e.text.match(/ with (.+)$/)?.[1]?.replace(/\(\d+\)/g, "").trim() ?? "";

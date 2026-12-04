@@ -882,6 +882,21 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 18) — Audit lot 5 : 5.9, 5.2, 5.1 (partiel), 5.10 (partiel), 5.4 (partiel), 5.3 (partiel)
+
+- ✅ **5.9** `stores/theme.ts` : état unique au niveau du module + `useSyncExternalStore` (avant : un `useState` par appelant, cinq copies). Le thème enregistré est posé sur la page au premier abonné.
+- ✅ **5.2** Dashboard : graphe « Records par classe » sorti dans `components/RecordsByClassChart.tsx`, chargé par `lazy()` comme `LapChartModal`. Recharts n'est plus dans le chunk initial (vérifié sur un build : `recharts` absent de `index-*.js`).
+- ✅ **5.1, en partie** : `APP_VERSION` dans `lib/appVersion.ts` (réexportée par `changelog.ts`) ; `WhatsNewHost` en `lazy()` → le journal des versions (~500 Ko) quitte le chunk initial. **Mesuré : chunk `index` 3,73 Mo → 2,86 Mo.**
+- ⏳ **5.1, non fait : un seul dictionnaire i18n chargé.** Plusieurs modules lisent une langue autre que celle de l'interface (`{ lng }` dans `cloudVoicePrepList.ts` / `piperPrep.ts`, `getResourceBundle` dans quatre composants de préparation des voix, `changeLanguage` dans la page widget) et `voiceMessages.ts` importe `fr` en dur. Un chargement à la demande mal couvert ferait dire des clés brutes à l'ingénieur radio en course ; à faire avec un essai vocal réel, pas à l'aveugle.
+- ✅ **5.10, en partie** : garde `cancelled` sur le chargement de `SessionDetail`. **Non fait** : boucle High FPS des overlays, et tout le volet `ConfigV2` (branches mortes, `SettingRow` / `Segmented`).
+- ⏳ **5.6 non fait** (64 écritures de `ConfigV2.tsx`) : une autre session modifie ce fichier en ce moment (prénom, prononciation) ; y toucher maintenant créerait des conflits.
+- ✅ **5.4, en partie** : `nearestIndex` par dichotomie quand les distances sont croissantes (tri vérifié une fois par tableau, repli linéaire sinon) ; `IncidentDots` ne refiltre plus les événements à chaque trame. Test d'équivalence avec l'ancien parcours linéaire (tracé complet, troué, à doublons, non trié). **Non fait** : `useMemo` sur la projection de `TrackMap` — les tableaux du tracé changent d'identité à chaque trame et l'emprise inclut les voitures ; mémoriser sans pouvoir profiler ni voir la carte risquait une carte figée ou rognée.
+- ✅ **5.3, en partie** : `TelemetryChart` dépend des valeurs du verrou d'échelle (`scale`, `min`, `max`) et plus de l'objet `yRange`, que `TelemetryStudio` recréait à chaque rendu → uPlot était détruit et reconstruit à chaque image de lecture. **Non fait** : `useMemo` sur `lapSelectors`, curseur piloté sur le seul graphe survolé. Pas de compteur posé : non mesuré dans l'app.
+- ⏳ **5.7 non fait** : il touche la page Classements (verrouillée) et trois autres pages ; à cadrer avec le mainteneur.
+- ⚠️ Incident de commit corrigé : `git add` sur `changelog.ts` et `stores/app.ts` avait embarqué des lignes d'une autre session (Coach IA, prénom) dans le commit 5.1 ; commit local amendé aussitôt, ces lignes restent non commitées dans l'arbre de travail.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9147 OK. Rien de ce lot n'a été vu dans l'app.
+- 📋 **Prochaine étape** : essai du mainteneur (thème, Dashboard, fenêtre des nouveautés, lecture télémétrie Studio, carte Live avec incidents) ; décider de 5.7 et du dictionnaire i18n ; 5.6 et le volet `ConfigV2` de 5.10 quand l'autre session aura commité ; puis 1.2, 1.6, 7.1 à 7.4.
+
 ### 2026-12-04 (suite 17) — Audit 6.5 : sommes SHA-256 des téléchargements
 
 - Accord du mainteneur pour télécharger les archives ; huit archives hachées le 2026-12-04 (tailles identiques à celles déjà notées dans `assets.rs`).

@@ -155,6 +155,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Dettaglio sessione: penalità e incidenti sono ordinati in colonne (pilota, penalità, motivo, cosa è stato toccato) invece del testo grezzo del gioco. I nomi dei piloti sono allineati qualunque sia il numero dell'auto.",
           },
           {
+            en: "Startup: the app loads less data when it opens.",
+            fr: "Démarrage : l'app charge moins de données à l'ouverture.",
+            es: "Inicio: la app carga menos datos al abrirse.",
+            de: "Start: Die App lädt beim Öffnen weniger Daten.",
+            it: "Avvio: l'app carica meno dati all'apertura.",
+          },
+          {
+            en: "Telemetry: playback is smoother in the Studio view, the charts are no longer rebuilt at every frame.",
+            fr: "Télémétrie : la lecture est plus fluide dans la vue Studio, les graphes ne sont plus reconstruits à chaque image.",
+            es: "Telemetría: la reproducción es más fluida en la vista Studio, los gráficos ya no se reconstruyen en cada imagen.",
+            de: "Telemetrie: Die Wiedergabe in der Studio-Ansicht ist flüssiger, die Diagramme werden nicht mehr bei jedem Bild neu aufgebaut.",
+            it: "Telemetria: la riproduzione è più fluida nella vista Studio, i grafici non vengono più ricostruiti a ogni immagine.",
+          },
+          {
             en: "AI API keys: they are now kept in the Windows credential vault instead of the app's database. Nothing to redo, existing keys are moved automatically.",
             fr: "Clés API de l'IA : elles sont maintenant rangées dans le coffre de Windows et non plus dans la base de l'app. Rien à refaire, les clés existantes sont déplacées toutes seules.",
             es: "Claves API de la IA: ahora se guardan en el almacén de credenciales de Windows y no en la base de la app. No hay que rehacer nada, las claves existentes se mueven solas.",
@@ -180,6 +194,20 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            en: "Theme: the header button and the appearance card in Config now always agree.",
+            fr: "Thème : le bouton de l'en-tête et la carte d'apparence de Config sont maintenant toujours d'accord.",
+            es: "Tema: el botón de la cabecera y la tarjeta de apariencia de Config ahora siempre coinciden.",
+            de: "Design: Die Schaltfläche in der Kopfzeile und die Darstellungskarte in den Einstellungen stimmen jetzt immer überein.",
+            it: "Tema: il pulsante dell'intestazione e la scheda aspetto di Config ora sono sempre d'accordo.",
+          },
+          {
+            en: "Session detail: moving quickly from one session to another no longer shows the previous one.",
+            fr: "Détail de séance : passer vite d'une séance à une autre n'affiche plus la précédente.",
+            es: "Detalle de sesión: pasar rápido de una sesión a otra ya no muestra la anterior.",
+            de: "Sitzungsdetail: Schnelles Wechseln von einer Sitzung zur nächsten zeigt nicht mehr die vorherige an.",
+            it: "Dettaglio sessione: passare velocemente da una sessione all'altra non mostra più la precedente.",
+          },
           {
             en: "Filters and drop-down lists: opening one no longer shifts the whole page sideways.",
             fr: "Filtres et listes déroulantes : en ouvrir une ne décale plus toute la page sur le côté.",

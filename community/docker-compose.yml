@@ -92,10 +92,19 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./backups:/backups
+    # Le dump est écrit sous un nom provisoire (`pending.part`, réécrit à chaque
+    # passage) puis vérifié — non vide, relisible par pg_restore — avant de prendre
+    # son nom définitif : un dump raté ne laisse plus de fichier vide à côté des
+    # bons, et les anciens ne sont effacés qu'après un dump réussi.
     entrypoint: >
       sh -c "while true; do
-        pg_dump -h db -U lmu -d lmu -Fc -f /backups/lmu-$$(date +%Y%m%d-%H%M%S).dump &&
+        if pg_dump -h db -U lmu -d lmu -Fc -f /backups/pending.part && [ -s /backups/pending.part ] && pg_restore -l /backups/pending.part > /dev/null; then
+        mv /backups/pending.part /backups/lmu-$$(date +%Y%m%d-%H%M%S).dump;
         find /backups -name 'lmu-*.dump' -mtime +14 -delete;
+        else
+        echo backup ECHEC : dump absent, vide ou illisible >&2;
+        fi;
+        find /backups -name 'lmu-*.dump' -size 0 -delete;
         sleep 86400;
       done"
     networks: [internal]

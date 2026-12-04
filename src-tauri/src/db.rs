@@ -579,44 +579,53 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
 
     conn.execute_batch(SCHEMA).map_err(|e| classify_db_error("schema", e))?;
 
-    // Migrations légères : colonnes ajoutées après coup sur une base existante.
-    // L'erreur « duplicate column » est ignorée si la colonne existe déjà.
-    let _ = conn.execute(
+    run_migrations(&conn, MIGRATIONS).map_err(DbOpenError::Other)?;
+
+    Ok(conn)
+}
+
+/// Remise à niveau de `laps.is_valid` : tour valide = 4 chronos
+/// (`models::is_lap_valid`). Une base indexée avant cette règle gardait
+/// `is_valid = 1` pour un tour chronométré sans ses trois secteurs.
+const FIX_LAP_VALIDITY: &str = "UPDATE laps SET is_valid = 0
+     WHERE is_valid = 1
+       AND NOT (COALESCE(lap_time, 0) > 0 AND COALESCE(s1, 0) > 0
+                AND COALESCE(s2, 0) > 0 AND COALESCE(s3, 0) > 0)";
+
+/// Migrations numérotées, appliquées dans l'ordre après `SCHEMA`. Le rang de la
+/// dernière migration appliquée est gardé dans `PRAGMA user_version` : chacune
+/// ne passe qu'une fois. **Ne jamais modifier ni réordonner une migration
+/// publiée : en ajouter une à la fin.**
+///
+/// `SCHEMA` crée les tables d'une base neuve avec toutes leurs colonnes ; les
+/// migrations amènent une base plus ancienne au même état. Un `ADD COLUMN` sur
+/// une colonne déjà là (« duplicate column name ») est le cas normal d'une
+/// base neuve : c'est la seule erreur ignorée.
+const MIGRATIONS: &[&[&str]] = &[
+    // 1 — tout ce qui a été ajouté avant la numérotation.
+    &[
         "ALTER TABLE setups ADD COLUMN setup_type TEXT NOT NULL DEFAULT 'Autres'",
-        [],
-    );
-    let _ = conn.execute(
         "ALTER TABLE setups ADD COLUMN linked_session_id INTEGER",
-        [],
-    );
-    let _ = conn.execute(
         "ALTER TABLE setups ADD COLUMN source TEXT NOT NULL DEFAULT 'game'",
-        [],
-    );
-    // Clé stable de la séance liée (survit à la réindexation).
-    let _ = conn.execute("ALTER TABLE setups ADD COLUMN linked_xml_filename TEXT", []);
-    let _ = conn.execute("ALTER TABLE setups ADD COLUMN linked_session_type TEXT", []);
-    let _ = conn.execute("ALTER TABLE setups ADD COLUMN linked_session_ord INTEGER", []);
-    // Serveur de la séance (`<ServerName>`, `<Dedicated>`) : tours « comparables ».
-    // -1 = inconnu (fichier indexé avant l'ajout : une réindexation le complète).
-    let _ = conn.execute("ALTER TABLE xml_index ADD COLUMN server_name TEXT NOT NULL DEFAULT ''", []);
-    let _ = conn.execute("ALTER TABLE xml_index ADD COLUMN dedicated INTEGER NOT NULL DEFAULT -1", []);
-    // Heure de session au début de chaque tour : situe un événement (limite de piste)
-    // dans le tour. NULL pour une base existante : complété à la lecture du détail.
-    let _ = conn.execute("ALTER TABLE laps ADD COLUMN et REAL", []);
-    // Humidité de la trajectoire à la fin du tour (setup roulé sur le sec ou la pluie).
-    let _ = conn.execute("ALTER TABLE setup_laps ADD COLUMN wet REAL", []);
-    // Migration : création de la table `purged_files` si elle manque (base existante).
-    let _ = conn.execute_batch(
+        // Clé stable de la séance liée (survit à la réindexation).
+        "ALTER TABLE setups ADD COLUMN linked_xml_filename TEXT",
+        "ALTER TABLE setups ADD COLUMN linked_session_type TEXT",
+        "ALTER TABLE setups ADD COLUMN linked_session_ord INTEGER",
+        // Serveur de la séance (`<ServerName>`, `<Dedicated>`) : tours « comparables ».
+        // -1 = inconnu (fichier indexé avant l'ajout : une réindexation le complète).
+        "ALTER TABLE xml_index ADD COLUMN server_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE xml_index ADD COLUMN dedicated INTEGER NOT NULL DEFAULT -1",
+        // Heure de session au début de chaque tour : situe un événement (limite de
+        // piste) dans le tour. NULL pour une base existante : complété à la lecture.
+        "ALTER TABLE laps ADD COLUMN et REAL",
+        // Humidité de la trajectoire à la fin du tour (setup roulé sur le sec ou la pluie).
+        "ALTER TABLE setup_laps ADD COLUMN wet REAL",
         "CREATE TABLE IF NOT EXISTS purged_files (
             filename   TEXT PRIMARY KEY,
             mtime      INTEGER NOT NULL,
             purged_at  INTEGER NOT NULL DEFAULT 0
-        );",
-    );
-    let _ = conn.execute("ALTER TABLE purged_files ADD COLUMN file_path TEXT", []);
-    // Migration : table `failed_files` (base existante).
-    let _ = conn.execute_batch(
+        )",
+        "ALTER TABLE purged_files ADD COLUMN file_path TEXT",
         "CREATE TABLE IF NOT EXISTS failed_files (
             filename    TEXT PRIMARY KEY,
             file_path   TEXT NOT NULL,
@@ -624,24 +633,41 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
             error       TEXT NOT NULL DEFAULT '',
             app_version TEXT NOT NULL DEFAULT '',
             failed_at   INTEGER NOT NULL DEFAULT 0
-        );",
-    );
-    fix_lap_validity(&conn);
+        )",
+    ],
+    // 2 — tour valide = 4 chronos.
+    &[FIX_LAP_VALIDITY],
+];
 
-    Ok(conn)
+/// Applique les migrations au-delà de `user_version`, chacune dans sa
+/// transaction avec la mise à jour du rang : une migration échouée ne laisse
+/// rien d'à moitié fait et sera retentée. Toute erreur autre que « duplicate
+/// column name » remonte (avant : dix `let _ =` l'avalaient).
+fn run_migrations(conn: &Connection, migrations: &[&[&str]]) -> Result<(), AppError> {
+    let done: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|e| AppError::Database(format!("user_version: {e}")))?;
+    for (i, steps) in migrations.iter().enumerate().skip(done.max(0) as usize) {
+        let rank = i + 1;
+        let fail = |e: rusqlite::Error| AppError::Database(format!("migration {rank}: {e}"));
+        let tx = conn.unchecked_transaction().map_err(fail)?;
+        for sql in steps.iter() {
+            match tx.execute_batch(sql) {
+                Ok(()) => {}
+                Err(e) if e.to_string().contains("duplicate column name") => {}
+                Err(e) => return Err(fail(e)),
+            }
+        }
+        tx.execute_batch(&format!("PRAGMA user_version = {rank}")).map_err(fail)?;
+        tx.commit().map_err(fail)?;
+    }
+    Ok(())
 }
 
-/// Tour valide = 4 chronos (`models::is_lap_valid`). Une base indexée avant
-/// cette règle gardait `is_valid = 1` pour un tour chronométré sans ses trois
-/// secteurs : on la remet d'aplomb sans réindexation. Sans effet ensuite.
+/// Voir `FIX_LAP_VALIDITY` (tests : remise à niveau d'une base déjà indexée).
+#[cfg(test)]
 pub(crate) fn fix_lap_validity(conn: &Connection) {
-    let _ = conn.execute(
-        "UPDATE laps SET is_valid = 0
-         WHERE is_valid = 1
-           AND NOT (COALESCE(lap_time, 0) > 0 AND COALESCE(s1, 0) > 0
-                    AND COALESCE(s2, 0) > 0 AND COALESCE(s3, 0) > 0)",
-        [],
-    );
+    conn.execute(FIX_LAP_VALIDITY, []).unwrap();
 }
 
 /// État de base autour d'une connexion donnée (tests uniquement).
@@ -875,6 +901,51 @@ mod open_tests {
         t.join().unwrap();
         drop(b);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn user_version(conn: &Connection) -> i64 {
+        conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap()
+    }
+
+    fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
+        conn.prepare(&format!("SELECT {column} FROM {table} LIMIT 0")).is_ok()
+    }
+
+    /// Base ancienne (colonnes manquantes, rang 0) : amenée à l'état courant, rang
+    /// à jour ; un second passage ne fait rien.
+    #[test]
+    fn migrations_bring_an_old_database_up_to_date_once() {
+        let conn = open_test_db();
+        conn.execute_batch(
+            "ALTER TABLE setups DROP COLUMN linked_session_ord;
+             ALTER TABLE laps DROP COLUMN et;
+             DROP TABLE failed_files;",
+        )
+        .unwrap();
+        assert_eq!(user_version(&conn), 0);
+
+        run_migrations(&conn, MIGRATIONS).unwrap();
+        assert_eq!(user_version(&conn), MIGRATIONS.len() as i64);
+        assert!(has_column(&conn, "setups", "linked_session_ord"));
+        assert!(has_column(&conn, "laps", "et"));
+        assert!(has_column(&conn, "failed_files", "app_version"));
+
+        let before: i64 = conn.query_row("SELECT total_changes()", [], |r| r.get(0)).unwrap();
+        run_migrations(&conn, MIGRATIONS).unwrap();
+        let after: i64 = conn.query_row("SELECT total_changes()", [], |r| r.get(0)).unwrap();
+        assert_eq!(before, after, "déjà à jour : rien n'est rejoué");
+    }
+
+    /// Une erreur de migration remonte, sans rien laisser d'à moitié fait : le
+    /// rang ne bouge pas et le début de la migration est annulé.
+    #[test]
+    fn a_failing_migration_is_reported_and_rolled_back() {
+        let conn = open_test_db();
+        let bad: &[&[&str]] = &[&["ALTER TABLE laps ADD COLUMN probe INTEGER", "ALTER TABLE nope ADD COLUMN x INTEGER"]];
+        let err = run_migrations(&conn, bad).unwrap_err().to_string();
+        assert!(err.contains("migration 1"), "{err}");
+        assert_eq!(user_version(&conn), 0);
+        assert!(!has_column(&conn, "laps", "probe"));
     }
 
     fn is_corrupt(r: Result<Connection, DbOpenError>) -> bool {

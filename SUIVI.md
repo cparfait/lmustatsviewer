@@ -970,6 +970,15 @@ Inspiré `BrakeCalibrated` / `CalibratedMax/Min` Trophi. Utile **uniquement** si
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite) — CI Rust réparée, retours sur la 1.0.10
+
+- 🐛 **CI Rust en échec depuis le 21/11** (et donc release 1.0.10 jamais construite) : le binaire de test sortait en `STATUS_DLL_NOT_FOUND`. Cause : la nouvelle disposition « build-dir » de cargo (stable récente, CI) place l'exe de test sous `target/<profil>/build/<pkg>/<hash>/out/`, alors que `build.rs` copiait les DLL vosk/sherpa via `OUT_DIR.ancestors().nth(3)` (faux dans la nouvelle disposition) et que seul le dossier vosk était dans le PATH (link-search). Correctifs : `build.rs` remonte jusqu'au dossier `build` et déclare aussi `resources/stt/sherpa` en link-search ; `ci.yml` ajoute les deux dossiers au PATH de `cargo test`. En local (Rust 1.100) l'ancienne disposition masquait le problème.
+- 🐛 Test `closed_port_is_unreachable` instable en parallèle (port libéré repris par un mini serveur d'un autre test) : il retente sur 5 ports. 243 tests OK.
+- ✏️ Titre des nouveautés 1.0.10 : « L'ingénieur lit le jeu » → « Notre plus grosse mise à jour » (aligné sur la vidéo), intro qui liste Studio, ingénieur, setups, débrief, régie, overlays (5 langues).
+- ✏️ Config : la carte « Mes outils » ouvre la liste des outils dépliée (même lanceur coupé) ; l'état déplié n'est plus retenu (`lmu-launcher-open` supprimé) : la liste est repliée à chaque retour dans la Config. Décision : la mémoire des filtres ne concerne pas la Config.
+- Le tag `v1.0.10` (aucune release publiée) doit être déplacé sur le commit du correctif pour relancer la release.
+- 📋 **Prochaine étape** : déplacer `v1.0.10` sur le correctif (avec l'accord de Cris), vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes, publier ; puis captures `capture-set.ps1 -Set new` pour la vidéo.
+
 ### 2026-12-03 — Revue des sources créditées et mises à jour (non commité)
 
 **Demande** : vérifier si les sources de la carte Crédits ont des mises à jour utiles. Revue précédente : 2026-10-17 (circuits), 2026-10-21 (IA gratuites).

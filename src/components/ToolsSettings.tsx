@@ -52,7 +52,6 @@ const STATUS_ICON: Record<DiagStatus, { icon: typeof Info; className: string }> 
   info: { icon: Info, className: "text-sky-500" },
 };
 
-const LAUNCHER_OPEN_KEY = "lmu-launcher-open";
 
 const samePath = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -73,13 +72,15 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
   const [dmaConfirm, setDmaConfirm] = useState(false);
   const [dmaBusy, setDmaBusy] = useState(false);
   const [dmaMsg, setDmaMsg] = useState("");
-  /** Liste des outils dépliée (retenu sur ce PC ; dépliée par défaut). */
-  const [open, setOpen] = useState(() => localStorage.getItem(LAUNCHER_OPEN_KEY) !== "0");
-  const toggleOpen = () =>
-    setOpen((o) => {
-      localStorage.setItem(LAUNCHER_OPEN_KEY, o ? "0" : "1");
-      return !o;
-    });
+  /** Liste des outils dépliée : repliée à chaque entrée dans la Config, dépliée en
+   *  arrivant par la carte « Mes outils » de la vue d'ensemble (même lanceur coupé). */
+  const [open, setOpen] = useState(highlight);
+  useEffect(() => {
+    if (highlight) setOpen(true);
+  }, [highlight]);
+  const toggleOpen = () => setOpen((o) => !o);
+  /** Liste affichée : lanceur allumé, ou arrivée par la carte de la vue d'ensemble. */
+  const shown = open && (cfg.enabled || highlight);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -189,41 +190,38 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
           checked={cfg.enabled}
           onCheckedChange={(v: boolean) => {
             // Activation : la liste se déplie pour ajouter ses outils.
-            if (v) {
-              setOpen(true);
-              localStorage.setItem(LAUNCHER_OPEN_KEY, "1");
-            }
+            if (v) setOpen(true);
             void apply({ ...cfg, enabled: v });
           }}
         />
         {/* Allumé : chevron pour replier / déplier la liste, comme les étapes de l'Ingénieur radio. */}
-        {cfg.enabled && (
+        {(cfg.enabled || shown) && (
           <button
             type="button"
             onClick={toggleOpen}
-            aria-expanded={open}
-            aria-label={t(open ? "tools.collapse" : "tools.expand")}
+            aria-expanded={shown}
+            aria-label={t(shown ? "tools.collapse" : "tools.expand")}
             className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+            <ChevronDown className={cn("h-4 w-4 transition-transform", shown && "rotate-180")} />
           </button>
         )}
       </div>
     </div>
   );
   // Lanceur seul et coupé : la ligne nue, pour se coller aux lignes voisines (même bloc).
-  if (part === "launcher" && !cfg.enabled) return launcherRow;
+  if (part === "launcher" && !cfg.enabled && !shown) return launcherRow;
 
   return (
     <div className="space-y-3">
       {/* ── Lanceur d'outils ── */}
       {part !== "diag" && (
       // Activé : cadre orange autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
-      <section className={cn("space-y-4", cfg.enabled && highlight && "rounded-lg border-2 border-primary/40 p-3", cfg.enabled && !open && "space-y-0", part === "launcher" && "mb-3")}>
+      <section className={cn("space-y-4", (cfg.enabled || shown) && highlight && "rounded-lg border-2 border-primary/40 p-3", !shown && "space-y-0", part === "launcher" && "mb-3")}>
         {launcherRow}
 
         {/* Sans outil, la liste vide dit déjà tout : pas de phrase d'état en doublon. */}
-        {cfg.enabled && open && status && cfg.tools.length > 0 && (
+        {shown && status && cfg.tools.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {cfg.tools.length === 0
               ? t("tools.statusEmpty")
@@ -234,7 +232,7 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
         )}
 
         {/* Liste des outils, suggestions et remarques : seulement une fois le lanceur activé. */}
-        {cfg.enabled && open && (
+        {shown && (
         <>
         {/* Tes outils : ceux que l'app ouvrira avec LMU. */}
         {/* Aucun outil mais des outils trouvés sur le PC : on passe directement à « Trouvés sur ton PC ». */}

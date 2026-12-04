@@ -48,11 +48,20 @@ fn setup_vosk() {
     // sherpa-onnx-c-api.dll + onnxruntime.dll, liées au démarrage elles aussi.
     let sherpa_dir = lib_dir.parent().unwrap().join("sherpa");
     println!("cargo:rerun-if-changed={}", sherpa_dir.display());
+    // Dossier déclaré au linker : cargo l'ajoute aussi au PATH de `cargo test`/`cargo run`,
+    // ce qui rend les DLL sherpa trouvables même si l'exe n'est pas dans target/<profile>.
+    println!("cargo:rustc-link-search=native={}", sherpa_dir.display());
     #[cfg(target_os = "windows")]
     {
         if let Ok(out) = std::env::var("OUT_DIR") {
-            // OUT_DIR = target/<profile>/build/<pkg>/out → remonter à target/<profile>.
-            if let Some(profile_dir) = Path::new(&out).ancestors().nth(3) {
+            // OUT_DIR = target/<profile>/build/<pkg>-<hash>/out (ancienne disposition) ou
+            // target/<profile>/build/<pkg>/<hash>/out (nouvelle « build-dir » de cargo) :
+            // on remonte jusqu'au dossier `build`, dont le parent est target/<profile>.
+            let profile_dir = Path::new(&out)
+                .ancestors()
+                .find(|a| a.file_name().and_then(|n| n.to_str()) == Some("build"))
+                .and_then(|b| b.parent());
+            if let Some(profile_dir) = profile_dir {
                 for dir in [&lib_dir, &sherpa_dir] {
                 if let Ok(rd) = fs::read_dir(dir) {
                     for e in rd.flatten() {

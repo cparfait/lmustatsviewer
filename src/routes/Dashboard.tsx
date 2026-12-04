@@ -36,6 +36,7 @@ import {
   formatSectorSeconds,
   formatDateTime,
   compareVersions,
+  formatSigned,
 } from "@/lib/utils";
 import {
   Route,
@@ -240,7 +241,7 @@ export function Dashboard() {
       },
       {
         label: t("dashboard.bestImprovement"),
-        value: ds.best_progression != null ? `+${ds.best_progression}` : "N/A",
+        value: ds.best_progression != null ? formatSigned(ds.best_progression) : "N/A",
         icon: TrendingUp,
       },
       {

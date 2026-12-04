@@ -14,7 +14,7 @@
  * communauté) : absentes → signalées « non disponibles » plutôt qu'inventées.
  */
 
-import { formatTime, formatSectorSeconds } from "../../utils";
+import { formatTime, formatSectorSeconds, meanFuelUse, usableFuelUse } from "../../utils";
 import type { SessionDetail, LapRow, ResultRow, StreamEventRow } from "../../api";
 import { computeRegularity } from "../../regularity";
 import { isContactOf, isPenaltyOf } from "../../streamEvents";
@@ -56,11 +56,6 @@ function classBest(results: ResultRow[], carClass: string): { lap: number; drive
     if (!best || r.best_lap < best.lap) best = { lap: r.best_lap, driver: r.driver_name };
   }
   return best;
-}
-
-/** Conso d'un tour (fraction) exploitable : ni ravitaillement (< 0) ni tour de sortie aberrant. */
-function usableFuelUse(v: number | null): number | null {
-  return v != null && v >= 0 && v <= 0.15 ? v : null;
 }
 
 /** « 0,Medium » → « Medium ». */
@@ -250,12 +245,13 @@ export function buildPostRaceContext(
 
   // Carburant : le jeu stocke des fractions du réservoir (start/finish déjà en %).
   if (player.start_fuel != null || player.finish_fuel != null) {
-    const uses = myLaps.map((l) => usableFuelUse(l.fuel_used)).filter((v): v is number => v != null);
-    const avg = uses.length > 0 ? uses.reduce((a, b) => a + b, 0) / uses.length : null;
+    // Même moyenne que la carte « % réservoir/tour » du détail de séance.
+    const mean = meanFuelUse(myLaps);
+    const avg = mean?.avg ?? null;
     lines.push(
       `Fuel (% of tank — the game stores tank fractions, not litres): start ${num(player.start_fuel, 1, "%")} → finish ${num(player.finish_fuel, 1, "%")}` +
         (avg != null && avg > 0
-          ? ` · avg use ${(avg * 100).toFixed(1)}% per lap over ${uses.length} laps (≈ ${Math.floor(1 / avg)} laps per full tank)`
+          ? ` · avg use ${(avg * 100).toFixed(1)}% per lap over ${mean?.laps ?? 0} laps (≈ ${Math.floor(1 / avg)} laps per full tank)`
           : ""),
     );
   }

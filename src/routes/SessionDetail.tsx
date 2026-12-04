@@ -32,6 +32,7 @@ import {
   formatSectorSeconds,
   formatDateTime,
   carNumberPrefix,
+  meanFuelUse,
 } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -384,13 +385,9 @@ function SessionView({ data }: { data: SessionDetailData }) {
     const distanceKm = (session.track_length / 1000) * valid.length;
     const avgSpeed = sum > 0 ? distanceKm / (sum / 3600) : 0;
     // Conso : fuel_used est une fraction 0..1 ; on l'exprime en % du réservoir.
-    const fuelUsed = valid
-      .map((l) => l.fuel_used)
-      .filter((v): v is number => v != null);
-    const fuelPerLap =
-      fuelUsed.length > 0
-        ? (fuelUsed.reduce((a, b) => a + b, 0) / fuelUsed.length) * 100
-        : null;
+    // Même règle que le coach (`meanFuelUse`) : ravitaillements et valeurs aberrantes exclus.
+    const fuelMean = meanFuelUse(playerLaps);
+    const fuelPerLap = fuelMean ? fuelMean.avg * 100 : null;
 
     // ── Tour optimal (#101) : celui calculé à l'indexation (SUIVI.md §3.2), le
     // même que sur le Dashboard et les Records. Jamais recalculé ici.

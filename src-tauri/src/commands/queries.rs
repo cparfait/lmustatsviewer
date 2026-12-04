@@ -250,12 +250,14 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
     stats.total_distance_km   = (valid_stats.2 / 1000.0 * 10.0).round() / 10.0;
     stats.total_distance_all_km = (all_laps.1 / 1000.0 * 10.0).round() / 10.0;
 
-    // Circuit / voiture favoris (max de tours valides cumulés).
+    // Circuit / voiture favoris (max de tours valides cumulés). À égalité, l'ordre
+    // alphabétique départage : le favori ne change pas d'un lancement à l'autre.
+    // Meilleur résultat / meilleure progression : à égalité, la séance la plus récente.
     stats.favorite_track = conn
         .query_row(
             "SELECT s.track FROM results r JOIN sessions s ON s.id = r.session_id
              WHERE r.is_player = 1 GROUP BY s.track
-             ORDER BY SUM(r.total_laps_valid) DESC LIMIT 1",
+             ORDER BY SUM(r.total_laps_valid) DESC, s.track ASC LIMIT 1",
             [],
             |row| row.get(0),
         )
@@ -263,7 +265,8 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
     stats.favorite_car = conn
         .query_row(
             "SELECT r.unique_car_name FROM results r WHERE r.is_player = 1
-             GROUP BY r.unique_car_name ORDER BY SUM(r.total_laps_valid) DESC LIMIT 1",
+             GROUP BY r.unique_car_name
+             ORDER BY SUM(r.total_laps_valid) DESC, r.unique_car_name ASC LIMIT 1",
             [],
             |row| row.get(0),
         )
@@ -274,8 +277,8 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
         "SELECT s.track, r.unique_car_name
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1 AND s.session_type = 'Race' AND s.setting = 'Multiplayer'
-           AND r.finish_status = 'Finished Normally'
-         ORDER BY r.class_position ASC LIMIT 1",
+           AND r.finish_status = 'Finished Normally' AND r.class_position >= 1
+         ORDER BY r.class_position ASC, s.timestamp DESC, s.id DESC LIMIT 1",
         [],
         |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
     ) {
@@ -288,7 +291,7 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
         "SELECT s.track, r.unique_car_name
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1 AND s.session_type = 'Race' AND r.progression IS NOT NULL
-         ORDER BY r.progression DESC LIMIT 1",
+         ORDER BY r.progression DESC, s.timestamp DESC, s.id DESC LIMIT 1",
         [],
         |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
     ) {
@@ -1264,6 +1267,32 @@ mod tests {
         assert_eq!(s.best_progression_track.as_deref(), Some("Monza"));
         assert_eq!(s.best_progression_car.as_deref(), Some("Car A"));
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// À égalité, le départage est fixe : favoris par ordre alphabétique, meilleur
+    /// résultat et meilleure progression sur la séance la plus récente.
+    #[test]
+    fn dashboard_ties_are_broken_the_same_way_every_time() {
+        let dir = std::env::temp_dir().join(format!("lmusv-dashboard-ties-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Deux victoires en ligne, même progression (+2), un tour valide chacune.
+        let old = driver("Me", "Car Z", 1, 3, "Finished Normally", &lap(1, 90.0));
+        write(&dir, "1.xml", 10_000, "Multiplayer", "Zolder", "Race", &old);
+        let recent = driver("Me", "Car A", 1, 3, "Finished Normally", &lap(1, 90.0));
+        write(&dir, "2.xml", 50_000, "Multiplayer", "Aragon", "Race", &recent);
+        let last = driver("Me", "Car M", 1, 3, "Finished Normally", &lap(1, 90.0));
+        write(&dir, "3.xml", 90_000, "Multiplayer", "Monza", "Race", &last);
+
+        let mut conn = crate::db::open_test_db();
+        crate::commands::indexer::sync_results(&mut conn, &dir, "Me").unwrap();
+        let s = dashboard_stats(&conn).unwrap();
+        assert_eq!(s.favorite_track.as_deref(), Some("Aragon"));
+        assert_eq!(s.favorite_car.as_deref(), Some("Car A"));
+        assert_eq!(s.best_finish_track.as_deref(), Some("Monza"));
+        assert_eq!(s.best_finish_car.as_deref(), Some("Car M"));
+        assert_eq!(s.best_progression_track.as_deref(), Some("Monza"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

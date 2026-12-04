@@ -3510,7 +3510,7 @@ export default {
     mConsistency: "Costanza",
     mTopSpeed: "Velocità max",
     mAvgSpeed: "Velocità media",
-    mFuelPerLap: "Carburante/giro",
+    mFuelPerLap: "% serbatoio/giro",
     mRacePace: "Passo gara",
     mTheoBest: "Migliore teorico",
     theoGain: "Guadagno potenziale",

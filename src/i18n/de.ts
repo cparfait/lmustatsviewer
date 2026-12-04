@@ -3515,7 +3515,7 @@ export default {
     mConsistency: "Konstanz",
     mTopSpeed: "Vmax",
     mAvgSpeed: "Ø Geschw.",
-    mFuelPerLap: "Sprit/Runde",
+    mFuelPerLap: "% Tank/Runde",
     mRacePace: "Renntempo",
     mTheoBest: "Theor. Bestzeit",
     theoGain: "Mögl. Gewinn",

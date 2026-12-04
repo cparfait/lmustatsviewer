@@ -3510,7 +3510,7 @@ export default {
     mConsistency: "Consistency",
     mTopSpeed: "Top speed",
     mAvgSpeed: "Avg speed",
-    mFuelPerLap: "Fuel/lap",
+    mFuelPerLap: "% tank/lap",
     mRacePace: "Race pace",
     mTheoBest: "Theoretical best",
     theoGain: "Potential gain",

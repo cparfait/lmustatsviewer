@@ -749,7 +749,7 @@ function RaceResultsCard({
     },
   ];
   const best =
-    data.bestFinish && data.bestFinish < 99 ? `P${data.bestFinish}` : null;
+    data.bestFinish != null && data.bestFinish >= 1 ? `P${data.bestFinish}` : null;
   const finishPct =
     data.racesTotal > 0
       ? Math.round((data.racesFinished / data.racesTotal) * 100)

@@ -14,8 +14,11 @@ import {
   formatDateTime,
   formatGap,
   formatSectorSeconds,
+  formatSigned,
   formatTime,
+  meanFuelUse,
   setAppTimezone,
+  usableFuelUse,
 } from "@/lib/utils";
 
 export function run(): void {
@@ -77,6 +80,19 @@ export function run(): void {
   setAppTimezone(null);
   eq(formatDateTime(0), "—", "horodatage absent");
   eq(formatDateShort(0), "—", "horodatage absent (court)");
+
+  section("affichage signé — formatSigned");
+  eq(formatSigned(3), "+3", "gain");
+  eq(formatSigned(0), "0", "nul");
+  eq(formatSigned(-3), "-3", "perte : jamais « +-3 »");
+
+  section("carburant — conso moyenne d'une séance");
+  const fl = (fuel_used: number | null, o: { pit?: boolean; valid?: boolean } = {}) => ({ fuel_used, is_pit: o.pit ?? false, is_valid: o.valid ?? true });
+  eq(usableFuelUse(-0.4), null, "ravitaillement : écarté");
+  eq(usableFuelUse(0.3), null, "30 % du réservoir en un tour : écarté");
+  eq(usableFuelUse(0.03), 0.03, "3 % : gardé");
+  eq(meanFuelUse([fl(0.03), fl(0.05), fl(-0.5), fl(0.3), fl(0.04, { pit: true }), fl(0.02, { valid: false }), fl(null)]), { avg: 0.04, laps: 2 }, "tours valides, hors stands, conso exploitable");
+  eq(meanFuelUse([fl(null), fl(-0.2)]), null, "aucun tour retenu : null");
 
   section("numéro de voiture");
   eq(carNumberPrefix(12), "#12 ", "préfixe avec espace");

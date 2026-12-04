@@ -3529,7 +3529,7 @@ export default {
     mConsistency: "Régularité",
     mTopSpeed: "Vmax",
     mAvgSpeed: "Vmoy",
-    mFuelPerLap: "Carb./tour",
+    mFuelPerLap: "% réservoir/tour",
     mRacePace: "Rythme course",
     mTheoBest: "Best théorique",
     theoGain: "Gain potentiel",

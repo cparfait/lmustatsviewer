@@ -40,6 +40,34 @@ const CLASS_RANKS: Record<string, number> = {
   GTE: 6,
 };
 
+/** Entier signé pour l'affichage : « +3 », « 0 », « -3 » (jamais « +-3 »). */
+export function formatSigned(n: number): string {
+  return n > 0 ? `+${n}` : String(n);
+}
+
+/**
+ * Conso d'un tour (fraction du réservoir) exploitable : ni ravitaillement (< 0) ni
+ * valeur aberrante (> 15 % du réservoir en un tour).
+ */
+export function usableFuelUse(v: number | null | undefined): number | null {
+  return v != null && v >= 0 && v <= 0.15 ? v : null;
+}
+
+/**
+ * Conso moyenne par tour d'une séance, en FRACTION du réservoir (le jeu n'écrit pas
+ * de litres dans ses résultats). Une seule règle pour le détail de séance et le coach :
+ * tours valides, hors passages aux stands, conso exploitable. `null` sans tour retenu.
+ */
+export function meanFuelUse(
+  laps: { fuel_used: number | null; is_pit: boolean | number; is_valid: boolean | number }[],
+): { avg: number; laps: number } | null {
+  const uses = laps
+    .filter((l) => !!l.is_valid && !l.is_pit)
+    .map((l) => usableFuelUse(l.fuel_used))
+    .filter((v): v is number => v != null);
+  return uses.length > 0 ? { avg: uses.reduce((a, b) => a + b, 0) / uses.length, laps: uses.length } : null;
+}
+
 /** Rang d'une classe (99 si inconnue). Accepte aussi « Hypercar » et « LMP2_ELMS ». */
 export function classOrder(cls: string): number {
   const key = (cls ?? "").replace(/_/g, " ").trim();

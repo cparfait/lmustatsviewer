@@ -1623,22 +1623,22 @@ function LapsTab({
                     <TableHead className="text-right">
                       <Tip content={t("sessionDetail.colVmaxTip")}>{t("sessionDetail.colVmax")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-amber-500">
+                    <TableHead className="text-right">
                       <Tip content={t("sessionDetail.colFuelTip")}>{t("sessionDetail.colFuel")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-amber-500">
+                    <TableHead className="text-right">
                       <Tip content={t("sessionDetail.colUsedTip")}>{t("sessionDetail.colUsed")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-sky-400">
+                    <TableHead className="text-right">
                       <Tip content={t("live.tireFL")}>{t("sessionDetail.colTireFL")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-sky-400">
+                    <TableHead className="text-right">
                       <Tip content={t("live.tireFR")}>{t("sessionDetail.colTireFR")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-sky-400">
+                    <TableHead className="text-right">
                       <Tip content={t("live.tireRL")}>{t("sessionDetail.colTireRL")}</Tip>
                     </TableHead>
-                    <TableHead className="text-right text-sky-400">
+                    <TableHead className="text-right">
                       <Tip content={t("live.tireRR")}>{t("sessionDetail.colTireRR")}</Tip>
                     </TableHead>
                     <TableHead className="text-center">
@@ -2406,10 +2406,10 @@ function TrackLimitsTab({
                   <TableHead className="text-center">
                     {t("sessionDetail.colLap")}
                   </TableHead>
-                  <TableHead className="text-right text-amber-500">
+                  <TableHead className="text-right">
                     <Tip content={t("sessionDetail.colWarningPtsTip")}>{t("sessionDetail.colWarningPts")}</Tip>
                   </TableHead>
-                  <TableHead className="text-right text-amber-500">
+                  <TableHead className="text-right">
                     <Tip content={t("sessionDetail.colTotalPtsTip")}>{t("sessionDetail.colTotalPts")}</Tip>
                   </TableHead>
                   <TableHead>{t("sessionDetail.colDriver")}</TableHead>

@@ -104,6 +104,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Ordine delle classi: la LMP2 ELMS viene ora prima della LMP2 WEC in tutte le pagine.",
           },
           {
+            en: "Session detail: column titles are all the same colour (track limits, lap table).",
+            fr: "Détail de séance : les titres de colonnes sont tous de la même couleur (limites de piste, tableau des tours).",
+            es: "Detalle de sesión: los títulos de las columnas tienen todos el mismo color (límites de pista, tabla de vueltas).",
+            de: "Sitzungsdetail: Alle Spaltentitel haben dieselbe Farbe (Streckenbegrenzungen, Rundentabelle).",
+            it: "Dettaglio sessione: i titoli delle colonne hanno tutti lo stesso colore (limiti di pista, tabella dei giri).",
+          },
+          {
             en: "Setups: the “All setups” list gets the same eye button as the session list.",
             fr: "Setups : la liste « Tous les setups » reçoit le même bouton œil que la liste des séances.",
             es: "Setups: la lista «Todos los setups» recibe el mismo botón de ojo que la lista de sesiones.",

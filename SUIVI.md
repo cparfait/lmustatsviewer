@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 11) — Détail de séance : titres de colonnes d'une seule couleur
+
+- Demande du mainteneur (capture « Limites de piste ») : titres tous de la même couleur.
+- ✅ `SessionDetail.tsx` : couleur retirée des titres « Pts avert. » / « Pts cumul » (limites de piste) et, par cohérence, de « Carburant » / « Conso » / pneus du tableau des tours. Les valeurs des cellules gardent leur couleur.
+- ✅ `tsc -b`, eslint, `npm test` OK. Non vu à l'écran.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 10) — Setups : œil dans « Tous les setups »
 
 - Demande du mainteneur (captures) : même repère que la liste des séances.

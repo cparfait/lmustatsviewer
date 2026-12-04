@@ -104,6 +104,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Ordine delle classi: la LMP2 ELMS viene ora prima della LMP2 WEC in tutte le pagine.",
           },
           {
+            en: "Setups: the “All setups” list gets the same eye button as the session list.",
+            fr: "Setups : la liste « Tous les setups » reçoit le même bouton œil que la liste des séances.",
+            es: "Setups: la lista «Todos los setups» recibe el mismo botón de ojo que la lista de sesiones.",
+            de: "Setups: Die Liste „Alle Setups“ erhält dieselbe Augen-Schaltfläche wie die Sitzungsliste.",
+            it: "Setup: l'elenco «Tutti i setup» riceve lo stesso pulsante occhio dell'elenco delle sessioni.",
+          },
+          {
             en: "Session detail: penalties and incidents are laid out in columns (driver, penalty, reason, what was hit) instead of the game's raw text. Driver names line up whatever the car number.",
             fr: "Détail de séance : les pénalités et les incidents sont rangés en colonnes (pilote, pénalité, motif, ce qui a été touché) au lieu du texte brut du jeu. Les noms des pilotes sont alignés quel que soit le numéro de la voiture.",
             es: "Detalle de sesión: las penalizaciones y los incidentes se ordenan en columnas (piloto, penalización, motivo, lo que se tocó) en lugar del texto bruto del juego. Los nombres de los pilotos quedan alineados sea cual sea el número del coche.",

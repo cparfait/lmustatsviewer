@@ -17,6 +17,7 @@ import {
   Search,
   Users,
   CloudRain,
+  Eye,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tip } from "@/components/ui/tooltip";
@@ -1001,6 +1002,9 @@ function GlobalView({
           <Table className="w-full text-xs">
             <TableHeader>
               <TableRow className="border-primary/40">
+                <TableHead className="px-2 py-1.5 w-14 text-center font-medium">
+                  {t("sessions.colDetails")}
+                </TableHead>
                 <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.classTip")}>{t("setups.class")}</Tip>
                 </TableHead>
@@ -1037,10 +1041,16 @@ function GlobalView({
                   key={r.setup.id}
                   onClick={() => navigate(`/setups/${r.setup.id}`)}
                   className={cn(
-                    "border-b border-border/40 last:border-0 cursor-pointer hover:bg-accent/40 transition-colors",
+                    "group border-b border-border/40 last:border-0 cursor-pointer hover:bg-accent/40 transition-colors",
                     idx % 2 === 1 && "bg-muted/30"
                   )}
                 >
+                  {/* Même œil que la liste des séances : la ligne entière ouvre le setup. */}
+                  <TableCell className="px-2 py-1.5">
+                    <div className="mx-auto flex h-5 w-5 items-center justify-center rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                      <Eye className="h-3 w-3" />
+                    </div>
+                  </TableCell>
                   <TableCell className="px-3 py-1.5">
                     <ClassBadge carClass={r.carClass} size="sm" />
                   </TableCell>

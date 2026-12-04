@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 10) — Setups : œil dans « Tous les setups »
+
+- Demande du mainteneur (captures) : même repère que la liste des séances.
+- ✅ `Setups.tsx` (`GlobalView`) : première colonne « Détails » avec l'œil (`sessions.colDetails`, pas de nouvelle clé) ; la ligne entière ouvrait déjà le setup, l'œil le rend visible et s'allume au survol de la ligne.
+- ✅ `tsc -b` OK, eslint OK, `npm test` 9120 OK. Non vu à l'écran.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur ; puis lot 6 de l'audit (6.1 à 6.6).
+
 ### 2026-12-04 (suite 9) — Détail de séance : pénalités et incidents en colonnes
 
 - Retour d'essai du mainteneur (captures) : onglets Pénalités et Incidents en texte brut du jeu, noms décalés par la largeur des numéros.

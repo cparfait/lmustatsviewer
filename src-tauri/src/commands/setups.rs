@@ -896,7 +896,15 @@ pub struct UpdateSetupPayload {
 ///    retiré si elle change (il serait faux). La ligne devient `Clé=Valeur`.
 ///
 /// Un texte vide ou sur plusieurs lignes (il casserait le fichier) vaut « non fourni ».
-fn apply_section_updates(svm: &mut SvmFile, updates: &[SvmSection]) {
+///
+/// Une valeur contenant un caractère de contrôle (saut de ligne surtout : il
+/// ajouterait des lignes au `.svm`) est refusée, et rien n'est modifié.
+fn apply_section_updates(svm: &mut SvmFile, updates: &[SvmSection]) -> Result<(), AppError> {
+    for p in updates.iter().flat_map(|s| &s.params) {
+        if p.value.chars().any(char::is_control) {
+            return Err(AppError::Parse(format!("valeur invalide pour le réglage {}", p.key)));
+        }
+    }
     for updated_section in updates {
         if let Some(sec) = svm.sections.iter_mut().find(|s| s.name == updated_section.name) {
             for updated_param in &updated_section.params {
@@ -915,6 +923,7 @@ fn apply_section_updates(svm: &mut SvmFile, updates: &[SvmSection]) {
             }
         }
     }
+    Ok(())
 }
 
 #[tauri::command]
@@ -940,7 +949,7 @@ fn update_setup_in(db: &DbState, payload: UpdateSetupPayload) -> Result<(), AppE
     // écraserait ses réglages sans prévenir.
     let mut svm = load_svm_from_disk(&entry.svm_path, entry.content_json.as_deref())?;
 
-    apply_section_updates(&mut svm, &payload.sections);
+    apply_section_updates(&mut svm, &payload.sections)?;
 
     let new_content = write_svm(&svm);
 
@@ -2110,10 +2119,26 @@ mod update_tests {
         )
         .unwrap();
         let mut svm = parse_svm(SVM).unwrap();
-        apply_section_updates(&mut svm, &[sec]);
+        apply_section_updates(&mut svm, &[sec]).unwrap();
         let text = write_svm(&svm);
         assert_eq!(line_of(&text, "CamberSetting"), "CamberSetting=6");
         assert_eq!(line_of(&text, "SpringSetting"), "SpringSetting=3//120 N/mm");
+    }
+
+    /// Une valeur avec saut de ligne ajouterait des lignes au fichier : refusée,
+    /// et aucun réglage du lot n'est appliqué.
+    #[test]
+    fn a_value_with_a_control_character_is_refused() {
+        for bad in ["6\nRWSetting=0", "6\r", "6\u{0}", "\t6"] {
+            let mut svm = parse_svm(SVM).unwrap();
+            let before = write_svm(&svm);
+            let sec = SvmSection {
+                name: "FRONTLEFT".into(),
+                params: vec![param("SpringSetting", "4", None), param("CamberSetting", bad, None)],
+            };
+            assert!(apply_section_updates(&mut svm, &[sec]).is_err(), "{bad:?}");
+            assert_eq!(write_svm(&svm), before, "{bad:?}");
+        }
     }
 
     #[test]
@@ -2123,7 +2148,7 @@ mod update_tests {
             name: "FRONTLEFT".into(),
             params: vec![param("CamberSetting", "6", Some("  ")), param("SpringSetting", "4", Some("a\nb=c"))],
         };
-        apply_section_updates(&mut svm, &[sec]);
+        apply_section_updates(&mut svm, &[sec]).unwrap();
         let text = write_svm(&svm);
         assert_eq!(line_of(&text, "CamberSetting"), "CamberSetting=6");
         assert_eq!(line_of(&text, "SpringSetting"), "SpringSetting=4");

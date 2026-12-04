@@ -195,6 +195,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Lap chart: the comparison labels are now translated, and close buttons are announced by screen readers.",
+            fr: "Graphe de tours : les libellés de la comparaison sont maintenant traduits, et les boutons de fermeture sont annoncés par les lecteurs d'écran.",
+            es: "Gráfico de vueltas: las etiquetas de la comparación ahora están traducidas y los lectores de pantalla anuncian los botones de cierre.",
+            de: "Rundendiagramm: Die Beschriftungen des Vergleichs sind jetzt übersetzt, und Schließen-Schaltflächen werden von Screenreadern angesagt.",
+            it: "Grafico dei giri: le etichette del confronto sono ora tradotte e i pulsanti di chiusura vengono annunciati dagli screen reader.",
+          },
+          {
+            en: "Car logos: they now appear on first display.",
+            fr: "Logos des voitures : ils apparaissent maintenant dès le premier affichage.",
+            es: "Logos de los coches: ahora aparecen desde la primera visualización.",
+            de: "Fahrzeuglogos: Sie erscheinen jetzt schon bei der ersten Anzeige.",
+            it: "Loghi delle auto: ora compaiono già alla prima visualizzazione.",
+          },
+          {
             en: "Leaderboards and Sessions: a failed load now shows a message with a Retry button instead of an empty table.",
             fr: "Classements et Sessions : un chargement raté affiche maintenant un message avec un bouton Réessayer, au lieu d'un tableau vide.",
             es: "Clasificaciones y Sesiones: una carga fallida muestra ahora un mensaje con un botón Reintentar en lugar de una tabla vacía.",

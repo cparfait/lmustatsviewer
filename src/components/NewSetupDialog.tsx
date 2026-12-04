@@ -141,7 +141,7 @@ export function NewSetupDialog({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            onClick={onClose}
+            onClick={onClose} aria-label={t("coach.close")}
           >
             <X className="h-4 w-4" />
           </Button>

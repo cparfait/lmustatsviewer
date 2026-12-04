@@ -58,7 +58,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
               <div className="text-xs text-muted-foreground mt-0.5">{t("live.rrSubtitle")}</div>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("coach.close")}>
             <X className="h-4 w-4" />
           </Button>
         </div>

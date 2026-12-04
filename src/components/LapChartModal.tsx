@@ -515,7 +515,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
               </Button>
             )}
 
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("coach.close")}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -851,15 +851,15 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                         <span className="font-semibold text-foreground truncate">{data.unique_car_name}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Best</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpBest")}</span>
                         <span className="font-mono font-semibold text-success">{formatTime(bestLap)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Tours</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpLaps")}</span>
                         <span>{data.laps.filter(l => l.is_valid).length}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Date</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpDate")}</span>
                         <span>{formatDateTime(data.timestamp)}</span>
                       </div>
                     </div>
@@ -883,15 +883,15 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                         <span className="font-semibold truncate" style={{ color: COLOR_COMPARE }}>{compareData.unique_car_name}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Best</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpBest")}</span>
                         <span className="font-mono font-semibold" style={{ color: COLOR_COMPARE }}>{formatTime(bestLapCompare)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Tours</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpLaps")}</span>
                         <span>{compareData.laps.filter(l => l.is_valid).length}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Date</span>
+                        <span className="text-muted-foreground">{t("lapChart.cmpDate")}</span>
                         <span>{formatDateTime(compareData.timestamp)}</span>
                       </div>
                     </div>

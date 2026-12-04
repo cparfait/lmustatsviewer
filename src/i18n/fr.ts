@@ -3396,6 +3396,9 @@ export default {
     home: "Retour au tableau de bord",
   },
   lapChart: {
+    cmpBest: "Meilleur",
+    cmpLaps: "Tours",
+    cmpDate: "Date",
     title: "Graphe de tours",
     loading: "Chargement des tours…",
     series: "Séries",

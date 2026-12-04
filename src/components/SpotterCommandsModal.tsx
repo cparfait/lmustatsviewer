@@ -196,7 +196,7 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
               <RotateCcw className="h-3 w-3" />
               {t("config.spotterCmdResetAll")}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleClose}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleClose} aria-label={t("coach.close")}>
               <X className="h-4 w-4" />
             </Button>
           </div>

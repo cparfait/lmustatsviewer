@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { getCarImageSlugSync } from "@/lib/staticData";
 
 /**
- * Image (rendu) d'une voiture, chargée depuis `public/cars/<slug>.webp|png`.
+ * Image (rendu) d'une voiture, chargée depuis `public/cars/<slug>.png`.
  *
  * Discret par nature : si aucune image n'existe pour le modèle, le composant ne
- * rend RIEN (essaie .webp puis .png puis .svg, puis abandonne). Aucune config
- * requise — il suffit de déposer le fichier image nommé d'après le slug du modèle.
+ * rend RIEN. Aucune config requise — il suffit de déposer le fichier image nommé
+ * d'après le slug du modèle.
  *
- * Le `.svg` final sert de repli « silhouette » (placeholder neutre teinté par
- * classe) tant que le vrai rendu .webp/.png n'a pas été déposé.
+ * Tous les rendus livrés sont des `.png` : demander d'abord un `.webp` faisait
+ * une requête en échec par voiture affichée. Pour livrer un autre format,
+ * l'ajouter ici, dans l'ordre d'essai.
  */
-const EXTS = ["webp", "png", "svg"] as const;
+const EXTS = ["png"] as const;
 
 export function CarImage({
   carName,

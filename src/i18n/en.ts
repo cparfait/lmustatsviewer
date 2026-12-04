@@ -3390,6 +3390,9 @@ export default {
     home: "Back to dashboard",
   },
   lapChart: {
+    cmpBest: "Best",
+    cmpLaps: "Laps",
+    cmpDate: "Date",
     title: "Lap Chart",
     loading: "Loading laps…",
     series: "Series",

@@ -3390,6 +3390,9 @@ export default {
     home: "Torna alla dashboard",
   },
   lapChart: {
+    cmpBest: "Migliore",
+    cmpLaps: "Giri",
+    cmpDate: "Data",
     title: "Grafico dei giri",
     loading: "Caricamento dei giri…",
     series: "Serie",

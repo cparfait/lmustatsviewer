@@ -3394,6 +3394,9 @@ export default {
     home: "Volver al panel",
   },
   lapChart: {
+    cmpBest: "Mejor",
+    cmpLaps: "Vueltas",
+    cmpDate: "Fecha",
     title: "Gráfico de vueltas",
     loading: "Cargando vueltas…",
     series: "Series",

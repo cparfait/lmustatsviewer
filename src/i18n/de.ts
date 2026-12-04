@@ -3395,6 +3395,9 @@ export default {
     home: "Zurück zum Dashboard",
   },
   lapChart: {
+    cmpBest: "Beste",
+    cmpLaps: "Runden",
+    cmpDate: "Datum",
     title: "Rundendiagramm",
     loading: "Runden werden geladen…",
     series: "Reihen",

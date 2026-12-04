@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Keyboard: the overlay appearance window now keeps Tab inside it and gives the focus back when closed.",
+            fr: "Clavier : la fenêtre d'apparence des overlays garde maintenant Tab à l'intérieur et rend le focus à la fermeture.",
+            es: "Teclado: la ventana de apariencia de los overlays ahora mantiene Tab en su interior y devuelve el foco al cerrarse.",
+            de: "Tastatur: Das Fenster für das Aussehen der Overlays hält Tab jetzt im Fenster und gibt den Fokus beim Schließen zurück.",
+            it: "Tastiera: la finestra dell'aspetto degli overlay ora tiene Tab al suo interno e restituisce il focus alla chiusura.",
+          },
+          {
             en: "Keyboard: the overlay profile creation window now keeps Tab inside it, closes with Escape and gives the focus back when closed.",
             fr: "Clavier : la fenêtre de création d'un profil d'overlays garde maintenant Tab à l'intérieur, se ferme avec Échap et rend le focus à la fermeture.",
             es: "Teclado: la ventana de creación de un perfil de overlays ahora mantiene Tab en su interior, se cierra con Escape y devuelve el foco al cerrarse.",

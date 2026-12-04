@@ -7,15 +7,16 @@
  * centrée par flex comme avant, et un clic sur le voile (pas sur la carte)
  * ferme. Le composant se monte quand la modale s'ouvre (`{ouvert && <Modal>}`).
  *
- * ⚠️ Un panneau porté dans `document.body` par un portail maison (`Combobox`,
- * `ColorPicker`) se retrouve HORS du contenu Radix, donc inerte : à traiter
- * avant d'y migrer une modale qui en contient. Les listes Radix (`Select`)
- * fonctionnent telles quelles.
+ * Les panneaux maison (`Combobox`, `ColorPicker`) sont portés DANS le contenu
+ * de la modale (`PanelContainerContext`) : dans `document.body`, ils seraient
+ * hors du dialogue Radix, donc inertes. Échap ferme d'abord un panneau ouvert,
+ * puis la modale. Les listes Radix (`Select`) fonctionnent telles quelles.
  */
 
 import { useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
+import { PANEL_ATTR, PanelContainerContext } from "@/components/ui/use-anchored-panel";
 
 export function Modal({
   label,
@@ -40,6 +41,7 @@ export function Modal({
   const [opener] = useState<HTMLElement | null>(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
+  const [content, setContent] = useState<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Root
       open
@@ -49,7 +51,12 @@ export function Modal({
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
+          ref={setContent}
           aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            // Un panneau maison est ouvert : Échap le ferme (son propre écouteur), pas la modale.
+            if (content?.querySelector(`[${PANEL_ATTR}]`)) e.preventDefault();
+          }}
           aria-modal="true"
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -64,7 +71,7 @@ export function Modal({
           }}
         >
           <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>
-          {children}
+          <PanelContainerContext.Provider value={content}>{children}</PanelContainerContext.Provider>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

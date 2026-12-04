@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAnchoredPanel } from "@/components/ui/use-anchored-panel";
+import { useAnchoredPanel, usePanelContainer } from "@/components/ui/use-anchored-panel";
 import { enterChoice } from "@/components/ui/combobox-logic";
 
 /**
@@ -66,6 +66,7 @@ export function Combobox({
     // Mode flèche : la liste prend la largeur des ids (pas de troncature).
     width: toggle ? "min-trigger" : "trigger",
   });
+  const container = usePanelContainer();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [active, setActive] = useState(0);
   // Ouverte par la flèche : toute la liste, sans filtre, jusqu'à la frappe.
@@ -244,6 +245,7 @@ export function Combobox({
         createPortal(
           <div
             ref={panelRef}
+            data-anchored-panel=""
             style={style}
             // Garde le focus dans le champ quand on saisit la barre de défilement :
             // ce blur aurait valeur de « quitter le champ » pour l'appelant.
@@ -281,7 +283,7 @@ export function Combobox({
               })}
             </div>
           </div>,
-          document.body,
+          container,
         )}
     </>
   );

@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -79,23 +80,9 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
   const setLook = useOverlaysStore((s) => s.setLook);
   const instrument = look.style === "instrument";
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <Card
-        className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label={t("overlays.look.title")} onClose={onClose} className="p-4">
+      <Card className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden">
         <div className="flex items-start gap-3 border-b border-border p-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold">{t("overlays.look.title")}</h2>
@@ -156,6 +143,6 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       </Card>
-    </div>
+    </Modal>
   );
 }

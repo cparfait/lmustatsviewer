@@ -882,6 +882,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-04 (suite 25) — Audit 7.1 : panneaux maison utilisables dans une modale, `OverlayLookSettings` (14 modales)
+
+- ✅ **`Combobox` et `ColorPicker` dans une modale Radix.** `use-anchored-panel.ts` expose `PanelContainerContext` / `usePanelContainer()` : hors modale le panneau est porté dans `document.body` comme avant ; dans `ui/modal.tsx`, il est porté dans le contenu de la modale (sinon : hors du dialogue, donc clics ignorés, masqué aux lecteurs d'écran, champ hex incapable de garder le focus). Le panneau porte `data-anchored-panel` ; la modale s'en sert dans `onEscapeKeyDown` : Échap ferme d'abord le panneau, puis la modale au second appui.
+- 🐛 **Défaut trouvé à l'essai et corrigé** : le style initial du panneau était vide ; le temps d'un rendu, il prenait place dans le flex de la modale, décalait la carte centrée, et le déclencheur était mesuré au mauvais endroit (panneau ouvert 116 px trop à gauche). Le style initial est maintenant `position: fixed`.
+- ✅ **`OverlayLookSettings` migrée** sur `ui/modal.tsx`. Vérification faite : elle ne contient en réalité ni `ColorPicker` ni `Combobox` (seulement des `Select` Radix et des interrupteurs) ; le travail sur les panneaux sert aux modales à venir (`ConfigV2`).
+- ✅ **Vérifié dans un navigateur**, banc d'essai temporaire (supprimé), `ColorPicker` hors modale puis dans une modale : panneau dans `body` hors modale et dans le dialogue en modale, aligné sous son déclencheur dans les deux cas, clic sur un préréglage pris en compte, champ hex qui garde le focus, Échap ferme le panneau seul puis la modale, focus rendu au bouton d'ouverture, console sans erreur. **`Combobox` non essayé** (même mécanisme, même code de portail). **`OverlayLookSettings` non vue dans l'app.**
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK.
+- ⏳ **Reste de 7.1** : `GuidedTour` (à étudier : met en avant des éléments de la page), modales de `Classement` (page verrouillée : demander), `IntroVideo` (laissée exprès) ; `AICoachPanel`, `WhatsNewModal`, `ConfigV2` quand l'autre session aura commité.
+- 📋 **Prochaine étape** : essai du mainteneur au clavier sur les 14 modales migrées, et des sélecteurs de couleur / listes à suggestions hors modale (Overlays, Config) pour confirmer qu'ils n'ont pas bougé.
+
 ### 2026-12-04 (suite 24) — Audit 7.1, quatrième lot (13 modales) + correctif de la coquille
 
 - ✅ **`Overlays.tsx`** : `CreateProfileModal` migrée sur `ui/modal.tsx` (elle n'avait pas d'Échap). Le `ColorPicker` de la page est hors de cette modale.

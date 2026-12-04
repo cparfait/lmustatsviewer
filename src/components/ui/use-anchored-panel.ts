@@ -1,4 +1,23 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+/**
+ * Où porter le panneau. Hors d'une modale : `document.body`. Dans une modale
+ * (`ui/modal.tsx`) : le contenu de la modale — un panneau porté dans `body`
+ * serait hors du dialogue Radix, donc inerte (clics ignorés), masqué aux
+ * lecteurs d'écran, et son champ ne pourrait pas garder le focus.
+ */
+export const PanelContainerContext = createContext<HTMLElement | null>(null);
+
+/** Conteneur du portail pour le panneau courant. */
+export function usePanelContainer(): HTMLElement {
+  return useContext(PanelContainerContext) ?? document.body;
+}
+
+/**
+ * Attribut posé sur tout panneau ouvert : la modale s'en sert pour laisser Échap
+ * fermer le panneau sans se fermer elle-même.
+ */
+export const PANEL_ATTR = "data-anchored-panel";
 
 /**
  * Panneau flottant ancré sous un déclencheur, **rendu dans le DOM** (à porter
@@ -28,7 +47,10 @@ export function useAnchoredPanel<T extends HTMLElement = HTMLElement>({
   const triggerRef = useRef<T | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
-  const [style, setStyle] = useState<React.CSSProperties>({});
+  // `fixed` dès le premier rendu : avant la première mesure, le panneau ne doit pas
+  // prendre place dans la mise en page de son conteneur (dans une modale, il
+  // décalait la carte centrée, et la mesure du déclencheur était fausse).
+  const [style, setStyle] = useState<React.CSSProperties>({ position: "fixed" });
 
   const place = useCallback(() => {
     const el = triggerRef.current;

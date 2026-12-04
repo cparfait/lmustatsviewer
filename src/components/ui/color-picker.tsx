@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { useAnchoredPanel } from "@/components/ui/use-anchored-panel";
+import { useAnchoredPanel, usePanelContainer } from "@/components/ui/use-anchored-panel";
 
 /**
  * Sélecteur de couleur **rendu dans la page**, en remplacement de
@@ -123,6 +123,7 @@ export function ColorPicker({
 }) {
   const { open, setOpen, triggerRef, panelRef, style } =
     useAnchoredPanel<HTMLButtonElement>();
+  const container = usePanelContainer();
   const [hsv, setHsv] = useState<[number, number, number]>(() => {
     const rgb = hexToRgb(value) ?? [0, 0, 0];
     return rgbToHsv(...rgb);
@@ -198,6 +199,7 @@ export function ColorPicker({
         createPortal(
           <div
             ref={panelRef}
+            data-anchored-panel=""
             style={style}
             className="z-[80] w-[232px] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg"
           >
@@ -273,7 +275,7 @@ export function ColorPicker({
               ))}
             </div>
           </div>,
-          document.body,
+          container,
         )}
     </>
   );

@@ -11,7 +11,7 @@
  *  - Mini-table des 5 meilleurs tours sous le graphe
  */
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +36,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -268,7 +269,6 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
   const [showClassBest, setShowClassBest] = useState(true);
   const [showAlienRef, setShowAlienRef] = useState(true);
 
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   // Chargement données session
   useEffect(() => {
@@ -287,15 +287,6 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
       .then((bm) => { setBenchmarks(bm); setOhneOffline(false); })
       .catch(() => { setBenchmarks([]); setOhneOffline(true); });
   }, [showOhneSpeed]);
-
-  // Fermeture Échap
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
 
   // Chargement des candidats à la comparaison
   const handleOpenComparePicker = useCallback(async () => {
@@ -405,13 +396,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
   // ── Rendu ──────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === overlayRef.current) onClose();
-      }}
-    >
+    <Modal label={t("lapChart.title")} onClose={onClose} className="p-4">
       <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
 
         {/* ── Header ── */}
@@ -1018,6 +1003,6 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

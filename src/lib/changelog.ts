@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Keyboard: the new setup, setup detail and lap chart windows now keep Tab inside them, close with Escape and give the focus back where it was.",
+            fr: "Clavier : les fenêtres de nouveau setup, de détail d'un setup et du graphe de tours gardent maintenant Tab à l'intérieur, se ferment avec Échap et rendent le focus là où il était.",
+            es: "Teclado: las ventanas de nuevo setup, detalle de un setup y gráfico de vueltas ahora mantienen Tab en su interior, se cierran con Escape y devuelven el foco a donde estaba.",
+            de: "Tastatur: Die Fenster für neues Setup, Setup-Details und Rundendiagramm halten Tab jetzt im Fenster, schließen mit Escape und geben den Fokus dorthin zurück, wo er war.",
+            it: "Tastiera: le finestre di nuovo setup, dettaglio di un setup e grafico dei giri ora tengono Tab al loro interno, si chiudono con Esc e restituiscono il focus dov'era.",
+          },
+          {
             en: "Lap chart: the comparison labels are now translated, and close buttons are announced by screen readers.",
             fr: "Graphe de tours : les libellés de la comparaison sont maintenant traduits, et les boutons de fermeture sont annoncés par les lecteurs d'écran.",
             es: "Gráfico de vueltas: las etiquetas de la comparación ahora están traducidas y los lectores de pantalla anuncian los botones de cierre.",

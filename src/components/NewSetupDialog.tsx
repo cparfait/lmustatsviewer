@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
 import {
   setups as setupsApi,
   type SetupEntry,
@@ -125,12 +126,7 @@ export function NewSetupDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Modal label={t("setups.newSetup")} onClose={onClose}>
       <Card className="w-full max-w-lg mx-4">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-base flex items-center gap-2">
@@ -376,6 +372,6 @@ export function NewSetupDialog({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </Modal>
   );
 }

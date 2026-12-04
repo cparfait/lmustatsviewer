@@ -57,6 +57,7 @@ import { editedPatches } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, paramId, resolveIndex, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { FLAG_SETUP_AUDIT, FLAG_SETUP_PLATES, FLAG_SETUP_PROFILES, FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
+import { Modal } from "@/components/ui/modal";
 
 // ── Onglets de l'éditeur (regroupement logique des sections SVM) ─────────────
 
@@ -414,7 +415,7 @@ export function SetupDetail() {
 
   if (loading) {
     return (
-      <ModalShell onClose={closeModal}>
+      <ModalShell label={t("setups.title")} onClose={closeModal}>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
@@ -424,7 +425,7 @@ export function SetupDetail() {
 
   if (!entry || !svm) {
     return (
-      <ModalShell onClose={closeModal}>
+      <ModalShell label={t("setupDetail.notFound")} onClose={closeModal}>
         <div className="p-8 flex flex-col items-center gap-3">
           <p className="text-muted-foreground">{t("setupDetail.notFound")}</p>
           <Button variant="outline" size="sm" onClick={closeModal}>
@@ -436,7 +437,7 @@ export function SetupDetail() {
   }
 
   return (
-    <ModalShell onClose={closeModal} compact>
+    <ModalShell label={entry.name.replace(/\.svm$/i, "")} onClose={closeModal} compact>
       {/* En-tête — icône + titre + sous-titre + bouton fermer (style V1) */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-background/60 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -794,30 +795,19 @@ export function SetupDetail() {
  */
 function ModalShell({
   children,
+  label,
   onClose,
   compact,
 }: {
   children: React.ReactNode;
+  /** Nom annoncé par les lecteurs d'écran. */
+  label: string;
   onClose: () => void;
   /** Mode plein avec sidebar/footer : 4xl + 92vh. Sinon dialogue minimal. */
   compact?: boolean;
 }) {
-  // Esc → fermeture.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Modal label={label} onClose={onClose} className="p-4">
       <div
         className={cn(
           "w-full bg-card border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col",
@@ -826,7 +816,7 @@ function ModalShell({
       >
         {children}
       </div>
-    </div>
+    </Modal>
   );
 }
 

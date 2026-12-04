@@ -45,8 +45,13 @@ export function run(): void {
   eq(formatSectorSeconds(undefined), "—", "secteur absent");
 
   section("règles §3.6 — ordre des classes");
-  const ordered = ["Hyper", "LMP2 WEC", "LMP2 ELMS", "LMP3", "GT3", "GTE"];
-  eq(ordered.map(classOrder).join(","), "1,2,3,4,5,6", "ordre canonique");
+  const ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE"];
+  eq(ordered.map(classOrder).join(","), "1,2,3,4,5,6", "ordre canonique : LMP2 ELMS avant LMP2 WEC");
+  eq(
+    ["Hypercar", "LMP2_ELMS", "LMP2_WEC", " GT3 "].map(classOrder).join(","),
+    "1,2,3,5",
+    "mêmes rangs pour les noms du live (Hypercar, LMP2_ELMS…)",
+  );
   eq(classOrder("Inconnue"), 99, "classe inconnue en dernier");
   // Aligné sur `class_order` (Rust) : une LMP2 sans catégorie WEC/ELMS reste
   // avant la LMP3, jamais après la GTE.

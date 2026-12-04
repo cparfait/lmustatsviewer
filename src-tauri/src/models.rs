@@ -5,20 +5,32 @@
 
 use serde::Serialize;
 
-/// Ordre canonique des classes (V3 = V1 + distinction LMP2 WEC / ELMS).
+/// Ordre canonique des classes (SUIVI §3.6) : seule table côté Rust, son pendant
+/// TypeScript est `CLASS_RANKS` (`src/lib/utils.ts`).
+///  - LMP2 ELMS avant LMP2 WEC : même châssis, mais l'ELMS (plus d'appui, plus
+///    légère) est la plus rapide en piste.
+///  - LMP2 non résolue (catégorie sans WEC/ELMS) : dans la famille LMP2, avant
+///    LMP3 — jamais rejetée à 99 après GTE.
+///  - GT3 avant GTE : la classe actuelle avant celle retirée fin 2023.
+pub const CLASS_RANKS: [(&str, i32); 7] = [
+    ("Hyper", 1),
+    ("LMP2 ELMS", 2),
+    ("LMP2 WEC", 3),
+    ("LMP2", 3),
+    ("LMP3", 4),
+    ("GT3", 5),
+    ("GTE", 6),
+];
+
+/// Rang d'une classe (99 si inconnue).
 pub fn class_order(class: &str) -> i32 {
-    match class {
-        "Hyper" => 1,
-        "LMP2 WEC" => 2,
-        "LMP2 ELMS" => 3,
-        // LMP2 non résolu (catégorie sans WEC/ELMS) : reste dans la famille LMP2,
-        // avant LMP3 — jamais rejeté à 99 après GTE.
-        "LMP2" => 3,
-        "LMP3" => 4,
-        "GT3" => 5,
-        "GTE" => 6,
-        _ => 99,
-    }
+    CLASS_RANKS.iter().find(|(c, _)| *c == class).map_or(99, |(_, r)| *r)
+}
+
+/// Expression SQL donnant le rang de classe de `column` (même table que `class_order`).
+pub fn class_order_sql(column: &str) -> String {
+    let cases: String = CLASS_RANKS.iter().map(|(c, r)| format!(" WHEN '{c}' THEN {r}")).collect();
+    format!("CASE {column}{cases} ELSE 99 END")
 }
 
 /// Normalise le nom de classe d'une voiture.
@@ -131,9 +143,15 @@ mod tests {
 
     #[test]
     fn class_order_follows_locked_ranking() {
-        let ordered = ["Hyper", "LMP2 WEC", "LMP2 ELMS", "LMP3", "GT3", "GTE"];
+        let ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE"];
         let ranks: Vec<i32> = ordered.iter().map(|c| class_order(c)).collect();
         assert_eq!(ranks, vec![1, 2, 3, 4, 5, 6]);
+        // Le tri SQL vient de la même table.
+        assert_eq!(
+            class_order_sql("r.car_class"),
+            "CASE r.car_class WHEN 'Hyper' THEN 1 WHEN 'LMP2 ELMS' THEN 2 WHEN 'LMP2 WEC' THEN 3 \
+             WHEN 'LMP2' THEN 3 WHEN 'LMP3' THEN 4 WHEN 'GT3' THEN 5 WHEN 'GTE' THEN 6 ELSE 99 END"
+        );
         // LMP2 non résolu : reste dans la famille LMP2, avant LMP3.
         assert_eq!(class_order("LMP2"), 3);
         assert_eq!(class_order("Inconnue"), 99);

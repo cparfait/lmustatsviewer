@@ -10,7 +10,7 @@ use tauri::State;
 
 use crate::db::{get_conn, DbState};
 use crate::error::AppError;
-use crate::models::{class_order, compute_optimal_lap};
+use crate::models::{class_order, class_order_sql, compute_optimal_lap};
 
 // ===========================================================================
 // Dashboard — statistiques globales
@@ -804,12 +804,7 @@ pub(crate) fn sessions_list(
         ),
         "Pitstops" => format!("ORDER BY r.pitstops {dir}"),
         "GameVersion" => format!("ORDER BY s.game_version {dir}"),
-        // Doit rester synchronisé avec `models::class_order`.
-        "Class" => format!(
-            "ORDER BY CASE r.car_class WHEN 'Hyper' THEN 1 WHEN 'LMP2 WEC' THEN 2 \
-             WHEN 'LMP2 ELMS' THEN 3 WHEN 'LMP2' THEN 3 WHEN 'LMP3' THEN 4 \
-             WHEN 'GT3' THEN 5 WHEN 'GTE' THEN 6 ELSE 99 END {dir}"
-        ),
+        "Class" => format!("ORDER BY {} {dir}", class_order_sql("r.car_class")),
         _ => format!("ORDER BY s.event_id {dir}"),
     };
     // Départage final unique : sans lui, deux lignes à égalité sur le tri peuvent

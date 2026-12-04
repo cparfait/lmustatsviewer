@@ -26,7 +26,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useAppStore } from "@/stores/app";
 import { queries, records } from "@/lib/api";
 import { AchievementsSection } from "@/components/AchievementsSection";
-import { formatTime, chartTooltipStyle, cn } from "@/lib/utils";
+import { formatTime, chartTooltipStyle, cn, classOrder } from "@/lib/utils";
 import { ClassBadge } from "@/components/ClassBadge";
 import { classChartColor } from "@/lib/staticData";
 import { CarLogo } from "@/components/CarLogo";
@@ -83,20 +83,6 @@ interface ProfileStats {
   favoriteTrack: string | null;
   favoriteCar: string | null;
 }
-
-// Ordre des classes V1 (cf. SUIVI §3.6) — constante stable (hors composant).
-const CLASS_ORDER = [
-  "Hypercar",
-  "Hyper",
-  "LMP2 ELMS",
-  "LMP2_ELMS",
-  "LMP2 WEC",
-  "LMP2_WEC",
-  "LMP2",
-  "LMP3",
-  "GT3",
-  "GTE",
-];
 
 export function Profile() {
   const { t } = useTranslation();
@@ -224,11 +210,9 @@ export function Profile() {
         carClass,
         cars: cars.sort((a, b) => b.sessions - a.sessions),
       }))
-      .sort((a, b) => {
-        const ia = CLASS_ORDER.indexOf(a.carClass);
-        const ib = CLASS_ORDER.indexOf(b.carClass);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      });
+      .sort(
+        (a, b) => classOrder(a.carClass) - classOrder(b.carClass) || a.carClass.localeCompare(b.carClass),
+      );
   }, [carsStats]);
 
   // Tous les circuits, cumul des sessions toutes voitures confondues, triés desc.

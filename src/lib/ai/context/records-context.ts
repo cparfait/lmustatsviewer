@@ -17,20 +17,8 @@ import { normalize } from "../../engineer/router";
 import { fresh, garageBoundsText } from "../../lmuRest";
 import { buildLiveContext } from "./live-context";
 import { driverStyleContext, fixedSetupContext } from "./lab-context";
-import { formatTime } from "../../utils";
+import { classOrder, formatTime } from "../../utils";
 import type { LiveData, RecordOverviewRow } from "../../api";
-
-/** Ordre d'affichage des classes (mêmes priorités que le reste de l'app). */
-const CLASS_ORDER: Record<string, number> = {
-  Hyper: 1,
-  Hypercar: 1,
-  "LMP2 WEC": 2,
-  "LMP2 ELMS": 3,
-  LMP2: 3,
-  LMP3: 4,
-  GT3: 5,
-  GTE: 6,
-};
 
 // Cache module : les records ne changent pas pendant une session de pilotage.
 // On évite ainsi un appel SQLite par question vocale. `resetRecordsDigestCache`
@@ -88,8 +76,8 @@ export function recordsDigestText(rows: RecordOverviewRow[], currentTrack?: stri
     const ha = venues.has(a.track) ? 0 : 1;
     const hb = venues.has(b.track) ? 0 : 1;
     if (ha !== hb) return ha - hb;
-    const ca = CLASS_ORDER[a.car_class] ?? 99;
-    const cb = CLASS_ORDER[b.car_class] ?? 99;
+    const ca = classOrder(a.car_class);
+    const cb = classOrder(b.car_class);
     if (ca !== cb) return ca - cb;
     if (a.track !== b.track) return a.track.localeCompare(b.track);
     return a.best_lap - b.best_lap;

@@ -42,7 +42,7 @@ import {
 import { useSetupStats } from "@/lib/setupStats";
 import { SetupUsageSummary } from "@/components/SetupUsageSummary";
 import { useAppStore } from "@/stores/app";
-import { cn, formatTime } from "@/lib/utils";
+import { cn, formatTime, classOrder } from "@/lib/utils";
 import { usePageState } from "@/lib/usePageState";
 import {
   confirmDialog,
@@ -925,25 +925,9 @@ function GlobalView({
   });
 
   // Aplatit toute la hiérarchie (voiture → circuit → setups) en lignes.
-  // Tri : ordre canonique des classes V1 (Hyper, LMP2 ELMS, LMP2 WEC, LMP2,
-  // LMP3, GT3, GTE), puis voiture / circuit / nom de setup alphabétique.
+  // Tri : ordre canonique des classes (`classOrder`, SUIVI §3.6), puis
+  // voiture / circuit / nom de setup alphabétique.
   const rows = useMemo(() => {
-    const CLASS_ORDER = [
-      "Hypercar",
-      "Hyper",
-      "LMP2 ELMS",
-      "LMP2_ELMS",
-      "LMP2 WEC",
-      "LMP2_WEC",
-      "LMP2",
-      "LMP3",
-      "GT3",
-      "GTE",
-    ];
-    const classRank = (c: string) => {
-      const i = CLASS_ORDER.indexOf(c);
-      return i === -1 ? 99 : i;
-    };
     const out: {
       car: string;
       carClass: string;
@@ -967,7 +951,7 @@ function GlobalView({
       .filter((r) => !type || r.setup.setup_type === type)
       .filter((r) => !q || `${r.car} ${r.circuit} ${r.setup.name}`.toLowerCase().includes(q))
       .sort((a, b) => {
-      const byClass = classRank(a.carClass) - classRank(b.carClass);
+      const byClass = classOrder(a.carClass) - classOrder(b.carClass);
       if (byClass !== 0) return byClass;
       const byCar = a.car.localeCompare(b.car);
       if (byCar !== 0) return byCar;

@@ -2108,8 +2108,8 @@ function TrackMap({ data }: { data: LiveData }) {
 /** Ordre canonique des classes pour la barre de filtres du classement. */
 const STANDINGS_CLASS_ORDER = [
   "Hypercar",
-  "LMP2_WEC",
   "LMP2_ELMS",
+  "LMP2_WEC",
   "LMP3",
   "GT3",
   "GTE",

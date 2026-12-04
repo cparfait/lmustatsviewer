@@ -1106,7 +1106,8 @@ pub fn set_setup_notes(
 
     // Notes vides → on retire le param Notes au lieu de stocker une chaîne
     // vide (cohérent avec l'absence de notes côté affichage).
-    if notes.trim().is_empty() {
+    let notes = one_line_notes(&notes);
+    if notes.is_empty() {
         if let Some(sec) = svm
             .sections
             .iter_mut()
@@ -1338,8 +1339,8 @@ pub fn create_setup(
     }
 
     // Notes pilote : insérées dans la section [GENERAL] du .svm.
-    if let Some(notes_value) = notes.as_ref().filter(|s| !s.trim().is_empty()) {
-        upsert_general_notes(&mut svm, notes_value);
+    if let Some(notes_value) = notes.as_deref().map(one_line_notes).filter(|s| !s.is_empty()) {
+        upsert_general_notes(&mut svm, &notes_value);
     }
 
     let content = write_svm(&svm);
@@ -1607,9 +1608,11 @@ fn find_template_svm(
 }
 
 /// Ajoute (ou met à jour) le paramètre `Notes` de la section `[GENERAL]`.
-/// La valeur est entourée de guillemets (convention `.svm`).
+/// La valeur est entourée de guillemets (convention `.svm`), sur une seule ligne
+/// et sans `//` (`one_line_notes`) : un saut de ligne ou un `//` dans la note
+/// abîmerait la ligne `Notes=` du fichier.
 fn upsert_general_notes(svm: &mut SvmFile, notes: &str) {
-    let quoted = format!("\"{}\"", notes.replace('"', "\\\""));
+    let quoted = format!("\"{}\"", one_line_notes(notes).replace('"', "\\\""));
     let section = svm
         .sections
         .iter_mut()
@@ -2189,6 +2192,28 @@ mod share_tests {
     #[test]
     fn published_notes_stay_on_one_line_without_comment_marker() {
         assert_eq!(one_line_notes("stable\r\nen sortie // pas d'ABS\t"), "stable  en sortie / pas d'ABS");
+    }
+
+    /// Une note brute (saisie dans l'app) ne peut ni ajouter de ligne au fichier
+    /// ni être coupée par un `//`.
+    #[test]
+    fn raw_notes_cannot_break_the_file() {
+        let mut svm = parse_svm("VehicleClassSetting=\"GT3\"
+[GENERAL]
+Notes=\"\"
+[REARWING]
+RWSetting=7//7.0 deg
+").unwrap();
+        super::upsert_general_notes(&mut svm, "pluie
+[REARWING]
+RWSetting=0 // test");
+        let text = write_svm(&svm);
+        assert_eq!(text.lines().filter(|l| l.starts_with("RWSetting=")).count(), 1);
+        let back = parse_svm(&text).unwrap();
+        let notes = &back.sections[0].params[0];
+        assert_eq!(notes.value, "\"pluie [REARWING] RWSetting=0 / test\"");
+        assert!(notes.comment.is_none());
+        assert_eq!(back.sections[1].params[0].value, "7");
     }
 
     #[test]

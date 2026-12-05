@@ -106,6 +106,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: easier to read. Tables are drawn as tables, lap times stand out, rankings get numbered badges and every section has a colour.",
+            fr: "Coach IA : lecture plus facile. Les tableaux sont dessinés en tableaux, les temps ressortent, les classements ont des pastilles numérotées et chaque rubrique a une couleur.",
+            es: "Coach IA: lectura más fácil. Las tablas se dibujan como tablas, los tiempos destacan, las clasificaciones llevan insignias numeradas y cada apartado tiene un color.",
+            de: "KI-Coach: besser lesbar. Tabellen werden als Tabellen dargestellt, Zeiten stechen hervor, Ranglisten haben nummerierte Marken und jeder Abschnitt hat eine Farbe.",
+            it: "Coach IA: lettura più facile. Le tabelle sono disegnate come tabelle, i tempi risaltano, le classifiche hanno badge numerati e ogni sezione ha un colore.",
+          },
+          {
             en: "AI coach: every answer now sits in a card, and an answer that goes into detail is split into coloured sections.",
             fr: "Coach IA : toute réponse s'affiche dans une carte, et une réponse qui se développe est découpée en rubriques colorées.",
             es: "Coach IA: toda respuesta se muestra en una tarjeta, y una respuesta que se desarrolla se divide en apartados de color.",
@@ -354,6 +361,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             es: "Botón «Probar la IA»: la voz usa ahora la pronunciación que indicaste para tu nombre.",
             de: "Schaltfläche „KI testen“: Die Stimme verwendet jetzt die für deinen Vornamen eingegebene Aussprache.",
             it: "Pulsante «Prova l'IA»: la voce usa ora la pronuncia inserita per il tuo nome.",
+          },
+          {
+            en: "AI coach: a long full analysis is less likely to be cut off, and an interrupted answer now shows why.",
+            fr: "Coach IA : une analyse complète longue risque moins d'être coupée, et une réponse interrompue indique maintenant pourquoi.",
+            es: "Coach IA: un análisis completo largo tiene menos riesgo de cortarse, y una respuesta interrumpida indica ahora el motivo.",
+            de: "KI-Coach: Eine lange vollständige Analyse wird seltener abgeschnitten, und eine unterbrochene Antwort zeigt jetzt den Grund.",
+            it: "Coach IA: un'analisi completa lunga rischia meno di essere troncata, e una risposta interrotta indica ora il motivo.",
           },
           {
             en: "AI coach: a detailed answer to a follow-up question is no longer cut off midway.",

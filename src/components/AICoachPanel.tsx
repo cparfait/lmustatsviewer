@@ -119,14 +119,30 @@ function splitObjectives(text: string): { body: string; objectives: CoachObjecti
 /** Écart chiffré en secondes (« +0.357s », « -0.082 s ») : temps perdu / gagné. */
 const DELTA_RE = /([+\-−]\d+(?:[.,]\d+)?\s?s)(?![\wÀ-ÿ])/g;
 
+/** Temps au tour ou de secteur écrit en clair (« 1:42.739 », « 47.806 ») hors lien. */
+const TIME_RE = /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:]))/g;
+
+/** Met les temps en chiffres alignés et bien noirs : l'œil les retrouve dans la phrase. */
+function renderTimes(text: string, keyBase: string): ReactNode[] {
+  return text.split(TIME_RE).map((part, i) =>
+    i % 2 === 0 ? (
+      <Fragment key={`${keyBase}-t${i}`}>{part}</Fragment>
+    ) : (
+      <span key={`${keyBase}-t${i}`} className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+        {part}
+      </span>
+    ),
+  );
+}
+
 /** Colore les écarts signés : perdu en rouge, gagné en vert, nul en neutre. */
 function renderDeltas(text: string, keyBase: string): ReactNode[] {
   const parts = text.split(DELTA_RE);
-  return parts.map((part, i) => {
+  return parts.flatMap<ReactNode>((part, i) => {
     // Les captures sont aux indices impairs ; un signe collé à un mot ou à un
     // chiffre (« S1-0.5s », plage « 2-3s ») n'est pas un écart.
     if (i % 2 === 0 || /[\wÀ-ÿ.,]$/.test(parts[i - 1] ?? "")) {
-      return <Fragment key={`${keyBase}-${i}`}>{part}</Fragment>;
+      return renderTimes(part, `${keyBase}-${i}`);
     }
     const zero = !/[1-9]/.test(part);
     return (
@@ -180,7 +196,7 @@ function renderInline(text: string, links?: LapLinks): ReactNode[] {
 }
 
 /** Teinte d'une rubrique de l'analyse (déduite de son titre, 5 langues). */
-type Tone = "good" | "warn" | "sector" | "strategy" | "action" | "neutral";
+type Tone = "good" | "warn" | "sector" | "strategy" | "action" | "info" | "neutral";
 
 const TONES: Record<Tone, { card: string; accent: string; badge: string; dot: string; icon: typeof Brain | null }> = {
   good: {
@@ -218,6 +234,15 @@ const TONES: Record<Tone, { card: string; accent: string; badge: string; dot: st
     dot: "bg-primary",
     icon: ListChecks,
   },
+  // Rubrique titrée dont le sujet n'est pas reconnu : colorée quand même, pour qu'une
+  // réponse en rubriques ne mêle pas cartes vives et cartes grises.
+  info: {
+    card: "border-indigo-500/25 bg-indigo-500/5",
+    accent: "text-indigo-700 dark:text-indigo-300",
+    badge: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+    dot: "bg-indigo-500",
+    icon: null,
+  },
   neutral: {
     card: "border-border bg-muted/30",
     accent: "text-foreground",
@@ -236,7 +261,7 @@ const TONE_RULES: [RegExp, Tone][] = [
   [/am[ée]lior|improv|mejor|verbesser|miglior|faibl|weak|d[ée]bil|schw[aä]ch|debol|erreur|error|fehler|errore|se perd|perte|time is lost|pierde|p[ée]rdida|verlor|verlust|si perde|perdit|\bcaus|ursach/i, "warn"],
   [/recomm|recomend|empfehl|raccomand|conseil|consej|consigl|priori|next step|prochaine|\baction|acci[oó]n|ma[ßs]nahm|\bazion/i, "action"],
   [/strat/i, "strategy"],
-  [/secte|sector|sektor|settor|rythme|\bpace\b|\britmo\b|\bpasso\b/i, "sector"],
+  [/secte|sector|sektor|settor|classement|leaderboard|ranking|clasificaci|rangliste|classifica|rythme|\bpace\b|\britmo\b|\bpasso\b/i, "sector"],
   [/force|fort|strength|strong|fuerte|st[aä]rk|forza|positi/i, "good"],
 ];
 
@@ -244,7 +269,11 @@ function toneOf(title: string): Tone {
   return TONE_RULES.find(([re]) => re.test(title))?.[1] ?? "neutral";
 }
 
-type MdBlock = { kind: "p"; text: string } | { kind: "ul"; items: string[] };
+type MdBlock =
+  | { kind: "p"; text: string }
+  | { kind: "ul"; items: string[] }
+  /** Tableau markdown : première ligne = en-têtes. */
+  | { kind: "table"; rows: string[][] };
 interface MdSection {
   /** Titre de rubrique ; absent pour le texte qui précède la première rubrique. */
   title?: string;
@@ -260,7 +289,7 @@ function headingOf(line: string): string | null {
 }
 
 interface MdLine {
-  kind: "h" | "li" | "p";
+  kind: "h" | "li" | "p" | "tr";
   text: string;
   indent: number;
   /** Numéro d'un élément de liste numérotée (« 1. »). */
@@ -278,6 +307,11 @@ function tokenize(text: string): MdLine[] {
       out.push({ kind: "h", text: title, indent });
       continue;
     }
+    // Ligne de tableau markdown (« | S1 | 22.812 | … | ») ; la ligne de tirets est ignorée.
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      if (!/^[\s|:-]+$/.test(line)) out.push({ kind: "tr", text: line.trim().replace(/^\||\|$/g, ""), indent });
+      continue;
+    }
     const li = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
     out.push(li ? { kind: "li", text: li[2], indent, num: li[1] } : { kind: "p", text: line.trim(), indent });
   }
@@ -291,7 +325,7 @@ function tokenize(text: string): MdLine[] {
  * numéroté suivi de puces simples, ou ligne seule suivie d'une liste.
  */
 function impliedHeading(cur: MdLine, next: MdLine | undefined): string | null {
-  if (!next || next.kind !== "li" || cur.kind === "h") return null;
+  if (!next || next.kind !== "li" || cur.kind === "h" || cur.kind === "tr") return null;
   const bare = cur.text.replace(/\*\*/g, "").replace(/\s*:\s*$/, "").trim();
   if (bare.length > 70 || /[.!?]$/.test(bare)) return null;
   const numbered = cur.num ? `${cur.num}. ${bare}` : bare;
@@ -312,8 +346,19 @@ function parseSections(text: string): MdSection[] {
   const lines = tokenize(text);
   const sections: MdSection[] = [{ blocks: [] }];
   let list: string[] | null = null;
+  let table: string[][] | null = null;
   const cur = () => sections[sections.length - 1];
   lines.forEach((ln, i) => {
+    if (ln.kind === "tr") {
+      list = null;
+      if (!table) {
+        table = [];
+        cur().blocks.push({ kind: "table", rows: table });
+      }
+      table.push(ln.text.split("|").map((c) => c.trim()));
+      return;
+    }
+    table = null;
     const title = ln.kind === "h" ? ln.text : impliedHeading(ln, lines[i + 1]);
     if (title !== null) {
       list = null;
@@ -337,16 +382,69 @@ function SectionBody({ blocks, tone, links }: { blocks: MdBlock[]; tone: Tone; l
   return (
     <div className="space-y-2">
       {blocks.map((b, i) =>
-        b.kind === "p" ? (
-          <p key={i}>{renderInline(b.text, links)}</p>
+        b.kind === "table" ? (
+          <div key={i} className="overflow-x-auto">
+            <table className="w-full border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr>
+                  {b.rows[0].map((c, k) => (
+                    <th
+                      key={k}
+                      className={cn(
+                        "border-b border-border px-2 py-1.5 text-xs font-semibold text-muted-foreground",
+                        k === 0 ? "text-left" : "text-right",
+                      )}
+                    >
+                      {renderInline(c, links)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.rows.slice(1).map((row, r) => (
+                  <tr key={r} className="border-b border-border/50 last:border-b-0">
+                    {row.map((c, k) => (
+                      <td
+                        key={k}
+                        className={cn("px-2 py-1.5", k === 0 ? "text-left font-semibold text-foreground" : "text-right")}
+                      >
+                        {renderInline(c, links)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : b.kind === "p" ? (
+          // Largeur de ligne bornée : dans une carte pleine largeur, une ligne de 150
+          // caractères se relit mal.
+          <p key={i} className="max-w-[92ch]">
+            {renderInline(b.text, links)}
+          </p>
         ) : (
           <ul key={i} className="space-y-2">
-            {b.items.map((it, j) => (
-              <li key={j} className="flex gap-2.5">
-                <span className={cn("mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full", TONES[tone].dot)} />
-                <span className="min-w-0">{renderInline(it, links)}</span>
-              </li>
-            ))}
+            {b.items.map((it, j) => {
+              // « 1. Nom, voiture, temps » (classement) : le rang en pastille, pas en puce.
+              const rank = /^(\d{1,2})[.)]\s+(\S.*)$/.exec(it);
+              return (
+                <li key={j} className="flex max-w-[92ch] gap-2.5">
+                  {rank ? (
+                    <span
+                      className={cn(
+                        "mt-[0.15em] flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums",
+                        TONES[tone].badge,
+                      )}
+                    >
+                      {rank[1]}
+                    </span>
+                  ) : (
+                    <span className={cn("mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full", TONES[tone].dot)} />
+                  )}
+                  <span className="min-w-0">{renderInline(rank ? rank[2] : it, links)}</span>
+                </li>
+              );
+            })}
           </ul>
         ),
       )}
@@ -366,7 +464,8 @@ function SectionCard({
 }) {
   const num = /^(\d+)[.)]\s*(.*)$/.exec(title);
   const label = num ? num[2] : title;
-  const tone = toneOf(label);
+  const known = toneOf(label);
+  const tone: Tone = known === "neutral" ? "info" : known;
   const T = TONES[tone];
   const Icon = T.icon;
   return (
@@ -397,7 +496,7 @@ function SectionCard({
  * n'importe quelle liste d'une réponse de conversation.
  */
 function labelledPoints(sections: MdSection[]): { title: string; text: string }[] | null {
-  const entries = sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "ul" ? b.items : [boldLabel(b.text)])));
+  const entries = sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === "ul" ? b.items : b.kind === "p" ? [boldLabel(b.text)] : [""])));
   if (entries.length < 2 || entries.length > 5) return null;
   const points: { title: string; text: string }[] = [];
   for (const e of entries) {
@@ -439,7 +538,14 @@ function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLi
           une carte neutre, pour qu'aucune réponse ne s'affiche « nue » — y compris pendant
           l'écriture, afin que la mise en page ne saute pas quand une rubrique arrive. */}
       {intro.some((s) => s.blocks.length > 0) && (
-        <section className={cn("space-y-3 rounded-lg border p-3 sm:p-4", TONES.neutral.card)}>
+        <section
+          className={cn(
+            "space-y-3 rounded-lg border p-3 sm:p-4",
+            TONES.neutral.card,
+            // Réponse directe à la question : un peu plus grande et plus contrastée que le détail.
+            "text-[15px] text-foreground",
+          )}
+        >
           {intro.map((s, i) => (
             <SectionBody key={`i${i}`} blocks={s.blocks} tone={cards.length ? "neutral" : "action"} links={links} />
           ))}
@@ -809,7 +915,9 @@ export function CoachPanel({
         // garde le texte reçu mais on le dit, au lieu de présenter un texte
         // tronqué comme s'il était complet.
         onTruncated: (reason) => {
-          if (reason && !cancelRef.current) setError(t("coach.warnTruncated"));
+          // Le code du fournisseur suit le message (« length » = budget de sortie épuisé,
+          // « network » = coupure) : sans lui, impossible de savoir quoi corriger.
+          if (reason && !cancelRef.current) setError(`${t("coach.warnTruncated")} (${reason})`);
         },
       });
       const answer = full || acc;

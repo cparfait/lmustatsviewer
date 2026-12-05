@@ -70,5 +70,7 @@ export function postRacePrompt(mode: PostRaceMode, lang: string): string {
  *  5 parties + le bloc d'objectifs JSON aillent au bout sans être tronqués. */
 export const POST_RACE_MAX_TOKENS: Record<PostRaceMode, number> = {
   quick: 400,
-  full: 3000,
+  // 3000 coupait une analyse complète détaillée avant la fin (retour du mainteneur,
+  // OpenRouter + DeepSeek, 2026-12-05). Plafond, pas cible.
+  full: 4500,
 };

@@ -1000,6 +1000,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 20) — Coach IA : lisibilité, tableaux, réponses coupées
+
+- Retours du mainteneur (captures) : « bien mais pas encore top niveau lisibilité » ; analyse complète OpenRouter + DeepSeek avec un tableau markdown affiché brut (`| S1 | … |`) et de nouveau « Réponse incomplète ».
+- ✅ `AICoachPanel.tsx`, rendu : tableaux markdown dessinés (`MdBlock` `table`, ligne de tirets ignorée, 1re colonne à gauche, chiffres alignés) ; temps `m:ss.mmm` en gras à chiffres alignés ; élément « 1. Nom… » → pastille de rang à la couleur de la rubrique ; lignes bornées à 92 caractères ; carte de réponse directe en 15 px ; rubrique titrée non reconnue → teinte « info » (indigo) au lieu de grise ; titres « classement / leaderboard / … » → bleu.
+- ✅ Réponses coupées : budget de l'analyse complète 3000 → **4500** jetons (`prompts/postrace.ts`) ; le message d'interruption affiche le code du fournisseur entre parenthèses (`length`, `network`…).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9315 OK. **Non vu à l'écran** ; l'analyseur de tableaux n'a pas de test (fonctions internes au composant).
+- ⚠️ La coupure peut aussi venir de mes modifications en cours (rechargement à chaud en plein flux) : le code affiché tranchera au prochain essai.
+- 📋 **Prochaine étape** : le mainteneur relance une analyse complète (tableau, lisibilité, code d'interruption éventuel) ; extraire l'analyseur markdown dans un module testable si on continue à l'enrichir.
+
 ### 2026-12-05 (suite 19) — Coach IA : plus de réponse « nue »
 
 - Retour du mainteneur (capture) : une réponse de conversation en deux paragraphes s'affiche en texte simple, lu comme « on a perdu la mise en page ». Rien n'était perdu : les cartes ne naissent que des rubriques titrées. Décision du mainteneur : les deux corrections.

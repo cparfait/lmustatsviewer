@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 14) — Références OhneSpeed et vue d'ensemble : retours d'essai
+
+- Retours du mainteneur (captures) pendant le lot 5.1.
+- ✅ `routes/References.tsx` : « Voir mon niveau » actif → seuls les combos roulés (`myBest`) sont listés, le compteur de circuits par classe suit ; message `references.levelEmpty` quand aucun combo roulé ne correspond aux filtres. Bouton refait sur le modèle de « Mes combos » du classement (`Button` `outline` / `default`, `h-7`, `aria-pressed`), « Réinitialiser » aligné (`ghost`, `h-7`). Légende « Encadré = mon niveau actuel » retirée (clé `legendMyTime` remplacée par `levelEmpty`, 5 langues).
+- ✅ `components/config/ConfigHome.tsx` : valeur d'une carte allumée et réglée en vert (`text-success`) au lieu d'orange — voix, fournisseur IA, appareils, outils.
+- ✅ `tsc -b` OK, eslint 0 erreur sur les fichiers touchés, `npm test` 9298 OK. **Non vu à l'écran** (pages de l'app Tauri, pas de rendu contrôlé).
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur (page Références, bouton et liste filtrée ; vue d'ensemble des réglages) ; essai du chargement des langues (suite 13).
+
 ### 2026-12-05 (suite 13) — Langues chargées à la demande (audit 5.1)
 
 - État trouvé : `APP_VERSION` déjà dans `lib/appVersion.ts` et journal des versions déjà hors du démarrage (chunk `changelogView`, 474 Ko). Restaient les cinq dictionnaires, importés par `i18n/index.ts` **et** par `lib/voiceMessages.ts`.

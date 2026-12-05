@@ -317,7 +317,7 @@ export default {
     colFastest: "Fastest",
     colCar: "Car",
     viewSessions: "View sessions for this combo",
-    legendMyTime: "Outlined = my current level",
+    levelEmpty: "No combo you have driven matches these filters.",
   },
   overlays: {
     vr: {

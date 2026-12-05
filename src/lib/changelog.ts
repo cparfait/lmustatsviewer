@@ -92,6 +92,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "OhneSpeed references: \"See my level\" now lists only the combos you have driven, and its button matches \"My combos\" on the leaderboards.",
+            fr: "Références OhneSpeed : « Voir mon niveau » ne liste plus que les combos que vous avez roulés, et son bouton est le même que « Mes combos » des classements.",
+            es: "Referencias OhneSpeed: «Ver mi nivel» solo muestra los combos que has rodado, y su botón es el mismo que «Mis combos» de las clasificaciones.",
+            de: "OhneSpeed-Referenzen: „Mein Niveau anzeigen“ listet nur noch die Kombinationen, die du gefahren bist; die Schaltfläche entspricht „Meine Kombos“ der Ranglisten.",
+            it: "Riferimenti OhneSpeed: «Vedi il mio livello» elenca solo le combinazioni che hai guidato, e il pulsante è lo stesso di «Le mie combo» delle classifiche.",
+          },
+          {
+            en: "Settings overview: the value of a feature that is on and set up is shown in green.",
+            fr: "Vue d'ensemble des réglages : la valeur d'une fonction allumée et réglée s'affiche en vert.",
+            es: "Resumen de ajustes: el valor de una función activada y configurada se muestra en verde.",
+            de: "Einstellungsübersicht: Der Wert einer eingeschalteten und eingerichteten Funktion wird grün angezeigt.",
+            it: "Panoramica delle impostazioni: il valore di una funzione attiva e configurata è mostrato in verde.",
+          },
+          {
             en: "Startup: the app now loads only your language instead of all five, so its startup file is about a quarter lighter.",
             fr: "Démarrage : l'app ne charge plus que votre langue au lieu des cinq, son fichier de démarrage est allégé d'un quart environ.",
             es: "Arranque: la app solo carga tu idioma en lugar de los cinco; su archivo de arranque es aproximadamente una cuarta parte más ligero.",

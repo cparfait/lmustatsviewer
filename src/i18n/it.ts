@@ -317,7 +317,7 @@ export default {
     colFastest: "Più veloce",
     colCar: "Auto",
     viewSessions: "Vedi le sessioni di questa combinazione",
-    legendMyTime: "Bordato = il mio livello attuale",
+    levelEmpty: "Nessuna combinazione che hai guidato corrisponde a questi filtri.",
   },
   overlays: {
     vr: {

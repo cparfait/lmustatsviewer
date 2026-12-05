@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Car, ExternalLink, Flag, Package, RotateCcw, Tag, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -144,6 +145,19 @@ export function References() {
     return benchmarks.filter((b) => myBest.has(`${b.track}::${b.carClass}`)).length;
   }, [benchmarks, myBest]);
 
+  // « Mon niveau » actif : reste-t-il au moins un combo roulé sous les filtres en cours ?
+  const levelEmpty =
+    showLevel &&
+    !!benchmarks &&
+    !benchmarks.some(
+      (b) =>
+        myBest.has(`${b.track}::${b.carClass}`) &&
+        (!classFilter || b.carClass === classFilter) &&
+        (!filter || b.track === filter) &&
+        (!carFilter || carModel(b.fastestCar) === carFilter) &&
+        (!versionFilter || carVersion(b.fastestCar) === versionFilter),
+    );
+
   // Circuits distincts (restreints à la classe filtrée, si l'une est choisie).
   const circuitOptions = useMemo(() => {
     if (!benchmarks) return [];
@@ -263,40 +277,37 @@ export function References() {
             ]}
           />
           {(filter || classFilter || carFilter || versionFilter) && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 text-xs text-muted-foreground"
               onClick={() => {
                 setFilter("");
                 setClassFilter("");
                 setCarFilter("");
                 setVersionFilter("");
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               {t("references.reset")}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => setShowLevel((v) => !v)}
+          {/* Même bouton que « Mes combos » du classement : contour au repos, fond orange actif. */}
+          <Button
+            variant={showLevel ? "default" : "outline"}
+            size="sm"
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium",
+              "h-7 gap-1.5 text-xs",
               showLevel
-                ? "border-orange-500 bg-orange-500/10 text-orange-500"
-                : "border-orange-500/60 text-orange-500/80 hover:bg-orange-500/10 hover:text-orange-500",
+                ? "hover:bg-primary/85 hover:text-primary-foreground"
+                : "hover:border-primary hover:bg-primary/10 hover:text-primary",
             )}
+            aria-pressed={showLevel}
+            onClick={() => setShowLevel((v) => !v)}
           >
-            <Target className="h-4 w-4" />
+            {showLevel && <Target className="h-3.5 w-3.5" />}
             {showLevel ? `${t("references.hideLevel")} (${levelCount})` : t("references.showLevel")}
-          </button>
-          {/* Légende : explique l'encadré orange (= mon niveau actuel). */}
-          {showLevel && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="inline-block h-5 w-9 rounded ring-2 ring-inset ring-orange-500" />
-              {t("references.legendMyTime")}
-            </span>
-          )}
+          </Button>
           {/* Légende des paliers */}
           <div className="ml-auto flex flex-wrap items-center gap-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {TIER_COLUMNS.map((c) => (
@@ -314,6 +325,8 @@ export function References() {
         <Card className="p-6 text-sm text-muted-foreground">{t("references.loading")}</Card>
       )}
 
+      {levelEmpty && <Card className="p-6 text-sm text-muted-foreground">{t("references.levelEmpty")}</Card>}
+
       {benchmarks &&
         CLASS_DISPLAY.filter(({ cls }) => !classFilter || cls === classFilter).map(({ cls, label }) => {
           const rows = benchmarks
@@ -321,6 +334,8 @@ export function References() {
               (b) =>
                 b.carClass === cls &&
                 (!filter || b.track === filter) &&
+                // « Mon niveau » actif : seuls les combos que j'ai roulés.
+                (!showLevel || myBest.has(`${b.track}::${b.carClass}`)) &&
                 (!carFilter || carModel(b.fastestCar) === carFilter) &&
                 (!versionFilter || carVersion(b.fastestCar) === versionFilter),
             )

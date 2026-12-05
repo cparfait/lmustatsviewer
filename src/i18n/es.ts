@@ -317,7 +317,7 @@ export default {
     colFastest: "Fastest",
     colCar: "Coche",
     viewSessions: "Ver sesiones de este combo",
-    legendMyTime: "Recuadro = mi nivel actual",
+    levelEmpty: "Ningún combo que hayas rodado coincide con estos filtros.",
   },
   overlays: {
     vr: {

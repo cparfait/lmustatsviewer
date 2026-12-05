@@ -317,7 +317,7 @@ export default {
     colFastest: "Fastest",
     colCar: "Fahrzeug",
     viewSessions: "Sessions dieser Kombination ansehen",
-    legendMyTime: "Umrahmt = mein aktuelles Niveau",
+    levelEmpty: "Keine von dir gefahrene Kombination passt zu diesen Filtern.",
   },
   overlays: {
     vr: {

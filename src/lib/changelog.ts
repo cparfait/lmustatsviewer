@@ -377,6 +377,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pulsante «Prova l'IA»: la voce usa ora la pronuncia inserita per il tuo nome.",
           },
           {
+            en: "AI coach: asked about the leaderboard, it no longer gives your race finishing position in place of your leaderboard rank.",
+            fr: "Coach IA : interrogé sur le classement, il ne donne plus votre position d'arrivée en course à la place de votre rang au classement.",
+            es: "Coach IA: preguntado por la clasificación, ya no da tu posición de llegada en carrera en lugar de tu puesto en la clasificación.",
+            de: "KI-Coach: Nach der Rangliste gefragt, nennt er nicht mehr deine Zielposition im Rennen anstelle deines Ranglistenplatzes.",
+            it: "Coach IA: interrogato sulla classifica, non indica più la tua posizione d'arrivo in gara al posto del tuo posto in classifica.",
+          },
+          {
             en: "AI coach with a local model (Ollama): a question no longer comes back empty because the model spent its whole budget thinking.",
             fr: "Coach IA avec un modèle local (Ollama) : une question ne revient plus vide parce que le modèle a dépensé tout son budget à réfléchir.",
             es: "Coach IA con un modelo local (Ollama): una pregunta ya no vuelve vacía porque el modelo gastó todo su presupuesto en reflexionar.",

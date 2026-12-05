@@ -1011,6 +1011,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 24) — Coach IA : rang au classement confondu avec la position d'arrivée
+
+- Retour du mainteneur (captures) : à « qui est le meilleur sur ce combo ? », le coach (Ollama) répond « tu es P10 de la classe » alors que la page Classements indique 102 / 109. « P10 » est la position d'arrivée de la course ; le rang du classement était dans le contexte (« rank 102/109 ») mais le modèle a pris l'autre chiffre.
+- ✅ `community-context.ts` : « rank » devient « leaderboard rank » ; quand le pilote n'est pas dans les cinq premiers, une ligne « 102. you, voiture, temps » suit la tête du classement et précise que « P… » des données de session est la position d'arrivée, à ne jamais confondre. Test dans `postrace.suite.ts`.
+- ✅ `tsc -b` OK, `npm test` 9356 OK. **Non réessayé avec le modèle.**
+- ❓ Non vérifié : que `combos/position` (contexte du coach) et la page Classements appliquent les mêmes filtres, donc donnent le même rang et le même nombre de pilotes.
+- 📋 **Prochaine étape** : le mainteneur repose la question ; comparer le rang annoncé à celui de la page.
+
 ### 2026-12-05 (suite 23) — Une seule mise en forme pour toutes les réponses d'IA
 
 - Demande du mainteneur : toute réponse d'IA, quelle qu'elle soit, doit être mise en forme pour une lisibilité maximale.

@@ -303,7 +303,7 @@ export function run(): void {
     rows: [row(1, 143.5, "#0001", "BMW M4 LMGT3"), row(2, 144.9, "#0002"), row(3, 146.0, "#0003"), row(4, 146.707, "#me00")],
     ownTag: "#me00",
   });
-  ok(txt.includes("rank 4/30 (top 14%)"), "rang et percentile");
+  ok(txt.includes("leaderboard rank 4/30 (top 14%)"), "rang et percentile");
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");
@@ -317,6 +317,18 @@ export function run(): void {
     ownTag: "#me00",
   });
   ok(named.includes("Leaderboard top (this combo only"), "tête du classement présente");
+  const far = summarizeCommunityReference({
+    best: 151.382,
+    mine: [39.39, 66.237, 45.755],
+    car: "Mercedes-AMG LMGT3",
+    pos: { version: "1.42", drivers: 109, rank: 102, top_pct: 94, gap_best: 7.601, gap_median: 3.1 },
+    rows: [row(1, 143.781, "#0001"), row(2, 144.086, "#0002")],
+    ownTag: "#me00",
+  });
+  ok(
+    far.includes("- 102. you, Mercedes-AMG LMGT3, 2:31.382 — your place on this leaderboard is 102 of 109"),
+    "hors de la tête : sa propre place est écrite, distincte de la position d'arrivée",
+  );
   ok(named.includes("- 1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 (S1"), "premier nommé");
   const ownLine = named.split("\n").find((l) => l.startsWith("- 2. you, ")) ?? "";
   ok(ownLine !== "" && !ownLine.includes(", you +") && !ownLine.includes(", you -"), "sa propre ligne « you », sans écart à soi-même");

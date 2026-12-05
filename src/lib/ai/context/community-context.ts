@@ -45,7 +45,7 @@ export function summarizeCommunityReference(args: {
     `## Community reference (shared LMU Stats Viewer database — ${pos.drivers} drivers on this combo, dry & clean aids, game version ${pos.version})`,
   );
   lines.push(
-    `Your best ${formatTime(best)} → rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · gap to community best ${signed(pos.gap_best)} · to median ${signed(pos.gap_median)}`,
+    `Your best ${formatTime(best)} → leaderboard rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · gap to community best ${signed(pos.gap_best)} · to median ${signed(pos.gap_median)}`,
   );
 
   // Tête du classement, nommée (sa propre ligne comprise, marquée « you »).
@@ -72,6 +72,15 @@ export function summarizeCommunityReference(args: {
         `always give the driver's gap to them on the lap and per sector, and name the sector with the biggest gap):`,
     );
     for (const r of top) lines.push(`- ${entry(r)}`);
+    // Sa propre place, toujours : sans elle, un petit modèle répond avec la position
+    // d'arrivée de la course (« P10 ») au lieu du rang du classement (retour du
+    // mainteneur, 2026-12-05 : 102e annoncé « P10 de la classe »).
+    if (!top.some(isOwn)) {
+      lines.push(
+        `- ${pos.rank}. you, ${car}, ${formatTime(best)} — your place on this leaderboard is ${pos.rank} of ${pos.drivers}; ` +
+          `"P…" in the session data is the race finishing position, a different thing: never mix them.`,
+      );
+    }
   }
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).

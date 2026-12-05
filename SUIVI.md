@@ -847,6 +847,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Page Coach : bilan complet, référence communauté, page plus large
+
+- ✅ **Bilan complet** : `CoachPanel.presets` (type `CoachPreset` : libellé, consigne, budget, `extraContext`) affiche une tuile par analyse préréglée. Sur la page Coach : `generalReportPrompt` (`ai/prompts/general.ts`, 5 langues, 3000 jetons) et `allTracksSummaryText` (bilan par voiture des 20 circuits les plus roulés, marqués dans `sent`).
+- ✅ **Référence communauté hors séance** : `communityReferenceFor` (extrait de `buildCommunityReferenceText`, qui y délègue) prend un combo et un meilleur tour. `trackSummariesForQuestion` y ajoute, pour chaque circuit cité, jusqu'à 3 combos (`communityCombos` : meilleur record par tracé × classe, limité à la voiture citée si la question en nomme une). Corrige « temps de la communauté non fourni » sur « mon temps en BMW à Spa par rapport à la communauté ».
+- ✅ Page Coach élargie (`max-w-7xl`).
+- ⏸ Non commités (dépendent des cartes copiées) : badges de classe dans les réponses (`TOKEN_RE` groupe 5 → `ClassBadge`), loader compact et ligne « sources » masquée en mode inline. Diff dans le dossier de notes (`coach-cards-colors.diff`).
+
 ### 2026-12-05 — Page Coach : réponses dans la page
 
 - ✅ Demande utilisateur : sur la page Coach, le fil s'affiche dans la carte, sans ouvrir de fenêtre. Nouveau prop `CoachPanel.inline`. La barre d'outils (arrêt, lecture auto, écouter, copier, épingler) et le fil sont extraits en constantes `toolbar` et `threadBody`, partagées par la fenêtre et la carte. En mode inline, pas de bouton « Voir l'analyse » ni de fenêtre.

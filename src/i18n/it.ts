@@ -589,6 +589,8 @@ export default {
     title: "Coach IA — domande generali",
     intro: "Fai le tue domande fuori da una sessione: progressi, circuiti, auto, abitudini. Il coach usa tutto il tuo database locale (record, ultime sessioni, difetto ricorrente); nomina un circuito e riceverà tutto il tuo storico lì.",
     disabled: "Il Coach IA è disattivato. Attivalo in Configurazione → Coach IA.",
+    report: "Bilancio completo",
+    reportDesc: "Rapporto su tutto il tuo storico: punti di forza, da migliorare, circuiti, auto, priorità. Richiede più tempo.",
   },
   coach: {
     title: "Coach IA — analisi post-gara",

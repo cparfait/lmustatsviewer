@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
-import { recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
+import { communityCombos, recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -183,6 +183,15 @@ export function run(): void {
     eq(tracksInQuestion("Portimão en GT3", dbTracks).join("|"), "Algarve International Circuit", "accent ignoré, Portimão → Algarve");
     eq(tracksInQuestion("quelle voiture me va le mieux en espace de freinage ?", dbTracks).join("|"), "", "« espace » n'est pas Spa ; aucun circuit");
     eq(tracksInQuestion("un circuit international rapide ?", dbTracks).join("|"), "", "mots génériques ignorés");
+    // Référence communautaire hors séance : combos retenus (voiture citée, meilleur par tracé × classe).
+    const spa = [
+      row("BMW M4 LMGT3", 140.5, 3), row("Mercedes-AMG LMGT3", 139.9, 5),
+      { ...row("Oreca 07", 128, 2), car_class: "LMP2" }, { ...row("BMW M4 LMGT3", 141, 1), track_course: "Spa Endurance" },
+    ];
+    eq(communityCombos("mon temps en bmw sur spa ?", spa).map((r) => `${r.track_course}|${r.car}`).sort().join(" / "),
+      "Spa Endurance|BMW M4 LMGT3 / Spa|BMW M4 LMGT3", "voiture citée : ses records seulement, un par tracé");
+    eq(communityCombos("et sur spa ?", spa).map((r) => `${r.car_class}|${r.car}|${r.track_course}`).sort().join(" / "),
+      "GT3|BMW M4 LMGT3|Spa Endurance / GT3|Mercedes-AMG LMGT3|Spa / LMP2|Oreca 07|Spa", "sans voiture : le meilleur par tracé × classe");
     const rs = recentSessionsText([sess(818, "BMW M4 LMGT3", 114.1732, 3)].map((r) => ({ ...r, track: "Autodromo Nazionale Monza" })));
     ok(rs.includes("Race · Autodromo Nazionale Monza · BMW M4 LMGT3 (GT3): 1:54.173 · P3/12 in class"), "dernières séances : circuit, voiture, temps, place");
 

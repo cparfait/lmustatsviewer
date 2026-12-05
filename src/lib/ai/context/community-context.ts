@@ -91,8 +91,32 @@ export function summarizeCommunityReference(args: {
 export async function buildCommunityReferenceText(detail: SessionDetail): Promise<string> {
   const player = detail.results.find((r) => r.is_player);
   if (!player?.best_lap || player.best_lap <= 0 || !player.car_class) return "";
-  const q = { track: detail.session.track, course: detail.session.track_course, class: player.car_class };
-  const pos = await community.get<CommunityPosition>("combos/position", { ...q, time: player.best_lap });
+  return communityReferenceFor({
+    track: detail.session.track,
+    course: detail.session.track_course,
+    carClass: player.car_class,
+    best: player.best_lap,
+    sectors: [player.best_lap_s1, player.best_lap_s2, player.best_lap_s3],
+    car: player.unique_car_name || player.car_type,
+  });
+}
+
+/**
+ * Référence communautaire d'un combo (circuit, tracé, classe) pour un meilleur tour
+ * donné : utilisée après une séance et sur la page Coach (records). "" si indisponible.
+ */
+export async function communityReferenceFor(args: {
+  track: string;
+  course: string;
+  carClass: string;
+  best: number;
+  sectors: [number | null, number | null, number | null];
+  car: string;
+}): Promise<string> {
+  const { best, sectors, car } = args;
+  if (!best || best <= 0 || !args.carClass) return "";
+  const q = { track: args.track, course: args.course, class: args.carClass };
+  const pos = await community.get<CommunityPosition>("combos/position", { ...q, time: best });
   if (!pos || pos.drivers < 2) return "";
   const top = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 100, offset: 0 });
   let rows = top?.rows ?? [];
@@ -109,9 +133,9 @@ export async function buildCommunityReferenceText(detail: SessionDetail): Promis
     .then((s) => s.tag)
     .catch(() => null);
   return summarizeCommunityReference({
-    best: player.best_lap,
-    mine: [player.best_lap_s1, player.best_lap_s2, player.best_lap_s3],
-    car: player.unique_car_name || player.car_type,
+    best,
+    mine: sectors,
+    car,
     pos,
     rows,
     ownTag,

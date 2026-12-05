@@ -589,6 +589,8 @@ export default {
     title: "AI Coach — general questions",
     intro: "Ask your questions outside any session: progress, tracks, cars, habits. The coach uses your whole local database (records, latest sessions, recurring weakness); name a track and it gets your full history there.",
     disabled: "The AI Coach is off. Turn it on in Settings → AI Coach.",
+    report: "Full review",
+    reportDesc: "Report on your whole history: strengths, areas to improve, tracks, cars, priorities. Takes longer to generate.",
   },
   coach: {
     title: "AI Coach — post-race analysis",

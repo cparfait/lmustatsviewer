@@ -8,15 +8,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { CoachPanel } from "@/components/AICoachPanel";
+import { CoachPanel, type CoachPreset } from "@/components/AICoachPanel";
 import { useAppStore } from "@/stores/app";
-import { buildGeneralCoachContext, trackSummariesForQuestion } from "@/lib/ai/context/general-context";
+import { allTracksSummaryText, buildGeneralCoachContext, trackSummariesForQuestion } from "@/lib/ai/context/general-context";
+import { GENERAL_REPORT_MAX_TOKENS, generalReportPrompt } from "@/lib/ai/prompts/general";
 import { loadRecurring } from "@/lib/debrief/load";
 import { recurringContextText } from "@/lib/debrief/recurring";
 import type { LapLinks } from "@/lib/ai/lapLinks";
 
 export function Coach() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
   // Temps cités dans le contexte → leur séance (liens dans les réponses).
   const lapLinks = useMemo<LapLinks>(() => new Map(), []);
@@ -33,8 +34,22 @@ export function Coach() {
     };
   }, []);
 
+  // « Bilan complet » : tout l'historique, tous les circuits, rapport en rubriques.
+  const presets = useMemo<CoachPreset[]>(
+    () => [
+      {
+        label: t("coachPage.report"),
+        desc: t("coachPage.reportDesc"),
+        prompt: generalReportPrompt(i18n.language),
+        maxTokens: GENERAL_REPORT_MAX_TOKENS,
+        extraContext: () => allTracksSummaryText(lapLinks, sent),
+      },
+    ],
+    [t, i18n.language, lapLinks, sent],
+  );
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">{t("coachPage.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("coachPage.intro")}</p>
@@ -51,6 +66,7 @@ export function Coach() {
           showVideoGuide={false}
           lapLinks={lapLinks}
           modes={false}
+          presets={presets}
           inline
           title={t("coachPage.title")}
         />

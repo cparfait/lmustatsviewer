@@ -10,10 +10,11 @@
  * Étiquettes EN compactes, comme les autres contextes.
  */
 
-import { queries, records, type SessionListRow } from "../../api";
+import { queries, records, type RecordOverviewRow, type SessionListRow } from "../../api";
 import { formatTime } from "../../utils";
 import { trackKeywords } from "../knowledge/braking-guide";
 import { addLapLink, type LapLinks } from "../lapLinks";
+import { communityReferenceFor } from "./community-context";
 import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
 import { buildRecordsDigest } from "./records-context";
@@ -22,6 +23,56 @@ import { buildRecordsDigest } from "./records-context";
 const RECENT = 25;
 /** Circuits cités dont on joint le bilan complet. */
 const MAX_TRACKS = 3;
+
+/** Combos (tracé × classe) d'un circuit dont on joint la référence communautaire. */
+const MAX_COMMUNITY_COMBOS = 3;
+
+/**
+ * Combos du circuit à comparer à la communauté : meilleur record par (tracé, classe).
+ * Si la question cite une voiture (« bmw », « 296 »), seuls ses records sont gardés.
+ */
+export function communityCombos(question: string, rows: RecordOverviewRow[]): RecordOverviewRow[] {
+  const words = norm(question)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+  const carHit = (r: RecordOverviewRow) => {
+    const name = ` ${norm(`${r.car} ${r.car_type}`).replace(/[^a-z0-9]+/g, " ")} `;
+    return words.some((w) => name.includes(` ${w} `));
+  };
+  const valid = rows.filter((r) => r.best_lap > 0 && r.car_class);
+  const named = valid.filter(carHit);
+  const best = new Map<string, RecordOverviewRow>();
+  for (const r of named.length ? named : valid) {
+    const k = `${r.track_course}|${r.car_class}`;
+    const cur = best.get(k);
+    if (!cur || r.best_lap < cur.best_lap) best.set(k, r);
+  }
+  return [...best.values()].sort((a, b) => b.record_date - a.record_date).slice(0, MAX_COMMUNITY_COMBOS);
+}
+
+/** Références communautaires des combos retenus d'un circuit ("" si serveur indisponible). */
+async function communityForTrack(question: string, rows: RecordOverviewRow[]): Promise<string> {
+  const texts = await Promise.all(
+    communityCombos(question, rows).map((r) =>
+      communityReferenceFor({
+        track: r.track,
+        course: r.track_course,
+        carClass: r.car_class,
+        best: r.best_lap,
+        sectors: [r.best_lap_s1, r.best_lap_s2, r.best_lap_s3],
+        car: r.car,
+      })
+        .then((t) =>
+          t.replace(
+            "## Community reference",
+            `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
+          ),
+        )
+        .catch(() => ""),
+    ),
+  );
+  return texts.filter(Boolean).join("\n\n");
+}
 
 /** Mots génériques des noms de circuit, jamais utilisés seuls pour reconnaître un circuit. */
 const GENERIC = new Set([
@@ -88,6 +139,42 @@ export async function trackSummariesForQuestion(
   const tracks = tracksInQuestion(question, [...new Set(overview.map((r) => r.track))]).filter(
     (track) => !sent?.has(track),
   );
+  const texts = await Promise.all(
+    tracks.map(async (track) => {
+      const [summary, comm] = await Promise.all([
+        records
+          .getTrackCarSummary(track)
+          .then((rows) => trackCarSummaryText(rows, "", links).replace("on this track", `on ${track}`))
+          .catch(() => ""),
+        communityForTrack(
+          question,
+          overview.filter((r) => r.track === track),
+        ),
+      ]);
+      if (summary) sent?.add(track);
+      return [summary, comm].filter(Boolean).join("\n\n");
+    }),
+  );
+  return texts.filter(Boolean).join("\n\n");
+}
+
+/** Circuits joints au bilan complet (les plus roulés d'abord). */
+const MAX_REPORT_TRACKS = 20;
+
+/**
+ * Bilan complet : bilan par voiture de **tous** les circuits roulés (les plus
+ * fréquentés d'abord, `MAX_REPORT_TRACKS` au plus). `sent` est complété : une
+ * question de suivi ne les renverra pas.
+ */
+export async function allTracksSummaryText(links?: LapLinks, sent?: Set<string>): Promise<string> {
+  const overview = await records.getOverview().catch(() => []);
+  const count = new Map<string, number>();
+  for (const r of overview) count.set(r.track, (count.get(r.track) ?? 0) + r.sessions_count);
+  const tracks = [...count.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_REPORT_TRACKS)
+    .map(([t]) => t)
+    .filter((t) => !sent?.has(t));
   const texts = await Promise.all(
     tracks.map((track) =>
       records

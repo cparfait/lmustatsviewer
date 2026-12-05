@@ -589,6 +589,8 @@ export default {
     title: "Coach IA — questions générales",
     intro: "Pose tes questions hors séance : progression, circuits, voitures, habitudes. Le coach s'appuie sur toute ta base locale (records, dernières séances, défaut récurrent) ; cite un circuit pour qu'il reçoive tout ton historique dessus.",
     disabled: "Le Coach IA est désactivé. Active-le dans Configuration → Coach IA.",
+    report: "Bilan complet",
+    reportDesc: "Rapport sur tout ton historique : forces, axes de progrès, circuits, voitures, priorités. Plus long à générer.",
   },
   coach: {
     title: "Coach IA — analyse post-course",

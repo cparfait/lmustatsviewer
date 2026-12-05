@@ -261,6 +261,17 @@ function AssistantTurn({
 /** Fil de conversation par cible (`resetKey`), le temps de la session de l'app. */
 const threadCache = new Map<string, Turn[]>();
 
+/** Analyse préréglée affichée en tuile dans CoachPanel. */
+export interface CoachPreset {
+  label: string;
+  desc: string;
+  /** Consigne envoyée au modèle (le fil affiche `label`). */
+  prompt: string;
+  maxTokens: number;
+  /** Données propres à cette analyse, jointes à la consigne. */
+  extraContext?: () => Promise<string>;
+}
+
 export function CoachPanel({
   getContext,
   resetKey,
@@ -271,7 +282,10 @@ export function CoachPanel({
   title,
   followUpContext,
   inline = false,
+  presets,
 }: {
+  /** Analyses préréglées (page Coach : « Bilan complet ») : une tuile chacune. */
+  presets?: CoachPreset[];
   /** Fil affiché dans la carte (page Coach) au lieu d'une fenêtre. */
   inline?: boolean;
   /** Données à joindre à une question de suivi (ex. page Coach : circuits nouvellement cités) ; "" = rien. */
@@ -614,6 +628,28 @@ export function CoachPanel({
         display: mode === "quick" ? t("coach.quick") : t("coach.full"),
       };
       void runTurn([first], POST_RACE_MAX_TOKENS[mode]);
+    } finally {
+      sendingRef.current = false;
+    }
+  };
+
+  /** Analyse préréglée : consigne + données propres (`extraContext`), budget dédié. */
+  const runPreset = async (preset: CoachPreset) => {
+    if (busy || sendingRef.current) return;
+    sendingRef.current = true;
+    try {
+      const isFirst = thread.length === 0;
+      const [context, extra] = await Promise.all([
+        isFirst ? resolveContext() : Promise.resolve(""),
+        preset.extraContext ? preset.extraContext().catch(() => "") : Promise.resolve(""),
+      ]);
+      const data = [context, extra].filter(Boolean).join("\n\n");
+      const user: Turn = {
+        role: "user",
+        content: data ? `${preset.prompt}\n\n--- ${isFirst ? "Session data" : "Additional data"} ---\n${data}` : preset.prompt,
+        display: preset.label,
+      };
+      void runTurn([...thread, user], preset.maxTokens);
     } finally {
       sendingRef.current = false;
     }
@@ -973,6 +1009,23 @@ export function CoachPanel({
                 <div className="grid gap-2 @md:grid-cols-2">
                   {modes && modeTile("quick")}
                   {modes && modeTile("full")}
+                  {presets?.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runPreset(preset)}
+                      className="group flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-left transition-colors hover:border-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      <span className="mt-0.5 rounded-md bg-primary p-1.5 text-primary-foreground">
+                        <Brain className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{preset.label}</span>
+                        <span className="block text-xs text-muted-foreground">{preset.desc}</span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </div>
               {inline && (hasThread || busy || error) && (

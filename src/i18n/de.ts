@@ -589,6 +589,8 @@ export default {
     title: "KI-Coach — allgemeine Fragen",
     intro: "Stelle deine Fragen außerhalb einer Sitzung: Fortschritt, Strecken, Autos, Gewohnheiten. Der Coach nutzt deine gesamte lokale Datenbank (Rekorde, letzte Sitzungen, wiederkehrende Schwäche); nenne eine Strecke, und er erhält deine ganze Historie dort.",
     disabled: "Der KI-Coach ist deaktiviert. Aktiviere ihn unter Einstellungen → KI-Coach.",
+    report: "Vollständige Bilanz",
+    reportDesc: "Bericht über deine gesamte Historie: Stärken, Verbesserungen, Strecken, Autos, Prioritäten. Dauert länger.",
   },
   coach: {
     title: "KI-Coach — Analyse nach dem Rennen",

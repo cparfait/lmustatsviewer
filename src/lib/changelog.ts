@@ -94,6 +94,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Nuova pagina Coach: parla con il Coach IA fuori da una sessione (progressi, circuiti, auto). Nomina un circuito e riceverà tutto il tuo storico lì.",
           },
           {
+            en: "Coach page: a “Full review” button writes a report on your whole history, and naming a track also compares your records with the community.",
+            fr: "Page Coach : un bouton « Bilan complet » rédige un rapport sur tout ton historique, et citer un circuit compare aussi tes records à la communauté.",
+            es: "Página Coach: un botón «Balance completo» redacta un informe sobre todo tu historial, y nombrar un circuito también compara tus récords con la comunidad.",
+            de: "Coach-Seite: Ein Button „Vollständige Bilanz“ schreibt einen Bericht über deine gesamte Historie, und eine genannte Strecke vergleicht deine Rekorde auch mit der Community.",
+            it: "Pagina Coach: un pulsante «Bilancio completo» scrive un rapporto su tutto il tuo storico, e nominare un circuito confronta anche i tuoi record con la community.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

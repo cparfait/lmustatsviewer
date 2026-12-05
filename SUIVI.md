@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 4) — Audit 7.1 : visite guidée sur la coquille commune
+
+- ✅ `GuidedTour.tsx` rendu dans `<Modal backdropClose={false} className="z-[60] block bg-transparent backdrop-blur-none">` : le voile de la coquille est transparent, la découpe (anneau + ombre portée) assombrit comme avant. `createPortal`, le `role="dialog"` interne et l'Échap maison retirés (Radix s'en charge) ; les flèches ← → restent. Nom accessible = titre de l'étape. `autoFocus` sur « Suivant » (sinon Radix prend le premier bouton, la voix).
+- ✅ Vérifié dans un navigateur (banc temporaire supprimé) : un seul dialogue, focus de départ sur « Suivant », → change d'étape et de page, nom accessible suivi, Échap ferme et rend le focus au bouton d'ouverture, aucune erreur console. **Non vu dans l'app** : découpe sur les vraies entrées du menu, ouverture après l'onboarding et depuis l'aide « ? ».
+- ✅ `tsc -b` OK, eslint 0 erreur dans le projet (une erreur dans `.claude/worktrees/…`, worktree d'une autre session), `npm test` OK.
+- 7.1 : restent `AICoachPanel`, `WhatsNewModal`, `ConfigV2` (autre session) et `IntroVideo` (laissée exprès).
+- 📋 **Prochaine étape** : essai de la visite dans l'app par le mainteneur ; avis sur les 7 exports laissés (dont `PHASE_START`) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
 ### 2026-12-05 (suite 3) — Audit 7.4 : exports sans aucun usage
 
 - Relevé par script (nom exporté absent de tout autre fichier de `src/`, suites comprises, et jamais utilisé dans son propre fichier) : 15 cas.

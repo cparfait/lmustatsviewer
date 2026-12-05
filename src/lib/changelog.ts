@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Guided tour: the Tab key now stays inside the tour bubble, and focus returns to where it was when the tour closes.",
+            fr: "Visite guidée : la touche Tab reste dans la bulle de la visite, et le focus revient où il était à la fermeture.",
+            es: "Visita guiada: la tecla Tab se queda dentro del globo de la visita y el foco vuelve a donde estaba al cerrarla.",
+            de: "Geführte Tour: Die Tab-Taste bleibt jetzt in der Sprechblase der Tour, und der Fokus kehrt beim Schließen dorthin zurück, wo er war.",
+            it: "Visita guidata: il tasto Tab resta nel fumetto della visita e il focus torna dov'era alla chiusura.",
+          },
+          {
             en: "Profile: if your statistics cannot be read, the page now says so and offers to retry, instead of showing zeros.",
             fr: "Profil : si vos statistiques ne peuvent pas être lues, la page le dit et propose de réessayer, au lieu d'afficher des zéros.",
             es: "Perfil: si no se pueden leer tus estadísticas, la página lo indica y propone reintentar, en lugar de mostrar ceros.",

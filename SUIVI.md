@@ -847,6 +847,18 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Page Coach hors séance, modèle Ollama chargé, réponse coupée invisible
+
+- ✅ **Page `/coach`** (`routes/Coach.tsx`, menu entre Télémétrie et Stratégie, visible seulement si le Coach IA est activé) : on parle au coach sans séance ni jeu lancé.
+  - Contexte (`ai/context/general-context.ts`) : défaut récurrent, style déclaré, digest des records de tous les combos, 25 dernières séances, et bilan complet par voiture des circuits **cités dans la question**.
+  - `tracksInQuestion` reconnaît les circuits par les mots-clés du guide de freinage (`trackKeywords` : Le Mans → Sarthe, Imola, Portimão…) ou par un mot distinctif du nom, comparé sur 6 lettres (Barcelone ≈ Barcelona).
+  - Questions de suivi : nouveau prop `CoachPanel.followUpContext`, qui joint le bilan des circuits nouvellement cités sans renvoyer ceux déjà envoyés.
+  - `CoachPanel` reçoit aussi `modes={false}` (pas de tuiles d'analyse de séance) et `title`.
+- ✅ **Ollama, modèle en mémoire** : `GET /api/ps` (`ollamaIsLoaded`), revérifié toutes les 30 s et après chaque réponse. Si le modèle n'est pas chargé, un bandeau propose « Charger maintenant » (`POST /api/generate` sans prompt, `keep_alive` 10 min), et la pastille du modèle passe au bleu. Le contrôle est dans `CoachPanel`, donc valable sur toutes les pages du coach.
+- 🐛 **Réponse coupée invisible** (« Mes freinages sont bons ? », gemma4:12b) : le journal Ollama montrait 1 624 jetons générés, soit tout le budget (600 + 1 024), et pourtant rien ne s'affichait. Cause probable : `splitObjectives` masque tout ce qui suit un bloc ```` ```json ```` non refermé. Désormais, si rien n'est lisible hors d'un bloc JSON, le texte brut s'affiche, et un `console.warn` donne le début et la fin d'une réponse coupée. La cause exacte (boucle du modèle ?) reste à confirmer avec ce journal.
+- ✅ Menu : Stratégie déplacée juste avant Config (demande utilisateur).
+- 📋 Prochaine étape : essayer la page Coach (Monza, Le Mans, Imola), le bandeau de chargement, et relire le `console.warn` si une réponse est de nouveau coupée.
+
 ### 2026-12-05 — Coach : meilleur tour du bilan cliquable, bilan aussi en live
 
 - ✅ `get_track_car_summary` renvoie `best_session_id`, la séance du meilleur tour par voiture, obtenue par une sous-requête (BMW 1:53.760 → séance 821 sur la base de test). `trackCarSummaryText(rows, car, links)` en fait un lien.

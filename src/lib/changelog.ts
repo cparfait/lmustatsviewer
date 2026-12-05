@@ -86,6 +86,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "US Track Pack 3 bereit: Watkins Glen und Indianapolis haben ihre Flagge sowie Sonnenauf- und -untergang im Rennplan. Daytona und Laguna Seca ebenfalls.",
             it: "US Track Pack 3 pronto: Watkins Glen e Indianapolis hanno la loro bandiera e gli orari di alba e tramonto nel piano gara. Anche Daytona e Laguna Seca.",
           },
+          {
+            en: "New Coach page: talk to the AI Coach outside any session (progress, tracks, cars). Name a track and it gets your whole history there.",
+            fr: "Nouvelle page Coach : parle au Coach IA hors séance (progression, circuits, voitures). Cite un circuit et il reçoit tout ton historique dessus.",
+            es: "Nueva página Coach: habla con el Coach IA fuera de una sesión (progreso, circuitos, coches). Nombra un circuito y recibirá todo tu historial en él.",
+            de: "Neue Coach-Seite: Sprich außerhalb einer Sitzung mit dem KI-Coach (Fortschritt, Strecken, Autos). Nenne eine Strecke, und er erhält deine ganze Historie dort.",
+            it: "Nuova pagina Coach: parla con il Coach IA fuori da una sessione (progressi, circuiti, auto). Nomina un circuito e riceverà tutto il tuo storico lì.",
+          },
+          {
+            en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
+            fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
+            es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",
+            de: "KI-Coach mit Ollama: Er zeigt an, wenn das lokale Modell noch nicht geladen ist, und ein Knopf lädt es vor deiner ersten Frage.",
+            it: "Coach IA con Ollama: segnala quando il modello locale non è ancora caricato, e un pulsante lo carica prima della tua prima domanda.",
+          },
         ],
       },
       {
@@ -215,6 +229,13 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            en: "AI Coach: a cut-off answer no longer leaves an empty window; the text received is shown.",
+            fr: "Coach IA : une réponse coupée ne laisse plus une fenêtre vide ; le texte reçu s'affiche.",
+            es: "Coach IA: una respuesta cortada ya no deja una ventana vacía; se muestra el texto recibido.",
+            de: "KI-Coach: Eine abgebrochene Antwort hinterlässt kein leeres Fenster mehr; der empfangene Text wird angezeigt.",
+            it: "Coach IA: una risposta interrotta non lascia più una finestra vuota; viene mostrato il testo ricevuto.",
+          },
           {
             en: "Leaderboards: \"Profile on the site\" now opens the driver's page with your times next to theirs, even if your browser did not know you yet.",
             fr: "Classements : « Profil sur le site » ouvre désormais la fiche du pilote avec vos temps à côté des siens, même si votre navigateur ne vous connaissait pas encore.",

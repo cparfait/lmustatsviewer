@@ -57,6 +57,20 @@ export function setOllamaThink(on: boolean): void {
   think = on;
 }
 
+/** Modèles actuellement en mémoire (`GET /api/ps`). */
+export const ollamaLoadedUrl = () => `${base()}/api/ps`;
+/** Chargement d'un modèle sans rien générer (`POST /api/generate` sans prompt). */
+export const ollamaLoadUrl = () => `${base()}/api/generate`;
+
+/** Le modèle `model` est-il en mémoire, d'après la réponse de `/api/ps` ? */
+export function ollamaIsLoaded(raw: unknown, model: string): boolean {
+  const r = raw as { models?: { name?: string; model?: string }[] };
+  return (r.models ?? []).some((m) => {
+    const id = m.name ?? m.model ?? "";
+    return id === model || id === `${model}:latest`;
+  });
+}
+
 interface OllamaChatResponse {
   message?: { content?: string };
   done?: boolean;

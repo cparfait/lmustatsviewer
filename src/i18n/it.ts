@@ -8,6 +8,7 @@ export default {
     live: "Live",
     strategy: "Strategia",
     telemetry: "Telemetria",
+    coach: "Coach",
     overlays: "Overlay",
     references: "Riferimenti",
     community: "Classifiche",
@@ -584,6 +585,11 @@ export default {
       lap: "Giro completo",
     },
   },
+  coachPage: {
+    title: "Coach IA — domande generali",
+    intro: "Fai le tue domande fuori da una sessione: progressi, circuiti, auto, abitudini. Il coach usa tutto il tuo database locale (record, ultime sessioni, difetto ricorrente); nomina un circuito e riceverà tutto il tuo storico lì.",
+    disabled: "Il Coach IA è disattivato. Attivalo in Configurazione → Coach IA.",
+  },
   coach: {
     title: "Coach IA — analisi post-gara",
     notConfigured:
@@ -608,6 +614,9 @@ export default {
     close: "Chiudi",
     analyzing: "Analisi in corso…",
     reopen: "Vedi l'analisi",
+    modelCold: "Il modello {{model}} non è ancora caricato in memoria: la prima risposta attenderà il caricamento.",
+    modelLoading: "Caricamento di {{model}} in memoria…",
+    loadModel: "Carica ora",
     stopGen: "Stop",
     speak: "Parla (dettatura)",
     voiceUnclear: "Scusa, non ho capito | Ripeti? | Non ho capito, ridimmelo",

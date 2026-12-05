@@ -8,6 +8,7 @@ export default {
     live: "Live",
     strategy: "Strategie",
     telemetry: "Telemetrie",
+    coach: "Coach",
     overlays: "Overlays",
     references: "Referenzen",
     community: "Ranglisten",
@@ -584,6 +585,11 @@ export default {
       lap: "Komplette Runde",
     },
   },
+  coachPage: {
+    title: "KI-Coach — allgemeine Fragen",
+    intro: "Stelle deine Fragen außerhalb einer Sitzung: Fortschritt, Strecken, Autos, Gewohnheiten. Der Coach nutzt deine gesamte lokale Datenbank (Rekorde, letzte Sitzungen, wiederkehrende Schwäche); nenne eine Strecke, und er erhält deine ganze Historie dort.",
+    disabled: "Der KI-Coach ist deaktiviert. Aktiviere ihn unter Einstellungen → KI-Coach.",
+  },
   coach: {
     title: "KI-Coach — Analyse nach dem Rennen",
     notConfigured:
@@ -608,6 +614,9 @@ export default {
     close: "Schließen",
     analyzing: "Analyse läuft…",
     reopen: "Analyse ansehen",
+    modelCold: "Das Modell {{model}} ist noch nicht im Speicher geladen: Die erste Antwort wartet, bis es geladen ist.",
+    modelLoading: "{{model}} wird in den Speicher geladen…",
+    loadModel: "Jetzt laden",
     stopGen: "Stopp",
     speak: "Sprechen (Diktat)",
     voiceUnclear: "Sorry, nicht verstanden | Nochmal? | Hab ich nicht verstanden, sag's nochmal",

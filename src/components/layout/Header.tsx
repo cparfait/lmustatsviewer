@@ -25,9 +25,11 @@ const navKeys = [
   { to: "/classement", key: "community" },
   { to: "/setups", key: "setups" },
   { to: "/live", key: "live" },
-  { to: "/strategy", key: "strategy" },
   { to: "/overlays", key: "overlays" },
   { to: "/telemetry", key: "telemetry" },
+  // Coach hors séance : visible seulement si le Coach IA est activé.
+  { to: "/coach", key: "coach" },
+  { to: "/strategy", key: "strategy" },
   { to: "/config", key: "config" },
 ];
 
@@ -59,6 +61,7 @@ export function Header() {
   const playerName = useAppStore((s) => s.playerName);
   const menuModules = useAppStore((s) => s.menuModules);
   const showOhneSpeed = useAppStore((s) => s.showOhneSpeed);
+  const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
 
   const currentLang =
     languages.find((l) => i18n.language?.startsWith(l.code)) ?? languages[0];
@@ -67,6 +70,7 @@ export function Header() {
   // modules désactivables : masqués si explicitement mis à false.
   const visibleNav = navKeys.filter((item) => {
     if (item.key === "references") return showOhneSpeed;
+    if (item.key === "coach") return aiCoachEnabled;
     if (TOGGLEABLE.has(item.key)) return menuModules[item.key] !== false;
     return true;
   });

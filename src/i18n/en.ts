@@ -8,6 +8,7 @@ export default {
     live: "Live",
     strategy: "Strategy",
     telemetry: "Telemetry",
+    coach: "Coach",
     overlays: "Overlays",
     references: "References",
     community: "Leaderboards",
@@ -584,6 +585,11 @@ export default {
       lap: "Full lap",
     },
   },
+  coachPage: {
+    title: "AI Coach — general questions",
+    intro: "Ask your questions outside any session: progress, tracks, cars, habits. The coach uses your whole local database (records, latest sessions, recurring weakness); name a track and it gets your full history there.",
+    disabled: "The AI Coach is off. Turn it on in Settings → AI Coach.",
+  },
   coach: {
     title: "AI Coach — post-race analysis",
     notConfigured:
@@ -608,6 +614,9 @@ export default {
     close: "Close",
     analyzing: "Analyzing…",
     reopen: "View analysis",
+    modelCold: "The {{model}} model is not loaded in memory yet: the first answer will wait for it to load.",
+    modelLoading: "Loading {{model}} into memory…",
+    loadModel: "Load now",
     stopGen: "Stop",
     speak: "Speak (dictation)",
     voiceUnclear: "Sorry, didn't catch that | Say again? | Didn't get that, say it again",

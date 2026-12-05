@@ -56,6 +56,7 @@ const Setups = lazy(() => import("@/routes/Setups").then((m) => ({ default: m.Se
 const SetupDetail = lazy(() => import("@/routes/SetupDetail").then((m) => ({ default: m.SetupDetail })));
 const SetupCompare = lazy(() => import("@/routes/SetupCompare").then((m) => ({ default: m.SetupCompare })));
 const Strategy = lazy(() => import("@/routes/Strategy").then((m) => ({ default: m.Strategy })));
+const Coach = lazy(() => import("@/routes/Coach").then((m) => ({ default: m.Coach })));
 const Live = lazy(() => import("@/routes/Live").then((m) => ({ default: m.Live })));
 const Telemetry = lazy(() => import("@/routes/Telemetry").then((m) => ({ default: m.Telemetry })));
 const TelemetryView = lazy(() => import("@/routes/TelemetryView").then((m) => ({ default: m.TelemetryView })));
@@ -215,6 +216,7 @@ export default function App() {
             <Route path="/setups/compare" element={<SetupCompare />} />
             <Route path="/live" element={<Live />} />
             <Route path="/strategy" element={<Strategy />} />
+            <Route path="/coach" element={<Coach />} />
             <Route path="/telemetry" element={<Telemetry />} />
             <Route path="/telemetry/view" element={<TelemetryView />} />
             <Route path="/overlays" element={<Overlays />} />

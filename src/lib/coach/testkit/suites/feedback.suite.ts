@@ -13,6 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
+import { recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -168,6 +169,22 @@ export function run(): void {
     ok(sum.includes("Porsche 911 GT3 R LMGT3 (GT3): 1 session, 0 races, 2025-10-23 → 2025-10-26") && !sum.split("\n")[5].includes("best"), "sans tour ni course : ligne courte");
     ok(sum.split("\n").length === 6, "une ligne par voiture : taille bornée par les voitures");
     eq(trackCarSummaryText([], "Oreca 07"), "", "pas d'autre séance → rien");
+
+    // Page Coach (hors séance) : circuits reconnus dans la question, noms de la base.
+    const dbTracks = [
+      "Algarve International Circuit", "Autodromo Enzo e Dino Ferrari", "Autodromo Nazionale Monza",
+      "Circuit de Barcelona", "Circuit de Spa-Francorchamps", "Circuit de la Sarthe", "Circuit of the Americas",
+      "Fuji Speedway", "Michelin Raceway Road Atlanta", "Sebring International Raceway",
+    ];
+    eq(tracksInQuestion("je progresse à Monza ?", dbTracks).join("|"), "Autodromo Nazionale Monza", "Monza");
+    eq(tracksInQuestion("Le Mans ou Spa, où je suis meilleur ?", dbTracks).join("|"), "Circuit de Spa-Francorchamps|Circuit de la Sarthe", "Le Mans → Sarthe, Spa");
+    eq(tracksInQuestion("mes temps à Imola", dbTracks).join("|"), "Autodromo Enzo e Dino Ferrari", "Imola → Enzo e Dino Ferrari");
+    eq(tracksInQuestion("et à Barcelone ?", dbTracks).join("|"), "Circuit de Barcelona", "Barcelone ≈ Barcelona");
+    eq(tracksInQuestion("Portimão en GT3", dbTracks).join("|"), "Algarve International Circuit", "accent ignoré, Portimão → Algarve");
+    eq(tracksInQuestion("quelle voiture me va le mieux en espace de freinage ?", dbTracks).join("|"), "", "« espace » n'est pas Spa ; aucun circuit");
+    eq(tracksInQuestion("un circuit international rapide ?", dbTracks).join("|"), "", "mots génériques ignorés");
+    const rs = recentSessionsText([sess(818, "BMW M4 LMGT3", 114.1732, 3)].map((r) => ({ ...r, track: "Autodromo Nazionale Monza" })));
+    ok(rs.includes("Race · Autodromo Nazionale Monza · BMW M4 LMGT3 (GT3): 1:54.173 · P3/12 in class"), "dernières séances : circuit, voiture, temps, place");
 
     // Digest en course : le circuit en cours passe la coupe, même classé dernier.
     const many = Array.from({ length: 130 }, (_, i) => row(`Voiture ${i}`, 100 + i, 1, `Circuit ${String(i).padStart(3, "0")}`));

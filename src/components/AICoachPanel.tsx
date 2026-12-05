@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -34,6 +34,7 @@ import type { SessionDetail, TelemetryMeta, CoachNote } from "@/lib/api";
 import { fetchBenchmarks, findBenchmark, computeTier } from "@/lib/ohne_speed";
 import { formatTime } from "@/lib/utils";
 import { getProvider } from "@/lib/ai/providers";
+import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { converseStream, friendlyError } from "@/lib/ai/coach";
 import { buildPostRaceContext } from "@/lib/ai/context/postrace-context";
 import { computeDebrief, debriefContextText } from "@/lib/debrief/compute";
@@ -197,7 +198,11 @@ function AssistantTurn({
   pinLabel: string;
   header: string;
 }) {
-  const { body, objectives } = splitObjectives(text);
+  const split = splitObjectives(text);
+  const objectives = split.objectives;
+  // Rien de lisible hors d'un bloc JSON non refermé (réponse coupée, modèle qui
+  // ouvre ses objectifs d'emblée) : on montre le texte brut plutôt qu'un vide.
+  const body = !objectives.length && !split.body.trim() ? text : split.body;
   const [done, setDone] = useState<number[]>([]);
   const pin = async (o: CoachObjective, i: number) => {
     await onPin(o);
@@ -262,7 +267,16 @@ export function CoachPanel({
   combo,
   showVideoGuide = true,
   lapLinks,
+  modes = true,
+  title,
+  followUpContext,
 }: {
+  /** Données à joindre à une question de suivi (ex. page Coach : circuits nouvellement cités) ; "" = rien. */
+  followUpContext?: (question: string) => Promise<string>;
+  /** Tuiles « Analyse rapide / complète » (analyse d'une séance) ; faux sur la page Coach. */
+  modes?: boolean;
+  /** Titre de la carte et de la fenêtre ; par défaut « Coach IA — analyse post-course ». */
+  title?: string;
   /** Construit le contexte de données AU MOMENT de l'envoi (live = snapshot frais).
    *  `question` permet d'adapter le contexte (ex. joindre l'historique seulement
    *  si la question vocale/live est historique). Ignoré par le post-course. */
@@ -317,10 +331,40 @@ export function CoachPanel({
     };
   }, [aiProvider, aiModel, reachTry]);
 
+  // Ollama : modèle installé ≠ modèle en mémoire. Pas chargé, la première réponse
+  // attend son chargement (plusieurs secondes, parfois plus d'une minute) : on le
+  // dit et on propose de le charger tout de suite. Revérifié toutes les 30 s
+  // (Ollama décharge un modèle inactif au bout de 5 min).
+  const isOllama = aiProvider === "ollama";
+  const [loaded, setLoaded] = useState<"yes" | "no" | "loading" | null>(null);
+  const checkLoaded = useCallback(() => {
+    if (!isOllama || !aiModel) return;
+    ai.listModels(ollamaLoadedUrl(), [])
+      .then((raw) => setLoaded((s) => (s === "loading" && !ollamaIsLoaded(raw, aiModel) ? s : ollamaIsLoaded(raw, aiModel) ? "yes" : "no")))
+      .catch(() => setLoaded(null));
+  }, [isOllama, aiModel]);
+  useEffect(() => {
+    setLoaded(null);
+    if (!isOllama || reach !== "ok") return;
+    checkLoaded();
+    const id = window.setInterval(checkLoaded, 30_000);
+    return () => window.clearInterval(id);
+  }, [isOllama, reach, checkLoaded]);
+  const loadModel = () => {
+    setLoaded("loading");
+    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model: aiModel, keep_alive: "10m" })
+      .then(() => setLoaded("yes"))
+      .catch(() => setLoaded("no"));
+  };
+
   const [open, setOpen] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [previewText, setPreviewText] = useState("");
   const [busy, setBusy] = useState(false);
+  // Réponse terminée : le modèle vient d'être chargé (ou déchargé entre-temps).
+  useEffect(() => {
+    if (!busy) checkLoaded();
+  }, [busy, checkLoaded]);
   const [thread, setThread] = useState<Turn[]>(() => threadCache.get(resetKey) ?? []);
   const threadRef = useRef(thread);
   threadRef.current = thread;
@@ -529,7 +573,11 @@ export function CoachPanel({
         // tour assistant vide fait échouer en 400 toutes les questions suivantes.
         if (answer.trim()) {
           setThread([...nextThread, { role: "assistant", content: answer }]);
-          if (cutReason) setError(t("coach.warnTruncated"));
+          if (cutReason) {
+            setError(t("coach.warnTruncated"));
+            // Diagnostic : début et fin du texte reçu (boucle, bloc JSON ouvert…).
+            console.warn(`[coach] réponse coupée (${cutReason}), ${answer.length} car.`, answer.slice(0, 300), "…", answer.slice(-300));
+          }
         } else {
           setThread(nextThread);
           // Coupé sans un mot : budget épuisé avant la réponse (modèle qui « réfléchit »).
@@ -577,9 +625,14 @@ export function CoachPanel({
     try {
       const isFirst = thread.length === 0;
       const context = isFirst ? await resolveContext(q) : "";
+      const extra = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
       const user: Turn = {
         role: "user",
-        content: isFirst ? `${q}\n\n--- Session data ---\n${context}` : q,
+        content: isFirst
+          ? `${q}\n\n--- Session data ---\n${context}`
+          : extra
+            ? `${q}\n\n--- Additional data ---\n${extra}`
+            : q,
         display: q,
       };
       void runTurn([...thread, user], ASK_MAX_TOKENS);
@@ -744,7 +797,7 @@ export function CoachPanel({
           title={
             <span className="inline-flex items-center gap-2">
               <Brain className="h-3.5 w-3.5" />
-              {t("coach.title")}
+              {title ?? t("coach.title")}
             </span>
           }
         >
@@ -758,7 +811,7 @@ export function CoachPanel({
                 <span
                   className={cn(
                     "h-1.5 w-1.5 shrink-0 rounded-full",
-                    reach === "ok" ? "bg-emerald-300" : reach === "checking" ? "bg-white/50" : "bg-amber-300",
+                    reach === "ok" ? (loaded === "no" ? "bg-sky-300" : "bg-emerald-300") : reach === "checking" ? "bg-white/50" : "bg-amber-300",
                   )}
                 />
               )}
@@ -782,6 +835,18 @@ export function CoachPanel({
             </div>
           ) : (
             <>
+              {/* Ollama : modèle installé mais pas encore en mémoire → première réponse lente. */}
+              {isOllama && reach === "ok" && (loaded === "no" || loaded === "loading") && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-sky-500/40 bg-sky-500/5 p-3 text-sm text-sky-800 dark:text-sky-300">
+                  <span className="min-w-0 flex-1 basis-60">
+                    {loaded === "loading" ? t("coach.modelLoading", { model: aiModel }) : t("coach.modelCold", { model: aiModel })}
+                  </span>
+                  <Button size="sm" variant="outline" disabled={loaded === "loading"} onClick={loadModel} className="gap-1.5">
+                    {loaded === "loading" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {t("coach.loadModel")}
+                  </Button>
+                </div>
+              )}
               {(reach === "down" || reach === "noModel") && (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-400">
                   <p>
@@ -818,8 +883,8 @@ export function CoachPanel({
                   page Télémétrie : tuiles empilées). */}
               <div className="@container">
                 <div className="grid gap-2 @md:grid-cols-2">
-                  {modeTile("quick")}
-                  {modeTile("full")}
+                  {modes && modeTile("quick")}
+                  {modes && modeTile("full")}
                 </div>
               </div>
               {askBox}
@@ -903,7 +968,7 @@ export function CoachPanel({
               <div className="rounded-lg bg-primary/10 p-2">
                 <Brain className="h-4 w-4 text-primary" />
               </div>
-              <div className="font-semibold text-sm">{t("coach.title")}</div>
+              <div className="font-semibold text-sm">{title ?? t("coach.title")}</div>
               <div className="ml-auto flex items-center gap-1.5">
                 {busy && (
                   <Button variant="secondary" size="sm" className="h-7 gap-1.5" onClick={stopGeneration}>

@@ -67,6 +67,12 @@ export function matchBrakingTrackId(track: string, trackCourse?: string): string
   return null;
 }
 
+/** Mots-clés de reconnaissance d'un circuit (nom DB), [] s'il n'est pas connu. */
+export function trackKeywords(track: string): string[] {
+  const id = matchBrakingTrackId(track);
+  return id ? TRACK_KEYWORDS[id] : [];
+}
+
 /** Classe du guide correspondant à la classe DB, ou null. */
 export function matchBrakingClass(carClass: string): { id: string; label: string } | null {
   for (const r of CLASS_RULES) if (r.test.test(carClass)) return { id: r.id, label: r.label };

@@ -87,7 +87,15 @@ export function splitAnswer(
     for (const hit of part.matchAll(re)) {
       const mention = m.get(hit[1].toLowerCase());
       if (!mention) continue;
-      if (hit.index > last) out.push(part.slice(last, hit.index));
+      // « Spa-Francorchamps », « Paul Ricard » : deux mots-clés du même circuit côte à côte → un seul drapeau.
+      const prev = out[out.length - 1];
+      const gap = part.slice(last, hit.index);
+      if (prev && typeof prev !== "string" && prev.mention.track === mention.track && /^[\s\-–]{0,2}$/.test(gap)) {
+        out[out.length - 1] = { mention: prev.mention.href ? prev.mention : mention, word: prev.word + gap + hit[1] };
+        last = hit.index + hit[1].length;
+        continue;
+      }
+      if (hit.index > last) out.push(gap);
       out.push({ mention, word: hit[1] });
       last = hit.index + hit[1].length;
     }

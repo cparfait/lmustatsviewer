@@ -279,6 +279,8 @@ export function run(): void {
     ok(href.startsWith("/classement?tab=position&combo=") && decodeURIComponent(href).endsWith("Spa|GT3"), "lien du combo");
     ok(mentionKeywords("Autodromo Enzo e Dino Ferrari").includes("imola"), "Imola reconnu");
     eq(splitAnswer("Spa", new Map()).length, 1, "aucun circuit déclaré : texte intact");
+    const sf = splitAnswer("Spa-Francorchamps (GT3)", ml);
+    ok(sf.length === 2 && typeof sf[0] !== "string" && "mention" in sf[0] && sf[0].word === "Spa-Francorchamps", "Spa-Francorchamps : un seul drapeau");
   }
 
   section("ai.live-context (garage)");

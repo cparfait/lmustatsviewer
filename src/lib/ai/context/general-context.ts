@@ -101,6 +101,82 @@ async function communityForRecord(r: RecordOverviewRow, links?: LapLinks): Promi
   return `## OhneSpeed reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}\n${ohne}`;
 }
 
+type Sectors = { s1?: number | null; s2?: number | null; s3?: number | null };
+const secOk = (r: Sectors): r is { s1: number; s2: number; s3: number } =>
+  [r.s1, r.s2, r.s3].every((v) => v != null && v > 0);
+const sec3 = (v: number) => v.toFixed(3);
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(3)} s`;
+
+/** « S1 38.912 · S2 66.104 · S3 33.226 », "" si un secteur manque. */
+function sectorsText(r: Sectors): string {
+  return secOk(r) ? `S1 ${sec3(r.s1)} · S2 ${sec3(r.s2)} · S3 ${sec3(r.s3)}` : "";
+}
+
+/**
+ * Meilleur rythme du pilote dans une classe, en % du temps « alien » OhneSpeed de
+ * chaque combo roulé (le plus proche de 100 %). Sert d'estimation sur un combo jamais roulé.
+ */
+export function classPaceVsAlien(
+  records: RecordOverviewRow[],
+  benchmarks: PaceBenchmark[],
+  carClass: string,
+): { pct: number; where: string } | null {
+  let best: { pct: number; where: string } | null = null;
+  for (const r of records) {
+    if (!(r.best_lap > 0) || classKey(r.car_class) !== classKey(carClass)) continue;
+    const b = benchFor(benchmarks, r.track, r.track_course, r.car_class);
+    if (!b) continue;
+    const pct = computeTier(r.best_lap * 1000, b).percent;
+    if (!best || pct < best.pct) best = { pct, where: `${r.track} (${r.track_course}) in ${r.car}` };
+  }
+  return best;
+}
+
+/**
+ * Comparaison pilote ↔ leader d'un combo (pur, testable) :
+ * 1. record du pilote sur ce combo : écart au tour et par secteur ;
+ * 2. sinon, record sur un autre tracé du même circuit, même classe (non comparable tel quel) ;
+ * 3. sinon, estimation à partir de son rythme OhneSpeed dans la classe ailleurs.
+ */
+export function playerVsLeaderText(args: {
+  combo: { track: string; track_course: string; car_class: string };
+  leader: ({ time: number } & Sectors) | null;
+  records: RecordOverviewRow[];
+  bench: PaceBenchmark | null;
+  classPct: { pct: number; where: string } | null;
+}): string {
+  const { combo, leader, records, bench, classPct } = args;
+  const sameClass = records.filter(
+    (r) => r.best_lap > 0 && r.track === combo.track && classKey(r.car_class) === classKey(combo.car_class),
+  );
+  const exact = sameClass
+    .filter((r) => r.track_course === combo.track_course)
+    .sort((a, b) => a.best_lap - b.best_lap)[0];
+  if (exact) {
+    const out = [`You vs leader — your record on this combo: ${formatTime(exact.best_lap)} in ${exact.car}`];
+    if (leader) out[0] += ` · gap ${signed(exact.best_lap - leader.time)}`;
+    const mineSec = { s1: exact.best_lap_s1, s2: exact.best_lap_s2, s3: exact.best_lap_s3 };
+    if (leader && secOk(mineSec) && secOk(leader)) {
+      const gaps = [mineSec.s1 - leader.s1, mineSec.s2 - leader.s2, mineSec.s3 - leader.s3];
+      const worst = gaps.indexOf(Math.max(...gaps));
+      out.push(
+        `Your sectors ${sectorsText(mineSec)} → gaps S1 ${signed(gaps[0])} · S2 ${signed(gaps[1])} · S3 ${signed(gaps[2])} (biggest: S${worst + 1})`,
+      );
+    }
+    return out.join("\n");
+  }
+  const other = sameClass.sort((a, b) => a.best_lap - b.best_lap)[0];
+  if (other) {
+    return `You vs leader — no lap on this layout; your best in ${combo.car_class} on ${other.track_course}: ${formatTime(other.best_lap)} in ${other.car} (different layout: not directly comparable).`;
+  }
+  if (classPct && bench) {
+    const est = (bench.racePaceMs.alien * classPct.pct) / 100 / 1000;
+    const gap = leader ? ` · ≈ ${signed(est - leader.time)} from the leader` : "";
+    return `You vs leader — no ${combo.car_class} lap here. Estimate from your best ${combo.car_class} pace elsewhere (${classPct.pct.toFixed(1)}% of OhneSpeed alien, ${classPct.where}): about ${formatTime(est)} on this combo${gap}. Say it is an estimate.`;
+  }
+  return `You vs leader — no ${combo.car_class} lap of the driver to compare with.`;
+}
+
 /** Leaderboard (« qui est le plus rapide… ») : question qui demande les meilleurs temps. */
 const LEADER_ASK =
   /(plus rapides?|meilleurs? temps|record|qui est|top\s?\d*|classement|leaderboard|fastest|quickest|best time|m[áa]s r[áa]pido|mejor tiempo|schnellste|bestzeit|pi[uù] veloc|miglior tempo|alien|ohne\s?speed)/i;
@@ -132,6 +208,7 @@ export async function trackLeaderboardText(question: string, links?: LapLinks): 
   const combos = list?.combos ?? [];
   const tracks = tracksInQuestion(question, [...new Set(combos.map((c) => c.track))]);
   const picked = tracks.flatMap((track) => leaderboardCombos(question, combos, track)).slice(0, 3);
+  const mine = picked.length ? await records.getOverview().catch(() => [] as RecordOverviewRow[]) : [];
   const texts = await Promise.all(
     picked.map(async (c) => {
       const q = { track: c.track, course: c.track_course, class: c.car_class };
@@ -139,15 +216,39 @@ export async function trackLeaderboardText(question: string, links?: LapLinks): 
         .get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 10, offset: 0 })
         .catch(() => null);
       const href = communityComboHref(c.track, c.track_course, c.car_class);
-      const lines = [`## Community leaderboard — ${c.track} (${c.track_course}) · ${c.car_class}${top ? ` · ${top.drivers} drivers` : ""}`];
+      const lines = [
+        `## Community leaderboard — ${c.track} (${c.track_course}) · ${c.car_class}${top ? ` · ${top.drivers} drivers` : ""}`,
+        "Answer: name the leader first (driver, car, lap time, sectors S1/S2/S3), then compare with the driver using the « You vs leader » lines.",
+      ];
       for (const r of top?.rows ?? []) {
         const who = r.driver.name ?? r.driver.tag;
-        lines.push(`${r.rank}. ${who}${r.driver.country ? ` (${r.driver.country})` : ""} — ${r.car_model} — ${formatTime(r.time)}`);
-        if (links) addHrefLink(links, r.time, href, `${who} · ${r.car_model}`);
+        const sec = r.rank <= 3 ? sectorsText(r) : "";
+        lines.push(`${r.rank}. ${who}${r.driver.country ? ` (${r.driver.country})` : ""} — ${r.car_model} — ${formatTime(r.time)}${sec ? ` (${sec})` : ""}`);
+        if (links) {
+          addHrefLink(links, r.time, href, `${who} · ${r.car_model}`);
+          if (r.driver.name && r.rank <= 10) {
+            addTrackMention(links, [r.driver.name], {
+              track: r.driver.name,
+              href,
+              hint: `P${r.rank} · ${r.car_model} · ${formatTime(r.time)}`,
+              driver: { country: r.driver.country ?? null, avatar: r.driver.avatar ?? null },
+            });
+          }
+        }
       }
-      const ohne = ohneSpeedText(benchFor(benchmarks, c.track, c.track_course, c.car_class));
+      const bench = benchFor(benchmarks, c.track, c.track_course, c.car_class);
+      const ohne = ohneSpeedText(bench);
       if (ohne) lines.push(ohne);
-      if (lines.length === 1) return "";
+      const leader = top?.rows?.[0] ?? null;
+      const vs = playerVsLeaderText({
+        combo: c,
+        leader,
+        records: mine,
+        bench,
+        classPct: classPaceVsAlien(mine, benchmarks, c.car_class),
+      });
+      if (vs) lines.push(vs);
+      if (lines.length === 2) return "";
       if (links) {
         addTrackMention(links, mentionKeywords(c.track), { track: c.track, href, hint: `${c.track} (${c.track_course}) · ${c.car_class}` });
       }
@@ -477,8 +578,15 @@ export function tracksInQuestion(question: string, tracks: string[]): string[] {
  * Mots qui désignent un circuit dans une réponse (drapeau) : mots-clés connus
  * (« Spa », « Le Mans »), mots distinctifs du nom (« Barcelona ») et le nom complet.
  */
+/** Marques de voitures présentes dans des noms de circuit (« Enzo e Dino Ferrari ») : jamais un mot-clé seul. */
+const CAR_BRANDS = new Set([
+  "ferrari", "porsche", "mclaren", "lamborghini", "mercedes", "toyota", "peugeot", "cadillac", "alpine",
+  "aston", "martin", "corvette", "lexus", "ford", "ginetta", "oreca", "ligier", "duqueine", "isotta",
+  "glickenhaus", "vanwall", "genesis", "acura", "chevrolet", "michelin",
+]);
+
 export function mentionKeywords(track: string): string[] {
-  const words = track.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 && !GENERIC.has(norm(w)));
+  const words = track.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 && !GENERIC.has(norm(w)) && !CAR_BRANDS.has(norm(w)));
   return [...new Set([track, ...trackKeywords(track), ...words].map((w) => w.toLowerCase()))];
 }
 

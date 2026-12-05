@@ -21,9 +21,12 @@ export interface LapLink {
 
 /** Circuit cité dans une réponse : drapeau, et lien éventuel (classement communautaire). */
 export interface TrackMention {
+  /** Circuit (drapeau du circuit) ; pour un pilote, son nom. */
   track: string;
   href?: string;
   hint?: string;
+  /** Pilote du classement communautaire : drapeau de son pays et avatar au lieu du drapeau du circuit. */
+  driver?: { country?: string | null; avatar?: string | null };
 }
 
 /** Circuits reconnaissables par jeu de liens (mot-clé en minuscules → circuit). */

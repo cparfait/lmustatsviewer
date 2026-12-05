@@ -164,6 +164,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pagina Coach: «chi è il più veloce a Spa in Hypercar?» riceve la classifica della community e i tempi OhneSpeed, anche senza un tuo giro lì. I tuoi record sono anche confrontati con i livelli OhneSpeed.",
           },
           {
+            en: "Coach page: the community leader is highlighted (country, avatar), with their sectors, and compared with your time on the same combo. With no lap there, the coach estimates your time from your pace in that class.",
+            fr: "Page Coach : le leader de la communauté est mis en avant (pays, avatar), avec ses secteurs, et comparé à ton temps sur le même combo. Sans tour dessus, le coach estime ton temps d'après ton rythme dans cette classe.",
+            es: "Página Coach: el líder de la comunidad aparece destacado (país, avatar), con sus sectores, y comparado con tu tiempo en el mismo combo. Sin vueltas allí, el coach estima tu tiempo según tu ritmo en esa clase.",
+            de: "Coach-Seite: Der Community-Leader wird hervorgehoben (Land, Avatar), mit seinen Sektoren, und mit deiner Zeit auf derselben Kombo verglichen. Ohne Runde dort schätzt der Coach deine Zeit nach deinem Tempo in dieser Klasse.",
+            it: "Pagina Coach: il leader della community è in evidenza (paese, avatar), con i suoi settori, e confrontato con il tuo tempo sulla stessa combo. Senza un giro lì, il coach stima il tuo tempo dal tuo ritmo in quella classe.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

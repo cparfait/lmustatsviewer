@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
-import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, playerVsLeaderText, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { parseCoachChart, splitCharts } from "@/lib/ai/coachCharts";
 import type { PaceBenchmark } from "@/lib/ohne_speed";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
@@ -238,6 +238,19 @@ export function run(): void {
     ];
     eq(leaderboardCombos("qui est le plus rapide sur spa en hyper ?", srv, "Circuit de Spa-Francorchamps").map((c) => c.car_class).join(","), "Hyper", "classe citée (hyper ≈ Hyper)");
     eq(leaderboardCombos("qui est le plus rapide à Spa ?", srv, "Circuit de Spa-Francorchamps").length, 2, "sans classe : toutes celles du circuit");
+    // Leader du classement ↔ pilote : même combo (secteurs), autre tracé, estimation OhneSpeed.
+    ok(!mentionKeywords("Autodromo Enzo e Dino Ferrari").includes("ferrari"), "« Ferrari » (voiture) n'est pas Imola");
+    const spaCombo = { track: "Circuit de Spa-Francorchamps", track_course: "Spa", car_class: "GT3" };
+    const leaderRow = { time: 138.242, s1: 39.1, s2: 63.9, s3: 35.242 };
+    const myRec = (course: string, best: number, cls = "GT3") =>
+      ({ ...row("BMW M4 LMGT3", best, 3, "Circuit de Spa-Francorchamps"), track_course: course, car_class: cls, best_lap_s1: 39.5, best_lap_s2: 65.0, best_lap_s3: 35.6 }) as RecordOverviewRow;
+    const vsExact = playerVsLeaderText({ combo: spaCombo, leader: leaderRow, records: [myRec("Spa", 140.1)], bench: null, classPct: null });
+    ok(vsExact.includes("your record on this combo: 2:20.100 in BMW M4 LMGT3 · gap +1.858 s"), "même combo : écart au leader");
+    ok(vsExact.includes("gaps S1 +0.400 s · S2 +1.100 s · S3 +0.358 s (biggest: S2)"), "écarts par secteur");
+    ok(playerVsLeaderText({ combo: spaCombo, leader: leaderRow, records: [myRec("Spa Endurance", 141)], bench: null, classPct: null }).includes("different layout"), "autre tracé : signalé non comparable");
+    const vsEst = playerVsLeaderText({ combo: spaCombo, leader: leaderRow, records: [], bench, classPct: { pct: 102, where: "Monza" } });
+    ok(vsEst.includes("about 2:19.740 on this combo · ≈ +1.498 s from the leader") && vsEst.includes("estimate"), "aucun tour : estimation depuis le rythme de la classe");
+    ok(playerVsLeaderText({ combo: spaCombo, leader: leaderRow, records: [], bench: null, classPct: null }).includes("no GT3 lap"), "rien à comparer : dit");
     // Classe inconnue dans la question : le dire, ne pas en substituer une autre.
     const cls = ["GT3", "GTE", "LMP2 ELMS", "Hyper"];
     ok(unknownClassNote("compare mon meilleur temps en gt2 sur spa", cls).includes("Unknown class in the question: GT2"), "GT2 inconnue → consigne");

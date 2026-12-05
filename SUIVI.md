@@ -847,6 +847,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 (après fusion) — Worktree supprimé : ressources vocales effacées puis restaurées
+
+- À la demande du mainteneur : worktree `.claude/worktrees/peaceful-mendel-75a193` retiré et branche `claude/peaceful-mendel-75a193` supprimée (fusionnée). Il ne reste qu'un dossier vide, verrouillé par un processus.
+- ⚠️ **Incident** : le worktree contenait deux jonctions vers le dossier principal (`src-tauri/resources/stt` et `src-tauri/resources/tts/piper`). `git worktree remove` les a suivies et a effacé les vrais fichiers (hors git) : tout `stt`, et `espeak-ng-data` de Piper. L'app en `tauri dev` a planté (ressource `sherpa-onnx-c-api.dll` absente). **À retenir : avant de supprimer un worktree, chercher les jonctions et les retirer (le lien seul).**
+- ✅ Restauré sans téléchargement : les 7 DLL (`stt/lib`, `stt/sherpa`) et `espeak-ng-data` (355 fichiers) recopiés depuis `src-tauri/target/debug` ; `libvosk.lib`, `sherpa-onnx-c-api.lib`, `onnxruntime.lib` **régénérées** depuis les DLL (`dumpbin /exports` + `lib /def`), donc pas les fichiers d'origine. `tauri dev` recompile et l'app démarre.
+- ❓ Non restauré car contenu d'origine inconnu : autres fichiers éventuels de `resources/stt` (modèles Vosk de dev, `vosk_api.h`). `scripts/fetch-vosk.ps1` et `scripts/fetch-sherpa.ps1` les retéléchargent (non lancés : accord du mainteneur requis).
+- ✅ Données de l'app intactes (vérifié) : pack de voix Cartesia (4 948 fichiers), voix Piper, modèles Vosk et Parakeet de `%APPDATA%`.
+- 📋 **Prochaine étape** : essais du mainteneur (menu Coach, dictée, voix, coach de séance) ; relancer les scripts `fetch-*` si la dictée ou une compilation de release pose problème.
+
 ### 2026-12-05 (fusion) — Les deux branches de travail réunies
 
 - Constat du mainteneur : le menu « Coach » ajouté dans une autre session n'apparaissait pas. Cause : deux branches avançaient séparément depuis `cdcc425` — `audit/correctifs-rapides` (dossier principal, 36 commits) et `claude/peaceful-mendel-75a193` (worktree, 22 commits + du travail non commité). Aucune autre branche ne porte de travail non fusionné (toutes les `claude/…` et `feat/…` sont contenues dans `main` ; `v1-legacy` est la V1).

@@ -10,6 +10,7 @@ import {
   Volume2,
   Square,
   Copy,
+  MessageSquarePlus,
   Check,
   Send,
   X,
@@ -828,9 +829,31 @@ export function CoachPanel({
     );
   };
 
+  /** Nouvelle discussion : vide le fil (la prochaine question renvoie tout le contexte). */
+  const newChat = () => {
+    cancelSpeech();
+    setReading(false);
+    setThread([]);
+    threadCache.delete(resetKey);
+    setError(null);
+    setOpen(false);
+    setShowContext(false);
+  };
+
   /** Boutons du fil (arrêt, lecture auto, écouter, copier, épingler) : fenêtre et page Coach. */
   const toolbar = (
     <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5"
+                  disabled={busy || thread.length === 0}
+                  onClick={newChat}
+                  title={t("coach.newChat")}
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">{t("coach.newChat")}</span>
+                </Button>
                 {busy && (
                   <Button variant="secondary" size="sm" className="h-7 gap-1.5" onClick={stopGeneration}>
                     <CircleStop className="h-3.5 w-3.5" />

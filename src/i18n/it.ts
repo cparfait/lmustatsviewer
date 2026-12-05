@@ -612,6 +612,7 @@ export default {
     listen: "Ascolta",
     stop: "Stop",
     copy: "Copia",
+    newChat: "Nuova conversazione",
     ask: "Fai una domanda sulla guida…",
     askHint: "Invio per inviare · Maiusc+Invio per andare a capo",
     send: "Invia",

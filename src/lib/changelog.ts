@@ -101,6 +101,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pagina Coach: un pulsante «Bilancio completo» scrive un rapporto su tutto il tuo storico, un pulsante «Confronta con la community» colloca le tue combo più guidate rispetto agli altri piloti, e nominare un circuito aggiunge anche questo confronto.",
           },
           {
+            en: "AI Coach: a “New chat” button clears the conversation, and a class you don't have (e.g. GT2) is no longer swapped for another: the coach says so and offers yours.",
+            fr: "Coach IA : un bouton « Nouvelle discussion » vide le fil, et une classe que tu n'as pas (ex. GT2) n'est plus remplacée par une autre : le coach le dit et te propose les tiennes.",
+            es: "Coach IA: un botón «Nueva conversación» vacía el hilo, y una clase que no tienes (p. ej. GT2) ya no se sustituye por otra: el coach lo dice y te propone las tuyas.",
+            de: "KI-Coach: Ein Button „Neues Gespräch“ leert den Verlauf, und eine Klasse, die du nicht hast (z. B. GT2), wird nicht mehr durch eine andere ersetzt: Der Coach sagt es und schlägt deine vor.",
+            it: "Coach IA: un pulsante «Nuova conversazione» svuota il filo, e una classe che non hai (es. GT2) non viene più sostituita da un'altra: il coach lo dice e ti propone le tue.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

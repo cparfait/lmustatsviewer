@@ -14,7 +14,7 @@ import {
   allTracksSummaryText,
   buildGeneralCoachContext,
   communityCompareText,
-  trackSummariesForQuestion,
+  followUpGeneralContext,
 } from "@/lib/ai/context/general-context";
 import {
   COMMUNITY_COMPARE_MAX_TOKENS,
@@ -79,7 +79,7 @@ export function Coach() {
             if (question) sent.clear();
             return buildGeneralCoachContext({ question, recurringText, links: lapLinks, sent });
           }}
-          followUpContext={(question) => trackSummariesForQuestion(question, lapLinks, sent)}
+          followUpContext={(question) => followUpGeneralContext(question, lapLinks, sent)}
           resetKey="general"
           showVideoGuide={false}
           lapLinks={lapLinks}

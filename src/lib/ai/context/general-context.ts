@@ -113,6 +113,51 @@ export async function communityCompareText(): Promise<string> {
   return texts.join("\n\n");
 }
 
+/** Classes citées dans une question (« gt2 », « LMGT3 », « hypercar »…), forme brute. */
+const CLASS_TOKEN = /\b(lm\s?gt\s?\d|lm\s?gte|gt\s?\d|gte|lmp\s?\d|lmh|lmdh|hyper(?:car)?|dpi|gtp)\b/gi;
+
+/** Clé de comparaison d'une classe : « LMGT3 » ≈ « GT3 », « Hypercar » ≈ « Hyper », « LMP2 ELMS » ≈ « LMP2 ». */
+function classKey(c: string): string {
+  const k = c.toLowerCase().replace(/\s+/g, "");
+  if (/^(hyper|lmh|lmdh)/.test(k)) return "hyper";
+  if (/^(lm)?gte/.test(k)) return "gte";
+  const m = /^(?:lm)?(gt\d|lmp\d)/.exec(k);
+  return m ? m[1] : k;
+}
+
+/**
+ * Consigne si la question cite une classe absente des données du pilote (« GT2 ») :
+ * le modèle doit le dire et proposer les classes existantes, jamais en substituer une.
+ * "" si aucune classe inconnue. Pur, testable.
+ */
+export function unknownClassNote(question: string, dataClasses: string[]): string {
+  const known = new Map<string, string>();
+  for (const c of dataClasses) if (c) known.set(classKey(c), known.get(classKey(c)) ?? c);
+  const unknown = [...new Set((question.match(CLASS_TOKEN) ?? []).map((t) => t.toUpperCase().replace(/\s+/g, "")))].filter(
+    (t) => !known.has(classKey(t)),
+  );
+  if (!unknown.length || !known.size) return "";
+  const list = [...known.values()].join(", ");
+  return (
+    `## Unknown class in the question: ${unknown.join(", ")}\n` +
+    `The driver's data only has these classes: ${list}. Do NOT answer for another class as if it were ${unknown[0]}. ` +
+    `Say plainly that you don't recognise ${unknown[0]} (it is not an LMU class, or the driver has no record in it), ` +
+    `then ask which one they meant among: ${list}.`
+  );
+}
+
+/** Classes présentes dans les records du pilote. */
+async function dataClasses(): Promise<string[]> {
+  const overview = await records.getOverview().catch(() => []);
+  return [...new Set(overview.map((r) => r.car_class).filter(Boolean))];
+}
+
+/** Contexte d'une question de suivi : circuits nouvellement cités + classe inconnue éventuelle. */
+export async function followUpGeneralContext(question: string, links?: LapLinks, sent?: Set<string>): Promise<string> {
+  const [summaries, classes] = await Promise.all([trackSummariesForQuestion(question, links, sent), dataClasses()]);
+  return [unknownClassNote(question, classes), summaries].filter(Boolean).join("\n\n");
+}
+
 /** Mots génériques des noms de circuit, jamais utilisés seuls pour reconnaître un circuit. */
 const GENERIC = new Set([
   "circuit", "international", "autodromo", "nazionale", "raceway", "speedway", "michelin", "road", "course",
@@ -240,7 +285,7 @@ export async function buildGeneralCoachContext(args: {
   sent?: Set<string>;
 }): Promise<string> {
   const { question, recurringText, links, sent } = args;
-  const [digest, recent, style, summaries] = await Promise.all([
+  const [digest, recent, style, summaries, classes] = await Promise.all([
     buildRecordsDigest(),
     queries
       .getSessionsList({}, "Date", "desc", 1, RECENT)
@@ -248,12 +293,19 @@ export async function buildGeneralCoachContext(args: {
       .catch(() => ""),
     driverStyleContext().catch(() => ""),
     question ? trackSummariesForQuestion(question, links, sent) : Promise.resolve(""),
+    dataClasses(),
   ]);
   const head = [
     "## Context: general question, outside any session",
     "No session, telemetry or live data is attached. Answer from the driver's local database below;",
     "if the question needs a specific session, say which one to open (Sessions page).",
     "A greeting or small talk is fine: answer in one friendly line and suggest a question about the driver's data.",
-  ].join("\n");
-  return [head, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
+    classes.length ? `Classes in the driver's data: ${classes.join(", ")}.` : "",
+    "If the question names a class, car or track you cannot find in this data, never substitute another one:",
+    "say you don't recognise it and why, then suggest the closest options that exist. Never invent a figure.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const note = question ? unknownClassNote(question, classes) : "";
+  return [head, note, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

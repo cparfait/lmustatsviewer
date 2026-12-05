@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
-import { communityCombos, mostDrivenCombos, recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
+import { communityCombos, mostDrivenCombos, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -183,6 +183,14 @@ export function run(): void {
     eq(tracksInQuestion("Portimão en GT3", dbTracks).join("|"), "Algarve International Circuit", "accent ignoré, Portimão → Algarve");
     eq(tracksInQuestion("quelle voiture me va le mieux en espace de freinage ?", dbTracks).join("|"), "", "« espace » n'est pas Spa ; aucun circuit");
     eq(tracksInQuestion("un circuit international rapide ?", dbTracks).join("|"), "", "mots génériques ignorés");
+    // Classe inconnue dans la question : le dire, ne pas en substituer une autre.
+    const cls = ["GT3", "GTE", "LMP2 ELMS", "Hyper"];
+    ok(unknownClassNote("compare mon meilleur temps en gt2 sur spa", cls).includes("Unknown class in the question: GT2"), "GT2 inconnue → consigne");
+    ok(unknownClassNote("en GT2", cls).includes("GT3, GTE, LMP2 ELMS, Hyper"), "classes existantes proposées");
+    eq(unknownClassNote("mon temps en LMGT3 et en hypercar ?", cls), "", "LMGT3 ≈ GT3, hypercar ≈ Hyper");
+    eq(unknownClassNote("en lmp2 et en GTE ?", cls), "", "LMP2 ≈ LMP2 ELMS, GTE connue");
+    ok(unknownClassNote("et en LMP3 ?", cls).includes("LMP3"), "LMP3 sans record → signalée");
+    eq(unknownClassNote("quel circuit me va le mieux ?", cls), "", "aucune classe citée");
     // « Comparer à la communauté » : combos les plus roulés (séances cumulées), meilleur record de chacun.
     const driven = mostDrivenCombos(
       [row("BMW M4 LMGT3", 140.5, 3), row("Mercedes-AMG LMGT3", 139.9, 5), row("Ferrari 296", 100, 7, "Monza"), row("McLaren", 0, 50, "Imola")],

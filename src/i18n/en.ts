@@ -612,6 +612,7 @@ export default {
     listen: "Listen",
     stop: "Stop",
     copy: "Copy",
+    newChat: "New chat",
     ask: "Ask a driving question…",
     askHint: "Enter to send · Shift+Enter for a new line",
     send: "Send",

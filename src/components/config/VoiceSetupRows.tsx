@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -398,6 +399,7 @@ export function ToggleRow({
   example?: string;
 }) {
   const { t: tr, i18n: i18nRow } = useTranslation();
+  const labelId = useId();
   return (
     <div
       data-disabled={disabled || undefined}
@@ -413,7 +415,7 @@ export function ToggleRow({
           </span>
         </Tip>
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium leading-tight">
+          <div id={labelId} className="text-sm font-medium leading-tight">
             <HelpTip content={tip ?? desc}>{label}</HelpTip>
           </div>
           {desc && (
@@ -434,7 +436,7 @@ export function ToggleRow({
             <Play className="h-3.5 w-3.5" />
           </Button>
         )}
-        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} className="shrink-0" />
+        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={labelId} className="shrink-0" />
       </div>
     </div>
   );

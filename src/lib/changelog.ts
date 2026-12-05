@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Accessibility: in the settings, each switch now carries the name of its row for screen readers, and clicking a field's label puts the cursor in it.",
+            fr: "Accessibilité : dans les réglages, chaque interrupteur porte le nom de sa ligne pour les lecteurs d'écran, et un clic sur le libellé d'un champ y place le curseur.",
+            es: "Accesibilidad: en los ajustes, cada interruptor lleva el nombre de su fila para los lectores de pantalla, y al hacer clic en la etiqueta de un campo el cursor se coloca en él.",
+            de: "Barrierefreiheit: In den Einstellungen trägt jeder Schalter für Screenreader den Namen seiner Zeile, und ein Klick auf die Beschriftung eines Felds setzt den Cursor hinein.",
+            it: "Accessibilità: nelle impostazioni ogni interruttore porta il nome della sua riga per i lettori di schermo, e un clic sull'etichetta di un campo vi posiziona il cursore.",
+          },
+          {
             en: "Settings: if a setting cannot be saved, the app now says so instead of the switch silently going back.",
             fr: "Réglages : si un réglage ne peut pas être enregistré, l'app le dit, au lieu de laisser l'interrupteur revenir en silence.",
             es: "Ajustes: si un ajuste no se puede guardar, la app lo indica en lugar de dejar que el interruptor vuelva atrás en silencio.",

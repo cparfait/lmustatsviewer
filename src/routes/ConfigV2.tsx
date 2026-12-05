@@ -12,7 +12,7 @@
 
 import { getMessageText } from "@/lib/voiceMessages";
 import { VOICE_NAMES } from "@/lib/voiceNames";
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
+import { useId, useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -1096,14 +1096,14 @@ export function ConfigV2() {
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-player-name" className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.playerNameField")}
                     {autoBadge(playerAuto)}
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
-                      value={draftPlayer}
+                      id="cfg-player-name" value={draftPlayer}
                       onChange={(e) => setDraftPlayer(e.target.value)}
                       placeholder="Cris Tof"
                       className="pl-9 h-8 text-sm"
@@ -1112,7 +1112,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-lmu-path" className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.lmuPath")}
                     {autoBadge(lmuAuto)}
                   </label>
@@ -1120,7 +1120,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <HardDrive className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftLmu}
+                        id="cfg-lmu-path" value={draftLmu}
                         onChange={(e) => setDraftLmu(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder="D:/SteamLibrary/steamapps/common/Le Mans Ultimate"
@@ -1140,7 +1140,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-results-path" className="text-sm font-medium flex items-center gap-1.5">
                     <HelpTip content={t("config.resultsPathDesc")}>{t("config.resultsPath")}</HelpTip>
                     {autoBadge(resultsAuto)}
                   </label>
@@ -1148,7 +1148,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <Database className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftResults}
+                        id="cfg-results-path" value={draftResults}
                         onChange={(e) => setDraftResults(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder=".../UserData/Log/Results"
@@ -1170,7 +1170,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-telemetry-path" className="text-sm font-medium flex items-center gap-1.5">
                     <HelpTip content={t("config.telemetryPathDesc")}>{t("config.telemetryPath")}</HelpTip>
                     {autoBadge(telemetryAuto)}
                   </label>
@@ -1178,7 +1178,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <BarChart2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftTelemetry}
+                        id="cfg-telemetry-path" value={draftTelemetry}
                         onChange={(e) => setDraftTelemetry(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder=".../UserData/Telemetry"
@@ -3298,6 +3298,7 @@ function SettingRow({
   tip?: string;
   children: React.ReactNode;
 }) {
+  const labelId = useId();
   return (
     <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-start gap-2.5">
@@ -3309,13 +3310,16 @@ function SettingRow({
           <span className="cfg-icon mt-0.5 shrink-0 text-primary">{icon}</span>
         )}
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium">
+          <div id={labelId} className="text-sm font-medium">
             <HelpTip content={tip ?? desc}>{label}</HelpTip>
           </div>
           {desc && <div className="cfg-desc text-xs text-muted-foreground">{desc}</div>}
         </div>
       </div>
-      {children}
+      {/* Contrôle quelconque (liste, raccourci, bouton…) : le groupe porte le nom de la ligne. */}
+      <div role="group" aria-labelledby={labelId} className="contents">
+        {children}
+      </div>
     </div>
   );
 }

@@ -882,6 +882,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 8) — Audit 7.2 : libellés reliés aux champs
+
+- Relevé par script : sur les 53 `<label>` sans `htmlFor`, 35 enveloppent leur champ (association implicite, valide). **18 étaient réellement sans cible.**
+- ✅ Vrais champs reliés par `htmlFor` / `id` (7) : nom du pilote et trois chemins (`ConfigV2.tsx`), nom et notes d'un nouveau setup (`NewSetupDialog.tsx`), nom d'un profil d'overlays (`Overlays.tsx`).
+- ✅ Légendes passées de `<label>` à `<div>` (10) : le contrôle voisin porte déjà son nom (`ariaLabel` des listes) ou n'est pas un champ (valeur en lecture seule, bouton) — `NewSetupDialog`, `SetupDetail`, `TelemetryView`, `SessionDetail`. Aucun changement visuel (mêmes classes). Le 18ᵉ (`Strategy.tsx`) enveloppe en fait son champ : rien à faire.
+- ✅ `ToggleRow` (`VoiceSetupRows.tsx`, 40 lignes de réglage) : l'interrupteur reçoit `aria-labelledby` vers le libellé de sa ligne (`useId`). `SettingRow` (`ConfigV2.tsx`, 6 lignes, contrôles variés) : contrôle enveloppé dans un `role="group"` nommé par la ligne (`display: contents`, mise en page inchangée).
+- `ConfigV2.tsx`, `VoiceSetupRows.tsx`, `SetupDetail.tsx` portent aussi des modifications non commitées de l'autre session : seules mes lignes sont dans le commit (remplacements appliqués au fichier et à l'index).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non contrôlé à l'outil axe-core ni au lecteur d'écran.**
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; reste de l'audit : 1.1 (clé de signature, mainteneur), modales de `AICoachPanel` / `WhatsNewModal` / `ConfigV2` (7.1), bouton icône de `ConfigV2` (7.3), 5.7 sur `Setups.tsx`.
+
 ### 2026-12-05 (suite 7) — Audit 5.6 : écriture de réglage refusée, message visible
 
 - Constat : les setters de `stores/app.ts` écrivent (`config.set`) AVANT de changer l'état ; en cas d'échec l'interrupteur revient donc seul à sa position. Il manquait seulement le message (64 appels sans `.catch` dans `ConfigV2.tsx`, promesse rejetée muette).

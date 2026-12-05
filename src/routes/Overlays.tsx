@@ -838,8 +838,9 @@ function CreateProfileModal({
 
         <div className="space-y-4 overflow-y-auto p-4">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t("overlays.createName")}</label>
+            <label htmlFor="overlay-profile-name" className="text-sm font-medium">{t("overlays.createName")}</label>
             <input
+              id="overlay-profile-name"
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}

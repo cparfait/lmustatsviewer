@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 10) — Page d'écoute temporaire « minute / minutes » (audit 7.4)
+
+- Demande du mainteneur : une page d'écoute en français pour trancher le pluriel de `live.vLapTime` (« 2 minute 3.4 » aujourd'hui).
+- 🧪 **Non commité, temporaire** : `src/routes/VoiceListenCheck.tsx`, route `/ecoute` dans `App.tsx` et lien « Écoute (essai) » dans `layout/Footer.tsx`, tous trois sous `import.meta.env.DEV` (absents d'une version publiée). La page fait dire par la voix réglée dans l'app (`announceAnswer`, même chemin que l'ingénieur) huit temps choisis (cas courants, devant « huit » / « onze » / « un » / « zéro », millièmes, témoin « une minute »), seuls ou dans trois phrases de l'ingénieur, en version actuelle, au pluriel, ou à l'aveugle.
+- ✅ `tsc -b` OK, eslint 0 erreur ; rendu et phrases envoyées à la voix contrôlés dans un navigateur (banc supprimé). **Voix réelle non entendue** : c'est l'objet de l'essai.
+- 1.1 (clé de signature) : le mainteneur est seul sur le poste, la clé est exclue de git et n'a jamais été commitée → recommandation de la conserver (copie de secours hors du PC, double authentification GitHub). Décision à confirmer.
+- 📋 **Prochaine étape** : verdict d'écoute du mainteneur → appliquer ou non le pluriel (5 langues), puis **supprimer la page, la route et le lien**.
+
 ### 2026-12-05 (suite 9) — Audit 7.1 et 7.3 : nouveautés, confirmation de réindexation, boutons dossier
 
 - ✅ `WhatsNewModal.tsx` et la confirmation de réindexation de `ConfigV2.tsx` rendues dans `<Modal>` (`createPortal`, `role="dialog"` maison et écouteur Échap retirés). Fichiers portant des modifications non commitées de l'autre session : seules mes lignes sont dans le commit.

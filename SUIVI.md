@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 11) — Page d'écoute : version autonome, hors de l'app
+
+- Le mainteneur écoutait mon banc d'essai dans le navigateur (hors Tauri, sans Piper : seuls les bips radio sortaient) et voulait une page hors de l'app. La page de la suite 10 (`VoiceListenCheck.tsx`, route `/ecoute`, lien du pied de page) est **retirée**.
+- 🧪 **Non commité, temporaire** : dossier `ecoute-minutes/` à la racine — `index.html` + 64 enregistrements `.wav` produits par le `piper.exe` du projet avec la voix du mainteneur (`fr_FR-upmc-medium`, locuteur 1, sans habillage radio) : 8 temps × 4 phrases × actuel / pluriel, lecture à l'aveugle. Servi par la configuration `mockups` (`http://localhost:5180/ecoute-minutes/`). Script de génération : hors dépôt (dossier temporaire de la session).
+- Limites : vitesse de parole par défaut, pas le réglage de l'app ; décimales rendues comme l'app (« 3.4 » → « 3 virgule 4 ») ; voix en ligne et paquet de voix préparée non couverts (désactivés chez le mainteneur).
+- ✅ Page ouverte dans un navigateur, lecture d'un enregistrement démarrée sans erreur. **Son non entendu par moi.**
+- 📋 **Prochaine étape** : verdict d'écoute → appliquer ou non le pluriel de `live.vLapTime` (5 langues), puis **supprimer `ecoute-minutes/`**.
+
 ### 2026-12-05 (suite 10) — Page d'écoute temporaire « minute / minutes » (audit 7.4)
 
 - Demande du mainteneur : une page d'écoute en français pour trancher le pluriel de `live.vLapTime` (« 2 minute 3.4 » aujourd'hui).

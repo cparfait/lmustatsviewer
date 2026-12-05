@@ -1000,6 +1000,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 19) — Coach IA : plus de réponse « nue »
+
+- Retour du mainteneur (capture) : une réponse de conversation en deux paragraphes s'affiche en texte simple, lu comme « on a perdu la mise en page ». Rien n'était perdu : les cartes ne naissent que des rubriques titrées. Décision du mainteneur : les deux corrections.
+- ✅ Affichage (`AICoachPanel.tsx`, `CoachMarkdown`) : le texte sans titre (réponse de conversation, lignes d'introduction d'une analyse) est toujours dans une carte neutre, y compris pendant l'écriture (pas de saut quand une rubrique arrive).
+- ✅ Consigne (`prompts/system.ts`, 5 langues) : conversation en 1 à 3 phrases ; dès que la réponse se développe, rubriques à titre court (Rythme, Où se perd le temps, Cause, Action — les titres reconnus par `TONE_RULES`). Plafond du test de longueur relevé de 6500 à 6700 caractères.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9313 OK. **Non vu à l'écran.**
+- ❓ Capture OpenRouter + DeepSeek : analyse complète coupée tôt (« Réponse incomplète »). Reçue pendant que je modifiais `AICoachPanel.tsx` (rechargement à chaud possible en plein flux) : à refaire avant de conclure. Si elle se reproduit : soupçon sur les jetons de raisonnement de DeepSeek qui consomment le budget (3000 + marge 1024).
+- 📋 **Prochaine étape** : le mainteneur relance l'analyse complète avec OpenRouter + DeepSeek ; si la coupure revient, afficher la raison de l'interruption et relever la marge de raisonnement.
+
 ### 2026-12-05 (suite 18) — « Tester l'IA » : prononciation du prénom
 
 - Retour du mainteneur (capture) : le test de l'IA (Réglages › Coach IA) ne lit pas le prénom avec la prononciation saisie.

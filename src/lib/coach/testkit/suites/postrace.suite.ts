@@ -333,8 +333,10 @@ export function run(): void {
       ok(p.includes(k), `${lang} : renvoie à « ${k} »`);
     // L'exemple d'action ne nomme plus de virage inventé (« virage 1 ») : seuls les noms de la liste sont permis.
     ok(!/(virage|turn|curva|Kurve) 1\b/.test(p), `${lang} : pas de virage inventé dans les exemples`);
-    // Petit modèle local : le prompt doit laisser la place aux données.
-    ok(p.length < 6500, `${lang} : prompt compact (${p.length} caractères)`);
+    // Petit modèle local : le prompt doit laisser la place aux données. Plafond relevé de
+    // 6500 à 6700 (2026-12-05) pour la règle « rubriques dès que la réponse se développe » :
+    // ~50 jetons de plus sur une fenêtre de 16 384.
+    ok(p.length < 6700, `${lang} : prompt compact (${p.length} caractères)`);
   }
   eq(systemPrompt("pt"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).

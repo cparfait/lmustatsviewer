@@ -413,7 +413,7 @@ function labelledPoints(sections: MdSection[]): { title: string; text: string }[
  * une carte colorée selon son sujet (forces, axes de progrès, secteurs, stratégie,
  * recommandations), sur deux colonnes quand la fenêtre est assez large. L'analyse
  * rapide (trois points à libellé) a une carte par point. Toute autre réponse sans
- * titre (question de suivi) reste un texte simple.
+ * titre (question de suivi) tient dans une carte neutre.
  */
 function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLinks; streaming?: boolean }) {
   const sections = parseSections(text);
@@ -435,9 +435,16 @@ function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLi
   }
   return (
     <div className="@container space-y-3 text-sm leading-relaxed text-foreground/85">
-      {intro.map((s, i) => (
-        <SectionBody key={`i${i}`} blocks={s.blocks} tone={cards.length ? "neutral" : "action"} links={links} />
-      ))}
+      {/* Texte sans titre (réponse de conversation, lignes d'introduction) : toujours dans
+          une carte neutre, pour qu'aucune réponse ne s'affiche « nue » — y compris pendant
+          l'écriture, afin que la mise en page ne saute pas quand une rubrique arrive. */}
+      {intro.some((s) => s.blocks.length > 0) && (
+        <section className={cn("space-y-3 rounded-lg border p-3 sm:p-4", TONES.neutral.card)}>
+          {intro.map((s, i) => (
+            <SectionBody key={`i${i}`} blocks={s.blocks} tone={cards.length ? "neutral" : "action"} links={links} />
+          ))}
+        </section>
+      )}
       {cards.length > 0 && (
         <div className="grid items-start gap-3 @2xl:grid-cols-2">
           {cards.map((s, i) => {

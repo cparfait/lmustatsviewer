@@ -106,6 +106,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: every answer now sits in a card, and an answer that goes into detail is split into coloured sections.",
+            fr: "Coach IA : toute réponse s'affiche dans une carte, et une réponse qui se développe est découpée en rubriques colorées.",
+            es: "Coach IA: toda respuesta se muestra en una tarjeta, y una respuesta que se desarrolla se divide en apartados de color.",
+            de: "KI-Coach: Jede Antwort steht jetzt in einer Karte, und eine ausführlichere Antwort wird in farbige Abschnitte gegliedert.",
+            it: "Coach IA: ogni risposta appare in una scheda, e una risposta più approfondita viene divisa in sezioni colorate.",
+          },
+          {
             en: "AI coach: it now knows who leads the leaderboard of the session's combo, and asks you to clarify a question that is too vague.",
             fr: "Coach IA : il sait maintenant qui est en tête du classement sur le combo de la session, et demande une précision quand la question est trop vague.",
             es: "Coach IA: ahora sabe quién lidera la clasificación del combo de la sesión y pide una precisión cuando la pregunta es demasiado vaga.",

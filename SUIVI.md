@@ -1011,6 +1011,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 26) — Coach IA : rubriques larges et facultatives, pas de gabarit
+
+- Décision du mainteneur : **pas de gabarit de réponse imposé** (réponse / écart / action), cela bloquerait le style de réponse ; à la place, un choix très large de rubriques spécifiques, affichées seulement quand elles sont concernées.
+- ✅ `system.ts` (5 langues), règle de conversation : la liste passe de 4 à 10 rubriques (Classement, Rythme, Où se perd le temps, Cause, Réglages, Pneus, Carburant, Stratégie, Incidents, Action), « seulement celles que la question concerne, jamais une rubrique vide ». Plafond du test de longueur porté à 7050.
+- ✅ `AiAnswer.tsx` : teintes pour les nouvelles rubriques (pneus et carburant comme la stratégie, incidents en alerte ; réglages garde la teinte par défaut).
+- ✅ `tsc -b` OK, eslint OK, `npm test` 9362 OK. **Non réessayé avec le modèle.**
+- 📋 **Prochaine étape** : le mainteneur juge sur de vraies questions si les rubriques choisies par le modèle sont pertinentes.
+
 ### 2026-12-05 (suite 25) — Coach IA : cadre de chaque position, réponses ventilées
 
 - Demandes du mainteneur : (1) dire si la séance est en ligne ou non, et faire à chaque fois le distinguo « dans cette course » / « au classement de la communauté » ; (2) « ventiler et ordonner » les réponses (capture : un bloc de trois phrases d'un seul tenant).

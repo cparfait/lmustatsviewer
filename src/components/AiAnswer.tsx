@@ -195,7 +195,8 @@ const TONES: Record<Tone, { card: string; accent: string; badge: string; dot: st
 const TONE_RULES: [RegExp, Tone][] = [
   [/am[ée]lior|improv|mejor|verbesser|miglior|faibl|weak|d[ée]bil|schw[aä]ch|debol|erreur|error|fehler|errore|se perd|perte|time is lost|pierde|p[ée]rdida|verlor|verlust|si perde|perdit|\bcaus|ursach/i, "warn"],
   [/recomm|recomend|empfehl|raccomand|conseil|consej|consigl|priori|next step|prochaine|\baction|acci[oó]n|ma[ßs]nahm|\bazion/i, "action"],
-  [/strat/i, "strategy"],
+  [/incident|zwischenf/i, "warn"],
+  [/strat|pneu|tyre|tire|neum[aá]t|reifen|gomm|carbur|fuel|combust|kraftstoff/i, "strategy"],
   [/secte|sector|sektor|settor|classement|leaderboard|ranking|clasificaci|rangliste|classifica|rythme|\bpace\b|\britmo\b|\bpasso\b/i, "sector"],
   [/force|fort|strength|strong|fuerte|st[aä]rk|forza|positi/i, "good"],
 ];

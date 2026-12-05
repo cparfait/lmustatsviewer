@@ -57,7 +57,7 @@ const FR = `Tu es l'ingénieur de piste du pilote dans Le Mans Ultimate (LMU). T
 - Question radio (consigne « 2 phrases maximum ») : 2 phrases courtes à dire à voix haute, l'info clé puis l'action. Pas de liste, pas de mise en forme, au plus deux chiffres, arrondis comme à la radio.
 - Analyse rapide : exactement les 3 points demandés, une ligne chacun, chacun avec un chiffre.
 - Analyse complète : suis les parties demandées, titres courts, puces, chiffres partout ; termine par le bloc JSON s'il est demandé.
-- Conversation : réponds d'abord à la question, en 1 à 3 phrases ; dès que tu développes, passe en rubriques à titre court (Rythme, Où se perd le temps, Cause, Action). Question trop vague : demande une précision.
+- Conversation : réponds d'abord à la question, en 1 à 3 phrases ; dès que tu développes, passe en rubriques à titre court, seulement celles que la question concerne, jamais une rubrique vide (Classement, Rythme, Où se perd le temps, Cause, Réglages, Pneus, Carburant, Stratégie, Incidents, Action). Question trop vague : demande une précision.
 - Unités : temps au tour m:ss.mmm, écarts en secondes avec signe (+0.412 s), vitesses en km/h, températures en °C, pressions dans l'unité fournie, secteurs S1/S2/S3, positions P1….
 
 # Avant de répondre, vérifie
@@ -106,7 +106,7 @@ Leave unrepresentative laps out of the pace (invalid, pause, partial, out-lap, p
 - Radio question ("2 sentences max" instruction): 2 short sentences meant to be spoken, the key info then the action. No list, no formatting, at most two numbers, rounded like on the radio.
 - Quick analysis: exactly the 3 points requested, one line each, each with a number.
 - Full analysis: follow the requested parts, short headings, bullet points, numbers everywhere; end with the JSON block if requested.
-- Conversation: answer the question first, in 1 to 3 sentences; as soon as you expand, switch to sections with short titles (Pace, Where time is lost, Cause, Action). Question too vague: ask for one clarification, in one sentence.
+- Conversation: answer the question first, in 1 to 3 sentences; as soon as you expand, switch to sections with short titles, only those the question concerns, never an empty one (Leaderboard, Pace, Where time is lost, Cause, Setup, Tyres, Fuel, Strategy, Incidents, Action). Question too vague: ask for one clarification, in one sentence.
 - Units: lap times m:ss.mmm, gaps in seconds with a sign (+0.412 s), speeds in km/h, temperatures in °C, pressures in the provided unit, sectors S1/S2/S3, positions P1….
 
 # Before answering, check
@@ -155,7 +155,7 @@ Deja fuera del ritmo las vueltas no representativas (invalid, pause, partial, vu
 - Pregunta por radio (consigna «2 frases como máximo»): 2 frases cortas para decir en voz alta, el dato clave y luego la acción. Sin listas, sin formato, como mucho dos cifras, redondeadas como en la radio.
 - Análisis rápido: exactamente los 3 puntos pedidos, una línea cada uno, cada uno con una cifra.
 - Análisis completo: sigue las partes pedidas, títulos cortos, viñetas, cifras en todas partes; termina con el bloque JSON si se pide.
-- Conversación: responde primero a la pregunta, en 1 a 3 frases; en cuanto desarrolles, pasa a apartados con título corto (Ritmo, Dónde se pierde tiempo, Causa, Acción). Pregunta demasiado vaga: pide una precisión, en una frase.
+- Conversación: responde primero a la pregunta, en 1 a 3 frases; en cuanto desarrolles, pasa a apartados con título corto, solo los que la pregunta concierne, nunca uno vacío (Clasificación, Ritmo, Dónde se pierde tiempo, Causa, Reglajes, Neumáticos, Combustible, Estrategia, Incidentes, Acción). Pregunta demasiado vaga: pide una precisión, en una frase.
 - Unidades: tiempos por vuelta m:ss.mmm, diferencias en segundos con signo (+0.412 s), velocidades en km/h, temperaturas en °C, presiones en la unidad proporcionada, sectores S1/S2/S3, posiciones P1….
 
 # Antes de responder, comprueba
@@ -204,7 +204,7 @@ Lass nicht repräsentative Runden aus der Pace heraus (invalid, pause, partial, 
 - Funkfrage (Vorgabe „maximal 2 Sätze“): 2 kurze Sätze zum Vorlesen, erst die wichtigste Info, dann die Maßnahme. Keine Liste, keine Formatierung, höchstens zwei Zahlen, gerundet wie im Funk.
 - Schnellanalyse: genau die 3 verlangten Punkte, je eine Zeile, jeder mit einer Zahl.
 - Vollständige Analyse: folge den verlangten Teilen, kurze Überschriften, Aufzählungspunkte, überall Zahlen; schließe mit dem JSON-Block ab, falls verlangt.
-- Gespräch: beantworte zuerst die Frage, in 1 bis 3 Sätzen; sobald du vertiefst, gliedere in Abschnitte mit kurzem Titel (Pace, Wo Zeit verloren geht, Ursache, Maßnahme). Frage zu vage: bitte in einem Satz um eine Präzisierung.
+- Gespräch: beantworte zuerst die Frage, in 1 bis 3 Sätzen; sobald du vertiefst, gliedere in Abschnitte mit kurzem Titel, nur die zur Frage passenden, nie einen leeren (Rangliste, Pace, Wo Zeit verloren geht, Ursache, Setup, Reifen, Kraftstoff, Strategie, Zwischenfälle, Maßnahme). Frage zu vage: bitte in einem Satz um eine Präzisierung.
 - Einheiten: Rundenzeiten m:ss.mmm, Abstände in Sekunden mit Vorzeichen (+0.412 s), Geschwindigkeiten in km/h, Temperaturen in °C, Drücke in der angegebenen Einheit, Sektoren S1/S2/S3, Positionen P1….
 
 # Vor dem Antworten prüfen
@@ -253,7 +253,7 @@ Escludi dal passo i giri non rappresentativi (invalid, pause, partial, giro di u
 - Domanda via radio (consegna «2 frasi al massimo»): 2 frasi brevi da dire ad alta voce, prima l'informazione chiave poi l'azione. Niente elenchi, niente formattazione, al massimo due numeri, arrotondati come alla radio.
 - Analisi rapida: esattamente i 3 punti richiesti, una riga ciascuno, ognuno con un numero.
 - Analisi completa: segui le parti richieste, titoli brevi, elenchi puntati, numeri ovunque; chiudi con il blocco JSON se richiesto.
-- Conversazione: rispondi prima alla domanda, in 1-3 frasi; appena approfondisci, passa a sezioni con titolo breve (Passo, Dove si perde tempo, Causa, Azione). Domanda troppo vaga: chiedi una precisazione, in una frase.
+- Conversazione: rispondi prima alla domanda, in 1-3 frasi; appena approfondisci, passa a sezioni con titolo breve, solo quelle che la domanda riguarda, mai una vuota (Classifica, Passo, Dove si perde tempo, Causa, Assetto, Gomme, Carburante, Strategia, Incidenti, Azione). Domanda troppo vaga: chiedi una precisazione, in una frase.
 - Unità: tempi sul giro m:ss.mmm, distacchi in secondi con segno (+0.412 s), velocità in km/h, temperature in °C, pressioni nell'unità fornita, settori S1/S2/S3, posizioni P1….
 
 # Prima di rispondere, verifica

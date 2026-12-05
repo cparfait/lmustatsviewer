@@ -348,8 +348,8 @@ export function run(): void {
     // Petit modèle local : le prompt doit laisser la place aux données. Plafond relevé de
     // 6500 à 6700 (2026-12-05) pour la règle « rubriques dès que la réponse se développe » :
     // ~50 jetons de plus sur une fenêtre de 16 384. Puis 6900 pour la règle « toute position
-    // se dit avec son cadre (séance en ligne ou non / classement de la communauté) ».
-    ok(p.length < 6900, `${lang} : prompt compact (${p.length} caractères)`);
+    // se dit avec son cadre (séance en ligne ou non / classement de la communauté) », puis 7050 pour la liste élargie de rubriques facultatives.
+    ok(p.length < 7050, `${lang} : prompt compact (${p.length} caractères)`);
   }
   eq(systemPrompt("pt"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).

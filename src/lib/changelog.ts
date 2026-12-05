@@ -113,6 +113,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: detailed answers use a wider choice of sections (leaderboard, setup, tyres, fuel, strategy, incidents...) and show only the ones the question concerns.",
+            fr: "Coach IA : les réponses détaillées disposent d'un choix plus large de rubriques (classement, réglages, pneus, carburant, stratégie, incidents…) et n'affichent que celles que la question concerne.",
+            es: "Coach IA: las respuestas detalladas disponen de más apartados (clasificación, reglajes, neumáticos, combustible, estrategia, incidentes…) y solo muestran los que la pregunta concierne.",
+            de: "KI-Coach: Ausführliche Antworten haben eine größere Auswahl an Abschnitten (Rangliste, Setup, Reifen, Kraftstoff, Strategie, Zwischenfälle …) und zeigen nur die zur Frage passenden.",
+            it: "Coach IA: le risposte dettagliate dispongono di più sezioni (classifica, assetto, gomme, carburante, strategia, incidenti…) e mostrano solo quelle che la domanda riguarda.",
+          },
+          {
             en: "AI coach: every position now says what it refers to, this session (online or offline) or the community leaderboard.",
             fr: "Coach IA : chaque position précise désormais son cadre, cette séance (en ligne ou hors ligne) ou le classement de la communauté.",
             es: "Coach IA: cada posición indica ahora a qué se refiere, esta sesión (en línea o sin conexión) o la clasificación de la comunidad.",

@@ -113,6 +113,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: driver names from the leaderboard now stand out in colour in the answers.",
+            fr: "Coach IA : les noms des pilotes du classement ressortent désormais en couleur dans les réponses.",
+            es: "Coach IA: los nombres de los pilotos de la clasificación destacan ahora en color en las respuestas.",
+            de: "KI-Coach: Die Namen der Fahrer aus der Rangliste heben sich in den Antworten jetzt farbig ab.",
+            it: "Coach IA: i nomi dei piloti della classifica ora risaltano a colori nelle risposte.",
+          },
+          {
             en: "AI coach: a new Question ideas button offers ready-made questions sorted by theme; one click sends the question.",
             fr: "Coach IA : un nouveau bouton « Idées de questions » propose des questions toutes prêtes classées par thème ; un clic envoie la question.",
             es: "Coach IA: un nuevo botón «Ideas de preguntas» propone preguntas ya hechas ordenadas por tema; un clic envía la pregunta.",

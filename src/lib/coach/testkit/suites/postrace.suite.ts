@@ -16,6 +16,7 @@ import { trackLimitLap } from "@/lib/eventLocator";
 import { incidentObjectKey, isContactOf, isPenaltyOf, parseIncident, parsePenalty, penaltyReasonKey, penaltyTypeKey } from "@/lib/streamEvents";
 import { consistencyPct } from "@/lib/regularity";
 import { listenerBag } from "@/lib/listenerBag";
+import { driverNamesOf, markDriverNames } from "@/lib/ai/driverNames";
 
 const lap = (n: number, t: number | null, o: { valid?: boolean; used?: number; fuel?: number } = {}) => ({
   driver_name: "Cris Tof",
@@ -330,6 +331,14 @@ export function run(): void {
     "hors de la tête : sa propre place est écrite, distincte de la position d'arrivée",
   );
   ok(named.includes("- 1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 (S1"), "premier nommé");
+  // Noms du contexte → mis en valeur dans la réponse (ni « you » ni « anonymous »).
+  const ctxNames = driverNamesOf(named + "\nClass best lap: 2:20.000 by Max O'Neil (Jr.)");
+  ok(ctxNames.includes("Ada Lovelace") && ctxNames.includes("Max O'Neil (Jr.)"), "noms relevés : classement et meilleur tour de la classe");
+  ok(!ctxNames.some((n) => /^(you|anonymous)$/i.test(n)), "ni « you » ni « anonymous » parmi les noms");
+  ok(markDriverNames("Le meilleur est ada lovelace.", ctxNames) === "Le meilleur est ⟦ada lovelace⟧.", "nom marqué, casse ignorée");
+  ok(markDriverNames("Vu Max O'Neil (Jr.) devant.", ctxNames).includes("⟦Max O'Neil (Jr.)⟧"), "nom à caractères spéciaux marqué");
+  ok(markDriverNames("Adalovelace, Lovelace", ["Lovelace"]) === "Adalovelace, ⟦Lovelace⟧", "mot entier seulement");
+  ok(markDriverNames("rien", []) === "rien", "sans nom : texte inchangé");
   const ownLine = named.split("\n").find((l) => l.startsWith("- 2. you, ")) ?? "";
   ok(ownLine !== "" && !ownLine.includes(", you +") && !ownLine.includes(", you -"), "sa propre ligne « you », sans écart à soi-même");
   ok(txt.split("\n").some((l) => l.startsWith("- 4. you, ")), "sa propre ligne marquée « you »");

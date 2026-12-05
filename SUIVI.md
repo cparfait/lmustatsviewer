@@ -1011,6 +1011,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 28) — Coach IA : noms de pilotes en valeur
+
+- Accord du mainteneur (« Oui, fais-le ») pour mettre en valeur les noms de pilotes dans les réponses.
+- ✅ `src/lib/ai/driverNames.ts` (nouveau) : `driverNamesOf(contexte)` relève les noms de « Leaderboard top » et de « Class best lap … by … » (ni « you » ni « anonymous », 3 caractères au moins) ; `markDriverNames` les entoure de marqueurs privés (mot entier, casse ignorée). Tests dans `postrace.suite.ts`.
+- ✅ `AiAnswer` : prop `names` ; un nom marqué s'affiche en violet et en gras. `CoachPanel` tire les noms du premier message du fil (celui qui porte les données). Les autres écrans (comparaison de réglages, audit, test de l'IA) ne passent pas de noms.
+- ✅ Découpage en phrases : une phrase qui commence par du gras ou par un nom est aussi séparée.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9376 OK. **Vu dans le navigateur** (banc d'essai temporaire, supprimé) : deux noms en violet, y compris à l'intérieur d'un passage en gras. Pas vu dans la fenêtre d'analyse réelle.
+- ⚠️ Limite : seuls les noms présents dans les données envoyées sont reconnus (cinq premiers du classement, meilleur tour de la classe) ; un adversaire de la course cité par le modèle mais absent de ces lignes reste en texte simple.
+- 📋 **Prochaine étape** : essai par le mainteneur ; étendre aux adversaires de la course si utile.
+
 ### 2026-12-05 (suite 27) — Coach IA : questions par thème, repères renforcés ; étiquette OpenRouter
 
 - Demandes du mainteneur : (1) « la mise en forme (gras, couleurs) n'est pas optimisée » (capture : « 7.601s » sans couleur, bloc de deux phrases) ; (2) des questions préenregistrées pour guider le joueur, « une liste par thème » ; (3) OpenRouter affiché « Modèles gratuits » alors qu'il utilise une clé payante.

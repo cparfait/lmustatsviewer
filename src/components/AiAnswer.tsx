@@ -12,6 +12,7 @@ import { Link } from "react-router";
 import { AlertTriangle, Fuel, ListChecks, Timer, TrendingUp, type Brain } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
+import { markDriverNames, NAME_CLOSE, NAME_OPEN } from "@/lib/ai/driverNames";
 import i18nGlobal from "@/i18n";
 
 /** Écart chiffré en secondes (« +0.357s », « -0.082 s ») : temps perdu / gagné. */
@@ -39,7 +40,23 @@ function localDate(iso: string): string {
 function renderTimes(text: string, keyBase: string): ReactNode[] {
   return text.split(MARK_RE).map((part, i) => {
     const key = `${keyBase}-t${i}`;
-    if (i % 2 === 0) return <Fragment key={key}>{part}</Fragment>;
+    if (i % 2 === 0) {
+      // Noms de pilotes marqués par `markDriverNames` : en couleur, pour les repérer.
+      if (!part.includes(NAME_OPEN)) return <Fragment key={key}>{part}</Fragment>;
+      return (
+        <Fragment key={key}>
+          {part.split(NAME_SPLIT).map((bit, k) =>
+            k % 2 === 0 ? (
+              bit
+            ) : (
+              <span key={k} className="font-semibold text-violet-600 dark:text-violet-300">
+                {bit}
+              </span>
+            ),
+          )}
+        </Fragment>
+      );
+    }
     if (/^\d{4}-/.test(part)) {
       return (
         <span key={key} className="whitespace-nowrap font-semibold text-foreground">
@@ -330,7 +347,9 @@ function parseSections(text: string): MdSection[] {
 }
 
 /** Fin de phrase suivie d'une majuscule (ou d'un guillemet ouvrant) : jamais dans « 1:51.382 ». */
-const SENTENCE_END = /(?<=[.!?…][)»”"]?)\s+(?=[«“„"(]?\p{Lu})/u;
+const SENTENCE_END = /(?<=[.!?…][)»”"]?)\s+(?=(?:\*\*)?[«“„"(⟦]?\p{Lu})/u;
+/** Découpe autour des noms marqués (`NAME_OPEN` … `NAME_CLOSE`). */
+const NAME_SPLIT = new RegExp(`${NAME_OPEN}([^${NAME_CLOSE}]*)${NAME_CLOSE}`);
 /** À partir de combien de phrases un paragraphe est ventilé. */
 const DENSE_SENTENCES = 3;
 /** Longueur à partir de laquelle deux phrases sont séparées en deux paragraphes. */
@@ -500,8 +519,19 @@ function labelledPoints(sections: MdSection[]): { title: string; text: string }[
  * rapide (trois points à libellé) a une carte par point. Toute autre réponse sans
  * titre (question de suivi) tient dans une carte neutre.
  */
-export function AiAnswer({ text, links, streaming }: { text: string; links?: LapLinks; streaming?: boolean }) {
-  const sections = parseSections(text);
+export function AiAnswer({
+  text,
+  links,
+  streaming,
+  names,
+}: {
+  text: string;
+  links?: LapLinks;
+  streaming?: boolean;
+  /** Noms de pilotes à mettre en valeur (ceux du contexte envoyé au coach). */
+  names?: readonly string[];
+}) {
+  const sections = parseSections(markDriverNames(text, names));
   const intro = sections.filter((s) => s.title === undefined);
   const cards = sections.filter((s) => s.title !== undefined);
   const points = cards.length === 0 ? labelledPoints(intro) : null;

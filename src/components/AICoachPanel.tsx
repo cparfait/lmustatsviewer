@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { CoachQuestionMenu } from "@/components/CoachQuestionMenu";
+import { driverNamesOf } from "@/lib/ai/driverNames";
 import { useTranslation } from "react-i18next";
 import {
   Brain,
@@ -121,9 +122,12 @@ function AssistantTurn({
   pinLabel,
   header,
   links,
+  names,
   streaming,
 }: {
   text: string;
+  /** Noms de pilotes du contexte, mis en valeur dans la réponse. */
+  names?: readonly string[];
   /** Réponse en cours d'écriture (mise en page figée tant qu'elle arrive). */
   streaming?: boolean;
   links?: LapLinks;
@@ -140,7 +144,7 @@ function AssistantTurn({
   };
   return (
     <div>
-      <AiAnswer text={body} links={links} streaming={streaming} />
+      <AiAnswer text={body} links={links} names={names} streaming={streaming} />
       {objectives.length > 0 && (
         <div className="@container mt-4">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
@@ -284,6 +288,10 @@ export function CoachPanel({
   const spokenRef = useRef(0); // B2 : offset déjà lu à voix haute
 
   const lastAnswer = [...thread].reverse().find((x) => x.role === "assistant")?.content ?? null;
+
+  // Pilotes nommés dans les données envoyées (1er message du fil) : mis en valeur dans les réponses.
+  const firstContent = thread[0]?.content ?? "";
+  const driverNames = useMemo(() => driverNamesOf(firstContent), [firstContent]);
 
   /** Contexte effectif : données + objectifs épinglés (le coach vérifie leur progression). */
   const resolveContext = async (question?: string) => {
@@ -905,6 +913,7 @@ export function CoachPanel({
                     key={i}
                     text={turn.content}
                     links={lapLinks}
+                    names={driverNames}
                     canPin={!!combo}
                     onPin={pinObjective}
                     pinLabel={t("coach.pin")}

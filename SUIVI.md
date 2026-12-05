@@ -882,6 +882,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 2) — Audit 5.7 : Profil, message visible en cas d'échec de lecture
+
+- ✅ `Profile.tsx` : les trois lectures (vue d'ensemble des séances, records, activité en course) posent `loadError` ; ligne `LoadError` en tête de page, « Réessayer » relance les trois. Les réponses arrivées après démontage sont ignorées.
+- Revue du reste de 5.7 : `Records.tsx` affiche déjà ses erreurs (le repli hors ligne des paliers est voulu) ; `Dashboard.tsx` n'a pas de lecture muette ; `Setups.tsx` est en cours de modification par l'autre session, non touché.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non vu dans l'app** (il faudrait forcer un échec de lecture).
+- ⏸️ Bloqués tant que l'autre session travaille sur ces fichiers : 5.6, 7.2, bouton icône de 7.3, volet 5.10 (`ConfigV2.tsx`), 5.7 sur `Setups.tsx`, 7.1 sur `AICoachPanel` / `WhatsNewModal` / `ConfigV2`.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app (modales, liens Classements) ; quand `ConfigV2.tsx` est libre, 5.6 puis 7.2 ; exports morts de 7.4 (liste à établir) ; `GuidedTour` (7.1) à étudier.
+
 ### 2026-12-05 (suite 1) — Classements : « Profil sur le site » transmet le repère
 
 - Demande du mainteneur (accord donné, page verrouillée) : pouvoir comparer aussi sur le site. Constat : la fiche pilote du site compare déjà (colonnes Vous / Écart / Comparer) dès que le navigateur connaît le repère « c'est moi » ; le lien de l'app ne le transmettait pas.

@@ -35,6 +35,7 @@ import { ProfileActivity } from "@/components/ProfileActivity";
 import { ProfileCareer } from "@/components/ProfileCareer";
 import { WeeklyGoalsCard } from "@/components/WeeklyGoalsCard";
 import { logError } from "@/lib/log";
+import { LoadError } from "@/components/LoadError";
 import type {
   RaceActivityRow,
   RecordOverviewRow,
@@ -94,11 +95,23 @@ export function Profile() {
   const [recordOverview, setRecordOverview] = useState<RecordOverviewRow[]>([]);
   const [raceActivity, setRaceActivity] = useState<RaceActivityRow[]>([]);
 
+  // Une lecture en échec laisserait des compteurs à zéro : on le dit, avec « Réessayer ».
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    queries.getSessionsOverview().then(setSessionsOverview).catch((e) => logError("profile.sessionsOverview", e));
-    records.getOverview().then(setRecordOverview).catch((e) => logError("profile.recordOverview", e));
-    queries.getRaceActivity().then(setRaceActivity).catch((e) => logError("profile.raceActivity", e));
-  }, []);
+    let alive = true;
+    const failed = (scope: string) => (e: unknown) => {
+      logError(scope, e);
+      if (alive) setLoadError(true);
+    };
+    queries.getSessionsOverview().then((v) => alive && setSessionsOverview(v)).catch(failed("profile.sessionsOverview"));
+    records.getOverview().then((v) => alive && setRecordOverview(v)).catch(failed("profile.recordOverview"));
+    queries.getRaceActivity().then((v) => alive && setRaceActivity(v)).catch(failed("profile.raceActivity"));
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
 
   const stats = useMemo<ProfileStats>(() => {
     const ds = dashboardStats;
@@ -265,6 +278,14 @@ export function Profile() {
 
   return (
     <div className="flex flex-col gap-6">
+      {loadError && (
+        <LoadError
+          onRetry={() => {
+            setLoadError(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
       <ProfileHero
         displayName={displayName}
         initial={initial}

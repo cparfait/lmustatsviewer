@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Profile: if your statistics cannot be read, the page now says so and offers to retry, instead of showing zeros.",
+            fr: "Profil : si vos statistiques ne peuvent pas être lues, la page le dit et propose de réessayer, au lieu d'afficher des zéros.",
+            es: "Perfil: si no se pueden leer tus estadísticas, la página lo indica y propone reintentar, en lugar de mostrar ceros.",
+            de: "Profil: Wenn deine Statistiken nicht gelesen werden können, sagt die Seite das und bietet einen neuen Versuch an, statt Nullen zu zeigen.",
+            it: "Profilo: se le tue statistiche non possono essere lette, la pagina lo segnala e propone di riprovare, invece di mostrare zeri.",
+          },
+          {
             en: "Leaderboards: \"Profile on the site\" now opens the driver's page with your times next to theirs, even if your browser did not know you yet.",
             fr: "Classements : « Profil sur le site » ouvre désormais la fiche du pilote avec vos temps à côté des siens, même si votre navigateur ne vous connaissait pas encore.",
             es: "Clasificaciones: «Perfil en el sitio» abre ahora la ficha del piloto con tus tiempos junto a los suyos, aunque tu navegador aún no te conociera.",

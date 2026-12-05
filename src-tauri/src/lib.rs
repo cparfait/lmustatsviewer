@@ -212,6 +212,7 @@ pub fn run() {
             commands::setups::get_session_summary,
             // Records personnels
             commands::records::get_records_overview,
+            commands::records::get_track_car_summary,
             commands::records::get_record_progression,
             // Télémétrie post-session (fichiers .duckdb de LMU)
             commands::telemetry::list_telemetry_files,

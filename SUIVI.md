@@ -847,6 +847,12 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach : bilan du circuit calculé en SQL, sans limite
+
+- ✅ Le plafond de 1 000 séances lues par pages ne tenait pas pour des joueurs qui en ont des milliers. Nouvelle commande Rust `get_track_car_summary(track, exclude_session_id)` dans `records.rs` : un seul `GROUP BY unique_car_name` donne séances, courses classées, période, meilleur tour, place moyenne et meilleure place en classe, podiums et victoires. Il n'y a plus aucune limite, et le transfert reste d'une ligne par voiture (28 ms sur la base de test à Monza).
+- `trackCarSummaryText(rows, currentCar)` met ces lignes en forme. Il remplace le bloc des records par voiture dans `buildTrackHistoryText`, qui ne sert plus que de repli si la commande échoue. La liste des 12 dernières séances en autres voitures est lue sur une page de 200.
+- 📋 Prochaine étape : redémarrage du backend (rebuild Rust par `tauri dev`), puis reposer la question à Monza.
+
 ### 2026-12-05 — Coach : bilan de toutes les séances du circuit
 
 - ✅ Les 12 dernières séances seules ne suffisaient pas à un gros joueur. `trackCarSummaryText` résume donc **toutes** les séances du circuit, une ligne par voiture : nombre de séances et de courses, période, meilleur tour, place moyenne et meilleure place en classe en course, podiums. La taille dépend du nombre de voitures, pas du nombre de séances. La liste détaillée des 12 dernières séances en autres voitures reste en dessous. Lecture par pages de 200, jusqu'à 1 000 séances par circuit.

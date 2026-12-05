@@ -12,7 +12,7 @@ import { stripThinking, ThinkingStreamFilter } from "@/lib/ai/thinking";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
-import type { SessionListRow } from "@/lib/api";
+import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -147,14 +147,24 @@ export function run(): void {
     ok(st.includes("not comparable"), "rappel : temps d'une autre classe non comparables");
     eq(sl.get("1:54.173")?.sessionId, 818, "temps cité → sa session");
     eq(trackSessionsText(list.slice(1, 2), "Oreca 07", 674), "", "seulement la voiture courante → rien");
-    // Gros joueur : toutes les séances résumées par voiture, quelle que soit leur quantité.
-    const big = Array.from({ length: 300 }, (_, i) => sess(1000 + i, i % 3 ? "BMW M4 LMGT3" : "Ferrari 296 LMGT3", 114 + (i % 7), (i % 5) + 1));
-    const sum = trackCarSummaryText([...big, ...list], "Oreca 07", 674);
-    ok(sum.includes("303 sessions, by car"), "toutes les séances comptées (pas seulement les 12 dernières)");
-    ok(sum.includes("BMW M4 LMGT3 (GT3): 201 sessions, 201 races") && sum.includes("avg P3.0 in class, best P1"), "bilan BMW : nombre, place moyenne et meilleure");
-    ok(sum.includes("Oreca 07") && sum.includes("← car of this session"), "voiture de la session marquée");
-    ok(sum.split("\n").length === 6 && sum.includes("Porsche 911 GT3 R LMGT3 (GT3): 1 session, 0 races"), "une ligne par voiture : taille bornée par les voitures");
-    eq(trackCarSummaryText(list.slice(3), "Oreca 07", 674), "", "pas d'autre séance → rien");
+    // Gros joueur : bilan SQL par voiture (`get_track_car_summary`), quel que soit le nombre de séances.
+    const car = (c: string, cls: string, n: number, races: number, best: number | null, avg: number | null, top: number | null, pod = 0, wins = 0): TrackCarSummaryRow =>
+      ({ car: c, car_class: cls, sessions: n, races, first_ts: 1761218364, last_ts: 1761494452, best_lap: best,
+        avg_class_pos: avg, best_class_pos: top, podiums: pod, wins });
+    const summary = [
+      car("BMW M4 LMGT3", "GT3", 2400, 900, 113.7604, 8.3333, 1, 120, 31),
+      car("Ferrari 296 LMGT3", "GT3", 2, 2, 115.0225, 1, 1, 2, 2),
+      car("Oreca 07", "LMP2 WEC", 1, 1, 149.1322, 20, 20),
+      car("Porsche 911 GT3 R LMGT3", "GT3", 1, 0, null, null, null),
+    ];
+    const sum = trackCarSummaryText(summary, "Oreca 07");
+    ok(sum.includes("2404 other sessions, by car"), "des milliers de séances comptées");
+    ok(sum.includes("BMW M4 LMGT3 (GT3): 2400 sessions, 900 races") && sum.includes("avg P8.3 in class, best P1, 120 podiums, 31 wins"), "bilan BMW complet");
+    ok(sum.includes("Ferrari 296 LMGT3 (GT3): 2 sessions, 2 races") && sum.includes("2 podiums, 2 wins"), "pluriels");
+    ok(sum.includes("Oreca 07 (LMP2 WEC)") && sum.includes("← car of this session"), "voiture de la session marquée");
+    ok(sum.includes("Porsche 911 GT3 R LMGT3 (GT3): 1 session, 0 races, 2025-10-23 → 2025-10-26") && !sum.split("\n")[5].includes("best"), "sans tour ni course : ligne courte");
+    ok(sum.split("\n").length === 6, "une ligne par voiture : taille bornée par les voitures");
+    eq(trackCarSummaryText([], "Oreca 07"), "", "pas d'autre séance → rien");
 
     // Digest en course : le circuit en cours passe la coupe, même classé dernier.
     const many = Array.from({ length: 130 }, (_, i) => row(`Voiture ${i}`, 100 + i, 1, `Circuit ${String(i).padStart(3, "0")}`));

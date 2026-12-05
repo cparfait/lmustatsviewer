@@ -530,6 +530,22 @@ export interface UpdateSetupPayload {
 // ─── Records personnels (`records`) ─────────────────────────────────────────
 
 /** Une ligne de la vue d'ensemble des records (`records::RecordOverviewRow`). */
+/** Bilan d'un circuit pour une voiture (`records::TrackCarSummaryRow`). */
+export interface TrackCarSummaryRow {
+  car: string;
+  car_class: string;
+  sessions: number;
+  /** Courses classées (place en classe connue). */
+  races: number;
+  first_ts: number;
+  last_ts: number;
+  best_lap: number | null;
+  avg_class_pos: number | null;
+  best_class_pos: number | null;
+  podiums: number;
+  wins: number;
+}
+
 export interface RecordOverviewRow {
   track: string;
   track_course: string;
@@ -1713,6 +1729,9 @@ export const records = {
   /** Progression détaillée d'un combo (historique des sessions). */
   getProgression: (filters: ProgressionFilters) =>
     invoke<RecordProgression>("get_record_progression", { filters }),
+  /** Toutes les séances du joueur sur un circuit, résumées par voiture (SQL, sans limite). */
+  getTrackCarSummary: (track: string, excludeSessionId?: number) =>
+    invoke<TrackCarSummaryRow[]>("get_track_car_summary", { track, excludeSessionId: excludeSessionId ?? null }),
 };
 
 // ─── Garage — configurations de voiture (.svm) ──────────────────────────────

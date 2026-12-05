@@ -425,3 +425,71 @@ pub async fn get_record_progression(
         points,
     })
 }
+
+// ─── Bilan d'un circuit, par voiture ─────────────────────────────────────────
+
+/// Toutes les séances du joueur sur un circuit, résumées par voiture (coach IA).
+#[derive(Debug, Serialize)]
+pub struct TrackCarSummaryRow {
+    pub car: String, // unique_car_name
+    pub car_class: String,
+    pub sessions: i64,
+    /// Courses classées (place en classe connue).
+    pub races: i64,
+    pub first_ts: i64,
+    pub last_ts: i64,
+    pub best_lap: Option<f64>,
+    pub avg_class_pos: Option<f64>,
+    pub best_class_pos: Option<i64>,
+    pub podiums: i64,
+    pub wins: i64,
+}
+
+/// Bilan par voiture de **toutes** les séances du joueur sur `track` (tous tracés),
+/// calculé en SQL : aucune limite de nombre de séances, une ligne par voiture.
+/// `exclude_session_id` : la séance analysée, à ne pas compter dans son propre passé.
+#[tauri::command]
+pub async fn get_track_car_summary(
+    track: String,
+    exclude_session_id: Option<i64>,
+    db: State<'_, DbState>,
+) -> Result<Vec<TrackCarSummaryRow>, AppError> {
+    let conn = get_conn(&db)?;
+    let race = "s.session_type = 'Race' AND r.class_position > 0";
+    let sql = format!(
+        "SELECT r.unique_car_name, MAX(r.car_class), COUNT(*),
+                SUM(CASE WHEN {race} THEN 1 ELSE 0 END),
+                MIN(s.timestamp), MAX(s.timestamp),
+                MIN(CASE WHEN r.best_lap > 0 THEN r.best_lap END),
+                AVG(CASE WHEN {race} THEN r.class_position END),
+                MIN(CASE WHEN {race} THEN r.class_position END),
+                SUM(CASE WHEN {race} AND r.class_position <= 3 THEN 1 ELSE 0 END),
+                SUM(CASE WHEN {race} AND r.class_position = 1 THEN 1 ELSE 0 END)
+         FROM results r JOIN sessions s ON s.id = r.session_id
+         WHERE r.is_player = 1 AND s.track = ?1 AND s.id <> ?2
+         GROUP BY r.unique_car_name
+         ORDER BY COUNT(*) DESC, r.unique_car_name"
+    );
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| AppError::Database(format!("track summary prepare: {e}")))?;
+    let rows = stmt
+        .query_map(rusqlite::params![track, exclude_session_id.unwrap_or(-1)], |r| {
+            Ok(TrackCarSummaryRow {
+                car: r.get(0)?,
+                car_class: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                sessions: r.get(2)?,
+                races: r.get(3)?,
+                first_ts: r.get(4)?,
+                last_ts: r.get(5)?,
+                best_lap: r.get(6)?,
+                avg_class_pos: r.get(7)?,
+                best_class_pos: r.get(8)?,
+                podiums: r.get(9)?,
+                wins: r.get(10)?,
+            })
+        })
+        .map_err(|e| AppError::Database(format!("track summary query: {e}")))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| AppError::Database(format!("track summary collect: {e}")))
+}

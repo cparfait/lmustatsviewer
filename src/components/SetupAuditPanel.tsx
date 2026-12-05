@@ -16,6 +16,7 @@ import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
 import { applyChanges, unknownLevers } from "@/lib/setupAssistant";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
+import { OllamaModelBanner } from "@/components/OllamaModelBanner";
 import { auditLevers, buildAuditMessages, parseAuditReply, type AuditResult } from "@/lib/setupAudit";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { createSetupVersion } from "@/lib/setupVersion";
@@ -119,6 +120,7 @@ export function SetupAuditPanel({ entry, svm, notes }: { entry: SetupEntry; svm:
     <div className="flex flex-col gap-4 text-sm">
       <p className="text-xs text-muted-foreground">{t("lab.audit.intro")}</p>
       {!ready && <p className="text-xs text-amber-600">{t("lab.audit.noAi")}</p>}
+      <OllamaModelBanner busy={busy} />
       <UnknownNotchesNote levers={unknown} />
       <textarea
         className="min-h-20 rounded-md border border-border bg-background p-2 text-sm"

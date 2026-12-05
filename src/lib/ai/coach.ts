@@ -14,6 +14,7 @@ import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } fr
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
 import { aiErrorKind } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
+import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 
 /**
  * Rend lisible (et traduite) une erreur de proxy (`HTTP 401: …`). `provider`
@@ -78,6 +79,39 @@ export async function chat(
   );
 }
 
+/** Dernière vérification « modèle Ollama en mémoire » réussie, par modèle (ms). */
+const ollamaWarm = new Map<string, number>();
+/** Chargements en cours (deux appels simultanés n'en lancent qu'un). */
+const ollamaLoading = new Map<string, Promise<void>>();
+
+/**
+ * Ollama : charge le modèle avant l'appel s'il n'est pas en mémoire (installé ≠
+ * chargé ; Ollama le décharge après 5 min d'inactivité). Sans ça, la requête attend
+ * le chargement et peut dépasser le délai du proxy → erreur. Vérifié au plus une
+ * fois par minute ; tout échec est ignoré (l'appel suit son cours normal).
+ */
+export async function ensureOllamaModel(provider: AIProvider, model: string): Promise<void> {
+  if (provider.id !== "ollama" || !model) return;
+  if (Date.now() - (ollamaWarm.get(model) ?? 0) < 60_000) return;
+  const pending = ollamaLoading.get(model);
+  if (pending) return pending;
+  const job = (async () => {
+    try {
+      const raw = await ai.listModels(ollamaLoadedUrl(), []);
+      if (!ollamaIsLoaded(raw, model)) {
+        await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model, keep_alive: "10m" });
+      }
+      ollamaWarm.set(model, Date.now());
+    } catch {
+      /* Ollama injoignable : l'appel lui-même renverra l'erreur lisible. */
+    } finally {
+      ollamaLoading.delete(model);
+    }
+  })();
+  ollamaLoading.set(model, job);
+  return job;
+}
+
 async function chatOnce(
   provider: AIProvider,
   model: string,
@@ -85,6 +119,7 @@ async function chatOnce(
   messages: AIMessage[],
   maxTokens: number,
 ): Promise<string> {
+  await ensureOllamaModel(provider, model);
   const url = provider.chatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
   let body = provider.buildBody(messages, model, maxTokens);
@@ -247,6 +282,7 @@ async function streamOnce(
   onToken: (chunk: string) => void,
   onTruncated?: (reason: string | null) => void,
 ): Promise<string> {
+  await ensureOllamaModel(provider, model);
   const url = provider.streamChatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
   const body = provider.buildBody(messages, model, maxTokens, true);

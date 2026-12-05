@@ -15,6 +15,7 @@ import type { AIMessage } from "@/lib/ai/types";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { announceAnswer, cancelSpeech } from "@/lib/voice";
 import { analysisTarget, useAnalysisReady } from "@/lib/ai/analysisTarget";
+import { OllamaModelBanner } from "@/components/OllamaModelBanner";
 import { readDriverStyle, styleForPrompt } from "@/lib/driverStyle";
 import { buildCompareMessages, type CompareDetail, type CompareSide } from "@/lib/setupCompareAi";
 import { notesOf } from "@/lib/setupView";
@@ -188,6 +189,7 @@ export function SetupCompareAiPanel({
             </Button>
           </div>
         </div>
+        <OllamaModelBanner busy={busy} />
         {thread.slice(2).map((m, i) =>
           m.role === "assistant" ? (
             <Answer key={i} text={m.content} />

@@ -122,6 +122,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pagina Coach: chiedi un setup e il coach parte dal tuo setup salvato per quell'auto (o dal setup predefinito del gioco), con le modifiche scatto per scatto.",
           },
           {
+            en: "AI with Ollama: the local model is loaded before every request (coach, radio engineer, setup analyses), so a cold model no longer causes errors. The setup analyses show the same “model not loaded” banner as the coach.",
+            fr: "IA avec Ollama : le modèle local est chargé avant chaque requête (coach, ingénieur radio, analyses de setup), un modèle pas encore chargé ne provoque plus d'erreur. Les analyses de setup affichent le même bandeau « modèle pas chargé » que le coach.",
+            es: "IA con Ollama: el modelo local se carga antes de cada petición (coach, ingeniero de radio, análisis de setup), un modelo aún no cargado ya no provoca errores. Los análisis de setup muestran el mismo aviso «modelo no cargado» que el coach.",
+            de: "KI mit Ollama: Das lokale Modell wird vor jeder Anfrage geladen (Coach, Renningenieur, Setup-Analysen), ein noch nicht geladenes Modell verursacht keine Fehler mehr. Die Setup-Analysen zeigen denselben Hinweis „Modell nicht geladen“ wie der Coach.",
+            it: "IA con Ollama: il modello locale viene caricato prima di ogni richiesta (coach, ingegnere radio, analisi del setup), un modello non ancora caricato non causa più errori. Le analisi del setup mostrano lo stesso avviso «modello non caricato» del coach.",
+          },
+          {
+            en: "AI Coach: answers listing several cars or tracks come as a bulleted list.",
+            fr: "Coach IA : les réponses qui énumèrent plusieurs voitures ou circuits arrivent en liste à puces.",
+            es: "Coach IA: las respuestas que enumeran varios coches o circuitos llegan en lista con viñetas.",
+            de: "KI-Coach: Antworten, die mehrere Autos oder Strecken aufzählen, kommen als Aufzählung.",
+            it: "Coach IA: le risposte che elencano più auto o circuiti arrivano come elenco puntato.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

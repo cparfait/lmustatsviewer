@@ -14,11 +14,7 @@
 import i18n from "@/i18n";
 import { config } from "@/lib/api";
 import { isSegmentTemplateKey, type SegmentEntry } from "@/lib/cloudVoiceSegments";
-import fr from "@/i18n/fr";
-import en from "@/i18n/en";
-import es from "@/i18n/es";
-import de from "@/i18n/de";
-import it from "@/i18n/it";
+import { loadDict, loadedDict, setDictPatcher } from "@/i18n/dicts";
 
 // ── Catalogue (déclencheurs documentés via les clés `vmWhen*`) ─────────────────
 
@@ -369,13 +365,6 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
 // ── Moteur d'overrides ────────────────────────────────────────────────────────
 
 const NS = "translation";
-const SOURCES: Record<string, { live: Record<string, string> }> = {
-  fr: fr as never,
-  en: en as never,
-  es: es as never,
-  de: de as never,
-  it: it as never,
-};
 const fullKey = (suffix: string) => `live.${suffix}`;
 const norm = (lang: string) => (lang || "fr").slice(0, 2).toLowerCase();
 
@@ -383,11 +372,24 @@ const norm = (lang: string) => (lang || "fr").slice(0, 2).toLowerCase();
 type OverrideMap = Record<string, Record<string, string>>;
 let overrides: OverrideMap = {};
 
+/**
+ * Annonces d'origine d'une langue. Les dictionnaires sont chargés à la demande
+ * (`i18n/dicts.ts`) : la langue active et l'anglais le sont toujours ; une autre langue
+ * rend `undefined` tant qu'elle n'a pas été lue.
+ */
+const sourceLive = (lang: string) => loadedDict(lang)?.live;
+
 /** Texte par défaut (bundle i18n) d'une annonce. */
 export function defaultText(lang: string, suffix: string): string {
-  const src = SOURCES[norm(lang)] ?? SOURCES.fr;
-  return src?.live?.[suffix] ?? "";
+  return (sourceLive(lang) ?? sourceLive("en"))?.[suffix] ?? "";
 }
+
+// Une langue chargée plus tard (changement de langue) reçoit ses textes personnalisés
+// en même temps que son dictionnaire.
+setDictPatcher((lang, dict) => {
+  const own = overrides[lang];
+  return own && Object.keys(own).length > 0 ? { ...dict, live: { ...dict.live, ...own } } : dict;
+});
 
 /**
  * Charge les overrides persistés et les injecte dans i18next. À appeler une
@@ -404,6 +406,9 @@ export function initVoiceOverrides(raw?: string | null) {
     }
   }
   for (const lng of Object.keys(overrides)) {
+    // Langue pas encore chargée : ne rien poser dans i18next (il croirait le dictionnaire
+    // déjà là et ne le chargerait plus) — le patcher ci-dessus s'en charge à la lecture.
+    if (!loadedDict(lng)) continue;
     for (const [suffix, text] of Object.entries(overrides[lng])) {
       i18n.addResource(lng, NS, fullKey(suffix), text);
     }
@@ -415,7 +420,12 @@ export function initVoiceOverrides(raw?: string | null) {
  * voix en ligne sait assembler par morceaux (`cloudVoiceSegments.ts`).
  */
 export function segmentTemplates(lang: string): SegmentEntry[] {
-  const live = (SOURCES[norm(lang)] ?? SOURCES.fr).live;
+  const live = sourceLive(lang);
+  if (!live) {
+    // Langue de voix pas encore chargée : rien à assembler cette fois, on la demande.
+    void loadDict(lang);
+    return [];
+  }
   return Object.keys(live)
     .filter((k) => typeof live[k] === "string" && isSegmentTemplateKey(k))
     .map((key) => ({ key, text: getMessageText(lang, key) }))

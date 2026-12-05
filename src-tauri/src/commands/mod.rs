@@ -1,4 +1,5 @@
 pub mod system;
+pub mod deep_link;
 pub mod indexer;
 pub mod config;
 pub mod ai;

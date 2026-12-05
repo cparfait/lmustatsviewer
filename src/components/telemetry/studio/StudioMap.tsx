@@ -71,19 +71,42 @@ export function StudioMap(props: StudioMapProps) {
 
   const wheelRef = useRef(props.onZoomWheel);
   wheelRef.current = props.onZoomWheel;
+  const chaseRef = useRef(props.chase);
+  chaseRef.current = props.chase;
+  // Vue d'ensemble : zoom (molette) et déplacement (glisser) manuels, en pixels écran.
+  const [view, setView] = useState({ k: 1, ox: 0, oy: 0 });
+  const centerRef = useRef({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => setView({ k: 1, ox: 0, oy: 0 }), [pts]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const h = (e: WheelEvent) => {
-      if (!wheelRef.current) return;
       e.preventDefault();
-      wheelRef.current(e.deltaY < 0 ? 1 / 1.15 : 1.15);
+      if (chaseRef.current) {
+        wheelRef.current?.(e.deltaY < 0 ? 1 / 1.15 : 1.15);
+        return;
+      }
+      // Vue d'ensemble : zoom ancré sous le curseur (1× à 20×), retour au plein cadre à 1×.
+      const r = el.getBoundingClientRect();
+      const mx = e.clientX - r.left - centerRef.current.x;
+      const my = e.clientY - r.top - centerRef.current.y;
+      setView((v) => {
+        const k = Math.min(20, Math.max(1, v.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        if (k <= 1.001) return { k: 1, ox: 0, oy: 0 };
+        const q = k / v.k;
+        return { k, ox: mx - (mx - v.ox) * q, oy: my - (my - v.oy) * q };
+      });
     };
     el.addEventListener("wheel", h, { passive: false });
     return () => el.removeEventListener("wheel", h);
   }, []);
 
-  const ext = useMemo(() => bounds(pts), [pts]);
+  // Vue d'ensemble cadrée sur la piste entière (un tour partiel ne la couvre pas).
+  const ext = useMemo(
+    () => bounds(surface ? [...pts, ...surface.left, ...surface.right] : pts),
+    [pts, surface],
+  );
   const cum = useMemo(() => cumulative(pts), [pts]);
 
   // Tracés préparés une fois par tour (coordonnées en mètres).
@@ -157,6 +180,7 @@ export function StudioMap(props: StudioMapProps) {
     } else {
       const pad = 40;
       scale = Math.min(freeW / (ext.maxX - ext.minX + 2 * pad), H / (ext.maxY - ext.minY + 2 * pad));
+      scale *= view.k;
       rot = 0;
       cy = H / 2;
       fx = (ext.minX + ext.maxX) / 2;
@@ -171,7 +195,8 @@ export function StudioMap(props: StudioMapProps) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     // Monde : écran ← translate(cx, cy) · rotate · scale · translate(−focus).
-    ctx.translate(cx, cy);
+    centerRef.current = { x: cx, y: cy };
+    ctx.translate(cx + (props.chase ? 0 : view.ox), cy + (props.chase ? 0 : view.oy));
     ctx.rotate(rot);
     ctx.scale(scale, scale);
     ctx.translate(-fx, -fy);
@@ -276,7 +301,27 @@ export function StudioMap(props: StudioMapProps) {
   });
 
   return (
-    <div ref={box} className="absolute inset-0 overflow-hidden">
+    <div
+      ref={box}
+      className="absolute inset-0 overflow-hidden"
+      style={{ cursor: props.chase ? undefined : "grab", touchAction: "none" }}
+      onPointerDown={(e) => {
+        if (props.chase || e.button !== 0) return;
+        drag.current = { x: e.clientX, y: e.clientY };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        drag.current = { x: e.clientX, y: e.clientY };
+        setView((v) => ({ ...v, ox: v.ox + dx, oy: v.oy + dy }));
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onDoubleClick={() => !props.chase && setView({ k: 1, ox: 0, oy: 0 })}
+    >
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block" }} aria-hidden />
     </div>
   );

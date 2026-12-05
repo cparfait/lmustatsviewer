@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FolderOpen, Loader2, Search, Users } from "lucide-react";
+import { Download, FolderOpen, GitCompareArrows, Loader2, Search, Users } from "lucide-react";
+import { useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -16,10 +17,11 @@ import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
 import { community, isTauri, setups as setupsApi, type CommunitySharedSetup, type SetupEntry } from "@/lib/api";
 import { APP_VERSION } from "@/lib/appVersion";
-import { importShared, isTestBuild, sharedKey } from "@/lib/setupSharing";
+import { isTestBuild, sharedKey } from "@/lib/setupSharing";
+import { downloadSharedSetup } from "@/lib/sharedSetupImport";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { cn, formatTime } from "@/lib/utils";
-import { toastError, toastSuccess } from "@/stores/dialogs";
+import { toastError } from "@/stores/dialogs";
 
 interface Facets {
   since: string;
@@ -27,8 +29,9 @@ interface Facets {
   tracks: { track: string; n: number }[];
 }
 
-export function CommunitySetupsView({ lmuPath, onImported }: { lmuPath: string; onImported: (e: SetupEntry) => void }) {
+export function CommunitySetupsView({ onImported }: { onImported: (e: SetupEntry) => void }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [facets, setFacets] = useState<Facets | null>(null);
   const [rows, setRows] = useState<CommunitySharedSetup[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,17 +99,11 @@ export function CommunitySetupsView({ lmuPath, onImported }: { lmuPath: string; 
   }, [rows, query]);
 
   const download = async (s: CommunitySharedSetup) => {
-    if (!lmuPath) {
-      toastError(t("lab.share.noLmuPath"));
-      return;
-    }
     setFetching(s.id);
     try {
-      const copy = await importShared(lmuPath, s, (who, version) => t("lab.share.lineage", { who, version }));
-      toastSuccess(t("lab.share.downloaded", { name: copy.name }));
-      onImported(copy);
-    } catch (e) {
-      toastError(String(e));
+      // Nom du fichier proposé au joueur avant l'écriture (renommage possible).
+      const copy = await downloadSharedSetup(s.id);
+      if (copy) onImported(copy);
     } finally {
       setFetching(null);
     }
@@ -238,10 +235,16 @@ export function CommunitySetupsView({ lmuPath, onImported }: { lmuPath: string; 
                             {t("lab.share.open")}
                           </Button>
                         ) : (
-                          <Button size="sm" variant="outline" className="h-7 gap-1.5" disabled={fetching != null} onClick={() => void download(s)}>
-                            {fetching === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                            {t("lab.share.download")}
-                          </Button>
+                          <div className="inline-flex gap-1.5">
+                            <Button size="sm" variant="ghost" className="h-7 gap-1.5" title={t("lab.share.compareMineTip")} onClick={() => navigate(`/setups/compare?shared=${s.id}`)}>
+                              <GitCompareArrows className="h-3.5 w-3.5" />
+                              {t("lab.share.compareMine")}
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-7 gap-1.5" disabled={fetching != null} onClick={() => void download(s)}>
+                              {fetching === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                              {t("lab.share.download")}
+                            </Button>
+                          </div>
                         )}
                       </TableCell>
                     </TableRow>

@@ -50,7 +50,11 @@ function syncUrl() {
   history.replaceState(null, "", `${location.pathname}${q.toString() ? "?" + q : ""}`);
 }
 
-const DL_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+// « Ouvrir dans l'app » : lien `lmustats://setup/<id>` (app 1.0.11 et plus), le setup est
+// enregistré au bon endroit, nom modifiable. Le navigateur ne dit pas si l'app est installée :
+// le téléchargement du .svm reste à côté, toujours disponible.
+const APP_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M12 8v6"/><path d="m9 11 3 3 3-3"/><path d="M8 21h8"/></svg>';
+const DL_SVG ='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 
 /**
  * Les setups en tableau, au style des classements : classe, setup (version, type et notes
@@ -83,16 +87,55 @@ function row(s) {
       <td class="r mono" title="${esc(dls)}"><span class="su-dls">${DL_SVG}${esc(fmtNum(s.downloads))}</span></td>
       <td class="sep c">${s.game_version ? `<span class="ver">v${esc(s.game_version)}</span>` : '<span class="muted">—</span>'}</td>
       <td class="r muted su-date">${esc(fmtDate(String(s.created_at).slice(0, 10)))}</td>
-      <td class="c"><button type="button" class="btn btn-primary btn-sm su-dl" data-dl="${esc(s.id)}" title="${esc(`${t("su.download")}\n${t("su.hint")}`)}" aria-label="${esc(t("su.download"))}">${DL_SVG}</button></td>
+      <td class="c su-acts"><a class="btn btn-primary btn-sm su-dl" data-app href="lmustats://setup/${esc(s.id)}" title="${esc(`${t("su.openApp")}\n${t("su.openAppTip")}`)}" aria-label="${esc(t("su.openApp"))}">${APP_SVG}</a><button type="button" class="btn btn-ghost btn-sm su-dl" data-dl="${esc(s.id)}" title="${esc(`${t("su.download")}\n${t("su.hint")}`)}" aria-label="${esc(t("su.download"))}">${DL_SVG}</button></td>
     </tr>`;
 }
 
-/** Fichier `.svm` téléchargé dans le navigateur (compte un téléchargement). */
-async function download(id, btn) {
+/**
+ * Après un clic sur « Ouvrir dans l'app » : si la page n'a pas perdu le focus au bout de
+ * 2,5 s (pas d'app pour cette adresse, ou app trop ancienne : le navigateur ne dit rien),
+ * explication et renvoi vers « Télécharger ». Un faux positif (fenêtre de confirmation du
+ * navigateur laissée ouverte) reste sans gravité : le message est au conditionnel.
+ */
+let appTimer = 0;
+function watchAppLaunch() {
+  const hint = $("noApp");
+  hint.hidden = true;
+  clearTimeout(appTimer);
+  let left = false;
+  const leave = () => (left = true);
+  window.addEventListener("blur", leave, { once: true });
+  document.addEventListener("visibilitychange", leave, { once: true });
+  appTimer = setTimeout(() => {
+    window.removeEventListener("blur", leave);
+    document.removeEventListener("visibilitychange", leave);
+    if (!left && document.hasFocus()) hint.hidden = false;
+  }, 2500);
+}
+
+/**
+ * Fichier `.svm` téléchargé dans le navigateur (compte un téléchargement). Chrome et Edge
+ * ouvrent la fenêtre « Enregistrer sous » (nom et dossier au choix) ; ailleurs, téléchargement
+ * classique sous le nom du setup.
+ */
+async function download(id, name, btn) {
   btn.disabled = true;
   try {
+    // La fenêtre doit s'ouvrir dans la foulée du clic : elle est demandée avant le réseau.
+    const picker = window.showSaveFilePicker
+      ? await window
+          .showSaveFilePicker({ suggestedName: `${asciiFileName(name)}.svm`, types: [{ description: "Le Mans Ultimate setup", accept: { "text/plain": [".svm"] } }] })
+          .catch((e) => (e && e.name === "AbortError" ? "cancel" : null))
+      : null;
+    if (picker === "cancel") return;
     const item = await api("setups/item", { id, download: 1 });
     if (!item) throw new Error("not_found");
+    if (picker) {
+      const w = await picker.createWritable();
+      await w.write(item.svm);
+      await w.close();
+      return;
+    }
     const url = URL.createObjectURL(new Blob([item.svm], { type: "text/plain;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `${asciiFileName(item.name)}.svm` });
     document.body.append(a);
@@ -149,7 +192,9 @@ async function loadList() {
   list.innerHTML = rows.length
     ? setupsTable(rows)
     : `<div class="empty"><b>${esc(t("su.emptyT"))}</b>${esc(t("su.emptyD"))}</div>`;
-  list.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => void download(b.dataset.dl, b)));
+  list.querySelectorAll("[data-app]").forEach((a) => a.addEventListener("click", watchAppLaunch));
+  const names = new Map(rows.map((s) => [String(s.id), s.name]));
+  list.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => void download(b.dataset.dl, names.get(b.dataset.dl) || "setup", b)));
 }
 
 (async () => {

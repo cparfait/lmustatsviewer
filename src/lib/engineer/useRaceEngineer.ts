@@ -16,6 +16,7 @@
  * gère » lu par le coach par virage.
  */
 
+import { spokenDriverName } from "@/lib/driverName";
 import { useEffect, useMemo, useRef } from "react";
 import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
 import { appLog, config, live as liveApi, type LiveData } from "@/lib/api";
@@ -39,6 +40,7 @@ import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "./arbiter";
 import { classOf, type PolicyCtx } from "./policy";
 import { driverBusy } from "./focus";
 import { NameDoser, VariantPicker, splitVariants } from "./variants";
+import { lapVoiceText } from "@/lib/lapVoiceText";
 import { ProximitySpotter, type SpotCall } from "./proximity";
 import { ToneArbiter, setSharedTone, BATTLE_GAP_S } from "./tone";
 import { decideLapCallout, SectorTracker, LEADER_GAP_EVERY, CLASS_GAPS_EVERY, CLASS_GAPS_MAX_S, FLYING_FACTOR } from "./lapPolicy";
@@ -105,8 +107,8 @@ export function greenIsNews(prev: FlagKind, isRace: boolean, sessionReset: boole
   return isRace && prev === "none" && !sessionReset;
 }
 
-/** Temps au tour en forme parlée : « une minute 23.456 » (ou « 23.456 » si
- *  < 1 min). « 1 » → forme parlée localisée (`vMinOne`) : en français le TTS
+/** Temps au tour en forme parlée (`lapVoiceText`) : « une minute, 23, 456 » en
+ *  français, ou « 23.456 secondes » si < 1 min. « 1 » → forme parlée localisée (`vMinOne`) : en français le TTS
  *  prononçait « un minute » au masculin. `tenth` : arrondi au dixième
  *  (« une minute 23.5 ») — un muret ne lit pas les millièmes à la radio. */
 export function fmtLapVoice(s: number, t: Tr, tenth = false): string {
@@ -114,9 +116,7 @@ export function fmtLapVoice(s: number, t: Tr, tenth = false): string {
   if (tenth) s = Math.round(s * 10) / 10;
   const m = Math.floor(s / 60);
   const sec = (s - m * 60).toFixed(tenth ? 1 : 3);
-  return m > 0
-    ? t("live.vLapTime", { min: m === 1 ? t("live.vMinOne") : m, sec })
-    : t("live.vLapTimeShort", { sec });
+  return lapVoiceText(m, sec, t as never);
 }
 
 /** Délai de stabilisation de la télémétrie après un (re)démarrage de session. */
@@ -432,7 +432,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const budgets = useAppStore((s) => s.radioBudgets);
   const replay = useAppStore((s) => s.radioReplay);
   const tenth = useAppStore((s) => s.voiceLapPrecision) === "tenth";
-  const driverName = useAppStore((s) => s.radioDriverName);
+  // Nom tel que la voix le dit : prononciation, sinon prénom, sinon nom de joueur.
+  const driverName = useAppStore((s) => spokenDriverName(s.radioDriverName, s.radioDriverPhonetic, s.playerName));
   const proximity = useAppStore((s) => s.proximitySpotter);
   const spotterTuning = useAppStore((s) => s.spotterTuning);
   const coexistMode = useAppStore((s) => s.coexistMode);

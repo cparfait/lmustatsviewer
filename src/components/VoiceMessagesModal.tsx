@@ -34,6 +34,7 @@ import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { previewVoice } from "@/lib/voice";
+import { lapVoiceText } from "@/lib/lapVoiceText";
 import { splitVariants } from "@/lib/engineer/variants";
 import {
   VOICE_MESSAGE_GROUPS,
@@ -111,7 +112,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
     const variants = splitVariants(fillVars(drafts[def.key] ?? "", def.sample));
     let text = variants[Math.floor(Math.random() * variants.length)] ?? "";
     if (def.appendTime)
-      text = `${text} ${t("live.vLapTime", { min: t("live.vMinOne"), sec: "23.4" })}`;
+      text = `${text} ${lapVoiceText(1, "23.4", t as never)}`;
     previewVoice(text, lang);
   };
 

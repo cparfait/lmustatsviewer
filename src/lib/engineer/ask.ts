@@ -14,6 +14,7 @@
  * La reconnaissance « stricte seule » reproduit l'ancienne touche du spotter.
  */
 
+import { spokenDriverName } from "@/lib/driverName";
 import { emit } from "@tauri-apps/api/event";
 import type { TFunction } from "i18next";
 import { useAppStore } from "@/stores/app";
@@ -285,8 +286,9 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     }
     const request = !!r.intent || hasRequest(rest);
     const rank = countInsult();
-    // Prénom radio (Config › Ingénieur radio) en priorité, sinon le nom de joueur.
-    const name = st0.radioDriverName.trim() || st0.playerName.trim() || t("coach.insultNoName");
+    // Prononciation, sinon prénom, sinon nom de joueur (`lib/driverName.ts`).
+    const name =
+      spokenDriverName(st0.radioDriverName, st0.radioDriverPhonetic, st0.playerName) || t("coach.insultNoName");
     const fixed =
       rank === INSULT_WARN_AT ? t("coach.insultWarn", { name }) : radioPicker.pick("coach.insultReplies", t("coach.insultReplies", { name }));
     if (request) {

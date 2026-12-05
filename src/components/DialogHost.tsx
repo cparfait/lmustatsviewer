@@ -199,7 +199,7 @@ export function DialogHost() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {prompt.title && (
-                    <DialogPrimitive.Description className="text-sm text-muted-foreground">
+                    <DialogPrimitive.Description className="text-sm text-muted-foreground whitespace-pre-line">
                       {prompt.message}
                     </DialogPrimitive.Description>
                   )}

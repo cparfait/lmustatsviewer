@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Download, Loader2, Share2, Trash2, Upload } from "lucide-react";
+import { Download, GitCompareArrows, Loader2, Share2, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   community,
@@ -22,18 +22,17 @@ import {
 } from "@/lib/api";
 import { carKeyOf } from "@/lib/setupNotches";
 import { APP_VERSION } from "@/lib/appVersion";
-import { carFolderOf, importShared, isShareableCarKey, isTestBuild } from "@/lib/setupSharing";
+import { carFolderOf, isShareableCarKey, isTestBuild } from "@/lib/setupSharing";
+import { downloadSharedSetup } from "@/lib/sharedSetupImport";
 import { baseName, safeSetupName } from "@/lib/setupVersion";
 import { liveClassKey } from "@/lib/staticData";
 import { cn, formatTime } from "@/lib/utils";
 import { changedSinceDriven, majorityType, useSetupStats } from "@/lib/setupStats";
-import { useAppStore } from "@/stores/app";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
 export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFile }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const lmuPath = useAppStore((s) => s.lmuPath);
   const carKey = carKeyOf(svm);
   const shareable = isShareableCarKey(carKey);
   const folder = carFolderOf(carKey);
@@ -155,17 +154,11 @@ export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFil
   };
 
   const download = async (s: CommunitySharedSetup) => {
-    if (!lmuPath) {
-      toastError(t("lab.share.noLmuPath"));
-      return;
-    }
     setFetching(s.id);
     try {
-      const copy = await importShared(lmuPath, s, (who, version) => t("lab.share.lineage", { who, version }));
-      toastSuccess(t("lab.share.downloaded", { name: copy.name }));
-      navigate(`/setups/${copy.id}`);
-    } catch (e) {
-      toastError(String(e));
+      // Nom du fichier proposé au joueur avant l'écriture (renommage possible).
+      const copy = await downloadSharedSetup(s.id);
+      if (copy) navigate(`/setups/${copy.id}`);
     } finally {
       setFetching(null);
     }
@@ -319,10 +312,16 @@ export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFil
                     </div>
                     {/* Mon propre setup : déjà dans mon dossier, rien à télécharger. */}
                     {!own && (
-                      <Button size="sm" variant="outline" disabled={fetching != null} onClick={() => void download(s)}>
-                        {fetching === s.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                        {t("lab.share.download")}
-                      </Button>
+                      <div className="flex shrink-0 gap-1.5">
+                        <Button size="sm" variant="ghost" title={t("lab.share.compareMineTip")} onClick={() => navigate(`/setups/compare?shared=${s.id}&a=${entry.id}`)}>
+                          <GitCompareArrows className="h-4 w-4" />
+                          {t("lab.share.compareMine")}
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={fetching != null} onClick={() => void download(s)}>
+                          {fetching === s.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                          {t("lab.share.download")}
+                        </Button>
+                      </div>
                     )}
                   </div>
                 );

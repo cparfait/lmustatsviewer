@@ -448,16 +448,16 @@ async function twoVoicesSuite() {
   eq(plays, ["cloud:assemblée"], "chiffrée, morceaux préparés : voix en ligne assemblée");
 
   // Accueil au circuit : recollé sans requête dès que le nom du circuit est préparé.
-  const arrival = (sec: string) => `Nous voilà sur Monza. Je te connais ici : ton record avec cette voiture une minute ${sec}.`;
+  const arrival = (sec: string) => `Nous voilà sur Monza. Je te connais ici : ton record avec cette voiture une minute, ${sec}.`;
   plays = [];
-  speak(arrival("23.4"), "fr", "chatty", undefined, { preferAssembled: true });
+  speak(arrival("23, 4"), "fr", "chatty", undefined, { preferAssembled: true });
   await settle();
   eq(cloudRequests.length, 1, "accueil, nom du circuit non préparé : généré en ligne");
   await answerCloud("Monza");
   await endPlayback();
   await prepare(cloudSegmentPrepTexts("fr", ["Monza"]));
   plays = [];
-  speak(arrival("23.5"), "fr", "chatty", undefined, { preferAssembled: true });
+  speak(arrival("23, 5"), "fr", "chatty", undefined, { preferAssembled: true });
   await settle();
   eq(cloudRequests.length, 0, "accueil préparé : aucune requête au moment de parler");
   await endPlayback();
@@ -469,14 +469,14 @@ async function twoVoicesSuite() {
   await endPlayback();
   eq(plays, ["cloud:assemblée"], "accueil sans chiffre : recollé lui aussi");
   plays = [];
-  speak(arrival("23.6"), "fr", "chatty");
+  speak(arrival("23, 6"), "fr", "chatty");
   await settle();
   eq(cloudRequests.length, 1, "même phrase sans l'option : en direct, comme les autres informations");
   await answerCloud("Monza");
   await endPlayback();
   await updateCloudVoice({ numbers: "off" });
   plays = [];
-  speak(arrival("23.7"), "fr", "chatty", undefined, { preferAssembled: true });
+  speak(arrival("23, 7"), "fr", "chatty", undefined, { preferAssembled: true });
   await settle();
   eq(cloudRequests.length, 1, "réglage « Rien de recollé » : l'accueil part en ligne");
   await answerCloud("Monza");

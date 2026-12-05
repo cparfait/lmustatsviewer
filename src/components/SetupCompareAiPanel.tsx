@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw, Send, Sparkles, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { CoachMarkdown } from "@/components/AICoachPanel";
 import { setups as setupsApi, type SetupDiffSection } from "@/lib/api";
 import { chat, friendlyError } from "@/lib/ai/coach";
 import type { AIMessage } from "@/lib/ai/types";
@@ -20,6 +19,7 @@ import { OllamaModelBanner } from "@/components/OllamaModelBanner";
 import { readDriverStyle, styleForPrompt } from "@/lib/driverStyle";
 import { buildCompareMessages, type CompareDetail, type CompareSide } from "@/lib/setupCompareAi";
 import { notesOf } from "@/lib/setupView";
+import { AiAnswer } from "@/components/AiAnswer";
 
 /** Budgets de réponse : analyse complète, résumé court, question de suivi. */
 const BUDGET: Record<CompareDetail | "ask", number> = { full: 3000, short: 1200, ask: 800 };
@@ -31,12 +31,15 @@ export function SetupCompareAiPanel({
   b,
   idA,
   idB,
+  notesB,
   diffs,
 }: {
   a: Omit<CompareSide, "notes">;
   b: Omit<CompareSide, "notes">;
   idA: number;
-  idB: number;
+  /** `null` : B n'est pas un setup local (setup partagé en ligne), ses notes viennent de `notesB`. */
+  idB: number | null;
+  notesB?: string | null;
   diffs: SetupDiffSection[];
 }) {
   const { t, i18n } = useTranslation();
@@ -92,12 +95,12 @@ export function SetupCompareAiPanel({
   const run = async (detail: CompareDetail) => {
     const [svmA, svmB, style] = await Promise.all([
       setupsApi.getContent(idA).catch(() => null),
-      setupsApi.getContent(idB).catch(() => null),
+      idB != null ? setupsApi.getContent(idB).catch(() => null) : Promise.resolve(null),
       readDriverStyle(),
     ]);
     const messages = buildCompareMessages({
       a: { ...a, notes: svmA ? notesOf(svmA) : null },
-      b: { ...b, notes: svmB ? notesOf(svmB) : null },
+      b: { ...b, notes: svmB ? notesOf(svmB) : (notesB ?? null) },
       diffs,
       lang: i18n.language,
       style: styleForPrompt(style),
@@ -156,7 +159,7 @@ export function SetupCompareAiPanel({
         <OllamaModelBanner busy={busy} />
         {thread.slice(2).map((m, i) =>
           m.role === "assistant" ? (
-            <CoachMarkdown key={i} text={m.content} streaming={busy && i === thread.length - 3} />
+            <AiAnswer key={i} text={m.content} streaming={busy && i === thread.length - 3} />
           ) : (
             <p key={i} className="self-end rounded-lg bg-primary/10 px-3 py-1.5 text-sm">
               {m.content}

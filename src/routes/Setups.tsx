@@ -18,6 +18,7 @@ import {
   Users,
   CloudRain,
   Eye,
+  ChevronDown,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tip } from "@/components/ui/tooltip";
@@ -268,7 +269,7 @@ export function Setups() {
       </div>
 
       {view === "community" ? (
-        <CommunitySetupsView lmuPath={lmuPath} onImported={(e) => navigate(`/setups/${e.id}`)} />
+        <CommunitySetupsView onImported={(e) => navigate(`/setups/${e.id}`)} />
       ) : loading && groups.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -922,42 +923,48 @@ function GlobalView({
     allowed: ["", "Course", "Qualif", "Autres"],
   });
 
-  // Aplatit toute la hiérarchie (voiture → circuit → setups) en lignes.
-  // Tri : ordre canonique des classes (`classOrder`, SUIVI §3.6), puis
-  // voiture / circuit / nom de setup alphabétique.
-  const rows = useMemo(() => {
-    const out: {
-      car: string;
-      carClass: string;
-      circuit: string;
-      setup: SetupSummary;
-    }[] = [];
+  // Aplatit toute la hiérarchie (voiture → circuit → setups) en lignes, puis les range
+  // par circuit (ordre alphabétique, comme les Records). Dans un circuit : ordre canonique
+  // des classes (`classOrder`, SUIVI §3.6), puis voiture et nom de setup alphabétiques.
+  const circuits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const byCircuit = new Map<string, GlobalRow[]>();
     for (const g of groups) {
       for (const tr of g.tracks) {
         for (const s of tr.setups) {
-          out.push({
-            car: g.car,
-            carClass: g.car_class,
-            circuit: tr.name,
-            setup: s,
-          });
+          if (type && s.setup_type !== type) continue;
+          if (q && !`${g.car} ${tr.name} ${s.name}`.toLowerCase().includes(q)) continue;
+          const list = byCircuit.get(tr.name) ?? [];
+          list.push({ car: g.car, carClass: g.car_class, circuit: tr.name, setup: s });
+          byCircuit.set(tr.name, list);
         }
       }
     }
-    const q = query.trim().toLowerCase();
-    return out
-      .filter((r) => !type || r.setup.setup_type === type)
-      .filter((r) => !q || `${r.car} ${r.circuit} ${r.setup.name}`.toLowerCase().includes(q))
-      .sort((a, b) => {
-      const byClass = classOrder(a.carClass) - classOrder(b.carClass);
-      if (byClass !== 0) return byClass;
-      const byCar = a.car.localeCompare(b.car);
-      if (byCar !== 0) return byCar;
-      const byCircuit = a.circuit.localeCompare(b.circuit);
-      if (byCircuit !== 0) return byCircuit;
-      return a.setup.name.localeCompare(b.setup.name);
-    });
+    return [...byCircuit.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([circuit, rows]) => ({
+        circuit,
+        rows: rows.sort(
+          (a, b) =>
+            classOrder(a.carClass) - classOrder(b.carClass) ||
+            a.car.localeCompare(b.car) ||
+            a.setup.name.localeCompare(b.setup.name),
+        ),
+      }));
   }, [groups, query, type]);
+  const total = circuits.reduce((n, c) => n + c.rows.length, 0);
+
+  // Circuits repliés (même geste que les groupes de l'accueil).
+  const [collapsed, setCollapsed] = usePageState<Set<string>>("setups.collapsed", () => new Set());
+  const allCollapsed = circuits.length > 0 && circuits.every((c) => collapsed.has(c.circuit));
+  const toggleAll = () => setCollapsed(allCollapsed ? new Set() : new Set(circuits.map((c) => c.circuit)));
+  const toggleCircuit = (circuit: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(circuit)) next.delete(circuit);
+      else next.add(circuit);
+      return next;
+    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -983,34 +990,115 @@ function GlobalView({
               { value: "Autres", label: t("setupDetail.typeOther") },
             ]}
           />
+          <span className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <TableIcon className="h-3.5 w-3.5" />
+            {t("setups.globalTitle")}
+            <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300">
+              {total}
+            </span>
+          </span>
+          {circuits.length > 1 && (
+            <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={toggleAll}>
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", allCollapsed && "-rotate-90")} />
+              {allCollapsed ? t("dashboard.expandAll") : t("dashboard.collapseAll")}
+            </Button>
+          )}
         </CardContent>
       </Card>
-    {/* Même présentation que les tableaux des Références : en-tête teinté, titres de colonnes alignés sur leur contenu. */}
+
+      {circuits.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">{t("setups.noMatch")}</CardContent>
+        </Card>
+      ) : (
+        circuits.map((c) => (
+          <CircuitGroup
+            key={c.circuit}
+            circuit={c.circuit}
+            rows={c.rows}
+            collapsed={collapsed.has(c.circuit)}
+            onToggle={() => toggleCircuit(c.circuit)}
+            navigate={navigate}
+            shared={shared}
+            stats={stats}
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
+interface GlobalRow {
+  car: string;
+  carClass: string;
+  circuit: string;
+  setup: SetupSummary;
+}
+
+/**
+ * Un circuit de « Tous les setups », au gabarit des groupes de l'accueil : bandeau teinté
+ * (chevron, drapeau, nom, compteur) qui replie la table. Colonnes de largeur fixe : elles
+ * restent alignées d'un circuit à l'autre.
+ */
+function CircuitGroup({
+  circuit,
+  rows,
+  collapsed,
+  onToggle,
+  navigate,
+  shared,
+  stats,
+}: {
+  circuit: string;
+  rows: GlobalRow[];
+  collapsed: boolean;
+  onToggle: () => void;
+  navigate: (path: string) => void;
+  shared: Map<string, number>;
+  stats: Map<number, SetupStats>;
+}) {
+  const { t } = useTranslation();
+  return (
     <Card className="overflow-hidden">
-      <div className="flex items-center gap-2 bg-primary/30 px-3 py-1.5 dark:bg-primary/25">
-        <TableIcon className="h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300" />
-        <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 dark:text-yellow-300">{t("setups.globalTitle")}</h2>
-        <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        className="w-full cursor-pointer group bg-primary/30 dark:bg-primary/25 hover:bg-primary/40 px-3 py-1.5 transition-colors flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ChevronDown
+          className={cn("h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300 transition-transform", collapsed && "-rotate-90")}
+        />
+        <TrackFlag track={circuit} className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
+        <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs uppercase tracking-[0.12em]">{circuit}</span>
+        <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold text-yellow-700 dark:text-yellow-300 tabular-nums">
           {rows.length}
         </span>
-      </div>
-      <CardContent className="p-0">
+      </button>
+      {!collapsed && (
         <div className="overflow-x-auto">
-          <Table className="w-full text-xs">
+          <Table className="w-full text-xs table-fixed min-w-[1000px]">
+            <colgroup>
+              <col className="w-[5%]" />
+              <col className="w-[7%]" />
+              <col className="w-[3%]" />
+              <col className="w-[15%]" />
+              <col className="w-[22%]" />
+              <col className="w-[7%]" />
+              <col className="w-[8%]" />
+              <col className="w-[8%]" />
+              <col className="w-[13%]" />
+              <col className="w-[12%]" />
+            </colgroup>
             <TableHeader>
               <TableRow className="border-primary/40">
-                <TableHead className="px-2 py-1.5 w-14 text-center font-medium">
-                  {t("sessions.colDetails")}
-                </TableHead>
+                <TableHead className="px-2 py-1.5 text-center font-medium">{t("sessions.colDetails")}</TableHead>
                 <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.classTip")}>{t("setups.class")}</Tip>
                 </TableHead>
-                <TableHead className="px-1 py-1.5 w-7" aria-hidden />
+                <TableHead className="px-1 py-1.5" aria-hidden />
                 <TableHead className="px-2 py-1.5 text-left font-medium">
                   <Tip content={t("setups.carTip")}>{t("setups.car")}</Tip>
-                </TableHead>
-                <TableHead className="px-3 py-1.5 text-left font-medium">
-                  <Tip content={t("setups.circuitTip")}>{t("setups.circuit")}</Tip>
                 </TableHead>
                 <TableHead className="px-3 py-1.5 text-left font-medium">
                   <Tip content={t("setups.setupTip")}>{t("setups.setup")}</Tip>
@@ -1051,19 +1139,13 @@ function GlobalView({
                   <TableCell className="px-3 py-1.5">
                     <ClassBadge carClass={r.carClass} size="sm" />
                   </TableCell>
-                  <TableCell className="px-1 py-1.5 w-7">
-                    <CarLogo
-                      carName={r.car}
-                      className="h-3.5 w-auto object-contain opacity-80"
-                    />
+                  <TableCell className="px-1 py-1.5">
+                    <CarLogo carName={r.car} className="h-3.5 w-auto object-contain opacity-80" />
                   </TableCell>
-                  <TableCell className="px-2 py-1.5 font-semibold whitespace-nowrap">
+                  <TableCell className="px-2 py-1.5 font-semibold truncate" title={r.car}>
                     {r.car}
                   </TableCell>
-                  <TableCell className="px-3 py-1.5 text-muted-foreground">
-                    {r.circuit}
-                  </TableCell>
-                  <TableCell className="px-3 py-1.5 font-mono text-xs">
+                  <TableCell className="px-3 py-1.5 font-mono text-xs truncate" title={r.setup.name.replace(/\.svm$/i, "")}>
                     {r.setup.name.replace(/\.svm$/i, "")}
                   </TableCell>
                   <TableCell className="px-3 py-1.5 text-xs">{typeLabel(r.setup.setup_type, t)}</TableCell>
@@ -1084,20 +1166,16 @@ function GlobalView({
                       </Tip>
                     )}
                   </TableCell>
-                  <TableCell className="px-3 py-1.5 text-right text-xs text-muted-foreground">
+                  <TableCell className="px-3 py-1.5 text-right text-xs text-muted-foreground whitespace-nowrap">
                     {r.setup.updated_at}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          {rows.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted-foreground">{t("setups.noMatch")}</p>
-          )}
         </div>
-      </CardContent>
+      )}
     </Card>
-    </div>
   );
 }
 

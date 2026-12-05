@@ -88,6 +88,10 @@ const FOLDER_ALIASES: Record<string, string[]> = {
   paulricard: ["ricard"],
   lagunaseca: ["laguna"],
   daytonarc: ["daytona"],
+  // US Track Pack 3 (8/12/2026) : noms de dossiers à confirmer à la sortie. Un dossier
+  // contenu dans le nom du circuit (« WatkinsGlen », « Indianapolis ») marche déjà sans alias.
+  watkins: ["watkins"],
+  ims: ["indianapolis"],
   circuitdebarcelona: ["barcelona", "catalunya"],
   bahrain: ["bahrain", "sakhir"],
   spa: ["spa", "francorchamps"],

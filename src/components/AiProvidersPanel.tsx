@@ -112,6 +112,15 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
   // Les autres sont grisés (voyant inchangé : il dit seulement si le service répond).
   const inUse = useAppStore((s) => s.aiProvider === id || s.aiVoiceProvider === id);
   const ollamaPort = useAppStore((s) => s.aiOllamaPort);
+  // Offre mixte (OpenRouter…) utilisée avec un modèle payant : ni étiquette « Modèles
+  // gratuits » ni limites de l'offre gratuite, elles ne s'appliquent pas à ce pilote.
+  const modelsInUse = useAppStore((s) =>
+    [s.aiProvider === id ? s.aiModel : "", s.aiVoiceProvider === id ? s.aiVoiceModel : ""].filter(Boolean).join("\n"),
+  );
+  const ft = provider?.freeTier;
+  const paidInUse =
+    !!ft?.partial && !!ft.isFreeModel && modelsInUse !== "" && !modelsInUse.split("\n").some((m) => ft.isFreeModel?.(m));
+  const showFree = !!ft && !paidInUse;
 
   useEffect(() => {
     let alive = true;
@@ -155,7 +164,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium">{provider.name}</span>
-            {provider.freeTier && <FreeBadge provider={provider} />}
+            {showFree && <FreeBadge provider={provider} />}
           </div>
           {def && (
             <div className="truncate text-[11px] text-muted-foreground">{def.baseUrl}</div>
@@ -163,7 +172,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
           {id === ollamaProvider.id && ollamaPort !== OLLAMA_DEFAULT_PORT && (
             <div className="truncate text-[11px] text-muted-foreground">localhost:{ollamaPort}</div>
           )}
-          {provider.freeTier && (
+          {showFree && provider.freeTier && (
             <div className="truncate text-[11px] text-muted-foreground">
               {provider.freeTier.limits}
               {provider.freeTier.noKey && !apiKey ? ` · ${t("config.aiFreeNoKeyShort")}` : ""}

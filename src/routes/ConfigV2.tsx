@@ -11,8 +11,10 @@
  */
 
 import { getMessageText } from "@/lib/voiceMessages";
+import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
+import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
+import { useId, useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,6 +25,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import { Switch } from "@/components/ui/switch";
@@ -170,6 +173,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import {
   DriverNameRow,
+  FirstNameField,
   MicDeviceRow,
   ShortcutCapture,
   ToggleRow,
@@ -760,7 +764,11 @@ export function ConfigV2() {
         .catch(() => null);
       const last = page?.rows[0];
       const facts: string[] = [];
-      if (st.playerName) facts.push(`Driver name: ${st.playerName}`);
+      // Prénom des réglages radio (sinon nom de joueur) à l'écrit ; la voix dit la
+      // prononciation saisie, comme l'ingénieur en course.
+      const written = writtenDriverName(st.radioDriverName, st.playerName);
+      const spoken = spokenDriverName(st.radioDriverName, st.radioDriverPhonetic, st.playerName);
+      if (written) facts.push(`Driver name: ${written}`);
       if (last) {
         facts.push(
           `Last race: ${last.track} (${last.car}, ${last.car_class}) — finished P${last.class_position}` +
@@ -805,7 +813,7 @@ export function ConfigV2() {
         // Lecture par la voix du coach (même chaîne radio que les annonces en
         // course) : le test valide aussi le TTS. Réponse au pilote → voix IA en
         // ligne si elle est activée (Piper en secours), comme en course.
-        announceAnswer(clean, i18n.language);
+        announceAnswer(written && spoken !== written ? clean.split(written).join(spoken) : clean, i18n.language);
       } else {
         setAiFunResult({ error: t("coach.errNetwork") });
       }
@@ -1096,14 +1104,14 @@ export function ConfigV2() {
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-player-name" className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.playerNameField")}
                     {autoBadge(playerAuto)}
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
-                      value={draftPlayer}
+                      id="cfg-player-name" value={draftPlayer}
                       onChange={(e) => setDraftPlayer(e.target.value)}
                       placeholder="Cris Tof"
                       className="pl-9 h-8 text-sm"
@@ -1111,8 +1119,10 @@ export function ConfigV2() {
                   </div>
                 </div>
 
+                <FirstNameField withPhonetic />
+
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-lmu-path" className="text-sm font-medium flex items-center gap-1.5">
                     {t("config.lmuPath")}
                     {autoBadge(lmuAuto)}
                   </label>
@@ -1120,7 +1130,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <HardDrive className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftLmu}
+                        id="cfg-lmu-path" value={draftLmu}
                         onChange={(e) => setDraftLmu(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder="D:/SteamLibrary/steamapps/common/Le Mans Ultimate"
@@ -1131,6 +1141,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={handlePickFolder}
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
@@ -1140,7 +1151,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-results-path" className="text-sm font-medium flex items-center gap-1.5">
                     <HelpTip content={t("config.resultsPathDesc")}>{t("config.resultsPath")}</HelpTip>
                     {autoBadge(resultsAuto)}
                   </label>
@@ -1148,7 +1159,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <Database className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftResults}
+                        id="cfg-results-path" value={draftResults}
                         onChange={(e) => setDraftResults(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder=".../UserData/Log/Results"
@@ -1159,6 +1170,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={() =>
                           pickDir(setDraftResults, t("config.selectResultsFolder"))
                         }
@@ -1170,7 +1182,7 @@ export function ConfigV2() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium flex items-center gap-1.5">
+                  <label htmlFor="cfg-telemetry-path" className="text-sm font-medium flex items-center gap-1.5">
                     <HelpTip content={t("config.telemetryPathDesc")}>{t("config.telemetryPath")}</HelpTip>
                     {autoBadge(telemetryAuto)}
                   </label>
@@ -1178,7 +1190,7 @@ export function ConfigV2() {
                     <div className="relative flex-1">
                       <BarChart2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        value={draftTelemetry}
+                        id="cfg-telemetry-path" value={draftTelemetry}
                         onChange={(e) => setDraftTelemetry(e.target.value)}
                         className="font-mono text-xs pl-9 h-8"
                         placeholder=".../UserData/Telemetry"
@@ -1189,6 +1201,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={() =>
                           pickDir(setDraftTelemetry, t("config.selectTelemetryFolder"))
                         }
@@ -2356,8 +2369,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         ))}
                       </div>
                     </div>
-                    <DriverNameRow />
 </ExpertOnly>
+                    <DriverNameRow />
                       </div>
                     </CollapsibleSection>
                     <ExpertOnly>
@@ -2822,16 +2835,14 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         {aiTestResult.error}
                       </div>
                     )}
-                    {aiFunResult && (
-                      <div
-                        className={cn(
-                          "mb-2 rounded-md border px-3 py-2 text-sm leading-snug",
-                          aiFunResult.text
-                            ? "border-primary/30 bg-primary/5"
-                            : "border-destructive/40 text-destructive",
-                        )}
-                      >
-                        {aiFunResult.text ?? aiFunResult.error}
+                    {aiFunResult?.text && (
+                      <div className="mb-2">
+                        <AiAnswer text={aiFunResult.text} />
+                      </div>
+                    )}
+                    {aiFunResult && !aiFunResult.text && (
+                      <div className="mb-2 rounded-md border border-destructive/40 px-3 py-2 text-sm leading-snug text-destructive">
+                        {aiFunResult.error}
                       </div>
                     )}
                     <ExpertOnly>
@@ -3158,12 +3169,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
       </Card>
 
       {showConfirm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowConfirm(false);
-          }}
-        >
+        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)}>
           <Card className="w-full max-w-md mx-4 shadow-2xl">
             <CardHeader className="pb-2 px-4 pt-4 bg-primary/[0.08] border-b border-primary/20">
               <CardTitle className="text-sm flex items-center gap-2">
@@ -3192,7 +3198,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
               </div>
             </CardContent>
           </Card>
-        </div>
+        </Modal>
       )}
 
       {cloudGuideOpen && <CloudVoiceGuide onClose={() => setCloudGuideOpen(false)} />}
@@ -3298,6 +3304,7 @@ function SettingRow({
   tip?: string;
   children: React.ReactNode;
 }) {
+  const labelId = useId();
   return (
     <div className="cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-start gap-2.5">
@@ -3309,13 +3316,16 @@ function SettingRow({
           <span className="cfg-icon mt-0.5 shrink-0 text-primary">{icon}</span>
         )}
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium">
+          <div id={labelId} className="text-sm font-medium">
             <HelpTip content={tip ?? desc}>{label}</HelpTip>
           </div>
           {desc && <div className="cfg-desc text-xs text-muted-foreground">{desc}</div>}
         </div>
       </div>
-      {children}
+      {/* Contrôle quelconque (liste, raccourci, bouton…) : le groupe porte le nom de la ligne. */}
+      <div role="group" aria-labelledby={labelId} className="contents">
+        {children}
+      </div>
     </div>
   );
 }

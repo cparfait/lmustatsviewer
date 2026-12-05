@@ -24,7 +24,7 @@ export const PROFILES: SetupProfile[] = ["beginner", "stable", "race", "qualif"]
 
 type Moves = Partial<Record<LeverId, number>>;
 
-/** Crans par profil (+ = index qui monte, convention de `LEVER_SEMANTICS`). */
+/** Crans par profil (+ = index qui monte, convention des index du jeu, cf. `HINTS` de setupAudit). */
 export const DOCTRINE: Record<SetupProfile, Moves> = {
   beginner: { tc: 3, rearBrake: -2, rearArb: -2, frontArb: 1, rearWing: 2, diffCoast: 2, diffPreload: 2, diffPower: -1 },
   stable: { tc: 1, rearBrake: -1, rearArb: -1, rearWing: 1, diffCoast: 1, diffPreload: 1 },

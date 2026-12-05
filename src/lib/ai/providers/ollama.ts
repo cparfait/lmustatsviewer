@@ -97,17 +97,18 @@ export const ollamaProvider: AIProvider = {
 
   // `num_predict` est un plafond, pas une cible : la longueur de la réponse reste
   // dictée par le prompt.
-  buildBody: (messages, model, maxTokens, stream = false) => {
+  buildBody: (messages, model, maxTokens, stream = false, opts) => {
     // Par défaut, pas de « réflexion » en local. Vérifié (2026-12-03, radio) : un
     // modèle qui réfléchit épuisait tout le budget (1 184 jetons, 67 s) et répondait
     // vide. Re-vérifié le 2026-12-05 sur une question libre du coach télémétrie
     // (contexte ≈ 5 600 jetons, gemma4:12b) : 1 624 jetons tous passés à réfléchir →
-    // réponse vide ; avec 4 024, réponse coupée après deux lignes (24 s). Sans
-    // réflexion : réponse complète en 4 à 14 s. `think: false` est accepté sans
-    // erreur par les modèles qui ne réfléchissent pas (qwen3.5, gemma4 ; gpt-oss le
-    // tolère). Réponse radio courte (≤ 300 jetons) : jamais de réflexion, même avec
-    // l'option — le pilote attend la réponse en roulant.
-    const reflect = think && maxTokens > 300;
+    // réponse vide ; avec 4 024, réponse coupée après deux lignes (24 s) ; et sur le
+    // journal d'Ollama du mainteneur (« qui est le meilleur sur ce combo ? ») : 2 524
+    // jetons, tout le budget, en réflexion. Sans réflexion : réponse complète en 4 à
+    // 14 s. `think: false` est accepté sans erreur par les modèles qui ne réfléchissent
+    // pas (qwen3.5, gemma4 ; gpt-oss le tolère). Réponse radio courte (≤ 300 jetons)
+    // ou JSON seul (audit de réglage) : jamais de réflexion, même avec l'option.
+    const reflect = think && maxTokens > 300 && !opts?.json;
     return {
       model,
       messages, // Ollama accepte le rôle "system" tel quel.
@@ -115,11 +116,22 @@ export const ollamaProvider: AIProvider = {
       // Option active : champ omis (et non `think: true`, refusé par les modèles
       // qui ne réfléchissent pas) → le modèle réfléchit s'il sait le faire.
       ...(reflect ? {} : { think: false }),
+      ...(opts?.json ? { format: "json" } : {}),
       options: {
         num_predict: maxTokens + (reflect ? OLLAMA_THINK_HEADROOM : 1024),
         num_ctx: think ? OLLAMA_NUM_CTX_THINK : OLLAMA_NUM_CTX,
+        // JSON (audit) : température basse, des propositions stables d'un essai à l'autre.
+        ...(opts?.json ? { temperature: 0.3 } : {}),
       },
     };
+  },
+
+  // Modèle qui refuse `think: false` (raisonnement obligatoire) : relance sans l'option.
+  fallbackBody: (body) => {
+    const b = body as Record<string, unknown>;
+    if (b.think !== false) return null;
+    const { think: _think, ...rest } = b;
+    return rest;
   },
 
   parseResponse: (raw) => {

@@ -2794,13 +2794,13 @@ function ComparisonTab({
         <CardContent className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {slots.map((value, i) => (
             <div key={i} className="flex flex-col gap-1">
-              <label className="text-micro uppercase tracking-wide text-muted-foreground font-medium">
+              <div className="text-micro uppercase tracking-wide text-muted-foreground font-medium">
                 <span
                   className="inline-block h-2 w-2 rounded-sm mr-1.5 align-middle"
                   style={{ backgroundColor: COMPARE_COLORS[i] }}
                 />
                 {t("sessionDetail.driverN", { n: i + 1 })}
-              </label>
+              </div>
               <Select
                 value={value}
                 onValueChange={(v) => setSlot(i, v)}

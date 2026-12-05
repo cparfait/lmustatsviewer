@@ -55,11 +55,6 @@ export function recordedFrames(): number {
   return lines.length;
 }
 
-/** Le plafond `MAX_FRAMES` a-t-il été atteint (capture tronquée) ? */
-export function isCapped(): boolean {
-  return capped;
-}
-
 /**
  * Démarre la capture. Idempotent. S'abonne au flux **brut** (pas au flux lissé
  * de l'affichage, qui fausserait les mesures). Ne démarre PAS le polling :
@@ -103,15 +98,4 @@ export async function stopCorpusRecording(name: string): Promise<string | null> 
   const content = lines.join("\n");
   lines = [];
   return coachRef.saveCorpus(name, content);
-}
-
-/** Abandonne la capture en cours sans rien écrire. */
-export function cancelCorpusRecording(): void {
-  recording = false;
-  capped = false;
-  lines = [];
-  if (unlisten) {
-    unlisten();
-    unlisten = null;
-  }
 }

@@ -511,10 +511,6 @@ function setPrep(next: CloudPrepState | null) {
   emit();
 }
 
-export function cloudPrepState(): CloudPrepState | null {
-  return prep;
-}
-
 /** Identité d'une préparation : la voix en ligne (`cloudVoiceTag`) + langue + vitesse. */
 export function cloudPrepTag(lang: string, rate: number): string {
   return `${cloudVoiceTag(lang)}|${lang}|${rate}`;

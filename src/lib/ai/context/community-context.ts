@@ -1,11 +1,15 @@
 /**
- * Références de la base communautaire pour le Coach IA post-course (lecture publique,
- * aucune donnée personnelle envoyée : circuit, tracé, classe et un temps au tour).
+ * Références de la base communautaire pour le Coach IA post-course (lecture publique ;
+ * la requête n'envoie que circuit, tracé, classe et un temps au tour).
  *
  * Plutôt que le seul temps « alien », le coach reçoit une cible atteignable : le rang
  * du pilote sur le combo, puis les secteurs des pilotes JUSTE devant lui (le palier
  * au-dessus), les meilleurs secteurs de la communauté et la meilleure référence avec
  * la même voiture. Filtres du serveur par défaut (sec, aides « propres »).
+ *
+ * Le contexte du coach nomme aussi les premiers du combo (« Leaderboard top ») pour qu'il
+ * sache répondre à « qui est premier ici ? » : uniquement les noms déjà publics du
+ * classement ; un pilote qui partage sans nom reste « anonymous ».
  */
 
 import { community } from "../../api";
@@ -13,6 +17,8 @@ import type { CommunityLeaderboard, CommunityPosition, SessionDetail } from "../
 import { formatTime, formatSectorSeconds } from "../../utils";
 import { addHrefLink, communityComboHref, type LapLinks } from "../lapLinks";
 
+/** Premiers du combo nommés dans le contexte. */
+const TOP_NAMED = 5;
 /** Pilotes « juste devant » moyennés pour la cible de palier. */
 const NEXT_STEP_DRIVERS = 5;
 
@@ -40,8 +46,43 @@ export function summarizeCommunityReference(args: {
     `## Community reference (shared LMU Stats Viewer database — ${pos.drivers} drivers on this combo, dry & clean aids, game version ${pos.version})`,
   );
   lines.push(
-    `Your best ${formatTime(best)} → rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · community best ${formatTime(best - pos.gap_best)} (gap ${signed(pos.gap_best)}) · to median ${signed(pos.gap_median)}`,
+    `Your best ${formatTime(best)} → leaderboard rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · community best ${formatTime(best - pos.gap_best)} (gap ${signed(pos.gap_best)}) · to median ${signed(pos.gap_median)}`,
   );
+
+  // Tête du classement, nommée (sa propre ligne comprise, marquée « you »).
+  const top = [...args.rows].sort((a, b) => a.rank - b.rank).slice(0, TOP_NAMED);
+  if (top.length > 0) {
+    const who = (r: Row) => (ownTag && r.driver.tag === ownTag ? "you" : r.driver.name?.trim() || "anonymous");
+    const isOwn = (r: Row) => !!ownTag && r.driver.tag === ownTag;
+    const mineAll = mine.every((v) => v != null && v > 0);
+    // Chaque ligne porte de quoi comparer : secteurs du pilote classé, puis l'écart du
+    // pilote de l'app sur le tour et par secteur (« you +… » = il est plus lent de tant).
+    const entry = (r: Row) => {
+      let s = `${r.rank}. ${who(r)}, ${r.car_model}, ${formatTime(r.time)}`;
+      if (hasSectors(r))
+        s += ` (S1 ${formatSectorSeconds(r.s1)} / S2 ${formatSectorSeconds(r.s2)} / S3 ${formatSectorSeconds(r.s3)})`;
+      if (!isOwn(r)) {
+        s += `, you ${signed(best - r.time)}`;
+        if (hasSectors(r) && mineAll)
+          s += ` (${(["s1", "s2", "s3"] as const).map((k, i) => `S${i + 1} ${signed((mine[i] as number) - (r[k] as number))}`).join(" / ")})`;
+      }
+      return s;
+    };
+    lines.push(
+      `Leaderboard top (this combo only; "anonymous" = shared without a name; when asked about one of these drivers, ` +
+        `always give the driver's gap to them on the lap and per sector, and name the sector with the biggest gap):`,
+    );
+    for (const r of top) lines.push(`- ${entry(r)}`);
+    // Sa propre place, toujours : sans elle, un petit modèle répond avec la position
+    // d'arrivée de la course (« P10 ») au lieu du rang du classement (retour du
+    // mainteneur, 2026-12-05 : 102e annoncé « P10 de la classe »).
+    if (!top.some(isOwn)) {
+      lines.push(
+        `- ${pos.rank}. you, ${car}, ${formatTime(best)} — your place on this leaderboard is ${pos.rank} of ${pos.drivers}; ` +
+          `"P…" in the session data is the race finishing position, a different thing: never mix them.`,
+      );
+    }
+  }
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).
   const ahead = rows

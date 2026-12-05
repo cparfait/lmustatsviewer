@@ -862,9 +862,9 @@ export function TelemetryView() {
   // Sélecteurs de tour et de référence (vue classique et vue Studio).
   const lapSelectors = (
     <>
-            <label className={SECTION_TITLE}>
+            <div className={SECTION_TITLE}>
               {t("telemetry.selectLap")}
-            </label>
+            </div>
             <Select
               value={lap === null ? "" : String(lap)}
               onValueChange={(raw) => {
@@ -887,9 +887,9 @@ export function TelemetryView() {
             />
             {lap !== null && (
               <>
-                <label className={SECTION_TITLE}>
+                <div className={SECTION_TITLE}>
                   {t("telemetry.compareWith")}
-                </label>
+                </div>
                 <p className="text-xs text-muted-foreground/70 -mt-1">
                   {t("telemetry.compareHelp")}
                 </p>

@@ -148,9 +148,9 @@ export function NewSetupDialog({
           </p>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               {t("setups.car")}
-            </label>
+            </div>
             <Select
               value={car}
               onValueChange={setCar}
@@ -178,9 +178,9 @@ export function NewSetupDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               {t("setups.circuitFolder")}
-            </label>
+            </div>
             <Select
               value={circuit}
               onValueChange={setCircuit}
@@ -195,10 +195,11 @@ export function NewSetupDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <label htmlFor="new-setup-name" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t("setups.newName")}
               </label>
               <Input
+                id="new-setup-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="MonSetup_Spa"
@@ -208,9 +209,9 @@ export function NewSetupDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t("setups.newType")}
-              </label>
+              </div>
               <Select
                 value={type}
                 onValueChange={(v) =>
@@ -228,10 +229,11 @@ export function NewSetupDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <label htmlFor="new-setup-notes" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               {t("setups.newNotes")}
             </label>
             <textarea
+              id="new-setup-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
@@ -243,9 +245,9 @@ export function NewSetupDialog({
           {/* Lien vers une session (best lap) */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {t("setups.linkedSession")}
-              </label>
+              </div>
               <Button
                 type="button"
                 variant="outline"

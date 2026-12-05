@@ -13,6 +13,7 @@
 
 import { live, records } from "../../api";
 import { cardsContextText, matchCards } from "../knowledge/engineering-cards";
+import { expertProfileText } from "../knowledge/track-knowledge";
 import { normalize } from "../../engineer/router";
 import { fresh, garageBoundsText } from "../../lmuRest";
 import { buildLiveContext } from "./live-context";
@@ -131,6 +132,12 @@ export async function buildLiveCoachContext(
   // Atelier (opt-in) : setup imposé par le serveur, style déclaré du pilote.
   const lab = (await Promise.all([fixedSetupContext(data), driverStyleContext()])).filter(Boolean);
   if (lab.length) base = [base, ...lab].join("\n\n");
+  // Profil d'expert du combo (classe, circuit) : une question en a presque toujours besoin.
+  if (question) {
+    const me = data.standings.find((x) => x.is_player);
+    const profile = expertProfileText(`${me?.vehicle_class ?? ""} ${me?.vehicle_name ?? ""}`, data.session?.track ?? "");
+    if (profile) base = `${base}\n\n${profile}`;
+  }
   // Fiches de savoir pertinentes (niveau de confiance explicite).
   if (question) {
     const cards = cardsContextText(matchCards(normalize(question, "en")));

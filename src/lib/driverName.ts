@@ -1,0 +1,23 @@
+/**
+ * Nom du pilote (décision du mainteneur, 2026-12-04) :
+ * - à l'écrit (Coach IA) : le prénom s'il est saisi, sinon le nom de joueur ;
+ * - à l'oral (ingénieur radio) : la prononciation si elle est saisie, sinon le
+ *   prénom, sinon le nom de joueur.
+ * Réglages : `radioDriverName` (prénom), `radioDriverPhonetic` (prononciation,
+ * pour une voix qui écorche le prénom), `playerName` (nom en jeu).
+ */
+
+/** Nom écrit dans les textes du Coach IA. */
+export function writtenDriverName(name: string, playerName: string): string {
+  return name.trim() || playerName.trim();
+}
+
+/** Nom tel que la voix doit le dire. */
+export function spokenDriverName(name: string, phonetic: string, playerName: string): string {
+  return phonetic.trim() || name.trim() || playerName.trim();
+}
+
+/** Prénom proposé à partir du nom de joueur (« Cris Tof » → « Cris »). */
+export function firstNameFrom(playerName: string): string {
+  return playerName.trim().split(/\s+/)[0]?.slice(0, 40) ?? "";
+}

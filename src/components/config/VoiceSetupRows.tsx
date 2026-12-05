@@ -4,8 +4,9 @@
  * mot déclencheur, prénom dit à la radio, ligne à interrupteur.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { announceAnswer, announceExample } from "@/lib/voice";
 import { cn } from "@/lib/utils";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
+import { firstNameFrom, spokenDriverName, writtenDriverName } from "@/lib/driverName";
 
 /** Capture d'un raccourci clavier → chaîne d'accélérateur Tauri (ex. "Alt+S"). */
 export function ShortcutCapture({
@@ -315,35 +317,175 @@ export function WakeWordRow() {
 }
 
 /**
- * Prénom dit à la radio (avec parcimonie : départ, dernier tour, prise de tête,
- * record). Vide = jamais. Enregistré à la sortie du champ.
+ * Prénom du pilote (écrit) : l'ingénieur radio le dit avec parcimonie, le Coach IA
+ * l'emploie dans ses analyses. Vide = le nom de joueur. Enregistré à la sortie du champ.
+ * - `prefill` (accueil) : propose une fois le premier mot du nom de joueur.
+ * - `withPhonetic` (Config › Le jeu et moi) : voix activée → le champ est coupé en
+ *   deux, prénom + prononciation (facultative, pour une voix qui l'écorche).
+ * Voix activée : bouton d'écoute du prénom tel que l'ingénieur le dit.
+ */
+export function FirstNameField({
+  prefill = false,
+  withPhonetic = false,
+}: {
+  prefill?: boolean;
+  withPhonetic?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const saved = useAppStore((s) => s.radioDriverName);
+  const savedPhonetic = useAppStore((s) => s.radioDriverPhonetic);
+  const voiceOn = useAppStore((s) => s.voiceAnnouncements);
+  const playerName = useAppStore((s) => s.playerName);
+  const suggestion = firstNameFrom(playerName);
+  const { choice: voiceChoice } = useVoiceChoice();
+  const [draft, setDraft] = useState(saved);
+  useEffect(() => setDraft(saved), [saved]);
+  const [phonetic, setPhonetic] = useState(savedPhonetic);
+  useEffect(() => setPhonetic(savedPhonetic), [savedPhonetic]);
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!prefill || prefilled.current || !suggestion) return;
+    prefilled.current = true;
+    if (!useAppStore.getState().radioDriverName) void useAppStore.getState().setRadioDriverName(suggestion);
+  }, [prefill, suggestion]);
+  const commit = () => {
+    if (draft.trim() !== saved) void useAppStore.getState().setRadioDriverName(draft);
+  };
+  const commitPhonetic = () => {
+    if (phonetic.trim() !== savedPhonetic) void useAppStore.getState().setRadioDriverPhonetic(phonetic);
+  };
+  const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") fn();
+  };
+  const split = withPhonetic && voiceOn;
+  // Écoute : le prénom tel que l'ingénieur le dit (prononciation saisie, sinon le prénom).
+  const listen = voiceOn && (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-8 shrink-0 gap-1.5"
+      disabled={!spokenDriverName(draft, phonetic, playerName)}
+      onClick={() => {
+        commit();
+        commitPhonetic();
+        announceAnswer(
+          t("config.radioDriverNameTestPhrase", { name: spokenDriverName(draft, phonetic, playerName) }),
+          i18n.language,
+        );
+      }}
+    >
+      <Play className="h-3.5 w-3.5" />
+      {t("config.voiceTest")}
+    </Button>
+  );
+  return (
+    <div className="space-y-1.5">
+      <div className={cn("grid gap-x-3 gap-y-2", split && "sm:grid-cols-2")}>
+        <div className="space-y-1">
+          <label className="text-sm font-medium flex flex-wrap items-center gap-x-1.5" htmlFor="cfg-first-name">
+            {t("config.firstName")}
+            <span className="text-xs font-normal text-muted-foreground">{t("config.firstNameFor")}</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                id="cfg-first-name"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commit}
+                onKeyDown={onEnter(commit)}
+                placeholder={suggestion || t("config.radioDriverNamePlaceholder")}
+                maxLength={40}
+                className="pl-9 h-8 text-sm"
+              />
+            </div>
+            {!split && listen}
+          </div>
+        </div>
+        {split && (
+          <div className="space-y-1">
+            <label className="text-sm font-medium flex flex-wrap items-center gap-x-1.5" htmlFor="cfg-first-name-phonetic">
+              <HelpTip content={t("config.radioDriverPhoneticDesc", { name: writtenDriverName(draft, playerName) || "…" })}>
+                {t("config.firstNamePhonetic")}
+              </HelpTip>
+              {/* La voix naturelle (phrases enregistrées) ne sait pas dire un prénom : c'est
+                  Henri (voix de l'ordinateur) ou Allan (voix en ligne) qui le dit. */}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t("config.radioDriverNameVoice", { name: voiceChoice === "online" ? VOICE_NAMES.online : VOICE_NAMES.pc })}
+              </span>
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Mic className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  id="cfg-first-name-phonetic"
+                  value={phonetic}
+                  onChange={(e) => setPhonetic(e.target.value)}
+                  onBlur={commitPhonetic}
+                  onKeyDown={onEnter(commitPhonetic)}
+                  placeholder={writtenDriverName(draft, playerName) || t("config.radioDriverNamePlaceholder")}
+                  maxLength={40}
+                  className="pl-9 h-8 text-sm"
+                />
+              </div>
+              {listen}
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="cfg-desc text-xs text-muted-foreground/80">{t("config.firstNameDesc")}</p>
+      {/* Champ vide : le premier mot du nom de joueur, proposé en un clic (jamais imposé). */}
+      {!saved && !draft.trim() && suggestion && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7"
+          onClick={() => void useAppStore.getState().setRadioDriverName(suggestion)}
+        >
+          {t("config.firstNameUse", { name: suggestion })}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Prononciation du prénom pour la voix : à remplir seulement si elle l'écorche
+ * (vide = le prénom, ou à défaut le nom de joueur, est lu tel quel). Le prénom se saisit dans
+ * « Le jeu et moi » (`FirstNameField`). Enregistré à la sortie du champ.
  */
 export function DriverNameRow() {
   const { t, i18n } = useTranslation();
-  const saved = useAppStore((s) => s.radioDriverName);
+  const firstName = useAppStore((s) => s.radioDriverName);
+  const playerName = useAppStore((s) => s.playerName);
+  const name = writtenDriverName(firstName, playerName);
+  const saved = useAppStore((s) => s.radioDriverPhonetic);
   const { choice: voiceChoice } = useVoiceChoice();
   const [draft, setDraft] = useState(saved);
   useEffect(() => setDraft(saved), [saved]);
   const commit = () => {
-    if (draft.trim() !== saved) void useAppStore.getState().setRadioDriverName(draft);
+    if (draft.trim() !== saved) void useAppStore.getState().setRadioDriverPhonetic(draft);
   };
   return (
-    <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
-      <div className="flex items-start gap-2 min-w-0">
+    <div className="cfg-row flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
+      <div className="flex items-start gap-2 min-w-0 flex-1 basis-56">
         <Tip content={t("config.radioDriverNameTip")} side="right">
           <span className="text-primary cursor-help mt-0.5 shrink-0">
             <User className="h-4 w-4" />
           </span>
         </Tip>
         <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.radioDriverNameTip")}>{t("config.radioDriverName")}</HelpTip>
+          <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.radioDriverNameTip")}>{t("config.radioDriverPhonetic")}</HelpTip>
             {/* La voix naturelle (phrases enregistrées) ne sait pas dire un prénom : c'est
                 Henri (voix de l'ordinateur) ou Allan (voix en ligne) qui le dit. */}
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
               {t("config.radioDriverNameVoice", { name: voiceChoice === "online" ? VOICE_NAMES.online : VOICE_NAMES.pc })}
             </span>
           </div>
-          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">{t("config.radioDriverNameDesc")}</div>
+          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+            {t("config.radioDriverPhoneticDesc", { name: name || "…" })}
+          </div>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
@@ -354,7 +496,8 @@ export function DriverNameRow() {
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
           }}
-          placeholder={t("config.radioDriverNamePlaceholder")}
+          placeholder={name || t("config.radioDriverNamePlaceholder")}
+          aria-label={t("config.radioDriverPhonetic")}
           maxLength={40}
           className="h-8 w-36 text-sm"
         />
@@ -364,10 +507,13 @@ export function DriverNameRow() {
           variant="outline"
           size="sm"
           className="h-8"
-          disabled={!draft.trim()}
+          disabled={!spokenDriverName(firstName, draft, playerName)}
           onClick={() => {
             commit();
-            announceAnswer(t("config.radioDriverNameTestPhrase", { name: draft.trim() }), i18n.language);
+            announceAnswer(
+              t("config.radioDriverNameTestPhrase", { name: spokenDriverName(firstName, draft, playerName) }),
+              i18n.language,
+            );
           }}
         >
           {t("config.voiceTest")}
@@ -398,6 +544,7 @@ export function ToggleRow({
   example?: string;
 }) {
   const { t: tr, i18n: i18nRow } = useTranslation();
+  const labelId = useId();
   return (
     <div
       data-disabled={disabled || undefined}
@@ -413,7 +560,7 @@ export function ToggleRow({
           </span>
         </Tip>
         <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-medium leading-tight">
+          <div id={labelId} className="text-sm font-medium leading-tight">
             <HelpTip content={tip ?? desc}>{label}</HelpTip>
           </div>
           {desc && (
@@ -434,7 +581,7 @@ export function ToggleRow({
             <Play className="h-3.5 w-3.5" />
           </Button>
         )}
-        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} className="shrink-0" />
+        <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={labelId} className="shrink-0" />
       </div>
     </div>
   );

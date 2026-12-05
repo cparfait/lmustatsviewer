@@ -7,6 +7,8 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import i18n from "i18next";
+import { toastError } from "@/stores/dialogs";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { enrichLive } from "@/lib/lmuRest";
 
@@ -1618,10 +1620,29 @@ export const system = {
 
 // ─── Configuration + détection du jeu ───────────────────────────────────────
 
+/**
+ * Écriture d'un réglage refusée (base verrouillée, disque plein…) : on le DIT. Les
+ * setters du store écrivent avant de changer l'état, donc l'interrupteur revient seul
+ * à sa position ; sans ce message, le clic semblait simplement ne rien faire. L'erreur
+ * est relancée (les appelants gardent leur comportement). Un message par 10 s au plus :
+ * une base en panne ferait sinon défiler les notifications.
+ */
+let lastConfigWriteToast = 0;
+function configWriteFailed(key: string, e: unknown): void {
+  console.error(`[config.set] ${key}`, e);
+  const now = Date.now();
+  if (!isTauri() || now - lastConfigWriteToast < 10_000) return;
+  lastConfigWriteToast = now;
+  toastError(i18n.t("errorBoundary.saveFailed"));
+}
+
 export const config = {
   get: (key: string) => invoke<string | null>("get_config", { key }),
   set: (key: string, value: string) =>
-    invoke<void>("set_config", { key, value }),
+    invoke<void>("set_config", { key, value }).catch((e: unknown) => {
+      configWriteFailed(key, e);
+      throw e;
+    }),
   getAll: () => invoke<Record<string, string>>("get_all_config"),
   detectLmu: () => invoke<DetectResult>("detect_lmu"),
   /** Fichier de base abîmée mis de côté à ce démarrage, s'il y en a un. */
@@ -1827,6 +1848,9 @@ export const setups = {
     invoke<void>("export_setup", { id, destPath }),
   compare: (idA: number, idB: number) =>
     invoke<SetupDiffSection[]>("compare_setups", { idA, idB }),
+  /** Compare un setup local (A) à un contenu `.svm` (B, setup partagé en ligne), sans rien écrire. */
+  compareWithContent: (idA: number, contentB: string) =>
+    invoke<SetupDiffSection[]>("compare_setup_with_content", { idA, contentB }),
   /** Setups roulés pendant une session (setup chargé reconnu en piste). */
   usageForSession: (sessionId: number) =>
     invoke<SessionSetupUse[]>("get_session_setup_usage", { sessionId }),

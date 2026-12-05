@@ -13,6 +13,7 @@ export interface ConfigSearchEntry {
 
 export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.playerNameField", cat: "me" },
+  { k: "config.firstName", cat: "me" },
   { k: "config.lmuPath", cat: "me" },
   { k: "config.resultsPath", tip: "config.resultsPathDesc", cat: "me" },
   { k: "config.telemetryPath", tip: "config.telemetryPathDesc", cat: "me" },
@@ -132,7 +133,7 @@ export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.micDevice", tip: "config.micDeviceTip", cat: "radio" },
   { k: "config.micDeviceRefresh", cat: "radio" },
   { k: "config.micLevel", cat: "radio" },
-  { k: "config.radioDriverName", tip: "config.radioDriverNameTip", cat: "radio" },
+  { k: "config.radioDriverPhonetic", tip: "config.radioDriverNameTip", cat: "radio" },
   { k: "config.cloudVoice", tip: "config.cloudVoiceTip", cat: "radio" },
   { k: "config.cloudVoiceProvider", tip: "config.cloudVoiceProviderTip", cat: "radio" },
   { k: "config.cloudVoiceKey", tip: "config.cloudVoiceKeyTip", cat: "radio" },

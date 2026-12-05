@@ -17,7 +17,7 @@ import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, stopsNeeded } from "./pitWindow";
 import { nextSlowerAhead, onTrack, slowerPackAhead } from "./traffic";
-import { fromGameNodes, interp, nextRain, pickForecast, wetSession, type WetNode } from "./forecast";
+import { fromGameNodes, nextRain, pickForecast, wetSession, type WetNode } from "./forecast";
 import { brakePads, gameForecast, guardPerLap, officialEnergyPerLap } from "@/lib/lmuRest";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import type { WatchCond } from "./watches";
@@ -171,20 +171,6 @@ export function activeForecast(d: LiveData, frac: number): { nodes: WetNode[]; s
   const key = wetSession(sc.session);
   const wet = key ? (engineer.forecast?.data[key] ?? null) : null;
   return pickForecast(game ? fromGameNodes(game) : null, wet, engineer.forecastValid, frac, d.weather?.air_temp ?? NaN);
-}
-
-/** Température d'air annoncée par la prévision à l'instant présent (validation). */
-export function forecastTempNow(d: LiveData): number | null {
-  const sc = d.session;
-  if (!sc || sc.end_et <= 0) return null;
-  const frac = Math.min(1, Math.max(0, sc.session_time / sc.end_et));
-  const game = gameForecast(d.rest, sc.session);
-  if (game) return interp(fromGameNodes(game), frac).Temperature;
-  const f = engineer.forecast;
-  const key = wetSession(sc.session);
-  const nodes = f && key ? f.data[key] : undefined;
-  if (!nodes) return null;
-  return interp(nodes, frac).Temperature;
 }
 
 /** « dans environ N minutes » / « dans moins d'une minute ». */

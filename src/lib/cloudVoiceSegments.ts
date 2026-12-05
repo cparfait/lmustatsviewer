@@ -216,6 +216,14 @@ export function valueSegments(raw: string, lang: string, form: NumForm = "plain"
     if (!min || !sec || !ms) return null;
     return [...seg(min, 0), ...seg(sec, PAUSE_PHRASE_MS), ...(ms.length ? seg(ms, PAUSE_PHRASE_MS) : [])];
   }
+  // Secondes d'un chrono dit en français (`lapVoiceText`) : « 23, 4 », « 8, 127 ».
+  const blocks = /^(\d{1,2}), (\d{1,3})$/.exec(v);
+  if (blocks) {
+    const sec = numberSegments(Number(blocks[1]), lang);
+    const ms = fractionSegments(blocks[2], lang, false);
+    if (!sec || !ms) return null;
+    return [...seg(sec, 0), ...seg(ms, PAUSE_PHRASE_MS)];
+  }
   const m = NUMBER_RE.exec(v);
   if (!m) return null;
   const [, sign, intStr, frac, secs] = m;

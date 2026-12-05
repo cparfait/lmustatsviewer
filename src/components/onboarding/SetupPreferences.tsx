@@ -44,7 +44,7 @@ import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { RadioSoundRows } from "@/components/config/RadioExtrasSettings";
 import { DriveCueSettings } from "@/components/AnalysisExtrasSettings";
 import {
-  DriverNameRow,
+  FirstNameField,
   MicDeviceRow,
   ShortcutCapture,
   ToggleRow,
@@ -352,7 +352,9 @@ function VoicePage() {
             checked={voiceRadio}
             onChange={(v) => void useAppStore.getState().setVoiceRadio(v)}
           />
-          <DriverNameRow />
+          <div className="rounded-md border border-border p-3">
+            <FirstNameField prefill />
+          </div>
           {/* Voix IA en ligne : facultative, réglée plus tard ; l'aide explique qui parle quand. */}
           {isTauri() && (
             <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border p-3">

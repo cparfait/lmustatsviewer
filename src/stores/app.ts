@@ -239,6 +239,8 @@ interface AppState {
   voiceLapPrecision: "tenth" | "ms";
   /** Prénom du pilote dit à la radio, avec parcimonie ("" = jamais). */
   radioDriverName: string;
+  /** Prononciation du prénom pour la voix ("" = lu tel quel). Voir `lib/driverName.ts`. */
+  radioDriverPhonetic: string;
   /** Coach par virage rigoureux : verdict mesuré, « oublie mon conseil », virage clos. */
   coachRigor: boolean;
   /** Le coach dit pourquoi il se tait après deux tours sans conseil (veille : off par défaut). */
@@ -453,6 +455,7 @@ interface AppState {
   setRadioReplay: (v: boolean) => Promise<void>;
   setVoiceLapPrecision: (v: "tenth" | "ms") => Promise<void>;
   setRadioDriverName: (v: string) => Promise<void>;
+  setRadioDriverPhonetic: (v: string) => Promise<void>;
   setCoachRigor: (v: boolean) => Promise<void>;
   setCoachSilenceNote: (v: boolean) => Promise<void>;
   setCoachConditionsNote: (v: boolean) => Promise<void>;
@@ -575,6 +578,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   radioReplay: true,
   voiceLapPrecision: "tenth",
   radioDriverName: "",
+  radioDriverPhonetic: "",
   coachRigor: true,
   coachSilenceNote: false,
   coachConditionsNote: false,
@@ -851,6 +855,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       radioReplay: cfg.voice_replay !== "false",
       voiceLapPrecision: cfg.voice_lap_precision === "ms" ? "ms" : "tenth",
       radioDriverName: cfg.voice_driver_name ?? "",
+      radioDriverPhonetic: cfg.voice_driver_phonetic ?? "",
       coachRigor: cfg.coach_rigor !== "false",
       coachSilenceNote: cfg.coach_silence_note === "true",
       coachConditionsNote: cfg.coach_conditions_note === "true",
@@ -1413,6 +1418,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     const name = v.trim().slice(0, 40);
     await config.set("voice_driver_name", name);
     set({ radioDriverName: name });
+  },
+
+  setRadioDriverPhonetic: async (v) => {
+    const phonetic = v.trim().slice(0, 40);
+    await config.set("voice_driver_phonetic", phonetic);
+    set({ radioDriverPhonetic: phonetic });
   },
 
   setCoachRigor: async (v) => {

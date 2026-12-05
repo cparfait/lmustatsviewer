@@ -22,6 +22,7 @@ import { trackLimitLap } from "@/lib/eventLocator";
 import { incidentObjectKey, isContactOf, isPenaltyOf, parseIncident, parsePenalty, penaltyReasonKey, penaltyTypeKey } from "@/lib/streamEvents";
 import { consistencyPct } from "@/lib/regularity";
 import { listenerBag } from "@/lib/listenerBag";
+import { driverNamesOf, markDriverNames } from "@/lib/ai/driverNames";
 
 const lap = (n: number, t: number | null, o: { valid?: boolean; used?: number; fuel?: number } = {}) => ({
   driver_name: "Cris Tof",
@@ -309,11 +310,45 @@ export function run(): void {
     rows: [row(1, 143.5, "#0001", "BMW M4 LMGT3"), row(2, 144.9, "#0002"), row(3, 146.0, "#0003"), row(4, 146.707, "#me00")],
     ownTag: "#me00",
   });
-  ok(txt.includes("rank 4/30 (top 14%)"), "rang et percentile");
+  ok(txt.includes("leaderboard rank 4/30 (top 14%)"), "rang et percentile");
   ok(txt.includes("community best 2:23.507 (gap +3.200s)"), "meilleur temps de la communauté écrit (lien possible)");
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");
+  ok(txt.includes("- 1. anonymous, BMW M4 LMGT3, 2:23.500 (S1 38.100 / S2 64.200 / S3 41.200), you +3.207s (S1 +1.290s / S2 +2.037s / S3 -0.120s)"), "tête du classement : secteurs et écarts du pilote");
+  const named = summarizeCommunityReference({
+    best: 146.707,
+    mine: [39.39, 66.237, 41.08],
+    car: "BMW M4 LMGT3",
+    pos: { version: "1.42", drivers: 30, rank: 2, top_pct: 7, gap_best: 3.2, gap_median: -1.5 },
+    rows: [{ ...row(1, 143.5, "#0001"), driver: { name: "Ada Lovelace", tag: "#0001", homonym: false } }, row(2, 146.707, "#me00")],
+    ownTag: "#me00",
+  });
+  ok(named.includes("Leaderboard top (this combo only"), "tête du classement présente");
+  const far = summarizeCommunityReference({
+    best: 151.382,
+    mine: [39.39, 66.237, 45.755],
+    car: "Mercedes-AMG LMGT3",
+    pos: { version: "1.42", drivers: 109, rank: 102, top_pct: 94, gap_best: 7.601, gap_median: 3.1 },
+    rows: [row(1, 143.781, "#0001"), row(2, 144.086, "#0002")],
+    ownTag: "#me00",
+  });
+  ok(
+    far.includes("- 102. you, Mercedes-AMG LMGT3, 2:31.382 — your place on this leaderboard is 102 of 109"),
+    "hors de la tête : sa propre place est écrite, distincte de la position d'arrivée",
+  );
+  ok(named.includes("- 1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 (S1"), "premier nommé");
+  // Noms du contexte → mis en valeur dans la réponse (ni « you » ni « anonymous »).
+  const ctxNames = driverNamesOf(named + "\nClass best lap: 2:20.000 by Max O'Neil (Jr.)");
+  ok(ctxNames.includes("Ada Lovelace") && ctxNames.includes("Max O'Neil (Jr.)"), "noms relevés : classement et meilleur tour de la classe");
+  ok(!ctxNames.some((n) => /^(you|anonymous)$/i.test(n)), "ni « you » ni « anonymous » parmi les noms");
+  ok(markDriverNames("Le meilleur est ada lovelace.", ctxNames) === "Le meilleur est ⟦ada lovelace⟧.", "nom marqué, casse ignorée");
+  ok(markDriverNames("Vu Max O'Neil (Jr.) devant.", ctxNames).includes("⟦Max O'Neil (Jr.)⟧"), "nom à caractères spéciaux marqué");
+  ok(markDriverNames("Adalovelace, Lovelace", ["Lovelace"]) === "Adalovelace, ⟦Lovelace⟧", "mot entier seulement");
+  ok(markDriverNames("rien", []) === "rien", "sans nom : texte inchangé");
+  const ownLine = named.split("\n").find((l) => l.startsWith("- 2. you, ")) ?? "";
+  ok(ownLine !== "" && !ownLine.includes(", you +") && !ownLine.includes(", you -"), "sa propre ligne « you », sans écart à soi-même");
+  ok(txt.split("\n").some((l) => l.startsWith("- 4. you, ")), "sa propre ligne marquée « you »");
 
   section("coach — prompt système");
   for (const lang of ["fr", "en", "es", "de", "it"]) {
@@ -326,13 +361,22 @@ export function run(): void {
       ok(p.includes(k), `${lang} : renvoie à « ${k} »`);
     // L'exemple d'action ne nomme plus de virage inventé (« virage 1 ») : seuls les noms de la liste sont permis.
     ok(!/(virage|turn|curva|Kurve) 1\b/.test(p), `${lang} : pas de virage inventé dans les exemples`);
-    // Petit modèle local : le prompt doit laisser la place aux données.
-    ok(p.length < 6500, `${lang} : prompt compact (${p.length} caractères)`);
+    // Petit modèle local : le prompt doit laisser la place aux données. Plafond relevé de
+    // 6500 à 6700 (2026-12-05) pour la règle « rubriques dès que la réponse se développe » :
+    // ~50 jetons de plus sur une fenêtre de 16 384. Puis 6900 pour la règle « toute position
+    // se dit avec son cadre (séance en ligne ou non / classement de la communauté) », puis 7050 pour la liste élargie de rubriques facultatives.
+    ok(p.length < 7050, `${lang} : prompt compact (${p.length} caractères)`);
   }
   eq(systemPrompt("pt"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");
+  // Question de conversation (1 500 jetons) : pas de réflexion, sinon elle mange le budget
+  // et la réponse revient vide ; l'analyse complète la garde.
+  const think = (max: number) =>
+    (ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", max, true) as { think?: boolean }).think;
+  eq(think(1500), false, "Ollama : réflexion coupée pour une question de conversation");
+  eq(think(8000), undefined, "Ollama : réflexion laissée à l'analyse complète");
   eq(OLLAMA_NUM_CTX, 16384, "Ollama : 16 384 jetons");
   // Par défaut, pas de « réflexion » en local : elle épuisait le budget et la réponse arrivait vide.
   type OBody = { think?: boolean; options: { num_predict: number; num_ctx: number } };

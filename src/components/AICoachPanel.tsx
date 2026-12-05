@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { CoachQuestionMenu } from "@/components/CoachQuestionMenu";
+import { driverNamesOf } from "@/lib/ai/driverNames";
 import { useTranslation } from "react-i18next";
 import {
   Brain,
@@ -54,11 +56,11 @@ import {
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
-import { splitAnswer, type LapLinks } from "@/lib/ai/lapLinks";
+import type { LapLinks } from "@/lib/ai/lapLinks";
 import { registerCoachDictation } from "@/lib/coachDictation";
 import { splitCharts } from "@/lib/ai/coachCharts";
 import { CoachChart } from "@/components/CoachChart";
-import { TrackMentionChip } from "@/components/TrackMentionChip";
+import { AiAnswer } from "@/components/AiAnswer";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
 import { driverStyleContext } from "@/lib/ai/context/lab-context";
@@ -82,11 +84,14 @@ import {
 } from "@/lib/ai/prompts/postrace";
 import { announceAnswer, cancelSpeech, speak } from "@/lib/voice";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
+import { writtenDriverName } from "@/lib/driverName";
 
 /** Nombre de tours d'historique envoyés (en plus du 1er message qui porte le contexte). */
 const HISTORY_TAIL = 8;
-/** Budget de tokens pour une question libre de suivi. */
-const ASK_MAX_TOKENS = 600;
+/** Budget de tokens pour une question libre de suivi. Plafond, pas cible : la consigne
+ *  demande une réponse courte, mais « propose-moi un plan » appelle une réponse en
+ *  rubriques que 600 jetons coupaient en route (retour du mainteneur, 2026-12-05). */
+const ASK_MAX_TOKENS = 1500;
 
 type Turn = { role: "user" | "assistant"; content: string; display?: string };
 
@@ -120,393 +125,6 @@ function splitObjectives(text: string): { body: string; objectives: CoachObjecti
   }
 }
 
-/**
- * Repères mis en valeur dans les réponses, pour la lecture en diagonale :
- * écart signé en secondes (« +0.357s » perdu en rouge, « -0.08 s » gagné en vert),
- * secteur (« S2 »), virage (« C3 [La Source (T1)] », « T4 ») et vitesse (« 212 km/h »).
- */
-const TOKEN_RE =
-  /([+\-−]\d+(?:[.,]\d+)?\s?s(?![\wÀ-ÿ]))|(\bS[1-3]\b)|(\b[CT]\d{1,2}(?:\s\[[^\]\n]{1,48}\])?(?![\wÀ-ÿ]))|(\b\d{2,3}(?:[.,]\d)?\s?km\/h)|(?<![\wÀ-ÿ-])(Hypercar|Hyper|LMP2 WEC|LMP2 ELMS|LMP2|LMP3|GT3|GTE)(?![\wÀ-ÿ-]|\s(?:R|Evo)\b)/g;
-
-const CHIP = "whitespace-nowrap rounded px-1 py-px text-[0.92em] font-semibold tabular-nums";
-
-/** Colore écarts, secteurs, virages et vitesses d'un fragment de texte. */
-function renderDeltas(text: string, keyBase: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let last = 0;
-  let n = 0;
-  for (const m of text.matchAll(TOKEN_RE)) {
-    const at = m.index ?? 0;
-    const before = text.slice(0, at);
-    // Signe collé à un mot ou à un chiffre (« S1-0.5s », plage « 2-3s ») : pas un écart.
-    if (m[1] && /[\wÀ-ÿ.,]$/.test(before)) continue;
-    if (at > last) out.push(<Fragment key={`${keyBase}-${n++}`}>{text.slice(last, at)}</Fragment>);
-    const tok = m[0];
-    if (m[5]) {
-      // Classe de voiture : même pastille colorée que dans le reste de l'app.
-      out.push(<ClassBadge key={`${keyBase}-${n++}`} carClass={tok} />);
-      last = at + tok.length;
-      continue;
-    }
-    let cls: string;
-    if (m[1]) {
-      cls = cn(
-        "whitespace-nowrap font-semibold tabular-nums",
-        !/[1-9]/.test(tok)
-          ? "text-muted-foreground"
-          : tok.startsWith("+")
-            ? "text-red-600 dark:text-red-400"
-            : "text-emerald-600 dark:text-emerald-400",
-      );
-    } else if (m[2]) {
-      cls = cn(CHIP, "bg-sky-500/15 text-sky-700 dark:text-sky-300");
-    } else if (m[3]) {
-      cls = cn(CHIP, "bg-amber-500/15 text-amber-800 dark:text-amber-300");
-    } else {
-      cls = "whitespace-nowrap font-semibold tabular-nums text-foreground";
-    }
-    out.push(
-      <span key={`${keyBase}-${n++}`} className={cls}>
-        {tok}
-      </span>,
-    );
-    last = at + tok.length;
-  }
-  if (last < text.length) out.push(<Fragment key={`${keyBase}-${n++}`}>{text.slice(last)}</Fragment>);
-  return out;
-}
-
-/** Temps cliquables + écarts colorés sur un fragment de texte. */
-function renderRich(text: string, links: LapLinks | undefined, keyBase: string): ReactNode[] {
-  return splitAnswer(text, links).flatMap<ReactNode>((part, i) =>
-    typeof part === "string"
-      ? renderDeltas(part, `${keyBase}-${i}`)
-      : "mention" in part
-        ? [<TrackMentionChip key={`${keyBase}-${i}`} mention={part.mention} word={part.word} />]
-        : [
-          <Link
-            key={`${keyBase}-${i}`}
-            to={part.link.href ?? `/sessions/${part.link.sessionId}`}
-            title={part.link.hint}
-            className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
-          >
-            {part.time}
-          </Link>,
-        ],
-  );
-}
-
-/** Rendu inline minimal : **gras** + temps cliquables + écarts colorés. */
-function renderInline(text: string, links?: LapLinks): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((p, i) => {
-    const m = /^\*\*([^*]+)\*\*$/.exec(p);
-    return m ? (
-      <strong key={i} className="font-semibold text-foreground">
-        {renderRich(m[1], links, `b${i}`)}
-      </strong>
-    ) : (
-      <Fragment key={i}>{renderRich(p, links, `t${i}`)}</Fragment>
-    );
-  });
-}
-
-/** Teinte d'une rubrique de l'analyse (déduite de son titre, 5 langues). */
-type Tone = "good" | "warn" | "sector" | "strategy" | "action" | "neutral";
-
-const TONES: Record<Tone, { card: string; accent: string; badge: string; dot: string; icon: typeof Brain | null }> = {
-  good: {
-    card: "border-emerald-500/30 bg-emerald-500/5",
-    accent: "text-emerald-700 dark:text-emerald-400",
-    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    icon: TrendingUp,
-  },
-  warn: {
-    card: "border-amber-500/35 bg-amber-500/5",
-    accent: "text-amber-700 dark:text-amber-400",
-    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-    dot: "bg-amber-500",
-    icon: AlertTriangle,
-  },
-  sector: {
-    card: "border-sky-500/30 bg-sky-500/5",
-    accent: "text-sky-700 dark:text-sky-400",
-    badge: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
-    dot: "bg-sky-500",
-    icon: Timer,
-  },
-  strategy: {
-    card: "border-violet-500/30 bg-violet-500/5",
-    accent: "text-violet-700 dark:text-violet-400",
-    badge: "bg-violet-500/15 text-violet-700 dark:text-violet-400",
-    dot: "bg-violet-500",
-    icon: Fuel,
-  },
-  action: {
-    card: "border-primary/35 bg-primary/5",
-    accent: "text-primary",
-    badge: "bg-primary/15 text-primary",
-    dot: "bg-primary",
-    icon: ListChecks,
-  },
-  neutral: {
-    card: "border-border bg-muted/30",
-    accent: "text-foreground",
-    badge: "bg-muted text-muted-foreground",
-    dot: "bg-muted-foreground/60",
-    icon: null,
-  },
-};
-
-/** Mots-clés de titre → teinte (FR/EN/ES/DE/IT). L'ordre compte : « points
- *  d'amélioration » doit gagner sur « points forts ». */
-const TONE_RULES: [RegExp, Tone][] = [
-  [/am[ée]lior|improv|mejor|verbesser|miglior|faibl|weak|d[ée]bil|schw[aä]ch|debol|erreur|error|fehler|errore/i, "warn"],
-  [/recomm|recomend|empfehl|raccomand|conseil|consej|consigl|priori|next step|prochaine/i, "action"],
-  [/strat/i, "strategy"],
-  [/secte|sector|sektor|settor/i, "sector"],
-  [/force|fort|strength|strong|fuerte|st[aä]rk|forza|positi/i, "good"],
-];
-
-function toneOf(title: string): Tone {
-  return TONE_RULES.find(([re]) => re.test(title))?.[1] ?? "neutral";
-}
-
-type MdBlock = { kind: "p"; text: string } | { kind: "ul"; items: string[] };
-interface MdSection {
-  /** Titre de rubrique ; absent pour le texte qui précède la première rubrique. */
-  title?: string;
-  blocks: MdBlock[];
-}
-
-/** Titre explicite : `## Titre`, ligne entièrement en gras, ou `1. **Titre**`. */
-function headingOf(line: string): string | null {
-  const h = /^#{1,6}\s+(.*)$/.exec(line);
-  if (h) return h[1].replace(/\*\*/g, "").trim();
-  const b = /^\s*((?:\d+[.)]\s*)?)\*\*([^*]+)\*\*\s*:?\s*$/.exec(line);
-  return b ? `${b[1]}${b[2]}`.trim() : null;
-}
-
-interface MdLine {
-  kind: "h" | "li" | "p";
-  text: string;
-  indent: number;
-  /** Numéro d'un élément de liste numérotée (« 1. »). */
-  num?: string;
-}
-
-function tokenize(text: string): MdLine[] {
-  const out: MdLine[] = [];
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd();
-    if (!line.trim()) continue;
-    const indent = line.length - line.trimStart().length;
-    const title = headingOf(line);
-    if (title !== null) {
-      out.push({ kind: "h", text: title, indent });
-      continue;
-    }
-    const li = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
-    out.push(li ? { kind: "li", text: li[2], indent, num: li[1] } : { kind: "p", text: line.trim(), indent });
-  }
-  return out;
-}
-
-/**
- * Titre implicite : les modèles écrivent souvent leurs rubriques sans gras ni
- * `#` (« 1. Forces » suivi de puces). Une ligne courte qui introduit une liste
- * est donc promue en titre : élément suivi de puces plus indentées, élément
- * numéroté suivi de puces simples, ou ligne seule suivie d'une liste.
- */
-function impliedHeading(cur: MdLine, next: MdLine | undefined): string | null {
-  if (!next || next.kind !== "li" || cur.kind === "h") return null;
-  const bare = cur.text.replace(/\*\*/g, "").replace(/\s*:\s*$/, "").trim();
-  if (bare.length > 70 || /[.!?]$/.test(bare)) return null;
-  const numbered = cur.num ? `${cur.num}. ${bare}` : bare;
-  if (cur.kind === "p") return numbered;
-  if (next.indent > cur.indent) return numbered;
-  return cur.num && !next.num ? numbered : null;
-}
-
-/** « Libellé : texte » sans gras → libellé mis en gras (comme le font la plupart des modèles). */
-function boldLabel(item: string): string {
-  if (item.includes("**")) return item;
-  const m = /^([^:.!?—–]{2,40}?)\s?(?::|—|–)\s+(\S.*)$/.exec(item);
-  return m ? `**${m[1]} :** ${m[2]}` : item;
-}
-
-/** Découpe la réponse en rubriques (titres) contenant paragraphes et listes. */
-function parseSections(text: string): MdSection[] {
-  const lines = tokenize(text);
-  const sections: MdSection[] = [{ blocks: [] }];
-  let list: string[] | null = null;
-  const cur = () => sections[sections.length - 1];
-  lines.forEach((ln, i) => {
-    const title = ln.kind === "h" ? ln.text : impliedHeading(ln, lines[i + 1]);
-    if (title !== null) {
-      list = null;
-      sections.push({ title, blocks: [] });
-    } else if (ln.kind === "li") {
-      if (!list) {
-        list = [];
-        cur().blocks.push({ kind: "ul", items: list });
-      }
-      list.push(boldLabel(ln.text));
-    } else {
-      list = null;
-      cur().blocks.push({ kind: "p", text: ln.text });
-    }
-  });
-  return sections.filter((s) => s.title !== undefined || s.blocks.length > 0);
-}
-
-/** Paragraphes et listes d'une rubrique ; puces à la couleur de la rubrique. */
-function SectionBody({ blocks, tone, links }: { blocks: MdBlock[]; tone: Tone; links?: LapLinks }) {
-  return (
-    <div className="space-y-2">
-      {blocks.map((b, i) =>
-        b.kind === "p" ? (
-          <p key={i}>{renderInline(b.text, links)}</p>
-        ) : (
-          <ul key={i} className="space-y-2">
-            {b.items.map((it, j) => {
-              // Libellé reconnu (« Point faible : … ») : la puce prend sa couleur.
-              const label = /^\*\*([^*]+)\*\*/.exec(it)?.[1];
-              const own = label ? toneOf(label) : "neutral";
-              return (
-                <li key={j} className="flex gap-2.5">
-                  <span
-                    className={cn("mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full", TONES[own !== "neutral" ? own : tone].dot)}
-                  />
-                  <span className="min-w-0">{renderInline(it, links)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        ),
-      )}
-    </div>
-  );
-}
-
-/** Carte d'une rubrique : pastille numérotée, titre et icône à la couleur du sujet. */
-function SectionCard({
-  title,
-  className,
-  children,
-}: {
-  title: string;
-  className?: string;
-  children: (tone: Tone) => ReactNode;
-}) {
-  const num = /^(\d+)[.)]\s*(.*)$/.exec(title);
-  const label = num ? num[2] : title;
-  const tone = toneOf(label);
-  const T = TONES[tone];
-  const Icon = T.icon;
-  return (
-    <section className={cn("rounded-lg border p-3 sm:p-4", T.card, className)}>
-      <header className="mb-3 flex items-center gap-2">
-        {num && (
-          <span
-            className={cn(
-              "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums",
-              T.badge,
-            )}
-          >
-            {num[1]}
-          </span>
-        )}
-        <h3 className={cn("text-sm font-semibold tracking-wide", T.accent)}>{label}</h3>
-        {Icon && <Icon className={cn("ml-auto h-4 w-4 shrink-0 opacity-70", T.accent)} />}
-      </header>
-      {children(tone)}
-    </section>
-  );
-}
-
-/**
- * Réponse sans rubrique mais faite de quelques points à libellé (analyse rapide :
- * point fort / point faible / priorité) → un point par carte. Seulement si au
- * moins un libellé est reconnu (`toneOf`), pour ne pas transformer en cartes
- * n'importe quelle liste d'une réponse de conversation.
- */
-function labelledPoints(
-  sections: MdSection[],
-): { lead: string[]; points: { title: string; text: string }[] } | null {
-  const entries = sections.flatMap((s) =>
-    s.blocks.flatMap((b) => (b.kind === "ul" ? b.items : [boldLabel(b.text)])),
-  );
-  const lead: string[] = [];
-  const points: { title: string; text: string }[] = [];
-  for (const e of entries) {
-    const m = /^\*\*([^*]+?)\s*:?\s*\*\*\s*(?::|—|–)?\s*(\S.*)$/.exec(e);
-    if (m) points.push({ title: m[1].trim(), text: m[2] });
-    else if (points.length === 0 && lead.length === 0) lead.push(e); // phrase d'accroche
-    else return null;
-  }
-  if (points.length < 2 || points.length > 6) return null;
-  return points.some((pt) => toneOf(pt.title) !== "neutral") ? { lead, points } : null;
-}
-
-/**
- * Rendu de la réponse du coach, sans dépendance : chaque rubrique titrée devient
- * une carte colorée selon son sujet (forces, axes de progrès, secteurs, stratégie,
- * recommandations), sur deux colonnes quand la fenêtre est assez large. L'analyse
- * rapide (trois points à libellé) a une carte par point. Toute autre réponse sans
- * titre (question de suivi) reste un texte simple.
- */
-export function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLinks; streaming?: boolean }) {
-  const sections = parseSections(text);
-  const intro = sections.filter((s) => s.title === undefined);
-  const cards = sections.filter((s) => s.title !== undefined);
-  const points = cards.length === 0 ? labelledPoints(intro) : null;
-  if (points) {
-    return (
-      <div className="@container space-y-3 text-sm leading-relaxed text-foreground/85">
-        {points.lead.map((l, i) => (
-          <p key={i}>{renderInline(l, links)}</p>
-        ))}
-        <div className={cn("grid gap-3", points.points.length === 3 ? "@3xl:grid-cols-3" : "@2xl:grid-cols-2")}>
-          {points.points.map((pt, i) => (
-            <SectionCard key={i} title={pt.title}>
-              {() => <p>{renderInline(pt.text, links)}</p>}
-            </SectionCard>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="@container space-y-3 text-sm leading-relaxed text-foreground/85">
-      {cards.length === 0 && intro.length > 0 ? (
-        // Réponse libre : une carte discrète à la couleur du coach, repères colorés dedans.
-        <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/[0.04] p-3 sm:p-4">
-          {intro.map((s, i) => (
-            <SectionBody key={`i${i}`} blocks={s.blocks} tone="action" links={links} />
-          ))}
-        </div>
-      ) : (
-        intro.map((s, i) => <SectionBody key={`i${i}`} blocks={s.blocks} tone="neutral" links={links} />)
-      )}
-      {cards.length > 0 && (
-        <div className="grid items-start gap-3 @2xl:grid-cols-2">
-          {cards.map((s, i) => {
-            // Rubrique seule sur sa ligne : pleine largeur — sauf pendant l'écriture,
-            // où la suivante arrive (évite un saut de mise en page à chaque rubrique).
-            const alone = i === cards.length - 1 && cards.length % 2 === 1 && !streaming;
-            return (
-              <SectionCard key={i} title={s.title ?? ""} className={alone ? "@2xl:col-span-2" : undefined}>
-                {(tone) => <SectionBody blocks={s.blocks} tone={tone} links={links} />}
-              </SectionCard>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Tour assistant : corps markdown + cartes d'objectifs mesurables (épinglables). */
 function AssistantTurn({
   text,
@@ -515,9 +133,12 @@ function AssistantTurn({
   pinLabel,
   header,
   links,
+  names,
   streaming,
 }: {
   text: string;
+  /** Noms de pilotes du contexte, mis en valeur dans la réponse. */
+  names?: readonly string[];
   /** Réponse en cours d'écriture (mise en page figée tant qu'elle arrive). */
   streaming?: boolean;
   links?: LapLinks;
@@ -540,7 +161,7 @@ function AssistantTurn({
   };
   return (
     <div>
-      <CoachMarkdown text={body} links={links} streaming={streaming} />
+      <AiAnswer text={body} links={links} names={names} streaming={streaming} />
       {charted.charts.map((c, i) => (
         <CoachChart key={i} chart={c} />
       ))}
@@ -648,6 +269,8 @@ export function CoachPanel({
   const aiProviderKeys = useAppStore((s) => s.aiProviderKeys);
   const aiSystemPromptByLang = useAppStore((s) => s.aiSystemPromptByLang);
   const aiSystemPrompt = aiSystemPromptByLang[i18n.language.slice(0, 2).toLowerCase()] ?? "";
+  // Nom écrit par le coach : le prénom saisi, sinon le nom de joueur.
+  const driverName = useAppStore((s) => writtenDriverName(s.radioDriverName, s.playerName));
 
   const provider = getProvider(aiProvider);
   // La clé est propre au fournisseur (intégré comme custom).
@@ -741,6 +364,10 @@ export function CoachPanel({
   const spokenRef = useRef(0); // B2 : offset déjà lu à voix haute
 
   const lastAnswer = [...thread].reverse().find((x) => x.role === "assistant")?.content ?? null;
+
+  // Pilotes nommés dans les données envoyées (1er message du fil) : mis en valeur dans les réponses.
+  const firstContent = thread[0]?.content ?? "";
+  const driverNames = useMemo(() => driverNamesOf(firstContent), [firstContent]);
 
   /** Contexte effectif : données + objectifs épinglés (le coach vérifie leur progression). */
   const resolveContext = async (question?: string) => {
@@ -906,6 +533,7 @@ export function CoachPanel({
         history: sent.map(({ role, content }) => ({ role, content })),
         maxTokens,
         systemOverride: aiSystemPrompt,
+        driverName,
         onToken: (chunk) => {
           if (cancelRef.current) return; // A2 : stop demandé → on ignore la suite
           acc += chunk;
@@ -926,7 +554,8 @@ export function CoachPanel({
         if (answer.trim()) {
           setThread([...nextThread, { role: "assistant", content: answer }]);
           if (cutReason) {
-            setError(t("coach.warnTruncated"));
+            // Le code du fournisseur suit le message (« length » = budget de sortie épuisé).
+            setError(`${t("coach.warnTruncated")} (${cutReason})`);
             // Diagnostic : début et fin du texte reçu (boucle, bloc JSON ouvert…).
             console.warn(`[coach] réponse coupée (${cutReason}), ${answer.length} car.`, answer.slice(0, 300), "…", answer.slice(-300));
           }
@@ -1114,6 +743,7 @@ export function CoachPanel({
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-2 py-1.5">
         <span className="min-w-0 flex-1 basis-40 pl-1 text-[11px] text-muted-foreground/70">{t("coach.askHint")}</span>
         <div className="ml-auto flex items-center gap-1.5">
+          <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} />
           {sttOk && (
             <Button
               size="icon"
@@ -1258,6 +888,7 @@ export function CoachPanel({
                     key={i}
                     text={turn.content}
                     links={lapLinks}
+                    names={driverNames}
                     canPin={!!combo}
                     onPin={pinObjective}
                     pinLabel={t("coach.pin")}
@@ -1515,6 +1146,7 @@ export function CoachPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
+              <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} iconOnly />
               <Input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}

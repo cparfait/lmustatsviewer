@@ -58,7 +58,7 @@ Construire la **V3** de LMU Stats Viewer :
 | **Site unique** | **Décidé (2026-10-09)** — supersède « site dédié séparé de la vitrine » (ligne « Base communautaire ») et l'hébergement de la vitrine sur le Docker domestique. **Un seul site, `lmu.cparfait.ovh`, sur le VPS** (même conteneur que l'API) : vitrine à la racine (`/`, `/changelog.html`), classements sur `/classements.html` (`/combo.html`, `/pilote.html` inchangés : liens des apps installées valables). `lmustatsviewer.cparfait.ovh` **redirige en 301** (chemin conservé). **Palette de l'app partout** (orange `#D93B00`, clair par défaut), en-tête / pied de page / langue / thème communs. La vitrine vit désormais dans le dépôt (`community/site`) ; `C:\tmp\__DEV__\lmusv-site` est obsolète. |
 | **Aides de pilotage publiques** | **Décidé (2026-10-08)** — les aides (TC, aide au freinage/direction, boîte auto) sont envoyées au serveur mais **jamais publiées pilote par pilote** (classements, comparaison `combos/compare`, fiche pilote). Elles ne servent qu'aux filtres et agrégats (ex. « Sans aide au freinage »). |
 | **Mémoire des filtres** | **Décidé (2026-09-30)** — filtres, tris, page et vue de chaque page conservés **le temps que l'app tourne** (`usePageState`, en mémoire) ; remis à zéro au redémarrage. Un lien profond (`?track=…`) impose ses filtres. **Révisé le 2026-12-02 (retour utilisateur relayé par le mainteneur : « sauver les filtres appliqués quand on relance l'app »)** : les clés déclarées `persist` (filtres de liste, tris, cases d'affichage) sont aussi gardées d'un lancement à l'autre, dans une seule entrée `localStorage` `lmu-page-filters-v1` ; même hook, même état. Une valeur relue inconnue (`allowed`, type) ou disparue des données (`useDropStaleChoice`, vérifié une fois à l'arrivée de la liste, jamais sur liste vide) revient au défaut. **Non persistés** : recherches texte, numéro de page, groupes repliés, Live, Stratégie, VR, assistant setup, année de la carrière (défaut = année en cours). La version du jeu reste réglée par Config (`default_since_version`). |
-| **Overlays in-game** | ~~🔒 Figé (2026-07-03)~~ **Rouvert de fait** : développement repris depuis (24 widgets, widgets par adresse pour VR/OBS, apparence, et le 2026-11-19 masquage aux stands / par type de séance sur retour testeur). Limite inchangée : fonctionne en borderless, pas en plein écran exclusif. *(Archi : fenêtre Tauri transparente unique `label = overlay`, always-on-top, click-through, config SQLite `overlays_config`, event `overlays-config`, pipeline `live-data`.)* |
+| **Overlays in-game** | ~~🔒 Figé (2026-07-03)~~ **Rouvert de fait** : développement repris depuis (25 widgets, widgets par adresse pour VR/OBS, apparence, et le 2026-11-19 masquage aux stands / par type de séance sur retour testeur). Limite inchangée : fonctionne en borderless, pas en plein écran exclusif. *(Archi : fenêtre Tauri transparente unique `label = overlay`, always-on-top, click-through, config SQLite `overlays_config`, event `overlays-config`, pipeline `live-data`.)* |
 | **Moteurs de voix** | **Décidé (2026-10-15)** — **Piper reste le moteur par défaut et le repli**. La **voix en ligne** (clé de l'utilisateur : OpenAI, ElevenLabs, Cartesia) est un réglage **désactivé par défaut**. **Révisé le 2026-10-16 (demande du mainteneur : « si on active voix IA il faut qu'elle dise tout »)** : information et réponses en direct ; sécurité (`critical`), spotter, coach et « Répète » **seulement depuis le cache** (phrase préparée), jamais en attente du réseau, Piper sinon (`cloudModeFor` : live / cached / off). Réglage « Alertes en voix locale » = ancien comportement (jamais pour l'urgent). Piper reprend la phrase en cas d'erreur ou au-delà de 3 s. Le relais Rust n'accepte que les hôtes de la liste blanche. « Préparer la voix » génère, sur clic et après affichage du coût estimé, les phrases fixes de l'information **et** les phrases urgentes (`CLOUD_PREP_ALERT_KEYS`) **et** les morceaux des annonces chiffrées, **quels que soient les réglages** (décision du mainteneur 2026-10-18 : « peu importe le réglage il faut tout générer ») ; « Alertes en voix locale » et « Annonces chiffrées » ne règlent plus que la lecture en course. **Annonces chiffrées (2026-10-16)** : assemblées à partir de morceaux préparés (parties fixes des gabarits `live.v*`/`sp*`/`in*` + nombres en toutes lettres par langue, `cloudVoiceSegments.ts`), lus dans le cache disque et recollés, jamais de réseau ; réglage « Annonces chiffrées » `alerts` (défaut) / `all` / `off` (ancien comportement). Noms propres et textes libres → Piper. **Kokoro-82M écarté** pour l'instant (pas d'allemand, 4 à 8 fois plus lent que Piper, 325 Mo) ; détail dans `voice-eval/README.md`. |
 | **Fournisseurs IA gratuits** | **Décidé (2026-10-21, demande du mainteneur)** — les fournisseurs à **offre gratuite permanente** de la liste publique « awesome-free-llm-apis » sont **ajoutés à la liste existante** des fournisseurs (`providers/free.ts`, même fabrique compatible OpenAI, aucun changement Rust). Retenus : OVHcloud AI Endpoints, Kilo Gateway, LLM7 (**sans clé**, clé facultative), Groq, NVIDIA NIM, Ollama Cloud, Z.ai, Hugging Face, Cohere (clé gratuite). Écartés : Cloudflare Workers AI (id de compte dans l'URL → fournisseur personnalisé), ModelScope / SiliconFlow (vérification d'identité chinoise), Aion Labs (20 k tokens/jour). Rien n'est ajouté ni activé sans clic : aucun fournisseur gratuit pré-configuré (pas d'envoi de données à un tiers sans geste du joueur). Étiquette « Gratuit » + limites + mentions entraînement / journalisation / UE / non commercial à l'ajout (`AIProvider.freeTier`). Limites affichées = ordres de grandeur, à revoir quand la liste source change. **Offres mixtes** (OpenRouter, Google, Mistral, Z.ai, Hugging Face : seuls certains modèles / un quota gratuits) → étiquette « Modèles gratuits » (bleue), pas « Gratuit » (remarque du mainteneur : « OpenRouter n'est pas gratuit forcément »). **Bascule automatique** (`lib/ai/freeFallback.ts`, réglage `ai_free_fallback`, activé par défaut, coupé = ancien comportement) : 429/402 chez un fournisseur gratuit → rejoué chez un autre fournisseur gratuit **configuré par le pilote**, **jamais sur un modèle payant** (offre mixte prise seulement avec son `fallbackModel` sûrement gratuit — OpenRouter `openrouter/free`, Z.ai `glm-4.7-flash` ; Google, Mistral, Hugging Face jamais) et sans clé quand la clé déclenche la facturation (`keyBills`, OVHcloud). Les tests de connexion n'utilisent jamais la bascule. |
 
@@ -847,6 +847,39 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 (suite 7) — Overlay « Tours du relais » (retour testeur) ; chat du jeu en overlay à étudier
+
+- Retour d'un testeur (forum LMU) : il veut la liste de ses temps par relais en overlay (LMU ne la donne pas) et un chat du jeu déplaçable. Précision obtenue : il parle bien du **chat texte du jeu**, pas d'un graphique.
+- ✅ **Nouveau widget `stintlaps`** (25ᵉ) : tours du relais en cours, le plus récent en haut, écart au meilleur du relais, moyenne, résumé des 3 derniers relais. Éléments décochables : écart, moyenne, relais précédents ; nombre de tours réglable (3 à 30, défaut 8).
+- ✅ Logique dans `lib/stintLaps.ts` (pur) : un relais finit à un arrêt compté (`num_pitstops`) **ou** à une sortie des stands (retour au garage en essais, non compté par le jeu). Les tours passés par la voie des stands sont marqués `pit`, grisés et hors moyenne. Remise à zéro au changement de séance ou au redémarrage. Arrivée en cours de séance : aucun tour inventé.
+- ✅ L'état vit au niveau du module (`StintLapsWidget.tsx`), pas dans le composant : il survit au masquage du widget. **Limite** : si le widget est masqué (stands, type de séance), les trames ne sont pas lues ; à sa réapparition seul le dernier tour bouclé est rattrapé, et un passage par les stands entièrement masqué n'est repéré que par `num_pitstops`.
+- ✅ Vignette et aperçu : relais d'exemple quand le circuit est « Sample » (`sampleLiveData` a un `total_laps` fixe).
+- ✅ i18n 5 langues (`items.stintlaps`, `rows.stintlaps`, 10 clés `elements`), changelog 1.0.11, 18 tests dans `pure.suite.ts`. `tsc -p tsconfig.app.json` OK, ESLint OK, 9 339 tests OK. Rendu vu dans le navigateur (widget monté à la main avec les données d'exemple). **Non vérifié en jeu.**
+- ⏳ **Chat du jeu en overlay** : rien n'est fait. Aujourd'hui le chat n'est lu qu'après coup (`<Stream><ChatMessage>` du fichier de résultats). L'étude concurrente du 2026-11-21 cite un point REST `chat` chez eux ; chemin exact et format inconnus, jeu fermé au moment de l'essai (`127.0.0.1:6397` ne répond pas).
+- 📋 **Prochaine étape** : essai en jeu du widget (essais avec retour au garage, course avec arrêt, stand avant / après la ligne). Jeu lancé en ligne, capturer la réponse REST du chat pour décider du widget « Chat ».
+
+### 2026-12-05 (suite 6) — Comparaison : le setup mixte se voit ; contrôle de typage corrigé
+
+- ✅ **Retour mainteneur** : « proposer de sélectionner les paramètres pour créer un nouveau setup » sur la page Comparer. La fonction existait (colonne « Garder » A/B, « Tout A / Tout B » par section, barre « Créer le setup mixte » collée en bas) mais restait invisible avant le premier choix. Ajout d'une ligne sous la barre d'action (même voiture, au moins un écart, hors setup en ligne) qui l'explique, avec un bouton « Choisir les réglages » qui fait défiler jusqu'au tableau (`#compare-diffs`). Textes `setupCompare.mixIntro/mixPick` (5 langues).
+- ⚠️ **Contrôle de typage** : `npx tsc --noEmit -p .` ne vérifie RIEN (le `tsconfig.json` racine a `files: []` et ne fait que référencer). La bonne commande est `npx tsc -p tsconfig.app.json --noEmit` (ou `tsc -b`, comme `npm run build`). Les « tsc propre » des entrées suite 2, 3 et 5 reposaient sur la mauvaise commande ; relancé avec la bonne sur tout le travail du jour : aucune erreur.
+- ✅ ESLint propre, 9 258 tests OK.
+- 📋 **Prochaine étape** : essai du mainteneur ; toujours utiliser `tsc -p tsconfig.app.json`.
+
+### 2026-12-05 (suite 5) — Setups partagés : « Comparer au mien »
+
+- ✅ **Demande mainteneur** : comparer un setup en ligne au sien sans le télécharger.
+- ✅ **Rust** : `compare_setup_with_content(id_a, content_b)` compare un setup local à un contenu `.svm` reçu, sans rien écrire (512 Ko au plus). Le calcul des écarts est sorti dans `diff_svm`, partagé avec `compare_setups` ; test `diff_tests`.
+- ✅ **Page Comparer** (`SetupCompare.tsx`), `?shared=<id>[&a=<id>]` :
+  - B = setup partagé lu par `setups/item` sans `download=1` (le compteur de téléchargements ne bouge pas), affiché en carte fixe « Setup partagé (en ligne) » ;
+  - A proposé d'office : celui demandé, sinon le plus récent de la même voiture sur le même circuit ;
+  - comparaison lancée d'elle-même ; IA (notes de B tirées de l'item) et lecture par règles comme d'habitude ;
+  - inversion A/B, colonne « Garder » et setup mixte masqués (B n'est pas un fichier local).
+- ✅ **Boutons « Comparer au mien »** : liste Communauté (`CommunitySetupsView`) et onglet Partage de la fiche (`SetupSharePanel`, avec A = la fiche ouverte). Textes `lab.share.compareMine/compareMineTip/onlineSide` (5 langues).
+- ✅ `tsc` propre, ESLint propre, 9 256 tests OK, `cargo check` et `cargo test diff_tests` OK.
+- ⏳ Pas vu dans l'app (il faut l'app Tauri et un setup partagé par un autre joueur).
+- 📋 **Prochaine étape** : essai du mainteneur ; plus tard, permettre de prendre des réglages du setup en ligne (setup mixte) sans tout télécharger.
+
+### 2026-12-05 (suite 4) — Coach IA : une seule numérotation des virages, setup lié au coach télémétrie
 ### 2026-12-05 — Page Coach : bilan complet, référence communauté, page plus large
 
 - ✅ **Bilan complet** : `CoachPanel.presets` (type `CoachPreset` : libellé, consigne, budget, `extraContext`) affiche une tuile par analyse préréglée. Sur la page Coach : `generalReportPrompt` (`ai/prompts/general.ts`, 5 langues, 3000 jetons) et `allTracksSummaryText` (bilan par voiture des 20 circuits les plus roulés, marqués dans `sent`).
@@ -957,6 +990,84 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ **Guide de freinage** (`braking-guide.ts`) : les numéros ApexPoints ne sont plus écrits ; numéro officiel retrouvé par le nom (`officialNumberForName` : exact, puis mots entiers, parenthèse, noms composés « A / B »), sinon nom seul. Ex. Imola « Tosa (T7) » au lieu de « T5 Tosa ». `trackCornerNames` réutilise le même regroupement officiel.
 - ✅ **Coach télémétrie** : `loadLinkedSetupText` (session rattachée via `telemetry.linkForFile`, option `FLAG_TELEM_LINK`, puis `setups.getForSession` + `buildSetupSummary`) ; `buildTelemetryContext` prend `setupText` et ne garde « Car setup (.svm): not linked. » qu'en son absence.
 - ✅ Suite `numbering.suite.ts` ; `tsc` propre, `npm test` 9 207/9 207 (base `cdcc425`). Changelog 1.0.11 (fixed). Non vérifié dans l'app avec une vraie séance.
+- ⚠️ Non traité : le coach live (`engineer/ask.ts`, `windows.ts`) écrit encore « T{n} » de détection dans ses diagnostics.
+- 📋 **Prochaine étape** : contrôler en jeu une analyse télémétrie à Spa ou Monza (repères officiels présents) que les virages arrivent en « C… [Nom (Tn)] » et que le setup lié apparaît ; puis aligner le coach live sur la même convention.
+
+### 2026-12-05 (suite 3) — Coach IA expert classe / circuit / jeu ; prompt de l'audit revu
+
+- ✅ **Nouveau `ai/knowledge/lmu-expert.ts`** (savoir maison qualitatif, sans chiffre de BoP ni de voiture) :
+  - fiche par classe (Hypercar, LMP2, LMGT3) ;
+  - fiche « réglage » des 13 circuits du jeu (Lusail compris, absent du guide de freinage) ;
+  - conventions du garage LMU : affichage = min + index × pas, sens du carrossage, répartition avant:arrière, index 0 = minimum réglementaire, pressions à froid ;
+  - doctrine de réglage et guide symptôme → leviers par ordre de priorité.
+- ✅ **Audit, réponse en mots** : chaque réglage liste ses deux sens en mots (« softer » / « stiffer », « bias forward »…), seulement ceux encore possibles (butée), avec la valeur qu'ils donnent quand la table des crans la connaît. L'IA renvoie `move` (un de ces mots), le moteur en déduit le sens ; `dir` reste accepté en repli.
+  - Pourquoi : la sonde montrait `+1` (plus dur) avec la raison « adoucit ». Avec les mots, plus aucune contradiction sur 4 sondes.
+- ✅ **Audit, garde-fous** :
+  - cartes au sens inconnu (TC Slip, ABS, carte moteur, hybride) marquées « effect unknown », l'IA n'y touche que sur demande ;
+  - sans ressenti, 3 changements au plus (`MAX_GENERAL_CHANGES`, appliqué par le moteur) ;
+  - id mal recopié retrouvé s'il ne désigne qu'un réglage (`findSetting`) ;
+  - pressions et refroidissement seulement si le pilote parle de pneus ou de températures ;
+  - Ollama en JSON : température 0,3.
+- ✅ **Sondes** (AMG GT3, Imola, `gemma4:12b`, 2 s par réponse) :
+  - sortie survireuse + vibreurs → plus de TC, barre arrière plus souple, détente rapide arrière plus souple ;
+  - instabilité dans Tamburello et la Piratella → plus d'aileron, avant plus haut, compression rapide arrière plus dure.
+- ✅ **Revue des autres flux** (agent en lecture seule) ; corrigé :
+  - `buildTrackKnowledgeText` ajoute le profil classe/circuit et la liste « Corners of this track » : l'analyse post-course et le coach télémétrie peuvent nommer les virages ;
+  - coach live : ligne « Car: modèle (classe) » et profil du combo dès qu'il y a une question ;
+  - comparaison IA : conventions du garage exactes et profil du combo ;
+  - guide de freinage : classe inconnue → référence Hypercar annoncée comme telle.
+- ⏳ **Relevé, pas fait** :
+  - numérotation des virages à unifier (ordre de détection / ApexPoints / officielle) ;
+  - coach télémétrie : « setup not linked » codé en dur ;
+  - composés radio selon la classe ;
+  - `radioCard` muet sur les réglages quand le setup est imposé ;
+  - fiches d'ingénierie hybride / sans ABS / migration ;
+  - guide de freinage absent pour Fuji, Bahrain, Sebring, Portimão, COTA, Interlagos, Lusail : pas de source fiable, rien d'inventé.
+- ✅ `tsc` propre, ESLint sans nouvel avertissement, 9 219 tests OK.
+- 📋 **Prochaine étape** : essai du mainteneur (audit dans l'app) ; traiter la numérotation des virages et le setup lié au coach télémétrie.
+
+### 2026-12-05 (suite 2) — Audit IA : tous les réglages modifiables au garage, bouton Appliquer par ligne
+
+- ✅ **Décision mainteneur** : l'audit relit tout ce qui se règle au garage du jeu, pas seulement les 13 leviers. `auditSettings` (`setupAudit.ts`) remplace `auditLevers` / `LEVER_SEMANTICS` : chaque paramètre à index entier (index retrouvés compris) sauf ce qui est figé (N/A, Fixed, Non-adjustable) ; ce qui n'a qu'un cran (borne = 0) ; les sections GENERAL et BASIC (stratégie, réglages de base) ; la gomme, TC/ABS « Available », la boîte auto, RearSplit et RatioSet ; FrontDiff* en propulsion ; les états (Standard/Detached/Off…) sans borne, sauf une barre « Detached », qui est son cran 0 ; les réglages souvent figés (chasse, SteerLock, RevLimit, BrakeMigration, disques/plaquettes, hybride, tender…) laissés au cran 0 sans borne connue ; l'hybride sur une voiture non Hypercar.
+- ✅ **Roues** : une paire avant (ou arrière) au même cran devient un seul réglage `FRONT.Clé` / `REAR.Clé` (les deux roues bougent) ; sinon chaque roue à part.
+- ✅ **Prompt** : id, cran, butée, sens de +1 quand il est sûr (`HINTS`), texte des crans voisins tiré de la table des crans ; jusqu'à 8 changements (`MAX_AUDIT_CHANGES`), 1 200 jetons. `parseAuditReply` valide sur les ids (casse tolérée, `lever` accepté en repli).
+- ✅ **Panneau** : bouton « Appliquer » par proposition (demande du mainteneur), et « Appliquer la sélection (n) » pour les cases cochées. Les propositions restantes survivent au rechargement ou à l'ouverture de la nouvelle version (`pending`, par id de setup). Libellés : `paramLabel` + zone des roues (`lab.audit.zoneFront/zoneRear`, `setupDetail.secFrontLeft…`).
+- ✅ Sonde réelle (Mercedes AMG GT3, Imola, Ollama `gemma4:12b`, `think:false` + `format:json`) : 36 réglages au lieu de 11, 5 propositions valides en 12,7 s.
+- ✅ `tsc` propre, ESLint sans nouvel avertissement, 9 215 tests OK (suite atelier réécrite : filtre d'ajustabilité, fusion des paires, patch sur les deux roues).
+- ⏳ Pas vu dans l'app : boutons « Appliquer » enchaînés (1ʳᵉ = nouvelle version, suivantes = même version de travail).
+- 📋 **Prochaine étape** : essai du mainteneur dans l'app ; ajuster `NEEDS_PROOF` / `STATE` si un réglage réellement modifiable manque sur une autre voiture (Hypercar, LMP2).
+
+### 2026-12-05 — Audit IA illisible avec Ollama ; plus une version par clic
+
+- ✅ **Audit IA « réponse illisible »** (Ollama, `gemma4:12b`) : reproduit en local, le modèle passait tout le budget (1 724 jetons) en `thinking` et rendait un `content` vide (`done_reason: length`). `ChatOptions { json }` (`ai/types.ts`), passé par `chat(…, noFallback, opts)` → Ollama : `think: false` + `format: "json"` (réponse valide en 0,8 s) ; `fallbackBody` Ollama retire `think` si un modèle le refuse (HTTP 400). Seul l'audit le demande. Autres fournisseurs inchangés.
+- ✅ **Plus une version par clic** (retour mainteneur) : `applyToWorkingVersion` / `isWorkingVersion` (`setupVersion.ts`). Modifiée sur place seulement si : setup de l'app (`source = app`), lignée « ← #id » dans ses notes, pas de séance liée, pas roulé depuis sa dernière modification (`get_setups_stats`, `changedSinceDriven`). Ligne ajoutée aux notes **sans** « ← » : le parent du verdict mesuré reste celui d'origine. Branché sur l'Assistant (« Essayer ») et l'Audit IA ; Profils, Mélange et Bilan au box créent toujours une version (nom imposé ou autre flux). Toast `setupAssistant.updated`, textes d'aide réécrits (5 langues).
+- ℹ️ « 11 réglages analysables » : l'audit ne travaille que sur la liste fermée de 13 réglages principaux (`LEVER_SEMANTICS`) présents et réglables sur la voiture ; carrossage, pressions, amortisseurs, pincement… n'y sont pas, par choix.
+- ⏳ Pas vu dans l'app : audit relancé avec Ollama, deux « Essayer » de suite sur une version de travail (une seule version, notes cumulées).
+- 📋 **Prochaine étape** : essai du mainteneur ; décider s'il faut élargir la liste des réglages de l'audit.
+
+### 2026-12-05 — Setups partagés : « Ouvrir dans l'app » depuis le site, nom modifiable
+
+- ✅ App : adresse `lmustats://` (`tauri-plugin-deep-link`, `plugins.deep-link.desktop.schemes` dans `tauri.conf.json`, enregistrée par l'installeur NSIS). `commands/deep_link.rs` : liens gardés en file (`PendingLinks`), événement `deep-link`, commande `deep_link_take` ; seul notre schéma, 512 caractères au plus (test Rust).
+- ✅ Instance unique (`tauri-plugin-single-instance`, fonction `deep-link`) **en release seulement** : un second lancement ramène la fenêtre et lui passe le lien. En développement, pas d'instance unique ni d'enregistrement de l'adresse (sauf variable `LMUSV_REGISTER_DEEPLINK`), pour ne pas détourner l'app installée.
+- ✅ `useDeepLinks` (monté dans `App`, une fois l'app configurée) : `lmustats://setup/<id>` → `downloadSharedSetup` (`lib/sharedSetupImport.ts`) → fiche du setup. Le nom du fichier est demandé avant l'écriture (`promptDialog`, nom passé par `safeSetupName`, redemandé s'il est pris dans le dossier du circuit). Même fenêtre pour la vue Communauté et la liste de « Partager ». Aucun réglage requis pour un lien (clic explicite du joueur). `importShared` prend un `chooseName` facultatif. Tests : `nameTaken`, `setupIdFromLink` (suite partage).
+- ✅ Site `setups.html` : bouton « Ouvrir dans l'app » (lien `lmustats://setup/<id>`, ambre) à côté du téléchargement (devenu discret). Le navigateur ne dit pas si l'app est installée : pas de détection automatique, les deux restent toujours proposés (choix du mainteneur). Téléchargement : fenêtre « Enregistrer sous » sur Chrome / Edge (`showSaveFilePicker`, nom et dossier au choix), classique ailleurs. Clés `su.openApp`, `su.openAppTip`, `su.hint` réécrite (5 langues) ; `?v=` incrémentés (site.css 77, site.js 84, setups.js 77). Vu dans le navigateur (données de production, `?tests=1`), sans cliquer.
+- ✅ Site déployé le 2026-12-05 par le mainteneur (`deploy.cmd`, version `2026-12-05_0012`) ; page Setups toujours non liée (décision : la garder en ligne sans lien).
+- ✅ Retour du mainteneur (« rien ne se passe ») : attendu avec la 1.0.10 installée (adresse inconnue de Windows, le navigateur ne dit rien). Site : message « Rien ne s'est ouvert ? » (`#noApp`, clés `su.noAppT` / `su.noAppD`, 5 langues) si la page garde le focus 2,5 s après le clic, avec renvoi vers Télécharger ; `?v=` : site.css 78, site.js 85, setups.js 78. **À redéployer.** App : le lien de lancement est aussi cherché parmi tous les arguments (l'extension ne le prend que seul ; `tauri dev` en ajoute).
+- ⏳ **Non essayé en vrai.** Sans build installé : `npm run tauri dev -- -- lmustats://setup/<id>`, app fermée ; chaque essai compte un téléchargement en production. Clic depuis le site : build installé seulement (app fermée puis ouverte).
+- ✅ Setups › Tous les setups (`GlobalView`) regroupé par circuit, au gabarit des groupes de l'accueil (`DashboardGroup`) : bandeau teinté repliable (chevron, `TrackFlag`, nom, compteur), circuits par ordre alphabétique, colonne Circuit retirée, colonnes de largeur fixe (`table-fixed`) alignées d'un circuit à l'autre ; recherche, filtre de type, total et « Tout replier » dans la barre du haut ; repli retenu (`setups.collapsed`). Clés existantes réutilisées (`dashboard.expandAll` / `collapseAll`). Vue « Par circuit » gardée (à retirer si doublon). tsc / eslint OK, **pas vu à l'écran** (page lisible dans l'app seulement).
+- 📋 **Prochaine étape** : essai sur un build installé ; regard sur la nouvelle « Tous les setups » ; décision sur le « temps de référence de l'auteur » quand un setup publié n'a pas de meilleur tour (proposition faite en séance).
+
+### 2026-12-04 — Télémétrie Studio : panneau des courbes repliable, replié par défaut
+
+- `TelemetryStudio.tsx` : état `panelOpen` (`usePageState("telemetry.studioPanel", false)`). Replié : colonne droite de 320 px, cartes pilote en haut, barre de lecture en bas, vide entre les deux transparent aux clics (`pointer-events-none`) ; la caméra se recentre via `insetRight` (ResizeObserver).
+- Bouton « Afficher les courbes » (replié) et icône de repli au bout des onglets ; clés `studio.panelShow` / `studio.panelHide` (5 langues). Changelog 1.0.11.
+- Coach IA et communauté (vérification, sans modification) : le contexte post-course contient bien la référence communautaire ; le serveur répond pour Spa GT3 (124 pilotes). `analyze()` n'attendait pas la fin du chargement de `communityText` : corrigé, `getContext` du post-course attend la promesse (`communityPending`, 8 s au plus) et reconstruit le contexte avec la référence.
+- Cartes cadrées sur le circuit entier : `TrackMap` (vue classique) et `StudioMap` (vue d'ensemble) incluent le ruban de piste (`trackSurface`) dans leurs bornes, un tour partiel ne coupant plus la carte. Studio : `chase` à `false` par défaut (vue d'ensemble centrée dans la zone libre).
+- Correction après retour : le panneau ne se masque plus, il se **réduit** (340 px, onglets, courbes et lecture conservés ; 640 px une fois agrandi). Bouton unique au bout des onglets ; Pneus et Analyse passent sur une colonne en étroit.
+- Coach IA : tant qu'aucun texte n'est arrivé, « Analyse en cours » s'affiche en grand au centre de la fenêtre (`AICoachPanel.tsx`) ; il redevient discret dès que la réponse s'écrit.
+- Liste Télémétrie (`Telemetry.tsx`) : colonne œil en tête de ligne, même pastille que la liste des séances.
+- `StudioMap` : la vue d'ensemble se zoome à la molette (ancré sous le curseur, 1× à 20×), se déplace au glisser, double-clic = plein cadre ; la molette ne pilotait que la poursuite.
+- **Prochaine étape** : valider dans l'app (non vérifié à l'écran, typage seul) : repli du panneau, cadrage des deux cartes sur un tour partiel et un tour complet, analyse du coach lancée dès l'ouverture d'une séance.
 - ✅ **Coach vocal aligné** (même jour, demande de Cris) : le bloc « Recent per-corner coaching » du « pourquoi ? » passe par `engineer/recentDiag.ts` (pur) : « C3 [La Source (T1)] » si le virage officiel est connu (`cornerNamer.labelForUid`, `RecentDiag.uid` = `corner_uid`), sinon « C3 », avec une note radio (sans crochets, la radio a dit « virage n » : l'IA reprend ces mots). `coach/windows.ts` n'écrit rien pour l'IA : rien à changer. Les phrases vocales du coach gardent leur numéro (remplacé par le nom officiel quand le réglage « noms de virages » est actif).
 - ✅ **Prompts** : rappel court de la convention dans le prompt d'analyse (règle 3) et le prompt radio (règle 10), 5 langues ; le prompt d'analyse reste sous 6 500 caractères (test `postrace.suite`).
 - ✅ **Prompt selon le modèle : essayé puis retiré** (même jour). Un bloc « Précisions » réservé aux modèles en ligne ne faisait que répéter `DETECTED_CORNERS_NOTE`, déjà jointe au contexte pour tous les modèles, local compris (≈ 170 jetons sur les 16 384 de `OLLAMA_NUM_CTX`). Décision : un seul comportement, précis partout ; le prompt système reste unique (< 6 500 car.) et les explications détaillées vivent dans le contexte, à côté des données.
@@ -973,8 +1084,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Vérifié sur une page d'aperçu temporaire (texte de la capture, thèmes clair et sombre, les trois formes de titre) ; `tsc` et ESLint propres. Non rejoué dans l'app Tauri avec une vraie réponse en streaming.
 - ✅ **Retour en jeu (même jour)** : une vraie réponse arrivait sans gras ni `#` (« 1. Forces » puis puces indentées) → tout en puces, aucune carte. Ajout des **titres implicites** (`impliedHeading`) : une ligne courte qui introduit une liste est promue en titre (élément suivi de puces plus indentées, élément numéroté suivi de puces simples, ligne seule suivie d'une liste) ; « Libellé : texte » sans gras → libellé mis en gras (`boldLabel`).
 - ✅ **Responsive** : modale `max-h-[94vh]` + hauteur mini, marges réduites sous `sm`, en-tête qui passe à la ligne, libellés des boutons masqués sous `md` (icône + infobulle). Cartes : 1 colonne sous `@2xl` (672 px de conteneur), 2 au-delà ; objectifs 1 / 2 / 3 colonnes. Contrôlé à 420, 640, 760 et 1000 px (aucun défilement horizontal).
-- ⏳ Page d'aperçu temporaire encore présente (`coach-preview.html`, `src/__coachPreview.tsx`, `export` sur `AssistantTurn`) : à retirer après validation du mainteneur.
-- 📋 **Prochaine étape** : validation du rendu dans l'app par le mainteneur, puis retrait de la page d'aperçu ; ajuster `TONE_RULES` si un modèle titre ses rubriques autrement.
+- ✅ Rendu **validé par le mainteneur** dans l'app ; page d'aperçu temporaire retirée (`coach-preview.html`, `src/__coachPreview.tsx`, `export` sur `AssistantTurn`).
+- ✅ **Analyse rapide en cartes** : réponse sans rubrique mais faite de 2 à 5 points à libellé (« Point fort : … », en gras ou non, en liste ou en lignes) → une carte par point (`labelledPoints`, 3 colonnes dès `@3xl`), seulement si au moins un libellé est reconnu par `TONE_RULES` — une liste de conversation ordinaire reste une liste. Carte factorisée dans `SectionCard`.
+- ✅ **Prénom du pilote** : le réglage « Ton prénom à la radio » (`radioDriverName`) est transmis à `converseStream` (`driverName`) et ajouté au prompt système par `driverNameNote` (`coach.ts`) : une fois au début, une fois de plus au maximum ; prénom nettoyé (une ligne, 40 car.). Champ vide = prompt inchangé. Concerne le coach écrit (post-course, télémétrie, live), pas les réponses radio.
+- ✅ `tsc -b`, ESLint, `npm test` OK ; rendu de l'analyse rapide contrôlé sur aperçu jetable (retiré). L'usage réel du prénom par un modèle n'a pas été rejoué.
+- ✅ **Décision (mainteneur) — prénom écrit / prononcé séparés** : `radioDriverName` (clé `voice_driver_name`, inchangée → aucune migration) devient *le prénom* (écrit par le Coach IA, dit par l'ingénieur) ; nouveau `radioDriverPhonetic` (clé `voice_driver_phonetic`) = prononciation facultative, pour toutes les voix (pas seulement Piper). `lib/driverName.ts` : `spokenDriverName` (prononciation sinon prénom ; sans prénom, rien n'est dit) branché sur `useRaceEngineer` et `ask.ts` ; `firstNameFrom` (1er mot du nom de joueur).
+- ✅ **Écrans** : `FirstNameField` dans Config › Le jeu et moi (sous le nom du joueur, enregistré à la sortie du champ, sans réindexation) et dans l'accueil (remplace l'ancien champ, **prérempli une fois** depuis le nom de joueur) ; `DriverNameRow` (Ingénieur radio) édite désormais la prononciation, bouton Tester conservé, sorti de `ExpertOnly`, désactivé tant qu'aucun prénom n'est saisi. Libellés 5 langues (`firstName*`, `radioDriverPhonetic*` ; `radioDriverName` et `radioDriverNameDesc` retirés), index de recherche des réglages mis à jour.
+- ✅ `tsc -b`, `npm run lint` (0 erreur), `npm test` 9136/9136. **Non vérifié à l'écran** : les trois emplacements (Le jeu et moi, Ingénieur radio, accueil) ni le rendu sonore de la prononciation.
+- ✅ **Suite (retours du mainteneur)** : libellé « Ton prénom — pour l'ingénieur radio et le Coach IA » (`firstNameFor`) ; bouton **Tester** à côté du prénom quand la voix est activée (`voiceAnnouncements`) ; bouton « Utiliser « Cris » » quand le champ est vide (`firstNameUse`) ; **fenêtre « Mise à jour installée »** : bloc « Comment t'appeler ? » (`firstNameAsk`) en tête quand aucun prénom n'est saisi (état figé à l'ouverture), aussi en aperçu depuis le journal. `tsc -b`, ESLint, `npm test` 9138/9138.
+- ✅ **Décision (mainteneur) — règle de repli** : à l'écrit = prénom, sinon nom de joueur (`writtenDriverName`) ; à l'oral = prononciation, sinon prénom, sinon nom de joueur (`spokenDriverName`). Remplace « vide = jamais » : libellés `firstNameDesc` mis à jour, `radioDriverPhoneticNoName` retiré, champ prononciation toujours actif. ⚠️ **Conséquence** : un pilote qui n'a jamais saisi de prénom entend désormais son nom de joueur à la radio (aux moments rares déjà prévus) et il n'existe plus de moyen de couper le nom. **Tranché (mainteneur) : pas d'interrupteur.**
+- ✅ **Champ coupé en deux** dans Config › Le jeu et moi quand la voix est activée (`FirstNameField withPhonetic`) : prénom + prononciation (« dit par Henri / Allan ») + Tester. Affiché aussi avec Derek : la voix naturelle ne sait pas dire un nom, c'est Henri qui le dit. La ligne de l'Ingénieur radio reste (même réglage).
+- 📋 **Prochaine étape** : contrôle visuel des emplacements dans l'app (Le jeu et moi, Ingénieur radio, accueil rejoué, fenêtre de mise à jour avec prénom vidé) et test de la prononciation avec Henri et la voix en ligne ; lancer une analyse avec un prénom saisi pour voir si le modèle l'emploie sans excès ; puis commiter le lot.
 
 ### 2026-12-04 — Audit complet de l'application (rapport `AUDIT-2026-12-04.md`)
 
@@ -997,6 +1117,247 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Décision (mainteneur) : vidéo YouTube 1.0.10 = **une seule vidéo**, textes à l'écran en anglais, 5 pistes audio (voix off Cartesia, voix de Derek) + sous-titres 5 langues + titres/descriptions traduits, pour regrouper les vues.
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
+
+### 2026-12-05 (suite 29) — Réponse du coach : filet de gauche retiré
+
+- Demande du mainteneur : pas de liseré rouge à gauche de la réponse. ✅ `AiAnswer.tsx` : la carte de la réponse directe garde sa teinte et sa bordure fine, sans le filet épais de gauche. Pas d'entrée de changelog : le filet datait de cette même version en cours.
+- 📋 **Prochaine étape** : essai par le mainteneur.
+
+### 2026-12-05 (suite 28) — Coach IA : noms de pilotes en valeur
+
+- Accord du mainteneur (« Oui, fais-le ») pour mettre en valeur les noms de pilotes dans les réponses.
+- ✅ `src/lib/ai/driverNames.ts` (nouveau) : `driverNamesOf(contexte)` relève les noms de « Leaderboard top » et de « Class best lap … by … » (ni « you » ni « anonymous », 3 caractères au moins) ; `markDriverNames` les entoure de marqueurs privés (mot entier, casse ignorée). Tests dans `postrace.suite.ts`.
+- ✅ `AiAnswer` : prop `names` ; un nom marqué s'affiche en violet et en gras. `CoachPanel` tire les noms du premier message du fil (celui qui porte les données). Les autres écrans (comparaison de réglages, audit, test de l'IA) ne passent pas de noms.
+- ✅ Découpage en phrases : une phrase qui commence par du gras ou par un nom est aussi séparée.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9376 OK. **Vu dans le navigateur** (banc d'essai temporaire, supprimé) : deux noms en violet, y compris à l'intérieur d'un passage en gras. Pas vu dans la fenêtre d'analyse réelle.
+- ⚠️ Limite : seuls les noms présents dans les données envoyées sont reconnus (cinq premiers du classement, meilleur tour de la classe) ; un adversaire de la course cité par le modèle mais absent de ces lignes reste en texte simple.
+- 📋 **Prochaine étape** : essai par le mainteneur ; étendre aux adversaires de la course si utile.
+
+### 2026-12-05 (suite 27) — Coach IA : questions par thème, repères renforcés ; étiquette OpenRouter
+
+- Demandes du mainteneur : (1) « la mise en forme (gras, couleurs) n'est pas optimisée » (capture : « 7.601s » sans couleur, bloc de deux phrases) ; (2) des questions préenregistrées pour guider le joueur, « une liste par thème » ; (3) OpenRouter affiché « Modèles gratuits » alors qu'il utilise une clé payante.
+- ✅ `AiAnswer.tsx` : `MARK_RE` reconnaît en plus l'écart sans signe (« 7.601s », en ambre : sens inconnu, donc ni rouge ni vert), la position « P10 », le rang « 102/109 » et le pourcentage (gras contrasté). `ventilate()` coupe aussi au point-virgule ; deux phrases longues (> 200 caractères) deviennent deux paragraphes ; pas de coupe si un gras ou une parenthèse est à cheval.
+- ✅ `CoachQuestionMenu.tsx` (nouveau) : bouton « Idées de questions », menu de 21 questions en 7 thèmes (classement, rythme, où je perds du temps, réglages, pneus / carburant / stratégie, course et incidents, progression), 5 langues (`coach.presets.*`). Un clic envoie la question (`ask(preset)`). Présent dans la zone de question et dans la barre de la fenêtre d'analyse (icône seule). Mêmes questions pour le post-course, la télémétrie et le live : certaines (course, stratégie) n'ont pas de données hors course, le coach le dira.
+- ✅ `AiProvidersPanel.tsx` : offre mixte (`freeTier.partial` avec `isFreeModel`) dont le modèle en service (analyse ou voix) est payant → ni étiquette ni ligne de limites sur la carte du fournisseur. Sans modèle en service chez ce fournisseur, l'étiquette reste.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9364 OK. **Vu dans le navigateur** (banc d'essai temporaire, supprimé) : réponse de la capture ventilée en tête + deux points, « 7.601s » ambre, « 102/109 », « 94% », « P10 » en gras, menu ouvert avec ses thèmes. Pas vu dans la fenêtre d'analyse réelle ni la carte OpenRouter.
+- ⏸️ Non fait : nom des pilotes en valeur (l'affichage ne sait pas reconnaître un nom ; il faudrait lui passer les noms du classement).
+- 📋 **Prochaine étape** : essai par le mainteneur ; ajuster la liste des questions selon ses retours ; décider pour les noms de pilotes.
+
+### 2026-12-05 (suite 26) — Coach IA : rubriques larges et facultatives, pas de gabarit
+
+- Décision du mainteneur : **pas de gabarit de réponse imposé** (réponse / écart / action), cela bloquerait le style de réponse ; à la place, un choix très large de rubriques spécifiques, affichées seulement quand elles sont concernées.
+- ✅ `system.ts` (5 langues), règle de conversation : la liste passe de 4 à 10 rubriques (Classement, Rythme, Où se perd le temps, Cause, Réglages, Pneus, Carburant, Stratégie, Incidents, Action), « seulement celles que la question concerne, jamais une rubrique vide ». Plafond du test de longueur porté à 7050.
+- ✅ `AiAnswer.tsx` : teintes pour les nouvelles rubriques (pneus et carburant comme la stratégie, incidents en alerte ; réglages garde la teinte par défaut).
+- ✅ `tsc -b` OK, eslint OK, `npm test` 9362 OK. **Non réessayé avec le modèle.**
+- 📋 **Prochaine étape** : le mainteneur juge sur de vraies questions si les rubriques choisies par le modèle sont pertinentes.
+
+### 2026-12-05 (suite 25) — Coach IA : cadre de chaque position, réponses ventilées
+
+- Demandes du mainteneur : (1) dire si la séance est en ligne ou non, et faire à chaque fois le distinguo « dans cette course » / « au classement de la communauté » ; (2) « ventiler et ordonner » les réponses (capture : un bloc de trois phrases d'un seul tenant).
+- ✅ `postrace-context.ts` : ligne « Mode: ONLINE (multiplayer…, serveur) » ou « Mode: OFFLINE (…) » sous « ## Session » (d'après `setting === "Multiplayer"`, omise si `setting` est vide) ; la ligne du résultat précise « positions in THIS session, not the community leaderboard ».
+- ✅ `system.ts` (5 langues) : toute position se dit avec son cadre. Plafond du test de longueur du prompt porté de 6700 à 6900.
+- ✅ `AiAnswer.tsx` : `ventilate()` — un paragraphe de trois phrases ou plus s'affiche en une phrase d'en-tête puis des points, partout où `AiAnswer` sert. Fait à l'affichage, donc indépendant du modèle. Découpage vérifié sur le texte de la capture (les « 1:51.382 » et « +0.815s » ne coupent pas).
+- ✅ `tsc -b` OK, eslint OK, `npm test` 9358 OK. **Pas vu à l'écran ni réessayé avec le modèle.**
+- 📋 **Prochaine étape** : le mainteneur repose ses questions au coach (en ligne et hors ligne) et juge la lisibilité ; si l'ordre reste confus, imposer un gabarit de réponse courte (réponse / écart / action).
+
+### 2026-12-05 (suite 24) — Coach IA : rang au classement confondu avec la position d'arrivée
+
+- Retour du mainteneur (captures) : à « qui est le meilleur sur ce combo ? », le coach (Ollama) répond « tu es P10 de la classe » alors que la page Classements indique 102 / 109. « P10 » est la position d'arrivée de la course ; le rang du classement était dans le contexte (« rank 102/109 ») mais le modèle a pris l'autre chiffre.
+- ✅ `community-context.ts` : « rank » devient « leaderboard rank » ; quand le pilote n'est pas dans les cinq premiers, une ligne « 102. you, voiture, temps » suit la tête du classement et précise que « P… » des données de session est la position d'arrivée, à ne jamais confondre. Test dans `postrace.suite.ts`.
+- ✅ `tsc -b` OK, `npm test` 9356 OK. **Non réessayé avec le modèle.**
+- ❓ Non vérifié : que `combos/position` (contexte du coach) et la page Classements appliquent les mêmes filtres, donc donnent le même rang et le même nombre de pilotes.
+- 📋 **Prochaine étape** : le mainteneur repose la question ; comparer le rang annoncé à celui de la page.
+
+### 2026-12-05 (suite 23) — Une seule mise en forme pour toutes les réponses d'IA
+
+- Demande du mainteneur : toute réponse d'IA, quelle qu'elle soit, doit être mise en forme pour une lisibilité maximale.
+- ✅ `src/components/AiAnswer.tsx` (nouveau) : le rendu du coach (486 lignes sorties de `AICoachPanel.tsx`, sans changement de comportement) devient commun — `AiAnswer` (réponse entière : cartes par rubrique, carte teintée pour le texte sans titre, tableaux, pastilles de rang et de secteur, temps, dates, écarts colorés) et `AiInline` (une phrase hors carte).
+- ✅ Branché sur : coach post-course / télémétrie / live (`AICoachPanel`), comparaison de réglages (`SetupCompareAiPanel`, son petit rendu maison est supprimé), bouton « Tester l'IA » (`ConfigV2`), résumé et raisons de l'audit de réglage (`SetupAuditPanel`), fil du banc d'essai de l'ingénieur (`EngineerRaceTest`).
+- ⏸️ Non branché : le widget d'overlay du coach (`CoachWidget`, réponse radio de deux phrases, couleurs propres à l'overlay, dossier en cours de modification par l'autre session).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9353 OK. **Vu dans le navigateur** (banc d'essai temporaire servi par le Vite de `tauri dev`, supprimé ensuite) : réponse courte teintée, date en clair, pastilles S1/S2/S3, tableau des secteurs dessiné, pastilles de rang, cartes colorées. Pas vu dans les écrans réels de l'app.
+- 📋 **Prochaine étape** : contrôle par le mainteneur dans l'app (coach, comparaison de réglages, audit, test de l'IA) ; décider pour le widget d'overlay.
+
+### 2026-12-05 (suite 22) — Coach IA : une réponse d'une ligne a aussi sa couleur
+
+- Retour du mainteneur (capture) : « quel est mon record ici et de quand il date ? » → une phrase dans une carte grise, lue comme « plus de mise en page ». Les cartes colorées ne viennent que des rubriques ; une réponse courte n'en a pas.
+- ✅ `AICoachPanel.tsx` : la carte de réponse directe est teintée à la couleur de l'app avec un filet à gauche (au lieu de grise). Repères mis en forme dans toute phrase (`MARK_RE`) : temps au tour et temps de secteur en gras à chiffres alignés, secteur nommé (« S1 », « secteur 1 », « sector 1 », « Sektor 1 », « settore 1 ») en pastille bleue « S1 », date « 2026-07-21 » écrite dans la langue de l'app (« 21 juillet 2026 »).
+- ✅ Expression contrôlée sur deux phrases réelles : pas de faux positif sur « 108.5 % », « 1.505 s », « 0.85 km », « 1.4200 ». `tsc -b` OK, eslint 0 erreur, `npm test` 9353 OK, `cargo test --lib` 276 OK (relancé ce jour). **Non vu à l'écran.**
+- ℹ️ L'autre session a repris du travail non commité (widgets d'overlay « discussion du jeu » et « tours du relais ») : non touché, non commité par moi.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur sur une réponse courte et une analyse complète.
+
+### 2026-12-05 (suite 21) — Ollama : réponse vide, budget mangé par la réflexion
+
+- Retour du mainteneur (capture) : « qui est le meilleur sur ce combo ? » avec Ollama → aucune réponse, « Réponse incomplète (length) ». Le code affiché depuis la suite 20 a permis de trancher.
+- Cause, lue dans `%LOCALAPPDATA%\Ollama\server.log` : prompt de 7 904 jetons sur une fenêtre de 16 384 (pas de débordement), puis 2 524 jetons écrits = exactement le plafond (1 500 + marge 1 024), tous en « réflexion », zéro en réponse (gemma4:12b).
+- ✅ `providers/ollama.ts` : `think: false` étendu de ≤ 300 à ≤ `OLLAMA_NO_THINK_MAX` (1 500) — questions de conversation et analyse rapide ; l'analyse complète (8 000) garde la réflexion. Test dans `postrace.suite.ts`.
+- ✅ `tsc -b` OK, `npm test` OK. **Non réessayé avec le modèle.**
+- ⚠️ La coupure OpenRouter + DeepSeek de la suite 20 peut avoir la même cause (réflexion comptée dans le plafond) : pour OpenRouter, le raisonnement n'est coupé que sur les appels courts non diffusés (`quickNoReasoning`). À regarder si la coupure revient avec le code `length`.
+- 📋 **Prochaine étape** : le mainteneur repose la question avec Ollama ; relance une analyse complète OpenRouter + DeepSeek.
+
+### 2026-12-05 (suite 20) — Coach IA : lisibilité, tableaux, réponses coupées
+
+- Retours du mainteneur (captures) : « bien mais pas encore top niveau lisibilité » ; analyse complète OpenRouter + DeepSeek avec un tableau markdown affiché brut (`| S1 | … |`) et de nouveau « Réponse incomplète ».
+- ✅ `AICoachPanel.tsx`, rendu : tableaux markdown dessinés (`MdBlock` `table`, ligne de tirets ignorée, 1re colonne à gauche, chiffres alignés) ; temps `m:ss.mmm` en gras à chiffres alignés ; élément « 1. Nom… » → pastille de rang à la couleur de la rubrique ; lignes bornées à 92 caractères ; carte de réponse directe en 15 px ; rubrique titrée non reconnue → teinte « info » (indigo) au lieu de grise ; titres « classement / leaderboard / … » → bleu.
+- ✅ Réponses coupées : budget de l'analyse complète 3000 → 4500, puis **8000** jetons sur décision du mainteneur (`prompts/postrace.ts`) ; le message d'interruption affiche le code du fournisseur entre parenthèses (`length`, `network`…).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9315 OK. **Non vu à l'écran** ; l'analyseur de tableaux n'a pas de test (fonctions internes au composant).
+- ⚠️ La coupure peut aussi venir de mes modifications en cours (rechargement à chaud en plein flux) : le code affiché tranchera au prochain essai.
+- 📋 **Prochaine étape** : le mainteneur relance une analyse complète (tableau, lisibilité, code d'interruption éventuel) ; extraire l'analyseur markdown dans un module testable si on continue à l'enrichir.
+
+### 2026-12-05 (suite 19) — Coach IA : plus de réponse « nue »
+
+- Retour du mainteneur (capture) : une réponse de conversation en deux paragraphes s'affiche en texte simple, lu comme « on a perdu la mise en page ». Rien n'était perdu : les cartes ne naissent que des rubriques titrées. Décision du mainteneur : les deux corrections.
+- ✅ Affichage (`AICoachPanel.tsx`, `CoachMarkdown`) : le texte sans titre (réponse de conversation, lignes d'introduction d'une analyse) est toujours dans une carte neutre, y compris pendant l'écriture (pas de saut quand une rubrique arrive).
+- ✅ Consigne (`prompts/system.ts`, 5 langues) : conversation en 1 à 3 phrases ; dès que la réponse se développe, rubriques à titre court (Rythme, Où se perd le temps, Cause, Action — les titres reconnus par `TONE_RULES`). Plafond du test de longueur relevé de 6500 à 6700 caractères.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9313 OK. **Non vu à l'écran.**
+- ❓ Capture OpenRouter + DeepSeek : analyse complète coupée tôt (« Réponse incomplète »). Reçue pendant que je modifiais `AICoachPanel.tsx` (rechargement à chaud possible en plein flux) : à refaire avant de conclure. Si elle se reproduit : soupçon sur les jetons de raisonnement de DeepSeek qui consomment le budget (3000 + marge 1024).
+- 📋 **Prochaine étape** : le mainteneur relance l'analyse complète avec OpenRouter + DeepSeek ; si la coupure revient, afficher la raison de l'interruption et relever la marge de raisonnement.
+
+### 2026-12-05 (suite 18) — « Tester l'IA » : prononciation du prénom
+
+- Retour du mainteneur (capture) : le test de l'IA (Réglages › Coach IA) ne lit pas le prénom avec la prononciation saisie.
+- ✅ `ConfigV2.tsx` (`handleTestAiFun`) : le fait envoyé au modèle est le prénom des réglages radio (`writtenDriverName`, sinon nom de joueur) ; à la lecture, ce prénom est remplacé par la prononciation (`spokenDriverName`), comme pour l'ingénieur en course. Le texte affiché garde le prénom écrit.
+- ✅ `tsc -b` OK, eslint 0 erreur. **Non entendu.** Limite : si le modèle écrit le prénom autrement (casse, diminutif), le remplacement ne s'applique pas.
+- 📋 **Prochaine étape** : réessayer « Tester l'IA » ; relancer `cargo test --lib` ; décider de pousser la branche.
+
+### 2026-12-05 (suite 17) — Tout commité ; réponse de suivi du coach coupée
+
+- À la demande du mainteneur (« commit toutes les sessions », pour savoir où on en est) : commit `92c0b72` regroupant le travail non commité de toutes les sessions (76 fichiers modifiés, 7 nouveaux), puis `2a565d2` pour `AUDIT-2026-12-04.md` et `A-FAIRE-AUDIT-2026-12-04.md`. État vérifié avant : `tsc -b` OK, `npm test` 9309 OK. **`cargo test --lib` non relancé** (le lot contient du Rust) ; l'app compile et tourne en `tauri dev`. Rien n'est poussé.
+- ✅ Essai du mainteneur dans l'app : « qui est premier sur ce combo ? » → nom, temps et écart ; la question suivante donne les cartes colorées (Où se perd le temps, Cause, Action) avec les écarts par secteur au premier.
+- ✅ Retour (capture) : « Réponse incomplète : le fournisseur l'a interrompue » sur une question de suivi. Cause : `ASK_MAX_TOKENS = 600` (`AICoachPanel.tsx`), trop court pour une réponse en rubriques. Porté à **1500** (plafond, pas cible ; l'analyse complète est à 3000).
+- 📋 **Prochaine étape** : reposer la question de suivi dans l'app ; relancer `cargo test --lib` ; décider de pousser la branche.
+
+### 2026-12-05 (suite 16) — Coach IA : tête du classement du combo, questions vagues
+
+- Retour du mainteneur (capture) : à « qui est le joueur qui a les meilleurs classements ? », le coach répond qu'il n'a pas les données et propose une autre question… à laquelle il ne sait pas répondre non plus (phrase inventée par le modèle).
+- Constat : le coach ne reçoit que le combo de la session (`community-context.ts`), sans nom de pilote ; le service n'a **aucun palmarès tous combos** (routes : classement par combo, fiche pilote, recherche par nom, compteurs).
+- ✅ `summarizeCommunityReference` : ligne « Leaderboard top » — les 5 premiers du combo avec nom, voiture et temps ; sa propre ligne marquée « you », un pilote qui partage sans nom reste « anonymous ». Seuls des noms déjà publics du classement partent vers le fournisseur d'IA (accord du mainteneur).
+- ✅ `prompts/system.ts` (5 langues) : classement hors de ce combo → inconnu, renvoi à la page Classements, sans suggérer de question. Question trop vague → **demander une précision** (avant : répondre à l'interprétation la plus probable) — demande du mainteneur. Phrases resserrées pour tenir la limite de 6500 caractères du test.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9306 OK (tests de la ligne nommée dans `postrace.suite.ts`). **Non essayé avec un modèle réel.**
+- ✅ Retour d'essai (« il ne compare pas, ne donne pas les secteurs ») : chaque ligne de « Leaderboard top » porte les secteurs du pilote classé et l'écart du pilote de l'app, au tour et par secteur ; l'en-tête de la ligne demande de toujours donner cet écart. `npm test` 9309 OK.
+- ⏸️ Palmarès général (meilleur pilote tous combos) : non fait — nouvelle route serveur à déployer, règle de classement à choisir par le mainteneur, zone Classements.
+- 📋 **Prochaine étape** : essai dans l'app (« qui est premier sur ce combo ? », une question vague, une question de classement hors combo) ; décider du palmarès général.
+
+### 2026-12-05 (suite 15) — Coach IA : cartes de l'analyse sans couleur
+
+- Retour du mainteneur (captures) : analyse post-course toute en cartes neutres. Cause : la teinte vient du titre de rubrique (`TONE_RULES` de `AICoachPanel.tsx`) et le modèle local (gemma4:12b) reprend les titres de la méthode d'analyse (`ai/prompts/system.ts` : Rythme, Où se perd le temps, Cause, Action, Priorité), dont seul « Priorité » était reconnu. Sans rapport avec le chargement des langues (suite 13).
+- 🧪 **Non commité** : `TONE_RULES` complété dans les cinq langues — Rythme / Pace / Ritmo / Passo → bleu ; Où se perd le temps et Cause → ambre ; Action / Acción / Maßnahme / Azione → orange. « Analyse rapide » et « Analyse complète » restent neutres. Le système de teintes entier est un travail en cours de l'autre session, pas encore dans git : la retouche reste dans le fichier de travail et partira avec son commit. Pas d'entrée de changelog pour la même raison.
+- ✅ Les 21 titres (5 langues) contrôlés contre les règles ; `tsc -b` OK, eslint 0 erreur. **Non vu à l'écran.**
+- 📋 **Prochaine étape** : relancer une analyse dans l'app pour voir les couleurs ; l'autre session embarque la retouche avec son lot `AICoachPanel`.
+
+### 2026-12-05 (suite 14) — Références OhneSpeed et vue d'ensemble : retours d'essai
+
+- Retours du mainteneur (captures) pendant le lot 5.1.
+- ✅ `routes/References.tsx` : « Voir mon niveau » actif → seuls les combos roulés (`myBest`) sont listés, le compteur de circuits par classe suit ; message `references.levelEmpty` quand aucun combo roulé ne correspond aux filtres. Bouton refait sur le modèle de « Mes combos » du classement (`Button` `outline` / `default`, `h-7`, `aria-pressed`), « Réinitialiser » aligné (`ghost`, `h-7`). Légende « Encadré = mon niveau actuel » retirée (clé `legendMyTime` remplacée par `levelEmpty`, 5 langues).
+- ✅ `components/config/ConfigHome.tsx` : valeur d'une carte allumée et réglée en vert (`text-success`) au lieu d'orange — voix, fournisseur IA, appareils, outils.
+- ✅ `tsc -b` OK, eslint 0 erreur sur les fichiers touchés, `npm test` 9298 OK. **Non vu à l'écran** (pages de l'app Tauri, pas de rendu contrôlé).
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur (page Références, bouton et liste filtrée ; vue d'ensemble des réglages) ; essai du chargement des langues (suite 13).
+
+### 2026-12-05 (suite 13) — Langues chargées à la demande (audit 5.1)
+
+- État trouvé : `APP_VERSION` déjà dans `lib/appVersion.ts` et journal des versions déjà hors du démarrage (chunk `changelogView`, 474 Ko). Restaient les cinq dictionnaires, importés par `i18n/index.ts` **et** par `lib/voiceMessages.ts`.
+- ✅ `src/i18n/dicts.ts` (nouveau) : un `import()` par langue (+ `lab.ts`, resté un seul fichier pour les cinq langues), `loadDict` / `loadedDict`, sans dépendance à i18next.
+- ✅ `i18n/index.ts` : plus de `resources` en dur ; un backend maison donne à i18next la langue demandée (`load: "languageOnly"`). Au démarrage : langue active + anglais (repli des clés manquantes — les dictionnaires ne sont pas typés les uns sur les autres, le repli reste nécessaire). `changeLanguage` ne bascule qu'une fois le dictionnaire reçu. Langue inconnue → dictionnaire vide, donc anglais, comme avant.
+- ✅ `voiceMessages.ts` : textes par défaut lus dans `loadedDict` ; les textes personnalisés d'une langue **pas encore chargée** ne sont plus posés dans i18next au démarrage (il croirait le dictionnaire présent et ne le chargerait plus) : ils sont fusionnés à la lecture (`setDictPatcher`). Changement de comportement mineur : langue non supportée → défauts anglais (avant : français).
+- ✅ Mesure (`vite build`) : chunk `index` **3,30 Mo → 1,78 Mo** (gzip 1,05 Mo → 0,54 Mo). Un pilote francophone charge en plus `fr` 275 Ko + `en` 247 Ko + `lab` 184 Ko, soit ~2,49 Mo au total (−25 %).
+- ✅ `tsc -b` OK, `npm test` 9296 OK. Navigateur (page des widgets, hors Tauri) : seuls `fr` et `en` chargés au départ, passage à l'allemand à chaud sans clé brute (bloc `lab` présent), langue inconnue → anglais, retour au français, aucune erreur console.
+- ⚠️ **Non vu dans l'app Tauri** (fenêtre principale, fenêtre des overlays, build installé). Limites : `lab.ts` contient encore les cinq langues ; une voix dans une langue autre que celle de l'interface et que l'anglais n'a ses gabarits qu'après un premier appel.
+- 📋 **Prochaine étape** : essai par le mainteneur dans l'app (démarrage, changement de langue dans l'en-tête et les réglages, annonces personnalisées après changement de langue, overlays) ; éventuellement découper `lab.ts` par langue quand l'autre session l'aura libéré.
+
+### 2026-12-05 (suite 12) — Chrono parlé : « 2 minutes, 8, 127 » (audit 7.4)
+
+- Verdict d'écoute du mainteneur sur la page autonome : **« Tour bouclé, 2 minutes, 8, 127 »** — « minute(s) » accordé, une pause après, et une pause à la place du mot « virgule ».
+- ✅ `src/lib/lapVoiceText.ts` (nouveau) : forme parlée d'un chrono, commune à l'ingénieur (`useRaceEngineer.ts`), au spotter (`spotter.ts`) et à l'aperçu des messages (`VoiceMessagesModal.tsx`), qui portaient chacun la même formule.
+- ✅ i18n, 5 langues : `live.vLapTimeMany` (deux minutes et plus, au pluriel) et `live.lapVoiceDec` (ce qui remplace le point des secondes : « , » en français, « . » ailleurs). Français seul : virgule après « minute(s) ». Les quatre autres langues gardent leur mot de décimale et gagnent seulement le pluriel.
+- ✅ Voix préparée (`cloudVoiceSegments.ts`) : « 23, 4 » / « 8, 127 » se découpe en deux nombres séparés d'une pause.
+- ✅ `tsc -b` OK, eslint 0 erreur sur les fichiers touchés, `npm test` 9281 OK (tests du format dans `radio.suite.ts`, phrase d'accueil de `voice.suite.ts` mise au nouveau format).
+- ✅ Sous la minute (retour du mainteneur après écoute) : « 53 secondes, 760 » — nouvelle clé `live.vLapTimeShortFrac` (5 langues ; hors français, texte identique à avant : « 53.760 seconds »). `npm test` 9296 OK.
+- ⚠️ Limites : millièmes commençant par zéro (« 11, 045 » est lu « quarante-cinq ») ; pluriel des quatre autres langues **non écouté** ; un paquet de voix préparée déjà installé n'a pas forcément les nouveaux morceaux (repli sur la voix locale jusqu'à régénération). **Non entendu dans l'app.**
+- ✅ Dossier temporaire `ecoute-minutes/` (régénéré au format retenu pour une dernière écoute) supprimé, serveur `mockups` arrêté.
+- 📋 **Prochaine étape** : écoute en piste par le mainteneur (tour bouclé, meilleur tour, écart au leader) ; décider du cas des millièmes en zéro.
+
+### 2026-12-05 (suite 11) — Page d'écoute : version autonome, hors de l'app
+
+- Le mainteneur écoutait mon banc d'essai dans le navigateur (hors Tauri, sans Piper : seuls les bips radio sortaient) et voulait une page hors de l'app. La page de la suite 10 (`VoiceListenCheck.tsx`, route `/ecoute`, lien du pied de page) est **retirée**.
+- 🧪 **Non commité, temporaire** : dossier `ecoute-minutes/` à la racine — `index.html` + 64 enregistrements `.wav` produits par le `piper.exe` du projet avec la voix du mainteneur (`fr_FR-upmc-medium`, locuteur 1, sans habillage radio) : 8 temps × 4 phrases × actuel / pluriel, lecture à l'aveugle. Servi par la configuration `mockups` (`http://localhost:5180/ecoute-minutes/`). Script de génération : hors dépôt (dossier temporaire de la session).
+- Limites : vitesse de parole par défaut, pas le réglage de l'app ; décimales rendues comme l'app (« 3.4 » → « 3 virgule 4 ») ; voix en ligne et paquet de voix préparée non couverts (désactivés chez le mainteneur).
+- ✅ Page ouverte dans un navigateur, lecture d'un enregistrement démarrée sans erreur. **Son non entendu par moi.**
+- 📋 **Prochaine étape** : verdict d'écoute → appliquer ou non le pluriel de `live.vLapTime` (5 langues), puis **supprimer `ecoute-minutes/`**.
+
+### 2026-12-05 (suite 10) — Page d'écoute temporaire « minute / minutes » (audit 7.4)
+
+- Demande du mainteneur : une page d'écoute en français pour trancher le pluriel de `live.vLapTime` (« 2 minute 3.4 » aujourd'hui).
+- 🧪 **Non commité, temporaire** : `src/routes/VoiceListenCheck.tsx`, route `/ecoute` dans `App.tsx` et lien « Écoute (essai) » dans `layout/Footer.tsx`, tous trois sous `import.meta.env.DEV` (absents d'une version publiée). La page fait dire par la voix réglée dans l'app (`announceAnswer`, même chemin que l'ingénieur) huit temps choisis (cas courants, devant « huit » / « onze » / « un » / « zéro », millièmes, témoin « une minute »), seuls ou dans trois phrases de l'ingénieur, en version actuelle, au pluriel, ou à l'aveugle.
+- ✅ `tsc -b` OK, eslint 0 erreur ; rendu et phrases envoyées à la voix contrôlés dans un navigateur (banc supprimé). **Voix réelle non entendue** : c'est l'objet de l'essai.
+- 1.1 (clé de signature) : le mainteneur est seul sur le poste, la clé est exclue de git et n'a jamais été commitée → recommandation de la conserver (copie de secours hors du PC, double authentification GitHub). Décision à confirmer.
+- 📋 **Prochaine étape** : verdict d'écoute du mainteneur → appliquer ou non le pluriel (5 langues), puis **supprimer la page, la route et le lien**.
+
+### 2026-12-05 (suite 9) — Audit 7.1 et 7.3 : nouveautés, confirmation de réindexation, boutons dossier
+
+- ✅ `WhatsNewModal.tsx` et la confirmation de réindexation de `ConfigV2.tsx` rendues dans `<Modal>` (`createPortal`, `role="dialog"` maison et écouteur Échap retirés). Fichiers portant des modifications non commitées de l'autre session : seules mes lignes sont dans le commit.
+- ✅ 7.3 : `aria-label` sur les trois boutons « choisir un dossier » de `ConfigV2.tsx` (icône seule, le nom ne venait que de l'infobulle).
+- ✅ Nouveautés vérifiées dans un navigateur (banc temporaire supprimé) : un seul dialogue, nom accessible = titre, champ du prénom utilisable, Échap ferme et rend le focus au bouton d'ouverture, aucune erreur console. Confirmation de réindexation **non vue** (même coquille que les 17 autres).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK.
+- 7.1 : restent `AICoachPanel` (grosses modifications en cours de l'autre session) et `IntroVideo` (laissée exprès). Voile d'attente de `RemoteCompare` (`Classement.tsx`) : simple indicateur, pas une modale.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; `AICoachPanel` (7.1) et `Setups.tsx` (5.7) quand l'autre session a fini ; 1.1 reste au mainteneur.
+
+### 2026-12-05 (suite 8) — Audit 7.2 : libellés reliés aux champs
+
+- Relevé par script : sur les 53 `<label>` sans `htmlFor`, 35 enveloppent leur champ (association implicite, valide). **18 étaient réellement sans cible.**
+- ✅ Vrais champs reliés par `htmlFor` / `id` (7) : nom du pilote et trois chemins (`ConfigV2.tsx`), nom et notes d'un nouveau setup (`NewSetupDialog.tsx`), nom d'un profil d'overlays (`Overlays.tsx`).
+- ✅ Légendes passées de `<label>` à `<div>` (10) : le contrôle voisin porte déjà son nom (`ariaLabel` des listes) ou n'est pas un champ (valeur en lecture seule, bouton) — `NewSetupDialog`, `SetupDetail`, `TelemetryView`, `SessionDetail`. Aucun changement visuel (mêmes classes). Le 18ᵉ (`Strategy.tsx`) enveloppe en fait son champ : rien à faire.
+- ✅ `ToggleRow` (`VoiceSetupRows.tsx`, 40 lignes de réglage) : l'interrupteur reçoit `aria-labelledby` vers le libellé de sa ligne (`useId`). `SettingRow` (`ConfigV2.tsx`, 6 lignes, contrôles variés) : contrôle enveloppé dans un `role="group"` nommé par la ligne (`display: contents`, mise en page inchangée).
+- `ConfigV2.tsx`, `VoiceSetupRows.tsx`, `SetupDetail.tsx` portent aussi des modifications non commitées de l'autre session : seules mes lignes sont dans le commit (remplacements appliqués au fichier et à l'index).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non contrôlé à l'outil axe-core ni au lecteur d'écran.**
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; reste de l'audit : 1.1 (clé de signature, mainteneur), modales de `AICoachPanel` / `WhatsNewModal` / `ConfigV2` (7.1), bouton icône de `ConfigV2` (7.3), 5.7 sur `Setups.tsx`.
+
+### 2026-12-05 (suite 7) — Audit 5.6 : écriture de réglage refusée, message visible
+
+- Constat : les setters de `stores/app.ts` écrivent (`config.set`) AVANT de changer l'état ; en cas d'échec l'interrupteur revient donc seul à sa position. Il manquait seulement le message (64 appels sans `.catch` dans `ConfigV2.tsx`, promesse rejetée muette).
+- ✅ Traité à la source plutôt que site par site : `config.set` (`lib/api.ts`) affiche `errorBoundary.saveFailed` (5 langues) et relance l'erreur ; un message par 10 s au plus. Couvre les 143 appels de `config.set` de l'app, pas seulement `ConfigV2.tsx` (non modifié — fichier de l'autre session).
+- Limites : les setters qui changent l'état AVANT d'écrire (ex. `setLastSeenVersion`, voulu) ne reviennent pas en arrière ; pas de revue un par un des setters. Une écriture de fond qui échoue affiche aussi le message (souhaitable : la base est en panne).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non vu dans l'app** (il faudrait forcer `set_config` en échec).
+- 📋 **Prochaine étape** : 7.2 (libellés des champs de `ConfigV2.tsx`) quand le fichier est libre ; essais du mainteneur dans l'app.
+
+### 2026-12-05 (suite 6) — Audit 7.4 : fin des exports sans usage
+
+- Le mainteneur laisse le choix (« fais ce qui est le mieux »). Vérification faite pour chacun : trois ont été **remplacés** par autre chose, déjà à l'écran.
+- ✅ Retirés : `AiCoachHelpModal.tsx` (fichier ; l'aide du Coach IA est `CoachGuide`, ouvert par le bouton « ? » de `ConfigV2`), `DictationEngine` (`VoiceDownloads.tsx` ; le choix Parakeet / Vosk est fait par `SpeechModels`, monté dans la configuration et l'onboarding), `compareRadioStyles` (`voice.ts` ; remplacé par la liste des profils radio avec bouton « Tester », commit `70a9a0f`), `isCapped` (`coach/recorder.ts`). Imports devenus inutiles retirés.
+- ✅ Gardés : `drawWrapped` / `canvasPng` (`wrappedCard.ts`), conservés exprès le 2026-10-16 (commentaire de `ProfileCareer.tsx`).
+- Non fait : les clés i18n `config.aiHelpStep1..4` et celles de `DictationEngine` ne sont peut-être plus lues ; ménage à faire à part (fichiers i18n partagés avec l'autre session).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. Rien de visible : pas d'entrée de changelog.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
+### 2026-12-05 (suite 5) — `PHASE_START` retirée (décision du mainteneur)
+
+- `engineer/tone.ts` : la constante « début de course où l'on assure » (0,15) n'était lue nulle part. Décision du mainteneur : la retirer plutôt que brancher une prudence de début de course sur le ton. Comportement en course inchangé (le calme radio du départ reste porté par `START_CALM_S`, `engineer/policy.ts`).
+- ✅ `tsc -b` OK, `npm test` OK. Pas d'entrée de changelog (rien de visible).
+- Exports sans usage encore en attente d'un avis : `AiCoachHelpModal`, `DictationEngine`, `compareRadioStyles`, `drawWrapped` / `canvasPng`, `isCapped`.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app (visite guidée, modales, liens Classements) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
+### 2026-12-05 (suite 4) — Audit 7.1 : visite guidée sur la coquille commune
+
+- ✅ `GuidedTour.tsx` rendu dans `<Modal backdropClose={false} className="z-[60] block bg-transparent backdrop-blur-none">` : le voile de la coquille est transparent, la découpe (anneau + ombre portée) assombrit comme avant. `createPortal`, le `role="dialog"` interne et l'Échap maison retirés (Radix s'en charge) ; les flèches ← → restent. Nom accessible = titre de l'étape. `autoFocus` sur « Suivant » (sinon Radix prend le premier bouton, la voix).
+- ✅ Vérifié dans un navigateur (banc temporaire supprimé) : un seul dialogue, focus de départ sur « Suivant », → change d'étape et de page, nom accessible suivi, Échap ferme et rend le focus au bouton d'ouverture, aucune erreur console. **Non vu dans l'app** : découpe sur les vraies entrées du menu, ouverture après l'onboarding et depuis l'aide « ? ».
+- ✅ `tsc -b` OK, eslint 0 erreur dans le projet (une erreur dans `.claude/worktrees/…`, worktree d'une autre session), `npm test` OK.
+- 7.1 : restent `AICoachPanel`, `WhatsNewModal`, `ConfigV2` (autre session) et `IntroVideo` (laissée exprès).
+- 📋 **Prochaine étape** : essai de la visite dans l'app par le mainteneur ; avis sur les 7 exports laissés (dont `PHASE_START`) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
+### 2026-12-05 (suite 3) — Audit 7.4 : exports sans aucun usage
+
+- Relevé par script (nom exporté absent de tout autre fichier de `src/`, suites comprises, et jamais utilisé dans son propre fichier) : 15 cas.
+- ✅ **Retirés (8)**, petits accesseurs ou utilitaires sans appelant : `cloudPrepState` (`cloudVoice.ts`), `COACH_PRESENCES` (`coach/presence.ts`), `cancelCorpusRecording` (`coach/recorder.ts`), `forecastTempNow` (`engineer/answers.ts`), `radioRounding` (`engineer/rounding.ts`), `isMetaParam` (`setupView.ts`), `polyline` (`telemetry/studioGeom.ts`), `logWarn` (`log.ts`).
+- ⏸️ **Laissés, décision du mainteneur (7)** : `AiCoachHelpModal` et `DictationEngine` (composants entiers jamais montés), `compareRadioStyles` (`voice.ts`, écoute comparée des deux profils radio), `drawWrapped` / `canvasPng` (`wrappedCard.ts`, gardés exprès d'après le commentaire de `ProfileCareer.tsx`), `isCapped` (`coach/recorder.ts`), et **`PHASE_START`** (`engineer/tone.ts`) : la constante « début de course où l'on assure » est déclarée mais `tone.ts` ne s'en sert pas — règle jamais branchée ou abandonnée, à trancher.
+- Hors périmètre : ~290 exports utilisés seulement dans leur propre fichier (surtout des seuils nommés) ; l'export y est inutile mais inoffensif.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. Aucun changement visible : pas d'entrée de changelog.
+- 📋 **Prochaine étape** : avis du mainteneur sur les 7 laissés (dont `PHASE_START`) ; `GuidedTour` (7.1) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
+### 2026-12-05 (suite 2) — Audit 5.7 : Profil, message visible en cas d'échec de lecture
+
+- ✅ `Profile.tsx` : les trois lectures (vue d'ensemble des séances, records, activité en course) posent `loadError` ; ligne `LoadError` en tête de page, « Réessayer » relance les trois. Les réponses arrivées après démontage sont ignorées.
+- Revue du reste de 5.7 : `Records.tsx` affiche déjà ses erreurs (le repli hors ligne des paliers est voulu) ; `Dashboard.tsx` n'a pas de lecture muette ; `Setups.tsx` est en cours de modification par l'autre session, non touché.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. **Non vu dans l'app** (il faudrait forcer un échec de lecture).
+- ⏸️ Bloqués tant que l'autre session travaille sur ces fichiers : 5.6, 7.2, bouton icône de 7.3, volet 5.10 (`ConfigV2.tsx`), 5.7 sur `Setups.tsx`, 7.1 sur `AICoachPanel` / `WhatsNewModal` / `ConfigV2`.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app (modales, liens Classements) ; quand `ConfigV2.tsx` est libre, 5.6 puis 7.2 ; exports morts de 7.4 (liste à établir) ; `GuidedTour` (7.1) à étudier.
 
 ### 2026-12-05 (suite 1) — Classements : « Profil sur le site » transmet le repère
 

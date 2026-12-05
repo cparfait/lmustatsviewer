@@ -12,7 +12,6 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -39,6 +38,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { narrate, setTourVoiceEnabled, stopNarration, tourVoiceEnabled } from "@/lib/tourNarration";
 import { onSpeechEvent } from "@/lib/voice";
@@ -170,7 +170,6 @@ export function GuidedTour() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
       if (e.key === "ArrowRight") setStep((s) => Math.min(s + 1, SLIDES.length - 1));
       if (e.key === "ArrowLeft") setStep((s) => Math.max(s - 1, 0));
     };
@@ -222,10 +221,17 @@ export function GuidedTour() {
     cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: cardW };
   }
 
-  return createPortal(
+  return (
     // Un clic à côté de la bulle ne ferme PAS la visite (fermeture accidentelle) : le
     // voile absorbe le clic. On quitte par « Passer », la croix, Échap ou la fin.
-    <div className="fixed inset-0 z-[60]">
+    // Coquille commune (Radix) : Tab confiné à la bulle, focus rendu à la fermeture. Le
+    // voile de la coquille est rendu transparent : c'est la découpe ci-dessous qui assombrit.
+    <Modal
+      label={t(`tour.${slide.key}Title`)}
+      onClose={() => setOpen(false)}
+      backdropClose={false}
+      className="z-[60] block bg-transparent backdrop-blur-none"
+    >
       {box ? (
         // Découpe : tout est assombri sauf l'élément, entouré d'un anneau qui pulse.
         <div
@@ -247,9 +253,6 @@ export function GuidedTour() {
 
       <div style={cardStyle}>
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tour-title"
           // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
           className="animate-tour-pop-in relative rounded-2xl bg-background ring-2 ring-primary/80"
           style={{
@@ -376,6 +379,8 @@ export function GuidedTour() {
                 )}
                 <Button
                   size="sm"
+                  // Focus de départ sur « Suivant » (sinon Radix prend le premier bouton : la voix).
+                  autoFocus
                   onClick={() => (isLast ? setOpen(false) : setStep((s) => s + 1))}
                   className="gap-1.5 px-4 shadow-md shadow-primary/25"
                 >
@@ -387,7 +392,6 @@ export function GuidedTour() {
           </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

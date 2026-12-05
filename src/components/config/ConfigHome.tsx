@@ -33,7 +33,7 @@ interface HomeCard {
   cat: CatId;
   anchor?: string;
   /** Interrupteur on/off affiché sur la carte. */
-  /** Couleur de la valeur : orange pour ce qui est utilisé (voix, fournisseur, outils, appareils), vert pour « Activée ». */
+  /** Valeur en vert quand la fonction est allumée et réglée (voix, fournisseur, outils, appareils, « Activée »). */
   accent?: "primary" | "on";
   on?: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean };
 }
@@ -216,7 +216,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
               </span>
             )}
           </span>
-          <span className={cn("w-full truncate text-sm font-semibold", c.accent === "primary" && "text-primary", c.accent === "on" && "text-success")}>
+          <span className={cn("w-full truncate text-sm font-semibold", c.accent && "text-success")}>
             {c.value}
           </span>
           {c.action && (

@@ -476,17 +476,17 @@ export function SetupDetail() {
       {/* Meta bar — Nom (lecture seule) / Type (select) / Circuit (lecture seule) */}
       <div className="px-5 py-3 border-b border-border bg-muted/30 grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
         <div>
-          <label className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
             {t("setupDetail.nameLabel")}
-          </label>
+          </div>
           <div className="h-9 px-3 flex items-center rounded-md border border-input bg-background/50 font-mono text-sm truncate">
             {entry.name.replace(/\.svm$/i, "")}
           </div>
         </div>
         <div>
-          <label className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
             {t("setupDetail.type")}
-          </label>
+          </div>
           <Select
             value={entry.setup_type}
             onValueChange={handleTypeChange}
@@ -500,9 +500,9 @@ export function SetupDetail() {
           />
         </div>
         <div>
-          <label className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
             {t("setups.circuit")}
-          </label>
+          </div>
           <div className="h-9 px-3 flex items-center rounded-md border border-input bg-background/50 text-sm truncate">
             {entry.circuit}
           </div>
@@ -555,7 +555,12 @@ export function SetupDetail() {
                 onNotes={() => loadSetup(entry.id)}
               />
             ) : activeTab === "audit" ? (
-              <SetupAuditPanel entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
+              <SetupAuditPanel
+                entry={entry}
+                svm={svm}
+                notes={notesParam ? unquote(notesParam.value) : null}
+                onChanged={() => loadSetup(entry.id)}
+              />
             ) : activeTab === "profiles" ? (
               <SetupProfilesPanel entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
             ) : activeTab === "plates" ? (

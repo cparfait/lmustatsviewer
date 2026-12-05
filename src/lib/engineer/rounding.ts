@@ -21,10 +21,6 @@ export function setRadioRounding(on: boolean): void {
   rounded = on;
 }
 
-export function radioRounding(): boolean {
-  return rounded;
-}
-
 const stepRound = (x: number, step: number) => Math.max(step, Math.round(x / step) * step);
 
 /** Distance dite (m) : 5 m près sous 20 m, puis à la dizaine. Coupé : par 5 m. */

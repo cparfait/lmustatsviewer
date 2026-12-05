@@ -21,9 +21,3 @@ export function logError(source: string, e: unknown, extra?: string): void {
   console.error(`[${source}]`, e);
   if (isTauri()) void appLog.write("error", source, msg).catch(() => {});
 }
-
-/** Avertissement (console + journal) ; ne lève jamais. */
-export function logWarn(source: string, msg: string): void {
-  console.warn(`[${source}]`, msg);
-  if (isTauri()) void appLog.write("warn", source, msg).catch(() => {});
-}

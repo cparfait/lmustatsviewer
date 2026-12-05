@@ -1,11 +1,13 @@
 /**
- * Nouvelle version d'un setup : copie du fichier (jamais d'écrasement), réglages
- * modifiés, lignée notée dans les notes (« <nom> ← #id : … »). Partagé par
- * l'assistant, l'audit IA, les profils et le bilan au box.
+ * Nouvelle version d'un setup : copie du fichier (jamais d'écrasement de l'original),
+ * réglages modifiés, lignée notée dans les notes (« <nom> ← #id : … »). Partagé par
+ * l'assistant, l'audit IA, les profils et le bilan au box. `applyToWorkingVersion` :
+ * une version de travail pas encore roulée est modifiée sur place (pas une version par clic).
  */
 
 import { setups as setupsApi, type SetupEntry } from "@/lib/api";
 import { nextVersionName, type SectionPatch } from "@/lib/setupAssistant";
+import { changedSinceDriven } from "@/lib/setupStats";
 
 /** Nom de fichier sans extension. */
 export function baseName(entry: Pick<SetupEntry, "name">): string {
@@ -89,4 +91,38 @@ export function freeName(base: string, taken: string[]): string {
     if (!set.has(c.toLowerCase())) return c;
   }
   return `${b} ${Date.now()}`;
+}
+
+/**
+ * Version de travail modifiable sur place : créée par l'app depuis un autre setup (ligne
+ * de lignée « ← #id » dans ses notes), sans séance liée et pas roulée depuis sa dernière
+ * modification. Un setup du jeu, un setup créé à la main ou une version déjà mesurée en
+ * piste ne le sont jamais : ils gardent leur valeur de référence.
+ */
+export async function isWorkingVersion(entry: SetupEntry, notes: string | null): Promise<boolean> {
+  if (entry.source !== "app" || entry.linked_session_id != null) return false;
+  if (!/←\s*#\d+/.test(notes ?? "")) return false;
+  const st = (await setupsApi.stats().catch(() => null))?.find((x) => x.setup_id === entry.id);
+  if (st == null) return true;
+  return st.last_driven == null || changedSinceDriven(entry.updated_at, st);
+}
+
+/**
+ * Applique des changements : sur la version de travail elle-même si elle s'y prête
+ * (`isWorkingVersion`), la ligne ajoutée aux notes gardant le parent d'origine pour le
+ * verdict mesuré ; sinon dans une nouvelle version (`createSetupVersion`).
+ */
+export async function applyToWorkingVersion(args: {
+  entry: SetupEntry;
+  patches: SectionPatch[];
+  label: string;
+  notes: string | null;
+  lines?: string[];
+}): Promise<{ setup: SetupEntry; reused: boolean }> {
+  const { entry, patches, label, notes } = args;
+  if (!(await isWorkingVersion(entry, notes))) return { setup: await createSetupVersion(args), reused: false };
+  if (patches.length) await setupsApi.update({ id: entry.id, sections: patches });
+  const all = [notes?.trim() || "", `${baseName(entry)} : ${label}`, ...(args.lines ?? [])].filter(Boolean).join("\n");
+  await setupsApi.setNotes(entry.id, all);
+  return { setup: entry, reused: true };
 }

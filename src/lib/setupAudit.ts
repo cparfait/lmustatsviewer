@@ -1,56 +1,189 @@
 /**
  * Audit du setup par le Coach IA (opt-in).
  *
- * L'IA lit le setup (réglages présents, index, butées connues), le ressenti du
- * pilote et son style, puis répond **seulement** en JSON : trois changements au
- * plus, chacun = un réglage de la liste fermée, un sens, un ou deux crans et une
- * raison courte. Le moteur valide tout (réglage présent et réglable, crans
- * bornés), puis écrit une NOUVELLE version : l'IA ne pose jamais un chiffre
- * elle-même et l'original n'est jamais modifié.
+ * L'IA lit **tous les réglages que le garage du jeu laisse vraiment modifier**
+ * sur cette voiture (index, butée connue, sens d'un cran, crans voisins), le
+ * ressenti du pilote et son style, puis répond **seulement** en JSON : quelques
+ * changements, chacun = un réglage de la liste, un sens, un ou deux crans et
+ * une raison courte. Le moteur valide tout (réglage présent et réglable, crans
+ * bornés) ; l'IA ne pose jamais un chiffre elle-même.
+ *
+ * Sont écartés : ce qui est figé (« N/A », « Fixed », « Non-adjustable »), ce
+ * qui n'a qu'un cran, la stratégie (carburant, arrêts : section GENERAL), les
+ * pneus (gomme), les états d'équipement (TC/ABS « Available », boîte auto,
+ * transmission) et les réglages dont rien ne prouve qu'ils bougent (cran 0 sans
+ * borne connue : chasse, disques, plaquettes, hybride sur une GT3…).
  */
 
 import type { RestSettingBound, SvmFile } from "@/lib/api";
 import type { AIMessage } from "@/lib/ai/types";
-import { LEVERS, leverState, type LeverId, type LeverValue } from "@/lib/setupAssistant";
-import type { NotchTable } from "@/lib/setupNotches";
+import { LEVERS, leverState, restTop, applyChanges, type LeverId, type LeverValue, type SectionPatch } from "@/lib/setupAssistant";
+import { paramId, restTarget, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
+import { classExpertText, LMU_GARAGE_TEXT, SETUP_DOCTRINE_TEXT, SYMPTOM_GUIDE_TEXT, trackSetupText } from "@/lib/ai/knowledge/lmu-expert";
 
-/** Ce que veut dire « +1 » pour chaque réglage (convention des index du jeu). */
-export const LEVER_SEMANTICS: Record<LeverId, string> = {
-  frontArb: "front anti-roll bar, +1 = stiffer",
-  rearArb: "rear anti-roll bar, +1 = stiffer",
-  frontWing: "front wing, +1 = more angle/downforce",
-  rearWing: "rear wing, +1 = more angle/downforce (more drag)",
-  rearBrake: "brake balance, +1 = more REARWARD",
-  diffPower: "differential on power, +1 = more locking",
-  diffCoast: "differential on coast/lift, +1 = more locking",
-  diffPreload: "differential preload, +1 = more preload",
-  tc: "traction control map, +1 = more intervention",
-  frontSprings: "front springs (both wheels), +1 = stiffer",
-  rearSprings: "rear springs (both wheels), +1 = stiffer",
-  frontRide: "front ride height (both wheels), +1 = higher",
-  rearRide: "rear ride height (both wheels), +1 = higher",
-};
+/** Réglage figé sur cette voiture. */
+const FIXED = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable)$/i;
+/** Texte d'un état d'équipement, pas d'un cran (« Detached » reste un cran pour une barre). */
+const STATE = /^(standard|available|unavailable|detached|off|on|rwd|fwd|awd|none)$/i;
+const INT = /^-?\d+$/;
 
-export interface AuditLever {
-  lever: LeverId;
+/** Sections hors réglage de comportement : stratégie et réglages « de base ». */
+const SKIP_SECTIONS = /^(GENERAL|BASIC)$/i;
+/** Clés jamais proposées : gomme, disponibilité des aides, boîte auto, transmission, textes. */
+const SKIP_KEYS = /^(Notes|Symmetric|CompoundSetting|TCSetting|ABSSetting|GearAuto(Up|Down)ShiftSetting|RearSplitSetting|RatioSetSetting)$/i;
+/**
+ * Réglages souvent présents avec un index mais figés sur bien des voitures :
+ * gardés seulement si une borne (jeu ou table des crans) donne au moins deux
+ * crans, ou si l'index n'est pas 0 (preuve qu'il bouge).
+ */
+const NEEDS_PROOF = /^(Left|Right)?Caster|^SteerLock|^RevLimit|^BrakeMigration|^BrakeDisc|^BrakePad|^FrontDiff|^RegenerationMap|^ElectricMotorMap|^EngineBoost|^FuelCapacity|^Tender|3rdTender|^SpringRubber/i;
+
+const WHEELS = /^(FRONT|REAR)(LEFT|RIGHT)$/i;
+
+/**
+ * Les deux sens d'un réglage, en mots (cran −1, cran +1), d'après la
+ * convention des index du jeu. L'IA choisit un de ces mots plutôt qu'un signe :
+ * un petit modèle écrit volontiers « +1 » en voulant dire « plus souple », il se
+ * trompe beaucoup moins en choisissant le mot.
+ */
+const MOVES: [RegExp, string, string][] = [
+  [/AntiSway/i, "softer", "stiffer"],
+  [/^(FW|RW|FrontWing|RearWing)Setting$/i, "less wing", "more wing"],
+  [/^RearBrakeSetting$/i, "bias forward", "bias rearward"],
+  [/^BrakePressureSetting$/i, "less pressure", "more pressure"],
+  [/^TractionControl(Map)?Setting$/i, "less TC", "more TC"],
+  [/^TCPowerCutMapSetting$/i, "less cut", "more cut"],
+  [/^Diff(erential)?PreloadSetting$/i, "less preload", "more preload"],
+  [/^Diff(erential)?(Power|Coast)Setting$/i, "less locking", "more locking"],
+  [/Spring(Rate)?Setting$/i, "softer", "stiffer"],
+  [/RideHeightSetting$/i, "lower", "higher"],
+  [/PackerSetting$/i, "thinner", "thicker"],
+  [/^PressureSetting$/i, "lower pressure", "higher pressure"],
+  [/(Slow|Fast)(Bump|Rebound)Setting$/i, "softer", "stiffer"],
+  [/^SteerLockSetting$/i, "less lock", "more lock"],
+  [/CamberSetting$/i, "more negative camber", "less negative camber"],
+  [/ToeInSetting$/i, "less toe-in", "more toe-in"],
+  [/^BrakeDuct(Rear)?Setting$/i, "smaller duct", "bigger duct"],
+];
+
+/** Numéro de carte sans sens connu : l'IA ne doit pas deviner. */
+const OPAQUE = /^(TCSlipAngleMapSetting|AntilockBrakeSystemMapSetting|EngineMixtureSetting|EngineBrakingMapSetting|RegenerationMapSetting|ElectricMotorMapSetting)$/i;
+/** Valeur affichée numérique (« 136 kPa », « -1.5 deg », « 86 Nm ») : +1 la fait monter d'un pas. */
+const NUMERIC = /^-?\d+(?:[.,]\d+)?\s*[a-z%°]*$/i;
+
+/** Mots des deux sens et sûreté du sens (`opaque` : effet inconnu). */
+function movesOf(key: string, display: string): { down: string; up: string; opaque: boolean } {
+  const known = MOVES.find(([rx]) => rx.test(key));
+  if (known) return { down: known[1], up: known[2], opaque: false };
+  if (OPAQUE.test(key)) return { down: "map down", up: "map up", opaque: true };
+  return NUMERIC.test(display.trim()) ? { down: "lower value", up: "higher value", opaque: false } : { down: "index down", up: "index up", opaque: true };
+}
+
+export interface AuditSetting {
+  /** `SECTION.Clé`, ou `FRONT.Clé` / `REAR.Clé` pour une paire de roues au même cran. */
+  id: string;
+  key: string;
+  /** Section (ou `FRONT` / `REAR` pour une paire). */
+  zone: string;
   values: LeverValue[];
   top: number | null;
   inferred: boolean;
+  /** Mot du cran −1 et du cran +1 (« softer » / « stiffer »…). */
+  down: string;
+  up: string;
+  /** Effet d'un cran inconnu (numéro de carte, texte) : l'IA n'y touche que sur demande. */
+  opaque: boolean;
+  /** Texte du garage au cran du dessous / du dessus, quand la table le connaît. */
+  below: string | null;
+  above: string | null;
 }
 
-/** Réglages de la liste fermée présents et réglables sur ce fichier. */
-export function auditLevers(svm: SvmFile, bounds?: RestSettingBound[] | null, table?: NotchTable): AuditLever[] {
-  const out: AuditLever[] = [];
-  for (const lever of Object.keys(LEVERS) as LeverId[]) {
-    const { values, inferred, top } = leverState(svm, lever, bounds, table);
-    if (!values.length || values.every((v) => /^(n\/a|non-adjustable|fixed)$/i.test(v.display))) continue;
-    out.push({ lever, values, top, inferred });
+function leverOf(section: string, key: string): LeverId | null {
+  for (const id of Object.keys(LEVERS) as LeverId[]) {
+    if (LEVERS[id].match.some((m) => m.section.test(section) && m.key.test(key))) return id;
+  }
+  return null;
+}
+
+function topOf(svm: SvmFile, values: LeverValue[], bounds: RestSettingBound[] | null | undefined, table: NotchTable | undefined): number | null {
+  const tops = values.map((v) => topIndex(table?.[paramId(v.section, v.key)])).filter((x): x is number => x != null);
+  if (tops.length) return Math.min(...tops);
+  for (const v of values) {
+    const b = bounds?.find((x) => restTarget(x.key, svm) === paramId(v.section, v.key));
+    const t = restTop(b);
+    if (t != null) return t;
+  }
+  const lever = values.length ? leverOf(values[0].section, values[0].key) : null;
+  return lever ? leverState(svm, lever, bounds, table).top : null;
+}
+
+/** Le garage laisse-t-il vraiment bouger ce réglage ? */
+function adjustable(key: string, values: LeverValue[], top: number | null, svm: SvmFile): boolean {
+  if (top === 0) return false; // un seul cran
+  const shown = values.map((v) => v.display);
+  if (shown.some((d) => FIXED.test(d))) return false;
+  if (shown.some((d) => STATE.test(d)) && !(/AntiSway/i.test(key) && /^detached$/i.test(shown[0]))) {
+    if (top == null) return false;
+  }
+  if (NEEDS_PROOF.test(key) && top == null && values.every((v) => v.index === 0)) return false;
+  // Hybride : seulement sur une voiture qui en a.
+  if (/^(RegenerationMap|ElectricMotorMap)/i.test(key) && !/hypercar|lmh|lmdh/i.test(svm.header.vehicle_class ?? "")) return false;
+  return true;
+}
+
+/** Tous les réglages réglables au garage sur ce fichier (index retrouvés compris). */
+export function auditSettings(svm: SvmFile, bounds?: RestSettingBound[] | null, table?: NotchTable): AuditSetting[] {
+  const resolved = withResolvedIndices(svm, table);
+  const rear = resolved.svm.sections.find((s) => /^DRIVELINE$/i.test(s.name))?.params.find((p) => p.key === "RearSplitSetting");
+  const rwd = /^rwd$/i.test((rear?.comment ?? "").trim());
+  const groups = new Map<string, { zone: string; key: string; values: LeverValue[] }>();
+  for (const sec of resolved.svm.sections) {
+    if (SKIP_SECTIONS.test(sec.name)) continue;
+    for (const p of sec.params) {
+      if (SKIP_KEYS.test(p.key) || (rwd && /^FrontDiff/i.test(p.key))) continue;
+      const v = p.value.trim();
+      if (!INT.test(v)) continue;
+      const value: LeverValue = { section: sec.name, key: p.key, index: Number(v), display: (p.comment ?? "").trim() };
+      const w = WHEELS.exec(sec.name);
+      const zone = w ? w[1].toUpperCase() : sec.name.toUpperCase();
+      const gid = `${zone}.${p.key}`;
+      const g = groups.get(gid) ?? { zone, key: p.key, values: [] };
+      g.values.push(value);
+      groups.set(gid, g);
+    }
+  }
+  const out: AuditSetting[] = [];
+  const push = (id: string, zone: string, key: string, values: LeverValue[]) => {
+    const top = topOf(resolved.svm, values, bounds, table);
+    if (!adjustable(key, values, top, resolved.svm)) return;
+    const e = table?.[paramId(values[0].section, key)];
+    const i = values[0].index;
+    out.push({
+      id,
+      key,
+      zone,
+      values,
+      top,
+      inferred: values.some((x) => resolved.inferred.has(paramId(x.section, x.key))),
+      ...movesOf(key, values[0].display),
+      below: e?.displays[String(i - 1)] ?? null,
+      above: e?.displays[String(i + 1)] ?? null,
+    });
+  };
+  for (const [gid, g] of groups) {
+    // Paire de roues au même cran : un seul réglage (les deux bougent ensemble) ;
+    // sinon chaque roue à part.
+    if (g.values.length > 1 && !g.values.every((x) => x.index === g.values[0].index)) {
+      for (const x of g.values) push(paramId(x.section, x.key), x.section.toUpperCase(), g.key, [x]);
+    } else {
+      push(g.values.length > 1 ? gid : paramId(g.values[0].section, g.key), g.values.length > 1 ? g.zone : g.values[0].section.toUpperCase(), g.key, g.values);
+    }
   }
   return out;
 }
 
 export interface AuditChange {
-  lever: LeverId;
+  id: string;
   dir: 1 | -1;
   steps: 1 | 2;
   reason: string;
@@ -61,43 +194,76 @@ export interface AuditResult {
   changes: AuditChange[];
 }
 
+/** Changements proposés au plus par l'IA. */
+export const MAX_AUDIT_CHANGES = 8;
+/** Sans ressenti du pilote (contrôle général) : seulement les améliorations nettes. */
+export const MAX_GENERAL_CHANGES = 3;
+
 const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian" };
+
+const ZONE_NAME: Record<string, string> = {
+  FRONT: "both front wheels",
+  REAR: "both rear wheels",
+  FRONTLEFT: "front-left wheel",
+  FRONTRIGHT: "front-right wheel",
+  REARLEFT: "rear-left wheel",
+  REARRIGHT: "rear-right wheel",
+};
+
+function describe(s: AuditSetting): string {
+  const v = s.values[0];
+  const where = ZONE_NAME[s.zone] ? ` (${ZONE_NAME[s.zone]})` : "";
+  const canDown = s.values.some((x) => x.index > 0);
+  const canUp = s.top == null || s.values.some((x) => x.index < s.top!);
+  const moves = [canDown ? `"${s.down}"${s.below ? ` (= ${s.below})` : ""}` : "", canUp ? `"${s.up}"${s.above ? ` (= ${s.above})` : ""}` : ""].filter(Boolean);
+  const limit = !canDown ? " (at minimum)" : !canUp ? " (at maximum)" : "";
+  const opaque = s.opaque ? "; effect unknown: only if the driver asks for it" : "";
+  return `- ${s.id}${where}: now ${v.display || `index ${v.index}`}${limit}; moves: ${moves.join(" | ")}${opaque}`;
+}
 
 /** Messages de l'audit (système + utilisateur). */
 export function buildAuditMessages(args: {
-  levers: AuditLever[];
-  setupSummary: string;
+  settings: AuditSetting[];
+  /** Classe ou `VehicleClassSetting` du fichier (« GT3 Mercedes_AMG_GT3 WEC2025 »). */
+  carClass: string;
   car: string;
   track: string;
   complaint: string;
   style: string;
   lang: string;
+  /** Contexte en plus (stratégie : carburant, etc.). */
   extra?: string;
 }): AIMessage[] {
-  const { levers, setupSummary, car, track, complaint, style, lang, extra } = args;
+  const { settings, carClass, car, track, complaint, style, lang, extra } = args;
   const lng = LANG_NAME[lang.slice(0, 2)] ?? "English";
-  const list = levers
-    .map((l) => {
-      const v = l.values[0];
-      const cur = `index ${v.index}${v.display ? ` (${v.display})` : ""}`;
-      const top = l.top != null ? `, max index ${l.top}` : ", max index unknown";
-      return `- ${l.lever}: ${LEVER_SEMANTICS[l.lever]}; now ${cur}${top}`;
-    })
-    .join("\n");
-  const system =
-    "You are a race engineer for Le Mans Ultimate. You audit a car setup and propose AT MOST 3 changes, " +
-    "the most effective first. Use ONLY the adjustable settings listed (ids exactly as given). " +
-    "Each change moves one setting by 1 or 2 notches. Never touch a setting already at index 0 to go down, " +
-    "or at its max index to go up. Prefer small, safe changes; if the setup looks consistent with the driver's " +
-    "feedback, propose nothing. Reply with JSON ONLY, no text around it, exactly this shape: " +
-    '{"summary":"one sentence","changes":[{"lever":"<id>","dir":1 or -1,"steps":1 or 2,"reason":"short reason"}]}. ' +
-    `Write summary and reasons in ${lng}.`;
+  const system = [
+    "You are a senior race engineer for Le Mans Ultimate, expert in its car classes, its tracks and its garage. " +
+      "You audit the driver's setup like a professional: read the driver's feedback (where on track, which corner phase: " +
+      "braking / entry / mid-corner / exit, which speed: slow / fast), find the cause, then pick the settings that fix it on THIS car " +
+      "and THIS track. Without feedback, do a general check for this track (compromise, obvious imbalance, settings at a limit) " +
+      "and propose only clear improvements (3 at most).",
+    LMU_GARAGE_TEXT,
+    SETUP_DOCTRINE_TEXT,
+    SYMPTOM_GUIDE_TEXT,
+    "Rules:\n" +
+      '- Use ONLY the adjustable settings listed, ids exactly as given. For each change, "move" is one of the words listed for that setting, ' +
+      'copied exactly: pick the word that matches your reason (a reason that softens = "softer"). A setting at minimum or maximum only lists the move still possible.\n' +
+      '- Each change is 1 or 2 notches ("steps"); 2 only for a clear, strong problem.\n' +
+      "- Never touch a setting marked 'effect unknown' unless the driver asks for it.\n" +
+      `- Up to ${MAX_AUDIT_CHANGES} changes, most effective first; usually 2 to 5 are enough. No two changes that cancel each other.\n` +
+      "- Each reason states the mechanism in a few words (what it changes in the car and why it helps here), for this class and track. No invented numbers.\n" +
+      "- If the setup already matches the feedback, return no change and say so in the summary.",
+    "Reply with JSON ONLY, no text around it, exactly this shape: " +
+      '{"summary":"one or two sentences: diagnosis and plan","changes":[{"id":"<id>","move":"<one of its words>","steps":1 or 2,"reason":"short reason"}]}. ' +
+      `Write summary and reasons in ${lng}, in plain words a driver understands.`,
+  ].join("\n\n");
   const user = [
-    `Car: ${car || "unknown"} — Track: ${track || "unknown"}`,
+    `Car: ${car || "unknown"}${carClass ? ` (${carClass})` : ""} — Track: ${track || "unknown"}`,
+    classExpertText(`${carClass} ${car}`),
+    trackSetupText(track),
     style ? `Driver style preference: ${style}` : "",
-    complaint.trim() ? `Driver feedback: ${complaint.trim()}` : "Driver feedback: none given (general check).",
-    `Adjustable settings:\n${list}`,
-    setupSummary,
+    complaint.trim() ? `Driver feedback: ${complaint.trim()}` : "Driver feedback: none given (general check for this track).",
+    `Adjustable settings (id: current value; possible moves, with the value they give when known):\n${settings.map(describe).join("\n")}`,
     extra ?? "",
   ]
     .filter(Boolean)
@@ -131,12 +297,37 @@ export function firstJsonObject(raw: string): string | null {
 }
 
 /**
- * Lit et VALIDE la réponse : réglage de la liste fermée et présent, sens ±1,
- * 1 ou 2 crans, pas de butée franchie, un réglage une seule fois, 3 au plus.
- * `null` si la réponse n'est pas exploitable (le pilote voit une erreur, rien
- * n'est écrit).
+ * Réglage visé par un id : exact (casse ignorée) ; sinon l'id mal recopié par
+ * un petit modèle (« SUSPENSION.FrontRideHeightSetting » pour
+ * « FRONT.RideHeightSetting ») quand il ne désigne qu'un réglage.
  */
-export function parseAuditReply(raw: string, levers: AuditLever[]): AuditResult | null {
+function findSetting(settings: AuditSetting[], byId: Map<string, AuditSetting>, raw: string): AuditSetting | undefined {
+  const id = raw.trim().toUpperCase();
+  const exact = byId.get(id);
+  if (exact) return exact;
+  const key = id.split(".").pop() ?? "";
+  const axle = /^(FRONT|REAR)(.+)$/.exec(key);
+  const hits = settings.filter(
+    (s) => s.key.toUpperCase() === key || (axle && s.zone.startsWith(axle[1]) && s.key.toUpperCase() === axle[2]),
+  );
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+/** Sens d'un changement : le mot choisi (« softer ») d'abord, le signe (`dir`) en repli. */
+function dirOf(s: AuditSetting, move: unknown, dir: unknown): number {
+  const m = String(move ?? "").trim().toLowerCase();
+  if (m) return m === s.up.toLowerCase() ? 1 : m === s.down.toLowerCase() ? -1 : 0;
+  const d = Number(dir);
+  return d === 1 || d === -1 ? d : 0;
+}
+
+/**
+ * Lit et VALIDE la réponse : réglage de la liste et présent, sens donné par un des deux mots du réglage (ou ±1), 1 ou 2
+ * crans, pas de butée franchie, un réglage une seule fois, `MAX_AUDIT_CHANGES`
+ * au plus. `null` si la réponse n'est pas exploitable (le pilote voit une
+ * erreur, rien n'est écrit).
+ */
+export function parseAuditReply(raw: string, settings: AuditSetting[], max = MAX_AUDIT_CHANGES): AuditResult | null {
   const json = firstJsonObject(raw);
   if (!json) return null;
   let v: unknown;
@@ -147,23 +338,33 @@ export function parseAuditReply(raw: string, levers: AuditLever[]): AuditResult 
   }
   if (!v || typeof v !== "object") return null;
   const o = v as { summary?: unknown; changes?: unknown };
-  const byId = new Map(levers.map((l) => [l.lever, l]));
+  const byId = new Map(settings.map((s) => [s.id.toUpperCase(), s]));
   const seen = new Set<string>();
   const changes: AuditChange[] = [];
   for (const c of Array.isArray(o.changes) ? o.changes : []) {
     if (!c || typeof c !== "object") continue;
-    const x = c as { lever?: unknown; dir?: unknown; steps?: unknown; reason?: unknown };
-    const id = String(x.lever ?? "") as LeverId;
-    const l = byId.get(id);
-    const dir = Number(x.dir);
+    const x = c as { id?: unknown; lever?: unknown; move?: unknown; dir?: unknown; steps?: unknown; reason?: unknown };
+    const s = findSetting(settings, byId, String(x.id ?? x.lever ?? ""));
+    const dir = s ? dirOf(s, x.move, x.dir) : 0;
     const steps = Math.round(Number(x.steps ?? 1));
-    if (!l || seen.has(id) || (dir !== 1 && dir !== -1) || !(steps === 1 || steps === 2)) continue;
-    const idx = l.values.map((val) => val.index);
+    if (!s || seen.has(s.id) || (dir !== 1 && dir !== -1) || !(steps === 1 || steps === 2)) continue;
+    const idx = s.values.map((val) => val.index);
     if (dir < 0 && idx.every((i) => i <= 0)) continue;
-    if (dir > 0 && l.top != null && idx.every((i) => i >= l.top!)) continue;
-    seen.add(id);
-    changes.push({ lever: id, dir, steps: steps as 1 | 2, reason: String(x.reason ?? "").trim().slice(0, 240) });
-    if (changes.length >= 3) break;
+    if (dir > 0 && s.top != null && idx.every((i) => i >= s.top!)) continue;
+    seen.add(s.id);
+    changes.push({ id: s.id, dir, steps: steps as 1 | 2, reason: String(x.reason ?? "").trim().slice(0, 240) });
+    if (changes.length >= max) break;
   }
   return { summary: String(o.summary ?? "").trim().slice(0, 400), changes };
+}
+
+/** Sections à écrire pour les changements gardés. */
+export function auditPatches(settings: AuditSetting[], changes: AuditChange[]): SectionPatch[] {
+  const byId = new Map(settings.map((s) => [s.id, s]));
+  return applyChanges(
+    changes.flatMap((c) => {
+      const s = byId.get(c.id);
+      return s ? [{ values: s.values, delta: c.dir * c.steps, max: s.top }] : [];
+    }),
+  );
 }

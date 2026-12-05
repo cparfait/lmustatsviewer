@@ -100,9 +100,10 @@ export function buildBrakingGuideText(args: {
   const fr = (lang ?? "").slice(0, 2).toLowerCase() === "fr";
 
   const lines: string[] = [];
-  lines.push(
-    `## Ideal braking reference — ${gt.name} (${cls?.label ?? clsId}) [source: ${gt.source ?? "ApexPoints"}]`,
-  );
+  // Classe inconnue : on montre la référence Hypercar, mais en le disant (sinon
+  // l'IA prendrait ces chiffres pour ceux de la voiture du pilote).
+  const label = cls ? cls.label : "Hypercar values — the driver's class is unknown, use them only as a rough order";
+  lines.push(`## Ideal braking reference — ${gt.name} (${label}) [source: ${gt.source ?? "ApexPoints"}]`);
   lines.push(
     "Per-corner reference braking markers (community guide). Compare with the driver's data; this is a generic macro reference, not absolute truth (depends on car/setup/conditions).",
   );

@@ -196,7 +196,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         items: [
           {
             en: "Race engineer: with several minutes, lap times are now said \"2 minutes\" instead of \"2 minute\".",
-            fr: "Ingénieur de course : les chronos sont dits « 2 minutes, 8, 127 », avec « minutes » au pluriel et des pauses à la place du mot « virgule ».",
+            fr: "Ingénieur de course : les chronos sont dits « 2 minutes, 8, 127 » ou « 53 secondes, 760 », avec « minutes » au pluriel et des pauses à la place du mot « virgule ».",
             es: "Ingeniero de carrera: con varios minutos, los tiempos de vuelta se dicen ahora «2 minutos» en lugar de «2 minuto».",
             de: "Renningenieur: Bei mehreren Minuten werden Rundenzeiten jetzt mit „2 Minuten“ statt „2 Minute“ angesagt.",
             it: "Ingegnere di gara: con più minuti, i tempi sul giro vengono ora detti «2 minuti» invece di «2 minuto».",

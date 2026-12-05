@@ -1376,6 +1376,7 @@ export default {
     vLapTimeMany: "{{min}} Minuten {{sec}}",
     lapVoiceDec: ".",
     vLapTimeShort: "{{sec}} Sekunden",
+    vLapTimeShortFrac: "{{sec}}.{{frac}} Sekunden",
     /* Gesprochene Form von "1" Minute. */
     vMinOne: "eine",
     vPosGain: "P{{p}}, Position gewonnen | Gut gemacht, du bist P{{p}} | Einen Platz gewonnen, P{{p}}",

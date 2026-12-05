@@ -750,7 +750,14 @@ function cloudSegmentsSuite() {
   eq(lapVoiceText(1, "53.760", trFr), "une minute, 53, 760", "chrono dit : une minute, 53, 760");
   eq(lapVoiceText(2, "8.127", trFr), "2 minutes, 8, 127", "chrono dit : 2 minutes, 8, 127");
   eq(lapVoiceText(2, "23.4", trFr), "2 minutes, 23, 4", "chrono dit au dixième");
-  eq(lapVoiceText(0, "53.7", trFr), "53.7 secondes", "moins d'une minute : inchangé");
+  eq(lapVoiceText(0, "53.760", trFr), "53 secondes, 760", "moins d'une minute : 53 secondes, 760");
+  eq(lapVoiceText(0, "53.7", trFr), "53 secondes, 7", "moins d'une minute, au dixième");
+  eq(lapVoiceText(0, "53", trFr), "53 secondes", "moins d'une minute, secondes entières");
+  eq(
+    say("Tour bouclé, 53 secondes, 760"),
+    ["Tour bouclé", "cinquante-trois", "secondes", "sept cent", "soixante"],
+    "chrono sous la minute en voix préparée",
+  );
   eq(
     say("Pluie probable, 40 pour cent, dans environ 5 minutes"),
     ["Pluie probable", "quarante", "pour cent", "dans environ", "cinq", "minutes"],

@@ -1376,6 +1376,7 @@ export default {
     vLapTimeMany: "{{min}} minutes, {{sec}}",
     lapVoiceDec: ", ",
     vLapTimeShort: "{{sec}} secondes",
+    vLapTimeShortFrac: "{{sec}} secondes, {{frac}}",
     /* Forme parlée de « 1 » minute — « une » en français (sinon le TTS dit
        « un minute » au masculin). Injecté à la place de {{min}} quand min = 1. */
     vMinOne: "une",

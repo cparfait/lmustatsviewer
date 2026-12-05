@@ -10,14 +10,19 @@
  *  - `live.vLapTimeMany` : deux minutes et plus ;
  *  - `live.lapVoiceDec` : ce qui remplace le point décimal des secondes (« , » en français,
  *    « . » ailleurs — lu ensuite par `normalizeForTts`) ;
- *  - `live.vLapTimeShort` : moins d'une minute, inchangé.
+ *  - `live.vLapTimeShort` : moins d'une minute, secondes entières ;
+ *  - `live.vLapTimeShortFrac` : moins d'une minute, avec décimales — « 53 secondes, 760 »
+ *    en français (retour du mainteneur, 2026-12-05), « 53.760 seconds » ailleurs.
  */
 
 type Tr = (key: string, vars?: Record<string, unknown>) => string;
 
 /** `sec` : secondes en texte décimal (« 8.127 », « 23.4 »). */
 export function lapVoiceText(min: number, sec: string, t: Tr): string {
-  if (min <= 0) return t("live.vLapTimeShort", { sec });
+  if (min <= 0) {
+    const [whole, frac] = sec.split(".");
+    return frac ? t("live.vLapTimeShortFrac", { sec: whole, frac }) : t("live.vLapTimeShort", { sec });
+  }
   const said = sec.replace(".", t("live.lapVoiceDec"));
   return min === 1
     ? t("live.vLapTime", { min: t("live.vMinOne"), sec: said })

@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 15) — Coach IA : cartes de l'analyse sans couleur
+
+- Retour du mainteneur (captures) : analyse post-course toute en cartes neutres. Cause : la teinte vient du titre de rubrique (`TONE_RULES` de `AICoachPanel.tsx`) et le modèle local (gemma4:12b) reprend les titres de la méthode d'analyse (`ai/prompts/system.ts` : Rythme, Où se perd le temps, Cause, Action, Priorité), dont seul « Priorité » était reconnu. Sans rapport avec le chargement des langues (suite 13).
+- 🧪 **Non commité** : `TONE_RULES` complété dans les cinq langues — Rythme / Pace / Ritmo / Passo → bleu ; Où se perd le temps et Cause → ambre ; Action / Acción / Maßnahme / Azione → orange. « Analyse rapide » et « Analyse complète » restent neutres. Le système de teintes entier est un travail en cours de l'autre session, pas encore dans git : la retouche reste dans le fichier de travail et partira avec son commit. Pas d'entrée de changelog pour la même raison.
+- ✅ Les 21 titres (5 langues) contrôlés contre les règles ; `tsc -b` OK, eslint 0 erreur. **Non vu à l'écran.**
+- 📋 **Prochaine étape** : relancer une analyse dans l'app pour voir les couleurs ; l'autre session embarque la retouche avec son lot `AICoachPanel`.
+
 ### 2026-12-05 (suite 14) — Références OhneSpeed et vue d'ensemble : retours d'essai
 
 - Retours du mainteneur (captures) pendant le lot 5.1.

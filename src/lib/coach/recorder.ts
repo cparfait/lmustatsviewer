@@ -104,14 +104,3 @@ export async function stopCorpusRecording(name: string): Promise<string | null> 
   lines = [];
   return coachRef.saveCorpus(name, content);
 }
-
-/** Abandonne la capture en cours sans rien écrire. */
-export function cancelCorpusRecording(): void {
-  recording = false;
-  capped = false;
-  lines = [];
-  if (unlisten) {
-    unlisten();
-    unlisten = null;
-  }
-}

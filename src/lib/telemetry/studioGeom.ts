@@ -210,13 +210,3 @@ export function pedalRuns(
   }
   return out;
 }
-
-/** Chemin SVG d'une polyligne `pts[from..to]` (un point sur `step`). */
-export function polyline(pts: readonly Pt[], from = 0, to = pts.length - 1, step = 1): string {
-  if (to <= from || !pts.length) return "";
-  const r = (v: number) => Math.round(v * 10) / 10;
-  let d = `M${r(pts[from].x)},${r(pts[from].y)}`;
-  for (let i = from + step; i < to; i += step) d += `L${r(pts[i].x)},${r(pts[i].y)}`;
-  d += `L${r(pts[to].x)},${r(pts[to].y)}`;
-  return d;
-}

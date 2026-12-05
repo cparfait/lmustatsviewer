@@ -15,11 +15,6 @@ export function isFixedParam(p: Pick<SvmParam, "value" | "comment">): boolean {
   return FIXED_RX.test((p.comment ?? "").trim());
 }
 
-/** Paramètres d'en-tête / de texte, hors réglage (notes, symétrie…). */
-export function isMetaParam(key: string): boolean {
-  return /^(notes|symmetric)$/i.test(key);
-}
-
 /** Index écrit dans le fichier (`null` si le réglage est resté « par défaut »). */
 export function indexOf(p: Pick<SvmParam, "value">): number | null {
   const v = p.value.trim();

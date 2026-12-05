@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 3) — Audit 7.4 : exports sans aucun usage
+
+- Relevé par script (nom exporté absent de tout autre fichier de `src/`, suites comprises, et jamais utilisé dans son propre fichier) : 15 cas.
+- ✅ **Retirés (8)**, petits accesseurs ou utilitaires sans appelant : `cloudPrepState` (`cloudVoice.ts`), `COACH_PRESENCES` (`coach/presence.ts`), `cancelCorpusRecording` (`coach/recorder.ts`), `forecastTempNow` (`engineer/answers.ts`), `radioRounding` (`engineer/rounding.ts`), `isMetaParam` (`setupView.ts`), `polyline` (`telemetry/studioGeom.ts`), `logWarn` (`log.ts`).
+- ⏸️ **Laissés, décision du mainteneur (7)** : `AiCoachHelpModal` et `DictationEngine` (composants entiers jamais montés), `compareRadioStyles` (`voice.ts`, écoute comparée des deux profils radio), `drawWrapped` / `canvasPng` (`wrappedCard.ts`, gardés exprès d'après le commentaire de `ProfileCareer.tsx`), `isCapped` (`coach/recorder.ts`), et **`PHASE_START`** (`engineer/tone.ts`) : la constante « début de course où l'on assure » est déclarée mais `tone.ts` ne s'en sert pas — règle jamais branchée ou abandonnée, à trancher.
+- Hors périmètre : ~290 exports utilisés seulement dans leur propre fichier (surtout des seuils nommés) ; l'export y est inutile mais inoffensif.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. Aucun changement visible : pas d'entrée de changelog.
+- 📋 **Prochaine étape** : avis du mainteneur sur les 7 laissés (dont `PHASE_START`) ; `GuidedTour` (7.1) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
 ### 2026-12-05 (suite 2) — Audit 5.7 : Profil, message visible en cas d'échec de lecture
 
 - ✅ `Profile.tsx` : les trois lectures (vue d'ensemble des séances, records, activité en course) posent `loadError` ; ligne `LoadError` en tête de page, « Réessayer » relance les trois. Les réponses arrivées après démontage sont ignorées.

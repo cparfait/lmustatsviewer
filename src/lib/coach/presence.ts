@@ -17,7 +17,6 @@ import type { ModePolicy } from "./mode";
 export type CoachPresence = "normal" | "present" | "discreet" | "auto";
 export type PresenceLevel = Exclude<CoachPresence, "auto">;
 
-export const COACH_PRESENCES: readonly CoachPresence[] = ["normal", "present", "discreet", "auto"];
 /** Discret : tours minimaux entre deux conseils. */
 export const DISCREET_GAP_LAPS = 4;
 /** Auto : au-delà de cet écart à l'objectif (s), présent. */

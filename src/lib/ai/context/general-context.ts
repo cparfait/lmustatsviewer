@@ -127,6 +127,7 @@ export async function buildGeneralCoachContext(args: {
     "## Context: general question, outside any session",
     "No session, telemetry or live data is attached. Answer from the driver's local database below;",
     "if the question needs a specific session, say which one to open (Sessions page).",
+    "A greeting or small talk is fine: answer in one friendly line and suggest a question about the driver's data.",
   ].join("\n");
   return [head, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

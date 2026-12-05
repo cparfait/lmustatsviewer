@@ -51,6 +51,7 @@ export function Coach() {
           showVideoGuide={false}
           lapLinks={lapLinks}
           modes={false}
+          inline
           title={t("coachPage.title")}
         />
       ) : (

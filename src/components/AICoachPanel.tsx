@@ -270,7 +270,10 @@ export function CoachPanel({
   modes = true,
   title,
   followUpContext,
+  inline = false,
 }: {
+  /** Fil affiché dans la carte (page Coach) au lieu d'une fenêtre. */
+  inline?: boolean;
   /** Données à joindre à une question de suivi (ex. page Coach : circuits nouvellement cités) ; "" = rien. */
   followUpContext?: (question: string) => Promise<string>;
   /** Tuiles « Analyse rapide / complète » (analyse d'une séance) ; faux sur la page Coach. */
@@ -789,6 +792,91 @@ export function CoachPanel({
     );
   };
 
+  /** Boutons du fil (arrêt, lecture auto, écouter, copier, épingler) : fenêtre et page Coach. */
+  const toolbar = (
+    <>
+                {busy && (
+                  <Button variant="secondary" size="sm" className="h-7 gap-1.5" onClick={stopGeneration}>
+                    <CircleStop className="h-3.5 w-3.5" />
+                    {t("coach.stopGen")}
+                  </Button>
+                )}
+                <Button
+                  variant={autoRead ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => setAutoRead((v) => !v)}
+                  aria-label={t("coach.autoRead")}
+                  title={t("coach.autoRead")}
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant={reading ? "secondary" : "ghost"} size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={toggleRead}>
+                  {reading ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  {reading ? t("coach.stop") : t("coach.listen")}
+                </Button>
+                <Button variant="ghost" size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={() => void copy()}>
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                  {t("coach.copy")}
+                </Button>
+                {combo && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1.5"
+                    disabled={!lastAnswer || busy}
+                    onClick={() => void pinNote()}
+                    title={t("coach.pinTip")}
+                  >
+                    {pinned ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Pin className="h-3.5 w-3.5" />}
+                    {t("coach.pin")}
+                  </Button>
+                )}
+    </>
+  );
+
+  /** Fil de la conversation : fenêtre, ou directement la carte en mode `inline`. */
+  const threadBody = (
+    <>
+              {thread.map((turn, i) =>
+                turn.role === "user" ? (
+                  <div
+                    key={i}
+                    ref={i === thread.map((x) => x.role).lastIndexOf("user") ? lastUserRef : undefined}
+                    className="flex scroll-mt-2 justify-end"
+                  >
+                    <div className="max-w-[80%] rounded-lg bg-primary/10 px-3 py-1.5 text-sm text-foreground">
+                      {turn.display ?? turn.content}
+                    </div>
+                  </div>
+                ) : (
+                  <AssistantTurn
+                    key={i}
+                    text={turn.content}
+                    links={lapLinks}
+                    canPin={!!combo}
+                    onPin={pinObjective}
+                    pinLabel={t("coach.pin")}
+                    header={t("coach.objectives")}
+                  />
+                ),
+              )}
+              {busy && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t("coach.analyzing")}
+                </div>
+              )}
+              {error && <div className="text-sm text-destructive">{error}</div>}
+              {lastAnswer && !busy && (
+                <p className="text-[11px] text-muted-foreground/70">{t("coach.disclaimer")}</p>
+              )}
+              <p className="text-[10px] leading-snug text-muted-foreground/50">
+                {t("coach.sources")}
+              </p>
+    </>
+  );
+
   return (
     <div className="space-y-3">
       <Card className="overflow-hidden">
@@ -868,7 +956,7 @@ export function CoachPanel({
                 </div>
               )}
               {/* Analyse déjà faite (modale fermée) : on la rouvre sans la relancer. */}
-              {hasThread && !open && (
+              {hasThread && !open && !inline && (
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
@@ -887,6 +975,14 @@ export function CoachPanel({
                   {modes && modeTile("full")}
                 </div>
               </div>
+              {inline && (hasThread || busy || error) && (
+                <div className="space-y-3 rounded-lg border border-border bg-background/40">
+                  <div className="flex flex-wrap items-center justify-end gap-1 border-b border-border px-2 py-1.5 sm:gap-1.5">
+                    {toolbar}
+                  </div>
+                  <div className="space-y-5 px-3 pb-4 sm:px-4">{threadBody}</div>
+                </div>
+              )}
               {askBox}
             </>
           )}
@@ -955,7 +1051,7 @@ export function CoachPanel({
       )}
 
       {/* ── Modale : fil de conversation ── */}
-      {open && (
+      {open && !inline && (
         <div
           ref={overlayRef}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
@@ -970,43 +1066,7 @@ export function CoachPanel({
               </div>
               <div className="font-semibold text-sm">{title ?? t("coach.title")}</div>
               <div className="ml-auto flex items-center gap-1.5">
-                {busy && (
-                  <Button variant="secondary" size="sm" className="h-7 gap-1.5" onClick={stopGeneration}>
-                    <CircleStop className="h-3.5 w-3.5" />
-                    {t("coach.stopGen")}
-                  </Button>
-                )}
-                <Button
-                  variant={autoRead ? "secondary" : "ghost"}
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={() => setAutoRead((v) => !v)}
-                  aria-label={t("coach.autoRead")}
-                  title={t("coach.autoRead")}
-                >
-                  <Headphones className="h-3.5 w-3.5" />
-                </Button>
-                <Button variant={reading ? "secondary" : "ghost"} size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={toggleRead}>
-                  {reading ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                  {reading ? t("coach.stop") : t("coach.listen")}
-                </Button>
-                <Button variant="ghost" size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={() => void copy()}>
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                  {t("coach.copy")}
-                </Button>
-                {combo && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1.5"
-                    disabled={!lastAnswer || busy}
-                    onClick={() => void pinNote()}
-                    title={t("coach.pinTip")}
-                  >
-                    {pinned ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Pin className="h-3.5 w-3.5" />}
-                    {t("coach.pin")}
-                  </Button>
-                )}
+                {toolbar}
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeModal} aria-label={t("coach.close")}>
                   <X className="h-4 w-4" />
                 </Button>
@@ -1014,42 +1074,7 @@ export function CoachPanel({
             </div>
 
             <div className="flex-1 space-y-4 overflow-auto px-6 py-5">
-              {thread.map((turn, i) =>
-                turn.role === "user" ? (
-                  <div
-                    key={i}
-                    ref={i === thread.map((x) => x.role).lastIndexOf("user") ? lastUserRef : undefined}
-                    className="flex scroll-mt-2 justify-end"
-                  >
-                    <div className="max-w-[80%] rounded-lg bg-primary/10 px-3 py-1.5 text-sm text-foreground">
-                      {turn.display ?? turn.content}
-                    </div>
-                  </div>
-                ) : (
-                  <AssistantTurn
-                    key={i}
-                    text={turn.content}
-                    links={lapLinks}
-                    canPin={!!combo}
-                    onPin={pinObjective}
-                    pinLabel={t("coach.pin")}
-                    header={t("coach.objectives")}
-                  />
-                ),
-              )}
-              {busy && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {t("coach.analyzing")}
-                </div>
-              )}
-              {error && <div className="text-sm text-destructive">{error}</div>}
-              {lastAnswer && !busy && (
-                <p className="text-[11px] text-muted-foreground/70">{t("coach.disclaimer")}</p>
-              )}
-              <p className="text-[10px] leading-snug text-muted-foreground/50">
-                {t("coach.sources")}
-              </p>
+              {threadBody}
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-border px-5 py-3">

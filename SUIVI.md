@@ -847,6 +847,12 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Page Coach : réponses dans la page
+
+- ✅ Demande utilisateur : sur la page Coach, le fil s'affiche dans la carte, sans ouvrir de fenêtre. Nouveau prop `CoachPanel.inline`. La barre d'outils (arrêt, lecture auto, écouter, copier, épingler) et le fil sont extraits en constantes `toolbar` et `threadBody`, partagées par la fenêtre et la carte. En mode inline, pas de bouton « Voir l'analyse » ni de fenêtre.
+- ✅ Contexte général : une salutation reçoit une réponse courte et amicale au lieu du rappel « je ne réponds qu'au sim racing ».
+- 📋 Prochaine étape : décider d'une option « analyse approfondie » sur la page Coach (bilan de tous les circuits, budget plus grand).
+
 ### 2026-12-05 — Page Coach hors séance, modèle Ollama chargé, réponse coupée invisible
 
 - ✅ **Page `/coach`** (`routes/Coach.tsx`, menu entre Télémétrie et Stratégie, visible seulement si le Coach IA est activé) : on parle au coach sans séance ni jeu lancé.

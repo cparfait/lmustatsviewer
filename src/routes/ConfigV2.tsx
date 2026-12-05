@@ -171,6 +171,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import {
   DriverNameRow,
+  FirstNameField,
   MicDeviceRow,
   ShortcutCapture,
   ToggleRow,
@@ -1111,6 +1112,8 @@ export function ConfigV2() {
                     />
                   </div>
                 </div>
+
+                <FirstNameField withPhonetic />
 
                 <div className="space-y-1">
                   <label htmlFor="cfg-lmu-path" className="text-sm font-medium flex items-center gap-1.5">
@@ -2360,8 +2363,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         ))}
                       </div>
                     </div>
-                    <DriverNameRow />
 </ExpertOnly>
+                    <DriverNameRow />
                       </div>
                     </CollapsibleSection>
                     <ExpertOnly>

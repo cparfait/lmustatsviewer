@@ -66,12 +66,15 @@ export function SetupCompareAiPanel({
   b,
   idA,
   idB,
+  notesB,
   diffs,
 }: {
   a: Omit<CompareSide, "notes">;
   b: Omit<CompareSide, "notes">;
   idA: number;
-  idB: number;
+  /** `null` : B n'est pas un setup local (setup partagé en ligne), ses notes viennent de `notesB`. */
+  idB: number | null;
+  notesB?: string | null;
   diffs: SetupDiffSection[];
 }) {
   const { t, i18n } = useTranslation();
@@ -127,12 +130,12 @@ export function SetupCompareAiPanel({
   const run = async (detail: CompareDetail) => {
     const [svmA, svmB, style] = await Promise.all([
       setupsApi.getContent(idA).catch(() => null),
-      setupsApi.getContent(idB).catch(() => null),
+      idB != null ? setupsApi.getContent(idB).catch(() => null) : Promise.resolve(null),
       readDriverStyle(),
     ]);
     const messages = buildCompareMessages({
       a: { ...a, notes: svmA ? notesOf(svmA) : null },
-      b: { ...b, notes: svmB ? notesOf(svmB) : null },
+      b: { ...b, notes: svmB ? notesOf(svmB) : (notesB ?? null) },
       diffs,
       lang: i18n.language,
       style: styleForPrompt(style),

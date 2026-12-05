@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ai } from "../api";
 import type { Tr } from "../../i18n";
-import type { AIMessage, AIProvider } from "./types";
+import type { AIMessage, AIProvider, ChatOptions } from "./types";
 import { systemPrompt } from "./prompts/system";
 import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } from "./prompts/radio";
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
@@ -71,10 +71,11 @@ export async function chat(
   messages: AIMessage[],
   maxTokens: number,
   noFallback = false,
+  opts?: ChatOptions,
 ): Promise<string> {
-  if (noFallback) return chatOnce(provider, model, apiKey, messages, maxTokens);
+  if (noFallback) return chatOnce(provider, model, apiKey, messages, maxTokens, opts);
   return withFreeFallback({ provider, model, apiKey }, (tg) =>
-    chatOnce(tg.provider, tg.model, tg.apiKey, messages, maxTokens),
+    chatOnce(tg.provider, tg.model, tg.apiKey, messages, maxTokens, opts),
   );
 }
 
@@ -84,10 +85,11 @@ async function chatOnce(
   apiKey: string,
   messages: AIMessage[],
   maxTokens: number,
+  opts?: ChatOptions,
 ): Promise<string> {
   const url = provider.chatUrl(model, apiKey);
   const headers = provider.buildHeaders(apiKey);
-  let body = provider.buildBody(messages, model, maxTokens);
+  let body = provider.buildBody(messages, model, maxTokens, false, opts);
   let raw: unknown;
   // Option facultative refusée (ex. raisonnement coupé sur un modèle où il est
   // obligatoire) : relance avec la variante suivante du fournisseur (raisonnement
@@ -205,6 +207,17 @@ export async function classifyIntent(args: {
  * Conversation en **streaming** : relaie les tokens via `onToken` au fur et à
  * mesure (events Tauri émis par `ai_chat_stream`). Renvoie le texte complet.
  */
+/**
+ * Consigne ajoutée au prompt système quand le pilote a saisi son prénom : le
+ * coach l'appelle par ce prénom, sans le répéter à chaque phrase. Le prénom est
+ * réduit à une ligne courte (c'est une saisie libre qui part dans le prompt).
+ */
+export function driverNameNote(name: string | undefined): string {
+  const clean = (name ?? "").replace(/[\r\n"`]+/g, " ").trim().slice(0, 40);
+  if (!clean) return "";
+  return `\n\n# Driver\nThe driver's name is "${clean}". Address them by this name: once in your first sentence or first point, then at most once more. Never use another name.`;
+}
+
 export async function converseStream(args: {
   provider: AIProvider;
   model: string;
@@ -213,6 +226,8 @@ export async function converseStream(args: {
   history: AIMessage[];
   maxTokens: number;
   systemOverride?: string;
+  /** Nom du pilote à l'écrit (`writtenDriverName` : prénom, sinon nom de joueur) ; vide = non précisé. */
+  driverName?: string;
   onToken: (chunk: string) => void;
   /**
    * Appelé en fin de flux avec la raison d'une réponse **incomplète**
@@ -232,7 +247,8 @@ export async function converseStream(args: {
   if (last >= 0 && tail[last].role === "user") {
     tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${languageLock(lang)}` };
   }
-  const messages: AIMessage[] = [{ role: "system", content: resolveSystem(lang, systemOverride) }, ...tail];
+  const system = resolveSystem(lang, systemOverride) + driverNameNote(args.driverName);
+  const messages: AIMessage[] = [{ role: "system", content: system }, ...tail];
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.
   return withFreeFallback({ provider, model, apiKey }, (tg) =>

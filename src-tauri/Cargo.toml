@@ -22,6 +22,10 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # Raccourcis clavier globaux (spotter : Statut / Mute / Répète, actifs hors focus).
 tauri-plugin-global-shortcut = "2"
+# Liens `lmustats://` du site (setups partagés ouverts dans l'app, commands/deep_link.rs).
+tauri-plugin-deep-link = "2"
+# Une seule app à la fois : un second lancement (ou un lien) passe la main à la première.
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

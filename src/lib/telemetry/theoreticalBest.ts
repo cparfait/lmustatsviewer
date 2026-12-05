@@ -11,10 +11,12 @@
  */
 
 import type { Corner } from "./corners";
+import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
 
 export interface ApexBest {
   n: number;
   brakeDist: number; // m
+  apexDist?: number; // m (retrouver le virage officiel)
   minSpeed: number; // km/h (tour analysé)
   bestSpeed: number; // km/h (meilleur sur tous les tours, à ce virage)
   delta: number; // km/h (négatif = sous son meilleur)
@@ -49,6 +51,7 @@ export function compareToBestApex(target: Corner[], allLaps: Corner[][]): ApexBe
     return {
       n: c.n,
       brakeDist: c.brakeDist,
+      apexDist: c.apexDist,
       minSpeed: c.minSpeed,
       bestSpeed: best,
       delta: c.minSpeed - best,
@@ -57,7 +60,7 @@ export function compareToBestApex(target: Corner[], allLaps: Corner[][]): ApexBe
 }
 
 /** Résumé (EN, compact) pour le contexte du coach. Met en avant les virages sous l'optimum. */
-export function summarizeTheoreticalBest(rows: ApexBest[]): string {
+export function summarizeTheoreticalBest(rows: ApexBest[], namer?: CornerNamer | null): string {
   if (rows.length === 0) return "";
   const below = rows
     .filter((r) => r.delta <= -SIGNIFICANT)
@@ -70,7 +73,7 @@ export function summarizeTheoreticalBest(rows: ApexBest[]): string {
   }
   for (const r of below) {
     lines.push(
-      `T${r.n} @ ${(r.brakeDist / 1000).toFixed(2)}km: apex ${r.minSpeed.toFixed(0)} km/h — your best here ${r.bestSpeed.toFixed(0)} (${r.delta.toFixed(0)})`,
+      `${cornerTag(r.n, r.apexDist, namer)} @ ${(r.brakeDist / 1000).toFixed(2)}km: apex ${r.minSpeed.toFixed(0)} km/h — your best here ${r.bestSpeed.toFixed(0)} (${r.delta.toFixed(0)})`,
     );
   }
   return lines.join("\n");

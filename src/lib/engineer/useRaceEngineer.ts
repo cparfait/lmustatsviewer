@@ -16,6 +16,7 @@
  * gère » lu par le coach par virage.
  */
 
+import { spokenDriverName } from "@/lib/driverName";
 import { useEffect, useMemo, useRef } from "react";
 import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
 import { appLog, config, live as liveApi, type LiveData } from "@/lib/api";
@@ -431,7 +432,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const budgets = useAppStore((s) => s.radioBudgets);
   const replay = useAppStore((s) => s.radioReplay);
   const tenth = useAppStore((s) => s.voiceLapPrecision) === "tenth";
-  const driverName = useAppStore((s) => s.radioDriverName);
+  // Nom tel que la voix le dit : prononciation, sinon prénom, sinon nom de joueur.
+  const driverName = useAppStore((s) => spokenDriverName(s.radioDriverName, s.radioDriverPhonetic, s.playerName));
   const proximity = useAppStore((s) => s.proximitySpotter);
   const spotterTuning = useAppStore((s) => s.spotterTuning);
   const coexistMode = useAppStore((s) => s.coexistMode);

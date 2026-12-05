@@ -170,6 +170,26 @@ export function TrackMap({
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
+    // Cadrage sur la piste entière : un tour partiel (annulé, sortie des stands)
+    // ne couvre pas tout le circuit, alors que le ruban de piste, lui, est complet.
+    if (trackSurface && !plain) {
+      for (const [la, lo] of [
+        [trackSurface.leftLat, trackSurface.leftLon],
+        [trackSurface.rightLat, trackSurface.rightLon],
+      ]) {
+        const m = Math.min(la.length, lo.length);
+        for (let i = 0; i < m; i++) {
+          const gx = (lo[i] - lon0) * cosLat;
+          const gy = la[i] - lat0;
+          const x = gx * cr - gy * sr;
+          const y = gx * sr + gy * cr;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
 
     const spanX = maxX - minX || 1e-9;
     const spanY = maxY - minY || 1e-9;
@@ -192,7 +212,7 @@ export function TrackMap({
     // projetée dans le MÊME repère absolu et se superpose exactement.
     const proj = { lat0, lon0, cosLat, minX, minY, scale, pad, cr, sr };
     return { pts, boxW, boxH, proj, centroid: { x: sumX / n, y: sumY / n } };
-  }, [lat, lon, plain, northUp]);
+  }, [lat, lon, plain, northUp, trackSurface]);
 
   // Projette une trace GPS (lat/lon) dans le repère de `geom` (même origine /
   // échelle que le tour courant → superposition exacte) puis renvoie un chemin

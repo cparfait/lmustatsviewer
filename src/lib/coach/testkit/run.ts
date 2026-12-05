@@ -31,6 +31,7 @@ import { run as runPredict } from "./suites/predict.suite";
 import { run as runMic } from "./suites/mic.suite";
 import { run as runRules } from "./suites/rules.suite";
 import { run as runPageState } from "./suites/pagestate.suite";
+import { run as runNumbering } from "./suites/numbering.suite";
 
 runPure();
 runCoach();
@@ -54,6 +55,7 @@ runPredict();
 runMic();
 runRules();
 runPageState();
+runNumbering();
 void (async () => {
   await runVoice();
   await runFreeAi();

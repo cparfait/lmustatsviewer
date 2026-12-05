@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ChevronLeft, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, Pause, Play } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, PanelRightClose, PanelRightOpen, Pause, Play } from "lucide-react";
 import { TelemetryChart, type TelemetrySeries } from "@/components/telemetry/TelemetryChart";
 import { TrackMap } from "@/components/telemetry/TrackMap";
 import { TyreCard } from "@/components/telemetry/TyreCard";
@@ -27,6 +27,7 @@ import type { TelemetryChannelData, TelemetryMeta } from "@/lib/api";
 import { gearLabel } from "@/lib/telemetry/format";
 import { formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import { usePageState } from "@/lib/usePageState";
 
 type Phase = "braking" | "mid" | "exit";
 
@@ -99,8 +100,11 @@ export function TelemetryStudio(p: StudioProps) {
   const wheel = (name: string): number[][] => data.channels.find((c) => c.name === name)?.values ?? [];
 
   const [tab, setTab] = useState<"telemetry" | "tyres" | "analysis">("telemetry");
+  // Panneau des courbes : étroit par défaut (la carte garde la place, circuit entier visible), élargi à la demande.
+  const [panelOpen, setPanelOpen] = usePageState<boolean>("telemetry.studioPanel", false);
   const [axis, setAxis] = useState<"dist" | "time">("dist");
-  const [chase, setChase] = useState(true);
+  // Vue d'ensemble par défaut : le circuit entier, centré dans la zone libre.
+  const [chase, setChase] = useState(false);
   const [ghost, setGhost] = useState(true);
   const [viewMeters, setViewMeters] = useState(420);
   const [navMode, setNavMode] = useState<"corners" | "sectors">("corners");
@@ -123,7 +127,7 @@ export function TelemetryStudio(p: StudioProps) {
     });
     for (const r of [leftRef, rightRef, chartsRef]) if (r.current) ro.observe(r.current);
     return () => ro.disconnect();
-  }, [tab]);
+  }, [tab, panelOpen]);
 
   // ── Géométrie (projection commune aux deux tours) ─────────────────────────
   const lat = ch(data, "GPS Latitude");
@@ -496,8 +500,11 @@ export function TelemetryStudio(p: StudioProps) {
       )}
 
       {/* ── Côté droit : cartes pilote + panneau ── */}
-      <div ref={rightRef} className="absolute bottom-3 right-3 top-3 flex w-[min(640px,46%)] flex-col gap-2">
-        <div className="flex gap-2">
+      <div
+        ref={rightRef}
+        className={cn("absolute bottom-3 right-3 top-3 flex flex-col gap-2", panelOpen ? "w-[min(640px,46%)]" : "w-[340px]")}
+      >
+        <div className={cn("flex gap-2", !panelOpen && "flex-col")}>
           {driverCard("me")}
           {compare && driverCard("ref")}
         </div>
@@ -516,6 +523,15 @@ export function TelemetryStudio(p: StudioProps) {
                 {t(`studio.tab_${k}`)}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setPanelOpen((o) => !o)}
+              className="px-2.5 text-muted-foreground hover:text-foreground"
+              title={t(panelOpen ? "studio.panelHide" : "studio.panelShow")}
+              aria-label={t(panelOpen ? "studio.panelHide" : "studio.panelShow")}
+            >
+              {panelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+            </button>
           </div>
 
           <div ref={chartsRef} className={cn("min-h-0 flex-1 p-2", tab === "telemetry" ? "overflow-hidden" : "overflow-y-auto")}>
@@ -552,7 +568,7 @@ export function TelemetryStudio(p: StudioProps) {
               })}
 
             {tab === "tyres" && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className={cn("grid gap-2", panelOpen ? "grid-cols-2" : "grid-cols-1")}>
                 {WHEELS.map((w, wi) => (
                   <TyreCard
                     key={w}
@@ -579,7 +595,7 @@ export function TelemetryStudio(p: StudioProps) {
                     <div>
                       <h4 className="mb-1 font-semibold">{t("studio.topLosses")}</h4>
                       {zones.length === 0 && <p className="text-xs text-muted-foreground">{t("studio.noLoss")}</p>}
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className={cn("grid grid-cols-1 gap-2", panelOpen && "sm:grid-cols-3")}>
                         {zones.slice(0, 3).map((z) => (
                           <button
                             key={z.n}
@@ -604,7 +620,7 @@ export function TelemetryStudio(p: StudioProps) {
                         ))}
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className={cn("grid grid-cols-1 gap-3", panelOpen && "sm:grid-cols-2")}>
                       <div>
                         <h4 className="mb-1 font-semibold">{t("studio.radar")}</h4>
                         <StudioRadar scores={radar} />

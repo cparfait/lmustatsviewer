@@ -11,6 +11,7 @@ import { formatTime } from "../../utils";
 import type { TelemetryMeta, TelemetryChannelData } from "../../api";
 import { cachedConfigFlag, FLAG_OFFICIAL_LAPS } from "../../configFlag";
 import { fastestOfficialLap, hasOfficialTimes, lapStatuses } from "../../telemetry/officialLaps";
+import { DETECTED_CORNERS_NOTE } from "../knowledge/corner-numbering";
 
 const MAX_LAPS = 30;
 
@@ -90,6 +91,8 @@ export function buildTelemetryContext(
   historyText?: string,
   /** Connaissance circuit couplée (freinages + vidéo, via `buildTrackKnowledgeText`). */
   trackKnowledgeText?: string,
+  /** Setup `.svm` de la session rattachée (via `buildSetupSummary`), si disponible. */
+  setupText?: string,
 ): TelemetryContext {
   const info = meta.info;
   const car = info.car_model || info.car_name || "";
@@ -133,6 +136,12 @@ export function buildTelemetryContext(
     lines.push(`Fastest lap: ${formatTime(best.duration)} (L${best.lap})`);
   }
 
+  // Virages détectés (« C… ») : une seule note pour tous les blocs qui les citent.
+  if ([metricsText, theoreticalBestText, comparisonText, cornersText].some((t) => t && t.trim())) {
+    lines.push("");
+    lines.push(DETECTED_CORNERS_NOTE);
+  }
+
   // Métriques de pilotage par phase (freinage/entrée/milieu/sortie, hybride…).
   if (metricsText && metricsText.trim()) {
     lines.push("");
@@ -172,6 +181,12 @@ export function buildTelemetryContext(
     lines.push(electronicsText);
   }
 
+  // Setup réel de la session rattachée → conseils de réglage ancrés.
+  if (setupText && setupText.trim()) {
+    lines.push("");
+    lines.push(setupText);
+  }
+
   // Mémoire longitudinale : historique du combo (PB, tendance secteurs).
   if (historyText && historyText.trim()) {
     lines.push("");
@@ -190,7 +205,7 @@ export function buildTelemetryContext(
   if (!cornersText || !cornersText.trim()) {
     lines.push("- Per-corner braking/apex analysis: no full lap available in this recording.");
   }
-  lines.push("- Car setup (.svm): not linked.");
+  if (!setupText || !setupText.trim()) lines.push("- Car setup (.svm): not linked.");
 
   return { text: lines.join("\n"), carClass: info.car_class, hasLaps: laps.length > 0 };
 }

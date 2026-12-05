@@ -11,6 +11,8 @@ import type { SetupDiffSection } from "@/lib/api";
 import { formatTime } from "@/lib/utils";
 import { compareByRules, isNeutralRule } from "@/lib/setupCompareRules";
 import lab from "@/i18n/lab";
+import { LMU_GARAGE_TEXT } from "@/lib/ai/knowledge/lmu-expert";
+import { expertProfileText } from "@/lib/ai/knowledge/track-knowledge";
 
 export interface CompareSide {
   name: string;
@@ -106,8 +108,9 @@ export function buildCompareMessages(args: { a: CompareSide; b: CompareSide; dif
     "Explain what the differences do to the car's behaviour, grouped by theme (aero, mechanical balance, " +
     "brakes, differential, electronics, tyres, ride height, gearing, fuel/energy), per corner phase when relevant " +
     "(braking, entry, mid-corner, exit, straights). Then say when to prefer A and when to prefer B. " +
-    "Use ONLY the values given: never invent numbers, never claim a lap time that is not given. In LMU files the " +
-    "index increases with stiffness, wing angle, locking, ride height and aid level, and RearBrakeSetting increases toward the REAR. " +
+    "Use ONLY the values given: never invent numbers, never claim a lap time that is not given. " +
+    LMU_GARAGE_TEXT +
+    " Stiffness, wing angle, differential locking, ride height, packer thickness and aid level rise with the index. " +
     "If the two setups are for different tracks or cars, say first that the comparison is limited. " +
     "When an 'App rule-based reading' is given, follow it for the direction and effect of each change and never contradict it; " +
     "your job is to group, explain and conclude. " +
@@ -123,6 +126,7 @@ export function buildCompareMessages(args: { a: CompareSide; b: CompareSide; dif
   const user = [
     side("A", a),
     side("B", b),
+    expertProfileText(`${a.carClass} ${a.car}`, a.circuit),
     style ? `Driver preference: ${style}` : "",
     ruleFactsText(diffs),
     total === 0

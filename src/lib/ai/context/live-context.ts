@@ -68,6 +68,7 @@ export function buildLiveContext(data: LiveData): string {
   if (p) {
     lines.push("");
     lines.push("## You");
+    if (me?.vehicle_name || me?.vehicle_class) lines.push(`Car: ${me.vehicle_name || "?"}${me.vehicle_class ? ` (${me.vehicle_class})` : ""}`);
     // Multiclasse : la position qui compte est celle de la classe (la générale
     // mélange des voitures qui ne se battent pas entre elles).
     const cp = playerClassPosition(data.standings);

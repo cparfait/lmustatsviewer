@@ -35,6 +35,11 @@ const TRACKS: TrackGeo[] = [
   { match: ["americas", "cota", "austin"], lat: 30.13, lon: -97.64, tz: -6, dst: "us" },
   { match: ["road atlanta", "atlanta"], lat: 34.15, lon: -83.81, tz: -5, dst: "us" },
   { match: ["long beach"], lat: 33.77, lon: -118.19, tz: -8, dst: "us" },
+  { match: ["daytona"], lat: 29.19, lon: -81.07, tz: -5, dst: "us" },
+  { match: ["laguna"], lat: 36.58, lon: -121.75, tz: -8, dst: "us" },
+  // US Track Pack 3 (8/12/2026). L'Indiana suit l'heure d'été américaine depuis 2006.
+  { match: ["watkins"], lat: 42.34, lon: -76.93, tz: -5, dst: "us" },
+  { match: ["indianapolis"], lat: 39.79, lon: -86.23, tz: -5, dst: "us" },
 ];
 
 export function trackGeo(track: string): TrackGeo | null {

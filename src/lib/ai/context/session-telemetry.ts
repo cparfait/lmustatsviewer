@@ -10,7 +10,7 @@
  * Les chargeurs `load*Text` sont partagés avec `AICoachPanel` (page Télémétrie).
  */
 
-import { telemetry } from "../../api";
+import { setups, telemetry, tracks } from "../../api";
 import type { SessionDetail, TelemetryFileInfo, TelemetryMeta } from "../../api";
 import { formatTime } from "../../utils";
 import { buildElectronicsSummary, ELEC_CHANNELS } from "./telemetry-context";
@@ -19,6 +19,9 @@ import { computeLapMetrics, summarizeLapMetrics } from "../../telemetry/lapMetri
 import { compareToBestApex, summarizeTheoreticalBest } from "../../telemetry/theoreticalBest";
 import { cachedConfigFlag, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_TELEM_LINK, readConfigFlag } from "../../configFlag";
 import { fastestOfficialLap, lapStatuses } from "../../telemetry/officialLaps";
+import { officialCornerDists } from "../../engineer/cornerVoice";
+import { DETECTED_CORNERS_NOTE, makeCornerNamer, type CornerNamer } from "../knowledge/corner-numbering";
+import { buildSetupSummary } from "./setup-context";
 
 /** Fenêtre de recherche autour du `timestamp` de la session (début de l'événement). */
 const BEFORE_S = 10 * 60;
@@ -108,10 +111,58 @@ export async function loadElectronicsText(meta: TelemetryMeta): Promise<string> 
   return buildElectronicsSummary(d);
 }
 
+/** Repérage officiel des virages par circuit (tracé lu une fois par circuit). */
+const namerCache = new Map<string, Promise<CornerNamer | null>>();
+
+/**
+ * Virage officiel d'un sommet détecté (par la distance), d'après le tracé connu du
+ * circuit et la fiche officielle ; null si le circuit n'a pas de repères fiables.
+ */
+export function loadCornerNamer(track: string, course?: string): Promise<CornerNamer | null> {
+  const c = course || track;
+  const key = `${track}|${c}`;
+  let p = namerCache.get(key);
+  if (!p) {
+    p = (async () => {
+      const outline = await tracks
+        .outline(c)
+        .then((o) => o ?? (track && track !== c ? tracks.outline(track) : null))
+        .catch(() => null);
+      if (!outline || outline.dists.length < 30) return null;
+      let list = officialCornerDists(c, outline.points, outline.dists);
+      if (!list.length && track && track !== c) list = officialCornerDists(track, outline.points, outline.dists);
+      return makeCornerNamer(list, outline.dists[outline.dists.length - 1] + 10);
+    })().catch(() => null);
+    namerCache.set(key, p);
+    // Tracé pas encore connu (appris en roulant) : on retentera au prochain appel.
+    void p.then((n) => {
+      if (!n) namerCache.delete(key);
+    });
+  }
+  return p;
+}
+
+const namerOf = (meta: TelemetryMeta) => loadCornerNamer(meta.info.track, meta.info.track_layout);
+
+/**
+ * Setup `.svm` de la session de résultats rattachée à cet enregistrement (option
+ * « rattacher la télémétrie aux résultats »), résumé pour le coach ; "" sinon.
+ */
+export async function loadLinkedSetupText(meta: TelemetryMeta): Promise<string> {
+  if (!(await readConfigFlag(FLAG_TELEM_LINK))) return "";
+  const link = await telemetry.linkForFile(meta.info.path);
+  if (!link) return "";
+  const linked = await setups.getForSession(link.session_id);
+  if (linked.length === 0) return "";
+  const svm = await setups.getContent(linked[0].id);
+  return buildSetupSummary(svm, linked[0].name);
+}
+
 /** Virages + métriques par phase du tour le plus rapide (≈ pleine résolution). */
 export async function loadFastestLapTexts(meta: TelemetryMeta): Promise<{ corners: string; metrics: string }> {
   const fastest = fastestLap(meta);
   if (!fastest) return { corners: "", metrics: "" };
+  const namer = await namerOf(meta);
   const channels = [
     "Ground Speed",
     "Brake Pos",
@@ -148,8 +199,9 @@ export async function loadFastestLapTexts(meta: TelemetryMeta): Promise<{ corner
       },
       { carClass: meta.info.car_class },
     ),
+    namer,
   );
-  return { corners: summarizeCorners(corners), metrics };
+  return { corners: summarizeCorners(corners, namer), metrics };
 }
 
 /** Meilleure vitesse d'apex par virage sur les tours propres (meilleur théorique « self »). */
@@ -181,7 +233,8 @@ export async function loadTheoreticalBestText(meta: TelemetryMeta): Promise<stri
   const valid = results.filter((r): r is { lap: number; corners: Corner[] } => r != null);
   const fast = valid.find((r) => r.lap === fastest.lap);
   if (!fast || fast.corners.length === 0) return "";
-  return summarizeTheoreticalBest(compareToBestApex(fast.corners, valid.map((v) => v.corners)));
+  const namer = await namerOf(meta);
+  return summarizeTheoreticalBest(compareToBestApex(fast.corners, valid.map((v) => v.corners)), namer);
 }
 
 /** Enregistrement télémétrie de la session (voiture du joueur), ou null. */
@@ -242,6 +295,7 @@ export async function buildSessionTelemetryText(detail: SessionDetail): Promise<
   lines.push(
     "Recorded lap numbers may differ from the results table; match laps by time. The corner list below is the FASTEST recorded lap — compare its braking points with the braking reference (track knowledge section).",
   );
+  if (lap.metrics.trim() || theo.trim() || lap.corners.trim()) lines.push(DETECTED_CORNERS_NOTE);
   if (lap.metrics.trim()) lines.push("", lap.metrics);
   if (theo.trim()) lines.push("", theo);
   if (lap.corners.trim()) {

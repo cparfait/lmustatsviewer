@@ -40,6 +40,7 @@ import { useRadioFeedback } from "@/lib/engineer/useRadioFeedback";
 import { CommunityInvite } from "@/components/CommunitySettings";
 import { useOverlayShortcut } from "@/lib/useOverlayShortcut";
 import { useCommunitySync } from "@/lib/useCommunitySync";
+import { useDeepLinks } from "@/lib/useDeepLinks";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 // Pages chargées à la demande : seul l'accueil (Dashboard), l'onboarding et
@@ -145,6 +146,10 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
+
+  // Liens `lmustats://setup/<id>` du site : téléchargement proposé (nom modifiable),
+  // une fois l'app configurée (dossier du jeu connu).
+  useDeepLinks(configLoaded && isConfigured && !onboardingActive);
 
   // Navigation déclenchée depuis le menu du system tray.
   useEffect(() => {

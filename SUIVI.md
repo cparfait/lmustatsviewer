@@ -847,6 +847,115 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 (suite 6) — Comparaison : le setup mixte se voit ; contrôle de typage corrigé
+
+- ✅ **Retour mainteneur** : « proposer de sélectionner les paramètres pour créer un nouveau setup » sur la page Comparer. La fonction existait (colonne « Garder » A/B, « Tout A / Tout B » par section, barre « Créer le setup mixte » collée en bas) mais restait invisible avant le premier choix. Ajout d'une ligne sous la barre d'action (même voiture, au moins un écart, hors setup en ligne) qui l'explique, avec un bouton « Choisir les réglages » qui fait défiler jusqu'au tableau (`#compare-diffs`). Textes `setupCompare.mixIntro/mixPick` (5 langues).
+- ⚠️ **Contrôle de typage** : `npx tsc --noEmit -p .` ne vérifie RIEN (le `tsconfig.json` racine a `files: []` et ne fait que référencer). La bonne commande est `npx tsc -p tsconfig.app.json --noEmit` (ou `tsc -b`, comme `npm run build`). Les « tsc propre » des entrées suite 2, 3 et 5 reposaient sur la mauvaise commande ; relancé avec la bonne sur tout le travail du jour : aucune erreur.
+- ✅ ESLint propre, 9 258 tests OK.
+- 📋 **Prochaine étape** : essai du mainteneur ; toujours utiliser `tsc -p tsconfig.app.json`.
+
+### 2026-12-05 (suite 5) — Setups partagés : « Comparer au mien »
+
+- ✅ **Demande mainteneur** : comparer un setup en ligne au sien sans le télécharger.
+- ✅ **Rust** : `compare_setup_with_content(id_a, content_b)` compare un setup local à un contenu `.svm` reçu, sans rien écrire (512 Ko au plus). Le calcul des écarts est sorti dans `diff_svm`, partagé avec `compare_setups` ; test `diff_tests`.
+- ✅ **Page Comparer** (`SetupCompare.tsx`), `?shared=<id>[&a=<id>]` :
+  - B = setup partagé lu par `setups/item` sans `download=1` (le compteur de téléchargements ne bouge pas), affiché en carte fixe « Setup partagé (en ligne) » ;
+  - A proposé d'office : celui demandé, sinon le plus récent de la même voiture sur le même circuit ;
+  - comparaison lancée d'elle-même ; IA (notes de B tirées de l'item) et lecture par règles comme d'habitude ;
+  - inversion A/B, colonne « Garder » et setup mixte masqués (B n'est pas un fichier local).
+- ✅ **Boutons « Comparer au mien »** : liste Communauté (`CommunitySetupsView`) et onglet Partage de la fiche (`SetupSharePanel`, avec A = la fiche ouverte). Textes `lab.share.compareMine/compareMineTip/onlineSide` (5 langues).
+- ✅ `tsc` propre, ESLint propre, 9 256 tests OK, `cargo check` et `cargo test diff_tests` OK.
+- ⏳ Pas vu dans l'app (il faut l'app Tauri et un setup partagé par un autre joueur).
+- 📋 **Prochaine étape** : essai du mainteneur ; plus tard, permettre de prendre des réglages du setup en ligne (setup mixte) sans tout télécharger.
+
+### 2026-12-05 (suite 4) — Coach IA : une seule numérotation des virages, setup lié au coach télémétrie
+
+**Demande** (revue des prompts, session parente) : trois numérotations de virages coexistaient dans le contexte IA (ordre de détection, numéros ApexPoints décalés, numéros officiels) ; le coach télémétrie écrivait « setup not linked » en dur.
+
+- ✅ **Règle unique** (`src/lib/ai/knowledge/corner-numbering.ts`) : seul le numéro officiel s'écrit « T… ». Les virages détectés s'écrivent « C1, C2… » et portent le nom officiel entre crochets quand le tracé connu du circuit permet de rattacher le sommet au repère officiel (≤ 80 m, via `officialCornerDists` / `nearestCorner` de `cornerVoice.ts`) : « C3 [La Source (T1)] ». Une note (`DETECTED_CORNERS_NOTE`) explique la convention une fois avant les blocs (C… propres à chaque tour, rapprochement par la position km, jamais de numéro inventé).
+- ✅ Appliquée à `summarizeCorners`, `summarizeLapMetrics`, `summarizeTheoreticalBest`, `summarizeLapAnalysis` (paramètre `namer` facultatif) ; `Corner` et `ApexBest` gagnent `apexDist`. Repérage chargé par `loadCornerNamer` (`session-telemetry.ts`, tracé lu une fois par circuit, nul non mis en cache car le tracé peut s'apprendre en roulant) ; post-course et coach télémétrie.
+- ✅ **Guide de freinage** (`braking-guide.ts`) : les numéros ApexPoints ne sont plus écrits ; numéro officiel retrouvé par le nom (`officialNumberForName` : exact, puis mots entiers, parenthèse, noms composés « A / B »), sinon nom seul. Ex. Imola « Tosa (T7) » au lieu de « T5 Tosa ». `trackCornerNames` réutilise le même regroupement officiel.
+- ✅ **Coach télémétrie** : `loadLinkedSetupText` (session rattachée via `telemetry.linkForFile`, option `FLAG_TELEM_LINK`, puis `setups.getForSession` + `buildSetupSummary`) ; `buildTelemetryContext` prend `setupText` et ne garde « Car setup (.svm): not linked. » qu'en son absence.
+- ✅ Suite `numbering.suite.ts` ; `tsc` propre, `npm test` 9 207/9 207 (base `cdcc425`). Changelog 1.0.11 (fixed). Non vérifié dans l'app avec une vraie séance.
+- ⚠️ Non traité : le coach live (`engineer/ask.ts`, `windows.ts`) écrit encore « T{n} » de détection dans ses diagnostics.
+- 📋 **Prochaine étape** : contrôler en jeu une analyse télémétrie à Spa ou Monza (repères officiels présents) que les virages arrivent en « C… [Nom (Tn)] » et que le setup lié apparaît ; puis aligner le coach live sur la même convention.
+
+### 2026-12-05 (suite 3) — Coach IA expert classe / circuit / jeu ; prompt de l'audit revu
+
+- ✅ **Nouveau `ai/knowledge/lmu-expert.ts`** (savoir maison qualitatif, sans chiffre de BoP ni de voiture) :
+  - fiche par classe (Hypercar, LMP2, LMGT3) ;
+  - fiche « réglage » des 13 circuits du jeu (Lusail compris, absent du guide de freinage) ;
+  - conventions du garage LMU : affichage = min + index × pas, sens du carrossage, répartition avant:arrière, index 0 = minimum réglementaire, pressions à froid ;
+  - doctrine de réglage et guide symptôme → leviers par ordre de priorité.
+- ✅ **Audit, réponse en mots** : chaque réglage liste ses deux sens en mots (« softer » / « stiffer », « bias forward »…), seulement ceux encore possibles (butée), avec la valeur qu'ils donnent quand la table des crans la connaît. L'IA renvoie `move` (un de ces mots), le moteur en déduit le sens ; `dir` reste accepté en repli.
+  - Pourquoi : la sonde montrait `+1` (plus dur) avec la raison « adoucit ». Avec les mots, plus aucune contradiction sur 4 sondes.
+- ✅ **Audit, garde-fous** :
+  - cartes au sens inconnu (TC Slip, ABS, carte moteur, hybride) marquées « effect unknown », l'IA n'y touche que sur demande ;
+  - sans ressenti, 3 changements au plus (`MAX_GENERAL_CHANGES`, appliqué par le moteur) ;
+  - id mal recopié retrouvé s'il ne désigne qu'un réglage (`findSetting`) ;
+  - pressions et refroidissement seulement si le pilote parle de pneus ou de températures ;
+  - Ollama en JSON : température 0,3.
+- ✅ **Sondes** (AMG GT3, Imola, `gemma4:12b`, 2 s par réponse) :
+  - sortie survireuse + vibreurs → plus de TC, barre arrière plus souple, détente rapide arrière plus souple ;
+  - instabilité dans Tamburello et la Piratella → plus d'aileron, avant plus haut, compression rapide arrière plus dure.
+- ✅ **Revue des autres flux** (agent en lecture seule) ; corrigé :
+  - `buildTrackKnowledgeText` ajoute le profil classe/circuit et la liste « Corners of this track » : l'analyse post-course et le coach télémétrie peuvent nommer les virages ;
+  - coach live : ligne « Car: modèle (classe) » et profil du combo dès qu'il y a une question ;
+  - comparaison IA : conventions du garage exactes et profil du combo ;
+  - guide de freinage : classe inconnue → référence Hypercar annoncée comme telle.
+- ⏳ **Relevé, pas fait** :
+  - numérotation des virages à unifier (ordre de détection / ApexPoints / officielle) ;
+  - coach télémétrie : « setup not linked » codé en dur ;
+  - composés radio selon la classe ;
+  - `radioCard` muet sur les réglages quand le setup est imposé ;
+  - fiches d'ingénierie hybride / sans ABS / migration ;
+  - guide de freinage absent pour Fuji, Bahrain, Sebring, Portimão, COTA, Interlagos, Lusail : pas de source fiable, rien d'inventé.
+- ✅ `tsc` propre, ESLint sans nouvel avertissement, 9 219 tests OK.
+- 📋 **Prochaine étape** : essai du mainteneur (audit dans l'app) ; traiter la numérotation des virages et le setup lié au coach télémétrie.
+
+### 2026-12-05 (suite 2) — Audit IA : tous les réglages modifiables au garage, bouton Appliquer par ligne
+
+- ✅ **Décision mainteneur** : l'audit relit tout ce qui se règle au garage du jeu, pas seulement les 13 leviers. `auditSettings` (`setupAudit.ts`) remplace `auditLevers` / `LEVER_SEMANTICS` : chaque paramètre à index entier (index retrouvés compris) sauf ce qui est figé (N/A, Fixed, Non-adjustable) ; ce qui n'a qu'un cran (borne = 0) ; les sections GENERAL et BASIC (stratégie, réglages de base) ; la gomme, TC/ABS « Available », la boîte auto, RearSplit et RatioSet ; FrontDiff* en propulsion ; les états (Standard/Detached/Off…) sans borne, sauf une barre « Detached », qui est son cran 0 ; les réglages souvent figés (chasse, SteerLock, RevLimit, BrakeMigration, disques/plaquettes, hybride, tender…) laissés au cran 0 sans borne connue ; l'hybride sur une voiture non Hypercar.
+- ✅ **Roues** : une paire avant (ou arrière) au même cran devient un seul réglage `FRONT.Clé` / `REAR.Clé` (les deux roues bougent) ; sinon chaque roue à part.
+- ✅ **Prompt** : id, cran, butée, sens de +1 quand il est sûr (`HINTS`), texte des crans voisins tiré de la table des crans ; jusqu'à 8 changements (`MAX_AUDIT_CHANGES`), 1 200 jetons. `parseAuditReply` valide sur les ids (casse tolérée, `lever` accepté en repli).
+- ✅ **Panneau** : bouton « Appliquer » par proposition (demande du mainteneur), et « Appliquer la sélection (n) » pour les cases cochées. Les propositions restantes survivent au rechargement ou à l'ouverture de la nouvelle version (`pending`, par id de setup). Libellés : `paramLabel` + zone des roues (`lab.audit.zoneFront/zoneRear`, `setupDetail.secFrontLeft…`).
+- ✅ Sonde réelle (Mercedes AMG GT3, Imola, Ollama `gemma4:12b`, `think:false` + `format:json`) : 36 réglages au lieu de 11, 5 propositions valides en 12,7 s.
+- ✅ `tsc` propre, ESLint sans nouvel avertissement, 9 215 tests OK (suite atelier réécrite : filtre d'ajustabilité, fusion des paires, patch sur les deux roues).
+- ⏳ Pas vu dans l'app : boutons « Appliquer » enchaînés (1ʳᵉ = nouvelle version, suivantes = même version de travail).
+- 📋 **Prochaine étape** : essai du mainteneur dans l'app ; ajuster `NEEDS_PROOF` / `STATE` si un réglage réellement modifiable manque sur une autre voiture (Hypercar, LMP2).
+
+### 2026-12-05 — Audit IA illisible avec Ollama ; plus une version par clic
+
+- ✅ **Audit IA « réponse illisible »** (Ollama, `gemma4:12b`) : reproduit en local, le modèle passait tout le budget (1 724 jetons) en `thinking` et rendait un `content` vide (`done_reason: length`). `ChatOptions { json }` (`ai/types.ts`), passé par `chat(…, noFallback, opts)` → Ollama : `think: false` + `format: "json"` (réponse valide en 0,8 s) ; `fallbackBody` Ollama retire `think` si un modèle le refuse (HTTP 400). Seul l'audit le demande. Autres fournisseurs inchangés.
+- ✅ **Plus une version par clic** (retour mainteneur) : `applyToWorkingVersion` / `isWorkingVersion` (`setupVersion.ts`). Modifiée sur place seulement si : setup de l'app (`source = app`), lignée « ← #id » dans ses notes, pas de séance liée, pas roulé depuis sa dernière modification (`get_setups_stats`, `changedSinceDriven`). Ligne ajoutée aux notes **sans** « ← » : le parent du verdict mesuré reste celui d'origine. Branché sur l'Assistant (« Essayer ») et l'Audit IA ; Profils, Mélange et Bilan au box créent toujours une version (nom imposé ou autre flux). Toast `setupAssistant.updated`, textes d'aide réécrits (5 langues).
+- ℹ️ « 11 réglages analysables » : l'audit ne travaille que sur la liste fermée de 13 réglages principaux (`LEVER_SEMANTICS`) présents et réglables sur la voiture ; carrossage, pressions, amortisseurs, pincement… n'y sont pas, par choix.
+- ⏳ Pas vu dans l'app : audit relancé avec Ollama, deux « Essayer » de suite sur une version de travail (une seule version, notes cumulées).
+- 📋 **Prochaine étape** : essai du mainteneur ; décider s'il faut élargir la liste des réglages de l'audit.
+
+### 2026-12-05 — Setups partagés : « Ouvrir dans l'app » depuis le site, nom modifiable
+
+- ✅ App : adresse `lmustats://` (`tauri-plugin-deep-link`, `plugins.deep-link.desktop.schemes` dans `tauri.conf.json`, enregistrée par l'installeur NSIS). `commands/deep_link.rs` : liens gardés en file (`PendingLinks`), événement `deep-link`, commande `deep_link_take` ; seul notre schéma, 512 caractères au plus (test Rust).
+- ✅ Instance unique (`tauri-plugin-single-instance`, fonction `deep-link`) **en release seulement** : un second lancement ramène la fenêtre et lui passe le lien. En développement, pas d'instance unique ni d'enregistrement de l'adresse (sauf variable `LMUSV_REGISTER_DEEPLINK`), pour ne pas détourner l'app installée.
+- ✅ `useDeepLinks` (monté dans `App`, une fois l'app configurée) : `lmustats://setup/<id>` → `downloadSharedSetup` (`lib/sharedSetupImport.ts`) → fiche du setup. Le nom du fichier est demandé avant l'écriture (`promptDialog`, nom passé par `safeSetupName`, redemandé s'il est pris dans le dossier du circuit). Même fenêtre pour la vue Communauté et la liste de « Partager ». Aucun réglage requis pour un lien (clic explicite du joueur). `importShared` prend un `chooseName` facultatif. Tests : `nameTaken`, `setupIdFromLink` (suite partage).
+- ✅ Site `setups.html` : bouton « Ouvrir dans l'app » (lien `lmustats://setup/<id>`, ambre) à côté du téléchargement (devenu discret). Le navigateur ne dit pas si l'app est installée : pas de détection automatique, les deux restent toujours proposés (choix du mainteneur). Téléchargement : fenêtre « Enregistrer sous » sur Chrome / Edge (`showSaveFilePicker`, nom et dossier au choix), classique ailleurs. Clés `su.openApp`, `su.openAppTip`, `su.hint` réécrite (5 langues) ; `?v=` incrémentés (site.css 77, site.js 84, setups.js 77). Vu dans le navigateur (données de production, `?tests=1`), sans cliquer.
+- ✅ Site déployé le 2026-12-05 par le mainteneur (`deploy.cmd`, version `2026-12-05_0012`) ; page Setups toujours non liée (décision : la garder en ligne sans lien).
+- ✅ Retour du mainteneur (« rien ne se passe ») : attendu avec la 1.0.10 installée (adresse inconnue de Windows, le navigateur ne dit rien). Site : message « Rien ne s'est ouvert ? » (`#noApp`, clés `su.noAppT` / `su.noAppD`, 5 langues) si la page garde le focus 2,5 s après le clic, avec renvoi vers Télécharger ; `?v=` : site.css 78, site.js 85, setups.js 78. **À redéployer.** App : le lien de lancement est aussi cherché parmi tous les arguments (l'extension ne le prend que seul ; `tauri dev` en ajoute).
+- ⏳ **Non essayé en vrai.** Sans build installé : `npm run tauri dev -- -- lmustats://setup/<id>`, app fermée ; chaque essai compte un téléchargement en production. Clic depuis le site : build installé seulement (app fermée puis ouverte).
+- ✅ Setups › Tous les setups (`GlobalView`) regroupé par circuit, au gabarit des groupes de l'accueil (`DashboardGroup`) : bandeau teinté repliable (chevron, `TrackFlag`, nom, compteur), circuits par ordre alphabétique, colonne Circuit retirée, colonnes de largeur fixe (`table-fixed`) alignées d'un circuit à l'autre ; recherche, filtre de type, total et « Tout replier » dans la barre du haut ; repli retenu (`setups.collapsed`). Clés existantes réutilisées (`dashboard.expandAll` / `collapseAll`). Vue « Par circuit » gardée (à retirer si doublon). tsc / eslint OK, **pas vu à l'écran** (page lisible dans l'app seulement).
+- 📋 **Prochaine étape** : essai sur un build installé ; regard sur la nouvelle « Tous les setups » ; décision sur le « temps de référence de l'auteur » quand un setup publié n'a pas de meilleur tour (proposition faite en séance).
+
+### 2026-12-04 — Télémétrie Studio : panneau des courbes repliable, replié par défaut
+
+- `TelemetryStudio.tsx` : état `panelOpen` (`usePageState("telemetry.studioPanel", false)`). Replié : colonne droite de 320 px, cartes pilote en haut, barre de lecture en bas, vide entre les deux transparent aux clics (`pointer-events-none`) ; la caméra se recentre via `insetRight` (ResizeObserver).
+- Bouton « Afficher les courbes » (replié) et icône de repli au bout des onglets ; clés `studio.panelShow` / `studio.panelHide` (5 langues). Changelog 1.0.11.
+- Coach IA et communauté (vérification, sans modification) : le contexte post-course contient bien la référence communautaire ; le serveur répond pour Spa GT3 (124 pilotes). `analyze()` n'attendait pas la fin du chargement de `communityText` : corrigé, `getContext` du post-course attend la promesse (`communityPending`, 8 s au plus) et reconstruit le contexte avec la référence.
+- Cartes cadrées sur le circuit entier : `TrackMap` (vue classique) et `StudioMap` (vue d'ensemble) incluent le ruban de piste (`trackSurface`) dans leurs bornes, un tour partiel ne coupant plus la carte. Studio : `chase` à `false` par défaut (vue d'ensemble centrée dans la zone libre).
+- Correction après retour : le panneau ne se masque plus, il se **réduit** (340 px, onglets, courbes et lecture conservés ; 640 px une fois agrandi). Bouton unique au bout des onglets ; Pneus et Analyse passent sur une colonne en étroit.
+- Coach IA : tant qu'aucun texte n'est arrivé, « Analyse en cours » s'affiche en grand au centre de la fenêtre (`AICoachPanel.tsx`) ; il redevient discret dès que la réponse s'écrit.
+- Liste Télémétrie (`Telemetry.tsx`) : colonne œil en tête de ligne, même pastille que la liste des séances.
+- `StudioMap` : la vue d'ensemble se zoome à la molette (ancré sous le curseur, 1× à 20×), se déplace au glisser, double-clic = plein cadre ; la molette ne pilotait que la poursuite.
+- **Prochaine étape** : valider dans l'app (non vérifié à l'écran, typage seul) : repli du panneau, cadrage des deux cartes sur un tour partiel et un tour complet, analyse du coach lancée dès l'ouverture d'une séance.
+
 ### 2026-12-04 — Coach IA : fenêtre d'analyse élargie, rubriques en cartes colorées
 
 **Demande** (Cris) : élargir la fenêtre d'analyse et la mettre en page plus lisiblement, avec quelques couleurs.
@@ -857,8 +966,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Vérifié sur une page d'aperçu temporaire (texte de la capture, thèmes clair et sombre, les trois formes de titre) ; `tsc` et ESLint propres. Non rejoué dans l'app Tauri avec une vraie réponse en streaming.
 - ✅ **Retour en jeu (même jour)** : une vraie réponse arrivait sans gras ni `#` (« 1. Forces » puis puces indentées) → tout en puces, aucune carte. Ajout des **titres implicites** (`impliedHeading`) : une ligne courte qui introduit une liste est promue en titre (élément suivi de puces plus indentées, élément numéroté suivi de puces simples, ligne seule suivie d'une liste) ; « Libellé : texte » sans gras → libellé mis en gras (`boldLabel`).
 - ✅ **Responsive** : modale `max-h-[94vh]` + hauteur mini, marges réduites sous `sm`, en-tête qui passe à la ligne, libellés des boutons masqués sous `md` (icône + infobulle). Cartes : 1 colonne sous `@2xl` (672 px de conteneur), 2 au-delà ; objectifs 1 / 2 / 3 colonnes. Contrôlé à 420, 640, 760 et 1000 px (aucun défilement horizontal).
-- ⏳ Page d'aperçu temporaire encore présente (`coach-preview.html`, `src/__coachPreview.tsx`, `export` sur `AssistantTurn`) : à retirer après validation du mainteneur.
-- 📋 **Prochaine étape** : validation du rendu dans l'app par le mainteneur, puis retrait de la page d'aperçu ; ajuster `TONE_RULES` si un modèle titre ses rubriques autrement.
+- ✅ Rendu **validé par le mainteneur** dans l'app ; page d'aperçu temporaire retirée (`coach-preview.html`, `src/__coachPreview.tsx`, `export` sur `AssistantTurn`).
+- ✅ **Analyse rapide en cartes** : réponse sans rubrique mais faite de 2 à 5 points à libellé (« Point fort : … », en gras ou non, en liste ou en lignes) → une carte par point (`labelledPoints`, 3 colonnes dès `@3xl`), seulement si au moins un libellé est reconnu par `TONE_RULES` — une liste de conversation ordinaire reste une liste. Carte factorisée dans `SectionCard`.
+- ✅ **Prénom du pilote** : le réglage « Ton prénom à la radio » (`radioDriverName`) est transmis à `converseStream` (`driverName`) et ajouté au prompt système par `driverNameNote` (`coach.ts`) : une fois au début, une fois de plus au maximum ; prénom nettoyé (une ligne, 40 car.). Champ vide = prompt inchangé. Concerne le coach écrit (post-course, télémétrie, live), pas les réponses radio.
+- ✅ `tsc -b`, ESLint, `npm test` OK ; rendu de l'analyse rapide contrôlé sur aperçu jetable (retiré). L'usage réel du prénom par un modèle n'a pas été rejoué.
+- ✅ **Décision (mainteneur) — prénom écrit / prononcé séparés** : `radioDriverName` (clé `voice_driver_name`, inchangée → aucune migration) devient *le prénom* (écrit par le Coach IA, dit par l'ingénieur) ; nouveau `radioDriverPhonetic` (clé `voice_driver_phonetic`) = prononciation facultative, pour toutes les voix (pas seulement Piper). `lib/driverName.ts` : `spokenDriverName` (prononciation sinon prénom ; sans prénom, rien n'est dit) branché sur `useRaceEngineer` et `ask.ts` ; `firstNameFrom` (1er mot du nom de joueur).
+- ✅ **Écrans** : `FirstNameField` dans Config › Le jeu et moi (sous le nom du joueur, enregistré à la sortie du champ, sans réindexation) et dans l'accueil (remplace l'ancien champ, **prérempli une fois** depuis le nom de joueur) ; `DriverNameRow` (Ingénieur radio) édite désormais la prononciation, bouton Tester conservé, sorti de `ExpertOnly`, désactivé tant qu'aucun prénom n'est saisi. Libellés 5 langues (`firstName*`, `radioDriverPhonetic*` ; `radioDriverName` et `radioDriverNameDesc` retirés), index de recherche des réglages mis à jour.
+- ✅ `tsc -b`, `npm run lint` (0 erreur), `npm test` 9136/9136. **Non vérifié à l'écran** : les trois emplacements (Le jeu et moi, Ingénieur radio, accueil) ni le rendu sonore de la prononciation.
+- ✅ **Suite (retours du mainteneur)** : libellé « Ton prénom — pour l'ingénieur radio et le Coach IA » (`firstNameFor`) ; bouton **Tester** à côté du prénom quand la voix est activée (`voiceAnnouncements`) ; bouton « Utiliser « Cris » » quand le champ est vide (`firstNameUse`) ; **fenêtre « Mise à jour installée »** : bloc « Comment t'appeler ? » (`firstNameAsk`) en tête quand aucun prénom n'est saisi (état figé à l'ouverture), aussi en aperçu depuis le journal. `tsc -b`, ESLint, `npm test` 9138/9138.
+- ✅ **Décision (mainteneur) — règle de repli** : à l'écrit = prénom, sinon nom de joueur (`writtenDriverName`) ; à l'oral = prononciation, sinon prénom, sinon nom de joueur (`spokenDriverName`). Remplace « vide = jamais » : libellés `firstNameDesc` mis à jour, `radioDriverPhoneticNoName` retiré, champ prononciation toujours actif. ⚠️ **Conséquence** : un pilote qui n'a jamais saisi de prénom entend désormais son nom de joueur à la radio (aux moments rares déjà prévus) et il n'existe plus de moyen de couper le nom. **Tranché (mainteneur) : pas d'interrupteur.**
+- ✅ **Champ coupé en deux** dans Config › Le jeu et moi quand la voix est activée (`FirstNameField withPhonetic`) : prénom + prononciation (« dit par Henri / Allan ») + Tester. Affiché aussi avec Derek : la voix naturelle ne sait pas dire un nom, c'est Henri qui le dit. La ligne de l'Ingénieur radio reste (même réglage).
+- 📋 **Prochaine étape** : contrôle visuel des emplacements dans l'app (Le jeu et moi, Ingénieur radio, accueil rejoué, fenêtre de mise à jour avec prénom vidé) et test de la prononciation avec Henri et la voix en ligne ; lancer une analyse avec un prénom saisi pour voir si le modèle l'emploie sans excès ; puis commiter le lot.
 
 ### 2026-12-04 — Audit complet de l'application (rapport `AUDIT-2026-12-04.md`)
 
@@ -889,6 +1007,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ `summarizeCommunityReference` : ligne « Leaderboard top » — les 5 premiers du combo avec nom, voiture et temps ; sa propre ligne marquée « you », un pilote qui partage sans nom reste « anonymous ». Seuls des noms déjà publics du classement partent vers le fournisseur d'IA (accord du mainteneur).
 - ✅ `prompts/system.ts` (5 langues) : classement hors de ce combo → inconnu, renvoi à la page Classements, sans suggérer de question. Question trop vague → **demander une précision** (avant : répondre à l'interprétation la plus probable) — demande du mainteneur. Phrases resserrées pour tenir la limite de 6500 caractères du test.
 - ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9306 OK (tests de la ligne nommée dans `postrace.suite.ts`). **Non essayé avec un modèle réel.**
+- ✅ Retour d'essai (« il ne compare pas, ne donne pas les secteurs ») : chaque ligne de « Leaderboard top » porte les secteurs du pilote classé et l'écart du pilote de l'app, au tour et par secteur ; l'en-tête de la ligne demande de toujours donner cet écart. `npm test` 9309 OK.
 - ⏸️ Palmarès général (meilleur pilote tous combos) : non fait — nouvelle route serveur à déployer, règle de classement à choisir par le mainteneur, zone Classements.
 - 📋 **Prochaine étape** : essai dans l'app (« qui est premier sur ce combo ? », une question vague, une question de classement hors combo) ; décider du palmarès général.
 

@@ -7,9 +7,10 @@ import { Select } from "@/components/ui/select";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
-import { applyStep, nextVersionName, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
+import { applyStep, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
+import { applyToWorkingVersion } from "@/lib/setupVersion";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
 import { formatTime } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
@@ -74,15 +75,23 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
   const tryLever = async (r: Recommendation) => {
     setBusy(true);
     try {
-      const name = nextVersionName(entry.name.replace(/\.svm$/i, ""));
-      const copy = await setupsApi.duplicate(entry.id, name);
       const steps = stepsFor(severity);
-      await setupsApi.update({ id: copy.id, sections: applyStep(svm, r, steps) });
       const sign = `${r.dir > 0 ? "+" : "−"}${steps}`;
-      const line = `${name} ← #${entry.id} : ${paramLabel(r.values[0].key)} ${sign} (${symptomLabel})`;
-      await setupsApi.setNotes(copy.id, notes ? `${notes}\n${line}` : line);
-      toastSuccess(t("setupAssistant.created", { name }));
-      navigate(`/setups/${copy.id}`);
+      // Version de travail pas encore roulée : modifiée sur place ; sinon nouvelle version.
+      const { setup, reused } = await applyToWorkingVersion({
+        entry,
+        patches: applyStep(svm, r, steps),
+        label: `${paramLabel(r.values[0].key)} ${sign} (${symptomLabel})`,
+        notes,
+      });
+      const name = setup.name.replace(/\.svm$/i, "");
+      if (reused) {
+        toastSuccess(t("setupAssistant.updated", { name }));
+        onNotes();
+      } else {
+        toastSuccess(t("setupAssistant.created", { name }));
+        navigate(`/setups/${setup.id}`);
+      }
     } catch (e) {
       toastError(String(e));
     } finally {

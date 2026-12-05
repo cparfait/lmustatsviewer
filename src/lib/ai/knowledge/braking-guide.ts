@@ -11,6 +11,7 @@
  */
 
 import { BRAKING_GUIDE } from "./braking-guide-data";
+import { officialCornerGroups, officialNumberForName } from "./corner-numbering";
 
 /**
  * Mots-clés de reconnaissance circuit → id du guide (nom DB ou layout). Un id
@@ -93,19 +94,26 @@ export function buildBrakingGuideText(args: {
   const fr = (lang ?? "").slice(0, 2).toLowerCase() === "fr";
 
   const lines: string[] = [];
-  lines.push(
-    `## Ideal braking reference — ${gt.name} (${cls?.label ?? clsId}) [source: ${gt.source ?? "ApexPoints"}]`,
-  );
+  // Classe inconnue : on montre la référence Hypercar, mais en le disant (sinon
+  // l'IA prendrait ces chiffres pour ceux de la voiture du pilote).
+  const label = cls ? cls.label : "Hypercar values — the driver's class is unknown, use them only as a rough order";
+  lines.push(`## Ideal braking reference — ${gt.name} (${label}) [source: ${gt.source ?? "ApexPoints"}]`);
   lines.push(
     "Per-corner reference braking markers (community guide). Compare with the driver's data; this is a generic macro reference, not absolute truth (depends on car/setup/conditions).",
   );
+  // Les numéros du guide sont décalés par rapport aux numéros officiels : on ne
+  // les écrit jamais, on retrouve le numéro officiel par le nom quand c'est sûr.
+  lines.push(
+    "Corners are named; a number in brackets is the OFFICIAL turn number. The guide's own turn numbers are wrong and are not given.",
+  );
+  const groups = officialCornerGroups(track, trackCourse ?? "");
   for (const c of gt.corners) {
     const b = c.braking[clsId] ?? c.braking.hypercar ?? Object.values(c.braking)[0];
     if (!b) continue;
     const tip = (fr ? b.tipFr || b.tip : b.tip) ?? "";
-    lines.push(
-      `- ${c.number} ${c.name}: ${b.marker}, ${b.speed}, ${b.gear}, ${b.pressure}. ${tip}`,
-    );
+    const official = officialNumberForName(c.name, groups);
+    const label = official ? `${c.name} (${official})` : c.name;
+    lines.push(`- ${label}: ${b.marker}, ${b.speed}, ${b.gear}, ${b.pressure}. ${tip}`);
   }
   return lines.join("\n");
 }

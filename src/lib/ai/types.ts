@@ -87,6 +87,16 @@ export interface FreeTierInfo {
   isFreeModel?: (modelId: string) => boolean;
 }
 
+/** Options d'un appel chat. */
+export interface ChatOptions {
+  /**
+   * Réponse attendue en JSON seul (audit du setup) : pas de « réflexion » préalable et
+   * JSON imposé quand le fournisseur le permet (Ollama). Vérifié en local avec gemma4:12b
+   * (2026-12-05) : en réfléchissant, il épuisait tout le budget et rendait un texte vide.
+   */
+  json?: boolean;
+}
+
 export interface AIProvider {
   /** Identifiant interne stable (clé de config `ai_provider`). */
   id: string;
@@ -113,7 +123,7 @@ export interface AIProvider {
   /** En-têtes HTTP (Authorization, Content-Type, etc.). */
   buildHeaders(apiKey: string): [string, string][];
   /** Corps JSON de la requête chat. `stream` active le streaming côté fournisseur. */
-  buildBody(messages: AIMessage[], model: string, maxTokens: number, stream?: boolean): unknown;
+  buildBody(messages: AIMessage[], model: string, maxTokens: number, stream?: boolean, opts?: ChatOptions): unknown;
   /**
    * Corps de repli quand `buildBody` a été refusé en HTTP 400 : le même sans les
    * options facultatives (ex. raisonnement coupé, refusé par un modèle dont le

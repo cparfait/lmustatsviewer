@@ -1,4 +1,4 @@
-# À valider en jeu (mise à jour : 2026-10-18)
+# À valider en jeu (mise à jour : 2026-12-04)
 
 Liste de ce qui n'a pas encore pu être vérifié en roulant, regroupée par moment
 de séance pour être suivie au volant. Coche au fur et à mesure ; ce qui ne
@@ -9,6 +9,55 @@ colle pas est à signaler (capture d'écran + moment de la séance).
   elles partagent le dossier des tracés et le profil WebView2.
 - La reconnaissance vocale (Vosk) est compilée d'office : il suffit d'avoir
   téléchargé le modèle de la langue (Configuration › Audio / Voix).
+
+---
+
+## 00000. Mardi 8 décembre : LMU V1.5 + US Track Pack 3 (Watkins Glen, Indianapolis)
+
+À faire le jour de la sortie, dans l'ordre. Le pack contient Watkins Glen (tracés **GP** et
+**court**) et Indianapolis (tracé **routier**). Ce qui a déjà été préparé : drapeaux, lever et
+coucher du soleil, alias météo (cf. `SUIVI.md`, 2026-12-04).
+
+**Avant de rouler**
+- [ ] Mettre le jeu à jour en V1.5 et noter le numéro exact de version affiché.
+- [ ] Lancer l'app de dev (`npm run tauri dev`), version installée fermée.
+- [ ] L'app démarre sans erreur et l'import des sessions passe (`logs/app.log` sans erreur).
+
+**1. Une session par tracé (3 au total : Watkins GP, Watkins court, Indianapolis)**
+
+Essais libres solo, 3-4 tours propres chacun, télémétrie du jeu activée, page Live ouverte.
+- [ ] La page Live reconnaît le circuit (nom, drapeau américain).
+- [ ] La carte se dessine pendant le 1er tour et reste propre (pas de ligne droite à travers le circuit, stands à part).
+- [ ] Secteurs S1/S2/S3 corrects sur la carte et dans les temps.
+- [ ] L'ingénieur fait son accueil au circuit et répond à « essence » et « écart » sans erreur.
+- [ ] Après la session : elle apparaît dans Sessions et Records, avec le bon tracé (le tracé court de Watkins **séparé** du GP).
+- [ ] Coach IA : la session ne plante pas l'analyse (pas encore de guide vidéo ni de repères de freinage : normal).
+- [ ] Télémétrie : le tour s'ouvre, courbes non plates, vue Studio OK.
+- [ ] Plan de course : lever et coucher du soleil affichés pour les deux circuits.
+
+**2. Fichiers à me ramener (pour finir l'intégration)**
+- [ ] Les 3 fichiers XML de résultats (`UserData\Log\Results`) : j'en tire le `TrackVenue` et le `track_course` exacts.
+- [ ] Les tracés appris par l'app : `%APPDATA%\com.cparfait.lmustatsviewer	racks\` (les nouveaux `.json` du jour).
+- [ ] Les noms des dossiers de setups créés par le jeu : `UserData\player\Settings\` (ex. « WatkinsGlen » ? « Indianapolis » ?).
+- [ ] Si une météo scénarisée a été utilisée : le nom du dossier du `.wet`.
+- [ ] `logs/app.log` de la journée.
+
+**3. Ce que je fais ensuite avec ces fichiers**
+- `ohne_speed.ts` : `TRACK_MAP` (TrackVenue) et `COURSE_MAP` (tracé court ≠ GP, jamais la référence de l'autre), dès que la feuille OhneSpeed couvre les circuits.
+- Tracés embarqués : `src-tauri/src/data/tracks/*.json` + `BUNDLED_TRACKS` dans `live.rs` (⚠️ à committer avec, sinon la compilation casse).
+- Site : `python community/scripts/tracks-from-telemetry.py "<LMU>/UserData/Telemetry" community/site/assets/tracks.js`, puis `?v=` et déploiement.
+- `circuits.json` (liste `circuits` = noms exacts des dossiers de setups) et `FOLDER_ALIASES` de `forecast.ts`.
+- Détection des virages sur les vrais tracés (test `maps.suite.ts`). Noms de virages : seulement si une carte officielle colle au tracé du jeu.
+
+**4. Ce que la V1.5 peut casser**
+- [ ] **Départ par catégorie** (nouveau) : course multiclasse avec IA, départ arrêté et lancé. L'app voit-elle le départ (feux, passage en course), les positions de classe, la fin du tour de formation ? Pas d'annonce « départ » en double ou absente.
+- [ ] **Voix du directeur de course du jeu** (nouveau) : en course, elle annonce SC, pénalités… Noter les doublons avec notre ingénieur (voiture de sécurité, pénalités, limites de piste) et s'ils se coupent la parole. Décision à prendre : couper nos annonces quand la sienne est active ?
+- [ ] **API locale du jeu (REST)** : page Live complète (pneus, essence, énergie, setup actif, dégâts), lecture du `garage/summary`, énergie automatique.
+- [ ] **Mémoire partagée** : télémétrie live (vitesse, pédales, rapports) et overlays.
+- [ ] **Fichiers de résultats** : une course multiclasse importée avec classes, tours, arrêts et pénalités corrects.
+- [ ] **Partie en ligne** (si possible) : `game_mode` toujours reconnu en ligne, alors que les inscriptions passent par le nouveau RaceControl.gg.
+- [ ] **Écran Daily Race** refait : rien côté app a priori, juste vérifier qu'une Daily est bien importée.
+- [ ] Lire les notes de version officielles de la V1.5 et me signaler tout ce qui touche aux fichiers de résultats, à l'API REST ou à la mémoire partagée.
 
 ---
 

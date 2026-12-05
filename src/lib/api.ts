@@ -1827,6 +1827,9 @@ export const setups = {
     invoke<void>("export_setup", { id, destPath }),
   compare: (idA: number, idB: number) =>
     invoke<SetupDiffSection[]>("compare_setups", { idA, idB }),
+  /** Compare un setup local (A) à un contenu `.svm` (B, setup partagé en ligne), sans rien écrire. */
+  compareWithContent: (idA: number, contentB: string) =>
+    invoke<SetupDiffSection[]>("compare_setup_with_content", { idA, contentB }),
   /** Setups roulés pendant une session (setup chargé reconnu en piste). */
   usageForSession: (sessionId: number) =>
     invoke<SessionSetupUse[]>("get_session_setup_usage", { sessionId }),

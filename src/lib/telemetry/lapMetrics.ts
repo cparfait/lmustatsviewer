@@ -12,6 +12,7 @@
  */
 
 import type { Corner } from "./corners";
+import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
 
 export interface LapChannels {
   time: number[]; // s (grille uniforme)
@@ -300,7 +301,7 @@ export function computeLapMetrics(
 const MAX = 14;
 
 /** Résumé structuré (EN, compact) pour le LLM — par virage + global. */
-export function summarizeLapMetrics(m: LapMetrics): string {
+export function summarizeLapMetrics(m: LapMetrics, namer?: CornerNamer | null): string {
   if (m.corners.length === 0) return "";
   const lines: string[] = [];
   lines.push("## Driving metrics (analysed lap, per phase)");
@@ -315,7 +316,7 @@ export function summarizeLapMetrics(m: LapMetrics): string {
       c.tcEvents > 0 ? `${c.tcEvents} TC` : "",
       c.absEvents > 0 ? `${c.absEvents} ABS` : "",
     ].filter(Boolean);
-    lines.push(`T${c.n} @ ${(c.apexDist / 1000).toFixed(2)}km: ${parts.join(", ")}`);
+    lines.push(`${cornerTag(c.n, c.apexDist, namer)} @ ${(c.apexDist / 1000).toFixed(2)}km: ${parts.join(", ")}`);
   }
   if (m.lockups > 0) lines.push(`Lock-ups detected: ${m.lockups} (single wheel-speed channel — corner not localised)`);
   if (m.hybrid) {

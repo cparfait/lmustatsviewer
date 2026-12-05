@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png?v=76">
 <link rel="icon" href="/favicon.ico?v=76">
 <link rel="apple-touch-icon" href="/assets/icon-128.png?v=76">
-<link rel="stylesheet" href="/assets/site.css?v=76">
+<link rel="stylesheet" href="/assets/site.css?v=78">
 <script src="/assets/boot.js?v=76"></script>
 </head>
 <body>
@@ -43,6 +43,8 @@
       </div>
       <!-- Où ranger le fichier : avant les cartes (aussi en infobulle du bouton « Télécharger »). -->
       <p class="board-legend su-legend muted" data-i18n="su.hint"></p>
+      <!-- « Ouvrir dans l'app » sans effet visible (app absente ou trop ancienne) : affiché par setups.js. -->
+      <div class="notice su-nolink" id="noApp" hidden role="status"><b data-i18n="su.noAppT"></b> <span data-i18n="su.noAppD"></span></div>
       <div id="list" class="su-list">
         <div class="panel sk-panel"><div class="sk-line skeleton"></div><div class="sk-line skeleton"></div></div>
       </div>
@@ -52,7 +54,7 @@
 
 <footer class="site-footer"></footer>
 
-<script src="/assets/site.js?v=76"></script>
-<script src="/assets/setups.js?v=76"></script>
+<script src="/assets/site.js?v=85"></script>
+<script src="/assets/setups.js?v=78"></script>
 </body>
 </html>

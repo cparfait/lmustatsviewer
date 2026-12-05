@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/table";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import { type SetupGroup, type SetupDiffSection, setups as setupsApi } from "@/lib/api";
-import { ArrowLeft, ArrowLeftRight, AlertTriangle, Loader2 } from "lucide-react";
+import { community, type CommunitySharedSetupItem, type SetupGroup, type SetupDiffSection, setups as setupsApi } from "@/lib/api";
+import { ArrowLeft, ArrowLeftRight, AlertTriangle, Combine, Globe, Loader2 } from "lucide-react";
+import { formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
@@ -47,6 +48,12 @@ export function SetupCompare() {
   const [diffs, setDiffs] = useState<SetupDiffSection[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [comparing, setComparing] = useState(false);
+  // « Comparer au mien » : B = setup partagé en ligne (`?shared=<id>`), lu sans
+  // compter de téléchargement et jamais enregistré ; A = un de mes setups (`?a=<id>`).
+  const [params] = useSearchParams();
+  const sharedId = Number(params.get("shared")) || null;
+  const [shared, setShared] = useState<CommunitySharedSetupItem | null>(null);
+  const [sharedFailed, setSharedFailed] = useState(false);
   // Réglages pris de B pour un setup mixte (vidés à chaque nouvelle comparaison).
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useEffect(() => setPicked(new Set()), [diffs]);
@@ -61,6 +68,46 @@ export function SetupCompare() {
     });
 
   useEffect(() => { loadSetups(); }, []);
+
+  useEffect(() => {
+    if (!sharedId) return;
+    let alive = true;
+    setShared(null);
+    setSharedFailed(false);
+    community
+      .get<CommunitySharedSetupItem>("setups/item", { id: sharedId })
+      .then((it) => {
+        if (!alive) return;
+        if (it) setShared(it);
+        else setSharedFailed(true);
+      })
+      .catch(() => alive && setSharedFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [sharedId]);
+
+  // Mon setup proposé d'office : celui demandé (`?a=`), sinon le plus récent de la
+  // même voiture sur le même circuit.
+  useEffect(() => {
+    if (!shared || selectedA) return;
+    const wanted = Number(params.get("a")) || null;
+    if (wanted) {
+      setSelectedA(wanted);
+      return;
+    }
+    const mine = allGroups
+      .filter((g) => g.car === shared.car_model)
+      .flatMap((g) => g.tracks.filter((tr) => tr.name === shared.track).flatMap((tr) => tr.setups))
+      .sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0];
+    if (mine) setSelectedA(mine.id);
+  }, [shared, allGroups, selectedA, params]);
+
+  // Les deux côtés connus : comparaison lancée d'elle-même.
+  useEffect(() => {
+    if (shared && selectedA && !diffs && !comparing) void runCompare(selectedA, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared, selectedA]);
 
   async function loadSetups() {
     setLoading(true);
@@ -79,10 +126,10 @@ export function SetupCompare() {
     }
   }
 
-  async function runCompare(a: number, b: number) {
+  async function runCompare(a: number, b: number | null) {
     setComparing(true);
     try {
-      setDiffs(await setupsApi.compare(a, b));
+      setDiffs(shared && b == null ? await setupsApi.compareWithContent(a, shared.svm) : b != null ? await setupsApi.compare(a, b) : null);
     } catch {
       setDiffs(null);
     } finally {
@@ -91,6 +138,7 @@ export function SetupCompare() {
   }
 
   async function handleCompare() {
+    if (shared && selectedA) return runCompare(selectedA, null);
     if (!selectedA || !selectedB) return;
     await runCompare(selectedA, selectedB);
   }
@@ -111,7 +159,15 @@ export function SetupCompare() {
     : 0;
 
   const infoA = findSetupInfo(allGroups, selectedA);
-  const infoB = findSetupInfo(allGroups, selectedB);
+  // Côté B en ligne : mêmes champs qu'un setup local, pour l'IA et les règles.
+  const infoB = shared
+    ? {
+        setup: { id: -1, name: `${shared.name} (${shared.author.name ?? shared.author.tag})`, svm_path: "", updated_at: shared.created_at, setup_type: shared.setup_type, source: "community", linked_session_id: null, best_lap: shared.best_lap },
+        car: shared.car_model,
+        car_class: shared.car_class,
+        circuit: shared.track,
+      }
+    : findSetupInfo(allGroups, selectedB);
 
   if (loading) {
     return (
@@ -148,7 +204,7 @@ export function SetupCompare() {
             <div className="flex flex-col items-center gap-1 pt-4 shrink-0">
               <button
                 onClick={handleSwap}
-                disabled={!selectedA && !selectedB}
+                disabled={!!sharedId || (!selectedA && !selectedB)}
                 title={t("setupCompare.swap")}
                 aria-label={t("setupCompare.swap")}
                 className="p-2 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none"
@@ -157,14 +213,18 @@ export function SetupCompare() {
               </button>
             </div>
 
-            {/* Setup B */}
-            <SetupPicker
-              side="B"
-              groups={allGroups}
-              selected={selectedB}
-              other={infoA}
-              onSelect={(id) => { setSelectedB(id); setDiffs(null); }}
-            />
+            {/* Setup B : choisi, ou setup partagé en ligne (fixe) */}
+            {sharedId ? (
+              <SharedSide item={shared} failed={sharedFailed} />
+            ) : (
+              <SetupPicker
+                side="B"
+                groups={allGroups}
+                selected={selectedB}
+                other={infoA}
+                onSelect={(id) => { setSelectedB(id); setDiffs(null); }}
+              />
+            )}
           </div>
 
           {/* Barre d'action */}
@@ -179,7 +239,7 @@ export function SetupCompare() {
               size="sm"
               className="gap-1.5"
               onClick={handleCompare}
-              disabled={!selectedA || !selectedB || comparing}
+              disabled={!selectedA || (sharedId ? !shared : !selectedB) || comparing}
             >
               {comparing
                 ? <Loader2 className="h-4 w-4 animate-spin" />
@@ -187,14 +247,26 @@ export function SetupCompare() {
               {t("setupCompare.compare")}
             </Button>
           </div>
+
+          {/* Setup mixte : dire qu'on peut choisir les réglages, et y mener. */}
+          {diffs && !shared && totalDiffs > 0 && infoA && infoB && infoA.car === infoB.car && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-sky-500/5 px-3 py-2 text-xs text-muted-foreground">
+              <Combine className="h-4 w-4 shrink-0 text-sky-600" />
+              <span className="min-w-0 flex-1">{t("setupCompare.mixIntro")}</span>
+              <Button size="sm" variant="outline" className="h-7" onClick={() => document.getElementById("compare-diffs")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                {t("setupCompare.mixPick")}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {/* Analyse IA des écarts (seulement si le Coach IA est configuré) : en tête. */}
-      {diffs && infoA && infoB && selectedA && selectedB && (
+      {diffs && infoA && infoB && selectedA && (selectedB || shared) && (
         <SetupCompareAiPanel
           idA={selectedA}
-          idB={selectedB}
+          idB={shared ? null : selectedB}
+          notesB={shared?.notes ?? null}
           diffs={diffs}
           a={{ name: infoA.setup.name, car: infoA.car, carClass: infoA.car_class, circuit: infoA.circuit, setupType: infoA.setup.setup_type, bestLap: infoA.setup.best_lap }}
           b={{ name: infoB.setup.name, car: infoB.car, carClass: infoB.car_class, circuit: infoB.circuit, setupType: infoB.setup.setup_type, bestLap: infoB.setup.best_lap }}
@@ -208,7 +280,7 @@ export function SetupCompare() {
 
       {/* Résultats diff */}
       {diffs && (
-        <Card>
+        <Card id="compare-diffs" className="scroll-mt-4">
           {/* Résumé visuel A vs B */}
           <div className="px-4 pt-4 pb-2 flex items-center gap-4 border-b border-border/60">
             <SetupChip info={infoA} label="A" />
@@ -238,7 +310,7 @@ export function SetupCompare() {
                       </div>
                     </AccordionTrigger>
                     <AccordionContent>
-                      {diffCount > 0 && (
+                      {diffCount > 0 && !shared && (
                         <div className="mb-1.5 flex justify-end gap-1.5 text-xs">
                           <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => pick(diffIds(section), false)}>
                             {t("setupCompare.allA")}
@@ -259,9 +331,11 @@ export function SetupCompare() {
                               <TableHead className="w-8" />
                               <TableHead className="text-right px-3 py-2 font-medium text-muted-foreground text-xs uppercase tracking-wide w-32">B</TableHead>
                               <TableHead className="w-8" />
-                              <TableHead className="px-2 py-2 text-center font-medium text-muted-foreground text-xs uppercase tracking-wide w-24">
-                                {t("setupCompare.keep")}
-                              </TableHead>
+                              {!shared && (
+                                <TableHead className="px-2 py-2 text-center font-medium text-muted-foreground text-xs uppercase tracking-wide w-24">
+                                  {t("setupCompare.keep")}
+                                </TableHead>
+                              )}
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -279,7 +353,7 @@ export function SetupCompare() {
                                   {p.value_b}
                                 </TableCell>
                                 <TableCell className="px-2 py-2">{p.is_diff && <span className="text-primary text-xs">●</span>}</TableCell>
-                                <TableCell className="px-2 py-1.5 text-center">
+                                {!shared && <TableCell className="px-2 py-1.5 text-center">
                                   {p.is_diff && (
                                     <div className="inline-flex overflow-hidden rounded-md border border-border text-xs font-bold" role="group" aria-label={t("setupCompare.keep")}>
                                       {(["A", "B"] as const).map((side) => {
@@ -298,7 +372,7 @@ export function SetupCompare() {
                                       })}
                                     </div>
                                   )}
-                                </TableCell>
+                                </TableCell>}
                               </TableRow>
                             ))}
                           </TableBody>
@@ -314,7 +388,7 @@ export function SetupCompare() {
       )}
 
       {/* Setup mixte : copie de A avec les réglages pris de B. */}
-      {diffs && selectedA && selectedB && (
+      {diffs && selectedA && selectedB && !shared && (
         <SetupMixBar idA={selectedA} idB={selectedB} diffs={diffs} picked={picked} sameCar={!!infoA && !!infoB && infoA.car === infoB.car} circuits={allGroups.flatMap((g) => g.tracks.map((tr) => tr.name))} />
       )}
     </div>
@@ -342,6 +416,39 @@ function SetupChip({
       <CarLogo carName={info.car} className="h-3.5 w-auto object-contain opacity-80 shrink-0" />
       <ClassBadge carClass={info.car_class} solid />
       <span className="text-xs font-mono font-medium truncate">{info.setup.name}</span>
+    </div>
+  );
+}
+
+// ── Côté B en ligne (« Comparer au mien ») ───────────────────────────────────
+
+function SharedSide({ item, failed }: { item: CommunitySharedSetupItem | null; failed: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex-1 min-w-0 rounded-lg border border-sky-500/40 bg-sky-500/5 p-3">
+      <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-sky-600">
+        <span className="flex h-5 w-5 items-center justify-center rounded bg-sky-500/20 text-micro font-bold">B</span>
+        <Globe className="h-3.5 w-3.5" /> {t("lab.share.onlineSide")}
+      </div>
+      {failed ? (
+        <p className="text-xs text-muted-foreground">{t("lab.share.linkNotFound")}</p>
+      ) : !item ? (
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+      ) : (
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <CarLogo carName={item.car_model} className="h-3.5 w-auto object-contain opacity-80 shrink-0" />
+            <ClassBadge carClass={item.car_class} solid />
+            <span className="truncate font-mono text-sm font-medium">
+              {item.name} <span className="text-muted-foreground">v{item.version}</span>
+            </span>
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            {t("lab.share.by", { who: item.author.name ?? item.author.tag })} · {item.track} · {item.setup_type}
+            {item.best_lap ? ` · ${formatTime(item.best_lap)}` : ""}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

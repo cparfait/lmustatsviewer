@@ -555,7 +555,12 @@ export function SetupDetail() {
                 onNotes={() => loadSetup(entry.id)}
               />
             ) : activeTab === "audit" ? (
-              <SetupAuditPanel entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
+              <SetupAuditPanel
+                entry={entry}
+                svm={svm}
+                notes={notesParam ? unquote(notesParam.value) : null}
+                onChanged={() => loadSetup(entry.id)}
+              />
             ) : activeTab === "profiles" ? (
               <SetupProfilesPanel entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
             ) : activeTab === "plates" ? (

@@ -66,16 +66,27 @@ export const ollamaProvider: AIProvider = {
   // Marge « thinking » comme chez Google/OpenAI-compat : vérifié en local,
   // gemma4:12b dépense un budget court en champ `thinking` et renvoie un
   // `content` vide (done_reason: length). Plafond, pas cible.
-  buildBody: (messages, model, maxTokens, stream = false) => ({
+  buildBody: (messages, model, maxTokens, stream = false, opts) => ({
     model,
     messages, // Ollama accepte le rôle "system" tel quel.
     stream,
-    // Réponse courte (radio, ≤ 300 jetons) : pas de « réflexion ». Vérifié en local
-    // (2026-12-03) : un modèle qui réfléchit épuisait tout le budget (1 184 jetons,
-    // 67 s) et renvoyait une réponse vide ; gemma4 / qwen3.5 répondent alors direct.
-    ...(maxTokens <= 300 ? { think: false } : {}),
-    options: { num_predict: maxTokens + 1024, num_ctx: OLLAMA_NUM_CTX },
+    // Réponse courte (radio, ≤ 300 jetons) ou JSON seul : pas de « réflexion ». Vérifié
+    // en local (2026-12-03, 2026-12-05) : un modèle qui réfléchit épuisait tout le budget
+    // (1 184 puis 1 724 jetons) et renvoyait une réponse vide ; gemma4 / qwen3.5
+    // répondent alors direct (audit : 1 s au lieu d'un échec).
+    ...(maxTokens <= 300 || opts?.json ? { think: false } : {}),
+    ...(opts?.json ? { format: "json" } : {}),
+    // JSON (audit) : température basse, des propositions stables d'un essai à l'autre.
+    options: { num_predict: maxTokens + 1024, num_ctx: OLLAMA_NUM_CTX, ...(opts?.json ? { temperature: 0.3 } : {}) },
   }),
+
+  // Modèle qui refuse `think: false` (raisonnement obligatoire) : relance sans l'option.
+  fallbackBody: (body) => {
+    const b = body as Record<string, unknown>;
+    if (b.think !== false) return null;
+    const { think: _think, ...rest } = b;
+    return rest;
+  },
 
   parseResponse: (raw) => {
     const r = raw as OllamaChatResponse;

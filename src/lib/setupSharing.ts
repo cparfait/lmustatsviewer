@@ -141,21 +141,40 @@ export function importName(s: Pick<CommunitySharedSetup, "name" | "author">, tak
  */
 export async function importShared(
   lmuPath: string,
-  s: Pick<CommunitySharedSetup, "id" | "name" | "author">,
+  s: Pick<CommunitySharedSetup, "id">,
   lineage: (who: string, version: number) => string,
-): Promise<SetupEntry> {
+  /**
+   * Nom du fichier proposé au joueur avant l'écriture (renommage) : rend le nom
+   * retenu, ou `null` pour annuler (rien n'est écrit, `importShared` rend `null`).
+   * Sans lui, le nom proposé est pris tel quel.
+   */
+  chooseName?: (proposed: string, item: CommunitySharedSetupItem, taken: string[]) => Promise<string | null>,
+): Promise<SetupEntry | null> {
   const item = await community.get<CommunitySharedSetupItem>("setups/item", { id: s.id, download: 1 });
   if (!item) throw new Error("not_found");
   const taken = (await setupsApi.entries(null, item.track).catch(() => [])).map((e) => e.name);
-  const who = s.author.name ?? s.author.tag;
+  const proposed = importName(item, taken);
+  const name = chooseName ? await chooseName(proposed, item, taken) : proposed;
+  if (name == null) return null;
+  const who = item.author.name ?? item.author.tag;
   return setupsApi.importContent(
     lmuPath,
     item.track,
-    importName(s, taken),
+    name,
     item.svm,
     item.setup_type,
     [item.notes, lineage(who, item.version)].filter(Boolean).join(" — "),
   );
+}
+
+/** Nom déjà pris dans le dossier du circuit (sans casse, `.svm` ignoré). */
+export const nameTaken = (name: string, taken: string[]) =>
+  taken.some((n) => n.replace(/\.svm$/i, "").toLowerCase() === name.toLowerCase());
+
+/** Identifiant du setup d'un lien `lmustats://setup/<id>` (site communautaire), sinon `null`. */
+export function setupIdFromLink(url: string): number | null {
+  const m = /^lmustats:\/{0,2}setup\/(\d{1,12})\/?(?:[?#].*)?$/i.exec(url.trim());
+  return m ? Number(m[1]) : null;
 }
 
 /** Clé de rapprochement d'un setup publié et d'un setup local : circuit + nom, sans casse. */

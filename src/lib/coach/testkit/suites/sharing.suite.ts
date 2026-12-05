@@ -5,7 +5,7 @@
  */
 
 import { section, ok, eq } from "../assert";
-import { carFolderOf, cleanTable, importName, isShareableCarKey, isTestBuild, tableFingerprint, withCommunity } from "@/lib/setupSharing";
+import { carFolderOf, cleanTable, importName, isShareableCarKey, isTestBuild, nameTaken, setupIdFromLink, tableFingerprint, withCommunity } from "@/lib/setupSharing";
 import type { NotchTable } from "@/lib/setupNotches";
 
 export function run(): void {
@@ -52,6 +52,16 @@ export function run(): void {
   eq(importName({ name: "Spa course", author }, []), "Spa course (Jean Dupont)", "nom + auteur");
   eq(importName({ name: "Spa course", author }, ["Spa course (Jean Dupont).svm"]), "Spa course (Jean Dupont) V2", "nom pris → V2");
   eq(importName({ name: "Q", author: { ...author, name: null } }, []), "Q (a1b2)", "anonyme : repère");
+  ok(nameTaken("spa course", ["Spa Course.svm", "Autre"]), "nom pris : sans casse ni .svm");
+  ok(!nameTaken("Spa course V2", ["Spa course.svm"]), "nom libre");
+
+  section("partage.lien-site");
+  eq(setupIdFromLink("lmustats://setup/42"), 42, "lien du site");
+  eq(setupIdFromLink("lmustats://setup/42/"), 42, "barre finale ajoutée par Windows");
+  eq(setupIdFromLink("LMUSTATS://SETUP/7?x=1"), 7, "casse et paramètres ignorés");
+  eq(setupIdFromLink("lmustats://setup/abc"), null, "identifiant non numérique");
+  eq(setupIdFromLink("lmustats://setup/1/../../x"), null, "chemin en plus refusé");
+  eq(setupIdFromLink("https://example.com/setup/1"), null, "autre adresse");
 
   section("partage.version-essai");
   ok(isTestBuild("1.0.9"), "version de développement avant la sortie → essai");

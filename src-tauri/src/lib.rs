@@ -144,7 +144,16 @@ fn db_fatal_text(locale: &str) -> &'static str {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Une seule app à la fois (en premier, avant toute autre extension) : un second
+    // lancement remet la première au premier plan et lui passe un éventuel lien
+    // `lmustats://`. Pas en développement : l'app installée garderait la main.
+    #[cfg(debug_assertions)]
+    use tauri_plugin_single_instance as _;
+    #[cfg(not(debug_assertions))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)));
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -153,6 +162,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // Système
             commands::system::get_app_version,
+            commands::deep_link::deep_link_take,
             commands::system::get_platform,
             commands::system::ping,
             commands::system::check_plugin_installed,
@@ -203,6 +213,7 @@ pub fn run() {
             commands::setups::delete_setup,
             commands::setups::export_setup,
             commands::setups::compare_setups,
+            commands::setups::compare_setup_with_content,
             commands::setups::create_setup,
             commands::setups::search_sessions_for_setup,
             commands::setups::set_setup_linked_session,
@@ -453,6 +464,42 @@ pub fn run() {
                         .as_deref(),
                 ),
             );
+
+            // Liens `lmustats://` du site : celui qui a lancé l'app, puis les suivants
+            // (transmis par un second lancement via l'instance unique).
+            app.manage(commands::deep_link::PendingLinks::default());
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                // En développement, l'adresse n'est enregistrée que sur demande : elle
+                // pointerait sinon vers l'exécutable de développement à la place de l'app installée.
+                #[cfg(debug_assertions)]
+                if std::env::var_os("LMUSV_REGISTER_DEEPLINK").is_some() {
+                    let _ = app.deep_link().register_all();
+                }
+                // Lien de lancement : l'extension ne le voit que s'il est l'unique argument ;
+                // on le cherche aussi parmi tous les arguments (lancement de développement
+                // `tauri dev`, raccourci avec des options).
+                let mut urls: Vec<String> = app
+                    .deep_link()
+                    .get_current()
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|u| u.to_string())
+                    .collect();
+                for arg in std::env::args().skip(1) {
+                    if !urls.iter().any(|u| u.eq_ignore_ascii_case(&arg) || u.trim_end_matches('/') == arg) {
+                        urls.push(arg);
+                    }
+                }
+                commands::deep_link::accept(app.handle(), urls);
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    show_main(&handle);
+                    commands::deep_link::accept(&handle, event.urls().into_iter().map(|u| u.to_string()));
+                });
+            }
 
             // Micro accordé d'office aux pages de l'app : plus de demande WebView2.
             if let Some(win) = app.get_webview_window("main") {

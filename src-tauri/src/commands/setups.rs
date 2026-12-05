@@ -1223,7 +1223,27 @@ pub fn compare_setups(
 ) -> Result<Vec<SetupDiffSection>, AppError> {
     let svm_a = get_setup_content(id_a, db.clone())?;
     let svm_b = get_setup_content(id_b, db)?;
+    Ok(diff_svm(&svm_a, &svm_b))
+}
 
+/// Compare un setup local (A) à un contenu `.svm` reçu tel quel (B), sans rien
+/// écrire : sert à « Comparer au mien » pour un setup partagé en ligne.
+#[tauri::command]
+pub fn compare_setup_with_content(
+    id_a: i64,
+    content_b: String,
+    db: State<'_, DbState>,
+) -> Result<Vec<SetupDiffSection>, AppError> {
+    if content_b.len() > 512 * 1024 {
+        return Err(AppError::Parse("setup trop gros".into()));
+    }
+    let svm_a = get_setup_content(id_a, db)?;
+    let svm_b = parse_svm(&content_b)?;
+    Ok(diff_svm(&svm_a, &svm_b))
+}
+
+/// Écarts section par section, clé par clé (union des deux fichiers, triée).
+fn diff_svm(svm_a: &SvmFile, svm_b: &SvmFile) -> Vec<SetupDiffSection> {
     let mut result: Vec<SetupDiffSection> = Vec::new();
 
     let all_section_names: Vec<String> = svm_a
@@ -1283,7 +1303,7 @@ pub fn compare_setups(
         });
     }
 
-    Ok(result)
+    result
 }
 
 // ─── Création d'un setup vierge ──────────────────────────────────────────────
@@ -2344,5 +2364,24 @@ mod rescan_tests {
         write_svm_atomic(&utf8, "Notes=\"Réglage sec\"\n", false).unwrap();
         assert_eq!(fs::read_to_string(&utf8).unwrap(), "Notes=\"Réglage sec\"\n");
         let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod diff_tests {
+    use super::{diff_svm, parse_svm};
+
+    #[test]
+    fn diff_marks_changed_and_missing_keys() {
+        let a = parse_svm("VehicleClassSetting=\"GT3\"\n[REARWING]\nRWSetting=7//7.0 deg\n[CONTROLS]\nRearBrakeSetting=33//48.8:51.2\n").unwrap();
+        let b = parse_svm("VehicleClassSetting=\"GT3\"\n[REARWING]\nRWSetting=8//7.5 deg\n[CONTROLS]\nRearBrakeSetting=33//48.8:51.2\nTractionControlMapSetting=6//6\n").unwrap();
+        let d = diff_svm(&a, &b);
+        let rw = d.iter().find(|s| s.name == "REARWING").unwrap();
+        assert!(rw.params[0].is_diff, "aileron changé");
+        let ctrl = d.iter().find(|s| s.name == "CONTROLS").unwrap();
+        let bias = ctrl.params.iter().find(|p| p.key == "RearBrakeSetting").unwrap();
+        assert!(!bias.is_diff, "répartition identique");
+        let tc = ctrl.params.iter().find(|p| p.key == "TractionControlMapSetting").unwrap();
+        assert!(tc.is_diff && tc.value_a.is_empty(), "clé absente d'un côté = écart");
     }
 }

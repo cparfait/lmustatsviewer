@@ -7,6 +7,8 @@
  * Extrait de `TelemetryView` pour être réutilisé par le contexte du Coach IA.
  */
 
+import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
+
 /** Écart entre deux points pour lequel les fenêtres ci-dessous ont été réglées (m). */
 const REF_STEP_M = 6;
 /**
@@ -31,6 +33,8 @@ export interface Corner {
   brakeDist: number;
   /** Index de l'apex (vitesse minimale). */
   apexIdx: number;
+  /** Distance (m) de l'apex — sert à retrouver le virage officiel. */
+  apexDist?: number;
   /** Vitesse minimale au virage (km/h, valeur brute). */
   minSpeed: number;
 }
@@ -142,6 +146,7 @@ export function detectCorners(
       brakeIdx: bp,
       brakeDist: dist[bp],
       apexIdx: apex,
+      apexDist: dist[apex],
       minSpeed: rawSpeed[apex],
     };
   });
@@ -149,11 +154,15 @@ export function detectCorners(
 
 const MAX_CORNERS = 24;
 
-/** Résumé textuel des virages pour le contexte du coach. */
-export function summarizeCorners(corners: Corner[]): string {
+/**
+ * Résumé textuel des virages pour le contexte du coach. Numérotation « C… »
+ * (ordre de détection) + nom officiel quand `namer` le connaît : voir
+ * `ai/knowledge/corner-numbering.ts`.
+ */
+export function summarizeCorners(corners: Corner[], namer?: CornerNamer | null): string {
   if (corners.length === 0) return "";
   const lines = corners
     .slice(0, MAX_CORNERS)
-    .map((c) => `T${c.n}: brake @ ${(c.brakeDist / 1000).toFixed(2)} km → min ${c.minSpeed.toFixed(0)} km/h`);
+    .map((c) => `${cornerTag(c.n, c.apexDist, namer)}: brake @ ${(c.brakeDist / 1000).toFixed(2)} km → min ${c.minSpeed.toFixed(0)} km/h`);
   return lines.join("\n");
 }

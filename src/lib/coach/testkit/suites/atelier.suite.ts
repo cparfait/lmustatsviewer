@@ -8,7 +8,7 @@ import { section, eq, ok } from "../assert";
 import type { LabLap, LiveData, SetupStats, RaceActivityRow, RecordOverviewRow, SetupEntry, SvmFile } from "@/lib/api";
 import { learnableEntries, learnFromRest, learnFromSvm, resolveIndex, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 import { editedPatches, leverState, restTop, unknownLevers } from "@/lib/setupAssistant";
-import { auditLevers, parseAuditReply } from "@/lib/setupAudit";
+import { auditPatches, auditSettings, parseAuditReply } from "@/lib/setupAudit";
 import { planProfile, profileForStyle } from "@/lib/setupProfiles";
 import { countFixed, displayOf, indexOf, isFixedParam, keyFigures, notesOf } from "@/lib/setupView";
 import { analyzeBalance, carMatches, circuitMatches, type ProbeLap, type ProbeSample } from "@/lib/balanceProbe";
@@ -92,22 +92,76 @@ function audit(): void {
     { name: "SUSPENSION", params: [p("FrontAntiSwaySetting", "0", "Detached"), p("RearAntiSwaySetting", "3", "60 N/mm")] },
     { name: "CONTROLS", params: [p("RearBrakeSetting", "20", "54.0:46.0"), p("TractionControlMapSetting", "5", "5")] },
   ]);
-  const levers = auditLevers(svm, [{ key: "VM_REAR_ANTISWAY", value: 3, min: 0, max: 4, text: "60 N/mm" }]);
-  ok(levers.some((l) => l.lever === "rearArb") && levers.some((l) => l.lever === "tc"), "réglages présents listés");
+  const settings = auditSettings(svm, [{ key: "VM_REAR_ANTISWAY", value: 3, min: 0, max: 4, text: "60 N/mm" }]);
+  ok(settings.some((s) => s.id === "SUSPENSION.RearAntiSwaySetting") && settings.some((s) => s.id === "CONTROLS.TractionControlMapSetting"), "réglages présents listés");
+  ok(settings.some((s) => s.id === "SUSPENSION.FrontAntiSwaySetting"), "barre « Detached » : cran 0, réglable");
   const raw =
     'Voici :\n```json\n{"summary":"Arrière nerveux","changes":[' +
-    '{"lever":"frontArb","dir":-1,"steps":1,"reason":"déjà à 0"},' +
-    '{"lever":"rearArb","dir":1,"steps":2,"reason":"butée"},' +
-    '{"lever":"rearArb","dir":-1,"steps":1,"reason":"calmer l\'arrière"},' +
-    '{"lever":"rearArb","dir":-1,"steps":1,"reason":"doublon"},' +
-    '{"lever":"magic","dir":1,"steps":1,"reason":"inconnu"},' +
-    '{"lever":"tc","dir":1,"steps":3,"reason":"trop de crans"},' +
-    '{"lever":"rearBrake","dir":-1,"steps":1,"reason":"freinage stable"},' +
-    '{"lever":"tc","dir":1,"steps":1,"reason":"motricité"}]}\n```';
-  const r = parseAuditReply(raw, levers);
+    '{"id":"SUSPENSION.FrontAntiSwaySetting","dir":-1,"steps":1,"reason":"déjà à 0"},' +
+    '{"id":"SUSPENSION.RearAntiSwaySetting","dir":1,"steps":2,"reason":"butée"},' +
+    '{"id":"SUSPENSION.RearAntiSwaySetting","dir":-1,"steps":1,"reason":"calmer l\'arrière"},' +
+    '{"id":"SUSPENSION.RearAntiSwaySetting","dir":-1,"steps":1,"reason":"doublon"},' +
+    '{"id":"magic","dir":1,"steps":1,"reason":"inconnu"},' +
+    '{"id":"CONTROLS.TractionControlMapSetting","dir":1,"steps":3,"reason":"trop de crans"},' +
+    '{"id":"controls.rearbrakesetting","dir":-1,"steps":1,"reason":"freinage stable"},' +
+    '{"id":"CONTROLS.TractionControlMapSetting","dir":1,"steps":1,"reason":"motricité"}]}\n```';
+  const r = parseAuditReply(raw, settings);
   eq(r?.summary, "Arrière nerveux", "JSON entouré de texte lu");
-  eq(r?.changes.map((c) => `${c.lever}${c.dir > 0 ? "+" : "-"}${c.steps}`), ["rearArb-1", "rearBrake-1", "tc+1"], "butées, doublon, inconnu et 3 crans écartés ; 3 au plus");
-  eq(parseAuditReply("pas de JSON", levers), null, "réponse illisible → null");
+  eq(
+    r?.changes.map((c) => `${c.id}${c.dir > 0 ? "+" : "-"}${c.steps}`),
+    ["SUSPENSION.RearAntiSwaySetting-1", "CONTROLS.RearBrakeSetting-1", "CONTROLS.TractionControlMapSetting+1"],
+    "butées, doublon, inconnu et 3 crans écartés ; casse de l'id tolérée",
+  );
+  eq(parseAuditReply("pas de JSON", settings), null, "réponse illisible → null");
+  const words = parseAuditReply(
+    '{"summary":"","changes":[{"id":"SUSPENSION.RearAntiSwaySetting","move":"Softer","steps":1,"reason":""},' +
+      '{"id":"CONTROLS.RearBrakeSetting","move":"bias forward","dir":1,"steps":1,"reason":""},' +
+      '{"id":"CONTROLS.TractionControlMapSetting","move":"stiffer","steps":1,"reason":"mot d\'un autre réglage"}]}',
+    settings,
+  );
+  eq(words?.changes.map((c) => `${c.id}:${c.dir}`), ["SUSPENSION.RearAntiSwaySetting:-1", "CONTROLS.RearBrakeSetting:-1"], "le mot choisi fixe le sens (il prime sur dir) ; mot inconnu écarté");
+
+  section("atelier — audit IA (tout ce qui se règle au garage)");
+  const amg = svmOf([
+    { name: "GENERAL", params: [p("FuelSetting", "88", "0.89"), p("CGHeightSetting", "0", "Non-adjustable")] },
+    { name: "FRONTWING", params: [p("FWSetting", "0", "Standard")] },
+    { name: "REARWING", params: [p("RWSetting", "7", "7.0 deg")] },
+    { name: "BODYAERO", params: [p("WaterRadiatorSetting", "0", "Open"), p("BrakeDuctSetting", "1", "25mm")] },
+    { name: "SUSPENSION", params: [p("LeftCasterSetting", "0", "12.7 deg"), p("FrontToeInSetting", "16", "0.000 deg")] },
+    { name: "CONTROLS", params: [p("SteerLockSetting", "6", "536 (18) deg"), p("TCSetting", "0", "Available"), p("BrakeMigrationSetting", "0", " 0.0")] },
+    { name: "ENGINE", params: [p("RevLimitSetting", "0", "7,800"), p("RegenerationMapSetting", "0", "0%"), p("EngineMixtureSetting", "1", "Race")] },
+    { name: "DRIVELINE", params: [p("Gear1Setting", "0", "Fixed"), p("DiffPreloadSetting", "56", "86 Nm"), p("FrontDiffPowerSetting", "0", "0%"), p("RearSplitSetting", "0", "RWD")] },
+    { name: "FRONTLEFT", params: [p("CamberSetting", "40", "-1.5 deg"), p("PressureSetting", "0", "136 kPa"), p("TenderSpringSetting", "0", "Standard"), p("CompoundSetting", "0", "100% Medium")] },
+    { name: "FRONTRIGHT", params: [p("CamberSetting", "40", "-1.5 deg"), p("PressureSetting", "1", "137 kPa")] },
+    { name: "BASIC", params: [p("Downforce", "0.5")] },
+  ]);
+  eq(
+    auditSettings(amg).map((s) => s.id).sort(),
+    [
+      "BODYAERO.BrakeDuctSetting",
+      "BODYAERO.WaterRadiatorSetting",
+      "CONTROLS.SteerLockSetting",
+      "DRIVELINE.DiffPreloadSetting",
+      "ENGINE.EngineMixtureSetting",
+      "FRONT.CamberSetting",
+      "FRONTLEFT.PressureSetting",
+      "FRONTRIGHT.PressureSetting",
+      "REARWING.RWSetting",
+      "SUSPENSION.FrontToeInSetting",
+    ],
+    "figé, stratégie, gomme, états, cran 0 non prouvé et hybride sur GT3 écartés ; paire au même cran fusionnée",
+  );
+  eq(
+    parseAuditReply('{"summary":"","changes":[{"id":"SUSPENSION.FrontCamberSetting","move":"more negative camber","steps":1,"reason":""}]}', auditSettings(amg))?.changes.map((c) => c.id),
+    ["FRONT.CamberSetting"],
+    "id mal recopié mais sans ambiguïté : retrouvé",
+  );
+  const pair = auditSettings(amg).find((s) => s.id === "FRONT.CamberSetting")!;
+  eq(
+    auditPatches([pair], [{ id: pair.id, dir: -1, steps: 1, reason: "" }]).map((s) => `${s.name}:${s.params[0].value}`),
+    ["FRONTLEFT:39", "FRONTRIGHT:39"],
+    "un cran sur la paire = les deux roues",
+  );
 }
 
 function profiles(): void {

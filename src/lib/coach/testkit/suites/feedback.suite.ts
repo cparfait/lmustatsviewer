@@ -11,7 +11,7 @@ import { predictPitExit } from "@/lib/spotter";
 import { stripThinking, ThinkingStreamFilter } from "@/lib/ai/thinking";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { buildLiveContext } from "@/lib/ai/context/live-context";
-import { lastPbInfo, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
+import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow } from "@/lib/api";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
@@ -147,6 +147,14 @@ export function run(): void {
     ok(st.includes("not comparable"), "rappel : temps d'une autre classe non comparables");
     eq(sl.get("1:54.173")?.sessionId, 818, "temps cité → sa session");
     eq(trackSessionsText(list.slice(1, 2), "Oreca 07", 674), "", "seulement la voiture courante → rien");
+    // Gros joueur : toutes les séances résumées par voiture, quelle que soit leur quantité.
+    const big = Array.from({ length: 300 }, (_, i) => sess(1000 + i, i % 3 ? "BMW M4 LMGT3" : "Ferrari 296 LMGT3", 114 + (i % 7), (i % 5) + 1));
+    const sum = trackCarSummaryText([...big, ...list], "Oreca 07", 674);
+    ok(sum.includes("303 sessions, by car"), "toutes les séances comptées (pas seulement les 12 dernières)");
+    ok(sum.includes("BMW M4 LMGT3 (GT3): 201 sessions, 201 races") && sum.includes("avg P3.0 in class, best P1"), "bilan BMW : nombre, place moyenne et meilleure");
+    ok(sum.includes("Oreca 07") && sum.includes("← car of this session"), "voiture de la session marquée");
+    ok(sum.split("\n").length === 6 && sum.includes("Porsche 911 GT3 R LMGT3 (GT3): 1 session, 0 races"), "une ligne par voiture : taille bornée par les voitures");
+    eq(trackCarSummaryText(list.slice(3), "Oreca 07", 674), "", "pas d'autre séance → rien");
 
     // Digest en course : le circuit en cours passe la coupe, même classé dernier.
     const many = Array.from({ length: 130 }, (_, i) => row(`Voiture ${i}`, 100 + i, 1, `Circuit ${String(i).padStart(3, "0")}`));

@@ -209,15 +209,55 @@ export function trackOtherCarsText(
   return lines.join("\n");
 }
 
-/** Sessions récentes du circuit en autres voitures listées (au-delà : records ci-dessus). */
+/** Sessions récentes du circuit en autres voitures listées une par une. */
 const MAX_TRACK_SESSIONS = 12;
+/** Taille de page acceptée par `get_sessions_list` (15, 25, 50, 100 ou 200). */
+const PAGE = 200;
+/** Plafond de séances lues sur un circuit (5 pages). */
+const MAX_TRACK_READ = 1000;
+
+const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+
+/**
+ * Bilan de **toutes** les séances du pilote sur ce circuit, une ligne par voiture
+ * (nombre de séances et de courses, période, meilleur tour, place moyenne et
+ * meilleure place en classe en course, podiums). Taille bornée par le nombre de
+ * voitures, pas par le nombre de séances : un gros joueur (des centaines de
+ * séances) y est entièrement résumé. "" si moins de deux séances.
+ */
+export function trackCarSummaryText(rows: SessionListRow[], currentCar: string, currentSessionId?: number): string {
+  const past = rows.filter((r) => r.session_id !== currentSessionId);
+  if (past.length < 2) return "";
+  const byCar = new Map<string, SessionListRow[]>();
+  for (const r of past) byCar.set(r.car, [...(byCar.get(r.car) ?? []), r]);
+  const cars = [...byCar.entries()].sort((x, y) => y[1].length - x[1].length);
+  const lines = [
+    `## Your whole history on this track — ${past.length} sessions, by car (local database)`,
+    "(class positions are in races; lap times of different classes are not comparable)",
+  ];
+  for (const [car, rs] of cars) {
+    const ts = rs.map((r) => r.timestamp);
+    const laps = rs.map((r) => r.best_lap ?? 0).filter((x) => x > 0);
+    const races = rs.filter((r) => r.session_type === "Race" && r.class_position > 0);
+    const pos = races.map((r) => r.class_position);
+    const span = `${day(Math.min(...ts))} → ${day(Math.max(...ts))}`;
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    let txt = `${car} (${rs[0].car_class}): ${plural(rs.length, "session")}, ${plural(races.length, "race")}, ${span}`;
+    if (laps.length) txt += ` · best ${formatTime(Math.min(...laps))}`;
+    if (pos.length) {
+      const podiums = pos.filter((p) => p <= 3).length;
+      txt += ` · races: avg P${mean(pos).toFixed(1)} in class, best P${Math.min(...pos)}, ${podiums} podium${podiums === 1 ? "" : "s"}`;
+    }
+    if (car === currentCar) txt += "  ← car of this session";
+    lines.push(txt);
+  }
+  return lines.join("\n");
+}
 
 /**
  * Dernières sessions du pilote sur ce circuit **avec une autre voiture**, une par
- * ligne (date, type, voiture, classe, meilleur tour, place en classe). Sans elle,
- * à « compare cette course à mes autres courses ici », le coach n'avait que la
- * voiture de la session (souvent une ou deux sessions) et un record par autre
- * voiture : il ne comparait rien. "" s'il n'y a pas d'autre voiture.
+ * ligne (date, type, voiture, classe, meilleur tour, place en classe), en plus du
+ * bilan complet (`trackCarSummaryText`). "" s'il n'y a pas d'autre voiture.
  */
 export function trackSessionsText(
   rows: SessionListRow[],
@@ -228,7 +268,7 @@ export function trackSessionsText(
   const others = rows.filter((r) => r.session_id !== currentSessionId && r.car !== currentCar).slice(0, MAX_TRACK_SESSIONS);
   if (!others.length) return "";
   const lines = [
-    "## Your other sessions on this track — other cars (local database, newest first)",
+    `## Your latest sessions on this track — other cars (newest first, last ${others.length})`,
     "(lap times of another class are not comparable: compare class position, progression and consistency)",
   ];
   for (const r of others) {
@@ -243,11 +283,23 @@ export function trackSessionsText(
   return lines.join("\n");
 }
 
+/** Toutes les séances du circuit (les plus récentes d'abord), jusqu'à `MAX_TRACK_READ`. */
+async function trackSessions(track: string): Promise<SessionListRow[]> {
+  const first = await queries.getSessionsList({ track }, "Date", "desc", 1, PAGE);
+  const pages = Math.min(first.total_pages, MAX_TRACK_READ / PAGE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+      queries.getSessionsList({ track }, "Date", "desc", i + 2, PAGE).then((p) => p.rows),
+    ),
+  );
+  return [first.rows, ...rest].flat();
+}
+
 /**
- * Historique du combo + records du circuit toutes voitures + dernières sessions
- * du circuit en autres voitures (post-course et télémétrie) : sans les deux
- * derniers, « aucune donnée Mercedes » revenait et « compare à mes autres courses
- * ici » restait sans réponse.
+ * Historique du combo + records du circuit toutes voitures + bilan de toutes les
+ * séances du circuit par voiture + dernières séances en autres voitures
+ * (post-course et télémétrie) : sans eux, « aucune donnée Mercedes » revenait et
+ * « compare à mes autres courses ici » restait sans réponse.
  */
 export async function buildTrackHistoryText(args: Parameters<typeof buildComboHistoryText>[0]): Promise<string> {
   const [combo, others, sessions] = await Promise.all([
@@ -256,9 +308,15 @@ export async function buildTrackHistoryText(args: Parameters<typeof buildComboHi
       .getOverview()
       .then((rows) => trackOtherCarsText(rows, args.track, args.car, args.links, args.currentSessionId))
       .catch(() => ""),
-    queries
-      .getSessionsList({ track: args.track }, "Date", "desc", 1, MAX_TRACK_SESSIONS + 10)
-      .then((page) => trackSessionsText(page.rows, args.car, args.currentSessionId, args.links))
+    trackSessions(args.track)
+      .then((rows) =>
+        [
+          trackCarSummaryText(rows, args.car, args.currentSessionId),
+          trackSessionsText(rows, args.car, args.currentSessionId, args.links),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      )
       .catch(() => ""),
   ]);
   return [combo, others, sessions].filter(Boolean).join("\n\n");

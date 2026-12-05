@@ -847,6 +847,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach : bilan de toutes les séances du circuit
+
+- ✅ Les 12 dernières séances seules ne suffisaient pas à un gros joueur. `trackCarSummaryText` résume donc **toutes** les séances du circuit, une ligne par voiture : nombre de séances et de courses, période, meilleur tour, place moyenne et meilleure place en classe en course, podiums. La taille dépend du nombre de voitures, pas du nombre de séances. La liste détaillée des 12 dernières séances en autres voitures reste en dessous. Lecture par pages de 200, jusqu'à 1 000 séances par circuit.
+- 🐛 `get_sessions_list` n'accepte que 15, 25, 50, 100 ou 200 lignes par page ; toute autre valeur retombe à 25. La valeur 22 de l'entrée précédente était silencieusement ignorée.
+- ✅ Test « gros joueur » (300 séances) dans `feedback.suite`.
+- 📋 Prochaine étape : reposer la question à Monza et voir si le coach s'appuie sur ce bilan.
+
 ### 2026-12-05 — Coach : sessions du circuit en autres voitures dans l'historique
 
 - 🔎 **Constat** : à « fais-moi un rapport de cette course par rapport à mes autres courses ici » (Monza, qualif Oreca 07), le coach n'a rien comparé. L'historique envoyé ne contenait qu'une autre séance Oreca (la course du même jour) et un record par voiture GT3, alors que la base compte une quarantaine de séances à Monza.

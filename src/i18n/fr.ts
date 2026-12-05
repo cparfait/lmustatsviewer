@@ -456,6 +456,7 @@ export default {
       standings: "Nombre de voitures affichées",
       relative: "Voitures affichées devant et derrière",
       stintlaps: "Nombre de tours affichés",
+      chat: "Nombre de messages affichés",
     },
     when: {
       title: "Quand l'afficher",
@@ -513,6 +514,7 @@ export default {
       gforce: { title: "G-Force", desc: "Cercle de friction (accélérations long./lat.)", tip: "Visualise tes accélérations longitudinales et latérales pour exploiter toute l'adhérence disponible." },
       sectors: { title: "Secteurs", desc: "Temps par secteur — dernier vs meilleur", tip: "Compare tes temps par secteur au meilleur pour repérer où tu gagnes ou perds du temps." },
       stintlaps: { title: "Tours du relais", desc: "Chronos du relais en cours, moyenne & relais précédents", tip: "Liste tes tours depuis la sortie des stands pour juger ton rythme : écart au meilleur du relais et moyenne." },
+      chat: { title: "Chat du jeu", desc: "Messages du chat de LMU, à placer où tu veux", tip: "Affiche le chat texte du jeu à l'endroit qui te convient. Lecture seule : pour écrire, utilise le chat du jeu." },
     },
     cdNoRef: "Référence : boucle un tour propre pour démarrer",
     elements: {
@@ -535,6 +537,9 @@ export default {
       stintAvgLine_other: "Moyenne · {{count}} tours",
       lapsCount_one: "{{count}} tour",
       lapsCount_other: "{{count}} tours",
+      chatHeader: "En-tête",
+      chatFade: "Effacer les anciens messages",
+      chatIdle: "Aucun message dans le chat",
       bodywork: "Carrosserie",
       impact: "Dernier impact",
       totalImpact: "Total impacts",

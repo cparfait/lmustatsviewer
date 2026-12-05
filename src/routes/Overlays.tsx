@@ -734,9 +734,8 @@ export function Overlays() {
               )}
               style={s.enabled ? { boxShadow: `0 0 0 1px ${def.accent}66` } : undefined}
             >
-              {/* Aperçu du vrai widget (données d'exemple, apparence choisie). */}
-              <OverlayThumb id={def.id} content={s.content} accent={s.accent ?? def.accent} />
-              <div className="mb-0.5 mt-3 flex items-center gap-2 font-semibold">
+              {/* Titre au-dessus de l'aperçu. */}
+              <div className="mb-3 flex items-center gap-2 font-semibold">
                 <span
                   className="grid h-6 w-6 shrink-0 place-items-center rounded-md"
                   style={{ background: `${def.accent}22`, color: def.accent }}
@@ -745,7 +744,9 @@ export function Overlays() {
                 </span>
                 {t(`overlays.items.${def.id}.title`)}
               </div>
-              <div className="text-xs font-medium text-muted-foreground">
+              {/* Aperçu du vrai widget (données d'exemple, apparence choisie). */}
+              <OverlayThumb id={def.id} content={s.content} accent={s.accent ?? def.accent} />
+              <div className="mt-3 text-xs font-medium text-muted-foreground">
                 {t(`overlays.items.${def.id}.desc`)}
               </div>
               <div className="mb-3 mt-1 text-[11px] leading-snug text-muted-foreground/70">

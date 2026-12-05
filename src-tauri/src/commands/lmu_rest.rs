@@ -65,6 +65,7 @@ const EVERY_WEATHER: Duration = Duration::from_secs(60);
 const EVERY_TRACKMAP: Duration = Duration::from_secs(30);
 const EVERY_STANDINGS: Duration = Duration::from_secs(5);
 const EVERY_USAGE: Duration = Duration::from_secs(10);
+const EVERY_CHAT: Duration = Duration::from_secs(2);
 
 pub const ROUTE_VEHICLE: &str = "/rest/garage/getVehicleCondition";
 pub const ROUTE_PIT: &str = "/rest/garage/UIScreen/RepairAndRefuel";
@@ -83,6 +84,13 @@ pub const ROUTE_USAGE: &str = "/rest/strategy/usage";
 /// on n'en garde que les multiplicateurs de conso et d'usure. Format déduit, pas
 /// encore capturé ici : un réglage introuvable reste inconnu.
 pub const ROUTE_SESSION_SETTINGS: &str = "/rest/sessions";
+/// Chat texte du jeu : tableau `{message: "Pilote: texte", timestamp}` (relevé en
+/// ligne le 2026-12-05 ; la barre finale fait partie de la route, sans elle 404).
+/// La même route accepte un POST (envoi d'un message) : jamais utilisé ici.
+pub const ROUTE_CHAT: &str = "/rest/chat/";
+/// Messages gardés (les plus récents) et longueur max d'un message.
+pub const CHAT_KEEP: usize = 20;
+pub const CHAT_MAX_CHARS: usize = 300;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Fraîcheur
@@ -332,6 +340,15 @@ pub struct RestRival {
     pub energy_laps: Option<u32>,
 }
 
+/// Un message du chat du jeu.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ChatLine {
+    /// Heure du message (ms depuis 1970, horloge du PC).
+    pub at_ms: u64,
+    /// Texte tel que le jeu le donne (« Pilote: message »).
+    pub text: String,
+}
+
 /// Conso d'énergie d'un pilote, tirée de `strategy/usage`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EnergyUse {
@@ -373,6 +390,8 @@ pub struct LmuRestLive {
     pub setup: RestField<LoadedSetup>,
     /// État et conso des voitures selon le jeu.
     pub rivals: RestField<Vec<RestRival>>,
+    /// Derniers messages du chat du jeu (les plus récents à la fin).
+    pub chat: RestField<Vec<ChatLine>>,
     /// État seul des bornes de setup (données via `get_lmu_garage_bounds`).
     pub garage_state: Freshness,
     /// Pénalités en attente par voiture (flux « interface », `lmu_ui_socket.rs`) ;
@@ -417,6 +436,32 @@ fn as_object(v: &Value) -> Option<&serde_json::Map<String, Value>> {
 /// Fraction 0-1 du jeu en pourcentage ; 0 veut dire « inconnu », jamais « vide ».
 fn fraction_pct(v: &Value, key: &str) -> Option<f64> {
     num(v, key).filter(|x| *x > 0.0 && *x <= 1.0001).map(|x| (x * 100.0).min(100.0))
+}
+
+/// `chat/` : tableau de messages, du plus ancien au plus récent. Un tableau vide
+/// est une réponse valide (personne n'a écrit). `timestamp` est en pas de 100 ns
+/// depuis 1970 (relevé : 17964813484956125 = 2026-12-05 14:35:48 UTC).
+pub fn parse_chat(v: &Value) -> Result<Parsed<Vec<ChatLine>>, ()> {
+    let rows = v.as_array().ok_or(())?;
+    let mut list: Vec<ChatLine> = rows
+        .iter()
+        .filter_map(|r| {
+            let msg = text(r, "message");
+            let msg = msg.trim();
+            if msg.is_empty() {
+                return None;
+            }
+            let ticks = r
+                .get("timestamp")
+                .and_then(|t| t.as_u64().or_else(|| t.as_f64().filter(|x| *x >= 0.0).map(|x| x as u64)))
+                .unwrap_or(0);
+            Some(ChatLine { at_ms: ticks / 10_000, text: msg.chars().take(CHAT_MAX_CHARS).collect() })
+        })
+        .collect();
+    if list.len() > CHAT_KEEP {
+        list.drain(..list.len() - CHAT_KEEP);
+    }
+    Ok(Parsed::Data(list))
 }
 
 /// `watch/standings` : tableau d'une entrée par voiture, sans la conso.
@@ -1003,6 +1048,7 @@ struct Store {
     summary: Slot<LoadedSetup>,
     track_map: Slot<GameTrackMap>,
     rivals: Slot<Vec<RestRival>>,
+    chat: Slot<Vec<ChatLine>>,
     usage: Slot<HashMap<String, EnergyUse>>,
     reachable: bool,
     backoff: Duration,
@@ -1020,6 +1066,7 @@ impl Store {
             settings: self.settings.view(now),
             setup: self.summary.view(now),
             rivals: self.rivals.view(now),
+            chat: self.chat.view(now),
             garage_state: self.garage.freshness(now),
             ui_penalties: crate::commands::lmu_ui_socket::penalties_view(),
         }
@@ -1167,7 +1214,7 @@ pub fn route_allowed(route: &str, session_ready: bool, spot: PlayerSpot, poll_of
     if reads_game_screens(route) {
         return spot == PlayerSpot::Driving;
     }
-    if matches!(route, ROUTE_TRACKMAP | ROUTE_STANDINGS | ROUTE_USAGE) {
+    if matches!(route, ROUTE_TRACKMAP | ROUTE_STANDINGS | ROUTE_USAGE | ROUTE_CHAT) {
         return matches!(spot, PlayerSpot::Driving | PlayerSpot::GarageStall);
     }
     true
@@ -1208,7 +1255,7 @@ struct Schedule {
 }
 
 /// `sessionInfo` d'abord : les autres routes en dépendent (`session_ready`).
-const ROUTES: [(&str, Duration); 10] = [
+const ROUTES: [(&str, Duration); 11] = [
     (ROUTE_SESSION, EVERY_FAST),
     (ROUTE_VEHICLE, EVERY_FAST),
     (ROUTE_PIT, EVERY_FAST),
@@ -1219,6 +1266,7 @@ const ROUTES: [(&str, Duration); 10] = [
     (ROUTE_TRACKMAP, EVERY_TRACKMAP),
     (ROUTE_STANDINGS, EVERY_STANDINGS),
     (ROUTE_USAGE, EVERY_USAGE),
+    (ROUTE_CHAT, EVERY_CHAT),
 ];
 
 /// Recul suivant : 2 s, 4 s, 8 s… plafonné à 60 s.
@@ -1258,6 +1306,7 @@ fn record(store: &mut Store, route: &str, res: Result<Value, FetchError>, now: I
         ROUTE_SESSION_SETTINGS => apply(&mut store.settings, res, parse_session_settings, now),
         ROUTE_GARAGE => apply(&mut store.garage, res, parse_garage, now),
         ROUTE_SUMMARY => apply(&mut store.summary, res, parse_summary, now),
+        ROUTE_CHAT => apply(&mut store.chat, res, parse_chat, now),
         ROUTE_STANDINGS => {
             let ok = apply(&mut store.rivals, res, parse_standings, now);
             if let (Some(list), Some(usage)) = (store.rivals.value.as_mut(), store.usage.value.as_ref()) {
@@ -1415,6 +1464,9 @@ pub fn ensure_worker(keep_running: fn() -> bool) {
                     // Conso et état d'une autre séance : jamais réutilisés.
                     s.rivals.forget();
                     s.usage.value = None;
+                    // Le chat d'une autre séance ne doit pas réapparaître.
+                    s.chat.forget();
+                    s.chat.value = None;
                 });
             }
             was_present = present;
@@ -1965,6 +2017,27 @@ mod tests {
         assert_eq!(list[1].energy_pct, None, "hors échelle = inconnu");
         assert!(matches!(parse_standings(&json!([])), Ok(Parsed::Empty)));
         assert!(parse_standings(&json!({ "x": 1 })).is_err());
+    }
+
+    #[test]
+    fn chat_messages_are_read_and_capped() {
+        // Relevé réel (séance en ligne, 2026-12-05).
+        let v = json!([{ "message": "C Tof: hi", "timestamp": 17964813484956125u64 }]);
+        let Ok(Parsed::Data(list)) = parse_chat(&v) else { panic!("attendu : un message") };
+        assert_eq!(list, vec![ChatLine { at_ms: 1_796_481_348_495, text: "C Tof: hi".into() }]);
+        // Personne n'a écrit : réponse valide, liste vide.
+        assert!(matches!(parse_chat(&json!([])), Ok(Parsed::Data(l)) if l.is_empty()));
+        assert!(parse_chat(&json!({ "x": 1 })).is_err());
+        // Horodatage absent toléré, seuls les derniers messages gardés.
+        let many: Vec<Value> = (0..CHAT_KEEP + 5).map(|i| json!({ "message": format!("A: {i}") })).collect();
+        let Ok(Parsed::Data(list)) = parse_chat(&json!(many)) else { panic!() };
+        assert_eq!(list.len(), CHAT_KEEP);
+        assert_eq!(list.last().unwrap().text, format!("A: {}", CHAT_KEEP + 4));
+        assert_eq!(list[0].at_ms, 0);
+        // Message vide ignoré, message trop long coupé.
+        let Ok(Parsed::Data(list)) = parse_chat(&json!([{ "message": "  " }, { "message": "x".repeat(900) }])) else { panic!() };
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].text.chars().count(), CHAT_MAX_CHARS);
     }
 
     #[test]

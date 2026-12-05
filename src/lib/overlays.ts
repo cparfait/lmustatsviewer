@@ -36,6 +36,7 @@ import {
   Waypoints,
   Radio,
   ListOrdered,
+  MessagesSquare,
   type LucideIcon,
 } from "lucide-react";
 
@@ -64,7 +65,8 @@ export type OverlayId =
   | "gforce"
   | "sectors"
   | "radio"
-  | "stintlaps";
+  | "stintlaps"
+  | "chat";
 
 /** Un élément de contenu activable d'un overlay (onglet « Content »). */
 export interface OverlayElement {
@@ -353,6 +355,18 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     elements: [{ key: "delta" }, { key: "stintAvg" }, { key: "prevStints" }],
     // Nombre de tours affichés (les plus récents).
     rows: { default: 8, min: 3, max: 30, step: 1 },
+  },
+  {
+    // Chat texte du jeu (pont REST, lecture seule), à placer où l'on veut.
+    id: "chat",
+    icon: MessagesSquare,
+    accent: "#38bdf8",
+    defaultX: 40,
+    defaultY: 560,
+    width: 360,
+    elements: [{ key: "chatHeader" }, { key: "chatFade" }],
+    // Nombre de messages affichés (les plus récents).
+    rows: { default: 5, min: 2, max: 12, step: 1 },
   },
   {
     id: "weather",

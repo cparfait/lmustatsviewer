@@ -456,6 +456,7 @@ export default {
       standings: "Numero di auto mostrate",
       relative: "Auto mostrate davanti e dietro",
       stintlaps: "Numero di giri mostrati",
+      chat: "Numero di messaggi mostrati",
     },
     when: {
       title: "Quando mostrarlo",
@@ -513,6 +514,7 @@ export default {
       gforce: { title: "Forza G", desc: "Cerchio di aderenza (accelerazione long./lat.)", tip: "Visualizza l'accelerazione longitudinale e laterale per sfruttare tutto il grip disponibile." },
       sectors: { title: "Settori", desc: "Tempi dei settori — ultimo vs migliore", tip: "Confronta i tempi dei settori con i tuoi migliori per capire dove guadagni o perdi tempo." },
       stintlaps: { title: "Giri dello stint", desc: "Tempi dello stint in corso, media e stint precedenti", tip: "Elenca i tuoi giri dall'uscita dai box per valutare il passo: distacco dal migliore dello stint e media." },
+      chat: { title: "Chat del gioco", desc: "Messaggi della chat di LMU, dove preferisci", tip: "Mostra la chat di testo del gioco dove ti è più comodo. Sola lettura: per scrivere usa la chat del gioco." },
     },
     cdNoRef: "Riferimento: completa un giro pulito per iniziare",
     elements: {
@@ -535,6 +537,9 @@ export default {
       stintAvgLine_other: "Media · {{count}} giri",
       lapsCount_one: "{{count}} giro",
       lapsCount_other: "{{count}} giri",
+      chatHeader: "Intestazione",
+      chatFade: "Cancella i messaggi vecchi",
+      chatIdle: "Nessun messaggio nella chat",
       bodywork: "Carrozzeria",
       impact: "Ultimo impatto",
       totalImpact: "Impatti totali",

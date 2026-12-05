@@ -342,6 +342,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "\"Test the AI\" button: the voice now uses the pronunciation you entered for your first name.",
+            fr: "Bouton « Tester l'IA » : la voix utilise maintenant la prononciation saisie pour votre prénom.",
+            es: "Botón «Probar la IA»: la voz usa ahora la pronunciación que indicaste para tu nombre.",
+            de: "Schaltfläche „KI testen“: Die Stimme verwendet jetzt die für deinen Vornamen eingegebene Aussprache.",
+            it: "Pulsante «Prova l'IA»: la voce usa ora la pronuncia inserita per il tuo nome.",
+          },
+          {
             en: "AI coach: a detailed answer to a follow-up question is no longer cut off midway.",
             fr: "Coach IA : une réponse détaillée à une question de suivi n'est plus coupée en cours de route.",
             es: "Coach IA: una respuesta detallada a una pregunta de seguimiento ya no se corta a medias.",

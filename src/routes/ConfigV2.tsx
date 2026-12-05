@@ -11,6 +11,7 @@
  */
 
 import { getMessageText } from "@/lib/voiceMessages";
+import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useId, useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
@@ -762,7 +763,11 @@ export function ConfigV2() {
         .catch(() => null);
       const last = page?.rows[0];
       const facts: string[] = [];
-      if (st.playerName) facts.push(`Driver name: ${st.playerName}`);
+      // Prénom des réglages radio (sinon nom de joueur) à l'écrit ; la voix dit la
+      // prononciation saisie, comme l'ingénieur en course.
+      const written = writtenDriverName(st.radioDriverName, st.playerName);
+      const spoken = spokenDriverName(st.radioDriverName, st.radioDriverPhonetic, st.playerName);
+      if (written) facts.push(`Driver name: ${written}`);
       if (last) {
         facts.push(
           `Last race: ${last.track} (${last.car}, ${last.car_class}) — finished P${last.class_position}` +
@@ -807,7 +812,7 @@ export function ConfigV2() {
         // Lecture par la voix du coach (même chaîne radio que les annonces en
         // course) : le test valide aussi le TTS. Réponse au pilote → voix IA en
         // ligne si elle est activée (Piper en secours), comme en course.
-        announceAnswer(clean, i18n.language);
+        announceAnswer(written && spoken !== written ? clean.split(written).join(spoken) : clean, i18n.language);
       } else {
         setAiFunResult({ error: t("coach.errNetwork") });
       }

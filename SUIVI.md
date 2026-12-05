@@ -1000,6 +1000,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 18) — « Tester l'IA » : prononciation du prénom
+
+- Retour du mainteneur (capture) : le test de l'IA (Réglages › Coach IA) ne lit pas le prénom avec la prononciation saisie.
+- ✅ `ConfigV2.tsx` (`handleTestAiFun`) : le fait envoyé au modèle est le prénom des réglages radio (`writtenDriverName`, sinon nom de joueur) ; à la lecture, ce prénom est remplacé par la prononciation (`spokenDriverName`), comme pour l'ingénieur en course. Le texte affiché garde le prénom écrit.
+- ✅ `tsc -b` OK, eslint 0 erreur. **Non entendu.** Limite : si le modèle écrit le prénom autrement (casse, diminutif), le remplacement ne s'applique pas.
+- 📋 **Prochaine étape** : réessayer « Tester l'IA » ; relancer `cargo test --lib` ; décider de pousser la branche.
+
 ### 2026-12-05 (suite 17) — Tout commité ; réponse de suivi du coach coupée
 
 - À la demande du mainteneur (« commit toutes les sessions », pour savoir où on en est) : commit `92c0b72` regroupant le travail non commité de toutes les sessions (76 fichiers modifiés, 7 nouveaux), puis `2a565d2` pour `AUDIT-2026-12-04.md` et `A-FAIRE-AUDIT-2026-12-04.md`. État vérifié avant : `tsc -b` OK, `npm test` 9309 OK. **`cargo test --lib` non relancé** (le lot contient du Rust) ; l'app compile et tourne en `tauri dev`. Rien n'est poussé.

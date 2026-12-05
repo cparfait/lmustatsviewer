@@ -847,6 +847,18 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Ollama : option « Laisser réfléchir le modèle »
+
+**Demande** (Cris) : garder la possibilité de la réflexion en local, désactivée par défaut.
+
+- ✅ **Mesure préalable** (même question « mes freinages sont bons ? », gemma4:12b) : réflexion avec budget large → 2 642 jetons, 17 s, réponse courte avec la même erreur de lecture qu'en direct ; un essai à 4 024 jetons était coupé. Pas de gain mesuré sur un 12B, d'où le défaut désactivé.
+- ✅ Config `ai_ollama_think` (« 1 »/« 0 »), store `aiOllamaThink` / `setAIOllamaThink`, posé dans le fournisseur par `setOllamaThink` (même schéma que le port).
+- ✅ `providers/ollama.ts` : option active → champ `think` **omis** (pas `true`, refusé par les modèles sans réflexion), marge `OLLAMA_THINK_HEADROOM` 6 144 jetons, fenêtre `OLLAMA_NUM_CTX_THINK` 24 576 pour **tous** les appels (pas de rechargement du modèle) ; réponses ≤ 300 jetons (radio) toujours sans réflexion.
+- ✅ Interrupteur dans la fenêtre de la carte Ollama (Config → Coach IA), enregistré avec le bouton, textes 5 langues. Tests `postrace.suite` ; `tsc` propre, `npm test` 9 240/9 240. Changelog 1.0.11 (improved).
+- ⏳ Non mesuré : l'effet sur une analyse post-course complète avec un gros modèle local, et la mémoire GPU prise par la fenêtre de 24 576 jetons.
+- ⚠️ Les cartes colorées du coach (journal du 2026-12-04) ne sont pas commitées : elles n'existent que dans la copie de travail principale, d'où leur absence dans l'app lancée depuis ce worktree.
+- 📋 **Prochaine étape** : essayer l'option avec un modèle local plus grand ; commiter les cartes colorées du coach dans la copie principale.
+
 ### 2026-12-05 — Coach IA local (Ollama) : réponse vide sur une question libre
 
 **Constat** (Cris, essai en local, Ollama `gemma4:12b`) : « mes freinages sont bons ? » → « Réponse incomplète : le fournisseur l'a interrompue », sans aucun texte.

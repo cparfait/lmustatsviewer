@@ -2285,6 +2285,9 @@ export default {
     aiCustomName: "Name",
     aiOllamaPort: "Port",
     aiOllamaPortTip: "Port of the Ollama server on this PC ({{port}} by default). Only change it if you moved it with OLLAMA_HOST.",
+    aiOllamaThink: "Let the model think",
+    aiOllamaThinkDesc:
+      "Off: the model answers straight away, faster and with no risk of an empty answer. On: a model that can “think” does so before answering; slower, needs more memory, mostly useful with a large model. Never for radio answers.",
     aiCustomUrl: "Base URL",
     aiCustomUrlTip:
       "The base URL is the root of the OpenAI-compatible API (often ends with /v1). The API key is optional depending on the service.",

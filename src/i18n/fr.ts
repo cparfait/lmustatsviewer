@@ -2288,6 +2288,9 @@ export default {
     aiCustomName: "Nom",
     aiOllamaPort: "Port",
     aiOllamaPortTip: "Port du serveur Ollama sur ce PC ({{port}} par défaut). À changer seulement si tu l'as déplacé avec OLLAMA_HOST.",
+    aiOllamaThink: "Laisser réfléchir le modèle",
+    aiOllamaThinkDesc:
+      "Désactivé : le modèle répond directement, plus vite et sans risque de réponse vide. Activé : un modèle qui sait « réfléchir » le fait avant de répondre ; plus lent, demande plus de mémoire, utile surtout avec un gros modèle. Jamais pour les réponses radio.",
     aiCustomUrl: "URL de base",
     aiCustomUrlTip:
       "L'URL de base est la racine de l'API compatible OpenAI (se termine souvent par /v1). La clé API est facultative selon le service.",

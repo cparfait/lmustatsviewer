@@ -43,7 +43,7 @@ import {
   newCustomProviderId,
   type CustomProviderDef,
 } from "@/lib/ai/providers/custom";
-import { OLLAMA_DEFAULT_PORT, parseOllamaPort, setOllamaPort } from "@/lib/ai/providers/ollama";
+import { OLLAMA_DEFAULT_PORT, parseOllamaPort, setOllamaPort, setOllamaThink } from "@/lib/ai/providers/ollama";
 import type {
   BestLapRow,
   DashboardStats,
@@ -311,6 +311,8 @@ interface AppState {
   aiCustomProviders: CustomProviderDef[];
   /** Port du serveur Ollama local. */
   aiOllamaPort: number;
+  /** Laisser « réfléchir » le modèle Ollama (désactivé par défaut : plus lent, réponse parfois vide). */
+  aiOllamaThink: boolean;
   /**
    * Clé API PAR fournisseur (intégré comme custom), chiffrée côté backend
    * (`ai_set_provider_key`). Remplace les anciens créneaux globaux
@@ -483,6 +485,7 @@ interface AppState {
   /** Interne : bascule actif/vocal après suppression d'un fournisseur. */
   onProviderRemoved: (id: string) => Promise<void>;
   setAIOllamaPort: (port: number) => Promise<void>;
+  setAIOllamaThink: (on: boolean) => Promise<void>;
   addCustomProvider: (name: string, baseUrl: string, apiKey: string) => Promise<string>;
   updateCustomProvider: (id: string, name: string, baseUrl: string) => Promise<void>;
   removeCustomProvider: (id: string) => Promise<void>;
@@ -599,6 +602,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   aiProvider: "google",
   aiCustomProviders: [],
   aiOllamaPort: OLLAMA_DEFAULT_PORT,
+  aiOllamaThink: false,
   aiProviderList: [],
   aiProviderKeys: {},
   aiModel: "",
@@ -707,6 +711,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     setCustomProviders(aiCustomProviders); // injecte dans le registre (hors store)
     const aiOllamaPort = parseOllamaPort(cfg.ai_ollama_port ?? "") ?? OLLAMA_DEFAULT_PORT;
     setOllamaPort(aiOllamaPort);
+    const aiOllamaThink = cfg.ai_ollama_think === "1";
+    setOllamaThink(aiOllamaThink);
     // Liste des fournisseurs intégrés configurés (cartes façon harness).
     let aiProviderList: string[] = (() => {
       try {
@@ -879,6 +885,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       aiProviderList,
       aiCustomProviders,
       aiOllamaPort,
+      aiOllamaThink,
       aiProviderKeys,
       aiModel: cfg.ai_model ?? "",
       aiVoiceModel: cfg.ai_voice_model ?? "",
@@ -1571,6 +1578,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     await config.set("ai_ollama_port", String(port));
     setOllamaPort(port);
     set({ aiOllamaPort: port });
+  },
+
+  setAIOllamaThink: async (on) => {
+    await config.set("ai_ollama_think", on ? "1" : "0");
+    setOllamaThink(on);
+    set({ aiOllamaThink: on });
   },
 
   addCustomProvider: async (name, baseUrl, apiKey) => {

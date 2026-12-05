@@ -196,6 +196,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Telemetrie: Jede Aufzeichnung in der Liste hat vorne den Augen-Knopf, wie in der Sessionliste.",
             it: "Telemetria: ogni registrazione dell'elenco ha davanti il pulsante a occhio, come nell'elenco delle sessioni.",
           },
+          {
+            en: "AI Coach with Ollama: a new “Let the model think” option on the Ollama card. Off by default (faster answers); on, a model that can think does so before answering, except on the radio.",
+            fr: "Coach IA avec Ollama : nouvelle option « Laisser réfléchir le modèle » sur la carte Ollama. Désactivée par défaut (réponses plus rapides) ; activée, un modèle qui sait réfléchir le fait avant de répondre, sauf à la radio.",
+            es: "Coach IA con Ollama: nueva opción «Dejar razonar al modelo» en la tarjeta de Ollama. Desactivada por defecto (respuestas más rápidas); activada, un modelo que sabe razonar lo hace antes de responder, salvo por radio.",
+            de: "KI-Coach mit Ollama: neue Option „Modell nachdenken lassen“ auf der Ollama-Karte. Standardmäßig aus (schnellere Antworten); an, denkt ein Modell, das es kann, vor der Antwort nach, außer im Funk.",
+            it: "Coach IA con Ollama: nuova opzione «Lascia ragionare il modello» nella scheda Ollama. Disattivata per impostazione predefinita (risposte più rapide); attivata, un modello che sa ragionare lo fa prima di rispondere, tranne alla radio.",
+          },
         ],
       },
       {

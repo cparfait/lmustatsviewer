@@ -9,7 +9,13 @@ import { buildPostRaceContext, buildPlayerEventsText } from "@/lib/ai/context/po
 import { parseTelemetryFilename, pickSessionTelemetry, sessionLetter } from "@/lib/ai/context/session-telemetry";
 import { summarizeCommunityReference } from "@/lib/ai/context/community-context";
 import { systemPrompt } from "@/lib/ai/prompts/system";
-import { ollamaProvider, OLLAMA_NUM_CTX } from "@/lib/ai/providers/ollama";
+import {
+  ollamaProvider,
+  OLLAMA_NUM_CTX,
+  OLLAMA_NUM_CTX_THINK,
+  OLLAMA_THINK_HEADROOM,
+  setOllamaThink,
+} from "@/lib/ai/providers/ollama";
 import type { SessionDetail, TelemetryFileInfo } from "@/lib/api";
 import { locateInLap, describeLocation, nearestCorner } from "@/lib/trackLimitsLocate";
 import { trackLimitLap } from "@/lib/eventLocator";
@@ -327,9 +333,22 @@ export function run(): void {
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");
   eq(OLLAMA_NUM_CTX, 16384, "Ollama : 16 384 jetons");
-  // Pas de « réflexion » en local : elle épuisait le budget et la réponse arrivait vide.
-  for (const n of [160, 600, 3000]) {
-    const b = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma4:12b", n, true) as { think?: boolean };
-    eq(b.think, false, `Ollama : think false (budget ${n})`);
+  // Par défaut, pas de « réflexion » en local : elle épuisait le budget et la réponse arrivait vide.
+  type OBody = { think?: boolean; options: { num_predict: number; num_ctx: number } };
+  const ob = (n: number) => ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma4:12b", n, true) as OBody;
+  for (const n of [160, 600, 3000]) eq(ob(n).think, false, `Ollama : think false (budget ${n})`);
+  eq(ob(600).options.num_predict, 1624, "Ollama : marge courte sans réflexion");
+  // Option « laisser réfléchir » : champ omis, marge et fenêtre agrandies ; radio jamais.
+  setOllamaThink(true);
+  try {
+    ok(!("think" in ob(600)), "option active : champ think omis (le modèle réfléchit s'il sait)");
+    eq(ob(600).options.num_predict, 600 + OLLAMA_THINK_HEADROOM, "option active : marge de réflexion");
+    eq(ob(600).options.num_ctx, OLLAMA_NUM_CTX_THINK, "option active : fenêtre agrandie");
+    eq(ob(160).think, false, "option active : réponse radio courte sans réflexion");
+    eq(ob(160).options.num_ctx, OLLAMA_NUM_CTX_THINK, "option active : même fenêtre pour tous les appels");
+    ok(ob(3000).options.num_predict < OLLAMA_NUM_CTX_THINK - 8000, "analyse complète : place pour ≥ 8 000 jetons de données");
+  } finally {
+    setOllamaThink(false);
   }
+  eq(ob(600).options.num_ctx, OLLAMA_NUM_CTX, "option retirée : fenêtre d'origine");
 }

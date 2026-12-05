@@ -39,6 +39,24 @@ export function setOllamaPort(value: number): void {
  */
 export const OLLAMA_NUM_CTX = 16384;
 
+/**
+ * Option « laisser réfléchir le modèle local » (désactivée par défaut, posée par le
+ * store). Mesuré le 2026-12-05 (gemma4:12b, question libre, contexte ≈ 5 700 jetons) :
+ * la réflexion a pris de 2 600 à plus de 4 000 jetons. Quand elle est permise, on lui
+ * laisse `OLLAMA_THINK_HEADROOM` jetons et une fenêtre plus grande
+ * (`OLLAMA_NUM_CTX_THINK`), pour que réflexion et données tiennent sans pousser le
+ * prompt système hors du contexte. Fenêtre identique pour tous les appels tant que
+ * l'option ne change pas : pas de rechargement du modèle d'un appel à l'autre.
+ */
+let think = false;
+export const OLLAMA_THINK_HEADROOM = 6144;
+export const OLLAMA_NUM_CTX_THINK = 24576;
+
+/** Réflexion permise pour les prochains appels (appelé par le store). */
+export function setOllamaThink(on: boolean): void {
+  think = on;
+}
+
 interface OllamaChatResponse {
   message?: { content?: string };
   done?: boolean;
@@ -63,23 +81,32 @@ export const ollamaProvider: AIProvider = {
   modelsUrl: () => `${base()}/api/tags`,
   buildHeaders: () => [["Content-Type", "application/json"]],
 
-  // Marge « thinking » comme chez Google/OpenAI-compat : vérifié en local,
-  // gemma4:12b dépense un budget court en champ `thinking` et renvoie un
-  // `content` vide (done_reason: length). Plafond, pas cible.
-  buildBody: (messages, model, maxTokens, stream = false) => ({
-    model,
-    messages, // Ollama accepte le rôle "system" tel quel.
-    stream,
-    // Jamais de « réflexion » en local. Vérifié (2026-12-03, radio) : un modèle qui
-    // réfléchit épuisait tout le budget (1 184 jetons, 67 s) et répondait vide.
-    // Re-vérifié le 2026-12-05 sur une question libre du coach télémétrie (contexte
-    // ≈ 5 600 jetons, gemma4:12b) : 1 624 jetons tous passés à réfléchir → réponse
-    // vide ; même avec 4 024, réponse coupée après deux lignes (24 s). Sans
-    // réflexion : réponse complète en 4 s. Option acceptée sans erreur par les
-    // modèles qui ne réfléchissent pas (qwen3.5, gemma4, gpt-oss la tolère).
-    think: false,
-    options: { num_predict: maxTokens + 1024, num_ctx: OLLAMA_NUM_CTX },
-  }),
+  // `num_predict` est un plafond, pas une cible : la longueur de la réponse reste
+  // dictée par le prompt.
+  buildBody: (messages, model, maxTokens, stream = false) => {
+    // Par défaut, pas de « réflexion » en local. Vérifié (2026-12-03, radio) : un
+    // modèle qui réfléchit épuisait tout le budget (1 184 jetons, 67 s) et répondait
+    // vide. Re-vérifié le 2026-12-05 sur une question libre du coach télémétrie
+    // (contexte ≈ 5 600 jetons, gemma4:12b) : 1 624 jetons tous passés à réfléchir →
+    // réponse vide ; avec 4 024, réponse coupée après deux lignes (24 s). Sans
+    // réflexion : réponse complète en 4 à 14 s. `think: false` est accepté sans
+    // erreur par les modèles qui ne réfléchissent pas (qwen3.5, gemma4 ; gpt-oss le
+    // tolère). Réponse radio courte (≤ 300 jetons) : jamais de réflexion, même avec
+    // l'option — le pilote attend la réponse en roulant.
+    const reflect = think && maxTokens > 300;
+    return {
+      model,
+      messages, // Ollama accepte le rôle "system" tel quel.
+      stream,
+      // Option active : champ omis (et non `think: true`, refusé par les modèles
+      // qui ne réfléchissent pas) → le modèle réfléchit s'il sait le faire.
+      ...(reflect ? {} : { think: false }),
+      options: {
+        num_predict: maxTokens + (reflect ? OLLAMA_THINK_HEADROOM : 1024),
+        num_ctx: think ? OLLAMA_NUM_CTX_THINK : OLLAMA_NUM_CTX,
+      },
+    };
+  },
 
   parseResponse: (raw) => {
     const r = raw as OllamaChatResponse;

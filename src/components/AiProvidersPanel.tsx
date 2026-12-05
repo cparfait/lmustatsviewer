@@ -251,6 +251,7 @@ function ProviderForm({
   );
   const [showKey, setShowKey] = useState(false);
   const [portText, setPortText] = useState(() => String(useAppStore.getState().aiOllamaPort));
+  const [thinkDraft, setThinkDraft] = useState(() => useAppStore.getState().aiOllamaThink);
 
   /** Saisie d'un fournisseur personnalisé (édition d'un custom, ou choix du menu). */
   const isCustom = mode === "custom" || builtinId === CUSTOM_CHOICE;
@@ -266,6 +267,7 @@ function ProviderForm({
     const st = useAppStore.getState();
     // Avant l'ajout : sa sélection relit aussitôt la liste des modèles sur ce port.
     if (isOllama && ollamaPort !== null) await st.setAIOllamaPort(ollamaPort);
+    if (isOllama && thinkDraft !== st.aiOllamaThink) await st.setAIOllamaThink(thinkDraft);
     if (isCustom) {
       const url = baseUrl.trim();
       if (!url) return;
@@ -288,7 +290,7 @@ function ProviderForm({
       }
     }
     onClose();
-  }, [isCustom, isOllama, ollamaPort, editId, builtinId, name, baseUrl, key, inFreeSection, onClose]);
+  }, [isCustom, isOllama, ollamaPort, thinkDraft, editId, builtinId, name, baseUrl, key, inFreeSection, onClose]);
 
   return (
     <div className="space-y-2 rounded-md border border-input p-3">
@@ -380,6 +382,13 @@ function ProviderForm({
           <p className="text-right text-[11px] leading-snug text-muted-foreground/70">
             {t("config.aiOllamaPortTip", { port: OLLAMA_DEFAULT_PORT })}
           </p>
+          <div className="flex items-center justify-between gap-3 rounded-md border border-input bg-background px-3 py-2">
+            <div className="min-w-0">
+              <div className="text-sm font-medium leading-tight">{t("config.aiOllamaThink")}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground/80">{t("config.aiOllamaThinkDesc")}</div>
+            </div>
+            <Switch checked={thinkDraft} onCheckedChange={setThinkDraft} className="shrink-0" />
+          </div>
         </>
       )}
 

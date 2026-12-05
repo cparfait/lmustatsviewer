@@ -73,7 +73,7 @@ export function summarizeTheoreticalBest(rows: ApexBest[], namer?: CornerNamer |
   }
   for (const r of below) {
     lines.push(
-      `${cornerTag(r.n, r.apexDist, namer)} @ ${(r.brakeDist / 1000).toFixed(2)}km: apex ${r.minSpeed.toFixed(0)} km/h — your best here ${r.bestSpeed.toFixed(0)} (${r.delta.toFixed(0)})`,
+      `${cornerTag(r.n, r.apexDist, namer)} (braking point at ${(r.brakeDist / 1000).toFixed(2)} km): apex ${r.minSpeed.toFixed(0)} km/h — your best here ${r.bestSpeed.toFixed(0)} (${r.delta.toFixed(0)})`,
     );
   }
   return lines.join("\n");

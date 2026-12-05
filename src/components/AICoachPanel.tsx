@@ -501,6 +501,7 @@ export function CoachPanel({
           ? [nextThread[0], ...nextThread.slice(-HISTORY_TAIL)]
           : nextThread;
       let acc = "";
+      let cutReason: string | null = null;
       const full = await converseStream({
         provider,
         model: aiModel,
@@ -519,7 +520,7 @@ export function CoachPanel({
         // garde le texte reçu mais on le dit, au lieu de présenter un texte
         // tronqué comme s'il était complet.
         onTruncated: (reason) => {
-          if (reason && !cancelRef.current) setError(t("coach.warnTruncated"));
+          cutReason = reason;
         },
       });
       const answer = full || acc;
@@ -528,9 +529,11 @@ export function CoachPanel({
         // tour assistant vide fait échouer en 400 toutes les questions suivantes.
         if (answer.trim()) {
           setThread([...nextThread, { role: "assistant", content: answer }]);
+          if (cutReason) setError(t("coach.warnTruncated"));
         } else {
           setThread(nextThread);
-          setError((prev) => prev ?? t("coach.errServer", { code: "vide" }));
+          // Coupé sans un mot : budget épuisé avant la réponse (modèle qui « réfléchit »).
+          setError((prev) => prev ?? (cutReason ? t("coach.warnEmptyCut") : t("coach.errServer", { code: "vide" })));
         }
       }
     } catch (e) {

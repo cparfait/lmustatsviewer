@@ -327,4 +327,9 @@ export function run(): void {
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");
   eq(OLLAMA_NUM_CTX, 16384, "Ollama : 16 384 jetons");
+  // Pas de « réflexion » en local : elle épuisait le budget et la réponse arrivait vide.
+  for (const n of [160, 600, 3000]) {
+    const b = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma4:12b", n, true) as { think?: boolean };
+    eq(b.think, false, `Ollama : think false (budget ${n})`);
+  }
 }

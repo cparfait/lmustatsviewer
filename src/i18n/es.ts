@@ -661,6 +661,8 @@ export default {
     freeFallbackUsed: "Límite gratuito de {{from}} alcanzado: respuesta dada por {{to}} ({{model}}).",
     errServer: "Error del servidor del proveedor (HTTP {{code}}).",
     errNetwork: "Proveedor inaccesible (¿red caída / servicio local detenido?).",
+    warnEmptyCut:
+      "Sin respuesta: el modelo agotó su presupuesto antes de escribir (a menudo un modelo que «razona» largo rato). Vuelve a intentarlo o elige otro modelo en Configuración → Coach IA.",
     warnTruncated:
       "Respuesta incompleta: el proveedor la interrumpió, así que el texto anterior se corta a medias.",
     pin: "Guardar como objetivo",

@@ -432,6 +432,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "KI-Coach: Kurven werden mit ihrem offiziellen Namen und ihrer offiziellen Nummer bezeichnet, ohne Nummerierungen zu vermischen. Der Telemetrie-Coach berücksichtigt auch das Setup der Session, wenn eines verknüpft ist.",
             it: "Coach IA: le curve sono indicate con nome e numero ufficiali, senza mescolare le numerazioni. Il coach di telemetria tiene conto anche del setup della sessione quando è collegato.",
           },
+          {
+            en: "AI Coach with a local model (Ollama): a question no longer goes unanswered. The model answers straight away instead of “thinking” until its budget runs out, and an empty answer now says why.",
+            fr: "Coach IA avec un modèle local (Ollama) : une question ne reste plus sans réponse. Le modèle répond directement au lieu de « réfléchir » jusqu'à épuiser son budget, et une réponse vide dit maintenant pourquoi.",
+            es: "Coach IA con un modelo local (Ollama): una pregunta ya no se queda sin respuesta. El modelo responde directamente en lugar de «razonar» hasta agotar su presupuesto, y una respuesta vacía ahora explica por qué.",
+            de: "KI-Coach mit einem lokalen Modell (Ollama): Eine Frage bleibt nicht mehr unbeantwortet. Das Modell antwortet direkt, statt „nachzudenken“, bis sein Budget aufgebraucht ist, und eine leere Antwort sagt jetzt, warum.",
+            it: "Coach IA con un modello locale (Ollama): una domanda non resta più senza risposta. Il modello risponde subito invece di «ragionare» fino a esaurire il budget, e una risposta vuota ora dice perché.",
+          },
         ],
       },
     ],

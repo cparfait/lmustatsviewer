@@ -243,7 +243,7 @@ export function summarizeLapAnalysis(a: LapAnalysis, namer?: CornerNamer | null)
   // Tous les virages (vue compacte).
   lines.push("All corners:");
   for (const c of a.corners) {
-    lines.push(`  ${cornerTag(c.n, c.apexDist, namer)} @ ${(c.apexDist / 1000).toFixed(2)} km: ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}`);
+    lines.push(`  ${cornerTag(c.n, c.apexDist, namer)} (apex at ${(c.apexDist / 1000).toFixed(2)} km): ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}`);
   }
   if (a.slowest) {
     lines.push(`Slowest point: ${a.slowest.speed.toFixed(0)} km/h @ ${(a.slowest.dist / 1000).toFixed(2)} km`);

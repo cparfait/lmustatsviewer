@@ -67,14 +67,20 @@ export function run(): void {
     { n: 2, brakeIdx: 10, brakeDist: 2300, apexIdx: 15, apexDist: 2450, minSpeed: 140 },
   ];
   const named = summarizeCorners(corners, namer);
-  ok(named.startsWith("C1 [La Source (T1)]: brake @"), "résumé : nom officiel en tête");
-  ok(named.includes("\nC2: brake @"), "résumé : virage sans repère en « C »");
+  ok(
+    named.startsWith("C1 [La Source (T1)]: braking point at 0.00 km → apex speed 82 km/h"),
+    "résumé : nom officiel en tête, position nommée",
+  );
+  ok(named.includes("\nC2: braking point at"), "résumé : virage sans repère en « C »");
   ok(!/\bT2\b/.test(summarizeCorners(corners)), "sans namer : jamais de « T » de détection");
   const theo = summarizeTheoreticalBest(
     [{ n: 1, brakeDist: 0, apexDist: 40, minSpeed: 80, bestSpeed: 86, delta: -6 }],
     namer,
   );
-  ok(theo.includes("C1 [La Source (T1)] @"), "meilleur théorique : même étiquette");
+  ok(
+    theo.includes("C1 [La Source (T1)] (braking point at 0.00 km): apex 80"),
+    "meilleur théorique : même étiquette, position nommée",
+  );
 
   section("Coach télémétrie : setup lié et note de numérotation");
   const meta = {
@@ -96,7 +102,7 @@ export function run(): void {
     t0: 0,
     duration: 0,
   } as unknown as TelemetryMeta;
-  const withSetup = buildTelemetryContext(meta, "", "C1: brake @ 0.00 km → min 82 km/h", "", "", "", "", "", "## Car setup (.svm: test)\nAero: rear wing 7");
+  const withSetup = buildTelemetryContext(meta, "", "C1: braking point at 0.00 km → apex speed 82 km/h", "", "", "", "", "", "## Car setup (.svm: test)\nAero: rear wing 7");
   ok(withSetup.text.includes("## Car setup (.svm: test)"), "setup lié joint au contexte");
   ok(!withSetup.text.includes("not linked"), "plus de « not linked » quand le setup est là");
   ok(withSetup.text.includes(DETECTED_CORNERS_NOTE), "note de numérotation jointe avec les virages");

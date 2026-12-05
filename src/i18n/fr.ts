@@ -661,6 +661,8 @@ export default {
     freeFallbackUsed: "Limite gratuite de {{from}} atteinte : réponse fournie par {{to}} ({{model}}).",
     errServer: "Erreur serveur du fournisseur (HTTP {{code}}).",
     errNetwork: "Fournisseur injoignable (réseau / service local arrêté ?).",
+    warnEmptyCut:
+      "Aucune réponse : le modèle a épuisé son budget avant d'écrire (souvent un modèle qui « réfléchit » longuement). Réessaie, ou choisis un autre modèle dans Configuration → Coach IA.",
     warnTruncated:
       "Réponse incomplète : le fournisseur l'a interrompue. Le texte ci-dessus s'arrête donc en cours de route.",
     pin: "Garder comme objectif",

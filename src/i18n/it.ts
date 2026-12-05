@@ -660,6 +660,8 @@ export default {
     freeFallbackUsed: "Limite gratuito di {{from}} raggiunto: risposta fornita da {{to}} ({{model}}).",
     errServer: "Errore del server del provider (HTTP {{code}}).",
     errNetwork: "Provider irraggiungibile (rete assente / servizio locale arrestato?).",
+    warnEmptyCut:
+      "Nessuna risposta: il modello ha esaurito il suo budget prima di scrivere (spesso un modello che «ragiona» a lungo). Riprova, o scegli un altro modello in Impostazioni → Coach IA.",
     warnTruncated:
       "Risposta incompleta: il provider l'ha interrotta, quindi il testo sopra si ferma a metà.",
     pin: "Fissa come obiettivo",

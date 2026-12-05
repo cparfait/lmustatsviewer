@@ -163,6 +163,6 @@ export function summarizeCorners(corners: Corner[], namer?: CornerNamer | null):
   if (corners.length === 0) return "";
   const lines = corners
     .slice(0, MAX_CORNERS)
-    .map((c) => `${cornerTag(c.n, c.apexDist, namer)}: brake @ ${(c.brakeDist / 1000).toFixed(2)} km → min ${c.minSpeed.toFixed(0)} km/h`);
+    .map((c) => `${cornerTag(c.n, c.apexDist, namer)}: braking point at ${(c.brakeDist / 1000).toFixed(2)} km → apex speed ${c.minSpeed.toFixed(0)} km/h`);
   return lines.join("\n");
 }

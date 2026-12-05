@@ -660,6 +660,8 @@ export default {
     freeFallbackUsed: "Gratislimit von {{from}} erreicht: Antwort von {{to}} ({{model}}).",
     errServer: "Serverfehler beim Anbieter (HTTP {{code}}).",
     errNetwork: "Anbieter nicht erreichbar (Netzwerk / lokaler Dienst gestoppt?).",
+    warnEmptyCut:
+      "Keine Antwort: Das Modell hat sein Budget verbraucht, bevor es etwas geschrieben hat (oft ein Modell, das lange „nachdenkt“). Versuch es erneut oder wähle ein anderes Modell unter Konfiguration → KI-Coach.",
     warnTruncated:
       "Unvollständige Antwort: Der Anbieter hat sie abgebrochen, der Text oben endet daher mittendrin.",
     pin: "Als Ziel anheften",

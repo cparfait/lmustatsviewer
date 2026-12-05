@@ -847,6 +847,18 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach IA local (Ollama) : réponse vide sur une question libre
+
+**Constat** (Cris, essai en local, Ollama `gemma4:12b`) : « mes freinages sont bons ? » → « Réponse incomplète : le fournisseur l'a interrompue », sans aucun texte.
+
+- ✅ **Cause mesurée** (sonde hors app, même corps de requête, contexte télémétrie Spa ≈ 5 600 jetons) : la question libre a 600 jetons + 1 024 de marge (`num_predict` 1 624) ; `gemma4:12b` les passe tous à réfléchir → `done_reason: length`, contenu vide. Avec 4 024 jetons : toujours coupé, deux lignes, 24 s. Sans réflexion (`think: false`) : réponse complète, 4 à 14 s.
+- ✅ `providers/ollama.ts` : `think: false` sur tous les appels (avant : seulement ≤ 300 jetons). Accepté sans erreur par qwen3.5, gemma4, gpt-oss (qui réfléchit un peu quand même). Test dans `postrace.suite`.
+- ✅ `AICoachPanel.tsx` : une réponse coupée **sans aucun texte** affiche `coach.warnEmptyCut` (5 langues : budget épuisé avant d'écrire, réessayer ou changer de modèle) au lieu de « le texte ci-dessus s'arrête » ; `warnTruncated` seulement quand du texte est arrivé.
+- ✅ **Clarté du contexte** : la sonde montrait l'IA confondant point de freinage et apex (deux blocs écrivaient « @ x km »). Positions désormais nommées : `braking point at x km` (virages, meilleur théorique), `apex at x km` (métriques, comparaison) ; la note de numérotation le rappelle.
+- ⚠️ Même avec ces libellés, `gemma4:12b` lit encore parfois l'apex comme son point de freinage (données de la sonde synthétiques) : limite du modèle, à juger sur une vraie séance.
+- ✅ `tsc` propre, `npm test` 9 230/9 230. Changelog 1.0.11 (fixed).
+- 📋 **Prochaine étape** : reposer la question dans l'app sur une vraie séance ; si l'analyse reste confuse avec un 12B, comparer avec un modèle plus grand avant de retoucher le contexte.
+
 ### 2026-12-05 — Télémétrie : bouton œil devant chaque enregistrement
 
 **Demande** (Cris, pendant l'essai du coach) : ajouter l'œil devant les lignes de la liste Télémétrie.

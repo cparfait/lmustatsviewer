@@ -316,7 +316,7 @@ export function summarizeLapMetrics(m: LapMetrics, namer?: CornerNamer | null): 
       c.tcEvents > 0 ? `${c.tcEvents} TC` : "",
       c.absEvents > 0 ? `${c.absEvents} ABS` : "",
     ].filter(Boolean);
-    lines.push(`${cornerTag(c.n, c.apexDist, namer)} @ ${(c.apexDist / 1000).toFixed(2)}km: ${parts.join(", ")}`);
+    lines.push(`${cornerTag(c.n, c.apexDist, namer)} (apex at ${(c.apexDist / 1000).toFixed(2)} km): ${parts.join(", ")}`);
   }
   if (m.lockups > 0) lines.push(`Lock-ups detected: ${m.lockups} (single wheel-speed channel — corner not localised)`);
   if (m.hybrid) {

@@ -660,6 +660,8 @@ export default {
     freeFallbackUsed: "{{from}} free limit reached: answer provided by {{to}} ({{model}}).",
     errServer: "Provider server error (HTTP {{code}}).",
     errNetwork: "Provider unreachable (network down / local service stopped?).",
+    warnEmptyCut:
+      "No answer: the model used up its budget before writing anything (often a model that “thinks” at length). Try again, or pick another model in Configuration → AI Coach.",
     warnTruncated:
       "Incomplete answer: the provider cut it short, so the text above stops mid-way.",
     pin: "Pin as objective",

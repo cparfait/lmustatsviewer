@@ -310,6 +310,7 @@ export function run(): void {
     ownTag: "#me00",
   });
   ok(txt.includes("rank 4/30 (top 14%)"), "rang et percentile");
+  ok(txt.includes("community best 2:23.507 (gap +3.200s)"), "meilleur temps de la communauté écrit (lien possible)");
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");

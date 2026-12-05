@@ -13,7 +13,7 @@
 import { queries, records, type RecordOverviewRow, type SessionListRow } from "../../api";
 import { formatTime } from "../../utils";
 import { trackKeywords } from "../knowledge/braking-guide";
-import { addLapLink, type LapLinks } from "../lapLinks";
+import { addLapLink, addTrackMention, communityComboHref, type LapLinks } from "../lapLinks";
 import { communityReferenceFor } from "./community-context";
 import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
@@ -51,8 +51,9 @@ export function communityCombos(question: string, rows: RecordOverviewRow[]): Re
 }
 
 /** Référence communautaire d'un record du pilote, titrée par son combo ("" si indisponible). */
-function communityForRecord(r: RecordOverviewRow): Promise<string> {
+function communityForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
   return communityReferenceFor({
+    links,
     track: r.track,
     course: r.track_course,
     carClass: r.car_class,
@@ -60,18 +61,25 @@ function communityForRecord(r: RecordOverviewRow): Promise<string> {
     sectors: [r.best_lap_s1, r.best_lap_s2, r.best_lap_s3],
     car: r.car,
   })
-    .then((t) =>
-      t.replace(
+    .then((t) => {
+      if (t && links) {
+        addTrackMention(links, mentionKeywords(r.track), {
+          track: r.track,
+          href: communityComboHref(r.track, r.track_course, r.car_class),
+          hint: `${r.track} (${r.track_course}) · ${r.car_class}`,
+        });
+      }
+      return t.replace(
         "## Community reference",
         `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
-      ),
-    )
+      );
+    })
     .catch(() => "");
 }
 
 /** Références communautaires des combos retenus d'un circuit ("" si serveur indisponible). */
-async function communityForTrack(question: string, rows: RecordOverviewRow[]): Promise<string> {
-  const texts = await Promise.all(communityCombos(question, rows).map(communityForRecord));
+async function communityForTrack(question: string, rows: RecordOverviewRow[], links?: LapLinks): Promise<string> {
+  const texts = await Promise.all(communityCombos(question, rows).map((r) => communityForRecord(r, links)));
   return texts.filter(Boolean).join("\n\n");
 }
 
@@ -104,9 +112,9 @@ export function mostDrivenCombos(rows: RecordOverviewRow[], max = MAX_COMPARE_CO
  * « Comparer à la communauté » : référence communautaire des combos les plus roulés.
  * Si le serveur ne répond pas, une ligne le dit (le modèle ne doit rien inventer).
  */
-export async function communityCompareText(): Promise<string> {
+export async function communityCompareText(links?: LapLinks): Promise<string> {
   const overview = await records.getOverview().catch(() => []);
-  const texts = (await Promise.all(mostDrivenCombos(overview).map(communityForRecord))).filter(Boolean);
+  const texts = (await Promise.all(mostDrivenCombos(overview).map((r) => communityForRecord(r, links)))).filter(Boolean);
   if (!texts.length) {
     return "## Community reference\nUnavailable: the community server did not answer or has too few drivers on these combos.";
   }
@@ -194,12 +202,22 @@ export function tracksInQuestion(question: string, tracks: string[]): string[] {
   return out.slice(0, MAX_TRACKS);
 }
 
+/**
+ * Mots qui désignent un circuit dans une réponse (drapeau) : mots-clés connus
+ * (« Spa », « Le Mans »), mots distinctifs du nom (« Barcelona ») et le nom complet.
+ */
+export function mentionKeywords(track: string): string[] {
+  const words = track.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 5 && !GENERIC.has(norm(w)));
+  return [...new Set([track, ...trackKeywords(track), ...words].map((w) => w.toLowerCase()))];
+}
+
 /** Dernières séances, toutes confondues (date, type, circuit, voiture, meilleur tour, place). */
 export function recentSessionsText(rows: SessionListRow[], links?: LapLinks): string {
   if (!rows.length) return "";
   const lines = [`## Latest sessions (all tracks, newest first, last ${rows.length})`];
   for (const r of rows) {
     const best = r.best_lap && r.best_lap > 0 ? formatTime(r.best_lap) : "no timed lap";
+    if (links) addTrackMention(links, mentionKeywords(r.track), { track: r.track });
     if (links && r.best_lap && r.best_lap > 0) {
       addLapLink(links, r.best_lap, r.session_id, `${day(r.timestamp)} · ${r.track} · ${r.car}`);
     }
@@ -228,11 +246,15 @@ export async function trackSummariesForQuestion(
       const [summary, comm] = await Promise.all([
         records
           .getTrackCarSummary(track)
-          .then((rows) => trackCarSummaryText(rows, "", links).replace("on this track", `on ${track}`))
+          .then((rows) => {
+            if (links) addTrackMention(links, mentionKeywords(track), { track });
+            return trackCarSummaryText(rows, "", links).replace("on this track", `on ${track}`);
+          })
           .catch(() => ""),
         communityForTrack(
           question,
           overview.filter((r) => r.track === track),
+          links,
         ),
       ]);
       if (summary) sent?.add(track);
@@ -265,6 +287,7 @@ export async function allTracksSummaryText(links?: LapLinks, sent?: Set<string>)
         .getTrackCarSummary(track)
         .then((rows) => {
           sent?.add(track);
+          if (links) addTrackMention(links, mentionKeywords(track), { track });
           return trackCarSummaryText(rows, "", links).replace("on this track", `on ${track}`);
         })
         .catch(() => ""),

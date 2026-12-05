@@ -1609,6 +1609,23 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
   // « Mes combos » : n'affiche que les combos roulés, teintés orange (re-clic = liste complète).
   // Retenu d'une visite et d'un lancement à l'autre, comme les filtres.
   const [showMine, setShowMine] = usePageState("classement.showMine", false, { persist: true });
+  // Lien du Coach IA (`?combo=circuit|tracé|classe`) : filtre sur ce combo et ouvre son classement.
+  const [params, setParams] = useSearchParams();
+  const linkedCombo = params.get("combo");
+  useEffect(() => {
+    if (!linkedCombo) return;
+    const [track = "", course = "", cls = ""] = linkedCombo.split("|");
+    setFTrack(track);
+    setFCourse(course);
+    setFClass(cls);
+    setFCar("");
+    setFSession("");
+    setFMode("");
+    setOpen(linkedCombo);
+    const next = new URLSearchParams(params);
+    next.delete("combo");
+    setParams(next, { replace: true });
+  }, [linkedCombo]); // eslint-disable-line react-hooks/exhaustive-deps
   const gameVersions = useAppStore((s) => s.gameVersions);
   const selectedVersion = useAppStore((s) => s.selectedVersion);
   const setSelectedVersion = useAppStore((s) => s.setSelectedVersion);

@@ -48,7 +48,8 @@ import {
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
-import { splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
+import { splitAnswer, type LapLinks } from "@/lib/ai/lapLinks";
+import { TrackMentionChip } from "@/components/TrackMentionChip";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
 import { driverStyleContext } from "@/lib/ai/context/lab-context";
@@ -112,13 +113,15 @@ function splitObjectives(text: string): { body: string; objectives: CoachObjecti
 
 /** Temps au tour cités → liens vers leur session (cf. `lapLinks.ts`). */
 function renderTimes(text: string, links: LapLinks | undefined): ReactNode[] {
-  return splitLapTimes(text, links).map((part, i) =>
+  return splitAnswer(text, links).map((part, i) =>
     typeof part === "string" ? (
       <Fragment key={i}>{part}</Fragment>
+    ) : "mention" in part ? (
+      <TrackMentionChip key={i} mention={part.mention} word={part.word} />
     ) : (
       <Link
         key={i}
-        to={`/sessions/${part.link.sessionId}`}
+        to={part.link.href ?? `/sessions/${part.link.sessionId}`}
         title={part.link.hint}
         className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
       >

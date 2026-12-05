@@ -108,6 +108,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Coach IA: un pulsante «Nuova conversazione» svuota il filo, e una classe che non hai (es. GT2) non viene più sostituita da un'altra: il coach lo dice e ti propone le tue.",
           },
           {
+            en: "AI Coach: tracks named in answers show their flag, and the community time links to that combo's leaderboard.",
+            fr: "Coach IA : les circuits cités dans les réponses ont leur drapeau, et le temps de la communauté renvoie au classement du combo.",
+            es: "Coach IA: los circuitos citados en las respuestas muestran su bandera, y el tiempo de la comunidad lleva a la clasificación del combo.",
+            de: "KI-Coach: In Antworten genannte Strecken zeigen ihre Flagge, und die Community-Zeit führt zur Rangliste der Kombo.",
+            it: "Coach IA: i circuiti citati nelle risposte mostrano la loro bandiera, e il tempo della community porta alla classifica della combo.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

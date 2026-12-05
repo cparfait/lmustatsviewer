@@ -15,6 +15,85 @@ export interface LapLink {
   sessionId: number;
   /** Infobulle : de quelle session il s'agit (date, type, voiture). */
   hint: string;
+  /** Lien vers une page plutôt qu'une session (temps de la communauté → Classements). */
+  href?: string;
+}
+
+/** Circuit cité dans une réponse : drapeau, et lien éventuel (classement communautaire). */
+export interface TrackMention {
+  track: string;
+  href?: string;
+  hint?: string;
+}
+
+/** Circuits reconnaissables par jeu de liens (mot-clé en minuscules → circuit). */
+const mentions = new WeakMap<LapLinks, Map<string, TrackMention>>();
+
+/**
+ * Déclare un circuit du contexte : ses mots-clés (« spa », « monza », « le mans »)
+ * recevront son drapeau dans la réponse. Un `href` déjà posé n'est remplacé que par
+ * un autre `href` (le plus récent gagne).
+ */
+export function addTrackMention(links: LapLinks, keywords: string[], mention: TrackMention): void {
+  let m = mentions.get(links);
+  if (!m) mentions.set(links, (m = new Map()));
+  for (const raw of keywords) {
+    const kw = raw.trim().toLowerCase();
+    if (kw.length < 3) continue;
+    const prev = m.get(kw);
+    if (prev && prev.track !== mention.track) continue; // mot-clé déjà pris par un autre circuit
+    m.set(kw, mention.href || !prev ? mention : prev);
+  }
+}
+
+/** Temps lié à une page (ex. meilleur temps de la communauté → classement du combo). */
+export function addHrefLink(links: LapLinks, seconds: number, href: string, hint: string): void {
+  if (!(seconds > 0)) return;
+  const key = formatTime(seconds);
+  const prev = links.get(key);
+  if (prev === undefined) links.set(key, { sessionId: 0, hint, href });
+  else if (prev && prev.href !== href) links.set(key, null);
+}
+
+/** Lien vers le classement communautaire d'un combo (page Classements). */
+export function communityComboHref(track: string, course: string, carClass: string): string {
+  return `/classement?tab=position&combo=${encodeURIComponent(`${track}|${course}|${carClass}`)}`;
+}
+
+/** Morceau de réponse : texte, temps lié, ou circuit cité. */
+export type AnswerPart = string | { time: string; link: LapLink } | { mention: TrackMention; word: string };
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Découpe une réponse : texte, temps lié (session ou page) ou circuit cité (drapeau).
+ * Mots-clés comparés sans casse, en mot entier (« espace » n'est pas « spa »).
+ */
+export function splitAnswer(
+  text: string,
+  links: LapLinks | undefined,
+): AnswerPart[] {
+  const parts = splitLapTimes(text, links);
+  const m = links ? mentions.get(links) : undefined;
+  if (!m || m.size === 0) return parts;
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])(${[...m.keys()].sort((a, b) => b.length - a.length).map(escapeRe).join("|")})(?![\\p{L}\\p{N}])`,
+    "giu",
+  );
+  return parts.flatMap<AnswerPart>((part) => {
+    if (typeof part !== "string") return [part];
+    const out: Array<string | { mention: TrackMention; word: string }> = [];
+    let last = 0;
+    for (const hit of part.matchAll(re)) {
+      const mention = m.get(hit[1].toLowerCase());
+      if (!mention) continue;
+      if (hit.index > last) out.push(part.slice(last, hit.index));
+      out.push({ mention, word: hit[1] });
+      last = hit.index + hit[1].length;
+    }
+    if (last < part.length) out.push(part.slice(last));
+    return out;
+  });
 }
 
 /** Temps formaté → session ; `null` = temps ambigu (plusieurs sessions). */

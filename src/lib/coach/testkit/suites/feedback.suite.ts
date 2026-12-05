@@ -13,8 +13,8 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
-import { communityCombos, mostDrivenCombos, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
-import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
+import { communityCombos, mentionKeywords, mostDrivenCombos, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
 import type { LiveData, LiveStanding, RecordOverviewRow } from "@/lib/api";
@@ -263,6 +263,22 @@ export function run(): void {
     ok(links.get("2:30.500") === null, "même temps, deux sessions → ambigu, pas de lien");
     eq(splitLapTimes("12:26.7071 et 22:26.707", links).length, 1, "morceau d'un nombre plus long ignoré");
     eq(splitLapTimes("2:26.707", undefined).length, 1, "sans table : texte intact");
+
+    // Circuits cités (drapeau) et temps de la communauté (lien vers Classements).
+    const ml: LapLinks = new Map();
+    addTrackMention(ml, mentionKeywords("Circuit de Spa-Francorchamps"), { track: "Circuit de Spa-Francorchamps" });
+    const href = communityComboHref("Circuit de Spa-Francorchamps", "Spa", "GT3");
+    addTrackMention(ml, mentionKeywords("Circuit de Spa-Francorchamps"), { track: "Circuit de Spa-Francorchamps", href });
+    addHrefLink(ml, 138.242, href, "Community best");
+    const ans = splitAnswer("À Spa, le meilleur est 2:18.242 ; en espace, rien.", ml);
+    const spaPart = ans.find((p) => typeof p !== "string" && "mention" in p);
+    ok(!!spaPart && typeof spaPart !== "string" && "mention" in spaPart && spaPart.word === "Spa" && spaPart.mention.href === href, "« Spa » → drapeau + lien du combo");
+    const comm = ans.find((p) => typeof p !== "string" && "time" in p);
+    ok(!!comm && typeof comm !== "string" && "time" in comm && comm.link.href === href, "temps de la communauté → classement");
+    eq(ans.filter((p) => typeof p !== "string").length, 2, "« espace » n'est pas Spa");
+    ok(href.startsWith("/classement?tab=position&combo=") && decodeURIComponent(href).endsWith("Spa|GT3"), "lien du combo");
+    ok(mentionKeywords("Autodromo Enzo e Dino Ferrari").includes("imola"), "Imola reconnu");
+    eq(splitAnswer("Spa", new Map()).length, 1, "aucun circuit déclaré : texte intact");
   }
 
   section("ai.live-context (garage)");

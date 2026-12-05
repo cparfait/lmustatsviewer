@@ -60,7 +60,7 @@ export function Coach() {
         desc: t("coachPage.communityDesc"),
         prompt: communityComparePrompt(i18n.language),
         maxTokens: COMMUNITY_COMPARE_MAX_TOKENS,
-        extraContext: () => communityCompareText(),
+        extraContext: () => communityCompareText(lapLinks),
       },
     ],
     [t, i18n.language, lapLinks, sent],

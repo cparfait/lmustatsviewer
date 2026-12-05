@@ -11,6 +11,7 @@
 import { community } from "../../api";
 import type { CommunityLeaderboard, CommunityPosition, SessionDetail } from "../../api";
 import { formatTime, formatSectorSeconds } from "../../utils";
+import { addHrefLink, communityComboHref, type LapLinks } from "../lapLinks";
 
 /** Pilotes « juste devant » moyennés pour la cible de palier. */
 const NEXT_STEP_DRIVERS = 5;
@@ -39,7 +40,7 @@ export function summarizeCommunityReference(args: {
     `## Community reference (shared LMU Stats Viewer database — ${pos.drivers} drivers on this combo, dry & clean aids, game version ${pos.version})`,
   );
   lines.push(
-    `Your best ${formatTime(best)} → rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · gap to community best ${signed(pos.gap_best)} · to median ${signed(pos.gap_median)}`,
+    `Your best ${formatTime(best)} → rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · community best ${formatTime(best - pos.gap_best)} (gap ${signed(pos.gap_best)}) · to median ${signed(pos.gap_median)}`,
   );
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).
@@ -112,12 +113,22 @@ export async function communityReferenceFor(args: {
   best: number;
   sectors: [number | null, number | null, number | null];
   car: string;
+  /** Rend cliquable le meilleur temps de la communauté (→ classement du combo). */
+  links?: LapLinks;
 }): Promise<string> {
   const { best, sectors, car } = args;
   if (!best || best <= 0 || !args.carClass) return "";
   const q = { track: args.track, course: args.course, class: args.carClass };
   const pos = await community.get<CommunityPosition>("combos/position", { ...q, time: best });
   if (!pos || pos.drivers < 2) return "";
+  if (args.links) {
+    addHrefLink(
+      args.links,
+      best - pos.gap_best,
+      communityComboHref(args.track, args.course, args.carClass),
+      `Community best · ${args.track} · ${args.carClass}`,
+    );
+  }
   const top = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 100, offset: 0 });
   let rows = top?.rows ?? [];
   // Rang au-delà de la 1ʳᵉ page : on ajoute la fenêtre autour du pilote.

@@ -882,6 +882,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 13) — Langues chargées à la demande (audit 5.1)
+
+- État trouvé : `APP_VERSION` déjà dans `lib/appVersion.ts` et journal des versions déjà hors du démarrage (chunk `changelogView`, 474 Ko). Restaient les cinq dictionnaires, importés par `i18n/index.ts` **et** par `lib/voiceMessages.ts`.
+- ✅ `src/i18n/dicts.ts` (nouveau) : un `import()` par langue (+ `lab.ts`, resté un seul fichier pour les cinq langues), `loadDict` / `loadedDict`, sans dépendance à i18next.
+- ✅ `i18n/index.ts` : plus de `resources` en dur ; un backend maison donne à i18next la langue demandée (`load: "languageOnly"`). Au démarrage : langue active + anglais (repli des clés manquantes — les dictionnaires ne sont pas typés les uns sur les autres, le repli reste nécessaire). `changeLanguage` ne bascule qu'une fois le dictionnaire reçu. Langue inconnue → dictionnaire vide, donc anglais, comme avant.
+- ✅ `voiceMessages.ts` : textes par défaut lus dans `loadedDict` ; les textes personnalisés d'une langue **pas encore chargée** ne sont plus posés dans i18next au démarrage (il croirait le dictionnaire présent et ne le chargerait plus) : ils sont fusionnés à la lecture (`setDictPatcher`). Changement de comportement mineur : langue non supportée → défauts anglais (avant : français).
+- ✅ Mesure (`vite build`) : chunk `index` **3,30 Mo → 1,78 Mo** (gzip 1,05 Mo → 0,54 Mo). Un pilote francophone charge en plus `fr` 275 Ko + `en` 247 Ko + `lab` 184 Ko, soit ~2,49 Mo au total (−25 %).
+- ✅ `tsc -b` OK, `npm test` 9296 OK. Navigateur (page des widgets, hors Tauri) : seuls `fr` et `en` chargés au départ, passage à l'allemand à chaud sans clé brute (bloc `lab` présent), langue inconnue → anglais, retour au français, aucune erreur console.
+- ⚠️ **Non vu dans l'app Tauri** (fenêtre principale, fenêtre des overlays, build installé). Limites : `lab.ts` contient encore les cinq langues ; une voix dans une langue autre que celle de l'interface et que l'anglais n'a ses gabarits qu'après un premier appel.
+- 📋 **Prochaine étape** : essai par le mainteneur dans l'app (démarrage, changement de langue dans l'en-tête et les réglages, annonces personnalisées après changement de langue, overlays) ; éventuellement découper `lab.ts` par langue quand l'autre session l'aura libéré.
+
 ### 2026-12-05 (suite 12) — Chrono parlé : « 2 minutes, 8, 127 » (audit 7.4)
 
 - Verdict d'écoute du mainteneur sur la page autonome : **« Tour bouclé, 2 minutes, 8, 127 »** — « minute(s) » accordé, une pause après, et une pause à la place du mot « virgule ».

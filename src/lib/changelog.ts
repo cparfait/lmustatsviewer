@@ -92,6 +92,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "Startup: the app now loads only your language instead of all five, so its startup file is about a quarter lighter.",
+            fr: "Démarrage : l'app ne charge plus que votre langue au lieu des cinq, son fichier de démarrage est allégé d'un quart environ.",
+            es: "Arranque: la app solo carga tu idioma en lugar de los cinco; su archivo de arranque es aproximadamente una cuarta parte más ligero.",
+            de: "Start: Die App lädt nur noch deine Sprache statt aller fünf; ihre Startdatei ist etwa ein Viertel leichter.",
+            it: "Avvio: l'app carica solo la tua lingua invece di tutte e cinque; il suo file di avvio è più leggero di circa un quarto.",
+          },
+          {
             en: "Indexing: the window no longer freezes while sessions are indexed, reindexed or purged, or while setups are scanned.",
             fr: "Indexation : la fenêtre ne se fige plus pendant l'indexation, la réindexation ou la purge des séances, ni pendant le scan des setups.",
             es: "Indexación: la ventana ya no se congela mientras se indexan, reindexan o purgan las sesiones, ni al escanear los setups.",

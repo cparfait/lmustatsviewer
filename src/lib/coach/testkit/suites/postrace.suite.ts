@@ -307,7 +307,7 @@ export function run(): void {
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");
-  ok(txt.includes("): 1. anonymous, BMW M4 LMGT3, 2:23.500 · 2. anonymous, "), "tête du classement, pilotes sans nom « anonymous »");
+  ok(txt.includes("- 1. anonymous, BMW M4 LMGT3, 2:23.500 (S1 38.100 / S2 64.200 / S3 41.200), you +3.207s (S1 +1.290s / S2 +2.037s / S3 -0.120s)"), "tête du classement : secteurs et écarts du pilote");
   const named = summarizeCommunityReference({
     best: 146.707,
     mine: [39.39, 66.237, 41.08],
@@ -317,8 +317,10 @@ export function run(): void {
     ownTag: "#me00",
   });
   ok(named.includes("Leaderboard top (this combo only"), "tête du classement présente");
-  ok(named.includes("1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 · 2. you, "), "premier nommé, sa propre ligne « you »");
-  ok(/· 4\. you, /.test(txt), "sa propre ligne marquée « you »");
+  ok(named.includes("- 1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 (S1"), "premier nommé");
+  const ownLine = named.split("\n").find((l) => l.startsWith("- 2. you, ")) ?? "";
+  ok(ownLine !== "" && !ownLine.includes(", you +") && !ownLine.includes(", you -"), "sa propre ligne « you », sans écart à soi-même");
+  ok(txt.split("\n").some((l) => l.startsWith("- 4. you, ")), "sa propre ligne marquée « you »");
 
   section("coach — prompt système");
   for (const lang of ["fr", "en", "es", "de", "it"]) {

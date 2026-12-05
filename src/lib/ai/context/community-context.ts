@@ -52,10 +52,26 @@ export function summarizeCommunityReference(args: {
   const top = [...args.rows].sort((a, b) => a.rank - b.rank).slice(0, TOP_NAMED);
   if (top.length > 0) {
     const who = (r: Row) => (ownTag && r.driver.tag === ownTag ? "you" : r.driver.name?.trim() || "anonymous");
+    const isOwn = (r: Row) => !!ownTag && r.driver.tag === ownTag;
+    const mineAll = mine.every((v) => v != null && v > 0);
+    // Chaque ligne porte de quoi comparer : secteurs du pilote classé, puis l'écart du
+    // pilote de l'app sur le tour et par secteur (« you +… » = il est plus lent de tant).
+    const entry = (r: Row) => {
+      let s = `${r.rank}. ${who(r)}, ${r.car_model}, ${formatTime(r.time)}`;
+      if (hasSectors(r))
+        s += ` (S1 ${formatSectorSeconds(r.s1)} / S2 ${formatSectorSeconds(r.s2)} / S3 ${formatSectorSeconds(r.s3)})`;
+      if (!isOwn(r)) {
+        s += `, you ${signed(best - r.time)}`;
+        if (hasSectors(r) && mineAll)
+          s += ` (${(["s1", "s2", "s3"] as const).map((k, i) => `S${i + 1} ${signed((mine[i] as number) - (r[k] as number))}`).join(" / ")})`;
+      }
+      return s;
+    };
     lines.push(
-      `Leaderboard top (this combo only; "anonymous" = shared without a name): ` +
-        top.map((r) => `${r.rank}. ${who(r)}, ${r.car_model}, ${formatTime(r.time)}`).join(" · "),
+      `Leaderboard top (this combo only; "anonymous" = shared without a name; when asked about one of these drivers, ` +
+        `always give the driver's gap to them on the lap and per sector, and name the sector with the biggest gap):`,
     );
+    for (const r of top) lines.push(`- ${entry(r)}`);
   }
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).

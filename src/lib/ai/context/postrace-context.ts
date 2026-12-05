@@ -193,6 +193,15 @@ export function buildPostRaceContext(
 
   lines.push("## Session");
   lines.push(`Track: ${s.track} (${s.track_course}) — ${s.session_type}`);
+  // En ligne ou non : une place « P10 » ne se lit pas pareil face à des joueurs ou à l'IA,
+  // et le coach doit le dire (demande du mainteneur, 2026-12-05).
+  if (s.setting) {
+    lines.push(
+      s.setting === "Multiplayer"
+        ? `Mode: ONLINE (multiplayer, against human drivers${s.server_name ? `, server "${s.server_name}"` : ""})`
+        : `Mode: OFFLINE (${s.setting}, against the game's AI or alone)`,
+    );
+  }
   if (carModel) lines.push(`Car: ${carModel} (${carClass})`);
   lines.push(
     `Participants: ${s.participants} · Format: ${formatOf(s.session_minutes, s.session_laps)} · Track length: ${s.track_length > 0 ? `${(s.track_length / 1000).toFixed(3)} km` : "N/A"}`,
@@ -212,7 +221,7 @@ export function buildPostRaceContext(
   lines.push("");
   lines.push("## Your result");
   lines.push(
-    `Start P${player.class_grid_pos || player.grid_pos} → Finish P${player.class_position} (class) / P${player.position} overall — ${player.finish_status}`,
+    `Start P${player.class_grid_pos || player.grid_pos} → Finish P${player.class_position} (class) / P${player.position} overall — ${player.finish_status} (positions in THIS session, not the community leaderboard)`,
   );
   if (player.progression != null) lines.push(`Progression: ${player.progression > 0 ? "+" : ""}${player.progression}`);
   lines.push(`Pit stops: ${player.pitstops} · Laps led: ${player.laps_led} · Valid laps: ${player.total_laps_valid}`);

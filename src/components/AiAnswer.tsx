@@ -312,8 +312,30 @@ function parseSections(text: string): MdSection[] {
   return sections.filter((s) => s.title !== undefined || s.blocks.length > 0);
 }
 
+/** Fin de phrase suivie d'une majuscule (ou d'un guillemet ouvrant) : jamais dans « 1:51.382 ». */
+const SENTENCE_END = /(?<=[.!?…][)»”"]?)\s+(?=[«“„"(]?\p{Lu})/u;
+/** À partir de combien de phrases un paragraphe est ventilé. */
+const DENSE_SENTENCES = 3;
+
+/**
+ * Paragraphe compact (trois phrases ou plus, typique d'un petit modèle qui ignore les
+ * rubriques) → la première phrase en tête, les suivantes en points. Fait à l'affichage
+ * pour que la réponse soit aérée quel que soit le modèle (demande du mainteneur, 2026-12-05).
+ */
+function ventilate(text: string): MdBlock[] {
+  const parts = text.split(SENTENCE_END).map((s) => s.trim()).filter(Boolean);
+  // Gras à cheval sur deux phrases : on ne coupe pas, le marquage serait cassé.
+  if (parts.length < DENSE_SENTENCES || parts.some((s) => (s.match(/\*\*/g)?.length ?? 0) % 2 === 1))
+    return [{ kind: "p", text }];
+  return [
+    { kind: "p", text: parts[0] },
+    { kind: "ul", items: parts.slice(1) },
+  ];
+}
+
 /** Paragraphes et listes d'une rubrique ; puces à la couleur de la rubrique. */
-function SectionBody({ blocks, tone, links }: { blocks: MdBlock[]; tone: Tone; links?: LapLinks }) {
+function SectionBody({ blocks: raw, tone, links }: { blocks: MdBlock[]; tone: Tone; links?: LapLinks }) {
+  const blocks = raw.flatMap((b) => (b.kind === "p" ? ventilate(b.text) : [b]));
   return (
     <div className="space-y-2">
       {blocks.map((b, i) =>

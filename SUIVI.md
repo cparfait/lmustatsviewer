@@ -1011,6 +1011,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 25) — Coach IA : cadre de chaque position, réponses ventilées
+
+- Demandes du mainteneur : (1) dire si la séance est en ligne ou non, et faire à chaque fois le distinguo « dans cette course » / « au classement de la communauté » ; (2) « ventiler et ordonner » les réponses (capture : un bloc de trois phrases d'un seul tenant).
+- ✅ `postrace-context.ts` : ligne « Mode: ONLINE (multiplayer…, serveur) » ou « Mode: OFFLINE (…) » sous « ## Session » (d'après `setting === "Multiplayer"`, omise si `setting` est vide) ; la ligne du résultat précise « positions in THIS session, not the community leaderboard ».
+- ✅ `system.ts` (5 langues) : toute position se dit avec son cadre. Plafond du test de longueur du prompt porté de 6700 à 6900.
+- ✅ `AiAnswer.tsx` : `ventilate()` — un paragraphe de trois phrases ou plus s'affiche en une phrase d'en-tête puis des points, partout où `AiAnswer` sert. Fait à l'affichage, donc indépendant du modèle. Découpage vérifié sur le texte de la capture (les « 1:51.382 » et « +0.815s » ne coupent pas).
+- ✅ `tsc -b` OK, eslint OK, `npm test` 9358 OK. **Pas vu à l'écran ni réessayé avec le modèle.**
+- 📋 **Prochaine étape** : le mainteneur repose ses questions au coach (en ligne et hors ligne) et juge la lisibilité ; si l'ordre reste confus, imposer un gabarit de réponse courte (réponse / écart / action).
+
 ### 2026-12-05 (suite 24) — Coach IA : rang au classement confondu avec la position d'arrivée
 
 - Retour du mainteneur (captures) : à « qui est le meilleur sur ce combo ? », le coach (Ollama) répond « tu es P10 de la classe » alors que la page Classements indique 102 / 109. « P10 » est la position d'arrivée de la course ; le rang du classement était dans le contexte (« rank 102/109 ») mais le modèle a pris l'autre chiffre.

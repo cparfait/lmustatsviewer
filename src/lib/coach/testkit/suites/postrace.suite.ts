@@ -347,8 +347,9 @@ export function run(): void {
     ok(!/(virage|turn|curva|Kurve) 1\b/.test(p), `${lang} : pas de virage inventé dans les exemples`);
     // Petit modèle local : le prompt doit laisser la place aux données. Plafond relevé de
     // 6500 à 6700 (2026-12-05) pour la règle « rubriques dès que la réponse se développe » :
-    // ~50 jetons de plus sur une fenêtre de 16 384.
-    ok(p.length < 6700, `${lang} : prompt compact (${p.length} caractères)`);
+    // ~50 jetons de plus sur une fenêtre de 16 384. Puis 6900 pour la règle « toute position
+    // se dit avec son cadre (séance en ligne ou non / classement de la communauté) ».
+    ok(p.length < 6900, `${lang} : prompt compact (${p.length} caractères)`);
   }
   eq(systemPrompt("pt"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).

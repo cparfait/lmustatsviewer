@@ -113,6 +113,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: every position now says what it refers to, this session (online or offline) or the community leaderboard.",
+            fr: "Coach IA : chaque position précise désormais son cadre, cette séance (en ligne ou hors ligne) ou le classement de la communauté.",
+            es: "Coach IA: cada posición indica ahora a qué se refiere, esta sesión (en línea o sin conexión) o la clasificación de la comunidad.",
+            de: "KI-Coach: Jede Platzierung nennt jetzt ihren Bezug, diese Session (online oder offline) oder die Community-Rangliste.",
+            it: "Coach IA: ogni posizione indica ora a cosa si riferisce, questa sessione (online o offline) o la classifica della comunità.",
+          },
+          {
+            en: "AI answers: a dense paragraph is now split into a lead sentence followed by separate points.",
+            fr: "Réponses de l'IA : un paragraphe compact est désormais découpé en une phrase d'en-tête suivie de points séparés.",
+            es: "Respuestas de la IA: un párrafo denso se divide ahora en una frase inicial seguida de puntos separados.",
+            de: "KI-Antworten: Ein dichter Absatz wird jetzt in einen Leitsatz und einzelne Punkte aufgeteilt.",
+            it: "Risposte dell'IA: un paragrafo denso viene ora diviso in una frase iniziale seguita da punti separati.",
+          },
+          {
             en: "AI answers: the same readable layout everywhere, including setup comparison, setup audit and the \"Test the AI\" button.",
             fr: "Réponses de l'IA : la même mise en forme lisible partout, y compris la comparaison de réglages, l'audit de réglage et le bouton « Tester l'IA ».",
             es: "Respuestas de la IA: el mismo formato legible en todas partes, incluida la comparación de reglajes, la auditoría de reglaje y el botón «Probar la IA».",

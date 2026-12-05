@@ -150,6 +150,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pagina Coach: le domande sulle auto della community (le più usate, le più veloci di una classe) ricevono l'indice delle auto della community.",
           },
           {
+            en: "AI Coach: answers can include a chart (bars or lines) to compare tracks, cars or laps.",
+            fr: "Coach IA : les réponses peuvent contenir un graphique (barres ou courbes) pour comparer circuits, voitures ou tours.",
+            es: "Coach IA: las respuestas pueden incluir un gráfico (barras o líneas) para comparar circuitos, coches o vueltas.",
+            de: "KI-Coach: Antworten können ein Diagramm (Balken oder Linien) enthalten, um Strecken, Autos oder Runden zu vergleichen.",
+            it: "Coach IA: le risposte possono contenere un grafico (barre o linee) per confrontare circuiti, auto o giri.",
+          },
+          {
+            en: "Coach page: “who is fastest at Spa in Hypercar?” gets the community leaderboard and the OhneSpeed times, even without a lap of yours there. Your records are also placed against the OhneSpeed tiers.",
+            fr: "Page Coach : « qui est le plus rapide à Spa en Hypercar ? » reçoit le classement communautaire et les temps OhneSpeed, même sans tour de ta part. Tes records sont aussi situés par rapport aux paliers OhneSpeed.",
+            es: "Página Coach: «¿quién es el más rápido en Spa en Hypercar?» recibe la clasificación de la comunidad y los tiempos OhneSpeed, aunque no tengas vueltas allí. Tus récords también se sitúan frente a los niveles OhneSpeed.",
+            de: "Coach-Seite: „Wer ist in Spa im Hypercar am schnellsten?“ erhält die Community-Rangliste und die OhneSpeed-Zeiten, auch ohne eigene Runde dort. Deine Rekorde werden auch an den OhneSpeed-Stufen gemessen.",
+            it: "Pagina Coach: «chi è il più veloce a Spa in Hypercar?» riceve la classifica della community e i tempi OhneSpeed, anche senza un tuo giro lì. I tuoi record sono anche confrontati con i livelli OhneSpeed.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

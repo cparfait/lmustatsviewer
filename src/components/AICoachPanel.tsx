@@ -50,6 +50,8 @@ import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { splitAnswer, type LapLinks } from "@/lib/ai/lapLinks";
 import { registerCoachDictation } from "@/lib/coachDictation";
+import { splitCharts } from "@/lib/ai/coachCharts";
+import { CoachChart } from "@/components/CoachChart";
 import { TrackMentionChip } from "@/components/TrackMentionChip";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
@@ -203,11 +205,13 @@ function AssistantTurn({
   pinLabel: string;
   header: string;
 }) {
-  const split = splitObjectives(text);
+  // Graphiques retirés d'abord : sinon leur bloc ``` masquerait celui des objectifs.
+  const charted = splitCharts(text);
+  const split = splitObjectives(charted.body);
   const objectives = split.objectives;
   // Rien de lisible hors d'un bloc JSON non refermé (réponse coupée, modèle qui
   // ouvre ses objectifs d'emblée) : on montre le texte brut plutôt qu'un vide.
-  const body = !objectives.length && !split.body.trim() ? text : split.body;
+  const body = !objectives.length && !split.body.trim() ? charted.body : split.body;
   const [done, setDone] = useState<number[]>([]);
   const pin = async (o: CoachObjective, i: number) => {
     await onPin(o);
@@ -216,6 +220,9 @@ function AssistantTurn({
   return (
     <div>
       <CoachMarkdown text={body} links={links} />
+      {charted.charts.map((c, i) => (
+        <CoachChart key={i} chart={c} />
+      ))}
       {objectives.length > 0 && (
         <div className="mt-3 space-y-1.5">
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">

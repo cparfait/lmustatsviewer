@@ -16,6 +16,7 @@ import {
   records,
   setups,
   type CommunityCarIndex,
+  type CommunityLeaderboard,
   type RecordOverviewRow,
   type SessionListRow,
   type SetupGroup,
@@ -23,11 +24,14 @@ import {
 } from "../../api";
 import { formatTime } from "../../utils";
 import { trackKeywords } from "../knowledge/braking-guide";
-import { addLapLink, addTrackMention, communityComboHref, type LapLinks } from "../lapLinks";
+import { addHrefLink, addLapLink, addTrackMention, communityComboHref, type LapLinks } from "../lapLinks";
+import { OHNE_CLASS, computeTier, fetchBenchmarks, findBenchmark, type PaceBenchmark } from "../../ohne_speed";
+import { useAppStore } from "@/stores/app";
 import { communityReferenceFor } from "./community-context";
 import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
 import { buildSetupSummary } from "./setup-context";
+import { COACH_CHART_HINT } from "../coachCharts";
 import { buildRecordsDigest } from "./records-context";
 
 /** Dernières séances listées. */
@@ -61,8 +65,100 @@ export function communityCombos(question: string, rows: RecordOverviewRow[]): Re
   return [...best.values()].sort((a, b) => b.record_date - a.record_date).slice(0, MAX_COMMUNITY_COMBOS);
 }
 
-/** Référence communautaire d'un record du pilote, titrée par son combo ("" si indisponible). */
-function communityForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
+/** Repères OhneSpeed (si affichés dans l'app), chargés une fois par question. */
+async function ohneBenchmarks(): Promise<PaceBenchmark[]> {
+  if (!useAppStore.getState().showOhneSpeed) return [];
+  return fetchBenchmarks().catch(() => []);
+}
+
+/** Paliers OhneSpeed d'un combo, et celui du temps donné (pur, testable). "" si aucun repère. */
+export function ohneSpeedText(bench: PaceBenchmark | null, bestSeconds?: number): string {
+  if (!bench) return "";
+  const p = bench.racePaceMs;
+  const f = (ms: number) => formatTime(ms / 1000);
+  let line =
+    `OhneSpeed reference (patch ${bench.patch}): hotlap ${f(bench.hotlapTimeMs)} · race pace alien ${f(p.alien)} (100%) · ` +
+    `competitive ${f(p.competitive)} (101%) · good ${f(p.good)} (102%) · midpack ${f(p.midpack)} (104%) · tail-ender ${f(p.tailEnder)} (106%)`;
+  if (bestSeconds && bestSeconds > 0) {
+    const tier = computeTier(bestSeconds * 1000, bench);
+    line += ` → your best ${formatTime(bestSeconds)} = ${tier.percent.toFixed(1)}% of alien, tier ${tier.tier}`;
+  }
+  return line;
+}
+
+/** Repère OhneSpeed d'un combo de la base (classe DB → classe OhneSpeed). */
+function benchFor(benchmarks: PaceBenchmark[], track: string, course: string, carClass: string): PaceBenchmark | null {
+  const cls = OHNE_CLASS[carClass] ?? carClass;
+  return benchmarks.length ? findBenchmark(benchmarks, track, cls, course) : null;
+}
+
+/** Référence communautaire + OhneSpeed d'un record du pilote, titrée par son combo ("" si indisponible). */
+async function communityForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
+  const [comm, benchmarks] = await Promise.all([communityOnlyForRecord(r, links), ohneBenchmarks()]);
+  const ohne = ohneSpeedText(benchFor(benchmarks, r.track, r.track_course, r.car_class), r.best_lap);
+  if (!comm && !ohne) return "";
+  if (comm) return [comm, ohne].filter(Boolean).join("\n");
+  return `## OhneSpeed reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}\n${ohne}`;
+}
+
+/** Leaderboard (« qui est le plus rapide… ») : question qui demande les meilleurs temps. */
+const LEADER_ASK =
+  /(plus rapides?|meilleurs? temps|record|qui est|top\s?\d*|classement|leaderboard|fastest|quickest|best time|m[áa]s r[áa]pido|mejor tiempo|schnellste|bestzeit|pi[uù] veloc|miglior tempo|alien|ohne\s?speed)/i;
+
+/** Combos communautaires retenus pour un circuit et la question (classes citées ; 3 au plus). Pur. */
+export function leaderboardCombos<T extends { track: string; track_course: string; car_class: string }>(
+  question: string,
+  combos: T[],
+  track: string,
+): T[] {
+  const cited = [...new Set((normalizeSpokenClasses(question).match(CLASS_TOKEN) ?? []).map(classKey))];
+  return combos
+    .filter((c) => c.track === track && (!cited.length || cited.includes(classKey(c.car_class))))
+    .slice(0, 3);
+}
+
+/**
+ * Classement communautaire (10 premiers) + paliers OhneSpeed des circuits cités,
+ * même sans aucun temps du pilote dessus. "" si la question ne demande pas les
+ * meilleurs temps.
+ */
+export async function trackLeaderboardText(question: string, links?: LapLinks): Promise<string> {
+  if (!LEADER_ASK.test(question)) return "";
+  type Combo = { track: string; track_course: string; car_class: string; best: number; best_car: string };
+  const [list, benchmarks] = await Promise.all([
+    community.get<{ combos: Combo[] }>("combos").catch(() => null),
+    ohneBenchmarks(),
+  ]);
+  const combos = list?.combos ?? [];
+  const tracks = tracksInQuestion(question, [...new Set(combos.map((c) => c.track))]);
+  const picked = tracks.flatMap((track) => leaderboardCombos(question, combos, track)).slice(0, 3);
+  const texts = await Promise.all(
+    picked.map(async (c) => {
+      const q = { track: c.track, course: c.track_course, class: c.car_class };
+      const top = await community
+        .get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 10, offset: 0 })
+        .catch(() => null);
+      const href = communityComboHref(c.track, c.track_course, c.car_class);
+      const lines = [`## Community leaderboard — ${c.track} (${c.track_course}) · ${c.car_class}${top ? ` · ${top.drivers} drivers` : ""}`];
+      for (const r of top?.rows ?? []) {
+        const who = r.driver.name ?? r.driver.tag;
+        lines.push(`${r.rank}. ${who}${r.driver.country ? ` (${r.driver.country})` : ""} — ${r.car_model} — ${formatTime(r.time)}`);
+        if (links) addHrefLink(links, r.time, href, `${who} · ${r.car_model}`);
+      }
+      const ohne = ohneSpeedText(benchFor(benchmarks, c.track, c.track_course, c.car_class));
+      if (ohne) lines.push(ohne);
+      if (lines.length === 1) return "";
+      if (links) {
+        addTrackMention(links, mentionKeywords(c.track), { track: c.track, href, hint: `${c.track} (${c.track_course}) · ${c.car_class}` });
+      }
+      return lines.join("\n");
+    }),
+  );
+  return texts.filter(Boolean).join("\n\n");
+}
+
+/** Référence communautaire seule d'un record du pilote ("" si indisponible). */
+function communityOnlyForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
   return communityReferenceFor({
     links,
     track: r.track,
@@ -190,13 +286,14 @@ async function dataClasses(): Promise<string[]> {
 export async function followUpGeneralContext(question: string, links?: LapLinks, sent?: Set<string>): Promise<string> {
   // Circuits déjà évoqués dans le fil (« un setup pour ça ») : lus avant que la question ne complète `sent`.
   const earlier = [...(sent ?? [])];
-  const [summaries, classes, setup, cars] = await Promise.all([
+  const [summaries, classes, setup, cars, leaders] = await Promise.all([
     trackSummariesForQuestion(question, links, sent),
     dataClasses(),
     setupRequestText(question, earlier),
     communityCarsText(question),
+    trackLeaderboardText(question, links),
   ]);
-  return [unknownClassNote(question, classes), setup, cars, summaries].filter(Boolean).join("\n\n");
+  return [unknownClassNote(question, classes), setup, cars, leaders, summaries].filter(Boolean).join("\n\n");
 }
 
 /** Question sur les voitures de la communauté (« les GT3 les plus utilisées par la communauté »). */
@@ -482,7 +579,7 @@ export async function buildGeneralCoachContext(args: {
   sent?: Set<string>;
 }): Promise<string> {
   const { question, recurringText, links, sent } = args;
-  const [digest, recent, style, summaries, classes, setup, cars] = await Promise.all([
+  const [digest, recent, style, summaries, classes, setup, cars, leaders] = await Promise.all([
     buildRecordsDigest(),
     queries
       .getSessionsList({}, "Date", "desc", 1, RECENT)
@@ -493,6 +590,7 @@ export async function buildGeneralCoachContext(args: {
     dataClasses(),
     question ? setupRequestText(question) : Promise.resolve(""),
     question ? communityCarsText(question) : Promise.resolve(""),
+    question ? trackLeaderboardText(question, links) : Promise.resolve(""),
   ]);
   const head = [
     "## Context: general question, outside any session",
@@ -502,9 +600,12 @@ export async function buildGeneralCoachContext(args: {
     classes.length ? `Classes in the driver's data: ${classes.join(", ")}.` : "",
     "If the question names a class, car or track you cannot find in this data, never substitute another one:",
     "say you don't recognise it and why, then suggest the closest options that exist. Never invent a figure.",
+    "Other drivers' times are in the community leaderboard and OhneSpeed sections when attached; if they are missing,",
+    "don't ask the driver to drive: suggest asking « qui est le plus rapide à <circuit> en <classe> ? » or opening the Classements page.",
+    COACH_CHART_HINT,
   ]
     .filter(Boolean)
     .join("\n");
   const note = question ? unknownClassNote(question, classes) : "";
-  return [head, note, setup, cars, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
+  return [head, note, setup, cars, leaders, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

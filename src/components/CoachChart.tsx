@@ -1,0 +1,87 @@
+/**
+ * Graphique d'une réponse du Coach IA (bloc ```chart```, cf. `lib/ai/coachCharts.ts`) :
+ * barres ou courbes, 4 séries au plus, temps au tour affichés m:ss.mmm.
+ */
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { CoachChart as Spec } from "@/lib/ai/coachCharts";
+import { formatTime } from "@/lib/utils";
+
+const COLORS = ["var(--primary)", "#0ea5e9", "#10b981", "#f59e0b"];
+
+function formatValue(v: number, unit: string): string {
+  if (unit === "lap") return formatTime(v);
+  const n = Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 10 ? v.toFixed(2) : v.toFixed(3);
+  return unit ? `${n} ${unit}` : n;
+}
+
+export function CoachChart({ chart }: { chart: Spec }) {
+  const data = chart.labels.map((label, i) => {
+    const row: Record<string, string | number | null> = { label };
+    chart.series.forEach((s, k) => (row[`s${k}`] = s.values[i]));
+    return row;
+  });
+  const all = chart.series.flatMap((s) => s.values).filter((v): v is number => v != null);
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  // Temps au tour : axe resserré autour des valeurs (des barres à zéro écraseraient les écarts).
+  const tight = chart.unit === "lap" || (min > 0 && (max - min) / max < 0.15);
+  const pad = (max - min) * 0.15 || Math.abs(max) * 0.01 || 1;
+  const domain: [number | string, number | string] = tight ? [Math.max(0, min - pad), max + pad] : ["auto", "auto"];
+  const common = {
+    data,
+    margin: { top: 8, right: 12, bottom: 4, left: 4 },
+  };
+  const axes = (
+    <>
+      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} />
+      <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={0} angle={data.length > 6 ? -25 : 0} textAnchor={data.length > 6 ? "end" : "middle"} height={data.length > 6 ? 50 : 24} />
+      <YAxis
+        domain={domain}
+        allowDataOverflow={tight}
+        tick={{ fontSize: 11 }}
+        width={chart.unit === "lap" ? 64 : 52}
+        tickFormatter={(v: number) => formatValue(v, chart.unit === "lap" ? "lap" : "")}
+      />
+      <Tooltip
+        formatter={(v: number) => formatValue(v, chart.unit)}
+        contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 6, fontSize: 12 }}
+      />
+      {chart.series.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
+    </>
+  );
+  return (
+    <figure className="mt-3 rounded-lg border border-border/60 bg-background/60 p-3">
+      {chart.title && <figcaption className="mb-2 text-xs font-semibold text-foreground">{chart.title}</figcaption>}
+      <div className="h-56 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          {chart.type === "line" ? (
+            <LineChart {...common}>
+              {axes}
+              {chart.series.map((s, k) => (
+                <Line key={k} dataKey={`s${k}`} name={s.name} stroke={COLORS[k]} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+              ))}
+            </LineChart>
+          ) : (
+            <BarChart {...common}>
+              {axes}
+              {chart.series.map((s, k) => (
+                <Bar key={k} dataKey={`s${k}`} name={s.name} fill={COLORS[k]} radius={[3, 3, 0, 0]} />
+              ))}
+            </BarChart>
+          )}
+        </ResponsiveContainer>
+      </div>
+    </figure>
+  );
+}

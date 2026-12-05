@@ -13,7 +13,9 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
-import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { parseCoachChart, splitCharts } from "@/lib/ai/coachCharts";
+import type { PaceBenchmark } from "@/lib/ohne_speed";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -214,6 +216,28 @@ export function run(): void {
     });
     ok(carIdx.indexOf("BMW M4 LMGT3: 90 driver entries") < carIdx.indexOf("Ferrari 296: 70 driver entries"), "la plus utilisée d'abord");
     ok(carIdx.includes("Ferrari 296: 70 driver entries on 2 layouts · pace 100.10% (worst layout 100.40%) · pace rank 1/2"), "rythme et rang");
+    // Graphiques dans les réponses : bloc ```chart``` retiré du texte, validé, borné.
+    const chartAns = 'Tes records :\n```chart\n{"type":"bar","title":"Records","unit":"lap","labels":["Spa","Monza"],"series":[{"name":"Toi","values":[138.2,"107,9"]}]}\n```\nÀ bientôt.\n```json\n{"objectives":[]}\n```';
+    const sc = splitCharts(chartAns);
+    eq(sc.charts.length, 1, "un graphique lu");
+    ok(sc.charts[0].unit === "lap" && sc.charts[0].series[0].values[1] === 107.9, "valeur « 107,9 » lue");
+    ok(!sc.body.includes("```chart") && sc.body.includes("```json"), "bloc chart retiré, bloc des objectifs intact");
+    eq(splitCharts('Texte\n```chart\n{"type":"bar","lab').charts.length, 0, "bloc incomplet (stream) : rien dessiné");
+    eq(splitCharts('Texte\n```chart\n{"type":"bar","lab').body, "Texte", "bloc incomplet masqué");
+    eq(parseCoachChart({ labels: ["a"], series: [{ name: "x", values: ["?"] }] }), null, "aucune valeur → pas de graphique");
+    // OhneSpeed : paliers et niveau du pilote.
+    const bench = { track: "Spa", carClass: "GT3", patch: "1.3", hotlapTimeMs: 136000, racePaceMs: { alien: 137000, competitive: 138370, good: 139740, pct103: 141110, midpack: 142480, pct105: 143850, tailEnder: 145220, offline: 146590 } } as unknown as PaceBenchmark;
+    const oh = ohneSpeedText(bench, 139.5);
+    ok(oh.includes("race pace alien 2:17.000 (100%)") && oh.includes("→ your best 2:19.500 = 101.8% of alien, tier Good"), "OhneSpeed : paliers et niveau");
+    eq(ohneSpeedText(null, 139.5), "", "pas de repère → rien");
+    // Classement communautaire : combos du circuit, classe citée.
+    const srv = [
+      { track: "Circuit de Spa-Francorchamps", track_course: "Spa", car_class: "Hyper" },
+      { track: "Circuit de Spa-Francorchamps", track_course: "Spa", car_class: "GT3" },
+      { track: "Autodromo Nazionale Monza", track_course: "Monza", car_class: "Hyper" },
+    ];
+    eq(leaderboardCombos("qui est le plus rapide sur spa en hyper ?", srv, "Circuit de Spa-Francorchamps").map((c) => c.car_class).join(","), "Hyper", "classe citée (hyper ≈ Hyper)");
+    eq(leaderboardCombos("qui est le plus rapide à Spa ?", srv, "Circuit de Spa-Francorchamps").length, 2, "sans classe : toutes celles du circuit");
     // Classe inconnue dans la question : le dire, ne pas en substituer une autre.
     const cls = ["GT3", "GTE", "LMP2 ELMS", "Hyper"];
     ok(unknownClassNote("compare mon meilleur temps en gt2 sur spa", cls).includes("Unknown class in the question: GT2"), "GT2 inconnue → consigne");

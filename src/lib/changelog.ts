@@ -99,11 +99,11 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Coach IA: ora sa chi è in testa alla classifica della combinazione della sessione e chiede una precisazione quando la domanda è troppo vaga.",
           },
           {
-            en: "OhneSpeed references: \"See my level\" now lists only the combos you have driven, and its button matches \"My combos\" on the leaderboards.",
-            fr: "Références OhneSpeed : « Voir mon niveau » ne liste plus que les combos que vous avez roulés, et son bouton est le même que « Mes combos » des classements.",
-            es: "Referencias OhneSpeed: «Ver mi nivel» solo muestra los combos que has rodado, y su botón es el mismo que «Mis combos» de las clasificaciones.",
-            de: "OhneSpeed-Referenzen: „Mein Niveau anzeigen“ listet nur noch die Kombinationen, die du gefahren bist; die Schaltfläche entspricht „Meine Kombos“ der Ranglisten.",
-            it: "Riferimenti OhneSpeed: «Vedi il mio livello» elenca solo le combinazioni che hai guidato, e il pulsante è lo stesso di «Le mie combo» delle classifiche.",
+            en: "OhneSpeed references: the \"My combos\" button, the same as on the leaderboards, shows your level and lists only the combos you have driven.",
+            fr: "Références OhneSpeed : le bouton « Mes combos », le même que sur les classements, affiche votre niveau et ne liste que les combos que vous avez roulés.",
+            es: "Referencias OhneSpeed: el botón «Mis combos», el mismo que en las clasificaciones, muestra tu nivel y solo lista los combos que has rodado.",
+            de: "OhneSpeed-Referenzen: Die Schaltfläche „Meine Kombos“, dieselbe wie in den Ranglisten, zeigt dein Niveau und listet nur die Kombinationen, die du gefahren bist.",
+            it: "Riferimenti OhneSpeed: il pulsante «Le mie combo», lo stesso delle classifiche, mostra il tuo livello ed elenca solo le combinazioni che hai guidato.",
           },
           {
             en: "Settings overview: the value of a feature that is on and set up is shown in green.",

@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Car, ExternalLink, Flag, Package, RotateCcw, Tag, Target } from "lucide-react";
+import { Car, ExternalLink, Flag, Package, RotateCcw, Tag, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -139,11 +139,6 @@ export function References() {
     });
     navigate(`/sessions?${q}`);
   };
-
-  const levelCount = useMemo(() => {
-    if (!benchmarks) return 0;
-    return benchmarks.filter((b) => myBest.has(`${b.track}::${b.carClass}`)).length;
-  }, [benchmarks, myBest]);
 
   // « Mon niveau » actif : reste-t-il au moins un combo roulé sous les filtres en cours ?
   const levelEmpty =
@@ -292,7 +287,7 @@ export function References() {
               {t("references.reset")}
             </Button>
           )}
-          {/* Même bouton que « Mes combos » du classement : contour au repos, fond orange actif. */}
+          {/* Le bouton « Mes combos » du classement, à l'identique : contour au repos, fond orange et coupe jaune actif. */}
           <Button
             variant={showLevel ? "default" : "outline"}
             size="sm"
@@ -305,8 +300,8 @@ export function References() {
             aria-pressed={showLevel}
             onClick={() => setShowLevel((v) => !v)}
           >
-            {showLevel && <Target className="h-3.5 w-3.5" />}
-            {showLevel ? `${t("references.hideLevel")} (${levelCount})` : t("references.showLevel")}
+            {showLevel && <Trophy className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />}
+            {t("leaderboard.onlyMine")}
           </Button>
           {/* Légende des paliers */}
           <div className="ml-auto flex flex-wrap items-center gap-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">

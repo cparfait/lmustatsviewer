@@ -891,8 +891,8 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ `tsc -b` OK, eslint 0 erreur sur les fichiers touchés, `npm test` 9281 OK (tests du format dans `radio.suite.ts`, phrase d'accueil de `voice.suite.ts` mise au nouveau format).
 - ✅ Sous la minute (retour du mainteneur après écoute) : « 53 secondes, 760 » — nouvelle clé `live.vLapTimeShortFrac` (5 langues ; hors français, texte identique à avant : « 53.760 seconds »). `npm test` 9296 OK.
 - ⚠️ Limites : millièmes commençant par zéro (« 11, 045 » est lu « quarante-cinq ») ; pluriel des quatre autres langues **non écouté** ; un paquet de voix préparée déjà installé n'a pas forcément les nouveaux morceaux (repli sur la voix locale jusqu'à régénération). **Non entendu dans l'app.**
-- 🧪 Dossier temporaire `ecoute-minutes/` (non commité) régénéré au format retenu pour l'écoute ; **à supprimer** après verdict.
-- 📋 **Prochaine étape** : écoute en piste par le mainteneur (tour bouclé, meilleur tour, écart au leader) ; décider du cas des millièmes en zéro ; supprimer `ecoute-minutes/`.
+- ✅ Dossier temporaire `ecoute-minutes/` (régénéré au format retenu pour une dernière écoute) supprimé, serveur `mockups` arrêté.
+- 📋 **Prochaine étape** : écoute en piste par le mainteneur (tour bouclé, meilleur tour, écart au leader) ; décider du cas des millièmes en zéro.
 
 ### 2026-12-05 (suite 11) — Page d'écoute : version autonome, hors de l'app
 

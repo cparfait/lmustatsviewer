@@ -10,13 +10,22 @@
  * Étiquettes EN compactes, comme les autres contextes.
  */
 
-import { queries, records, type RecordOverviewRow, type SessionListRow } from "../../api";
+import {
+  queries,
+  records,
+  setups,
+  type RecordOverviewRow,
+  type SessionListRow,
+  type SetupGroup,
+  type SetupSummary,
+} from "../../api";
 import { formatTime } from "../../utils";
 import { trackKeywords } from "../knowledge/braking-guide";
 import { addLapLink, addTrackMention, communityComboHref, type LapLinks } from "../lapLinks";
 import { communityReferenceFor } from "./community-context";
 import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
+import { buildSetupSummary } from "./setup-context";
 import { buildRecordsDigest } from "./records-context";
 
 /** Dernières séances listées. */
@@ -162,8 +171,101 @@ async function dataClasses(): Promise<string[]> {
 
 /** Contexte d'une question de suivi : circuits nouvellement cités + classe inconnue éventuelle. */
 export async function followUpGeneralContext(question: string, links?: LapLinks, sent?: Set<string>): Promise<string> {
-  const [summaries, classes] = await Promise.all([trackSummariesForQuestion(question, links, sent), dataClasses()]);
-  return [unknownClassNote(question, classes), summaries].filter(Boolean).join("\n\n");
+  // Circuits déjà évoqués dans le fil (« un setup pour ça ») : lus avant que la question ne complète `sent`.
+  const earlier = [...(sent ?? [])];
+  const [summaries, classes, setup] = await Promise.all([
+    trackSummariesForQuestion(question, links, sent),
+    dataClasses(),
+    setupRequestText(question, earlier),
+  ]);
+  return [unknownClassNote(question, classes), setup, summaries].filter(Boolean).join("\n\n");
+}
+
+/** Demande de setup (« fais-moi un setup », « quels réglages »…). */
+const SETUP_ASK = /\b(setups?|r[ée]glages?|config(?:uration)?s?|set-?up)\b/i;
+
+export function isSetupQuestion(question: string): boolean {
+  return SETUP_ASK.test(question);
+}
+
+/** Mots d'un nom de voiture reconnus dans une question (« bmw », « 296 », « oreca »). */
+function carWords(car: string): string[] {
+  return norm(car)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !["lmgt3", "lmh", "lmdh", "gt3", "gte", "lmp2", "evo", "the"].includes(w));
+}
+
+/** Le dossier circuit du jeu (« Spa », « Monza ») désigne-t-il ce circuit de la base ? */
+function circuitMatches(circuit: string, track: string): boolean {
+  const c = ` ${norm(circuit).replace(/[^a-z0-9]+/g, " ")} `;
+  return (
+    norm(circuit) === norm(track) ||
+    mentionKeywords(track).some((k) => c.includes(` ${norm(k).replace(/[^a-z0-9]+/g, " ").trim()} `))
+  );
+}
+
+/**
+ * Setup de départ pour une demande de setup : voiture citée (ou seule voiture du
+ * garage), circuit cité ou évoqué plus tôt. Sur le circuit : le setup au meilleur
+ * tour lié, sinon le plus récent ; à défaut, le plus récent de la voiture ailleurs.
+ * `car` seul (sans setup) si la voiture est connue mais sans setup. Pur, testable.
+ */
+export function pickBaseSetup(
+  groups: SetupGroup[],
+  question: string,
+  tracks: string[],
+): { car: string; circuit?: string; setup?: SetupSummary; sameTrack?: boolean } | null {
+  const q = ` ${norm(question).replace(/[^a-z0-9]+/g, " ")} `;
+  const named = groups.filter((g) => carWords(g.car).some((w) => q.includes(` ${w} `)));
+  const group = named[0] ?? (groups.length === 1 ? groups[0] : undefined);
+  if (!group) return null;
+  const all = group.tracks.flatMap((t) => t.setups.map((s) => ({ s, circuit: t.name })));
+  if (!all.length) return { car: group.car };
+  const onTrack = all.filter((x) => tracks.some((tr) => circuitMatches(x.circuit, tr)));
+  if (onTrack.length) {
+    const best = [...onTrack].sort(
+      (a, b) =>
+        (a.s.best_lap ?? Infinity) - (b.s.best_lap ?? Infinity) || b.s.updated_at.localeCompare(a.s.updated_at),
+    )[0];
+    return { car: group.car, circuit: best.circuit, setup: best.s, sameTrack: true };
+  }
+  const recent = [...all].sort((a, b) => b.s.updated_at.localeCompare(a.s.updated_at))[0];
+  return { car: group.car, circuit: recent.circuit, setup: recent.s, sameTrack: false };
+}
+
+/**
+ * Contexte d'une demande de setup : on part du setup du garage (valeurs lues dans le
+ * .svm) ou, faute de setup, du setup par défaut du jeu, en écarts (crans, clics).
+ * "" si la question ne demande pas de setup.
+ */
+export async function setupRequestText(question: string, earlierTracks: string[] = []): Promise<string> {
+  if (!isSetupQuestion(question)) return "";
+  const overview = await records.getOverview().catch(() => []);
+  const named = tracksInQuestion(question, [...new Set(overview.map((r) => r.track))]);
+  const tracks = named.length ? named : earlierTracks;
+  const groups = await setups.list().catch(() => [] as SetupGroup[]);
+  const base = pickBaseSetup(groups, question, tracks);
+  const rules =
+    "Never refuse for lack of a .svm file. Propose changes as deltas from this base (e.g. rear wing 7 → 6, front ARB −1 step), " +
+    "each tied to the handling issue it addresses (sector, corner, balance), at most 6 changes, most important first.";
+  if (base?.setup) {
+    const svm = await setups.getContent(base.setup.id).catch(() => null);
+    if (svm) {
+      const where = base.sameTrack ? "" : ` (saved for ${base.circuit}, not this track: adapt aero and ride height)`;
+      return [
+        `## Setup request — base: the driver's setup "${base.setup.name}" for ${base.car}${where}`,
+        rules,
+        buildSetupSummary(svm, `${base.setup.name} — ${base.circuit}`),
+      ].join("\n");
+    }
+  }
+  const car = base?.car ?? "the car named in the question";
+  return [
+    `## Setup request — base: the game's default setup for ${car}`,
+    `No saved setup for ${car} in the driver's garage, so its exact values are unknown.`,
+    "Tell the driver to load the default setup in the garage first, then give relative changes from it (clicks / steps, direction), not absolute values.",
+    rules,
+  ].join("\n");
 }
 
 /** Mots génériques des noms de circuit, jamais utilisés seuls pour reconnaître un circuit. */
@@ -308,7 +410,7 @@ export async function buildGeneralCoachContext(args: {
   sent?: Set<string>;
 }): Promise<string> {
   const { question, recurringText, links, sent } = args;
-  const [digest, recent, style, summaries, classes] = await Promise.all([
+  const [digest, recent, style, summaries, classes, setup] = await Promise.all([
     buildRecordsDigest(),
     queries
       .getSessionsList({}, "Date", "desc", 1, RECENT)
@@ -317,6 +419,7 @@ export async function buildGeneralCoachContext(args: {
     driverStyleContext().catch(() => ""),
     question ? trackSummariesForQuestion(question, links, sent) : Promise.resolve(""),
     dataClasses(),
+    question ? setupRequestText(question) : Promise.resolve(""),
   ]);
   const head = [
     "## Context: general question, outside any session",
@@ -330,5 +433,5 @@ export async function buildGeneralCoachContext(args: {
     .filter(Boolean)
     .join("\n");
   const note = question ? unknownClassNote(question, classes) : "";
-  return [head, note, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
+  return [head, note, setup, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

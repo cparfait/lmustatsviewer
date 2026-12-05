@@ -115,6 +115,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Coach IA: i circuiti citati nelle risposte mostrano la loro bandiera, e il tempo della community porta alla classifica della combo.",
           },
           {
+            en: "Coach page: ask for a setup and the coach starts from your saved setup for that car (or the game default), with changes step by step.",
+            fr: "Page Coach : demande un setup et le coach part de ton setup enregistré pour cette voiture (ou du setup par défaut du jeu), avec les changements cran par cran.",
+            es: "Página Coach: pide un setup y el coach parte de tu setup guardado para ese coche (o del setup por defecto del juego), con los cambios paso a paso.",
+            de: "Coach-Seite: Frag nach einem Setup, und der Coach geht von deinem gespeicherten Setup für dieses Auto aus (oder vom Standard-Setup des Spiels), mit den Änderungen Stufe für Stufe.",
+            it: "Pagina Coach: chiedi un setup e il coach parte dal tuo setup salvato per quell'auto (o dal setup predefinito del gioco), con le modifiche scatto per scatto.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

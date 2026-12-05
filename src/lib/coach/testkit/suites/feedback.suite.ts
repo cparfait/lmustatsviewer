@@ -12,8 +12,8 @@ import { stripThinking, ThinkingStreamFilter } from "@/lib/ai/thinking";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
-import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
-import { communityCombos, mentionKeywords, mostDrivenCombos, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
+import { communityCombos, isSetupQuestion, mentionKeywords, mostDrivenCombos, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -183,6 +183,23 @@ export function run(): void {
     eq(tracksInQuestion("Portimão en GT3", dbTracks).join("|"), "Algarve International Circuit", "accent ignoré, Portimão → Algarve");
     eq(tracksInQuestion("quelle voiture me va le mieux en espace de freinage ?", dbTracks).join("|"), "", "« espace » n'est pas Spa ; aucun circuit");
     eq(tracksInQuestion("un circuit international rapide ?", dbTracks).join("|"), "", "mots génériques ignorés");
+    // Demande de setup : on part du setup du garage (circuit cité ou évoqué), sinon du défaut du jeu.
+    const mkSetup = (id: number, name: string, best: number | null, at: string): SetupSummary =>
+      ({ id, name, svm_path: "", updated_at: at, setup_type: "Course", source: "game", linked_session_id: null, best_lap: best }) as SetupSummary;
+    const garage: SetupGroup[] = [
+      { car: "BMW M4 LMGT3", car_class: "GT3", tracks: [
+        { name: "Spa", setups: [mkSetup(1, "race", 140.2, "2026-11-01"), mkSetup(2, "quali", 139.8, "2026-10-01")] },
+        { name: "Monza", setups: [mkSetup(3, "monza", null, "2026-12-01")] },
+      ] },
+      { car: "Oreca 07", car_class: "LMP2", tracks: [] },
+    ];
+    const spaPick = pickBaseSetup(garage, "fais moi un setup pour la bmw", ["Circuit de Spa-Francorchamps"]);
+    ok(spaPick?.setup?.id === 2 && spaPick.sameTrack === true, "BMW à Spa : setup au meilleur tour lié");
+    const elsewherePick = pickBaseSetup(garage, "setup bmw à Imola", ["Autodromo Enzo e Dino Ferrari"]);
+    ok(elsewherePick?.setup?.id === 3 && elsewherePick.sameTrack === false, "pas de setup sur ce circuit : le plus récent ailleurs");
+    ok(pickBaseSetup(garage, "un setup pour l'oreca", [])?.setup === undefined && pickBaseSetup(garage, "un setup pour l'oreca", [])?.car === "Oreca 07", "voiture sans setup → défaut du jeu");
+    eq(pickBaseSetup(garage, "un setup pour la ferrari", []), null, "voiture absente du garage");
+    ok(isSetupQuestion("fais moi un setup pour la bmw") && isSetupQuestion("quels réglages à Spa ?") && !isSetupQuestion("mon temps à Spa ?"), "demande de setup reconnue");
     // Classe inconnue dans la question : le dire, ne pas en substituer une autre.
     const cls = ["GT3", "GTE", "LMP2 ELMS", "Hyper"];
     ok(unknownClassNote("compare mon meilleur temps en gt2 sur spa", cls).includes("Unknown class in the question: GT2"), "GT2 inconnue → consigne");

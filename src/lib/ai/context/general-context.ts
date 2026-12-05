@@ -11,9 +11,11 @@
  */
 
 import {
+  community,
   queries,
   records,
   setups,
+  type CommunityCarIndex,
   type RecordOverviewRow,
   type SessionListRow,
   type SetupGroup,
@@ -133,6 +135,20 @@ export async function communityCompareText(links?: LapLinks): Promise<string> {
 /** Classes citées dans une question (« gt2 », « LMGT3 », « hypercar »…), forme brute. */
 const CLASS_TOKEN = /\b(lm\s?gt\s?\d|lm\s?gte|gt\s?\d|gte|lmp\s?\d|lmh|lmdh|hyper(?:car)?|dpi|gtp)\b/gi;
 
+/** Chiffres dictés (« GT trois », « LMP two ») → chiffres, pour reconnaître la classe. */
+const SPOKEN_DIGITS: Record<string, string> = {
+  deux: "2", two: "2", dos: "2", zwei: "2", due: "2",
+  trois: "3", three: "3", tres: "3", "trés": "3", drei: "3", tre: "3",
+  quatre: "4", four: "4", cuatro: "4", vier: "4", quattro: "4",
+};
+
+export function normalizeSpokenClasses(question: string): string {
+  return question.replace(
+    /\b(gt|lmp|lm\s?gt)\s+(deux|two|dos|zwei|due|trois|three|tr[eé]s|drei|tre|quatre|four|cuatro|vier|quattro)\b/gi,
+    (_m, cls: string, n: string) => `${cls.replace(/\s+/g, "")}${SPOKEN_DIGITS[n.toLowerCase()] ?? n}`,
+  );
+}
+
 /** Clé de comparaison d'une classe : « LMGT3 » ≈ « GT3 », « Hypercar » ≈ « Hyper », « LMP2 ELMS » ≈ « LMP2 ». */
 function classKey(c: string): string {
   const k = c.toLowerCase().replace(/\s+/g, "");
@@ -147,7 +163,8 @@ function classKey(c: string): string {
  * le modèle doit le dire et proposer les classes existantes, jamais en substituer une.
  * "" si aucune classe inconnue. Pur, testable.
  */
-export function unknownClassNote(question: string, dataClasses: string[]): string {
+export function unknownClassNote(rawQuestion: string, dataClasses: string[]): string {
+  const question = normalizeSpokenClasses(rawQuestion);
   const known = new Map<string, string>();
   for (const c of dataClasses) if (c) known.set(classKey(c), known.get(classKey(c)) ?? c);
   const unknown = [...new Set((question.match(CLASS_TOKEN) ?? []).map((t) => t.toUpperCase().replace(/\s+/g, "")))].filter(
@@ -173,12 +190,67 @@ async function dataClasses(): Promise<string[]> {
 export async function followUpGeneralContext(question: string, links?: LapLinks, sent?: Set<string>): Promise<string> {
   // Circuits déjà évoqués dans le fil (« un setup pour ça ») : lus avant que la question ne complète `sent`.
   const earlier = [...(sent ?? [])];
-  const [summaries, classes, setup] = await Promise.all([
+  const [summaries, classes, setup, cars] = await Promise.all([
     trackSummariesForQuestion(question, links, sent),
     dataClasses(),
     setupRequestText(question, earlier),
+    communityCarsText(question),
   ]);
-  return [unknownClassNote(question, classes), setup, summaries].filter(Boolean).join("\n\n");
+  return [unknownClassNote(question, classes), setup, cars, summaries].filter(Boolean).join("\n\n");
+}
+
+/** Question sur les voitures de la communauté (« les GT3 les plus utilisées par la communauté »). */
+const COMMUNITY_WORD = /\b(communaut[ée]|community|comunidad|comunit[àa]|autres pilotes|other drivers|otros pilotos|andere fahrer|altri piloti)(?![\p{L}])/iu;
+const CAR_WORD = /\b(voitures?|cars?|autos?|coches?|wagen|auto|gt\s?\d|gte|lmp\s?\d|hyper(?:car)?s?|utilis|popul|used|rapides?|fastest|quick)/i;
+
+export function isCommunityCarQuestion(question: string): boolean {
+  return COMMUNITY_WORD.test(question) && CAR_WORD.test(question);
+}
+
+/**
+ * Index des voitures d'une classe sur le serveur communautaire (pur, testable) :
+ * fréquentation (pilotes cumulés sur les tracés) et rythme (% de la plus rapide).
+ */
+export function communityCarIndexText(idx: CommunityCarIndex, max = 12): string {
+  const cars = idx.cars
+    .map((c) => ({ ...c, drivers: c.cells.reduce((a, x) => a + (x?.drivers ?? 0), 0) }))
+    .sort((a, b) => b.drivers - a.drivers)
+    .slice(0, max);
+  if (!cars.length) return "";
+  const byPace = [...cars].sort((a, b) => a.avg_pct - b.avg_pct).map((c) => c.car_model);
+  const lines = [
+    `## Community car index — ${idx.car_class} (${idx.layouts.length} layouts; pace = average of each car's top ${idx.top_n} drivers, % of the fastest car, 100 = fastest)`,
+    "Most used first (driver entries summed over layouts):",
+  ];
+  for (const c of cars) {
+    lines.push(
+      `- ${c.car_model}: ${c.drivers} driver entries on ${c.tracks} layouts · pace ${c.avg_pct.toFixed(2)}% (worst layout ${c.worst_pct.toFixed(2)}%) · pace rank ${byPace.indexOf(c.car_model) + 1}/${cars.length}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/** Index communautaire des voitures pour les classes citées (sinon celles du pilote, 2 au plus). */
+export async function communityCarsText(rawQuestion: string): Promise<string> {
+  const question = normalizeSpokenClasses(rawQuestion);
+  if (!isCommunityCarQuestion(question)) return "";
+  const mine = await dataClasses();
+  const cited = [...new Set((question.match(CLASS_TOKEN) ?? []).map(classKey))];
+  const classes = (cited.length ? mine.filter((c) => cited.includes(classKey(c))) : mine).slice(0, 2);
+  // Classe citée sans record du pilote : on la demande telle quelle (GT3, LMP2…).
+  if (!classes.length) classes.push(...cited.map((k) => (k === "hyper" ? "Hyper" : k.toUpperCase())).slice(0, 2));
+  const texts = await Promise.all(
+    classes.map((cls) =>
+      community
+        .get<CommunityCarIndex>("cars", { class: cls })
+        .then((idx) => (idx ? communityCarIndexText(idx) : ""))
+        .catch(() => ""),
+    ),
+  );
+  const out = texts.filter(Boolean);
+  return out.length
+    ? out.join("\n\n")
+    : "## Community car index\nUnavailable: the community server did not answer for these classes.";
 }
 
 /** Demande de setup (« fais-moi un setup », « quels réglages »…). */
@@ -410,7 +482,7 @@ export async function buildGeneralCoachContext(args: {
   sent?: Set<string>;
 }): Promise<string> {
   const { question, recurringText, links, sent } = args;
-  const [digest, recent, style, summaries, classes, setup] = await Promise.all([
+  const [digest, recent, style, summaries, classes, setup, cars] = await Promise.all([
     buildRecordsDigest(),
     queries
       .getSessionsList({}, "Date", "desc", 1, RECENT)
@@ -420,6 +492,7 @@ export async function buildGeneralCoachContext(args: {
     question ? trackSummariesForQuestion(question, links, sent) : Promise.resolve(""),
     dataClasses(),
     question ? setupRequestText(question) : Promise.resolve(""),
+    question ? communityCarsText(question) : Promise.resolve(""),
   ]);
   const head = [
     "## Context: general question, outside any session",
@@ -433,5 +506,5 @@ export async function buildGeneralCoachContext(args: {
     .filter(Boolean)
     .join("\n");
   const note = question ? unknownClassNote(question, classes) : "";
-  return [head, note, setup, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
+  return [head, note, setup, cars, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

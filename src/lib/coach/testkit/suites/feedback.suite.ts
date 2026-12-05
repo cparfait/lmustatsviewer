@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
-import { communityCombos, isSetupQuestion, mentionKeywords, mostDrivenCombos, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, pickBaseSetup, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -200,6 +200,20 @@ export function run(): void {
     ok(pickBaseSetup(garage, "un setup pour l'oreca", [])?.setup === undefined && pickBaseSetup(garage, "un setup pour l'oreca", [])?.car === "Oreca 07", "voiture sans setup → défaut du jeu");
     eq(pickBaseSetup(garage, "un setup pour la ferrari", []), null, "voiture absente du garage");
     ok(isSetupQuestion("fais moi un setup pour la bmw") && isSetupQuestion("quels réglages à Spa ?") && !isSetupQuestion("mon temps à Spa ?"), "demande de setup reconnue");
+    // Voitures de la communauté : fréquentation et rythme, classes dictées.
+    eq(normalizeSpokenClasses("Quels sont les GT trois les plus utilisées ?"), "Quels sont les GT3 les plus utilisées ?", "« GT trois » dicté → GT3");
+    eq(normalizeSpokenClasses("en LMP deux"), "en LMP2", "« LMP deux » → LMP2");
+    ok(isCommunityCarQuestion("Quels sont les GT trois les plus utilisées par la communauté?"), "question voitures de la communauté");
+    ok(!isCommunityCarQuestion("mon temps à Spa face à la communauté"), "un temps face à la communauté n'est pas l'index des voitures");
+    const carIdx = communityCarIndexText({
+      car_class: "GT3", top_n: 3, layouts: [{ track: "Spa", track_course: "Spa" }, { track: "Monza", track_course: "Monza" }],
+      cars: [
+        { car_model: "Ferrari 296", avg_pct: 100.1, worst_pct: 100.4, tracks: 2, cells: [{ time: 1, pct: 100, drivers: 40 }, { time: 1, pct: 100.2, drivers: 30 }] },
+        { car_model: "BMW M4 LMGT3", avg_pct: 100.6, worst_pct: 101, tracks: 2, cells: [{ time: 1, pct: 100.6, drivers: 90 }, null] },
+      ],
+    });
+    ok(carIdx.indexOf("BMW M4 LMGT3: 90 driver entries") < carIdx.indexOf("Ferrari 296: 70 driver entries"), "la plus utilisée d'abord");
+    ok(carIdx.includes("Ferrari 296: 70 driver entries on 2 layouts · pace 100.10% (worst layout 100.40%) · pace rank 1/2"), "rythme et rang");
     // Classe inconnue dans la question : le dire, ne pas en substituer une autre.
     const cls = ["GT3", "GTE", "LMP2 ELMS", "Hyper"];
     ok(unknownClassNote("compare mon meilleur temps en gt2 sur spa", cls).includes("Unknown class in the question: GT2"), "GT2 inconnue → consigne");

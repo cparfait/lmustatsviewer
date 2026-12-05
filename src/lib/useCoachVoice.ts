@@ -19,7 +19,8 @@ import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "@/stores/app";
-import { isTauri } from "@/lib/api";
+import { isTauri, live } from "@/lib/api";
+import { coachDictationTarget } from "@/lib/coachDictation";
 import { announceAnswer, setDriverTalking } from "@/lib/voice";
 import { notifyMicFallback, resetMicFallback, startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
 import { pttBeep } from "@/lib/radioFx";
@@ -180,6 +181,15 @@ export function useCoachVoice() {
     const answerQuestion = async (question: string, strict?: string, confidence?: number | null) => {
       busy.current = true;
       try {
+        // Hors séance, un fil du coach affiché reçoit la dictée (question tapée pour toi).
+        const coach = coachDictationTarget();
+        if (coach && question.trim() && !engineerTestActive()) {
+          const data = await live.getData().catch(() => null);
+          if (!data?.connected || !data.session) {
+            coach(question.trim());
+            return;
+          }
+        }
         await askEngineer(question, {
           lang: langRef.current,
           t: tRef.current,

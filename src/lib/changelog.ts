@@ -136,6 +136,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Coach IA: le risposte che elencano più auto o circuiti arrivano come elenco puntato.",
           },
           {
+            en: "AI Coach: outside a session, your push-to-talk (key or wheel button) dictates your question to the coach on screen. On track, it still talks to the engineer.",
+            fr: "Coach IA : hors séance, ton push-to-talk (touche ou bouton du volant) dicte ta question au coach affiché. En piste, il parle toujours à l'ingénieur.",
+            es: "Coach IA: fuera de sesión, tu push-to-talk (tecla o botón del volante) dicta tu pregunta al coach en pantalla. En pista, sigue hablando con el ingeniero.",
+            de: "KI-Coach: Außerhalb einer Sitzung diktiert dein Push-to-Talk (Taste oder Lenkradknopf) deine Frage an den angezeigten Coach. Auf der Strecke spricht er weiter mit dem Ingenieur.",
+            it: "Coach IA: fuori sessione, il tuo push-to-talk (tasto o pulsante del volante) detta la domanda al coach a schermo. In pista parla sempre con l'ingegnere.",
+          },
+          {
+            en: "Coach page: questions about the community's cars (most used, fastest in a class) get the community car index.",
+            fr: "Page Coach : les questions sur les voitures de la communauté (les plus utilisées, les plus rapides d'une classe) reçoivent l'index des voitures de la communauté.",
+            es: "Página Coach: las preguntas sobre los coches de la comunidad (los más usados, los más rápidos de una clase) reciben el índice de coches de la comunidad.",
+            de: "Coach-Seite: Fragen zu den Autos der Community (meistgenutzt, schnellste einer Klasse) erhalten den Community-Autoindex.",
+            it: "Pagina Coach: le domande sulle auto della community (le più usate, le più veloci di una classe) ricevono l'indice delle auto della community.",
+          },
+          {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",
             fr: "Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.",
             es: "Coach IA con Ollama: avisa cuando el modelo local aún no está cargado, y un botón lo carga antes de tu primera pregunta.",

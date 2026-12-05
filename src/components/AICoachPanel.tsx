@@ -49,6 +49,7 @@ import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { splitAnswer, type LapLinks } from "@/lib/ai/lapLinks";
+import { registerCoachDictation } from "@/lib/coachDictation";
 import { TrackMentionChip } from "@/components/TrackMentionChip";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
@@ -660,8 +661,8 @@ export function CoachPanel({
   };
 
   /** Question libre (continue le fil ; injecte le contexte si c'est le 1er message). */
-  const ask = async () => {
-    const q = question.trim();
+  const ask = async (override?: string) => {
+    const q = (override ?? question).trim();
     if (!q || busy || sendingRef.current) return;
     sendingRef.current = true;
     setQuestion(""); // vidé tout de suite : la question est partie
@@ -698,6 +699,17 @@ export function CoachPanel({
   }, [i18n.language]);
 
   /** B1 : push-to-talk → dictée libre transcrite dans le champ question. */
+  // Dictée au volant (push-to-talk) : hors séance, ce fil reçoit la question tant qu'il est affiché.
+  const dictateRef = useRef<(q: string) => void>(() => {});
+  dictateRef.current = (q) => {
+    if (busy || sendingRef.current) setQuestion(q); // réponse en cours : la question attend dans le champ
+    else void ask(q);
+  };
+  useEffect(() => {
+    if (!inline && !open) return;
+    return registerCoachDictation((q) => dictateRef.current(q));
+  }, [inline, open]);
+
   const toggleMic = async () => {
     if (recording) {
       const pcm = stopCapture();

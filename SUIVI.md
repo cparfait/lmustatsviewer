@@ -1011,6 +1011,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 21) — Ollama : réponse vide, budget mangé par la réflexion
+
+- Retour du mainteneur (capture) : « qui est le meilleur sur ce combo ? » avec Ollama → aucune réponse, « Réponse incomplète (length) ». Le code affiché depuis la suite 20 a permis de trancher.
+- Cause, lue dans `%LOCALAPPDATA%\Ollama\server.log` : prompt de 7 904 jetons sur une fenêtre de 16 384 (pas de débordement), puis 2 524 jetons écrits = exactement le plafond (1 500 + marge 1 024), tous en « réflexion », zéro en réponse (gemma4:12b).
+- ✅ `providers/ollama.ts` : `think: false` étendu de ≤ 300 à ≤ `OLLAMA_NO_THINK_MAX` (1 500) — questions de conversation et analyse rapide ; l'analyse complète (8 000) garde la réflexion. Test dans `postrace.suite.ts`.
+- ✅ `tsc -b` OK, `npm test` OK. **Non réessayé avec le modèle.**
+- ⚠️ La coupure OpenRouter + DeepSeek de la suite 20 peut avoir la même cause (réflexion comptée dans le plafond) : pour OpenRouter, le raisonnement n'est coupé que sur les appels courts non diffusés (`quickNoReasoning`). À regarder si la coupure revient avec le code `length`.
+- 📋 **Prochaine étape** : le mainteneur repose la question avec Ollama ; relance une analyse complète OpenRouter + DeepSeek.
+
 ### 2026-12-05 (suite 20) — Coach IA : lisibilité, tableaux, réponses coupées
 
 - Retours du mainteneur (captures) : « bien mais pas encore top niveau lisibilité » ; analyse complète OpenRouter + DeepSeek avec un tableau markdown affiché brut (`| S1 | … |`) et de nouveau « Réponse incomplète ».

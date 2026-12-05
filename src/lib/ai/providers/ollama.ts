@@ -39,6 +39,9 @@ export function setOllamaPort(value: number): void {
  */
 export const OLLAMA_NUM_CTX = 16384;
 
+/** Budget de réponse jusqu'auquel la « réflexion » du modèle est coupée (cf. `buildBody`). */
+export const OLLAMA_NO_THINK_MAX = 1500;
+
 interface OllamaChatResponse {
   message?: { content?: string };
   done?: boolean;
@@ -74,7 +77,11 @@ export const ollamaProvider: AIProvider = {
     // en local (2026-12-03, 2026-12-05) : un modèle qui réfléchit épuisait tout le budget
     // (1 184 puis 1 724 jetons) et renvoyait une réponse vide ; gemma4 / qwen3.5
     // répondent alors direct (audit : 1 s au lieu d'un échec).
-    ...(maxTokens <= 300 || opts?.json ? { think: false } : {}),
+    // Étendu aux questions de conversation et à l'analyse rapide (≤ 1 500 jetons) le
+    // 2026-12-05 : journal d'Ollama du mainteneur, gemma4:12b, question « qui est le
+    // meilleur sur ce combo ? » — 2 524 jetons écrits (tout le budget) en réflexion,
+    // réponse vide. Seule l'analyse complète garde la réflexion.
+    ...(maxTokens <= OLLAMA_NO_THINK_MAX || opts?.json ? { think: false } : {}),
     ...(opts?.json ? { format: "json" } : {}),
     // JSON (audit) : température basse, des propositions stables d'un essai à l'autre.
     options: { num_predict: maxTokens + 1024, num_ctx: OLLAMA_NUM_CTX, ...(opts?.json ? { temperature: 0.3 } : {}) },

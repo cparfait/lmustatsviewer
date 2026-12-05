@@ -342,5 +342,11 @@ export function run(): void {
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");
+  // Question de conversation (1 500 jetons) : pas de réflexion, sinon elle mange le budget
+  // et la réponse revient vide ; l'analyse complète la garde.
+  const think = (max: number) =>
+    (ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", max, true) as { think?: boolean }).think;
+  eq(think(1500), false, "Ollama : réflexion coupée pour une question de conversation");
+  eq(think(8000), undefined, "Ollama : réflexion laissée à l'analyse complète");
   eq(OLLAMA_NUM_CTX, 16384, "Ollama : 16 384 jetons");
 }

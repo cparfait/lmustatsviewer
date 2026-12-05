@@ -370,6 +370,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pulsante «Prova l'IA»: la voce usa ora la pronuncia inserita per il tuo nome.",
           },
           {
+            en: "AI coach with a local model (Ollama): a question no longer comes back empty because the model spent its whole budget thinking.",
+            fr: "Coach IA avec un modèle local (Ollama) : une question ne revient plus vide parce que le modèle a dépensé tout son budget à réfléchir.",
+            es: "Coach IA con un modelo local (Ollama): una pregunta ya no vuelve vacía porque el modelo gastó todo su presupuesto en reflexionar.",
+            de: "KI-Coach mit lokalem Modell (Ollama): Eine Frage kommt nicht mehr leer zurück, weil das Modell sein ganzes Budget fürs Nachdenken verbraucht hat.",
+            it: "Coach IA con un modello locale (Ollama): una domanda non torna più vuota perché il modello ha speso tutto il budget a riflettere.",
+          },
+          {
             en: "AI coach: a long full analysis is less likely to be cut off, and an interrupted answer now shows why.",
             fr: "Coach IA : une analyse complète longue risque moins d'être coupée, et une réponse interrompue indique maintenant pourquoi.",
             es: "Coach IA: un análisis completo largo tiene menos riesgo de cortarse, y una respuesta interrumpida indica ahora el motivo.",

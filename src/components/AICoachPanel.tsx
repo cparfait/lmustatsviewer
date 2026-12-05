@@ -119,20 +119,52 @@ function splitObjectives(text: string): { body: string; objectives: CoachObjecti
 /** Écart chiffré en secondes (« +0.357s », « -0.082 s ») : temps perdu / gagné. */
 const DELTA_RE = /([+\-−]\d+(?:[.,]\d+)?\s?s)(?![\wÀ-ÿ])/g;
 
-/** Temps au tour ou de secteur écrit en clair (« 1:42.739 », « 47.806 ») hors lien. */
-const TIME_RE = /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:]))/g;
+/**
+ * Repères d'une phrase du coach, mis en forme pour que l'œil les retrouve — même dans une
+ * réponse d'une ligne, qui n'a ni rubrique ni carte colorée :
+ *  - temps au tour « 1:42.739 » et temps de secteur « 39.390 » ;
+ *  - secteur nommé « S1 », « secteur 1 », « sector 1 », « Sektor 1 », « settore 1 » ;
+ *  - date « 2026-07-21 ».
+ */
+const MARK_RE =
+  /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:])|(?<![\d.,:+\-−\wÀ-ÿ])\d{2,3}\.\d{3}(?![\d:%])|(?<![\wÀ-ÿ])(?:S|secteur |sector |sektor |settore )[1-3](?![\wÀ-ÿ])|(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-]))/gi;
 
-/** Met les temps en chiffres alignés et bien noirs : l'œil les retrouve dans la phrase. */
+/** « 2026-07-21 » dans la langue de l'app (« 21 juillet 2026 ») ; date invalide → telle quelle. */
+function localDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return iso;
+  return date.toLocaleDateString(i18nGlobal.language, { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Temps en chiffres alignés et contrastés, secteurs en pastille bleue, dates en clair. */
 function renderTimes(text: string, keyBase: string): ReactNode[] {
-  return text.split(TIME_RE).map((part, i) =>
-    i % 2 === 0 ? (
-      <Fragment key={`${keyBase}-t${i}`}>{part}</Fragment>
-    ) : (
-      <span key={`${keyBase}-t${i}`} className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+  return text.split(MARK_RE).map((part, i) => {
+    const key = `${keyBase}-t${i}`;
+    if (i % 2 === 0) return <Fragment key={key}>{part}</Fragment>;
+    if (/^\d{4}-/.test(part)) {
+      return (
+        <span key={key} className="whitespace-nowrap font-semibold text-foreground">
+          {localDate(part)}
+        </span>
+      );
+    }
+    if (/^\D/.test(part)) {
+      return (
+        <span
+          key={key}
+          className={cn("mx-0.5 inline-block rounded px-1.5 text-[0.85em] font-bold leading-[1.5]", TONES.sector.badge)}
+        >
+          S{part.slice(-1)}
+        </span>
+      );
+    }
+    return (
+      <span key={key} className="whitespace-nowrap font-semibold tabular-nums text-foreground">
         {part}
       </span>
-    ),
-  );
+    );
+  });
 }
 
 /** Colore les écarts signés : perdu en rouge, gagné en vert, nul en neutre. */
@@ -541,9 +573,10 @@ function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLi
         <section
           className={cn(
             "space-y-3 rounded-lg border p-3 sm:p-4",
-            TONES.neutral.card,
-            // Réponse directe à la question : un peu plus grande et plus contrastée que le détail.
-            "text-[15px] text-foreground",
+            // Réponse directe à la question : teintée à la couleur de l'app avec un filet à
+            // gauche, un peu plus grande et plus contrastée que le détail — une réponse
+            // d'une ligne a ainsi sa couleur, comme les rubriques.
+            "border-primary/30 border-l-4 border-l-primary bg-primary/5 text-[15px] text-foreground",
           )}
         >
           {intro.map((s, i) => (

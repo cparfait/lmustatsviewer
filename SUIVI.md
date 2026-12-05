@@ -1011,6 +1011,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 22) — Coach IA : une réponse d'une ligne a aussi sa couleur
+
+- Retour du mainteneur (capture) : « quel est mon record ici et de quand il date ? » → une phrase dans une carte grise, lue comme « plus de mise en page ». Les cartes colorées ne viennent que des rubriques ; une réponse courte n'en a pas.
+- ✅ `AICoachPanel.tsx` : la carte de réponse directe est teintée à la couleur de l'app avec un filet à gauche (au lieu de grise). Repères mis en forme dans toute phrase (`MARK_RE`) : temps au tour et temps de secteur en gras à chiffres alignés, secteur nommé (« S1 », « secteur 1 », « sector 1 », « Sektor 1 », « settore 1 ») en pastille bleue « S1 », date « 2026-07-21 » écrite dans la langue de l'app (« 21 juillet 2026 »).
+- ✅ Expression contrôlée sur deux phrases réelles : pas de faux positif sur « 108.5 % », « 1.505 s », « 0.85 km », « 1.4200 ». `tsc -b` OK, eslint 0 erreur, `npm test` 9353 OK, `cargo test --lib` 276 OK (relancé ce jour). **Non vu à l'écran.**
+- ℹ️ L'autre session a repris du travail non commité (widgets d'overlay « discussion du jeu » et « tours du relais ») : non touché, non commité par moi.
+- 📋 **Prochaine étape** : contrôle visuel par le mainteneur sur une réponse courte et une analyse complète.
+
 ### 2026-12-05 (suite 21) — Ollama : réponse vide, budget mangé par la réflexion
 
 - Retour du mainteneur (capture) : « qui est le meilleur sur ce combo ? » avec Ollama → aucune réponse, « Réponse incomplète (length) ». Le code affiché depuis la suite 20 a permis de trancher.

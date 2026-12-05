@@ -439,6 +439,8 @@ pub struct TrackCarSummaryRow {
     pub first_ts: i64,
     pub last_ts: i64,
     pub best_lap: Option<f64>,
+    /// Séance du meilleur tour (lien cliquable dans la réponse du coach).
+    pub best_session_id: Option<i64>,
     pub avg_class_pos: Option<f64>,
     pub best_class_pos: Option<i64>,
     pub podiums: i64,
@@ -464,7 +466,11 @@ pub async fn get_track_car_summary(
                 AVG(CASE WHEN {race} THEN r.class_position END),
                 MIN(CASE WHEN {race} THEN r.class_position END),
                 SUM(CASE WHEN {race} AND r.class_position <= 3 THEN 1 ELSE 0 END),
-                SUM(CASE WHEN {race} AND r.class_position = 1 THEN 1 ELSE 0 END)
+                SUM(CASE WHEN {race} AND r.class_position = 1 THEN 1 ELSE 0 END),
+                (SELECT s2.id FROM results r2 JOIN sessions s2 ON s2.id = r2.session_id
+                  WHERE r2.is_player = 1 AND s2.track = ?1 AND s2.id <> ?2
+                    AND r2.unique_car_name = r.unique_car_name AND r2.best_lap > 0
+                  ORDER BY r2.best_lap ASC, s2.timestamp ASC LIMIT 1)
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1 AND s.track = ?1 AND s.id <> ?2
          GROUP BY r.unique_car_name
@@ -483,6 +489,7 @@ pub async fn get_track_car_summary(
                 first_ts: r.get(4)?,
                 last_ts: r.get(5)?,
                 best_lap: r.get(6)?,
+                best_session_id: r.get(11)?,
                 avg_class_pos: r.get(7)?,
                 best_class_pos: r.get(8)?,
                 podiums: r.get(9)?,

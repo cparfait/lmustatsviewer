@@ -223,7 +223,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
  * limite de nombre de séances — des milliers restent une ligne par voiture.
  * "" si le circuit n'a pas d'autre séance.
  */
-export function trackCarSummaryText(rows: TrackCarSummaryRow[], currentCar: string): string {
+export function trackCarSummaryText(rows: TrackCarSummaryRow[], currentCar: string, links?: LapLinks): string {
   const total = rows.reduce((s, r) => s + r.sessions, 0);
   if (total === 0) return "";
   const lines = [
@@ -232,7 +232,10 @@ export function trackCarSummaryText(rows: TrackCarSummaryRow[], currentCar: stri
   ];
   for (const r of rows) {
     let txt = `${r.car} (${r.car_class}): ${plural(r.sessions, "session")}, ${plural(r.races, "race")}, ${day(r.first_ts)} → ${day(r.last_ts)}`;
-    if (r.best_lap && r.best_lap > 0) txt += ` · best ${formatTime(r.best_lap)}`;
+    if (r.best_lap && r.best_lap > 0) {
+      txt += ` · best ${formatTime(r.best_lap)}`;
+      if (links && r.best_session_id != null) addLapLink(links, r.best_lap, r.best_session_id, `${r.car} · best lap`);
+    }
     if (r.races > 0 && r.avg_class_pos != null && r.best_class_pos != null) {
       txt += ` · races: avg P${r.avg_class_pos.toFixed(1)} in class, best P${r.best_class_pos}, ${plural(r.podiums, "podium")}, ${plural(r.wins, "win")}`;
     }
@@ -282,7 +285,7 @@ export async function buildTrackHistoryText(args: Parameters<typeof buildComboHi
     buildComboHistoryText(args),
     records
       .getTrackCarSummary(args.track, args.currentSessionId)
-      .then((rows) => trackCarSummaryText(rows, args.car))
+      .then((rows) => trackCarSummaryText(rows, args.car, args.links))
       .catch(() =>
         records
           .getOverview()

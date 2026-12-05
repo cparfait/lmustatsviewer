@@ -16,6 +16,7 @@ import { cardsContextText, matchCards } from "../knowledge/engineering-cards";
 import { normalize } from "../../engineer/router";
 import { fresh, garageBoundsText } from "../../lmuRest";
 import { buildLiveContext } from "./live-context";
+import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext, fixedSetupContext } from "./lab-context";
 import { classOrder, formatTime } from "../../utils";
 import type { LiveData, RecordOverviewRow } from "../../api";
@@ -144,8 +145,28 @@ ${cards}`;
     if (txt) base = `${base}\n\n${txt}`;
   }
   if (!question || !isHistoricalQuestion(question)) return base;
-  const digest = await buildRecordsDigest(data.session?.track);
-  return digest ? `${base}\n\n${digest}` : base;
+  const track = data.session?.track;
+  const digest = await buildRecordsDigest(track); // remplit aussi `_rowsCache`
+  const summary = await liveTrackSummary(track);
+  return [base, digest, summary].filter(Boolean).join("\n\n");
+}
+
+/**
+ * Bilan par voiture de toutes les séances du circuit en cours (comme en post-course),
+ * pour « je fais mieux ici qu'avant ? » à la radio. Le nom live peut être celui du
+ * tracé : on retrouve le circuit dans les records. "" si inconnu.
+ */
+async function liveTrackSummary(track?: string): Promise<string> {
+  const cur = (track ?? "").trim().toLowerCase();
+  if (!cur) return "";
+  const venue = (_rowsCache ?? []).find(
+    (r) => r.track.trim().toLowerCase() === cur || r.track_course?.trim().toLowerCase() === cur,
+  )?.track;
+  if (!venue) return "";
+  return records
+    .getTrackCarSummary(venue)
+    .then((rows) => trackCarSummaryText(rows, ""))
+    .catch(() => "");
 }
 
 /** Question qui porte sur le réglage de la voiture (5 langues). */

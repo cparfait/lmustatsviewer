@@ -540,6 +540,8 @@ export interface TrackCarSummaryRow {
   first_ts: number;
   last_ts: number;
   best_lap: number | null;
+  /** Séance du meilleur tour. */
+  best_session_id: number | null;
   avg_class_pos: number | null;
   best_class_pos: number | null;
   podiums: number;

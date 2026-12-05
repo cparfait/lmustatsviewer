@@ -150,14 +150,17 @@ export function run(): void {
     // Gros joueur : bilan SQL par voiture (`get_track_car_summary`), quel que soit le nombre de séances.
     const car = (c: string, cls: string, n: number, races: number, best: number | null, avg: number | null, top: number | null, pod = 0, wins = 0): TrackCarSummaryRow =>
       ({ car: c, car_class: cls, sessions: n, races, first_ts: 1761218364, last_ts: 1761494452, best_lap: best,
-        avg_class_pos: avg, best_class_pos: top, podiums: pod, wins });
+        best_session_id: best ? 800 + n : null, avg_class_pos: avg, best_class_pos: top, podiums: pod, wins });
     const summary = [
       car("BMW M4 LMGT3", "GT3", 2400, 900, 113.7604, 8.3333, 1, 120, 31),
       car("Ferrari 296 LMGT3", "GT3", 2, 2, 115.0225, 1, 1, 2, 2),
       car("Oreca 07", "LMP2 WEC", 1, 1, 149.1322, 20, 20),
       car("Porsche 911 GT3 R LMGT3", "GT3", 1, 0, null, null, null),
     ];
-    const sum = trackCarSummaryText(summary, "Oreca 07");
+    const sumLinks: LapLinks = new Map();
+    const sum = trackCarSummaryText(summary, "Oreca 07", sumLinks);
+    eq(sumLinks.get("1:53.760")?.sessionId, 3200, "meilleur tour d'une voiture → sa séance (cliquable)");
+    eq(sumLinks.size, 3, "pas de lien sans meilleur tour");
     ok(sum.includes("2404 other sessions, by car"), "des milliers de séances comptées");
     ok(sum.includes("BMW M4 LMGT3 (GT3): 2400 sessions, 900 races") && sum.includes("avg P8.3 in class, best P1, 120 podiums, 31 wins"), "bilan BMW complet");
     ok(sum.includes("Ferrari 296 LMGT3 (GT3): 2 sessions, 2 races") && sum.includes("2 podiums, 2 wins"), "pluriels");

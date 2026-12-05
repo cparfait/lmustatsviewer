@@ -847,6 +847,12 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach : meilleur tour du bilan cliquable, bilan aussi en live
+
+- ✅ `get_track_car_summary` renvoie `best_session_id`, la séance du meilleur tour par voiture, obtenue par une sous-requête (BMW 1:53.760 → séance 821 sur la base de test). `trackCarSummaryText(rows, car, links)` en fait un lien.
+- ✅ Coach live (texte et ingénieur vocal) : sur une question d'historique, `buildLiveCoachContext` ajoute le bilan du circuit en cours (`liveTrackSummary`), avec le nom du tracé live ramené au circuit via les records.
+- 📋 Prochaine étape : essayer une question d'historique en post-course, en télémétrie et à la radio.
+
 ### 2026-12-05 — Coach : bilan du circuit calculé en SQL, sans limite
 
 - ✅ Le plafond de 1 000 séances lues par pages ne tenait pas pour des joueurs qui en ont des milliers. Nouvelle commande Rust `get_track_car_summary(track, exclude_session_id)` dans `records.rs` : un seul `GROUP BY unique_car_name` donne séances, courses classées, période, meilleur tour, place moyenne et meilleure place en classe, podiums et victoires. Il n'y a plus aucune limite, et le transfert reste d'une ligne par voiture (28 ms sur la base de test à Monza).

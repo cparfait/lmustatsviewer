@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Gauge, FileWarning, Flag, Tag, Car, Timer, X } from "lucide-react";
+import { Gauge, FileWarning, Flag, Tag, Car, Timer, X, Eye } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FilterField } from "@/components/FilterField";
@@ -356,6 +356,7 @@ export function Telemetry() {
             <Table className="[&_th]:px-2 [&_td]:px-2">
               <TableHeader>
                 <TableRow>
+                  <TableHead className="h-auto py-1 w-8" />
                   <SortHeader col="track" label={t("sessions.fCircuit")} sortBy={sortBy} sortDir={sortDir} onSort={onSort} />
                   <SortHeader col="layout" label={t("sessions.fLayout")} sortBy={sortBy} sortDir={sortDir} onSort={onSort} />
                   <SortHeader col="car" label={t("sessions.fCar")} sortBy={sortBy} sortDir={sortDir} onSort={onSort} />
@@ -372,8 +373,14 @@ export function Telemetry() {
                   <TableRow
                     key={f.path}
                     onClick={() => open(f)}
-                    className="cursor-pointer text-xs"
+                    className="cursor-pointer group text-xs"
                   >
+                    {/* Ouvrir l'enregistrement (même pastille que la liste des sessions) */}
+                    <TableCell className="py-1.5">
+                      <div className="flex h-5 w-5 items-center justify-center rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                        <Eye className="h-3 w-3" />
+                      </div>
+                    </TableCell>
                     <TableCell className="py-1.5 font-medium">
                       <span className="flex items-center gap-1.5">
                         <TrackFlag track={f.track} className="h-3.5 w-auto" />

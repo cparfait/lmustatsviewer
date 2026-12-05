@@ -847,6 +847,14 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Télémétrie : bouton œil devant chaque enregistrement
+
+**Demande** (Cris, pendant l'essai du coach) : ajouter l'œil devant les lignes de la liste Télémétrie.
+
+- ✅ `src/routes/Telemetry.tsx` : première colonne avec la même pastille œil que la liste des sessions (`bg-primary/10`, pleine au survol de la ligne via `group`) ; le clic sur la ligne ouvre toujours l'enregistrement. Changelog 1.0.11 (improved).
+- ✅ `tsc` propre, ESLint sans erreur ; rechargé à chaud dans l'app lancée depuis le worktree (`tauri dev` port 5174). Rendu non contrôlé par capture.
+- 📋 **Prochaine étape** : confirmation visuelle par le mainteneur.
+
 ### 2026-12-05 — Coach IA : une seule numérotation des virages (analyse et radio), setup lié au coach télémétrie
 
 **Demande** (revue des prompts, session parente) : trois numérotations de virages coexistaient dans le contexte IA (ordre de détection, numéros ApexPoints décalés, numéros officiels) ; le coach télémétrie écrivait « setup not linked » en dur.

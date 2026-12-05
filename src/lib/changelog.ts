@@ -189,6 +189,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Leere Sessions entfernen: Entfernte Dateien werden 30 Tage aufbewahrt statt sofort gelöscht. Eine Bereinigung, die mehr als die Hälfte des Verlaufs entfernen würde, wird abgelehnt.",
             it: "Pulizia delle sessioni vuote: i file rimossi vengono conservati per 30 giorni invece di essere eliminati subito. Una pulizia che rimuoverebbe più della metà dello storico viene rifiutata.",
           },
+          {
+            en: "Telemetry: each recording in the list has the eye button in front, as in the session list.",
+            fr: "Télémétrie : chaque enregistrement de la liste a le bouton œil devant, comme dans la liste des sessions.",
+            es: "Telemetría: cada grabación de la lista tiene delante el botón del ojo, como en la lista de sesiones.",
+            de: "Telemetrie: Jede Aufzeichnung in der Liste hat vorne den Augen-Knopf, wie in der Sessionliste.",
+            it: "Telemetria: ogni registrazione dell'elenco ha davanti il pulsante a occhio, come nell'elenco delle sessioni.",
+          },
         ],
       },
       {

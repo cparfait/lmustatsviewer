@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import { Switch } from "@/components/ui/switch";
@@ -1131,6 +1132,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={handlePickFolder}
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
@@ -1159,6 +1161,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={() =>
                           pickDir(setDraftResults, t("config.selectResultsFolder"))
                         }
@@ -1189,6 +1192,7 @@ export function ConfigV2() {
                         variant="outline"
                         size="icon"
                         className="shrink-0 h-8 w-8"
+                        aria-label={t("config.pickFolderTip")}
                         onClick={() =>
                           pickDir(setDraftTelemetry, t("config.selectTelemetryFolder"))
                         }
@@ -3158,12 +3162,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
       </Card>
 
       {showConfirm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowConfirm(false);
-          }}
-        >
+        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)}>
           <Card className="w-full max-w-md mx-4 shadow-2xl">
             <CardHeader className="pb-2 px-4 pt-4 bg-primary/[0.08] border-b border-primary/20">
               <CardTitle className="text-sm flex items-center gap-2">
@@ -3192,7 +3191,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
               </div>
             </CardContent>
           </Card>
-        </div>
+        </Modal>
       )}
 
       {cloudGuideOpen && <CloudVoiceGuide onClose={() => setCloudGuideOpen(false)} />}

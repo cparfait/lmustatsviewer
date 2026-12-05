@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Accessibility: the \"What's new\" window and the re-index confirmation now keep the Tab key inside them and give focus back when closed.",
+            fr: "Accessibilité : la fenêtre des nouveautés et la confirmation de réindexation gardent la touche Tab à l'intérieur et rendent le focus à la fermeture.",
+            es: "Accesibilidad: la ventana de novedades y la confirmación de reindexación mantienen la tecla Tab en su interior y devuelven el foco al cerrarse.",
+            de: "Barrierefreiheit: Das Fenster „Neuigkeiten“ und die Bestätigung der Neuindizierung halten die Tab-Taste jetzt im Fenster und geben den Fokus beim Schließen zurück.",
+            it: "Accessibilità: la finestra delle novità e la conferma di reindicizzazione mantengono il tasto Tab al loro interno e restituiscono il focus alla chiusura.",
+          },
+          {
             en: "Accessibility: in the settings, each switch now carries the name of its row for screen readers, and clicking a field's label puts the cursor in it.",
             fr: "Accessibilité : dans les réglages, chaque interrupteur porte le nom de sa ligne pour les lecteurs d'écran, et un clic sur le libellé d'un champ y place le curseur.",
             es: "Accesibilidad: en los ajustes, cada interruptor lleva el nombre de su fila para los lectores de pantalla, y al hacer clic en la etiqueta de un campo el cursor se coloca en él.",

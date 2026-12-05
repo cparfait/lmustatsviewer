@@ -17,11 +17,11 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, Download, Loader2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
@@ -78,15 +78,6 @@ function WhatsNewModal() {
     useWhatsNewStore.getState().close();
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preview]);
-
   const shownVersion = entries[0]?.version ?? APP_VERSION;
 
   // Téléchargements périmés par la version installée (aussi dans l'aperçu : ils restent à faire).
@@ -99,18 +90,9 @@ function WhatsNewModal() {
     };
   }, []);
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={close}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="whats-new-title"
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+  return (
+    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} className="bg-black/70 p-4">
+      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl">
         {/* En-tête */}
         <div className="flex items-start gap-3 border-b border-border/60 p-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
@@ -167,8 +149,7 @@ function WhatsNewModal() {
           </Button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 

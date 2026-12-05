@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 9) — Audit 7.1 et 7.3 : nouveautés, confirmation de réindexation, boutons dossier
+
+- ✅ `WhatsNewModal.tsx` et la confirmation de réindexation de `ConfigV2.tsx` rendues dans `<Modal>` (`createPortal`, `role="dialog"` maison et écouteur Échap retirés). Fichiers portant des modifications non commitées de l'autre session : seules mes lignes sont dans le commit.
+- ✅ 7.3 : `aria-label` sur les trois boutons « choisir un dossier » de `ConfigV2.tsx` (icône seule, le nom ne venait que de l'infobulle).
+- ✅ Nouveautés vérifiées dans un navigateur (banc temporaire supprimé) : un seul dialogue, nom accessible = titre, champ du prénom utilisable, Échap ferme et rend le focus au bouton d'ouverture, aucune erreur console. Confirmation de réindexation **non vue** (même coquille que les 17 autres).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK.
+- 7.1 : restent `AICoachPanel` (grosses modifications en cours de l'autre session) et `IntroVideo` (laissée exprès). Voile d'attente de `RemoteCompare` (`Classement.tsx`) : simple indicateur, pas une modale.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; `AICoachPanel` (7.1) et `Setups.tsx` (5.7) quand l'autre session a fini ; 1.1 reste au mainteneur.
+
 ### 2026-12-05 (suite 8) — Audit 7.2 : libellés reliés aux champs
 
 - Relevé par script : sur les 53 `<label>` sans `htmlFor`, 35 enveloppent leur champ (association implicite, valide). **18 étaient réellement sans cible.**

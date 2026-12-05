@@ -21,9 +21,15 @@ import {
   Target,
   Youtube,
   ExternalLink,
+  TrendingUp,
+  AlertTriangle,
+  Timer,
+  Fuel,
+  ListChecks,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
+import { ClassBadge } from "@/components/ClassBadge";
 import { Card } from "@/components/ui/card";
 import { TableTitle } from "@/components/TableTitle";
 import { Input } from "@/components/ui/input";
@@ -114,79 +120,391 @@ function splitObjectives(text: string): { body: string; objectives: CoachObjecti
   }
 }
 
-/** Temps au tour cités → liens vers leur session (cf. `lapLinks.ts`). */
-function renderTimes(text: string, links: LapLinks | undefined): ReactNode[] {
-  return splitAnswer(text, links).map((part, i) =>
-    typeof part === "string" ? (
-      <Fragment key={i}>{part}</Fragment>
-    ) : "mention" in part ? (
-      <TrackMentionChip key={i} mention={part.mention} word={part.word} />
-    ) : (
-      <Link
-        key={i}
-        to={part.link.href ?? `/sessions/${part.link.sessionId}`}
-        title={part.link.hint}
-        className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
-      >
-        {part.time}
-      </Link>
-    ),
+/**
+ * Repères mis en valeur dans les réponses, pour la lecture en diagonale :
+ * écart signé en secondes (« +0.357s » perdu en rouge, « -0.08 s » gagné en vert),
+ * secteur (« S2 »), virage (« C3 [La Source (T1)] », « T4 ») et vitesse (« 212 km/h »).
+ */
+const TOKEN_RE =
+  /([+\-−]\d+(?:[.,]\d+)?\s?s(?![\wÀ-ÿ]))|(\bS[1-3]\b)|(\b[CT]\d{1,2}(?:\s\[[^\]\n]{1,48}\])?(?![\wÀ-ÿ]))|(\b\d{2,3}(?:[.,]\d)?\s?km\/h)|(?<![\wÀ-ÿ-])(Hypercar|Hyper|LMP2 WEC|LMP2 ELMS|LMP2|LMP3|GT3|GTE)(?![\wÀ-ÿ-]|\s(?:R|Evo)\b)/g;
+
+const CHIP = "whitespace-nowrap rounded px-1 py-px text-[0.92em] font-semibold tabular-nums";
+
+/** Colore écarts, secteurs, virages et vitesses d'un fragment de texte. */
+function renderDeltas(text: string, keyBase: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let n = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const at = m.index ?? 0;
+    const before = text.slice(0, at);
+    // Signe collé à un mot ou à un chiffre (« S1-0.5s », plage « 2-3s ») : pas un écart.
+    if (m[1] && /[\wÀ-ÿ.,]$/.test(before)) continue;
+    if (at > last) out.push(<Fragment key={`${keyBase}-${n++}`}>{text.slice(last, at)}</Fragment>);
+    const tok = m[0];
+    if (m[5]) {
+      // Classe de voiture : même pastille colorée que dans le reste de l'app.
+      out.push(<ClassBadge key={`${keyBase}-${n++}`} carClass={tok} />);
+      last = at + tok.length;
+      continue;
+    }
+    let cls: string;
+    if (m[1]) {
+      cls = cn(
+        "whitespace-nowrap font-semibold tabular-nums",
+        !/[1-9]/.test(tok)
+          ? "text-muted-foreground"
+          : tok.startsWith("+")
+            ? "text-red-600 dark:text-red-400"
+            : "text-emerald-600 dark:text-emerald-400",
+      );
+    } else if (m[2]) {
+      cls = cn(CHIP, "bg-sky-500/15 text-sky-700 dark:text-sky-300");
+    } else if (m[3]) {
+      cls = cn(CHIP, "bg-amber-500/15 text-amber-800 dark:text-amber-300");
+    } else {
+      cls = "whitespace-nowrap font-semibold tabular-nums text-foreground";
+    }
+    out.push(
+      <span key={`${keyBase}-${n++}`} className={cls}>
+        {tok}
+      </span>,
+    );
+    last = at + tok.length;
+  }
+  if (last < text.length) out.push(<Fragment key={`${keyBase}-${n++}`}>{text.slice(last)}</Fragment>);
+  return out;
+}
+
+/** Temps cliquables + écarts colorés sur un fragment de texte. */
+function renderRich(text: string, links: LapLinks | undefined, keyBase: string): ReactNode[] {
+  return splitAnswer(text, links).flatMap<ReactNode>((part, i) =>
+    typeof part === "string"
+      ? renderDeltas(part, `${keyBase}-${i}`)
+      : "mention" in part
+        ? [<TrackMentionChip key={`${keyBase}-${i}`} mention={part.mention} word={part.word} />]
+        : [
+          <Link
+            key={`${keyBase}-${i}`}
+            to={part.link.href ?? `/sessions/${part.link.sessionId}`}
+            title={part.link.hint}
+            className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          >
+            {part.time}
+          </Link>,
+        ],
   );
 }
 
-/** Rendu inline minimal : **gras** + temps cliquables. */
+/** Rendu inline minimal : **gras** + temps cliquables + écarts colorés. */
 function renderInline(text: string, links?: LapLinks): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((p, i) => {
     const m = /^\*\*([^*]+)\*\*$/.exec(p);
-    return m ? <strong key={i}>{renderTimes(m[1], links)}</strong> : <span key={i}>{renderTimes(p, links)}</span>;
+    return m ? (
+      <strong key={i} className="font-semibold text-foreground">
+        {renderRich(m[1], links, `b${i}`)}
+      </strong>
+    ) : (
+      <Fragment key={i}>{renderRich(p, links, `t${i}`)}</Fragment>
+    );
   });
 }
 
-/** Rendu markdown léger (titres, listes, gras, paragraphes) sans dépendance. */
-function CoachMarkdown({ text, links }: { text: string; links?: LapLinks }) {
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  const flushList = () => {
-    if (list.length) {
-      const items = list;
-      blocks.push(
-        <ul key={`ul-${blocks.length}`} className="list-disc pl-5 space-y-1 my-2">
-          {items.map((it, i) => (
-            <li key={i}>{renderInline(it, links)}</li>
-          ))}
-        </ul>,
-      );
-      list = [];
-    }
-  };
+/** Teinte d'une rubrique de l'analyse (déduite de son titre, 5 langues). */
+type Tone = "good" | "warn" | "sector" | "strategy" | "action" | "neutral";
+
+const TONES: Record<Tone, { card: string; accent: string; badge: string; dot: string; icon: typeof Brain | null }> = {
+  good: {
+    card: "border-emerald-500/30 bg-emerald-500/5",
+    accent: "text-emerald-700 dark:text-emerald-400",
+    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    dot: "bg-emerald-500",
+    icon: TrendingUp,
+  },
+  warn: {
+    card: "border-amber-500/35 bg-amber-500/5",
+    accent: "text-amber-700 dark:text-amber-400",
+    badge: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+    dot: "bg-amber-500",
+    icon: AlertTriangle,
+  },
+  sector: {
+    card: "border-sky-500/30 bg-sky-500/5",
+    accent: "text-sky-700 dark:text-sky-400",
+    badge: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+    dot: "bg-sky-500",
+    icon: Timer,
+  },
+  strategy: {
+    card: "border-violet-500/30 bg-violet-500/5",
+    accent: "text-violet-700 dark:text-violet-400",
+    badge: "bg-violet-500/15 text-violet-700 dark:text-violet-400",
+    dot: "bg-violet-500",
+    icon: Fuel,
+  },
+  action: {
+    card: "border-primary/35 bg-primary/5",
+    accent: "text-primary",
+    badge: "bg-primary/15 text-primary",
+    dot: "bg-primary",
+    icon: ListChecks,
+  },
+  neutral: {
+    card: "border-border bg-muted/30",
+    accent: "text-foreground",
+    badge: "bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground/60",
+    icon: null,
+  },
+};
+
+/** Mots-clés de titre → teinte (FR/EN/ES/DE/IT). L'ordre compte : « points
+ *  d'amélioration » doit gagner sur « points forts ». */
+const TONE_RULES: [RegExp, Tone][] = [
+  [/am[ée]lior|improv|mejor|verbesser|miglior|faibl|weak|d[ée]bil|schw[aä]ch|debol|erreur|error|fehler|errore/i, "warn"],
+  [/recomm|recomend|empfehl|raccomand|conseil|consej|consigl|priori|next step|prochaine/i, "action"],
+  [/strat/i, "strategy"],
+  [/secte|sector|sektor|settor/i, "sector"],
+  [/force|fort|strength|strong|fuerte|st[aä]rk|forza|positi/i, "good"],
+];
+
+function toneOf(title: string): Tone {
+  return TONE_RULES.find(([re]) => re.test(title))?.[1] ?? "neutral";
+}
+
+type MdBlock = { kind: "p"; text: string } | { kind: "ul"; items: string[] };
+interface MdSection {
+  /** Titre de rubrique ; absent pour le texte qui précède la première rubrique. */
+  title?: string;
+  blocks: MdBlock[];
+}
+
+/** Titre explicite : `## Titre`, ligne entièrement en gras, ou `1. **Titre**`. */
+function headingOf(line: string): string | null {
+  const h = /^#{1,6}\s+(.*)$/.exec(line);
+  if (h) return h[1].replace(/\*\*/g, "").trim();
+  const b = /^\s*((?:\d+[.)]\s*)?)\*\*([^*]+)\*\*\s*:?\s*$/.exec(line);
+  return b ? `${b[1]}${b[2]}`.trim() : null;
+}
+
+interface MdLine {
+  kind: "h" | "li" | "p";
+  text: string;
+  indent: number;
+  /** Numéro d'un élément de liste numérotée (« 1. »). */
+  num?: string;
+}
+
+function tokenize(text: string): MdLine[] {
+  const out: MdLine[] = [];
   for (const raw of text.split("\n")) {
     const line = raw.trimEnd();
-    if (!line.trim()) {
-      flushList();
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    const title = headingOf(line);
+    if (title !== null) {
+      out.push({ kind: "h", text: title, indent });
       continue;
     }
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
-    const li = /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
-    if (h) {
-      flushList();
-      blocks.push(
-        <p key={`h-${blocks.length}`} className="font-semibold text-foreground mt-3 first:mt-0">
-          {renderInline(h[2], links)}
-        </p>,
-      );
-    } else if (li) {
-      list.push(li[1]);
-    } else {
-      flushList();
-      blocks.push(
-        <p key={`p-${blocks.length}`} className="mt-2 first:mt-0">
-          {renderInline(line, links)}
-        </p>,
-      );
-    }
+    const li = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
+    out.push(li ? { kind: "li", text: li[2], indent, num: li[1] } : { kind: "p", text: line.trim(), indent });
   }
-  flushList();
-  return <div className="text-sm leading-relaxed">{blocks}</div>;
+  return out;
+}
+
+/**
+ * Titre implicite : les modèles écrivent souvent leurs rubriques sans gras ni
+ * `#` (« 1. Forces » suivi de puces). Une ligne courte qui introduit une liste
+ * est donc promue en titre : élément suivi de puces plus indentées, élément
+ * numéroté suivi de puces simples, ou ligne seule suivie d'une liste.
+ */
+function impliedHeading(cur: MdLine, next: MdLine | undefined): string | null {
+  if (!next || next.kind !== "li" || cur.kind === "h") return null;
+  const bare = cur.text.replace(/\*\*/g, "").replace(/\s*:\s*$/, "").trim();
+  if (bare.length > 70 || /[.!?]$/.test(bare)) return null;
+  const numbered = cur.num ? `${cur.num}. ${bare}` : bare;
+  if (cur.kind === "p") return numbered;
+  if (next.indent > cur.indent) return numbered;
+  return cur.num && !next.num ? numbered : null;
+}
+
+/** « Libellé : texte » sans gras → libellé mis en gras (comme le font la plupart des modèles). */
+function boldLabel(item: string): string {
+  if (item.includes("**")) return item;
+  const m = /^([^:.!?—–]{2,40}?)\s?(?::|—|–)\s+(\S.*)$/.exec(item);
+  return m ? `**${m[1]} :** ${m[2]}` : item;
+}
+
+/** Découpe la réponse en rubriques (titres) contenant paragraphes et listes. */
+function parseSections(text: string): MdSection[] {
+  const lines = tokenize(text);
+  const sections: MdSection[] = [{ blocks: [] }];
+  let list: string[] | null = null;
+  const cur = () => sections[sections.length - 1];
+  lines.forEach((ln, i) => {
+    const title = ln.kind === "h" ? ln.text : impliedHeading(ln, lines[i + 1]);
+    if (title !== null) {
+      list = null;
+      sections.push({ title, blocks: [] });
+    } else if (ln.kind === "li") {
+      if (!list) {
+        list = [];
+        cur().blocks.push({ kind: "ul", items: list });
+      }
+      list.push(boldLabel(ln.text));
+    } else {
+      list = null;
+      cur().blocks.push({ kind: "p", text: ln.text });
+    }
+  });
+  return sections.filter((s) => s.title !== undefined || s.blocks.length > 0);
+}
+
+/** Paragraphes et listes d'une rubrique ; puces à la couleur de la rubrique. */
+function SectionBody({ blocks, tone, links }: { blocks: MdBlock[]; tone: Tone; links?: LapLinks }) {
+  return (
+    <div className="space-y-2">
+      {blocks.map((b, i) =>
+        b.kind === "p" ? (
+          <p key={i}>{renderInline(b.text, links)}</p>
+        ) : (
+          <ul key={i} className="space-y-2">
+            {b.items.map((it, j) => {
+              // Libellé reconnu (« Point faible : … ») : la puce prend sa couleur.
+              const label = /^\*\*([^*]+)\*\*/.exec(it)?.[1];
+              const own = label ? toneOf(label) : "neutral";
+              return (
+                <li key={j} className="flex gap-2.5">
+                  <span
+                    className={cn("mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full", TONES[own !== "neutral" ? own : tone].dot)}
+                  />
+                  <span className="min-w-0">{renderInline(it, links)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Carte d'une rubrique : pastille numérotée, titre et icône à la couleur du sujet. */
+function SectionCard({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: (tone: Tone) => ReactNode;
+}) {
+  const num = /^(\d+)[.)]\s*(.*)$/.exec(title);
+  const label = num ? num[2] : title;
+  const tone = toneOf(label);
+  const T = TONES[tone];
+  const Icon = T.icon;
+  return (
+    <section className={cn("rounded-lg border p-3 sm:p-4", T.card, className)}>
+      <header className="mb-3 flex items-center gap-2">
+        {num && (
+          <span
+            className={cn(
+              "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums",
+              T.badge,
+            )}
+          >
+            {num[1]}
+          </span>
+        )}
+        <h3 className={cn("text-sm font-semibold tracking-wide", T.accent)}>{label}</h3>
+        {Icon && <Icon className={cn("ml-auto h-4 w-4 shrink-0 opacity-70", T.accent)} />}
+      </header>
+      {children(tone)}
+    </section>
+  );
+}
+
+/**
+ * Réponse sans rubrique mais faite de quelques points à libellé (analyse rapide :
+ * point fort / point faible / priorité) → un point par carte. Seulement si au
+ * moins un libellé est reconnu (`toneOf`), pour ne pas transformer en cartes
+ * n'importe quelle liste d'une réponse de conversation.
+ */
+function labelledPoints(
+  sections: MdSection[],
+): { lead: string[]; points: { title: string; text: string }[] } | null {
+  const entries = sections.flatMap((s) =>
+    s.blocks.flatMap((b) => (b.kind === "ul" ? b.items : [boldLabel(b.text)])),
+  );
+  const lead: string[] = [];
+  const points: { title: string; text: string }[] = [];
+  for (const e of entries) {
+    const m = /^\*\*([^*]+?)\s*:?\s*\*\*\s*(?::|—|–)?\s*(\S.*)$/.exec(e);
+    if (m) points.push({ title: m[1].trim(), text: m[2] });
+    else if (points.length === 0 && lead.length === 0) lead.push(e); // phrase d'accroche
+    else return null;
+  }
+  if (points.length < 2 || points.length > 6) return null;
+  return points.some((pt) => toneOf(pt.title) !== "neutral") ? { lead, points } : null;
+}
+
+/**
+ * Rendu de la réponse du coach, sans dépendance : chaque rubrique titrée devient
+ * une carte colorée selon son sujet (forces, axes de progrès, secteurs, stratégie,
+ * recommandations), sur deux colonnes quand la fenêtre est assez large. L'analyse
+ * rapide (trois points à libellé) a une carte par point. Toute autre réponse sans
+ * titre (question de suivi) reste un texte simple.
+ */
+export function CoachMarkdown({ text, links, streaming }: { text: string; links?: LapLinks; streaming?: boolean }) {
+  const sections = parseSections(text);
+  const intro = sections.filter((s) => s.title === undefined);
+  const cards = sections.filter((s) => s.title !== undefined);
+  const points = cards.length === 0 ? labelledPoints(intro) : null;
+  if (points) {
+    return (
+      <div className="@container space-y-3 text-sm leading-relaxed text-foreground/85">
+        {points.lead.map((l, i) => (
+          <p key={i}>{renderInline(l, links)}</p>
+        ))}
+        <div className={cn("grid gap-3", points.points.length === 3 ? "@3xl:grid-cols-3" : "@2xl:grid-cols-2")}>
+          {points.points.map((pt, i) => (
+            <SectionCard key={i} title={pt.title}>
+              {() => <p>{renderInline(pt.text, links)}</p>}
+            </SectionCard>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="@container space-y-3 text-sm leading-relaxed text-foreground/85">
+      {cards.length === 0 && intro.length > 0 ? (
+        // Réponse libre : une carte discrète à la couleur du coach, repères colorés dedans.
+        <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/[0.04] p-3 sm:p-4">
+          {intro.map((s, i) => (
+            <SectionBody key={`i${i}`} blocks={s.blocks} tone="action" links={links} />
+          ))}
+        </div>
+      ) : (
+        intro.map((s, i) => <SectionBody key={`i${i}`} blocks={s.blocks} tone="neutral" links={links} />)
+      )}
+      {cards.length > 0 && (
+        <div className="grid items-start gap-3 @2xl:grid-cols-2">
+          {cards.map((s, i) => {
+            // Rubrique seule sur sa ligne : pleine largeur — sauf pendant l'écriture,
+            // où la suivante arrive (évite un saut de mise en page à chaque rubrique).
+            const alone = i === cards.length - 1 && cards.length % 2 === 1 && !streaming;
+            return (
+              <SectionCard key={i} title={s.title ?? ""} className={alone ? "@2xl:col-span-2" : undefined}>
+                {(tone) => <SectionBody blocks={s.blocks} tone={tone} links={links} />}
+              </SectionCard>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Tour assistant : corps markdown + cartes d'objectifs mesurables (épinglables). */
@@ -197,8 +515,11 @@ function AssistantTurn({
   pinLabel,
   header,
   links,
+  streaming,
 }: {
   text: string;
+  /** Réponse en cours d'écriture (mise en page figée tant qu'elle arrive). */
+  streaming?: boolean;
   links?: LapLinks;
   canPin: boolean;
   onPin: (o: CoachObjective) => Promise<void>;
@@ -211,7 +532,7 @@ function AssistantTurn({
   const objectives = split.objectives;
   // Rien de lisible hors d'un bloc JSON non refermé (réponse coupée, modèle qui
   // ouvre ses objectifs d'emblée) : on montre le texte brut plutôt qu'un vide.
-  const body = !objectives.length && !split.body.trim() ? charted.body : split.body;
+  const body = !streaming && !objectives.length && !split.body.trim() ? charted.body : split.body;
   const [done, setDone] = useState<number[]>([]);
   const pin = async (o: CoachObjective, i: number) => {
     await onPin(o);
@@ -219,20 +540,21 @@ function AssistantTurn({
   };
   return (
     <div>
-      <CoachMarkdown text={body} links={links} />
+      <CoachMarkdown text={body} links={links} streaming={streaming} />
       {charted.charts.map((c, i) => (
         <CoachChart key={i} chart={c} />
       ))}
       {objectives.length > 0 && (
-        <div className="mt-3 space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+        <div className="@container mt-4">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
             <Target className="h-3.5 w-3.5" />
             {header}
           </div>
+          <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">
           {objectives.map((o, i) => (
             <div
               key={i}
-              className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs"
+              className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
             >
               <div className="flex-1">
                 <div className="font-medium">{o.title}</div>
@@ -258,6 +580,7 @@ function AssistantTurn({
               )}
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>
@@ -879,7 +1202,7 @@ export function CoachPanel({
                 {busy && (
                   <Button variant="secondary" size="sm" className="h-7 gap-1.5" onClick={stopGeneration}>
                     <CircleStop className="h-3.5 w-3.5" />
-                    {t("coach.stopGen")}
+                    <span className="hidden md:inline">{t("coach.stopGen")}</span>
                   </Button>
                 )}
                 <Button
@@ -892,13 +1215,13 @@ export function CoachPanel({
                 >
                   <Headphones className="h-3.5 w-3.5" />
                 </Button>
-                <Button variant={reading ? "secondary" : "ghost"} size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={toggleRead}>
+                <Button variant={reading ? "secondary" : "ghost"} size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={toggleRead} title={reading ? t("coach.stop") : t("coach.listen")}>
                   {reading ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                  {reading ? t("coach.stop") : t("coach.listen")}
+                  <span className="hidden md:inline">{reading ? t("coach.stop") : t("coach.listen")}</span>
                 </Button>
-                <Button variant="ghost" size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={() => void copy()}>
+                <Button variant="ghost" size="sm" className="h-7 gap-1.5" disabled={!lastAnswer} onClick={() => void copy()} title={t("coach.copy")}>
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                  {t("coach.copy")}
+                  <span className="hidden md:inline">{t("coach.copy")}</span>
                 </Button>
                 {combo && (
                   <Button
@@ -910,7 +1233,7 @@ export function CoachPanel({
                     title={t("coach.pinTip")}
                   >
                     {pinned ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Pin className="h-3.5 w-3.5" />}
-                    {t("coach.pin")}
+                    <span className="hidden md:inline">{t("coach.pin")}</span>
                   </Button>
                 )}
     </>
@@ -939,22 +1262,38 @@ export function CoachPanel({
                     onPin={pinObjective}
                     pinLabel={t("coach.pin")}
                     header={t("coach.objectives")}
+                    streaming={busy && i === thread.length - 1}
                   />
                 ),
               )}
-              {busy && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {t("coach.analyzing")}
-                </div>
-              )}
+              {/* Rien d'écrit encore : message en grand au centre ; dès que la réponse arrive, discret. */}
+              {busy &&
+                // Dans la page (inline) : toujours l'indicateur discret, le grand est fait pour la fenêtre.
+                (inline || (thread[thread.length - 1]?.role === "assistant" && thread[thread.length - 1].content.trim()) ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t("coach.analyzing")}
+                  </div>
+                ) : (
+                  <div
+                    className="flex flex-col items-center justify-center gap-4 py-16 text-center sm:py-24"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                    <span className="text-2xl font-semibold text-foreground">{t("coach.analyzing")}</span>
+                  </div>
+                ))}
               {error && <div className="text-sm text-destructive">{error}</div>}
               {lastAnswer && !busy && (
                 <p className="text-[11px] text-muted-foreground/70">{t("coach.disclaimer")}</p>
               )}
-              <p className="text-[10px] leading-snug text-muted-foreground/50">
-                {t("coach.sources")}
-              </p>
+              {/* Repères de freinage et guides vidéo : sources de l'analyse d'une séance, pas des questions générales. */}
+              {!inline && (
+                <p className="text-[10px] leading-snug text-muted-foreground/50">
+                  {t("coach.sources")}
+                </p>
+              )}
     </>
   );
 
@@ -1152,18 +1491,18 @@ export function CoachPanel({
       {open && !inline && (
         <div
           ref={overlayRef}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
           onClick={(e) => {
             if (e.target === overlayRef.current) closeModal();
           }}
         >
-          <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-            <div className="flex shrink-0 items-center gap-2 border-b border-border px-5 py-3">
+          <div className="relative flex max-h-[94vh] min-h-[min(60vh,100%)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-5 sm:py-3">
               <div className="rounded-lg bg-primary/10 p-2">
                 <Brain className="h-4 w-4 text-primary" />
               </div>
-              <div className="font-semibold text-sm">{title ?? t("coach.title")}</div>
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="min-w-0 truncate font-semibold text-sm">{title ?? t("coach.title")}</div>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
                 {toolbar}
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeModal} aria-label={t("coach.close")}>
                   <X className="h-4 w-4" />
@@ -1171,11 +1510,11 @@ export function CoachPanel({
               </div>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-auto px-6 py-5">
+            <div className="flex-1 space-y-5 overflow-auto px-3 py-4 sm:px-6 sm:py-5">
               {threadBody}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 border-t border-border px-5 py-3">
+            <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
               <Input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
@@ -1198,9 +1537,9 @@ export function CoachPanel({
                   <Mic className={cn("h-3.5 w-3.5", recording && "text-primary animate-pulse")} />
                 </Button>
               )}
-              <Button className="h-9 gap-1.5 shrink-0" disabled={busy || !question.trim()} onClick={() => void ask()}>
+              <Button className="h-9 gap-1.5 shrink-0" disabled={busy || !question.trim()} onClick={() => void ask()} title={t("coach.send")}>
                 <Send className="h-3.5 w-3.5" />
-                {t("coach.send")}
+                <span className="hidden sm:inline">{t("coach.send")}</span>
               </Button>
             </div>
           </div>
@@ -1339,12 +1678,14 @@ export function AICoachPanel({
 
   // Références de la communauté (lecture publique) : rang, palier au-dessus, secteurs.
   const [communityText, setCommunityText] = useState("");
+  const communityPending = useRef<Promise<string>>(Promise.resolve(""));
   useEffect(() => {
     let cancelled = false;
     setCommunityText("");
-    buildCommunityReferenceText(detail)
-      .then((txt) => !cancelled && setCommunityText(txt))
-      .catch(() => {});
+    // Promesse gardée : une analyse lancée avant la réponse l'attend (cf. `getContext`).
+    const pending = buildCommunityReferenceText(detail).catch(() => "");
+    communityPending.current = pending;
+    pending.then((txt) => !cancelled && setCommunityText(txt));
     return () => {
       cancelled = true;
     };
@@ -1405,7 +1746,30 @@ export function AICoachPanel({
     : undefined;
   return (
     <CoachPanel
-      getContext={() => [ctx.text, debriefText, recurringText].filter(Boolean).join("\n\n")}
+      getContext={async () => {
+        // Référence communautaire encore en route : on l'attend (8 s au plus) pour
+        // que l'analyse ne parte pas sans elle.
+        let text = ctx.text;
+        if (!communityText) {
+          const late = await Promise.race([
+            communityPending.current,
+            new Promise<string>((res) => setTimeout(() => res(""), 8000)),
+          ]);
+          if (late) {
+            text = buildPostRaceContext(
+              detail,
+              setupText,
+              alienText,
+              [historyText, styleText].filter(Boolean).join("\n\n"),
+              knowledgeText,
+              telemetryText,
+              late,
+              locate,
+            ).text;
+          }
+        }
+        return [text, debriefText, recurringText].filter(Boolean).join("\n\n");
+      }}
       resetKey={`session-${detail.session.id}`}
       combo={combo}
       showVideoGuide={showVideoGuide}

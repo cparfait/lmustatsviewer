@@ -4,11 +4,12 @@
  * préférer A ou B (ou un résumé court) ; réponse à écouter, questions de suivi
  * sur les deux setups. Rien n'est modifié.
  */
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw, Send, Sparkles, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CoachMarkdown } from "@/components/AICoachPanel";
 import { setups as setupsApi, type SetupDiffSection } from "@/lib/api";
 import { chat, friendlyError } from "@/lib/ai/coach";
 import type { AIMessage } from "@/lib/ai/types";
@@ -20,47 +21,10 @@ import { readDriverStyle, styleForPrompt } from "@/lib/driverStyle";
 import { buildCompareMessages, type CompareDetail, type CompareSide } from "@/lib/setupCompareAi";
 import { notesOf } from "@/lib/setupView";
 
-/** **gras** dans une ligne. */
-function inline(s: string): ReactNode[] {
-  return s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong> : <Fragment key={i}>{p}</Fragment>));
-}
-
 /** Budgets de réponse : analyse complète, résumé court, question de suivi. */
 const BUDGET: Record<CompareDetail | "ask", number> = { full: 3000, short: 1200, ask: 800 };
 /** Questions de suivi : le 1er échange (qui porte les données) + les derniers tours. */
 const HISTORY_TAIL = 6;
-
-/** Rendu Markdown minimal (titres, puces, paragraphes) de la réponse. */
-function Answer({ text }: { text: string }) {
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) blocks.push(<ul key={blocks.length} className="ml-4 list-disc space-y-0.5">{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>);
-    list = [];
-  };
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    const bullet = /^[-*•]\s+(.*)$/.exec(line);
-    if (bullet) {
-      list.push(bullet[1]);
-      continue;
-    }
-    flush();
-    if (!line) continue;
-    const h = /^#{1,4}\s+(.*)$/.exec(line);
-    blocks.push(
-      h ? (
-        <h4 key={blocks.length} className="mt-2 text-xs font-bold uppercase tracking-wide text-primary">
-          {h[1]}
-        </h4>
-      ) : (
-        <p key={blocks.length}>{inline(line)}</p>
-      ),
-    );
-  }
-  flush();
-  return <div className="flex flex-col gap-1.5 text-sm">{blocks}</div>;
-}
 
 export function SetupCompareAiPanel({
   a,
@@ -192,7 +156,7 @@ export function SetupCompareAiPanel({
         <OllamaModelBanner busy={busy} />
         {thread.slice(2).map((m, i) =>
           m.role === "assistant" ? (
-            <Answer key={i} text={m.content} />
+            <CoachMarkdown key={i} text={m.content} streaming={busy && i === thread.length - 3} />
           ) : (
             <p key={i} className="self-end rounded-lg bg-primary/10 px-3 py-1.5 text-sm">
               {m.content}

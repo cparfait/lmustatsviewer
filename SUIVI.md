@@ -847,6 +847,12 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — `tsc --noEmit -p .` ne vérifie rien
+
+- ⚠️ **Découverte** : `tsconfig.json` a `"files": []` et ne fait que renvoyer vers `tsconfig.app.json` / `tsconfig.node.json`. `npx tsc --noEmit -p .` ne contrôle donc **aucun fichier** et sort toujours à 0 (constaté : un import vers un fichier absent passait). Contrôle réel : `npx tsc --noEmit -p tsconfig.app.json` et `-p tsconfig.node.json` (ou `npx tsc -b`, utilisé par l'audit du 2026-12-04).
+- ✅ Recontrôlé avec la bonne commande : les commits du jour sur `claude/peaceful-mendel-75a193` (numérotation des virages, setup du coach télémétrie, œil Télémétrie, Ollama sans réflexion, option de réflexion) n'ont **aucune** erreur de type.
+- 📋 **Prochaine étape** : corriger les consignes et scripts qui citent `tsc --noEmit -p .` (dont les briefs de sessions) pour qu'ils citent `tsconfig.app.json` ou `tsc -b`.
+
 ### 2026-12-05 — Ollama : option « Laisser réfléchir le modèle »
 
 **Demande** (Cris) : garder la possibilité de la réflexion en local, désactivée par défaut.

@@ -454,6 +454,7 @@ export default {
     rows: {
       standings: "Nombre de voitures affichées",
       relative: "Voitures affichées devant et derrière",
+      stintlaps: "Nombre de tours affichés",
     },
     when: {
       title: "Quand l'afficher",
@@ -510,6 +511,7 @@ export default {
       aids: { title: "Aides & réglages", desc: "Répartition de frein, TC, ABS, turbo, DRS, limiteur", tip: "Garde tes aides et réglages pilotables sous les yeux : frein, TC/ABS, richesse, DRS, limiteur." },
       gforce: { title: "G-Force", desc: "Cercle de friction (accélérations long./lat.)", tip: "Visualise tes accélérations longitudinales et latérales pour exploiter toute l'adhérence disponible." },
       sectors: { title: "Secteurs", desc: "Temps par secteur — dernier vs meilleur", tip: "Compare tes temps par secteur au meilleur pour repérer où tu gagnes ou perds du temps." },
+      stintlaps: { title: "Tours du relais", desc: "Chronos du relais en cours, moyenne & relais précédents", tip: "Liste tes tours depuis la sortie des stands pour juger ton rythme : écart au meilleur du relais et moyenne." },
     },
     cdNoRef: "Référence : boucle un tour propre pour démarrer",
     elements: {
@@ -522,6 +524,16 @@ export default {
       behind: "Derrière",
       stint: "Relais (tours)",
       pitstops: "Arrêts",
+      stintAvg: "Moyenne du relais",
+      prevStints: "Relais précédents",
+      stintN: "Relais {{n}}",
+      stintLapsIdle: "Boucle un tour pour démarrer la liste",
+      lapShort: "T{{n}}",
+      pitLap: "Stand",
+      stintAvgLine_one: "Moyenne · {{count}} tour",
+      stintAvgLine_other: "Moyenne · {{count}} tours",
+      lapsCount_one: "{{count}} tour",
+      lapsCount_other: "{{count}} tours",
       bodywork: "Carrosserie",
       impact: "Dernier impact",
       totalImpact: "Total impacts",

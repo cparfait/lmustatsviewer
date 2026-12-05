@@ -35,6 +35,7 @@ import {
   Split,
   Waypoints,
   Radio,
+  ListOrdered,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,7 +63,8 @@ export type OverlayId =
   | "aids"
   | "gforce"
   | "sectors"
-  | "radio";
+  | "radio"
+  | "stintlaps";
 
 /** Un élément de contenu activable d'un overlay (onglet « Content »). */
 export interface OverlayElement {
@@ -339,6 +341,18 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultY: 840,
     width: 320,
     elements: [{ key: "stint" }, { key: "lapTimes" }, { key: "position" }],
+  },
+  {
+    // Liste des chronos du relais en cours (rythme), moyenne, relais précédents.
+    id: "stintlaps",
+    icon: ListOrdered,
+    accent: "#2dd4bf",
+    defaultX: 1200,
+    defaultY: 620,
+    width: 260,
+    elements: [{ key: "delta" }, { key: "stintAvg" }, { key: "prevStints" }],
+    // Nombre de tours affichés (les plus récents).
+    rows: { default: 8, min: 3, max: 30, step: 1 },
   },
   {
     id: "weather",

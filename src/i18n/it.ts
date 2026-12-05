@@ -454,6 +454,7 @@ export default {
     rows: {
       standings: "Numero di auto mostrate",
       relative: "Auto mostrate davanti e dietro",
+      stintlaps: "Numero di giri mostrati",
     },
     when: {
       title: "Quando mostrarlo",
@@ -510,6 +511,7 @@ export default {
       aids: { title: "Aiuti e regolazioni", desc: "Ripartizione di frenata, TC, ABS, turbo, DRS, limitatore", tip: "Tieni sott'occhio aiuti e regolazioni: ripartizione di frenata, TC/ABS, mappa carburante, DRS, limitatore." },
       gforce: { title: "Forza G", desc: "Cerchio di aderenza (accelerazione long./lat.)", tip: "Visualizza l'accelerazione longitudinale e laterale per sfruttare tutto il grip disponibile." },
       sectors: { title: "Settori", desc: "Tempi dei settori — ultimo vs migliore", tip: "Confronta i tempi dei settori con i tuoi migliori per capire dove guadagni o perdi tempo." },
+      stintlaps: { title: "Giri dello stint", desc: "Tempi dello stint in corso, media e stint precedenti", tip: "Elenca i tuoi giri dall'uscita dai box per valutare il passo: distacco dal migliore dello stint e media." },
     },
     cdNoRef: "Riferimento: completa un giro pulito per iniziare",
     elements: {
@@ -522,6 +524,16 @@ export default {
       behind: "Dietro",
       stint: "Stint (giri)",
       pitstops: "Soste ai box",
+      stintAvg: "Media dello stint",
+      prevStints: "Stint precedenti",
+      stintN: "Stint {{n}}",
+      stintLapsIdle: "Completa un giro per avviare l'elenco",
+      lapShort: "G{{n}}",
+      pitLap: "Box",
+      stintAvgLine_one: "Media · {{count}} giro",
+      stintAvgLine_other: "Media · {{count}} giri",
+      lapsCount_one: "{{count}} giro",
+      lapsCount_other: "{{count}} giri",
       bodywork: "Carrozzeria",
       impact: "Ultimo impatto",
       totalImpact: "Impatti totali",

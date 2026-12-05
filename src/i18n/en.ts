@@ -454,6 +454,7 @@ export default {
     rows: {
       standings: "Number of cars shown",
       relative: "Cars shown ahead and behind",
+      stintlaps: "Number of laps shown",
     },
     when: {
       title: "When to show it",
@@ -510,6 +511,7 @@ export default {
       aids: { title: "Aids & Settings", desc: "Brake bias, TC, ABS, turbo, DRS, limiter", tip: "Keep your adjustable aids and settings in view: brake bias, TC/ABS, fuel mix, DRS, limiter." },
       gforce: { title: "G-Force", desc: "Friction circle (long./lat. acceleration)", tip: "Visualise your longitudinal and lateral acceleration to use all the available grip." },
       sectors: { title: "Sectors", desc: "Sector times — last vs best", tip: "Compare your sector times to your best to spot where you gain or lose time." },
+      stintlaps: { title: "Stint laps", desc: "Lap times of the current stint, average & previous stints", tip: "Lists your laps since leaving the pits so you can judge your pace: gap to the stint best and average." },
     },
     cdNoRef: "Reference: complete a clean lap to start",
     elements: {
@@ -522,6 +524,16 @@ export default {
       behind: "Behind",
       stint: "Stint (laps)",
       pitstops: "Pit stops",
+      stintAvg: "Stint average",
+      prevStints: "Previous stints",
+      stintN: "Stint {{n}}",
+      stintLapsIdle: "Complete a lap to start the list",
+      lapShort: "L{{n}}",
+      pitLap: "Pit",
+      stintAvgLine_one: "Average · {{count}} lap",
+      stintAvgLine_other: "Average · {{count}} laps",
+      lapsCount_one: "{{count}} lap",
+      lapsCount_other: "{{count}} laps",
       bodywork: "Bodywork",
       impact: "Last impact",
       totalImpact: "Total impacts",

@@ -100,6 +100,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Ein erneuter Start der bereits geöffneten App holt ihr Fenster nach vorn, statt eine zweite zu öffnen.",
             it: "Riaprire l'app quando è già aperta riporta la sua finestra in primo piano, invece di aprirne una seconda.",
           },
+          {
+            en: "Overlays: new “Stint laps” widget listing your lap times since you left the pits, with the gap to the stint best, the average and your previous stints.",
+            fr: "Overlays : nouveau widget « Tours du relais » qui liste tes chronos depuis la sortie des stands, avec l'écart au meilleur du relais, la moyenne et tes relais précédents.",
+            es: "Overlays: nuevo widget «Vueltas del relevo» que lista tus tiempos desde la salida de boxes, con la diferencia a la mejor del relevo, la media y tus relevos anteriores.",
+            de: "Overlays: neues Widget „Stint-Runden“ mit deinen Rundenzeiten seit der Boxenausfahrt, dem Abstand zur besten Stint-Runde, dem Schnitt und deinen früheren Stints.",
+            it: "Overlay: nuovo widget «Giri dello stint» che elenca i tuoi tempi dall'uscita dai box, con il distacco dal migliore dello stint, la media e gli stint precedenti.",
+          },
         ],
       },
       {

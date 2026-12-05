@@ -454,6 +454,7 @@ export default {
     rows: {
       standings: "Número de coches mostrados",
       relative: "Coches mostrados delante y detrás",
+      stintlaps: "Número de vueltas mostradas",
     },
     when: {
       title: "Cuándo mostrarlo",
@@ -510,6 +511,7 @@ export default {
       aids: { title: "Ayudas y ajustes", desc: "Reparto de frenada, TC, ABS, turbo, DRS, limitador", tip: "Ten a la vista tus ayudas y ajustes regulables: frenada, TC/ABS, mezcla, DRS, limitador." },
       gforce: { title: "Fuerza G", desc: "Círculo de fricción (aceleración long./lat.)", tip: "Visualiza tu aceleración longitudinal y lateral para aprovechar todo el agarre disponible." },
       sectors: { title: "Sectores", desc: "Tiempos por sector — último vs mejor", tip: "Compara tus tiempos por sector con tu mejor para ver dónde ganas o pierdes tiempo." },
+      stintlaps: { title: "Vueltas del relevo", desc: "Tiempos del relevo actual, media y relevos anteriores", tip: "Lista tus vueltas desde la salida de boxes para valorar tu ritmo: diferencia con la mejor del relevo y media." },
     },
     cdNoRef: "Referencia: completa una vuelta limpia para empezar",
     elements: {
@@ -522,6 +524,16 @@ export default {
       behind: "Detrás",
       stint: "Relevo (vueltas)",
       pitstops: "Paradas",
+      stintAvg: "Media del relevo",
+      prevStints: "Relevos anteriores",
+      stintN: "Relevo {{n}}",
+      stintLapsIdle: "Completa una vuelta para iniciar la lista",
+      lapShort: "V{{n}}",
+      pitLap: "Boxes",
+      stintAvgLine_one: "Media · {{count}} vuelta",
+      stintAvgLine_other: "Media · {{count}} vueltas",
+      lapsCount_one: "{{count}} vuelta",
+      lapsCount_other: "{{count}} vueltas",
       bodywork: "Carrocería",
       impact: "Último impacto",
       totalImpact: "Impactos totales",

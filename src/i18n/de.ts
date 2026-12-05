@@ -454,6 +454,7 @@ export default {
     rows: {
       standings: "Anzahl angezeigter Autos",
       relative: "Angezeigte Autos davor und dahinter",
+      stintlaps: "Anzahl der angezeigten Runden",
     },
     when: {
       title: "Wann anzeigen",
@@ -510,6 +511,7 @@ export default {
       aids: { title: "Hilfen & Einstellungen", desc: "Bremsbalance, TC, ABS, Turbo, DRS, Begrenzer", tip: "Behalte deine einstellbaren Hilfen im Blick: Bremsbalance, TC/ABS, Gemisch, DRS, Begrenzer." },
       gforce: { title: "G-Kraft", desc: "Reibungskreis (Längs-/Querbeschleunigung)", tip: "Visualisiere deine Längs- und Querbeschleunigung, um den gesamten verfügbaren Grip zu nutzen." },
       sectors: { title: "Sektoren", desc: "Sektorzeiten — letzte vs. beste", tip: "Vergleiche deine Sektorzeiten mit deiner besten, um zu sehen, wo du Zeit gewinnst oder verlierst." },
+      stintlaps: { title: "Stint-Runden", desc: "Rundenzeiten des aktuellen Stints, Schnitt & frühere Stints", tip: "Listet deine Runden seit der Boxenausfahrt, um deine Pace zu beurteilen: Abstand zur besten Stint-Runde und Schnitt." },
     },
     cdNoRef: "Referenz: fahre eine saubere Runde zum Start",
     elements: {
@@ -522,6 +524,16 @@ export default {
       behind: "Hinten",
       stint: "Stint (Runden)",
       pitstops: "Boxenstopps",
+      stintAvg: "Stint-Schnitt",
+      prevStints: "Frühere Stints",
+      stintN: "Stint {{n}}",
+      stintLapsIdle: "Fahre eine Runde, um die Liste zu starten",
+      lapShort: "R{{n}}",
+      pitLap: "Box",
+      stintAvgLine_one: "Schnitt · {{count}} Runde",
+      stintAvgLine_other: "Schnitt · {{count}} Runden",
+      lapsCount_one: "{{count}} Runde",
+      lapsCount_other: "{{count}} Runden",
       bodywork: "Karosserie",
       impact: "Letzter Einschlag",
       totalImpact: "Einschläge gesamt",

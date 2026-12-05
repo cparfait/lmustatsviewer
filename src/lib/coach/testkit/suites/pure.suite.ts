@@ -7,6 +7,7 @@
 import { section, ok, approx, eq } from "../assert";
 import { analyzeLap, lossColor, lapLossHeatColors } from "@/lib/telemetry/analysis";
 import { overlayHidden, overlaySessionKind, overlaySituation } from "@/lib/overlays";
+import { createStintLaps, stepStintLaps, stintStats } from "@/lib/stintLaps";
 import type { Corner } from "@/lib/telemetry/corners";
 import {
   createStintState,
@@ -268,5 +269,53 @@ export function run(): void {
     eq(overlayHidden(undefined, sit(10, false, 3), auto(true, true)), true, "masquage auto + voie des stands : arrêt au stand");
     eq(overlayHidden(undefined, off({ paused: true }), { enabled: false, garage: true, pitLane: true }), false, "masquage auto OFF : rien");
     eq(overlayHidden({ sessions: { ...all, race: false } }, sit(12, false), auto()), true, "masquage auto + course décochée");
+  }
+
+  section("Overlay Tours du relais : liste, moyenne, relais");
+  {
+    let s = createStintLaps();
+    let t = 0;
+    const feed = (totalLaps: number, lastLapTime: number, numPitstops: number, inPits: boolean, key = "Spa|10") => {
+      t += 10;
+      s = stepStintLaps(s, { key, sessionTime: t, totalLaps, lastLapTime, numPitstops, inPits });
+    };
+    feed(3, 130, 0, false); // arrivée en cours de séance
+    eq(s.laps.length, 0, "première trame : aucun tour inventé");
+    feed(4, 125.5, 0, false);
+    feed(4, 125.5, 0, false);
+    feed(5, 124.5, 0, false);
+    eq(s.laps.map((l) => l.lap).join(","), "4,5", "deux tours bouclés, numérotés");
+    approx(stintStats(s.laps).avg, 125, 1e-9, "moyenne du relais");
+    eq(stintStats(s.laps).best, 124.5, "meilleur du relais");
+    // Stand après la ligne : le tour d'entrée finit le relais, grisé.
+    feed(5, 124.5, 0, true);
+    feed(6, 140, 0, true);
+    eq(s.laps[2].pit, true, "tour d'entrée marqué stand");
+    approx(stintStats(s.laps).avg, 125, 1e-9, "tour d'entrée hors moyenne");
+    feed(6, 140, 1, true); // arrêt compté
+    eq(s.stint, 2, "arrêt : relais suivant");
+    eq(s.laps.length, 0, "arrêt : liste vidée");
+    eq(s.previous[0]?.laps, 3, "relais précédent : 3 tours");
+    approx(s.previous[0]?.avg ?? 0, 125, 1e-9, "relais précédent : moyenne gardée");
+    feed(6, 140, 1, false); // sortie des stands
+    eq(s.stint, 2, "sortie après un arrêt compté : pas de relais en double");
+    feed(7, 150, 1, false);
+    eq(s.laps[0].pit, true, "tour de sortie marqué stand");
+    feed(8, 124, 1, false);
+    eq(stintStats(s.laps).clean, 1, "un seul tour lancé dans le nouveau relais");
+    // Retour au garage en essais : le jeu ne compte pas d'arrêt.
+    feed(8, 124, 1, true);
+    feed(8, 124, 1, false);
+    eq(s.stint, 3, "sortie des stands sans arrêt compté : nouveau relais");
+    // Tour sans temps.
+    feed(9, -1, 1, false);
+    eq(s.laps[0].time, 0, "tour sans temps : 0");
+    // Nouvelle séance.
+    feed(0, 0, 0, true, "Spa|5");
+    eq(s.stint, 1, "nouvelle séance : relais 1");
+    eq(s.previous.length, 0, "nouvelle séance : historique vidé");
+    const same = s;
+    feed(0, 0, 0, true, "Spa|5");
+    ok(s === same, "trame sans changement : même état (pas de rendu)");
   }
 }

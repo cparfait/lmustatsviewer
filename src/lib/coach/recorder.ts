@@ -55,11 +55,6 @@ export function recordedFrames(): number {
   return lines.length;
 }
 
-/** Le plafond `MAX_FRAMES` a-t-il été atteint (capture tronquée) ? */
-export function isCapped(): boolean {
-  return capped;
-}
-
 /**
  * Démarre la capture. Idempotent. S'abonne au flux **brut** (pas au flux lissé
  * de l'affichage, qui fausserait les mesures). Ne démarre PAS le polling :

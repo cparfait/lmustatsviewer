@@ -882,6 +882,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 6) — Audit 7.4 : fin des exports sans usage
+
+- Le mainteneur laisse le choix (« fais ce qui est le mieux »). Vérification faite pour chacun : trois ont été **remplacés** par autre chose, déjà à l'écran.
+- ✅ Retirés : `AiCoachHelpModal.tsx` (fichier ; l'aide du Coach IA est `CoachGuide`, ouvert par le bouton « ? » de `ConfigV2`), `DictationEngine` (`VoiceDownloads.tsx` ; le choix Parakeet / Vosk est fait par `SpeechModels`, monté dans la configuration et l'onboarding), `compareRadioStyles` (`voice.ts` ; remplacé par la liste des profils radio avec bouton « Tester », commit `70a9a0f`), `isCapped` (`coach/recorder.ts`). Imports devenus inutiles retirés.
+- ✅ Gardés : `drawWrapped` / `canvasPng` (`wrappedCard.ts`), conservés exprès le 2026-10-16 (commentaire de `ProfileCareer.tsx`).
+- Non fait : les clés i18n `config.aiHelpStep1..4` et celles de `DictationEngine` ne sont peut-être plus lues ; ménage à faire à part (fichiers i18n partagés avec l'autre session).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` OK. Rien de visible : pas d'entrée de changelog.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
 ### 2026-12-05 (suite 5) — `PHASE_START` retirée (décision du mainteneur)
 
 - `engineer/tone.ts` : la constante « début de course où l'on assure » (0,15) n'était lue nulle part. Décision du mainteneur : la retirer plutôt que brancher une prudence de début de course sur le ton. Comportement en course inchangé (le calme radio du départ reste porté par `START_CALM_S`, `engineer/policy.ts`).

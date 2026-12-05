@@ -21,9 +21,6 @@ import {
   radioVoiceChain,
   styleVoiceBuffer,
   pitwallActive,
-  setRadioStyle,
-  radioStyle,
-  type RadioStyle,
   audioContext,
   audioOutput,
   setMasterVolume,
@@ -1379,33 +1376,3 @@ export function previewVoice(text: string, lang: string, opts?: { localOnly?: bo
   announce(text, lang, undefined, opts?.localOnly ? { localOnly: true } : undefined);
 }
 
-let compareTimer: ReturnType<typeof setTimeout> | null = null;
-
-/**
- * Comparaison à l'écoute des deux profils radio : la même phrase avec le profil
- * classique, puis avec le profil « Radio stand ». Le profil choisi est restauré à
- * la fin — ou au bout de 15 s si la lecture a été interrompue. `onStep` suit la
- * lecture (profil en cours, `null` à la fin) pour l'affichage.
- */
-export function compareRadioStyles(
-  text: string,
-  lang: string,
-  onStep?: (s: RadioStyle | null) => void,
-) {
-  const saved = radioStyle();
-  const restore = () => {
-    if (compareTimer) clearTimeout(compareTimer);
-    compareTimer = null;
-    setRadioStyle(saved);
-    onStep?.(null);
-  };
-  if (compareTimer) clearTimeout(compareTimer);
-  compareTimer = setTimeout(restore, 15000);
-  setRadioStyle("classic");
-  onStep?.("classic");
-  announce(text, lang, () => {
-    setRadioStyle("pitwall");
-    onStep?.("pitwall");
-    announce(text, lang, restore);
-  });
-}

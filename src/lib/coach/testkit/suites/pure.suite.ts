@@ -8,6 +8,7 @@ import { section, ok, approx, eq } from "../assert";
 import { analyzeLap, lossColor, lapLossHeatColors } from "@/lib/telemetry/analysis";
 import { overlayHidden, overlaySessionKind, overlaySituation } from "@/lib/overlays";
 import { createStintLaps, stepStintLaps, stintStats } from "@/lib/stintLaps";
+import { splitChatLine, visibleChatLines, CHAT_FADE_AFTER_MS } from "@/lib/gameChat";
 import type { Corner } from "@/lib/telemetry/corners";
 import {
   createStintState,
@@ -317,5 +318,24 @@ export function run(): void {
     const same = s;
     feed(0, 0, 0, true, "Spa|5");
     ok(s === same, "trame sans changement : même état (pas de rendu)");
+  }
+
+  section("Overlay Chat du jeu : nom, tri, effacement");
+  {
+    eq(splitChatLine("C Tof: hi").name, "C Tof", "nom du pilote séparé");
+    eq(splitChatLine("C Tof: hi").body, "hi", "texte séparé");
+    eq(splitChatLine("C Tof: a: b").body, "a: b", "seul le premier séparateur compte");
+    eq(splitChatLine("Session restarted").name, "", "message sans pilote : texte seul");
+    const now = 1_000_000;
+    const lines = [
+      { at_ms: now - CHAT_FADE_AFTER_MS - 1, text: "A: vieux" },
+      { at_ms: now - 5000, text: "B: un" },
+      { at_ms: 0, text: "C: sans heure" },
+      { at_ms: now - 1000, text: "D: deux" },
+    ];
+    eq(visibleChatLines(lines, now, 5, true).map((l) => l.text[0]).join(""), "BCD", "effacement : le message trop ancien disparaît");
+    eq(visibleChatLines(lines, now, 5, false).length, 4, "sans effacement : tout reste");
+    eq(visibleChatLines(lines, now, 2, false).map((l) => l.text[0]).join(""), "CD", "seuls les plus récents");
+    eq(visibleChatLines([], now, 5, true).length, 0, "chat vide");
   }
 }

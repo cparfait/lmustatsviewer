@@ -1024,10 +1024,20 @@ export interface LmuRestLive {
   setup?: RestField<RestLoadedSetup>;
   /** État et conso des voitures selon le jeu (`watch/standings`, `strategy/usage`). */
   rivals?: RestField<RestRival[]>;
+  /** Derniers messages du chat du jeu (`chat/`), les plus récents à la fin. */
+  chat?: RestField<RestChatLine[]>;
   garage_state: RestFreshness;
   /** Pénalités en attente par voiture (flux « interface » du jeu, réglage
    *  désactivé par défaut) ; absent / null si coupé ou muet. */
   ui_penalties?: RestSlotPenalties[] | null;
+}
+
+/** Un message du chat du jeu. */
+export interface RestChatLine {
+  /** Heure du message (ms depuis 1970, horloge du PC) ; 0 si inconnue. */
+  at_ms: number;
+  /** Texte tel que le jeu le donne (« Pilote: message »). */
+  text: string;
 }
 
 /** Pénalités en attente d'une voiture selon l'interface du jeu (`slot_id` = `mID`). */

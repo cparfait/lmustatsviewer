@@ -455,6 +455,7 @@ export default {
       standings: "Number of cars shown",
       relative: "Cars shown ahead and behind",
       stintlaps: "Number of laps shown",
+      chat: "Number of messages shown",
     },
     when: {
       title: "When to show it",
@@ -512,6 +513,7 @@ export default {
       gforce: { title: "G-Force", desc: "Friction circle (long./lat. acceleration)", tip: "Visualise your longitudinal and lateral acceleration to use all the available grip." },
       sectors: { title: "Sectors", desc: "Sector times — last vs best", tip: "Compare your sector times to your best to spot where you gain or lose time." },
       stintlaps: { title: "Stint laps", desc: "Lap times of the current stint, average & previous stints", tip: "Lists your laps since leaving the pits so you can judge your pace: gap to the stint best and average." },
+      chat: { title: "Game chat", desc: "LMU chat messages, placed wherever you like", tip: "Shows the game's text chat where it suits you. Read-only: to write, use the in-game chat." },
     },
     cdNoRef: "Reference: complete a clean lap to start",
     elements: {
@@ -534,6 +536,9 @@ export default {
       stintAvgLine_other: "Average · {{count}} laps",
       lapsCount_one: "{{count}} lap",
       lapsCount_other: "{{count}} laps",
+      chatHeader: "Header",
+      chatFade: "Clear old messages",
+      chatIdle: "No message in the chat",
       bodywork: "Bodywork",
       impact: "Last impact",
       totalImpact: "Total impacts",

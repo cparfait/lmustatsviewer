@@ -107,6 +107,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Overlays: neues Widget „Stint-Runden“ mit deinen Rundenzeiten seit der Boxenausfahrt, dem Abstand zur besten Stint-Runde, dem Schnitt und deinen früheren Stints.",
             it: "Overlay: nuovo widget «Giri dello stint» che elenca i tuoi tempi dall'uscita dai box, con il distacco dal migliore dello stint, la media e gli stint precedenti.",
           },
+          {
+            en: "Overlays: new “Game chat” widget showing the game's text chat wherever you want on screen. Read-only.",
+            fr: "Overlays : nouveau widget « Chat du jeu » qui affiche le chat texte du jeu où tu veux à l'écran. Lecture seule.",
+            es: "Overlays: nuevo widget «Chat del juego» que muestra el chat de texto del juego donde quieras en pantalla. Solo lectura.",
+            de: "Overlays: neues Widget „Spiel-Chat“, das den Text-Chat des Spiels dort zeigt, wo du willst. Nur lesen.",
+            it: "Overlay: nuovo widget «Chat del gioco» che mostra la chat di testo del gioco dove vuoi sullo schermo. Sola lettura.",
+          },
         ],
       },
       {

@@ -455,6 +455,7 @@ export default {
       standings: "Anzahl angezeigter Autos",
       relative: "Angezeigte Autos davor und dahinter",
       stintlaps: "Anzahl der angezeigten Runden",
+      chat: "Anzahl der angezeigten Nachrichten",
     },
     when: {
       title: "Wann anzeigen",
@@ -512,6 +513,7 @@ export default {
       gforce: { title: "G-Kraft", desc: "Reibungskreis (Längs-/Querbeschleunigung)", tip: "Visualisiere deine Längs- und Querbeschleunigung, um den gesamten verfügbaren Grip zu nutzen." },
       sectors: { title: "Sektoren", desc: "Sektorzeiten — letzte vs. beste", tip: "Vergleiche deine Sektorzeiten mit deiner besten, um zu sehen, wo du Zeit gewinnst oder verlierst." },
       stintlaps: { title: "Stint-Runden", desc: "Rundenzeiten des aktuellen Stints, Schnitt & frühere Stints", tip: "Listet deine Runden seit der Boxenausfahrt, um deine Pace zu beurteilen: Abstand zur besten Stint-Runde und Schnitt." },
+      chat: { title: "Spiel-Chat", desc: "Chat-Nachrichten von LMU, frei platzierbar", tip: "Zeigt den Text-Chat des Spiels dort, wo es dir passt. Nur lesen: Zum Schreiben nutze den Chat im Spiel." },
     },
     cdNoRef: "Referenz: fahre eine saubere Runde zum Start",
     elements: {
@@ -534,6 +536,9 @@ export default {
       stintAvgLine_other: "Schnitt · {{count}} Runden",
       lapsCount_one: "{{count}} Runde",
       lapsCount_other: "{{count}} Runden",
+      chatHeader: "Kopfzeile",
+      chatFade: "Alte Nachrichten ausblenden",
+      chatIdle: "Keine Nachricht im Chat",
       bodywork: "Karosserie",
       impact: "Letzter Einschlag",
       totalImpact: "Einschläge gesamt",

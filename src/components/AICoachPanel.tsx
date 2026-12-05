@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { CoachQuestionMenu } from "@/components/CoachQuestionMenu";
 import { driverNamesOf } from "@/lib/ai/driverNames";
@@ -23,15 +23,9 @@ import {
   Target,
   Youtube,
   ExternalLink,
-  TrendingUp,
-  AlertTriangle,
-  Timer,
-  Fuel,
-  ListChecks,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
-import { ClassBadge } from "@/components/ClassBadge";
 import { Card } from "@/components/ui/card";
 import { TableTitle } from "@/components/TableTitle";
 import { Input } from "@/components/ui/input";

@@ -847,6 +847,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 (fusion) — Les deux branches de travail réunies
+
+- Constat du mainteneur : le menu « Coach » ajouté dans une autre session n'apparaissait pas. Cause : deux branches avançaient séparément depuis `cdcc425` — `audit/correctifs-rapides` (dossier principal, 36 commits) et `claude/peaceful-mendel-75a193` (worktree, 22 commits + du travail non commité). Aucune autre branche ne porte de travail non fusionné (toutes les `claude/…` et `feat/…` sont contenues dans `main` ; `v1-legacy` est la V1).
+- ✅ Travail en attente commité de chaque côté (`wip(coach)` ici, `wip(overlays)` dans le dossier principal), puis fusion : 16 fichiers en conflit, tous résolus.
+- **Affichage des réponses** : les deux sessions l'avaient refait. Le rendu commun `AiAnswer.tsx` est gardé (cartes, tableaux, réponses ventilées, noms, écarts) ; ce que la page Coach avait en plus y est reporté : pastilles de virage (« C3 [La Source (T1)] »), vitesses, pastilles de classe, drapeaux de circuit et pastilles de pilote (`TrackMentionChip`, `splitAnswer`), puce à la couleur de son libellé, phrase d'accroche avant les cartes ; les graphiques (`CoachChart`) restent dans `AssistantTurn`. `CoachMarkdown` disparaît (la comparaison de réglages passe par `AiAnswer`).
+- **Ollama** : la règle de la page Coach prime — pas de réflexion sauf option « Laisser réfléchir le modèle » (alors marge de 6 144 jetons) ; jamais pour une réponse radio ni pour du JSON. La règle « coupée jusqu'à 1 500 jetons » de l'autre branche est donc absorbée ; test adapté.
+- **Consignes** : règle de conversation de la branche d'audit (rubriques facultatives, demander une précision si la question est vague — demande explicite du mainteneur) + la ligne « 3 éléments ou plus : liste » de la page Coach.
+- **Télémétrie, numérotation des virages** : version de la page Coach (la branche d'audit en avait une copie plus ancienne, entrée par le commit « travail en cours de toutes les sessions »).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9507 OK, `cargo check` OK. **Pas vu à l'écran après fusion.**
+- 📋 **Prochaine étape** : essai par le mainteneur de la page Coach et du coach de séance après fusion ; puis décider de pousser.
+
 ### 2026-12-05 (overlays, retour testeur) — Overlays « Tours du relais » et « Chat du jeu »
 
 - Retour d'un testeur (forum LMU) : il veut la liste de ses temps par relais en overlay (LMU ne la donne pas) et un chat du jeu déplaçable. Précision obtenue : il parle bien du **chat texte du jeu**, pas d'un graphique.

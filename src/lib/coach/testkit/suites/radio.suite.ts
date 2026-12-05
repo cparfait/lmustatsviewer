@@ -63,6 +63,7 @@ import es from "@/i18n/es";
 import de from "@/i18n/de";
 import it from "@/i18n/it";
 import { readFileSync } from "node:fs";
+import { lapVoiceText } from "@/lib/lapVoiceText";
 import {
   createCoachVoiceState,
   observeCorner,
@@ -732,10 +733,24 @@ function cloudSegmentsSuite() {
   eq(say("12 tours restants"), ["douze", "tours restants"], "tours restants (réponse)");
   eq(say("1 tour restant"), ["un", "tour restant"], "tours restants (singulier)");
   eq(
-    say("Écart au leader : une minute 23.4"),
-    ["Écart au leader", "une", "minute", "vingt-trois", "virgule", "quatre"],
+    say("Écart au leader : une minute, 23, 4"),
+    ["Écart au leader", "une", "minute", "vingt-trois", "quatre"],
     "chrono imbriqué (vLapTime dans vGapLeader)",
   );
+  eq(
+    say("Écart au leader : 2 minutes, 8, 127"),
+    ["Écart au leader", "deux", "minutes", "huit", "cent", "vingt-sept"],
+    "chrono imbriqué, plusieurs minutes (vLapTimeMany)",
+  );
+  const trFr = ((k: string, vars?: Record<string, unknown>) =>
+    String((fr as never as { live: Record<string, string> }).live[k.replace("live.", "")]).replace(
+      /\{\{(\w+)\}\}/g,
+      (_m, n: string) => String(vars?.[n] ?? ""),
+    )) as never;
+  eq(lapVoiceText(1, "53.760", trFr), "une minute, 53, 760", "chrono dit : une minute, 53, 760");
+  eq(lapVoiceText(2, "8.127", trFr), "2 minutes, 8, 127", "chrono dit : 2 minutes, 8, 127");
+  eq(lapVoiceText(2, "23.4", trFr), "2 minutes, 23, 4", "chrono dit au dixième");
+  eq(lapVoiceText(0, "53.7", trFr), "53.7 secondes", "moins d'une minute : inchangé");
   eq(
     say("Pluie probable, 40 pour cent, dans environ 5 minutes"),
     ["Pluie probable", "quarante", "pour cent", "dans environ", "cinq", "minutes"],
@@ -857,10 +872,7 @@ function cloudSegmentsSuite() {
     const tr = ((k: string, vars?: Record<string, unknown>) => fill(b.live[k.replace("live.", "")], vars)) as unknown as Tr;
     const lap = (s: number) => {
       const m = Math.floor(s / 60);
-      return (tr as unknown as (k: string, v: Record<string, unknown>) => string)("live.vLapTime", {
-        min: m === 1 ? b.live.vMinOne : m,
-        sec: (s - m * 60).toFixed(1),
-      });
+      return lapVoiceText(m, (s - m * 60).toFixed(1), tr as never);
     };
     for (const name of ["Autodromo Nazionale Monza", "Circuit de Spa-Francorchamps", "Paul Ricard - ELMS"]) {
       for (const variant of [0, 1]) {

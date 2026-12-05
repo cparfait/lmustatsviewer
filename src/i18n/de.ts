@@ -1373,6 +1373,8 @@ export default {
     vTyreWear: "Kritischer Reifenverschleiß | Reifen stark abgefahren, Vorsicht | Die Reifen sind am Ende",
     vColdTyres: "Achtung, kalte Reifen | Reifen noch kalt, ruhig angehen | Kalte Reifen, vorsichtig diese Runde",
     vLapTime: "{{min}} Minute {{sec}}",
+    vLapTimeMany: "{{min}} Minuten {{sec}}",
+    lapVoiceDec: ".",
     vLapTimeShort: "{{sec}} Sekunden",
     /* Gesprochene Form von "1" Minute. */
     vMinOne: "eine",

@@ -1373,6 +1373,8 @@ export default {
     vTyreWear: "Desgaste de neumáticos crítico | Neumáticos muy gastados, cuidado | Los neumáticos están al límite",
     vColdTyres: "Atención, neumáticos fríos | Neumáticos aún fríos, con calma | Gomas frías, cuidado esta vuelta",
     vLapTime: "{{min}} minuto {{sec}}",
+    vLapTimeMany: "{{min}} minutos {{sec}}",
+    lapVoiceDec: ".",
     vLapTimeShort: "{{sec}} segundos",
     /* Forma hablada de "1" minuto. */
     vMinOne: "un",

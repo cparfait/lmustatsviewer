@@ -1372,6 +1372,8 @@ export default {
     vTyreWear: "Usura gomme critica | Gomme molto consumate, attenzione | Le gomme sono finite",
     vColdTyres: "Attenzione, gomme fredde | Gomme ancora fredde, vai piano | Gomme fredde, prudenza in questo giro",
     vLapTime: "{{min}} minuto {{sec}}",
+    vLapTimeMany: "{{min}} minuti {{sec}}",
+    lapVoiceDec: ".",
     vLapTimeShort: "{{sec}} secondi",
     /* Forma parlata di « 1 » minuto — « un » in italiano (« un minuto »). */
     vMinOne: "un",

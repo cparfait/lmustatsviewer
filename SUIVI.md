@@ -882,6 +882,17 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 12) — Chrono parlé : « 2 minutes, 8, 127 » (audit 7.4)
+
+- Verdict d'écoute du mainteneur sur la page autonome : **« Tour bouclé, 2 minutes, 8, 127 »** — « minute(s) » accordé, une pause après, et une pause à la place du mot « virgule ».
+- ✅ `src/lib/lapVoiceText.ts` (nouveau) : forme parlée d'un chrono, commune à l'ingénieur (`useRaceEngineer.ts`), au spotter (`spotter.ts`) et à l'aperçu des messages (`VoiceMessagesModal.tsx`), qui portaient chacun la même formule.
+- ✅ i18n, 5 langues : `live.vLapTimeMany` (deux minutes et plus, au pluriel) et `live.lapVoiceDec` (ce qui remplace le point des secondes : « , » en français, « . » ailleurs). Français seul : virgule après « minute(s) ». Les quatre autres langues gardent leur mot de décimale et gagnent seulement le pluriel.
+- ✅ Voix préparée (`cloudVoiceSegments.ts`) : « 23, 4 » / « 8, 127 » se découpe en deux nombres séparés d'une pause.
+- ✅ `tsc -b` OK, eslint 0 erreur sur les fichiers touchés, `npm test` 9281 OK (tests du format dans `radio.suite.ts`, phrase d'accueil de `voice.suite.ts` mise au nouveau format).
+- ⚠️ Limites : millièmes commençant par zéro (« 11, 045 » est lu « quarante-cinq ») ; sous la minute, `vLapTimeShort` est inchangé (« 53.7 secondes » → « virgule ») ; pluriel des quatre autres langues **non écouté** ; un paquet de voix préparée déjà installé n'a pas forcément les nouveaux morceaux (repli sur la voix locale jusqu'à régénération). **Non entendu dans l'app.**
+- ✅ Dossier temporaire `ecoute-minutes/` supprimé.
+- 📋 **Prochaine étape** : écoute en piste par le mainteneur (tour bouclé, meilleur tour, écart au leader) ; décider du cas des millièmes en zéro et du chrono sous la minute.
+
 ### 2026-12-05 (suite 11) — Page d'écoute : version autonome, hors de l'app
 
 - Le mainteneur écoutait mon banc d'essai dans le navigateur (hors Tauri, sans Piper : seuls les bips radio sortaient) et voulait une page hors de l'app. La page de la suite 10 (`VoiceListenCheck.tsx`, route `/ecoute`, lien du pied de page) est **retirée**.

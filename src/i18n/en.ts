@@ -1372,6 +1372,8 @@ export default {
     vTyreWear: "Critical tyre wear | Tyres are badly worn, careful | The tyres are finished",
     vColdTyres: "Careful, cold tyres | Tyres still cold, take it easy | Cold rubber, careful this lap",
     vLapTime: "{{min}} minute {{sec}}",
+    vLapTimeMany: "{{min}} minutes {{sec}}",
+    lapVoiceDec: ".",
     vLapTimeShort: "{{sec}} seconds",
     /* Spoken form of "1" minute (kept numeric in English). */
     vMinOne: "1",

@@ -18,6 +18,7 @@ import { buildRivalInfo } from "@/lib/rival";
 import { computeStrategy, fuelToEnd } from "@/lib/strategy";
 import { scopedPosition, type ScopedPosition } from "@/lib/livePosition";
 import { radioClass } from "@/lib/engineer/text";
+import { lapVoiceText } from "@/lib/lapVoiceText";
 
 /** Écart max (s) pour considérer un rival « à portée » (commande Rival). */
 const RIVAL_MAX_GAP = 3;
@@ -29,9 +30,7 @@ export function lapVoice(s: number, t: Tr): string {
   if (!s || s <= 0 || !isFinite(s)) return "";
   const m = Math.floor(s / 60);
   const sec = (s - m * 60).toFixed(3);
-  return m > 0
-    ? t("live.vLapTime", { min: m === 1 ? t("live.vMinOne") : m, sec })
-    : t("live.vLapTimeShort", { sec });
+  return lapVoiceText(m, sec, t as never);
 }
 
 /**

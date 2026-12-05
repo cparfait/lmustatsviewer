@@ -1372,7 +1372,9 @@ export default {
     vFuelLaps: "Carburant : environ {{n}} tours restants | Encore environ {{n}} tours d'essence | Il te reste environ {{n}} tours de carburant",
     vTyreWear: "Usure pneus critique | Pneus très usés, attention | Les pneus sont au bout",
     vColdTyres: "Attention, pneus froids | Pneus encore froids, vas-y doucement | Gommes froides, prudence ce tour",
-    vLapTime: "{{min}} minute {{sec}}",
+    vLapTime: "{{min}} minute, {{sec}}",
+    vLapTimeMany: "{{min}} minutes, {{sec}}",
+    lapVoiceDec: ", ",
     vLapTimeShort: "{{sec}} secondes",
     /* Forme parlée de « 1 » minute — « une » en français (sinon le TTS dit
        « un minute » au masculin). Injecté à la place de {{min}} quand min = 1. */

@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Race engineer: with several minutes, lap times are now said \"2 minutes\" instead of \"2 minute\".",
+            fr: "Ingénieur de course : les chronos sont dits « 2 minutes, 8, 127 », avec « minutes » au pluriel et des pauses à la place du mot « virgule ».",
+            es: "Ingeniero de carrera: con varios minutos, los tiempos de vuelta se dicen ahora «2 minutos» en lugar de «2 minuto».",
+            de: "Renningenieur: Bei mehreren Minuten werden Rundenzeiten jetzt mit „2 Minuten“ statt „2 Minute“ angesagt.",
+            it: "Ingegnere di gara: con più minuti, i tempi sul giro vengono ora detti «2 minuti» invece di «2 minuto».",
+          },
+          {
             en: "Accessibility: the \"What's new\" window and the re-index confirmation now keep the Tab key inside them and give focus back when closed.",
             fr: "Accessibilité : la fenêtre des nouveautés et la confirmation de réindexation gardent la touche Tab à l'intérieur et rendent le focus à la fermeture.",
             es: "Accesibilidad: la ventana de novedades y la confirmación de reindexación mantienen la tecla Tab en su interior y devuelven el foco al cerrarse.",

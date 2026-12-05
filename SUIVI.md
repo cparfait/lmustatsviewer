@@ -847,6 +847,18 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach IA : une seule numérotation des virages, setup lié au coach télémétrie
+
+**Demande** (revue des prompts, session parente) : trois numérotations de virages coexistaient dans le contexte IA (ordre de détection, numéros ApexPoints décalés, numéros officiels) ; le coach télémétrie écrivait « setup not linked » en dur.
+
+- ✅ **Règle unique** (`src/lib/ai/knowledge/corner-numbering.ts`) : seul le numéro officiel s'écrit « T… ». Les virages détectés s'écrivent « C1, C2… » et portent le nom officiel entre crochets quand le tracé connu du circuit permet de rattacher le sommet au repère officiel (≤ 80 m, via `officialCornerDists` / `nearestCorner` de `cornerVoice.ts`) : « C3 [La Source (T1)] ». Une note (`DETECTED_CORNERS_NOTE`) explique la convention une fois avant les blocs (C… propres à chaque tour, rapprochement par la position km, jamais de numéro inventé).
+- ✅ Appliquée à `summarizeCorners`, `summarizeLapMetrics`, `summarizeTheoreticalBest`, `summarizeLapAnalysis` (paramètre `namer` facultatif) ; `Corner` et `ApexBest` gagnent `apexDist`. Repérage chargé par `loadCornerNamer` (`session-telemetry.ts`, tracé lu une fois par circuit, nul non mis en cache car le tracé peut s'apprendre en roulant) ; post-course et coach télémétrie.
+- ✅ **Guide de freinage** (`braking-guide.ts`) : les numéros ApexPoints ne sont plus écrits ; numéro officiel retrouvé par le nom (`officialNumberForName` : exact, puis mots entiers, parenthèse, noms composés « A / B »), sinon nom seul. Ex. Imola « Tosa (T7) » au lieu de « T5 Tosa ». `trackCornerNames` réutilise le même regroupement officiel.
+- ✅ **Coach télémétrie** : `loadLinkedSetupText` (session rattachée via `telemetry.linkForFile`, option `FLAG_TELEM_LINK`, puis `setups.getForSession` + `buildSetupSummary`) ; `buildTelemetryContext` prend `setupText` et ne garde « Car setup (.svm): not linked. » qu'en son absence.
+- ✅ Suite `numbering.suite.ts` ; `tsc` propre, `npm test` 9 207/9 207 (base `cdcc425`). Changelog 1.0.11 (fixed). Non vérifié dans l'app avec une vraie séance.
+- ⚠️ Non traité : le coach live (`engineer/ask.ts`, `windows.ts`) écrit encore « T{n} » de détection dans ses diagnostics.
+- 📋 **Prochaine étape** : contrôler en jeu une analyse télémétrie à Spa ou Monza (repères officiels présents) que les virages arrivent en « C… [Nom (Tn)] » et que le setup lié apparaît ; puis aligner le coach live sur la même convention.
+
 ### 2026-12-04 — Coach IA : fenêtre d'analyse élargie, rubriques en cartes colorées
 
 **Demande** (Cris) : élargir la fenêtre d'analyse et la mettre en page plus lisiblement, avec quelques couleurs.

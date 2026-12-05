@@ -13,6 +13,7 @@
  */
 
 import type { Corner } from "./corners";
+import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
 
 export interface CornerAnalysis extends Corner {
   /** Distance (m) de l'apex. */
@@ -216,7 +217,7 @@ function dominantPhase(pl: CornerAnalysis["phaseLoss"]): string {
   return ` — mostly ${top[0]} (${Math.round((top[1] / total) * 100)}%)`;
 }
 
-export function summarizeLapAnalysis(a: LapAnalysis): string {
+export function summarizeLapAnalysis(a: LapAnalysis, namer?: CornerNamer | null): string {
   if (!a.hasRef || a.corners.length === 0) return "";
   const lines: string[] = [];
   lines.push("## Corner comparison vs reference lap (apex speed + time lost)");
@@ -235,14 +236,14 @@ export function summarizeLapAnalysis(a: LapAnalysis): string {
     lines.push("Focus zones (most time lost):");
     for (const c of focus) {
       lines.push(
-        `  T${c.n}: apex ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}${dominantPhase(c.phaseLoss)}`,
+        `  ${cornerTag(c.n, c.apexDist, namer)}: apex ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}${dominantPhase(c.phaseLoss)}`,
       );
     }
   }
   // Tous les virages (vue compacte).
   lines.push("All corners:");
   for (const c of a.corners) {
-    lines.push(`  T${c.n} @ ${(c.apexDist / 1000).toFixed(2)} km: ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}`);
+    lines.push(`  ${cornerTag(c.n, c.apexDist, namer)} @ ${(c.apexDist / 1000).toFixed(2)} km: ${c.minSpeed.toFixed(0)} km/h${fmtDelta(c.speedDelta)}${fmtLost(c.timeLost)}`);
   }
   if (a.slowest) {
     lines.push(`Slowest point: ${a.slowest.speed.toFixed(0)} km/h @ ${(a.slowest.dist / 1000).toFixed(2)} km`);

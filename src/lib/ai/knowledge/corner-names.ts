@@ -15,7 +15,7 @@
  */
 
 import { CORNER_TABLE, type CornerTable } from "@/data/cornerNames";
-import { cornerTableFor } from "@/lib/trackCorners";
+import { groupNumber, officialCornerGroups } from "./corner-numbering";
 import { BRAKING_GUIDE } from "./braking-guide-data";
 import { matchBrakingTrackId } from "./braking-guide";
 
@@ -42,21 +42,8 @@ export function trackCornerNames(track: string, course = "", table: CornerTable[
     seen.add(k);
     out.push(name);
   };
-  const fiche = cornerTableFor(course || track, table) ?? (course ? cornerTableFor(track, table) : null);
-  if (fiche) {
-    // Numéros consécutifs d'un même nom regroupés (« Raidillon (T3-4) »).
-    const groups: { name: string; nums: string[] }[] = [];
-    for (const c of fiche.corners) {
-      if (!c.name) continue;
-      const last = groups[groups.length - 1];
-      if (last && last.name === c.name) last.nums.push(c.n);
-      else groups.push({ name: c.name, nums: [c.n] });
-    }
-    for (const g of groups) {
-      const n = g.nums.length > 1 ? `${g.nums[0]}-${g.nums[g.nums.length - 1]}` : g.nums[0];
-      add(`${g.name} (T${n})`);
-    }
-  }
+  // Numéros consécutifs d'un même nom regroupés (« Raidillon (T3-4) »).
+  for (const g of officialCornerGroups(track, course, table)) add(`${g.name} (${groupNumber(g)})`);
   const id = matchBrakingTrackId(track, course);
   const guide = id ? BRAKING_GUIDE.find((t) => t.id === id) : null;
   for (const c of guide?.corners ?? []) {

@@ -54,9 +54,12 @@ import { buildTelemetryContext } from "@/lib/ai/context/telemetry-context";
 import {
   buildSessionTelemetryText,
   loadElectronicsText,
+  loadCornerNamer,
   loadFastestLapTexts,
+  loadLinkedSetupText,
   loadTheoreticalBestText,
 } from "@/lib/ai/context/session-telemetry";
+import type { CornerNamer } from "@/lib/ai/knowledge/corner-numbering";
 import { buildCommunityReferenceText } from "@/lib/ai/context/community-context";
 import { loadEventLocator, type EventLocator } from "@/lib/eventLocator";
 import { summarizeLapAnalysis, type LapAnalysis } from "@/lib/telemetry/analysis";
@@ -1236,12 +1239,25 @@ export function TelemetryCoachPanel({
   const [cornersText, setCornersText] = useState("");
   const [metricsText, setMetricsText] = useState("");
   const [bestApexText, setBestApexText] = useState("");
+  // Setup de la session rattachée à l'enregistrement, et repérage officiel des virages.
+  const [setupText, setSetupText] = useState("");
+  const [namer, setNamer] = useState<CornerNamer | null>(null);
   useEffect(() => {
     let cancelled = false;
     setElecText("");
     setCornersText("");
     setMetricsText("");
     setBestApexText("");
+    setSetupText("");
+    setNamer(null);
+    loadLinkedSetupText(meta)
+      .then((txt) => !cancelled && setSetupText(txt))
+      .catch(() => {
+        /* pas de session rattachée / pas de setup lié → contexte sans setup */
+      });
+    loadCornerNamer(meta.info.track, meta.info.track_layout)
+      .then((n) => !cancelled && setNamer(() => n))
+      .catch(() => {});
     loadElectronicsText(meta)
       .then((txt) => !cancelled && setElecText(txt))
       .catch(() => {});
@@ -1286,7 +1302,7 @@ export function TelemetryCoachPanel({
     };
   }, [meta]);
 
-  const comparisonText = analysis ? summarizeLapAnalysis(analysis) : "";
+  const comparisonText = analysis ? summarizeLapAnalysis(analysis, namer) : "";
   // Connaissance circuit : freinages ApexPoints + guide vidéo/transcription, couplés.
   const knowledgeText = useMemo(
     () =>
@@ -1309,8 +1325,9 @@ export function TelemetryCoachPanel({
         bestApexText,
         historyText,
         knowledgeText,
+        setupText,
       ),
-    [meta, elecText, cornersText, comparisonText, metricsText, bestApexText, historyText, knowledgeText],
+    [meta, elecText, cornersText, comparisonText, metricsText, bestApexText, historyText, knowledgeText, setupText],
   );
   // Objectifs épinglés : même clé de combo que le post-race — `car_model` est déjà
   // résolu par le backend en `unique_car_name` (via veh_name, correspondance exacte)

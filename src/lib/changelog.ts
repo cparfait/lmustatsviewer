@@ -418,6 +418,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "Dashboard: Eine negative beste Verbesserung erscheint nicht mehr als „+-3“, und gleichauf liegende Favoriten wechseln nicht mehr von Start zu Start.",
             it: "Dashboard: una migliore progressione negativa non appare più come «+-3», e i preferiti a pari merito non cambiano più da un avvio all'altro.",
           },
+          {
+            en: "AI Coach: corners are called by their official name and number, without mixing up numberings. The telemetry coach also takes the session's setup into account when one is linked.",
+            fr: "Coach IA : les virages sont désignés par leur nom et leur numéro officiels, sans mélanger les numérotations. Le coach de télémétrie tient aussi compte du setup de la session quand il est lié.",
+            es: "Coach IA: las curvas se designan por su nombre y número oficiales, sin mezclar numeraciones. El coach de telemetría también tiene en cuenta el setup de la sesión cuando está vinculado.",
+            de: "KI-Coach: Kurven werden mit ihrem offiziellen Namen und ihrer offiziellen Nummer bezeichnet, ohne Nummerierungen zu vermischen. Der Telemetrie-Coach berücksichtigt auch das Setup der Session, wenn eines verknüpft ist.",
+            it: "Coach IA: le curve sono indicate con nome e numero ufficiali, senza mescolare le numerazioni. Il coach di telemetria tiene conto anche del setup della sessione quando è collegato.",
+          },
         ],
       },
     ],

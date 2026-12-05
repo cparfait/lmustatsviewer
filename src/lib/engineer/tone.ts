@@ -23,8 +23,6 @@ export type Tone = "prudent" | "normal" | "attaque";
 
 /** Durée de tenue avant d'adopter un niveau moins contraint (s). */
 export const TONE_HOLD_S = 30;
-/** Début de course où l'on assure (fraction). */
-export const PHASE_START = 0.15;
 /** Fin de course où l'on peut lâcher les chevaux (fraction). */
 export const PHASE_END = 0.8;
 /** Gomme restante (%) sous laquelle on ménage. */

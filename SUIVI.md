@@ -882,6 +882,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 5) — `PHASE_START` retirée (décision du mainteneur)
+
+- `engineer/tone.ts` : la constante « début de course où l'on assure » (0,15) n'était lue nulle part. Décision du mainteneur : la retirer plutôt que brancher une prudence de début de course sur le ton. Comportement en course inchangé (le calme radio du départ reste porté par `START_CALM_S`, `engineer/policy.ts`).
+- ✅ `tsc -b` OK, `npm test` OK. Pas d'entrée de changelog (rien de visible).
+- Exports sans usage encore en attente d'un avis : `AiCoachHelpModal`, `DictationEngine`, `compareRadioStyles`, `drawWrapped` / `canvasPng`, `isCapped`.
+- 📋 **Prochaine étape** : essais du mainteneur dans l'app (visite guidée, modales, liens Classements) ; 5.6 et 7.2 quand `ConfigV2.tsx` est libre.
+
 ### 2026-12-05 (suite 4) — Audit 7.1 : visite guidée sur la coquille commune
 
 - ✅ `GuidedTour.tsx` rendu dans `<Modal backdropClose={false} className="z-[60] block bg-transparent backdrop-blur-none">` : le voile de la coquille est transparent, la découpe (anneau + ombre portée) assombrit comme avant. `createPortal`, le `role="dialog"` interne et l'Échap maison retirés (Radix s'en charge) ; les flèches ← → restent. Nom accessible = titre de l'étape. `autoFocus` sur « Suivant » (sinon Radix prend le premier bouton, la voix).

@@ -94,11 +94,11 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Nuova pagina Coach: parla con il Coach IA fuori da una sessione (progressi, circuiti, auto). Nomina un circuito e riceverà tutto il tuo storico lì.",
           },
           {
-            en: "Coach page: a “Full review” button writes a report on your whole history, and naming a track also compares your records with the community.",
-            fr: "Page Coach : un bouton « Bilan complet » rédige un rapport sur tout ton historique, et citer un circuit compare aussi tes records à la communauté.",
-            es: "Página Coach: un botón «Balance completo» redacta un informe sobre todo tu historial, y nombrar un circuito también compara tus récords con la comunidad.",
-            de: "Coach-Seite: Ein Button „Vollständige Bilanz“ schreibt einen Bericht über deine gesamte Historie, und eine genannte Strecke vergleicht deine Rekorde auch mit der Community.",
-            it: "Pagina Coach: un pulsante «Bilancio completo» scrive un rapporto su tutto il tuo storico, e nominare un circuito confronta anche i tuoi record con la community.",
+            en: "Coach page: a “Full review” button writes a report on your whole history, a “Compare with the community” button ranks your most-driven combos against other drivers, and naming a track adds that comparison too.",
+            fr: "Page Coach : un bouton « Bilan complet » rédige un rapport sur tout ton historique, un bouton « Comparer à la communauté » situe tes combos les plus roulés face aux autres pilotes, et citer un circuit ajoute aussi cette comparaison.",
+            es: "Página Coach: un botón «Balance completo» redacta un informe sobre todo tu historial, un botón «Comparar con la comunidad» sitúa tus combos más rodados frente a otros pilotos, y nombrar un circuito también añade esa comparación.",
+            de: "Coach-Seite: Ein Button „Vollständige Bilanz“ schreibt einen Bericht über deine gesamte Historie, ein Button „Mit der Community vergleichen“ ordnet deine meistgefahrenen Kombos gegenüber anderen Fahrern ein, und eine genannte Strecke fügt diesen Vergleich ebenfalls hinzu.",
+            it: "Pagina Coach: un pulsante «Bilancio completo» scrive un rapporto su tutto il tuo storico, un pulsante «Confronta con la community» colloca le tue combo più guidate rispetto agli altri piloti, e nominare un circuito aggiunge anche questo confronto.",
           },
           {
             en: "AI Coach with Ollama: it tells you when the local model is not loaded yet, and a button loads it before your first question.",

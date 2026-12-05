@@ -591,6 +591,8 @@ export default {
     disabled: "The AI Coach is off. Turn it on in Settings → AI Coach.",
     report: "Full review",
     reportDesc: "Report on your whole history: strengths, areas to improve, tracks, cars, priorities. Takes longer to generate.",
+    community: "Compare with the community",
+    communityDesc: "Your records against other drivers on your most-driven combos: rank, sectors, next step.",
   },
   coach: {
     title: "AI Coach — post-race analysis",

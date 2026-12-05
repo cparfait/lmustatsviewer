@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, TrackCarSummaryRow } from "@/lib/api";
-import { communityCombos, recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
+import { communityCombos, mostDrivenCombos, recentSessionsText, tracksInQuestion } from "@/lib/ai/context/general-context";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -183,6 +183,13 @@ export function run(): void {
     eq(tracksInQuestion("Portimão en GT3", dbTracks).join("|"), "Algarve International Circuit", "accent ignoré, Portimão → Algarve");
     eq(tracksInQuestion("quelle voiture me va le mieux en espace de freinage ?", dbTracks).join("|"), "", "« espace » n'est pas Spa ; aucun circuit");
     eq(tracksInQuestion("un circuit international rapide ?", dbTracks).join("|"), "", "mots génériques ignorés");
+    // « Comparer à la communauté » : combos les plus roulés (séances cumulées), meilleur record de chacun.
+    const driven = mostDrivenCombos(
+      [row("BMW M4 LMGT3", 140.5, 3), row("Mercedes-AMG LMGT3", 139.9, 5), row("Ferrari 296", 100, 7, "Monza"), row("McLaren", 0, 50, "Imola")],
+      2,
+    );
+    eq(driven.map((r) => `${r.track}|${r.car}`).join(" / "), "Spa|Mercedes-AMG LMGT3 / Monza|Ferrari 296",
+      "Spa (8 séances cumulées) avant Monza (7), meilleur record ; pas de tour → ignoré");
     // Référence communautaire hors séance : combos retenus (voiture citée, meilleur par tracé × classe).
     const spa = [
       row("BMW M4 LMGT3", 140.5, 3), row("Mercedes-AMG LMGT3", 139.9, 5),

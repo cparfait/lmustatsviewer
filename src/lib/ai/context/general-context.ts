@@ -50,28 +50,67 @@ export function communityCombos(question: string, rows: RecordOverviewRow[]): Re
   return [...best.values()].sort((a, b) => b.record_date - a.record_date).slice(0, MAX_COMMUNITY_COMBOS);
 }
 
+/** Référence communautaire d'un record du pilote, titrée par son combo ("" si indisponible). */
+function communityForRecord(r: RecordOverviewRow): Promise<string> {
+  return communityReferenceFor({
+    track: r.track,
+    course: r.track_course,
+    carClass: r.car_class,
+    best: r.best_lap,
+    sectors: [r.best_lap_s1, r.best_lap_s2, r.best_lap_s3],
+    car: r.car,
+  })
+    .then((t) =>
+      t.replace(
+        "## Community reference",
+        `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
+      ),
+    )
+    .catch(() => "");
+}
+
 /** Références communautaires des combos retenus d'un circuit ("" si serveur indisponible). */
 async function communityForTrack(question: string, rows: RecordOverviewRow[]): Promise<string> {
-  const texts = await Promise.all(
-    communityCombos(question, rows).map((r) =>
-      communityReferenceFor({
-        track: r.track,
-        course: r.track_course,
-        carClass: r.car_class,
-        best: r.best_lap,
-        sectors: [r.best_lap_s1, r.best_lap_s2, r.best_lap_s3],
-        car: r.car,
-      })
-        .then((t) =>
-          t.replace(
-            "## Community reference",
-            `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
-          ),
-        )
-        .catch(() => ""),
-    ),
-  );
+  const texts = await Promise.all(communityCombos(question, rows).map(communityForRecord));
   return texts.filter(Boolean).join("\n\n");
+}
+
+/** Combos comparés par « Comparer à la communauté ». */
+const MAX_COMPARE_COMBOS = 8;
+
+/**
+ * Combos les plus roulés (tracé × classe, séances cumulées), avec le meilleur record
+ * du pilote sur chacun. Pur, testable.
+ */
+export function mostDrivenCombos(rows: RecordOverviewRow[], max = MAX_COMPARE_COMBOS): RecordOverviewRow[] {
+  const combos = new Map<string, { best: RecordOverviewRow; sessions: number }>();
+  for (const r of rows) {
+    if (!(r.best_lap > 0) || !r.car_class) continue;
+    const k = `${r.track}|${r.track_course}|${r.car_class}`;
+    const cur = combos.get(k);
+    if (!cur) combos.set(k, { best: r, sessions: r.sessions_count });
+    else {
+      cur.sessions += r.sessions_count;
+      if (r.best_lap < cur.best.best_lap) cur.best = r;
+    }
+  }
+  return [...combos.values()]
+    .sort((a, b) => b.sessions - a.sessions)
+    .slice(0, max)
+    .map((c) => c.best);
+}
+
+/**
+ * « Comparer à la communauté » : référence communautaire des combos les plus roulés.
+ * Si le serveur ne répond pas, une ligne le dit (le modèle ne doit rien inventer).
+ */
+export async function communityCompareText(): Promise<string> {
+  const overview = await records.getOverview().catch(() => []);
+  const texts = (await Promise.all(mostDrivenCombos(overview).map(communityForRecord))).filter(Boolean);
+  if (!texts.length) {
+    return "## Community reference\nUnavailable: the community server did not answer or has too few drivers on these combos.";
+  }
+  return texts.join("\n\n");
 }
 
 /** Mots génériques des noms de circuit, jamais utilisés seuls pour reconnaître un circuit. */

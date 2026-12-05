@@ -49,3 +49,44 @@ export function generalReportPrompt(lang: string): string {
 
 /** Budget de sortie du bilan complet (5 rubriques chiffrées). */
 export const GENERAL_REPORT_MAX_TOKENS = 3000;
+
+const COMMUNITY: Record<string, string> = {
+  fr: `Compare mes records à ceux de la communauté sur mes combos les plus roulés. Rubriques titrées, dans cet ordre :
+## Points forts — les combos où je suis le mieux classé (rang, top %), chiffres à l'appui.
+## Points d'amélioration — les combos où l'écart à la médiane ou au palier au-dessus est le plus grand.
+## Secteurs — pour chaque combo faible, le secteur qui coûte le plus face aux pilotes juste devant moi.
+## Recommandations — 3 objectifs concrets et atteignables (temps cible du palier au-dessus).
+Une ou deux lignes par point, toujours avec un chiffre tiré des données. Si la référence communautaire est indisponible, dis-le et n'invente rien.`,
+  en: `Compare my records with the community on my most-driven combos. Titled sections, in this order:
+## Strengths — the combos where I rank best (rank, top %), with figures.
+## Areas to improve — the combos with the biggest gap to the median or to the next step.
+## Sectors — for each weak combo, the sector that costs the most against the drivers just ahead of me.
+## Recommendations — 3 concrete, reachable goals (target time of the next step).
+One or two lines per point, always with a figure from the data. If the community reference is unavailable, say so and invent nothing.`,
+  es: `Compara mis récords con los de la comunidad en mis combos más rodados. Secciones con título, en este orden:
+## Puntos fuertes — los combos donde mejor me clasifico (puesto, top %), con cifras.
+## Puntos a mejorar — los combos con mayor diferencia con la mediana o con el escalón superior.
+## Sectores — para cada combo flojo, el sector que más me cuesta frente a los pilotos justo delante.
+## Recomendaciones — 3 objetivos concretos y alcanzables (tiempo objetivo del escalón superior).
+Una o dos líneas por punto, siempre con una cifra de los datos. Si la referencia de la comunidad no está disponible, dilo y no inventes nada.`,
+  de: `Vergleiche meine Rekorde mit der Community auf meinen meistgefahrenen Kombos. Abschnitte mit Titel, in dieser Reihenfolge:
+## Stärken — die Kombos, auf denen ich am besten platziert bin (Rang, Top %), mit Zahlen.
+## Verbesserungspunkte — die Kombos mit dem größten Abstand zum Median oder zur nächsten Stufe.
+## Sektoren — für jede schwache Kombo der Sektor, der gegen die Fahrer direkt vor mir am meisten kostet.
+## Empfehlungen — 3 konkrete, erreichbare Ziele (Zielzeit der nächsten Stufe).
+Ein bis zwei Zeilen pro Punkt, immer mit einer Zahl aus den Daten. Ist die Community-Referenz nicht verfügbar, sag es und erfinde nichts.`,
+  it: `Confronta i miei record con quelli della community sulle mie combo più guidate. Sezioni con titolo, in quest'ordine:
+## Punti di forza — le combo in cui sono classificato meglio (posizione, top %), con cifre.
+## Punti da migliorare — le combo con il distacco maggiore dalla mediana o dal gradino superiore.
+## Settori — per ogni combo debole, il settore che costa di più rispetto ai piloti appena davanti.
+## Raccomandazioni — 3 obiettivi concreti e raggiungibili (tempo obiettivo del gradino superiore).
+Una o due righe per punto, sempre con una cifra presa dai dati. Se il riferimento della community non è disponibile, dillo e non inventare nulla.`,
+};
+
+/** Consigne de « Comparer à la communauté » (page Coach). */
+export function communityComparePrompt(lang: string): string {
+  return COMMUNITY[lang.slice(0, 2).toLowerCase()] ?? COMMUNITY.en;
+}
+
+/** Budget de sortie de la comparaison communauté. */
+export const COMMUNITY_COMPARE_MAX_TOKENS = 2000;

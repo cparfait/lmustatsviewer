@@ -591,6 +591,8 @@ export default {
     disabled: "Le Coach IA est désactivé. Active-le dans Configuration → Coach IA.",
     report: "Bilan complet",
     reportDesc: "Rapport sur tout ton historique : forces, axes de progrès, circuits, voitures, priorités. Plus long à générer.",
+    community: "Comparer à la communauté",
+    communityDesc: "Tes records face aux autres pilotes sur tes combos les plus roulés : rang, secteurs, palier suivant.",
   },
   coach: {
     title: "Coach IA — analyse post-course",

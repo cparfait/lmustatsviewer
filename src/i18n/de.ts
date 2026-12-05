@@ -591,6 +591,8 @@ export default {
     disabled: "Der KI-Coach ist deaktiviert. Aktiviere ihn unter Einstellungen → KI-Coach.",
     report: "Vollständige Bilanz",
     reportDesc: "Bericht über deine gesamte Historie: Stärken, Verbesserungen, Strecken, Autos, Prioritäten. Dauert länger.",
+    community: "Mit der Community vergleichen",
+    communityDesc: "Deine Rekorde gegen andere Fahrer auf deinen meistgefahrenen Kombos: Rang, Sektoren, nächste Stufe.",
   },
   coach: {
     title: "KI-Coach — Analyse nach dem Rennen",

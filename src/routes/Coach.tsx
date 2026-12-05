@@ -10,8 +10,18 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CoachPanel, type CoachPreset } from "@/components/AICoachPanel";
 import { useAppStore } from "@/stores/app";
-import { allTracksSummaryText, buildGeneralCoachContext, trackSummariesForQuestion } from "@/lib/ai/context/general-context";
-import { GENERAL_REPORT_MAX_TOKENS, generalReportPrompt } from "@/lib/ai/prompts/general";
+import {
+  allTracksSummaryText,
+  buildGeneralCoachContext,
+  communityCompareText,
+  trackSummariesForQuestion,
+} from "@/lib/ai/context/general-context";
+import {
+  COMMUNITY_COMPARE_MAX_TOKENS,
+  GENERAL_REPORT_MAX_TOKENS,
+  communityComparePrompt,
+  generalReportPrompt,
+} from "@/lib/ai/prompts/general";
 import { loadRecurring } from "@/lib/debrief/load";
 import { recurringContextText } from "@/lib/debrief/recurring";
 import type { LapLinks } from "@/lib/ai/lapLinks";
@@ -35,6 +45,7 @@ export function Coach() {
   }, []);
 
   // « Bilan complet » : tout l'historique, tous les circuits, rapport en rubriques.
+  // « Comparer à la communauté » : records des combos les plus roulés face au serveur communautaire.
   const presets = useMemo<CoachPreset[]>(
     () => [
       {
@@ -43,6 +54,13 @@ export function Coach() {
         prompt: generalReportPrompt(i18n.language),
         maxTokens: GENERAL_REPORT_MAX_TOKENS,
         extraContext: () => allTracksSummaryText(lapLinks, sent),
+      },
+      {
+        label: t("coachPage.community"),
+        desc: t("coachPage.communityDesc"),
+        prompt: communityComparePrompt(i18n.language),
+        maxTokens: COMMUNITY_COMPARE_MAX_TOKENS,
+        extraContext: () => communityCompareText(),
       },
     ],
     [t, i18n.language, lapLinks, sent],

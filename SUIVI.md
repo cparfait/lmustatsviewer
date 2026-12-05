@@ -1000,6 +1000,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 17) — Tout commité ; réponse de suivi du coach coupée
+
+- À la demande du mainteneur (« commit toutes les sessions », pour savoir où on en est) : commit `92c0b72` regroupant le travail non commité de toutes les sessions (76 fichiers modifiés, 7 nouveaux), puis `2a565d2` pour `AUDIT-2026-12-04.md` et `A-FAIRE-AUDIT-2026-12-04.md`. État vérifié avant : `tsc -b` OK, `npm test` 9309 OK. **`cargo test --lib` non relancé** (le lot contient du Rust) ; l'app compile et tourne en `tauri dev`. Rien n'est poussé.
+- ✅ Essai du mainteneur dans l'app : « qui est premier sur ce combo ? » → nom, temps et écart ; la question suivante donne les cartes colorées (Où se perd le temps, Cause, Action) avec les écarts par secteur au premier.
+- ✅ Retour (capture) : « Réponse incomplète : le fournisseur l'a interrompue » sur une question de suivi. Cause : `ASK_MAX_TOKENS = 600` (`AICoachPanel.tsx`), trop court pour une réponse en rubriques. Porté à **1500** (plafond, pas cible ; l'analyse complète est à 3000).
+- 📋 **Prochaine étape** : reposer la question de suivi dans l'app ; relancer `cargo test --lib` ; décider de pousser la branche.
+
 ### 2026-12-05 (suite 16) — Coach IA : tête du classement du combo, questions vagues
 
 - Retour du mainteneur (capture) : à « qui est le joueur qui a les meilleurs classements ? », le coach répond qu'il n'a pas les données et propose une autre question… à laquelle il ne sait pas répondre non plus (phrase inventée par le modèle).

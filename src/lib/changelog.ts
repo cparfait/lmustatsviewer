@@ -342,6 +342,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "AI coach: a detailed answer to a follow-up question is no longer cut off midway.",
+            fr: "Coach IA : une réponse détaillée à une question de suivi n'est plus coupée en cours de route.",
+            es: "Coach IA: una respuesta detallada a una pregunta de seguimiento ya no se corta a medias.",
+            de: "KI-Coach: Eine ausführliche Antwort auf eine Folgefrage wird nicht mehr mittendrin abgeschnitten.",
+            it: "Coach IA: una risposta dettagliata a una domanda di approfondimento non viene più troncata a metà.",
+          },
+          {
             en: "Race engineer: with several minutes, lap times are now said \"2 minutes\" instead of \"2 minute\".",
             fr: "Ingénieur de course : les chronos sont dits « 2 minutes, 8, 127 » ou « 53 secondes, 760 », avec « minutes » au pluriel et des pauses à la place du mot « virgule ».",
             es: "Ingeniero de carrera: con varios minutos, los tiempos de vuelta se dicen ahora «2 minutos» en lugar de «2 minuto».",

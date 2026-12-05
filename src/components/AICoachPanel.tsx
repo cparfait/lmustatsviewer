@@ -79,8 +79,10 @@ import { writtenDriverName } from "@/lib/driverName";
 
 /** Nombre de tours d'historique envoyés (en plus du 1er message qui porte le contexte). */
 const HISTORY_TAIL = 8;
-/** Budget de tokens pour une question libre de suivi. */
-const ASK_MAX_TOKENS = 600;
+/** Budget de tokens pour une question libre de suivi. Plafond, pas cible : la consigne
+ *  demande une réponse courte, mais « propose-moi un plan » appelle une réponse en
+ *  rubriques que 600 jetons coupaient en route (retour du mainteneur, 2026-12-05). */
+const ASK_MAX_TOKENS = 1500;
 
 type Turn = { role: "user" | "assistant"; content: string; display?: string };
 

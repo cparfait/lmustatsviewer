@@ -1011,6 +1011,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 27) — Coach IA : questions par thème, repères renforcés ; étiquette OpenRouter
+
+- Demandes du mainteneur : (1) « la mise en forme (gras, couleurs) n'est pas optimisée » (capture : « 7.601s » sans couleur, bloc de deux phrases) ; (2) des questions préenregistrées pour guider le joueur, « une liste par thème » ; (3) OpenRouter affiché « Modèles gratuits » alors qu'il utilise une clé payante.
+- ✅ `AiAnswer.tsx` : `MARK_RE` reconnaît en plus l'écart sans signe (« 7.601s », en ambre : sens inconnu, donc ni rouge ni vert), la position « P10 », le rang « 102/109 » et le pourcentage (gras contrasté). `ventilate()` coupe aussi au point-virgule ; deux phrases longues (> 200 caractères) deviennent deux paragraphes ; pas de coupe si un gras ou une parenthèse est à cheval.
+- ✅ `CoachQuestionMenu.tsx` (nouveau) : bouton « Idées de questions », menu de 21 questions en 7 thèmes (classement, rythme, où je perds du temps, réglages, pneus / carburant / stratégie, course et incidents, progression), 5 langues (`coach.presets.*`). Un clic envoie la question (`ask(preset)`). Présent dans la zone de question et dans la barre de la fenêtre d'analyse (icône seule). Mêmes questions pour le post-course, la télémétrie et le live : certaines (course, stratégie) n'ont pas de données hors course, le coach le dira.
+- ✅ `AiProvidersPanel.tsx` : offre mixte (`freeTier.partial` avec `isFreeModel`) dont le modèle en service (analyse ou voix) est payant → ni étiquette ni ligne de limites sur la carte du fournisseur. Sans modèle en service chez ce fournisseur, l'étiquette reste.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9364 OK. **Vu dans le navigateur** (banc d'essai temporaire, supprimé) : réponse de la capture ventilée en tête + deux points, « 7.601s » ambre, « 102/109 », « 94% », « P10 » en gras, menu ouvert avec ses thèmes. Pas vu dans la fenêtre d'analyse réelle ni la carte OpenRouter.
+- ⏸️ Non fait : nom des pilotes en valeur (l'affichage ne sait pas reconnaître un nom ; il faudrait lui passer les noms du classement).
+- 📋 **Prochaine étape** : essai par le mainteneur ; ajuster la liste des questions selon ses retours ; décider pour les noms de pilotes.
+
 ### 2026-12-05 (suite 26) — Coach IA : rubriques larges et facultatives, pas de gabarit
 
 - Décision du mainteneur : **pas de gabarit de réponse imposé** (réponse / écart / action), cela bloquerait le style de réponse ; à la place, un choix très large de rubriques spécifiques, affichées seulement quand elles sont concernées.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { CoachQuestionMenu } from "@/components/CoachQuestionMenu";
 import { useTranslation } from "react-i18next";
 import {
   Brain,
@@ -507,8 +508,8 @@ export function CoachPanel({
   };
 
   /** Question libre (continue le fil ; injecte le contexte si c'est le 1er message). */
-  const ask = async () => {
-    const q = question.trim();
+  const ask = async (preset?: string) => {
+    const q = (preset ?? question).trim();
     if (!q || busy || sendingRef.current) return;
     sendingRef.current = true;
     setQuestion(""); // vidé tout de suite : la question est partie
@@ -614,6 +615,7 @@ export function CoachPanel({
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-2 py-1.5">
         <span className="min-w-0 flex-1 basis-40 pl-1 text-[11px] text-muted-foreground/70">{t("coach.askHint")}</span>
         <div className="ml-auto flex items-center gap-1.5">
+          <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} />
           {sttOk && (
             <Button
               size="icon"
@@ -938,6 +940,7 @@ export function CoachPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
+              <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} iconOnly />
               <Input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}

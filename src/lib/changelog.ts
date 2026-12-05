@@ -113,6 +113,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach: a new Question ideas button offers ready-made questions sorted by theme; one click sends the question.",
+            fr: "Coach IA : un nouveau bouton « Idées de questions » propose des questions toutes prêtes classées par thème ; un clic envoie la question.",
+            es: "Coach IA: un nuevo botón «Ideas de preguntas» propone preguntas ya hechas ordenadas por tema; un clic envía la pregunta.",
+            de: "KI-Coach: Ein neuer Button „Fragenideen“ bietet fertige Fragen nach Themen sortiert; ein Klick sendet die Frage.",
+            it: "Coach IA: un nuovo pulsante «Idee di domande» propone domande già pronte ordinate per tema; un clic invia la domanda.",
+          },
+          {
+            en: "AI answers: gaps without a sign, positions, ranks and percentages now stand out, and a semicolon starts a new point.",
+            fr: "Réponses de l'IA : les écarts sans signe, les positions, les rangs et les pourcentages ressortent désormais, et un point-virgule ouvre un nouveau point.",
+            es: "Respuestas de la IA: las diferencias sin signo, las posiciones, los puestos y los porcentajes destacan ahora, y un punto y coma abre un nuevo punto.",
+            de: "KI-Antworten: Abstände ohne Vorzeichen, Positionen, Ränge und Prozentwerte heben sich jetzt ab, und ein Semikolon beginnt einen neuen Punkt.",
+            it: "Risposte dell'IA: i distacchi senza segno, le posizioni, i posti e le percentuali ora risaltano, e un punto e virgola apre un nuovo punto.",
+          },
+          {
             en: "AI coach: detailed answers use a wider choice of sections (leaderboard, setup, tyres, fuel, strategy, incidents...) and show only the ones the question concerns.",
             fr: "Coach IA : les réponses détaillées disposent d'un choix plus large de rubriques (classement, réglages, pneus, carburant, stratégie, incidents…) et n'affichent que celles que la question concerne.",
             es: "Coach IA: las respuestas detalladas disponen de más apartados (clasificación, reglajes, neumáticos, combustible, estrategia, incidentes…) y solo muestran los que la pregunta concierne.",
@@ -396,6 +410,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             es: "Botón «Probar la IA»: la voz usa ahora la pronunciación que indicaste para tu nombre.",
             de: "Schaltfläche „KI testen“: Die Stimme verwendet jetzt die für deinen Vornamen eingegebene Aussprache.",
             it: "Pulsante «Prova l'IA»: la voce usa ora la pronuncia inserita per il tuo nome.",
+          },
+          {
+            en: "AI providers: OpenRouter (and other mixed offers) no longer shows the Free models label and free limits when you use a paid model.",
+            fr: "Fournisseurs d'IA : OpenRouter (et les autres offres mixtes) n'affiche plus l'étiquette « Modèles gratuits » ni les limites gratuites quand vous utilisez un modèle payant.",
+            es: "Proveedores de IA: OpenRouter (y las demás ofertas mixtas) ya no muestra la etiqueta «Modelos gratuitos» ni los límites gratuitos cuando usas un modelo de pago.",
+            de: "KI-Anbieter: OpenRouter (und andere gemischte Angebote) zeigt das Etikett „Kostenlose Modelle“ und die Gratis-Limits nicht mehr, wenn du ein kostenpflichtiges Modell nutzt.",
+            it: "Fornitori di IA: OpenRouter (e le altre offerte miste) non mostra più l'etichetta «Modelli gratuiti» né i limiti gratuiti quando usi un modello a pagamento.",
           },
           {
             en: "AI coach: asked about the leaderboard, it no longer gives your race finishing position in place of your leaderboard rank.",

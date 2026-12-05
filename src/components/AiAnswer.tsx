@@ -25,7 +25,7 @@ const DELTA_RE = /([+\-−]\d+(?:[.,]\d+)?\s?s)(?![\wÀ-ÿ])/g;
  *  - date « 2026-07-21 ».
  */
 const MARK_RE =
-  /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:])|(?<![\d.,:+\-−\wÀ-ÿ])\d{2,3}\.\d{3}(?![\d:%])|(?<![\wÀ-ÿ])(?:S|secteur |sector |sektor |settore )[1-3](?![\wÀ-ÿ])|(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-]))/gi;
+  /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:])|(?<![\d.,:+\-−\wÀ-ÿ])\d{1,3}[.,]\d{1,3}\s?s(?![\wÀ-ÿ])|(?<![\d.,:+\-−\wÀ-ÿ])\d{2,3}\.\d{3}(?![\d:%])|(?<![\wÀ-ÿ])(?:S|secteur |sector |sektor |settore )[1-3](?![\wÀ-ÿ])|(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])|(?<![\wÀ-ÿ.,/])P\d{1,3}(?![\wÀ-ÿ])|(?<![\d.,:/\wÀ-ÿ])\d{1,3}\s?\/\s?\d{1,3}(?![\d/.,:])|(?<![\d.,:\wÀ-ÿ])\d{1,3}(?:[.,]\d+)?\s?%)/gi;
 
 /** « 2026-07-21 » dans la langue de l'app (« 21 juillet 2026 ») ; date invalide → telle quelle. */
 function localDate(iso: string): string {
@@ -44,6 +44,22 @@ function renderTimes(text: string, keyBase: string): ReactNode[] {
       return (
         <span key={key} className="whitespace-nowrap font-semibold text-foreground">
           {localDate(part)}
+        </span>
+      );
+    }
+    // Position (« P10 »), rang (« 102/109 »), pourcentage (« top 5 % ») : en gras contrasté.
+    if (/^p\d/i.test(part) || /[/%]/.test(part)) {
+      return (
+        <span key={key} className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+          {part}
+        </span>
+      );
+    }
+    // Écart sans signe (« 7.601s ») : le sens n'est pas connu, donc ni rouge ni vert.
+    if (/^\d.*s$/i.test(part)) {
+      return (
+        <span key={key} className="whitespace-nowrap font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+          {part}
         </span>
       );
     }
@@ -317,6 +333,8 @@ function parseSections(text: string): MdSection[] {
 const SENTENCE_END = /(?<=[.!?…][)»”"]?)\s+(?=[«“„"(]?\p{Lu})/u;
 /** À partir de combien de phrases un paragraphe est ventilé. */
 const DENSE_SENTENCES = 3;
+/** Longueur à partir de laquelle deux phrases sont séparées en deux paragraphes. */
+const DENSE_CHARS = 200;
 
 /**
  * Paragraphe compact (trois phrases ou plus, typique d'un petit modèle qui ignore les
@@ -324,10 +342,20 @@ const DENSE_SENTENCES = 3;
  * pour que la réponse soit aérée quel que soit le modèle (demande du mainteneur, 2026-12-05).
  */
 function ventilate(text: string): MdBlock[] {
-  const parts = text.split(SENTENCE_END).map((s) => s.trim()).filter(Boolean);
-  // Gras à cheval sur deux phrases : on ne coupe pas, le marquage serait cassé.
-  if (parts.length < DENSE_SENTENCES || parts.some((s) => (s.match(/\*\*/g)?.length ?? 0) % 2 === 1))
-    return [{ kind: "p", text }];
+  // Un point-virgule sépare deux idées comme un point : la suite devient un point à part.
+  const parts = text
+    .split(SENTENCE_END)
+    .flatMap((s) => s.split(/\s*;\s+/))
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  // Gras ou parenthèse à cheval sur deux morceaux : on ne coupe pas, le texte serait cassé.
+  const broken = (s: string) =>
+    (s.match(/\*\*/g)?.length ?? 0) % 2 === 1 || (s.match(/\(/g)?.length ?? 0) !== (s.match(/\)/g)?.length ?? 0);
+  if (parts.length < 2 || parts.some(broken)) return [{ kind: "p", text }];
+  // Deux phrases : deux paragraphes si le bloc est long, sinon tel quel.
+  if (parts.length < DENSE_SENTENCES)
+    return text.length > DENSE_CHARS ? parts.map((p) => ({ kind: "p", text: p })) : [{ kind: "p", text }];
   return [
     { kind: "p", text: parts[0] },
     { kind: "ul", items: parts.slice(1) },

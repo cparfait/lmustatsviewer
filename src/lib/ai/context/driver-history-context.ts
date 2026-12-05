@@ -11,9 +11,9 @@
  * si le combo n'a pas d'autre session que celle-ci (pas d'historique utile).
  */
 
-import { records } from "../../api";
+import { queries, records } from "../../api";
 import { formatTime, formatSectorSeconds } from "../../utils";
-import type { RecordOverviewRow, SessionDetail } from "../../api";
+import type { RecordOverviewRow, SessionDetail, SessionListRow } from "../../api";
 import { addLapLink, type LapLinks } from "../lapLinks";
 
 /** Sessions récentes listées dans le contexte (au-delà : résumé via stats). */
@@ -209,19 +209,59 @@ export function trackOtherCarsText(
   return lines.join("\n");
 }
 
+/** Sessions récentes du circuit en autres voitures listées (au-delà : records ci-dessus). */
+const MAX_TRACK_SESSIONS = 12;
+
 /**
- * Historique du combo + records du circuit toutes voitures (post-course et
- * télémétrie) : sans le second, « aucune donnée Mercedes » revenait.
+ * Dernières sessions du pilote sur ce circuit **avec une autre voiture**, une par
+ * ligne (date, type, voiture, classe, meilleur tour, place en classe). Sans elle,
+ * à « compare cette course à mes autres courses ici », le coach n'avait que la
+ * voiture de la session (souvent une ou deux sessions) et un record par autre
+ * voiture : il ne comparait rien. "" s'il n'y a pas d'autre voiture.
+ */
+export function trackSessionsText(
+  rows: SessionListRow[],
+  currentCar: string,
+  currentSessionId?: number,
+  links?: LapLinks,
+): string {
+  const others = rows.filter((r) => r.session_id !== currentSessionId && r.car !== currentCar).slice(0, MAX_TRACK_SESSIONS);
+  if (!others.length) return "";
+  const lines = [
+    "## Your other sessions on this track — other cars (local database, newest first)",
+    "(lap times of another class are not comparable: compare class position, progression and consistency)",
+  ];
+  for (const r of others) {
+    const best = r.best_lap && r.best_lap > 0 ? formatTime(r.best_lap) : "no timed lap";
+    if (links && r.best_lap && r.best_lap > 0) {
+      addLapLink(links, r.best_lap, r.session_id, `${day(r.timestamp)} · ${r.session_type} · ${r.car}`);
+    }
+    const pos =
+      r.class_position > 0 && r.class_participants > 0 ? ` · P${r.class_position}/${r.class_participants} in class` : "";
+    lines.push(`${day(r.timestamp)} ${r.session_type} · ${r.car} (${r.car_class}): ${best}${pos}`);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Historique du combo + records du circuit toutes voitures + dernières sessions
+ * du circuit en autres voitures (post-course et télémétrie) : sans les deux
+ * derniers, « aucune donnée Mercedes » revenait et « compare à mes autres courses
+ * ici » restait sans réponse.
  */
 export async function buildTrackHistoryText(args: Parameters<typeof buildComboHistoryText>[0]): Promise<string> {
-  const [combo, others] = await Promise.all([
+  const [combo, others, sessions] = await Promise.all([
     buildComboHistoryText(args),
     records
       .getOverview()
       .then((rows) => trackOtherCarsText(rows, args.track, args.car, args.links, args.currentSessionId))
       .catch(() => ""),
+    queries
+      .getSessionsList({ track: args.track }, "Date", "desc", 1, MAX_TRACK_SESSIONS + 10)
+      .then((page) => trackSessionsText(page.rows, args.car, args.currentSessionId, args.links))
+      .catch(() => ""),
   ]);
-  return [combo, others].filter(Boolean).join("\n\n");
+  return [combo, others, sessions].filter(Boolean).join("\n\n");
 }
 
 /** Variante post-course : extrait la clé combo d'un `SessionDetail`. */

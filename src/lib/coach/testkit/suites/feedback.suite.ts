@@ -11,7 +11,8 @@ import { predictPitExit } from "@/lib/spotter";
 import { stripThinking, ThinkingStreamFilter } from "@/lib/ai/thinking";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { buildLiveContext } from "@/lib/ai/context/live-context";
-import { lastPbInfo, trackOtherCarsText } from "@/lib/ai/context/driver-history-context";
+import { lastPbInfo, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
+import type { SessionListRow } from "@/lib/api";
 import { addLapLink, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
 import { isHistoricalQuestion, recordsDigestText } from "@/lib/ai/context/records-context";
 import { enterChoice, exactOption } from "@/components/ui/combobox-logic";
@@ -133,6 +134,19 @@ export function run(): void {
     );
     eq(links.get("2:27.324")?.sessionId, 41, "record Mercedes → sa session");
     ok(!links.has("2:26.707"), "session courante : pas de lien vers elle-même");
+
+    // « Compare à mes autres courses ici » : sessions du circuit en autres voitures.
+    const sess = (id: number, car: string, best: number | null, pos = 0): SessionListRow =>
+      ({ session_id: id, session_type: "Race", timestamp: 1761400000 + id, car, car_class: "GT3",
+        best_lap: best, class_position: pos, class_participants: pos ? 12 : 0 }) as SessionListRow;
+    const list = [sess(818, "BMW M4 LMGT3", 114.1732, 3), sess(675, "Oreca 07", 149.13), sess(676, "Porsche 911 GT3 R LMGT3", null), sess(674, "Oreca 07", 109.73)];
+    const sl: LapLinks = new Map();
+    const st = trackSessionsText(list, "Oreca 07", 674, sl);
+    ok(st.includes("BMW M4 LMGT3 (GT3): 1:54.173 · P3/12 in class"), "autre voiture : meilleur tour et place en classe");
+    ok(st.includes("no timed lap") && !st.includes("Oreca"), "sans tour chronométré signalé ; voiture de la session exclue");
+    ok(st.includes("not comparable"), "rappel : temps d'une autre classe non comparables");
+    eq(sl.get("1:54.173")?.sessionId, 818, "temps cité → sa session");
+    eq(trackSessionsText(list.slice(1, 2), "Oreca 07", 674), "", "seulement la voiture courante → rien");
 
     // Digest en course : le circuit en cours passe la coupe, même classé dernier.
     const many = Array.from({ length: 130 }, (_, i) => row(`Voiture ${i}`, 100 + i, 1, `Circuit ${String(i).padStart(3, "0")}`));

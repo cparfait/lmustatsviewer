@@ -203,6 +203,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             de: "KI-Coach mit Ollama: neue Option „Modell nachdenken lassen“ auf der Ollama-Karte. Standardmäßig aus (schnellere Antworten); an, denkt ein Modell, das es kann, vor der Antwort nach, außer im Funk.",
             it: "Coach IA con Ollama: nuova opzione «Lascia ragionare il modello» nella scheda Ollama. Disattivata per impostazione predefinita (risposte più rapide); attivata, un modello che sa ragionare lo fa prima di rispondere, tranne alla radio.",
           },
+          {
+            en: "AI Coach: it now also knows your latest sessions on the track with other cars, so it can compare a session with your other races there.",
+            fr: "Coach IA : il connaît aussi tes dernières séances sur le circuit avec d'autres voitures, et peut donc comparer une séance à tes autres courses sur place.",
+            es: "Coach IA: ahora conoce también tus últimas sesiones en el circuito con otros coches, así que puede comparar una sesión con tus otras carreras allí.",
+            de: "KI-Coach: Er kennt jetzt auch deine letzten Sitzungen auf der Strecke mit anderen Autos und kann eine Sitzung so mit deinen anderen Rennen dort vergleichen.",
+            it: "Coach IA: ora conosce anche le tue ultime sessioni sul circuito con altre auto, quindi può confrontare una sessione con le tue altre gare lì.",
+          },
         ],
       },
       {

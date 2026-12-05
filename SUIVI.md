@@ -847,6 +847,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-05 — Coach : sessions du circuit en autres voitures dans l'historique
+
+- 🔎 **Constat** : à « fais-moi un rapport de cette course par rapport à mes autres courses ici » (Monza, qualif Oreca 07), le coach n'a rien comparé. L'historique envoyé ne contenait qu'une autre séance Oreca (la course du même jour) et un record par voiture GT3, alors que la base compte une quarantaine de séances à Monza.
+- ✅ `driver-history-context.ts` : `trackSessionsText`, qui donne les 12 dernières séances du circuit avec d'autres voitures (date, type, voiture, classe, meilleur tour, place en classe), avec le rappel que les temps d'une autre classe ne se comparent pas. Les données viennent de `queries.getSessionsList({track}, "Date")`. La fonction est ajoutée à `buildTrackHistoryText` (post-course et télémétrie), et les temps cités deviennent des liens. Test dans `feedback.suite`.
+- ⏳ **Non commité, à reprendre dans la copie principale** : coloration des réponses libres et de l'analyse rapide, ajoutée aux cartes non commitées (`AICoachPanel.tsx`). Elle met en couleur les écarts, secteurs, virages et vitesses, colore les puces selon leur libellé et place les réponses libres dans une carte. `SetupCompareAiPanel` utilise `CoachMarkdown`. Le patch est dans le dossier de notes partagé.
+- 📋 Prochaine étape : réessayer la question à Monza et voir si le coach compare bien, puis reporter le patch des couleurs dans la copie principale avec les cartes.
+
 ### 2026-12-05 — `tsc --noEmit -p .` ne vérifie rien
 
 - ⚠️ **Découverte** : `tsconfig.json` a `"files": []` et ne fait que renvoyer vers `tsconfig.app.json` / `tsconfig.node.json`. `npx tsc --noEmit -p .` ne contrôle donc **aucun fichier** et sort toujours à 0 (constaté : un import vers un fichier absent passait). Contrôle réel : `npx tsc --noEmit -p tsconfig.app.json` et `-p tsconfig.node.json` (ou `npx tsc -b`, utilisé par l'audit du 2026-12-04).

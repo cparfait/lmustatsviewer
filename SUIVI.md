@@ -1011,6 +1011,11 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 29) — Réponse du coach : filet de gauche retiré
+
+- Demande du mainteneur : pas de liseré rouge à gauche de la réponse. ✅ `AiAnswer.tsx` : la carte de la réponse directe garde sa teinte et sa bordure fine, sans le filet épais de gauche. Pas d'entrée de changelog : le filet datait de cette même version en cours.
+- 📋 **Prochaine étape** : essai par le mainteneur.
+
 ### 2026-12-05 (suite 28) — Coach IA : noms de pilotes en valeur
 
 - Accord du mainteneur (« Oui, fais-le ») pour mettre en valeur les noms de pilotes dans les réponses.

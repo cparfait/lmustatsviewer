@@ -557,10 +557,10 @@ export function AiAnswer({
         <section
           className={cn(
             "space-y-3 rounded-lg border p-3 sm:p-4",
-            // Réponse directe à la question : teintée à la couleur de l'app avec un filet à
-            // gauche, un peu plus grande et plus contrastée que le détail — une réponse
+            // Réponse directe à la question : teintée à la couleur de l'app (sans filet à gauche,
+            // retiré à la demande du mainteneur), un peu plus grande et plus contrastée que le détail — une réponse
             // d'une ligne a ainsi sa couleur, comme les rubriques.
-            "border-primary/30 border-l-4 border-l-primary bg-primary/5 text-[15px] text-foreground",
+            "border-primary/30 bg-primary/5 text-[15px] text-foreground",
           )}
         >
           {intro.map((s, i) => (

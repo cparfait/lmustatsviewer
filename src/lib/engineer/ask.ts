@@ -39,7 +39,7 @@ const RATING_OF: Record<string, Rating> = {
 };
 import { answerIntent, registerWatch } from "@/lib/engineer/answers";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
-import { coachRecentDiagnostics, type RecentDiag } from "@/lib/coach";
+import { coachRecentDiagnostics } from "@/lib/coach";
 import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { factsBlock } from "@/lib/ai/facts";
@@ -57,6 +57,8 @@ import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
+import { cornerNamer } from "@/lib/engineer/cornerVoice";
+import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
 import { checkVoiceAnswer, repairVoiceAnswer, type GuardReason } from "@/lib/ai/voiceGuard";
 import { lastTrackHistory, trackHistoryBlock } from "@/lib/engineer/trackRecall";
@@ -129,40 +131,9 @@ function stripMd(s: string): string {
     .trim();
 }
 
-/** Formule un diagnostic récent en une ligne neutre (matière du « pourquoi ? »). */
-function diagLine(d: RecentDiag): string {
-  const m = Math.round(d.magnitude);
-  const t = `T${d.n}`;
-  switch (d.code) {
-    case "lockup":
-      return `${t}: brake lockup on entry`;
-    case "wheelspin":
-      return `${t}: wheelspin on exit`;
-    case "consistency":
-      return `${t}: inconsistent braking point`;
-    case "brake-timing":
-      return d.sign >= 0 ? `${t}: braking ${m} m too late` : `${t}: braking ${m} m too early`;
-    case "over-slow":
-      return `${t}: ${m} km/h too slow at apex`;
-    case "entry-too-fast":
-      return `${t}: entering too fast, exit compromised`;
-    case "late-throttle":
-      return `${t}: ${m} m late back to full throttle`;
-    case "grip-unused":
-      return `${t}: available grip not fully used`;
-    case "no-trail":
-      return `${t}: brake released too early (no trail braking)`;
-    default:
-      return `${t}: ${d.code}`;
-  }
-}
-
 /** Bloc « coaching récent par virage » joint au contexte de l'IA (« pourquoi ? »). */
 function recentDiagnosticsBlock(): string {
-  const diags = coachRecentDiagnostics();
-  if (diags.length === 0) return "";
-  const lines = diags.map((d) => `- ${diagLine(d)} (lap ${d.lapNum})`).join("\n");
-  return `--- Recent per-corner coaching (oldest first; use it to answer "why?") ---\n${lines}`;
+  return formatRecentDiagnostics(coachRecentDiagnostics(), (uid) => cornerNamer.labelForUid(uid));
 }
 
 export { isAction };

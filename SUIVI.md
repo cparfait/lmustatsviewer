@@ -847,7 +847,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
-### 2026-12-05 — Coach IA : une seule numérotation des virages, setup lié au coach télémétrie
+### 2026-12-05 — Coach IA : une seule numérotation des virages (analyse et radio), setup lié au coach télémétrie
 
 **Demande** (revue des prompts, session parente) : trois numérotations de virages coexistaient dans le contexte IA (ordre de détection, numéros ApexPoints décalés, numéros officiels) ; le coach télémétrie écrivait « setup not linked » en dur.
 
@@ -856,8 +856,11 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ **Guide de freinage** (`braking-guide.ts`) : les numéros ApexPoints ne sont plus écrits ; numéro officiel retrouvé par le nom (`officialNumberForName` : exact, puis mots entiers, parenthèse, noms composés « A / B »), sinon nom seul. Ex. Imola « Tosa (T7) » au lieu de « T5 Tosa ». `trackCornerNames` réutilise le même regroupement officiel.
 - ✅ **Coach télémétrie** : `loadLinkedSetupText` (session rattachée via `telemetry.linkForFile`, option `FLAG_TELEM_LINK`, puis `setups.getForSession` + `buildSetupSummary`) ; `buildTelemetryContext` prend `setupText` et ne garde « Car setup (.svm): not linked. » qu'en son absence.
 - ✅ Suite `numbering.suite.ts` ; `tsc` propre, `npm test` 9 207/9 207 (base `cdcc425`). Changelog 1.0.11 (fixed). Non vérifié dans l'app avec une vraie séance.
-- ⚠️ Non traité : le coach live (`engineer/ask.ts`, `windows.ts`) écrit encore « T{n} » de détection dans ses diagnostics.
-- 📋 **Prochaine étape** : contrôler en jeu une analyse télémétrie à Spa ou Monza (repères officiels présents) que les virages arrivent en « C… [Nom (Tn)] » et que le setup lié apparaît ; puis aligner le coach live sur la même convention.
+- ✅ **Coach vocal aligné** (même jour, demande de Cris) : le bloc « Recent per-corner coaching » du « pourquoi ? » passe par `engineer/recentDiag.ts` (pur) : « C3 [La Source (T1)] » si le virage officiel est connu (`cornerNamer.labelForUid`, `RecentDiag.uid` = `corner_uid`), sinon « C3 », avec une note radio (sans crochets, la radio a dit « virage n » : l'IA reprend ces mots). `coach/windows.ts` n'écrit rien pour l'IA : rien à changer. Les phrases vocales du coach gardent leur numéro (remplacé par le nom officiel quand le réglage « noms de virages » est actif).
+- ✅ **Prompts** : rappel court de la convention dans le prompt d'analyse (règle 3) et le prompt radio (règle 10), 5 langues ; le prompt d'analyse reste sous 6 500 caractères (test `postrace.suite`).
+- ✅ **Prompt selon le modèle : essayé puis retiré** (même jour). Un bloc « Précisions » réservé aux modèles en ligne ne faisait que répéter `DETECTED_CORNERS_NOTE`, déjà jointe au contexte pour tous les modèles, local compris (≈ 170 jetons sur les 16 384 de `OLLAMA_NUM_CTX`). Décision : un seul comportement, précis partout ; le prompt système reste unique (< 6 500 car.) et les explications détaillées vivent dans le contexte, à côté des données.
+- ✅ `numbering.suite.ts` étendue (coaching récent, prompts) ; `tsc` propre, `npm test` 9 225/9 225.
+- 📋 **Prochaine étape** : contrôler en jeu une analyse télémétrie à Spa ou Monza (repères officiels présents) : virages en « C… [Nom (Tn)] », setup lié présent ; poser un « pourquoi ? » à la radio avec le réglage « noms de virages » actif.
 
 ### 2026-12-04 — Coach IA : fenêtre d'analyse élargie, rubriques en cartes colorées
 

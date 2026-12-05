@@ -18,6 +18,10 @@ import { summarizeCorners, type Corner } from "@/lib/telemetry/corners";
 import { summarizeTheoreticalBest } from "@/lib/telemetry/theoreticalBest";
 import { buildTelemetryContext } from "@/lib/ai/context/telemetry-context";
 import type { TelemetryMeta } from "@/lib/api";
+import { formatRecentDiagnostics, RADIO_CORNERS_NOTE } from "@/lib/engineer/recentDiag";
+import { listLabel } from "@/lib/engineer/cornerVoice";
+import { systemPrompt } from "@/lib/ai/prompts/system";
+import { radioSystemPrompt } from "@/lib/ai/prompts/radio";
 
 export function run(): void {
   section("Numérotation : numéro officiel retrouvé par le nom");
@@ -99,4 +103,23 @@ export function run(): void {
   const without = buildTelemetryContext(meta);
   ok(without.text.includes("- Car setup (.svm): not linked."), "sans setup : la ligne reste");
   ok(!without.text.includes(DETECTED_CORNERS_NOTE), "sans virages : pas de note");
+
+  section("Coach vocal : coaching récent dans la même convention");
+  eq(listLabel({ n: "1", name: "La Source" }), "La Source (T1)", "libellé écrit = format de la liste");
+  eq(listLabel({ n: "10A", name: null }), "T10A", "numéro officiel seul");
+  const diags = [
+    { n: 3, uid: "c320", code: "over-slow" as const, magnitude: 6.4, unit: "km/h" as const, sign: -1, lapNum: 4 },
+    { n: 5, uid: "c2500", code: "lockup" as const, magnitude: 0, unit: "km/h" as const, sign: 1, lapNum: 4 },
+  ];
+  const block = formatRecentDiagnostics(diags as never, (uid) => (uid === "c320" ? "La Source (T1)" : null));
+  ok(block.includes("- C3 [La Source (T1)]: 6 km/h too slow at apex (lap 4)"), "virage officiel connu : entre crochets");
+  ok(block.includes("- C5: brake lockup on entry (lap 4)"), "inconnu : numéro du coach en « C »");
+  ok(block.includes(RADIO_CORNERS_NOTE) && !/\bT[35]\b/.test(block), "note radio jointe, aucun « T » de détection");
+  eq(formatRecentDiagnostics([]), "", "sans diagnostic : pas de bloc");
+
+  section("Prompts : la convention « Cn » est rappelée");
+  for (const lang of ["fr", "en", "es", "de", "it"]) {
+    ok(systemPrompt(lang).includes("Cn"), `${lang} : prompt d'analyse`);
+    ok(radioSystemPrompt(lang).includes("Cn"), `${lang} : prompt radio`);
+  }
 }

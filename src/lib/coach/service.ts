@@ -270,6 +270,8 @@ let uidToMacroN = new Map<string, number>();
 /** Un diagnostic récent (matière du « pourquoi ? » — les N derniers corner-passed). */
 export interface RecentDiag {
   n: number;
+  /** Identifiant stable du virage (`c<distance d'apex>`) : retrouve le virage officiel. */
+  uid: string;
   code: DiagCode;
   magnitude: number;
   unit: CoachDiagnostic["unit"];
@@ -501,6 +503,7 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
     lastDiagByUid.set(d.corner_uid, d);
     recentDiags.push({
       n: d.n,
+      uid: d.corner_uid,
       code: d.code,
       magnitude: d.magnitude,
       unit: d.unit,

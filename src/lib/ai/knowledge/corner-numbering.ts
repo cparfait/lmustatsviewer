@@ -16,7 +16,7 @@
 
 import { CORNER_TABLE, type CornerTable } from "@/data/cornerNames";
 import { cornerTableFor } from "@/lib/trackCorners";
-import { nearestCorner, type NamedCorner } from "@/lib/engineer/cornerVoice";
+import { listLabel, nearestCorner, type NamedCorner } from "@/lib/engineer/cornerVoice";
 
 /** Minuscules, sans accents, ponctuation → espaces. */
 function plain(s: string): string {
@@ -99,9 +99,7 @@ export function officialNumberForName(name: string, groups: OfficialGroup[]): st
 export type CornerNamer = (apexDist: number) => string | null;
 
 /** Libellé officiel au format de la liste « Corners of this track » : « La Source (T1) », « T10A ». */
-export function officialLabel(c: { n: string; name: string | null }): string {
-  return c.name ? `${c.name} (T${c.n})` : `T${c.n}`;
-}
+export const officialLabel = listLabel;
 
 /**
  * Rattache un sommet détecté au repère officiel le plus proche (≤ `MATCH_M`).

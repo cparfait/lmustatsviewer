@@ -48,6 +48,14 @@ export function nearestCorner(list: NamedCorner[], dist: number, lapLen: number)
   return best;
 }
 
+/**
+ * Libellé écrit, au format de la liste « Corners of this track » jointe à l'IA :
+ * « La Source (T1) », ou « T10A » (numéro officiel seul).
+ */
+export function listLabel(c: { n: string; name: string | null }): string {
+  return c.name ? `${c.name} (T${c.n})` : `T${c.n}`;
+}
+
 /** Libellé parlé : « 1, La Source » ou « 10A » (numéro officiel seul). */
 export function spokenCorner(c: NamedCorner): string {
   return c.name ? `${c.n}, ${c.name}` : c.n;
@@ -78,6 +86,14 @@ class CornerNamer {
     if (d == null || !this.list.length) return null;
     const c = nearestCorner(this.list, d, this.lapLen);
     return c ? spokenCorner(c) : null;
+  }
+
+  /** Libellé écrit (« La Source (T1) ») du virage du coach, pour le contexte IA ; null si inconnu. */
+  labelForUid(uid: string | null | undefined): string | null {
+    const d = apexFromUid(uid);
+    if (d == null || !this.list.length) return null;
+    const c = nearestCorner(this.list, d, this.lapLen);
+    return c ? listLabel(c) : null;
   }
 
   /** Libellé parlé du repère officiel à moins de `maxM` d'une distance-tour, ou null. */

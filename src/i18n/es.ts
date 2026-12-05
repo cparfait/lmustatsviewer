@@ -3382,6 +3382,7 @@ export default {
   },
   errorBoundary: {
     loadFailed: "No se pudo cargar.",
+    saveFailed: "Ajuste no guardado. Inténtalo de nuevo.",
     title: "Se ha producido un error",
     desc: "Un problema inesperado interrumpió esta página. Puedes reintentar o volver al panel.",
     retry: "Reintentar",

@@ -3378,6 +3378,7 @@ export default {
   },
   errorBoundary: {
     loadFailed: "Could not load.",
+    saveFailed: "Setting not saved. Try again.",
     title: "Something went wrong",
     desc: "An unexpected problem interrupted this page. You can retry or go back to the dashboard.",
     retry: "Retry",

@@ -195,6 +195,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            en: "Settings: if a setting cannot be saved, the app now says so instead of the switch silently going back.",
+            fr: "Réglages : si un réglage ne peut pas être enregistré, l'app le dit, au lieu de laisser l'interrupteur revenir en silence.",
+            es: "Ajustes: si un ajuste no se puede guardar, la app lo indica en lugar de dejar que el interruptor vuelva atrás en silencio.",
+            de: "Einstellungen: Wenn eine Einstellung nicht gespeichert werden kann, sagt die App das, statt den Schalter stumm zurückspringen zu lassen.",
+            it: "Impostazioni: se un'impostazione non può essere salvata, l'app lo segnala invece di lasciare che l'interruttore torni indietro in silenzio.",
+          },
+          {
             en: "Guided tour: the Tab key now stays inside the tour bubble, and focus returns to where it was when the tour closes.",
             fr: "Visite guidée : la touche Tab reste dans la bulle de la visite, et le focus revient où il était à la fermeture.",
             es: "Visita guiada: la tecla Tab se queda dentro del globo de la visita y el foco vuelve a donde estaba al cerrarla.",

@@ -3384,6 +3384,7 @@ export default {
   },
   errorBoundary: {
     loadFailed: "Chargement impossible.",
+    saveFailed: "Réglage non enregistré. Réessayez.",
     title: "Une erreur est survenue",
     desc: "Un problème inattendu a interrompu cette page. Tu peux réessayer ou revenir au tableau de bord.",
     retry: "Réessayer",

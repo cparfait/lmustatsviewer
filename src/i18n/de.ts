@@ -3383,6 +3383,7 @@ export default {
   },
   errorBoundary: {
     loadFailed: "Laden nicht möglich.",
+    saveFailed: "Einstellung nicht gespeichert. Versuche es erneut.",
     title: "Ein Fehler ist aufgetreten",
     desc: "Ein unerwartetes Problem hat diese Seite unterbrochen. Du kannst es erneut versuchen oder zum Dashboard zurückkehren.",
     retry: "Erneut versuchen",

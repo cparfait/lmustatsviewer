@@ -1011,6 +1011,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 23) — Une seule mise en forme pour toutes les réponses d'IA
+
+- Demande du mainteneur : toute réponse d'IA, quelle qu'elle soit, doit être mise en forme pour une lisibilité maximale.
+- ✅ `src/components/AiAnswer.tsx` (nouveau) : le rendu du coach (486 lignes sorties de `AICoachPanel.tsx`, sans changement de comportement) devient commun — `AiAnswer` (réponse entière : cartes par rubrique, carte teintée pour le texte sans titre, tableaux, pastilles de rang et de secteur, temps, dates, écarts colorés) et `AiInline` (une phrase hors carte).
+- ✅ Branché sur : coach post-course / télémétrie / live (`AICoachPanel`), comparaison de réglages (`SetupCompareAiPanel`, son petit rendu maison est supprimé), bouton « Tester l'IA » (`ConfigV2`), résumé et raisons de l'audit de réglage (`SetupAuditPanel`), fil du banc d'essai de l'ingénieur (`EngineerRaceTest`).
+- ⏸️ Non branché : le widget d'overlay du coach (`CoachWidget`, réponse radio de deux phrases, couleurs propres à l'overlay, dossier en cours de modification par l'autre session).
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9353 OK. **Vu dans le navigateur** (banc d'essai temporaire servi par le Vite de `tauri dev`, supprimé ensuite) : réponse courte teintée, date en clair, pastilles S1/S2/S3, tableau des secteurs dessiné, pastilles de rang, cartes colorées. Pas vu dans les écrans réels de l'app.
+- 📋 **Prochaine étape** : contrôle par le mainteneur dans l'app (coach, comparaison de réglages, audit, test de l'IA) ; décider pour le widget d'overlay.
+
 ### 2026-12-05 (suite 22) — Coach IA : une réponse d'une ligne a aussi sa couleur
 
 - Retour du mainteneur (capture) : « quel est mon record ici et de quand il date ? » → une phrase dans une carte grise, lue comme « plus de mise en page ». Les cartes colorées ne viennent que des rubriques ; une réponse courte n'en a pas.

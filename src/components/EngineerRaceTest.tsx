@@ -10,6 +10,7 @@
  * forcer le chemin de réponse et comparer ; la source de chaque réponse s'affiche.
  */
 
+import { AiInline } from "@/components/AiAnswer";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -157,7 +158,7 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
               </div>
               <div className={cn("mr-10 rounded bg-background px-2 py-1", x.a === null && "text-muted-foreground")}>
                 <span className="mr-1.5 text-mini uppercase tracking-wide text-primary">{t("engineerTest.engineer")}</span>
-                {x.a ?? "…"}
+                {x.a === null ? "…" : <AiInline text={x.a} />}
                 {modes && x.via && <span className="ml-1.5 text-mini text-muted-foreground">· {t(`config.engineerTestVia_${x.via}`)}</span>}
               </div>
             </div>

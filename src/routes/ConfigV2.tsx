@@ -12,6 +12,7 @@
 
 import { getMessageText } from "@/lib/voiceMessages";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
+import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useId, useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
@@ -2834,16 +2835,14 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         {aiTestResult.error}
                       </div>
                     )}
-                    {aiFunResult && (
-                      <div
-                        className={cn(
-                          "mb-2 rounded-md border px-3 py-2 text-sm leading-snug",
-                          aiFunResult.text
-                            ? "border-primary/30 bg-primary/5"
-                            : "border-destructive/40 text-destructive",
-                        )}
-                      >
-                        {aiFunResult.text ?? aiFunResult.error}
+                    {aiFunResult?.text && (
+                      <div className="mb-2">
+                        <AiAnswer text={aiFunResult.text} />
+                      </div>
+                    )}
+                    {aiFunResult && !aiFunResult.text && (
+                      <div className="mb-2 rounded-md border border-destructive/40 px-3 py-2 text-sm leading-snug text-destructive">
+                        {aiFunResult.error}
                       </div>
                     )}
                     <ExpertOnly>

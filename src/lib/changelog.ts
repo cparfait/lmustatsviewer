@@ -113,6 +113,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI answers: the same readable layout everywhere, including setup comparison, setup audit and the \"Test the AI\" button.",
+            fr: "Réponses de l'IA : la même mise en forme lisible partout, y compris la comparaison de réglages, l'audit de réglage et le bouton « Tester l'IA ».",
+            es: "Respuestas de la IA: el mismo formato legible en todas partes, incluida la comparación de reglajes, la auditoría de reglaje y el botón «Probar la IA».",
+            de: "KI-Antworten: überall dieselbe gut lesbare Darstellung, auch im Setup-Vergleich, in der Setup-Prüfung und beim Button „KI testen“.",
+            it: "Risposte dell'IA: la stessa formattazione leggibile ovunque, compresi il confronto degli assetti, l'audit dell'assetto e il pulsante «Prova l'IA».",
+          },
+          {
             en: "AI coach: easier to read. Tables are drawn as tables, lap times stand out, rankings get numbered badges and every section has a colour.",
             fr: "Coach IA : lecture plus facile. Les tableaux sont dessinés en tableaux, les temps ressortent, les classements ont des pastilles numérotées et chaque rubrique a une couleur.",
             es: "Coach IA: lectura más fácil. Las tablas se dibujan como tablas, los tiempos destacan, las clasificaciones llevan insignias numeradas y cada apartado tiene un color.",

@@ -5,6 +5,7 @@
  * (bouton de la ligne) ou celles qu'il a cochées : nouvelle version, ou la
  * version de travail elle-même tant qu'elle n'a pas roulé.
  */
+import { AiInline } from "@/components/AiAnswer";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -190,7 +191,11 @@ export function SetupAuditPanel({
 
       {result && (
         <div className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
-          {result.summary && <p className="font-medium">{result.summary}</p>}
+          {result.summary && (
+            <p className="font-medium">
+              <AiInline text={result.summary} />
+            </p>
+          )}
           {result.changes.length === 0 ? (
             <p className="text-muted-foreground">{t("lab.audit.nothing")}</p>
           ) : (
@@ -224,7 +229,11 @@ export function SetupAuditPanel({
                           {s?.top != null ? ` (${v.index} / ${s.top})` : ` (${v.index})`}
                         </div>
                       )}
-                      {c.reason && <div className="text-xs">{c.reason}</div>}
+                      {c.reason && (
+                        <div className="text-xs">
+                          <AiInline text={c.reason} />
+                        </div>
+                      )}
                     </div>
                     <Button
                       size="sm"

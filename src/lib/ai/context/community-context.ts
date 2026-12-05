@@ -1,17 +1,23 @@
 /**
- * Références de la base communautaire pour le Coach IA post-course (lecture publique,
- * aucune donnée personnelle envoyée : circuit, tracé, classe et un temps au tour).
+ * Références de la base communautaire pour le Coach IA post-course (lecture publique ;
+ * la requête n'envoie que circuit, tracé, classe et un temps au tour).
  *
  * Plutôt que le seul temps « alien », le coach reçoit une cible atteignable : le rang
  * du pilote sur le combo, puis les secteurs des pilotes JUSTE devant lui (le palier
  * au-dessus), les meilleurs secteurs de la communauté et la meilleure référence avec
  * la même voiture. Filtres du serveur par défaut (sec, aides « propres »).
+ *
+ * Le contexte du coach nomme aussi les premiers du combo (« Leaderboard top ») pour qu'il
+ * sache répondre à « qui est premier ici ? » : uniquement les noms déjà publics du
+ * classement ; un pilote qui partage sans nom reste « anonymous ».
  */
 
 import { community } from "../../api";
 import type { CommunityLeaderboard, CommunityPosition, SessionDetail } from "../../api";
 import { formatTime, formatSectorSeconds } from "../../utils";
 
+/** Premiers du combo nommés dans le contexte. */
+const TOP_NAMED = 5;
 /** Pilotes « juste devant » moyennés pour la cible de palier. */
 const NEXT_STEP_DRIVERS = 5;
 
@@ -41,6 +47,16 @@ export function summarizeCommunityReference(args: {
   lines.push(
     `Your best ${formatTime(best)} → rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%) · gap to community best ${signed(pos.gap_best)} · to median ${signed(pos.gap_median)}`,
   );
+
+  // Tête du classement, nommée (sa propre ligne comprise, marquée « you »).
+  const top = [...args.rows].sort((a, b) => a.rank - b.rank).slice(0, TOP_NAMED);
+  if (top.length > 0) {
+    const who = (r: Row) => (ownTag && r.driver.tag === ownTag ? "you" : r.driver.name?.trim() || "anonymous");
+    lines.push(
+      `Leaderboard top (this combo only; "anonymous" = shared without a name): ` +
+        top.map((r) => `${r.rank}. ${who(r)}, ${r.car_model}, ${formatTime(r.time)}`).join(" · "),
+    );
+  }
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).
   const ahead = rows

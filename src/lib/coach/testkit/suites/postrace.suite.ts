@@ -307,6 +307,18 @@ export function run(): void {
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");
+  ok(txt.includes("): 1. anonymous, BMW M4 LMGT3, 2:23.500 · 2. anonymous, "), "tête du classement, pilotes sans nom « anonymous »");
+  const named = summarizeCommunityReference({
+    best: 146.707,
+    mine: [39.39, 66.237, 41.08],
+    car: "BMW M4 LMGT3",
+    pos: { version: "1.42", drivers: 30, rank: 2, top_pct: 7, gap_best: 3.2, gap_median: -1.5 },
+    rows: [{ ...row(1, 143.5, "#0001"), driver: { name: "Ada Lovelace", tag: "#0001", homonym: false } }, row(2, 146.707, "#me00")],
+    ownTag: "#me00",
+  });
+  ok(named.includes("Leaderboard top (this combo only"), "tête du classement présente");
+  ok(named.includes("1. Ada Lovelace, Porsche 911 GT3 R LMGT3, 2:23.500 · 2. you, "), "premier nommé, sa propre ligne « you »");
+  ok(/· 4\. you, /.test(txt), "sa propre ligne marquée « you »");
 
   section("coach — prompt système");
   for (const lang of ["fr", "en", "es", "de", "it"]) {

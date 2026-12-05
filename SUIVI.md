@@ -882,6 +882,16 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ⏳ Projet `brag-output/composition-1010/` (hors git) : `gen.py` génère scènes + `index.html` (76 s, 9 scènes), `vo/script.json` + `vo-build.sh` (voix assemblées), `subs.py` (SRT), `render-all.sh` (fond rendu une fois, puis 5 mixages audio), `youtube/fiche.md`. Images provisoires à remplacer par les captures 1.0.10 (`capture-set.ps1 -Set new`, `config-home` ajouté à la série).
 - Prochaine étape : vérifier le brouillon de release (`.exe` + `latest.json`), coller les notes (`node scripts/release-notes.mjs 1.0.10`), publier ; puis captures du site (`capture-set.ps1`), vidéo YouTube selon le format choisi.
 
+### 2026-12-05 (suite 16) — Coach IA : tête du classement du combo, questions vagues
+
+- Retour du mainteneur (capture) : à « qui est le joueur qui a les meilleurs classements ? », le coach répond qu'il n'a pas les données et propose une autre question… à laquelle il ne sait pas répondre non plus (phrase inventée par le modèle).
+- Constat : le coach ne reçoit que le combo de la session (`community-context.ts`), sans nom de pilote ; le service n'a **aucun palmarès tous combos** (routes : classement par combo, fiche pilote, recherche par nom, compteurs).
+- ✅ `summarizeCommunityReference` : ligne « Leaderboard top » — les 5 premiers du combo avec nom, voiture et temps ; sa propre ligne marquée « you », un pilote qui partage sans nom reste « anonymous ». Seuls des noms déjà publics du classement partent vers le fournisseur d'IA (accord du mainteneur).
+- ✅ `prompts/system.ts` (5 langues) : classement hors de ce combo → inconnu, renvoi à la page Classements, sans suggérer de question. Question trop vague → **demander une précision** (avant : répondre à l'interprétation la plus probable) — demande du mainteneur. Phrases resserrées pour tenir la limite de 6500 caractères du test.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9306 OK (tests de la ligne nommée dans `postrace.suite.ts`). **Non essayé avec un modèle réel.**
+- ⏸️ Palmarès général (meilleur pilote tous combos) : non fait — nouvelle route serveur à déployer, règle de classement à choisir par le mainteneur, zone Classements.
+- 📋 **Prochaine étape** : essai dans l'app (« qui est premier sur ce combo ? », une question vague, une question de classement hors combo) ; décider du palmarès général.
+
 ### 2026-12-05 (suite 15) — Coach IA : cartes de l'analyse sans couleur
 
 - Retour du mainteneur (captures) : analyse post-course toute en cartes neutres. Cause : la teinte vient du titre de rubrique (`TONE_RULES` de `AICoachPanel.tsx`) et le modèle local (gemma4:12b) reprend les titres de la méthode d'analyse (`ai/prompts/system.ts` : Rythme, Où se perd le temps, Cause, Action, Priorité), dont seul « Priorité » était reconnu. Sans rapport avec le chargement des langues (suite 13).

@@ -208,7 +208,7 @@ function cornerZoomWindow(
 
 export function TelemetryView() {
   const { t } = useTranslation();
-  const { theme } = useTheme();
+  const { colorScheme: theme } = useTheme();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const path = params.get("path");

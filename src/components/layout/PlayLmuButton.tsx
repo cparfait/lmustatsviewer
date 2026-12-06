@@ -58,7 +58,7 @@ export function PlayLmuButton() {
         "mr-1 inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium leading-none transition-colors disabled:opacity-70",
         running
           ? "cursor-default border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20",
+          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 contrast:border-selection-border contrast:bg-transparent contrast:text-accent-foreground contrast:hover:bg-selection",
       )}
     >
       {busy ? (

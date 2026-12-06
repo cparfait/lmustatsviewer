@@ -2,18 +2,36 @@ import { useSyncExternalStore } from "react";
 import { isTauri } from "@/lib/api";
 import { regie } from "@/lib/regie";
 
-type Theme = "dark" | "light";
+const TRIAL_THEMES = ["light", "dark", "contrast", "light-contrast", "graphite", "ivory"] as const;
+export const THEMES = [...TRIAL_THEMES, "lmu-dark", "lmu-light"] as const;
+export type Theme = (typeof THEMES)[number];
 
-// v2 : clé renommée → efface la valeur "dark" enregistrée par les versions précédentes.
-// Les utilisateurs existants repartent du défaut "light" ; les préférences futures sont conservées.
+const COLOR_SCHEMES: Record<Theme, "light" | "dark"> = {
+  light: "light",
+  dark: "dark",
+  contrast: "dark",
+  "light-contrast": "light",
+  graphite: "dark",
+  ivory: "light",
+  "lmu-dark": "dark",
+  "lmu-light": "light",
+};
+
+// La clé existante conserve le choix des installations déjà configurées.
 const STORAGE_KEY = "lmu-theme-v2";
 
 function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "dark";
-  const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
-  if (stored === "dark" || stored === "light") return stored;
+  const stored = localStorage.getItem(STORAGE_KEY);
+  const savedTheme = THEMES.find((theme) => theme === stored);
   // Sombre par défaut (2026-11-23) : l'assistant et les premières fenêtres sont en sombre.
-  return "dark";
+  return savedTheme ?? "dark";
+}
+
+function nextThemeFor(theme: Theme): Theme {
+  if (theme === "lmu-dark") return "lmu-light";
+  if (theme === "lmu-light") return "lmu-dark";
+  return TRIAL_THEMES[(TRIAL_THEMES.indexOf(theme) + 1) % TRIAL_THEMES.length];
 }
 
 // Un seul état pour toute la fenêtre (audit 5.9). Avant, chaque appelant gardait le
@@ -26,11 +44,13 @@ const listeners = new Set<() => void>();
 function apply(theme: Theme) {
   applied = true;
   const root = document.documentElement;
-  if (theme === "dark") root.classList.add("dark");
-  else root.classList.remove("dark");
+  const colorScheme = COLOR_SCHEMES[theme];
+  root.dataset.theme = theme;
+  root.classList.toggle("dark", colorScheme === "dark");
+  root.classList.toggle("theme-contrast", theme !== "light" && theme !== "dark");
   localStorage.setItem(STORAGE_KEY, theme);
-  // La régie tablette suit le thème de l'app.
-  if (isTauri()) void regie.setTheme(theme).catch(() => {});
+  // La régie tablette suit le schéma clair ou sombre de l'app.
+  if (isTauri()) void regie.setTheme(colorScheme).catch(() => {});
 }
 
 function setTheme(theme: Theme) {
@@ -41,7 +61,7 @@ function setTheme(theme: Theme) {
 }
 
 function toggle() {
-  setTheme(current === "dark" ? "light" : "dark");
+  setTheme(nextThemeFor(current));
 }
 
 function subscribe(listener: () => void) {
@@ -57,5 +77,5 @@ const getSnapshot = () => current;
 
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getSnapshot);
-  return { theme, setTheme, toggle };
+  return { theme, setTheme, toggle, nextTheme: nextThemeFor(theme), colorScheme: COLOR_SCHEMES[theme] };
 }

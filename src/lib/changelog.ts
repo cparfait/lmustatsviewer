@@ -211,6 +211,20 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "Appearance: LMU Light and LMU Dark bring the game's red and blue to Stats Viewer, with readable selected filters and highlighted lap times.",
+            fr: "Affichage : Clair LMU et Sombre LMU reprennent le rouge et le bleu du jeu, avec des filtres sélectionnés faciles à lire et des chronos mis en évidence.",
+            es: "Pantalla: Claro LMU y Oscuro LMU llevan el rojo y el azul del juego a Stats Viewer, con filtros seleccionados legibles y tiempos destacados.",
+            de: "Anzeige: LMU Hell und LMU Dunkel bringen das Rot und Blau des Spiels in den Stats Viewer. Ausgewählte Filter sind gut lesbar, Rundenzeiten hervorgehoben.",
+            it: "Aspetto: Chiaro LMU e Scuro LMU portano il rosso e il blu del gioco in Stats Viewer, con filtri selezionati leggibili e tempi sul giro in evidenza.",
+          },
+          {
+            en: "Appearance: try four new themes, Higher Contrast Dark and Light, Graphite Dark and Ivory Light. Settings and selected filters are easier to read, and your lap time stands out in the leaderboards.",
+            fr: "Affichage : essaie quatre nouveaux thèmes, Sombre contrasté, Clair contrasté, Sombre graphite et Clair ivoire. Les réglages et filtres sélectionnés sont plus lisibles et ton chrono ressort dans les classements.",
+            es: "Pantalla: prueba cuatro temas nuevos, oscuro y claro de mayor contraste, oscuro grafito y claro marfil. Los ajustes y filtros seleccionados se leen mejor y tu tiempo destaca en las clasificaciones.",
+            de: "Anzeige: Probiere vier neue Designs aus, Hell und Dunkel mit mehr Kontrast, Dunkel in Graphit und Hell in Elfenbein. Einstellungen und ausgewählte Filter sind leichter zu lesen, und deine Rundenzeit hebt sich in der Rangliste ab.",
+            it: "Aspetto: prova quattro nuovi temi, scuro e chiaro più contrastati, scuro grafite e chiaro avorio. Impostazioni e filtri selezionati sono più leggibili e il tuo tempo sul giro risalta nelle classifiche.",
+          },
+          {
             en: "AI coach overlay: the answer is now white, with lap times in the widget colour, gaps in red or green and sectors as badges.",
             fr: "Overlay du coach IA : la réponse s'affiche en blanc, avec les temps à la couleur du widget, les écarts en rouge ou vert et les secteurs en pastille.",
             es: "Overlay del coach IA: la respuesta se muestra en blanco, con los tiempos en el color del widget, las diferencias en rojo o verde y los sectores en etiqueta.",

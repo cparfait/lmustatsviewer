@@ -42,6 +42,8 @@ Construire la **V3** de LMU Stats Viewer :
 | **Garage / car_config** | **Exception à la règle V1** : la gestion des configs/garage est reprise de la **V2** (plus poussée — parser/writer `.svm`, scan dossier Settings, CRUD, comparaison diff A/B). |
 | **Langues** | FR / EN / ES / DE / **IT** (i18n complet). Italien ajouté le 2026-10-05 (app, voix, commandes vocales, coach IA, site communautaire, vitrine). Toute nouvelle chaîne/annonce/entrée de changelog = **5 langues**. |
 | **Thèmes** | Dark + Light, toggle header. Palette « Le Mans dark » (#0A0E1A + #FFB400). **Défaut = Light** depuis la préparation « public large » (clé `lmu-theme-v2`, cf. `stores/theme.ts`) ; l'ancien défaut Dark est conservé comme thème au choix. *(Màj 2026-07-06 — supersède « dark par défaut ».)* **Révisé le 2026-11-23 (mainteneur) : défaut = Dark** pour les nouvelles installations (`index.html` démarre déjà en `class="dark"` : les premières fenêtres et l'assistant étaient sombres puis basculaient en clair). Les installations existantes gardent leur thème (valeur déjà enregistrée). |
+| **Essai de palettes LMU (2026-12-06)** | Maquette sombre validée, puis demande de comparer des variantes avant de retenir un thème clair et un sombre. Six choix dans Configuration › Affichage : Clair, Sombre, Sombre contrasté, Clair contrasté, Sombre graphite et Clair ivoire. Le choix reste enregistré, Sombre reste le défaut. Orange LMU `#D93B00` conservé. Dans les variantes, le filtre sélectionné est bordé d’orange et la valeur est en texte clair ou foncé selon le fond. La régie et les graphes de télémétrie reçoivent le schéma clair ou sombre associé. |
+| **Palettes aux couleurs du jeu (2026-12-06)** | Ajout de Clair LMU et Sombre LMU à l’essai sur demande du mainteneur. Références fournies : rouge `#FF1D43` de l’accueil, rouge `#E62456`, bleu `#0B5AB8` et gris clair du forum. Le drapeau de Stats Viewer prend le rouge de la référence et les sélections ont un libellé à fort contraste. Le raccourci de thème bascule au sein de la paire lorsqu’un thème LMU est actif. |
 | **Distribution** | `.exe` Windows, installeur Tauri (NSIS), auto-update GitHub. |
 | **Langue de travail** | Réponses + docs en FR ; code/variables/fichiers en anglais. |
 | **Cadence** | Développement autonome jusqu'à blocage ou point de décision. |
@@ -200,6 +202,8 @@ Voiture · Classe · Session · Type · Version (≥, + case « cette version un
 | 7 | Config + Changelog + i18n + transverse | ✅ Fait | Config, Changelog, i18n complet (4 langues) |
 | 8 | Polish : auto-updater, system tray, CI, installeur | ✅ Fait | Updater signé + tray + CI tag + NSIS |
 | 9 | Overlays in-game (Trace HUB) : framework + 9 overlays + mode Édition | 🔒 **Figé (2026-07-03)** — 🧪 volet **VR** rouvert le 2026-09-23 (cf. §2 « Overlays en VR ») | **Fonctionnel et livré en l'état** (page `/overlays`, fenêtre transparente, 9 widgets, drag, persistance ; marche en borderless). Développement **arrêté** (plus de widgets ni de correctif plein écran) — cf. journal. |
+
+**Phase 7, suivi du 2026-12-06** : six palettes d’essai disponibles pour comparer les directions ardoise, tons chauds et couleurs du jeu en clair et en sombre. Choix final en attente.
 
 ### AI Coach — ✅ FAIT (2026-06-08) — fondations + live + analyse télémétrie avancée
 
@@ -648,7 +652,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 41. ⏳ `role="radiogroup"` sur segmented controls Config (thème, PTT).
 42. ⏳ Labels associés aux `<select>` et `<input range>` Config (6 champs).
 43. ⏳ `aria-current="page"` sur pagination active.
-44. ⏳ Vérifier ratio contraste `muted-foreground` / `yellow-300` / `amber-400/70` / `text-pink-400`. Retour du 2026-12-06 : le menu de Configuration utilise aussi `text-primary/70` pour les rubriques inactives. Une variante est présentée dans la maquette de la section 8.
+44. ⏳ Vérifier ratio contraste `muted-foreground` / `yellow-300` / `amber-400/70` / `text-pink-400`. Le 2026-12-06, les six thèmes d’essai corrigent le texte accentué du menu Configuration et la faible lisibilité de la valeur du filtre Circuit. Contrastes vérifiés sur les couleurs modifiées, audit des autres écrans toujours ouvert.
 45. ⏳ Ajouter `@media (prefers-reduced-motion: reduce)` pour `pulse-glow`, `flag-blink`.
 46. ⏳ Compléter scrollbar CSS avec `scrollbar-width` / `scrollbar-color` (Firefox).
 47. ⏳ `aria-label` + `role="img"` sur tous les Recharts + carte SVG Live.
@@ -847,6 +851,34 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-06 — U rendu lisible dans le logo LMU Stats Viewer
+
+- ✅ [Maquette corrigée](maquettes/lmu-stats-viewer-logo-racing-v2.png) après le retour du mainteneur. Les trois lettres L, M et U sont distinctes et reprennent le lettrage blanc, épais et incliné du bloc « STATS VIEWER ». Rendu vérifié à 2 169 × 725 px.
+- 📋 **Prochaine étape** : vérifier la lisibilité de cette version aux dimensions de l’en-tête avant toute intégration.
+
+### 2026-12-06 — Clair LMU et Sombre LMU aux couleurs du jeu
+
+- ✅ Palettes fondées sur les captures de l’accueil et du forum fournies par le mainteneur. Rouge vif sur le drapeau et les actions, bleu du forum sur le bandeau et les chronos, fonds bleu nuit ou gris clair. Variantes disponibles dans Configuration › Affichage. Une fois la paire choisie, le bouton d’en-tête alterne entre les deux thèmes LMU. Changelog de la 1.0.11 en cinq langues.
+- ✅ Build Vite, 9 524 tests, ESLint sans erreur. Vérifié dans Chrome : choix, bascule, mémorisation, schéma transmis à la régie et couleurs du classement. Le contraste calculé du nom de circuit sélectionné est de 13,27:1 en clair et 13,85:1 en sombre. [Aperçu Clair LMU](maquettes/essais-themes/clair-lmu.png) et [aperçu Sombre LMU](maquettes/essais-themes/sombre-lmu.png).
+- 📋 **Prochaine étape** : faire essayer la paire LMU dans l’application Windows puis retenir les deux thèmes préférés.
+
+### 2026-12-06 — Logo Stats Viewer dans le style du jeu
+
+- ✅ [Nouvelle maquette](maquettes/lmu-stats-viewer-logo-racing.png) à la demande du mainteneur. Le monogramme LMU est repris à gauche, avec « STATS » et « VIEWER » sur deux lignes en capitales blanches épaisses, condensées et inclinées sur fond fuchsia. PNG 2 170 × 725 px, rendu et lettrage vérifiés.
+- 📋 **Prochaine étape** : valider le lettrage avant de décliner le logo aux dimensions de l’en-tête.
+
+### 2026-12-06 — Proposition de logo LMU Stats Viewer
+
+- ✅ [Logo horizontal](maquettes/lmu-stats-viewer-logo.png) assemblé avec le visuel officiel Le Mans Ultimate fourni et un cartouche graphite « LMU STATS VIEWER » doté d'un tracé de télémétrie. PNG 1 494 × 268 px, rendu et transparence du pourtour vérifiés.
+- 📋 **Prochaine étape** : valider la composition avant de choisir son emplacement dans l'application ou sur le site.
+
+### 2026-12-06 — Quatre nouveaux thèmes LMU à comparer
+
+- Maquette sombre validée. Retour sur le filtre Circuit, puis demande d’ajouter des variantes d’essai pour retenir un clair et un sombre.
+- ✅ Sombre contrasté et Clair contrasté en ardoise, Sombre graphite et Clair ivoire aux tons plus chauds. Les quatre variantes reprennent les contrastes déclinés dans Configuration et Classements. Le filtre actif combine un contour orange et un libellé à fort contraste. La colonne « Votre temps » se détache en bleu. Choix accessibles dans Configuration › Affichage, dans l’assistant de premier lancement et par le bouton de thème. Changelog 1.0.11 en cinq langues.
+- ✅ Build Vite et TypeScript, 9 522 tests du dépôt, calcul de contraste. Le texte du filtre sélectionné dépasse 12:1 dans chacune des quatre variantes. Dans Chrome, essais du sélecteur, du cycle, de la mémorisation, du filtre Circuit et de la colonne « Votre temps » sur les composants de l’application avec les valeurs de la capture. [Aperçus des quatre variantes](maquettes/essais-themes). Essai WebView2 laissé au choix final du mainteneur.
+- 📋 **Prochaine étape** : faire essayer les variantes dans l’app et retenir un thème clair et un sombre selon le choix du mainteneur.
+
 ### 2026-12-06 — Orange LMU renforcé dans la maquette sombre
 
 - Retour du mainteneur : la première version est plus lisible, mais l'orange est trop discret pour rappeler l'identité de LMU Stats Viewer.
@@ -859,6 +891,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Proposition en [HTML](maquettes/mode-sombre.html), avec deux captures dans `maquettes/`. Les valeurs reprennent les captures du mainteneur. Fonds ardoise, textes secondaires plus clairs, orange concentré sur les actions et sélections, états d'interrupteur écrits et colonne « Votre temps » mise en valeur.
 - ✅ Contrastes calculés sur la palette de la maquette (texte secondaire sur cartes 7,72:1, orange sur sélection 6,69:1, chrono sur la ligne alternée 7,90:1). Rendu et interactions vérifiés dans Chrome. La proposition est indépendante de l'application.
 - 📋 **Prochaine étape** : faire valider la direction sur les deux écrans, puis appliquer les couleurs au thème sombre et vérifier les petits textes, les filtres et les états de survol dans l'application.
+
+### 2026-12-06 (suite 6) — Graphiques du coach : titre dans la langue de la réponse
+
+- Retour du mainteneur : titre du graphique en anglais (« Best lap per track (Spa) »), recopié de l'exemple de la consigne.
+- ✅ `COACH_CHART_HINT` : l'exemple ne montre que le format ; titre, libellés et noms de séries dans la langue de la réponse ; chaque libellé nomme sa barre, jamais vide. Non réessayé avec un modèle.
+- ℹ️ Cette entrée n'est **pas commitée** : `SUIVI.md` porte aussi les modifications en cours d'une autre session (thème).
+- 📋 **Prochaine étape** : reposer la question sur Spa et vérifier titre et libellés.
 
 ### 2026-12-06 (suite 5) — Graphiques du coach : axes et libellés absents
 

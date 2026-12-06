@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink } from "react-router";
-import { Flag, Moon, Sun, Globe, User, Check, HelpCircle } from "lucide-react";
+import { Flag, Globe, User, Check, HelpCircle } from "lucide-react";
+import { ThemeIcon } from "@/components/ThemePicker";
 import { HelpModal } from "@/components/HelpModal";
 import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
 import { useTheme } from "@/stores/theme";
@@ -55,7 +56,7 @@ const languages = [
 ];
 
 export function Header() {
-  const { theme, toggle } = useTheme();
+  const { nextTheme, toggle } = useTheme();
   const { t, i18n } = useTranslation();
   const [helpOpen, setHelpOpen] = useState(false);
   const playerName = useAppStore((s) => s.playerName);
@@ -76,10 +77,10 @@ export function Header() {
   });
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 contrast:border-border contrast:bg-rail">
       <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-6 px-4">
         <NavLink to="/" className="flex items-center gap-2.5 group">
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md transition-transform group-hover:scale-105">
+          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-brand-mark text-white shadow-md transition-transform group-hover:scale-105">
             <Flag className="h-4.5 w-4.5" strokeWidth={2.5} />
           </div>
           <div className="flex flex-col leading-tight">
@@ -100,7 +101,7 @@ export function Header() {
                 cn(
                   "relative px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
                   isActive
-                    ? "text-foreground bg-accent"
+                    ? "bg-accent text-foreground contrast:bg-selection contrast:ring-1 contrast:ring-inset contrast:ring-selection-border"
                     : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
                 )
               }
@@ -128,11 +129,7 @@ export function Header() {
             onClick={toggle}
             aria-label={t("header.toggleTheme")}
           >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
+            <ThemeIcon theme={nextTheme} className="h-4 w-4" />
           </Button>
 
           <DropdownMenu>

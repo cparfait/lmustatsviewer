@@ -53,7 +53,6 @@ import {
   Search,
   Save,
   Sun,
-  Moon,
   Loader2,
   Eraser,
   AlertTriangle,
@@ -112,7 +111,7 @@ import { SpeechModels } from "@/components/onboarding/SpeechModels";
 import { PiperPrepare } from "@/components/PiperPrepare";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { RADIO_STYLES, toRadioStyle } from "@/lib/radioFx";
-import { useTheme } from "@/stores/theme";
+import { ThemePicker } from "@/components/ThemePicker";
 import { system, config as configApi, indexer, queries } from "@/lib/api";
 import { isTauri } from "@/lib/api";
 import { toast, toastSuccess, toastError } from "@/stores/dialogs";
@@ -329,7 +328,6 @@ function PageSection({ id, title, desc }: { id?: string; title: string; desc?: s
 
 export function ConfigV2() {
   const { t, i18n } = useTranslation();
-  const { theme, setTheme } = useTheme();
 
   // Catégorie ouvrable par lien direct (`/config?cat=community`), y compris quand la page
   // est déjà affichée (visite guidée, aide). `location.key` change à chaque navigation, même
@@ -1026,16 +1024,16 @@ export function ConfigV2() {
   const active = SIDEBAR.find((c) => c.id === cat)!;
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-4xl mx-auto">
+    <div className="flex flex-col gap-4 w-full max-w-4xl mx-auto contrast:max-w-[1112px]">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">{t("config.title")}</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">{t("config.subtitle")}</p>
+        <h1 className="text-xl font-bold tracking-tight contrast:text-[28px]">{t("config.title")}</h1>
+        <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
       </div>
 
       <Card className="overflow-hidden">
         <div className="flex min-h-[520px] flex-col sm:flex-row">
           {/* Navigation latérale */}
-          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-primary/5 p-2 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
+          <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-primary/5 p-2 contrast:border-border contrast:bg-rail contrast:p-3 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
             <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
             {SIDEBAR.map((c) => {
               const Icon = c.icon;
@@ -1044,18 +1042,19 @@ export function ConfigV2() {
                 <button
                   key={c.id}
                   type="button"
+                  aria-current={on ? "page" : undefined}
                   onClick={() => openCat(c.id)}
                   className={cn(
                     "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm font-semibold transition-colors whitespace-nowrap sm:whitespace-normal",
                     on
-                      ? "border-primary/30 bg-primary/[0.12] text-primary"
-                      : "border-transparent text-primary/70 hover:bg-primary/10 hover:text-primary",
+                      ? "border-primary/30 bg-primary/[0.12] text-primary contrast:border-selection-border contrast:bg-selection contrast:text-foreground"
+                      : "border-transparent text-primary/70 hover:bg-primary/10 hover:text-primary contrast:text-muted-foreground contrast:hover:bg-accent contrast:hover:text-foreground",
                   )}
                 >
                   <span
                     className={cn(
                       "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
-                      on ? "bg-primary/10 text-primary" : "text-primary/70",
+                      on ? "bg-primary/10 text-primary contrast:bg-transparent contrast:text-accent-foreground" : "text-primary/70 contrast:text-current",
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -1071,17 +1070,17 @@ export function ConfigV2() {
 
           {/* Contenu de la catégorie active */}
           <SimpleCtx.Provider value={simple}>
-          <section className="min-w-0 flex-1 p-5">
+          <section className="min-w-0 flex-1 p-5 contrast:p-6">
             <div id="config-content" className="w-full">
             <div className="mb-4">
               <div className="flex items-center gap-2">
-                <active.icon className="h-5 w-5 text-primary" />
-                <h2 className="text-base font-semibold">
+                <active.icon className="h-5 w-5 text-primary contrast:text-accent-foreground" />
+                <h2 className="text-base font-semibold contrast:text-lg">
                   {t(active.labelKey)}
                   {active.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
                 </h2>
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t(`config.pageDesc_${cat}`)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t(`config.pageDesc_${cat}`)}</p>
             </div>
 
             {/* ── Vue d'ensemble : l'essentiel en cartes, un clic pour changer ── */}
@@ -1280,32 +1279,7 @@ export function ConfigV2() {
                     {t("config.preferences")}
                   </h3>
                   <SettingRow icon={<Sun className="h-4 w-4" />} label={t("config.theme")} tip={t("config.themeTip")}>
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => setTheme("light")}
-                        className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all border",
-                          theme === "light"
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "bg-transparent text-muted-foreground border-border hover:bg-muted/50",
-                        )}
-                      >
-                        <Sun className="h-3.5 w-3.5" />
-                        {t("config.themeLight")}
-                      </button>
-                      <button
-                        onClick={() => setTheme("dark")}
-                        className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all border",
-                          theme === "dark"
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "bg-transparent text-muted-foreground border-border hover:bg-muted/50",
-                        )}
-                      >
-                        <Moon className="h-3.5 w-3.5" />
-                        {t("config.themeDark")}
-                      </button>
-                    </div>
+                    <ThemePicker />
                   </SettingRow>
                   <Separator />
                   <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.language")} tip={t("config.languageTip")}>

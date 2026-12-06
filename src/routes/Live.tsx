@@ -46,8 +46,6 @@ import {
   CheckCircle2,
   Copy,
   Check,
-  Moon,
-  Sun,
   PauseCircle,
   Settings2,
   Volume2,
@@ -56,6 +54,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
 import { Header } from "@/components/layout/Header";
+import { ThemeIcon } from "@/components/ThemePicker";
 import { LiveCoachPanel } from "@/components/AICoachPanel";
 import { useTheme } from "@/stores/theme";
 import { ClassBadge } from "@/components/ClassBadge";
@@ -511,7 +510,7 @@ function PluginInstallGuide({
 
 function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind }) {
   const { t } = useTranslation();
-  const { theme, toggle } = useTheme();
+  const { nextTheme, toggle } = useTheme();
   const voiceAnnouncements = useAppStore((s) => s.voiceAnnouncements);
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
   const [tab, setTab] = useState<
@@ -711,11 +710,7 @@ function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind })
             aria-label={t("header.toggleTheme")}
             className="flex items-center justify-center p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-accent/60"
           >
-            {theme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
+            <ThemeIcon theme={nextTheme} className="h-3.5 w-3.5" />
           </button>
           {/* Régie tablette : le même live sur une tablette ou un 2ᵉ écran du réseau local. */}
           <Link

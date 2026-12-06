@@ -194,44 +194,58 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      {cards.map((c) => (
-        <div
-          key={c.title}
-          role="button"
-          tabIndex={0}
-          onClick={() => onOpen(c.cat, c.anchor)}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-            e.preventDefault();
-            onOpen(c.cat, c.anchor);
-          }}
-          className="flex cursor-pointer flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
-        >
-          <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground">
-            <c.icon className="h-3.5 w-3.5" />
-            {c.title}
-            {c.on && (
-              <span className="ml-auto" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                <Switch checked={c.on.checked} onCheckedChange={c.on.onChange} disabled={c.on.disabled} aria-label={c.title} />
-              </span>
-            )}
-          </span>
-          <span className={cn("w-full truncate text-sm font-semibold", c.accent && "text-success")}>
-            {c.value}
-          </span>
-          {c.action && (
-          <span
-            className={cn(
-              "flex items-center gap-1 text-xs",
-              c.tone === "ok" ? "text-success" : c.tone === "todo" ? "text-amber-500" : "text-primary",
-            )}
+      {cards.map((c) => {
+        const checked = c.on?.checked ?? false;
+        const valueIsState = !checked || (c.cat === "regie" && regieDevices.length === 0);
+
+        return (
+          <div
+            key={c.title}
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpen(c.cat, c.anchor)}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              onOpen(c.cat, c.anchor);
+            }}
+            className="flex cursor-pointer flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:justify-center contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {c.tone === "ok" && <Check className="h-3 w-3" />}
-            {c.action}
-          </span>
-          )}
-        </div>
-      ))}
+            <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground contrast:text-sm contrast:font-semibold contrast:text-foreground">
+              <c.icon className="h-3.5 w-3.5 shrink-0 contrast:h-4 contrast:w-4 contrast:text-muted-foreground" />
+              {c.title}
+              {c.on && (
+                <span className="ml-auto inline-flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <span aria-hidden="true" className={cn("hidden text-xs contrast:inline", checked ? "text-on-state" : "text-muted-foreground")}>
+                    {valueIsState ? c.value : t("config.homeActive")}
+                  </span>
+                  <Switch
+                    checked={checked}
+                    onCheckedChange={c.on.onChange}
+                    disabled={c.on.disabled}
+                    aria-label={c.title}
+                    className="contrast:data-[state=checked]:bg-on-state contrast:data-[state=unchecked]:border-input contrast:data-[state=unchecked]:bg-rail contrast:data-[state=unchecked]:[&>span]:bg-muted-foreground"
+                  />
+                </span>
+              )}
+            </span>
+            <span className={cn("w-full truncate text-sm font-semibold contrast:pl-[22px] contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
+              {c.value}
+            </span>
+            {c.action && (
+              <span
+                className={cn(
+                  "flex items-center gap-1 text-xs",
+                  c.tone === "ok" ? "text-success" : c.tone === "todo" ? "text-amber-500 contrast:text-accent-foreground" : "text-primary",
+                )}
+              >
+                {c.tone === "ok" && <Check className="h-3 w-3" />}
+                {c.action}
+                </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant contrast (&:where(.theme-contrast, .theme-contrast *));
 
 @theme {
   --color-background: #f4f5f8;
@@ -14,6 +15,7 @@
 
   --color-primary: #D93B00;
   --color-primary-foreground: #ffffff;
+  --color-brand-mark: var(--color-primary);
 
   --color-secondary: #e8eaef;
   --color-secondary-foreground: #0b0f1e;
@@ -30,6 +32,20 @@
   --color-border: #d8dae2;
   --color-input: #d8dae2;
   --color-ring: #D93B00;
+
+  /* Repères des thèmes contrastés. */
+  --color-rail: #151d28;
+  --color-selection: #43251a;
+  --color-selection-border: #e95a1d;
+  --color-personal-time: #c1e0ff;
+  --color-personal-cell: #283b50;
+  --color-on-state: #8fe1b8;
+  --color-banner-start: #c43806;
+  --color-banner-end: #8d290d;
+  --color-banner-foreground: #fff1e9;
+  --color-filter-action: #ff6826;
+  --color-filter-action-hover: #ff763c;
+  --color-filter-action-foreground: #27170e;
 
   --color-success: #00c896;
   --color-warning: #f97316;
@@ -92,6 +108,131 @@
   --color-border: #242e48;
   --color-input: #242e48;
   --color-ring: #D93B00;
+}
+
+.dark.theme-contrast {
+  --color-background: #111720;
+  --color-foreground: #eef3fb;
+  --color-card: #1b2532;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+  --color-secondary: #232f3f;
+  --color-secondary-foreground: var(--color-foreground);
+  --color-muted: var(--color-secondary);
+  --color-muted-foreground: #b7c5d6;
+  --color-accent: var(--color-secondary);
+  --color-accent-foreground: #ff763c;
+  --color-border: #39495c;
+  --color-input: #677b94;
+  --color-ring: var(--color-accent-foreground);
+}
+
+.theme-contrast:not(.dark) {
+  --color-background: #f3f5f8;
+  --color-foreground: #192635;
+  --color-card: #fffefd;
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
+  --color-secondary: #edf1f6;
+  --color-secondary-foreground: var(--color-foreground);
+  --color-muted: var(--color-secondary);
+  --color-muted-foreground: #485a70;
+  --color-accent: var(--color-secondary);
+  --color-accent-foreground: #a93710;
+  --color-border: #aebaca;
+  --color-input: #65758b;
+  --color-ring: var(--color-accent-foreground);
+  --color-rail: #e8edf3;
+  --color-selection: #fff0e8;
+  --color-selection-border: #b14319;
+  --color-personal-time: #17476f;
+  --color-personal-cell: #dfeeff;
+  --color-on-state: #216849;
+}
+
+.theme-contrast[data-theme="graphite"] {
+  --color-background: #141414;
+  --color-foreground: #f4f1ed;
+  --color-card: #212120;
+  --color-secondary: #2d2b29;
+  --color-muted-foreground: #c6c0b9;
+  --color-border: #4a4642;
+  --color-input: #81776d;
+  --color-accent-foreground: #ff8a4c;
+  --color-rail: #191a19;
+  --color-selection: #43261c;
+  --color-personal-time: #d3e8fa;
+  --color-personal-cell: #313b44;
+  --color-on-state: #a0dec1;
+}
+
+.theme-contrast[data-theme="ivory"] {
+  --color-background: #f5efe5;
+  --color-foreground: #29231d;
+  --color-card: #fffcf6;
+  --color-secondary: #f0e5d6;
+  --color-muted-foreground: #5c5044;
+  --color-border: #b9aa9a;
+  --color-input: #79695b;
+  --color-accent-foreground: #a33a15;
+  --color-rail: #eee4d6;
+  --color-selection: #fce9da;
+  --color-selection-border: #a5421d;
+  --color-personal-time: #204f73;
+  --color-personal-cell: #e9eff4;
+  --color-on-state: #246549;
+}
+
+/* Rouge de l’accueil et bleu du forum de Le Mans Ultimate. */
+.theme-contrast:is([data-theme="lmu-dark"], [data-theme="lmu-light"]) {
+  --color-banner-start: #b9133b;
+  --color-banner-end: #0b5ab8;
+  --color-banner-foreground: #fff5f7;
+}
+
+.theme-contrast[data-theme="lmu-dark"] {
+  --color-background: #0b1122;
+  --color-foreground: #f3f6fb;
+  --color-card: #131d32;
+  --color-secondary: #1c2943;
+  --color-muted-foreground: #c2cee1;
+  --color-primary: #ff5475;
+  --color-primary-foreground: #180a13;
+  --color-brand-mark: #ff1d43;
+  --color-accent-foreground: #ff7890;
+  --color-rail: #0e1729;
+  --color-border: #394b6a;
+  --color-input: #687c9d;
+  --color-selection: #391d34;
+  --color-selection-border: #ff5874;
+  --color-personal-time: #bbd9ff;
+  --color-personal-cell: #203d61;
+  --color-filter-action: #ff1d43;
+  --color-filter-action-hover: #ff5475;
+  --color-filter-action-foreground: #180a13;
+}
+
+.theme-contrast[data-theme="lmu-light"] {
+  --color-background: #efedef;
+  --color-foreground: #17233a;
+  --color-card: #fffcfd;
+  --color-secondary: #edf2fa;
+  --color-muted-foreground: #455773;
+  --color-primary: #b4133d;
+  --color-brand-mark: #e62456;
+  --color-accent-foreground: #9e133b;
+  --color-rail: #e5e2e2;
+  --color-border: #adb9cd;
+  --color-input: #637590;
+  --color-selection: #fbe7ed;
+  --color-selection-border: #b4133d;
+  --color-personal-time: #0b5ab8;
+  --color-personal-cell: #e4eefb;
+  --color-filter-action: #b4133d;
+  --color-filter-action-hover: #9e133b;
+  --color-filter-action-foreground: #fff5f7;
 }
 
 /* Échelle typographique « micro » — nomme les tailles denses récurrentes pour

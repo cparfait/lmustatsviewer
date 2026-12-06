@@ -49,6 +49,7 @@ const RANKED_MIN = 20;
 const PERF_HEAD = "bg-sky-500/10";
 const PERF_CELL = "bg-sky-500/[0.06]";
 const GROUP_SEP = "border-l border-border/55";
+const POSITION_HEAD = "font-medium contrast:py-2 contrast:text-xs contrast:normal-case contrast:tracking-normal contrast:text-muted-foreground";
 /** Site unique (présentation + classements) ; les classements sont sur /classements.html. */
 const SITE = "https://lmu.cparfait.ovh";
 
@@ -161,10 +162,10 @@ function standing(t: (k: string, o?: Record<string, unknown>) => string, topPct:
 function Tile({ label, value, sub, icon: Icon, accent }: { label: string; value: string; sub?: string; icon: typeof Star; accent?: string }) {
   return (
     <div className="relative rounded-lg border border-border/60 bg-card px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-lg font-bold ${accent ?? ""}`}>{value}</p>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground contrast:pr-7 contrast:text-xs contrast:font-semibold contrast:normal-case contrast:tracking-normal">{label}</p>
+      <p className={cn("mt-1 text-lg font-bold contrast:text-xl contrast:text-foreground", accent)}>{value}</p>
       {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-      <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary">
+      <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary contrast:bg-transparent contrast:text-muted-foreground">
         <Icon className="h-3.5 w-3.5" />
       </span>
     </div>
@@ -177,10 +178,10 @@ const gaugePct = (rank: number, drivers: number) => (drivers <= 1 ? 0 : ((rank -
 
 function Gauge({ pct }: { pct: number }) {
   return (
-    <div className="relative h-2 w-36 rounded-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 opacity-90">
+    <div className="relative h-2 w-36 rounded-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 opacity-90 contrast:w-24 contrast:bg-input contrast:bg-none contrast:opacity-100">
       <div className="absolute -top-0.5 left-1/2 h-3 w-px bg-foreground/70" />
       <div
-        className="absolute -top-1.5 h-5 w-1 rounded-sm bg-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)]"
+        className="absolute -top-1.5 h-5 w-1 rounded-sm bg-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)] contrast:bg-accent-foreground contrast:ring-2 contrast:ring-card contrast:shadow-none"
         style={{ left: `calc(${Math.min(100, Math.max(0, pct))}% - 2px)` }}
       />
     </div>
@@ -1399,9 +1400,13 @@ export function Classement() {
               key={v}
               type="button"
               onClick={() => setTab(v)}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold transition-colors ${
-                tab === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-              }`}
+              aria-pressed={tab === v}
+              className={cn(
+                "rounded-md px-4 py-1.5 text-sm font-semibold transition-colors",
+                tab === v
+                  ? "bg-primary text-primary-foreground contrast:bg-selection contrast:text-foreground contrast:ring-1 contrast:ring-inset contrast:ring-selection-border"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
               {t(TAB_LABEL[v])}
             </button>
@@ -1751,7 +1756,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            {t("leaderboard.title")} <span className="text-primary">{t("leaderboard.titleAccent")}</span>
+            {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("leaderboard.subtitle")}{" "}
@@ -1825,9 +1830,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
         </p>
       )}
 
-      <div className="rounded-lg bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-bold text-primary-foreground">
+      <h2 className="rounded-lg bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-bold text-primary-foreground contrast:from-banner-start contrast:to-banner-end contrast:text-base contrast:text-banner-foreground">
         {t("leaderboard.banner")}
-      </div>
+      </h2>
 
       {rows === null && loadError && (
         <LoadError
@@ -1938,15 +1943,15 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
               variant={showMine ? "default" : "outline"}
               size="sm"
               className={cn(
-                "h-7 gap-1.5 text-xs",
+                "h-7 gap-1.5 text-xs contrast:h-9 contrast:text-[13px]",
                 showMine
-                  ? "hover:bg-primary/85 hover:text-primary-foreground"
-                  : "hover:border-primary hover:bg-primary/10 hover:text-primary",
+                  ? "hover:bg-primary/85 hover:text-primary-foreground contrast:bg-filter-action contrast:text-filter-action-foreground contrast:hover:bg-filter-action-hover contrast:hover:text-filter-action-foreground"
+                  : "hover:border-primary hover:bg-primary/10 hover:text-primary contrast:hover:border-selection-border contrast:hover:bg-selection contrast:hover:text-foreground",
               )}
               aria-pressed={showMine}
               onClick={() => setShowMine(!showMine)}
             >
-              {showMine && <Trophy className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />}
+              {showMine && <Trophy className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400 contrast:fill-none contrast:text-current" />}
               {t("leaderboard.onlyMine")}
             </Button>
             {hasFilters && (
@@ -1980,7 +1985,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
             className={cn("scroll-mt-16 overflow-hidden transition-opacity", dimCard && "opacity-40 hover:opacity-100")}
           >
             <div
-              className="group flex cursor-pointer items-center gap-2 bg-primary/30 px-3 py-1.5 transition-colors hover:bg-primary/40 dark:bg-primary/25"
+              className="group flex cursor-pointer items-center gap-2 bg-primary/30 px-3 py-1.5 transition-colors hover:bg-primary/40 dark:bg-primary/25 contrast:border-b contrast:border-border contrast:bg-secondary contrast:py-2 contrast:hover:bg-accent"
               onClick={() =>
                 setCollapsed((s) => {
                   const n = new Set(s);
@@ -1991,7 +1996,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
               }
             >
               <ChevronDown
-                className={cn("h-3.5 w-3.5 text-yellow-700 transition-transform dark:text-yellow-300", isCollapsed && "-rotate-90")}
+                className={cn("h-3.5 w-3.5 text-yellow-700 transition-transform dark:text-yellow-300 contrast:text-muted-foreground", isCollapsed && "-rotate-90")}
               />
               <TrackFlag track={track} className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
               {/* Nom du circuit : tous les temps de toutes les classes (le filtre par circuit
@@ -2002,14 +2007,14 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                   onClick={(e) => (e.stopPropagation(), setOpenTrack(trackOpen ? null : track))}
                   aria-expanded={trackOpen}
                   className={cn(
-                    "rounded px-1 text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 hover:underline dark:text-yellow-300",
-                    trackOpen && "bg-primary text-primary-foreground no-underline dark:text-primary-foreground",
+                    "rounded px-1 text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 hover:underline dark:text-yellow-300 contrast:text-sm contrast:normal-case contrast:tracking-normal contrast:text-foreground",
+                    trackOpen && "bg-primary text-primary-foreground no-underline dark:text-primary-foreground contrast:bg-selection contrast:text-foreground",
                   )}
                 >
                   {track}
                 </button>
               </Tip>
-              <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300">
+              <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300 contrast:rounded contrast:border contrast:border-border contrast:bg-rail contrast:text-xs contrast:text-muted-foreground">
                 {list.length}
               </span>
             </div>
@@ -2024,33 +2029,33 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
             {!isCollapsed && (
               <div className="overflow-x-auto">
                 {/* Largeurs fixes : colonnes alignées d'un circuit à l'autre. */}
-                <Table className="w-full min-w-[1000px] table-fixed text-xs">
+                <Table className="w-full min-w-[1000px] table-fixed text-xs contrast:min-w-[1160px] contrast:text-sm">
                   <colgroup>
                     <col className="w-[64px]" />
                     <col className="w-[110px]" />
-                    <col className="w-[210px]" />
+                    <col className="w-[210px] contrast:w-[170px]" />
                     <col />
                     <col className="w-[100px]" />
                     <col className="w-[110px]" />
                     <col className="w-[100px]" />
                     {showOhne && <col className="w-[130px]" />}
-                    <col className="w-[190px]" />
-                    <col className="w-[180px]" />
-                    <col className="w-[80px]" />
+                    <col className="w-[190px] contrast:w-[118px]" />
+                    <col className="w-[180px] contrast:w-[116px]" />
+                    <col className="w-[80px] contrast:w-[64px]" />
                   </colgroup>
-                  <TableHeader>
+                  <TableHeader className="contrast:[&_tr]:border-border contrast:[&_tr]:bg-rail">
                     <TableRow className="border-primary/40">
-                      <TableHead className="font-medium text-center">{t("leaderboard.details")}</TableHead>
-                      <TableHead className="font-medium text-left">{t("leaderboard.colClass")}</TableHead>
-                      <TableHead className="font-medium text-left">{t("leaderboard.colLeader")}</TableHead>
-                      <TableHead className="font-medium text-left">{t("leaderboard.colCar")}</TableHead>
-                      <TableHead className="font-medium text-right">{t("leaderboard.colRecord")}</TableHead>
-                      <TableHead className={cn("font-medium text-right", GROUP_SEP, PERF_HEAD)}>{t("leaderboard.colTime")}</TableHead>
-                      <TableHead className={cn("font-medium text-right", PERF_HEAD)}>{t("leaderboard.colGap")}</TableHead>
-                      {showOhne && <TableHead className={cn("font-medium text-center", PERF_HEAD)}>{t("leaderboard.colLevel")}</TableHead>}
-                      <TableHead className={cn("font-medium text-left", PERF_HEAD)}>{t("leaderboard.colRank")}</TableHead>
-                      <TableHead className={cn("font-medium text-left", PERF_HEAD)}>{t("leaderboard.colWhere")}</TableHead>
-                      <TableHead className="font-medium text-center">{t("leaderboard.colVersion")}</TableHead>
+                      <TableHead className={POSITION_HEAD}>{t("leaderboard.details")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-left")}>{t("leaderboard.colClass")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-left")}>{t("leaderboard.colLeader")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-left")}>{t("leaderboard.colCar")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-right")}>{t("leaderboard.colRecord")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent contrast:text-personal-time", GROUP_SEP, PERF_HEAD)}>{t("leaderboard.colTime")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colGap")}</TableHead>
+                      {showOhne && <TableHead className={cn(POSITION_HEAD, "contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colLevel")}</TableHead>}
+                      <TableHead className={cn(POSITION_HEAD, "text-left contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colRank")}</TableHead>
+                      <TableHead className={cn(POSITION_HEAD, "text-left contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colWhere")}</TableHead>
+                      <TableHead className={POSITION_HEAD}>{t("leaderboard.colVersion")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -2091,13 +2096,14 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                           <TableRow
                             data-combo={isOpen ? undefined : key}
                             className={cn(
-                              "group scroll-mt-16",
+                              "group scroll-mt-16 contrast:[&>td]:py-2.5",
                               i % 2 === 1 && "bg-muted/30",
                               // Combo ouvert : sa ligne cède la place au bandeau du détail (pas de doublon
                               // avec le 1er du classement ni avec votre position).
                               isOpen && "hidden",
                               // « Mes combos » : les combos roulés teintés en orange, les autres estompés.
-                              showMine && (r.other ? "opacity-45" : "bg-orange-500/15 font-semibold"),
+                              showMine && (r.other ? "opacity-45" : "bg-orange-500/15 font-semibold contrast:bg-card contrast:font-normal"),
+                              i % 2 === 1 && "contrast:bg-muted/65",
                               // Combo ouvert : teinte nette (l'emporte sur les précédentes), barre
                               // à gauche prolongée sur tout le détail (cf. cellule du détail).
                               isOpen && "bg-primary/10 font-semibold opacity-100 hover:bg-primary/15",
@@ -2109,7 +2115,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             <TableCell
                               className={cn(
                                 "px-2 py-1.5",
-                                showMine && !r.other && "shadow-[inset_5px_0_0_#f97316]",
+                                showMine && !r.other && "shadow-[inset_5px_0_0_#f97316] contrast:shadow-none",
                                 isOpen && "shadow-[inset_5px_0_0_var(--color-primary)]",
                               )}
                             >
@@ -2125,7 +2131,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                         "flex h-5 w-5 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                         isOpen
                                           ? "bg-primary text-primary-foreground"
-                                          : "bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground"
+                                          : "bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground contrast:bg-transparent contrast:text-muted-foreground contrast:hover:bg-selection contrast:hover:text-accent-foreground"
                                       )}
                                     >
                                       <Eye className="h-3 w-3" />
@@ -2171,7 +2177,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             <TableCell className="px-2 py-1.5 text-right font-mono font-semibold">
                               {r.record != null ? formatTime(r.record) : "—"}
                             </TableCell>
-                            <TableCell className={cn("px-2 py-1.5 text-right font-mono font-bold text-emerald-500", GROUP_SEP, PERF_CELL)}>
+                            <TableCell className={cn("px-2 py-1.5 text-right font-mono font-bold text-emerald-500 contrast:bg-personal-cell contrast:text-personal-time", GROUP_SEP, PERF_CELL)}>
                               {r.other ? <span className="font-normal text-muted-foreground">—</span> : formatTime(r.combo.best)}
                             </TableCell>
                             <TableCell className={cn("px-2 py-1.5 text-right font-mono text-muted-foreground", PERF_CELL)}>
@@ -2202,7 +2208,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                       / {r.pos!.drivers}
                                     </span>
                                   </span>
-                                  <span className={cn("ml-2.5 font-bold", st!.tone)}>{st!.label}</span>
+                                  <span className={cn("ml-2.5 font-bold contrast:ml-0 contrast:block contrast:text-xs contrast:font-medium contrast:text-muted-foreground", st!.tone)}>{st!.label}</span>
                                 </TableCell>
                                 <TableCell className={cn("px-2 py-1.5", PERF_CELL)}><Gauge pct={gaugePct(r.pos!.rank, r.pos!.drivers)} /></TableCell>
                               </>

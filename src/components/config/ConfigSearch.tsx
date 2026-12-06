@@ -74,7 +74,7 @@ export function ConfigSearch({
         }}
         placeholder={t("config.searchPlaceholder")}
         aria-label={t("config.searchPlaceholder")}
-        className="h-8 w-full rounded-md border border-input bg-background pl-7 pr-7 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="h-8 w-full rounded-md border border-input bg-background pl-7 pr-7 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring contrast:h-9 contrast:text-sm contrast:placeholder:text-muted-foreground"
       />
       {q && (
         <button

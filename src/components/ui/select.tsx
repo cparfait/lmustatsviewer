@@ -54,6 +54,7 @@ const ITEM_CLASS =
 const FILTER_ITEM_CLASS =
   "relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-2.5 pr-8 text-sm outline-none " +
   "focus:bg-primary/10 data-[state=checked]:font-semibold data-[state=checked]:text-primary " +
+  "contrast:focus:bg-selection contrast:data-[state=checked]:text-foreground " +
   "data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
 function Item({ option, filter, decorate }: { option: SelectOption; filter?: boolean; decorate?: (value: string) => ReactNode }) {
@@ -64,7 +65,7 @@ function Item({ option, filter, decorate }: { option: SelectOption; filter?: boo
       disabled={option.disabled}
       className={filter ? FILTER_ITEM_CLASS : ITEM_CLASS}
     >
-      <span className={cn("absolute flex h-3.5 w-3.5 items-center justify-center", filter ? "right-2.5 text-primary" : "left-1.5")}>
+      <span className={cn("absolute flex h-3.5 w-3.5 items-center justify-center", filter ? "right-2.5 text-primary contrast:text-accent-foreground" : "left-1.5")}>
         <SelectPrimitive.ItemIndicator>
           <Check className="h-3.5 w-3.5" />
         </SelectPrimitive.ItemIndicator>

@@ -20,7 +20,6 @@ import {
   HelpCircle,
   Loader2,
   Mic,
-  Moon,
   Radio,
   RefreshCw,
   Settings2,
@@ -31,7 +30,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/stores/app";
-import { useTheme } from "@/stores/theme";
+import { ThemePicker } from "@/components/ThemePicker";
 import { isTauri } from "@/lib/api";
 import { MAX_VOICE_VOLUME, pttBeep } from "@/lib/radioFx";
 import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
@@ -219,7 +218,6 @@ function Line({
 
 function AppPage() {
   const { t } = useTranslation();
-  const { theme, setTheme } = useTheme();
   const systemTray = useAppStore((s) => s.systemTray);
   const autoUpdate = useAppStore((s) => s.autoUpdate);
   const launchIntro = useAppStore((s) => s.launchIntro);
@@ -227,14 +225,7 @@ function AppPage() {
   return (
     <>
       <Line icon={<Sun className="h-4 w-4" />} label={t("config.theme")}>
-        <Segmented
-          value={theme}
-          onChange={setTheme}
-          options={[
-            { value: "light", label: t("config.themeLight"), icon: <Sun className="h-3.5 w-3.5" /> },
-            { value: "dark", label: t("config.themeDark"), icon: <Moon className="h-3.5 w-3.5" /> },
-          ]}
-        />
+        <ThemePicker />
       </Line>
       <ToggleRow
         icon={<Settings2 className="h-4 w-4" />}

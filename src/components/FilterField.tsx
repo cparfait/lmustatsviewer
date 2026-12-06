@@ -33,8 +33,8 @@ function defaultValue(options: SelectItems[]): string | undefined {
 /**
  * Champ de filtre étiqueté pour les barres de recherche (Sessions, Dashboard,
  * Télémétrie, Classements). Intitulé sur fond saumon (comme les en-têtes de
- * tableau et le site communautaire) + menu déroulant ; un filtre actif (autre
- * chose que « Tous / Toutes ») passe en orange.
+ * tableau et le site communautaire) + menu déroulant. La sélection est
+ * signalée en orange, avec un texte neutre dans les thèmes d’essai.
  *
  * Le menu est le `Select` maison (rendu dans le DOM) et non un `<select>`
  * natif — voir `components/ui/select.tsx` pour la raison.
@@ -60,13 +60,13 @@ export function FilterField({
   return (
     <div
       className={cn(
-        "inline-flex h-7 items-stretch overflow-hidden rounded-md border border-primary/25 bg-background",
+        "inline-flex h-7 items-stretch overflow-hidden rounded-md border border-primary/25 bg-background contrast:h-9 contrast:max-w-full contrast:border-border contrast:bg-rail",
         "focus-within:ring-1 focus-within:ring-ring transition-colors hover:border-primary/50",
-        active && "border-primary ring-2 ring-primary/15 hover:border-primary",
+        active && "border-primary ring-2 ring-primary/15 hover:border-primary contrast:border-selection-border contrast:bg-selection contrast:ring-0 contrast:focus-within:ring-2 contrast:focus-within:ring-ring contrast:hover:border-ring",
         className
       )}
     >
-      <span className="flex select-none items-center gap-1.5 whitespace-nowrap border-r border-primary/20 bg-primary/15 px-2 text-micro font-bold uppercase tracking-wide text-primary dark:bg-primary/20 dark:text-orange-200">
+      <span className="flex select-none items-center gap-1.5 whitespace-nowrap border-r border-primary/20 bg-primary/15 px-2 text-micro font-bold uppercase tracking-wide text-primary dark:bg-primary/20 dark:text-orange-200 contrast:shrink-0 contrast:border-border contrast:bg-transparent contrast:text-xs contrast:font-medium contrast:normal-case contrast:tracking-normal contrast:text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" />
         {label}
       </span>
@@ -79,8 +79,8 @@ export function FilterField({
         decorate={decoFor(Icon)}
         searchPlaceholder={t("header.searchList")}
         className={cn(
-          "h-full gap-1 rounded-none border-0 bg-transparent pl-2 pr-1.5 text-xs font-semibold hover:border-0 focus:ring-0",
-          active && "bg-primary/[0.07] text-primary"
+          "h-full gap-1 rounded-none border-0 bg-transparent pl-2 pr-1.5 text-xs font-semibold hover:border-0 focus:ring-0 contrast:min-w-0 contrast:gap-2 contrast:pr-2 contrast:text-[13px] contrast:text-foreground contrast:[&>svg]:opacity-100",
+          active && "bg-primary/[0.07] text-primary contrast:bg-transparent"
         )}
       />
     </div>

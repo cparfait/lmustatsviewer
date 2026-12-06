@@ -23,6 +23,7 @@ import { formatTime } from "@/lib/utils";
 const COLORS = ["var(--color-primary)", "#0ea5e9", "#10b981", "#f59e0b"];
 const TICK = { fontSize: 11, fill: "var(--color-muted-foreground)" };
 const AXIS_LINE = { stroke: "var(--color-border)" };
+const LABEL_STYLE = { fontSize: 11, fill: "var(--color-foreground)" };
 
 function formatValue(v: number, unit: string): string {
   if (unit === "lap") return formatTime(v);
@@ -43,6 +44,9 @@ export function CoachChart({ chart }: { chart: Spec }) {
   const tight = chart.unit === "lap" || (min > 0 && (max - min) / max < 0.15);
   const pad = (max - min) * 0.15 || Math.abs(max) * 0.01 || 1;
   const domain: [number | string, number | string] = tight ? [Math.max(0, min - pad), max + pad] : ["auto", "auto"];
+  // Valeur écrite sur chaque point tant que ça reste lisible (au-delà : axes et infobulle).
+  const labelled = data.length * chart.series.length <= 16;
+  const labelText = (v: number) => formatValue(v, chart.unit === "lap" ? "lap" : "");
   const common = {
     data,
     margin: { top: 20, right: 12, bottom: 4, left: 4 },
@@ -78,7 +82,11 @@ export function CoachChart({ chart }: { chart: Spec }) {
             <LineChart {...common}>
               {axes}
               {chart.series.map((s, k) => (
-                <Line key={k} dataKey={`s${k}`} name={s.name} stroke={COLORS[k]} strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                <Line key={k} dataKey={`s${k}`} name={s.name} stroke={COLORS[k]} strokeWidth={2} dot={{ r: 3 }} connectNulls>
+                  {labelled && (
+                    <LabelList dataKey={`s${k}`} position="top" formatter={labelText} style={LABEL_STYLE} />
+                  )}
+                </Line>
               ))}
             </LineChart>
           ) : (
@@ -87,13 +95,8 @@ export function CoachChart({ chart }: { chart: Spec }) {
               {chart.series.map((s, k) => (
                 <Bar key={k} dataKey={`s${k}`} name={s.name} fill={COLORS[k]} radius={[3, 3, 0, 0]} maxBarSize={56}>
                   {/* Valeur au-dessus de chaque barre tant que le graphique reste lisible. */}
-                  {data.length * chart.series.length <= 12 && (
-                    <LabelList
-                      dataKey={`s${k}`}
-                      position="top"
-                      formatter={(v: number) => formatValue(v, chart.unit === "lap" ? "lap" : "")}
-                      style={{ fontSize: 11, fill: "var(--color-foreground)" }}
-                    />
+                  {labelled && (
+                    <LabelList dataKey={`s${k}`} position="top" formatter={labelText} style={LABEL_STYLE} />
                   )}
                 </Bar>
               ))}

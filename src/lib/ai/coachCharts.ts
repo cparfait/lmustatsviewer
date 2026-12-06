@@ -62,12 +62,23 @@ export function parseCoachChart(raw: unknown): CoachChart | null {
     })
     .filter((s) => s.values.some((v) => v != null));
   if (!series.length) return null;
+  // Pas de graphique sans données lisibles (mainteneur, 2026-12-06) : on ne garde que
+  // les points qui ont un libellé ET au moins une valeur ; il en faut deux, et pas
+  // tous identiques (des barres toutes égales ne montrent rien).
+  const keep = labels.map((l, i) => l.trim() !== "" && series.some((s) => s.values[i] != null));
+  const kept = (xs: readonly unknown[]) => xs.filter((_, i) => keep[i]);
+  const outLabels = kept(labels) as string[];
+  const outSeries = series
+    .map((s) => ({ name: s.name, values: kept(s.values) as (number | null)[] }))
+    .filter((s) => s.values.some((v) => v != null));
+  const nums = outSeries.flatMap((s) => s.values).filter((v): v is number => v != null);
+  if (outLabels.length < 2 || new Set(nums).size < 2) return null;
   return {
     type: o.type === "line" ? "line" : "bar",
     title: String(o.title ?? ""),
     unit: String(o.unit ?? ""),
-    labels,
-    series,
+    labels: outLabels,
+    series: outSeries,
   };
 }
 

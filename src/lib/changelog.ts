@@ -232,11 +232,11 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Coach IA: una domanda suggerita viene inserita nella casella di testo invece di essere inviata, così puoi completarla. La pagina Coach ha le proprie domande, con il circuito da indicare.",
           },
           {
-            en: "AI coach charts: bars were shown as black blocks with no axes. They now use the app colours, with the value above each bar.",
-            fr: "Graphiques du coach IA : les barres s'affichaient en blocs noirs, sans axes. Elles prennent maintenant les couleurs de l'app, avec la valeur au-dessus de chaque barre.",
-            es: "Gráficos del coach IA: las barras aparecían como bloques negros, sin ejes. Ahora usan los colores de la app, con el valor encima de cada barra.",
-            de: "Diagramme des KI-Coachs: Die Balken erschienen als schwarze Blöcke ohne Achsen. Sie nutzen jetzt die App-Farben, mit dem Wert über jedem Balken.",
-            it: "Grafici del coach IA: le barre apparivano come blocchi neri, senza assi. Ora usano i colori dell'app, con il valore sopra ogni barra.",
+            en: "AI coach charts: bars were shown as black blocks with no axes. They now use the app colours, with the value above each bar, and a chart with no readable data is no longer drawn.",
+            fr: "Graphiques du coach IA : les barres s'affichaient en blocs noirs, sans axes. Elles prennent maintenant les couleurs de l'app, avec la valeur au-dessus de chaque barre, et un graphique sans données lisibles n'est plus dessiné.",
+            es: "Gráficos del coach IA: las barras aparecían como bloques negros, sin ejes. Ahora usan los colores de la app, con el valor encima de cada barra, y un gráfico sin datos legibles ya no se dibuja.",
+            de: "Diagramme des KI-Coachs: Die Balken erschienen als schwarze Blöcke ohne Achsen. Sie nutzen jetzt die App-Farben, mit dem Wert über jedem Balken, und ein Diagramm ohne lesbare Daten wird nicht mehr gezeichnet.",
+            it: "Grafici del coach IA: le barre apparivano come blocchi neri, senza assi. Ora usano i colori dell'app, con il valore sopra ogni barra, e un grafico senza dati leggibili non viene più disegnato.",
           },
           {
             en: "AI coach: driver names from the leaderboard now stand out in colour in the answers.",

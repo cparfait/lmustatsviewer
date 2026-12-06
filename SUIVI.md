@@ -860,6 +860,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Contrastes calculés sur la palette de la maquette (texte secondaire sur cartes 7,72:1, orange sur sélection 6,69:1, chrono sur la ligne alternée 7,90:1). Rendu et interactions vérifiés dans Chrome. La proposition est indépendante de l'application.
 - 📋 **Prochaine étape** : faire valider la direction sur les deux écrans, puis appliquer les couleurs au thème sombre et vérifier les petits textes, les filtres et les états de survol dans l'application.
 
+### 2026-12-06 (suite 4) — Pas de graphique sans données dessus
+
+- Demande du mainteneur : « pas de graphiques sans données dessus ».
+- ✅ `parseCoachChart` : un point n'est gardé que s'il a un libellé et une valeur ; il faut au moins deux points et des valeurs pas toutes identiques, sinon aucun graphique n'est dessiné. Tests ajoutés.
+- ✅ `CoachChart.tsx` : valeur écrite sur chaque point, barres **et** courbes, jusqu'à 16 points (au-delà : axes et infobulle).
+- 📋 **Prochaine étape** : revoir un graphique du coach à l'écran.
+
 ### 2026-12-06 (suite 3) — Graphiques du coach : blocs noirs
 
 - Retour du mainteneur (capture) : le graphique d'une réponse du coach s'affiche en cinq blocs noirs, sans axes ni valeurs.

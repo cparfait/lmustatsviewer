@@ -30,6 +30,7 @@ export const COACH_CHART_HINT = [
   '{"type":"bar","title":"Best lap per track","unit":"lap","labels":["Spa","Monza"],"series":[{"name":"You","values":[138.242,107.904]}]}',
   '```',
   'unit: "lap" (lap time in seconds), "s", "%", "km/h". type "line" for a progression over time. Up to 4 series. Never a chart for a single value.',
+  "The example above only shows the format: write the title, the labels and the series names in the language of your answer (never in English unless you answer in English). Each label names what its bar is (track, car, class, session date), never empty.",
 ].join("\n");
 
 /** Bornes : un graphique lisible, pas un tableau de données. */

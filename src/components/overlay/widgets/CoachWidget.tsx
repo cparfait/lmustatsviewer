@@ -1,11 +1,12 @@
 /** Overlay Coach IA : dernière question vocale reconnue + réponse, dans le HUD. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { MessageSquare } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { appSetting, onAppEvent } from "@/lib/widgetLink";
 import type { WidgetProps } from "./types";
 import { listenerBag } from "@/lib/listenerBag";
+import { AiInline } from "@/components/AiAnswer";
 
 interface CoachExchange {
   question: string;
@@ -50,8 +51,14 @@ export function CoachWidget({ accent, t }: WidgetProps) {
         {ex ? (
           <>
             <div className="text-white/55">🎤 {ex.question}</div>
-            <div className="mt-1.5 font-medium" style={{ color: accent }}>
-              {ex.answer ?? "…"}
+            {/* Texte en blanc ; les temps, positions et vitesses (classe `text-foreground` de la
+                mise en forme commune) prennent la couleur du widget ; écarts en rouge / vert,
+                secteurs en pastille. Demande du mainteneur, 2026-12-06. */}
+            <div
+              className="mt-1.5 font-medium text-white"
+              style={{ "--color-foreground": accent } as CSSProperties}
+            >
+              {ex.answer ? <AiInline text={ex.answer} /> : "…"}
             </div>
           </>
         ) : (

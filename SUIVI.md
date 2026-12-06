@@ -847,6 +847,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-06 — Overlay du coach IA sur la mise en forme commune
+
+- Demande du mainteneur : brancher le widget d'overlay du coach, puis « texte blanc et temps en couleur ».
+- ✅ `CoachWidget.tsx` : la réponse passe par `AiInline` (écarts rouge / vert, secteurs et classes en pastille). Le texte est blanc ; les temps, positions et vitesses prennent la couleur du widget (la variable `--color-foreground` est posée à la couleur d'accent sur le bloc de réponse, sans toucher au rendu commun).
+- ✅ `tsc -b` OK, eslint OK. **Vu dans le navigateur** sur un banc d'essai temporaire (supprimé), pas dans l'overlay en jeu.
+- 📋 **Prochaine étape** : essai en jeu par le mainteneur ; reste de l'audit (7.1 fenêtre du coach, 5.7 Setups, clés de traduction mortes).
+
 ### 2026-12-05 (après fusion) — Worktree supprimé : ressources vocales effacées puis restaurées
 
 - À la demande du mainteneur : worktree `.claude/worktrees/peaceful-mendel-75a193` retiré et branche `claude/peaceful-mendel-75a193` supprimée (fusionnée). Il ne reste qu'un dossier vide, verrouillé par un processus.

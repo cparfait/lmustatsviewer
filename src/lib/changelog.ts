@@ -211,6 +211,13 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "improved",
         items: [
           {
+            en: "AI coach overlay: the answer is now white, with lap times in the widget colour, gaps in red or green and sectors as badges.",
+            fr: "Overlay du coach IA : la réponse s'affiche en blanc, avec les temps à la couleur du widget, les écarts en rouge ou vert et les secteurs en pastille.",
+            es: "Overlay del coach IA: la respuesta se muestra en blanco, con los tiempos en el color del widget, las diferencias en rojo o verde y los sectores en etiqueta.",
+            de: "KI-Coach-Overlay: Die Antwort erscheint jetzt weiß, mit Rundenzeiten in der Widget-Farbe, Abständen in Rot oder Grün und Sektoren als Marke.",
+            it: "Overlay del coach IA: la risposta è ora bianca, con i tempi nel colore del widget, i distacchi in rosso o verde e i settori in etichetta.",
+          },
+          {
             en: "AI coach: driver names from the leaderboard now stand out in colour in the answers.",
             fr: "Coach IA : les noms des pilotes du classement ressortent désormais en couleur dans les réponses.",
             es: "Coach IA: los nombres de los pilotos de la clasificación destacan ahora en color en las respuestas.",

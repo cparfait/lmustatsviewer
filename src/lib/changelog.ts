@@ -225,6 +225,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Pagina Setups: un errore di caricamento mostra ora un messaggio con il pulsante Riprova, invece di un elenco vuoto.",
           },
           {
+            en: "AI coach: a suggested question is now placed in the input box instead of being sent, so you can complete it. The Coach page has its own questions, with the track to fill in.",
+            fr: "Coach IA : une idée de question se place dans la zone de saisie au lieu d'être envoyée, pour pouvoir la compléter. La page Coach a ses propres questions, avec le circuit à préciser.",
+            es: "Coach IA: una pregunta sugerida se coloca en el cuadro de texto en lugar de enviarse, para poder completarla. La página Coach tiene sus propias preguntas, con el circuito por indicar.",
+            de: "KI-Coach: Ein Fragevorschlag wird jetzt ins Eingabefeld gesetzt statt gesendet, damit du ihn ergänzen kannst. Die Coach-Seite hat eigene Fragen, bei denen die Strecke einzutragen ist.",
+            it: "Coach IA: una domanda suggerita viene inserita nella casella di testo invece di essere inviata, così puoi completarla. La pagina Coach ha le proprie domande, con il circuito da indicare.",
+          },
+          {
             en: "AI coach: driver names from the leaderboard now stand out in colour in the answers.",
             fr: "Coach IA : les noms des pilotes du classement ressortent désormais en couleur dans les réponses.",
             es: "Coach IA: los nombres de los pilotos de la clasificación destacan ahora en color en las respuestas.",

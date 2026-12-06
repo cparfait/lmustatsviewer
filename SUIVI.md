@@ -648,7 +648,7 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 41. ⏳ `role="radiogroup"` sur segmented controls Config (thème, PTT).
 42. ⏳ Labels associés aux `<select>` et `<input range>` Config (6 champs).
 43. ⏳ `aria-current="page"` sur pagination active.
-44. ⏳ Vérifier ratio contraste `muted-foreground` / `yellow-300` / `amber-400/70` / `text-pink-400`.
+44. ⏳ Vérifier ratio contraste `muted-foreground` / `yellow-300` / `amber-400/70` / `text-pink-400`. Retour du 2026-12-06 : le menu de Configuration utilise aussi `text-primary/70` pour les rubriques inactives. Une variante est présentée dans la maquette de la section 8.
 45. ⏳ Ajouter `@media (prefers-reduced-motion: reduce)` pour `pulse-glow`, `flag-blink`.
 46. ⏳ Compléter scrollbar CSS avec `scrollbar-width` / `scrollbar-color` (Firefox).
 47. ⏳ `aria-label` + `role="img"` sur tous les Recharts + carte SVG Live.
@@ -846,6 +846,20 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 ## 8. Journal de bord
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
+
+### 2026-12-06 — Maquette du mode sombre pour Configuration et Classements
+
+- ✅ Proposition en [HTML](maquettes/mode-sombre.html), avec deux captures dans `maquettes/`. Les valeurs reprennent les captures du mainteneur. Fonds ardoise, textes secondaires plus clairs, orange concentré sur les actions et sélections, états d'interrupteur écrits et colonne « Votre temps » mise en valeur.
+- ✅ Contrastes calculés sur la palette de la maquette (texte secondaire sur cartes 7,72:1, orange sur sélection 6,69:1, chrono sur la ligne alternée 7,90:1). Rendu et interactions vérifiés dans Chrome. La proposition est indépendante de l'application.
+- 📋 **Prochaine étape** : faire valider la direction sur les deux écrans, puis appliquer les couleurs au thème sombre et vérifier les petits textes, les filtres et les états de survol dans l'application.
+
+### 2026-12-06 (suite 2) — Idées de questions : placées, plus envoyées ; liste propre à la page Coach
+
+- Retour du mainteneur (capture) : sur la page Coach, les idées de questions (« Mon rythme était-il régulier ? ») donnent « je n'ai aucune donnée de session » — elles supposent une séance ouverte. Demande : placer le texte sans envoyer, pour ajouter les données.
+- ✅ `CoachQuestionMenu` : un clic **place** la question dans la zone de saisie (carte ou fenêtre) et y met le focus ; le premier `[…]` est sélectionné, il suffit de taper par-dessus. Plus d'envoi direct, partout.
+- ✅ Prop `scope` (`questionScope="general"` sur la page Coach) : liste hors séance `coach.presetsGeneral.*` (5 thèmes, 12 questions, 5 langues) avec `[circuit]` / `[classe]` à remplacer. Les formulations contiennent les mots que `LEADER_ASK` reconnaît (« plus rapide », « meilleur temps », « Bestzeit »…) pour que le classement communautaire soit joint.
+- ✅ `tsc -b`, eslint, `npm test` OK. **Non vu à l'écran** (sélection du `[circuit]`, focus après fermeture du menu).
+- 📋 **Prochaine étape** : essai par le mainteneur sur la page Coach ; si « [circuit] » envoyé tel quel pose problème, bloquer l'envoi tant qu'un crochet reste.
 
 ### 2026-12-06 (suite) — Audit : 7.1, 5.7 et clés de traduction mortes
 

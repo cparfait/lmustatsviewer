@@ -674,6 +674,13 @@ export default {
         q2: "Welche Rundenzeit sollte ich in der nächsten Session anpeilen?",
       },
     },
+    presetsGeneral: {
+      leaderboard: { title: "Community-Rangliste", q1: "Wer fährt in der Community die Bestzeit in [Strecke]?", q2: "Wo stehe ich in [Strecke] gegenüber der Bestzeit der Community?", q3: "Wie groß ist mein Abstand zur Bestzeit in [Strecke], Sektor für Sektor?" },
+      progress: { title: "Fortschritt", q1: "Habe ich mich in [Strecke] über meine Sitzungen verbessert?", q2: "Auf welcher Strecke verbessere ich mich am wenigsten?", q3: "Welche Rundenzeit sollte ich in [Strecke] in der nächsten Sitzung anpeilen?" },
+      cars: { title: "Autos", q1: "Mit welchem Auto bin ich in [Strecke] am schnellsten?", q2: "Welches Auto der Klasse [Klasse] passt am besten zu mir?" },
+      weak: { title: "Schwachstellen", q1: "Welcher Fehler kehrt in meinen Sitzungen am häufigsten wieder?", q2: "Auf welchen Strecken bin ich am weitesten von den Bestzeiten entfernt?" },
+      prepare: { title: "Rennvorbereitung", q1: "Ich fahre bald in [Strecke]: Woran sollte ich zuerst arbeiten?", q2: "Was nehme ich aus meinen letzten Sitzungen in [Strecke] mit?" },
+    },
     askHint: "Enter zum Senden · Umschalt+Enter für neue Zeile",
     send: "Senden",
     close: "Schließen",

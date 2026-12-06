@@ -85,6 +85,7 @@ export function Coach() {
           lapLinks={lapLinks}
           modes={false}
           presets={presets}
+          questionScope="general"
           inline
           title={t("coachPage.title")}
         />

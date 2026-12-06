@@ -674,6 +674,13 @@ export default {
         q2: "What lap time should I aim for next session?",
       },
     },
+    presetsGeneral: {
+      leaderboard: { title: "Community leaderboard", q1: "Who is the fastest in the community at [track]?", q2: "Where do I stand on the community leaderboard at [track]?", q3: "What is my gap, sector by sector, to the best time at [track]?" },
+      progress: { title: "Progress", q1: "Have I improved at [track] over my sessions?", q2: "On which track am I improving the least?", q3: "What lap time should I aim for at [track] in my next session?" },
+      cars: { title: "Cars", q1: "Which car am I fastest with at [track]?", q2: "Which car of the [class] class suits me best?" },
+      weak: { title: "Weak points", q1: "Which flaw comes back most often in my sessions?", q2: "On which tracks am I furthest from the best times?" },
+      prepare: { title: "Preparing a race", q1: "I am racing at [track] soon: what should I work on first?", q2: "What should I take from my latest sessions at [track]?" },
+    },
     askHint: "Enter to send · Shift+Enter for a new line",
     send: "Send",
     close: "Close",

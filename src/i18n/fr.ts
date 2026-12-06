@@ -674,6 +674,13 @@ export default {
         q2: "Quel temps viser à la prochaine séance ?",
       },
     },
+    presetsGeneral: {
+      leaderboard: { title: "Classement de la communauté", q1: "Qui est le plus rapide de la communauté à [circuit] ?", q2: "Où suis-je au classement de la communauté à [circuit] ?", q3: "Quel est mon écart secteur par secteur avec le meilleur temps à [circuit] ?" },
+      progress: { title: "Progression", q1: "Ai-je progressé à [circuit] au fil de mes séances ?", q2: "Sur quel circuit est-ce que je progresse le moins ?", q3: "Quel temps viser à [circuit] à ma prochaine séance ?" },
+      cars: { title: "Voitures", q1: "Avec quelle voiture suis-je le plus rapide à [circuit] ?", q2: "Quelle voiture de la classe [classe] me convient le mieux ?" },
+      weak: { title: "Points faibles", q1: "Quel défaut revient le plus souvent dans mes séances ?", q2: "Sur quels circuits suis-je le plus loin des meilleurs temps ?" },
+      prepare: { title: "Préparer une course", q1: "Je roule bientôt à [circuit] : que dois-je travailler en priorité ?", q2: "Que retenir de mes dernières séances à [circuit] ?" },
+    },
     askHint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne",
     send: "Envoyer",
     close: "Fermer",

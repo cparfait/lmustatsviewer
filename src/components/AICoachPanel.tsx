@@ -234,7 +234,10 @@ export function CoachPanel({
   followUpContext,
   inline = false,
   presets,
+  questionScope = "session",
 }: {
+  /** Liste des « Idées de questions » : « general » hors séance (page Coach). */
+  questionScope?: "session" | "general";
   /** Analyses préréglées (page Coach : « Bilan complet ») : une tuile chacune. */
   presets?: CoachPreset[];
   /** Fil affiché dans la carte (page Coach) au lieu d'une fenêtre. */
@@ -355,6 +358,9 @@ export function CoachPanel({
   // Envoi en préparation (contexte en cours de construction, avant `busy`) : un
   // 2ᵉ envoi pendant cette attente empilait la même question dans le fil.
   const sendingRef = useRef(false);
+  // Zones de saisie (carte et fenêtre) : cible des questions toutes prêtes.
+  const cardAskRef = useRef<HTMLTextAreaElement>(null);
+  const modalAskRef = useRef<HTMLInputElement>(null);
   const spokenRef = useRef(0); // B2 : offset déjà lu à voix haute
 
   const lastAnswer = [...thread].reverse().find((x) => x.role === "assistant")?.content ?? null;
@@ -629,6 +635,22 @@ export function CoachPanel({
     }
   };
 
+  /**
+   * Question toute prête : placée dans la zone de saisie, pas envoyée. Le premier
+   * `[…]` (circuit à préciser) est sélectionné : il suffit de taper par-dessus.
+   */
+  const placeQuestion = (q: string) => {
+    setQuestion(q);
+    window.setTimeout(() => {
+      const el = modalAskRef.current ?? cardAskRef.current;
+      if (!el) return;
+      el.focus();
+      const m = /\[[^\]]+\]/.exec(q);
+      if (m) el.setSelectionRange(m.index, m.index + m[0].length);
+      else el.setSelectionRange(q.length, q.length);
+    }, 0);
+  };
+
   const togglePreview = async () => {
     if (!showContext) setPreviewText(await resolveContext());
     setShowContext((v) => !v);
@@ -712,6 +734,7 @@ export function CoachPanel({
   const askBox = (
     <div className="rounded-lg border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
       <textarea
+        ref={cardAskRef}
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
         onKeyDown={(e) => {
@@ -728,7 +751,7 @@ export function CoachPanel({
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-2 py-1.5">
         <span className="min-w-0 flex-1 basis-40 pl-1 text-[11px] text-muted-foreground/70">{t("coach.askHint")}</span>
         <div className="ml-auto flex items-center gap-1.5">
-          <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} />
+          <CoachQuestionMenu onPick={placeQuestion} disabled={busy} scope={questionScope} />
           {sttOk && (
             <Button
               size="icon"
@@ -1127,8 +1150,9 @@ export function CoachPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
-              <CoachQuestionMenu onPick={(q) => void ask(q)} disabled={busy} iconOnly />
+              <CoachQuestionMenu onPick={placeQuestion} disabled={busy} iconOnly scope={questionScope} />
               <Input
+                ref={modalAskRef}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {

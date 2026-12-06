@@ -702,8 +702,8 @@ function Progression({
                 <Tooltip
                   contentStyle={{
                     fontSize: 12,
-                    backgroundColor: "hsl(var(--background))",
-                    border: "1px solid hsl(var(--border))",
+                    backgroundColor: "var(--color-background)",
+                    border: "1px solid var(--color-border)",
                   }}
                   formatter={(v: number, name: string) =>
                     name === "S1" || name === "S2" || name === "S3"

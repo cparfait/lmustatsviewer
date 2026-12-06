@@ -558,20 +558,20 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                     data={chartData}
                     margin={{ top: 8, right: showPos ? 48 : 8, bottom: 4, left: 8 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.5} />
 
                     <XAxis
                       dataKey="lap_num"
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                       tickLine={false}
-                      label={{ value: t("lapChart.xAxisLabel"), position: "insideBottom", fontSize: 10, fill: "var(--muted-foreground)", dy: 8 }}
+                      label={{ value: t("lapChart.xAxisLabel"), position: "insideBottom", fontSize: 10, fill: "var(--color-muted-foreground)", dy: 8 }}
                     />
 
                     {/* Y gauche — temps */}
                     <YAxis
                       yAxisId="time"
                       tickFormatter={fmtYAxis}
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                       tickLine={false}
                       axisLine={false}
                       domain={[minTime - yPad, maxTime + yPad]}
@@ -596,7 +596,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
 
                     <Tooltip
                       content={<ChartTooltip bestLap={bestLap} t={t} />}
-                      cursor={{ stroke: "var(--border)", strokeDasharray: "3 3" }}
+                      cursor={{ stroke: "var(--color-border)", strokeDasharray: "3 3" }}
                     />
 
                     {/* Lignes verticales pit stops */}

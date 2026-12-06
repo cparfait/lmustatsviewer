@@ -847,11 +847,26 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-06 — Orange LMU renforcé dans la maquette sombre
+
+- Retour du mainteneur : la première version est plus lisible, mais l'orange est trop discret pour rappeler l'identité de LMU Stats Viewer.
+- ✅ [Maquette HTML](maquettes/mode-sombre.html) et captures actualisées dans Chrome. Orange d'origine `#D93B00` sur le logo, sélections plus franches, bouton « Mes combos » plus vif et retour du bandeau « Vos positions par combo ». Fonds ardoise et chronos bleu clair conservés.
+- ✅ Contrastes vérifiés sur les couleurs modifiées (4,86:1 au point le plus clair du bandeau, 5,97:1 sur « Mes combos », 5,21:1 pour le texte orange de la sélection).
+- 📋 **Prochaine étape** : valider cette répartition de l'orange sur les deux écrans avant de transposer la palette dans l'application.
+
 ### 2026-12-06 — Maquette du mode sombre pour Configuration et Classements
 
 - ✅ Proposition en [HTML](maquettes/mode-sombre.html), avec deux captures dans `maquettes/`. Les valeurs reprennent les captures du mainteneur. Fonds ardoise, textes secondaires plus clairs, orange concentré sur les actions et sélections, états d'interrupteur écrits et colonne « Votre temps » mise en valeur.
 - ✅ Contrastes calculés sur la palette de la maquette (texte secondaire sur cartes 7,72:1, orange sur sélection 6,69:1, chrono sur la ligne alternée 7,90:1). Rendu et interactions vérifiés dans Chrome. La proposition est indépendante de l'application.
 - 📋 **Prochaine étape** : faire valider la direction sur les deux écrans, puis appliquer les couleurs au thème sombre et vérifier les petits textes, les filtres et les états de survol dans l'application.
+
+### 2026-12-06 (suite 3) — Graphiques du coach : blocs noirs
+
+- Retour du mainteneur (capture) : le graphique d'une réponse du coach s'affiche en cinq blocs noirs, sans axes ni valeurs.
+- 🔎 Cause : couleurs écrites `var(--primary)`, `var(--border)`, `var(--muted-foreground)`… Ces variables n'existent pas (thème Tailwind 4 : `--color-*`) → couleur invalide, le SVG retombe sur du noir. Même faute dans `LapChartModal.tsx`, et `hsl(var(--background))` dans les infobulles de `Records.tsx` et `SessionDetail.tsx`.
+- ✅ Les 4 fichiers passent sur `var(--color-*)`. `CoachChart.tsx` : graduations et axes à la couleur du thème, valeur au-dessus de chaque barre (12 barres au plus), barres plafonnées à 56 px, infobulle lisible.
+- ✅ `parseCoachChart` : un temps écrit « 1:53.760 » est converti en secondes (avant : valeur ignorée). Test ajouté.
+- 📋 **Prochaine étape** : revoir à l'écran un graphique du coach et le graphique des tours (`LapChartModal`).
 
 ### 2026-12-06 (suite 2) — Idées de questions : placées, plus envoyées ; liste propre à la page Coach
 

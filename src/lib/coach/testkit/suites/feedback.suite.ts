@@ -225,6 +225,11 @@ export function run(): void {
     eq(splitCharts('Texte\n```chart\n{"type":"bar","lab').charts.length, 0, "bloc incomplet (stream) : rien dessiné");
     eq(splitCharts('Texte\n```chart\n{"type":"bar","lab').body, "Texte", "bloc incomplet masqué");
     eq(parseCoachChart({ labels: ["a"], series: [{ name: "x", values: ["?"] }] }), null, "aucune valeur → pas de graphique");
+    eq(
+      parseCoachChart({ labels: ["a", "b"], series: [{ name: "x", values: ["1:53.760", "107,5"] }] })?.series[0].values,
+      [113.76, 107.5],
+      "temps « m:ss.mmm » et virgule décimale convertis en secondes",
+    );
     // OhneSpeed : paliers et niveau du pilote.
     const bench = { track: "Spa", carClass: "GT3", patch: "1.3", hotlapTimeMs: 136000, racePaceMs: { alien: 137000, competitive: 138370, good: 139740, pct103: 141110, midpack: 142480, pct105: 143850, tailEnder: 145220, offline: 146590 } } as unknown as PaceBenchmark;
     const oh = ohneSpeedText(bench, 139.5);

@@ -44,7 +44,12 @@ export function parseCoachChart(raw: unknown): CoachChart | null {
   const labels = Array.isArray(o.labels) ? o.labels.slice(0, MAX_POINTS).map((l) => String(l ?? "")) : [];
   if (!labels.length) return null;
   const toNum = (v: unknown): number | null => {
-    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN;
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    if (typeof v !== "string") return null;
+    const s = v.trim().replace(",", ".");
+    // Temps écrit « 1:53.760 » au lieu de secondes : converti, sinon la barre disparaît.
+    const lap = /^(\d+):(\d{1,2}(?:\.\d+)?)$/.exec(s);
+    const n = lap ? Math.round((Number(lap[1]) * 60 + Number(lap[2])) * 1000) / 1000 : s === "" ? NaN : Number(s);
     return Number.isFinite(n) ? n : null;
   };
   const series = (Array.isArray(o.series) ? o.series : [])

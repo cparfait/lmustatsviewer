@@ -6,6 +6,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -17,7 +18,11 @@ import {
 import type { CoachChart as Spec } from "@/lib/ai/coachCharts";
 import { formatTime } from "@/lib/utils";
 
-const COLORS = ["var(--primary)", "#0ea5e9", "#10b981", "#f59e0b"];
+// Variables du thème : `--color-*` (Tailwind 4). Sans le préfixe, la couleur est
+// invalide et le SVG retombe sur du noir (barres noires, axes invisibles).
+const COLORS = ["var(--color-primary)", "#0ea5e9", "#10b981", "#f59e0b"];
+const TICK = { fontSize: 11, fill: "var(--color-muted-foreground)" };
+const AXIS_LINE = { stroke: "var(--color-border)" };
 
 function formatValue(v: number, unit: string): string {
   if (unit === "lap") return formatTime(v);
@@ -40,22 +45,26 @@ export function CoachChart({ chart }: { chart: Spec }) {
   const domain: [number | string, number | string] = tight ? [Math.max(0, min - pad), max + pad] : ["auto", "auto"];
   const common = {
     data,
-    margin: { top: 8, right: 12, bottom: 4, left: 4 },
+    margin: { top: 20, right: 12, bottom: 4, left: 4 },
   };
   const axes = (
     <>
-      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} />
-      <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={0} angle={data.length > 6 ? -25 : 0} textAnchor={data.length > 6 ? "end" : "middle"} height={data.length > 6 ? 50 : 24} />
+      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.5} />
+      <XAxis dataKey="label" tick={TICK} axisLine={AXIS_LINE} tickLine={AXIS_LINE} interval={0} angle={data.length > 6 ? -25 : 0} textAnchor={data.length > 6 ? "end" : "middle"} height={data.length > 6 ? 50 : 24} />
       <YAxis
         domain={domain}
         allowDataOverflow={tight}
-        tick={{ fontSize: 11 }}
+        tick={TICK}
+        axisLine={AXIS_LINE}
+        tickLine={AXIS_LINE}
         width={chart.unit === "lap" ? 64 : 52}
         tickFormatter={(v: number) => formatValue(v, chart.unit === "lap" ? "lap" : "")}
       />
       <Tooltip
         formatter={(v: number) => formatValue(v, chart.unit)}
-        contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 6, fontSize: 12 }}
+        contentStyle={{ background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: 12 }}
+        labelStyle={{ color: "var(--color-popover-foreground)" }}
+        cursor={{ fill: "var(--color-muted-foreground)", opacity: 0.12 }}
       />
       {chart.series.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
     </>
@@ -76,7 +85,17 @@ export function CoachChart({ chart }: { chart: Spec }) {
             <BarChart {...common}>
               {axes}
               {chart.series.map((s, k) => (
-                <Bar key={k} dataKey={`s${k}`} name={s.name} fill={COLORS[k]} radius={[3, 3, 0, 0]} />
+                <Bar key={k} dataKey={`s${k}`} name={s.name} fill={COLORS[k]} radius={[3, 3, 0, 0]} maxBarSize={56}>
+                  {/* Valeur au-dessus de chaque barre tant que le graphique reste lisible. */}
+                  {data.length * chart.series.length <= 12 && (
+                    <LabelList
+                      dataKey={`s${k}`}
+                      position="top"
+                      formatter={(v: number) => formatValue(v, chart.unit === "lap" ? "lap" : "")}
+                      style={{ fontSize: 11, fill: "var(--color-foreground)" }}
+                    />
+                  )}
+                </Bar>
               ))}
             </BarChart>
           )}

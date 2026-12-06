@@ -2898,8 +2898,8 @@ function ComparisonTab({
                   <Tooltip
                     contentStyle={{
                       fontSize: 12,
-                      backgroundColor: "hsl(var(--background))",
-                      border: "1px solid hsl(var(--border))",
+                      backgroundColor: "var(--color-background)",
+                      border: "1px solid var(--color-border)",
                     }}
                     formatter={(v: number) =>
                       chartMode === "position"

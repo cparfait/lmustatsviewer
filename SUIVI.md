@@ -860,6 +860,13 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 - ✅ Contrastes calculés sur la palette de la maquette (texte secondaire sur cartes 7,72:1, orange sur sélection 6,69:1, chrono sur la ligne alternée 7,90:1). Rendu et interactions vérifiés dans Chrome. La proposition est indépendante de l'application.
 - 📋 **Prochaine étape** : faire valider la direction sur les deux écrans, puis appliquer les couleurs au thème sombre et vérifier les petits textes, les filtres et les états de survol dans l'application.
 
+### 2026-12-06 (suite 5) — Graphiques du coach : axes et libellés absents
+
+- Retour du mainteneur (capture) : barres et valeurs visibles, mais ni axes, ni libellés sous les barres, ni grille.
+- 🔎 Cause : axes, grille, infobulle et légende étaient passés dans un fragment `<>…</>` ; recharts 2 ne voit pas les enfants d'un fragment sous React 19, donc rien n'était dessiné.
+- ✅ `CoachChart.tsx` : fragment remplacé par un tableau d'éléments à clé. `tsc -b` et eslint OK. Commit limité à ce fichier et à `SUIVI.md` : une autre session modifie en parallèle le thème (nombreux fichiers non commités, laissés tels quels).
+- 📋 **Prochaine étape** : revoir le graphique à l'écran (libellés des classes sous les barres).
+
 ### 2026-12-06 (suite 4) — Pas de graphique sans données dessus
 
 - Demande du mainteneur : « pas de graphiques sans données dessus ».

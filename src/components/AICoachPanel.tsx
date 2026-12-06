@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { TableTitle } from "@/components/TableTitle";
 import { Input } from "@/components/ui/input";
@@ -346,7 +347,6 @@ export function CoachPanel({
   const [recording, setRecording] = useState(false);
   const [notes, setNotes] = useState<CoachNote[]>([]); // objectifs épinglés du combo
   const [pinned, setPinned] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
   // Dernière question du fil : la fenêtre défile jusqu'à elle à chaque envoi, sinon
   // elle se rouvre en haut (sur l'analyse) et la réponse s'écrit hors de l'écran.
   const lastUserRef = useRef<HTMLDivElement>(null);
@@ -483,15 +483,6 @@ export function CoachPanel({
     );
     return () => cancelAnimationFrame(id);
   }, [scrollTick, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
 
   const closeModal = () => {
     cancelSpeech();
@@ -1114,13 +1105,9 @@ export function CoachPanel({
 
       {/* ── Modale : fil de conversation ── */}
       {open && !inline && (
-        <div
-          ref={overlayRef}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4"
-          onClick={(e) => {
-            if (e.target === overlayRef.current) closeModal();
-          }}
-        >
+        // Coquille commune (audit 7.1) : Échap, focus confiné et rendu à la fermeture,
+        // clic sur le voile, nom accessible.
+        <Modal label={title ?? t("coach.title")} onClose={closeModal} className="p-2 sm:p-4">
           <div className="relative flex max-h-[94vh] min-h-[min(60vh,100%)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-5 sm:py-3">
               <div className="rounded-lg bg-primary/10 p-2">
@@ -1169,7 +1156,7 @@ export function CoachPanel({
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

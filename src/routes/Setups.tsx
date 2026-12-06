@@ -62,6 +62,8 @@ import { keyFigures, notesOf, perCorner } from "@/lib/setupView";
 import { CommunitySetupsView } from "@/components/CommunitySetupsView";
 import { FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { sharedKey } from "@/lib/setupSharing";
+import { LoadError } from "@/components/LoadError";
+import { logError } from "@/lib/log";
 
 /** Libellé traduit d'un type de setup (valeurs en base : Course / Qualif / Autres). */
 function typeLabel(type: string, t: (k: string) => string): string {
@@ -103,7 +105,7 @@ export function Setups() {
         }
         setShared(m);
       })
-      .catch(() => {});
+      .catch((e) => logError("setups.shared", e)); // repère « Partagé » absent, liste intacte
   }, [shareOn]);
   const [activeCircuit, setActiveCircuit] = usePageState<string | null>("setups.circuit", null);
   const [activeCar, setActiveCar] = usePageState<string | null>("setups.car", null);
@@ -112,10 +114,16 @@ export function Setups() {
   // Ce que chaque setup a roulé (reconnu en piste), relu après chaque scan.
   const stats = useSetupStats(groups);
 
+  // Échec de lecture (scan du dossier, base) : dit à l'écran avec « Réessayer », au lieu
+  // d'une liste vide qui laisserait croire qu'il n'y a aucun setup (audit 5.7).
+  const [loadError, setLoadError] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+
   // Scan / liste à chaque visite (le résultat dérive du disque, jamais périmé).
   useEffect(() => {
     let ignore = false;
     setLoading(true);
+    setLoadError(false);
     (async () => {
       try {
         const data = lmuPath
@@ -129,8 +137,12 @@ export function Setups() {
             setActiveCar(data[0].car);
           }
         }
-      } catch {
-        if (!ignore) setGroups([]);
+      } catch (e) {
+        logError("setups.scan", e);
+        if (!ignore) {
+          setGroups([]);
+          setLoadError(true);
+        }
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -139,15 +151,18 @@ export function Setups() {
       ignore = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lmuPath]);
+  }, [lmuPath, reloadTick]);
 
   async function handleRescan() {
     if (!lmuPath) return;
     setLoading(true);
+    setLoadError(false);
     try {
       setGroups(await setupsApi.scan(lmuPath));
-    } catch {
-      /* dossier indisponible */
+    } catch (e) {
+      // Dossier indisponible : l'ancienne liste reste affichée, l'échec est signalé.
+      logError("setups.rescan", e);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -159,8 +174,8 @@ export function Setups() {
     setSelectedSetupId(null);
     try {
       setGroups(await setupsApi.list());
-    } catch {
-      /* liste indisponible : l'ancienne reste affichée */
+    } catch (e) {
+      logError("setups.list", e); // liste indisponible : l'ancienne reste affichée
     }
   }
 
@@ -268,9 +283,12 @@ export function Setups() {
         </div>
       </div>
 
+      {view !== "community" && loadError && !loading && (
+        <LoadError onRetry={() => setReloadTick((n) => n + 1)} />
+      )}
       {view === "community" ? (
         <CommunitySetupsView onImported={(e) => navigate(`/setups/${e.id}`)} />
-      ) : loading && groups.length === 0 ? (
+      ) : loadError && groups.length === 0 ? null : loading && groups.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             {lmuPath ? t("setups.scanning") : t("setups.configurePath")}
@@ -605,6 +623,9 @@ function QuickView({
   const { t } = useTranslation();
   const [svm, setSvm] = useState<SvmFile | null>(null);
   const [loading, setLoading] = useState(false);
+  // Contenu illisible : erreur visible avec « Réessayer » (audit 5.7).
+  const [contentError, setContentError] = useState(false);
+  const [contentTick, setContentTick] = useState(0);
   const qvStats = useSetupStats(setupId);
 
   // Trouve le résumé du setup sélectionné dans la voiture active.
@@ -625,13 +646,18 @@ function QuickView({
       return;
     }
     setLoading(true);
+    setContentError(false);
     setupsApi
       .getContent(setupId)
       .then((s) => {
         if (!cancelled) setSvm(s);
       })
-      .catch(() => {
-        if (!cancelled) setSvm(null);
+      .catch((e) => {
+        logError("setups.content", e);
+        if (!cancelled) {
+          setSvm(null);
+          setContentError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -639,7 +665,7 @@ function QuickView({
     return () => {
       cancelled = true;
     };
-  }, [setupId]);
+  }, [setupId, contentTick]);
 
   const figures = useMemo(() => (svm ? keyFigures(svm) : null), [svm]);
   const corners = useMemo(
@@ -784,6 +810,10 @@ function QuickView({
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          </div>
+        ) : contentError ? (
+          <div className="flex justify-center py-4">
+            <LoadError onRetry={() => setContentTick((n) => n + 1)} />
           </div>
         ) : !figures || !corners ? (
           <p className="text-xs text-muted-foreground italic text-center py-4">

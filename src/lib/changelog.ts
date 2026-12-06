@@ -218,6 +218,13 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Overlay del coach IA: la risposta è ora bianca, con i tempi nel colore del widget, i distacchi in rosso o verde e i settori in etichetta.",
           },
           {
+            en: "Setups page: a loading failure now shows a message with a Retry button instead of an empty list.",
+            fr: "Page Setups : un échec de chargement affiche désormais un message avec un bouton Réessayer, au lieu d'une liste vide.",
+            es: "Página Setups: un fallo de carga muestra ahora un mensaje con un botón Reintentar, en lugar de una lista vacía.",
+            de: "Setups-Seite: Ein Ladefehler zeigt jetzt eine Meldung mit der Schaltfläche „Erneut versuchen“ statt einer leeren Liste.",
+            it: "Pagina Setups: un errore di caricamento mostra ora un messaggio con il pulsante Riprova, invece di un elenco vuoto.",
+          },
+          {
             en: "AI coach: driver names from the leaderboard now stand out in colour in the answers.",
             fr: "Coach IA : les noms des pilotes du classement ressortent désormais en couleur dans les réponses.",
             es: "Coach IA: los nombres de los pilotos de la clasificación destacan ahora en color en las respuestas.",

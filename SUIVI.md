@@ -847,6 +847,15 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-06 (suite) — Audit : 7.1, 5.7 et clés de traduction mortes
+
+- Demande du mainteneur : « les points restants de l'audit, lance les 3 ».
+- ✅ **7.1** — la fenêtre d'analyse du coach (`AICoachPanel.tsx`) passe sur la coquille commune `<Modal>` : écouteur Échap et référence d'overlay maison retirés (focus piégé et fermeture gérés par Radix).
+- ✅ **5.7** — `Setups.tsx` : les échecs de scan, de liste et de lecture d'un `.svm` ne sont plus avalés. `logError("setups.*")` + `<LoadError>` avec « Réessayer » (liste et panneau de contenu).
+- ✅ **Clés mortes** — 62 clés sans aucun usage retirées des 5 dictionnaires (`records` 22, `profile` 18, `news` 17, `references.showLevel` / `hideLevel`, `overlays.profileSaveAs`, `leaderboard.filterAll`). Recensement prudent : chemin complet absent du code, aucun préfixe ni suffixe dynamique possible ; retrait par l'AST TypeScript, à l'identique dans les 5 langues.
+- ✅ `tsc -b` OK, eslint 0 erreur, `npm test` 9509 OK. **Non vu à l'écran** : la fenêtre du coach en `<Modal>` (dont le menu « Idées de questions » à l'intérieur) et le message d'erreur de la page Setups.
+- 📋 **Prochaine étape** : essai par le mainteneur de la fenêtre du coach (Échap, clic à l'extérieur, menu de questions) ; décision sur le push de la branche.
+
 ### 2026-12-06 — Overlay du coach IA sur la mise en forme commune
 
 - Demande du mainteneur : brancher le widget d'overlay du coach, puis « texte blanc et temps en couleur ».

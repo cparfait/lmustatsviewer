@@ -16,7 +16,7 @@ import { neutralSetups, setups as setupsApi, type SetupEntry } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
 import { groupByGarage, type GarageTab } from "@/lib/setupParams";
 import { displayOf, isFixedParam } from "@/lib/setupView";
-import { PROFILES, type SetupProfile } from "@/lib/setupProfiles";
+import { PROFILES, whyDir, type SetupProfile } from "@/lib/setupProfiles";
 import {
   classKey,
   COACH_CLASSES,
@@ -255,7 +255,7 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
       const label = `${t("lab.coachSetup.noteTag")} ${profileName}`;
       const lines = effective.map(
         (c) =>
-          `· ${t(`setupAssistant.lever.${c.lever}`)} ${c.applied > 0 ? "+" : "−"}${Math.abs(c.applied)} : ${t(`lab.profiles.why.${c.lever}.${c.applied > 0 ? "up" : "down"}`)}`,
+          `· ${t(`setupAssistant.lever.${c.lever}`)} ${c.applied > 0 ? "+" : "−"}${Math.abs(c.applied)} : ${t(`lab.profiles.why.${c.lever}.${whyDir(c)}`)}`,
       );
       const setupType = profile === "qualif" ? "Qualif" : "Course";
       let copy: SetupEntry;
@@ -337,7 +337,8 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
                         <span className="ml-2 text-xs text-muted-foreground">{t("lab.coachSetup.topUnknown")}</span>
                       )}
                     </div>
-                    <div className="text-xs">{t(`lab.profiles.why.${c.lever}.${c.wanted > 0 ? "up" : "down"}`)}</div>
+                    <div className="text-xs">{t(`lab.profiles.why.${c.lever}.${whyDir(c)}`)}</div>
+                    {c.note && <div className="text-xs text-primary">{t(`lab.profiles.note.${c.note}`)}</div>}
                   </div>
                 </li>
               );

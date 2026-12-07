@@ -57,6 +57,8 @@ import { splitCharts } from "@/lib/ai/coachCharts";
 import { CoachChart } from "@/components/CoachChart";
 import { CoachSetupCard } from "@/components/CoachSetupCard";
 import { coachSetupContext, coachSetupPendingNote, prepareCoachSetup, type CoachSetupDraft } from "@/lib/ai/coachSetup";
+import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
+import { chassisContext } from "@/lib/chassis/context";
 import { AiAnswer } from "@/components/AiAnswer";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
@@ -243,7 +245,10 @@ export function CoachPanel({
   inline = false,
   presets,
   questionScope = "session",
+  initialAsk,
 }: {
+  /** Question envoyée d'office à l'ouverture (page Setups : « Créer avec le coach »), voiture imposée si connue. */
+  initialAsk?: { question: string; forced?: { car: string; carClass: string; circuit: string | null } };
   /** Liste des « Idées de questions » : « general » hors séance (page Coach). */
   questionScope?: "session" | "general";
   /** Analyses préréglées (page Coach : « Bilan complet ») : une tuile chacune. */
@@ -624,7 +629,7 @@ export function CoachPanel({
   };
 
   /** Question libre (continue le fil ; injecte le contexte si c'est le 1er message). */
-  const ask = async (override?: string) => {
+  const ask = async (override?: string, forced?: { car: string; carClass: string; circuit: string | null }) => {
     const q = (override ?? question).trim();
     if (!q || busy || sendingRef.current) return;
     sendingRef.current = true;
@@ -638,7 +643,7 @@ export function CoachPanel({
       const lastUser = [...thread].reverse().find((x) => x.role === "user");
       const pending = lastUser?.setup && (lastUser.setup.status === "noCar" || lastUser.setup.status === "noTrack") ? lastUser.setup : null;
       const hint = { car: combo?.car, track: combo?.track };
-      const setup = await prepareCoachSetup(q, hint)
+      const setup = await prepareCoachSetup(q, forced ? { ...hint, forced } : hint)
         .then((s) => s ?? (pending && q.split(/\s+/).length <= 8 ? prepareCoachSetup(`${pending.question} ${q}`, hint) : null))
         .catch(() => null);
       const setupText = setup
@@ -647,16 +652,20 @@ export function CoachPanel({
             profileDesc: (p) => t(`lab.profiles.d.${p}`),
             lever: (l) => t(`setupAssistant.lever.${l}`),
             why: (l, up) => t(`lab.profiles.why.${l}.${up ? "up" : "down"}`),
+            note: (n) => t(`lab.profiles.note.${n}`),
           })
         : "";
       // Suite d'une demande de setup en attente (« tu ne peux pas le faire ? ») : rappel de l'état réel.
       const lastSetup = lastUser?.setup;
       const pendingNote = !setup && lastSetup && lastSetup.status !== "ok" ? coachSetupPendingNote(lastSetup) : "";
+      // Mesures châssis de la séance en cours (équilibre, TC/ABS, talonnage, essai).
+      const ch = useChassisStore.getState();
+      const chassisText = isFirst ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
       const extra = [followUp, setupText, pendingNote].filter(Boolean).join("\n\n");
       const user: Turn = {
         role: "user",
         content: isFirst
-          ? `${q}\n\n--- Session data ---\n${[context, setupText].filter(Boolean).join("\n\n")}`
+          ? `${q}\n\n--- Session data ---\n${[context, chassisText, setupText].filter(Boolean).join("\n\n")}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,
@@ -676,6 +685,15 @@ export function CoachPanel({
       sendingRef.current = false;
     }
   };
+
+  // Demande venue d'ailleurs (page Setups) : envoyée une seule fois, dès que le coach est prêt.
+  const initialSent = useRef(false);
+  useEffect(() => {
+    if (!initialAsk || initialSent.current || !ready || reach !== "ok") return;
+    initialSent.current = true;
+    void ask(initialAsk.question, initialAsk.forced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAsk, ready, reach]);
 
   /**
    * Question toute prête : placée dans la zone de saisie, pas envoyée. Le premier

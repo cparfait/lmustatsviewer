@@ -5,7 +5,7 @@
  * circuits cités y ajoutent tout l'historique du pilote dessus.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { CoachPanel, type CoachPreset } from "@/components/AICoachPanel";
@@ -26,9 +26,24 @@ import { loadRecurring } from "@/lib/debrief/load";
 import { recurringContextText } from "@/lib/debrief/recurring";
 import type { LapLinks } from "@/lib/ai/lapLinks";
 
+/** Demande transmise à la page Coach par la page Setups. */
+export interface CoachSetupAsk {
+  question: string;
+  forced?: { car: string; carClass: string; circuit: string | null };
+}
+
 export function Coach() {
   const { t, i18n } = useTranslation();
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
+  // Demande de setup venue de la page Setups (« Créer avec le coach ») : gardée le temps
+  // de la page, retirée de l'historique pour qu'un retour arrière ne la renvoie pas.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [initialAsk] = useState(() => (location.state as { coachSetup?: CoachSetupAsk } | null)?.coachSetup);
+  useEffect(() => {
+    if (initialAsk) navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Temps cités dans le contexte → leur séance (liens dans les réponses).
   const lapLinks = useMemo<LapLinks>(() => new Map(), []);
   // Circuits dont le bilan a déjà été envoyé dans le fil (pas de renvoi à chaque question).
@@ -86,6 +101,7 @@ export function Coach() {
           modes={false}
           presets={presets}
           questionScope="general"
+          initialAsk={initialAsk}
           inline
           title={t("coachPage.title")}
         />

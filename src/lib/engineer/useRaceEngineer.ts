@@ -61,7 +61,7 @@ import { radioClass, radioName } from "./text";
 import { isMulticlass, scopedPosition } from "@/lib/livePosition";
 import { CautionPitCaller } from "./cautionPit";
 import { FuelEnergyWatch } from "./fuelEnergy";
-import { PitEntryLearner, PitEntryReminder, parseEntryLines } from "./pitEntry";
+import { PitEntryLearner, PitEntryReminder, PitLimiterCountdown, parseEntryLines } from "./pitEntry";
 import { HazardWatch } from "./hazards";
 import { limitsOnPace } from "./penalties";
 import { servePenaltyInMenu } from "./pitVoice";
@@ -397,6 +397,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const fuelEnergy = useRef(new FuelEnergyWatch());
   const entryLearner = useRef(new PitEntryLearner());
   const entryReminder = useRef(new PitEntryReminder());
+  const limiterCount = useRef(new PitLimiterCountdown());
   const entryTrack = useRef("");
   /** Lignes d'entrée des stands mémorisées par circuit (null = pas encore lues). */
   const entryLines = useRef<Record<string, number> | null>(null);
@@ -1680,6 +1681,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           entryTrack.current = sc.track;
           entryLearner.current.setTrack(entryLines.current[sc.track] ?? null);
           entryReminder.current.reset();
+          limiterCount.current.reset();
         }
         const learned = entryLearner.current.observe(data.standings, sc.track_length);
         if (learned != null) {
@@ -1701,6 +1703,21 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         ) {
           say("pit:entrySoon", t("live.vPitEntrySoon"), "critical", { ttlMs: 4000 });
         }
+        // Décompte jusqu'à la ligne (freinage compris) : « trois, deux, limiteur ».
+        const mark =
+          tel && warmedUp && playerStanding
+            ? limiterCount.current.update({
+                requested: player.pit_state === 1,
+                inPits,
+                limiter: tel.speed_limiter,
+                lapDist: playerStanding.lap_dist,
+                speedMs: tel.speed_kmh / 3.6,
+                decelMs2: Math.max(0, -tel.g_long * 9.80665),
+                line: entryLearner.current.line,
+                trackLength: sc.track_length,
+              })
+            : null;
+        if (mark) say(`pit:count${mark}`, t(`live.vPitCount${mark}`), "critical", { ttlMs: 1500 });
       }
 
       // ── Voiture arrêtée devant, sur la piste (réglage) ───────────────────

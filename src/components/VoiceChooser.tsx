@@ -13,7 +13,8 @@
 import { useTranslation } from "react-i18next";
 import { Cloud, Laptop, Sparkles } from "lucide-react";
 import { ChoiceCards, type ChoiceCard } from "@/components/ui/choice-cards";
-import { updateCloudVoice } from "@/lib/cloudVoice";
+import { cloudVoiceSnapshot, updateCloudVoice } from "@/lib/cloudVoice";
+import { confirmVoiceCost } from "@/lib/useCostNotice";
 import { setVoicePackEnabled } from "@/lib/voicePack";
 import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
@@ -40,8 +41,9 @@ export function VoiceChooser({ piperPick, onInstalled }: { piperPick: PiperPick;
     <CloudVoiceQuick />
   ) : undefined;
 
-  const pick = (c: VoiceChoice) => {
+  const pick = async (c: VoiceChoice) => {
     if (c === "online") {
+      if (choice !== "online" && !(await confirmVoiceCost(cloudVoiceSnapshot().settings.provider))) return;
       void updateCloudVoice({ enabled: true });
       return;
     }

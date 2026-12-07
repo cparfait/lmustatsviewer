@@ -209,6 +209,33 @@ export function resolveIndex(e: NotchEntry | undefined, display: string): number
   return r;
 }
 
+/**
+ * Sens réel d'un réglage sur CETTE voiture : +1 si la valeur affichée monte avec l'index,
+ * −1 si elle descend, `null` si la table ne le montre pas (moins de deux valeurs chiffrées
+ * de même unité, ou sens qui change). Sert aux règles d'ingénierie exprimées en valeur
+ * (carrossage, pincement, amortisseurs), dont le sens d'index varie d'une voiture à l'autre
+ * (carrossage BMW Hypercar : index 20 = −1.0°, 28 = −1.2°).
+ */
+export function valueSlope(e: NotchEntry | undefined): 1 | -1 | null {
+  if (!e) return null;
+  const all = Object.entries(e.displays)
+    .map(([i, txt]) => [Number(i), numOf(txt), unitOf(txt)] as const)
+    .filter((x): x is readonly [number, number, string] => x[1] != null)
+    .sort((a, b) => a[0] - b[0]);
+  // Unité la plus fréquente (« 1 (tendre) » à côté de « 8 » : on garde les valeurs seules).
+  const count = new Map<string, number>();
+  for (const p of all) count.set(p[2], (count.get(p[2]) ?? 0) + 1);
+  const unit = [...count.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const pts = all.filter((p) => p[2] === unit);
+  if (pts.length < 2) return null;
+  const signs = new Set<number>();
+  for (let k = 1; k < pts.length; k++) {
+    const dv = pts[k][1] - pts[k - 1][1];
+    if (dv) signs.add(Math.sign(dv));
+  }
+  return signs.size === 1 ? ([...signs][0] as 1 | -1) : null;
+}
+
 /** Index le plus haut connu d'un réglage (nombre de crans − 1), sinon `null`. */
 export function topIndex(e: NotchEntry | undefined): number | null {
   return e?.count != null && e.count > 0 ? e.count - 1 : null;

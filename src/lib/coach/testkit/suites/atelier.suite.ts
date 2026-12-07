@@ -184,6 +184,56 @@ function profiles(): void {
   eq(wet.find((c) => c.lever === "rearWing")?.wanted, 4, "pluie cumulée au profil (1 + 3)");
   eq(wet.find((c) => c.lever === "rearWing")?.applied, 1, "bornée à l'index 11");
   eq(profileForStyle("aggressive"), "aggressive", "style agressif → Agressif");
+
+  // Adaptation à la catégorie et au circuit
+  const gt3 = { ...svmOf([
+    { name: "REARWING", params: [p("RWSetting", "6", "11.0 deg")] },
+    { name: "CONTROLS", params: [p("TractionControlMapSetting", "7", "7"), p("TCPowerCutMapSetting", "7", "7"), p("TCSlipAngleMapSetting", "7", "7"), p("AntilockBrakeSystemMapSetting", "6", "6 (Balanced)"), p("RearBrakeSetting", "25", "50.8:49.2"), p("BrakeMigrationSetting", "0", "0.0"), p("RegenerationMapSetting", "0", "0%")] },
+  ]), header: { vehicle_class: "AMR_LMGT3 GT3 WEC2026", upgrade_setting: "", veh_path: VEH } };
+  const g = planProfile(gt3, "beginner", false, null, undefined, { circuit: "Longbeach" });
+  const gb = (l: string) => g.find((c) => c.lever === l);
+  eq(g.slice(0, 5).map((c) => c.lever), ["tc", "tcCut", "tcSlip", "abs", "rearBrake"], "électronique et freinage en tête");
+  eq(gb("abs")?.applied, 2, "GT3 : ABS 6 (Balanced) → 8 (Understeer), échelle 1-9 connue");
+  eq(gb("tcSlip")?.applied, -1, "Slip Angle : un cran vers plus d'aide");
+  eq([gb("tc")?.wanted, gb("tc")?.note], [4, "streetTrack"], "Long Beach : un cran de TC en plus, raison donnée");
+  ok(!gb("brakeMigration") && !gb("regen"), "GT3 : ni migration ni régénération");
+  const unnamed = { ...gt3, sections: gt3.sections.map((sec) => ({ ...sec, params: sec.params.map((x) => (x.key === "AntilockBrakeSystemMapSetting" ? p(x.key, "6", "6") : x)) })) };
+  ok(!planProfile(unnamed, "beginner", false).some((c) => c.lever === "abs"), "carte ABS sans nom du jeu : sens inconnu, pas touchée");
+  const hy = svmOf([
+    { name: "REARWING", params: [p("RWSetting", "7", "P8")] },
+    { name: "CONTROLS", params: [p("TractionControlMapSetting", "8", "8"), p("TCPowerCutMapSetting", "7", "7"), p("BrakeMigrationSetting", "1", "2.0% F"), p("RegenerationMapSetting", "8", "150kW")] },
+  ]);
+  const hb = [{ key: "VM_REGEN_LEVEL", value: 8, min: 0, max: 10, text: "150kW" }, { key: "VM_REAR_WING", value: 7, min: 0, max: 20, text: "P8" }];
+  const h = planProfile(hy, "beginner", false, hb, undefined, { circuit: "Lemans" });
+  const hbBy = (l: string) => h.find((c) => c.lever === l);
+  eq([hbBy("tcCut")?.wanted, hbBy("tcCut")?.note], [1, "hypercarCut"], "Hypercar : Power cut retenu à un cran");
+  eq(hbBy("brakeMigration")?.applied, -1, "Hypercar : migration vers 2.5 % F");
+  eq([hbBy("regen")?.applied, hbBy("regen")?.note], [1, "regenMax"], "Hypercar : régénération au maximum connu (index 9)");
+  eq([hbBy("rearWing")?.wanted, hbBy("rearWing")?.note], [1, "fastTrack"], "Le Mans : un cran d'aileron au plus");
+  eq(planProfile(hy, "beginner", true, hb, undefined, { circuit: "Lemans" }).find((c) => c.lever === "rearWing")?.wanted, 5, "pluie : l'aileron reste prioritaire même sur circuit rapide");
+  const sebring = planProfile(svmOf([{ name: "FRONTLEFT", params: [p("SpringSetting", "5", "150 N/mm")] }, { name: "REARLEFT", params: [p("SpringSetting", "5", "150 N/mm")] }]), "qualif", false, null, undefined, { circuit: "Sebring" });
+  eq(sebring.map((c) => [c.lever, c.applied, c.note]), [["frontSprings", -1, "bumpyTrack"], ["rearSprings", -1, "bumpyTrack"]], "Sebring : ressorts assouplis d'un cran");
+  // Règles en valeur : sens de l'index lu dans la table de la voiture, rien sans elle
+  const wheels = svmOf([
+    { name: "FRONTLEFT", params: [p("CamberSetting", "28", "-1.2 deg"), p("SlowBumpSetting", "7", "8")] },
+    { name: "FRONTRIGHT", params: [p("CamberSetting", "28", "-1.2 deg"), p("SlowBumpSetting", "7", "8")] },
+    { name: "SUSPENSION", params: [p("FrontToeInSetting", "14", "-0.12 deg"), p("RearToeInSetting", "20", "0.23 deg")] },
+  ]);
+  const tbl = {
+    "FRONTLEFT.CamberSetting": { displays: { "20": "-1.0 deg", "28": "-1.2 deg" } },
+    "FRONTRIGHT.CamberSetting": { displays: { "20": "-1.0 deg", "28": "-1.2 deg" } },
+    "FRONTLEFT.SlowBumpSetting": { displays: { "0": "1 (tendre)", "5": "6", "7": "8" } },
+    "FRONTRIGHT.SlowBumpSetting": { displays: { "0": "1 (tendre)", "5": "6", "7": "8" } },
+    "SUSPENSION.FrontToeInSetting": { displays: { "14": "-0.12 deg", "15": "-0.06 deg" } },
+    "SUSPENSION.RearToeInSetting": { displays: { "20": "0.23 deg", "21": "0.29 deg" } },
+  };
+  const q = planProfile(wheels, "qualif", false, null, tbl);
+  eq([q.find((c) => c.lever === "frontCamber")?.applied, q.find((c) => c.lever === "frontCamber")?.physUp], [1, false], "qualif : carrossage plus négatif = index +1 sur cette voiture (20 = −1.0°, 28 = −1.2°)");
+  eq(q.find((c) => c.lever === "frontToe")?.applied, -1, "qualif : avant plus ouvert = index −1");
+  const w = planProfile(wheels, "race", true, null, tbl);
+  eq([w.find((c) => c.lever === "frontCamber")?.applied, w.find((c) => c.lever === "slowBump")?.applied], [-1, -1], "pluie : carrossage moins négatif, compression lente plus souple");
+  eq(planProfile(wheels, "beginner", false, null, tbl).find((c) => c.lever === "rearToe")?.applied, 1, "débutant : plus de pincement arrière");
+  ok(!planProfile(wheels, "qualif", false).some((c) => ["frontCamber", "frontToe"].includes(c.lever)), "sans table : sens inconnu, rien proposé");
 }
 
 function view(): void {
@@ -415,7 +465,8 @@ function compareRules(): void {
   eq(r.changes.map((c) => c.id), ["rearWing", "frontPressure", "rearBrake", "tcSlip", "pitStrategy"], "écarts reconnus, rangés par thème ; langue du jeu et notes ignorées, stratégie d'arrêts gardée");
   eq(r.changes.find((c) => c.id === "frontPressure")?.sections, ["FRONTLEFT", "FRONTRIGHT"], "gauche et droite réunies en un seul écart");
   eq(r.changes.find((c) => c.id === "rearWing")?.effects, { uFast: 1, topSpeed: -1 }, "aileron arrière plus incliné : plus stable en courbe rapide, moins de vitesse de pointe");
-  ok(isNeutralRule("tcSlip") && !isNeutralRule("rearWing"), "réglage au sens inconnu : décrit, sans effet compté");
+  ok(isNeutralRule("toeOffset") && !isNeutralRule("rearWing"), "réglage au sens inconnu : décrit, sans effet compté");
+  ok(!isNeutralRule("tcSlip") && (r.changes.find((c) => c.id === "tcSlip")?.effects.traction ?? 0) < 0, "TC Slip Angle monté : moins d'aide à la motricité (sens des guides LMU)");
   eq(r.others.map((o) => o.key), ["MysteryKnobSetting"], "réglage sans règle : listé à part");
   const brake = r.trends.find((t) => t.axis === "brakeStab");
   ok(!!brake && brake.score < 0 && brake.by[0] === "rearBrake", "bilan : freinage moins stable, à cause de la répartition");

@@ -645,6 +645,10 @@ export interface LiveWheel {
   slip_ratio: number;
   /** Angle de dérive de la roue (degrés, ≥ 0 ; 0 sous 5 m/s). Absent des anciennes captures. */
   slip_angle?: number;
+  /** Hauteur de caisse à la roue (m). Absent des anciennes captures. */
+  ride_height?: number;
+  /** Débattement de suspension (m). Absent des anciennes captures. */
+  susp_deflection?: number;
 }
 
 export interface LiveTelemetry {
@@ -689,6 +693,13 @@ export interface LiveTelemetry {
   damage_total: number;
   damage_zones: number[];
   wheels: [LiveWheel, LiveWheel, LiveWheel, LiveWheel];
+  /** Vitesse de lacet (rad/s, valeur absolue). Absent des anciennes captures. */
+  yaw_rate?: number;
+  /** Dérive de la caisse (degrés, valeur absolue ; 0 sous 5 m/s). */
+  body_slip?: number;
+  /** Hauteurs de caisse avant / arrière (m). */
+  front_ride_height?: number;
+  rear_ride_height?: number;
 }
 
 export interface LivePlayer {
@@ -1796,6 +1807,9 @@ export const setups = {
   /** Scanne le dossier `Settings` du jeu et reconstruit la base des setups. */
   scan: (lmuPath: string) =>
     invoke<SetupGroup[]>("scan_setups", { lmuPath }),
+  /** Dossiers de circuits du jeu (`Settings/<circuit>`), même vides ; « Showroom » exclu. */
+  trackFolders: (lmuPath: string) =>
+    invoke<string[]>("list_track_folders", { lmuPath }),
   /** Liste les setups déjà en base (groupés voiture → circuit). */
   list: () => invoke<SetupGroup[]>("list_setups"),
   get: (id: number) => invoke<SetupEntry>("get_setup", { id }),

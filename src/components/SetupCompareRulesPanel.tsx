@@ -11,7 +11,7 @@ import type { SetupDiffSection } from "@/lib/api";
 import { AXIS_PHASE, THEMES, TREND_STRONG, compareByRules, isNeutralRule, type Axis, type RuleChange } from "@/lib/setupCompareRules";
 
 /** Règles dont l'explication existe déjà pour les profils (`lab.profiles.why.*`). */
-const PROFILE_WHY = new Set(["frontArb", "rearArb", "frontWing", "rearWing", "rearBrake", "diffPower", "diffCoast", "diffPreload", "tc", "frontSprings", "rearSprings", "frontRide", "rearRide"]);
+const PROFILE_WHY = new Set(["frontArb", "rearArb", "frontWing", "rearWing", "rearBrake", "diffPower", "diffCoast", "diffPreload", "tc", "tcCut", "tcSlip", "abs", "regen", "frontSprings", "rearSprings", "frontRide", "rearRide"]);
 
 export interface RulesSide {
   car: string;

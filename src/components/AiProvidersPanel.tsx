@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { ProviderIcon, ProviderTabs } from "@/components/ProviderIcon";
 import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
+import { confirmCoachCost } from "@/lib/useCostNotice";
 
 type Probe = "probing" | "ok" | "fail";
 
@@ -295,7 +296,8 @@ function ProviderForm({
         await st.addProvider(builtinId, key);
         // Fournisseur à double liste (Z.ai) : sa carte suit la section d'ajout.
         if (inFreeSection) await st.setProviderInFreeSection(builtinId, true);
-        await st.setAIProvider(builtinId);
+        // Fournisseur payant et coach actif : prévenir avant de s'en servir (ajouté quand même).
+        if (!st.aiCoachEnabled || (await confirmCoachCost(builtinId))) await st.setAIProvider(builtinId);
       }
     }
     onClose();

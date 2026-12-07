@@ -1,0 +1,53 @@
+/**
+ * Bloc de contexte du Coach IA (en anglais, comme le reste du contexte) : ce que les
+ * mesures châssis de la séance en cours ont vu. Le coach s'en sert pour appuyer ou
+ * nuancer un conseil de setup ; il ne doit rien inventer au-delà.
+ */
+import type { ChassisReport } from "./measure";
+import type { TrialVerdict } from "./trial";
+
+const DRIVER: Record<string, string> = {
+  entrySpeed: "only on laps entering about 5 km/h faster: driving, not setup",
+  lateBraking: "only on laps braking about 15 m later: driving, not setup",
+  trailBraking: "only on laps keeping more brake while turning: driving, not setup",
+};
+
+export function chassisContext(
+  r: ChassisReport | null,
+  trial: TrialVerdict | null,
+  where: { car: string | null; track: string | null },
+): string {
+  if (!r || r.laps < 2) return "";
+  const lines = [
+    `## Measured on track this session (${[where.car, where.track].filter(Boolean).join(" · ")}, ${r.laps} laps, telemetry)`,
+  ];
+  if (r.style) lines.push(`Overall balance: ${r.style}.`);
+  for (const z of r.zones.slice(0, 8)) {
+    const m = [
+      z.slipDiff !== null ? `front−rear slip ${z.slipDiff > 0 ? "+" : ""}${z.slipDiff}°` : null,
+      z.counterShare >= 0.15 ? `countersteer ${Math.round(z.counterShare * 100)} %` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    lines.push(
+      `- ${z.kind} at ${z.dist} m (${z.phase}, ${z.regime} corner, ~${z.speed} km/h, ${z.severity}; ${m}; ${z.laps} laps)${z.driver ? ` — ${DRIVER[z.driver]}` : ""}`,
+    );
+  }
+  const e = r.electronics;
+  if (e)
+    lines.push(
+      `Per lap: ${e.spinsPerLap} wheelspins (${e.longSpinsPerLap} long), ${e.lockFrontPerLap} front lock-ups, ${e.lockRearPerLap} rear lock-ups, ${e.driftsPerLap} drifts over 7°.`,
+    );
+  if (r.bottoming.length)
+    lines.push(`Bottoming: ${r.bottoming.map((b) => `${b.axle} at ${b.dist} m (${b.laps} laps)`).join(", ")}.`);
+  for (const k of r.kerbs)
+    lines.push(`Kerbs, ${k.axle} axle: ${k.passages} passages, ${k.bounce} bouncing, ${k.touch} touching the ground.`);
+  if (trial)
+    lines.push(
+      `Last setup trial (${trial.from} → ${trial.to}): ${trial.outcome}, ${trial.delta > 0 ? "+" : ""}${trial.delta.toFixed(3)} s on the mean of the 3 best clean laps (${trial.lapsBefore} vs ${trial.lapsAfter} laps).`,
+    );
+  lines.push(
+    "Use these measures to support or question a setup advice. A fault marked as driving must be answered with a driving tip, not a setting change. Never invent other measures.",
+  );
+  return lines.join("\n");
+}

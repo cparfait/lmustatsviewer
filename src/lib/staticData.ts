@@ -130,6 +130,8 @@ interface CarsJson {
 
 interface CircuitsJson {
   circuits: string[];
+  /** Dossiers de circuits du jeu (`Settings/<dossier>`), même ceux pas encore créés sur ce PC. */
+  folders?: string[];
   flags: Record<string, string>;
   aliases: Record<string, string>;
 }
@@ -194,6 +196,22 @@ export async function getLmuCircuits(): Promise<string[]> {
 
 export function getCachedLmuCircuits(): string[] {
   return _cachedLmuCircuits ?? [];
+}
+
+/** Dossiers de circuits connus du jeu (catalogue de l'app). */
+export async function getLmuTrackFolders(): Promise<string[]> {
+  return (await loadCircuitsData()).folders ?? [];
+}
+
+/**
+ * Dossiers de circuits à proposer pour écrire un setup : ceux connus du jeu, ceux présents
+ * sur ce PC (un circuit ajouté au jeu depuis) et ceux qui ont déjà un setup ; un nom en
+ * double (casse près) une seule fois, trié.
+ */
+export function mergeTrackFolders(...lists: string[][]): string[] {
+  const seen = new Map<string, string>();
+  for (const name of lists.flat()) if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
 // ─── Logos de marque ────────────────────────────────────────────────────────

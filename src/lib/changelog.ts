@@ -80,11 +80,46 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "added",
         items: [
           {
+            en: "Setup assistant: a “Measured on track” panel reads the current session's telemetry (understeer or oversteer per corner, wheelspin and lock-ups per lap, bottoming, kerbs). It says when a fault comes from driving rather than the setup, and gives the verdict of a setup change after 3 laps on each side. The AI Coach gets the same measurements.",
+            fr: "Assistant setup : un panneau « Mesuré en piste » lit la télémétrie de la séance (sous-virage ou survirage par virage, patinages et blocages par tour, talonnage, vibreurs). Il signale quand un défaut vient du pilotage plutôt que du setup, et donne le verdict d'un changement de réglage après 3 tours de chaque côté. Le Coach IA reçoit les mêmes mesures.",
+            es: "Asistente de setup: un panel «Medido en pista» lee la telemetría de la sesión (subviraje o sobreviraje por curva, patinajes y bloqueos por vuelta, golpes de fondo, pianos). Indica cuándo un fallo viene de la conducción y no del setup, y da el veredicto de un cambio de reglaje tras 3 vueltas de cada lado. El Coach IA recibe las mismas medidas.",
+            de: "Setup-Assistent: Ein Feld „Auf der Strecke gemessen“ liest die Telemetrie der Session (Unter- oder Übersteuern pro Kurve, Durchdrehen und Blockieren pro Runde, Aufsetzen, Randsteine). Es zeigt, wenn ein Fehler vom Fahren statt vom Setup kommt, und bewertet eine Setup-Änderung nach je 3 Runden. Der KI-Coach erhält dieselben Messungen.",
+            it: "Assistente setup: un pannello «Misurato in pista» legge la telemetria della sessione (sottosterzo o sovrasterzo per curva, pattinamenti e bloccaggi per giro, talonamento, cordoli). Segnala quando un difetto viene dalla guida e non dal setup, e dà il verdetto di una modifica dopo 3 giri per parte. Il Coach IA riceve le stesse misure.",
+          },
+          {
+            en: "Race engineer: when a pit stop is requested, a “Three, two, limiter!” countdown helps you hit the pit limiter on the entry line.",
+            fr: "Ingénieur de course : quand un arrêt est demandé, un décompte « Trois, deux, limiteur ! » aide à enclencher le limiteur pile à la ligne d'entrée des stands.",
+            es: "Ingeniero de carrera: cuando se pide una parada, una cuenta atrás «Tres, dos, ¡limitador!» ayuda a activar el limitador justo en la línea de entrada a boxes.",
+            de: "Renningenieur: Ist ein Boxenstopp angefordert, hilft ein Countdown „Drei, zwei, Limiter!“, den Limiter genau an der Boxeneinfahrt zu aktivieren.",
+            it: "Ingegnere di pista: quando è richiesta una sosta, un conto alla rovescia «Tre, due, limitatore!» aiuta ad attivare il limitatore proprio sulla linea d'ingresso ai box.",
+          },
+          {
             en: "AI Coach: ask for a complete setup (“make me a setup for Spa in the BMW GT3, beginner, very stable”) and the app prepares it from the game's neutral “LM” preset of that car on that track (kept by the app when you load it in the garage); you check the category, car and track, each change explained and within the car's ranges. One click saves it as a new file in the game, without overwriting anything.",
             fr: "Coach IA : demande un setup complet (« fais-moi un setup pour Spa en BMW GT3, débutant, très stable ») et l'app le prépare à partir du préréglage neutre « LM » du jeu pour cette voiture sur ce circuit (gardé par l'app quand tu le charges au garage) ; tu valides la catégorie, la voiture et le circuit, chaque changement expliqué et dans les plages de la voiture. Un clic l'enregistre comme nouveau fichier dans le jeu, sans rien écraser.",
             es: "Coach IA: pide un setup completo («hazme un setup para Spa con el BMW GT3, principiante, muy estable») y la app lo prepara a partir del preajuste neutro «LM» del juego para ese coche en ese circuito (guardado por la app cuando lo cargas en el garaje); tú validas la categoría, el coche y el circuito, cada cambio explicado y dentro de los rangos del coche. Un clic lo guarda como un archivo nuevo en el juego, sin sobrescribir nada.",
             de: "KI-Coach: Bitte um ein komplettes Setup („mach mir ein Setup für Spa im BMW GT3, Anfänger, sehr stabil“), und die App bereitet es aus dem neutralen „LM“-Preset des Spiels für dieses Auto auf dieser Strecke vor (von der App behalten, wenn du es in der Garage lädst); du bestätigst Kategorie, Auto und Strecke, jede Änderung erklärt und innerhalb der Bereiche des Autos. Ein Klick speichert es als neue Datei im Spiel, ohne etwas zu überschreiben.",
             it: "Coach IA: chiedi un setup completo («fammi un setup per Spa con la BMW GT3, principiante, molto stabile») e l'app lo prepara dal preset neutro «LM» del gioco per quella vettura su quel circuito (conservato dall'app quando lo carichi nel garage); confermi categoria, vettura e circuito, ogni modifica spiegata e negli intervalli della vettura. Un clic lo salva come nuovo file nel gioco, senza sovrascrivere nulla.",
+          },
+          {
+            en: "New setup: when the AI Coach is set up, the window offers to have the coach prepare it. You pick the car and the track; if the game's “LM” preset for that combo is missing, the window says how to get it instead of opening the coach.",
+            fr: "Nouveau setup : quand le Coach IA est configuré, la fenêtre propose de le faire préparer par le coach. Tu choisis la voiture et le circuit ; s'il manque le préréglage « LM » du jeu pour ce combo, la fenêtre dit comment l'obtenir au lieu d'ouvrir le coach.",
+            es: "Nuevo setup: cuando el Coach IA está configurado, la ventana propone que lo prepare el coach. Eliges el coche y el circuito; si falta el preajuste «LM» del juego para ese combo, la ventana explica cómo obtenerlo en lugar de abrir el coach.",
+            de: "Neues Setup: Ist der KI-Coach eingerichtet, bietet das Fenster an, es vom Coach vorbereiten zu lassen. Du wählst Auto und Strecke; fehlt das „LM“-Preset des Spiels für diese Kombination, erklärt das Fenster, wie du es bekommst, statt den Coach zu öffnen.",
+            it: "Nuovo setup: quando il Coach IA è configurato, la finestra propone di farlo preparare dal coach. Scegli l'auto e il circuito; se manca il preset «LM» del gioco per quella combinazione, la finestra spiega come ottenerlo invece di aprire il coach.",
+          },
+          {
+            en: "Setup profiles and AI Coach setups adapt to the car and the track: traction control (onboard TC, Power cut, Slip Angle), brake bias and, depending on the class, ABS (GT3), brake migration and regeneration (Hypercar). Fast tracks keep their top speed, street tracks get more traction, bumpy tracks softer springs. The most important settings come first, each with its reason; a setting is only changed when it helps. Camber, toe and dampers follow vehicle-engineering rules (more negative front camber in qualifying, more rear toe-in for stability, softer in the wet), only on cars whose settings direction is known.",
+            fr: "Profils de setup et setups du Coach IA s'adaptent à la voiture et au circuit : antipatinage (TC à bord, Power cut, Slip Angle), répartition de freinage et, selon la catégorie, ABS (GT3), migration de freinage et régénération (Hypercar). Les circuits rapides gardent leur vitesse de pointe, les circuits urbains gagnent en motricité, les circuits bosselés en souplesse. Les réglages les plus importants viennent en premier, chacun avec sa raison ; un réglage n'est changé que s'il apporte quelque chose. Carrossage, pincement et amortisseurs suivent les règles d'ingénierie (carrossage avant plus négatif en qualif, plus de pincement arrière pour la stabilité, plus de souplesse sous la pluie), seulement sur les voitures dont le sens des réglages est connu.",
+            es: "Los perfiles de setup y los setups del Coach IA se adaptan al coche y al circuito: control de tracción (TC a bordo, Power cut, Slip Angle), reparto de frenada y, según la categoría, ABS (GT3), migración de frenada y regeneración (Hypercar). Los circuitos rápidos conservan la velocidad punta, los urbanos ganan tracción y los bacheados suavidad. Los ajustes más importantes van primero, cada uno con su motivo; solo se cambia un ajuste si aporta algo. Caída, convergencia y amortiguadores siguen las reglas de ingeniería (más caída delantera negativa en clasificación, más convergencia trasera para estabilidad, más suavidad en lluvia), solo en coches cuyo sentido de ajuste se conoce.",
+            de: "Setup-Profile und Setups des KI-Coachs passen sich Auto und Strecke an: Traktionskontrolle (TC an Bord, Power cut, Slip Angle), Bremsbalance und je nach Klasse ABS (GT3), Bremsmigration und Rekuperation (Hypercar). Schnelle Strecken behalten ihre Höchstgeschwindigkeit, Stadtkurse bekommen mehr Traktion, wellige Strecken weichere Federn. Die wichtigsten Einstellungen kommen zuerst, jede mit Begründung; geändert wird nur, was etwas bringt. Sturz, Spur und Dämpfer folgen den Regeln der Fahrzeugtechnik (mehr negativer Sturz vorne im Qualifying, mehr Vorspur hinten für Stabilität, weicher bei Regen), nur bei Autos, deren Einstellrichtung bekannt ist.",
+            it: "I profili di setup e i setup del Coach IA si adattano all'auto e al circuito: controllo di trazione (TC a bordo, Power cut, Slip Angle), ripartizione di frenata e, a seconda della categoria, ABS (GT3), migrazione di frenata e rigenerazione (Hypercar). I circuiti veloci mantengono la velocità di punta, quelli cittadini guadagnano trazione, quelli sconnessi morbidezza. Le regolazioni più importanti vengono prima, ognuna con il suo motivo; una regolazione cambia solo se porta qualcosa. Campanatura, convergenza e ammortizzatori seguono le regole dell'ingegneria (campanatura anteriore più negativa in qualifica, più convergenza posteriore per la stabilità, più morbidezza sotto la pioggia), solo sulle auto di cui si conosce il verso delle regolazioni.",
+          },
+          {
+            en: "AI Coach and online AI voice: before turning on a paid online service, a window reminds you that every question or line is billed by the provider to your account, and points to the free options (Ollama, local voice).",
+            fr: "Coach IA et voix IA en ligne : avant d'activer un service en ligne payant, une fenêtre rappelle que chaque question ou phrase est facturée par le fournisseur sur ton compte, et indique les options gratuites (Ollama, voix locale).",
+            es: "Coach IA y voz IA en línea: antes de activar un servicio en línea de pago, una ventana recuerda que cada pregunta o frase la factura el proveedor en tu cuenta, e indica las opciones gratuitas (Ollama, voz local).",
+            de: "KI-Coach und KI-Stimme online: Bevor du einen kostenpflichtigen Online-Dienst aktivierst, erinnert ein Fenster daran, dass jede Frage oder jeder Satz vom Anbieter über dein Konto abgerechnet wird, und nennt die kostenlosen Optionen (Ollama, lokale Stimme).",
+            it: "Coach IA e voce IA online: prima di attivare un servizio online a pagamento, una finestra ricorda che ogni domanda o frase viene addebitata dal fornitore sul tuo account e indica le opzioni gratuite (Ollama, voce locale).",
           },
           {
             en: "Setup profiles: new “Aggressive” profile (sharp on entry, less assistance), also offered in the AI Coach setup card with the wet option.",
@@ -315,6 +350,13 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "improved",
         items: [
+          {
+            en: "Local voice: the launch prompt to start it is now a proper window, in the style of the guided tour, with start time and video memory at a glance.",
+            fr: "Voix locale : la proposition de la démarrer au lancement devient une vraie fenêtre, dans le style de la visite guidée, avec le temps de démarrage et la mémoire vidéo en un coup d'œil.",
+            es: "Voz local: la propuesta de arrancarla al iniciar es ahora una ventana completa, al estilo de la visita guiada, con el tiempo de arranque y la memoria de vídeo de un vistazo.",
+            de: "Lokale Stimme: Der Startvorschlag beim Programmstart ist jetzt ein richtiges Fenster im Stil der Tour, mit Startzeit und Grafikspeicher auf einen Blick.",
+            it: "Voce locale: la proposta di avviarla all'apertura è ora una vera finestra, nello stile della visita guidata, con tempo di avvio e memoria video a colpo d'occhio.",
+          },
           {
             en: "Setups: settings are named and grouped like in the game's garage (Powertrain, Wheels & Brakes, Suspension, Dampers, Chassis & Aero) instead of the raw file keys, in the setup sheet, the comparison and the AI Coach.",
             fr: "Setups : les réglages portent les noms et les rubriques du garage du jeu (Groupe motopropulseur, Roues et freins, Suspension, Amortisseurs, Châssis et aérodynamisme) au lieu des clés brutes du fichier, dans la fiche, la comparaison et le Coach IA.",
@@ -824,6 +866,13 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            en: "New setup: the track list shows every track of the game (Barcelona, Paul Ricard, Silverstone…), even those you haven't driven yet, each with its flag.",
+            fr: "Nouveau setup : la liste des circuits reprend tous les circuits du jeu (Barcelone, Paul Ricard, Silverstone…), même ceux où tu n'as pas encore roulé, chacun avec son drapeau.",
+            es: "Nuevo setup: la lista de circuitos muestra todos los circuitos del juego (Barcelona, Paul Ricard, Silverstone…), incluso los que aún no has rodado, cada uno con su bandera.",
+            de: "Neues Setup: Die Streckenliste zeigt alle Strecken des Spiels (Barcelona, Paul Ricard, Silverstone…), auch die, auf denen du noch nicht gefahren bist, jeweils mit Flagge.",
+            it: "Nuovo setup: l'elenco dei circuiti mostra tutti i circuiti del gioco (Barcellona, Paul Ricard, Silverstone…), anche quelli su cui non hai ancora girato, ognuno con la sua bandiera.",
+          },
           {
             en: "Setup comparison, AI analysis: it no longer calls the comparison limited when both setups are for the same car and track, only covers the themes that actually change, uses the right driving terms (understeer, anti-roll bar…) and quotes the values shown by the game (“P3”).",
             fr: "Comparaison de setups, analyse IA : elle ne dit plus la comparaison limitée quand les deux setups sont pour la même voiture et le même circuit, ne traite que les thèmes qui changent vraiment, emploie les bons termes (sous-virage, barre antiroulis…) et cite les valeurs affichées par le jeu (« P3 »).",

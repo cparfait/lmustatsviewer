@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RefreshCw, Search, Trophy, X } from "lucide-react";
+import { FilePlus2, Lightbulb, Plus, RefreshCw, Search, Trophy, Wand2, X } from "lucide-react";
+import { ChoiceCards } from "@/components/ui/choice-cards";
+import type { CoachSetupAsk } from "@/routes/Coach";
+import { hasNeutralBase, sameCar } from "@/lib/ai/coachSetup";
 import {
   Card,
   CardContent,
@@ -19,9 +22,12 @@ import {
 } from "@/lib/api";
 import { formatTime, formatDateTime, cn } from "@/lib/utils";
 import { CarImage } from "@/components/CarImage";
+import { TrackFlag } from "@/components/TrackFlag";
 import {
   getCachedLmuCars,
   getCachedLmuCircuits,
+  getLmuTrackFolders,
+  mergeTrackFolders,
   LMU_CAR_CATEGORY_LABELS,
   vehicleClassForCar,
   type LmuCarCategory,
@@ -32,23 +38,38 @@ import {
  * Circuit + Notes + lien session). Émet `onCreated` à la création réussie ;
  * le parent décide de la navigation (redirection vers la fiche en mode
  * édition).
+ * Coach IA prêt (`onCoach` fourni) : la modale propose d'abord de faire préparer le
+ * setup par le coach (voiture et circuit choisis ici, profil validé sous sa réponse).
  */
 export function NewSetupDialog({
   lmuPath,
   groups,
+  initialCar,
+  onCoach,
   onClose,
   onCreated,
 }: {
   lmuPath: string | null;
   groups: SetupGroup[];
+  /** Voiture affichée par la page (vue par voiture), présélectionnée si elle est au catalogue. */
+  initialCar?: string | null;
+  /** Coach IA prêt : création confiée au coach (page Coach, demande envoyée d'office). */
+  onCoach?: (ask: CoachSetupAsk) => void;
   onClose: () => void;
   onCreated: (entry: SetupEntry) => void;
 }) {
   const { t } = useTranslation();
 
+  // Catalogue circuits : statique LMU + circuits déjà présents en garage.
+  const LMU_CARS = getCachedLmuCars();
+  const LMU_CIRCUITS = getCachedLmuCircuits();
+
+  const [mode, setMode] = useState<"coach" | "blank">(onCoach ? "coach" : "blank");
   const [name, setName] = useState("");
   const [circuit, setCircuit] = useState("");
-  const [car, setCar] = useState("");
+  const [car, setCar] = useState(() =>
+    initialCar ? (LMU_CARS.find((c) => c.model === initialCar) ?? LMU_CARS.find((c) => sameCar(c.model, initialCar)))?.model ?? "" : "",
+  );
   const [type, setType] = useState<"Qualif" | "Course" | "Autres">("Autres");
   const [notes, setNotes] = useState("");
   const [linkedSessionId, setLinkedSessionId] = useState<number | null>(null);
@@ -61,17 +82,47 @@ export function NewSetupDialog({
 
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const coachMode = !!onCoach && mode === "coach";
 
-  // Catalogue circuits : statique LMU + circuits déjà présents en garage.
-  const LMU_CARS = getCachedLmuCars();
-  const LMU_CIRCUITS = getCachedLmuCircuits();
+  // Mode coach : le préréglage neutre « LM » de ce combo doit exister, sinon le coach
+  // ne pourrait rien préparer ; la page Coach ne s'ouvre pas et la fenêtre dit quoi faire.
+  const [base, setBase] = useState<"idle" | "checking" | "ok" | "missing">("idle");
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    const lmuCar = LMU_CARS.find((c) => c.model === car);
+    if (!coachMode || !lmuCar || !circuit) {
+      setBase("idle");
+      return;
+    }
+    let alive = true;
+    setBase("checking");
+    hasNeutralBase(lmuCar.model, vehicleClassForCar(lmuCar), circuit)
+      .then((ok) => alive && setBase(ok ? "ok" : "missing"))
+      .catch(() => alive && setBase("missing"));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachMode, car, circuit, recheck]);
 
-  const circuitOptions = [
-    ...new Set([
-      ...LMU_CIRCUITS,
-      ...groups.flatMap((g) => g.tracks.map((tr) => tr.name)),
-    ]),
-  ].sort((a, b) => a.localeCompare(b));
+  // Dossiers de circuits du jeu (`Settings/<circuit>`), là où le setup est écrit : ceux connus
+  // du jeu (même pas encore créés sur ce PC) + ceux du disque. Catalogue en secours.
+  const [folders, setFolders] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      getLmuTrackFolders().catch(() => [] as string[]),
+      lmuPath ? setupsApi.trackFolders(lmuPath).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+    ]).then(([known, disk]) => alive && setFolders(mergeTrackFolders(known, disk)));
+    return () => {
+      alive = false;
+    };
+  }, [lmuPath]);
+
+  const circuitOptions = mergeTrackFolders(
+    folders.length ? folders : LMU_CIRCUITS,
+    groups.flatMap((g) => g.tracks.map((tr) => tr.name)),
+  );
 
   /** Cherche les sessions du joueur compatibles avec la voiture choisie. */
   async function searchLinkSessions() {
@@ -101,7 +152,18 @@ export function NewSetupDialog({
     ? sessionSearchResults.find((r) => r.session_id === linkedSessionId) ?? null
     : null;
 
+  /** Création confiée au coach : il prépare le setup depuis le préréglage neutre du jeu. */
+  function startCoach() {
+    const lmuCar = LMU_CARS.find((c) => c.model === car);
+    if (!onCoach || !lmuCar || !circuit || base !== "ok") return;
+    onCoach({
+      question: t("lab.coachSetup.askCar", { car: lmuCar.model }),
+      forced: { car: lmuCar.model, carClass: vehicleClassForCar(lmuCar), circuit },
+    });
+  }
+
   async function handleSubmit() {
+    if (coachMode) return startCoach();
     if (!name.trim() || !circuit.trim() || !car || !lmuPath) return;
     setCreating(true);
     setError(null);
@@ -143,9 +205,23 @@ export function NewSetupDialog({
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            {t("setups.newSetupDesc")}
-          </p>
+          {onCoach && (
+            <ChoiceCards<"coach" | "blank">
+              title={t("lab.coachSetup.newHow")}
+              value={mode}
+              onChange={setMode}
+              columns={2}
+              cards={[
+                { value: "coach", title: t("lab.coachSetup.newCoach"), desc: t("lab.coachSetup.newCoachDesc"), icon: Wand2, tag: t("lab.coachSetup.newCoachTag") },
+                { value: "blank", title: t("lab.coachSetup.newBlank"), desc: t("setups.newSetupDesc"), icon: FilePlus2 },
+              ]}
+            />
+          )}
+          {!onCoach && (
+            <p className="text-xs text-muted-foreground">
+              {t("setups.newSetupDesc")}
+            </p>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -186,6 +262,7 @@ export function NewSetupDialog({
               onValueChange={setCircuit}
               ariaLabel={t("setups.circuitFolder")}
               className="w-full px-3"
+              decorate={(v) => (v ? <TrackFlag track={v} /> : null)}
               options={[
                 { value: "", label: t("setups.selectCircuit") },
                 ...circuitOptions.map((c) => ({ value: c, label: c })),
@@ -193,6 +270,46 @@ export function NewSetupDialog({
             />
           </div>
 
+          {coachMode && base === "checking" && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <RefreshCw className="h-3 w-3 animate-spin" />
+              {t("lab.coachSetup.baseChecking")}
+            </p>
+          )}
+          {coachMode && base === "missing" && (
+            <div className="space-y-3 rounded-lg border border-warning/40 bg-warning/10 p-4">
+              <div className="flex items-start gap-2.5">
+                <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold">{t("lab.coachSetup.baseMissingTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("lab.coachSetup.baseMissingWhy", { car, circuit })}</p>
+                </div>
+              </div>
+              <ol className="space-y-2 pl-1">
+                {[
+                  t("lab.coachSetup.baseStep1", { car, circuit }),
+                  t("lab.coachSetup.baseStep2"),
+                  t("lab.coachSetup.baseStep3"),
+                ].map((step, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-sm">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-warning text-[11px] font-bold text-white">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-warning/30 pt-3">
+                <p className="text-xs text-muted-foreground">{t("lab.coachSetup.baseThen")}</p>
+                <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setRecheck((n) => n + 1)}>
+                  <RefreshCw className="h-3 w-3" />
+                  {t("lab.coachSetup.baseRecheck")}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {!coachMode && (<>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="new-setup-name" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -346,6 +463,8 @@ export function NewSetupDialog({
               )}
           </div>
 
+          </>)}
+
           {error && <p className="text-xs text-destructive">{error}</p>}
 
           <div className="flex gap-2 justify-end">
@@ -357,19 +476,23 @@ export function NewSetupDialog({
               className="gap-1.5"
               onClick={handleSubmit}
               disabled={
-                !name.trim() ||
-                !circuit.trim() ||
-                !car ||
-                creating ||
-                !lmuPath
+                coachMode
+                  ? !car || !circuit || base !== "ok"
+                  : !name.trim() ||
+                    !circuit.trim() ||
+                    !car ||
+                    creating ||
+                    !lmuPath
               }
             >
-              {creating ? (
+              {coachMode ? (
+                <Wand2 className="h-3.5 w-3.5" />
+              ) : creating ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              {t("setups.createSetup")}
+              {coachMode ? t("lab.coachSetup.newCoachGo") : t("setups.createSetup")}
             </Button>
           </div>
         </CardContent>

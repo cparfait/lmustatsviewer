@@ -566,6 +566,30 @@ pub(crate) fn extract_car_name(vehicle_class: &str) -> String {
     kept.join(" ")
 }
 
+// ─── Dossiers de circuits du jeu ─────────────────────────────────────────────
+
+/// Dossiers de circuits du jeu (`Settings/<circuit>`), même sans setup dedans : le jeu en
+/// crée un au premier passage sur un circuit (« Circuit De Barcelona », « Paulricard »…).
+/// « Showroom » n'est pas un circuit ; un dossier vide non plus (le jeu y met au moins sa
+/// sauvegarde auto : un vide vient d'un autre outil, ex. « COTA » au lieu de « Circuit Of The
+/// Americas »). Dossier `Settings` absent = liste vide (jeu pas encore lancé, chemin à régler).
+#[tauri::command]
+pub fn list_track_folders(lmu_path: String) -> Vec<String> {
+    let settings_dir = PathBuf::from(lmu_path).join("UserData").join("player").join("Settings");
+    let mut out: Vec<String> = fs::read_dir(&settings_dir)
+        .map(|it| {
+            it.filter_map(|e| e.ok())
+                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+                .filter(|e| fs::read_dir(e.path()).map(|mut d| d.next().is_some()).unwrap_or(false))
+                .filter_map(|e| e.file_name().to_str().map(str::to_string))
+                .filter(|n| !n.eq_ignore_ascii_case("showroom"))
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by_key(|n| n.to_lowercase());
+    out
+}
+
 // ─── Scan dossier Settings ───────────────────────────────────────────────────
 
 /// Un setup `.svm` lu sur le disque, prêt à être inséré en base.

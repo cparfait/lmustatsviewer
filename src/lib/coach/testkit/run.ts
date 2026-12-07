@@ -34,6 +34,7 @@ import { run as runPageState } from "./suites/pagestate.suite";
 import { run as runNumbering } from "./suites/numbering.suite";
 import { run as runCoachSetup } from "./suites/coachsetup.suite";
 import { run as runGarage } from "./suites/garage.suite";
+import { run as runChassis } from "./suites/chassis.suite";
 
 runPure();
 runCoach();
@@ -60,6 +61,7 @@ runPageState();
 runNumbering();
 runCoachSetup();
 runGarage();
+runChassis();
 void (async () => {
   await runVoice();
   await runFreeAi();

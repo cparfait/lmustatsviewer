@@ -110,6 +110,67 @@ export class PitEntryReminder {
   }
 }
 
+/**
+ * Temps avant la ligne (s), freinage compris : si le pilote freine déjà
+ * (décélération ≥ 1,5 m/s²), on suppose qu'il garde ce freinage jusqu'à la vitesse
+ * de la voie, puis roule à cette vitesse ; sinon, vitesse constante.
+ */
+export function timeToLine(distM: number, speedMs: number, decelMs2: number, laneMs = PIT_LANE_MS): number {
+  if (distM <= 0) return 0;
+  if (!(speedMs > 0)) return Infinity;
+  if (decelMs2 < 1.5 || speedMs <= laneMs) return distM / speedMs;
+  const brakeDist = (speedMs * speedMs - laneMs * laneMs) / (2 * decelMs2);
+  if (brakeDist <= distM) return (speedMs - laneMs) / decelMs2 + (distM - brakeDist) / laneMs;
+  const rest = speedMs * speedMs - 2 * decelMs2 * distM;
+  return rest <= 0 ? Infinity : (speedMs - Math.sqrt(rest)) / decelMs2;
+}
+
+/** Vitesse de la voie des stands supposée (m/s, ~80 km/h). */
+export const PIT_LANE_MS = 22;
+/** Avance pour la latence de la voix (s). */
+export const COUNT_LEAD_S = 0.35;
+
+export type CountMark = 3 | 2 | 1;
+
+/**
+ * Décompte jusqu'à la ligne d'entrée des stands : « trois », « deux », « limiteur »,
+ * une fois par approche, seulement si l'arrêt est demandé et le limiteur pas encore
+ * enclenché. Chaque marque part un peu en avance pour la latence de la voix.
+ */
+export class PitLimiterCountdown {
+  private next: CountMark | 0 = 3;
+
+  reset(): void {
+    this.next = 3;
+  }
+
+  update(i: {
+    requested: boolean;
+    inPits: boolean;
+    limiter: boolean;
+    lapDist: number;
+    speedMs: number;
+    decelMs2: number;
+    line: number | null;
+    trackLength: number;
+  }): CountMark | null {
+    if (i.inPits || !i.requested || i.line == null || !(i.trackLength > 0) || !(i.speedMs > 5)) {
+      if (i.inPits || !i.requested) this.next = 3;
+      return null;
+    }
+    const t = timeToLine(distToLine(i.lapDist, i.line, i.trackLength), i.speedMs, i.decelMs2);
+    if (t > SOON_MAX_S * 2) this.next = 3;
+    if (i.limiter || !this.next) return null;
+    let mark: CountMark | null = null;
+    while (this.next && t <= this.next + COUNT_LEAD_S) {
+      mark = this.next;
+      this.next = (this.next - 1) as CountMark | 0;
+    }
+    // Trop tard pour « trois » ou « deux » : on ne dit que la dernière marque franchie.
+    return mark;
+  }
+}
+
 /** Lignes mémorisées par circuit (JSON en configuration). */
 export function parseEntryLines(raw: string | null | undefined): Record<string, number> {
   const out: Record<string, number> = {};

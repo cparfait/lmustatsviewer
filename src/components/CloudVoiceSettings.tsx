@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { previewCloudVoice } from "@/lib/voice";
 import { PrepareVoice, Row } from "@/components/CloudVoicePrepare";
 import { CloudVoiceBench } from "@/components/CloudVoiceBench";
+import { confirmVoiceCost } from "@/lib/useCostNotice";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
 /** Champ texte enregistré à la sortie (ou sur Entrée). */
@@ -525,7 +526,10 @@ export function CloudVoiceSettings({
         >
           <Switch
             checked={settings.enabled}
-            onCheckedChange={(v) => void updateCloudVoice({ enabled: v })}
+            onCheckedChange={async (v) => {
+              if (v && !(await confirmVoiceCost(settings.provider))) return;
+              void updateCloudVoice({ enabled: v });
+            }}
             className="shrink-0"
           />
         </Row>
@@ -538,9 +542,10 @@ export function CloudVoiceSettings({
           >
             <Select
               value={settings.provider}
-              onValueChange={(v) =>
-                void updateCloudVoice({ provider: v as CloudVoiceProviderId })
-              }
+              onValueChange={async (v) => {
+                if (v !== settings.provider && !(await confirmVoiceCost(v as CloudVoiceProviderId))) return;
+                void updateCloudVoice({ provider: v as CloudVoiceProviderId });
+              }}
               ariaLabel={t("config.cloudVoiceProvider")}
               className="h-8 px-2.5"
               options={CLOUD_VOICE_PROVIDERS.map((p) => ({

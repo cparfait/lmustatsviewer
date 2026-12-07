@@ -34,6 +34,7 @@ import { getProvider } from "@/lib/ai/providers";
 import type { CatId } from "@/lib/configNav";
 import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
+import { confirmCoachCost } from "@/lib/useCostNotice";
 
 type Tone = "ok" | "todo" | "neutral";
 
@@ -231,7 +232,11 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
       cat: "coach",
       accent: aiOn && aiReady ? "primary" : undefined,
       anchor: "cfg-ai",
-      on: { checked: aiOn, onChange: (v) => void st().setAICoachEnabled(v) },
+      on: {
+        checked: aiOn,
+        // Activation avec un fournisseur payant : prévenir des coûts d'abord.
+        onChange: (v) => void (async () => (!v || (await confirmCoachCost(st().aiProvider))) && st().setAICoachEnabled(v))(),
+      },
     },
     {
       icon: Rocket,

@@ -44,6 +44,18 @@ export type LeverId =
   | "diffCoast"
   | "diffPreload"
   | "tc"
+  | "tcCut"
+  | "tcSlip"
+  | "abs"
+  | "brakeMigration"
+  | "regen"
+  | "frontCamber"
+  | "rearCamber"
+  | "frontToe"
+  | "rearToe"
+  | "slowBump"
+  | "slowRebound"
+  | "fastBump"
   | "frontSprings"
   | "rearSprings"
   | "frontRide"
@@ -71,6 +83,22 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
   diffCoast: { match: [{ section: ANY, key: /^Diff(erential)?CoastSetting$/ }], rest: ["DIFF_COAST"] },
   diffPreload: { match: [{ section: ANY, key: /^Diff(erential)?PreloadSetting$/ }], rest: ["DIFF_PRELOAD"] },
   tc: { match: [{ section: ANY, key: /^TractionControl(Map)?Setting$/ }], rest: ["TRACTION", "TC_"] },
+  tcCut: { match: [{ section: ANY, key: /^TCPowerCutMapSetting$/ }], rest: ["POWER_CUT", "TC_CUT"] },
+  tcSlip: { match: [{ section: ANY, key: /^TCSlipAngleMapSetting$/ }], rest: ["SLIP_ANGLE", "TC_SLIP"] },
+  // Carte ABS (GT3) : le jeu la nomme, l'index monte vers « Understeer » (6 = Balanced, 9 = Understeer).
+  abs: { match: [{ section: ANY, key: /^AntilockBrakeSystemMapSetting$/ }], rest: ["ABS_MAP", "ANTILOCK"] },
+  // Migration (Hypercar) : l'index monte quand la migration BAISSE (0 = 2.5% F, 1 = 2.0% F).
+  brakeMigration: { match: [{ section: ANY, key: /^BrakeMigrationSetting$/ }], rest: ["MIGRATION"] },
+  regen: { match: [{ section: ANY, key: /^RegenerationMapSetting$/ }], rest: ["REGEN"] },
+  // Réglages pilotés par une règle exprimée en VALEUR (le sens de l'index varie selon la
+  // voiture : lu dans la table des crans, cf. `valueSlope`) ; pas de bornes REST associées.
+  frontCamber: { match: [{ section: FRONT, key: /^CamberSetting$/ }], rest: [] },
+  rearCamber: { match: [{ section: REAR, key: /^CamberSetting$/ }], rest: [] },
+  frontToe: { match: [{ section: ANY, key: /^FrontToeInSetting$/ }], rest: [] },
+  rearToe: { match: [{ section: ANY, key: /^RearToeInSetting$/ }], rest: [] },
+  slowBump: { match: [{ section: FRONT, key: /^SlowBumpSetting$/ }, { section: REAR, key: /^SlowBumpSetting$/ }], rest: [] },
+  slowRebound: { match: [{ section: FRONT, key: /^SlowReboundSetting$/ }, { section: REAR, key: /^SlowReboundSetting$/ }], rest: [] },
+  fastBump: { match: [{ section: FRONT, key: /^FastBumpSetting$/ }, { section: REAR, key: /^FastBumpSetting$/ }], rest: [] },
   frontSprings: { match: [{ section: FRONT, key: /^SpringSetting$/ }], rest: ["FRONT_SPRING"] },
   rearSprings: { match: [{ section: REAR, key: /^SpringSetting$/ }], rest: ["REAR_SPRING"] },
   frontRide: { match: [{ section: FRONT, key: /^RideHeightSetting$/ }], rest: ["FRONT_RIDE", "FRONT_HEIGHT"] },

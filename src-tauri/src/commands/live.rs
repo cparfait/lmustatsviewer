@@ -670,6 +670,12 @@ pub struct LiveWheel {
     /// (avant qui glisse plus = sous-virage). `0` sous 5 m/s.
     #[serde(default)]
     pub slip_angle: f32,
+    /// Hauteur de caisse à la roue (m). Sert au talonnage (mesures châssis).
+    #[serde(default)]
+    pub ride_height: f32,
+    /// Débattement de suspension (m). Sert aux coups sur vibreurs et bosses.
+    #[serde(default)]
+    pub susp_deflection: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -715,6 +721,19 @@ pub struct LiveTelemetry {
     pub damage_total: f32,
     pub damage_zones: [u8; 8],
     pub wheels: [LiveWheel; 4],
+    /// Vitesse de lacet (rad/s, valeur absolue) : rotation de la voiture sur
+    /// elle-même. Comparée au braquage, elle dit l'équilibre (mesures châssis).
+    #[serde(default)]
+    pub yaw_rate: f32,
+    /// Dérive de la caisse (degrés, valeur absolue) : angle entre le cap et la
+    /// trajectoire. `0` sous 5 m/s.
+    #[serde(default)]
+    pub body_slip: f32,
+    /// Hauteur de caisse avant / arrière (m).
+    #[serde(default)]
+    pub front_ride_height: f32,
+    #[serde(default)]
+    pub rear_ride_height: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1968,6 +1987,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                     }
                 },
                 slip_angle: slip_angle_deg(w.m_lateral_ground_vel, w.m_longitudinal_ground_vel),
+                ride_height: w.m_ride_height as f32,
+                susp_deflection: w.m_suspension_deflection as f32,
             }
         });
 
@@ -2038,6 +2059,10 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             damage_total,
             damage_zones: dent,
             wheels,
+            yaw_rate: t.m_local_rot.y.abs() as f32,
+            body_slip: slip_angle_deg(t.m_local_vel.x, t.m_local_vel.z),
+            front_ride_height: t.m_front_ride_height as f32,
+            rear_ride_height: t.m_rear_ride_height as f32,
         }
     });
     state.last_lap_num = player_tele.map(|t| t.m_lap_number).unwrap_or(0);

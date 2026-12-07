@@ -160,6 +160,7 @@ import { AiProvidersPanel } from "@/components/AiProvidersPanel";
 import { ProviderTabs } from "@/components/ProviderIcon";
 import { FREE_LIST_URL } from "@/lib/ai/providers/free";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
+import { confirmCoachCost } from "@/lib/useCostNotice";
 import { CloudVoiceGuide, CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { VoiceChooser } from "@/components/VoiceChooser";
@@ -2515,9 +2516,13 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   tip={t("config.aiCoachDesc")}
                   checked={aiCoachEnabled}
                   onChange={(v) => {
-                    void useAppStore.getState().setAICoachEnabled(v);
-                    // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
-                    if (v) setAiHelpOpen(true);
+                    void (async () => {
+                      // Activation avec un fournisseur payant : prévenir des coûts d'abord.
+                      if (v && !(await confirmCoachCost(useAppStore.getState().aiProvider))) return;
+                      await useAppStore.getState().setAICoachEnabled(v);
+                      // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
+                      if (v) setAiHelpOpen(true);
+                    })();
                   }}
                 />
                 {/* Phrases variées : générées par l'IA, donc ici et pas dans « Conseils par virage »
@@ -2599,7 +2604,14 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       ) : (
                         <ProviderTabs
                           value={noAiProvider ? "" : aiProvider}
-                          onChange={(v) => void useAppStore.getState().setAIProvider(v)}
+                          onChange={(v) => {
+                            // Fournisseur payant choisi alors que le coach est actif : prévenir des coûts.
+                            const st = useAppStore.getState();
+                            void (async () => {
+                              if (st.aiCoachEnabled && v !== st.aiProvider && !(await confirmCoachCost(v))) return;
+                              await useAppStore.getState().setAIProvider(v);
+                            })();
+                          }}
                           ariaLabel={t("config.aiProviderActive")}
                           className="justify-end"
                           // Seuls les fournisseurs CONFIGURÉS sont sélectionnables. La

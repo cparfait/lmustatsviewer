@@ -23,12 +23,13 @@
 
 import { live, neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
-import { getLmuCars, getLmuCircuits } from "@/lib/staticData";
+import { getLmuCars, getLmuCircuits, getLmuTrackFolders, mergeTrackFolders } from "@/lib/staticData";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
-import { planProfile, profileForStyle, profilePatches, type PlannedChange, type SetupProfile } from "@/lib/setupProfiles";
+import { planProfile, profileForStyle, profilePatches, whyDir, type PlannedChange, type SetupProfile } from "@/lib/setupProfiles";
 import type { SectionPatch } from "@/lib/setupAssistant";
 import { readDriverStyle } from "@/lib/driverStyle";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
+import { useAppStore } from "@/stores/app";
 
 /** Minuscules sans accents, ponctuation en espaces, entouré d'espaces (recherche de mots). */
 function words(s: string): string {
@@ -265,12 +266,18 @@ export interface CoachSetupChoices {
 
 /** Listes de la validation (catégorie → voiture, circuit) : catalogue du jeu + voitures des fichiers. */
 export async function coachSetupChoices(): Promise<CoachSetupChoices> {
-  const [groups, catalog, gameCircuits, captured] = await Promise.all([
+  const lmuPath = useAppStore.getState().lmuPath;
+  const [groups, catalog, catalogCircuits, captured, folders, knownFolders] = await Promise.all([
     setupsApi.list().catch(() => []),
     getLmuCars().catch(() => []),
     getLmuCircuits().catch(() => [] as string[]),
     neutralSetups.list().catch(() => [] as NeutralBase[]),
+    lmuPath ? setupsApi.trackFolders(lmuPath).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+    getLmuTrackFolders().catch(() => [] as string[]),
   ]);
+  // Dossiers de circuits du jeu (là où le setup sera écrit), connus ou présents ; sinon le catalogue.
+  const known = mergeTrackFolders(knownFolders, folders);
+  const gameCircuits = known.length ? known : catalogCircuits;
   const cars: CoachSetupChoices["cars"] = [];
   for (const c of catalog) {
     // Le catalogue n'a qu'une LMP2 : elle existe en version WEC et ELMS.
@@ -418,9 +425,23 @@ export async function prepareCoachSetup(question: string, fallback: CoachSetupFa
   return draft;
 }
 
+/**
+ * La base neutre de ce combo est-elle disponible (préréglage « LM » du jeu pour cette
+ * voiture sur CE circuit, fichier sauvé tel quel ou base gardée par l'app) ? Même
+ * recherche que `prepareCoachSetup`, sans préparer le setup : sert à ne pas envoyer
+ * au coach une demande qu'il ne pourrait pas satisfaire (fenêtre « Nouveau setup »).
+ */
+export async function hasNeutralBase(car: string, carClass: string, circuit: string): Promise<boolean> {
+  const groups = await setupsApi.list().catch(() => []);
+  const fileCar = groups.find((g) => sameCar(g.car, car) && classKey(g.car_class) === classKey(carClass))?.car ?? car;
+  const entries = (await setupsApi.entries(fileCar).catch(() => [] as SetupEntry[])).filter((e) => svmOfEntry(e));
+  const captured = await neutralSetups.list().catch(() => [] as NeutralBase[]);
+  return neutralCandidates(fileCar, circuit, entries, captured, carClass).some((x) => x.circuit.toLowerCase() === circuit.toLowerCase());
+}
+
 /** Plan du brouillon pour un profil donné (bornes et table du brouillon). */
 export function draftPlan(d: CoachSetupDraft, profile = d.profile, wet = d.wet): PlannedChange[] {
-  return d.baseSvm ? planProfile(d.baseSvm, profile, wet, d.bounds, d.table) : [];
+  return d.baseSvm ? planProfile(d.baseSvm, profile, wet, d.bounds, d.table, { circuit: d.circuit }) : [];
 }
 
 /** Sections à écrire pour un plan (crans réellement appliqués). */
@@ -434,6 +455,8 @@ export interface CoachSetupLabels {
   profileDesc: (p: SetupProfile) => string;
   lever: (l: PlannedChange["lever"]) => string;
   why: (l: PlannedChange["lever"], up: boolean) => string;
+  /** Adaptation à la voiture ou au circuit (facultatif). */
+  note?: (n: NonNullable<PlannedChange["note"]>) => string;
 }
 
 /**
@@ -474,7 +497,7 @@ export function coachSetupContext(d: CoachSetupDraft, labels: CoachSetupLabels):
     const v = c.values[0];
     const after = Math.max(0, v.index + c.applied);
     const limited = c.applied !== c.wanted ? ` (limited by the car's range, ${Math.abs(c.wanted)} wanted)` : "";
-    return `- ${labels.lever(c.lever)}: index ${v.index} → ${after} (${c.applied > 0 ? "+" : ""}${c.applied})${limited} — ${labels.why(c.lever, c.applied > 0)}`;
+    return `- ${labels.lever(c.lever)}: index ${v.index} → ${after} (${c.applied > 0 ? "+" : ""}${c.applied})${limited} — ${labels.why(c.lever, whyDir(c) === "up")}${c.note && labels.note ? ` (${labels.note(c.note)})` : ""}`;
   });
   const capped = plan.filter((c) => c.applied === 0).map((c) => labels.lever(c.lever));
   return [

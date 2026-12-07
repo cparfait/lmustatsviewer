@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import i18n from "@/i18n";
+import { create } from "zustand";
 import { useAppStore } from "@/stores/app";
-import { confirmDialog } from "@/stores/dialogs";
 import {
   cloudVoiceSnapshot,
   localVoiceSelected,
@@ -9,6 +8,23 @@ import {
   refreshLocalServer,
   startLocalServer,
 } from "@/lib/cloudVoice";
+
+/** Fenêtre de la proposition (`LocalVoiceOfferDialog`) : ouverte par `ask`, fermée par la réponse. */
+interface OfferState {
+  open: boolean;
+  resolve: ((ok: boolean) => void) | null;
+  answer: (ok: boolean) => void;
+}
+export const useLocalVoiceOfferStore = create<OfferState>((set, get) => ({
+  open: false,
+  resolve: null,
+  answer: (ok) => {
+    get().resolve?.(ok);
+    set({ open: false, resolve: null });
+  },
+}));
+
+const offerAnswer = () => new Promise<boolean>((resolve) => useLocalVoiceOfferStore.setState({ open: true, resolve }));
 
 // Une seule proposition par lancement de l'app.
 let offered = false;
@@ -33,11 +49,6 @@ async function ask(): Promise<void> {
   if (!localVoiceSelected()) return;
   await refreshLocalServer();
   if (cloudVoiceSnapshot().localServer.state === "ready") return;
-  const ok = await confirmDialog({
-    title: i18n.t("config.localVoiceOfferTitle"),
-    message: i18n.t("config.localVoiceOfferMessage"),
-    confirmLabel: i18n.t("config.cloudVoiceLocalStart"),
-    cancelLabel: i18n.t("config.localVoiceOfferLater"),
-  });
+  const ok = await offerAnswer();
   if (ok) void startLocalServer().catch(() => {});
 }

@@ -35,6 +35,21 @@ const fr = {
     steps_other: "{{sign}}{{count}} crans",
   },
   coachSetup: {
+    baseMissingTitle: "Encore une petite étape avant que le coach s'y mette",
+    baseMissingWhy: "Pour préparer un setup de la {{car}} à {{circuit}}, le coach part du préréglage « LM » du jeu. L'app ne l'a pas encore : récupère-le une seule fois, ça prend une minute.",
+    baseStep1: "Dans LMU, va au garage de {{circuit}} avec la {{car}}.",
+    baseStep2: "Ouvre « Préréglages disponibles » et choisis « LM ».",
+    baseStep3: "Sauvegarde-le tel quel, ou sors simplement des stands avec l'app ouverte.",
+    baseThen: "C'est fait ? L'app le garde pour les prochaines fois.",
+    baseRecheck: "Vérifier à nouveau",
+    baseChecking: "Recherche du préréglage « LM » du jeu pour ce combo…",
+    newHow: "Comment créer ce setup ?",
+    newCoach: "Avec le Coach IA",
+    newCoachTag: "Recommandé",
+    newCoachDesc: "Le coach le prépare à partir du préréglage neutre du jeu, explique chaque changement et l'enregistre comme nouveau fichier.",
+    newBlank: "Setup vide",
+    newCoachGo: "Préparer avec le coach",
+    askCar: "Fais-moi un setup complet pour la {{car}}",
     title: "Setup complet préparé par l'app",
     baseSame: "Base neutre : le préréglage « LM » du jeu pour ce circuit ({{name}}). Tous les autres réglages restent les siens.",
     baseOther: "Base neutre : le préréglage « LM » du jeu fait pour {{circuit}} ({{name}}), aucun n'étant encore connu pour {{target}}. Le fichier sera écrit dans le dossier {{target}}.",
@@ -124,6 +139,54 @@ const fr = {
         up: "Plus d'antipatinage : sorties de virage plus sûres, l'arrière ne glisse pas.",
         down: "Moins d'antipatinage : moins de coupures, plus rapide si tu doses l'accélérateur.",
       },
+      tcCut: {
+        up: "Plus de coupure de puissance quand l'arrière patine : sorties plus sûres.",
+        down: "Moins de coupure de puissance : la voiture relance plus fort si tu doses l'accélérateur.",
+      },
+      tcSlip: {
+        up: "Antipatinage qui tolère plus de glisse avant d'agir : plus de motricité et de rotation, moins de filet de sécurité.",
+        down: "Antipatinage qui agit plus tôt dans la glisse : arrière plus sûr à la remise des gaz.",
+      },
+      abs: {
+        up: "Carte ABS plus sûre (vers « Understeer ») : freinages plus stables, l'arrière reste en place.",
+        down: "Carte ABS plus libre (vers « Balanced ») : la voiture pivote mieux au freinage.",
+      },
+      brakeMigration: {
+        up: "Moins de migration vers l'avant : la voiture pivote mieux en fin de freinage.",
+        down: "Plus de migration vers l'avant quand tu freines fort : gros freinages plus stables.",
+      },
+      regen: {
+        up: "Régénération au maximum : plus d'énergie récupérée et des freinages plus courts.",
+        down: "Moins de régénération au freinage.",
+      },
+      frontCamber: {
+        up: "Carrossage avant moins négatif : plus de gomme à plat pour freiner, utile quand l'adhérence latérale baisse (pluie).",
+        down: "Carrossage avant plus négatif : plus d'adhérence en appui sur un tour, l'usure compte peu.",
+      },
+      rearCamber: {
+        up: "Carrossage arrière moins négatif : plus de gomme à plat pour accélérer sur le mouillé.",
+        down: "Carrossage arrière plus négatif : plus d'adhérence latérale à l'arrière.",
+      },
+      frontToe: {
+        up: "Plus de pincement avant : direction plus calme et stable en ligne droite.",
+        down: "Avant plus ouvert : la voiture s'inscrit plus vivement en virage.",
+      },
+      rearToe: {
+        up: "Plus de pincement arrière : arrière plus stable, surtout à l'accélération et au freinage.",
+        down: "Moins de pincement arrière : l'arrière aide davantage à tourner.",
+      },
+      slowBump: {
+        up: "Compression lente plus ferme : caisse mieux tenue, réponse plus vive.",
+        down: "Compression lente plus souple : plus d'adhérence mécanique, mieux sur piste glissante.",
+      },
+      slowRebound: {
+        up: "Détente lente plus ferme : transferts de charge plus nets.",
+        down: "Détente lente plus souple : les roues restent mieux en contact, plus d'adhérence mécanique.",
+      },
+      fastBump: {
+        up: "Compression rapide plus ferme : la voiture reste plus plate sur les vibreurs.",
+        down: "Compression rapide plus souple : absorbe mieux bosses et vibreurs.",
+      },
       frontSprings: {
         up: "Ressorts avant plus raides : plateforme plus stable, avant plus réactif.",
         down: "Ressorts avant plus souples : plus d'adhérence mécanique, mieux sur les bosses et sous la pluie.",
@@ -140,6 +203,13 @@ const fr = {
         up: "Arrière plus haut : plus de rotation et moins de talonnement.",
         down: "Arrière plus bas : plus de stabilité, moins de traînée.",
       },
+    },
+    note: {
+      fastTrack: "Circuit rapide : un cran d'aileron au plus, pour garder la vitesse de pointe.",
+      streetTrack: "Circuit urbain : un cran d'antipatinage en plus pour sortir des virages lents.",
+      bumpyTrack: "Circuit bosselé : ressorts assouplis d'un cran pour garder le contact avec la piste.",
+      hypercarCut: "Hypercar : Power cut limité à un cran, les guides le conseillent bas.",
+      regenMax: "Hypercar : régénération au maximum, comme le conseillent les guides.",
     },
   },
   plates: {
@@ -833,6 +903,21 @@ const en: LabStrings = {
     steps_other: "{{sign}}{{count}} clicks",
   },
   coachSetup: {
+    baseMissingTitle: "One small step before the coach gets to work",
+    baseMissingWhy: "To prepare a setup for the {{car}} at {{circuit}}, the coach starts from the game's “LM” preset. The app doesn't have it yet: grab it once, it takes a minute.",
+    baseStep1: "In LMU, go to the {{circuit}} garage with the {{car}}.",
+    baseStep2: "Open “Available presets” and pick “LM”.",
+    baseStep3: "Save it as is, or just leave the pits with the app open.",
+    baseThen: "Done? The app keeps it for next time.",
+    baseRecheck: "Check again",
+    baseChecking: "Looking for the game's “LM” preset for this combo…",
+    newHow: "How do you want to create this setup?",
+    newCoach: "With the AI Coach",
+    newCoachTag: "Recommended",
+    newCoachDesc: "The coach builds it from the game's neutral preset, explains every change and saves it as a new file.",
+    newBlank: "Blank setup",
+    newCoachGo: "Prepare with the coach",
+    askCar: "Make me a full setup for the {{car}}",
     title: "Complete setup prepared by the app",
     baseSame: "Neutral base: the game's “LM” preset for this track ({{name}}). Every other setting stays as in it.",
     baseOther: "Neutral base: the game's “LM” preset made for {{circuit}} ({{name}}), none being known yet for {{target}}. The file will be written to the {{target}} folder.",
@@ -922,6 +1007,54 @@ const en: LabStrings = {
         up: "More traction control: safer corner exits, the rear does not slide.",
         down: "Less traction control: fewer cuts, faster if you meter the throttle.",
       },
+      tcCut: {
+        up: "More power cut when the rear spins: safer exits.",
+        down: "Less power cut: stronger drive out of corners if you meter the throttle.",
+      },
+      tcSlip: {
+        up: "Traction control allows more slide before acting: more drive and rotation, smaller safety net.",
+        down: "Traction control acts earlier in the slide: safer rear on throttle.",
+      },
+      abs: {
+        up: "Safer ABS map (towards “Understeer”): more stable braking, the rear stays put.",
+        down: "Freer ABS map (towards “Balanced”): the car rotates better under braking.",
+      },
+      brakeMigration: {
+        up: "Less forward migration: the car rotates better at the end of braking.",
+        down: "More forward migration under hard braking: big stops are more stable.",
+      },
+      regen: {
+        up: "Regeneration at maximum: more energy recovered and shorter braking.",
+        down: "Less regeneration under braking.",
+      },
+      frontCamber: {
+        up: "Less negative front camber: more flat rubber for braking, useful when lateral grip drops (wet).",
+        down: "More negative front camber: more cornering grip over one lap, wear matters little.",
+      },
+      rearCamber: {
+        up: "Less negative rear camber: more flat rubber for traction in the wet.",
+        down: "More negative rear camber: more lateral grip at the rear.",
+      },
+      frontToe: {
+        up: "More front toe-in: calmer, more stable steering on straights.",
+        down: "More front toe-out: sharper turn-in.",
+      },
+      rearToe: {
+        up: "More rear toe-in: a more stable rear, especially on throttle and under braking.",
+        down: "Less rear toe-in: the rear helps the car rotate more.",
+      },
+      slowBump: {
+        up: "Stiffer slow bump: better body control, sharper response.",
+        down: "Softer slow bump: more mechanical grip, better on a slippery track.",
+      },
+      slowRebound: {
+        up: "Stiffer slow rebound: crisper weight transfers.",
+        down: "Softer slow rebound: the tyres stay in contact better, more mechanical grip.",
+      },
+      fastBump: {
+        up: "Stiffer fast bump: the car stays flatter over kerbs.",
+        down: "Softer fast bump: absorbs bumps and kerbs better.",
+      },
       frontSprings: {
         up: "Stiffer front springs: a more stable platform, a more responsive front.",
         down: "Softer front springs: more mechanical grip, better over bumps and in the wet.",
@@ -938,6 +1071,13 @@ const en: LabStrings = {
         up: "Higher rear: more rotation and less bottoming.",
         down: "Lower rear: more stability, less drag.",
       },
+    },
+    note: {
+      fastTrack: "Fast track: one click of wing at most, to keep top speed.",
+      streetTrack: "Street track: one more click of traction control out of slow corners.",
+      bumpyTrack: "Bumpy track: springs one click softer to keep the tyres on the road.",
+      hypercarCut: "Hypercar: Power cut limited to one click, guides advise running it low.",
+      regenMax: "Hypercar: regeneration at maximum, as the guides advise.",
     },
   },
   plates: {
@@ -1626,6 +1766,21 @@ const es: LabStrings = {
     steps_other: "{{sign}}{{count}} clics",
   },
   coachSetup: {
+    baseMissingTitle: "Un pequeño paso antes de que el coach se ponga manos a la obra",
+    baseMissingWhy: "Para preparar un setup del {{car}} en {{circuit}}, el coach parte del preajuste «LM» del juego. La app aún no lo tiene: consíguelo una sola vez, lleva un minuto.",
+    baseStep1: "En LMU, ve al garaje de {{circuit}} con el {{car}}.",
+    baseStep2: "Abre «Preajustes disponibles» y elige «LM».",
+    baseStep3: "Guárdalo tal cual, o simplemente sal de boxes con la app abierta.",
+    baseThen: "¿Hecho? La app lo guarda para las próximas veces.",
+    baseRecheck: "Volver a comprobar",
+    baseChecking: "Buscando el preajuste «LM» del juego para este combo…",
+    newHow: "¿Cómo quieres crear este setup?",
+    newCoach: "Con el Coach IA",
+    newCoachTag: "Recomendado",
+    newCoachDesc: "El coach lo prepara a partir del preajuste neutro del juego, explica cada cambio y lo guarda como archivo nuevo.",
+    newBlank: "Setup vacío",
+    newCoachGo: "Preparar con el coach",
+    askCar: "Hazme un setup completo para el {{car}}",
     title: "Setup completo preparado por la app",
     baseSame: "Base neutra: el preajuste «LM» del juego para este circuito ({{name}}). Todos los demás ajustes quedan como en él.",
     baseOther: "Base neutra: el preajuste «LM» del juego hecho para {{circuit}} ({{name}}), ya que aún no se conoce ninguno para {{target}}. El archivo se escribirá en la carpeta {{target}}.",
@@ -1715,6 +1870,54 @@ const es: LabStrings = {
         up: "Más control de tracción: salidas de curva más seguras, la trasera no desliza.",
         down: "Menos control de tracción: menos cortes, más rápido si dosificas el acelerador.",
       },
+      tcCut: {
+        up: "Más corte de potencia cuando patina el tren trasero: salidas más seguras.",
+        down: "Menos corte de potencia: el coche acelera con más fuerza si dosificas el acelerador.",
+      },
+      tcSlip: {
+        up: "El control de tracción tolera más deslizamiento antes de actuar: más tracción y rotación, menos red de seguridad.",
+        down: "El control de tracción actúa antes en el deslizamiento: trasera más segura al acelerar.",
+      },
+      abs: {
+        up: "Mapa de ABS más seguro (hacia «Understeer»): frenadas más estables, la trasera no se mueve.",
+        down: "Mapa de ABS más libre (hacia «Balanced»): el coche gira mejor en la frenada.",
+      },
+      brakeMigration: {
+        up: "Menos migración hacia delante: el coche gira mejor al final de la frenada.",
+        down: "Más migración hacia delante al frenar fuerte: frenadas fuertes más estables.",
+      },
+      regen: {
+        up: "Regeneración al máximo: más energía recuperada y frenadas más cortas.",
+        down: "Menos regeneración en la frenada.",
+      },
+      frontCamber: {
+        up: "Caída delantera menos negativa: más goma plana para frenar, útil cuando baja el agarre lateral (lluvia).",
+        down: "Caída delantera más negativa: más agarre en curva a una vuelta, el desgaste importa poco.",
+      },
+      rearCamber: {
+        up: "Caída trasera menos negativa: más goma plana para traccionar en mojado.",
+        down: "Caída trasera más negativa: más agarre lateral atrás.",
+      },
+      frontToe: {
+        up: "Más convergencia delantera: dirección más tranquila y estable en recta.",
+        down: "Más divergencia delantera: el coche entra en curva con más viveza.",
+      },
+      rearToe: {
+        up: "Más convergencia trasera: trasera más estable, sobre todo al acelerar y frenar.",
+        down: "Menos convergencia trasera: la trasera ayuda más a girar.",
+      },
+      slowBump: {
+        up: "Compresión lenta más firme: carrocería mejor sujeta, respuesta más viva.",
+        down: "Compresión lenta más blanda: más agarre mecánico, mejor en pista resbaladiza.",
+      },
+      slowRebound: {
+        up: "Extensión lenta más firme: transferencias de carga más nítidas.",
+        down: "Extensión lenta más blanda: las ruedas mantienen mejor el contacto, más agarre mecánico.",
+      },
+      fastBump: {
+        up: "Compresión rápida más firme: el coche va más plano sobre pianos.",
+        down: "Compresión rápida más blanda: absorbe mejor baches y pianos.",
+      },
       frontSprings: {
         up: "Muelles delanteros más duros: plataforma más estable, tren delantero más reactivo.",
         down: "Muelles delanteros más blandos: más agarre mecánico, mejor en baches y con lluvia.",
@@ -1731,6 +1934,13 @@ const es: LabStrings = {
         up: "Trasera más alta: más rotación y menos roces con el suelo.",
         down: "Trasera más baja: más estabilidad, menos resistencia.",
       },
+    },
+    note: {
+      fastTrack: "Circuito rápido: como mucho un clic de alerón, para mantener la velocidad punta.",
+      streetTrack: "Circuito urbano: un clic más de control de tracción para salir de las curvas lentas.",
+      bumpyTrack: "Circuito bacheado: muelles un clic más blandos para mantener el contacto con la pista.",
+      hypercarCut: "Hypercar: Power cut limitado a un clic, las guías lo aconsejan bajo.",
+      regenMax: "Hypercar: regeneración al máximo, como aconsejan las guías.",
     },
   },
   plates: {
@@ -2420,6 +2630,21 @@ const de: LabStrings = {
     steps_other: "{{sign}}{{count}} Klicks",
   },
   coachSetup: {
+    baseMissingTitle: "Noch ein kleiner Schritt, bevor der Coach loslegt",
+    baseMissingWhy: "Für ein Setup des {{car}} auf {{circuit}} geht der Coach vom „LM“-Preset des Spiels aus. Die App hat es noch nicht: Hol es dir einmal, das dauert eine Minute.",
+    baseStep1: "Geh in LMU mit dem {{car}} in die Garage von {{circuit}}.",
+    baseStep2: "Öffne „Verfügbare Presets“ und wähle „LM“.",
+    baseStep3: "Speichere es unverändert oder fahr einfach mit offener App aus der Box.",
+    baseThen: "Erledigt? Die App behält es für die nächsten Male.",
+    baseRecheck: "Erneut prüfen",
+    baseChecking: "Suche nach dem „LM“-Preset des Spiels für diese Kombination…",
+    newHow: "Wie möchtest du dieses Setup erstellen?",
+    newCoach: "Mit dem KI-Coach",
+    newCoachTag: "Empfohlen",
+    newCoachDesc: "Der Coach baut es aus der neutralen Vorgabe des Spiels, erklärt jede Änderung und speichert es als neue Datei.",
+    newBlank: "Leeres Setup",
+    newCoachGo: "Mit dem Coach vorbereiten",
+    askCar: "Mach mir ein komplettes Setup für den {{car}}",
     title: "Komplettes Setup, von der App vorbereitet",
     baseSame: "Neutrale Basis: das „LM“-Preset des Spiels für diese Strecke ({{name}}). Alle anderen Einstellungen bleiben wie dort.",
     baseOther: "Neutrale Basis: das „LM“-Preset des Spiels für {{circuit}} ({{name}}), da für {{target}} noch keines bekannt ist. Die Datei wird in den Ordner {{target}} geschrieben.",
@@ -2509,6 +2734,54 @@ const de: LabStrings = {
         up: "Mehr Traktionskontrolle: sicherere Kurvenausgänge, das Heck rutscht nicht.",
         down: "Weniger Traktionskontrolle: weniger Eingriffe, schneller bei dosiertem Gas.",
       },
+      tcCut: {
+        up: "Mehr Leistungsunterbrechung bei durchdrehendem Heck: sicherere Ausgänge.",
+        down: "Weniger Leistungsunterbrechung: stärkerer Antrieb, wenn du das Gas dosierst.",
+      },
+      tcSlip: {
+        up: "Die Traktionskontrolle lässt mehr Rutschen zu, bevor sie eingreift: mehr Vortrieb und Rotation, kleineres Sicherheitsnetz.",
+        down: "Die Traktionskontrolle greift früher ins Rutschen ein: sichereres Heck am Gas.",
+      },
+      abs: {
+        up: "Sichereres ABS-Kennfeld (Richtung „Understeer“): stabileres Bremsen, das Heck bleibt ruhig.",
+        down: "Freieres ABS-Kennfeld (Richtung „Balanced“): das Auto dreht beim Bremsen besser ein.",
+      },
+      brakeMigration: {
+        up: "Weniger Migration nach vorn: das Auto dreht am Ende der Bremsphase besser ein.",
+        down: "Mehr Migration nach vorn bei starkem Bremsen: harte Bremsungen stabiler.",
+      },
+      regen: {
+        up: "Rekuperation auf Maximum: mehr zurückgewonnene Energie und kürzere Bremswege.",
+        down: "Weniger Rekuperation beim Bremsen.",
+      },
+      frontCamber: {
+        up: "Weniger negativer Sturz vorne: mehr flache Gummifläche zum Bremsen, nützlich bei wenig Seitenhaftung (Regen).",
+        down: "Mehr negativer Sturz vorne: mehr Kurvengrip auf einer Runde, Verschleiß zählt wenig.",
+      },
+      rearCamber: {
+        up: "Weniger negativer Sturz hinten: mehr flache Gummifläche für Traktion bei Nässe.",
+        down: "Mehr negativer Sturz hinten: mehr Seitenhaftung hinten.",
+      },
+      frontToe: {
+        up: "Mehr Vorspur vorne: ruhigere, stabilere Lenkung auf Geraden.",
+        down: "Mehr Nachspur vorne: das Auto lenkt spitzer ein.",
+      },
+      rearToe: {
+        up: "Mehr Vorspur hinten: stabileres Heck, vor allem beim Beschleunigen und Bremsen.",
+        down: "Weniger Vorspur hinten: das Heck hilft mehr beim Eindrehen.",
+      },
+      slowBump: {
+        up: "Härtere langsame Druckstufe: Karosserie besser kontrolliert, direktere Reaktion.",
+        down: "Weichere langsame Druckstufe: mehr mechanischer Grip, besser auf rutschiger Strecke.",
+      },
+      slowRebound: {
+        up: "Härtere langsame Zugstufe: klarere Lastwechsel.",
+        down: "Weichere langsame Zugstufe: die Reifen halten besser Kontakt, mehr mechanischer Grip.",
+      },
+      fastBump: {
+        up: "Härtere schnelle Druckstufe: das Auto bleibt auf Randsteinen flacher.",
+        down: "Weichere schnelle Druckstufe: schluckt Bodenwellen und Randsteine besser.",
+      },
       frontSprings: {
         up: "Härtere Federn vorne: stabilere Plattform, reaktionsfreudigere Front.",
         down: "Weichere Federn vorne: mehr mechanischer Grip, besser auf Bodenwellen und im Regen.",
@@ -2525,6 +2798,13 @@ const de: LabStrings = {
         up: "Heck höher: mehr Rotation und weniger Aufsetzen.",
         down: "Heck tiefer: mehr Stabilität, weniger Luftwiderstand.",
       },
+    },
+    note: {
+      fastTrack: "Schnelle Strecke: höchstens ein Klick mehr Flügel, für die Höchstgeschwindigkeit.",
+      streetTrack: "Stadtkurs: ein Klick mehr Traktionskontrolle aus langsamen Kurven.",
+      bumpyTrack: "Wellige Strecke: Federn einen Klick weicher, damit die Reifen Kontakt halten.",
+      hypercarCut: "Hypercar: Power cut auf einen Klick begrenzt, die Guides raten zu niedrigen Werten.",
+      regenMax: "Hypercar: Rekuperation auf Maximum, wie die Guides raten.",
     },
   },
   plates: {
@@ -3214,6 +3494,21 @@ const it: LabStrings = {
     steps_other: "{{sign}}{{count}} scatti",
   },
   coachSetup: {
+    baseMissingTitle: "Ancora un piccolo passo prima che il coach si metta al lavoro",
+    baseMissingWhy: "Per preparare un setup della {{car}} a {{circuit}}, il coach parte dal preset «LM» del gioco. L'app non ce l'ha ancora: recuperalo una volta sola, ci vuole un minuto.",
+    baseStep1: "In LMU, vai al garage di {{circuit}} con la {{car}}.",
+    baseStep2: "Apri «Preset disponibili» e scegli «LM».",
+    baseStep3: "Salvalo così com'è, oppure esci semplicemente dai box con l'app aperta.",
+    baseThen: "Fatto? L'app lo conserva per le prossime volte.",
+    baseRecheck: "Verifica di nuovo",
+    baseChecking: "Ricerca del preset «LM» del gioco per questa combinazione…",
+    newHow: "Come vuoi creare questo setup?",
+    newCoach: "Con il Coach IA",
+    newCoachTag: "Consigliato",
+    newCoachDesc: "Il coach lo prepara dal preset neutro del gioco, spiega ogni modifica e lo salva come nuovo file.",
+    newBlank: "Setup vuoto",
+    newCoachGo: "Prepara con il coach",
+    askCar: "Fammi un setup completo per la {{car}}",
     title: "Setup completo preparato dall'app",
     baseSame: "Base neutra: il preset «LM» del gioco per questo circuito ({{name}}). Tutte le altre regolazioni restano come lì.",
     baseOther: "Base neutra: il preset «LM» del gioco fatto per {{circuit}} ({{name}}), non essendone ancora noto uno per {{target}}. Il file sarà scritto nella cartella {{target}}.",
@@ -3303,6 +3598,54 @@ const it: LabStrings = {
         up: "Più controllo di trazione: uscite di curva più sicure, il posteriore non scivola.",
         down: "Meno controllo di trazione: meno tagli, più veloce se dosi l'acceleratore.",
       },
+      tcCut: {
+        up: "Più taglio di potenza quando il posteriore pattina: uscite più sicure.",
+        down: "Meno taglio di potenza: l'auto spinge di più se dosi l'acceleratore.",
+      },
+      tcSlip: {
+        up: "Il controllo di trazione tollera più scivolamento prima di intervenire: più trazione e rotazione, meno rete di sicurezza.",
+        down: "Il controllo di trazione interviene prima nella scivolata: posteriore più sicuro in accelerazione.",
+      },
+      abs: {
+        up: "Mappa ABS più sicura (verso «Understeer»): frenate più stabili, il posteriore resta fermo.",
+        down: "Mappa ABS più libera (verso «Balanced»): l'auto ruota meglio in frenata.",
+      },
+      brakeMigration: {
+        up: "Meno migrazione in avanti: l'auto ruota meglio a fine frenata.",
+        down: "Più migrazione in avanti nelle frenate forti: staccate decise più stabili.",
+      },
+      regen: {
+        up: "Rigenerazione al massimo: più energia recuperata e frenate più corte.",
+        down: "Meno rigenerazione in frenata.",
+      },
+      frontCamber: {
+        up: "Campanatura anteriore meno negativa: più gomma piatta in frenata, utile quando cala l'aderenza laterale (pioggia).",
+        down: "Campanatura anteriore più negativa: più aderenza in curva sul giro secco, l'usura conta poco.",
+      },
+      rearCamber: {
+        up: "Campanatura posteriore meno negativa: più gomma piatta per la trazione sul bagnato.",
+        down: "Campanatura posteriore più negativa: più aderenza laterale al posteriore.",
+      },
+      frontToe: {
+        up: "Più convergenza anteriore: sterzo più calmo e stabile in rettilineo.",
+        down: "Più divergenza anteriore: inserimento in curva più pronto.",
+      },
+      rearToe: {
+        up: "Più convergenza posteriore: posteriore più stabile, soprattutto in accelerazione e in frenata.",
+        down: "Meno convergenza posteriore: il posteriore aiuta di più la rotazione.",
+      },
+      slowBump: {
+        up: "Compressione lenta più rigida: scocca più controllata, risposta più pronta.",
+        down: "Compressione lenta più morbida: più grip meccanico, meglio su pista scivolosa.",
+      },
+      slowRebound: {
+        up: "Estensione lenta più rigida: trasferimenti di carico più netti.",
+        down: "Estensione lenta più morbida: le ruote restano meglio a contatto, più grip meccanico.",
+      },
+      fastBump: {
+        up: "Compressione veloce più rigida: l'auto resta più piatta sui cordoli.",
+        down: "Compressione veloce più morbida: assorbe meglio buche e cordoli.",
+      },
       frontSprings: {
         up: "Molle anteriori più rigide: piattaforma più stabile, anteriore più reattivo.",
         down: "Molle anteriori più morbide: più grip meccanico, meglio sulle sconnessioni e sul bagnato.",
@@ -3319,6 +3662,13 @@ const it: LabStrings = {
         up: "Posteriore più alto: più rotazione e meno contatti col suolo.",
         down: "Posteriore più basso: più stabilità, meno resistenza.",
       },
+    },
+    note: {
+      fastTrack: "Circuito veloce: al massimo un clic di ala, per mantenere la velocità di punta.",
+      streetTrack: "Circuito cittadino: un clic in più di controllo di trazione in uscita dalle curve lente.",
+      bumpyTrack: "Circuito sconnesso: molle un clic più morbide per tenere il contatto con l'asfalto.",
+      hypercarCut: "Hypercar: Power cut limitato a un clic, le guide lo consigliano basso.",
+      regenMax: "Hypercar: rigenerazione al massimo, come consigliano le guide.",
     },
   },
   plates: {

@@ -12,6 +12,7 @@ import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/li
 import { usePageState } from "@/lib/usePageState";
 import { applyToWorkingVersion } from "@/lib/setupVersion";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
+import { ChassisMeasuresPanel } from "@/components/ChassisMeasuresPanel";
 import { formatTime } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
@@ -125,6 +126,14 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p className="text-xs text-muted-foreground">{t("setupAssistant.intro")}</p>
+      <ChassisMeasuresPanel
+        onUse={(m) => {
+          setSymptom(m.symptom);
+          setPhase(m.phase);
+          setRegime(m.regime);
+          setSeverity(m.severity);
+        }}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <Select
           value={symptom}

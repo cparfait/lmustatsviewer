@@ -64,6 +64,7 @@ import { FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { sharedKey } from "@/lib/setupSharing";
 import { LoadError } from "@/components/LoadError";
 import { logError } from "@/lib/log";
+import { useAnalysisReady } from "@/lib/ai/analysisTarget";
 
 /** Libellé traduit d'un type de setup (valeurs en base : Course / Qualif / Autres). */
 function typeLabel(type: string, t: (k: string) => string): string {
@@ -78,6 +79,8 @@ export function Setups() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const lmuPath = useAppStore((s) => s.lmuPath);
+  // Coach IA prêt (activé, fournisseur et modèle choisis) : « Nouveau setup » propose de le faire préparer par le coach.
+  const coachReady = useAnalysisReady();
 
   const [groups, setGroups] = useState<SetupGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,6 +338,8 @@ export function Setups() {
         <NewSetupDialog
           lmuPath={lmuPath}
           groups={groups}
+          initialCar={view === "car" ? activeCar : null}
+          onCoach={coachReady ? (ask) => navigate("/coach", { state: { coachSetup: ask } }) : undefined}
           onClose={() => setShowNewDialog(false)}
           onCreated={(entry) => {
             setShowNewDialog(false);

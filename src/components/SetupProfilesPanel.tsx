@@ -15,7 +15,7 @@ import { paramLabel } from "@/lib/setupParams";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { unknownLevers } from "@/lib/setupAssistant";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
-import { PROFILES, planProfile, profileForStyle, profilePatches, type SetupProfile } from "@/lib/setupProfiles";
+import { PROFILES, planProfile, profileForStyle, profilePatches, whyDir, type SetupProfile } from "@/lib/setupProfiles";
 import { baseName, createSetupVersion, freeName } from "@/lib/setupVersion";
 import { readDriverStyle } from "@/lib/driverStyle";
 import { cn } from "@/lib/utils";
@@ -50,7 +50,7 @@ export function SetupProfilesPanel({ entry, svm, notes }: { entry: SetupEntry; s
     };
   }, [svm, entry.car, entry.circuit]);
 
-  const plan = useMemo(() => planProfile(svm, profile, wet, bounds, table), [svm, profile, wet, bounds, table]);
+  const plan = useMemo(() => planProfile(svm, profile, wet, bounds, table, { circuit: entry.circuit }), [svm, profile, wet, bounds, table, entry.circuit]);
   const effective = plan.filter((c) => c.applied !== 0);
   const unknown = useMemo(() => unknownLevers(svm, table), [svm, table]);
   const name = freeName(
@@ -70,7 +70,7 @@ export function SetupProfilesPanel({ entry, svm, notes }: { entry: SetupEntry; s
         notes,
         lines: effective.map(
           (c) =>
-            `· ${t(`setupAssistant.lever.${c.lever}`)} ${c.applied > 0 ? "+" : "−"}${Math.abs(c.applied)} : ${t(`lab.profiles.why.${c.lever}.${c.applied > 0 ? "up" : "down"}`)}`,
+            `· ${t(`setupAssistant.lever.${c.lever}`)} ${c.applied > 0 ? "+" : "−"}${Math.abs(c.applied)} : ${t(`lab.profiles.why.${c.lever}.${whyDir(c)}`)}`,
         ),
       });
       toastSuccess(t("setupAssistant.created", { name: copy.name }));
@@ -129,7 +129,8 @@ export function SetupProfilesPanel({ entry, svm, notes }: { entry: SetupEntry; s
                     {c.top != null ? ` / ${c.top}` : ""}
                     {c.inferred ? ` · ${t("lab.notch.inferred")}` : ""}
                   </div>
-                  <div className="text-xs">{t(`lab.profiles.why.${c.lever}.${c.wanted > 0 ? "up" : "down"}`)}</div>
+                  <div className="text-xs">{t(`lab.profiles.why.${c.lever}.${whyDir(c)}`)}</div>
+                  {c.note && <div className="text-xs text-primary">{t(`lab.profiles.note.${c.note}`)}</div>}
                 </div>
               </li>
             );

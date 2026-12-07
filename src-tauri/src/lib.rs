@@ -199,6 +199,7 @@ pub fn run() {
             commands::session_detail::get_chart_compare_sessions,
             // Garage — configurations de voiture (.svm)
             commands::setups::scan_setups,
+            commands::setups::list_track_folders,
             commands::setup_usage::get_session_setup_usage,
             commands::setup_usage::get_setup_session_usage,
             commands::setup_usage::set_loaded_setup_tracking,

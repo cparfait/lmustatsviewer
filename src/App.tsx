@@ -28,9 +28,12 @@ import { useStreamEvents } from "@/lib/raceEvents";
 import { BoxDebriefCard } from "@/components/BoxDebriefCard";
 import { useCoachVoice } from "@/lib/useCoachVoice";
 import { useCornerCoach } from "@/lib/useCornerCoach";
+import { useChassisMeasure } from "@/lib/chassis/useChassisMeasure";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart } from "@/lib/regie";
 import { useLocalVoiceOffer } from "@/lib/useLocalVoiceOffer";
+import { LocalVoiceOfferDialog } from "@/components/LocalVoiceOfferDialog";
+import { CostNoticeDialog } from "@/components/CostNoticeDialog";
 import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
@@ -129,6 +132,8 @@ export default function App() {
   useCoachVoice();
   // Coach par virage : conseils vocaux automatiques en roulage (fenêtre de délivrance).
   useCornerCoach();
+  // Mesures châssis de la séance (équilibre, TC/ABS, talonnage, essai de réglage).
+  useChassisMeasure();
   // Raccourci global Afficher/Masquer les overlays.
   useOverlayShortcut();
   // Partage communautaire (opt-in) : envoi des sessions + reprise après coupure.
@@ -189,6 +194,8 @@ export default function App() {
       {/* Ingénieur de course : annonces live actives sur toutes les pages. */}
       <RaceEngineerHost />
       <DialogHost />
+      <LocalVoiceOfferDialog />
+      <CostNoticeDialog />
       <BoxDebriefCard />
       {/* Animation de lancement (désactivable dans Configuration → Préférences). */}
       {!isLive && <LaunchIntro />}

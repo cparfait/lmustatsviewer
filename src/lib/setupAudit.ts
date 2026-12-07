@@ -53,6 +53,8 @@ const MOVES: [RegExp, string, string][] = [
   [/^BrakePressureSetting$/i, "less pressure", "more pressure"],
   [/^TractionControl(Map)?Setting$/i, "less TC", "more TC"],
   [/^TCPowerCutMapSetting$/i, "less cut", "more cut"],
+  // Slip Angle : index plus haut = plus de glisse tolérée avant intervention (guides LMU).
+  [/^TCSlipAngleMapSetting$/i, "TC acts earlier", "TC allows more slip"],
   [/^Diff(erential)?PreloadSetting$/i, "less preload", "more preload"],
   [/^Diff(erential)?(Power|Coast)Setting$/i, "less locking", "more locking"],
   [/Spring(Rate)?Setting$/i, "softer", "stiffer"],
@@ -67,7 +69,7 @@ const MOVES: [RegExp, string, string][] = [
 ];
 
 /** Numéro de carte sans sens connu : l'IA ne doit pas deviner. */
-const OPAQUE = /^(TCSlipAngleMapSetting|AntilockBrakeSystemMapSetting|EngineMixtureSetting|EngineBrakingMapSetting|RegenerationMapSetting|ElectricMotorMapSetting)$/i;
+const OPAQUE = /^(AntilockBrakeSystemMapSetting|EngineMixtureSetting|EngineBrakingMapSetting|RegenerationMapSetting|ElectricMotorMapSetting)$/i;
 /** Valeur affichée numérique (« 136 kPa », « -1.5 deg », « 86 Nm ») : +1 la fait monter d'un pas. */
 const NUMERIC = /^-?\d+(?:[.,]\d+)?\s*[a-z%°]*$/i;
 

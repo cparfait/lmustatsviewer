@@ -154,7 +154,7 @@ export const RULES: Rule[] = [
   // Électronique
   { id: "tc", theme: "electronics", section: ANY, key: /^TractionControl(Map)?Setting$/, measure: "index", axes: { traction: 1, uExit: 0.3, response: -0.2 } },
   { id: "tcCut", theme: "electronics", section: ANY, key: /^TCPowerCutMapSetting$/, measure: "index", axes: { traction: 0.5 } },
-  { id: "tcSlip", theme: "electronics", section: ANY, key: /^TCSlipAngleMapSetting$/, measure: "index", axes: {} },
+  { id: "tcSlip", theme: "electronics", section: ANY, key: /^TCSlipAngleMapSetting$/, measure: "index", axes: { traction: -0.5 } },
   { id: "aidSwitch", theme: "electronics", section: ANY, key: /^(TC|ABS)Setting$/, measure: "number", axes: {} },
   { id: "abs", theme: "electronics", section: ANY, key: /^AntilockBrakeSystemMapSetting$/, measure: "index", axes: {} },
   // Moteur et hybride

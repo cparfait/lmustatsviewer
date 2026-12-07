@@ -1,6 +1,13 @@
 {
   "_comment": "Source unique pour les circuits LMU. Pour ajouter un circuit : ajouter le nom dans 'circuits' (nom exact LMU), un mot-clé dans 'flags' (→ code pays ISO pour le drapeau), et optionnellement un alias dans 'aliases'.",
 
+  "_folders": "Dossiers de circuits du jeu (UserData/player/Settings/<dossier>), là où les setups sont écrits. Le jeu crée le dossier au premier passage sur le circuit : cette liste complète celle du disque pour un pilote qui n'y a pas encore roulé. Relevé du 2026-12-07 (dossiers contenant la sauvegarde auto du jeu).",
+  "folders": [
+    "Bahrain", "Circuit De Barcelona", "Circuit Of The Americas", "Daytonarc", "Fuji", "Imola", "Interlagos",
+    "Lagunaseca", "Lemans", "Longbeach", "Monza", "Paulricard", "Portimao", "Qatar", "Road Atlanta", "Sebring",
+    "Silverstone", "Silverstone_International", "Silverstone_National", "Silverstonewec", "Spa"
+  ],
+
   "circuits": [
     "Longbeach",
     "Road Atlanta",
@@ -43,6 +50,7 @@
     "road atlanta":    "us",
     "atlanta":         "us",
     "long beach":      "us",
+    "longbeach":       "us",
     "americas":        "us",
     "cota":            "us",
     "watkins":         "us",

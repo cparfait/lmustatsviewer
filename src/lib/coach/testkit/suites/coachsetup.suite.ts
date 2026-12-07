@@ -106,7 +106,7 @@ function plan(): void {
       { name: "GENERAL", params: [p("Notes", '""')] },
       { name: "REARWING", params: [p("RWSetting", "5", "5.0 deg")] },
       { name: "SUSPENSION", params: [p("RearAntiSwaySetting", "1", "P2"), p("FrontAntiSwaySetting", "3", "P4")] },
-      { name: "CONTROLS", params: [p("TractionControlMapSetting", "8", "8"), p("RearBrakeSetting", "0", "56:44")] },
+      { name: "CONTROLS", params: [p("TractionControlMapSetting", "8", "8"), p("TCPowerCutMapSetting", "7", "7"), p("TCSlipAngleMapSetting", "6", "Linked"), p("RearBrakeSetting", "0", "56:44")] },
     ],
   };
   const base = { kind: "captured" as const, name: "GT3_M4_Balanced_Spa", circuit: "Spa" };
@@ -121,6 +121,8 @@ function plan(): void {
   eq(by("tc")?.applied, 1, "TC 8 sur 0..9 : +1 au lieu de +3");
   eq(by("rearArb")?.applied, -1, "barre AR à 1 : un seul cran vers 0");
   eq(by("rearBrake")?.applied, 0, "répartition déjà à 0 : rien");
+  ok((by("tcCut")?.applied ?? 0) > 0, "TC Power cut monté avec le TC");
+  ok(!by("tcSlip"), "TC Slip Angle « Linked » : pas touché");
   const patches = draftPatches(pl);
   const rw = patches.find((s) => s.name === "REARWING")?.params[0];
   eq(rw, { key: "RWSetting", value: "6", comment: null }, "valeur écrite = index borné, texte du jeu retiré");

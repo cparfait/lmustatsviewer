@@ -10,12 +10,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { Loader2, Play } from "lucide-react";
 import { isTauri } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
+import { useTourStore } from "@/stores/tour";
 import { toast, toastError } from "@/stores/dialogs";
 import { cn } from "@/lib/utils";
 
 export function PlayLmuButton() {
   const { t } = useTranslation();
   const lmuPath = useAppStore((s) => s.lmuPath);
+  const showInTour = useTourStore((s) => s.headerTarget === "play");
+  const canLaunch = isTauri() && Boolean(lmuPath);
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -28,10 +31,10 @@ export function PlayLmuButton() {
     return () => clearInterval(id);
   }, []);
 
-  if (!isTauri() || !lmuPath) return null;
+  if (!canLaunch && !showInTour) return null;
 
   const launch = async () => {
-    if (running || busy) return;
+    if (!canLaunch || running || busy) return;
     setBusy(true);
     try {
       const how = await invoke<string>("launch_lmu", { lmuPath });
@@ -50,21 +53,21 @@ export function PlayLmuButton() {
     <button
       type="button"
       onClick={() => void launch()}
-      disabled={busy}
+      disabled={!canLaunch || running || busy}
       aria-label={label}
       title={label}
       data-tour="play"
       className={cn(
-        "mr-1 inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium leading-none transition-colors disabled:opacity-70",
+        "mr-1 inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-sm font-medium leading-none transition-colors",
         running
-          ? "cursor-default border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 contrast:border-selection-border contrast:bg-transparent contrast:text-accent-foreground contrast:hover:bg-selection",
+          ? "cursor-default border-emerald-800 bg-emerald-700 text-white dark:border-emerald-300 dark:bg-emerald-400 dark:text-emerald-950"
+          : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-70 contrast:border-selection-border contrast:bg-transparent contrast:text-accent-foreground contrast:hover:bg-selection",
       )}
     >
-      {busy ? (
+      {running ? (
+        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      ) : busy ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : running ? (
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
       ) : (
         <Play className="h-3 w-3 fill-current" />
       )}

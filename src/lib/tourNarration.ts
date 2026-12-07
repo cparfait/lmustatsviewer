@@ -1,11 +1,8 @@
 /**
  * Voix off de la visite guidée (`GuidedTour`).
  *
- * Point d'entrée unique de la narration : la visite n'appelle que `narrate` et
- * `stopNarration`. Voix : celle du paquet de voix préparée (Cartesia) quand il est
- * installé et contient le texte de l'étape (`packOnly`, généré par
- * `scripts/voice-pack`), sinon la voix locale de l'ingénieur (Piper, ou la voix
- * système). Jamais le réseau.
+ * La visite utilise les pistes Cartesia embarquées avec les réglages audio de
+ * l'ingénieur. Le paquet installé puis la synthèse locale assurent le repli.
  *
  * Préférence « voix de la visite » : confort propre au poste, gardée dans le
  * `localStorage` (lecture/écriture protégées : stockage indisponible → voix active).
@@ -32,10 +29,19 @@ export function setTourVoiceEnabled(on: boolean): void {
   if (!on) stopNarration();
 }
 
-/** Lit le texte d'une étape ; coupe la phrase précédente s'il y en a une. */
-export function narrate(text: string, lang: string): void {
+/** Graphies réservées à la narration française. */
+export function tourPronunciation(text: string, lang: string): string {
+  if (lang.slice(0, 2).toLowerCase() !== "fr") return text;
+  return text
+    .replace(/\b(setup)s\b/gi, "$1")
+    .replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlé")
+    .replace(/\b(?:Le Mans Ultimate|Leuman ultimète)\b/gi, "Leu ment ultimète");
+}
+
+/** Lit l'étape sur la sortie radio et coupe la phrase précédente. */
+export function narrate(text: string, lang: string, recordedAudio?: AudioBuffer): void {
   if (!text) return;
-  announce(text, lang, undefined, { packOnly: true });
+  announce(tourPronunciation(text, lang), lang, undefined, { packOnly: true, recordedAudio });
 }
 
 /** Coupe la narration en cours (fermeture de la visite, voix coupée). */

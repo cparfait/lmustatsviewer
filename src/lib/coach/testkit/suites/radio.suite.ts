@@ -38,7 +38,6 @@ import {
   wheelTemplates,
   estimateCostUsd,
   fixedPhrases,
-  isFixedPhrase,
 } from "@/lib/cloudVoicePrep";
 import {
   assembleSegments,
@@ -337,6 +336,10 @@ function proximitySuite() {
   ok(!isInsult("réputation des pneus", "fr"), "FR : « pute » seulement en mot entier");
   ok(!isInsult("con gasolina", "es") && !isInsult("con la benzina", "it"), "ES/IT : « con » = avec");
   ok(isInsult("Scheiße", "de") && isInsult("vaffanculo", "it") && isInsult("mierda", "es"), "DE/IT/ES");
+  ok(["PD !", "pé dé", "tarlouze", "trou du cul"].every((word) => isInsult(word, "fr")), "FR : formes courtes et expressions");
+  ok(!isInsult("fichier PDF", "fr") && !isInsult("pdv", "fr"), "FR : pd reste un mot entier");
+  ok(isInsult("dickhead", "en") && isInsult("maricón", "es") && isInsult("Schwuchtel", "de") && isInsult("testa di cazzo", "it"), "EN/ES/DE/IT : nouvelles entrées");
+  eq(withoutInsults("Trou du cul, combien d’essence ?", "fr"), "combien d essence", "expression retirée avant la question");
   ok(!route("ta mère", "fr").intent, "« ta mère » : aucune intention, l'easter egg répond");
   ok(!!route("putain combien d'essence", "fr").intent, "juron + vraie question : la question gagne");
   eq(withoutInsults("Putain mais donne-moi les pneus", "fr"), "mais donne moi les pneus", "jurons retirés");
@@ -612,11 +615,11 @@ function cloudPrepSuite() {
   }
   eq(cloudModeFor("spotter", true, false), "cached", "le spotter n'attend jamais le réseau");
 
-  // Toutes les variantes, sans doublon ; jamais un gabarit à variable ni un chiffre.
+  // Toutes les variantes sans variable, y compris les chiffres fixes.
   eq(
     fixedPhrases(["Box | Box | Rentre au stand", "Écart {{d}}", "Tour 3 | Dernier tour"], (s) => s),
-    ["Box", "Rentre au stand", "Dernier tour"],
-    "variantes découpées, doublons, variables et chiffres écartés",
+    ["Box", "Rentre au stand", "Tour 3", "Dernier tour"],
+    "variantes découpées, doublons et gabarit à variable écartés, chiffre fixe conservé",
   );
   eq(fixedPhrases(["a | b"], (s) => s.toUpperCase()), ["A", "B"], "normalisation appliquée à chaque variante");
   const bundles = { fr, en, es, de, it } as unknown as Record<string, { live: Record<string, string> }>;
@@ -626,7 +629,7 @@ function cloudPrepSuite() {
     ok(tpls.every((x) => typeof x === "string" && x.length > 0), `${lang} : chaque gabarit existe`);
     const phrases = fixedPhrases(tpls, (s) => s);
     ok(phrases.length >= CLOUD_PREP_KEYS.length, `${lang} : au moins une phrase par gabarit (${phrases.length})`);
-    ok(phrases.every((p) => isFixedPhrase(p) && !p.includes("|")), `${lang} : phrases fixes, une variante chacune`);
+    ok(phrases.every((p) => !p.includes("{{") && !p.includes("|")), `${lang} : phrases fixes, une variante chacune`);
     const alerts = CLOUD_PREP_ALERT_KEYS.map((k) => b.live[k]);
     ok(alerts.every((x) => typeof x === "string" && x.length > 0 && !x.includes("{{")), `${lang} : chaque gabarit urgent existe, sans variable`);
     const alertPhrases = fixedPhrases(alerts, (s) => s);

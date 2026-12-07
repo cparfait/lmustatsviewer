@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import type { MainMenuKey } from "@/lib/mainMenu";
+
+type HeaderTarget = MainMenuKey | "play";
 
 /**
  * Visite guidée (GuidedTour) — état d'ouverture global.
@@ -8,10 +11,15 @@ import { create } from "zustand";
  */
 interface TourState {
   open: boolean;
+  /** Cible de la barre du haut quand la visite conserve la page précédente. */
+  headerTarget: HeaderTarget | null;
   setOpen: (v: boolean) => void;
+  setHeaderTarget: (target: HeaderTarget | null) => void;
 }
 
 export const useTourStore = create<TourState>((set) => ({
   open: false,
-  setOpen: (v) => set({ open: v }),
+  headerTarget: null,
+  setOpen: (v) => set({ open: v, headerTarget: null }),
+  setHeaderTarget: (target) => set({ headerTarget: target }),
 }));

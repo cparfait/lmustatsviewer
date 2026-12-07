@@ -16,7 +16,7 @@ const packSubscribe = (f: () => void) =>
   });
 
 /** Voix choisie (d'après les réglages enregistrés) et disponibilité de la voix naturelle. */
-export function useVoiceChoice(): { choice: VoiceChoice; naturalAvailable: boolean } {
+export function useVoiceChoice(): { choice: VoiceChoice; naturalAvailable: boolean; naturalInstalled: boolean } {
   const { i18n } = useTranslation();
   const lang = (i18n.language || "fr").slice(0, 2).toLowerCase();
   useSyncExternalStore(packSubscribe, packSnapshot);
@@ -33,11 +33,12 @@ export function useVoiceChoice(): { choice: VoiceChoice; naturalAvailable: boole
       alive = false;
     };
   }, [lang]);
-  const naturalAvailable = published || voicePackInfo(lang) != null;
+  const naturalInstalled = voicePackInfo(lang) != null;
+  const naturalAvailable = published || naturalInstalled;
   const choice: VoiceChoice = cloud.settings.enabled
     ? "online"
     : naturalAvailable && voicePackEnabled()
       ? "natural"
       : "pc";
-  return { choice, naturalAvailable };
+  return { choice, naturalAvailable, naturalInstalled };
 }

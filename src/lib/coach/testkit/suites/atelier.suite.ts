@@ -20,7 +20,7 @@ import { radioWindowOpen, splitRadio } from "@/lib/engineer/radioSplit";
 import { RaceEventTracker } from "@/lib/raceEvents";
 import { platformWatch } from "@/lib/platformWatch";
 import { evaluateAchievements, longestWeekStreak } from "@/lib/achievements";
-import { buildCompareMessages, diffLines, MAX_DIFF_LINES, shownValue } from "@/lib/setupCompareAi";
+import { buildCompareMessages, diffLines, diffThemes, lexiconText, MAX_DIFF_LINES, scopeText, shownValue } from "@/lib/setupCompareAi";
 import { kiloProvider } from "@/lib/ai/providers/free";
 import { diffIds, mixPatches, pickId } from "@/lib/setupMix";
 import { RULES, compareByRules, isNeutralRule, isSetting, measure, ruleFor } from "@/lib/setupCompareRules";
@@ -183,7 +183,7 @@ function profiles(): void {
   const wet = planProfile(svm, "stable", true, bounds);
   eq(wet.find((c) => c.lever === "rearWing")?.wanted, 4, "pluie cumulée au profil (1 + 3)");
   eq(wet.find((c) => c.lever === "rearWing")?.applied, 1, "bornée à l'index 11");
-  eq(profileForStyle("aggressive"), "qualif", "style agressif → Qualif");
+  eq(profileForStyle("aggressive"), "aggressive", "style agressif → Agressif");
 }
 
 function view(): void {
@@ -340,15 +340,17 @@ function i18nKeys(): void {
 
 function compareAi(): void {
   section("atelier — analyse IA d'une comparaison");
-  eq(shownValue("12", "7.0 deg"), "7.0 deg (index 12)", "texte du garage + index");
+  eq(shownValue("12", "7.0 deg"), "7.0 deg", "valeur affichée par le jeu seule, sans index");
+  eq(shownValue("2", "P3"), "P3", "« P3 » cité tel quel, jamais l'index 2");
   eq(shownValue("", "7.0 deg"), "7.0 deg (default notch)", "réglage resté par défaut");
-  eq(shownValue("4", null), "4", "sans texte : valeur brute");
+  eq(shownValue("4", null), "notch 4", "sans valeur affichée : le cran, nommé comme tel");
+  eq(shownValue("1", "Soft"), "Soft (notch 1)", "texte sans chiffre : cran gardé pour le sens");
   const diffs = [
     { name: "REARWING", params: [{ key: "RWSetting", value_a: "10", value_b: "12", comment_a: "6.0 deg", comment_b: "7.0 deg", is_diff: true }] },
     { name: "CONTROLS", params: [{ key: "TractionControlMapSetting", value_a: "5", value_b: "5", comment_a: "5", comment_b: "5", is_diff: false }] },
   ];
   const d = diffLines(diffs);
-  eq([d.total, d.lines], [1, ["[REARWING] RWSetting: A = 6.0 deg (index 10) → B = 7.0 deg (index 12)"]], "seuls les réglages différents");
+  eq([d.total, d.lines], [1, ["aero | [REARWING] RWSetting: A = 6.0 deg → B = 7.0 deg"]], "seuls les réglages différents, avec leur thème");
   const many = [{ name: "X", params: Array.from({ length: 250 }, (_, i) => ({ key: `K${i}`, value_a: "1", value_b: "2", comment_a: null, comment_b: null, is_diff: true })) }];
   eq([diffLines(many).total, diffLines(many).lines.length], [250, MAX_DIFF_LINES], "liste tronquée, total gardé");
   ok(diffLines(many.map((x) => ({ ...x, params: x.params.slice(0, 165) }))).lines.length === 165, "un vrai .svm (165 réglages) passe en entier");
@@ -363,6 +365,27 @@ function compareAi(): void {
   const facts = buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: bb, lang: "fr" })[1].content;
   ok(facts.includes("AUTHORITATIVE") && /Brake balance: 52\.5:47\.5 → 52\.0:48\.0\. Brake balance further back/.test(facts), "l'IA reçoit le sens de la répartition (vers l'arrière) calculé par les règles");
   ok(buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: [], lang: "en" })[1].content.includes("identical"), "setups identiques : dit tel quel");
+  // Périmètre : « comparaison limitée » seulement si voiture ou circuit diffèrent, avec les noms.
+  const same = buildCompareMessages({ a: side("A", "Spa"), b: side("B", "spa "), diffs, lang: "fr" })[0].content;
+  ok(!same.includes("NOT for the same") && !same.includes("therefore limited") && same.includes("same car (BMW M4) on the same track (Spa)"), "même voiture, même circuit : jamais « comparaison limitée »");
+  ok(m[0].content.includes("A is for Monza, B is for Spa") && m[0].content.includes("comparison is therefore limited"), "circuits différents : dit précisément");
+  eq(scopeText({ ...side("A", "Spa"), car: "Ferrari 499P" }, side("B", "Monza")), "The two setups are NOT for the same car and track: A is for Ferrari 499P on Spa, B is for BMW M4 on Monza. Say this first, in one sentence, and that the comparison is therefore limited.", "voiture et circuit différents");
+  // Rubriques : seulement les thèmes qui ont un écart.
+  const arbTc = [
+    { name: "SUSPENSION", params: [{ key: "FrontAntiSwaySetting", value_a: "2", value_b: "4", comment_a: "P3", comment_b: "P5", is_diff: true }] },
+    { name: "CONTROLS", params: [{ key: "TractionControlMapSetting", value_a: "5", value_b: "6", comment_a: "5", comment_b: "6", is_diff: true }] },
+    { name: "REARWING", params: [{ key: "RWSetting", value_a: "10", value_b: "10", comment_a: "6.0 deg", comment_b: "6.0 deg", is_diff: false }] },
+  ];
+  eq(diffThemes(arbTc), ["anti-roll bars (mechanical balance)", "electronics (TC, ABS)"], "thèmes avec écart, ordre fixe");
+  const sys = buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: arbTc, lang: "fr" })[0].content;
+  ok(sys.includes("ONLY for these themes, which each have at least one change: anti-roll bars (mechanical balance), electronics (TC, ABS).") && !/aero/.test(sys), "pas de rubrique Aero sans écart aéro");
+  ok(sys.includes("never write that something does not change"), "jamais de rubrique « rien ne change »");
+  ok(buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: arbTc, lang: "fr" })[1].content.includes("A = P3 → B = P5"), "valeurs affichées (P3 → P5), pas les index");
+  ok(sys.includes("never write an index or notch number"), "consigne : citer la valeur affichée");
+  // Lexique de dynamique dans la langue cible.
+  ok(sys.includes("understeer = sous-virage") && sys.includes("anti-roll bar = barre antiroulis") && sys.includes("downforce = appui"), "lexique FR (sous-virage, pas « sous-dérivation »)");
+  ok(lexiconText("es").includes("subviraje") && lexiconText("de-DE").includes("Untersteuern") && lexiconText("it").includes("sottosterzo"), "lexique ES/DE/IT");
+  eq(lexiconText("en"), "", "anglais : pas de lexique");
   // Kilo : raisonnement coupé sur les appels courts, repli « low » puis sans option.
   const kb = kiloProvider.buildBody([{ role: "user", content: "x" }], "minimax/minimax-m3.1-flash:free", 1200) as Record<string, unknown>;
   eq(JSON.stringify(kb.reasoning), '{"effort":"none"}', "Kilo : raisonnement coupé sur appel court");

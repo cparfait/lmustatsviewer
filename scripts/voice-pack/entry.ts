@@ -27,11 +27,12 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import i18n, { i18nReady } from "@/i18n";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
-import { cloudPhraseKey, sha256Hex } from "@/lib/cloudVoice";
+import { cloudPhraseKey } from "@/lib/cloudVoice";
 import { getCloudVoiceProvider, providerDefaultVoice } from "@/lib/cloudVoiceProviders";
 import { arrivalTrackNames } from "@/lib/engineer/trackRecall";
 import { normalizeForTts, setCloudSegmentSource } from "@/lib/voice";
 import { segmentTemplates } from "@/lib/voiceMessages";
+import { onboardingClipFingerprint, TOUR_BUNDLED_CLIPS } from "@/lib/onboardingNarration";
 
 /** Version du format du paquet (manifeste) ; l'app refuse un format inconnu. */
 const PACK_FORMAT = 1;
@@ -105,6 +106,7 @@ async function synth(
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   await i18nReady;
+  await i18n.loadLanguages(args.langs);
   // Gabarits des annonces chiffrées (comme `stores/app.ts`) : sans eux, aucun morceau
   // (nombres, unités, parties fixes) n'entre dans la liste et rien ne se recolle.
   setCloudSegmentSource(segmentTemplates);
@@ -113,7 +115,7 @@ async function main() {
   const model = provider.defaultModel;
   let failed = 0;
   if (args.onboarding) {
-    process.exitCode = (await onboardingVoices(args.langs, model, key)) ? 1 : 0;
+    process.exitCode = (await onboardingVoices(args.langs, args.out, model, key)) ? 1 : 0;
     return;
   }
 
@@ -243,45 +245,63 @@ async function main() {
 /**
  * Voix de l'assistant du premier lancement (`onboardingVoice.*`), livrée **avec l'app**
  * (`public/voice/onboarding/<langue>/<écran>.mp3`, lue par `onboardingNarration.ts`).
- * `manifest.json` = empreinte du texte affiché de chaque écran : seul un texte modifié
- * est régénéré, et l'app ne lit jamais un fichier périmé. Renvoie le nombre d'échecs.
+ * Le manifeste vérifie le texte affiché et celui envoyé à la synthèse. Une
+ * modification de prononciation seule suffit à régénérer la piste concernée.
  */
-async function onboardingVoices(langs: string[], model: string, key: string): Promise<number> {
+async function onboardingVoices(langs: string[], packDir: string, model: string, key: string): Promise<number> {
   const provider = getCloudVoiceProvider("cartesia");
   let failed = 0;
   for (const lang of langs) {
-    const texts = (i18n.getResourceBundle(lang, "translation")?.onboardingVoice ?? {}) as Record<string, string>;
+    const dict = i18n.getResourceBundle(lang, "translation");
+    const texts: Record<string, string> = { ...dict?.onboardingVoice };
+    for (const [slide, clip] of Object.entries(TOUR_BUNDLED_CLIPS)) {
+      const text = dict?.tour?.[`${slide}Voice`];
+      if (typeof text === "string") texts[clip] = text;
+    }
     const dir = join("public", "voice", "onboarding", lang);
     mkdirSync(dir, { recursive: true });
     const manifestPath = join(dir, "manifest.json");
     const manifest: Record<string, string> = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {};
-    const todo: [string, string, string][] = [];
-    for (const [step, text] of Object.entries(texts)) {
-      const hash = await sha256Hex(text);
-      const file = join(dir, `${step}.mp3`);
-      if (manifest[step] === hash && existsSync(file) && statSync(file).size > 0) continue;
-      todo.push([step, text, hash]);
-    }
-    const chars = todo.reduce((n, [, t]) => n + t.length, 0);
-    console.log(`[${lang}] voix de l'assistant : ${Object.keys(texts).length} écrans, ${todo.length} à générer (${chars} caractères, ≈ ${(chars * USD_PER_CHAR).toFixed(2)} $)`);
-    if (!todo.length) continue;
-    if (!key) {
-      console.log(`[${lang}] CARTESIA_API_KEY absente : rien n'est généré.`);
-      continue;
-    }
     const voice = providerDefaultVoice(provider, lang);
-    for (const [step, text, hash] of todo) {
-      try {
-        // Même prononciation que l'ingénieur (« LMU Stats Viewer », « Le Mans Ultimate »…).
-        writeFileSync(join(dir, `${step}.mp3`), await synth(normalizeForTts(text, lang), lang, model, voice, 1.05, key));
-        manifest[step] = hash;
-      } catch (err) {
-        failed++;
-        console.log(`[${lang}] échec « ${step} » : ${(err as Error).message}`);
+    const rate = 1.05;
+    let reused = 0;
+    const todo: { step: string; speech: string; fingerprint: string }[] = [];
+    for (const [step, text] of Object.entries(texts)) {
+      const { speech, fingerprint, legacyFingerprint } = await onboardingClipFingerprint(step, text, lang);
+      const file = join(dir, `${step}.mp3`);
+      const entry = manifest[step];
+      if (entry && (entry === fingerprint || entry === legacyFingerprint) && existsSync(file) && statSync(file).size > 0) continue;
+      // Le pack a déjà les narrations dont le texte envoyé à Cartesia est identique.
+      if (step.startsWith("tour") && speech === normalizeForTts(text, lang)) {
+        const packKey = await cloudPhraseKey("cartesia", model, voice, lang, rate, speech);
+        const recorded = join(packDir, lang, `${packKey}.audio`);
+        if (existsSync(recorded) && statSync(recorded).size > 0) {
+          copyFileSync(recorded, file);
+          manifest[step] = fingerprint;
+          reused++;
+          continue;
+        }
       }
+      todo.push({ step, speech, fingerprint });
     }
-    writeFileSync(manifestPath, JSON.stringify(manifest, null, 1));
-    console.log(`[${lang}] → ${dir}`);
+    const chars = todo.reduce((n, { speech }) => n + speech.length, 0);
+    console.log(`[${lang}] voix de l'assistant : ${Object.keys(texts).length} pistes, ${reused} reprises du pack, ${todo.length} à générer (${chars} caractères, ≈ ${(chars * USD_PER_CHAR).toFixed(2)} $)`);
+    let changed = reused > 0;
+    if (key) {
+      for (const { step, speech, fingerprint } of todo) {
+        try {
+          writeFileSync(join(dir, `${step}.mp3`), await synth(speech, lang, model, voice, rate, key));
+          manifest[step] = fingerprint;
+          changed = true;
+        } catch (err) {
+          failed++;
+          console.log(`[${lang}] échec « ${step} » : ${(err as Error).message}`);
+        }
+      }
+    } else if (todo.length) {
+      console.log(`[${lang}] CARTESIA_API_KEY absente : les pistes manquantes ne sont pas générées.`);
+    }
+    if (changed) writeFileSync(manifestPath, JSON.stringify(manifest, null, 1));
   }
   return failed;
 }

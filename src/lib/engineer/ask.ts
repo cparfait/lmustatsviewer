@@ -14,7 +14,7 @@
  * La reconnaissance « stricte seule » reproduit l'ancienne touche du spotter.
  */
 
-import { spokenDriverName } from "@/lib/driverName";
+import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { emit } from "@tauri-apps/api/event";
 import type { TFunction } from "i18next";
 import { useAppStore } from "@/stores/app";
@@ -66,6 +66,9 @@ import { lastTrackHistory, trackHistoryBlock } from "@/lib/engineer/trackRecall"
 import { CLARIFY_MAX, THREAD_MS, clarifyStreak, isClarification, mayClarify, sttUnsure, type Exchange } from "@/lib/engineer/askRules";
 import { deliverRadio } from "@/lib/engineer/radioSplit";
 import { FLAG_RADIO_SPLIT, readConfigFlag } from "@/lib/configFlag";
+import { firstRunReply, type FirstRunReply } from "@/lib/engineer/firstRunReplies";
+import { playOnboardingClip, stopOnboardingNarration } from "@/lib/onboardingNarration";
+import { matchIntent } from "@/lib/spotterCommands";
 
 /** Horloge des ordres relus (s) : la même base que les questions de l'ingénieur. */
 const orderClockS = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
@@ -237,7 +240,8 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   const { lang, t } = o;
   const mode = o.mode ?? "auto";
   const st0 = useAppStore.getState();
-  const strictOnly = st0.pttRecognition === "strict" && mode === "auto" && o.strict !== undefined;
+  const firstRunTest = o.dryRun && st0.onboardingActive;
+  const strictOnly = !firstRunTest && st0.pttRecognition === "strict" && mode === "auto" && o.strict !== undefined;
   const free = strictOnly ? "" : question.trim();
   const strict = (o.strict ?? "").trim();
   const heard = free || strict;
@@ -251,12 +255,18 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   let insultPrefix = "";
   /** Juron + demande : nom du pilote, pour que l'IA fasse elle-même la remarque. */
   let insultName = "";
-  const say = (answer: string, via: AskResult["via"]): AskResult => {
+  let spokenReply = (text: string) => text;
+  const say = (answer: string, via: AskResult["via"], clip?: FirstRunReply): AskResult => {
     // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`).
     const text = answer && insultPrefix && via !== "ai" ? `${insultPrefix} ${answer}` : answer;
     if (!gone() && text) {
-      if (split && via === "ai") deliverRadio(text, lang, gone);
-      else announceAnswer(text, lang);
+      if (clip) {
+        cancelSpeech();
+        void playOnboardingClip(clip, lang, text).then((played) => {
+          if (!played && !gone()) announceLocal(text, lang);
+        });
+      } else if (split && via === "ai") deliverRadio(spokenReply(text), lang, gone);
+      else announceAnswer(spokenReply(text), lang);
       toastSuccess(text);
       void emit("coach-voice", { question: heard, answer: text });
     }
@@ -271,6 +281,14 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   // La question reconnue s'affiche (l'utilisateur voit si la dictée a mal compris).
   toast(`🎤 ${heard}`);
   void emit("coach-voice", { question: heard, answer: null });
+  if (firstRunTest) {
+    stopOnboardingNarration();
+    const reply = firstRunReply(heard, lang);
+    if (reply) {
+      resetInsults();
+      return say(t(`onboardingVoice.${reply}`), "local", reply);
+    }
+  }
   let r = route(free, lang);
   // Easter egg : un juron → réponse amusée avec le nom du pilote. Juron seul : coach IA
   // en mode « très drôle » s'il est branché, sinon phrase fixe en voix locale (Piper,
@@ -286,9 +304,14 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     }
     const request = !!r.intent || hasRequest(rest);
     const rank = countInsult();
-    // Prononciation, sinon prénom, sinon nom de joueur (`lib/driverName.ts`).
-    const name =
-      spokenDriverName(st0.radioDriverName, st0.radioDriverPhonetic, st0.playerName) || t("coach.insultNoName");
+    const pronunciation = spokenDriverName(st0.radioDriverName, st0.radioDriverPhonetic, st0.playerName);
+    const name = writtenDriverName(st0.radioDriverName, st0.playerName) || pronunciation || t("coach.insultNoName");
+    // La graphie reste dans le fil. Seule la synthèse reçoit la prononciation.
+    if (pronunciation && pronunciation !== name) {
+      const literal = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const namePattern = new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}])${literal}(?![\p{L}\p{M}\p{N}])`, "gu");
+      spokenReply = (text) => text.replace(namePattern, () => pronunciation);
+    }
     const fixed =
       rank === INSULT_WARN_AT ? t("coach.insultWarn", { name }) : radioPicker.pick("coach.insultReplies", t("coach.insultReplies", { name }));
     if (request) {
@@ -297,7 +320,7 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     } else {
       const target = resolveVoiceTarget(st0);
       const aiOk =
-        rank !== INSULT_WARN_AT && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
+        !firstRunTest && rank !== INSULT_WARN_AT && mode !== "local" && st0.aiCoachEnabled && !!target.provider && !!target.model &&
         (!target.provider.needsKey || !!target.apiKey);
       let text = fixed;
       let viaAi = false;
@@ -322,8 +345,8 @@ What the driver said: "${free}"`,
         }
       }
       if (!gone()) {
-        if (viaAi) announceAnswer(text, lang);
-        else announceLocal(text, lang);
+        if (viaAi) announceAnswer(spokenReply(text), lang);
+        else announceLocal(spokenReply(text), lang);
         toastSuccess(text);
         void emit("coach-voice", { question: heard, answer: text });
       }
@@ -426,7 +449,7 @@ What the driver said: "${free}"`,
 
   const { provider: p, model, apiKey } = resolveVoiceTarget(st0);
   const configured = !!p && !!model && (!p.needsKey || !!apiKey);
-  const aiReady = mode !== "local" && st0.aiCoachEnabled && configured;
+  const aiReady = !firstRunTest && mode !== "local" && st0.aiCoachEnabled && configured;
   const control = !!r.intent && isAction(r.intent);
 
   if (mode === "ai" && !aiReady) {
@@ -437,23 +460,26 @@ What the driver said: "${free}"`,
   }
   // ── 2. Liste des commandes (phrases de la Config), libre puis stricte ──────
   if (mode !== "ai" && !r.ambiguous) {
-    const cmd = commandFromPhrases(strictOnly ? "" : free, strict, lang, aiReady);
+    const cmd = firstRunTest
+      ? matchIntent(heard, lang, true) as AnswerIntent | null
+      : commandFromPhrases(strictOnly ? "" : free, strict, lang, aiReady);
     if (cmd) return runIntent(cmd, "phrases");
   }
   if (strictOnly) return say(buildStatus(data, t, st0.classPositions), "fallback");
 
   // ── 3. Sans IA : toujours une réponse locale ───────────────────────────────
   if (!aiReady || !p) {
-    toast(t(st0.aiCoachEnabled && !configured ? "coach.voiceNotConfigured" : "coach.voiceNoAi"));
+    if (!firstRunTest) toast(t(st0.aiCoachEnabled && !configured ? "coach.voiceNotConfigured" : "coach.voiceNoAi"));
     // Question de pilotage ouverte : une fiche de savoir sûre (sous-virage, pluie,
     // pneus froids…) ; les fiches incertaines ne sont jamais dites.
     const card = r.intent ? null : radioCard(norm, lang);
     if (card) return say(card, "local");
     const guess = r.ambiguous && r.candidates.length ? r.candidates[0] : r.guess;
-    if (guess && !isAction(guess)) return runIntent(guess, "local");
+    if (!firstRunTest && guess && !isAction(guess)) return runIntent(guess, "local");
     // Rien de local : l'ingénieur dit qu'il ne comprend pas (ou que le coach IA
     // n'est pas branché) ; l'explication reste dans le toast ci-dessus. Le point de
     // course reste à la demande (« le point », touche Statut).
+    if (firstRunTest) return say(t("onboardingVoice.testNeedsAi"), "fallback", "testNeedsAi");
     const text = radioLine(t, noAnswerKey(st0.aiCoachEnabled, mode, !!o.dryRun));
     if (!gone()) {
       announceAnswer(text, lang);

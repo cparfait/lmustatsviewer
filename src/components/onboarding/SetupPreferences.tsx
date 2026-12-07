@@ -10,9 +10,8 @@
  * pèsent pas sur le démarrage de l'app.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
 import {
   AudioLines,
   CheckCircle,
@@ -37,7 +36,9 @@ import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
 import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { CloudVoiceGuide } from "@/components/CloudVoiceGuide";
-import { VoicePackRow } from "@/components/VoicePackRow";
+import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
+import { VoiceChooser } from "@/components/VoiceChooser";
+import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { RadioSoundRows } from "@/components/config/RadioExtrasSettings";
@@ -50,6 +51,7 @@ import {
   WheelButtonRow,
 } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
+import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
 
 export type Page = "app" | "voice" | "sound" | "mic" | "test";
 
@@ -84,15 +86,19 @@ export default function SetupPreferences({
 }) {
   const { t } = useTranslation();
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
+  const { settings: cloudVoice, hasKey } = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   const pages = prefsPages(voiceOn);
   const [idx, setIdx] = useState(0);
+  const [assetsVersion, setAssetsVersion] = useState(0);
   const page = pages[Math.min(idx, pages.length - 1)];
   const last = idx >= pages.length - 1;
+  const missingAllanKey = page === "voice" && voiceOn && cloudVoice.enabled && !hasKey;
   const Icon = PAGE_ICON[page];
   useEffect(() => onPage?.(page), [page, onPage]);
 
   return (
     <div className="space-y-3">
+      <VoiceDownloads kind="tts" variant="automatic" onInstalled={() => setAssetsVersion((version) => version + 1)} />
       {/* Où en est l'import (il continue pendant les réglages). */}
       <div
         className={cn(
@@ -139,19 +145,32 @@ export default function SetupPreferences({
 
         <div key={page} className="max-h-[55vh] space-y-2 overflow-y-auto px-5 py-4">
           {page === "app" && <AppPage />}
-          {page === "voice" && <VoicePage />}
+          {page === "voice" && <VoicePage assetsVersion={assetsVersion} />}
           {page === "sound" && <SoundPage />}
           {page === "mic" && <MicPage />}
           {page === "test" && <TestPage />}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-3">
-          <Button variant="outline" disabled={idx === 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
-            {t("onboarding.back")}
-          </Button>
-          <Button onClick={() => (last ? onDone() : setIdx((i) => i + 1))}>
-            {last ? t("onboarding.prefsFinish") : t("onboarding.prefsNext")}
-          </Button>
+        <div className="flex items-center gap-2 border-t border-border px-5 py-3">
+          {idx > 0 && (
+            <Button variant="outline" onClick={() => setIdx((i) => Math.max(0, i - 1))}>
+              {t("onboarding.back")}
+            </Button>
+          )}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {missingAllanKey && (
+              <p id="onboarding-allan-key" role="status" className="text-right text-xs text-muted-foreground">
+                {t("onboarding.prefsAllanKeyRequired")}
+              </p>
+            )}
+            <Button
+              disabled={missingAllanKey}
+              aria-describedby={missingAllanKey ? "onboarding-allan-key" : undefined}
+              onClick={() => (last ? onDone() : setIdx((i) => i + 1))}
+            >
+              {last ? t("onboarding.prefsFinish") : t("onboarding.prefsNext")}
+            </Button>
+          </div>
         </div>
       </div>
       <p className="text-center text-xs text-muted-foreground">{t("onboarding.prefsLater")}</p>
@@ -159,7 +178,7 @@ export default function SetupPreferences({
   );
 }
 
-/** Choix à deux ou trois boutons (thème, débit des annonces, mode du « Parler »). */
+/** Choix à deux ou trois boutons (débit des annonces, mode du « Parler »). */
 function Segmented<T extends string>({
   value,
   options,
@@ -223,66 +242,56 @@ function AppPage() {
   const launchIntro = useAppStore((s) => s.launchIntro);
   const [tourVoice, setTourVoice] = useState(tourVoiceEnabled);
   return (
-    <>
-      <Line icon={<Sun className="h-4 w-4" />} label={t("config.theme")}>
-        <ThemePicker />
-      </Line>
-      <ToggleRow
-        icon={<Settings2 className="h-4 w-4" />}
-        label={t("config.systemTray")}
-        desc={t("config.systemTrayDesc")}
-        checked={systemTray}
-        onChange={(v) => void useAppStore.getState().setSystemTray(v)}
-      />
-      <ToggleRow
-        icon={<RefreshCw className="h-4 w-4" />}
-        label={t("config.autoUpdate")}
-        desc={t("config.autoUpdateDesc")}
-        checked={autoUpdate}
-        onChange={(v) => void useAppStore.getState().setAutoUpdate(v)}
-      />
-      <ToggleRow
-        icon={<Film className="h-4 w-4" />}
-        label={t("config.launchIntro")}
-        desc={t("config.launchIntroDesc")}
-        checked={launchIntro}
-        onChange={(v) => void useAppStore.getState().setLaunchIntro(v)}
-      />
-      <ToggleRow
-        icon={<Sparkles className="h-4 w-4" />}
-        label={t("onboarding.prefsTourVoice")}
-        desc={t("onboarding.prefsTourVoiceDesc")}
-        checked={tourVoice}
-        onChange={(v) => {
-          setTourVoiceEnabled(v);
-          setTourVoice(v);
-        }}
-      />
-    </>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 p-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Sun className="size-4 text-primary" aria-hidden="true" />
+          {t("config.theme")}
+        </h3>
+        <ThemePicker className="h-9 w-48 max-w-full bg-background text-sm" />
+      </div>
+      <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border [&>div]:rounded-none [&>div]:border-0 [&>div]:bg-card">
+        <ToggleRow
+          icon={<Settings2 className="h-4 w-4" />}
+          label={t("config.systemTray")}
+          desc={t("config.systemTrayDesc")}
+          checked={systemTray}
+          onChange={(v) => void useAppStore.getState().setSystemTray(v)}
+        />
+        <ToggleRow
+          icon={<RefreshCw className="h-4 w-4" />}
+          label={t("config.autoUpdate")}
+          desc={t("config.autoUpdateDesc")}
+          checked={autoUpdate}
+          onChange={(v) => void useAppStore.getState().setAutoUpdate(v)}
+        />
+        <ToggleRow
+          icon={<Film className="h-4 w-4" />}
+          label={t("config.launchIntro")}
+          desc={t("config.launchIntroDesc")}
+          checked={launchIntro}
+          onChange={(v) => void useAppStore.getState().setLaunchIntro(v)}
+        />
+        <ToggleRow
+          icon={<Sparkles className="h-4 w-4" />}
+          label={t("onboarding.prefsTourVoice")}
+          desc={t("onboarding.prefsTourVoiceDesc")}
+          checked={tourVoice}
+          onChange={(v) => {
+            setTourVoiceEnabled(v);
+            setTourVoice(v);
+          }}
+        />
+      </div>
+    </div>
   );
 }
 
 // ── 2. Ingénieur vocal ─────────────────────────────────────────────────────
 
-function VoicePage() {
-  const { t, i18n } = useTranslation();
+function VoicePage({ assetsVersion }: { assetsVersion: number }) {
+  const { t } = useTranslation();
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
-  const voiceEngine = useAppStore((s) => s.voiceEngine);
-  const radioMode = useAppStore((s) => s.radioMode);
-  const voiceVolume = useAppStore((s) => s.voiceVolume);
-  const voiceRadio = useAppStore((s) => s.voiceRadio);
-  // Voix neuronale de la langue présente ? (sinon : voix système en attendant)
-  const [rev, setRev] = useState(0);
-  const [piperOk, setPiperOk] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!isTauri()) return setPiperOk(false);
-    invoke<boolean>("tts_available", { lang: i18n.language })
-      .then(setPiperOk)
-      .catch(() => setPiperOk(false));
-  }, [i18n.language, rev]);
-  // Une ligne par voix installée (Jessica, Pierre…) : écouter et choisir.
-  const [guideOpen, setGuideOpen] = useState(false);
-  const piperPick = usePiperPick(`${piperOk}|${rev}`);
 
   return (
     <>
@@ -293,73 +302,78 @@ function VoicePage() {
         checked={voiceOn}
         onChange={(v) => void useAppStore.getState().setVoiceAnnouncements(v)}
       />
-      {/* Voix préparée (Cartesia) d'abord ; Piper reste la voix de secours. */}
-      <VoicePackRow />
-      {voiceEngine === "piper" && (
-        <div className="space-y-1.5 rounded-md border border-border p-3">
-          <p className="text-xs text-muted-foreground">
-            {t(piperOk ? "onboarding.prefsVoiceChoose" : "onboarding.prefsVoiceDl")}
-          </p>
-          <VoiceDownloads kind="tts" onInstalled={() => setRev((r) => r + 1)} pick={piperPick} />
-        </div>
-      )}
-      {voiceOn && (
+      {voiceOn ? <VoiceOptions assetsVersion={assetsVersion} /> : <p className="px-1 text-xs text-muted-foreground">{t("onboarding.prefsVoiceOffHint")}</p>}
+    </>
+  );
+}
+
+function VoiceOptions({ assetsVersion }: { assetsVersion: number }) {
+  const { t } = useTranslation();
+  const { choice } = useVoiceChoice();
+  const radioMode = useAppStore((s) => s.radioMode);
+  const voiceVolume = useAppStore((s) => s.voiceVolume);
+  const voiceRadio = useAppStore((s) => s.voiceRadio);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const piperPick = usePiperPick(assetsVersion);
+
+  return (
+    <>
+    <div className="space-y-2 rounded-md border border-border p-3">
+        <VoiceChooser piperPick={piperPick} />
+      {choice === "online" && isTauri() && (
         <>
-          <Line
-            icon={<Radio className="h-4 w-4" />}
-            label={t("config.radioMode")}
-            desc={t(radioMode === "engineer" ? "config.radioModeEngineerDesc" : "config.radioModeFullDesc")}
-          >
-            <Segmented
-              value={radioMode}
-              onChange={(m) => void useAppStore.getState().setRadioMode(m)}
-              options={[
-                { value: "engineer", label: t("config.radioModeEngineer") },
-                { value: "full", label: t("config.radioModeFull") },
-              ]}
-            />
-          </Line>
-          <Line icon={<Volume2 className="h-4 w-4" />} label={t("config.voiceVolume")} desc={t("config.voiceVolumeDesc")}>
-            <div className="flex shrink-0 items-center gap-2">
-              <input
-                type="range"
-                min={0}
-                max={MAX_VOICE_VOLUME}
-                step={0.05}
-                value={voiceVolume}
-                onChange={(e) => void useAppStore.getState().setVoiceVolume(Number(e.target.value))}
-                className="w-28 cursor-pointer accent-primary"
-                aria-label={t("config.voiceVolume")}
-              />
-              <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
-                {Math.round(voiceVolume * 100)}%
-              </span>
-            </div>
-          </Line>
-          <ToggleRow
-            icon={<Radio className="h-4 w-4" />}
-            label={t("config.voiceRadio")}
-            desc={t("config.voiceRadioDesc")}
-            checked={voiceRadio}
-            onChange={(v) => void useAppStore.getState().setVoiceRadio(v)}
-          />
-          <div className="rounded-md border border-border p-3">
-            <FirstNameField prefill />
+          <div className="flex justify-end">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setGuideOpen(true)}>
+              <HelpCircle className="h-3.5 w-3.5" />
+              {t("cloudGuide.button")}
+            </Button>
           </div>
-          {/* Voix IA en ligne : facultative, réglée plus tard ; l'aide explique qui parle quand. */}
-          {isTauri() && (
-            <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border p-3">
-              <p className="text-xs text-muted-foreground">{t("onboarding.prefsCloudVoice")}</p>
-              <Button variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => setGuideOpen(true)}>
-                <HelpCircle className="h-3.5 w-3.5" />
-                {t("cloudGuide.button")}
-              </Button>
-            </div>
-          )}
-          {guideOpen && <CloudVoiceGuide onClose={() => setGuideOpen(false)} />}
+          <CloudVoiceSettings hideToggle />
         </>
       )}
-      {!voiceOn && <p className="px-1 text-xs text-muted-foreground">{t("onboarding.prefsVoiceOffHint")}</p>}
+    </div>
+    <Line
+      icon={<Radio className="h-4 w-4" />}
+      label={t("config.radioMode")}
+      desc={t(radioMode === "engineer" ? "config.radioModeEngineerDesc" : "config.radioModeFullDesc")}
+    >
+      <Segmented
+        value={radioMode}
+        onChange={(m) => void useAppStore.getState().setRadioMode(m)}
+        options={[
+          { value: "engineer", label: t("config.radioModeEngineer") },
+          { value: "full", label: t("config.radioModeFull") },
+        ]}
+      />
+    </Line>
+    <Line icon={<Volume2 className="h-4 w-4" />} label={t("config.voiceVolume")} desc={t("config.voiceVolumeDesc")}>
+      <div className="flex shrink-0 items-center gap-2">
+        <input
+          type="range"
+          min={0}
+          max={MAX_VOICE_VOLUME}
+          step={0.05}
+          value={voiceVolume}
+          onChange={(e) => void useAppStore.getState().setVoiceVolume(Number(e.target.value))}
+          className="w-28 cursor-pointer accent-primary"
+          aria-label={t("config.voiceVolume")}
+        />
+        <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
+          {Math.round(voiceVolume * 100)}%
+        </span>
+      </div>
+    </Line>
+    <ToggleRow
+      icon={<Radio className="h-4 w-4" />}
+      label={t("config.voiceRadio")}
+      desc={t("config.voiceRadioDesc")}
+      checked={voiceRadio}
+      onChange={(v) => void useAppStore.getState().setVoiceRadio(v)}
+    />
+    <div className="rounded-md border border-border p-3">
+      <FirstNameField prefill withPhonetic />
+    </div>
+    {guideOpen && <CloudVoiceGuide onClose={() => setGuideOpen(false)} />}
     </>
   );
 }

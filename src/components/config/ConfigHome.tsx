@@ -6,18 +6,34 @@
  */
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useTranslation } from "react-i18next";
-import { Brain, Check, Rocket, Sparkles, Tablet, Volume2 } from "lucide-react";
-import { useEffect, useState, type ComponentType } from "react";
+import { Brain, Check, Loader2, Rocket, Sparkles, Tablet, Volume2, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
+import { cloudVoiceSnapshot, refreshLocalServer, startLocalServer, stopLocalServer, subscribeCloudVoice } from "@/lib/cloudVoice";
+import { getCloudVoiceProvider } from "@/lib/cloudVoiceProviders";
 import { useAppStore } from "@/stores/app";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { voicePackActive } from "@/lib/voicePack";
-import { emitRegieStatus, regie, regiePort } from "@/lib/regie";
+import {
+  emitRegieStatus,
+  forgetRegieDevice,
+  mergeKnownRegieDevices,
+  regie,
+  regiePort,
+  REGIE_OFFLINE_S,
+  REGIE_SCREENS,
+  setRegieDevicePaused,
+  type RegieDevice,
+  type RegieScreen,
+} from "@/lib/regie";
 import { config, isTauri } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { EMPTY_LAUNCHER, loadLauncherConfig, saveLauncherConfig, tools, type KnownTool, type LauncherConfig } from "@/lib/toolLauncher";
 import { getProvider } from "@/lib/ai/providers";
 import type { CatId } from "@/lib/configNav";
 import { cn } from "@/lib/utils";
+import { toastError, toastSuccess } from "@/stores/dialogs";
 
 type Tone = "ok" | "todo" | "neutral";
 
@@ -38,6 +54,13 @@ interface HomeCard {
   on?: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean };
 }
 
+/** Interrupteurs de la vue d'ensemble (cartes et lignes) : vert allumé (comme partout), rouge coupé,
+ *  vert d'état allumé, rouge coupé, dans tous les thèmes. */
+const STATE_SWITCH = "data-[state=unchecked]:bg-destructive";
+/** Petit interrupteur d'une ligne (outil, tablette) : vert allumé, rouge coupé, dans tous les thèmes. */
+const ROW_SWITCH =
+  `h-4 w-7 shrink-0 ${STATE_SWITCH} [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-3`;
+
 export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) => void }) {
   const { t, i18n } = useTranslation();
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
@@ -55,21 +78,28 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
   // Régie « configurée » : une tablette s'est déjà connectée (retenu sur ce PC, la liste
   // des tablettes repart de zéro à chaque lancement).
   const [regieSeen, setRegieSeen] = useState(() => localStorage.getItem(REGIE_SEEN_KEY) === "1");
-  /** Noms des tablettes / mobiles vus depuis le lancement. */
-  const [regieDevices, setRegieDevices] = useState<string[]>([]);
+  /** Tablettes connues (connectées puis éteintes), avec l'écran qu'elles affichent. */
+  const [regieScreens, setRegieScreens] = useState<RegieDevice[]>(() => (isTauri() ? mergeKnownRegieDevices([]) : []));
+  const regieDevices = regieScreens.filter((d) => d.seen_s <= REGIE_OFFLINE_S).map((d) => d.name || d.ip);
+  // Relevé toutes les 5 s : une tablette qui se connecte ou change d'écran apparaît
+  // sans quitter la vue d'ensemble.
   useEffect(() => {
     if (!isTauri()) return;
-    void regie
-      .status()
-      .then((st) => {
-        setRegieOn(st.running);
-        setRegieDevices(st.devices.map((d) => d.name || d.ip));
-        if (st.devices.length > 0) {
-          setRegieSeen(true);
-          localStorage.setItem(REGIE_SEEN_KEY, "1");
-        }
-      })
-      .catch(() => {});
+    const read = () =>
+      void regie
+        .status()
+        .then((st) => {
+          setRegieOn(st.running);
+          setRegieScreens(mergeKnownRegieDevices(st.running ? st.devices : []));
+          if (st.devices.length > 0) {
+            setRegieSeen(true);
+            localStorage.setItem(REGIE_SEEN_KEY, "1");
+          }
+        })
+        .catch(() => {});
+    read();
+    const id = setInterval(read, 5000);
+    return () => clearInterval(id);
   }, []);
   // Même chemin que l'interrupteur de la page Régie tablette (`RegieSettings`).
   // L'interrupteur bascule tout de suite (le démarrage du serveur prend un moment) ;
@@ -90,20 +120,71 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
       setRegieBusy(false);
     }
   };
+  // Tablette par tablette : écran coupé / rallumé, écran affiché (appliqué au relevé suivant,
+  // affiché tout de suite ici).
+  const patchScreen = (id: string, patch: Partial<RegieDevice>) =>
+    setRegieScreens((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  const toggleScreen = (id: string, on: boolean) => {
+    patchScreen(id, { paused: !on });
+    void setRegieDevicePaused(id, !on).catch((e) => {
+      patchScreen(id, { paused: on });
+      toastError(String(e));
+    });
+  };
+  const changeScreen = (id: string, screen: RegieScreen) => {
+    patchScreen(id, { screen });
+    void regie.pushScreen(screen, id).catch((e) => toastError(String(e)));
+  };
+  const screenOptions = REGIE_SCREENS.map((k) => ({ value: k, label: t(`config.regieScreens.${k}`) }));
+  // Voix locale (Allan sur ce PC) : état du serveur et démarrage / arrêt depuis la carte.
+  const cloud = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
+  const showLocalVoice =
+    isTauri() &&
+    voiceOn &&
+    choice === "online" &&
+    !!getCloudVoiceProvider(cloud.settings.provider).local &&
+    (cloud.settings.localCommand.trim() !== "" || cloud.localInstall.installed);
+  const localState = cloud.localServer.state;
+  useEffect(() => {
+    if (!showLocalVoice) return;
+    void refreshLocalServer();
+    const id = setInterval(() => void refreshLocalServer(), 5000);
+    return () => clearInterval(id);
+  }, [showLocalVoice]);
   const spotterOn = useAppStore((s) => s.spotterEnabled);
   // Lanceur d'outils : même config que « Lancer mes outils avec LMU » (Le jeu et moi).
   const [launcher, setLauncher] = useState<LauncherConfig>(EMPTY_LAUNCHER);
   const [known, setKnown] = useState<KnownTool[]>([]);
+  const [launching, setLaunching] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!isTauri()) return;
     void loadLauncherConfig().then(setLauncher).catch(() => {});
     void tools.detectKnown().then(setKnown).catch(() => {});
   }, []);
   // Noms des outils : celui de l'outil connu (« Crew Chief »), sinon le nom du fichier sans « .exe ».
-  const toolNames = launcher.tools.map((x) => {
+  const configuredTools = launcher.tools.map((x) => {
     const k = known.find((n) => n.path.trim().toLowerCase() === x.path.trim().toLowerCase());
-    return k?.name ?? (x.path.split(/[\\/]/).pop() ?? x.path).replace(/\.exe$/i, "");
+    const name = k?.name ?? (x.path.split(/[\\/]/).pop() || x.path).replace(/\.exe$/i, "");
+    return { path: x.path, name, auto: x.auto_launch };
   });
+  const launchTool = async (path: string, name: string) => {
+    if (launching[path]) return;
+    setLaunching((state) => ({ ...state, [path]: true }));
+    try {
+      const started = await tools.launchNow(path);
+      toastSuccess(`${name} · ${t(started ? "tools.testLaunched" : "tools.testAlreadyRunning")}`);
+    } catch (error) {
+      toastError(`${t("tools.launchFailed", { name })} ${String(error)}`);
+    } finally {
+      setLaunching((state) => ({ ...state, [path]: false }));
+    }
+  };
+  // Outil ouvert ou non avec LMU ; coupé, il reste lançable à la main (▷).
+  const toggleTool = (path: string, on: boolean) => {
+    const next = { ...launcher, tools: launcher.tools.map((x) => (x.path === path ? { ...x, auto_launch: on } : x)) };
+    setLauncher(next);
+    void saveLauncherConfig(next).catch(() => {});
+  };
   const toggleLauncher = (on: boolean) => {
     const next = { ...launcher, enabled: on };
     setLauncher(next);
@@ -116,7 +197,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
   const aiReady = aiOn && aiProviders > 0;
 
   const st = useAppStore.getState;
-  const toolsSet = launcher.tools.length > 0;
+  const toolsSet = configuredTools.length > 0;
   const cards: HomeCard[] = [
     {
       icon: Volume2,
@@ -153,6 +234,23 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
       on: { checked: aiOn, onChange: (v) => void st().setAICoachEnabled(v) },
     },
     {
+      icon: Rocket,
+      title: t("config.homeTools"),
+      value: !launcher.enabled ? t("config.homeOff") : t("config.homeToolsCount", { count: configuredTools.length }),
+      tone: launcher.enabled && !toolsSet ? "todo" : "neutral",
+      action: launcher.enabled && !toolsSet ? t("config.homeSetup") : undefined,
+      cat: "me",
+      anchor: "cfg-launcher",
+      on: {
+        checked: launcher.enabled,
+        onChange: (v) => {
+          toggleLauncher(v);
+          if (v && !toolsSet) onOpen("me", "cfg-launcher");
+        },
+        disabled: !isTauri(),
+      },
+    },
+    {
       icon: Tablet,
       title: t("config.regieNav"),
       // Allumée : les appareils connectés, sinon « Activée ». Jamais encore de tablette :
@@ -170,26 +268,6 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
         disabled: regieBusy || !isTauri(),
       },
     },
-    {
-      icon: Rocket,
-      title: t("config.homeTools"),
-      // Allumé : la liste des outils (« Crew Chief, SimHub »), « 0 outil » sinon.
-      value: !launcher.enabled ? t("config.homeOff") : toolNames.length > 0 ? toolNames.join(", ") : t("config.homeToolsCount", { count: 0 }),
-      // Allumé sans outil : « Configurer », et l'activation ouvre la liste.
-      tone: launcher.enabled && !toolsSet ? "todo" : "neutral",
-      action: launcher.enabled && !toolsSet ? t("config.homeSetup") : undefined,
-      cat: "me",
-      anchor: "cfg-launcher",
-      accent: launcher.enabled && toolNames.length > 0 ? "primary" : undefined,
-      on: {
-        checked: launcher.enabled,
-        onChange: (v) => {
-          toggleLauncher(v);
-          if (v && !toolsSet) onOpen("me", "cfg-launcher");
-        },
-        disabled: !isTauri(),
-      },
-    },
   ];
 
   return (
@@ -197,25 +275,26 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
       {cards.map((c) => {
         const checked = c.on?.checked ?? false;
         const valueIsState = !checked || (c.cat === "regie" && regieDevices.length === 0);
+        const showToolButtons = c.cat === "me" && toolsSet;
+        // Tablettes listées même éteintes ou régie arrêtée : la liste ne saute pas.
+        const showScreens = c.cat === "regie" && regieScreens.length > 0;
 
         return (
           <div
             key={c.title}
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(c.cat, c.anchor)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-              e.preventDefault();
-              onOpen(c.cat, c.anchor);
-            }}
-            className="flex cursor-pointer flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:justify-center contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="relative flex min-w-0 flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:justify-center contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border"
           >
             <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground contrast:text-sm contrast:font-semibold contrast:text-foreground">
-              <c.icon className="h-3.5 w-3.5 shrink-0 contrast:h-4 contrast:w-4 contrast:text-muted-foreground" />
-              {c.title}
+              <button
+                type="button"
+                onClick={() => onOpen(c.cat, c.anchor)}
+                className="flex cursor-pointer items-center gap-1.5 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+              >
+                <c.icon className="h-3.5 w-3.5 shrink-0 contrast:h-4 contrast:w-4 contrast:text-muted-foreground" />
+                {c.title}
+              </button>
               {c.on && (
-                <span className="ml-auto inline-flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <span className="relative z-10 ml-auto inline-flex shrink-0 items-center gap-2">
                   <span aria-hidden="true" className={cn("hidden text-xs contrast:inline", checked ? "text-on-state" : "text-muted-foreground")}>
                     {valueIsState ? c.value : t("config.homeActive")}
                   </span>
@@ -224,14 +303,135 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
                     onCheckedChange={c.on.onChange}
                     disabled={c.on.disabled}
                     aria-label={c.title}
-                    className="contrast:data-[state=checked]:bg-on-state contrast:data-[state=unchecked]:border-input contrast:data-[state=unchecked]:bg-rail contrast:data-[state=unchecked]:[&>span]:bg-muted-foreground"
+                    className={STATE_SWITCH}
                   />
                 </span>
               )}
             </span>
-            <span className={cn("w-full truncate text-sm font-semibold contrast:pl-[22px] contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
-              {c.value}
-            </span>
+            {c.cat === "radio" && showLocalVoice && (
+              <div className="relative z-10 mt-1 flex w-full items-center justify-between gap-2 rounded-md border border-input py-1 pl-2 pr-1 text-sm contrast:ml-[22px] contrast:w-[calc(100%-22px)]">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "h-2 w-2 shrink-0 rounded-full",
+                      localState === "ready" ? "bg-success" : localState === "starting" ? "animate-pulse bg-amber-500" : "bg-destructive",
+                    )}
+                  />
+                  <span className="truncate">
+                    {t("config.homeLocalVoice")} · <span className="text-xs text-muted-foreground">{t(`config.homeLocalVoice_${localState}`)}</span>
+                  </span>
+                </span>
+                {localState === "ready" ? (
+                  cloud.localServer.managed && (
+                    <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => void stopLocalServer()}>
+                      {t("config.cloudVoiceLocalStop")}
+                    </Button>
+                  )
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 gap-1.5 px-2 text-xs"
+                    disabled={localState === "starting"}
+                    onClick={() => void startLocalServer().catch((e) => toastError(String(e)))}
+                  >
+                    {localState === "starting" && <Loader2 className="animate-spin" />}
+                    {t("config.cloudVoiceLocalStart")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {(!showToolButtons || !checked) && !showScreens && (
+              <span className={cn("w-full truncate text-sm font-semibold contrast:pl-[22px] contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
+                {c.value}
+              </span>
+            )}
+            {showToolButtons && (
+              // Un outil par ligne : nom (clic = lancer maintenant) puis « ouvrir avec LMU ».
+              <ul className="mt-1 flex w-full flex-col gap-1 contrast:pl-[22px]">
+                {configuredTools.map(({ path, name, auto }) => (
+                  <li
+                    key={path}
+                    className="relative z-10 flex w-full items-center justify-between gap-2 rounded-md border border-input pr-2"
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={launching[path]}
+                      aria-label={t("tools.launchTool", { name })}
+                      title={t("tools.launchTool", { name })}
+                      className={cn("h-7 min-w-0 justify-start gap-1.5 px-2", !auto && "text-muted-foreground")}
+                      onClick={() => void launchTool(path, name)}
+                    >
+                      {launching[path] && <Loader2 className="animate-spin" />}
+                      <span className="truncate">{name}</span>
+                    </Button>
+                    <Switch
+                      checked={auto}
+                      onCheckedChange={(v) => toggleTool(path, v)}
+                      aria-label={t("tools.autoLaunchTool", { name })}
+                      title={t(auto ? "tools.autoLaunchOn" : "tools.autoLaunchOff", { name })}
+                      className={ROW_SWITCH}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showScreens && (
+              // Une tablette par ligne : nom, écran affiché (modifiable), écran allumé ou coupé.
+              <ul className="mt-1 flex w-full flex-col gap-1 contrast:pl-[22px]">
+                {regieScreens.map((d) => {
+                  const name = d.name || d.ip || t("config.regieDeviceUnnamed");
+                  const offline = !checked || d.seen_s > REGIE_OFFLINE_S;
+                  return (
+                    <li
+                      key={d.id}
+                      className="relative z-10 flex w-full items-center justify-between gap-2 rounded-md border border-input py-1 pl-2 pr-2 text-sm"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn("h-2 w-2 shrink-0 rounded-full", offline || d.paused ? "bg-destructive" : "bg-success")}
+                      />
+                      <span className={cn("min-w-0 flex-1 truncate font-medium", (d.paused || offline) && "text-muted-foreground")}>
+                        {name}
+                        {offline && <span className="ml-1.5 text-xs font-normal">· {t("config.homeRegieScreenOff")}</span>}
+                      </span>
+                      {offline && d.seen_s === Number.POSITIVE_INFINITY && (
+                        <button
+                          type="button"
+                          className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          aria-label={t("config.homeRegieForget", { name })}
+                          title={t("config.homeRegieForget", { name })}
+                          onClick={() => {
+                            forgetRegieDevice(d.id);
+                            setRegieScreens((list) => list.filter((x) => x.id !== d.id));
+                          }}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <Select
+                        value={(REGIE_SCREENS as readonly string[]).includes(d.screen) ? d.screen : undefined}
+                        placeholder={t("config.homeRegieScreenUnknown")}
+                        onValueChange={(v) => changeScreen(d.id, v as RegieScreen)}
+                        options={screenOptions}
+                        disabled={d.paused || offline}
+                        ariaLabel={t("config.homeRegieScreenFor", { name })}
+                        className="h-7 w-32 shrink-0 px-2 text-xs"
+                      />
+                      <Switch
+                        checked={!d.paused}
+                        onCheckedChange={(v) => toggleScreen(d.id, v)}
+                        aria-label={t("config.homeRegieScreenOn", { name })}
+                        title={t("config.homeRegieScreenOn", { name })}
+                        className={ROW_SWITCH}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {c.action && (
               <span
                 className={cn(

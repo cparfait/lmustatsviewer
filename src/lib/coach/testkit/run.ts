@@ -32,6 +32,8 @@ import { run as runMic } from "./suites/mic.suite";
 import { run as runRules } from "./suites/rules.suite";
 import { run as runPageState } from "./suites/pagestate.suite";
 import { run as runNumbering } from "./suites/numbering.suite";
+import { run as runCoachSetup } from "./suites/coachsetup.suite";
+import { run as runGarage } from "./suites/garage.suite";
 
 runPure();
 runCoach();
@@ -56,6 +58,8 @@ runMic();
 runRules();
 runPageState();
 runNumbering();
+runCoachSetup();
+runGarage();
 void (async () => {
   await runVoice();
   await runFreeAi();

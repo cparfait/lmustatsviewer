@@ -423,13 +423,14 @@ export function buildGrammar(lang: string): string[] {
 }
 
 /** Texte reconnu → intention (null si rien ne correspond). */
-export function matchIntent(text: string, lang: string): Intent | null {
+export function matchIntent(text: string, lang: string, exactOnly = false): Intent | null {
   const hay = text.trim().toLowerCase();
   if (!hay) return null;
   // 1) Correspondance exacte (le texte EST une phrase connue).
   for (const intent of INTENT_ORDER) {
     if (getPhrases(lang, intent).some((p) => p === hay)) return intent;
   }
+  if (exactOnly) return null;
   // 2) Inclusion (la phrase apparaît dans le texte reconnu).
   for (const intent of INTENT_ORDER) {
     if (!EXACT_ONLY.has(intent) && getPhrases(lang, intent).some((p) => hay.includes(p))) return intent;

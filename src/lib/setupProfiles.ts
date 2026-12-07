@@ -8,6 +8,7 @@
  * - Débutant : la voiture la plus tolérante (arrière planté, aide maximale) ;
  * - Stable : un peu plus de sous-virage et d'aide ;
  * - Course : vive à l'entrée, stable à l'accélération, ménage les pneus ;
+ * - Agressif : pointue à l'entrée, moins d'aide, sans toucher à l'aéro (rythme de course) ;
  * - Qualif : la plus pointue (rotation, moins de traînée, moins d'aide).
  * L'option Pluie s'ajoute à n'importe quel profil (appui, souplesse, hauteur,
  * aide, freinage vers l'avant). Chaque changement porte sa raison ; aucun
@@ -19,8 +20,8 @@ import { applyChanges, leverState, type LeverId, type LeverValue, type SectionPa
 import type { NotchTable } from "@/lib/setupNotches";
 import type { DriverStyle } from "@/lib/driverStyle";
 
-export type SetupProfile = "beginner" | "stable" | "race" | "qualif";
-export const PROFILES: SetupProfile[] = ["beginner", "stable", "race", "qualif"];
+export type SetupProfile = "beginner" | "stable" | "race" | "aggressive" | "qualif";
+export const PROFILES: SetupProfile[] = ["beginner", "stable", "race", "aggressive", "qualif"];
 
 type Moves = Partial<Record<LeverId, number>>;
 
@@ -29,6 +30,7 @@ export const DOCTRINE: Record<SetupProfile, Moves> = {
   beginner: { tc: 3, rearBrake: -2, rearArb: -2, frontArb: 1, rearWing: 2, diffCoast: 2, diffPreload: 2, diffPower: -1 },
   stable: { tc: 1, rearBrake: -1, rearArb: -1, rearWing: 1, diffCoast: 1, diffPreload: 1 },
   race: { frontArb: -1, diffPreload: 1, tc: 1 },
+  aggressive: { frontArb: -1, rearArb: 1, diffCoast: -1, tc: -1 },
   qualif: { frontArb: -1, rearArb: 1, tc: -1, rearBrake: 1, diffCoast: -1, rearWing: -1 },
 };
 
@@ -48,7 +50,7 @@ export const WET: Moves = {
 /** Profil proposé par défaut selon le style déclaré. */
 export function profileForStyle(s: DriverStyle): SetupProfile {
   if (s === "stable") return "stable";
-  if (s === "aggressive") return "qualif";
+  if (s === "aggressive") return "aggressive";
   return "race";
 }
 
@@ -82,6 +84,9 @@ export function planProfile(
     if (!wanted) continue;
     const { values, top, inferred } = leverState(svm, lever, bounds, table);
     if (!values.length || values.every((v) => /^(n\/a|non-adjustable|fixed)$/i.test(v.display))) continue;
+    // « Standard » au cran 0 sans cran supérieur connu : élément figé sur cette voiture
+    // (aileron arrière de certaines Hypercars, aileron avant d'autres) — on n'y touche pas.
+    if (!top && values.every((v) => v.index === 0 && /^standard$/i.test(v.display.trim()))) continue;
     const cur = Math.min(...values.map((v) => v.index));
     let applied = wanted;
     if (wanted < 0) applied = Math.max(wanted, -cur);

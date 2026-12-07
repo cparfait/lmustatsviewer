@@ -39,6 +39,7 @@
   --color-selection-border: #e95a1d;
   --color-personal-time: #c1e0ff;
   --color-personal-cell: #283b50;
+  --color-layout-heading: #292d38;
   --color-on-state: #8fe1b8;
   --color-banner-start: #c43806;
   --color-banner-end: #8d290d;
@@ -149,6 +150,7 @@
   --color-selection-border: #b14319;
   --color-personal-time: #17476f;
   --color-personal-cell: #dfeeff;
+  --color-layout-heading: #eae6e8;
   --color-on-state: #216849;
 }
 
@@ -165,6 +167,7 @@
   --color-selection: #43261c;
   --color-personal-time: #d3e8fa;
   --color-personal-cell: #313b44;
+  --color-layout-heading: #33302e;
   --color-on-state: #a0dec1;
 }
 
@@ -182,6 +185,7 @@
   --color-selection-border: #a5421d;
   --color-personal-time: #204f73;
   --color-personal-cell: #e9eff4;
+  --color-layout-heading: #ebdfd3;
   --color-on-state: #246549;
 }
 

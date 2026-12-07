@@ -21,6 +21,7 @@ import { useSpotter } from "@/lib/useSpotter";
 import { usePitLoss } from "@/lib/usePitLoss";
 import { useRacePrep } from "@/lib/racePlan/useRacePrep";
 import { useLiveEvents } from "@/lib/useLiveEvents";
+import { useNeutralSetupCapture } from "@/lib/useNeutralSetupCapture";
 import { usePitAutoEnergy } from "@/lib/usePitAutoEnergy";
 import { useBoxDebrief } from "@/lib/useBoxDebrief";
 import { useStreamEvents } from "@/lib/raceEvents";
@@ -29,6 +30,7 @@ import { useCoachVoice } from "@/lib/useCoachVoice";
 import { useCornerCoach } from "@/lib/useCornerCoach";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart } from "@/lib/regie";
+import { useLocalVoiceOffer } from "@/lib/useLocalVoiceOffer";
 import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
@@ -103,6 +105,7 @@ export default function App() {
   // Benchmark automatique du temps perdu au stand (T13 #152) → alimente #151.
   usePitLoss();
   useRegieAutostart();
+  useLocalVoiceOffer();
   useToolLauncher();
   useWidgetServerAutostart();
   useRecordBeeps();
@@ -114,6 +117,8 @@ export default function App() {
   useRacePrep();
   // Événements de piste (incidents sur la carte, temps forts des sessions).
   useLiveEvents();
+  // Setup « Balanced » du jeu chargé : gardé comme base neutre (setup complet du Coach IA).
+  useNeutralSetupCapture();
   // Énergie au menu des stands réglée toute seule (opt-in, écritures dans le jeu).
   usePitAutoEnergy();
   // Bilan au box (Atelier, opt-in) : équilibre du relais + une correction proposée.

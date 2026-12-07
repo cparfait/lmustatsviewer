@@ -7,7 +7,7 @@
  */
 export type CatId = "home" | "me" | "radio" | "coach" | "display" | "setups" | "share" | "regie" | "advanced" | "credits";
 
-export const CAT_IDS: readonly CatId[] = ["home", "me", "radio", "coach", "display", "setups", "regie", "share", "advanced", "credits"];
+export const CAT_IDS: readonly CatId[] = ["home", "me", "display", "radio", "coach", "setups", "regie", "share", "advanced", "credits"];
 
 /** Menus qui ont des réglages fins repliés sous « Plus de réglages ». Aucun depuis le
  *  2026-12-03 (demande de Cris) : chaque page montre tout. */

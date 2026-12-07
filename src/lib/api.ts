@@ -1769,6 +1769,29 @@ export const records = {
 
 // ─── Garage — configurations de voiture (.svm) ──────────────────────────────
 
+/** Base neutre gardée par l'app : setup « Balanced » du jeu capté au chargement (`setup_bases.rs`). */
+export interface NeutralBase {
+  /** Nom du setup du jeu (`GT3_M4_Balanced_Spa`). */
+  name: string;
+  /** Dossier du circuit (`Settings/<circuit>`). */
+  circuit: string;
+  car: string;
+  car_class: string;
+  captured_at: string;
+  svm: SvmFile;
+}
+
+/** Bases neutres (setups « Balanced » du jeu) : base du setup complet du Coach IA. */
+export const neutralSetups = {
+  /** Le jeu dit qu'un setup intégré est chargé : copie `TempModFile.svm` si c'est un « Balanced ». */
+  capture: (name: string, trackFolder: string, car: string | null) =>
+    invoke<boolean>("capture_neutral_setup", { name, trackFolder, car }),
+  list: () => invoke<NeutralBase[]>("list_neutral_setups"),
+  /** Nouveau fichier du jeu depuis une base (jamais d'écrasement), source « app ». */
+  createFrom: (lmuPath: string, baseCircuit: string, baseName: string, circuit: string, name: string, setupType?: string | null) =>
+    invoke<SetupEntry>("create_setup_from_neutral", { lmuPath, baseCircuit, baseName, circuit, name, setupType: setupType ?? null }),
+};
+
 export const setups = {
   /** Scanne le dossier `Settings` du jeu et reconstruit la base des setups. */
   scan: (lmuPath: string) =>

@@ -25,6 +25,7 @@ import {
   REGIE_SCREENS,
   REGIE_STATUS_EVENT,
   regiePending,
+  setRegieDevicePaused,
   type RegieStatusEvent,
   type RegieDevice,
   type RegieScreen,
@@ -49,6 +50,16 @@ function DeviceRow({
     (REGIE_SCREENS as readonly string[]).includes(device.screen) ? (device.screen as RegieScreen) : "timing",
   );
   const offline = device.seen_s > DEVICE_OFFLINE_S;
+  // Affiché tout de suite ; le relevé suivant confirme.
+  const [paused, setPaused] = useState(device.paused);
+  useEffect(() => setPaused(device.paused), [device.paused]);
+  const togglePaused = (on: boolean) => {
+    setPaused(!on);
+    void setRegieDevicePaused(device.id, !on).catch((e) => {
+      setPaused(device.paused);
+      toastError(String(e));
+    });
+  };
   const rename = (v: string) => {
     const name = v.trim().slice(0, 40);
     if (name === device.name) return;
@@ -87,10 +98,17 @@ function DeviceRow({
           className="h-8 w-40 px-2.5"
           options={options}
         />
-        <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={offline} onClick={() => onSend(target)}>
+        <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={offline || paused} onClick={() => onSend(target)}>
           <MonitorSmartphone className="h-3.5 w-3.5" />
           {t("config.regieScreenSend")}
         </Button>
+        <Switch
+          checked={!paused}
+          onCheckedChange={togglePaused}
+          className="data-[state=unchecked]:bg-destructive"
+          aria-label={t("config.homeRegieScreenOn", { name: device.name || device.ip })}
+          title={t("config.homeRegieScreenOn", { name: device.name || device.ip })}
+        />
       </div>
     </div>
   );

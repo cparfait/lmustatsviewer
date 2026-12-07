@@ -43,7 +43,15 @@ Construire la **V3** de LMU Stats Viewer :
 | **Langues** | FR / EN / ES / DE / **IT** (i18n complet). Italien ajouté le 2026-10-05 (app, voix, commandes vocales, coach IA, site communautaire, vitrine). Toute nouvelle chaîne/annonce/entrée de changelog = **5 langues**. |
 | **Thèmes** | Dark + Light, toggle header. Palette « Le Mans dark » (#0A0E1A + #FFB400). **Défaut = Light** depuis la préparation « public large » (clé `lmu-theme-v2`, cf. `stores/theme.ts`) ; l'ancien défaut Dark est conservé comme thème au choix. *(Màj 2026-07-06 — supersède « dark par défaut ».)* **Révisé le 2026-11-23 (mainteneur) : défaut = Dark** pour les nouvelles installations (`index.html` démarre déjà en `class="dark"` : les premières fenêtres et l'assistant étaient sombres puis basculaient en clair). Les installations existantes gardent leur thème (valeur déjà enregistrée). |
 | **Essai de palettes LMU (2026-12-06)** | Maquette sombre validée, puis demande de comparer des variantes avant de retenir un thème clair et un sombre. Six choix dans Configuration › Affichage : Clair, Sombre, Sombre contrasté, Clair contrasté, Sombre graphite et Clair ivoire. Le choix reste enregistré, Sombre reste le défaut. Orange LMU `#D93B00` conservé. Dans les variantes, le filtre sélectionné est bordé d’orange et la valeur est en texte clair ou foncé selon le fond. La régie et les graphes de télémétrie reçoivent le schéma clair ou sombre associé. |
-| **Palettes aux couleurs du jeu (2026-12-06)** | Ajout de Clair LMU et Sombre LMU à l’essai sur demande du mainteneur. Références fournies : rouge `#FF1D43` de l’accueil, rouge `#E62456`, bleu `#0B5AB8` et gris clair du forum. Le drapeau de Stats Viewer prend le rouge de la référence et les sélections ont un libellé à fort contraste. Le raccourci de thème bascule au sein de la paire lorsqu’un thème LMU est actif. |
+| **Palettes aux couleurs du jeu (2026-12-06)** | Ajout de Clair LMU et Sombre LMU à l’essai sur demande du mainteneur. Références fournies : rouge `#FF1D43` de l’accueil, rouge `#E62456`, bleu `#0B5AB8` et gris clair du forum. Le monogramme de Stats Viewer prend le rouge de la référence et les sélections ont un libellé à fort contraste. Le raccourci de thème bascule au sein de la paire lorsqu’un thème LMU est actif. |
+| **Couleurs de position dans Classements (2026-12-06)** | La jauge « Où vous êtes » garde le même dégradé dans tous les thèmes : vert pour la première place, rouge pour la dernière, repère médian sombre et curseur blanc. |
+| **Titres des classements (2026-12-06)** | Dans les six thèmes ajoutés, titres de circuits en 16 px et titres de colonnes et tracés en 13 px. Les bandeaux de tracé sont neutres. Le fond bleu distingue la colonne « Votre temps ». |
+| **Logo de l’en-tête (2026-12-06)** | Le logo vectoriel LMU Stats Viewer est affiché sur fond transparent dans les huit thèmes de l’application, au premier lancement et dans l’en-tête commun du site. Le monogramme prend la couleur de marque du thème et le lettrage Stats Viewer sa couleur de texte. En en-tête, le logo ouvre l’accueil. |
+| **Premier lancement (2026-12-06)** | Le choix du thème se fait dans l’étape Application. La liste de thèmes clairs et sombres est partagée avec Configuration › Affichage. Une fois la langue choisie et la configuration confirmée, le modèle Piper par défaut se télécharge pendant l’import. Les cartes de voix et les étapes audio apparaissent à l’activation de l’ingénieur. Le test du premier lancement utilise les réponses locales. |
+| **Voix Piper française (2026-12-06)** | Le mainteneur confirme Pierre (UPMC, locuteur 1) comme voix française par défaut. L’assistant installe le modèle UPMC pour le français. Une préférence de voix explicitement enregistrée reste prioritaire. |
+| **Ordre de Configuration (2026-12-06)** | Recherche, Vue d’ensemble, Le jeu et moi, Affichage, Ingénieur radio, Coach IA, Setups, Régie tablette, Partager, Maintenance, Crédits. Séparateurs avant Ingénieur radio et Partager. Dans la vue d’ensemble, Mes outils précède Régie tablette et permet d’ouvrir chaque outil configuré à la demande. |
+| **Visite guidée (2026-12-06)** | Les étapes suivent, de gauche à droite, les entrées visibles du menu principal. Après Configuration viennent l’Ingénieur radio, le lancement du jeu et l’aide. La narration est rattachée à la rubrique et suit son déplacement. Les pistes Cartesia embarquées utilisent la sortie et l’effet radio configurés dans l’application. |
+| **Choix du modèle Ollama local (2026-12-06)** | Seuls les modèles installés renvoyés par le serveur Ollama actif sont sélectionnables pour le Coach IA et son réglage vocal. Une liste reçue qui ne contient plus le modèle enregistré retire ce choix. Une panne de connexion garde le réglage pour la reprise. Le pilote choisit le modèle dans la liste. |
 | **Distribution** | `.exe` Windows, installeur Tauri (NSIS), auto-update GitHub. |
 | **Langue de travail** | Réponses + docs en FR ; code/variables/fichiers en anglais. |
 | **Cadence** | Développement autonome jusqu'à blocage ou point de décision. |
@@ -280,6 +288,8 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
 
 ## 7. Notes / points ouverts
 
+- ⏳ **Setup complet depuis le Coach IA (2026-12-07)** : à essayer dans l'app avec le jeu et un modèle local (carte, explication du plan par le modèle, fichier chargé au garage). Limite connue : sans borne haute connue (jeu fermé, voiture jamais lue), une montée est bornée à 2 crans, comme les profils.
+
 - ⏳ **Audit V3 (2026-11-23)** — [rapport et ordre de traitement](AUDIT-2026-11-23.md). ✅ Lot intégrité traité le 2026-11-23 (liens setup/session stables, dernier import valide conservé, verrou et revalidation disque de la purge, scan incomplet) ; ✅ Dépendances npm (communauté + application) et garde-fous de signature traités le 2026-11-23. ✅ Constats restants traités le même jour (crates Rust, multiclasse, valeurs du jeu, atelier, homonymes, modales, chargement, régie). Reste : validation dans l'app et en piste, mise à jour signée, restauration PostgreSQL, redéploiement du service communautaire. Les parcours en piste et l'auto-update signé restent à valider.
 
 - ✅ **Ordre de la classe « LMP2 » seule (2026-12-02, trouvé par les tests)** : `classOrder("LMP2")` valait 99
@@ -314,6 +324,7 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
   enregistré ») ; bloc « Roulé avec » du détail de session ; liste des sessions de la fiche setup ;
   coût CPU de la lecture live en arrière-plan quand l'app est ouverte sans page Live.
 - ⏳ **Fournisseurs IA gratuits (2026-10-21)** : vérifié dans `npm run tauri dev` (OVHcloud et Kilo sans clé, bascule OVHcloud → Kilo en vrai). Clés gratuites Groq / NVIDIA / Z.ai / Cohere / Hugging Face / Ollama Cloud non testées (seuls OVHcloud, Kilo et LLM7 ont répondu à un vrai appel sans clé). Les catalogues gratuits bougent vite (Kilo, LLM7) : revérifier les listes de repli à chaque version. OVHcloud sous charge : jusqu'à 28 s par réponse, plus de 2 min pour une question d'analyse avec Qwen3.8-27B (raisonnement long) → le pilote peut choisir `Mistral-Small-3.2-24B-Instruct-2506` ou `gpt-oss-120b` à la main (défaut gardé : le plus récent, décision du 2026-10-21).
+- ✅ **Coach IA : modèle enregistré absent d’Ollama (2026-12-06)** : le catalogue local décide des choix possibles. Une liste reçue qui ne contient pas `gemma-4-26b-a4b-it` retire ce réglage, même si l’identifiant ne figure dans aucun catalogue de repli.
 - ⏳ **Branche `feat/veille-pistes` (2026-10-17)** : fusionnée dans `main`, serveur déployé depuis
   (migrations jusqu'à la 9, le 2026-10-22). Reste la validation en jeu (`VALIDATION-EN-JEU.md` § Veille).
 - ℹ️ **Règles de cut** : absentes des XML de résultats (vérifié sur les fichiers réels) ;
@@ -333,6 +344,10 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
   (affinité, les plus hauts) et passé en priorité normale le temps d'une phrase urgente
   (sécurité, spotter) ; nouvelles alertes urgentes pré-synthétisées. Reste à **mesurer en
   jeu** (avec OBS en encodage CPU) ; piste suivante si insuffisant : `ort` avec 2 threads.
+- ⏳ **Voix locale haut de gamme pour grosses configs** (2026-12-06, `voice-eval/README.md` §4) :
+  fournisseur « Local (ce PC) » livré (serveur compatible OpenAI). Chatterbox Multilingual
+  mesuré : trop lent pour le direct (4-8 s par phrase sur RTX 4090, 3,7 Go de VRAM), seul
+  « Préparer la voix » est envisageable. Décision après écoute des WAV par le mainteneur.
 - ⏳ **Branche `feat/radio-parity` (2026-10-18)** : annonces de course, stands à la voix,
   son, diagnostic — fusionnée dans `main` depuis. Rien n'a roulé en jeu → `VALIDATION-EN-JEU.md` § 00. Points
   à vérifier en priorité : textes du centre de messages traduits ou non par le jeu ; zone
@@ -850,6 +865,200 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 ## 8. Journal de bord
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
+
+### 2026-12-07 — Setups : libellés et rubriques du garage du jeu
+
+- ✅ Constat : fiche setup, comparaison et carte du Coach affichaient les clés brutes du `.svm` (« ChassisAdj00Setting », « Front3rdFastBumpSetting »).
+- ✅ `src/i18n/garage.ts` (nouveau, un objet par langue typé sur le FR) : libellés des réglages, rubriques, positions, gabarits numérotés. FR = mot pour mot le garage (captures du mainteneur, y compris « TC Power cut », « Max Pedal Force », « Coast », « Diffuseur avant » pour FW, « Roulement avant » pour la voie) ; EN/ES/DE/IT d'après le jeu quand connu, sinon traduction fidèle.
+- ✅ `src/lib/setupParams.ts` réécrit : `garageParam(section, key)` → onglet (drivetrain/wheels/suspension/dampers/chassis/meta), rubrique (Moteur, Électronique, Différentiel, Passage de rapport, Avant, Arrière, Freins, Châssis, Aérodynamisme, Poids, Châssis avancé, Basique, Autres), `label` sous la rubrique (« Compression de ressort (gauche) ») et `fullLabel` autonome (« … (avant gauche) », « Amortissement rapide (3e ressort avant) », « Précharge (différentiel) »), ordre des lignes du garage. `paramLabel(key, section?)` = `fullLabel` ; `classifyParam` et `groupByGarage` remplacent le classement local de `SetupDetail`. Radiateurs et carburant → Moteur, Abs/répartition/refroidissement des freins → Roues et freins, limite du volant → Châssis (comme au jeu). Clé inconnue : onglet deviné, rubrique « Autres », clé rendue lisible.
+- ✅ `SetupDetail` : réglages par rubrique du garage (en-têtes), « N/A » toujours repliés via `isFixedParam`. `SetupCompare` : un volet par onglet du garage, rubriques en sous-titres, libellés du jeu (clé brute en infobulle), choix A/B inchangés (`pickId` sur la vraie section). `CoachSetupCard` : setup complet par onglet du garage. Titres d'onglets `setupDetail.tab*` renommés comme au jeu (5 langues).
+- ✅ Suite `garage.suite.ts`, changelog 1.0.11 (improved). `npm test` (9 740) et `tsc -p tsconfig.app.json` passent.
+- ✅ Relevés Hypercar (Valkyrie) et LMP2 ELMS (notes de session `garage-hypercar-libelles.md`, `garage-lmp2-elms-libelles.md`) : confirment « Compression de ressort faible » = `TenderSpring`, « Cales de ressort » = `TenderTravel` (tous deux « Détaché »), « Cales de réglage » = `Packer` (cm). Corrigé d'après eux : `FuelSetting` (0.89) = « Capacité en carburant », `FuelCapacitySetting` (31.2L) = « Carburant au départ » ; rubriques par essieu selon l'onglet (« Roues avant », « Suspension avant », « Avant » sous Amortisseurs, « Châssis avant / arrière » avec pincement, barre antiroulis, roulement, limite du volant et ailerons dedans — plus de rubrique « Châssis » ni « Aérodynamisme » dans cet onglet, sauf élargisseurs d'aile).
+- ⏳ Libellés qui varient selon la voiture dans le jeu (lus dans ses fichiers, pas dans le `.svm`) : aileron avant « Diffuseur avant » (GT3, LMP2) / « Front wing » (Hypercar) / « Splitter » (LMP3), « Max Pedal Force » (Hypercar, LMP3) / « Résistance pédale max » (LMP2 ELMS et WEC). Relevé LMP3 (`garage-lmp3-libelles.md`) sans autre écart : mêmes libellés, barres antiroulis « Détaché » réglables (non repliées, `isFixedParam` ne les compte pas comme figées). L'app garde « Diffuseur avant » et « Max Pedal Force ». Libellés EN/ES/DE/IT non vérifiés dans le jeu. Rendu non vérifié dans l'app Tauri. LMP2 WEC relevée (`garage-lmp2-wec-libelles.md`) : mêmes libellés que l'ELMS. Seule la GTE reste à relever.
+- 📋 Prochaine étape : ouvrir une fiche setup d'Hypercar dans l'app et comparer chaque onglet au relevé `garage-hypercar-libelles.md` ; compléter `src/i18n/garage.ts` avec les relevés GTE / LMP2 restants.
+
+### 2026-12-07 — Comparaison de setups : consignes de l'analyse IA sûres pour un petit modèle
+
+- ✅ Constat (qwen3.5:9b, même voiture et même circuit) : « la comparaison se limite à… » (consigne conditionnelle recopiée), rubrique « Aero » qui dit que rien ne change, « sous-dérivation » pour understeer, mélange « index 2 » / « P3 ».
+- ✅ `src/lib/setupCompareAi.ts` : `scopeText` calcule le périmètre à partir de `a`/`b` (voiture, dossier circuit, casse et espaces ignorés) — phrase « comparaison limitée » avec les noms (« A is for Monza, B is for Spa ») seulement s'ils diffèrent, sinon consigne explicite de comparer directement. `diffThemes` (thème via `ruleFor` de `setupCompareRules`, « other » sinon) : une rubrique seulement par thème qui a un écart, jamais de rubrique « rien ne change » ; chaque ligne d'écart est préfixée par son thème. `lexiconText` : lexique de dynamique FR/ES/DE/IT (rien en anglais). `shownValue` ne renvoie plus que la valeur affichée par le jeu (« P3 », « 7.0 deg ») ; le cran n'est ajouté que si le texte n'a aucun chiffre (« Soft (notch 1) ») et sert seul (« notch 4 ») sans valeur affichée ; consigne de ne jamais citer l'index.
+- ✅ Tests dans `atelier.suite.ts` (`compareAi`), changelog 1.0.11 (fixed). `npm test` et `tsc -p tsconfig.app.json` passent.
+- ⏳ Non vérifié avec un vrai modèle local sur la page Comparaison.
+- 📋 Prochaine étape : relancer l'analyse IA sur les deux setups du constat (même voiture, même circuit) avec qwen3.5:9b et vérifier les quatre points dans la réponse.
+
+### 2026-12-07 — Coach IA : setup complet enregistrable dans le jeu
+
+- ✅ Constat : « fais-moi un setup complet pour Spa en BMW GT3 pour débutant » ne donnait que deux conseils. Le coach ne recevait aucun setup et n'avait aucun moyen d'écrire un fichier.
+- ✅ `src/lib/ai/coachSetup.ts` : repérage de la demande (5 langues, « conseils de réglage » exclu), profil cité (débutant > qualif > stable > course, sinon style déclaré), voiture (nom + classe qui départage), circuit (`tracksInQuestion` sur les dossiers du jeu), base, tables de crans et bornes du garage, plan `planProfile`, bloc de contexte pour le modèle (statuts `ok` / `noCar` / `noTrack` / `noBase`).
+- ✅ `CoachSetupCard.tsx` sous la réponse : profil et pluie modifiables, réglages changés avec leur raison, setup complet dépliable, nom modifiable, bouton « Enregistrer dans le jeu » (nouveau fichier, nom libre annoncé si déjà pris), lien vers la fiche. Branché dans `AICoachPanel.ask` (toutes les pages du coach ; la voiture/le circuit de la séance servent de repli).
+- ✅ Textes `lab.coachSetup.*` en 5 langues, changelog 1.0.11, suite de tests `coachsetup.suite.ts`. `npm test` (9 642) et `tsc -p tsconfig.app.json` passent.
+- ⏳ Non vérifié dans l'app Tauri avec le jeu et un vrai modèle local (qwen3.5:9b) : rendu de la carte, réponse du modèle qui explique le plan, fichier chargé au garage.
+- ✅ **Révision du jour (mainteneur)** : base = préréglage neutre « LM » du jeu uniquement, jamais une config du pilote. Constaté sur le PC : aucun setup par défaut lisible (préréglages dans `car-upgrade.mas`, chiffré) ; le jeu réécrit `TempModFile.svm` (setup complet, tous les crans) à chaque chargement au garage ; son `//VEH=` est le chemin des développeurs du jeu (`…\LM100\MODDEV\…`), d'où un contrôle de voiture sur la marque et le modèle plutôt que sur le fichier `.VEH`.
+- ✅ **Éléments « Standard » figés** (captures Hypercar du mainteneur : aileron arrière de l'Aston Martin Valkyrie, aileron avant de la Porsche 963) : un réglage au cran 0 affiché « Standard » sans cran supérieur connu est traité comme figé par `planProfile` (profils et Coach), test ajouté. Libellés du garage Hypercar transmis à la session « libellés du garage » ; GTE et LMP2 (deux types) restent à relever.
+- ✅ **LMP2 WEC / ELMS** : même nom de voiture (« Oreca 07 »), seule la classe les distingue. Le Coach ne prend plus la base neutre de l'autre version (`carSpec`, filtre de `neutralCandidates`) ; « lmp2 elms » / « lmp2 wec » départagent dans la question, « lmp2 » seul → il demande laquelle. Tests ajoutés. Non vérifié : les noms exacts des préréglages « Balanced » des deux LMP2 (aucun setup LMP2 sur le disque).
+- ✅ **Noms réels des préréglages LM** (bases sauvées par le mainteneur à Long Beach) : `GT3_Vantage_Balanced_LongBeach`, `GTE_Vantage_HDF_Balanced_LongBeach`, `HY_A424_HDF_Balanced_LongBeach`, mais LMP2 **sans « Balanced »** : `LMP2_Oreca07WEC_HDF_LongBeach`, `LMP2_Oreca07ELMS_HDF_LongBeach` (VehicleClassSetting `LMP2 Oreca_07 WEC2023` / `ELMS2026 LMP2_ELMS Oreca_07`). `isGameNeutralName` / `is_game_neutral_name` acceptent désormais en avant-dernier mot « Balanced » ou le kit aéro seul (`HDF`, `LDF`). Base toujours propre à la voiture (jamais une autre voiture de la catégorie). LMP3 : `LMP3_Adess_HDF_LongBeach` (VehicleClassSetting `ADESS_AD25_LMP3 ELMS2026 LMP3`), reconnu par la même règle.
+- ✅ **Essai réel du mainteneur** : « peux tu me fiare un setup pour la bmw gt3 pour spa » n'était pas repéré (faute sur le verbe, pas de « complet ») → réponse libre du modèle, inventée (base Hypercar de Monza). `isSetupBuildRequest` tolère désormais une faute de frappe sur le verbe (une édition pour 5 lettres et plus, inversion seule pour 4 : « mais » ≠ « fais »). Tests ajoutés. À refaire en jeu.
+- ✅ **Décision du mainteneur : base = combo demandé uniquement** (« il doit juste vérifier le combo demandé et si pas présent expliquer comment faire »). Plus de repli sur la base d'un autre circuit ; sans base pour voiture + circuit, le Coach répond en 2-3 phrases comment l'obtenir (LM au garage sur ce circuit, sauvegarder tel quel ou sortir des stands), sans aucun réglage, valeur, autre circuit ni autre setup (il citait « Monza » et donnait des deltas inventés). Texte de la carte : voiture + circuit.
+- ✅ **2e essai réel** (« … en huypercar pour spa en bmw », puis « bmw hypercar ») : classe mal tapée → deux BMW ex æquo → « quelle voiture ? », mais le modèle inventait des réglages, et la réponse « bmw hypercar » n'était pas rattachée à la demande. Corrigé : faute de frappe tolérée sur les mots de classe de 5 lettres et plus ; consignes « sans voiture / sans circuit » limitées à la question, sans réglage ; une réponse courte (≤ 8 mots) après un « quelle voiture / quel circuit » complète la demande en attente (`AICoachPanel.ask`). Tests ajoutés.
+- ✅ **3e essai réel : le modèle citait « Alpine A424 » alors que l'app avait retenu la BMW M Hybrid.** Décision du mainteneur : « faire valider la catégorie, le circuit et la voiture ». (1) Voiture, circuit ou base manquants → l'app répond elle-même (`lab.coachSetup.reply`), sans appeler le modèle. (2) La carte affiche Catégorie / Voiture / Circuit modifiables (`ComboPicker`, `coachSetupChoices` : 6 catégories dont LMP2 WEC et ELMS, catalogue + voitures des fichiers) ; un changement refait la préparation (`prepareCoachSetup` avec `forced`). (3) `sameCar` relie le nom du catalogue (« BMW M Hybrid V8 ») à celui des fichiers (« BMW M Hybrid ») pour retrouver les bases. Non vérifié dans l'app (Tauri).
+- ✅ **4e essai réel : combo validé et affiché correctement.** Demande du mainteneur : choisir aussi le type (« agressif etc. ») et la pluie. Nouveau profil **Agressif** (`DOCTRINE.aggressive` : barre AV −1, barre AR +1, coast −1, TC −1 ; style déclaré agressif → Agressif au lieu de Qualif), repéré dans la question (« agressif », « pointu »…). La carte montre type + pluie + « Vérifier à nouveau » même sans base. Tests mis à jour.
+- ✅ **5e essai réel** : menus bien pré-remplis, mais rien pour lancer la création. Le bouton devient **« Créer le setup »** : il refait la préparation avec le combo, le type et la pluie choisis ; base trouvée → setup complet et bouton Enregistrer ; base toujours absente → message sous le bouton (charger LM au garage sur ce circuit, puis recliquer).
+- ✅ **6e essai réel** : « tu ne peux pas le faire pour moi ? » → le modèle disait ne pas savoir créer de `.svm` et redonnait des deltas inventés. La question qui suit une demande en attente reçoit maintenant un rappel de l'état réel (`coachSetupPendingNote` : l'app sait créer le fichier, il manque le préréglage LM de ce combo, personne ne peut le charger à la place du pilote ; ni réglage ni autre circuit). Limite réelle : l'app ne pilote pas le garage du jeu.
+- ✅ `setup_bases.rs` : `capture_neutral_setup` (nom « Balanced » du jeu sans suffixe, setup intégré sans modification non enregistrée, fichier de moins de 6 h, même voiture, dossier circuit sûr), `list_neutral_setups`, `create_setup_from_neutral` (nouveau fichier, `create_new`, source `app`). 2 tests Rust. Front : `neutralSetups` (api), `useNeutralSetupCapture` (App), `neutralCandidates` / `isGameNeutralName`, carte qui enregistre depuis un fichier « Balanced » sauvé ou depuis une base gardée.
+- ⏳ Non vérifié en conditions réelles : le préréglage « LM » chargé donne bien un `activeSetup` sans dossier nommé `…_Balanced_<Circuit>` (le test Rust de `parse_summary` le suppose : `GT3_RCF_Balanced_Imola`) et la capture se déclenche en sortant des stands.
+- 📋 **Prochaine étape** : charger le préréglage LM de la BMW M4 GT3 à Spa, sortir des stands avec l'app ouverte, vérifier `setup_bases/Spa/` dans les données de l'app, puis faire la demande au Coach et charger le fichier créé au garage.
+
+### 2026-12-06 — Voix locale sur GPU (Chatterbox) et fournisseur « Local (ce PC) »
+
+- ✅ Nouveau fournisseur de voix en ligne `local` (`cloudVoiceProviders.ts`) : serveur sur le PC du joueur au format OpenAI `/v1/audio/speech` et `/v1/audio/voices`, sans clé, adresse saisie dans la Config (défaut `http://127.0.0.1:8880`, réglage `voice_cloud.localUrl`). Coût de préparation 0. Nom et aide traduits en cinq langues, changelog 1.0.11 renseigné.
+- ✅ `tts_cloud.rs` : en plus de la liste blanche HTTPS, la boucle locale (`127.0.0.1`, `localhost`, `::1`) est acceptée en HTTP ou HTTPS, tout port. Test `local_server_only_on_loopback` (refuse IP du réseau local, `localhost.evil.example`, `file:`, `ftp:`).
+- ✅ Banc Chatterbox Multilingual sur la RTX 4090 (`voice-eval/README.md` §4, scripts `chatterbox_bench.py` et `local_tts_server.py`, environnement Python hors dépôt `C:\tmp\__DEV__\_voice-eval-env`). 4 à 8 s par phrase radio, plus lent que le temps réel ; +3,7 Go de VRAM. Avec une voix de référence par langue : netteté très bonne en ES et IT, égale à Piper en EN et FR, moins bonne en DE ; ratés aléatoires (bégaiement en DE, phrase de 11 s en EN).
+- ✅ Serveur local essayé avec la requête de l'app (liste des voix, WAV renvoyé, erreur lisible). 9 591 tests, typage et tests Rust du relais passent.
+- ⏳ Non fait : section visible et testée dans l'app Tauri (le navigateur ne l'affiche pas) ; Kokoro-FastAPI non essayé ; WAV Chatterbox pas encore écoutés par le mainteneur.
+- ✅ Le mainteneur a essayé le fournisseur dans l'app : liste des voix et « Tester » fonctionnent. Constat : la voix `pierre-fr` sonnait comme Piper, car elle était clonée sur Piper. Remplacée par Derek, clonée depuis le paquet Cartesia installé (cinq langues, `derek-<langue>.wav` dans le dossier de voix du serveur). Netteté : FR 11,7 %, EN 3,3 %, ES 1,2 %, DE 5,6 %, IT 4,0 % ; 4 à 6 s par phrase.
+- ✅ Mes outils : interrupteur par outil « Ouvrir avec LMU » (`ToolEntry.auto_launch`, vrai par défaut, Rust et front), dans la carte de la vue d'ensemble et dans la liste détaillée. Un outil coupé est ignoré par la surveillance et reste lançable par un clic sur son nom. Outils affichés un par ligne, sans icône. Test Rust `tools_config_defaults` étendu, changelog 1.0.11.
+- ✅ Serveur local **démarré à la demande** (`tts_local_server.rs`) : commande saisie dans la Config (`voice_cloud.localCommand`), lancée sans fenêtre au premier « Tester », « Préparer la voix », bouton « Démarrer » ou lecture 🎧 du Coach ; attente de `/v1/audio/voices` (15 min max, premier téléchargement du modèle) ; arrêt après 5 min sans synthèse, au bouton « Arrêter » et à la fermeture de l'app. Un serveur lancé à la main est utilisé sans être arrêté. En course, une phrase absente du cache ne démarre jamais le serveur. Journal : `%LOCALAPPDATA%\…\tts_local_server.log` (cache de l'app).
+- ✅ En local, plus de choix de voix : l'app envoie `auto`, le serveur prend `<langue>.wav` ou `*-<langue>.wav`. Invites des champs grisées en italique avec « ex. ».
+- ✅ Lecture 🎧 du Coach IA et de la comparaison de setups : option `patient` (180 s, relais Rust borné à 180 s au lieu de 60 s). Le serveur découpe le texte en phrases (Chatterbox coupe vers 40 s d'audio).
+- ✅ Pack `scripts/local-voice-pack/` (`install.ps1` + `README.md`) : vérifie GPU NVIDIA, VRAM, disque, Python 3.10/3.11, crée un venv, installe torch CUDA + chatterbox-tts, télécharge le modèle, copie serveur et voix, écrit la commande à coller (`commande-app.txt`). Le pack ne fournit pas de voix (droits) : le joueur dépose `fr.wav`… lui-même.
+- ✅ Cartes de choix (`choice-cards.tsx`) : option retenue en vert (`success`) dans tous les thèmes. Non vu à l'écran (Configuration absente du navigateur hors Tauri).
+- ✅ Pack essayé de bout en bout dans `C:\tmp\__DEV__\_voice-pack-test` (exit 0) ; la commande produite démarre le serveur, voix `auto` → `derek-fr`, trois phrases recollées (5,7 s d'audio en 13,9 s).
+- ✅ Vue d'ensemble : la carte Régie tablette liste les tablettes connectées (une par ligne, avec l'écran affiché), relevé toutes les 5 s.
+- ℹ️ Overlay Coach IA : hors séance avec la page Coach affichée, Alt+C écrit la question dans le fil de la page (`useCoachVoice`) ; l'overlay ne reçoit rien. Comportement voulu à ce jour.
+- ✅ Animation au lancement (`public/easter/lmu-intro.mp4`, 2,6 s ; l'easter egg `lmu-splash.mp4` reste tel quel, choix du mainteneur) : source introuvable, donc recomposée image par image à partir de la vidéo d'origine (Python/PIL) : ancien titre, soulignement et petite voiture remplacés par le fond de la 1re image, vibreur du bas effacé, nouveau logo (géométrie de `LmuWordmark.tsx` rendue par Chrome headless, marque #F54404) révélé de gauche à droite puis balayé d'un reflet. Son d'origine conservé. Puis refaite sur fond uni (#0a0f1e), sans le halo ni la lueur orange : avatar découpé en disque sur la dernière image, apparition avec rebond reprise des largeurs mesurées sur l'original.
+- ✅ Voix locale « en un clic » : bouton « Installer la voix locale » (fournisseur Local) → `tts_local_install` ouvre une fenêtre PowerShell (`install.ps1 -Pause`, livré en ressource `local-voice/` avec le serveur, `_boot.py` et les voix Derek de `scripts/local-voice-pack/voices`, droits confirmés par le mainteneur). `install.ps1` installe Python 3.11 via winget s'il manque et prend les voix à côté de lui. Sans commande saisie, `tts_local_server_ensure` utilise le serveur installé dans `%LOCALAPPDATA%\LMU Stats Viewer\voix-locale` ; l'app le démarre dès la fin de l'installation. Adresse et commande rangées dans « Réglages avancés » ; champ Modèle masqué en local.
+- ✅ Régie : interrupteur par tablette (`regie_set_device_paused` : plus de données, la tablette affiche « Écran coupé depuis LMU Stats Viewer », liste gardée en localStorage et réappliquée au démarrage) et menu d'écran par tablette (envoi immédiat) sur la carte de la vue d'ensemble ; interrupteur aussi sur la page Régie. Tablettes déjà vues retenues en localStorage (`regie_known_devices`) et listées « éteinte » (même régie arrêtée), avec × pour les retirer. Serveur de voix locale : arrêt après 30 min sans demande (au lieu de 5) et à la fermeture de l'app.
+- ✅ Interrupteurs : vert quand actif dans toute l'app (`ui/switch.tsx` : `success`, `on-state` en thème contraste) ; rouge coupé dans la vue d'ensemble (`destructive`). Cartes de choix : une phrase par ligne (découpage sur . ! ?).
+- ✅ Page tablette : logo de l'app (symbole SVG `#wm` repris de `LmuWordmark.tsx`, couleurs `--acc` / `--fg`) à la connexion et dans l'en-tête ; l'icône d'écran d'accueil reste l'avatar.
+- ✅ Voix locale sur la vue d'ensemble : ligne « Voix locale » dans la carte Ingénieur (pastille vert / orange / rouge, Démarrer / Arrêter), visible quand Allan + fournisseur Local + serveur géré. `useLocalVoiceOffer` (App) : 4 s après le lancement, propose de démarrer le serveur s'il ne tourne pas (jamais de démarrage automatique : ~4 Go de VRAM).
+- ✅ Tablettes de la carte Régie : pastille verte (connectée et allumée) / rouge (éteinte ou coupée) devant le nom.
+- ✅ Écran Voix en ligne › Local simplifié (retour mainteneur « on comprend rien ») : un bloc `LocalVoiceCard` = pastille + état en une phrase + une seule action (Installer → Démarrer → Arrêter, Réessayer si échec). « Avancé » replié : Réinstaller, et adresse / commande seulement si le pack n'est pas installé par l'app ou si un réglage manuel existe (sinon une phrase « déjà réglées par l'installation »). Ligne « voix de la langue » retirée.
+- ✅ Coach IA, lecture automatique 🎧 (`speakNewSentences`) : phrases envoyées en `chatty` avec `patient` et une durée de vie de 10 min. Avant, délai radio de 3 s et expiration à 4 s : la voix locale (4 à 8 s par phrase) ne répondait jamais à temps, et Piper (Henri) lisait à sa place.
+- 📋 **Prochaine étape** : essayer le bouton « Installer la voix locale » sur un PC sans Python ; vérifier la coupure d'une tablette et le changement d'écran depuis la carte ; écouter le Coach 🎧 avec Derek.
+
+### 2026-12-06 — Cibles de la visite guidée et boutons des outils
+
+- ✅ L’étape Live sélectionne son entrée pendant la visite. La navigation reprend la sélection liée à la page en quittant l’étape.
+- ✅ L’étape Lancer le jeu encadre le bouton dans l’en-tête. Le menu défile horizontalement si nécessaire. L’étape montre aussi le bouton en aperçu inactif si le chemin LMU manque.
+- ✅ La visite explique comment ouvrir les outils automatiquement au lancement du jeu. Setups passe juste sous Coach IA. Les dix pistes Cartesia de Configuration et Lancer le jeu sont à jour dans les cinq langues.
+- ✅ La carte Mes outils précède Régie tablette. Chaque outil configuré dispose d’un bouton de lancement manuel. Le backend connaît la liste des outils dès le démarrage, même si le lancement automatique est coupé. Changelog 1.0.11 renseigné dans les cinq langues.
+- ✅ Dans Chrome à 820 px avec les commandes natives simulées, la sélection de Live, l’encadré sur Lancer LMU, l’ordre des cartes et le lancement individuel avec l’automatisation coupée sont vérifiés. Les 9 589 tests, le typage, ESLint ciblé et le build de production passent. Les dix nouvelles pistes sont des MP3 valides et concordent avec leurs manifestes.
+- 📏 Mesure de Piper Pierre (UPMC, deux cœurs logiques, LMU absent du test) : 115 Mo de mémoire résidente après quatre phrases, 146 Mo en pic, 89 ms à chaud en médiane sur les trois dernières phrases.
+- 📋 **Prochaine étape** : vérifier les boutons des outils avec LMU ouvert sur l’installation Windows et écouter les deux étapes mises à jour.
+
+### 2026-12-06 — Effet radio et prononciations de la visite guidée
+
+- ✅ La visite possède 15 pistes Cartesia dans chacune des cinq langues. Les 75 MP3 ont été vérifiés. Une fois le quota Cartesia atteint, les 32 pistes restantes ont été reprises du pack v5 avec correspondance exacte du texte, de la voix, du modèle et du débit. Le générateur sait réutiliser ces pistes.
+- ✅ Toutes les étapes passent par la chaîne audio de l’ingénieur. Le profil radio, le volume et la sortie sélectionnés sont appliqués aux enregistrements.
+- ✅ Les pistes françaises de Setups, Overlays, Configuration et Lancer LMU ont été régénérées avec les prononciations voulues. Le manifeste contrôle aussi le texte envoyé à Cartesia pour invalider un enregistrement quand seule la prononciation change.
+- ✅ L’étape Ingénieur radio ouvre `/config?cat=radio` et encadre le bouton de la barre latérale. Vérifié dans Chrome avec les commandes Tauri simulées, avec décodage de la piste française et déclenchement des bips radio. Changelog 1.0.11 renseigné dans les cinq langues. Les 9 583 tests, le typage, ESLint ciblé et le build de production passent.
+- 📋 **Prochaine étape** : réécouter les trois prononciations françaises dans l’application Windows avec le profil radio utilisé en course.
+
+### 2026-12-06 — Suggestions de course et couverture du pack Cartesia
+
+- ✅ Le test radio n’affiche que les questions de course parmi les suggestions. Les échanges simples restent reconnus à la voix et au clavier.
+- ✅ La virgule phonétique après « je » a été retirée. Le texte de la salutation reste identique et sa piste Cartesia a été régénérée. La graphie « jeu » est appliquée au rendu sonore pour préserver les clés des phrases de Derek.
+- ✅ La préparation inclut tous les gabarits fixes du catalogue, même avec des chiffres ou un texte long. Derek cherche d’abord la phrase entière, puis ses morceaux. Piper assure les réponses sans enregistrement ni assemblage disponible.
+- ✅ Les cinq packs v5 atteignent 5 080 phrases et morceaux. Les 31 enregistrements manquants ont été générés. Changelog 1.0.11 mis à jour en cinq langues. Les 9 575 tests, le typage et ESLint passent.
+- ✅ Les cinq archives v5 sont publiées sur le serveur. Leurs fichiers correspondent à leurs manifestes, leurs empreintes SHA-256 correspondent aux archives locales et les cinq URL publiques annoncent les tailles attendues. Le catalogue de l’application référence ces versions, tailles et empreintes. Les six tests Rust du catalogue passent et un test ciblé vérifie la proposition de mise à jour v4 → v5 dans les cinq langues.
+- 📋 **Prochaine étape** : tester la mise à jour d’un pack v4 vers v5 depuis Configuration → Ingénieur radio dans la prochaine version.
+
+### 2026-12-06 — Ordre et voix de la visite guidée
+
+- ✅ La barre du haut et la visite utilisent la même liste de menus visibles. Coach ouvre sa page avant Stratégie et Configuration, puis la visite montre Ingénieur radio et Lancer LMU. Le bouton du jeu a un fond vert plein pendant que LMU tourne.
+- ✅ L’étape Setups explique comment partager un réglage avec la communauté après activation du partage. Narrations Cartesia de Setups, Coach IA, Configuration, Ingénieur radio et Lancer LMU générées dans les cinq langues et embarquées avec l’application.
+- ✅ La phrase « Je te reçois » est envoyée à la synthèse avec la graphie « Jeu, te reçois ». La piste Cartesia de salutation a été régénérée. La version des pistes est intégrée à leur URL pour recharger le nouvel enregistrement.
+- ✅ Le lexique de l’ingénieur reconnaît des insultes supplémentaires en FR, EN, ES, DE et IT. Les tests contrôlent notamment « pd » et « PDF », ainsi que le retrait d’une expression avant une question de course. Changelog 1.0.11 mis à jour en cinq langues.
+- ✅ Contrôlé dans Chrome : ordre des rubriques, menus masqués, texte de partage, lecture des cinq nouvelles pistes et fond vert opaque du bouton lorsque l’état du jeu est simulé, dans les huit thèmes. Les 25 nouvelles pistes de visite sont des MP3 valides. Piper UPMC locuteur 1 émet le phonème /ø/ attendu pour « jeu ». Les 9 571 tests passent.
+- 📋 **Prochaine étape** : écouter les nouvelles pistes dans la visite Windows et relancer LMU pendant la visite pour vérifier l’état du bouton avec le vrai jeu.
+
+### 2026-12-06 — Navigation, voix et remerciements
+
+- ✅ L’étape Application propose Suivant à droite. Retour apparaît dès la deuxième étape. Avec Allan, Suivant est bloqué tant que le fournisseur sélectionné n’a pas de clé API.
+- ✅ Le profil local enregistrait Tom malgré le choix de Pierre comme défaut. Les préférences françaises du profil désignent désormais le modèle UPMC et le locuteur Pierre. La carte Henri affiche le prénom de la voix Piper qu’elle teste et attend la disponibilité de la voix choisie.
+- ✅ Le test radio répond aux salutations, aux questions sur le rôle de l’ingénieur, aux essais radio et aux remerciements avec des pistes Cartesia embarquées dans les cinq langues. Il oriente les questions inconnues vers le Coach IA. Les formulations comme « Tu sers à quoi ? » sont traitées avant les commandes locales. La synthèse française prononce « je » comme « jeu », avec trois réponses françaises régénérées.
+- ✅ Les Crédits remercient les pilotes du forum officiel Le Mans Ultimate, d’OverTake, de Discord et des autres communautés. Changelog 1.0.11 mis à jour en cinq langues.
+- ✅ Parcours vérifié dans Chrome avec des appels natifs simulés : Retour, test d’UPMC avec le locuteur 1, blocage d’Allan et validation ou suppression de la clé, réponses connues et explication pour les questions ouvertes. Les 30 fichiers Cartesia sont des MP3 valides.
+- 📋 **Prochaine étape** : réécouter Pierre dans l’assistant Windows après rechargement du profil et confirmer la prononciation du message « Coucou ».
+
+### 2026-12-06 — Sélection limitée aux modèles Ollama installés
+
+- ✅ Configuration utilise une liste fermée pour le Coach IA et le Coach vocal sur Ollama. Un catalogue vide interdit la sélection et retire le modèle introuvable. Si Ollama ne répond pas, la sélection est indisponible et le réglage est conservé. Un ancien tag `:latest` implicite reste reconnu.
+- ✅ Les tests de connexion utilisent uniquement un modèle Ollama confirmé par le catalogue. Le Coach détecte aussi le cas où le serveur ne contient plus aucun modèle.
+- ✅ Tests de régression sur les identifiants installés, le tag implicite et l’absence de repli vers une liste en cache. Messages et changelog 1.0.11 en cinq langues.
+- ✅ Build Vite, TypeScript et 9 556 tests réussis. Parcours des deux sélecteurs validé sous Chrome avec des réponses natives simulées : choix absent, sélection, perte de connexion, catalogue vide et réponse tardive de l’ancien port. Ollama n’a pas répondu sur le port local par défaut pendant la vérification.
+- 📋 **Prochaine étape** : lancer le Coach sous Windows avec un modèle réel sélectionné et confirmer qu’une question reçoit une réponse.
+
+### 2026-12-06 — En-tête du site et choix de Pierre
+
+- ✅ Le logo LMU Stats Viewer occupe l’emplacement de marque en en-tête. Le personnage et le mot du développeur sont accessibles depuis le pied de page.
+- ✅ Pierre (UPMC, locuteur 1) est confirmé comme voix Piper française par défaut. Le catalogue et la préférence de démarrage désignent UPMC. Changelog 1.0.11 mis à jour en cinq langues.
+- ✅ Site déployé (`2026-12-06_1307 3d6dcd7+modifié`) et ressources de l’accueil et des classements vérifiées sur le site public. Les 78 tests communautaires, le contrôle TypeScript et le test Rust du catalogue Piper passent.
+- 📋 **Prochaine étape** : vérifier la lecture de Pierre au premier lancement avec un profil Windows sans préférence de voix.
+
+### 2026-12-06 — Origine du 26B affiché dans Configuration
+
+- ✅ Le champ Modèle affiche la valeur enregistrée dans `ai_model`. Le rafraîchissement recharge le menu et conserve ce réglage, sauf si l’identifiant est reconnu dans la liste de repli d’un autre fournisseur. `gemma-4-26b-a4b-it` a déjà été présélectionné avec Google lors de l’essai du 4 décembre, mais ne figure pas dans sa liste de repli.
+- 📋 **Prochaine étape** : vérifier après sélection de `gemma4:12b` que le champ conserve ce choix au prochain rafraîchissement de la liste.
+
+### 2026-12-06 — Diagnostic du modèle Ollama dans le Coach IA
+
+- ✅ Le serveur Ollama répond d’après les captures. Le Coach consulte `/api/tags` et le modèle configuré `gemma-4-26b-a4b-it` est absent de la liste affichée. Le catalogue Ollama publie la variante 26B sous `gemma4:26b`. Le modèle `gemma4:12b` figure déjà dans les choix locaux de la capture.
+- 📋 **Prochaine étape** : sélectionner `gemma4:12b` dans Configuration › Coach IA › Modèle, puis poser une question pour valider la réponse du Coach.
+
+### 2026-12-06 — Premier lancement, voix locale et logo du site
+
+- ✅ Logo vectoriel adapté à la palette dans l’assistant et l’en-tête commun du site. Le message invitant à démarrer la détection est réservé à l’écran d’accueil.
+- ✅ La détection utilise le catalogue d’outils existant et affiche les noms trouvés. L’écran de confirmation lit la consigne de vérification du pilote et explique le lanceur d’outils. Pistes Cartesia générées dans les cinq langues, dont la piste française avec « Leuman Ultimate ».
+- ✅ Liste de thèmes groupée dans Configuration et dans l’étape Application. Les réglages de l’ingénieur s’affichent à son activation. Les cartes de voix sont partagées avec Configuration. Derek est proposé par défaut quand il est disponible et la carte indique si le paquet est déjà installé.
+- ✅ L’assistant installe en arrière-plan le modèle Piper par défaut de la langue choisie. Le test de l’ingénieur garde le prénom écrit à l’écran et réserve la prononciation à l’audio. Le test oriente les questions ouvertes vers la configuration du Coach IA. Changelog 1.0.11 mis à jour en cinq langues.
+- ✅ Pierre (UPMC) est rétabli comme valeur de départ après le retour du mainteneur sur Tom, puis confirmé.
+- ✅ Fenêtre de visite guidée élargie à 720 px, texte agrandi et zone de lecture défilante sur les petits écrans. Navigation au clavier vérifiée dans Chrome à 390 × 325 px.
+- ✅ Build Vite et TypeScript, ESLint ciblé, 9 540 tests TypeScript et test Rust du catalogue Piper. Parcours de premier lancement et rendu du site vérifiés dans Chrome avec des réponses natives simulées pour l’assistant. Les cinq pistes de détection sont des MP3 lisibles.
+- ✅ Site public déployé via `community/scripts/deploy.cmd` (version `2026-12-06_1301 3d6dcd7+modifié`). Les 78 tests communautaires sont passés. L’accueil, les classements, les nouvelles versions des ressources, le SVG et la sonde de santé répondent en HTTP 200.
+- 📋 **Prochaine étape** : vérifier le parcours de premier lancement dans l’application Windows.
+
+### 2026-12-06 — Titres et chronos différenciés dans les six thèmes ajoutés
+
+- ✅ Les six variantes appliquent les titres renforcés. Les bandeaux de tracé utilisent un ton neutre propre à la palette et le fond bleu distingue « Votre temps ». L’entrée de changelog 1.0.11 est actualisée dans les cinq langues.
+- ✅ Build Vite et TypeScript. Dans Chrome, styles et fonds vérifiés sur Spa et Spa Endurance dans les huit thèmes, dont les deux originaux avec leurs styles historiques. Le contraste calculé des bandeaux est d’au moins 11,6:1 dans les six variantes. [Aperçu Sombre LMU](maquettes/classements-titres-lmu.png).
+- 📋 **Prochaine étape** : contrôler en situation les sections de circuits comportant plusieurs tracés dans les thèmes retenus pour l’application.
+
+### 2026-12-06 — Ordre de Configuration, proposition de menu principal et titres LMU
+
+- ✅ Ordre de Configuration validé et appliqué. `configNav.ts` fournit l’ordre et la barre latérale ajoute deux séparateurs, avant Setups et Partager. La maquette Configuration reprend cet ordre.
+- ✅ [Maquette du menu principal](maquettes/menu-haut-lmu.png) en Sombre LMU. Regroupement Bilan, En piste, Analyse et Communauté. Config est à droite, près des commandes de la barre. La proposition se consulte dans `mode-sombre.html?nav=grouped#classements`.
+- ✅ Dans Classements, Clair LMU et Sombre LMU affichent le nom du circuit en 16 px et les titres de colonnes ainsi que les tracés en 13 px. Les tracés sont en casse normale sur un fond bleuté. Changelog 1.0.11 en cinq langues pour les deux changements de l’application.
+- ✅ Build Vite et TypeScript. Dans Chrome, ordre de Configuration, ouverture d’Affichage, défilement à 500 px et lisibilité des titres sur Spa et Spa Endurance dans les deux thèmes LMU. La maquette du menu principal a été vérifiée à 500, 900 et 1 440 px.
+- 📋 **Prochaine étape** : faire valider les groupes du menu principal et vérifier les titres sur un circuit comportant plusieurs tracés dans l’application Windows.
+
+### 2026-12-06 — Nouveau logo dans l’en-tête des thèmes
+
+- ✅ Le SVG de la dernière maquette remplace le drapeau et l’ancien libellé dans l’en-tête partagé. Le logo s’affiche sans fond, avec le monogramme à la couleur de marque et le lettrage à la couleur de texte. Le lien vers l’accueil s’annonce dans les cinq langues. Changelog 1.0.11 mis à jour.
+- ✅ TypeScript et build Vite, ESLint ciblé et 9 530 tests. Dans Chrome, contrôle du composant d’en-tête avec les huit thèmes, du focus et de l’ouverture de l’accueil au clavier, et du libellé dans les cinq langues. Le contraste mesuré va de 3,43:1 à 4,70:1 pour le monogramme et de 12,19:1 à 17,47:1 pour le lettrage à 1 280 px de largeur.
+- 📋 **Prochaine étape** : contrôler le logo dans WebView2 au prochain essai de l’application Windows.
+
+### 2026-12-06 — Accès au classement en ligne, état du partage et ordre de Configuration
+
+- ✅ Le lien « Voir le classement en ligne » apparaît à côté du titre avec une icône de lien externe. Le lien garde son repère pilote quand il est disponible. La carte « Sessions partagées » affiche le compteur et le badge vert « Partage activé ». Accessible dans l’application et dans la maquette. Changelog 1.0.11 en cinq langues.
+- ✅ Build Vite et TypeScript. Dans Chrome, lien public et personnalisé, compteur unique, état vert dans la carte et accès au réglage quand le partage est coupé. Maquette et six aperçus actualisés.
+- Proposition de menu : recherche, Vue d’ensemble, puis réglages de base (Le jeu et moi, Affichage), pilotage (Setups, Ingénieur radio, Coach IA, Régie tablette), partage et support (Partager, Maintenance, Crédits).
+- 📋 **Prochaine étape** : faire valider l’ordre des rubriques de Configuration avant de modifier le menu.
+
+### 2026-12-06 — U élargi et lettrage Stats Viewer rétabli
+
+- ✅ [Maquette PNG](maquettes/lmu-stats-viewer-logo-lettering-v2.png) et [fichier vectoriel](maquettes/lmu-stats-viewer-logo-lettering-v2.svg). Le U a été élargi de 23 % et rapproché du M en gardant son inclinaison. Le bloc « STATS VIEWER » reprend les contours et les espacements de la première version fuchsia. Rendu vérifié à 2 220 × 576 px.
+- 📋 **Prochaine étape** : valider l’équilibre du logo et sa lisibilité aux dimensions de l’en-tête.
+
+### 2026-12-06 — Couleurs de la jauge de classement communes aux thèmes
+
+- ✅ Rétabli le dégradé vert, jaune, orange et rouge dans « Où vous êtes », avec curseur blanc et repère médian sombre. Les thèmes contrastés et LMU reprennent ces couleurs. Changelog 1.0.11 mis à jour en cinq langues.
+- ✅ Build Vite et TypeScript. Dégradé, repères et position du curseur vérifiés dans Chrome pour les huit thèmes. Les aperçus des variantes et la maquette d’origine ont été actualisés.
+- 📋 **Prochaine étape** : comparer les variantes de thème en gardant cette jauge comme repère commun.
+
+### 2026-12-06 — Lettrage retracé à partir du logo joint
+
+- ✅ [Logo vectoriel](maquettes/lmu-stats-viewer-logo-lettering.svg) et [export PNG](maquettes/lmu-stats-viewer-logo-lettering.png) redessinés en prenant uniquement l’image fournie comme référence. Le monogramme de gauche est retracé, le U provient de « ULTIMATE », les lettres présentes dans le visuel ont été reprises et les V, W et R construits selon leurs proportions. Le fuchsia `#E62456` est relevé sur l’image jointe. Rendu vérifié à 2 124 × 576 px.
+- 📋 **Prochaine étape** : faire valider ce lettrage et mesurer sa lisibilité dans l’en-tête avant intégration.
 
 ### 2026-12-06 — U rendu lisible dans le logo LMU Stats Viewer
 

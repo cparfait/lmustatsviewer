@@ -7,6 +7,7 @@
 //
 //   node scripts/voice-pack/build.mjs --langs fr --zip            archive à publier (+ ligne pour assets.rs)
 //   node scripts/voice-pack/build.mjs --langs fr,en --onboarding  voix de l'assistant (public/voice/onboarding)
+//   node scripts/voice-pack/build.mjs --langs fr,en --onboarding --out voice-pack/v5  réutilise les pistes du pack v5
 //
 // Options : --out <dossier> (défaut voice-pack/), --cache <dossier tts_cloud de l'app>, --version <N>.
 

@@ -31,7 +31,10 @@ export default defineConfig(async () => ({
       ? { protocol: "ws", host, port: 1421 }
       : undefined,
     watch: {
-      ignored: ["**/src-tauri/**"],
+      // `maquettes/` : essais hors dépôt (dont des profils Chrome temporaires aux
+      // fichiers verrouillés, qui font planter la surveillance avec EBUSY).
+      // `*-chrome-*` : profils Chrome temporaires créés à la racine par des outils de capture.
+      ignored: ["**/src-tauri/**", "**/maquettes/**", "**/*-chrome-*/**"],
     },
   },
 

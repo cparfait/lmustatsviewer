@@ -563,7 +563,12 @@ function chrome() {
   const header = document.querySelector("header.site-header");
   header.innerHTML = `
     <div class="wrap header-inner">
-      <div class="brand-wrap"><button type="button" class="dev-note-btn" aria-expanded="false" title="${esc(t("footer.soloTip"))}" aria-label="${esc(t("footer.soloTip"))}"><img class="brand-logo" src="/assets/icon-32.png?v=1" alt=""></button><a class="brand" href="/"><span>LMU Stats Viewer</span></a></div>
+      <a class="brand" href="/" aria-label="LMU Stats Viewer">
+        <svg class="brand-wordmark" width="154" height="32" viewBox="21 14 327 68" aria-hidden="true" focusable="false">
+          <use class="brand-monogram" href="/assets/lmu-wordmark.svg#monogram"></use>
+          <use href="/assets/lmu-wordmark.svg#lettering"></use>
+        </svg>
+      </a>
       <nav class="nav" id="nav">${NAV.map(([href, k]) => `<a href="${href}"${current(href) ? ' aria-current="page"' : ""}>${esc(t(k))}</a>`).join("")}</nav>
       <div class="header-actions">
         <div class="dsearch"><input class="search" id="driverSearch" placeholder="${esc(t("search.ph"))}" autocomplete="off"><div class="dsearch-list" id="driverResults" hidden></div></div>
@@ -683,8 +688,8 @@ function chrome() {
 }
 
 /**
- * Le mot du développeur (« un passionné, seul… ») : plus dans le pied de page, mais dans une
- * bulle qui s'ouvre d'un clic sur le petit personnage (logo de l'en-tête et du pied de page).
+ * Le mot du développeur (« un passionné, seul… ») s’ouvre dans une bulle
+ * au clic sur le personnage du pied de page.
  */
 let devNoteOpen = null;
 function toggleDevNote(btn) {

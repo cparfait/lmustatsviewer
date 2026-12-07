@@ -87,6 +87,8 @@ pub struct RegieDevice {
     pub screen: String,
     pub ip: String,
     pub seen_s: u64,
+    /// Écran coupé depuis l'app : la tablette reste connectée mais ne reçoit plus de données.
+    pub paused: bool,
 }
 
 struct Shared {
@@ -131,6 +133,8 @@ struct DevCmd {
 /// Appareils vus et ordres en attente (peu d'appareils : listes simples).
 static DEVICES: Mutex<Vec<(String, Dev)>> = Mutex::new(Vec::new());
 static CMDS: Mutex<Vec<(String, DevCmd)>> = Mutex::new(Vec::new());
+/// Tablettes coupées depuis l'app (identifiants), jusqu'à ce qu'on les rallume.
+static PAUSED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Un appareil muet depuis plus longtemps est oublié.
 const DEVICE_TTL: Duration = Duration::from_secs(600);
 
@@ -281,6 +285,26 @@ pub fn regie_rename_device(device: String, name: String) -> Result<(), AppError>
     Ok(())
 }
 
+fn is_paused(id: &str) -> bool {
+    PAUSED.lock().map(|p| p.iter().any(|k| k == id)).unwrap_or(false)
+}
+
+/// Coupe (`paused`) ou rallume l'écran d'une tablette : coupée, elle affiche « Écran coupé »
+/// et ne reçoit plus de données, sans perdre sa connexion ni son code.
+#[tauri::command]
+pub fn regie_set_device_paused(device: String, paused: bool) -> Result<(), AppError> {
+    if !valid_device_id(&device) {
+        return Err(AppError::Internal(format!("unknown device {device}")));
+    }
+    if let Ok(mut p) = PAUSED.lock() {
+        p.retain(|k| *k != device);
+        if paused {
+            p.push(device);
+        }
+    }
+    Ok(())
+}
+
 fn devices_list() -> Vec<RegieDevice> {
     let mut out: Vec<RegieDevice> = DEVICES
         .lock()
@@ -293,6 +317,7 @@ fn devices_list() -> Vec<RegieDevice> {
                     screen: v.screen.clone(),
                     ip: v.ip.to_string(),
                     seen_s: v.seen.elapsed().as_secs(),
+                    paused: is_paused(id),
                 })
                 .collect()
         })
@@ -619,6 +644,11 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
                 let name = query_param(&req.path, "name").unwrap_or_default();
                 let scr = query_param(&req.path, "scr").unwrap_or_default();
                 note_device(d, &name, &scr, name_ack, peer);
+            }
+            // Tablette coupée depuis l'app : aucune donnée, seulement les ordres (thème, écran, nom).
+            if dev.as_deref().is_some_and(is_paused) {
+                json(&stream, "200 OK", &serde_json::json!({"connected": false, "ui_paused": true, "ui_theme": theme_name(), "ui_push": push_json(dev.as_deref()), "ui_name": dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null)}));
+                return;
             }
             let frame = live::last_frame().and_then(|d| serde_json::to_value(d).ok());
             let Some(frame) = frame else {
@@ -1017,6 +1047,11 @@ mod tests {
         assert!(regie_push_screen("tyres".into(), Some("bad id".into())).is_err());
         note_device("devtabletA1", "Ancien", "gear", 0, ip);
         regie_rename_device("devtabletA1".into(), "Volant".into()).unwrap();
+        assert!(regie_set_device_paused("bad id".into(), true).is_err());
+        regie_set_device_paused("devtabletA1".into(), true).unwrap();
+        assert!(is_paused("devtabletA1") && !is_paused("devtabletB2"));
+        regie_set_device_paused("devtabletA1".into(), false).unwrap();
+        assert!(!is_paused("devtabletA1"));
         let n = name_json("devtabletA1", 0);
         assert_eq!(n["name"], "Volant");
         note_device("devtabletA1", "Ancien", "gear", 0, ip);

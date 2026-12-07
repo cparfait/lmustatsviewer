@@ -38,7 +38,7 @@ import type { SessionDetail, TelemetryMeta, CoachNote } from "@/lib/api";
 import { fetchBenchmarks, findBenchmark, computeTier } from "@/lib/ohne_speed";
 import { formatTime } from "@/lib/utils";
 import { getProvider } from "@/lib/ai/providers";
-import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
+import { findOllamaModel, ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { converseStream, friendlyError } from "@/lib/ai/coach";
 import { buildPostRaceContext } from "@/lib/ai/context/postrace-context";
 import { computeDebrief, debriefContextText } from "@/lib/debrief/compute";
@@ -55,6 +55,8 @@ import type { LapLinks } from "@/lib/ai/lapLinks";
 import { registerCoachDictation } from "@/lib/coachDictation";
 import { splitCharts } from "@/lib/ai/coachCharts";
 import { CoachChart } from "@/components/CoachChart";
+import { CoachSetupCard } from "@/components/CoachSetupCard";
+import { coachSetupContext, coachSetupPendingNote, prepareCoachSetup, type CoachSetupDraft } from "@/lib/ai/coachSetup";
 import { AiAnswer } from "@/components/AiAnswer";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
@@ -88,7 +90,13 @@ const HISTORY_TAIL = 8;
  *  rubriques que 600 jetons coupaient en route (retour du mainteneur, 2026-12-05). */
 const ASK_MAX_TOKENS = 1500;
 
-type Turn = { role: "user" | "assistant"; content: string; display?: string };
+type Turn = {
+  role: "user" | "assistant";
+  content: string;
+  display?: string;
+  /** Setup complet préparé par l'app pour cette question (carte sous la réponse). */
+  setup?: CoachSetupDraft;
+};
 
 /** Objectif structuré proposé par le coach (bloc JSON de l'analyse complète). */
 export interface CoachObjective {
@@ -281,6 +289,7 @@ export function CoachPanel({
   // éteint/absent ou si le modèle choisi n'y est pas installé.
   const [reach, setReach] = useState<"ok" | "checking" | "down" | "noModel">("ok");
   const [reachTry, setReachTry] = useState(0);
+  const ollamaPort = useAppStore((s) => aiProvider === "ollama" ? s.aiOllamaPort : undefined);
   useEffect(() => {
     const p = getProvider(aiProvider);
     if (!p || p.needsKey || !aiModel) {
@@ -292,8 +301,10 @@ export function CoachPanel({
     ai.listModels(p.modelsUrl(""), p.buildHeaders(""))
       .then((raw) => {
         if (!alive) return;
-        const ids = p.parseModels(raw).map((m) => m.id);
-        const has = ids.length === 0 || ids.some((id) => id === aiModel || id === `${aiModel}:latest`);
+        const models = p.parseModels(raw);
+        const has = p.id === "ollama"
+          ? !!findOllamaModel(models, aiModel)
+          : models.length === 0 || models.some(({ id }) => id === aiModel || id === `${aiModel}:latest`);
         setReach(has ? "ok" : "noModel");
       })
       .catch(() => {
@@ -302,7 +313,7 @@ export function CoachPanel({
     return () => {
       alive = false;
     };
-  }, [aiProvider, aiModel, reachTry]);
+  }, [aiProvider, aiModel, reachTry, ollamaPort]);
 
   // Ollama : modèle installé ≠ modèle en mémoire. Pas chargé, la première réponse
   // attend son chargement (plusieurs secondes, parfois plus d'une minute) : on le
@@ -478,7 +489,9 @@ export function CoachPanel({
     if (!m) return;
     const chunk = stripMarkdown(m[0]).trim();
     spokenRef.current += m[0].length;
-    if (chunk) speak(chunk, i18n.language, "chatty");
+    // Hors course : la voix choisie (Allan compris, même un serveur local lent) a le temps de
+    // parler ; les phrases attendent leur tour au lieu d'expirer.
+    if (chunk) speak(chunk, i18n.language, "chatty", 10 * 60_000, { patient: true });
   };
 
   useEffect(() => {
@@ -619,16 +632,45 @@ export function CoachPanel({
     try {
       const isFirst = thread.length === 0;
       const context = isFirst ? await resolveContext(q) : "";
-      const extra = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
+      const followUp = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
+      // « Fais-moi un setup complet… » : l'app prépare le fichier, le coach l'explique.
+      // Réponse courte à « quelle voiture ? / quel circuit ? » : complète la demande de setup en attente.
+      const lastUser = [...thread].reverse().find((x) => x.role === "user");
+      const pending = lastUser?.setup && (lastUser.setup.status === "noCar" || lastUser.setup.status === "noTrack") ? lastUser.setup : null;
+      const hint = { car: combo?.car, track: combo?.track };
+      const setup = await prepareCoachSetup(q, hint)
+        .then((s) => s ?? (pending && q.split(/\s+/).length <= 8 ? prepareCoachSetup(`${pending.question} ${q}`, hint) : null))
+        .catch(() => null);
+      const setupText = setup
+        ? coachSetupContext(setup, {
+            profile: (p) => t(`lab.profiles.p.${p}`),
+            profileDesc: (p) => t(`lab.profiles.d.${p}`),
+            lever: (l) => t(`setupAssistant.lever.${l}`),
+            why: (l, up) => t(`lab.profiles.why.${l}.${up ? "up" : "down"}`),
+          })
+        : "";
+      // Suite d'une demande de setup en attente (« tu ne peux pas le faire ? ») : rappel de l'état réel.
+      const lastSetup = lastUser?.setup;
+      const pendingNote = !setup && lastSetup && lastSetup.status !== "ok" ? coachSetupPendingNote(lastSetup) : "";
+      const extra = [followUp, setupText, pendingNote].filter(Boolean).join("\n\n");
       const user: Turn = {
         role: "user",
         content: isFirst
-          ? `${q}\n\n--- Session data ---\n${context}`
+          ? `${q}\n\n--- Session data ---\n${[context, setupText].filter(Boolean).join("\n\n")}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,
         display: q,
+        ...(setup ? { setup } : {}),
       };
+      // Voiture, circuit ou base manquants : l'app répond elle-même (le modèle inventait
+      // voiture, circuit et réglages) ; la carte dessous fait valider le combo.
+      if (setup && setup.status !== "ok") {
+        setOpen(true);
+        setThread([...thread, user, { role: "assistant", content: t("lab.coachSetup.reply") }]);
+        setScrollTick((n) => n + 1);
+        return;
+      }
       void runTurn([...thread, user], ASK_MAX_TOKENS);
     } finally {
       sendingRef.current = false;
@@ -707,7 +749,7 @@ export function CoachPanel({
     }
     if (!lastAnswer) return;
     setReading(true);
-    announceAnswer(stripMarkdown(lastAnswer), i18n.language, () => setReading(false));
+    announceAnswer(stripMarkdown(lastAnswer), i18n.language, () => setReading(false), { patient: true });
   };
 
   const copy = async () => {
@@ -892,17 +934,19 @@ export function CoachPanel({
                     </div>
                   </div>
                 ) : (
-                  <AssistantTurn
-                    key={i}
-                    text={turn.content}
-                    links={lapLinks}
-                    names={driverNames}
-                    canPin={!!combo}
-                    onPin={pinObjective}
-                    pinLabel={t("coach.pin")}
-                    header={t("coach.objectives")}
-                    streaming={busy && i === thread.length - 1}
-                  />
+                  <div key={i}>
+                    <AssistantTurn
+                      text={turn.content}
+                      links={lapLinks}
+                      names={driverNames}
+                      canPin={!!combo}
+                      onPin={pinObjective}
+                      pinLabel={t("coach.pin")}
+                      header={t("coach.objectives")}
+                      streaming={busy && i === thread.length - 1}
+                    />
+                    {thread[i - 1]?.setup && <CoachSetupCard draft={thread[i - 1].setup!} />}
+                  </div>
                 ),
               )}
               {/* Rien d'écrit encore : message en grand au centre ; dès que la réponse arrive, discret. */}

@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import { cn, formatTime, formatDateTime } from "@/lib/utils";
 import { usePageState } from "@/lib/usePageState";
-import { paramLabel } from "@/lib/setupParams";
+import { classifyParam, groupByGarage } from "@/lib/setupParams";
 import { SetupAssistantPanel } from "@/components/SetupAssistantPanel";
 import { SetupAuditPanel } from "@/components/SetupAuditPanel";
 import { SetupProfilesPanel } from "@/components/SetupProfilesPanel";
@@ -91,66 +91,6 @@ const TABS: { id: TabId; icon: typeof Cog; labelKey: string }[] = [
 /** Onglets qui ne listent pas des paramètres du fichier. */
 const PANEL_TABS: TabId[] = ["meta", "assistant", "audit", "profiles", "plates", "share"];
 
-/** Clé i18n des libellés de sections brutes du `.svm`. */
-const SECTION_LABEL_KEYS: Record<string, string> = {
-  GENERAL: "setupDetail.secGeneral",
-  ENGINE: "setupDetail.secEngine",
-  DRIVELINE: "setupDetail.secDriveline",
-  CONTROLS: "setupDetail.secControls",
-  SUSPENSION: "setupDetail.secSuspension",
-  FRONTLEFT: "setupDetail.secFrontLeft",
-  FRONTRIGHT: "setupDetail.secFrontRight",
-  REARLEFT: "setupDetail.secRearLeft",
-  REARRIGHT: "setupDetail.secRearRight",
-  FRONTWING: "setupDetail.secFrontWing",
-  REARWING: "setupDetail.secRearWing",
-  BODYAERO: "setupDetail.secBodyAero",
-  LEFTFENDER: "setupDetail.secLeftFender",
-  RIGHTFENDER: "setupDetail.secRightFender",
-  BASIC: "setupDetail.secBasic",
-};
-
-/** Libellé localisé d'une section `.svm` (le nom brut sert de repli). */
-const sectionLabel = (
-  name: string,
-  t: (k: string) => string
-): string => {
-  const key = SECTION_LABEL_KEYS[name.toUpperCase()];
-  return key ? t(key) : name;
-};
-
-/**
- * Classe un paramètre `.svm` dans un onglet. Tout paramètre est classé
- * (l'onglet « Châssis » sert de fourre-tout) → aucune donnée perdue.
- */
-function classifyParam(section: string, key: string): TabId {
-  const s = section.toUpperCase();
-  const k = key.toLowerCase();
-  // `Notes` de [GENERAL] est rendu par l'onglet « Temps & Notes »
-  // (MetaPanel le lit directement). On l'exclut des autres onglets pour
-  // éviter le doublon — sinon il apparaissait dans « Châssis » (fourre-tout).
-  if (s === "GENERAL" && k === "notes") return "meta";
-  if (s === "ENGINE" || s === "DRIVELINE" || s === "CONTROLS") {
-    return "drivetrain";
-  }
-  if (s === "SUSPENSION") {
-    if (/bump|rebound/.test(k)) return "dampers";
-    if (/antisway/.test(k)) return "chassis";
-    return "suspension";
-  }
-  if (
-    s === "FRONTLEFT" ||
-    s === "FRONTRIGHT" ||
-    s === "REARLEFT" ||
-    s === "REARRIGHT"
-  ) {
-    if (/bump|rebound/.test(k)) return "dampers";
-    if (/spring|rideheight|packer|tender/.test(k)) return "suspension";
-    return "wheels";
-  }
-  return "chassis";
-}
-
 /**
  * Index suivant d'un réglage (jamais sous 0). Un réglage resté « par défaut »
  * n'a pas d'index dans le fichier : on part de celui que retrouve la table des
@@ -168,7 +108,7 @@ function bump(value: string, delta: number, start: number | null): string | null
 const unquote = (v: string) => v.replace(/^"(.*)"$/s, "$1");
 
 export function SetupDetail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // `?edit=1` après une création → on entre directement en mode édition
@@ -355,26 +295,26 @@ export function SetupDetail() {
     [editing, draft, svm]
   );
 
-  // Sections (avec leurs paramètres) appartenant à l'onglet actif ; les
+  // Réglages de l'onglet actif, rangés par rubrique comme au garage ; les
   // réglages figés sont repliés sauf demande (compteur `hiddenFixed`).
-  const { tabSections, hiddenFixed } = useMemo(() => {
-    if (PANEL_TABS.includes(activeTab)) return { tabSections: [], hiddenFixed: 0 };
+  const { tabGroups, hiddenFixed } = useMemo(() => {
+    if (PANEL_TABS.includes(activeTab)) return { tabGroups: [], hiddenFixed: 0 };
     let hidden = 0;
-    const out = sections
-      .map((s) => ({
-        name: s.name,
-        params: s.params.filter((p) => {
-          if (classifyParam(s.name, p.key) !== activeTab) return false;
-          if (!showFixed && isFixedParam(p)) {
-            hidden++;
-            return false;
-          }
-          return true;
-        }),
-      }))
-      .filter((s) => s.params.length > 0);
-    return { tabSections: out, hiddenFixed: hidden };
-  }, [sections, activeTab, showFixed]);
+    const visible = sections.map((s) => ({
+      name: s.name,
+      params: s.params.filter((p) => {
+        if (classifyParam(s.name, p.key) !== activeTab) return false;
+        if (!showFixed && isFixedParam(p)) {
+          hidden++;
+          return false;
+        }
+        return true;
+      }),
+    }));
+    const groups = groupByGarage(visible, (p) => p.key).find((b) => b.tab === activeTab)?.groups ?? [];
+    return { tabGroups: groups, hiddenFixed: hidden };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- i18n.language : libellés du garage à recalculer au changement de langue
+  }, [sections, activeTab, showFixed, i18n.language]);
 
   // Réglages réglables par onglet (pastille du menu de gauche).
   const tabCounts = useMemo(() => {
@@ -594,28 +534,28 @@ export function SetupDetail() {
                     </button>
                   )}
                 </div>
-                {tabSections.length === 0 ? (
+                {tabGroups.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-8 text-center">
                     {t("setupDetail.noParams")}
                   </p>
                 ) : (
-                  tabSections.map((section) => (
-                    <div key={section.name}>
+                  tabGroups.map((group) => (
+                    <div key={group.group}>
                       <h3 className="text-micro font-bold uppercase tracking-[0.18em] text-primary mb-1.5 pb-1 border-b border-primary/15">
-                        {sectionLabel(section.name, t)}
+                        {group.label}
                       </h3>
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-0.5">
-                        {section.params.map((p) => {
+                        {group.rows.map(({ section: sectionName, item: p, info }) => {
                           const fixed = isFixedParam(p);
-                          const idx = currentIndex(section.name, p);
-                          const orig = original(section.name, p.key);
+                          const idx = currentIndex(sectionName, p);
+                          const orig = original(sectionName, p.key);
                           const changed = editing && orig != null && orig.value !== p.value;
                           // En édition, un index changé n'a plus le texte d'origine : on
                           // montre celui que la table des crans connaît pour le nouvel index.
-                          const shown = changed ? displayAt(section.name, p.key, indexOf(p)) : displayOf(p);
+                          const shown = changed ? displayAt(sectionName, p.key, indexOf(p)) : displayOf(p);
                           return (
                             <div
-                              key={p.key}
+                              key={`${sectionName}|${p.key}`}
                               className={cn(
                                 "flex items-center justify-between gap-3 px-2 py-1.5 rounded-md border transition-colors",
                                 changed
@@ -624,8 +564,8 @@ export function SetupDetail() {
                                 fixed && "opacity-60"
                               )}
                             >
-                              <span className="text-xs truncate min-w-0" title={`[${section.name}] ${p.key}`}>
-                                {paramLabel(p.key)}
+                              <span className="text-xs truncate min-w-0" title={`[${sectionName}] ${p.key}`}>
+                                {info.label}
                               </span>
                               <div className="flex items-center gap-2 shrink-0">
                                 <div className="flex flex-col items-end leading-tight">
@@ -652,15 +592,15 @@ export function SetupDetail() {
                                       disabled={idx == null}
                                       onClick={() => {
                                         const v = bump(p.value, -1, idx);
-                                        if (v != null) setParamValue(section.name, p.key, v);
+                                        if (v != null) setParamValue(sectionName, p.key, v);
                                       }}
                                     >
                                       <Minus className="h-3 w-3" />
                                     </Button>
                                     <input
                                       value={p.value}
-                                      onChange={(e) => setParamValue(section.name, p.key, e.target.value)}
-                                      aria-label={paramLabel(p.key)}
+                                      onChange={(e) => setParamValue(sectionName, p.key, e.target.value)}
+                                      aria-label={info.fullLabel}
                                       placeholder={idx != null ? String(idx) : ""}
                                       className="w-14 rounded border border-input bg-background px-1.5 py-0.5 font-mono text-xs text-right focus:outline-none focus:ring-1 focus:ring-ring"
                                     />
@@ -672,7 +612,7 @@ export function SetupDetail() {
                                       disabled={idx == null}
                                       onClick={() => {
                                         const v = bump(p.value, 1, idx);
-                                        if (v != null) setParamValue(section.name, p.key, v);
+                                        if (v != null) setParamValue(sectionName, p.key, v);
                                       }}
                                     >
                                       <Plus className="h-3 w-3" />

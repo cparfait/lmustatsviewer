@@ -62,13 +62,19 @@ export const ollamaLoadedUrl = () => `${base()}/api/ps`;
 /** Chargement d'un modèle sans rien générer (`POST /api/generate` sans prompt). */
 export const ollamaLoadUrl = () => `${base()}/api/generate`;
 
+function matchesOllamaModel(id: string, model: string): boolean {
+  return id === model || id === `${model}:latest`;
+}
+
+/** Retrouve aussi les anciens choix enregistrés sans le tag implicite latest. */
+export function findOllamaModel(models: ModelInfo[], model: string): ModelInfo | undefined {
+  return models.find((entry) => matchesOllamaModel(entry.id, model));
+}
+
 /** Le modèle `model` est-il en mémoire, d'après la réponse de `/api/ps` ? */
 export function ollamaIsLoaded(raw: unknown, model: string): boolean {
   const r = raw as { models?: { name?: string; model?: string }[] };
-  return (r.models ?? []).some((m) => {
-    const id = m.name ?? m.model ?? "";
-    return id === model || id === `${model}:latest`;
-  });
+  return (r.models ?? []).some((m) => matchesOllamaModel(m.name ?? m.model ?? "", model));
 }
 
 interface OllamaChatResponse {
@@ -158,7 +164,8 @@ export const ollamaProvider: AIProvider = {
 
   parseModels: (raw) => {
     const r = raw as OllamaTagsResponse;
-    return (r.models ?? [])
+    if (!Array.isArray(r?.models)) throw new Error("Réponse Ollama invalide pour la liste des modèles");
+    return r.models
       .map<ModelInfo>((m) => ({
         id: m.name ?? m.model ?? "",
         label: m.name ?? m.model ?? "",

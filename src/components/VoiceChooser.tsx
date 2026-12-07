@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 /**
  * Config › Audio / Voix › « La voix » : un seul choix, en trois cartes, entre les trois
  * voix possibles de l'ingénieur (réorganisation du 2026-12-02, « on ne comprend rien aux
@@ -18,11 +17,28 @@ import { updateCloudVoice } from "@/lib/cloudVoice";
 import { setVoicePackEnabled } from "@/lib/voicePack";
 import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
+import { useAppStore } from "@/stores/app";
+import { CloudVoiceQuick } from "@/components/CloudVoicePrepare";
+import { VoiceDownloads, type PiperPick } from "@/components/VoiceDownloads";
+import { VoicePackRow } from "@/components/VoicePackRow";
 
-/** `extra` : à côté du prénom de la voix choisie (coche + « Tester ») ; `below` : sous sa carte. */
-export function VoiceChooser({ below, extra }: { below?: ReactNode; extra?: ReactNode } = {}) {
+export function VoiceChooser({ piperPick, onInstalled }: { piperPick: PiperPick; onInstalled?: () => void }) {
   const { t } = useTranslation();
-  const { choice, naturalAvailable } = useVoiceChoice();
+  const { choice, naturalAvailable, naturalInstalled } = useVoiceChoice();
+  const voiceEngine = useAppStore((s) => s.voiceEngine);
+  const piperSelected = choice === "pc" && voiceEngine === "piper";
+  const below = choice === "natural" ? (
+    <VoicePackRow hideSwitch part="row" />
+  ) : piperSelected && onInstalled ? (
+    <VoiceDownloads kind="tts" variant="single" noName onInstalled={onInstalled} pick={piperPick} />
+  ) : undefined;
+  const extra = choice === "natural" && naturalInstalled ? (
+    <VoicePackRow hideSwitch part="inline" />
+  ) : piperSelected ? (
+    <VoiceDownloads kind="tts" variant="single" inline pick={piperPick} />
+  ) : choice === "online" ? (
+    <CloudVoiceQuick />
+  ) : undefined;
 
   const pick = (c: VoiceChoice) => {
     if (c === "online") {
@@ -44,7 +60,7 @@ export function VoiceChooser({ below, extra }: { below?: ReactNode; extra?: Reac
           value: "natural",
           icon: Sparkles,
           title: VOICE_NAMES.natural,
-          desc: `${t("config.voiceChoiceNatural")}. ${naturalAvailable ? t("config.voiceChoiceNaturalDesc") : t("config.voiceChoiceNaturalSoon")}`,
+          desc: `${t(naturalInstalled ? "config.voiceChoiceNaturalInstalled" : "config.voiceChoiceNatural")}. ${naturalAvailable ? t("config.voiceChoiceNaturalDesc") : t("config.voiceChoiceNaturalSoon")}`,
           tag: naturalAvailable ? t("voicePack.recommended") : undefined,
           disabled: !naturalAvailable,
         },

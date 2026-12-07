@@ -72,21 +72,25 @@ export function ChoiceCards<T extends string>({
               className={cn(
                 "flex cursor-pointer flex-col items-start gap-1 rounded-md border p-3 text-left transition-colors",
                 below && cn(CARD_ORDER[i], "sm:order-none"),
-                on ? "border-primary bg-primary/10" : "border-border hover:bg-accent/40",
+                // Choix retenu en vert dans tous les thèmes (la couleur du thème, rouge
+                // dans plusieurs, laisserait croire à une erreur).
+                on ? "border-success bg-success/10" : "border-border hover:bg-accent/40",
                 c.disabled && "cursor-not-allowed opacity-60 hover:bg-transparent",
               )}
             >
-              <span className="flex w-full items-center gap-2">
-                <span
-                  className={cn(
-                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
-                    on ? "border-primary" : "border-muted-foreground/50",
-                  )}
-                >
-                  {on && <span className="h-2 w-2 rounded-full bg-primary" />}
+              <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                      on ? "border-success" : "border-muted-foreground/50",
+                    )}
+                  >
+                    {on && <span className="h-2 w-2 rounded-full bg-success" />}
+                  </span>
+                  {Icon && <Icon className={cn("h-4 w-4 shrink-0", on ? "text-success" : "text-primary")} />}
+                  <span className="break-words text-sm font-medium">{c.title}</span>
                 </span>
-                {Icon && <Icon className="h-4 w-4 shrink-0 text-primary" />}
-                <span className="text-sm font-medium">{c.title}</span>
                 {c.extra ? (
                   <span className="ml-auto" onClick={(e) => e.stopPropagation()}>
                     {c.extra}
@@ -95,7 +99,15 @@ export function ChoiceCards<T extends string>({
                   c.tag && <span className="ml-auto text-mini text-muted-foreground">{c.tag}</span>
                 )}
               </span>
-              <span className="text-xs text-muted-foreground">{c.desc}</span>
+              {/* Une phrase par ligne : plus lisible qu'un paragraphe serré. */}
+              <span className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                {c.desc
+                  .split(/(?<=[.!?])\s+(?=\S)/)
+                  .filter(Boolean)
+                  .map((sentence, i) => (
+                    <span key={i}>{sentence}</span>
+                  ))}
+              </span>
             </div>
           );
         })}

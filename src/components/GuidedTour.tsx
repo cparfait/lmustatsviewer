@@ -11,7 +11,7 @@
  * (`tour.*`). L'état d'ouverture vit dans `stores/tour.ts`.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -43,10 +43,13 @@ import { cn } from "@/lib/utils";
 import { narrate, setTourVoiceEnabled, stopNarration, tourVoiceEnabled } from "@/lib/tourNarration";
 import { onSpeechEvent } from "@/lib/voice";
 import { useTourStore } from "@/stores/tour";
+import { useAppStore } from "@/stores/app";
+import { visibleMainMenu, type MainMenuKey } from "@/lib/mainMenu";
+import { loadTourRecording, TOUR_BUNDLED_CLIPS, type TourSlideKey } from "@/lib/onboardingNarration";
 
 interface Slide {
   /** Préfixe des clés i18n (`tour.<key>Title`, `<key>Desc`, `<key>P1…`). */
-  key: string;
+  key: TourSlideKey;
   icon: React.ReactNode;
   points: number;
   /** Page à ouvrir pour l'étape (rien = on reste où l'on est). */
@@ -55,36 +58,20 @@ interface Slide {
   target?: string;
 }
 
-// Une étape par entrée du menu, dans l'ordre de la barre (gauche → droite), puis
-// les deux fonctions vocales réglées dans Config, le bouton de lancement du jeu
-// et l'aide. Live n'a pas de `route` : la page s'ouvre en plein écran, sans la
-// barre de menu (`App` : `isLive`), ce qui ferait disparaître la visite.
-const SLIDES: Slide[] = [
-  { key: "welcome", icon: <Compass className="h-5 w-5" />, points: 3 },
-  { key: "profile", icon: <User className="h-5 w-5" />, points: 3, route: "/profile", target: "nav-profile" },
-  { key: "records", icon: <Trophy className="h-5 w-5" />, points: 3, route: "/", target: "nav-records" },
-  { key: "sessions", icon: <List className="h-5 w-5" />, points: 3, route: "/sessions", target: "nav-sessions" },
-  { key: "community", icon: <Gauge className="h-5 w-5" />, points: 3, route: "/classement", target: "nav-community" },
-  { key: "setups", icon: <Warehouse className="h-5 w-5" />, points: 3, route: "/setups", target: "nav-setups" },
-  { key: "live", icon: <Radio className="h-5 w-5" />, points: 3, target: "nav-live" },
-  { key: "strategy", icon: <Fuel className="h-5 w-5" />, points: 3, route: "/strategy", target: "nav-strategy" },
-  { key: "overlays", icon: <LayoutGrid className="h-5 w-5" />, points: 3, route: "/overlays", target: "nav-overlays" },
-  { key: "telemetry", icon: <Activity className="h-5 w-5" />, points: 3, route: "/telemetry", target: "nav-telemetry" },
-  { key: "config", icon: <Settings className="h-5 w-5" />, points: 3, route: "/config", target: "nav-config" },
-  { key: "spotter", icon: <Mic className="h-5 w-5" />, points: 3, route: "/config?cat=voice", target: "nav-config" },
-  { key: "coach", icon: <Brain className="h-5 w-5" />, points: 3, route: "/config?cat=ai", target: "nav-config" },
-  { key: "play", icon: <Rocket className="h-5 w-5" />, points: 1, target: "play" },
-  { key: "finish", icon: <Flag className="h-5 w-5" />, points: 3, route: "/", target: "help" },
-];
+const MENU_ICONS: Record<MainMenuKey, typeof Compass> = {
+  profile: User, records: Trophy, sessions: List, community: Gauge, setups: Warehouse,
+  live: Radio, overlays: LayoutGrid, telemetry: Activity, coach: Brain, strategy: Fuel, config: Settings,
+};
 
 /** Marge autour de l'élément entouré (px). */
 const PAD = 6;
-const CARD_W = 440;
+const CARD_W = 620;
 /** Hauteur estimée de la bulle (choix au-dessus / au-dessous de l'élément). */
 const CARD_H = 400;
 
 interface Box {
   top: number;
+  bottom: number;
   left: number;
   width: number;
   height: number;
@@ -100,11 +87,16 @@ function useTargetBox(target: string | undefined, key: string): Box | null {
     }
     let raf = 0;
     let tries = 0;
+    let revealed = false;
     const measure = () => {
       const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+      if (el && (target === "config-radio" || target.startsWith("nav-")) && !revealed) {
+        revealed = true;
+        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
       const r = el?.getBoundingClientRect();
       if (r && r.width > 0 && r.height > 0) {
-        setBox({ top: r.top, left: r.left, width: r.width, height: r.height });
+        setBox({ top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height });
       } else if (tries++ < 30) {
         // La page vient peut-être d'être ouverte : on réessaie quelques images.
         raf = requestAnimationFrame(measure);
@@ -132,29 +124,60 @@ export function GuidedTour() {
   const { t, i18n } = useTranslation();
   const open = useTourStore((s) => s.open);
   const setOpen = useTourStore((s) => s.setOpen);
-  const [step, setStep] = useState(0);
+  const setHeaderTarget = useTourStore((s) => s.setHeaderTarget);
+  const [stepIndex, setStep] = useState(0);
   const [voiceOn, setVoiceOn] = useState(tourVoiceEnabled);
+  const menuModules = useAppStore((s) => s.menuModules);
+  const coachEnabled = useAppStore((s) => s.aiCoachEnabled);
   const navigate = useNavigate();
   const location = useLocation();
+  const slides: Slide[] = [
+    { key: "welcome", icon: <Compass className="h-5 w-5" />, points: 3 },
+    ...visibleMainMenu(menuModules, coachEnabled).map(({ key, to }): Slide => {
+      const Icon = MENU_ICONS[key];
+      return {
+        key,
+        icon: <Icon className="h-5 w-5" />,
+        points: key === "setups" ? 4 : 3,
+        // Live ouvre une fenêtre sans la barre de menu de la visite.
+        route: key === "live" ? undefined : to,
+        target: `nav-${key}`,
+      };
+    }),
+    { key: "spotter", icon: <Mic className="h-5 w-5" />, points: 3, route: "/config?cat=radio", target: "config-radio" },
+    { key: "play", icon: <Rocket className="h-5 w-5" />, points: 2, target: "play" },
+    { key: "finish", icon: <Flag className="h-5 w-5" />, points: 3, route: "/", target: "help" },
+  ];
+  const total = slides.length;
+  const step = Math.min(stepIndex, total - 1);
+  const slide = slides[step];
+
+  // Live et le lanceur sont présentés depuis la barre du haut de la page actuelle.
+  useLayoutEffect(() => {
+    if (!open || (slide.key !== "live" && slide.key !== "play")) return;
+    setHeaderTarget(slide.key);
+    return () => setHeaderTarget(null);
+  }, [open, slide.key, setHeaderTarget]);
 
   // Voix off : chaque étape lit son texte parlé (`tour.<key>Voice`), après un court
   // délai pour laisser la page s'ouvrir ; changer d'étape coupe la phrase en cours.
   useEffect(() => {
     if (!open || !voiceOn) return;
-    const key = SLIDES[step].key;
-    const id = setTimeout(() => narrate(t(`tour.${key}Voice`), i18n.language), 350);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- relancée au changement d'étape seulement
-  }, [open, step, voiceOn]);
-
-  // Visite fermée : on ne laisse pas une phrase se finir dans le vide. Seulement
-  // au passage ouverte → fermée : au démarrage de l'app (jamais ouverte), couper
-  // la voix interromprait une annonce de l'ingénieur.
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current && !open) stopNarration();
-    wasOpen.current = open;
-  }, [open]);
+    const key = slide.key;
+    const lang = i18n.language;
+    const clip = TOUR_BUNDLED_CLIPS[key];
+    const request = new AbortController();
+    const id = setTimeout(async () => {
+      const text = t(`tour.${key}Voice`);
+      const recording = await loadTourRecording(clip, lang, text, request.signal);
+      if (!request.signal.aborted) narrate(text, lang, recording);
+    }, 350);
+    return () => {
+      request.abort();
+      clearTimeout(id);
+      stopNarration();
+    };
+  }, [open, slide.key, voiceOn, i18n.language, t]);
 
   const toggleVoice = () => {
     const on = !voiceOn;
@@ -170,21 +193,19 @@ export function GuidedTour() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") setStep((s) => Math.min(s + 1, SLIDES.length - 1));
+      if (e.key === "ArrowRight") setStep((s) => Math.min(s + 1, total - 1));
       if (e.key === "ArrowLeft") setStep((s) => Math.max(s - 1, 0));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, setOpen]);
-
-  const slide = SLIDES[step];
+  }, [open, total]);
 
   // Ouvre la page de l'étape (le décor change avec l'explication).
   useEffect(() => {
     if (!open || !slide.route) return;
     if (location.pathname + location.search !== slide.route) navigate(slide.route);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement d'étape
-  }, [open, step]);
+  }, [open, slide.route]);
 
   const box = useTargetBox(open ? slide.target : undefined, `${step}:${location.pathname}`);
 
@@ -197,28 +218,31 @@ export function GuidedTour() {
 
   if (!open) return null;
 
-  const isLast = step === SLIDES.length - 1;
-  const total = SLIDES.length;
-  const vw = window.innerWidth;
+  const isLast = step === total - 1;
+  const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
-  // Accueil et fin (sans élément visé) : bulle plus large, au centre.
-  const hero = !box;
-  const cardW = Math.min(hero ? 540 : CARD_W, vw - 24);
+  const cardW = Math.min(CARD_W, vw - 24);
+  const gap = PAD + 14;
+  const spaceBelow = box ? vh - box.bottom - gap - 12 : 0;
+  const spaceAbove = box ? box.top - gap - 12 : 0;
+  const anchor = box && Math.max(spaceBelow, spaceAbove) >= 260 ? box : null;
 
-  // Bulle sous l'élément s'il y a la place, sinon au-dessus ; centrée sur lui,
-  // gardée dans l'écran. Sans élément : au centre.
+  // Bulle près de l'élément si elle tient dans l'écran, sinon au centre.
   let cardStyle: React.CSSProperties;
+  let maxHeight: number | string = "calc(100dvh - 24px)";
   let arrowLeft = 0;
   let below = true;
-  if (box) {
-    const left = Math.max(12, Math.min(vw - cardW - 12, box.left + box.width / 2 - cardW / 2));
-    below = box.top + box.height + CARD_H < vh;
+  if (anchor) {
+    const center = anchor.left + anchor.width / 2;
+    const left = Math.max(12, Math.min(vw - cardW - 12, center - cardW / 2));
+    below = spaceBelow >= CARD_H || spaceBelow >= spaceAbove;
+    maxHeight = below ? spaceBelow : spaceAbove;
     cardStyle = below
-      ? { position: "fixed", top: box.top + box.height + PAD + 14, left, width: cardW }
-      : { position: "fixed", bottom: vh - box.top + PAD + 14, left, width: cardW };
-    arrowLeft = Math.max(20, Math.min(cardW - 20, box.left + box.width / 2 - left));
+      ? { position: "fixed", top: anchor.bottom + gap, left, width: cardW }
+      : { position: "fixed", bottom: vh - anchor.top + gap, left, width: cardW };
+    arrowLeft = Math.max(20, Math.min(cardW - 20, center - left));
   } else {
-    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: cardW };
+    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "min(720px, calc(100% - 24px))" };
   }
 
   return (
@@ -261,7 +285,7 @@ export function GuidedTour() {
           }}
         >
           {/* Flèche vers l'élément entouré (couleur du bandeau, ou du pied si la bulle est au-dessus). */}
-          {box && (
+          {anchor && (
             <span
               className={cn(
                 "absolute z-0 h-3.5 w-3.5 rotate-45",
@@ -271,9 +295,9 @@ export function GuidedTour() {
             />
           )}
 
-          <div className="relative overflow-hidden rounded-2xl">
+          <div className="relative flex flex-col overflow-hidden rounded-2xl" style={{ maxHeight }}>
             {/* ── Bandeau : icône, étape, titre, voix, fermer ───────────────── */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-3 pt-4 text-primary-foreground">
+            <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-4 pb-4 pt-5 text-primary-foreground sm:px-6">
               {/* Grande icône décorative, en filigrane. */}
               <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
                 {slide.icon}
@@ -283,10 +307,10 @@ export function GuidedTour() {
                   {slide.icon}
                 </div>
                 <div className="min-w-0 flex-1 pt-0.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/75">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground">
                     {t("tour.stepOf", { n: step + 1, total })}
                   </p>
-                  <h2 id="tour-title" className="text-lg font-bold leading-snug">
+                  <h2 id="tour-title" className="text-lg font-bold leading-snug sm:text-2xl">
                     {t(`tour.${slide.key}Title`)}
                   </h2>
                 </div>
@@ -328,7 +352,7 @@ export function GuidedTour() {
 
               {/* Progression : un segment par étape, cliquable. */}
               <div className="relative mt-3 flex gap-1">
-                {SLIDES.map((s, i) => (
+                {slides.map((s, i) => (
                   <button
                     key={s.key}
                     type="button"
@@ -345,15 +369,15 @@ export function GuidedTour() {
             </div>
 
             {/* ── Contenu de l'étape (transition à chaque changement) ───────── */}
-            <div key={step} className="animate-tour-step-in space-y-3 px-5 pb-4 pt-4">
-              <p className="text-sm leading-relaxed text-foreground/80">{t(`tour.${slide.key}Desc`)}</p>
-              <ul className="space-y-1.5">
+            <div key={step} className="animate-tour-step-in min-h-0 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+              <p className="text-base leading-relaxed text-foreground">{t(`tour.${slide.key}Desc`)}</p>
+              <ul className="space-y-2">
                 {Array.from({ length: slide.points }, (_, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/40 px-3 py-2 text-[13px] leading-snug"
+                    className="flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/40 px-3 py-2.5 text-[15px] leading-relaxed"
                   >
-                    <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-primary" />
+                    <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" />
                     <span>{t(`tour.${slide.key}P${i + 1}`)}</span>
                   </li>
                 ))}
@@ -361,7 +385,7 @@ export function GuidedTour() {
             </div>
 
             {/* ── Pied : passer, raccourcis, précédent / suivant ────────────── */}
-            <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3 sm:px-6">
               <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="text-muted-foreground">
                 {t("tour.skip")}
               </Button>
@@ -373,15 +397,15 @@ export function GuidedTour() {
               </span>
               <div className="flex items-center gap-1.5">
                 {step > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => setStep((s) => s - 1)} aria-label={t("tour.back")}>
+                  <Button variant="outline" size="sm" onClick={() => setStep(step - 1)} aria-label={t("tour.back")}>
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                 )}
                 <Button
-                  size="sm"
+                  size="default"
                   // Focus de départ sur « Suivant » (sinon Radix prend le premier bouton : la voix).
                   autoFocus
-                  onClick={() => (isLast ? setOpen(false) : setStep((s) => s + 1))}
+                  onClick={() => (isLast ? setOpen(false) : setStep(step + 1))}
                   className="gap-1.5 px-4 shadow-md shadow-primary/25"
                 >
                   {isLast ? t("tour.start") : t("tour.next")}

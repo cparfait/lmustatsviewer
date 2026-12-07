@@ -239,6 +239,11 @@ export interface SpeakOpts {
    * direct malgré sa priorité critique (une alerte, elle, n'y passe que préparée).
    */
   cloudOk?: boolean;
+  /**
+   * Lecture hors course (bouton 🎧 du Coach IA) : la voix en ligne peut prendre son
+   * temps (serveur local lent, démarré au besoin) au lieu du délai radio de 3 s.
+   */
+  patient?: boolean;
   /** Voix locale seulement (bouton « Tester » de la voix Piper / système). */
   localOnly?: boolean;
   /**
@@ -247,6 +252,8 @@ export interface SpeakOpts {
    * avec la voix en ligne active, et jamais recollée par morceaux.
    */
   packOnly?: boolean;
+  /** Enregistrement embarqué, diffusé avec les mêmes réglages qu'une annonce. */
+  recordedAudio?: AudioBuffer;
   /**
    * Annonce préparée d'avance (accueil au circuit) : recollée des morceaux dès qu'ils
    * sont tous là, sinon en direct. Le réglage « Rien de recollé » garde la main.
@@ -551,7 +558,7 @@ function playSpeech(item: QueueItem) {
   window.speechSynthesis.speak(u);
 }
 
-/** Lecture d'un AudioBuffer (Piper), filtré radio si activé. */
+/** Lecture d'une voix synthétisée ou enregistrée, filtrée si la radio est activée. */
 function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -635,7 +642,7 @@ export function piperCacheKey(code: string, text: string): Promise<string> {
  * paquet de voix garde ainsi les mêmes textes.
  */
 export function localPronunciation(text: string, lang: string): string {
-  let s = text;
+  let s = pronounceFrenchJe(text, lang);
   if (norm(lang) === "fr") {
     // Pénalité « drive-through » : Piper la lit à la française (demande de Cris, 2026-12-03).
     s = s.replace(/\bdrive[- ]?thr(?:ough|u)\b/gi, "draïve frou");
@@ -645,6 +652,11 @@ export function localPronunciation(text: string, lang: string): string {
     s = s.replace(/\bpodium(s?)\b/gi, "podiome$1");
   }
   return s;
+}
+
+/** Prononciation du pronom en français, appliquée au rendu sonore. */
+export function pronounceFrenchJe(text: string, lang: string): string {
+  return norm(lang) === "fr" ? text.replace(/\b([Jj])e\b/g, "$1eu") : text;
 }
 
 /** Synthétise un texte via Piper et renvoie l'`AudioBuffer` décodé (ou `null`). */
@@ -901,8 +913,8 @@ function renderTag(code: string): string {
 }
 
 /** Synthèse en ligne → `AudioBuffer` décodé, ou `null` (Piper prend le relais). */
-async function cloudBuffer(ctx: AudioContext, code: string, text: string): Promise<AudioBuffer | null> {
-  const bytes = await cloudSynth(text, code, speechRate, { cacheable: isFixedPhrase(text) });
+async function cloudBuffer(ctx: AudioContext, code: string, text: string, patient = false): Promise<AudioBuffer | null> {
+  const bytes = await cloudSynth(text, code, speechRate, { cacheable: isFixedPhrase(text), patient });
   if (!bytes) return null;
   try {
     return await ctx.decodeAudioData(bytes);
@@ -1014,14 +1026,12 @@ async function cloudAudio(
     // ou recollée à partir de ses morceaux ; sinon Piper. Jamais le réseau.
     const cached = synthCache.get(cloudKey);
     if (cached) return cached;
-    if (isFixedPhrase(item.text)) {
-      const buf = await cloudCachedBuffer(ctx, code, item.text);
-      if (buf) {
-        rememberPhrase(cloudKey, buf);
-        return buf;
-      }
-      if (stale()) return null;
+    const buf = await cloudCachedBuffer(ctx, code, item.text);
+    if (buf) {
+      rememberPhrase(cloudKey, buf);
+      return buf;
     }
+    if (stale()) return null;
     const res = await assembledBuffer(ctx, code, item.raw);
     // Trace des phrases que le paquet ne couvre pas (couverture à compléter).
     if (!res.buffer && !stale()) {
@@ -1048,7 +1058,7 @@ async function cloudAudio(
     const cached = synthCache.get(cloudKey);
     if (cached) return cached;
     // Annonce reprise après être passée derrière une plus urgente : même requête.
-    const pending = item.cloudPending ?? cloudBuffer(ctx, code, item.text);
+    const pending = item.cloudPending ?? cloudBuffer(ctx, code, item.text, item.opts?.patient === true);
     item.cloudPending = pending;
     const raw = await pending;
     if (item.cloudPending === pending) item.cloudPending = undefined;
@@ -1085,12 +1095,12 @@ async function cloudAudio(
  */
 async function trySynthAndPlay(job: InFlight): Promise<boolean> {
   const item = job.item;
-  if (engine !== "piper" || !isTauri()) return false;
+  if (!item.opts?.recordedAudio && (engine !== "piper" || !isTauri())) return false;
   const code = norm(item.lang);
   const ctx = audioContext();
   if (!ctx) return false;
   const stale = () => inflight !== job;
-  let raw: AudioBuffer | null = item.audio ?? null;
+  let raw: AudioBuffer | null = item.opts?.recordedAudio ?? item.audio ?? null;
   if (!raw) {
     raw = await cloudAudio(ctx, code, item, stale);
     if (stale()) {
@@ -1212,7 +1222,7 @@ export function normalizeForTts(text: string, lang: string): string {
     // Mots anglais mal lus par la voix française : graphies phonétiques retenues
     // après écoute de la voix Piper (visite guidée, 2026-11-23).
     s = s.replace(/\bLMU Stats Viewer\b/gi, "L M U Stat vieweur");
-    s = s.replace(/\bLe Mans Ultimate\b/gi, "Leman ultimète");
+    s = s.replace(/\bLe Mans Ultimate\b/gi, "Leuman ultimète");
     // « Salut » : Piper fait sonner le « t » final.
     s = s.replace(/\b([Ss])alut\b/g, (_m, c: string) => `${c}alu`);
     s = s.replace(/\b([Oo])verlays?\b/g, (_m, c: string) => `${c}veurlaid`);
@@ -1281,7 +1291,7 @@ export function cancelSpeech() {
  * « poser une question », on répond tout de suite, même si c'est le même texte.
  */
 export function announce(text: string, lang: string, onEnd?: () => void, opts?: SpeakOpts) {
-  if (!text || (!speechSupported() && !isTauri())) {
+  if (!text || (!opts?.recordedAudio && !speechSupported() && !isTauri())) {
     onEnd?.();
     return;
   }
@@ -1309,8 +1319,8 @@ export function announce(text: string, lang: string, onEnd?: () => void, opts?: 
  * comme `announce`, mais peut utiliser la voix en ligne si elle est activée.
  * Ne pas l'employer pour une alerte ni pour « Répète » (qui peut rejouer une alerte).
  */
-export function announceAnswer(text: string, lang: string, onEnd?: () => void) {
-  announce(text, lang, onEnd, { cloudOk: true });
+export function announceAnswer(text: string, lang: string, onEnd?: () => void, opts?: { patient?: boolean }) {
+  announce(text, lang, onEnd, { cloudOk: true, patient: opts?.patient === true });
 }
 
 /** Phrase toujours dite en voix locale (Piper / voix système) : ni paquet ni voix en ligne. */

@@ -38,6 +38,8 @@ import { piperPrepSnapshot, planPiperPrep, runPiperPrep } from "@/lib/piperPrep"
 import fr from "@/i18n/fr";
 import { startCoachService, stopCoachService } from "@/lib/coach";
 import { loadPaceTiers } from "@/lib/engineer/paceTiers";
+import { onboardingClipFingerprint } from "@/lib/onboardingNarration";
+import { narrate, tourPronunciation } from "@/lib/tourNarration";
 
 // ── Faux environnement ───────────────────────────────────────────────────────
 
@@ -314,6 +316,21 @@ async function voicePackSuite() {
   await endPlayback();
   eq(plays.map(engineOf), ["pack", "piper"], "visite guidée : texte du paquet, sinon Piper");
   eq(cloudRequests.length, 0, "visite guidée : jamais le réseau");
+  const { legacyFingerprint, speech } = await onboardingClipFingerprint("tourPlay", fr.tour.playVoice, "fr");
+  eq(legacyFingerprint, undefined, "une ancienne piste de lancement ne valide pas la nouvelle prononciation");
+  eq(speech.includes("Leu ment ultimète"), true, "la piste Cartesia prononce « Leu ment »");
+  plays = [];
+  configureVoice({ engine: "system" });
+  narrate(tourText, "fr", { tag: "cartesia:enregistrement" } as unknown as AudioBuffer);
+  await settle();
+  await endPlayback();
+  eq(plays, ["cartesia:enregistrement"], "piste embarquée jouée sur la sortie audio même avec le moteur système");
+  configureVoice({ engine: "piper" });
+  plays = [];
+  speak(tourText, "fr", "normal");
+  await settle();
+  await endPlayback();
+  eq(plays.map(engineOf), ["pack"], "un texte fixe chiffré du paquet est lu par Derek aussi en radio");
 
   // Réglage coupé : comportement d'avant (Piper).
   await reset(false);
@@ -347,6 +364,11 @@ function routeSuite() {
   eq(localPronunciation("On the podium at Le Mans", "en"), "On the podium at Le Mans", "règles FR seulement");
   eq(normalizeForTts("Pénalité drive-through", "fr"), "Pénalité drive-through", "texte des voix Cartesia inchangé (paquet de voix)");
   eq(normalizeForTts("Drive-through penalty", "en"), "Drive-through penalty", "anglais inchangé");
+  eq(localPronunciation("Je te reçois cinq sur cinq.", "fr"), "Jeu te reçois cinq sur cinq.", "Je en voix locale : voyelle de « jeu » sans pause");
+  eq(normalizeForTts("Je te reçois cinq sur cinq.", "fr"), "Je te reçois cinq sur cinq.", "La clé du pack Cartesia conserve « Je »");
+  eq(tourPronunciation("Les setups et les overlays.", "fr-FR"), "Les setup et les oveurlé.", "pluriels anglais sans consonne finale ajoutée");
+  eq(tourPronunciation("Les oveurlaid.", "fr"), "Les oveurlé.", "ancienne transcription sans d final");
+  eq(tourPronunciation("Setups and overlays.", "en"), "Setups and overlays.", "narration anglaise inchangée");
 
   section("voix — route de la voix en ligne (pur)");
   eq(cloudModeFor("normal", false, true), "live", "alertes locales : une info passe en ligne");

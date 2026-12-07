@@ -244,9 +244,9 @@ export function isFixedPhrase(text: string): boolean {
 }
 
 /**
- * Phrases à préparer : chaque variante `A | B | C` de chaque gabarit, passée par
- * la même normalisation que `speak` (`normalize`), sans doublon, et seulement si
- * elle est fixe (sinon la course ne la chercherait pas dans le cache).
+ * Une phrase issue d'un gabarit sans variable se prépare entière, même si elle
+ * est longue ou contient un chiffre fixe. Chaque variante est normalisée comme
+ * à la lecture et ajoutée une seule fois.
  */
 export function fixedPhrases(templates: string[], normalize: (text: string) => string): string[] {
   const out = new Set<string>();
@@ -255,7 +255,7 @@ export function fixedPhrases(templates: string[], normalize: (text: string) => s
     if (tpl.includes("{{")) continue;
     for (const v of splitVariants(tpl)) {
       const text = normalize(v);
-      if (text && isFixedPhrase(text)) out.add(text);
+      if (text) out.add(text);
     }
   }
   return [...out];
@@ -274,6 +274,8 @@ const USD_PER_M_CHARS: Record<string, number> = {
   // Chirp 3 HD, au-delà du million de caractères gratuit par mois (tarif de mémoire,
   // page de prix non lisible le 2026-10-15 : à confirmer).
   google: 30,
+  // Serveur sur le PC du joueur : gratuit.
+  local: 0,
 };
 
 /** Coût estimé (USD) de `chars` caractères chez `provider` avec `model`. */

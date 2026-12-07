@@ -112,7 +112,7 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
 
   const addPath = (path: string) => {
     if (!path || cfg.tools.some((x) => samePath(x.path, path))) return;
-    void apply({ ...cfg, tools: [...cfg.tools, { path, close_with_lmu: false }] });
+    void apply({ ...cfg, tools: [...cfg.tools, { path, close_with_lmu: false, auto_launch: true }] });
   };
 
   const pickExe = async () => {
@@ -277,6 +277,18 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Switch
+                      checked={tool.auto_launch}
+                      onCheckedChange={(v: boolean) =>
+                        void apply({
+                          ...cfg,
+                          tools: cfg.tools.map((x) => (x.path === tool.path ? { ...x, auto_launch: v } : x)),
+                        })
+                      }
+                    />
+                    {t("tools.autoLaunch")}
+                  </label>
                   <label className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Switch
                       checked={tool.close_with_lmu}

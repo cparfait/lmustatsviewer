@@ -14,7 +14,7 @@ import { getMessageText } from "@/lib/voiceMessages";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
-import { useId, useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
+import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -37,7 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MENU_MODULE_KEYS } from "@/components/layout/Header";
+import { MENU_MODULE_KEYS } from "@/lib/mainMenu";
 import { ReplayBenchPanel } from "@/components/ReplayBenchPanel";
 import { RegieSettings } from "@/components/RegieSettings";
 import { ToolsSettings } from "@/components/ToolsSettings";
@@ -151,10 +151,10 @@ import {
   WheelActionsRows,
 } from "@/components/config/RadioExtrasSettings";
 import { getProvider, isForeignModel } from "@/lib/ai/providers";
-import { fetchModels } from "@/lib/ai/models";
+import { useModelList } from "@/lib/ai/useModelList";
 import { testConnection, chat, friendlyError } from "@/lib/ai/coach";
 import { systemPrompt } from "@/lib/ai/prompts/system";
-import type { ModelInfo } from "@/lib/ai/types";
+import { findOllamaModel } from "@/lib/ai/providers/ollama";
 import { AiModelPicker } from "@/components/AiModelPicker";
 import { AiProvidersPanel } from "@/components/AiProvidersPanel";
 import { ProviderTabs } from "@/components/ProviderIcon";
@@ -162,12 +162,10 @@ import { FREE_LIST_URL } from "@/lib/ai/providers/free";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
 import { CloudVoiceGuide, CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
-import { VoicePackRow } from "@/components/VoicePackRow";
-import { CloudVoiceQuick } from "@/components/CloudVoicePrepare";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { ConfigHome } from "@/components/config/ConfigHome";
 import { ConfigSearch } from "@/components/config/ConfigSearch";
-import { CATS_WITH_MORE, readMoreOpen, resolveCat, writeMoreOpen, type CatId } from "@/lib/configNav";
+import { CAT_IDS, CATS_WITH_MORE, readMoreOpen, resolveCat, writeMoreOpen, type CatId } from "@/lib/configNav";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import {
@@ -238,18 +236,18 @@ const TIMEZONES: string[] = (() => {
 })();
 
 /** Les 9 menus et la vue d'ensemble (refonte du 2026-12-03, `configNav.ts`). */
-const SIDEBAR: { id: CatId; icon: typeof User; labelKey: string; beta?: boolean }[] = [
-  { id: "home", icon: LayoutGrid, labelKey: "config.navHome" },
-  { id: "me", icon: User, labelKey: "config.navMe" },
-  { id: "radio", icon: Volume2, labelKey: "config.navRadio" },
-  { id: "coach", icon: Brain, labelKey: "config.navCoach", beta: true },
-  { id: "display", icon: Settings2, labelKey: "config.navDisplay" },
-  { id: "setups", icon: ClipboardList, labelKey: "nav.setups" },
-  { id: "regie", icon: Tablet, labelKey: "config.regieNav" },
-  { id: "share", icon: Users, labelKey: "config.navShare" },
-  { id: "advanced", icon: Wrench, labelKey: "config.navAdvanced" },
-  { id: "credits", icon: Heart, labelKey: "config.navCredits" },
-];
+const SIDEBAR: Record<CatId, { icon: typeof User; labelKey: string; beta?: boolean; dividerBefore?: boolean }> = {
+  home: { icon: LayoutGrid, labelKey: "config.navHome" },
+  me: { icon: User, labelKey: "config.navMe" },
+  display: { icon: Settings2, labelKey: "config.navDisplay" },
+  radio: { icon: Volume2, labelKey: "config.navRadio", dividerBefore: true },
+  coach: { icon: Brain, labelKey: "config.navCoach", beta: true },
+  setups: { icon: ClipboardList, labelKey: "nav.setups" },
+  regie: { icon: Tablet, labelKey: "config.regieNav" },
+  share: { icon: Users, labelKey: "config.navShare", dividerBefore: true },
+  advanced: { icon: Wrench, labelKey: "config.navAdvanced" },
+  credits: { icon: Heart, labelKey: "config.navCredits" },
+};
 
 /** Étapes de la page Ingénieur radio, dans l'ordre, et la section de chacune. */
 type RadioStep = "voice" | "backup" | "sound" | "announces" | "tips" | "talk";
@@ -647,52 +645,32 @@ export function ConfigV2() {
     />
   );
 
-  const [aiModels, setAiModels] = useState<ModelInfo[]>([]);
-  const [aiModelsLoading, setAiModelsLoading] = useState(false);
+  const { models: aiModels, refresh: refreshAiModels } = useModelList(aiProvider, aiActiveKey);
   const aiProviderDef = getProvider(aiProvider);
   /** Clé exigée pour appeler (grise le bouton Tester si absente). */
   const aiNeedsKey = aiProviderDef?.needsKey ?? true;
+  const aiModelReady = aiProvider === "ollama"
+    ? !!aiModels && !!findOllamaModel(aiModels, aiModel)
+    : !!aiModel;
 
-  const refreshAiModels = useCallback(async () => {
-    const provider = getProvider(aiProvider);
-    if (!provider) return;
-    setAiModelsLoading(true);
-    try {
-      const models = await fetchModels(provider, aiEffectiveKey(aiProvider));
-      // Réponse arrivée après un changement de fournisseur : la liste (et l'amorçage)
-      // de l'ancien fournisseur ne doivent pas atterrir chez le nouveau — c'est ainsi
-      // qu'un modèle Gemini se retrouvait choisi avec Ollama.
-      if (useAppStore.getState().aiProvider !== provider.id) return;
-      setAiModels(models);
-      // Modèle enregistré qui appartient visiblement à un AUTRE fournisseur (dans ses
-      // modèles connus, absent de la liste de celui-ci) : état hérité du bug ci-dessus,
-      // on le remet à zéro pour ré-amorcer.
-      const current = useAppStore.getState().aiModel;
-      if (current && !models.some((m) => m.id === current) && isForeignModel(current, provider.id)) {
-        await useAppStore.getState().setAIModel("");
-      }
-      // Amorçage SEULEMENT si aucun modèle n'est encore choisi. On ne remplace
-      // jamais une valeur existante : l'endpoint `/models` est incomplet chez
-      // plusieurs fournisseurs (modèle tout juste sorti, id saisi à la main,
-      // repli statique hors ligne) — écraser reviendrait à effacer en silence
-      // le choix du pilote à chaque ouverture de la page.
-      if (models.length > 0 && !useAppStore.getState().aiModel) {
-        // On saute les modèles en cours de retrait : Google liste encore les
-        // Gemini 2.5 pour les clés anciennes alors qu'ils sont condamnés —
-        // amorcer dessus déclencherait l'alerte « modèle retiré » d'entrée.
-        const seed = models.find((m) => !provider.isRetiredModel?.(m.id)) ?? models[0];
-        await useAppStore.getState().setAIModel(seed.id);
-      }
-    } finally {
-      setAiModelsLoading(false);
-    }
-  }, [aiProvider]);
-
-  // Port d'Ollama changé : ses modèles sont à relire sur le nouveau port.
-  const aiOllamaPort = useAppStore((s) => s.aiOllamaPort);
   useEffect(() => {
-    void refreshAiModels();
-  }, [refreshAiModels, aiOllamaPort]);
+    if (!aiModels || !aiProviderDef) return;
+    const state = useAppStore.getState();
+    if (state.aiProvider !== aiProviderDef.id) return;
+    const current = state.aiModel;
+    if (aiProviderDef.id === "ollama") {
+      // Une liste reçue du serveur permet de retirer un ancien choix invalide.
+      // On laisse le pilote choisir : le premier modèle peut servir aux embeddings.
+      if (current && !findOllamaModel(aiModels, current)) void state.setAIModel("");
+      return;
+    }
+    // Les catalogues des autres fournisseurs peuvent être incomplets : garder
+    // les saisies libres, sauf les identifiants connus d'un autre fournisseur.
+    if (current && (aiModels.some((m) => m.id === current) || !isForeignModel(current, aiProviderDef.id))) return;
+    const seed = aiModels.find((m) => !aiProviderDef.isRetiredModel?.(m.id)) ?? aiModels[0];
+    const next = seed?.id ?? "";
+    if (next !== current) void state.setAIModel(next);
+  }, [aiModels, aiProviderDef]);
 
   // Coach vocal héritant du fournisseur d'analyse : reset du modèle vocal
   // périmé au changement de fournisseur (fournisseur vocal distinct = intact).
@@ -1021,7 +999,7 @@ export function ConfigV2() {
     }
   }
 
-  const active = SIDEBAR.find((c) => c.id === cat)!;
+  const active = SIDEBAR[cat];
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-4xl mx-auto contrast:max-w-[1112px]">
@@ -1035,35 +1013,41 @@ export function ConfigV2() {
           {/* Navigation latérale */}
           <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-primary/5 p-2 contrast:border-border contrast:bg-rail contrast:p-3 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
             <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
-            {SIDEBAR.map((c) => {
+            {CAT_IDS.map((id) => {
+              const c = SIDEBAR[id];
               const Icon = c.icon;
-              const on = c.id === cat;
+              const on = id === cat;
               return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-current={on ? "page" : undefined}
-                  onClick={() => openCat(c.id)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm font-semibold transition-colors whitespace-nowrap sm:whitespace-normal",
-                    on
-                      ? "border-primary/30 bg-primary/[0.12] text-primary contrast:border-selection-border contrast:bg-selection contrast:text-foreground"
-                      : "border-transparent text-primary/70 hover:bg-primary/10 hover:text-primary contrast:text-muted-foreground contrast:hover:bg-accent contrast:hover:text-foreground",
+                <Fragment key={id}>
+                  {c.dividerBefore && (
+                    <span aria-hidden="true" className="mx-1 shrink-0 self-stretch border-l border-border sm:mx-2 sm:my-1 sm:border-l-0 sm:border-t" />
                   )}
-                >
-                  <span
+                  <button
+                    type="button"
+                    data-tour={id === "radio" ? "config-radio" : undefined}
+                    aria-current={on ? "page" : undefined}
+                    onClick={() => openCat(id)}
                     className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
-                      on ? "bg-primary/10 text-primary contrast:bg-transparent contrast:text-accent-foreground" : "text-primary/70 contrast:text-current",
+                      "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm font-semibold transition-colors whitespace-nowrap sm:whitespace-normal",
+                      on
+                        ? "border-primary/30 bg-primary/[0.12] text-primary contrast:border-selection-border contrast:bg-selection contrast:text-foreground"
+                        : "border-transparent text-primary/70 hover:bg-primary/10 hover:text-primary contrast:text-muted-foreground contrast:hover:bg-accent contrast:hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <span>
-                    {t(c.labelKey)}
-                    {c.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
-                  </span>
-                </button>
+                    <span
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+                        on ? "bg-primary/10 text-primary contrast:bg-transparent contrast:text-accent-foreground" : "text-primary/70 contrast:text-current",
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <span>
+                      {t(c.labelKey)}
+                      {c.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
+                    </span>
+                  </button>
+                </Fragment>
               );
             })}
           </nav>
@@ -1577,30 +1561,9 @@ export function ConfigV2() {
                   <div>
                     {(
                       <div className="space-y-2">
-                        {tabVoice && <VoiceChooser
-                            below={
-                              voiceChoice === "natural" ? (
-                                <VoicePackRow hideSwitch part="row" />
-                              ) : voiceChoice === "pc" && voiceEngine === "piper" ? (
-                                <VoiceDownloads
-                                  kind="tts"
-                                  variant="single"
-                                  noName
-                                  onInstalled={() => setAssetsVersion((v) => v + 1)}
-                                  pick={piperPick}
-                                />
-                              ) : undefined
-                            }
-                            extra={
-                              voiceChoice === "natural" ? (
-                                <VoicePackRow hideSwitch part="inline" />
-                              ) : voiceChoice === "pc" && voiceEngine === "piper" ? (
-                                <VoiceDownloads kind="tts" variant="single" inline pick={piperPick} />
-                              ) : voiceChoice === "online" ? (
-                                <CloudVoiceQuick />
-                              ) : undefined
-                            }
-                          />}
+                        {tabVoice && (
+                          <VoiceChooser piperPick={piperPick} onInstalled={() => setAssetsVersion((v) => v + 1)} />
+                        )}
                         {/* Voix en ligne avec la clé de l'utilisateur : seulement si elle est choisie. */}
                         {tabVoice && voiceChoice === "online" && isTauri() && (
                           <CollapsibleSection
@@ -2675,7 +2638,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       <AiModelPicker
                         provider={getProvider(aiProvider)}
                         models={aiModels}
-                        loading={aiModelsLoading}
                         value={aiModel}
                         onChange={(v) => void useAppStore.getState().setAIModel(v)}
                         onRefresh={() => void refreshAiModels()}
@@ -2777,7 +2739,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         size="sm"
                         className="h-8 gap-1.5"
                         onClick={() => void handleTestAi()}
-                        disabled={aiTesting || !aiModel || (aiNeedsKey && !aiActiveKey)}
+                        disabled={aiTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
                       >
                         {aiTesting ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2793,7 +2755,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                           size="sm"
                           className="h-8 gap-1.5"
                           onClick={() => void handleTestAiFun()}
-                          disabled={aiFunTesting || !aiModel || (aiNeedsKey && !aiActiveKey)}
+                          disabled={aiFunTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
                         >
                           {aiFunTesting ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3116,6 +3078,10 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 <p className="px-1 pt-1 text-[11px] leading-snug text-muted-foreground/70">
                   {t("config.creditsNote")}
                 </p>
+                <section className="rounded-md border border-border bg-muted/30 p-3" aria-labelledby="cfg-community-thanks">
+                  <h3 id="cfg-community-thanks" className="text-sm font-semibold">{t("config.creditsCommunityTitle")}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("config.creditsCommunityThanks")}</p>
+                </section>
               </div>
             )}
             {/* « Plus de réglages » : les réglages fins de la page, repliés par défaut. */}

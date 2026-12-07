@@ -100,7 +100,7 @@ pub fn ascii_file_name(name: &str) -> String {
 }
 
 /// Le nom de fichier à écrire : en ASCII si le réglage est actif (défaut).
-fn game_file_name(db: &DbState, name: &str) -> String {
+pub(crate) fn game_file_name(db: &DbState, name: &str) -> String {
     let on = crate::db::config_get(db, CONFIG_ASCII_NAMES).ok().flatten().as_deref() != Some("0");
     if on {
         ascii_file_name(name)
@@ -202,7 +202,7 @@ fn write_svm_atomic(path: &Path, content: &str, keep_backup: bool) -> Result<(),
 /// `create_new` est atomique au niveau du système : impossible d'écraser le
 /// setup d'un homonyme entre le test d'existence et l'écriture. Auparavant une
 /// duplication vers un nom déjà pris détruisait le setup existant sans un mot.
-fn write_svm_new(path: &Path, content: &str) -> Result<(), AppError> {
+pub(crate) fn write_svm_new(path: &Path, content: &str) -> Result<(), AppError> {
     use std::io::Write;
 
     match fs::OpenOptions::new().write(true).create_new(true).open(path) {
@@ -503,7 +503,7 @@ pub fn write_svm(file: &SvmFile) -> String {
     out
 }
 
-fn extract_car_class(vehicle_class: &str) -> String {
+pub(crate) fn extract_car_class(vehicle_class: &str) -> String {
     let lower = vehicle_class.to_lowercase();
     if lower.contains("hypercar") || lower.contains("hybrid") {
         return "Hypercar".to_string();
@@ -554,7 +554,7 @@ fn is_class_noise(token: &str) -> bool {
 /// (ex. `"ELMS2025 GT3 Mercedes_AMG_GT3"`, `"BMW_M4_LMGT3 GT3 WEC2024"`). On
 /// retire les jetons « bruit » et on normalise les `_` pour ne garder que la
 /// voiture — sinon le garage affiche des groupes erronés et bien trop nombreux.
-fn extract_car_name(vehicle_class: &str) -> String {
+pub(crate) fn extract_car_name(vehicle_class: &str) -> String {
     let normalized = vehicle_class.replace('_', " ");
     let kept: Vec<&str> = normalized
         .split_whitespace()
@@ -1408,7 +1408,7 @@ pub fn create_setup(
 
 /// Dossier `Settings`, chemin et nom de fichier d'un nouveau `.svm` (`<circuit>/<nom>.svm`),
 /// noms validés et dossier créé sous `Settings` (jamais ailleurs).
-fn new_svm_path(lmu_path: &str, circuit: &str, name: &str) -> Result<(PathBuf, PathBuf, String), AppError> {
+pub(crate) fn new_svm_path(lmu_path: &str, circuit: &str, name: &str) -> Result<(PathBuf, PathBuf, String), AppError> {
     let safe_circuit = sanitize_component(circuit, "Circuit")?;
     let safe_name = sanitize_component(name, "Nom du setup")?;
 
@@ -1457,7 +1457,7 @@ fn one_line_notes(notes: &str) -> String {
 
 /// `//VEH=` réduit à `\Vehicles\…` : le chemin d'installation du jeu peut contenir le
 /// nom de la session Windows. `None` si le chemin ne passe pas par `Vehicles`.
-fn public_veh_path(p: &str) -> Option<String> {
+pub(crate) fn public_veh_path(p: &str) -> Option<String> {
     let norm = p.replace('/', "\\");
     norm.to_lowercase().find(r"\vehicles\").map(|i| norm[i..].to_string())
 }

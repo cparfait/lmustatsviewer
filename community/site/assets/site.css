@@ -54,8 +54,10 @@ h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); letter-spacing: -.028em; }
 
 .site-header { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
 .header-inner { display: flex; align-items: center; gap: 24px; height: 64px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; text-decoration: none; letter-spacing: -.01em; white-space: nowrap; }
-.brand-logo { width: 28px; height: 28px; border-radius: 8px; background: var(--amber); display: grid; place-items: center; color: #0A0E1A; font-weight: 900; }
+.brand { display: flex; align-items: center; flex: 0 1 154px; min-width: 0; border-radius: 4px; }
+.brand:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+.brand-wordmark { display: block; width: 100%; height: auto; fill: var(--text); }
+.brand-monogram { fill: var(--amber); }
 .nav { display: flex; gap: 22px; font-size: .92rem; }
 .nav a { color: var(--muted); text-decoration: none; position: relative; }
 .nav a:hover { color: var(--text); }
@@ -63,7 +65,7 @@ h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); letter-spacing: -.028em; }
 .nav a[aria-current="page"], .nav a[aria-current="true"] { color: var(--text); font-weight: 600; }
 .nav a[aria-current="page"]::after, .nav a[aria-current="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 2px; background: var(--amber); }
 .icon-btn.burger { display: none; }
-.header-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.header-actions { margin-left: auto; display: flex; flex: none; gap: 10px; align-items: center; }
 .icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
 [data-theme="dark"] .i-moon, [data-theme="light"] .i-sun { display: none; }
 .lang-select { height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 600 .82rem var(--font); padding: 0 8px; }
@@ -335,7 +337,6 @@ a.pill { text-decoration: none; }
 .fsel select:focus { outline: none; }
 .fsel select option { background: var(--surface); color: var(--text); }
 
-img.brand-logo { background: none; object-fit: contain; }
 
 .st-top { color: var(--green); }
 .st-bottom { color: #f97316; }
@@ -494,8 +495,13 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 
 /* Mobile : en-tête sur une ligne (le lien « L'app » reste dans le pied de page). */
 @media (max-width: 560px) { .brand-sub, .header-actions .dl-btn { display: none; } .header-inner { gap: 12px; } .header-actions { gap: 6px; } }
-/* Très petits écrans : le logo seul, les boutons de l'en-tête gardent leur place. */
-@media (max-width: 420px) { .brand > span { display: none; } }
+@media (max-width: 560px) { .brand { flex-basis: 120px; } }
+@media (max-width: 360px) {
+  .header-inner { gap: 8px; }
+  .header-actions { gap: 4px; }
+  .header-actions .icon-btn { width: 32px; height: 32px; }
+  .header-actions .lang-select { height: 32px; padding-inline: 4px; }
+}
 
 .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .results-head b { font-size: 1.05rem; }
@@ -1021,8 +1027,7 @@ body.cmp-open { overflow: hidden; }
   .fdrop-opt { padding: 10px 12px; font-size: 1rem; }
 }
 
-/* Petit personnage (logo) : ouvre la bulle du mot du développeur ; le nom reste le lien d'accueil. */
-.brand-wrap { display: flex; align-items: center; gap: 10px; }
+/* Le personnage du pied de page ouvre le mot du développeur. */
 .dev-note-btn { all: unset; display: inline-grid; place-items: center; border-radius: 8px; cursor: pointer; transition: transform .15s var(--ease, ease); }
 .dev-note-btn:hover { transform: rotate(-8deg) scale(1.06); }
 .dev-note-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }

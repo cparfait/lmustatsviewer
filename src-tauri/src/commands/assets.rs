@@ -39,19 +39,13 @@ struct TtsVoice {
     sha256: &'static str,
 }
 
-/// Voix proposée par défaut au téléchargement pour une langue. En français : UPMC,
-/// dont le locuteur Pierre est la voix par défaut côté app (`stores/app.ts`, décision
-/// du mainteneur 2026-11-23) ; avant, Tom était proposé et Pierre n'était entendu
-/// que si UPMC avait été installé à part. Ailleurs : `<langue>.onnx`.
+/// Voix proposée par défaut par langue. En français, UPMC contient Pierre,
+/// le locuteur par défaut dans `stores/app.ts`.
 fn default_voice_id(lang: &str) -> &str {
-    match lang {
-        "fr" => "fr_FR-upmc-medium",
-        other => other,
-    }
+    if lang == "fr" { "fr_FR-upmc-medium" } else { lang }
 }
 
-/// Même catalogue que l'ancien bundle (cf. `scripts/fetch-piper.ps1`) :
-/// `<langue>.onnx` = voix par défaut de la langue, le reste = alternatives.
+/// Même catalogue que l'ancien bundle (cf. `scripts/fetch-piper.ps1`).
 const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "fr", lang: "fr", label: "Tom", hf_path: "fr/fr_FR/tom/medium/fr_FR-tom-medium", commit: HF_COMMIT, size: 63_511_038, sha256: "bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41" },
     TtsVoice { id: "fr_FR-siwis-medium", lang: "fr", label: "Siwis", hf_path: "fr/fr_FR/siwis/medium/fr_FR-siwis-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99" },
@@ -88,11 +82,11 @@ struct VoicePackAsset {
 }
 
 const VOICE_PACKS: &[VoicePackAsset] = &[
-    VoicePackAsset { lang: "fr", version: 4, label: "Cartesia", size: 27833887, sha256: "c388b2702330d2b363f44d28c7d1e4e6c6f410d19c07ef042698a3a00930dbcc" },
-    VoicePackAsset { lang: "en", version: 4, label: "Cartesia", size: 28504961, sha256: "641c01312cc4c1599aae03d781740ee486928122723a0ef9efaa8946cb231e5a" },
-    VoicePackAsset { lang: "es", version: 4, label: "Cartesia", size: 32389872, sha256: "04f9a376b72f2785d6905efd460fa6fb60fa567d6e5607465c5cda37f286b4e3" },
-    VoicePackAsset { lang: "de", version: 4, label: "Cartesia", size: 31963695, sha256: "2a5b9b0495cb1cbab2e0c2fdc02be2a88e1dbc79eb0d63a4861870bd811b4286" },
-    VoicePackAsset { lang: "it", version: 4, label: "Cartesia", size: 32818345, sha256: "0da5fc1e19752bbd8cd18d4d016620501364b9239461b517f17e2ff2beaa0dcb" },
+    VoicePackAsset { lang: "fr", version: 5, label: "Cartesia", size: 27368607, sha256: "4eacc6aa2456c1c95243ebf46a83b9bf1ce07a3dfac16300a7af608bb6ca4446" },
+    VoicePackAsset { lang: "en", version: 5, label: "Cartesia", size: 28011543, sha256: "ca944ae7035e509d7658019e23c009b243f447428397b06c4b83d8bf3bbe16d4" },
+    VoicePackAsset { lang: "es", version: 5, label: "Cartesia", size: 31866805, sha256: "0a97c1eee45c2189e8804237a815b93c23c8c72e896edfe0c4ac5700cf4296b6" },
+    VoicePackAsset { lang: "de", version: 5, label: "Cartesia", size: 31480007, sha256: "899bfb07ed3e8912a79fc09c5ae2bcc613a2fe1f598d8d59ea13ba684adfc6c3" },
+    VoicePackAsset { lang: "it", version: 5, label: "Cartesia", size: 32250178, sha256: "f0797e95e304439b7c102512381794c3a54323410dade0e621c853b7e4a5e2eb" },
 ];
 
 /// Version à proposer quand le paquet installé (`have`) est plus ancien que le publié.
@@ -682,10 +676,9 @@ mod tests {
 
     #[test]
     fn catalog_has_one_default_per_language() {
+        assert_eq!(default_voice_id("fr"), "fr_FR-upmc-medium");
         for lang in ["fr", "en", "es", "de", "it"] {
-            assert_eq!(TTS_VOICES.iter().filter(|v| v.lang == lang && v.id == lang).count(), 1, "{lang}");
-            // La voix proposée par défaut existe dans le catalogue, dans la bonne langue.
-            assert!(TTS_VOICES.iter().any(|v| v.lang == lang && v.id == default_voice_id(lang)), "{lang}");
+            assert_eq!(TTS_VOICES.iter().filter(|v| v.lang == lang && v.id == default_voice_id(lang)).count(), 1, "{lang}");
         }
         let ids: HashSet<_> = TTS_VOICES.iter().map(|v| v.id).collect();
         assert_eq!(ids.len(), TTS_VOICES.len(), "ids uniques");

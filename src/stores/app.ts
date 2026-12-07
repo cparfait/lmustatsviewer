@@ -682,9 +682,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch {
       /* JSON corrompu → tous les modules visibles */
     }
-    // Voix FR par défaut = Pierre (upmc, locuteur 1) tant que l'utilisateur n'a pas
-    // choisi explicitement. Non persisté (reste un défaut) ; repli auto sur `tom`
-    // côté backend si `upmc` n'est pas installé.
+    // Sans choix français enregistré, la voix UPMC utilise le locuteur Pierre.
     if (!piperVoiceByLang.fr) {
       piperVoiceByLang.fr = "fr_FR-upmc-medium";
       if (piperSpeakerByLang.fr === undefined) piperSpeakerByLang.fr = 1;

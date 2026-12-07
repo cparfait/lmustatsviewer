@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LMU Stats Viewer · Maquette du mode sombre</title>
+  <script>if (new URLSearchParams(location.search).get('nav') === 'grouped') document.documentElement.dataset.nav = 'grouped';</script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #111720;
+      --rail: #151d28;
+      --surface: #1b2532;
+      --raised: #232f3f;
+      --line: #39495c;
+      --control: #677b94;
+      --text: #eef3fb;
+      --secondary: #b7c5d6;
+      --brand: #d93b00;
+      --orange: #ff763c;
+      --orange-action: #ff6826;
+      --orange-ink: #27170e;
+      --orange-stroke: #e95a1d;
+      --warm-white: #fff1e9;
+      --selected: #43251a;
+      --positive: #8fe1b8;
+      --player: #c1e0ff;
+      --warning: #ffb79b;
+      --warning-bg: #412c29;
+      font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      background: var(--canvas);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body, h1, h2, p { margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    :where(a, button, input, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--orange);
+      outline-offset: 3px;
+    }
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .flag { width: 18px; height: 12px; object-fit: cover; border-radius: 2px; vertical-align: middle; flex: none; }
+
+    .topbar { background: var(--rail); border-bottom: 1px solid var(--line); }
+    .topbar-inner { max-width: 1580px; min-height: 60px; padding: 8px 26px; margin: auto; display: flex; align-items: center; gap: 25px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--brand); color: var(--warm-white); }
+    .brand-mark .icon { width: 19px; height: 19px; stroke-width: 2.2; }
+    .main-nav, .topbar-end { display: flex; align-items: center; gap: 5px; }
+    .main-nav { min-width: 0; flex-wrap: wrap; }
+    .nav-item { padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; color: var(--secondary); font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+    .nav-item:hover:is(a) { color: var(--text); background: var(--raised); }
+    .nav-item[aria-current="page"] { border-color: var(--orange-stroke); background: var(--selected); color: var(--text); }
+    .topbar-end { margin-left: auto; gap: 14px; white-space: nowrap; }
+    .launch { display: inline-flex; gap: 7px; align-items: center; color: var(--orange); border: 1px solid var(--orange-stroke); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 650; }
+    .language { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--secondary); }
+    .grouped-nav, .grouped-config { display: none; }
+    [data-nav="grouped"] {
+      --canvas: #0b1122;
+      --rail: #0e1729;
+      --surface: #131d32;
+      --raised: #1c2943;
+      --line: #394b6a;
+      --control: #687c9d;
+      --text: #f3f6fb;
+      --secondary: #c2cee1;
+      --brand: #ff1d43;
+      --orange: #ff7890;
+      --orange-action: #ff1d43;
+      --orange-ink: #180a13;
+      --orange-stroke: #ff5874;
+      --selected: #391d34;
+      --player: #bbd9ff;
+    }
+    [data-nav="grouped"] .topbar-inner { min-height: 74px; gap: 18px; }
+    [data-nav="grouped"] .main-nav { display: none; }
+    [data-nav="grouped"] .grouped-nav { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; }
+    .nav-group { flex: none; padding: 2px 14px; border-left: 1px solid var(--line); }
+    .nav-group:first-child { padding-left: 0; border-left: 0; }
+    .nav-group-label { margin: 0 0 1px 7px; color: var(--secondary); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+    .nav-group-links { display: flex; align-items: center; }
+    .grouped-nav .nav-item { padding: 4px 6px; color: var(--text); font-size: 14px; }
+    [data-nav="grouped"] .topbar-end { gap: 10px; }
+    [data-nav="grouped"] .grouped-config { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-color: var(--line); color: var(--text); }
+    [data-nav="grouped"] .grouped-config[aria-current="page"] { border-color: var(--orange-stroke); }
+    .grouped-config .icon { width: 14px; height: 14px; }
+    [data-nav="grouped"] .launch { border-color: var(--orange-stroke); }
+    [data-nav="grouped"] .results h2 { border-color: transparent; background: linear-gradient(100deg, #b9133b, #0b5ab8); }
+
+    .page { width: min(100% - 48px, 1510px); margin: 27px auto 42px; }
+    .configuration { width: min(100% - 48px, 1112px); }
+    h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.025em; }
+    h2 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -.012em; }
+    .description { color: var(--secondary); margin-top: 6px; }
+    .screen-heading { margin-bottom: 21px; }
+
+    .settings { display: grid; grid-template-columns: 228px minmax(0, 1fr); align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    .settings-nav { background: var(--rail); border-right: 1px solid var(--line); border-radius: 11px 0 0 11px; padding: 12px; }
+    .search { display: flex; align-items: center; gap: 8px; min-height: 37px; padding: 0 10px; margin-bottom: 12px; background: var(--canvas); border: 1px solid var(--control); border-radius: 7px; color: var(--secondary); }
+    .search:focus-within { outline: 2px solid var(--orange); outline-offset: 2px; }
+    .search input { width: 100%; padding: 7px 0; border: 0; background: transparent; outline: 0; color: var(--text); }
+    .search input::placeholder { color: var(--secondary); opacity: 1; }
+    .settings-item { display: flex; align-items: center; gap: 10px; min-height: 39px; padding: 7px 9px; border: 1px solid transparent; border-radius: 7px; color: var(--secondary); font-weight: 600; }
+    .settings-item + .settings-item { margin-top: 2px; }
+    .settings-divider { height: 1px; margin: 7px 8px; background: var(--line); grid-column: 1 / -1; }
+    .settings-list:has(.settings-item[hidden]) .settings-divider { display: none; }
+    .settings-item[aria-current="page"] { color: var(--text); border-color: var(--orange-stroke); background: var(--selected); }
+    .settings-item[aria-current="page"] .icon { color: var(--orange); }
+    .beta { font-size: 12px; color: var(--secondary); font-weight: 400; }
+    .settings-content { padding: 24px; }
+    .settings-content h2 { display: flex; align-items: center; gap: 9px; }
+    .settings-content h2 .icon { color: var(--orange); }
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+    .setting-card { display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); }
+    .setting-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; background: var(--rail); color: var(--secondary); border-radius: 7px; }
+    .setting-info { min-width: 0; }
+    .setting-label { font-weight: 650; }
+    .setting-value { display: block; margin-top: 1px; color: var(--secondary); font-size: 13px; overflow-wrap: anywhere; }
+    .switch { display: flex; align-items: center; gap: 7px; flex: none; margin-left: auto; padding: 4px 0 4px 1px; border: 0; background: transparent; color: var(--secondary); font-size: 12px; font-weight: 650; }
+    .switch[aria-checked="true"] { color: var(--positive); }
+    .switch:hover .switch-track { box-shadow: 0 0 0 2px var(--secondary); }
+    .switch-track { display: flex; align-items: center; width: 34px; height: 20px; padding: 2px; border: 1px solid var(--control); border-radius: 99px; background: var(--rail); }
+    .switch-track::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--secondary); }
+    .switch[aria-checked="true"] .switch-track { justify-content: flex-end; background: var(--positive); border-color: var(--positive); }
+    .switch[aria-checked="true"] .switch-track::before { background: #193329; }
+
+    .subnav { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+    .subnav-item { padding: 3px 12px 10px; border-bottom: 2px solid transparent; color: var(--secondary); font-size: 14px; font-weight: 650; }
+    .subnav-item[aria-current="page"] { color: var(--text); border-bottom-color: var(--orange-stroke); }
+    .ranking-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .site-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--control); border-radius: 6px; background: var(--surface); color: var(--player); font-size: 12px; font-weight: 600; text-decoration: none; }
+    .site-link .icon { width: 14px; height: 14px; }
+    .site-link:hover { background: var(--raised); color: var(--text); }
+    .share-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 1px 7px; color: var(--positive); background: #192d29; border: 1px solid #416c5b; border-radius: 6px; font-size: 12px; font-weight: 600; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr) repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .metric { padding: 13px 15px 14px; min-width: 0; }
+    .metric + .metric { border-left: 1px solid var(--line); }
+    .metric-label { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+    .metric-label .icon { width: 15px; height: 15px; }
+    .metric-value { margin-top: 4px; font-size: 21px; line-height: 1.35; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-note { color: var(--secondary); font-size: 12px; }
+    .results { margin-top: 20px; }
+    .results h2 { margin-bottom: 11px; padding: 7px 12px; border: 1px solid var(--brand); border-radius: 7px; background: linear-gradient(100deg, #c43806, #8d290d); color: var(--warm-white); font-size: 16px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+    .filter { display: flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--rail); font-size: 12px; white-space: nowrap; }
+    .filter-name { color: var(--secondary); }
+    .filter-value { font-weight: 650; }
+    .filter .icon { width: 13px; height: 13px; color: var(--secondary); }
+    .filter.active { border-color: var(--orange-stroke); background: var(--selected); }
+    .filter.active .filter-value { color: var(--text); font-size: 13px; }
+    .filter.primary { background: var(--orange-action); border-color: var(--orange-action); color: var(--orange-ink); font-weight: 700; }
+    .filter.primary .icon { color: inherit; }
+    .filter.reset { border-color: transparent; background: transparent; color: var(--secondary); }
+    .circuit { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    .circuit summary { display: flex; align-items: center; gap: 9px; min-height: 44px; list-style: none; padding: 8px 13px; border-radius: 9px; background: var(--raised); font-size: 15px; font-weight: 700; cursor: pointer; }
+    .circuit summary::-webkit-details-marker { display: none; }
+    .circuit[open] summary { border-bottom: 1px solid var(--line); border-radius: 9px 9px 0 0; }
+    .circuit summary > .icon { color: var(--secondary); rotate: -90deg; }
+    .circuit[open] summary > .icon { rotate: 0deg; }
+    .count { background: var(--rail); padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--secondary); font-size: 12px; font-weight: 600; }
+    .table-scroll { overflow-x: auto; border-radius: 0 0 9px 9px; }
+    table { width: 100%; min-width: 1100px; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th { padding: 8px 9px; color: var(--secondary); background: var(--rail); font-size: 12px; font-weight: 650; white-space: nowrap; }
+    td { padding: 10px 9px; height: 49px; border-top: 1px solid var(--line); white-space: nowrap; }
+    tbody tr:nth-child(even) { background: #202b39; }
+    tbody tr:hover { background: #283649; }
+    .number { text-align: right; font-variant-numeric: tabular-nums; }
+    .center { text-align: center; }
+    .driver { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    .table-icon { color: var(--secondary); vertical-align: middle; }
+    .player-header, .player-time { color: var(--player); }
+    .player-time { background: #283b50; font-size: 15px; font-weight: 750; }
+    tbody tr:nth-child(even) .player-time { background: #2b3f55; }
+    .muted { color: var(--secondary); }
+    .class-badge, .pace { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid; border-radius: 5px; font-size: 12px; font-weight: 650; }
+    .lmp2 { color: #b6d8ff; background: #253b55; border-color: #516e90; }
+    .gt3 { color: var(--positive); background: #233d35; border-color: #476d5e; }
+    .pace { color: var(--warning); background: var(--warning-bg); border-color: #875548; }
+    .rank-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .rank-percentile { display: block; color: var(--secondary); font-size: 12px; }
+    .meter { position: relative; display: block; width: clamp(90px, 8vw, 128px); height: 7px; border-radius: 99px; background: linear-gradient(90deg, #00bc7d, #fdc700, #fb2c36); }
+    .meter::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px; background: rgb(0 0 0 / 70%); }
+    .meter::after { content: ""; position: absolute; top: -4px; left: var(--position); width: 3px; height: 15px; background: #f8fafc; border-radius: 3px; box-shadow: 0 0 0 2px rgb(0 0 0 / 60%); }
+
+    @media (max-width: 1180px) {
+      [data-nav="grouped"] .topbar-inner { flex-wrap: wrap; row-gap: 8px; }
+      [data-nav="grouped"] .grouped-nav { order: 1; width: 100%; }
+    }
+    @media (max-width: 1060px) {
+      .main-nav .nav-item:not(a) { display: none; }
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+      .metric:nth-child(n + 4) { border-top: 1px solid var(--line); }
+      .metric:nth-child(4) { border-left: 0; }
+    }
+    @media (max-width: 820px) {
+      .topbar-inner { padding-inline: 16px; gap: 14px; }
+      .page, .configuration { width: calc(100% - 32px); }
+      .settings { grid-template-columns: 190px minmax(0, 1fr); }
+      .settings-content { padding: 17px; }
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .topbar-inner { flex-wrap: wrap; column-gap: 12px; }
+      .topbar-end { display: none; }
+      [data-nav="grouped"] .topbar-end { display: flex; }
+      [data-nav="grouped"] .launch { display: none; }
+      .settings { grid-template-columns: 1fr; }
+      .settings-nav { border-right: 0; border-bottom: 1px solid var(--line); border-radius: 11px 11px 0 0; }
+      .settings-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+      .settings-item + .settings-item { margin: 0; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .metric:nth-child(n + 3) { border-top: 1px solid var(--line); }
+      .metric:nth-child(odd) { border-left: 0; }
+      .metric:nth-child(4) { border-left: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V3m0 1c5-4 9 4 16 0v12c-7 4-11-4-16 0"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.8-1A4 4 0 0 0 4 10a4 4 0 0 0 1 7 4 4 0 0 0 7 2 4 4 0 0 0 7-2 4 4 0 0 0 1-7 4 4 0 0 0-2.2-6A3 3 0 0 0 12 5v14M8 9l2 2-2 2m8-4-2 2 2 2"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="clipboard" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6"/></symbol>
+    <symbol id="tablet" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></symbol>
+    <symbol id="wrench" viewBox="0 0 24 24"><path d="M14 7l3 3 4-4a6 6 0 0 1-8 8l-7 7a2 2 0 0 1-3-3l7-7a6 6 0 0 1 8-8z"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M20.8 4.7a5.4 5.4 0 0 0-7.6 0L12 6l-1.2-1.3a5.4 5.4 0 1 0-7.6 7.7L12 21l8.8-8.6a5.4 5.4 0 0 0 0-7.7z"/></symbol>
+    <symbol id="rocket" viewBox="0 0 24 24"><path d="M7 14c2-7 6-10 14-11-1 8-4 12-11 14l-3-3zm2-6H6l-3 5 4 1m9 1v3l-5 3-1-4m-3 1-3 3"/><circle cx="15" cy="9" r="1.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24"><path d="M8 3h8v7a4 4 0 0 1-8 0zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v6m-4 1h8"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M4 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v2"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="external-link" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#flag"/></svg></span>LMU Stats Viewer</span>
+      <nav class="main-nav" aria-label="Écrans de la maquette">
+        <span class="nav-item">Profil</span><span class="nav-item">Records</span><span class="nav-item">Sessions</span>
+        <a class="nav-item" href="#classements">Classements</a>
+        <span class="nav-item">Setups</span><span class="nav-item">Live</span><span class="nav-item">Overlays</span><span class="nav-item">Télémétrie</span><span class="nav-item">Coach</span><span class="nav-item">Stratégie</span>
+        <a class="nav-item" href="#configuration">Config</a>
+      </nav>
+      <nav class="grouped-nav" aria-label="Navigation principale proposée">
+        <div class="nav-group" role="group" aria-labelledby="nav-review">
+          <div class="nav-group-label" id="nav-review">Bilan</div>
+          <div class="nav-group-links"><span class="nav-item">Profil</span><span class="nav-item">Sessions</span><span class="nav-item">Records</span></div>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-driving">
+          <div class="nav-group-label" id="nav-driving">En piste</div>
+          <div class="nav-group-links"><span class="nav-item">Setups</span><span class="nav-item">Live</span><span class="nav-item">Stratégie</span><span class="nav-item">Overlays</span></div>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-analysis">
+          <div class="nav-group-label" id="nav-analysis">Analyse</div>
+          <div class="nav-group-links"><span class="nav-item">Télémétrie</span><span class="nav-item">Coach</span></div>
+        </div>
+        <div class="nav-group" role="group" aria-labelledby="nav-community">
+          <div class="nav-group-label" id="nav-community">Communauté</div>
+          <div class="nav-group-links"><a class="nav-item" href="#classements">Classements</a></div>
+        </div>
+      </nav>
+      <div class="topbar-end">
+        <a class="nav-item grouped-config" href="#configuration"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>Config</a>
+        <span class="launch"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Lancer LMU</span>
+        <span class="language"><img class="flag" src="../public/flags/fr.png" alt="">FR</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page configuration" data-screen="configuration">
+    <div class="screen-heading"><h1>Configuration</h1><p class="description">Tous les réglages de LMU Stats Viewer.</p></div>
+    <div class="settings">
+      <aside class="settings-nav" aria-label="Rubriques de configuration">
+        <label class="search"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><input type="search" aria-label="Chercher un réglage" placeholder="Chercher un réglage…"></label>
+        <div class="settings-list">
+          <div class="settings-item" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#grid"/></svg>Vue d’ensemble</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#user"/></svg>Le jeu et moi</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>Affichage</div>
+          <div class="settings-divider" aria-hidden="true"></div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#clipboard"/></svg>Setups</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#volume"/></svg>Ingénieur radio</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#brain"/></svg><span>Coach IA <span class="beta">(bêta)</span></span></div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#tablet"/></svg>Régie tablette</div>
+          <div class="settings-divider" aria-hidden="true"></div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#share"/></svg>Partager</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#wrench"/></svg>Maintenance</div>
+          <div class="settings-item"><svg class="icon" aria-hidden="true"><use href="#heart"/></svg>Crédits</div>
+        </div>
+        <p class="description" id="search-empty" hidden>Aucune rubrique trouvée.</p>
+      </aside>
+      <section class="settings-content" aria-labelledby="overview-title">
+        <h2 id="overview-title"><svg class="icon" aria-hidden="true"><use href="#grid"/></svg>Vue d’ensemble</h2>
+        <p class="description">Les fonctions principales et leur état, en un coup d’œil.</p>
+        <div class="settings-grid">
+          <article class="setting-card">
+            <span class="setting-icon"><svg class="icon" aria-hidden="true"><use href="#volume"/></svg></span>
+            <div class="setting-info"><p class="setting-label" id="radio-label">Ingénieur radio</p><span class="setting-value">Henri</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="radio-label"><span class="switch-state" aria-hidden="true">Activé</span><span class="switch-track" aria-hidden="true"></span></button>
+          </article>
+          <article class="setting-card">
+            <span class="setting-icon"><svg class="icon" aria-hidden="true"><use href="#brain"/></svg></span>
+            <div class="setting-info"><p class="setting-label" id="coach-label">Coach IA</p><span class="setting-value">Ollama (local) · gemma4:12b</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="coach-label"><span class="switch-state" aria-hidden="true">Activé</span><span class="switch-track" aria-hidden="true"></span></button>
+          </article>
+          <article class="setting-card">
+            <span class="setting-icon"><svg class="icon" aria-hidden="true"><use href="#tablet"/></svg></span>
+            <div class="setting-info"><p class="setting-label" id="tablet-label">Régie tablette</p></div>
+            <button type="button" class="switch" role="switch" aria-checked="true" aria-labelledby="tablet-label" data-on="Activée" data-off="Coupée"><span class="switch-state" aria-hidden="true">Activée</span><span class="switch-track" aria-hidden="true"></span></button>
+          </article>
+          <article class="setting-card">
+            <span class="setting-icon"><svg class="icon" aria-hidden="true"><use href="#rocket"/></svg></span>
+            <div class="setting-info"><p class="setting-label" id="tools-label">Mes outils</p></div>
+            <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="tools-label" data-on="Activés" data-off="Coupés"><span class="switch-state" aria-hidden="true">Coupés</span><span class="switch-track" aria-hidden="true"></span></button>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <main class="page" data-screen="classements" hidden>
+    <div class="subnav" aria-label="Vues des classements">
+      <span class="subnav-item" aria-current="page">Ma position</span><span class="subnav-item">Références OhneSpeed</span>
+    </div>
+    <div class="screen-heading">
+      <div class="ranking-title">
+        <h1>Classement communauté</h1>
+        <a class="site-link" href="https://lmu.cparfait.ovh/classements.html" target="_blank" rel="noreferrer">Voir le classement en ligne <svg class="icon" aria-hidden="true"><use href="#external-link"/></svg></a>
+      </div>
+      <p class="description">Vos positions parmi les pilotes LMU Stats Viewer, calculées à partir de vos meilleurs tours.</p>
+    </div>
+    <section class="metrics" aria-label="Résumé du classement">
+      <div class="metric"><p class="metric-label"><svg class="icon" aria-hidden="true"><use href="#target"/></svg>Combos classés</p><p class="metric-value">21</p><p class="metric-note">Sur 21 roulés · 21 à 20 pilotes ou plus</p></div>
+      <div class="metric"><p class="metric-label"><svg class="icon" aria-hidden="true"><use href="#star"/></svg>Meilleur classement</p><p class="metric-value">Derniers 35 %</p><p class="metric-note">Sebring International Raceway · LMP2 WEC · 22/32</p></div>
+      <div class="metric"><p class="metric-label"><svg class="icon" aria-hidden="true"><use href="#trophy"/></svg>Position moyenne</p><p class="metric-value">Derniers 9 %</p><p class="metric-note">Sur vos combos classés</p></div>
+      <div class="metric"><p class="metric-label"><svg class="icon" aria-hidden="true"><use href="#share"/></svg>Sessions partagées</p><p class="metric-value">145</p><span class="share-status"><span class="status-dot" aria-hidden="true"></span>Partage activé</span></div>
+      <div class="metric"><p class="metric-label"><svg class="icon" aria-hidden="true"><use href="#users"/></svg>Pilotes dans la base</p><p class="metric-value">161</p><p class="metric-note">+9 cette semaine</p></div>
+    </section>
+
+    <section class="results" aria-labelledby="results-title">
+      <h2 id="results-title">Vos positions par combo</h2>
+      <div class="filters" aria-label="Filtres illustrés">
+        <span class="filter active"><span class="filter-name">Circuit</span><img class="flag" src="../public/flags/pt.png" alt=""><span class="filter-value">Algarve International Circuit</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Tracé</span><span class="filter-value">Tous</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Classe</span><span class="filter-value">Toutes</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Voiture</span><span class="filter-value">Toutes</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Session</span><span class="filter-value">Toutes</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Mode</span><span class="filter-value">Tous</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter"><span class="filter-name">Version</span><span class="filter-value">Toutes les versions</span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></span>
+        <span class="filter primary"><svg class="icon" aria-hidden="true"><use href="#trophy"/></svg>Mes combos</span>
+        <span class="filter reset"><svg class="icon" aria-hidden="true"><use href="#close"/></svg>Réinitialiser</span>
+      </div>
+      <details class="circuit" open>
+        <summary><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg><img class="flag" src="../public/flags/pt.png" alt="">Algarve International Circuit <span class="count" aria-label="2 combos">2</span></summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Résultats du circuit Algarve">
+          <table aria-label="Vos positions en Algarve">
+            <thead><tr>
+              <th class="center" scope="col">Détail</th><th scope="col">Classe</th><th scope="col">Pilote du record</th><th scope="col">Voiture</th><th class="number" scope="col">Record</th><th class="number player-header" scope="col">Votre temps</th><th class="number" scope="col">Écart au 1er</th><th scope="col">Niveau OhneSpeed</th><th scope="col">Position</th><th scope="col">Où vous êtes</th><th class="center" scope="col">Version</th>
+            </tr></thead>
+            <tbody>
+              <tr><td class="center"><svg class="icon table-icon" role="img" aria-label="Détail"><use href="#eye"/></svg></td><td><span class="class-badge lmp2">LMP2 WEC</span></td><td><span class="driver"><img class="flag" src="../public/flags/de.png" alt="Allemagne">Benni Schaefer</span></td><td>Oreca 07</td><td class="number">1:35.409</td><td class="number player-time">1:43.563</td><td class="number muted">+8.154</td><td><span class="pace">Hors rythme</span></td><td><span class="rank-value">26 / 26</span><span class="rank-percentile">Derniers 4 %</span></td><td><span class="meter" style="--position: 96%" aria-hidden="true"></span></td><td class="center muted">1.42</td></tr>
+              <tr><td class="center"><svg class="icon table-icon" role="img" aria-label="Détail"><use href="#eye"/></svg></td><td><span class="class-badge gt3">GT3</span></td><td><span class="driver"><img class="flag" src="../public/flags/fr.png" alt="France">Pierre Maria</span></td><td>Mercedes-AMG LMGT3</td><td class="number">1:43.781</td><td class="number player-time">1:51.382</td><td class="number muted">+7.601</td><td><span class="pace">Hors rythme</span></td><td><span class="rank-value">104 / 111</span><span class="rank-percentile">Derniers 8 %</span></td><td><span class="meter" style="--position: 92%" aria-hidden="true"></span></td><td class="center muted">1.42</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    const screens = document.querySelectorAll('[data-screen]');
+    const screenLinks = document.querySelectorAll('.main-nav a, .grouped-nav a, .grouped-config');
+
+    function showScreen() {
+      const current = location.hash === '#classements' ? 'classements' : 'configuration';
+      for (const screen of screens) screen.hidden = screen.dataset.screen !== current;
+      for (const link of screenLinks) {
+        if (link.hash === `#${current}`) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    }
+
+    addEventListener('hashchange', showScreen);
+    showScreen();
+
+    for (const toggle of document.querySelectorAll('.switch')) {
+      const card = toggle.closest('.setting-card');
+      const value = card.querySelector('.setting-value');
+      toggle.addEventListener('click', () => {
+        const checked = toggle.getAttribute('aria-checked') === 'false';
+        toggle.setAttribute('aria-checked', String(checked));
+        toggle.querySelector('.switch-state').textContent = checked ? (toggle.dataset.on ?? 'Activé') : (toggle.dataset.off ?? 'Coupé');
+        if (value) value.hidden = !checked;
+      });
+    }
+
+    const search = document.querySelector('input[type="search"]');
+    const rubrics = [...document.querySelectorAll('.settings-item')];
+    const searchEmpty = document.getElementById('search-empty');
+    const normalized = (value) => value.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+    search.addEventListener('input', () => {
+      const query = normalized(search.value.trim());
+      for (const rubric of rubrics) rubric.hidden = !normalized(rubric.textContent).includes(query);
+      searchEmpty.hidden = rubrics.some((rubric) => !rubric.hidden);
+    });
+  </script>
+</body>
+</html>

@@ -5,8 +5,8 @@
  *   1. appel `ai_list_models` (via Rust) → filtre/normalise par le provider ;
  *   2. succès → on met en cache (`config ai_models_cache_<id>`) + on renvoie ;
  *   3. échec (hors-ligne, 401, Ollama éteint…) → cache, puis repli statique.
- * On ne renvoie jamais une liste vide qui viderait le sélecteur : on retombe
- * toujours sur `fallbackModels`.
+ * Exception : pour Ollama, seuls les modèles installés sur le serveur actuel
+ * comptent. Une liste vide est valide et une requête en échec renvoie `null`.
  *
  * ⚠️ Les endpoints `/models` ne renvoient PAS les prix : la table de coûts reste
  * maintenue séparément (`cost.ts`, à venir).
@@ -42,19 +42,21 @@ function sortByRecency(models: ModelInfo[]): ModelInfo[] {
 }
 
 /**
- * Liste les modèles utilisables d'un fournisseur. Ne lève jamais : renvoie au
- * pire le cache puis le repli statique.
+ * Liste les modèles utilisables d'un fournisseur. Pour Ollama, `null` signifie
+ * que la présence des modèles n'a pas pu être vérifiée.
  */
 export async function fetchModels(
   provider: AIProvider,
   apiKey: string,
-): Promise<ModelInfo[]> {
+): Promise<ModelInfo[] | null> {
+  const isOllama = provider.id === "ollama";
   if (provider.needsKey && !apiKey) {
     return (await readCache(provider.id)) ?? provider.fallbackModels;
   }
   try {
     const raw = await ai.listModels(provider.modelsUrl(apiKey), provider.buildHeaders(apiKey));
     const models = sortByRecency(provider.parseModels(raw));
+    if (isOllama) return models;
     if (models.length > 0) {
       await writeCache(provider.id, models);
       return models;
@@ -62,5 +64,5 @@ export async function fetchModels(
   } catch (e) {
     console.warn(`[ai] listModels(${provider.id}) a échoué :`, e);
   }
-  return (await readCache(provider.id)) ?? provider.fallbackModels;
+  return isOllama ? null : (await readCache(provider.id)) ?? provider.fallbackModels;
 }

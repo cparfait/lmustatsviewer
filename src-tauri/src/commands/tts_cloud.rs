@@ -28,8 +28,29 @@ const ALLOWED_HOSTS: &[&str] = &[
 /// Plafond d'une réponse audio (une annonce radio fait quelques centaines de Ko).
 const MAX_AUDIO_BYTES: usize = 8 * 1024 * 1024;
 
+/// Serveur de voix sur ce PC (fournisseur « Local ») : boucle locale seulement,
+/// en HTTP ou HTTPS, n'importe quel port. Rien ne sort de la machine.
+fn is_loopback(u: &reqwest::Url) -> bool {
+    let Some(host) = u.host_str() else { return false };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Adresse du serveur local (démarrage à la demande) : boucle locale seulement.
+pub(super) fn check_local_url(url: &str) -> AppResult<()> {
+    let u = reqwest::Url::parse(url).map_err(|e| AppError::Internal(format!("URL invalide: {e}")))?;
+    if matches!(u.scheme(), "http" | "https") && is_loopback(&u) {
+        Ok(())
+    } else {
+        Err(AppError::Internal("adresse du serveur local : 127.0.0.1 ou localhost uniquement".into()))
+    }
+}
+
 fn check_url(url: &str) -> AppResult<()> {
     let u = reqwest::Url::parse(url).map_err(|e| AppError::Internal(format!("URL invalide: {e}")))?;
+    if matches!(u.scheme(), "http" | "https") && is_loopback(&u) {
+        return Ok(());
+    }
     let host_ok = u.host_str().is_some_and(|h| ALLOWED_HOSTS.contains(&h));
     if u.scheme() != "https" || !host_ok {
         return Err(AppError::Internal("hôte de synthèse vocale non autorisé".into()));
@@ -78,10 +99,11 @@ fn net_error(e: reqwest::Error) -> AppError {
     AppError::Internal(msg)
 }
 
-/// Délai total d'une requête de synthèse : 4 s par défaut, borné à 1-60 s (60 s
-/// seulement pour « Préparer la voix », hors course).
+/// Délai total d'une requête de synthèse : 4 s par défaut, borné à 1-180 s (long
+/// seulement hors course : « Préparer la voix », lecture d'une analyse par un
+/// serveur local lent).
 fn synth_timeout(timeout_ms: Option<u64>) -> std::time::Duration {
-    std::time::Duration::from_millis(timeout_ms.unwrap_or(4000).clamp(1000, 60_000))
+    std::time::Duration::from_millis(timeout_ms.unwrap_or(4000).clamp(1000, 180_000))
 }
 
 /// Synthèse en ligne. `cache_key` (facultatif) : lecture/écriture dans le cache
@@ -108,6 +130,10 @@ pub async fn tts_cloud_synthesize(
     }
 
     check_url(&url)?;
+    if check_local_url(&url).is_ok() {
+        // Serveur local démarré par l'app : repousse son arrêt pour inactivité.
+        super::tts_local_server::touch();
+    }
     let client = reqwest::Client::builder()
         .timeout(synth_timeout(timeout_ms))
         .build()
@@ -216,7 +242,7 @@ mod tests {
         assert_eq!(synth_timeout(None), Duration::from_secs(4));
         assert_eq!(synth_timeout(Some(10)), Duration::from_secs(1));
         assert_eq!(synth_timeout(Some(30_000)), Duration::from_secs(30));
-        assert_eq!(synth_timeout(Some(600_000)), Duration::from_secs(60));
+        assert_eq!(synth_timeout(Some(600_000)), Duration::from_secs(180));
     }
 
     #[test]
@@ -229,6 +255,18 @@ mod tests {
         assert!(check_url("https://api.openai.com.evil.example/x").is_err());
         assert!(check_url("https://example.com/").is_err());
         assert!(check_url("not a url").is_err());
+    }
+
+    #[test]
+    fn local_server_only_on_loopback() {
+        assert!(check_url("http://127.0.0.1:8880/v1/audio/speech").is_ok());
+        assert!(check_url("http://localhost:8004/v1/audio/voices").is_ok());
+        assert!(check_url("http://[::1]:8880/v1/audio/speech").is_ok());
+        assert!(check_url("http://192.168.1.10:8880/v1/audio/speech").is_err());
+        assert!(check_url("http://localhost.evil.example/v1/audio/speech").is_err());
+        assert!(check_url("http://127.0.0.1.nip.io/x").is_err());
+        assert!(check_url("file:///C:/Windows/win.ini").is_err());
+        assert!(check_url("ftp://127.0.0.1/x").is_err());
     }
 
     #[test]

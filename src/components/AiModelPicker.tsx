@@ -7,7 +7,8 @@
  * juste sorti) reste saisissable : il est retenu à Entrée. Quitter le champ ne
  * retient que l'id exact d'un modèle listé : sinon c'était une recherche, et le
  * modèle actuel revient. Échap annule. Sans liste (hors ligne, fournisseur muet),
- * le champ reste en saisie libre avec un exemple d'id.
+ * le champ reste en saisie libre avec un exemple d'id. Avec Ollama, la liste
+ * des modèles installés est la seule source de choix.
  */
 
 import { useEffect, useState } from "react";
@@ -16,20 +17,20 @@ import { RefreshCw, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { exactOption } from "@/components/ui/combobox-logic";
+import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
+import { findOllamaModel } from "@/lib/ai/providers/ollama";
 import type { AIProvider, ModelInfo } from "@/lib/ai/types";
 
 export function AiModelPicker({
   provider,
   models,
-  loading,
   value,
   onChange,
   onRefresh,
 }: {
   provider: AIProvider | undefined;
-  models: ModelInfo[];
-  loading: boolean;
+  models: ModelInfo[] | null | undefined;
   value: string;
   onChange: (v: string) => void;
   onRefresh: () => void;
@@ -49,13 +50,16 @@ export function AiModelPicker({
     else if (id !== value) onChange(id);
   };
 
-  const options = models.map((m) => ({ value: m.id, label: m.label }));
-  const inList = models.some((m) => m.id === value);
+  const isOllama = provider?.id === "ollama";
+  const loading = models === undefined;
+  const options = (models ?? []).map((m) => ({ value: m.id, label: m.label }));
+  const installed = isOllama && models ? findOllamaModel(models, value) : undefined;
+  const inList = isOllama ? !!installed : options.some((option) => option.value === value);
   // Exemple d'id courant pour ce fournisseur (mode saisie) : 1er repli statique.
   const example = provider?.fallbackModels[0]?.id;
   // Le modèle enregistré peut dater de plusieurs versions : sans cet
   // avertissement, l'utilisateur ne découvre le retrait qu'au premier appel.
-  const retired = Boolean(value && provider?.isRetiredModel?.(value));
+  const retired = Boolean(!isOllama && value && provider?.isRetiredModel?.(value));
 
   const openDocs = () => {
     const url = provider?.docsUrl;
@@ -68,39 +72,53 @@ export function AiModelPicker({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
-        <Combobox
-          toggle
-          freeEnter
-          value={draft}
-          selected={value}
-          onChange={setDraft}
-          onPick={(v) => {
-            setDraft(v);
-            commit(v);
-          }}
-          options={options}
-          placeholder={
-            example
-              ? t("config.aiModelPlaceholder", { id: example })
-              : t("config.aiModelPlaceholderPlain")
-          }
-          ariaLabel={t("config.aiModelChoose")}
-          toggleLabel={t("config.aiModelFromList")}
-          onBlur={() => {
-            const listed = exactOption(draft, options);
-            setDraft(listed ?? value);
-            if (listed) commit(listed);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit(draft);
-            } else if (e.key === "Escape") {
-              setDraft(value);
+        {isOllama ? (
+          <Select
+            value={installed?.id}
+            onValueChange={(id) => {
+              if (options.some((option) => option.value === id)) onChange(id);
+            }}
+            options={options}
+            disabled={options.length === 0}
+            placeholder={t("config.aiModelChoose")}
+            ariaLabel={t("config.aiModelChoose")}
+            className="h-8 w-[210px]"
+          />
+        ) : (
+          <Combobox
+            toggle
+            freeEnter
+            value={draft}
+            selected={value}
+            onChange={setDraft}
+            onPick={(v) => {
+              setDraft(v);
+              commit(v);
+            }}
+            options={options}
+            placeholder={
+              example
+                ? t("config.aiModelPlaceholder", { id: example })
+                : t("config.aiModelPlaceholderPlain")
             }
-          }}
-          className="h-8 w-[210px] rounded-md border border-input bg-background pl-2.5 pr-7 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-        />
+            ariaLabel={t("config.aiModelChoose")}
+            toggleLabel={t("config.aiModelFromList")}
+            onBlur={() => {
+              const listed = exactOption(draft, options);
+              setDraft(listed ?? value);
+              if (listed) commit(listed);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit(draft);
+              } else if (e.key === "Escape") {
+                setDraft(value);
+              }
+            }}
+            className="h-8 w-[210px] rounded-md border border-input bg-background pl-2.5 pr-7 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+        )}
         <Tip content={t("config.aiRefreshModels")} side="top">
           <Button
             variant="outline"
@@ -120,7 +138,13 @@ export function AiModelPicker({
       </div>
 
       {/* Aucune liste sondée : note explicative sur la saisie libre. */}
-      {models.length === 0 && (
+      {isOllama && !loading && options.length === 0 && (
+        <p role="status" className="max-w-[300px] text-right text-xs text-muted-foreground">
+          {t(models === null ? "config.aiOllamaModelsUnavailable" : "config.aiOllamaNoModels")}
+        </p>
+      )}
+
+      {!isOllama && options.length === 0 && (
         <p className="max-w-[300px] text-right text-[11px] leading-snug text-muted-foreground/80">
           {example ? t("config.aiModelHint", { id: example }) : t("config.aiModelHintPlain")}
         </p>
@@ -146,7 +170,7 @@ export function AiModelPicker({
 
       {/* Lien vers la doc : utile seulement quand l'id vient d'ailleurs que de la
           liste (rien de sondé, ou modèle saisi à la main). */}
-      {provider?.docsUrl && (models.length === 0 || (value && !inList)) && (
+      {provider?.docsUrl && (options.length === 0 || (value && !inList)) && (
         <button
           type="button"
           onClick={openDocs}

@@ -9,13 +9,13 @@
  * Les modèles du fournisseur vocal sont sondés indépendamment.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Cpu, Globe } from "lucide-react";
 import { useAppStore } from "@/stores/app";
 import { getProvider } from "@/lib/ai/providers";
-import { fetchModels } from "@/lib/ai/models";
-import type { ModelInfo } from "@/lib/ai/types";
+import { findOllamaModel } from "@/lib/ai/providers/ollama";
+import { useModelList } from "@/lib/ai/useModelList";
 import { Switch } from "@/components/ui/switch";
 import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { AiModelPicker } from "@/components/AiModelPicker";
@@ -40,29 +40,23 @@ export function VoiceCoachConfig() {
   // clé vocale dédiée à saisir ici.
   const voiceKey = useAppStore((s) => s.aiProviderKeys[voiceProviderId] ?? "");
 
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const refresh = useCallback(async () => {
-    const p = getProvider(voiceProviderId);
-    if (!p) return;
-    setLoading(true);
-    try {
-      setModels(await fetchModels(p, voiceKey));
-    } finally {
-      setLoading(false);
-    }
-  }, [voiceProviderId, voiceKey]);
-
-  const ollamaPort = useAppStore((s) => s.aiOllamaPort);
+  const { models, refresh } = useModelList(voiceProviderId, voiceKey, !same);
   useEffect(() => {
-    if (!same) void refresh();
-  }, [same, refresh, ollamaPort]);
+    if (voiceProviderId !== "ollama" || !models) return;
+    const state = useAppStore.getState();
+    if ((state.aiVoiceProvider || state.aiProvider) !== voiceProviderId) return;
+    if (state.aiVoiceModel && !findOllamaModel(models, state.aiVoiceModel)) {
+      void state.setAIVoiceModel("");
+    }
+  }, [models, voiceProviderId]);
 
   const toggleSame = (checked: boolean) => {
     if (checked) {
       void setAIVoiceProvider("");
       void setAIVoiceModel("");
+    } else if (aiProvider === "ollama") {
+      // Affiche le sélecteur même si aucun modèle d'analyse n'a été choisi.
+      void setAIVoiceProvider(aiProvider);
     } else {
       // On révèle la config : par défaut même fournisseur, modèle = analyse.
       void setAIVoiceModel(aiModel);
@@ -70,7 +64,8 @@ export function VoiceCoachConfig() {
   };
 
   const onProviderChange = (id: string) => {
-    if (id === aiProvider) {
+    if (id === "ollama" && id === voiceProviderId) return;
+    if (id === aiProvider && id !== "ollama") {
       // Retour au fournisseur d'analyse → hérite de la clé, modèle = analyse.
       void setAIVoiceProvider("");
       void setAIVoiceModel(aiModel);
@@ -151,7 +146,6 @@ export function VoiceCoachConfig() {
             <AiModelPicker
               provider={voiceProvider}
               models={models}
-              loading={loading}
               value={aiVoiceModel}
               onChange={(v) => void setAIVoiceModel(v)}
               onRefresh={() => void refresh()}

@@ -220,6 +220,9 @@ pub fn run() {
             commands::setups::get_setups_for_session,
             commands::setups::list_setup_entries,
             commands::setups::import_setup_content,
+            commands::setup_bases::capture_neutral_setup,
+            commands::setup_bases::list_neutral_setups,
+            commands::setup_bases::create_setup_from_neutral,
             commands::setups::get_session_summary,
             // Records personnels
             commands::records::get_records_overview,
@@ -296,7 +299,7 @@ pub fn run() {
             db::db_quarantine_notice,
             db::db_quarantine_identity_kept,
             commands::regie::regie_push_screen,
-            commands::regie::regie_rename_device,
+            commands::regie::regie_rename_device, commands::regie::regie_set_device_paused,
             commands::tools::tools_detect_known,
             commands::tools::tools_set_launcher,
             commands::tools::tools_launcher_status,
@@ -334,6 +337,9 @@ pub fn run() {
             commands::tts_cloud::tts_cloud_cache_clear,
             commands::tts_cloud::tts_cloud_cache_missing,
             commands::tts_cloud::tts_cloud_get_json,
+            commands::tts_local_server::tts_local_server_ensure,
+            commands::tts_local_server::tts_local_server_status,
+            commands::tts_local_server::tts_local_server_stop, commands::tts_local_server::tts_local_install, commands::tts_local_server::tts_local_install_status,
             // Paquet de voix préparée (lu sur le disque, jamais le réseau)
             commands::voice_pack::voice_pack_manifest,
             commands::voice_pack::voice_pack_missing,
@@ -541,6 +547,8 @@ pub fn run() {
             // Fermeture de l'app : le son du jeu retrouve son volume.
             if let tauri::RunEvent::Exit = event {
                 commands::audio_duck::restore_on_exit(app);
+                // Serveur de voix local lancé par l'app : la mémoire vidéo est rendue.
+                commands::tts_local_server::stop_on_exit();
             }
         });
 }

@@ -15,6 +15,8 @@ export interface ToolEntry {
   path: string;
   /** Fermer l'outil quand LMU s'arrête (défaut : non). */
   close_with_lmu: boolean;
+  /** Ouvert avec LMU par le lanceur (défaut : oui) ; coupé, il se lance seulement à la main. */
+  auto_launch: boolean;
 }
 
 export interface LauncherConfig {
@@ -71,7 +73,7 @@ export function parseLauncherConfig(raw: string | null): LauncherConfig {
       enabled: v.enabled === true,
       tools: list
         .filter((x): x is ToolEntry => typeof x?.path === "string" && x.path.trim() !== "")
-        .map((x) => ({ path: x.path, close_with_lmu: x.close_with_lmu === true })),
+        .map((x) => ({ path: x.path, close_with_lmu: x.close_with_lmu === true, auto_launch: x.auto_launch !== false })),
     };
   } catch {
     return EMPTY_LAUNCHER;
@@ -88,13 +90,13 @@ export async function saveLauncherConfig(cfg: LauncherConfig): Promise<LauncherS
   return tools.setLauncher(cfg);
 }
 
-/** Relance la surveillance au démarrage de l'app si le lanceur était activé. */
+/** Charge les outils autorisés et relance la surveillance si elle est activée. */
 export function useToolLauncher(): void {
   useEffect(() => {
     if (!isTauri()) return;
     void (async () => {
       const cfg = await loadLauncherConfig().catch(() => EMPTY_LAUNCHER);
-      if (cfg.enabled) await tools.setLauncher(cfg).catch(() => {});
+      await tools.setLauncher(cfg).catch(() => {});
     })();
   }, []);
 }

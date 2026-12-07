@@ -11,7 +11,9 @@ import site
 import sys
 
 _user = site.getusersitepackages()
-if _user not in sys.path:
+# Pas dans un environnement virtuel (banc Chatterbox) : il porte ses propres paquets,
+# qu'un torch ou torchvision du site-packages utilisateur casserait.
+if _user not in sys.path and sys.prefix == sys.base_prefix:
     sys.path.append(_user)
 
 if hasattr(sys.stdout, "reconfigure"):

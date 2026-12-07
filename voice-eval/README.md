@@ -208,6 +208,78 @@ Soit 20 h de roulage par mois ≈ 60 000 caractères.
   défaut).
 - Latence réelle de bout en bout, et rendu des voix en ligne avec l'effet « Radio stand ».
 
+## 4. Chatterbox Multilingual en local, sur GPU (2026-12-06)
+
+Question : offrir aux joueurs à grosse config une voix locale nettement meilleure
+que Piper, à côté du Coach IA local (Ollama).
+
+- **Modèle** : `ResembleAI/chatterbox`, multilingue (23 langues dont les 5 de l'app),
+  `chatterbox-tts` 0.1.7, torch 2.6 CUDA 12.4, `transformers` 5.2 (version imposée par
+  le paquet). Licence MIT. Filigrane audio Perth ajouté à chaque phrase.
+- **Machine** : celle du §Protocole (RTX 4090), LMU fermé.
+- **Voix** : `default` = voix livrée avec le modèle (anglaise) ; `ref` = voix clonée par
+  langue à partir de ~10 s de la voix Piper par défaut (Pierre, Ryan, Sharvard,
+  Thorsten, Serena).
+- Scripts : `chatterbox_bench.py` (banc), `local_tts_server.py` (serveur de test).
+
+| Langue | Voix | Médiane (ms) | Audio (s) | Temps / audio | CER Whisper | Piper par défaut |
+|---|---|---:|---:|---:|---:|---:|
+| fr | ref (Pierre cloné) | 4 375 | 2,9 | 1,5 | 6,1 % | 7,2 % |
+| en | ref (Ryan cloné) | 6 059 | 2,6 | 2,1 | 2,3 % | 2,6 % |
+| es | ref (Sharvard cloné) | 6 895 | 3,7 | 1,9 | 0,3 % | 11,1 % (DaveFX) |
+| de | ref (Thorsten cloné) | 6 414 | 3,3 | 2,0 | 10,1 % | 3,7 % |
+| it | ref (Serena clonée) | 6 831 | 3,2 | 2,1 | 0,2 % | 4,4 % (Paola) |
+| fr/de/es/it | default | 5 000-7 600 | — | 1,6-2,2 | 3,6-26 % | — |
+
+**Voix Derek clonée** (référence : ~10 s de phrases du paquet Cartesia installé, voix
+Derek de chaque langue, Jules en français ; fichiers `NN_chatterbox-derek.wav`) :
+
+| Langue | Médiane (ms) | CER Whisper |
+|---|---:|---:|
+| fr | 4 757 | 11,7 % (« Box, box » lu « Bucks, Bucks », « Crevaison » suivi d'un bruit) |
+| en | 4 121 | 3,3 % |
+| es | 5 166 | 1,2 % |
+| de | 4 806 | 5,6 % |
+| it | 6 022 | 4,0 % |
+
+Le clone de Piper (`ref`) reproduit le timbre de Piper : il ne sert pas à juger la
+qualité. Le clone de Derek a un timbre humain, mais il est moins net que Piper en
+français. Réutiliser la voix Cartesia comme référence est un essai local : avant
+toute distribution, vérifier les conditions d'utilisation de Cartesia.
+
+- **Latence** : 4 à 8 s par phrase radio, soit **plus lent que le temps réel** même sur
+  une 4090. Inutilisable en direct (délai radio de l'app : 3 s). Chargement : 11 s
+  (43 s au premier lancement, téléchargement de ~3 Go dans le cache Hugging Face).
+- **VRAM** : +3,7 Go une fois chargé, pic PyTorch 3,5 Go par phrase. Pris au jeu.
+- **Netteté** : avec une voix de référence de la langue, excellente en ES et IT, au
+  niveau de Piper en EN et FR, **moins bonne en DE**. La voix `default` (anglaise)
+  donne un fort accent et beaucoup d'erreurs hors anglais : il faut une voix de
+  référence par langue.
+- **Défaut gênant pour la radio** : génération autorégressive, donc des ratés
+  aléatoires (DE n°3 : « vorbei lassen, die A beilassen » ; EN : une phrase de 11 s).
+  Chaque phrase préparée devrait être réécoutée ou vérifiée par Whisper.
+- **Non entendu** par le mainteneur à ce stade : les WAV sont dans
+  `wav/<langue>/NN_chatterbox-{default,ref}.wav`.
+
+**Verdict provisoire** : pas une voix de course en direct. Utilisable seulement pour
+« Préparer la voix » (phrases générées d'avance puis lues depuis le cache), à
+condition que l'écoute confirme le gain, et en comptant ~6 s par phrase de
+préparation. Une version accélérée (torch.compile, graphes CUDA, forks « fast ») ou
+Kokoro sur GPU seraient les pistes suivantes pour le direct.
+
+### Fournisseur « Local (ce PC) » dans l'app
+
+Ajouté à la voix en ligne (Config → Audio / Voix) : un serveur sur le PC du joueur,
+au format OpenAI `/v1/audio/speech` (+ `/v1/audio/voices` pour la liste), sans clé.
+Adresse par défaut `http://127.0.0.1:8880`. Le relais Rust n'accepte, pour ce cas, que
+la boucle locale (`127.0.0.1`, `localhost`, `::1`), en HTTP ou HTTPS. Préparation
+gratuite (coût estimé 0). Compatible avec `local_tts_server.py` (Chatterbox) et en
+principe avec Kokoro-FastAPI (même port par défaut ; non essayé).
+
+```bash
+python -I scripts/voice-eval/local_tts_server.py --voices <dossier de .wav de 5-10 s>
+```
+
 ## Reproduire
 
 ```bash
@@ -219,4 +291,7 @@ python -I scripts/voice-eval/kokoro_bench.py <Kokoro-82M-v1.0-ONNX> scripts/voic
 python -I scripts/voice-eval/cpu_load.py 12 420   # charge, dans un autre terminal
 python -I scripts/voice-eval/intelligibility.py voice-eval/wav scripts/voice-eval/corpus.json <faster-whisper-small> --pylib <dossier>
 python -I scripts/voice-eval/report_table.py voice-eval/data
+# Chatterbox : environnement virtuel à part (pip install chatterbox-tts
+# --extra-index-url https://download.pytorch.org/whl/cu124), voix de référence par langue.
+<venv>/python -I scripts/voice-eval/chatterbox_bench.py scripts/voice-eval/corpus.json voice-eval/wav --ref fr=<voix.wav> …
 ```

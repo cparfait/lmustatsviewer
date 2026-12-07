@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { NavLink } from "react-router";
-import { Flag, Globe, User, Check, HelpCircle } from "lucide-react";
+import { Link, matchPath, NavLink, useLocation } from "react-router";
+import { Globe, User, Check, HelpCircle } from "lucide-react";
 import { ThemeIcon } from "@/components/ThemePicker";
 import { HelpModal } from "@/components/HelpModal";
+import { LmuWordmark } from "@/components/layout/LmuWordmark";
 import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
 import { useTheme } from "@/stores/theme";
 import { useAppStore } from "@/stores/app";
+import { useTourStore } from "@/stores/tour";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,36 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { visibleMainMenu } from "@/lib/mainMenu";
 import { useTranslation } from "react-i18next";
-
-const navKeys = [
-  { to: "/profile", key: "profile" },
-  { to: "/", key: "records", end: true },
-  { to: "/sessions", key: "sessions" },
-  // « Classements » regroupe la communauté et les Références OhneSpeed (onglet).
-  { to: "/classement", key: "community" },
-  { to: "/setups", key: "setups" },
-  { to: "/live", key: "live" },
-  { to: "/overlays", key: "overlays" },
-  { to: "/telemetry", key: "telemetry" },
-  // Coach hors séance : visible seulement si le Coach IA est activé.
-  { to: "/coach", key: "coach" },
-  { to: "/strategy", key: "strategy" },
-  { to: "/config", key: "config" },
-];
-
-/** Entrées de menu désactivables par l'utilisateur (Records=accueil & Config toujours
- *  visibles ; Références est piloté par l'option ohne_speed). */
-export const MENU_MODULE_KEYS = [
-  "profile",
-  "sessions",
-  "setups",
-  "live",
-  "strategy",
-  "overlays",
-  "telemetry",
-] as const;
-const TOGGLEABLE = new Set<string>(MENU_MODULE_KEYS);
 
 const languages = [
   { code: "fr", label: "Français", flag: "fr" },
@@ -61,57 +35,51 @@ export function Header() {
   const [helpOpen, setHelpOpen] = useState(false);
   const playerName = useAppStore((s) => s.playerName);
   const menuModules = useAppStore((s) => s.menuModules);
-  const showOhneSpeed = useAppStore((s) => s.showOhneSpeed);
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
+  const headerTarget = useTourStore((s) => s.headerTarget);
+  const { pathname } = useLocation();
 
   const currentLang =
     languages.find((l) => i18n.language?.startsWith(l.code)) ?? languages[0];
 
-  // Références : visible seulement si l'option ohne_speed est active. Autres
-  // modules désactivables : masqués si explicitement mis à false.
-  const visibleNav = navKeys.filter((item) => {
-    if (item.key === "references") return showOhneSpeed;
-    if (item.key === "coach") return aiCoachEnabled;
-    if (TOGGLEABLE.has(item.key)) return menuModules[item.key] !== false;
-    return true;
-  });
+  const visibleNav = visibleMainMenu(menuModules, aiCoachEnabled);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 contrast:border-border contrast:bg-rail">
-      <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-6 px-4">
-        <NavLink to="/" className="flex items-center gap-2.5 group">
-          <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-brand-mark text-white shadow-md transition-transform group-hover:scale-105">
-            <Flag className="h-4.5 w-4.5" strokeWidth={2.5} />
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span className="text-[15px] font-bold tracking-tight">
-              LMU Stats Viewer
-            </span>
-          </div>
+      <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-2 px-4 lg:gap-6">
+        <NavLink
+          to="/"
+          aria-label={t("header.home")}
+          className="flex h-11 shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <LmuWordmark />
         </NavLink>
 
-        <nav className="flex items-center gap-1 ml-4">
-          {visibleNav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              data-tour={`nav-${item.key}`}
-              className={({ isActive }) =>
-                cn(
-                  "relative px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
-                  isActive
+        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto px-px py-1 [scrollbar-width:none] lg:ml-4">
+          {visibleNav.map((item) => {
+            const active = headerTarget
+              ? item.key === headerTarget
+              : Boolean(matchPath({ path: item.to, end: "end" in item && item.end }, pathname));
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? "page" : undefined}
+                data-tour={`nav-${item.key}`}
+                className={cn(
+                  "relative shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  active
                     ? "bg-accent text-foreground contrast:bg-selection contrast:ring-1 contrast:ring-inset contrast:ring-selection-border"
                     : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
-                )
-              }
-            >
-              {t(`nav.${item.key}`)}
-            </NavLink>
-          ))}
+                )}
+              >
+                {t(`nav.${item.key}`)}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <PlayLmuButton />
           <Button
             variant="ghost"

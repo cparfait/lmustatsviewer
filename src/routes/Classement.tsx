@@ -4,7 +4,7 @@
  * de ses meilleurs tours locaux. Classements ouverts à tous : la page fonctionne même
  * si le joueur ne partage pas ses tours (il n'y apparaît simplement pas).
  */
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
@@ -49,7 +49,7 @@ const RANKED_MIN = 20;
 const PERF_HEAD = "bg-sky-500/10";
 const PERF_CELL = "bg-sky-500/[0.06]";
 const GROUP_SEP = "border-l border-border/55";
-const POSITION_HEAD = "font-medium contrast:py-2 contrast:text-xs contrast:normal-case contrast:tracking-normal contrast:text-muted-foreground";
+const POSITION_HEAD = "font-medium contrast:py-2.5 contrast:text-[13px] contrast:leading-snug contrast:font-semibold contrast:normal-case contrast:tracking-normal contrast:text-foreground";
 /** Site unique (présentation + classements) ; les classements sont sur /classements.html. */
 const SITE = "https://lmu.cparfait.ovh";
 
@@ -159,7 +159,7 @@ function standing(t: (k: string, o?: Record<string, unknown>) => string, topPct:
   return { label: t("leaderboard.bottom", { pct: bottom }), tone: "text-orange-500" };
 }
 
-function Tile({ label, value, sub, icon: Icon, accent }: { label: string; value: string; sub?: string; icon: typeof Star; accent?: string }) {
+function Tile({ label, value, sub, icon: Icon, accent }: { label: string; value: string; sub?: ReactNode; icon: typeof Star; accent?: string }) {
   return (
     <div className="relative rounded-lg border border-border/60 bg-card px-4 py-3">
       <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground contrast:pr-7 contrast:text-xs contrast:font-semibold contrast:normal-case contrast:tracking-normal">{label}</p>
@@ -172,16 +172,16 @@ function Tile({ label, value, sub, icon: Icon, accent }: { label: string; value:
   );
 }
 
-/** Jauge verte → rouge : position du joueur (trait blanc) et médiane (trait sombre). */
 /** Place sur la jauge : 1er = 0 % (vert, à gauche), dernier = 100 % (rouge, à droite). Seul = 1er. */
 const gaugePct = (rank: number, drivers: number) => (drivers <= 1 ? 0 : ((rank - 1) / (drivers - 1)) * 100);
 
+/** Le dégradé et les repères gardent les mêmes couleurs dans tous les thèmes. */
 function Gauge({ pct }: { pct: number }) {
   return (
-    <div className="relative h-2 w-36 rounded-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 opacity-90 contrast:w-24 contrast:bg-input contrast:bg-none contrast:opacity-100">
-      <div className="absolute -top-0.5 left-1/2 h-3 w-px bg-foreground/70" />
+    <div className="relative h-2 w-36 rounded-full bg-gradient-to-r from-emerald-500 via-yellow-400 to-red-500 contrast:w-24">
+      <div className="absolute -top-0.5 left-1/2 h-3 w-px bg-black/70" />
       <div
-        className="absolute -top-1.5 h-5 w-1 rounded-sm bg-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)] contrast:bg-accent-foreground contrast:ring-2 contrast:ring-card contrast:shadow-none"
+        className="absolute -top-1.5 h-5 w-1 rounded-sm bg-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)]"
         style={{ left: `calc(${Math.min(100, Math.max(0, pct))}% - 2px)` }}
       />
     </div>
@@ -1755,33 +1755,29 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("leaderboard.subtitle")}{" "}
-            <a href={`${SITE}/classements.html${myTag ? `?${new URLSearchParams({ me: myTag })}` : ""}`} target="_blank" rel="noreferrer" className="underline">
-              {t("leaderboard.siteLink")} ↗
-            </a>
-          </p>
-        </div>
-        {status?.enabled ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {t("leaderboard.sharingOn", { count: status.sent })}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-bold tracking-tight">
+              {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
+            </h1>
+            <Button asChild variant="outline" size="sm" className="gap-1.5 border-input bg-card px-2.5 hover:text-foreground contrast:text-personal-time [&_svg]:size-3.5">
+              <a href={`${SITE}/classements.html${myTag ? `?${new URLSearchParams({ me: myTag })}` : ""}`} target="_blank" rel="noreferrer">
+                {t("leaderboard.siteLink")}
+                <ExternalLink aria-hidden="true" />
+              </a>
+            </Button>
           </div>
-        ) : (
-          status && (
-            <div className="flex max-w-xl items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
-              <span className="text-muted-foreground">{t("leaderboard.sharingOff")}</span>
-              <Button asChild size="sm" className="shrink-0 gap-1.5">
-                <Link to="/config?cat=community">
-                  <Share2 className="h-3.5 w-3.5" />
-                  {t("leaderboard.goConfig")}
-                </Link>
-              </Button>
-            </div>
-          )
+          <p className="mt-1 text-sm text-muted-foreground">{t("leaderboard.subtitle")}</p>
+        </div>
+        {status && !status.enabled && (
+          <div className="flex max-w-xl items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
+            <span className="text-muted-foreground">{t("leaderboard.sharingOff")}</span>
+            <Button asChild size="sm" className="shrink-0 gap-1.5">
+              <Link to="/config?cat=community">
+                <Share2 className="h-3.5 w-3.5" />
+                {t("leaderboard.goConfig")}
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -1814,7 +1810,17 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
           icon={Trophy}
           accent={avg != null ? standing(t, avg).tone : undefined}
         />
-        <Tile label={t("leaderboard.tileShared")} value={String(status?.sent ?? 0)} icon={Share2} />
+        <Tile
+          label={t("leaderboard.tileShared")}
+          value={String(status?.sent ?? 0)}
+          icon={Share2}
+          sub={status?.enabled && (
+            <span className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-800 dark:text-emerald-300">
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+              {t("leaderboard.sharingOn")}
+            </span>
+          )}
+        />
         <Tile
           label={t("leaderboard.tileDrivers")}
           value={stats ? stats.drivers.toLocaleString() : "—"}
@@ -2007,7 +2013,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                   onClick={(e) => (e.stopPropagation(), setOpenTrack(trackOpen ? null : track))}
                   aria-expanded={trackOpen}
                   className={cn(
-                    "rounded px-1 text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 hover:underline dark:text-yellow-300 contrast:text-sm contrast:normal-case contrast:tracking-normal contrast:text-foreground",
+                    "rounded px-1 text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 hover:underline dark:text-yellow-300 contrast:text-base contrast:font-bold contrast:normal-case contrast:tracking-normal contrast:text-foreground",
                     trackOpen && "bg-primary text-primary-foreground no-underline dark:text-primary-foreground contrast:bg-selection contrast:text-foreground",
                   )}
                 >
@@ -2081,7 +2087,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             >
                               <TableCell
                                 colSpan={showOhne ? 11 : 10}
-                                className="border-t border-primary/25 bg-primary/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-yellow-700 dark:text-yellow-300"
+                                className="border-t border-primary/25 bg-primary/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-yellow-700 dark:text-yellow-300 contrast:border-border contrast:bg-layout-heading contrast:py-1.5 contrast:text-[13px] contrast:font-semibold contrast:normal-case contrast:tracking-normal contrast:text-foreground"
                               >
                                 <span
                                   className="cursor-pointer hover:underline"

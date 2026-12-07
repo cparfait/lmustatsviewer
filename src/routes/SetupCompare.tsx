@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,9 +23,20 @@ import { SetupCompareAiPanel } from "@/components/SetupCompareAiPanel";
 import { SetupPicker } from "@/components/SetupPicker";
 import { SetupCompareRulesPanel } from "@/components/SetupCompareRulesPanel";
 import { SetupMixBar } from "@/components/SetupMixBar";
-import { diffIds, pickId } from "@/lib/setupMix";
+import { pickId } from "@/lib/setupMix";
+import { groupByGarage, type GarageTab } from "@/lib/setupParams";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Titre de chaque onglet du garage (mêmes libellés que la fiche setup). */
+const GARAGE_TAB_KEYS: Record<GarageTab, string> = {
+  drivetrain: "setupDetail.tabDrivetrain",
+  wheels: "setupDetail.tabWheels",
+  suspension: "setupDetail.tabSuspension",
+  dampers: "setupDetail.tabDampers",
+  chassis: "setupDetail.tabChassis",
+  meta: "setupDetail.tabMeta",
+};
 
 function findSetupInfo(groups: SetupGroup[], id: number | null) {
   if (!id) return null;
@@ -41,7 +52,7 @@ function findSetupInfo(groups: SetupGroup[], id: number | null) {
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export function SetupCompare() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [allGroups, setAllGroups] = useState<SetupGroup[]>([]);
   const [selectedA, setSelectedA] = useState<number | null>(null);
   const [selectedB, setSelectedB] = useState<number | null>(null);
@@ -57,6 +68,12 @@ export function SetupCompare() {
   // Réglages pris de B pour un setup mixte (vidés à chaque nouvelle comparaison).
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useEffect(() => setPicked(new Set()), [diffs]);
+  // Réglages rangés comme au garage (onglet → rubrique), libellés du jeu dans la langue de l'interface.
+  const garageDiffs = useMemo(
+    () => (diffs ? groupByGarage(diffs, (p) => p.key) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- i18n.language : libellés à recalculer au changement de langue
+    [diffs, i18n.language],
+  );
   const pick = (ids: string[], fromB: boolean) =>
     setPicked((cur) => {
       const n = new Set(cur);
@@ -291,16 +308,18 @@ export function SetupCompare() {
           <CardContent className="p-2">
             <Accordion
               type="multiple"
-              defaultValue={diffs.filter((s) => s.params.some((p) => p.is_diff)).map((s) => s.name)}
+              defaultValue={garageDiffs.filter((b) => b.groups.some((g) => g.rows.some((r) => r.item.is_diff))).map((b) => b.tab)}
               className="w-full"
             >
-              {diffs.map((section) => {
-                const diffCount = section.params.filter((p) => p.is_diff).length;
+              {garageDiffs.map((block) => {
+                const rows = block.groups.flatMap((g) => g.rows);
+                const ids = rows.filter((r) => r.item.is_diff).map((r) => pickId(r.section, r.item.key));
+                const diffCount = ids.length;
                 return (
-                  <AccordionItem key={section.name} value={section.name} className="last:border-0">
+                  <AccordionItem key={block.tab} value={block.tab} className="last:border-0">
                     <AccordionTrigger>
                       <div className="flex items-center gap-3">
-                        <span>{section.name}</span>
+                        <span>{t(GARAGE_TAB_KEYS[block.tab])}</span>
                         <Badge
                           variant={diffCount > 0 ? "default" : "secondary"}
                           className="font-mono text-micro"
@@ -312,10 +331,10 @@ export function SetupCompare() {
                     <AccordionContent>
                       {diffCount > 0 && !shared && (
                         <div className="mb-1.5 flex justify-end gap-1.5 text-xs">
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => pick(diffIds(section), false)}>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => pick(ids, false)}>
                             {t("setupCompare.allA")}
                           </Button>
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => pick(diffIds(section), true)}>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => pick(ids, true)}>
                             {t("setupCompare.allB")}
                           </Button>
                         </div>
@@ -339,10 +358,16 @@ export function SetupCompare() {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {section.params.map((p, i) => (
-                              <TableRow key={i} className={cn("border-t border-border/40", p.is_diff && "bg-primary/5")}>
+                            {block.groups.map((group) => [
+                              <TableRow key={`g-${group.group}`} className="border-t border-border/40 bg-muted/30">
+                                <TableCell colSpan={shared ? 5 : 6} className="px-3 py-1 text-micro font-bold uppercase tracking-[0.18em] text-primary">
+                                  {group.label}
+                                </TableCell>
+                              </TableRow>,
+                              ...group.rows.map(({ section, item: p, info }) => (
+                              <TableRow key={`${section}|${p.key}`} className={cn("border-t border-border/40", p.is_diff && "bg-primary/5")}>
                                 <TableCell className="px-3 py-2">
-                                  <span className="text-muted-foreground">{p.key}</span>
+                                  <span className="text-muted-foreground" title={`[${section}] ${p.key}`}>{info.label}</span>
                                   {p.comment_a && (
                                     <span className="block text-xs text-muted-foreground/60">{p.comment_a}</span>
                                   )}
@@ -357,13 +382,13 @@ export function SetupCompare() {
                                   {p.is_diff && (
                                     <div className="inline-flex overflow-hidden rounded-md border border-border text-xs font-bold" role="group" aria-label={t("setupCompare.keep")}>
                                       {(["A", "B"] as const).map((side) => {
-                                        const on = picked.has(pickId(section.name, p.key)) === (side === "B");
+                                        const on = picked.has(pickId(section, p.key)) === (side === "B");
                                         return (
                                           <button
                                             key={side}
                                             type="button"
                                             aria-pressed={on}
-                                            onClick={() => pick([pickId(section.name, p.key)], side === "B")}
+                                            onClick={() => pick([pickId(section, p.key)], side === "B")}
                                             className={cn("px-2 py-0.5 transition-colors", on ? (side === "A" ? "bg-primary/20 text-primary" : "bg-sky-500/20 text-sky-600") : "text-muted-foreground hover:bg-accent/60")}
                                           >
                                             {side}
@@ -374,7 +399,8 @@ export function SetupCompare() {
                                   )}
                                 </TableCell>}
                               </TableRow>
-                            ))}
+                              )),
+                            ])}
                           </TableBody>
                         </Table>
                       </div>

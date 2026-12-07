@@ -98,7 +98,8 @@ export function Select({
   decorate,
   searchPlaceholder,
 }: {
-  value: string;
+  /** Une valeur absente affiche le texte d'invite. */
+  value?: string;
   onValueChange: (value: string) => void;
   /** Options à plat, ou groupes `{ label, options }` (équivalent `<optgroup>`). */
   options: SelectItems[];
@@ -126,7 +127,7 @@ export function Select({
   const match = (o: SelectOption) => !q || o.value === value || o.label.toLowerCase().includes(q);
   return (
     <SelectPrimitive.Root
-      value={toRadix(value)}
+      value={value === undefined ? "" : toRadix(value)}
       onValueChange={(v) => onValueChange(fromRadix(v))}
       disabled={disabled}
       onOpenChange={(open) => {

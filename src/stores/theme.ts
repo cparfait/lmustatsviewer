@@ -6,7 +6,7 @@ const TRIAL_THEMES = ["light", "dark", "contrast", "light-contrast", "graphite",
 export const THEMES = [...TRIAL_THEMES, "lmu-dark", "lmu-light"] as const;
 export type Theme = (typeof THEMES)[number];
 
-const COLOR_SCHEMES: Record<Theme, "light" | "dark"> = {
+export const COLOR_SCHEMES: Record<Theme, "light" | "dark"> = {
   light: "light",
   dark: "dark",
   contrast: "dark",

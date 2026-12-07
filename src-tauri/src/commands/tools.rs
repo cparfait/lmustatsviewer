@@ -59,6 +59,14 @@ pub struct ToolEntry {
     /// Fermer l'outil quand LMU s'arrête (défaut : non).
     #[serde(default)]
     pub close_with_lmu: bool,
+    /// Ouvert avec LMU par la surveillance (défaut : oui). Coupé : l'outil reste
+    /// dans la liste et se lance toujours à la main.
+    #[serde(default = "default_true")]
+    pub auto_launch: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -411,7 +419,7 @@ fn reap(st: &mut State) {
 fn launch_all(tools: &[ToolEntry], running: &[String]) {
     for tool in tools {
         let path = tool.path.trim();
-        if path.is_empty() || is_process_running(running, &exe_name(path)) {
+        if !tool.auto_launch || path.is_empty() || is_process_running(running, &exe_name(path)) {
             continue;
         }
         match spawn_tool(path) {
@@ -496,7 +504,7 @@ fn status_of(st: &mut State) -> LauncherStatus {
 #[tauri::command]
 pub fn tools_set_launcher(config: LauncherConfig) -> LauncherStatus {
     let mut st = state();
-    let enable = config.enabled && config.tools.iter().any(|t| !t.path.trim().is_empty());
+    let enable = config.enabled && config.tools.iter().any(|t| t.auto_launch && !t.path.trim().is_empty());
     st.config = LauncherConfig { enabled: enable, tools: config.tools };
     if enable && !st.watcher_alive {
         st.watcher_alive = true;
@@ -1139,5 +1147,8 @@ mod tests {
         let c: LauncherConfig = serde_json::from_str(r#"{"tools":[{"path":"C:\\a.exe"}]}"#).unwrap();
         assert!(!c.enabled);
         assert!(!c.tools[0].close_with_lmu);
+        assert!(c.tools[0].auto_launch, "outil sans réglage : ouvert avec LMU");
+        let off: ToolEntry = serde_json::from_str(r#"{"path":"C:\\a.exe","auto_launch":false}"#).unwrap();
+        assert!(!off.auto_launch);
     }
 }

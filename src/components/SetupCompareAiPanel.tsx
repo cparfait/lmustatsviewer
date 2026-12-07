@@ -126,7 +126,7 @@ export function SetupCompareAiPanel({
     }
     if (!lastAnswer) return;
     setReading(true);
-    announceAnswer(stripMarkdown(lastAnswer), i18n.language, () => setReading(false));
+    announceAnswer(stripMarkdown(lastAnswer), i18n.language, () => setReading(false), { patient: true });
   };
 
   return (

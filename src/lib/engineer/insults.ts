@@ -4,22 +4,42 @@
  * locale (Piper) — jamais l'IA ni la voix en ligne, donc aucun coût.
  *
  * Détection : mots entiers sur le texte normalisé (minuscules, sans accents), pour
- * ne pas confondre « con » et « contrôle ». Les jurons anglais valent pour toutes
- * les langues (souvent tapés tels quels) ; les autres seulement dans leur langue
+ * ne pas confondre « con » et « contrôle ». Une liste de jurons anglais courants
+ * est reconnue dans toutes les langues. Les autres entrées dépendent de la langue
  * (« con » veut dire « avec » en espagnol et en italien).
  */
 
-const EN = ["fuck", "fuk", "fuick", "fucking", "shit", "asshole", "bitch", "bastard", "wtf", "shut up", "stupid", "idiot", "moron", "dumbass"];
+const EN = [
+  "fuck", "fuk", "fuick", "fucking", "shit", "asshole", "bitch", "bastard", "wtf", "shut up",
+  "stupid", "idiot", "moron", "dumbass",
+];
 
 const BY_LANG: Record<string, string[]> = {
   fr: [
     "putain", "merde", "con", "conne", "connard", "connasse", "encule", "enculer", "salope", "salaud", "pute",
     "fdp", "fils de pute", "ta mere", "nique", "niquer", "batard", "abruti", "debile", "cretin", "ta gueule", "ferme la",
+    "pd", "p d", "pe de", "pede", "tarlouze", "tapette", "trou du cul", "trou de cul", "trouduc",
+    "couillon", "gros con", "sac a merde", "enfoire", "ordure", "sous merde",
   ],
-  en: [],
-  es: ["puta", "puto", "mierda", "joder", "gilipollas", "cabron", "imbecil", "idiota", "estupido", "tu madre", "callate", "pendejo"],
-  de: ["scheisse", "scheiss", "arschloch", "fick", "ficken", "wichser", "hurensohn", "blodmann", "vollidiot", "halt die klappe", "halts maul", "depp"],
-  it: ["cazzo", "merda", "stronzo", "vaffanculo", "fanculo", "coglione", "puttana", "idiota", "stupido", "imbecille", "tua madre", "stai zitto"],
+  en: [
+    "arsehole", "ass hole", "piece of shit", "son of a bitch", "dickhead", "shithead", "wanker",
+    "twat", "prick", "faggot",
+  ],
+  es: [
+    "puta", "puto", "mierda", "joder", "gilipollas", "cabron", "imbecil", "idiota", "estupido",
+    "tu madre", "callate", "pendejo", "maricon", "marica", "hijo de puta", "pedazo de mierda",
+    "mamon", "subnormal", "culero",
+  ],
+  de: [
+    "scheisse", "scheiss", "arschloch", "fick", "ficken", "wichser", "hurensohn", "blodmann",
+    "vollidiot", "halt die klappe", "halts maul", "depp", "schwuchtel", "drecksack",
+    "scheisskerl", "du sack", "halt die fresse", "mistkerl",
+  ],
+  it: [
+    "cazzo", "merda", "stronzo", "vaffanculo", "fanculo", "coglione", "puttana", "idiota",
+    "stupido", "imbecille", "tua madre", "stai zitto", "frocio", "finocchio", "testa di cazzo",
+    "pezzo di merda", "figlio di puttana", "bastardo", "rompicoglioni",
+  ],
 };
 
 /** Texte comparable : minuscules, sans accents, ponctuation → espaces. */

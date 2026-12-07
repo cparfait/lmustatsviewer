@@ -11,7 +11,13 @@
  * que l'app.
  */
 
-export type CloudVoiceProviderId = "openai" | "elevenlabs" | "cartesia" | "google";
+export type CloudVoiceProviderId = "openai" | "elevenlabs" | "cartesia" | "google" | "local";
+
+/** Adresse par défaut d'un serveur de voix local (port de Kokoro-FastAPI, repris par `local_tts_server.py`). */
+export const LOCAL_TTS_DEFAULT_URL = "http://127.0.0.1:8880";
+
+/** `base` + `path` sans double barre oblique. */
+const joinUrl = (base: string, path: string) => `${(base.trim() || LOCAL_TTS_DEFAULT_URL).replace(/\/+$/, "")}${path}`;
 
 export interface CloudVoiceRequest {
   url: string;
@@ -34,6 +40,8 @@ export interface CloudVoiceProvider {
   name: string;
   /** Page où l'utilisateur crée sa clé. */
   keyUrl: string;
+  /** Serveur sur ce PC, sans clé : on saisit son adresse à la place (`base`). */
+  local?: boolean;
   defaultModel: string;
   /** Pas de choix de modèle (la voix le porte, ex. Google) : la ligne est masquée. */
   noModel?: boolean;
@@ -48,11 +56,12 @@ export interface CloudVoiceProvider {
   /** Liste paginée des voix via l'API du fournisseur. */
   listVoices?: {
     /** Requête d'une page ; `cursor` = jeton de la page suivante (absent pour la 1ʳᵉ). */
-    page(o: { key: string; lang: string; cursor?: string }): { url: string; headers: [string, string][] };
+    page(o: { key: string; lang: string; cursor?: string; base: string }): { url: string; headers: [string, string][] };
     /** Voix de la page + jeton de la suivante (absent = fin). */
     parse(raw: unknown, lang: string): { voices: CloudVoiceOption[]; next?: string };
   };
-  build(o: { text: string; lang: string; model: string; voice: string; rate: number; key: string }): CloudVoiceRequest;
+  /** `base` : adresse du serveur (fournisseur `local` seulement). */
+  build(o: { text: string; lang: string; model: string; voice: string; rate: number; key: string; base: string }): CloudVoiceRequest;
   /** Réponse non audio (JSON avec l'audio en base64, ex. Google) → fichier audio. */
   decodeAudio?(bytes: ArrayBuffer): ArrayBuffer;
 }
@@ -281,6 +290,58 @@ export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
       if (!json.audioContent) throw new Error("réponse sans audio");
       return base64ToBytes(json.audioContent);
     },
+  },
+  {
+    // Serveur de voix lancé sur le PC du joueur (grosse config : Chatterbox, Kokoro…),
+    // au format de l'API OpenAI `/v1/audio/speech`, comme Ollama pour le Coach IA.
+    // Gratuit et sans clé ; Rust n'accepte que les adresses de boucle locale.
+    id: "local",
+    name: "Local (ce PC)",
+    keyUrl: "",
+    local: true,
+    defaultModel: "tts-1",
+    // « auto » : le serveur prend la voix de la langue demandée (`local_tts_server.py` :
+    // fichier `<langue>.wav` ou `*-<langue>.wav`). Pas de choix de voix dans la Config.
+    defaultVoice: "auto",
+    voiceExamples: "",
+    listVoices: {
+      page: ({ base }) => ({ url: joinUrl(base, "/v1/audio/voices"), headers: [] }),
+      // Formats rencontrés : `{ voices: ["af_heart", …] }`, `{ voices: [{ id, name }] }`,
+      // `{ data: [...] }` ou un tableau nu.
+      parse: (raw) => {
+        const r = (raw ?? {}) as Record<string, unknown>;
+        const list: unknown[] = Array.isArray(raw)
+          ? raw
+          : Array.isArray(r.voices)
+            ? r.voices
+            : Array.isArray(r.data)
+              ? r.data
+              : [];
+        const voices = list
+          .map((v): CloudVoiceOption => {
+            if (typeof v === "string") return { id: v, label: v };
+            const o = (v ?? {}) as Record<string, unknown>;
+            const id = str(o.id) || str(o.voice_id) || str(o.name);
+            const name = str(o.name) || id;
+            return { id, label: name !== id ? `${name} (${id})` : id };
+          })
+          .filter((v) => v.id);
+        return { voices };
+      },
+    },
+    build: ({ text, lang, model, voice, rate, base }) => ({
+      url: joinUrl(base, "/v1/audio/speech"),
+      headers: [["Content-Type", "application/json"]],
+      body: {
+        model,
+        voice,
+        input: text,
+        response_format: "wav",
+        speed: clamp(rate, 0.25, 4),
+        // Hors API OpenAI : ignoré par les serveurs qui ne le connaissent pas.
+        language: lang,
+      },
+    }),
   },
 ];
 

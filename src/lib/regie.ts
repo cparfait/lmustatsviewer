@@ -27,6 +27,8 @@ export interface RegieDevice {
   ip: string;
   /** Secondes depuis sa dernière trame. */
   seen_s: number;
+  /** Écran coupé depuis l'app (plus de données envoyées). */
+  paused: boolean;
 }
 
 export const REGIE_DEFAULT_PORT = 8790;
@@ -63,6 +65,65 @@ export const regie = {
   renameDevice: (device: string, name: string) => invoke<void>("regie_rename_device", { device, name }),
 };
 
+/** Tablettes coupées depuis l'app, gardées sur ce PC pour les lancements suivants. */
+const PAUSED_KEY = "regie_paused_devices";
+function pausedIds(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(PAUSED_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Tablettes déjà vues sur ce PC (nom, dernier écran) : listées même éteintes ou régie arrêtée. */
+const KNOWN_KEY = "regie_known_devices";
+type KnownDevice = { id: string; name: string; screen: string };
+function knownDevices(): KnownDevice[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? "[]");
+    return Array.isArray(v)
+      ? v.filter((x): x is KnownDevice => !!x && typeof x.id === "string" && typeof x.name === "string" && typeof x.screen === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Délai sans trame au-delà duquel une tablette est affichée éteinte. */
+export const REGIE_OFFLINE_S = 10;
+
+/** Tablettes connues : celles vues maintenant (retenues pour la suite), puis les autres,
+ *  éteintes (`seen_s` infini). */
+export function mergeKnownRegieDevices(live: RegieDevice[]): RegieDevice[] {
+  const known = knownDevices();
+  const next = [...known];
+  for (const d of live) {
+    const k = { id: d.id, name: d.name, screen: d.screen || known.find((x) => x.id === d.id)?.screen || "" };
+    const i = next.findIndex((x) => x.id === d.id);
+    if (i >= 0) next[i] = k;
+    else next.push(k);
+  }
+  if (JSON.stringify(next) !== JSON.stringify(known)) localStorage.setItem(KNOWN_KEY, JSON.stringify(next));
+  const paused = pausedIds();
+  const off = next
+    .filter((k) => !live.some((d) => d.id === k.id))
+    .map((k) => ({ ...k, ip: "", seen_s: Number.POSITIVE_INFINITY, paused: paused.includes(k.id) }));
+  return [...live, ...off];
+}
+
+/** Retire une tablette éteinte de la liste (elle revient si elle se reconnecte). */
+export function forgetRegieDevice(id: string): void {
+  localStorage.setItem(KNOWN_KEY, JSON.stringify(knownDevices().filter((x) => x.id !== id)));
+}
+
+/** Coupe ou rallume l'écran d'une tablette (elle reste connectée). */
+export async function setRegieDevicePaused(device: string, paused: boolean): Promise<void> {
+  await invoke<void>("regie_set_device_paused", { device, paused });
+  const ids = pausedIds().filter((x) => x !== device);
+  localStorage.setItem(PAUSED_KEY, JSON.stringify(paused ? [...ids, device] : ids));
+}
+
 /** Port valide (1024-65535), sinon le port par défaut. */
 export function regiePort(v: string | null): number {
   const n = Number(v);
@@ -81,6 +142,7 @@ export function useRegieAutostart(): void {
     if (!isTauri()) return;
     void (async () => {
       const [on, port] = await Promise.all([config.get("regie_enabled"), config.get("regie_port")]);
+      for (const id of pausedIds()) await invoke<void>("regie_set_device_paused", { device: id, paused: true }).catch(() => {});
       if (on !== "0") await regie.start(regiePort(port)).catch(() => {});
     })();
   }, []);

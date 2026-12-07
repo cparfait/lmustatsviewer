@@ -50,6 +50,10 @@
     "resources": {
       "nsis/rFactor2SharedMemoryMapPlugin64.dll": "rFactor2SharedMemoryMapPlugin64.dll",
       "resources/tts/piper": "tts/piper",
+      "../scripts/local-voice-pack/install.ps1": "local-voice/install.ps1",
+      "../scripts/local-voice-pack/voices": "local-voice/voices",
+      "../scripts/voice-eval/local_tts_server.py": "local-voice/local_tts_server.py",
+      "../scripts/voice-eval/_boot.py": "local-voice/_boot.py",
       "resources/stt/lib/libvosk.dll": "libvosk.dll",
       "resources/stt/lib/libgcc_s_seh-1.dll": "libgcc_s_seh-1.dll",
       "resources/stt/lib/libstdc++-6.dll": "libstdc++-6.dll",

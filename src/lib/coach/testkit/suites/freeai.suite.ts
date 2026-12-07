@@ -19,8 +19,10 @@ import {
 } from "@/lib/ai/providers/free";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { googleProvider } from "@/lib/ai/providers/google";
-import { OLLAMA_DEFAULT_PORT, ollamaProvider, parseOllamaPort, setOllamaPort } from "@/lib/ai/providers/ollama";
+import { findOllamaModel, OLLAMA_DEFAULT_PORT, ollamaProvider, parseOllamaPort, setOllamaPort } from "@/lib/ai/providers/ollama";
 import { friendlyError } from "@/lib/ai/coach";
+import { fetchModels } from "@/lib/ai/models";
+import { ai, config } from "@/lib/api";
 import { missingPermission, permissionLabel } from "@/lib/cloudVoiceProviders";
 import {
   freeFallbackModel,
@@ -57,6 +59,23 @@ export async function run(): Promise<void> {
   eq(ollamaProvider.streamChatUrl?.("", ""), "http://localhost:11500/api/chat", "conversation sur le port réglé");
   eq(ollamaProvider.modelsUrl(""), "http://localhost:11500/api/tags", "modèles sur le port réglé");
   setOllamaPort(OLLAMA_DEFAULT_PORT);
+  const installed = ollamaProvider.parseModels({ models: [{ name: "gemma4:12b" }, { model: "local:latest" }] });
+  eq(findOllamaModel(installed, "gemma4:12b")?.id, "gemma4:12b", "Ollama : modèle installé reconnu");
+  eq(findOllamaModel(installed, "local")?.id, "local:latest", "Ollama : tag latest implicite conservé");
+  eq(findOllamaModel(installed, "gemma-4-26b-a4b-it"), undefined, "Ollama : ancien identifiant Google absent");
+  eq(findOllamaModel(installed, "gemma4"), undefined, "Ollama : ne substitue pas un autre tag au tag latest");
+  eq(ollamaProvider.parseModels({ models: [] }), [], "Ollama : catalogue vide valide");
+
+  const { listModels } = ai;
+  const { get: getConfig } = config;
+  try {
+    ai.listModels = async () => ({ models: [] });
+    config.get = async () => JSON.stringify(installed);
+    eq(await fetchModels(ollamaProvider, ""), [], "Ollama : aucun modèle du cache quand le serveur n'en a plus");
+  } finally {
+    ai.listModels = listModels;
+    config.get = getConfig;
+  }
 
   section("ai.free.cle");
   for (const p of [ovhcloudProvider, kiloProvider, llm7Provider]) {

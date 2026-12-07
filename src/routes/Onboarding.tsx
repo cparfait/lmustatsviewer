@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { LmuWordmark } from "@/components/layout/LmuWordmark";
 import {
-  Flag,
   FolderOpen,
   Loader2,
   CheckCircle,
@@ -27,6 +27,7 @@ import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { config, isTauri } from "@/lib/api";
 import type { DetectResult, IndexReport } from "@/lib/api";
+import { tools, type KnownTool } from "@/lib/toolLauncher";
 import { cn } from "@/lib/utils";
 
 // Préférences du premier lancement (voix, sons, micro…) : chargées à la demande.
@@ -56,6 +57,7 @@ export function Onboarding() {
   const setOnboardingActive = useAppStore((s) => s.setOnboardingActive);
   const [step, setStep] = useState<Step>("idle");
   const [detectResult, setDetectResult] = useState<DetectResult | null>(null);
+  const [detectedTools, setDetectedTools] = useState<KnownTool[]>([]);
   // Nom retenu : le plus probable par défaut, modifiable dans la liste.
   const [playerChoice, setPlayerChoice] = useState("");
   const [report, setReport] = useState<IndexReport | null>(null);
@@ -72,7 +74,7 @@ export function Onboarding() {
   const [prefsPage, setPrefsPage] = useState<OnboardingVoiceStep>("app");
   const [voiceOn, setVoiceOn] = useState(tourVoiceEnabled);
   const voiceStep: OnboardingVoiceStep | null =
-    step === "idle" ? "welcome" : step === "prefs" && !prefsDone ? prefsPage : step === "done" ? "done" : null;
+    step === "idle" ? "welcome" : step === "prefs" && !prefsDone ? prefsPage : step === "detected" || step === "done" ? step : null;
   useEffect(() => {
     if (voiceStep && voiceOn) void narrateOnboarding(voiceStep, i18n.language, t(`onboardingVoice.${voiceStep}`));
     else stopOnboardingNarration();
@@ -90,8 +92,12 @@ export function Onboarding() {
   const handleAutoDetect = async () => {
     setStep("detecting");
     try {
-      const result = await config.detectLmu();
+      const [result, installedTools] = await Promise.all([
+        config.detectLmu(),
+        tools.detectKnown().catch(() => []),
+      ]);
       setDetectResult(result);
+      setDetectedTools(installedTools);
       setPlayerChoice(result.player_name);
       setStep("detected");
     } catch {
@@ -160,13 +166,11 @@ export function Onboarding() {
     <div className="flex items-center justify-center min-h-[70vh]">
       <div className={cn("w-full space-y-6", step === "prefs" && !prefsDone ? "max-w-2xl" : "max-w-lg")}>
         <div className="text-center space-y-2">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg mx-auto">
-            <Flag className="h-8 w-8" strokeWidth={2.5} />
+          <div className="mx-auto mb-4 w-56 max-w-full [&>svg]:h-auto [&>svg]:w-full">
+            <LmuWordmark />
           </div>
           <h1 className="text-2xl font-bold">{t("onboarding.welcome")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("onboarding.autoDetect")}
-          </p>
+          {step === "idle" && <p className="text-sm text-muted-foreground">{t("onboarding.autoDetect")}</p>}
           {/* Langue d'abord : tout l'assistant (et la voix à télécharger) en dépend. */}
           {step === "idle" && (
             <div className="flex flex-wrap justify-center gap-1 pt-1" role="radiogroup" aria-label={t("config.language")}>
@@ -240,6 +244,7 @@ export function Onboarding() {
                   "detectSteam",
                   "scanXml",
                   "detectDriver",
+                  "detectTools",
                   "indexAll",
                 ].map((k) => (
                   <div key={k} className="flex items-center gap-2">
@@ -321,6 +326,12 @@ export function Onboarding() {
                   </span>
                   <span className="font-mono">{detectResult.xml_count}</span>
                 </div>
+                {detectedTools.length > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">{t("onboarding.detectedTools")}</span>
+                    <span className="max-w-[60%] text-right font-medium">{detectedTools.map(({ name }) => name).join(", ")}</span>
+                  </div>
+                )}
               </div>
               <div className="flex gap-2">
                 <Button

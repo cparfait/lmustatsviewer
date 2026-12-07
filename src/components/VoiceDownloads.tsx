@@ -19,7 +19,7 @@
  */
 
 import { VOICE_NAMES } from "@/lib/voiceNames";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { create } from "zustand";
@@ -68,8 +68,8 @@ export function VoiceDownloads({
   inline = false,
 }: {
   kind: "tts" | "stt";
-  /** `single` : une seule voix, celle de la langue (FR : Pierre), sans choix. */
-  variant?: "banner" | "list" | "single";
+  /** `single` propose la voix par défaut, `automatic` l'installe pendant l'import initial. */
+  variant?: "banner" | "list" | "single" | "automatic";
   /** Appelé après une installation réussie (pour rafraîchir tts/stt_available). */
   onInstalled?: () => void;
   /** Voix TTS : choisir et écouter directement dans la liste. */
@@ -85,6 +85,7 @@ export function VoiceDownloads({
   const pct = useDownloads((s) => s.pct[kind] ?? 0);
   const rev = useDownloads((s) => s.rev);
   const mounted = useRef(true);
+  const attempted = useRef(new Set<string>());
 
   /** Supprime un modèle téléchargé, après confirmation (place disque récupérée). */
   const remove = async (a: AssetInfo) => {
@@ -130,17 +131,6 @@ export function VoiceDownloads({
   // Au montage, puis après chaque installation ou suppression (quel que soit le rendu).
   useEffect(refresh, [rev]);
 
-  // Voix imposée (`single`) : la voix par défaut de la langue, et son locuteur imposé
-  // (UPMC → Pierre en français), choisis d'office dès qu'elle est installée.
-  const langCode = (i18n.language || "en").slice(0, 2).toLowerCase();
-  const mainVoice = catalog.find((a) => a.kind === "tts" && a.lang === langCode && a.is_default);
-  const forced = variant === "single" && mainVoice?.installed && pick
-    ? pick.options.find((o) => o.voiceId === mainVoice.id && o.label.toLowerCase() === (DEFAULT_SPEAKER[langCode] ?? o.label.toLowerCase()))
-    : undefined;
-  useEffect(() => {
-    if (forced && pick && pick.value !== forced.value) pick.onSelect(forced.value);
-  }, [forced, pick]);
-
   useEffect(() => {
     if (!isTauri()) return;
     let unlisten: (() => void) | undefined;
@@ -161,13 +151,13 @@ export function VoiceDownloads({
 
   const lang = (i18n.language || "en").slice(0, 2).toLowerCase();
   const rows = catalog.filter((a) => a.kind === kind && a.lang === lang);
-  if (!isTauri() || rows.length === 0) return null;
+  const defaultVoice = rows.find((a) => a.is_default);
 
   /**
    * Voix qui parlera désormais : propose de générer ses phrases. Une autre voix installée
    * sans être choisie attend qu'on la choisisse (`PiperPrepare`).
    */
-  const offerPrep = async (a: AssetInfo, hadVoice: boolean) => {
+  const offerPrep = useCallback(async (a: AssetInfo, hadVoice: boolean) => {
     const chosen = useAppStore.getState().piperVoiceByLang[lang];
     if (chosen ? chosen !== a.id : hadVoice && !a.is_default) return;
     const texts = piperPhrases(
@@ -184,17 +174,18 @@ export function VoiceDownloads({
       cancelLabel: t("config.piperPrepLater"),
     });
     if (ok) void preparePiperPhrases(plan, (k, o) => t(k, o));
-  };
+  }, [i18n, lang, t]);
 
-  const download = async (a: AssetInfo) => {
-    const hadVoice = rows.some((r) => r.installed);
+  const download = useCallback(async (a: AssetInfo, automatic = false) => {
+    if (useDownloads.getState().busy[kind]) return;
+    const hadVoice = catalog.some((r) => r.kind === kind && r.lang === lang && r.installed);
     setBusy(kind, a.id);
     let installed = false;
     try {
       await assets.download(kind, a.id);
       // Une annonce ratée avant le téléchargement ne doit pas bloquer Piper.
       if (kind === "tts") resetPiperAvailability();
-      toastSuccess(t("config.assetDlDone"));
+      if (!automatic) toastSuccess(t("config.assetDlDone"));
       bumpCatalog();
       onInstalled?.();
       installed = true;
@@ -203,8 +194,17 @@ export function VoiceDownloads({
     } finally {
       setBusy(kind, null);
     }
-    if (installed && kind === "tts") void offerPrep(a, hadVoice).catch(() => {});
-  };
+    if (installed && kind === "tts" && !automatic) void offerPrep(a, hadVoice).catch(() => {});
+  }, [catalog, kind, lang, offerPrep, onInstalled, t]);
+
+  useEffect(() => {
+    if (variant !== "automatic" || !defaultVoice || defaultVoice.installed || busyId) return;
+    if (attempted.current.has(defaultVoice.id)) return;
+    attempted.current.add(defaultVoice.id);
+    void download(defaultVoice, true);
+  }, [variant, defaultVoice, busyId, download]);
+
+  if (!isTauri() || rows.length === 0 || variant === "automatic") return null;
 
   const progressBar = (
     <span className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
@@ -233,22 +233,27 @@ export function VoiceDownloads({
   );
 
   if (variant === "single") {
-    const main = rows.find((a) => a.is_default) ?? rows[0];
+    const main = defaultVoice ?? rows[0];
+    // Attendre le locuteur choisi quand sa voix par défaut est en cours d’installation.
+    const waitsForDefault = pick?.value === main.id || pick?.value.startsWith(`${main.id}::`);
+    const installedVoice = pick?.options.find((o) => o.value === pick.value)
+      ?? (waitsForDefault ? undefined : pick?.options.find((o) => o.voiceId === main.id) ?? pick?.options[0]);
     // Prénom d'affichage commun à toutes les langues (`voiceNames.ts`).
     const name = VOICE_NAMES.pc;
     if (inline) {
-      if (!main.installed || !forced || !pick) return null;
+      if (!installedVoice || !pick) return null;
       return (
         <span className="flex items-center gap-1.5">
-          <span title={t("config.assetInstalled")}>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground" title={t("config.assetInstalled")}>
             <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.assetInstalled")} />
+            {installedVoice.label}
           </span>
-          <TestButton onClick={() => pick.onTest(forced.value)} />
+          <TestButton onClick={() => pick.onTest(installedVoice.value)} />
         </span>
       );
     }
     // Sous la carte : la ligne ne sert plus qu'à télécharger (installée → dans la carte).
-    if (noName && main.installed && busyId !== main.id) return null;
+    if (noName && (main.installed || installedVoice) && busyId !== main.id) return null;
     // Installée : la coche et « Tester » juste à droite du prénom (comme dans les cartes).
     if (!noName && main.installed) {
       return (
@@ -257,7 +262,7 @@ export function VoiceDownloads({
           <span title={t("config.assetInstalled")}>
             <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.assetInstalled")} />
           </span>
-          {forced && pick && <TestButton onClick={() => pick.onTest(forced.value)} />}
+          {installedVoice && pick && <TestButton onClick={() => pick.onTest(installedVoice.value)} />}
         </div>
       );
     }
@@ -271,7 +276,7 @@ export function VoiceDownloads({
                 <Check className="h-3.5 w-3.5" />
                 {t("config.assetInstalled")}
               </span>
-              {forced && pick && <TestButton onClick={() => pick.onTest(forced.value)} />}
+              {installedVoice && pick && <TestButton onClick={() => pick.onTest(installedVoice.value)} />}
             </>
           ) : busyId === main.id ? (
             progressBar
@@ -395,8 +400,6 @@ function Radio({ checked, onClick }: { checked: boolean; onClick: () => void }) 
 }
 
 /** Locuteur imposé d'une voix à plusieurs locuteurs, par langue. */
-const DEFAULT_SPEAKER: Record<string, string> = { fr: "pierre" };
-
 function TestButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
   return (

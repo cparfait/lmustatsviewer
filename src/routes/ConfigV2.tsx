@@ -153,6 +153,7 @@ import {
 import { getProvider, isForeignModel } from "@/lib/ai/providers";
 import { useModelList } from "@/lib/ai/useModelList";
 import { testConnection, chat, friendlyError } from "@/lib/ai/coach";
+import { markProviderTested } from "@/lib/ai/providerTested";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import { findOllamaModel } from "@/lib/ai/providers/ollama";
 import { AiModelPicker } from "@/components/AiModelPicker";
@@ -707,6 +708,8 @@ export function ConfigV2() {
     try {
       const res = await testConnection(provider, aiModel, aiEffectiveKey(aiProvider), t);
       setAiTestResult(res);
+      // Voyant vert de la carte du fournisseur : testé ET disponible.
+      markProviderTested(aiProvider, useAppStore.getState().aiProviderKeys[aiProvider] ?? "", res.ok);
     } finally {
       setAiTesting(false);
     }
@@ -1064,6 +1067,24 @@ export function ConfigV2() {
                   {t(active.labelKey)}
                   {active.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
                 </h2>
+                {/* Coach IA : l'interrupteur dans l'en-tête de la page, pas sur une ligne à part. */}
+                {cat === "coach" && (
+                  <Switch
+                    className="ml-auto"
+                    aria-label={t("config.aiCoachEnable")}
+                    title={t("config.aiCoachEnable")}
+                    checked={aiCoachEnabled}
+                    onCheckedChange={(v) => {
+                      void (async () => {
+                        // Activation avec un fournisseur payant : prévenir des coûts d'abord.
+                        if (v && !(await confirmCoachCost(useAppStore.getState().aiProvider))) return;
+                        await useAppStore.getState().setAICoachEnabled(v);
+                        // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
+                        if (v) setAiHelpOpen(true);
+                      })();
+                    }}
+                  />
+                )}
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t(`config.pageDesc_${cat}`)}</p>
             </div>
@@ -2496,7 +2517,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
             {/* ── Coach IA ── */}
             {cat === "coach" && (
               <div>
-                <PageSection id="cfg-ai" title={t("config.aiCoach")} desc={t("config.coachAiSectionDesc")} />
+                {/* Pas de sous-titre « Coach IA » : il répétait l'en-tête de la page. L'ancre reste. */}
+                <div id="cfg-ai" className="scroll-mt-4" />
                 <div className="mb-1 flex justify-end">
                   <button
                     type="button"
@@ -2509,22 +2531,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     {t("cloudGuide.button")}
                   </button>
                 </div>
-                <ToggleRow
-                  icon={<Brain className="h-4 w-4" />}
-                  label={t("config.aiCoachEnable")}
-                  desc={t("config.aiCoachEnableDesc")}
-                  tip={t("config.aiCoachDesc")}
-                  checked={aiCoachEnabled}
-                  onChange={(v) => {
-                    void (async () => {
-                      // Activation avec un fournisseur payant : prévenir des coûts d'abord.
-                      if (v && !(await confirmCoachCost(useAppStore.getState().aiProvider))) return;
-                      await useAppStore.getState().setAICoachEnabled(v);
-                      // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
-                      if (v) setAiHelpOpen(true);
-                    })();
-                  }}
-                />
                 {/* Phrases variées : générées par l'IA, donc ici et pas dans « Conseils par virage »
                     (qui se fait sans IA). Seulement quand le coach IA est activé. */}
                 {aiCoachEnabled && (

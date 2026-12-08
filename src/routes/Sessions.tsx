@@ -214,7 +214,7 @@ export function Sessions() {
     persist: true,
     allowed: ["asc", "desc"],
   });
-  const [page, setPage] = usePageState("sessions.page", 1, deepLink);
+  const [page, setPage] = usePageState("sessions.page", 1, { fresh: deepLink, selection: true });
   const [perPage, setPerPage] = useState(() => {
     const s = localStorage.getItem(PAGE_SIZE_KEY);
     return s ? Number(s) : 25;

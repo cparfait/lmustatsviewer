@@ -66,6 +66,7 @@ const pit = (o: Partial<RestPitScreen> = {}): RestPitScreen => ({
   suspension_wear: [0, 0, 0, 0],
   tire_wear: [1, 1, 1, 1],
   pit_menu: [],
+  pit_rules: null,
   ...o,
 });
 

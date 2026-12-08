@@ -12,6 +12,7 @@
  */
 
 import type { Tr } from "@/i18n";
+import type { StopReason } from "./stopReason";
 
 export interface ChequeredInput {
   /** `finish_status` du jeu : 1 arrivée, 2 abandon, 3 disqualification. */
@@ -22,6 +23,8 @@ export interface ChequeredInput {
   startClassPos: number | null;
   bestLap: number | null;
   stops: number;
+  /** Raison de chaque arrêt vu (tour d'entrée), dans l'ordre. Optionnel. */
+  stopReasons?: readonly { lap: number; reason: StopReason }[];
 }
 
 export type Pick = (key: string, text: string) => string;
@@ -102,6 +105,14 @@ export function chequeredPhrase(i: ChequeredInput, t: Tr, lapVoice: (s: number) 
   if (best && i.stops > 0)
     parts.push(say(i.stops === 1 ? "live.vDebriefBestStop1" : "live.vDebriefBestStops", { time: best, n: i.stops }));
   else if (best) parts.push(say("live.vDebriefBest", { time: best }));
+  // Raisons des arrêts (au plus quatre, sinon la phrase devient une liste).
+  const reasons = (i.stopReasons ?? []).slice(0, 4);
+  if (reasons.length)
+    parts.push(
+      say("live.vDebriefStopReasons", {
+        list: reasons.map((r) => t("live.stopReasonAt", { reason: t(`live.stopReason.${r.reason}`), lap: r.lap + 1 })).join(", "),
+      }),
+    );
   parts.push(say("live.vDebriefEnd"));
   return parts.join(" ");
 }

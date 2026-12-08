@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { visibleMainMenu } from "@/lib/mainMenu";
+import { clearPageSelections } from "@/lib/usePageState";
 import { useTranslation } from "react-i18next";
 
 const languages = [
@@ -49,6 +50,7 @@ export function Header() {
       <div className="mx-auto flex h-14 max-w-[1800px] items-center gap-2 px-4 lg:gap-6">
         <NavLink
           to="/"
+          onClick={clearPageSelections}
           aria-label={t("header.home")}
           className="flex h-11 shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
@@ -64,6 +66,7 @@ export function Header() {
               <Link
                 key={item.to}
                 to={item.to}
+                onClick={clearPageSelections}
                 aria-current={active ? "page" : undefined}
                 data-tour={`nav-${item.key}`}
                 className={cn(

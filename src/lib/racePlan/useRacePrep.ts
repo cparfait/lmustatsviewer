@@ -75,6 +75,8 @@ export function useRacePrep(): void {
           wear.reset();
           laps = -1;
           usePrepStore.setState({ current: c });
+          // Usure relevée sur ce combo : estimation de l'ingénieur avant ses propres mesures.
+          engineer.tyreWear.setPrior(usePrepStore.getState().byCombo[c]?.m?.wearPerLap ?? null);
         }
         if (!combo) return;
         const lapDone = laps >= 0 && p.total_laps > laps;
@@ -90,13 +92,13 @@ export function useRacePrep(): void {
         const next = tracker.push(d, state, {
           pitLossKnown: pitLoss != null,
           warmupKnown: engineer.warmup.median(cls) != null || engineer.warmupPrior[`${track}::${cls}`] != null,
-          wearKnown: wear.perLap().some((x) => x != null),
+          wearKnown: wear.measuredPerLap().some((x) => x != null),
         });
         let out = next ?? state;
         // Valeurs mesurées : relevées à chaque tour bouclé (et la perte au stand dès qu'elle est connue).
         if (lapDone || (pitLoss != null && out.m?.pitLossS !== pitLoss)) {
           const tel = d.telemetry;
-          const wears = wear.perLap().filter((x): x is number => x != null);
+          const wears = wear.measuredPerLap().filter((x): x is number => x != null);
           const m = mergeMeasures(out.m, {
             lapS: lapDone && tracker.lastClean ? p.last_lap_time : undefined,
             bestS: p.best_lap_time,

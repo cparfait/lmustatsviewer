@@ -12,6 +12,7 @@
  */
 
 import type { Corner } from "./corners";
+import { isNascarClass } from "../staticData";
 import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
 
 export interface LapChannels {
@@ -287,7 +288,13 @@ export function computeLapMetrics(
   else if (cm.some((c) => c.throttle0to100Ms != null))
     traits.push("remise de gaz progressive");
   // Catégorie
-  const cat = isHyper ? "prototype (Hypercar)" : /gt3|lmgt3|gte/i.test(opts?.carClass ?? "") ? "GT" : "";
+  const cat = isHyper
+    ? "prototype (Hypercar)"
+    : isNascarClass(opts?.carClass)
+      ? "stock car (NASCAR Garage 56)"
+      : /gt3|lmgt3|gte/i.test(opts?.carClass ?? "")
+        ? "GT"
+        : "";
   if (cat) traits.push(cat);
 
   const summary =

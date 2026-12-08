@@ -40,6 +40,17 @@ export function chassisContext(
     );
   if (r.bottoming.length)
     lines.push(`Bottoming: ${r.bottoming.map((b) => `${b.axle} at ${b.dist} m (${b.laps} laps)`).join(", ")}.`);
+  const a = r.aero;
+  if (a)
+    lines.push(
+      `Aero platform above 200 km/h off the brakes (${a.laps} laps): lowest ride height front ${a.frontMinMm} mm, rear ${a.rearMinMm} mm; rake ${a.rakeMm} mm (varies by ${a.rakeRangeMm} mm)${a.contactLaps ? `; under 6 mm on ${a.contactLaps} laps` : ""}.`,
+    );
+  if (r.bumps.length)
+    lines.push(`Bumps hitting the suspension (fast, off kerbs): ${r.bumps.map((b) => `${b.axle} at ${b.dist} m (${b.hits} hits, ${b.laps} laps)`).join(", ")}.`);
+  for (const h of r.dampers)
+    lines.push(
+      `Damper speed share, ${h.axle}: <10 mm/s ${h.pct[0]} %, 10–25 ${h.pct[1]} %, 25–50 ${h.pct[2]} %, 50–100 ${h.pct[3]} %, 100–200 ${h.pct[4]} %, ≥200 ${h.pct[5]} %.`,
+    );
   for (const k of r.kerbs)
     lines.push(`Kerbs, ${k.axle} axle: ${k.passages} passages, ${k.bounce} bouncing, ${k.touch} touching the ground.`);
   if (trial)

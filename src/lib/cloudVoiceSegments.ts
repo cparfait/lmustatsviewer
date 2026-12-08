@@ -289,6 +289,8 @@ export const FREE_TEXT_VARS: ReadonlySet<string> = new Set([
   "sector",
   "car",
   "no",
+  // Repère de virage : un numéro, mais souvent suivi de son nom (« 1, La Source »).
+  "corner",
 ]);
 
 /**

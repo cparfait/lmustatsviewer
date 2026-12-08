@@ -13,6 +13,7 @@ pub mod setup_usage;
 pub mod live;
 pub mod race_save;
 pub mod lmu_rest;
+pub mod lmu_car_images;
 pub mod lmu_ui_socket;
 pub mod minisectors;
 pub mod regie;

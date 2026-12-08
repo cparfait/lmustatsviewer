@@ -38,18 +38,26 @@ function find(svm: SvmFile, section: RegExp, key: RegExp): SvmParam | null {
 
 /** Valeur lisible d'un réglage s'il est réglable sur cette voiture, sinon `null`. */
 function val(svm: SvmFile, section: RegExp, key: RegExp): string | null {
-  const p = find(svm, section, key);
-  if (!p || isFixedParam(p)) return null;
-  const d = displayOf(p);
-  return d && !/^detached$/i.test(d) ? d : null;
+  const p = fig(svm, section, key);
+  return p ? displayOf(p) : null;
 }
 
 const ANY = /.*/;
+
+/** Comme `val`, mais rend le réglage lui-même (pour savoir s'il a un libellé). */
+function fig(svm: SvmFile, section: RegExp, key: RegExp): SvmParam | null {
+  const p = find(svm, section, key);
+  if (!p || isFixedParam(p)) return null;
+  const d = displayOf(p);
+  return d && !/^detached$/i.test(d) ? p : null;
+}
 
 export interface KeyFigure {
   /** Clé i18n du libellé (`setups.key.*`). */
   id: string;
   value: string;
+  /** Vrai quand le fichier n'a que le cran (pas le libellé du garage) : `value` est alors ce cran. */
+  notch?: boolean;
 }
 
 /**
@@ -57,24 +65,29 @@ export interface KeyFigure {
  * dans un ordre fixe ; seuls ceux que la voiture règle sont rendus.
  */
 export function keyFigures(svm: SvmFile): KeyFigure[] {
-  const rows: [string, string | null][] = [
-    ["brakeBias", val(svm, ANY, /^RearBrakeSetting$/)],
-    ["brakePressure", val(svm, ANY, /^BrakePressureSetting$/)],
-    ["tc", val(svm, ANY, /^TractionControlMapSetting$/)],
-    ["tcCut", val(svm, ANY, /^TCPowerCutMapSetting$/)],
-    ["tcSlip", val(svm, ANY, /^TCSlipAngleMapSetting$/)],
-    ["abs", val(svm, ANY, /^AntilockBrakeSystemMapSetting$/)],
-    ["engineMap", val(svm, ANY, /^EngineMixtureSetting$/)],
-    ["regen", val(svm, ANY, /^RegenerationMapSetting$/)],
-    ["motorMap", val(svm, ANY, /^ElectricMotorMapSetting$/)],
-    ["frontWing", val(svm, ANY, /^(FW|FrontWing)Setting$/)],
-    ["rearWing", val(svm, ANY, /^(RW|RearWing)Setting$/)],
-    ["frontArb", val(svm, ANY, /^FrontAntiSwaySetting$/)],
-    ["rearArb", val(svm, ANY, /^RearAntiSwaySetting$/)],
-    ["diffPreload", val(svm, ANY, /^DiffPreloadSetting$/)],
-    ["energy", val(svm, ANY, /^VirtualEnergySetting$/) ?? val(svm, ANY, /^FuelSetting$/)],
+  const rows: [string, SvmParam | null][] = [
+    ["brakeBias", fig(svm, ANY, /^RearBrakeSetting$/)],
+    ["brakePressure", fig(svm, ANY, /^BrakePressureSetting$/)],
+    ["brakeMigration", fig(svm, ANY, /^BrakeMigrationSetting$/)],
+    ["tc", fig(svm, ANY, /^TractionControlMapSetting$/)],
+    ["tcCut", fig(svm, ANY, /^TCPowerCutMapSetting$/)],
+    ["tcSlip", fig(svm, ANY, /^TCSlipAngleMapSetting$/)],
+    ["abs", fig(svm, ANY, /^AntilockBrakeSystemMapSetting$/)],
+    ["engineMap", fig(svm, ANY, /^EngineMixtureSetting$/)],
+    ["regen", fig(svm, ANY, /^RegenerationMapSetting$/)],
+    ["motorMap", fig(svm, ANY, /^ElectricMotorMapSetting$/)],
+    ["frontWing", fig(svm, ANY, /^(FW|FrontWing)Setting$/)],
+    ["rearWing", fig(svm, ANY, /^(RW|RearWing)Setting$/)],
+    ["frontArb", fig(svm, ANY, /^FrontAntiSwaySetting$/)],
+    ["rearArb", fig(svm, ANY, /^RearAntiSwaySetting$/)],
+    ["diffPreload", fig(svm, ANY, /^DiffPreloadSetting$/)],
+    ["energy", fig(svm, ANY, /^VirtualEnergySetting$/) ?? fig(svm, ANY, /^FuelSetting$/)],
   ];
-  return rows.filter((r): r is [string, string] => !!r[1]).map(([id, value]) => ({ id, value }));
+  return rows.flatMap(([id, p]) => {
+    if (!p) return [];
+    const value = displayOf(p);
+    return [{ id, value, ...(p.comment?.trim() ? {} : { notch: true }) }];
+  });
 }
 
 export type Corner = "FL" | "FR" | "RL" | "RR";

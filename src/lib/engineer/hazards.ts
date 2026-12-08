@@ -39,7 +39,14 @@ export interface HazardEvent {
   driver: string;
   /** Distance jusqu'à la voiture arrêtée (m). */
   aheadM: number;
+  /** Position de la voiture arrêtée sur le tour (m), pour nommer le virage. */
+  atDist: number;
+  /** Voitures arrêtées au même endroit (à moins de `GROUP_M` l'une de l'autre). */
+  count: number;
 }
+
+/** Deux voitures arrêtées à moins de cette distance forment un seul accident (m). */
+export const GROUP_M = 150;
 
 export class HazardWatch {
   private cars = new Map<string, Track>();
@@ -67,7 +74,19 @@ export class HazardWatch {
       const eta = ahead / playerSpeedMs;
       if (eta > WARN_S || eta < TOO_LATE_S) continue;
       tr.said = true;
-      if (!out || ahead < out.aheadM) out = { driver: c.driver, aheadM: ahead };
+      if (!out || ahead < out.aheadM) out = { driver: c.driver, aheadM: ahead, atDist: c.lap_dist, count: 1 };
+    }
+    if (out && trackLength > 0) {
+      // Épaves groupées : toutes les voitures immobiles près de la première.
+      const at = out.atDist;
+      out.count = 0;
+      for (const tr of this.cars.values()) {
+        if (nowS - tr.since < STOPPED_S) continue;
+        let d = Math.abs(tr.dist - at);
+        d = Math.min(d, trackLength - d);
+        if (d <= GROUP_M) out.count++;
+      }
+      out.count = Math.max(1, out.count);
     }
     return out;
   }

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { config, isTauri } from "@/lib/api";
+import { isNascarClass } from "@/lib/staticData";
 
 /** Clé de config : briefing affiché dans la page Live (« 1 »), désactivé par défaut. */
 export const BRIEFING_KEY = "live_briefing";
@@ -20,6 +21,7 @@ const norm = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerC
 
 /** Classes de la base possibles pour une classe brute du live (la 1ʳᵉ est préférée). */
 export function liveClassToDb(raw: string): string[] {
+  if (isNascarClass(raw)) return ["NASCAR"];
   const c = raw.toLowerCase();
   if (c.includes("hyper") || c.includes("lmh") || c.includes("lmdh")) return ["Hyper"];
   if (c.includes("gt3")) return ["GT3"];

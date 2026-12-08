@@ -60,6 +60,20 @@ const BOUNCE_M = 0.003;
 const BOUNCES_MIN = 3;
 const KERB_TOUCH_M = 0.004;
 
+// Plateforme aéro (ligne droite rapide, sans frein).
+const AERO_KMH = 200;
+const AERO_BRAKE_MAX = 0.05;
+const AERO_CONTACT_M = 0.006;
+// Bosses : coups de débattement rapides hors vibreurs.
+const BUMP_KMH = 140;
+const BUMP_MS = 0.1; // m/s de vitesse de débattement
+const BUMP_ZONE_M = 60;
+const BUMP_HITS_MIN = 3;
+// Histogramme des vitesses d'amortisseur (mm/s).
+export const DAMPER_BINS_MM_S = [10, 25, 50, 100, 200];
+const DAMPER_KMH = 20;
+const DAMPER_GAP_S = 0.1;
+
 const ENTRY_SPEED_KMH = 5;
 const LATE_BRAKE_M = 15;
 const TRAIL_MARGIN = 0.1;
@@ -153,6 +167,34 @@ export interface PlatformZone {
   laps: number;
 }
 
+/** Assiette en ligne droite rapide (≥ 200 km/h, sans frein), en mm. */
+export interface AeroPlatform {
+  laps: number;
+  frontMinMm: number;
+  rearMinMm: number;
+  /** Médiane de l'écart arrière − avant (rake). */
+  rakeMm: number;
+  /** Variation du rake (p90 − p10) : plateforme qui bouge. */
+  rakeRangeMm: number;
+  /** Tours où une hauteur est passée sous 6 mm. */
+  contactLaps: number;
+}
+
+/** Zone où l'essieu encaisse des coups rapides hors vibreurs. */
+export interface BumpZone {
+  dist: number;
+  axle: "front" | "rear";
+  hits: number;
+  laps: number;
+}
+
+/** Part du temps (%) par tranche de vitesse d'amortisseur, par essieu. */
+export interface DamperHistogram {
+  axle: "front" | "rear";
+  /** Tranches : < 10, 10–25, 25–50, 50–100, 100–200, ≥ 200 mm/s. */
+  pct: number[];
+}
+
 export interface KerbReport {
   axle: "front" | "rear";
   passages: number;
@@ -179,6 +221,9 @@ export interface ChassisReport {
   electronics: ElectronicsReport | null;
   bottoming: PlatformZone[];
   kerbs: KerbReport[];
+  aero: AeroPlatform | null;
+  bumps: BumpZone[];
+  dampers: DamperHistogram[];
   symptoms: MeasuredSymptom[];
 }
 
@@ -257,6 +302,12 @@ export class ChassisRecorder {
   private passages: KerbPassage[] = [];
   private open: (KerbPassage | null)[] = [null, null];
   private signSum = 0;
+  private aeroLaps = new Map<number, { f: number; r: number; contact: boolean }>();
+  private rakes: number[] = [];
+  private prevDefl: { t: number; defl: [number, number, number, number] } | null = null;
+  private bumpHits: { lap: number; zone: number; axle: 0 | 1 }[] = [];
+  private bumpLast: [number, number] = [-1, -1];
+  private damperBins: number[][] = [new Array(6).fill(0), new Array(6).fill(0)];
 
   reset(): void {
     this.points = [];
@@ -270,6 +321,12 @@ export class ChassisRecorder {
     this.passages = [];
     this.open = [null, null];
     this.signSum = 0;
+    this.aeroLaps.clear();
+    this.rakes = [];
+    this.prevDefl = null;
+    this.bumpHits = [];
+    this.bumpLast = [-1, -1];
+    this.damperBins = [new Array(6).fill(0), new Array(6).fill(0)];
   }
 
   /** Tours terminés comptés (le tour en cours exclu). */
@@ -292,6 +349,52 @@ export class ChassisRecorder {
     this.electronics(s);
     this.platform(s);
     this.kerbs(s);
+    this.aero(s);
+    this.suspension(s);
+  }
+
+  private aero(s: ChassisSample): void {
+    if (!s.ride || s.ride.every((h) => h === 0) || s.speed < AERO_KMH || s.brake > AERO_BRAKE_MAX) return;
+    const f = Math.min(s.ride[0], s.ride[1]);
+    const r = Math.min(s.ride[2], s.ride[3]);
+    const cur = this.aeroLaps.get(s.lap) ?? { f: Infinity, r: Infinity, contact: false };
+    cur.f = Math.min(cur.f, f);
+    cur.r = Math.min(cur.r, r);
+    if (Math.min(f, r) < AERO_CONTACT_M) cur.contact = true;
+    this.aeroLaps.set(s.lap, cur);
+    this.rakes.push((s.ride[2] + s.ride[3]) / 2 - (s.ride[0] + s.ride[1]) / 2);
+    if (this.rakes.length > 4000) this.rakes.shift();
+  }
+
+  /** Vitesse de débattement : histogramme d'amortisseurs et coups sur les bosses. */
+  private suspension(s: ChassisSample): void {
+    if (!s.defl) {
+      this.prevDefl = null;
+      return;
+    }
+    const prev = this.prevDefl;
+    this.prevDefl = { t: s.t, defl: s.defl };
+    if (!prev || s.speed < DAMPER_KMH) return;
+    const dt = s.t - prev.t;
+    if (dt <= 0 || dt > DAMPER_GAP_S * 3) return;
+    for (const axle of [0, 1] as const) {
+      const i = axle * 2;
+      const v = Math.max(Math.abs(s.defl[i] - prev.defl[i]), Math.abs(s.defl[i + 1] - prev.defl[i + 1])) / dt; // m/s
+      const mm = v * 1000;
+      let bin = DAMPER_BINS_MM_S.findIndex((b) => mm < b);
+      if (bin < 0) bin = DAMPER_BINS_MM_S.length;
+      this.damperBins[axle][bin] += 1;
+      const kerb = s.surface[i] === KERB_SURFACE || s.surface[i + 1] === KERB_SURFACE || this.onKerb[axle];
+      if (s.speed >= BUMP_KMH && !kerb && v >= BUMP_MS) {
+        const zone = Math.floor(s.dist / BUMP_ZONE_M);
+        // Un seul coup par zone et par passage.
+        if (this.bumpLast[axle] !== s.lap * 1000 + zone) {
+          this.bumpLast[axle] = s.lap * 1000 + zone;
+          this.bumpHits.push({ lap: s.lap, zone, axle });
+          if (this.bumpHits.length > 2000) this.bumpHits.shift();
+        }
+      }
+    }
   }
 
   private dropOldLaps(): void {
@@ -435,6 +538,9 @@ export class ChassisRecorder {
     const electronics = this.electronicsReport(doneLaps);
     const bottoming = this.bottomingZones();
     const kerbs = this.kerbReport();
+    const aero = this.aeroReport();
+    const bumps = this.bumpReport();
+    const dampers = this.damperReport();
     const und = zones.filter((z) => z.kind === "understeer" && !z.driver).length;
     const ove = zones.filter((z) => z.kind === "oversteer" && !z.driver).length;
     const enough = this.points.length >= STYLE_SAMPLES_MIN && new Set(this.points.map((p) => p.lap)).size >= LAPS_MIN;
@@ -446,8 +552,56 @@ export class ChassisRecorder {
       electronics,
       bottoming,
       kerbs,
-      symptoms: symptomsOf(zones, electronics, bottoming, kerbs),
+      aero,
+      bumps,
+      dampers,
+      symptoms: symptomsOf(zones, electronics, bottoming, kerbs, aero),
     };
+  }
+
+  private aeroReport(): AeroPlatform | null {
+    const laps = [...this.aeroLaps.entries()].filter(([l]) => l !== this.lap).map(([, v]) => v);
+    if (laps.length < LAPS_MIN || this.rakes.length < 20) return null;
+    const sorted = [...this.rakes].sort((a, b) => a - b);
+    const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+    const mm = (x: number) => Math.round(x * 1000 * 10) / 10;
+    return {
+      laps: laps.length,
+      frontMinMm: mm(Math.min(...laps.map((l) => l.f))),
+      rearMinMm: mm(Math.min(...laps.map((l) => l.r))),
+      rakeMm: mm(median(this.rakes)),
+      rakeRangeMm: mm(q(0.9) - q(0.1)),
+      contactLaps: laps.filter((l) => l.contact).length,
+    };
+  }
+
+  private bumpReport(): BumpZone[] {
+    const m = new Map<string, { hits: number; laps: Set<number> }>();
+    for (const h of this.bumpHits) {
+      if (h.lap === this.lap) continue;
+      const k = `${h.axle}:${h.zone}`;
+      const e = m.get(k) ?? { hits: 0, laps: new Set<number>() };
+      e.hits += 1;
+      e.laps.add(h.lap);
+      m.set(k, e);
+    }
+    const out: BumpZone[] = [];
+    for (const [k, e] of m) {
+      if (e.hits < BUMP_HITS_MIN || e.laps.size < LAPS_MIN) continue;
+      const [axle, zone] = k.split(":").map(Number);
+      out.push({ dist: zone * BUMP_ZONE_M, axle: axle === 0 ? "front" : "rear", hits: e.hits, laps: e.laps.size });
+    }
+    return out.sort((a, b) => b.hits - a.hits).slice(0, 6);
+  }
+
+  private damperReport(): DamperHistogram[] {
+    return ([0, 1] as const)
+      .map((axle) => {
+        const c = this.damperBins[axle];
+        const tot = c.reduce((a, b) => a + b, 0);
+        return tot < 200 ? null : { axle: axle === 0 ? ("front" as const) : ("rear" as const), pct: c.map((x) => Math.round((x / tot) * 1000) / 10) };
+      })
+      .filter((x): x is DamperHistogram => x != null);
   }
 
   private balanceZones(): BalanceZone[] {
@@ -615,6 +769,7 @@ export function symptomsOf(
   el: ElectronicsReport | null,
   bottoming: PlatformZone[],
   kerbs: KerbReport[],
+  aero: AeroPlatform | null = null,
 ): MeasuredSymptom[] {
   const out: MeasuredSymptom[] = [];
   // Le défaut d'équilibre le plus marqué par (sens, phase, type de virage).
@@ -637,6 +792,9 @@ export function symptomsOf(
   }
   if (bottoming.length)
     out.push({ symptom: "bottoming", phase: "mid", regime: "fast", severity: bottoming.length >= 3 ? "strong" : "light", dist: bottoming[0].dist, driver: null });
+  else if (aero && aero.contactLaps >= LAPS_MIN)
+    // Sous 6 mm en ligne droite rapide, tour après tour : la plateforme frôle le sol.
+    out.push({ symptom: "bottoming", phase: "mid", regime: "fast", severity: "light", dist: null, driver: null });
   const kerbBad = kerbs.filter((k) => (k.bounce + k.touch) * 2 >= k.passages);
   if (kerbBad.length)
     out.push({ symptom: "kerbs", phase: "mid", regime: "slow", severity: kerbBad.length > 1 ? "strong" : "light", dist: null, driver: null });

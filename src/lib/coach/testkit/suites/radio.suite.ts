@@ -807,14 +807,15 @@ function cloudSegmentsSuite() {
   // des morceaux tous présents dans l'inventaire à préparer.
   const bundles = { fr, en, es, de, it } as unknown as Record<string, { live: Record<string, string> }>;
   const sample: Record<string, string> = { d: "0.4", time: "12.3", sec: "23.456" };
-  const freeVar = /\{\{\s*(name|driver|cls|what|wheels|marker|sector|car|no)\s*\}\}/;
+  const freeVar = /\{\{\s*(name|driver|cls|what|wheels|marker|sector|car|no|corner)\s*\}\}/;
   for (const [lang, b] of Object.entries(bundles)) {
     const list = entries(b);
     const lex = buildLexicon(lang, list, (s) => s);
     const inv = new Set(segmentInventory(lex));
     ok(inv.size > 200 && inv.size < 700, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
-    ok(chars < 10_000, `${lang} : préparation bon marché (${chars} caractères)`);
+    // Plafond relevé avec les annonces du ratio carburant (1.0.11).
+    ok(chars < 11_000, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;

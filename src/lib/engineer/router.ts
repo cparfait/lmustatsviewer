@@ -21,6 +21,7 @@
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
+import { dropCorrections, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 
 /** Intentions du routeur libre (spotter + intentions à paramètres). */
 export type AnswerIntent =
@@ -124,6 +125,8 @@ const NUM_WORDS: Record<string, Record<string, number>> = {
     zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9,
     dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20,
     trente: 30, quarante: 40, cinquante: 50, soixante: 60,
+    // Belgique, Suisse.
+    septante: 70, huitante: 80, octante: 80, nonante: 90,
   },
   en: {
     zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -625,6 +628,7 @@ export function extractEntities(norm: string, lang: string): Entities {
   else if (/ (lmp ?3|l m p ?3) /.test(n)) e.cls = "LMP3";
   else if (/ (lm ?gt ?3|gt ?3|g t ?3) /.test(n)) e.cls = "GT3";
   else if (/ (gte|g t e) /.test(n)) e.cls = "GTE";
+  else if (/ (nascar|nascars|garage 56|stock ?cars?) /.test(n)) e.cls = "NASCAR";
   if (/ (au general|general|overall|absolu|gesamt|insgesamt|en la general|generale|assoluta|assoluto) /.test(n)) e.overall = true;
   const pm =
     / p ?(\d{1,2}) /.exec(n) ??
@@ -714,6 +718,7 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitRepairBody", /(^| )(repare (la )?carrosserie|carrosserie seulement)( |$)/],
     ["pitRepairNone", /(^| )(ne repare rien|ne repare pas|pas de reparation)( |$)/],
     ["pitServePenalty", /^(box )?(purge|sers|fais) (la |ma )?penalite( |$)/],
+    ["pitUndo", /(^| )(annule (le |mon )?dernier ordre|annule (le |la )?(reglage|changement) du stand|oublie (le |mon )?dernier ordre)( |$)/],
     ["pitPlan", /(^| )(programme du stand|plan d arret|plan de l arret|menu des stands|qu est ce qu on fait au stand|reglages du stand)( |$)/],
   ],
   en: [
@@ -730,6 +735,7 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitRepairBody", /(^| )(repair (the )?body(work)?|body(work)? only)( |$)/],
     ["pitRepairNone", /(^| )(no repairs?|don t repair)( |$)/],
     ["pitServePenalty", /^(box )?serve (the |my )?penalty( |$)/],
+    ["pitUndo", /(^| )(undo (the |my )?last (order|pit order|change)|cancel (the |my )?last (order|pit order))( |$)/],
     ["pitPlan", /(^| )(pit plan|pit stop plan|what are the pit actions|what s the pit plan)( |$)/],
   ],
   es: [
@@ -746,6 +752,7 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitRepairBody", /(^| )(repara (la )?carroceria|solo carroceria)( |$)/],
     ["pitRepairNone", /(^| )(no repares nada|sin reparaciones)( |$)/],
     ["pitServePenalty", /^(cumple|cumplir) (la |mi )?penalizacion( |$)/],
+    ["pitUndo", /(^| )(anula (la |mi )?ultima orden|deshaz (la |mi )?ultima orden)( |$)/],
     ["pitPlan", /(^| )(plan de parada|menu de boxes|que hacemos en boxes)( |$)/],
   ],
   de: [
@@ -762,6 +769,7 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitRepairBody", /(^| )(karosserie reparieren|nur karosserie)( |$)/],
     ["pitRepairNone", /(^| )(nichts reparieren|keine reparatur)( |$)/],
     ["pitServePenalty", /(^| )(strafe absitzen|strafe abbussen)( |$)/],
+    ["pitUndo", /(^| )(letzten befehl (zurucknehmen|ruckgangig|stornieren)|mach den letzten befehl ruckgangig)( |$)/],
     ["pitPlan", /(^| )(boxenplan|was machen wir an der box|boxenstopp plan)( |$)/],
   ],
   it: [
@@ -778,6 +786,7 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitRepairBody", /(^| )(ripara (la )?carrozzeria|solo carrozzeria)( |$)/],
     ["pitRepairNone", /(^| )(non riparare niente|nessuna riparazione)( |$)/],
     ["pitServePenalty", /^(sconta|scontare) (la )?penalita( |$)/],
+    ["pitUndo", /(^| )(annulla (l )?ultimo ordine|annulla l ultima modifica)( |$)/],
     ["pitPlan", /(^| )(piano della sosta|cosa facciamo ai box|menu dei box)( |$)/],
   ],
 };
@@ -788,7 +797,39 @@ const ASKING = /(^| )(ai je|est ce que|j ai|do i|have i|did i|tengo|he|habe ich|
 /** Commande du menu des stands dite à la voix, ou null. */
 export function parsePitCommand(norm: string, lang: string): PitCmd | null {
   if (ASKING.test(` ${norm} `)) return null;
-  for (const [cmd, re] of PIT_RX[lng(lang)] ?? PIT_RX.en) if (re.test(norm)) return cmd;
+  let legacy: PitCmd | null = null;
+  for (const [cmd, re] of PIT_RX[lng(lang)] ?? PIT_RX.en)
+    if (re.test(norm)) {
+      legacy = cmd;
+      break;
+    }
+  if (legacy === "pitPlan" || legacy === "pitUndo") return legacy;
+  // Question, condition, constat, autre pilote : jamais un ordre.
+  if (notAnOrder(norm, lang)) return null;
+  const order = parsePitOrder(norm, lang);
+  if (!order) return legacy;
+  // Un seul réglage que la commande simple sait déjà faire : on la garde.
+  if (legacy && orderSize(order) === 1 && !order.box && dropCorrections(norm, lang) === norm && simpleCmdOf(order) === legacy) return legacy;
+  return "pitOrder";
+}
+
+/** Commande simple équivalente à un ordre d'un seul réglage (null : aucune). */
+function simpleCmdOf(o: PitOrder): PitCmd | null {
+  if (o.fuel) {
+    if (o.fuel.kind === "end") return "pitFuelEnd";
+    if (o.fuel.kind === "litres") return "pitFuelAdd";
+    if (o.fuel.kind === "pct") return "pitEnergy";
+    return null;
+  }
+  if (o.tyres) {
+    if (o.tyres.kind === "keep") return "pitTyresNone";
+    if (o.tyres.compound === "wet") return "pitWet";
+    if (o.tyres.compound === "dry") return "pitDry";
+    if (o.tyres.compound) return null;
+    return o.tyres.axle === "front" ? "pitTyresFront" : o.tyres.axle === "rear" ? "pitTyresRear" : "pitTyresAll";
+  }
+  if (o.repair) return o.repair === "all" ? "pitRepairAll" : o.repair === "body" ? "pitRepairBody" : "pitRepairNone";
+  if (o.penalty) return "pitServePenalty";
   return null;
 }
 

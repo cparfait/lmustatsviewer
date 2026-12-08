@@ -29,6 +29,7 @@ import { BoxDebriefCard } from "@/components/BoxDebriefCard";
 import { useCoachVoice } from "@/lib/useCoachVoice";
 import { useCornerCoach } from "@/lib/useCornerCoach";
 import { useChassisMeasure } from "@/lib/chassis/useChassisMeasure";
+import { useRaceInsights } from "@/lib/insights/useRaceInsights";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart } from "@/lib/regie";
 import { useLocalVoiceOffer } from "@/lib/useLocalVoiceOffer";
@@ -134,6 +135,7 @@ export default function App() {
   useCornerCoach();
   // Mesures châssis de la séance (équilibre, TC/ABS, talonnage, essai de réglage).
   useChassisMeasure();
+  useRaceInsights();
   // Raccourci global Afficher/Masquer les overlays.
   useOverlayShortcut();
   // Partage communautaire (opt-in) : envoi des sessions + reprise après coupure.

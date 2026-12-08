@@ -43,13 +43,17 @@ import { ProviderIcon, ProviderTabs } from "@/components/ProviderIcon";
 import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 import { confirmCoachCost } from "@/lib/useCostNotice";
+import { useProviderTested } from "@/lib/ai/providerTested";
 
 type Probe = "probing" | "ok" | "fail";
 
-function StatusDot({ state }: { state: Probe }) {
+/** Vert : testé et disponible ; ambre : répond mais jamais testé ; rouge : injoignable. */
+function StatusDot({ state, tested }: { state: Probe; tested: boolean }) {
   const cls =
     state === "ok"
-      ? "bg-emerald-500"
+      ? tested
+        ? "bg-emerald-500"
+        : "bg-amber-400"
       : state === "fail"
         ? "bg-red-500"
         : "bg-muted-foreground/40 animate-pulse";
@@ -109,6 +113,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
   const def = useAppStore((s) => s.aiCustomProviders.find((d) => d.id === id));
   const provider = getProvider(id);
   const [probe, setProbe] = useState<Probe>("probing");
+  const tested = useProviderTested(id, apiKey);
   // Fournisseur en service : analyse, ou coach vocal quand il a son propre fournisseur.
   // Les autres sont grisés (voyant inchangé : il dit seulement si le service répond).
   const inUse = useAppStore((s) => s.aiProvider === id || s.aiVoiceProvider === id);
@@ -150,7 +155,9 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
         <Tip
           content={t(
             probe === "ok"
-              ? "config.aiProviderProbeOk"
+              ? tested
+                ? "config.aiProviderProbeOk"
+                : "config.aiProviderProbeUntested"
               : probe === "fail"
                 ? "config.aiProviderProbeFail"
                 : "config.aiProviderProbing",
@@ -158,7 +165,7 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
           side="top"
         >
           <span className="flex items-center">
-            <StatusDot state={probe} />
+            <StatusDot state={probe} tested={tested} />
           </span>
         </Tip>
         <ProviderIcon id={id} name={provider.name} baseUrl={def?.baseUrl} />

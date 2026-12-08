@@ -252,10 +252,9 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "bias" },
       { key: "tc" },
       { key: "abs" },
-      { key: "fuelMix" },
-      { key: "turbo" },
-      { key: "drs" },
       { key: "limiter" },
+      { key: "migration" },
+      { key: "regen" },
     ],
   },
   {
@@ -323,7 +322,8 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 40,
     defaultY: 880,
     width: 380,
-    elements: [],
+    // « Masquer hors demande » : n'apparaît qu'avec une demande à l'ingénieur.
+    elements: [{ key: "coachHideIdle" }],
   },
   {
     // Sous-titres des annonces radio (ingénieur + spotter).

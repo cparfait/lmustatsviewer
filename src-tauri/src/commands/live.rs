@@ -236,6 +236,77 @@ fn read_lmu_steam_ids(shm: &mut shm::ShmReader) -> HashMap<i32, (u64, String)> {
     out
 }
 
+/// Taille du flux d'événements (`scoringStreamSize`, u64) : juste avant `vehScoringInfo`.
+const LMU_STREAM_SIZE_OFF: usize = LMU_SCORING_BASE + 552;
+/// Flux texte (64 Ko) : juste après `vehScoringInfo[104]`.
+const LMU_STREAM_OFF: usize = LMU_VEH_SCORING_OFF + LMU_VEH_SCORING_MAX * LMU_VEH_SCORING_STRIDE;
+const LMU_STREAM_MAX: usize = 65536;
+/// Lignes gardées en mémoire pour ne rendre chaque événement qu'une fois.
+const STREAM_SEEN_MAX: usize = 2048;
+/// Lignes rendues au plus par trame (premier passage : seulement les dernières).
+const STREAM_EMIT_MAX: usize = 64;
+
+#[derive(Default)]
+struct StreamState {
+    last: Vec<u8>,
+    seen: std::collections::VecDeque<String>,
+    seen_set: std::collections::HashSet<String>,
+    primed: bool,
+}
+
+/// Découpe le flux en lignes et rend celles jamais vues. Au premier passage, le
+/// contenu déjà présent est seulement mémorisé (rien n'est annoncé du passé).
+fn stream_new_lines(st: &mut StreamState, bytes: &[u8]) -> Vec<String> {
+    if bytes == st.last.as_slice() {
+        return Vec::new();
+    }
+    st.last = bytes.to_vec();
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = Vec::new();
+    for raw in text.split(|c: char| c == '\n' || c == '\r') {
+        let line = raw.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+        if line.is_empty() || st.seen_set.contains(line) {
+            continue;
+        }
+        st.seen_set.insert(line.to_string());
+        st.seen.push_back(line.to_string());
+        if st.seen.len() > STREAM_SEEN_MAX {
+            if let Some(old) = st.seen.pop_front() {
+                st.seen_set.remove(&old);
+            }
+        }
+        if st.primed {
+            out.push(line.to_string());
+        }
+    }
+    st.primed = true;
+    if out.len() > STREAM_EMIT_MAX {
+        out.drain(..out.len() - STREAM_EMIT_MAX);
+    }
+    out
+}
+
+/// Nouvelles lignes du flux d'événements de `LMU_Data` (vide si la mémoire est absente).
+fn read_lmu_stream(shm: &mut shm::ShmReader, st: &mut StreamState) -> Vec<String> {
+    if shm.region_len(LMU_DATA_MAP).is_none_or(|l| l < LMU_DATA_SIZE) {
+        return Vec::new();
+    }
+    let Some(sz) = shm.read_range(LMU_DATA_MAP, LMU_STREAM_SIZE_OFF, 8) else { return Vec::new() };
+    let mut b = [0u8; 8];
+    b.copy_from_slice(&sz[..8]);
+    let n = u64::from_le_bytes(b) as usize;
+    if n == 0 {
+        // Flux vide : rien d'ancien à taire, la prochaine ligne sera annoncée.
+        st.primed = true;
+        return Vec::new();
+    }
+    if n > LMU_STREAM_MAX {
+        return Vec::new();
+    }
+    let Some(bytes) = shm.read_range(LMU_DATA_MAP, LMU_STREAM_OFF, n) else { return Vec::new() };
+    stream_new_lines(st, &bytes)
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Structures de la mémoire partagée (transcription de rF2data.py, _pack_ = 4)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -754,6 +825,13 @@ pub struct LivePlayer {
     pub pit_state: u8,
     pub flag: u8,
     pub finish_status: u8,
+    /// rF2 `mCountLapFlag` : 0 tour ni chrono comptés, 1 tour compté sans chrono,
+    /// 2 tour et chrono comptés. Passe sous 2 quand le tour en cours est annulé.
+    #[serde(default)]
+    pub count_lap_flag: u8,
+    /// rF2 `mPitLapDist` : emplacement du stand du joueur (m sur le tour, 0 inconnu).
+    #[serde(default)]
+    pub pit_lap_dist: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -798,6 +876,12 @@ pub struct LiveStanding {
     /// Derniers temps des mini-secteurs (s, 0 = inconnu), cf. `minisectors.rs`.
     #[serde(default)]
     pub mini: Vec<f32>,
+    /// Frein / gaz de la voiture (télémétrie du jeu, 0–1), absents si le jeu ne les
+    /// remplit pas pour cette voiture (adversaires en ligne selon le serveur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brake: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub throttle: Option<f32>,
     /// SteamID du pilote au volant (mémoire native LMU, en texte : u64 hors de
     /// portée des nombres JS) ; "" si inconnu. Change lors d'un relais.
     #[serde(default)]
@@ -994,6 +1078,16 @@ pub struct LiveData {
     /// gauche/droite côté frontend.
     #[serde(default)]
     pub spotter_calibrated: bool,
+    /// Voitures qui arrivent par derrière (jusqu'à `APPROACH_RANGE_M`), plus rapides
+    /// que le joueur, dans son repère : côté et délai du dépassement (cf.
+    /// `compute_approaching`). Triées de la plus proche à la plus lointaine.
+    #[serde(default)]
+    pub approaching: Vec<ApproachCar>,
+    /// Nouvelles lignes du flux d'événements du jeu (`LMU_Data`, scoring stream) :
+    /// `<Incident …>`, `<Penalty …>`, `<DriverChange …>`, `<TrackLimits …>`,
+    /// `<Sector …>`… Chaque ligne n'est rendue qu'une fois ; analysées côté interface.
+    #[serde(default)]
+    pub game_events: Vec<String>,
     /// Voie des stands (x/z) fournie par le jeu (`watch/trackmap`), vide sinon.
     pub pit_lane_points: Vec<[f64; 2]>,
     /// Emplacements de la zone des stands (jeu), vide sinon.
@@ -1041,6 +1135,8 @@ impl Default for LiveData {
             track_dists: Vec::new(),
             nearby: Vec::new(),
             spotter_calibrated: false,
+            approaching: Vec::new(),
+            game_events: Vec::new(),
             pit_lane_points: Vec::new(),
             pit_spots: Vec::new(),
             mini_zone_len: 0.0,
@@ -1079,6 +1175,54 @@ pub struct NearbyCar {
     pub lon: f32,
     /// Écart de vitesse (m/s) : `|v_autre| − |v_joueur|`, + = plus rapide.
     pub dv: f32,
+}
+
+/// Voiture qui arrive par derrière, dans le repère du joueur, avec son identifiant
+/// (`mID`) pour retrouver sa classe dans le classement.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApproachCar {
+    pub id: i32,
+    /// Décalage latéral (m) : + = à droite du joueur.
+    pub lat: f32,
+    /// Décalage longitudinal (m) : négatif = derrière.
+    pub lon: f32,
+    /// Écart de vitesse (m/s), + = plus rapide que le joueur.
+    pub dv: f32,
+}
+
+/// Portée du regard en arrière pour les voitures qui arrivent (m).
+const APPROACH_RANGE_M: f64 = 150.0;
+/// Écart de vitesse minimal pour qu'une voiture « arrive » (m/s).
+const APPROACH_MIN_DV: f64 = 2.0;
+
+/// Voitures derrière le joueur (jusqu'à `APPROACH_RANGE_M`) qui vont plus vite que
+/// lui, dans son repère. Même filtrage vertical que le spotter.
+fn compute_approaching(
+    player: &CarSample,
+    others: &[(i32, CarSample)],
+    forward_sign: f64,
+    right_sign: f64,
+) -> Vec<ApproachCar> {
+    let mut out: Vec<ApproachCar> = Vec::new();
+    for (id, o) in others {
+        let d = [
+            o.pos[0] - player.pos[0],
+            o.pos[1] - player.pos[1],
+            o.pos[2] - player.pos[2],
+        ];
+        if d[1].abs() > SPOTTER_MAX_DY_M {
+            continue;
+        }
+        let (x, z) = to_local(&player.ori, d);
+        let lon = z * forward_sign;
+        let dv = o.speed - player.speed;
+        if !lon.is_finite() || lon >= 0.0 || lon < -APPROACH_RANGE_M || dv < APPROACH_MIN_DV {
+            continue;
+        }
+        out.push(ApproachCar { id: *id, lat: (x * right_sign) as f32, lon: lon as f32, dv: dv as f32 });
+    }
+    out.sort_by(|a, b| b.lon.total_cmp(&a.lon));
+    out
 }
 
 /// Rayon de détection du spotter (m, distance dans le plan local x/z).
@@ -1421,6 +1565,8 @@ struct PollState {
     sectors_saved: u32,
     /// Accès à la mémoire partagée (vues ouvertes, capture, rejeu).
     shm: shm::ShmReader,
+    /// Flux d'événements de `LMU_Data` : dernier contenu lu et lignes déjà rendues.
+    stream: StreamState,
 }
 
 impl PollState {
@@ -1459,6 +1605,7 @@ impl PollState {
             sector_challengers: [(0.0, 0); 2],
             sectors_saved: 0,
             shm: shm::ShmReader::new(),
+            stream: StreamState::default(),
         }
     }
 
@@ -1812,6 +1959,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     // le bloc rF2 ci-dessus ne les contient pas (seules les aides de difficulté).
     let (lmu_elec, lmu_state) = read_lmu_electronics(&mut state.shm);
     let steam_ids = read_lmu_steam_ids(&mut state.shm);
+    let game_events = read_lmu_stream(&mut state.shm, &mut state.stream);
 
     let scor_info: ScoringInfo =
         match unsafe { read_at(&scor_buf, offset_of!(Scoring, m_scoring_info)) } {
@@ -2132,6 +2280,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             pit_state: p.m_pit_state,
             flag: p.m_flag,
             finish_status: p.m_finish_status,
+            count_lap_flag: p.m_count_lap_flag,
+            pit_lap_dist: p.m_pit_lap_dist,
         }
     });
 
@@ -2173,7 +2323,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     }
 
     // ── Spotter de proximité (toutes les voitures de la télémétrie) ──────────
-    let (nearby, spotter_calibrated) = match (player_tele.as_ref(), tele_buf.as_ref()) {
+    let (nearby, spotter_calibrated, approaching) = match (player_tele.as_ref(), tele_buf.as_ref()) {
         (Some(pt), Some(buf)) => {
             state.spotter.observe(
                 vec3_arr(pt.m_local_vel),
@@ -2202,14 +2352,17 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                     Some(&in_pits) => player_in_pits || !in_pits,
                     None => false,
                 })
-                .map(|t| CarSample::from_tele(&t));
+                .map(|t| (t.m_id, CarSample::from_tele(&t)))
+                .collect::<Vec<_>>();
             let (fwd, right) = state.spotter.signs();
+            let me = CarSample::from_tele(pt);
             (
-                compute_nearby(&CarSample::from_tele(pt), others, fwd, right),
+                compute_nearby(&me, others.iter().map(|(_, c)| *c), fwd, right),
                 state.spotter.calibrated(),
+                compute_approaching(&me, &others, fwd, right),
             )
         }
-        _ => (Vec::new(), state.spotter.calibrated()),
+        _ => (Vec::new(), state.spotter.calibrated(), Vec::new()),
     };
     // Tracé du jeu (pont REST) : relu seulement quand un nouveau tracé arrive.
     let lap_len = scor_info.m_lap_dist;
@@ -2233,6 +2386,22 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             }
         }
     }
+
+    // Pédales de chaque voiture (télémétrie), pour comparer les freinages au plateau.
+    let pedals_by_id: HashMap<i32, (f32, f32)> = match tele_buf.as_ref() {
+        Some(buf) => {
+            let tele_n: i32 = unsafe { read_at(buf, offset_of!(Telemetry, _num)) }.unwrap_or(0);
+            let tele_n = (tele_n.max(0) as usize).min(MAX_VEH);
+            let base = offset_of!(Telemetry, m_vehicles);
+            (0..tele_n)
+                .filter_map(|i| unsafe {
+                    read_at::<VehicleTelemetry>(buf, base + i * size_of::<VehicleTelemetry>())
+                })
+                .map(|t| (t.m_id, (t.m_unfiltered_brake as f32, t.m_unfiltered_throttle as f32)))
+                .collect()
+        }
+        None => HashMap::new(),
+    };
 
     let mut standings: Vec<LiveStanding> = Vec::new();
     let (mut min_x, mut max_x, mut min_z, mut max_z) =
@@ -2322,6 +2491,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             pit_state: v.m_pit_state,
             id: v.m_id,
             mini: state.mini.as_ref().map(|m| m.times(v.m_id)).unwrap_or_default(),
+            brake: pedals_by_id.get(&v.m_id).map(|p| p.0).filter(|x| x.is_finite() && (0.0..=1.0).contains(x)),
+            throttle: pedals_by_id.get(&v.m_id).map(|p| p.1).filter(|x| x.is_finite() && (0.0..=1.0).contains(x)),
             steam_id: steam_ids
                 .get(&v.m_id)
                 .filter(|(_, n)| *n == c_str(&v.m_driver_name))
@@ -2536,6 +2707,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         track_dists,
         nearby,
         spotter_calibrated,
+        approaching,
+        game_events,
         pit_lane_points: state.pit_lane.clone(),
         pit_spots: state.pit_spots.clone(),
         mini_zone_len: state.mini.as_ref().map(|m| m.zone_len()).unwrap_or(0.0),
@@ -3325,5 +3498,22 @@ mod tests {
         let s2 = st.sector_bounds[1];
         assert!((s2.0 - 2535.0).abs() < 10.0, "{s2:?}");
         assert_eq!(st.sector_dists().len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+
+    #[test]
+    fn stream_lines_are_emitted_once_after_priming() {
+        let mut st = StreamState::default();
+        // Premier passage : le passé est mémorisé, rien n'est rendu.
+        assert!(stream_new_lines(&mut st, b"<Score et=\"1\">a</Score>\n").is_empty());
+        let out = stream_new_lines(&mut st, b"<Score et=\"1\">a</Score>\n<Incident et=\"2\">X(3) reported contact (0.5) with another vehicle Y(4)</Incident>\n");
+        assert_eq!(out.len(), 1);
+        assert!(out[0].starts_with("<Incident"));
+        // Même contenu : rien de neuf.
+        assert!(stream_new_lines(&mut st, b"<Incident et=\"2\">X(3) reported contact (0.5) with another vehicle Y(4)</Incident>\n").is_empty());
     }
 }

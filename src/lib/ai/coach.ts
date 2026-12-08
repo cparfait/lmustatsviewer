@@ -15,6 +15,7 @@ import { stripThinking, ThinkingStreamFilter } from "./thinking";
 import { aiErrorKind } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
+import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 
 /**
  * Rend lisible (et traduite) une erreur de proxy (`HTTP 401: …`). `provider`
@@ -236,6 +237,18 @@ export async function classifyIntent(args: {
   const raw = await chat(provider, model, apiKey, messages, 16);
   const word = raw.trim().split(/\s+/)[0]?.replace(/[^A-Za-z]/g, "").toLowerCase() ?? "";
   return ids.find((id) => id.toLowerCase() === word) ?? null;
+}
+
+/**
+ * Secours des ordres de stand : extrait d'une phrase radio un ordre structuré (JSON
+ * strict, `PIT_ORDER_AI_PROMPT`). Rend le texte brut ; `parsePitOrderJson` le valide.
+ */
+export async function extractPitOrder(args: { provider: AIProvider; model: string; apiKey: string; question: string }): Promise<string> {
+  const messages: AIMessage[] = [
+    { role: "system", content: PIT_ORDER_AI_PROMPT },
+    { role: "user", content: args.question.trim().slice(0, 400) },
+  ];
+  return chat(args.provider, args.model, args.apiKey, messages, 200);
 }
 
 /**

@@ -59,6 +59,9 @@ import { CoachSetupCard } from "@/components/CoachSetupCard";
 import { coachSetupContext, coachSetupPendingNote, prepareCoachSetup, type CoachSetupDraft } from "@/lib/ai/coachSetup";
 import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
 import { chassisContext } from "@/lib/chassis/context";
+import { insightsContext } from "@/lib/insights/context";
+import { useInsightsStore } from "@/lib/insights/useRaceInsights";
+import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { AiAnswer } from "@/components/AiAnswer";
 import i18nGlobal from "@/i18n";
 import { buildSetupSummary } from "@/lib/ai/context/setup-context";
@@ -661,11 +664,13 @@ export function CoachPanel({
       // Mesures châssis de la séance en cours (équilibre, TC/ABS, talonnage, essai).
       const ch = useChassisStore.getState();
       const chassisText = isFirst ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
+      // Analyses de séance (dégradation, tête-à-queue, duel, virages face au plateau, dépassements).
+      const insightsText = isFirst ? insightsContext(useInsightsStore.getState(), (d) => cornerNamer.labelAt(d)) : "";
       const extra = [followUp, setupText, pendingNote].filter(Boolean).join("\n\n");
       const user: Turn = {
         role: "user",
         content: isFirst
-          ? `${q}\n\n--- Session data ---\n${[context, chassisText, setupText].filter(Boolean).join("\n\n")}`
+          ? `${q}\n\n--- Session data ---\n${[context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n")}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,

@@ -7,6 +7,8 @@
  * que le texte parte vers la synthèse vocale.
  */
 
+import { isNascarClass } from "@/lib/staticData";
+
 /**
  * Nom de pilote tel qu'on le dit à la radio : sans suffixe de gamertag
  * (`#1234`, bloc de 4 chiffres ou plus en fin de nom), capitalisé s'il était
@@ -27,6 +29,7 @@ export function radioName(raw: string): string {
 
 /** Classe dite en clair : « Hyper » / « LMH » → « Hypercar », « LMP2_ELMS » → « LMP2 »… */
 export function radioClass(raw: string): string {
+  if (isNascarClass(raw)) return "NASCAR";
   const c = (raw || "").toLowerCase();
   if (c.includes("hyper") || c.includes("lmh") || c.includes("lmdh")) return "Hypercar";
   if (c.includes("gt3")) return "GT3";
@@ -36,7 +39,9 @@ export function radioClass(raw: string): string {
   return (raw || "").trim();
 }
 
-const RADIO_RANK: Record<string, number> = { Hypercar: 1, LMP2: 2, LMP3: 4, GT3: 5, GTE: 6 };
+// NASCAR (Garage 56, LMU 1.5) : rythme réel au Mans entre LMP3 et GT — 4.5 provisoire,
+// à confirmer en piste (les classes plus lentes la voient arriver « plus rapide »).
+const RADIO_RANK: Record<string, number> = { Hypercar: 1, LMP2: 2, LMP3: 4, NASCAR: 4.5, GT3: 5, GTE: 6 };
 
 /** Noms de classe que `radioClass` peut dire (morceaux du paquet de voix préparée). */
 export const RADIO_CLASSES: readonly string[] = Object.keys(RADIO_RANK);

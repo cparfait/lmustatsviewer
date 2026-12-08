@@ -23,7 +23,7 @@ import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, repeatLast } from "@/lib/voice";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
-import { askCoachVoice, classifyIntent, errorMessage, friendlyError } from "@/lib/ai/coach";
+import { askCoachVoice, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
 import { sampleLiveData } from "@/components/overlay/sampleData";
 import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
 import { VariantPicker } from "@/lib/engineer/variants";
@@ -50,9 +50,11 @@ import {
   applyPitChanges,
   changesLabel,
   preparePitCommand,
+  preparePitOrderFrom,
   runPitCommand,
   type PitCmd,
 } from "@/lib/engineer/pitVoice";
+import { mentionsPit, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import { parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
@@ -72,6 +74,11 @@ import { matchIntent } from "@/lib/spotterCommands";
 
 /** Horloge des ordres relus (s) : la même base que les questions de l'ingénieur. */
 const orderClockS = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+
+/** Relecture d'un ordre de stand, avec ses conséquences chiffrées s'il y en a. */
+function confirmText(t: TFunction, what: string, notes?: string): string {
+  return notes ? t("live.spPitOrderConfirmNotes", { what, notes }) : t("live.spPitOrderConfirm", { what });
+}
 
 // Phrases radio d'échec (« pas compris », coach indisponible) : variantes
 // « A | B | C » en rotation ; rappels de cause déjà dits (cf. `radioErrorKey`).
@@ -397,13 +404,15 @@ What the driver said: "${free}"`,
       return say(t("live.spAlarmSet", { label: a.label }), "command");
     }
     if (r.intent === "voiceNote") return say(await saveNoteHere(t), "command");
-    const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps };
+    const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
+    // Arrêt commencé (voiture arrêtée au box) : le menu ne compte plus pour cet arrêt.
+    if (r.intent !== "pitPlan" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
     // Réglage « relire l'ordre » : rien n'est écrit avant le « oui » du pilote.
     if (st0.radioExtras.pitReadback && r.intent !== "pitPlan") {
       const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
       engineer.pitOrders.open({ changes: prep.changes, lap: data?.player?.total_laps ?? 0, at: orderClockS() });
-      return say(t("live.spPitOrderConfirm", { what: changesLabel(prep.changes) }), "command");
+      return say(confirmText(t, changesLabel(prep.changes), prep.notes), "command");
     }
     return say(await runPitCommand(r.intent as PitCmd, data, norm, t, pitO), "command");
   }
@@ -416,6 +425,7 @@ What the driver said: "${free}"`,
     }
     const inPits = !!data?.standings.find((s) => s.is_player)?.in_pits;
     const take = engineer.pitOrders.take(orderClockS(), data?.player?.total_laps ?? 0, inPits);
+    if (take.kind === "go" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
     if (take.kind === "go") return say(await applyPitChanges(take.changes, t), "command");
     if (take.kind === "stale") return say(t("live.spPitOrderStale"), "command");
   }
@@ -501,6 +511,20 @@ What the driver said: "${free}"`,
       toast(t("coach.voiceUnsureToast", { pct: Math.round((o.confidence ?? 0) * 100) }));
     }
     return { text, via: "fallback" };
+  }
+  // Ordre de stand que les motifs n'ont pas compris : l'IA l'extrait (JSON strict),
+  // puis l'ordre est **toujours relu** avant d'être écrit (« dis oui »).
+  if (!o.dryRun && !r.intent && mentionsPit(norm)) {
+    const raw = await extractPitOrder({ provider: p, model, apiKey, question: free }).catch(() => "");
+    const order = parsePitOrderJson(raw);
+    if (order) {
+      if (data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
+      const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
+      const prep = await preparePitOrderFrom(order, data, norm, t, pitO);
+      if (!prep.changes) return say(prep.text, "command");
+      engineer.pitOrders.open({ changes: prep.changes, lap: data?.player?.total_laps ?? 0, at: orderClockS() });
+      return say(confirmText(t, changesLabel(prep.changes), prep.notes), "command");
+    }
   }
   try {
     // Accusé immédiat : l'appel IA prend 1 à 3 s, le pilote sait qu'on a entendu.

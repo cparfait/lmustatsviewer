@@ -110,6 +110,7 @@ class EngineerState {
     this.driver = {
       brake: tel.brake,
       steer: tel.steering,
+      speedMs: tel.speed_kmh / 3.6,
       distToBrake: this.brakes.distToNext(dist, trackLength),
       at: nowMs,
     };

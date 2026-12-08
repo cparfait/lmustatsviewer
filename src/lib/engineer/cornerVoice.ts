@@ -112,6 +112,21 @@ class CornerNamer {
     return best ? spokenCorner(best) : null;
   }
 
+  /** Libellé écrit (« La Source (T1) ») du repère à moins de `maxM` d'une distance-tour, ou null. */
+  labelAt(dist: number, maxM = 150): string | null {
+    let best: NamedCorner | null = null;
+    let bestGap = maxM;
+    for (const c of this.list) {
+      let gap = Math.abs(c.dist - dist);
+      if (this.lapLen > 0) gap = Math.min(gap, this.lapLen - gap);
+      if (gap <= bestGap) {
+        bestGap = gap;
+        best = c;
+      }
+    }
+    return best ? listLabel(best) : null;
+  }
+
   get known(): NamedCorner[] {
     return this.list;
   }

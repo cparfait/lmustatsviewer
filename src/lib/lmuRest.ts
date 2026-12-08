@@ -20,6 +20,7 @@ import type {
   RestSettingBound,
   RestUsed,
 } from "@/lib/api";
+import { NO_CHANGE, NOT_AVAILABLE } from "@/lib/pitMenuText";
 
 /** État d'une voiture selon le jeu (par numéro de voiture, sinon par nom), ou null. */
 export function rivalState(
@@ -52,6 +53,8 @@ const PIT_MENU_ERROR_KEYS: Record<string, string> = {
   bad_response: "strategy.pitErrBadResponse",
   no_item: "strategy.pitErrNoItem",
   refused: "strategy.pitErrRefused",
+  bad_name: "setupDetail.loadInGameFailed",
+  on_track: "setupDetail.loadInGameOnTrack",
 };
 
 /** Clé de traduction d'une erreur de lecture ou d'écriture du menu des stands. */
@@ -290,7 +293,7 @@ export function restContextLines(d: LiveData): string[] {
       const gap = pit.gap_to_class_leader_s != null && pit.place_in_class > 1 ? ` (+${pit.gap_to_class_leader_s.toFixed(1)} s to class leader)` : "";
       out.push(`Class position (game): P${pit.place_in_class}${gap}`);
     }
-    const menu = pit.pit_menu.filter((m) => m.text && !/^no change$/i.test(m.text)).slice(0, 8);
+    const menu = pit.pit_menu.filter((m) => m.text && !NO_CHANGE.test(m.text) && !NOT_AVAILABLE.test(m.text)).slice(0, 8);
     if (menu.length) out.push(`Pit menu: ${menu.map((m) => `${m.name.replace(/:$/, "")} ${m.text}`).join(" · ")}`);
   }
   const sc = d.session;

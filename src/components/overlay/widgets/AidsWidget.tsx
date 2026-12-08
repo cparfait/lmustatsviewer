@@ -1,9 +1,49 @@
-/** Overlay Aides & réglages : répartition de frein, TC / TC cut / TC slip, ABS, limiteur.
+/** Overlay Aides & réglages : répartition de frein, TC / TC cut / TC slip, ABS, limiteur,
+ *  plus migration de freinage et régénération lues au garage du jeu.
  *  (Richesse/Turbo/DRS retirés : inutilisés sur LMU.) */
 
+import { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
+import { isTauri, live, type RestSettingBound } from "@/lib/api";
+import { fresh } from "@/lib/lmuRest";
 import type { WidgetProps } from "./types";
+
+/**
+ * Réglages du garage (`getPlayerGarageData`) : relus par l'app toutes les ~5 s en piste
+ * seulement (LMU plante si on l'interroge au box ou dans les menus). Ici on ne lit que la
+ * dernière valeur connue (`question = false` : jamais de requête au jeu). Hors Tauri
+ * (widget ouvert par adresse dans OBS), rien.
+ */
+function useGarageSettings(enabled: boolean): Map<string, RestSettingBound> {
+  const [map, setMap] = useState<Map<string, RestSettingBound>>(new Map());
+  useEffect(() => {
+    if (!enabled || !isTauri()) return;
+    let stop = false;
+    const read = () =>
+      live
+        .garageBounds(false)
+        .then((f) => {
+          if (stop) return;
+          const rows = fresh(f) ?? [];
+          setMap(new Map(rows.map((b) => [b.key, b])));
+        })
+        .catch(() => {}); // pas de garage : les puces restent masquées
+    read();
+    const id = window.setInterval(read, 5000);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [enabled]);
+  return map;
+}
+
+/** Libellé du jeu d'un réglage du garage, `null` s'il n'est pas réglable sur cette voiture. */
+function garageText(map: Map<string, RestSettingBound>, key: string): string | null {
+  const txt = map.get(key)?.text.trim();
+  return txt && !/^n\/a$/i.test(txt) ? txt : null;
+}
 
 function Chip({
   label,
@@ -49,6 +89,10 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const bbRaw = tel?.rear_brake_bias ?? 0;
   const bbRear = bbRaw > 1.5 ? bbRaw : bbRaw * 100;
   const bbFront = 100 - bbRear;
+
+  const garage = useGarageSettings(content.migration !== false || content.regen !== false);
+  const migration = content.migration !== false ? garageText(garage, "VM_BRAKE_MIGRATION") : null;
+  const regen = content.regen !== false ? garageText(garage, "VM_REGEN_LEVEL") : null;
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>
@@ -103,6 +147,9 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
             accent="#f59e0b"
           />
         )}
+        {/* Valeurs du garage (setup chargé), affichées seulement si la voiture les règle. */}
+        {migration && <Chip label={t("overlays.elements.migration")} value={migration} on accent={accent} />}
+        {regen && <Chip label={t("overlays.elements.regen")} value={regen} on accent={accent} />}
       </div>
     </Panel>
   );

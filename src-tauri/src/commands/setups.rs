@@ -504,6 +504,9 @@ pub fn write_svm(file: &SvmFile) -> String {
 }
 
 pub(crate) fn extract_car_class(vehicle_class: &str) -> String {
+    if crate::models::is_nascar_class(vehicle_class) {
+        return "NASCAR".to_string();
+    }
     let lower = vehicle_class.to_lowercase();
     if lower.contains("hypercar") || lower.contains("hybrid") {
         return "Hypercar".to_string();
@@ -533,7 +536,7 @@ fn is_class_noise(token: &str) -> bool {
     if matches!(
         low.as_str(),
         "hypercar" | "lmh" | "lmdh" | "gt3" | "gte" | "lmgt3" | "lmp1"
-            | "lmp2" | "lmp3" | "wec" | "elms"
+            | "lmp2" | "lmp3" | "wec" | "elms" | "nascar" | "g56"
     ) {
         return true;
     }
@@ -2407,5 +2410,22 @@ mod diff_tests {
         assert!(!bias.is_diff, "répartition identique");
         let tc = ctrl.params.iter().find(|p| p.key == "TractionControlMapSetting").unwrap();
         assert!(tc.is_diff && tc.value_a.is_empty(), "clé absente d'un côté = écart");
+    }
+}
+
+#[cfg(test)]
+mod class_tests {
+    use super::{extract_car_class, extract_car_name};
+
+    #[test]
+    fn nascar_setup_class_and_name() {
+        // Nom de classe exact du jeu inconnu (LMU 1.5) : formes plausibles.
+        assert_eq!(extract_car_class("NASCAR Chevrolet Camaro ZL1"), "NASCAR");
+        assert_eq!(extract_car_class("Garage56 Camaro"), "NASCAR");
+        assert_eq!(extract_car_name("NASCAR Chevrolet Camaro ZL1"), "Chevrolet Camaro ZL1");
+        // Les classes connues ne bougent pas.
+        assert_eq!(extract_car_class("Hypercar Porsche 963 WEC2024"), "Hypercar");
+        assert_eq!(extract_car_class("LMGT3 BMW M4"), "GT3");
+        assert_eq!(extract_car_class("Inconnue"), "Unknown");
     }
 }

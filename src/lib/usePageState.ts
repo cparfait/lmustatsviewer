@@ -19,6 +19,19 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
  */
 const memory = new Map<string, unknown>();
 
+/** Clés déclarées `selection` : oubliées quand on change de page par le menu. */
+const selectionKeys = new Set<string>();
+
+/**
+ * Oublie les sélections mémorisées (voiture, circuit, combo, n° de page…) : une page
+ * ouverte depuis le menu repart de sa vue de base. Les filtres des tableaux, eux,
+ * restent (retour utilisateur 2026-12 : « revenir à la page de base sauf quand un
+ * filtre a été activé dans un tableau »).
+ */
+export function clearPageSelections(): void {
+  for (const k of selectionKeys) memory.delete(k);
+}
+
 /** Entrée `localStorage` unique des filtres persistés (versionnée). */
 export const PERSIST_STORAGE_KEY = "lmu-page-filters-v1";
 
@@ -117,6 +130,11 @@ export interface PageStateOptions<T> {
   persist?: boolean;
   /** Valeurs acceptées à la relecture du disque (ex. clés de tri) ; autre → défaut. */
   allowed?: readonly T[];
+  /**
+   * Sélection (et non filtre) : gardée au retour depuis une sous-page, oubliée quand
+   * on rouvre la page depuis le menu (`clearPageSelections`). Jamais persistée.
+   */
+  selection?: boolean;
 }
 
 /**
@@ -129,7 +147,9 @@ export function usePageState<T>(
   initial: T | (() => T),
   options: boolean | PageStateOptions<T> = false,
 ): [T, Dispatch<SetStateAction<T>>] {
-  const { fresh = false, persist = false, allowed } = typeof options === "boolean" ? { fresh: options } : options;
+  const { fresh = false, persist = false, allowed, selection = false } =
+    typeof options === "boolean" ? { fresh: options } : options;
+  if (selection) selectionKeys.add(key);
   const [value, setValue] = useState<T>(() => {
     const fallback = typeof initial === "function" ? (initial as () => T)() : initial;
     if (fresh) return fallback;

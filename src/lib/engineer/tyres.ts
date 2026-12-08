@@ -26,11 +26,32 @@ const WEAR_WINDOW = 6;
 export const WHEELS = ["fl", "fr", "rl", "rr"] as const;
 export type WheelId = (typeof WHEELS)[number];
 
+/**
+ * Poids de l'a priori face à la mesure : après n tours mesurés, la mesure pèse
+ * n / (n + `PRIOR_WEIGHT_LAPS`). Elle passe devant au bout de 4 tours.
+ */
+export const PRIOR_WEIGHT_LAPS = 4;
+
+/** Fusion a priori / mesure (% / tour). */
+export function fuseWear(prior: number | null, measured: number | null, laps: number): number | null {
+  if (measured == null) return prior;
+  if (prior == null) return measured;
+  const w = laps / (laps + PRIOR_WEIGHT_LAPS);
+  return (1 - w) * prior + w * measured;
+}
+
 export class TyreWearTracker {
   private samples: number[][] = [[], [], [], []];
+  /** Usure attendue (% / tour) avant mesure : celle relevée aux essais sur ce combo. */
+  private prior: number | null = null;
 
   reset(): void {
     this.samples = [[], [], [], []];
+  }
+
+  /** Usure a priori (pneu le plus sollicité du combo), null pour l'oublier. */
+  setPrior(perLap: number | null): void {
+    this.prior = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
   }
 
   /** Tour bouclé : gomme restante (%) des 4 roues. */
@@ -45,8 +66,25 @@ export class TyreWearTracker {
     });
   }
 
-  /** Usure par tour (% / tour) de chaque roue ; null tant que < 2 tours mesurés. */
+  /**
+   * Usure par tour (% / tour) de chaque roue : mesure (dès 2 tours) fusionnée avec
+   * l'a priori du combo s'il est connu ; null si ni l'une ni l'autre.
+   */
   perLap(): (number | null)[] {
+    return this.samples.map((s) => {
+      const laps = Math.max(0, s.length - 1);
+      let measured: number | null = null;
+      if (s.length >= 3) {
+        const per = (s[0] - s[s.length - 1]) / (s.length - 1);
+        measured = per > 0 ? per : null;
+      }
+      const f = fuseWear(this.prior, measured, laps);
+      return f != null ? Math.round(f * 1000) / 1000 : null;
+    });
+  }
+
+  /** Usure mesurée seule (sans a priori), comme `perLap` avant la fusion. */
+  measuredPerLap(): (number | null)[] {
     return this.samples.map((s) => {
       if (s.length < 3) return null;
       const per = (s[0] - s[s.length - 1]) / (s.length - 1);

@@ -88,6 +88,14 @@ pub const ROUTE_SESSION_SETTINGS: &str = "/rest/sessions";
 /// ligne le 2026-12-05 ; la barre finale fait partie de la route, sans elle 404).
 /// La même route accepte un POST (envoi d'un message) : jamais utilisé ici.
 pub const ROUTE_CHAT: &str = "/rest/chat/";
+/// Relais et arrêts de toutes les équipes (`strategy/overall`) : par équipe, une
+/// liste de relais `{lap, driver, penalty, driverSwap, tyres: {fl|fr|rl|rr: {changed,
+/// new, compound}}}`. Forme relevée chez un autre outil, pas encore capturée ici :
+/// l'analyse est tolérante (une équipe sans relais lisible est ignorée).
+pub const ROUTE_STRATEGY: &str = "/rest/strategy/overall";
+/// Écran de gestion des pneus (`tireInventory: {newTires, maxAvailableTires}`) :
+/// stock de pneus neufs. Écran du jeu : lu en piste seulement.
+pub const ROUTE_TIRES: &str = "/rest/garage/UIScreen/TireManagement";
 /// Messages gardés (les plus récents) et longueur max d'un message.
 pub const CHAT_KEEP: usize = 20;
 pub const CHAT_MAX_CHARS: usize = 300;
@@ -257,6 +265,49 @@ pub struct PitScreen {
     pub tire_wear: Vec<f64>,
     /// Choix courants du menu des stands (sans la liste des options).
     pub pit_menu: Vec<PitMenuChoice>,
+    /// Règles de durée d'arrêt de la voiture (`pitStopTimes.times`).
+    pub pit_rules: Option<PitRules>,
+}
+
+/// Règles d'arrêt propres à la voiture, telles que le jeu les applique
+/// (`pitStopTimes.times` de l'écran des stands). Relevé réel (2026-12-08,
+/// Alpine LMH) : 4 pneus 12 s, 2 pneus 4,5 s, carburant 4 L/s + 1 s, énergie
+/// virtuelle 0,025/s. Les opérations « concurrentes » se chevauchent entre
+/// elles ; les autres s'ajoutent (vérifié : `pitstop-estimate` réparation 25 s +
+/// max(carburant 2,15 s, énergie 1,10 s) = total 27,15 s).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct PitRules {
+    pub four_tyres_s: f64,
+    pub two_tyres_s: f64,
+    pub tyres_concurrent: bool,
+    /// Débit de carburant (L/s) et temps fixe dès qu'on en met.
+    pub fuel_rate: f64,
+    pub fuel_insert_s: f64,
+    pub fuel_concurrent: bool,
+    /// Débit d'énergie virtuelle (fraction du plein par seconde), si la voiture en a.
+    pub energy_rate: Option<f64>,
+    pub energy_insert_s: f64,
+    pub energy_concurrent: bool,
+}
+
+/// `pitStopTimes.times` → règles ; None si les valeurs clés manquent ou sont absurdes.
+pub fn parse_pit_rules(v: &Value) -> Option<PitRules> {
+    let t = v.pointer("/pitStopTimes/times")?;
+    let pos = |k: &str| num(t, k).filter(|x| *x >= 0.0 && *x < 600.0);
+    let flag = |k: &str| t.get(k).map_or(false, |x| x.as_bool().unwrap_or(false) || x.as_f64().map_or(false, |f| f > 0.5));
+    let four = pos("FourTireChange")?;
+    let fuel_rate = pos("FuelFillRate").filter(|x| *x > 0.0)?;
+    Some(PitRules {
+        four_tyres_s: four,
+        two_tyres_s: pos("TwoTireChange").unwrap_or(four),
+        tyres_concurrent: flag("TireTimeConcurrent"),
+        fuel_rate,
+        fuel_insert_s: pos("FuelInsert").unwrap_or(0.0),
+        fuel_concurrent: flag("FuelTimeConcurrent"),
+        energy_rate: pos("virtualEnergyFillRate").filter(|x| *x > 0.0),
+        energy_insert_s: pos("virtualEnergyInsert").unwrap_or(0.0),
+        energy_concurrent: flag("virtualEnergyTimeConcurrent"),
+    })
 }
 
 /// `watch/sessionInfo` : méta de séance, renseignées dès la formation.
@@ -326,6 +377,8 @@ pub struct LoadedSetup {
 pub struct RestRival {
     pub slot_id: Option<i32>,
     pub driver: String,
+    /// Équipe (`teamName`) : clé de `strategy/overall` dans l'interface du jeu.
+    pub team: String,
     /// Carburant restant (% du réservoir). `None` : inconnu (le jeu met 0).
     pub fuel_pct: Option<f64>,
     /// Énergie virtuelle restante (%). `None` : inconnue (le jeu met 0).
@@ -338,6 +391,35 @@ pub struct RestRival {
     pub energy_per_lap_pct: Option<f64>,
     /// Tours qui fondent cette conso.
     pub energy_laps: Option<u32>,
+}
+
+/// Dernier arrêt d'une équipe (`strategy/overall`) : pneus changés au dernier relais.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TeamStop {
+    /// Nom de l'équipe ou du pilote tel que le jeu le donne.
+    pub team: String,
+    /// Pilote du relais, s'il est donné.
+    pub driver: String,
+    /// Tour du début du relais (après l'arrêt), -1 inconnu.
+    pub lap: i64,
+    /// Compteur qui monte à chaque arrêt (forme réelle : nombre d'arrêts, 0 = aucun).
+    pub stints: u32,
+    /// Dernier arrêt fait pour purger une pénalité (pas un vrai changement de pneus).
+    pub penalty: bool,
+    /// Roues changées à l'arrêt (0-4) et, parmi elles, roues neuves.
+    pub changed: u8,
+    pub fresh: u8,
+    /// Gomme montée (première roue changée), "" inconnue.
+    pub compound: String,
+}
+
+/// Stock de pneus (écran `TireManagement`).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TireStock {
+    /// Pneus neufs restants (unités, pas trains).
+    pub new_tires: i64,
+    /// Dotation totale, -1 inconnue.
+    pub max_tires: i64,
 }
 
 /// Un message du chat du jeu.
@@ -392,6 +474,10 @@ pub struct LmuRestLive {
     pub rivals: RestField<Vec<RestRival>>,
     /// Derniers messages du chat du jeu (les plus récents à la fin).
     pub chat: RestField<Vec<ChatLine>>,
+    /// Dernier arrêt de chaque équipe (`strategy/overall`).
+    pub stops: RestField<Vec<TeamStop>>,
+    /// Stock de pneus neufs du joueur (`TireManagement`).
+    pub tires: RestField<TireStock>,
     /// État seul des bornes de setup (données via `get_lmu_garage_bounds`).
     pub garage_state: Freshness,
     /// Pénalités en attente par voiture (flux « interface », `lmu_ui_socket.rs`) ;
@@ -464,6 +550,116 @@ pub fn parse_chat(v: &Value) -> Result<Parsed<Vec<ChatLine>>, ()> {
     Ok(Parsed::Data(list))
 }
 
+/// Relais d'une équipe : la valeur elle-même si c'est un tableau, sinon le premier
+/// tableau d'objets trouvé dans l'objet (`stints`, `relais`…).
+fn stint_list(v: &Value) -> Option<&Vec<Value>> {
+    if let Some(a) = v.as_array() {
+        return Some(a);
+    }
+    v.as_object()?.values().find_map(|x| x.as_array().filter(|a| a.iter().any(|e| e.is_object())))
+}
+
+fn team_name(key: Option<&str>, v: &Value) -> String {
+    for k in ["name", "teamName", "vehicleName", "driverName", "driver"] {
+        let t = text(v, k);
+        if !t.trim().is_empty() {
+            return t.trim().to_string();
+        }
+    }
+    key.unwrap_or("").trim().to_string()
+}
+
+fn last_stop(team: String, list: &[Value]) -> Option<TeamStop> {
+    let mut stints: Vec<&Value> = list.iter().filter(|e| e.is_object()).collect();
+    if stints.is_empty() {
+        return None;
+    }
+    stints.sort_by_key(|e| e.get("lap").and_then(|l| l.as_i64()).unwrap_or(-1));
+    let last = *stints.last()?;
+    let (mut changed, mut fresh, mut compound) = (0u8, 0u8, String::new());
+    // Sans détail des pneus, l'équipe est ignorée : « 0 roue changée » serait une
+    // annonce fausse (« il n'a pas changé de pneus »).
+    let ty = last.get("tyres").or_else(|| last.get("tires")).and_then(|t| t.as_object())?;
+    {
+        for k in ["fl", "fr", "rl", "rr"] {
+            let Some(w) = ty.get(k) else { continue };
+            let is = |f: &str| w.get(f).map(|x| x.as_bool().unwrap_or_else(|| x.as_i64().unwrap_or(0) != 0)).unwrap_or(false);
+            if is("changed") {
+                changed += 1;
+                if is("new") {
+                    fresh += 1;
+                }
+                if compound.is_empty() {
+                    compound = text(w, "compound").trim().to_string();
+                }
+            }
+        }
+    }
+    Some(TeamStop {
+        team,
+        penalty: last.get("penalty").and_then(Value::as_bool).unwrap_or(false),
+        driver: text(last, "driver").trim().to_string(),
+        lap: last.get("lap").and_then(|l| l.as_i64()).unwrap_or(-1),
+        stints: stints.len() as u32,
+        changed,
+        fresh,
+        compound,
+    })
+}
+
+/// `strategy/overall`. Forme réelle (schéma de l'interface du jeu, `UI.zip`) :
+/// `[[nomÉquipe, [arrêt…]], …]`, arrêt = `{lap, driverSwap, driver, ve, penalty,
+/// previousStintDuration, time, tyres: {fl, fr, rl, rr: {changed, new, usage?, compound}}}`.
+/// Les anciennes formes objet restent tolérées ; rien de lisible → vide.
+pub fn parse_strategy(v: &Value) -> Result<Parsed<Vec<TeamStop>>, ()> {
+    let mut out = Vec::new();
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m {
+                if let Some(list) = stint_list(x) {
+                    if let Some(s) = last_stop(team_name(Some(k), x), list) {
+                        out.push(s);
+                    }
+                }
+            }
+        }
+        Value::Array(a) => {
+            for x in a {
+                // Forme réelle : tuple [nom, arrêts].
+                if let Some([name, stops]) = x.as_array().map(Vec::as_slice) {
+                    let (Some(name), Some(stops)) = (name.as_str(), stops.as_array()) else { continue };
+                    let team = name.trim().to_string();
+                    if stops.is_empty() {
+                        out.push(TeamStop { team, driver: String::new(), lap: -1, stints: 0, penalty: false, changed: 0, fresh: 0, compound: String::new() });
+                    } else if let Some(s) = last_stop(team, stops) {
+                        out.push(s);
+                    }
+                    continue;
+                }
+                if let Some(list) = stint_list(x).filter(|_| x.is_object()) {
+                    if let Some(s) = last_stop(team_name(None, x), list) {
+                        out.push(s);
+                    }
+                }
+            }
+        }
+        _ => return Err(()),
+    }
+    if out.is_empty() {
+        Ok(Parsed::Empty)
+    } else {
+        Ok(Parsed::Data(out))
+    }
+}
+
+/// `UIScreen/TireManagement` : `tireInventory.newTires` (et `maxAvailableTires`).
+pub fn parse_tire_stock(v: &Value) -> Result<Parsed<TireStock>, ()> {
+    let inv = v.get("tireInventory").and_then(|x| x.as_object()).ok_or(())?;
+    let num = |k: &str| inv.get(k).and_then(|x| x.as_i64().or_else(|| x.as_f64().map(|f| f as i64)));
+    let Some(new_tires) = num("newTires") else { return Ok(Parsed::Empty) };
+    Ok(Parsed::Data(TireStock { new_tires, max_tires: num("maxAvailableTires").unwrap_or(-1) }))
+}
+
 /// `watch/standings` : tableau d'une entrée par voiture, sans la conso.
 pub fn parse_standings(v: &Value) -> Result<Parsed<Vec<RestRival>>, ()> {
     let rows = v.as_array().ok_or(())?;
@@ -477,6 +673,7 @@ pub fn parse_standings(v: &Value) -> Result<Parsed<Vec<RestRival>>, ()> {
             let pit_state = text(r, "pitState");
             Some(RestRival {
                 slot_id: int(r, "slotID"),
+                team: text(r, "teamName").trim().to_string(),
                 driver,
                 fuel_pct: fraction_pct(r, "fuelFraction"),
                 energy_pct: fraction_pct(r, "veFraction"),
@@ -751,6 +948,7 @@ pub fn parse_pit_screen(v: &Value) -> Result<Parsed<PitScreen>, ()> {
         suspension_wear: nums(&wear, "suspension"),
         tire_wear: nums(&wear, "tires"),
         pit_menu,
+        pit_rules: parse_pit_rules(v),
     };
     let useful = screen.max_fuel.is_some()
         || !screen.forecast.is_empty()
@@ -1049,6 +1247,8 @@ struct Store {
     track_map: Slot<GameTrackMap>,
     rivals: Slot<Vec<RestRival>>,
     chat: Slot<Vec<ChatLine>>,
+    stops: Slot<Vec<TeamStop>>,
+    tires: Slot<TireStock>,
     usage: Slot<HashMap<String, EnergyUse>>,
     reachable: bool,
     backoff: Duration,
@@ -1067,6 +1267,8 @@ impl Store {
             setup: self.summary.view(now),
             rivals: self.rivals.view(now),
             chat: self.chat.view(now),
+            stops: self.stops.view(now),
+            tires: self.tires.view(now),
             garage_state: self.garage.freshness(now),
             ui_penalties: crate::commands::lmu_ui_socket::penalties_view(),
         }
@@ -1157,6 +1359,11 @@ pub fn set_player_spot(spot: PlayerSpot) {
     PLAYER_SPOT.store(spot as u8, Ordering::Relaxed);
 }
 
+/// Le joueur roule (piste ou voie des stands) : un setup ne s'y charge pas.
+pub fn player_driving() -> bool {
+    player_spot() == PlayerSpot::Driving
+}
+
 fn player_spot() -> PlayerSpot {
     PlayerSpot::from_u8(PLAYER_SPOT.load(Ordering::Relaxed))
 }
@@ -1214,7 +1421,7 @@ pub fn route_allowed(route: &str, session_ready: bool, spot: PlayerSpot, poll_of
     if reads_game_screens(route) {
         return spot == PlayerSpot::Driving;
     }
-    if matches!(route, ROUTE_TRACKMAP | ROUTE_STANDINGS | ROUTE_USAGE | ROUTE_CHAT) {
+    if matches!(route, ROUTE_TRACKMAP | ROUTE_STANDINGS | ROUTE_USAGE | ROUTE_CHAT | ROUTE_STRATEGY) {
         return matches!(spot, PlayerSpot::Driving | PlayerSpot::GarageStall);
     }
     true
@@ -1255,7 +1462,7 @@ struct Schedule {
 }
 
 /// `sessionInfo` d'abord : les autres routes en dépendent (`session_ready`).
-const ROUTES: [(&str, Duration); 11] = [
+const ROUTES: [(&str, Duration); 13] = [
     (ROUTE_SESSION, EVERY_FAST),
     (ROUTE_VEHICLE, EVERY_FAST),
     (ROUTE_PIT, EVERY_FAST),
@@ -1267,6 +1474,8 @@ const ROUTES: [(&str, Duration); 11] = [
     (ROUTE_STANDINGS, EVERY_STANDINGS),
     (ROUTE_USAGE, EVERY_USAGE),
     (ROUTE_CHAT, EVERY_CHAT),
+    (ROUTE_STRATEGY, EVERY_STANDINGS),
+    (ROUTE_TIRES, EVERY_WEATHER),
 ];
 
 /// Recul suivant : 2 s, 4 s, 8 s… plafonné à 60 s.
@@ -1307,6 +1516,8 @@ fn record(store: &mut Store, route: &str, res: Result<Value, FetchError>, now: I
         ROUTE_GARAGE => apply(&mut store.garage, res, parse_garage, now),
         ROUTE_SUMMARY => apply(&mut store.summary, res, parse_summary, now),
         ROUTE_CHAT => apply(&mut store.chat, res, parse_chat, now),
+        ROUTE_STRATEGY => apply(&mut store.stops, res, parse_strategy, now),
+        ROUTE_TIRES => apply(&mut store.tires, res, parse_tire_stock, now),
         ROUTE_STANDINGS => {
             let ok = apply(&mut store.rivals, res, parse_standings, now);
             if let (Some(list), Some(usage)) = (store.rivals.value.as_mut(), store.usage.value.as_ref()) {
@@ -1467,6 +1678,10 @@ pub fn ensure_worker(keep_running: fn() -> bool) {
                     // Le chat d'une autre séance ne doit pas réapparaître.
                     s.chat.forget();
                     s.chat.value = None;
+                    s.stops.forget();
+                    s.stops.value = None;
+                    s.tires.forget();
+                    s.tires.value = None;
                 });
             }
             was_present = present;
@@ -1672,6 +1887,10 @@ mod tests {
                 {"name": "TIRES:", "currentSetting": 1, "settings": [{"text": "No Change"}, {"text": "Medium"}]}
             ]},
             "pitStopLength": {"timeInSeconds": 31.4},
+            "pitStopTimes": {"times": {"FourTireChange": 12.0, "TwoTireChange": 4.5, "TireTimeConcurrent": 0.0,
+                             "FuelFillRate": 4.0, "FuelInsert": 1.0, "FuelTimeConcurrent": 1.0,
+                             "virtualEnergyFillRate": 0.025, "virtualEnergyInsert": 0.0,
+                             "virtualEnergyTimeConcurrent": 1.0, "OnTheFlyPressure": false}},
             "racePosition": {"placeInClass": 3, "placeOverall": 9, "gapToFirstInClassTime": 12.5, "gapToFirstInClassLaps": 0},
             "wearables": {"body": {"aero": 0.1}, "brakes": [0.9, 0.9, 0.95, 0.95], "suspension": [0,0,0,0], "tires": [0.8,0.8,0.85,0.85]},
             "weatherForecast": {"nodes": {"RainChance": [0, 10, 60, 80, 20], "Temperature": [18, 19, 17, 16, 18],
@@ -1693,6 +1912,11 @@ mod tests {
         assert_eq!(p.aero_damage, Some(0.1));
         assert_eq!(p.pit_menu[0], PitMenuChoice { name: "VIRTUAL ENERGY:".into(), text: "50% 10.1 tours".into() });
         assert_eq!(p.pit_menu.len(), 3);
+        let r = p.pit_rules.expect("règles d'arrêt");
+        assert_eq!((r.four_tyres_s, r.two_tyres_s, r.fuel_rate, r.fuel_insert_s), (12.0, 4.5, 4.0, 1.0));
+        assert!(r.fuel_concurrent && r.energy_concurrent && !r.tyres_concurrent);
+        assert_eq!(r.energy_rate, Some(0.025));
+        assert_eq!(parse_pit_rules(&serde_json::json!({"pitStopTimes": {"times": {"FourTireChange": 12.0}}})), None, "sans débit : rien");
     }
 
     #[test]
@@ -2017,6 +2241,47 @@ mod tests {
         assert_eq!(list[1].energy_pct, None, "hors échelle = inconnu");
         assert!(matches!(parse_standings(&json!([])), Ok(Parsed::Empty)));
         assert!(parse_standings(&json!({ "x": 1 })).is_err());
+    }
+
+    #[test]
+    fn strategy_and_tire_stock_are_read() {
+        let v = json!({
+            "Team A": [
+                { "lap": 0, "driver": "A1" },
+                { "lap": 24, "driver": "A2", "tyres": {
+                    "fl": { "changed": true, "new": true, "compound": "Medium" },
+                    "fr": { "changed": true, "new": true, "compound": "Medium" },
+                    "rl": { "changed": false }, "rr": { "changed": false } } }
+            ],
+            "Team B": { "stints": [ { "lap": 0 } ] }
+        });
+        let Ok(Parsed::Data(list)) = parse_strategy(&v) else { panic!("attendu : une équipe") };
+        let a = list.iter().find(|s| s.team == "Team A").unwrap();
+        assert_eq!((a.lap, a.stints, a.changed, a.fresh, a.compound.as_str()), (24, 2, 2, 2, "Medium"));
+        // Sans détail des pneus : équipe ignorée (pas de « 0 roue changée » inventé).
+        assert!(list.iter().all(|s| s.team != "Team B"));
+        // Forme `[[équipe, nombre]]` : rien de lisible.
+        assert!(matches!(parse_strategy(&json!([["Team A", 2]])), Ok(Parsed::Empty)));
+        // Forme réelle (schéma de l'interface du jeu) : tuples [équipe, arrêts].
+        let tyre = |c: bool| json!({ "changed": c, "new": c, "compound": "Soft" });
+        let real = json!([
+            ["Team C", []],
+            ["Team D", [
+                { "lap": 12, "driverSwap": false, "driver": "D1", "ve": 0.9, "penalty": false, "previousStintDuration": 900.0, "time": 70.0,
+                  "tyres": { "fl": tyre(true), "fr": tyre(true), "rl": tyre(true), "rr": tyre(true) } },
+                { "lap": 25, "driverSwap": true, "driver": "D2", "ve": 0.8, "penalty": true, "previousStintDuration": 800.0, "time": 30.0,
+                  "tyres": { "fl": tyre(false), "fr": tyre(false), "rl": tyre(false), "rr": tyre(false) } }
+            ]]
+        ]);
+        let Ok(Parsed::Data(list)) = parse_strategy(&real) else { panic!("attendu : deux équipes") };
+        let c = list.iter().find(|s| s.team == "Team C").unwrap();
+        assert_eq!((c.stints, c.changed), (0, 0));
+        let d = list.iter().find(|s| s.team == "Team D").unwrap();
+        assert_eq!((d.stints, d.lap, d.driver.as_str(), d.penalty, d.changed), (2, 25, "D2", true, 0));
+        assert!(parse_strategy(&json!(3)).is_err());
+        let Ok(Parsed::Data(t)) = parse_tire_stock(&json!({ "tireInventory": { "newTires": 6, "maxAvailableTires": 16 } })) else { panic!() };
+        assert_eq!((t.new_tires, t.max_tires), (6, 16));
+        assert!(parse_tire_stock(&json!({})).is_err());
     }
 
     #[test]

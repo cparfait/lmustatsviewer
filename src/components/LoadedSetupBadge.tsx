@@ -1,14 +1,42 @@
 /**
  * Bandeau « setup chargé » de la page Live : le setup que le jeu dit chargé dans
  * la voiture (lu en piste), un clic ouvre sa fiche. Prévient quand la voiture
- * porte des réglages non enregistrés (le fichier n'est pas tout à fait ce qui roule).
+ * porte des réglages non enregistrés (le fichier n'est pas tout à fait ce qui roule)
+ * et, quand les valeurs du garage lues en piste le permettent, lesquels.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Wrench } from "lucide-react";
-import { setups as setupsApi, type LmuRestLive, type SetupEntry } from "@/lib/api";
+import { isTauri, live, setups as setupsApi, type LmuRestLive, type RestSettingBound, type SetupEntry } from "@/lib/api";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
+import { fresh as freshField } from "@/lib/lmuRest";
+import { garageDiffs, svmOfEntry } from "@/lib/setupNotches";
+import { paramLabel } from "@/lib/setupParams";
+
+/** Valeurs du garage déjà lues en piste (jamais de requête au jeu), relues toutes les 5 s. */
+function useGarageValues(enabled: boolean): RestSettingBound[] | null {
+  const [rows, setRows] = useState<RestSettingBound[] | null>(null);
+  useEffect(() => {
+    if (!enabled || !isTauri()) {
+      setRows(null);
+      return;
+    }
+    let stop = false;
+    const read = () =>
+      live
+        .garageBounds(false)
+        .then((f) => !stop && setRows(freshField(f)))
+        .catch(() => !stop && setRows(null));
+    read();
+    const id = window.setInterval(read, 5000);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [enabled]);
+  return rows;
+}
 
 export function LoadedSetupBadge({ rest }: { rest: LmuRestLive | null | undefined }) {
   const { t } = useTranslation();
@@ -36,8 +64,16 @@ export function LoadedSetupBadge({ rest }: { rest: LmuRestLive | null | undefine
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, folder]);
 
+  const unsaved = loaded?.setup.unsaved === true;
+  const bounds = useGarageValues(unsaved && !!entry);
+  const diffs = useMemo(() => {
+    const svm = unsaved && entry ? svmOfEntry(entry) : null;
+    return svm ? garageDiffs(svm, bounds) : null;
+  }, [unsaved, entry, bounds]);
+
   if (!loaded) return null;
   const { setup, fresh } = loaded;
+  const changed = (diffs ?? []).map((d) => `${paramLabel(d.key, d.section)} : ${d.saved} → ${d.now}`);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/30 px-6 py-1.5 text-xs">
       <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground uppercase tracking-wider text-micro">
@@ -64,6 +100,12 @@ export function LoadedSetupBadge({ rest }: { rest: LmuRestLive | null | undefine
         <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
           <AlertTriangle className="h-3.5 w-3.5" />
           {t("lab.loaded.unsaved")}
+          {changed.length > 0 && (
+            <span className="text-muted-foreground" title={changed.join("\n")}>
+              · {t("lab.loaded.changed", { count: changed.length })} : {changed.slice(0, 3).join(" · ")}
+              {changed.length > 3 && " …"}
+            </span>
+          )}
         </span>
       )}
     </div>

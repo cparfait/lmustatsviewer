@@ -37,7 +37,8 @@
     { "modelName": "Aston Martin Vantage AMR GTE",        "category": "gte",   "keywords": ["aston martin vantage gte", "aston martin vantage amr"] },
     { "modelName": "Chevrolet Corvette C8.R GTE",         "category": "gte",   "keywords": ["corvette c8.r gte", "corvette c8", "chevrolet corvette c8"] },
     { "modelName": "Ferrari 488 GTE Evo",                 "category": "gte",   "keywords": ["ferrari 488"] },
-    { "modelName": "Porsche 911 RSR-19",                  "category": "gte",   "keywords": ["porsche 911 rsr"] }
+    { "modelName": "Porsche 911 RSR-19",                  "category": "gte",   "keywords": ["porsche 911 rsr"] },
+    { "modelName": "Chevrolet Camaro ZL1 Garage 56",      "category": "nascar", "keywords": ["camaro"] }
   ],
 
   "classes": {
@@ -46,6 +47,7 @@
     "lmp3":     { "col": "#c084fc", "bg": "rgba(192,132,252,0.2)" },
     "gte":      { "col": "#fb923c", "bg": "rgba(251,146,60,0.2)"  },
     "gt3":      { "col": "#4ade80", "bg": "rgba(74,222,128,0.2)"  },
+    "nascar":   { "col": "#facc15", "bg": "rgba(250,204,21,0.2)"  },
     "_default": { "col": "#9ca3af", "bg": "rgba(107,114,128,0.2)" }
   },
 

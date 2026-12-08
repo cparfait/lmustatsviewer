@@ -123,7 +123,9 @@ Seuil 7200 s. Une session rejoint le groupe courant si : `event_id≠0` ET même
 
 ### 3.6 Ordre des classes
 
-`Hyper(1), LMP2 ELMS(2), LMP2 WEC(3), LMP2 non résolue(3), LMP3(4), GT3(5), GTE(6)`, inconnue = 99.
+`Hyper(1), LMP2 ELMS(2), LMP2 WEC(3), LMP2 non résolue(3), LMP3(4), GT3(5), GTE(6), NASCAR(7)`, inconnue = 99.
+
+- **NASCAR en dernier** (ajouté le 2026-12-08, LMU 1.5) : la Camaro Garage 56 est une voiture à part, hors grille WEC ; on l'ajoute en fin sans renuméroter. Classe canonique `NASCAR`, reconnue depuis « NASCAR », « Garage 56/Garage_56/Garage56 », « G56 » (`is_nascar_class` en Rust, `isNascarClass` en TS) tant que le nom exact du jeu n'est pas relevé. Rang de vitesse radio (`classRank`) provisoire : 4.5, entre LMP3 et GT3.
 
 - **LMP2 ELMS avant LMP2 WEC** (tranché le 2026-12-04, audit 3.8) : même châssis Oreca 07, mais la version ELMS (appui fort sur tous les circuits, plus légère) est la plus rapide en piste. C'était déjà l'ordre de la V1, du Profil, des Setups, de la page Classements et du site.
 - **GT3 avant GTE** : ordre V1 conservé (la classe actuelle avant celle retirée fin 2023), bien que la GTE soit plus rapide.
@@ -287,6 +289,34 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
 ---
 
 ## 7. Notes / points ouverts
+
+- ⏳ **Classe NASCAR (LMU 1.5, 2026-12-08)** — la 1.5 n'était **pas installée** (jeu en 1.42) : aucune
+  trace de NASCAR dans `Installed/Vehicles`, `Core`, les `.dic` ni les 226 résultats XML. Sources publiques
+  (Traxion, 7 déc. 2026 ; DrivingItalia) : **une seule voiture**, la Chevrolet Camaro ZL1 NASCAR Garage 56
+  (Le Mans 2023), gratuite ; **aucun ovale** (Indianapolis = circuit routier, Watkins Glen GP + court) ;
+  ni caution, ni stages, ni safety car annoncés. Classe en jeu, énergie virtuelle, pneus et BoP : non dits.
+  À relever en jeu (lecture seule des fichiers d'abord) : nom exact `<CarClass>` / `VehicleClassSetting`,
+  dossier du véhicule, énergie virtuelle ou carburant seul, gommes, freins (seuils `brakes.ts`), image
+  voiture (`public/cars/`), rythme réel face aux LMP3/GT3 (`classRank`), prononciation « Nascar » par Piper,
+  référence OHNE (`ohne_speed.ts`, `References.tsx` : pas de NASCAR dans la source).
+
+- ⏳ **Ordres du stand en une phrase (2026-12-08)** — vérifié sur LMU en marche (lecture seule, en piste) :
+  options du menu **traduites dans la langue du jeu** (noms d'éléments en anglais), gommes « Neuf Medium »,
+  « Neuf Mouillé », « INVALID », « Pneus mixtes », énergie virtuelle de 0 à 100 % sans « aucun changement »,
+  « DAMAGE: N/A » sans dégâts ; stock de pneus **par gomme introuvable** (seul `newTires` total) ;
+  `mPitState` 3 = arrêté (en-tête officiel) → « trop tard » au bon moment ; « FUEL: » en LMP2 = niveau
+  total visé (« 5l/0 laps » … « 75l/12 laps », sans « + » ni « aucun changement »). Reste : ordres à la voix
+  en piste.
+
+  `Support/SharedMemoryInterface`, 226 fichiers de résultats `UserData/Log/Results`, code de l'interface
+  du jeu `Bin/UI.zip`) : position du flux et de sa taille, `mPitState`, `mCountLapFlag`, `mPitLapDist`,
+  format des lignes du flux, forme de `strategy/overall` (`[[équipe, [arrêt…]]]`), `tireInventory`,
+  `PUT garage/setup` (`Dossier\Nom`), ligne « FUEL RATIO: » et son unité (L par % d'énergie).
+  Reste à voir **en roulant** : `strategy/overall` répond 400 en essais (sans doute course / multi
+  seulement) ; moment exact où `mCountLapFlag` passe à 0 dans un tour ; changements de pilote hors ligne
+  (`<Sent>` vu seulement en ligne) ; ressenti des phrases retenues avant le freinage. Interroger les écrans
+  du garage peut faire planter LMU : chargement du setup refusé en piste, et au garage seulement avec
+  « Interroger le jeu hors piste ».
 
 - ⏳ **Setup complet depuis le Coach IA (2026-12-07)** : à essayer dans l'app avec le jeu et un modèle local (carte, explication du plan par le modèle, fichier chargé au garage). Limite connue : sans borne haute connue (jeu fermé, voiture jamais lue), une montée est bornée à 2 crans, comme les profils.
 
@@ -866,6 +896,208 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
 
+### 2026-12-08 — Classe NASCAR pour LMU 1.5 (non commité)
+
+- ✅ Faits : jeu installé en **1.42** (`Core/Version.txt`), 1.5 absente → sources publiques datées (§7) :
+  une voiture (Camaro ZL1 Garage 56), pas d'ovale, rien sur caution/stages.
+- ✅ Classe canonique `NASCAR` : `isNascarClass` / `liveClassKey` / libellé / couleurs jaunes (texte sombre
+  sur pastille pleine) / catégorie `nascar` (`staticData.ts`, `cars.json` + Camaro), rang 7 (`utils.ts`,
+  `models.rs` + `normalize_car_class`), setups (`extract_car_class`, bruit du nom), radio (`radioClass`,
+  `classRank` 4.5), questions vocales (`router.ts`), briefing (`liveClassToDb`), coach setup
+  (`COACH_CLASSES`, `classKey` : la catégorie `nascar` ne retombe plus en GT3), filtre du classement Live,
+  nouveau setup, contexte télémétrie IA, TTS « NASCAR » → « Nascar ».
+- ✅ Stratégie : déjà pilotée par la donnée (`virtual_energy > 0`) → carburant seul sans changement.
+- ✅ Pas de nouvelle chaîne UI : « NASCAR » est un nom propre (comme GT3/LMP2), identique dans les 5 langues.
+- ✅ Tests : `nascar.suite.ts` + tests Rust (`models.rs`, `setups.rs`). `tsc` propre, `npm test` 10 548 ✓, `cargo test` 290 ✓ (test verrouillé §3.6 étendu à NASCAR ; `secret_vault` a échoué une fois puis passé : coffre de l’OS, sans lien).
+  Changelog 1.0.11.
+- ❌ Non fait (rien à vérifier côté jeu) : spotter d'ovale, caution, stages — absents de la 1.5.
+
+**Prochaine étape** : une fois la 1.5 installée, lire hors piste (fichiers seulement) le `.veh` et un
+résultat XML de la Camaro pour fixer le nom de classe exact, puis vérifier énergie virtuelle et gommes.
+
+### 2026-12-08 — Retouches d'interface et navigation « vue de base » (non commité)
+
+- Coach IA : interrupteur en haut à droite, sous-titre en double retiré ; fenêtre voix locale « Coach IA Allan ».
+- Nouveau setup : fenêtre élargie, pastilles et badges de classe, une entrée par voiture (Evo), repère « Base LM prête / à récupérer » par circuit (`neutralBaseCircuits`).
+- Live : guide plugin en style d'origine mais plus grand, sans l'en-tête « Aucune session » une fois ouvert.
+- Fournisseurs IA : vert = testé (`providerTested.ts`, empreinte de clé) et disponible, orange = répond mais jamais testé.
+- Navigation : `usePageState` gagne l'option `selection` ; `clearPageSelections()` au clic sur le menu (Header) oublie voiture/circuit des Setups, combo de Stratégie et n° de page de Sessions/Télémétrie. Les filtres restent ; le retour depuis une sous-page garde la sélection.
+- Typage OK, 10495 tests OK. Rien vu dans l'app.
+
+**Prochaine étape** : vérifier dans l'app (menu → Setups/Stratégie/Sessions) puis commit.
+
+### 2026-12-08 — Ordres du stand : vérification contre le jeu, menu traduit, durée d'arrêt (non commité)
+
+- ✅ Menu relevé sur LMU en marche (GT3 à énergie virtuelle, jeu en français) : les options sont traduites.
+  Le code ne reconnaissait que l'anglais → « change les pneus » aurait choisi « Aucun changement ».
+  Nouveau `src/lib/pitMenuText.ts` : termes tirés des dictionnaires du jeu (`Support/Languages/*.dic`,
+  10 langues) — aucun changement, neuf/usé, gommes, mixte, N/A/INVALID, réparations, oui.
+- ✅ `pitVoice` : gommes, réparation, pénalité, « pas de pneus » via ces termes ; train neuf préféré à l'usé ;
+  « pas d'énergie » = niveau ≤ énergie à bord (pas d'option « aucun changement ») ; « N/A » non lu.
+- ✅ `stopCheck` : fausse alerte « pneus non changés » avec le jeu en français corrigée (ligne mixte et
+  pressions ignorées). Contexte IA (`lmuRest`) filtré de même.
+- ✅ Durée d'arrêt dite avec l'ordre (`stopTimeNote`, règles `pitStopTimes` du jeu déjà lues) et écart
+  avec le menu actuel ; rien si une réparation est prévue (durée selon les dégâts).
+- ✅ Stock par gomme : confirmé indisponible (écran des pneus : total seulement). « Trop tard » : `mPitState` 3.
+- ✅ Tests sur le menu réel (FR) et variantes IT/DE. `npm test` 10 487 ✓, `tsc` propre. Changelog 1.0.11.
+- ✅ Menu LMP2 relevé (une lecture, en piste) : « FUEL: » en niveau total visé de 5 à 75 L. « Pas
+  d'essence » vise désormais le niveau le plus haut sans dépasser le bord (le jeu a un temps de vidange
+  `FuelRemove` : ne jamais viser en dessous). Tests LMP2 ajoutés, `npm test` 10 495 ✓.
+- ⚠️ Au lancement suivant, LMU a affiché « Config Error » (JSON vide) puis l'écran de difficulté. Aucun
+  fichier local vide ni invalide ; session précédente figée à la fermeture (`Barrier timed out`). Cause non
+  établie (profil en ligne probable) ; lectures REST des écrans du garage à garder rares.
+- 📋 Prochaine étape : essayer les ordres à la voix en piste (essence et énergie virtuelle).
+
+### 2026-12-08 — Ordres du stand en une phrase
+
+- ✅ `pitRequest.ts` (pur, 5 langues) : plusieurs réglages par phrase (essence, pneus, essieu, gomme,
+  réparation, pénalité), dernière mention gagnante, corrections « 20 non 25 », moitié / quart du réservoir,
+  « pour 8 tours », « tout sauf X », « je rentre » ; questions, conditions, choix et autres pilotes écartés.
+- ✅ Routage : `pitOrder` seulement si plusieurs réglages, une correction ou « je rentre » ; un réglage simple
+  garde l'ancienne commande. Nombres FR belges/suisses (septante, huitante, nonante).
+- ✅ Plan chiffré (`planPitRequest`) : couverture après l'arrêt (de quoi finir, arrêt de plus, conso à tenir
+  au plein), énergie virtuelle en %, plancher du menu, gomme absente, stock de pneus neufs.
+- ✅ « Trop tard » une fois l'arrêt commencé (`pit_state === 3`) ; secours IA (`extractPitOrder`, JSON
+  validé) quand la phrase parle du stand sans être comprise — toujours relu avant écriture.
+- ✅ Suite `pitOrders.suite.ts` (a trouvé « s'il pleut » non reconnu comme condition, corrigé).
+  `npm test` 10 437 ✓, `tsc` propre. Changelog 1.0.11 (5 langues).
+- ⏳ Non fait : secondes gagnées/perdues à l'arrêt (pas de modèle de débit) ; stock par gomme (seul le total
+  des pneus neufs est connu).
+- 📋 Prochaine étape : essayer en jeu « le plein, quatre mediums, pas de réparation » et une correction,
+  sur une voiture à essence et une à énergie virtuelle.
+
+### 2026-12-08 — vérification contre le jeu (non commité)
+
+- ✅ Flux d'événements : seuil de contact recalé sur 7 265 contacts réels (médiane 360 : annonce à
+  1 000, gros choc de rival à 2 500) ; aucune ligne « damage » dans les résultats → « dégâts » d'un rival
+  remplacés par « gros choc » (voiture ou mur) ; pénalités au format texte seul lues ; changement de pilote
+  lu sur `<Sent>« X » has taken the wheel</Sent>` ; flux vide au départ → la première ligne n'est plus avalée.
+- ✅ `strategy/overall` : vraie forme `[[équipe, [arrêt…]]]` (l'ancien parseur ne lisait rien) ; équipe
+  reliée au slot par `teamName` de `watch/standings` comme l'interface du jeu ; équipe sans détail des
+  pneus ignorée (plus de « pas de pneus changés » inventé) ; arrêt de pénalité ignoré.
+- ✅ Ratio carburant : unité corrigée (L par % d'énergie, pas fraction du réservoir).
+- ✅ Chargement du setup : format `Dossier\Nom` confirmé ; refusé en piste (`on_track`, 5 langues).
+- ✅ Branchement relu dans `useRaceEngineer` (unités pneus %, dégâts %, énergie 0-1, secteurs séparés,
+  côté du spotter). `npm test` 10 367 ✓, `cargo test` 288 ✓, `tsc` propre.
+- ⏳ Non vérifiable sans rouler : voir §7 (400 de `strategy/overall` en essais, `mCountLapFlag` en cours
+  de tour, rythme des phrases). Bouton « Charger dans le jeu » non affiché (app Tauri seulement).
+- 📋 Prochaine étape : une course en ligne avec arrêts pour valider pneus des rivaux, tour annulé et
+  décompte au stand.
+
+### 2026-12-08 — annonces radio et chargement du setup (non commité)
+
+- ✅ Forts : ratio carburant mesuré face au menu (`fuelRatio.ts`), décompte jusqu'à l'emplacement
+  (`pitBox.ts`, appris à l'arrêt ou `mPitLapDist`), « attends » en sortie de piste (`rejoin.ts`),
+  côté et classe des voitures qui arrivent (`approachSide.ts`, `LiveData.approaching` côté Rust).
+- ✅ Moyens : flux d'événements de LMU_Data (`gameEvents.ts`, `read_lmu_stream`) — contacts, dégâts et
+  changements de pilote des rivaux, type et cause de pénalité en secours ; pneus des rivaux et stock de
+  pneus neufs (REST `strategy/overall` et `TireManagement`, `rivalTyres.ts`) ; duel de secteurs
+  (`sectorDuel.ts`) ; brief de grille (`gridBrief.ts`) ; bouton « Charger dans le jeu »
+  (`load_setup_in_game`, PUT `garage/setup`, derrière l'autorisation d'écriture).
+- ✅ Petits : tour annulé et pneus à température (`lapFlags.ts`), durée de phrase face au prochain freinage
+  (`phraseFits`, file vocale), économie plutôt qu'un arrêt (`saveAlternative`), stop-and-go et menu des
+  stands rétabli, « annule le dernier ordre » (`pitUndo`, 5 langues), raison des arrêts au débrief (`stopReason.ts`).
+- ✅ Catalogue des annonces, phrases préparées (voix en ligne), 5 langues, changelog 1.0.11. Suite
+  `radioGaps.suite.ts` ; plafond de préparation relevé à 11 000 caractères. `npm test` 10 337 ✓,
+  `cargo test` ✓, `tsc -p tsconfig.app.json` propre.
+- ⏳ Non fait : « go / pas encore » en fin de service (aucun signal de fin trouvé), « attends » qui passe
+  outre « tais-toi », créneaux de session qui chargent le setup tout seuls, accusé « je te réponds après
+  le freinage », idées faibles du §7.3.
+- 📋 Prochaine étape : vérifier en jeu les hypothèses listées au §7 (ratio, flux, REST, emplacement).
+
+### 2026-12-08 — Setups : vues « Par voiture » / « Par circuit » relues, overlay Aides (non commité)
+
+- ✅ `Setups.tsx` : liste de gauche en ordre canonique des classes (`classOrder`), sélection en liseré
+  (plus d'aplat rose) ; cartes combo en une colonne, une ligne par setup en colonnes alignées
+  (type, nom en police normale, Roulé, meilleur tour, date) avec en-têtes ; double-clic → fiche complète.
+- ✅ Bandeau : logo, classe, compteurs et meilleur tour, image plus grande. Fiche rapide en 3ᵉ colonne
+  dès `xl` (avant : `2xl`), bouton « Ouvrir la fiche » explicite, nom du setup lisible (retour à la ligne).
+- ✅ `useDefaultSelection` : le premier setup affiché est sélectionné d'office (fiche jamais vide).
+- ✅ Fiche rapide compacte (pas de défilement) : 7 chiffres clés essentiels (`QV_MAIN_FIGURES`) en liste
+  libellé/valeur, tableau roues 3×4 ; autres chiffres, « Roulé » et notes sous « Afficher plus »
+  (`setups.qvMore/qvLess`, état retenu `setups.qvMore`).
+- ✅ Fiche rapide rangée comme au garage (constats de la session « Analyse du jeu décompilé ») :
+  Freins (répartition + jauge part AV via `parseBias`, pression, migration — nouveau `brakeMigration`
+  dans `keyFigures`), Électronique (puces TC/cut/slip/ABS/carto + régén./moteur élec.), Aéro et énergie ;
+  barres antiroulis et diff sous « Afficher plus ». Pas de « /max » : le `.svm` ne donne pas les bornes.
+- ✅ `AidsWidget` : puces Migration (`VM_BRAKE_MIGRATION`) et Régén. (`VM_REGEN_LEVEL`), libellé du jeu
+  (`text`), lues par `live.garageBounds(false)` toutes les 5 s (dernière valeur connue, aucune requête
+  au jeu ; le polling Rust `getPlayerGarageData` reste en piste seulement). Masquées si absentes / N/A
+  ou hors Tauri. Éléments `migration` / `regen` ajoutés à l'overlay `aids` (`overlays.ts`).
+- ✅ Vérifié dans l'app (build debug + Vite, 1700 px) : vues voiture et circuit, fiche repliée sans défilement,
+  overlay Aides en direct avec Migration / Régén. remplies, interrupteur Régén. effectif.
+- ✅ Corrigé après contrôle : valeur longue (« 100.01 (30.6 laps) ») sur toute la ligne dans `FigureList` ;
+  setup réécrit par le Coach (cran sans libellé `//`, effacé exprès par `apply_section_updates`) :
+  `keyFigures` marque `notch`, la fiche affiche « cran N » (`setupDetail.notch`) au lieu d'un nombre nu.
+- ✅ Overlay Aides : éléments morts `fuelMix` / `turbo` / `drs` retirés (le widget ne les rendait plus),
+  description et astuce de la carte mises à jour (5 langues).
+- ✅ `npm test` : 10548 OK. `tsc -p tsconfig.app.json` propre.
+- ✅ Overlay Coach IA (reçoit déjà toutes les demandes à l'ingénieur via l'event `coach-voice` d'`engineer/ask.ts`) :
+  élément `coachHideIdle` (« Masquer hors demande », actif par défaut) → widget masqué sans échange quand le jeu
+  est connecté, visible hors jeu pour le placer (même règle que `chatFade`). Description/astuce réécrites (5 langues).
+  ⏳ Non vu à l'écran (capture d'écran indisponible en fin de session).
+- 📋 Prochaine étape : en piste, poser une question à l'ingénieur et vérifier que l'overlay Coach IA apparaît puis
+  s'efface 15 s après la réponse ; contrôle à 1280 px ; Hypercar (régén. non nulle) ; commit.
+
+### 2026-12-07, 3ᵉ passe complète (208 modules)
+
+- ✅ Corrections des passes précédentes : les points réguliers par sujet (`lapReports.ts`), le niveau de coaching auto (`coach/presence.ts`) et les arrondis à l'oral (`rounding.ts`) existaient déjà.
+- ✅ Écarts forts :
+  - **ratio d'essence** du menu stand : la V3 écarte la ligne « FUEL RATIO » ; risque de panne d'essence avant l'énergie ;
+  - **décompte jusqu'à l'emplacement** au stand et « go » à la fin du service ;
+  - **alerte de retour en piste** (trafic qui arrive) ;
+  - **côté et famille** des voitures qui arrivent.
+- ✅ Écarts moyens :
+  - pneus des rivaux après leur arrêt (`/rest/strategy/overall`) ;
+  - stock de pneus (`TireManagement`) ;
+  - flux d'événements `LMU_Data` (contacts, motifs de pénalité), que `live.rs` saute ;
+  - secteurs contre un rival nommé ;
+  - brief de grille complet ;
+  - chargement du setup dans le jeu.
+- ✅ Écarts petits : tour annulé, « pneus prêts, c'est le tour », durée de phrase avant un freinage.
+- 📋 **Prochaine étape** : faire **A** (ratio d'essence). Il faut lire la ligne RATIO dans `lmu_rest.rs`, mesurer litres / énergie en piste, puis prévenir sur la grille et proposer le réglage avec relecture. Ensuite viendront **C** (retour en piste) et **B** (décompte au box).
+
+### 2026-12-07 — Analyse des fichiers du jeu LMU (API REST, voitures, circuits)
+
+- ✅ Rapport `ANALYSE-JEU-LMU-2026-12-07.md` : 175 routes `/rest/*` relevées dans l'exe, client API de l'UI du jeu (`Bin\UI.zip`, bundle non minifié), champs lus par l'UI (voitures : `manufacturer`, `engine`, `classes` ; circuits : `trackLength`, `corners`, `openingYear`, `countryCode`).
+- ✅ Le jeu sert son schéma OpenAPI : `http://localhost:6397/swagger-schema.json`.
+- ❌ Archives `.mas` (physique, modèles) chiffrées : non exploitées, volontairement.
+- ✅ **Images des voitures servies par le jeu** (`commands/lmu_car_images.rs`, commande `get_game_car_image`) : en complément de `public/cars/*.png` (déjà 37 rendus réels). `CarImage` essaie le PNG livré, sinon demande au backend : cache `app_data_dir/car-images/`, sinon catalogue `GET /rest/race/car` (arbre `subItems` aplati, correspondance par libellé, libellés génériques écartés) puis `…/{id}/image?type=IMAGE_LARGE`. Échec mémorisé 2 min. Jamais embarqué dans l'installeur.
+- ✅ **Relevé jeu lancé (2026-12-08)** : Swagger capturé dans `docs/lmu-api/swagger-schema-1.4200.json` (183 routes, **sans** formats de réponse). `/rest/race/car` = liste plate de 676 livrées (modèle = dernier segment de `fullPathTree`, clé image = nom du `.veh`). `/rest/race/car/{id}/image` → 404 : les images viennent de `/start/images/cars/FrontLarge/<veh>_frontAngle.webp` → module corrigé en conséquence ; test `live_game_image` (ignoré par défaut) contre le jeu lancé. Formats circuits/véhicules consignés dans `ANALYSE-JEU-LMU-2026-12-07.md` §6 bis.
+- ⚠️ **Balayage des GET du Swagger (2026-12-08)** : interrompu à la 16ᵉ route sur 82 — `garage/getVehicleCondition` **fait planter LMU au menu principal** (crash envoyé à BugSplat par le jeu). Le plantage connu au lancement vaut donc hors séance en général. `navigation/state` (`gameState`, `navigationState`, `loadingStatus`) est un signal d'état fiable pour garder les routes garage. Détail : rapport §6 bis.
+- ✅ **Relevé complet en piste (2026-12-08)** : 68 GET sans plantage (en roulant, `getVehicleCondition` exclu). Trouvailles non exploitées : `RepairAndRefuel.pitStopTimes` (règles d'arrêt exactes de la voiture : 4 pneus 12 s, plein 4 L/s, pilote 25 s, simultanéité…), `strategy/pitstop-estimate` (durée détaillée de l'arrêt demandé), `GetGameState.PitEntryDist`/`PitState`, bilans de relais `DriverHandOff*`, `getIncidentsList`. `strategy/overall` → 400 même en séance. Détail : rapport §6 bis.
+- ✅ **Règles d'arrêt du jeu branchées (2026-12-08)** : `PitScreen.pit_rules` (Rust, `parse_pit_rules`) ← `pitStopTimes.times` ; `stopTime.ts` `rulesStop` (concurrentes = max, autres = somme ; vérifié sur `pitstop-estimate`), mémorisées par voiture (`insights_stop_rules:<car>`) et prioritaires sur la régression dans la feuille de relais ; l'énergie virtuelle remise compte enfin (`stopLoss(addL, tyres, addE)`). La régression ne couvrait pas les Hypercars (menu en %, pas en litres).
+- ✅ **Réglages changés depuis l'enregistrement** : `setupNotches.garageDiffs(svm, bounds)` compare les valeurs du garage lues en piste (`getPlayerGarageData`, aucune nouvelle route) au `.svm` chargé, avec les mêmes garde-fous que `learnFromRest`. Affichées dans `LoadedSetupBadge` quand le jeu signale `unsaved`.
+- ✅ **Coach IA, variantes course et qualif** : une fois le setup enregistré, la carte `CoachSetupCard` propose « Créer aussi la version Qualif/Course », même base et nouveau fichier. Le contexte du coach la mentionne. Tests `atelier.suite` OK (10 449).
+- 📋 **Prochaine étape** : contrôler en course un arrêt réel contre `rulesStop` ; vérifier en roulant la liste des réglages changés (setup modifié au garage sans sauvegarde) (délais aléatoires ignorés) ; envisager `PitEntryDist` (annonce entrée stands) et `getIncidentsList` ; `getTracksAll` pour `circuits.json`.
+
+### 2026-12-07 — Analyses de séance
+
+✅ Fait, tout en modules purs + un hook unique `useRaceInsights` (monté dans `App.tsx`, store `useInsightsStore`) :
+- **A** `insights/degradation.ts` : temps corrigés du carburant (0,022 s/L), 1er tour / stands / pics > 1 s exclus, droite sur 60 % des tours propres, falaise = 2 tours > +0,6 s en 2ᵉ moitié ; fiable à 5 tours.
+- **B** `insights/fieldRanks.ts` : chaque voiture chronométrée sur [sommet − 300, + 100 m] (distance-tour du scoring), médiane des 3 derniers passages, rang dans la classe, perte et vitesse mini vs les 3 plus rapides, point de freinage (vitesse, ou pédale si lue). Rust : `LiveStanding.brake/throttle` lus dans `Telemetry.m_vehicles`.
+- **C** `insights/duelZones.ts` sur les mini-secteurs existants (correction du rapport : ils existaient déjà).
+- **D** `chassis/measure.ts` : plateforme aéro (≥ 200 km/h sans frein, contact < 6 mm), bosses (≥ 140 km/h, ≥ 100 mm/s hors vibreurs, ≥ 3 coups sur ≥ 2 tours), histogramme d'amortisseurs (10/25/50/100/200 mm/s) ; talonnage déduit de la plateforme.
+- **E** `insights/spinCause.ts` : dérive ≥ 50°, amorce < 8°, pédales dans la seconde avant (frein ≥ 0,15, lever ≥ 0,35, gaz ≥ 0,5, sinon vitesse).
+- **F** `racePlan/stopTime.ts` : régression fixe + s/L + s/pneu sur les lectures du menu des stands (`pitStopLength`), mémorisée par voiture ; `planStints` accepte `stopLoss` (Stratégie : temps de voie mesuré + modèle, sauf perte tapée à la main).
+- **G** `tyres.ts` : `fuseWear` (a priori des essais, poids n/(n+4)) ; `measuredPerLap()` garde la mesure brute.
+- **H** `insights/stopCheck.ts` : pneu demandé au menu dont l'usure ne remonte pas d'au moins 8 % (stable à 2 %) → alerte.
+- **I** `forecast.ts` : `rainEnd`, ciel < 5 = pas de pluie (si la colonne ciel est remplie).
+- **J** `insights/overtakes.ts` : écart physique (± demi-tour) qui change de signe à < 60 m, par tranche de 100 m, classe / autres classes, mémorisé par circuit.
+- Sorties : annonces (falaise, cause de tête-à-queue, pneu oublié, duel, fin de pluie) + catalogue des messages ; panneau « Mesuré en piste » ; contexte Coach IA (`insights/context.ts`, + plateforme dans `chassis/context.ts`) ; `cornerNamer.labelAt`. `corner` ajouté aux variables libres de la voix en ligne.
+- Tests : `insights.suite.ts` ; 9997 OK. Changelog 1.0.11 (4 entrées).
+
+⏳ Non vérifié en jeu : pédales des adversaires remplies en ligne (indicateur `pedalsSeen`), hauteurs de caisse proches de 0 au talonnage, lectures du menu des stands assez variées pour le modèle d'arrêt, menu des pneus (libellés FL/FR/RL/RR) pour le contrôle d'arrêt.
+
+**Prochaine étape** : une course en ligne avec l'app ouverte pour valider ces quatre points, puis régler les seuils (falaise, cause de tête-à-queue) sur des cas réels.
+
+### 2026-12-07, 2ᵉ passe : calculs (pneus, carburant, trafic, chronos, stands)
+
+- **Déjà au niveau** : coût de chauffe mesuré, perte au stand, trafic (sortie, paquet), menace d'undercut, paliers, prévision REST, feuille de relais, données REST de l'écran stands.
+- **Écarté** : leurs tables de conso et multiplicateurs circuit (données de leur flotte), moteurs serveur, analyse du langage.
+
+**Prochaine étape** : choisir avec l'utilisateur les premières pistes (proposé : A, C, E, H) ; avant B, vérifier en jeu que `mUnfilteredBrake/Throttle` des adversaires sont remplis en ligne.
+
 ### 2026-12-07 — Mesures châssis en piste, « pilote ou setup ? », verdict d'essai, décompte limiteur
 
 - **Télémétrie Rust** (`live.rs`) : `LiveWheel.ride_height/susp_deflection`, `LiveTelemetry.yaw_rate/body_slip/front_ride_height/rear_ride_height` (tous `serde(default)`).
@@ -902,6 +1134,7 @@ Limites : un essai n'est détecté que par changement de fichier/clé de setup (
 - ✅ Décision du mainteneur : proposer sur TOUS les réglages quand c'est pertinent, rien sans apport, les plus importants (TC, répartition, ABS) d'abord. `setupProfiles` refait : nouveaux leviers `abs` (carte nommée par le jeu seulement, sinon pas touchée ; +1 au plus sans borne connue), `brakeMigration` (Hypercar), `regen` (Hypercar, au maximum seulement si le maximum est connu) ; `carClassOf(svm)` (en-tête `VehicleClassSetting`), `trackKindOf(circuit)` (rapide : Le Mans, Monza, Spa, Qatar, Paul Ricard, Silverstone, Fuji, Daytona, Road Atlanta → aileron +1 au plus hors pluie ; urbain : Long Beach → TC +1 hors qualif ; bosselé : Sebring → ressorts −1) ; Hypercar : Power cut +1 au plus, pas d'ABS ; autres catégories : ni migration ni régénération ; Slip Angle ±1. Plan trié par importance (`PRIORITY`), raison d'adaptation `note` affichée (carte du coach, panneau Profils, contexte IA). Table des types de circuit dans le code (planProfile synchrone, `circuits.json` chargé en asynchrone). Non touchés volontairement (pas d'apport sûr ou dépend du pédalier/de la stratégie) : pression de freinage, moteur électrique, mélange, carburant, écopes, radiateurs, pressions, carrossage, pincement, amortisseurs, butées, rapports, braquage (le préréglage LM du jeu les adapte déjà au circuit). Tests `atelier.suite` (9 788 OK).
 - ✅ ABS validée (consigne du mainteneur : ne rien supposer) : 9 cartes, 1-3 Oversteer, 4-6 Balanced, 7-9 Understeer (guide OverTake « LMGT3 ABS », cohérent avec les noms écrits par le jeu : « 6 (Balanced) », « 7/9 (Understeer) » relevés dans les fichiers) ; plafond 9 sans borne du jeu (`ABS_TOP`).
 - ✅ Règles d'ingénierie (demande du mainteneur) sur les réglages de roues : leviers `frontCamber`, `rearCamber`, `frontToe`, `rearToe`, `slowBump`, `slowRebound`, `fastBump`, règle exprimée en VALEUR (`PHYSICAL`) : Débutant/Stable pincement AR +, Agressif/Qualif avant plus ouvert, Qualif carrossage AV plus négatif, Pluie carrossage moins négatif + amortissement lent plus souple, circuit bosselé compression rapide plus souple. Le sens de l'index varie selon la voiture (relevé sur tous les fichiers : carrossage BMW Hypercar 20 = −1.0°, 28 = −1.2° ; ailleurs 6 = −0.9°, 11 = −1.5°) → `valueSlope(table)` le lit dans la table des crans de la voiture ; sans au moins deux valeurs connues, rien n'est proposé. Explication dans le sens de la valeur (`whyDir`, `physUp`). Écartés après examen : pressions (préréglage du jeu à la plus basse, index 0 partout), rapports, braquage, butées (propres au circuit), pression de freinage (pédalier), écopes et radiateurs (sens d'index non validé). Tests atelier (9 793 OK).
+ Bytecode Python 3.12 désassemblé avec xdis 6.3.1 (venv isolé, rien exécuté) : `combien_nu` = relance « à combien ? » dans les 90 s après une consigne molette (répartition, migration, barres, TC, TC cut, ABS, angle de glisse), 12 mots max ; `cerveau.reponse_fil` = oui/non/plus tard sur ~30 types de propositions (chassis_verdict mieux/pareil/pire, chassis_etape posée/flotte/talonne/tape/saute/un train chauffe, chassis_setup_stable garder/version course plus vive) ; `entree_stands` = apprend la ligne d’entrée des stands en observant toutes les voitures (grappes de 150 m, 2 passages min.) puis décompte jusqu’au limiteur (0,8 s avant, modèle de freinage) — LMU a déjà l’apprentissage et un rappel (`engineer/pitEntry.ts`, médiane, 3 passages), pas le décompte ; `question_virage` = question libre sur un virage envoyée au serveur payant (/v1/conversation, 9 s) ; `mesures_themes` = marge d’économie (levé vs normal, ≥ 3 tours chacun, gain 1–20 %), pressions à chaud, régularité, réserve au damier ; `cerveau.plein_jeu` + `setup_lmu.autonomie_tours` = autonomie lue dans le setup/menu stands via l’API REST 6397 (déjà utilisée par LMU).
 - 📋 Prochaine étape : dans l'app, Setups → Nouveau setup → « Avec le Coach IA » (vue Tous puis vue par voiture) : vérifier la carte sous la réponse (combo pré-rempli) et l'enregistrement du fichier ; Config → activer le Coach IA avec Gemini puis la voix en ligne : vérifier la fenêtre des coûts ; confirmer en jeu le sens du TC Slip Angle.
 
 ### 2026-12-07 — Setups : libellés et rubriques du garage du jeu

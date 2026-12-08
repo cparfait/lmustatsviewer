@@ -719,6 +719,13 @@ export interface LivePlayer {
   pit_state: number;
   flag: number;
   finish_status: number;
+  /**
+   * rF2 `mCountLapFlag` : 2 = tour et chrono comptés ; en dessous, le tour en cours
+   * est annulé (limites de piste, coupure). Optionnel (anciennes charges utiles).
+   */
+  count_lap_flag?: number;
+  /** Emplacement du stand du joueur (m sur le tour, 0 inconnu). Optionnel. */
+  pit_lap_dist?: number;
 }
 
 export interface LiveStanding {
@@ -760,7 +767,11 @@ export interface LiveStanding {
   /** Identifiant stable de la voiture (`mID`). */
   id?: number;
   /** Derniers temps des mini-secteurs (s, 0 = inconnu). */
-  mini?: number[];  /** SteamID du pilote au volant (texte ; "" si inconnu) — change lors d'un relais. */
+  mini?: number[];
+  /** Frein / gaz de la voiture (0–1), si le jeu les remplit pour elle. */
+  brake?: number;
+  throttle?: number;
+  /** SteamID du pilote au volant (texte ; "" si inconnu) — change lors d'un relais. */
   steam_id?: string;
 }
 
@@ -927,6 +938,16 @@ export interface LiveData {
    * annoncer gauche/droite.
    */
   spotter_calibrated?: boolean;
+  /**
+   * Voitures plus rapides qui arrivent par derrière (jusqu'à 150 m), dans le repère
+   * du joueur, avec leur `mID`. Optionnel (anciennes charges utiles).
+   */
+  approaching?: ApproachCar[];
+  /**
+   * Nouvelles lignes du flux d'événements du jeu (`LMU_Data`) : chaque ligne n'arrive
+   * qu'une fois. Voir `engineer/gameEvents.ts`. Optionnel.
+   */
+  game_events?: string[];
   /** Voie des stands (x/z) fournie par le jeu, vide sinon. */
   pit_lane_points?: [number, number][];
   /** Emplacements de la zone des stands (jeu) : type + position. */
@@ -1009,6 +1030,23 @@ export interface RestPitScreen {
   suspension_wear: number[];
   tire_wear: number[];
   pit_menu: { name: string; text: string }[];
+  /** Règles de durée d'arrêt de la voiture (`pitStopTimes`), si le jeu les donne. */
+  pit_rules: RestPitRules | null;
+}
+
+/** Règles d'arrêt de la voiture appliquées par le jeu. */
+export interface RestPitRules {
+  four_tyres_s: number;
+  two_tyres_s: number;
+  tyres_concurrent: boolean;
+  /** Débit de carburant (L/s) et temps fixe dès qu'on en met. */
+  fuel_rate: number;
+  fuel_insert_s: number;
+  fuel_concurrent: boolean;
+  /** Débit d'énergie virtuelle (fraction du plein par seconde). */
+  energy_rate: number | null;
+  energy_insert_s: number;
+  energy_concurrent: boolean;
 }
 
 /** `watch/sessionInfo`. */
@@ -1055,10 +1093,37 @@ export interface LmuRestLive {
   rivals?: RestField<RestRival[]>;
   /** Derniers messages du chat du jeu (`chat/`), les plus récents à la fin. */
   chat?: RestField<RestChatLine[]>;
+  /** Dernier arrêt de chaque équipe (`strategy/overall`). */
+  stops?: RestField<RestTeamStop[]>;
+  /** Stock de pneus neufs du joueur (écran `TireManagement`). */
+  tires?: RestField<RestTireStock>;
   garage_state: RestFreshness;
   /** Pénalités en attente par voiture (flux « interface » du jeu, réglage
    *  désactivé par défaut) ; absent / null si coupé ou muet. */
   ui_penalties?: RestSlotPenalties[] | null;
+}
+
+/** Dernier arrêt d'une équipe (`lmu_rest::TeamStop`). */
+export interface RestTeamStop {
+  team: string;
+  driver: string;
+  /** Tour du début du relais en cours, -1 inconnu. */
+  lap: number;
+  /** Compteur qui monte à chaque arrêt (nombre d'arrêts, 0 = aucun). */
+  stints: number;
+  /** Dernier arrêt fait pour purger une pénalité. */
+  penalty: boolean;
+  /** Roues changées au dernier arrêt, et parmi elles roues neuves. */
+  changed: number;
+  fresh: number;
+  compound: string;
+}
+
+/** Stock de pneus (`lmu_rest::TireStock`). */
+export interface RestTireStock {
+  new_tires: number;
+  /** Dotation totale, -1 inconnue. */
+  max_tires: number;
 }
 
 /** Un message du chat du jeu. */
@@ -1082,6 +1147,8 @@ export interface RestSlotPenalties {
 export interface RestRival {
   slot_id: number | null;
   driver: string;
+  /** Équipe (`teamName`), clé de `strategy/overall`. */
+  team?: string;
   /** Carburant restant (% du réservoir). */
   fuel_pct: number | null;
   /** Énergie virtuelle restante (%). */
@@ -1192,6 +1259,17 @@ export type WheelBinding =
       pressedSet: boolean;
       label: string;
     };
+
+/** Voiture qui arrive par derrière (`live::ApproachCar`). */
+export interface ApproachCar {
+  id: number;
+  /** Décalage latéral (m) : + = à droite du joueur. */
+  lat: number;
+  /** Décalage longitudinal (m) : négatif = derrière. */
+  lon: number;
+  /** Écart de vitesse (m/s), + = plus rapide. */
+  dv: number;
+}
 
 export interface NearbyCar {
   /** Décalage latéral (m) : + = à droite du joueur. */
@@ -1938,8 +2016,12 @@ export const live = {
    * Écriture dans le jeu : seulement si l'utilisateur l'a autorisée (Config).
    */
   setPitMenuItem: (name: string, index: number) => invoke<boolean>("set_pit_menu_item", { name, index }),
+  /** Fait charger un setup par le jeu (« Dossier\Nom ») puis relit le setup actif. */
+  loadSetupInGame: (name: string) => invoke<boolean>("load_setup_in_game", { name }),
   /** État de la voiture lu dans le jeu (pont REST) ; au garage, lecture ponctuelle. */
   vehicleCondition: () => invoke<RestField<RestVehicle>>("get_lmu_vehicle_condition"),
+  /** Image d'une voiture servie par le jeu (data URL), en cache local ; `null` si introuvable. */
+  gameCarImage: (carName: string) => invoke<string | null>("get_game_car_image", { carName }),
   /** Fichiers météo scénarisés `.wet` du dossier Settings (prévision). */
   weatherFiles: (lmuPath: string) =>
     invoke<WetFile[]>("list_weather_files", { lmuPath }),

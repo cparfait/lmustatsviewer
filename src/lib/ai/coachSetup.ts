@@ -23,7 +23,7 @@
 
 import { live, neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
-import { getLmuCars, getLmuCircuits, getLmuTrackFolders, mergeTrackFolders } from "@/lib/staticData";
+import { getLmuCars, getLmuCircuits, getLmuTrackFolders, isNascarClass, mergeTrackFolders } from "@/lib/staticData";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { planProfile, profileForStyle, profilePatches, whyDir, type PlannedChange, type SetupProfile } from "@/lib/setupProfiles";
 import type { SectionPatch } from "@/lib/setupAssistant";
@@ -137,6 +137,7 @@ function classTokens(carClass: string): string[] {
     out.add(c.includes("elms") ? "elms" : "wec");
   }
   if (c.includes("lmp3")) out.add("lmp3");
+  if (isNascarClass(carClass)) ["nascar", "garage56", "g56"].forEach((x) => out.add(x));
   return [...out];
 }
 
@@ -225,11 +226,12 @@ export function carSpec(carClass: string | null | undefined): "lmp2-elms" | "lmp
 }
 
 /** Catégories proposées à la validation (une par version de LMP2). */
-export const COACH_CLASSES = ["Hypercar", "LMP2_WEC", "LMP2_ELMS", "LMP3", "GT3", "GTE"] as const;
+export const COACH_CLASSES = ["Hypercar", "LMP2_WEC", "LMP2_ELMS", "LMP3", "GT3", "GTE", "NASCAR"] as const;
 export type CoachClass = (typeof COACH_CLASSES)[number];
 
 /** Catégorie normalisée d'une classe (« LMGT3 », « hyper », « LMP2 ELMS »…), `null` si inconnue. */
 export function classKey(carClass: string | null | undefined): CoachClass | null {
+  if (isNascarClass(carClass)) return "NASCAR";
   const c = (carClass ?? "").toLowerCase();
   if (/hyper|lmh|lmdh/.test(c)) return "Hypercar";
   if (c.includes("lmp2")) return c.includes("elms") ? "LMP2_ELMS" : "LMP2_WEC";
@@ -239,7 +241,7 @@ export function classKey(carClass: string | null | undefined): CoachClass | null
   return null;
 }
 
-const CAR_NOISE = new Set(["lmgt3", "gt3", "gte", "lmh", "lmdh", "hypercar", "hyper", "lmp2", "lmp3", "elms", "wec"]);
+const CAR_NOISE = new Set(["lmgt3", "gt3", "gte", "lmh", "lmdh", "hypercar", "hyper", "lmp2", "lmp3", "elms", "wec", "nascar", "g56"]);
 const carWords = (s: string) =>
   words(s)
     .trim()
@@ -439,6 +441,19 @@ export async function hasNeutralBase(car: string, carClass: string, circuit: str
   return neutralCandidates(fileCar, circuit, entries, captured, carClass).some((x) => x.circuit.toLowerCase() === circuit.toLowerCase());
 }
 
+/**
+ * Circuits (dossiers, en minuscules) où la voiture a déjà son préréglage neutre « LM » :
+ * même recherche que `hasNeutralBase`, pour tous les circuits d'un coup (liste de la
+ * fenêtre « Nouveau setup »).
+ */
+export async function neutralBaseCircuits(car: string, carClass: string): Promise<Set<string>> {
+  const groups = await setupsApi.list().catch(() => []);
+  const fileCar = groups.find((g) => sameCar(g.car, car) && classKey(g.car_class) === classKey(carClass))?.car ?? car;
+  const entries = (await setupsApi.entries(fileCar).catch(() => [] as SetupEntry[])).filter((e) => svmOfEntry(e));
+  const captured = await neutralSetups.list().catch(() => [] as NeutralBase[]);
+  return new Set(neutralCandidates(fileCar, null, entries, captured, carClass).map((x) => x.circuit.toLowerCase()));
+}
+
 /** Plan du brouillon pour un profil donné (bornes et table du brouillon). */
 export function draftPlan(d: CoachSetupDraft, profile = d.profile, wet = d.wet): PlannedChange[] {
   return d.baseSvm ? planProfile(d.baseSvm, profile, wet, d.bounds, d.table, { circuit: d.circuit }) : [];
@@ -509,6 +524,9 @@ export function coachSetupContext(d: CoachSetupDraft, labels: CoachSetupLabels):
     moved.length ? "Changes from the base (game index, before → after):" : "No change possible: every setting of the profile is already at the end of its range on the neutral base.",
     ...lines,
     capped.length ? `Already at the end of their range, unchanged: ${capped.join(", ")}.` : "",
+    d.profile === "race" || d.profile === "qualif"
+      ? `Once saved, the card also offers to create the ${d.profile === "race" ? "qualifying" : "race"} version from the same base in one click: mention it in one short sentence.`
+      : "",
     "In your answer: say in one sentence what this setup is (car, track, profile, built from the game's neutral Balanced setup), then explain each change above in plain words, using only these changes; never invent other values, pressures or damper numbers. Say that the full setup is shown under your answer and that the button there saves it as a new file in the game (nothing is overwritten); then what to adjust first if the car is still not stable enough. Do not say you lack session data: none is needed for this.",
   ]
     .filter(Boolean)

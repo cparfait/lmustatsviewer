@@ -29,6 +29,7 @@ export function cn(...inputs: ClassValue[]) {
  *    légère) est la plus rapide en piste.
  *  - LMP2 non résolue (catégorie sans WEC/ELMS) : dans la famille LMP2, avant LMP3.
  *  - GT3 avant GTE : la classe actuelle avant celle retirée fin 2023.
+ *  - NASCAR (Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
  */
 const CLASS_RANKS: Record<string, number> = {
   Hyper: 1,
@@ -38,6 +39,7 @@ const CLASS_RANKS: Record<string, number> = {
   LMP3: 4,
   GT3: 5,
   GTE: 6,
+  NASCAR: 7,
 };
 
 /** Entier signé pour l'affichage : « +3 », « 0 », « -3 » (jamais « +-3 »). */

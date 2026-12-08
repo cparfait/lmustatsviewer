@@ -80,6 +80,10 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "fuel",
     items: [
+      { key: "vRatioLow", vars: ["menu", "need"], sample: { menu: "1,02", need: "1,05" } },
+      { key: "vRatioLowLaps", vars: ["menu", "need", "n"], sample: { menu: "1,02", need: "1,05", n: 2 } },
+      { key: "vRatioHigh", vars: ["menu", "need"], sample: { menu: "1,02", need: "1,05" } },
+      { key: "vRatioAsk", vars: ["v"], sample: { v: "1,05" } },
       { key: "vFuelLaps", vars: ["n"], sample: { n: 3 } },
       { key: "vRefuelNeeded", vars: [] },
       { key: "vFuelBeforeEnergy", vars: [] },
@@ -90,7 +94,16 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
     items: [
       { key: "vColdTyres", vars: [] },
       { key: "vTyreWear", vars: [] },
+      { key: "vTyreCliff", vars: ["s"], sample: { s: "0.8" } },
       { key: "vPuncture", vars: [] },
+      { key: "vSpinBrake", vars: [] },
+      { key: "vSpinBrakeAt", vars: ["corner"], sample: { corner: "5" } },
+      { key: "vSpinLift", vars: [] },
+      { key: "vSpinLiftAt", vars: ["corner"], sample: { corner: "5" } },
+      { key: "vSpinPower", vars: [] },
+      { key: "vSpinPowerAt", vars: ["corner"], sample: { corner: "5" } },
+      { key: "vSpinSpeed", vars: [] },
+      { key: "vSpinSpeedAt", vars: ["corner"], sample: { corner: "5" } },
       { key: "vPunctureWheel", vars: ["wheel"], sample: { wheel: "avant gauche" } },
       { key: "vTyreOverheat", vars: [] },
       { key: "vTyresToWets", vars: [] },
@@ -130,6 +143,21 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "rivals",
     items: [
+      { key: "vPassLeft", vars: ["cls"], sample: { cls: "Hypercar" } },
+      { key: "vPassRight", vars: ["cls"], sample: { cls: "Hypercar" } },
+      { key: "vGroupLeft", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
+      { key: "vGroupRight", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
+      { key: "vGroupBehind", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
+      { key: "vRivalDamageAhead", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalDamageBehind", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalSwapAhead", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalSwapBehind", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalTyres4", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalTyresNone", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRivalTyresSome", vars: ["name", "n"], sample: { name: "Martin", n: 2 } },
+      { key: "vSectorDuelBoth", vars: ["name", "a", "sa", "b", "sb"], sample: { name: "Martin", a: 2, sa: 1, b: 4, sb: 3 } },
+      { key: "vSectorDuelGain", vars: ["name", "a", "sa"], sample: { name: "Martin", a: 2, sa: 1 } },
+      { key: "vSectorDuelLoss", vars: ["name", "b", "sb"], sample: { name: "Martin", b: 4, sb: 3 } },
       // Spotter de proximité (réglage, bêta).
       { key: "vSpotLeft", vars: [] },
       { key: "vSpotRight", vars: [] },
@@ -146,6 +174,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vGapLeader", vars: ["time"], sample: { time: "12 secondes" } },
       { key: "vGapsBoth", vars: ["ahead", "behind"], sample: { ahead: "2.3 secondes", behind: "1.8 secondes" } },
       { key: "vGapsAhead", vars: ["ahead"], sample: { ahead: "2.3 secondes" } },
+      { key: "vDuelZone", vars: ["s", "name"], sample: { s: "0.3", name: "Martin" } },
+      { key: "vDuelZoneAt", vars: ["s", "corner", "name"], sample: { s: "0.3", corner: "5", name: "Martin" } },
       { key: "vGapsBehind", vars: ["behind"], sample: { behind: "1.8 secondes" } },
       { key: "vClosingAhead", vars: ["name", "d", "n"], sample: { name: "Martin", d: "0.4", n: 6 } },
       { key: "vPullingAway", vars: ["name", "d"], sample: { name: "Martin", d: "0.3" } },
@@ -162,6 +192,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "laps",
     items: [
+      { key: "vLapCancelled", vars: [] },
+      { key: "vTyresReady", vars: [] },
       { key: "vBestLap", vars: [], appendTime: true },
       { key: "vLastLap", vars: [], appendTime: true },
     ],
@@ -180,6 +212,11 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "incidents",
     items: [
+      { key: "vRejoinWait", vars: [] },
+      { key: "vHazardAheadAt", vars: ["corner"], sample: { corner: "5" } },
+      { key: "vHazardGroup", vars: ["n"], sample: { n: 2 } },
+      { key: "vHazardGroupAt", vars: ["n", "corner"], sample: { n: 2, corner: "5" } },
+      { key: "vContactWith", vars: ["name"], sample: { name: "Martin" } },
       { key: "vPenalty", vars: [] },
       { key: "vOverheat", vars: [] },
       { key: "vDamage", vars: [] },
@@ -211,9 +248,16 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "pits",
     items: [
+      { key: "vBoxCount1", vars: [] },
+      { key: "vBoxNow", vars: [] },
+      { key: "vPenMenuRestored", vars: [] },
+      { key: "vTyreStockNone", vars: [] },
+      { key: "vTyreStockOneSet", vars: [] },
+      { key: "vTyreStockLow", vars: ["n"], sample: { n: 2 } },
       { key: "vPitRequest", vars: [] },
       { key: "vPitExitLimiter", vars: [] },
       { key: "vPitDone", vars: [] },
+      { key: "vStopTyreMissed", vars: ["wheels"], sample: { wheels: "avant gauche, avant droite" } },
       { key: "vPitWindowOpen", vars: ["lap"], sample: { lap: 26 } },
       { key: "vPitWindowClosing", vars: ["when"], sample: { when: "dans 2 tours" } },
       { key: "vBoxBox", vars: [] },
@@ -231,6 +275,11 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "race",
     items: [
+      { key: "vGridFuelTight", vars: [] },
+      { key: "vGridFuelShort", vars: ["n"], sample: { n: 2 } },
+      { key: "vGridSetupUnsaved", vars: [] },
+      { key: "vGridSetupQuali", vars: [] },
+      { key: "vGridLowWheel", vars: ["wheel", "n"], sample: { wheel: "avant gauche", n: 2 } },
       // Préfixe d'une annonce coupée puis redite (« Je répète : … »).
       { key: "vRepeatPrefix", vars: [] },
       { key: "vFinalLap", vars: [] },
@@ -290,6 +339,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vRainStop", vars: [] },
       { key: "vRainHeavier", vars: [] },
       { key: "vRainForecast", vars: ["pct", "when"], sample: { pct: 60, when: "dans environ 12 minutes" } },
+      { key: "vRainEnd", vars: ["when"], sample: { when: "dans environ 12 minutes" } },
     ],
   },
   {

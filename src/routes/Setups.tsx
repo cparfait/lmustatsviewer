@@ -110,8 +110,8 @@ export function Setups() {
       })
       .catch((e) => logError("setups.shared", e)); // repère « Partagé » absent, liste intacte
   }, [shareOn]);
-  const [activeCircuit, setActiveCircuit] = usePageState<string | null>("setups.circuit", null);
-  const [activeCar, setActiveCar] = usePageState<string | null>("setups.car", null);
+  const [activeCircuit, setActiveCircuit] = usePageState<string | null>("setups.circuit", null, { selection: true });
+  const [activeCar, setActiveCar] = usePageState<string | null>("setups.car", null, { selection: true });
   const [selectedSetupId, setSelectedSetupId] = useState<number | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
   // Ce que chaque setup a roulé (reconnu en piste), relu après chaque scan.
@@ -317,9 +317,11 @@ export function Setups() {
           setSelectedSetupId={setSelectedSetupId}
           navigate={navigate}
           onDeleted={afterDelete}
+          stats={stats}
         />
       ) : (
         <CarView
+          stats={stats}
           carOptions={carOptions}
           activeCar={activeCar}
           setActiveCar={(c) => {
@@ -358,21 +360,35 @@ export function Setups() {
 const TYPE_ORDER = ["Qualif", "Course", "Autres"] as const;
 type SetupKind = (typeof TYPE_ORDER)[number];
 const kindOf = (s: SetupSummary): SetupKind => (TYPE_ORDER.includes(s.setup_type as SetupKind) ? (s.setup_type as SetupKind) : "Autres");
+/** Ordre d'affichage d'un combo : Qualif, Course, Autres, puis nom. */
+const sortSetups = (list: SetupSummary[]) =>
+  [...list].sort((a, b) => TYPE_ORDER.indexOf(kindOf(a)) - TYPE_ORDER.indexOf(kindOf(b)) || a.name.localeCompare(b.name));
+const setupLabel = (s: SetupSummary) => s.name.replace(/\.svm$/i, "");
+
+/**
+ * Sélection par défaut des vues par voiture / par circuit : le premier setup affiché,
+ * pour que la fiche rapide montre d'emblée des réglages au lieu d'un panneau vide.
+ */
+function useDefaultSelection(ordered: SetupSummary[], selectedId: number | null, select: (id: number) => void) {
+  const firstId = ordered[0]?.id ?? null;
+  const known = selectedId != null && ordered.some((s) => s.id === selectedId);
+  useEffect(() => {
+    if (!known && firstId != null) select(firstId);
+  }, [known, firstId, select]);
+}
 
 /** Étiquette de type colorée (Qualif / Course / Autres). */
-function KindTag({ kind, active }: { kind: SetupKind; active?: boolean }) {
+function KindTag({ kind }: { kind: SetupKind }) {
   const { t } = useTranslation();
   return (
     <span
       className={cn(
-        "w-14 shrink-0 rounded px-1 py-px text-center text-micro font-bold uppercase tracking-wide",
-        active
-          ? "bg-primary-foreground/20 text-primary-foreground"
-          : kind === "Qualif"
-            ? "bg-violet-500/15 text-violet-600 dark:text-violet-300"
-            : kind === "Course"
-              ? "bg-primary/15 text-primary"
-              : "bg-muted text-muted-foreground",
+        "inline-block w-full rounded px-1.5 py-0.5 text-center text-micro font-bold uppercase tracking-wide",
+        kind === "Qualif"
+          ? "bg-violet-500/15 text-violet-600 dark:text-violet-300"
+          : kind === "Course"
+            ? "bg-primary/15 text-primary"
+            : "bg-muted text-muted-foreground",
       )}
     >
       {typeLabel(kind, t)}
@@ -422,13 +438,16 @@ function SideList({
                   key={it.key}
                   type="button"
                   onClick={() => onPick(it.key)}
+                  aria-current={on || undefined}
                   className={cn(
-                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors",
-                    on ? "bg-primary text-primary-foreground" : "hover:bg-accent/50",
+                    "flex w-full items-center gap-2 border-l-2 px-3 py-2 text-left text-sm transition-colors",
+                    on
+                      ? "border-primary bg-primary/10 font-semibold text-foreground"
+                      : "border-transparent text-foreground/85 hover:bg-accent/50 hover:text-foreground",
                   )}
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{it.label}</span>
-                  <span className={cn("shrink-0 rounded-full px-1.5 text-micro font-semibold tabular-nums", on ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground")}>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-micro font-semibold tabular-nums", on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                     {it.count}
                   </span>
                 </button>
@@ -441,28 +460,46 @@ function SideList({
   );
 }
 
-/** Carte d'un combo (un circuit pour la vue voiture, une voiture pour la vue circuit). */
+/** Colonnes des lignes de setup : type | nom | roulé | meilleur tour | modifié. */
+const SETUP_ROW_COLS = "grid grid-cols-[4.75rem_minmax(0,1fr)_4.5rem_5.5rem] sm:grid-cols-[4.75rem_minmax(0,1fr)_4.5rem_5.5rem_6.5rem] items-center gap-3";
+
+/**
+ * Carte d'un combo (un circuit pour la vue voiture, une voiture pour la vue circuit) :
+ * une ligne par setup, en colonnes alignées. Clic : fiche rapide ; double-clic : fiche complète.
+ */
 function ComboCard({
   header,
   setups,
   selectedId,
   onSelect,
+  onOpen,
+  stats,
 }: {
   header: ReactNode;
   setups: SetupSummary[];
   selectedId: number | null;
   onSelect: (id: number) => void;
+  onOpen: (id: number) => void;
+  stats: Map<number, SetupStats>;
 }) {
-  const sorted = [...setups].sort((a, b) => TYPE_ORDER.indexOf(kindOf(a)) - TYPE_ORDER.indexOf(kindOf(b)) || a.name.localeCompare(b.name));
+  const { t } = useTranslation();
+  const sorted = sortSetups(setups);
   // Meilleur tour de la carte (parmi les setups qui ont un best_lap).
-  const best = setups.reduce<number | null>((m, s) => (s.best_lap == null ? m : m == null || s.best_lap < m ? s.best_lap : m), null);
+  const best = bestOf(setups);
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-border/60 bg-muted/40 px-3 py-2">
+      <div className="flex items-center gap-2.5 border-b border-border/60 bg-muted/40 px-4 py-2.5">
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-semibold">{header}</span>
-        <span className="shrink-0 rounded-full bg-background px-1.5 text-micro font-semibold tabular-nums text-muted-foreground">{setups.length}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{t("setups.countSetups", { count: setups.length })}</span>
       </div>
-      <div className="flex flex-col gap-0.5 p-1.5">
+      <div className={cn(SETUP_ROW_COLS, "px-4 pb-1 pt-2 text-micro font-semibold uppercase tracking-wider text-muted-foreground")}>
+        <span>{t("setups.newType")}</span>
+        <span>{t("setups.setup")}</span>
+        <span className="text-right">{t("lab.stats.col")}</span>
+        <span className="text-right">{t("setups.bestLap")}</span>
+        <span className="hidden text-right sm:block">{t("setups.modified")}</span>
+      </div>
+      <div className="flex flex-col pb-1.5">
         {sorted.map((s) => {
           const on = s.id === selectedId;
           const isBest = s.best_lap != null && best != null && Math.abs(s.best_lap - best) < 0.0005;
@@ -471,16 +508,27 @@ function ComboCard({
               key={s.id}
               type="button"
               onClick={() => onSelect(s.id)}
-              title={s.name}
-              className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors", on ? "bg-primary text-primary-foreground" : "hover:bg-accent/60")}
-            >
-              <KindTag kind={kindOf(s)} active={on} />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{s.name.replace(/\.svm$/i, "")}</span>
-              {s.best_lap != null && (
-                <span className={cn("shrink-0 font-mono text-micro font-semibold tabular-nums", on ? "text-primary-foreground/90" : isBest ? "text-success" : "text-muted-foreground")}>
-                  {formatTime(s.best_lap)}
-                </span>
+              onDoubleClick={() => onOpen(s.id)}
+              aria-pressed={on}
+              className={cn(
+                SETUP_ROW_COLS,
+                "border-l-2 px-4 py-2 text-left transition-colors",
+                on ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent/50",
               )}
+            >
+              <KindTag kind={kindOf(s)} />
+              <span className={cn("truncate text-sm", on ? "font-semibold text-foreground" : "font-medium text-foreground/90")} title={setupLabel(s)}>
+                {setupLabel(s)}
+              </span>
+              <span className="text-right text-xs tabular-nums text-muted-foreground">
+                <DrivenCell st={stats.get(s.id)} />
+              </span>
+              <span className={cn("text-right font-mono text-xs tabular-nums", s.best_lap == null ? "text-muted-foreground/40" : isBest ? "font-semibold text-success" : "text-foreground/80")}>
+                {s.best_lap != null ? formatTime(s.best_lap) : "—"}
+              </span>
+              <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:block" title={s.updated_at}>
+                {s.updated_at.slice(0, 10)}
+              </span>
             </button>
           );
         })}
@@ -489,21 +537,45 @@ function ComboCard({
   );
 }
 
-/** Bandeau de la sélection : repère devant le nom (drapeau), nom, compteurs, visuel à droite. */
-function Hero({ visual, lead, title, badge, setups, other, otherKey }: { visual?: ReactNode; lead?: ReactNode; title: string; badge?: ReactNode; setups: number; other: number; otherKey: string }) {
+/** Bandeau de la sélection : repère devant le nom (drapeau), nom, chiffres clés, visuel à droite. */
+function Hero({
+  visual,
+  lead,
+  title,
+  badge,
+  setups,
+  other,
+  otherKey,
+  best,
+}: {
+  visual?: ReactNode;
+  lead?: ReactNode;
+  title: string;
+  badge?: ReactNode;
+  setups: number;
+  other: number;
+  otherKey: string;
+  best: number | null;
+}) {
   const { t } = useTranslation();
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="flex items-center gap-4 p-4">
+    <Card className="overflow-hidden bg-gradient-to-r from-card via-card to-muted/40">
+      <CardContent className="flex items-center gap-4 p-5">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {lead}
-            <h2 className="truncate text-lg font-bold">{title}</h2>
+            <h2 className="truncate text-xl font-bold tracking-tight">{title}</h2>
             {badge}
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("setups.countSetups", { count: setups })} · {t(otherKey, { count: other })}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
+            <span>{t("setups.countSetups", { count: setups })}</span>
+            <span>{t(otherKey, { count: other })}</span>
+            {best != null && (
+              <span>
+                {t("setups.bestLap")} <span className="font-mono font-semibold tabular-nums text-success">{formatTime(best)}</span>
+              </span>
+            )}
+          </div>
         </div>
         {visual}
       </CardContent>
@@ -511,14 +583,17 @@ function Hero({ visual, lead, title, badge, setups, other, otherKey }: { visual?
   );
 }
 
-/** Grille : liste | cartes | fiche rapide. */
+/** Meilleur tour d'une liste de setups (null si aucun n'en a). */
+const bestOf = (list: SetupSummary[]) =>
+  list.reduce<number | null>((m, s) => (s.best_lap == null ? m : m == null || s.best_lap < m ? s.best_lap : m), null);
+
+/** Grille : liste | cartes | fiche rapide (3ᵉ colonne dès xl, sous les cartes avant). */
 function BrowseLayout({ side, main, quick }: { side: ReactNode; main: ReactNode; quick: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)_24rem]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_22rem] 2xl:grid-cols-[16rem_minmax(0,1fr)_25rem]">
       {side}
       <div className="flex min-w-0 flex-col gap-4">{main}</div>
-      {/* Une seule fiche : sous les cartes, ou en 3ᵉ colonne sur grand écran. */}
-      <div className="min-w-0 lg:col-start-2 2xl:sticky 2xl:top-3 2xl:col-start-3 2xl:row-start-1">{quick}</div>
+      <div className="min-w-0 lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-start-1">{quick}</div>
     </div>
   );
 }
@@ -532,6 +607,7 @@ function CarView({
   setSelectedSetupId,
   navigate,
   onDeleted,
+  stats,
 }: {
   onDeleted: () => void;
   carOptions: Record<string, SetupGroup[]>;
@@ -541,9 +617,11 @@ function CarView({
   selectedSetupId: number | null;
   setSelectedSetupId: (id: number | null) => void;
   navigate: (path: string) => void;
+  stats: Map<number, SetupStats>;
 }) {
   const { t } = useTranslation();
-  const sections = Object.entries(carOptions).map(([cls, gs]) => ({
+  // Classes dans l'ordre canonique (Hyper, LMP2, LMP3, GT3, GTE — SUIVI §3.6).
+  const sections = Object.entries(carOptions).sort(([a], [b]) => classOrder(a) - classOrder(b)).map(([cls, gs]) => ({
     title: <ClassBadge carClass={cls} solid />,
     items: [...gs]
       .sort((a, b) => a.car.localeCompare(b.car))
@@ -559,8 +637,9 @@ function CarView({
         ),
       })),
   }));
-  const tracks = activeGroup ? [...activeGroup.tracks].sort((a, b) => a.name.localeCompare(b.name)) : [];
-  const total = tracks.reduce((n, tr) => n + tr.setups.length, 0);
+  const tracks = useMemo(() => (activeGroup ? [...activeGroup.tracks].sort((a, b) => a.name.localeCompare(b.name)) : []), [activeGroup]);
+  const ordered = useMemo(() => tracks.flatMap((tr) => sortSetups(tr.setups)), [tracks]);
+  useDefaultSelection(ordered, selectedSetupId, setSelectedSetupId);
 
   return (
     <BrowseLayout
@@ -570,14 +649,16 @@ function CarView({
           {activeGroup && (
             <Hero
               title={activeGroup.car}
+              lead={<CarLogo carName={activeGroup.car} className="h-6 w-7 shrink-0 object-contain" />}
               badge={<ClassBadge carClass={activeGroup.car_class} solid />}
-              setups={total}
+              setups={ordered.length}
               other={tracks.length}
               otherKey="setups.countCircuits"
+              best={bestOf(ordered)}
               visual={
                 <CarImage
                   carName={activeGroup.car}
-                  className="h-16 w-auto max-w-[260px] shrink-0 object-contain [mask-image:linear-gradient(to_right,transparent,black_18%)]"
+                  className="hidden h-20 w-auto max-w-[300px] shrink-0 object-contain sm:block [mask-image:linear-gradient(to_right,transparent,black_18%)]"
                 />
               }
             />
@@ -587,7 +668,7 @@ function CarView({
               <CardContent className="py-12 text-center text-sm text-muted-foreground">{t("setups.matrixEmpty")}</CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <div className="flex flex-col gap-3">
               {tracks.map((tr) => (
                 <ComboCard
                   key={tr.name}
@@ -600,6 +681,8 @@ function CarView({
                   setups={tr.setups}
                   selectedId={selectedSetupId}
                   onSelect={setSelectedSetupId}
+                  onOpen={(id) => navigate(`/setups/${id}`)}
+                  stats={stats}
                 />
               ))}
             </div>
@@ -685,6 +768,27 @@ function QuickView({
     [svm],
   );
   const notes = useMemo(() => (svm ? notesOf(svm) : null), [svm]);
+  // Vue courte par défaut (pas de défilement) ; « Afficher plus » retenu d'une visite à l'autre.
+  const [more, setMore] = usePageState<boolean>("setups.qvMore", false, { persist: true });
+  // Chiffres clés rangés comme au garage : freins, électronique, aéro ; le reste sous « Afficher plus ».
+  // Sans libellé du garage (setup réécrit par le Coach), on montre « cran N » :
+  // un « 13 » nu passerait pour une répartition ou un angle.
+  const fig = new Map(
+    (figures ?? []).map((f) => [f.id, f.notch ? t("setupDetail.notch", { n: f.value }) : f.value]),
+  );
+  const pick = (ids: readonly string[]) =>
+    ids.flatMap((id) => (fig.has(id) ? [{ id, label: t(`setups.key.${id}`), value: fig.get(id)! }] : []));
+  const brakes = pick(QV_BRAKES);
+  const chips = pick(QV_CHIPS);
+  const hybrid = pick(QV_HYBRID);
+  const aero = pick(QV_AERO);
+  const extraFigures = pick(QV_EXTRA);
+  const bias = parseBias(fig.get("brakeBias"));
+  const cornerRows = corners
+    ? (["pressure", "camber", "ride"] as const).filter((k) => Object.values(corners[k]).some(Boolean))
+    : [];
+  const usage = setupId != null ? qvStats.get(setupId) : undefined;
+  const hasMore = extraFigures.length > 0 || !!notes || (usage?.laps ?? 0) > 0;
 
   // ── États ───────────────────────────────────────────────────────────────
   if (!setupId) {
@@ -705,42 +809,38 @@ function QuickView({
   return (
     <Card className="overflow-hidden">
       {/* En-tête : nom + circuit + type + actions */}
-      <div className="px-4 py-3 border-b border-border">
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-micro uppercase tracking-widest text-muted-foreground font-bold mb-0.5">
-              {summary ? typeLabel(summary.setup.setup_type, t) : "—"}
-            </p>
-            <h3 className="font-mono text-sm font-bold truncate">
-              {summary?.setup.name.replace(/\.svm$/i, "") ?? "—"}
-            </h3>
-            <p className="text-mini text-muted-foreground truncate">
+      <div className="px-4 py-3.5 border-b border-border bg-muted/30">
+        <div className="mb-3 min-w-0">
+          <div className="mb-1 flex items-center gap-2">
+            {summary && <span className="w-16"><KindTag kind={kindOf(summary.setup)} /></span>}
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+              {summary && <TrackFlag track={summary.circuit} />}
               {summary?.circuit ?? "—"}
-            </p>
+            </span>
           </div>
+          <h3 className="break-all text-base font-bold leading-snug">
+            {summary ? setupLabel(summary.setup) : "—"}
+          </h3>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button size="sm" className="mr-auto h-8 gap-1.5" onClick={() => navigate(`/setups/${setupId}`)}>
+            <FileText className="h-3.5 w-3.5" /> {t("setups.open")}
+          </Button>
           <div className="flex gap-1 shrink-0">
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="h-8 w-8"
               onClick={() => navigate(`/setups/${setupId}?edit=1`)}
               title={t("setups.edit")}
+              aria-label={t("setups.edit")}
             >
               <Edit3 className="h-3.5 w-3.5" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
-              onClick={() => navigate(`/setups/${setupId}`)}
-              title={t("setups.open")}
-            >
-              <FileText className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
+              className="h-8 w-8"
               onClick={async () => {
                 if (!summary) return;
                 const baseName = summary.setup.name.replace(/\.svm$/i, "");
@@ -763,7 +863,7 @@ function QuickView({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="h-8 w-8"
               onClick={async () => {
                 if (!summary) return;
                 try {
@@ -787,7 +887,7 @@ function QuickView({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
+              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
               onClick={async () => {
                 const ok = await confirmDialog({
                   message: t("setups.confirmDelete"),
@@ -826,52 +926,101 @@ function QuickView({
           </p>
         ) : (
           <>
-            {/* Chiffres clés : la valeur affichée au garage, seulement ce que la voiture règle. */}
-            <div>
-              <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground mb-2">
-                {t("setups.qvKey")}
-              </p>
-              {figures.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic">{t("setups.qvNoKey")}</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  {figures.map((f) => (
-                    <QvCard key={f.id} label={t(`setups.key.${f.id}`)} value={f.value} accent="text-foreground" />
-                  ))}
-                </div>
-              )}
-            </div>
+            {figures.length === 0 && <p className="text-xs text-muted-foreground italic">{t("setups.qvNoKey")}</p>}
 
-            {/* Ce que ce setup a roulé (setup chargé reconnu en piste). */}
-            <SetupUsageSummary stats={qvStats.get(setupId)} />
+            {brakes.length > 0 && (
+              <QvSection title={t("setups.qvBrakes")}>
+                {bias && (
+                  <div className="mb-1">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="text-muted-foreground">{t("setups.key.brakeBias")}</span>
+                      <span className="font-mono font-semibold tabular-nums">{fig.get("brakeBias")}</span>
+                    </div>
+                    {/* Part avant de la répartition (AV:AR, comme au garage). */}
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${bias}%` }} />
+                    </div>
+                  </div>
+                )}
+                <FigureList cols={1} items={brakes.filter((f) => !(bias && f.id === "brakeBias"))} />
+              </QvSection>
+            )}
 
-            {/* Par roue : pression, carrossage, hauteur (seulement les lignes connues). */}
-            {(["pressure", "camber", "ride"] as const).map((k) => {
-              const c = corners[k];
-              if (!c.FL && !c.FR && !c.RL && !c.RR) return null;
-              return (
-                <div key={k}>
-                  <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground mb-2">
-                    {t(`setups.corner.${k}`)}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["FL", "FR", "RL", "RR"] as const).map((w) => (
-                      <QvCard key={w} label={w} value={c[w]} accent="text-sky-500" center />
+            {(chips.length > 0 || hybrid.length > 0) && (
+              <QvSection title={t("setups.qvElectronics")}>
+                {chips.length > 0 && (
+                  <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${chips.length}, minmax(0, 1fr))` }}>
+                    {chips.map((c) => (
+                      <div key={c.id} className="min-w-0 rounded-md border border-border/60 bg-background/40 px-1 py-1 text-center" title={`${c.label} : ${c.value}`}>
+                        <p className="truncate text-micro font-semibold uppercase tracking-wide text-muted-foreground">{t(`setups.chip.${c.id}`)}</p>
+                        <p className="truncate font-mono text-sm font-bold tabular-nums">{c.value}</p>
+                      </div>
                     ))}
                   </div>
-                </div>
-              );
-            })}
+                )}
+                {hybrid.length > 0 && <FigureList items={hybrid} />}
+              </QvSection>
+            )}
 
-            {notes && (
-              <div>
-                <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground mb-2">
-                  {t("setups.qvNotes")}
-                </p>
-                <div className="rounded-md border border-border/60 bg-background/40 p-3">
-                  <p className="text-xs text-muted-foreground leading-relaxed italic whitespace-pre-wrap">{notes}</p>
-                </div>
-              </div>
+            {aero.length > 0 && (
+              <QvSection title={t("setups.qvAero")}>
+                <FigureList items={aero} />
+              </QvSection>
+            )}
+
+            {more && extraFigures.length > 0 && <FigureList items={extraFigures} />}
+
+            {/* Par roue : un tableau compact (pression, carrossage, hauteur ; lignes connues seulement). */}
+            {cornerRows.length > 0 && (
+              <table className="w-full table-fixed text-xs">
+                <thead>
+                  <tr className="text-micro font-bold uppercase tracking-wider text-muted-foreground">
+                    <th className="w-[34%] pb-1 text-left font-bold" />
+                    {(["FL", "FR", "RL", "RR"] as const).map((w) => (
+                      <th key={w} className="pb-1 text-right font-bold">{w}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cornerRows.map((k) => (
+                    <tr key={k} className="border-t border-border/40">
+                      <td className="truncate py-1 pr-1 text-muted-foreground" title={t(`setups.corner.${k}`)}>{t(`setups.corner.${k}`)}</td>
+                      {(["FL", "FR", "RL", "RR"] as const).map((w) => (
+                        <td key={w} className="truncate py-1 text-right font-mono font-semibold tabular-nums" title={corners[k][w] ?? undefined}>
+                          {corners[k][w] ?? <span className="text-muted-foreground/40">—</span>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            {more && (
+              <>
+                {/* Ce que ce setup a roulé (setup chargé reconnu en piste). */}
+                <SetupUsageSummary stats={qvStats.get(setupId)} />
+                {notes && (
+                  <div>
+                    <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground mb-1.5">
+                      {t("setups.qvNotes")}
+                    </p>
+                    <p className="rounded-md border border-border/60 bg-background/40 p-2.5 text-xs text-muted-foreground leading-relaxed italic whitespace-pre-wrap">{notes}</p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => setMore(!more)}
+                aria-expanded={more}
+                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border/60 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+              >
+                <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", more && "rotate-180")} />
+                {more ? t("setups.qvLess") : t("setups.qvMore")}
+              </button>
             )}
           </>
         )}
@@ -901,38 +1050,51 @@ function DrivenCell({ st }: { st: SetupStats | undefined }) {
   );
 }
 
-/** Mini-carte de valeur pour le QuickView (V1 `.qv-card`). */
-function QvCard({
-  label,
-  value,
-  accent,
-  center,
-}: {
-  label: string;
-  value: string | null;
-  accent: string;
-  center?: boolean;
-}) {
+/** Rangement des chiffres clés de la fiche rapide (ids de `keyFigures`). */
+const QV_BRAKES = ["brakeBias", "brakePressure", "brakeMigration"] as const;
+const QV_CHIPS = ["tc", "tcCut", "tcSlip", "abs", "engineMap"] as const;
+const QV_HYBRID = ["regen", "motorMap"] as const;
+const QV_AERO = ["frontWing", "rearWing", "energy"] as const;
+const QV_EXTRA = ["frontArb", "rearArb", "diffPreload"] as const;
+
+/** Part avant (%) d'une répartition « 56.9:43.1 », `null` si illisible. */
+function parseBias(v: string | undefined): number | null {
+  const m = v?.match(/^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/);
+  if (!m) return null;
+  const front = Number(m[1]);
+  const total = front + Number(m[2]);
+  return total > 0 ? Math.min(100, Math.max(0, (front / total) * 100)) : null;
+}
+
+/** Bloc titré de la fiche rapide. */
+function QvSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "rounded-md border border-border/60 bg-background/40 px-2.5 py-1.5",
-        center && "text-center"
-      )}
-    >
-      <p className="text-micro font-bold uppercase tracking-wider text-muted-foreground mb-0.5">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "font-mono text-sm font-bold tabular-nums truncate",
-          value ? accent : "text-muted-foreground/40"
-        )}
-        title={value ?? undefined}
-      >
-        {value ?? "—"}
-      </p>
+    <div>
+      <p className="mb-1.5 text-micro font-bold uppercase tracking-widest text-muted-foreground">{title}</p>
+      {children}
     </div>
+  );
+}
+
+/** Liste compacte libellé / valeur sur deux colonnes (fiche rapide). */
+function FigureList({ items, cols = 2 }: { items: { id: string; label: string; value: string }[]; cols?: 1 | 2 }) {
+  return (
+    <dl className={cn("grid gap-x-4 text-xs", cols === 2 ? "grid-cols-2" : "grid-cols-1")}>
+      {items.map((f) => (
+        // Une valeur longue (« 100.01 (30.6 laps) ») prend toute la ligne,
+        // sinon elle écrase le libellé.
+        <div
+          key={f.id}
+          className={cn(
+            "flex min-w-0 items-baseline justify-between gap-2 border-b border-border/40 py-1",
+            cols === 2 && f.value.length > 10 && "col-span-2",
+          )}
+        >
+          <dt className="truncate text-muted-foreground" title={f.label}>{f.label}</dt>
+          <dd className="shrink-0 font-mono font-semibold tabular-nums" title={f.value}>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -1224,6 +1386,7 @@ function CircuitView({
   setSelectedSetupId,
   navigate,
   onDeleted,
+  stats,
 }: {
   onDeleted: () => void;
   groups: SetupGroup[];
@@ -1232,6 +1395,7 @@ function CircuitView({
   selectedSetupId: number | null;
   setSelectedSetupId: (id: number | null) => void;
   navigate: (path: string) => void;
+  stats: Map<number, SetupStats>;
 }) {
   const { t } = useTranslation();
 
@@ -1262,8 +1426,10 @@ function CircuitView({
     return groups
       .map((g) => ({ g, track: g.tracks.find((tr) => tr.name === activeCircuit) }))
       .filter((x): x is { g: SetupGroup; track: SetupGroup["tracks"][number] } => !!x.track)
-      .sort((a, b) => a.g.car.localeCompare(b.g.car));
+      .sort((a, b) => classOrder(a.g.car_class) - classOrder(b.g.car_class) || a.g.car.localeCompare(b.g.car));
   }, [groups, activeCircuit]);
+  const ordered = useMemo(() => cars.flatMap((x) => sortSetups(x.track.setups)), [cars]);
+  useDefaultSelection(ordered, selectedSetupId, setSelectedSetupId);
 
   // Setup group « virtuel » pour permettre à QuickView de retrouver le
   // résumé d'un setup sélectionné dans les cartes du circuit.
@@ -1296,8 +1462,6 @@ function CircuitView({
       })),
     },
   ];
-  const total = cars.reduce((n, x) => n + x.track.setups.length, 0);
-
   return (
     <BrowseLayout
       side={<SideList sections={sections} activeKey={activeCircuit} onPick={setActiveCircuit} placeholder={t("setups.searchCircuit")} />}
@@ -1306,10 +1470,11 @@ function CircuitView({
           {activeCircuit && (
             <Hero
               title={activeCircuit}
-              setups={total}
+              setups={ordered.length}
               other={cars.length}
               otherKey="setups.countCars"
-              lead={<TrackFlag track={activeCircuit} className="h-4 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />}
+              best={bestOf(ordered)}
+              lead={<TrackFlag track={activeCircuit} className="h-5 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />}
             />
           )}
           {cars.length === 0 ? (
@@ -1317,7 +1482,7 @@ function CircuitView({
               <CardContent className="py-12 text-center text-sm text-muted-foreground">{t("setups.matrixEmptyCircuit")}</CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <div className="flex flex-col gap-3">
               {cars.map(({ g, track }) => (
                 <ComboCard
                   key={g.car}
@@ -1331,6 +1496,8 @@ function CircuitView({
                   setups={track.setups}
                   selectedId={selectedSetupId}
                   onSelect={setSelectedSetupId}
+                  onOpen={(id) => navigate(`/setups/${id}`)}
+                  stats={stats}
                 />
               ))}
             </div>

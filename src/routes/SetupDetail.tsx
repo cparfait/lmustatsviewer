@@ -52,6 +52,7 @@ import { SetupProfilesPanel } from "@/components/SetupProfilesPanel";
 import { SetupPlatesPanel } from "@/components/SetupPlatesPanel";
 import { SetupSharePanel } from "@/components/SetupSharePanel";
 import { SetupSessionsUsed } from "@/components/SetupSessionsUsed";
+import { LoadSetupInGameButton } from "@/components/LoadSetupInGameButton";
 import { displayOf, indexOf, isFixedParam } from "@/lib/setupView";
 import { editedPatches } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, paramId, resolveIndex, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
@@ -841,6 +842,11 @@ function MetaPanel({
               {entry.svm_path}
             </span>
           </InfoLine>
+          {entry.svm_path && (
+            <div className="pt-1">
+              <LoadSetupInGameButton svmPath={entry.svm_path} />
+            </div>
+          )}
         </div>
       </div>
     </div>

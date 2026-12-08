@@ -12,7 +12,8 @@ use serde::Serialize;
 ///  - LMP2 non résolue (catégorie sans WEC/ELMS) : dans la famille LMP2, avant
 ///    LMP3 — jamais rejetée à 99 après GTE.
 ///  - GT3 avant GTE : la classe actuelle avant celle retirée fin 2023.
-pub const CLASS_RANKS: [(&str, i32); 7] = [
+///  - NASCAR (Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
+pub const CLASS_RANKS: [(&str, i32); 8] = [
     ("Hyper", 1),
     ("LMP2 ELMS", 2),
     ("LMP2 WEC", 3),
@@ -20,6 +21,7 @@ pub const CLASS_RANKS: [(&str, i32); 7] = [
     ("LMP3", 4),
     ("GT3", 5),
     ("GTE", 6),
+    ("NASCAR", 7),
 ];
 
 /// Rang d'une classe (99 si inconnue).
@@ -39,6 +41,9 @@ pub fn class_order_sql(column: &str) -> String {
 /// LMP2 ; la V3 distingue **LMP2 WEC** et **LMP2 ELMS** via `<Category>`.
 pub fn normalize_car_class(raw: &str, category: &str) -> String {
     let raw = raw.trim();
+    if is_nascar_class(raw) {
+        return "NASCAR".to_string();
+    }
     if raw.eq_ignore_ascii_case("Hyper") {
         return "Hyper".to_string();
     }
@@ -60,6 +65,22 @@ pub fn normalize_car_class(raw: &str, category: &str) -> String {
         return "LMP2".to_string();
     }
     raw.to_string()
+}
+
+/// Classe NASCAR (LMU 1.5 : Chevrolet Camaro ZL1 « Garage 56 »). Le nom exact
+/// de la classe dans les résultats n'est pas encore connu : « NASCAR »,
+/// « Garage 56 », « Garage_56 », « Garage56 » ou « G56 » sont acceptés.
+/// Pendant TypeScript : `isNascarClass` (`src/lib/staticData.ts`).
+pub fn is_nascar_class(raw: &str) -> bool {
+    let low = raw.to_lowercase();
+    if low.contains("nascar") {
+        return true;
+    }
+    let compact: String = low.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    if compact.contains("garage56") {
+        return true;
+    }
+    low.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "g56")
 }
 
 /// Nom unique de voiture — distingue les millésimes (`_compute_unique_car_name` V1).
@@ -178,14 +199,15 @@ mod tests {
 
     #[test]
     fn class_order_follows_locked_ranking() {
-        let ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE"];
+        let ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE", "NASCAR"];
         let ranks: Vec<i32> = ordered.iter().map(|c| class_order(c)).collect();
-        assert_eq!(ranks, vec![1, 2, 3, 4, 5, 6]);
+        assert_eq!(ranks, vec![1, 2, 3, 4, 5, 6, 7]);
         // Le tri SQL vient de la même table.
         assert_eq!(
             class_order_sql("r.car_class"),
             "CASE r.car_class WHEN 'Hyper' THEN 1 WHEN 'LMP2 ELMS' THEN 2 WHEN 'LMP2 WEC' THEN 3 \
-             WHEN 'LMP2' THEN 3 WHEN 'LMP3' THEN 4 WHEN 'GT3' THEN 5 WHEN 'GTE' THEN 6 ELSE 99 END"
+             WHEN 'LMP2' THEN 3 WHEN 'LMP3' THEN 4 WHEN 'GT3' THEN 5 WHEN 'GTE' THEN 6 \
+             WHEN 'NASCAR' THEN 7 ELSE 99 END"
         );
         // LMP2 non résolu : reste dans la famille LMP2, avant LMP3.
         assert_eq!(class_order("LMP2"), 3);
@@ -222,6 +244,19 @@ mod tests {
         assert_eq!(normalize_car_class("  GT3 ", "WEC 2024"), "GT3");
         assert_eq!(normalize_car_class("GTE", ""), "GTE");
         assert_eq!(normalize_car_class("LMP3", "ELMS"), "LMP3");
+    }
+
+    #[test]
+    fn nascar_class_is_recognised_and_ranked_last() {
+        for raw in ["NASCAR", "nascar", "Garage 56", "Garage_56", "Garage56", "G56", "NASCAR Garage 56"] {
+            assert_eq!(normalize_car_class(raw, "LMU 2023"), "NASCAR", "{raw}");
+        }
+        // Pas de faux positif : un nom contenant « g56 » au milieu d'un mot.
+        assert!(!is_nascar_class("ABG567"));
+        assert!(!is_nascar_class("GT3"));
+        assert_eq!(class_order("NASCAR"), 7);
+        assert!(class_order("GTE") < class_order("NASCAR"));
+        assert!(class_order_sql("c").contains("WHEN 'NASCAR' THEN 7"));
         assert_eq!(normalize_car_class("", ""), "");
     }
 

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FilePlus2, Lightbulb, Plus, RefreshCw, Search, Trophy, Wand2, X } from "lucide-react";
+import { CheckCircle2, CircleDashed, FilePlus2, Lightbulb, Plus, RefreshCw, Search, Trophy, Wand2, X } from "lucide-react";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import type { CoachSetupAsk } from "@/routes/Coach";
-import { hasNeutralBase, sameCar } from "@/lib/ai/coachSetup";
+import { hasNeutralBase, neutralBaseCircuits, sameCar } from "@/lib/ai/coachSetup";
 import {
   Card,
   CardContent,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { formatTime, formatDateTime, cn } from "@/lib/utils";
 import { CarImage } from "@/components/CarImage";
+import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import {
   getCachedLmuCars,
@@ -29,6 +30,7 @@ import {
   getLmuTrackFolders,
   mergeTrackFolders,
   LMU_CAR_CATEGORY_LABELS,
+  CAR_CLASS_COLORS,
   vehicleClassForCar,
   type LmuCarCategory,
 } from "@/lib/staticData";
@@ -63,12 +65,17 @@ export function NewSetupDialog({
   // Catalogue circuits : statique LMU + circuits déjà présents en garage.
   const LMU_CARS = getCachedLmuCars();
   const LMU_CIRCUITS = getCachedLmuCircuits();
+  // Une seule entrée par voiture : la version Evo remplace l'ancienne (mêmes fichiers de
+  // setup, `sameCar` les confond déjà).
+  const CAR_CHOICES = LMU_CARS.filter(
+    (c) => !LMU_CARS.some((o) => o !== c && o.category === c.category && o.model.length > c.model.length && sameCar(o.model, c.model)),
+  );
 
   const [mode, setMode] = useState<"coach" | "blank">(onCoach ? "coach" : "blank");
   const [name, setName] = useState("");
   const [circuit, setCircuit] = useState("");
   const [car, setCar] = useState(() =>
-    initialCar ? (LMU_CARS.find((c) => c.model === initialCar) ?? LMU_CARS.find((c) => sameCar(c.model, initialCar)))?.model ?? "" : "",
+    initialCar ? (CAR_CHOICES.find((c) => c.model === initialCar) ?? CAR_CHOICES.find((c) => sameCar(c.model, initialCar)))?.model ?? "" : "",
   );
   const [type, setType] = useState<"Qualif" | "Course" | "Autres">("Autres");
   const [notes, setNotes] = useState("");
@@ -104,6 +111,24 @@ export function NewSetupDialog({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coachMode, car, circuit, recheck]);
+
+  // Mode coach : circuits où la voiture choisie a déjà sa base « LM » (repère à droite de la liste).
+  const [baseCircuits, setBaseCircuits] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    const lmuCar = LMU_CARS.find((c) => c.model === car);
+    if (!coachMode || !lmuCar) {
+      setBaseCircuits(null);
+      return;
+    }
+    let alive = true;
+    neutralBaseCircuits(lmuCar.model, vehicleClassForCar(lmuCar))
+      .then((s) => alive && setBaseCircuits(s))
+      .catch(() => alive && setBaseCircuits(null));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachMode, car, recheck]);
 
   // Dossiers de circuits du jeu (`Settings/<circuit>`), là où le setup est écrit : ceux connus
   // du jeu (même pas encore créés sur ce PC) + ceux du disque. Catalogue en secours.
@@ -189,7 +214,7 @@ export function NewSetupDialog({
 
   return (
     <Modal label={t("setups.newSetup")} onClose={onClose}>
-      <Card className="w-full max-w-lg mx-4">
+      <Card className="w-full max-w-2xl mx-4">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-base flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
@@ -232,12 +257,19 @@ export function NewSetupDialog({
               onValueChange={setCar}
               ariaLabel={t("setups.car")}
               className="w-full px-3"
+              // Pastille de la couleur de la catégorie devant chaque voiture.
+              decorate={(v) => {
+                const cat = LMU_CARS.find((c) => c.model === v)?.category;
+                const color = cat ? CAR_CLASS_COLORS[LMU_CAR_CATEGORY_LABELS[cat]]?.color : undefined;
+                return color ? <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} /> : null;
+              }}
               options={[
                 { value: "", label: t("setups.selectCar") },
-                ...(["hyper", "lmp2", "lmp3", "gt3", "gte"] as LmuCarCategory[]).map(
+                ...(["hyper", "lmp2", "lmp3", "gt3", "gte", "nascar"] as LmuCarCategory[]).map(
                   (cat) => ({
                     label: LMU_CAR_CATEGORY_LABELS[cat],
-                    options: LMU_CARS.filter((c) => c.category === cat).map((c) => ({
+                    labelNode: <ClassBadge carClass={LMU_CAR_CATEGORY_LABELS[cat]} />,
+                    options: CAR_CHOICES.filter((c) => c.category === cat).map((c) => ({
                       value: c.model,
                       label: c.model,
                     })),
@@ -265,7 +297,23 @@ export function NewSetupDialog({
               decorate={(v) => (v ? <TrackFlag track={v} /> : null)}
               options={[
                 { value: "", label: t("setups.selectCircuit") },
-                ...circuitOptions.map((c) => ({ value: c, label: c })),
+                ...circuitOptions.map((c) => ({
+                  value: c,
+                  label: c,
+                  hint: baseCircuits ? (
+                    baseCircuits.has(c.toLowerCase()) ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {t("lab.coachSetup.baseHave")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <CircleDashed className="h-3.5 w-3.5" />
+                        {t("lab.coachSetup.baseNeed")}
+                      </span>
+                    )
+                  ) : undefined,
+                })),
               ]}
             />
           </div>

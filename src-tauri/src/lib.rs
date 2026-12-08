@@ -316,8 +316,10 @@ pub fn run() {
             commands::widget_server::widget_server_set_titles,
             commands::lmu_rest_write::get_pit_menu,
             commands::lmu_rest_write::set_pit_menu_item,
+            commands::lmu_rest_write::load_setup_in_game,
             commands::queries::save_text_file,
             commands::lmu_rest::get_lmu_vehicle_condition,
+            commands::lmu_car_images::get_game_car_image,
             // Overlays in-game (fenêtre transparente always-on-top)
             commands::overlay::open_overlay_window,
             commands::overlay::close_overlay_window,

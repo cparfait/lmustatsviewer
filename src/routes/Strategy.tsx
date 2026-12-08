@@ -17,6 +17,8 @@ import { usePrepStore } from "@/lib/racePlan/useRacePrep";
 import { clock, fullStintLaps, hm, planStints, type Plan } from "@/lib/racePlan/stintPlan";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import { trackSun } from "@/lib/racePlan/sun";
+import { predictStop } from "@/lib/racePlan/stopTime";
+import { lastStopModel } from "@/lib/insights/useRaceInsights";
 import { cn } from "@/lib/utils";
 
 /** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi ; 0 si illisible. */
@@ -240,6 +242,19 @@ function useStintSheet() {
 
   const sun = useMemo(() => (form.track ? trackSun(form.track, new Date(`${form.date}T12:00:00Z`)) : null), [form.track, form.date]);
   const lossS = lossN != null && !isNaN(lossN) ? lossN : storeLoss || 0;
+  // Durée de chaque arrêt selon le carburant et les pneus (modèle mesuré au menu des
+  // stands) + temps de voie mesuré ; seulement si la perte n'a pas été tapée à la main.
+  const laneLoss = useAppStore((s) => s.pitLaneLoss);
+  const stopModel = useMemo(() => lastStopModel(), []);
+  const typedLoss = form.loss.trim() !== "" && !origin.loss;
+  const stopLoss = useMemo(
+    () =>
+      !typedLoss && stopModel && laneLoss != null && laneLoss > 0
+        ? (addedL: number | null, newTyres: boolean, addedEnergy: number | null) =>
+            laneLoss + predictStop(stopModel.model, addedL, newTyres ? 4 : 0, addedEnergy)
+        : null,
+    [typedLoss, stopModel, laneLoss],
+  );
   const valid = Object.keys(errors).length === 0 && missing.length === 0;
 
   const plan = useMemo<Plan | null>(
@@ -262,14 +277,16 @@ function useStintSheet() {
             fuelCap: tank && tank > 0 ? tank : null,
             energyPerLap: energyPct && energyPct > 0 ? energyPct / 100 : null,
             formationLap: form.formation === "yes",
+            stopLoss,
           })
         : null,
-    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, fuel, tank, energyPct, form.formation],
+    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, fuel, tank, energyPct, form.formation, stopLoss],
   );
 
   return {
     form, origin, pins, setPins, edit, apply, fillFromGame, reset,
     errors, missing, plan, driverList, sun, autoStintLaps, storeLoss,
+    stopModel: stopLoss ? stopModel : null,
     startHour: isNaN(startH) ? 0 : startH,
     hasEnergy: energyPct != null && energyPct > 0,
   };
@@ -318,7 +335,7 @@ export function Strategy() {
   const gameWrites = useAppStore((s) => s.gameWrites);
   const byCombo = usePrepStore((s) => s.byCombo);
   const current = usePrepStore((s) => s.current);
-  const [picked, setPicked] = usePageState("strategy.prepCombo", "");
+  const [picked, setPicked] = usePageState("strategy.prepCombo", "", { selection: true });
   const combos = useMemo(() => {
     const all = new Set(Object.keys(byCombo));
     if (current) all.add(current);
@@ -624,7 +641,20 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
               input("stintLaps", sheet.autoStintLaps != null ? undefined : "20", "number"),
               sheet.autoStintLaps != null ? t("strategy.stintLapsAuto", { n: sheet.autoStintLaps }) : t("strategy.stintLapsHint"),
             )}
-            {field("loss", t("strategy.pitLoss"), input("loss"), form.loss.trim() || !sheet.storeLoss ? t("strategy.pitLossHint") : t("strategy.pitLossDefault", { v: Math.round(sheet.storeLoss) }))}
+            {field("loss", t("strategy.pitLoss"), input("loss"), sheet.stopModel?.model.rules
+                ? t("strategy.pitLossRules", {
+                    rate: sheet.stopModel.model.rules.fuel_rate,
+                    tyres: sheet.stopModel.model.rules.four_tyres_s,
+                    car: sheet.stopModel.car,
+                  })
+                : sheet.stopModel
+                ? t("strategy.pitLossModel", {
+                    fixed: sheet.stopModel.model.fixedS,
+                    perL: sheet.stopModel.model.perLitreS,
+                    perTyre: sheet.stopModel.model.perTyreS,
+                    car: sheet.stopModel.car,
+                  })
+                : form.loss.trim() || !sheet.storeLoss ? t("strategy.pitLossHint") : t("strategy.pitLossDefault", { v: Math.round(sheet.storeLoss) }))}
             {field("tyreEvery", t("strategy.tyreEvery"), <Select value={form.tyreEvery} onValueChange={(v) => edit("tyreEvery", v)} options={small} />)}
             {field("fuel", t("strategy.fuel"), input("fuel", "3.2"))}
             {field("tank", t("strategy.tank"), input("tank", "90"))}

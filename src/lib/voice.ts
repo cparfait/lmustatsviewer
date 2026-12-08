@@ -353,8 +353,17 @@ function releaseInflight() {
 // que la voie est libre, ou périme) ; elles ne coupent jamais une phrase en cours,
 // sauf la prise de parole du pilote. La sécurité (`critical`) passe toujours.
 
-/** Garde « pilote occupé » posée par l'ingénieur (freinage proche, virage…). */
-let busyGate: (() => boolean) | null = null;
+/**
+ * Attente maximale (ms) d'une phrase trop longue pour finir avant le prochain
+ * freinage : passé ce délai, elle part au premier moment calme (sinon, sur un
+ * circuit sans longue ligne droite, elle ne partirait jamais).
+ */
+const FIT_MAX_WAIT_MS = 5000;
+/**
+ * Garde « pilote occupé » posée par l'ingénieur (freinage proche, virage…) ; reçoit
+ * le texte à dire, pour vérifier que la phrase finit avant le prochain freinage.
+ */
+let busyGate: ((text?: string) => boolean) | null = null;
 /** Le pilote parle (push-to-talk tenu) : rien de non critique ne démarre. */
 let driverTalking = false;
 /** Canal tenu (spotter) jusqu'à cette date (ms epoch). */
@@ -370,7 +379,7 @@ let talkSilence = true;
  * Pose (ou retire avec `null`) la garde « pilote occupé ». Revérifiée **juste
  * avant** chaque prise de parole non critique, pas seulement à la décision.
  */
-export function setSpeechGate(gate: (() => boolean) | null) {
+export function setSpeechGate(gate: ((text?: string) => boolean) | null) {
   busyGate = gate;
 }
 
@@ -421,10 +430,10 @@ export function setDriverTalking(on: boolean) {
 }
 
 /** Une annonce non critique peut-elle démarrer maintenant ? */
-function laneFree(now: number): boolean {
+function laneFree(now: number, text?: string): boolean {
   if ((talkSilence && driverTalking) || now < channelHoldUntil) return false;
   try {
-    return !busyGate?.();
+    return !busyGate?.(text);
   } catch {
     return true; // garde en erreur : on ne bâillonne pas la radio
   }
@@ -1149,8 +1158,13 @@ async function pump() {
   // Plus haute priorité d'abord (ordre d'insertion conservé à priorité égale).
   queue.sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority]);
   // La sécurité part toujours ; le reste attend que la voie soit libre.
+  // La phrase doit aussi **finir** avant le prochain freinage (garde selon sa longueur).
   const free = laneFree(now);
-  const idx = queue.findIndex((it) => PRIORITY_RANK[it.priority] >= PRIORITY_RANK.critical || free);
+  const idx = queue.findIndex(
+    (it) =>
+      PRIORITY_RANK[it.priority] >= PRIORITY_RANK.critical ||
+      (free && (laneFree(now, it.text) || now - (it.expiry - it.ttl) > FIT_MAX_WAIT_MS)),
+  );
   if (idx < 0) {
     if (!retryTimer) {
       retryTimer = setTimeout(() => {
@@ -1197,6 +1211,9 @@ export function normalizeForTts(text: string, lang: string): string {
   s = s.replace(/\b(LMGT3|LMP[123]|LMDh|GTE|GT3)\b/g, (m) =>
     m.toUpperCase().split("").join(" "),
   );
+  // « NASCAR » se dit comme un mot (« nascar »), jamais épelé : en capitales,
+  // Piper risque de lire les lettres une à une.
+  s = s.replace(/\bNASCAR\b/g, "Nascar");
   // Temps au tour « 1:42.881 » → convention radio : « une 42 881 » (pas de
   // « minute » ni de « virgule » ; « une » au féminin en FR). Minute à 1
   // chiffre : un tour dure moins de 10 min — évite de réécrire une heure

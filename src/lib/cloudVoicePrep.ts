@@ -95,10 +95,23 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vTierTop",
   // Veille du 2026-12-02 (réglages désactivés par défaut).
   "vPenMenuSet",
+  "vLapCancelled",
+  "vTyresReady",
+  "vTyreStockNone",
+  "vTyreStockOneSet",
+  "vGridFuelTight",
+  "vGridSetupUnsaved",
+  "vGridSetupQuali",
+  "vPenMenuRestored",
   "vCautionBox",
   "vCautionStay",
   "vFuelBeforeEnergy",
   "vTrackLimitsPace",
+  // Cause du tête-à-queue (analyses de séance).
+  "vSpinBrake",
+  "vSpinLift",
+  "vSpinPower",
+  "vSpinSpeed",
 ];
 
 /**
@@ -143,6 +156,9 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vPenEnterPits",
   "vPitEntrySoon",
   "vHazardAhead",
+  "vBoxCount1",
+  "vBoxNow",
+  "vRejoinWait",
 ];
 
 /**

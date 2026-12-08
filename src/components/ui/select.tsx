@@ -33,11 +33,15 @@ export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /** Repère à droite dans la liste seulement (pas dans le champ). */
+  hint?: ReactNode;
 }
 
 /** Groupe d'options (équivalent `<optgroup>`). */
 export interface SelectOptionGroup {
   label: string;
+  /** Rendu du titre du groupe à la place du texte (pastille de catégorie…). */
+  labelNode?: ReactNode;
   options: SelectOption[];
 }
 
@@ -81,6 +85,7 @@ function Item({ option, filter, decorate }: { option: SelectOption; filter?: boo
           option.label
         )}
       </SelectPrimitive.ItemText>
+      {option.hint != null && <span className={cn("ml-auto flex shrink-0 items-center pl-3", filter && "pr-5")}>{option.hint}</span>}
     </SelectPrimitive.Item>
   );
 }
@@ -198,7 +203,7 @@ export function Select({
               isGroup(o) ? (
                 <SelectPrimitive.Group key={`g:${o.label}:${i}`}>
                   <SelectPrimitive.Label className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {o.label}
+                    {o.labelNode ?? o.label}
                   </SelectPrimitive.Label>
                   {o.options.filter(match).map((opt, j) => (
                     <Item key={`${opt.value}:${j}`} option={opt} filter={filter} decorate={decorate} />

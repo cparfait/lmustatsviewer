@@ -115,10 +115,34 @@ function blend(a: number, b: number, trackLen: number, w: number): number {
   return trackLen > 0 ? ((v % trackLen) + trackLen) % trackLen : v;
 }
 
+/** Durée d'une phrase : socle (s) + caractères par seconde de la voix. */
+export const SPEECH_BASE_S = 0.53;
+export const SPEECH_CHARS_PER_S = 18.7;
+/** Latence de la synthèse + marge avant le freinage (s). */
+export const SPEECH_LATENCY_S = 1;
+export const SPEECH_MARGIN_S = 1;
+
+/** Durée estimée d'une phrase dite (s). */
+export function speechSeconds(text: string): number {
+  return SPEECH_BASE_S + text.length / SPEECH_CHARS_PER_S;
+}
+
+/**
+ * La phrase finira-t-elle avant le prochain freinage connu ? Vrai faute de mesure
+ * (pas de vitesse, freinage inconnu, télémétrie périmée).
+ */
+export function phraseFits(s: DriverSnapshot | null, text: string, nowMs: number): boolean {
+  if (!s || nowMs - s.at > QUIET_STALE_MS || !(s.speedMs && s.speedMs > 5) || !Number.isFinite(s.distToBrake)) return true;
+  const toBrake = s.distToBrake / s.speedMs;
+  return toBrake >= speechSeconds(text) + SPEECH_LATENCY_S + SPEECH_MARGIN_S;
+}
+
 /** Dernier état de pilotage vu (alimenté à chaque trame). */
 export interface DriverSnapshot {
   brake: number;
   steer: number;
+  /** Vitesse (m/s), pour la durée jusqu'au freinage. Optionnelle. */
+  speedMs?: number;
   /** Distance jusqu'au prochain freinage connu (m). */
   distToBrake: number;
   /** Horodatage de la trame (ms). */
@@ -126,7 +150,9 @@ export interface DriverSnapshot {
 }
 
 /** Le pilote est-il trop occupé pour qu'on entame une phrase non critique ? */
-export function driverBusy(s: DriverSnapshot | null, nowMs: number): boolean {
+export function driverBusy(s: DriverSnapshot | null, nowMs: number, text?: string): boolean {
   if (!s || nowMs - s.at > QUIET_STALE_MS) return false;
-  return s.brake > QUIET_BRAKE || Math.abs(s.steer) > QUIET_STEER || s.distToBrake < QUIET_BEFORE_BRAKE_M;
+  if (s.brake > QUIET_BRAKE || Math.abs(s.steer) > QUIET_STEER || s.distToBrake < QUIET_BEFORE_BRAKE_M) return true;
+  // Phrase connue : elle doit finir avant le prochain freinage.
+  return text != null && !phraseFits(s, text, nowMs);
 }

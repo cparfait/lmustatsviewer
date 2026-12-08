@@ -48,6 +48,11 @@ export interface PlanInput {
    * d'énergie, ajouté au **premier** relais (défaut : non, ancien calcul).
    */
   formationLap?: boolean;
+  /**
+   * Perte d'un arrêt selon ce qu'on y fait (carburant mis, pneus changés) : temps de
+   * voie + durée modélisée (`stopTime.ts`). Absent : `pitLossS` à chaque arrêt.
+   */
+  stopLoss?: ((addedL: number | null, newTyres: boolean, addedEnergy: number | null) => number) | null;
 }
 
 export interface Stint {
@@ -66,6 +71,8 @@ export interface Stint {
   fuelL: number | null;
   /** Énergie virtuelle au départ du relais (0-1, marge comprise), si connue. */
   energy: number | null;
+  /** Perte de l'arrêt qui précède ce relais (s), null pour le premier. */
+  stopBeforeS?: number | null;
 }
 
 export interface Plan {
@@ -104,6 +111,7 @@ export function planStints(i: PlanInput): Plan | null {
   let t = 0;
   let streak = 0;
   let prev = "";
+  let lossBefore = i.pitLossS;
   while (t < i.raceS && stints.length < MAX_STINTS) {
     const idx = stints.length;
     const end = Math.min(t + stintS, i.raceS);
@@ -126,8 +134,18 @@ export function planStints(i: PlanInput): Plan | null {
     const burnLaps = laps + (idx === 0 && i.formationLap ? 1 : 0);
     const fuelL = need(burnLaps, i.fuelPerLap, i.fuelCap ?? null);
     const energy = need(burnLaps, i.energyPerLap, 1);
-    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, night, last, fuelL, energy });
-    t = end + i.pitLossS;
+    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, night, last, fuelL, energy, stopBeforeS: idx > 0 ? lossBefore : null });
+    // Arrêt suivant : ce qu'il faudra mettre pour le relais d'après (tours restants plafonnés).
+    const nextLaps = Math.min(i.stintLaps, Math.max(1, Math.ceil((i.raceS - end) / i.lapS)));
+    const nextTyres = (idx + 1) % Math.max(1, i.tyreEvery) === 0;
+    // Carburant mis = plein du relais suivant − la marge qui reste dans le réservoir.
+    const nextFuel = need(nextLaps, i.fuelPerLap, i.fuelCap ?? null);
+    const addL = nextFuel != null ? Math.max(0, nextFuel - FUEL_MARGIN_LAPS * (i.fuelPerLap ?? 0)) : null;
+    // Idem pour l'énergie virtuelle (fraction du plein).
+    const nextEnergy = need(nextLaps, i.energyPerLap, 1);
+    const addE = nextEnergy != null ? Math.max(0, nextEnergy - FUEL_MARGIN_LAPS * (i.energyPerLap ?? 0)) : null;
+    lossBefore = i.stopLoss ? i.stopLoss(addL, nextTyres, addE) : i.pitLossS;
+    t = end + lossBefore;
   }
   const overLimit = i.maxDriveS != null ? Object.keys(driveS).filter((d) => driveS[d] > i.maxDriveS!) : [];
   const totalLaps = stints.reduce((a, s) => a + s.laps, 0);

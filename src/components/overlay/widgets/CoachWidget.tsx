@@ -13,7 +13,7 @@ interface CoachExchange {
   answer: string | null;
 }
 
-export function CoachWidget({ accent, t }: WidgetProps) {
+export function CoachWidget({ data, content, accent, t }: WidgetProps) {
   const [ex, setEx] = useState<CoachExchange | null>(null);
   // Touche push-to-talk configurée → affichée dans le message au repos.
   const [key, setKey] = useState("Alt+C");
@@ -39,6 +39,10 @@ export function CoachWidget({ accent, t }: WidgetProps) {
       if (hideTimer) clearTimeout(hideTimer);
     };
   }, []);
+
+  // « Masquer hors demande » : sans échange en cours, rien en jeu ; hors jeu
+  // (réglage, aperçu) le widget reste visible pour pouvoir être placé, comme le Chat.
+  if (!ex && content.coachHideIdle !== false && data.connected) return null;
 
   return (
     <Panel accent={accent} style={{ width: 380 }}>

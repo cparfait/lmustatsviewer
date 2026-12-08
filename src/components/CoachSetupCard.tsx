@@ -376,6 +376,21 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
             <FolderOpen className="mr-1 h-3.5 w-3.5" />
             {t("lab.coachSetup.open")}
           </Button>
+          {(profile === "race" || profile === "qualif") && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                // Même base, même circuit : l'autre usage, à enregistrer comme un nouveau fichier.
+                setProfile(profile === "race" ? "qualif" : "race");
+                setName(null);
+                setSaved(null);
+              }}
+            >
+              <Wand2 className="mr-1 h-3.5 w-3.5" />
+              {t("lab.coachSetup.also", { profile: t(`lab.profiles.p.${profile === "race" ? "qualif" : "race"}`) })}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">

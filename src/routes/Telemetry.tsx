@@ -103,7 +103,7 @@ export function Telemetry() {
   };
 
   // Pagination (côté client, façon Sessions)
-  const [page, setPage] = usePageState("telemetry.page", 1);
+  const [page, setPage] = usePageState("telemetry.page", 1, { selection: true });
   const [perPage, setPerPage] = useState(() => {
     const s = localStorage.getItem(PAGE_SIZE_KEY);
     return s ? Number(s) : 25;

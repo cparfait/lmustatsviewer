@@ -156,11 +156,32 @@ export function nextRain(
   return null;
 }
 
-/** Nœuds de prévision du jeu (REST) → nœuds `.wet` (mêmes unités : %, °C). */
+/**
+ * Fin de la pluie probable : quand la chance repasse sous le seuil APRÈS maintenant,
+ * en secondes (croisement interpolé), ou null (il ne « pleut » pas selon la
+ * prévision, ou la pluie tient jusqu'à la fin de la séance).
+ */
+export function rainEnd(nodes: WetNode[], fracNow: number, durationS: number, threshold = RAIN_THRESHOLD): { inS: number } | null {
+  if (durationS <= 0 || interp(nodes, fracNow).RainChance < threshold) return null;
+  for (let f = fracNow; f <= 1.0001; f += 0.005) {
+    if (interp(nodes, f).RainChance < threshold) return { inS: (f - fracNow) * durationS };
+  }
+  return null;
+}
+
+/**
+ * Ciel (0 = dégagé … 10 = couvert) en dessous duquel la chance de pluie ne compte pas :
+ * sans nuages, pas de pluie, quoi qu'en dise la colonne RainChance.
+ */
+export const SKY_RAIN_MIN = 5;
+
+/** Nœuds de prévision du jeu (REST) → nœuds `.wet` (mêmes unités : %, °C), pluie filtrée par le ciel. */
 export function fromGameNodes(nodes: RestForecastNode[]): WetNode[] {
+  // Colonne Sky absente (tout à 0) : pas de filtre, on ne sait rien du ciel.
+  const skyKnown = nodes.some((n) => n.sky > 0);
   return nodes.map((n) => ({
     Humidity: n.humidity,
-    RainChance: n.rain_chance,
+    RainChance: skyKnown && n.sky < SKY_RAIN_MIN ? 0 : n.rain_chance,
     Sky: n.sky,
     Temperature: n.temperature,
   }));

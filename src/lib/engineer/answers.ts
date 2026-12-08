@@ -15,9 +15,9 @@ import { buildAnswer, lapVoice } from "@/lib/spotter";
 import { computeStrategy } from "@/lib/strategy";
 import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
-import { pitWindow, stopsNeeded } from "./pitWindow";
+import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
 import { nextSlowerAhead, onTrack, slowerPackAhead } from "./traffic";
-import { fromGameNodes, nextRain, pickForecast, wetSession, type WetNode } from "./forecast";
+import { fromGameNodes, nextRain, pickForecast, rainEnd, wetSession, type WetNode } from "./forecast";
 import { brakePads, gameForecast, guardPerLap, officialEnergyPerLap } from "@/lib/lmuRest";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import type { WatchCond } from "./watches";
@@ -154,13 +154,15 @@ export function currentPitWindow(d: LiveData) {
 }
 
 /** Prévision validée pour la séance en cours : prochaine pluie, ou « sec », ou null. */
-export function currentForecast(d: LiveData): { rain: { inS: number; chance: number } | null } | null {
+export function currentForecast(
+  d: LiveData,
+): { rain: { inS: number; chance: number } | null; end: { inS: number } | null } | null {
   const sc = d.session!;
   if (sc.end_et <= 0) return null;
   const frac = Math.min(1, Math.max(0, sc.session_time / sc.end_et));
   const nodes = activeForecast(d, frac)?.nodes;
   if (!nodes) return null;
-  return { rain: nextRain(nodes, frac, sc.end_et) };
+  return { rain: nextRain(nodes, frac, sc.end_et), end: rainEnd(nodes, frac, sc.end_et) };
 }
 
 /** Prévision retenue : celle du jeu si cohérente, sinon le `.wet` validé. */
@@ -286,6 +288,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "forecast": {
       const f = currentForecast(d);
       if (!f) return t("live.spForecastNone");
+      if (f.end) return t("live.spForecastRainEnd", { when: whenMinutes(t, f.end.inS) });
       return f.rain
         ? t("live.spForecastRain", { pct: f.rain.chance, when: whenMinutes(t, f.rain.inS) })
         : t("live.spForecastDry");
@@ -379,7 +382,13 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const perStint = nextStintLaps(d, info.limitedBy === "energy");
       const n = stopsNeeded(strat.sessionLapsLeft, info.rangeLaps, perStint);
       if (n == null) return noData;
-      return n === 0 ? t("live.spNoStopNeeded") : t("live.spStops", { count: n });
+      if (n === 0) return t("live.spNoStopNeeded");
+      // Alternative « économie » : un arrêt de moins en levant le pied.
+      const alt = saveAlternative(strat.sessionLapsLeft, info.rangeLaps, perStint, o.pitLossSec);
+      const base = t("live.spStops", { count: n });
+      return alt && alt.maxCostS >= 0.1
+        ? `${base} ${t(alt.stops === 0 ? "live.spStopsSaveNone" : "live.spStopsSave", { pct: alt.pct, count: alt.stops, s: alt.maxCostS.toFixed(1) })}`
+        : base;
     }
 
     case "rivalStops": {
@@ -597,6 +606,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "pitRepairBody":
     case "pitRepairNone":
     case "pitServePenalty":
+    case "pitUndo":
+    case "pitOrder":
     case "pitPlan":
       return "";
 

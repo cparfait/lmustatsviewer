@@ -292,11 +292,16 @@ function InfoScreen({
           (sinon l'écran d'info plein écran bloquait toute navigation). */}
       <Header />
       <div className="flex-1 flex flex-col items-center justify-center gap-6 select-none px-4">
-      {cfg.icon}
-      <div className="text-center max-w-md">
-        <p className="text-lg font-semibold">{cfg.title}</p>
-        <p className="text-sm text-muted-foreground mt-1">{cfg.text}</p>
-      </div>
+      {/* Explication ouverte à la demande : elle prend toute la place, sans l'en-tête. */}
+      {!showTuto && (
+        <>
+          {cfg.icon}
+          <div className="text-center max-w-md">
+            <p className="text-lg font-semibold">{cfg.title}</p>
+            <p className="text-sm text-muted-foreground mt-1">{cfg.text}</p>
+          </div>
+        </>
+      )}
 
       {/* Guide d'installation — auto-déployé si plugin absent, sinon sur demande */}
       {kind !== "connecting" && (pluginInstalled === false || showTuto) && (
@@ -360,25 +365,25 @@ function PluginInstallGuide({
 
   const steps: { icon: React.ReactNode; label: string; desc?: React.ReactNode }[] = [
     {
-      icon: <Download className="h-4 w-4 text-primary" />,
+      icon: <Download className="h-5 w-5 text-primary" />,
       label: t("live.pluginInstallStep1"),
       desc: (
         <a
           href={PLUGIN_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-primary hover:underline font-mono text-micro mt-0.5"
+          className="inline-flex items-center gap-1 text-primary hover:underline font-mono text-xs mt-0.5"
         >
           {PLUGIN_DLL}
         </a>
       ),
     },
     {
-      icon: <FolderOpen className="h-4 w-4 text-amber-400" />,
+      icon: <FolderOpen className="h-5 w-5 text-amber-400" />,
       label: t("live.pluginInstallStep2"),
       desc: (
         <div className="flex items-center gap-1.5 mt-1">
-          <code className="font-mono text-micro bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80 max-w-[260px] truncate">
+          <code className="font-mono text-xs bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80 break-all">
             {pluginsDir}
           </code>
           <button
@@ -392,15 +397,15 @@ function PluginInstallGuide({
       ),
     },
     {
-      icon: <Settings2 className="h-4 w-4 text-sky-400" />,
+      icon: <Settings2 className="h-5 w-5 text-sky-400" />,
       label: t("live.pluginInstallStep3"),
       desc: (
         <div className="mt-0.5 space-y-1">
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             {t("live.pluginInstallStep3Desc")}
           </p>
           <div className="flex items-center gap-1.5">
-            <code className="font-mono text-micro bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80 max-w-[260px] truncate">
+            <code className="font-mono text-xs bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80 break-all">
               {pluginVarsFile}
             </code>
             <button
@@ -411,21 +416,21 @@ function PluginInstallGuide({
               {copiedVars ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
             </button>
           </div>
-          <code className="block font-mono text-micro bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80">
+          <code className="block font-mono text-xs bg-muted/60 px-1.5 py-0.5 rounded text-foreground/80">
             {'"rFactor2SharedMemoryMapPlugin64.dll": { " Enabled": 1 }'}
           </code>
         </div>
       ),
     },
     {
-      icon: <CheckCircle2 className="h-4 w-4 text-success" />,
+      icon: <CheckCircle2 className="h-5 w-5 text-success" />,
       label: t("live.pluginInstallStep4"),
     },
   ];
 
   return (
-    <div className="w-full max-w-md rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 space-y-3">
-      <p className="text-xs font-semibold text-amber-400 uppercase tracking-wide">
+    <div className="w-full max-w-2xl rounded-xl border border-amber-400/30 bg-amber-400/5 p-6 space-y-4">
+      <p className="text-sm font-semibold text-amber-400 uppercase tracking-wide">
         {t("live.pluginInstallGuideTitle")}
       </p>
 
@@ -453,7 +458,7 @@ function PluginInstallGuide({
               setInstalling(false);
             }
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
         >
           {installing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -466,27 +471,27 @@ function PluginInstallGuide({
 
       {/* Explication : pourquoi le plugin est nécessaire */}
       <div className="rounded-lg bg-muted/40 border border-border/60 px-3 py-2.5 space-y-1">
-        <p className="text-xs font-semibold text-foreground/90">
+        <p className="text-sm font-semibold text-foreground/90">
           {t("live.pluginInstallWhyTitle")}
         </p>
-        <p className="text-xs text-muted-foreground leading-relaxed">
+        <p className="text-sm text-muted-foreground leading-relaxed">
           {t("live.pluginInstallWhyDesc")}
         </p>
       </div>
 
-      <ol className="space-y-3">
+      <ol className="space-y-4">
         {steps.map((step, i) => (
           <li key={i} className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted/60 text-xs font-bold text-muted-foreground">
+            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted/60 text-sm font-bold text-muted-foreground">
               {i + 1}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 text-sm font-medium">
+              <div className="flex items-center gap-2 text-base font-medium">
                 {step.icon}
                 {step.label}
               </div>
               {step.desc && (
-                <div className="text-muted-foreground text-xs">{step.desc}</div>
+                <div className="text-muted-foreground text-sm">{step.desc}</div>
               )}
             </div>
           </li>
@@ -497,7 +502,7 @@ function PluginInstallGuide({
         href={PLUGIN_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary/90 hover:bg-primary text-primary-foreground text-xs font-medium py-2 transition-colors"
+        className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary/90 hover:bg-primary text-primary-foreground text-sm font-medium py-2.5 transition-colors"
       >
         <Download className="h-3.5 w-3.5" />
         {t("live.pluginInstallDownload")}
@@ -2108,6 +2113,7 @@ const STANDINGS_CLASS_ORDER = [
   "LMP3",
   "GT3",
   "GTE",
+  "NASCAR",
 ];
 
 function StandingsTable({ standings }: { standings: LiveStanding[] }) {

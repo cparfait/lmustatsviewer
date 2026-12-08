@@ -160,6 +160,51 @@ export function learnFromRest(table: NotchTable, bounds: RestSettingBound[] | nu
   return true;
 }
 
+/** Réglage dont la voiture en piste diffère du fichier chargé. */
+export interface GarageDiff {
+  section: string;
+  key: string;
+  /** Texte écrit dans le fichier. */
+  saved: string;
+  /** Texte du garage pour la valeur qui roule. */
+  now: string;
+}
+
+/**
+ * Réglages qui ont bougé depuis l'enregistrement du fichier chargé : valeurs du
+ * garage lues en piste (`getPlayerGarageData`) comparées au `.svm`. Mêmes
+ * garde-fous que `learnFromRest` : au même index, le texte doit être le même
+ * (sinon ce n'est pas la voiture de ce fichier) et il faut au moins deux accords.
+ * `null` quand on ne peut pas conclure (pas de bornes, autre voiture).
+ */
+export function garageDiffs(svm: SvmFile, bounds: RestSettingBound[] | null | undefined): GarageDiff[] | null {
+  if (!bounds?.length) return null;
+  const byId = new Map<string, RestSettingBound>();
+  for (const b of bounds) {
+    const id = restTarget(b.key, svm);
+    if (id) byId.set(id, b);
+  }
+  let agree = 0;
+  const out: GarageDiff[] = [];
+  for (const s of svm.sections) {
+    for (const p of s.params) {
+      const b = byId.get(paramId(s.name, p.key));
+      const d = (p.comment ?? "").trim();
+      const now = b?.text.trim() ?? "";
+      if (!b || !d || FIXED.test(d) || !now) continue;
+      const v = p.value.trim();
+      const same = INT.test(v) ? Number(v) === Math.round(b.value) : now === d;
+      if (same) {
+        if (now !== d) return null;
+        agree++;
+      } else {
+        out.push({ section: s.name, key: p.key, saved: d, now });
+      }
+    }
+  }
+  return agree >= 2 ? out : null;
+}
+
 // ── Résolution d'un index ────────────────────────────────────────────────────
 
 const NUM = /-?\d+(?:[.,]\d+)?/;

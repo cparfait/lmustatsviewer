@@ -12,11 +12,28 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::lmu_rest::{build_client, fetch_json, loopback_base, route_allowed_now, session_ready, FetchError, LMU_REST_PORT};
+use super::lmu_rest::{
+    build_client, fetch_json, loopback_base, parse_summary, route_allowed_now, session_ready, split_setup_name, FetchError, Parsed,
+    LMU_REST_PORT, ROUTE_SUMMARY,
+};
 use crate::error::AppError;
 
 const ROUTE_MENU_GET: &str = "/rest/garage/PitMenu/receivePitMenu";
 const ROUTE_MENU_SET: &str = "/rest/garage/PitMenu/loadPitMenu";
+/// Chargement d'un setup par le jeu : `PUT` du nom (« Dossier\\Nom » ou « Nom »,
+/// texte brut), comme l'écran du garage. Relevé chez un autre outil, à confirmer.
+const ROUTE_SETUP_LOAD: &str = "/rest/garage/setup";
+
+/// Nom de setup acceptable pour le jeu : au plus « dossier\\fichier », sans `..`,
+/// sans caractère interdit dans un nom de fichier Windows, 80 caractères par partie.
+pub fn valid_setup_name(name: &str) -> bool {
+    let n = name.trim();
+    if n.is_empty() || n.contains("..") || n.chars().any(|c| c.is_control() || "/:*?\"<>|".contains(c)) {
+        return false;
+    }
+    let parts: Vec<&str> = n.split('\\').collect();
+    parts.len() <= 2 && parts.iter().all(|p| !p.trim().is_empty() && p.chars().count() <= 80)
+}
 
 /// Un élément du menu des stands, tel que le jeu le décrit.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -145,10 +162,64 @@ pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppErro
     .map_err(|e| AppError::Internal(format!("pit menu: {e}")))?
 }
 
+/// Fait charger un setup par le jeu, puis relit le setup actif (`garage/summary`) :
+/// `true` si le jeu affiche bien ce setup. Mêmes garde-fous que le menu des stands.
+#[tauri::command]
+pub async fn load_setup_in_game(name: String) -> Result<bool, AppError> {
+    let name = name.trim().trim_end_matches(".svm").to_string();
+    if !valid_setup_name(&name) {
+        return Err(code("bad_name"));
+    }
+    // L'interface du jeu ne charge un setup qu'au garage : en piste, refus net.
+    if crate::commands::lmu_rest::player_driving() {
+        return Err(code("on_track"));
+    }
+    require_allowed(ROUTE_SETUP_LOAD)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = build_client().ok_or_else(|| AppError::Internal("client HTTP".to_string()))?;
+        let base = loopback_base(LMU_REST_PORT);
+        let resp = client
+            .put(format!("{base}{ROUTE_SETUP_LOAD}"))
+            .header("Content-Type", "text/plain; charset=utf-8")
+            .body(name.clone())
+            .send()
+            .map_err(|_| err(FetchError::Unreachable))?;
+        if !resp.status().is_success() {
+            crate::app_warn!("Chargement du setup « {name} » refusé par le jeu (HTTP {})", resp.status().as_u16());
+            return Err(code("refused"));
+        }
+        // Le jeu applique le setup en différé : quelques relectures.
+        let want = split_setup_name(&name).map(|(_, f)| f.to_lowercase()).unwrap_or_default();
+        for _ in 0..4 {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            if let Ok(v) = fetch_json(&client, &base, ROUTE_SUMMARY) {
+                if let Ok(Parsed::Data(s)) = parse_summary(&v) {
+                    if s.file.to_lowercase() == want {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("setup load: {e}")))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn setup_names_are_checked() {
+        assert!(valid_setup_name("Spa\\Course v2"));
+        assert!(valid_setup_name("Course"));
+        assert!(!valid_setup_name("..\\x"));
+        assert!(!valid_setup_name("a\\b\\c"));
+        assert!(!valid_setup_name("C:x"));
+        assert!(!valid_setup_name(" "));
+    }
 
     fn menu() -> Value {
         json!([

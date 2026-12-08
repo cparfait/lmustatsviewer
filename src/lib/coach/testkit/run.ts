@@ -35,6 +35,10 @@ import { run as runNumbering } from "./suites/numbering.suite";
 import { run as runCoachSetup } from "./suites/coachsetup.suite";
 import { run as runGarage } from "./suites/garage.suite";
 import { run as runChassis } from "./suites/chassis.suite";
+import { run as runInsights } from "./suites/insights.suite";
+import { run as runRadioGaps } from "./suites/radioGaps.suite";
+import { run as runPitOrders } from "./suites/pitOrders.suite";
+import { run as runNascar } from "./suites/nascar.suite";
 
 runPure();
 runCoach();
@@ -62,6 +66,10 @@ runNumbering();
 runCoachSetup();
 runGarage();
 runChassis();
+runInsights();
+runRadioGaps();
+runPitOrders();
+runNascar();
 void (async () => {
   await runVoice();
   await runFreeAi();

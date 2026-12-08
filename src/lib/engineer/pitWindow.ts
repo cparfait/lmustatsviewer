@@ -159,3 +159,28 @@ export class EnergyTracker {
     return per && ve > 0 ? ve / per : null;
   }
 }
+
+/** Économie (%) au-delà de laquelle l'alternative n'est plus réaliste. */
+export const SAVE_MAX_PCT = 8;
+
+/**
+ * Alternative « économie » (lift and coast) : le plus petit effort d'économie (%,
+ * entier) qui retire un arrêt, et ce que le lift peut coûter au plus par tour pour
+ * rester gagnant (temps d'un arrêt réparti sur les tours restants). Null si aucun
+ * arrêt n'est en jeu, ou s'il faudrait économiser plus de `SAVE_MAX_PCT` %.
+ */
+export function saveAlternative(
+  sessionLapsLeft: number | null,
+  rangeLaps: number,
+  lapsPerStint: number | null,
+  pitLossS: number,
+): { pct: number; stops: number; maxCostS: number } | null {
+  const n = stopsNeeded(sessionLapsLeft, rangeLaps, lapsPerStint);
+  if (!n || sessionLapsLeft == null || !(pitLossS > 0)) return null;
+  for (let pct = 1; pct <= SAVE_MAX_PCT; pct++) {
+    const k = 1 / (1 - pct / 100);
+    const m = stopsNeeded(sessionLapsLeft, rangeLaps * k, lapsPerStint != null ? lapsPerStint * k : null);
+    if (m != null && m < n) return { pct, stops: m, maxCostS: Math.round((pitLossS / sessionLapsLeft) * 10) / 10 };
+  }
+  return null;
+}

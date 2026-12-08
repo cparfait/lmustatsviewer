@@ -6,7 +6,7 @@
 
 import { section, eq, ok } from "../assert";
 import type { LabLap, LiveData, SetupStats, RaceActivityRow, RecordOverviewRow, SetupEntry, SvmFile } from "@/lib/api";
-import { learnableEntries, learnFromRest, learnFromSvm, resolveIndex, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
+import { garageDiffs, learnableEntries, learnFromRest, learnFromSvm, resolveIndex, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 import { editedPatches, leverState, restTop, unknownLevers } from "@/lib/setupAssistant";
 import { auditPatches, auditSettings, parseAuditReply } from "@/lib/setupAudit";
 import { planProfile, profileForStyle } from "@/lib/setupProfiles";
@@ -78,6 +78,20 @@ function notches(): void {
   ];
   ok(!learnFromRest({}, other, a), "même index, autre texte : c'est une autre voiture, refusé");
   ok(!learnFromRest({}, [bounds[0]], a), "un seul accord : refusé");
+  section("atelier — réglages changés depuis l'enregistrement");
+  const three = svmOf([
+    { name: "REARWING", params: [p("RWSetting", "4", "5.0 deg")] },
+    { name: "SUSPENSION", params: [p("FrontAntiSwaySetting", "3", "Detached"), p("RearAntiSwaySetting", "", "P2")] },
+  ]);
+  const same3 = [...bounds, { key: "VM_REAR_ANTISWAY", value: 2, min: 0, max: 8, text: "P2" }];
+  eq(garageDiffs(three, same3), [], "rien n'a bougé");
+  const moved = [{ key: "VM_REAR_WING", value: 6, min: 0, max: 12, text: "6.0 deg" }, ...same3.slice(1)];
+  eq(garageDiffs(three, moved), [{ section: "REARWING", key: "RWSetting", saved: "5.0 deg", now: "6.0 deg" }], "aileron changé");
+  const dfl = [...same3.slice(0, 2), { key: "VM_REAR_ANTISWAY", value: 4, min: 0, max: 8, text: "P4" }];
+  eq(garageDiffs(three, dfl)?.map((d) => d.now), ["P4"], "réglage resté par défaut dans le fichier : comparé au texte");
+  eq(garageDiffs(three, other), null, "même index, autre texte : autre voiture, pas de conclusion");
+  eq(garageDiffs(three, moved.slice(0, 2)), null, "un seul accord : pas de conclusion");
+  eq(garageDiffs(three, null), null, "pas de valeurs du garage");
   eq(restTop({ key: "x", value: 0, min: 0, max: 8, text: "" }), 7, "maxValue = nombre de crans → index max 7");
   const ls = leverState(dflt, "rearWing", null, table);
   eq([ls.values[0]?.index, ls.inferred], [5, true], "l'assistant voit l'aileron resté par défaut");
@@ -249,6 +263,11 @@ function view(): void {
   );
   eq(keyFigures(svm).map((f) => `${f.id}=${f.value}`), ["brakeBias=53.0:47.0", "tc=6", "rearWing=7.0 deg"], "vraies clés LMU, valeur du garage, réglage figé écarté");
   ok(isFixedParam(p("X", "0", "N/A")) && isFixedParam(p("X", "0", "Non-adjustable")), "réglages figés reconnus");
+  {
+    const bare = svmOf([{ name: "CONTROLS", params: [p("RearBrakeSetting", "13", "")] }], VEH, "");
+    eq(keyFigures(bare), [{ id: "brakeBias", value: "13", notch: true }], "cran sans libellé du garage (setup réécrit par le Coach) : signalé");
+    ok(!keyFigures(svm)[0].notch, "libellé du garage présent : pas signalé");
+  }
   eq(countFixed(svm), 2, "deux réglages figés");
   eq(displayOf(p("X", "4", null)), "4", "sans texte : valeur brute");
   eq(notesOf(svm), "Bonne base", "notes sans guillemets");

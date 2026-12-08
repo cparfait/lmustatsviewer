@@ -318,6 +318,13 @@ npm run tauri:dev  # mode desktop (nécessite Rust + VS Build Tools)
   du garage peut faire planter LMU : chargement du setup refusé en piste, et au garage seulement avec
   « Interroger le jeu hors piste ».
 
+  service, réponse retenue jusqu'après le freinage, setups par séance : tests hors jeu seulement. À voir
+  **en roulant** : la clé `currentTrackFolder` du jeu vaut-elle bien le dossier `Settings` du setup ? le
+  chargement au garage passe-t-il au changement de séance (essais → qualif → course) ? le seuil pluie
+  (0,3) est-il le bon ? Limite connue : il faut avoir roulé sur le circuit depuis l'ouverture de l'appli
+  (ou « Interroger le jeu hors piste ») pour connaître dossier et voiture ; rien n'est chargé à la toute
+  première séance vue par l'appli.
+
 - ⏳ **Setup complet depuis le Coach IA (2026-12-07)** : à essayer dans l'app avec le jeu et un modèle local (carte, explication du plan par le modèle, fichier chargé au garage). Limite connue : sans borne haute connue (jeu fermé, voiture jamais lue), une montée est bornée à 2 crans, comme les profils.
 
 - ⏳ **Audit V3 (2026-11-23)** — [rapport et ordre de traitement](AUDIT-2026-11-23.md). ✅ Lot intégrité traité le 2026-11-23 (liens setup/session stables, dernier import valide conservé, verrou et revalidation disque de la purge, scan incomplet) ; ✅ Dépendances npm (communauté + application) et garde-fous de signature traités le 2026-11-23. ✅ Constats restants traités le même jour (crates Rust, multiclasse, valeurs du jeu, atelier, homonymes, modales, chargement, régie). Reste : validation dans l'app et en piste, mise à jour signée, restauration PostgreSQL, redéploiement du service communautaire. Les parcours en piste et l'auto-update signé restent à valider.
@@ -895,6 +902,27 @@ Affiché comme **briefing pré-session** dans `AICoachPanel`. Bouton "Suggère-m
 ## 8. Journal de bord
 
 > Format : `### YYYY-MM-DD — Titre` puis ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape.
+
+### 2026-12-08 — sécurité malgré « tais-toi », « go », réponse après le freinage, setups par séance (non commité)
+
+- ✅ « Tais-toi » / bouton du volant / raccourci Mute : `voiceMutedInCar` (store, non mémorisé) → l'hôte
+  garde `useVoiceCallouts` en mode `safetyOnly` ; `mutedPass` (`rejoin.ts`) ne laisse que `rejoin:wait`,
+  spotter et notes coupés. La coupure depuis la Configuration coupe tout, comme avant.
+- ✅ « Go » : `pitExitCall` (`pitBox.ts`) — `mPitState` 3 → 4 = fin du service → `vPitGo` (critique,
+  phrase urgente préparée pour la voix en ligne) ; sortie sans arrêt = ancien rappel limiteur.
+- ✅ Réponse après le freinage : `answerHold.ts` (≥ 45 caractères et `driverBusy` avec le texte) →
+  accusé `spAfterBraking`, puis réponse **recalculée** (`answerIntent` sur une trame fraîche) au premier
+  créneau, au plus tard 12 s ; une nouvelle question annule l'attente. Pas pour les réponses IA découpées
+  ni les clips.
+- ✅ Setups par séance : `sessionSetups.ts` (règles en config `session_setups`, circuit × voiture ×
+  case essais/qualif/warm-up/course/pluie, pluie prioritaire si pluie ou trajectoire ≥ 0,3) +
+  `useSessionSetupAutoload` (App) : au changement de séance vu par l'appli, voiture au box, écritures
+  autorisées → `loadSetupInGame` une fois, notification + radio. Cases sur la fiche setup
+  (`SessionSetupSlots`). Chaînes 5 langues, changelog 1.0.11 (2 entrées).
+- ✅ Tests : `radioFlow.suite.ts` ; `npm test` 10 618 ✓, `tsc` propre. Rust non touché.
+- ⏳ Rien d'essayé dans le jeu (voir §7).
+- 📋 Prochaine étape : une soirée essais → qualif → course avec deux setups désignés, « tais-toi » puis
+  une sortie de garage avec trafic, et une question longue au freinage.
 
 ### 2026-12-08 — Classe NASCAR pour LMU 1.5 (non commité)
 

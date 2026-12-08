@@ -98,3 +98,13 @@ export function parseBoxes(raw: string | null | undefined): Record<string, numbe
   }
   return out;
 }
+
+/**
+ * Annonce au passage en « sortie des stands » (`mPitState` 4). Venant de « arrêté » (3),
+ * c'est la fin du service : l'équipe libère la voiture → « go ». Sans arrêt (drive-through,
+ * passage dans la voie), simple rappel du limiteur.
+ */
+export function pitExitCall(prevState: number, state: number): "go" | "exit" | null {
+  if (state !== 4 || prevState === 4) return null;
+  return prevState === 3 ? "go" : "exit";
+}

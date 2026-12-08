@@ -63,8 +63,8 @@ import { CautionPitCaller } from "./cautionPit";
 import { FuelEnergyWatch } from "./fuelEnergy";
 import { PitEntryLearner, PitEntryReminder, PitLimiterCountdown, parseEntryLines } from "./pitEntry";
 import { HazardWatch } from "./hazards";
-import { PitBoxCountdown, parseBoxes } from "./pitBox";
-import { RejoinWatch } from "./rejoin";
+import { PitBoxCountdown, parseBoxes, pitExitCall } from "./pitBox";
+import { mutedPass, RejoinWatch } from "./rejoin";
 import { LapCancelWatch, TyresReadyWatch } from "./lapFlags";
 import { ApproachCaller } from "./approachSide";
 import { RivalTyreWatch, TyreStockWatch } from "./rivalTyres";
@@ -220,6 +220,7 @@ const PREWARM_KEYS = [
   "live.vLimiterForgotten",
   "live.vPitEntryLimiter",
   "live.vPitExitLimiterOn",
+  "live.vPitGo",
   "live.vWrongWay",
   "live.vScOut",
   "live.vScIn",
@@ -326,7 +327,7 @@ function warningCall(w: GameWarning, t: Tr): [string, VoicePriority] | null {
   return null;
 }
 
-export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: string, t: Tr) {
+export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: string, t: Tr, safetyOnly = false) {
   const prevFlag = useRef<FlagKind>("none");
   const fuelBucket = useRef<number>(99);
   const tyreWarned = useRef(false);
@@ -566,7 +567,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   }, [spotterTuning]);
   useEffect(() => {
     // Cohabitation : un autre ingénieur radio fait déjà le spotter.
-    if (!enabled || !proximity || (coexistMode && engineer.otherEngineer)) {
+    if (!enabled || safetyOnly || !proximity || (coexistMode && engineer.otherEngineer)) {
       spot.current.reset();
       return;
     }
@@ -577,7 +578,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     if (!call) return;
     const ttl = call === "left" || call === "right" || call === "three" ? 1200 : 3000;
     rawSpeak(t(SPOT_KEYS[call]), lang, "spotter", ttl, { holdChannelMs: SPOT_HOLD_MS });
-  }, [data, enabled, proximity, coexistMode, lang, t]);
+  }, [data, enabled, safetyOnly, proximity, coexistMode, lang, t]);
 
   // Garde « pilote occupé » de la file vocale : revérifiée juste avant chaque
   // prise de parole non critique (ingénieur ET coach : fenêtres coordonnées).
@@ -1651,11 +1652,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (player.pit_state === 1 && prevPitState.current !== 1) {
         say("pit:request", t("live.vPitRequest"), "normal", { score: 50 });
       }
-      // ── Sortie des stands — rappel limiteur (pit_state 4 = sortie pit lane) ─
-      if (player.pit_state === 4 && prevPitState.current !== 4) {
-        say("pit:exit", t("live.vPitExitLimiter"), "normal", { score: 60 });
-        debriefSkip.current = true; // out-lap : secteurs non représentatifs
-      }
+      // ── Sortie des stands (pit_state 4) : « go » en fin de service, sinon rappel limiteur ─
+      const exitCall = pitExitCall(prevPitState.current, player.pit_state);
+      if (exitCall === "go") say("pit:go", t("live.vPitGo"), "critical", { ttlMs: 2500 });
+      else if (exitCall === "exit") say("pit:exit", t("live.vPitExitLimiter"), "normal", { score: 60 });
+      if (exitCall) debriefSkip.current = true; // out-lap : secteurs non représentatifs
       prevPitState.current = player.pit_state;
 
       // ── Arrêt au stand effectué (nombre d'arrêts en hausse) ──────────────
@@ -2446,12 +2447,13 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     };
     // Notes du pilote : une famille jugée surtout inutile ou fausse se fait plus rare.
     const own = coexistFilter(cands, coexistMode && engineer.otherEngineer);
-    const allowed = engineer.policy.filter(adjustRated(own, radioLog.stats), policyCtx);
+    // « Tais-toi » en voiture : seule l'alerte de retour en piste passe encore.
+    const allowed = mutedPass(engineer.policy.filter(adjustRated(own, radioLog.stats), policyCtx), safetyOnly);
 
     // ── Arbitrage + diffusion ────────────────────────────────────────────────
     arbiter.current.textRepeatLaps = !full && replay ? TEXT_REPEAT_LAPS : 0;
     // Un candidat retenu ne repasse pas par la politique : le plafond d'incident vaut aussi pour lui.
-    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx));
+    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || mutedPass([c], safetyOnly).length === 0);
     const { spoken } = arbiter.current.decide(allowed, nowS, lapNow, full);
     engineer.policy.commit(spoken, policyCtx);
     radioLog.record(spoken, `${sc.track}|${sc.session}`);
@@ -2502,6 +2504,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   }, [
     data,
     enabled,
+    safetyOnly,
     lang,
     t,
     full,

@@ -256,6 +256,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vTyreStockLow", vars: ["n"], sample: { n: 2 } },
       { key: "vPitRequest", vars: [] },
       { key: "vPitExitLimiter", vars: [] },
+      { key: "vPitGo", vars: [] },
       { key: "vPitDone", vars: [] },
       { key: "vStopTyreMissed", vars: ["wheels"], sample: { wheels: "avant gauche, avant droite" } },
       { key: "vPitWindowOpen", vars: ["lap"], sample: { lap: 26 } },

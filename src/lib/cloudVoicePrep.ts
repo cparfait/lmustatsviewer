@@ -125,6 +125,7 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vFlagFcy",
   "vFlagStopped",
   "vBoxBox",
+  "vPitGo",
   "vPuncture",
   "vWheelDetached",
   "vPenalty",

@@ -58,6 +58,7 @@ import { mentionsPit, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import { parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
+import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
@@ -263,11 +264,24 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
   /** Juron + demande : nom du pilote, pour que l'IA fasse elle-même la remarque. */
   let insultName = "";
   let spokenReply = (text: string) => text;
-  const say = (answer: string, via: AskResult["via"], clip?: FirstRunReply): AskResult => {
+  const say = (answer: string, via: AskResult["via"], clip?: FirstRunReply, recompute?: () => Promise<string>): AskResult => {
     // Réponse de l'IA : elle a déjà fait sa remarque (consigne `insultJabBrief`).
     const text = answer && insultPrefix && via !== "ai" ? `${insultPrefix} ${answer}` : answer;
+    // Nouvelle réponse : celle qui attendait le freinage n'a plus lieu d'être.
+    cancelHeldAnswer();
     if (!gone() && text) {
-      if (clip) {
+      const spoken = spokenReply(text);
+      if (!clip && !(split && via === "ai") && shouldHold(engineer.driver, spoken, Date.now())) {
+        // Ne finirait pas avant le freinage : accusé bref, réponse (recalculée) ensuite.
+        announceAnswer(radioLine(t, "live.spAfterBraking"), lang);
+        holdAnswer({
+          text: spoken,
+          snapshot: () => engineer.driver,
+          speak: (s) => announceAnswer(s, lang),
+          recompute: recompute ? () => recompute().then(spokenReply) : undefined,
+          gone,
+        });
+      } else if (clip) {
         cancelSpeech();
         void playOnboardingClip(clip, lang, text).then((played) => {
           if (!played && !gone()) announceLocal(text, lang);
@@ -439,7 +453,7 @@ What the driver said: "${free}"`,
     }
     if (id === "mute") {
       const next = !useAppStore.getState().voiceAnnouncements;
-      void useAppStore.getState().setVoiceAnnouncements(next);
+      void useAppStore.getState().setVoiceAnnouncements(next, true);
       if (next) announceAnswer(t("live.spUnmuted"), lang);
       else cancelSpeech();
       return { text: next ? t("live.spUnmuted") : "", via: "command" };
@@ -451,7 +465,9 @@ What the driver said: "${free}"`,
       const e = rating ? radioLog.rateLast(rating) : null;
       return say(e ? t("live.spRated", { what: t(`live.rate_${rating}`) }) : t("live.spRateNothing"), "command");
     }
-    return say(answerIntent(id, data, t, opts), via);
+    // Recalcul au moment de parler si la réponse a dû attendre le freinage.
+    const fresh = () => live.getData().then((d) => (d?.session ? answerIntent(id, d, t, opts) : ""));
+    return say(answerIntent(id, data, t, opts), via, undefined, fresh);
   };
 
   // ── 1. Commandes et réponses locales ────────────────────────────────────────

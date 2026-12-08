@@ -115,6 +115,20 @@ export const CHANGELOG: ChangelogEntry[] = [
             it: "Ingegnere di pista: dai i tuoi ordini ai box in una frase (benzina, gomme, mescola, riparazioni, correzioni, «tutto tranne»). Dice cosa comporta (basta per finire, una sosta in più, durata della sosta, gomme nuove rimaste), avvisa quando è troppo tardi e chiede all'IA se non capisce (quell'ordine viene riletto prima di essere impostato).",
           },
           {
+            en: "Race engineer: after “be quiet” he still says “wait” when a car is coming as you rejoin, says “go” at the end of the pit service, and a long answer asked under braking comes after the corner, updated.",
+            fr: "Ingénieur de course : après « tais-toi », il dit encore « attends » si une voiture arrive quand tu repars, dit « go » à la fin du service au stand, et une longue réponse demandée au freinage arrive après le virage, mise à jour.",
+            es: "Ingeniero de carrera: tras «cállate» sigue diciendo «espera» si llega un coche cuando vuelves a pista, dice «go» al final del servicio en boxes, y una respuesta larga pedida en la frenada llega tras la curva, actualizada.",
+            de: "Renningenieur: Nach „sei still“ sagt er weiterhin „warte“, wenn beim Zurückfahren ein Auto kommt, sagt „go“ am Ende des Boxenservice, und eine lange Antwort, die beim Bremsen gefragt wird, kommt aktualisiert nach der Kurve.",
+            it: "Ingegnere di pista: dopo «stai zitto» dice ancora «aspetta» se arriva un'auto quando rientri, dice «vai» alla fine del servizio ai box, e una risposta lunga chiesta in frenata arriva dopo la curva, aggiornata.",
+          },
+          {
+            en: "Setups: pick a setup per session (practice, qualifying, warm-up, race, rain) on its page; the game loads it in the garage when the session changes.",
+            fr: "Setups : choisis un setup par séance (essais, qualif, warm-up, course, pluie) sur sa fiche ; le jeu le charge au garage au changement de séance.",
+            es: "Setups: elige un setup por sesión (libres, clasificación, warm-up, carrera, lluvia) en su ficha; el juego lo carga en el garaje al cambiar de sesión.",
+            de: "Setups: Wähle auf der Setup-Seite ein Setup pro Session (Training, Qualifying, Warm-up, Rennen, Regen); das Spiel lädt es beim Sessionwechsel in der Garage.",
+            it: "Setup: scegli un setup per sessione (prove, qualifica, warm-up, gara, pioggia) nella sua scheda; il gioco lo carica ai box al cambio di sessione.",
+          },
+          {
             en: "Setups: a “Load in game” button loads the setup in LMU's garage.",
             fr: "Setups : un bouton « Charger dans le jeu » charge le setup dans le garage de LMU.",
             es: "Setups: un botón «Cargar en el juego» carga el setup en el garaje de LMU.",

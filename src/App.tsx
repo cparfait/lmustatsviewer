@@ -23,6 +23,7 @@ import { useRacePrep } from "@/lib/racePlan/useRacePrep";
 import { useLiveEvents } from "@/lib/useLiveEvents";
 import { useNeutralSetupCapture } from "@/lib/useNeutralSetupCapture";
 import { usePitAutoEnergy } from "@/lib/usePitAutoEnergy";
+import { useSessionSetupAutoload } from "@/lib/useSessionSetupAutoload";
 import { useBoxDebrief } from "@/lib/useBoxDebrief";
 import { useStreamEvents } from "@/lib/raceEvents";
 import { BoxDebriefCard } from "@/components/BoxDebriefCard";
@@ -125,6 +126,8 @@ export default function App() {
   useNeutralSetupCapture();
   // Énergie au menu des stands réglée toute seule (opt-in, écritures dans le jeu).
   usePitAutoEnergy();
+  // Setup prévu pour la séance (essais, qualif, warm-up, course, pluie) chargé au garage.
+  useSessionSetupAutoload();
   // Bilan au box (Atelier, opt-in) : équilibre du relais + une correction proposée.
   useBoxDebrief();
   // Événements de course pour les widgets de stream (Atelier, opt-in).

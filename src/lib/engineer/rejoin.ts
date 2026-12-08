@@ -89,3 +89,14 @@ export class RejoinWatch {
     return false;
   }
 }
+
+/** Clés qui passent encore quand le pilote a coupé les annonces en voiture (« tais-toi »). */
+export const MUTED_PASS_KEYS: ReadonlySet<string> = new Set(["rejoin:wait"]);
+
+/**
+ * Coupure en voiture : seule l'alerte « attends, voiture qui arrive » reste (sécurité
+ * au retour en piste, comme un ingénieur qui parle malgré la consigne de silence).
+ */
+export function mutedPass<T extends { key: string }>(cands: T[], safetyOnly: boolean): T[] {
+  return safetyOnly ? cands.filter((c) => MUTED_PASS_KEYS.has(c.key)) : cands;
+}

@@ -183,7 +183,7 @@ async function runWheelAction(action: string, t: ReturnType<typeof useTranslatio
   switch (action) {
     case "mute": {
       const next = !st.voiceAnnouncements;
-      await st.setVoiceAnnouncements(next);
+      await st.setVoiceAnnouncements(next, true);
       if (next) announceAnswer(t("live.spUnmuted"), lang);
       else cancelSpeech();
       return;

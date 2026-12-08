@@ -126,6 +126,12 @@ interface AppState {
   menuModules: Record<string, boolean>;
   /** Annonces vocales sur la page Live (off par défaut). */
   voiceAnnouncements: boolean;
+  /**
+   * Annonces coupées en voiture (« tais-toi », bouton du volant, raccourci Mute), pas
+   * dans la configuration : l'ingénieur continue à veiller et ne dit plus que
+   * l'alerte de sécurité « attends » au retour en piste. Non mémorisé.
+   */
+  voiceMutedInCar: boolean;
   /** Coach par virage — mode Drill (§8/§11) : entraînement ciblé sur les virages-chantiers. */
   coachDrill: boolean;
   /** Coach par virage — coaching de stint (§12) : dérive pneus, lift & coast, out-lap. */
@@ -407,7 +413,8 @@ interface AppState {
   setUiPenaltyFeed: (v: boolean) => Promise<void>;
   setOverlayTargetTier: (v: string) => Promise<void>;
   setMenuModule: (key: string, value: boolean) => Promise<void>;
-  setVoiceAnnouncements: (v: boolean) => Promise<void>;
+  /** `inCar` : coupure depuis la voiture (voix, volant, raccourci) → veille de sécurité. */
+  setVoiceAnnouncements: (v: boolean, inCar?: boolean) => Promise<void>;
   setCoachDrill: (v: boolean) => Promise<void>;
   setCoachStint: (v: boolean) => Promise<void>;
   setCoachRisk: (v: boolean) => Promise<void>;
@@ -534,6 +541,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   overlayTargetTier: "competitive",
   menuModules: {},
   voiceAnnouncements: false,
+  voiceMutedInCar: false,
   coachDrill: false,
   coachStint: false,
   coachRisk: false,
@@ -1149,9 +1157,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     await config.set("menu_modules", JSON.stringify(next));
   },
 
-  setVoiceAnnouncements: async (v) => {
+  setVoiceAnnouncements: async (v, inCar = false) => {
     await config.set("voice_announcements", v ? "true" : "false");
-    set({ voiceAnnouncements: v });
+    set({ voiceAnnouncements: v, voiceMutedInCar: !v && inCar });
   },
 
   setCoachDrill: async (v) => {

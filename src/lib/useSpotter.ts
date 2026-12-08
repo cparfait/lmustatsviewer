@@ -50,7 +50,7 @@ export function useSpotter() {
       const tt = tRef.current;
       const lang = langRef.current;
       const next = !useAppStore.getState().voiceAnnouncements;
-      void useAppStore.getState().setVoiceAnnouncements(next);
+      void useAppStore.getState().setVoiceAnnouncements(next, true);
       // À la coupure : silence immédiat (le silence EST la confirmation, et sur
       // la page Live `useVoiceCallouts` re-coupe de toute façon à la désactivation).
       // À la réactivation : confirmation parlée (qui survit, pas de cancel).

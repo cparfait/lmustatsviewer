@@ -38,6 +38,7 @@ import { run as runChassis } from "./suites/chassis.suite";
 import { run as runInsights } from "./suites/insights.suite";
 import { run as runRadioGaps } from "./suites/radioGaps.suite";
 import { run as runPitOrders } from "./suites/pitOrders.suite";
+import { run as runRadioFlow } from "./suites/radioFlow.suite";
 import { run as runNascar } from "./suites/nascar.suite";
 
 runPure();
@@ -73,6 +74,7 @@ runNascar();
 void (async () => {
   await runVoice();
   await runFreeAi();
+  await runRadioFlow();
   runVeille();
   report();
   // Minuteries de fond des modules (compteur de la voix en ligne) : inutile d'attendre.

@@ -23,9 +23,12 @@ import { useVoiceNotes } from "@/lib/useVoiceNotes";
 export function RaceEngineerHost() {
   const { t, i18n } = useTranslation();
   const voiceAnnouncements = useAppStore((s) => s.voiceAnnouncements);
+  const mutedInCar = useAppStore((s) => s.voiceMutedInCar);
   const everywhere = useAppStore((s) => s.announceEverywhere);
   const onLive = useLocation().pathname.startsWith("/live");
-  const active = voiceAnnouncements && (everywhere || onLive);
+  // Coupé en voiture (« tais-toi ») : l'ingénieur veille encore, sécurité seule.
+  const safetyOnly = !voiceAnnouncements && mutedInCar;
+  const active = (voiceAnnouncements || safetyOnly) && (everywhere || onLive);
   const [data, setData] = useState<LiveData | null>(null);
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export function RaceEngineerHost() {
     };
   }, [active]);
 
-  useVoiceCallouts(data, active, i18n.language, t);
-  useVoiceNotes(data, active, i18n.language, t);
+  useVoiceCallouts(data, active, i18n.language, t, safetyOnly);
+  useVoiceNotes(data, active && !safetyOnly, i18n.language, t);
   return null;
 }

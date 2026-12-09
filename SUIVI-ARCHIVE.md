@@ -3,10 +3,18 @@
 > Entrées de journal antérieures au 21/06/2026, sorties de `SUIVI.md` pour l'alléger
 > (le fichier principal dépassait la limite de lecture de 256 Ko). **Aucune perte** :
 > ce fichier conserve l'intégralité de l'historique migration V3 + fonctionnalités.
-> Le journal actif (à partir du 21/06) reste dans `SUIVI.md` §8.
+> Le journal actif (à partir du 21/06) est dans `SUIVI-JOURNAL.md` ; l'état courant dans `SUIVI.md`.
+
+## Sommaire par mois
+
+> 208 entrées, de 2026-06-17 à 2026-05-18. Ordre : du plus récent au plus ancien, comme dans le journal actif.
+
+| Mois | Entrées | Première | Dernière |
+|---|---|---|---|
+| 2026-06 | 138 | 2026-06-01 | 2026-06-17 |
+| 2026-05 | 70 | 2026-05-18 | 2026-05-30 |
 
 ---
-
 ### 2026-06-17 — SessionDetail : colonne logo séparée dans le classement (noms alignés)
 
 - ✅ **Cause** : dans le tableau de classement (`SessionDetail.tsx`, bloc par classe ~1214), le logo et le nom de voiture étaient dans **la même cellule** (`flex gap-1.5`) → le nom se décalait selon la largeur du logo (Cadillac/Genesis larges vs Ferrari étroit), donc colonne non alignée. Les autres tables (Dashboard `:795`, Setups `:995`) mettent le logo dans **sa propre colonne** `w-7` → dans un `<table>` toutes les cellules d'une colonne ont la même largeur, donc les noms démarrent au même x.

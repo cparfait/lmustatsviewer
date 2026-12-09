@@ -1,7 +1,7 @@
 # À faire — lot de corrections issues de l'audit du 4 décembre 2026
 
 > **Destinataire** : Claude Code (ou tout agent travaillant sur ce dépôt).
-> **Source** : `AUDIT-2026-12-04.md` (65 constats, 16 P1). Références données en `fichier:ligne` **au commit `52e3641` (v1.0.10)** — relire le fichier avant d'éditer, la ligne peut avoir bougé ; se fier au nom de fonction cité.
+> **Source** : `docs/audits/AUDIT-2026-12-04.md` (65 constats, 16 P1). Références données en `fichier:ligne` **au commit `52e3641` (v1.0.10)** — relire le fichier avant d'éditer, la ligne peut avoir bougé ; se fier au nom de fonction cité.
 > **Contexte non négociable** : lire `SUIVI.md` §2 (décisions verrouillées) et §3 (règles métier) avant de toucher au calcul. Toute modification visible par l'utilisateur va dans `src/lib/changelog.ts` (5 langues, `dev: true`), et le journal `SUIVI.md` §8 reçoit une entrée datée avec « Prochaine étape ». Réponses, documentation et commentaires en français ; code, variables et noms de fichiers en anglais.
 
 ## Règles de travail pour ce lot
@@ -57,7 +57,7 @@
 | 3.8 | **Ordre des classes** : une seule table exportée (Rust + TS généré ou constantes identiques), départage secondaire, puis **mettre à jour `SUIVI.md` §3.6** (le code dit `LMP2 ELMS = 3`, la doc dit 2) après accord du mainteneur. | `models.rs:9-22`, `commands/queries.rs:767-772`, `lib/utils.ts:26-39`, `lib/engineer/text.ts:39`, `lib/ai/context/records-context.ts:24` | Test : unicité des rangs + valeur conforme à la doc mise à jour ; `rules.suite.ts` cesse d'asserter une liste recopiée. |
 | 3.9 | **Pagination** : ajouter `, s.id DESC` à tous les tris paginés des séances. | `commands/queries.rs:744-748` puis `LIMIT/OFFSET` | Test Rust : deux séances même `event_id` et même type → union des pages 1 et 2 sans doublon. |
 | 3.10 | **Filtre « version ≥ »** : filtrer avec le comparateur segment par segment (ou stocker une clé entière), plus de comparaison de chaînes en SQL. | `commands/queries.rs:731-737`, comparateur existant `:636-648` | Test : versions `9.9000` et `10.0000` avec `≥ 9.9`. |
-| 3.11 | **Divers chiffres** : signe de `best_progression` (`Dashboard.tsx:243`), sentinelles 99 uniformisées (Rust `Option`, jamais de sentinelle en TS : `Profile.tsx:768` vs `Dashboard.tsx:248`), égalités de flottants dans `fastest_laps` (`queries.rs:196`), départage des favoris (`queries.rs:254`). | cf. `AUDIT-2026-12-04.md` §2 P3 | Tests unitaires Rust pour chacun ; aucun « +-3 » ni « P99 » possible. |
+| 3.11 | **Divers chiffres** : signe de `best_progression` (`Dashboard.tsx:243`), sentinelles 99 uniformisées (Rust `Option`, jamais de sentinelle en TS : `Profile.tsx:768` vs `Dashboard.tsx:248`), égalités de flottants dans `fastest_laps` (`queries.rs:196`), départage des favoris (`queries.rs:254`). | cf. `docs/audits/AUDIT-2026-12-04.md` §2 P3 | Tests unitaires Rust pour chacun ; aucun « +-3 » ni « P99 » possible. |
 
 ---
 
@@ -69,7 +69,7 @@
 | 4.2 | Ne plus tenir le `Mutex<Connection>` pendant le scan disque et le parsing : parser d'abord, écrire par lots (ou seconde connexion en lecture pour les commandes de lecture). | `commands/indexer.rs:34-35` + `commands/setup_usage.rs:142` (le thread live a besoin du verrou → plus de trames `live-data`) | Test : indexation lente simulée + `insert_lap` concurrent aboutit en < 100 ms ; les overlays continuent de bouger pendant la réindexation. |
 | 4.3 | `get_live_data` : `async`, et renvoyer l'état par défaut si le thread de polling n'est pas actif (aujourd'hui extraction complète sur le thread appelant). | `commands/live.rs:2834-2850`, `:2734` | `get_live_data` sans jeu < 20 ms côté thread appelant. |
 | 4.4 | Supprimer les `lock().unwrap()` des chemins audio / STT (`unwrap_or_else(|e| e.into_inner())`) : en `panic = "abort"`, une panique tue l'app en pleine course. | `Cargo.toml:75`, `commands/voice_input.rs` (~11 sites), `commands/stt_parakeet.rs:79,90,140` | Un `Mutex` empoisonné ne fait plus tomber le processus (test unitaire sur le helper). |
-| 4.5 | Correctifs ponctuels Rust : `from_hex` refuse le non-ASCII (panique possible, `ai.rs:55-63`), arrêt/démarrage immédiat de la régie et des widgets ne doit plus renvoyer `EADDRINUSE` (`regie.rs:646-655`, `widget_server.rs:599-611`), valeurs `.svm` refusant les caractères de contrôle (`setups.rs:877-888`). | cf. `AUDIT-2026-12-04.md` §1/§4 | Tests unitaires dédiés à chaque cas (dont `regie_start → regie_stop → regie_start`). |
+| 4.5 | Correctifs ponctuels Rust : `from_hex` refuse le non-ASCII (panique possible, `ai.rs:55-63`), arrêt/démarrage immédiat de la régie et des widgets ne doit plus renvoyer `EADDRINUSE` (`regie.rs:646-655`, `widget_server.rs:599-611`), valeurs `.svm` refusant les caractères de contrôle (`setups.rs:877-888`). | cf. `docs/audits/AUDIT-2026-12-04.md` §1/§4 | Tests unitaires dédiés à chaque cas (dont `regie_start → regie_stop → regie_start`). |
 
 ---
 

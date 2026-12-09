@@ -1,0 +1,1885 @@
+[
+ {
+  "file": "COAST.WAV",
+  "flags": 16,
+  "offset": 0,
+  "size": 6460,
+  "zsize": 4967
+ },
+ {
+  "file": "CONEHIT.WAV",
+  "flags": 16,
+  "offset": 4967,
+  "size": 15724,
+  "zsize": 13781
+ },
+ {
+  "file": "CRASH.WAV",
+  "flags": 16,
+  "offset": 18748,
+  "size": 61098,
+  "zsize": 56874
+ },
+ {
+  "file": "Dummy_Starter_ext.wav",
+  "flags": 16,
+  "offset": 75622,
+  "size": 430348,
+  "zsize": 98774
+ },
+ {
+  "file": "Dummy_Starter_int.wav",
+  "flags": 16,
+  "offset": 174396,
+  "size": 429454,
+  "zsize": 98720
+ },
+ {
+  "file": "GRAVEL.WAV",
+  "flags": 16,
+  "offset": 273116,
+  "size": 39248,
+  "zsize": 38311
+ },
+ {
+  "file": "GT3_ABS_in.WAV",
+  "flags": 16,
+  "offset": 311427,
+  "size": 154942,
+  "zsize": 147930
+ },
+ {
+  "file": "GT3_BRAKE_EX.wav",
+  "flags": 16,
+  "offset": 459357,
+  "size": 503814,
+  "zsize": 462306
+ },
+ {
+  "file": "GT3_brake_ext.wav",
+  "flags": 16,
+  "offset": 921663,
+  "size": 256158,
+  "zsize": 229608
+ },
+ {
+  "file": "GT3_BRAKE_IN.WAV",
+  "flags": 16,
+  "offset": 1151271,
+  "size": 188420,
+  "zsize": 166607
+ },
+ {
+  "file": "GT3_BROWNNOISE.WAV",
+  "flags": 16,
+  "offset": 1317878,
+  "size": 960046,
+  "zsize": 912031
+ },
+ {
+  "file": "GT3_CHASSIS_NOISE_EXT.WAV",
+  "flags": 16,
+  "offset": 2229909,
+  "size": 342886,
+  "zsize": 332321
+ },
+ {
+  "file": "GT3_CHASSIS_NOISE_IN.WAV",
+  "flags": 16,
+  "offset": 2562230,
+  "size": 397596,
+  "zsize": 390775
+ },
+ {
+  "file": "GT3_EXT_CRASH_1_car.WAV",
+  "flags": 16,
+  "offset": 2953005,
+  "size": 135886,
+  "zsize": 115806
+ },
+ {
+  "file": "GT3_EXT_CRASH_1_object.WAV",
+  "flags": 16,
+  "offset": 3068811,
+  "size": 24444,
+  "zsize": 18422
+ },
+ {
+  "file": "GT3_EXT_CRASH_1_special.WAV",
+  "flags": 16,
+  "offset": 3087233,
+  "size": 135886,
+  "zsize": 115806
+ },
+ {
+  "file": "GT3_EXT_CRASH_1_wall.WAV",
+  "flags": 16,
+  "offset": 3203039,
+  "size": 101430,
+  "zsize": 89626
+ },
+ {
+  "file": "GT3_EXT_CRASH_2_car.WAV",
+  "flags": 16,
+  "offset": 3292665,
+  "size": 93274,
+  "zsize": 82101
+ },
+ {
+  "file": "GT3_EXT_CRASH_2_object.WAV",
+  "flags": 16,
+  "offset": 3374766,
+  "size": 24446,
+  "zsize": 18628
+ },
+ {
+  "file": "GT3_EXT_CRASH_2_special.WAV",
+  "flags": 16,
+  "offset": 3393394,
+  "size": 93274,
+  "zsize": 82101
+ },
+ {
+  "file": "GT3_EXT_CRASH_2_wall.WAV",
+  "flags": 16,
+  "offset": 3475495,
+  "size": 68686,
+  "zsize": 63238
+ },
+ {
+  "file": "GT3_EXT_CRASH_3_car.WAV",
+  "flags": 16,
+  "offset": 3538733,
+  "size": 113290,
+  "zsize": 99788
+ },
+ {
+  "file": "GT3_EXT_CRASH_3_object.WAV",
+  "flags": 16,
+  "offset": 3638521,
+  "size": 24446,
+  "zsize": 18800
+ },
+ {
+  "file": "GT3_EXT_CRASH_3_special.WAV",
+  "flags": 16,
+  "offset": 3657321,
+  "size": 113290,
+  "zsize": 99788
+ },
+ {
+  "file": "GT3_EXT_CRASH_3_wall.WAV",
+  "flags": 16,
+  "offset": 3757109,
+  "size": 135886,
+  "zsize": 116521
+ },
+ {
+  "file": "GT3_EXT_CRASH_4_car.WAV",
+  "flags": 16,
+  "offset": 3873630,
+  "size": 107664,
+  "zsize": 92234
+ },
+ {
+  "file": "GT3_EXT_CRASH_4_object.WAV",
+  "flags": 16,
+  "offset": 3965864,
+  "size": 24444,
+  "zsize": 19000
+ },
+ {
+  "file": "GT3_EXT_CRASH_4_special.WAV",
+  "flags": 16,
+  "offset": 3984864,
+  "size": 107664,
+  "zsize": 92234
+ },
+ {
+  "file": "GT3_EXT_CRASH_4_wall.WAV",
+  "flags": 16,
+  "offset": 4077098,
+  "size": 93274,
+  "zsize": 80149
+ },
+ {
+  "file": "GT3_EXT_CRASH_5_car.WAV",
+  "flags": 16,
+  "offset": 4157247,
+  "size": 108834,
+  "zsize": 96518
+ },
+ {
+  "file": "GT3_EXT_CRASH_5_object.WAV",
+  "flags": 16,
+  "offset": 4253765,
+  "size": 24446,
+  "zsize": 18985
+ },
+ {
+  "file": "GT3_EXT_CRASH_5_special.WAV",
+  "flags": 16,
+  "offset": 4272750,
+  "size": 108834,
+  "zsize": 96518
+ },
+ {
+  "file": "GT3_EXT_CRASH_5_wall.WAV",
+  "flags": 16,
+  "offset": 4369268,
+  "size": 109368,
+  "zsize": 101070
+ },
+ {
+  "file": "GT3_EXT_SKID_HARD.WAV",
+  "flags": 16,
+  "offset": 4470338,
+  "size": 362666,
+  "zsize": 345646
+ },
+ {
+  "file": "GT3_EXT_SKID_SOFT.WAV",
+  "flags": 16,
+  "offset": 4815984,
+  "size": 165980,
+  "zsize": 153245
+ },
+ {
+  "file": "GT3_GRASSROLL_EXT.WAV",
+  "flags": 16,
+  "offset": 4969229,
+  "size": 289630,
+  "zsize": 276713
+ },
+ {
+  "file": "GT3_GRASSROLL_IN.WAV",
+  "flags": 16,
+  "offset": 5245942,
+  "size": 289630,
+  "zsize": 276714
+ },
+ {
+  "file": "GT3_grassskid_in.wav",
+  "flags": 16,
+  "offset": 5522656,
+  "size": 194636,
+  "zsize": 194691
+ },
+ {
+  "file": "GT3_GRAVELROLL_EXT.WAV",
+  "flags": 16,
+  "offset": 5717347,
+  "size": 326478,
+  "zsize": 316313
+ },
+ {
+  "file": "GT3_GRAVELROLL_IN.WAV",
+  "flags": 16,
+  "offset": 6033660,
+  "size": 324618,
+  "zsize": 314472
+ },
+ {
+  "file": "GT3_gravelskid_in.wav",
+  "flags": 16,
+  "offset": 6348132,
+  "size": 323814,
+  "zsize": 315624
+ },
+ {
+  "file": "GT3_HIT1_car.wav",
+  "flags": 16,
+  "offset": 6663756,
+  "size": 33456,
+  "zsize": 28702
+ },
+ {
+  "file": "GT3_HIT1_object.WAV",
+  "flags": 16,
+  "offset": 6692458,
+  "size": 24444,
+  "zsize": 18422
+ },
+ {
+  "file": "GT3_HIT1_special.wav",
+  "flags": 16,
+  "offset": 6710880,
+  "size": 33456,
+  "zsize": 28694
+ },
+ {
+  "file": "GT3_HIT1_wall.WAV",
+  "flags": 16,
+  "offset": 6739574,
+  "size": 37166,
+  "zsize": 30607
+ },
+ {
+  "file": "GT3_HIT2_car.wav",
+  "flags": 16,
+  "offset": 6770181,
+  "size": 33758,
+  "zsize": 31474
+ },
+ {
+  "file": "GT3_HIT2_object.WAV",
+  "flags": 16,
+  "offset": 6801655,
+  "size": 24446,
+  "zsize": 18628
+ },
+ {
+  "file": "GT3_HIT2_special.wav",
+  "flags": 16,
+  "offset": 6820283,
+  "size": 33758,
+  "zsize": 31468
+ },
+ {
+  "file": "GT3_HIT2_wall.WAV",
+  "flags": 16,
+  "offset": 6851751,
+  "size": 23746,
+  "zsize": 21130
+ },
+ {
+  "file": "GT3_HIT3_car.wav",
+  "flags": 16,
+  "offset": 6872881,
+  "size": 40582,
+  "zsize": 36280
+ },
+ {
+  "file": "GT3_HIT3_object.WAV",
+  "flags": 16,
+  "offset": 6909161,
+  "size": 24446,
+  "zsize": 18800
+ },
+ {
+  "file": "GT3_HIT3_special.wav",
+  "flags": 16,
+  "offset": 6927961,
+  "size": 40582,
+  "zsize": 36282
+ },
+ {
+  "file": "GT3_HIT3_wall.WAV",
+  "flags": 16,
+  "offset": 6964243,
+  "size": 47218,
+  "zsize": 43974
+ },
+ {
+  "file": "GT3_HIT4_car.wav",
+  "flags": 16,
+  "offset": 7008217,
+  "size": 72854,
+  "zsize": 64778
+ },
+ {
+  "file": "GT3_HIT4_object.WAV",
+  "flags": 16,
+  "offset": 7072995,
+  "size": 24444,
+  "zsize": 19000
+ },
+ {
+  "file": "GT3_HIT4_special.wav",
+  "flags": 16,
+  "offset": 7091995,
+  "size": 72854,
+  "zsize": 64785
+ },
+ {
+  "file": "GT3_HIT4_wall.WAV",
+  "flags": 16,
+  "offset": 7156780,
+  "size": 76058,
+  "zsize": 71893
+ },
+ {
+  "file": "GT3_HIT5_car.wav",
+  "flags": 16,
+  "offset": 7228673,
+  "size": 106740,
+  "zsize": 100642
+ },
+ {
+  "file": "GT3_HIT5_object.WAV",
+  "flags": 16,
+  "offset": 7329315,
+  "size": 24446,
+  "zsize": 18985
+ },
+ {
+  "file": "GT3_HIT5_special.wav",
+  "flags": 16,
+  "offset": 7348300,
+  "size": 106740,
+  "zsize": 100641
+ },
+ {
+  "file": "GT3_HIT5_wall.WAV",
+  "flags": 16,
+  "offset": 7448941,
+  "size": 104202,
+  "zsize": 99556
+ },
+ {
+  "file": "GT3_IGNITION_IN.WAV",
+  "flags": 16,
+  "offset": 7548497,
+  "size": 565144,
+  "zsize": 422669
+ },
+ {
+  "file": "GT3_LIMITER_EXT.WAV",
+  "flags": 16,
+  "offset": 7971166,
+  "size": 29482,
+  "zsize": 26436
+ },
+ {
+  "file": "GT3_LIMITER_IN.WAV",
+  "flags": 16,
+  "offset": 7997602,
+  "size": 10040,
+  "zsize": 5733
+ },
+ {
+  "file": "GT3_marbles_high_ext.wav",
+  "flags": 16,
+  "offset": 8003335,
+  "size": 555144,
+  "zsize": 492863
+ },
+ {
+  "file": "GT3_MARBLES_HIGH_IN.WAV",
+  "flags": 16,
+  "offset": 8496198,
+  "size": 743906,
+  "zsize": 678011
+ },
+ {
+  "file": "GT3_marbles_low_ext.wav",
+  "flags": 16,
+  "offset": 9174209,
+  "size": 551020,
+  "zsize": 348906
+ },
+ {
+  "file": "GT3_MARBLES_LOW_IN.WAV",
+  "flags": 16,
+  "offset": 9523115,
+  "size": 508976,
+  "zsize": 367743
+ },
+ {
+  "file": "GT3_ROADROLL_IN.WAV",
+  "flags": 16,
+  "offset": 9890858,
+  "size": 330608,
+  "zsize": 249248
+ },
+ {
+  "file": "GT3_ROADROLL_IN_FL.WAV",
+  "flags": 16,
+  "offset": 10140106,
+  "size": 4434496,
+  "zsize": 3029255
+ },
+ {
+  "file": "GT3_ROADROLL_IN_FR.WAV",
+  "flags": 16,
+  "offset": 13169361,
+  "size": 4434496,
+  "zsize": 3026735
+ },
+ {
+  "file": "GT3_ROADROLL_IN_RL.WAV",
+  "flags": 16,
+  "offset": 16196096,
+  "size": 4434496,
+  "zsize": 3029886
+ },
+ {
+  "file": "GT3_ROADROLL_IN_RR.WAV",
+  "flags": 16,
+  "offset": 19225982,
+  "size": 4434496,
+  "zsize": 3026995
+ },
+ {
+  "file": "GT3_RUMBLEFLAT_EXT.WAV",
+  "flags": 16,
+  "offset": 22252977,
+  "size": 558956,
+  "zsize": 550741
+ },
+ {
+  "file": "GT3_RUMBLEFLAT_EXT4_S19974.WAV",
+  "flags": 16,
+  "offset": 22803718,
+  "size": 157628,
+  "zsize": 151775
+ },
+ {
+  "file": "GT3_RUMBLEFLAT_IN.WAV",
+  "flags": 16,
+  "offset": 22955493,
+  "size": 231950,
+  "zsize": 222071
+ },
+ {
+  "file": "GT3_RUMBLENOISE_EXT3.WAV",
+  "flags": 16,
+  "offset": 23177564,
+  "size": 141138,
+  "zsize": 128339
+ },
+ {
+  "file": "GT3_RUMBLENOISE_L_EXT2.WAV",
+  "flags": 16,
+  "offset": 23305903,
+  "size": 98820,
+  "zsize": 93875
+ },
+ {
+  "file": "GT3_RUMBLENOISE_L_IN.WAV",
+  "flags": 16,
+  "offset": 23399778,
+  "size": 200294,
+  "zsize": 189816
+ },
+ {
+  "file": "GT3_RUMBLENOISE_R_EXT2.WAV",
+  "flags": 16,
+  "offset": 23589594,
+  "size": 98820,
+  "zsize": 94556
+ },
+ {
+  "file": "GT3_RUMBLENOISE_R_IN.WAV",
+  "flags": 16,
+  "offset": 23684150,
+  "size": 200294,
+  "zsize": 190870
+ },
+ {
+  "file": "GT3_RUMBLE_EXT.WAV",
+  "flags": 16,
+  "offset": 23875020,
+  "size": 556232,
+  "zsize": 553566
+ },
+ {
+  "file": "GT3_RUMBLE_EXT4_S19974.WAV",
+  "flags": 16,
+  "offset": 24428586,
+  "size": 157628,
+  "zsize": 152495
+ },
+ {
+  "file": "GT3_RUMBLE_IN.WAV",
+  "flags": 16,
+  "offset": 24581081,
+  "size": 231950,
+  "zsize": 225877
+ },
+ {
+  "file": "GT3_SCRAPE_BARRIER_IN.WAV",
+  "flags": 16,
+  "offset": 24806958,
+  "size": 59076,
+  "zsize": 53029
+ },
+ {
+  "file": "GT3_SCRAPE_EX.wav",
+  "flags": 16,
+  "offset": 24859987,
+  "size": 723376,
+  "zsize": 672691
+ },
+ {
+  "file": "GT3_SCRAPE_EX2.wav",
+  "flags": 16,
+  "offset": 25532678,
+  "size": 356574,
+  "zsize": 340030
+ },
+ {
+  "file": "GT3_SCRAPE_IN.WAV",
+  "flags": 16,
+  "offset": 25872708,
+  "size": 192892,
+  "zsize": 187452
+ },
+ {
+  "file": "GT3_SCRUB_IN.WAV",
+  "flags": 16,
+  "offset": 26060160,
+  "size": 232446,
+  "zsize": 214361
+ },
+ {
+  "file": "GT3_SCRUB_WET_IN.WAV",
+  "flags": 16,
+  "offset": 26274521,
+  "size": 317720,
+  "zsize": 299321
+ },
+ {
+  "file": "GT3_ShiftProtect.wav",
+  "flags": 16,
+  "offset": 26573842,
+  "size": 27386,
+  "zsize": 19708
+ },
+ {
+  "file": "GT3_SHIFT_EXT.WAV",
+  "flags": 16,
+  "offset": 26593550,
+  "size": 55580,
+  "zsize": 46850
+ },
+ {
+  "file": "GT3_SKID_IN.WAV",
+  "flags": 16,
+  "offset": 26640400,
+  "size": 383624,
+  "zsize": 350155
+ },
+ {
+  "file": "GT3_SKID_WET_IN.WAV",
+  "flags": 16,
+  "offset": 26990555,
+  "size": 383624,
+  "zsize": 344302
+ },
+ {
+  "file": "GT3_TC_ext.wav",
+  "flags": 16,
+  "offset": 27334857,
+  "size": 206412,
+  "zsize": 197518
+ },
+ {
+  "file": "GT3_TC_in.wav",
+  "flags": 16,
+  "offset": 27532375,
+  "size": 285720,
+  "zsize": 270873
+ },
+ {
+  "file": "GT3_WET_BROWNNOISE.WAV",
+  "flags": 16,
+  "offset": 27803248,
+  "size": 443756,
+  "zsize": 408927
+ },
+ {
+  "file": "GT3_WET_ROADROLL_IN_FL.WAV",
+  "flags": 16,
+  "offset": 28212175,
+  "size": 4324572,
+  "zsize": 3743861
+ },
+ {
+  "file": "GT3_WET_ROADROLL_IN_FR.WAV",
+  "flags": 16,
+  "offset": 31956036,
+  "size": 4311682,
+  "zsize": 3732856
+ },
+ {
+  "file": "GT3_WET_ROADROLL_IN_RL.WAV",
+  "flags": 16,
+  "offset": 35688892,
+  "size": 4364976,
+  "zsize": 3778873
+ },
+ {
+  "file": "GT3_WET_ROADROLL_IN_RR.WAV",
+  "flags": 16,
+  "offset": 39467765,
+  "size": 4309706,
+  "zsize": 3730727
+ },
+ {
+  "file": "GT3_WET_RUMBLEFLAT_EXT.WAV",
+  "flags": 16,
+  "offset": 43198492,
+  "size": 558956,
+  "zsize": 538977
+ },
+ {
+  "file": "GT3_WET_RUMBLEFLAT_EXT4_S19974.wav",
+  "flags": 16,
+  "offset": 43737469,
+  "size": 169650,
+  "zsize": 154909
+ },
+ {
+  "file": "GT3_WET_RUMBLEFLAT_IN.WAV",
+  "flags": 16,
+  "offset": 43892378,
+  "size": 231950,
+  "zsize": 223113
+ },
+ {
+  "file": "GT3_WET_RUMBLE_EXT.WAV",
+  "flags": 16,
+  "offset": 44115491,
+  "size": 558956,
+  "zsize": 554465
+ },
+ {
+  "file": "GT3_WET_RUMBLE_EXT4_S19974.wav",
+  "flags": 16,
+  "offset": 44669956,
+  "size": 169650,
+  "zsize": 155409
+ },
+ {
+  "file": "GT3_WET_RUMBLE_IN.WAV",
+  "flags": 16,
+  "offset": 44825365,
+  "size": 231950,
+  "zsize": 226800
+ },
+ {
+  "file": "GT3_WIND_EXT.WAV",
+  "flags": 16,
+  "offset": 45052165,
+  "size": 599884,
+  "zsize": 580753
+ },
+ {
+  "file": "GT3_wind_L_in.wav",
+  "flags": 16,
+  "offset": 45632918,
+  "size": 665364,
+  "zsize": 643454
+ },
+ {
+  "file": "GT3_wind_R_in.wav",
+  "flags": 16,
+  "offset": 46276372,
+  "size": 665376,
+  "zsize": 656633
+ },
+ {
+  "file": "GT3_WIPER_FAST_IN.WAV",
+  "flags": 16,
+  "offset": 46933005,
+  "size": 99516,
+  "zsize": 76166
+ },
+ {
+  "file": "GT3_WIPER_SLOW_IN.WAV",
+  "flags": 16,
+  "offset": 47009171,
+  "size": 200386,
+  "zsize": 138160
+ },
+ {
+  "file": "HEAVY_RAIN_INSIDE.WAV",
+  "flags": 16,
+  "offset": 47147331,
+  "size": 898014,
+  "zsize": 831338
+ },
+ {
+  "file": "h_chassis.wav",
+  "flags": 16,
+  "offset": 47978669,
+  "size": 75102,
+  "zsize": 70838
+ },
+ {
+  "file": "h_engine.wav",
+  "flags": 16,
+  "offset": 48049507,
+  "size": 40690,
+  "zsize": 34484
+ },
+ {
+  "file": "h_grassroll.wav",
+  "flags": 16,
+  "offset": 48083991,
+  "size": 53178,
+  "zsize": 47147
+ },
+ {
+  "file": "h_grassskid.wav",
+  "flags": 16,
+  "offset": 48131138,
+  "size": 36020,
+  "zsize": 33075
+ },
+ {
+  "file": "h_gravelroll.wav",
+  "flags": 16,
+  "offset": 48164213,
+  "size": 59526,
+  "zsize": 53576
+ },
+ {
+  "file": "h_gravelskid.wav",
+  "flags": 16,
+  "offset": 48217789,
+  "size": 59424,
+  "zsize": 54661
+ },
+ {
+  "file": "h_hit_car.wav",
+  "flags": 16,
+  "offset": 48272450,
+  "size": 8676,
+  "zsize": 7574
+ },
+ {
+  "file": "h_hit_object.wav",
+  "flags": 16,
+  "offset": 48280024,
+  "size": 4626,
+  "zsize": 3676
+ },
+ {
+  "file": "h_hit_special.wav",
+  "flags": 16,
+  "offset": 48283700,
+  "size": 8676,
+  "zsize": 7774
+ },
+ {
+  "file": "h_hit_wall.wav",
+  "flags": 16,
+  "offset": 48291474,
+  "size": 8676,
+  "zsize": 7574
+ },
+ {
+  "file": "h_limiter.wav",
+  "flags": 16,
+  "offset": 48299048,
+  "size": 32690,
+  "zsize": 25242
+ },
+ {
+  "file": "h_marbles_high.wav",
+  "flags": 16,
+  "offset": 48324290,
+  "size": 135136,
+  "zsize": 107394
+ },
+ {
+  "file": "h_marbles_low.wav",
+  "flags": 16,
+  "offset": 48431684,
+  "size": 92530,
+  "zsize": 73000
+ },
+ {
+  "file": "h_pitlimiter.wav",
+  "flags": 16,
+  "offset": 48504684,
+  "size": 16690,
+  "zsize": 1811
+ },
+ {
+  "file": "h_rumble.wav",
+  "flags": 16,
+  "offset": 48506495,
+  "size": 29166,
+  "zsize": 25651
+ },
+ {
+  "file": "h_rumbleflat.wav",
+  "flags": 16,
+  "offset": 48532146,
+  "size": 31952,
+  "zsize": 28204
+ },
+ {
+  "file": "h_scrape.wav",
+  "flags": 16,
+  "offset": 48560350,
+  "size": 69546,
+  "zsize": 63672
+ },
+ {
+  "file": "h_scrub.wav",
+  "flags": 16,
+  "offset": 48624022,
+  "size": 48690,
+  "zsize": 44516
+ },
+ {
+  "file": "h_shift.wav",
+  "flags": 16,
+  "offset": 48668538,
+  "size": 1438,
+  "zsize": 882
+ },
+ {
+  "file": "h_skid.wav",
+  "flags": 16,
+  "offset": 48669420,
+  "size": 32690,
+  "zsize": 29338
+ },
+ {
+  "file": "h_tc.wav",
+  "flags": 16,
+  "offset": 48698758,
+  "size": 54558,
+  "zsize": 50013
+ },
+ {
+  "file": "IDLE.WAV",
+  "flags": 16,
+  "offset": 48748771,
+  "size": 54030,
+  "zsize": 53859
+ },
+ {
+  "file": "LIGHT_RAIN_INSIDE.WAV",
+  "flags": 16,
+  "offset": 48802630,
+  "size": 1089428,
+  "zsize": 901336
+ },
+ {
+  "file": "LMDh_CHASSIS_NOISE_IN.WAV",
+  "flags": 16,
+  "offset": 49703966,
+  "size": 397596,
+  "zsize": 390775
+ },
+ {
+  "file": "LMDh_in_pump_1.wav",
+  "flags": 16,
+  "offset": 50094741,
+  "size": 267924,
+  "zsize": 117810
+ },
+ {
+  "file": "LMDh_in_shift.wav",
+  "flags": 16,
+  "offset": 50212551,
+  "size": 27238,
+  "zsize": 24145
+ },
+ {
+  "file": "LMHd_transE2_low_ext.wav",
+  "flags": 16,
+  "offset": 50236696,
+  "size": 429896,
+  "zsize": 410711
+ },
+ {
+  "file": "LMHd_transE_low_ext.wav",
+  "flags": 16,
+  "offset": 50647407,
+  "size": 325914,
+  "zsize": 307590
+ },
+ {
+  "file": "LMHd_trans_120_on.wav",
+  "flags": 16,
+  "offset": 50954997,
+  "size": 481112,
+  "zsize": 431709
+ },
+ {
+  "file": "LMHd_trans_162_on.wav",
+  "flags": 16,
+  "offset": 51386706,
+  "size": 452590,
+  "zsize": 399150
+ },
+ {
+  "file": "LMHd_trans_50_off.wav",
+  "flags": 16,
+  "offset": 51785856,
+  "size": 607770,
+  "zsize": 550647
+ },
+ {
+  "file": "LMHd_trans_50_on.wav",
+  "flags": 16,
+  "offset": 52336503,
+  "size": 1026034,
+  "zsize": 934376
+ },
+ {
+  "file": "LMHd_trans_60_on.wav",
+  "flags": 16,
+  "offset": 53270879,
+  "size": 287522,
+  "zsize": 255490
+ },
+ {
+  "file": "LMHd_trans_70_on.wav",
+  "flags": 16,
+  "offset": 53526369,
+  "size": 289108,
+  "zsize": 257364
+ },
+ {
+  "file": "LMHd_trans_high_ext.wav",
+  "flags": 16,
+  "offset": 53783733,
+  "size": 310132,
+  "zsize": 293506
+ },
+ {
+  "file": "LMHd_trans_low_ext.wav",
+  "flags": 16,
+  "offset": 54077239,
+  "size": 208652,
+  "zsize": 193067
+ },
+ {
+  "file": "LMHd_trans_noise.wav",
+  "flags": 16,
+  "offset": 54270306,
+  "size": 216440,
+  "zsize": 69448
+ },
+ {
+  "file": "LMH_CHASSIS_NOISE_IN.WAV",
+  "flags": 16,
+  "offset": 54339754,
+  "size": 397596,
+  "zsize": 390775
+ },
+ {
+  "file": "LMH_IGNITION_IN.WAV",
+  "flags": 16,
+  "offset": 54730529,
+  "size": 586048,
+  "zsize": 425560
+ },
+ {
+  "file": "LMP_BRAKE_EX.wav",
+  "flags": 16,
+  "offset": 55156089,
+  "size": 503814,
+  "zsize": 462306
+ },
+ {
+  "file": "LMP_brake_ext.wav",
+  "flags": 16,
+  "offset": 55618395,
+  "size": 256158,
+  "zsize": 229608
+ },
+ {
+  "file": "LMP_BRAKE_IN.WAV",
+  "flags": 16,
+  "offset": 55848003,
+  "size": 188420,
+  "zsize": 166607
+ },
+ {
+  "file": "LMP_BROWNNOISE.WAV",
+  "flags": 16,
+  "offset": 56014610,
+  "size": 960046,
+  "zsize": 912031
+ },
+ {
+  "file": "LMP_CHASSIS_NOISE_EXT.WAV",
+  "flags": 16,
+  "offset": 56926641,
+  "size": 342886,
+  "zsize": 332321
+ },
+ {
+  "file": "LMP_EXT_CRASH_1_car.WAV",
+  "flags": 16,
+  "offset": 57258962,
+  "size": 135886,
+  "zsize": 115806
+ },
+ {
+  "file": "LMP_EXT_CRASH_1_object.WAV",
+  "flags": 16,
+  "offset": 57374768,
+  "size": 24444,
+  "zsize": 18422
+ },
+ {
+  "file": "LMP_EXT_CRASH_1_special.WAV",
+  "flags": 16,
+  "offset": 57393190,
+  "size": 135886,
+  "zsize": 115806
+ },
+ {
+  "file": "LMP_EXT_CRASH_1_wall.WAV",
+  "flags": 16,
+  "offset": 57508996,
+  "size": 101430,
+  "zsize": 89626
+ },
+ {
+  "file": "LMP_EXT_CRASH_2_car.WAV",
+  "flags": 16,
+  "offset": 57598622,
+  "size": 93274,
+  "zsize": 82101
+ },
+ {
+  "file": "LMP_EXT_CRASH_2_object.WAV",
+  "flags": 16,
+  "offset": 57680723,
+  "size": 24446,
+  "zsize": 18628
+ },
+ {
+  "file": "LMP_EXT_CRASH_2_special.WAV",
+  "flags": 16,
+  "offset": 57699351,
+  "size": 93274,
+  "zsize": 82101
+ },
+ {
+  "file": "LMP_EXT_CRASH_2_wall.WAV",
+  "flags": 16,
+  "offset": 57781452,
+  "size": 68686,
+  "zsize": 63238
+ },
+ {
+  "file": "LMP_EXT_CRASH_3_car.WAV",
+  "flags": 16,
+  "offset": 57844690,
+  "size": 113290,
+  "zsize": 99788
+ },
+ {
+  "file": "LMP_EXT_CRASH_3_object.WAV",
+  "flags": 16,
+  "offset": 57944478,
+  "size": 24446,
+  "zsize": 18800
+ },
+ {
+  "file": "LMP_EXT_CRASH_3_special.WAV",
+  "flags": 16,
+  "offset": 57963278,
+  "size": 113290,
+  "zsize": 99788
+ },
+ {
+  "file": "LMP_EXT_CRASH_3_wall.WAV",
+  "flags": 16,
+  "offset": 58063066,
+  "size": 135886,
+  "zsize": 116521
+ },
+ {
+  "file": "LMP_EXT_CRASH_4_car.WAV",
+  "flags": 16,
+  "offset": 58179587,
+  "size": 107664,
+  "zsize": 92234
+ },
+ {
+  "file": "LMP_EXT_CRASH_4_object.WAV",
+  "flags": 16,
+  "offset": 58271821,
+  "size": 24444,
+  "zsize": 19000
+ },
+ {
+  "file": "LMP_EXT_CRASH_4_special.WAV",
+  "flags": 16,
+  "offset": 58290821,
+  "size": 107664,
+  "zsize": 92234
+ },
+ {
+  "file": "LMP_EXT_CRASH_4_wall.WAV",
+  "flags": 16,
+  "offset": 58383055,
+  "size": 93274,
+  "zsize": 80149
+ },
+ {
+  "file": "LMP_EXT_CRASH_5_car.WAV",
+  "flags": 16,
+  "offset": 58463204,
+  "size": 108834,
+  "zsize": 96518
+ },
+ {
+  "file": "LMP_EXT_CRASH_5_object.WAV",
+  "flags": 16,
+  "offset": 58559722,
+  "size": 24446,
+  "zsize": 18985
+ },
+ {
+  "file": "LMP_EXT_CRASH_5_special.WAV",
+  "flags": 16,
+  "offset": 58578707,
+  "size": 108834,
+  "zsize": 96518
+ },
+ {
+  "file": "LMP_EXT_CRASH_5_wall.WAV",
+  "flags": 16,
+  "offset": 58675225,
+  "size": 109368,
+  "zsize": 101070
+ },
+ {
+  "file": "LMP_EXT_SKID_HARD.WAV",
+  "flags": 16,
+  "offset": 58776295,
+  "size": 362666,
+  "zsize": 345646
+ },
+ {
+  "file": "LMP_EXT_SKID_SOFT.WAV",
+  "flags": 16,
+  "offset": 59121941,
+  "size": 165980,
+  "zsize": 153245
+ },
+ {
+  "file": "LMP_GRASSROLL_EXT.WAV",
+  "flags": 16,
+  "offset": 59275186,
+  "size": 289630,
+  "zsize": 276713
+ },
+ {
+  "file": "LMP_GRASSROLL_IN.WAV",
+  "flags": 16,
+  "offset": 59551899,
+  "size": 289630,
+  "zsize": 276714
+ },
+ {
+  "file": "LMP_grassskid_in.wav",
+  "flags": 16,
+  "offset": 59828613,
+  "size": 194636,
+  "zsize": 194691
+ },
+ {
+  "file": "LMP_GRAVELROLL_EXT.WAV",
+  "flags": 16,
+  "offset": 60023304,
+  "size": 326478,
+  "zsize": 316313
+ },
+ {
+  "file": "LMP_GRAVELROLL_IN.WAV",
+  "flags": 16,
+  "offset": 60339617,
+  "size": 324618,
+  "zsize": 314472
+ },
+ {
+  "file": "LMP_gravelskid_in.wav",
+  "flags": 16,
+  "offset": 60654089,
+  "size": 323814,
+  "zsize": 315624
+ },
+ {
+  "file": "LMP_HIT1_car.wav",
+  "flags": 16,
+  "offset": 60969713,
+  "size": 33456,
+  "zsize": 28702
+ },
+ {
+  "file": "LMP_HIT1_object.WAV",
+  "flags": 16,
+  "offset": 60998415,
+  "size": 24444,
+  "zsize": 18422
+ },
+ {
+  "file": "LMP_HIT1_special.wav",
+  "flags": 16,
+  "offset": 61016837,
+  "size": 33456,
+  "zsize": 28694
+ },
+ {
+  "file": "LMP_HIT1_wall.WAV",
+  "flags": 16,
+  "offset": 61045531,
+  "size": 37166,
+  "zsize": 30607
+ },
+ {
+  "file": "LMP_HIT2_car.wav",
+  "flags": 16,
+  "offset": 61076138,
+  "size": 33758,
+  "zsize": 31474
+ },
+ {
+  "file": "LMP_HIT2_object.WAV",
+  "flags": 16,
+  "offset": 61107612,
+  "size": 24446,
+  "zsize": 18628
+ },
+ {
+  "file": "LMP_HIT2_special.wav",
+  "flags": 16,
+  "offset": 61126240,
+  "size": 33758,
+  "zsize": 31468
+ },
+ {
+  "file": "LMP_HIT2_wall.WAV",
+  "flags": 16,
+  "offset": 61157708,
+  "size": 23746,
+  "zsize": 21130
+ },
+ {
+  "file": "LMP_HIT3_car.wav",
+  "flags": 16,
+  "offset": 61178838,
+  "size": 40582,
+  "zsize": 36280
+ },
+ {
+  "file": "LMP_HIT3_object.WAV",
+  "flags": 16,
+  "offset": 61215118,
+  "size": 24446,
+  "zsize": 18800
+ },
+ {
+  "file": "LMP_HIT3_special.wav",
+  "flags": 16,
+  "offset": 61233918,
+  "size": 40582,
+  "zsize": 36282
+ },
+ {
+  "file": "LMP_HIT3_wall.WAV",
+  "flags": 16,
+  "offset": 61270200,
+  "size": 47218,
+  "zsize": 43974
+ },
+ {
+  "file": "LMP_HIT4_car.wav",
+  "flags": 16,
+  "offset": 61314174,
+  "size": 72854,
+  "zsize": 64778
+ },
+ {
+  "file": "LMP_HIT4_object.WAV",
+  "flags": 16,
+  "offset": 61378952,
+  "size": 24444,
+  "zsize": 19000
+ },
+ {
+  "file": "LMP_HIT4_special.wav",
+  "flags": 16,
+  "offset": 61397952,
+  "size": 72854,
+  "zsize": 64785
+ },
+ {
+  "file": "LMP_HIT4_wall.WAV",
+  "flags": 16,
+  "offset": 61462737,
+  "size": 76058,
+  "zsize": 71893
+ },
+ {
+  "file": "LMP_HIT5_car.wav",
+  "flags": 16,
+  "offset": 61534630,
+  "size": 106740,
+  "zsize": 100642
+ },
+ {
+  "file": "LMP_HIT5_object.WAV",
+  "flags": 16,
+  "offset": 61635272,
+  "size": 24446,
+  "zsize": 18985
+ },
+ {
+  "file": "LMP_HIT5_special.wav",
+  "flags": 16,
+  "offset": 61654257,
+  "size": 106740,
+  "zsize": 100641
+ },
+ {
+  "file": "LMP_HIT5_wall.WAV",
+  "flags": 16,
+  "offset": 61754898,
+  "size": 104202,
+  "zsize": 99556
+ },
+ {
+  "file": "LMP_IGNITION_IN.WAV",
+  "flags": 16,
+  "offset": 61854454,
+  "size": 565144,
+  "zsize": 422669
+ },
+ {
+  "file": "LMP_LIMITER_EXT.WAV",
+  "flags": 16,
+  "offset": 62277123,
+  "size": 29482,
+  "zsize": 26436
+ },
+ {
+  "file": "LMP_LIMITER_IN.WAV",
+  "flags": 16,
+  "offset": 62303559,
+  "size": 10040,
+  "zsize": 5733
+ },
+ {
+  "file": "LMP_marbles_high_ext.wav",
+  "flags": 16,
+  "offset": 62309292,
+  "size": 555144,
+  "zsize": 492863
+ },
+ {
+  "file": "LMP_MARBLES_HIGH_IN.WAV",
+  "flags": 16,
+  "offset": 62802155,
+  "size": 743906,
+  "zsize": 678011
+ },
+ {
+  "file": "LMP_marbles_low_ext.wav",
+  "flags": 16,
+  "offset": 63480166,
+  "size": 551020,
+  "zsize": 348906
+ },
+ {
+  "file": "LMP_MARBLES_LOW_IN.WAV",
+  "flags": 16,
+  "offset": 63829072,
+  "size": 508976,
+  "zsize": 367743
+ },
+ {
+  "file": "LMP_ROADROLL_IN.WAV",
+  "flags": 16,
+  "offset": 64196815,
+  "size": 330608,
+  "zsize": 249248
+ },
+ {
+  "file": "LMP_ROADROLL_IN_FL.WAV",
+  "flags": 16,
+  "offset": 64446063,
+  "size": 4434496,
+  "zsize": 3029255
+ },
+ {
+  "file": "LMP_ROADROLL_IN_FR.WAV",
+  "flags": 16,
+  "offset": 67475318,
+  "size": 4434496,
+  "zsize": 3026735
+ },
+ {
+  "file": "LMP_ROADROLL_IN_RL.WAV",
+  "flags": 16,
+  "offset": 70502053,
+  "size": 4434496,
+  "zsize": 3029886
+ },
+ {
+  "file": "LMP_ROADROLL_IN_RR.WAV",
+  "flags": 16,
+  "offset": 73531939,
+  "size": 4434496,
+  "zsize": 3026995
+ },
+ {
+  "file": "LMP_RUMBLEFLAT_EXT.WAV",
+  "flags": 16,
+  "offset": 76558934,
+  "size": 558956,
+  "zsize": 550741
+ },
+ {
+  "file": "LMP_RUMBLEFLAT_EXT4_S19974.WAV",
+  "flags": 16,
+  "offset": 77109675,
+  "size": 157628,
+  "zsize": 151775
+ },
+ {
+  "file": "LMP_RUMBLEFLAT_IN.WAV",
+  "flags": 16,
+  "offset": 77261450,
+  "size": 231952,
+  "zsize": 225984
+ },
+ {
+  "file": "LMP_RUMBLENOISE_EXT3.WAV",
+  "flags": 16,
+  "offset": 77487434,
+  "size": 141138,
+  "zsize": 128339
+ },
+ {
+  "file": "LMP_RUMBLENOISE_L_EXT2.WAV",
+  "flags": 16,
+  "offset": 77615773,
+  "size": 98820,
+  "zsize": 93875
+ },
+ {
+  "file": "LMP_RUMBLENOISE_R_EXT2.WAV",
+  "flags": 16,
+  "offset": 77709648,
+  "size": 98820,
+  "zsize": 94556
+ },
+ {
+  "file": "LMP_RUMBLE_EXT.WAV",
+  "flags": 16,
+  "offset": 77804204,
+  "size": 556232,
+  "zsize": 553566
+ },
+ {
+  "file": "LMP_RUMBLE_EXT4_S19974.WAV",
+  "flags": 16,
+  "offset": 78357770,
+  "size": 157628,
+  "zsize": 152495
+ },
+ {
+  "file": "LMP_RUMBLE_IN.WAV",
+  "flags": 16,
+  "offset": 78510265,
+  "size": 231950,
+  "zsize": 225877
+ },
+ {
+  "file": "LMP_SCRAPE_BARRIER_IN.WAV",
+  "flags": 16,
+  "offset": 78736142,
+  "size": 59076,
+  "zsize": 53029
+ },
+ {
+  "file": "LMP_SCRAPE_EX2.wav",
+  "flags": 16,
+  "offset": 78789171,
+  "size": 356574,
+  "zsize": 340030
+ },
+ {
+  "file": "LMP_SCRAPE_IN.WAV",
+  "flags": 16,
+  "offset": 79129201,
+  "size": 192892,
+  "zsize": 187452
+ },
+ {
+  "file": "LMP_SCRUB_IN.WAV",
+  "flags": 16,
+  "offset": 79316653,
+  "size": 232446,
+  "zsize": 214361
+ },
+ {
+  "file": "LMP_SCRUB_WET_IN.WAV",
+  "flags": 16,
+  "offset": 79531014,
+  "size": 317720,
+  "zsize": 299321
+ },
+ {
+  "file": "LMP_ShiftProtect.wav",
+  "flags": 16,
+  "offset": 79830335,
+  "size": 27386,
+  "zsize": 19708
+ },
+ {
+  "file": "LMP_SHIFT_EXT.WAV",
+  "flags": 16,
+  "offset": 79850043,
+  "size": 55580,
+  "zsize": 46850
+ },
+ {
+  "file": "LMP_SKID_IN.WAV",
+  "flags": 16,
+  "offset": 79896893,
+  "size": 383624,
+  "zsize": 350155
+ },
+ {
+  "file": "LMP_SKID_WET_IN.WAV",
+  "flags": 16,
+  "offset": 80247048,
+  "size": 383624,
+  "zsize": 344302
+ },
+ {
+  "file": "LMP_TC_ext.wav",
+  "flags": 16,
+  "offset": 80591350,
+  "size": 206412,
+  "zsize": 197518
+ },
+ {
+  "file": "LMP_TC_in.wav",
+  "flags": 16,
+  "offset": 80788868,
+  "size": 285720,
+  "zsize": 270873
+ },
+ {
+  "file": "LMP_WET_BROWNNOISE.WAV",
+  "flags": 16,
+  "offset": 81059741,
+  "size": 443756,
+  "zsize": 408927
+ },
+ {
+  "file": "LMP_WET_ROADROLL_IN_FL.WAV",
+  "flags": 16,
+  "offset": 81468668,
+  "size": 4324572,
+  "zsize": 3743861
+ },
+ {
+  "file": "LMP_WET_ROADROLL_IN_FR.WAV",
+  "flags": 16,
+  "offset": 85212529,
+  "size": 4311682,
+  "zsize": 3732856
+ },
+ {
+  "file": "LMP_WET_ROADROLL_IN_RL.WAV",
+  "flags": 16,
+  "offset": 88945385,
+  "size": 4364976,
+  "zsize": 3778873
+ },
+ {
+  "file": "LMP_WET_ROADROLL_IN_RR.WAV",
+  "flags": 16,
+  "offset": 92724258,
+  "size": 4309706,
+  "zsize": 3730727
+ },
+ {
+  "file": "LMP_WET_RUMBLEFLAT_EXT.WAV",
+  "flags": 16,
+  "offset": 96454985,
+  "size": 558956,
+  "zsize": 538977
+ },
+ {
+  "file": "LMP_WET_RUMBLEFLAT_EXT4_S19974.wav",
+  "flags": 16,
+  "offset": 96993962,
+  "size": 169650,
+  "zsize": 154909
+ },
+ {
+  "file": "LMP_WET_RUMBLEFLAT_IN.WAV",
+  "flags": 16,
+  "offset": 97148871,
+  "size": 231952,
+  "zsize": 227191
+ },
+ {
+  "file": "LMP_WET_RUMBLE_EXT.WAV",
+  "flags": 16,
+  "offset": 97376062,
+  "size": 558956,
+  "zsize": 554465
+ },
+ {
+  "file": "LMP_WET_RUMBLE_EXT4_S19974.wav",
+  "flags": 16,
+  "offset": 97930527,
+  "size": 169650,
+  "zsize": 155409
+ },
+ {
+  "file": "LMP_WET_RUMBLE_IN.WAV",
+  "flags": 16,
+  "offset": 98085936,
+  "size": 231950,
+  "zsize": 226800
+ },
+ {
+  "file": "LMP_WIND_EXT.WAV",
+  "flags": 16,
+  "offset": 98312736,
+  "size": 599884,
+  "zsize": 580753
+ },
+ {
+  "file": "LMP_wind_L_in.wav",
+  "flags": 16,
+  "offset": 98893489,
+  "size": 665364,
+  "zsize": 643454
+ },
+ {
+  "file": "LMP_wind_R_in.wav",
+  "flags": 16,
+  "offset": 99536943,
+  "size": 665376,
+  "zsize": 656633
+ },
+ {
+  "file": "LMP_WIPER_FAST_IN.WAV",
+  "flags": 16,
+  "offset": 100193576,
+  "size": 99516,
+  "zsize": 76166
+ },
+ {
+  "file": "LMP_WIPER_SLOW_IN.WAV",
+  "flags": 16,
+  "offset": 100269742,
+  "size": 200386,
+  "zsize": 138160
+ },
+ {
+  "file": "POWER.WAV",
+  "flags": 16,
+  "offset": 100407902,
+  "size": 87894,
+  "zsize": 87028
+ },
+ {
+  "file": "RUMBLE.WAV",
+  "flags": 16,
+  "offset": 100494930,
+  "size": 2278,
+  "zsize": 2273
+ },
+ {
+  "file": "SampleEvents.json",
+  "flags": 16,
+  "offset": 100497203,
+  "size": 49934,
+  "zsize": 7020
+ },
+ {
+  "file": "SCRUB.WAV",
+  "flags": 16,
+  "offset": 100504223,
+  "size": 174826,
+  "zsize": 173419
+ },
+ {
+  "file": "seat.wav",
+  "flags": 16,
+  "offset": 100677642,
+  "size": 426374,
+  "zsize": 324526
+ },
+ {
+  "file": "SKID.WAV",
+  "flags": 16,
+  "offset": 101002168,
+  "size": 92276,
+  "zsize": 90256
+ },
+ {
+  "file": "STARTER.WAV",
+  "flags": 16,
+  "offset": 101092424,
+  "size": 13614,
+  "zsize": 7227
+ },
+ {
+  "file": "TURBO_DUMP_HIGH_7.WAV",
+  "flags": 16,
+  "offset": 101099651,
+  "size": 74370,
+  "zsize": 68829
+ },
+ {
+  "file": "TURBO_DUMP_LOW_7.WAV",
+  "flags": 16,
+  "offset": 101168480,
+  "size": 71248,
+  "zsize": 60545
+ },
+ {
+  "file": "TURBO_DUMP_MED_7.WAV",
+  "flags": 16,
+  "offset": 101229025,
+  "size": 90034,
+  "zsize": 79336
+ },
+ {
+  "file": "TURBO_HISS_2.WAV",
+  "flags": 16,
+  "offset": 101308361,
+  "size": 139012,
+  "zsize": 136405
+ },
+ {
+  "file": "TURBO_WHINE_2.WAV",
+  "flags": 16,
+  "offset": 101444766,
+  "size": 274216,
+  "zsize": 272385
+ },
+ {
+  "file": "UI_AMBIENCE_SHOWROOM.WAV",
+  "flags": 16,
+  "offset": 101717151,
+  "size": 44172392,
+  "zsize": 39605138
+ },
+ {
+  "file": "UI_AMBIENCE_START_SCREEN.WAV",
+  "flags": 16,
+  "offset": 141322289,
+  "size": 17992878,
+  "zsize": 16481493
+ },
+ {
+  "file": "UI_CLICK.WAV",
+  "flags": 16,
+  "offset": 157803782,
+  "size": 23144,
+  "zsize": 8297
+ },
+ {
+  "file": "UI_HOVER.WAV",
+  "flags": 16,
+  "offset": 157812079,
+  "size": 18536,
+  "zsize": 5056
+ }
+]

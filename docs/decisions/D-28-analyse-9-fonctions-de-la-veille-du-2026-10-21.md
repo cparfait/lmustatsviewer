@@ -1,0 +1,6 @@
+# D-28 — Analyse : 9 fonctions de la veille du 2026-10-21, toujours actives
+
+> Décision verrouillée, contenu repris **mot pour mot** de `SUIVI.md` §2 (déplacement du 2026-12-09).
+> Ne pas modifier sans demande explicite du mainteneur ; une nouvelle décision crée un nouveau fichier.
+
+**Décidé (mainteneur, 2026-12-02 : « mettre tout ça actif et ne pas permettre de désactiver »)** — `an_telemetry_link`, `an_official_laps`, `an_evidence_cards`, `an_consistency_dots`, `an_best_session`, `an_peak_pedals`, `an_telemetry_diag`, `an_corner_bubble`, `an_chassis_lanes` n'ont plus d'interrupteur (exception à « Nouveautés issues de la veille : désactivé par défaut ») : `ALWAYS_ON` dans `configFlag.ts`, la valeur enregistrée n'est plus lue. Le bloc « Analyse : nouveautés » de la Config disparaît ; restent les cibles des objectifs de la semaine (0 = objectif masqué). **Exceptions : `an_weekly_goals`** (objectifs de la semaine) reste désactivable, actif par défaut ; **`an_fine_corners`** (détection fine des virages) garde son interrupteur, éteint par défaut, en mode expert — elle change les virages du coach en direct et n'a jamais été validée en piste (les 10 autres : tests automatiques, plusieurs jamais vues à l'écran, à contrôler avant de publier la 1.0.10).

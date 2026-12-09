@@ -1,29 +1,51 @@
-# Instructions pour Codex (et tout assistant IA) — LMU Stats Viewer V3
+# Instructions aux assistants IA — LMU Stats Viewer V3
 
 ## À lire en premier
 
-**Avant toute action sur ce projet, lire `SUIVI.md` à la racine.**
-Il contient : objectif, décisions verrouillées, règles métier extraites de la V1, inventaire des pages, plan par phases, journal de bord.
+**Avant toute action sur ce projet : lire `SUIVI.md` (≈ 340 lignes, une seule lecture), puis la première entrée de `SUIVI-JOURNAL.md`.**
+`SUIVI.md` porte l'état courant : objectif (§1), décisions verrouillées (§2, une par fichier dans
+`docs/decisions/`), règles métier (§3), historique des pages (§4), phases (§5), reprise (§6),
+points ouverts triés (§7). `SUIVI-JOURNAL.md` est l'historique verbatim, du plus récent au plus
+ancien ; `SUIVI-ARCHIVE.md` couvre l'avant 21/06/2026.
 
-## Maintenance de SUIVI.md
+Ne pas lire le journal en entier : il fait ~10 500 lignes. Une entrée = une session.
+
+## Maintenance
 
 À **chaque** session de travail :
-1. Nouvelle décision structurante → section 2.
-2. Phase démarrée / terminée → section 5.
-3. Point ouvert résolu/découvert → section 7.
-4. **Toujours** : ajouter une entrée datée au Journal de bord (section 8) avec une « Prochaine étape » concrète.
+
+1. Nouvelle décision structurante → un **nouveau** fichier `docs/decisions/D-43-….md` + une ligne
+   dans le tableau §2. On ne modifie pas une décision existante sans demande explicite du mainteneur.
+2. Phase démarrée / terminée → §5 de `SUIVI.md`.
+3. Point ouvert résolu ou découvert → `docs/open-points/POINTS-OUVERTS.md`, puis le triage §7
+   (entrées ouvertes, risques 🔴, clos ✅).
+4. **Toujours** : une entrée datée **en tête** de `SUIVI-JOURNAL.md` — `### YYYY-MM-DD — Titre`,
+   marqueurs ✅ fait / ⏳ en attente / ❌ bloqué / 📋 prochaine étape. Jamais en fin de fichier
+   (l'ordre est le plus récent en premier ; une entrée ajoutée à la fin est perdue de vue).
 
 ## Changelog utilisateur
 
 Toute modification visible par l'utilisateur (correctif, nouveauté, changement de
 comportement) doit être **loguée dans `src/lib/changelog.ts`** dans la foulée, sans
 attendre la publication : entrée de la prochaine version, `dev: true` tant qu'elle
-n'est pas sortie, `localized: true` avec les 5 langues (FR/EN/ES/DE/IT). `SUIVI.md` (section 8) est le
-journal *technique* — il ne remplace pas le changelog *utilisateur*.
+n'est pas sortie, `localized: true` avec les 5 langues (FR/EN/ES/DE/IT). Le journal
+technique (`SUIVI-JOURNAL.md`) ne remplace pas le changelog utilisateur.
 
 ## Règle d'or
 
-La migration depuis la V1 PHP est **terminée** : la V3 fait foi. Les calculs et affichages se basent sur le code TypeScript/Rust actuel et sur `SUIVI.md` (règles métier verrouillées). La V1 PHP n'est plus une référence.
+La migration depuis la V1 PHP est **terminée** : la V3 fait foi. Les calculs et affichages se
+basent sur le code TypeScript/Rust actuel et sur les règles **verrouillées en `SUIVI.md` §3**.
+La V1 PHP n'est plus une référence : on ne la relit pas pour décider, et une divergence entre le
+code et une règle se tranche par une décision (§2), pas en relisant le PHP.
+
+## Rangement des documents
+
+- `COACH-LIVE-SPEC.md`, `COMMUNITY-SPEC.md`, `PLAN-VOIX-PREPAREE.md`, `VISITE-VOIX.md` : specs
+  vivantes, **citées par le code Rust/TS** — ne pas les déplacer.
+- `VALIDATION-EN-JEU.md` (à prouver en piste), `RELEASE.md` (publier), `MAINTENANCE.md` (entretenir) :
+  listes d'action à la racine.
+- `docs/audits/`, `docs/analyses/`, `docs/releases/`, `docs/specs/` : rapports datés et specs figées.
+  Un nouveau rapport daté va dans le dossier correspondant, pas à la racine.
 
 ## Langue
 

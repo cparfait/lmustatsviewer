@@ -1,0 +1,50 @@
+# Décisions verrouillées — index
+
+> 44 décisions. Chaque fichier est la copie verbatim de la ligne correspondante de
+> `SUIVI.md` §2 (état au 2026-12-09). L'ordre est celui de la table d'origine.
+
+| # | Décision | Fichier |
+|---|---|---|
+| D-01 | Stack | [D-01-stack.md](D-01-stack.md) |
+| D-02 | Backend | [D-02-backend.md](D-02-backend.md) |
+| D-03 | Base | [D-03-base.md](D-03-base.md) |
+| D-04 | Initialisation | [D-04-initialisation.md](D-04-initialisation.md) |
+| D-05 | Périmètre | [D-05-perimetre.md](D-05-perimetre.md) |
+| D-06 | NON retenu de V2 | [D-06-non-retenu-de-v2.md](D-06-non-retenu-de-v2.md) |
+| D-07 | Garage / car_config | [D-07-garage-car-config.md](D-07-garage-car-config.md) |
+| D-08 | Langues | [D-08-langues.md](D-08-langues.md) |
+| D-09 | Thèmes | [D-09-themes.md](D-09-themes.md) |
+| D-10 | Essai de palettes LMU (2026-12-06) | [D-10-essai-de-palettes-lmu-2026-12-06.md](D-10-essai-de-palettes-lmu-2026-12-06.md) |
+| D-11 | Palettes aux couleurs du jeu (2026-12-06) | [D-11-palettes-aux-couleurs-du-jeu-2026-12-06.md](D-11-palettes-aux-couleurs-du-jeu-2026-12-06.md) |
+| D-12 | Couleurs de position dans Classements (2026-12-06) | [D-12-couleurs-de-position-dans-classements-2026-12.md](D-12-couleurs-de-position-dans-classements-2026-12.md) |
+| D-13 | Titres des classements (2026-12-06) | [D-13-titres-des-classements-2026-12-06.md](D-13-titres-des-classements-2026-12-06.md) |
+| D-14 | Logo de l’en-tête (2026-12-06) | [D-14-logo-de-l-en-tete-2026-12-06.md](D-14-logo-de-l-en-tete-2026-12-06.md) |
+| D-15 | Premier lancement (2026-12-06) | [D-15-premier-lancement-2026-12-06.md](D-15-premier-lancement-2026-12-06.md) |
+| D-16 | Voix Piper française (2026-12-06) | [D-16-voix-piper-francaise-2026-12-06.md](D-16-voix-piper-francaise-2026-12-06.md) |
+| D-17 | Ordre de Configuration (2026-12-06) | [D-17-ordre-de-configuration-2026-12-06.md](D-17-ordre-de-configuration-2026-12-06.md) |
+| D-18 | Visite guidée (2026-12-06) | [D-18-visite-guidee-2026-12-06.md](D-18-visite-guidee-2026-12-06.md) |
+| D-19 | Choix du modèle Ollama local (2026-12-06) | [D-19-choix-du-modele-ollama-local-2026-12-06.md](D-19-choix-du-modele-ollama-local-2026-12-06.md) |
+| D-20 | Distribution | [D-20-distribution.md](D-20-distribution.md) |
+| D-21 | Langue de travail | [D-21-langue-de-travail.md](D-21-langue-de-travail.md) |
+| D-22 | Cadence | [D-22-cadence.md](D-22-cadence.md) |
+| D-23 | Pas de données mockées | [D-23-pas-de-donnees-mockees.md](D-23-pas-de-donnees-mockees.md) |
+| D-24 | Overlays en VR | [D-24-overlays-en-vr.md](D-24-overlays-en-vr.md) |
+| D-25 | Nouveautés issues de la veille | [D-25-nouveautes-issues-de-la-veille.md](D-25-nouveautes-issues-de-la-veille.md) |
+| D-26 | Annonces de course (passe 2026-10-18) | [D-26-annonces-de-course-passe-2026-10-18.md](D-26-annonces-de-course-passe-2026-10-18.md) |
+| D-27 | Ingénieur : 8 réglages de la veille du 2026-12-02 | [D-27-ingenieur-8-reglages-de-la-veille-du-2026-12-0.md](D-27-ingenieur-8-reglages-de-la-veille-du-2026-12-0.md) |
+| D-28 | Analyse : 9 fonctions de la veille du 2026-10-21, toujours actives | [D-28-analyse-9-fonctions-de-la-veille-du-2026-10-21.md](D-28-analyse-9-fonctions-de-la-veille-du-2026-10-21.md) |
+| D-29 | Config : vue d'ensemble + 9 menus (Crédits à part, Coach IA, Outils fusionné dans Maintenance), tout visible (plus de « Plus de réglages » depuis le 2026-12-03 soir, demande de Cris) | [D-29-config-vue-d-ensemble-9-menus-credits-a-part-c.md](D-29-config-vue-d-ensemble-9-menus-credits-a-part-c.md) |
+| D-30 | Setup chargé reconnu en piste | [D-30-setup-charge-reconnu-en-piste.md](D-30-setup-charge-reconnu-en-piste.md) |
+| D-31 | Setup complet depuis le Coach IA | [D-31-setup-complet-depuis-le-coach-ia.md](D-31-setup-complet-depuis-le-coach-ia.md) |
+| D-33 | Débit des annonces live | [D-33-debit-des-annonces-live.md](D-33-debit-des-annonces-live.md) |
+| D-34 | Références circuit | [D-34-references-circuit.md](D-34-references-circuit.md) |
+| D-35 | Base communautaire | [D-35-base-communautaire.md](D-35-base-communautaire.md) |
+| D-36 | Site unique | [D-36-site-unique.md](D-36-site-unique.md) |
+| D-37 | Aides de pilotage publiques | [D-37-aides-de-pilotage-publiques.md](D-37-aides-de-pilotage-publiques.md) |
+| D-38 | Mémoire des filtres | [D-38-memoire-des-filtres.md](D-38-memoire-des-filtres.md) |
+| D-39 | Overlays in-game | [D-39-overlays-in-game.md](D-39-overlays-in-game.md) |
+| D-40 | Moteurs de voix | [D-40-moteurs-de-voix.md](D-40-moteurs-de-voix.md) |
+| D-41 | Fournisseurs IA gratuits | [D-41-fournisseurs-ia-gratuits.md](D-41-fournisseurs-ia-gratuits.md) |
+| D-42 | Ordres du stand à la voix | [D-42-ordres-du-stand-a-la-voix.md](D-42-ordres-du-stand-a-la-voix.md) |
+| D-43 | Alerte de blocage / plat retirée (2026-12-09) | [D-43-alerte-de-blocage-retiree.md](D-43-alerte-de-blocage-retiree.md) |
+| D-44 | Aucun doublon avec les voix du jeu (2026-12-09) | [D-44-aucun-doublon-voix-du-jeu.md](D-44-aucun-doublon-voix-du-jeu.md) |

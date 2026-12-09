@@ -73,6 +73,11 @@ zz_V2/
 # Fichier de setup de test (artefact local, inutile dans le dépôt)
 src-tauri/DOM.svm
 
+# Archives .mas du jeu LMU copiées pour analyse (lourdes, propriétaires Studio 397)
+docs/lmu-sounds/*.mas
+# Sorties de l'outil d'extraction (en-têtes déchiffrés, WAV extraits)
+docs/lmu-sounds/tools/out/
+
 # Service communautaire : sauvegardes locales
 community/backups/
 community/.deploy.env
@@ -105,3 +110,6 @@ brag-output/
 
 # Paquets de voix préparée générés (scripts/voice-pack)
 /voice-pack/
+
+# notes de version générées par scripts/release-notes.mjs (artefact, pas une source)
+notes.md

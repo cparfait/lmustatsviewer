@@ -1,0 +1,1183 @@
+[
+ {
+  "event": "CarAheadOffTrack",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "CheckeredFlagPlayer",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Chequered flag - race over; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={full:[Player,Teammate]}",
+  "flow": [
+   "32_checkered_flag.WAV"
+  ],
+  "notification": "Chequered flag - race over",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "ClosingGapAhead",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "CriticalVirtEnergy",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "DeltaOnLeader",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "DriverAheadSpun",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "FallingBehind",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "FastestLapOfRace",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "FormationLeftLane",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "FormationRightLane",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "HalfTimeWarning",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "HourUpdate",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "LowFuel",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "LowVirtEnergy",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "PlayerDamageCar",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "PlayerPos1",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "PracEndedGarage",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "PracEndedOnTrack",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "PracLeavePits",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "QualifyHasStarted",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "QualLeavePits",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "RaceEndPodium",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "RaceEndWin",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "RaceStartUpcoming",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "RequestPit",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "TireWearWarning",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "TiresTooColdWarning",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "TiresTooHotWarning",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "WrongWeatherTyres",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "RaceTimeRemaining",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Time Remaining: {}:{}:{}; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Time Remaining: {}:{}:{}",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "Caution",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "leader_yellow.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "CautionClosed",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "leader_yellow_closed.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "CautionEnd",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "38_remove_fcy.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "CautionEndDouble",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "caution_end_double.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "FormationStart",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "11_start_formationlap.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notificationType"
+  ]
+ },
+ {
+  "event": "GreenFlag",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "<SayVehClass> 13_green_flag.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "notificationType",
+   "sequence"
+  ]
+ },
+ {
+  "event": "LaptimeHundredth",
+  "type": "raceEngineer",
+  "props": "notificationType=raceEngineer; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.25",
+  "flow": [
+   "switch(Input1RoundFunc,100,60000,10){0⇒, 1⇒, {'min': 2, 'max': 9}→[switch(Input1RoundFunc,100,60000,10){2→engineer_numbers_20.wav, 3→engineer_numbers_30.wav, 4→engineer_numbers_40.wav, 5→engineer_numbers_50.wav, 6→engineer_numbers_60.wav, 7→engineer_numbers_70.wav, 8→engineer_numbers_80.wav, 9→engineer_numbers_90.wav} switch(Input1RoundFunc,100,6000,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}]} switch(Input1RoundFunc,100,1000,6){0→[switch(Input1RoundFunc,100,6000,0){{'min': 1, 'max': 99}→engineer_numbers_0.wav} switch(Input1RoundFunc,100,100,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}], 1⇒, {'min': 2, 'max': 5}→[switch(Input1RoundFunc,100,1000,6){2→engineer_numbers_20.wav, 3→engineer_numbers_30.wav, 4→engineer_numbers_40.wav, 5→engineer_numbers_50.wav} switch(Input1RoundFunc,100,100,10){1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}]} engineer_point.wav switch(Input1RoundFunc,100,10,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav} switch(Input1RoundFunc,100,1,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "break",
+   "notificationType",
+   "priority",
+   "probability",
+   "sequence",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "LaptimeTenth",
+  "type": "raceEngineer",
+  "props": "notificationType=raceEngineer; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "switch(Input1RoundFunc,10,6000,10){0⇒, 1⇒, {'min': 2, 'max': 9}→[switch(Input1RoundFunc,10,6000,10){2→engineer_numbers_20.wav, 3→engineer_numbers_30.wav, 4→engineer_numbers_40.wav, 5→engineer_numbers_50.wav, 6→engineer_numbers_60.wav, 7→engineer_numbers_70.wav, 8→engineer_numbers_80.wav, 9→engineer_numbers_90.wav} switch(Input1RoundFunc,10,600,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}]} switch(Input1RoundFunc,10,100,6){0→[switch(Input1RoundFunc,10,600,0){{'min': 1, 'max': 99}→engineer_numbers_0.wav} switch(Input1RoundFunc,10,10,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}], 1⇒, {'min': 2, 'max': 5}→[switch(Input1RoundFunc,10,100,6){2→engineer_numbers_20.wav, 3→engineer_numbers_30.wav, 4→engineer_numbers_40.wav, 5→engineer_numbers_50.wav} switch(Input1RoundFunc,10,10,10){1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}]} engineer_point.wav switch(Input1RoundFunc,10,1,10){0→engineer_numbers_0.wav, 1→engineer_numbers_1.wav, 2→engineer_numbers_2.wav, 3→engineer_numbers_3.wav, 4→engineer_numbers_4.wav, 5→engineer_numbers_5.wav, 6→engineer_numbers_6.wav, 7→engineer_numbers_7.wav, 8→engineer_numbers_8.wav, 9→engineer_numbers_9.wav}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "sequence",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "SayNumberTensOnes",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.0",
+  "flow": [
+   "switch(Input1IntFunc,1,1,100){1→numbers_1.WAV, 2→numbers_2.WAV, 3→numbers_3.WAV, 4→numbers_4.WAV, 5→numbers_5.WAV, 6→numbers_6.WAV, 7→numbers_7.WAV, 8→numbers_8.WAV, 9→numbers_9.WAV, 10→numbers_10.WAV, 11→numbers_11.WAV, 12→numbers_12.WAV, 13→numbers_13.WAV, 14→numbers_14.WAV, 15→numbers_15.WAV, 16→numbers_16.WAV, 17→numbers_17.WAV, 18→numbers_18.WAV, 19→numbers_19.WAV, {'min': 20, 'max': 99}→[switch(Input1IntFunc,1,10,10){2→numbers_20.WAV, 3→numbers_30.WAV, 4→numbers_40.WAV, 5→numbers_50.WAV, 6→numbers_60.WAV, 7→numbers_70.WAV, 8→numbers_80.WAV, 9→numbers_90.WAV} switch(Input1IntFunc,1,1,10){1→numbers_1.WAV, 2→numbers_2.WAV, 3→numbers_3.WAV, 4→numbers_4.WAV, 5→numbers_5.WAV, 6→numbers_6.WAV, 7→numbers_7.WAV, 8→numbers_8.WAV, 9→numbers_9.WAV}]}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "break",
+   "comment",
+   "notificationType",
+   "priority",
+   "probability",
+   "spacing",
+   "switch",
+   "timeout"
+  ]
+ },
+ {
+  "event": "SayNumber",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.0",
+  "flow": [
+   "switch(Input1IntFunc,1,1,1000){0→numbers_0.WAV, {'min': 1, 'max': 99}→<SayNumberTensOnes>, {'min': 100, 'max': 999}⇒}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "break",
+   "comment",
+   "notificationType",
+   "priority",
+   "probability",
+   "spacing",
+   "switch",
+   "timeout"
+  ]
+ },
+ {
+  "event": "SayVehClass",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.0",
+  "flow": [
+   "switch(Input1IntFunc,1,1,0){0→0_hypercar.WAV, 1→todo.wav, 2→0_LMP2.WAV, 3→0_LMP2.WAV, 4→0_LMP3.WAV, 5→0_GTE.WAV, 6→0_LMGT3.WAV, 7→0_innovative_car.WAV}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "break",
+   "comment",
+   "notificationType",
+   "priority",
+   "probability",
+   "spacing",
+   "switch",
+   "timeout"
+  ]
+ },
+ {
+  "event": "SayPenaltyReason",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector",
+  "flow": [
+   "switch(Input1IntFunc,1,1,0){1→Reason_1_track_limits.WAV, 2→Reason_2_start_procedure.WAV, 3→Reason_3_speeding.WAV, 4→Reason_4_track_limits.WAV, 5→Reason_5_contact.WAV, 6→Reason_6_rejoyn.WAV, 7→Reason_7_virtual_energy.WAV, 8→Reason_8_yellow_flags.WAV, 9→Reason_9_blue_flags.WAV, 10→Reason_10_safety_car.WAV, 11→Reason_11_driving.WAV, 12→Reason_12_unsafe_release.WAV, 13→todo.wav, 14→todo.wav}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "comment",
+   "notificationType",
+   "switch"
+  ]
+ },
+ {
+  "event": "Pending",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "lmu_flag_yellow_2.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "PendingClosed",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "lmu_flag_yellow_2.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "PendingFrozen",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "lmu_flag_yellow.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "PendingFrozenClosed",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "lmu_flag_yellow.wav"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "PenaltyMassApplied",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Car {} has {}{} penalty mass applied; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Car {} has {}{} penalty mass applied",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "PitsOpenRace",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=0.8; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={full:[Global]}; notificationVerbosity={full:[Global]}",
+  "flow": [
+   "5_pitlane_open.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "PlayerLaptime",
+  "type": "raceEngineer",
+  "props": "notificationType=raceEngineer; spacing=0.0; priority=0.5; probability=1.0; timeout=10.0; break=0.25; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [
+   "{...} switch(Input1RoundFunc,100,600000,0){0→<LaptimeHundredth>}"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "sequence",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "RaceStartGreen",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=5.0; priority=1.0; probability=1.0; timeout=10.0; break=2.0; audioVerbosity={limited:[Global]}; notificationVerbosity={limited:[Global]}",
+  "flow": [
+   "13_green_flag.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "break",
+   "file",
+   "notificationType",
+   "notificationVerbosity",
+   "priority",
+   "probability",
+   "spacing",
+   "timeout"
+  ]
+ },
+ {
+  "event": "TurnSpeedLimiterOffReminder",
+  "type": "raceEngineer",
+  "props": "notificationType=raceEngineer; notification=Turn off speed limiter: {}; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Turn off speed limiter: {}",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "TurnSpeedLimiterOffReminderNoBind",
+  "type": "raceEngineer",
+  "props": "notificationType=raceEngineer; notification=Your speed limiter is on but you haven't assigned a control to turn it off; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Your speed limiter is on but you haven't assigned a control to turn it off",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "PitlaneClosedDuringFormation",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Pit lane closed during formation lap. You must drive through the pit lane; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 36_pitlane_closed_formation_lap.WAV"
+  ],
+  "notification": "Pit lane closed during formation lap. You must drive through the pit lane",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationDuration",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "PenaltyRemovedByLiveSteward",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Car {} has {} penalty removed by live steward; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Car {} has {} penalty removed by live steward",
+  "raw_keys": [
+   "notification",
+   "notificationDuration",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "WrongWay",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Wrong Way; spacing=30; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 33_wrong_way.WAV"
+  ],
+  "notification": "Wrong Way",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationDuration",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "WrongWayUndo",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": [
+   "stops"
+  ]
+ },
+ {
+  "event": "DrivingInDarkWithoutHeadlights",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Driving In Dark Without Headlights; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Driving In Dark Without Headlights",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "TurnOnHeadlightsNow",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=TURN ON YOUR HEADLIGHTS NOW: {}; spacing=30; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 35_headlights_now.WAV"
+  ],
+  "notification": "TURN ON YOUR HEADLIGHTS NOW: {}",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "TurnOnHeadlights",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Turn on your headlights: {}; spacing=30; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 34_headlights.WAV"
+  ],
+  "notification": "Turn on your headlights: {}",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "OneLapAlsoDeducted",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Car {}. 1 Lap Also Deducted; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Car {}. 1 Lap Also Deducted",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "LapsAlsoDeducted",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Car {}. {} Laps Also Deducted; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Car {}. {} Laps Also Deducted",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "DrivingTooSlowMovedToEndOfLine",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Driving Too Slow: Moved To End Of Line; audioVerbosity={limited:[Player]}; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Driving Too Slow: Moved To End Of Line",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "MustDriveThroughPitlane",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=You must drive through the pit lane and wait for the green light at the pit exit.; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 37_pitlane_exit.WAV"
+  ],
+  "notification": "You must drive through the pit lane and wait for the green light at the pit exit.",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationDuration",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "SkippingFormationLap",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Skipping Formation Lap ...; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Skipping Formation Lap ...",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "Minimum Drive Time Achieved",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Minimum Drive Time Achieved; notificationVerbosity={limited:[Player]}",
+  "flow": [],
+  "notification": "Minimum Drive Time Achieved",
+  "raw_keys": [
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "PressToSkipFormation",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Press {} To Skip Formation Lap; spacing=0.0; notificationVerbosity={limited:[Global]}",
+  "flow": [],
+  "notification": "Press {} To Skip Formation Lap",
+  "raw_keys": [
+   "notification",
+   "notificationDuration",
+   "notificationType",
+   "notificationVerbosity",
+   "spacing"
+  ]
+ },
+ {
+  "event": "TrackSurfaceIsSlippery",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Caution - slippery conditions; audioVerbosity={full:[Global]}; notificationVerbosity={limited:[Global]}",
+  "flow": [
+   "2_track_slippery.WAV"
+  ],
+  "notification": "Caution - slippery conditions",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "HeadlightsNowRequired",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Turn on headlights; spacing=60.0; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "3_headlights_on.WAV"
+  ],
+  "notification": "Turn on headlights",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "spacing"
+  ]
+ },
+ {
+  "event": "FlashLightsWarning",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Excessive flashing of headlights is not permitted; spacing=120.0; audioVerbosity={full:[Teammate], limited:[Player]}; notificationVerbosity={full:[Teammate], limited:[Player]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 4_excessive_flashing.WAV"
+  ],
+  "notification": "Excessive flashing of headlights is not permitted",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "PitlaneOpenPrac",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Pitlane open; audioVerbosity={full:[Global]}; notificationVerbosity={full:[Global]}",
+  "flow": [
+   "5_pitlane_open.WAV"
+  ],
+  "notification": "Pitlane open",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "PitlaneOpenQual",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Pitlane open; audioVerbosity={full:[Global]}; notificationVerbosity={full:[Global]}",
+  "flow": [
+   "<SayVehClass> 6_qualifying_started.WAV"
+  ],
+  "notification": "Pitlane open",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "RaceCountdownBegin",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "8_grid_racestart.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notificationType"
+  ]
+ },
+ {
+  "event": "30secToRaceStart",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "9_start_30s.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notificationType"
+  ]
+ },
+ {
+  "event": "10secToRaceStart",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "10_start_10s.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notificationType"
+  ]
+ },
+ {
+  "event": "FormationLapInstruction",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={full:[Global]}",
+  "flow": [
+   "12_follow_car.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notificationType"
+  ]
+ },
+ {
+  "event": "TrackLimits",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; spacing=30; audioVerbosity={full:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 14_track_limits.WAV"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "notificationType",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "YellowFlagSector",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={limited:[Global]}",
+  "flow": [
+   "15_yellow_flag_sector.WAV <SayNumber>"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "notificationType",
+   "sequence"
+  ]
+ },
+ {
+  "event": "YellowFlagSectorClear",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; audioVerbosity={full:[Global]}",
+  "flow": [
+   "16_clear_in_sector.WAV <SayNumber>"
+  ],
+  "notification": null,
+  "raw_keys": [
+   "audioVerbosity",
+   "notificationType",
+   "sequence"
+  ]
+ },
+ {
+  "event": "PlayerReceiveDQ",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Disqualified - {}; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "22_blackflag_car.WAV <SayNumber> 23_return_pits_for.WAV <SayPenaltyReason>"
+  ],
+  "notification": "Disqualified - {}",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationColour",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "TimePenalty",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification={} second time penalty for {}; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> <pause 0.4> <SayNumber> 24_second_time_penalty.WAV"
+  ],
+  "notification": "{} second time penalty for {}",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationColour",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "DriveThroughIssued",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Drive-through penalty for {}; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 27_dt_for.WAV <SayPenaltyReason>"
+  ],
+  "notification": "Drive-through penalty for {}",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationColour",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "LaptimeDeleted",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Track Limits - lap deleted; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 28_lap_deleted_track_limits.WAV"
+  ],
+  "notification": "Track Limits - lap deleted",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ },
+ {
+  "event": "BlueFlag",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Blue flag - stay predictable; spacing=120; audioVerbosity={full:[Player,Teammate]}; notificationVerbosity={full:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 29_blue_flagged.WAV"
+  ],
+  "notification": "Blue flag - stay predictable",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "CarStoppedOnTrack",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Be careful when rejoining the circuit; spacing=120; audioVerbosity={full:[Player,Teammate]}; notificationVerbosity={full:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> 30_rejoin.WAV"
+  ],
+  "notification": "Be careful when rejoining the circuit",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence",
+   "spacing"
+  ]
+ },
+ {
+  "event": "LeaderOnLastLap",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Leader has entered the last lap; audioVerbosity={limited:[Global]}; notificationVerbosity={limited:[Global]}",
+  "flow": [
+   "31_last_lap.WAV"
+  ],
+  "notification": "Leader has entered the last lap",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "ChequeredFlag",
+  "type": null,
+  "props": "",
+  "flow": [],
+  "notification": null,
+  "raw_keys": []
+ },
+ {
+  "event": "TrackStartToBeWet",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification=Track is now wet; audioVerbosity={full:[Global]}; notificationVerbosity={full:[Global]}",
+  "flow": [
+   "1_track_wet_2.WAV"
+  ],
+  "notification": "Track is now wet",
+  "raw_keys": [
+   "audioVerbosity",
+   "file",
+   "notification",
+   "notificationType",
+   "notificationVerbosity"
+  ]
+ },
+ {
+  "event": "StopGoPenalty",
+  "type": "raceDirector",
+  "props": "notificationType=raceDirector; notification={}s stop/go penalty for {} - stop in your pitbox to serve; audioVerbosity={limited:[Player,Teammate]}; notificationVerbosity={limited:[Player,Teammate]}",
+  "flow": [
+   "0_car.WAV <SayNumber> <pause 0.4> <SayNumber> 25_stopgo_penalty_fort.WAV <SayPenaltyReason> 26_return_to_pit.WAV"
+  ],
+  "notification": "{}s stop/go penalty for {} - stop in your pitbox to serve",
+  "raw_keys": [
+   "audioVerbosity",
+   "notification",
+   "notificationColour",
+   "notificationType",
+   "notificationVerbosity",
+   "sequence"
+  ]
+ }
+]

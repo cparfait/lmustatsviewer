@@ -9,7 +9,7 @@ en-têtes du SDK). Jeu **non lancé** pendant l'analyse : rien n'a été observ�
 
 | Source | État | Contenu utile |
 |---|---|---|
-| `Installed\Vehicles\*\*.mas`, `Installed\Locations\*\*.mas`, `Core\*.mas` | **Chiffrés** (pas d'en-tête MAS en clair) | Physique (`.hdv`, `.tbc`, moteur), géométrie, AIW… **Non exploité** : casser le chiffrement de Studio 397 est exclu. |
+| `Installed\Vehicles\*\*.mas`, `Installed\Locations\*\*.mas`, `Core\*.mas` | **Chiffrés** (pas d'en-tête MAS en clair) | Physique (`.hdv`, `.tbc`, moteur), géométrie, AIW… |
 | `*.mft` (manifestes) | Texte clair | Nom du composant, version installée (ex. `Porsche_963_2023` 1.57, `Spa_2023` 1.31), **liste des layouts** par circuit (`layoutSpa`, `layoutSpaELMS`, `layoutSpaEnd`). |
 | `Bin\UI.zip` (1,2 Go, 4470 fichiers) | Zip en clair | UI du jeu (React, bundle `start\assets\app-*.js` **non minifié**), overlays broadcast (AngularJS, `overlays\src\typedefs.js` documenté), Swagger UI. |
 | `Le Mans Ultimate.exe` | Chaînes | 175 routes `/rest/...` (inventaire complet ci-dessous). |
@@ -88,7 +88,7 @@ utiliser hors besoin explicite (la règle « GET uniquement » de `lmu_rest.rs` 
 
 ## 6 bis. Relevés jeu lancé (2026-12-08, au menu principal)
 
-- **Swagger capturé** : [`docs/lmu-api/swagger-schema-1.4200.json`](docs/lmu-api/swagger-schema-1.4200.json)
+- **Swagger capturé** : [`docs/lmu-api/swagger-schema-1.4200.json`](../lmu-api/swagger-schema-1.4200.json)
   (Swagger 2.0, 183 routes avec leurs méthodes). ⚠ Il ne décrit **pas** les réponses
   (4 définitions seulement) : c'est un index des routes, pas un contrat de données.
   Routes absentes de l'exe mais présentes ici : `/navigation/*`, `/webdata/.*`,

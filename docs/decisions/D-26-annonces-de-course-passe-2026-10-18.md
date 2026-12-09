@@ -1,0 +1,6 @@
+# D-26 — Annonces de course (passe 2026-10-18)
+
+> Décision verrouillée, contenu repris **mot pour mot** de `SUIVI.md` §2 (déplacement du 2026-12-09).
+> Ne pas modifier sans demande explicite du mainteneur ; une nouvelle décision crée un nouveau fichier.
+
+**Décidé (mainteneur, 2026-10-18)** — issues de l'analyse REA d'un ingénieur radio du marché (rapport hors dépôt, `C:\tmp\rea-crewchief\`). **Informations activées par défaut** (pénalités détaillées, limites de piste, avertissements du jeu, voiture de sécurité, pressions, stands, fin de course, pneus, choc, noms de virages et de rivaux, notes vocales), chacune désactivable (Configuration › Audio / Voix › Annonces). **Actions désactivées par défaut** : son du jeu baissé, écritures dans le jeu (menu des stands à la voix), mode cohabitation. Supersède, pour cette passe seulement, « Nouveautés issues de la veille : désactivé par défaut ». Lecture **seule** de deux nouvelles sources : zone « Rules » du plugin et dernier message du centre de messages (`Extended`). Aucune ligne de code tiers reprise : les comportements ont été réimplémentés ; les dispositions mémoire viennent du format public du plugin rF2. Développé sur `feat/radio-parity`, **fusionné dans `main` le 2026-10-18** (demande du mainteneur) avant la validation en jeu : `VALIDATION-EN-JEU.md` § 00 reste à dérouler.

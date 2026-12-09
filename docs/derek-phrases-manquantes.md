@@ -1,0 +1,954 @@
+# Phrases manquantes de la voix Derek (paquets installés)
+
+Relevé du 2026-12-08 : liste de « Préparer la voix » (`buildPrepList`, textes par défaut) comparée au paquet installé de chaque langue (`%APPDATA%/com.cparfait.lmustatsviewer/voice_pack/<langue>`). Tout ce qui manque est dit par Piper. Produit par `scripts/voice-pack/build.mjs` sans `--generate` (aucun appel réseau).
+
+| Langue | Paquet installé | Phrases présentes | Manquantes | Coût estimé |
+|---|---|---|---|---|
+| Français | 2026-12-06 | 1019 | 151 | ≈ 0,40 $ |
+| English | 2026-12-02 | 968 | 193 | ≈ 0,47 $ |
+| Español | 2026-12-02 | 988 | 193 | ≈ 0,54 $ |
+| Deutsch | 2026-12-02 | 973 | 194 | ≈ 0,51 $ |
+| Italiano | 2026-12-02 | 971 | 193 | ≈ 0,53 $ |
+
+Total : ≈ 2,45 $ pour les 5 langues.
+
+Les morceaux courts (« Groupe de », « par la droite », « % »…) servent à recoller les annonces chiffrées ou nommées ; les phrases longues sont dites entières.
+
+## Français (151)
+
+- Voiture trop abîmée : je coupe le trafic et le spotter, je ne garde que l'essentiel
+- Tour annulé, oublie-le
+- Pneus dans la fenêtre, c'est le tour
+- Plus de pneus neufs : il ne reste que des usés
+- Plus qu'un train de pneus neufs
+- De quoi finir, mais juste
+- Ton setup a des modifications non enregistrées
+- Attention, c'est un setup de qualif qui est chargé
+- Pénalité purgée : ton ordre de stand est remis pour le prochain arrêt
+- Tête-à-queue au freinage, freine plus tôt ou plus droit
+- Tête-à-queue au lever de pied, relâche l'accélérateur plus doucement
+- Tête-à-queue à la remise des gaz, accélère plus progressivement
+- Tête-à-queue en appui, trop de vitesse dans le virage
+- Go, go ! Limiteur jusqu'à la ligne
+- C'est bon, go ! Limiteur jusqu'à la sortie
+- Service fini, go go go
+- Attention, voiture à contresens devant
+- Voiture à contresens devant, prudence
+- Un
+- Box !
+- Voiture qui arrive, attends !
+- Trois
+- Deux
+- Limiteur !
+- Je te réponds après le freinage
+- Après le freinage
+- Je te dis ça après le virage
+- Gros blocage avant gauche, possible plat
+- Blocage avant gauche, on a peut-être un plat
+- Gros blocage avant gauche, surveille les vibrations
+- Gros blocage avant droite, possible plat
+- Blocage avant droite, on a peut-être un plat
+- Gros blocage avant droite, surveille les vibrations
+- Gros blocage arrière gauche, possible plat
+- Blocage arrière gauche, on a peut-être un plat
+- Gros blocage arrière gauche, surveille les vibrations
+- Gros blocage arrière droite, possible plat
+- Blocage arrière droite, on a peut-être un plat
+- Gros blocage arrière droite, surveille les vibrations
+- Stop and go reçu : coupure de piste
+- Pénalité stop and go, coupure de piste
+- Stop and go reçu : excès de vitesse dans la voie des stands
+- Pénalité stop and go, excès de vitesse dans la voie des stands
+- Stop and go reçu : départ anticipé
+- Pénalité stop and go, départ anticipé
+- Stop and go reçu : sortie des stands au feu rouge
+- Pénalité stop and go, sortie des stands au feu rouge
+- Stop and go reçu : dépassement avant le drapeau vert
+- Pénalité stop and go, dépassement avant le drapeau vert
+- Stop and go reçu : drapeaux bleus ignorés
+- Pénalité stop and go, drapeaux bleus ignorés
+- Stop and go reçu : relais trop long
+- Pénalité stop and go, relais trop long
+- Stop and go reçu : infraction
+- Pénalité stop and go, infraction
+- Drive-through reçu : coupure de piste
+- Pénalité drive-through, coupure de piste
+- Drive-through reçu : excès de vitesse dans la voie des stands
+- Pénalité drive-through, excès de vitesse dans la voie des stands
+- Drive-through reçu : départ anticipé
+- Pénalité drive-through, départ anticipé
+- Drive-through reçu : sortie des stands au feu rouge
+- Pénalité drive-through, sortie des stands au feu rouge
+- Drive-through reçu : dépassement avant le drapeau vert
+- Pénalité drive-through, dépassement avant le drapeau vert
+- Drive-through reçu : drapeaux bleus ignorés
+- Pénalité drive-through, drapeaux bleus ignorés
+- Drive-through reçu : relais trop long
+- Pénalité drive-through, relais trop long
+- Drive-through reçu : infraction
+- Pénalité drive-through, infraction
+- Pénalité en temps : coupure de piste
+- Pénalité en temps : excès de vitesse dans la voie des stands
+- Pénalité en temps : départ anticipé
+- Pénalité en temps : sortie des stands au feu rouge
+- Pénalité en temps : dépassement avant le drapeau vert
+- Pénalité en temps : drapeaux bleus ignorés
+- Pénalité en temps : relais trop long
+- Pénalité en temps : infraction
+- Disqualifié : nombre de tours dépassé
+- Disqualifié : conduite sans phares de nuit
+- Disqualifié : stop and go non effectué
+- Disqualifié : drive-through non effectué
+- Disqualifié : décision de la direction de course
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Garde au moins deux roues dans les limites de la piste.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Mets le limiteur avant la ligne d'entrée des stands, et coupe-le seulement après la ligne de sortie.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Au départ, attends le vert avant d'accélérer.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. En sortie des stands, attends le feu vert.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Pas de dépassement avant la ligne de relance.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Sous drapeau bleu, laisse passer la voiture plus rapide sans tarder.
+- Pour la purger : rentre aux stands, arrêt complet à ton emplacement, aucun service pendant l'arrêt. Surveille la durée maximale d'un relais.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Garde au moins deux roues dans les limites de la piste.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Mets le limiteur avant la ligne d'entrée des stands, et coupe-le seulement après la ligne de sortie.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Au départ, attends le vert avant d'accélérer.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. En sortie des stands, attends le feu vert.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Pas de dépassement avant la ligne de relance.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Sous drapeau bleu, laisse passer la voiture plus rapide sans tarder.
+- Pour la purger : traverse la voie des stands au limiteur, sans t'arrêter. Surveille la durée maximale d'un relais.
+- Rien à faire en piste, le temps sera ajouté à ton résultat.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Garde au moins deux roues dans les limites de la piste.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Mets le limiteur avant la ligne d'entrée des stands, et coupe-le seulement après la ligne de sortie.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Au départ, attends le vert avant d'accélérer.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. En sortie des stands, attends le feu vert.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Pas de dépassement avant la ligne de relance.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Sous drapeau bleu, laisse passer la voiture plus rapide sans tarder.
+- Rien à faire en piste, le temps sera ajouté à ton résultat. Surveille la durée maximale d'un relais.
+- Le setup
+- n'a pas pu être chargé, vérifie au garage
+- qui passe par la gauche, garde ta ligne
+- qui passe par la droite, garde ta ligne
+- Groupe de
+- par la gauche
+- par la droite
+- qui arrive derrière
+- pneus neufs, pas un train complet
+- Il te manque
+- tours d'essence pour finir sans arrêt
+- Pneu
+- plus bas de
+- kilopascals
+- Tes arrêts
+- En économisant
+- %, un seul arrêt ; ça vaut le coup si le lift te coûte moins de
+- seconde par tour
+- %
+- arrêts ; ça vaut le coup si le lift te coûte moins de
+- %, tu finis sans arrêt ; ça vaut le coup si le lift te coûte moins de
+- Attention, ton ratio d'essence est à
+- il te faut
+- l'essence lâchera avant l'énergie
+- l'essence lâchera
+- tours avant l'énergie
+- Ton ratio d'essence est à
+- suffit : tu portes de l'essence pour rien
+- Ratio d'essence à
+- Je le règle ? Dis oui et c'est fait
+- Jaune secteur
+- voiture arrêtée
+- dégagé
+- voitures arrêtées devant, attention
+- Les pneus décrochent, tu perds
+- seconde au tour
+- Les pneus lâchent
+- seconde de perdue au tour
+- Fin de la pluie prévue
+- La pluie devrait s'arrêter
+- Innovative
+- Configuration rassemble les réglages de l’application. Le menu de gauche donne accès au jeu et à ton profil, à l’affichage, à l’ingénieur radio, au Coach IA et aux setups.
+- Le bouton Lancer LMU ouvre Leuman ultimète. Il devient vert dès que l’application détecte que le jeu tourne. Tes outils sélectionnés peuvent aussi s’ouvrir avec le jeu. Active le lanceur dans Configuration, rubrique Le jeu et moi.
+
+## English (193)
+
+- Car too damaged: I'm cutting traffic and spotter calls, essentials only
+- Lap cancelled, forget it
+- Tyres in the window, this is the lap
+- No new tyres left: only used ones
+- One set of new tyres left
+- Enough to finish, but tight
+- Your setup has unsaved changes
+- Careful, a qualifying setup is loaded
+- Penalty served: your pit order is back for the next stop
+- Spin under braking, brake earlier or straighter
+- Lift-off spin, come off the throttle more gently
+- Spin on power, feed the throttle in more progressively
+- Spin mid-corner, too much speed
+- Go, go! Limiter on to the line
+- All done, go! Limiter to the exit
+- Service done, go go go
+- Careful, car going the wrong way ahead
+- Wrong-way car ahead, caution
+- One
+- Box!
+- Car coming, wait!
+- 1
+- P 1, we did it!
+- Three
+- Two
+- Limiter!
+- I'll answer after the braking
+- After the braking zone
+- Tell you after this corner
+- Big lock-up front left, possible flat spot
+- Lock-up front left, we may have a flat spot
+- Big lock-up front left, watch for vibrations
+- Big lock-up front right, possible flat spot
+- Lock-up front right, we may have a flat spot
+- Big lock-up front right, watch for vibrations
+- Big lock-up rear left, possible flat spot
+- Lock-up rear left, we may have a flat spot
+- Big lock-up rear left, watch for vibrations
+- Big lock-up rear right, possible flat spot
+- Lock-up rear right, we may have a flat spot
+- Big lock-up rear right, watch for vibrations
+- Stop-go penalty: cutting the track
+- Stop and go, cutting the track
+- Stop-go penalty: speeding in the pit lane
+- Stop and go, speeding in the pit lane
+- Stop-go penalty: false start
+- Stop and go, false start
+- Stop-go penalty: exiting the pits under red
+- Stop and go, exiting the pits under red
+- Stop-go penalty: passing before the green flag
+- Stop and go, passing before the green flag
+- Stop-go penalty: ignored blue flags
+- Stop and go, ignored blue flags
+- Stop-go penalty: stint too long
+- Stop and go, stint too long
+- Stop-go penalty: infringement
+- Stop and go, infringement
+- Drive-through penalty: cutting the track
+- Drive-through, cutting the track
+- Drive-through penalty: speeding in the pit lane
+- Drive-through, speeding in the pit lane
+- Drive-through penalty: false start
+- Drive-through, false start
+- Drive-through penalty: exiting the pits under red
+- Drive-through, exiting the pits under red
+- Drive-through penalty: passing before the green flag
+- Drive-through, passing before the green flag
+- Drive-through penalty: ignored blue flags
+- Drive-through, ignored blue flags
+- Drive-through penalty: stint too long
+- Drive-through, stint too long
+- Drive-through penalty: infringement
+- Drive-through, infringement
+- Time penalty: cutting the track
+- Time penalty: speeding in the pit lane
+- Time penalty: false start
+- Time penalty: exiting the pits under red
+- Time penalty: passing before the green flag
+- Time penalty: ignored blue flags
+- Time penalty: stint too long
+- Time penalty: infringement
+- Disqualified: lap allowance exceeded
+- Disqualified: driving without headlights in the dark
+- Disqualified: stop-go not served
+- Disqualified: drive-through not served
+- Disqualified: race control decision
+- To serve it: pit in, come to a full stop in your box, no work during the stop.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. Keep at least two wheels inside the track limits.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. Turn the limiter on before the pit entry line, and off only after the pit exit line.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. At the start, wait for the green before you go.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. At pit exit, wait for the green light.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. No passing before the restart line.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. Under blue flags, let the faster car by without delay.
+- To serve it: pit in, come to a full stop in your box, no work during the stop. Watch the maximum stint length.
+- To serve it: drive through the pit lane on the limiter without stopping.
+- To serve it: drive through the pit lane on the limiter without stopping. Keep at least two wheels inside the track limits.
+- To serve it: drive through the pit lane on the limiter without stopping. Turn the limiter on before the pit entry line, and off only after the pit exit line.
+- To serve it: drive through the pit lane on the limiter without stopping. At the start, wait for the green before you go.
+- To serve it: drive through the pit lane on the limiter without stopping. At pit exit, wait for the green light.
+- To serve it: drive through the pit lane on the limiter without stopping. No passing before the restart line.
+- To serve it: drive through the pit lane on the limiter without stopping. Under blue flags, let the faster car by without delay.
+- To serve it: drive through the pit lane on the limiter without stopping. Watch the maximum stint length.
+- Nothing to do on track, the time will be added to your result.
+- Nothing to do on track, the time will be added to your result. Keep at least two wheels inside the track limits.
+- Nothing to do on track, the time will be added to your result. Turn the limiter on before the pit entry line, and off only after the pit exit line.
+- Nothing to do on track, the time will be added to your result. At the start, wait for the green before you go.
+- Nothing to do on track, the time will be added to your result. At pit exit, wait for the green light.
+- Nothing to do on track, the time will be added to your result. No passing before the restart line.
+- Nothing to do on track, the time will be added to your result. Under blue flags, let the faster car by without delay.
+- Nothing to do on track, the time will be added to your result. Watch the maximum stint length.
+- Couldn't load the
+- setup, check it in the garage
+- coming past on the left, hold your line
+- coming past on the right, hold your line
+- Group of
+- on the left
+- on the right
+- coming up behind
+- Only
+- new tyres left, not a full set
+- laps of fuel short of finishing without a stop
+- tyre is
+- kilopascals low
+- Your stops
+- Saving
+- %, just one stop; worth it if lifting costs you less than
+- seconds a lap
+- %
+- stops; worth it if lifting costs you less than
+- %, you finish without stopping; worth it if lifting costs you less than
+- Careful, your fuel ratio is
+- you need
+- fuel will run out before the energy
+- fuel will run out
+- laps before the energy
+- Your fuel ratio is
+- is enough: you're carrying fuel for nothing
+- Fuel ratio
+- Shall I set it? Say yes and it's done
+- Yellow in sector
+- car stopped
+- clear
+- cars stopped ahead, careful
+- Tyres are going off, you're losing
+- Tyres have dropped off
+- seconds a lap lost
+- Rain expected to stop
+- The rain should stop
+- Innovative
+- In Setups, find your settings by car and track. Annotate them, compare them, and link them to sessions. Once sharing is enabled, publish a setup from its details so the community can download it.
+- Settings brings the app options together. Use the menu on the left to reach the game and your profile, appearance, the race engineer, the AI Coach and setups.
+- In Settings, open Race Engineer. Once enabled, the engineer calls out fuel, tyres, gaps and flags. Hold your talk key to ask a question.
+- The AI Coach page analyses your sessions and answers driving questions. Open Settings, then AI Coach, to choose a provider and add its key if required.
+- The Launch LMU button opens Le Mans Ultimate. It turns green as soon as the app detects the game is running. Your selected tools can open alongside the game. Enable the launcher in Settings, under The game and me.
+- I repeat: box at the end of this lap.
+- Chequered flag! P 3 in class, on the podium. Best lap 3 minutes 28, one stop.
+- Le Mans. Your record here with this car: 3 minutes 29. To work on: braking for Arnage.
+- Your pace is bringing you up: you're taking three tenths a lap off the car ahead.
+- Do you want your lap times every lap, only the best ones, or none?
+- P 4 in class.
+- Turn 5: that's better, you gain a tenth. Keep it.
+- Lap with track limits: I won't keep it as a reference.
+- Tougher conditions: 20 litres more fuel. Part of the gap comes from that.
+- I'm staying quiet: no clean reference lap yet.
+- Turn 7: cleaner, you braked 5 metres later.
+- Turn 3: slower than at the start of the stint, the tyres are fading.
+- Second cut at turn 9: pushing there doesn't pay.
+- Safety car deployed. Follow car 7, left-hand column.
+- Drive-through for speeding in the pit lane.
+- Penalty pending: 10-second stop and go.
+- Track limits, three of four. Careful, the next one is a penalty.
+- Headlights required, switch them on.
+- Pressure loss on the front left.
+- Careful, a car is coming as you leave the box.
+- Three laps to go, he's eight tenths ahead. Attack!
+- Dirty tyres after the gravel, careful into the next corner.
+- You OK? Can you get going?
+- Turn 1, La Source: brake ten metres later.
+- Martin is less than a second ahead.
+- Ahead 1.2, behind 2.5.
+- Your note for this corner: stay on the outside.
+- Hypercar on you in fifteen seconds, at turn 4.
+- You're gaining three tenths.
+- Next target: 1 minute 52.5.
+- Driver change: Julie takes over.
+- Putting in 75 litres, say yes.
+- Stop and go received, the pit menu is set to serve it.
+- Caution, pits open: box this lap.
+- Gap to the leader: 12 seconds.
+- Careful, fuel will run out before energy.
+- Pit entry in five seconds.
+- Stopped car ahead, three seconds away.
+- At this rate of track-limit hits, you'll get a penalty before the finish.
+
+## Español (193)
+
+- Coche demasiado dañado: corto el tráfico y el spotter, solo lo esencial
+- Vuelta anulada, olvídala
+- Neumáticos en la ventana, esta es la vuelta
+- No quedan neumáticos nuevos: solo usados
+- Solo queda un juego de neumáticos nuevos
+- Te llega para acabar, pero justo
+- Tu setup tiene cambios sin guardar
+- Cuidado, tienes cargado un setup de clasificación
+- Penalización cumplida: tu orden de boxes vuelve para la próxima parada
+- Trompo en la frenada, frena antes o más recto
+- Trompo al levantar el pie, suelta el acelerador con más suavidad
+- Trompo al acelerar, da gas de forma más progresiva
+- Trompo en apoyo, demasiada velocidad en la curva
+- ¡Vamos, vamos! Limitador hasta la línea
+- Listo, ¡sal! Limitador hasta la salida
+- Servicio terminado, ¡vamos, vamos!
+- Cuidado, coche en sentido contrario delante
+- Coche en sentido contrario delante, precaución
+- Uno
+- ¡Box!
+- ¡Viene un coche, espera!
+- ¡P 1, lo hemos hecho!
+- Tres
+- Dos
+- ¡Limitador!
+- Te respondo después de la frenada
+- Después de la frenada
+- Te lo digo tras la curva
+- Gran bloqueo delantera izquierda, posible plano
+- Bloqueo delantera izquierda, quizá tengamos un plano
+- Bloqueo fuerte delantera izquierda, vigila las vibraciones
+- Gran bloqueo delantera derecha, posible plano
+- Bloqueo delantera derecha, quizá tengamos un plano
+- Bloqueo fuerte delantera derecha, vigila las vibraciones
+- Gran bloqueo trasera izquierda, posible plano
+- Bloqueo trasera izquierda, quizá tengamos un plano
+- Bloqueo fuerte trasera izquierda, vigila las vibraciones
+- Gran bloqueo trasera derecha, posible plano
+- Bloqueo trasera derecha, quizá tengamos un plano
+- Bloqueo fuerte trasera derecha, vigila las vibraciones
+- Stop and go recibido: recortar la pista
+- Penalización stop and go, recortar la pista
+- Stop and go recibido: exceso de velocidad en el pit lane
+- Penalización stop and go, exceso de velocidad en el pit lane
+- Stop and go recibido: salida anticipada
+- Penalización stop and go, salida anticipada
+- Stop and go recibido: salir de boxes en rojo
+- Penalización stop and go, salir de boxes en rojo
+- Stop and go recibido: adelantar antes de la bandera verde
+- Penalización stop and go, adelantar antes de la bandera verde
+- Stop and go recibido: banderas azules ignoradas
+- Penalización stop and go, banderas azules ignoradas
+- Stop and go recibido: relevo demasiado largo
+- Penalización stop and go, relevo demasiado largo
+- Stop and go recibido: infracción
+- Penalización stop and go, infracción
+- Drive-through recibido: recortar la pista
+- Penalización drive-through, recortar la pista
+- Drive-through recibido: exceso de velocidad en el pit lane
+- Penalización drive-through, exceso de velocidad en el pit lane
+- Drive-through recibido: salida anticipada
+- Penalización drive-through, salida anticipada
+- Drive-through recibido: salir de boxes en rojo
+- Penalización drive-through, salir de boxes en rojo
+- Drive-through recibido: adelantar antes de la bandera verde
+- Penalización drive-through, adelantar antes de la bandera verde
+- Drive-through recibido: banderas azules ignoradas
+- Penalización drive-through, banderas azules ignoradas
+- Drive-through recibido: relevo demasiado largo
+- Penalización drive-through, relevo demasiado largo
+- Drive-through recibido: infracción
+- Penalización drive-through, infracción
+- Penalización de tiempo: recortar la pista
+- Penalización de tiempo: exceso de velocidad en el pit lane
+- Penalización de tiempo: salida anticipada
+- Penalización de tiempo: salir de boxes en rojo
+- Penalización de tiempo: adelantar antes de la bandera verde
+- Penalización de tiempo: banderas azules ignoradas
+- Penalización de tiempo: relevo demasiado largo
+- Penalización de tiempo: infracción
+- Descalificado: máximo de vueltas superado
+- Descalificado: conducir sin faros de noche
+- Descalificado: stop and go no cumplido
+- Descalificado: drive-through no cumplido
+- Descalificado: decisión de dirección de carrera
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. Mantén al menos dos ruedas dentro de los límites de la pista.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. Activa el limitador antes de la línea de entrada a boxes y quítalo solo después de la línea de salida.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. En la salida, espera la verde antes de acelerar.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. A la salida de boxes, espera el semáforo verde.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. No adelantes antes de la línea de relanzamiento.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. Con bandera azul, deja pasar al coche más rápido sin tardar.
+- Para cumplirla: entra a boxes, parada completa en tu puesto, sin servicio durante la parada. Vigila la duración máxima de un relevo.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. Mantén al menos dos ruedas dentro de los límites de la pista.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. Activa el limitador antes de la línea de entrada a boxes y quítalo solo después de la línea de salida.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. En la salida, espera la verde antes de acelerar.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. A la salida de boxes, espera el semáforo verde.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. No adelantes antes de la línea de relanzamiento.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. Con bandera azul, deja pasar al coche más rápido sin tardar.
+- Para cumplirla: atraviesa el pit lane con el limitador, sin detenerte. Vigila la duración máxima de un relevo.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. Mantén al menos dos ruedas dentro de los límites de la pista.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. Activa el limitador antes de la línea de entrada a boxes y quítalo solo después de la línea de salida.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. En la salida, espera la verde antes de acelerar.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. A la salida de boxes, espera el semáforo verde.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. No adelantes antes de la línea de relanzamiento.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. Con bandera azul, deja pasar al coche más rápido sin tardar.
+- Nada que hacer en pista, el tiempo se sumará a tu resultado. Vigila la duración máxima de un relevo.
+- No se pudo cargar el setup de
+- revísalo en el garaje
+- pasando por la izquierda, mantén tu línea
+- pasando por la derecha, mantén tu línea
+- por la izquierda
+- por la derecha
+- llegando por detrás
+- Solo quedan
+- neumáticos nuevos, no es un juego completo
+- Te faltan
+- vueltas de gasolina para acabar sin parar
+- Neumático
+- kilopascales más bajo
+- Tus paradas
+- Ahorrando un
+- %, una sola parada; compensa si levantar te cuesta menos de
+- segundos por vuelta
+- %
+- paradas; compensa si levantar te cuesta menos de
+- %, acabas sin parar; compensa si levantar te cuesta menos de
+- Cuidado, tu ratio de gasolina está en
+- necesitas
+- la gasolina se acabará antes que la energía
+- la gasolina se acabará
+- vueltas antes que la energía
+- Tu ratio de gasolina está en
+- con
+- basta: llevas gasolina de más
+- Ratio de gasolina a
+- ¿Lo ajusto? Di sí y está hecho
+- Amarilla en el sector
+- coche parado
+- despejado
+- coches parados delante, cuidado
+- Los neumáticos caen, pierdes
+- Los neumáticos se acaban
+- segundos perdidos por vuelta
+- Fin de la lluvia previsto
+- La lluvia debería parar
+- Innovative
+- En Setups, encontrarás tus ajustes por coche y circuito. Puedes anotarlos, compararlos y vincularlos a tus sesiones. Tras activar el uso compartido, publica un setup desde su ficha para que la comunidad pueda descargarlo.
+- Configuración reúne las opciones de la aplicación. Usa el menú de la izquierda para acceder al juego y tu perfil, la pantalla, el ingeniero de radio, el Coach IA y los setups.
+- En Configuración, abre Ingeniero de radio. Al activarlo, anuncia el combustible, los neumáticos, las diferencias y las banderas. Mantén pulsada la tecla de hablar para hacerle una pregunta.
+- La página del Coach IA analiza tus sesiones y responde a tus preguntas de pilotaje. Abre Configuración y luego Coach IA para elegir un proveedor e introducir su clave si es necesaria.
+- El botón Iniciar LMU abre Le Mans Ultimate. Se pone verde cuando la aplicación detecta que el juego está en marcha. Las herramientas que elijas también pueden abrirse con el juego. Activa el lanzador en Configuración, en la sección El juego y yo.
+- Repito: box al final de esta vuelta.
+- ¡Bandera a cuadros! P 3 en tu clase, en el podio. Mejor vuelta en 3 minutos 28, una parada.
+- Le Mans. Tu récord aquí con este coche: 3 minutos 29. A mejorar: la frenada de Arnage.
+- Tu ritmo te hace remontar: le quitas tres décimas por vuelta al coche de delante.
+- ¿Quieres tus tiempos en cada vuelta, solo los mejores, o ninguno?
+- P 4 en tu clase.
+- Curva 5: mejor, ganas una décima. Mantenlo.
+- Vuelta con límites de pista: no la guardo como referencia.
+- Condiciones más duras: 20 litros más de gasolina. Parte de la diferencia viene de ahí.
+- Me callo: aún no hay una vuelta de referencia limpia.
+- Curva 7: más limpio, has frenado 5 metros más tarde.
+- Curva 3: pasas más lento que al inicio del relevo, los neumáticos se cansan.
+- Segundo recorte en la curva 9: forzar ahí no compensa.
+- Coche de seguridad en pista. Sigues al coche 7, columna izquierda.
+- Drive-through por exceso de velocidad en boxes.
+- Penalización pendiente: stop and go de 10 segundos.
+- Límites de pista, tres de cuatro. Cuidado, la próxima es penalización.
+- Faros obligatorios, enciéndelos.
+- Pérdida de presión delante izquierda.
+- Cuidado, llega un coche a tu salida del box.
+- Tres vueltas, está a ocho décimas. ¡Ataca!
+- Neumáticos sucios tras la grava, cuidado en la próxima curva.
+- ¿Estás bien? ¿Puedes seguir?
+- Curva 1, La Source: frena diez metros más tarde.
+- Martin está a menos de un segundo delante.
+- Delante a 1,2, detrás a 2,5.
+- Tu nota para esta curva: quédate por fuera.
+- Hypercar encima en quince segundos, en la curva 4.
+- Ganas tres décimas.
+- Próxima referencia: 1 minuto 52 y 5.
+- Cambio de piloto: Julie toma el volante.
+- Pongo 75 litros, di que sí.
+- Stop and go recibido, el menú de boxes está listo para cumplirlo.
+- Neutralización, boxes abiertos: entra esta vuelta.
+- Diferencia con el líder: 12 segundos.
+- Cuidado, la gasolina se acabará antes que la energía.
+- Entrada a boxes en cinco segundos.
+- Coche parado delante, a tres segundos.
+- A este ritmo de cortes, la penalización llegará antes del final.
+
+## Deutsch (194)
+
+- Auto zu stark beschädigt: Verkehr und Spotter aus, nur noch das Wichtigste
+- Runde gestrichen, vergiss sie
+- Reifen im Fenster, das ist die Runde
+- Keine neuen Reifen mehr: nur noch gebrauchte
+- Nur noch ein Satz neuer Reifen
+- Reicht bis ins Ziel, aber knapp
+- Dein Setup hat ungespeicherte Änderungen
+- Achtung, ein Qualifying-Setup ist geladen
+- Strafe abgesessen: dein Boxenauftrag gilt wieder für den nächsten Stopp
+- Dreher beim Bremsen, bremse früher oder gerader
+- Dreher beim Gaswegnehmen, geh sanfter vom Gas
+- Dreher beim Beschleunigen, gib progressiver Gas
+- Dreher in der Kurve, zu viel Tempo
+- Go, go! Begrenzer bis zur Linie
+- Fertig, raus! Begrenzer bis zur Ausfahrt
+- Service fertig, go go go
+- Achtung, Falschfahrer vor dir
+- Auto in falscher Richtung vor dir, Vorsicht
+- Eins
+- Box!
+- Auto kommt, warte!
+- P 1, wir haben es geschafft!
+- Drei
+- Zwei
+- Limiter!
+- Ich antworte nach dem Bremsen
+- Nach der Bremszone
+- Sag ich dir nach der Kurve
+- Starkes Blockieren vorne links, möglicher Bremsplatten
+- Verbremser vorne links, vielleicht ein Bremsplatten
+- Starker Verbremser vorne links, achte auf Vibrationen
+- Starkes Blockieren vorne rechts, möglicher Bremsplatten
+- Verbremser vorne rechts, vielleicht ein Bremsplatten
+- Starker Verbremser vorne rechts, achte auf Vibrationen
+- Starkes Blockieren hinten links, möglicher Bremsplatten
+- Verbremser hinten links, vielleicht ein Bremsplatten
+- Starker Verbremser hinten links, achte auf Vibrationen
+- Starkes Blockieren hinten rechts, möglicher Bremsplatten
+- Verbremser hinten rechts, vielleicht ein Bremsplatten
+- Starker Verbremser hinten rechts, achte auf Vibrationen
+- Stop-and-Go-Strafe: Abkürzen der Strecke
+- Stop and Go, Abkürzen der Strecke
+- Stop-and-Go-Strafe: zu schnell in der Boxengasse
+- Stop and Go, zu schnell in der Boxengasse
+- Stop-and-Go-Strafe: Frühstart
+- Stop and Go, Frühstart
+- Stop-and-Go-Strafe: Boxenausfahrt bei Rot
+- Stop and Go, Boxenausfahrt bei Rot
+- Stop-and-Go-Strafe: Überholen vor der grünen Flagge
+- Stop and Go, Überholen vor der grünen Flagge
+- Stop-and-Go-Strafe: blaue Flaggen ignoriert
+- Stop and Go, blaue Flaggen ignoriert
+- Stop-and-Go-Strafe: Stint zu lang
+- Stop and Go, Stint zu lang
+- Stop-and-Go-Strafe: Regelverstoß
+- Stop and Go, Regelverstoß
+- Durchfahrtsstrafe: Abkürzen der Strecke
+- Drive-Through, Abkürzen der Strecke
+- Durchfahrtsstrafe: zu schnell in der Boxengasse
+- Drive-Through, zu schnell in der Boxengasse
+- Durchfahrtsstrafe: Frühstart
+- Drive-Through, Frühstart
+- Durchfahrtsstrafe: Boxenausfahrt bei Rot
+- Drive-Through, Boxenausfahrt bei Rot
+- Durchfahrtsstrafe: Überholen vor der grünen Flagge
+- Drive-Through, Überholen vor der grünen Flagge
+- Durchfahrtsstrafe: blaue Flaggen ignoriert
+- Drive-Through, blaue Flaggen ignoriert
+- Durchfahrtsstrafe: Stint zu lang
+- Drive-Through, Stint zu lang
+- Durchfahrtsstrafe: Regelverstoß
+- Drive-Through, Regelverstoß
+- Zeitstrafe: Abkürzen der Strecke
+- Zeitstrafe: zu schnell in der Boxengasse
+- Zeitstrafe: Frühstart
+- Zeitstrafe: Boxenausfahrt bei Rot
+- Zeitstrafe: Überholen vor der grünen Flagge
+- Zeitstrafe: blaue Flaggen ignoriert
+- Zeitstrafe: Stint zu lang
+- Zeitstrafe: Regelverstoß
+- Disqualifiziert: erlaubte Rundenzahl überschritten
+- Disqualifiziert: nachts ohne Licht gefahren
+- Disqualifiziert: Stop and Go nicht abgesessen
+- Disqualifiziert: Durchfahrtsstrafe nicht abgesessen
+- Disqualifiziert: Entscheidung der Rennleitung
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Halte mindestens zwei Räder innerhalb der Streckenbegrenzung.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Limiter vor der Boxeneinfahrtslinie an und erst nach der Ausfahrtslinie aus.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Beim Start auf Grün warten, bevor du Gas gibst.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. An der Boxenausfahrt auf Grün warten.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Kein Überholen vor der Restartlinie.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Bei Blau das schnellere Auto zügig vorbeilassen.
+- So absitzen: in die Box, voller Halt an deinem Platz, kein Service während des Stopps. Achte auf die maximale Stintlänge.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Halte mindestens zwei Räder innerhalb der Streckenbegrenzung.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Limiter vor der Boxeneinfahrtslinie an und erst nach der Ausfahrtslinie aus.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Beim Start auf Grün warten, bevor du Gas gibst.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. An der Boxenausfahrt auf Grün warten.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Kein Überholen vor der Restartlinie.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Bei Blau das schnellere Auto zügig vorbeilassen.
+- So absitzen: mit Limiter durch die Boxengasse fahren, ohne anzuhalten. Achte auf die maximale Stintlänge.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Halte mindestens zwei Räder innerhalb der Streckenbegrenzung.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Limiter vor der Boxeneinfahrtslinie an und erst nach der Ausfahrtslinie aus.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Beim Start auf Grün warten, bevor du Gas gibst.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. An der Boxenausfahrt auf Grün warten.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Kein Überholen vor der Restartlinie.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Bei Blau das schnellere Auto zügig vorbeilassen.
+- Auf der Strecke nichts zu tun, die Zeit wird zu deinem Ergebnis addiert. Achte auf die maximale Stintlänge.
+- Setup
+- konnte nicht geladen werden, prüf es in der Garage
+- kommt links vorbei, bleib auf deiner Linie
+- kommt rechts vorbei, bleib auf deiner Linie
+- links
+- rechts
+- kommt von hinten
+- Nur noch
+- neue Reifen, kein voller Satz
+- Dir fehlen
+- Runden Sprit, um ohne Stopp durchzufahren
+- Reifen
+- hat
+- Kilopascal zu wenig
+- Deine Stopps
+- Mit
+- % Sparen nur ein Stopp; lohnt sich, wenn dich das Lupfen weniger als
+- Sekunden pro Runde kostet
+- % Sparen
+- Stopps; lohnt sich, wenn dich das Lupfen weniger als
+- % Sparen kommst du ohne Stopp durch; lohnt sich, wenn dich das Lupfen weniger als
+- Achtung, dein Spritverhältnis steht auf
+- du brauchst
+- der Sprit geht vor der Energie aus
+- der Sprit geht
+- Runden vor der Energie aus
+- Dein Spritverhältnis steht auf
+- reicht: du fährst unnötig Sprit mit
+- Spritverhältnis auf
+- Soll ich es einstellen? Sag ja und es ist erledigt
+- Gelb in Sektor
+- Auto steht
+- frei
+- stehende Autos voraus, Vorsicht
+- Die Reifen bauen ab, du verlierst
+- Sekunden pro Runde
+- Sekunden pro Runde verloren
+- Regenende erwartet
+- Der Regen sollte
+- aufhören
+- Innovative
+- Unter Setups findest du deine Einstellungen nach Fahrzeug und Strecke. Du kannst sie kommentieren, vergleichen und mit Sitzungen verknüpfen. Sobald das Teilen aktiviert ist, kannst du ein Setup veröffentlichen und der Community zum Download anbieten.
+- In den Einstellungen findest du alle Optionen der App. Das Menü links führt dich zum Spiel und deinem Profil, zur Anzeige, zum Renningenieur, zum KI-Coach und zu den Setups.
+- Öffne in den Einstellungen den Renningenieur. Nach der Aktivierung meldet er Kraftstoff, Reifen, Abstände und Flaggen. Halte die Sprechtaste gedrückt, um ihm eine Frage zu stellen.
+- Auf der Seite KI-Coach kannst du deine Sitzungen analysieren und Fahrfragen stellen. Wähle unter Einstellungen und KI-Coach einen Anbieter und gib bei Bedarf dessen Schlüssel ein.
+- Über die Schaltfläche LMU starten öffnest du Le Mans Ultimate. Sie wird grün, sobald die App erkennt, dass das Spiel läuft. Ausgewählte Tools können zusammen mit dem Spiel starten. Aktiviere den Launcher in den Einstellungen unter Das Spiel und ich.
+- Ich wiederhole: Box am Ende dieser Runde.
+- Zielflagge! P 3 in der Klasse, auf dem Podium. Beste Runde 3 Minuten 28, ein Stopp.
+- Le Mans. Dein Rekord hier mit diesem Auto: 3 Minuten 29. Daran arbeiten: das Bremsen vor Arnage.
+- Dein Tempo bringt dich nach vorn: Du holst drei Zehntel pro Runde auf das Auto vor dir.
+- Willst du deine Rundenzeiten jede Runde, nur die besten oder gar keine?
+- P 4 in der Klasse.
+- Kurve 5: besser, du gewinnst eine Zehntel. Behalte das bei.
+- Runde mit Streckenbegrenzung: Ich nehme sie nicht als Referenz.
+- Härtere Bedingungen: 20 Liter mehr Sprit. Ein Teil des Abstands kommt daher.
+- Ich bin still: noch keine saubere Referenzrunde.
+- Kurve 7: sauberer, du hast 5 Meter später gebremst.
+- Kurve 3: langsamer als zu Beginn des Stints, die Reifen lassen nach.
+- Zweiter Abkürzer in Kurve 9: Dort zu pushen lohnt sich nicht.
+- Safety Car auf der Strecke. Du folgst Wagen 7, linke Reihe.
+- Drive-through wegen zu schnell in der Boxengasse.
+- Strafe ausstehend: 10 Sekunden Stop-and-Go.
+- Track Limits, drei von vier. Vorsicht, beim nächsten gibt es eine Strafe.
+- Licht ist Pflicht, schalte es ein.
+- Druckverlust vorne links.
+- Vorsicht, ein Auto kommt an deiner Boxenausfahrt.
+- Drei Runden, er ist acht Zehntel vorne. Angriff!
+- Schmutzige Reifen nach dem Kies, Vorsicht in der nächsten Kurve.
+- Alles okay? Kannst du weiterfahren?
+- Kurve 1, La Source: zehn Meter später bremsen.
+- Martin ist weniger als eine Sekunde vorne.
+- Vorne 1,2, hinten 2,5.
+- Deine Notiz für diese Kurve: außen bleiben.
+- Hypercar bei dir in fünfzehn Sekunden, in Kurve 4.
+- Du gewinnst drei Zehntel.
+- Nächstes Ziel: 1 Minute 52,5.
+- Fahrerwechsel: Julie übernimmt.
+- Ich tanke 75 Liter, sag ja.
+- Stop-and-Go erhalten, das Boxenmenü ist zum Absitzen eingestellt.
+- Neutralisation, Box offen: diese Runde reinkommen.
+- Abstand zur Spitze: 12 Sekunden.
+- Vorsicht, der Sprit geht vor der Energie aus.
+- Boxeneinfahrt in fünf Sekunden.
+- Stehendes Auto vorne, drei Sekunden entfernt.
+- Bei diesem Tempo an Verstößen kommt die Strafe vor dem Ziel.
+
+## Italiano (193)
+
+- Auto troppo danneggiata: tolgo traffico e spotter, solo l'essenziale
+- Giro annullato, lascialo perdere
+- Gomme nella finestra, questo è il giro
+- Niente più gomme nuove: solo usate
+- Resta un solo treno di gomme nuove
+- Basta per finire, ma è giusta
+- Il tuo setup ha modifiche non salvate
+- Attento, è caricato un setup da qualifica
+- Penalità scontata: il tuo ordine ai box torna per la prossima sosta
+- Testacoda in frenata, frena prima o più dritto
+- Testacoda in rilascio, togli il gas più dolcemente
+- Testacoda in accelerazione, dai gas più progressivamente
+- Testacoda in appoggio, troppa velocità in curva
+- Vai, vai! Limitatore fino alla linea
+- Fatto, vai! Limitatore fino all'uscita
+- Servizio finito, vai vai vai
+- Attenzione, auto contromano davanti
+- Auto contromano davanti, prudenza
+- Uno
+- Box!
+- Arriva una macchina, aspetta!
+- P 1, ce l'abbiamo fatta!
+- Tre
+- Due
+- Limitatore!
+- Ti rispondo dopo la frenata
+- Dopo la frenata
+- Te lo dico dopo la curva
+- Grosso bloccaggio anteriore sinistra, possibile spiattellamento
+- Bloccaggio anteriore sinistra, forse abbiamo uno spiattellamento
+- Forte bloccaggio anteriore sinistra, attento alle vibrazioni
+- Grosso bloccaggio anteriore destra, possibile spiattellamento
+- Bloccaggio anteriore destra, forse abbiamo uno spiattellamento
+- Forte bloccaggio anteriore destra, attento alle vibrazioni
+- Grosso bloccaggio posteriore sinistra, possibile spiattellamento
+- Bloccaggio posteriore sinistra, forse abbiamo uno spiattellamento
+- Forte bloccaggio posteriore sinistra, attento alle vibrazioni
+- Grosso bloccaggio posteriore destra, possibile spiattellamento
+- Bloccaggio posteriore destra, forse abbiamo uno spiattellamento
+- Forte bloccaggio posteriore destra, attento alle vibrazioni
+- Stop and go ricevuto: taglio della pista
+- Penalità stop and go, taglio della pista
+- Stop and go ricevuto: eccesso di velocità in pit lane
+- Penalità stop and go, eccesso di velocità in pit lane
+- Stop and go ricevuto: partenza anticipata
+- Penalità stop and go, partenza anticipata
+- Stop and go ricevuto: uscita dai box col rosso
+- Penalità stop and go, uscita dai box col rosso
+- Stop and go ricevuto: sorpasso prima della bandiera verde
+- Penalità stop and go, sorpasso prima della bandiera verde
+- Stop and go ricevuto: bandiere blu ignorate
+- Penalità stop and go, bandiere blu ignorate
+- Stop and go ricevuto: stint troppo lungo
+- Penalità stop and go, stint troppo lungo
+- Stop and go ricevuto: infrazione
+- Penalità stop and go, infrazione
+- Drive-through ricevuto: taglio della pista
+- Penalità drive-through, taglio della pista
+- Drive-through ricevuto: eccesso di velocità in pit lane
+- Penalità drive-through, eccesso di velocità in pit lane
+- Drive-through ricevuto: partenza anticipata
+- Penalità drive-through, partenza anticipata
+- Drive-through ricevuto: uscita dai box col rosso
+- Penalità drive-through, uscita dai box col rosso
+- Drive-through ricevuto: sorpasso prima della bandiera verde
+- Penalità drive-through, sorpasso prima della bandiera verde
+- Drive-through ricevuto: bandiere blu ignorate
+- Penalità drive-through, bandiere blu ignorate
+- Drive-through ricevuto: stint troppo lungo
+- Penalità drive-through, stint troppo lungo
+- Drive-through ricevuto: infrazione
+- Penalità drive-through, infrazione
+- Penalità di tempo: taglio della pista
+- Penalità di tempo: eccesso di velocità in pit lane
+- Penalità di tempo: partenza anticipata
+- Penalità di tempo: uscita dai box col rosso
+- Penalità di tempo: sorpasso prima della bandiera verde
+- Penalità di tempo: bandiere blu ignorate
+- Penalità di tempo: stint troppo lungo
+- Penalità di tempo: infrazione
+- Squalificato: numero di giri consentito superato
+- Squalificato: guida senza fari di notte
+- Squalificato: stop and go non scontato
+- Squalificato: drive-through non scontato
+- Squalificato: decisione della direzione gara
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Tieni almeno due ruote dentro i limiti della pista.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Inserisci il limitatore prima della linea d'ingresso ai box e toglilo solo dopo la linea d'uscita.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Alla partenza, aspetta il verde prima di accelerare.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. All'uscita dai box, aspetta il semaforo verde.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Nessun sorpasso prima della linea di ripartenza.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Con bandiera blu, lascia passare subito l'auto più veloce.
+- Per scontarla: rientra ai box, sosta completa alla tua piazzola, nessun intervento durante la sosta. Controlla la durata massima di uno stint.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Tieni almeno due ruote dentro i limiti della pista.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Inserisci il limitatore prima della linea d'ingresso ai box e toglilo solo dopo la linea d'uscita.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Alla partenza, aspetta il verde prima di accelerare.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. All'uscita dai box, aspetta il semaforo verde.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Nessun sorpasso prima della linea di ripartenza.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Con bandiera blu, lascia passare subito l'auto più veloce.
+- Per scontarla: attraversa la pit lane col limitatore, senza fermarti. Controlla la durata massima di uno stint.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Tieni almeno due ruote dentro i limiti della pista.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Inserisci il limitatore prima della linea d'ingresso ai box e toglilo solo dopo la linea d'uscita.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Alla partenza, aspetta il verde prima di accelerare.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. All'uscita dai box, aspetta il semaforo verde.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Nessun sorpasso prima della linea di ripartenza.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Con bandiera blu, lascia passare subito l'auto più veloce.
+- Niente da fare in pista, il tempo sarà aggiunto al tuo risultato. Controlla la durata massima di uno stint.
+- Non sono riuscito a caricare il setup
+- controlla ai box
+- che passa a sinistra, tieni la tua linea
+- che passa a destra, tieni la tua linea
+- a sinistra
+- a destra
+- che arriva da dietro
+- Restano solo
+- gomme nuove, non un treno completo
+- Ti mancano
+- giri di benzina per finire senza sosta
+- Gomma
+- più bassa di
+- kilopascal
+- Le tue soste
+- Risparmiando il
+- %, una sola sosta; conviene se alzare il piede ti costa meno di
+- secondi al giro
+- %
+- soste; conviene se alzare il piede ti costa meno di
+- %, finisci senza soste; conviene se alzare il piede ti costa meno di
+- Attento, il tuo rapporto benzina è a
+- ti serve
+- la benzina finirà prima dell'energia
+- la benzina finirà
+- giri prima dell'energia
+- Il tuo rapporto benzina è a
+- basta
+- porti benzina inutile
+- Rapporto benzina a
+- Lo imposto? Di' sì ed è fatto
+- Gialla nel settore
+- auto ferma
+- libero
+- macchine ferme davanti, attenzione
+- Le gomme stanno calando, perdi
+- secondi persi al giro
+- Fine della pioggia prevista
+- La pioggia dovrebbe smettere
+- Innovative
+- In Setup trovi le tue regolazioni per auto e circuito. Puoi annotarle, confrontarle e collegarle alle sessioni. Dopo aver attivato la condivisione, pubblica un setup perché la community possa scaricarlo.
+- Impostazioni raccoglie le opzioni dell’app. Dal menu a sinistra accedi al gioco e al tuo profilo, all’aspetto, all’ingegnere radio, al Coach IA e ai setup.
+- Nelle impostazioni, apri Ingegnere radio. Dopo l’attivazione, annuncia carburante, gomme, distacchi e bandiere. Tieni premuto il tasto per parlare e fargli una domanda.
+- La pagina Coach IA analizza le tue sessioni e risponde alle domande sulla guida. Apri Impostazioni e poi Coach IA per scegliere un fornitore e inserire la sua chiave, se richiesta.
+- Il pulsante Avvia LMU apre Le Mans Ultimate. Diventa verde appena l’app rileva che il gioco è in esecuzione. Gli strumenti che scegli possono aprirsi insieme al gioco. Attiva l’avvio automatico in Configurazione, nella sezione Il gioco e io.
+- Ripeto: box alla fine di questo giro.
+- Bandiera a scacchi! P 3 di classe, sul podio. Giro migliore in 3 minuti 28, una sosta.
+- Le Mans. Il tuo record qui con questa auto: 3 minuti 29. Da migliorare: la frenata di Arnage.
+- Il tuo ritmo ti fa risalire: guadagni tre decimi al giro sull'auto davanti.
+- Vuoi i tuoi tempi a ogni giro, solo i migliori, o nessuno?
+- P 4 di classe.
+- Curva 5: meglio, guadagni un decimo. Continua così.
+- Giro con limiti della pista: non lo tengo come riferimento.
+- Condizioni più dure: 20 litri di benzina in più. Parte del distacco viene da lì.
+- Sto zitto: ancora nessun giro di riferimento pulito.
+- Curva 7: più pulito, hai frenato 5 metri più tardi.
+- Curva 3: passi più lento che a inizio stint, le gomme calano.
+- Secondo taglio alla curva 9: spingere lì non conviene.
+- Safety car in pista. Segui la vettura 7, fila di sinistra.
+- Drive-through per eccesso di velocità in pit lane.
+- Penalità in sospeso: stop and go di 10 secondi.
+- Limiti della pista, tre su quattro. Attento, il prossimo è penalità.
+- Fari obbligatori, accendili.
+- Perdita di pressione anteriore sinistra.
+- Attenzione, arriva una vettura alla tua uscita dal box.
+- Tre giri, è a otto decimi. Attacca!
+- Gomme sporche dopo la ghiaia, attento alla prossima curva.
+- Tutto bene? Riesci a ripartire?
+- Curva 1, La Source: frena dieci metri più tardi.
+- Martin è a meno di un secondo davanti.
+- Davanti a 1,2, dietro a 2,5.
+- La tua nota per questa curva: resta all'esterno.
+- Hypercar su di te tra quindici secondi, alla curva 4.
+- Guadagni tre decimi.
+- Prossimo obiettivo: 1 minuto 52 e 5.
+- Cambio pilota: Julie prende il volante.
+- Metto 75 litri, di' sì.
+- Stop and go ricevuto, il menu box è impostato per scontarlo.
+- Neutralizzazione, box aperti: rientra questo giro.
+- Distacco dal leader: 12 secondi.
+- Attento, la benzina finirà prima dell'energia.
+- Ingresso box tra cinque secondi.
+- Vettura ferma davanti, a tre secondi.
+- Con questo ritmo di tagli, la penalità arriverà prima del traguardo.

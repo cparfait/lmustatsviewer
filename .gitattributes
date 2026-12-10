@@ -6,4 +6,22 @@
 *.png binary
 *.jpg binary
 *.jpeg binary
+*.webp binary
+*.gif binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.woff2 binary
 *.svm binary
+*.bms binary
+*.zip binary
+*.pyc binary
+
+# Texte : le dépôt garde LF, une seule convention, quel que soit l'OS qui commite.
+# (Sans cette règle, `core.autocrlf=true` et des outils qui écrivent en LF produisaient
+# des diffs de plusieurs milliers de lignes pour un seul mot changé.)
+* text=auto eol=lf
+
+# Les scripts batch Windows restent en CRLF : cmd.exe les attend ainsi.
+*.cmd text eol=crlf
+*.bat text eol=crlf

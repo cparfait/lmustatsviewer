@@ -1,0 +1,1645 @@
+# Corpus radio pt-BR (D-52) : traduction des 1 643 phrases et morceaux de « Préparer la voix » (FR, 10/12/2026).
+# Source d'entraînement seulement : ce n'est pas la traduction de l'app (src/i18n/pt.ts reste vide).
+Bandeira verde, vamos lá
+Verde, verde, verde, bora
+Vamos lá, bandeira verde
+Bandeira verde, a corrida começou
+Carro muito danificado: corto o tráfego e o spotter, só mantenho o essencial
+Volta de apresentação em trinta segundos
+Trinta segundos para a volta de apresentação
+Volta de apresentação em dez segundos, preparado
+Dez segundos, saímos para a volta de apresentação, preparado
+Bandeira quadriculada, corrida encerrada. Volta tranquilo para o box.
+Quadriculada, acabou. Traz o carro tranquilo para o box.
+Atenção, a pista está ficando escorregadia
+Cuidado, está começando a escorregar
+A pista está ficando traiçoeira, atenção
+Está escorregando cada vez mais, atenção
+A pista agora está molhada
+Pista molhada, adapta sua pilotagem
+Agora está molhado, cuidado
+A pista toda está molhada
+Atenção, pneus frios
+Pneus ainda frios, vai com calma
+Pneus frios, cuidado nesta volta
+Pneus ainda não aqueceram, atenção
+Desgaste dos pneus crítico
+Pneus muito gastos, atenção
+Os pneus estão no limite
+Pneus no limite, desgaste crítico
+Pneus superaquecendo
+Os pneus estão esquentando demais
+Superaquecimento dos pneus, poupa eles
+Os pneus estão quentes demais
+Você assume a liderança da corrida
+Você está na frente, parabéns
+Agora você é o líder da corrida
+Você assume a ponta, muito bem
+Menos de um segundo do piloto da frente
+Você está a menos de um segundo do carro da frente
+Ele está a menos de um segundo à frente
+O da frente está ao alcance, menos de um segundo
+Menos de um segundo, pode atacar
+O carro da frente está a menos de um segundo de você
+Você voltou a ficar a menos de um segundo do carro da frente
+Ele está logo à frente, menos de um segundo
+Atenção, você está sob ataque
+Ele está a menos de um segundo, atrás
+Atenção atrás, ele está chegando em você
+Atrás, ele está a menos de um segundo
+Pressão atrás, protege sua posição
+Ele está colado em você, atenção
+Atenção, o carro de trás está a menos de um segundo
+Olha os retrovisores, ele está atacando
+Bandeira azul, deixa passar
+Azul, deixa ele passar
+Bandeira azul, facilita a ultrapassagem
+Azul, deixa passar
+Bandeira azul, não atrapalha ele
+Azul, deixa ele passar com limpeza
+Bandeira azul, carro mais rápido atrás
+Azul, escolhe o lugar e deixa passar
+Setor roxo, o melhor da categoria
+Roxo, ninguém é mais rápido na sua categoria
+Setor roxo para você
+Roxo! Melhor setor da categoria
+O setor mais rápido da sua categoria
+Ninguém fez melhor na sua categoria, roxo
+Roxo para você, parabéns
+É roxo, o mais rápido da categoria
+Box, box. Parada nos boxes solicitada
+Box, box. Pedido de parada recebido
+Box, box. A gente te espera nos boxes
+Box, box. Estamos preparando a parada
+Saída dos boxes, mantém o limitador até a linha
+Estamos saindo, limitador até a saída
+Saída dos boxes, limitador até a linha branca
+Saindo dos boxes, limitador até a linha
+Mantém o limitador até o fim da pit lane
+Saída dos boxes, fica no limitador
+Pit lane, limitador ativado até a linha
+Você está saindo, limitador até a linha branca
+Parada nos boxes concluída
+Parada concluída, bom stint
+Pronto, parada concluída
+Parada concluída, bom stint
+Serviço concluído
+Parada finalizada, vamos de novo
+Terminamos a parada, boa pista
+Parada nos boxes concluída, agora é com você
+Última volta da corrida
+Última volta, vamos trazer isso para casa
+É a última volta
+Última volta, vamos terminar limpo
+Metade da corrida
+Estamos na metade da corrida
+Metade da corrida já foi
+Metade já foi
+Seu ritmo mantém você na posição.
+Seu ritmo se sustenta, ninguém está chegando.
+Ritmo sólido, você segura a posição.
+Ritmo estável, sua posição está segura.
+Ninguém está chegando, mantém esse ritmo.
+Você mantém o ritmo, a posição é sua.
+Bom ritmo, nada muda ao seu redor.
+Esse ritmo basta para manter sua posição.
+Último minuto de corrida
+Falta só um minuto
+Último minuto, segura firme
+Um minuto para segurar
+Bateria cheia a volta toda: pode usar mais
+A bateria continua cheia: usa mais
+Último quinto de corrida, nada te segura: ataca!
+Fim de corrida, nada mais para gerenciar: ataca!
+Temperatura do motor elevada
+O motor está esquentando
+Motor quente, fica de olho
+O motor está subindo de temperatura
+A chuva está começando
+Começou a chover
+Primeiras gotas na pista
+Está começando a chover
+A pista está secando
+A chuva parou, a pista está secando
+A pista está começando a secar
+Sem mais chuva, a pista vai secar
+A chuva está aumentando
+Está caindo mais forte
+A chuva está redobrando
+A chuva está ficando mais forte
+Vai precisar reabastecer para terminar
+Combustível insuficiente para terminar, vai precisar reabastecer
+Um reabastecimento vai ser necessário
+Vamos ter que colocar combustível para chegar ao fim
+Uma pergunta: seus tempos, você quer a cada volta, só os melhores, ou nenhum?
+Penalidade cumprida
+Beleza, penalidade cumprida
+Penalidade cumprida, vamos de novo
+Penalidade feita, está resolvido
+Troca de piloto ao volante
+Stint concluído, novo piloto ao volante
+Boxes fechados
+Os boxes estão fechados
+Pit lane fechada
+Atenção, boxes fechados
+Boxes abertos
+Os boxes estão abertos
+Pit lane aberta
+Os boxes estão abrindo
+Cola no safety car
+Aproxima do safety car
+Segue o safety car
+Fica atrás do safety car
+A pista está cada vez mais molhada: pensa nos pneus de chuva na próxima parada
+A pista está secando: os slicks voltam a ser mais rápidos
+Pressões dentro da janela
+As pressões estão boas
+Pressões bem dentro da janela
+Pressões corretas
+As pressões estão dentro da janela
+Pressões ok
+Nada a dizer sobre as pressões
+Pressões bem acertadas
+Pneus sujos, cuidado na próxima frenagem
+Pneus sujos, atenção na próxima frenagem
+Você pegou sujeira, cuidado na frenagem
+Pneus sujos, freia com cuidado
+Você está bem? Me diz se o carro volta a andar
+Tudo bem? Me diz se o carro ainda anda
+Tudo bem? Me diz se você consegue voltar
+Tudo bem? O carro consegue voltar?
+Tudo bem? Me diz se está andando
+Você está ok? Me diz se consegue andar
+Nada quebrou? Me diz se o carro anda
+Tudo bem por aí? O carro volta?
+Ok, vamos voltar, eu fico de olho nos danos
+Ok, vamos voltar, eu fico de olho nos danos
+Recebido, vamos voltar, estou olhando os danos
+Entendido, vamos voltar, eu monitoro o carro
+Ok, vamos continuar, eu controlo os danos
+Recebido, voltamos para a pista, eu fico de olho no carro
+Certo, vamos voltar. Estou olhando o estado do carro
+Beleza, vamos voltar, eu te aviso se tiver avaria
+Entra no box, você atingiu o máximo de voltas permitidas
+Máximo de voltas permitidas atingido, entra no box
+Você não pode mais fazer volta, entra no box
+Atenção, você está andando muito devagar
+Você está muito lento, cuidado com a penalidade
+Acelera, você está andando muito devagar
+Advertência por conduta antidesportiva, se acalma
+Conduta antidesportiva, recebemos uma advertência, se acalma
+Advertência da direção de prova, mantém limpo
+Faróis obrigatórios, liga os faróis
+Liga os faróis, são obrigatórios
+Faróis, por favor, é obrigatório
+A equipe está pronta, estamos te esperando no box
+Estamos prontos no box, te esperamos
+A equipe te espera no box
+Tudo pronto no box, te esperamos
+Marcador passado, e ninguém mais à frente na base. Excelente
+Você está no topo dos marcadores. Parabéns
+Menu do box ajustado para cumprir a penalidade
+Ajustei o box para a sua penalidade
+Volta anulada, esquece essa
+Volta anulada, vamos para a próxima
+Essa não conta, esquece
+Volta anulada, foca na próxima
+Essa volta não vale, segue em frente
+Volta não computada, vamos de novo
+Essa foi anulada. A próxima vai ser a boa
+Volta perdida, vamos nos reconcentrar
+Pneus na janela, é a volta
+Os pneus estão prontos, é agora
+Pneus na temperatura, pode ir
+Pneus na temperatura, é o momento
+Pneus prontos, ataca
+Os pneus estão na janela, é com você
+Pneus quentes, pode forçar
+Pneus ok, pode ir agora
+O carro logo à frente abandona: uma posição ganha
+Um carro à sua frente abandona: uma posição ganha
+Um carro à sua frente foi desclassificado: uma posição ganha
+Acabaram os pneus novos: só restam os usados
+Só resta um jogo de pneus novos
+Resta só um único jogo de novos
+Dá para terminar, mas por pouco
+Temos o suficiente para terminar, mas está apertado
+Seu setup tem alterações não salvas
+Atenção, está carregado um setup de classificação
+Penalidade cumprida: sua ordem de box foi recolocada para a próxima parada
+Neutralização: entra agora, a parada custa pouco
+Aproveita a neutralização, entra no box
+Neutralização: fica na pista, nada a ganhar no box
+Ficamos na pista durante a neutralização
+Atenção, o combustível vai acabar antes da energia
+Seu combustível vai acabar antes da energia, fica de olho no tanque
+Nesse ritmo de cortes, a penalidade vem antes da chegada
+Cortes demais, nesse ritmo você leva uma penalidade antes do fim
+Volta anulada
+Essa volta não vai contar, foi anulada
+Volta anulada, vamos para a seguinte
+Essa volta está anulada
+Volta invalidada
+Volta inválida, não vai contar
+Anulada, essa volta
+Volta anulada, o tempo não conta
+Rodada na frenagem, freia mais cedo ou mais reto
+Rodada na frenagem: freia mais cedo, com as rodas retas
+Rodada ao tirar o pé, solta o acelerador mais devagar
+Rodada ao tirar o pé: solta com mais suavidade
+Rodada na retomada, acelera mais progressivamente
+Rodada na aceleração: dosa melhor o acelerador
+Rodada em apoio, velocidade demais na curva
+Rodada na curva: você entrou rápido demais
+Recorde pessoal neste circuito!
+Novo recorde pessoal aqui
+É a sua melhor volta de todos os tempos aqui
+Sua melhor volta aqui, parabéns!
+Recorde pessoal batido neste traçado
+Você nunca andou tão rápido aqui
+Novo recorde pessoal, volta excelente
+Recorde pessoal melhorado aqui, muito bem
+Melhor volta da categoria na sessão!
+Você assina a melhor volta da sua categoria
+Ninguém é mais rápido na sua categoria
+Melhor volta da sua categoria, parabéns
+Recorde da comunidade batido!
+Novo recorde da comunidade
+Você bate o recorde da comunidade, enorme
+Recorde da comunidade batido, parabéns
+Marcador anotado
+Anotado
+Marcador colocado, vamos olhar isso
+Anotado, voltamos nisso
+Marcador registrado
+Recebido, estou anotando
+Estou marcando o lugar
+Anotado para o debrief
+Bandeira amarela, atenção
+Full course yellow
+Neutralização iminente: prepara para desacelerar, dez segundos
+Full course yellow em dez segundos, prepara para desacelerar
+Três, dois, um, desacelera!
+Bandeira vermelha, corrida interrompida
+Box, box! Entra nesta volta, combustível crítico
+Box, box! Combustível crítico, entra nesta volta
+Vai, vai! Limitador até a linha
+Beleza, vai! Limitador até a saída
+Serviço concluído, vai vai vai
+Vai! Mantém o limitador até a linha
+Vai, vai! Limitador até a saída
+Terminou, vai! Limitador até a linha
+Vai vai! Fica no limitador na pit lane
+Tudo certo, vai vai!
+Pneu furado!
+Pneu furado, pneu furado!
+Roda arrancada, entra no box
+Perdemos uma roda, entra no box
+Roda fora, direto para o box
+Penalidade recebida
+Levamos uma penalidade
+Penalidade para nós
+Danos importantes
+Temos danos grandes
+Avaria grande, atenção
+Danos graves no carro
+Atenção, superaquecimento do motor
+O motor está superaquecendo, atenção
+Superaquecimento do motor, poupa ele
+Motor superaquecendo, atenção
+Freios superaquecendo
+Os freios estão esquentando demais
+Superaquecimento dos freios, poupa eles
+Os freios estão quentes demais
+Limitador! Você está na pit lane
+Limitador ainda ativo!
+Entrada dos boxes, liga o limitador
+Limitador! Você está entrando nos boxes
+Lembra do limitador, estamos entrando nos boxes
+Você está na pista, tira o limitador
+Tira o limitador!
+Limitador ainda ligado, desliga
+Carro à esquerda
+Carro à direita
+Três lado a lado, você está no meio
+Livre
+Livre à esquerda
+Livre à direita
+Ainda está aí
+Combustível justo: levanta o pé no fim da reta
+Estamos justos de combustível, levanta no fim da reta
+Economiza: alivia antes da frenagem no fim da reta
+Combustível justo, solta o acelerador antes da frenagem
+Volta de saída: pneus frios, esquenta eles
+Pneus frios na volta de saída, aquece eles
+Volta de saída, os pneus estão frios, vai progressivamente
+Volta de saída, aquece os pneus antes de atacar
+Safety car na pista
+Safety car acionado, desacelera
+O safety car entra nesta volta, prepara a relargada
+O safety car entra nesta volta, prepara-se para relargar
+Fim da neutralização nesta volta, prepara a relargada
+Relargada! Relargada!
+Voltamos, relargada
+Não ultrapassa o safety car
+Proibido ultrapassar o safety car
+Tráfego na saída dos boxes, fica na sua linha
+Carro chegando na saída, atenção
+Contramão!
+Você está andando na contramão!
+Bandeira azul, deixa passar agora ou é penalidade
+Deixa passar já, senão penalidade
+Azul, deixa ele passar agora ou levamos uma penalidade
+Última volta para cumprir sua penalidade, entra na próxima passagem
+Entra na próxima passagem, é sua última volta para cumprir a penalidade
+Só mais uma volta para cumprir a penalidade, entra na próxima passagem
+Entra nesta volta para cumprir sua penalidade
+Penalidade a cumprir: entra nesta volta
+Entra no box nesta volta, vamos cumprir a penalidade
+Entrada dos boxes bem perto, prepara o limitador
+A entrada dos boxes está chegando, limitador pronto
+Carro parado à frente, cuidado
+Atenção, carro parado na pista à frente
+Atenção, carro na contramão à frente
+Carro na contramão à frente, cuidado
+Um
+Box!
+Carro chegando, espera antes de relargar!
+Carro chegando, espera antes de voltar para a pista!
+uma
+Melhor volta pessoal,
+Volta concluída,
+Vitória! Que corrida!
+P um, conseguimos!
+A vitória, enorme!
+Quadriculada, a corrida acabou.
+Bandeira quadriculada, acabou.
+Uma posição ganha desde a largada.
+Uma posição recuperada desde o grid.
+Uma posição deixada pelo caminho.
+Uma posição perdida desde o grid.
+Belo trabalho.
+Muito bem.
+Obrigado pela corrida.
+Bela corrida.
+Abandono, que raiva; vamos analisar com a cabeça fria.
+Abandono. Fazemos o debrief com calma e voltamos mais fortes.
+Corrida terminada, mas fomos desclassificados; vamos ver o porquê com calma.
+Desclassificação. Conversamos sobre isso com calma.
+Ninguém na comunidade fez melhor na sua classe no seco.
+Seu recorde vale o melhor tempo da comunidade no seco.
+No seco, você tem o melhor tempo da comunidade na sua classe.
+Na sua classe, no seco, ninguém na comunidade te bate.
+Eu te conheço aqui:
+Já corremos aqui:
+Um lembrete sobre este circuito:
+Você já conhece o lugar:
+Estou olhando as próximas passagens.
+Repito:
+Entendido, só falo de segurança durante a briga
+Entendido, vamos trazer o carro: só segurança e estratégia
+Entendido, só o essencial
+Entendido, silêncio no rádio, exceto segurança
+Entendido, volto aos avisos normais
+Ainda não há passagens medidas suficientes. Faz algumas voltas limpas e me pergunta de novo
+Nenhuma ordem para cancelar
+Volta tranquilo para o box.
+Três
+Dois
+Limitador!
+e
+Fico quieto por enquanto: preciso primeiro de uma volta limpa como referência
+Ainda sem referência: suas voltas pegaram tráfego. Preciso de uma volta livre
+Ainda sem referência: bandeiras amarelas nas suas voltas. Espero uma volta limpa
+Ainda sem referência: os pneus ainda não estão na temperatura
+Ainda sem referência: cortes de pista nas suas voltas. Preciso de uma volta dentro dos limites
+Ainda estou pegando suas referências, os conselhos chegam em uma ou duas voltas
+Vou ficar quieto por causa do tráfego: impossível medir direito
+Vou ficar quieto sob bandeira amarela
+Vou ficar quieto: as últimas passagens tiveram incidentes, não consigo comparar
+Nada claro a corrigir em relação à sua referência. Continue assim
+Nenhuma penalidade em andamento
+Uma penalidade a cumprir
+Ainda não há voltas suficientes para estimar a chegada
+Não entendi a hora do despertador
+Spotter ativado
+Spotter desligado
+Só consigo ler o menu do box na pista
+Os ajustes do box pelo app estão desativados. Ative as escritas no jogo na configuração
+Não encontro esse ajuste no menu do box
+Faltam dados para calcular esse ajuste
+Nenhuma opção do menu corresponde
+O jogo não confirmou o ajuste, confira o menu do box
+O menu do box não permite escolher essas rodas
+Ainda não medi sua relação, me dê um valor
+Nenhuma estratégia salva: prepare a folha de stints na página Estratégia
+Todas as paradas da estratégia foram feitas
+Tanque cheio: o suficiente para terminar, com margem
+O suficiente para terminar, com margem
+Nesse carro o box se ajusta em porcentagem de energia: me dê uma porcentagem
+Nada a acrescentar: você tem o suficiente para terminar
+Entendido, box nessa volta
+Tarde demais: sua parada começou, o menu continua como estava
+pneus macios novos
+pneus médios novos
+pneus duros novos
+pneus de chuva novos
+pneus macios usados
+pneus médios usados
+pneus duros usados
+pneus de chuva usados
+o reparo completo
+o reparo da carroceria
+nenhum reparo
+Sem macios nesse carro
+Sem médios nesse carro
+Sem duros nesse carro
+Sem pneus de chuva nesse carro
+Nenhuma sessão em andamento para registrar uma nota
+Ainda não vejo as curvas, dê uma volta
+Nota não registrada, fale um pouco mais
+Nenhuma sessão em andamento
+Na liderança
+nos boxes
+Anúncios ativados
+Te respondo depois da freada
+Depois da freada
+Te falo isso depois da curva
+Dado indisponível
+na sua classe
+classe mais rápida, deixa passar
+classe mais lenta
+outra classe
+na geral
+É você
+Ainda não há voltas suficientes para avaliar
+Sem tráfego à vista
+Sem previsão do tempo disponível
+Nada anunciado até o fim da sessão
+na janela certa
+Temperatura dos freios indisponível
+Eles aguentam até o fim
+Nada a anotar: nenhum anúncio recente
+Planeje trocá-los na próxima parada
+Desgaste das pastilhas indisponível: a API do jogo não responde
+Sem sistema híbrido nesse carro
+Nenhuma parada necessária, você tem o suficiente para terminar
+Mais uma parada para terminar
+a parada dele está na hora
+ele pode terminar sem parar
+mais uma parada para terminar
+ainda não há paradas observadas suficientes para estimar os stints dele
+Não precisa trocar de pneus: eles aguentam o próximo stint
+Não precisa de pneus: eles aguentam até a chegada
+Troque os quatro pneus
+Desgaste ainda não medido: preciso de três voltas
+Coloque pneus de chuva na próxima parada: a pista está molhada
+Volte para os slicks na próxima parada: a pista está secando
+o dianteiro esquerdo
+o dianteiro direito
+o traseiro esquerdo
+o traseiro direito
+O jogo não confirmou o ajuste do menu do box
+treino
+classificação
+corrida
+Entendido
+Entendido, a gente fica na pista
+Ordem cancelada, não mexo em nada
+Tarde demais para essa ordem, fale de novo
+Ordem do box não entendida. Diga por exemplo: encher o tanque, quatro pneus médios, conserta tudo
+Anotado, eu te falo de novo a cada volta
+Entendido, paro os lembretes a cada volta
+Nenhum lembrete regular em andamento
+Para os seus tempos: a cada volta, só os melhores, ou nenhum?
+Apagado, um alerta cancelado
+Nenhum alerta em andamento
+Não entendi o alerta. Diga por exemplo: me avise quando faltarem dez minutos
+Não consigo identificar esse carro
+Pneu furado dianteiro esquerdo!
+Pneu furado na dianteira esquerda!
+Pneu furado dianteiro direito!
+Pneu furado na dianteira direita!
+Pneu furado traseiro esquerdo!
+Pneu furado na traseira esquerda!
+Pneu furado traseiro direito!
+Pneu furado na traseira direita!
+Roda dianteira esquerda arrancada, volte para o box
+Perdemos a roda dianteira esquerda, volte para o box
+Roda dianteira direita arrancada, volte para o box
+Perdemos a roda dianteira direita, volte para o box
+Roda traseira esquerda arrancada, volte para o box
+Perdemos a roda traseira esquerda, volte para o box
+Roda traseira direita arrancada, volte para o box
+Perdemos a roda traseira direita, volte para o box
+Suspensão atingida, dianteira esquerda
+Danos na suspensão, dianteira esquerda
+A suspensão sentiu, dianteira esquerda
+Suspensão danificada, dianteira esquerda
+Suspensão atingida, dianteira direita
+Danos na suspensão, dianteira direita
+A suspensão sentiu, dianteira direita
+Suspensão danificada, dianteira direita
+Suspensão atingida, dianteira esquerda, dianteira direita
+Danos na suspensão, dianteira esquerda, dianteira direita
+A suspensão sentiu, dianteira esquerda, dianteira direita
+Suspensão danificada, dianteira esquerda, dianteira direita
+Suspensão atingida, traseira esquerda
+Danos na suspensão, traseira esquerda
+A suspensão sentiu, traseira esquerda
+Suspensão danificada, traseira esquerda
+Suspensão atingida, dianteira esquerda, traseira esquerda
+Danos na suspensão, dianteira esquerda, traseira esquerda
+A suspensão sentiu, dianteira esquerda, traseira esquerda
+Suspensão danificada, dianteira esquerda, traseira esquerda
+Suspensão atingida, dianteira direita, traseira esquerda
+Danos na suspensão, dianteira direita, traseira esquerda
+A suspensão sentiu, dianteira direita, traseira esquerda
+Suspensão danificada, dianteira direita, traseira esquerda
+Suspensão atingida, dianteira esquerda, dianteira direita, traseira esquerda
+Danos na suspensão, dianteira esquerda, dianteira direita, traseira esquerda
+A suspensão sentiu, dianteira esquerda, dianteira direita, traseira esquerda
+Suspensão danificada, dianteira esquerda, dianteira direita, traseira esquerda
+Suspensão atingida, traseira direita
+Danos na suspensão, traseira direita
+A suspensão sentiu, traseira direita
+Suspensão danificada, traseira direita
+Suspensão atingida, dianteira esquerda, traseira direita
+Danos na suspensão, dianteira esquerda, traseira direita
+A suspensão sentiu, dianteira esquerda, traseira direita
+Suspensão danificada, dianteira esquerda, traseira direita
+Suspensão atingida, dianteira direita, traseira direita
+Danos na suspensão, dianteira direita, traseira direita
+A suspensão sentiu, dianteira direita, traseira direita
+Suspensão danificada, dianteira direita, traseira direita
+Suspensão atingida, dianteira esquerda, dianteira direita, traseira direita
+Danos na suspensão, dianteira esquerda, dianteira direita, traseira direita
+A suspensão sentiu, dianteira esquerda, dianteira direita, traseira direita
+Suspensão danificada, dianteira esquerda, dianteira direita, traseira direita
+Suspensão atingida, traseira esquerda, traseira direita
+Danos na suspensão, traseira esquerda, traseira direita
+A suspensão sentiu, traseira esquerda, traseira direita
+Suspensão danificada, traseira esquerda, traseira direita
+Suspensão atingida, dianteira esquerda, traseira esquerda, traseira direita
+Danos na suspensão, dianteira esquerda, traseira esquerda, traseira direita
+A suspensão sentiu, dianteira esquerda, traseira esquerda, traseira direita
+Suspensão danificada, dianteira esquerda, traseira esquerda, traseira direita
+Suspensão atingida, dianteira direita, traseira esquerda, traseira direita
+Danos na suspensão, dianteira direita, traseira esquerda, traseira direita
+A suspensão sentiu, dianteira direita, traseira esquerda, traseira direita
+Suspensão danificada, dianteira direita, traseira esquerda, traseira direita
+Suspensão atingida, dianteira esquerda, dianteira direita, traseira esquerda, traseira direita
+Danos na suspensão, dianteira esquerda, dianteira direita, traseira esquerda, traseira direita
+A suspensão sentiu, dianteira esquerda, dianteira direita, traseira esquerda, traseira direita
+Suspensão danificada, dianteira esquerda, dianteira direita, traseira esquerda, traseira direita
+Stop and go recebido: corte de pista
+Penalidade de stop and go, corte de pista
+Stop and go recebido: excesso de velocidade no pit lane
+Penalidade de stop and go, excesso de velocidade no pit lane
+Stop and go recebido: largada antecipada
+Penalidade de stop and go, largada antecipada
+Stop and go recebido: saída do box com semáforo vermelho
+Penalidade de stop and go, saída do box com semáforo vermelho
+Stop and go recebido: ultrapassagem antes da bandeira verde
+Penalidade de stop and go, ultrapassagem antes da bandeira verde
+Stop and go recebido: bandeiras azuis ignoradas
+Penalidade de stop and go, bandeiras azuis ignoradas
+Stop and go recebido: stint longo demais
+Penalidade de stop and go, stint longo demais
+Stop and go recebido: contato com outro carro
+Penalidade de stop and go, contato com outro carro
+Stop and go recebido: retorno perigoso à pista
+Penalidade de stop and go, retorno perigoso à pista
+Stop and go recebido: energia virtual excedida
+Penalidade de stop and go, energia virtual excedida
+Stop and go recebido: bandeiras amarelas desrespeitadas
+Penalidade de stop and go, bandeiras amarelas desrespeitadas
+Stop and go recebido: procedimento de safety car desrespeitado
+Penalidade de stop and go, procedimento de safety car desrespeitado
+Stop and go recebido: direção perigosa
+Penalidade de stop and go, direção perigosa
+Stop and go recebido: saída de box perigosa
+Penalidade de stop and go, saída de box perigosa
+Stop and go recebido: infração
+Penalidade de stop and go, infração
+Drive-through recebido: corte de pista
+Penalidade de drive-through, corte de pista
+Drive-through recebido: excesso de velocidade no pit lane
+Penalidade de drive-through, excesso de velocidade no pit lane
+Drive-through recebido: largada antecipada
+Penalidade de drive-through, largada antecipada
+Drive-through recebido: saída do box com semáforo vermelho
+Penalidade de drive-through, saída do box com semáforo vermelho
+Drive-through recebido: ultrapassagem antes da bandeira verde
+Penalidade de drive-through, ultrapassagem antes da bandeira verde
+Drive-through recebido: bandeiras azuis ignoradas
+Penalidade de drive-through, bandeiras azuis ignoradas
+Drive-through recebido: stint longo demais
+Penalidade de drive-through, stint longo demais
+Drive-through recebido: contato com outro carro
+Penalidade de drive-through, contato com outro carro
+Drive-through recebido: retorno perigoso à pista
+Penalidade de drive-through, retorno perigoso à pista
+Drive-through recebido: energia virtual excedida
+Penalidade de drive-through, energia virtual excedida
+Drive-through recebido: bandeiras amarelas desrespeitadas
+Penalidade de drive-through, bandeiras amarelas desrespeitadas
+Drive-through recebido: procedimento de safety car desrespeitado
+Penalidade de drive-through, procedimento de safety car desrespeitado
+Drive-through recebido: direção perigosa
+Penalidade de drive-through, direção perigosa
+Drive-through recebido: saída de box perigosa
+Penalidade de drive-through, saída de box perigosa
+Drive-through recebido: infração
+Penalidade de drive-through, infração
+Penalidade de tempo: corte de pista
+Penalidade de tempo: excesso de velocidade no pit lane
+Penalidade de tempo: largada antecipada
+Penalidade de tempo: saída do box com semáforo vermelho
+Penalidade de tempo: ultrapassagem antes da bandeira verde
+Penalidade de tempo: bandeiras azuis ignoradas
+Penalidade de tempo: stint longo demais
+Penalidade de tempo: contato com outro carro
+Penalidade de tempo: retorno perigoso à pista
+Penalidade de tempo: energia virtual excedida
+Penalidade de tempo: bandeiras amarelas desrespeitadas
+Penalidade de tempo: procedimento de safety car desrespeitado
+Penalidade de tempo: direção perigosa
+Penalidade de tempo: saída de box perigosa
+Penalidade de tempo: infração
+Desqualificado: número de voltas excedido
+Desqualificado: andar sem faróis à noite
+Desqualificado: stop and go não cumprido
+Desqualificado: drive-through não cumprido
+Desqualificado: decisão da direção de prova
+Entendido, vou ver
+Dois segundos, vou ver isso
+Espera, vou conferir e te falo de novo
+Sim, estou ouvindo
+Estou ouvindo
+Pode falar, estou ouvindo
+Sim?
+Estou ouvindo, pode falar
+Entendido, estou ouvindo
+Desculpa, não entendi
+Repete?
+Não entendi, fala de novo
+Para isso, preciso do coach IA online, e ele não responde
+Pergunta para o coach IA: ele não responde, confira a conexão dele
+Preciso do coach IA para isso, e não consigo falar com ele
+Desculpa, não entendo a pergunta
+Isso eu não sei te responder
+Não entendi, me pergunte de outro jeito
+Para essa pergunta, preciso do coach IA. Você pode configurá-lo depois em Config, na seção Coach IA.
+Coach indisponível: confira o modelo do coach na configuração
+Coach indisponível: confira a chave API do coach na configuração
+Talvez eu não tenha ouvido direito, fala de novo?
+Anotei sua frase errado, repete?
+Chegou meio confuso, fala de novo?
+Prefiro não errar: pode repetir?
+Vou deixar isso de lado por enquanto.
+A gente vê isso depois, deixo pra lá por enquanto.
+Não tenho resposta pronta para essa pergunta. Para perguntas abertas, configure o Coach IA.
+Coach de voz incompleto: escolha um modelo na configuração.
+Sobre isso, não tenho nada confiável: explique melhor o que quer saber?
+Não tenho uma resposta sólida para isso: o que você procura, exatamente?
+Me diga de novo o que quer saber, em uma frase?
+Ele faz isso onde: entrada, meio ou saída da curva?
+Em que momento da curva: entrada, meio ou saída?
+Isso acontece onde exatamente: entrada, meio ou saída?
+Não tenho um número seguro sobre isso por enquanto.
+Sobre isso, não tenho dado confiável.
+Não tenho esse número, prefiro não te dar um chute.
+Isso eu não posso fazer daqui.
+Não posso fazer isso daqui.
+Daqui, não posso fazer isso.
+Não tenho resposta segura: explique melhor sua pergunta?
+Nada seguro da minha parte: o que você procura, exatamente?
+Para essa pergunta, preciso do Coach IA. Você pode configurá-lo depois em Config, na seção Coach IA.
+Balanço: carro equilibrado, nada a corrigir.
+Combustível: cerca de
+voltas restantes
+Ainda cerca de
+voltas de gasolina
+Você ainda tem cerca de
+voltas de combustível
+Cerca de
+voltas de gasolina no tanque
+Gasolina: mais ou menos
+voltas
+Dá para fazer cerca de
+Autonomia, cerca de
+Em combustível, cerca de
+minuto
+minutos
+segundos
+P
+posição ganha
+Boa, você está em P
+Uma posição conquistada, P
+Você ganha uma posição, P
+Ultrapassagem feita, agora você está em P
+agora, mais uma
+Boa visão, você sobe para P
+Estamos evoluindo, P
+Posição perdida, P
+Você cai para P
+perdemos uma posição
+Perdemos uma posição, P
+Te ultrapassaram, P
+Uma posição cedida, P
+agora, a gente recua um degrau
+Você desce para P
+mantenha o foco
+Pódio, P
+no pódio, parabéns
+Pódio! P
+na classe
+Bandeirada, P
+em
+Terminamos em P
+na classe na chegada
+posições ganhas desde a largada
+posições recuperadas desde o grid
+posições deixadas pelo caminho
+posições perdidas desde o grid
+Melhor volta
+Sua melhor volta
+paradas
+paradas, melhor volta
+uma parada
+Uma parada, melhor volta
+Chegamos em
+Estamos chegando em
+Bem-vindo a
+Rumo a
+primeira vez aqui nessa classe
+é a primeira vez nessa classe
+sua primeira vez aqui nessa classe
+Primeira vez em
+nessa classe, a gente descobre junto
+Melhor tempo da comunidade na sua classe, no seco
+Na comunidade, o melhor tempo da sua classe no seco é
+No seco, a comunidade fez
+O tempo a bater da comunidade no seco, na sua classe
+Você está a
+segundos desse tempo
+Faltam
+segundos para igualar
+Seu recorde está em
+Ainda
+segundos a encontrar para igualar
+última corrida P
+da última vez, P
+na corrida anterior, P
+você tinha terminado em P
+última corrida abandonada na volta
+da última vez, você parou na volta
+seu recorde nessa classe
+seu melhor tempo na classe
+sua referência nessa classe
+seu recorde de classe aqui
+seu recorde com esse carro
+seu melhor tempo com esse carro
+sua referência com esse carro
+seu recorde aqui com esse carro
+A melhorar: o setor
+foi onde você perdia mais
+O setor
+foi onde havia mais a ganhar
+Na frente, estavam girando em
+Os primeiros giravam em
+Os mais rápidos estavam em
+Na liderança, o ritmo era de
+Você crava o melhor tempo da sessão
+Melhor tempo da sessão para você
+Ninguém é mais rápido que você
+é o melhor tempo da sessão
+Você crava o melhor tempo da sua classe
+Melhor tempo da sua classe para você
+Ninguém é mais rápido que você na sua classe
+você é o mais rápido da sua classe
+O setup
+não pôde ser carregado, confira na garagem
+Você assume a liderança em
+Você é o líder em
+Você assume a ponta em
+Na ponta nas
+parabéns
+Em posição de pódio, P
+você está no pódio
+Pódio à vista, P
+você segura uma vaga no pódio
+Diferença para o líder
+O líder está a
+do líder
+Líder a
+de diferença para o líder
+O primeiro está a
+Você está a
+Diferença para a ponta
+Na frente a
+atrás a
+Diferenças
+na frente
+atrás
+Atrás a
+na frente a
+Carro da frente a
+carro de trás a
+Diferença para frente
+diferença para trás
+Ponto das diferenças
+Na frente são
+atrás são
+O carro da frente está a
+Na frente
+do carro da frente
+Quem está na frente está a
+À sua frente
+O próximo carro está a
+do carro da frente
+O carro de trás está a
+Atrás
+do carro de trás
+Diferença para trás
+Quem vem atrás está a
+Atrás de você
+O carro seguinte está a
+Você tem
+de vantagem sobre quem vem atrás
+Você ganha
+Você está à frente por
+a mais que sua referência
+ganho sobre sua referência
+de vantagem
+Boa
+de melhora
+Tá andando
+ganhos
+Você está à frente da sua referência em
+Você perde
+Você está com atraso de
+perdido para sua referência
+de atraso
+Você deixa
+para sua referência
+perdido por enquanto
+Você está atrás da sua referência em
+Isso custa
+no setor
+Setor
+perdido
+a recuperar no setor
+você perde
+No setor
+faltam
+perdido no setor
+te custa
+Tem
+pra buscar no setor
+Pneu furado
+Pneu furado na
+Roda
+arrancada, entra no box
+Perdemos a roda
+entra no box
+Pastilhas de freio a
+por cento
+Restam
+por cento de pastilhas
+Pastilhas a
+por cento, cuidado nas frenagens
+Desgaste das pastilhas
+por cento restantes
+Danos na aerodinâmica
+Aerodinâmica danificada
+Perdemos pressão aerodinâmica, danos a
+Aerodinâmica atingida a
+minutos restantes
+Só mais
+Curva
+você trava na frenagem
+Na
+roda travando, dosa o freio
+atenção, tá travando
+você trava, alivia um pouco o pedal
+roda travada, menos pressão
+Travada na
+freia menos forte no começo
+tá travando, freia mais progressivo
+você trava as rodas, menos forte no ataque
+Saída
+você patina, acelerador mais suave
+tá patinando, dosa o acelerador
+Saída do
+mais progressivo na aceleração
+a roda patina, espera um pouco
+acelerou demais cedo demais, tá patinando
+tá escorregando na saída, abre o acelerador aos poucos
+patinando na saída, abre mais devagar
+você patina, seja mais suave no acelerador
+mesma frenagem a cada volta
+procura a mesma referência a cada volta
+seja regular na frenagem
+sua frenagem muda a cada volta
+pega uma referência e mantém
+freia no mesmo ponto a cada volta
+seu ponto de frenagem varia demais
+foco na regularidade, mesma referência, mesma pressão
+freia
+metros mais cedo
+antecipa sua frenagem em
+metros
+você freia tarde demais
+metros mais cedo na frenagem
+Frenagem do
+antecipa sua frenagem em
+você chega forte demais, freia
+metros antes
+metros mais tarde
+você pode frear
+atrasa sua frenagem em
+você freia cedo demais, ganha
+metros mais tarde na frenagem
+metros mais à frente
+você tem
+metros de margem na frenagem
+espera
+metros a mais para frear
+leva
+a mais
+mantém
+a mais na velocidade mínima
+a mais no ápice
+você está lento demais no ápice
+no ápice
+a mais na curva
+você pode passar
+mais rápido no ápice
+lento demais no meio
+metros mais cedo que o normal
+metros mais tarde que o normal
+a mais que o normal
+rápido demais na entrada
+você entra rápido demais
+segura a entrada, a saída é o que conta
+velocidade demais na entrada, sua saída sofre
+entra mais devagar pra sair melhor
+freia um pouco mais, a saída vai compensar
+você chega rápido demais, isso custa a saída
+menos velocidade na entrada, mais na saída
+volta ao acelerador mais cedo
+acelera mais cedo na saída
+retoma o acelerador mais cedo
+você volta ao acelerador tarde demais
+abre mais cedo
+acelerador a fundo mais cedo na saída
+você espera demais pra reacelerar
+não espera pra voltar ao acelerador
+você pode puxar mais forte
+ainda tem aderência
+o carro aguenta mais
+o carro segura, ousa um pouco mais
+você tem margem
+você pode atacar mais
+ainda tem aderência sobrando
+você está abaixo do limite, empurra
+mantém o freio por mais tempo
+solta o freio mais progressivamente
+acompanha o freio até o ápice
+você solta o freio cedo demais
+mantém um fio de freio até o ápice
+solta o freio suave ao esterçar
+leva o freio mais adiante na curva
+não solta o freio de uma vez
+É isso aí
+décimos recuperados na
+Mandou bem
+décimos ganhos na
+É isso, o
+te devolve
+décimos
+décimos recuperados, é isso
+Boa, o
+te rende
+O
+está resolvido
+décimos ganhos
+Show
+décimos recuperados na
+O trabalho compensa na
+limpo, é assim
+perfeito, mantém isso
+perfeito, é o que a gente quer
+nada a dizer, tá limpo
+impecável
+está bom, continua assim
+muito limpo, continua
+tá perfeito, não muda nada
+esquece meu conselho, volta ao que você fazia
+Entendido, silêncio no rádio até a volta
+exceto segurança
+Você perde principalmente na curva
+décimos por passagem
+Onde você mais perde
+curva
+resolvido
+décimos recuperados, limpo
+vezes em
+Próximo foco: curva
+leva mais velocidade
+fixa a mesma frenagem
+Próximo objetivo: abaixo de
+Da última vez, seu foco era a curva
+a gente retoma dali
+Próximo: curva
+seu foco
+limpo
+Limpo na
+tá bom
+perfeito
+Boa na
+está limpo
+seguidas
+Limpo de novo na
+seguidas
+passagens limpas seguidas
+limpo de novo
+passagens limpas seguidas na
+já são
+limpas seguidas
+Sequência em andamento na
+limpas
+perfeito de novo
+vezes seguidas
+sua velocidade de passagem cai, os pneus estão cansando
+cortes, você força demais, não compensa
+o melhor da sua classe está recuperando
+mira ali
+Stop and go recebido
+Penalidade de stop and go
+Drive-through recebido
+Penalidade de drive-through
+Penalidade de tempo
+Grupo de
+chegando atrás
+pneus novos, não um jogo completo
+voltas de combustível pra terminar sem parar
+Pneu
+mais baixo em
+quilopascais
+Suas paradas
+Economizando
+por cento, uma parada só; vale a pena se o lift te custar menos de
+segundo por volta
+paradas; vale a pena se o lift te custar menos de
+por cento, você termina sem parar; vale a pena se o lift te custar menos de
+Atenção, sua relação de combustível está em
+você precisa de
+o combustível vai acabar antes da energia
+o combustível vai acabar
+voltas antes da energia
+Sua relação de combustível está em
+basta: você carrega combustível à toa
+Relação de combustível a
+Eu ajusto? Diz sim e pronto
+Amarela no setor
+carro parado
+liberado
+carros parados na frente, atenção
+Condições mais difíceis que a referência
+Parte da diferença vem daí
+Referência feita em condições melhores
+Condições mais fáceis que a referência
+Sua diferença real provavelmente é um pouco maior
+Condições mistas em relação à referência
+Isso pesa nos dois sentidos
+Condições diferentes da referência
+A diferença pode pesar nos dois sentidos
+Desclassificado
+Limites de pista
+Corte contado
+Saída de pista contada
+Cuidado com os limites
+Corte registrado
+nos limites de pista, cuidado
+Fica dentro das linhas brancas
+Aviso de limites de pista
+a próxima custa uma penalidade
+em limites de pista, a próxima é penalidade
+Atenção
+limites de pista em
+sem direito a erro
+Você larga da posição
+fila
+Perda de pressão
+fica de olho
+A pressão está caindo
+Pressões fora da janela
+Pressões a revisar
+Fora da janela de pressão
+Pressões fora do alvo
+É a hora
+Alarme
+Pressões em
+Média da volta
+penalidades a cumprir
+Nesse ritmo, você termina em P
+Alarme ajustado
+Volume
+Anotado no box
+Parada
+da estratégia
+Com o tanque cheio não basta: vai ter que economizar
+litros por volta
+por cento de energia por volta
+Você cobre
+voltas, vão faltar
+uma parada a mais
+O menu não desce abaixo de
+litros: se você não quer combustível, ajusta você mesmo
+Atenção, só restam
+pneus novos
+Parada de cerca de
+a mais que com o menu atual
+a menos que com o menu atual
+litros
+Nota registrada para a curva
+Posição
+em
+Na ponta em
+última volta
+melhor volta
+sobre o piloto da frente
+sobre o perseguidor
+volta restante
+combustível
+Você precisa de
+litros a mais pra terminar
+Suficiente pra terminar, margem
+sobre o líder
+delta
+pneus, desgaste mínimo
+graus
+pneus a
+pista seca
+graus no ar
+graus na pista
+chuva
+por cento, pista
+Se você entrar agora, volta em P
+Se você entrar agora, mantém a P
+Perda no box medida
+s
+Carro da frente
+Carro de trás
+você é mais forte no setor
+mais fraco no setor
+você perde aí
+em média, é aí que tem que trabalhar
+Trânsito: pelotão de
+se aproximando
+segundos atrás
+chegando, a
+a
+subindo, só mais
+nos seus retrovisores
+voltando
+segundos atrás de você
+chegando
+que vai te alcançar em
+em cima de você em
+chegando, contato em
+em cima de você em
+Em
+te alcançando
+voltando, em cima de você em
+na sua traseira em
+te alcança em
+Sua próxima referência
+Próxima referência a mirar
+A referência seguinte é
+Próximo objetivo
+Próximo patamar
+Vai buscar
+Próximo alvo
+Mira
+agora
+Referência batida! A próxima
+Você acabou de bater uma referência. Próxima
+Mais uma referência. Agora a gente mira
+Patamar superado! Próximo objetivo
+Referência batida. Agora
+Passou! Mira
+Parabéns, mais um. Rumo a
+Objetivo atingido. O próximo
+Janela de parada aberta: você pode entrar até a volta
+Sua janela está fechando: entre no máximo na volta
+Bateria em
+por cento: o deploy vai faltar
+Você está esvaziando a bateria
+por cento por volta
+Chuva provável
+Os pneus estão perdendo aderência, você perde
+segundo por volta
+Os pneus estão cedendo
+segundo perdido por volta
+Fim da chuva previsto
+Volta de formação
+litros a bordo. Aqueça bem os pneus, sem zigue-zague excessivo nem freadas bruscas
+em cerca de
+em
+volta
+segundos à sua frente
+volta à sua frente
+voltas à sua frente
+volta atrás de você
+voltas atrás de você
+Ninguém à sua frente em
+você lidera
+Ninguém atrás de você em
+É você quem lidera
+Ninguém em P
+A P
+é você
+Pelotão de
+Próxima
+mais lenta em
+segundos à frente
+A chuva deve parar
+Pneus ainda frios
+graus, janela
+Pneus quentes demais
+Pneus na janela
+Balanço de freio
+por cento para a frente
+Freios: dianteiro
+graus, traseiro
+estão frios, abaixo de
+graus: pise mais forte nas primeiras freadas
+quentes demais, acima de
+graus: levante um pouco mais cedo
+Pastilhas: dianteiro
+por cento, traseiro
+Bateria
+por cento, energia virtual
+Melhor volta da sessão: é você
+Melhor volta da sua classe: é você
+Você tem até a volta
+para o seu pit stop, limitado pelo combustível
+para o seu pit stop, limitado pela energia
+Sua autonomia te leva até a volta
+paradas para terminar
+stint de cerca de
+stint típico da classe dele, cerca de
+ele ainda tem
+por cento de energia
+próxima parada
+ainda
+Troque
+os outros aguentam o próximo stint
+conte cerca de
+segundos de aquecimento depois da saída
+Energia no pit ajustada para
+Vou colocar
+Diga sim para confirmar
+Anotado, vou repetir a cada
+Apagado
+alertas cancelados
+Ninguém na comunidade fez melhor na sua classe no seco
+Seu recorde vale o melhor tempo da comunidade no seco
+No seco, você tem o melhor tempo da comunidade na sua classe
+Na sua classe, no seco, ninguém na comunidade te bate
+Eu te conheço aqui
+Já rodamos aqui antes
+Um lembrete rápido sobre este circuito
+Você já conhece o lugar
+Repito
+em menos de um minuto
+em menos de uma volta
+em uma volta
+zero
+um
+dois
+três
+quatro
+cinco
+seis
+sete
+oito
+nove
+dez
+onze
+doze
+treze
+quatorze
+quinze
+dezesseis
+dezessete
+dezoito
+dezenove
+vinte
+vinte e um
+vinte e uma
+vinte e dois
+vinte e três
+vinte e quatro
+vinte e cinco
+vinte e seis
+vinte e sete
+vinte e oito
+vinte e nove
+trinta
+trinta e um
+trinta e uma
+trinta e dois
+trinta e três
+trinta e quatro
+trinta e cinco
+trinta e seis
+trinta e sete
+trinta e oito
+trinta e nove
+quarenta
+quarenta e um
+quarenta e uma
+quarenta e dois
+quarenta e três
+quarenta e quatro
+quarenta e cinco
+quarenta e seis
+quarenta e sete
+quarenta e oito
+quarenta e nove
+cinquenta
+cinquenta e um
+cinquenta e uma
+cinquenta e dois
+cinquenta e três
+cinquenta e quatro
+cinquenta e cinco
+cinquenta e seis
+cinquenta e sete
+cinquenta e oito
+cinquenta e nove
+sessenta
+sessenta e um
+sessenta e uma
+sessenta e dois
+sessenta e três
+sessenta e quatro
+sessenta e cinco
+sessenta e seis
+sessenta e sete
+sessenta e oito
+sessenta e nove
+setenta
+setenta e um
+setenta e dois
+setenta e três
+setenta e quatro
+setenta e cinco
+setenta e seis
+setenta e sete
+setenta e oito
+setenta e nove
+oitenta
+oitenta e um
+oitenta e uma
+oitenta e dois
+oitenta e três
+oitenta e quatro
+oitenta e cinco
+oitenta e seis
+oitenta e sete
+oitenta e oito
+oitenta e nove
+noventa
+noventa e um
+noventa e dois
+noventa e três
+noventa e quatro
+noventa e cinco
+noventa e seis
+noventa e sete
+noventa e oito
+noventa e nove
+cem
+duzentos
+duzentos e
+trezentos
+trezentos e
+quatrocentos
+quatrocentos e
+quinhentos
+quinhentos e
+seiscentos
+seiscentos e
+setecentos
+setecentos e
+oitocentos
+oitocentos e
+novecentos
+novecentos e
+zero vírgula zero
+zero vírgula um
+zero vírgula dois
+zero vírgula três
+zero vírgula quatro
+zero vírgula cinco
+zero vírgula seis
+zero vírgula sete
+zero vírgula oito
+zero vírgula nove
+um vírgula zero
+um vírgula um
+um vírgula dois
+um vírgula três
+um vírgula quatro
+um vírgula cinco
+um vírgula seis
+um vírgula sete
+um vírgula oito
+um vírgula nove
+dois vírgula zero
+dois vírgula um
+dois vírgula dois
+dois vírgula três
+dois vírgula quatro
+dois vírgula cinco
+dois vírgula seis
+dois vírgula sete
+dois vírgula oito
+dois vírgula nove
+três vírgula zero
+três vírgula um
+três vírgula dois
+três vírgula três
+três vírgula quatro
+três vírgula cinco
+três vírgula seis
+três vírgula sete
+três vírgula oito
+três vírgula nove
+quatro vírgula zero
+quatro vírgula um
+quatro vírgula dois
+quatro vírgula três
+quatro vírgula quatro
+quatro vírgula cinco
+quatro vírgula seis
+quatro vírgula sete
+quatro vírgula oito
+quatro vírgula nove
+cinco vírgula zero
+cinco vírgula um
+cinco vírgula dois
+cinco vírgula três
+cinco vírgula quatro
+cinco vírgula cinco
+cinco vírgula seis
+cinco vírgula sete
+cinco vírgula oito
+cinco vírgula nove
+seis vírgula zero
+seis vírgula um
+seis vírgula dois
+seis vírgula três
+seis vírgula quatro
+seis vírgula cinco
+seis vírgula seis
+seis vírgula sete
+seis vírgula oito
+seis vírgula nove
+sete vírgula zero
+sete vírgula um
+sete vírgula dois
+sete vírgula três
+sete vírgula quatro
+sete vírgula cinco
+sete vírgula seis
+sete vírgula sete
+sete vírgula oito
+sete vírgula nove
+oito vírgula zero
+oito vírgula um
+oito vírgula dois
+oito vírgula três
+oito vírgula quatro
+oito vírgula cinco
+oito vírgula seis
+oito vírgula sete
+oito vírgula oito
+oito vírgula nove
+nove vírgula zero
+nove vírgula um
+nove vírgula dois
+nove vírgula três
+nove vírgula quatro
+nove vírgula cinco
+nove vírgula seis
+nove vírgula sete
+nove vírgula oito
+nove vírgula nove
+vírgula
+mais
+menos
+Autodromo Nazionale Monza
+Circuit de Spa-Francorchamps
+Spa-Francorchamps
+Circuit de la Sarthe
+Le Mans
+Circuit of the Americas
+Algarve International Circuit
+Portimão
+Fuji Speedway
+Fuji
+Bahrain International Circuit
+Bahrain
+Sebring International Raceway
+Sebring
+Autodromo Enzo e Dino Ferrari
+Imola
+Circuit de Barcelona
+Barcelona
+Lusail International Circuit
+Qatar
+Silverstone Grand Prix Circuit
+Silverstone
+Paul Ricard
+Daytona International Speedway
+WeatherTech Raceway Laguna Seca
+Grand Prix of Long Beach
+Michelin Raceway Road Atlanta
+Monza Curva Grande Circuit
+Bahrain Outer Circuit
+Bahrain Paddock Circuit
+Bahrain Endurance Circuit
+Circuit de la Sarthe Mulsanne
+COTA National Circuit
+Daytona International Speedway Road Course
+Fuji Speedway Classic
+Lusail Short Circuit
+Sebring School Circuit
+Autódromo José Carlos Pace
+Hypercar
+LMP dois
+LMP três
+Innovative
+GT três
+G T E
+Vou te fazer um tour completo, menu por menu, da esquerda para a direita. Para avançar, clique em Próximo ou use as setas do teclado. E se quiser parar, aperte Esc: você pode retomar a visita quando quiser.
+Começamos pelo seu perfil. É a sua carreira de piloto num relance: suas sessões, seu tempo de pista, suas vitórias e pódios, online e offline. Mais abaixo, sua regularidade no ano e os destaques da temporada.
+Aqui estão seus recordes. Para cada circuito e cada carro, sua melhor volta, com os setores, sua volta ideal e sua velocidade máxima. Você também vê seu nível diante dos tempos de referência da comunidade L M U Stat Viúer e do OhneSpeed.
+Em Sessões, você encontra todo o seu histórico: treinos, classificações e corridas. Clique num circuito ou num carro para filtrar a lista. Na corrida, sua posição é sempre contada na sua classe. Abra uma sessão para ver a classificação completa, suas voltas e os incidentes.
+Os rankings mostram onde você está. Sua posição entre os outros pilotos do aplicativo, circuito por circuito e classe por classe, e a comparação com os tempos de referência. Compartilhar suas voltas continua sendo uma escolha: quem decide é você, na configuração.
+Em Setups, encontre seus acertos por carro e por circuito. Você pode anotá-los, compará-los e ligá-los às suas sessões. Com o compartilhamento ativado, publique um setup a partir da ficha dele para a comunidade poder baixar.
+O menu Live é para quando você está na pista: classificação em tempo real, telemetria, mapa e coach, ideal num segundo monitor. Ele precisa de um pequeno plugin no jogo; o aplicativo ajuda você a instalar. Esta página abre em tela cheia: vamos deixá-la para a sua próxima sessão.
+Antes de uma corrida, passe por Estratégia. Lá você prepara seu programa de treinos e depois sua folha de stints: combustível, pneus e paradas no box, calculados para a duração da corrida.
+Os overlêis são pequenos painéis colocados por cima do jogo: diferenças, pneus, combustível, pedais, mapa. Ative os que quiser, posicione com o mouse e escolha quando aparecem. Eles funcionam também em realidade virtual e nos seus programas de streaming.
+A telemetria é a análise detalhada das suas voltas: velocidade, frenagem, acelerador e traçado. Compare duas voltas e você verá exatamente onde perde tempo, curva por curva. Só lembre de ativar a gravação nas opções do jogo.
+Configuração reúne os ajustes do aplicativo. O menu da esquerda dá acesso ao jogo e ao seu perfil, à exibição, ao engenheiro de rádio, ao Coach IA e aos setups.
+Em Configuração, abra Engenheiro de rádio. Depois de ativado, ele anuncia combustível, pneus, diferenças e bandeiras. Mantenha apertada a tecla Falar para fazer uma pergunta a ele.
+A página Coach IA analisa suas sessões e responde às suas dúvidas de pilotagem. Para escolher um provedor e informar a chave, se necessário, abra Configuração, seção Coach IA.
+O botão Iniciar LMU abre o Le Mans Ultimate. Ele fica verde assim que o aplicativo detecta que o jogo está rodando. Suas ferramentas selecionadas também podem abrir junto com o jogo. Ative o lançador em Configuração, seção O jogo e eu.
+Pronto, você já sabe tudo! Esse ponto de interrogação, no alto à direita, reabre esta visita e lista todos os atalhos. Boa pista, e até já na pista!
+Repito: box no fim desta volta.
+Bandeira quadriculada! P três na sua classe, no pódio. Melhor volta em três minutos e vinte e oito, uma parada.
+Le Mans. Seu recorde aqui com este carro: três minutos e vinte e nove. A melhorar: a frenagem de Arnage.
+Seu ritmo está te fazendo subir: você tira três décimos por volta do carro da frente.
+Quer seus tempos a cada volta, só os melhores, ou nenhum?
+P quatro na sua classe.
+Curva cinco: melhorou, você ganha um décimo. Mantenha assim.
+Volta com limites de pista: não vou guardá-la como referência.
+Condições mais duras: vinte litros de gasolina a mais. Parte da diferença vem daí.
+Vou ficar quieto: ainda não há volta de referência limpa.
+Curva sete: mais limpa, você freou cinco metros mais tarde.
+Curva três: você passa mais devagar que no início do stint, os pneus estão cansando.
+Segundo corte na curva nove: forçar ali não compensa.
+Safety car na pista. Você segue o carro sete, coluna da esquerda.
+Drive-through por excesso de velocidade no box.
+Penalidade pendente: stop and go de dez segundos.
+Limites de pista, três de quatro. Atenção, a próxima custa uma penalidade.
+Faróis obrigatórios, acenda os faróis.
+Perda de pressão na dianteira esquerda.
+Atenção, um carro chegando na saída do seu box.
+Três voltas, ele está a oito décimos. Ataque!
+Pneus sujos depois da brita, cuidado na próxima curva.
+Tudo bem? Consegue voltar à pista?
+Curva um, La Source: freie dez metros mais tarde.
+Martin está a menos de um segundo à frente.
+Na frente a um vírgula dois, atrás a dois vírgula cinco.
+Sua nota para esta curva: ficar por fora.
+Hypercar em cima de você em quinze segundos, na curva quatro.
+Você ganha três décimos.
+Próxima referência: um minuto e cinquenta e dois e cinco.
+Troca de piloto: Julie assume o volante.
+Stop and go recebido, o menu do box está ajustado para cumpri-lo.
+Neutralização, box aberto: entre nesta volta.
+Diferença para o líder: doze segundos.
+Atenção, a gasolina vai acabar antes da energia.
+Entrada do box em cinco segundos.
+Carro parado à frente, a três segundos.
+Nesse ritmo de cortes, a penalidade sai antes da chegada.
+Um carro à sua frente abandona: uma posição ganha.

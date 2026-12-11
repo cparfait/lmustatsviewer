@@ -46,7 +46,7 @@ export function fmtSec(s: number): string {
 }
 
 // Clé et couleurs de classe : source unique dans `staticData.ts`.
-export { liveClassKey, liveClassColor } from "@/lib/staticData";
+export { liveClassColor } from "@/lib/staticData";
 
 /**
  * Case « Position » des overlays : en multiclasse, position dans la classe

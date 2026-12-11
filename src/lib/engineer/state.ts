@@ -10,6 +10,7 @@ import { ClosingTracker } from "./closing";
 import { EnergyTracker, PitWindowTracker } from "./pitWindow";
 import { WatchList } from "./watches";
 import { RadioPolicy } from "./policy";
+import { CrippleWatch } from "./crippled";
 import { BrakeMap, type DriverSnapshot } from "./focus";
 import type { LiveTelemetry } from "@/lib/api";
 import type { WetData } from "./forecast";
@@ -25,6 +26,7 @@ import { AlarmClock } from "./alarm";
 import { QuestionBook } from "./questions";
 import { PitOrderBook } from "./pitOrder";
 import { LapReports } from "./lapReports";
+import { GearingTracker } from "./gearing";
 
 export interface ForecastState {
   data: WetData;
@@ -81,8 +83,12 @@ class EngineerState {
   pitstops = 0;
   /** Régimes radio posés à la voix, phases de course, budgets. */
   policy = new RadioPolicy();
+  /** Voiture hors d'état de se battre après de gros dégâts (trafic et spotter se taisent). */
+  cripple = new CrippleWatch();
   /** Freinages appris (silence anticipé avant les zones de freinage). */
   brakes = new BrakeMap();
+  /** Étagement de la boîte mesuré en piste (rupteur, dernier rapport). */
+  gearing = new GearingTracker();
   /** Dernier état de pilotage vu (garde « pilote occupé » de la file vocale). */
   driver: DriverSnapshot | null = null;
   /** Pénalités (compteur + centre de messages du jeu) — réponses « ai-je une pénalité ? ». */
@@ -107,6 +113,7 @@ class EngineerState {
     this.brakes.setTrack(track);
     const dist = tel.lap_dist_est > 0 ? tel.lap_dist_est : tel.lap_dist;
     this.brakes.push(dist, tel.brake, lap, tel.speed_kmh, trackLength);
+    this.gearing.push(tel, lap, nowMs);
     this.driver = {
       brake: tel.brake,
       steer: tel.steering,
@@ -118,6 +125,7 @@ class EngineerState {
 
   /** Nouvelle session : repart de zéro (les alertes posées sont effacées). */
   resetSession(): void {
+    this.cripple.reset();
     this.closing.reset();
     this.energy.reset();
     this.pads.reset();
@@ -139,6 +147,7 @@ class EngineerState {
     this.driverSwap.reset();
     this.pressures.reset();
     this.pitTraffic.reset();
+    this.gearing.reset();
     // Les freinages appris restent : ils appartiennent au circuit, pas à la
     // session (essais → qualif → course). `brakes.setTrack` repart de zéro au
     // changement de circuit.

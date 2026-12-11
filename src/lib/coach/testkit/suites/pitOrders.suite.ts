@@ -6,9 +6,20 @@
 
 import { section, eq, ok } from "../assert";
 import type { PitMenuItem } from "@/lib/api";
-import { normalize, parsePitCommand } from "@/lib/engineer/router";
+import { normalize, parsePitCommand, route } from "@/lib/engineer/router";
 import { dropCorrections, mentionsPit, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
-import { describeMenu, planPitCommand, planPitRequest, notesText, stopWork } from "@/lib/engineer/pitVoice";
+import { adjustItems, changesLabel, describeMenu, expandGlobalTyres, planAdjust, planPitCommand, planPitRequest, planTyreSet, planWheels, notesText, spokenPitChange, spokenPitLabel, stopTimeNote, stopWork } from "@/lib/engineer/pitVoice";
+import { planStop } from "@/lib/racePlan/stopPlan";
+import { planStints } from "@/lib/racePlan/stintPlan";
+import { RetirementWatch, type RetireCar } from "@/lib/engineer/retirements";
+import { pickAnswer, pitOrderAnswer } from "@/lib/engineer/answerPick";
+import frDict from "@/i18n/fr";
+import enDict from "@/i18n/en";
+import esDict from "@/i18n/es";
+import deDict from "@/i18n/de";
+import itDict from "@/i18n/it";
+import ptDict from "@/i18n/pt";
+import { answerGrammar } from "@/lib/engineer/pitOrderFlow";
 import { compoundOf, fold, NO_CHANGE } from "@/lib/pitMenuText";
 import { expectedChanges } from "@/lib/insights/stopCheck";
 import type { RestPitRules } from "@/lib/api";
@@ -65,6 +76,19 @@ export function run(): void {
   eq(p("Halber Tank", "de")?.fuel, { kind: "pct", value: 50 }, "DE halber Tank");
   eq(p("Il pieno e gomme medie", "it"), { fuel: { kind: "full" }, tyres: { kind: "change", axle: "all", compound: "medium" } }, "IT pieno + medie");
   eq(p("Tutto tranne le gomme", "it")?.tyres, { kind: "keep", axle: "all" }, "IT tutto tranne le gomme");
+  eq(p("Enche o tanque, quatro pneus novos e sem reparos", "pt"), {
+    fuel: { kind: "full" },
+    tyres: { kind: "change", axle: "all" },
+    repair: "none",
+  }, "PT tanque cheio + 4 pneus + sem reparos");
+  eq(p("Coloca 20 não 30 litros", "pt")?.fuel, { kind: "litres", value: 30 }, "PT correction");
+  eq(p("Meio tanque e pneus macios", "pt"), { fuel: { kind: "pct", value: 50 }, tyres: { kind: "change", axle: "all", compound: "soft" } }, "PT meio tanque + macios");
+  eq(p("Combustível pra 8 voltas", "pt")?.fuel, { kind: "laps", value: 8 }, "PT 8 voltas");
+  eq(p("Tudo menos os pneus", "pt")?.tyres, { kind: "keep", axle: "all" }, "PT tudo menos os pneus");
+  eq(p("Troca os pneus dianteiros", "pt")?.tyres, { kind: "change", axle: "front" }, "PT dianteiros");
+  eq(p("Se chover coloca pneus de chuva", "pt"), null, "PT condition");
+  eq(p("Quantos litros eu tenho?", "pt"), null, "PT question");
+  eq(p("Tô entrando, enche o tanque", "pt"), { fuel: { kind: "full" }, box: true }, "PT je rentre + plein");
 
   section("ordres du stand — corrections et mots du stand");
   eq(dropCorrections("mets 20 non 25 litres", "fr"), "mets 25 litres", "correction retirée");
@@ -141,7 +165,7 @@ export function run(): void {
   {
     const r = planPitRequest({ tyres: { kind: "change", axle: "all", compound: "hard" } }, fuelMenu, ctx, t);
     eq(r.changes, [], "gomme absente : rien réglé");
-    eq(r.notes, [{ key: "live.pitReqNoCompound", vars: { what: "live.compoundName.hard" } }], "gomme absente signalée");
+    eq(r.notes, [{ key: "live.pitReqNoHard" }], "gomme absente signalée");
   }
   {
     const r = planPitRequest({ tyres: { kind: "change", axle: "all", compound: "soft" } }, fuelMenu, { ...ctx, newTyres: 2 }, t);
@@ -167,6 +191,294 @@ export function run(): void {
   eq(notesText([{ key: "a" }, { key: "a" }, { key: "b", vars: { n: 2 } }], t), "a. b(n=2)", "remarques sans doublon");
 
   realGameMenu();
+  userIdeas();
+}
+
+/** Idées d'un utilisateur (2026-12-09) : côtés, roues, aileron, grille, écopes, ratio, prochain arrêt, abandons. */
+function userIdeas(): void {
+  const p = (s: string, lang: string) => parsePitOrder(normalize(s, lang), lang);
+  const cmd = (s: string, lang: string) => parsePitCommand(normalize(s, lang), lang);
+
+  section("idées — pneus par côté ou par roue (phrases)");
+  eq(p("Change les pneus du côté gauche", "fr")?.tyres, { kind: "change", axle: "left" }, "FR côté gauche");
+  eq(p("Mets des mediums côté droit", "fr")?.tyres, { kind: "change", axle: "right", compound: "medium" }, "FR mediums côté droit");
+  eq(p("Change l'avant gauche et l'arrière gauche", "fr")?.tyres, { kind: "change", axle: "all", wheels: ["fl", "rl"] }, "FR deux roues nommées");
+  eq(p("Left side tyres only", "en")?.tyres, { kind: "change", axle: "left" }, "EN left side");
+  eq(p("Change the front right", "en")?.tyres, { kind: "change", axle: "all", wheels: ["fr"] }, "EN front right seule");
+  eq(p("Cambia los neumáticos del lado derecho", "es")?.tyres, { kind: "change", axle: "right" }, "ES lado derecho");
+  eq(p("Neue Reifen linke Seite", "de")?.tyres, { kind: "change", axle: "left" }, "DE linke Seite");
+  eq(p("Cambia le gomme lato sinistro", "it")?.tyres, { kind: "change", axle: "left" }, "IT lato sinistro");
+  eq(cmd("Change les pneus du côté gauche", "fr"), "pitOrder", "côté → ordre complet");
+
+  section("idées — aileron, grille, écopes, ratio (phrases)");
+  eq(p("Ajoute un cran d'aileron", "fr")?.adjust, [{ part: "wing", dir: 1, steps: 1 }], "FR +1 aileron");
+  eq(p("Enlève 2 crans d'aileron", "fr")?.adjust, [{ part: "wing", dir: -1, steps: 2 }], "FR −2 aileron");
+  eq(p("Aileron 7", "fr")?.adjust, [{ part: "wing", value: 7 }], "FR aileron à 7");
+  eq(p("Ferme la grille", "fr")?.adjust, [{ part: "grille", dir: 1 }], "FR ferme la grille");
+  eq(p("Ouvre les écopes avant", "fr")?.adjust, [{ part: "ductsFront", dir: -1 }], "FR ouvre écopes avant");
+  eq(p("Ouvre les écopes à l'avant", "fr")?.tyres, undefined, "écopes à l'avant : pas des pneus avant");
+  eq(p("Mets le ratio à 0.95", "fr")?.adjust, [{ part: "ratio", value: 0.95 }], "FR ratio 0.95");
+  eq(p("Mets le ratio conseillé", "fr")?.adjust, [{ part: "ratio", advised: true }], "FR ratio conseillé");
+  eq(p("Le plein et ajoute de l'aileron", "fr"), { adjust: [{ part: "wing", dir: 1 }], fuel: { kind: "full" } }, "FR plein + aileron");
+  eq(p("Add more wing and close the grille", "en")?.adjust, [{ part: "wing", dir: 1 }, { part: "grille", dir: 1 }], "EN wing + grille");
+  eq(p("Remove 2 clicks of front wing", "en")?.adjust, [{ part: "frontWing", dir: -1, steps: 2 }], "EN front wing −2");
+  eq(p("Open the brake ducts", "en")?.adjust, [{ part: "ducts", dir: -1 }], "EN ducts");
+  eq(p("Fuel ratio 1.02", "en")?.adjust, [{ part: "ratio", value: 1.02 }], "EN ratio 1.02");
+  eq(p("Más alerón", "es")?.adjust, [{ part: "wing", dir: 1 }], "ES más alerón");
+  eq(p("Mehr Heckflügel", "de")?.adjust, [{ part: "wing", dir: 1 }], "DE mehr Flügel");
+  eq(p("Togli alettone", "it")?.adjust, [{ part: "wing", dir: -1 }], "IT togli alettone");
+  eq(p("J'ai pas assez d'aileron", "fr")?.adjust, undefined, "constat sans verbe : rien");
+  eq(cmd("Ajoute un cran d'aileron", "fr"), "pitOrder", "aileron → ordre complet");
+
+  section("réponse à un ordre relu — oui / non");
+  const yn: [string, string, string][] = [
+    ["oui", "fr", "yes"], ["je confirme", "fr", "yes"], ["c'est bon", "fr", "yes"], ["vas-y", "fr", "yes"], ["valide", "fr", "yes"],
+    ["annule", "fr", "no"], ["laisse tomber", "fr", "no"], ["non", "fr", "no"],
+    ["go ahead", "en", "yes"], ["confirm", "en", "yes"], ["cancel", "en", "no"], ["forget it", "en", "no"],
+    ["adelante", "es", "yes"], ["cancela", "es", "no"], ["bestätige", "de", "yes"], ["abbrechen", "de", "no"],
+    ["confermo", "it", "yes"], ["annulla", "it", "no"],
+    ["sim", "pt", "yes"], ["pode ir", "pt", "yes"], ["confirmado", "pt", "yes"], ["não", "pt", "no"], ["cancela", "pt", "no"], ["deixa pra lá", "pt", "no"],
+  ];
+  for (const [q, l, want] of yn) eq(route(q, l).intent, want, `${l.toUpperCase()} « ${q} »`);
+  // « OK », « d'accord » : accusé de réception, compté comme oui quand un ordre attend (ask.ts).
+  for (const [q, l] of [["ok", "fr"], ["d'accord", "fr"], ["copy that", "en"], ["va bene", "it"]]) {
+    ok(["yes", "ackBox"].includes(route(q, l).intent ?? ""), `${l.toUpperCase()} « ${q} » : oui ou accusé`);
+  }
+
+  section("gommes — tournures");
+  const gom: [string, string, string][] = [
+    ["Mets des pneus souples", "fr", "soft"], ["Change les pneus en tendres", "fr", "soft"], ["Passe en softs", "fr", "soft"],
+    ["Mets des pluies", "fr", "wet"], ["Quatre pneus pluie", "fr", "wet"], ["Mets les pneus de pluie", "fr", "wet"], ["Pneus mouillés", "fr", "wet"], ["Mets des inters", "fr", "wet"],
+    ["Change pour des durs", "fr", "hard"], ["Mets des mediums", "fr", "medium"],
+    ["Change to softs", "en", "soft"], ["Rain tyres please", "en", "wet"], ["Pon blandos", "es", "soft"], ["Neumáticos de lluvia", "es", "wet"],
+    ["Weiche Reifen", "de", "soft"], ["Nassreifen drauf", "de", "wet"], ["Metti le morbide", "it", "soft"], ["Gomme da pioggia", "it", "wet"],
+    ["Coloca pneus macios", "pt", "soft"], ["Bota os médios", "pt", "medium"], ["Pneus de chuva", "pt", "wet"], ["Troca pros duros", "pt", "hard"],
+  ];
+  for (const [q, l, want] of gom) eq(parsePitOrder(normalize(q, l), l)?.tyres?.compound, want, `${l.toUpperCase()} « ${q} »`);
+
+  section("libellé dit : Mouillé → Pluie");
+  eq(spokenPitLabel("Neuf Mouillé "), "Neuf Pluie", "FR Neuf Mouillé");
+  eq(spokenPitLabel("Neuf Medium"), "Neuf Medium", "FR Neuf Medium inchangé");
+
+  section("réglage dit avec les mots de l'app");
+  const sp = (name: string, label: string) => spokenPitChange({ name, index: 1, label }, t as never);
+  eq(sp("TIRES:", "Neuf Mouillé "), "live.pitSayNewWet", "FR Neuf Mouillé");
+  eq(sp("FL TIRE:", "Usé Medium"), "live.pitSayUsedMedium", "pneu usé");
+  eq(sp("TIRES:", "Neu Nass"), "live.pitSayNewWet", "DE Neu Nass");
+  eq(sp("DAMAGE:", "Tout réparer"), "live.pitSayRepairAll", "réparer tout");
+  eq(sp("DAMAGE:", "Do Not Repair"), "live.pitSayRepairNone", "ne pas réparer");
+  eq(sp("FUEL:", "121l/26 tours"), "live.pitSayFuel(n=121,laps=26)", "carburant + tours");
+  eq(sp("VIRTUAL ENERGY:", "40% 8.1 laps"), "live.pitSayEnergy(n=40,laps=8)", "énergie + tours");
+  eq(sp("R WING:", "P3"), "P3", "autre réglage : libellé du jeu");
+
+  section("relecture : les roues sont nommées");
+  const ch = (name: string, label: string) => ({ name, index: 1, label });
+  const cl = (...c: ReturnType<typeof ch>[]) => changesLabel(c, t as never);
+  eq(cl(ch("TIRES:", "Neuf Medium")), "live.pitSayNewMedium", "4 pneus (ligne globale) : rien de plus");
+  eq(cl(ch("FL TIRE:", "Neuf Mouillé"), ch("FR TIRE:", "Neuf Mouillé")), "live.pitSayNewWet, live.pitSayAtFront", "avant seulement");
+  eq(
+    cl(ch("TIRES:", "Pneus mixtes"), ch("FL TIRE:", "Neuf Medium"), ch("FR TIRE:", "Aucun changement"), ch("RL TIRE:", "Neuf Medium"), ch("RR TIRE:", "Aucun changement")),
+    "live.pitSayNewMedium, live.pitSayAtLeft",
+    "côté gauche : « mixtes » et « aucun changement » tus",
+  );
+  eq(cl(ch("RR TIRE:", "Neuf Medium")), "live.pitSayNewMedium, live.pitSayAtRR", "une seule roue");
+  eq(cl(ch("F TIRES:", "Neuf Medium"), ch("FUEL:", "121l/26 tours")), "live.pitSayNewMedium, live.pitSayAtFront, live.pitSayFuel(n=121,laps=26)", "ligne d'essieu + essence");
+  eq(
+    cl(ch("FL TIRE:", "Neuf Mouillé"), ch("FR TIRE:", "Neuf Mouillé"), ch("RL TIRE:", "Neuf Medium"), ch("RR TIRE:", "Neuf Medium")),
+    "live.pitSayNewWet, live.pitSayAtFront, live.pitSayNewMedium, live.pitSayAtRear",
+    "deux gommes : chacune avec ses roues",
+  );
+  eq(cl(ch("TIRES:", "Aucun changement")), "Aucun changement", "pas de pneus : libellé du jeu, comme avant");
+  for (const d of [frDict, enDict, esDict, deDict, itDict, ptDict] as unknown as { live: Record<string, string> }[])
+    ok(["Front", "Rear", "Left", "Right", "FL", "FR", "RL", "RR"].every((k) => !!d.live[`pitSayAt${k}`]), "morceaux des roues traduits");
+
+  section("pneus devant / derrière");
+  const ax: [string, string | undefined][] = [
+    ["change les deux pneus devant", "front"], ["change les deux pneus de devant.", "front"], ["change les roues de devant", "front"],
+    ["change les pneus de derrière", "rear"], ["change les deux pneus arrière", "rear"], ["mets des pluies devant", "front"],
+    ["écart devant", undefined], ["qui est devant", undefined], ["il est devant moi ?", undefined], ["combien de temps derrière", undefined],
+  ];
+  for (const [q, want] of ax) eq(parsePitOrder(normalize(q, "fr"), "fr")?.tyres?.axle, want, `FR « ${q} »`);
+
+  section("réponse relue — dictée libre ou liste fermée");
+  eq(pickAnswer("oui", "oui", "fr"), "oui", "les deux d'accord");
+  eq(pickAnswer("où", "oui", "fr"), "oui", "« oui » mal transcrit : la liste fermée l'emporte");
+  eq(pickAnswer("", "oui", "fr"), "oui", "dictée vide : la liste fermée");
+  eq(pickAnswer("non", "oui", "fr"), "non", "dictée comprise : elle l'emporte");
+  eq(pickAnswer("ingénieur mets trente litres", "oui", "fr"), "ingénieur mets trente litres", "phrase longue : jamais forcée en oui");
+  eq(pickAnswer("combien d'essence", "oui", "fr"), "combien d'essence", "autre demande comprise : gardée");
+  eq(pickAnswer("ouïe", undefined, "fr"), "ouïe", "sans lecture restreinte : la dictée");
+  for (const l of ["fr", "en", "es", "de", "it", "pt"]) {
+    const g = answerGrammar(l);
+    ok(g.length > 5, `${l} : réponses attendues`);
+    for (const w of g) ok(["yes", "no", "ackBox"].includes(route(w, l).intent ?? ""), `${l} : « ${w} » est bien un oui / non`);
+  }
+
+  section("réponse courte mal comprise (« où » pour « oui »)");
+  const noise: [string, "yes" | "no"][] = [
+    ["où", "yes"], ["ou", "yes"], ["bah oui", "yes"], ["ouais", "yes"], ["ok", "yes"], ["c'est bon", "yes"],
+    ["ben non", "no"], ["nan", "no"], ["surtout pas", "no"], ["laisse tomber", "no"],
+  ];
+  for (const [q, want] of noise) eq(pitOrderAnswer(normalize(q, "fr")), want, `FR « ${q} »`);
+  eq(pitOrderAnswer(normalize("où est la voiture devant", "fr")), null, "question longue : jamais une réponse");
+  eq(pitOrderAnswer(normalize("combien d'essence pour finir", "fr")), null, "demande longue : jamais une réponse");
+  eq(pitOrderAnswer(""), null, "rien entendu : aucune réponse");
+
+  section("réparations — tournures de la dictée");
+  const rep: [string, string, string][] = [
+    ["Ingénieur répare tout", "fr", "pitRepairAll"], ["Ingénieur, réparer tout", "fr", "pitRepairAll"], ["Répare tous les dégâts", "fr", "pitRepairAll"],
+    ["Répare-moi tout", "fr", "pitRepairAll"], ["Répare la voiture", "fr", "pitRepairAll"], ["Tout réparer", "fr", "pitRepairAll"],
+    ["Il faut réparer", "fr", "pitRepairAll"], ["Tu peux réparer ?", "fr", "pitRepairAll"], ["Répare la suspension", "fr", "pitRepairAll"],
+    ["Fais réparer la voiture", "fr", "pitRepairAll"], ["Remets la voiture en état", "fr", "pitRepairAll"], ["Réparation complète", "fr", "pitRepairAll"],
+    ["Répare juste la carrosserie", "fr", "pitRepairBody"], ["Ne répare rien", "fr", "pitRepairNone"], ["Aucune réparation", "fr", "pitRepairNone"],
+    ["Pas de réparation", "fr", "pitRepairNone"], ["Sans réparer", "fr", "pitRepairNone"], ["Laisse tomber les réparations", "fr", "pitRepairNone"],
+    ["Fix it all", "en", "pitRepairAll"], ["Repair the car", "en", "pitRepairAll"], ["Don't fix anything", "en", "pitRepairNone"],
+    ["Arréglalo todo", "es", "pitRepairAll"], ["No repares nada", "es", "pitRepairNone"],
+    ["Repariere alles", "de", "pitRepairAll"], ["Nichts reparieren", "de", "pitRepairNone"],
+    ["Riparami tutto", "it", "pitRepairAll"], ["Non riparare niente", "it", "pitRepairNone"],
+    ["Conserta tudo", "pt", "pitRepairAll"], ["Não conserta nada", "pt", "pitRepairNone"], ["Só a carroceria", "pt", "pitRepairBody"],
+  ];
+  for (const [s, l, want] of rep) eq(cmd(s, l), want, `${l.toUpperCase()} « ${s} »`);
+  eq(p("On répare pas", "fr")?.repair, "none", "« on répare pas » : aucune réparation");
+
+  section("phrase de confirmation : des pneus pluie neufs (cinq langues)");
+  eq(frDict.live.pitSayNewWet, "des pneus pluie neufs", "FR gomme pluie");
+  eq(frDict.live.pitSayNewSoft, "des pneus tendres neufs", "FR gomme tendre");
+  eq(frDict.live.pitSayUsedMedium, "des pneus mediums usés", "FR gomme usée");
+  eq(frDict.live.pitSayRepairAll, "la réparation complète", "FR réparation complète");
+  eq(frDict.live.pitSayRepairNone, "pas de réparation", "FR pas de réparation");
+  const confirm = `Je mets ${frDict.live.pitSayNewWet}. Dis oui pour confirmer`;
+  eq(confirm, "Je mets des pneus pluie neufs. Dis oui pour confirmer", "phrase dite au pilote");
+  const wets: [string, string][] = [
+    ["fr", frDict.live.pitSayNewWet],
+    ["en", enDict.live.pitSayNewWet],
+    ["es", esDict.live.pitSayNewWet],
+    ["de", deDict.live.pitSayNewWet],
+    ["it", itDict.live.pitSayNewWet],
+    ["pt", (ptDict as unknown as { live?: { pitSayNewWet?: string } }).live?.pitSayNewWet ?? ""],
+  ];
+  for (const [l, w] of wets) ok(/pneu|tyre|tire|reifen|neum|gomme/i.test(w), `${l.toUpperCase()} : la gomme est nommée (« ${w} »)`);
+
+  section("idées — prochain arrêt de la stratégie (routage)");
+  eq(cmd("Prépare le prochain arrêt", "fr"), "pitNextStop", "FR");
+  eq(cmd("Set next stop", "en"), "pitNextStop", "EN");
+  eq(cmd("Prepara la próxima parada", "es"), "pitNextStop", "ES");
+  eq(cmd("Nächsten Stopp vorbereiten", "de"), "pitNextStop", "DE");
+  eq(cmd("Prepara la prossima sosta", "it"), "pitNextStop", "IT");
+  eq(cmd("Prepara a próxima parada", "pt"), "pitNextStop", "PT");
+  const yes: [string, string][] = [
+    ["Prépare-moi le prochain arrêt", "fr"], ["Règle le prochain arrêt", "fr"], ["Le prochain arrêt, tu me le prépares", "fr"],
+    ["Mets l'arrêt suivant", "fr"], ["Applique la stratégie", "fr"], ["Charge le plan d'arrêt", "fr"], ["Box comme prévu", "fr"],
+    ["Programme le prochain ravito", "fr"], ["Arrêt selon la stratégie", "fr"], ["Prépare l'arrêt prévu", "fr"],
+    ["Set up the next pit stop", "en"], ["Prep the next stop", "en"], ["Load the planned stop", "en"], ["Apply the strategy", "en"],
+    ["Follow the plan", "en"], ["Box as planned", "en"], ["Next stop as per the strategy", "en"], ["Queue up the next stop", "en"],
+    ["Get the next stop ready", "en"], ["Configure my next pit", "en"],
+    ["Ponme la siguiente parada", "es"], ["Aplica la estrategia", "es"], ["Parada según la estrategia", "es"], ["Prepara el próximo pit", "es"],
+    ["Bereite den nächsten Stopp vor", "de"], ["Stell den nächsten Boxenstopp ein", "de"], ["Strategie anwenden", "de"], ["Box wie geplant", "de"],
+    ["Imposta la prossima sosta", "it"], ["Applica la strategia", "it"], ["Sosta come prevista", "it"], ["Preparami il prossimo pit stop", "it"],
+    ["Configura a próxima parada", "pt"], ["Aplica a estratégia", "pt"], ["Parada conforme a estratégia", "pt"], ["Box como combinado", "pt"],
+  ];
+  for (const [s, l] of yes) eq(cmd(s, l), "pitNextStop", `${l.toUpperCase()} « ${s} »`);
+  const no: [string, string][] = [
+    ["Mets des mediums au prochain arrêt", "fr"], ["Le plein au prochain arrêt", "fr"], ["Quand est mon prochain arrêt", "fr"],
+    ["Combien de tours avant le prochain arrêt", "fr"], ["Fit softs at the next stop", "en"], ["When is my next stop", "en"],
+    ["I'll make it to the next stop", "en"], ["Wann ist mein nächster Stopp", "de"],
+    ["Coloca macios na próxima parada", "pt"], ["Quando é a minha próxima parada", "pt"],
+  ];
+  for (const [s, l] of no) ok(cmd(s, l) !== "pitNextStop", `pas « prochain arrêt » : ${s}`);
+
+  section("idées — pneus par roue (menu réel)");
+  const opts = ["Aucun changement", "Neuf Medium ", "Neuf Mouillé ", "INVALID"];
+  const menu: PitMenuItem[] = [
+    { name: "TIRES:", current: 1, options: [...opts, "Pneus mixtes"], pmc: 8 },
+    { name: "FL TIRE:", current: 1, options: opts, pmc: 13 },
+    { name: "FR TIRE:", current: 1, options: opts, pmc: 14 },
+    { name: "RL TIRE:", current: 1, options: opts, pmc: 15 },
+    { name: "RR TIRE:", current: 1, options: opts, pmc: 16 },
+    { name: "R WING:", current: 3, options: ["P1", "P2", "P3", "P4", "P5"], pmc: 20 },
+    { name: "GRILLE:", current: 0, options: ["0%", "25%", "50%", "75%"], pmc: 22 },
+    { name: "F BRAKE DUCT:", current: 1, options: ["0", "1", "2"], pmc: 33 },
+    { name: "R BRAKE DUCT:", current: 2, options: ["0", "1", "2"], pmc: 34 },
+    { name: "FUEL RATIO:", current: 2, options: ["0.90", "0.95", "1.00", "1.05"] },
+  ];
+  const lab = (n: string, i: number) => ({ name: n, index: i, label: menu.find((m) => m.name === n)!.options[i] });
+  eq(planWheels(menu, ["fl", "rl"], null), {
+    changes: [lab("TIRES:", 4), lab("FL TIRE:", 1), lab("FR TIRE:", 0), lab("RL TIRE:", 1), lab("RR TIRE:", 0)],
+  }, "côté gauche : global mixte, gauche neuf, droite inchangée");
+  eq(planTyreSet(menu, "all"), { changes: [lab("TIRES:", 1)] }, "4 pneus : ligne globale");
+  eq(planTyreSet(menu, "front"), {
+    changes: [lab("TIRES:", 4), lab("FL TIRE:", 1), lab("FR TIRE:", 1), lab("RL TIRE:", 0), lab("RR TIRE:", 0)],
+  }, "avant seulement (plan) : arrière inchangé");
+  eq(planWheels([{ name: "TIRES:", current: 0, options: opts }], ["fl"], null), { error: "noItem" }, "pas de lignes par roue : impossible");
+  eq(expandGlobalTyres([lab("TIRES:", 1)], menu), [lab("FL TIRE:", 1), lab("FR TIRE:", 1), lab("RL TIRE:", 1), lab("RR TIRE:", 1), lab("TIRES:", 1)],
+    "4 pneus : chaque roue réglée, ligne globale en dernier");
+  eq(expandGlobalTyres([lab("TIRES:", 4)], menu), [lab("TIRES:", 4)], "pneus mixtes : rien d'ajouté");
+  eq(expandGlobalTyres([lab("TIRES:", 1)], [menu[0]]), [lab("TIRES:", 1)], "sans lignes par roue : inchangé");
+  eq(expandGlobalTyres([lab("TIRES:", 4), lab("FL TIRE:", 1)], menu), [lab("TIRES:", 4), lab("FL TIRE:", 1)], "ordre par roue déjà complet : inchangé");
+  {
+    const r = planPitRequest({ tyres: { kind: "change", axle: "right" } }, menu, { compound: "Medium" }, t);
+    eq(r.changes.map((c) => `${c.name}${c.index}`), ["TIRES:4", "FL TIRE:0", "FR TIRE:1", "RL TIRE:0", "RR TIRE:1"], "ordre côté droit");
+    eq(stopWork(menu.map((m) => ({ ...m, current: r.changes.find((c) => c.name === m.name)?.index ?? m.current })), {}).tyres, 2, "arrêt : 2 roues");
+  }
+
+  section("idées — réglages à crans (menu)");
+  const it = (n: string) => menu.find((m) => m.name === n)!;
+  eq(adjustItems(menu, "wing").map((m) => m.name), ["R WING:"], "aileron = arrière");
+  eq(adjustItems(menu, "ducts").map((m) => m.name), ["F BRAKE DUCT:", "R BRAKE DUCT:"], "écopes = les deux");
+  eq(planAdjust(it("R WING:"), { part: "wing", dir: 1 }), { change: lab("R WING:", 4) }, "aileron +1");
+  eq(planAdjust(it("R WING:"), { part: "wing", dir: 1, steps: 3 }), { change: lab("R WING:", 4) }, "aileron +3 : plafonné");
+  eq(planAdjust(it("R WING:"), { part: "wing", dir: -1, steps: 2 }), { change: lab("R WING:", 1) }, "aileron −2");
+  eq(planAdjust(it("R WING:"), { part: "wing", value: 2 }), { change: lab("R WING:", 1) }, "aileron 2");
+  eq(planAdjust(it("GRILLE:"), { part: "grille", dir: -1 }), { error: "limit" }, "grille déjà ouverte");
+  eq(planAdjust(it("GRILLE:"), { part: "grille", value: 50 }), { change: lab("GRILLE:", 2) }, "grille 50 %");
+  eq(planAdjust(it("FUEL RATIO:"), { part: "ratio", value: 0.96 }), { change: lab("FUEL RATIO:", 1) }, "ratio 0.96 → 0.95");
+  eq(planAdjust(it("FUEL RATIO:"), { part: "ratio", advised: true }, { ratioAdvised: 1.02 }), { change: lab("FUEL RATIO:", 3) }, "ratio conseillé 1.02 → 1.05");
+  eq(planAdjust(it("FUEL RATIO:"), { part: "ratio", advised: true }), { error: "noData" }, "ratio non mesuré");
+  {
+    const r = planPitRequest({ adjust: [{ part: "ducts", dir: -1 }] }, menu, {}, t);
+    eq(r.changes, [{ ...lab("F BRAKE DUCT:", 0), label: "live.adjPart.ductsFront 0" }, { ...lab("R BRAKE DUCT:", 1), label: "live.adjPart.ductsRear 1" }], "ouvre les écopes : avant et arrière");
+    const none = planPitRequest({ adjust: [{ part: "frontWing", dir: 1 }] }, menu, {}, t);
+    eq(none.notes, [{ key: "live.pitAdjNoItem", vars: { what: "live.adjPart.frontWing" } }], "pas d'aileron avant au menu");
+  }
+
+  section("idées — arrêt prévu par la stratégie");
+  {
+    const plan = planStints({
+      raceS: 3 * 3600, startHour: 12, lapS: 200, stintLaps: 15, pitLossS: 60, drivers: ["A"], mode: "rotate", perDriver: 1,
+      tyreEvery: 1, maxDriveS: null, sun: null, tyreSets: { 1: "left", 2: "right" }, fuelPerLap: 3, fuelCap: 60,
+    })!;
+    eq(plan.stints.slice(0, 4).map((s) => s.tyres), ["none", "left", "right", "all"], "côtés choisis, sinon tous les N relais");
+    const sp = planStop(menu, { fuelL: 40, energy: null, tyres: "left" }, 10);
+    eq(sp.changes.map((c) => `${c.name}${c.index}`), ["TIRES:4", "FL TIRE:1", "FR TIRE:0", "RL TIRE:1", "RR TIRE:0"], "arrêt gauche : roues réglées");
+    eq(sp.missing, ["fuel"], "pas de ligne carburant : signalé");
+  }
+
+  section("idées — abandon d'une voiture devant");
+  {
+    const car = (driver: string, position: number, finish_status = 0, cls = "Hypercar", is_player = false): RetireCar =>
+      ({ driver, position, class_position: position, vehicle_class: cls, finish_status, is_player });
+    const w = new RetirementWatch();
+    const grid = [car("A", 1), car("B", 2), car("Me", 3, 0, "Hypercar", true), car("D", 4)];
+    eq(w.update(0, grid, null), [], "première image : rien");
+    const outB = [car("A", 1), car("B", 4, 2), car("Me", 2, 0, "Hypercar", true), car("D", 3)];
+    eq(w.update(1, outB, null), [], "abandon vu : attente de confirmation");
+    eq(w.update(3.5, outB, null), [{ driver: "B", dq: false, direct: true }], "B juste devant : annoncé");
+    eq(w.update(5, outB, null), [], "une seule fois");
+    const outD = [car("A", 1), car("B", 4, 2), car("Me", 2, 0, "Hypercar", true), car("D", 3, 2)];
+    w.update(6, outD, null);
+    eq(w.update(9, outD, null), [], "derrière : rien");
+    const w2 = new RetirementWatch();
+    w2.update(0, grid, null);
+    const flick = [car("A", 1, 2), car("B", 2), car("Me", 3, 0, "Hypercar", true), car("D", 4)];
+    w2.update(1, flick, null);
+    eq(w2.update(1.5, grid, null), [], "clignotement (rechargement) : rien");
+    const w3 = new RetirementWatch();
+    const multi = [car("X", 1, 0, "LMP2"), car("A", 2), car("Me", 3, 0, "Hypercar", true)].map((c, i) => ({ ...c, class_position: c.vehicle_class === "LMP2" ? 1 : i }));
+    w3.update(0, multi, "Hypercar");
+    const xOut = multi.map((c) => (c.driver === "X" ? { ...c, finish_status: 3 } : c));
+    w3.update(1, xOut, "Hypercar");
+    eq(w3.update(4, xOut, "Hypercar"), [], "autre classe : rien");
+  }
 }
 
 /** Menu relevé sur LMU en marche (jeu en français, GT3 à énergie virtuelle, 2026-12-08). */
@@ -257,11 +569,12 @@ function realGameMenu(): void {
   eq(stopWork(fr, sctx), { litres: null, energy: 0, tyres: 0, repair: false }, "menu actuel : rien à faire");
   {
     const r = planPitRequest({ fuel: { kind: "pct", value: 60 }, tyres: { kind: "change", axle: "all", compound: "medium" } }, fr, sctx, t);
-    eq(r.notes, [{ key: "live.pitReqStopMore", vars: { s: 24, d: 24 } }], "60 % (12 s, en même temps) + 4 pneus (12 s) = 24 s");
+    eq(stopTimeNote(fr, r.changes, sctx), { key: "live.pitReqStopMore", vars: { s: 24, d: 24 } }, "60 % (12 s, en même temps) + 4 pneus (12 s) = 24 s");
+    ok(!r.notes.some((n) => n.key.startsWith("live.pitReqStop")), "durée plus dite à la relecture");
   }
   {
     const r = planPitRequest({ tyres: { kind: "change", axle: "front" } }, fr, { ...sctx, compound: "Medium" }, t);
-    eq(r.notes, [{ key: "live.pitReqStopMore", vars: { s: 5, d: 5 } }], "avant seulement : 2 pneus 4,5 s");
+    eq(stopTimeNote(fr, r.changes, { ...sctx, compound: "Medium" }), { key: "live.pitReqStopMore", vars: { s: 5, d: 5 } }, "avant seulement : 2 pneus 4,5 s");
   }
   {
     const busy = fr.map((m) => (m.name === "TIRES:" ? { ...m, current: 1 } : m));

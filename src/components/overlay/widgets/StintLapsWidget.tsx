@@ -10,48 +10,9 @@ import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { fmtLap, fmtDelta } from "@/components/overlay/format";
 import { toneColor, useOverlayLook } from "@/components/overlay/look";
 import { OVERLAY_BY_ID } from "@/lib/overlays";
-import {
-  createStintLaps,
-  stepStintLaps,
-  stintStats,
-  type StintLapsState,
-} from "@/lib/stintLaps";
-import type { LiveData } from "@/lib/api";
+import { stintStats, type StintLapsState } from "@/lib/stintLaps";
+import { trackStint as track } from "@/components/overlay/stintTracker";
 import type { WidgetProps } from "./types";
-
-/** Suivi partagé par la fenêtre : survit au masquage du widget (stands, séance). */
-let tracker: StintLapsState = createStintLaps();
-
-/** Relais d'exemple pour les vignettes et l'aperçu (données `sampleLiveData`). */
-const SAMPLE: StintLapsState = {
-  ...createStintLaps(),
-  stint: 2,
-  laps: [
-    { lap: 8, time: 231.4, pit: true },
-    { lap: 9, time: 214.9, pit: false },
-    { lap: 10, time: 214.3, pit: false },
-    { lap: 11, time: 214.6, pit: false },
-    { lap: 12, time: 214.7, pit: false },
-  ],
-  previous: [{ stint: 1, laps: 7, avg: 215.2, best: 214.5 }],
-};
-
-function track(data: LiveData): StintLapsState {
-  const p = data.player;
-  const sc = data.session;
-  if (!p || !sc) return tracker;
-  if (sc.track === "Sample") return SAMPLE;
-  const me = data.standings.find((s) => s.is_player);
-  tracker = stepStintLaps(tracker, {
-    key: `${sc.track}|${sc.session}`,
-    sessionTime: sc.session_time,
-    totalLaps: p.total_laps,
-    lastLapTime: p.last_lap_time,
-    numPitstops: p.num_pitstops,
-    inPits: me ? me.in_pits : p.pit_state >= 2,
-  });
-  return tracker;
-}
 
 export function StintLapsWidget({ data, content, accent, t, rows }: WidgetProps) {
   const look = useOverlayLook();

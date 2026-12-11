@@ -212,6 +212,28 @@ fn read_meta(onnx: &std::path::Path, id: &str) -> (String, String, u32, Vec<Stri
     (fallback, id.to_string(), 1, Vec::new())
 }
 
+/// Voix d'essai (`<lang>_<RÉGION>-<nom>-essai.onnx`), posée à la main dans `tts/voices`
+/// pendant l'entraînement des voix Derek (D-52) : elle passe devant la voix de sa langue.
+/// Le portugais se départage par le préfixe : `pt_PT` quand l'app demande Tugão, `pt_BR` sinon.
+fn trial_voice(
+    files: &[std::path::PathBuf],
+    code: &str,
+    voice_id: Option<&str>,
+) -> Option<std::path::PathBuf> {
+    let prefix = match code {
+        "pt" if voice_id.is_some_and(|v| v.starts_with("pt_PT")) => "pt_PT",
+        "pt" => "pt_BR",
+        c => c,
+    };
+    files
+        .iter()
+        .find(|p| {
+            let s = stem(p);
+            s.ends_with("-essai") && s.starts_with(prefix)
+        })
+        .cloned()
+}
+
 /// Résout le modèle `.onnx` pour (langue, voix optionnelle).
 fn resolve_model(
     app: &tauri::AppHandle,
@@ -220,13 +242,21 @@ fn resolve_model(
 ) -> Option<std::path::PathBuf> {
     let code = lang.get(0..2).unwrap_or("en").to_lowercase();
     let files = voice_files(app);
+    // 0) Voix Derek entraînée, à l'essai sur le poste de Cris (absente ailleurs).
+    if let Some(p) = trial_voice(&files, &code, voice_id) {
+        return Some(p);
+    }
     // 1) Voix explicitement choisie.
     if let Some(id) = voice_id {
         if let Some(p) = files.iter().find(|p| stem(p) == id) {
             return Some(p.clone());
         }
     }
-    // 2) Défaut par langue : `<code>.onnx`.
+    // 2) Voix de la langue (`assets::default_voice_id`), puis l'ancien défaut `<code>.onnx`.
+    let default = super::assets::default_voice_id(&code);
+    if let Some(p) = files.iter().find(|p| stem(p) == default) {
+        return Some(p.clone());
+    }
     if let Some(p) = files.iter().find(|p| stem(p) == code) {
         return Some(p.clone());
     }
@@ -321,7 +351,10 @@ fn piper_command(p: &SynthParams) -> Command {
         .arg(&p.model)
         .arg("--length_scale")
         .arg(&p.length_scale)
-        .current_dir(&p.work_dir); // pour trouver espeak-ng-data + onnxruntime.dll
+        .current_dir(&p.work_dir) // pour trouver espeak-ng-data + onnxruntime.dll
+        // piper1-gpl : autant de fils de calcul que de cœurs laissés par `cap_cores`
+        // (plus de fils que de cœurs le ralentit nettement). Ignoré par l'ancien exe.
+        .env("PIPER_INTRA_OP_THREADS", PIPER_CORES.to_string());
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -330,25 +363,27 @@ fn piper_command(p: &SynthParams) -> Command {
     cmd
 }
 
-/// Lancement **ponctuel** historique : un processus Piper par phrase (recharge le
-/// modèle à chaque fois). Conservé comme repli si le worker persistant échoue.
+/// Lancement **ponctuel** : un processus Piper par phrase (recharge le modèle à chaque
+/// fois). Repli quand le worker persistant échoue. Le son est lu sur la sortie standard
+/// (`--output_file -`, un WAV) et non dans un fichier : un antivirus qui empêche Piper
+/// d'écrire hors de son dossier (vu sur le PC de dev le 2026-12-11) ne le coupe donc plus.
 fn synthesize_one_shot(p: &SynthParams, text: &str) -> AppResult<Vec<u8>> {
-    // Nom unique (évite toute collision entre deux synthèses rapprochées).
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let out = p.cache.join(format!("tts_{stamp}.wav"));
-
     let mut cmd = piper_command(p);
-    cmd.arg("--output_file").arg(&out);
+    // L'ancien piper.exe (2023) abîme un WAV sur la sortie standard (mode texte de
+    // Windows) : il garde `--output_raw`, que le moteur piper1-gpl n'a plus.
+    let piper1 = is_piper1(&p.exe);
+    if piper1 {
+        cmd.arg("--output_file").arg("-");
+    } else {
+        cmd.arg("--output_raw");
+    }
     if let Some(sid) = p.speaker {
         cmd.arg("--speaker").arg(sid.to_string());
     }
 
     let mut child = cmd
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
 
@@ -356,16 +391,120 @@ fn synthesize_one_shot(p: &SynthParams, text: &str) -> AppResult<Vec<u8>> {
         stdin.write_all(text.as_bytes())?;
     } // drop → ferme stdin → Piper démarre la synthèse
 
-    let status = child.wait()?;
-    if !status.success() {
-        let _ = std::fs::remove_file(&out);
+    let out = child.wait_with_output()?;
+    if !out.status.success() || out.stdout.is_empty() {
         return Err(AppError::Internal("échec de la synthèse Piper".into()));
     }
-
-    let bytes = std::fs::read(&out)?;
-    let _ = std::fs::remove_file(&out);
-    Ok(bytes)
+    if piper1 {
+        wav_to_pcm16(&out.stdout).ok_or_else(|| AppError::Internal("WAV Piper illisible".into()))
+    } else {
+        Ok(pcm16_to_wav(&out.stdout, sample_rate(&p.model)))
+    }
 }
+
+/// Moteur piper1-gpl (D-54), reconnu à sa bibliothèque `piper.dll` à côté de l'exe.
+fn is_piper1(exe: &Path) -> bool {
+    exe.parent().is_some_and(|d| d.join("piper.dll").is_file())
+}
+
+/// Fréquence d'échantillonnage du modèle (`audio.sample_rate` du `.onnx.json`, 22 050 Hz sinon).
+fn sample_rate(onnx: &Path) -> u32 {
+    let json = PathBuf::from(format!("{}.json", onnx.to_string_lossy()));
+    std::fs::read_to_string(json)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["audio"]["sample_rate"].as_u64())
+        .map(|r| r as u32)
+        .unwrap_or(22_050)
+}
+
+/// WAV de Piper → WAV PCM 16 bits mono, le format qu'attend le reste de l'app (cache,
+/// recollage, filtre radio). Le moteur piper1-gpl (D-54) écrit des flottants 32 bits,
+/// et sur la sortie standard un en-tête « flux » sans tailles : la partie `data` court
+/// alors jusqu'à la fin. Un WAV déjà en 16 bits est réécrit tel quel. `None` = illisible.
+fn wav_to_pcm16(bytes: &[u8]) -> Option<Vec<u8>> {
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return None;
+    }
+    let u16_at = |i: usize| u16::from_le_bytes([bytes[i], bytes[i + 1]]);
+    let u32_at = |i: usize| u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+    let (mut format, mut bits, mut rate) = (0u16, 0u16, 0u32);
+    let mut i = 12;
+    while i + 8 <= bytes.len() {
+        let size = u32_at(i + 4) as usize;
+        let body = i + 8;
+        if &bytes[i..i + 4] == b"fmt " && body + 16 <= bytes.len() {
+            format = u16_at(body);
+            rate = u32_at(body + 4);
+            bits = u16_at(body + 14);
+        } else if &bytes[i..i + 4] == b"data" {
+            let end = body.saturating_add(size).min(bytes.len());
+            let data = &bytes[body..end];
+            return match (format, bits) {
+                (1, 16) => Some(pcm16_to_wav(data, rate)),
+                (3, 32) => {
+                    let pcm: Vec<u8> = data
+                        .chunks_exact(4)
+                        .flat_map(|c| {
+                            let v = f32::from_le_bytes([c[0], c[1], c[2], c[3]]).clamp(-1.0, 1.0);
+                            ((v * 32_767.0).round() as i16).to_le_bytes()
+                        })
+                        .collect();
+                    Some(pcm16_to_wav(&pcm, rate))
+                }
+                _ => None,
+            };
+        }
+        i = body.saturating_add(size + (size & 1));
+    }
+    None
+}
+
+/// En-tête WAV (PCM 16 bits mono) autour du son brut de Piper.
+fn pcm16_to_wav(pcm: &[u8], rate: u32) -> Vec<u8> {
+    let len = (pcm.len() & !1) as u32;
+    let mut w = Vec::with_capacity(44 + len as usize);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    w.extend_from_slice(&1u16.to_le_bytes()); // mono
+    w.extend_from_slice(&rate.to_le_bytes());
+    w.extend_from_slice(&(rate * 2).to_le_bytes());
+    w.extend_from_slice(&2u16.to_le_bytes());
+    w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&len.to_le_bytes());
+    w.extend_from_slice(&pcm[..len as usize]);
+    w
+}
+
+/// Où le worker écrit ses WAV. Sur le PC de dev (2026-12-09 → 11, cause non trouvée),
+/// le `piper.exe` du projet annonce ses WAV sans pouvoir les écrire hors du dossier du
+/// projet. Paliers, pour la séance :
+/// - `OUT_CACHE` : `<app_cache_dir>/tts_worker` (normal) ;
+/// - `OUT_EXE_DIR` : `<dossier de piper.exe>/tts_worker`, seul endroit où il écrit alors ;
+/// - `OUT_NONE` : plus de worker, chaque phrase passe par `synthesize_one_shot`
+///   (sortie standard, ~0,5 s de plus) — p. ex. installation dans Program Files.
+static WORKER_OUT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(OUT_CACHE);
+const OUT_CACHE: u8 = 0;
+const OUT_EXE_DIR: u8 = 1;
+const OUT_NONE: u8 = 2;
+
+fn worker_out() -> u8 {
+    WORKER_OUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Dossier de sortie du worker pour le palier en cours (`None` = pas de worker).
+fn worker_out_dir(p: &SynthParams) -> Option<PathBuf> {
+    match worker_out() {
+        OUT_CACHE => Some(p.cache.join("tts_worker")),
+        OUT_EXE_DIR => p.exe.parent().map(|d| d.join("tts_worker")),
+        _ => None,
+    }
+}
+const NOT_WRITTEN: &str = "WAV annoncé mais jamais écrit";
 
 // ── Worker Piper persistant ──────────────────────────────────────────────────
 
@@ -425,7 +564,7 @@ pub(crate) fn release_worker(voice_id: &str) {
 
 /// Démarre un worker Piper pour `p` (chargement du modèle en arrière-plan côté Piper).
 fn spawn_worker(p: &SynthParams) -> std::io::Result<PiperWorker> {
-    let out_dir = p.cache.join("tts_worker");
+    let out_dir = worker_out_dir(p).ok_or_else(|| std::io::Error::other("worker Piper désactivé"))?;
     std::fs::create_dir_all(&out_dir)?;
     // Nettoyage des WAV orphelins (worker tué en cours de route, suppression ratée…).
     if let Ok(rd) = std::fs::read_dir(&out_dir) {
@@ -572,7 +711,22 @@ fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>) -> Resu
             Ok(l) => {
                 // Toute ligne qui n'est pas un chemin de WAV existant est ignorée.
                 if let Some(path) = resolve_output(&l, &w.out_dir) {
-                    return read_and_remove_wav(&path).ok_or_else(|| "WAV incomplet".to_string());
+                    return read_and_remove_wav(&path)
+                        .and_then(|b| wav_to_pcm16(&b))
+                        .ok_or_else(|| "WAV incomplet".to_string());
+                }
+                // Chemin de WAV annoncé mais absent : on lui laisse 500 ms, pas tout le délai.
+                if l.to_ascii_lowercase().ends_with(".wav") {
+                    let until = Instant::now() + Duration::from_millis(500);
+                    while Instant::now() < until {
+                        std::thread::sleep(Duration::from_millis(20));
+                        if let Some(path) = resolve_output(&l, &w.out_dir) {
+                            return read_and_remove_wav(&path)
+                                .and_then(|b| wav_to_pcm16(&b))
+                                .ok_or_else(|| "WAV incomplet".to_string());
+                        }
+                    }
+                    return Err(NOT_WRITTEN.into());
                 }
             }
             Err(RecvTimeoutError::Timeout) => return Err("délai dépassé".into()),
@@ -584,14 +738,31 @@ fn worker_request(w: &mut PiperWorker, text: &str, speaker: Option<u32>) -> Resu
 /// Synthèse via le worker persistant (démarré/remplacé si besoin). `None` = échec :
 /// le worker a été tué et l'appelant doit repasser par `synthesize_one_shot`.
 fn synthesize_with_worker(p: &SynthParams, text: &str, urgent: bool) -> Option<Vec<u8>> {
+    if worker_out() == OUT_NONE {
+        return None;
+    }
     let mut slot = worker_slot().lock().unwrap_or_else(|e| e.into_inner());
+    // Requêtes en attente du verrou pendant que la panne était constatée.
+    if worker_out() == OUT_NONE {
+        return None;
+    }
     if let Some(w) = slot.as_mut() {
-        if !w.matches(p) || !w.is_alive() {
+        if !w.matches(p) || !w.is_alive() || worker_out_dir(p).as_ref() != Some(&w.out_dir) {
             *slot = None; // drop → kill
         }
     }
     if slot.is_none() {
-        *slot = Some(spawn_worker(p).ok()?);
+        match spawn_worker(p) {
+            Ok(w) => *slot = Some(w),
+            Err(e) => {
+                if worker_out() == OUT_EXE_DIR {
+                    // Dossier de Piper non inscriptible (Program Files…) : synthèse directe.
+                    WORKER_OUT.store(OUT_NONE, std::sync::atomic::Ordering::Relaxed);
+                }
+                crate::app_warn!("Piper : démarrage du processus impossible ({e})");
+                return None;
+            }
+        }
     }
     let w = slot.as_mut()?;
     if urgent {
@@ -603,8 +774,21 @@ fn synthesize_with_worker(p: &SynthParams, text: &str, urgent: bool) -> Option<V
     }
     match res {
         Ok(bytes) => Some(bytes),
-        Err(_) => {
+        Err(e) => {
+            // Trace : sans elle, un Piper qui échoue en course ne laissait que la voix Windows.
             *slot = None; // drop → kill
+            if e == NOT_WRITTEN && worker_out() == OUT_CACHE {
+                WORKER_OUT.store(OUT_EXE_DIR, std::sync::atomic::Ordering::Relaxed);
+                crate::app_warn!("Piper : {e} — le processus écrit désormais dans son propre dossier pour la séance");
+                drop(slot);
+                return synthesize_with_worker(p, text, urgent); // une seule reprise : palier suivant
+            }
+            if e == NOT_WRITTEN {
+                WORKER_OUT.store(OUT_NONE, std::sync::atomic::Ordering::Relaxed);
+                crate::app_warn!("Piper : {e}, même dans son dossier — synthèse directe par la sortie standard pour la séance");
+            } else {
+                crate::app_warn!("Piper : {e} ({} caractères) — processus relancé", text.chars().count());
+            }
             None
         }
     }
@@ -644,11 +828,33 @@ fn missing_wavs(dir: &Path, keys: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// Oublie les phrases d'une voix supprimée. Best-effort.
+/// Oublie les phrases d'une voix supprimée, paquet téléchargé compris. Best-effort.
 pub(crate) fn clear_voice_cache(app: &tauri::AppHandle, voice_id: &str) {
     if let Ok(root) = app.path().app_cache_dir() {
         let _ = std::fs::remove_dir_all(voice_cache_dir(&root, voice_id));
     }
+    if let Ok(root) = piper_pack_root(app) {
+        let _ = std::fs::remove_dir_all(root.join(voice_id));
+    }
+}
+
+/// Paquets de phrases Piper téléchargés (`<données>/piper_pack/<voix>/<clé>.audio` +
+/// `manifest.json`), produits par `scripts/piper-pack/` (docs/decisions/D-50). Pas dans le
+/// cache : « vider le cache » ne les efface pas. Même clé que le cache (locuteur, vitesse,
+/// langue, texte prononcé) : une autre vitesse ou un autre locuteur n'y trouve rien.
+pub(crate) fn piper_pack_root(app: &tauri::AppHandle) -> AppResult<PathBuf> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(e.to_string()))?
+        .join("piper_pack"))
+}
+
+/// Fichier d'une phrase dans le paquet de la voix, s'il y est.
+fn packed_audio(pack_dir: &Path, key: &str) -> Option<PathBuf> {
+    super::tts_cloud::valid_cache_key(key)
+        .then(|| pack_dir.join(format!("{key}.audio")))
+        .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > 0))
 }
 
 /// Phrases absentes du cache disque de la voix qui parlerait (préparation : devis et reprise).
@@ -663,7 +869,14 @@ pub fn tts_piper_cache_missing(
         return Ok(keys);
     };
     let root = app.path().app_cache_dir().map_err(|e| AppError::Internal(e.to_string()))?;
-    Ok(missing_wavs(&voice_cache_dir(&root, &stem(&model)), keys))
+    let voice = stem(&model);
+    let missing = missing_wavs(&voice_cache_dir(&root, &voice), keys);
+    // Une phrase du paquet téléchargé n'est pas à préparer.
+    let pack = piper_pack_root(&app).map(|r| r.join(&voice)).ok();
+    Ok(missing
+        .into_iter()
+        .filter(|k| pack.as_deref().and_then(|d| packed_audio(d, k)).is_none())
+        .collect())
 }
 
 /// Synthétise `text` dans `lang` (voix `voice_id` optionnelle) → WAV base64.
@@ -693,13 +906,22 @@ pub fn tts_synthesize(
             }
         }
     }
+    // Paquet téléchargé (Opus) : le front décode n'importe quel format audio.
+    if let Some(path) = cache_key.as_deref().and_then(|k| {
+        let dir = piper_pack_root(&app).ok()?.join(stem(&p.model));
+        packed_audio(&dir, k)
+    }) {
+        if let Ok(bytes) = std::fs::read(&path) {
+            return Ok(base64_encode(&bytes));
+        }
+    }
     // Texte vide : comportement historique (pas de requête JSON vide au worker).
     let bytes = if text.trim().is_empty() {
         synthesize_one_shot(&p, &text)?
     } else {
         match synthesize_with_worker(&p, &text, urgent.unwrap_or(false)) {
             Some(b) => b,
-            None => synthesize_one_shot(&p, &text)?,
+            None => synthesize_one_shot(&p, &text).inspect_err(|e| crate::app_warn!("Piper (repli sans processus) : {e}"))?,
         }
     };
     if let Some(path) = &cached {
@@ -720,6 +942,9 @@ pub fn tts_warmup(
     speaker_id: Option<u32>,
 ) -> AppResult<()> {
     let p = prepare(&app, &lang, voice_id.as_deref(), rate, speaker_id)?;
+    if worker_out() == OUT_NONE {
+        return Ok(()); // rien à préchauffer : chaque phrase lance son Piper
+    }
     synthesize_with_worker(&p, "ok", false)
         .map(|_| ())
         .ok_or_else(|| AppError::Internal("démarrage du worker Piper impossible".into()))
@@ -753,6 +978,51 @@ pub(crate) fn base64_encode(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voix_d_essai_par_langue_et_variante_du_portugais() {
+        let f = |s: &str| std::path::PathBuf::from(format!("{s}.onnx"));
+        let files = [f("fr_FR-upmc-medium"), f("fr_FR-derek-essai"), f("pt_PT-derek-essai"), f("pt_BR-felipe-essai")];
+        assert_eq!(trial_voice(&files, "fr", None), Some(f("fr_FR-derek-essai")));
+        assert_eq!(trial_voice(&files, "pt", None), Some(f("pt_BR-felipe-essai")));
+        assert_eq!(trial_voice(&files, "pt", Some("pt_PT-tugao-medium")), Some(f("pt_PT-derek-essai")));
+        assert_eq!(trial_voice(&files, "en", None), None);
+    }
+
+    #[test]
+    fn raw_piper_audio_becomes_a_complete_wav() {
+        let wav = pcm16_to_wav(&[1, 0, 2, 0, 3], 22_050);
+        assert!(wav_complete(&wav), "taille RIFF cohérente");
+        assert_eq!(wav.len(), 44 + 4, "octet impair ignoré");
+        assert_eq!(&wav[24..28], &22_050u32.to_le_bytes());
+    }
+
+    #[test]
+    fn float_wav_from_piper1_becomes_pcm16() {
+        // En-tête « flux » de la sortie standard : tailles RIFF et data à 0xFFFFFFFF.
+        let mut w = Vec::new();
+        w.extend_from_slice(b"RIFF\xff\xff\xff\xffWAVEfmt ");
+        w.extend_from_slice(&16u32.to_le_bytes());
+        w.extend_from_slice(&3u16.to_le_bytes());
+        w.extend_from_slice(&1u16.to_le_bytes());
+        w.extend_from_slice(&22_050u32.to_le_bytes());
+        w.extend_from_slice(&(22_050u32 * 4).to_le_bytes());
+        w.extend_from_slice(&4u16.to_le_bytes());
+        w.extend_from_slice(&32u16.to_le_bytes());
+        w.extend_from_slice(b"data\xff\xff\xff\xff");
+        for v in [0.0f32, 1.0, -1.0, 2.0] {
+            w.extend_from_slice(&v.to_le_bytes());
+        }
+        let out = wav_to_pcm16(&w).expect("WAV flottant lu");
+        assert!(wav_complete(&out));
+        assert_eq!(&out[34..36], &16u16.to_le_bytes(), "16 bits");
+        let s: Vec<i16> = out[44..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        assert_eq!(s, vec![0, 32_767, -32_767, 32_767], "écrêté à ±1");
+        // Un WAV 16 bits passe tel quel.
+        let pcm = pcm16_to_wav(&[1, 0, 2, 0], 16_000);
+        assert_eq!(wav_to_pcm16(&pcm), Some(pcm));
+        assert!(wav_to_pcm16(b"pas un wav").is_none());
+    }
 
     #[test]
     fn piper_affinity_keeps_the_highest_cores() {

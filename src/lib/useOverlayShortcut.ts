@@ -10,7 +10,7 @@
 import { useEffect } from "react";
 import { useAppStore } from "@/stores/app";
 import { useOverlaysStore } from "@/stores/overlays";
-import { isTauri } from "@/lib/api";
+import { isTauri, overlay } from "@/lib/api";
 
 export function useOverlayShortcut() {
   const key = useAppStore((s) => s.overlayToggleKey);
@@ -47,4 +47,26 @@ export function useOverlayShortcut() {
       })();
     };
   }, [key]);
+}
+
+/**
+ * Ouvre la fenêtre des widgets peu après le démarrage s'il y en a d'actifs et que
+ * l'affichage est allumé. Sans ça, elle ne s'ouvrait qu'en passant par la page
+ * Overlays : on lançait l'app, on roulait… et aucun widget. Délai : créer une 2ᵉ
+ * webview pendant l'init de la principale peut bloquer sous Windows.
+ */
+export function useOverlayAutoOpen() {
+  useEffect(() => {
+    if (!isTauri()) return;
+    const id = setTimeout(() => {
+      void (async () => {
+        const st = useOverlaysStore.getState();
+        if (!st.loaded) await st.load();
+        const { cfg } = useOverlaysStore.getState();
+        if (!cfg.masterEnabled || !Object.values(cfg.overlays).some((o) => o.enabled)) return;
+        await overlay.open().catch(() => {});
+      })();
+    }, 3000);
+    return () => clearTimeout(id);
+  }, []);
 }

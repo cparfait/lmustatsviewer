@@ -41,6 +41,13 @@ Ein bis zwei Zeilen pro Punkt, immer mit einer Zahl aus den Daten. Erfinde nicht
 ## Auto — quale auto mi si addice di più in ogni classe, e perché secondo i dati.
 ## Raccomandazioni — 3 priorità concrete per le mie prossime sessioni.
 Una o due righe per punto, sempre con una cifra presa dai dati. Non inventare nulla: se un dato manca, dillo.`,
+  pt: `Faça um balanço completo da minha pilotagem a partir de todo o meu histórico. Seções com título, nesta ordem:
+## Pontos fortes — circuitos, carros e classes onde eu rendo melhor (posições na classe, regularidade), com números.
+## Pontos a melhorar — onde eu estagno ou regrido, e o defeito recorrente se houver.
+## Circuitos — evolução por circuito (primeiras vs últimas sessões), do mais animador ao mais fraco.
+## Carros — qual carro combina mais comigo em cada classe, e por quê segundo os dados.
+## Recomendações — 3 prioridades concretas para as minhas próximas sessões.
+Uma ou duas linhas por ponto, sempre com um número tirado dos dados. Não invente nada: se faltar um dado, diga.`,
 };
 
 export function generalReportPrompt(lang: string): string {
@@ -81,6 +88,12 @@ Ein bis zwei Zeilen pro Punkt, immer mit einer Zahl aus den Daten. Ist die Commu
 ## Settori — per ogni combo debole, il settore che costa di più rispetto ai piloti appena davanti.
 ## Raccomandazioni — 3 obiettivi concreti e raggiungibili (tempo obiettivo del gradino superiore).
 Una o due righe per punto, sempre con una cifra presa dai dati. Se il riferimento della community non è disponibile, dillo e non inventare nulla.`,
+  pt: `Compare os meus recordes com os da comunidade nos combos que eu mais rodo. Seções com título, nesta ordem:
+## Pontos fortes — os combos onde estou mais bem classificado (posição, top %), com números.
+## Pontos a melhorar — os combos com a maior diferença para a mediana ou para o degrau acima.
+## Setores — para cada combo fraco, o setor que mais custa em relação aos pilotos logo à minha frente.
+## Recomendações — 3 objetivos concretos e alcançáveis (tempo-alvo do degrau acima).
+Uma ou duas linhas por ponto, sempre com um número tirado dos dados. Se a referência da comunidade não estiver disponível, diga e não invente nada.`,
 };
 
 /** Consigne de « Comparer à la communauté » (page Coach). */

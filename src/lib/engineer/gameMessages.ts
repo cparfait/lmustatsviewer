@@ -22,6 +22,13 @@ export type PenaltyCause =
   | "passBeforeGreen"
   | "blueIgnored"
   | "stintTime"
+  | "contact"
+  | "unsafeRejoin"
+  | "virtualEnergy"
+  | "yellowIgnored"
+  | "safetyCar"
+  | "dangerousDriving"
+  | "unsafeRelease"
   | "other";
 
 export type GameWarning =
@@ -49,8 +56,16 @@ const has = (s: string, ...parts: string[]) => parts.some((p) => s.includes(p));
 function causeOf(rest: string): PenaltyCause {
   if (has(rest, "cut track", "track limits", "cutting")) return "cutTrack";
   if (has(rest, "speeding")) return "pitSpeeding";
-  if (has(rest, "false start")) return "falseStart";
+  if (has(rest, "false start", "start procedure")) return "falseStart";
+  // Avant « pit exit » : « unsafe release » parle aussi de la sortie des stands.
+  if (has(rest, "unsafe release")) return "unsafeRelease";
   if (has(rest, "exiting pits under red", "pit exit")) return "exitRed";
+  if (has(rest, "rejoin")) return "unsafeRejoin";
+  if (has(rest, "virtual energy", "energy")) return "virtualEnergy";
+  if (has(rest, "safety car")) return "safetyCar";
+  if (has(rest, "yellow")) return "yellowIgnored";
+  if (has(rest, "contact", "collision", "causing an accident")) return "contact";
+  if (has(rest, "dangerous", "unsafe driving", "driving unsafely", "reckless")) return "dangerousDriving";
   if (has(rest, "passed before", "illegally passed", "illegal pass")) return "passBeforeGreen";
   if (has(rest, "blue flag")) return "blueIgnored";
   if (has(rest, "stint")) return "stintTime";
@@ -63,7 +78,9 @@ function causeOf(rest: string): PenaltyCause {
 export function parseGameMessage(raw: string): GameMsg | null {
   const s = (raw || "").trim().toLowerCase();
   if (!s) return null;
-  if (s.startsWith("stop/go penalty") || s.startsWith("stop-go penalty") || s.startsWith("stop and go penalty")) {
+  // LMU 1.5 préfixe la durée : « 30s stop/go penalty for … » (avant le test « en temps »).
+  const body = s.replace(/^\d+(\.\d+)? ?s(ec)?\s+(?=stop)/, "");
+  if (body.startsWith("stop/go penalty") || body.startsWith("stop-go penalty") || body.startsWith("stop and go penalty")) {
     return { kind: "penalty", type: "stopGo", cause: causeOf(s) };
   }
   if (s.startsWith("drive-thru penalty") || s.startsWith("drive-through penalty") || s.startsWith("drive thru penalty")) {

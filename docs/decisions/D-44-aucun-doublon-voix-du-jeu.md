@@ -13,3 +13,9 @@ L'app garde ce que le directeur ne dit pas : **comment purger** une pénalité (
 Mise en œuvre : `src/lib/engineer/coexist.ts` (`DIRECTOR_EXACT`, `DIRECTOR_PREFIX`, `DIRECTOR_KEEP`).
 Conséquence assumée : si le directeur est coupé dans le jeu, l'app ne les dit pas non plus — c'est le réglage
 du joueur qui décide. Le mode radio « Complet » ignore ce filtre (comportement historique, D-33).
+
+**Complément 2026-12-09** : le jeu ne dit l'avertissement de limites de piste (`TrackLimits`) qu'au niveau
+directeur **« complet »** (`Race Director Audio` = 2 ; 1 = limité). En « limité », l'app garde ses annonces
+`limits:N` (`overlapsGameDirector(key, full)`, `GameVoices.directorFull`), sinon personne ne les disait.
+
+> **Modifié par [D-49](D-49-phrases-du-coach-ecrites-a-la-main.md) (2026-12-10)** : l'explication « comment purger » (`pen:how`) est retirée ; l'app garde « pénalité purgée » et le rythme des coupures.

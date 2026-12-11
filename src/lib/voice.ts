@@ -27,6 +27,8 @@ import {
   MAX_VOICE_VOLUME,
 } from "@/lib/radioFx";
 import { invoke } from "@tauri-apps/api/core";
+import i18n from "i18next";
+import { dictLang } from "@/i18n/dicts";
 import { appLog, isTauri } from "@/lib/api";
 import {
   cloudAlertsLocal,
@@ -50,7 +52,9 @@ import {
   joinPcm,
   namePieces,
   segmentInventory,
+  stripEdges,
   trimSilence,
+  words99,
   type SegmentEntry,
   type SegmentLexicon,
 } from "@/lib/cloudVoiceSegments";
@@ -68,10 +72,29 @@ export const SPEECH_LANG: Record<string, string> = {
   es: "es-ES",
   de: "de-DE",
   it: "it-IT",
+  pt: "pt-BR",
 };
 
 /** Normalise un code langue (« fr-FR » → « fr »). */
 const norm = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
+
+/**
+ * Portugais du Portugal (D-53) : la voix reste la langue « pt » (réglages, cache, Piper),
+ * mais l'app en pt-PT parle avec une voix européenne quand le pilote n'en a pas choisi.
+ */
+const PT_PT_PIPER_VOICE = "pt_PT-tugao-medium";
+const ptPortugal = (lang = "pt") => {
+  if (norm(lang) !== "pt") return false;
+  // Code nu « pt » (couche voix) : la variante est celle de l'app.
+  return dictLang(lang.length > 2 ? lang : (i18n.language ?? "")) === "pt-PT";
+};
+
+/** Voix Piper d'une langue : Tugão pour l'app en pt-PT, sinon celle de la langue (choisie par le backend). */
+function piperVoice(code: string): string | undefined {
+  // Une seule voix Piper par langue, sans choix (Cris, 2026-12-11) : les anciens choix
+  // enregistrés sont ignorés ; le backend prend la voix de la langue (`default_voice_id`).
+  return code === "pt" && ptPortugal() ? PT_PT_PIPER_VOICE : undefined;
+}
 
 // Heuristiques de nom (les libellés varient selon l'OS / le navigateur).
 const NATURAL_HINTS = ["natural", "neural", "online"];
@@ -141,7 +164,6 @@ function voiceScore(v: SpeechSynthesisVoice): number {
 // ne doit pas être employée pour prononcer un texte EN.
 let preferredByLang: Record<string, string> = {};
 /** Voix Piper choisie par langue (id de modèle) — "" = défaut de la langue. */
-let preferredPiperByLang: Record<string, string> = {};
 /** Locuteur choisi par langue (modèles multi-locuteur, ex. MLS) — 0 par défaut. */
 let preferredSpeakerByLang: Record<string, number> = {};
 let speechRate = 1.05;
@@ -158,6 +180,22 @@ let engine: VoiceEngine = "piper";
  *  (voix téléchargée après coup → voix système quand même). */
 const piperUnavailable = new Map<string, number>();
 const PIPER_RETRY_MS = 30_000;
+/**
+ * Dernier échec Piper par langue (heure). Un échec isolé (Piper ralenti par le jeu) ne
+ * coupe plus Piper 30 s : seul un **second** échec en moins de `PIPER_RETRY_MS` le fait.
+ * Avant, un seul délai dépassé envoyait 30 s d'annonces sur la voix Windows.
+ */
+const piperFailedAt = new Map<string, number>();
+function notePiperFailure(code: string, why: string): void {
+  const now = Date.now();
+  const prev = piperFailedAt.get(code);
+  piperFailedAt.set(code, now);
+  const down = prev != null && now - prev < PIPER_RETRY_MS;
+  if (down) piperUnavailable.set(code, now);
+  void appLog
+    .write("warn", "radio", `Piper en échec (${code}) : ${why.slice(0, 160)}${down ? " — voix système 30 s" : ""}`)
+    .catch(() => {});
+}
 function piperDown(code: string): boolean {
   const at = piperUnavailable.get(code);
   if (at == null) return false;
@@ -169,6 +207,7 @@ function piperDown(code: string): boolean {
 /** Oublie les échecs Piper (voix téléchargée, supprimée ou choisie) : prochaine annonce en Piper. */
 export function resetPiperAvailability() {
   piperUnavailable.clear();
+  piperFailedAt.clear();
 }
 
 /** Applique les préférences utilisateur (voix par langue, vitesse, volume, moteur). */
@@ -181,7 +220,6 @@ export function configureVoice(opts: {
   engine?: VoiceEngine;
 }) {
   if (opts.voiceByLang !== undefined) preferredByLang = opts.voiceByLang;
-  if (opts.piperByLang !== undefined) preferredPiperByLang = opts.piperByLang;
   if (opts.speakerByLang !== undefined) preferredSpeakerByLang = opts.speakerByLang;
   if (opts.rate !== undefined && opts.rate > 0) speechRate = opts.rate;
   if (opts.volume !== undefined) {
@@ -204,7 +242,10 @@ export function pickVoice(lang: string): SpeechSynthesisVoice | null {
     const chosen = all.find((v) => v.voiceURI === preferred);
     if (chosen) return chosen;
   }
-  const pool = listVoicesForLang(lang);
+  const langPool = listVoicesForLang(lang);
+  // App en pt-PT : les voix « pt-PT » du système d'abord, les brésiliennes à défaut.
+  const ptPool = ptPortugal(lang) ? langPool.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("pt-pt")) : [];
+  const pool = ptPool.length ? ptPool : langPool;
   const candidates = pool.length ? pool : all;
   if (candidates.length === 0) return null;
   return candidates.reduce((best, v) => (voiceScore(v) > voiceScore(best) ? v : best));
@@ -241,7 +282,7 @@ export interface SpeakOpts {
   cloudOk?: boolean;
   /**
    * Lecture hors course (bouton 🎧 du Coach IA) : la voix en ligne peut prendre son
-   * temps (serveur local lent, démarré au besoin) au lieu du délai radio de 3 s.
+   * temps (serveur local lent) au lieu du délai radio de 3 s.
    */
   patient?: boolean;
   /** Voix locale seulement (bouton « Tester » de la voix Piper / système). */
@@ -259,6 +300,12 @@ export interface SpeakOpts {
    * sont tous là, sinon en direct. Le réglage « Rien de recollé » garde la main.
    */
   preferAssembled?: boolean;
+  /**
+   * Même annonce sans le prénom du pilote ajouté devant (« Criss, … ») : le paquet
+   * de voix ne contient pas le prénom, il dit alors cette version plutôt que de
+   * laisser toute l'annonce à Piper.
+   */
+  plainText?: string;
 }
 
 interface QueueItem {
@@ -366,6 +413,8 @@ const FIT_MAX_WAIT_MS = 5000;
 let busyGate: ((text?: string) => boolean) | null = null;
 /** Le pilote parle (push-to-talk tenu) : rien de non critique ne démarre. */
 let driverTalking = false;
+/** Instant de la prise de parole (0 = personne), pour l'expiration ci-dessous. */
+let talkingSince = 0;
 /** Canal tenu (spotter) jusqu'à cette date (ms epoch). */
 let channelHoldUntil = 0;
 /** Réessai programmé d'une annonce retenue. */
@@ -417,6 +466,7 @@ function requeueCut(item: QueueItem) {
 export function setDriverTalking(on: boolean) {
   const changed = driverTalking !== on;
   driverTalking = on;
+  talkingSince = on ? Date.now() : 0;
   if (changed) for (const cb of talkListeners) cb(on);
   if (on && talkSilence && current && current.rank < PRIORITY_RANK.critical) {
     const cut = current;
@@ -429,9 +479,27 @@ export function setDriverTalking(on: boolean) {
   if (!on) void pump();
 }
 
+/**
+ * Durée maximale d'une prise de parole auto-déclarée. Un relâchement push-to-talk
+ * perdu (bouton volant débranché, changement de micro, écoute interrompue) laissait
+ * `driverTalking` vrai pour toujours : plus aucune annonce non critique ne sortait.
+ */
+const TALK_MAX_MS = 30_000;
+
 /** Une annonce non critique peut-elle démarrer maintenant ? */
 function laneFree(now: number, text?: string): boolean {
-  if ((talkSilence && driverTalking) || now < channelHoldUntil) return false;
+  if (talkSilence && driverTalking) {
+    if (talkingSince && now - talkingSince >= TALK_MAX_MS) {
+      // Prise de parole fantôme : on la libère et la file repart au tour suivant.
+      driverTalking = false;
+      talkingSince = 0;
+      for (const cb of talkListeners) cb(false);
+      setTimeout(() => void pump(), 0);
+    } else {
+      return false;
+    }
+  }
+  if (now < channelHoldUntil) return false;
   try {
     return !busyGate?.(text);
   } catch {
@@ -482,6 +550,12 @@ export function onSpeechEvent(cb: (e: SpeechEvent) => void): () => void {
 
 function notifySpeech(type: SpeechEvent["type"], item: QueueItem) {
   const e: SpeechEvent = { type, text: item.raw, priority: item.priority };
+  // « Répète » redit ce qui a été **entendu** : on ne mémorise qu'au démarrage réel.
+  if (type === "start") {
+    lastSpokenText = item.text;
+    lastSpokenRaw = item.raw;
+    lastSpokenLang = item.lang;
+  }
   for (const cb of speechListeners) {
     try {
       cb(e);
@@ -503,7 +577,7 @@ let lastSpokenLang = "";
 
 function buildUtterance(text: string, lang: string): SpeechSynthesisUtterance {
   const u = new SpeechSynthesisUtterance(localPronunciation(text, lang));
-  u.lang = SPEECH_LANG[norm(lang)] ?? "en-GB";
+  u.lang = ptPortugal(lang) ? "pt-PT" : (SPEECH_LANG[norm(lang)] ?? "en-GB");
   const voice = pickVoice(lang);
   if (voice) u.voice = voice;
   u.rate = speechRate;
@@ -531,9 +605,19 @@ function playSpeech(item: QueueItem) {
   }
   const u = buildUtterance(item.text, item.lang);
   let done = false;
+  // Chien de garde : une synthèse qui n'émet jamais `onend` (WebView2, voix
+  // système perdue) gelait la file ET laissait le micro coupé pour de bon.
+  const guard = setTimeout(
+    () => {
+      end(false);
+      pump();
+    },
+    Math.max(8000, item.text.length * 120),
+  );
   const end = (roger: boolean) => {
     if (done) return;
     done = true;
+    clearTimeout(guard);
     u.onend = null;
     u.onerror = null;
     if (current === pb) current = null;
@@ -549,7 +633,6 @@ function playSpeech(item: QueueItem) {
     notifySpeech("end", item);
   };
   const pb: Playback = { text: item.text, rank: PRIORITY_RANK[item.priority], end, item };
-  holdChannel(item);
   micMuted(true);
   notifySpeech("start", item);
   u.onend = () => {
@@ -584,9 +667,18 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
     src.connect(out);
   }
   let done = false;
+  // Chien de garde (cf. `playSpeech`) : la fin d'un tampon doit toujours arriver.
+  const guard = setTimeout(
+    () => {
+      end(false);
+      pump();
+    },
+    (buffer.duration + 20) * 1000,
+  );
   const end = (roger: boolean) => {
     if (done) return;
     done = true;
+    clearTimeout(guard);
     src.onended = null;
     try {
       src.stop();
@@ -601,7 +693,6 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
     notifySpeech("end", item);
   };
   const pb: Playback = { text: item.text, rank: PRIORITY_RANK[item.priority], end, item };
-  holdChannel(item);
   micMuted(true);
   notifySpeech("start", item);
   src.onended = () => {
@@ -611,8 +702,9 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
   };
   current = pb;
   radioStart(!pw);
-  // Démarre après le bip d'ouverture (~130 ms) pour l'enchaînement « bip → voix ».
-  src.start(ctx.currentTime + 0.13);
+  // Démarre après le bip d'ouverture (~130 ms) pour l'enchaînement « bip → voix » ;
+  // sans habillage radio, il n'y a pas de bip à attendre.
+  src.start(ctx.currentTime + (radio ? 0.13 : 0));
 }
 
 // ── Pré-synthèse (callouts prédictifs coach, COACH-LIVE-SPEC.md §8, P3.3) ──────
@@ -622,9 +714,19 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
 // `AudioBuffer` est réutilisable via plusieurs `BufferSource`).
 const synthCache = new Map<string, AudioBuffer>();
 
+/**
+ * Propriétaire du préchauffage : l'ingénieur et le coach ne vident que le leur.
+ * `arrival` : l'accueil au circuit, à part pour ne pas interrompre le préchauffage
+ * des alertes de l'ingénieur (lancés presque en même temps, l'un arrêtait l'autre).
+ */
+export type SpeechCacheOwner = "engineer" | "coach" | "arrival";
+const ownerKeys: Record<SpeechCacheOwner, Set<string>> = { engineer: new Set(), coach: new Set(), arrival: new Set() };
+/** Génération de préchauffage par propriétaire : un nouveau remplace le précédent. */
+const prewarmGen: Record<SpeechCacheOwner, number> = { engineer: 0, coach: 0, arrival: 0 };
+
 /** Clé de cache : dépend du texte **et** des paramètres qui changent le rendu. */
 function synthKey(code: string, text: string): string {
-  const voice = preferredPiperByLang[code] || "";
+  const voice = piperVoice(code) || "";
   const speaker = preferredSpeakerByLang[code] || 0;
   return `${code}|${voice}|${speaker}|${speechRate}|${text}`;
 }
@@ -634,7 +736,7 @@ export function piperTarget(lang: string) {
   const code = norm(lang);
   return {
     code,
-    voiceId: preferredPiperByLang[code] || undefined,
+    voiceId: piperVoice(code),
     speakerId: preferredSpeakerByLang[code] || undefined,
     rate: speechRate,
   };
@@ -659,6 +761,9 @@ export function localPronunciation(text: string, lang: string): string {
     s = s.replace(/\b(le|du|au) Mans\b/gi, "$1 Man");
     // « podium » : Piper dit « podion » ; « podiome » donne la bonne prononciation.
     s = s.replace(/\bpodium(s?)\b/gi, "podiome$1");
+    // « 1 minute 52 » : Piper dit « un minute » ; le chiffre seul devant un nom féminin
+    // est écrit en toutes lettres (demande de Cris, 2026-12-11).
+    s = s.replace(/(^|[^\d,.])1 (minute|seconde|heure|place|position|fois)\b/gi, "$1une $2");
   }
   return s;
 }
@@ -681,7 +786,7 @@ async function synthBuffer(
     b64 = await invoke<string>("tts_synthesize", {
       text: spoken,
       lang: code,
-      voiceId: preferredPiperByLang[code] || undefined,
+      voiceId: piperVoice(code),
       rate: speechRate,
       speakerId: preferredSpeakerByLang[code] || undefined,
       // Sécurité / spotter : Piper passe en priorité normale le temps de la phrase.
@@ -689,8 +794,8 @@ async function synthBuffer(
       // Phrase fixe : relue sur disque si elle y est, sans attendre Piper.
       cacheKey: isFixedPhrase(text) ? await piperCacheKey(code, spoken) : undefined,
     });
-  } catch {
-    piperUnavailable.set(code, Date.now()); // évite de réessayer en boucle
+  } catch (e) {
+    notePiperFailure(code, typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
     return null;
   }
   if (!b64) return null;
@@ -705,13 +810,28 @@ async function synthBuffer(
  * Pré-synthétise une liste de textes fixes (callouts prédictifs) pour une langue,
  * best-effort. À appeler au chargement du combo (P3.3) : les callouts joueront
  * ensuite sans latence de synthèse. Ne fait rien hors Piper/Tauri.
+ * `piperOnlyIfSpoken` : Piper ne pré-fabrique pas ces textes quand le paquet de voix
+ * ou la voix en ligne les dira (accueil : une longue phrase, dont la version Piper
+ * bloquait 5 s avant de partir, pour un simple repli).
  */
-export async function prewarmSpeech(texts: string[], lang: string): Promise<void> {
+export async function prewarmSpeech(
+  texts: string[],
+  lang: string,
+  owner: SpeechCacheOwner = "engineer",
+  opts?: { piperOnlyIfSpoken?: boolean },
+): Promise<void> {
   if (engine !== "piper" || !isTauri()) return;
   const code = norm(lang);
   const ctx = audioContext();
   if (!ctx) return;
-  for (const raw of piperDown(code) ? [] : texts) {
+  const gen = ++prewarmGen[owner];
+  const mine = ownerKeys[owner];
+  const skipPiper = piperDown(code) || (opts?.piperOnlyIfSpoken === true && (packOn(code) || cloudVoiceOn()));
+  for (const raw of skipPiper ? [] : texts) {
+    // Un autre préchauffage du même propriétaire a pris la main, ou une vraie
+    // annonce attend : on s'arrête, elle passe avant (le préchauffage est un confort).
+    if (gen !== prewarmGen[owner] || inflight) return;
+    await Promise.resolve();
     if (!raw) continue;
     // Même normalisation que `speak` : sinon la clé ne correspond jamais au
     // texte réellement dit dès qu'il contient un chiffre ou une unité.
@@ -719,8 +839,10 @@ export async function prewarmSpeech(texts: string[], lang: string): Promise<void
     const key = synthKey(code, text);
     if (synthCache.has(key)) continue;
     const buffer = await synthBuffer(ctx, code, text);
-    if (buffer) synthCache.set(key, buffer);
-    else if (piperDown(code)) break; // Piper indisponible → inutile d'insister
+    if (buffer) {
+      synthCache.set(key, buffer);
+      mine.add(key);
+    } else if (piperDown(code)) break; // Piper indisponible → inutile d'insister
   }
   // Voix en ligne : les phrases déjà préparées passent en mémoire (lecture
   // instantanée au moment critique). Cache disque seulement, aucune requête.
@@ -736,15 +858,33 @@ export async function prewarmSpeech(texts: string[], lang: string): Promise<void
       if (assembleFor("cached", code)) await assembledBuffer(ctx, code, raw);
       continue;
     }
+    if (gen !== prewarmGen[owner] || inflight) return;
     const buffer = await cloudCachedBuffer(ctx, code, text);
-    if (buffer) synthCache.set(cloudKey, buffer);
+    if (buffer) {
+      synthCache.set(cloudKey, buffer);
+      mine.add(cloudKey);
+    }
     // Accueil sans chiffre : il nomme le circuit, donc lui aussi se recolle.
     else if (assembleFor("cached", code)) await assembledBuffer(ctx, code, raw);
   }
 }
 
-/** Vide le cache de pré-synthèse (changement de combo / arrêt du coach). */
-export function clearSpeechCache() {
+/**
+ * Vide le cache de pré-synthèse. Sans argument : tout (changement de langue, voix).
+ * Avec un propriétaire : seulement ses tampons (le coach ne doit plus effacer ceux
+ * de l'ingénieur au changement de combo, ce qui forçait une re-synthèse en plein relais).
+ */
+export function clearSpeechCache(owner?: SpeechCacheOwner) {
+  if (owner) {
+    prewarmGen[owner] += 1; // arrête un préchauffage en cours de ce propriétaire
+    for (const k of ownerKeys[owner]) synthCache.delete(k);
+    ownerKeys[owner].clear();
+    return;
+  }
+  for (const o of Object.keys(prewarmGen) as SpeechCacheOwner[]) {
+    prewarmGen[o] += 1;
+    ownerKeys[o].clear();
+  }
   synthCache.clear();
   fixedKeys.length = 0;
 }
@@ -772,7 +912,7 @@ export function warmupVoice(lang: string) {
   const code = norm(lang);
   invoke("tts_warmup", {
     lang: code,
-    voiceId: preferredPiperByLang[code] || undefined,
+    voiceId: piperVoice(code),
     rate: speechRate,
     speakerId: preferredSpeakerByLang[code] || undefined,
   }).catch(() => {
@@ -819,7 +959,7 @@ export function setCloudSegmentSource(source: ((lang: string) => SegmentEntry[])
 function lexiconFor(code: string): SegmentLexicon | null {
   const entries = segmentSource?.(code);
   if (!entries?.length) return null;
-  const sig = entries.map((e) => e.text).join("");
+  const sig = entries.map((e) => e.text).join("\u0001");
   const hit = lexicons.get(code);
   if (hit?.sig === sig) return hit.lex;
   const lex = buildLexicon(code, entries, (s) => normalizeForTts(s, code), RADIO_CLASSES);
@@ -899,6 +1039,39 @@ async function assembledBuffer(
   return { buffer, matched: true };
 }
 
+/** Pause entre « Je répète : » et la phrase reprise (ms). */
+const REPEAT_PAUSE_MS = 150;
+
+/**
+ * Annonce reprise, du paquet : morceau « Je répète » + phrase d'origine (entière,
+ * ou recollée de ses morceaux). `null` s'il manque l'un des deux (Piper la dit).
+ */
+async function repeatFromPack(
+  ctx: AudioContext,
+  code: string,
+  prefix: string,
+  text: string,
+  raw: string,
+): Promise<AudioBuffer | null> {
+  const lex = lexiconFor(code);
+  if (!lex) return null;
+  const head = await voicePackAudioMany([stripEdges(lex.normalize(prefix))], code);
+  if (!head) return null;
+  const body = (await cloudCachedBuffer(ctx, code, text, false)) ?? (await assembledBuffer(ctx, code, raw, false)).buffer;
+  if (!body) return null;
+  try {
+    const sr = ctx.sampleRate;
+    const headPcm = trimSilence(monoOf(await ctx.decodeAudioData(head[0])), sr);
+    const pcm = joinPcm([headPcm, trimSilence(monoOf(body), sr)], [0, REPEAT_PAUSE_MS], sr);
+    if (pcm.length === 0) return null;
+    const buffer = ctx.createBuffer(1, pcm.length, sr);
+    buffer.copyToChannel(pcm, 0);
+    return buffer;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Le réglage « Annonces chiffrées » autorise-t-il l'assemblage pour ce mode ?
  * Paquet de voix préparée : toujours (lu sur le disque, aucune requête possible).
@@ -914,6 +1087,11 @@ function assembleFor(mode: CloudMode, code?: string): boolean {
  */
 function packOn(code: string): boolean {
   return !cloudVoiceOn() && voicePackActive(code);
+}
+
+/** Le paquet de voix (Derek) dit les phrases qu'il contient dans cette langue. */
+export function voicePackInService(lang: string): boolean {
+  return packOn(norm(lang));
 }
 
 /** Identité du rendu « voix en ligne » en service (paquet ou voix du joueur). */
@@ -1042,6 +1220,26 @@ async function cloudAudio(
     }
     if (stale()) return null;
     const res = await assembledBuffer(ctx, code, item.raw);
+    // Annonce reprise (« Je répète : … ») : le préfixe et la phrase d'origine, chacun du paquet.
+    const rep = item.retried ? item.opts?.replayPrefix : undefined;
+    if (!res.buffer && rep && item.raw.startsWith(`${rep} `) && item.text.startsWith(`${rep} `) && !stale()) {
+      const buf = await repeatFromPack(ctx, code, rep, item.text.slice(rep.length + 1), item.raw.slice(rep.length + 1));
+      if (buf) {
+        rememberPhrase(cloudKey, buf);
+        return buf;
+      }
+    }
+    // Prénom ajouté par l'ingénieur : la phrase sans lui, du paquet (Derek ne dit pas le prénom).
+    const plain = item.opts?.plainText;
+    if (!res.buffer && plain && !item.retried && !stale()) {
+      const buf =
+        (await cloudCachedBuffer(ctx, code, normalizeForTts(plain, code), false)) ??
+        (await assembledBuffer(ctx, code, plain, false)).buffer;
+      if (buf) {
+        rememberPhrase(cloudKey, buf);
+        return buf;
+      }
+    }
     // Trace des phrases que le paquet ne couvre pas (couverture à compléter).
     if (!res.buffer && !stale()) {
       void appLog.write("info", "radio", `absent du paquet de voix, Piper : ${item.raw.slice(0, 80)}`).catch(() => {});
@@ -1186,7 +1384,14 @@ async function pump() {
   // Annulée ou devancée pendant la synthèse : la file a déjà repris sans elle.
   if (inflight !== job) return;
   inflight = null;
-  if (!played) playSpeech(item); // repli voix système
+  if (!played) {
+    // Trace : chaque phrase dite par la voix Windows (« pourquoi pas Piper ? »).
+    if (engine === "piper" && isTauri() && !item.opts?.recordedAudio)
+      void appLog
+        .write("info", "radio", `voix système${piperDown(norm(item.lang)) ? " (Piper en pause)" : ""} : ${item.raw.slice(0, 80)}`)
+        .catch(() => {});
+    playSpeech(item); // repli voix système
+  }
 }
 
 /**
@@ -1206,14 +1411,13 @@ export function normalizeForTts(text: string, lang: string): string {
   let s = text;
   // « P13 » / « T4 » collés → « P 13 » (épelé lettre puis nombre).
   s = s.replace(/\b([PT])(\d{1,2})\b/g, "$1 $2");
-  // Catégories : épelées (« LMGT3 » → « L M G T 3 »). Liste fermée, pas de
-  // motif générique lettres+chiffre qui abîmerait un nom propre.
-  s = s.replace(/\b(LMGT3|LMP[123]|LMDh|GTE|GT3)\b/g, (m) =>
-    m.toUpperCase().split("").join(" "),
-  );
-  // « NASCAR » se dit comme un mot (« nascar »), jamais épelé : en capitales,
-  // Piper risque de lire les lettres une à une.
-  s = s.replace(/\bNASCAR\b/g, "Nascar");
+  // Catégories, liste fermée (pas de motif générique lettres+chiffre qui
+  // abîmerait un nom propre). Avec chiffre : sigle d'un bloc + chiffre en toutes
+  // lettres (« LMP2 » → « LMP deux ») — « L M P 2 » faisait sauter le « 2 » à la
+  // voix en ligne et l'épellement espacé sonnait haché (choix utilisateur).
+  // Sans chiffre : épelées (« GTE » → « G T E »).
+  s = s.replace(/\b(LMGT3|LMP[123]|GT3)\b/g, (m) => `${m.slice(0, -1)} ${words99(Number(m.slice(-1)), lang, "plain")}`);
+  s = s.replace(/\b(LMDh|GTE)\b/g, (m) => m.toUpperCase().split("").join(" "));
   // Temps au tour « 1:42.881 » → convention radio : « une 42 881 » (pas de
   // « minute » ni de « virgule » ; « une » au féminin en FR). Minute à 1
   // chiffre : un tour dure moins de 10 min — évite de réécrire une heure
@@ -1247,6 +1451,8 @@ export function normalizeForTts(text: string, lang: string): string {
   // Unités.
   s = s.replace(/\bkm\/h\b/gi, w.kmh);
   s = s.replace(/°\s?C\b/g, ` ${w.degrees}`);
+  // « % » seul est refusé par la voix en ligne (que de la ponctuation) : en toutes lettres.
+  s = s.replace(/\s?%/g, ` ${w.percent}`);
   // Décimales restantes : « 0.5 » lu à l'anglaise hors EN → mot local. Le
   // lookahead couvre les suites « 1.0.3 » (chaque point est traité).
   if (norm(lang) !== "en") s = s.replace(/(\d)\.(?=\d)/g, `$1 ${w.decimal} `);
@@ -1263,12 +1469,17 @@ export function speak(
   if (!text || (!speechSupported() && !isTauri())) return;
   const raw = text;
   text = normalizeForTts(text, lang);
-  lastSpokenText = text;
-  lastSpokenRaw = raw;
-  lastSpokenLang = lang;
-  // Doublon : déjà en lecture, en cours de synthèse ou en file.
-  if (current?.text === text || inflight?.item.text === text) return;
-  if (queue.some((it) => it.text === text)) return;
+  // Doublon : déjà en lecture, en cours de synthèse ou en file. Une annonce plus
+  // prioritaire **remplace** l'entrée en file : sinon une alerte critique restait
+  // bloquée par un bavardage identique déjà en attente.
+  const rank = PRIORITY_RANK[priority];
+  if (current?.text === text && rank <= current.rank) return;
+  if (inflight?.item.text === text && rank <= inflight.rank) return;
+  const dupAt = queue.findIndex((it) => it.text === text);
+  if (dupAt >= 0) {
+    if (rank <= PRIORITY_RANK[queue[dupAt].priority]) return;
+    queue.splice(dupAt, 1);
+  }
   const ttl = ttlMs !== undefined && ttlMs > 0 ? ttlMs : TTL[priority];
   queue.push({ text, raw, lang, priority, expiry: Date.now() + ttl, ttl, opts, onEnd: opts?.onHeard });
   if (current && PRIORITY_RANK[priority] > current.rank) {
@@ -1285,12 +1496,20 @@ export function speak(
   void pump();
 }
 
-/** Coupe et vide tout (désactivation des annonces, changement de session). */
-export function cancelSpeech() {
+/**
+ * Coupe et vide tout (désactivation des annonces, changement de session).
+ * `keepCritical` garde les alertes critiques déjà en file : une réponse au pilote
+ * (`announce`) ne doit pas faire disparaître une alerte de sécurité en attente.
+ */
+export function cancelSpeech(opts?: { keepCritical?: boolean }) {
   // Synthèse en vol ignorée à l'arrivée ; la file repart aussitôt (une annonce
   // posée juste après, ex. `announce`, n'attend plus la fin de la requête).
   inflight = null;
-  queue = [];
+  queue = opts?.keepCritical ? queue.filter((it) => it.priority === "critical") : [];
+  // Plus rien d'« entendu » : « Répète » ne doit pas redire la séance précédente.
+  lastSpokenText = "";
+  lastSpokenRaw = "";
+  lastSpokenLang = "";
   if (retryTimer) {
     clearTimeout(retryTimer);
     retryTimer = null;
@@ -1314,11 +1533,9 @@ export function announce(text: string, lang: string, onEnd?: () => void, opts?: 
   }
   const raw = text;
   text = normalizeForTts(text, lang);
-  lastSpokenText = text;
-  lastSpokenRaw = raw;
-  lastSpokenLang = lang;
-  cancelSpeech();
-  queue.push({
+  cancelSpeech({ keepCritical: true });
+  // Devant les alertes critiques conservées : le pilote vient de poser une question.
+  queue.unshift({
     text,
     raw,
     lang,
@@ -1402,4 +1619,3 @@ export function repeatLast(): boolean {
 export function previewVoice(text: string, lang: string, opts?: { localOnly?: boolean }) {
   announce(text, lang, undefined, opts?.localOnly ? { localOnly: true } : undefined);
 }
-

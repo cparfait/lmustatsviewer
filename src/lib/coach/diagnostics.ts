@@ -280,8 +280,10 @@ function baseHits(
   const sigmaDt = std(cs.dtHist);
   const meanAbsDt = meanAbs(cs.dtHist);
   return {
-    // Binaire (prime) — proxies conservateurs, maps identiques à la réf.
-    lockup: m.lockupProxy && thr.mapsOk,
+    // Binaire (prime) — proxies conservateurs, maps identiques à la réf. Si le jeu
+    // dit que l'ABS travaillait, le glissement mesuré est l'ABS qui module, pas
+    // une roue bloquée : pas de « blocage » à corriger.
+    lockup: m.lockupProxy && !m.absActive && thr.mapsOk,
     wheelspin: m.wheelspinProxy && thr.mapsOk,
     // Constance avant pace : la variance de Δt domine sa moyenne (§5 règle transverse).
     consistency:

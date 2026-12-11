@@ -145,7 +145,7 @@ export function concerns(e: { id?: number | null; driver?: string }, car: { id?:
 import type { PenaltyCause, PenaltyType } from "./gameMessages";
 
 /** Raison de pénalité du jeu → cause connue (`live.penCause.*`), sinon null. */
-export type PenCause = Extract<PenaltyCause, "cutTrack" | "pitSpeeding" | "falseStart" | "exitRed" | "passBeforeGreen" | "blueIgnored" | "stintTime">;
+export type PenCause = Exclude<PenaltyCause, "other">;
 
 /** Libellé de sanction du jeu (« Stop/Go », « Drive Thru »…) → type connu, sinon null. */
 export function penaltyType(penalty: string): PenaltyType | null {
@@ -160,8 +160,15 @@ export function penaltyCause(reason: string): PenCause | null {
   const r = reason.toLowerCase();
   if (/speed/.test(r)) return "pitSpeeding";
   if (/track ?limit|cut/.test(r)) return "cutTrack";
-  if (/false start|jump/.test(r)) return "falseStart";
+  if (/false start|jump|start procedure/.test(r)) return "falseStart";
+  if (/unsafe release/.test(r)) return "unsafeRelease";
   if (/red light|exit.*red|red.*exit/.test(r)) return "exitRed";
+  if (/rejoin/.test(r)) return "unsafeRejoin";
+  if (/energy/.test(r)) return "virtualEnergy";
+  if (/safety car/.test(r)) return "safetyCar";
+  if (/yellow/.test(r)) return "yellowIgnored";
+  if (/contact|collision/.test(r)) return "contact";
+  if (/dangerous|unsafe driving|driving unsafely|reckless/.test(r)) return "dangerousDriving";
   if (/before.*green|pass.*green/.test(r)) return "passBeforeGreen";
   if (/blue/.test(r)) return "blueIgnored";
   if (/stint|drive time|driving time/.test(r)) return "stintTime";

@@ -7,8 +7,17 @@
  */
 
 import type { PitMenuItem } from "@/lib/api";
-import { planPitCommand, type PitChange } from "@/lib/engineer/pitVoice";
-import type { Stint } from "./stintPlan";
+import { planPitCommand, planTyreSet, type PitChange } from "@/lib/engineer/pitVoice";
+import type { TyreSet } from "./stintPlan";
+
+/** Ce qu'il faut pour le relais qui suit l'arrêt (relais du plan ou arrêt gardé). */
+export interface NextStint {
+  fuelL: number | null;
+  energy: number | null;
+  /** Roues à changer ; absent = `newTyres` (les quatre ou aucune). */
+  tyres?: TyreSet;
+  newTyres?: boolean;
+}
 
 export interface StopPlan {
   changes: PitChange[];
@@ -20,7 +29,7 @@ export interface StopPlan {
  * Réglages pour partir sur `next` (le relais après l'arrêt). `fuelNow` = carburant
  * à bord au moment de régler (L) : le menu du jeu peut compter en absolu ou en ajout.
  */
-export function planStop(menu: PitMenuItem[], next: Stint, fuelNow: number | null): StopPlan {
+export function planStop(menu: PitMenuItem[], next: NextStint, fuelNow: number | null): StopPlan {
   const changes: PitChange[] = [];
   const missing: StopPlan["missing"] = [];
   const fuel = planPitCommand("pitFuelEnd", menu, {
@@ -30,7 +39,7 @@ export function planStop(menu: PitMenuItem[], next: Stint, fuelNow: number | nul
   });
   if ("changes" in fuel) changes.push(...fuel.changes);
   else missing.push("fuel");
-  const tyres = planPitCommand(next.newTyres ? "pitTyresAll" : "pitTyresNone", menu);
+  const tyres = planTyreSet(menu, next.tyres ?? (next.newTyres ? "all" : "none"));
   if ("changes" in tyres) changes.push(...tyres.changes);
   else missing.push("tyres");
   return { changes, missing };

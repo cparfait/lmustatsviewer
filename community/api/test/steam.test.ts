@@ -244,9 +244,10 @@ describe("Pays et avatar Steam", () => {
 
 // Langue de la page de retour Steam : première langue connue du navigateur, sinon anglais.
 describe("steam return page language", () => {
-  test("picks the first supported language, including Italian", () => {
+  test("picks the first supported language, including Italian and Portuguese", () => {
     assert.equal(pickLang("it-IT,it;q=0.9,en;q=0.8"), "it");
-    assert.equal(pickLang("pt-BR,de;q=0.7"), "de");
+    assert.equal(pickLang("pt-BR,de;q=0.7"), "pt");
+    assert.equal(pickLang("ru-RU,de;q=0.7"), "de");
     assert.equal(pickLang("ja"), "en");
     assert.equal(pickLang(undefined), "en");
   });
@@ -254,6 +255,11 @@ describe("steam return page language", () => {
     const html = steamReturnPage("ok", "link", "it");
     assert.match(html, /<html lang="it"/);
     assert.match(html, /Account Steam collegato/);
+  });
+  test("renders the Portuguese page", () => {
+    const html = steamReturnPage("ok", "link", "pt");
+    assert.match(html, /<html lang="pt"/);
+    assert.match(html, /Conta Steam vinculada/);
   });
 
   test("the button opens the leaderboards, not the home page", () => {

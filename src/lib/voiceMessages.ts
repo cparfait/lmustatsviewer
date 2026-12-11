@@ -14,7 +14,7 @@
 import i18n from "@/i18n";
 import { config } from "@/lib/api";
 import { isSegmentTemplateKey, type SegmentEntry } from "@/lib/cloudVoiceSegments";
-import { loadDict, loadedDict, setDictPatcher } from "@/i18n/dicts";
+import { dictLang, loadDict, loadedDict, setDictPatcher } from "@/i18n/dicts";
 
 // ── Catalogue (déclencheurs documentés via les clés `vmWhen*`) ─────────────────
 
@@ -112,7 +112,6 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vPressureOk", vars: [] },
       { key: "vPressureOut", vars: ["list"], sample: { list: "avant gauche +8" } },
       { key: "vTyresDirty", vars: [] },
-      { key: "vLockFlatSpot", vars: ["wheel"], sample: { wheel: "avant droite" } },
     ],
   },
   {
@@ -143,13 +142,15 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
   {
     id: "rivals",
     items: [
-      { key: "vPassLeft", vars: ["cls"], sample: { cls: "Hypercar" } },
-      { key: "vPassRight", vars: ["cls"], sample: { cls: "Hypercar" } },
-      { key: "vGroupLeft", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
-      { key: "vGroupRight", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
+      { key: "vPassBehind", vars: ["cls"], sample: { cls: "Hypercar" } },
       { key: "vGroupBehind", vars: ["n", "cls"], sample: { n: 2, cls: "Hypercar" } },
       { key: "vRivalDamageAhead", vars: ["name"], sample: { name: "Martin" } },
       { key: "vRivalDamageBehind", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRetiredAhead", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vRetiredAheadDirect", vars: [] },
+      { key: "vRetiredAheadAnon", vars: [] },
+      { key: "vDqAhead", vars: ["name"], sample: { name: "Martin" } },
+      { key: "vDqAheadAnon", vars: [] },
       { key: "vRivalSwapAhead", vars: ["name"], sample: { name: "Martin" } },
       { key: "vRivalSwapBehind", vars: ["name"], sample: { name: "Martin" } },
       { key: "vRivalTyres4", vars: ["name"], sample: { name: "Martin" } },
@@ -213,9 +214,20 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
     id: "incidents",
     items: [
       { key: "vRejoinWait", vars: [] },
+      { key: "vRejoinWaitOff", vars: [] },
       { key: "vHazardAheadAt", vars: ["corner"], sample: { corner: "5" } },
       { key: "vHazardGroup", vars: ["n"], sample: { n: 2 } },
       { key: "vHazardGroupAt", vars: ["n", "corner"], sample: { n: 2, corner: "5" } },
+      { key: "vWrongWayCar", vars: [] },
+      { key: "vCrippled", vars: [] },
+      { key: "vWrongWayCarAt", vars: ["corner"], sample: { corner: "5" } },
+      { key: "vSectorYellow", vars: ["n"], sample: { n: 2 } },
+      { key: "vSectorYellowAt", vars: ["n", "corner"], sample: { n: 2, corner: "5" } },
+      { key: "vSectorClear", vars: ["n"], sample: { n: 2 } },
+      { key: "vFcyPrep", vars: [] },
+      { key: "vFcyCount", vars: [] },
+      { key: "vTrackSlippery", vars: [] },
+      { key: "vTrackWet", vars: [] },
       { key: "vContactWith", vars: ["name"], sample: { name: "Martin" } },
       { key: "vPenalty", vars: [] },
       { key: "vOverheat", vars: [] },
@@ -236,8 +248,9 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vHeadlights", vars: [] },
       { key: "vBlueWarning", vars: [] },
       { key: "vDisqualified", vars: ["cause"], sample: { cause: "nombre de tours dépassé" } },
-      { key: "vTrackLimits", vars: ["n", "max"], sample: { n: 2, max: 4 } },
-      { key: "vTrackLimitsLast", vars: ["n", "max"], sample: { n: 3, max: 4 } },
+      { key: "vTrackLimits", vars: ["n", "max"], sample: { n: 0.5, max: 6 } },
+      { key: "vTrackLimitsLast", vars: ["n", "max"], sample: { n: 5.25, max: 6 } },
+      { key: "vLapInvalidated", vars: [] },
       { key: "vCrashCheck", vars: [] },
       { key: "vCrashResume", vars: [] },
       { key: "vPenMenuSet", vars: [] },
@@ -296,6 +309,10 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vTierCrossed", vars: ["time"], sample: { time: "1:42.3" } },
       { key: "vTierTop", vars: [] },
       { key: "vFormation", vars: ["fuel"], sample: { fuel: 72 } },
+      { key: "vStart30", vars: [] },
+      { key: "vStart10", vars: [] },
+      { key: "vChequered", vars: [] },
+      { key: "vChequeredHome", vars: [] },
       { key: "vPostureAttack", vars: [] },
       { key: "vWatchFired", vars: ["what"], sample: { what: "il reste 10 minutes" } },
       { key: "vPushAttack", vars: ["name", "gap", "d"], sample: { name: "Martin", gap: "1.8", d: "0.6" } },
@@ -321,6 +338,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vArrivalFirst", vars: ["track"], sample: { track: "Spa-Francorchamps" } },
       { key: "vArrivalCommunity", vars: ["time"], sample: { time: "1:50.8" } },
       { key: "vArrivalCommunityTop", vars: [] },
+      { key: "vArrivalCommunityGap", vars: ["d"], sample: { d: "10.2" } },
       { key: "vRecallIntro", vars: [] },
       { key: "vRecallLast", vars: ["p", "n"], sample: { p: 5, n: 14 } },
       { key: "vRecallQuit", vars: ["lap"], sample: { lap: 12 } },
@@ -417,7 +435,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
 
 const NS = "translation";
 const fullKey = (suffix: string) => `live.${suffix}`;
-const norm = (lang: string) => (lang || "fr").slice(0, 2).toLowerCase();
+// Même clé que les dictionnaires : « pt-PT » garde ses textes personnalisés à part de « pt ».
+const norm = (lang: string) => dictLang(lang || "fr");
 
 /** lang → suffixe → texte personnalisé. */
 type OverrideMap = Record<string, Record<string, string>>;

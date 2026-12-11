@@ -13,12 +13,14 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { assets, isTauri, type AssetInfo } from "@/lib/api";
 import { announce } from "@/lib/voice";
+import { usePostUpdateRuns } from "@/lib/postUpdate";
 import { getMessageText } from "@/lib/voiceMessages";
 import {
   loadVoicePacks,
   setVoicePackEnabled,
   subscribeVoicePack,
   voicePackEnabled,
+  voicePackId,
   voicePackInfo,
 } from "@/lib/voicePack";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
@@ -39,13 +41,17 @@ const subscribe = (f: () => void) =>
  */
 export function VoicePackRow({ hideSwitch = false, part }: { hideSwitch?: boolean; part?: "inline" | "row" } = {}) {
   const { t, i18n } = useTranslation();
-  const lang = (i18n.language || "fr").slice(0, 2).toLowerCase();
+  const lang = voicePackId(i18n.language || "fr");
   useSyncExternalStore(subscribe, snapshot);
   const info = voicePackInfo(lang);
   const on = voicePackEnabled();
   const [row, setRow] = useState<AssetInfo | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [clickBusy, setBusy] = useState(false);
   const [pct, setPct] = useState(0);
+  // Mise à jour lancée toute seule au démarrage (`autoRunUpdateTasks`) : même état « en cours ».
+  const autoRun = usePostUpdateRuns((s) => (row ? s.runs[`voicepack:${row.id}`] : undefined));
+  const autoBusy = !!autoRun && !autoRun.done && !autoRun.failed;
+  const busy = clickBusy || autoBusy;
 
   const loadRow = () => {
     if (!isTauri()) return;
@@ -55,6 +61,11 @@ export function VoicePackRow({ hideSwitch = false, part }: { hideSwitch?: boolea
       .catch(() => setRow(null));
   };
   useEffect(loadRow, [lang]);
+  // Fin d'une mise à jour d'arrière-plan : la ligne repasse « à jour ».
+  useEffect(() => {
+    if (autoRun?.done) loadRow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun?.done]);
 
   useEffect(() => {
     if (!isTauri()) return;

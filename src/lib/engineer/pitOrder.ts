@@ -1,14 +1,15 @@
 /**
  * Ordre du menu des stands en attente de confirmation (module pur).
  *
- * Réglage « Relire l'ordre avant de l'écrire » (désactivé par défaut) : une commande
- * vocale du menu des stands n'écrit plus tout de suite. L'ingénieur relit ce qu'il a
+ * Toujours actif depuis le 2026-12-09 (ce n'est plus une option) : une commande
+ * vocale du menu des stands n'écrit jamais tout de suite. L'ingénieur relit ce qu'il a
  * compris (« je mets 75 litres, dis oui ») et n'écrit qu'après un « oui ». Une dictée
  * mal comprise ne règle donc jamais le menu toute seule.
  *
- * L'ordre **périme** : passé `PIT_ORDER_TTL_S`, ou si le tour a changé, ou si la
- * voiture est entrée aux stands entre-temps (l'arrêt a commencé : le réglage calculé
- * au tour d'avant n'est plus forcément le bon), le « oui » n'écrit rien.
+ * L'ordre **périme** passé `PIT_ORDER_TTL_S` : le « oui » n'écrit rien. Un tour bouclé
+ * ou l'entrée dans la voie des stands entre l'ordre et le « oui » ne le périment plus
+ * (2026-12-11) : c'est justement là qu'on règle le menu. Seule la voiture arrêtée au
+ * box (`pit_state` 3) le rend inutile, ce que vérifie l'appelant (`resolvePitOrder`).
  */
 
 import type { PitChange } from "./pitVoice";
@@ -18,7 +19,7 @@ export const PIT_ORDER_TTL_S = 30;
 
 export interface PendingPitOrder {
   changes: PitChange[];
-  /** Tours bouclés du joueur quand l'ordre a été donné. */
+  /** Tours bouclés du joueur quand l'ordre a été donné (information, ne périme plus l'ordre). */
   lap: number;
   /** Instant de la relecture (s, horloge de la boucle). */
   at: number;
@@ -26,7 +27,7 @@ export interface PendingPitOrder {
 
 export type PitOrderTake =
   | { kind: "go"; changes: PitChange[] }
-  /** Trop tard : tour changé, voiture aux stands ou délai dépassé. */
+  /** Trop tard : délai dépassé. */
   | { kind: "stale" }
   | { kind: "none" };
 
@@ -54,12 +55,12 @@ export class PitOrderBook {
   }
 
   /** « Oui » : rend l'ordre s'il vaut encore, et le retire dans tous les cas. */
-  take(nowS: number, lap: number, inPits: boolean): PitOrderTake {
+  take(nowS: number): PitOrderTake {
     const p = this.pending;
     this.pending = null;
     if (!p) return { kind: "none" };
     const fresh = nowS - p.at <= PIT_ORDER_TTL_S && nowS >= p.at - 1;
-    if (!fresh || lap !== p.lap || inPits) return { kind: "stale" };
+    if (!fresh) return { kind: "stale" };
     return { kind: "go", changes: p.changes };
   }
 }

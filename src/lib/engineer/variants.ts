@@ -23,6 +23,24 @@ export function splitVariants(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Formulations permises par la voix en service (`variantAvailability.ts`) : avec le paquet de
+ * voix, celles qu'il contient. `null` (défaut, tests) : toutes.
+ */
+let variantFilter: ((variant: string) => boolean) | null = null;
+
+export function setVariantFilter(f: ((variant: string) => boolean) | null): void {
+  variantFilter = f;
+}
+
+/** Variantes que la voix en service peut dire ; toutes si aucune ne l'est (texte réécrit). */
+function allowedVariants(text: string): string[] {
+  const all = splitVariants(text);
+  if (!variantFilter || all.length <= 1) return all;
+  const ok = all.filter(variantFilter);
+  return ok.length ? ok : all;
+}
+
 export class VariantPicker {
   private next = new Map<string, number>();
   private seed: number;
@@ -39,7 +57,7 @@ export class VariantPicker {
 
   /** Choisit la formulation à dire pour `key`. */
   pick(key: string, text: string): string {
-    const v = splitVariants(text);
+    const v = allowedVariants(text);
     if (v.length <= 1) return v[0] ?? text.trim();
     const i = this.next.get(key) ?? this.seed % v.length;
     this.next.set(key, (i + 1) % v.length);

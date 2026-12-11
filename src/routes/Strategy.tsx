@@ -14,12 +14,14 @@ import { useAppStore } from "@/stores/app";
 import { usePageState } from "@/lib/usePageState";
 import { GOALS, OPTIONAL, REQUIRED, emptyPrep, isDone, ready, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
 import { usePrepStore } from "@/lib/racePlan/useRacePrep";
-import { clock, fullStintLaps, hm, planStints, type Plan } from "@/lib/racePlan/stintPlan";
+import { clock, fullStintLaps, hm, planStints, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
+import { savePlannedStops } from "@/lib/racePlan/planStore";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import { trackSun } from "@/lib/racePlan/sun";
 import { predictStop } from "@/lib/racePlan/stopTime";
 import { lastStopModel } from "@/lib/insights/useRaceInsights";
 import { cn } from "@/lib/utils";
+import { expandGlobalTyres } from "@/lib/engineer/pitVoice";
 
 /** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi ; 0 si illisible. */
 function parseLap(s: string): number {
@@ -140,6 +142,8 @@ function useStintSheet() {
   const [form, setForm] = usePageState<SheetForm>("strategy.form", emptyForm);
   const [origin, setOrigin] = usePageState<Partial<Record<FieldKey, Origin>>>("strategy.origin", {});
   const [pins, setPins] = usePageState<Record<number, string>>("strategy.pins", {});
+  /** Roues choisies à la main pour un arrêt (index du relais qui suit → jeu de roues). */
+  const [tyreSets, setTyreSets] = usePageState<Record<number, TyreSet>>("strategy.tyreSets", {});
   const [autoFilled, setAutoFilled] = usePageState("strategy.autoFilled", false);
 
   const edit = useCallback(
@@ -198,6 +202,7 @@ function useStintSheet() {
     setForm(emptyForm());
     setOrigin({});
     setPins({});
+    setTyreSets({});
   };
 
   // ── Lecture et contrôle des champs ──
@@ -250,8 +255,8 @@ function useStintSheet() {
   const stopLoss = useMemo(
     () =>
       !typedLoss && stopModel && laneLoss != null && laneLoss > 0
-        ? (addedL: number | null, newTyres: boolean, addedEnergy: number | null) =>
-            laneLoss + predictStop(stopModel.model, addedL, newTyres ? 4 : 0, addedEnergy)
+        ? (addedL: number | null, tyres: number, addedEnergy: number | null) =>
+            laneLoss + predictStop(stopModel.model, addedL, tyres, addedEnergy)
         : null,
     [typedLoss, stopModel, laneLoss],
   );
@@ -273,6 +278,7 @@ function useStintSheet() {
             maxDriveS: maxDriveH != null ? maxDriveH * 3600 : null,
             sun,
             pins,
+            tyreSets,
             fuelPerLap: fuel && fuel > 0 ? fuel : null,
             fuelCap: tank && tank > 0 ? tank : null,
             energyPerLap: energyPct && energyPct > 0 ? energyPct / 100 : null,
@@ -280,11 +286,20 @@ function useStintSheet() {
             stopLoss,
           })
         : null,
-    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, fuel, tank, energyPct, form.formation, stopLoss],
+    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, tyreSets, fuel, tank, energyPct, form.formation, stopLoss],
   );
 
+  // Arrêts gardés pour la radio (« prépare le prochain arrêt »), même page fermée.
+  useEffect(() => {
+    if (!plan) return;
+    savePlannedStops(
+      form.track,
+      plan.stints.slice(1).map((s) => ({ fuelL: s.fuelL, energy: s.energy, tyres: s.tyres })),
+    );
+  }, [plan, form.track]);
+
   return {
-    form, origin, pins, setPins, edit, apply, fillFromGame, reset,
+    form, origin, pins, setPins, tyreSets, setTyreSets, edit, apply, fillFromGame, reset,
     errors, missing, plan, driverList, sun, autoStintLaps, storeLoss,
     stopModel: stopLoss ? stopModel : null,
     startHour: isNaN(startH) ? 0 : startH,
@@ -540,7 +555,15 @@ function PrepCard({
 
 function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
   const { t, i18n } = useTranslation();
-  const { form, origin, errors, missing, plan, edit, pins, setPins, driverList, sun, startHour } = sheet;
+  const { form, origin, errors, missing, plan, edit, pins, setPins, tyreSets, setTyreSets, driverList, sun, startHour } = sheet;
+  const tyreOptions = (["all", "none", "front", "rear", "left", "right"] as TyreSet[]).map((v) => ({ value: v, label: t(`strategy.tyreSet.${v}`) }));
+  /** Un côté à chaque arrêt, en alternant (gauche, droite, gauche…). */
+  const alternateSides = () => {
+    if (!plan) return;
+    const out: Record<number, TyreSet> = {};
+    plan.stints.slice(1).forEach((s, i) => (out[s.index] = i % 2 === 0 ? "left" : "right"));
+    setTyreSets(out);
+  };
   const team = driverList.length > 1;
   const nf = (v: number, d: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: d });
   const small = [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }));
@@ -772,7 +795,17 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
                         </td>
                       )}
                       <td className="py-1 pr-3 text-center">
-                        {s.newTyres ? <Wrench className="h-3.5 w-3.5 inline text-primary" aria-label={t("strategy.colTyres")} /> : ""}
+                        {s.index > 0 ? (
+                          <Select
+                            value={s.tyres}
+                            onValueChange={(v) => setTyreSets((p) => ({ ...p, [s.index]: v as TyreSet }))}
+                            className={cn("h-7 w-36", tyreSets[s.index] && "border-primary/60")}
+                            ariaLabel={t("strategy.colTyres")}
+                            options={tyreOptions}
+                          />
+                        ) : (
+                          ""
+                        )}
                       </td>
                       <td className="py-1 text-center">{s.night ? <Moon className="h-3.5 w-3.5 inline text-indigo-400" /> : ""}</td>
                     </tr>
@@ -781,10 +814,19 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
               </table>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1"><Wrench className="h-3 w-3 text-primary" /> {t("strategy.legendTyres")}</span>
               <span className="inline-flex items-center gap-1"><Moon className="h-3 w-3 text-indigo-400" /> {t("strategy.legendNight")}</span>
               {fuelCol && <span>{t("strategy.legendFuel")}</span>}
               {team && <span>{t("strategy.legendPin")}</span>}
+              <Button variant="ghost" size="sm" className="h-6" onClick={alternateSides} title={t("strategy.alternateSidesTip")}>
+                <Wrench className="h-3 w-3 mr-1" />
+                {t("strategy.alternateSides")}
+              </Button>
+              {Object.keys(tyreSets).length > 0 && (
+                <Button variant="ghost" size="sm" className="h-6" onClick={() => setTyreSets({})}>
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  {t("strategy.tyreSetsReset")}
+                </Button>
+              )}
               {Object.keys(pins).length > 0 && (
                 <Button variant="ghost" size="sm" className="h-6" onClick={() => setPins({})}>
                   <RotateCcw className="h-3 w-3 mr-1" />
@@ -832,7 +874,8 @@ function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; game
       const d = await live.getData().catch(() => null);
       const r = planStop(menu, next, d?.telemetry?.fuel ?? null);
       const labels: string[] = [];
-      for (const c of r.changes) {
+      // 4 pneus : chaque roue aussi, sinon le jeu remet la ligne globale à « aucun changement ».
+      for (const c of expandGlobalTyres(r.changes, menu)) {
         const ok = await live.setPitMenuItem(c.name, c.index).catch(() => false);
         if (!ok) {
           toastError(t("live.pitEnergyNotConfirmed"));
@@ -904,7 +947,7 @@ function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; game
                   </div>
                   <div>
                     <span className="text-muted-foreground">{t("strategy.colTyres")} : </span>
-                    <span className="font-medium">{t(next.newTyres ? "strategy.tyresNew" : "strategy.tyresKeep")}</span>
+                    <span className="font-medium">{t(`strategy.tyreSet.${next.tyres}`)}</span>
                   </div>
                   {sheet.driverList.length > 1 && (
                     <div>

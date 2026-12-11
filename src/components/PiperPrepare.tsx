@@ -8,6 +8,9 @@ import { useTranslation } from "react-i18next";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Row } from "@/components/CloudVoicePrepare";
+import { assets, isTauri, type AssetInfo } from "@/lib/api";
+import { piperTarget } from "@/lib/voice";
+import { toastError, toastSuccess } from "@/stores/dialogs";
 import {
   cancelPiperPrep,
   piperPhrases,
@@ -31,6 +34,40 @@ export function PiperPrepare({
   const lang = i18n.language;
   const { running, done, total, outcome } = useSyncExternalStore(subscribePiperPrep, piperPrepSnapshot);
   const [plan, setPlan] = useState<PiperPrepPlan | null>(null);
+  /** Paquet de phrases pré-générées de la voix choisie, publié mais pas installé (D-50). */
+  const [pack, setPack] = useState<AssetInfo | null>(null);
+  const [packBusy, setPackBusy] = useState(false);
+  const [packRev, setPackRev] = useState(0);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let alive = true;
+    const code = lang.slice(0, 2).toLowerCase();
+    assets
+      .catalog()
+      .then((c) => {
+        const voice = piperTarget(lang).voiceId ?? c.find((r) => r.kind === "tts" && r.lang === code && r.is_default)?.id;
+        if (alive) setPack(c.find((r) => r.kind === "piperpack" && r.id === voice && !r.installed) ?? null);
+      })
+      .catch(() => alive && setPack(null));
+    return () => {
+      alive = false;
+    };
+  }, [lang, refreshKey, packRev]);
+
+  const downloadPack = async () => {
+    if (!pack || packBusy) return;
+    setPackBusy(true);
+    try {
+      await assets.download("piperpack", pack.id);
+      toastSuccess(t("config.assetDlDone"));
+    } catch (e) {
+      toastError(t("config.assetDlError", { msg: String(e) }));
+    } finally {
+      setPackBusy(false);
+      setPackRev((r) => r + 1);
+    }
+  };
 
   useEffect(() => {
     if (running) return;
@@ -50,7 +87,7 @@ export function PiperPrepare({
     return () => {
       alive = false;
     };
-  }, [lang, t, i18n, running, outcome, refreshKey]);
+  }, [lang, t, i18n, running, outcome, refreshKey, packRev]);
 
   const voice = voiceLabel || t("config.piperPrepVoiceDefault");
   const allReady = !running && !!plan && plan.missing.length === 0;
@@ -76,6 +113,10 @@ export function PiperPrepare({
         ) : running ? (
           <Button variant="outline" size="sm" className="h-8" onClick={cancelPiperPrep}>
             {t("config.cloudVoicePrepCancel")}
+          </Button>
+        ) : pack ? (
+          <Button variant="outline" size="sm" className="h-8" disabled={packBusy} onClick={() => void downloadPack()}>
+            {t("config.piperPackBtn", { mb: pack.size_mb })}
           </Button>
         ) : (
           <Button

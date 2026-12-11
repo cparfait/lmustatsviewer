@@ -1,5 +1,5 @@
 import { useParams, useNavigate, useSearchParams } from "react-router";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/SourceBadge";
 import { CarImage } from "@/components/CarImage";
 import {
+  live,
   queries,
+  type RestSettingBound,
   setups as setupsApi,
   type SetupEntry,
   type SetupSessionMatch,
@@ -20,8 +22,6 @@ import {
   Copy,
   GitCompareArrows,
   Download,
-  Minus,
-  Plus,
   Trash2,
   Loader2,
   Save,
@@ -42,10 +42,17 @@ import {
   Share2,
   Eye,
   EyeOff,
+  Gauge,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { cn, formatTime, formatDateTime } from "@/lib/utils";
 import { usePageState } from "@/lib/usePageState";
-import { classifyParam, groupByGarage } from "@/lib/setupParams";
+import { basicGarage, classifyParam, garageCarOf, groupByGarage, type GarageRow } from "@/lib/setupParams";
+import { GarageTable } from "@/components/GarageTable";
+import { GarageCarTop } from "@/components/GarageCarTop";
+import { inertParams } from "@/lib/setupAudit";
+import { fresh } from "@/lib/lmuRest";
 import { SetupAssistantPanel } from "@/components/SetupAssistantPanel";
 import { SetupAuditPanel } from "@/components/SetupAuditPanel";
 import { SetupProfilesPanel } from "@/components/SetupProfilesPanel";
@@ -56,6 +63,7 @@ import { LoadSetupInGameButton } from "@/components/LoadSetupInGameButton";
 import { SessionSetupSlots } from "@/components/SessionSetupSlots";
 import { displayOf, indexOf, isFixedParam } from "@/lib/setupView";
 import { editedPatches } from "@/lib/setupAssistant";
+import { baseName, freeName } from "@/lib/setupVersion";
 import { learnableEntries, learnForCar, paramId, resolveIndex, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { FLAG_SETUP_AUDIT, FLAG_SETUP_PLATES, FLAG_SETUP_PROFILES, FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
@@ -64,6 +72,7 @@ import { Modal } from "@/components/ui/modal";
 // ── Onglets de l'éditeur (regroupement logique des sections SVM) ─────────────
 
 type TabId =
+  | "basic"
   | "drivetrain"
   | "wheels"
   | "suspension"
@@ -77,6 +86,7 @@ type TabId =
   | "meta";
 
 const TABS: { id: TabId; icon: typeof Cog; labelKey: string }[] = [
+  { id: "basic", icon: Gauge, labelKey: "setupDetail.tabBasic" },
   { id: "drivetrain", icon: Cog, labelKey: "setupDetail.tabDrivetrain" },
   { id: "wheels", icon: CircleDot, labelKey: "setupDetail.tabWheels" },
   { id: "suspension", icon: ArrowUpDown, labelKey: "setupDetail.tabSuspension" },
@@ -109,6 +119,46 @@ function bump(value: string, delta: number, start: number | null): string | null
 /** Retire les guillemets entourant une valeur de note. */
 const unquote = (v: string) => v.replace(/^"(.*)"$/s, "$1");
 
+type SvmParam = SvmSection["params"][number];
+/** Rubrique affichée : clé, titre et lignes rangées comme au garage. */
+type GarageBlock = { key: string; label: string; rows: GarageRow<SvmParam>[] };
+
+/**
+ * Onglet « Basique » comme l'écran du jeu : la voiture vue de dessus avec la
+ * gomme et la pression de chaque pneu à sa roue ; carburant, électronique et
+ * aileron à côté.
+ */
+function BasicScreen({
+  groups,
+  table,
+  cell,
+}: {
+  groups: GarageBlock[];
+  table: (g: GarageBlock) => ReactNode;
+  cell: (r: GarageRow<SvmParam>) => ReactNode;
+}) {
+  const tyres = groups.filter((g) => g.key === "tyresFront" || g.key === "tyresRear");
+  const others = groups.filter((g) => !tyres.includes(g));
+  const at = (axle: "tyresFront" | "tyresRear", pos: "left" | "right") => {
+    const rows = groups.find((g) => g.key === axle)?.rows.filter((r) => r.info.pos === pos) ?? [];
+    if (!rows.length) return undefined;
+    return rows.map((r) => (
+      <div key={r.key} className="flex flex-col leading-tight">
+        <span className="text-micro uppercase tracking-wider text-muted-foreground">{r.info.base}</span>
+        {cell(r)}
+      </div>
+    ));
+  };
+  return (
+    <div className="grid gap-6 lg:grid-cols-2 content-start">
+      {tyres.length > 0 ? (
+        <GarageCarTop fl={at("tyresFront", "left")} fr={at("tyresFront", "right")} rl={at("tyresRear", "left")} rr={at("tyresRear", "right")} />
+      ) : null}
+      <div className="flex flex-col gap-6">{others.map(table)}</div>
+    </div>
+  );
+}
+
 export function SetupDetail() {
   const { t, i18n } = useTranslation();
   const { id } = useParams<{ id: string }>();
@@ -124,7 +174,7 @@ export function SetupDetail() {
   const [svm, setSvm] = useState<SvmFile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<TabId>("drivetrain");
+  const [activeTab, setActiveTab] = useState<TabId>("basic");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SvmSection[]>([]);
   const [saving, setSaving] = useState(false);
@@ -134,6 +184,9 @@ export function SetupDetail() {
   const [showFixed, setShowFixed] = usePageState("setupDetail.showFixed", false);
   // Table des crans de la voiture (index des réglages restés « par défaut »).
   const [table, setTable] = useState<NotchTable | undefined>(undefined);
+  // Bornes du garage du jeu : même lecture que l'audit et les profils, pour que
+  // « réglage sans effet » et les crans soient calculés partout pareil.
+  const [bounds, setBounds] = useState<RestSettingBound[] | null>(null);
   const auditOn = useConfigFlag(FLAG_SETUP_AUDIT);
   const profilesOn = useConfigFlag(FLAG_SETUP_PROFILES);
   const platesOn = useConfigFlag(FLAG_SETUP_PLATES);
@@ -151,8 +204,11 @@ export function SetupDetail() {
     let alive = true;
     void (async () => {
       const others = await setupsApi.entries(entry.car).catch(() => []);
-      const tb = await learnForCar(svm, learnableEntries(others).map(svmOfEntry), undefined, entry.source !== "app").catch(() => undefined);
-      if (alive) setTable(tb);
+      const b = await live.garageBounds().then(fresh).catch(() => null);
+      const tb = await learnForCar(svm, learnableEntries(others).map(svmOfEntry), b, entry.source !== "app").catch(() => undefined);
+      if (!alive) return;
+      setBounds(b);
+      setTable(tb);
     })();
     return () => {
       alive = false;
@@ -161,7 +217,7 @@ export function SetupDetail() {
 
   // Un onglet optionnel coupé dans la Configuration : retour au premier onglet.
   useEffect(() => {
-    if (!visibleTabs.some((x) => x.id === activeTab)) setActiveTab("drivetrain");
+    if (!visibleTabs.some((x) => x.id === activeTab)) setActiveTab("basic");
   }, [visibleTabs, activeTab]);
 
   useEffect(() => {
@@ -228,7 +284,21 @@ export function SetupDetail() {
     if (!entry) return;
     setSaving(true);
     try {
-      await setupsApi.update({ id: entry.id, sections: editedPatches(svm?.sections ?? [], draft) });
+      // Les notes passent par `set_setup_notes`, jamais par les réglages : une note
+      // sur plusieurs lignes serait refusée par l'écriture des sections (caractère
+      // de contrôle) et ferait échouer TOUTE la sauvegarde.
+      const notesDraft = notesParam
+        ? draft.find((s) => s.name === generalSection?.name)?.params.find((p) => p.key === notesParam.key)?.value
+        : undefined;
+      const patches = editedPatches(svm?.sections ?? [], draft)
+        .map((s) =>
+          s.name === generalSection?.name
+            ? { ...s, params: s.params.filter((p) => p.key !== notesParam?.key) }
+            : s,
+        )
+        .filter((s) => s.params.length > 0);
+      if (patches.length) await setupsApi.update({ id: entry.id, sections: patches });
+      if (notesDraft !== undefined) await setupsApi.setNotes(entry.id, unquote(notesDraft));
       await loadSetup(entry.id);
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
@@ -251,9 +321,11 @@ export function SetupDetail() {
 
   async function handleDuplicate() {
     if (!entry) return;
-    const baseName = entry.name.replace(/\.svm$/i, "");
     try {
-      const dup = await setupsApi.duplicate(entry.id, `${baseName}_copy`);
+      // Nom libre (« … copie », puis « … copie V2 ») : un nom fixe faisait échouer
+      // le deuxième clic (« existe déjà »), contrairement aux autres écrans.
+      const taken = (await setupsApi.entries(entry.car).catch(() => [])).map((s) => s.name);
+      const dup = await setupsApi.duplicate(entry.id, freeName(`${baseName(entry)} copie`, taken));
       navigate(`/setups/${dup.id}`);
     } catch (e) {
       toastError(`${t("setupDetail.errDuplicate")} : ${e}`);
@@ -297,6 +369,9 @@ export function SetupDetail() {
     [editing, draft, svm]
   );
 
+  // Voiture du setup : NASCAR (Ackermann) ou hybride (recharge) changent l'écran du garage.
+  const garageCar = useMemo(() => garageCarOf(svm?.header, entry?.car), [svm, entry]);
+
   // Réglages de l'onglet actif, rangés par rubrique comme au garage ; les
   // réglages figés sont repliés sauf demande (compteur `hiddenFixed`).
   const { tabGroups, hiddenFixed } = useMemo(() => {
@@ -305,7 +380,7 @@ export function SetupDetail() {
     const visible = sections.map((s) => ({
       name: s.name,
       params: s.params.filter((p) => {
-        if (classifyParam(s.name, p.key) !== activeTab) return false;
+        if (activeTab !== "basic" && classifyParam(s.name, p.key) !== activeTab) return false;
         if (!showFixed && isFixedParam(p)) {
           hidden++;
           return false;
@@ -313,10 +388,15 @@ export function SetupDetail() {
         return true;
       }),
     }));
-    const groups = groupByGarage(visible, (p) => p.key).find((b) => b.tab === activeTab)?.groups ?? [];
+    const blocks = groupByGarage(visible, (p) => p.key, undefined, garageCar);
+    // « Basique » : le résumé du jeu (carburant, pneus, électronique, aileron).
+    const groups: GarageBlock[] =
+      activeTab === "basic"
+        ? basicGarage(blocks, garageCar).map((b) => ({ key: b.id, label: t(`setupDetail.basic.${b.id}`), rows: b.rows }))
+        : (blocks.find((b) => b.tab === activeTab)?.groups ?? []).map((g) => ({ key: g.group, label: g.label, rows: g.rows }));
     return { tabGroups: groups, hiddenFixed: hidden };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- i18n.language : libellés du garage à recalculer au changement de langue
-  }, [sections, activeTab, showFixed, i18n.language]);
+  }, [sections, activeTab, showFixed, i18n.language, garageCar]);
 
   // Réglages réglables par onglet (pastille du menu de gauche).
   const tabCounts = useMemo(() => {
@@ -329,6 +409,9 @@ export function SetupDetail() {
       }
     return c;
   }, [sections]);
+
+  // Lignes du fichier sans effet sur cette voiture (pièce absente, cran unique…) : grisées.
+  const inert = useMemo(() => (svm ? inertParams(svm, bounds, table) : new Set<string>()), [svm, bounds, table]);
 
   /** Index courant d'un réglage ; pour un réglage « par défaut », celui de la table des crans. */
   const currentIndex = (section: string, p: SvmSection["params"][number]): number | null =>
@@ -348,6 +431,81 @@ export function SetupDetail() {
   );
   const notesParam = generalSection?.params.find(
     (p) => p.key.toLowerCase() === "notes"
+  );
+
+  /** Case d'une valeur du garage : valeur, cran au survol, flèches ‹ › en édition. */
+  const garageCell = ({ section: sectionName, item: p, info }: GarageRow<SvmSection["params"][number]>) => {
+    const fixed = isFixedParam(p);
+    const idx = currentIndex(sectionName, p);
+    const orig = original(sectionName, p.key);
+    const changed = editing && orig != null && orig.value !== p.value;
+    // En édition, un index changé n'a plus le texte d'origine : on
+    // montre celui que la table des crans connaît pour le nouvel index.
+    const shown = changed ? displayAt(sectionName, p.key, indexOf(p)) : displayOf(p);
+    // Cran écrit dans le fichier : au survol, comme une info de second plan.
+    const notch = fixed
+      ? undefined
+      : indexOf(p) != null
+        ? t("setupDetail.notch", { n: indexOf(p) })
+        : idx != null
+          ? t("setupDetail.defaultNotch", { n: idx })
+          : t("setupDetail.defaultValue");
+    const arrow = (delta: number) => (
+      <button
+        type="button"
+        className="h-6 w-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent/60 disabled:opacity-30 disabled:hover:bg-transparent"
+        title={idx == null ? t("setupDetail.unknownIndex") : undefined}
+        aria-label={`${info.fullLabel} ${delta < 0 ? "−" : "+"}`}
+        disabled={idx == null}
+        onClick={() => {
+          const v = bump(p.value, delta, idx);
+          if (v != null) setParamValue(sectionName, p.key, v);
+        }}
+      >
+        {delta < 0 ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+      </button>
+    );
+    const canEdit = editing && !fixed;
+    return (
+      <div
+        className={cn("flex items-center gap-1 px-1", fixed && "opacity-60")}
+        title={[notch, `[${sectionName}] ${p.key}`].filter(Boolean).join(" · ")}
+      >
+        <span className="text-sm font-semibold tabular-nums whitespace-nowrap">
+          {shown ?? (changed ? t("setupDetail.newValueUnknown") : "—")}
+        </span>
+        {canEdit && idx == null && (
+          // Cran inconnu : seule la saisie directe reste possible.
+          <input
+            value={p.value}
+            onChange={(e) => setParamValue(sectionName, p.key, e.target.value)}
+            aria-label={info.fullLabel}
+            className="w-12 rounded border border-input bg-background px-1 py-0.5 font-mono text-xs text-right focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+        )}
+        {canEdit && (
+          <span className="flex items-center">
+            {arrow(-1)}
+            {arrow(1)}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  /** Rubrique du garage (tableau gauche / 3e ressort / droite). */
+  const garageTable = (group: GarageBlock) => (
+    <GarageTable
+      key={group.key}
+      title={group.label}
+      rows={group.rows}
+      inert={(r) => inert.has(paramId(r.section, r.key))}
+      changed={(r) => {
+        const orig = original(r.section, r.key);
+        return editing && orig != null && orig.value !== r.item.value;
+      }}
+      cell={garageCell}
+    />
   );
 
   // Fermeture de la modale : retour à la liste des setups. `navigate(-1)`
@@ -460,7 +618,7 @@ export function SetupDetail() {
 
       {/* Body : sidebar onglets + panneau (flex-1, overflow contrôlé) */}
       <div className="flex-1 flex overflow-hidden min-h-0">
-        <nav className="w-44 shrink-0 border-r border-border/60 p-2 flex flex-col gap-0.5 overflow-y-auto bg-background/40">
+        <nav className="w-60 shrink-0 border-r border-border/60 p-2 flex flex-col gap-0.5 overflow-y-auto bg-background/40">
             {/* « Partager » : bouton de la barre du bas, pas d'onglet dans cette colonne. */}
             {visibleTabs.filter((tab) => tab.id !== "share").map((tab) => {
               const Icon = tab.icon;
@@ -498,6 +656,7 @@ export function SetupDetail() {
               />
             ) : activeTab === "audit" ? (
               <SetupAuditPanel
+                key={entry.id}
                 entry={entry}
                 svm={svm}
                 notes={notesParam ? unquote(notesParam.value) : null}
@@ -541,93 +700,24 @@ export function SetupDetail() {
                     {t("setupDetail.noParams")}
                   </p>
                 ) : (
-                  tabGroups.map((group) => (
-                    <div key={group.group}>
-                      <h3 className="text-micro font-bold uppercase tracking-[0.18em] text-primary mb-1.5 pb-1 border-b border-primary/15">
-                        {group.label}
-                      </h3>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-0.5">
-                        {group.rows.map(({ section: sectionName, item: p, info }) => {
-                          const fixed = isFixedParam(p);
-                          const idx = currentIndex(sectionName, p);
-                          const orig = original(sectionName, p.key);
-                          const changed = editing && orig != null && orig.value !== p.value;
-                          // En édition, un index changé n'a plus le texte d'origine : on
-                          // montre celui que la table des crans connaît pour le nouvel index.
-                          const shown = changed ? displayAt(sectionName, p.key, indexOf(p)) : displayOf(p);
-                          return (
-                            <div
-                              key={`${sectionName}|${p.key}`}
-                              className={cn(
-                                "flex items-center justify-between gap-3 px-2 py-1.5 rounded-md border transition-colors",
-                                changed
-                                  ? "border-primary/40 bg-primary/5"
-                                  : "border-transparent hover:border-border/60 hover:bg-accent/30",
-                                fixed && "opacity-60"
-                              )}
-                            >
-                              <span className="text-xs truncate min-w-0" title={`[${sectionName}] ${p.key}`}>
-                                {info.label}
-                              </span>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <div className="flex flex-col items-end leading-tight">
-                                  <span className="font-mono text-xs font-semibold tabular-nums">
-                                    {shown ?? (changed ? t("setupDetail.newValueUnknown") : "—")}
-                                  </span>
-                                  {!fixed && (
-                                    <span className="text-micro text-muted-foreground tabular-nums">
-                                      {indexOf(p) != null
-                                        ? t("setupDetail.notch", { n: indexOf(p) })
-                                        : idx != null
-                                          ? t("setupDetail.defaultNotch", { n: idx })
-                                          : t("setupDetail.defaultValue")}
-                                    </span>
-                                  )}
-                                </div>
-                                {editing && !fixed && (
-                                  <div className="flex items-center gap-0.5">
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6"
-                                      title={idx == null ? t("setupDetail.unknownIndex") : undefined}
-                                      disabled={idx == null}
-                                      onClick={() => {
-                                        const v = bump(p.value, -1, idx);
-                                        if (v != null) setParamValue(sectionName, p.key, v);
-                                      }}
-                                    >
-                                      <Minus className="h-3 w-3" />
-                                    </Button>
-                                    <input
-                                      value={p.value}
-                                      onChange={(e) => setParamValue(sectionName, p.key, e.target.value)}
-                                      aria-label={info.fullLabel}
-                                      placeholder={idx != null ? String(idx) : ""}
-                                      className="w-14 rounded border border-input bg-background px-1.5 py-0.5 font-mono text-xs text-right focus:outline-none focus:ring-1 focus:ring-ring"
-                                    />
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6"
-                                      title={idx == null ? t("setupDetail.unknownIndex") : undefined}
-                                      disabled={idx == null}
-                                      onClick={() => {
-                                        const v = bump(p.value, 1, idx);
-                                        if (v != null) setParamValue(sectionName, p.key, v);
-                                      }}
-                                    >
-                                      <Plus className="h-3 w-3" />
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
+                  <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_14rem]">
+                    {activeTab === "basic" ? (
+                      <BasicScreen groups={tabGroups} table={garageTable} cell={garageCell} />
+                    ) : (
+                      // Rubriques côte à côte quand elles n'ont pas de colonnes, comme au garage.
+                      <div className={cn("grid gap-x-8 gap-y-6 content-start", (activeTab === "drivetrain" || activeTab === "chassis") && "lg:grid-cols-2")}>
+                        {tabGroups.map(garageTable)}
                       </div>
-                    </div>
-                  ))
+                    )}
+                    <aside className="hidden xl:block">
+                      <div className="sticky top-0 rounded-lg border border-border/60 bg-background/40 p-3">
+                        <h3 className="font-garage text-xl uppercase leading-none mb-2">
+                          {t(TABS.find((x) => x.id === activeTab)?.labelKey ?? "")}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-muted-foreground">{t(`setupDetail.help.${activeTab}`)}</p>
+                      </div>
+                    </aside>
+                  </div>
                 )}
               </div>
             )}
@@ -738,7 +828,7 @@ export function SetupDetail() {
 
 /**
  * Wrapper de la modale d'édition de setup : overlay sombre + carte centrée
- * (max-w-4xl, max-h-[92vh]). Clic backdrop / Échap → `onClose`.
+ * (jusqu’à 90rem de large, 92vh de haut). Clic backdrop / Échap → `onClose`.
  */
 function ModalShell({
   children,
@@ -758,7 +848,7 @@ function ModalShell({
       <div
         className={cn(
           "w-full bg-card border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col",
-          compact ? "max-w-6xl h-[92vh]" : "max-w-md"
+          compact ? "max-w-[min(96vw,90rem)] h-[92vh]" : "max-w-md"
         )}
       >
         {children}

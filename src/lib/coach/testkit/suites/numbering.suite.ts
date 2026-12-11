@@ -124,7 +124,7 @@ export function run(): void {
   eq(formatRecentDiagnostics([]), "", "sans diagnostic : pas de bloc");
 
   section("Prompts : la convention « Cn » est rappelée");
-  for (const lang of ["fr", "en", "es", "de", "it"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt"]) {
     ok(systemPrompt(lang).includes("Cn"), `${lang} : prompt d'analyse`);
     ok(radioSystemPrompt(lang).includes("Cn"), `${lang} : prompt radio`);
   }

@@ -14,6 +14,7 @@ import { playerClassPosition, gapBetween } from "../../livePosition";
 import type { LiveData, LiveStanding } from "../../api";
 import { restContextLines } from "../../lmuRest";
 import { engineer } from "../../engineer/state";
+import { fmtLimitPoints, trackLimitPoints } from "../../engineer/penalties";
 import { coachConditionsNow } from "../../coach/service";
 
 function sessionTypeLabel(s: number): string {
@@ -163,8 +164,26 @@ export function buildLiveContext(data: LiveData): string {
       `ABS ${e.abs}/${e.abs_max} · Traction Control (TC) ${e.tc}/${e.tc_max}` +
         ` · TC power cut ${e.tc_cut}/${e.tc_cut_max}` +
         ` · TC slip angle ${e.tc_slip}/${e.tc_slip_max}` +
-        (e.motor_map > 0 ? ` · Engine map ${e.motor_map}` : ""),
+        (e.motor_map > 0 ? ` · Engine map ${e.motor_map}${(e.motor_map_max ?? 0) > 0 ? `/${e.motor_map_max}` : ""}` : ""),
     );
+  }
+  // Crans réglés au volant (mémoire du jeu) : seulement si la voiture les règle.
+  if (data.extended) {
+    const e = data.extended;
+    const steps: string[] = [];
+    if ((e.migration_max ?? 0) > 0) steps.push(`Brake migration ${e.migration}/${e.migration_max}`);
+    if ((e.front_arb_max ?? 0) > 0) steps.push(`Front anti-roll bar ${e.front_arb}/${e.front_arb_max}`);
+    if ((e.rear_arb_max ?? 0) > 0) steps.push(`Rear anti-roll bar ${e.rear_arb}/${e.rear_arb_max}`);
+    if (steps.length) {
+      lines.push("");
+      lines.push("## In-car adjustments (set from the wheel)");
+      lines.push(steps.join(" · "));
+    }
+    if (e.vehicle_model || e.vehicle_class) {
+      lines.push("");
+      lines.push("## Car (from the game)");
+      lines.push([e.vehicle_model, e.vehicle_class ? `class ${e.vehicle_class}` : ""].filter(Boolean).join(" · "));
+    }
   }
 
   // Énergie virtuelle & hybride (voitures WEC) — la métrique de relais qui compte
@@ -185,10 +204,11 @@ export function buildLiveContext(data: LiveData): string {
   // Limites de piste (si la session les sanctionne) — le coach peut alerter.
   if (data.extended && data.extended.track_limits_per_penalty > 0) {
     const e = data.extended;
+    const pts = (v: number) => fmtLimitPoints(trackLimitPoints(v, e.track_limits_per_point));
     lines.push("");
     lines.push("## Track limits");
     lines.push(
-      `${e.track_limits}/${e.track_limits_per_penalty} points before a penalty` +
+      `${pts(e.track_limits)}/${pts(e.track_limits_per_penalty)} points before a penalty` +
         (e.track_limits / e.track_limits_per_penalty >= 0.6
           ? " — WARNING, close to a penalty, advise caution"
           : ""),

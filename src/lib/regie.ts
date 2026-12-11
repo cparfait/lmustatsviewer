@@ -1,11 +1,17 @@
 /**
  * Régie tablette (idée ⑪) : commandes Tauri + relance au démarrage.
- * Le serveur (lecture seule, opt-in) est dans `src-tauri/src/commands/regie.rs`.
+ * Le serveur est dans `src-tauri/src/commands/regie.rs`. Lecture seule, sauf l'écran
+ * Stand quand « Autoriser l'écriture dans le jeu » est actif (`useRegiePit`).
  */
 
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
-import { config, isTauri } from "@/lib/api";
+import { listen } from "@tauri-apps/api/event";
+import { config, isTauri, live } from "@/lib/api";
+import { applyRegiePitSet, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
+import { announceAnswer } from "@/lib/voice";
+import { toast } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 
 export interface RegieStatus {
@@ -48,7 +54,7 @@ export function emitRegieStatus(detail: RegieStatusEvent): void {
 }
 
 /** Écrans de la tablette (mêmes clés que `regie.html` et `regie.rs`). */
-export const REGIE_SCREENS = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv"] as const;
+export const REGIE_SCREENS = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv", "pit"] as const;
 export type RegieScreen = (typeof REGIE_SCREENS)[number];
 
 export const regie = {
@@ -61,6 +67,8 @@ export const regie = {
   setMapNorthUp: (northUp: boolean) => invoke<void>("regie_set_map_north_up", { northUp }),
   /** Affiche cet écran sur une tablette (`device`) ou sur toutes (une fois par envoi). */
   pushScreen: (screen: RegieScreen, device?: string) => invoke<void>("regie_push_screen", { screen, device: device ?? null }),
+  /** Oublie les appareils connectés : chacun devra retaper le code. */
+  forgetDevices: () => invoke<void>("regie_forget_devices"),
   /** Renomme une tablette (elle garde ce nom sur l'appareil). */
   renameDevice: (device: string, name: string) => invoke<void>("regie_rename_device", { device, name }),
 };
@@ -93,8 +101,9 @@ function knownDevices(): KnownDevice[] {
 /** Délai sans trame au-delà duquel une tablette est affichée éteinte. */
 export const REGIE_OFFLINE_S = 10;
 
-/** Tablettes connues : celles vues maintenant (retenues pour la suite), puis les autres,
- *  éteintes (`seen_s` infini). */
+/** Tablettes connues, dans l'ordre choisi par le joueur (glisser dans la vue d'ensemble ;
+ *  une nouvelle tablette arrive en bas). Celles vues maintenant sont retenues pour la suite,
+ *  les autres sont éteintes (`seen_s` infini). */
 export function mergeKnownRegieDevices(live: RegieDevice[]): RegieDevice[] {
   const known = knownDevices();
   const next = [...known];
@@ -106,10 +115,19 @@ export function mergeKnownRegieDevices(live: RegieDevice[]): RegieDevice[] {
   }
   if (JSON.stringify(next) !== JSON.stringify(known)) localStorage.setItem(KNOWN_KEY, JSON.stringify(next));
   const paused = pausedIds();
-  const off = next
-    .filter((k) => !live.some((d) => d.id === k.id))
-    .map((k) => ({ ...k, ip: "", seen_s: Number.POSITIVE_INFINITY, paused: paused.includes(k.id) }));
-  return [...live, ...off];
+  return next.map(
+    (k) => live.find((d) => d.id === k.id) ?? { ...k, ip: "", seen_s: Number.POSITIVE_INFINITY, paused: paused.includes(k.id) },
+  );
+}
+
+/** Nouvel ordre des tablettes (identifiants dans l'ordre voulu) ; les autres gardent leur place en bas. */
+export function reorderRegieDevices(ids: readonly string[]): void {
+  const known = knownDevices();
+  const rank = (id: string) => {
+    const i = ids.indexOf(id);
+    return i < 0 ? ids.length + known.findIndex((x) => x.id === id) : i;
+  };
+  localStorage.setItem(KNOWN_KEY, JSON.stringify([...known].sort((a, b) => rank(a.id) - rank(b.id))));
 }
 
 /** Retire une tablette éteinte de la liste (elle revient si elle se reconnecte). */
@@ -146,4 +164,43 @@ export function useRegieAutostart(): void {
       if (on !== "0") await regie.start(regiePort(port)).catch(() => {});
     })();
   }, []);
+}
+
+/**
+ * Écran Stand de la tablette : la régie transmet les demandes, l'app les exécute avec
+ * les garde-fous habituels (réglage relu par le jeu). Monté dans App.
+ * - réglage d'un élément du menu (à la main sur la tablette) ;
+ * - « Valider » / « Annuler » d'un ordre vocal relu, comme le « oui » / « non » à la radio.
+ */
+export function useRegiePit(): void {
+  const writes = useAppStore((s) => s.gameWrites);
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    if (isTauri()) void invoke<void>("regie_set_pit_writes", { on: writes }).catch(() => {});
+  }, [writes]);
+  useEffect(() => {
+    if (!isTauri()) return;
+    const allowed = () => useAppStore.getState().gameWrites;
+    const offs = [
+      listen<{ name: string; index: number }>("regie-pit-set", (e) => {
+        const { name, index } = e.payload ?? { name: "", index: -1 };
+        if (!allowed() || !name) return;
+        void applyRegiePitSet(name, index, t).then((ok) => {
+          if (!ok) toast(t("live.pitCmdNotConfirmed"));
+        });
+      }),
+      listen<{ yes: boolean }>("regie-pit-answer", (e) => {
+        if (!allowed()) return;
+        void (async () => {
+          const data = await live.getData().catch(() => null);
+          const text = await resolvePitOrder(!!e.payload?.yes, data, t);
+          // Le pilote entend la décision prise depuis la tablette.
+          if (text) announceAnswer(text, i18n.language);
+        })();
+      }),
+    ];
+    return () => {
+      for (const off of offs) void off.then((f) => f()).catch(() => {});
+    };
+  }, [t, i18n]);
 }

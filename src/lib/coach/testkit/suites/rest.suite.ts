@@ -227,13 +227,14 @@ export function run(): void {
     ["pastillas", "es"],
     ["Bremsbeläge", "de"],
     ["pastiglie", "it"],
+    ["pastilhas", "pt"],
   ] as const) {
     eq(route(q, lang).intent, "brakeWear", `« ${q} » (${lang})`);
   }
   ok(route("température des freins", "fr").intent !== "brakeWear", "température des freins ≠ usure");
   // Push-to-talk (grammaire fermée) : chaque phrase « plaquettes » doit aussi
   // être comprise par le routeur, et ne pas capter la température des freins.
-  for (const lang of ["fr", "en", "es", "de", "it"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt"]) {
     for (const ph of defaultPhrases(lang, "brakeWear")) {
       eq(route(ph, lang).intent, "brakeWear", `grammaire « ${ph} » (${lang}) → routeur`);
       eq(matchIntent(ph, lang), "brakeWear", `grammaire « ${ph} » (${lang}) → commande`);
@@ -268,7 +269,7 @@ export function run(): void {
     for (const c of codes) {
       const key = pitMenuErrorKey(`Unsupported: pit_menu:${c}`);
       ok(key !== "strategy.pitErrOther", `code ${c} traduit`);
-      for (const lang of ["fr", "en", "es", "de", "it"]) {
+      for (const lang of ["fr", "en", "es", "de", "it", "pt"]) {
         const src = readFileSync(`src/i18n/${lang}.ts`, "utf8");
         ok(src.includes(`${key.split(".")[1]}: "`), `${key} en ${lang}`);
       }

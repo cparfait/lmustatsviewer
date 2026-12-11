@@ -19,7 +19,7 @@ import { BatteryWatcher } from "@/lib/engineer/battery";
 import { parseWet, pickWetFile, interp, nextRain, consistentWithLive, folderMatchesTrack } from "@/lib/engineer/forecast";
 import { VigieTracker } from "@/lib/engineer/vigie";
 import { WatchList } from "@/lib/engineer/watches";
-import { route, normalize, extractEntities } from "@/lib/engineer/router";
+import { route, normalize, extractEntities, parsePitCommand } from "@/lib/engineer/router";
 import { radioName, radioClass, carNumber, classRank } from "@/lib/engineer/text";
 import { answerIntent, registerWatch } from "@/lib/engineer/answers";
 import { engineer } from "@/lib/engineer/state";
@@ -300,6 +300,16 @@ export function run(): void {
     const v6 = new VigieTracker();
     eq(v6.update({ ...entering, limiter: false, speedKmh: 20 }, 0), [], "départ du garage : pas de rappel d'entrée");
     eq(v6.update({ ...entering, limiter: false, speedKmh: 20 }, 5), [], "toujours pas (aucun passage de ligne)");
+    // Retour au garage par le menu : la voiture apparaît arrêtée dans les stands.
+    const v7 = new VigieTracker();
+    v7.update(track, 0);
+    const teleported = { ...track, inPits: true, pitState: 0, speedKmh: 0, throttle: 0 };
+    eq(v7.update(teleported, 1), [], "téléportation au garage : pas d'entrée");
+    eq(v7.update(teleported, 4), [], "toujours pas de rappel limiteur");
+    const v8 = new VigieTracker();
+    v8.update(track, 0);
+    v8.update({ ...entering, inGarage: true }, 1);
+    eq(v8.update({ ...entering, inGarage: true }, 4), [], "dans le box du garage : pas de rappel");
   }
 
   // ── Alertes « préviens-moi » ──
@@ -362,6 +372,46 @@ export function run(): void {
     const itWg = route("fammi sapere quando il distacco dietro scende sotto un secondo", "it");
     ok(itWg.watch?.kind === "gapBehind" && itWg.watch.seconds === 1, "IT : alerte écart derrière");
     eq(route("come stanno le gomme, reggono fino alla fine?", "it").intent, null, "IT : jugement → l'IA");
+    // Portugais du Brésil : dictée Vosk (minuscules, sans ponctuation, accents présents ou non).
+    const ptCases: [string, string][] = [
+      ["quanto combustível eu tenho", "fuel"],
+      ["quanto combustivel tenho", "fuel"],
+      ["qual minha posição", "position"],
+      ["qual a diferença pro da frente", "gap"],
+      ["quem está atrás de mim", "behind"],
+      ["quem tá na frente", "ahead"],
+      ["quando eu tenho que parar", "pitWindow"],
+      ["quantas voltas faltam", "remaining"],
+      ["vai chover", "forecast"],
+      ["temperatura dos pneus", "tyreTemp"],
+      ["como estão os pneus", "tyres"],
+      ["temperatura dos freios", "brakeTemp"],
+      ["quem lidera na lmp2", "classLeader"],
+      ["repete", "repeat"],
+      ["silêncio", "mute"],
+      ["recebido", "ackBox"],
+      ["sim", "yes"],
+      ["não", "no"],
+      ["cancela", "no"],
+      ["fico na pista", "stayOut"],
+      ["me treina", "coachMe"],
+    ];
+    for (const [q, want] of ptCases) eq(route(q, "pt").intent, want, `PT : « ${q} »`);
+    eq(normalize("Vinte e três voltas", "pt"), "23 voltas", "PT : dizaine « e » unité → chiffres");
+    eq(normalize("dezesseis minutos", "pt"), "16 minutos", "PT : dezesseis");
+    eq(parsePitCommand(normalize("box nesta volta", "pt"), "pt"), "pitOrder", "PT : « box nesta volta » = j'entre au stand");
+    const ptPos = route("quem é o segundo na lmp2", "pt");
+    ok(ptPos.intent === "positionOf" && ptPos.entities.pos === 2 && ptPos.entities.cls === "LMP2", "PT : ordinal « segundo »");
+    const ptCar = route("cadê o 14", "pt");
+    ok(ptCar.intent === "carInfo" && ptCar.entities.carNo === "14", "PT : cadê o 14");
+    eq(extractEntities(normalize("10 o 12 giri", "it"), "it").carNo, undefined, "IT : « o » (ou) n'est pas un numéro de voiture");
+    const ptW = route("me avisa quando faltarem cinco voltas", "pt");
+    ok(ptW.intent === "watch" && ptW.watch?.kind === "lapsLeft" && ptW.watch.laps === 5, "PT : alerte tours restants");
+    const ptWp = route("me avisa quando o carro da frente entrar no box", "pt");
+    ok(ptWp.watch?.kind === "rivalPit" && ptWp.watch.target === "ahead", "PT : alerte arrêt du rival devant");
+    const ptWg = route("me avisa quando a diferença pro de trás ficar menos de um segundo", "pt");
+    ok(ptWg.watch?.kind === "gapBehind" && ptWg.watch.seconds === 1, "PT : alerte écart derrière");
+    eq(route("os pneus aguentam até o fim", "pt").intent, null, "PT : jugement → l'IA");
     eq(route("comment je peux aller plus vite dans le virage 3", "fr").intent, null, "question ouverte → l'IA");
     eq(route("est-ce que mes pneus vont tenir jusqu'à la fin", "fr").intent, null, "jugement sur les pneus → l'IA");
     eq(route("will my tyres last until the end", "en").intent, null, "EN : jugement → l'IA");

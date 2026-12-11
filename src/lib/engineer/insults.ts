@@ -40,6 +40,13 @@ const BY_LANG: Record<string, string[]> = {
     "stupido", "imbecille", "tua madre", "stai zitto", "frocio", "finocchio", "testa di cazzo",
     "pezzo di merda", "figlio di puttana", "bastardo", "rompicoglioni",
   ],
+  // « cala a boca » n'y est pas : c'est la commande « silence » du routeur.
+  pt: [
+    "porra", "caralho", "merda", "puta", "puta que pariu", "pqp", "filho da puta", "fdp", "foda",
+    "foda se", "vai se foder", "vai se fuder", "vsf", "vai tomar no cu", "vtnc", "cu", "cuzao",
+    "arrombado", "desgracado", "babaca", "otario", "imbecil", "idiota", "estupido", "viado",
+    "sua mae", "pedaco de merda", "corno", "bosta",
+  ],
 };
 
 /** Texte comparable : minuscules, sans accents, ponctuation → espaces. */

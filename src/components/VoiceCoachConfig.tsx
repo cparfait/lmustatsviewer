@@ -85,15 +85,18 @@ export function VoiceCoachConfig() {
             <div className="text-xs text-muted-foreground/70">
               {t("config.aiVoiceModelHint")}
             </div>
+            {/* L'IA réellement utilisée, dite en clair (pas seulement le nom du modèle). */}
             {same && (
-              <div className="text-xs text-muted-foreground">
-                {getProvider(aiProvider)?.name ?? aiProvider} · {aiModel || "—"}
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t("config.aiVoiceModelUsing", {
+                  model: `${getProvider(aiProvider)?.name ?? aiProvider} · ${aiModel || "—"}`,
+                })}
               </div>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap text-xs text-muted-foreground">
             {t("config.aiVoiceModelSame")}
           </span>
           <Switch checked={same} onCheckedChange={toggleSame} />
@@ -141,7 +144,7 @@ export function VoiceCoachConfig() {
                   <Cpu className="h-3.5 w-3.5" />
                 </span>
               </Tip>
-              <HelpTip content={t("config.aiModelTip")}>{t("config.aiModel")}</HelpTip>
+              <HelpTip content={t("config.aiModelTip")}>{t("config.aiVoiceModelPick")}</HelpTip>
             </span>
             <AiModelPicker
               provider={voiceProvider}

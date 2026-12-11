@@ -1,6 +1,6 @@
 /**
  * Prompts utilisateur post-race : analyse rapide (≈300 tokens) et complète
- * (≈1000 tokens), 5 langues. La question est suivie du contexte de données
+ * (≈1000 tokens), 6 langues. La question est suivie du contexte de données
  * (`context/postrace-context.ts`).
  */
 
@@ -12,6 +12,7 @@ const QUICK: Record<string, string> = {
   es: `Análisis rápido de mi sesión. Dame 3 puntos: mi punto fuerte principal, mi punto débil principal y LA prioridad nº1 para mi próxima sesión en este combo. Un dato por punto. Sé directo.`,
   de: `Schnellanalyse meiner Session. Gib mir 3 Punkte: meine größte Stärke, meine größte Schwäche und DIE Priorität Nr. 1 für meine nächste Session auf dieser Kombination. Eine Kennzahl pro Punkt. Sei direkt.`,
   it: `Analisi rapida della mia sessione. Dammi 3 punti: il mio principale punto di forza, il mio principale punto debole e LA priorità n°1 per la mia prossima sessione su questa combinazione. Un dato numerico per ogni punto. Sii diretto.`,
+  pt: `Análise rápida da minha sessão. Me dê 3 pontos: meu principal ponto forte, meu principal ponto fraco e A prioridade nº 1 para a minha próxima sessão neste combo. Um dado numérico por ponto. Seja direto.`,
 };
 
 const FULL: Record<string, string> = {
@@ -45,6 +46,12 @@ const FULL: Record<string, string> = {
 3. Analisi per settori — S1/S2/S3 rispetto al mio riferimento e alla classe.
 4. Strategia — gestione di carburante / gomme / soste.
 5. Raccomandazioni — 3 consigli concreti e quantificati per la prossima sessione.`,
+  pt: `Análise completa da minha sessão em 5 partes, com números:
+1. Pontos fortes — o que eu fiz bem (setores fortes, regularidade, gestão).
+2. Pontos a melhorar — onde perdi tempo (setores fracos, inconsistências).
+3. Análise por setor — S1/S2/S3 vs a minha referência e vs a classe.
+4. Estratégia — gestão de combustível / pneus / paradas.
+5. Recomendações — 3 conselhos concretos e quantificados para a próxima sessão.`,
 };
 
 /**

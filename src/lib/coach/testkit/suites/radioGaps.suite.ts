@@ -20,13 +20,16 @@ import {
 import { PitBoxCountdown, distToBox, parseBoxes } from "@/lib/engineer/pitBox";
 import { RejoinWatch, type RejoinCar } from "@/lib/engineer/rejoin";
 import { LapCancelWatch, TyresReadyWatch } from "@/lib/engineer/lapFlags";
-import { ApproachCaller, sideOf } from "@/lib/engineer/approachSide";
+import { ApproachCaller } from "@/lib/engineer/approachSide";
+import { TrackIncidentWatch, lapDelta, sectorOf } from "@/lib/engineer/trackIncidents";
 import { HARD_CONTACT, RIVAL_HIT_CONTACT, concerns, parseGameEvent, parseGameEvents, penaltyCause, penaltyType } from "@/lib/engineer/gameEvents";
 import { RivalTyreWatch, TyreStockWatch } from "@/lib/engineer/rivalTyres";
 import { closestRival, compareSectors, SectorDuelCaller } from "@/lib/engineer/sectorDuel";
 import { gridBrief } from "@/lib/engineer/gridBrief";
 import { classifyStop, StopLog, type StopEntry } from "@/lib/engineer/stopReason";
 import { saveAlternative } from "@/lib/engineer/pitWindow";
+import { FcyPrepWatch, FCY_COUNT_AFTER_S, StartCountdownWatch, TrackGripWatch } from "@/lib/engineer/raceDirector";
+import { parseGameMessage } from "@/lib/engineer/gameMessages";
 import { phraseFits, speechSeconds } from "@/lib/engineer/focus";
 import { normalize, parsePitCommand } from "@/lib/engineer/router";
 
@@ -114,6 +117,19 @@ export function run(): void {
     calm.update(0, cars(4000), 5, L);
     calm.update(1, cars(4050), 5, L);
     eq(calm.update(3, cars(4150), 5, L), false, "personne à moins de 400 m");
+    // Seul en piste (qualif) : une voiture renvoyée au garage saute juste derrière le joueur.
+    const jump = new RejoinWatch();
+    jump.update(0, cars(3000), 5, L);
+    jump.update(0.2, cars(3000), 5, L);
+    jump.update(2.4, cars(3000), 5, L);
+    eq(jump.update(2.6, cars(420), 5, L), false, "saut de position : pas une voiture lancée");
+    eq(jump.update(2.8, cars(420), 5, L), false, "puis immobile : rien");
+    // Voiture garée au garage, position qui bouge quand même : ignorée.
+    const gar = new RejoinWatch();
+    const inGarage = (other: number): RejoinCar[] => cars(other).map((c) => (c.is_player ? c : { ...c, in_garage: true }));
+    gar.update(0, inGarage(200), 5, L);
+    gar.update(1, inGarage(250), 5, L);
+    eq(gar.update(2.5, inGarage(325), 5, L), false, "voiture au garage : jamais annoncée");
   }
 
   section("lapFlags");
@@ -134,19 +150,88 @@ export function run(): void {
 
   section("approachSide");
   {
-    eq(sideOf(-2.5), "left", "à gauche");
-    eq(sideOf(2.5), "right", "à droite");
-    eq(sideOf(0.5), null, "dans l'axe");
     const a = new ApproachCaller();
     const cls = (id: number) => (id === 9 ? "GT3" : "Hypercar");
     const one = a.update(10, [{ id: 7, lat: -2.5, lon: -60, dv: 20 }], cls, "GT3");
-    eq(one && { cls: one.cls, side: one.side, count: one.count }, { cls: "Hypercar", side: "left", count: 1 }, "Hypercar par la gauche");
+    eq(one && { cls: one.cls, count: one.count }, { cls: "Hypercar", count: 1 }, "Hypercar derrière");
+    eq(new ApproachCaller().update(10, [{ id: 7, lat: 0, lon: -60, dv: 20 }], cls, "GT3")?.cls ?? null, "Hypercar", "dans l'axe : annoncée aussi (plus de côté)");
     eq(a.update(12, [{ id: 7, lat: -2.5, lon: -40, dv: 20 }], cls, "GT3"), null, "pas répété");
     eq(a.update(10, [{ id: 9, lat: -2.5, lon: -60, dv: 20 }], cls, "GT3"), null, "même classe : rien");
     eq(a.update(10, [{ id: 8, lat: 3, lon: -300, dv: 20 }], cls, "GT3"), null, "trop loin");
     const b = new ApproachCaller();
     const grp = b.update(10, [{ id: 7, lat: 0, lon: -60, dv: 20 }, { id: 8, lat: 0, lon: -75, dv: 20 }], cls, "GT3");
     eq(grp?.count ?? 0, 2, "groupe de deux");
+    // Faux « par la droite » en essais : voiture sur une autre portion du circuit.
+    const c = new ApproachCaller();
+    eq(c.update(10, [{ id: 7, lat: 35, lon: -80, dv: 20 }], cls, "GT3"), null, "35 m sur le côté : autre route, rien");
+    eq(c.update(10, [{ id: 7, lat: 3, lon: -80, dv: 20 }], cls, "GT3", () => 2400), null, "derrière à vol d'oiseau, loin sur le tour : rien");
+    const d = c.update(10, [{ id: 7, lat: 3, lon: -80, dv: 20 }], cls, "GT3", () => 95);
+    eq(d?.cls ?? null, "Hypercar", "derrière aussi sur le tour : annoncée");
+  }
+
+  section("trackIncidents");
+  {
+    eq(lapDelta(10, 5000 - 20, 5000), -30, "recul à travers la ligne");
+    eq(lapDelta(4990, 15, 5000), 25, "avance à travers la ligne");
+    eq(sectorOf(500, [1500, 3200]), 1, "S1");
+    eq(sectorOf(2000, [1500, 3200]), 2, "S2");
+    eq(sectorOf(4000, [1500, 3200]), 3, "S3");
+    eq(sectorOf(4000, []), null, "bornes inconnues");
+    const L = 5000;
+    const bounds = [1500, 3200];
+    const car = (driver: string, lap_dist: number, is_player = false, in_pits = false) =>
+      ({ driver, lap_dist, is_player, in_pits, finish_status: 0 });
+    // Contresens : une voiture devant le joueur recule de 15 m par relevé (5 Hz).
+    const w = new TrackIncidentWatch();
+    let ww: string[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const r = w.update(i * 0.2, [car("Moi", 1000 + i * 10, true), car("Martin", 1800 - i * 15)], L, bounds, true);
+      ww = ww.concat(r.wrongWay.map((e) => e.driver));
+    }
+    eq(ww, ["Martin"], "voiture à contresens devant : annoncée une fois");
+    // Marche arrière courte (sortie de bac) : rien.
+    const w2 = new TrackIncidentWatch();
+    let n2 = 0;
+    for (let i = 0; i <= 10; i++) n2 += w2.update(i * 0.2, [car("Moi", 1000, true), car("Martin", 1800 - Math.min(i, 5) * 3)], L, bounds, true).wrongWay.length;
+    eq(n2, 0, "recul de 15 m : pas de contresens");
+    // Le joueur à contresens.
+    const w3 = new TrackIncidentWatch();
+    let mine = 0;
+    for (let i = 0; i <= 10; i++) mine += w3.update(i * 0.2, [car("Moi", 2000 - i * 12, true)], L, bounds, true).wrongWay.filter((e) => e.isPlayer).length;
+    eq(mine, 1, "joueur à contresens : une alerte");
+    // Jaune de secteur : voiture immobile en S2, puis repartie.
+    const y = new TrackIncidentWatch();
+    const ev: string[] = [];
+    for (let t = 0; t <= 6; t++) ev.push(...y.update(t, [car("Moi", 200 + t * 50, true), car("Dupont", 2100)], L, bounds, true).sectors.map((e) => `${e.kind}${e.sector}`));
+    eq(ev, ["yellow2"], "voiture arrêtée en S2 : jaune secteur 2, une fois");
+    for (let t = 7; t <= 14; t++) ev.push(...y.update(t, [car("Moi", 600 + t * 50, true), car("Dupont", 2100 + (t - 6) * 60)], L, bounds, true).sectors.map((e) => `${e.kind}${e.sector}`));
+    eq(ev, ["yellow2", "clear2"], "repartie : secteur 2 dégagé");
+    // Hors vert (fin de séance, grille) : rien ; aux stands : rien.
+    const z = new TrackIncidentWatch();
+    let nz = 0;
+    for (let t = 0; t <= 8; t++) nz += z.update(t, [car("Moi", 100, true), car("Dupont", 2100), car("Durand", 2500, false, true)], L, bounds, t > 100).sectors.length;
+    eq(nz, 0, "hors vert : pas de jaune");
+    // Tête-à-queue puis repart au ralenti (5 m/s) : jaune aussi.
+    const sp = new TrackIncidentWatch();
+    const ev2: string[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const tt = i * 0.2;
+      ev2.push(...sp.update(tt, [car("Moi", 200, true), car("Dupont", 3400 + tt * 4)], L, bounds, true).sectors.map((e) => `${e.kind}${e.sector}`));
+    }
+    eq(ev2, ["yellow3"], "voiture au ralenti en S3 : jaune secteur 3");
+    // Sortie vers les menus : le jeu fige tout, son horloge aussi → aucune voiture « arrêtée ».
+    const fz = new TrackIncidentWatch();
+    let nf = 0;
+    for (let i = 0; i <= 40; i++) {
+      const tt = Math.min(i, 10) * 0.2; // l'horloge de séance s'arrête à 2 s
+      const moving = i <= 10;
+      nf += fz.update(tt, [car("Moi", 200 + (moving ? i * 10 : 100), true), car("A", 1000 + (moving ? i * 10 : 100)), car("B", 2600 + (moving ? i * 10 : 100)), car("C", 4000 + (moving ? i * 10 : 100))], L, bounds, true).sectors.length;
+    }
+    eq(nf, 0, "jeu figé (horloge de séance arrêtée) : aucun jaune");
+    // Séance relancée : horloge qui recule, tout repart de zéro.
+    const rs = new TrackIncidentWatch();
+    for (let t = 0; t <= 6; t++) rs.update(100 + t, [car("Moi", 200, true), car("Dupont", 2100)], L, bounds, true);
+    eq(rs.update(1, [car("Moi", 200, true), car("Dupont", 2100)], L, bounds, true).sectors.length, 0, "horloge qui recule : pas d'annonce héritée");
   }
 
   section("gameEvents");
@@ -297,4 +382,60 @@ export function run(): void {
     eq(cmd("Mach den letzten Befehl rückgängig", "de"), "pitUndo", "DE letzten Befehl rückgängig");
     eq(cmd("Annulla l'ultimo ordine", "it"), "pitUndo", "IT annulla l'ultimo ordine");
   }
+
+  section("raceDirector (LMU 1.5)");
+  {
+    // Préavis FCY : attente pendant le vert → « prep », puis « count » une fois.
+    const f = new FcyPrepWatch();
+    eq(f.update(0, 5, 0), null, "vert : rien");
+    eq(f.update(1, 5, 1), "prep", "neutralisation en attente : préavis");
+    eq(f.update(2, 5, 1), null, "préavis une seule fois");
+    eq(f.update(1 + FCY_COUNT_AFTER_S, 5, 1), "count", "décompte après le délai");
+    eq(f.update(12, 5, 1), null, "décompte une seule fois");
+    eq(f.update(13, 6, 1), null, "FCY en cours : c'est le drapeau qui parle");
+    eq(f.update(20, 5, 1), "prep", "nouvelle neutralisation : réarmé");
+    const f2 = new FcyPrepWatch();
+    f2.update(0, 5, 1);
+    eq(f2.update(3, 6, 0), null, "FCY tombé avant le décompte : pas de décompte");
+    eq(f2.update(9, 6, 0), null, "toujours rien");
+
+    // Décompte de grille : paliers franchis, temps inconnu = silence.
+    const c = new StartCountdownWatch();
+    const seq = [45, 38, 31, 29, 20, 12, 9, 4].map((x) => c.update(2, x));
+    eq(seq.filter(Boolean), ["start30", "start10"], "30 s puis 10 s");
+    const c2 = new StartCountdownWatch();
+    eq([c2.update(2, -1), c2.update(2, -1)].filter(Boolean), [], "temps inconnu : rien");
+    const c3 = new StartCountdownWatch();
+    eq([c3.update(2, 8), c3.update(2, 6)].filter(Boolean), [], "arrivée sous les paliers : rien");
+    const c4 = new StartCountdownWatch();
+    eq([c4.update(2, 40), c4.update(3, 20), c4.update(2, 35), c4.update(2, 28)].filter(Boolean), ["start30"], "réarmé à chaque grille");
+
+    // Piste glissante puis mouillée, avec hystérésis ; pas d'annonce à l'arrivée.
+    const g = new TrackGripWatch();
+    eq(g.update(0.5), null, "arrivée sur piste mouillée : rien");
+    const g2 = new TrackGripWatch();
+    const gs = [0, 0.05, 0.1, 0.12, 0.2, 0.4, 0.3, 0.5, 0.1, 0.09, 0.4].map((w) => g2.update(w));
+    eq(gs.filter(Boolean), ["slippery", "wet", "wet"], "glissante, mouillée, re-mouillée après séchage franc");
+
+    // Messages LMU 1.5 : durée en tête du stop and go, nouvelles causes.
+    eq(parseGameMessage("30s stop/go penalty for unsafe release - stop in your pitbox to serve"),
+      { kind: "penalty", type: "stopGo", cause: "unsafeRelease" }, "stop and go préfixé par sa durée");
+    eq(parseGameMessage("5 second time penalty for contact with another car"),
+      { kind: "penalty", type: "time", cause: "contact" }, "temps : contact");
+    eq(parseGameMessage("Drive-through penalty for exceeding your virtual energy"),
+      { kind: "penalty", type: "driveThrough", cause: "virtualEnergy" }, "énergie virtuelle");
+    eq(parseGameMessage("Drive-through penalty for disrespect of yellow flags"),
+      { kind: "penalty", type: "driveThrough", cause: "yellowIgnored" }, "jaunes");
+    eq(parseGameMessage("Drive-through penalty for disrespect of the safety car procedure"),
+      { kind: "penalty", type: "driveThrough", cause: "safetyCar" }, "safety car");
+    eq(parseGameMessage("10 second time penalty for rejoining the track in an unsafe way"),
+      { kind: "penalty", type: "time", cause: "unsafeRejoin" }, "rejonction");
+    eq(parseGameMessage("Drive-through penalty for dangerous driving"),
+      { kind: "penalty", type: "driveThrough", cause: "dangerousDriving" }, "conduite dangereuse");
+    eq(parseGameMessage("Drive-through penalty for disrespect of blue flags"),
+      { kind: "penalty", type: "driveThrough", cause: "blueIgnored" }, "bleus inchangés");
+    eq(penaltyCause("Unsafe Release"), "unsafeRelease", "flux d'événements : unsafe release");
+    eq(penaltyCause("Virtual Energy"), "virtualEnergy", "flux d'événements : énergie virtuelle");
+  }
+
 }

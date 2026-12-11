@@ -45,24 +45,11 @@ export interface CloudVoiceSettings {
    * quand tout est prêt) ; `off` = jamais (ancien comportement : Piper pour l'urgent).
    */
   numbers: CloudNumbersMode;
-  /** Adresse du serveur de voix local (fournisseur `local`) ; vide = adresse par défaut. */
+  /**
+   * Adresse du serveur de voix local (fournisseur `local`) ; vide = adresse par défaut.
+   * Serveur installé et lancé par l'utilisateur lui-même : l'app ne fait que l'appeler.
+   */
   localUrl: string;
-  /** Commande qui lance le serveur local à la demande ; vide = lancé à la main. */
-  localCommand: string;
-}
-
-/** État du serveur local lancé par l'app (`tts_local_server.rs`). */
-export interface LocalServerState {
-  state: "off" | "starting" | "ready" | "error";
-  error: string | null;
-  managed: boolean;
-}
-
-/** Pack voix locale installé depuis l'app (`tts_local_install*`). */
-export interface LocalInstallState {
-  installed: boolean;
-  installing: boolean;
-  failed: boolean;
 }
 
 export type CloudNumbersMode = "alerts" | "all" | "off";
@@ -87,8 +74,6 @@ export interface CloudVoiceSnapshot {
   lastError: string;
   /** « Préparer la voix » : en cours ou dernier résultat (null = jamais lancé). */
   prep: CloudPrepState | null;
-  localServer: LocalServerState;
-  localInstall: LocalInstallState;
 }
 
 const DEFAULTS: CloudVoiceSettings = {
@@ -100,10 +85,15 @@ const DEFAULTS: CloudVoiceSettings = {
   alertsLocal: false,
   numbers: "alerts",
   localUrl: "",
-  localCommand: "",
 };
 /** Délai d'une annonce en course : au-delà, Piper parle à la place. */
 const RADIO_TIMEOUT_MS = 3000;
+/**
+ * Même annonce avec le serveur de voix local : il met 4 à 8 s par phrase (plus si le
+ * Coach IA local occupe aussi la carte graphique). À 3 s, tout repassait sur Henri.
+ * Les annonces urgentes passent devant pendant l'attente (`voice.ts`, `cloudPending`).
+ */
+const LOCAL_RADIO_TIMEOUT_MS = 12_000;
 /** Lecture hors course (Coach IA) : un serveur local lent a le temps de tout dire. */
 const PATIENT_TIMEOUT_MS = 180_000;
 const FAIL_LIMIT = 2;
@@ -121,13 +111,11 @@ let failures = 0;
 let pausedUntil = 0;
 let prep: CloudPrepState | null = null;
 let prepCancel = false;
-let localServer: LocalServerState = { state: "off", error: null, managed: false };
-let localInstall: LocalInstallState = { installed: false, installing: false, failed: false };
 
 // ── Abonnement React (useSyncExternalStore) ─────────────────────────────────
 
 const listeners = new Set<() => void>();
-let snapshot: CloudVoiceSnapshot = { settings, hasKey: false, usage, lastError, prep: null, localServer, localInstall };
+let snapshot: CloudVoiceSnapshot = { settings, hasKey: false, usage, lastError, prep: null };
 
 /** Fournisseur utilisable côté identifiants : clé saisie, ou serveur local (sans clé). */
 function hasCredentials(): boolean {
@@ -140,7 +128,7 @@ export function effectiveLocalUrl(): string {
 }
 
 function emit() {
-  snapshot = { settings, hasKey: hasCredentials(), usage, lastError, prep, localServer, localInstall };
+  snapshot = { settings, hasKey: hasCredentials(), usage, lastError, prep };
   listeners.forEach((l) => l());
 }
 
@@ -176,8 +164,8 @@ export async function initCloudVoice(raw?: string | null, rawUsage?: string | nu
         // `scope: "info"` : réglage d'une version de développement (infos seulement) = alertes en voix locale.
         alertsLocal: parsed.alertsLocal === true || parsed.scope === "info",
         numbers: parsed.numbers === "all" || parsed.numbers === "off" ? parsed.numbers : "alerts",
+        // `localCommand` (serveur lancé par l'app, retiré) : ignoré s'il traîne encore.
         localUrl: typeof parsed.localUrl === "string" ? parsed.localUrl : "",
-        localCommand: typeof parsed.localCommand === "string" ? parsed.localCommand : "",
       };
     }
   } catch {
@@ -187,7 +175,7 @@ export async function initCloudVoice(raw?: string | null, rawUsage?: string | nu
   // mais visible et modifiable langue par langue dans la Config).
   if (settings.voice.trim() && Object.keys(settings.voiceByLang).length === 0) {
     const v = settings.voice.trim();
-    settings = { ...settings, voice: "", voiceByLang: { fr: v, en: v, es: v, de: v, it: v } };
+    settings = { ...settings, voice: "", voiceByLang: { fr: v, en: v, es: v, de: v, it: v, pt: v } };
   }
   try {
     const u = rawUsage ? JSON.parse(rawUsage) : null;
@@ -197,7 +185,6 @@ export async function initCloudVoice(raw?: string | null, rawUsage?: string | nu
   }
   apiKey = isTauri() ? await ai.getProviderKey(keyId(settings.provider)).catch(() => "") : "";
   emit();
-  void refreshLocalInstall();
 }
 
 function resetPause() {
@@ -320,85 +307,6 @@ export function cloudVoiceTag(lang?: string): string {
   return `cloud:${settings.provider}:${effectiveModel()}:${effectiveVoice(lang)}`;
 }
 
-// ── Serveur local démarré à la demande ───────────────────────────────────────
-
-function setLocalServer(next: LocalServerState) {
-  localServer = next;
-  emit();
-}
-
-/**
- * S'assure que le serveur local répond, s'il est lancé par l'app (`localCommand`).
- * `start` : le démarrer au besoin (attente du chargement du modèle) ; sinon on
- * regarde seulement — une annonce en course n'attend jamais un démarrage.
- * Renvoie vrai si la synthèse peut être demandée.
- */
-/** Serveur local lancé par l'app : commande saisie, ou pack installé depuis l'app. */
-export function localServerManaged(): boolean {
-  return settings.localCommand.trim() !== "" || localInstall.installed;
-}
-
-async function ensureLocalServer(start: boolean): Promise<boolean> {
-  if (!getCloudVoiceProvider(settings.provider).local || !localServerManaged() || !isTauri()) return true;
-  if (start && localServer.state !== "ready") setLocalServer({ ...localServer, state: "starting", error: null });
-  try {
-    const st = await invoke<LocalServerState>("tts_local_server_ensure", {
-      command: settings.localCommand,
-      url: effectiveLocalUrl(),
-      start,
-    });
-    setLocalServer(st);
-    return st.state === "ready";
-  } catch (e) {
-    setLocalServer({ state: "error", error: shortError(e), managed: false });
-    if (start) throw e;
-    return false;
-  }
-}
-
-/** Voix de l'ingénieur sur le serveur local lancé par l'app (choix « Allan », fournisseur Local). */
-export function localVoiceSelected(): boolean {
-  return settings.enabled && !!getCloudVoiceProvider(settings.provider).local && localServerManaged() && isTauri();
-}
-
-/** État de l'installation du pack voix locale. */
-export async function refreshLocalInstall(): Promise<LocalInstallState> {
-  if (!isTauri()) return localInstall;
-  const st = await invoke<LocalInstallState>("tts_local_install_status").catch(() => null);
-  if (st) {
-    const justInstalled = st.installed && localInstall.installing && !st.installing;
-    localInstall = st;
-    emit();
-    // Installation terminée : le serveur démarre tout de suite (premier chargement du modèle).
-    if (justInstalled && getCloudVoiceProvider(settings.provider).local) void ensureLocalServer(true).catch(() => {});
-  }
-  return localInstall;
-}
-
-/** Bouton « Installer la voix locale » : ouvre la fenêtre d'installation. */
-export async function installLocalVoice(): Promise<void> {
-  localInstall = await invoke<LocalInstallState>("tts_local_install");
-  emit();
-}
-
-/** Bouton « Démarrer » de la Config. */
-export async function startLocalServer(): Promise<void> {
-  await ensureLocalServer(true);
-}
-
-/** Bouton « Arrêter » : rend la mémoire vidéo tout de suite. */
-export async function stopLocalServer(): Promise<void> {
-  setLocalServer(await invoke<LocalServerState>("tts_local_server_stop"));
-}
-
-/** Relit l'état (arrêt pour inactivité côté Rust) : appelé régulièrement par la Config. */
-export async function refreshLocalServer(): Promise<void> {
-  if (!isTauri()) return;
-  const st = await invoke<LocalServerState>("tts_local_server_status").catch(() => null);
-  // Un démarrage en cours côté front n'est pas écrasé par un « arrêté » transitoire.
-  if (st && !(localServer.state === "starting" && st.state === "off")) setLocalServer(st);
-}
-
 // ── Consommation ─────────────────────────────────────────────────────────────
 
 let usageTimer: ReturnType<typeof setTimeout> | null = null;
@@ -465,11 +373,6 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-/** Erreur affichée quand le serveur local n'est pas démarré (repli sur Piper). */
-function localServerOffMessage(): string {
-  return "serveur de voix local arrêté";
-}
-
 /** Message d'erreur court, sans la clé (le Rust n'inclut jamais la requête). */
 function shortError(e: unknown): string {
   const s = typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
@@ -497,18 +400,14 @@ export async function cloudSynth(
   const req = provider.build({ text, lang, model, voice, rate, key: apiKey, base: effectiveLocalUrl() });
   const cacheKey = opts.cacheable ? await cacheKeyFor(text, lang, rate) : undefined;
   try {
-    // Serveur local lancé à la demande : « Tester » et « Préparer la voix » le
-    // démarrent ; en course, une phrase absente du cache repasse sur Piper s'il est arrêté.
-    if (!cacheKey || opts.test || opts.prep || opts.patient) {
-      const start = !!(opts.test || opts.prep || opts.patient);
-      if (!(await ensureLocalServer(start))) throw new Error(localServerOffMessage());
-    }
     const res = await invoke<{ audio: string; cached: boolean }>("tts_cloud_synthesize", {
       url: req.url,
       headers: req.headers,
       body: req.body,
       cacheKey,
-      timeoutMs: opts.timeoutMs ?? (opts.patient ? PATIENT_TIMEOUT_MS : opts.test ? 15000 : RADIO_TIMEOUT_MS),
+      timeoutMs:
+        opts.timeoutMs ??
+        (opts.patient ? PATIENT_TIMEOUT_MS : opts.test ? 15000 : provider.local ? LOCAL_RADIO_TIMEOUT_MS : RADIO_TIMEOUT_MS),
     });
     if (res.cached) bumpUsage({ cacheHits: 1 });
     else bumpUsage({ chars: text.length, requests: 1 });

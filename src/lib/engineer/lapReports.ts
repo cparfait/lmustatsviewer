@@ -35,6 +35,7 @@ const WORD_NUM: Record<string, number> = {
   dos: 2, tres: 3, cuatro: 4, cinco: 5,
   zwei: 2, drei: 3, vier: 4, funf: 5, fuenf: 5,
   due: 2, tre: 3, quattro: 4, cinque: 5,
+  dois: 2, duas: 2, quatro: 4,
 };
 const N = "(\\d{1,2}|[a-z]+)";
 
@@ -45,6 +46,7 @@ const EVERY: Record<string, RegExp[]> = {
   es: [new RegExp(`cada ${N} vueltas`), /(cada vuelta|todas las vueltas)/],
   de: [new RegExp(`alle ${N} runden`), /(jede runde|in jeder runde)/],
   it: [new RegExp(`ogni ${N} giri`), /(ogni giro|tutti i giri)/],
+  pt: [new RegExp(`cada ${N} voltas`), /(a cada volta|cada volta|toda volta|todas as voltas)/],
 };
 
 const CLEAR: Record<string, RegExp> = {
@@ -53,6 +55,7 @@ const CLEAR: Record<string, RegExp> = {
   es: /(para|no mas|cancela) (los |tus )?(avisos|recordatorios)/,
   de: /(keine|stopp die|stoppe die) (rundenmeldungen|meldungen|erinnerungen)( mehr)?/,
   it: /(basta|ferma|annulla) (gli |i )?(aggiornamenti|promemoria)/,
+  pt: /(para|pare|chega de|cancela) (com )?(os |seus )?(avisos|lembretes|boletins)/,
 };
 
 const langOf = (lang: string) => (lang || "fr").slice(0, 2).toLowerCase();

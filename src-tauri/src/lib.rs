@@ -134,11 +134,16 @@ fn db_fatal(detail: &str) -> Box<dyn std::error::Error> {
 
 /// Message d'une base impossible à ouvrir, dans la langue du système (anglais par défaut).
 fn db_fatal_text(locale: &str) -> &'static str {
+    // Portugais du Portugal (D-53) : seule variante régionale.
+    if locale.get(..5).is_some_and(|l| l.eq_ignore_ascii_case("pt-PT")) {
+        return "Não foi possível abrir a base de dados local da aplicação. Não foi alterada. Verifica o espaço em disco e as permissões da pasta, fecha outra cópia da aplicação se estiver aberta e reinicia-a.";
+    }
     match locale.get(..2).unwrap_or("").to_ascii_lowercase().as_str() {
         "fr" => "Impossible d'ouvrir la base locale de l'application. Elle n'a pas été modifiée. Vérifie l'espace disque et les droits du dossier, ferme une autre copie de l'app si elle est ouverte, puis relance.",
         "es" => "No se puede abrir la base de datos local de la aplicación. No se ha modificado. Comprueba el espacio en disco y los permisos de la carpeta, cierra otra copia de la app si está abierta y vuelve a iniciarla.",
         "de" => "Die lokale Datenbank der App lässt sich nicht öffnen. Sie wurde nicht verändert. Prüfe den Speicherplatz und die Ordnerrechte, schließe eine eventuell offene zweite Instanz der App und starte sie neu.",
         "it" => "Impossibile aprire il database locale dell'app. Non è stato modificato. Controlla lo spazio su disco e i permessi della cartella, chiudi un'altra copia dell'app se è aperta e riavviala.",
+        "pt" => "Não foi possível abrir o banco de dados local do app. Ele não foi modificado. Verifique o espaço em disco e as permissões da pasta, feche outra cópia do app se estiver aberta e reinicie-o.",
         _ => "The app's local database cannot be opened. It has not been changed. Check the disk space and the folder permissions, close any other running copy of the app, then restart it.",
     }
 }
@@ -166,6 +171,7 @@ pub fn run() {
             commands::system::get_platform,
             commands::system::ping,
             commands::system::check_plugin_installed,
+            commands::system::check_plugin_enabled,
             commands::system::install_plugin,
             commands::system::set_tray_enabled,
             // Configuration + détection du jeu
@@ -174,6 +180,8 @@ pub fn run() {
             commands::config::get_all_config,
             commands::config::detect_lmu,
             commands::config::inspect_lmu,
+            commands::config::game_profile_status,
+            commands::config::game_voice_status,
             // Indexation
             commands::indexer::run_setup,
             commands::indexer::sync_index,
@@ -275,9 +283,6 @@ pub fn run() {
             commands::coach::coach_stats_upsert,
             commands::coach::coach_history_upsert,
             commands::coach::coach_history_load,
-            commands::coach::coach_phrasebank_load,
-            commands::coach::coach_phrasebank_save,
-            commands::coach::coach_phrasebank_clear,
             commands::coach::coach_save_corpus,
             commands::motec::coach_parse_ld,
             commands::ai::coach_note_add,
@@ -297,6 +302,9 @@ pub fn run() {
             commands::regie::regie_status,
             commands::regie::regie_set_theme,
             commands::regie::regie_set_map_north_up,
+            commands::regie::regie_set_pit_writes,
+            commands::regie::regie_set_pit_order,
+            commands::regie::regie_forget_devices,
             db::db_quarantine_notice,
             db::db_quarantine_identity_kept,
             commands::regie::regie_push_screen,
@@ -309,6 +317,8 @@ pub fn run() {
             commands::tools::lmu_is_running,
             commands::tools::pc_diagnostic,
             commands::tools::fix_plugin_dma,
+            commands::tools::enable_plugin,
+            commands::tools::open_plugin_folder,
             commands::widget_server::widget_server_start,
             commands::widget_server::widget_server_stop,
             commands::widget_server::widget_server_status,
@@ -340,9 +350,6 @@ pub fn run() {
             commands::tts_cloud::tts_cloud_cache_clear,
             commands::tts_cloud::tts_cloud_cache_missing,
             commands::tts_cloud::tts_cloud_get_json,
-            commands::tts_local_server::tts_local_server_ensure,
-            commands::tts_local_server::tts_local_server_status,
-            commands::tts_local_server::tts_local_server_stop, commands::tts_local_server::tts_local_install, commands::tts_local_server::tts_local_install_status,
             // Paquet de voix préparée (lu sur le disque, jamais le réseau)
             commands::voice_pack::voice_pack_manifest,
             commands::voice_pack::voice_pack_missing,
@@ -364,10 +371,10 @@ pub fn run() {
             commands::wheel::wheel_watch_actions,
             commands::voice_input::voice_input_start,
             commands::voice_input::voice_input_stop,
-            commands::voice_input::voice_input_running,
             commands::voice_input::voice_input_devices,
             commands::voice_input::voice_input_status,
             commands::voice_input::voice_input_set_muted,
+            commands::voice_input::voice_input_expect_answer,
             commands::voice_input::ptt_begin,
             commands::voice_input::ptt_end,
             commands::voice_input::ptt_end_dual,
@@ -550,8 +557,6 @@ pub fn run() {
             // Fermeture de l'app : le son du jeu retrouve son volume.
             if let tauri::RunEvent::Exit = event {
                 commands::audio_duck::restore_on_exit(app);
-                // Serveur de voix local lancé par l'app : la mémoire vidéo est rendue.
-                commands::tts_local_server::stop_on_exit();
             }
         });
 }

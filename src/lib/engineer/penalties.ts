@@ -46,6 +46,20 @@ export function uiPenaltyRise(prev: UiPenaltyCounts | null, cur: UiPenaltyCounts
  * atteindra-t-il le seuil de pénalité avant l'arrivée ? Faux sans assez de recul
  * (moins de 3 tours ou moins de 2 coupures) ou si les tours restants sont inconnus.
  */
+/**
+ * Pas de limites de piste → points affichés par le jeu. La mémoire native donne
+ * `mTrackLimitsSteps` = points × `mTrackLimitsStepsPerPoint` : sans le facteur
+ * (0 = inconnu, ancienne version du jeu), on garde les pas tels quels.
+ */
+export function trackLimitPoints(steps: number, perPoint: number | undefined): number {
+  return perPoint != null && perPoint > 0 ? steps / perPoint : steps;
+}
+
+/** Points de limites de piste lisibles : 2 décimales au plus, sans zéros inutiles (0.25, 1.5, 3). */
+export function fmtLimitPoints(points: number): string {
+  return String(Math.round(points * 100) / 100);
+}
+
 export function limitsOnPace(count: number, max: number, lapsDone: number, lapsLeft: number | null): boolean {
   if (lapsLeft == null || lapsLeft <= 0 || lapsDone < 3 || count < 2 || !(max > 0) || count >= max) return false;
   return count + (count / lapsDone) * lapsLeft >= max;
@@ -54,7 +68,8 @@ export function limitsOnPace(count: number, max: number, lapsDone: number, lapsL
 export type PenaltyEvent =
   | { kind: "penalty"; type: PenaltyType | null; cause: PenaltyCause | null }
   | { kind: "served" }
-  | { kind: "trackLimits"; count: number; max: number; last: boolean };
+  /** `count`/`max` en pas bruts (calculs) ; `points`/`maxPoints` en points du jeu (annonce). */
+  | { kind: "trackLimits"; count: number; max: number; points: number; maxPoints: number; last: boolean };
 
 export class PenaltyTracker {
   private count = -1;
@@ -138,15 +153,23 @@ export class PenaltyTracker {
 
   /**
    * Limites de piste (mémoire native LMU) : une annonce à chaque nouvelle
-   * coupure comptée, si le seuil de pénalité est connu. `last` = la prochaine
-   * coupure coûte une pénalité.
+   * coupure comptée, si le seuil de pénalité est connu. `last` = une coupure de
+   * même poids que la dernière atteindrait le seuil (une coupure ne vaut pas
+   * toujours un pas : le jeu compte en fractions de point).
    */
-  trackLimits(count: number | undefined, max: number | undefined): PenaltyEvent | null {
+  trackLimits(count: number | undefined, max: number | undefined, perPoint?: number): PenaltyEvent | null {
     if (count == null || max == null || !(max > 0)) return null;
     const prev = this.limits;
     this.limits = count;
     // Première valeur vue, ou remise à zéro (pénalité donnée, nouvelle séance).
-    if (prev < 0 || count <= prev) return null;
-    return { kind: "trackLimits", count, max, last: count === max - 1 };
+    if (prev < 0 || count <= prev || count >= max) return null;
+    return {
+      kind: "trackLimits",
+      count,
+      max,
+      points: trackLimitPoints(count, perPoint),
+      maxPoints: trackLimitPoints(max, perPoint),
+      last: count + (count - prev) >= max,
+    };
   }
 }

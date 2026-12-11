@@ -14,6 +14,7 @@
  *  - muet sous 10 m/s (stands, tête-à-queue) et pour une voiture dont l'écart
  *    de vitesse dépasse 12 m/s (elle passe en un éclair, l'annonce arriverait
  *    après elle) ;
+ *  - seuils de chevauchement décalés selon la longueur des deux voitures (classe) ;
  *  - un changement d'état doit tenir 2 trames (~100 ms) avant d'être dit ;
  *  - « toujours là » toutes les 5 s tant que le chevauchement dure.
  */
@@ -31,35 +32,27 @@ export const STILL_EVERY_S = 5;
 /** Trames consécutives pour valider un changement d'état. */
 const STABLE_FRAMES = 2;
 
+/** Délai du « libre » (trames) : un côté qui se vide est validé comme une arrivée. */
+const CLEAR_FRAMES = STABLE_FRAMES;
+
 /**
- * Réglages exposés en Configuration (valeurs par défaut = constantes ci-dessus).
- * `carLength` décale les deux seuils de chevauchement (voiture plus longue ou
- * plus courte que la référence de 4,5 m) ; `clearFrames` retarde le « libre ».
+ * Longueur typique d'une voiture selon sa classe (m). Le jeu ne donne pas les
+ * dimensions des voitures, mais il donne leur classe, qui fixe l'essentiel :
+ * prototypes Hypercar ≈ 5 m, LMP2 ≈ 4,75 m, GT et LMP3 ≈ 4,6 m.
  */
-export interface SpotterTuning {
-  carLength: number;
-  clearFrames: number;
-  stillEveryS: number;
-  minSpeedKmh: number;
+export function carLengthOf(cls: string | null | undefined): number {
+  const c = (cls ?? "").toLowerCase();
+  if (c.includes("hyper") || c.includes("lmh") || c.includes("lmdh")) return 5.0;
+  if (c.includes("lmp2")) return 4.75;
+  return 4.6;
 }
 
-export const DEFAULT_SPOTTER: SpotterTuning = {
-  carLength: OVERLAP_FRONT_M,
-  clearFrames: STABLE_FRAMES,
-  stillEveryS: STILL_EVERY_S,
-  minSpeedKmh: MIN_SPEED_MS * 3.6,
-};
-
-/** Réglages bornés à des valeurs sûres (saisie utilisateur). */
-export function sanitizeTuning(t: Partial<SpotterTuning> | null | undefined): SpotterTuning {
-  const n = (v: unknown, d: number, lo: number, hi: number) =>
-    typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
-  return {
-    carLength: n(t?.carLength, DEFAULT_SPOTTER.carLength, 3.5, 6),
-    clearFrames: Math.round(n(t?.clearFrames, DEFAULT_SPOTTER.clearFrames, 1, 10)),
-    stillEveryS: n(t?.stillEveryS, DEFAULT_SPOTTER.stillEveryS, 2, 30),
-    minSpeedKmh: n(t?.minSpeedKmh, DEFAULT_SPOTTER.minSpeedKmh, 10, 120),
-  };
+/**
+ * Longueur de chevauchement (m) entre deux voitures : la moyenne de leurs
+ * longueurs (distance entre centres quand elles sont nez contre queue).
+ */
+export function pairLength(myClass: string | null | undefined, otherClass: string | null | undefined): number {
+  return (carLengthOf(myClass) + carLengthOf(otherClass)) / 2;
 }
 
 export type SpotCall = "left" | "right" | "three" | "clear" | "clearLeft" | "clearRight" | "still";
@@ -69,15 +62,23 @@ interface Side {
   right: boolean;
 }
 
-/** Côtés occupés pour cette trame, avec hystérésis sur l'état précédent. */
-export function occupiedSides(cars: NearbyCar[], prev: Side, carLength = OVERLAP_FRONT_M): Side {
+/**
+ * Côtés occupés pour cette trame, avec hystérésis sur l'état précédent.
+ * `lengthOf(c)` : longueur de chevauchement avec cette voiture (`pairLength`) ; les
+ * seuils (référence 4,5 m) sont décalés d'autant.
+ */
+export function occupiedSides(
+  cars: NearbyCar[],
+  prev: Side,
+  lengthOf: (c: NearbyCar) => number = () => OVERLAP_FRONT_M,
+): Side {
   const out: Side = { left: false, right: false };
-  const d = carLength - OVERLAP_FRONT_M;
-  const front = OVERLAP_FRONT_M + d;
-  const rear = OVERLAP_REAR_M + d;
-  const exit = OVERLAP_EXIT_M + d;
   for (const c of cars) {
     if (Math.abs(c.dv) > MAX_DV_MS) continue;
+    const d = lengthOf(c) - OVERLAP_FRONT_M;
+    const front = OVERLAP_FRONT_M + d;
+    const rear = OVERLAP_REAR_M + d;
+    const exit = OVERLAP_EXIT_M + d;
     const a = Math.abs(c.lat);
     if (a < LAT_MIN_M || a > LAT_MAX_M) continue;
     const side = c.lat < 0 ? "left" : "right";
@@ -94,12 +95,6 @@ export class ProximitySpotter {
   private stable = 0;
   private lastCallS = -Infinity;
 
-  constructor(private tuning: SpotterTuning = DEFAULT_SPOTTER) {}
-
-  setTuning(t: SpotterTuning): void {
-    this.tuning = t;
-  }
-
   reset(): void {
     this.state = { left: false, right: false };
     this.candidate = { left: false, right: false };
@@ -109,30 +104,37 @@ export class ProximitySpotter {
 
   /**
    * Une trame. Renvoie l'annonce à faire (ou `null`). `calibrated` faux : le
-   * côté n'est pas fiable → on se tait.
+   * côté n'est pas fiable → on se tait. `lengthOf` : longueur de chevauchement
+   * avec chaque voiture, d'après les classes (`pairLength`).
    */
-  update(cars: NearbyCar[], speedMs: number, calibrated: boolean, nowS: number): SpotCall | null {
-    if (!calibrated || speedMs < this.tuning.minSpeedKmh / 3.6) {
+  update(
+    cars: NearbyCar[],
+    speedMs: number,
+    calibrated: boolean,
+    nowS: number,
+    lengthOf?: (c: NearbyCar) => number,
+  ): SpotCall | null {
+    if (!calibrated || speedMs < MIN_SPEED_MS) {
       this.reset();
       return null;
     }
-    const seen = occupiedSides(cars, this.state, this.tuning.carLength);
+    const seen = occupiedSides(cars, this.state, lengthOf);
     if (seen.left === this.candidate.left && seen.right === this.candidate.right) this.stable++;
     else {
       this.candidate = seen;
       this.stable = 1;
     }
     const prev = this.state;
-    // « Libre » (côté qui se vide) validé sur `clearFrames`, l'arrivée d'une
+    // « Libre » (côté qui se vide) validé sur `CLEAR_FRAMES`, l'arrivée d'une
     // voiture toujours sur 2 trames : on n'annonce jamais une voiture en retard.
     const clearing = (prev.left && !seen.left) || (prev.right && !seen.right);
-    const need = clearing ? this.tuning.clearFrames : STABLE_FRAMES;
+    const need = clearing ? CLEAR_FRAMES : STABLE_FRAMES;
     if (this.stable >= need && (seen.left !== prev.left || seen.right !== prev.right)) {
       this.state = seen;
       this.lastCallS = nowS;
       return transition(prev, seen);
     }
-    if ((prev.left || prev.right) && nowS - this.lastCallS >= this.tuning.stillEveryS) {
+    if ((prev.left || prev.right) && nowS - this.lastCallS >= STILL_EVERY_S) {
       this.lastCallS = nowS;
       return "still";
     }

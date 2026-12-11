@@ -25,10 +25,15 @@
 .ov-instrument .ov-panel {
   border-radius: 3px !important;
   backdrop-filter: none !important;
-  background: linear-gradient(180deg, rgba(20, 22, 27, 0.94) 0%, rgba(11, 12, 15, 0.94) 100%) !important;
+  /* Opacité réglée : fond seulement (--ov-bg-alpha), le texte reste net. */
+  background: linear-gradient(
+    180deg,
+    rgba(20, 22, 27, calc(0.94 * var(--ov-bg-alpha, 1))) 0%,
+    rgba(11, 12, 15, calc(0.94 * var(--ov-bg-alpha, 1))) 100%
+  ) !important;
   border-color: rgba(255, 255, 255, 0.07) !important;
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.5),
+    0 6px 18px rgba(0, 0, 0, calc(0.5 * var(--ov-bg-alpha, 1))),
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
     inset 0 -1px 0 rgba(0, 0, 0, 0.6) !important;
   position: relative;
@@ -57,9 +62,13 @@
    Légère sur tout le panneau, plus marquée en tête (fondu vers le bas). */
 .ov-instrument.ov-texture .ov-panel {
   background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.3) 0 2px, transparent 2px 6px),
-    linear-gradient(180deg, rgba(22, 24, 30, 0.95) 0%, rgba(11, 12, 15, 0.95) 100%) !important;
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, calc(0.035 * var(--ov-bg-alpha, 1))) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, calc(0.3 * var(--ov-bg-alpha, 1))) 0 2px, transparent 2px 6px),
+    linear-gradient(
+      180deg,
+      rgba(22, 24, 30, calc(0.95 * var(--ov-bg-alpha, 1))) 0%,
+      rgba(11, 12, 15, calc(0.95 * var(--ov-bg-alpha, 1))) 100%
+    ) !important;
 }
 .ov-instrument.ov-texture .ov-panel-header::after {
   content: "";

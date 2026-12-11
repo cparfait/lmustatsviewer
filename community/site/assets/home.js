@@ -71,7 +71,9 @@ syncSegs();
   const cells = [
     [fmtNum(stats.drivers), stats.drivers_7d ? t("stat.week", { n: fmtNum(stats.drivers_7d) }) : "", true],
     [fmtNum(stats.sessions), stats.sessions_7d ? t("stat.week", { n: fmtNum(stats.sessions_7d) }) : "", true],
-    [fmtNum(stats.layouts), null, false],
+    // Circuits officiels ; leurs tracés en sous-titre (mods et noms mal encodés écartés côté API).
+    // Repli (API pas encore à jour) : circuits distincts des classements.
+    [fmtNum(stats.circuits ?? new Set(combos.map((c) => c.track)).size), t("stat.layoutsSub", { n: fmtNum(stats.layouts) }), false],
     // Tous les classements ; « définitifs » à part (20 pilotes ou plus).
     [fmtNum(combos.length), t("stat.rankedSub", { n: fmtNum(ranked) }), false],
   ];

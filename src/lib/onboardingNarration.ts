@@ -16,6 +16,7 @@
 import { sha256Hex } from "@/lib/cloudVoice";
 import type { FirstRunReply } from "@/lib/engineer/firstRunReplies";
 import type { MainMenuKey } from "@/lib/mainMenu";
+import { voiceVariant } from "@/lib/cloudVoiceProviders";
 import { audioContext } from "@/lib/radioFx";
 import { tourPronunciation, tourVoiceEnabled } from "@/lib/tourNarration";
 import { normalizeForTts, pronounceFrenchJe } from "@/lib/voice";
@@ -72,7 +73,8 @@ function manifestFor(code: string): Promise<Record<string, string>> {
 
 async function clipUrl(clip: VoiceClip, lang: string, text: string): Promise<string | null> {
   if (!text) return null;
-  const code = (lang || "en").slice(0, 2).toLowerCase();
+  // « pt-PT » a ses propres pistes (Tiago), comme le paquet Derek (D-53).
+  const code = voiceVariant(lang || "en");
   const [manifest, { fingerprint, legacyFingerprint, audioVersion }] = await Promise.all([
     manifestFor(code), onboardingClipFingerprint(clip, text, code),
   ]);

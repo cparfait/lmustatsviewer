@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
+import { isInnovativeClass } from "@/lib/staticData";
 
 /**
  * tailwind-merge enseigné à reconnaître nos tailles de police custom
@@ -29,7 +30,7 @@ export function cn(...inputs: ClassValue[]) {
  *    légère) est la plus rapide en piste.
  *  - LMP2 non résolue (catégorie sans WEC/ELMS) : dans la famille LMP2, avant LMP3.
  *  - GT3 avant GTE : la classe actuelle avant celle retirée fin 2023.
- *  - NASCAR (Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
+ *  - Innovative (Camaro NASCAR Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
  */
 const CLASS_RANKS: Record<string, number> = {
   Hyper: 1,
@@ -39,7 +40,7 @@ const CLASS_RANKS: Record<string, number> = {
   LMP3: 4,
   GT3: 5,
   GTE: 6,
-  NASCAR: 7,
+  Innovative: 7,
 };
 
 /** Entier signé pour l'affichage : « +3 », « 0 », « -3 » (jamais « +-3 »). */
@@ -73,6 +74,7 @@ export function meanFuelUse(
 /** Rang d'une classe (99 si inconnue). Accepte aussi « Hypercar » et « LMP2_ELMS ». */
 export function classOrder(cls: string): number {
   const key = (cls ?? "").replace(/_/g, " ").trim();
+  if (isInnovativeClass(key)) return CLASS_RANKS.Innovative;
   return CLASS_RANKS[key === "Hypercar" ? "Hyper" : key] ?? 99;
 }
 

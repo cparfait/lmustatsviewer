@@ -89,10 +89,16 @@ export function Coach() {
       </div>
       {aiCoachEnabled ? (
         <CoachPanel
-          getContext={(question) => {
+          getContext={(question, opts) => {
             // Nouveau fil (première question ou aperçu) : tout est renvoyé.
             if (question) sent.clear();
-            return buildGeneralCoachContext({ question, recurringText, links: lapLinks, sent });
+            return buildGeneralCoachContext({
+              question,
+              recurringText,
+              links: lapLinks,
+              sent,
+              skipSetupRequest: opts?.skipSetupRequest,
+            });
           }}
           followUpContext={(question) => followUpGeneralContext(question, lapLinks, sent)}
           resetKey="general"

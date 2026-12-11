@@ -4,6 +4,8 @@
 #
 #      bash community/scripts/upload-packs.sh                 tous les zips de voice-pack/
 #      bash community/scripts/upload-packs.sh fr it           seulement ces langues
+#      bash community/scripts/upload-packs.sh --piper         phrases Piper (piper-pack/, D-50)
+#      bash community/scripts/upload-packs.sh --piper it      seulement cette voix (id de la voix)
 #
 #  Les archives viennent de `node scripts/voice-pack/build.mjs --zip`
 #  (voice-pack/voice-pack-<langue>-v<N>.zip, cf. PLAN-VOIX-PREPAREE.md). Elles sont
@@ -20,6 +22,13 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"   # community/
 ROOT="$(cd "$HERE/.." && pwd)"             # racine du dépôt
 SRC="$ROOT/voice-pack"
+PREFIX="voice-pack"
+# Phrases Piper pré-générées (`node scripts/piper-pack/build.mjs --zip`) : même dépôt, même dossier.
+if [ "${1:-}" = "--piper" ]; then
+  shift
+  SRC="$ROOT/piper-pack"
+  PREFIX="piper-pack"
+fi
 
 # shellcheck disable=SC1091
 [ -f "$HERE/.deploy.env" ] && . "$HERE/.deploy.env"
@@ -34,10 +43,10 @@ SITE_URL="${SITE_URL:-https://lmu.cparfait.ovh}"
 cd "$SRC" 2>/dev/null || { echo "dossier introuvable : $SRC (lancer d'abord build.mjs --zip)" >&2; exit 1; }
 FILES=()
 if [ $# -eq 0 ]; then
-  for f in voice-pack-*-v*.zip; do [ -f "$f" ] && FILES+=("$f"); done
+  for f in "$PREFIX"-*-v*.zip; do [ -f "$f" ] && FILES+=("$f"); done
 else
   for l in "$@"; do
-    for f in voice-pack-"$l"-v*.zip; do [ -f "$f" ] && FILES+=("$f"); done
+    for f in "$PREFIX-$l"-v*.zip; do [ -f "$f" ] && FILES+=("$f"); done
   done
 fi
 [ ${#FILES[@]} -gt 0 ] || { echo "aucune archive à envoyer dans $SRC" >&2; exit 1; }
@@ -45,10 +54,11 @@ fi
 printf '\n\033[1m▶ Envoi vers %s:%s/packs\033[0m\n' "$DEPLOY_TARGET" "$DEPLOY_DIR"
 for f in "${FILES[@]}"; do printf '  %s (%s octets)\n' "$f" "$(wc -c < "$f" | tr -d ' ')"; done
 
-# Une seule connexion : l'archive tar part sur l'entrée standard. `--keep-old-files` :
-# un paquet déjà publié sous ce nom n'est jamais écrasé (le script s'arrête).
+# Une seule connexion : l'archive tar part sur l'entrée standard. `--skip-old-files` :
+# un paquet déjà publié sous ce nom n'est jamais écrasé, il est ignoré sans erreur
+# (avec `--keep-old-files`, les anciennes versions arrêtaient tout le dépôt).
 tar -cf - "${FILES[@]}" | ssh "${SSH_OPTS[@]}" "$DEPLOY_TARGET" \
-  "mkdir -p \"\$HOME/$DEPLOY_DIR/packs\" && tar -xf - --keep-old-files -C \"\$HOME/$DEPLOY_DIR/packs\" && chmod 644 \"\$HOME/$DEPLOY_DIR/packs\"/*.zip"
+  "mkdir -p \"\$HOME/$DEPLOY_DIR/packs\" && tar -xf - --skip-old-files -C \"\$HOME/$DEPLOY_DIR/packs\" && chmod 644 \"\$HOME/$DEPLOY_DIR/packs\"/*.zip"
 
 printf '\n\033[1m▶ Vérification des adresses publiques\033[0m\n'
 status=0

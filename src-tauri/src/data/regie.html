@@ -157,6 +157,53 @@
   #app.stale main { opacity:.45; filter:grayscale(.6); }
   #lost { position:fixed; left:50%; top:calc(3.6rem + var(--st)); transform:translateX(-50%); z-index:15; background:var(--lostbg); color:var(--lostfg); border:1px solid var(--bad); border-radius:999px; padding:.45rem 1rem; font-weight:600; white-space:nowrap; max-width:calc(100vw - 24px); overflow:hidden; text-overflow:ellipsis; }
   #toast { position:fixed; left:50%; bottom:calc(5rem + var(--sb)); transform:translateX(-50%); z-index:25; background:var(--panel); border:1px solid var(--acc); border-radius:.8rem; padding:.7rem 1rem; width:min(92vw, 440px); text-align:center; }
+  /* ── Ordre du stand : bandeau de quelques secondes, écran Stand ── */
+  /* Confirmation du stand : en grand, au centre de l'écran, lisible d'un coup d'œil. */
+  #pitban { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:16; width:min(92vw, 760px); max-height:86vh; overflow:auto; border-radius:1.2rem; padding:1.4rem 1.6rem; font-weight:800; text-align:center; box-shadow:0 12px 48px rgba(0,0,0,.45); font-size:clamp(1.6rem, 5.5vmin, 3.2rem); line-height:1.15; }
+  #pitban .pbhead { font-size:.75em; opacity:.9; margin-bottom:.35em; }
+  #pitban .item { display:block; }
+  #pitban .meta { font-size:.45em; margin-top:.6em; }
+  #pitban.ok { background:var(--ok); color:#04130d; }
+  #pitban.bad { background:var(--bad); color:#fff; }
+  #pitban.mute { background:var(--panel); color:var(--fg); border:1px solid var(--line); }
+  #pitban .meta { color:inherit; opacity:.85; font-weight:600; }
+  .page.pit { height:auto; grid-template-columns:minmax(0, 1fr); align-content:start; }
+  /* Écran Stand : cartes à la hauteur de leur contenu (la page défile), pas de cellule de tableau de bord. */
+  .page.pit > .card { container-type:normal; overflow:visible; display:block; }
+  .pit .order.pend { border-color:var(--amber); }
+  .pit .order ul { margin:.4rem 0 0; padding-left:1.2rem; font-weight:700; }
+  .pit .order .btns { display:flex; gap:.6rem; }
+  .pit .order .btns .wide { flex:1; font-weight:800; }
+  .pit .order .go { background:var(--ok); color:#04130d; border-color:var(--ok); }
+  .pit .order .no { border-color:var(--bad); color:var(--bad); }
+  .pit .mrow { display:flex; align-items:center; gap:.5rem; padding:.45rem 0; border-top:1px solid var(--line); }
+  .pit .mrow:first-of-type { border-top:0; }
+  .pit .mrow .nm { flex:1 1 40%; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pit .mrow select { flex:1 1 45%; min-width:0; min-height:44px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:.55rem; padding:0 .5rem; font:inherit; }
+  .pit .mrow .st { width:44px; min-height:44px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:.55rem; font-size:1.2rem; font-weight:800; flex:none; }
+  .pit .mrow.sent select { border-color:var(--amber); }
+  .pit .mrow button:disabled, .pit .mrow select:disabled { opacity:.55; }
+  /* Écran Stand, réglages : rubriques en gros boutons, puis choix en gros boutons (pensé pour le téléphone). */
+  .pt-tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:.7rem; }
+  .pt-tile { min-height:104px; display:flex; flex-direction:column; justify-content:center; gap:.3rem; text-align:left; padding:.9rem 1rem; background:var(--bg); color:var(--fg); border:2px solid var(--line); border-radius:1rem; font:inherit; font-size:1.25rem; font-weight:800; overflow-wrap:anywhere; }
+  .pt-tile .sub { font-size:.85rem; font-weight:600; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pt-tile.sent { border-color:var(--amber); }
+  .pt-head { display:flex; align-items:center; gap:.7rem; margin-bottom:.4rem; }
+  .pt-head .t { font-size:1.3rem; font-weight:800; }
+  .pt-back { min-height:56px; padding:0 1.1rem; background:var(--bg); color:var(--fg); border:2px solid var(--line); border-radius:.9rem; font:inherit; font-size:1.1rem; font-weight:800; }
+  .pit .pt-item.mrow { display:block; }
+  .pt-item { padding:.8rem 0; border-top:1px solid var(--line); }
+  .pt-item:first-of-type { border-top:0; }
+  .pt-item .nm { font-size:1.15rem; font-weight:800; margin-bottom:.5rem; }
+  .pt-opts { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:.55rem; }
+  .pt-opt { min-height:60px; padding:.4rem .6rem; background:var(--bg); color:var(--fg); border:2px solid var(--line); border-radius:.9rem; font:inherit; font-size:1.1rem; font-weight:700; }
+  .pt-opt.on { background:var(--acct); border-color:var(--acct); color:#fff; }
+  .pt-opt.sent { border-color:var(--amber); }
+  .pt-step { display:flex; align-items:center; gap:.6rem; }
+  .pt-step button { width:76px; min-height:68px; background:var(--bg); color:var(--fg); border:2px solid var(--line); border-radius:.9rem; font-size:2rem; font-weight:800; flex:none; }
+  .pt-step .val { flex:1; text-align:center; font-size:1.6rem; font-weight:800; }
+  .pt-step .val.sent { color:var(--amber); }
+  .pt-tiles button:disabled, .pt-item button:disabled { opacity:.5; }
   #sheet { position:fixed; inset:0; z-index:20; background:var(--scrim); display:flex; align-items:flex-end; justify-content:center; }
   #sheet .panel { background:var(--panel); border:1px solid var(--line); border-radius:1rem 1rem 0 0; width:min(520px, 100%); max-height:88dvh; overflow:auto;
     padding:1rem calc(1rem + var(--sr)) calc(1rem + var(--sb)) calc(1rem + var(--sl)); }
@@ -479,6 +526,9 @@
     color:var(--fg); font:inherit; width:min(14rem, 58%); }
   .txtin:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px var(--soft); }
   .hint { font-size:.8rem; padding:0 0 .45rem; line-height:1.3; }
+  .seg-btn { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:.55rem; min-height:44px; padding:.3rem .8rem; flex:none; }
+  #homeHint ol { margin:.2rem 0 .3rem; padding-left:1.2rem; }
+  #homeHint li { margin:.15rem 0; }
   @media (max-height: 520px) { .hint { grid-column:1 / -1; } }
   /* Vidéo muette qui garde l'écran allumé (repli sans API Wake Lock) : invisible, sans clic. */
   video.wake { position:fixed; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; z-index:-1; }
@@ -530,6 +580,7 @@
 </div>
 <div id="lost" class="hidden" data-t="reconnecting"></div>
 <div id="toast" class="hidden"></div>
+<div id="pitban" class="hidden" role="status" aria-live="polite"></div>
 <div id="sheet" class="hidden"><div class="panel">
   <h3 data-t="settings"></h3>
   <div class="row scr-h"><span data-t="devName"></span><input id="devname" class="txtin" maxlength="40" autocomplete="off" spellcheck="false"></div>
@@ -538,6 +589,8 @@
   <div class="row"><span data-t="textSize"></span><span class="seg"><button id="zm" type="button">A−</button><span id="zv" class="mono"></span><button id="zp" type="button">A+</button></span></div>
   <div class="row"><span data-t="keepAwake"></span><button id="awake" class="sw" type="button"></button></div>
   <div id="wakeHint" class="meta hint hidden" data-t="wakeHint"></div>
+  <div id="homeRow" class="row"><span data-t="homeTitle"></span><button id="homeBtn" class="seg-btn" type="button" data-t="homeHow"></button></div>
+  <div id="homeHint" class="meta hint hidden"></div>
   <div class="row"><span data-t="lockOrient"></span><button id="lock" class="sw" type="button"></button></div>
   <div class="row"><span data-t="columns"></span><span class="seg"><button data-cols="auto" type="button" data-t="colAuto"></button><button data-cols="all" type="button" data-t="colAll"></button></span></div>
   <div class="row"><span data-t="hideBars"></span><button id="bars" class="sw" type="button"></button></div>
@@ -551,43 +604,50 @@
 <script>
 (() => {
   "use strict";
-  // ── Langues (FR / EN / ES / DE / IT) ─────────────────────────────────────
+  // ── Langues (FR / EN / ES / DE / IT / PT)─────────────────────────────────────
   const L = {
     fr: { title:"Régie", enterCode:"Entrez le code à 6 chiffres affiché dans LMU Stats Viewer (Configuration › Régie tablette).", connect:"Se connecter", badCode:"Code incorrect.", locked:"Trop d'essais : réessayez dans une minute.", offline:"Jeu non connecté.", paused:"Écran coupé depuis LMU Stats Viewer.", lost:"Connexion perdue…",
       t_timing:"Classement", t_engineer:"Ingénieur", t_map:"Carte", t_duel:"Duel", t_tv:"TV",
       pos:"Pos", cls:"Classe", driver:"Pilote", gap:"Écart", int:"Interv.", last:"Dernier", best:"Meilleur", laps:"Tours", pits:"Arrêts",
-      remaining:"Restant", lap:"Tour", fuel:"Carburant", lapsLeft:"tours", energy:"Énergie virt.", tyres:"Pneus", pads:"Plaquettes", weather:"Météo", air:"Air", track:"Piste", rain:"Pluie", ahead:"Devant", behind:"Derrière", none:"—", inPit:"STAND", leader:"Leaders", noPlayer:"Pas de voiture joueur.", fullscreen:"Plein écran", mine:"Ma voiture",
+      remaining:"Restant", lapInvalid:"Tour annulé", lap:"Tour", fuel:"Carburant", lapsLeft:"tours", energy:"Énergie virt.", tyres:"Pneus", pads:"Plaquettes", weather:"Météo", air:"Air", track:"Piste", rain:"Pluie", ahead:"Devant", behind:"Derrière", none:"—", inPit:"STAND", leader:"Leaders", noPlayer:"Pas de voiture joueur.", fullscreen:"Plein écran", mine:"Ma voiture",
       settings:"Réglages", textSize:"Taille du texte", keepAwake:"Garder l'écran allumé", lockOrient:"Bloquer l'orientation en plein écran", columns:"Colonnes du classement", colAuto:"Selon l'écran", colAll:"Toutes", logout:"Se déconnecter", close:"Fermer", reconnecting:"Connexion perdue — nouvelle tentative…", sectors:"Secteurs",
       hideBars:"Masquer les menus en plein écran", tapMenu:"Touchez l'écran pour afficher les menus.",
       iosHint:"Plein écran : touchez Partager puis « Sur l'écran d'accueil », et ouvrez la régie depuis l'icône." },
     en: { title:"Race control", enterCode:"Enter the 6-digit code shown in LMU Stats Viewer (Settings › Tablet race control).", connect:"Connect", badCode:"Wrong code.", locked:"Too many attempts: try again in a minute.", offline:"Game not connected.", paused:"Screen turned off from LMU Stats Viewer.", lost:"Connection lost…",
       t_timing:"Timing", t_engineer:"Engineer", t_map:"Map", t_duel:"Duel", t_tv:"TV",
       pos:"Pos", cls:"Class", driver:"Driver", gap:"Gap", int:"Int.", last:"Last", best:"Best", laps:"Laps", pits:"Stops",
-      remaining:"Remaining", lap:"Lap", fuel:"Fuel", lapsLeft:"laps", energy:"Virtual energy", tyres:"Tyres", pads:"Pads", weather:"Weather", air:"Air", track:"Track", rain:"Rain", ahead:"Ahead", behind:"Behind", none:"—", inPit:"PIT", leader:"Leaders", noPlayer:"No player car.", fullscreen:"Full screen", mine:"My car",
+      remaining:"Remaining", lapInvalid:"Lap invalidated", lap:"Lap", fuel:"Fuel", lapsLeft:"laps", energy:"Virtual energy", tyres:"Tyres", pads:"Pads", weather:"Weather", air:"Air", track:"Track", rain:"Rain", ahead:"Ahead", behind:"Behind", none:"—", inPit:"PIT", leader:"Leaders", noPlayer:"No player car.", fullscreen:"Full screen", mine:"My car",
       settings:"Settings", textSize:"Text size", keepAwake:"Keep the screen on", lockOrient:"Lock orientation in full screen", columns:"Timing columns", colAuto:"Fit the screen", colAll:"All", logout:"Sign out", close:"Close", reconnecting:"Connection lost — retrying…", sectors:"Sectors",
       hideBars:"Hide the menus in full screen", tapMenu:"Tap the screen to show the menus.",
       iosHint:"Full screen: tap Share, then “Add to Home Screen”, and open race control from the icon." },
     es: { title:"Dirección de carrera", enterCode:"Introduce el código de 6 cifras que muestra LMU Stats Viewer (Configuración › Dirección en tableta).", connect:"Conectar", badCode:"Código incorrecto.", locked:"Demasiados intentos: vuelve a probar en un minuto.", offline:"Juego no conectado.", paused:"Pantalla apagada desde LMU Stats Viewer.", lost:"Conexión perdida…",
       t_timing:"Clasificación", t_engineer:"Ingeniero", t_map:"Mapa", t_duel:"Duelo", t_tv:"TV",
       pos:"Pos", cls:"Clase", driver:"Piloto", gap:"Dif.", int:"Interv.", last:"Última", best:"Mejor", laps:"Vueltas", pits:"Paradas",
-      remaining:"Restante", lap:"Vuelta", fuel:"Combustible", lapsLeft:"vueltas", energy:"Energía virtual", tyres:"Neumáticos", pads:"Pastillas", weather:"Meteo", air:"Aire", track:"Pista", rain:"Lluvia", ahead:"Delante", behind:"Detrás", none:"—", inPit:"BOX", leader:"Líderes", noPlayer:"Sin coche del jugador.", fullscreen:"Pantalla completa", mine:"Mi coche",
+      remaining:"Restante", lapInvalid:"Vuelta anulada", lap:"Vuelta", fuel:"Combustible", lapsLeft:"vueltas", energy:"Energía virtual", tyres:"Neumáticos", pads:"Pastillas", weather:"Meteo", air:"Aire", track:"Pista", rain:"Lluvia", ahead:"Delante", behind:"Detrás", none:"—", inPit:"BOX", leader:"Líderes", noPlayer:"Sin coche del jugador.", fullscreen:"Pantalla completa", mine:"Mi coche",
       settings:"Ajustes", textSize:"Tamaño del texto", keepAwake:"Mantener la pantalla encendida", lockOrient:"Bloquear la orientación en pantalla completa", columns:"Columnas de la clasificación", colAuto:"Según la pantalla", colAll:"Todas", logout:"Cerrar sesión", close:"Cerrar", reconnecting:"Conexión perdida — reintentando…", sectors:"Sectores",
       hideBars:"Ocultar los menús en pantalla completa", tapMenu:"Toca la pantalla para mostrar los menús.",
       iosHint:"Pantalla completa: toca Compartir y luego «Añadir a pantalla de inicio», y abre la dirección desde el icono." },
     de: { title:"Rennleitung", enterCode:"Gib den 6-stelligen Code aus LMU Stats Viewer ein (Einstellungen › Rennleitung auf Tablet).", connect:"Verbinden", badCode:"Falscher Code.", locked:"Zu viele Versuche: in einer Minute erneut versuchen.", offline:"Spiel nicht verbunden.", paused:"Bildschirm in LMU Stats Viewer ausgeschaltet.", lost:"Verbindung verloren…",
       t_timing:"Zeitenliste", t_engineer:"Ingenieur", t_map:"Karte", t_duel:"Duell", t_tv:"TV",
       pos:"Pos", cls:"Klasse", driver:"Fahrer", gap:"Abstand", int:"Int.", last:"Letzte", best:"Beste", laps:"Runden", pits:"Stopps",
-      remaining:"Verbleibend", lap:"Runde", fuel:"Kraftstoff", lapsLeft:"Runden", energy:"Virtuelle Energie", tyres:"Reifen", pads:"Beläge", weather:"Wetter", air:"Luft", track:"Strecke", rain:"Regen", ahead:"Vorne", behind:"Hinten", none:"—", inPit:"BOX", leader:"Führende", noPlayer:"Kein Spielerauto.", fullscreen:"Vollbild", mine:"Mein Auto",
+      remaining:"Verbleibend", lapInvalid:"Runde gestrichen", lap:"Runde", fuel:"Kraftstoff", lapsLeft:"Runden", energy:"Virtuelle Energie", tyres:"Reifen", pads:"Beläge", weather:"Wetter", air:"Luft", track:"Strecke", rain:"Regen", ahead:"Vorne", behind:"Hinten", none:"—", inPit:"BOX", leader:"Führende", noPlayer:"Kein Spielerauto.", fullscreen:"Vollbild", mine:"Mein Auto",
       settings:"Einstellungen", textSize:"Textgröße", keepAwake:"Bildschirm anlassen", lockOrient:"Ausrichtung im Vollbild sperren", columns:"Spalten der Zeitenliste", colAuto:"Nach Bildschirm", colAll:"Alle", logout:"Abmelden", close:"Schließen", reconnecting:"Verbindung verloren – neuer Versuch…", sectors:"Sektoren",
       hideBars:"Menüs im Vollbild ausblenden", tapMenu:"Tippe auf den Bildschirm, um die Menüs anzuzeigen.",
       iosHint:"Vollbild: Teilen und dann „Zum Home-Bildschirm“ antippen und die Rennleitung über das Symbol öffnen." },
     it: { title:"Direzione gara", enterCode:"Inserisci il codice a 6 cifre mostrato in LMU Stats Viewer (Impostazioni › Direzione gara su tablet).", connect:"Connetti", badCode:"Codice errato.", locked:"Troppi tentativi: riprova tra un minuto.", offline:"Gioco non connesso.", paused:"Schermo spento da LMU Stats Viewer.", lost:"Connessione persa…",
       t_timing:"Classifica", t_engineer:"Ingegnere", t_map:"Mappa", t_duel:"Duello", t_tv:"TV",
       pos:"Pos", cls:"Classe", driver:"Pilota", gap:"Distacco", int:"Interv.", last:"Ultimo", best:"Migliore", laps:"Giri", pits:"Soste",
-      remaining:"Rimanente", lap:"Giro", fuel:"Carburante", lapsLeft:"giri", energy:"Energia virtuale", tyres:"Gomme", pads:"Pastiglie", weather:"Meteo", air:"Aria", track:"Pista", rain:"Pioggia", ahead:"Davanti", behind:"Dietro", none:"—", inPit:"BOX", leader:"Leader", noPlayer:"Nessuna auto del giocatore.", fullscreen:"Schermo intero", mine:"La mia auto",
+      remaining:"Rimanente", lapInvalid:"Giro annullato", lap:"Giro", fuel:"Carburante", lapsLeft:"giri", energy:"Energia virtuale", tyres:"Gomme", pads:"Pastiglie", weather:"Meteo", air:"Aria", track:"Pista", rain:"Pioggia", ahead:"Davanti", behind:"Dietro", none:"—", inPit:"BOX", leader:"Leader", noPlayer:"Nessuna auto del giocatore.", fullscreen:"Schermo intero", mine:"La mia auto",
       settings:"Impostazioni", textSize:"Dimensione del testo", keepAwake:"Tieni lo schermo acceso", lockOrient:"Blocca l'orientamento a schermo intero", columns:"Colonne della classifica", colAuto:"In base allo schermo", colAll:"Tutte", logout:"Esci", close:"Chiudi", reconnecting:"Connessione persa — nuovo tentativo…", sectors:"Settori",
       hideBars:"Nascondi i menu a schermo intero", tapMenu:"Tocca lo schermo per mostrare i menu.",
       iosHint:"Schermo intero: tocca Condividi e poi «Aggiungi alla schermata Home», quindi apri la direzione gara dall'icona." },
+    pt: { title:"Direção de prova", enterCode:"Digite o código de 6 dígitos exibido no LMU Stats Viewer (Configurações › Direção de prova no tablet).", connect:"Conectar", badCode:"Código incorreto.", locked:"Tentativas demais: tente de novo em um minuto.", offline:"Jogo não conectado.", paused:"Tela desligada pelo LMU Stats Viewer.", lost:"Conexão perdida…",
+      t_timing:"Classificação", t_engineer:"Engenheiro", t_map:"Mapa", t_duel:"Duelo", t_tv:"TV",
+      pos:"Pos", cls:"Classe", driver:"Piloto", gap:"Dif.", int:"Interv.", last:"Última", best:"Melhor", laps:"Voltas", pits:"Paradas",
+      remaining:"Restante", lapInvalid:"Volta anulada", lap:"Volta", fuel:"Combustível", lapsLeft:"voltas", energy:"Energia virtual", tyres:"Pneus", pads:"Pastilhas", weather:"Clima", air:"Ar", track:"Pista", rain:"Chuva", ahead:"À frente", behind:"Atrás", none:"—", inPit:"BOX", leader:"Líderes", noPlayer:"Sem carro do jogador.", fullscreen:"Tela cheia", mine:"Meu carro",
+      settings:"Configurações", textSize:"Tamanho do texto", keepAwake:"Manter a tela ligada", lockOrient:"Travar a orientação em tela cheia", columns:"Colunas da classificação", colAuto:"Conforme a tela", colAll:"Todas", logout:"Sair", close:"Fechar", reconnecting:"Conexão perdida — tentando de novo…", sectors:"Setores",
+      hideBars:"Ocultar os menus em tela cheia", tapMenu:"Toque na tela para mostrar os menus.",
+      iosHint:"Tela cheia: toque em Compartilhar e depois em “Adicionar à Tela de Início”, e abra a direção de prova pelo ícone." },
   };
   // Écrans ajoutés : pédales, drapeaux & stands, pneus & freins, relatif.
   const L2 = {
@@ -626,13 +686,78 @@
       penalties:"Penalità", trackLimits:"Limiti della pista", lastMsg:"Ultimo messaggio del gioco", pit:"Box", limiter:"Limitatore", on:"attivo", off:"spento", pitLimit:"Limite di velocità ai box",
       ps0:"In pista", ps1:"Sosta richiesta", ps2:"Ingresso ai box", ps3:"Fermo", ps4:"Uscita dai box", stopLen:"Sosta prevista", pitMenu:"Menu box", perLap:"al giro",
       pressure:"Pressione", carcass:"Carcassa", wear:"Battistrada residuo", flat:"Foratura", detached:"Ruota persa" },
+    pt: { devName:"Nome deste aparelho", devNamePh:"ex. Tablet do volante", ledStart:"Luzes de troca: acendem a partir de", ledFill:"Luzes: preenchimento", ledLR:"Esquerda → direita", ledOut:"Bordas → centro", cbMode:"Cores para daltônicos (azul / laranja)", oledMode:"Preto total (tela OLED)", gearFlags:"Bandeiras na tela Marcha", wakeHint:"Rede local (HTTP): se a tela apagar mesmo assim, desative o bloqueio automático do aparelho.", t_gear:"Marcha", rpmUnit:"rpm", limTag:"LIMITADOR", t_relative:"Relativo", t_flags:"Bandeiras", t_inputs:"Pedais", t_tyres:"Pneus", screens:"Telas exibidas", atLeastOne:"Pelo menos uma tela continua exibida.",
+      throttle:"Acelerador", brake:"Freio", clutch:"Embreagem", steering:"Volante", rpm:"RPM", bias:"Balanço de freio", motorMap:"Mapa do motor", trace:"Últimos 10 segundos",
+      fGreen:"Bandeira verde", fYellow:"Bandeira amarela", fFcy:"Neutralização (FCY)", fSc:"Safety car", fBlue:"Bandeira azul", fRed:"Sessão interrompida", fChk:"Bandeira quadriculada", fFormation:"Volta de apresentação", fCountdown:"Largada iminente", fWaiting:"Antes da largada",
+      y1:"Neutralização iminente", y2:"Box fechado", y3:"Box aberto para carros na volta do líder", y4:"Box aberto", y5:"Última volta do safety car", y6:"Relargada", y7:"Corrida interrompida",
+      penalties:"Punições", trackLimits:"Limites de pista", lastMsg:"Última mensagem do jogo", pit:"Box", limiter:"Limitador", on:"ligado", off:"desligado", pitLimit:"Velocidade no box",
+      ps0:"Na pista", ps1:"Parada solicitada", ps2:"Entrando no box", ps3:"Parado", ps4:"Saindo do box", stopLen:"Parada prevista", pitMenu:"Menu do box", perLap:"por volta",
+      pressure:"Pressão", carcass:"Carcaça", wear:"Borracha restante", flat:"Pneu furado", detached:"Roda solta" },
+  };
+  // Écran Stand et bandeau de l'ordre du stand.
+  const L3 = {
+    fr: { cat_tyres:"Pneus", cat_fuel:"Carburant", cat_repair:"Réparations", cat_aero:"Aéro", cat_driver:"Pilote", cat_other:"Autres", back:"Retour", t_pit:"Stand", pitOrder:"Ordre en attente du « oui »", pitNone:"Aucun ordre en attente. Un ordre donné à la voix s'affiche ici avant d'être validé.", pitValidate:"Valider", pitCancel:"Annuler",
+      pitDone:"Au prochain arrêt au stand", pitFailed:"Non confirmé par le jeu", pitCancelled:"Ordre annulé", pitStale:"Ordre périmé, rien n'a été changé", pitVoice:"ordre vocal", pitTablet:"depuis la tablette", pitExpires:"expire dans {s} s",
+      pitReadOnly:"Lecture seule : activez « Autoriser l'écriture dans le jeu » dans LMU Stats Viewer pour régler depuis la tablette.", pitOffTrack:"Menu des stands lisible seulement en piste.", pitUnavail:"Menu des stands indisponible.", pitSent:"Envoyé…", pitWritesOff:"Écriture dans le jeu désactivée dans l'app." },
+    en: { cat_tyres:"Tyres", cat_fuel:"Fuel", cat_repair:"Repairs", cat_aero:"Aero", cat_driver:"Driver", cat_other:"Other", back:"Back", t_pit:"Pit", pitOrder:"Order waiting for “yes”", pitNone:"No order waiting. An order given by voice shows here before it is confirmed.", pitValidate:"Confirm", pitCancel:"Cancel",
+      pitDone:"At the next pit stop", pitFailed:"Not confirmed by the game", pitCancelled:"Order cancelled", pitStale:"Order expired, nothing was changed", pitVoice:"voice order", pitTablet:"from the tablet", pitExpires:"expires in {s} s",
+      pitReadOnly:"Read only: turn on “Allow writing to the game” in LMU Stats Viewer to change settings from the tablet.", pitOffTrack:"The pit menu can only be read on track.", pitUnavail:"Pit menu unavailable.", pitSent:"Sent…", pitWritesOff:"Writing to the game is off in the app." },
+    es: { cat_tyres:"Neumáticos", cat_fuel:"Combustible", cat_repair:"Reparaciones", cat_aero:"Aero", cat_driver:"Piloto", cat_other:"Otros", back:"Volver", t_pit:"Boxes", pitOrder:"Orden pendiente del «sí»", pitNone:"Ninguna orden pendiente. Una orden dada por voz aparece aquí antes de confirmarse.", pitValidate:"Confirmar", pitCancel:"Cancelar",
+      pitDone:"En la próxima parada", pitFailed:"El juego no lo confirmó", pitCancelled:"Orden cancelada", pitStale:"Orden caducada, no se cambió nada", pitVoice:"orden por voz", pitTablet:"desde la tableta", pitExpires:"caduca en {s} s",
+      pitReadOnly:"Solo lectura: activa «Permitir escribir en el juego» en LMU Stats Viewer para ajustar desde la tableta.", pitOffTrack:"El menú de boxes solo se lee en pista.", pitUnavail:"Menú de boxes no disponible.", pitSent:"Enviado…", pitWritesOff:"La escritura en el juego está desactivada en la app." },
+    de: { cat_tyres:"Reifen", cat_fuel:"Kraftstoff", cat_repair:"Reparaturen", cat_aero:"Aero", cat_driver:"Fahrer", cat_other:"Sonstiges", back:"Zurück", t_pit:"Box", pitOrder:"Befehl wartet auf „ja“", pitNone:"Kein Befehl offen. Ein per Sprache gegebener Befehl erscheint hier, bevor er bestätigt wird.", pitValidate:"Bestätigen", pitCancel:"Abbrechen",
+      pitDone:"Beim nächsten Boxenstopp", pitFailed:"Vom Spiel nicht bestätigt", pitCancelled:"Befehl abgebrochen", pitStale:"Befehl abgelaufen, nichts geändert", pitVoice:"Sprachbefehl", pitTablet:"vom Tablet", pitExpires:"läuft ab in {s} s",
+      pitReadOnly:"Nur lesen: „Schreiben ins Spiel erlauben“ in LMU Stats Viewer einschalten, um vom Tablet aus einzustellen.", pitOffTrack:"Das Boxenmenü ist nur auf der Strecke lesbar.", pitUnavail:"Boxenmenü nicht verfügbar.", pitSent:"Gesendet…", pitWritesOff:"Schreiben ins Spiel ist in der App aus." },
+    it: { cat_tyres:"Gomme", cat_fuel:"Carburante", cat_repair:"Riparazioni", cat_aero:"Aero", cat_driver:"Pilota", cat_other:"Altro", back:"Indietro", t_pit:"Box", pitOrder:"Ordine in attesa del «sì»", pitNone:"Nessun ordine in attesa. Un ordine dato a voce compare qui prima della conferma.", pitValidate:"Conferma", pitCancel:"Annulla",
+      pitDone:"Alla prossima sosta", pitFailed:"Non confermato dal gioco", pitCancelled:"Ordine annullato", pitStale:"Ordine scaduto, nulla è cambiato", pitVoice:"ordine vocale", pitTablet:"dal tablet", pitExpires:"scade tra {s} s",
+      pitReadOnly:"Sola lettura: attiva «Consenti scrittura nel gioco» in LMU Stats Viewer per regolare dal tablet.", pitOffTrack:"Il menu box si legge solo in pista.", pitUnavail:"Menu box non disponibile.", pitSent:"Inviato…", pitWritesOff:"La scrittura nel gioco è disattivata nell'app." },
+    pt: { cat_tyres:"Pneus", cat_fuel:"Combustível", cat_repair:"Reparos", cat_aero:"Aero", cat_driver:"Piloto", cat_other:"Outros", back:"Voltar", t_pit:"Box", pitOrder:"Ordem aguardando o “sim”", pitNone:"Nenhuma ordem pendente. Uma ordem dada por voz aparece aqui antes de ser confirmada.", pitValidate:"Confirmar", pitCancel:"Cancelar",
+      pitDone:"Na próxima parada no box", pitFailed:"Não confirmado pelo jogo", pitCancelled:"Ordem cancelada", pitStale:"Ordem expirada, nada foi alterado", pitVoice:"ordem por voz", pitTablet:"pelo tablet", pitExpires:"expira em {s} s",
+      pitReadOnly:"Somente leitura: ative “Permitir escrita no jogo” no LMU Stats Viewer para ajustar pelo tablet.", pitOffTrack:"O menu do box só pode ser lido na pista.", pitUnavail:"Menu do box indisponível.", pitSent:"Enviado…", pitWritesOff:"A escrita no jogo está desativada no app." },
   };
   for (const k in L2) Object.assign(L[k], L2[k]);
+  for (const k in L3) Object.assign(L[k], L3[k]);
+  // Aide « écran d'accueil » (réglages), selon le téléphone.
+  const L4 = {
+    fr: { homeTitle:"Raccourci sur l'écran d'accueil", homeHow:"Comment faire ?",
+      homeIos:["Ouvrez cette page dans Safari.", "Touchez le bouton Partager (carré avec une flèche).", "Choisissez « Sur l'écran d'accueil », puis Ajouter."],
+      homeAndroid:["Ouvrez cette page dans Chrome.", "Menu ⋮ › « Ajouter à l'écran d'accueil ».", "Le raccourci s'ouvre dans Chrome : touchez Plein écran en haut à droite."],
+      homeOther:["Dans le menu du navigateur, choisissez « Ajouter à l'écran d'accueil » (ou « Installer »)."],
+      homeNotes:"Cet appareil reste connecté, même après un redémarrage de LMU Stats Viewer : pas besoin de retaper le code. Si l'adresse du PC change (box), refaites le raccourci." },
+    en: { homeTitle:"Home screen shortcut", homeHow:"How?",
+      homeIos:["Open this page in Safari.", "Tap the Share button (square with an arrow).", "Choose “Add to Home Screen”, then Add."],
+      homeAndroid:["Open this page in Chrome.", "Menu ⋮ › “Add to Home screen”.", "The shortcut opens in Chrome: tap Full screen at the top right."],
+      homeOther:["In the browser menu, choose “Add to Home screen” (or “Install”)."],
+      homeNotes:"This device stays signed in, even after LMU Stats Viewer restarts: no need to enter the code again. If the PC's address changes (router), make the shortcut again." },
+    es: { homeTitle:"Acceso directo en la pantalla de inicio", homeHow:"¿Cómo?",
+      homeIos:["Abre esta página en Safari.", "Toca el botón Compartir (cuadrado con una flecha).", "Elige «Añadir a pantalla de inicio» y luego Añadir."],
+      homeAndroid:["Abre esta página en Chrome.", "Menú ⋮ › «Añadir a pantalla de inicio».", "El acceso se abre en Chrome: toca Pantalla completa arriba a la derecha."],
+      homeOther:["En el menú del navegador, elige «Añadir a pantalla de inicio» (o «Instalar»)."],
+      homeNotes:"Este dispositivo sigue conectado, incluso tras reiniciar LMU Stats Viewer: no hace falta volver a escribir el código. Si cambia la dirección del PC (router), vuelve a crear el acceso." },
+    de: { homeTitle:"Verknüpfung auf dem Startbildschirm", homeHow:"Wie?",
+      homeIos:["Diese Seite in Safari öffnen.", "Auf Teilen tippen (Quadrat mit Pfeil).", "„Zum Home-Bildschirm“ wählen, dann Hinzufügen."],
+      homeAndroid:["Diese Seite in Chrome öffnen.", "Menü ⋮ › „Zum Startbildschirm hinzufügen“.", "Die Verknüpfung öffnet sich in Chrome: oben rechts auf Vollbild tippen."],
+      homeOther:["Im Browsermenü „Zum Startbildschirm hinzufügen“ (oder „Installieren“) wählen."],
+      homeNotes:"Dieses Gerät bleibt angemeldet, auch nach einem Neustart von LMU Stats Viewer: Code nicht erneut eingeben. Ändert sich die Adresse des PCs (Router), die Verknüpfung neu anlegen." },
+    it: { homeTitle:"Collegamento nella schermata Home", homeHow:"Come fare?",
+      homeIos:["Apri questa pagina in Safari.", "Tocca il pulsante Condividi (quadrato con una freccia).", "Scegli «Aggiungi alla schermata Home», poi Aggiungi."],
+      homeAndroid:["Apri questa pagina in Chrome.", "Menu ⋮ › «Aggiungi a schermata Home».", "Il collegamento si apre in Chrome: tocca Schermo intero in alto a destra."],
+      homeOther:["Nel menu del browser, scegli «Aggiungi a schermata Home» (o «Installa»)."],
+      homeNotes:"Questo dispositivo resta collegato, anche dopo un riavvio di LMU Stats Viewer: non serve reinserire il codice. Se cambia l'indirizzo del PC (router), rifai il collegamento." },
+    pt: { homeTitle:"Atalho na tela de início", homeHow:"Como fazer?",
+      homeIos:["Abra esta página no Safari.", "Toque no botão Compartilhar (quadrado com uma seta).", "Escolha “Adicionar à Tela de Início” e depois Adicionar."],
+      homeAndroid:["Abra esta página no Chrome.", "Menu ⋮ › “Adicionar à tela inicial”.", "O atalho abre no Chrome: toque em Tela cheia no canto superior direito."],
+      homeOther:["No menu do navegador, escolha “Adicionar à tela inicial” (ou “Instalar”)."],
+      homeNotes:"Este aparelho continua conectado, mesmo depois de reiniciar o LMU Stats Viewer: não é preciso digitar o código de novo. Se o endereço do PC mudar (roteador), refaça o atalho." },
+  };
+  for (const k in L4) Object.assign(L[k], L4[k]);
   const lang = (navigator.language || "en").slice(0, 2).toLowerCase();
   const T = L[lang] || L.en;
   document.documentElement.lang = L[lang] ? lang : "en";
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
 
+  // Empreinte de cette page, posée par le serveur (`page_rev`, regie.rs).
+  const PAGE_REV = "__REV__";
   // ── Utilitaires ──────────────────────────────────────────────────────────
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -653,7 +778,7 @@
   // (« Toutes » redonne le tableau complet) ; écran allumé et orientation
   // bloquée désactivables ici.
   // Écrans proposés, dans l'ordre des onglets ; chacun se masque dans les réglages.
-  const TPLS = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv"];
+  const TPLS = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv", "pit"];
   const ICONS = {
     timing: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     relative: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="12" cy="12" r="2.4" style="fill:currentColor"/>',
@@ -665,6 +790,7 @@
     map: '<path d="M7 4h7a5 5 0 0 1 0 10H9a3 3 0 0 0 0 6h9"/>',
     duel: '<path d="M5 8h13l-3-3M19 16H6l3 3"/>',
     tv: '<path d="M3 5h18v12H3zM8 21h8"/>',
+    pit: '<path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',
   };
   const P = { z: 1, awake: true, lock: true, cols: "auto", bars: true, off: [], gflags: true, ledStart: 0.8, ledFill: "lr", cb: false, oled: false };
   try { Object.assign(P, JSON.parse(localStorage.getItem("regie_prefs") || "{}")); } catch { /* réglages illisibles : défauts */ }
@@ -791,11 +917,11 @@
       return await r.json();
     } finally { clearTimeout(to); }
   }
-  function showLogin() { if (timer) { clearInterval(timer); timer = null; } inputsLoop(false); setLost(false); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("code").value = ""; $("code").focus(); }
+  function showLogin() { if (timer) { clearInterval(timer); timer = null; } inputsLoop(false); pitLoop(false); setLost(false); $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("code").value = ""; $("code").focus(); }
 
   function setTpl(k, dir) {
     if (k !== guest) guest = "";
-    tpl = k; localStorage.setItem("regie_tpl", tpl); tabs(); render(); inputsLoop(FAST.includes(tpl));
+    tpl = k; localStorage.setItem("regie_tpl", tpl); tabs(); render(); inputsLoop(FAST.includes(tpl)); pitLoop(tpl === "pit");
     const v = $("view");
     if (dir) { v.classList.remove("in-r", "in-l"); void v.offsetWidth; v.classList.add(dir > 0 ? "in-r" : "in-l"); }
   }
@@ -816,6 +942,16 @@
   // Plein écran au premier toucher (geste requis par le navigateur) et par le
   // bouton. Ajoutée à l'écran d'accueil, la page s'ouvre déjà sans barre.
   const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+  // Aide « écran d'accueil » : masquée si la page est déjà ouverte depuis l'écran d'accueil.
+  {
+    const ua = navigator.userAgent || "";
+    const ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const steps = ios ? T.homeIos : /Android/.test(ua) ? T.homeAndroid : T.homeOther;
+    $("homeRow").classList.toggle("hidden", standalone);
+    $("homeHint").innerHTML = `<ol>${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${esc(T.homeNotes)}`;
+    $("homeBtn").onclick = () => $("homeHint").classList.toggle("hidden");
+    if (standalone) $("homeHint").classList.add("hidden");
+  }
   if (standalone) document.documentElement.classList.add("standalone");
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   function lockOrientation() {
@@ -920,7 +1056,12 @@
       last = await get("/api/live?" + new URLSearchParams({ dev: DEV, name: devName, scr: tpl, nrev: localStorage.getItem("regie_name_rev") || "0" }));
       if (last.ui_name) applyName(last.ui_name);
       if (last.ui_theme) setTheme(last.ui_theme);
+      // App mise à jour depuis le chargement de la page : on recharge (une fois par version).
+      if (last.ui_rev && last.ui_rev !== PAGE_REV && sessionStorage.getItem("regie_reload") !== last.ui_rev) {
+        sessionStorage.setItem("regie_reload", last.ui_rev); location.reload(); return;
+      }
       if (last.ui_push) applyPush(last.ui_push);
+      pitBanner(last.ui_pit && last.ui_pit.result);
       fails = 0; setLost(false);
       const key = last.session && last.session.track;
       if (key && (!track || track.track !== key || Date.now() - trackAt > 30000)) { track = await get("/api/track"); trackAt = Date.now(); }
@@ -978,6 +1119,7 @@
     $("login").classList.add("hidden"); $("app").classList.remove("hidden");
     tabs(); tick(); if (!timer) timer = setInterval(tick, 1000);
     inputsLoop(FAST.includes(tpl));
+    pitLoop(tpl === "pit");
     updBars();
     if (P.awake) keepAwake(true);
   }
@@ -1051,7 +1193,8 @@
   // ── Gabarits ─────────────────────────────────────────────────────────────
   const me = (d) => (d.standings || []).find((s) => s.is_player);
   const classOrder = (d) => { const seen = []; for (const s of d.standings || []) if (!seen.includes(s.vehicle_class)) seen.push(s.vehicle_class); return seen; };
-  const remaining = (d) => { const sc = d.session || {}; return sc.end_et > 0 ? clock(Math.max(0, sc.end_et - sc.session_time)) : sc.max_laps > 0 && sc.max_laps < 1000 ? `${sc.max_laps} ${T.laps.toLowerCase()}` : clock(sc.session_time); };
+  // Temps restant : celui du jeu (`mSessionTimeRemaining`) s'il est publié, sinon calculé.
+  const remaining = (d) => { const sc = d.session || {}; const gl = (d.extended || {}).session_time_left || 0; if (gl > 0 && sc.end_et > 0) return clock(gl); return sc.end_et > 0 ? clock(Math.max(0, sc.end_et - sc.session_time)) : sc.max_laps > 0 && sc.max_laps < 1000 ? `${sc.max_laps} ${T.laps.toLowerCase()}` : clock(sc.session_time); };
   const classMates = (d, p) => (d.standings || []).filter((s) => s.vehicle_class === p.vehicle_class).sort((a, b) => a.class_position - b.class_position);
 
   // Couleur d'un secteur : violet = meilleur de la classe sur la séance ; pour moi seulement (mes
@@ -1175,7 +1318,9 @@
     const y = f.yellow_flag_state || 0, fi = flagInfo(d);
     const ys = y > 0 ? T["y" + y] : "";
     const pen = p.num_penalties || 0;
-    const tl = x.track_limits_per_penalty > 0 ? `${x.track_limits || 0} / ${x.track_limits_per_penalty}` : x.track_limits > 0 ? String(x.track_limits) : T.none;
+    // Pas bruts → points du jeu (pas ÷ pas par point), comme l'app.
+    const tlPts = (v) => { const pp = x.track_limits_per_point || 0; return String(Math.round((pp > 0 ? v / pp : v) * 100) / 100); };
+    const tl = x.track_limits_per_penalty > 0 ? `${tlPts(x.track_limits || 0)} / ${tlPts(x.track_limits_per_penalty)}` : x.track_limits > 0 ? tlPts(x.track_limits) : T.none;
     const msg = x.history_message || x.status_message || "";
     const lim = !!tel.speed_limiter;
     const pitKmh = x.pit_speed_limit > 0 ? Math.round(x.pit_speed_limit * 3.6) : 0;
@@ -1188,6 +1333,7 @@
       <div class="flagbig ${fi.cls}">${esc(fi.txt)}${ys ? `<div class="sub">${esc(ys)}</div>` : ""}</div>
       <div class="card"><div class="lbl">${T.penalties}</div><div class="big mono" style="${pen > 0 ? "color:var(--bad)" : ""}">${pen}</div>
         <div class="lbl" style="margin-top:.6rem">${T.trackLimits}</div><div class="big mono">${tl}</div>
+        ${x.lap_invalidated ? `<div class="mono" style="color:var(--bad);margin-top:.3rem">${T.lapInvalid}</div>` : ""}
         ${msg ? `<div class="lbl" style="margin-top:.6rem">${T.lastMsg}</div><div class="mono">${esc(msg)}</div>` : ""}</div>
       <div class="card"><div class="lbl">${T.pit}</div>
         <div class="kv" style="align-items:center;margin:.35rem 0"><span class="pill" style="background:${lim ? "var(--ok)" : "var(--line)"};color:${lim ? "#000" : "var(--fg)"}">${T.limiter} ${lim ? T.on : T.off}</span>
@@ -1318,6 +1464,177 @@
     }).join("") + `</div>`;
   }
 
+  // ── Stand : ordre vocal relu (valider / annuler) et menu des stands réglable ──
+  // Le menu est lu toutes les 2 s, seulement sur cet écran. Les demandes passent par
+  // l'app, qui écrit avec ses garde-fous (« Autoriser l'écriture dans le jeu », relecture).
+  let pitData = null, pitTimer = 0, pitBusy = false, pitKey = "";
+  const pitSent = {}; // élément → index demandé (en attente de relecture)
+  function pitLoop(on) {
+    if (on && !pitTimer) { pitTimer = setInterval(pitTick, 2000); pitTick(); }
+    else if (!on && pitTimer) { clearInterval(pitTimer); pitTimer = 0; }
+  }
+  async function pitTick() {
+    if (pitBusy || document.hidden || tpl !== "pit" || (last && last.ui_paused)) return;
+    pitBusy = true;
+    try { pitData = await get("/api/pit"); updPit(); } catch { /* signalé par l'interrogation principale */ } finally { pitBusy = false; }
+  }
+  async function post(path, body) {
+    const r = await fetch(path, { method:"POST", headers:{ Authorization: "Bearer " + token, "Content-Type":"application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (r && r.status === 401) { dropToken(); showLogin(); return false; }
+    if (r && r.status === 403) { toast(T.pitWritesOff); return false; }
+    return !!(r && r.ok);
+  }
+  // Ordres publiés par l'app : `pending` (ordre vocal qui attend le « oui ») et `result`.
+  const pitOrders = () => (last && last.ui_pit) || (pitData && pitData.order) || {};
+  const pitOrderNow = () => pitOrders().pending || null;
+  const pitWrites = () => !!((pitData && pitData.writes) || (last && last.ui_pit_writes));
+  function orderCard() {
+    const o = pitOrderNow();
+    const left = o && o.state === "pending" ? Math.ceil((o.ttl_s || 30) - (o.age_ms || 0) / 1000) : 0;
+    if (!o || o.state !== "pending" || left <= 0) return `<div class="card order"><div class="lbl">${T.pitOrder}</div><div class="meta">${T.pitNone}</div></div>`;
+    const btns = pitWrites() ? `<div class="btns"><button type="button" class="wide go" data-ans="1">${T.pitValidate}</button><button type="button" class="wide no" data-ans="0">${T.pitCancel}</button></div>` : "";
+    return `<div class="card order pend"><div class="lbl">${T.pitOrder} · ${T.pitExpires.replace("{s}", left)}</div>
+      <ul>${(o.items || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${o.notes ? `<div class="meta">${esc(o.notes)}</div>` : ""}${btns}</div>`;
+  }
+  // Rubriques des réglages : chaque élément du menu du jeu tombe dans la première qui le reconnaît.
+  const PIT_CATS = [
+    { k:"tyres", re:/TIRE|TYRE|PRESS/i },
+    { k:"fuel", re:/FUEL|ENERGY/i },
+    { k:"repair", re:/DAMAGE|BRAKES/i },
+    { k:"aero", re:/WING|GRILLE|DUCT/i },
+    { k:"driver", re:/DRIVER/i },
+    { k:"other", re:/./ },
+  ];
+  let pitCat = null; // rubrique ouverte (null : les gros boutons des rubriques)
+  const catOf = (it) => PIT_CATS.find((c) => c.re.test(it.name)).k;
+  const curOf = (it) => (pitSent[it.name] != null ? pitSent[it.name] : it.current);
+  function menuRows() {
+    const d = pitData;
+    if (!d) return `<div class="meta">…</div>`;
+    if (!d.menu || !d.menu.length) return `<div class="meta">${d.error === "off_track" || d.error === "no_session" ? T.pitOffTrack : T.pitUnavail}</div>`;
+    const ro = !pitWrites();
+    const note = ro ? `<div class="meta" style="margin-bottom:.5rem">${T.pitReadOnly}</div>` : "";
+    const items = d.menu.map((it, i) => ({ it, i, cat: catOf(it) }));
+    const cats = PIT_CATS.filter((c) => items.some((x) => x.cat === c.k));
+    if (pitCat && !cats.some((c) => c.k === pitCat)) pitCat = null;
+    if (!pitCat) {
+      return `<div class="lbl">${T.pitMenu}</div>${note}<div class="pt-tiles">` + cats.map((c) => {
+        const its = items.filter((x) => x.cat === c.k);
+        const sub = [...new Set(its.map((x) => optText(x.it.options[curOf(x.it)])).filter(Boolean))].slice(0, 2).join(" · ");
+        const sent = its.some((x) => pitSent[x.it.name] != null);
+        return `<button type="button" class="pt-tile${sent ? " sent" : ""}" data-cat="${c.k}">${esc(T["cat_" + c.k])}<span class="sub">${esc(sub)}</span></button>`;
+      }).join("") + `</div>`;
+    }
+    const c = PIT_CATS.find((x) => x.k === pitCat);
+    return `<div class="pt-head"><button type="button" class="pt-back" data-back="1">‹ ${T.back}</button><span class="t">${esc(T["cat_" + c.k])}</span></div>${note}` +
+      items.filter((x) => x.cat === pitCat).map(({ it, i }) => {
+        const cur = curOf(it);
+        const sent = pitSent[it.name] != null;
+        const ok = validIdx(it);
+        const dis = ro || ok.length < 2 ? " disabled" : "";
+        const head = `<div class="nm" title="${esc(it.name)}">${esc(pitName(it.name))}</div>`;
+        // Peu de choix : un gros bouton par choix. Beaucoup (carburant…) : − valeur +.
+        if (ok.length <= 8) {
+          return `<div class="pt-item mrow" data-i="${i}">${head}<div class="pt-opts">` + ok.map((k) =>
+            `<button type="button" class="pt-opt${k === cur ? (sent ? " on sent" : " on") : ""}" data-pick="${k}"${dis}>${esc(optText(it.options[k]))}</button>`).join("") + `</div></div>`;
+        }
+        return `<div class="pt-item mrow" data-i="${i}">${head}<div class="pt-step">
+          <button type="button" data-step="-1"${dis || cur <= ok[0] ? " disabled" : ""}>−</button>
+          <span class="val${sent ? " sent" : ""}">${esc(optText(it.options[cur]))}</span>
+          <button type="button" data-step="1"${dis || cur >= ok[ok.length - 1] ? " disabled" : ""}>+</button></div></div>`;
+      }).join("");
+  }
+  // Noms des éléments du menu du jeu (« FL TIRE: », « R WING: ») en clair, dans la langue de la page.
+  const PIT_N = {
+    fr: { pre:false, TIRE:"Pneu", TIRES:"Pneus", PRESS:"Pression du pneu", "BRAKE DUCT":"Écope de frein", WING:"Aileron", FUEL:"Carburant", "FUEL RATIO":"Ratio carburant", "VIRTUAL ENERGY":"Énergie", DAMAGE:"Réparations", DRIVER:"Pilote", GRILLE:"Calandre", "REPLACE BRAKES":"Changer les freins", "STOP/GO":"Stop and go",
+      FL:"avant gauche", FR:"avant droit", RL:"arrière gauche", RR:"arrière droit", F:"avant", FRONT:"avant", R:"arrière", REAR:"arrière" },
+    en: { pre:true, TIRE:"tyre", TIRES:"tyres", PRESS:"pressure", "BRAKE DUCT":"brake duct", WING:"wing", FUEL:"fuel", "FUEL RATIO":"fuel ratio", "VIRTUAL ENERGY":"energy", DAMAGE:"repairs", DRIVER:"driver", GRILLE:"grille", "REPLACE BRAKES":"replace brakes", "STOP/GO":"stop and go",
+      FL:"front left", FR:"front right", RL:"rear left", RR:"rear right", F:"front", FRONT:"front", R:"rear", REAR:"rear" },
+    es: { pre:false, TIRE:"Neumático", TIRES:"Neumáticos", PRESS:"Presión del neumático", "BRAKE DUCT":"Toma de freno", WING:"Alerón", FUEL:"Combustible", "FUEL RATIO":"Ratio de combustible", "VIRTUAL ENERGY":"Energía", DAMAGE:"Reparaciones", DRIVER:"Piloto", GRILLE:"Rejilla", "REPLACE BRAKES":"Cambiar frenos", "STOP/GO":"Stop and go",
+      FL:"delantero izquierdo", FR:"delantero derecho", RL:"trasero izquierdo", RR:"trasero derecho", F:"delantero", FRONT:"delantero", R:"trasero", REAR:"trasero" },
+    de: { pre:false, TIRE:"Reifen", TIRES:"Reifen", PRESS:"Druck", "BRAKE DUCT":"Bremskühlung", WING:"Flügel", FUEL:"Kraftstoff", "FUEL RATIO":"Kraftstoffverhältnis", "VIRTUAL ENERGY":"Energie", DAMAGE:"Reparaturen", DRIVER:"Fahrer", GRILLE:"Kühlergrill", "REPLACE BRAKES":"Bremsen wechseln", "STOP/GO":"Stop and go",
+      FL:"vorne links", FR:"vorne rechts", RL:"hinten links", RR:"hinten rechts", F:"vorne", FRONT:"vorne", R:"hinten", REAR:"hinten" },
+    it: { pre:false, TIRE:"Gomma", TIRES:"Gomme", PRESS:"Pressione gomma", "BRAKE DUCT":"Presa freni", WING:"Ala", FUEL:"Carburante", "FUEL RATIO":"Rapporto carburante", "VIRTUAL ENERGY":"Energia", DAMAGE:"Riparazioni", DRIVER:"Pilota", GRILLE:"Griglia", "REPLACE BRAKES":"Cambia freni", "STOP/GO":"Stop and go",
+      FL:"anteriore sinistra", FR:"anteriore destra", RL:"posteriore sinistra", RR:"posteriore destra", F:"anteriore", FRONT:"anteriore", R:"posteriore", REAR:"posteriore" },
+    pt: { pre:false, TIRE:"Pneu", TIRES:"Pneus", PRESS:"Pressão do pneu", "BRAKE DUCT":"Duto de freio", WING:"Asa", FUEL:"Combustível", "FUEL RATIO":"Proporção de combustível", "VIRTUAL ENERGY":"Energia", DAMAGE:"Reparos", DRIVER:"Piloto", GRILLE:"Grade", "REPLACE BRAKES":"Trocar freios", "STOP/GO":"Stop and go",
+      FL:"dianteiro esquerdo", FR:"dianteiro direito", RL:"traseiro esquerdo", RR:"traseiro direito", F:"dianteiro", FRONT:"dianteiro", R:"traseiro", REAR:"traseiro" },
+  };
+  function pitName(raw) {
+    const name = String(raw).replace(/:\s*$/, "").trim();
+    const N = PIT_N[lang] || PIT_N.en;
+    const m = /^(FL|FR|RL|RR|FRONT|REAR|F|R)\s+(.+)$/.exec(name);
+    const pos = m && N[m[1]] ? N[m[1]] : "";
+    const noun = N[m && N[m[1]] ? m[2] : name];
+    if (!noun) return name;
+    const txt = !pos ? noun : N.pre ? `${pos} ${noun}` : `${noun} ${pos}`;
+    return txt.charAt(0).toUpperCase() + txt.slice(1);
+  }
+  // Libellé d'un choix tel qu'on le dit au pilote : « Neuf Mouillé » du jeu → « Neuf Pluie ».
+  const optText = (o) => String(o ?? "").trim().replace(/(^|\s)Mouill[ée]e?s?(?=\s|$)/gi, "$1Pluie");
+  // Choix que le jeu liste sans les proposer (« INVALID », « N/A », vides) : masqués.
+  const BAD_OPT = /^(invalid|n\/a|n\/v|n\/d)?$/i;
+  function validIdx(it) {
+    return (it.options || []).map((o, k) => (BAD_OPT.test(String(o).trim()) ? -1 : k)).filter((k) => k >= 0);
+  }
+  function tplPit() {
+    return `<div class="page pit" id="pt-root"><div id="pt-order"></div><div class="card"><div id="pt-menu"></div></div></div>`;
+  }
+  function updPit() {
+    const root = $("pt-root"); if (!root) return;
+    // Relecture du jeu : une demande confirmée (ou refusée) n'est plus « en attente ».
+    if (pitData && pitData.menu) for (const it of pitData.menu) if (pitSent[it.name] != null && (it.current === pitSent[it.name] || Date.now() - (pitSent["@" + it.name] || 0) > 6000)) { delete pitSent[it.name]; delete pitSent["@" + it.name]; }
+    const oh = orderCard();
+    if ($("pt-order").dataset.h !== oh) { $("pt-order").innerHTML = oh; $("pt-order").dataset.h = oh; }
+    // Liste ouverte ou en cours d'utilisation : on n'y touche pas.
+    if (root.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+    const mh = menuRows();
+    if (mh !== pitKey) { $("pt-menu").innerHTML = mh; pitKey = mh; }
+  }
+  async function pitSet(i, index) {
+    const it = pitData && pitData.menu && pitData.menu[i];
+    if (!it || !validIdx(it).includes(index)) return;
+    pitSent[it.name] = index; pitSent["@" + it.name] = Date.now();
+    updPit();
+    if (!(await post("/api/pit/set", { name: it.name, index }))) { delete pitSent[it.name]; updPit(); return; }
+    setTimeout(pitTick, 700);
+  }
+  $("view").addEventListener("click", async (e) => {
+    if (tpl !== "pit") return;
+    const a = e.target.closest("[data-ans]");
+    if (a) { a.disabled = true; await post("/api/pit/answer", { yes: a.dataset.ans === "1" }); return; }
+    const cat = e.target.closest("[data-cat]");
+    if (cat) { pitCat = cat.dataset.cat; pitKey = ""; updPit(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("[data-back]")) { pitCat = null; pitKey = ""; updPit(); return; }
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { pitSet(+pick.closest(".mrow").dataset.i, +pick.dataset.pick); return; }
+    const b = e.target.closest("[data-step]"); if (!b) return;
+    const row = b.closest(".mrow"); const i = +row.dataset.i; const it = pitData && pitData.menu && pitData.menu[i]; if (!it) return;
+    const cur = pitSent[it.name] != null ? pitSent[it.name] : it.current;
+    const ok = validIdx(it); const step = +b.dataset.step;
+    const next = step > 0 ? ok.find((k) => k > cur) : [...ok].reverse().find((k) => k < cur);
+    if (next != null) pitSet(i, next);
+  });
+  $("view").addEventListener("change", (e) => {
+    if (tpl !== "pit" || e.target.tagName !== "SELECT") return;
+    const row = e.target.closest(".mrow"); pitSet(+row.dataset.i, +e.target.value);
+    e.target.blur();
+  });
+  // Bandeau de quelques secondes sur tous les écrans : ce qui vient d'être fait au stand.
+  let pitBanKey = "";
+  function pitBanner(o) {
+    const el = $("pitban");
+    const show = o && o.state !== "pending" && (o.age_ms || 0) < 6000;
+    if (!show) { el.classList.add("hidden"); pitBanKey = ""; return; }
+    const key = o.state + "|" + (o.items || []).join("|");
+    if (key === pitBanKey && !el.classList.contains("hidden")) return;
+    pitBanKey = key;
+    const head = { done: T.pitDone, failed: T.pitFailed, cancelled: T.pitCancelled, stale: T.pitStale }[o.state] || "";
+    el.className = o.state === "done" ? "ok" : o.state === "failed" ? "bad" : "mute";
+    const items = (o.items || []).map((x) => `<span class="item">${esc(x)}</span>`).join("");
+    el.innerHTML = `<div class="pbhead">${esc(head)}</div>${items}<div class="meta">${o.source === "tablet" ? T.pitTablet : T.pitVoice}</div>`;
+  }
+  $("pitban").onclick = () => $("pitban").classList.add("hidden");
+
   // Une case dont le contenu dépasse : on réduit le texte de la page par paliers
   // (jusqu'à 62 %) ; si cela ne suffit pas, la page défile au lieu de couper.
   function fitPage(v) {
@@ -1345,12 +1662,14 @@
     if (!d || !d.connected || !d.session) { $("hdr").textContent = T.offline; $("live").className = ""; v.innerHTML = `<div class="empty">${T.offline}</div>`; shownTpl = ""; return; }
     $("live").className = $("app").classList.contains("stale") ? "bad" : "ok";
     $("hdr").textContent = `${devName ? devName + " · " : ""}${d.session.track} · ${remaining(d)}`;
-    const f = { timing: tplTiming, relative: tplRelative, engineer: tplEngineer, flags: tplFlags, inputs: tplInputs, gear: tplGear, tyres: tplTyres, map: tplMap, duel: tplDuel, tv: tplTv }[tpl] || tplTiming;
+    const f = { timing: tplTiming, relative: tplRelative, engineer: tplEngineer, flags: tplFlags, inputs: tplInputs, gear: tplGear, tyres: tplTyres, map: tplMap, duel: tplDuel, tv: tplTv, pit: tplPit }[tpl] || tplTiming;
     // Rafraîchi chaque seconde : défilements (vertical et tableaux) conservés.
     const same = shownTpl === tpl;
     // Pédales : la structure reste en place, seules les valeurs bougent (~15 fois par seconde).
     if (tpl === "inputs" && same && $("pi-g")) { updInputs(); return; }
     if (tpl === "gear" && same && $("gd-g")) { updGear(); return; }
+    // Stand : listes déroulantes en place (une liste ouverte ne se referme pas toute seule).
+    if (tpl === "pit" && same && $("pt-root")) { updPit(); return; }
     const top = v.scrollTop, xs = [...v.querySelectorAll(".card")].map((c) => [c.scrollLeft, c.scrollTop]);
     v.innerHTML = f(d);
     fitPage(v);
@@ -1359,6 +1678,7 @@
     shownTpl = tpl;
     if (tpl === "inputs") updInputs();
     if (tpl === "gear") updGear();
+    if (tpl === "pit") updPit();
   }
 
   // QR code de l'app : l'adresse porte le code (#code=123456) → connexion directe, puis le

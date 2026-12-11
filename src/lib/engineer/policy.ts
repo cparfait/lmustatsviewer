@@ -66,6 +66,8 @@ export interface PolicyCtx {
   budgets: boolean;
   /** Qualif, tour lancé en cours (ni tour de sortie, ni stands) : on se tait. */
   qualiFlying?: boolean;
+  /** Voiture hors d'état de se battre (gros dégâts, `crippled.ts`) : l'essentiel seul. */
+  crippled?: boolean;
 }
 
 /** Préfixes de clé → famille. Toute clé inconnue est une « décision » (jamais bridée). */
@@ -74,6 +76,17 @@ const SITUATION = ["pos:", "gap:", "closing:", "opening:", "leaderpit:"];
 const COMFORT = ["prefs:", "lap:", "group:lap", "sector:", "fastest", "delta", "race:half", "battery:saturated"];
 /** Stratégie gelée en fin de course (le box critique, lui, reste). */
 const STRATEGY = ["pit:open", "pit:closing", "rivalpit:", "leaderpit:", "posture:", "fuel:refuel"];
+/**
+ * Voiture hors d'état de se battre : seuls passent les drapeaux, la mécanique, les
+ * stands, les pénalités, les messages du jeu, les dangers devant et ce que le pilote
+ * a demandé. Le trafic (voitures qui arrivent, bleus, retour en piste), les écarts,
+ * les chronos et la stratégie de course se taisent, même critiques.
+ */
+const CRIPPLED_OK = [
+  "flag:", "mech:", "crash:", "pit:", "pitx:", "box:", "penalty", "pen:", "msg:", "sc:", "fo:",
+  "race:debrief", "race:chequered", "sub:", "watch:", "alarm:", "recall:", "vigie:", "hazard:", "sector:yellow", "sector:clear",
+  "weather:", "answer", "ask:",
+];
 /** Messages tolérés dans la voie des stands (`recall:` : l'accueil au circuit se dit au garage). */
 const PIT_LANE_OK = ["pit:", "vigie:", "watch:", "recall:"];
 
@@ -207,6 +220,8 @@ export class RadioPolicy {
 
   private allowed(c: Candidate, ctx: PolicyCtx, regime: RadioRegime): boolean {
     const cls = classOf(c);
+    // Gros dégâts : l'essentiel seul, avant toute autre règle (même la sécurité du trafic).
+    if (ctx.crippled && !starts(c.key, CRIPPLED_OK)) return false;
     // Un incident = un constat + un bilan : au-delà, ses annonces non critiques se taisent.
     if (this.incidentCapped(c, ctx)) return false;
     if (cls === "safety") return true;
@@ -226,7 +241,8 @@ export class RadioPolicy {
       if (ctx.qualiFlying && (cls === "situation" || cls === "comfort")) return false;
       if (ctx.isRace && ctx.racing) {
         const startCalm = this.lap1DoneAt == null || ctx.nowS - this.lap1DoneAt < START_CALM_S;
-        if (startCalm && !c.key.startsWith("formation")) return false;
+        // L'accueil au circuit n'est proposé qu'avant le départ (cf. useRaceEngineer).
+        if (startCalm && !c.key.startsWith("formation") && !c.key.startsWith("recall:")) return false;
         const endFreeze =
           (ctx.remainingS != null && ctx.remainingS <= END_FREEZE_S) ||
           (ctx.lapsLeft != null && ctx.lapsLeft <= END_FREEZE_LAPS);

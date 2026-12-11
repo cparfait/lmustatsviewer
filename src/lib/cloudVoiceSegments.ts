@@ -25,7 +25,8 @@ import { ttsWords } from "@/lib/ttsWords";
 /**
  * Accord du nombre avec le nom qui suit : `plain` = nombre seul (« P un »,
  * « eins »), `masc` / `fem` = devant un nom (« un tour », « une minute »,
- * « una vuelta », « eine Runde »). Ne change que les nombres finissant par 1.
+ * « una vuelta », « eine Runde »). Ne change que les nombres finissant par 1
+ * (et par 2 en portugais : « duas voltas »).
  */
 export type NumForm = "plain" | "masc" | "fem";
 
@@ -96,6 +97,29 @@ function it99(n: number, form: NumForm): string {
   return `${base}${u === 3 ? "tré" : u === 1 && form === "fem" ? "una" : IT_U[u]}`;
 }
 
+const PT_U = [
+  "zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove",
+  "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
+];
+const PT_T = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+
+/** Portugais : « um / uma » et « dois / duas » s'accordent (aussi dans « vinte e duas »). */
+function ptUnit(u: number, form: NumForm): string {
+  if (form === "fem" && u === 1) return "uma";
+  if (form === "fem" && u === 2) return "duas";
+  return PT_U[u];
+}
+
+function pt99(n: number, form: NumForm): string {
+  if (n < 10) return ptUnit(n, form);
+  if (n < 20) return PT_U[n];
+  const u = n % 10;
+  const t = PT_T[Math.floor(n / 10)];
+  return u === 0 ? t : `${t} e ${ptUnit(u, form)}`;
+}
+
+const PT_H = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+
 const DE_U = [
   "null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun",
   "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
@@ -113,7 +137,8 @@ function de99(n: number, form: NumForm): string {
 
 const code2 = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
-function words99(n: number, lang: string, form: NumForm): string {
+/** Nombre de 0 à 99 en toutes lettres (forme `form`). */
+export function words99(n: number, lang: string, form: NumForm): string {
   switch (code2(lang)) {
     case "fr":
       return fr99(n, form);
@@ -123,6 +148,8 @@ function words99(n: number, lang: string, form: NumForm): string {
       return it99(n, form);
     case "de":
       return de99(n, form);
+    case "pt":
+      return pt99(n, form);
     default:
       return en99(n);
   }
@@ -142,6 +169,12 @@ function hundredsWord(h: number, exact: boolean, lang: string, form: NumForm): s
       return h === 1 ? "cento" : `${IT_U[h]}cento`;
     case "de":
       return h === 1 ? "hundert" : `${DE_U[h]}hundert`;
+    case "pt": {
+      // « cem » seul, « cento e três » ; « duzentas voltas » au féminin.
+      if (h === 1) return exact ? "cem" : "cento e";
+      const head = form === "fem" ? PT_H[h].replace(/os$/, "as") : PT_H[h];
+      return exact ? head : `${head} e`;
+    }
     default:
       return `${EN_U[h]} hundred${exact ? "" : " and"}`;
   }
@@ -261,6 +294,10 @@ const NOUN_GENDER: Record<string, { fem?: RegExp; masc?: RegExp }> = {
     fem: /^(runden?|sekunden?|minuten?|kurven?|stunden?)$/i,
     masc: /^(grad|prozent|meter|zehntel|liter|stopps?|alarme?|mal|platz)$/i,
   },
+  pt: {
+    fem: /^(voltas?|paradas?|vez|vezes|horas?|curvas?|posi(ção|ções)|décimas?|saídas?|seguidas)$/i,
+    masc: /^(segundos?|graus?|por|metros?|minutos?|litros?|carros?|lugares?|décimos?|avisos?|alertas?|pontos?|cliques?)$/i,
+  },
 };
 
 /** Accord d'un nombre suivi de `after` (texte fixe du gabarit après la variable). */
@@ -315,10 +352,23 @@ const TRACK_NAME_KEYS: ReadonlySet<string> = new Set(["vArrival", "vArrivalFirst
 /** Longueur maximale d'un nom de circuit : au-delà, la découpe a pris une phrase entière. */
 const NAME_MAX_CHARS = 60;
 
-/** Clés d'annonce reconnues : `live.v*` (ingénieur, coach), `live.sp*` (réponses), `live.in*` (délais). */
+/**
+ * Clés d'annonce reconnues : `live.v*` (ingénieur, coach), `live.sp*` et `live.a*`
+ * (réponses), `live.in*` (délais), `live.note*` (notes vocales) et les réponses aux
+ * ordres du stand (`live.pitCmd*`, `pitReq*`, `pitAdj*`, `pitNext*`, `pitEnergy*`, `pitLoss*`).
+ */
 export function isSegmentTemplateKey(key: string): boolean {
-  return /^(v|sp|in)[A-Z]/.test(key);
+  return /^(v|sp|in|a|note|pit(?:Cmd|Req|Adj|Next|Energy|Loss|Say))[A-Z]/.test(key);
 }
+
+/**
+ * Annonces du stand dont la variable est une **liste de réglages** (« Je mets {{what}}.
+ * Dis oui pour confirmer ») : la valeur est elle-même faite de phrases connues
+ * (`live.pitSay*` : « Neuf Pluie », « 121 litres, 26 tours »…, et remarques du stand),
+ * recollées morceau par morceau. Une valeur inconnue (libellé brut du jeu) → Piper.
+ */
+const LIST_SLOT_KEYS: ReadonlySet<string> = new Set(["spPitOrderConfirm", "spPitOrderConfirmNotes", "pitCmdDone"]);
+const LIST_SLOTS: ReadonlySet<string> = new Set(["what", "notes"]);
 
 export interface SegmentEntry {
   /** Suffixe sous `live.` (ex. « vFuelLaps »). */
@@ -331,7 +381,7 @@ const PLACEHOLDER_RE = /\{\{\s*(\w+)\s*\}\}/g;
 const EDGE_PUNCT_RE = /^[\s,.;:!?—–-]+|[\s,.;:!?—–-]+$/g;
 const PUNCT_RE = /[,.;:!?—–]/;
 
-const stripEdges = (s: string) => s.replace(EDGE_PUNCT_RE, "");
+export const stripEdges = (s: string) => s.replace(EDGE_PUNCT_RE, "");
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
 
 interface CompiledVariant {
@@ -354,11 +404,12 @@ export interface SegmentLexicon {
   known: Set<string>;
   /** Morceaux des phrases-valeurs (`SEGMENT_PHRASE_KEYS`). */
   phraseSegments: string[];
-  /** Noms de classe dits à la radio : brut (« LMP2 ») → morceau normalisé (« L M P 2 »). */
+  /** Noms de classe dits à la radio : brut (« LMP2 ») → morceau normalisé (« LMP deux »). */
   classes: Map<string, string>;
 }
 
 function compileVariant(key: string, variant: string, allowCls = false): CompiledVariant | null {
+  const listed = LIST_SLOT_KEYS.has(key);
   const v = variant.replace(/[\s,.;:!?]+$/, "");
   const fixed: string[] = [];
   const slots: string[] = [];
@@ -370,7 +421,7 @@ function compileVariant(key: string, variant: string, allowCls = false): Compile
   }
   fixed.push(v.slice(last));
   if (slots.length === 0) return null;
-  if (slots.some((s) => FREE_TEXT_VARS.has(s) && !(allowCls && s === "cls"))) return null;
+  if (slots.some((s) => FREE_TEXT_VARS.has(s) && !(allowCls && s === "cls") && !(listed && LIST_SLOTS.has(s)))) return null;
   for (let i = 1; i < fixed.length; i++) {
     // Deux variables collées : découpe ambiguë. Lettre collée après : ordinal (« 3ᵉ »).
     if (i < fixed.length - 1 && fixed[i] === "") return null;
@@ -480,8 +531,9 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
     for (const cv of lex.variants) {
       const named = TRACK_NAME_KEYS.has(cv.key);
       const classed = lex.classes.size > 0 && cv.slots.includes("cls");
-      // Sans chiffre, seul un gabarit à nom de circuit ou de classe peut encore reconnaître le passage.
-      if (!digits && !named && !classed) continue;
+      const listed = LIST_SLOT_KEYS.has(cv.key);
+      // Sans chiffre, seul un gabarit à nom de circuit, de classe ou à liste peut encore reconnaître le passage.
+      if (!digits && !named && !classed && !listed) continue;
       if (cv.head && !s.startsWith(cv.head.trimStart())) continue;
       const m = cv.re.exec(s);
       if (!m) continue;
@@ -497,10 +549,12 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
             : cv.slots[i] === "cls"
               ? (lex.classes.get(stripEdges(value)) ?? null)
               : null;
-        const segs =
-          valueSegments(value, lex.lang, cv.forms[i]) ??
-          (name ? [{ text: name, pauseMs: 0 }] : null) ??
-          (depth < MAX_DEPTH ? matchSpan(value, lex, depth + 1, memo) : null);
+        const list = listed && LIST_SLOTS.has(cv.slots[i]);
+        const segs = list
+          ? (matchSpan(value, lex, depth + 1, memo) ?? listSegments(value, lex, memo))
+          : (valueSegments(value, lex.lang, cv.forms[i]) ??
+            (name ? [{ text: name, pauseMs: 0 }] : null) ??
+            (depth < MAX_DEPTH ? matchSpan(value, lex, depth + 1, memo) : null));
         if (!segs) okAll = false;
         else {
           pushAll(out, segs, pending || (out.length ? PAUSE_WORD_MS : 0));
@@ -543,6 +597,12 @@ function cover(text: string, cuts: number[], lex: SegmentLexicon, memo: Map<stri
   return best[0];
 }
 
+/** Valeur-liste (« Neuf Pluie, Tout réparer ») : chaque élément doit être reconnu. */
+function listSegments(value: string, lex: SegmentLexicon, memo: Map<string, Segment[] | null>): Segment[] | null {
+  const cuts = punctCuts(value);
+  return cuts.length ? cover(value, cuts, lex, memo) : null;
+}
+
 /** Frontières après une ponctuation suivie d'un blanc (fin de fragment). */
 function punctCuts(text: string): number[] {
   return [...text.matchAll(/[,.;:!?—–]\s+/g)].map((m) => m.index! + m[0].length);
@@ -563,7 +623,7 @@ export function assembleSegments(raw: string, lex: SegmentLexicon): Segment[] | 
   if (!text) return null;
   // Sans chiffre, une phrase est fixe et préparée entière ; pas l'accueil, qui nomme le circuit.
   const opensWithTrack = lex.variants.some(
-    (cv) => TRACK_NAME_KEYS.has(cv.key) && cv.head && text.startsWith(cv.head.trimStart()),
+    (cv) => (TRACK_NAME_KEYS.has(cv.key) || LIST_SLOT_KEYS.has(cv.key)) && cv.head && text.startsWith(cv.head.trimStart()),
   );
   if (!/\d/.test(text) && !opensWithTrack && !mentionsClass(text, lex)) return null;
   const memo = new Map<string, Segment[] | null>();

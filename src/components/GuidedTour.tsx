@@ -40,6 +40,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
+import { TourGuide, TOUR_GUIDE_RATIO } from "@/components/TourGuide";
 import { narrate, setTourVoiceEnabled, stopNarration, tourVoiceEnabled } from "@/lib/tourNarration";
 import { onSpeechEvent } from "@/lib/voice";
 import { useTourStore } from "@/stores/tour";
@@ -68,6 +69,10 @@ const PAD = 6;
 const CARD_W = 620;
 /** Hauteur estimée de la bulle (choix au-dessus / au-dessous de l'élément). */
 const CARD_H = 400;
+/** Le pilote qui présente : hauteur, largeur (proportions de l'image) et écart à la bulle (px). */
+const GUIDE_H = 280;
+const GUIDE_W = Math.round(GUIDE_H * TOUR_GUIDE_RATIO);
+const GUIDE_GAP = 18;
 
 interface Box {
   top: number;
@@ -227,7 +232,11 @@ export function GuidedTour() {
   const spaceAbove = box ? box.top - gap - 12 : 0;
   const anchor = box && Math.max(spaceBelow, spaceAbove) >= 260 ? box : null;
 
-  // Bulle près de l'élément si elle tient dans l'écran, sinon au centre.
+  // Bulle près de l'élément si elle tient dans l'écran, sinon au centre. Le pilote se tient
+  // à gauche de la bulle s'il y a la place, sinon à droite (retourné, il regarde toujours la
+  // bulle) ; fenêtre trop étroite : il s'efface.
+  const guideRoom = GUIDE_W + GUIDE_GAP;
+  let guideSide: "left" | "right" | null = null;
   let cardStyle: React.CSSProperties;
   let maxHeight: number | string = "calc(100dvh - 24px)";
   let arrowLeft = 0;
@@ -241,9 +250,17 @@ export function GuidedTour() {
       ? { position: "fixed", top: anchor.bottom + gap, left, width: cardW }
       : { position: "fixed", bottom: vh - anchor.top + gap, left, width: cardW };
     arrowLeft = Math.max(20, Math.min(cardW - 20, center - left));
+    if (left >= guideRoom + 12) guideSide = "left";
+    else if (vw - left - cardW >= guideRoom + 12) guideSide = "right";
   } else {
-    cardStyle = { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "min(720px, calc(100% - 24px))" };
+    // Bulle centrée : pilote et bulle centrés ensemble (bulle un peu plus étroite au besoin).
+    const narrowed = Math.min(720, vw - 24 - guideRoom);
+    if (narrowed >= 460) guideSide = "left";
+    const width = guideSide ? narrowed : Math.min(720, vw - 24);
+    const left = (vw - width + (guideSide ? guideRoom : 0)) / 2;
+    cardStyle = { position: "fixed", top: "50%", left, transform: "translateY(-50%)", width };
   }
+  const talking = voiceOn && speaking;
 
   return (
     // Un clic à côté de la bulle ne ferme PAS la visite (fermeture accidentelle) : le
@@ -276,6 +293,18 @@ export function GuidedTour() {
       )}
 
       <div style={cardStyle}>
+        {guideSide && (
+          <TourGuide
+            talking={talking}
+            facing={guideSide === "left" ? "right" : "left"}
+            className="animate-tour-guide-in absolute bottom-0"
+            style={{
+              height: GUIDE_H,
+              width: GUIDE_W,
+              [guideSide === "left" ? "right" : "left"]: `calc(100% + ${GUIDE_GAP}px)`,
+            }}
+          />
+        )}
         <div
           // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
           className="animate-tour-pop-in relative rounded-2xl bg-background ring-2 ring-primary/80"
@@ -292,6 +321,19 @@ export function GuidedTour() {
                 below ? "-top-[8px] bg-primary" : "-bottom-[8px] border-b-2 border-r-2 border-primary/80 bg-muted",
               )}
               style={{ left: arrowLeft - 7 }}
+            />
+          )}
+
+          {/* Queue de la bulle vers la bouche du pilote. */}
+          {guideSide && (
+            <span
+              className={cn(
+                "absolute z-0 h-4 w-4 rotate-45 bg-background",
+                guideSide === "left"
+                  ? "-left-[9px] border-b-2 border-l-2 border-primary/80"
+                  : "-right-[9px] border-r-2 border-t-2 border-primary/80",
+              )}
+              style={{ top: `max(24px, calc(100% - ${Math.round(GUIDE_H * 0.62)}px))` }}
             />
           )}
 

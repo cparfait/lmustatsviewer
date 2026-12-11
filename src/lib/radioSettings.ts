@@ -6,8 +6,7 @@
  */
 
 import type { WheelBinding } from "@/lib/api";
-import type { PressureUnit, PressureWindow } from "@/lib/engineer/pressures";
-import { sanitizeTuning, type SpotterTuning } from "@/lib/engineer/proximity";
+import type { PressureUnit, PressureUnitChoice, PressureWindow } from "@/lib/engineer/pressures";
 
 /**
  * Familles d'annonces ajoutées (actives par défaut : information pure), sauf
@@ -32,7 +31,6 @@ export const RADIO_EXTRAS = [
   "paceTiers",
   "driverSwap",
   // Veille du 2026-12-02 : activées par défaut (décision du mainteneur, 2026-12-02).
-  "pitReadback",
   "penaltyMenu",
   "cautionPit",
   "lapReports",
@@ -40,6 +38,8 @@ export const RADIO_EXTRAS = [
   "pitEntry",
   "hazards",
   "limitsPace",
+  // Demande d'un utilisateur (2026-12-09) : abandon d'une voiture devant.
+  "retirements",
 ] as const;
 export type RadioExtra = (typeof RADIO_EXTRAS)[number];
 
@@ -80,16 +80,14 @@ export function parseWheelActions(raw: string | undefined | null): Partial<Recor
   return out;
 }
 
-export function parseSpotterTuning(raw: string | undefined | null): SpotterTuning {
-  try {
-    return sanitizeTuning(JSON.parse(raw || "{}") as Partial<SpotterTuning>);
-  } catch {
-    return sanitizeTuning(null);
-  }
-}
 
 export function parsePressureUnit(raw: string | undefined | null): PressureUnit {
   return raw === "bar" || raw === "psi" ? raw : "kPa";
+}
+
+/** Choix enregistré : une unité, ou « game » (unité du jeu, défaut). */
+export function parsePressureUnitChoice(raw: string | undefined | null): PressureUnitChoice {
+  return raw === "kPa" || raw === "bar" || raw === "psi" ? raw : "game";
 }
 
 /** Fenêtres de pression à chaud par classe (kPa). */

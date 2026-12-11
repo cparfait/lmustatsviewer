@@ -220,7 +220,7 @@ que Piper, à côté du Coach IA local (Ollama).
 - **Voix** : `default` = voix livrée avec le modèle (anglaise) ; `ref` = voix clonée par
   langue à partir de ~10 s de la voix Piper par défaut (Pierre, Ryan, Sharvard,
   Thorsten, Serena).
-- Scripts : `chatterbox_bench.py` (banc), `local_tts_server.py` (serveur de test).
+- Scripts : `chatterbox_bench.py` (banc) ; le serveur de test `local_tts_server.py` a été retiré (D-55).
 
 | Langue | Voix | Médiane (ms) | Audio (s) | Temps / audio | CER Whisper | Piper par défaut |
 |---|---|---:|---:|---:|---:|---:|
@@ -273,12 +273,8 @@ Ajouté à la voix en ligne (Config → Audio / Voix) : un serveur sur le PC du 
 au format OpenAI `/v1/audio/speech` (+ `/v1/audio/voices` pour la liste), sans clé.
 Adresse par défaut `http://127.0.0.1:8880`. Le relais Rust n'accepte, pour ce cas, que
 la boucle locale (`127.0.0.1`, `localhost`, `::1`), en HTTP ou HTTPS. Préparation
-gratuite (coût estimé 0). Compatible avec `local_tts_server.py` (Chatterbox) et en
-principe avec Kokoro-FastAPI (même port par défaut ; non essayé).
-
-```bash
-python -I scripts/voice-eval/local_tts_server.py --voices <dossier de .wav de 5-10 s>
-```
+gratuite (coût estimé 0). Le joueur lance lui-même son serveur (Kokoro-FastAPI, Chatterbox…) ;
+l'app ne l'installe ni ne le démarre plus (D-55, `local_tts_server.py` retiré).
 
 ## Reproduire
 

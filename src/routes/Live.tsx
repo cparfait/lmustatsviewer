@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Radio as RadioIcon } from "lucide-react";
 import { RadioReviewModal } from "@/components/RadioReviewModal";
 import { gameForecast, restStatus } from "@/lib/lmuRest";
@@ -48,11 +48,14 @@ import {
   Check,
   PauseCircle,
   Settings2,
+  Play,
+  HelpCircle,
   Volume2,
   VolumeX,
   Tablet,
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
+import { useLmuRunning } from "@/stores/lmuRunning";
 import { Header } from "@/components/layout/Header";
 import { ThemeIcon } from "@/components/ThemePicker";
 import { LiveCoachPanel } from "@/components/AICoachPanel";
@@ -142,6 +145,8 @@ export function Live() {
   const [starting, setStarting] = useState(true);
   // null = vérification en cours, true/false = résultat
   const [pluginInstalled, setPluginInstalled] = useState<boolean | null>(null);
+  // Activation dans CustomPluginVariables.JSON : false = DLL là mais désactivée.
+  const [pluginEnabled, setPluginEnabled] = useState<boolean | null>(null);
   const lmuPath = useAppStore((s) => s.lmuPath);
   const voiceAnnouncements = useAppStore((s) => s.voiceAnnouncements);
   const { t, i18n } = useTranslation();
@@ -165,13 +170,22 @@ export function Live() {
       .catch(() => {});
   }, [voiceAnnouncements, i18n.language, t]);
 
-  // Vérification de la présence du plugin au montage
-  useEffect(() => {
+  // Présence + activation du plugin. Relu au montage et après chaque action du
+  // guide (installation, activation), sinon l'écran ne montre jamais le résultat.
+  const refreshPluginState = useCallback(() => {
     systemApi
       .checkPluginInstalled(lmuPath)
       .then(setPluginInstalled)
       .catch(() => setPluginInstalled(null));
+    systemApi
+      .checkPluginEnabled(lmuPath)
+      .then(setPluginEnabled)
+      .catch(() => setPluginEnabled(null));
   }, [lmuPath]);
+
+  useEffect(() => {
+    refreshPluginState();
+  }, [refreshPluginState]);
 
   useEffect(() => {
     let unlisten: UnlistenFn | null = null;
@@ -235,28 +249,239 @@ export function Live() {
   }
 
   // Jamais eu de session dans cette visite → écrans d'information classiques.
-  if (!connected) return <InfoScreen kind="no-game" pluginInstalled={pluginInstalled} lmuPath={lmuPath} />;
-  if (paused) return <InfoScreen kind="paused" pluginInstalled={pluginInstalled} lmuPath={lmuPath} />;
-  return <InfoScreen kind="no-session" pluginInstalled={pluginInstalled} lmuPath={lmuPath} />;
+  if (!connected)
+    return (
+      <InfoScreen
+        kind="no-game"
+        pluginInstalled={pluginInstalled}
+        pluginEnabled={pluginEnabled}
+        lmuPath={lmuPath}
+        onPluginChanged={refreshPluginState}
+      />
+    );
+  if (paused)
+    return (
+      <InfoScreen
+        kind="paused"
+        pluginInstalled={pluginInstalled}
+        lmuPath={lmuPath}
+        onPluginChanged={refreshPluginState}
+      />
+    );
+  return (
+    <InfoScreen
+      kind="no-session"
+      pluginInstalled={pluginInstalled}
+      lmuPath={lmuPath}
+      source={data?.diag?.source ?? ""}
+      onPluginChanged={refreshPluginState}
+    />
+  );
 }
 
 type OverlayKind = "paused" | "no-session" | "no-game";
 
 // ── Écran d'information (jeu non lancé / pas de session) ─────────────────────
 
+/**
+ * Données à zéro pour l'aperçu : le vrai `Dashboard` est rendu derrière la
+ * modale, avec les mêmes composants et les mêmes jetons de thème que le direct.
+ * Seuls des exemplaires anonymes remplissent le classement, pour ne pas montrer
+ * la page vide.
+ */
+const PREVIEW_WHEEL: LiveWheel = {
+  temp: 0,
+  temp3: [0, 0, 0],
+  inner_temp: 0,
+  wear: 1,
+  brake_temp: 0,
+  pressure: 0,
+  camber: 0,
+  grip_fract: 1,
+  surface: 0,
+  flat: false,
+  detached: false,
+  rotation: 0,
+  lat_patch_vel: 0,
+  long_patch_vel: 0,
+  slip_ratio: 0,
+};
+
+function previewStanding(position: number): LiveStanding {
+  return {
+    position,
+    class_position: position,
+    driver: "",
+    vehicle_name: "",
+    vehicle_class: "GT3",
+    last_lap_time: 0,
+    best_lap_time: 0,
+    time_behind_leader: 0,
+    laps_behind_leader: 0,
+    time_behind_next: 0,
+    is_player: false,
+    in_pits: false,
+    current_sector: 0,
+    last_s1: 0,
+    last_s2: 0,
+    last_s3: 0,
+    is_class_best_lap: false,
+    is_class_best_s1: false,
+    is_class_best_s2: false,
+    is_class_best_s3: false,
+    total_laps: 0,
+    num_pitstops: 0,
+    num_penalties: 0,
+    pos_x: 0,
+    pos_z: 0,
+    finish_status: 0,
+    lap_dist: 0,
+  };
+}
+
+const PREVIEW_LIVE: LiveData = {
+  connected: true,
+  paused: false,
+  telemetry: {
+    gear: 0,
+    max_gears: 6,
+    rpm: 0,
+    max_rpm: 8000,
+    speed_kmh: 0,
+    lap_dist: 0,
+    lap_dist_est: 0,
+    throttle: 0,
+    brake: 0,
+    steering: 0,
+    clutch: 0,
+    fuel: 0,
+    fuel_capacity: 100,
+    fuel_consumption: 0,
+    fuel_laps_remaining: 0,
+    water_temp: 0,
+    oil_temp: 0,
+    engine_torque: 0,
+    turbo_boost: 0,
+    rear_brake_bias: 0,
+    speed_limiter: false,
+    headlights: false,
+    overheating: false,
+    anti_stall: false,
+    front_flap: false,
+    rear_flap: false,
+    front_compound: "",
+    rear_compound: "",
+    g_long: 0,
+    g_lat: 0,
+    g_vert: 0,
+    last_impact_magnitude: 0,
+    damage_total: 0,
+    damage_zones: [],
+    wheels: [PREVIEW_WHEEL, PREVIEW_WHEEL, PREVIEW_WHEEL, PREVIEW_WHEEL],
+  },
+  player: {
+    driver: "—",
+    vehicle: "—",
+    position: 14,
+    last_lap_time: 0,
+    best_lap_time: 0,
+    current_lap_time: 0,
+    last_sectors: [0, 0, 0],
+    best_sectors: [0, 0, 0],
+    lap_delta: 0,
+    total_laps: 0,
+    num_pitstops: 0,
+    num_penalties: 0,
+    pit_state: 0,
+    flag: 0,
+    finish_status: 0,
+  },
+  session: {
+    track: "Circuit of the Americas",
+    session: 1,
+    session_time: 0,
+    end_et: 0,
+    max_laps: 0,
+    num_vehicles: 17,
+    track_length: 0,
+    game_phase: 5,
+  },
+  standings: Array.from({ length: 8 }, (_, i) => previewStanding(i + 1)),
+  weather: {
+    air_temp: 22,
+    track_temp: 25,
+    wind_speed: 0,
+    wind_dir_deg: 0,
+    rain: 0,
+    path_wetness_avg: 0,
+    path_wetness_max: 0,
+  },
+  flags: { game_phase: 5, yellow_flag_state: 0, sector_flags: [0, 0, 0] },
+  extended: {
+    tc: 0,
+    abs: 0,
+    tc_max: 0,
+    abs_max: 0,
+    tc_slip: 0,
+    tc_slip_max: 0,
+    tc_cut: 0,
+    tc_cut_max: 0,
+    motor_map: 0,
+    virtual_energy: 0,
+    state_of_charge: 0,
+    regen: 0,
+    battery_charge: 0,
+    boost_state: 0,
+    lift_coast: 0,
+    track_limits: 0,
+    track_limits_per_penalty: 0,
+    gap_ahead: 0,
+    gap_behind: 0,
+    stability_control: 0,
+    auto_shift: 0,
+    auto_clutch: 0,
+    fuel_mult: 1,
+    tire_mult: 1,
+    pit_speed_limit: 60,
+    status_message: "",
+    damage_max_impact: 0,
+    damage_accum_impact: 0,
+    game_version: "",
+  },
+  track_layout: null,
+  track_points: [],
+  track_dists: [],
+};
+
 function InfoScreen({
   kind,
   pluginInstalled,
+  pluginEnabled = null,
   lmuPath,
+  source = "",
+  onPluginChanged,
 }: {
   kind: "connecting" | "no-game" | "no-session" | "paused";
   pluginInstalled: boolean | null;
+  /** false = DLL présente mais désactivée dans le jeu ; null = inconnu. */
+  pluginEnabled?: boolean | null;
   lmuPath: string;
+  /** Source du direct : « native » = le plugin n'a pas été chargé par ce lancement. */
+  source?: "plugin" | "native" | "";
+  /** Relit l'état du plugin après une installation ou une activation. */
+  onPluginChanged?: () => void;
 }) {
+  // DLL là mais désactivée : même traitement qu'absente (guide ouvert d'office).
+  const pluginDisabled = pluginInstalled === true && pluginEnabled === false;
+  const pluginProblem = pluginInstalled === false || pluginDisabled;
   const { t } = useTranslation();
   // Tutoriel d'installation : auto-déployé si plugin absent, sinon accessible
   // à la demande (lien) sur tous les écrans d'information.
   const [showTuto, setShowTuto] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  // Partagé avec l'en-tête : passé au vert dès que le jeu tourne, même si le
+  // direct n'a pas encore reçu de données.
+  const lmuRunning = useLmuRunning();
   const cfg = {
     connecting: {
       icon: <Loader2 className="h-12 w-12 animate-spin text-primary" />,
@@ -264,20 +489,35 @@ function InfoScreen({
       text: t("live.infoConnectingText"),
     },
     "no-game": {
-      icon: pluginInstalled === false
-        ? <AlertTriangle className="h-12 w-12 text-amber-400" />
-        : <WifiOff className="h-12 w-12 text-muted-foreground" />,
-      title: pluginInstalled === false
-        ? t("live.pluginMissingTitle")
-        : t("live.infoNoGameTitle"),
-      text: pluginInstalled === false
-        ? t("live.pluginMissingText")
-        : t("live.noSimHint"),
+      // Icône compacte du bandeau ; l'illustration est dans le corps de la modale.
+      icon: pluginProblem ? (
+        <AlertTriangle className="h-12 w-12 text-amber-400" />
+      ) : (
+        <WifiOff className="h-12 w-12" />
+      ),
+      // Jeu lancé mais aucune donnée : le titre ne peut plus dire « pas lancé ».
+      title: lmuRunning
+        ? t("live.infoGameStartingTitle")
+        : pluginInstalled === false
+          ? t("live.pluginMissingTitle")
+          : pluginDisabled
+            ? t("live.pluginDisabledTitle")
+            : t("live.infoNoGameTitle"),
+      text: lmuRunning
+        ? t("live.infoGameStartingText")
+        : pluginInstalled === false
+          ? t("live.pluginMissingText")
+          : pluginDisabled
+            ? t("live.pluginDisabledText")
+            : // Plugin installé et activé : ne plus laisser croire qu'il manque.
+              t("live.noSimHintReady"),
     },
     "no-session": {
       icon: <Flag className="h-12 w-12 text-yellow-500" />,
       title: t("live.infoNoSessionTitle"),
-      text: t("live.infoNoSessionText"),
+      // Phrase d'accroche courte ; les étapes et l'avertissement plugin suivent
+      // dans le corps, pour être explicites.
+      text: t("live.infoNoSessionLead"),
     },
     paused: {
       icon: <PauseCircle className="h-12 w-12 text-primary" />,
@@ -291,38 +531,175 @@ function InfoScreen({
       {/* Menu de navigation : hors session active, on garde l'accès à l'app
           (sinon l'écran d'info plein écran bloquait toute navigation). */}
       <Header />
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 select-none px-4">
-      {/* Explication ouverte à la demande : elle prend toute la place, sans l'en-tête. */}
-      {!showTuto && (
+      <div className="relative flex-1 overflow-hidden">
+      {/* Aperçu du direct en fond (jeu fermé ou sans séance) : on montre la page
+          avant d'y être, et l'aperçu suit le thème actif. */}
+      {(kind === "no-game" || kind === "no-session") && (
         <>
-          {cfg.icon}
-          <div className="text-center max-w-md">
-            <p className="text-lg font-semibold">{cfg.title}</p>
-            <p className="text-sm text-muted-foreground mt-1">{cfg.text}</p>
+          <div className="pointer-events-none absolute inset-0 select-none overflow-hidden opacity-70 blur-[1px]">
+            <Dashboard data={PREVIEW_LIVE} hideFlagHalo />
           </div>
+          <div className="pointer-events-none absolute inset-0 bg-background/40" />
         </>
       )}
+      {/* `absolute inset-0` : garantit le centrage vertical même si le parent
+          n'a pas de hauteur explicite (sinon la carte restait collée en haut). */}
+      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 overflow-y-auto select-none px-4 py-8">
+      {/* Explication ouverte à la demande : elle prend toute la place, sans l'en-tête. */}
+      {!showTuto && (
+        // Carte « modale » posée au centre : l'écran vide devient un bloc lisible
+        // au lieu d'un texte flottant sur le fond.
+        <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl">
+          {/* Bandeau : même gabarit que la visite guidée (icône, libellé, titre). */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-4 pt-5 text-primary-foreground">
+            <div className="pointer-events-none absolute -right-5 -top-7 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
+              {cfg.icon}
+            </div>
+            <div className="relative flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
+                {cfg.icon}
+              </div>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em]">
+                  {t("live.infoBadge")}
+                </p>
+                <h2 className="text-lg font-bold leading-snug sm:text-2xl">{cfg.title}</h2>
+              </div>
+            </div>
+          </div>
 
-      {/* Guide d'installation — auto-déployé si plugin absent, sinon sur demande */}
-      {kind !== "connecting" && (pluginInstalled === false || showTuto) && (
-        <PluginInstallGuide lmuPath={lmuPath} t={t} />
-      )}
-      {kind !== "connecting" && pluginInstalled !== false && !showTuto && (
-        <button
-          type="button"
-          onClick={() => setShowTuto(true)}
-          className="text-xs text-primary hover:underline"
-        >
-          {t("live.pluginTutoShow")}
-        </button>
+          <div className="space-y-3 px-5 py-5 sm:px-6">
+            <p className="text-center text-base leading-relaxed text-muted-foreground">
+              {cfg.text}
+            </p>
+            {kind === "no-session" && (
+              <div className="space-y-2 text-left">
+                {[t("live.infoNoSessionStep1"), t("live.infoNoSessionStep2")].map(
+                  (step, i) => (
+                    <div
+                      key={i}
+                      className="flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/40 px-3 py-2.5 text-sm leading-relaxed"
+                    >
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
+                        {i + 1}
+                      </span>
+                      <span>{step}</span>
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+            {kind === "no-session" && source === "native" && (
+              <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
+                {t("live.infoNoSessionNoPluginText")}
+              </p>
+            )}
+            {kind === "no-session" && (
+              <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {t("live.infoNoSessionWaiting")}
+              </p>
+            )}
+            {kind === "no-game" && pluginInstalled === true && pluginEnabled === true && (
+              <p className="flex items-center justify-center gap-1.5 text-xs text-success">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {t("live.pluginReadyShort")}
+              </p>
+            )}
+            {(kind === "no-game" || kind === "no-session") && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowTuto(true)}
+                  className={cn(
+                    "inline-flex items-center gap-1",
+                    kind === "no-session" || (pluginInstalled === true && !pluginDisabled)
+                      ? "text-xs text-muted-foreground hover:text-foreground hover:underline"
+                      : "text-xs text-primary hover:underline",
+                  )}
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  {kind === "no-session" || (pluginInstalled === true && !pluginDisabled)
+                    ? t("live.pluginTutoShowReady")
+                    : t("live.pluginTutoShow")}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-5 py-3">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> {t("live.quit")}
+            </Link>
+            {kind === "no-game" && lmuRunning && (
+              <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-700 px-4 py-2 text-sm font-medium text-white dark:border-emerald-300 dark:bg-emerald-400 dark:text-emerald-950">
+                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                {t("header.lmuRunning")}
+              </span>
+            )}
+            {/* Lancement en cours : Steam démarre le jeu, le processus n'est pas
+                encore là — on le dit, au lieu de laisser « Lancer ». */}
+            {kind === "no-game" && !lmuRunning && launching && (
+              <span className="inline-flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm font-medium text-amber-300">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t("live.launchingGame")}
+              </span>
+            )}
+            {kind === "no-game" && !lmuRunning && !launching && (
+              <button
+                type="button"
+                disabled={!lmuPath || launching}
+                onClick={async () => {
+                  if (!lmuPath) return;
+                  setLaunching(true);
+                  try {
+                    const how = await invoke<string>("launch_lmu", { lmuPath });
+                    toast(
+                      how === "running"
+                        ? t("header.lmuAlreadyRunning")
+                        : t("header.lmuLaunching"),
+                    );
+                  } catch (e) {
+                    setLaunching(false);
+                    toastError(t("header.lmuLaunchError", { error: String(e) }));
+                  } finally {
+                    // Steam peut mettre du temps : on garde « se lance… » tant
+                    // que le processus n'est pas détecté (l'état vert prend le
+                    // relais dès qu'il apparaît).
+                    setTimeout(() => setLaunching(false), 60000);
+                  }
+                }}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+              >
+                {launching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Play className="h-4 w-4 fill-current" />
+                )}
+                {t("header.playLmu")}
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
-      <Link
-        to="/"
-        className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> {t("live.quit")}
-      </Link>
+      {/* Guide d'installation — seulement quand le jeu n'est pas détecté : en pause ou
+          sans séance, le jeu parle déjà à l'app, donc le plugin marche. Auto-déployé si la
+          DLL est absente ou désactivée ; sinon sur demande (activation inconnue). */}
+      {(kind === "no-game" || kind === "no-session") &&
+        (showTuto || (kind === "no-game" && pluginProblem)) && (
+        <PluginInstallGuide
+          lmuPath={lmuPath}
+          t={t}
+          installed={pluginInstalled}
+          enabled={pluginEnabled}
+          onChanged={onPluginChanged}
+        />
+      )}
+      </div>
       </div>
     </div>
   );
@@ -340,13 +717,25 @@ const PLUGIN_URL =
 function PluginInstallGuide({
   lmuPath,
   t,
+  installed = null,
+  enabled = null,
+  onChanged,
 }: {
   lmuPath: string;
   t: Tr;
+  /** DLL présente dans `Plugins\` (null = vérification en cours). */
+  installed?: boolean | null;
+  /** `" Enabled": 1` dans le fichier du jeu. */
+  enabled?: boolean | null;
+  /** Relit l'état après une action (installation, activation). */
+  onChanged?: () => void;
 }) {
   const [copiedPath, setCopiedPath] = useState(false);
   const [copiedVars, setCopiedVars] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [enabling, setEnabling] = useState(false);
+  // Tout est prêt : l'écran passe au vert et ne propose plus l'installation.
+  const ready = installed === true && enabled === true;
 
   const pluginsDir = lmuPath
     ? `${lmuPath.replace(/\\/g, "\\")}\\Plugins`
@@ -434,6 +823,46 @@ function PluginInstallGuide({
         {t("live.pluginInstallGuideTitle")}
       </p>
 
+      {/* Où en est l'installation : sans ça, le tuto ne dit jamais si l'action a
+          marché et on ne comprend pas pourquoi le direct reste incomplet. */}
+      <div
+        className={
+          ready
+            ? "rounded-lg border border-success/30 bg-success/10 px-3 py-2 space-y-1 text-sm"
+            : "rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 space-y-1 text-sm"
+        }
+      >
+        <p className="flex items-center gap-2">
+          {installed ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          )}
+          <span className={installed ? "text-foreground/90" : "text-amber-200"}>
+            {installed ? t("live.pluginStatusDllOk") : t("live.pluginStatusDllMissing")}
+          </span>
+        </p>
+        <p className="flex items-center gap-2">
+          {enabled ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          )}
+          <span className={enabled ? "text-foreground/90" : "text-amber-200"}>
+            {enabled === null
+              ? t("live.pluginStatusUnknown")
+              : enabled
+                ? t("live.pluginStatusEnabled")
+                : t("live.pluginStatusDisabled")}
+          </span>
+        </p>
+        {installed === true && (
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {t("live.pluginStatusRestart")}
+          </p>
+        )}
+      </div>
+
       {/* Installation automatique (recommandé) — copie le DLL bundlé APRÈS
           confirmation (T13 #161). Nécessite le dossier LMU connu ; sinon on
           retombe sur le guide manuel ci-dessous. */}
@@ -452,21 +881,77 @@ function PluginInstallGuide({
             try {
               await systemApi.installPlugin(lmuPath);
               toastSuccess(t("live.pluginInstallOk"));
+              onChanged?.();
             } catch {
               toastError(t("live.pluginInstallErr"));
             } finally {
               setInstalling(false);
             }
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+          className={
+            installed
+              ? "flex w-full items-center justify-center gap-2 rounded-lg border border-border py-2.5 text-sm font-medium transition-colors hover:bg-accent/60 disabled:opacity-60"
+              : "flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+          }
         >
           {installing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Download className="h-3.5 w-3.5" />
           )}
-          {t("live.pluginInstallAuto")}
+          {installed ? t("live.pluginReinstall") : t("live.pluginInstallAuto")}
         </button>
+      )}
+
+      {/* Activation et dossier : le DLL seul ne suffit pas, et l'édition manuelle
+          du JSON est une source d'erreurs (virgule finale, BOM, jeu ouvert). */}
+      {lmuPath && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={enabling}
+            onClick={async () => {
+              const ok = await confirmDialog({
+                title: t("live.pluginEnable"),
+                message: t("live.pluginEnableConfirm"),
+                confirmLabel: t("live.pluginEnable"),
+              });
+              if (!ok) return;
+              setEnabling(true);
+              try {
+                await systemApi.enablePlugin();
+                toastSuccess(t("live.pluginEnableOk"));
+                onChanged?.();
+              } catch {
+                toastError(t("live.pluginEnableErr"));
+              } finally {
+                setEnabling(false);
+              }
+            }}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium transition-colors hover:bg-accent/60 disabled:opacity-60"
+          >
+            {enabling ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Settings2 className="h-3.5 w-3.5" />
+            )}
+            {t("live.pluginEnable")}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await systemApi.openPluginFolder();
+              } catch {
+                toastError(t("live.pluginOpenFolderErr"));
+              }
+            }}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border py-2 text-sm font-medium transition-colors hover:bg-accent/60"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            {t("live.pluginOpenFolder")}
+          </button>
+        </div>
       )}
 
       {/* Explication : pourquoi le plugin est nécessaire */}
@@ -480,7 +965,7 @@ function PluginInstallGuide({
       </div>
 
       <ol className="space-y-4">
-        {steps.map((step, i) => (
+        {(ready ? steps.slice(3) : installed ? steps.slice(2) : steps).map((step, i) => (
           <li key={i} className="flex items-start gap-3">
             <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted/60 text-sm font-bold text-muted-foreground">
               {i + 1}
@@ -498,22 +983,33 @@ function PluginInstallGuide({
         ))}
       </ol>
 
-      <a
-        href={PLUGIN_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary/90 hover:bg-primary text-primary-foreground text-sm font-medium py-2.5 transition-colors"
-      >
-        <Download className="h-3.5 w-3.5" />
-        {t("live.pluginInstallDownload")}
-      </a>
+      {!installed && (
+        <a
+          href={PLUGIN_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 w-full rounded-lg bg-primary/90 hover:bg-primary text-primary-foreground text-sm font-medium py-2.5 transition-colors"
+        >
+          <Download className="h-3.5 w-3.5" />
+          {t("live.pluginInstallDownload")}
+        </a>
+      )}
     </div>
   );
 }
 
 // ── Tableau de bord ──────────────────────────────────────────────────────────
 
-function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind }) {
+function Dashboard({
+  data,
+  overlay,
+  hideFlagHalo = false,
+}: {
+  data: LiveData;
+  overlay?: OverlayKind;
+  /** Aperçu « jeu fermé » : pas de halo de drapeau qui clignote. */
+  hideFlagHalo?: boolean;
+}) {
   const { t } = useTranslation();
   const { nextTheme, toggle } = useTheme();
   const voiceAnnouncements = useAppStore((s) => s.voiceAnnouncements);
@@ -521,6 +1017,8 @@ function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind })
   const [tab, setTab] = useState<
     "overview" | "telemetry" | "standings" | "map" | "coach"
   >("overview");
+  // Bandeau « plugin non chargé » : masquable, réapparaît au prochain montage.
+  const [pluginHintClosed, setPluginHintClosed] = useState(false);
   const tel = data.telemetry;
   const player = data.player;
   const sc = data.session;
@@ -548,7 +1046,7 @@ function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind })
   return (
     <div className="relative h-screen overflow-hidden bg-background flex flex-col text-foreground select-none">
       {/* Halo « drapeau » clignotant sur les bords (tous onglets) */}
-      <FlagOverlay flag={flag} />
+      {!hideFlagHalo && <FlagOverlay flag={flag} />}
 
       {/* Hors session active (figé / pause / fin de course) : on remet le menu de
           navigation AU-DESSUS du voile (z-50 > z-40) pour pouvoir quitter la page
@@ -576,6 +1074,23 @@ function Dashboard({ data, overlay }: { data: LiveData; overlay?: OverlayKind })
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Source native : le direct fonctionne, mais les messages du jeu et la
+          vitesse des stands ne sont pas publiés. Discret, masquable. */}
+      {data.diag?.source === "native" && !pluginHintClosed && (
+        <div className="flex items-start gap-3 border-b border-amber-400/30 bg-amber-400/10 px-6 py-2 text-xs text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <span className="flex-1 leading-relaxed">{t("live.pluginHintNative")}</span>
+          <button
+            type="button"
+            onClick={() => setPluginHintClosed(true)}
+            className="shrink-0 rounded px-2 py-0.5 text-amber-200/80 hover:bg-amber-400/20 hover:text-amber-100"
+            title={t("live.pluginHintDismiss")}
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -1096,18 +1611,24 @@ function OverviewView({ data }: { data: LiveData }) {
   const best = player?.best_lap_time ?? 0;
   const delta = player?.lap_delta ?? 0;
 
-  // Écarts : on privilégie les valeurs natives LMU (`mTimeGapCarAhead/Behind`, à
-  // fréquence télémétrie = plus lisses) ; sinon repli sur le classement rF2 (~5 Hz).
+  // Écarts à la place devant / derrière AU CLASSEMENT. Ordre : valeur native LMU
+  // de place (`mTimeGapPlaceAhead/Behind`, fréquence télémétrie) ; sinon voiture
+  // en piste (`mTimeGapCarAhead/Behind`, ancienne source : peut être un attardé
+  // ou une autre classe) ; sinon classement rF2 (~5 Hz).
   const playerStanding = standings.find((s) => s.is_player);
   const ext = data.extended;
   const gapAhead =
-    ext && ext.gap_ahead > 0
-      ? ext.gap_ahead
-      : (playerStanding?.time_behind_next ?? 0);
+    ext && (ext.gap_place_ahead ?? 0) > 0
+      ? (ext.gap_place_ahead ?? 0)
+      : ext && ext.gap_ahead > 0
+        ? ext.gap_ahead
+        : (playerStanding?.time_behind_next ?? 0);
   const gapBehind =
-    ext && ext.gap_behind > 0
-      ? ext.gap_behind
-      : playerStanding != null
+    ext && (ext.gap_place_behind ?? 0) > 0
+      ? (ext.gap_place_behind ?? 0)
+      : ext && ext.gap_behind > 0
+        ? ext.gap_behind
+        : playerStanding != null
         ? (standings.find((s) => s.position === playerStanding.position + 1)
             ?.time_behind_next ?? 0)
         : 0;
@@ -2113,7 +2634,7 @@ const STANDINGS_CLASS_ORDER = [
   "LMP3",
   "GT3",
   "GTE",
-  "NASCAR",
+  "Innovative",
 ];
 
 function StandingsTable({ standings }: { standings: LiveStanding[] }) {

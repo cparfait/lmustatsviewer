@@ -466,6 +466,35 @@ export async function listVersions(db: Db, f: Filters) {
   );
 }
 
+/**
+ * Circuits officiels du jeu, tels que LMU les nomme (`sessions.track`). Les compteurs
+ * « circuits » et « tracés » du bandeau ne retiennent qu'eux : un circuit de mod
+ * (Bathurst, Nordschleife…) ou un nom mal encodé (« AutÃ³dromo… ») n'y entre pas.
+ * À compléter à chaque nouveau circuit livré par le jeu.
+ */
+export const OFFICIAL_TRACKS = [
+  "Algarve International Circuit",
+  "Autodromo Enzo e Dino Ferrari",
+  "Autodromo Nazionale Monza",
+  "Autódromo José Carlos Pace",
+  "Bahrain International Circuit",
+  "Circuit de Barcelona",
+  "Circuit de Spa-Francorchamps",
+  "Circuit de la Sarthe",
+  "Circuit of the Americas",
+  "Daytona International Speedway",
+  "Fuji Speedway",
+  "Grand Prix of Long Beach",
+  "Indianapolis Motor Speedway",
+  "Lusail International Circuit",
+  "Michelin Raceway Road Atlanta",
+  "Paul Ricard Circuit",
+  "Sebring International Raceway",
+  "Silverstone Circuit",
+  "Watkins Glen",
+  "WeatherTech Raceway Laguna Seca",
+];
+
 /** Chiffres globaux (bandeau d'accueil du site). */
 export async function globalStats(db: Db) {
   const [row] = await db.query<Record<string, number>>(
@@ -480,7 +509,9 @@ export async function globalStats(db: Db) {
        (select count(*)::int from first_seen where first_at >= now() - interval '7 days') as drivers_7d,
        (select count(*)::int from vis) as sessions,
        (select count(*)::int from vis where received_at >= now() - interval '7 days') as sessions_7d,
-       (select count(*)::int from (select distinct track, track_course from vis) t) as layouts`,
+       (select count(distinct track)::int from vis where track = any($1::text[])) as circuits,
+       (select count(*)::int from (select distinct track, track_course from vis where track = any($1::text[])) t) as layouts`,
+    [OFFICIAL_TRACKS],
   );
   return row;
 }

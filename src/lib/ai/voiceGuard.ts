@@ -70,9 +70,9 @@ export function numberSupported(n: { value: number; decimals: number }, sources:
 
 // ── Promesses et actions ────────────────────────────────────────────────────
 
-/** Objets de setup / stand (5 langues, sans accents). */
+/** Objets de setup / stand (6 langues, sans accents). */
 const OBJ =
-  "(setup|reglage\\w*|aileron|aile|barre|antiroulis|ressort\\w*|amorti\\w*|carrossage|pincement|pression\\w*|pneus?|gommes?|carburant|essence|plein|tc|abs|antipatinage|repartit\\w*|frein\\w*|carto\\w*|map|ratio|wing|bar|spring\\w*|damper\\w*|camber|toe|tyres?|tires?|fuel|brake\\w*|reglaje\\w*|aleron|muelle\\w*|neumatic\\w*|combustible|gasolina|freno\\w*|flugel|feder\\w*|dampfer|sturz|reifen|kraftstoff|sprit|bremse\\w*|alettone|molle|ammortizzator\\w*|gomme|benzina|carburante|fren\\w*)";
+  "(setup|reglage\\w*|aileron|aile|barre|antiroulis|ressort\\w*|amorti\\w*|carrossage|pincement|pression\\w*|pneus?|gommes?|carburant|essence|plein|tc|abs|antipatinage|repartit\\w*|frein\\w*|carto\\w*|map|ratio|wing|bar|spring\\w*|damper\\w*|camber|toe|tyres?|tires?|fuel|brake\\w*|reglaje\\w*|aleron|muelle\\w*|neumatic\\w*|combustible|gasolina|freno\\w*|flugel|feder\\w*|dampfer|sturz|reifen|kraftstoff|sprit|bremse\\w*|alettone|molle|ammortizzator\\w*|gomme|benzina|carburante|fren\\w*|ajuste\\w*|asa|aerofolio|barra|mola\\w*|amortecedor\\w*|cambagem|convergencia|press(ao|oes)|combustivel|freio\\w*|mapa)";
 
 const PROMISE: RegExp[] = [
   // FR
@@ -93,9 +93,12 @@ const PROMISE: RegExp[] = [
   // IT
   /\b(ti avviso|ti avvisero|ti dico quando|ti diro quando|tengo d'occhio|terro d'occhio|me lo ricordero|ti terro aggiornato)\b/,
   new RegExp(`\\b(regolo|cambio|carico|salvo|abbasso|alzo|vado a (regolare|cambiare|caricare|salvare))\\b.{0,40}\\b${OBJ}\\b`),
+  // PT
+  /\b(eu te aviso|te aviso quando|vou te avisar|te avisarei|vou ficar de olho|fico de olho|vou monitorar|vou me lembrar|vou lembrar disso|vou te manter informado|te mantenho informado|te digo quando|vou te dizer quando)\b/,
+  new RegExp(`\\b(vou|vamos) (ajustar|mudar|trocar|carregar|salvar|baixar|subir|colocar|regular)\\b.{0,40}\\b${OBJ}\\b`),
 ];
 
-const DONE = new RegExp(`\\b(c'est fait|c'est regle|done|sorted|hecho|listo|erledigt|fatto)\\b`);
+const DONE = new RegExp(`\\b(c'est fait|c'est regle|done|sorted|hecho|listo|erledigt|fatto|(ta|esta) feito|feito)\\b`);
 const DONE_OBJ = new RegExp(`\\b${OBJ}\\b`);
 
 /** La phrase promet-elle une action ou une surveillance que l'IA ne peut pas faire ? */
@@ -108,7 +111,7 @@ export function promiseIn(sentence: string): boolean {
 /** La phrase dit-elle un réglage fait (« c'est fait » sur un objet de setup) ? */
 export function doneIn(sentence: string): boolean {
   const s = plain(sentence);
-  if (/\?\s*$/.test(sentence.trim()) || /\b(quand|une fois|si|dis-moi|when|once|if|cuando|wenn|quando)\b/.test(s)) return false;
+  if (/\?\s*$/.test(sentence.trim()) || /\b(quand|une fois|si|dis-moi|when|once|if|cuando|wenn|quando|assim que)\b/.test(s)) return false;
   return DONE.test(s) && DONE_OBJ.test(s);
 }
 
@@ -120,6 +123,8 @@ const STOP: Record<string, string[]> = {
   es: ["el", "los", "las", "tu", "que", "de", "y", "es", "no", "con", "para", "por", "una", "un", "del", "al", "se", "tus", "estas"],
   de: ["der", "die", "das", "du", "und", "ist", "nicht", "mit", "auf", "fur", "ein", "eine", "dein", "deine", "wir", "zu", "im", "den"],
   it: ["il", "lo", "la", "gli", "le", "tu", "che", "di", "e", "non", "con", "per", "una", "un", "del", "al", "sei", "tuo", "tua"],
+  // Mots propres au portugais (« que », « no », « a » sont partagés avec l'espagnol ou l'italien).
+  pt: ["o", "os", "voce", "nao", "com", "do", "da", "dos", "das", "na", "em", "seu", "sua", "seus", "pra", "uma", "um", "tem", "isso", "ele", "eu"],
 };
 
 /** Langue la plus probable d'un texte (null si trop court pour juger). */
@@ -155,13 +160,13 @@ export function wrongLanguage(answer: string, lang: string): boolean {
 // ── Accusé à vide ───────────────────────────────────────────────────────────
 
 const ACK =
-  /^(bien )?(recu|compris|note|entendu|d'accord|ok|okay|copy|copie|roger|noted|got it|understood|entendido|recibido|vale|verstanden|alles klar|ricevuto|capito|d'accordo)\b[\s,.!-]*(\p{L}+)?[\s.!]*$/u;
+  /^(bien )?(recu|compris|note|entendu|d'accord|ok|okay|copy|copie|roger|noted|got it|understood|entendido|recibido|vale|verstanden|alles klar|ricevuto|capito|d'accordo|recebido|copiado|beleza|certo|anotado|combinado)\b[\s,.!-]*(\p{L}+)?[\s.!]*$/u;
 const QUESTION_START =
-  /^(comment|pourquoi|combien|quel|quelle|quels|quelles|est-ce|qu'est-ce|tu peux|tu penses|tu trouves|how|why|what|which|when|where|can you|should|do you|como|por que|cuanto|cual|wie|warum|was|welche|kannst|come|perche|quanto|quale|puoi)\b/;
-const DEMAND = /^(dis-moi|donne|explique|aide|coache|rappelle|tell me|give me|explain|help|dime|explica|sag mir|erklar|dimmi|spiegami)\b/;
+  /^(comment|pourquoi|combien|quel|quelle|quels|quelles|est-ce|qu'est-ce|tu peux|tu penses|tu trouves|how|why|what|which|when|where|can you|should|do you|como|por que|cuanto|cual|wie|warum|was|welche|kannst|come|perche|quanto|quale|puoi|qual|quais|quando|onde|o que|voce pode|da pra|devo)\b/;
+const DEMAND = /^(dis-moi|donne|explique|aide|coache|rappelle|tell me|give me|explain|help|dime|explica|sag mir|erklar|dimmi|spiegami|me diz|me diga|me fala|me da|me ajuda|ajuda)\b/;
 const PROBLEM =
-  /\b(sous-?vir\w*|survir\w*|glisse|chasse|bloque\w*|patine\w*|instable|tourne pas|ne freine|n'avance|panne|casse|understeer\w*|oversteer\w*|sliding|lock\w* up|unstable|wheelspin|won'?t turn|subvira\w*|sobrevira\w*|untersteu\w*|ubersteu\w*|sottoster\w*|sovraster\w*)\b/;
-const WHERE = /\b(entree|milieu|sortie|apex|corde|freinage|entry|mid|exit|braking|entrada|salida|eingang|ausgang|ingresso|uscita)\b/;
+  /\b(sous-?vir\w*|survir\w*|glisse|chasse|bloque\w*|patine\w*|instable|tourne pas|ne freine|n'avance|panne|casse|understeer\w*|oversteer\w*|sliding|lock\w* up|unstable|wheelspin|won'?t turn|subvira\w*|sobrevira\w*|untersteu\w*|ubersteu\w*|sottoster\w*|sovraster\w*|subester\w*|sobre-?ester\w*|escorrega\w*|travando|instavel|nao vira|nao freia)\b/;
+const WHERE = /\b(entree|milieu|sortie|apex|corde|freinage|entry|mid|exit|braking|entrada|salida|eingang|ausgang|ingresso|uscita|meio|saida|apice|freada|frenagem|tangencia)\b/;
 
 /** L'accusé nu répond-il à vide (question, demande ou problème) ? */
 export function emptyAck(answer: string, question: string): { empty: boolean; askWhere: boolean } {

@@ -1,8 +1,11 @@
 /**
- * Page de gestion des overlays in-game (façon « Trace HUB »).
+ * Page de gestion des overlays in-game.
  *
- * Grille d'overlays activables + panneau de configuration (Content / Appearance /
- * Position) + bouton Mode Édition (ouvre la fenêtre overlay et active le drag).
+ * Refonte du 2026-12-09 (D-46, retour testeur « trop brut ») : une barre courte
+ * (profil, menu Affichage, Apparence, Mode Édition), des cartes compactes classées
+ * par famille avec filtre « Actifs », des profils prêts à l'emploi quand rien n'est
+ * actif, et les réglages d'un widget dans un panneau latéral avec aperçu en direct.
+ * Les réglages se font aussi dans le jeu, sous le widget (`OverlayEditPanel`).
  * Toute la persistance/synchro est gérée par `useOverlaysStore`.
  */
 
@@ -11,20 +14,19 @@ import { useTranslation } from "react-i18next";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  ChevronLeft,
   Check,
+  ChevronDown,
   PencilRuler,
-  Gauge,
   Eye,
   EyeOff,
   Save,
   Plus,
+  PowerOff,
   Trash2,
-  ToggleLeft,
-  ToggleRight,
   Palette,
   Glasses,
   Flag,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -32,7 +34,13 @@ import { Card } from "@/components/ui/card";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { WidgetServerSettings } from "@/components/WidgetServerSettings";
 import { OverlayLookDialog } from "@/components/OverlayLookSettings";
 import { OverlayThumb } from "@/components/overlay/OverlayThumb";
@@ -42,11 +50,15 @@ import { usePageState } from "@/lib/usePageState";
 import { cn } from "@/lib/utils";
 import { listenerBag } from "@/lib/listenerBag";
 import { overlay as overlayApi, type OverlayScreen } from "@/lib/api";
-import { toastError } from "@/stores/dialogs";
+import { promptDialog, toastError } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import {
   OVERLAY_DEFS,
   OVERLAY_BY_ID,
+  OVERLAY_FAMILIES,
+  OVERLAY_PRESETS,
+  presetOf,
+  presetPositions,
   OVERLAY_SESSION_KINDS,
   overlayPreviewMsg,
   type OverlayId,
@@ -99,8 +111,6 @@ export function Overlays() {
   const editMode = useOverlaysStore((s) => s.editMode);
   const load = useOverlaysStore((s) => s.load);
   const toggleOverlay = useOverlaysStore((s) => s.toggleOverlay);
-  const updateSettings = useOverlaysStore((s) => s.updateSettings);
-  const updateContent = useOverlaysStore((s) => s.updateContent);
   const setHighFps = useOverlaysStore((s) => s.setHighFps);
   const setAutoHide = useOverlaysStore((s) => s.setAutoHide);
   const setAutoHideOptions = useOverlaysStore((s) => s.setAutoHideOptions);
@@ -108,7 +118,6 @@ export function Overlays() {
   const setAllEnabled = useOverlaysStore((s) => s.setAllEnabled);
   const setMasterEnabled = useOverlaysStore((s) => s.setMasterEnabled);
   const setGlobalOpacity = useOverlaysStore((s) => s.setGlobalOpacity);
-  const overlayTargetTier = useAppStore((s) => s.overlayTargetTier);
   const applyRemote = useOverlaysStore((s) => s.applyRemote);
   const applyEditMode = useOverlaysStore((s) => s.applyEditMode);
   const saveProfile = useOverlaysStore((s) => s.saveProfile);
@@ -122,6 +131,8 @@ export function Overlays() {
   const [showLook, setShowLook] = useState(false);
   // Mode VR : adresses à copier dans OpenKneeboard à la place des interrupteurs.
   const [vrMode, setVrMode] = usePageState("overlays.vr", false);
+  // Filtre des cartes : toutes, ou seulement les actives.
+  const [filter, setFilter] = usePageState<"all" | "active">("overlays.filter", "all");
   const vr = useVrBase(vrMode);
   // Mémorise qu'on a ouvert la config depuis le mode Édition (clic ⚙) afin d'y
   // revenir automatiquement au retour, sans avoir à recliquer « Mode Édition ».
@@ -258,6 +269,13 @@ export function Overlays() {
       : `${t("overlays.active")} · ${t("overlays.onScreen", { n })}`;
   };
 
+  /** « Écran 3 » quand plusieurs écrans et l'écran est identifiable ; sinon rien. */
+  const screenLabel = (s: { x: number; y: number }): string => {
+    if (screens.length < 2) return "";
+    const n = screenNumberOf(s.x, s.y);
+    return n == null ? "" : t("overlays.onScreen", { n });
+  };
+
   const handleToggle = async (id: OverlayId) => {
     const willEnable = !cfg.overlays[id].enabled;
     toggleOverlay(id, willEnable);
@@ -300,7 +318,14 @@ export function Overlays() {
   // cochés, puis — s'il y en a — on ouvre la fenêtre overlay et on bascule en
   // mode édition pour les positionner directement.
   const handleCreateProfile = async (name: string, enabledIds: OverlayId[]) => {
-    const hasActive = await createEmptyProfile(name, enabledIds);
+    // Profil tout fait : widgets rangés sur l'écran principal (celui qui contient 0,0),
+    // sans chevauchement ; sinon positions par défaut.
+    const preset = presetOf(enabledIds);
+    const main = screens.find((sc) => sc.x <= 0 && sc.x + sc.w > 0 && sc.y <= 0 && sc.y + sc.h > 0);
+    const positions = preset
+      ? presetPositions(preset, main?.w ?? window.screen.width, main?.h ?? window.screen.height)
+      : undefined;
+    const hasActive = await createEmptyProfile(name, enabledIds, positions);
     setShowCreate(false);
     if (hasActive) {
       await openOverlay();
@@ -308,315 +333,128 @@ export function Overlays() {
     }
   };
 
+  // Disquette : ré-enregistre le profil chargé ; sans profil, demande un nom.
+  const handleSave = async () => {
+    if (cfg.activeProfile) return saveProfile(cfg.activeProfile);
+    const name = (
+      await promptDialog({
+        title: t("overlays.profileSaveAs"),
+        message: t("overlays.createName"),
+        placeholder: t("overlays.profilePlaceholder"),
+        confirmLabel: t("overlays.profileSave"),
+      })
+    )?.trim();
+    if (!name) return;
+    if (cfg.profiles[name]) return toastError(t("overlays.createDuplicate"));
+    saveProfile(name);
+  };
+
   if (!loaded) return null;
 
-  // ── Panneau de configuration d'un overlay ─────────────────────────────────
-  if (selected) {
-    const def = OVERLAY_BY_ID[selected];
-    const s = cfg.overlays[selected];
-    const Icon = def.icon;
-    return (
-      <div className="mx-auto max-w-3xl">
-        <button
-          onClick={handleBack}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" /> {t("overlays.back")}
-        </button>
+  const visibleDefs = OVERLAY_DEFS.filter((d) => filter === "all" || cfg.overlays[d.id]?.enabled);
 
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border p-4">
-            <div className="flex items-center gap-3">
-              <div
-                className="grid h-10 w-10 place-items-center rounded-lg"
-                style={{ background: `${def.accent}22`, color: def.accent }}
-              >
-                <Icon className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="font-semibold">
-                  {t(`overlays.items.${selected}.title`)}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {t(`overlays.items.${selected}.desc`)}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {activeLabel(s)}
-              </span>
-              <Switch
-                checked={s.enabled}
-                onCheckedChange={() => handleToggle(selected)}
-              />
-            </div>
-          </div>
-
-          <Tabs defaultValue="content" className="p-4">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="content">{t("overlays.tabs.content")}</TabsTrigger>
-              <TabsTrigger value="appearance">
-                {t("overlays.tabs.appearance")}
-              </TabsTrigger>
-              <TabsTrigger value="position">{t("overlays.tabs.position")}</TabsTrigger>
-            </TabsList>
-
-            {/* Content */}
-            <TabsContent value="content" className="space-y-1">
-              {def.elements.map((el) => (
-                <label
-                  key={el.key}
-                  className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2.5 hover:bg-accent/50"
-                >
-                  <span className="text-sm font-medium">
-                    {t(`overlays.elements.${el.key}`)}
-                  </span>
-                  <Switch
-                    checked={s.content[el.key] !== false}
-                    onCheckedChange={(v) => updateContent(selected, el.key, v)}
-                  />
-                </label>
-              ))}
-              {selected === "cornerdelta" && s.content.target !== false && (
-                <div className="mt-2 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
-                  <div className="text-xs font-medium">
-                    {t("overlays.targetLevel")}
-                  </div>
-                  <p className="text-[11px] leading-snug text-muted-foreground">
-                    {t("overlays.targetLevelHint")}
-                  </p>
-                  <Select
-                    value={overlayTargetTier}
-                    onValueChange={(v) =>
-                      useAppStore.getState().setOverlayTargetTier(v)
-                    }
-                    ariaLabel={t("overlays.targetLevel")}
-                    className="h-8 w-full px-2.5"
-                    options={[
-                      { value: "alien", label: t("config.targetAlien") },
-                      { value: "competitive", label: t("config.targetCompetitive") },
-                      { value: "good", label: t("config.targetGood") },
-                      { value: "midpack", label: t("config.targetMidpack") },
-                    ]}
-                  />
-                </div>
-              )}
-              {/* Nombre de lignes (classement, relatif) */}
-              {def.rows && (
-                <div className="space-y-2 px-2 pt-3">
-                  <div className="text-sm font-medium">{t(`overlays.rows.${def.id}`)}</div>
-                  <Slider
-                    value={s.rows ?? def.rows.default}
-                    min={def.rows.min}
-                    max={def.rows.max}
-                    step={def.rows.step}
-                    onChange={(v) => updateSettings(selected, { rows: Math.round(v) })}
-                    format={(v) => String(Math.round(v))}
-                  />
-                </div>
-              )}
-              {/* Quand l'afficher : stand, type de séance */}
-              <div className="mt-3 space-y-1 border-t border-border/60 pt-3">
-                <div className="px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("overlays.when.title")}
-                </div>
-                <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2.5 hover:bg-accent/50">
-                  <span className="text-sm font-medium">{t("overlays.when.hideInPits")}</span>
-                  <Switch
-                    checked={s.hideInPits}
-                    onCheckedChange={(v) => updateSettings(selected, { hideInPits: v })}
-                  />
-                </label>
-                {OVERLAY_SESSION_KINDS.map((k) => (
-                  <label
-                    key={k}
-                    className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2.5 hover:bg-accent/50"
-                  >
-                    <span className="text-sm font-medium">{t(`overlays.when.${k}`)}</span>
-                    <Switch
-                      checked={s.sessions[k]}
-                      onCheckedChange={(v) =>
-                        updateSettings(selected, { sessions: { ...s.sessions, [k]: v } })
-                      }
-                    />
-                  </label>
-                ))}
-                <p className="px-2 text-[11px] leading-snug text-muted-foreground">
-                  {t("overlays.when.hint")}
-                </p>
-              </div>
-            </TabsContent>
-
-            {/* Appearance */}
-            <TabsContent value="appearance" className="space-y-5 pt-2">
-              <div className="space-y-2">
-                <div className="text-sm font-medium">{t("overlays.opacity")}</div>
-                <Slider
-                  value={s.opacity}
-                  min={0.2}
-                  max={1}
-                  step={0.05}
-                  onChange={(v) => updateSettings(selected, { opacity: v })}
-                  format={(v) => `${Math.round(v * 100)}%`}
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="text-sm font-medium">{t("overlays.scale")}</div>
-                <Slider
-                  value={s.scale}
-                  min={0.5}
-                  max={2}
-                  step={0.05}
-                  onChange={(v) => updateSettings(selected, { scale: v })}
-                  format={(v) => `${Math.round(v * 100)}%`}
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="text-sm font-medium">{t("overlays.color")}</div>
-                <div className="flex items-center gap-3">
-                  <ColorPicker
-                    value={s.accent ?? def.accent}
-                    onChange={(hex) => updateSettings(selected, { accent: hex })}
-                    ariaLabel={t("overlays.color")}
-                  />
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {(s.accent ?? def.accent).toUpperCase()}
-                  </span>
-                  {(s.accent ?? def.accent).toLowerCase() !==
-                    def.accent.toLowerCase() && (
-                    <button
-                      type="button"
-                      onClick={() => updateSettings(selected, { accent: def.accent })}
-                      className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
-                    >
-                      {t("overlays.colorReset")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </TabsContent>
-
-            {/* Position */}
-            <TabsContent value="position" className="space-y-4 pt-2">
-              <div className="grid grid-cols-2 gap-4">
-                {(["x", "y"] as const).map((axis) => (
-                  <div key={axis} className="space-y-1.5">
-                    <div className="text-sm font-medium uppercase">{axis}</div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        value={Math.round(s[axis])}
-                        onChange={(e) =>
-                          updateSettings(selected, { [axis]: Number(e.target.value) })
-                        }
-                        className="w-full rounded-md border border-border bg-background px-3 py-1.5 font-mono text-sm"
-                      />
-                      <span className="text-xs text-muted-foreground">px</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t("overlays.positionHint")}
-              </p>
-            </TabsContent>
-          </Tabs>
-        </Card>
-      </div>
-    );
-  }
-
-  // ── Grille des overlays ────────────────────────────────────────────────────
   return (
     <div>
-      {/* Barre d'actions */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-y-2">
+      {/* Barre d'actions : profil, affichage, apparence, mode Édition (action principale). */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold">{t("overlays.title")}</h1>
-          <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
-            {t("overlays.activeCount", { count: activeCount })}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Place toujours réservée : l'indicateur ne pousse plus les boutons à chaque
-              réglage modifié (la page changeait de largeur). */}
+          {/* Plus de titre ni de compteur ici : le nom de la page est déjà dans la
+              barre de navigation et le compte vit dans l'onglet « Actifs (n) ». */}
+          <div role="tablist" className="inline-flex rounded-md border border-border p-0.5 text-xs">
+            {(["all", "active"] as const).map((f) => (
+              <button
+                key={f}
+                role="tab"
+                aria-selected={filter === f}
+                onClick={() => setFilter(f)}
+                className={cn(
+                  "rounded px-2.5 py-1 font-medium",
+                  filter === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f === "all" ? t("overlays.filterAll") : t("overlays.filterActive", { count: activeCount })}
+              </button>
+            ))}
+          </div>
+          {/* Place toujours réservée : l'indicateur ne pousse pas les boutons. */}
           <span
             aria-hidden={!savedFlash}
             className={cn(
-              "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-500 transition-opacity",
+              "inline-flex items-center gap-1 text-xs font-medium text-emerald-500 transition-opacity",
               savedFlash ? "opacity-100" : "opacity-0",
             )}
           >
             <Check className="h-3.5 w-3.5" /> {t("overlays.saved")}
           </span>
-          <Button
-            variant={vrMode ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setVrMode(!vrMode)}
-            title={t("overlays.vr.buttonHint")}
-          >
-            <Glasses className="h-4 w-4" />
-            {t("overlays.vr.button")}
-          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* Profils : « + » crée, la liste charge, la disquette ré-enregistre. */}
+          <div className="flex items-center gap-1">
+            <Select
+              value={cfg.activeProfile}
+              onValueChange={(name) => void loadProfile(name)}
+              ariaLabel={t("overlays.profileNone")}
+              className="h-8 max-w-[180px] border-border"
+              options={[
+                { value: "", label: t("overlays.profileNone") },
+                ...Object.keys(cfg.profiles).map((name) => ({ value: name, label: name })),
+              ]}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => void handleSave()}
+              aria-label={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
+              title={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
+            >
+              <Save className="h-4 w-4" />
+            </Button>
+            {cfg.activeProfile && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                onClick={() => deleteProfile(cfg.activeProfile)}
+                aria-label={t("overlays.profileDelete")}
+                title={t("overlays.profileDelete")}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => setShowCreate(true)}
+              aria-label={t("overlays.profileNew")}
+              title={t("overlays.profileNew")}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+          <DisplayMenu
+            cfg={cfg}
+            vrMode={vrMode}
+            activeCount={activeCount}
+            onVrMode={setVrMode}
+            onMaster={(v) => void setMasterEnabled(v)}
+            onAutoHide={setAutoHide}
+            onAutoHideOptions={setAutoHideOptions}
+            onHighFps={setHighFps}
+            onOpacity={setGlobalOpacity}
+            onAll={(v) => void (v ? setAllEnabled(true) : loadProfile(""))}
+          />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowLook(true)}>
             <Palette className="h-4 w-4" />
             {t("overlays.look.button")}
           </Button>
-          {/* Tout activer / Tout désactiver : bascule l'état ON/OFF de tous les overlays. */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setAllEnabled(activeCount === 0)}
-          >
-            {activeCount > 0 ? (
-              <ToggleRight className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <ToggleLeft className="h-4 w-4" />
-            )}
-            {activeCount > 0 ? t("overlays.disableAll") : t("overlays.enableAll")}
-          </Button>
-          {/* Affichage : cache/montre tout sans changer l'état (coché) ni les positions. */}
-          <Button
-            variant={cfg.masterEnabled ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setMasterEnabled(!cfg.masterEnabled)}
-          >
-            {cfg.masterEnabled ? (
-              <Eye className="h-4 w-4" />
-            ) : (
-              <EyeOff className="h-4 w-4" />
-            )}
-            {cfg.masterEnabled ? t("overlays.shown") : t("overlays.hidden")}
-          </Button>
-          {/* Masquage auto : tout disparaît hors piste (menus, garage, stands), sauf en Mode Édition. */}
-          <Button
-            variant={cfg.autoHide ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            title={t("overlays.autoHideHint")}
-            onClick={() => setAutoHide(!cfg.autoHide)}
-          >
-            <Flag className="h-4 w-4" />
-            {t("overlays.autoHide")} {cfg.autoHide ? "ON" : "OFF"}
-          </Button>
-          <Button
-            variant={cfg.highFps ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setHighFps(!cfg.highFps)}
-          >
-            <Gauge className="h-4 w-4" />
-            {t("overlays.highFps")} {cfg.highFps ? "ON" : "OFF"}
-          </Button>
           <Button
             variant={editMode ? "default" : "outline"}
             size="sm"
-            className="gap-1.5"
+            className={cn("gap-1.5", !editMode && "border-primary/60 text-primary hover:text-primary")}
             onClick={handleEditMode}
+            title={t("overlays.editModeHint")}
           >
             <PencilRuler className="h-4 w-4" />
             {editMode ? t("overlays.editModeOn") : t("overlays.editMode")}
@@ -624,158 +462,112 @@ export function Overlays() {
         </div>
       </div>
 
-      {/* Options de « Masquer hors piste » : où masquer en plus du hors-jeu,
-          juste sous le bouton, aligné à droite comme la barre. */}
-      {cfg.autoHide && (
-        <div className="-mt-2 mb-4 flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
-          <span className="text-sm font-medium text-muted-foreground">
-            {t("overlays.autoHideAlso")}
-          </span>
-          <label className="flex cursor-pointer items-center gap-2">
-            <Switch
-              checked={cfg.autoHideGarage}
-              onCheckedChange={(v) => setAutoHideOptions({ autoHideGarage: v })}
-            />
-            <span className="text-sm">{t("overlays.autoHideGarage")}</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2">
-            <Switch
-              checked={cfg.autoHidePitLane}
-              onCheckedChange={(v) => setAutoHideOptions({ autoHidePitLane: v })}
-            />
-            <span className="text-sm">{t("overlays.autoHidePitLane")}</span>
-          </label>
-        </div>
-      )}
-
-      {/* Ligne secondaire : opacité générale + profils */}
-      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border bg-card/40 px-4 py-3">
-        <div className="flex min-w-[240px] flex-1 items-center gap-3">
-          <span className="whitespace-nowrap text-sm font-medium text-muted-foreground">
-            {t("overlays.globalOpacity")}
-          </span>
-          <Slider
-            value={cfg.globalOpacity}
-            min={0.2}
-            max={1}
-            step={0.05}
-            onChange={setGlobalOpacity}
-            format={(v) => `${Math.round(v * 100)}%`}
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Bouton « + » : ouvre la modale de création d'un nouveau profil. */}
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            onClick={() => setShowCreate(true)}
-            aria-label={t("overlays.profileNew")}
-            title={t("overlays.profileNew")}
+      {/* État d'affichage résumé : on voit d'un coup d'œil pourquoi rien n'apparaît. */}
+      {(activeCount > 0 || !cfg.masterEnabled || cfg.autoHide || vrMode) && (
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+        {/* Tout couper d'un clic (aussi dans le menu Affichage) : le profil en cours est
+            désactivé, le profil enregistré reste intact. */}
+        {activeCount > 0 && (
+          <button
+            type="button"
+            onClick={() => void loadProfile("")}
+            className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 font-medium text-muted-foreground hover:border-destructive/60 hover:text-destructive"
           >
-            <Plus className="h-4 w-4" />
-          </Button>
-          {/* Sélection d'un profil → le charge (le bouton ci-contre le ré-enregistre). */}
-          <Select
-            value={cfg.activeProfile}
-            onValueChange={(name) => {
-              if (name) loadProfile(name);
-            }}
-            ariaLabel={t("overlays.profileNone")}
-            className="h-8 border-border"
-            options={[
-              { value: "", label: t("overlays.profileNone") },
-              ...Object.keys(cfg.profiles).map((name) => ({ value: name, label: name })),
-            ]}
-          />
-          {/* Ré-enregistre l'état courant dans le profil actif (désactivé si aucun).
-              La création d'un nouveau profil passe désormais par le bouton « + ». */}
-          <Button
-            size="sm"
-            disabled={!cfg.activeProfile}
-            className="gap-1.5"
-            onClick={() => saveProfile(cfg.activeProfile)}
-          >
-            <Save className="h-4 w-4" />
-            {t("overlays.profileSave")}
-          </Button>
-          {cfg.activeProfile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-              onClick={() => deleteProfile(cfg.activeProfile)}
-              aria-label={t("overlays.profileDelete")}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+            <PowerOff className="h-3.5 w-3.5" /> {t("overlays.disableAll")}
+          </button>
+        )}
+        {!cfg.masterEnabled && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400">
+            <EyeOff className="h-3.5 w-3.5" /> {t("overlays.hidden")}
+          </span>
+        )}
+        {cfg.autoHide && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground" title={t("overlays.autoHideHint")}>
+            <Flag className="h-3.5 w-3.5" /> {t("overlays.autoHide")}
+          </span>
+        )}
+        {vrMode && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+            <Glasses className="h-3.5 w-3.5" /> {t("overlays.vr.title")}
+          </span>
+        )}
       </div>
+      )}
 
       {vrMode && <VrBanner base={vr.base} error={vr.error} />}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {/* Actifs d'abord, puis inactifs ; chaque groupe par ordre alphabétique du titre traduit. */}
-        {[...OVERLAY_DEFS].sort(byActiveThenTitle).map((def) => {
-          const s = cfg.overlays[def.id];
-          const Icon = def.icon;
-          return (
-            <Card
-              key={def.id}
-              onClick={() => {
-                // Ouverture via une carte (hors édition) → pas de retour auto en édition.
-                returnToEditRef.current = false;
-                setSelected(def.id);
-              }}
-              className={cn(
-                "cursor-pointer p-4 transition-all hover:border-foreground/20 hover:shadow-md",
-                s.enabled && "ring-1",
-              )}
-              style={s.enabled ? { boxShadow: `0 0 0 1px ${def.accent}66` } : undefined}
-            >
-              {/* Titre au-dessus de l'aperçu. */}
-              <div className="mb-3 flex items-center gap-2 font-semibold">
-                <span
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md"
-                  style={{ background: `${def.accent}22`, color: def.accent }}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </span>
-                {t(`overlays.items.${def.id}.title`)}
-              </div>
-              {/* Aperçu du vrai widget (données d'exemple, apparence choisie). */}
-              <OverlayThumb id={def.id} content={s.content} accent={s.accent ?? def.accent} />
-              <div className="mt-3 text-xs font-medium text-muted-foreground">
-                {t(`overlays.items.${def.id}.desc`)}
-              </div>
-              <div className="mb-3 mt-1 text-[11px] leading-snug text-muted-foreground/70">
-                {t(`overlays.items.${def.id}.tip`)}
-              </div>
-              {vrMode ? (
-                <div className="border-t border-border pt-2.5" onClick={(e) => e.stopPropagation()}>
-                  <VrCopyButton base={vr.base} id={def.id} />
-                </div>
-              ) : (
-                <div
-                  className="flex items-center justify-between border-t border-border pt-2.5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {activeLabel(s)}
-                  </span>
-                  <Switch
-                    checked={s.enabled}
-                    onCheckedChange={() => handleToggle(def.id)}
-                  />
-                </div>
-              )}
-            </Card>
-          );
-        })}
-      </div>
+      {visibleDefs.length === 0 && (
+        <p className="py-10 text-center text-sm text-muted-foreground">{t("overlays.noneActive")}</p>
+      )}
 
-      <div className="mt-6">
+      {/* Cartes regroupées par famille ; dans chaque famille, actifs d'abord. */}
+      {OVERLAY_FAMILIES.map((fam) => {
+        const defs = visibleDefs.filter((d) => d.family === fam).sort(byActiveThenTitle);
+        if (!defs.length) return null;
+        return (
+          <section key={fam} className="mb-6">
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {t(`overlays.family.${fam}`)}
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {defs.map((def) => {
+                const s = cfg.overlays[def.id];
+                const Icon = def.icon;
+                const accent = s.accent ?? def.accent;
+                return (
+                  <Card
+                    key={def.id}
+                    onClick={() => {
+                      // Ouverture via une carte (hors édition) → pas de retour auto en édition.
+                      returnToEditRef.current = false;
+                      setSelected(def.id);
+                    }}
+                    className="cursor-pointer p-3 transition-all hover:border-foreground/20 hover:shadow-md"
+                    style={s.enabled ? { boxShadow: `0 0 0 1px ${accent}88` } : undefined}
+                    title={t(`overlays.items.${def.id}.tip`)}
+                  >
+                    <div className="mb-2 flex items-center gap-2">
+                      <span
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-md"
+                        style={{ background: `${accent}22`, color: accent }}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                        {t(`overlays.items.${def.id}.title`)}
+                      </span>
+                      {!vrMode && (
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <Switch
+                            checked={s.enabled}
+                            onCheckedChange={() => handleToggle(def.id)}
+                            aria-label={t(`overlays.items.${def.id}.title`)}
+                          />
+                        </span>
+                      )}
+                    </div>
+                    {/* Aperçu du vrai widget (données d'exemple, apparence choisie). */}
+                    <OverlayThumb id={def.id} content={s.content} rows={s.rows} accent={accent} height={112} />
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span className="truncate">{t(`overlays.items.${def.id}.desc`)}</span>
+                      {s.enabled && screenLabel(s) && (
+                        <span className="shrink-0 font-medium">{screenLabel(s)}</span>
+                      )}
+                    </div>
+                    {vrMode && (
+                      <div className="mt-2 border-t border-border pt-2" onClick={(e) => e.stopPropagation()}>
+                        <VrCopyButton base={vr.base} id={def.id} />
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+
+      <div className="mt-2">
         <WidgetServerSettings
           onVrMode={() => {
             setVrMode(true);
@@ -783,6 +575,16 @@ export function Overlays() {
           }}
         />
       </div>
+
+      {selected && (
+        <OverlaySettingsDrawer
+          id={selected}
+          screens={screens}
+          activeLabel={activeLabel}
+          onToggle={() => handleToggle(selected)}
+          onClose={handleBack}
+        />
+      )}
 
       {showLook && <OverlayLookDialog onClose={() => setShowLook(false)} />}
 
@@ -794,6 +596,338 @@ export function Overlays() {
         />
       )}
     </div>
+  );
+}
+
+/** Ligne du menu Affichage : libellé, aide, interrupteur. */
+function MenuRow({
+  label,
+  hint,
+  checked,
+  onChange,
+  indent,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  indent?: boolean;
+}) {
+  return (
+    <label className={cn("flex cursor-pointer items-start justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-accent/50", indent && "pl-6")}>
+      <span className="min-w-0">
+        <span className="block text-sm">{label}</span>
+        {hint && <span className="block text-[11px] leading-snug text-muted-foreground">{hint}</span>}
+      </span>
+      <Switch checked={checked} onCheckedChange={onChange} className="mt-0.5" />
+    </label>
+  );
+}
+
+/** Menu « Affichage » : tout ce qui règle l'affichage de l'ensemble des overlays. */
+function DisplayMenu({
+  cfg,
+  vrMode,
+  activeCount,
+  onVrMode,
+  onMaster,
+  onAutoHide,
+  onAutoHideOptions,
+  onHighFps,
+  onOpacity,
+  onAll,
+}: {
+  cfg: OverlaysConfig;
+  vrMode: boolean;
+  activeCount: number;
+  onVrMode: (v: boolean) => void;
+  onMaster: (v: boolean) => void;
+  onAutoHide: (v: boolean) => void;
+  onAutoHideOptions: (p: { autoHideGarage?: boolean; autoHidePitLane?: boolean }) => void;
+  onHighFps: (v: boolean) => void;
+  onOpacity: (v: number) => void;
+  onAll: (v: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5">
+          {cfg.masterEnabled ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+          {t("overlays.display.button")}
+          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 p-2">
+        <MenuRow label={t("overlays.display.shown")} hint={t("overlays.display.shownHint")} checked={cfg.masterEnabled} onChange={onMaster} />
+        <MenuRow label={t("overlays.autoHide")} hint={t("overlays.display.autoHideHint")} checked={cfg.autoHide} onChange={onAutoHide} />
+        {cfg.autoHide && (
+          <>
+            <MenuRow indent label={t("overlays.autoHideGarage")} checked={cfg.autoHideGarage} onChange={(v) => onAutoHideOptions({ autoHideGarage: v })} />
+            <MenuRow indent label={t("overlays.autoHidePitLane")} checked={cfg.autoHidePitLane} onChange={(v) => onAutoHideOptions({ autoHidePitLane: v })} />
+          </>
+        )}
+        <MenuRow label={t("overlays.display.highFps")} hint={t("overlays.display.highFpsHint")} checked={cfg.highFps} onChange={onHighFps} />
+        <MenuRow label={t("overlays.vr.title")} hint={t("overlays.vr.buttonHint")} checked={vrMode} onChange={onVrMode} />
+        <div className="px-2 pb-1 pt-2">
+          <div className="mb-1 text-sm">{t("overlays.globalOpacity")}</div>
+          <Slider
+            value={cfg.globalOpacity}
+            min={0.2}
+            max={1}
+            step={0.05}
+            onChange={onOpacity}
+            format={(v) => `${Math.round(v * 100)}%`}
+          />
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => onAll(activeCount === 0)}>
+          {activeCount > 0 ? t("overlays.disableAll") : t("overlays.enableAll")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Coins d'ancrage (colonne, ligne) : 0 = gauche / haut, 1 = centre, 2 = droite / bas. */
+const ANCHORS: [number, number][] = [
+  [0, 0], [1, 0], [2, 0],
+  [0, 1], [1, 1], [2, 1],
+  [0, 2], [1, 2], [2, 2],
+];
+const ANCHOR_MARGIN = 24;
+
+/**
+ * Réglages d'un overlay dans un panneau latéral (au lieu d'une page qui remplaçait
+ * la grille) : aperçu en direct en tête, puis tout sur un seul écran — contenu,
+ * quand l'afficher, apparence, position (écran + coin, ou valeurs exactes).
+ */
+function OverlaySettingsDrawer({
+  id,
+  screens,
+  activeLabel,
+  onToggle,
+  onClose,
+}: {
+  id: OverlayId;
+  screens: OverlayScreen[];
+  activeLabel: (s: { enabled: boolean; x: number; y: number }) => string;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const def = OVERLAY_BY_ID[id];
+  const s = useOverlaysStore((st) => st.cfg.overlays[id]);
+  const updateSettings = useOverlaysStore((st) => st.updateSettings);
+  const updateContent = useOverlaysStore((st) => st.updateContent);
+  const overlayTargetTier = useAppStore((st) => st.overlayTargetTier);
+  const size = useRef({ w: def.width, h: 200 });
+  const Icon = def.icon;
+  const accent = s.accent ?? def.accent;
+
+  // Écran du widget (celui qui contient son coin haut-gauche), sinon le premier.
+  const scr = screens.length
+    ? (screens.find((sc) => s.x >= sc.x && s.x < sc.x + sc.w && s.y >= sc.y && s.y < sc.y + sc.h) ?? screens[0])
+    : { x: 0, y: 0, w: window.screen.width, h: window.screen.height, number: null };
+
+  const placeAt = (target: { x: number; y: number; w: number; h: number }, col: number, row: number) => {
+    const w = size.current.w * s.scale;
+    const h = size.current.h * s.scale;
+    const pick = (start: number, len: number, item: number, k: number) =>
+      Math.round(k === 0 ? start + ANCHOR_MARGIN : k === 1 ? start + (len - item) / 2 : start + len - item - ANCHOR_MARGIN);
+    updateSettings(id, { x: pick(target.x, target.w, w, col), y: pick(target.y, target.h, h, row) });
+  };
+
+  return (
+    <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} className="items-stretch justify-end bg-black/40 p-0">
+      <div className="flex h-full w-full max-w-md flex-col border-l border-border bg-background shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-border p-4">
+          <div className="grid h-9 w-9 place-items-center rounded-lg" style={{ background: `${accent}22`, color: accent }}>
+            <Icon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">{t(`overlays.items.${id}.title`)}</div>
+            <div className="truncate text-xs text-muted-foreground">{t(`overlays.items.${id}.desc`)}</div>
+          </div>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{activeLabel(s)}</span>
+          <Switch checked={s.enabled} onCheckedChange={onToggle} aria-label={t("overlays.active")} />
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose} aria-label={t("overlays.back")}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+          {/* Aperçu en direct : suit chaque réglage. */}
+          <OverlayThumb
+            id={id}
+            content={s.content}
+            rows={s.rows}
+            accent={accent}
+            height={190}
+            onMeasure={(w, h) => {
+              size.current = { w, h };
+            }}
+          />
+          <p className="-mt-3 text-[11px] text-muted-foreground">{t(`overlays.items.${id}.tip`)}</p>
+
+          {(def.elements.length > 0 || def.rows) && (
+            <DrawerSection title={t("overlays.tabs.content")}>
+              {def.elements.map((el) => (
+                <label key={el.key} className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 hover:bg-accent/50">
+                  <span className="text-sm">{t(`overlays.elements.${el.key}`)}</span>
+                  <Switch checked={s.content[el.key] !== false} onCheckedChange={(v) => updateContent(id, el.key, v)} />
+                </label>
+              ))}
+              {id === "cornerdelta" && s.content.target !== false && (
+                <div className="mt-1 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
+                  <div className="text-xs font-medium">{t("overlays.targetLevel")}</div>
+                  <p className="text-[11px] leading-snug text-muted-foreground">{t("overlays.targetLevelHint")}</p>
+                  <Select
+                    value={overlayTargetTier}
+                    onValueChange={(v) => useAppStore.getState().setOverlayTargetTier(v)}
+                    ariaLabel={t("overlays.targetLevel")}
+                    className="h-8 w-full px-2.5"
+                    options={[
+                      { value: "alien", label: t("config.targetAlien") },
+                      { value: "competitive", label: t("config.targetCompetitive") },
+                      { value: "good", label: t("config.targetGood") },
+                      { value: "midpack", label: t("config.targetMidpack") },
+                    ]}
+                  />
+                </div>
+              )}
+              {def.rows && (
+                <div className="space-y-1.5 px-2 pt-2">
+                  <div className="text-sm">{t(`overlays.rows.${id}`)}</div>
+                  <Slider
+                    value={s.rows ?? def.rows.default}
+                    min={def.rows.min}
+                    max={def.rows.max}
+                    step={def.rows.step}
+                    onChange={(v) => updateSettings(id, { rows: Math.round(v) })}
+                    format={(v) => String(Math.round(v))}
+                  />
+                </div>
+              )}
+            </DrawerSection>
+          )}
+
+          <DrawerSection title={t("overlays.when.title")}>
+            <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 hover:bg-accent/50">
+              <span className="text-sm">{t("overlays.when.hideInPits")}</span>
+              <Switch checked={s.hideInPits} onCheckedChange={(v) => updateSettings(id, { hideInPits: v })} />
+            </label>
+            <div className="flex gap-1.5 px-2 pt-1">
+              {OVERLAY_SESSION_KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={s.sessions[k]}
+                  onClick={() => updateSettings(id, { sessions: { ...s.sessions, [k]: !s.sessions[k] } })}
+                  className={cn(
+                    "flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors",
+                    s.sessions[k] ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground",
+                  )}
+                >
+                  {t(`overlays.when.${k}`)}
+                </button>
+              ))}
+            </div>
+          </DrawerSection>
+
+          <DrawerSection title={t("overlays.tabs.appearance")}>
+            <div className="space-y-3 px-2">
+              <div className="space-y-1">
+                <div className="text-sm">{t("overlays.opacity")}</div>
+                <Slider value={s.opacity} min={0.2} max={1} step={0.05} onChange={(v) => updateSettings(id, { opacity: v })} format={(v) => `${Math.round(v * 100)}%`} />
+              </div>
+              <div className="space-y-1">
+                <div className="text-sm">{t("overlays.scale")}</div>
+                <Slider value={s.scale} min={0.5} max={2} step={0.05} onChange={(v) => updateSettings(id, { scale: v })} format={(v) => `${Math.round(v * 100)}%`} />
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm">{t("overlays.color")}</span>
+                <ColorPicker value={accent} onChange={(hex) => updateSettings(id, { accent: hex })} ariaLabel={t("overlays.color")} />
+                {accent.toLowerCase() !== def.accent.toLowerCase() && (
+                  <button
+                    type="button"
+                    onClick={() => updateSettings(id, { accent: def.accent })}
+                    className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
+                  >
+                    {t("overlays.colorReset")}
+                  </button>
+                )}
+              </div>
+            </div>
+          </DrawerSection>
+
+          <DrawerSection title={t("overlays.tabs.position")}>
+            <div className="space-y-3 px-2">
+              {screens.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {screens.map((sc, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => placeAt(sc, 0, 0)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-xs font-medium",
+                        sc === scr ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {t("overlays.onScreen", { n: sc.number ?? i + 1 })}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-start gap-4">
+                <div
+                  className="grid shrink-0 grid-cols-3 gap-1 rounded-md border border-border p-1.5"
+                  role="group"
+                  aria-label={t("overlays.position.anchor")}
+                >
+                  {ANCHORS.map(([c, r]) => (
+                    <button
+                      key={`${c}-${r}`}
+                      type="button"
+                      onClick={() => placeAt(scr, c, r)}
+                      className="h-5 w-7 rounded-sm bg-muted hover:bg-primary/60"
+                      aria-label={t(`overlays.position.a${r}${c}`)}
+                      title={t(`overlays.position.a${r}${c}`)}
+                    />
+                  ))}
+                </div>
+                <p className="text-[11px] leading-snug text-muted-foreground">{t("overlays.position.anchorHint")}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {(["x", "y"] as const).map((axis) => (
+                  <label key={axis} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="w-3 font-medium uppercase">{axis}</span>
+                    <input
+                      type="number"
+                      value={Math.round(s[axis])}
+                      onChange={(e) => updateSettings(id, { [axis]: Number(e.target.value) })}
+                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-sm text-foreground"
+                    />
+                    px
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">{t("overlays.positionHint")}</p>
+            </div>
+          </DrawerSection>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function DrawerSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-1 px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h3>
+      {children}
+    </section>
   );
 }
 
@@ -838,6 +972,22 @@ function CreateProfileModal({
         </div>
 
         <div className="space-y-4 overflow-y-auto p-4">
+          {/* Départ tout fait : remplit la sélection (et le nom s'il est vide). */}
+          <div className="flex flex-wrap gap-1.5">
+            {OVERLAY_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setPicked(new Set(p.ids));
+                  if (!name.trim()) setName(t(`overlays.presets.${p.id}`));
+                }}
+                className="rounded-full border border-border px-2.5 py-1 text-xs font-medium hover:border-primary/60 hover:bg-accent/50"
+              >
+                {t(`overlays.presets.${p.id}`)}
+              </button>
+            ))}
+          </div>
           <div className="space-y-1.5">
             <label htmlFor="overlay-profile-name" className="text-sm font-medium">{t("overlays.createName")}</label>
             <input

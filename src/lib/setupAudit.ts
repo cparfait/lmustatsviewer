@@ -24,7 +24,9 @@ import { classExpertText, LMU_GARAGE_TEXT, SETUP_DOCTRINE_TEXT, SYMPTOM_GUIDE_TE
 /** Réglage figé sur cette voiture. */
 const FIXED = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable)$/i;
 /** Texte d'un état d'équipement, pas d'un cran (« Detached » reste un cran pour une barre). */
-const STATE = /^(standard|available|unavailable|detached|off|on|rwd|fwd|awd|none)$/i;
+const STATE = /^(standard|available|unavailable|detached|d[ée]tach[ée]|off|on|rwd|fwd|awd|none)$/i;
+/** Pièce non montée (le texte suit la langue du jeu). */
+const DETACHED = /^(detached|d[ée]tach[ée])$/i;
 const INT = /^-?\d+$/;
 
 /** Sections hors réglage de comportement : stratégie et réglages « de base ». */
@@ -36,7 +38,13 @@ const SKIP_KEYS = /^(Notes|Symmetric|CompoundSetting|TCSetting|ABSSetting|GearAu
  * gardés seulement si une borne (jeu ou table des crans) donne au moins deux
  * crans, ou si l'index n'est pas 0 (preuve qu'il bouge).
  */
-const NEEDS_PROOF = /^(Left|Right)?Caster|^SteerLock|^RevLimit|^BrakeMigration|^BrakeDisc|^BrakePad|^FrontDiff|^RegenerationMap|^ElectricMotorMap|^EngineBoost|^FuelCapacity|^Tender|3rdTender|^SpringRubber/i;
+const NEEDS_PROOF = /^(Left|Right)?Caster|^SteerLock|^RevLimit|^BrakeMigration|^BrakeDisc|^BrakePad|^FrontDiff|^RegenerationMap|^ElectricMotorMap|^EngineBoost|^FuelCapacity|^Tender|3rdTender|^SpringRubber|^ChassisAdj|^HandbrakePress/i;
+
+/** Propulsion : « RWD », ou une répartition avant:arrière « 0:100 » (« 0.0:100.0 »). */
+function isRwd(text: string): boolean {
+  const s = text.trim();
+  return /^rwd$/i.test(s) || /^0(?:[.,]0+)?\s*:\s*100(?:[.,]0+)?$/.test(s);
+}
 
 const WHEELS = /^(FRONT|REAR)(LEFT|RIGHT)$/i;
 
@@ -124,7 +132,7 @@ function adjustable(key: string, values: LeverValue[], top: number | null, svm: 
   if (top === 0) return false; // un seul cran
   const shown = values.map((v) => v.display);
   if (shown.some((d) => FIXED.test(d))) return false;
-  if (shown.some((d) => STATE.test(d)) && !(/AntiSway/i.test(key) && /^detached$/i.test(shown[0]))) {
+  if (shown.some((d) => STATE.test(d)) && !(/AntiSway/i.test(key) && DETACHED.test(shown[0]))) {
     if (top == null) return false;
   }
   if (NEEDS_PROOF.test(key) && top == null && values.every((v) => v.index === 0)) return false;
@@ -137,7 +145,7 @@ function adjustable(key: string, values: LeverValue[], top: number | null, svm: 
 export function auditSettings(svm: SvmFile, bounds?: RestSettingBound[] | null, table?: NotchTable): AuditSetting[] {
   const resolved = withResolvedIndices(svm, table);
   const rear = resolved.svm.sections.find((s) => /^DRIVELINE$/i.test(s.name))?.params.find((p) => p.key === "RearSplitSetting");
-  const rwd = /^rwd$/i.test((rear?.comment ?? "").trim());
+  const rwd = isRwd(rear?.comment ?? "");
   const groups = new Map<string, { zone: string; key: string; values: LeverValue[] }>();
   for (const sec of resolved.svm.sections) {
     if (SKIP_SECTIONS.test(sec.name)) continue;
@@ -184,6 +192,44 @@ export function auditSettings(svm: SvmFile, bounds?: RestSettingBound[] | null, 
   return out;
 }
 
+/**
+ * Lignes du fichier sans effet sur cette voiture (ids `SECTION.Clé`), pour la
+ * vue « setup complet » : même règle que l'audit (cran unique, pièce absente,
+ * rien ne prouve que ça bouge, hybride sur une non-hybride), plus le
+ * différentiel avant d'une propulsion et les réglages d'un 3e ressort détaché.
+ * Ce que l'audit ne juge pas (stratégie, gomme, aides, cran inconnu) n'est
+ * jamais déclaré sans effet.
+ */
+export function inertParams(svm: SvmFile, bounds?: RestSettingBound[] | null, table?: NotchTable): Set<string> {
+  const kept = new Set(auditSettings(svm, bounds, table).flatMap((s) => s.values.map((v) => paramId(v.section, v.key))));
+  const resolved = withResolvedIndices(svm, table);
+  const all = resolved.svm.sections.flatMap((sec) => sec.params.map((p) => ({ sec: sec.name, p })));
+  const rwd = all.some(({ sec, p }) => /^DRIVELINE$/i.test(sec) && p.key === "RearSplitSetting" && isRwd(p.comment ?? ""));
+  // 3e ressort détaché : ses amortisseurs et cales n'agissent sur rien.
+  const loose = new Set(
+    all
+      .map(({ p }) => /^(Front|Rear)?(?:3rd|Third)Spring(?:Rate)?Setting$/i.exec(p.key) && DETACHED.test((p.comment ?? "").trim()) ? (/^(Front|Rear)/i.exec(p.key)?.[1] ?? "").toLowerCase() : null)
+      .filter((x): x is string => x != null),
+  );
+  const out = new Set<string>();
+  for (const { sec, p } of all) {
+    const id = paramId(sec, p.key);
+    if (FIXED.test((p.comment ?? "").trim())) continue; // déjà écarté par l'affichage
+    if (rwd && /^FrontDiff/i.test(p.key)) {
+      out.add(id);
+      continue;
+    }
+    const third = /^(Front|Rear)?(?:3rd|Third)(.+)$/i.exec(p.key);
+    if (third && !/^Spring/i.test(third[2]) && loose.has((third[1] ?? "").toLowerCase())) {
+      out.add(id);
+      continue;
+    }
+    if (SKIP_SECTIONS.test(sec) || SKIP_KEYS.test(p.key) || !INT.test(p.value.trim())) continue;
+    if (!kept.has(id)) out.add(id);
+  }
+  return out;
+}
+
 export interface AuditChange {
   id: string;
   dir: 1 | -1;
@@ -201,7 +247,7 @@ export const MAX_AUDIT_CHANGES = 8;
 /** Sans ressenti du pilote (contrôle général) : seulement les améliorations nettes. */
 export const MAX_GENERAL_CHANGES = 3;
 
-const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian" };
+const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese" };
 
 const ZONE_NAME: Record<string, string> = {
   FRONT: "both front wheels",

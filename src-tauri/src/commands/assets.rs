@@ -39,10 +39,15 @@ struct TtsVoice {
     sha256: &'static str,
 }
 
-/// Voix proposée par défaut par langue. En français, UPMC contient Pierre,
-/// le locuteur par défaut dans `stores/app.ts`.
-fn default_voice_id(lang: &str) -> &str {
-    if lang == "fr" { "fr_FR-upmc-medium" } else { lang }
+/// La voix Piper de chaque langue (une seule, sans choix). En français, UPMC contient
+/// Pierre, le locuteur par défaut dans `stores/app.ts`. En italien, Riccardo : seule voix
+/// d'homme de Piper (qualité x_low), comme les autres langues (demande de Cris, 2026-12-11).
+pub(crate) fn default_voice_id(lang: &str) -> &str {
+    match lang {
+        "fr" => "fr_FR-upmc-medium",
+        "it" => "it_IT-riccardo-x_low",
+        _ => lang,
+    }
 }
 
 /// Même catalogue que l'ancien bundle (cf. `scripts/fetch-piper.ps1`).
@@ -62,6 +67,13 @@ const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "es_ES-sharvard-medium", lang: "es", label: "Sharvard", hf_path: "es/es_ES/sharvard/medium/es_ES-sharvard-medium", commit: HF_COMMIT_2026, size: 76_733_615, sha256: "40febfb1679c69a4505ff311dc136e121e3419a13a290ef264fdf43ddedd0fb1" },
     TtsVoice { id: "it_IT-serena-medium", lang: "it", label: "Serena", hf_path: "it/it_IT/serena/medium/it_IT-serena-medium", commit: HF_COMMIT_2026, size: 63_516_051, sha256: "fe4e26b2c1236e2a44d2e295cad564d94a0d8b0a9fca1ccdfd70dd4af3116eb5" },
     TtsVoice { id: "it_IT-riccardo-x_low", lang: "it", label: "Riccardo", hf_path: "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low", commit: HF_COMMIT, size: 28_130_791, sha256: "1368de15f123275a7ef951c9e5e30be0f58a032daa14a0da44037443c1d1d21b" },
+    // Portugais (Brésil), 2026-12-10 : trois voix CC0 (OHF-Voice/voice-datasets), Faber par défaut.
+    TtsVoice { id: "pt", lang: "pt", label: "Faber", hf_path: "pt/pt_BR/faber/medium/pt_BR-faber-medium", commit: HF_COMMIT_2026, size: 63_201_294, sha256: "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7" },
+    TtsVoice { id: "pt_BR-cadu-medium", lang: "pt", label: "Cadu", hf_path: "pt/pt_BR/cadu/medium/pt_BR-cadu-medium", commit: HF_COMMIT_2026, size: 62_950_044, sha256: "765f0809a6ea9035d4a6d0d008dbf8876e68b2dd32029312672fa8f405bdb535" },
+    TtsVoice { id: "pt_BR-jeff-medium", lang: "pt", label: "Jeff", hf_path: "pt/pt_BR/jeff/medium/pt_BR-jeff-medium", commit: HF_COMMIT_2026, size: 62_950_044, sha256: "3a6f4c46355813c2b7bbc4d16b6d13d60ed72074b952a393baace82a7d0c94b5" },
+    // Portugais du Portugal (D-53) : même langue « pt », voix par défaut quand l'app est en pt-PT
+    // (`voice.ts`). Dossier « tugão » sur Hugging Face, écrit encodé ; id sans accent (nom du fichier local).
+    TtsVoice { id: "pt_PT-tugao-medium", lang: "pt", label: "Tugão (Portugal)", hf_path: "pt/pt_PT/tug%C3%A3o/medium/pt_PT-tug%C3%A3o-medium", commit: HF_COMMIT_2026, size: 63_201_294, sha256: "223a7aaca69a155c61897e8ada7c3b13bc306e16c72dbb9c2fed733e2b0927d4" },
 ];
 
 /// Paquets de voix préparée (PLAN-VOIX-PREPAREE.md, lot B) : une archive zip par
@@ -82,12 +94,33 @@ struct VoicePackAsset {
 }
 
 const VOICE_PACKS: &[VoicePackAsset] = &[
-    VoicePackAsset { lang: "fr", version: 5, label: "Cartesia", size: 27368607, sha256: "4eacc6aa2456c1c95243ebf46a83b9bf1ce07a3dfac16300a7af608bb6ca4446" },
-    VoicePackAsset { lang: "en", version: 5, label: "Cartesia", size: 28011543, sha256: "ca944ae7035e509d7658019e23c009b243f447428397b06c4b83d8bf3bbe16d4" },
-    VoicePackAsset { lang: "es", version: 5, label: "Cartesia", size: 31866805, sha256: "0a97c1eee45c2189e8804237a815b93c23c8c72e896edfe0c4ac5700cf4296b6" },
-    VoicePackAsset { lang: "de", version: 5, label: "Cartesia", size: 31480007, sha256: "899bfb07ed3e8912a79fc09c5ae2bcc613a2fe1f598d8d59ea13ba684adfc6c3" },
-    VoicePackAsset { lang: "it", version: 5, label: "Cartesia", size: 32250178, sha256: "f0797e95e304439b7c102512381794c3a54323410dade0e621c853b7e4a5e2eb" },
+    VoicePackAsset { lang: "fr", version: 5, label: "Cartesia", size: 45984570, sha256: "a606a2e36b987b1bdec1faae65280ee04b99a1d8d9c32041aa0f93b255279e20" },
+    VoicePackAsset { lang: "en", version: 5, label: "Cartesia", size: 46478178, sha256: "02d7627f5eaf37c9dbcf75b2070c008216d87d69ff6d0d66de6a29265b16e7de" },
+    VoicePackAsset { lang: "es", version: 5, label: "Cartesia", size: 53698867, sha256: "2d373233712577b87843dd4bb8c5911e1f52353d59719ad205185984446de289" },
+    VoicePackAsset { lang: "de", version: 5, label: "Cartesia", size: 52181511, sha256: "0ccb15be5e42ce81bfc6236a8136785633d86a92783b744e44b8d9a2d0aed9f3" },
+    VoicePackAsset { lang: "it", version: 5, label: "Cartesia", size: 54118301, sha256: "da93b98f97b989300a5758c2660c3c5a1bc0504825ed3fb3eaa34d48791a4a56" },
+    // Portugais : Felipe (Brésil) et Tiago (Portugal, D-53), deux paquets côte à côte.
+    VoicePackAsset { lang: "pt", version: 1, label: "Cartesia", size: 60142106, sha256: "98c9c3a85a93bb0c6cfdc81750b1ddb9f48f6edfed5df38d0ef3d65b6f2d05ce" },
+    VoicePackAsset { lang: "pt-PT", version: 1, label: "Cartesia", size: 58207804, sha256: "2d5e3858bf1ed17bccffd2f94ef82a84284dcc5d49e1fe86e724e0a926f96f6d" },
 ];
+
+/// Paquets de phrases Piper pré-générées (D-50, `scripts/piper-pack/build.mjs --zip`) : une
+/// archive par voix par défaut (`<voix>/manifest.json` + `<clé>.audio` en Opus), lue par
+/// `tts.rs` avant de lancer Piper. Déposée comme les paquets de voix (`/packs/`), figée ici
+/// par taille + SHA-256. **Une ligne n'est ajoutée qu'une fois l'archive en ligne.**
+struct PiperPackAsset {
+    /// Id de la voix Piper (`TTS_VOICES`).
+    voice: &'static str,
+    version: u32,
+    size: u64,
+    sha256: &'static str,
+}
+
+const PIPER_PACKS: &[PiperPackAsset] = &[];
+
+fn piper_pack_url(p: &PiperPackAsset) -> String {
+    format!("{VOICE_PACK_BASE}/piper-pack-{v}-v{n}.zip", v = p.voice, n = p.version)
+}
 
 /// Version à proposer quand le paquet installé (`have`) est plus ancien que le publié.
 fn pack_update(have: Option<u32>, published: u32) -> u32 {
@@ -115,6 +148,8 @@ const STT_MODELS: &[SttModel] = &[
     SttModel { lang: "es", name: "vosk-model-small-es-0.42", size: 39_817_833, sha256: "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f" },
     SttModel { lang: "de", name: "vosk-model-small-de-0.15", size: 46_499_967, sha256: "b7e53c90b1f0a38456f4cd62b366ecd58803cd97cd42b06438e2c131713d5e43" },
     SttModel { lang: "it", name: "vosk-model-small-it-0.22", size: 49_665_141, sha256: "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267" },
+    // Portugais (Brésil), D-51 : SHA-256 relevé le 2026-12-11 sur alphacephei.com.
+    SttModel { lang: "pt", name: "vosk-model-small-pt-0.3", size: 32_453_112, sha256: "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7" },
 ];
 
 /// Modèle de dictée Parakeet (sherpa-onnx), fichiers un par un sur HuggingFace, figés
@@ -260,6 +295,24 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
             deletable: installed,
             update_to: pack_update(have, p.version),
         }
+    }));
+    // Phrases Piper pré-générées, une archive par voix par défaut.
+    out.extend(PIPER_PACKS.iter().filter_map(|p| {
+        let v = TTS_VOICES.iter().find(|v| v.id == p.voice)?;
+        let dir = super::tts::piper_pack_root(&app).map(|d| d.join(p.voice)).ok();
+        let installed = dir.as_ref().is_some_and(|d| d.join("manifest.json").is_file());
+        let have = dir.as_ref().filter(|_| installed).map(|d| super::voice_pack::installed_version(d));
+        Some(AssetInfo {
+            kind: "piperpack".into(),
+            id: p.voice.into(),
+            lang: v.lang.into(),
+            label: v.label.into(),
+            size_mb: (p.size / 1_048_576) as u32 + 1,
+            installed,
+            is_default: v.id == default_voice_id(v.lang),
+            deletable: installed,
+            update_to: pack_update(have, p.version),
+        })
     }));
     // Dictée Parakeet : un seul modèle pour toutes les langues (`lang` vide).
     let parakeet = super::stt_parakeet::installed(&app);
@@ -529,6 +582,36 @@ pub async fn asset_download(
             std::fs::rename(&fresh, &dest)?;
             let _ = app.emit("asset-progress", AssetProgress { downloaded: pack.size, ..progress });
         }
+        "piperpack" => {
+            let pack = PIPER_PACKS
+                .iter()
+                .find(|p| p.voice == id)
+                .ok_or_else(|| AppError::NotFound(format!("paquet de phrases Piper inconnu: {id}")))?;
+            let root = super::tts::piper_pack_root(&app)?;
+            std::fs::create_dir_all(&root)?;
+            let progress = AssetProgress { kind, id: id.clone(), downloaded: 0, total: pack.size };
+            let zip_path = root.join(format!("piper-pack-{}.zip", pack.voice));
+            download_file(&app, &client, &piper_pack_url(pack), &zip_path, Some(pack.sha256), &progress).await?;
+            // Extrait à côté puis remplace : un paquet à moitié écrit n'est jamais lu.
+            let fresh = root.join(format!("{}.new", pack.voice));
+            if fresh.exists() {
+                std::fs::remove_dir_all(&fresh)?;
+            }
+            let extracted = extract_zip_strip_root(&zip_path, &fresh);
+            let _ = std::fs::remove_file(&zip_path);
+            extracted?;
+            if !fresh.join("manifest.json").is_file() {
+                let _ = std::fs::remove_dir_all(&fresh);
+                return Err(AppError::Internal("paquet de phrases Piper inattendu (manifest.json absent)".into()));
+            }
+            std::fs::write(fresh.join(super::voice_pack::VERSION_FILE), pack.version.to_string())?;
+            let dest = root.join(pack.voice);
+            if dest.exists() {
+                remove_path(&dest)?;
+            }
+            std::fs::rename(&fresh, &dest)?;
+            let _ = app.emit("asset-progress", AssetProgress { downloaded: pack.size, ..progress });
+        }
         "asr" => {
             if id != PARAKEET_ID {
                 return Err(AppError::NotFound(format!("modèle de dictée inconnu: {id}")));
@@ -613,6 +696,16 @@ pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResul
             }
             Ok(())
         }
+        "piperpack" => {
+            let p = PIPER_PACKS
+                .iter()
+                .find(|p| p.voice == id)
+                .ok_or_else(|| AppError::Internal("unknown".into()))?;
+            if !remove_path(&super::tts::piper_pack_root(&app)?.join(p.voice))? {
+                return Err(AppError::Internal("not_downloaded".into()));
+            }
+            Ok(())
+        }
         "asr" if id == PARAKEET_ID => {
             // Le modèle chargé garde ses fichiers ouverts : on le libère d'abord.
             super::stt_parakeet::unload();
@@ -636,6 +729,17 @@ mod tests {
         assert!(STT_MODELS.iter().all(|m| ok(m.sha256) && m.size > 0));
         assert!(TTS_VOICES.iter().all(|v| ok(v.sha256)));
         assert!(VOICE_PACKS.iter().all(|p| ok(p.sha256)));
+        assert!(PIPER_PACKS.iter().all(|p| ok(p.sha256) && p.size > 0 && p.version > 0));
+    }
+
+    #[test]
+    fn piper_packs_are_for_default_voices() {
+        for p in PIPER_PACKS {
+            let v = TTS_VOICES.iter().find(|v| v.id == p.voice).expect("voix du catalogue");
+            assert_eq!(v.id, default_voice_id(v.lang), "{} : voix par défaut seulement", p.voice);
+            assert!(p.voice != "en_GB-alan-medium", "Alan : tous droits réservés");
+            assert!(piper_pack_url(p).ends_with(&format!("piper-pack-{}-v{}.zip", p.voice, p.version)));
+        }
     }
 
     #[test]
@@ -666,7 +770,7 @@ mod tests {
     #[test]
     fn voice_packs_are_pinned() {
         for p in VOICE_PACKS {
-            assert!(["fr", "en", "es", "de", "it"].contains(&p.lang), "{}", p.lang);
+            assert!(["fr", "en", "es", "de", "it", "pt", "pt-PT"].contains(&p.lang), "{}", p.lang);
             assert_eq!(p.sha256.len(), 64, "{}", p.lang);
             assert!(p.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", p.lang);
             assert!(p.size > 0 && p.version > 0, "{}", p.lang);
@@ -677,7 +781,7 @@ mod tests {
     #[test]
     fn catalog_has_one_default_per_language() {
         assert_eq!(default_voice_id("fr"), "fr_FR-upmc-medium");
-        for lang in ["fr", "en", "es", "de", "it"] {
+        for lang in ["fr", "en", "es", "de", "it", "pt"] {
             assert_eq!(TTS_VOICES.iter().filter(|v| v.lang == lang && v.id == default_voice_id(lang)).count(), 1, "{lang}");
         }
         let ids: HashSet<_> = TTS_VOICES.iter().map(|v| v.id).collect();

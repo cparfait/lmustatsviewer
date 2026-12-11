@@ -11,9 +11,12 @@
  * que l'app.
  */
 
+import i18n from "i18next";
+import { dictLang } from "@/i18n/dicts";
+
 export type CloudVoiceProviderId = "openai" | "elevenlabs" | "cartesia" | "google" | "local";
 
-/** Adresse par défaut d'un serveur de voix local (port de Kokoro-FastAPI, repris par `local_tts_server.py`). */
+/** Adresse par défaut d'un serveur de voix local (port de Kokoro-FastAPI). */
 export const LOCAL_TTS_DEFAULT_URL = "http://127.0.0.1:8880";
 
 /** `base` + `path` sans double barre oblique. */
@@ -90,7 +93,7 @@ const OPENAI_VOICES = [
 ];
 
 /** Locale Google par défaut pour une langue de l'app. */
-const GOOGLE_LOCALE: Record<string, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES", de: "de-DE", it: "it-IT" };
+const GOOGLE_LOCALE: Record<string, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES", de: "de-DE", it: "it-IT", pt: "pt-BR" };
 
 export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
   // Cartesia en tête (mainteneur, 2026-11-23) : c'est la voix du paquet livré avec l'app.
@@ -111,6 +114,10 @@ export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
       es: "21c2f7ab-dacb-4847-a593-3cd20668c4b3",
       it: "c8403b5c-6465-4396-9065-a440d376528a",
       de: "b7187e84-fe22-4344-ba4a-bc013fcb533e",
+      // Derek du portugais, choisis par Cris le 2026-12-11 : Felipe (Brésil) et Tiago
+      // (Portugal, D-53 ; cf. `providerDefaultVoice`).
+      pt: "616c64d7-f541-436b-9b8d-e79cfbe19ef9",
+      "pt-PT": "6a360542-a117-4ed5-9e09-e8bf9b05eabb",
     },
     voiceExamples: "",
     listVoices: {
@@ -292,16 +299,17 @@ export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
     },
   },
   {
-    // Serveur de voix lancé sur le PC du joueur (grosse config : Chatterbox, Kokoro…),
+    // Serveur de voix installé et lancé par le joueur sur son PC (Kokoro-FastAPI…),
     // au format de l'API OpenAI `/v1/audio/speech`, comme Ollama pour le Coach IA.
+    // L'app ne l'installe ni ne le démarre : elle l'appelle à l'adresse saisie.
     // Gratuit et sans clé ; Rust n'accepte que les adresses de boucle locale.
     id: "local",
     name: "Local (ce PC)",
     keyUrl: "",
     local: true,
     defaultModel: "tts-1",
-    // « auto » : le serveur prend la voix de la langue demandée (`local_tts_server.py` :
-    // fichier `<langue>.wav` ou `*-<langue>.wav`). Pas de choix de voix dans la Config.
+    // « auto » : le serveur choisit la voix de la langue demandée (champ `language`).
+    // Pas de choix de voix dans la Config.
     defaultVoice: "auto",
     voiceExamples: "",
     listVoices: {
@@ -345,10 +353,20 @@ export const CLOUD_VOICE_PROVIDERS: CloudVoiceProvider[] = [
   },
 ];
 
-/** Voix par défaut du fournisseur pour une langue (code 2 lettres). */
+/**
+ * Variante de voix d'une langue : le code 2 lettres, sauf « pt-PT » (D-53). La couche
+ * voix dit souvent « pt » tout court : la variante vient alors de la langue de l'app.
+ */
+export function voiceVariant(lang?: string): string {
+  const code = (lang ?? "").slice(0, 2).toLowerCase();
+  if (code !== "pt") return code;
+  return dictLang((lang ?? "").length > 2 ? lang! : (i18n.language ?? "")) === "pt-PT" ? "pt-PT" : "pt";
+}
+
+/** Voix par défaut du fournisseur pour une langue (pt-PT : la sienne s'il en a une). */
 export function providerDefaultVoice(p: CloudVoiceProvider, lang?: string): string {
   const code = (lang ?? "").slice(0, 2).toLowerCase();
-  return p.defaultVoiceByLang?.[code] ?? p.defaultVoice;
+  return p.defaultVoiceByLang?.[voiceVariant(lang)] ?? p.defaultVoiceByLang?.[code] ?? p.defaultVoice;
 }
 
 export function getCloudVoiceProvider(id: string): CloudVoiceProvider {

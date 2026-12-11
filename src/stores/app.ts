@@ -7,8 +7,9 @@
  */
 
 import { loadVoicePacks } from "@/lib/voicePack";
+import { initVariantAvailability } from "@/lib/variantAvailability";
 import { create } from "zustand";
-import { config, dictation, indexer, queries, ai, system, type PurgeReport, type WheelBinding } from "@/lib/api";
+import { config, dictation, indexer, queries, ai, system, isTauri, type PurgeReport, type WheelBinding } from "@/lib/api";
 import { setAppTimezone } from "@/lib/utils";
 import { preloadStaticData } from "@/lib/staticData";
 import { configureVoice, setCloudSegmentSource, setSpeechReplay, setTalkSilence } from "@/lib/voice";
@@ -25,17 +26,16 @@ import {
   parseExtras,
   parsePreset,
   parsePressureUnit,
+  parsePressureUnitChoice,
   parsePressureWindows,
-  parseSpotterTuning,
   parseWheelActions,
   DEFAULT_EXTRAS,
+  RACE_PROFILES,
   type RadioExtra,
   type RadioPreset,
   type WheelAction,
 } from "@/lib/radioSettings";
-import type { PressureUnit, PressureWindow } from "@/lib/engineer/pressures";
-import { parseLockAlertMode, type LockAlertMode } from "@/lib/engineer/tyreEvents";
-import type { SpotterTuning } from "@/lib/engineer/proximity";
+import { gamePressureUnit, type PressureUnit, type PressureUnitChoice, type PressureWindow } from "@/lib/engineer/pressures";
 import { setRadioRounding } from "@/lib/engineer/rounding";
 import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import {
@@ -138,8 +138,6 @@ interface AppState {
   coachStint: boolean;
   /** Coach par virage — coaching du risque + cible de classe (§12) : track_limits + secteurs. */
   coachRisk: boolean;
-  /** Coach par virage — banque de phrases LLM à slots (§10) : formulation variée pré-générée. */
-  coachPhrasebank: boolean;
   /** voiceURI de la voix système choisie par langue ("" / absent = auto). */
   voiceUriByLang: Record<string, string>;
   /** id du modèle Piper choisi par langue ("" / absent = défaut de la langue). */
@@ -260,17 +258,17 @@ interface AppState {
   /** Spotter de proximité (voiture à gauche / à droite / libre). */
   proximitySpotter: boolean;
   /** Réglages fins du spotter (longueur de voiture, délai du « libre »…). */
-  spotterTuning: SpotterTuning;
   /** Sortie audio de la radio (libellé du périphérique, "" = défaut de Windows). */
   radioOutputDevice: string;
   /** Son du jeu baissé pendant que l'ingénieur parle (désactivé par défaut). */
   gameDucking: boolean;
   /** Part du son du jeu retirée pendant la radio (0-0,95). */
   gameDuckLevel: number;
-  /** Unité des pressions dites à la radio. */
+  /** Unité des pressions dites et affichées (effective : celle du jeu si `pressureUnitChoice` = « game »). */
   pressureUnit: PressureUnit;
+  /** Choix de la Config : une unité, ou celle du jeu (défaut). */
+  pressureUnitChoice: PressureUnitChoice;
   /** Sensibilité de l'alerte « gros blocage » (strict par défaut, sensible = ancien). */
-  lockAlertMode: LockAlertMode;
   /** Fenêtres de pression à chaud par classe (kPa), renseignées par le pilote. */
   pressureWindows: Record<string, PressureWindow>;
   /** Cohabitation : annonces en doublon coupées si un autre ingénieur radio tourne. */
@@ -418,7 +416,6 @@ interface AppState {
   setCoachDrill: (v: boolean) => Promise<void>;
   setCoachStint: (v: boolean) => Promise<void>;
   setCoachRisk: (v: boolean) => Promise<void>;
-  setCoachPhrasebank: (v: boolean) => Promise<void>;
   setVoiceUri: (lang: string, v: string) => Promise<void>;
   setPiperVoice: (lang: string, id: string) => Promise<void>;
   setPiperSpeaker: (lang: string, speaker: number) => Promise<void>;
@@ -469,12 +466,12 @@ interface AppState {
   setCoachStrictLimits: (v: boolean) => Promise<void>;
   setCoachPresence: (v: CoachPresence) => Promise<void>;
   setProximitySpotter: (v: boolean) => Promise<void>;
-  setSpotterTuning: (v: SpotterTuning) => Promise<void>;
   setRadioOutputDevice: (v: string) => Promise<void>;
   setGameDucking: (v: boolean) => Promise<void>;
   setGameDuckLevel: (v: number) => Promise<void>;
-  setPressureUnit: (v: PressureUnit) => Promise<void>;
-  setLockAlertMode: (v: LockAlertMode) => Promise<void>;
+  setPressureUnit: (v: PressureUnitChoice) => Promise<void>;
+  /** Relit l'unité du jeu (`Settings.JSON`) quand le choix est « game ». */
+  refreshGamePressureUnit: () => Promise<void>;
   setPressureWindows: (v: Record<string, PressureWindow>) => Promise<void>;
   setCoexistMode: (v: boolean) => Promise<void>;
   setRadioExtra: (k: RadioExtra, v: boolean) => Promise<void>;
@@ -545,7 +542,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   coachDrill: false,
   coachStint: false,
   coachRisk: false,
-  coachPhrasebank: false,
   voiceUriByLang: {},
   piperVoiceByLang: {},
   piperSpeakerByLang: {},
@@ -578,7 +574,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   announceEverywhere: true,
   classPositions: true,
   radioStyle: "pitwall",
-  pttBeeps: false,
+  pttBeeps: true,
   radioQuietZones: true,
   radioPhases: true,
   radioBudgets: true,
@@ -593,12 +589,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   coachStrictLimits: false,
   coachPresence: "normal",
   proximitySpotter: false,
-  spotterTuning: parseSpotterTuning(null),
   radioOutputDevice: "",
   gameDucking: false,
   gameDuckLevel: 0.6,
   pressureUnit: "kPa",
-  lockAlertMode: "strict",
+  pressureUnitChoice: "game",
   pressureWindows: {},
   coexistMode: false,
   radioExtras: parseExtras(null),
@@ -772,6 +767,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     await initCloudVoice(cfg.voice_cloud, cfg.voice_cloud_usage).catch(() => {});
     // Paquet de voix préparée (phrases Cartesia livrées, lues sur le disque).
     await loadVoicePacks().catch(() => {});
+    // Variantes : avec le paquet de voix, seulement celles qu'il peut dire (pas de Piper au milieu).
+    initVariantAvailability();
     initCommandOverrides(cfg.spotter_commands);
     // Noms de fichiers de setup en ASCII (le jeu masquerait sinon le fichier) : défaut oui.
     setAsciiSetupNames(cfg.setup_ascii_names !== "0");
@@ -804,7 +801,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       coachDrill: cfg.coach_drill === "true",
       coachStint: cfg.coach_stint === "true",
       coachRisk: cfg.coach_risk === "true",
-      coachPhrasebank: cfg.coach_phrasebank === "true",
       voiceUriByLang,
       piperVoiceByLang,
       piperSpeakerByLang,
@@ -853,7 +849,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       announceEverywhere: cfg.voice_everywhere !== "false",
       classPositions: cfg.voice_class_positions !== "false",
       radioStyle,
-      pttBeeps: cfg.ptt_beeps === "true",
+      pttBeeps: cfg.ptt_beeps !== "false",
       radioQuietZones: cfg.voice_quiet_zones !== "false",
       radioPhases: cfg.voice_race_phases !== "false",
       radioBudgets: cfg.voice_budgets !== "false",
@@ -868,12 +864,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       coachStrictLimits: cfg.coach_strict_limits === "true",
       coachPresence: parsePresence(cfg.coach_presence),
       proximitySpotter: cfg.spotter_proximity === "true",
-      spotterTuning: parseSpotterTuning(cfg.spotter_tuning),
       radioOutputDevice: cfg.radio_output_device ?? "",
       gameDucking: cfg.game_ducking === "true",
       gameDuckLevel: ((v) => (Number.isFinite(v) ? Math.min(0.95, Math.max(0, v)) : 0.6))(Number(cfg.game_duck_level ?? "0.6")),
       pressureUnit: parsePressureUnit(cfg.pressure_unit),
-      lockAlertMode: parseLockAlertMode(cfg.lock_alert_mode),
+      pressureUnitChoice: parsePressureUnitChoice(cfg.pressure_unit),
       pressureWindows: parsePressureWindows(cfg.pressure_windows),
       coexistMode: cfg.coexist_mode === "true",
       radioExtras: withRounding(parseExtras(cfg.radio_extras)),
@@ -913,6 +908,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       })(),
       selectedVersion: cfg.default_since_version ?? null,
     });
+    // Unité des pressions du jeu (choix « game », par défaut).
+    void get().refreshGamePressureUnit();
     // Moteur de dictée côté Rust (précharge Parakeet s'il est choisi et installé).
     void dictation.setEngine(cfg.stt_free_engine === "vosk" ? "vosk" : "parakeet").catch(() => {});
     if (isConfigured) {
@@ -1175,11 +1172,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setCoachRisk: async (v) => {
     await config.set("coach_risk", v ? "true" : "false");
     set({ coachRisk: v });
-  },
-
-  setCoachPhrasebank: async (v) => {
-    await config.set("coach_phrasebank", v ? "true" : "false");
-    set({ coachPhrasebank: v });
   },
 
   setVoiceUri: async (lang, v) => {
@@ -1447,10 +1439,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ proximitySpotter: v });
   },
 
-  setSpotterTuning: async (v) => {
-    await config.set("spotter_tuning", JSON.stringify(v));
-    set({ spotterTuning: v });
-  },
 
   setRadioOutputDevice: async (v) => {
     await config.set("radio_output_device", v);
@@ -1470,12 +1458,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setPressureUnit: async (v) => {
     await config.set("pressure_unit", v);
-    set({ pressureUnit: v });
+    set({ pressureUnitChoice: v });
+    if (v === "game") await get().refreshGamePressureUnit();
+    else set({ pressureUnit: v });
   },
 
-  setLockAlertMode: async (v) => {
-    await config.set("lock_alert_mode", v);
-    set({ lockAlertMode: v });
+  refreshGamePressureUnit: async () => {
+    const { pressureUnitChoice, lmuPath } = get();
+    if (pressureUnitChoice !== "game" || !lmuPath || !isTauri()) return;
+    const s = await config.gameVoiceStatus(lmuPath).catch(() => null);
+    if (s) set({ pressureUnit: gamePressureUnit(s.measurementUnits) });
   },
 
   setPressureWindows: async (v) => {
@@ -1487,6 +1479,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     await config.set("coexist_mode", v ? "true" : "false");
     set({ coexistMode: v });
   },
+
+
 
   setRadioExtra: async (k, v) => {
     const next = { ...get().radioExtras, [k]: v };
@@ -1511,7 +1505,22 @@ export const useAppStore = create<AppState>((set, get) => ({
       const extras = { ...DEFAULT_EXTRAS };
       await config.set("radio_extras", JSON.stringify(extras));
       setRadioRounding(extras.roundedNumbers);
-      set({ radioExtras: extras });
+      // Les quatre réglages du profil (débit, phases, budgets, spotter) : identiques
+      // dans les trois profils, ils étaient annoncés par l'aide du préréglage mais
+      // jamais appliqués. Appliqués une fois, au choix du préréglage — pas à chaque
+      // séance, pour ne pas écraser un réglage fait à la main ensuite.
+      const base = RACE_PROFILES.sprint;
+      await config.set("radio_mode", base.radioMode);
+      await config.set("voice_race_phases", base.radioPhases ? "true" : "false");
+      await config.set("voice_budgets", base.radioBudgets ? "true" : "false");
+      await config.set("spotter_proximity", base.proximitySpotter ? "true" : "false");
+      set({
+        radioExtras: extras,
+        radioMode: base.radioMode,
+        radioPhases: base.radioPhases,
+        radioBudgets: base.radioBudgets,
+        proximitySpotter: base.proximitySpotter,
+      });
     }
     await config.set("radio_preset", p);
     set({ radioPreset: p });

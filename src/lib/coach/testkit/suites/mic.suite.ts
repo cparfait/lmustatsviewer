@@ -7,7 +7,7 @@
 
 import { section, eq, ok } from "../assert";
 import { readFileSync } from "node:fs";
-import { createOnceGate, micEngineWanted, micFellBack, missingVoiceRow, pttKeysWanted } from "@/lib/voicePolicy";
+import { createOnceGate, isJunkTranscript, micEngineWanted, micFellBack, missingVoiceRow, pttKeysWanted } from "@/lib/voicePolicy";
 import { explainCloudError } from "@/lib/cloudVoiceProviders";
 import fr from "@/i18n/fr";
 import en from "@/i18n/en";
@@ -63,6 +63,20 @@ export function run(): void {
   const prep = readFileSync("src/components/CloudVoicePrepare.tsx", "utf8");
   ok(!/\{lastError\}/.test(prep), "pas de {lastError} brut à l'écran");
   ok(!/error: cloudVoiceSnapshot\(\)\.lastError/.test(prep), "pas d'erreur brute dans le toast « en pause »");
+
+  section("Dictée parasite jetée (bruit, hésitation, phrase fantôme)");
+  eq(isJunkTranscript(""), true, "vide");
+  eq(isJunkTranscript("euh"), true, "« euh » seul");
+  eq(isJunkTranscript("Euh... hum !"), true, "hésitations seules");
+  eq(isJunkTranscript("Merci d'avoir regardé !"), true, "phrase fantôme fr");
+  eq(isJunkTranscript("Abonnez-vous à la chaîne"), true, "abonnez-vous");
+  eq(isJunkTranscript("Thanks for watching."), true, "phrase fantôme en");
+  eq(isJunkTranscript("Sous-titrage Société Radio-Canada"), true, "sous-titrage");
+  eq(isJunkTranscript("euh combien d'essence"), false, "hésitation + vraie question");
+  eq(isJunkTranscript("merci"), false, "« merci » seul reste une phrase");
+  eq(isJunkTranscript("oui"), false, "« oui » reste une réponse");
+  eq(isJunkTranscript("ok"), false, "« ok » reste une réponse");
+  eq(isJunkTranscript("4 pneus et 60 litres"), false, "ordre du stand");
 
   section("Textes micro : 5 langues");
   for (const [code, bundle] of Object.entries(LANGS)) {

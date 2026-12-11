@@ -302,6 +302,19 @@ describe("agrégats publics", () => {
     assert.equal(stats.drivers, 25);
     assert.equal(stats.sessions, 25);
     assert.equal(stats.layouts, 1);
+    assert.equal(stats.circuits, 1);
+  });
+
+  test("bandeau : circuits et tracés officiels seulement (mods et noms mal encodés écartés)", async () => {
+    const t = (await register(ctx.app)).token;
+    await send(ctx.app, t, [
+      session({ track: "Mount Panorama (Bathurst)", track_course: "Mount Panorama (Bathurst)" }),
+      session({ track: "AutÃ³dromo JosÃ© Carlos Pace", track_course: "AutÃ³dromo JosÃ© Carlos Pace" }),
+      session({ track: "Michelin Raceway Road Atlanta", track_course: "Road Atlanta Short" }),
+    ]);
+    const stats = await (await ctx.app.request("/api/v1/stats")).json();
+    assert.equal(stats.circuits, 1);
+    assert.equal(stats.layouts, 2);
   });
 
   test("bornes anti-abus : trop rapide rejeté, trop lent conservé hors classement", async () => {

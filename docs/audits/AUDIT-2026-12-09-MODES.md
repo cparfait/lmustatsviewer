@@ -7,8 +7,11 @@ Date : 2026-12-09 · Périmètre : arbre de travail non commité (`git status` =
 > fiabilisée (chiens de garde, file/priorité, « Répète »), Coach (annulation par tour, doctrine unique,
 > contexte de la bonne séance, objectifs plafonnés), setups (fichier relu du disque, notes multilignes,
 > groupes LMP2 WEC/ELMS, dupliquer, mixte, bornes), mode « Complet » rendu à son comportement historique.
-> Restent ouverts (mêmes constats, non faits) : latence TTS/STT, plafond global du contexte, « oui » mains
-> libres sans mot déclencheur, ordre de pénalité écrit sans relecture.
+> **Les quatre optimisations restantes ont été traitées le même jour** : « oui » mains libres (reconnaisseur
+> dédié à la fenêtre de réponse, sans mot déclencheur), latence (rendu radio mémorisé, double reconnaissance
+> en parallèle, préchauffage annulable), budget de contexte (transcription 6 000 caractères, 24 tours, plafond
+> global `capContext`), service de pénalité (exception documentée en **D-45**). À vérifier en jeu : micro et
+> pénalité.
 
 ## 0. État de santé mesuré
 

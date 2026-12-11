@@ -10,8 +10,8 @@
  *    que le jeu fournit (`GT3_M4_Balanced_Spa`), gardé par l'app quand il est
  *    chargé (`useNeutralSetupCapture`) ou sauvé tel quel par le pilote. Jamais une
  *    configuration du pilote, déjà réglée pour un usage précis. Celle du circuit
- *    demandé, sinon celle d'un autre circuit ; elle porte le format, les réglages
- *    présents et leurs crans ;
+ *    demandé **uniquement** (jamais celle d'un autre circuit) ; elle porte le
+ *    format, les réglages présents et leurs crans ;
  * 3. elle déplace un ensemble cohérent de réglages d'un nombre de crans borné
  *    (0 et index le plus haut connu) ; tout le reste garde la valeur de la base ;
  * 4. elle joint ce plan au contexte : le coach l'explique, sans rien inventer ;
@@ -23,7 +23,7 @@
 
 import { live, neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
-import { getLmuCars, getLmuCircuits, getLmuTrackFolders, isNascarClass, mergeTrackFolders } from "@/lib/staticData";
+import { getLmuCars, getLmuCircuits, getLmuTrackFolders, isInnovativeClass, isNascarCar, mentionsNascar, mergeTrackFolders } from "@/lib/staticData";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { planProfile, profileForStyle, profilePatches, whyDir, type PlannedChange, type SetupProfile } from "@/lib/setupProfiles";
 import type { SectionPatch } from "@/lib/setupAssistant";
@@ -82,14 +82,23 @@ function isBuildWord(x: string): boolean {
   );
 }
 
+/**
+ * Question d'analyse autour du setup (« compare mon setup complet ») : elle parle
+ * d'un setup existant, elle n'en demande pas un nouveau. Sans cette exclusion, la
+ * seule présence de « complet » déclenchait la fabrication d'un fichier.
+ */
+const ANALYSIS_WORD =
+  /\b(compar\w*|analys\w*|analiz\w*|regard\w*|examin\w*|v[ée]rifi\w*|diff[ée]ren\w*|expliqu\w*|montr\w*|critiqu\w*|avis|review|vergleich\w*|confront\w*)/i;
+
 export function isSetupBuildRequest(question: string): boolean {
   const w = words(question).trim().split(" ");
   // « set up » en deux mots → « setup ».
   const toks = w.flatMap((x, i) => (x === "set" && w[i + 1] === "up" ? ["setup"] : x === "up" && w[i - 1] === "set" ? [] : [x]));
+  const asking = !ANALYSIS_WORD.test(question);
   for (let i = 0; i < toks.length; i++) {
     if (!SETUP_WORD.test(toks[i])) continue;
     const near = toks.slice(Math.max(0, i - 3), i + 4);
-    if (near.some((x) => COMPLETE_WORD.test(x))) return true;
+    if (asking && near.some((x) => COMPLETE_WORD.test(x))) return true;
     const before = toks.slice(Math.max(0, i - 4), i);
     // Un setup à fabriquer est introduit par un article, pas par « de » / « des » (conseils de réglage).
     if (before.some(isBuildWord) && !/^(de|des|du|di|del|of|about|sur|zum|zur)$/.test(toks[i - 1] ?? "")) return true;
@@ -137,7 +146,7 @@ function classTokens(carClass: string): string[] {
     out.add(c.includes("elms") ? "elms" : "wec");
   }
   if (c.includes("lmp3")) out.add("lmp3");
-  if (isNascarClass(carClass)) ["nascar", "garage56", "g56"].forEach((x) => out.add(x));
+  if (isInnovativeClass(carClass)) out.add("innovative");
   return [...out];
 }
 
@@ -149,13 +158,16 @@ function classTokens(carClass: string): string[] {
 export function matchCar(question: string, cars: { car: string; carClass: string }[]): { car: string; carClass: string } | null {
   const q = words(question);
   const qWords = q.trim().split(" ");
+  // « la NASCAR » = la Camaro (un nom de voiture), jamais toute la classe Innovative.
+  const nascar = mentionsNascar(question);
   let best: { car: string; carClass: string; score: number } | null = null;
   let tie = false;
   for (const c of cars) {
     const nameHits = words(c.car)
       .trim()
       .split(" ")
-      .filter((w) => w.length >= 2 && !/^\d+$/.test(w) && q.includes(` ${w} `)).length;
+      .filter((w) => w.length >= 2 && !/^\d+$/.test(w) && q.includes(` ${w} `)).length +
+      (nascar && isNascarCar(c.car) ? 1 : 0);
     if (!nameHits) continue;
     // Chaque mot de classe cité compte : « lmp2 elms » départage les deux LMP2 (même nom de voiture).
     // Faute de frappe tolérée sur les mots de classe longs (« huypercar »).
@@ -226,12 +238,12 @@ export function carSpec(carClass: string | null | undefined): "lmp2-elms" | "lmp
 }
 
 /** Catégories proposées à la validation (une par version de LMP2). */
-export const COACH_CLASSES = ["Hypercar", "LMP2_WEC", "LMP2_ELMS", "LMP3", "GT3", "GTE", "NASCAR"] as const;
+export const COACH_CLASSES = ["Hypercar", "LMP2_WEC", "LMP2_ELMS", "LMP3", "GT3", "GTE", "Innovative"] as const;
 export type CoachClass = (typeof COACH_CLASSES)[number];
 
 /** Catégorie normalisée d'une classe (« LMGT3 », « hyper », « LMP2 ELMS »…), `null` si inconnue. */
 export function classKey(carClass: string | null | undefined): CoachClass | null {
-  if (isNascarClass(carClass)) return "NASCAR";
+  if (isInnovativeClass(carClass)) return "Innovative";
   const c = (carClass ?? "").toLowerCase();
   if (/hyper|lmh|lmdh/.test(c)) return "Hypercar";
   if (c.includes("lmp2")) return c.includes("elms") ? "LMP2_ELMS" : "LMP2_WEC";
@@ -241,7 +253,7 @@ export function classKey(carClass: string | null | undefined): CoachClass | null
   return null;
 }
 
-const CAR_NOISE = new Set(["lmgt3", "gt3", "gte", "lmh", "lmdh", "hypercar", "hyper", "lmp2", "lmp3", "elms", "wec", "nascar", "g56"]);
+const CAR_NOISE = new Set(["lmgt3", "gt3", "gte", "lmh", "lmdh", "hypercar", "hyper", "lmp2", "lmp3", "elms", "wec", "nascar", "g56", "innovative"]);
 const carWords = (s: string) =>
   words(s)
     .trim()
@@ -507,7 +519,6 @@ export function coachSetupContext(d: CoachSetupDraft, labels: CoachSetupLabels):
   }
   const plan = draftPlan(d);
   const moved = plan.filter((c) => c.applied !== 0);
-  const sameTrack = d.base?.circuit.toLowerCase() === d.circuit?.toLowerCase();
   const lines = moved.map((c) => {
     const v = c.values[0];
     const after = Math.max(0, v.index + c.applied);
@@ -519,7 +530,9 @@ export function coachSetupContext(d: CoachSetupDraft, labels: CoachSetupLabels):
     head,
     "The app — not you — builds the setup file. It starts from the game's own neutral \"Balanced\" setup of this car (not from one of the driver's setups) and moves a coherent set of settings by a bounded number of clicks, never past the car's known range (game index 0 to the highest known one). Every other setting keeps the neutral base's value (dampers, pressures, gearing, electronics not listed below).",
     `Car: ${carTxt} · Track: ${d.circuit}${d.wet ? " · Wet" : ""}`,
-    `Neutral base: the game's "${d.base?.name}" setup (${sameTrack ? "made by the game for this track" : `made by the game for ${d.base?.circuit}, no neutral base known for ${d.circuit}: written into the ${d.circuit} folder`})`,
+    // Toujours le circuit demandé : la sélection de la base le garantit (aucune
+    // base d'un autre circuit n'est retenue, décision du 2026-12-07).
+    `Neutral base: the game's "${d.base?.name}" setup (made by the game for this track)`,
     `Profile: ${labels.profile(d.profile)} — ${labels.profileDesc(d.profile)}${d.profileAsked ? "" : " (chosen from the driver's declared style: no profile named in the question)"}`,
     moved.length ? "Changes from the base (game index, before → after):" : "No change possible: every setting of the profile is already at the end of its range on the neutral base.",
     ...lines,

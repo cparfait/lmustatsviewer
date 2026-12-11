@@ -3,7 +3,7 @@
 //! L'interface du jeu affiche ses rendus depuis
 //! `/start/images/cars/[FrontLarge/]<veh>_frontAngle.webp` : fichiers de
 //! `Bin\UI.zip`, servis par le jeu sur `127.0.0.1:6397`. (`/rest/race/car/{id}/image`
-//! existe mais répond 400/404 en 1.4200 ; cf. `ANALYSE-JEU-LMU-2026-12-07.md`.)
+//! existe mais répond 400/404 en 1.4200 ; cf. `docs/analyses/ANALYSE-JEU-LMU-2026-12-07.md`.)
 //!
 //! Quand l'app n'a pas de rendu livré pour une voiture (nouveau DLC…), le front
 //! demande ici l'image du jeu :

@@ -12,6 +12,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import { cn, formatTime } from "@/lib/utils";
+import { groupKey } from "@/lib/setupView";
 
 export interface PickedSetup {
   setup: SetupSummary;
@@ -200,7 +201,7 @@ export function SetupPicker({
           <div className="max-h-[26rem] overflow-y-auto py-1">
             {tree.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("setupCompare.noResult")}</p>}
             {tree.map(({ g, tracks }) => (
-              <div key={g.car} className="pb-1">
+              <div key={groupKey(g)} className="pb-1">
                 <div className="sticky top-0 z-10 flex items-center gap-2 border-y border-border/40 bg-muted/80 px-3 py-1.5 backdrop-blur">
                   <CarLogo carName={g.car} className="h-4 w-auto shrink-0 object-contain opacity-80" />
                   <span className="text-sm font-semibold">{g.car}</span>

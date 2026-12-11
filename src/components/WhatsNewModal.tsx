@@ -10,8 +10,9 @@
  * marquée comme vue en silence (le réactiver ne ressort pas tout l'historique).
  *
  * Au-dessus des nouveautés : les téléchargements que cette version rend périmés
- * (`lib/postUpdate.ts`, ex. paquet de voix de l'ingénieur), à mettre à jour en un
- * clic. Fenêtre désactivée : un simple message signale qu'il y en a.
+ * (`lib/postUpdate.ts`, ex. paquet de voix de l'ingénieur), mis à jour tout seuls
+ * en arrière-plan dès le lancement (`WhatsNewHost`) ; la fenêtre montre
+ * l'avancement, et un bouton pour réessayer en cas d'échec.
  *
  * Rendue dans `document.body` (portail), comme la fenêtre d'aide.
  */
@@ -27,8 +28,8 @@ import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
 import { SECTION_META, leadSep, splitLead } from "@/lib/changelogView";
 import { digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
-import { pendingUpdateTasks, type UpdateTask } from "@/lib/postUpdate";
-import { toast, toastError } from "@/stores/dialogs";
+import { autoRunUpdateTasks, pendingUpdateTasks, runUpdateTask, usePostUpdateRuns, type UpdateTask } from "@/lib/postUpdate";
+import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useWhatsNewStore } from "@/stores/whatsNew";
@@ -48,15 +49,20 @@ export function WhatsNewHost({ blocked }: { blocked: boolean }) {
     if (!configLoaded || blocked || tourOpen || open) return;
     if (!isUpgrade(lastSeen)) return;
     if (enabled && pendingEntries(lastSeen).length) useWhatsNewStore.getState().show(false);
-    else {
-      // Fenêtre coupée ou rien à raconter : on signale quand même un téléchargement périmé.
-      void pendingUpdateTasks().then((tasks) => {
-        if (tasks.length) toast(t("postUpdate.toast"));
-      });
-      void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    else void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
   }, [configLoaded, blocked, tourOpen, open, enabled, lastSeen]);
+
+  // Téléchargements périmés (paquet de voix…) : mis à jour tout seuls, hors Live et
+  // hors accueil, une fois par lancement — le joueur qui ne clique pas a quand même
+  // les nouveautés. L'ancien reste utilisé jusqu'au remplacement.
+  useEffect(() => {
+    if (!configLoaded || blocked) return;
+    void autoRunUpdateTasks().then(({ ok, failed }) => {
+      if (ok.some((task) => task.kind === "voicepack")) toastSuccess(t("voicePack.updateDone"));
+      if (failed.length) toastError(t("config.assetDlError", { msg: String(failed[0].error) }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configLoaded, blocked]);
 
   if (!open || blocked) return null;
   return <WhatsNewModal />;
@@ -164,10 +170,10 @@ function WhatsNewModal() {
   );
 }
 
-/** « À mettre à jour » : une ligne par téléchargement périmé, lancé au clic. */
+/** « À mettre à jour » : une ligne par téléchargement périmé, mis à jour tout seul (bouton si échec). */
 function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
   const { t } = useTranslation();
-  const [state, setState] = useState<Record<string, { pct: number; done: boolean } | undefined>>({});
+  const runs = usePostUpdateRuns((s) => s.runs);
   const langName = (code: string) => {
     try {
       return new Intl.DisplayNames([lang], { type: "language" }).of(code) ?? code.toUpperCase();
@@ -176,12 +182,9 @@ function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
     }
   };
   const run = async (task: UpdateTask) => {
-    setState((s) => ({ ...s, [task.id]: { pct: 0, done: false } }));
     try {
-      await task.run((pct) => setState((s) => ({ ...s, [task.id]: { pct, done: false } })));
-      setState((s) => ({ ...s, [task.id]: { pct: 100, done: true } }));
+      await runUpdateTask(task);
     } catch (e) {
-      setState((s) => ({ ...s, [task.id]: undefined }));
       toastError(t("config.assetDlError", { msg: String(e) }));
     }
   };
@@ -194,7 +197,8 @@ function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
       </div>
       <ul className="flex flex-col gap-2">
         {tasks.map((task) => {
-          const st = state[task.id];
+          const r = runs[task.id];
+          const st = r && !r.failed ? r : undefined;
           return (
             <li key={task.id} className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 flex-1">

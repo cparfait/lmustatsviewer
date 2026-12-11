@@ -41,6 +41,7 @@ impl MiniSectors {
         Some(MiniSectors { lap_len, zones, cars: HashMap::new() })
     }
 
+    #[cfg(test)]
     pub fn zones(&self) -> usize {
         self.zones
     }

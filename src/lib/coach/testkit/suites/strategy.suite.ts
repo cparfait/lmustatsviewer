@@ -315,6 +315,8 @@ export function run(): void {
     ok(radioCard(normalize("comment piloter sous la pluie", "fr"), "fr")?.startsWith("Sous la pluie") ?? false, "fiche sûre dite à la radio");
     eq(radioCard(normalize("quelle pression de pneus", "fr"), "fr"), null, "fiche peu sûre jamais dite");
     eq(radioCard(normalize("répartition de freinage", "fr"), "fr"), null, "fiche moyenne : IA seulement");
+    ok(radioCard(normalize("como pilotar na chuva", "pt"), "pt")?.startsWith("Na chuva") ?? false, "PT : fiche sûre dite en portugais");
+    ok(radioCard(normalize("o carro tem subesterço na entrada", "pt"), "pt")?.startsWith("Subesterço") ?? false, "PT : subesterço reconnu");
     const txt = cardsContextText(matchCards(normalize("tyre pressure", "en")));
     ok(txt.includes("confidence low"), "confiance transmise à l'IA");
     eq(cardsContextText([]), "", "aucune fiche : rien");
@@ -346,7 +348,7 @@ export function run(): void {
     eq(route("temperature of my brakes", "en").intent, "brakeTemp", "EN : my brakes ne capte pas la température");
     // Grammaire fermée du push-to-talk : chaque phrase donne la même intention
     // par le routeur libre et par la reconnaissance à grammaire fermée.
-    for (const lang of ["fr", "en", "es", "de", "it"])
+    for (const lang of ["fr", "en", "es", "de", "it", "pt"])
       for (const ph of getPhrases(lang, "brakeTemp")) {
         eq(matchIntent(ph, lang), "brakeTemp", `grammaire ${lang} « ${ph} »`);
         eq(route(ph, lang).intent, "brakeTemp", `routeur ${lang} « ${ph} »`);

@@ -93,5 +93,3 @@ export class StopChecker {
     return r;
   }
 }
-
-export const WHEEL_KEYS = WHEELS;

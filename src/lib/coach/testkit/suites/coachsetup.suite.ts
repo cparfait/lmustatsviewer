@@ -132,7 +132,10 @@ function plan(): void {
   ok(ctx.includes("Already at the end of their range, unchanged: rearBrake"), "réglage en butée cité");
 
   const other = coachSetupContext(draftOf({ base: { ...base, circuit: "Monza" }, baseSvm: svm }), LABELS);
-  ok(other.includes("made by the game for Monza") && other.includes("written into the Spa folder"), "base d'un autre circuit : écrite dans le dossier demandé");
+  ok(
+    other.includes("made by the game for this track") && !other.includes("Monza"),
+    "base décrite pour le circuit demandé, jamais celle d'un autre circuit (décision 2026-12-07)",
+  );
   const noBase = coachSetupContext(draftOf({ status: "noBase" }), LABELS);
   ok(noBase.includes("NO neutral base") && noBase.includes("Do NOT give any setting") && noBase.includes("any other track"), "sans base neutre : seulement comment l'obtenir, ni réglage ni autre circuit");
   ok(coachSetupContext(draftOf({ status: "noCar", car: null }), LABELS).includes("ask which car") && coachSetupContext(draftOf({ status: "noCar", car: null }), LABELS).includes("Do NOT give any setting"), "sans voiture : on la demande, rien d'autre");

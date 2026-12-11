@@ -6,9 +6,22 @@
 
 import { section, ok, approx, eq } from "../assert";
 import { analyzeLap, lossColor, lapLossHeatColors } from "@/lib/telemetry/analysis";
-import { overlayHidden, overlaySessionKind, overlaySituation } from "@/lib/overlays";
+import { migrateLegacyOverlays, overlayHidden, overlaySessionKind, overlaySituation } from "@/lib/overlays";
+import {
+  catchLaps,
+  placePanel,
+  ratePerLap,
+  relativeView,
+  rivalView,
+  snapRect,
+  standingsView,
+  stepLapRate,
+  EMPTY_LAP_RATE,
+} from "@/lib/overlayCalc";
+import type { LiveStanding } from "@/lib/api";
 import { createStintLaps, stepStintLaps, stintStats } from "@/lib/stintLaps";
 import { splitChatLine, visibleChatLines, CHAT_FADE_AFTER_MS } from "@/lib/gameChat";
+import { dropIndex, moveItem } from "@/lib/useDragReorder";
 import type { Corner } from "@/lib/telemetry/corners";
 import {
   createStintState,
@@ -272,6 +285,132 @@ export function run(): void {
     eq(overlayHidden({ sessions: { ...all, race: false } }, sit(12, false), auto()), true, "masquage auto + course décochée");
   }
 
+  section("Overlays : calculs des widgets (classement, relatif, rival, conso)");
+  {
+    const car = (o: Partial<LiveStanding> & { position: number }): LiveStanding =>
+      ({
+        class_position: o.position,
+        driver: `P${o.position}`,
+        vehicle_name: "",
+        vehicle_class: "GT3",
+        last_lap_time: 100,
+        best_lap_time: 100,
+        time_behind_leader: (o.position - 1) * 2,
+        laps_behind_leader: 0,
+        time_behind_next: 2,
+        is_player: false,
+        in_pits: false,
+        current_sector: 1,
+        last_s1: 0,
+        last_s2: 0,
+        last_s3: 0,
+        is_class_best_lap: false,
+        is_class_best_s1: false,
+        is_class_best_s2: false,
+        is_class_best_s3: false,
+        total_laps: 10,
+        num_pitstops: 0,
+        num_penalties: 0,
+        pos_x: 0,
+        pos_z: 0,
+        finish_status: 0,
+        lap_dist: 0,
+        ...o,
+      }) as LiveStanding;
+
+    // Classement : joueur 20e sur 30, 10 lignes → 3 premiers + fenêtre autour de lui.
+    const grid = Array.from({ length: 30 }, (_, i) => car({ position: i + 1, is_player: i === 19 }));
+    const v = standingsView(grid, { max: 10, classOnly: false, classNumbers: false });
+    eq(v.lines.length, 10, "classement : nombre de lignes respecté");
+    eq(v.lines.slice(0, 3).map((l) => l.pos).join(","), "1,2,3", "classement : les 3 premiers d'abord");
+    ok(v.lines.some((l) => l.s.is_player), "classement : joueur toujours visible");
+    eq(v.splitAfter, 2, "classement : séparateur après les premiers");
+    eq(standingsView(grid.slice(0, 8), { max: 10, classOnly: false, classNumbers: false }).splitAfter, -1, "classement court : pas de séparateur");
+    const mixed = [
+      car({ position: 1, vehicle_class: "HY" }),
+      car({ position: 2, vehicle_class: "GT3", class_position: 1 }),
+      car({ position: 3, vehicle_class: "HY", class_position: 2 }),
+      car({ position: 4, vehicle_class: "GT3", class_position: 2, is_player: true }),
+    ];
+    const mine = standingsView(mixed, { max: 10, classOnly: true, classNumbers: true });
+    eq(mine.lines.map((l) => l.pos).join(","), "1,2", "ma classe : seulement GT3, numérotées dans la classe");
+    eq(mine.lines[1].leaderGap?.kind === "time" ? mine.lines[1].leaderGap.v : -1, 4, "ma classe : écart au leader de classe");
+    eq(mine.lines[1].interval?.kind === "time" ? mine.lines[1].interval.v : -1, 4, "ma classe : écart à la voiture devant dans la classe");
+    const lapped = standingsView([car({ position: 1 }), car({ position: 2, laps_behind_leader: 2, is_player: true })], { max: 5, classOnly: false, classNumbers: false });
+    eq(lapped.lines[1].leaderGap?.kind, "laps", "classement : écart en tours");
+
+    // Relatif : piste de 1000 m, joueur juste après la ligne (30 m).
+    const me = car({ position: 5, is_player: true, lap_dist: 30, total_laps: 10, best_lap_time: 100 });
+    const ahead = car({ position: 1, lap_dist: 80, total_laps: 11 }); // 50 m devant, un tour d'avance
+    const behind = car({ position: 8, lap_dist: 10, total_laps: 9 }); // 20 m derrière, un tour de retard
+    const wrap = car({ position: 6, lap_dist: 980, total_laps: 9 }); // 50 m derrière, avant la ligne : même tour
+    const rel = relativeView([me, ahead, behind, wrap], 1000, 3);
+    eq(rel.map((l) => l.s.position).join(","), "1,5,8,6", "relatif : ordre physique sur la piste");
+    approx(rel[0].gap, -5, 1e-9, "relatif : 50 m devant ≈ −5 s sur un tour de 100 s");
+    eq(rel[0].lapDiff, 1, "relatif : un tour d'avance");
+    eq(rel[2].lapDiff, -1, "relatif : un tour de retard");
+    eq(rel[3].lapDiff, 0, "relatif : passage de ligne, même tour");
+    eq(relativeView([me, ahead, behind, wrap], 1000, 1).length, 3, "relatif : une voiture de chaque côté");
+
+    // Rival : même classe en multiclasse.
+    const r = rivalView(mixed);
+    eq(r.ahead?.position, 2, "rival : la GT3 devant, pas l'Hypercar");
+    eq(r.behind, null, "rival : personne derrière dans la classe");
+    eq(r.gapAhead, 4, "rival : écart avec la GT3 devant");
+    eq(catchLaps(3, -0.5), 6, "rival : rejoint en 6 tours à 0,5 s/tour");
+    eq(catchLaps(3, 0.2), null, "rival : écart qui grandit, pas d'estimation");
+
+    // Conso par tour : énergie relevée à chaque tour, plein = remise à zéro.
+    let st = EMPTY_LAP_RATE;
+    st = stepLapRate(st, 1, 0.9);
+    st = stepLapRate(st, 1, 0.88);
+    eq(ratePerLap(st), null, "conso : rien avant un tour complet");
+    st = stepLapRate(st, 2, 0.85);
+    st = stepLapRate(st, 3, 0.8);
+    approx(ratePerLap(st)!, 0.05, 1e-9, "conso : moyenne par tour");
+    st = stepLapRate(st, 4, 1);
+    eq(ratePerLap(st), null, "conso : plein → remise à zéro");
+
+    // Panneau de réglage : toujours entier sur l'écran du widget.
+    const screens = [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1920, y: 0, w: 1920, h: 1080 }];
+    const panel = { w: 300, h: 400 };
+    eq(placePanel({ x: 100, y: 100, w: 300, h: 200 }, panel, screens).side, "below", "panneau : dessous s'il y a la place");
+    eq(placePanel({ x: 100, y: 800, w: 300, h: 200 }, panel, screens).side, "above", "panneau : au-dessus en bas d'écran");
+    const tall = placePanel({ x: 100, y: 100, w: 300, h: 900 }, panel, screens);
+    eq(tall.side, "right", "panneau : à droite d'un widget haut comme l'écran");
+    const edge = placePanel({ x: 1700, y: 100, w: 210, h: 950 }, panel, screens);
+    ok(edge.x + panel.w <= 1920 - 8 && edge.x >= 8, "panneau : jamais à cheval sur l'écran voisin");
+    const second = placePanel({ x: 3700, y: 900, w: 120, h: 100 }, panel, screens);
+    ok(second.x >= 1920 && second.x + panel.w <= 3840 - 8, "panneau : reste sur le second écran");
+
+    // Aimantation : bord d'écran et bord d'un autre widget.
+    eq(JSON.stringify(snapRect({ x: 5, y: 300, w: 100, h: 50 }, [], screens)), JSON.stringify({ x: 0, y: 300 }), "aimant : bord gauche de l'écran");
+    eq(snapRect({ x: 400, y: 300, w: 100, h: 50 }, [{ x: 200, y: 296, w: 195, h: 40 }], screens).x, 395, "aimant : collé au widget voisin");
+    eq(snapRect({ x: 400, y: 300, w: 100, h: 50 }, [], screens).x, 400, "aimant : loin de tout, rien ne bouge");
+  }
+
+  section("Overlays : conversion des widgets fusionnés");
+  {
+    const frame = (enabled: boolean, x = 0, content: Record<string, boolean> = {}) => ({ enabled, x, y: 10, scale: 1, opacity: 1, content });
+    const a = migrateLegacyOverlays({ endurance: frame(true, 77), dashboard: frame(false) } as Record<string, ReturnType<typeof frame>>)!;
+    eq(a.endurance, undefined, "endurance : ancienne clé retirée");
+    eq(a.dashboard.enabled, true, "endurance seule → Séance activée");
+    eq(a.dashboard.x, 77, "endurance seule → Séance à sa place");
+    eq(a.dashboard.content.stint && !a.dashboard.content.fuel, true, "endurance seule → contenu du relais, sans carburant");
+    const b = migrateLegacyOverlays({ tracklimits: frame(true, 5), flags: frame(true, 9) })!;
+    eq(b.flags.x, 9, "drapeaux déjà affichés : gardent leur place");
+    eq(b.flags.content.trackLimits, true, "limites de piste ajoutées aux drapeaux");
+    const c = migrateLegacyOverlays({ coach: frame(true, 3, { coachHideIdle: true }), radio: frame(false) })!;
+    eq(c.radio.enabled && c.radio.content.coachAnswers && !c.radio.content.radioLines, true, "coach seul → Radio sans annonces");
+    eq(c.radio.content.hideIdle, true, "coach : « masquer hors demande » conservé");
+    const d = migrateLegacyOverlays({ radio: frame(true), coach: frame(false) })!;
+    eq(d.radio.content.coachAnswers, false, "radio seule : pas d'échanges coach ajoutés");
+    const e = migrateLegacyOverlays({ speed: frame(true, 4), telemetry: frame(false) })!;
+    eq(e.telemetry.content.minMax && !e.telemetry.content.pedals, true, "vitesse seule → télémétrie réduite à Vmax / Vmin");
+    const same = { dashboard: frame(true) };
+    eq(migrateLegacyOverlays(same), same, "config récente : inchangée");
+  }
+
   section("Overlay Tours du relais : liste, moyenne, relais");
   {
     let s = createStintLaps();
@@ -337,5 +476,22 @@ export function run(): void {
     eq(visibleChatLines(lines, now, 5, false).length, 4, "sans effacement : tout reste");
     eq(visibleChatLines(lines, now, 2, false).map((l) => l.text[0]).join(""), "CD", "seuls les plus récents");
     eq(visibleChatLines([], now, 5, true).length, 0, "chat vide");
+  }
+
+  section("Listes réordonnables (Mes outils, régie) : déplacement et place visée");
+  {
+    eq(moveItem(["a", "b", "c"], 0, 2).join(""), "bca", "vers le bas");
+    eq(moveItem(["a", "b", "c"], 2, 0).join(""), "cab", "vers le haut");
+    eq(moveItem(["a", "b", "c"], 1, 1).join(""), "abc", "même place : inchangé");
+    eq(moveItem(["a", "b"], 0, 5).join(""), "ab", "place hors liste : inchangé");
+    const src = ["a", "b"];
+    moveItem(src, 0, 1);
+    eq(src.join(""), "ab", "la liste d'origine n'est pas modifiée");
+    const rows = [{ top: 0, bottom: 20 }, { top: 24, bottom: 44 }, { top: 48, bottom: 68 }];
+    eq(dropIndex(5, rows), 0, "pointeur sur la première ligne");
+    eq(dropIndex(40, rows), 1, "pointeur sur la deuxième ligne");
+    eq(dropIndex(500, rows), 2, "pointeur sous la liste : dernière place");
+    eq(dropIndex(-50, rows), 0, "pointeur au-dessus : première place");
+    eq(dropIndex(10, []), -1, "liste vide : aucune place");
   }
 }

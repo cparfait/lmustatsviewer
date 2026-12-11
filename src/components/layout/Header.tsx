@@ -8,6 +8,7 @@ import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
 import { useTheme } from "@/stores/theme";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
+import { useLmuRunning } from "@/stores/lmuRunning";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,13 +22,16 @@ import { cn } from "@/lib/utils";
 import { visibleMainMenu } from "@/lib/mainMenu";
 import { clearPageSelections } from "@/lib/usePageState";
 import { useTranslation } from "react-i18next";
+import { dictLang, langLabel } from "@/i18n/dicts";
 
 const languages = [
-  { code: "fr", label: "Français", flag: "fr" },
-  { code: "en", label: "English", flag: "gb" },
-  { code: "es", label: "Español", flag: "es" },
-  { code: "de", label: "Deutsch", flag: "de" },
-  { code: "it", label: "Italiano", flag: "it" },
+  { code: "fr", flag: "fr" },
+  { code: "en", flag: "gb" },
+  { code: "es", flag: "es" },
+  { code: "de", flag: "de" },
+  { code: "it", flag: "it" },
+  { code: "pt", flag: "br" },
+  { code: "pt-PT", flag: "pt" },
 ];
 
 export function Header() {
@@ -39,9 +43,10 @@ export function Header() {
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
   const headerTarget = useTourStore((s) => s.headerTarget);
   const { pathname } = useLocation();
+  const lmuRunning = useLmuRunning();
 
   const currentLang =
-    languages.find((l) => i18n.language?.startsWith(l.code)) ?? languages[0];
+    languages.find((l) => l.code === dictLang(i18n.language ?? "")) ?? languages[0];
 
   const visibleNav = visibleMainMenu(menuModules, aiCoachEnabled);
 
@@ -62,21 +67,42 @@ export function Header() {
             const active = headerTarget
               ? item.key === headerTarget
               : Boolean(matchPath({ path: item.to, end: "end" in item && item.end }, pathname));
+            const Icon = item.icon;
+            // Onglet Live mis en avant quand le jeu tourne (point pulsé + liseré rouge),
+            // mais seulement une fois l'onglet ouvert : rien ne s'allume tant qu'on n'a pas cliqué.
+            const liveOn = item.key === "live" && lmuRunning && active;
             return (
               <Link
                 key={item.to}
                 to={item.to}
                 onClick={clearPageSelections}
                 aria-current={active ? "page" : undefined}
+                title={liveOn ? t("header.lmuRunning") : undefined}
                 data-tour={`nav-${item.key}`}
                 className={cn(
-                  "relative shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
+                  // Soulignement rouge de l'onglet actif (couleur de marque du thème).
+                  "after:pointer-events-none after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand-mark after:transition-opacity",
                   active
-                    ? "bg-accent text-foreground contrast:bg-selection contrast:ring-1 contrast:ring-inset contrast:ring-selection-border"
-                    : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
+                    ? "text-foreground after:opacity-100"
+                    : "text-muted-foreground after:opacity-0 hover:bg-accent/60 hover:text-foreground",
+                  liveOn && "text-brand-mark ring-1 ring-inset ring-brand-mark/50 hover:text-brand-mark",
                 )}
               >
-                {t(`nav.${item.key}`)}
+                {liveOn ? (
+                  <span className="relative flex h-2 w-2" aria-hidden>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-mark opacity-60 motion-reduce:animate-none" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-mark" />
+                  </span>
+                ) : (
+                  <Icon className={cn("h-4 w-4 shrink-0", active ? "text-brand-mark" : "opacity-80")} aria-hidden />
+                )}
+                <span>{t(`nav.${item.key}`)}</span>
+                {item.key === "coach" && (
+                  <span className="rounded border border-current/40 px-1 py-px text-[10px] font-semibold leading-none">
+                    {t("nav.aiBadge")}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -109,7 +135,7 @@ export function Header() {
                 {currentLang ? (
                   <img
                     src={`/flags/${currentLang.flag}.png`}
-                    alt={currentLang.label}
+                    alt={langLabel(currentLang.code, i18n.language ?? "")}
                     className="h-3.5 w-auto rounded-[2px]"
                   />
                 ) : (
@@ -131,10 +157,10 @@ export function Header() {
                 >
                   <img
                     src={`/flags/${l.flag}.png`}
-                    alt={l.label}
+                    alt={langLabel(l.code, i18n.language ?? "")}
                     className="h-3.5 w-auto rounded-[2px]"
                   />
-                  {l.label}
+                  {langLabel(l.code, i18n.language ?? "")}
                   {currentLang?.code === l.code && (
                     <Check className="h-3.5 w-3.5 ml-auto text-primary" />
                   )}

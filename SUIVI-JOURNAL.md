@@ -6,6 +6,498 @@
 
 ---
 
+### 2026-12-11 — Site : page Setups en ligne, « bientôt disponible »
+
+- ✅ Cris : « mets la page de setups en ligne avec un message bientôt disponible le partage de setups entre pilotes », « tu peux utiliser le perso sur son simu », puis image « Setups & partage » fournie.
+- ✅ `setups.html` : bloc « Bientôt disponible » (image `assets/img/setups-soon.webp`, 560 px, titre, 3 points, boutons « Installer l'app » et Discord). `setups.js` l'affiche tant qu'aucun setup public n'existe (facettes vides, hors `?tests=1`) et masque filtres et liste ; bascule seule au premier setup publié. Ancien bandeau « arrive avec la prochaine mise à jour » (appel GitHub) retiré.
+- ✅ Menu et pied de page : lien « Setups » (`nav.setups`, 6 langues) ; page indexée (`noindex` retiré, `seo.ts` : canonique + sitemap), tests `seo.test.ts` adaptés (11/11 OK). Cache : `site.css?v=82`, `site.js?v=89`, `setups.js?v=79`.
+- ✅ Vérifié en local (`community-site`, API de prod) : clair, sombre, mobile, aucune erreur console. Changelog 1.0.11 : une ligne « Site web ».
+- ✅ Cris : « Oui, déploie ». Déployé (`deploy.sh`, version `2026-12-11_2115 f3acecc+modifié`, avec les autres modifications non commitées de `community/`) : page, image, lien du menu, canonique et sitemap vérifiés en ligne.
+- 📋 Prochaine étape : commiter ces changements ; à la sortie de l'app qui publie les setups, vérifier que la page bascule seule sur la liste.
+
+### 2026-12-11 — Conseils locaux sans IA (1/n) : pousser, rythme, allonger le relais
+
+- ✅ Cris : « Oui, commence », puis « Ajouter ces conseils en local, c'est l'objectif de l'app donc il faut être très bon et complet » et « il faut des variantes pour que ce soit le plus complet possible sans IA ».
+- ✅ `src/lib/engineer/advice.ts` (pur) : `pushAdvice` (dans l'ordre : essence pour finir sans arrêt avec le surplus d'une attaque, arrêt qu'une économie ≤ 3 % retirerait, pneus jusqu'à l'arrêt/l'arrivée avec +15 % d'usure, surchauffe > fenêtre + 5 °C ; sinon oui, avec la raison : défendre si on revient à < 3 s, attaquer si je reviens), `paceAdvice` (dernier tour comparé à la médiane du rythme de la classe et au meilleur tour ; tour > 7 % du meilleur non jugé ; rythmes aberrants écartés), `stintAdvice` (limite essence/énergie, pneus à la falaise, gain d'une économie de 3 % borné par les pneus et l'arrivée).
+- ✅ Intentions `canPush`, `paceVerdict`, `extendStint` (famille `advice`), 6 à 15 formulations par langue (fr, en, es, de, it, pt) ; un conseil reconnu n'est plus envoyé à l'IA même formulé en jugement (« tu penses que je peux pousser ? »).
+- ✅ Réponses : 26 phrases × 7 langues, 3 tournures chacune (alternées par `VariantPicker`), mêmes valeurs dans chaque tournure.
+- ✅ Correctif en passant : le routeur ne retirait pas « ¿ » / « ¡ » de l'espagnol — toute question dictée « ¿… ? » n'était pas reconnue.
+- ✅ Plafond de préparation des voix relevé à 19 000 caractères (fr à 17 601 avec les nouvelles phrases chiffrées).
+- ✅ `advice.suite.ts` ; typage OK ; tests 17 760 OK / 4 KO (paquet de voix, déjà en échec).
+- 📋 Prochaine étape : en jeu, poser les trois questions en course (avec et sans rival proche, avec arrêt à venir) ; puis la suite des conseils locaux : TC/ABS/répartiteur (sur mesures de patinage/blocage), overcut/undercut, « je peux le dépasser ? », « pourquoi je bloque ? », rapports de boîte ; puis « conseil local avant l'IA » pour une question ouverte, et « fais comme tu dis » → ordre relu.
+
+### 2026-12-11 — Bouton radio : bips par défaut et dictée parasite jetée
+
+- ✅ Écart 1 : bips d'ouverture / d'envoi **activés par défaut** (`pttBeeps: true`, lu `ptt_beeps !== "false"` dans `stores/app.ts`).
+- ✅ Écart 2 : `isJunkTranscript` (`voicePolicy.ts`) — hésitations seules (« euh », « hum »…) ou phrase fantôme de la dictée (« merci d'avoir regardé », « abonnez-vous », « thanks for watching »… en 6 langues) ; `askEngineer` la jette sans réponse et l'écrit au journal (`dictée jetée (parasite)`), sauf si la lecture stricte a reconnu une commande. « merci », « oui », « ok » restent valables. 12 cas dans `mic.suite.ts`.
+- ✅ Typage OK ; tests 16 680 OK / 4 KO (paquet de voix, déjà en échec avant).
+- ⏳ Chez Cris, le mot déclencheur est activé (`wake_word_enabled = true`) : à décocher pour revenir au seul bouton.
+
+### 2026-12-11 — Ménage : code mort retiré
+
+- ✅ Cris : « fais un tour sur le code pour voir si du code mort ou inutilisé traîne », puis « code mort seulement » (les scripts de la racine `extract_keys.*`, `check_voice_coverage.mjs`, `color-preview.html` sont **gardés**).
+- ✅ Retirés : `src/lib/wrappedCard.ts` (carte récap, plus importée depuis le 2026-10-16) et `src/components/ui/separator.tsx` ; fonctions sans appelant `hasCorrection` (`pitVoice.ts`, + import `dropCorrections` devenu inutile), `groupCarOf` (`setupView.ts`), `outputDevice()` / `radioStyle()` (`radioFx.ts`, + variable `sinkId` qui ne servait qu'à la première), alias `WHEEL_KEYS` (`insights/stopCheck.ts`), type `Tier` (`staticData.ts`), ré-export `liveClassKey` (`overlay/format.ts`), `carUrl()` (site, `site.js`) ; commande Tauri `voice_input_running` (jamais invoquée) ; `MiniSectors::zones()` réservée aux tests (`#[cfg(test)]`).
+- ✅ Dépendances retirées : npm `@radix-ui/react-label`, `@radix-ui/react-separator`, `better-sqlite3` ; Cargo `walkdir`, `raw-window-handle`.
+- ✅ `tsc -p tsconfig.app.json --noUnusedLocals` propre, `cargo check --all-targets` sans avertissement, eslint propre sur les fichiers touchés, `npm test` 16 668 ✅ / 4 ❌ (les 4 « paquet de voix préparée », antérieurs). Rien de visible : pas d'entrée de changelog.
+- 📋 Prochaine étape : inchangée (voir l'entrée suivante).
+
+### 2026-12-11 — Arrêt au stand : quatre correctifs après l'audit
+
+- ✅ **Péremption** : `PitOrderBook.take(nowS)` ne périme plus qu'au-delà de 30 s. Tour bouclé et voie des stands entre l'ordre et le « oui » ne bloquent plus ; la voiture arrêtée au box (`pit_state` 3) reste refusée dans `resolvePitOrder`. Test `race.suite` mis à jour.
+- ✅ **Tours restants (course au temps)** : `paceLapTime` (`strategy.ts`) prend le meilleur tour quand le dernier dépasse 107 % de celui-ci (tour d'entrée/sortie, jaune, sortie de piste). Surestime un peu, donc plus d'essence, jamais moins.
+- ✅ **Roues dites à la relecture** : `changesLabel` + `tyreLineWheels` (`pitVoice.ts`). Chaque gomme suivie de ses roues (`live.pitSayAt{Front,Rear,Left,Right,FL,FR,RL,RR}`, 7 langues), rien pour les quatre ; « pneus mixtes » et « aucun changement » tus quand une roue est chaussée. Morceaux séparés par une virgule pour que le paquet de voix les recolle (à régénérer : Piper en attendant).
+- ✅ **Journal** : `stand : ordre relu / annulé / oui trop tard / oui après le délai` (`pitOrderFlow.ts`) et `stand : écrit|échec — LIGNE → option ✓/✗` pour chaque écriture (`applyPitChangesResult`). La réponse dite était déjà tracée par `ask.ts` (`réponse (command)`).
+- ✅ `tsc -p tsconfig.app.json` propre ; `npm test` 16 670 ✅ / 4 ❌, les 4 dans « voix — paquet de voix préparée (sans clé) », **antérieurs** (toujours là sans les nouvelles phrases). Changelog 1.0.11 (3 entrées « corrigé »).
+- ⏳ Non traités : conso ignorée au-delà de 10 L/tour (`live.rs`) ; « je rentre » ne demande pas l'arrêt au jeu.
+- 📋 Prochaine étape : en piste, course au temps. (1) « change les quatre pneus » → « oui » : 4 roues + ligne globale dans le menu du jeu, ligne `stand : écrit` dans `app.log`. (2) « mets des pluies à l'avant » → relecture « … à l'avant seulement ». (3) Un ordre donné dans la voie des stands → écrit après le « oui ».
+
+### 2026-12-11 — Audit de la chaîne « arrêt au stand » (lecture seule, aucun code modifié)
+
+- ✅ Demande de Cris : « les premiers tests n'étaient pas concluants ». Relu : `lmu_rest_write.rs`, `pitVoice.ts`, `pitOrder.ts`, `pitOrderFlow.ts`, `ask.ts`, `strategy.ts`, `pitWindow.ts`, `pitLoss.ts`, `stopTime.ts`, `lmuRest.ts`, conso dans `live.rs`, et `app.log` des 9 et 10/12.
+- ❌ **Ordre refusé dans la voie des stands** : `PitOrderBook.take` rend « périmé » si `in_pits` est vrai au « oui », ou si le tour a changé. Un ordre dicté dans la voie des stands est donc toujours refusé, et un ordre dicté juste avant la ligne aussi. Seul l'arrêt au box (`pit_state` 3) devrait bloquer.
+- ❌ **« 4 pneus » refusé par le jeu** (22:30 le 10/12, 21:35 le 9/12) : correctif `expandGlobalTyres` écrit mais jamais validé en piste.
+- ⚠️ **Tours restants d'une course au temps** calculés sur `last_lap_time` : après la ligne franchie dans la voie des stands, c'est le tour d'entrée (lent), d'où une sous-estimation de 2 à 3 tours/heure pour « le plein jusqu'à la fin ».
+- ⚠️ La relecture ne dit pas **quelles roues** (« des pneus pluie neufs » pour l'avant seul).
+- ⚠️ Les réponses de l'ingénieur ne sont écrites dans `app.log` que si Piper les génère : un « trop tard » ou « périmé » dit avec le paquet de voix ne laisse aucune trace.
+- ⚠️ Conso filtrée à `< 10 L/tour` (`live.rs`) : à vérifier sur les gros circuits.
+- ⏳ Le « je rentre » vocal ne demande pas l'arrêt au jeu (simple accusé) : c'est toujours la touche du jeu.
+- 📋 Prochaine étape : correctifs proposés à Cris (péremption, tours restants, roues dites, journal), puis test en piste « change les quatre pneus » → « oui ».
+
+### 2026-12-11 — Page Setups du site : ouverture repoussée à la 1.0.11
+
+- ✅ Cris : « la page setups n'est pas en place sur le site ? » → elle est en ligne (`setups.html`, 200) mais volontairement sans lien et en `noindex`, ce qui était prévu jusqu'à la 1.0.10. La 1.0.10 étant déjà publiée (2026-12-04), Cris tranche : **lien à la sortie de la 1.0.11**. `POINTS-OUVERTS.md` mis à jour. Aucun fichier du site modifié.
+- 📋 Prochaine étape : à la sortie de la 1.0.11, entrée Setups dans `NAV` et le pied de page (`site.js`, 5 langues), retrait du `noindex` de `setups.html`, ajout au sitemap, puis `deploy.cmd`.
+
+### 2026-12-11 — Derek en portugais (Felipe) et entraînement d'Allan pt-BR lancé (D-52)
+
+- ✅ Cris : « Derek est juste un prénom commun pour toutes les langues ; Derek en brésilien = Felipe » ; puis « la voix Cartesia pour le portugais [du Portugal] sera Tiago ». `cloudVoiceProviders.ts` : `pt: 616c64d7-…` (Felipe) et `"pt-PT": 6a360542-…` (Tiago) ; `providerDefaultVoice` suit la règle D-53 (code nu « pt » → variante de la langue de l'app). `voicePack.ts` : un paquet n'est lu que si sa voix est la voix par défaut attendue (`packFor`) — le paquet pt (Felipe) ne parle donc pas dans l'app en pt-PT. Changelog 1.0.11 (6 langues). `tsc -p tsconfig.app.json` propre ; `build.mjs --langs pt,pt-PT` choisit bien Felipe et Tiago.
+- ✅ Cris : « fais le brésilien et le portugais ». Deux paquets : dossier/archive `pt` (Felipe) et `pt-PT` (Tiago), le manifeste garde `lang: "pt"` (code de synthèse, empreintes). `voiceVariant()` (`cloudVoiceProviders.ts`) donne la variante (« pt » nu → langue de l'app) ; `voicePack.ts` : `LANGS` + « pt-PT », `id` du paquet = dossier passé au Rust, `voicePackId` pour `VoicePackRow` et `useVoiceChoice`. `voice_pack.rs::valid_lang` admet « pt-PT » ; test `VOICE_PACKS` aussi. `entry.ts` ne met plus `pt-PT` en minuscules (cause des 1384 phrases au lieu de 1667). `upload-packs.sh pt` ne prend pas l'archive pt-PT (motif `voice-pack-pt-v*`).
+- ✅ Paquets générés (clé tapée masquée par Cris, aucun échec) : pt 1665/1665 (63 min, 58 Mo), pt-PT 1667/1667 (61 min, 56 Mo). Whisper small sur tout : CER hors chiffres 1,4 % (pt) et 2,8 % (pt-PT, accent européen moins bien transcrit ; 10 phrases > 30 %, à écouter : « Vai vai vai, bandeira verde », « antecipa a freada em », « Perda de pressão no »…). Archives `voice-pack-pt-v1.zip` (60 142 106 o) et `voice-pack-pt-PT-v1.zip` (58 207 804 o), racine = dossier du paquet ; lignes ajoutées à `VOICE_PACKS` ; `cargo test --lib assets` et `voice_pack` verts.
+- ✅ Cris ne parle pas brésilien : la qualité se jugera sur une **voix française**. File d'attente (onglet terminal) : dès la fin de pt_BR-felipe, `train.sh --data voice-train/fr --name fr_FR-derek --espeak fr --base fr/fr_FR/siwis/medium` (1300 phrases, 40 min ; Siwis = seul point de départ fr à un locuteur, upmc 2, mls 125).
+- ⏳ Moteur de l'app : piper.exe 2023 (rhasspy/piper, MIT, archivé). piper1-gpl en est à v1.9.0 (2026-12-03) mais ne publie que des roues Python ; sa CLI C++ (libpiper, depuis v1.5.0) est à compiler soi-même, et le projet est **GPL-3.0**. D'abord vérifier que le piper.exe actuel lit un modèle exporté par piper1-gpl.
+- ⏳ Cris : « je préfère avoir la dernière version plus performante ». `scripts/piper-build/build.ps1` compile la CLI libpiper de piper1-gpl **v1.9.0** (MSVC + CMake de Visual Studio, `C:\tmp\piper-build`, hors dépôt) avec 3 correctifs (`patches/`) : sortie standard binaire sous Windows + réglages d'inférence de la voix (0001), `PIPER_INTRA_OP_THREADS` (0002), arène mémoire + optimisation complète du graphe (0003). `tts.rs` accepte les deux moteurs (WAV flottant 32 bits → PCM 16, `--output_file -` pour le nouveau, `--output_raw` pour l'ancien qui abîme un WAV sur stdout ; `PIPER_INTRA_OP_THREADS=2`) ; `cargo test --lib tts::` vert.
+- ⏳ Mesures (2 cœurs comme dans l'app, entraînement GPU en parallèle) : **le nouveau n'est pas plus rapide**. Phrase courte fr 352 ms contre 261 (pt 180 contre 150), longue fr 1473 contre 1124 ; chargement 1,5-2,5 s contre 0,5-0,9. Sans correctifs 0002/0003 : 3 à 4 fois plus lent. Le gain annoncé (premier son en 0,2 s) ne vaut que pour une voix découpée encodeur/décodeur lue par l'API C en flux, pas par la CLI qui écrit un WAV entier. Avantage constaté : il écrit ses WAV hors de son dossier sur ce PC, là où l'ancien échoue. Cris, après explication des trois options (garder 2023 / passer à v1.9.0 / API C en flux) : « Oui, option 1 » → **D-54** : l'app garde le piper.exe 2023 ; `scripts/piper-build/` reste pour rouvrir la question.
+- ✅ Cris : « il faut planifier les autres langues ». Jeux tirés des paquets Derek (`from-pack.mjs`, casse de la langue gardée pour « pt-PT ») : en 1 290 phrases / 41 min, es 1 305 / 47 min, de 1 304 / 46 min, it 1 291 / 48 min, pt-PT 1 662 / 61 min. Bases (une seule voix, medium) : en_US ryan, de thorsten, es davefx, it paola (pas de voix d'homme italienne), pt_PT tugão. Époques pour ≈ 150 passages : 770 / 860 / 880 / 900 / 895 ; pt-BR à reprendre jusqu'à 935 (713 = 115 passages). ≈ 21 s par époque pour 40 min d'audio, proportionnel à la durée : ≈ 33 h après le français. File prête (`scripts/voice-train/queue-all.sh`, reprise automatique après une erreur GPU comme celle de 17 h 33 sur le français). Export manuel brésilien renommé `pt_BR-felipe-e693.onnx`. Français fini à 19 h 42 (760 époques, meilleur val_mel 0,3342 à l’époque 694), exporté en `voice-train/out/fr_FR-derek.onnx` ; écoute `voice-train/ecoute/fr_FR-derek-final-1/2.wav`. File lancée à 19 h 58 (« oui, lance-la ») : brésilien repris à l’époque 713, puis en, de, es, it, pt-PT — fin estimée le 13 décembre vers 5 h (≈ 33 h). Branchée dans l’pp à l’essai sous un autre nom (« pour ne pas se perdre ») : `%APPDATA%/com.cparfait.lmustatsviewer/tts/voices/fr_FR-derek-essai.onnx` (+ .json nettoyé, libellé « Derek essai »), la liste de Config › Voix ne montrant que les voix du catalogue, choisie directement dans la base (`piper_voices.fr = fr_FR-derek-essai`, locuteur 0 ; avant : `fr_FR-upmc-medium`, locuteur 1 = Pierre) ; mais `piperVoice` ignore ce choix (une voix par langue) : ajout de `trial_voice` dans `tts.rs` (une voix `<lang>_<RÉGION>-…-essai.onnx` passe devant celle de sa langue ; pt_PT si l’app demande Tugão, pt_BR sinon ; test unitaire). « Branche les voix à chaque fois qu’une est finie » : `scripts/voice-train/install-essai.py` surveille `voice-train/out/` (onglet « piper train fr derek ») et pose chaque export en `-essai` (Felipe, Tiago, Derek). « Un minute » entendu : `localPronunciation` (fr) écrit « une » devant minute, seconde, heure, place, position, fois quand le chiffre est 1 seul ; changelog 1.0.11. Voix IA locale (D-55, « on supprime le serveur local… sans l’installation ») : retirés `tts_local_server.rs`, `scripts/local-voice-pack/`, `local_tts_server.py`, leurs entrées `bundle.resources`, la fenêtre de proposition au lancement, la carte d’état/installation (Config et vue d’ensemble), le réglage de commande de lancement et 50 clés i18n par langue ; gardé : le fournisseur « Local (ce PC) » avec la seule adresse du serveur du joueur ; changelog 1.0.11 ajusté (lignes d’installation retirées). tsc propre, `cargo test --lib tts` 11/11. Avertissement « WAV annoncé mais jamais écrit » (palier `tts_worker` depuis le 2026-12-09) : reproduit hors de l’app et dans un terminal hors bac à sable ; le `piper.exe` de `src-tauri/resources/tts/piper/` n’écrit que dans le dossier du projet, alors qu’une copie du même binaire dans `C:\tmp\` écrit partout (cache de l’app compris). Blocage lié au chemin de ce fichier sur ce PC (Bitdefender actif, à vérifier par Cris), pas au code ; les joueurs ne sont pas concernés et le palier de repli donne le son. Le vrai nom « Derek » remplacera l’actuel quand toutes les langues seront prêtes.
+- ⏳ Entraînement pt_BR-felipe arrêté vers 14 h 40 à ≈ l'époque 713/2000 (onglet du terminal fermé → WSL arrêté ; `last.ckpt` et meilleur `epoch=693-val_mel=0.3370` gardés). Cris : « lance le fr à la place » → fr_FR-derek lancé vers 15 h 35 (base siwis, voix de femme, gardée par Cris plutôt que Pierre d'upmc qui demanderait un modèle à deux voix ; ≈ 16 s/époque, ≈ 9 h). Cris à l'écoute de l'époque 275 : « c'est déjà très réaliste » → fin ramenée à **760 époques** (seuil de ≈ 150 passages du vocodeur conseillé par piper1-gpl : 760 × 8192 / 41 514 échantillons par phrase). Brésilien **pas repris** : meilleure version (époque 693) exportée dans `voice-train/out/pt_BR-felipe.onnx`, lue sans erreur par le piper.exe 2023 de l'app (après retrait des 5 phonèmes multi-caractères, comme `sanitize_voice_json`). Test dans l'app (remplacer `pt.onnx`) : « pas maintenant ». Reprise possible : `train.sh --data voice-train/pt-felipe --name pt_BR-felipe --espeak pt-br --resume` (lancer depuis le dossier du dépôt : `wsl.exe -e bash scripts/voice-train/train.sh …`, pas `bash -lc` avec le chemin entre guillemets).
+- ✅ Cris : « si le joueur ne télécharge pas de voix il n'a pas de voix pour l'onboarding en portugais et brésilien ». Voix du premier lancement livrées avec l'app : `public/voice/onboarding/pt` (Felipe) et `pt-PT` (Tiago). `onboardingNarration.ts` choisit le dossier par `voiceVariant` (pt-PT distinct), `entry.ts --onboarding` synthétise en « pt » pour les deux. 15 pistes sur 29 reprises du paquet (visite guidée), 14 à faire dire par Cartesia par langue (≈ 0,18 $, clé saisie masquée par Cris). 29 + 29 pistes générées ; Cris : « ça fonctionne ». Piège du dev : Vite ne sert pas un fichier de `public/` écrit pendant son démarrage (page HTML à la place) → relancer `tauri dev`.
+- ✅ Paquets pt et pt-PT en ligne (`upload-packs.sh`, 2026-12-11 vers 11 h ; tailles vérifiées sur `lmu.cparfait.ovh/packs` = catalogue). Ensuite : `from-pack.mjs` sur le paquet pt pour doubler le jeu d'Allan pt-BR.
+- ⏳ Paquet Derek pt : `build.mjs --langs pt` → 1665 phrases, 0 présentes, 49 026 caractères ≈ 2,50 $. Les clips Felipe de `voice-train/pt-felipe` ne servent pas : textes traduits à part (548 identiques seulement) et WAV 22 kHz au lieu du MP3 44,1 kHz du paquet. `voicePack.ts` et `assets.rs` acceptent déjà « pt » ; manque l'archive et sa ligne `VOICE_PACKS`.
+- ✅ Entraînement Piper lancé sous WSL (`train.sh`, 4090, ~28 s par époque : 2000 époques ≈ 15-16 h ; époque 108 atteinte en 50 min, `last.ckpt` réécrit à chaque époque). But précisé par Cris : **Allan** (voix locale) parlera avec la voix de Felipe. Correctifs `train.sh` : venv en tête du PATH (`cythonize`) ; étapes d'installation rejouables une à une ; sans torchaudio (pas de build pour PyTorch 2.15), UTMOS coupé (`--model.mos_metric none`) et point de contrôle `val_mos` retiré par un petit lanceur, sinon plantage en fin d'époque 0 ; option `--export` (exporter le dernier point de contrôle sans entraîner).
+- 📋 Prochaine étape : Cris génère le paquet pt avec sa clé (`node scripts/voice-pack/build.mjs --langs pt --generate --yes`, puis `--zip --version 1`), dépose l'archive, colle la ligne `VOICE_PACKS` ; écouter un point de contrôle d'Allan pt-BR.
+
+### 2026-12-11 — Portugais du Portugal, septième langue de l'app (D-53)
+
+- ✅ Demande de Cris : « ajoute le portugais du Portugal, on fera la voix Derek plus tard ». Attendu la fin de la session D-51 (mêmes fichiers) avant d'écrire. Décision **D-53**.
+- ✅ **Langue `pt-PT`** : `dictLang()` (`i18n/dicts.ts`) garde « pt-PT » (`pt_pt`, toute casse) et ramène le reste à deux lettres ; i18next `load: "currentOnly"`, `convertDetectedLanguage`, repli `pt-PT → pt → en`. Textes personnalisés de la radio rangés sous `pt-PT` (`voiceMessages.ts`). Sélecteurs Header, Onboarding, ConfigV2 : noms de langue traduits dans la langue affichée (`langLabel()`, `Intl.DisplayNames`), sans pays — les deux portugais s'appellent « Portugais » et se distinguent par le drapeau (BR / PT) ; choix actif par code exact.
+- ✅ **Textes** : `i18n/pt-PT.ts` (5 276 lignes, adapté de `pt.ts` par six agents : tu, a + infinitif, ecrã/ficheiro/equipa/travão/mudança/depósito ; 2 249 lignes changées), blocs `"pt-PT"` de `lab.ts` et `garage.ts` (`setupParams.ts` lit par `dictLang`). Structure, clés et `{{variables}}` vérifiées ligne à ligne par script ; aucun « você/tela/arquivo/usuário/equipe/freio » restant.
+- ✅ **IA** : prompt brésilien + consigne « português de Portugal, tu » (`systemPrompt`, `radioSystemPrompt`), verrou de langue final pt-PT ; message d'accueil IA (ConfigV2) « European Portuguese ».
+- ✅ **Voix** : Piper **Tugão** (`pt_PT-tugao-medium`, CC0, `HF_COMMIT_2026`, 63 201 294 octets, SHA-256 lu sur l'API Hugging Face, URL encodée vérifiée en 200), par défaut quand l'app est en pt-PT sans voix choisie (`voice.ts` `piperVoice`) ; voix système `pt-PT` d'abord, `u.lang = "pt-PT"`. Message de base illisible pt-PT (`lib.rs`).
+- ✅ `tsc -p tsconfig.app.json` propre, `npm test` 16 654 ✅ / 0 (`radio.suite` couvre pt-PT, `atelier.suite` 7 langues), `cargo test --lib assets` 7/7. Navigateur : page widgets en pt-PT, bascule pt ↔ pt-PT, `dictLang` sur 7 codes, console propre. Changelog 1.0.11.
+- ⏳ Repli sur le brésilien : router/intentions parlées, ordres au stand, spotter, insultes, Vosk, Régie, changelog. Site non touché (pages verrouillées). Derek pt-PT en attente. Sans relecture native ; Tugão pas écouté dans l'app.
+- ✅ **Une seule voix Piper par langue, celle qui parle** (Cris : « une seule voix piper, sans choix, mais qu'elle fonctionne ») : `VoiceDownloads` et `usePiperPick` ne montrent que la voix de `piperTarget()` (Tugão en pt-PT, défaut ailleurs). Avant : en pt-PT, Faber installé masquait le bouton de Tugão, alors que l'app demandait Tugão → voix Windows.
+- ✅ **Piper muet hors FR/EN** (Cris : « pipper ne fonctionne qu'en français et anglais ») : depuis le 2026-12-09 16:23, le `piper.exe` de `src-tauri/resources/tts/piper` annonce ses WAV sans les écrire hors de son dossier (même fichier copié ailleurs ou installé : OK → blocage par emplacement, antivirus probable). FR/EN ne tenaient que par les phrases en cache. `tts.rs` : repli ponctuel en `--output_raw` (WAV reconstruit, `pcm16_to_wav`), worker abandonné pour la séance dès un WAV annoncé mais absent (500 ms au lieu de 8 s de délai). Test `raw_piper_audio_becomes_a_complete_wav` ; `cargo test --lib tts` 12/12 ; dans l'app relancée, plus aucun « Piper en échec ». Reste à voir : exclusion antivirus pour retrouver le worker rapide en dev.
+- ✅ **Worker Piper rapide malgré le blocage** (Cris : « oui, fais-le ») : paliers `WORKER_OUT` dans `tts.rs` — cache → `<dossier de piper.exe>/tts_worker` (seul endroit où le Piper du projet écrit) → synthèse directe. Vérifié dans l'app : worker relancé dans son dossier, plus de repli lent. Cause du blocage toujours inconnue (pas Defender, pas l'outil de lancement, exception Bitdefender déjà là).
+- ✅ **Une seule voix Piper par langue, téléchargée d'office** (Cris : « l'italien est une voix de femme et le portugais brésilien ou portugais a la même voix ») : `voice.ts` ignore les anciens choix (`piperByLang`), le backend prend `assets::default_voice_id` (FR UPMC, **IT Riccardo x_low**, seule voix d'homme italienne de Piper ; autres : `<code>`), Tugão en pt-PT. `App.tsx` `PiperAutoDownload` (VoiceDownloads `automatic`) télécharge la voix de la langue si elle manque — vu : Ryan (EN) téléchargé à 10:21. Cause du « même portugais » : Tugão jamais téléchargé → repli sur `pt.onnx`. Test `voice.suite` adapté. `npm test` : 4 échecs « paquet de voix préparée », **préexistants** (présents sans ce changement, travail Derek pt d'une autre session).
+- ✅ **« L'app reboot » en ouvrant l'aide en portugais** : pas un plantage — le worker Piper écrit ses WAV dans `src-tauri/resources/tts/piper/tts_worker`, que `tauri dev` surveille → une recompilation et un redémarrage par phrase (une dizaine entre 10:18 et 10:27 au journal). `src-tauri/.taurignore` exclut ce dossier ; prise en compte au prochain `npm run tauri:dev`. ⚠️ Avant un build de release sur ce PC : vider `tts_worker/` (dossier `resources/tts/piper` embarqué tel quel).
+- 📋 Prochaine étape : Cris choisit le portugais au drapeau portugais, télécharge Tugão et écoute une séance ; dire si le site doit avoir pt-PT.
+
+---
+
+### 2026-12-11 — Reconnaissance vocale en portugais (Vosk pt)
+
+- ✅ Demande de Cris : « télécharge », « reconnaissance vocale aussi pour le br ».
+- ✅ `STT_MODELS` (`assets.rs`) : `vosk-model-small-pt-0.3`, 32 453 112 octets, SHA-256 `6e1ce909…5e93b7` relevé le 11/12 sur alphacephei.com (un seul dossier dans l'archive, comme les autres). Parakeet (dictée) couvrait déjà le portugais : textes « 5 langues » → « 6 » (app, 6 langues ; site, FR et accroche « reconnaissance hors-ligne »).
+- ✅ Vocabulaire vérifié : les 143 mots des grammaires fermées pt (`buildGrammar("pt")` + oui/non `answerGrammar("pt")`) comparés à la table de symboles de `Gr.fst` (99 101 mots) → seul « slick » absent ; remplacé par « chuva ou seco » (grammaire, idiomes du router, libellé Config).
+- ✅ `cargo test --lib assets` 7/7, `tsc -p tsconfig.app.json` propre, `npm test` 16 117 ✅ / 0.
+- ⚠️ Pas encore essayé au micro (modèle « small » de 2020, prévu pour Android) : à tester en séance avec un locuteur brésilien. Texte du site non redéployé (il annoncerait la reconnaissance pt avant la sortie de l'app).
+- 📋 Prochaine étape : séance test au micro en pt ; relecture native ; plus tard, Derek pt.
+
+---
+
+### 2026-12-10 — Portugais (Brésil), sixième langue : site et app (D-51)
+
+- ✅ Demandes de Cris, après la Search Console (Brésil en tête des impressions) : « ajoute le portugais à la liste des langues », « partout mais tu ne génère pas la voix derek pour le moment, tu prépares les textes et on génère plus tard ». Décision **D-51**.
+- ✅ **Site, en ligne (23:40)** : `site.js` (261 clés) et `js/i18n.js` (277 clés) en `pt`, `boot.js`/`LANGS`, `SITE_LANGS` (hreflang + sitemap), page de retour Steam (`steam.ts`), détection des notes GitHub (`changelog.js`). « Leaderboards » = « Classificações » partout. Tests communauté 82/82.
+- ✅ **Titre des pages combo écrit par le serveur** (déployé 23:33) : `seo.ts` lit les clés `meta.comboTitle*`/`comboDesc*` de `site.js` (seule source des textes) et remplace `<title>`, description et og:* — Google voit « LMU Monza GT3 leaderboard » sans JavaScript. Tests `seo.test.ts`.
+- ✅ **App** : `i18n/pt.ts` (5 125 clés, identiques à `en`), `lab.ts`, `garage.ts`, Régie (5 dictionnaires), sélecteurs (Header, Onboarding, ConfigV2 : « Português », drapeau BR), `SPEECH_LANG` pt-BR, Google pt-BR, `voicePack` LANGS, message de base illisible (`lib.rs`), changelog `pt` facultatif (repli EN) + entrée 1.0.11 en 6 langues.
+- ✅ **Coach/ingénieur** : router (intentions parlées, nombres « vinte e dois »), ordres au stand, oui/non Vosk, insultes, premières réponses, spotter, mots TTS, segments, prompts IA, garde de langue, fiches d'ingénierie, audit setup. Suites étendues à pt (+ cas pt dédiés) ; repli « langue inconnue » testé avec `nl`.
+- ✅ **Voix Piper pt** : Faber (défaut), Cadu, Jeff — CC0, `HF_COMMIT_2026`, taille + SHA-256 relevés sur l'API Hugging Face.
+- ✅ `tsc -p tsconfig.app.json` propre, `npm test` 16 117 ✅ / 0.
+- ⏳ **Derek pt en attente** (voix Cartesia pt à choisir, paquet à générer puis publier, ligne `VOICE_PACKS` ensuite). Traductions IA **sans relecture native**. « cala a boca » = commande « silence », pas insulte.
+- 📋 Prochaine étape : faire relire pt par un joueur brésilien ; plus tard, Derek pt (Vosk pt ajouté le 11/12, entrée suivante).
+
+---
+
+### 2026-12-10 — Outil de voix locale entraînée sur Derek (D-52)
+
+- ✅ Demande de Cris : « un outil local pour générer les voix Derek pour éviter de payer Cartesia ». Conditions de Cartesia relues (§4.2-5 : sortie interdite pour développer un modèle concurrent) ; Cris : « j'ai demandé au support c'est bon ». Décision **D-52** (Cartesia en source, Piper affiné en moteur, outil hors de l'app).
+- ✅ `scripts/voice-pack/build.mjs --texts` : écrit `voice-pack/texts-<langue>.tsv` (empreinte → texte) et `phrases-<langue>.txt`, **sans toucher** au manifeste ni à `missing.txt` (un premier essai les avait réécrits : manifestes v5 restaurés depuis les archives).
+- ✅ `scripts/voice-train/` : `generate.mjs` (corpus → WAV 22 050 Hz Cartesia, devis, `--limit`, reprise, refus de mélanger deux voix), `from-pack.mjs` (paquet Derek → jeu de données, ffmpeg), `train.sh` (WSL2 : piper1-gpl, point de départ medium de rhasspy/piper-checkpoints, entraînement, export ONNX), `README.md`. Sorties dans `voice-train/` (ajouté au `.gitignore`).
+- ✅ Corpus `scripts/voice-train/corpus/pt-BR.txt` : 1 643 lignes traduites du FR par quatre agents, alignement vérifié ; 1 632 uniques, ≈ 50 000 caractères, devis ≈ 2,55 $.
+- ✅ Jeu de données FR tiré du paquet v5 : 1 300 phrases, 40 min d'audio (`voice-train/fr`, 106 Mo).
+- ✅ Voix choisie par Cris : **Felipe** (pt-BR, `616c64d7-…`). Essai 20 phrases (0,04 $) dans `voice-train/pt-felipe` : 56 s d'audio, 10 à 17 caractères/s, cohérent. Cartesia renvoie un WAV « en flux » (tailles `FFFFFFFF`, durée lue 27 h) : `generate.mjs` corrige l'en-tête à l'écriture et répare les fichiers existants.
+- ❌ (avant l'essai) Génération portugaise non lancée : pas de `CARTESIA_API_KEY` dans l'environnement, voix portugaise Cartesia pas encore choisie. `train.sh` jamais exécuté (WSL arrêté) : commandes piper1-gpl reprises de sa doc, non éprouvées.
+- ⚠️ Une autre session a pris D-51 (portugais, sixième langue) et annonce des textes `pt` prêts, mais `src/i18n/pt.ts` est vide sur le disque à 23 h. Quand ils arriveront, préférer le paquet `pt` comme source (une seule génération pour l'app et l'entraînement).
+- ⚠️ `scripts/local-voice-pack/voices/derek-*.wav` (clone Chatterbox) : couvert par le même accord de Cartesia, à archiver.
+- ✅ (11/12) Corpus complet généré par Cris (≈ 2,51 $) et vérifié : 1 632 WAV = 1 632 lignes, aucun orphelin, 22 050 Hz mono 16 bits, **62,9 min** d'audio (0,4 à 17,8 s, médiane 1,9 s), aucun fichier muet, saturé ou à silence anormal, débit 12,8 car/s (aucune valeur aberrante). Whisper small (pt) : CER 8,4 % brut, **1,4 %** hors phrases où Whisper écrit des chiffres ; reste = jargon (pit lane, drive-through, noms de circuits) et morceaux finissant par « em » transcrits « hein ». Un seul raté possible : « Relargada! Relargada! » entendu une fois.
+- ⚠️ La clé Cartesia de Cris s'est affichée en clair (conversation et terminal) : à révoquer après la génération.
+- 📋 Prochaine étape : Cris écoute les 20 essais, génère le reste (≈ 2,51 $, même commande sans `--limit`), puis `wsl bash scripts/voice-train/train.sh --data voice-train/pt-felipe --name pt_BR-felipe --espeak pt-br --base pt/pt_BR/faber/medium`.
+
+### 2026-12-10 — Visite guidée : un petit pilote présente les étapes
+
+- ✅ Demande de Cris : « mettre le petit perso qui explique, comme sur le projet allez robert ». Repris de `allezrobert` : personnage debout à côté de la bulle, queue de bulle vers lui, bouche ouverte / fermée en alternance irrégulière pendant la voix off.
+- ✅ Premier jet en dessin vectoriel, remplacé par les images fournies par Cris : pilote casqué, t-shirt noir, qui pointe la bulle du doigt, en deux poses (bouche ouverte / fermée, fond transparent). Sources pleine taille rangées dans `maquettes/guide/` (hors `public/`, pour ne pas alourdir l'installeur). Planche `public/guide/pilote.webp` (2 × 390 × 640, 92 Ko) : la pose ouverte est la pose fermée où seule la zone de la bouche est remplacée (masque adouci), pour que rien d'autre ne tremble à l'alternance.
+- ✅ `TourGuide.tsx` + `index.css` : bouche fermée au repos et légère respiration ; pendant la voix off (`.is-talking`), alternance irrégulière des deux poses (même rythme que Robert). `prefers-reduced-motion` : plus de respiration, la bouche bouge toujours. Vérifié dans le navigateur (repos, parle, retourné).
+- ✅ `GuidedTour.tsx` : à gauche de la bulle s'il y a la place, sinon à droite (retourné) ; bulle centrée : pilote et bulle centrés ensemble, bulle rétrécie au besoin (≥ 460 px), sinon il s'efface. Vérifié dans le navigateur (1024 px).
+- ✅ `tsc -p tsconfig.app.json` : rien de nouveau (seule l'erreur `dicts.ts` / `pt`, antérieure). Changelog 1.0.11.
+- ⚠️ Visite complète non revue dans le navigateur à cette étape : `src/lib/engineer/router.ts` (ajout du portugais, travail en cours ailleurs) ne compilait pas et bloquait son chargement.
+- 📋 Prochaine étape : Cris lance la visite dans l'app, voix active, et valide la taille du pilote (280 px) et la bouche qui suit la voix.
+
+### 2026-12-10 — Variantes radio ×2,5, choix selon la voix, paquet de phrases Piper (D-50)
+
+- ✅ Demande de Cris : « fais tout sauf les paquets derek pour le moment » (suite de `docs/specs/PAQUET-PIPER-2026-12.md`). Décision **D-50** (plafond 8 formulations, choix selon la voix, paquet Piper).
+- ✅ **Préparation Piper** (`piperPrep.ts`) : clé et synthèse sur `localPronunciation` (80 phrases FR jamais relues avant) ; avec Derek en service (`voicePackInService`, exporté de `voice.ts`), seules les phrases absentes du paquet.
+- ✅ **Choix de variante selon la voix** : `variantAvailability.ts` calcule, par langue, les formulations absentes du paquet Derek (phrases fixes et parties fixes des annonces recollables) ; `VariantPicker.pick` ne tourne que parmi les autres (`setVariantFilter`), toutes si aucune. Branché au démarrage (`stores/app.ts`), recalculé au changement de paquet ou de langue.
+- ✅ **Variantes** : 108 annonces `live.v*` enrichies dans les 5 langues par cinq agents (306 formulations de plus par langue, 353 en DE) ; 2 formulations EN et 1 ES de l'accueil réécrites (elles commençaient par le nom du circuit : non recollables). Test : plafond 8 ; tous les accueils recollables pour les 8 formulations ; plafonds de l'inventaire en ligne relevés (900 morceaux, 17 000 caractères).
+- ✅ **Accueil** (demande de Cris en cours de route) : `vArrivalCommunityGap` — « Tu es à {{d}} secondes de ce temps » après le meilleur temps de la communauté, quand ton record est plus lent (5 langues, 4 formulations). Tests `coachvoice.suite` (+3).
+- ✅ **Paquet Piper** : `tts.rs` lit `piper_pack/<voix>/<clé>.audio` (Opus) après le cache, `tts_piper_cache_missing` le compte, supprimé avec la voix ; `assets.rs` : type `piperpack`, `PIPER_PACKS` **vide** (règle : une ligne seulement une fois l'archive en ligne), test `piper_packs_are_for_default_voices` ; front : téléchargé avec la voix (`VoiceDownloads.tsx`), bouton « Télécharger (N Mo) » dans `PiperPrepare.tsx` (`config.piperPackBtn`). Script `scripts/piper-pack/` (voix par défaut + locuteur, `LICENSE.txt` dans chaque zip), `upload-packs.sh --piper`. Archives v1 générées dans `piper-pack/` (hors git) : FR 716 phrases 5,2 Mo, EN 4,3, ES 5,2, DE 4,9, IT 4,8, **PT (Faber, CC0) 716 / 5,0** (demande de Cris : « ajoute une voix br pour piper et ajoute au pack ») → 30,9 Mo ; lignes `PiperPackAsset` dans `piper-pack/build.log`.
+- ✅ `npm test` 15 414 ✅ / 0 échec, `tsc` propre, `cargo test commands::assets` 7 ✅. Changelog 1.0.11 (variantes, écart à l'accueil, préparation corrigée).
+- ⚠️ Nouvelles formulations absentes du paquet Derek v5 : avec Derek, l'app ne dit que les anciennes, jusqu'à un paquet v6 (non fait, à la demande de Cris).
+- 📋 Prochaine étape : Cris dépose les archives (`bash community/scripts/upload-packs.sh --piper`), colle les lignes `PiperPackAsset` dans `PIPER_PACKS`, puis teste un téléchargement et écoute une séance (variantes, accueil).
+
+### 2026-12-10 — Site : Google fusionnait les classements comme doublons (robots.txt)
+
+- ✅ Captures Search Console de Cris : 301 pages « Google n'a pas choisi la même URL canonique », 32 « en double sans canonique », 1 redirection, sitemap « impossible à lire » (lecture du 06/12).
+- ✅ Cause : `robots.txt` fermait tout `/api/`, or combo/pilote/classements tirent tout leur contenu (titre compris) de `/api/v1/…`. Rendues par Googlebot, toutes les pages combo étaient la même coquille vide → fusionnées. `seo.ts` : `Allow` pour les lectures publiques (`status`, `stats`, `combos`, `tiers`, `cars`, `patch`, `drivers`, `avatar/`, `notches`) ; `/api/` reste fermé pour le reste (me, register, steam, rival, setups). Test `seo.test.ts` étendu, 9/9.
+- ✅ Sitemap vérifié en ligne le 10/12 : 200, `application/xml`, XML valide, 217 URL — l'échec du 06/12 n'est plus reproductible.
+- ✅ La redirection (1 page) est l'ancien hôte `lmustatsviewer.cparfait.ovh` : normale.
+- ✅ Déployé le 10/12 à 23:19 (`deploy.sh`, API healthy) ; robots.txt vérifié en ligne. Pages combo/pilote non touchées (verrouillées).
+- 📋 Prochaine étape : renvoyer le sitemap dans Search Console, tester une page combo avec « Inspection de l'URL » (rendu ≠ coquille vide), puis « Valider la correction » sur les deux motifs « Page en double ».
+
+### 2026-12-10 — Coach : phrases écrites à la main (plus d'IA), pénalités sans explication
+
+- ✅ Demandes de Cris : « on choisit le combo en jeu donc c'est trop pénible », « il faut être cohérent et c'est compliqué à gérer pour éviter les erreurs », « on peut même en préparer plus », « ne pas expliquer comment faire les pénalités, les pilotes le savent déjà ». Décision **D-49**.
+- ✅ Banque « Phrases variées (via IA) » retirée : `coach/phrasebank.ts`, `ai/phrasebank-gen.ts`, `coachPhrasebank.ts` supprimés ; service (`phraseBank`, `uidToMacroN`, `mappedMacro`), hook `useCornerCoach`, `coachRef.phrasebank*`, réglage `coach_phrasebank`, section Config, index de recherche, textes 5 langues. Rust : commandes `coach_phrasebank_*` retirées, table gardée (bases existantes). `cargo check` propre.
+- ✅ `live.vCorner*` (12 clés : 10 diagnostics + `Clean` + `Resolved`) : 3 → 6 formulations, 5 langues, mêmes `{{n}}`/`{{d}}` (vérifié par script puis par `variantTemplatesSuite`). DE/ES/IT sans relecture native.
+- ✅ `pen:how` retiré (`penaltyExplanation`, `live.penHow.*`, `live.penTip.*`, préparation de la voix) ; `coexist.ts` et `race.suite` suivent (D-44 annoté).
+- ✅ `radio.suite` : plafond 6 pour `vCorner*` (3 ailleurs), coût de préparation < 13 000 caractères (FR 12 043).
+- ✅ Bouton « Comment ça marche ? » en double retiré de la section Voix en ligne (Config → Ingénieur).
+- ✅ `npm test` 12 753 ✅ / 0 échec, `tsc -p tsconfig.app.json` propre, eslint sans nouvel avertissement. Changelog 1.0.11 (2 entrées).
+- ⚠️ Pas encore de choix de variante selon la voix (`PAQUET-PIPER-2026-12.md` §4, étape 2) : avec Derek v5, les nouvelles formulations du coach sont dites par Henri.
+- 📋 Prochaine étape : filtre des variantes selon la voix active, ou paquet Derek v6 ; écouter une séance de coach par virage.
+
+### 2026-12-10 — Étude : paquet de phrases Piper pré-générées (comme Derek)
+
+- ✅ Demande de Cris : « avoir des packs Piper, pour éviter de le faire faire au joueur ». Étude seule, rien de codé : `docs/specs/PAQUET-PIPER-2026-12.md`.
+- ✅ Mesure : sur les 589 phrases de « Phrases Piper préparées », **11 seulement** manquent au paquet Derek v5 (3 en DE) : les morceaux des ordres au stand. Avec Derek actif, préparer les 589 ne sert presque à rien.
+- ⚠️ Défaut trouvé (non corrigé, `piperPrep.ts` tenu par une autre session) : la préparation calcule la clé et synthétise sur le texte brut, la lecture (`synthBuffer`) sur `localPronunciation` : 80 phrases FR sur 589 préparées ne sont jamais relues.
+- ✅ Tailles : WAV 137-262 Ko par phrase (Tom est en 44,1 kHz), Opus 24 kb/s ≈ 9 Ko, MP3 48 kb/s ≈ 18 Ko → paquet Opus ≈ 5,5 Mo par langue. Licences : DaveFX, Thorsten, Paola CC0 ; Ryan CC BY-NC-SA 4.0 ; Tom AGPLv3 (à trancher) ; Alan tous droits réservés.
+- ✅ Consigne de Cris ajoutée (§ 6) : « énormément de variations pour Piper ». Aujourd'hui 179 textes `live` à variantes sur 1 169 ; plafonds verrouillés par `radio.suite.ts` (3, 6 pour `vCorner*`, aucune pour les réflexes). Proposé : 8 pour les phrases fréquentes, 4 pour les autres, réflexes inchangés → ≈ 2 000 phrases par langue, ≈ 18 Mo en Opus (≈ 90 Mo pour les 5). Piège : sans filtre, une variante absente du paquet Derek serait dite par Piper ; le `VariantPicker` ne doit choisir que parmi les variantes de la source qui parle.
+- 📋 Prochaine étape : réponse de Cris sur P1-P7 de la note ; ordre proposé : corriger la préparation, filtre des variantes, décision et textes, puis paquet Piper (et Derek v6).
+
+### 2026-12-10 — Régie : icônes dans la liste des écrans
+
+- ✅ Demande de Cris (capture de la liste Ingénieur… Stand). `RegieSettings.tsx` : `SCREEN_ICONS` reprend les tracés `ICONS` de `regie.html` (mêmes pictos que les onglets de la tablette), passés au `Select` par `decorate` — icône dans la liste et dans le champ, pour « Toutes les tablettes » et chaque appareil.
+- ✅ `tsc -p tsconfig.app.json` propre. Changelog 1.0.11.
+- 📋 Prochaine étape : si un écran est ajouté à `REGIE_SCREENS`, ajouter son tracé aux deux endroits (le `Record` le réclame côté TS).
+
+### 2026-12-10 — Séance « qui délire » : jaunes à la sortie, voix Windows, ordres sans réponse, trafic en qualif
+
+Séance de 22:38-22:42 (`app.log`), voix Derek (paquet) + Piper pour le reste.
+
+- ✅ **Liste de jaunes en quittant** : `TrackIncidentWatch` mesurait l'arrêt d'une voiture à l'horloge du PC (`performance.now`). En sortant vers les menus, le jeu fige toutes les voitures → chacune « arrêtée » 2,5 s → un jaune par secteur. L'appel passe désormais `sc.session_time` (horloge de séance, figée avec le jeu) ; une horloge qui recule remet tout à zéro. Tests `radioGaps.suite` (+2).
+- ✅ **Voix Windows au lieu de Piper** : mécanisme confirmé dans le code, cause non prouvée (les échecs Piper n'étaient pas tracés). Un seul échec de `tts_synthesize` (délai dépassé, worker mort…) mettait Piper en pause 30 s : toute phrase absente du paquet partait sur la voix Windows. Désormais il faut **deux échecs en moins de 30 s** (`notePiperFailure`). Traces ajoutées : `Piper en échec (fr) : <raison>` et `voix système : <texte>`.
+- ⏳ **Ordres sans réponse** : « Répare tout » compris deux fois (`pitRepairAll`, 22:41:49 et :56) mais aucune réponse tracée : celles du paquet Derek ne laissaient pas de ligne. `ask.ts` note maintenant chaque réponse (`réponse (via) : « … »`, « abandonnée : question suivante » quand une autre question la remplace). Les quatre « change les pneus » en 17 s montrent que le pilote n'entendait pas la relecture assez vite ; à relire avec les nouvelles traces.
+- ⚠️ « change les pneus avant pour mettre des pneus pluie » → relu « Je mets des pneus pluie neufs », sans dire « à l'avant » : à vérifier (essieu bien retenu ?).
+- ✅ **Trafic annoncé en qualif, seul en piste** (précision de Cris) : le classement (`LiveStanding.in_pits`) ne reflétait que `mInPits` (voie des stands), **pas `mInGarageStall`** ; le spotter Rust (`approaching`) écartait déjà le garage, mais pas `RejoinWatch` ni `TrackIncidentWatch`. Nouveau champ `in_garage` (Rust + `api.ts`), ignoré par les deux. `RejoinWatch` traite aussi un saut de position (> max(60 m, 95 m/s × dt)) comme une téléportation : vitesse remise à zéro, au lieu d'une « voiture lancée » derrière le joueur. Tests `radioGaps.suite` (+3), `cargo check --tests` propre. Cause la plus probable, non vue en jeu.
+- ⏳ **Trafic annoncé en qualif sans personne** (avant précision) : deux sources possibles (`rejoin:wait`, `approach:*`), aucune trace. Traces ajoutées : `trafic (retour en piste|N classe, séance S) : pilote, distance derrière (géométrique et sur le tour), latéral, écart de vitesse, ETA`.
+- ⏳ **« Phrases Piper préparées » bloquée à 0 / 551** (capture de Cris, 22:48) : Piper marche hors de l'app (une phrase en 0,9 s, même commande en mode JSON en 0,8 s avec `fr_FR-upmc-medium`, `--length_scale 0.952`). Dans l'app, un processus Piper lancé à 22:48 a disparu à 22:49 sans rien écrire dans `tts_piper/fr_FR-upmc-medium` (dernière écriture le 09/12 16:23), et aucun autre n'a été relancé ; plus aucune ligne au journal depuis 22:42. Cause non trouvée. Traces ajoutées : Rust `Piper : <raison> (N caractères) — processus relancé`, `Piper : démarrage du processus impossible`, `Piper (repli sans processus)`, front `phrases Piper : échec sur « … »`. L'app de dev tournait depuis 15:54. `cargo check` propre.
+- ✅ `npm test` 12 382 ✅ / 0 échec, `tsc` propre. Changelog 1.0.11 (jaunes, voix Windows).
+- 📋 Prochaine étape : une séance (qualif + ordres au stand), puis relire `app.log` : lignes `trafic`, `Piper en échec`, `voix système`, `réponse (…)`.
+
+### 2026-12-10 — Le Coach IA reçoit les secteurs du record (« combien au S1 pour battre mon record ? »)
+
+- ✅ Demande de Cris : « il faut que l'IA puisse répondre à presque tout, si on a les chiffres quelque part ». La question tombait déjà à l'IA (aucune intention locale → coach IA si branché), mais l'IA n'avait que le **temps** du record, pas ses secteurs.
+- ✅ `trackRecall.ts` : `TrackHistory` gagne `recordSectors`, `carRecordSectors` (secteurs du tour record, `best_lap_s1..s3`) et `bestSectors` (meilleur temps par secteur, `abs_best_*`). `trackHistoryBlock` les écrit pour l'IA, avec le tour idéal et une consigne de calcul (secteur visé = record − les deux autres). Rien n'est écrit quand la base n'a pas les secteurs.
+- ✅ `ask.ts` : la réponse de l'IA est notée au journal (`[front:voice] IA : « … »`, « corrigée par le contrôle » si `voiceGuard` l'a remplacée), et un échec aussi (`IA en échec : …`). Avant, on ne pouvait pas savoir ce que l'IA avait répondu en relisant une séance.
+- ✅ Tests `coachvoice.suite` (+4). `npm test` 12 378 ✅ / 0 échec, `tsc` propre. Changelog 1.0.11.
+- 📋 Prochaine étape : en piste, poser la question et relire la ligne `IA : « … »` du journal.
+
+### 2026-12-10 — Setups : filtres oubliés quand on quitte la page
+
+- ✅ Demande de Cris : la page Setups ne doit plus garder ses filtres quand on en sort puis revient. `setups.query` et `setups.type` (`Setups.tsx`) passent en `selection: true` : gardés au retour d'une fiche setup, effacés par `clearPageSelections` quand on rouvre la page depuis le menu, plus persistés d'un lancement à l'autre (`setups.type` l'était). Vue (onglet), circuits repliés et « plus de détails » inchangés.
+- ✅ Changelog 1.0.11 (5 langues), `tsc` propre.
+- 📋 Prochaine étape : dans l'app, filtrer Setups, ouvrir un setup puis revenir (filtre gardé), puis aller sur une autre page et revenir par le menu (filtre vide).
+
+### 2026-12-10 — Classement communauté : lien « Voir le classement en ligne » à droite
+
+- ✅ Signalement de Cris : le bouton encadré, collé au titre, flottait à mi-hauteur et séparait le titre du sous-titre. Option A retenue : le lien passe dans la colonne de droite de l'en-tête (`Classement.tsx`), en bouton `ghost` atténué aligné en bas, au-dessus de l'encart « partage désactivé » quand il s'affiche. Titre et sous-titre restent groupés à gauche.
+- ✅ Changelog 1.0.11 (5 langues), `tsc` propre.
+- 📋 Prochaine étape : voir la page Classement dans l'app, avec le partage activé et désactivé.
+
+### 2026-12-10 — « L'ingé ne comprend pas le oui » : c'est l'écriture des pneus qui échoue
+
+- ✅ Séance de 22:30 (`app.log`) : « Change tous les pneus. » → `pitTyresAll`, « Oui. » → `yes` (**compris**), puis `lmu_rest_write` : `TIRES:` demandé sur « Neuf Medium », le jeu affiche « Aucun changement ». L'ingénieur répond `pitCmdNotConfirmed` (« le jeu n'a pas confirmé »), d'où l'impression que le « oui » n'est pas compris. Même refus les 9/12 à 15:39 (le jeu affichait « Pneus mixtes »), puis deux fois à 21:35.
+- ✅ Hypothèse retenue : la ligne `TIRES:` (PMC 8) est **recalculée par le jeu** à partir des lignes `FL/FR/RL/RR TIRE:` (PMC 13-16), restées sur « Aucun changement ». `expandGlobalTyres` (`pitVoice.ts`) : quand l'ordre règle `TIRES:` sur une gomme (pas « mixtes ») et que les 4 lignes par roue existent avec la même option, chaque roue est réglée, puis `TIRES:` en dernier. Appliqué dans `applyPitChangesResult` (tous les ordres vocaux) et dans le bouton d'arrêt de `Strategy.tsx`. La phrase dite reste celle de l'ordre (pas les 5 lignes).
+- ✅ Tests `pitOrders.suite` (+4). `npm test` 12 368 ✅ / 0 échec, `tsc` propre. Changelog 1.0.11.
+- ⚠️ **Non validé en jeu** : si le jeu reprend au contraire `TIRES:` du corps envoyé pour l'imposer aux roues, l'écriture d'une roue échouera à son tour ; le journal `lmu_rest_write` le dira (ligne « FL TIRE: demandé sur … »).
+- ⏳ Même séance : « il faut que je fasse combien au secteur 1 pour battre mon record ? » → aucune intention reconnue (question d'objectif par secteur non prise en charge).
+- 📋 Prochaine étape : en piste, « change les quatre pneus » puis « oui », et vérifier le menu des stands du jeu (4 roues et ligne globale sur la gomme).
+
+### 2026-12-10 — Accueil au circuit en retard avec la voix en ligne (Cartesia)
+
+- ✅ Signalement : essai avec Cartesia, « je n'ai pas eu tout de suite les messages ». Dans `app.log`, chaque accueil affiche `audio 5001 ms` : la préparation audio butait sur le plafond `ARRIVAL_PREWARM_MAX_MS` (5 s) avant de passer à la file.
+- ✅ Cause 1 : `prewarmSpeech` fabriquait la version **Piper** de l'accueil (longue phrase, Piper occupé) même quand Cartesia ou le paquet de voix allait la dire. Option `piperOnlyIfSpoken` : Piper est sauté dans ce cas, seuls les morceaux préparés sont chargés depuis le disque.
+- ✅ Cause 2 : l'accueil et les alertes de l'ingénieur partageaient le propriétaire `engineer` ; lancer l'accueil incrémentait `prewarmGen.engineer` et **arrêtait le préchauffage des alertes** en cours. Nouveau propriétaire `arrival`, `clearSpeechCache()` parcourt tous les propriétaires.
+- ✅ `npm test` 12 362 ✅ / 0 échec, `tsc` propre. Changelog 1.0.11 (5 langues).
+- ⚠️ Non expliqué : à 22:19, 8 s entre « envoyé à la voix » et « non recollé, généré en ligne » (file retenue ? silence anticipé ?).
+- 📋 Prochaine étape : en piste avec Cartesia, vérifier `audio` < 1 s dans la ligne « accueil préparé » et l'accueil dit dès l'entrée en piste.
+
+### 2026-12-10 — Avertissement de coût de la voix IA : astuce « Préparer la voix »
+
+- ✅ Demande de Cris : la fenêtre « Ce service est payant à l'usage » (voix IA, `CostNoticeDialog.tsx`) explique maintenant comment économiser à long terme. Un encart (icône éclair, même style que l'encart « Préparer la voix » de la Config) dit que « Préparer la voix » fabrique une seule fois les phrases habituelles, qui sont ensuite relues depuis le PC, gratuitement. Pas d'encart pour le Coach IA.
+- ✅ Clé `config.costNotice.voice.prep` en 5 langues ; le nom du bouton cité est celui de `cloudVoicePrep` dans chaque langue. Changelog 1.0.11, `tsc` propre.
+- 📋 Prochaine étape : voir la fenêtre dans l'app en choisissant un fournisseur payant (OpenAI, ElevenLabs…).
+
+### 2026-12-10 — « Voiture trop abîmée » après un petit choc
+
+- ✅ Signalement : un petit choc, et l'ingénieur annonce « Voiture trop abîmée ». Le journal de l'app ne disait pas quelle condition avait déclenché l'état (pas de trace).
+- ✅ Cause probable, dans la troisième condition de `crippled.ts` (choc puis voiture qui se traîne) : un bond de dégâts de plus de 10 points suffit à noter un « gros choc ». Or deux zones à peine marquées font déjà 12,5 (`damage_total` = somme de `mDentSeverity` / 16 × 100). Ensuite, 10 s sous 60 km/h (tête-à-queue, repartir, virage lent) déclaraient la voiture hors course, quel que soit le niveau des dégâts ; et le ralenti d'avant le choc comptait aussi.
+- ✅ Correctif : ce chemin exige maintenant au moins `CRAWL_MIN_DAMAGE = 25` de dégâts, et le ralenti n'est compté qu'à partir du choc. Les seuils roue arrachée et dégâts lourds (45) sont inchangés.
+- ✅ Trace `[front:radio] hors course (wheel|damage|crawl) : dégâts N, V km/h` à l'entrée dans l'état, pour savoir la prochaine fois quelle condition l'a déclenché.
+- ✅ Tests `radio.suite` : petit choc + 30 s au ralenti → pas hors course ; ralenti d'avant le choc non compté ; cas « se traîne » passé à 30 de dégâts. `npm test` 12 358 ✅ / 0 échec, `tsc` propre. Changelog 1.0.11 (5 langues).
+- 📋 Prochaine étape : en piste, provoquer un petit accrochage puis un gros choc et lire la ligne « hors course » dans `app.log`.
+
+### 2026-12-10 — Voix locale : réponses radio qui retombaient sur Henri, fenêtre « Préparer la voix »
+
+- ✅ Cause (essai Coach IA local + voix locale) : Chatterbox met 4-8 s par phrase (davantage quand le Coach IA local occupe aussi la carte), mais une réponse radio non préparée n'avait que 3 s (`RADIO_TIMEOUT_MS`) → « délai dépassé », repli sur Henri (voix Windows), puis pause de la voix IA 60 s après 2 échecs.
+- ✅ `cloudVoice.ts` : `LOCAL_RADIO_TIMEOUT_MS = 12 s` pour le fournisseur Local (ni test, ni lecture patiente, ni délai explicite). Les annonces urgentes passent toujours devant pendant l'attente (`cloudPending`).
+- ✅ Choix de « Local » dans le sélecteur de fournisseur (serveur géré par l'app) : fenêtre simple qui explique pourquoi préparer la voix (≈ 1 200 phrases, une heure ou plus, une seule fois) et propose « Préparer maintenant » / « Plus tard ». Le oui passe par `requestCloudPrep()` (`CloudVoicePrepare.tsx`), exécuté par `PrepareVoice` dès que le devis est calculé. 5 langues, changelog 1.0.11.
+- ✅ `tsc -p tsconfig.app.json` : rien dans ces fichiers ; seule erreur restante dans `coach/testkit/suites/radio.suite.ts` (`CrippleWatch.reason`), travail en cours d'une autre session.
+- ✅ Aide sous le bloc : texte propre au fournisseur Local (`cloudVoiceSafetyServer` / `…ServerLocal`, 5 langues) — attente jusqu'à 12 s, Henri au-delà, rien ne sort du PC ; « > 3 s » reste pour les fournisseurs en ligne. L'erreur `CrippleWatch.reason` a été corrigée entre-temps par la session « voiture trop abîmée ».
+- ⚠️ Non vu à l'œil ni en piste.
+- 📋 Prochaine étape : essai en piste avec Coach IA local + voix locale — une question radio doit être dite par la voix locale (attente de quelques secondes), plus par Henri ; vérifier la fenêtre au choix de « Local » et le lancement de la préparation.
+
+### 2026-12-10 — Le plugin mémoire reste la source par défaut (D-48)
+
+- ✅ Mesure de ce qui manque sans le plugin : textes du centre de messages (pénalité, mauvais sens, drapeau bleu, phares, « équipe prête »), règles de piste (voiture de sécurité, ordre figé, colonnes), `status_message`, dégâts détaillés (`mTrackedDamages`), vitesse limite des stands. Tout le reste — séance, classement, télémétrie, pneus, énergie virtuelle, météo, jaunes, coach, spotter, stands REST — vient de `LMU_Data` ou du REST.
+- ✅ [D-48](docs/decisions/D-48-le-plugin-memoire-reste-la-source-par-defaut.md) : le plugin que l'app installe redevient la source par défaut ; la mémoire native reste un **repli automatique**, et `LMU_LIVE_SOURCE=native` force le chemin natif pour les essais sans rien désinstaller. D-47 garde l'historique de la migration, sa priorité est supersédée. `SUIVI.md` §2 et l'index à jour.
+- ✅ Le code ne nomme plus aucun plugin tiers : le test JSON qui citait la DLL installée par CrewChief utilise un nom neutre.
+- ✅ Doc de référence ajoutée : [docs/specs/PLUGIN-MEMOIRE-PARTAGEE.md](docs/specs/PLUGIN-MEMOIRE-PARTAGEE.md) (installation, JSON, `EnableDirectMemoryAccess` obligatoire pour les messages, zones et cadences, `UnsubscribedBuffersMask`, limites, dépannage, usage par l'app).
+- ✅ **Test sans plugin réussi** : DLL déplacée hors de `Plugins\`, LMU relancé ; `$rFactor2SMMP_Scoring$` / `_Telemetry$` absentes, `LMU_Data` à 17 voitures (séance 5, ET qui avance), app loguée `[live] source: mémoire native LMU`, et le front a reçu `accueil préparé : séance 5`. DLL remise en place ensuite, config à `Enabled: 1`.
+- ✅ `vite.config.ts` : la surveillance ignore désormais les écritures atomiques d'éditeur (`**/.*.tmpdir/**`, `**/.*.tmp`) et `**/*.md`. Le serveur de dev plantait en `EBUSY` quand un Markdown de la racine (journal) était réécrit pendant `tauri:dev`.
+- ✅ **Message d'état corrigé** : `LiveDiag.source` (« plugin » / « native ») est transmis ; quand le jeu tourne mais que le plugin n'a pas été chargé par ce lancement, l'écran « Aucune session » explique qu'il faut relancer LMU, au lieu de demander de rejoindre une séance. Textes en 5 langues, changelog 1.0.11. `tsc` et `cargo check` propres.
+- ✅ **Guide du plugin** : boutons « Activer le plugin » (`enable_plugin` : écrit `" Enabled": 1`, sauvegarde du JSON, refusé si le jeu tourne) et « Ouvrir le dossier » (`open_plugin_folder`, `open_path`, lecture seule). Bandeau sur la page Live quand la source est native (messages du jeu indisponibles), masquable. README du plugin ajouté à l'installateur (`nsis/…-README.txt`, ressource Tauri) pour respecter sa licence de redistribution. Tests `tools_plugin` 5/5, `tsc` propre.
+- ✅ **Guide : état réel affiché** : DLL installée/absente, activation activée/désactivée/inconnue, puis « relance le jeu ». Relu après chaque action (`refreshPluginState` monté dans la page Live et passé au guide), donc l'utilisateur voit immédiatement si le bouton a marché. 5 langues, changelog, `tsc` propre.
+- ✅ **Écran « Le jeu n'est pas lancé »** : le texte ne réclame plus le plugin quand il est installé et activé (`noSimHintReady`, 5 langues) et une ligne verte « Plugin mémoire : installé et activé » s'affiche sous le message. Avant, le bloc d'état n'existait que dans le tuto déplié — d'où l'impression que rien n'avait changé.
+- ✅ **Lien du tuto renommé** quand le plugin est prêt : « Guide du plugin (messages du jeu, dépannage) » au lieu de « Voir le tutoriel d'installation… ». Il reste affiché, mais ne propose plus une installation déjà faite ; il donne accès au DMA et au dépannage. 5 langues, changelog, `tsc` propre.
+- ✅ **Guide adapté à l'état** : encadré **vert** quand DLL installée + activation faite ; texte « Pourquoi ce plugin ? » réécrit (le direct marche sans lui, il ajoute messages du jeu + vitesse des stands) ; étapes 1–2 (télécharger/copier) masquées quand la DLL est là, étape activation masquée quand tout est prêt ; bouton « Réinstaller le plugin » ; lien « Télécharger la DLL » masqué si installé. 5 langues, changelog, `tsc` propre.
+- ✅ Bloc « Pourquoi ce plugin ? » réduit à **ce que le plugin ajoute** (titre « Ce que le plugin ajoute ») : consignes de voiture de sécurité et d'ordre figé, messages du jeu (pénalité, mauvais sens, drapeau bleu), vitesse limite des stands, dégâts détaillés. 5 langues, `tsc` propre.
+- ✅ Écran « jeu non lancé » : la ligne d'état du plugin devient une **pastille** plus lisible (bord/fond verts, icône, `text-sm`), reprise du modèle de l'encadré d'état du guide ; texte d'explication passé en `text-base`. `tsc` propre.
+- ✅ **Test d'intégration visuel** : illustration cockpit sur l'écran « Le jeu n'est pas lancé » (`src/assets/live/empty-simracer.webp`, 205 Ko) à la place de l'icône, seulement quand le plugin est prêt ; l'icône d'alerte reste si le plugin manque. Le WebP d'origine a **déjà** un fond transparent (46 % d'alpha 0) : c'est le `bg-white`/`border` ajouté au premier essai qui faisait la carte blanche — retiré, simple ombre portée. Changelog 1.0.11, `tsc` propre.
+- ✅ Écran d'information Live transformé en **carte centrée** (bord, fond `bg-card`, ombre, `max-w-lg`) au lieu d'un texte flottant ; illustration, titre, texte et pastille d'état empilés. Changelog 1.0.11, `tsc` propre.
+- ✅ Illustration remplacée par la version « lanceur LMU sur les écrans » (fournie le 10/12), même chemin `src/assets/live/empty-simracer.webp` (900×900, WebP 156 Ko, fond transparent d'origine). Le fichier copié était en lecture seule (attribut hérité de la pièce jointe), attribut retiré avant écriture.
+- ❌ **Fond d'écran « jeu lancé sans séance »** : capture du menu LMU testée puis **retirée à la demande du mainteneur** ; asset `no-session-bg.webp` supprimé, entrée de changelog retirée, carte revenue en `bg-card` simple. `tsc` propre.
+- ✅ **Écran « jeu pas lancé »** : nouvelle illustration (simracer perplexe devant le lanceur LMU) à la place de l'ancienne ; bouton **« Lancer LMU »** dans la carte (réutilise `launch_lmu`, mêmes retours que l'en-tête) ; le lien du guide passe en **gris** quand le plugin est installé+activé au lieu du rouge. 5 langues, changelog, `tsc` propre.
+- ✅ Carte d'information reprise sur le gabarit de la modale du tuto : **titre en haut et plus grand** (`text-2xl`), contenu centré dessous, état du plugin en **petite ligne** (`text-xs`) au lieu de la pastille, illustration réduite (208 px). 5 langues, changelog, `tsc` propre.
+- ✅ Modale d'information alignée sur la **visite guidée** (`GuidedTour.tsx`) : bandeau `bg-gradient-to-br from-primary…`, icône dans une tuile translucide, libellé `infoBadge` + titre en `text-lg sm:text-2xl`, filigrane décoratif ; corps avec illustration (176 px), texte, état du plugin en petit ; pied `bg-muted/40` avec « Quitter » à gauche et « Lancer LMU » à droite. Lien du guide déplacé dans le corps ; ancien lien/pied de page retirés. Illustration remplacée par la version « menu LMU, pilote content » (`empty-simracer.webp`, 900×900, 161 Ko, alpha d'origine). `tsc` propre.
+- ✅ Illustration affichée aussi sur **« Aucune session en cours »** (jeu lancé, rien à rouler), pas seulement sur « jeu pas lancé » — c'était l'écran de la capture, d'où l'impression qu'elle manquait. Asset vérifié servi (161 Ko, HTTP 200), `tsc` propre.
+- ✅ **Deux visuels distincts** : `no-game-simracer.webp` (pilote perplexe, « ? » sur l'écran — jeu fermé) et `no-session-simracer.webp` (pilote détendu devant le menu LMU — jeu lancé sans séance). L'ancien `empty-simracer.webp` supprimé. Les deux servis en HTTP 200 (158 Ko / 161 Ko), `tsc` propre.
+- ✅ Bouton du pied de modale **vert « LMU en cours »** dès que le jeu tourne (`useLmuRunning`, même état que l'en-tête), au lieu de rester rose : il ne propose plus de lancer un jeu déjà lancé. Changelog 1.0.11, `tsc` propre.
+- ✅ `no-game-simracer.webp` remplacé par la version **doigt pointé sur « JOUER »** du lanceur (900×900, 163 Ko, alpha d'origine) : l'illustration et le bouton « Lancer LMU » racontent la même action. `tsc` propre.
+- ✅ Bouton de lancement à **trois états** : rose « Lancer Le Mans Ultimate » → ambre « Le jeu se lance… » (spinner, fenêtre 60 s) → vert « LMU en cours » dès que le processus est détecté. Une erreur revient tout de suite à l'état rose. 5 langues, changelog, `tsc` propre.
+- ✅ `no-session-simracer.webp` remplacé par la version **doigt pointé sur « ENTRER EN PISTE »** dans l'écran Séances (900×900, 160 Ko, alpha d'origine) : cohérent avec le texte « rejoins une séance ». Servi en HTTP 200.
+- ✅ **Modale simplifiée (option A)** : illustrations retirées du corps — bandeau icône + « DIRECT » + titre, une phrase, état du plugin en petit, lien du guide, pied « Quitter » / bouton de lancement à 3 états. Modale nettement plus courte et lisible. Les deux WebP restent dans `src/assets/live/` mais ne sont plus importés (donc plus embarqués) ; l'entrée de changelog « illustration » retirée. `tsc` propre.
+- ✅ **Titre cohérent avec l'état** : dès que le jeu tourne sans données, la modale n'affiche plus « Le jeu n'est pas lancé » mais « Le jeu est lancé, connexion en cours » + « L'app attend les premières données du jeu… » (`infoGameStartingTitle` / `infoGameStartingText`, 5 langues). `tsc` propre.
+- ✅ **« Aucune séance en cours » rendu explicite** : phrase courte, deux étapes numérotées (choisir une séance, entrer en piste), avertissement ambre si `source === "native"` (plugin non chargé) et ligne « En attente des données du jeu… » avec spinner. 5 langues, changelog, `tsc` propre.
+- ✅ **Aperçu du direct en fond = la vraie page** : ce n'est plus une maquette mais le composant `Dashboard` lui-même, alimenté par `PREVIEW_LIVE` (données à zéro, 8 lignes de classement anonymes, P14, Circuit of the Americas). Rendu derrière la modale (`opacity-70 blur-[1px]`, voile `bg-background/40`, `pointer-events-none`), donc il suit chaque thème et chaque évolution du dashboard. `tsc` propre.
+- ✅ Halo de drapeau supprimé dans l'aperçu : nouvelle prop `hideFlagHalo` sur `Dashboard`, passée par l'aperçu (`<FlagOverlay>` non rendu). `tsc` propre.
+- ✅ **En-tête Overlays compacté** : suppression du `<h1>` « Overlays » et du badge « actif(s) » (nom déjà dans la nav, compte déjà dans l'onglet « Actifs (n) ») ; filtres Tous/Actifs remontés dans la barre d'actions ; la rangée de pastilles (Tout couper, masqué, auto-hide, VR) n'est rendue que lorsqu'elle a du contenu. Changelog, `tsc` propre.
+- ✅ **« Comment ça marche ? » par section** (correction : la première version renvoyait à la visite guidée, ce n'était pas ce qui était demandé) : bouton en haut à droite de chaque page (`config.howItWorks`), qui ouvre une **modale d'aide de la section courante** (`config.help<Section>`, 10 sections × 5 langues) ; guide dédié conservé pour Coach et Ingénieur. Changelog, `tsc` propre.
+- ✅ **« Piper » → « Henri »** dans les libellés qui désignent la voix (description « Alertes en voix locale », banc d'essai, « rien de recollé », aide du spotter) en 5 langues. « Piper » reste là où il désigne le moteur (choix du moteur, installation, phrases préparées). `tsc` propre.
+- ✅ Le lien « Guide du plugin » de la modale Live porte maintenant l'icône **« ? »** (`HelpCircle`), en `inline-flex gap-1`, pour qu'il se lise comme une aide. Changelog, `tsc` propre.
+- ✅ **« Aucune séance en cours » aligné** sur « jeu fermé » : même aperçu en fond (déjà couvert par la condition) + **lien vers le guide du plugin** ajouté dans le corps, et le guide peut désormais s'ouvrir depuis cet écran (condition de rendu étendue à `no-session`). Changelog, `tsc` propre.
+- ✅ Aperçu de fond retravaillé, réglage retenu après deux retours : **voile 40 %**, aperçu `opacity-70` et `blur-[1px]` (55 % jugé trop opaque, 25 % trop transparent) ; bloc télémétrie + classement à 9 lignes qui remplissent la hauteur ; modale `max-w-lg`. `tsc` propre.
+- ✅ Modale **centrée verticalement** : le conteneur `h-full` ne prenait pas la hauteur du parent, la carte restait collée sous l'en-tête ; remplacé par `absolute inset-0 … justify-center overflow-y-auto` (l'aperçu reste en fond). `tsc` propre.
+- ✅ `cargo test --lib native_buffer` 4/4, `tools_plugin` 4/4 ; compilation via `tauri dev` ✅.
+- ⚠️ Toujours pas vu à l'œil : page Live en source native (le jeu a été fermé avant l'essai).
+- 📋 Prochaine étape : relancer LMU puis l'app pour confirmer la page Live ; le guide du plugin reste une étape recommandée, pas une obligation.
+
+### 2026-12-10 — Fins de ligne : dépôt normalisé en LF, commit mécanique `f3acecc`
+
+- ✅ Cause : les cinq `src/i18n/*.ts` étaient enregistrés en **CRLF** alors que le reste du dépôt est en LF ; un mot changé produisait ~10 000 lignes de diff par fichier (`git diff --ignore-cr-at-eol` ramenait à ~1 % de ce bruit).
+- ✅ `.gitattributes` : extensions binaires déclarées (images, sons, archives, `pyc`…), `* text=auto eol=lf`, et `*.cmd` / `*.bat` maintenus en **CRLF** (cmd.exe). Vérifié : aucun fichier binaire non déclaré (aucun NUL hors extensions listées).
+- ✅ Commit **mécanique et séparé** `f3acecc` (6 fichiers : `.gitattributes` + les 5 i18n). Preuve qu'aucun contenu ne bouge : `git diff -w HEAD~1 HEAD -- src/i18n` → vide.
+- ✅ Arbre de travail passé en LF pour les fichiers texte (472 fichiers, contenu identique : total de `git diff` inchangé avant/après, 12 306 lignes), index rafraîchi, `.cmd` remis en CRLF. Plus aucun avertissement `CRLF will be replaced by LF`.
+- ✅ Suite inchangée : `npm test` 12 322 ✅ / 0 échec, `tsc` propre. Le diff des i18n du travail en cours tombe de ~5 060 lignes à ~290 par fichier.
+- 📋 Pour sauter ce commit dans l'historique : `git blame --ignore-rev f3acecc`. Les prochains commits stockent désormais tout en LF, sans churn.
+
+### 2026-12-09 — Commande vocale des stands : « je mets des pneus pluie neufs », oui tolérant, réparations (non commité)
+
+- ✅ Reprise des trois retours du pilote laissés en plan par une session interrompue (limite d'usage) après exploration : « le oui de validation n'est pas reconnu », « je mets neuf pluie » n'est pas du français, « il ne comprend pas pour les réparations ».
+- ✅ **Phrase de relecture** : les libellés dits au pilote (`live.pitSay*`) deviennent des groupes nominaux naturels, cinq langues. FR : « des pneus tendres/mediums/durs/pluie neufs », « des pneus … usés », « la réparation complète », « la réparation de la carrosserie », « pas de réparation ». EN « new wet tyres », ES « neumáticos de lluvia nuevos », IT « gomme da pioggia nuove », DE inchangé (déjà naturel). La confirmation dit donc « Je mets des pneus pluie neufs. Dis oui pour confirmer ». Le libellé brut du jeu reste traduit à part (`spokenPitLabel` : « Neuf Mouillé » → « Neuf Pluie »), régie et tablette inchangées visuellement.
+- ✅ **« Oui » tolérant** : `pitOrderAnswer` (`answerPick.ts`) relit une dictée de trois mots au plus dans une liste bruitée (« où », « ou », « ouais », « bah oui », « ben non », « nan », « surtout pas »…). Branché dans `ask.ts` **seulement quand un ordre attend** : une phrase plus longue (« où est la voiture devant ») n'est jamais prise pour un oui, et rien ne change hors ordre en attente.
+- ✅ **Réparations** : tournures ajoutées dans `pitRequest.ts` (fr) — « il faut réparer », « tu peux réparer ? », « répare la suspension / le châssis / le moteur », « fais réparer », « remets la voiture en état », « réparation complète » ; côté refus « pas de réparation », « sans réparer », « laisse tomber les réparations ».
+- ✅ Tests : `npm test` **12 320 ✅ / 0 échec** (nouvelles assertions dans `pitOrders.suite`, attentes de `radio.suite` alignées sur les nouveaux libellés), `npx tsc -p tsconfig.app.json --noEmit` propre. Changelog 1.0.11 (5 langues) : deux entrées existantes corrigées, une ajoutée.
+- ⚠️ Rien n'est vérifié en piste (la panne vient du micro et de la reconnaissance Windows, pas des tests). Le paquet de voix préparée Derek doit être **régénéré** pour dire les nouveaux libellés ; d'ici là, ces phrases repassent par Piper (repli prévu par `cloudVoiceSegments`).
+- 📋 Prochaine étape : en jeu, dire « mets des pneus pluie », répondre « où » / « ouais » à la relecture, puis demander « répare la suspension » et « sans réparer ».
+
+### 2026-12-09 — Live : lecture alignée sur les trames de LMU, décision D-47 (non commité)
+
+- ✅ `commands/frame_gate.rs` : ouvre `LMU_Data_HoldEvent` / `LMU_Data_DataEvent` (FFI kernel32, aucune dépendance nouvelle) et attend la trame dans une marge de 12 ms en fin de créneau. Cadence inchangée (50 ms connecté, 600 ms sinon) ; sans événements → simple `sleep` ; porte oubliée à la déconnexion ; rouverte après ~5 s sans trame (redémarrage de LMU).
+- ✅ `live.rs` : la boucle appelle `frame_gate::wait_slot` au lieu du `sleep` fixe ; la lecture se place après une trame publiée plutôt qu'au hasard dans le créneau.
+- ✅ [D-47](docs/decisions/D-47-memoire-native-lmu-source-primaire.md) : `LMU_Data` devient la source primaire du live, le plugin reste optionnel (textes du centre de messages, règles de piste) ; migration par étapes avec garde-fous taille/version et repli. `SUIVI.md` §2 et `docs/decisions/INDEX.md` à jour.
+- ✅ `cargo check --lib` (cible `target-check`, la cible `target` est refusée en écriture par l'ACL du bac à sable) et `cargo test --lib frame_gate` : ✅ 1 test, 0 échec.
+- ✅ **Validé en jeu** (COTA, practice, 17 voitures) : `LMU_Data` lue (324 820 o) et les deux événements `LMU_Data_HoldEvent` / `_DataEvent` présents → 4.2 tient. Scoring natif recoupé **voiture par voiture** avec `$rFactor2SMMP_Scoring$` : `mCurrentET`, nombre de voitures, `mLapDist` et `mPlace` identiques (écart nul sur 5 voitures).
+- ✅ Télémétrie native validée **sur les voitures IA en piste** (le joueur, lui, est resté au garage) : `telemInfo` commence à 128468 avec `mID` ; offsets vitesse 184, rapport 352, régime 356, carburant 524. Contrôle physique sur 1,6 s : distance parcourue (44,8 à 52,6 m) cohérente avec la vitesse lue (97 à 118 km/h), rapports 1–2 et 5 900–7 100 tr/min plausibles pour des Hypercars, carburants 77–93 L.
+- ⚠️ Deux veilleurs (25 + 25 min) n'ont capté aucune trame du joueur : voiture jamais au-delà de 5 m/s. La validation télémétrie porte donc sur les IA, pas sur le bloc joueur (mêmes offsets, même structure).
+- ✅ **4.1, premier étage** : quand les maps du plugin sont absentes, `live.rs` reconstruit les tampons `Scoring` et `Telemetry` depuis `LMU_Data` (`scoring_buffer_from`, `telemetry_buffer_from`) et l'extraction existante ne change pas. Aucun portage de structure n'a été nécessaire : `VehicleTelemetry` fait aussi 1 888 o et ses 152 o d'expansion couvrent les champs propres à LMU ; `ScoringInfo` (548 o) et `VehicleScoringInfo` (584 o) sont identiques (recoupé en jeu).
+- ✅ **Priorité inversée** (supersédée le 2026-12-10 par D-48 : retour au plugin par défaut) : natif d'abord, plugin en repli ; `LMU_LIVE_SOURCE=plugin` permettait de revenir à l'ancien chemin sans recompiler, `LMU_LIVE_SOURCE=native` forçait le nouveau pendant l'essai.
+- ✅ Tests `native_buffer` 4/4 (dont le drapeau `plugin`), compilation via `tauri dev` ✅, `tsc --noEmit` propre. Changelog 1.0.11 (5 langues) : le plugin n'est plus obligatoire.
+- ✅ **Aucun plugin tiers dans le code** : `LMU.3.8.SharedMemoryMapPlugin.dll` (installée par CrewChief, ni le jeu ni nous) n'était nommée que dans un test JSON ; remplacée par un nom neutre. L'app ne lit que `LMU_Data`, et `$rFactor2SMMP_*$` en repli via le plugin qu'elle installe elle-même.
+- ⚠️ La page Live n'a pas été confirmée à l'œil : le jeu a été fermé avant l'essai en piste (veilleur de session : rien détecté). Les messages du jeu et les règles de piste restent liés au plugin (D-47).
+- 📋 Prochaine étape : lancer LMU puis l'app (`npm run tauri:dev`), vérifier la page Live en source native, puis adapter le guide du plugin (« optionnel : messages du jeu et règles de piste »).
+
+### 2026-12-09 — CrewChief 4.19.6.x : la mémoire native de LMU comme source primaire (analyse)
+
+- ✅ Chez nous, `live.rs` exige encore les quatre maps du plugin ; `LMU_Data` n'est lu qu'en complément (ABS/TC, VE, limites, chemins, flux). La boucle est un timer de 50 ms alors que le header natif fournit `LMU_Data_HoldEvent` / `_DataEvent` et un verrou.
+- ⚠️ Ce que la mémoire native ne contient pas : `TrackRules` (neutralisations) et `mLastHistoryMessage` (textes du centre de messages). Le plugin doit rester **optionnel**, pas disparaître.
+- 📋 Propositions, par ordre : lecture pilotée par les événements (S), puis `LMU_Data` en source primaire avec repli plugin (M/L, décision D-47 à créer si validé), puis classes extensibles façon `carClassData.json`, puis l'heure du jeu (lue mais jamais affichée ni annoncée).
+- 📋 Prochaine étape : décider si on lance 4.2 puis 4.1, et confirmer en jeu que `LMU_Data` existe sans plugin activé.
+
+### 2026-12-09 — Limites de piste muettes avec le directeur LMU « limité » (non commité)
+
+- ✅ Cause : D-44 coupait `limits:N` dès que le directeur de LMU est actif, mais `TrackLimits` n'est dit par le jeu qu'en `audioVerbosity={full}`. Niveau relu en jeu (`/rest/options/settings`) : 0 = Off, max 2 → 2 = complet, 1 = limité.
+- ✅ `coexist.ts` : `gameVoicesOn` rend `directorFull` (≥ 2) ; `overlapsGameDirector(key, full)` ne laisse `limits:` au jeu qu'au niveau complet ; branché dans `useRaceEngineer` via `GameVoices.directorFull`. D-44 complétée. Tests `race.suite` (12 287 ✅), `tsc` propre, changelog 1.0.11 corrigé.
+- ⚠️ Au moment du diagnostic, le jeu lancé renvoyait `currentValue: 0` (directeur coupé) : dans ce cas l'app parlait déjà ; non vérifié en jeu.
+- 📋 Prochaine étape : en jeu, directeur « limité » puis « complet », provoquer une coupure et écouter qui l'annonce.
+
+### 2026-12-09 — Page Live bloquée sur « Connexion au simulateur… » (diagnostic, aucun code modifié)
+
+- ✅ Backend sain : flux à 20 Hz (`connected: true`, pas de séance) relevé via le serveur de widgets (`ws://127.0.0.1:8791/ws`), aucune panique dans `app.log`, WebView non figée.
+- ✅ L'écran « Connexion » ne reste que si `start_live_polling`/`listen("live-data")` ne reviennent pas à la page (`Live.tsx`) : état de la WebView, pas du Rust. Un rechargement (Ctrl+R) a suffi — app dev lancée à 20:56, front rechargé à chaud (HMR) depuis, jeu relancé à 21:09.
+- 📋 Prochaine étape : si ça se reproduit **sans** rechargement à chaud (build release ou app fraîche), ouvrir la console (Inspecter) sur la page Live et relever les erreurs.
+
+### 2026-12-09 — Config, vue d'ensemble : lignes des cartes à gauche, sans cadre (non commité)
+
+- ✅ `ConfigHome.tsx` : lignes sous les titres (voix locale, voix du jeu, outils, tablettes) sans bordure ni retrait ; retrait `contrast:pl-[22px]` retiré aussi de la valeur. Nom d'outil : bouton sans marge, souligné au survol. Changelog 1.0.11.
+- ⚠️ Rendu non vérifié dans l'app (Tauri).
+- 📋 Prochaine étape : regarder la vue d'ensemble dans l'app, thème contraste compris.
+
+### 2026-12-09 — Spotter sans réglages, Derek sans prénom, voix de LMU automatiques, profils d'overlays (non commité)
+
+- ✅ **Spotter de proximité** : 4 réglages supprimés (store `spotter_tuning`, UI, 13 textes × 5). Longueur selon la classe (`carLengthOf`/`pairLength` dans `proximity.ts`), `NearbyCar.id` ajouté côté Rust (`compute_nearby` prend `(mID, CarSample)`). Valeurs fixes : libre 2 trames, « toujours là » 5 s, muet < 36 km/h.
+- ✅ **Piper au départ** : « Criss, Tour de formation… » — le prénom ajouté par `NameDoser` sortait la phrase du paquet. `SpeakOpts.plainText` : Derek dit la version sans prénom.
+- ✅ **Voix de LMU automatiques** : interrupteur « Le Mans Ultimate annonce… », réglage, `GameVoicesBanner`, `gameVoicesActions` supprimés ; `leaveToDirector`/`leaveToSpotter` suivent le profil LMU (`Settings.JSON`). Pénalités : sans doublon (décision tenue dans `coexist.ts`). Relevé `RaceDirector.mas` : `TrackLimits` n'est dit qu'au niveau directeur « full », pénalités/DQ/tour annulé dès « limited » — le joueur est au niveau 2 ; nuance « limited » non codée.
+- ✅ **Profils d'overlays** : « — Profil — » désactive le profil (widgets coupés, fenêtre fermée, profil gardé) ; les profils tout faits ne sont plus enregistrés (`createEmptyProfile("")`), disquette → « Enregistrer comme profil… ». **Widgets par adresse** : cible « 2ᵉ écran » retirée (OBS seul) ; textes présets/tour ajustés.
+- ✅ `tsc` propre, `npm test` 12 262 ✅, `cargo test --lib nearby` ✅. Changelog 1.0.11.
+- ⚠️ Rien vérifié en jeu ; app à relancer (Rust modifié).
+- ✅ **Overlays** : bouton « Tout désactiver » visible à côté du filtre (même effet que « — Profil — » : widgets coupés, profil gardé ; le menu Affichage fait pareil). **Bug préexistant** : la fenêtre overlay ne s'ouvrait qu'en visitant la page Overlays (aucune ouverture au démarrage) → `useOverlayAutoOpen` (App.tsx, 3 s après le démarrage, si affichage allumé et widgets actifs). Hors piste, « Masquer hors piste » cache les widgets sauf page Overlays ouverte / Mode Édition (déjà le cas). Tests 12 280 ✅.
+- ✅ **Opacité des widgets = fond seulement** : `OverlayFrame`/`WidgetPage` posent `--ov-bg-alpha` (opacité widget × générale) au lieu de `opacity` ; `Panel` (ui.tsx) et look.css (Instrument, texture) multiplient l'alpha du fond, du flou et de l'ombre. Libellés « Opacité du fond ». Calcul vérifié dans le navigateur (0,2 → fond 0,184, flou 2,4 px). Tests 12 282 ✅.
+- ✅ Bloc « Démarrer avec un profil tout fait » retiré de la page Overlays (demande pilote) ; profils tout faits seulement dans « Nouveau profil ». `presets.title/desc` supprimés ×5.
+- 📋 Prochaine étape : course test — spotter à côté d'une Hypercar, phrase avec prénom en Derek, désactivation d'un profil d'overlays. Pack Derek v10 en attente de la génération par le pilote.
+
+### 2026-12-09 — Vue d'ensemble de la Config : Mes outils et tablettes classables (non commité)
+
+- ✅ `src/lib/useDragReorder.ts` : liste réordonnable par **pointeur** (poignée saisie, `setPointerCapture`, place visée = ligne au milieu le plus proche) + flèches ↑ ↓ au clavier. Pas de glisser-déposer HTML : sans `dragDropEnabled: false`, Tauri intercepte le glisser natif sous Windows (`dragover`/`drop` n'arrivent pas).
+- ✅ `ConfigHome.tsx` : poignée ⋮⋮ sur chaque ligne de Mes outils et de la Régie tablette (dès 2 éléments). Outils : `launcher.tools` réordonné puis `saveLauncherConfig` — c'est aussi **l'ordre de lancement avec LMU** (`tools.rs`, boucle sur `config.tools`). Tablettes : `reorderRegieDevices` réécrit `regie_known_devices` ; `mergeKnownRegieDevices` rend désormais l'ordre retenu (avant : connectées d'abord, puis éteintes), une nouvelle tablette arrive en bas.
+- ✅ Tests `moveItem` / `dropIndex` (suite « pure »). `npm test` **12 278 ✅ / 0 échec**, `tsc` et `eslint` propres. Changelog 1.0.11.
+- ⚠️ Non essayé dans l'app (glisser à la souris dans WebView2).
+- 📋 **Prochaine étape** : essayer le glisser et les flèches dans l'app ; si la page Outils ou Régie doit suivre le même ordre, y brancher le même hook.
+
+### 2026-12-09 — Config : interrupteur de l'ingénieur en en-tête, IA des questions plus claire (non commité)
+
+- ✅ `ConfigV2.tsx` : l'interrupteur « Ton ingénieur te parle en course » quitte sa ligne (`ToggleRow`) pour l'en-tête de la page Ingénieur / spotter, en haut à droite, comme celui du Coach IA (à côté de « Comment ça marche ? » quand la voix est allumée). Même logique d'activation (guide, téléchargement de la voix, coupure du spotter). La description et l'aide (?) de l'ancienne ligne ne s'affichent plus (aide restée dans la recherche de la Config).
+- ✅ `VoiceCoachConfig.tsx` + 5 langues : « IA des questions en course » → « IA qui te répond en course » ; explication réécrite (à quoi elle sert, pourquoi un modèle rapide) ; ligne d'état « Même IA que l'analyse : Ollama (local) · … » ; interrupteur « Comme l'analyse » sur une ligne.
+- ✅ IA de course séparée : le bloc principal devient « Fournisseur / Modèle pour l'analyse » (+ « Analyses de séance, bilans et discussions avec le Coach IA »), le bloc de course « Fournisseur / Modèle pour la course » (`aiVoiceSeparate` dans `ConfigV2.tsx`).
+- ✅ `ConfigHome.tsx` : carte Ingénieur / spotter allumée → nom de la voix (Derek, Henri, Allan) sur la ligne du titre, plus répété dessous (champ `name` de `HomeCard`). Cartes de l'accueil : `contrast:justify-center` retiré, le titre reste en haut quand la carte voisine est plus haute (Régie tablette à côté de Mes outils).
+- 🛠️ Fins de ligne des `src/i18n/*.ts` rétablies deux fois (une autre session les avait repassées en LF) (CRLF, dont 4 lignes `\r\r\n` de l'index) : l'ajout de `wakeAck` y avait mis une fin LF.
+- ✅ `npm test` **12 258 ✅ / 0 échec**, `tsc` et `eslint` propres sur les fichiers touchés. Changelog 1.0.11. ⚠️ Rendu non vérifié : l'aperçu navigateur reste noir (l'app a besoin de Tauri).
+- 📋 **Prochaine étape** : regarder les deux pages dans l'app (`npm run tauri:dev`).
+
+### 2026-12-09 — Profils d'overlays tout faits : widgets rangés sans chevauchement (non commité)
+
+- ✅ Les profils Course / Endurance / Qualif / Stream créaient leurs widgets aux positions par défaut, empilés. Disposition par profil dans `src/lib/overlays.ts` (`PRESET_LAYOUTS`, accroche gauche/centre/droite × haut/bas, marge 24 px) → `presetPositions(preset, w, h)` sur l'écran principal (`getScreens`, celui qui contient 0,0 ; repli `window.screen`). `createEmptyProfile` accepte les positions ; la fenêtre « Nouveau profil » les applique aussi quand la sélection est exactement celle d'un profil (`presetOf`).
+- ✅ Hauteurs prévues (`PRESET_HEIGHTS`) mesurées sur les vrais widgets avec les données d'exemple, plus de la marge (classement, direction de course, radio qui grandissent). Centre de l'écran laissé libre.
+- ✅ `overlayPresets.suite.ts` : chaque widget dans l'écran et à 8 px au moins des autres, en 1920×1080, 2560×1440 et 3440×1440. `npm test` 12 256 ✅, `tsc` propre. Rendu des 4 profils vérifié dans le navigateur (vrais widgets, écran 1080p simulé). Changelog 1.0.11.
+- ⚠️ Non vérifié dans la vraie fenêtre overlay ni sur un écran non 16:9 étroit (< 1600 px de large : les colonnes peuvent se toucher).
+- 📋 Prochaine étape : créer « Endurance » dans l'app et regarder en jeu, classement plein (20+ voitures) compris.
+
+### 2026-12-09 — Refonte des overlays : page allégée, 4 fusions, réglages sur l'écran (non commité)
+
+- ✅ Retour testeur (« brut, à alléger, plus d'infos ») → [D-46](docs/decisions/D-46-overlays-fusion-et-reglages-sur-ecran.md). **26 → 22 widgets** : endurance → Séance, tracklimits → Direction de course, coach → Radio & Coach, speed → Télémétrie. Conversion des configs et profils (`migrateLegacyOverlays`), anciennes adresses VR/OBS redirigées.
+- ✅ **Réglages dans l'overlay** : ⚙ → `OverlayEditPanel` (placement `placePanel` sur l'écran du widget, poignée déplaçable, Échap), ✕ pour retirer, sélection + flèches (Maj = 10 px), aimantation aux bords (Alt = libre), bouton « Ajouter un widget ».
+- ✅ **Page `/overlays`** : barre d'actions + menu Affichage, filtre Tous/Actifs, profils tout faits, cartes par famille, tiroir de réglages (aperçu, contenu, quand l'afficher, apparence, position 3×3 + écran).
+- ✅ **Widgets enrichis** : classement (ma classe, intervalle, arrêts, pénalités, fenêtre autour du joueur), relatif par position en piste (couleurs de tour), rival (tendance, rejoint en N tours), carburant (énergie virtuelle, cible, fenêtre d'arrêt), pneus (composé, int/centre/ext, usure par tour, psi), Séance (temps restant, relais, arrêts), télémétrie (Vmax/Vmin). Calculs purs dans `src/lib/overlayCalc.ts`.
+- ✅ Interrupteurs désactivés invisibles sur thèmes clairs (`switch.tsx`, piste `muted-foreground/40`).
+- ✅ i18n 5 langues (282 clés vérifiées), changelog 1.0.11. `tsc` ✅, `npm test` **11 835 ✅ / 0 échec** (nouvelles sections overlayCalc + migration), `npm run lint` 0 erreur. Vu dans le navigateur avec un banc temporaire (Tauri simulé, supprimé) : page, tiroir, profil « Course », panneau placé dessous / dessus / à droite, `?w=endurance` → Séance.
+- ⚠️ **Non vérifié en jeu** : fenêtre overlay réelle (multi-écran, focus clavier en Mode Édition, aimantation), relatif sur une vraie grille, énergie virtuelle et usure par tour sur un relais réel, conversion d'une vraie config existante.
+- 📋 **Prochaine étape** : essai en jeu du Mode Édition (⚙ près des bords et sur le 2ᵉ écran), puis une course multiclasse pour le classement « ma classe » et le relatif.
+
+### 2026-12-09 — Mot déclencheur seul : l'ingénieur répond « je t'écoute » (non commité)
+
+- ✅ `voice_input.rs` : « Ingénieur » dit seul → événement `wake-listening`. Pendant l'accusé (micro coupé), l'attente de la question n'est plus perdue : à la fin de sa voix, `wake-resume` relance 6 s pleines d'écoute. Si le pilote commence sa question avant l'accusé → `wake-speaking`, et la coupure du micro est ignorée pour ne pas jeter le début de sa phrase.
+- ✅ `useCoachVoice.ts` : accusé `coach.wakeAck` (6 variantes, `radioLine` = pas deux fois la même), priorité normale, durée de vie 2,5 s (jamais en plein freinage ni par-dessus le pilote). Clé ajoutée en 5 langues et dans `CLOUD_PREP_ANSWER_KEYS` (paquet Derek).
+- ✅ `npm test` **11 793 ✅ / 0 échec**, `cargo check` ✅, `tsc` sans erreur sur les fichiers touchés. Changelog 1.0.11.
+- ✅ **Paquet Derek v10** : 26 phrases manquantes par langue (dont les 6 accusés) générées par l'utilisateur, paquets `voice-pack-<langue>-v10.zip` construits (5 langues, 100 % des phrases), `VOICE_PACKS` passé en version 10 (tailles et sha256 vérifiés sur les fichiers). `cargo check` ✅.
+- ✅ **Renumérotation (demande de l'utilisateur)** : les v5 à v9 n'étaient dans aucune version publiée (1.0.10 → v4). Supprimées du serveur et du dossier local ; v10 (sha256 vérifiés sur le serveur) **renommée v5**, `VOICE_PACKS` en version 5, adresses publiques vérifiées (5 langues, tailles identiques). La version n'est pas dans le zip (l'app écrit `pack.version`), le renommage suffit. ⚠️ Une installation de dev qui a déjà v6–v10 ne se verra pas proposer v5 (`pack_update` : installé ≥ publié) : `pack.version` remis à 5 (fr, en) / 4 (es, de, it) sur le PC de l'utilisateur. Le dossier local `voice-pack/v5/` (ancienne v5, sert à `--onboarding --out voice-pack/v5`) est conservé.
+- ℹ️ **Dépôt des paquets v10** (avant renumérotation) : `upload-packs.sh` renvoie toutes les versions d'une langue et `tar --keep-old-files` s'arrêtait en erreur sur les anciennes (droits et vérification sautés) → passé en `--skip-old-files` (jamais d'écrasement, sans erreur).
+- ⚠️ Non vérifié en jeu (micro + haut-parleurs : risque que l'accusé soit entendu comme le début de la question si la coupure du micro arrive en retard).
+- 📋 **Prochaine étape** : `community/scripts/upload-packs.cmd` pour les 5 langues, installer le paquet v10 dans l'app ; puis essai en piste : « Ingénieur »… « je t'écoute »… « état des pneus ».
+
+### 2026-12-09 — Live : tutoriel du plugin seulement si le jeu n'est pas détecté (non commité)
+
+- ✅ `Live.tsx` (`InfoScreen`) : le guide d'installation du plugin et le lien « Voir le tutoriel… » ne s'affichent plus que pour `kind === "no-game"`. En pause ou sans séance, le jeu parle déjà à l'app : le plugin fonctionne, le lien était du bruit.
+- ✅ **Activation lue aussi** : nouvelle commande `check_plugin_enabled` (`system.rs`, réutilise `tools::parse_plugin_enabled` sur `CustomPluginVariables.JSON` → `true` / `false` / `null` si fichier ou entrée absents), `systemApi.checkPluginEnabled`. Sur « jeu non détecté », DLL présente mais **désactivée** → titre « Plugin installé mais désactivé » (`live.pluginDisabledTitle/Text`, 5 langues) et guide ouvert d'office. Activation inconnue → lien sur demande, comme avant.
+- ✅ `tsc -p tsconfig.app.json` sans erreur sur les fichiers touchés, eslint OK, `cargo check` ✅. Changelog 1.0.11.
+- ⚠️ Non vu dans l'app (cas « désactivé » à tester en mettant `" Enabled": 0` dans `CustomPluginVariables.JSON`, jeu fermé).
+- 📋 **Prochaine étape** : ce test, puis remettre `" Enabled": 1`.
+
+### 2026-12-09 — Accueil radio aussi avant une course seule (non commité)
+
+- ❌ **Constat** (journal de l'app + API du jeu : RACE1 à Spa, LMP3, tour de formation) : aucune ligne « accueil préparé » depuis le lancement. L'accueil était réservé aux essais/qualifs : `speak = … && sessionNum < 10` (pas préparé en course) et envoi `!isRace`. Une course sans qualifs n'avait donc jamais d'accueil. À 16:15, un accueil préparé en qualif était parti au départ de la course puis avait été bloqué par le silence du départ (`START_CALM_S`), puis abandonné.
+- ✅ `useRaceEngineer.ts` : préparé pour toute séance (la clé combo le garde à la première séance d'un week-end) ; en course, envoyé seulement **avant le départ** (`game_phase ≤ 3` et tour 0).
+- ✅ `policy.ts` : `recall:` exempté du silence de départ, comme `formation`. Test ajouté dans `radio.suite.ts`.
+- ✅ `npm test` **11 782 ✅ / 0 échec** ; `tsc -p tsconfig.app.json` sans erreur sur les fichiers touchés (erreurs restantes dans les overlays, travail en cours ailleurs). Changelog 1.0.11.
+- ⚠️ Non vérifié en jeu : ordre accueil / briefing de formation (les deux tombent au tour de formation).
+- 📋 **Prochaine étape** : course rapide sans qualif, vérifier « accueil joué à la radio » dans `logs/app.log`.
+
+### 2026-12-09 — Onglet Live : plus allumé tant qu'on ne l'a pas ouvert (non commité)
+
+- ✅ `Header.tsx` : le liseré rouge, le texte rouge et le point pulsé de l'onglet Live (jeu lancé) ne s'affichent plus que si l'onglet est **actif** (`liveOn = live && lmuRunning && active`). Sur un autre onglet, Live reste neutre comme les autres.
+- ✅ Changelog 1.0.11 (« improved », 5 langues).
+- ⚠️ Non vérifié dans l'app (dépend de LMU lancé).
+- 📋 **Prochaine étape** : inchangée (voir l'entrée suivante).
+
+### 2026-12-09 — L'app ne se lance plus : étiquette d'intégrité « faible » sur le dossier du projet (non commité)
+
+- ❌ **Vraie cause (l'hypothèse Bitdefender ci-dessous est fausse : les exceptions ajoutées n'ont rien changé)** : la racine `C:\tmp\__DEV__\_LMU_V3 - Copie` porte des ACL explicites, non héritées de `C:\tmp\__DEV__` : `Étiquette obligatoire\Niveau obligatoire faible:(OI)(CI)(NW)`, `Tout le monde:(CI)(DENY)(DC)` et un SID `S-1-4-518052925-27231402:(W,D,DC)` — la signature du bac à sable Windows de Claude Code. Tout exécutable créé dans l'arborescence hérite de l'étiquette faible et **tourne en intégrité faible** : scripts de build, outils qu'ils lancent (`cl`, `lib`) et l'app elle-même ne peuvent plus écrire hors des dossiers étiquetés faibles.
+- ✅ **Preuve** : le même petit exécutable écrit dans `C:\tmp` quand il est placé dans `C:\tmp\avtest`, et reçoit « Accès refusé » une fois copié dans `src-tauri\target`, quel que soit son nom.
+- ⛔ ACL non modifiées par l'assistant (c'est un réglage de sécurité de son propre bac à sable) : correction à faire par l'utilisateur, voir la prochaine étape.
+- ✅ **Résolu et confirmé par l'utilisateur** : `target` recréé à vide, `icacls … /setintegritylevel "(OI)(CI)M"` appliqué **avant** de compiler, puis `npm run tauri:dev` → l'app se lance. Piège rencontré : `cargo clean` supprime `target` et donc l'étiquette (à refaire après chaque `cargo clean`) ; lancé pendant un build, il provoque aussi `E0463 can't find crate for url`.
+- 📋 **Prochaine étape (si ça recommence)** : remettre `src-tauri\target` en intégrité moyenne (`icacls "…\src-tauri\target" /setintegritylevel "(OI)(CI)M"`, invite non administrateur), supprimer les exécutables déjà compilés en intégrité faible (`cargo clean`), puis `npm run tauri:dev`. Les exceptions Bitdefender peuvent être retirées.
+
+### 2026-12-09 — L'app ne se lance plus : compilation Rust bloquée par l'antivirus (hypothèse écartée)
+
+- 📐 **Constat** : `tsc -p tsconfig.app.json` ✅, mais `cargo build` échoue dès la première crate C. `src-tauri/target` a été vidé (disque plein, cf. entrée suivante), donc tout se recompile de zéro et chaque script de build est un exécutable neuf.
+- ❌ **Cause** : les outils lancés **par un script de build** n'ont plus le droit d'écrire. `ring` → `cl : D8050 … c1.dll … échec de l'obtention de la ligne de commande dans les enregistrements de débogage` (avec `/Z7`) ; sans infos de débogage, `libduckdb-sys` et `lzma-sys` → `lib.exe` code **1104** (fichier de sortie impossible à ouvrir). Preuve : un petit exécutable lancé depuis PowerShell écrit dans `C:\tmp`, le même lancé par le script de build de `ring` reçoit `errno 13` (accès refusé). Même échec avec MSVC 14.50 et 14.52, hors bac à sable, chemin avec ou sans espace : ce n'est ni le code, ni le toolset.
+- ℹ️ **Bitdefender** est actif (dernière mise à jour 03/12/2026) ; Microsoft Defender est arrêté. Son bouclier comportemental (Advanced Threat Defense / Remédiation ransomware) est le suspect : il bride l'arbre de processus des exécutables non signés et fraîchement compilés.
+- ⛔ Rien de modifié dans le code ni la configuration.
+- 📋 **Prochaine étape** : dans Bitdefender, exclure `C:\tmp\__DEV__\_LMU_V3 - Copie\src-tauri\target` (et au besoin `C:\Users\chris\.cargo`) puis relancer `npm run tauri:dev`.
+
+### 2026-12-09 — Les quatre optimisations restantes traitées (non commité)
+
+Suite de l'audit des modes : les quatre points laissés ouverts ont été traités le même jour, plus le détail du cache de voix. Vérifié : `tsc -b` ✅, `npm test` **11 779 ✅ / 0 échec**, `npm run lint` **0 erreur**, `cargo check` ✅, `npm run build` ✅.
+
+- ✅ **« Oui » mains libres sans mot déclencheur** (`voice_input.rs`). Le reconnaisseur n'existait que si un mot déclencheur était fourni : « Dis oui pour confirmer » n'écoutait donc rien dans la configuration par défaut. Il est maintenant construit **pour la fenêtre de réponse** (grammaire fermée `answer_grammar`, 40 mots max) et **libéré dès sa fermeture**, pour que « oui » ne soit jamais pris pour un mot déclencheur ; `has_wake` est neutralisé quand aucun mot n'est configuré. À vérifier en jeu (micro).
+- ✅ **Latence** : rendu « Radio stand » **mémorisé** par (tampon, profil) au lieu d'être refait à chaque lecture (`radioFx.ts`, `styledCache`) ; `ptt_end_dual` lance les **deux** reconnaissances **en parallèle** (`std::thread::scope`) au lieu de les enchaîner ; `prewarmSpeech` est **annulable** (génération par propriétaire) et s'arrête dès qu'une vraie annonce attend (`inflight`), avec un point de reprise entre chaque phrase.
+- ✅ **Cache de voix par propriétaire** : `clearSpeechCache("coach")` ne vide plus les tampons préparés par l'ingénieur (le coach effaçait tout au changement de combo, ce qui forçait une re-synthèse en plein relais). `prewarmSpeech(texts, lang, "coach")` côté coach.
+- ✅ **Budget de contexte du Coach** : nouveau `src/lib/ai/context/budget.ts` (`capContext`, 24 000 caractères, début + fin conservés, omission annoncée) appliqué aux trois chemins d'envoi ; transcription vidéo 16 000 → 6 000 caractères ; tableau post-course 40 → 24 tours ; objectifs épinglés déjà plafonnés (3 × 700). Objectif : Ollama (`num_ctx = 16384`) ne coupe plus le début, donc les règles du coach.
+- ✅ **Service de la pénalité** : nouvelle décision **D-45** — exception assumée à D-42 pour l'écriture **automatique** du service d'une pénalité (fenêtre courte, un tour raté = disqualification), avec trace dans le journal radio ; toute écriture **dictée** reste relue et confirmée. Rien d'autre n'est écrit sans « oui ».
+- ⚠️ **Disque plein côté Rust** : `src-tauri/target` fait **91 Go** (dont 78 Go de `target/debug/build`) et il ne restait que 2,8 Go libres ; la compilation du binaire de test Rust a échoué (`os error 112`, « espace insuffisant »). `cargo check` passe (compilation seule), mais **les tests Rust n'ont pas pu être relancés** pour cette passe. À faire : `cargo clean` (ou supprimer `src-tauri/target/debug/build`) puis `cargo test`.
+- ⚠️ **Rien de vérifié en jeu** : micro (« oui » mains libres), pénalité (service écrit puis ordre restauré), ressenti de latence.
+- 📋 **Prochaine étape** : libérer de la place puis `cargo test` complet, et la séance d'essai courte (radio + pénalité + un « oui » sans toucher au clavier).
+
 ### 2026-12-09 — Trois sessions interrompues terminées : blocage retiré, doublons, voix locale NVIDIA (non commité)
 
 Trois sessions Claude Code tournaient encore sur ce dépôt et se sont arrêtées sur la limite d'usage de 5 h, au milieu du travail (16:43-16:46). Reprises et terminées ici, d'après leurs dernières instructions et l'état réel du code. Vérifié : `tsc -b` ✅, `npm test` **11 775 ✅ / 0 échec**, `npm run lint` **0 erreur**, `cargo check` ✅.
@@ -9087,4 +9579,3 @@ combo (Piper asynchrone) ; s'estompent au fil des tours ; réservés Découverte
 Le journal des phases de migration V3 et des fonctionnalités livrées avant le 21/06/2026
 (du 18/05 au 17/06, ~220 entrées) a été déplacé dans **`SUIVI-ARCHIVE.md`** pour garder
 ce fichier lisible d'un bloc. Aucune information perdue — s'y référer pour l'historique complet.
-

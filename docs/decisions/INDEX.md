@@ -1,6 +1,6 @@
 # Décisions verrouillées — index
 
-> 44 décisions. Chaque fichier est la copie verbatim de la ligne correspondante de
+> 48 décisions. Chaque fichier est la copie verbatim de la ligne correspondante de
 > `SUIVI.md` §2 (état au 2026-12-09). L'ordre est celui de la table d'origine.
 
 | # | Décision | Fichier |
@@ -48,3 +48,14 @@
 | D-42 | Ordres du stand à la voix | [D-42-ordres-du-stand-a-la-voix.md](D-42-ordres-du-stand-a-la-voix.md) |
 | D-43 | Alerte de blocage / plat retirée (2026-12-09) | [D-43-alerte-de-blocage-retiree.md](D-43-alerte-de-blocage-retiree.md) |
 | D-44 | Aucun doublon avec les voix du jeu (2026-12-09) | [D-44-aucun-doublon-voix-du-jeu.md](D-44-aucun-doublon-voix-du-jeu.md) |
+| D-45 | Service de la pénalité sans relecture (2026-12-09) | [D-45-service-de-la-peine-sans-relecture.md](D-45-service-de-la-peine-sans-relecture.md) |
+| D-46 | Overlays : fusion et réglages sur l'écran (2026-12-09) | [D-46-overlays-fusion-et-reglages-sur-ecran.md](D-46-overlays-fusion-et-reglages-sur-ecran.md) |
+| D-47 | Live : mémoire native LMU en source primaire (2026-12-09) | [D-47-memoire-native-lmu-source-primaire.md](D-47-memoire-native-lmu-source-primaire.md) |
+| D-48 | Le plugin mémoire reste la source par défaut (2026-12-10) | [D-48-le-plugin-memoire-reste-la-source-par-defaut.md](D-48-le-plugin-memoire-reste-la-source-par-defaut.md) |
+| D-49 | Phrases du coach écrites à la main, pénalités sans explication (2026-12-10) | [D-49-phrases-du-coach-ecrites-a-la-main.md](D-49-phrases-du-coach-ecrites-a-la-main.md) |
+| D-50 | Beaucoup plus de variantes à la radio, paquet Piper (2026-12-10) | [D-50-beaucoup-de-variantes-pour-la-radio.md](D-50-beaucoup-de-variantes-pour-la-radio.md) |
+| D-51 | Portugais (Brésil), sixième langue de l'app et du site (2026-12-10) | [D-51-portugais-bresil-sixieme-langue.md](D-51-portugais-bresil-sixieme-langue.md) |
+| D-52 | Voix locale entraînée sur Derek (2026-12-10) | [D-52-voix-locale-entrainee-sur-derek.md](D-52-voix-locale-entrainee-sur-derek.md) |
+| D-53 | Portugais du Portugal, septième langue de l'app (2026-12-11) | [D-53-portugais-portugal-septieme-langue.md](D-53-portugais-portugal-septieme-langue.md) |
+| D-54 | Moteur Piper : le piper.exe de 2023 reste celui de l'app (2026-12-11) | [D-54-moteur-piper-2023-garde.md](D-54-moteur-piper-2023-garde.md) |
+| D-55 | Voix IA locale : plus de serveur installé ni lancé par l'app, adresse d'un serveur à soi seulement (2026-12-11) | [D-55-voix-ia-locale-retiree.md](D-55-voix-ia-locale-retiree.md) |

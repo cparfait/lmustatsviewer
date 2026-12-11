@@ -28,14 +28,26 @@ export interface RejoinCar {
   driver: string;
   is_player: boolean;
   in_pits: boolean;
+  /** Garée au garage : jamais « une voiture qui arrive ». */
+  in_garage?: boolean;
   finish_status: number;
   lap_dist: number;
 }
+
+/**
+ * Saut de position (m) minimal en une trame : téléportation (retour au garage, sortie du
+ * garage, chargement), pas une vitesse. Sans ce garde, une voiture renvoyée au garage
+ * passait pour une voiture lancée derrière le joueur seul en piste (retour de Cris,
+ * qualif du 2026-12-10).
+ */
+const JUMP_M = 60;
 
 export class RejoinWatch {
   private cars = new Map<string, { dist: number; t: number; v: number }>();
   private slowSince: number | null = null;
   private said = false;
+  /** Voiture qui a déclenché la dernière alerte (journal). */
+  last: { driver: string; behindM: number; closingMs: number; lapDist: number } | null = null;
 
   reset(): void {
     this.cars.clear();
@@ -53,11 +65,16 @@ export class RejoinWatch {
       const key = c.id != null ? `#${c.id}` : c.driver;
       const prev = this.cars.get(key);
       let v = prev?.v ?? 0;
-      if (prev && nowS > prev.t && L > 0) {
+      if (c.in_pits || c.in_garage) v = 0;
+      else if (prev && nowS > prev.t && L > 0) {
         let dd = c.lap_dist - prev.dist;
         if (dd < -L / 2) dd += L;
-        const inst = dd / (nowS - prev.t);
-        if (inst >= 0 && inst < 120) v = prev.v ? prev.v * 0.6 + inst * 0.4 : inst;
+        else if (dd > L / 2) dd -= L;
+        const dt = nowS - prev.t;
+        const inst = dd / dt;
+        // Saut : plus de `JUMP_M`, et plus que ce qu'une voiture couvre à ~340 km/h en dt.
+        if (Math.abs(dd) > Math.max(JUMP_M, 95 * dt) || inst < 0 || inst >= 120) v = 0; // saut : vitesse inconnue, on repart de zéro
+        else v = prev.v ? prev.v * 0.6 + inst * 0.4 : inst;
       }
       this.cars.set(key, { dist: c.lap_dist, t: nowS, v });
     }
@@ -74,7 +91,7 @@ export class RejoinWatch {
     if (this.slowSince == null) this.slowSince = nowS;
     if (this.said || nowS - this.slowSince < OFF_HOLD_S) return false;
     for (const c of cars) {
-      if (c.is_player || c.in_pits || c.finish_status !== 0) continue;
+      if (c.is_player || c.in_pits || c.in_garage || c.finish_status !== 0) continue;
       const v = this.cars.get(c.id != null ? `#${c.id}` : c.driver)?.v ?? 0;
       let behind = me.lap_dist - c.lap_dist;
       if (behind < 0) behind += L;
@@ -83,6 +100,7 @@ export class RejoinWatch {
       if (closing < CLOSING_MS) continue;
       if (behind / closing <= WARN_ETA_S) {
         this.said = true;
+        this.last = { driver: c.driver, behindM: behind, closingMs: closing, lapDist: c.lap_dist };
         return true;
       }
     }

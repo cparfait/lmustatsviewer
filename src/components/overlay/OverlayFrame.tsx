@@ -1,15 +1,16 @@
 /**
  * Cadre d'un overlay : positionnement absolu (x/y), échelle, opacité.
  *
- * En mode Édition : affiche le chrome (barre « OVERLAY − 1.0x + ⚙ » + liseré
- * d'accent) et devient déplaçable au pointeur. Hors édition : chrome masqué et
+ * En mode Édition : affiche le chrome (barre « NOM − 1.0x + ⚙ ✕ » + liseré
+ * d'accent) et devient déplaçable au pointeur, aimanté aux bords des écrans et des
+ * autres widgets (Alt pendant le glisser : sans aimant). ⚙ ouvre les réglages sous
+ * le widget, dans la fenêtre overlay ; ✕ le retire. Hors édition : chrome masqué et
  * `pointer-events:none` (la fenêtre est de toute façon click-through).
  */
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { emit } from "@tauri-apps/api/event";
-import { Minus, Plus, Settings2 } from "lucide-react";
+import { Minus, Plus, Settings2, X } from "lucide-react";
 import { useOverlaysStore, type OverlaySettings } from "@/stores/overlays";
 import { OVERLAY_BY_ID, type OverlayId } from "@/lib/overlays";
 
@@ -19,6 +20,18 @@ interface Props {
   editMode: boolean;
   /** Opacité générale (0→1), multipliée à l'opacité propre de l'overlay. */
   globalOpacity: number;
+  /** Widget sélectionné (flèches du clavier, panneau ouvert) : liseré plein. */
+  selected?: boolean;
+  /** ⚙ : ouvre le panneau de réglages dans l'overlay. */
+  onConfigure?: (id: OverlayId) => void;
+  /** Clic ou glisser : ce widget devient la sélection. */
+  onSelect?: (id: OverlayId) => void;
+  /** ✕ : retire le widget de l'écran. */
+  onRemove?: (id: OverlayId) => void;
+  /** Élément racine du cadre (mesure, aimantation, placement du panneau). */
+  registerEl?: (id: OverlayId, el: HTMLDivElement | null) => void;
+  /** Aimantation : position proposée → position retenue (même repère). */
+  snap?: (id: OverlayId, x: number, y: number) => { x: number; y: number };
   children: React.ReactNode;
 }
 
@@ -27,6 +40,12 @@ export function OverlayFrame({
   settings,
   editMode,
   globalOpacity,
+  selected = false,
+  onConfigure,
+  onSelect,
+  onRemove,
+  registerEl,
+  snap,
   children,
 }: Props) {
   const { t } = useTranslation();
@@ -52,6 +71,7 @@ export function OverlayFrame({
   const onPointerDown = (e: React.PointerEvent) => {
     if (!editMode) return;
     e.preventDefault();
+    onSelect?.(id);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     dragRef.current = {
       startX: e.clientX,
@@ -67,10 +87,11 @@ export function OverlayFrame({
     // Pas de bornage à 0 : la fenêtre couvre tous les écrans et les coordonnées
     // sont relatives à l'écran principal — un widget posé sur un écran à gauche
     // (ou au-dessus) a donc légitimement un x/y négatif.
-    setPos({
+    const raw = {
       x: d.originX + (e.clientX - d.startX),
       y: d.originY + (e.clientY - d.startY),
-    });
+    };
+    setPos(snap && !e.altKey ? snap(id, raw.x, raw.y) : raw);
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -90,13 +111,18 @@ export function OverlayFrame({
 
   return (
     <div
+      ref={(el) => registerEl?.(id, el)}
+      onPointerDown={() => {
+        if (editMode) onSelect?.(id);
+      }}
       className="absolute"
       style={{
         left: 0,
         top: 0,
         transform: `translate3d(${pos.x}px, ${pos.y}px, 0) scale(${settings.scale})`,
         transformOrigin: "top left",
-        opacity: settings.opacity * globalOpacity,
+        // Opacité du FOND seulement (lue par `Panel` et look.css) : texte et graphes restent nets.
+        ["--ov-bg-alpha" as string]: settings.opacity * globalOpacity,
         pointerEvents: editMode ? "auto" : "none",
       }}
     >
@@ -113,7 +139,7 @@ export function OverlayFrame({
             boxShadow: `0 0 10px ${accent}55`,
           }}
         >
-          <span className="mr-1">{id}</span>
+          <span className="mr-1 max-w-[180px] truncate">{t(`overlays.items.${id}.title`)}</span>
           <button
             type="button"
             className="grid h-5 w-5 place-items-center rounded hover:bg-white/10"
@@ -139,16 +165,27 @@ export function OverlayFrame({
             type="button"
             className="ml-1 grid h-5 w-5 place-items-center rounded hover:bg-white/10"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => emit("overlay-open-config", id)}
+            onClick={() => onConfigure?.(id)}
             aria-label={t("overlays.configure")}
+            title={t("overlays.configure")}
           >
             <Settings2 className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            className="grid h-5 w-5 place-items-center rounded hover:bg-white/10"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onRemove?.(id)}
+            aria-label={t("overlays.edit.remove")}
+            title={t("overlays.edit.remove")}
+          >
+            <X className="h-3 w-3" />
           </button>
         </div>
       )}
       <div
         style={{
-          outline: editMode ? `1px dashed ${accent}88` : "none",
+          outline: editMode ? (selected ? `2px solid ${accent}` : `1px dashed ${accent}88`) : "none",
           outlineOffset: 2,
           borderRadius: 12,
         }}

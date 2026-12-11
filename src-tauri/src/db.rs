@@ -338,6 +338,8 @@ CREATE TABLE IF NOT EXISTS corner_history (
     best_dt      REAL    NOT NULL DEFAULT 0 -- meilleur (min) Δt de la session (s)
 );
 
+-- (Plus utilisée depuis 2026-12-10, D-49 : phrases du coach écrites à la main ;
+-- table gardée pour les bases existantes.)
 -- Banque de phrases LLM à slots (COACH-LIVE-SPEC.md §10, P4.3). Un seul appel
 -- batch par combo × langue génère des variantes de formulation par (virage,
 -- diagnostic) ; les chiffres (delta, vmin…) restent des slots remplis EN CODE au
@@ -637,6 +639,14 @@ const MIGRATIONS: &[&[&str]] = &[
     ],
     // 2 — tour valide = 4 chronos.
     &[FIX_LAP_VALIDITY],
+    // 3 — LMU 1.5 : la Camaro Garage 56 garde la classe du jeu, « Innovative ».
+    // Une version de développement l'a un temps rangée sous « NASCAR » : on rétablit
+    // le nom du jeu (sans effet sur une base qui n'a jamais eu « NASCAR »).
+    &[
+        "UPDATE OR IGNORE results SET car_class = 'Innovative' WHERE car_class = 'NASCAR'",
+        "UPDATE OR IGNORE coach_notes SET car_class = 'Innovative' WHERE car_class = 'NASCAR'",
+        "UPDATE OR IGNORE coach_ref SET car_class = 'Innovative' WHERE car_class = 'NASCAR'",
+    ],
 ];
 
 /// Applique les migrations au-delà de `user_version`, chacune dans sa

@@ -6,6 +6,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { GameProfileBanner } from "@/components/GameProfileBanner";
 import { SetupReminderBanner } from "@/components/SetupReminderBanner";
 import { Dashboard } from "@/routes/Dashboard";
 import { Onboarding } from "@/routes/Onboarding";
@@ -13,6 +14,8 @@ import { GuidedTour } from "@/components/GuidedTour";
 import { NotFound } from "@/routes/NotFound";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { DialogHost } from "@/components/DialogHost";
+import { VoiceDownloads } from "@/components/VoiceDownloads";
+import { isTauri } from "@/lib/api";
 import { LaunchIntro } from "@/components/LaunchIntro";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
@@ -32,9 +35,7 @@ import { useCornerCoach } from "@/lib/useCornerCoach";
 import { useChassisMeasure } from "@/lib/chassis/useChassisMeasure";
 import { useRaceInsights } from "@/lib/insights/useRaceInsights";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
-import { useRegieAutostart } from "@/lib/regie";
-import { useLocalVoiceOffer } from "@/lib/useLocalVoiceOffer";
-import { LocalVoiceOfferDialog } from "@/components/LocalVoiceOfferDialog";
+import { useRegieAutostart, useRegiePit } from "@/lib/regie";
 import { CostNoticeDialog } from "@/components/CostNoticeDialog";
 import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
@@ -45,7 +46,7 @@ import { useReviewMarks } from "@/lib/reviewMarks";
 import { useRadioAudio } from "@/lib/useRadioAudio";
 import { useRadioFeedback } from "@/lib/engineer/useRadioFeedback";
 import { CommunityInvite } from "@/components/CommunitySettings";
-import { useOverlayShortcut } from "@/lib/useOverlayShortcut";
+import { useOverlayAutoOpen, useOverlayShortcut } from "@/lib/useOverlayShortcut";
 import { useCommunitySync } from "@/lib/useCommunitySync";
 import { useDeepLinks } from "@/lib/useDeepLinks";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -110,7 +111,7 @@ export default function App() {
   // Benchmark automatique du temps perdu au stand (T13 #152) → alimente #151.
   usePitLoss();
   useRegieAutostart();
-  useLocalVoiceOffer();
+  useRegiePit();
   useToolLauncher();
   useWidgetServerAutostart();
   useRecordBeeps();
@@ -141,6 +142,8 @@ export default function App() {
   useRaceInsights();
   // Raccourci global Afficher/Masquer les overlays.
   useOverlayShortcut();
+  // Fenêtre des widgets ouverte au démarrage (sinon seulement via la page Overlays).
+  useOverlayAutoOpen();
   // Partage communautaire (opt-in) : envoi des sessions + reprise après coupure.
   useCommunitySync();
 
@@ -199,13 +202,16 @@ export default function App() {
       {/* Ingénieur de course : annonces live actives sur toutes les pages. */}
       <RaceEngineerHost />
       <DialogHost />
-      <LocalVoiceOfferDialog />
+      {/* Voix Piper de la langue (une seule) : téléchargée d'office si elle manque
+          (Tugão en portugais du Portugal, Riccardo en italien…). */}
+      {!isLive && !needsOnboarding && <PiperAutoDownload />}
       <CostNoticeDialog />
       <BoxDebriefCard />
       {/* Animation de lancement (désactivable dans Configuration → Préférences). */}
       {!isLive && <LaunchIntro />}
       {!isLive && !needsOnboarding && <Header />}
       {!isLive && !needsOnboarding && <UpdateBanner />}
+      {!isLive && !needsOnboarding && <GameProfileBanner />}
       {showSetupReminder && <SetupReminderBanner />}
       <main
         className={
@@ -264,4 +270,11 @@ export default function App() {
     </div>
     </TooltipProvider>
   );
+}
+
+/** Télécharge la voix Piper de la langue si elle manque (Piper choisi, annonces allumées). */
+function PiperAutoDownload() {
+  const on = useAppStore((s) => s.voiceAnnouncements && s.voiceEngine === "piper");
+  if (!on || !isTauri()) return null;
+  return <VoiceDownloads kind="tts" variant="automatic" />;
 }

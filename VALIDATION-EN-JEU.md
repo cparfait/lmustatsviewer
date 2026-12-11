@@ -1,4 +1,4 @@
-# À valider en jeu (mise à jour : 2026-12-04)
+# À valider en jeu (mise à jour : 2026-12-09)
 
 Liste de ce qui n'a pas encore pu être vérifié en roulant, regroupée par moment
 de séance pour être suivie au volant. Coche au fur et à mesure ; ce qui ne
@@ -9,6 +9,66 @@ colle pas est à signaler (capture d'écran + moment de la séance).
   elles partagent le dossier des tracés et le profil WebView2.
 - La reconnaissance vocale (Vosk) est compilée d'office : il suffit d'avoir
   téléchargé le modèle de la langue (Configuration › Audio / Voix).
+
+---
+
+## 000000. 9 décembre : idées d'un utilisateur (stand à la voix, pneus par arrêt, abandons)
+
+**Voix au stand fiabilisée** (relancer l'app de dev) :
+- [ ] Après une relecture, le bip ne sonne qu'**après** la voix de l'ingénieur ; « oui » dit doucement ou vite est compris.
+- [ ] Redire un ordre pendant que l'ingénieur répond encore : il répond quand même, juste après.
+- [ ] « Change les pneus en medium » : si « non confirmé » revient, ouvrir `logs/app.log` et copier la ligne WARN « Menu des stands : … ».
+- [ ] Une phrase ratée : la ligne `entendu « … »` du journal montre ce que la dictée a compris.
+
+**Régie tablette, écran Stand** (« Autoriser l'écriture dans le jeu » actif, tablette connectée, en piste) :
+- [ ] L'onglet Stand liste le menu du jeu ; « + » / « − » ou la liste changent la valeur dans le jeu, bandeau vert « Fait au stand ».
+- [ ] Dire un ordre à la voix → il apparaît sur la tablette avec le compte à rebours ; « Valider » l'applique et l'ingénieur le dit à la radio.
+- [ ] « Annuler » sur la tablette → « Ordre annulé » à la radio, rien ne change.
+- [ ] Un réglage à la main pendant qu'un ordre vocal attend ne fait pas disparaître cet ordre.
+- [ ] Écriture coupée dans l'app → tablette en lecture seule (message), aucun réglage possible.
+
+**Réponse sans « ingénieur »** (mot déclencheur actif) : dis un ordre (« ingénieur, le plein »).
+- [ ] Après la relecture, un bip retentit ; dire juste « oui » → « C'est noté au stand : … » et le menu change.
+- [ ] « Ingénieur, oui » marche aussi ; « OK », « je confirme », « annule » aussi.
+- [ ] Ne rien dire 6 s après le bip → plus d'écoute (la radio reprend), il faut redire « ingénieur ».
+- [ ] La voix de l'ingénieur elle-même ne déclenche pas le oui.
+
+**Préparation (2 min)**
+- [ ] Hypercar (si possible une avec énergie virtuelle), **course** solo avec IA, 20-30 min, ravitaillement et pneus autorisés.
+- [ ] Configuration : « Autoriser l'écriture dans le jeu » **activé**. L'ingénieur répète chaque ordre et n'écrit rien avant ton « oui » : sans risque.
+- [ ] Vérifier aussi que « Relire l'ordre » **n'apparaît plus** dans Configuration › annonces de la radio.
+- [ ] Ouvre le menu des stands du jeu (écran des réglages d'arrêt) à côté, pour voir ce qui change.
+
+**1. Lire le menu réel (le plus important, à faire une fois)**
+- [ ] Page Stratégie › étape 3 › bouton « Relire » : la liste du menu actuel s'affiche.
+- [ ] Fais une capture de cette liste : je veux voir les **noms et valeurs** des lignes aileron, radiateur / grille, écopes de freins, ratio, et les lignes de pneus par roue (FL/FR/RL/RR).
+
+**2. Pneus par côté et par roue (à la voix, en piste, avant d'entrer aux stands)**
+- [ ] « Change les pneus du côté gauche » → l'ingénieur relit l'ordre → « oui ».
+- [ ] Dans le menu du jeu : avant gauche + arrière gauche = pneus neufs, droite = aucun changement, ligne 4 pneus = « pneus mixtes ».
+- [ ] Rentre au stand : **seulement deux pneus** changés (regarde l'animation et l'usure à la sortie).
+- [ ] « Change l'avant droit » → une seule roue réglée.
+
+**3. Réglages à crans (à la voix)**
+- [ ] « Ajoute un cran d'aileron » → la valeur monte **d'un cran** dans le menu, et ça veut bien dire **plus d'appui**. ⚠️ Si c'est l'inverse, note-le.
+- [ ] « Enlève deux crans d'aileron » → descend de 2.
+- [ ] « Ferme la grille » → plus de cache sur le radiateur (pourcentage qui monte). Sinon, note-le.
+- [ ] « Ouvre les écopes avant » → moins d'obturation à l'avant seulement. « Ouvre les écopes » → avant **et** arrière.
+- [ ] « Mets le ratio conseillé » (après 2-3 tours en course) → ratio proche de celui annoncé par l'ingénieur. « Ratio 0.95 » → valeur la plus proche.
+- [ ] Phrase combinée : « le plein et ajoute un cran d'aileron » → les deux réglages relus ensemble.
+
+**4. Prochain arrêt de la stratégie**
+- [ ] Page Stratégie : remplis la feuille (durée, tour, conso), choisis pour le 1er arrêt « Côté gauche » (ou bouton « Un côté par arrêt »).
+- [ ] Ferme la page, va en piste, dis « prépare le prochain arrêt » (essaie aussi « applique la stratégie », « box comme prévu »).
+- [ ] L'ingénieur dit « Arrêt 1 sur N de la stratégie » et le menu reçoit l'essence/énergie + le bon côté.
+- [ ] Après l'arrêt, redis-le → c'est l'arrêt 2 qui est réglé.
+
+**5. Abandon devant**
+- [ ] En course avec IA, attends (ou provoque en accéléré) l'abandon d'une IA devant toi : « … abandonne : une place de gagnée ».
+- [ ] Une IA **derrière** qui abandonne : rien n'est dit. Une IA d'une **autre classe** : rien n'est dit.
+- [ ] Astuce : en solo, recharger une sauvegarde de course **ne doit pas** déclencher d'annonce.
+
+**À me ramener** : la capture du menu (point 1), et pour chaque case ratée, la phrase dite + ce qui s'est passé (les journaux sont dans `logs/app.log`).
 
 ---
 

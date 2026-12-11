@@ -36,16 +36,6 @@ fn is_loopback(u: &reqwest::Url) -> bool {
     host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// Adresse du serveur local (démarrage à la demande) : boucle locale seulement.
-pub(super) fn check_local_url(url: &str) -> AppResult<()> {
-    let u = reqwest::Url::parse(url).map_err(|e| AppError::Internal(format!("URL invalide: {e}")))?;
-    if matches!(u.scheme(), "http" | "https") && is_loopback(&u) {
-        Ok(())
-    } else {
-        Err(AppError::Internal("adresse du serveur local : 127.0.0.1 ou localhost uniquement".into()))
-    }
-}
-
 fn check_url(url: &str) -> AppResult<()> {
     let u = reqwest::Url::parse(url).map_err(|e| AppError::Internal(format!("URL invalide: {e}")))?;
     if matches!(u.scheme(), "http" | "https") && is_loopback(&u) {
@@ -130,10 +120,6 @@ pub async fn tts_cloud_synthesize(
     }
 
     check_url(&url)?;
-    if check_local_url(&url).is_ok() {
-        // Serveur local démarré par l'app : repousse son arrêt pour inactivité.
-        super::tts_local_server::touch();
-    }
     let client = reqwest::Client::builder()
         .timeout(synth_timeout(timeout_ms))
         .build()

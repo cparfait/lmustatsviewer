@@ -1,5 +1,7 @@
 /** Overlay Aides & réglages : répartition de frein, TC / TC cut / TC slip, ABS, limiteur,
- *  plus migration de freinage et régénération lues au garage du jeu.
+ *  plus migration de freinage et régénération lues au garage du jeu, et les crans
+ *  réglés au volant publiés par la mémoire du jeu (carto moteur, migration, barres).
+ *  Les puces TC/ABS s'allument quand l'aide intervient réellement.
  *  (Richesse/Turbo/DRS retirés : inutilisés sur LMU.) */
 
 import { useEffect, useState } from "react";
@@ -80,6 +82,11 @@ function level(value?: number, max?: number): string {
   return max && max > 0 ? `${value}/${max}` : String(value);
 }
 
+/** Cran « valeur/max » d'un réglage au volant (0 est un cran valide), « — » sans max. */
+function step(value?: number, max?: number): string {
+  return max && max > 0 ? `${value ?? 0}/${max}` : "—";
+}
+
 export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const tel = data.telemetry;
   const ext = data.extended;
@@ -91,7 +98,15 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const bbFront = 100 - bbRear;
 
   const garage = useGarageSettings(content.migration !== false || content.regen !== false);
-  const migration = content.migration !== false ? garageText(garage, "VM_BRAKE_MIGRATION") : null;
+  // Migration : libellé du garage si connu, sinon cran au volant (mémoire du jeu).
+  const migration =
+    content.migration !== false
+      ? (garageText(garage, "VM_BRAKE_MIGRATION") ??
+        (ext && (ext.migration_max ?? 0) > 0 ? step(ext.migration, ext.migration_max) : null))
+      : null;
+  const showMap = content.motorMap !== false && !!ext && ext.motor_map > 0;
+  const showArbF = content.arb !== false && !!ext && (ext.front_arb_max ?? 0) > 0;
+  const showArbR = content.arb !== false && !!ext && (ext.rear_arb_max ?? 0) > 0;
   const regen = content.regen !== false ? garageText(garage, "VM_REGEN_LEVEL") : null;
 
   return (
@@ -111,7 +126,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
           <Chip
             label="TC"
             value={level(ext?.tc, ext?.tc_max)}
-            on={!!ext && ext.tc > 0}
+            on={!!ext?.tc_active}
             accent={accent}
           />
         )}
@@ -135,7 +150,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
           <Chip
             label="ABS"
             value={level(ext?.abs, ext?.abs_max)}
-            on={!!ext && ext.abs > 0}
+            on={!!ext?.abs_active}
             accent={accent}
           />
         )}
@@ -150,6 +165,15 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {/* Valeurs du garage (setup chargé), affichées seulement si la voiture les règle. */}
         {migration && <Chip label={t("overlays.elements.migration")} value={migration} on accent={accent} />}
         {regen && <Chip label={t("overlays.elements.regen")} value={regen} on accent={accent} />}
+        {showMap && (
+          <Chip label={t("overlays.elements.mapShort")} value={level(ext?.motor_map, ext?.motor_map_max)} on={false} accent={accent} />
+        )}
+        {showArbF && (
+          <Chip label={t("overlays.elements.arbFront")} value={step(ext?.front_arb, ext?.front_arb_max)} on={false} accent={accent} />
+        )}
+        {showArbR && (
+          <Chip label={t("overlays.elements.arbRear")} value={step(ext?.rear_arb, ext?.rear_arb_max)} on={false} accent={accent} />
+        )}
       </div>
     </Panel>
   );

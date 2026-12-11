@@ -4,6 +4,8 @@
 > se font dans `SUIVI.md` §7 ; ce fichier garde le détail et l'historique de chaque point.
 > Marqueurs : ⏳ ouvert · ✅ fait · 🔴 risque/danger · ℹ️ information · 🔒 verrouillé.
 
+- ⏳ **Portugais du Portugal (D-53, 2026-12-11)** — app en `pt-PT` (dictionnaire, Atelier, garage, consigne IA, voix Piper Tugão). Restent : **Derek pt-PT** (mainteneur : « on fera la voix Derek plus tard » ; voix Cartesia européenne à choisir, le paquet `pt` étant brésilien, et `voicePack`/`VOICE_PACKS` sont par langue à deux lettres) ; le **site** (`site.js`, `js/i18n.js`, hreflang : pages verrouillées, à proposer) ; les modules du coach à texte en dur (router, ordres au stand, spotter, Vosk) reprennent le brésilien ; changelog sans champ pt-PT (repli `pt`) ; relecture par un joueur portugais.
+- ⏳ **Derek en portugais (D-51, 2026-12-10)** — mainteneur : « tu ne génères pas la voix Derek pour le moment, tu prépares les textes et on génère plus tard ». Textes `pt` prêts (`src/i18n/pt.ts`, `live.*`). Reste : choisir la voix Cartesia portugaise (`cloudVoiceProviders.ts`, `defaultVoiceByLang.pt`), générer le paquet (`scripts/voice-pack/build.mjs --zip`), le publier (`community/scripts/upload-packs.sh`), puis seulement ajouter la ligne `pt` à `VOICE_PACKS` (`assets.rs`). Aussi : relecture des textes par un joueur brésilien, essai au micro du Vosk pt (ajouté le 2026-12-11).
 - ⏳ **Classe Innovative — Camaro NASCAR (LMU 1.5, 2026-12-08)** — **relevé sur la 1.5 installée** (fichiers seulement) :
   `Core/Version.txt` 1.5000 ; dossier `Installed/Vehicles/Camaro_ZL1_2023` (`car.mas` chiffré) ;
   résultats XML : `<CarClass>Innovative`, `<Category>WEC 2023, Innovative, Chevrolet Camaro ZL1`,
@@ -69,7 +71,7 @@
   mais pas le commentaire ; signe et ordre de grandeur de `slip_angle` AV/AR (sonde du bilan au box,
   seuils 1° / 140 km/h) ; rapprochement circuit / voiture du bilan au box (`setups.entries` n'est
   à jour qu'après un rescan). S12/S5 (partage des setups) codé et déployé le 2026-10-22. Page du site `setups.html` **non liée** (`noindex`) : à la sortie de la
-  1.0.10, ajouter le lien (menu et pied de page, `site.js`) et retirer le `noindex`. À voir aussi en roulant : bandeau « setup imposé » (page Live) et
+  **1.0.11** (décision de Cris le 2026-12-11, la 1.0.10 étant déjà publiée), ajouter le lien (menu et pied de page, `site.js`), retirer le `noindex` et l'ajouter au sitemap. À voir aussi en roulant : bandeau « setup imposé » (page Live) et
   carte « Bilan au box » (≥ 2 tours puis stands). Commité le 2026-10-21 (`79f9a59`) ; note de
   passation `REPRISE-ATELIER-SETUP.md` supprimée le 2026-10-22 (son contenu restant est ici).
 - ⏳ **Noms de setup en ASCII (2026-10-22)** : réglage actif par défaut sur la foi d'un relevé chez un
@@ -165,18 +167,38 @@
   - **Commandes & réponses** (toutes calculables depuis `LiveData`) : **statut** · **écart** (`time_behind_next` joueur + suivant) · **carburant** (`fuel_laps_remaining`) · **pneus** (`wheels` temp/usure) · **position** (`time_behind_leader`) · **rythme** (`last_lap`/`best_lap`/`lap_delta`) · **restant** (`max_laps`/`end_et`) · **météo** (`weather`) ; + contrôle : **répète / mute**.
   - **Reste possible** : streaming continu (au lieu de batch au relâchement), variante « boutons radio » (1 touche/question), presets de phrases.
 
-## Découverts le 2026-12-09 (suite de l'audit des modes)
+## Découverts le 2026-12-09 (audit des modes) — traités le même jour
 
-- ⏳ **Confirmation orale du stand sans mot déclencheur** — l'annonce dit « Dis oui pour confirmer », mais
-  oice_input_expect_answer ne peut rien écouter sans mot déclencheur (oice_input.rs : le reconnaisseur
-  n'existe que si wake_word est fourni, or il est coupé par défaut). La touche « Parler » fonctionne, le
-  « oui » mains libres non. Trancher : créer un reconnaisseur dédié à la fenêtre de réponse (liste fermée
-  nswerGrammar, libéré après) ou changer la phrase. Non fait : risque de faux « mot déclencheur » à tester en jeu.
-- ⏳ **Latence de la radio** — le décalage de 130 ms n'est plus appliqué que si l'habillage radio est actif ;
-  restent à faire : pré-synthèse séquentielle non annulable (prewarmSpeech, ~40 phrases), rendu radio
-  refait à chaque lecture (styleVoiceBuffer), ptt_end_dual qui enchaîne **deux** reconnaissances en série.
-- ⏳ **Budget de contexte du Coach** — objectifs épinglés plafonnés (3 × 700 caractères) ; restent la
-  transcription vidéo (16 000 caractères) et les 40 tours du contexte post-course, sans plafond global.
-- ⏳ **Ordres du stand écrits sans « oui »** — servePenaltyInMenu sert le menu des pénalités dès réception
-  (sans relecture), ce qui s'écarte de la décision D-42 (« toujours relus et écrits après le oui »). À trancher
-  avec le mainteneur : exception assumée pour les pénalités, ou passage par la relecture.
+- ✅ **Confirmation orale du stand sans mot déclencheur** — l'annonce dit « Dis oui pour confirmer », mais
+  `voice_input_expect_answer` ne pouvait rien écouter sans mot déclencheur (le reconnaisseur n'existait que
+  si `wake_word` était fourni, or il est coupé par défaut). **Corrigé** : `voice_input.rs` construit un
+  reconnaisseur dédié à la fenêtre de réponse, avec la liste fermée `answerGrammar`, et le libère dès que la
+  fenêtre se referme (pour que « oui » ne soit jamais pris pour un mot déclencheur). À **vérifier en jeu** :
+  micro ouvert, **dicter un ordre** (« mets 40 litres ») puis dire « oui » sans toucher au clavier ; et,
+  séparément, une **pénalité reçue** : le service est écrit sans relecture, puis l'ordre en attente restauré.
+
+  ⚠️ Le « oui » ne concerne jamais la pénalité elle-même (elle est imposée, l'app ne peut pas la refuser) :
+  il valide l'**écriture du menu des stands** par l'app. Aujourd'hui la pénalité est écrite d'office quand
+  le jeu la notifie (D-45), mais une demande **dictée** (« sers la pénalité ») passe encore par la relecture
+  et le « oui » de D-42 — à aligner si le mainteneur le souhaite (servir une pénalité n'est pas un choix).
+- ✅ **Latence de la radio** — le décalage de 130 ms ne s'applique plus que si l'habillage radio est actif ;
+  le rendu « Radio stand » est mémorisé par (tampon, profil) au lieu d'être refait à chaque lecture
+  (`radioFx.ts`) ; `ptt_end_dual` lance les **deux** reconnaissances en parallèle (`voice_input.rs`) ;
+  `prewarmSpeech` est devenu annulable (génération par propriétaire) et s'arrête dès qu'une vraie annonce
+  attend. Reste possible : un lot de synthèse côté Rust (une requête multi-textes) et un cache disque des
+  phrases chiffrées fréquentes.
+- ✅ **Budget de contexte du Coach** — objectifs épinglés plafonnés (3 × 700 caractères), transcription vidéo
+  ramenée de 16 000 à 6 000 caractères, 40 → 24 tours dans le tableau post-course, et un plafond global
+  `capContext` (24 000 caractères, début + fin conservés, omission annoncée) appliqué aux trois chemins
+  d'envoi. Reste possible : calculer `num_ctx` d'Ollama à partir de la taille réelle du prompt.
+- ✅ **Service de la pénalité écrit sans « oui »** — tranché par **D-45** : exception assumée à D-42 pour le
+  **service** d'une pénalité (fenêtre courte, un tour raté = disqualification), avec trace dans le journal
+  radio ; toute autre écriture dictée reste relue et confirmée. À **vérifier en jeu** : pénalité reçue,
+  service écrit sans relecture, puis ordre en attente restauré.
+- ⏳ **Paquets de phrases Piper à publier (D-50, 2026-12-10)** — code prêt (lecture `tts.rs`, catalogue
+  `piperpack` dans `assets.rs`, téléchargement avec la voix par défaut). Archives générées par
+  `node scripts/piper-pack/build.mjs --langs fr,en,es,de,it,pt --zip --version 1` dans `piper-pack/`.
+  Reste (mainteneur) : `bash community/scripts/upload-packs.sh --piper`, coller les lignes
+  `PiperPackAsset` dans `PIPER_PACKS`, tester un téléchargement. Les nouvelles formulations ne sont pas
+  dans le paquet Derek (v5) : avec Derek, seules ses formulations sont dites (`variantAvailability.ts`)
+  jusqu'à un paquet v6.

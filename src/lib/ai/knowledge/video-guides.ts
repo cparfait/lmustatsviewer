@@ -14,7 +14,9 @@ import { VIDEO_TRANSCRIPTS } from "./video-transcripts-data";
 /** Plafond de transcription injectée (chars). Volontairement large : on
  *  privilégie l'exhaustivité des données pour une analyse juste (les modèles
  *  visés ont une grande fenêtre de contexte). Sécurité contre un cas extrême. */
-const TRANSCRIPT_CAP = 16000;
+// 16 000 caractères (~4 000 jetons) sur UNE vidéo mangeaient la fenêtre d'Ollama :
+// le prompt système partait en premier. 6 000 suffisent pour situer la séquence citée.
+const TRANSCRIPT_CAP = 6000;
 
 /** Mots-clés de reconnaissance circuit → trackId vidéo (nom DB + layout). */
 const TRACK_KEYWORDS: Record<string, string[]> = {

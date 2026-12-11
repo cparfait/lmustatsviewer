@@ -21,6 +21,7 @@
 
 import i18next from "i18next";
 import garage, { type GarageDict } from "@/i18n/garage";
+import { dictLang } from "@/i18n/dicts";
 
 export type GarageTab = "drivetrain" | "wheels" | "suspension" | "dampers" | "chassis" | "meta";
 export type GarageGroup = keyof GarageDict["groups"];
@@ -310,13 +311,20 @@ function humanize(key: string): string {
 }
 
 function dictOf(lang?: string): GarageDict {
-  const l = (lang ?? i18next.language ?? "en").slice(0, 2).toLowerCase();
+  const l = dictLang(lang ?? i18next.language ?? "en");
   return l in garage ? garage[l as Lang] : garage.en;
 }
+
+/** Colonne d'un réglage dans sa rubrique (gauche, 3e ressort, droite…), ou `null`. */
+export type GaragePos = Pos;
 
 export interface GarageParam {
   tab: GarageTab;
   group: GarageGroup;
+  /** Nom du réglage sans sa colonne (« Compression de ressort ») : une ligne du garage. */
+  base: string;
+  /** Colonne du garage (gauche / 3e ressort / droite), `null` pour une ligne simple. */
+  pos: GaragePos | null;
   /** Libellé sous sa rubrique (« Compression de ressort (gauche) »). */
   label: string;
   /** Libellé lu seul (« Compression de ressort (avant gauche) »). */
@@ -325,15 +333,33 @@ export interface GarageParam {
   order: number;
 }
 
+/**
+ * Ce qui change l'écran du garage selon la voiture : NASCAR (noms propres,
+ * Ackermann à l'écran Basique) et hybride (recharge, moteur électrique).
+ */
+export interface GarageCar {
+  nascar?: boolean;
+  hybrid?: boolean;
+}
+
+/** Profil de la voiture d'un setup, d'après l'en-tête `.svm` et le nom de la voiture. */
+export function garageCarOf(header: { vehicle_class?: string | null; veh_path?: string | null } | null | undefined, carName?: string | null): GarageCar {
+  const cls = header?.vehicle_class ?? "";
+  const text = `${carName ?? ""} ${cls} ${header?.veh_path ?? ""}`;
+  return { nascar: /camaro|nascar|garage[\s_-]*56/i.test(text), hybrid: /hypercar|lmh|lmdh/i.test(cls) };
+}
+
 /** Onglet, rubrique et libellés du garage d'un réglage `.svm`. `lang` : langue de l'interface par défaut. */
-export function garageParam(section: string, key: string, lang?: string): GarageParam {
+export function garageParam(section: string, key: string, lang?: string, car?: GarageCar): GarageParam {
   const r = resolve(section, key);
   const d = dictOf(lang);
   const base =
     "id" in r.text
       ? d.params[r.text.id]
       : "tpl" in r.text
-        ? d.templates[r.text.tpl].replace("{{n}}", String(r.text.n))
+        ? car?.nascar && r.text.tpl === "chassisAdj" && r.text.n === 0
+          ? d.named.ackermann
+          : d.templates[r.text.tpl].replace("{{n}}", String(r.text.n))
         : r.text.raw;
   const label = r.pos ? `${base} (${d.pos[r.pos]})` : base;
   const fullLabel = r.full
@@ -341,7 +367,42 @@ export function garageParam(section: string, key: string, lang?: string): Garage
     : r.q
       ? `${base} (${d.qualifiers[r.q]})`
       : base;
-  return { tab: r.tab, group: r.group, label, fullLabel, order: r.order };
+  return { tab: r.tab, group: r.group, base, pos: r.pos, label, fullLabel, order: r.order };
+}
+
+/** Rubriques de l'onglet « Basique » du garage (résumé, comme l'écran d'accueil du jeu). */
+export type BasicBlockId = "fuel" | "tyresFront" | "tyresRear" | "electronics" | "aero" | "chassis";
+
+const BASIC_KEYS: [BasicBlockId, RegExp][] = [
+  ["fuel", /^(VirtualEnergy|FuelCapacity|Fuel|NumPitstops)Setting$/i],
+  ["electronics", /^(RearBrake|TractionControlMap|TCPowerCutMap|TCSlipAngleMap|AntilockBrakeSystemMap)Setting$/i],
+  // Hybride : recharge et cartographie du moteur électrique avec l'électronique.
+  ["electronics", /^(RegenerationMap|ElectricMotorMap)Setting$/i],
+  ["aero", /^(FW|RW|FrontWing|RearWing)Setting$/i],
+];
+
+/**
+ * Onglet « Basique » : carburant, gommes et pressions par roue, électronique et
+ * aileron, repris des onglets du garage déjà rangés (mêmes lignes, même ordre).
+ */
+export function basicGarage<T>(blocks: readonly GarageTabBlock<T>[], car?: GarageCar): { id: BasicBlockId; rows: GarageRow<T>[] }[] {
+  const all = blocks.flatMap((b) => b.groups.flatMap((g) => g.rows));
+  const out: { id: BasicBlockId; rows: GarageRow<T>[] }[] = [];
+  const push = (id: BasicBlockId, rows: GarageRow<T>[]) => rows.length && out.push({ id, rows });
+  push("fuel", all.filter((r) => BASIC_KEYS[0][1].test(r.key)));
+  const tyre = (axle: "front" | "rear") => all.filter((r) => r.info.tab === "wheels" && r.info.group === axle && /^(Compound|Pressure)Setting$/i.test(r.key));
+  push("tyresFront", tyre("front"));
+  push("tyresRear", tyre("rear"));
+  push("electronics", all.filter((r) => BASIC_KEYS[1][1].test(r.key) || (!!car?.hybrid && BASIC_KEYS[2][1].test(r.key))));
+  push("aero", all.filter((r) => BASIC_KEYS[3][1].test(r.key)));
+  // NASCAR : l'Ackermann, réglage de direction propre à la voiture.
+  if (car?.nascar) push("chassis", all.filter((r) => /^ChassisAdj0*0Setting$/i.test(r.key)));
+  return out;
+}
+
+/** En-tête d'une colonne du garage (« gauche », « 3e ressort », « droite »). */
+export function garagePosLabel(pos: GaragePos, lang?: string): string {
+  return dictOf(lang).pos[pos];
 }
 
 /**
@@ -369,6 +430,8 @@ export function classifyParam(section: string, key: string): GarageTab {
 
 export interface GarageRow<T> {
   section: string;
+  /** Clé `.svm` du réglage. */
+  key: string;
   item: T;
   info: GarageParam;
 }
@@ -393,10 +456,11 @@ export function groupByGarage<T>(
   sections: readonly { name: string; params: readonly T[] }[],
   keyOf: (p: T) => string,
   lang?: string,
+  car?: GarageCar,
 ): GarageTabBlock<T>[] {
   const rows: (GarageRow<T> & { seq: number })[] = [];
   for (const s of sections)
-    for (const p of s.params) rows.push({ section: s.name, item: p, info: garageParam(s.name, keyOf(p), lang), seq: rows.length });
+    for (const p of s.params) rows.push({ section: s.name, key: keyOf(p), item: p, info: garageParam(s.name, keyOf(p), lang, car), seq: rows.length });
   rows.sort((a, b) => a.info.order - b.info.order || a.seq - b.seq);
   const out: GarageTabBlock<T>[] = [];
   for (const tab of [...GARAGE_TABS, "meta" as const]) {
@@ -405,9 +469,38 @@ export function groupByGarage<T>(
       if (r.info.tab !== tab) continue;
       let g = groups.find((x) => x.group === r.info.group);
       if (!g) groups.push((g = { group: r.info.group, label: garageGroupLabel(r.info.group, lang, tab), rows: [] }));
-      g.rows.push({ section: r.section, item: r.item, info: r.info });
+      g.rows.push({ section: r.section, key: r.key, item: r.item, info: r.info });
     }
     if (groups.length) out.push({ tab, groups });
   }
   return out;
+}
+
+const COL_ORDER: GaragePos[] = ["left", "third", "right", "front", "rear"];
+
+export interface GarageLine<T> {
+  base: string;
+  cells: Map<GaragePos | null, GarageRow<T>>;
+  inert: boolean;
+}
+
+/**
+ * Lignes d'une rubrique comme au garage : un réglage par ligne, une case par
+ * colonne (gauche, 3e ressort, droite). Les colonnes sont celles que la voiture
+ * a vraiment ; une ligne dont toutes les cases sont sans effet passe en bas.
+ */
+export function garageLines<T>(rows: readonly GarageRow<T>[], inert: (row: GarageRow<T>) => boolean): { cols: GaragePos[]; lines: GarageLine<T>[] } {
+  const lines: GarageLine<T>[] = [];
+  const cols = new Set<GaragePos>();
+  for (const r of rows) {
+    const pos = r.info.pos;
+    if (pos) cols.add(pos);
+    let line = lines.find((l) => l.base === r.info.base && !l.cells.has(pos));
+    if (!line) lines.push((line = { base: r.info.base, cells: new Map(), inert: true }));
+    line.cells.set(pos, r);
+    if (!inert(r)) line.inert = false;
+  }
+  // Lignes utiles d'abord, ordre du garage conservé à l'intérieur.
+  lines.sort((a, b) => Number(a.inert) - Number(b.inert));
+  return { cols: COL_ORDER.filter((c) => cols.has(c)), lines };
 }

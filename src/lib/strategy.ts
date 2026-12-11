@@ -44,10 +44,7 @@ export function computeStrategy(
     const left = sc.max_laps - (player?.total_laps ?? 0);
     if (left > 0) sessionLapsLeft = left;
   } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
-    const lapTime =
-      player && player.last_lap_time > 0
-        ? player.last_lap_time
-        : (player?.best_lap_time ?? 0);
+    const lapTime = paceLapTime(player?.last_lap_time ?? 0, player?.best_lap_time ?? 0);
     if (lapTime > 0) {
       sessionLapsLeft = Math.ceil((sc.end_et - sc.session_time) / lapTime) + 1;
     }
@@ -62,6 +59,22 @@ export function computeStrategy(
     fuelNeeded,
     fuelToAdd: fuelNeeded != null ? fuelNeeded - tel.fuel : null,
   };
+}
+
+/** Au-delà de ce rapport au meilleur tour, le dernier tour n'est pas un tour de course. */
+export const SLOW_LAP_RATIO = 1.07;
+
+/**
+ * Tour de référence pour compter les tours restants d'une course au temps : le dernier
+ * tour s'il est représentatif, sinon le meilleur. Un tour d'entrée ou de sortie des
+ * stands (la ligne est souvent dans la voie des stands), un tour sous drapeau jaune ou
+ * après une sortie gonflerait le temps et ferait **sous-estimer** les tours restants,
+ * donc l'essence pour finir (relevé du 2026-12-11). Le meilleur tour, lui, surestime un
+ * peu : on embarque un peu trop, jamais trop peu.
+ */
+export function paceLapTime(last: number, best: number): number {
+  if (best > 0 && (!(last > 0) || last > best * SLOW_LAP_RATIO)) return best;
+  return last > 0 ? last : 0;
 }
 
 /** Bilan « carburant pour finir » avec réserve (T13 #157). */

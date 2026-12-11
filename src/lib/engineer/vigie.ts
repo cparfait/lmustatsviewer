@@ -29,6 +29,12 @@ export const FORGOTTEN_MAX_KMH = 110;
 export const ENTRY_GRACE_S = 1.5;
 /** Délai laissé pour couper le limiteur après la ligne de sortie des stands (s). */
 export const EXIT_GRACE_S = 1;
+/**
+ * Vitesse minimale pour compter une entrée dans la voie des stands (km/h). En
+ * dessous, la voiture n'a pas roulé jusqu'à la ligne : retour au garage par le
+ * menu (téléportation), elle apparaît arrêtée dans les stands.
+ */
+export const ENTRY_MIN_KMH = 15;
 
 export interface VigieInput {
   inPits: boolean;
@@ -40,6 +46,8 @@ export interface VigieInput {
   throttle: number;
   /** Limite de la voie des stands (km/h), null si inconnue. */
   pitLimitKmh: number | null;
+  /** Voiture dans son box de garage (`mInGarageStall`) : jamais de rappel d'entrée. */
+  inGarage?: boolean;
 }
 
 export type VigieEvent = "pitLaneNoLimiter" | "limiterForgotten" | "pitEntryNoLimiter" | "pitExitLimiterOn";
@@ -70,7 +78,8 @@ export class VigieTracker {
 
     // Passages de ligne (entrée / sortie de la voie des stands).
     if (this.wasInPits === false && i.inPits) {
-      this.entrySince = nowS;
+      // Retour au garage par le menu : pas de passage de ligne, rien à rappeler.
+      this.entrySince = i.inGarage || i.speedKmh < ENTRY_MIN_KMH ? -1 : nowS;
       this.exitSince = -1;
     } else if (this.wasInPits === true && !i.inPits) {
       this.exitSince = nowS;
@@ -79,7 +88,7 @@ export class VigieTracker {
     this.wasInPits = i.inPits;
 
     if (this.entrySince >= 0) {
-      if (!i.inPits || i.limiter || i.pitState === 3) this.entrySince = -1;
+      if (!i.inPits || i.limiter || i.pitState === 3 || i.inGarage) this.entrySince = -1;
       else if (nowS - this.entrySince >= ENTRY_GRACE_S) {
         this.entrySince = -1;
         this.laneWarned = true; // un seul rappel limiteur pour ce passage

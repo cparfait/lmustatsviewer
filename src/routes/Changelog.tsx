@@ -24,6 +24,7 @@ const LANG_MAP: Record<string, string> = {
   es: "es",
   de: "de",
   it: "it",
+  pt: "pt",
 };
 
 /**

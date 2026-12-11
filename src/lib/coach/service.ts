@@ -52,7 +52,6 @@ import {
   macroForCombo,
   mapMacroToWindows,
   type MacroCorner,
-  type MappedMacro,
 } from "./apex";
 import {
   buildPredictiveTargets,
@@ -92,14 +91,6 @@ import {
   type RiskAdvisory,
 } from "./risk";
 import { computeStrategy } from "@/lib/strategy";
-import {
-  buildPhraseBank,
-  resolvePhrase,
-  isDiagCode,
-  phrasebankRefKey,
-  type PhraseBank,
-  type PhraseEntry,
-} from "./phrasebank";
 import { calibrateDriverLevel } from "./calibration";
 import {
   createShortRefState,
@@ -186,8 +177,6 @@ let driverLevel: DriverLevel = "intermediate";
 let driverLevelPinned = false;
 /** Réf *macro* ApexPoints du combo (corrigée/enrichie, §4.2) — [] si non couvert. */
 let macro: MacroCorner[] = [];
-/** Mapping macro → fenêtres de la réf dense (matière des callouts prédictifs P3.3). */
-let mappedMacro: MappedMacro[] = [];
 
 // ── Auto-calibration niveau pilote (ohne_speed, §7, P3.2) ─────────────────────
 /** Benchmarks ohne_speed (best-effort, cache module) — tours alien par combo. */
@@ -258,13 +247,8 @@ let lastSessionNum = -1;
 /** Passages minimaux accumulés pour déclencher un débrief au retour stand. */
 const MIN_REPORT_PASSES = 6;
 
-// ── Banque de phrases LLM à slots (§10, P4.3) ─────────────────────────────────
-/** Banque de formulation du combo × langue (injectée par le hook), ou `null`. */
-let phraseBank: PhraseBank | null = null;
-/** Classe (brute live) du combo courant — sert la clé d'invalidation (§10). */
+/** Classe (brute live) du combo courant. */
 let comboCarClass = "";
-/** `corner_uid` → n° de virage **macro** (ApexPoints) — cible des variantes par virage. */
-let uidToMacroN = new Map<string, number>();
 
 // ── « Pourquoi ? » vocal (§12, P4.3) ──────────────────────────────────────────
 /** Un diagnostic récent (matière du « pourquoi ? » — les N derniers corner-passed). */
@@ -378,14 +362,6 @@ let lastDiagByUid = new Map<string, CoachDiagnostic>();
 /** Taille de l'anneau des diagnostics récents (§12). */
 const RECENT_DIAG_MAX = 6;
 
-/** (Re)construit la table `corner_uid → n° macro` depuis le mapping ApexPoints (§4.2). */
-function rebuildUidToMacroN(): void {
-  const next = new Map<string, number>();
-  for (const m of mappedMacro) {
-    if (m.corner_uid) next.set(m.corner_uid, m.corner.parsed.start);
-  }
-  uidToMacroN = next;
-}
 
 function dispatch(events: CoachEvent[], frame: CoachFrame): void {
   for (const ev of events) {
@@ -408,9 +384,7 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       comboCarClass = frame.carClass;
       comboOhneClass = liveClassToOhne(frame.carClass);
       comboAlienMs = 0;
-      // Banque de phrases (§10) + diagnostics récents (§12) : neufs par combo. Le
-      // hook (I/O) rechargera/régénérera la banque du nouveau combo si le mode est actif.
-      phraseBank = null;
+      // Diagnostics récents (§12) : neufs par combo.
       recentDiags = [];
   lastDiagByUid = new Map();
       sideQueue = []; // conseils du combo précédent : caducs
@@ -425,10 +399,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       recallDone = false;
       loadHistoryFor(ev.track, ev.carModel);
       // Réf macro ApexPoints (§4.2) : résolue dès le combo (indépendante de la
-      // réf dense). Le mapping sur les fenêtres est (re)fait à la charge de réf.
+      // réf dense).
       macro = macroForCombo({ track: ev.track, carClass: frame.carClass });
-      mappedMacro = mapMacroToWindows(macro, state.windows);
-      rebuildUidToMacroN();
       loadRefFor(ev.track, ev.carModel);
     } else if (ev.type === "lap-completed") {
       // Silence motivé : jugé avant la capture (la réf de CE tour n'existait pas
@@ -787,9 +759,6 @@ async function loadRefFor(track: string, carModel: string): Promise<void> {
     // Le combo peut avoir changé pendant la charge → on ignore les réponses périmées.
     if (state.combo === combo && loadingCombo === combo) {
       setCoachRef(state, ref);
-      // Réaligne la réf macro sur les fenêtres fraîchement projetées (§4.2).
-      mappedMacro = mapMacroToWindows(macro, state.windows);
-      rebuildUidToMacroN(); // les variantes par virage (§10) suivent le nouveau mapping
       // Drill (§8, P4.2) : les cibles « ton virage » s'ancrent aux nouvelles fenêtres.
       refreshDrillPredict();
     }
@@ -991,7 +960,6 @@ export async function startCoachService(): Promise<void> {
   sessionBestSaved = Infinity;
   lastData = null;
   macro = [];
-  mappedMacro = [];
   comboTrack = "";
   comboCarModel = "";
   comboCarClass = "";
@@ -999,11 +967,9 @@ export async function startCoachService(): Promise<void> {
   comboAlienMs = 0;
   bestCleanLapMs = Infinity;
   recentCleanLapsS = [];
-  phraseBank = null;
   recentDiags = [];
   lastDiagByUid = new Map();
   sideQueue = [];
-  uidToMacroN = new Map();
   if (!driverLevelPinned) driverLevel = "intermediate";
   // Benchmarks ohne_speed (best-effort) pour l'auto-calibration §7 — sans bloquer.
   void fetchBenchmarks()
@@ -1066,7 +1032,6 @@ export function stopCoachService(): void {
   lastData = null;
   sessionBestSaved = Infinity;
   macro = [];
-  mappedMacro = [];
   comboTrack = "";
   comboCarModel = "";
   comboCarClass = "";
@@ -1074,11 +1039,9 @@ export function stopCoachService(): void {
   comboAlienMs = 0;
   bestCleanLapMs = Infinity;
   recentCleanLapsS = [];
-  phraseBank = null;
   recentDiags = [];
   lastDiagByUid = new Map();
   sideQueue = [];
-  uidToMacroN = new Map();
 }
 
 /** Abonne un auditeur aux événements du coach ; renvoie le désabonnement. */
@@ -1302,55 +1265,16 @@ export function setDriverLevel(level: DriverLevel): void {
   driverLevelPinned = true;
 }
 
-// ── Banque de phrases LLM à slots (§10, P4.3) ─────────────────────────────────
+// ── Combo courant ─────────────────────────────────────────────────────────────
 
-/**
- * Combo courant + virages macro (pour le hook qui charge/génère la banque, §10) :
- * clé combo, classe, langue-agnostique. `refKey` sert l'invalidation (§10).
- */
+/** Combo courant + virages macro (Config : import de ghost, enregistrement). */
 export function coachComboInfo(): {
   track: string;
   carModel: string;
   carClass: string;
   macro: MacroCorner[];
-  refKey: string;
 } {
-  return {
-    track: comboTrack,
-    carModel: comboCarModel,
-    carClass: comboCarClass,
-    macro,
-    refKey: phrasebankRefKey(comboCarClass, macro.map((c) => c.parsed.start)),
-  };
-}
-
-/**
- * Injecte la banque de phrases du combo courant (§10) : le hook la charge (SQLite)
- * ou la génère (LLM) puis la pose ici. `null`/`[]` désactive le mode (repli i18n).
- */
-export function setCoachPhraseBank(entries: PhraseEntry[] | null): void {
-  phraseBank = entries && entries.length ? buildPhraseBank(entries) : null;
-}
-
-/**
- * Résout un message coach vers une variante de la banque LLM (§10), slots remplis
- * **en code** (les chiffres ne passent jamais par le modèle). Renvoie `null` si le
- * mode est inactif, si le message n'est pas un diagnostic, ou si aucune variante ne
- * convient → l'appelant retombe sur le gabarit déterministe i18n.
- */
-export function resolveCoachPhrase(msg: {
-  kind: string;
-  corner_uid: string;
-  sign: number;
-  vars: Record<string, string | number>;
-}): string | null {
-  if (!phraseBank || !isDiagCode(msg.kind)) return null;
-  return resolvePhrase(phraseBank, {
-    code: msg.kind,
-    sign: msg.sign,
-    macroN: uidToMacroN.get(msg.corner_uid) ?? null,
-    vars: msg.vars,
-  });
+  return { track: comboTrack, carModel: comboCarModel, carClass: comboCarClass, macro };
 }
 
 // ── « Pourquoi ? » vocal (§12, P4.3) ──────────────────────────────────────────

@@ -84,6 +84,9 @@ interface CtxBuffer {
   slipMin: number[];
   /** Glissement le plus positif des 4 roues (patinage). */
   slipMax: number[];
+  /** L'ABS / le TC intervient (0/1, `mABSActive` / `mTCActive`). */
+  absActive: number[];
+  tcActive: number[];
 }
 
 function emptyCtx(): CtxBuffer {
@@ -100,6 +103,8 @@ function emptyCtx(): CtxBuffer {
     absMap: [],
     slipMin: [],
     slipMax: [],
+    absActive: [],
+    tcActive: [],
   };
 }
 
@@ -128,6 +133,12 @@ export interface LapEligibility {
   limitsOk: boolean;
   /** Coupures de piste comptées pendant le tour (hausses du compteur du jeu). */
   limitsGained: number;
+  /**
+   * Le jeu a annulé le tour (`mLapInvalidated` sur la dernière trame du tour) :
+   * jamais une référence, quel que soit le réglage `strictLimits`. Compté aussi
+   * dans `limitsOk` (même motif de silence).
+   */
+  gameInvalidated: boolean;
 }
 
 /** Hausses cumulées d'un compteur de coupures (une remise à zéro n'en est pas une). */
@@ -187,6 +198,10 @@ export interface CornerMeasurement {
   lockupProxy: boolean;
   /** Patinage en sortie : une roue motrice tourne nettement plus vite que le sol. */
   wheelspinProxy: boolean;
+  /** L'ABS est intervenu de façon soutenue au freinage (`mABSActive`). */
+  absActive: boolean;
+  /** Le TC est intervenu de façon soutenue en sortie (`mTCActive`). */
+  tcActive: boolean;
   /** Δt sur la fenêtre vs réf (s, + = plus lent) ; `null` sans réf temps. */
   dtVsRef: number | null;
   /** Fenêtre partiellement/non fiable (pit, reset, hors couverture tampon). */
@@ -248,6 +263,8 @@ export interface CoachEngineState {
   lapMinGap: number;
   lapYellow: boolean;
   lapTiresOk: boolean;
+  /** Tour annulé par le jeu, d'après la dernière trame en piste du tour. */
+  lapInvalidated: boolean;
   /** Réglage : un tour avec coupures de piste n'est pas une référence (défaut : non). */
   strictLimits: boolean;
 }
@@ -284,6 +301,7 @@ export function createCoachState(): CoachEngineState {
     lapMinGap: Infinity,
     lapYellow: false,
     lapTiresOk: true,
+    lapInvalidated: false,
     strictLimits: false,
   };
 }
@@ -356,6 +374,7 @@ function resetLap(state: CoachEngineState, inPits: boolean): void {
   state.lapMinGap = Infinity;
   state.lapYellow = false;
   state.lapTiresOk = true;
+  state.lapInvalidated = false;
 }
 
 /**
@@ -437,6 +456,13 @@ function measureWindow(
       (state.ctx.slipMax[k] ?? 0) >= WHEELSPIN_SLIP &&
       buf.speed[k] > WHEELSPIN_MIN_KMH,
   );
+  // Interventions réelles des aides, publiées par le jeu.
+  const absActive = sustained(
+    i0,
+    apexIdx,
+    (k) => buf.brake[k] >= LOCKUP_BRAKE_PCT && (state.ctx.absActive[k] ?? 0) === 1,
+  );
+  const tcActive = sustained(apexIdx, i1, (k) => (state.ctx.tcActive[k] ?? 0) === 1);
 
   // ── Cibles de réf projetées dans la fenêtre ──
   const ref = state.ref;
@@ -500,6 +526,8 @@ function measureWindow(
     brakeReleaseDist,
     lockupProxy,
     wheelspinProxy,
+    absActive,
+    tcActive,
     dtVsRef,
     tainted: state.tainted || !covered,
     hasRef,
@@ -580,9 +608,11 @@ function finalizeLap(
     const noYellow = !state.lapYellow;
     const tiresOk = state.lapTiresOk;
     const limitsGained = limitsGainedOn(state.ctx.trackLimits);
-    const limitsOk = limitsGained === 0;
+    const gameInvalidated = state.lapInvalidated;
+    const limitsOk = limitsGained === 0 && !gameInvalidated;
     const eligibility: LapEligibility = {
-      eligible: clean && gapOk && noYellow && tiresOk && (limitsOk || !state.strictLimits),
+      eligible:
+        clean && gapOk && noYellow && tiresOk && !gameInvalidated && (limitsOk || !state.strictLimits),
       clean,
       gapOk,
       noYellow,
@@ -590,6 +620,7 @@ function finalizeLap(
       minGapAhead: state.lapMinGap === Infinity ? 999 : state.lapMinGap,
       limitsOk,
       limitsGained,
+      gameInvalidated,
     };
     events.push({
       type: "lap-completed",
@@ -654,6 +685,8 @@ export function stepCoach(
     if (frame.gapAhead < state.lapMinGap) state.lapMinGap = frame.gapAhead;
     if (frame.yellow) state.lapYellow = true;
     if (!frame.tiresReady) state.lapTiresOk = false;
+    // La dernière trame du tour fait foi : le jeu remet le drapeau à zéro au tour suivant.
+    state.lapInvalidated = frame.lapInvalidated;
   }
 
   // ── Accumulation du tour courant (distance strictement croissante) ──
@@ -682,6 +715,8 @@ export function stepCoach(
     c.absMap.push(frame.absMap);
     c.slipMin.push(frame.slipMin);
     c.slipMax.push(frame.slipMax);
+    c.absActive.push(frame.absActive ? 1 : 0);
+    c.tcActive.push(frame.tcActive ? 1 : 0);
   }
 
   // ── Clôture des fenêtres franchies (sortie ≤ distance courante) ──

@@ -115,6 +115,15 @@ export function notesOf(svm: SvmFile): string | null {
   return v || null;
 }
 
+/**
+ * Identité d'un groupe de setups : voiture **et** classe. Les deux LMP2 (WEC et
+ * ELMS) partagent le même nom de voiture (« Oreca 07 ») sans être la même voiture :
+ * les fusionner par nom seul affichait la classe du premier fichier scanné.
+ */
+export function groupKey(g: { car: string; car_class: string }): string {
+  return `${g.car}|${g.car_class}`;
+}
+
 /** Nombre de réglages figés (repliés par défaut). */
 export function countFixed(svm: SvmFile): number {
   return svm.sections.reduce((n, s) => n + s.params.filter((p) => isFixedParam(p)).length, 0);

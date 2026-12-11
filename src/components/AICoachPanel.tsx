@@ -84,6 +84,7 @@ import {
   POST_RACE_MAX_TOKENS,
   type PostRaceMode,
 } from "@/lib/ai/prompts/postrace";
+import { capContext } from "@/lib/ai/context/budget";
 import { announceAnswer, cancelSpeech, speak } from "@/lib/voice";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { writtenDriverName } from "@/lib/driverName";
@@ -267,7 +268,10 @@ export function CoachPanel({
   /** Construit le contexte de données AU MOMENT de l'envoi (live = snapshot frais).
    *  `question` permet d'adapter le contexte (ex. joindre l'historique seulement
    *  si la question vocale/live est historique). Ignoré par le post-course. */
-  getContext: (question?: string) => string | Promise<string>;
+  getContext: (
+    question?: string,
+    opts?: { skipSetupRequest?: boolean },
+  ) => string | Promise<string>;
   /** Identifiant stable de la cible (session/fichier/"live") : son changement réinitialise le fil. */
   resetKey: string;
   /** Combo circuit/voiture — clé des objectifs épinglés ; absent = épinglage désactivé. */
@@ -373,7 +377,12 @@ export function CoachPanel({
   // elle se rouvre en haut (sur l'analyse) et la réponse s'écrit hors de l'écran.
   const lastUserRef = useRef<HTMLDivElement>(null);
   const [scrollTick, setScrollTick] = useState(0);
-  const cancelRef = useRef(false); // A2 : stop génération
+  /**
+   * Numéro du tour en cours. Chaque nouveau tour l'incrémente : les jetons d'un flux
+   * abandonné (« Stop », changement de cible, démontage) voient un numéro périmé et
+   * ne réécrivent plus le fil ni n'éteignent le voyant du nouveau tour.
+   */
+  const turnRef = useRef(0);
   // Envoi en préparation (contexte en cours de construction, avant `busy`) : un
   // 2ᵉ envoi pendant cette attente empilait la même question dans le fil.
   const sendingRef = useRef(false);
@@ -389,11 +398,11 @@ export function CoachPanel({
   const driverNames = useMemo(() => driverNamesOf(firstContent), [firstContent]);
 
   /** Contexte effectif : données + objectifs épinglés (le coach vérifie leur progression). */
-  const resolveContext = async (question?: string) => {
-    const base = await Promise.resolve(getContext(question));
+  const resolveContext = async (question?: string, opts?: { skipSetupRequest?: boolean }) => {
+    const base = await Promise.resolve(getContext(question, opts));
     if (notes.length === 0) return base;
-    const noteLines = notes.map(
-      (nt) => `[${new Date(nt.created_at * 1000).toISOString().slice(0, 10)}]\n${nt.note}`,
+    const noteLines = notes.slice(0, 3).map(
+      (nt) => `[${new Date(nt.created_at * 1000).toISOString().slice(0, 10)}]\n${nt.note.slice(0, 700)}`,
     );
     return (
       base +
@@ -414,6 +423,8 @@ export function CoachPanel({
     setShowContext(false);
     // Au départ de la cible : on mémorise son fil (sans réponse en cours vide).
     return () => {
+      // Génération en cours : elle ne doit plus toucher au fil de la nouvelle cible.
+      turnRef.current += 1;
       const kept = threadRef.current.filter((x) => x.role === "user" || x.content.trim());
       if (kept.length) threadCache.set(resetKey, kept);
       else threadCache.delete(resetKey);
@@ -520,12 +531,12 @@ export function CoachPanel({
   /** Envoie un fil et ajoute la réponse de l'assistant (en streaming). */
   const runTurn = async (nextThread: Turn[], maxTokens: number) => {
     if (!provider || !ready || busy) return;
+    const turn = ++turnRef.current;
     cancelSpeech();
     setReading(false);
     setOpen(true);
     setBusy(true);
     setError(null);
-    cancelRef.current = false;
     spokenRef.current = 0;
     setThread([...nextThread, { role: "assistant", content: "" }]); // user + réponse en cours
     setScrollTick((n) => n + 1);
@@ -547,7 +558,7 @@ export function CoachPanel({
         systemOverride: aiSystemPrompt,
         driverName,
         onToken: (chunk) => {
-          if (cancelRef.current) return; // A2 : stop demandé → on ignore la suite
+          if (turn !== turnRef.current) return; // tour abandonné → on ignore la suite
           acc += chunk;
           setThread([...nextThread, { role: "assistant", content: acc }]);
           if (autoRead) speakNewSentences(acc); // B2 : lecture progressive
@@ -560,7 +571,7 @@ export function CoachPanel({
         },
       });
       const answer = full || acc;
-      if (!cancelRef.current) {
+      if (turn === turnRef.current) {
         // Une réponse VIDE ne doit pas rester dans le fil : côté Anthropic, un
         // tour assistant vide fait échouer en 400 toutes les questions suivantes.
         if (answer.trim()) {
@@ -578,16 +589,17 @@ export function CoachPanel({
         }
       }
     } catch (e) {
+      if (turn !== turnRef.current) return;
       setError(friendlyError(e, t, provider, aiModel));
       setThread(nextThread); // retire la réponse vide en cas d'échec
     } finally {
-      setBusy(false);
+      if (turn === turnRef.current) setBusy(false);
     }
   };
 
-  /** A2 : arrête la génération en cours (le flux backend se termine seul, ignoré). */
+  /** Arrête la génération en cours : le flux backend se termine seul, ses jetons sont ignorés. */
   const stopGeneration = () => {
-    cancelRef.current = true;
+    turnRef.current += 1;
     cancelSpeech();
     setBusy(false);
   };
@@ -597,7 +609,9 @@ export function CoachPanel({
     if (busy || sendingRef.current) return;
     sendingRef.current = true;
     try {
-      const context = await resolveContext();
+      // Plafond : le contexte post-course peut dépasser la fenêtre d'Ollama, qui
+      // couperait alors le DÉBUT (les règles du coach).
+      const context = capContext(await resolveContext());
       const first: Turn = {
         role: "user",
         content: `${postRacePrompt(mode, i18n.language)}\n\n---\n${context}`,
@@ -619,7 +633,7 @@ export function CoachPanel({
         isFirst ? resolveContext() : Promise.resolve(""),
         preset.extraContext ? preset.extraContext().catch(() => "") : Promise.resolve(""),
       ]);
-      const data = [context, extra].filter(Boolean).join("\n\n");
+      const data = capContext([context, extra].filter(Boolean).join("\n\n"));
       const user: Turn = {
         role: "user",
         content: data ? `${preset.prompt}\n\n--- ${isFirst ? "Session data" : "Additional data"} ---\n${data}` : preset.prompt,
@@ -639,8 +653,6 @@ export function CoachPanel({
     setQuestion(""); // vidé tout de suite : la question est partie
     try {
       const isFirst = thread.length === 0;
-      const context = isFirst ? await resolveContext(q) : "";
-      const followUp = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
       // « Fais-moi un setup complet… » : l'app prépare le fichier, le coach l'explique.
       // Réponse courte à « quelle voiture ? / quel circuit ? » : complète la demande de setup en attente.
       const lastUser = [...thread].reverse().find((x) => x.role === "user");
@@ -658,19 +670,28 @@ export function CoachPanel({
             note: (n) => t(`lab.profiles.note.${n}`),
           })
         : "";
+      // Contexte de données : sans la consigne « base = setup du pilote » quand
+      // l'app fabrique elle-même le setup (doctrine unique, décision 2026-12-07).
+      const context = isFirst ? await resolveContext(q, { skipSetupRequest: !!setupText }) : "";
+      const followUp = !isFirst && followUpContext ? await followUpContext(q).catch(() => "") : "";
       // Suite d'une demande de setup en attente (« tu ne peux pas le faire ? ») : rappel de l'état réel.
       const lastSetup = lastUser?.setup;
       const pendingNote = !setup && lastSetup && lastSetup.status !== "ok" ? coachSetupPendingNote(lastSetup) : "";
-      // Mesures châssis de la séance en cours (équilibre, TC/ABS, talonnage, essai).
+      // Mesures châssis et analyses de séance : seulement si elles concernent la
+      // séance analysée (le store garde la dernière séance roulée, pas celle qu'on
+      // ouvre depuis Sessions). Le direct, lui, est par définition la séance courante.
       const ch = useChassisStore.getState();
-      const chassisText = isFirst ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
+      const sameSession = resetKey === "live" || (!!combo && ch.car === combo.car && ch.track === combo.track);
+      const chassisText =
+        isFirst && sameSession ? chassisContext(ch.report, ch.trial, { car: ch.car, track: ch.track }) : "";
       // Analyses de séance (dégradation, tête-à-queue, duel, virages face au plateau, dépassements).
-      const insightsText = isFirst ? insightsContext(useInsightsStore.getState(), (d) => cornerNamer.labelAt(d)) : "";
+      const insightsText =
+        isFirst && sameSession ? insightsContext(useInsightsStore.getState(), (d) => cornerNamer.labelAt(d)) : "";
       const extra = [followUp, setupText, pendingNote].filter(Boolean).join("\n\n");
       const user: Turn = {
         role: "user",
         content: isFirst
-          ? `${q}\n\n--- Session data ---\n${[context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n")}`
+          ? `${q}\n\n--- Session data ---\n${capContext([context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n"))}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,

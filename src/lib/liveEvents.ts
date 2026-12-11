@@ -38,6 +38,11 @@ export interface LiveEvent {
 
 export const CONTACT_MIN = 1500;
 const OFF_SURFACES = new Set([2, 3, 4]);
+
+/** Au moins deux roues hors de la piste (herbe, gravier, terre). */
+export function wheelsOffTrack(wheels: readonly { surface: number }[] | undefined): boolean {
+  return (wheels ?? []).filter((w) => OFF_SURFACES.has(w.surface)).length >= 2;
+}
 const OFF_HOLD_MS = 500;
 const COOLDOWN_MS: Partial<Record<EventKind, number>> = { contact: 3000, offTrack: 5000, wheelToWheel: 60000 };
 const W2W_FRAMES = 4;
@@ -90,7 +95,7 @@ export class EventDetector {
     this.limits = lim;
 
     // Sortie de piste.
-    const off = (tel?.wheels ?? []).filter((w) => OFF_SURFACES.has(w.surface)).length >= 2 && !me.in_pits;
+    const off = wheelsOffTrack(tel?.wheels) && !me.in_pits;
     if (off) {
       if (!this.offSince) this.offSince = nowMs;
       else if (nowMs - this.offSince >= OFF_HOLD_MS) emit("offTrack");

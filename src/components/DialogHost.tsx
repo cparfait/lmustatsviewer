@@ -140,7 +140,7 @@ export function DialogHost() {
                   </DialogPrimitive.Title>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <DialogPrimitive.Description className="text-sm text-muted-foreground">
+                  <DialogPrimitive.Description className="text-sm text-muted-foreground whitespace-pre-line">
                     {confirm.message}
                   </DialogPrimitive.Description>
                   <div className="flex justify-end gap-2">

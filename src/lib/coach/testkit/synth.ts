@@ -58,6 +58,8 @@ export function synthMeasurement(over: Partial<CornerMeasurement> = {}): CornerM
     brakeReleaseDist: refBrakeReleaseDist,
     lockupProxy: false,
     wheelspinProxy: false,
+    absActive: false,
+    tcActive: false,
     dtVsRef: 0,
     tainted: false,
     hasRef: true,
@@ -197,6 +199,9 @@ export function synthSession(nLaps: number, opts: Partial<SynthOpts> = {}): Coac
         // blocage / patinage posent ces valeurs explicitement.
         slipMin: 0,
         slipMax: 0,
+        lapInvalidated: false,
+        absActive: false,
+        tcActive: false,
       });
       const step = (v / 3.6) * dt;
       dist += step > 0 ? step : 0.5;

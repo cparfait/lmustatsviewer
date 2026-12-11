@@ -93,8 +93,6 @@ export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.aiCoach", cat: "coach" },
   { k: "config.aiHelpTitle", cat: "coach" },
   { k: "config.aiCoachEnable", tip: "config.aiCoachDesc", cat: "coach" },
-  { k: "config.coachGroupPhrases", cat: "coach" },
-  { k: "config.coachPhrasebank", tip: "config.coachPhrasebankTip", cat: "coach" },
   { k: "config.aiProviderActive", tip: "config.aiProviderTip", cat: "coach" },
   { k: "config.aiModel", tip: "config.aiModelTip", cat: "coach" },
   { k: "config.maintSecSessions", tip: "config.autoIndexTip", cat: "advanced" },

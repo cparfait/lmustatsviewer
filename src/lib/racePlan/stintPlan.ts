@@ -15,6 +15,14 @@ import { isNight } from "./sun";
 /** Marge embarquée à chaque relais (tours de conso). */
 export const FUEL_MARGIN_LAPS = 1;
 
+/** Roues changées à un arrêt : les quatre, aucune, un essieu ou un côté. */
+export type TyreSet = "all" | "none" | "front" | "rear" | "left" | "right";
+
+/** Nombre de roues changées. */
+export function tyreCount(set: TyreSet): number {
+  return set === "all" ? 4 : set === "none" ? 0 : 2;
+}
+
 export interface PlanInput {
   /** Durée de course (s). */
   raceS: number;
@@ -37,6 +45,11 @@ export interface PlanInput {
   sun: { rise: number; set: number } | null;
   /** Relais épinglés : index → pilote. */
   pins?: Record<number, string>;
+  /**
+   * Roues choisies à la main pour l'arrêt avant un relais (index → jeu de roues),
+   * à la place de « tous les N relais » (ex. un côté à chaque arrêt en Hypercar).
+   */
+  tyreSets?: Record<number, TyreSet>;
   /** Conso de carburant (L/tour), si connue : carburant de chaque relais. */
   fuelPerLap?: number | null;
   /** Capacité du réservoir (L), plafond du carburant d'un relais. */
@@ -52,7 +65,7 @@ export interface PlanInput {
    * Perte d'un arrêt selon ce qu'on y fait (carburant mis, pneus changés) : temps de
    * voie + durée modélisée (`stopTime.ts`). Absent : `pitLossS` à chaque arrêt.
    */
-  stopLoss?: ((addedL: number | null, newTyres: boolean, addedEnergy: number | null) => number) | null;
+  stopLoss?: ((addedL: number | null, tyres: number, addedEnergy: number | null) => number) | null;
 }
 
 export interface Stint {
@@ -63,6 +76,8 @@ export interface Stint {
   laps: number;
   /** Pneus neufs au début de ce relais (l'arrêt qui le précède). */
   newTyres: boolean;
+  /** Roues changées à l'arrêt qui précède (« none » pour le premier relais). */
+  tyres: TyreSet;
   /** Plus de la moitié du relais se court de nuit. */
   night: boolean;
   /** Dernier relais (plein partiel jusqu'au damier). */
@@ -130,14 +145,15 @@ export function planStints(i: PlanInput): Plan | null {
     prev = driver;
     driveS[driver] = (driveS[driver] ?? 0) + (end - t);
     const night = i.sun ? nightShare(t, end, i.startHour, i.sun) > 0.5 : false;
-    const newTyres = idx > 0 && idx % Math.max(1, i.tyreEvery) === 0;
+    const tyres = tyreSetAt(i, idx);
+    const newTyres = tyres !== "none";
     const burnLaps = laps + (idx === 0 && i.formationLap ? 1 : 0);
     const fuelL = need(burnLaps, i.fuelPerLap, i.fuelCap ?? null);
     const energy = need(burnLaps, i.energyPerLap, 1);
-    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, night, last, fuelL, energy, stopBeforeS: idx > 0 ? lossBefore : null });
+    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, tyres, night, last, fuelL, energy, stopBeforeS: idx > 0 ? lossBefore : null });
     // Arrêt suivant : ce qu'il faudra mettre pour le relais d'après (tours restants plafonnés).
     const nextLaps = Math.min(i.stintLaps, Math.max(1, Math.ceil((i.raceS - end) / i.lapS)));
-    const nextTyres = (idx + 1) % Math.max(1, i.tyreEvery) === 0;
+    const nextTyres = tyreCount(tyreSetAt(i, idx + 1));
     // Carburant mis = plein du relais suivant − la marge qui reste dans le réservoir.
     const nextFuel = need(nextLaps, i.fuelPerLap, i.fuelCap ?? null);
     const addL = nextFuel != null ? Math.max(0, nextFuel - FUEL_MARGIN_LAPS * (i.fuelPerLap ?? 0)) : null;
@@ -152,6 +168,14 @@ export function planStints(i: PlanInput): Plan | null {
   const burnTotal = totalLaps + (i.formationLap && stints.length ? 1 : 0);
   const fuelTotalL = i.fuelPerLap && i.fuelPerLap > 0 ? burnTotal * i.fuelPerLap : null;
   return { stints, stops: Math.max(0, stints.length - 1), driveS, overLimit, totalLaps, fuelTotalL };
+}
+
+/** Roues de l'arrêt avant le relais `idx` : choix à la main, sinon tous les N relais. */
+function tyreSetAt(i: PlanInput, idx: number): TyreSet {
+  if (idx <= 0) return "none";
+  const pick = i.tyreSets?.[idx];
+  if (pick) return pick;
+  return idx % Math.max(1, i.tyreEvery) === 0 ? "all" : "none";
 }
 
 /** Quantité à avoir au départ d'un relais : ses tours + la marge, plafonnée au plein. */

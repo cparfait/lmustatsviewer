@@ -8,7 +8,7 @@
  * tablettes (« Écran affiché sur les tablettes ») ; elles peuvent ensuite en changer.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { HelpTip } from "@/components/ui/tooltip";
 import { useTranslation } from "react-i18next";
 import { Loader2, MonitorSmartphone } from "lucide-react";
@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { config, isTauri } from "@/lib/api";
-import { toastError, toastSuccess } from "@/stores/dialogs";
+import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
 import {
   regie,
   regiePort as portOf,
@@ -34,6 +34,58 @@ import {
 
 /** Une tablette muette depuis plus longtemps est affichée « hors ligne ». */
 const DEVICE_OFFLINE_S = 10;
+
+/** Pictos des écrans : les mêmes tracés que les onglets de la tablette (`ICONS` de `regie.html`). */
+const SCREEN_ICONS: Record<RegieScreen, ReactNode> = {
+  timing: <path d="M4 6h16M4 12h16M4 18h16" />,
+  relative: (
+    <>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
+    </>
+  ),
+  engineer: <path d="M3.5 18a9 9 0 1 1 17 0M12 14l4-4" />,
+  flags: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  inputs: <path d="M7 20V9M12 20V5M17 20v-7" />,
+  gear: (
+    <>
+      <path d="M6 5v14M12 5v14M18 5v7M6 12h12" />
+      <circle cx="6" cy="5" r="1.4" />
+      <circle cx="12" cy="5" r="1.4" />
+      <circle cx="18" cy="5" r="1.4" />
+    </>
+  ),
+  tyres: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  map: <path d="M7 4h7a5 5 0 0 1 0 10H9a3 3 0 0 0 0 6h9" />,
+  duel: <path d="M5 8h13l-3-3M19 16H6l3 3" />,
+  tv: <path d="M3 5h18v12H3zM8 21h8" />,
+  pit: <path d="M14.5 5.5a4 4 0 0 0-5.2 5.2L4 16v4h4l5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z" />,
+};
+
+/** Picto devant chaque écran de la liste (et dans le champ). */
+function screenIcon(value: string) {
+  const icon = SCREEN_ICONS[value as RegieScreen];
+  if (!icon) return null;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0 text-muted-foreground"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {icon}
+    </svg>
+  );
+}
 
 /** Une tablette : nom (modifiable ici, enregistré sur la tablette), écran affiché, envoi d'un écran. */
 function DeviceRow({
@@ -97,6 +149,7 @@ function DeviceRow({
           ariaLabel={t("config.regieScreen")}
           className="h-8 w-40 px-2.5"
           options={options}
+          decorate={screenIcon}
         />
         <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={offline || paused} onClick={() => onSend(target)}>
           <MonitorSmartphone className="h-3.5 w-3.5" />
@@ -128,6 +181,16 @@ export function RegieSettings() {
     try {
       await regie.pushScreen(target, device);
       toastSuccess(t("config.regieScreenSent"));
+    } catch (e) {
+      toastError(String(e));
+    }
+  };
+  // Les appareils restent connectés d'un lancement à l'autre : ici, on les oublie tous.
+  const forgetDevices = async () => {
+    if (!(await confirmDialog({ message: t("config.regieForgetConfirm"), confirmLabel: t("config.regieForget"), destructive: true }))) return;
+    try {
+      await regie.forgetDevices();
+      toastSuccess(t("config.regieForgetDone"));
     } catch (e) {
       toastError(String(e));
     }
@@ -250,6 +313,9 @@ export function RegieSettings() {
               <p className="font-mono text-3xl font-bold tracking-[0.3em]">{status.code}</p>
             </div>
             <p className="text-xs text-muted-foreground">{t("config.regieClients", { count: status.clients })}</p>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => void forgetDevices()}>
+              {t("config.regieForget")}
+            </Button>
           </div>
         </div>
       )}
@@ -271,6 +337,7 @@ export function RegieSettings() {
                   ariaLabel={t("config.regieScreen")}
                   className="h-8 w-40 px-2.5"
                   options={screenOptions}
+                  decorate={screenIcon}
                 />
                 <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => void pushScreen(screen)}>
                   <MonitorSmartphone className="h-3.5 w-3.5" />

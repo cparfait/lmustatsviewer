@@ -20,7 +20,7 @@ import { Check, Copy, ExternalLink, Flag, Glasses, MonitorPlay } from "lucide-re
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useOverlaysStore, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
-import { OVERLAY_BY_ID, OVERLAY_DEFS, overlayHidden, overlaySituation, type OverlayId } from "@/lib/overlays";
+import { LEGACY_OVERLAY_IDS, OVERLAY_BY_ID, OVERLAY_DEFS, overlayHidden, overlaySituation, type OverlayId } from "@/lib/overlays";
 import { widgetLink } from "@/lib/widgetLink";
 import { OPENKNEEBOARD_URL } from "@/lib/widgetServer";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -75,8 +75,11 @@ function clampScale(v: string | null): number {
   return Number.isFinite(n) && n > 0 ? Math.min(4, Math.max(0.25, n)) : 1;
 }
 
-export function WidgetPage({ id }: { id: string }) {
+export function WidgetPage({ id: rawId }: { id: string }) {
   const { t } = useTranslation();
+  // Anciennes adresses (widgets fusionnés le 2026-12-09) : servies par le widget qui
+  // les a absorbés, pour ne pas casser une source OBS ou un panneau OpenKneeboard.
+  const id = LEGACY_OVERLAY_IDS[rawId] ?? rawId;
   const params = new URLSearchParams(location.search);
   const opaque = params.get("bg") === "opaque";
   const scale = clampScale(params.get("scale"));
@@ -147,7 +150,8 @@ export function WidgetPage({ id }: { id: string }) {
         style={{
           transform: `scale(${scale})`,
           transformOrigin: "top left",
-          opacity: (settings?.opacity ?? 1) * cfg.globalOpacity,
+          // Opacité du fond seulement (voir `Panel`).
+          ["--ov-bg-alpha" as string]: (settings?.opacity ?? 1) * cfg.globalOpacity,
           padding: opaque ? 8 : 0,
         }}
       >

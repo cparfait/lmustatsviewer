@@ -102,6 +102,36 @@ export function run(): void {
     );
   }
 
+  section("engine.gameInvalidated (tour annulé par le jeu)");
+  {
+    const frames = synthSession(3);
+    // Le jeu annule le tour à mi-parcours ; le drapeau tient jusqu'à la ligne.
+    const inv = frames.map((f) => ({ ...f, lapInvalidated: f.dist > 800 }));
+    const laps = replayEngine(inv).laps;
+    ok(laps.length >= 2, "tours bouclés");
+    ok(laps.every((l) => l.eligibility.gameInvalidated), "tour annulé repéré");
+    ok(laps.every((l) => !l.eligibility.eligible), "jamais une référence, même réglage coupé");
+    ok(laps.every((l) => !l.eligibility.limitsOk), "motif de silence : limites");
+    // Drapeau vu seulement au tout début du tour (reste du tour précédent) : ignoré.
+    const early = frames.map((f) => ({ ...f, lapInvalidated: f.dist > 0 && f.dist < 30 }));
+    ok(replayEngine(early).laps.every((l) => !l.eligibility.gameInvalidated), "drapeau retombé avant la ligne : tour valide");
+  }
+
+  section("diagnostics.lockup (ABS actif)");
+  {
+    const cfg = { level: "fast" as const, calibrationLaps: 5 };
+    const st1 = createDiagState();
+    const st2 = createDiagState();
+    let real = false;
+    let abs = false;
+    for (let i = 0; i < 4; i++) {
+      if (diagnoseCorner(synthMeasurement({ lockupProxy: true }), st1, cfg).kind !== "none") real = true;
+      if (diagnoseCorner(synthMeasurement({ lockupProxy: true, absActive: true }), st2, cfg).kind !== "none") abs = true;
+    }
+    ok(real, "blocage sans ABS : signalé");
+    ok(!abs, "glissement pendant que l'ABS travaille : pas un blocage");
+  }
+
   section("conditions de la réf vs maintenant");
   {
     const base = { trackTemp: 30, airTemp: 20, wetness: 0, fuel: 40, compoundF: "Medium", compoundR: "Medium", tyreLeft: 98, windSpeed: 8, windDir: 90 };
@@ -125,7 +155,7 @@ export function run(): void {
 
   section("silence motivé du coach");
   {
-    const ok = { eligible: true, clean: true, gapOk: true, noYellow: true, tiresOk: true, minGapAhead: 9, limitsOk: true, limitsGained: 0 };
+    const ok = { eligible: true, clean: true, gapOk: true, noYellow: true, tiresOk: true, minGapAhead: 9, limitsOk: true, limitsGained: 0, gameInvalidated: false };
     const s = createSilenceState();
     eq(noteLap(s, false, { ...ok, eligible: false, gapOk: false }), null, "1er tour muet : on attend");
     eq(noteLap(s, false, { ...ok, eligible: false, gapOk: false }), "noRefTraffic", "2e tour : pas de réf à cause du trafic");

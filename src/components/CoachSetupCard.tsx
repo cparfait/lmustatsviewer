@@ -14,8 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { neutralSetups, setups as setupsApi, type SetupEntry } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
-import { groupByGarage, type GarageTab } from "@/lib/setupParams";
+import { basicGarage, garageCarOf, groupByGarage, type GarageTab } from "@/lib/setupParams";
+import { GarageTable } from "@/components/GarageTable";
 import { displayOf, isFixedParam } from "@/lib/setupView";
+import { inertParams } from "@/lib/setupAudit";
+import { paramId } from "@/lib/setupNotches";
 import { PROFILES, whyDir, type SetupProfile } from "@/lib/setupProfiles";
 import {
   classKey,
@@ -163,9 +166,12 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
   const finalName = freeName(typed, taken);
 
   // Setup complet : la base avec les crans du plan (les autres réglages tels quels).
+  // Les lignes sans effet sur cette voiture (pièce absente, cran unique…) restent
+  // visibles mais grisées et ne comptent pas dans le total annoncé.
   const full = useMemo(() => {
     if (!draft.baseSvm) return [];
     const next = new Map(patches.flatMap((s) => s.params.map((p) => [`${s.name}|${p.key}`, p.value] as const)));
+    const inert = inertParams(draft.baseSvm, draft.bounds, draft.table);
     return draft.baseSvm.sections
       .map((s) => ({
         name: s.name,
@@ -173,12 +179,24 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
           .filter((p) => !isFixedParam(p) && /Setting$/.test(p.key))
           .map((p) => {
             const after = next.get(`${s.name}|${p.key}`);
-            return { key: p.key, shown: displayOf(p), before: p.value.trim(), after: after ?? null };
+            return { key: p.key, shown: displayOf(p), before: p.value.trim(), after: after ?? null, inert: inert.has(paramId(s.name, p.key)) };
           }),
       }))
       .filter((s) => s.params.length);
-  }, [draft.baseSvm, patches]);
-  const fullCount = full.reduce((n, s) => n + s.params.length, 0);
+  }, [draft.baseSvm, draft.bounds, draft.table, patches]);
+  const fullLines = full.reduce((n, s) => n + s.params.length, 0);
+  const fullCount = full.reduce((n, s) => n + s.params.filter((p) => !p.inert).length, 0);
+  // Setup complet rangé comme au garage : onglet « Basique » puis les onglets du jeu.
+  const [fullTab, setFullTab] = useState<GarageTab | "basic">("basic");
+  const garageCar = useMemo(() => garageCarOf(draft.baseSvm?.header, draft.car), [draft.baseSvm, draft.car]);
+  const fullBlocks = useMemo(() => groupByGarage(full, (p) => p.key, undefined, garageCar).filter((b) => b.tab !== "meta"), [full, garageCar]);
+  const fullBasic = useMemo(() => basicGarage(fullBlocks, garageCar), [fullBlocks, garageCar]);
+  const fullTabs: (GarageTab | "basic")[] = [...(fullBasic.length ? ["basic" as const] : []), ...fullBlocks.map((b) => b.tab)];
+  const shownTab = fullTabs.includes(fullTab) ? fullTab : (fullTabs[0] ?? "basic");
+  const fullGroups =
+    shownTab === "basic"
+      ? fullBasic.map((b) => ({ key: b.id, label: t(`setupDetail.basic.${b.id}`), rows: b.rows }))
+      : (fullBlocks.find((b) => b.tab === shownTab)?.groups ?? []).map((g) => ({ key: g.group, label: g.label, rows: g.rows }));
 
   // Type de setup et pluie : choisis dès le départ, même tant que la base manque.
   const profileBlock = (
@@ -247,7 +265,6 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
 
   const base = draft.base;
   const circuit = draft.circuit;
-  const sameTrack = base.circuit.toLowerCase() === circuit.toLowerCase();
 
   const save = async () => {
     setBusy(true);
@@ -266,7 +283,6 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
           name: finalName,
           label,
           notes: null,
-          circuit: sameTrack ? undefined : circuit,
           setupType,
           lines,
         });
@@ -294,11 +310,9 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
           {t("lab.coachSetup.title")} — {draft.car} · {draft.circuit}
         </div>
         <div className="text-xs text-muted-foreground">
-          {t(sameTrack ? "lab.coachSetup.baseSame" : "lab.coachSetup.baseOther", {
-            name: base.name,
-            circuit: base.circuit,
-            target: circuit,
-          })}
+          {/* La base est toujours celle du circuit demandé (filtre de `coachSetup.ts`) :
+              aucune branche « base d'un autre circuit » (décision 2026-12-07). */}
+          {t("lab.coachSetup.baseSame", { name: base.name })}
         </div>
       </div>
       <ComboPicker draft={draft} disabled={preparing || !!saved} onChange={(n) => void rechoose(n)} />
@@ -348,22 +362,42 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
         </div>
       )}
 
-      {fullCount > 0 && (
+      {fullLines > 0 && (
         <details className="rounded-md border border-border/60 bg-background/60 p-2">
-          <summary className="cursor-pointer text-xs font-medium">{t("lab.coachSetup.showAll", { count: fullCount })}</summary>
-          <div className="mt-2 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
-            {groupByGarage(full, (p) => p.key).map((b) => (
-              <div key={b.tab}>
-                <div className="font-semibold text-muted-foreground">{t(TAB_KEYS[b.tab])}</div>
-                {b.groups.flatMap((g) => g.rows).map(({ section, item: p, info }) => (
-                  <div key={`${section}|${p.key}`} className={cn("flex justify-between gap-2", p.after != null && p.after !== p.before && "font-semibold text-primary")}>
-                    <span className="truncate" title={`[${section}] ${p.key}`}>{info.fullLabel}</span>
-                    <span className="shrink-0 font-mono">
-                      {p.after != null && p.after !== p.before ? `${p.shown} → #${p.after}` : p.shown}
-                    </span>
-                  </div>
-                ))}
-              </div>
+          <summary className="cursor-pointer text-xs font-medium">
+            {fullCount < fullLines
+              ? t("lab.coachSetup.showAllInert", { count: fullCount, total: fullLines })
+              : t("lab.coachSetup.showAll", { count: fullCount })}
+          </summary>
+          {fullCount < fullLines && <p className="mt-1 text-xs text-muted-foreground">{t("lab.coachSetup.inertHint")}</p>}
+          <div className="mt-2 flex flex-col gap-2 text-xs">
+            <div className="flex flex-wrap gap-1">
+              {fullTabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFullTab(tab)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-micro font-semibold uppercase tracking-wider",
+                    tab === shownTab ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent/50",
+                  )}
+                >
+                  {t(tab === "basic" ? "setupDetail.tabBasic" : TAB_KEYS[tab])}
+                </button>
+              ))}
+            </div>
+            {fullGroups.map((g) => (
+              <GarageTable
+                key={g.key}
+                compact
+                title={g.label}
+                rows={g.rows}
+                inert={(r) => r.item.inert}
+                changed={(r) => r.item.after != null && r.item.after !== r.item.before}
+                cell={({ item: p }) => (
+                  <span className="font-mono">{p.after != null && p.after !== p.before ? `${p.shown} → #${p.after}` : p.shown}</span>
+                )}
+              />
             ))}
           </div>
         </details>

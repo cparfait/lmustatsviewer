@@ -151,6 +151,127 @@ pub(crate) fn read_profile_nationality(lmu_path: &std::path::Path) -> Option<Str
     ((2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphabetic())).then_some(code)
 }
 
+/// État du profil pilote du jeu face au pilote suivi par l'app.
+///
+/// Le `<Name>` des résultats vient de « Player Name » du profil, et l'indexeur ne
+/// rattache une séance au pilote que si ce nom est STRICTEMENT `player_name`. Un
+/// profil vidé (constaté au passage à LMU 1.5 : `"Player Name": " "`) ou renommé
+/// fait donc disparaître les nouvelles séances du pilote, sans erreur visible.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameProfileStatus {
+    /// `ok`, `empty` (nom vide), `different` (autre nom que le pilote suivi),
+    /// `unknown` (fichier ou clé introuvable : rien à signaler).
+    pub status: &'static str,
+    /// « Player Name » du jeu, tel quel (rogné).
+    pub profile_name: String,
+}
+
+/// « Player Name » brut du profil (même vide) ; `None` si fichier ou clé absents.
+fn read_profile_player_name(lmu_path: &std::path::Path) -> Option<String> {
+    let path = lmu_path.join("UserData").join("player").join("Settings.JSON");
+    let raw = std::fs::read(path).ok()?;
+    json_string_field(&String::from_utf8_lossy(&raw), "Player Name")
+}
+
+/// Compare le nom du profil du jeu au pilote suivi (pur, testable).
+pub(crate) fn profile_status(profile: Option<&str>, player: &str) -> GameProfileStatus {
+    let Some(name) = profile.map(str::trim) else {
+        return GameProfileStatus { status: "unknown", profile_name: String::new() };
+    };
+    let status = if name.is_empty() {
+        "empty"
+    } else if !player.trim().is_empty() && name != player.trim() {
+        "different"
+    } else {
+        "ok"
+    };
+    GameProfileStatus { status, profile_name: name.to_string() }
+}
+
+/// État du profil pilote du jeu (`Settings.JSON`, lecture seule) face à `player_name`.
+#[tauri::command]
+pub fn game_profile_status(lmu_path: String, player_name: String) -> GameProfileStatus {
+    if lmu_path.trim().is_empty() {
+        return profile_status(None, &player_name);
+    }
+    profile_status(read_profile_player_name(&PathBuf::from(lmu_path)).as_deref(), &player_name)
+}
+
+/// Voix du jeu qui doublent l'ingénieur de l'app.
+///
+/// LMU 1.5 ajoute un directeur de course parlé (drapeaux, pénalités, départ,
+/// voie des stands : `Race Director Audio`, 0 = muet) ; le spotter existait déjà
+/// (`Spotter Detail`, 0 = coupé ; `Spotter Volume`, 0.0–1.0). `None` = réglage absent.
+/// Lu en direct dans le jeu quand il tourne (`/rest/options/settings`), sinon dans
+/// le profil `Settings.JSON` — que le jeu n'écrit qu'en différé (constaté : réglage
+/// changé en jeu, fichier inchangé 45 min plus tard).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameVoiceStatus {
+    pub race_director_audio: Option<f64>,
+    pub spotter_detail: Option<f64>,
+    pub spotter_volume: Option<f64>,
+    /// `Measurement Units` : 0 = métrique (pressions en kPa), 1 = impérial (psi).
+    pub measurement_units: Option<f64>,
+}
+
+/// Valeur numérique de `"clé" : nombre` (première occurrence).
+fn json_number_field(content: &str, key: &str) -> Option<f64> {
+    let at = content.find(&format!("\"{key}\""))?;
+    let rest = content[at + key.len() + 2..].trim_start().strip_prefix(':')?.trim_start();
+    let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == 'e' || c == 'E')).unwrap_or(rest.len());
+    rest[..end].parse().ok()
+}
+
+pub(crate) fn voice_status_of(content: &str) -> GameVoiceStatus {
+    GameVoiceStatus {
+        race_director_audio: json_number_field(content, "Race Director Audio"),
+        spotter_detail: json_number_field(content, "Spotter Detail"),
+        spotter_volume: json_number_field(content, "Spotter Volume"),
+        measurement_units: json_number_field(content, "Measurement Units"),
+    }
+}
+
+/// Réglages voix tels que le jeu les a en mémoire (`/rest/options/settings` :
+/// `{"GAMEOPT_race_director_audio": {"currentValue": 2, …}, …}`). `None` si la
+/// réponse ne les porte pas (version sans directeur de course, format changé).
+pub(crate) fn voice_status_from_options(v: &serde_json::Value) -> Option<GameVoiceStatus> {
+    let cur = |k: &str| v.get(k)?.get("currentValue")?.as_f64();
+    let race_director_audio = cur("GAMEOPT_race_director_audio");
+    race_director_audio?;
+    Some(GameVoiceStatus {
+        race_director_audio,
+        spotter_detail: cur("GAMEOPT_spotter_detail"),
+        spotter_volume: cur("SOUNDOPT_spotter_vol"),
+        measurement_units: None,
+    })
+}
+
+fn read_game_voice_status(lmu_path: &str) -> GameVoiceStatus {
+    let path = PathBuf::from(lmu_path).join("UserData").join("player").join("Settings.JSON");
+    let raw = std::fs::read(path).unwrap_or_default();
+    let file = voice_status_of(&String::from_utf8_lossy(&raw));
+    // Jeu lancé : ses valeurs en mémoire font foi (le fichier peut avoir du retard).
+    use crate::commands::lmu_rest::{build_client, fetch_json, loopback_base, LMU_REST_PORT};
+    let live = build_client()
+        .and_then(|c| fetch_json(&c, &loopback_base(LMU_REST_PORT), "/rest/options/settings").ok())
+        .and_then(|v| voice_status_from_options(&v));
+    match live {
+        Some(l) => GameVoiceStatus { measurement_units: file.measurement_units, ..l },
+        None => file,
+    }
+}
+
+/// Réglages des voix du jeu (directeur de course, spotter), lecture seule.
+/// Asynchrone : la requête au jeu ne doit pas bloquer la fenêtre.
+#[tauri::command(async)]
+pub async fn game_voice_status(lmu_path: String) -> GameVoiceStatus {
+    tauri::async_runtime::spawn_blocking(move || read_game_voice_status(&lmu_path))
+        .await
+        .unwrap_or_default()
+}
+
 /// Valeur texte de `"clé" : "valeur"` (première occurrence), sans échappements.
 fn json_string_field(content: &str, key: &str) -> Option<String> {
     let at = content.find(&format!("\"{key}\""))?;
@@ -256,6 +377,22 @@ fn internal_detect_lmu_path() -> Option<String> {
             return Some(lmu_dir.to_string_lossy().to_string());
         }
     }
+    // Repli : le jeu en cours d'exécution publie son dossier `UserData` dans sa
+    // mémoire partagée (`paths.userData`) — couvre les installations hors des
+    // bibliothèques Steam connues.
+    if let Some(user) = crate::commands::live::lmu_user_data_dir() {
+        let user = PathBuf::from(user);
+        let lmu_dir = if user.file_name().is_some_and(|n| n.eq_ignore_ascii_case("UserData")) {
+            user.parent().map(PathBuf::from)
+        } else {
+            None
+        };
+        if let Some(dir) = lmu_dir {
+            if dir.join(&results_relative).is_dir() {
+                return Some(dir.to_string_lossy().to_string());
+            }
+        }
+    }
     None
 }
 
@@ -352,7 +489,41 @@ fn read_steam_install_path_from_registry() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod player_name_tests {
-    use super::{json_string_field, rank_player_names, read_profile_nationality};
+    use super::{
+        game_profile_status, json_string_field, profile_status, rank_player_names, read_profile_nationality,
+        voice_status_from_options, voice_status_of,
+    };
+
+    #[test]
+    fn voix_du_jeu_lues_dans_le_profil() {
+        let s = "{\"Race Director Audio\": 2,
+ \"Race Director Audio#\": \"How much\",
+ \"Spotter Detail\": 0,
+ \"Spotter Volume\": 0.699999988079071,}";
+        let v = voice_status_of(s);
+        assert_eq!(v.race_director_audio, Some(2.0));
+        assert_eq!(v.spotter_detail, Some(0.0));
+        assert!((v.spotter_volume.unwrap() - 0.7).abs() < 1e-6);
+        assert_eq!(voice_status_of("{}").race_director_audio, None);
+    }
+
+    #[test]
+    fn voix_du_jeu_lues_en_direct() {
+        // Extrait réel de `/rest/options/settings` (LMU 1.5, directeur réactivé en jeu).
+        let v: serde_json::Value = serde_json::from_str(
+            r#"{"GAMEOPT_race_director_audio":{"currentValue":2,"maxValue":2,"minValue":0,"stringValue":"Full","valueType":"LONG"},
+                "GAMEOPT_spotter_detail":{"currentValue":2,"maxValue":2,"minValue":0,"stringValue":"Full","valueType":"LONG"},
+                "SOUNDOPT_spotter_vol":{"currentValue":0.699999988079071,"maxValue":1.0,"minValue":0.0,"valueType":"FLOAT"},
+                "COPY_qualify_laps":null}"#,
+        )
+        .unwrap();
+        let s = voice_status_from_options(&v).unwrap();
+        assert_eq!(s.race_director_audio, Some(2.0));
+        assert_eq!(s.spotter_detail, Some(2.0));
+        assert!((s.spotter_volume.unwrap() - 0.7).abs() < 1e-6);
+        // Pas de directeur de course dans la réponse : on se rabat sur le fichier.
+        assert!(voice_status_from_options(&serde_json::json!({"CONTROL_track_ir": {"currentValue": 1}})).is_none());
+    }
 
     fn file(names: &[(&str, bool)]) -> Vec<(String, bool)> {
         names.iter().map(|(n, p)| (n.to_string(), *p)).collect()
@@ -418,5 +589,34 @@ mod player_name_tests {
         assert_eq!(read_profile_nationality(&dir), None);
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(read_profile_nationality(&dir), None);
+    }
+
+    #[test]
+    fn etat_du_profil_du_jeu() {
+        assert_eq!(profile_status(Some("Cris Tof"), "Cris Tof").status, "ok");
+        assert_eq!(profile_status(Some(" Cris Tof "), "Cris Tof").status, "ok");
+        // Profil vidé par le jeu (LMU 1.5) : un espace seul.
+        assert_eq!(profile_status(Some(" "), "Cris Tof").status, "empty");
+        assert_eq!(profile_status(Some(""), "").status, "empty");
+        let other = profile_status(Some("Chris T"), "Cris Tof");
+        assert_eq!((other.status, other.profile_name.as_str()), ("different", "Chris T"));
+        // Pilote pas encore choisi : rien à comparer.
+        assert_eq!(profile_status(Some("Cris Tof"), "").status, "ok");
+        assert_eq!(profile_status(None, "Cris Tof").status, "unknown");
+    }
+
+    #[test]
+    fn etat_du_profil_lu_sur_disque() {
+        let dir = std::env::temp_dir().join(format!("lmu-prof-{}", std::process::id()));
+        let player = dir.join("UserData").join("player");
+        std::fs::create_dir_all(&player).unwrap();
+        let lmu = dir.to_string_lossy().to_string();
+        std::fs::write(player.join("Settings.JSON"), "{\n  \"DRIVER\":{\n    \"Player Name\": \" \",\n    \"Player Nick\": \" \"\n  }\n}").unwrap();
+        assert_eq!(game_profile_status(lmu.clone(), "Cris Tof".into()).status, "empty");
+        std::fs::write(player.join("Settings.JSON"), "{\"Player Name\" : \"Cris Tof\"}").unwrap();
+        assert_eq!(game_profile_status(lmu.clone(), "Cris Tof".into()).status, "ok");
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(game_profile_status(lmu, "Cris Tof".into()).status, "unknown");
+        assert_eq!(game_profile_status(String::new(), "Cris Tof".into()).status, "unknown");
     }
 }

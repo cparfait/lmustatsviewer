@@ -9,21 +9,21 @@
 import { section, ok, eq, approx } from "../assert";
 import type { LiveRules, LiveStanding, LiveWheel, PitMenuItem } from "@/lib/api";
 import { GameMessageTracker, parseGameMessage } from "@/lib/engineer/gameMessages";
-import { PenaltyTracker, TYPE_WAIT_S, uiPenaltyRise } from "@/lib/engineer/penalties";
+import { fmtLimitPoints, PenaltyTracker, TYPE_WAIT_S, uiPenaltyRise } from "@/lib/engineer/penalties";
 import { DriverSwapTracker } from "@/lib/engineer/driverSwap";
 import { PressureWatcher, convertPressure, formatPressure, outOfWindow } from "@/lib/engineer/pressures";
 import { FrozenOrderTracker, frozenState } from "@/lib/engineer/frozenOrder";
 import { PitTrafficWatcher, aheadDist } from "@/lib/engineer/pitTraffic";
 import { EndgameWatcher, expectedFinish, pushWindowLaps } from "@/lib/engineer/endgame";
-import { parseLockAlertMode, TyreEventWatcher } from "@/lib/engineer/tyreEvents";
+import { TyreEventWatcher } from "@/lib/engineer/tyreEvents";
 import { amountFrom, describeMenu, leadingNumber, planPitCommand } from "@/lib/engineer/pitVoice";
 import { parsePitCommand, route } from "@/lib/engineer/router";
 import { AlarmClock, parseAlarm } from "@/lib/engineer/alarm";
-import { coexistFilter, overlapsOtherEngineer } from "@/lib/engineer/coexist";
+import { coexistFilter, gameVoicesFilter, gameVoicesOn, overlapsGameDirector, overlapsOtherEngineer } from "@/lib/engineer/coexist";
 import { apexFromUid, nearestCorner, spokenCorner } from "@/lib/engineer/cornerVoice";
 import { cornerTableFor } from "@/lib/trackCorners";
-import { ProximitySpotter, occupiedSides, sanitizeTuning, DEFAULT_SPOTTER } from "@/lib/engineer/proximity";
-import { parseExtras, parsePressureWindows, parseSpotterTuning, parseWheelActions, DEFAULT_EXTRAS } from "@/lib/radioSettings";
+import { ProximitySpotter, occupiedSides, carLengthOf, pairLength } from "@/lib/engineer/proximity";
+import { parseExtras, parsePressureWindows, parseWheelActions, DEFAULT_EXTRAS } from "@/lib/radioSettings";
 import { cornerForNote, noteDue } from "@/lib/useVoiceNotes";
 import { PIT_ORDER_TTL_S, PitOrderBook } from "@/lib/engineer/pitOrder";
 import { CautionPitCaller, cautionPitAdvice } from "@/lib/engineer/cautionPit";
@@ -163,11 +163,22 @@ function penalties() {
   section("course — limites de piste");
   const q = new PenaltyTracker();
   eq(q.trackLimits(0, 4), null, "1re valeur : base");
-  eq(q.trackLimits(1, 4), { kind: "trackLimits", count: 1, max: 4, last: false }, "1 sur 4");
+  eq(q.trackLimits(1, 4), { kind: "trackLimits", count: 1, max: 4, points: 1, maxPoints: 4, last: false }, "1 sur 4 (facteur inconnu : pas bruts)");
   eq(q.trackLimits(1, 4), null, "inchangé : rien");
-  eq(q.trackLimits(3, 4), { kind: "trackLimits", count: 3, max: 4, last: true }, "3 sur 4 : la prochaine coûte");
+  eq(q.trackLimits(3, 4), { kind: "trackLimits", count: 3, max: 4, points: 3, maxPoints: 4, last: true }, "3 sur 4 : la prochaine coûte");
   eq(q.trackLimits(0, 4), null, "remise à zéro : rien");
   eq(q.trackLimits(2, 0), null, "seuil inconnu : rien");
+  // Rapport 1.0.10 : 0,25 point en jeu, l'ingénieur disait « 13 sur 24 » (pas bruts).
+  const qp = new PenaltyTracker();
+  eq(qp.trackLimits(0, 24, 4), null, "points : base");
+  eq(qp.trackLimits(1, 24, 4), { kind: "trackLimits", count: 1, max: 24, points: 0.25, maxPoints: 6, last: false }, "1 pas = 0,25 point sur 6");
+  eq(qp.trackLimits(5, 24, 4), { kind: "trackLimits", count: 5, max: 24, points: 1.25, maxPoints: 6, last: false }, "1,25 point : marge");
+  eq(qp.trackLimits(13, 24, 4), { kind: "trackLimits", count: 13, max: 24, points: 3.25, maxPoints: 6, last: false }, "coupure de 8 pas, il en reste 11 : encore une de marge");
+  eq(qp.trackLimits(20, 24, 4), { kind: "trackLimits", count: 20, max: 24, points: 5, maxPoints: 6, last: true }, "coupure de 7 pas, il en reste 4 : la prochaine coûte");
+  eq(qp.trackLimits(24, 24, 4), null, "seuil atteint : la pénalité prend le relais");
+  eq(fmtLimitPoints(0.25), "0.25", "format 0.25");
+  eq(fmtLimitPoints(6), "6", "format entier");
+  eq(fmtLimitPoints(1 / 3), "0.33", "format arrondi");
 }
 
 function pressures() {
@@ -342,46 +353,12 @@ function endgame() {
 }
 
 function tyreEvents() {
-  section("course — pneus sales, blocage, choc");
+  section("course — pneus sales et choc");
   const w = new TyreEventWatcher();
   const dirty = [wheel({ surface: 2 }), wheel({ surface: 3 }), wheel({}), wheel({})];
   eq(w.update(0, dirty, 120, false), [], "pas encore tenu");
   eq(w.update(0.5, dirty, 120, false), [{ kind: "dirty" }], "pneus sales");
   eq(w.update(0.6, dirty, 120, false), [], "anti-radotage");
-  // Réglage « strict » (défaut) : roue quasi arrêtée ≥ 1 s au-dessus de 100 km/h.
-  const lock = [wheel({ slip_ratio: -0.97 }), wheel({}), wheel({}), wheel({})];
-  w.update(1, lock, 150, false);
-  eq(w.update(1.7, lock, 150, false), [], "strict : 0,7 s de blocage ne suffit pas");
-  eq(w.update(2.05, lock, 150, false), [{ kind: "lockFlatSpot", wheel: 0 }], "gros blocage avant gauche");
-  const firm = new TyreEventWatcher();
-  const braking = [wheel({ slip_ratio: -0.9 }), wheel({ slip_ratio: -0.9 }), wheel({}), wheel({})];
-  firm.update(0, braking, 150, false);
-  eq(firm.update(2, braking, 150, false), [], "strict : freinage appuyé (−0,9) sans blocage complet → rien");
-  const both = [wheel({ slip_ratio: -0.99 }), wheel({ slip_ratio: -0.99 }), wheel({}), wheel({})];
-  firm.update(10, both, 150, false);
-  eq(firm.update(11.1, both, 150, false).length, 1, "strict : les deux avant bloquent → une seule annonce");
-  firm.update(30, both, 150, false);
-  eq(firm.update(31.1, both, 150, false), [], "strict : silence toutes roues 90 s");
-  const noPedal = new TyreEventWatcher();
-  noPedal.update(0, lock, 150, false, 0);
-  eq(noPedal.update(1.5, lock, 150, false, 0), [], "strict : roue arrêtée sans frein (tête-à-queue, roue en l'air) → rien");
-  const once = new TyreEventWatcher();
-  const worn = (wear: number) => [wheel({ slip_ratio: -0.97, wear }), wheel({ wear }), wheel({ wear }), wheel({ wear })];
-  const free = (wear: number) => [wheel({ wear }), wheel({ wear }), wheel({ wear }), wheel({ wear })];
-  once.update(0, worn(90), 150, false, 0.8);
-  eq(once.update(1.1, worn(90), 150, false, 0.8).length, 1, "strict : premier gros blocage annoncé");
-  once.update(1000, free(85), 150, false, 0);
-  once.update(1001, worn(85), 150, false, 0.8);
-  eq(once.update(1002.1, worn(85), 150, false, 0.8), [], "strict : même roue, même train de pneus → plus d'annonce");
-  once.update(1100, free(100), 0, true, 0);
-  once.update(1200, worn(100), 150, false, 0.8);
-  eq(once.update(1201.1, worn(100), 150, false, 0.8).length, 1, "strict : pneus neufs → la roue est de nouveau annoncée");
-  const sens = new TyreEventWatcher();
-  sens.setLockMode("sensitive");
-  sens.update(0, braking, 150, false);
-  eq(sens.update(0.7, braking, 150, false), [{ kind: "lockFlatSpot", wheel: 0 }, { kind: "lockFlatSpot", wheel: 1 }], "sensible (ancien) : comme avant");
-  eq(parseLockAlertMode(null), "strict", "réglage absent : strict");
-  eq(parseLockAlertMode("sensitive"), "sensitive", "réglage sensible relu");
   w.noteCrash(10);
   eq(w.update(10.5, undefined, 0, false), [], "sans roues : rien");
   w.update(11, [wheel({}), wheel({}), wheel({}), wheel({})], 2, false);
@@ -476,6 +453,36 @@ function coexistAndCorners() {
   eq(coexistFilter(cands, false).length, 6, "inactif : tout passe");
   eq(coexistFilter(cands, true).map((x) => x.key), ["pit:box", "forecast:soon", "battery:critical"], "actif : stratégie, météo, batterie gardées");
   ok(overlapsOtherEngineer("penalty"), "pénalités en doublon");
+  // Voix du jeu (profil LMU) : directeur de course 1.5 et spotter.
+  eq(gameVoicesOn({ raceDirectorAudio: 2, spotterDetail: 2, spotterVolume: 0.7 }), { director: true, directorFull: true, spotter: true }, "les deux parlent");
+  eq(gameVoicesOn({ raceDirectorAudio: 0, spotterDetail: 2, spotterVolume: 0 }), { director: false, directorFull: false, spotter: false }, "spotter au volume zéro = coupé");
+  eq(gameVoicesOn({ raceDirectorAudio: null, spotterDetail: 0, spotterVolume: null }), { director: false, directorFull: false, spotter: false }, "réglages absents ou à zéro");
+  eq(gameVoicesOn({ raceDirectorAudio: 0, spotterDetail: 2, spotterVolume: 0.7 }), { director: false, directorFull: false, spotter: false }, "directeur coupé : le spotter se tait aussi");
+  // Cohabitation avec le directeur de course du jeu : il garde ses annonces, l'app le reste.
+  const rd = [c("flag:yellow"), c("penalty"), c("pen:served"), c("limits:3"), c("limits:pace"), c("msg:wrongWay"), c("msg:oneLapStopGo"), c("pit:box"), c("sector:clear:2"), c("formation")];
+  eq(gameVoicesFilter(rd, false).length, rd.length, "directeur muet : tout passe");
+  eq(
+    gameVoicesFilter(rd, true).map((x) => x.key),
+    ["pen:served", "limits:pace", "msg:oneLapStopGo", "pit:box", "formation"],
+    "directeur actif : pas de doublon sur pénalité, limites et DQ ; purge, rythme, stratégie et briefing gardés",
+  );
+  ok(
+    overlapsGameDirector("penalty") && overlapsGameDirector("msg:dq") && overlapsGameDirector("limits:3"),
+    "directeur actif : pénalité, disqualification et avertissement de limites sont à lui",
+  );
+  ok(
+    overlapsGameDirector("pen:served") === false && overlapsGameDirector("limits:pace") === false,
+    "la confirmation de purge et le rythme des coupures restent à l'app",
+  );
+  eq(gameVoicesOn({ raceDirectorAudio: 1, spotterDetail: 0, spotterVolume: 1 }).directorFull, false, "directeur limité : pas « complet »");
+  eq(
+    gameVoicesFilter(rd, true, false).map((x) => x.key),
+    ["pen:served", "limits:3", "limits:pace", "msg:oneLapStopGo", "pit:box", "formation"],
+    "directeur limité : le jeu ne dit pas les limites de piste, l'app les garde",
+  );
+  ok(!overlapsGameDirector("limits:3", false) && overlapsGameDirector("penalty", false), "limité : limites à l'app, pénalité au jeu");
+  ok(overlapsGameDirector("blue:Dupont") && overlapsGameDirector("race:start") && overlapsGameDirector("weather:grip"), "bleu nommé, décompte, piste glissante");
+  ok(!overlapsGameDirector("weather:rain") && !overlapsGameDirector("race:debrief"), "météo à venir et bilan gardés");
 
   section("course — noms de virages");
   eq(apexFromUid("c1234"), 1234, "sommet depuis l'identifiant");
@@ -497,26 +504,32 @@ function coexistAndCorners() {
 }
 
 function spotterAndSettings() {
-  section("course — spotter réglable");
-  const car = { lat: -2.5, lon: 4.8, dv: 0 };
+  section("course — spotter : longueur selon la classe");
+  const car = { lat: -2.5, lon: 4.8, dv: 0, id: 7 };
   eq(occupiedSides([car], { left: false, right: false }).left, false, "4,8 m devant : hors chevauchement (référence)");
-  eq(occupiedSides([car], { left: false, right: false }, 5.0).left, true, "voiture longue : chevauchement");
-  const s = new ProximitySpotter({ ...DEFAULT_SPOTTER, clearFrames: 4 });
+  eq(occupiedSides([car], { left: false, right: false }, () => 5.0).left, true, "voitures longues : chevauchement");
+  eq(carLengthOf("Hypercar"), 5.0, "Hypercar ≈ 5 m");
+  eq(carLengthOf("LMP2_ELMS"), 4.75, "LMP2 ≈ 4,75 m");
+  eq(carLengthOf("LMGT3"), 4.6, "GT ≈ 4,6 m");
+  eq(carLengthOf(undefined), 4.6, "classe inconnue : 4,6 m");
+  eq(pairLength("Hypercar", "LMGT3"), 4.8, "Hypercar à côté d'une GT3 : 4,8 m");
+  const s = new ProximitySpotter();
   const side = [{ lat: -2.5, lon: 0, dv: 0 }];
   s.update(side, 40, true, 0);
   eq(s.update(side, 40, true, 0.05), "left", "voiture à gauche après 2 trames");
   s.update([], 40, true, 0.1);
-  s.update([], 40, true, 0.15);
-  eq(s.update([], 40, true, 0.2), null, "« libre » retardé (3 trames < 4)");
-  eq(s.update([], 40, true, 0.25), "clear", "« libre » à la 4e trame");
-  eq(sanitizeTuning({ carLength: 99, clearFrames: 0, stillEveryS: 1, minSpeedKmh: 500 }), { carLength: 6, clearFrames: 1, stillEveryS: 2, minSpeedKmh: 120 }, "bornes");
+  eq(s.update([], 40, true, 0.15), "clear", "« libre » après 2 trames");
+  eq(new ProximitySpotter().update(side, 9, true, 0), null, "sous 36 km/h : muet");
+  const h = new ProximitySpotter();
+  const hyper = (c: { id?: number }) => pairLength("Hypercar", c.id === 7 ? "Hypercar" : "LMGT3");
+  h.update([car], 40, true, 0, hyper);
+  eq(h.update([car], 40, true, 0.05, hyper), "left", "Hypercar à 4,8 m à côté d'une Hypercar : annoncée");
 
   section("course — réglages stockés");
   eq(parseExtras(null), DEFAULT_EXTRAS, "défauts");
   eq(parseExtras('{"pressure":false,"x":true}').pressure, false, "valeur lue");
   eq(parseExtras("{abîmé").pressure, true, "JSON abîmé : défauts");
   eq(parsePressureWindows('{"GT3":{"min":170,"max":190},"bad":{"min":200,"max":100}}'), { GT3: { min: 170, max: 190 } }, "fenêtres valides seulement");
-  eq(parseSpotterTuning('{"carLength":5}').carLength, 5, "réglage spotter");
   eq(parseWheelActions('{"mute":{"kind":"winmm","joy":0,"button":3,"label":"B3"},"bad":1}'), { mute: { kind: "winmm", joy: 0, button: 3, label: "B3" } }, "liaisons de volant");
 
   section("course — notes vocales");
@@ -533,22 +546,19 @@ function watch1202() {
   section("course — ordre du menu relu avant écriture");
   const change = [{ name: "FUEL:", index: 3, label: "75L" }];
   const b = new PitOrderBook();
-  eq(b.take(10, 5, false), { kind: "none" }, "aucun ordre : rien");
+  eq(b.take(10), { kind: "none" }, "aucun ordre : rien");
   b.open({ changes: change, lap: 5, at: 10 });
   ok(b.waiting, "ordre en attente");
-  eq(b.take(20, 5, false), { kind: "go", changes: change }, "« oui » dans le délai, même tour : écrit");
+  eq(b.take(20), { kind: "go", changes: change }, "« oui » dans le délai : écrit");
   ok(!b.waiting, "ordre retiré après le oui");
   b.open({ changes: change, lap: 5, at: 10 });
-  eq(b.take(10 + PIT_ORDER_TTL_S + 1, 5, false), { kind: "stale" }, "délai dépassé : périmé");
+  eq(b.take(10 + PIT_ORDER_TTL_S + 1), { kind: "stale" }, "délai dépassé : périmé");
   b.open({ changes: change, lap: 5, at: 10 });
-  eq(b.take(15, 6, false), { kind: "stale" }, "tour changé : périmé");
-  b.open({ changes: change, lap: 5, at: 10 });
-  eq(b.take(15, 5, true), { kind: "stale" }, "déjà aux stands : périmé");
+  eq(b.take(15), { kind: "go", changes: change }, "tour bouclé ou voie des stands entre l'ordre et le oui : écrit quand même");
   b.open({ changes: change, lap: 5, at: 10 });
   ok(b.cancel() && !b.waiting, "« non » : abandonné");
   b.open({ changes: [], lap: 5, at: 10 });
   ok(!b.waiting, "ordre vide ignoré");
-  eq(DEFAULT_EXTRAS.pitReadback, true, "relecture activée par défaut");
 
   section("course — arrêt sous neutralisation");
   const base = { pitsClosed: false, required: true, rangeLaps: 6, lapsLeft: 20, fullStintLaps: 20 };
@@ -643,6 +653,8 @@ function watch1202() {
   eq(everyLaps("abstand jede runde", "de"), 1, "DE jede runde");
   eq(everyLaps("distacco ogni giro", "it"), 1, "IT ogni giro");
   eq(everyLaps("gasolina cada vuelta", "es"), 1, "ES cada vuelta");
+  eq(everyLaps("diferenca a cada volta", "pt"), 1, "PT a cada volta");
+  eq(everyLaps("combustivel a cada 3 voltas", "pt"), 3, "PT a cada 3 voltas");
   eq(everyLaps("mon ecart", "fr"), null, "sans cadence");
   eq(parseLapReport("mon ecart a chaque tour", "fr", "gap"), { kind: "add", topic: "gap", every: 1 }, "abonnement à l'écart");
   eq(parseLapReport("mes chronos a chaque tour", "fr", "lapPrefEvery"), null, "le chrono garde son propre réglage");

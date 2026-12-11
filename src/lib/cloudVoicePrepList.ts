@@ -8,7 +8,9 @@ import { useEffect, useState } from "react";
 import { isTauri, queries } from "@/lib/api";
 import {
   CLOUD_PREP_ANSWER_KEYS,
+  CLOUD_PREP_CAUSE_KEYS,
   CLOUD_PREP_WHEEL_KEYS,
+  causeTemplates,
   WHEEL_VOICE_KEYS,
   cloudPrepKeys,
   spokenFixedKeys,
@@ -46,6 +48,20 @@ export function buildPrepList(
           WHEEL_VOICE_KEYS.map((w) => t(`live.wheelVoice.${w}`, { lng: lang })),
         ),
       ),
+      // Suspension touchée : la liste des roues (dans l'ordre de la télémétrie), pour
+      // chaque combinaison possible des 4 roues.
+      ...(() => {
+        const names = WHEEL_VOICE_KEYS.map((w) => t(`live.wheelVoice.${w}`, { lng: lang }));
+        const lists = Array.from({ length: 15 }, (_, m) => names.filter((_, i) => (m + 1) & (1 << i)).join(", "));
+        const tpl = getMessageText(lang, "vSuspensionDamage");
+        return lists.map((w) => tpl.replace(/\{\{\s*wheels\s*\}\}/g, w));
+      })(),
+      // Pénalité et disqualification à cause nommée : une version par cause.
+      ...CLOUD_PREP_CAUSE_KEYS.flatMap(({ key, ns }) => {
+        const causes = live?.[ns];
+        const names = causes && typeof causes === "object" ? Object.values(causes as Record<string, unknown>) : [];
+        return causeTemplates(getMessageText(lang, key), names.filter((v): v is string => typeof v === "string"));
+      }),
       // Réponses de l'ingénieur quand on lui parle (accusé, « pas compris »…).
       ...CLOUD_PREP_ANSWER_KEYS.map((k) => t(k, { lng: lang })),
     ],

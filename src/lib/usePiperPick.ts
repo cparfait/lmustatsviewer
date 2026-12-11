@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "@/stores/app";
 import { isTauri } from "@/lib/api";
-import { previewVoice } from "@/lib/voice";
+import { piperTarget, previewVoice } from "@/lib/voice";
 import type { PiperPick } from "@/components/VoiceDownloads";
 
 interface PiperVoiceInfo {
@@ -38,8 +38,10 @@ export function usePiperPick(refresh: unknown): PiperPick {
       .catch(() => setVoices([]));
   }, [refresh]);
 
+  // Voix qui parlera (Tugão pour le portugais du Portugal) : seule proposée.
+  const target = piperTarget(i18n.language || "fr").voiceId;
   const options = voices
-    .filter((v) => v.lang === lang)
+    .filter((v) => v.lang === lang && (!target || v.id === target))
     .flatMap((v) =>
       v.num_speakers > 1
         ? Array.from({ length: v.num_speakers }, (_, i) => ({

@@ -12,9 +12,18 @@ export function pickId(section: string, key: string): string {
   return `${section}|${key}`;
 }
 
-/** Réglages qui diffèrent dans une section (ceux qu'on peut prendre de B). */
+/**
+ * Un réglage n'est reprenable que s'il existe **dans A** : une clé absente de A
+ * n'est jamais ajoutée au fichier (« l'écriture ne met à jour que les clés
+ * existantes »), donc la proposer promettait un réglage qui n'arrivait pas.
+ */
+function takeable(p: { value_a: string }): boolean {
+  return p.value_a !== "";
+}
+
+/** Réglages qui diffèrent dans une section et que A possède (ceux qu'on peut prendre de B). */
 export function diffIds(section: SetupDiffSection): string[] {
-  return section.params.filter((p) => p.is_diff).map((p) => pickId(section.name, p.key));
+  return section.params.filter((p) => p.is_diff && takeable(p)).map((p) => pickId(section.name, p.key));
 }
 
 /** Sections à écrire dans la copie de A : valeur ET texte du garage de B pour chaque réglage choisi. */
@@ -22,7 +31,7 @@ export function mixPatches(diffs: SetupDiffSection[], picked: ReadonlySet<string
   const out: SectionPatch[] = [];
   for (const s of diffs) {
     const params = s.params
-      .filter((p) => p.is_diff && picked.has(pickId(s.name, p.key)))
+      .filter((p) => p.is_diff && takeable(p) && picked.has(pickId(s.name, p.key)))
       .map((p) => ({ key: p.key, value: p.value_b, comment: p.comment_b }));
     if (params.length) out.push({ name: s.name, params });
   }

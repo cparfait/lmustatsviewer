@@ -21,7 +21,7 @@ import { computeDebrief, debriefContextText, classPositionsByLap, type Debrief }
 import { recurringDefect, type RaceFamilies } from "@/lib/debrief/recurring";
 import { PaceOutlook } from "@/lib/engineer/paceOutlook";
 import { chequeredPhrase, clockJumped, dnfStillDriving, RACE_SEEN_GRACE_MS, RaceSeen, saveVerdict } from "@/lib/engineer/debriefRadio";
-import { arrivalPhrase, arrivalRearms, carModelOf, recallPhrase, sameCourse, spokenTrack, type TrackHistory } from "@/lib/engineer/trackRecall";
+import { arrivalPhrase, arrivalRearms, carModelOf, recallPhrase, sameCourse, spokenTrack, trackHistoryBlock, type TrackHistory } from "@/lib/engineer/trackRecall";
 import { communityBestOf } from "@/lib/engineer/paceTiers";
 import type { LapRow, LiveStanding, ResultRow, SessionDetail } from "@/lib/api";
 import { normalize, route } from "@/lib/engineer/router";
@@ -130,17 +130,17 @@ function standing(driver: string, o: Partial<LiveStanding>): LiveStanding {
 
 export function run(): void {
   section("Coach vocal : prompt radio et rappel de langue");
-  for (const lg of ["fr", "en", "es", "de", "it"]) {
+  for (const lg of ["fr", "en", "es", "de", "it", "pt"]) {
     const p = radioSystemPrompt(lg);
     ok(p.length > 800 && p.length < 4500, `${lg} : prompt radio court (${p.length} car.)`);
     ok(p.includes("Corners of this track") && p.includes("Facts computed by the app"), `${lg} : renvoie aux sections du contexte`);
     ok(!/\d+[.,]\d/.test(p.split("#").pop() ?? ""), `${lg} : exemples de ton sans chiffre`);
     ok(languageLock(lg).length > 20, `${lg} : rappel de langue`);
   }
-  eq(radioSystemPrompt("pt"), radioSystemPrompt("en"), "langue inconnue : anglais");
+  eq(radioSystemPrompt("nl"), radioSystemPrompt("en"), "langue inconnue : anglais");
 
   section("Coach vocal : message envoyé à l'IA");
-  for (const lg of ["fr", "en", "es", "de", "it"]) {
+  for (const lg of ["fr", "en", "es", "de", "it", "pt"]) {
     const p = radioSystemPrompt(lg);
     ok(/^2\. /m.test(p) && /^14\. /m.test(p), `${lg} : 14 règles numérotées`);
     ok(radioReminder(lg).length > 40, `${lg} : rappel de format`);
@@ -185,6 +185,9 @@ export function run(): void {
   eq(emptyAck("Noté.", "Elle survire en sortie de virage").askWhere, false, "symptôme avec endroit");
   ok(wrongLanguage("You have twelve laps of fuel left and the car ahead is on the same pace as you.", "fr"), "réponse anglaise à un francophone");
   ok(!wrongLanguage("Tu as douze tours d'essence et la voiture devant roule sur le même rythme que toi.", "fr"), "réponse française");
+  ok(!wrongLanguage("Não, fica na pista, você tem combustível para mais doze voltas e o carro da frente está no mesmo ritmo.", "pt"), "PT : réponse portugaise");
+  ok(!wrongLanguage("No, quédate fuera, tienes gasolina para doce vueltas y el coche de delante va al mismo ritmo que tú.", "es"), "ES : pas pris pour du portugais");
+  ok(wrongLanguage("You have twelve laps of fuel left and the car ahead is on the same pace as you.", "pt"), "PT : réponse anglaise détectée");
 
   section("Coach vocal : relances bornées, dictée incertaine");
   ok(isClarification("Redis-moi ça ? Tu parles de l'écart devant ?"), "une relance");
@@ -322,6 +325,13 @@ export function run(): void {
   ok(rp.includes("vRecallLast") && rp.includes("vRecallRecord") && rp.includes("vRecallSector"), "rappel : course, record, secteur");
   ok(recallPhrase({ ...h, lastRace: { ...h.lastRace!, finished: false } }, echoT, () => "T", noPick)!.includes("vRecallQuit"), "course quittée en route");
   eq(recallPhrase({ ...h, lastRace: null, record: null }, echoT, () => "T", noPick), null, "rien de connu : silence");
+  {
+    const blk = trackHistoryBlock({ ...h, recordSectors: [40.1, 45.2, 35.1], bestSectors: [39.9, 45.0, 35.0] }, "Spa");
+    ok(blk.includes("S1 40.100 · S2 45.200 · S3 35.100"), "IA : secteurs du tour record");
+    ok(blk.includes("ideal lap 1:59.900"), "IA : meilleurs secteurs et tour idéal");
+    ok(blk.includes("To beat the record"), "IA : consigne pour l'objectif de secteur");
+    ok(!trackHistoryBlock(h, "Spa").includes("Sectors of"), "sans secteurs en base : rien d'inventé");
+  }
 
   section("Accueil au circuit");
   eq(arrivalRearms(null, 1), false, "premier passage : la clé décide");
@@ -341,6 +351,9 @@ export function run(): void {
   ok(withBest.includes("vArrivalCommunity{") && !withBest.includes("vRecallFront"), "temps de la communauté, à la place du chrono des premiers");
   ok(arrival({ history: { ...h, weakSector: null } }).includes("vRecallFront"), "sans communauté : le chrono des premiers reste");
   ok(arrival({ history: h, communityBest: 125 }).includes("vArrivalCommunityTop"), "record au-dessus de la communauté : pas de temps plus lent annoncé");
+  ok(arrival({ history: { ...h, record: 128.04 }, communityBest: 118 }).includes('vArrivalCommunityGap{"d":"10.0"}'), "écart de ton record au meilleur temps de la classe");
+  ok(!arrival({ history: h, communityBest: 125 }).includes("vArrivalCommunityGap"), "record devant la communauté : pas d'écart");
+  ok(!arrival({ firstVisit: true, communityBest: 118 }).includes("vArrivalCommunityGap"), "sans record : pas d'écart");
   ok(arrival({ firstVisit: true, communityBest: 118 }).includes("vArrivalCommunity{"), "première fois : le temps de la communauté aussi");
   eq(spokenTrack("Silverstone WEC"), "Silverstone", "suffixe de championnat retiré à la voix");
   eq(spokenTrack("Circuit de la Sarthe"), "Circuit de la Sarthe", "nom ordinaire intact");

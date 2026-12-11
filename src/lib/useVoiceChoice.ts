@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { assets, isTauri } from "@/lib/api";
 import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
-import { subscribeVoicePack, voicePackEnabled, voicePackInfo } from "@/lib/voicePack";
+import { subscribeVoicePack, voicePackEnabled, voicePackId, voicePackInfo } from "@/lib/voicePack";
 
 export type VoiceChoice = "natural" | "pc" | "online";
 
@@ -18,7 +18,7 @@ const packSubscribe = (f: () => void) =>
 /** Voix choisie (d'après les réglages enregistrés) et disponibilité de la voix naturelle. */
 export function useVoiceChoice(): { choice: VoiceChoice; naturalAvailable: boolean; naturalInstalled: boolean } {
   const { i18n } = useTranslation();
-  const lang = (i18n.language || "fr").slice(0, 2).toLowerCase();
+  const lang = voicePackId(i18n.language || "fr");
   useSyncExternalStore(packSubscribe, packSnapshot);
   const cloud = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   const [published, setPublished] = useState(false);

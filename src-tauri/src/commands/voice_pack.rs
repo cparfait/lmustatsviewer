@@ -15,8 +15,9 @@ use crate::error::{AppError, AppResult};
 /// Format de manifeste compris par cette version de l'app.
 const PACK_FORMAT: u64 = 1;
 
+/// Dossier d'un paquet : deux lettres minuscules, ou « pt-PT » (Tiago, D-53), à côté de « pt » (Felipe).
 fn valid_lang(lang: &str) -> bool {
-    lang.len() == 2 && lang.chars().all(|c| c.is_ascii_lowercase())
+    (lang.len() == 2 && lang.chars().all(|c| c.is_ascii_lowercase())) || lang == "pt-PT"
 }
 
 /// Dossier des paquets (une sous-dossier par langue) ; partagé avec `assets.rs`.
@@ -125,6 +126,8 @@ mod tests {
     #[test]
     fn lang_is_two_lowercase_letters() {
         assert!(valid_lang("fr"));
+        assert!(valid_lang("pt-PT"), "portugais du Portugal");
+        assert!(!valid_lang("pt-pt"));
         assert!(!valid_lang("../x"));
         assert!(!valid_lang("FR"));
         assert!(!valid_lang("fra"));

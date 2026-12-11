@@ -1,0 +1,3 @@
+# Fichiers écrits par l'app pendant `tauri dev` : sans cette exclusion, chaque phrase
+# de Piper (worker qui écrit dans son propre dossier, cf. tts.rs WORKER_OUT) relance l'app.
+resources/tts/piper/tts_worker/

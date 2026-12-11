@@ -6,7 +6,7 @@
  */
 import { useTranslation } from "react-i18next";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Check, Coins, KeyRound, Laptop, Receipt, X } from "lucide-react";
+import { Check, Coins, KeyRound, Laptop, Receipt, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCostNoticeStore } from "@/lib/useCostNotice";
 
@@ -71,6 +71,12 @@ export function CostNoticeDialog() {
                   </li>
                 ))}
               </ul>
+              {kind === "voice" && (
+                <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed">
+                  <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>{t("config.costNotice.voice.prep")}</span>
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-1">
                 <Button variant="outline" size="sm" onClick={() => answer(false)}>
                   {t("config.costNotice.cancel")}

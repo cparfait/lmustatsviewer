@@ -69,9 +69,6 @@ export function setMasterVolume(v: number) {
   if (masterGain) masterGain.gain.value = masterVolume;
 }
 
-/** Sortie audio choisie (identifiant WebAudio), `""` = sortie par défaut de Windows. */
-let sinkId = "";
-
 /**
  * Envoie la radio (voix Piper / voix en ligne, bips, souffle) vers un autre
  * périphérique que celui de Windows — casque pour la radio, enceintes pour le
@@ -80,7 +77,6 @@ let sinkId = "";
  * par défaut. Renvoie `false` si le moteur ne sait pas changer de sortie.
  */
 export async function setOutputDevice(id: string): Promise<boolean> {
-  sinkId = id;
   const c = ac() as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
   if (!c || typeof c.setSinkId !== "function") return false;
   try {
@@ -88,7 +84,6 @@ export async function setOutputDevice(id: string): Promise<boolean> {
     return true;
   } catch {
     // Périphérique débranché ou renommé : repli sur la sortie par défaut.
-    sinkId = "";
     try {
       await c.setSinkId("");
     } catch {
@@ -96,11 +91,6 @@ export async function setOutputDevice(id: string): Promise<boolean> {
     }
     return false;
   }
-}
-
-/** Sortie audio active (`""` = défaut). */
-export function outputDevice(): string {
-  return sinkId;
 }
 
 /** Nœud de sortie commun (à connecter en bout de chaîne voix). */
@@ -379,10 +369,7 @@ export function setRadioStyle(s: RadioStyle) {
   style = s;
 }
 
-/** Profil actif, et vrai si l'habillage « Radio stand » s'applique à la voix Piper. */
-export function radioStyle(): RadioStyle {
-  return style;
-}
+/** Vrai si l'habillage « Radio stand » s'applique à la voix Piper. */
 export function pitwallActive(): boolean {
   return enabled && style !== "classic";
 }
@@ -408,12 +395,25 @@ function peakOf(a: Float32Array): number {
   return p;
 }
 
+const styledCache = new WeakMap<AudioBuffer, Map<string, AudioBuffer>>();
+
 /**
  * Habille un tampon de voix au profil « Radio stand » (voir en-tête). Renvoie le
  * tampon d'origine si le profil n'est pas actif ou si le rendu échoue.
  */
 export async function styleVoiceBuffer(c: AudioContext, buf: AudioBuffer): Promise<AudioBuffer> {
   if (!pitwallActive() || typeof OfflineAudioContext === "undefined") return buf;
+  // Rendu mémorisé par (tampon d'origine, profil) : le re-rendre à chaque lecture
+  // (OfflineAudioContext complet + saturation + craquements) coûtait plusieurs
+  // millisecondes par annonce, pour un résultat identique.
+  const styleKey = String(style);
+  let perBuffer = styledCache.get(buf);
+  if (!perBuffer) {
+    perBuffer = new Map();
+    styledCache.set(buf, perBuffer);
+  }
+  const cached = perBuffer.get(styleKey);
+  if (cached) return cached;
   const pr = PROFILES[style as Exclude<RadioStyle, "classic">] ?? PROFILES.pitwall;
   try {
     const sr = buf.sampleRate;
@@ -502,6 +502,7 @@ export async function styleVoiceBuffer(c: AudioContext, buf: AudioBuffer): Promi
     }
     o.set(v, click + gap);
     for (let i = 0; i < o.length; i++) o[i] = Math.max(-1, Math.min(1, o[i]));
+    perBuffer.set(styleKey, out);
     return out;
   } catch {
     return buf;

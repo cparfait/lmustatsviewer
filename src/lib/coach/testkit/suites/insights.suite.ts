@@ -215,7 +215,7 @@ export function run(): void {
       fuelCap: 40,
     };
     const fixed = planStints(base)!;
-    const modeled = planStints({ ...base, stopLoss: (l, ty) => 20 + predictStop(m, l, ty ? 4 : 0) })!;
+    const modeled = planStints({ ...base, stopLoss: (l, ty) => 20 + predictStop(m, l, ty) })!;
     ok(modeled.stints[1].stopBeforeS != null && modeled.stints[1].stopBeforeS! > 20, "durée de l'arrêt avant le 2ᵉ relais");
     ok(modeled.stints[1].startS !== fixed.stints[1].startS, "le modèle change l'heure de départ du relais");
   }

@@ -10,6 +10,7 @@ import { effectiveExtras, raceKindOf, ENDURANCE_MIN_S } from "@/lib/radioAuto";
 import { DEFAULT_EXTRAS, parsePreset } from "@/lib/radioSettings";
 import { BrakeMap, driverBusy, QUIET_BEFORE_BRAKE_M } from "@/lib/engineer/focus";
 import { RadioPolicy, classOf, rivalOf, type PolicyCtx } from "@/lib/engineer/policy";
+import { CrippleWatch } from "@/lib/engineer/crippled";
 import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "@/lib/engineer/arbiter";
 import { VariantPicker, NameDoser, splitVariants, NAME_GAP_S } from "@/lib/engineer/variants";
 import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
@@ -61,6 +62,8 @@ import en from "@/i18n/en";
 import es from "@/i18n/es";
 import de from "@/i18n/de";
 import it from "@/i18n/it";
+import pt from "@/i18n/pt";
+import ptPT from "@/i18n/pt-PT";
 import { readFileSync } from "node:fs";
 import { lapVoiceText } from "@/lib/lapVoiceText";
 import {
@@ -148,6 +151,55 @@ function policySuite() {
   eq(rivalOf("rivalpit:Bob:2"), "Bob", "rival d'un arrêt");
   eq(rivalOf("pos:change"), null, "pas de rival");
 
+  // Gros dégâts : l'essentiel seul, même les alertes de trafic critiques se taisent.
+  {
+    const pol = new RadioPolicy();
+    const keep = (k: string, p: Candidate["prio"]) => pol.filter([c(k, p)], ctx({ crippled: true, phases: false, budgets: false })).length === 1;
+    ok(!keep("approach:Hypercar", "normal"), "hors course : voitures qui arrivent tues");
+    ok(!keep("rejoin:wait", "critical"), "hors course : retour en piste tu");
+    ok(!keep("blue", "normal"), "hors course : drapeau bleu tu");
+    ok(!keep("gap:ahead", "normal"), "hors course : écarts tus");
+    ok(keep("flag:yellow", "critical"), "hors course : drapeaux gardés");
+    ok(keep("pit:box", "critical"), "hors course : stands gardés");
+    ok(keep("mech:detached", "critical"), "hors course : mécanique gardée");
+    ok(keep("hazard:stopped", "critical"), "hors course : danger devant gardé");
+    ok(pol.filter([c("approach:Hypercar", "normal")], ctx({ phases: false, budgets: false })).length === 1, "voiture saine : trafic annoncé");
+  }
+  {
+    const w = new CrippleWatch();
+    const at = (nowS: number, o: Partial<{ damage: number; wheelOff: boolean; speedKmh: number; inPits: boolean }> = {}) =>
+      w.update({ nowS, damage: 0, wheelOff: false, speedKmh: 200, inPits: false, ...o });
+    eq(at(0), false, "voiture saine");
+    eq(at(1, { wheelOff: true, speedKmh: 40 }), true, "roue arrachée : hors course (annoncé une fois)");
+    eq(at(2, { wheelOff: true, speedKmh: 40 }), false, "pas répété");
+    ok(w.active, "état actif");
+    at(30, { damage: 5, inPits: true, speedKmh: 0 });
+    ok(!w.active, "réparée au stand : de nouveau en course");
+    const v = new CrippleWatch();
+    v.noteCrash(100);
+    for (let tt = 100; tt <= 108; tt++) v.update({ nowS: tt, damage: 30, wheelOff: false, speedKmh: 30, inPits: false });
+    ok(!v.active, "8 s au ralenti après le choc : pas encore");
+    for (let tt = 109; tt <= 112; tt++) v.update({ nowS: tt, damage: 30, wheelOff: false, speedKmh: 30, inPits: false });
+    ok(v.active && v.reason === "crawl", "se traîne 10 s après un gros choc : hors course");
+    for (let tt = 113; tt <= 140; tt++) v.update({ nowS: tt, damage: 30, wheelOff: false, speedKmh: 180, inPits: false });
+    ok(!v.active, "roule de nouveau vite 20 s : la radio revient");
+    const k = new CrippleWatch();
+    k.noteCrash(100);
+    for (let tt = 100; tt <= 130; tt++) k.update({ nowS: tt, damage: 12.5, wheelOff: false, speedKmh: 30, inPits: false });
+    ok(!k.active, "petit choc (12,5) puis 30 s au ralenti : pas hors course");
+    const pre = new CrippleWatch();
+    for (let tt = 90; tt <= 99; tt++) pre.update({ nowS: tt, damage: 0, wheelOff: false, speedKmh: 40, inPits: false });
+    pre.noteCrash(99);
+    for (let tt = 99; tt <= 105; tt++) pre.update({ nowS: tt, damage: 30, wheelOff: false, speedKmh: 40, inPits: false });
+    ok(!pre.active, "ralenti d'avant le choc non compté");
+    const h = new CrippleWatch();
+    eq(h.update({ nowS: 0, damage: 50, wheelOff: false, speedKmh: 150, inPits: false }), true, "dégâts lourds : hors course");
+    let again = 0;
+    for (let tt = 1; tt <= 60; tt++) if (h.update({ nowS: tt, damage: 50, wheelOff: false, speedKmh: 180, inPits: false })) again++;
+    ok(!h.active && again === 0, "abîmée mais roule vite : sort de l'état sans y rebasculer");
+    eq(h.update({ nowS: 61, damage: 65, wheelOff: false, speedKmh: 180, inPits: false }), true, "nouveaux dégâts : de nouveau hors course");
+  }
+
   // Régimes.
   let p = new RadioPolicy();
   p.setRegime("battle", 10, 0);
@@ -174,6 +226,7 @@ function policySuite() {
   p = new RadioPolicy();
   eq(p.filter([c("pos:change", "chatty")], ctx({ lap: 0 })).length, 0, "départ : pas de position au 1er tour");
   eq(p.filter([c("formation", "normal")], ctx({ lap: 0, racing: false })).length, 1, "briefing de formation autorisé");
+  eq(p.filter([c("recall:track", "chatty")], ctx({ lap: 0 })).length, 1, "accueil au circuit autorisé avant le départ d'une course");
   p.filter([], ctx({ lap: 1, nowS: 100 }));
   eq(p.filter([c("pos:change", "chatty")], ctx({ lap: 1, nowS: 110 })).length, 0, "moins de 20 s après le tour 1 : silence");
   eq(p.filter([c("pos:change", "chatty")], ctx({ lap: 1, nowS: 125 })).length, 1, "après 20 s : on parle");
@@ -250,13 +303,13 @@ function variantsSuite() {
 // réflexes (spotter, drapeaux jaune/rouge/FCY) restent une phrase unique.
 function variantTemplatesSuite() {
   section("radio — gabarits à variantes (5 langues)");
-  const bundles = { fr, en, es, de, it } as unknown as Record<string, { live: Record<string, unknown> }>;
+  const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT } as unknown as Record<string, { live: Record<string, unknown> }>;
   const varsOf = (s: string) => [...new Set([...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]))].sort().join(",");
   const reflex = (k: string) => k.startsWith("vSpot") || ["vFlagYellow", "vFlagFcy", "vFlagStopped"].includes(k);
   const withVariants: Record<string, Set<string>> = {};
   for (const [lang, b] of Object.entries(bundles)) {
     const keys = new Set<string>();
-    for (const [key, text] of Object.entries(b.live)) {
+    for (const [key, text] of Object.entries(b.live ?? {})) {
       if (!/^v[A-Z]/.test(key) || typeof text !== "string") continue;
       const v = splitVariants(text);
       if (v.length < 2) continue;
@@ -264,7 +317,9 @@ function variantTemplatesSuite() {
       const ref = varsOf(v[0]);
       const odd = v.filter((x) => varsOf(x) !== ref);
       eq(odd, [], `${lang} ${key} : mêmes variables dans chaque variante (${ref || "aucune"})`);
-      ok(v.length <= 3, `${lang} ${key} : au plus 3 variantes`);
+      // Jusqu'à 8 formulations (D-50 : « énormément de variations », ça ne coûte que du stockage).
+      const max = 8;
+      ok(v.length <= max, `${lang} ${key} : au plus ${max} variantes`);
       ok(!reflex(key), `${lang} ${key} : réflexe sans variante`);
     }
     for (const k of ["vBoxBox", "vPuncture"]) ok(splitVariants(String(b.live[k])).length <= 2, `${lang} ${k} : 2 variantes au plus`);
@@ -272,7 +327,7 @@ function variantTemplatesSuite() {
     withVariants[lang] = keys;
   }
   const ref = [...withVariants.fr].sort().join(",");
-  for (const lang of ["en", "es", "de", "it"]) {
+  for (const lang of ["en", "es", "de", "it", "pt", "pt-PT"]) {
     eq([...withVariants[lang]].sort().join(","), ref, `${lang} : mêmes gabarits à variantes qu'en français`);
   }
 }
@@ -339,6 +394,9 @@ function proximitySuite() {
   ok(["PD !", "pé dé", "tarlouze", "trou du cul"].every((word) => isInsult(word, "fr")), "FR : formes courtes et expressions");
   ok(!isInsult("fichier PDF", "fr") && !isInsult("pdv", "fr"), "FR : pd reste un mot entier");
   ok(isInsult("dickhead", "en") && isInsult("maricón", "es") && isInsult("Schwuchtel", "de") && isInsult("testa di cazzo", "it"), "EN/ES/DE/IT : nouvelles entrées");
+  ok(isInsult("porra", "pt") && isInsult("vai tomar no cu", "pt") && isInsult("filho da puta", "pt") && isInsult("Desgraçado!", "pt"), "PT : jurons courants, accents ignorés");
+  ok(!isInsult("quanto combustível eu tenho", "pt") && !isInsult("cuidado com o carro de trás", "pt"), "PT : mots entiers seulement (« cu » ≠ « cuidado »)");
+  eq(withoutInsults("Porra, quanto combustível?", "pt"), "quanto combustivel", "PT : juron retiré avant la question");
   eq(withoutInsults("Trou du cul, combien d’essence ?", "fr"), "combien d essence", "expression retirée avant la question");
   ok(!route("ta mère", "fr").intent, "« ta mère » : aucune intention, l'easter egg répond");
   ok(!!route("putain combien d'essence", "fr").intent, "juron + vraie question : la question gagne");
@@ -462,7 +520,7 @@ function commandsSuite() {
   eq(normalize("drei und vier", "de"), "3 und 4", "« und » entre deux unités : pas un composé");
 
   section("radio — oui / non en reconnaissance stricte");
-  for (const [lang, yes, no] of [["fr", "oui", "non"], ["en", "yes", "no"], ["es", "sí", "no"], ["de", "ja", "nein"], ["it", "sì", "no"]]) {
+  for (const [lang, yes, no] of [["fr", "oui", "non"], ["en", "yes", "no"], ["es", "sí", "no"], ["de", "ja", "nein"], ["it", "sì", "no"], ["pt", "sim", "não"]]) {
     ok(buildGrammar(lang).includes(yes) && buildGrammar(lang).includes(no), `${lang} : dans la grammaire`);
     eq(matchIntent(yes, lang), "yes", `${lang} : « ${yes} »`);
     eq(matchIntent(no, lang), "no", `${lang} : « ${no} »`);
@@ -527,6 +585,10 @@ function commandsSuite() {
   eq(route("solo lo esencial", "es").intent, "radioEssential", "ES");
   eq(route("wo verliere ich zeit", "de").intent, "whereLose", "DE");
   eq(route("silenzio radio", "it").intent, "radioQuiet", "IT");
+  eq(route("só o essencial", "pt").intent, "radioEssential", "PT");
+  eq(route("onde eu perco tempo", "pt").intent, "whereLose", "PT");
+  eq(route("silêncio no rádio", "pt").intent, "radioQuiet", "PT");
+  eq(route("cala a boca", "pt").intent, "mute", "PT : « cala a boca » coupe la radio");
   eq(route("ma bagarre", "fr").intent, "rival", "« ma bagarre » reste une question sur le rival");
 }
 
@@ -565,6 +627,7 @@ function cloudPrepSuite() {
     "vDebriefGain1",
     "vDebriefLost1",
     "vDebriefEnd",
+    "vChequeredHome",
     "vDebriefDnf",
     "vDebriefDq",
     "vRecallIntro",
@@ -703,6 +766,19 @@ function cloudSegmentsSuite() {
   eq(n(28, "it"), ["ventotto"], "IT : ventotto");
   eq(n(23, "it"), ["ventitré"], "IT : ventitré");
   eq(n(1, "it", "masc"), ["un"], "IT : un giro");
+  eq(n(1, "pt"), ["um"], "PT : um");
+  eq(n(2, "pt", "fem"), ["duas"], "PT : duas voltas");
+  eq(n(21, "pt", "fem"), ["vinte e uma"], "PT : vinte e uma voltas");
+  eq(n(32, "pt", "masc"), ["trinta e dois"], "PT : trinta e dois segundos");
+  eq(n(16, "pt"), ["dezesseis"], "PT : dezesseis (Brésil)");
+  eq(n(100, "pt"), ["cem"], "PT : cem");
+  eq(n(103, "pt"), ["cento e", "três"], "PT : cento e três");
+  eq(n(200, "pt", "fem"), ["duzentas"], "PT : duzentas voltas");
+  eq(n(245, "pt"), ["duzentos e", "quarenta e cinco"], "PT : duzentos e quarenta e cinco");
+  eq(formBefore(" voltas restantes", "pt"), "fem", "PT : voltas → uma");
+  eq(formBefore(" segundos", "pt"), "masc", "PT : segundos → um");
+  eq(normalize("vinte e duas voltas", "pt"), "22 voltas", "PT : « vinte e duas » → 22");
+  eq(normalize("Quanto combustível pra trinta e cinco minutos?", "pt"), "quanto combustivel pra 35 minutos", "PT : accents retirés, nombre composé");
   eq(n(1000, "fr"), null, "au-delà de 999 : pas assemblable");
   eq(formBefore(" tours restants", "fr"), "plain", "FR : tours → un");
   eq(formBefore(" minutes restantes", "fr"), "fem", "FR : minutes → une");
@@ -718,6 +794,8 @@ function cloudSegmentsSuite() {
   eq(texts("23.456", "en"), ["twenty-three", "point", "four", "five", "six"], "EN : décimales chiffre par chiffre");
   eq(texts("23.456", "fr"), ["vingt-trois", "virgule", "quatre cent", "cinquante-six"], "FR : décimales en nombre");
   eq(texts("0.05", "it"), ["zero", "virgola", "zero", "cinque"], "zéro de tête conservé");
+  eq(texts("0.4", "pt"), ["zero vírgula quatro"], "PT : zero vírgula quatro");
+  eq(texts("+1.2s", "pt"), ["mais", "um vírgula dois", "segundos"], "PT : signe et secondes");
   eq(texts("+1.2s", "fr"), ["plus", "un virgule deux", "secondes"], "signe et secondes");
   eq(texts("1:42.881", "fr"), ["une", "quarante-deux", "huit cent", "quatre-vingt-un"], "chrono : une, 42, 881");
   eq(texts("Hypercar", "fr"), null, "texte libre : pas un nombre");
@@ -788,6 +866,15 @@ function cloudSegmentsSuite() {
   eq(sayCls("Devant toi, J. Weber, P1 en LMP2, à 1.7 secondes"), null, "nom de pilote : toujours Piper");
   eq(sayCls("Drapeau jaune, attention"), null, "sans chiffre ni classe : chemin des phrases fixes");
   ok(classPieces(clsLex).includes("LMP2") && classPieces(clsLex).length === 3, "morceaux des classes à préparer");
+  // Annonces du stand : la liste des réglages est faite de phrases connues (`live.pitSay*`).
+  eq(say("Je mets des pneus pluie neufs. Dis oui pour confirmer"), ["Je mets", "des pneus pluie neufs", "Dis oui pour confirmer"], "stand : relecture");
+  eq(
+    say("Je mets des pneus mediums neufs, la réparation complète. Pas de tendres sur cette voiture. Dis oui pour confirmer"),
+    ["Je mets", "des pneus mediums neufs", "la réparation complète", "Pas de tendres sur cette voiture", "Dis oui pour confirmer"],
+    "stand : liste + remarque",
+  );
+  eq(say("C'est noté au stand : 121 litres, 26 tours"), ["C'est noté au stand", "cent", "vingt-et-un", "litres", "vingt-six", "tours"], "stand : carburant");
+  eq(say("Je mets Aileron P3. Dis oui pour confirmer"), null, "stand : libellé inconnu → Piper");
   const pauses = assembleSegments("P3, place gagnée", frLex)!.map((x) => x.pauseMs);
   ok(pauses[0] === 0 && pauses[2] > pauses[1], `silence plus long à la virgule (${pauses.join(",")})`);
 
@@ -812,10 +899,12 @@ function cloudSegmentsSuite() {
     const list = entries(b);
     const lex = buildLexicon(lang, list, (s) => s);
     const inv = new Set(segmentInventory(lex));
-    ok(inv.size > 200 && inv.size < 700, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
+    ok(inv.size > 200 && inv.size < 900, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
-    // Plafond relevé avec les annonces du ratio carburant (1.0.11).
-    ok(chars < 11_000, `${lang} : préparation bon marché (${chars} caractères)`);
+    // Plafond relevé avec les annonces du ratio carburant, les réponses chiffrées du stand (1.0.11),
+    // puis les 6 formulations du coach par virage (D-49), puis jusqu'à 8 formulations (D-50),
+    // puis les 3 tournures des conseils locaux (pousser, rythme, relais).
+    ok(chars < 19_000, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;
@@ -886,7 +975,8 @@ function cloudSegmentsSuite() {
       return lapVoiceText(m, (s - m * 60).toFixed(1), tr as never);
     };
     for (const name of ["Autodromo Nazionale Monza", "Circuit de Spa-Francorchamps", "Paul Ricard - ELMS"]) {
-      for (const variant of [0, 1]) {
+      // Toutes les formulations (jusqu'à 8, D-50) : chacune doit se recoller.
+      for (const variant of [0, 1, 2, 3, 4, 5, 6, 7]) {
         const pick = (_k: string, x: string) => {
           const v = splitVariants(x);
           return v[Math.min(variant, v.length - 1)];

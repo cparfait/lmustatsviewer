@@ -33,7 +33,6 @@ import {
   onCoachDrillVerdict,
   onCoachStint,
   onCoachRisk,
-  onCoachEvent,
   setDrillMode,
   setStintMode,
   setRiskMode,
@@ -44,15 +43,9 @@ import {
   setCoachSilenceNote,
   onCoachSilence,
   setCoachPresence,
-  resolveCoachPhrase,
-  setCoachPhraseBank,
   coachCornerEvent,
   type CoachCornerEvent,
 } from "@/lib/coach";
-import {
-  applyOrGeneratePhrasebank,
-  resetPhrasebankApplied,
-} from "@/lib/coachPhrasebank";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { radioLog } from "@/lib/engineer/radioFeedback";
 import { rowAmount, rowPhraseKey } from "@/lib/coach/conditionsDiff";
@@ -76,13 +69,11 @@ export function useCornerCoach() {
   const drillMode = useAppStore((s) => s.coachDrill);
   const stintMode = useAppStore((s) => s.coachStint);
   const riskMode = useAppStore((s) => s.coachRisk);
-  const phrasebankMode = useAppStore((s) => s.coachPhrasebank);
   const rigor = useAppStore((s) => s.coachRigor);
   const strictLimits = useAppStore((s) => s.coachStrictLimits);
   const conditionsNote = useAppStore((s) => s.coachConditionsNote);
   const silenceNote = useAppStore((s) => s.coachSilenceNote);
   const presence = useAppStore((s) => s.coachPresence);
-  const lang = i18n.language;
 
   // Refs « vivantes » : le handler de délivrance est enregistré une seule fois
   // mais doit lire la langue / les traductions courantes (comme `useSpotter`).
@@ -112,10 +103,7 @@ export function useCornerCoach() {
       // Arbitre de ton : un « pousse » (grip inexploité, trop lent à l'apex…)
       // se tait si le carburant, un pneu ou la mécanique commandent de gérer.
       if (PUSH_SUFFIXES.has(msg.suffix) && getSharedTone() === "prudent") return;
-      // Banque de phrases LLM à slots (§10, P4.3) : variante pré-générée (slots
-      // remplis en code) si le mode est actif et couvre ce (virage, diagnostic) ;
-      // sinon repli sur le gabarit déterministe i18n.
-      const base = resolveCoachPhrase(msg) ?? say(msg.suffix, msg.vars);
+      const base = say(msg.suffix, msg.vars);
       if (!base) return;
       // Coach rigoureux : la 1ʳᵉ fois qu'un conseil est dit, on annonce qu'on va
       // vérifier son effet sur les prochains passages.
@@ -157,7 +145,7 @@ export function useCornerCoach() {
       if (disposed) return;
       // Chaque variante est pré-synthétisée : le callout dira l'une d'elles.
       const texts = targets.flatMap((tg) => splitVariants(tRef.current(`live.${tg.suffix}`, tg.vars)));
-      void prewarmSpeech(texts, langRef.current);
+      void prewarmSpeech(texts, langRef.current, "coach");
     });
 
     // Débrief de relais (§11, P4.1) : rapport « 1+1+1 » (progrès / chantier / cap).
@@ -227,11 +215,7 @@ export function useCornerCoach() {
     const offDrill = onCoachDrillVerdict((msg) => {
       if (disposed) return;
       if (!useAppStore.getState().voiceAnnouncements) return;
-      // Verdict fautif = un diagnostic chiffré → éligible à la banque de phrases
-      // (§10) ; verdict propre (`clean`) → gabarit i18n dédié (« validé »).
-      const text =
-        resolveCoachPhrase({ kind: msg.code, corner_uid: msg.corner_uid, sign: msg.sign, vars: msg.vars }) ??
-        say(msg.suffix, msg.vars);
+      const text = say(msg.suffix, msg.vars);
       if (!text) return;
       speak(text, langRef.current, "coach");
       const ev: CoachCornerEvent = {
@@ -324,7 +308,7 @@ export function useCornerCoach() {
       offStint();
       offRisk();
       stopCoachService();
-      clearSpeechCache(); // libère les callouts pré-synthétisés du combo
+      clearSpeechCache("coach"); // libère les callouts du combo, sans toucher à ceux de l'ingénieur
     };
   }, [enabled]);
 
@@ -369,32 +353,4 @@ export function useCornerCoach() {
   useEffect(() => {
     setRiskMode(enabled && isTauri() ? riskMode : false);
   }, [enabled, riskMode]);
-
-  // Banque de phrases LLM à slots (§10, P4.3) : hors chemin critique. À chaque
-  // changement de combo (ou à l'activation du mode en roulage), charge la banque
-  // persistée si compatible, sinon la génère (un appel batch) et la persiste. Le
-  // service reste sur ses gabarits déterministes tant qu'aucune banque n'est posée.
-  useEffect(() => {
-    if (!enabled || !isTauri()) return;
-    if (!phrasebankMode) {
-      setCoachPhraseBank(null);
-      resetPhrasebankApplied();
-      return;
-    }
-    let disposed = false;
-    const tryApply = () => {
-      if (disposed) return;
-      void applyOrGeneratePhrasebank(langRef.current);
-    };
-    tryApply(); // combo courant (mode activé en cours de session)
-    const off = onCoachEvent((ev) => {
-      if (ev.type === "combo-changed") tryApply();
-    });
-    return () => {
-      disposed = true;
-      off();
-      setCoachPhraseBank(null);
-      resetPhrasebankApplied();
-    };
-  }, [enabled, phrasebankMode, lang]);
 }

@@ -21,7 +21,7 @@
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
-import { dropCorrections, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
+import { dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 
 /** Intentions du routeur libre (spotter + intentions à paramètres). */
 export type AnswerIntent =
@@ -55,6 +55,10 @@ export type AnswerIntent =
   | "pressures"
   | "penaltyStatus"
   | "finishPosition"
+  // Conseils locaux (`advice.ts`) : pousser, rythme, allonger le relais.
+  | "canPush"
+  | "paceVerdict"
+  | "extendStint"
   // Réveil radio et note vocale du virage (actions).
   | "alarm"
   | "voiceNote"
@@ -154,6 +158,13 @@ const NUM_WORDS: Record<string, Record<string, number>> = {
     settanta: 70, ottanta: 80, novanta: 90,
     ...itCompounds(),
   },
+  // Portugais (Brésil) : « vinte e dois » se lit dizaine + « e » + unité (plus bas).
+  pt: {
+    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9,
+    dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezasseis: 16,
+    dezessete: 17, dezassete: 17, dezoito: 18, dezenove: 19, dezanove: 19, vinte: 20, trinta: 30, quarenta: 40,
+    cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90,
+  },
 };
 
 /**
@@ -199,6 +210,10 @@ const ORDINALS: Record<string, Record<string, number>> = {
     primo: 1, prima: 1, secondo: 2, seconda: 2, terzo: 3, terza: 3, quarto: 4, quarta: 4, quinto: 5, quinta: 5,
     sesto: 6, sesta: 6, settimo: 7, settima: 7, ottavo: 8, ottava: 8, nono: 9, nona: 9, decimo: 10, decima: 10,
   },
+  pt: {
+    primeiro: 1, primeira: 1, segundo: 2, segunda: 2, terceiro: 3, terceira: 3, quarto: 4, quarta: 4, quinto: 5, quinta: 5,
+    sexto: 6, sexta: 6, setimo: 7, setima: 7, oitavo: 8, oitava: 8, nono: 9, nona: 9, decimo: 10, decima: 10,
+  },
 };
 
 const lng = (lang: string) => {
@@ -213,6 +228,7 @@ const PERCENT: Record<string, string> = {
   es: "por ciento",
   de: "prozent",
   it: "per cento",
+  pt: "por cento",
 };
 
 /** Minuscules, sans accents, ponctuation → espace, nombres en lettres → chiffres. */
@@ -229,7 +245,8 @@ export function normalize(text: string, lang: string): string {
     .replace(/(?<!\d)\.|\.(?!\d)/g, " ")
     .replace(/:/g, " ")
     .replace(/(\d)\s*%/g, `$1 ${PERCENT[l]}`)
-    .replace(/[?!;,«»"()]/g, " ")
+    // Ponctuation, dont « ¿ » et « ¡ » ouvrants de l'espagnol (dictée ponctuée).
+    .replace(/[?!¿¡;,«»"()]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   const words = NUM_WORDS[l];
@@ -283,10 +300,11 @@ export function normalize(text: string, lang: string): string {
       i += 2;
       continue;
     }
-    // Dizaine + unité (« vingt deux », « twenty two », « treinta y dos », « vingt et un »).
+    // Dizaine + unité (« vingt deux », « twenty two », « treinta y dos », « vingt et un »,
+    // « vinte e dois »).
     if (v >= 20 && v % 10 === 0) {
       let j = i + 1;
-      if (toks[j] === "et" || toks[j] === "y" || toks[j] === "and") j++;
+      if (toks[j] === "et" || toks[j] === "y" || toks[j] === "and" || (l === "pt" && toks[j] === "e")) j++;
       const u = words[toks[j]];
       if (u !== undefined && u >= 1 && u <= 9) {
         n = v + u;
@@ -341,8 +359,8 @@ const T: Record<string, Def[]> = {
     { id: "stayOut", family: "command", idioms: ["je reste dehors", "on reste dehors", "je reste en piste", "negatif je reste", "je ne rentre pas", "non je reste", "on ne rentre pas", "je rentre pas"] },
     { id: "watchCancel", family: "command", idioms: ["annule les alertes", "annule mes alertes", "oublie les alertes", "plus d alertes", "annule l alerte", "arrete de surveiller", "efface les alertes"] },
     { id: "ackBox", family: "command", exact: ["compris", "recu", "bien recu", "ok", "d accord", "ok je rentre", "je rentre", "box box", "box", "copie", "ca marche", "c est note"] },
-    { id: "yes", family: "command", exact: ["oui", "ouais", "affirmatif", "oui oui", "oui merci", "volontiers"] },
-    { id: "no", family: "command", exact: ["non", "negatif", "non merci", "pas besoin"] },
+    { id: "yes", family: "command", exact: ["oui", "ouais", "affirmatif", "oui oui", "oui merci", "volontiers", "ok", "okay", "d accord", "oui d accord", "ok d accord", "confirme", "je confirme", "oui je confirme", "confirmer", "confirmation", "c est bon", "oui c est bon", "vas y", "oui vas y", "ok vas y", "valide", "je valide", "oui valide", "c est ca", "oui c est ca", "exact", "exactement", "parfait", "oui parfait", "ca marche", "oui s il te plait", "oui stp", "yes"] },
+    { id: "no", family: "command", exact: ["non", "negatif", "non merci", "pas besoin", "non non", "non annule", "annule", "annuler", "annule l ordre", "laisse tomber", "oublie", "oublie ca", "non laisse tomber", "surtout pas", "pas maintenant", "non c est faux", "c est faux", "non pas ca"] },
     { id: "radioBattle", family: "radio", idioms: ["on se bat", "je me bats", "je suis en bagarre", "mode bagarre", "laisse moi me battre", "je suis en duel"] },
     { id: "radioHome", family: "radio", idioms: ["on ramene la voiture", "je ramene la voiture", "ramener la voiture", "on assure", "on securise"] },
     { id: "radioEssential", family: "radio", idioms: ["juste l essentiel", "que l essentiel", "seulement l essentiel", "parle moins", "moins d annonces", "moins de messages"] },
@@ -361,6 +379,9 @@ const T: Record<string, Def[]> = {
     { id: "pressures", family: "pressure", idioms: ["pression des pneus", "pressions des pneus", "mes pressions", "les pressions", "pressions avant", "pressions arriere", "pression avant", "pression arriere", "quelles pressions"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["ai je 1 penalite", "j ai 1 penalite", "est ce que j ai 1 penalite", "ai je purge", "j ai purge ma penalite", "j ai purge", "ma penalite", "quelle penalite", "penalite en cours", "il me reste 1 penalite", "des penalites"] },
     { id: "finishPosition", family: "position", idioms: ["ou je vais finir", "je vais finir ou", "position finale", "position a l arrivee", "ou je finis", "a quelle place je vais finir"] },
+    { id: "canPush", family: "advice", idioms: ["je peux pousser", "est ce que je peux pousser", "on peut pousser", "je peux attaquer", "je peux y aller", "je peux accelerer", "je peux augmenter le rythme", "je peux hausser le rythme", "je peux mettre du rythme", "je pousse", "j attaque", "je peux attaquer maintenant", "faut il pousser", "je dois pousser"] },
+    { id: "paceVerdict", family: "advice", idioms: ["mon rythme est bon", "mon rythme est correct", "mon rythme ca va", "comment est mon rythme", "c est bon mon rythme", "je roule bien", "je suis rapide", "je suis lent", "je suis assez rapide", "je suis dans le rythme", "j ai le rythme", "je vais vite", "je tourne bien", "rythme est bon"] },
+    { id: "extendStint", family: "advice", idioms: ["allonger le relais", "allonger mon relais", "prolonger le relais", "prolonger mon relais", "etirer le relais", "je peux allonger", "rester plus longtemps dehors", "rester dehors plus longtemps", "je peux rester dehors", "faire 1 tour de plus", "1 tour de plus", "jusqu ou je peux aller", "tenir plus longtemps", "repousser l arret", "retarder l arret"] },
     { id: "repeat", family: "command", exact: ["repete", "tu peux repeter", "redis", "quoi", "pardon", "repete s il te plait"] },
     { id: "mute", family: "command", exact: ["silence", "tais toi", "coupe les annonces", "mute", "chut"] },
     { id: "rateUseful", family: "rate", exact: ["utile", "c est utile", "tres utile", "bonne info"] },
@@ -398,8 +419,8 @@ const T: Record<string, Def[]> = {
     { id: "stayOut", family: "command", idioms: ["i m staying out", "i am staying out", "staying out", "stay out", "negative staying out", "not pitting", "i m not pitting"] },
     { id: "watchCancel", family: "command", idioms: ["cancel the alerts", "cancel alerts", "cancel my alerts", "clear alerts", "stop watching", "forget the alerts"] },
     { id: "ackBox", family: "command", exact: ["copy", "copy that", "understood", "roger", "ok", "okay", "boxing", "box box", "box", "got it", "pitting this lap"] },
-    { id: "yes", family: "command", exact: ["yes", "yeah", "yep", "affirmative", "yes please", "sure"] },
-    { id: "no", family: "command", exact: ["no", "nope", "negative", "no thanks"] },
+    { id: "yes", family: "command", exact: ["yes", "yeah", "yep", "affirmative", "yes please", "sure", "ok", "okay", "confirm", "confirmed", "i confirm", "yes confirm", "go ahead", "yes go ahead", "do it", "yes do it", "correct", "that s right", "that s correct", "copy", "copy that", "roger", "sounds good", "perfect", "please do"] },
+    { id: "no", family: "command", exact: ["no", "nope", "negative", "no thanks", "cancel", "cancel it", "no cancel", "cancel that", "forget it", "forget that", "never mind", "don t", "don t do it", "not now", "wrong"] },
     { id: "radioBattle", family: "radio", idioms: ["we re fighting", "we are fighting", "i m in a battle", "i am in a battle", "battle mode", "let me race"] },
     { id: "radioHome", family: "radio", idioms: ["bring it home", "bring the car home", "bringing it home", "just bring it home"] },
     { id: "radioEssential", family: "radio", idioms: ["just the essentials", "essentials only", "only the essentials", "talk less", "less talking", "fewer calls"] },
@@ -418,6 +439,9 @@ const T: Record<string, Def[]> = {
     { id: "pressures", family: "pressure", idioms: ["tyre pressures", "tire pressures", "my pressures", "front pressures", "rear pressures", "the pressures", "what are my pressures"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["do i have a penalty", "have i got a penalty", "have i served", "did i serve", "my penalty", "what penalty", "any penalty", "penalty status"] },
     { id: "finishPosition", family: "position", idioms: ["where will i finish", "expected finish", "finishing position", "predicted finish", "where am i going to finish"] },
+    { id: "canPush", family: "advice", idioms: ["can i push", "should i push", "can i attack", "can i go for it", "is it ok to push", "can i push now", "can i up the pace", "can i go faster", "ok to push", "do i push", "can we push"] },
+    { id: "paceVerdict", family: "advice", idioms: ["is my pace good", "how is my pace", "how s my pace", "is my pace ok", "am i quick", "am i fast", "am i fast enough", "am i slow", "am i on the pace", "am i going well", "how am i doing on pace", "my pace good"] },
+    { id: "extendStint", family: "advice", idioms: ["extend the stint", "extend my stint", "lengthen the stint", "stay out longer", "can i stay out", "how long can i stay out", "go longer", "one more lap", "1 more lap", "push the stop back", "delay the stop", "how far can i go"] },
     { id: "repeat", family: "command", exact: ["repeat", "say again", "what", "again", "come again", "pardon"] },
     { id: "mute", family: "command", exact: ["mute", "quiet", "shut up", "silence"] },
     { id: "rateUseful", family: "rate", exact: ["useful", "that was useful", "good call", "helpful"] },
@@ -455,8 +479,8 @@ const T: Record<string, Def[]> = {
     { id: "stayOut", family: "command", idioms: ["me quedo fuera", "nos quedamos fuera", "sigo en pista", "no entro", "negativo me quedo"] },
     { id: "watchCancel", family: "command", idioms: ["cancela las alertas", "cancela mis alertas", "borra las alertas", "olvida las alertas"] },
     { id: "ackBox", family: "command", exact: ["entendido", "recibido", "ok", "vale", "de acuerdo", "entro", "box box", "box", "copiado"] },
-    { id: "yes", family: "command", exact: ["si", "claro", "afirmativo", "si gracias"] },
-    { id: "no", family: "command", exact: ["no", "negativo", "no gracias"] },
+    { id: "yes", family: "command", exact: ["si", "claro", "afirmativo", "si gracias", "vale", "ok", "de acuerdo", "confirmo", "si confirmo", "confirmado", "adelante", "si adelante", "hazlo", "correcto", "perfecto", "si por favor", "dale"] },
+    { id: "no", family: "command", exact: ["no", "negativo", "no gracias", "cancela", "cancelalo", "no cancela", "olvidalo", "dejalo", "ahora no", "mejor no"] },
     { id: "radioBattle", family: "radio", idioms: ["estoy peleando", "estamos peleando", "modo batalla", "estoy en una pelea", "dejame pelear"] },
     { id: "radioHome", family: "radio", idioms: ["llevamos el coche a casa", "llevar el coche a casa", "asegurar el coche", "aseguramos"] },
     { id: "radioEssential", family: "radio", idioms: ["solo lo esencial", "lo esencial", "habla menos", "menos mensajes"] },
@@ -475,6 +499,9 @@ const T: Record<string, Def[]> = {
     { id: "pressures", family: "pressure", idioms: ["presion de los neumaticos", "presiones de los neumaticos", "mis presiones", "las presiones", "presiones delanteras", "presiones traseras"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["tengo 1 penalizacion", "tengo penalizacion", "he cumplido", "cumpli la penalizacion", "mi penalizacion", "que penalizacion"] },
     { id: "finishPosition", family: "position", idioms: ["donde voy a terminar", "posicion final", "donde termino", "en que posicion termino"] },
+    { id: "canPush", family: "advice", idioms: ["puedo apretar", "puedo atacar", "puedo empujar", "puedo ir mas rapido", "puedo subir el ritmo", "debo apretar", "aprieto ya", "ataco ya"] },
+    { id: "paceVerdict", family: "advice", idioms: ["mi ritmo es bueno", "como va mi ritmo", "que tal mi ritmo", "voy rapido", "soy rapido", "voy lento", "estoy en ritmo", "tengo buen ritmo", "mi ritmo esta bien"] },
+    { id: "extendStint", family: "advice", idioms: ["alargar el stint", "alargar el relevo", "estirar el stint", "puedo alargar", "quedarme mas tiempo fuera", "aguantar mas fuera", "1 vuelta mas", "retrasar la parada", "hasta donde puedo llegar"] },
     { id: "repeat", family: "command", exact: ["repite", "repitelo", "otra vez", "que", "perdon"] },
     { id: "mute", family: "command", exact: ["silencio", "callate", "calla"] },
     { id: "rateUseful", family: "rate", exact: ["util", "muy util", "buena info"] },
@@ -512,8 +539,8 @@ const T: Record<string, Def[]> = {
     { id: "stayOut", family: "command", idioms: ["ich bleibe draussen", "wir bleiben draussen", "ich komme nicht rein", "negativ ich bleibe", "bleibe draussen"] },
     { id: "watchCancel", family: "command", idioms: ["alarme loschen", "alle alarme loschen", "alarme abbrechen", "vergiss die alarme"] },
     { id: "ackBox", family: "command", exact: ["verstanden", "roger", "ok", "okay", "alles klar", "ich komme rein", "box box", "box", "kopiert"] },
-    { id: "yes", family: "command", exact: ["ja", "jawohl", "ja bitte", "gerne"] },
-    { id: "no", family: "command", exact: ["nein", "negativ", "nein danke"] },
+    { id: "yes", family: "command", exact: ["ja", "jawohl", "ja bitte", "gerne", "ok", "okay", "genau", "richtig", "bestatigt", "ich bestatige", "bestatige", "mach das", "ja mach", "ja mach das", "los", "passt", "in ordnung", "einverstanden", "perfekt", "korrekt"] },
+    { id: "no", family: "command", exact: ["nein", "negativ", "nein danke", "abbrechen", "abbruch", "nein abbrechen", "vergiss es", "lass es", "lieber nicht", "jetzt nicht", "falsch"] },
     { id: "radioBattle", family: "radio", idioms: ["wir kampfen", "ich kampfe", "kampfmodus", "ich bin im zweikampf", "lass mich kampfen"] },
     { id: "radioHome", family: "radio", idioms: ["bring das auto heim", "auto nach hause bringen", "wir bringen es nach hause", "sicher ins ziel"] },
     { id: "radioEssential", family: "radio", idioms: ["nur das wesentliche", "nur das notigste", "weniger funk", "rede weniger"] },
@@ -532,6 +559,9 @@ const T: Record<string, Def[]> = {
     { id: "pressures", family: "pressure", idioms: ["reifendruck", "reifendrucke", "luftdruck", "meine drucke", "druck vorne", "druck hinten"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["habe ich 1 strafe", "hab ich 1 strafe", "strafe abgesessen", "habe ich die strafe abgesessen", "meine strafe", "welche strafe"] },
     { id: "finishPosition", family: "position", idioms: ["wo komme ich an", "wo werde ich ankommen", "zielposition", "endposition", "auf welchem platz komme ich an"] },
+    { id: "canPush", family: "advice", idioms: ["kann ich pushen", "darf ich pushen", "soll ich pushen", "kann ich angreifen", "kann ich attackieren", "kann ich gas geben", "kann ich schneller fahren", "kann ich das tempo erhohen"] },
+    { id: "paceVerdict", family: "advice", idioms: ["ist mein tempo gut", "wie ist mein tempo", "passt mein tempo", "bin ich schnell", "bin ich schnell genug", "bin ich langsam", "mein tempo gut", "fahre ich gut"] },
+    { id: "extendStint", family: "advice", idioms: ["stint verlangern", "den stint verlangern", "kann ich verlangern", "langer draussen bleiben", "langer drin bleiben", "1 runde mehr", "noch 1 runde", "stopp hinauszogern", "stopp verschieben", "wie weit komme ich"] },
     { id: "repeat", family: "command", exact: ["wiederhole", "noch mal", "was", "wie bitte", "nochmal"] },
     { id: "mute", family: "command", exact: ["stumm", "ruhe", "halt den mund"] },
     { id: "rateUseful", family: "rate", exact: ["nutzlich", "hilfreich", "gute info"] },
@@ -569,8 +599,8 @@ const T: Record<string, Def[]> = {
     { id: "stayOut", family: "command", idioms: ["resto fuori", "restiamo fuori", "rimango fuori", "resto in pista", "rimango in pista", "non rientro", "negativo resto fuori", "non mi fermo"] },
     { id: "watchCancel", family: "command", idioms: ["annulla gli avvisi", "annulla i miei avvisi", "cancella gli avvisi", "annulla gli allarmi", "cancella gli allarmi", "dimentica gli avvisi", "annulla l avviso", "smetti di controllare"] },
     { id: "ackBox", family: "command", exact: ["ricevuto", "capito", "ok", "okay", "va bene", "d accordo", "rientro", "box box", "box", "copiato", "chiaro", "perfetto"] },
-    { id: "yes", family: "command", exact: ["si", "certo", "affermativo", "si grazie"] },
-    { id: "no", family: "command", exact: ["no", "negativo", "no grazie"] },
+    { id: "yes", family: "command", exact: ["si", "certo", "affermativo", "si grazie", "ok", "okay", "va bene", "d accordo", "confermo", "si confermo", "confermato", "vai", "si vai", "fallo", "esatto", "corretto", "perfetto", "si per favore"] },
+    { id: "no", family: "command", exact: ["no", "negativo", "no grazie", "annulla", "no annulla", "lascia perdere", "lascia stare", "dimentica", "non ora", "meglio di no", "sbagliato"] },
     { id: "radioBattle", family: "radio", idioms: ["sto lottando", "stiamo lottando", "modalita battaglia", "sono in lotta", "lasciami lottare"] },
     { id: "radioHome", family: "radio", idioms: ["portiamo a casa la macchina", "porta a casa la macchina", "portiamola a casa", "portare a casa la macchina"] },
     { id: "radioEssential", family: "radio", idioms: ["solo l essenziale", "l essenziale", "parla meno", "meno messaggi"] },
@@ -589,6 +619,9 @@ const T: Record<string, Def[]> = {
     { id: "pressures", family: "pressure", idioms: ["pressione delle gomme", "pressioni delle gomme", "pressione gomme", "le mie pressioni", "le pressioni", "pressioni anteriori", "pressioni posteriori"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["ho 1 penalita", "ho penalita", "ho scontato", "ho scontato la penalita", "la mia penalita", "quale penalita"] },
     { id: "finishPosition", family: "position", idioms: ["dove arrivo", "posizione finale", "dove finiro", "dove finisco", "in che posizione arrivo"] },
+    { id: "canPush", family: "advice", idioms: ["posso spingere", "devo spingere", "posso attaccare", "posso andare piu forte", "posso alzare il ritmo", "spingo"] },
+    { id: "paceVerdict", family: "advice", idioms: ["il mio passo e buono", "com e il mio passo", "come va il mio passo", "il mio ritmo e buono", "sono veloce", "sono lento", "vado forte", "vado bene", "sono abbastanza veloce"] },
+    { id: "extendStint", family: "advice", idioms: ["allungare lo stint", "allungare il turno", "prolungare lo stint", "posso allungare", "restare fuori di piu", "restare fuori piu a lungo", "1 giro in piu", "ritardare la sosta", "fin dove posso arrivare"] },
     { id: "repeat", family: "command", exact: ["ripeti", "puoi ripetere", "ripeti per favore", "come", "cosa", "scusa", "di nuovo", "non ho capito"] },
     { id: "mute", family: "command", exact: ["silenzio", "zitto", "stai zitto", "taci", "muto"] },
     { id: "rateUseful", family: "rate", exact: ["utile", "molto utile", "buona info"] },
@@ -596,10 +629,72 @@ const T: Record<string, Def[]> = {
     { id: "rateLate", family: "rate", exact: ["troppo tardi", "in ritardo"] },
     { id: "rateWrong", family: "rate", exact: ["sbagliato", "falso", "non e vero"] },
   ],
+  // Portugais du Brésil : formes parlées (« tô », « tá », « pra », « pro ») comprises,
+  // accents déjà retirés par la normalisation (« combustível » → « combustivel »).
+  pt: [
+    { id: "status", family: "status", idioms: ["como estou", "como estamos", "como esta a corrida", "como ta a corrida", "faz um resumo", "me da um resumo", "resumo", "situacao", "panorama geral", "como ta a situacao"] },
+    { id: "ahead", family: "gap", idioms: ["quem esta na frente", "quem ta na frente", "quem esta na minha frente", "quem ta na minha frente", "na minha frente", "carro da frente", "carro na frente", "piloto da frente", "piloto na frente", "quem vem na frente", "quem e o da frente"] },
+    { id: "behind", family: "gap", idioms: ["quem esta atras", "quem ta atras", "quem esta atras de mim", "quem ta atras de mim", "atras de mim", "carro de tras", "carro atras", "piloto de tras", "piloto atras", "quem vem atras", "quem me segue", "quem ta me seguindo", "quem esta me pressionando", "quem ta me pressionando"] },
+    { id: "gap", family: "gap", idioms: ["qual a diferenca", "qual e a diferenca", "qual diferenca", "quanto de diferenca", "a diferenca", "as diferencas", "diferenca pro da frente", "diferenca pro de tras", "diferenca para o da frente", "diferenca para o de tras", "qual o gap", "o gap", "qual a distancia"], subjects: ["diferenca", "diferencas", "gap", "distancia", "vantagem", "margem"], cues: ["quanto", "qual", "frente", "tras", "atras"] },
+    { id: "closing", family: "rival", idioms: ["to chegando", "estou chegando", "to alcancando", "estou alcancando", "to pegando ele", "estou pegando ele", "to tirando a diferenca", "estou tirando a diferenca", "ele ta chegando", "ele esta chegando", "ele esta se aproximando", "ele ta se aproximando", "estou me aproximando", "to me aproximando", "ele esta fugindo", "ele ta fugindo", "ele esta abrindo", "ele ta abrindo", "to ganhando tempo", "estou ganhando tempo"] },
+    { id: "rival", family: "rival", idioms: ["meu rival", "meu adversario", "a briga", "minha briga", "o duelo", "com quem estou brigando", "com quem to brigando", "com quem eu brigo", "quem e meu rival"] },
+    { id: "position", family: "position", idioms: ["qual minha posicao", "qual a minha posicao", "qual e a minha posicao", "qual posicao", "que posicao", "em que posicao estou", "em que posicao eu estou", "minha posicao", "a minha posicao", "em que lugar estou", "que lugar", "to em quanto", "estou em quanto", "minha colocacao", "qual minha colocacao", "onde estou na classificacao"], subjects: ["posicao", "colocacao", "lugar", "classificacao"], cues: ["qual", "que", "minha", "onde", "quanto"] },
+    { id: "classLeader", family: "position", idioms: ["quem lidera", "quem esta liderando", "quem ta liderando", "quem esta em primeiro", "quem ta em primeiro", "quem e o primeiro", "o lider", "primeiro na", "primeiro em", "lider na", "lider em", "quem esta ganhando", "quem ta ganhando", "quem ganha", "na lideranca"] },
+    { id: "sessionBest", family: "pace", idioms: ["melhor volta da sessao", "melhor tempo da sessao", "volta mais rapida da sessao", "recorde da sessao", "volta mais rapida", "quem e o mais rapido", "quem esta mais rapido", "o mais rapido na pista", "melhor volta da corrida", "melhor tempo da corrida"] },
+    { id: "pace", family: "pace", idioms: ["minha ultima volta", "ultima volta", "minha melhor volta", "melhor volta", "meu ritmo", "meu tempo de volta", "tempo de volta", "meu tempo", "meu melhor tempo", "minha media"], subjects: ["ritmo", "cronometro", "tempos"], cues: ["meu", "qual", "como"] },
+    { id: "stops", family: "pit", idioms: ["quantas paradas", "numero de paradas", "quantos pit stops", "quantos pits", "quantas vezes eu paro", "quantas vezes vou parar", "quantas vezes tenho que parar", "quantas paradas faltam"] },
+    { id: "pitWindow", family: "pit", idioms: ["quando eu paro", "quando paro", "quando devo parar", "quando tenho que parar", "quando eu tenho que parar", "quando vou parar", "quando entro no box", "quando entro nos boxes", "quando eu entro", "janela de parada", "janela de pit", "janela do pit", "ate quando", "em que volta eu paro", "em que volta eu entro", "que volta eu paro", "quando a gente para", "quando paramos", "tenho que parar", "devo parar"] },
+    { id: "pit", family: "pit", idioms: ["se eu parar", "se eu entrar", "se eu entrar no box", "se eu for pro box", "se a gente parar", "onde eu volto", "onde eu saio", "em que posicao eu volto", "em que posicao eu saio", "volto onde", "saio onde"] },
+    { id: "fuel", family: "fuel", idioms: ["quanto combustivel", "quanto de combustivel", "quanta gasolina", "quanto de gasolina", "voltas de combustivel", "voltas de gasolina", "da pra terminar", "da para terminar", "combustivel suficiente", "suficiente pra terminar", "meu consumo", "quanto estou gastando", "quanto to gastando", "consumo por volta", "quanto tem no tanque"], subjects: ["combustivel", "gasolina", "fuel", "tanque", "litros", "autonomia", "consumo"], cues: ["quanto", "quanta", "quantas", "resta", "sobra", "falta", "da", "suficiente", "qual", "tem"] },
+    { id: "tyreTemp", family: "tyres", idioms: ["temperatura dos pneus", "temperatura do pneu", "temperatura pneus", "pneus quentes", "pneus frios", "pneu quente", "pneu frio", "pneus na temperatura", "temperatura da borracha"] },
+    { id: "tyres", family: "tyres", idioms: ["meus pneus", "estado dos pneus", "desgaste dos pneus", "desgaste pneus", "como estao os pneus", "como tao os pneus"], subjects: ["pneus", "pneu", "borracha", "desgaste"], cues: ["estado", "quanto", "como", "qual", "estao"] },
+    { id: "forecast", family: "weather", idioms: ["previsao", "previsao do tempo", "vai chover", "a chuva vem", "chuva chegando", "chuva prevista", "risco de chuva", "chance de chuva", "vem chuva", "vai cair chuva"] },
+    { id: "weather", family: "weather", idioms: ["como esta o tempo", "como ta o tempo", "o clima", "esta chovendo", "ta chovendo", "chove", "temperatura da pista", "temperatura pista", "condicao da pista", "condicoes da pista", "pista seca", "pista molhada"], subjects: ["clima", "chuva", "ceu", "meteorologia"], cues: ["qual", "como", "esta", "ta"] },
+    { id: "traffic", family: "traffic", idioms: ["quando pego o trafego", "quando pego trafego", "o trafego", "tem trafego", "retardatarios", "carros lentos", "carros mais lentos", "quando alcanco os"], subjects: ["trafego", "retardatario", "retardatarios"] },
+    { id: "remaining", family: "remaining", idioms: ["quantas voltas", "voltas restantes", "voltas que faltam", "quantas voltas faltam", "quanto falta", "tempo restante", "quanto tempo", "minutos restantes", "quando termina", "quando acaba", "fim da corrida", "final da corrida"] },
+    { id: "battery", family: "battery", idioms: ["nivel da bateria", "nivel de bateria", "minha bateria", "energia virtual", "minha energia"], subjects: ["bateria", "hibrido", "energia"], cues: ["quanto", "quanta", "nivel", "resta", "sobra"] },
+    { id: "brakeBias", family: "brakes", idioms: ["balanco de freio", "balanco dos freios", "balanco de frenagem", "distribuicao de freio", "distribuicao de frenagem", "repartidor de freio", "brake bias"] },
+    { id: "brakeTemp", family: "brakes", idioms: ["temperatura dos freios", "temperatura do freio", "temperatura freios", "freios quentes", "freios frios", "temperatura dos discos", "temperatura dos meus freios"] },
+    { id: "brakeWear", family: "brakes", idioms: ["pastilhas", "minhas pastilhas", "desgaste dos freios", "desgaste do freio", "desgaste das pastilhas", "meus freios"] },
+    { id: "rivalStops", family: "pit", idioms: ["paradas do lider", "paradas dos adversarios", "quantas paradas o lider fez", "quando o lider para", "quando o lider vai parar", "o lider ja parou", "paradas do carro da frente", "paradas do carro de tras", "quando o carro da frente para", "quando o carro de tras para"] },
+    { id: "tyreChange", family: "tyres", idioms: ["quais pneus troco", "quais pneus trocar", "quantos pneus", "trocar os pneus", "troco os pneus", "chuva ou slick", "slick ou chuva", "chuva ou seco", "seco ou chuva", "pneu de chuva ou slick", "coloco pneu de chuva", "coloco slick"] },
+    { id: "stayOut", family: "command", idioms: ["fico na pista", "vou ficar na pista", "fico fora", "continuo na pista", "nao vou parar", "nao paro", "nao vou entrar", "negativo fico na pista"] },
+    { id: "watchCancel", family: "command", idioms: ["cancela os avisos", "cancelar os avisos", "cancela os alertas", "cancela meus alertas", "esquece os avisos", "esquece os alertas", "cancela o aviso", "cancela o alerta", "para de monitorar", "pare de monitorar"] },
+    { id: "ackBox", family: "command", exact: ["recebido", "entendido", "ok", "okay", "beleza", "combinado", "box box", "box", "copiado", "copiei", "claro", "perfeito", "to entrando", "entrando", "positivo"] },
+    { id: "yes", family: "command", exact: ["sim", "claro", "afirmativo", "sim obrigado", "ok", "okay", "beleza", "pode ser", "confirmo", "sim confirmo", "confirmado", "vai", "pode ir", "manda", "faz isso", "isso", "isso mesmo", "exato", "correto", "perfeito", "sim por favor", "positivo", "bora"] },
+    { id: "no", family: "command", exact: ["nao", "negativo", "nao obrigado", "cancela", "nao cancela", "deixa pra la", "deixa", "esquece", "agora nao", "melhor nao", "errado"] },
+    { id: "radioBattle", family: "radio", idioms: ["estou brigando", "to brigando", "estamos brigando", "modo batalha", "modo briga", "estou numa briga", "me deixa brigar", "deixa eu brigar"] },
+    { id: "radioHome", family: "radio", idioms: ["leva o carro pra casa", "levar o carro pra casa", "vamos levar o carro pra casa", "leva o carro ate o fim", "levar o carro ate o final", "trazer o carro inteiro"] },
+    { id: "radioEssential", family: "radio", idioms: ["so o essencial", "apenas o essencial", "o essencial", "fala menos", "menos mensagens", "menos conversa"] },
+    { id: "radioQuiet", family: "radio", idioms: ["silencio no radio", "silencio de radio", "quieto ate a volta", "silencio ate a volta", "nao fala comigo", "me deixa em paz", "me deixa quieto"] },
+    { id: "radioNormal", family: "radio", idioms: ["pode voltar a falar", "volta a falar", "volta com os avisos", "retoma os avisos", "avisos normais", "a briga acabou", "a batalha acabou"] },
+    { id: "lapPrefEvery", family: "lapPref", idioms: ["tempo a cada volta", "tempos a cada volta", "me fala todos os tempos", "todos os meus tempos"] },
+    { id: "lapPrefEvery", family: "lapPref", exact: ["toda volta", "a cada volta", "cada volta"] },
+    { id: "lapPrefBest", family: "lapPref", idioms: ["so minhas melhores voltas", "so as melhores voltas", "so os recordes"] },
+    { id: "lapPrefBest", family: "lapPref", exact: ["as melhores", "so as melhores"] },
+    { id: "lapPrefNone", family: "lapPref", idioms: ["sem tempos", "chega de tempos", "nenhum tempo"] },
+    { id: "lapPrefNone", family: "lapPref", exact: ["nenhum"] },
+    { id: "lapPrefAuto", family: "lapPref", idioms: ["tempos como antes", "tempos normais"] },
+    { id: "lapPrefAuto", family: "lapPref", exact: ["como antes", "como agora"] },
+    { id: "coachMe", family: "coach", idioms: ["me treina", "me ajuda a melhorar", "me faz andar mais rapido", "me da uma dica de pilotagem", "dica de pilotagem", "como andar mais rapido", "como ser mais rapido"] },
+    { id: "whereLose", family: "coach", idioms: ["onde eu perco", "onde perco", "onde perco tempo", "onde estou perdendo", "onde to perdendo", "meu ponto fraco", "em que curva eu perco", "em qual curva eu perco"] },
+    { id: "pressures", family: "pressure", idioms: ["pressao dos pneus", "pressoes dos pneus", "pressao pneus", "minhas pressoes", "as pressoes", "pressao dianteira", "pressao traseira", "pressoes dianteiras", "pressoes traseiras", "calibragem"] },
+    { id: "penaltyStatus", family: "penalty", idioms: ["tenho 1 penalidade", "tenho 1 punicao", "tenho penalidade", "tenho punicao", "tenho alguma punicao", "tenho alguma penalidade", "cumpri a penalidade", "cumpri a punicao", "minha penalidade", "minha punicao", "qual penalidade", "qual punicao"] },
+    { id: "finishPosition", family: "position", idioms: ["onde vou terminar", "onde eu termino", "posicao final", "onde vou chegar", "em que posicao vou terminar", "em que posicao termino"] },
+    { id: "canPush", family: "advice", idioms: ["posso acelerar", "posso atacar", "posso forcar", "posso puxar", "posso empurrar", "posso subir o ritmo", "devo acelerar", "devo atacar", "posso apertar"] },
+    { id: "paceVerdict", family: "advice", idioms: ["meu ritmo esta bom", "meu ritmo ta bom", "o meu ritmo esta bom", "como esta meu ritmo", "como esta o meu ritmo", "estou rapido", "to rapido", "estou lento", "estou no ritmo", "estou a andar bem"] },
+    { id: "extendStint", family: "advice", idioms: ["esticar o stint", "alongar o stint", "prolongar o stint", "posso esticar", "ficar mais tempo na pista", "ficar mais tempo fora", "1 volta a mais", "mais 1 volta", "adiar a parada", "adiar a paragem", "ate onde posso ir"] },
+    { id: "repeat", family: "command", exact: ["repete", "repita", "pode repetir", "repete por favor", "repete ai", "como", "o que", "que", "hein", "de novo", "nao entendi", "fala de novo"] },
+    { id: "mute", family: "command", exact: ["silencio", "quieto", "fica quieto", "fica calado", "calado", "cala a boca", "cala boca", "mudo"] },
+    { id: "rateUseful", family: "rate", exact: ["util", "muito util", "boa informacao", "boa info"] },
+    { id: "rateUseless", family: "rate", exact: ["inutil", "nao serve", "nao ajuda", "nao foi util"] },
+    { id: "rateLate", family: "rate", exact: ["tarde demais", "muito tarde", "atrasado"] },
+    { id: "rateWrong", family: "rate", exact: ["errado", "falso", "nao e verdade", "ta errado", "esta errado"] },
+  ],
 };
 
 /** Paires de familles qui ne rendent pas une question ambiguë. */
-const BENIGN = new Set(["fuel|remaining", "gap|pit", "pit|tyres", "tyres|weather", "gap|rival", "gap|position", "pit|traffic"]);
+const BENIGN = new Set(["fuel|remaining", "gap|pit", "pit|tyres", "tyres|weather", "gap|rival", "gap|position", "pit|traffic", "advice|pace", "advice|pit", "advice|command", "advice|fuel", "advice|tyres"]);
 const benign = (a: string, b: string) => a === b || BENIGN.has([a, b].sort().join("|"));
 
 const tokenSet = (s: string) => new Set(s.split(" "));
@@ -628,21 +723,25 @@ export function extractEntities(norm: string, lang: string): Entities {
   else if (/ (lmp ?3|l m p ?3) /.test(n)) e.cls = "LMP3";
   else if (/ (lm ?gt ?3|gt ?3|g t ?3) /.test(n)) e.cls = "GT3";
   else if (/ (gte|g t e) /.test(n)) e.cls = "GTE";
-  else if (/ (nascar|nascars|garage 56|stock ?cars?) /.test(n)) e.cls = "NASCAR";
-  if (/ (au general|general|overall|absolu|gesamt|insgesamt|en la general|generale|assoluta|assoluto) /.test(n)) e.overall = true;
+  // « NASCAR » = la Camaro ; le live ne donne que l'équipage (« Hendrick Motorsport 2023 #24:LM »),
+  // pas le modèle : on vise sa classe, exacte tant que la Camaro y est seule (LMU 1.5).
+  else if (/ (innovative|nascar|nascars|camaro|garage 56|stock ?cars?) /.test(n)) e.cls = "Innovative";
+  if (/ (au general|general|overall|absolu|gesamt|insgesamt|en la general|generale|assoluta|assoluto|geral|na geral|no geral) /.test(n)) e.overall = true;
   const pm =
     / p ?(\d{1,2}) /.exec(n) ??
-    / (?:position|place|posicion|puesto|platz|rang|posizione) (\d{1,2}) /.exec(n) ??
-    / (\d{1,2}) ?(?:e|eme|er|th|st|nd|rd|ter|te) /.exec(n);
+    / (?:position|place|posicion|puesto|platz|rang|posizione|posicao|lugar) (\d{1,2}) /.exec(n) ??
+    / (\d{1,2}) ?(?:e|eme|er|th|st|nd|rd|ter|te|º|ª) /.exec(n);
   if (pm) e.pos = Number(pm[1]);
   else {
     const ord = ORDINALS[lng(lang)];
     const word = norm.split(" ").find((w) => ord[w] !== undefined);
     if (word) e.pos = ord[word];
   }
-  const cm = / (?:la|le|numero|number|no|nummer|#|voiture|car|coche|auto|wagen|el|der|die|das|macchina|vettura) (\d{1,3}) /.exec(n);
+  const cm = / (?:la|le|numero|number|no|nummer|#|voiture|car|coche|auto|wagen|el|der|die|das|macchina|vettura|carro) (\d{1,3}) /.exec(n) ??
+    // « o 14 » en portugais seulement (« o » = « ou » en espagnol et en italien).
+    (lng(lang) === "pt" ? / o (\d{1,3}) /.exec(n) : null);
   if (cm) e.carNo = cm[1];
-  const lm = / (?:tour|lap|vuelta|runde|giro) (\d{1,3}) /.exec(n);
+  const lm = / (?:tour|lap|vuelta|runde|giro|volta) (\d{1,3}) /.exec(n);
   if (lm) e.lap = Number(lm[1]);
   return e;
 }
@@ -655,18 +754,19 @@ const WATCH_TRIGGERS: Record<string, string[]> = {
   es: ["avisame cuando", "avisame si", "dime cuando", "alertame cuando", "avisa cuando"],
   de: ["sag mir wenn", "sag mir bescheid wenn", "sag bescheid wenn", "warn mich wenn", "melde dich wenn", "gib mir bescheid wenn"],
   it: ["dimmi quando", "avvisami quando", "avvisami se", "fammi sapere quando", "fammi sapere se", "avvertimi quando", "avvertimi se", "segnalami quando"],
+  pt: ["me avisa quando", "me avise quando", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando"],
 };
 
 const W = {
   time: /(\d+) ?(minutes?|min|minutos?|minuten?|minut[oi])/,
-  laps: /(\d+) ?(tours?|laps?|vueltas?|runden?|gir[oi])/,
+  laps: /(\d+) ?(tours?|laps?|vueltas?|runden?|gir[oi]|voltas?)/,
   secs: /(\d+(?:[.,]\d+)?) ?(secondes?|seconds?|sec|segundos?|sekunden?|second[oi])/,
-  fuel: / (essence|carburant|fuel|gasolina|combustible|sprit|benzin|kraftstoff|autonomie|range|autonomia|reichweite|benzina|carburante) /,
-  pit: / (s arrete|arrete|au stand|aux stands|rentre|pits|pit|boxes|box|boxt|para|entra|reinkommt|stoppt|boxen|rientra|si ferma|ferma) /,
-  rain: / (pluie|pleut|pleuvoir|rain|raining|lluvia|llueve|llover|regen|regnet|pioggia|piove|piovere|piovera) /,
-  ahead: / (devant|ahead|in front|delante|vor mir|vorne|davanti) /,
-  behind: / (derriere|behind|detras|hinter mir|hinten|dietro) /,
-  leader: / (leader|premier|en tete|first|lider|primero|fuhrende|erster|primo|in testa) /,
+  fuel: / (essence|carburant|fuel|gasolina|combustible|sprit|benzin|kraftstoff|autonomie|range|autonomia|reichweite|benzina|carburante|combustivel) /,
+  pit: / (s arrete|arrete|au stand|aux stands|rentre|pits|pit|boxes|box|boxt|para|entra|reinkommt|stoppt|boxen|rientra|si ferma|ferma|parar|entrar|entra no box|vai pro box) /,
+  rain: / (pluie|pleut|pleuvoir|rain|raining|lluvia|llueve|llover|regen|regnet|pioggia|piove|piovere|piovera|chuva|chove|chover|chovendo) /,
+  ahead: / (devant|ahead|in front|delante|vor mir|vorne|davanti|frente) /,
+  behind: / (derriere|behind|detras|hinter mir|hinten|dietro|atras|tras) /,
+  leader: / (leader|premier|en tete|first|lider|primero|fuhrende|erster|primo|in testa|primeiro) /,
 };
 
 export function isWatchRequest(norm: string, lang: string): boolean {
@@ -695,7 +795,7 @@ export function parseWatch(norm: string, ent: Entities): WatchSpec | null {
     const s = secs ? Number(secs[1].replace(",", ".")) : DEFAULTS.gapS;
     return W.behind.test(n) ? { kind: "gapBehind", seconds: s } : { kind: "gapAhead", seconds: s };
   }
-  if (/ (fin|end|final|ende|fine) /.test(n)) return { kind: "timeLeft", minutes: DEFAULTS.timeLeftMin };
+  if (/ (fin|end|final|ende|fine|fim) /.test(n)) return { kind: "timeLeft", minutes: DEFAULTS.timeLeftMin };
   return null;
 }
 
@@ -714,9 +814,9 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitTyresRear", /(^| )(change|mets|monte) (les |des )?pneus arriere( |$)/],
     ["pitWet", /^(box )?(mets|monte|passe) (moi )?(des |les )?(pneus )?pluie( |$)/],
     ["pitDry", /^(box )?(mets|monte|passe) (moi )?(des |les )?(pneus )?(slicks|secs)( |$)/],
-    ["pitRepairAll", /(^| )(repare tout|reparation complete|repare toute la voiture)( |$)/],
-    ["pitRepairBody", /(^| )(repare (la )?carrosserie|carrosserie seulement)( |$)/],
-    ["pitRepairNone", /(^| )(ne repare rien|ne repare pas|pas de reparation)( |$)/],
+    ["pitRepairAll", lexOf("fr").repairAll],
+    ["pitRepairBody", lexOf("fr").repairBody],
+    ["pitRepairNone", lexOf("fr").repairNone],
     ["pitServePenalty", /^(box )?(purge|sers|fais) (la |ma )?penalite( |$)/],
     ["pitUndo", /(^| )(annule (le |mon )?dernier ordre|annule (le |la )?(reglage|changement) du stand|oublie (le |mon )?dernier ordre)( |$)/],
     ["pitPlan", /(^| )(programme du stand|plan d arret|plan de l arret|menu des stands|qu est ce qu on fait au stand|reglages du stand)( |$)/],
@@ -731,9 +831,9 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitTyresRear", /(^| )(change|fit) (the )?rear (tyres|tires)( |$)/],
     ["pitWet", /(^| )(fit|put on|give me) (the )?(wets|wet (tyres|tires)|rain (tyres|tires))( |$)/],
     ["pitDry", /(^| )(fit|put on|give me) (the )?(slicks|dry (tyres|tires))( |$)/],
-    ["pitRepairAll", /(^| )(repair (all|everything)|full repair)( |$)/],
-    ["pitRepairBody", /(^| )(repair (the )?body(work)?|body(work)? only)( |$)/],
-    ["pitRepairNone", /(^| )(no repairs?|don t repair)( |$)/],
+    ["pitRepairAll", lexOf("en").repairAll],
+    ["pitRepairBody", lexOf("en").repairBody],
+    ["pitRepairNone", lexOf("en").repairNone],
     ["pitServePenalty", /^(box )?serve (the |my )?penalty( |$)/],
     ["pitUndo", /(^| )(undo (the |my )?last (order|pit order|change)|cancel (the |my )?last (order|pit order))( |$)/],
     ["pitPlan", /(^| )(pit plan|pit stop plan|what are the pit actions|what s the pit plan)( |$)/],
@@ -748,9 +848,9 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitTyresRear", /(^| )(cambia|pon) (los )?neumaticos traseros( |$)/],
     ["pitWet", /^(pon|monta) (los )?(neumaticos de )?lluvia( |$)/],
     ["pitDry", /^(pon|monta) (los )?(slicks|neumaticos de seco)( |$)/],
-    ["pitRepairAll", /(^| )(repara todo|reparacion completa)( |$)/],
-    ["pitRepairBody", /(^| )(repara (la )?carroceria|solo carroceria)( |$)/],
-    ["pitRepairNone", /(^| )(no repares nada|sin reparaciones)( |$)/],
+    ["pitRepairAll", lexOf("es").repairAll],
+    ["pitRepairBody", lexOf("es").repairBody],
+    ["pitRepairNone", lexOf("es").repairNone],
     ["pitServePenalty", /^(cumple|cumplir) (la |mi )?penalizacion( |$)/],
     ["pitUndo", /(^| )(anula (la |mi )?ultima orden|deshaz (la |mi )?ultima orden)( |$)/],
     ["pitPlan", /(^| )(plan de parada|menu de boxes|que hacemos en boxes)( |$)/],
@@ -765,9 +865,9 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitTyresRear", /(^| )(hinterreifen wechseln|neue hinterreifen)( |$)/],
     ["pitWet", /(^| )(regenreifen drauf|auf regenreifen)( |$)/],
     ["pitDry", /(^| )(slicks drauf|auf slicks)( |$)/],
-    ["pitRepairAll", /(^| )(alles reparieren|komplett reparieren)( |$)/],
-    ["pitRepairBody", /(^| )(karosserie reparieren|nur karosserie)( |$)/],
-    ["pitRepairNone", /(^| )(nichts reparieren|keine reparatur)( |$)/],
+    ["pitRepairAll", lexOf("de").repairAll],
+    ["pitRepairBody", lexOf("de").repairBody],
+    ["pitRepairNone", lexOf("de").repairNone],
     ["pitServePenalty", /(^| )(strafe absitzen|strafe abbussen)( |$)/],
     ["pitUndo", /(^| )(letzten befehl (zurucknehmen|ruckgangig|stornieren)|mach den letzten befehl ruckgangig)( |$)/],
     ["pitPlan", /(^| )(boxenplan|was machen wir an der box|boxenstopp plan)( |$)/],
@@ -782,17 +882,34 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitTyresRear", /(^| )(cambia|monta) (le )?gomme posteriori( |$)/],
     ["pitWet", /^(monta|metti) (le )?(gomme da )?pioggia( |$)/],
     ["pitDry", /^(monta|metti) (le )?(slick|gomme da asciutto)( |$)/],
-    ["pitRepairAll", /(^| )(ripara tutto|riparazione completa)( |$)/],
-    ["pitRepairBody", /(^| )(ripara (la )?carrozzeria|solo carrozzeria)( |$)/],
-    ["pitRepairNone", /(^| )(non riparare niente|nessuna riparazione)( |$)/],
+    ["pitRepairAll", lexOf("it").repairAll],
+    ["pitRepairBody", lexOf("it").repairBody],
+    ["pitRepairNone", lexOf("it").repairNone],
     ["pitServePenalty", /^(sconta|scontare) (la )?penalita( |$)/],
     ["pitUndo", /(^| )(annulla (l )?ultimo ordine|annulla l ultima modifica)( |$)/],
     ["pitPlan", /(^| )(piano della sosta|cosa facciamo ai box|menu dei box)( |$)/],
   ],
+  pt: [
+    ["pitFuelEnd", /(^| )((coloca|poe|bota|abastece) .*(combustivel|gasolina|energia) .*(fim|final|terminar)|(combustivel|gasolina) ate o (fim|final))( |$)/],
+    ["pitFuelAdd", /(^| )(coloca|poe|bota|adiciona|acrescenta) \d+ ?(l|litro|litros)( |$)/],
+    ["pitEnergy", /(^| )(coloca|poe|bota|ajusta) .*energia .*\d+/],
+    ["pitTyresAll", /(^| )((troca|coloca|bota|poe) (os )?(quatro|4) pneus|(quatro|4) pneus novos|(coloca|bota) pneus novos|troca todos os pneus)( |$)/],
+    ["pitTyresNone", /(^| )(sem pneus|sem troca de pneus|nao troca os pneus|nao troque os pneus|mantem os pneus|mantenha os pneus)( |$)/],
+    ["pitTyresFront", /(^| )(troca|coloca|bota) (os )?pneus dianteiros( |$)/],
+    ["pitTyresRear", /(^| )(troca|coloca|bota) (os )?pneus traseiros( |$)/],
+    ["pitWet", /^(coloca|poe|bota|monta) (os )?(pneus )?(de )?chuva( |$)/],
+    ["pitDry", /^(coloca|poe|bota|monta) (os )?(slicks?|pneus de seco|pneus slick)( |$)/],
+    ["pitRepairAll", lexOf("pt").repairAll],
+    ["pitRepairBody", lexOf("pt").repairBody],
+    ["pitRepairNone", lexOf("pt").repairNone],
+    ["pitServePenalty", /^(cumpre|cumprir|paga|pagar) (a )?(penalidade|punicao)( |$)/],
+    ["pitUndo", /(^| )(cancela (a |o )?ultima ordem|cancela (a )?ultima alteracao|desfaz (a )?ultima ordem)( |$)/],
+    ["pitPlan", /(^| )(plano de parada|plano do pit|o que vamos fazer no box|o que a gente faz no box|menu do box|menu dos boxes)( |$)/],
+  ],
 };
 
 /** Question plutôt qu'ordre (« ai-je purgé ma pénalité ? ») : jamais une commande. */
-const ASKING = /(^| )(ai je|est ce que|j ai|do i|have i|did i|tengo|he|habe ich|hab ich|ho|devo|dois je|faut il|should i|need)( |$)/;
+const ASKING = /(^| )(ai je|est ce que|j ai|do i|have i|did i|tengo|he|habe ich|hab ich|ho|devo|dois je|faut il|should i|need|tenho|eu tenho)( |$)/;
 
 /** Commande du menu des stands dite à la voix, ou null. */
 export function parsePitCommand(norm: string, lang: string): PitCmd | null {
@@ -803,14 +920,71 @@ export function parsePitCommand(norm: string, lang: string): PitCmd | null {
       legacy = cmd;
       break;
     }
+  // « Charge le plan d'arrêt » : appliquer le plan, pas le relire.
+  const applyPlan = (NEXT_STOP[lng(lang)] ?? NEXT_STOP.en).apply.test(` ${norm} `);
+  if (legacy === "pitPlan" && applyPlan) return "pitNextStop";
   if (legacy === "pitPlan" || legacy === "pitUndo") return legacy;
   // Question, condition, constat, autre pilote : jamais un ordre.
-  if (notAnOrder(norm, lang)) return null;
+  if (notAnOrder(norm, lang)) return applyPlan ? "pitNextStop" : null;
   const order = parsePitOrder(norm, lang);
+  // « Prépare le prochain arrêt » : seulement si la phrase ne dit pas quoi y faire
+  // (« mets des mediums au prochain arrêt » reste un ordre de pneus).
+  if (!orderSize(order) && (applyPlan || isNextStopOrder(norm, lang))) return "pitNextStop";
   if (!order) return legacy;
   // Un seul réglage que la commande simple sait déjà faire : on la garde.
   if (legacy && orderSize(order) === 1 && !order.box && dropCorrections(norm, lang) === norm && simpleCmdOf(order) === legacy) return legacy;
   return "pitOrder";
+}
+
+// ── « Prépare le prochain arrêt » (arrêt suivant de la page Stratégie) ──────
+// Les pilotes le disent de mille façons : un verbe d'action ET un nom d'arrêt, dans
+// n'importe quel ordre (« bereite den nächsten Stopp vor », « le prochain arrêt, tu
+// me le prépares »), ou une phrase qui renvoie au plan (« applique la stratégie »,
+// « box comme prévu »).
+interface NextStopLex {
+  verb: RegExp;
+  noun: RegExp;
+  apply: RegExp;
+}
+
+const NEXT_STOP: Record<string, NextStopLex> = {
+  fr: {
+    verb: / (prepare|prepares|preparez|preparer|prepa|regle|regles|reglez|regler|programme|programmes|programmer|mets|met|mettez|mettre|applique|appliques|appliquez|appliquer|charge|charges|chargez|charger|configure|configures|configurer|cale|cales|caler|lance|enregistre|enregistrer|organise|organiser|pose|poser|valide|valider|occupe toi|prevois|prevoir) /,
+    noun: / (le |la |l |mon |ma |notre |au |du )?(prochain|prochaine|prochains) (arret|arrets|stop|pit stop|pit|passage au stand|passage aux stands|passage stand|ravito|ravitaillement|box|entree au stand|entree aux stands)|(arret|stop|ravito|passage au stand) (suivant|prevu|planifie|programme)|(arret|stop|ravito|passage au stand) (d apres|selon|de) (la |le |ma |mon )?(strategie|strat|plan|feuille) /,
+    apply: / ((applique|appliquer|appliquez|suis|suivre|charge|charger|chargez|utilise|utiliser|lance|lancer|prends|prendre) (la |le |ma |mon |notre )?(strategie|strat|plan|plan d arret|plan d arrets|feuille de relais)|(selon|d apres|comme dans|suivant) (la |le |ma |mon )?(strategie|strat|plan|feuille de relais)|(arret|stop|box|ravito) comme prevu|comme prevu (au|pour le) (prochain )?(arret|stop)) /,
+  },
+  en: {
+    verb: / (set|setup|set up|prepare|prep|program|programme|apply|load|configure|ready|queue|queue up|line up|sort|sort out|arrange|input|put in|lock in) /,
+    noun: / (the |my |our )?(next|following|upcoming|coming) (pit stop|stop|pit|box|stint change|service)|(planned|scheduled) (pit stop|stop|pit)|(pit stop|stop|pit) (from|per|as per|according to) (the |my |our )?(strategy|strat|plan|sheet) /,
+    apply: / ((apply|follow|load|use|run|go with|stick to) (the |my |our )?(strategy|strat|plan|pit plan|stint plan|stint sheet)|(as per|per|according to|from|following) (the |my |our )?(strategy|strat|plan|stint sheet)|(stop|pit|box) as planned|as planned (for|at) the next (stop|pit)) /,
+  },
+  es: {
+    verb: / (prepara|preparame|preparad|preparar|configura|configurame|configurar|ajusta|ajustame|ajustar|pon|ponme|poner|aplica|aplicar|carga|cargar|programa|programar|deja|dejame|ten|organiza|organizar|haz|hazme) /,
+    noun: / (la |mi |nuestra )?(proxima|siguiente) (parada|entrada a boxes|entrada en boxes|pasada por boxes)|(proximo|siguiente) (pit|pit stop|box|repostaje)|parada (siguiente|prevista|planificada|programada)|parada (segun|de) (la |mi )?(estrategia|plan) /,
+    apply: / ((aplica|aplicar|sigue|seguir|carga|cargar|usa|usar) (la |el |mi )?(estrategia|plan|plan de paradas)|(segun|como dice|conforme a) (la |el |mi )?(estrategia|plan)|(parada|box|boxes) como (estaba )?previst[oa]) /,
+  },
+  de: {
+    verb: / (bereite|bereit|vorbereiten|bereitmachen|stell|stelle|einstellen|lade|laden|setz|setze|setzen|programmier|programmiere|programmieren|mach|mache|richte|einrichten|ubernimm|ubernehmen|wende|anwenden|leg|lege|klarmachen|fertigmachen) /,
+    noun: / (den |meinen |unseren )?(nachsten|nachste|nachster|kommenden|folgenden) (stopp|stop|boxenstopp|halt|tankstopp|boxenhalt|box)|(geplanten|geplante|geplanter) (stopp|boxenstopp|halt)|(stopp|boxenstopp) (laut|nach|gemass|aus) (der |dem |meiner |meinem )?(strategie|plan) /,
+    apply: / ((strategie|plan|boxenplan) (anwenden|ubernehmen|laden|einstellen|befolgen)|(wende|ubernimm|lade|befolge|folge) (die |den |der |dem |meine |meinen )?(strategie|plan)|(laut|nach|gemass) (der |dem |meiner |meinem )?(strategie|plan)|(stopp|box|boxenstopp) wie geplant) /,
+  },
+  it: {
+    verb: / (prepara|preparami|preparate|preparare|imposta|impostami|impostare|applica|applicare|carica|caricare|programma|programmare|metti|mettimi|sistema|sistemare|configura|configurare|organizza|organizzare) /,
+    noun: / (la |il |mia |mio )?(prossima|prossimo|successiva|successivo) (sosta|pit|pit stop|stop|rientro ai box|rientro|box)|sosta (successiva|prevista|programmata|pianificata)|sosta (secondo|da|come da) (la |il )?(strategia|piano) /,
+    apply: / ((applica|applicare|segui|seguire|carica|caricare|usa|usare) (la |il |mia |mio )?(strategia|piano|piano delle soste)|(secondo|come da|in base a|da) (la |il |mia |mio )?(strategia|piano)|(sosta|box) come previst[oa]) /,
+  },
+  pt: {
+    verb: / (prepara|prepare|preparar|configura|configure|configurar|ajusta|ajuste|ajustar|coloca|coloque|colocar|bota|aplica|aplique|aplicar|carrega|carregue|carregar|programa|programe|programar|organiza|organize|organizar|deixa|deixe|arruma|arrume) /,
+    noun: / (a |o |minha |meu |nossa )?(proxima|proximo|seguinte) (parada|pit|pit stop|stop|entrada no box|entrada nos boxes|box)|parada (seguinte|prevista|programada|planejada)|parada (segundo|conforme|de acordo com) (a |o )?(estrategia|plano) /,
+    apply: / ((aplica|aplicar|aplique|segue|seguir|siga|carrega|carregar|carregue|usa|usar|use) (a |o |minha |meu )?(estrategia|plano|plano de paradas)|(segundo|conforme|de acordo com|pela|pelo) (a |o |minha |meu )?(estrategia|plano)|(parada|box) como (estava )?(previst[oa]|planejad[oa]|combinad[oa])) /,
+  },
+};
+
+/** Verbe d'action + nom d'arrêt, dans n'importe quel ordre. */
+export function isNextStopOrder(norm: string, lang: string): boolean {
+  const L = NEXT_STOP[lng(lang)] ?? NEXT_STOP.en;
+  const n = ` ${norm} `;
+  return L.apply.test(n) || (L.verb.test(n) && L.noun.test(n));
 }
 
 /** Commande simple équivalente à un ordre d'un seul réglage (null : aucune). */
@@ -821,8 +995,11 @@ function simpleCmdOf(o: PitOrder): PitCmd | null {
     if (o.fuel.kind === "pct") return "pitEnergy";
     return null;
   }
+  if (o.adjust?.length) return null;
   if (o.tyres) {
     if (o.tyres.kind === "keep") return "pitTyresNone";
+    if (o.tyres.wheels?.length) return null;
+    if (o.tyres.axle === "left" || o.tyres.axle === "right") return null;
     if (o.tyres.compound === "wet") return "pitWet";
     if (o.tyres.compound === "dry") return "pitDry";
     if (o.tyres.compound) return null;
@@ -839,6 +1016,7 @@ const ALARM_RX: Record<string, RegExp> = {
   es: /(^| )(despiertame|alarma|recuerdame)( |$)/,
   de: /(^| )(weck mich|wecker|erinnere mich)( |$)/,
   it: /(^| )(svegliami|sveglia|ricordami)( |$)/,
+  pt: /(^| )(me acorda|me acorde|despertador|alarme|me lembra|me lembre)( |$)/,
 };
 
 const NOTE_RX: Record<string, RegExp> = {
@@ -847,6 +1025,7 @@ const NOTE_RX: Record<string, RegExp> = {
   es: /(^nota |(^| )(nota (para )?(esta|la) curva|graba una nota)( |$))/,
   de: /(^notiz |(^| )(notiz (fur )?(diese|die) kurve|notiz aufnehmen)( |$))/,
   it: /(^nota |(^| )(nota (per )?(questa|la) curva|registra una nota)( |$))/,
+  pt: /(^nota |(^| )(nota (para |pra )?(esta|essa|a) curva|grava uma nota|grave uma nota|nota de voz)( |$))/,
 };
 
 /** Description courte (anglais) de chaque intention — pour l'aiguillage par l'IA. */
@@ -892,11 +1071,14 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
   pressures: "current tyre pressures (all, front or rear) and the lap average",
   penaltyStatus: "do I have a penalty to serve, which one, has it been served",
   finishPosition: "expected finishing position in my class at the current pace",
+  canPush: "advice: can I push now (fuel margin, tyre life, tyre temperatures, rivals closing)",
+  paceVerdict: "advice: is my pace good compared with my class and my best lap",
+  extendStint: "advice: can I extend the stint, until which lap (fuel or energy, tyres, saving)",
 };
 
 // ── Routage ──────────────────────────────────────────────────────────────────
 
-const WHO = / (qui|who|quien|wer|c est qui|ou est|where is|donde esta|wo ist|chi|dov e|dove e|dove sta) /;
+const WHO = / (qui|who|quien|wer|c est qui|ou est|where is|donde esta|wo ist|chi|dov e|dove e|dove sta|quem|onde esta|onde ta|cade) /;
 
 /**
  * Marqueurs de jugement / conseil (« ça tiendra jusqu'au bout ? », « tu me
@@ -904,7 +1086,7 @@ const WHO = / (qui|who|quien|wer|c est qui|ou est|where is|donde esta|wo ist|chi
  * d'une lecture de chiffres.
  */
 const JUDGMENT =
-  / (pourquoi|comment je|comment faire|tiendr\w*|tiennent|tient|jusqu a la fin|jusqu au bout|vaut il mieux|tu penses|tu conseilles|conseil|je devrais|faut il|strategie|why|how do i|how can i|should i|will it last|last until|do you think|advice|strategy|better to|por que|como puedo|deberia|aguanta\w*|crees|consejo|estrategia|warum|wie kann ich|sollte ich|halten|meinst du|strategie|perche|come faccio|come posso|dovrei|conviene|secondo te|pensi|consigli\w*|strategia|durer\w*|regg\w*|fino alla fine|fino in fondo) /;
+  / (pourquoi|comment je|comment faire|tiendr\w*|tiennent|tient|jusqu a la fin|jusqu au bout|vaut il mieux|tu penses|tu conseilles|conseil|je devrais|faut il|strategie|why|how do i|how can i|should i|will it last|last until|do you think|advice|strategy|better to|por que|como puedo|deberia|aguanta\w*|crees|consejo|estrategia|warum|wie kann ich|sollte ich|halten|meinst du|strategie|perche|come faccio|come posso|dovrei|conviene|secondo te|pensi|consigli\w*|strategia|durer\w*|regg\w*|fino alla fine|fino in fondo|deveria|voce acha|acha que|conselho|aconselha\w*|recomenda\w*|aguent\w*|vai durar|ate o fim|ate o final|vale a pena|como faco|como eu) /;
 
 export function route(text: string, lang: string): Route {
   const norm = normalize(text, lang);
@@ -938,7 +1120,7 @@ export function route(text: string, lang: string): Route {
   if (!scored.length) return { ...empty, guess: all[0] && all[0].s > 0 ? all[0].d.id : null };
   const best = scored[0];
   // Question de jugement sans locution précise (au plus 2 mots) → l'IA, qui a le contexte.
-  if (best.s <= 120 && JUDGMENT.test(n)) return { ...empty, guess: best.d.id };
+  if (best.s <= 120 && JUDGMENT.test(n) && best.d.family !== "advice") return { ...empty, guess: best.d.id };
   const rival = scored.find((x) => x !== best && !benign(x.d.family, best.d.family));
   const ambiguous = !!rival && best.s - rival.s < MARGIN && best.s < 200;
   const candidates = [...new Set(scored.map((x) => x.d.id))];

@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import i18n from "@/i18n";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -25,11 +25,6 @@ import {
 import {
   clearCloudVoiceCache,
   cloudVoiceSnapshot,
-  refreshLocalServer,
-  refreshLocalInstall,
-  installLocalVoice,
-  startLocalServer,
-  stopLocalServer,
   effectiveVoice,
   listCloudVoices,
   setCloudVoiceFor,
@@ -41,10 +36,25 @@ import {
 import { isTauri } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { previewCloudVoice } from "@/lib/voice";
-import { PrepareVoice, Row } from "@/components/CloudVoicePrepare";
+import { PrepareVoice, requestCloudPrep, Row } from "@/components/CloudVoicePrepare";
 import { CloudVoiceBench } from "@/components/CloudVoiceBench";
 import { confirmVoiceCost } from "@/lib/useCostNotice";
-import { toastError, toastSuccess } from "@/stores/dialogs";
+import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
+
+/**
+ * Choix du fournisseur « Local » : la voix locale met plusieurs secondes par phrase,
+ * trop lent en course. Une fenêtre explique simplement « Préparer la voix » et la propose.
+ */
+async function offerLocalPrep() {
+  const t = i18n.t.bind(i18n);
+  const ok = await confirmDialog({
+    title: t("config.cloudVoiceLocalPrepTitle"),
+    message: t("config.cloudVoiceLocalPrepText"),
+    confirmLabel: t("config.cloudVoiceLocalPrepYes"),
+    cancelLabel: t("config.cloudVoiceLocalPrepLater"),
+  });
+  if (ok) requestCloudPrep();
+}
 
 /** Champ texte enregistré à la sortie (ou sur Entrée). */
 function CommitInput(props: {
@@ -284,199 +294,23 @@ function VoicePicker() {
   );
 }
 
-/** Voix locale : pastille, état en quelques mots et une seule action (installer, démarrer, arrêter). */
-function LocalVoiceCard() {
+/**
+ * Fournisseur « Local » : adresse d'un serveur de voix que l'utilisateur a installé
+ * et lance lui-même (format de l'API OpenAI `/v1/audio/speech`). L'app ne l'installe
+ * ni ne le démarre : elle l'appelle seulement, comme Ollama pour le Coach IA.
+ */
+function LocalServerUrl() {
   const { t } = useTranslation();
-  const {
-    settings,
-    localInstall: install,
-    localServer: server,
-  } = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
-  const managed = settings.localCommand.trim() !== "" || install.installed;
-  // État relu régulièrement (arrêt pour inactivité décidé côté Rust, fin d'installation).
-  useEffect(() => {
-    void refreshLocalInstall();
-    void refreshLocalServer();
-    const id = setInterval(() => {
-      void refreshLocalInstall();
-      void refreshLocalServer();
-    }, 3000);
-    return () => clearInterval(id);
-  }, []);
-  const install_ = () =>
-    void installLocalVoice().catch((e) =>
-      toastError(
-        t("config.cloudVoiceLocalInstallFailed", { error: String(e) }),
-      ),
-    );
-  const start = () => void startLocalServer().catch(() => {});
-
-  type View = {
-    key: string;
-    dot: string;
-    busy?: boolean;
-    action?: { label: string; run: () => void; primary?: boolean };
-  };
-  const view: View = install.installing
-    ? { key: "installing", dot: "animate-pulse bg-amber-500", busy: true }
-    : !managed
-      ? install.failed
-        ? {
-            key: "failed",
-            dot: "bg-destructive",
-            action: {
-              label: t("config.localVoiceRetry"),
-              run: install_,
-              primary: true,
-            },
-          }
-        : {
-            key: "none",
-            dot: "bg-muted-foreground/50",
-            action: {
-              label: t("config.localVoiceInstall"),
-              run: install_,
-              primary: true,
-            },
-          }
-      : server.state === "ready"
-        ? {
-            key: "ready",
-            dot: "bg-success",
-            action: server.managed
-              ? {
-                  label: t("config.cloudVoiceLocalStop"),
-                  run: () => void stopLocalServer(),
-                }
-              : undefined,
-          }
-        : server.state === "starting"
-          ? { key: "starting", dot: "animate-pulse bg-amber-500", busy: true }
-          : server.state === "error"
-            ? {
-                key: "error",
-                dot: "bg-destructive",
-                action: {
-                  label: t("config.cloudVoiceLocalStart"),
-                  run: start,
-                  primary: true,
-                },
-              }
-            : {
-                key: "off",
-                dot: "bg-destructive",
-                action: {
-                  label: t("config.cloudVoiceLocalStart"),
-                  run: start,
-                  primary: true,
-                },
-              };
-
+  const { settings } = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-input p-2.5">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", view.dot)} />
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight">
-            {t("config.localVoiceTitle")}
-          </div>
-          <div className="break-words text-xs text-muted-foreground">
-            {t(`config.localVoice_${view.key}`, { error: server.error ?? "" })}
-          </div>
-        </div>
-      </div>
-      {view.busy ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-      ) : (
-        view.action && (
-          <Button
-            variant={view.action.primary ? "default" : "outline"}
-            size="sm"
-            className="h-8 shrink-0"
-            onClick={view.action.run}
-          >
-            {view.action.label}
-          </Button>
-        )
-      )}
-    </div>
-  );
-}
-
-/** Voix locale, réglages avancés (repliés) : réinstaller, serveur installé autrement ou lancé à la main. */
-function LocalVoiceAdvanced() {
-  const { t } = useTranslation();
-  const { settings, localInstall: install } = useSyncExternalStore(
-    subscribeCloudVoice,
-    cloudVoiceSnapshot,
-  );
-  return (
-    <details className="text-xs">
-      <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">
-        {t("config.cloudVoiceLocalAdvanced")}
-      </summary>
-      <div className="mt-2 space-y-3">
-        {install.installed && (
-          <Row
-            label={t("config.localVoiceReinstallLabel")}
-            desc={t("config.localVoiceReinstallDesc")}
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0"
-              disabled={install.installing}
-              onClick={() =>
-                void installLocalVoice().catch((e) => toastError(String(e)))
-              }
-            >
-              {t("config.cloudVoiceLocalReinstall")}
-            </Button>
-          </Row>
-        )}
-        {/* Pack installé par l'app : adresse et commande déjà connues, rien à saisir. */}
-        {install.installed &&
-        !settings.localCommand.trim() &&
-        !settings.localUrl.trim() ? (
-          <div className="text-xs text-muted-foreground/80">
-            {t("config.localVoicePackAuto")}
-          </div>
-        ) : (
-          <>
-            <Row
-              label={t("config.cloudVoiceLocalUrl")}
-              tip={t("config.cloudVoiceLocalUrlTip")}
-            >
-              <CommitInput
-                value={settings.localUrl}
-                placeholder={t("config.cloudVoiceExample", {
-                  value: LOCAL_TTS_DEFAULT_URL,
-                })}
-                ariaLabel={t("config.cloudVoiceLocalUrl")}
-                onCommit={(v) => void updateCloudVoice({ localUrl: v })}
-              />
-            </Row>
-            <div className="space-y-1.5">
-              <div className="text-sm font-medium leading-tight">
-                {t("config.cloudVoiceLocalCommand")}
-              </div>
-              <div className="text-xs text-muted-foreground/80">
-                {t("config.cloudVoiceLocalCommandDesc")}
-              </div>
-              <CommitInput
-                value={settings.localCommand}
-                placeholder={t("config.cloudVoiceExample", {
-                  value: t("config.cloudVoiceLocalCommandExample"),
-                })}
-                ariaLabel={t("config.cloudVoiceLocalCommand")}
-                onCommit={(v) => void updateCloudVoice({ localCommand: v })}
-                className="w-full font-mono text-xs"
-              />
-            </div>
-          </>
-        )}
-      </div>
-    </details>
+    <Row label={t("config.cloudVoiceLocalUrl")} tip={t("config.cloudVoiceLocalUrlTip")}>
+      <CommitInput
+        value={settings.localUrl}
+        placeholder={t("config.cloudVoiceExample", { value: LOCAL_TTS_DEFAULT_URL })}
+        ariaLabel={t("config.cloudVoiceLocalUrl")}
+        onCommit={(v) => void updateCloudVoice({ localUrl: v })}
+      />
+    </Row>
   );
 }
 
@@ -544,7 +378,9 @@ export function CloudVoiceSettings({
               value={settings.provider}
               onValueChange={async (v) => {
                 if (v !== settings.provider && !(await confirmVoiceCost(v as CloudVoiceProviderId))) return;
-                void updateCloudVoice({ provider: v as CloudVoiceProviderId });
+                const changed = v !== settings.provider;
+                await updateCloudVoice({ provider: v as CloudVoiceProviderId });
+                if (changed && getCloudVoiceProvider(v as CloudVoiceProviderId).local) void offerLocalPrep();
               }}
               ariaLabel={t("config.cloudVoiceProvider")}
               className="h-8 px-2.5"
@@ -555,8 +391,8 @@ export function CloudVoiceSettings({
             />
           </Row>
           {provider.local ? (
-            // Serveur sur ce PC : une pastille, l'état en quelques mots, un seul bouton.
-            <LocalVoiceCard />
+            // Serveur sur ce PC, lancé par l'utilisateur : seulement son adresse.
+            <LocalServerUrl />
           ) : (
             <Row
               label={t("config.cloudVoiceKey")}
@@ -591,7 +427,6 @@ export function CloudVoiceSettings({
               />
             </Row>
           )}
-          {provider.local && <LocalVoiceAdvanced />}
           {!provider.noModel && !provider.local && (
             <Row
               label={t("config.cloudVoiceModel")}
@@ -693,9 +528,13 @@ export function CloudVoiceSettings({
           )}
           <div className="text-xs text-muted-foreground/70">
             {t(
-              settings.alertsLocal
-                ? "config.cloudVoiceSafetyLocal"
-                : "config.cloudVoiceSafety",
+              provider.local
+                ? settings.alertsLocal
+                  ? "config.cloudVoiceSafetyServerLocal"
+                  : "config.cloudVoiceSafetyServer"
+                : settings.alertsLocal
+                  ? "config.cloudVoiceSafetyLocal"
+                  : "config.cloudVoiceSafety",
             )}
           </div>
         </>

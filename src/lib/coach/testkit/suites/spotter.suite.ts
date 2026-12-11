@@ -7,7 +7,7 @@ import { section, ok, eq, approx } from "../assert";
 import { predictPitExit } from "@/lib/spotter";
 import { computePitLoss, PitLossTracker, type PitLossSample } from "@/lib/pitLoss";
 import { nearestRival, classRelation, sectorEdge, buildRivalInfo } from "@/lib/rival";
-import { fuelToEnd, type StrategySnapshot } from "@/lib/strategy";
+import { fuelToEnd, paceLapTime, type StrategySnapshot } from "@/lib/strategy";
 import { inCriticalZone } from "@/lib/driving";
 import type { LiveData, LiveStanding } from "@/lib/api";
 
@@ -131,6 +131,13 @@ export function run(): void {
     ok(fuelToEnd(snap({ sessionLapsLeft: null }), 1) === null, "tours restants inconnus → null");
     ok(fuelToEnd(snap({ fuelPerLap: 0 }), 1) === null, "conso nulle → null");
   }
+
+  section("strategy.paceLapTime (tours restants d'une course au temps)");
+  eq(paceLapTime(102, 100), 102, "dernier tour normal : gardé");
+  eq(paceLapTime(125, 100), 100, "tour d'entrée aux stands (lent) : meilleur tour");
+  eq(paceLapTime(0, 100), 100, "pas de dernier tour : meilleur tour");
+  eq(paceLapTime(101, 0), 101, "pas de meilleur tour : dernier tour");
+  eq(paceLapTime(0, 0), 0, "rien de connu : 0");
 
   // ── #150 silence en zone de freinage/virage ──
   section("driving.inCriticalZone");

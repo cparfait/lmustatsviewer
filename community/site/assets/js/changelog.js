@@ -136,7 +136,7 @@
      « ## 🇫🇷 Français », « ## 🇬🇧 English », « ## 🇮🇹 Italiano »… : ces lignes
      fixent la langue des blocs qui suivent et sont retirées à l'affichage. */
 
-  var NOTE_LANGS = ["fr", "en", "es", "de", "it"];
+  var NOTE_LANGS = ["fr", "en", "es", "de", "it", "pt"];
 
   // Mots courants propres à chaque langue (les mots partagés — « una », « con »,
   // « in », « du », « es »… — sont exclus pour ne pas brouiller le score).
@@ -145,7 +145,8 @@
     en: "the and is are of to for with your you now it this that from was be at by not can when after all its has have will",
     es: "los las y para tus ahora por más muy cuando también puedes ya está",
     de: "der die das und ist mit für auf ein eine dein deine nicht von zu jetzt im den dem wird werden auch wenn bei sich nach",
-    it: "il gli della delle dei di e è per tuo tua ora non che nel nella alla sulla anche quando puoi già sono più"
+    it: "il gli della delle dei di e è per tuo tua ora non che nel nella alla sulla anche quando puoi già sono più",
+    pt: "os as do da dos das em no na nos nas uma um você seu sua agora também não são foi pelo pela quando já mais"
   };
   var WORDS = {};
   NOTE_LANGS.forEach(function (l) {
@@ -154,7 +155,7 @@
   });
 
   // Ligne qui annonce une langue : « English », « ###Français », « ## 🇮🇹 Italiano »…
-  var MARKER = /^\s*#*\s*(?:\uD83C[\uDDE6-\uDDFF]){0,2}\s*(fran[cç]ais|english|espa[nñ]ol|deutsch|italiano)\s*:?\s*$/i;
+  var MARKER = /^\s*#*\s*(?:\uD83C[\uDDE6-\uDDFF]){0,2}\s*(fran[cç]ais|english|espa[nñ]ol|deutsch|italiano|portugu[eê]s)\s*:?\s*$/i;
   var HR = /^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/;
 
   function markerLang(line) {
@@ -164,6 +165,7 @@
     if (w.charAt(0) === "f") return "fr";
     if (w.charAt(0) === "d") return "de";
     if (w.charAt(0) === "i") return "it";
+    if (w.charAt(0) === "p") return "pt";
     return w.charAt(1) === "n" ? "en" : "es";
   }
 

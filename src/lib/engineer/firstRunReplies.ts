@@ -50,6 +50,13 @@ const aliases: Record<string, Record<BasicReply, RegExp>> = {
     testRadio: /^(mi senti|mi ricevi|prova radio|radio check)$/,
     testThanks: /^(grazie|grazie mille|molte grazie)$/,
   },
+  pt: {
+    testGreeting: /^(ola|oi|e ai|bom dia|boa tarde|boa noite)$/,
+    testIdentity: /^(quem e voce|quem (e|es) tu|qual (e )?(o )?seu nome|como (voce )?se chama|como te chamas)$/,
+    testCapabilities: /^(o que (voce )?(pode|sabe) fazer|pra que (voce )?serve|para que (voce )?serve|qual (e )?(o )?seu papel|como (voce )?pode me ajudar|o que (eu )?posso te perguntar|o que (eu )?posso perguntar)$/,
+    testRadio: /^(esta me ouvindo|ta me ouvindo|voce me ouve|me ouve|teste de radio|radio check)$/,
+    testThanks: /^(obrigado|obrigada|muito obrigado|muito obrigada|valeu|valeu mesmo)$/,
+  },
 };
 
 export function firstRunReply(question: string, lang: string): BasicReply | undefined {

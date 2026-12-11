@@ -25,10 +25,12 @@ import { coachCornerLosses } from "@/lib/coach/service";
 import { isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
 import { sessionKind, type LapPref } from "./prefs";
 import { BRAKE_COLD_C, brakeAvgLimits } from "./brakes";
-import { splitVariants } from "./variants";
+import { splitVariants, VariantPicker } from "./variants";
 import { formatPressure, type PressureUnit } from "./pressures";
 import { expectedFinish } from "./endgame";
 import { resolveShortAnswer } from "./questions";
+import { paceAdvice, pushAdvice, stintAdvice, STINT_SAVE_PCT, type Rival, type TyreState } from "./advice";
+import { paceOf } from "./endgame";
 
 /** « box », « je rentre » (toutes langues, texte normalisé) : accusé du box sans ambiguïté. */
 const EXPLICIT_BOX = / (box|boxing|pitting|rentre|entro|rein|rientro) /;
@@ -198,6 +200,22 @@ const BEHIND_RX = / (derriere|behind|detras|hintermann|hinten|dietro) /;
 
 /** Perte moyenne en deçà de laquelle un virage n'est pas cité (s). */
 const LOSS_MIN_S = 0.05;
+
+/** Formulations des conseils : une tournure différente à chaque réponse (gabarits « a | b | c »). */
+const advicePicker = new VariantPicker();
+const tv = (t: Tr, key: string, vars?: Record<string, unknown>) => advicePicker.pick(key, t(key, vars as never));
+
+/** Pneus du joueur pour les conseils : gomme restante et usure par tour. */
+function tyreState(d: LiveData): TyreState | null {
+  const wear = wheelWear(d.telemetry?.wheels);
+  return wear ? { wear, perLap: engineer.tyreWear.perLap() } : null;
+}
+
+/** Voisin suivi par l'estimateur d'écart (null si tendance inconnue). */
+function rivalOf(side: "ahead" | "behind"): Rival | null {
+  const c = engineer.closing.current(side);
+  return c ? { driver: c.driver, gap: c.gap, rate: c.rate, trend: c.trend } : null;
+}
 
 export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr, o: AnswerOpts): string {
   if (!inSession(data)) return t("live.spNoSession");
@@ -501,6 +519,95 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       return f ? t("live.spFinish", { p: f.pos, of: f.of }) : t("live.spFinishUnknown");
     }
 
+    case "canPush": {
+      const { strat, info } = currentPitWindow(d);
+      const lapsLeft = strat?.sessionLapsLeft ?? null;
+      const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
+      const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec) : null;
+      const a = pushAdvice({
+        lapsLeft,
+        rangeLaps: info?.rangeLaps ?? null,
+        limitedBy: info?.limitedBy ?? "fuel",
+        savePct: alt?.pct ?? null,
+        tyres: tyreState(d),
+        temps: (d.telemetry?.wheels ?? []).map((w) => w.temp),
+        window: TYRE_WINDOW,
+        ahead: rivalOf("ahead"),
+        behind: rivalOf("behind"),
+      });
+      const wheel = (id: string) => t(`live.spWheel${id[0].toUpperCase()}${id[1]}`);
+      switch (a.verdict) {
+        case "fuelShort":
+          return tv(t, a.energy ? "live.spPushEnergy" : "live.spPushFuel", { laps: a.marginLaps });
+        case "saveStop":
+          return tv(t, "live.spPushSaveStop", { pct: a.pct });
+        case "tyresLimit":
+          return tv(t, a.toFinish ? "live.spPushTyresFinish" : "live.spPushTyresStop", { wheel: wheel(a.wheel), n: a.laps });
+        case "tyresHot":
+          return tv(t, "live.spPushHot", { wheel: wheel(a.wheel), temp: a.temp });
+        case "push":
+          if (a.reason === "defend" && a.rival)
+            return tv(t, "live.spPushDefend", { name: radioName(a.rival.driver), d: Math.abs(a.rival.rate).toFixed(1), gap: a.rival.gap.toFixed(1) });
+          if (a.reason === "attack" && a.rival)
+            return tv(t, "live.spPushAttack", { name: radioName(a.rival.driver), d: Math.abs(a.rival.rate).toFixed(1) });
+          return tv(t, a.toFinish ? "live.spPushFinish" : "live.spPushStop");
+        default:
+          return tv(t, "live.spPushUnknown");
+      }
+    }
+
+    case "paceVerdict": {
+      const classPaces = me
+        ? d.standings
+            .filter((s) => !s.is_player && s.vehicle_class === me.vehicle_class && !s.in_pits)
+            .map(paceOf)
+            .filter((x): x is number => x != null)
+        : [];
+      const a = paceAdvice({ last: p.last_lap_time, best: p.best_lap_time, classPaces });
+      const off = "offBest" in a && a.offBest != null && a.verdict !== "slowLap" && a.verdict !== "ownOnly"
+        ? `, ${t("live.spPaceOffBest", { d: a.offBest.toFixed(1) })}`
+        : "";
+      switch (a.verdict) {
+        case "fastest":
+          return tv(t, "live.spPaceFastest", { d: a.delta.toFixed(1) }) + off;
+        case "faster":
+          return tv(t, "live.spPaceFaster", { d: a.delta.toFixed(1) }) + off;
+        case "even":
+          return tv(t, "live.spPaceEven") + off;
+        case "slower":
+          return tv(t, "live.spPaceSlower", { d: a.delta.toFixed(1) }) + off;
+        case "slowLap":
+          return tv(t, "live.spPaceSlowLap", { d: a.offBest.toFixed(1) });
+        case "ownOnly":
+          return a.offBest > 0 ? tv(t, "live.spPaceOwn", { d: a.offBest.toFixed(1) }) : tv(t, "live.spPaceOwnBest");
+        default:
+          return tv(t, "live.spPaceUnknown");
+      }
+    }
+
+    case "extendStint": {
+      const { strat, info } = currentPitWindow(d);
+      const a = stintAdvice({
+        lap: p.total_laps,
+        lapsLeft: strat?.sessionLapsLeft ?? null,
+        rangeLaps: info?.rangeLaps ?? null,
+        limitedBy: info?.limitedBy ?? "fuel",
+        tyres: tyreState(d),
+      });
+      switch (a.verdict) {
+        case "noStop":
+          return tv(t, "live.spStintNoStop", { laps: a.marginLaps });
+        case "fuel": {
+          const base = tv(t, a.energy ? "live.spStintEnergy" : "live.spStintFuel", { lap: a.lastLap });
+          return a.saveLap != null ? `${base}, ${t("live.spStintSave", { pct: STINT_SAVE_PCT, lap: a.saveLap })}` : base;
+        }
+        case "tyres":
+          return tv(t, "live.spStintTyres", { wheel: t(`live.spWheel${a.wheel[0].toUpperCase()}${a.wheel[1]}`), lap: a.lastLap, fuel: a.fuelLap });
+        default:
+          return tv(t, "live.spStintUnknown");
+      }
+    }
+
     case "ackBox":
     case "yes":
     case "no": {
@@ -600,6 +707,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "pitTyresNone":
     case "pitTyresFront":
     case "pitTyresRear":
+    case "pitTyresLeft":
+    case "pitTyresRight":
     case "pitWet":
     case "pitDry":
     case "pitRepairAll":
@@ -608,6 +717,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "pitServePenalty":
     case "pitUndo":
     case "pitOrder":
+    case "pitNextStop":
     case "pitPlan":
       return "";
 

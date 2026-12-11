@@ -25,6 +25,39 @@
   --glow: rgba(217,59,0,.2);
   color-scheme: dark;
 }
+
+/* Thèmes de l'app (src/index.css), appliqués seulement aux visites ouvertes depuis l'app
+   (`?theme=`, posé par boot.js). Le site ne les propose pas : `data-theme` reste clair ou
+   sombre selon le thème, ces blocs n'en changent que les couleurs. */
+:root[data-app-theme] { --bg-2: color-mix(in srgb, var(--bg) 50%, var(--surface)); }
+:root[data-app-theme="contrast"] {
+  --bg: #111720; --surface: #1b2532; --bg-3: #232f3f; --border: #39495c;
+  --text: #eef3fb; --muted: #b7c5d6; --amber-ink: #ff763c;
+}
+:root[data-app-theme="light-contrast"] {
+  --bg: #f3f5f8; --surface: #fffefd; --bg-3: #edf1f6; --border: #aebaca;
+  --text: #192635; --muted: #485a70; --amber-ink: #a93710;
+}
+:root[data-app-theme="graphite"] {
+  --bg: #141414; --surface: #212120; --bg-3: #2d2b29; --border: #4a4642;
+  --text: #f4f1ed; --muted: #c6c0b9; --amber-ink: #ff8a4c;
+}
+:root[data-app-theme="ivory"] {
+  --bg: #f5efe5; --surface: #fffcf6; --bg-3: #f0e5d6; --border: #b9aa9a;
+  --text: #29231d; --muted: #5c5044; --amber-ink: #a33a15;
+}
+:root[data-app-theme="lmu-dark"] {
+  --bg: #0b1122; --surface: #131d32; --bg-3: #1c2943; --border: #394b6a;
+  --text: #f3f6fb; --muted: #c2cee1;
+  --amber: #ff5475; --amber-soft: #ff7890; --amber-ink: #ff7890; --on-amber: #180a13;
+  --th-bg: rgba(255,84,117,.10); --glow: rgba(255,84,117,.2);
+}
+:root[data-app-theme="lmu-light"] {
+  --bg: #efedef; --surface: #fffcfd; --bg-3: #edf2fa; --border: #adb9cd;
+  --text: #17233a; --muted: #455773;
+  --amber: #b4133d; --amber-soft: #e62456; --amber-ink: #9e133b; --on-amber: #ffffff;
+  --th-bg: rgba(180,19,61,.12); --glow: rgba(180,19,61,.13);
+}
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
@@ -1079,6 +1112,22 @@ body.cmp-open { overflow: hidden; }
 
 /* ── Setups de la communauté (setups.html) ── */
 .su-soon { margin: 18px 0 0; }
+/* « Bientôt disponible » de la page Setups : le pilote sur son simu, puis l'annonce. */
+.su-coming { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: center; gap: clamp(16px, 4vw, 48px); margin: clamp(18px, 3vw, 36px) 0 clamp(28px, 4vw, 56px); }
+.su-coming[hidden] { display: none; }
+.su-coming-img { width: 100%; height: auto; filter: drop-shadow(0 22px 34px rgba(0,0,0,.18)); }
+.su-coming-k { display: inline-block; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--amber-ink); font-size: .74rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+[data-theme="dark"] .su-coming-k { color: #ffd2bf; }
+.su-coming h2 { margin: 12px 0 8px; font-size: clamp(1.35rem, 2.6vw, 1.95rem); letter-spacing: -.02em; line-height: 1.2; }
+.su-coming p { margin: 0; max-width: 60ch; color: var(--muted); line-height: 1.6; }
+.su-coming-list { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.su-coming-list li { display: flex; gap: 10px; line-height: 1.5; }
+.su-coming-list li::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: .55em; border-radius: 50%; background: var(--amber); }
+.su-coming-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+@media (max-width: 760px) {
+  .su-coming { grid-template-columns: 1fr; text-align: left; }
+  .su-coming-img { max-width: 280px; justify-self: center; }
+}
 .su-legend { margin: 10px 2px 12px; }
 /* Un setup par ligne, comme un classement : liseré de classe, nom, voiture · circuit, temps,
    auteur, bouton. Ce qui est coupé est en entier dans l'infobulle. */

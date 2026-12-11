@@ -122,6 +122,35 @@ export function CloudVoiceQuick() {
   );
 }
 
+// ── Préparation demandée ailleurs (fenêtre affichée au choix du fournisseur Local) ──
+let prepRequested = false;
+const prepRequestListeners = new Set<() => void>();
+
+/** Lance « Préparer la voix » dès que le devis est prêt (`PrepareVoice` l'exécute). */
+export function requestCloudPrep() {
+  prepRequested = true;
+  prepRequestListeners.forEach((f) => f());
+}
+
+function usePrepRequest(): [boolean, () => void] {
+  const [asked, setAsked] = useState(prepRequested);
+  useEffect(() => {
+    const on = () => setAsked(true);
+    prepRequestListeners.add(on);
+    if (prepRequested) setAsked(true);
+    return () => {
+      prepRequestListeners.delete(on);
+    };
+  }, []);
+  return [
+    asked,
+    () => {
+      prepRequested = false;
+      setAsked(false);
+    },
+  ];
+}
+
 export function PrepareVoice() {
   const { t, i18n: i18nInst } = useTranslation();
   const snap = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
@@ -148,6 +177,15 @@ export function PrepareVoice() {
     else if (outcome === "changed") toastError(t("config.cloudVoicePrepChanged"));
     else toastSuccess(t("config.cloudVoicePrepCancelled", { n: made }));
   };
+
+  // Demande venue de la fenêtre « voix locale » : exécutée une fois le devis calculé.
+  const [asked, clearAsked] = usePrepRequest();
+  useEffect(() => {
+    if (!asked || running || !plan) return;
+    clearAsked();
+    if (plan.missing.length > 0 && effectiveVoice()) void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, running, plan]);
 
   const money = (usd: number) =>
     new Intl.NumberFormat(lang, {

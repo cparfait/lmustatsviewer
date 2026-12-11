@@ -14,11 +14,14 @@
  */
 
 import type { TFunction } from "i18next";
-import { live, type LiveData, type PitMenuItem } from "@/lib/api";
+import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { computeStrategy } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
-import { dropCorrections, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
+import { orderSize, parsePitOrder, type AdjustOrder, type AdjustPart, type PitOrder, type Wheel } from "./pitRequest";
+import { loadRatio, pickRatioOption, RATIO_MARGIN } from "./fuelRatio";
+import { loadPlannedStops } from "@/lib/racePlan/planStore";
+import { planStop } from "@/lib/racePlan/stopPlan";
 import {
   COMPOUND,
   compoundOf,
@@ -44,6 +47,8 @@ export type PitCmd =
   | "pitTyresNone"
   | "pitTyresFront"
   | "pitTyresRear"
+  | "pitTyresLeft"
+  | "pitTyresRight"
   | "pitWet"
   | "pitDry"
   | "pitRepairAll"
@@ -52,6 +57,7 @@ export type PitCmd =
   | "pitServePenalty"
   | "pitUndo"
   | "pitOrder"
+  | "pitNextStop"
   | "pitPlan";
 
 export const PIT_CMDS = new Set<string>([
@@ -62,6 +68,8 @@ export const PIT_CMDS = new Set<string>([
   "pitTyresNone",
   "pitTyresFront",
   "pitTyresRear",
+  "pitTyresLeft",
+  "pitTyresRight",
   "pitWet",
   "pitDry",
   "pitRepairAll",
@@ -70,6 +78,7 @@ export const PIT_CMDS = new Set<string>([
   "pitServePenalty",
   "pitUndo",
   "pitOrder",
+  "pitNextStop",
   "pitPlan",
 ]);
 
@@ -104,6 +113,8 @@ export interface PitCtx {
   newTyres?: number | null;
   /** Règles de durée d'arrêt de la voiture (écran des stands du jeu), si connues. */
   stopRules?: RestPitRules | null;
+  /** Ratio d'essence conseillé (mesuré en piste + marge), si connu. */
+  ratioAdvised?: number | null;
 }
 
 // Options du menu : traduites dans la langue du jeu → `pitMenuText.ts`.
@@ -148,6 +159,172 @@ function tyreItems(menu: PitMenuItem[], which: "all" | "front" | "rear"): PitMen
   if (byAxle.length) return byAxle;
   const wheels = which === "front" ? /^(fl|fr)\b/i : /^(rl|rr)\b/i;
   return tyres.filter((m) => wheels.test(m.name.trim()));
+}
+
+/** Catégories du menu (« PMC Value » du jeu) : plus sûres que les noms quand elles sont là. */
+const PMC = {
+  allTyres: 8,
+  frontTyres: 9,
+  rearTyres: 10,
+  leftTyres: 11,
+  rightTyres: 12,
+  fl: 13,
+  fr: 14,
+  rl: 15,
+  rr: 16,
+  frontWing: 19,
+  rearWing: 20,
+  radiator: 22,
+  ductFront: 33,
+  ductRear: 34,
+} as const;
+
+const byPmc = (menu: PitMenuItem[], v: number) => menu.find((m) => m.pmc === v);
+
+/** Ligne d'une roue (« FL TIRE: »). */
+function wheelItem(menu: PitMenuItem[], w: Wheel): PitMenuItem | undefined {
+  return byPmc(menu, PMC[w]) ?? menu.find((m) => new RegExp(`^${w}\\b`, "i").test(m.name.trim()) && /tire|tyre|pneu/i.test(m.name) && !/press/i.test(m.name));
+}
+
+/** Ligne globale des pneus (« TIRES: »). */
+function globalTyreItem(menu: PitMenuItem[]): PitMenuItem | undefined {
+  return byPmc(menu, PMC.allTyres) ?? menu.find((m) => /^(tires|tyres):?$/i.test(m.name.trim()));
+}
+
+/** Jeu de roues à changer : essieu, côté ou les quatre. */
+export type TyreSet = "all" | "none" | "front" | "rear" | "left" | "right";
+
+export const SET_WHEELS: Record<Exclude<TyreSet, "none">, Wheel[]> = {
+  all: ["fl", "fr", "rl", "rr"],
+  front: ["fl", "fr"],
+  rear: ["rl", "rr"],
+  left: ["fl", "rl"],
+  right: ["fr", "rr"],
+};
+
+/**
+ * Roues choisies une à une : les roues voulues reçoivent la gomme, les autres
+ * « aucun changement » ; la ligne globale passe sur « pneus mixtes » (sinon elle
+ * imposerait les quatre). Repli sans lignes par roue : lignes de côté ou d'essieu.
+ */
+export function planWheels(menu: PitMenuItem[], wheels: Wheel[], compound: Matcher | null): PitPlan {
+  const want = new Set(wheels);
+  if (want.size === 4) {
+    const g = globalTyreItem(menu);
+    if (g) {
+      const c = tyreOption(g, compound);
+      return c ? { changes: [c] } : { error: "noOption" };
+    }
+  }
+  const per = (["fl", "fr", "rl", "rr"] as Wheel[]).map((w) => [w, wheelItem(menu, w)] as const);
+  const groups: [Wheel[], PitMenuItem | undefined][] = per.every(([, it]) => it)
+    ? per.map(([w, it]) => [[w], it])
+    : [
+        [SET_WHEELS.left, byPmc(menu, PMC.leftTyres) ?? menu.find((m) => /^left\b.*(tire|tyre)/i.test(m.name.trim()))],
+        [SET_WHEELS.right, byPmc(menu, PMC.rightTyres) ?? menu.find((m) => /^right\b.*(tire|tyre)/i.test(m.name.trim()))],
+      ];
+  let usable = groups.every(([, it]) => it) && groups.every(([ws]) => ws.every((w) => want.has(w)) || ws.every((w) => !want.has(w)));
+  let use = groups;
+  if (!usable) {
+    // Essieux : seulement si la demande tombe pile sur un essieu.
+    const axles: [Wheel[], PitMenuItem | undefined][] = [
+      [SET_WHEELS.front, tyreItems(menu, "front").find((m) => !/^(fl|fr)\b/i.test(m.name.trim()))],
+      [SET_WHEELS.rear, tyreItems(menu, "rear").find((m) => !/^(rl|rr)\b/i.test(m.name.trim()))],
+    ];
+    usable = axles.every(([, it]) => it) && axles.every(([ws]) => ws.every((w) => want.has(w)) || ws.every((w) => !want.has(w)));
+    use = axles;
+  }
+  if (!usable) return { error: "noItem" };
+  const changes: (PitChange | null)[] = [];
+  const g = globalTyreItem(menu);
+  if (g) changes.push(optionMatching(g, MIXED) ?? optionMatching(g, NO_CHANGE));
+  for (const [ws, it] of use) {
+    if (!it) continue;
+    const on = ws.every((w) => want.has(w));
+    const c = on ? tyreOption(it, compound) : optionMatching(it, NO_CHANGE);
+    if (on && !c) return { error: "noOption" };
+    changes.push(c);
+  }
+  const out = changes.filter((x): x is PitChange => x != null);
+  return out.length ? { changes: out } : { error: "noOption" };
+}
+
+/** Jeu de roues d'un arrêt prévu → réglages (aucune roue = « aucun changement »). */
+export function planTyreSet(menu: PitMenuItem[], set: TyreSet, compound: Matcher | null = null): PitPlan {
+  if (set === "none") return planPitCommand("pitTyresNone", menu);
+  return planWheels(menu, SET_WHEELS[set], compound);
+}
+
+// ── Réglages à crans : aileron, grille, écopes, ratio ─────────────────────────
+
+/** Lignes du menu d'une pièce (les deux écopes pour « écopes »). */
+export function adjustItems(menu: PitMenuItem[], part: AdjustPart): PitMenuItem[] {
+  const one = (pmc: number, re: RegExp) => {
+    const it = byPmc(menu, pmc) ?? menu.find((m) => re.test(m.name));
+    return it ? [it] : [];
+  };
+  switch (part) {
+    case "frontWing":
+      return one(PMC.frontWing, /front wing|^f\.? ?wing/i);
+    case "wing": {
+      const rear = one(PMC.rearWing, /rear wing|^r\.? ?wing|^wing/i);
+      return rear.length ? rear : one(PMC.frontWing, /wing/i);
+    }
+    case "grille":
+      return one(PMC.radiator, /^(?!.*oil).*(radiator|grille|grill)/i);
+    case "ductsFront":
+      return one(PMC.ductFront, /duct.*(front|^f\b)|(front|^f\b).*duct/i);
+    case "ductsRear":
+      return one(PMC.ductRear, /duct.*(rear|^r\b)|(rear|^r\b).*duct/i);
+    case "ducts": {
+      const both = [...adjustItems(menu, "ductsFront"), ...adjustItems(menu, "ductsRear")];
+      return both.length ? both : one(-1, /duct/i);
+    }
+    case "ratio":
+      return one(-1, /ratio/i);
+  }
+}
+
+/** Options utilisables d'une ligne, rangées du plus bas au plus haut. */
+function rankedOptions(item: PitMenuItem): { index: number; v: number }[] {
+  const ok = item.options
+    .map((label, index) => ({ label, index }))
+    .filter((o) => o.label.trim() && !NO_CHANGE.test(o.label) && !NOT_AVAILABLE.test(o.label));
+  const nums = ok.map((o) => ({ index: o.index, v: leadingNumber(o.label) }));
+  // Libellés chiffrés : rangés par valeur ; sinon, l'ordre du jeu.
+  if (nums.length && nums.every((o) => o.v != null)) return (nums as { index: number; v: number }[]).sort((a, b) => a.v - b.v || a.index - b.index);
+  return ok.map((o) => ({ index: o.index, v: o.index }));
+}
+
+export type AdjustResult = { change: PitChange } | { error: "noItem" | "limit" | "noData" | "same" };
+
+/** Un réglage à crans → option du menu (aucune écriture). */
+export function planAdjust(item: PitMenuItem, o: AdjustOrder, ctx: PitCtx = {}): AdjustResult {
+  const ranked = rankedOptions(item);
+  if (!ranked.length) return { error: "noItem" };
+  const pick = (index: number): AdjustResult =>
+    index === item.current ? { error: "same" } : { change: { name: item.name, index, label: item.options[index] } };
+  if (o.part === "ratio" && (o.advised || (o.value == null && !o.dir))) {
+    if (ctx.ratioAdvised == null) return { error: "noData" };
+    const i = pickRatioOption(item.options, ctx.ratioAdvised);
+    return i == null ? { error: "noItem" } : pick(i);
+  }
+  if (o.value != null) {
+    const v = o.value;
+    const best = ranked.reduce((a, b) => (Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a));
+    return pick(best.index);
+  }
+  if (!o.dir) return { error: "noData" };
+  let at = ranked.findIndex((r) => r.index === item.current);
+  if (at < 0) {
+    // Ligne sur « aucun changement » : on part de la valeur affichée la plus proche.
+    const cur = leadingNumber(item.options[item.current] ?? "");
+    if (cur == null) return { error: "noData" };
+    at = ranked.reduce((bi, r, i) => (Math.abs(r.v - cur) < Math.abs(ranked[bi].v - cur) ? i : bi), 0);
+  }
+  const to = Math.min(ranked.length - 1, Math.max(0, at + o.dir * (o.steps ?? 1)));
+  if (to === at) return { error: "limit" };
+  return pick(ranked[to].index);
 }
 
 /** Option « pneus neufs » : la gomme visée, sinon la première qui n'est pas « No Change ». */
@@ -214,6 +391,9 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
       if (!list.length) return { error: "noItem" };
       return done(list.map((m) => tyreOption(m, mountedCompound(ctx.compound))));
     }
+    case "pitTyresLeft":
+    case "pitTyresRight":
+      return planWheels(menu, SET_WHEELS[cmd === "pitTyresLeft" ? "left" : "right"], mountedCompound(ctx.compound));
     case "pitTyresNone": {
       const list = tyreItems(menu, "all");
       if (!list.length) return { error: "noItem" };
@@ -244,6 +424,7 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
     case "pitPlan":
     case "pitUndo":
     case "pitOrder":
+    case "pitNextStop":
       return { changes: [] };
   }
 }
@@ -296,6 +477,10 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
   const per = energyPerLap(data);
   ctx.energyPerLap = per;
   ctx.energyNeed = energyNeed(lapsLeft, per);
+  // Ratio mesuré en piste pour cette voiture sur ce circuit (même clé que l'annonce).
+  const me = data.standings?.find((s) => s.is_player);
+  const k = loadRatio(`${me?.vehicle_name ?? ""}|${data.session.track}`);
+  ctx.ratioAdvised = k != null ? k + RATIO_MARGIN : null;
   return ctx;
 }
 
@@ -320,6 +505,14 @@ export async function runPitCommand(
  * Pénalité reçue : met l'élément « pénalité » du menu sur « purger » s'il existe et
  * n'y est pas déjà. Vrai seulement si le jeu a relu le changement (rien à dire sinon).
  */
+/**
+ * Sert une pénalité (stop-and-go, drive-through) dans le menu des stands.
+ *
+ * **Exception assumée à D-42** (voir D-45) : pas de relecture ni de « oui » ici.
+ * Une pénalité non purgée dans sa fenêtre coûte un tour puis une disqualification ;
+ * une relecture vocale ajouterait l'aller-retour où le pilote ne répond pas. Les
+ * ordres *dictés* par le pilote, eux, restent relus avant écriture.
+ */
 export async function servePenaltyInMenu(stopGo = false): Promise<boolean> {
   const menu = await live.pitMenu();
   const plan = planPitCommand("pitServePenalty", menu);
@@ -328,6 +521,10 @@ export async function servePenaltyInMenu(stopGo = false): Promise<boolean> {
   const item = menu.find((m) => m.name === c.name);
   if (!item || item.current === c.index) return false;
   const ok = (await live.setPitMenuItem(c.name, c.index).catch(() => false)) === true;
+  // Trace : une écriture automatique doit rester lisible dans le journal radio.
+  void appLog
+    .write("info", "radio", `pénalité : ${c.name} → ${c.label} (${ok ? "écrit" : "refusé"})`)
+    .catch(() => {});
   // Stop-and-go : aucun service pendant la purge. Le reste de l'ordre (essence,
   // pneus…) est mis de côté puis remis pour l'arrêt suivant (`restoreDeferredMenu`).
   if (ok && stopGo) await deferMenuOrder(menu);
@@ -373,9 +570,122 @@ export function clearDeferredMenu(): void {
   deferred = [];
 }
 
-/** Réglages uniques d'un plan, dits à la radio (« 75l, Medium »). */
-export function changesLabel(changes: PitChange[]): string {
-  return [...new Set(changes.map((c) => c.label.trim()))].join(", ");
+/**
+ * Réglages uniques d'un plan, dits à la radio et affichés sur la régie (« des pneus
+ * pluie neufs, 121 litres, 26 tours »). Avec `t`, chaque réglage connu est dit avec les mots de
+ * l'app (`spokenPitChange`), préparés dans le paquet de voix ; sinon le libellé du jeu.
+ */
+export function changesLabel(changes: PitChange[], t?: TFunction): string {
+  if (!t) return [...new Set(changes.map((c) => spokenPitLabel(c.label)))].join(", ");
+  const parts: string[] = [];
+  const tyres = tyrePlacement(changes);
+  for (const c of changes) {
+    if (tyres.has(c)) {
+      const said = tyres.get(c);
+      if (said) parts.push(spokenPitChange(c, t), ...said.map((k) => t(k)));
+      continue;
+    }
+    parts.push(spokenPitChange(c, t));
+  }
+  return [...new Set(parts)].join(", ");
+}
+
+/** Roues couvertes par une ligne « pneus » du menu ; null si ce n'en est pas une. */
+export function tyreLineWheels(name: string): Wheel[] | null {
+  const n = name.trim();
+  if (!/tire|tyre|pneu/i.test(n) || /press/i.test(n)) return null;
+  const one = /^(fl|fr|rl|rr)\b/i.exec(n);
+  if (one) return [one[1].toLowerCase() as Wheel];
+  if (/^(tires|tyres):?$/i.test(n)) return SET_WHEELS.all;
+  if (/^(f|front)\b/i.test(n)) return SET_WHEELS.front;
+  if (/^(r|rear)\b/i.test(n)) return SET_WHEELS.rear;
+  if (/^left\b/i.test(n)) return SET_WHEELS.left;
+  if (/^right\b/i.test(n)) return SET_WHEELS.right;
+  return null;
+}
+
+const WHEEL_KEY: Record<Wheel, string> = { fl: "live.pitSayAtFL", fr: "live.pitSayAtFR", rl: "live.pitSayAtRL", rr: "live.pitSayAtRR" };
+
+/** Roues → morceau dit (« à l'avant seulement »), rien pour les quatre. */
+function placementKeys(ws: Set<Wheel>): string[] {
+  if (ws.size === 4) return [];
+  for (const [set, key] of [
+    ["front", "live.pitSayAtFront"],
+    ["rear", "live.pitSayAtRear"],
+    ["left", "live.pitSayAtLeft"],
+    ["right", "live.pitSayAtRight"],
+  ] as const) {
+    const want = SET_WHEELS[set];
+    if (ws.size === want.length && want.every((w) => ws.has(w))) return [key];
+  }
+  return (["fl", "fr", "rl", "rr"] as Wheel[]).filter((w) => ws.has(w)).map((w) => WHEEL_KEY[w]);
+}
+
+/**
+ * Lignes « pneus » d'un ordre, pour la relecture (2026-12-11 : « des pneus pluie neufs »
+ * ne disait pas que seul l'avant changeait). Chaque gomme montée est dite une fois, suivie
+ * des roues qu'elle chausse (rien pour les quatre) ; les lignes sans pneus neufs (« aucun
+ * changement », « pneus mixtes ») se taisent dès qu'une roue est chaussée.
+ * Clé : la ligne ; valeur : morceaux à dire après elle, `null` = ligne tue.
+ */
+function tyrePlacement(changes: PitChange[]): Map<PitChange, string[] | null> {
+  const out = new Map<PitChange, string[] | null>();
+  const fits = changes.filter((c) => tyreLineWheels(c.name) && isTyreFit(c.label));
+  if (!fits.length) return out;
+  const byLabel = new Map<string, { first: PitChange; wheels: Set<Wheel> }>();
+  for (const c of fits) {
+    const k = spokenPitLabel(c.label).toLowerCase();
+    const g = byLabel.get(k) ?? { first: c, wheels: new Set<Wheel>() };
+    for (const w of tyreLineWheels(c.name)!) g.wheels.add(w);
+    byLabel.set(k, g);
+  }
+  for (const c of changes) {
+    if (!tyreLineWheels(c.name)) continue;
+    const g = isTyreFit(c.label) ? byLabel.get(spokenPitLabel(c.label).toLowerCase()) : undefined;
+    out.set(c, g && g.first === c ? placementKeys(g.wheels) : null);
+  }
+  return out;
+}
+
+/**
+ * Libellé du menu du jeu tel qu'on le dit au pilote : le jeu écrit « Neuf Mouillé »,
+ * le pilote dit « pluie » (demande du pilote, 2026-12-09) → « Neuf Pluie ».
+ */
+export function spokenPitLabel(label: string): string {
+  return label.trim().replace(/(^|\s)Mouill[ée]e?s?(?=\s|$)/gi, "$1Pluie");
+}
+
+const COMPOUND_KEY = { soft: "Soft", medium: "Medium", hard: "Hard", wet: "Wet" } as const;
+/** « 121l/26 tours », « 40l/18 laps », « + 10.0L » (carburant). */
+const FUEL_LABEL = /^\+?\s*(\d+(?:[.,]\d+)?)\s*l(?![a-z])\s*(?:\/\s*(\d+(?:[.,]\d+)?))?/i;
+/** « 100% 28 tours », « 40% 8.1 laps » (énergie virtuelle). */
+const ENERGY_LABEL = /^\+?\s*(\d+(?:[.,]\d+)?)\s*%\s*(?:(\d+(?:[.,]\d+)?)\s*\p{L})?/iu;
+
+const num = (x: string) => Math.round(Number(x.replace(",", ".")));
+
+/**
+ * Un réglage du stand dit avec les mots de l'app (`live.pitSay*`, cinq langues) :
+ * gomme neuve ou usée, réparation, carburant ou énergie (nombres entiers). Ces phrases
+ * se recollent depuis le paquet de voix ; un réglage inconnu garde le libellé du jeu.
+ */
+export function spokenPitChange(c: PitChange, t: TFunction): string {
+  const label = c.label.trim();
+  if (/TIRE|TYRE/i.test(c.name) && isTyreFit(label)) {
+    const comp = compoundOf(label);
+    if (comp) return t(`live.pitSay${USED.test(label) ? "Used" : "New"}${COMPOUND_KEY[comp]}`);
+  }
+  if (/DAMAGE/i.test(c.name)) {
+    if (REPAIR_NONE.test(label)) return t("live.pitSayRepairNone");
+    if (REPAIR_ALL.test(label)) return t("live.pitSayRepairAll");
+    if (REPAIR_BODY.test(label)) return t("live.pitSayRepairBody");
+  }
+  if (/FUEL|ENERGY/i.test(c.name) && !/RATIO/i.test(c.name)) {
+    const f = FUEL_LABEL.exec(label);
+    if (f) return f[2] ? t("live.pitSayFuel", { n: num(f[1]), laps: num(f[2]) }) : t("live.pitSayFuelOnly", { n: num(f[1]) });
+    const e = ENERGY_LABEL.exec(label);
+    if (e) return e[2] ? t("live.pitSayEnergy", { n: num(e[1]), laps: num(e[2]) }) : t("live.pitSayEnergyOnly", { n: num(e[1]) });
+  }
+  return spokenPitLabel(label);
 }
 
 /**
@@ -401,6 +711,7 @@ export async function preparePitCommand(
   // « Annule le dernier ordre » : les réglages d'avant reviennent.
   if (cmd === "pitUndo") return lastUndo.length ? { text: "", changes: lastUndo } : { text: t("live.pitCmdNothingToUndo") };
   if (cmd === "pitOrder") return preparePitRequest(parsePitOrder(norm, o.lang ?? "en"), menu, data, norm, t, o.reserveLaps);
+  if (cmd === "pitNextStop") return prepareNextStop(menu, data, t);
   const plan = planPitCommand(cmd, menu, pitCtxFrom(data, norm, o.reserveLaps));
   if ("error" in plan) {
     return {
@@ -415,8 +726,39 @@ let lastUndo: PitChange[] = [];
 
 /** Seconde moitié : écrit les réglages un à un, chacun relu par le jeu. */
 export async function applyPitChanges(changes: PitChange[], t: TFunction): Promise<string> {
+  return (await applyPitChangesResult(changes, t)).text;
+}
+
+/**
+ * Ligne « 4 pneus » (`TIRES:`) réglée sur une gomme : le jeu la **recalcule** à partir
+ * des lignes par roue. Réglée seule, elle revenait sur « Aucun changement » (3 refus
+ * relevés les 9 et 10/12 : « Change tous les pneus », « oui », puis « le jeu n'a pas
+ * confirmé »). Chaque roue reçoit donc la même option, puis la ligne globale en dernier.
+ * Sans lignes par roue, ou si une roue n'a pas l'option : ordre inchangé.
+ */
+export function expandGlobalTyres(changes: PitChange[], menu: PitMenuItem[]): PitChange[] {
+  const g = globalTyreItem(menu);
+  const gc = g ? changes.find((c) => c.name === g.name) : undefined;
+  if (!g || !gc || MIXED.test(g.options[gc.index] ?? "")) return changes;
+  const wheels = (["fl", "fr", "rl", "rr"] as Wheel[]).map((w) => wheelItem(menu, w));
+  if (!wheels.every((w): w is PitMenuItem => w != null)) return changes;
+  const label = (g.options[gc.index] ?? "").trim().toLowerCase();
+  const per: PitChange[] = [];
+  for (const w of wheels) {
+    if (changes.some((c) => c.name === w.name)) continue; // déjà réglée par l'ordre
+    const index = w.options.findIndex((o) => o.trim().toLowerCase() === label);
+    if (index < 0) return changes;
+    per.push({ name: w.name, index, label: w.options[index] });
+  }
+  return [...changes.filter((c) => c !== gc), ...per, gc];
+}
+
+/** Comme `applyPitChanges`, avec le résultat : `ok` si le jeu a relu chaque réglage. */
+export async function applyPitChangesResult(changes: PitChange[], t: TFunction): Promise<{ ok: boolean; text: string }> {
   // Valeurs d'avant, pour pouvoir annuler l'ordre à la voix.
   const before = await live.pitMenu().catch(() => [] as PitMenuItem[]);
+  const spoken = changes;
+  changes = expandGlobalTyres(changes, before);
   const undo: PitChange[] = [];
   for (const c of changes) {
     const it = before.find((m) => m.name === c.name);
@@ -424,11 +766,24 @@ export async function applyPitChanges(changes: PitChange[], t: TFunction): Promi
       undo.push({ name: it.name, index: it.current, label: it.options[it.current] ?? "" });
   }
   lastUndo = undo;
+  // Journal : chaque ligne écrite et la réponse du jeu (relu ✓ / non relu ✗ / erreur).
+  const trace: string[] = [];
+  const log = (ok: boolean) =>
+    void appLog.write(ok ? "info" : "warn", "radio", `stand : ${ok ? "écrit" : "échec"} — ${trace.join(" ; ")}`).catch(() => {});
   for (const c of changes) {
-    const ok = await live.setPitMenuItem(c.name, c.index).catch(() => false);
-    if (!ok) return t("live.pitCmdNotConfirmed");
+    let err = "";
+    const ok = await live.setPitMenuItem(c.name, c.index).catch((e) => {
+      err = String(e?.message ?? e);
+      return false;
+    });
+    trace.push(`${c.name.trim()} → ${c.label.trim()} ${ok ? "✓" : err ? `✗ (${err})` : "✗ (le jeu affiche autre chose)"}`);
+    if (!ok) {
+      log(false);
+      return { ok: false, text: t("live.pitCmdNotConfirmed") };
+    }
   }
-  return t("live.pitCmdDone", { what: changesLabel(changes) });
+  log(true);
+  return { ok: true, text: t("live.pitCmdDone", { what: changesLabel(spoken, t) }) };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -594,8 +949,21 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
   if (r) out.notes.push(r);
 }
 
-function planTyres(order: NonNullable<PitOrder["tyres"]>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan, t: TFunction): void {
-  const list = tyreItems(menu, order.kind === "keep" ? "all" : order.axle);
+function planTyres(order: NonNullable<PitOrder["tyres"]>, menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan): void {
+  if (order.kind === "change" && (order.wheels?.length || order.axle === "left" || order.axle === "right")) {
+    const wheels = order.wheels?.length ? order.wheels : SET_WHEELS[order.axle as "left" | "right"];
+    const re = compoundMatcher(order, ctx);
+    if (order.compound && order.compound !== "dry" && re && !menu.some((m) => /tire|tyre|pneu/i.test(m.name) && m.options.some((x) => re.test(x)))) {
+      out.notes.push({ key: `live.pitReqNo${COMPOUND_KEY[order.compound]}` });
+      return;
+    }
+    const p = planWheels(menu, wheels, re);
+    if ("error" in p) out.notes.push({ key: p.error === "noItem" ? "live.pitReqNoWheels" : "live.pitCmdNoOption" });
+    else out.changes.push(...p.changes);
+    if (ctx.newTyres != null && ctx.newTyres < wheels.length) out.notes.push({ key: "live.pitReqTyreStock", vars: { n: ctx.newTyres } });
+    return;
+  }
+  const list = tyreItems(menu, order.kind === "keep" ? "all" : (order.axle as "all" | "front" | "rear"));
   if (!list.length) {
     out.notes.push({ key: "live.pitCmdNoItem" });
     return;
@@ -607,13 +975,9 @@ function planTyres(order: NonNullable<PitOrder["tyres"]>, menu: PitMenuItem[], c
     }
     return;
   }
-  let re: Matcher | null = null;
-  const mounted = mountedCompound(ctx.compound);
-  if (order.compound === "dry") re = mounted && mounted !== WET ? mounted : COMPOUND_OPTION.medium;
-  else if (order.compound) re = COMPOUND_OPTION[order.compound];
-  else re = mounted;
+  const re = compoundMatcher(order, ctx);
   if (order.compound && order.compound !== "dry" && !list.some((m) => m.options.some((o) => re!.test(o)))) {
-    out.notes.push({ key: "live.pitReqNoCompound", vars: { what: t(`live.compoundName.${order.compound}`) } });
+    out.notes.push({ key: `live.pitReqNo${COMPOUND_KEY[order.compound]}` });
     return;
   }
   for (const m of list) {
@@ -623,6 +987,35 @@ function planTyres(order: NonNullable<PitOrder["tyres"]>, menu: PitMenuItem[], c
   // Stock de pneus neufs (écran de gestion des pneus) : prévenir s'il en manque.
   const want = order.axle === "all" ? 4 : 2;
   if (ctx.newTyres != null && ctx.newTyres < want) out.notes.push({ key: "live.pitReqTyreStock", vars: { n: ctx.newTyres } });
+}
+
+/** Gomme visée par un ordre de pneus (sinon celle montée). */
+function compoundMatcher(order: NonNullable<PitOrder["tyres"]>, ctx: PitCtx): Matcher | null {
+  const mounted = mountedCompound(ctx.compound);
+  if (order.compound === "dry") return mounted && mounted !== WET ? mounted : COMPOUND_OPTION.medium;
+  if (order.compound) return COMPOUND_OPTION[order.compound];
+  return mounted;
+}
+
+/** Réglages à crans d'un ordre → réglages + remarques. */
+function planAdjusts(list: AdjustOrder[], menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan, t: TFunction): void {
+  for (const o of list) {
+    const what = t(`live.adjPart.${o.part}`);
+    const its = adjustItems(menu, o.part);
+    if (!its.length) {
+      out.notes.push({ key: "live.pitAdjNoItem", vars: { what } });
+      continue;
+    }
+    for (const it of its) {
+      const r = planAdjust(it, o, ctx);
+      const name = its.length > 1 ? t(`live.adjPart.${/rear|^r\b/i.test(it.name) || it.pmc === PMC.ductRear ? "ductsRear" : "ductsFront"}`) : what;
+      if ("change" in r) out.changes.push({ ...r.change, label: `${name} ${r.change.label.trim()}` });
+      else if (r.error === "limit") out.notes.push({ key: o.dir === 1 ? "live.pitAdjMax" : "live.pitAdjMin", vars: { what: name } });
+      else if (r.error === "same") out.notes.push({ key: "live.pitAdjSame", vars: { what: name, v: (it.options[it.current] ?? "").trim() } });
+      else if (r.error === "noData") out.notes.push({ key: o.part === "ratio" ? "live.pitAdjNoRatio" : "live.pitCmdNoData" });
+      else out.notes.push({ key: "live.pitAdjNoItem", vars: { what } });
+    }
+  }
 }
 
 /** Travail demandé par le menu : litres, énergie remise (0-1), roues changées, réparation. */
@@ -698,7 +1091,8 @@ export function stopTimeNote(menu: PitMenuItem[], changes: PitChange[], ctx: Pit
 export function planPitRequest(order: PitOrder, menu: PitMenuItem[], ctx: PitCtx, t: TFunction): PitRequestPlan {
   const out: PitRequestPlan = { changes: [], notes: [] };
   if (order.fuel) planFuel(order.fuel, menu, ctx, out);
-  if (order.tyres) planTyres(order.tyres, menu, ctx, out, t);
+  if (order.tyres) planTyres(order.tyres, menu, ctx, out);
+  if (order.adjust?.length) planAdjusts(order.adjust, menu, ctx, out, t);
   const simple: PitCmd[] = [];
   if (order.repair) simple.push(order.repair === "all" ? "pitRepairAll" : order.repair === "body" ? "pitRepairBody" : "pitRepairNone");
   if (order.penalty) simple.push("pitServePenalty");
@@ -711,8 +1105,8 @@ export function planPitRequest(order: PitOrder, menu: PitMenuItem[], ctx: PitCtx
   const seen = new Map<string, PitChange>();
   for (const c of out.changes) seen.set(c.name, c);
   out.changes = [...seen.values()];
-  const time = stopTimeNote(menu, out.changes, ctx);
-  if (time) out.notes.push(time);
+  // Durée d'arrêt plus dite à la relecture (demande du pilote, 2026-12-09 : inutile et
+  // jugée fausse). `stopTimeNote` reste disponible pour les tests et un usage futur.
   return out;
 }
 
@@ -759,7 +1153,19 @@ async function preparePitRequest(
   return { text: "", changes: plan.changes, notes };
 }
 
-/** Une correction (« 20 non 25 ») change la phrase : l'ordre complet la gère. */
-export function hasCorrection(norm: string, lang: string): boolean {
-  return dropCorrections(norm, lang) !== norm;
+/**
+ * « Prépare le prochain arrêt » : l'arrêt suivant de la feuille de relais (page
+ * Stratégie), d'après le nombre d'arrêts déjà faits dans la course.
+ */
+function prepareNextStop(menu: PitMenuItem[], data: LiveData | null, t: TFunction): { text: string; changes?: PitChange[]; notes?: string } {
+  const saved = loadPlannedStops();
+  if (!saved || !saved.stops.length) return { text: t("live.pitNextNoPlan") };
+  const done = data?.player?.num_pitstops ?? 0;
+  if (done >= saved.stops.length) return { text: t("live.pitNextNone") };
+  const stop = saved.stops[done];
+  const plan = planStop(menu, stop, data?.telemetry?.fuel ?? null);
+  const notes = [t("live.pitNextStopN", { n: done + 1, total: saved.stops.length })];
+  if (plan.missing.length) notes.push(t("live.pitNextMissing", { what: plan.missing.map((x) => t(`strategy.stopPart.${x}`)).join(", ") }));
+  if (!plan.changes.length) return { text: notes.join(". ") };
+  return { text: "", changes: plan.changes, notes: notes.join(". ") };
 }

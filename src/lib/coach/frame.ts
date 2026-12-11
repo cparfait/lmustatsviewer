@@ -83,6 +83,11 @@ export interface CoachFrame {
    * qui tourne nettement plus vite que le sol **patine**. `0` si indisponible.
    */
   slipMax: number;
+  /** Le jeu a annulé le tour en cours (`extended.lap_invalidated`). */
+  lapInvalidated: boolean;
+  /** L'ABS / le TC intervient (`extended.abs_active` / `tc_active`). */
+  absActive: boolean;
+  tcActive: boolean;
 }
 
 /** Seuil de carcasse (°C) sous lequel les pneus sont jugés hors fenêtre (out-lap froid). */
@@ -184,5 +189,8 @@ export function frameFromLive(data: LiveData | null): CoachFrame | null {
     impact: tel.last_impact_magnitude,
     slipMin,
     slipMax,
+    lapInvalidated: !!ext?.lap_invalidated,
+    absActive: !!ext?.abs_active,
+    tcActive: !!ext?.tc_active,
   };
 }

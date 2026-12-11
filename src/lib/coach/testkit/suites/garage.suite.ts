@@ -4,13 +4,73 @@
  */
 
 import { section, eq, ok } from "../assert";
-import { classifyParam, garageParam, groupByGarage, paramLabel } from "@/lib/setupParams";
+import { basicGarage, classifyParam, garageCarOf, garageLines, garageParam, groupByGarage, paramLabel } from "@/lib/setupParams";
 import { isFixedParam } from "@/lib/setupView";
 import garage from "@/i18n/garage";
 
-const LANGS = ["fr", "en", "es", "de", "it"] as const;
+const LANGS = ["fr", "en", "es", "de", "it", "pt"] as const;
+
+function layout(): void {
+  section("Garage — vue façon jeu (lignes, colonnes, Basique)");
+  type P = { key: string; v: string };
+  const corner = (name: string, extra: P[] = []) => ({ name, params: [{ key: "SpringSetting", v: "1" }, { key: "CompoundSetting", v: "M" }, { key: "PressureSetting", v: "128" }, ...extra] });
+  const svm = [
+    { name: "SUSPENSION", params: [{ key: "Front3rdSpringSetting", v: "D" }, { key: "Front3rdSlowBumpSetting", v: "1" }] },
+    corner("FRONTLEFT"),
+    corner("FRONTRIGHT"),
+    corner("REARLEFT"),
+    corner("REARRIGHT"),
+    { name: "CONTROLS", params: [{ key: "TractionControlMapSetting", v: "7" }, { key: "RearBrakeSetting", v: "52:48" }] },
+    { name: "GENERAL", params: [{ key: "FuelCapacitySetting", v: "121" }] },
+    { name: "REARWING", params: [{ key: "RWSetting", v: "70" }] },
+  ];
+  const blocks = groupByGarage(svm, (p) => p.key, "fr");
+  const front = blocks.find((b) => b.tab === "suspension")!.groups.find((g) => g.group === "front")!;
+  const { cols, lines } = garageLines(front.rows, (r) => r.key === "Front3rdSpringSetting");
+  eq(cols, ["left", "third", "right"], "suspension avant : colonnes gauche / 3e ressort / droite");
+  eq(lines.map((l) => [l.base, [...l.cells.keys()]]), [["Compression de ressort", ["left", "third", "right"]]], "une seule ligne « Compression de ressort », trois cases");
+  const rear = blocks.find((b) => b.tab === "suspension")!.groups.find((g) => g.group === "rear")!;
+  eq(garageLines(rear.rows, () => false).cols, ["left", "right"], "pas de 3e ressort à l'arrière : pas de colonne");
+  const dampers = blocks.find((b) => b.tab === "dampers")!.groups[0];
+  eq(garageLines(dampers.rows, () => true).lines.every((l) => l.inert), true, "ligne dont toutes les cases sont sans effet : grisée");
+  const engine = blocks.find((b) => b.tab === "drivetrain")!.groups.find((g) => g.group === "engine")!;
+  eq(garageLines(engine.rows, () => false).cols, [], "Moteur : lignes simples, sans colonnes");
+  eq(
+    basicGarage(blocks).map((b) => [b.id, b.rows.map((r) => r.key)]),
+    [
+      ["fuel", ["FuelCapacitySetting"]],
+      ["tyresFront", ["CompoundSetting", "CompoundSetting", "PressureSetting", "PressureSetting"]],
+      ["tyresRear", ["CompoundSetting", "CompoundSetting", "PressureSetting", "PressureSetting"]],
+      ["electronics", ["TractionControlMapSetting", "RearBrakeSetting"]],
+      ["aero", ["RWSetting"]],
+    ],
+    "Basique : carburant, gommes et pressions par essieu, électronique, aileron",
+  );
+
+  section("Garage — adapté à la classe");
+  eq(garageCarOf({ vehicle_class: "NASCAR", veh_path: "Camaro_ZL1_2023" }, "Chevrolet Camaro ZL1"), { nascar: true, hybrid: false }, "Camaro : NASCAR");
+  eq(garageCarOf({ vehicle_class: "Hypercar" }, "Ferrari 499P"), { nascar: false, hybrid: true }, "Hypercar : hybride");
+  eq(garageCarOf({ vehicle_class: "LMGT3" }, "Porsche 911 GT3 R"), { nascar: false, hybrid: false }, "GT3 : ni l'un ni l'autre");
+  eq(garageParam("SUSPENSION", "ChassisAdj00Setting", "fr", { nascar: true }).base, "Ackermann", "NASCAR : ajustement du châssis 0 = Ackermann");
+  eq(garageParam("SUSPENSION", "ChassisAdj00Setting", "fr").base, "Ajustement du châssis 0", "autre voiture : nom générique");
+  eq(garageParam("SUSPENSION", "ChassisAdj01Setting", "fr", { nascar: true }).base, "Ajustement du châssis 1", "NASCAR : les autres restent numérotés");
+  const hy = groupByGarage(
+    [
+      { name: "ENGINE", params: [{ key: "RegenerationMapSetting" }, { key: "ElectricMotorMapSetting" }] },
+      { name: "CONTROLS", params: [{ key: "TractionControlMapSetting" }] },
+      { name: "SUSPENSION", params: [{ key: "ChassisAdj00Setting" }] },
+    ],
+    (p) => p.key,
+    "fr",
+  );
+  eq(basicGarage(hy, { hybrid: true }).find((b) => b.id === "electronics")?.rows.map((r) => r.key), ["TractionControlMapSetting", "RegenerationMapSetting", "ElectricMotorMapSetting"], "Hypercar : recharge et moteur électrique dans Basique");
+  eq(basicGarage(hy).find((b) => b.id === "electronics")?.rows.map((r) => r.key), ["TractionControlMapSetting"], "non hybride : pas de recharge dans Basique");
+  eq(basicGarage(hy, { nascar: true }).find((b) => b.id === "chassis")?.rows.map((r) => r.key), ["ChassisAdj00Setting"], "NASCAR : Ackermann dans Basique");
+  eq(basicGarage(hy).some((b) => b.id === "chassis"), false, "autre voiture : pas de bloc Châssis dans Basique");
+}
 
 export function run(): void {
+  layout();
   section("Garage — libellés du jeu (FR)");
   eq(paramLabel("ChassisAdj00Setting", "SUSPENSION", "fr"), "Ajustement du châssis 0", "ChassisAdj00 → Ajustement du châssis 0");
   eq(paramLabel("ChassisAdj03Setting", "SUSPENSION", "fr"), "Ajustement du châssis 3", "ChassisAdj03 → Ajustement du châssis 3");

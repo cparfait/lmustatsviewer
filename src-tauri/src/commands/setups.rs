@@ -504,8 +504,8 @@ pub fn write_svm(file: &SvmFile) -> String {
 }
 
 pub(crate) fn extract_car_class(vehicle_class: &str) -> String {
-    if crate::models::is_nascar_class(vehicle_class) {
-        return "NASCAR".to_string();
+    if crate::models::is_innovative_class(vehicle_class) {
+        return "Innovative".to_string();
     }
     let lower = vehicle_class.to_lowercase();
     if lower.contains("hypercar") || lower.contains("hybrid") {
@@ -536,7 +536,7 @@ fn is_class_noise(token: &str) -> bool {
     if matches!(
         low.as_str(),
         "hypercar" | "lmh" | "lmdh" | "gt3" | "gte" | "lmgt3" | "lmp1"
-            | "lmp2" | "lmp3" | "wec" | "elms" | "nascar" | "g56"
+            | "lmp2" | "lmp3" | "wec" | "elms" | "nascar" | "g56" | "innovative"
     ) {
         return true;
     }
@@ -785,7 +785,10 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
         }
     }
 
-    let mut groups: BTreeMap<String, SetupGroup> = BTreeMap::new();
+    // Clé (voiture, classe) : deux LMP2 (WEC et ELMS) portent le même nom de
+    // voiture sans être la même voiture ; une clé par nom seul affichait la
+    // classe du premier fichier scanné pour les deux.
+    let mut groups: BTreeMap<(String, String), SetupGroup> = BTreeMap::new();
 
     for s in &scanned {
         // `.svm` déjà en base : mise à jour du contenu, métadonnées conservées.
@@ -826,7 +829,9 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
             None => None,
         };
 
-        let group = groups.entry(s.car.clone()).or_insert_with(|| SetupGroup {
+        let group = groups
+            .entry((s.car.clone(), s.car_class.clone()))
+            .or_insert_with(|| SetupGroup {
             car: s.car.clone(),
             car_class: s.car_class.clone(),
             tracks: Vec::new(),
@@ -897,15 +902,12 @@ pub(crate) fn load_setup(db: &DbState, id: i64) -> Result<SetupEntry, AppError> 
 #[tauri::command(async)]
 pub fn get_setup_content(id: i64, db: State<'_, DbState>) -> Result<SvmFile, AppError> {
     let entry = get_setup(id, db)?;
-
-    let content_json = entry
-        .content_json
-        .ok_or_else(|| AppError::NotFound(format!("Pas de contenu JSON pour le setup {}", id)))?;
-
-    let svm: SvmFile = serde_json::from_str(&content_json)
-        .map_err(|e| AppError::Parse(format!("deserialize svm: {e}")))?;
-
-    Ok(svm)
+    // Le fichier fait foi, pas l'instantané en base : si le joueur a retouché ce
+    // setup dans le jeu depuis le dernier scan, la fiche et les crans calculés
+    // dessus doivent partir de la version réellement sur le disque (sinon un
+    // « +1 cran » peut écrire un cran de moins). Repli sur la base si le fichier
+    // a disparu.
+    load_svm_from_disk(&entry.svm_path, entry.content_json.as_deref())
 }
 
 // ─── Mise à jour setup ──────────────────────────────────────────────────────
@@ -1748,7 +1750,7 @@ pub fn list_setups(db: State<'_, DbState>) -> Result<Vec<SetupGroup>, AppError> 
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| AppError::Database(format!("list_setups collect: {e}")))?;
 
-    let mut groups_map: BTreeMap<String, SetupGroup> = BTreeMap::new();
+    let mut groups_map: BTreeMap<(String, String), SetupGroup> = BTreeMap::new();
 
     for (entry, best_lap) in &entries {
         let car_class = entry
@@ -1758,11 +1760,13 @@ pub fn list_setups(db: State<'_, DbState>) -> Result<Vec<SetupGroup>, AppError> 
             .map(|svm| extract_car_class(&svm.header.vehicle_class))
             .unwrap_or_else(|| "Unknown".to_string());
 
-        let group = groups_map.entry(entry.car.clone()).or_insert_with(|| SetupGroup {
-            car: entry.car.clone(),
-            car_class: car_class.clone(),
-            tracks: Vec::new(),
-        });
+        let group = groups_map
+            .entry((entry.car.clone(), car_class.clone()))
+            .or_insert_with(|| SetupGroup {
+                car: entry.car.clone(),
+                car_class: car_class.clone(),
+                tracks: Vec::new(),
+            });
 
         let summary = SetupSummary {
             id: entry.id,
@@ -2418,11 +2422,14 @@ mod class_tests {
     use super::{extract_car_class, extract_car_name};
 
     #[test]
-    fn nascar_setup_class_and_name() {
-        // Nom de classe exact du jeu inconnu (LMU 1.5) : formes plausibles.
-        assert_eq!(extract_car_class("NASCAR Chevrolet Camaro ZL1"), "NASCAR");
-        assert_eq!(extract_car_class("Garage56 Camaro"), "NASCAR");
-        assert_eq!(extract_car_name("NASCAR Chevrolet Camaro ZL1"), "Chevrolet Camaro ZL1");
+    fn innovative_setup_class_and_name() {
+        // Nom du jeu (1.5) : classe « Innovative ».
+        assert_eq!(extract_car_class("Innovative Chevrolet Camaro ZL1 WEC2023"), "Innovative");
+        assert_eq!(extract_car_name("Innovative Chevrolet Camaro ZL1 WEC2023"), "Chevrolet Camaro ZL1");
+        // Valeur réelle d'un .svm sauvé par LMU 1.5 (`INO_ChevG56_Balanced_WatkinsGlen.svm`).
+        let real = "Chevrolet_Camaro_ZL1 Innovative WEC2023";
+        assert_eq!(extract_car_class(real), "Innovative");
+        assert_eq!(extract_car_name(real), "Chevrolet Camaro ZL1");
         // Les classes connues ne bougent pas.
         assert_eq!(extract_car_class("Hypercar Porsche 963 WEC2024"), "Hypercar");
         assert_eq!(extract_car_class("LMGT3 BMW M4"), "GT3");

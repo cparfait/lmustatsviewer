@@ -49,12 +49,18 @@ export function OverlayThumb({
   content,
   accent,
   height = 140,
+  rows,
+  onMeasure,
 }: {
   id: OverlayId;
   content: Record<string, boolean>;
   accent?: string;
   /** Hauteur de la vignette (px) ; la largeur suit la carte. */
   height?: number;
+  /** Nombre de lignes réglé (classement, relatif…), pour un aperçu fidèle. */
+  rows?: number;
+  /** Taille réelle du widget (px, échelle 1), pour placer le widget dans un coin d'écran. */
+  onMeasure?: (w: number, h: number) => void;
 }) {
   const { t } = useTranslation();
   const look = useOverlaysStore((s) => s.cfg.look);
@@ -62,6 +68,8 @@ export function OverlayThumb({
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState({ k: 0.6, w: 0, h: 0 });
+  const onMeasureRef = useRef(onMeasure);
+  onMeasureRef.current = onMeasure;
 
   // Échelle : le widget entier tient dans la vignette (jamais agrandi).
   useLayoutEffect(() => {
@@ -74,6 +82,7 @@ export function OverlayThumb({
       if (!w || !h) return;
       const k = Math.min(1, (b.clientWidth - 16) / w, (height - 16) / h);
       setFit((f) => (Math.abs(f.k - k) < 0.005 && f.w === w && f.h === h ? f : { k, w, h }));
+      onMeasureRef.current?.(w, h);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -103,7 +112,7 @@ export function OverlayThumb({
           }}
         >
           <ErrorBoundary fallback={null}>
-            <Widget data={live} content={content} accent={accent ?? def.accent} t={t} />
+            <Widget data={live} content={content} rows={rows} accent={accent ?? def.accent} t={t} sample />
           </ErrorBoundary>
         </div>
       </OverlayLookContext.Provider>

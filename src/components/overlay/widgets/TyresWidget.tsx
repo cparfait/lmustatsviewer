@@ -1,9 +1,13 @@
-/** Overlay Tyres : temp / usure / pression / freins par roue (FL FR RL RR). */
+/**
+ * Overlay Tyres : par roue (FL FR RL RR) température, usure et usure par tour,
+ * pression (kPa ou psi), freins ; composé avant / arrière en tête.
+ */
 
 import { CircleDot } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
-import type { LiveWheel } from "@/lib/api";
+import type { LiveData, LiveWheel } from "@/lib/api";
+import { EMPTY_LAP_RATE, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
 import type { WidgetProps } from "./types";
 
 /** Couleur selon la température de gomme (bleu froid → vert ok → rouge chaud). */
@@ -14,17 +18,41 @@ function tempColor(temp: number): string {
   return "#f87171";
 }
 
+const KPA_PER_PSI = 6.894757;
+
+/** Usure par tour, par roue — partagé par la fenêtre (survit au masquage). */
+let wearKey = "";
+let wearState: LapRateState[] = [EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE];
+
+function wearRates(data: LiveData): (number | null)[] {
+  const w = data.telemetry?.wheels;
+  const sc = data.session;
+  const p = data.player;
+  if (!w || !sc || !p) return [null, null, null, null];
+  if (sc.track === "Sample") return [1.1, 1.3, 0.8, 0.9];
+  const key = `${sc.track}|${sc.session}`;
+  if (key !== wearKey) {
+    wearKey = key;
+    wearState = [EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE, EMPTY_LAP_RATE];
+  }
+  wearState = wearState.map((st, i) => stepLapRate(st, p.total_laps, w[i].wear));
+  return wearState.map(ratePerLap);
+}
+
 function Tyre({
   w,
   label,
+  rate,
   content,
   t,
 }: {
   w: LiveWheel;
   label: string;
+  rate: number | null;
   content: Record<string, boolean>;
   t: WidgetProps["t"];
 }) {
+  const psi = content.psi === true;
   return (
     <div className="flex flex-col items-center gap-0.5 rounded-md bg-white/5 px-2 py-1.5">
       <span className="text-[9px] font-bold uppercase tracking-wide text-white/40">
@@ -35,11 +63,25 @@ function Tyre({
           {Math.round(w.temp)}°
         </span>
       )}
+      {content.temp3 === true && w.temp3 && (
+        <span className="flex gap-1 font-mono text-[9px]">
+          {w.temp3.map((v, i) => (
+            <span key={i} style={{ color: tempColor(v) }}>{Math.round(v)}</span>
+          ))}
+        </span>
+      )}
       {content.wear !== false && (
-        <span className="font-mono text-[10px] text-white/70">{Math.round(w.wear)}%</span>
+        <span className="font-mono text-[10px] text-white/70">
+          {Math.round(w.wear)}%
+          {content.wearRate !== false && rate != null && (
+            <span className="ml-1 text-white/40">−{rate.toFixed(1)}/{t("overlays.elements.lapUnit")}</span>
+          )}
+        </span>
       )}
       {content.pressure !== false && (
-        <span className="font-mono text-[9px] text-white/45">{w.pressure.toFixed(0)} kPa</span>
+        <span className="font-mono text-[9px] text-white/45">
+          {psi ? `${(w.pressure / KPA_PER_PSI).toFixed(1)} psi` : `${w.pressure.toFixed(0)} kPa`}
+        </span>
       )}
       {content.brakes !== false && w.brake_temp >= 0 && (
         <span className="font-mono text-[9px] text-orange-300/80">
@@ -51,16 +93,26 @@ function Tyre({
 }
 
 export function TyresWidget({ data, content, accent, t }: WidgetProps) {
-  const wheels = data.telemetry?.wheels;
+  const tel = data.telemetry;
+  const wheels = tel?.wheels;
   const labels = wheelLabels(t);
+  const rates = wearRates(data);
+  const fc = tel?.front_compound?.trim();
+  const rc = tel?.rear_compound?.trim();
+  const compound = fc && rc && fc !== rc ? `${fc} / ${rc}` : (fc || rc || "");
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
       <PanelHeader accent={accent} icon={CircleDot} title={t("overlays.items.tyres.title")} />
+      {content.compound !== false && compound && (
+        <div className="truncate px-3 pt-2 text-center text-[10px] font-semibold uppercase tracking-wide text-white/60">
+          {compound}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2 p-3">
         {wheels ? (
           wheels.map((w, i) => (
-            <Tyre key={i} w={w} label={labels[i]} content={content} t={t} />
+            <Tyre key={i} w={w} label={labels[i]} rate={rates[i]} content={content} t={t} />
           ))
         ) : (
           <div className="col-span-2 py-3 text-center text-[11px] text-white/40">

@@ -1,0 +1,29 @@
+diff --git a/libpiper/src/main/main.cpp b/libpiper/src/main/main.cpp
+index 09bd243..90dd5a7 100644
+--- a/libpiper/src/main/main.cpp
++++ b/libpiper/src/main/main.cpp
+@@ -41,6 +41,9 @@ auto main(int argc, char *argv[]) -> int {
+ #ifdef _WIN32
+     // Required on Windows to show IPA symbols
+     SetConsoleOutputCP(CP_UTF8);
++    // stdout carries binary WAV data (--output_file -): without this, the
++    // C runtime turns every 0x0A byte into 0x0D 0x0A and corrupts the audio.
++    _setmode(_fileno(stdout), _O_BINARY);
+ #endif
+     piper_synthesizer *piper;
+ 
+@@ -103,11 +106,9 @@ auto main(int argc, char *argv[]) -> int {
+                            espeak_path_str.c_str());
+     }
+ 
+-    piper_synthesize_options options;
+-    options.speaker_id = 0;
+-    options.length_scale = DEFAULT_LENGTH_SCALE;
+-    options.noise_scale = DEFAULT_NOISE_SCALE;
+-    options.noise_w_scale = DEFAULT_NOISE_W_SCALE;
++    // Start from the voice's own inference settings (.onnx.json), as the
++    // legacy piper CLI did; command-line flags still override them below.
++    piper_synthesize_options options = piper_default_synthesize_options(piper);
+ 
+     // Speaker ID
+     if (runConfig.speakerId) {

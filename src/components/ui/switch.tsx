@@ -2,6 +2,11 @@ import * as React from "react";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 import { cn } from "@/lib/utils";
 
+/**
+ * Interrupteur. Désactivé : piste en `muted-foreground` à 40 %, et non `secondary`
+ * qui, sur les thèmes clairs, se confond avec le fond et la pastille (interrupteur
+ * invisible, retour utilisateur 2026-12-09).
+ */
 const Switch = React.forwardRef<
   React.ElementRef<typeof SwitchPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root>
@@ -9,7 +14,7 @@ const Switch = React.forwardRef<
   <SwitchPrimitive.Root
     ref={ref}
     className={cn(
-      "peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-success contrast:data-[state=checked]:bg-on-state data-[state=unchecked]:bg-secondary",
+      "peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-success contrast:data-[state=checked]:bg-on-state data-[state=unchecked]:bg-muted-foreground/40",
       className
     )}
     {...props}

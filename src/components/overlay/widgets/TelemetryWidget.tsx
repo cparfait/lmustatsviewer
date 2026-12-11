@@ -1,4 +1,7 @@
-/** Overlay Telemetry : vitesse, rapport, RPM, pédales, trace throttle/frein. */
+/**
+ * Overlay Telemetry : vitesse, rapport, RPM, pédales, trace throttle/frein, et
+ * Vmax / Vmin du tour (ex-widget « Vitesse »).
+ */
 
 import { useEffect, useRef } from "react";
 import { Zap } from "lucide-react";
@@ -25,6 +28,10 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
   const lock = useRef<boolean[]>([]);
   const prevGear = useRef<number>(0);
   const shiftPulse = useRef<number>(0);
+  // Vmax / Vmin du tour en cours (Vmin au-dessus de 20 km/h : hors arrêt).
+  const maxRef = useRef(0);
+  const minRef = useRef(Infinity);
+  const lapRef = useRef(-1);
 
   useEffect(() => {
     if (!tel) return;
@@ -46,7 +53,15 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
       shiftPulse.current = Date.now();
       prevGear.current = tel.gear;
     }
-  }, [tel, content.lockup, data.connected]);
+    const lap = data.player?.total_laps ?? 0;
+    if (lap !== lapRef.current) {
+      lapRef.current = lap;
+      maxRef.current = 0;
+      minRef.current = Infinity;
+    }
+    if (tel.speed_kmh > maxRef.current) maxRef.current = tel.speed_kmh;
+    if (tel.speed_kmh > 20 && tel.speed_kmh < minRef.current) minRef.current = tel.speed_kmh;
+  }, [tel, content.lockup, data.connected, data.player?.total_laps]);
 
   const rpmPct = tel && tel.max_rpm > 0 ? tel.rpm / tel.max_rpm : 0;
   const redline = rpmPct > 0.93;
@@ -135,6 +150,25 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
           </div>
         )}
       </div>
+
+      {/* Vmax / Vmin du tour */}
+      {content.minMax === true && (
+        <div className="flex items-center justify-center gap-5 px-3 pb-2 font-mono text-[12px] tabular-nums">
+          <span>
+            <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.topSpeed")}</span>
+            <span style={{ color: toneColor(look, "throttle", "#4ade80") }}>
+              {maxRef.current > 0 ? Math.round(maxRef.current) : "—"}
+            </span>
+          </span>
+          <span>
+            <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.minSpeed")}</span>
+            <span style={{ color: toneColor(look, "brake", "#f87171") }}>
+              {Number.isFinite(minRef.current) ? Math.round(minRef.current) : "—"}
+            </span>
+          </span>
+          <span className="text-[9px] text-white/45">km/h</span>
+        </div>
+      )}
 
       {/* Barre RPM */}
       {content.rpm !== false && (

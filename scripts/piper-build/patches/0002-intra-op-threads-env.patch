@@ -1,0 +1,29 @@
+diff --git a/libpiper/src/piper.cpp b/libpiper/src/piper.cpp
+index 70128f2..1583bb6 100644
+--- a/libpiper/src/piper.cpp
++++ b/libpiper/src/piper.cpp
+@@ -10,6 +10,7 @@
+ #include <filesystem>
+ #include <fstream>
+ #include <limits>
++#include <cstdlib>
+ #include <thread>
+ #include <unordered_map>
+ 
+@@ -49,6 +50,16 @@ static const double STREAM_BUFFER_SHARE = 0.5;
+ static const int MAX_INTRA_OP_THREADS = 4;
+ 
+ static auto default_intra_op_threads() -> int {
++  // PIPER_INTRA_OP_THREADS: the host caps Piper to a few cores (CPU affinity)
++  // so a game keeps the rest; more threads than cores makes onnxruntime's
++  // spinning threads fight each other and synthesis several times slower.
++  // NOLINTNEXTLINE(concurrency-mt-unsafe)
++  if (const char *env = std::getenv("PIPER_INTRA_OP_THREADS")) {
++    const int n = std::atoi(env);
++    if (n > 0) {
++      return n;
++    }
++  }
+   int cores = 0;
+ #ifdef __APPLE__
+   // Performance cores only; efficiency cores slow down the whole run

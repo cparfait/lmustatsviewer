@@ -12,7 +12,7 @@ use serde::Serialize;
 ///  - LMP2 non résolue (catégorie sans WEC/ELMS) : dans la famille LMP2, avant
 ///    LMP3 — jamais rejetée à 99 après GTE.
 ///  - GT3 avant GTE : la classe actuelle avant celle retirée fin 2023.
-///  - NASCAR (Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
+///  - Innovative (Camaro NASCAR Garage 56, LMU 1.5) en dernier : voiture à part, hors grille WEC.
 pub const CLASS_RANKS: [(&str, i32); 8] = [
     ("Hyper", 1),
     ("LMP2 ELMS", 2),
@@ -21,7 +21,7 @@ pub const CLASS_RANKS: [(&str, i32); 8] = [
     ("LMP3", 4),
     ("GT3", 5),
     ("GTE", 6),
-    ("NASCAR", 7),
+    ("Innovative", 7),
 ];
 
 /// Rang d'une classe (99 si inconnue).
@@ -41,8 +41,8 @@ pub fn class_order_sql(column: &str) -> String {
 /// LMP2 ; la V3 distingue **LMP2 WEC** et **LMP2 ELMS** via `<Category>`.
 pub fn normalize_car_class(raw: &str, category: &str) -> String {
     let raw = raw.trim();
-    if is_nascar_class(raw) {
-        return "NASCAR".to_string();
+    if is_innovative_class(raw) {
+        return "Innovative".to_string();
     }
     if raw.eq_ignore_ascii_case("Hyper") {
         return "Hyper".to_string();
@@ -67,20 +67,13 @@ pub fn normalize_car_class(raw: &str, category: &str) -> String {
     raw.to_string()
 }
 
-/// Classe NASCAR (LMU 1.5 : Chevrolet Camaro ZL1 « Garage 56 »). Le nom exact
-/// de la classe dans les résultats n'est pas encore connu : « NASCAR »,
-/// « Garage 56 », « Garage_56 », « Garage56 » ou « G56 » sont acceptés.
+/// Classe « Innovative » du jeu (LMU 1.5 : la Chevrolet Camaro ZL1 NASCAR Garage 56 y
+/// est seule pour l'instant), relevée dans les résultats le 2026-12-08
+/// (`<CarClass>Innovative`) et gardée telle quelle. « NASCAR » désigne la voiture, pas
+/// la classe (d'autres voitures pourront y entrer) : il n'est pas reconnu ici.
 /// Pendant TypeScript : `isNascarClass` (`src/lib/staticData.ts`).
-pub fn is_nascar_class(raw: &str) -> bool {
-    let low = raw.to_lowercase();
-    if low.contains("nascar") {
-        return true;
-    }
-    let compact: String = low.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
-    if compact.contains("garage56") {
-        return true;
-    }
-    low.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "g56")
+pub fn is_innovative_class(raw: &str) -> bool {
+    raw.to_lowercase().contains("innovative")
 }
 
 /// Nom unique de voiture — distingue les millésimes (`_compute_unique_car_name` V1).
@@ -199,7 +192,7 @@ mod tests {
 
     #[test]
     fn class_order_follows_locked_ranking() {
-        let ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE", "NASCAR"];
+        let ordered = ["Hyper", "LMP2 ELMS", "LMP2 WEC", "LMP3", "GT3", "GTE", "Innovative"];
         let ranks: Vec<i32> = ordered.iter().map(|c| class_order(c)).collect();
         assert_eq!(ranks, vec![1, 2, 3, 4, 5, 6, 7]);
         // Le tri SQL vient de la même table.
@@ -207,7 +200,7 @@ mod tests {
             class_order_sql("r.car_class"),
             "CASE r.car_class WHEN 'Hyper' THEN 1 WHEN 'LMP2 ELMS' THEN 2 WHEN 'LMP2 WEC' THEN 3 \
              WHEN 'LMP2' THEN 3 WHEN 'LMP3' THEN 4 WHEN 'GT3' THEN 5 WHEN 'GTE' THEN 6 \
-             WHEN 'NASCAR' THEN 7 ELSE 99 END"
+             WHEN 'Innovative' THEN 7 ELSE 99 END"
         );
         // LMP2 non résolu : reste dans la famille LMP2, avant LMP3.
         assert_eq!(class_order("LMP2"), 3);
@@ -247,16 +240,17 @@ mod tests {
     }
 
     #[test]
-    fn nascar_class_is_recognised_and_ranked_last() {
-        for raw in ["NASCAR", "nascar", "Garage 56", "Garage_56", "Garage56", "G56", "NASCAR Garage 56"] {
-            assert_eq!(normalize_car_class(raw, "LMU 2023"), "NASCAR", "{raw}");
+    fn innovative_class_is_recognised_and_ranked_last() {
+        for raw in ["Innovative", "innovative", " INNOVATIVE "] {
+            assert_eq!(normalize_car_class(raw, "WEC 2023"), "Innovative", "{raw}");
         }
-        // Pas de faux positif : un nom contenant « g56 » au milieu d'un mot.
-        assert!(!is_nascar_class("ABG567"));
-        assert!(!is_nascar_class("GT3"));
-        assert_eq!(class_order("NASCAR"), 7);
-        assert!(class_order("GTE") < class_order("NASCAR"));
-        assert!(class_order_sql("c").contains("WHEN 'NASCAR' THEN 7"));
+        // « NASCAR » désigne la voiture, pas la classe : la classe reste celle du jeu.
+        assert!(!is_innovative_class("NASCAR"));
+        assert!(!is_innovative_class("Garage 56"));
+        assert!(!is_innovative_class("GT3"));
+        assert_eq!(class_order("Innovative"), 7);
+        assert!(class_order("GTE") < class_order("Innovative"));
+        assert!(class_order_sql("c").contains("WHEN 'Innovative' THEN 7"));
         assert_eq!(normalize_car_class("", ""), "");
     }
 

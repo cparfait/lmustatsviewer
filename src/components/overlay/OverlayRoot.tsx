@@ -6,17 +6,21 @@
  * activé dans son cadre déplaçable.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useOverlaysStore, OVERLAYS_SRC, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
 import {
   OVERLAY_DEFS,
+  OVERLAY_FAMILIES,
   overlayHidden,
   overlaySituation,
+  type OverlayId,
   type OverlayPreviewMsg,
 } from "@/lib/overlays";
+import { snapRect, type Rect } from "@/lib/overlayCalc";
+import { OverlayEditPanel } from "./OverlayEditPanel";
 import { overlay as overlayApi } from "@/lib/api";
 import { listenerBag } from "@/lib/listenerBag";
 import { EMPTY_LIVE_DATA, useOverlayData } from "./useOverlayData";
@@ -32,6 +36,11 @@ export function OverlayRoot() {
   const load = useOverlaysStore((s) => s.load);
   const applyRemote = useOverlaysStore((s) => s.applyRemote);
   const [editMode, setEditMode] = useState(false);
+  // Mode Édition : widget sélectionné (flèches), panneau de réglages ouvert, menu « Ajouter ».
+  const [selected, setSelected] = useState<OverlayId | null>(null);
+  const [panelId, setPanelId] = useState<OverlayId | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const frames = useRef(new Map<OverlayId, HTMLDivElement>());
   // Page Overlays de l'app ouverte : on montre tous les overlays activés pour
   // pouvoir les régler, même hors piste (comme en Mode Édition, sans la poignée).
   const [preview, setPreview] = useState(false);
@@ -81,16 +90,45 @@ export function OverlayRoot() {
   // édition la fenêtre capture toute la souris sur tous les écrans — si le
   // bouton « Terminer » se retrouve hors champ (disposition changée juste
   // après), la souris ne permettrait plus d'en sortir.
+  // Échap ferme d'abord le panneau de réglages ou le menu « Ajouter », puis sort.
+  // Flèches : déplacent le widget sélectionné de 1 px (Maj : 10 px).
   useEffect(() => {
-    if (!editMode) return;
+    if (!editMode) {
+      setPanelId(null);
+      setSelected(null);
+      setShowAdd(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setEditMode(false);
-      overlayApi.setEditMode(false).catch(() => {});
+      if (e.key === "Escape") {
+        if (panelId || showAdd) {
+          setPanelId(null);
+          setShowAdd(false);
+          return;
+        }
+        setEditMode(false);
+        overlayApi.setEditMode(false).catch(() => {});
+        return;
+      }
+      const dir: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
+      const d = dir[e.key];
+      // Pas pendant un réglage au clavier (curseur d'opacité, de lignes…).
+      if (!d || !selected || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      e.preventDefault();
+      const st = useOverlaysStore.getState();
+      const cur = st.cfg.overlays[selected];
+      if (!cur) return;
+      const k = e.shiftKey ? 10 : 1;
+      st.updateSettings(selected, { x: cur.x + d[0] * k, y: cur.y + d[1] * k });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editMode]);
+  }, [editMode, panelId, showAdd, selected]);
 
   // Surveillance de la disposition des écrans. Rien dans Tauri ne prévient
   // qu'un écran a été déplacé, débranché ou rallumé : on compare donc la liste
@@ -154,6 +192,54 @@ export function OverlayRoot() {
     if (moved) flush().catch(() => {});
   }, [loaded, origin]);
 
+  /** Écrans dans le repère de la fenêtre (repli : la fenêtre entière). */
+  const screensWin = useCallback(
+    (): Rect[] =>
+      origin.screens.length
+        ? origin.screens
+        : [{ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }],
+    [origin.screens],
+  );
+
+  /** Aimantation d'un widget glissé (positions dans le repère du calque des widgets). */
+  const snap = useCallback(
+    (id: OverlayId, x: number, y: number) => {
+      const el = frames.current.get(id);
+      if (!el) return { x, y };
+      const r = el.getBoundingClientRect();
+      const others: Rect[] = [];
+      frames.current.forEach((o, oid) => {
+        if (oid === id) return;
+        const b = o.getBoundingClientRect();
+        others.push({ x: b.left, y: b.top, w: b.width, h: b.height });
+      });
+      const res = snapRect({ x: x + origin.x, y: y + origin.y, w: r.width, h: r.height }, others, screensWin());
+      return { x: res.x - origin.x, y: res.y - origin.y };
+    },
+    [origin.x, origin.y, screensWin],
+  );
+
+  const registerEl = useCallback((id: OverlayId, el: HTMLDivElement | null) => {
+    if (el) frames.current.set(id, el);
+    else frames.current.delete(id);
+  }, []);
+
+  const removeWidget = useCallback((id: OverlayId) => {
+    const st = useOverlaysStore.getState();
+    st.toggleOverlay(id, false);
+    void st.flush().catch(() => {});
+    setPanelId((p) => (p === id ? null : p));
+    setSelected((p) => (p === id ? null : p));
+  }, []);
+
+  const addWidget = useCallback((id: OverlayId) => {
+    const st = useOverlaysStore.getState();
+    st.toggleOverlay(id, true);
+    void st.flush().catch(() => {});
+    setShowAdd(false);
+    setSelected(id);
+  }, []);
+
   if (!loaded) return null;
   // Interrupteur global OFF → on ne rend rien (la fenêtre reste click-through).
   if (!cfg.masterEnabled) return null;
@@ -163,7 +249,17 @@ export function OverlayRoot() {
 
   return (
     <OverlayLookContext.Provider value={cfg.look}>
-    <div className={`fixed inset-0 overflow-hidden ${lookClasses(cfg.look)}`}>
+    <div
+      className={`fixed inset-0 overflow-hidden ${lookClasses(cfg.look)}`}
+      onPointerDown={(e) => {
+        // Clic dans le vide (mode Édition) : ferme le panneau et désélectionne.
+        if (e.target === e.currentTarget) {
+          setPanelId(null);
+          setSelected(null);
+          setShowAdd(false);
+        }
+      }}
+    >
       {/* Mode édition : voile sombre légèrement flouté sur tout l'écran pour
           faire ressortir les overlays au premier plan + explication centrale.
           `pointer-events: none` → ne gêne ni le drag ni le bouton Valider. */}
@@ -214,6 +310,46 @@ export function OverlayRoot() {
               <Check className="h-4 w-4" />
               {t("overlays.exitEdit")}
             </button>
+            {/* Ajouter un widget sans repasser par l'app, classé par famille. */}
+            <button
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/10"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("overlays.edit.add")}
+            </button>
+            {showAdd && (
+              <div className="max-h-[50vh] w-[420px] overflow-y-auto text-left">
+                {OVERLAY_FAMILIES.map((fam) => {
+                  const items = OVERLAY_DEFS.filter((d) => d.family === fam && !cfg.overlays[d.id]?.enabled);
+                  if (!items.length) return null;
+                  return (
+                    <div key={fam} className="mb-2">
+                      <div className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-white/40">
+                        {t(`overlays.family.${fam}`)}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        {items.map((d) => {
+                          const Icon = d.icon;
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              onClick={() => addWidget(d.id)}
+                              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] text-white/85 hover:bg-white/10"
+                            >
+                              <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: d.accent }} />
+                              <span className="truncate">{t(`overlays.items.${d.id}.title`)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -235,6 +371,16 @@ export function OverlayRoot() {
             settings={settings}
             editMode={editMode}
             globalOpacity={cfg.globalOpacity}
+            selected={selected === def.id}
+            onSelect={setSelected}
+            onConfigure={(id) => {
+              setSelected(id);
+              setShowAdd(false);
+              setPanelId((p) => (p === id ? null : id));
+            }}
+            onRemove={removeWidget}
+            registerEl={registerEl}
+            snap={snap}
           >
             {/* Isolation par widget : un widget qui plante disparaît (repli
                 `null`) sans emporter les autres overlays ni geler la fenêtre. */}
@@ -251,6 +397,15 @@ export function OverlayRoot() {
         );
       })}
       </div>
+      {editMode && panelId && cfg.overlays[panelId]?.enabled && (
+        <OverlayEditPanel
+          key={panelId}
+          id={panelId}
+          anchor={() => frames.current.get(panelId)?.getBoundingClientRect() ?? null}
+          screens={screensWin()}
+          onClose={() => setPanelId(null)}
+        />
+      )}
     </div>
     </OverlayLookContext.Provider>
   );

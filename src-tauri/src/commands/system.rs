@@ -64,6 +64,27 @@ pub fn check_plugin_installed(lmu_path: String) -> bool {
         .exists()
 }
 
+/// Activation du plugin dans `UserData/player/CustomPluginVariables.JSON` :
+/// `Some(true)` activé, `Some(false)` désactivé, `None` inconnu (fichier absent
+/// ou entrée pas encore créée par le jeu).
+#[tauri::command]
+pub fn check_plugin_enabled(lmu_path: String) -> Option<bool> {
+    use crate::commands::tools::{parse_plugin_enabled, PluginState};
+    if lmu_path.is_empty() {
+        return None;
+    }
+    let json = std::path::Path::new(&lmu_path)
+        .join("UserData")
+        .join("player")
+        .join("CustomPluginVariables.JSON");
+    let bytes = std::fs::read(json).ok()?;
+    match parse_plugin_enabled(&String::from_utf8_lossy(&bytes), "rFactor2SharedMemoryMapPlugin64.dll") {
+        PluginState::Enabled => Some(true),
+        PluginState::Disabled => Some(false),
+        PluginState::Missing => None,
+    }
+}
+
 /// Installe le plugin shared memory : copie le DLL **fourni avec l'app** (ressource
 /// bundlée) dans `<lmu>/Plugins/` (créé au besoin). N'est appelée qu'**après
 /// confirmation explicite** de l'utilisateur (écriture dans le dossier du jeu, T13 #161).

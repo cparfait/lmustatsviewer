@@ -4,13 +4,14 @@
  * Backend : `launch_lmu` / `lmu_is_running` (`src-tauri/src/commands/tools.rs`).
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { Loader2, Play } from "lucide-react";
 import { isTauri } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
+import { useLmuRunning, useLmuRunningStore } from "@/stores/lmuRunning";
 import { toast, toastError } from "@/stores/dialogs";
 import { cn } from "@/lib/utils";
 
@@ -19,17 +20,10 @@ export function PlayLmuButton() {
   const lmuPath = useAppStore((s) => s.lmuPath);
   const showInTour = useTourStore((s) => s.headerTarget === "play");
   const canLaunch = isTauri() && Boolean(lmuPath);
-  const [running, setRunning] = useState(false);
+  // État du jeu, partagé avec l'onglet Live de l'en-tête (sondage toutes les 5 s).
+  const running = useLmuRunning();
+  const setRunning = useLmuRunningStore((s) => s.setRunning);
   const [busy, setBusy] = useState(false);
-
-  // État du jeu, relu toutes les 5 s (instantané des processus, très léger).
-  useEffect(() => {
-    if (!isTauri()) return;
-    const poll = () => void invoke<boolean>("lmu_is_running").then(setRunning).catch(() => {});
-    poll();
-    const id = setInterval(poll, 5000);
-    return () => clearInterval(id);
-  }, []);
 
   if (!canLaunch && !showInTour) return null;
 

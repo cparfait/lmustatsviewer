@@ -18,7 +18,8 @@ import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { emit } from "@tauri-apps/api/event";
 import type { TFunction } from "i18next";
 import { useAppStore } from "@/stores/app";
-import { live, type LiveData } from "@/lib/api";
+import { appLog, live, type LiveData } from "@/lib/api";
+import { isJunkTranscript } from "@/lib/voicePolicy";
 import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, repeatLast } from "@/lib/voice";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
@@ -42,22 +43,22 @@ import { answerIntent, registerWatch } from "@/lib/engineer/answers";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
 import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
+import { pitOrderAnswer } from "@/lib/engineer/answerPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { factsBlock } from "@/lib/ai/facts";
 import { radioCard } from "@/lib/ai/knowledge/engineering-cards";
 import {
   PIT_CMDS,
-  applyPitChanges,
   changesLabel,
   preparePitCommand,
   preparePitOrderFrom,
-  runPitCommand,
   type PitCmd,
 } from "@/lib/engineer/pitVoice";
 import { mentionsPit, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import { parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
+import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
@@ -72,9 +73,6 @@ import { FLAG_RADIO_SPLIT, readConfigFlag } from "@/lib/configFlag";
 import { firstRunReply, type FirstRunReply } from "@/lib/engineer/firstRunReplies";
 import { playOnboardingClip, stopOnboardingNarration } from "@/lib/onboardingNarration";
 import { matchIntent } from "@/lib/spotterCommands";
-
-/** Horloge des ordres relus (s) : la même base que les questions de l'ingénieur. */
-const orderClockS = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
 
 /** Relecture d'un ordre de stand, avec ses conséquences chiffrées s'il y en a. */
 function confirmText(t: TFunction, what: string, notes?: string): string {
@@ -269,6 +267,10 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     const text = answer && insultPrefix && via !== "ai" ? `${insultPrefix} ${answer}` : answer;
     // Nouvelle réponse : celle qui attendait le freinage n'a plus lieu d'être.
     cancelHeldAnswer();
+    // Journal : chaque réponse de l'ingénieur (celles du paquet de voix n'étaient pas
+    // tracées : « Répare tout » sans réponse visible en relisant la séance). L'IA a sa ligne.
+    if (!o.dryRun && text && via !== "ai")
+      void appLog.write("info", "voice", `réponse (${via}${gone() ? ", abandonnée : question suivante" : ""}) : « ${text.slice(0, 200)} »`).catch(() => {});
     if (!gone() && text) {
       const spoken = spokenReply(text);
       if (!clip && !(split && via === "ai") && shouldHold(engineer.driver, spoken, Date.now())) {
@@ -293,6 +295,13 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     }
     return sample ? { text, via, sample } : { text, via };
   };
+
+  // Dictée parasite (« euh » seul, « merci d'avoir regardé » inventé sur un bruit) :
+  // jetée sans réponse, comme un appui sans parole utile. La lecture stricte, elle, compte.
+  if (!strict && free && isJunkTranscript(free)) {
+    if (!o.dryRun) void appLog.write("info", "voice", `dictée jetée (parasite) : « ${free.slice(0, 80)} »`).catch(() => {});
+    return { text: "", via: "none" };
+  }
 
   if (!heard) {
     const text = radioLine(t, "coach.voiceUnclear");
@@ -408,6 +417,13 @@ What the driver said: "${free}"`,
     }
   }
 
+  // Journal : ce que la dictée a entendu et ce que l'ingénieur en a compris (sert à
+  // retrouver les tournures mal comprises).
+  if (!o.dryRun) {
+    const listed = strict && strict !== free ? ` (liste « ${strict} »)` : "";
+    void appLog.write("info", "voice", `entendu « ${heard} »${listed} → ${r.intent ?? (r.guess ? `? ${r.guess}` : "rien")}`).catch(() => {});
+  }
+
   // Actions asynchrones : menu des stands (écritures dans le jeu), réveil, note vocale.
   if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote")) {
     if (o.dryRun) return say(t("config.engineerTestCommand", { name: commandLabel(t, r.intent) }), "command");
@@ -421,27 +437,29 @@ What the driver said: "${free}"`,
     const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
     // Arrêt commencé (voiture arrêtée au box) : le menu ne compte plus pour cet arrêt.
     if (r.intent !== "pitPlan" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
-    // Réglage « relire l'ordre » : rien n'est écrit avant le « oui » du pilote.
-    if (st0.radioExtras.pitReadback && r.intent !== "pitPlan") {
+    // Ordre relu, toujours : rien n'est écrit avant le « oui » du pilote.
+    if (r.intent !== "pitPlan") {
       const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
-      engineer.pitOrders.open({ changes: prep.changes, lap: data?.player?.total_laps ?? 0, at: orderClockS() });
-      return say(confirmText(t, changesLabel(prep.changes), prep.notes), "command");
+      openPitOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
+      return say(confirmText(t, changesLabel(prep.changes, t), prep.notes), "command");
     }
-    return say(await runPitCommand(r.intent as PitCmd, data, norm, t, pitO), "command");
+    // « Programme du stand » : lecture seule.
+    return say((await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO)).text, "command");
   }
 
   // Réponse à un ordre du menu des stands relu (« oui » l'écrit, « non » l'abandonne).
+  // Dictée courte sortie à côté (« où » pour « oui », « non » sans lecture restreinte) :
+  // quand un ordre attend, trois mots au plus suffisent pour valider ou refuser.
+  if (engineer.pitOrders.waiting && !o.dryRun && r.intent !== "yes" && r.intent !== "no" && r.intent !== "ackBox") {
+    const said = pitOrderAnswer(norm);
+    if (said) r = { ...r, intent: said };
+  }
+  // « OK », « d'accord », « reçu » valent un oui quand un ordre attend.
+  if (r.intent === "ackBox" && engineer.pitOrders.waiting && !o.dryRun) r = { ...r, intent: "yes" };
   if ((r.intent === "yes" || r.intent === "no") && engineer.pitOrders.waiting && !o.dryRun) {
-    if (r.intent === "no") {
-      engineer.pitOrders.cancel();
-      return say(t("live.spPitOrderCancelled"), "command");
-    }
-    const inPits = !!data?.standings.find((s) => s.is_player)?.in_pits;
-    const take = engineer.pitOrders.take(orderClockS(), data?.player?.total_laps ?? 0, inPits);
-    if (take.kind === "go" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
-    if (take.kind === "go") return say(await applyPitChanges(take.changes, t), "command");
-    if (take.kind === "stale") return say(t("live.spPitOrderStale"), "command");
+    const answer = await resolvePitOrder(r.intent === "yes", data, t);
+    if (answer) return say(answer, "command");
   }
 
   // Exécute (ou, en test, annonce seulement) une intention locale.
@@ -496,6 +514,8 @@ What the driver said: "${free}"`,
   // ── 3. Sans IA : toujours une réponse locale ───────────────────────────────
   if (!aiReady || !p) {
     if (!firstRunTest) toast(t(st0.aiCoachEnabled && !configured ? "coach.voiceNotConfigured" : "coach.voiceNoAi"));
+    // Ordre du stand pas compris : on le dit, avec un exemple, plutôt qu'un « pas compris » vague.
+    if (!firstRunTest && !r.intent && mentionsPit(norm)) return say(t("live.spPitOrderUnclear"), "command");
     // Question de pilotage ouverte : une fiche de savoir sûre (sous-virage, pluie,
     // pneus froids…) ; les fiches incertaines ne sont jamais dites.
     const card = r.intent ? null : radioCard(norm, lang);
@@ -538,8 +558,8 @@ What the driver said: "${free}"`,
       const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
       const prep = await preparePitOrderFrom(order, data, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
-      engineer.pitOrders.open({ changes: prep.changes, lap: data?.player?.total_laps ?? 0, at: orderClockS() });
-      return say(confirmText(t, changesLabel(prep.changes), prep.notes), "command");
+      openPitOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
+      return say(confirmText(t, changesLabel(prep.changes, t), prep.notes), "command");
     }
   }
   try {
@@ -604,11 +624,17 @@ What the driver said: "${free}"` : free,
     // Plafond dans le code : si le modèle redemande malgré le prompt, on renonce en une phrase.
     if (isClarification(spoken) && !mayClarify(exchanges)) spoken = radioLine(t, "coach.voiceGiveUp");
     rememberExchange(free, spoken);
+    // Journal : la réponse de l'IA (sert à relire une séance : « qu'a-t-il répondu ? »).
+    if (!o.dryRun) {
+      const fixed = spoken !== answer ? " (corrigée par le contrôle)" : "";
+      void appLog.write("info", "voice", `IA${fixed} : « ${spoken.slice(0, 300)} »`).catch(() => {});
+    }
     return say(spoken, "ai");
   } catch (e) {
     // Écran : le message détaillé (quoi corriger). Radio : une phrase courte,
     // jamais le texte technique.
     const text = friendlyError(e, t, p, model);
+    if (!o.dryRun) void appLog.write("warn", "voice", `IA en échec : ${errorMessage(e).slice(0, 200)}`).catch(() => {});
     if (!gone()) {
       toastError(text);
       announceAnswer(radioLine(t, radioErrorKey(aiErrorKind(errorMessage(e)).kind, hintedErrors)), lang);

@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Copy, ExternalLink, Glasses, Loader2, MonitorUp, Radio } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Glasses, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,6 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { config, isTauri } from "@/lib/api";
 import { OVERLAY_DEFS, type OverlayId } from "@/lib/overlays";
-import { cn } from "@/lib/utils";
 import { useOverlaysStore } from "@/stores/overlays";
 import {
   widgetServer,
@@ -37,13 +36,6 @@ import {
 } from "@/lib/widgetServer";
 
 const SCALES = [1, 1.25, 1.5, 2];
-
-/** Destinations proposées : chacune a son mode d'emploi. */
-type Target = "obs" | "screen";
-const TARGETS: { id: Target; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "obs", icon: Radio },
-  { id: "screen", icon: MonitorUp },
-];
 
 /** Étape numérotée de la carte. */
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -71,7 +63,6 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
   const [copied, setCopied] = useState("");
   // Carte repliée par défaut : seuls le titre et « à quoi ça sert » sont visibles.
   const [expanded, setExpanded] = useState(false);
-  const [target, setTarget] = useState<Target>("obs");
   // Widget proposé d'abord : un de ceux affichés à l'écran, sinon le classement.
   const overlays = useOverlaysStore((s) => s.cfg.overlays);
   const [widget, setWidget] = useState<OverlayId>(
@@ -112,12 +103,6 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
 
   const open = (url: string) => {
     void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(url)).catch(() => {});
-  };
-
-  // Sur un 2ᵉ écran (navigateur), un fond transparent s'affiche en blanc : fond opaque proposé.
-  const pickTarget = (id: Target) => {
-    setTarget(id);
-    setOpaque(id === "screen");
   };
 
   // Widgets affichés à l'écran en tête de liste.
@@ -200,38 +185,14 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
 
           {/* ② Où l'afficher */}
           <Step n={2} title={t("overlays.web.step2")}>
-            <div className="flex flex-wrap gap-2">
-              {TARGETS.map(({ id, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => pickTarget(id)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors",
-                    target === id
-                      ? "border-primary bg-primary/10 font-medium text-primary"
-                      : "border-border hover:bg-accent",
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                  {t(`overlays.web.target_${id}`)}
-                </button>
-              ))}
-            </div>
+            {/* Seule destination : OBS. Un autre écran (double, triple) se règle en Mode
+                Édition, sans adresse. */}
             <div className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">
-              {target === "obs" && (
-                <ol className="list-decimal space-y-1 pl-5">
-                  <li>{t("overlays.web.obs1")}</li>
-                  <li>{t("overlays.web.obs2")}</li>
-                  <li>{t("overlays.web.obs3")}</li>
-                </ol>
-              )}
-              {target === "screen" && (
-                <ol className="list-decimal space-y-1 pl-5">
-                  <li>{t("overlays.web.screen1")}</li>
-                  <li>{t("overlays.web.screen2")}</li>
-                </ol>
-              )}
+              <ol className="list-decimal space-y-1 pl-5">
+                <li>{t("overlays.web.obs1")}</li>
+                <li>{t("overlays.web.obs2")}</li>
+                <li>{t("overlays.web.obs3")}</li>
+              </ol>
             </div>
           </Step>
 

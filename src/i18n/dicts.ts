@@ -10,7 +10,12 @@
  * sans réimporter les cinq langues.
  */
 
-export const LANGS = ["fr", "en", "de", "es", "it"] as const;
+/**
+ * `pt` = portugais du Brésil (D-51), `pt-PT` = portugais du Portugal (D-53). Seule langue
+ * régionale : partout ailleurs que les dictionnaires, `langCode` la ramène à `pt` (les
+ * modules du coach sans texte européen reprennent le brésilien).
+ */
+export const LANGS = ["fr", "en", "de", "es", "it", "pt", "pt-PT"] as const;
 export type Lang = (typeof LANGS)[number];
 
 /** Un dictionnaire complet (`translation`), bloc `lab` compris. */
@@ -22,6 +27,8 @@ const loaders: Record<Lang, () => Promise<{ default: object }>> = {
   de: () => import("./de"),
   es: () => import("./es"),
   it: () => import("./it"),
+  pt: () => import("./pt"),
+  "pt-PT": () => import("./pt-PT"),
 };
 
 const loaded: Partial<Record<Lang, Dict>> = {};
@@ -30,17 +37,38 @@ const pending: Partial<Record<Lang, Promise<Dict>>> = {};
 /** Code à deux lettres (« fr-FR » → « fr »). */
 export const langCode = (lang: string) => (lang || "").slice(0, 2).toLowerCase();
 
+/**
+ * Clé de dictionnaire d'une langue : « pt-PT » (toute casse, `pt_PT` compris) reste
+ * « pt-PT », le reste est ramené à deux lettres (« fr-FR » → « fr », « pt-BR » → « pt »).
+ */
+export const dictLang = (lang: string) =>
+  /^pt[-_]pt\b/i.test(lang || "") ? "pt-PT" : langCode(lang);
+
+/**
+ * Nom d'une langue de l'app dans la langue affichée (« Portugais », « Englisch »…).
+ * Sans précision de pays : les deux portugais portent le même nom, le drapeau les distingue.
+ */
+export function langLabel(code: string, ui: string): string {
+  const base = langCode(code);
+  try {
+    const name = new Intl.DisplayNames([dictLang(ui) || "en"], { type: "language" }).of(base) ?? base;
+    return name.charAt(0).toLocaleUpperCase(ui || "en") + name.slice(1);
+  } catch {
+    return base.toUpperCase();
+  }
+}
+
 export const isLang = (lang: string): lang is Lang => (LANGS as readonly string[]).includes(lang);
 
 /** Dictionnaire d'origine d'une langue s'il est déjà chargé (jamais les textes personnalisés). */
 export function loadedDict(lang: string): Dict | undefined {
-  const l = langCode(lang);
+  const l = dictLang(lang);
   return isLang(l) ? loaded[l] : undefined;
 }
 
 /** Charge le dictionnaire d'une langue (une seule fois). Langue inconnue → `null`. */
 export function loadDict(lang: string): Promise<Dict | null> {
-  const l = langCode(lang);
+  const l = dictLang(lang);
   if (!isLang(l)) return Promise.resolve(null);
   pending[l] ??= Promise.all([loaders[l](), import("./lab")]).then(([dict, lab]) => {
     const full: Dict = { ...(dict.default as Dict), lab: lab.default[l] };
@@ -66,6 +94,6 @@ export function setDictPatcher(fn: Patcher) {
 export async function loadDictForI18n(lang: string): Promise<Dict> {
   const dict = await loadDict(lang);
   if (!dict) return {};
-  const l = langCode(lang) as Lang;
+  const l = dictLang(lang) as Lang;
   return patcher ? patcher(l, dict) : dict;
 }

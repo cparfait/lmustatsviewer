@@ -4,7 +4,7 @@
 //! référence de la V1), en `#[repr(C, packed(4))]`. On lit chaque structure
 //! avec `read_unaligned` → aucun offset calculé à la main (source de bugs).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::mem::{offset_of, size_of};
 use std::path::{Path, PathBuf};
@@ -74,12 +74,78 @@ const LMU_OFF_LIFT_COAST: usize = 766; // mLiftAndCoastProgress : u8
 const LMU_OFF_TRACK_LIMITS: usize = 767; // mTrackLimitsSteps : u8 (points normalisés)
 const LMU_OFF_GAP_AHEAD: usize = 780; // mTimeGapCarAhead : f32 (s)
 const LMU_OFF_GAP_BEHIND: usize = 784; // mTimeGapCarBehind : f32 (s)
+// Champs LMU vérifiés par `offsetof` sur le header du jeu (2026-12-09) :
+const LMU_OFF_LAP_INVALIDATED: usize = 745; // mLapInvalidated : bool (tour en cours annulé)
+const LMU_OFF_ABS_ACTIVE: usize = 746; // mABSActive : bool (l'ABS intervient)
+const LMU_OFF_TC_ACTIVE: usize = 747; // mTCActive : bool (le TC intervient)
+const LMU_OFF_MOTOR_MAP_MAX: usize = 759; // mMotorMapMax : u8
+const LMU_OFF_MIGRATION: usize = 760; // mMigration : u8 (migration de freinage, cran)
+const LMU_OFF_MIGRATION_MAX: usize = 761; // mMigrationMax : u8
+const LMU_OFF_FRONT_ARB: usize = 762; // mFrontAntiSway : u8 (barre avant, cran)
+const LMU_OFF_FRONT_ARB_MAX: usize = 763; // mFrontAntiSwayMax : u8
+const LMU_OFF_REAR_ARB: usize = 764; // mRearAntiSway : u8
+const LMU_OFF_REAR_ARB_MAX: usize = 765; // mRearAntiSwayMax : u8
+const LMU_OFF_GAP_PLACE_AHEAD: usize = 788; // mTimeGapPlaceAhead : f32 (s, place devant au classement)
+const LMU_OFF_GAP_PLACE_BEHIND: usize = 792; // mTimeGapPlaceBehind : f32 (s)
+const LMU_OFF_VEHICLE_MODEL: usize = 796; // mVehicleModel : [u8; 30]
+const LMU_OFF_VEHICLE_CLASS: usize = 826; // mVehicleClass : IP_VehicleClass (u8)
 // Seuils limites de piste : offsets ABSOLUS dans LMU_Data (bloc ScoringInfo, fixe).
 // Ordre du header officiel (`Support\SharedMemoryInterface\InternalsPlugin.hpp`,
 // `ScoringInfoV01`) : mIsFixedSetup, mTrackGripLevel, mCloudCoverage,
-// mTrackLimitsStepsPerPenalty — quatre octets contigus.
+// mTrackLimitsStepsPerPenalty, mTrackLimitsStepsPerPoint — cinq octets contigus
+// (vérifié par `offsetof` sur le header du jeu, 2026-12-09).
+const LMU_OFF_SESSION_LEFT: usize = 1972; // mSessionTimeRemaining : f32 (s)
+const LMU_OFF_TIME_OF_DAY: usize = 1976; // mTimeOfDay : f32
 const LMU_OFF_FIXED_SETUP: usize = 1980; // mIsFixedSetup : bool (setup imposé par le serveur)
 const LMU_OFF_TL_PER_PENALTY: usize = 1983; // mTrackLimitsStepsPerPenalty : u8
+// Pas par point : `mTrackLimitsSteps` = points du jeu × ce facteur. Sans lui, on
+// annonçait des pas bruts (« 13 sur 24 ») au lieu des points affichés (0,25).
+const LMU_OFF_TL_PER_POINT: usize = 1984; // mTrackLimitsStepsPerPoint : u8
+// Bloc `paths` (SharedMemoryPathData, 5 × MAX_PATH) : dossiers réels du jeu.
+const LMU_PATH_LEN: usize = 260;
+const LMU_OFF_PATH_USER_DATA: usize = 332; // paths.userData
+const LMU_OFF_PATH_STEWARD: usize = 852; // paths.stewardResults
+
+/// Classe de la voiture du joueur (`IP_VehicleClass`) : libellé stable, `None`
+/// si inconnue (0xFF) ou hors énumération.
+fn lmu_class_label(v: u8) -> Option<&'static str> {
+    Some(match v {
+        0x00 => "Hypercar",
+        0x02 => "LMP2_ELMS",
+        0x03 => "LMP2",
+        0x04 => "LMP3",
+        0x05 => "GTE",
+        0x06 => "GT3",
+        0x07 => "Innovative",
+        0x08 => "PaceCar",
+        _ => return None,
+    })
+}
+
+/// Chaîne C bornée d'un tampon d'octets (jusqu'au premier NUL), espaces rognés.
+fn c_bytes(b: &[u8]) -> String {
+    let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    String::from_utf8_lossy(&b[..end]).trim().to_string()
+}
+
+/// Cran « valeur / max » d'un réglage au volant : (0, 0) si le max est hors
+/// bornes ou la valeur au-delà (octets voisins lus après une mise à jour du jeu).
+fn lmu_step(v: u8, max: u8) -> (u8, u8) {
+    if max == 0 || max > 60 || v > max {
+        (0, 0)
+    } else {
+        (v, max)
+    }
+}
+
+/// Dossiers du jeu lus dans `LMU_Data` (`paths.userData`), mémorisés pour que la
+/// détection du dossier LMU marche aussi hors des bibliothèques Steam connues.
+static LMU_USER_DATA_DIR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Dernier `paths.userData` vu dans la mémoire du jeu (vide si jamais lu).
+pub fn lmu_user_data_dir() -> Option<String> {
+    LMU_USER_DATA_DIR.lock().ok().and_then(|g| g.clone())
+}
 
 /// Maps électroniques embarquées du joueur lues dans « LMU_Data ».
 struct LmuElectronics {
@@ -103,8 +169,25 @@ struct LmuElectronics {
     lift_coast: u8,
     track_limits: u8,
     track_limits_per_penalty: u8,
+    track_limits_per_point: u8,
     gap_ahead: f32,
     gap_behind: f32,
+    lap_invalidated: u8,
+    abs_active: u8,
+    tc_active: u8,
+    motor_map_max: u8,
+    migration: u8,
+    migration_max: u8,
+    front_arb: u8,
+    front_arb_max: u8,
+    rear_arb: u8,
+    rear_arb_max: u8,
+    gap_place_ahead: f32,
+    gap_place_behind: f32,
+    vehicle_model: String,
+    vehicle_class: u8,
+    session_left: f32,
+    time_of_day: f32,
     /// `mIsFixedSetup` brut : 0 = libre, 1 = imposé, autre = inconnu.
     fixed_setup: u8,
 }
@@ -148,6 +231,7 @@ fn lmu_plausible(e: &LmuElectronics) -> bool {
         && e.delta_best.is_finite()
         && e.delta_best.abs() < 600.0
         && (e.track_limits_per_penalty as u32) <= 100
+        && (e.track_limits_per_point as u32) <= 100
 }
 
 /// Lit les maps ABS/TC réelles du joueur depuis la mémoire native LMU (seulement
@@ -171,9 +255,13 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
         }
         let veh_off = LMU_TELEMINFO_OFF + idx * LMU_VEH_STRIDE;
         let v = shm.read_range(LMU_DATA_MAP, veh_off, LMU_VEH_STRIDE)?;
-        let scoring = shm.read_range(LMU_DATA_MAP, LMU_OFF_FIXED_SETUP, 4)?;
-        let tl_pen: u8 = scoring[LMU_OFF_TL_PER_PENALTY - LMU_OFF_FIXED_SETUP];
-        let fixed_setup: u8 = scoring[0];
+        let scoring = shm.read_range(LMU_DATA_MAP, LMU_OFF_SESSION_LEFT, LMU_OFF_TL_PER_POINT + 1 - LMU_OFF_SESSION_LEFT)?;
+        let at = |off: usize| scoring[off - LMU_OFF_SESSION_LEFT];
+        let tl_pen: u8 = at(LMU_OFF_TL_PER_PENALTY);
+        let tl_point: u8 = at(LMU_OFF_TL_PER_POINT);
+        let fixed_setup: u8 = at(LMU_OFF_FIXED_SETUP);
+        let session_left: f32 = unsafe { read_at(&scoring, LMU_OFF_SESSION_LEFT - LMU_OFF_SESSION_LEFT)? };
+        let time_of_day: f32 = unsafe { read_at(&scoring, LMU_OFF_TIME_OF_DAY - LMU_OFF_SESSION_LEFT)? };
         Some(LmuElectronics {
             tc: unsafe { read_at(&v, LMU_OFF_TC)? },
             tc_max: unsafe { read_at(&v, LMU_OFF_TC_MAX)? },
@@ -193,8 +281,25 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
             lift_coast: unsafe { read_at(&v, LMU_OFF_LIFT_COAST)? },
             track_limits: unsafe { read_at(&v, LMU_OFF_TRACK_LIMITS)? },
             track_limits_per_penalty: tl_pen,
+            track_limits_per_point: tl_point,
             gap_ahead: unsafe { read_at(&v, LMU_OFF_GAP_AHEAD)? },
             gap_behind: unsafe { read_at(&v, LMU_OFF_GAP_BEHIND)? },
+            lap_invalidated: v[LMU_OFF_LAP_INVALIDATED],
+            abs_active: v[LMU_OFF_ABS_ACTIVE],
+            tc_active: v[LMU_OFF_TC_ACTIVE],
+            motor_map_max: v[LMU_OFF_MOTOR_MAP_MAX],
+            migration: v[LMU_OFF_MIGRATION],
+            migration_max: v[LMU_OFF_MIGRATION_MAX],
+            front_arb: v[LMU_OFF_FRONT_ARB],
+            front_arb_max: v[LMU_OFF_FRONT_ARB_MAX],
+            rear_arb: v[LMU_OFF_REAR_ARB],
+            rear_arb_max: v[LMU_OFF_REAR_ARB_MAX],
+            gap_place_ahead: unsafe { read_at(&v, LMU_OFF_GAP_PLACE_AHEAD)? },
+            gap_place_behind: unsafe { read_at(&v, LMU_OFF_GAP_PLACE_BEHIND)? },
+            vehicle_model: c_bytes(&v[LMU_OFF_VEHICLE_MODEL..LMU_OFF_VEHICLE_MODEL + 30]),
+            vehicle_class: v[LMU_OFF_VEHICLE_CLASS],
+            session_left,
+            time_of_day,
             fixed_setup,
         })
     };
@@ -203,6 +308,34 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
         Some(_) => (None, LmuDataState::Implausible),
         None => (None, LmuDataState::Ok),
     }
+}
+
+/// Écart lu en mémoire : fini et dans une plage plausible (s), sinon 0 (inconnu).
+fn sane_gap(g: f32) -> f32 {
+    if g.is_finite() && (0.0..36_000.0).contains(&g) { g } else { 0.0 }
+}
+
+/// Dossiers du jeu (`paths.userData`, `paths.stewardResults`) ; chaînes vides si
+/// la mémoire est absente. Mémorise `userData` pour la détection du dossier LMU.
+fn read_lmu_paths(shm: &mut shm::ShmReader) -> (String, String) {
+    if shm.region_len(LMU_DATA_MAP).is_none_or(|l| l < LMU_DATA_SIZE) {
+        return (String::new(), String::new());
+    }
+    let len = LMU_OFF_PATH_STEWARD + LMU_PATH_LEN - LMU_OFF_PATH_USER_DATA;
+    let Some(b) = shm.read_range(LMU_DATA_MAP, LMU_OFF_PATH_USER_DATA, len) else {
+        return (String::new(), String::new());
+    };
+    let user = c_bytes(&b[..LMU_PATH_LEN]);
+    let off = LMU_OFF_PATH_STEWARD - LMU_OFF_PATH_USER_DATA;
+    let steward = c_bytes(&b[off..off + LMU_PATH_LEN]);
+    if !user.is_empty() {
+        if let Ok(mut g) = LMU_USER_DATA_DIR.lock() {
+            if g.as_deref() != Some(user.as_str()) {
+                *g = Some(user.clone());
+            }
+        }
+    }
+    (user, steward)
 }
 
 /// Identifiant Steam de chaque voiture (`mID` → (SteamID, nom du pilote)) lu dans
@@ -305,6 +438,91 @@ fn read_lmu_stream(shm: &mut shm::ShmReader, st: &mut StreamState) -> Vec<String
     }
     let Some(bytes) = shm.read_range(LMU_DATA_MAP, LMU_STREAM_OFF, n) else { return Vec::new() };
     stream_new_lines(st, &bytes)
+}
+
+// ── Repli sur la mémoire native quand le plugin est absent ───────────────────
+//
+// Les structures de LMU sont **identiques** à celles du plugin pour tout ce que
+// l'extraction lit : `ScoringInfoV01` (548 o) et `VehicleScoringInfoV01` (584 o)
+// ont été recoupés voiture par voiture ; `TelemInfoV01` fait 1 888 o et ses
+// champs propres à LMU tombent dans les 152 octets d'expansion de
+// `VehicleTelemetry`. On reconstruit donc des tampons au format attendu par le
+// reste du fichier, plutôt que de réécrire l'extraction.
+
+/// Tampon « map Scoring » à partir du bloc natif : en-tête 12 o, info, voitures.
+fn scoring_buffer_from(head: &[u8], vehicles: &[u8], n: usize) -> Option<Vec<u8>> {
+    let info_len = size_of::<ScoringInfo>();
+    let veh_len = size_of::<VehicleScoring>();
+    if head.len() < info_len || n == 0 || vehicles.len() < n * veh_len {
+        return None;
+    }
+    let mut buf = Vec::with_capacity(12 + info_len + n * veh_len);
+    // begin == end != 0 : le tampon est « cohérent » pour `version_ok`.
+    buf.extend_from_slice(&1i32.to_le_bytes());
+    buf.extend_from_slice(&1i32.to_le_bytes());
+    buf.extend_from_slice(&0i32.to_le_bytes());
+    buf.extend_from_slice(&head[..info_len]);
+    buf.extend_from_slice(&vehicles[..n * veh_len]);
+    Some(buf)
+}
+
+/// Tampon « map Telemetry » à partir du bloc natif : en-tête 16 o puis voitures.
+fn telemetry_buffer_from(vehicles: &[u8], n: usize) -> Option<Vec<u8>> {
+    let veh_len = size_of::<VehicleTelemetry>();
+    if n == 0 || vehicles.len() < n * veh_len {
+        return None;
+    }
+    let mut buf = vec![0u8; 16];
+    buf[0..4].copy_from_slice(&1i32.to_le_bytes());
+    buf[4..8].copy_from_slice(&1i32.to_le_bytes());
+    buf[12..16].copy_from_slice(&(n as i32).to_le_bytes());
+    buf.extend_from_slice(&vehicles[..n * veh_len]);
+    Some(buf)
+}
+
+fn native_scoring_buffer(shm: &mut shm::ShmReader) -> Option<Vec<u8>> {
+    if shm.region_len(LMU_DATA_MAP)? < LMU_DATA_SIZE {
+        return None;
+    }
+    let head = shm.read_range(LMU_DATA_MAP, LMU_SCORING_BASE, size_of::<ScoringInfo>())?;
+    let n = i32::from_le_bytes(
+        shm.read_range(LMU_DATA_MAP, LMU_NUM_VEHICLES_OFF, 4)?
+            .try_into()
+            .ok()?,
+    )
+    .clamp(0, LMU_VEH_SCORING_MAX as i32) as usize;
+    if n == 0 {
+        return None;
+    }
+    let vehicles = shm.read_range(LMU_DATA_MAP, LMU_VEH_SCORING_OFF, n * LMU_VEH_SCORING_STRIDE)?;
+    scoring_buffer_from(&head, &vehicles, n)
+}
+
+fn native_telemetry_buffer(shm: &mut shm::ShmReader) -> Option<Vec<u8>> {
+    if shm.region_len(LMU_DATA_MAP)? < LMU_DATA_SIZE {
+        return None;
+    }
+    let head = shm.read_range(LMU_DATA_MAP, LMU_TELEM_BASE, LMU_TELEMINFO_OFF - LMU_TELEM_BASE)?;
+    let n = (head[0] as usize).min(LMU_VEH_SCORING_MAX);
+    if n == 0 {
+        return None;
+    }
+    let vehicles = shm.read_range(LMU_DATA_MAP, LMU_TELEMINFO_OFF, n * LMU_VEH_STRIDE)?;
+    telemetry_buffer_from(&vehicles, n)
+}
+
+/// Source forcée à la mémoire native (`LMU_LIVE_SOURCE=native`), pour essayer
+/// le repli sans désinstaller le plugin.
+fn wants_native_source(raw: Option<&str>) -> bool {
+    matches!(raw, Some(v) if v.eq_ignore_ascii_case("native"))
+}
+
+static NATIVE_SOURCE_NOTED: AtomicBool = AtomicBool::new(false);
+
+fn note_native_source() {
+    if !NATIVE_SOURCE_NOTED.swap(true, Ordering::Relaxed) {
+        crate::app_info!("[live] source: mémoire native LMU");
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -848,6 +1066,9 @@ pub struct LiveStanding {
     pub time_behind_next: f32,
     pub is_player: bool,
     pub in_pits: bool,
+    /// Voiture garée dans son box du garage (`mInGarageStall`) : hors piste, même si
+    /// `in_pits` (voie des stands) est faux. Les alertes de trafic doivent l'ignorer.
+    pub in_garage: bool,
     pub current_sector: u8,
     pub last_s1: f32,
     pub last_s2: f32,
@@ -958,8 +1179,59 @@ pub struct LiveExtended {
     pub lift_coast: u8,
     pub track_limits: u8,
     pub track_limits_per_penalty: u8,
+    /// Pas par point du jeu (`mTrackLimitsStepsPerPoint`) : points = pas ÷ ce
+    /// facteur. 0 = inconnu (on retombe alors sur les pas bruts).
+    #[serde(default)]
+    pub track_limits_per_point: u8,
     pub gap_ahead: f32,
     pub gap_behind: f32,
+    /// Le jeu a annulé le tour en cours (`mLapInvalidated`).
+    #[serde(default)]
+    pub lap_invalidated: bool,
+    /// L'ABS / le TC intervient en ce moment (`mABSActive` / `mTCActive`).
+    #[serde(default)]
+    pub abs_active: bool,
+    #[serde(default)]
+    pub tc_active: bool,
+    /// Nombre de cartographies moteur (`mMotorMapMax`) ; 0 = inconnu.
+    #[serde(default)]
+    pub motor_map_max: u8,
+    /// Crans réglés au volant : migration de freinage et barres antiroulis
+    /// (valeur / max ; 0/0 = non réglable sur cette voiture ou illisible).
+    #[serde(default)]
+    pub migration: u8,
+    #[serde(default)]
+    pub migration_max: u8,
+    #[serde(default)]
+    pub front_arb: u8,
+    #[serde(default)]
+    pub front_arb_max: u8,
+    #[serde(default)]
+    pub rear_arb: u8,
+    #[serde(default)]
+    pub rear_arb_max: u8,
+    /// Écarts à la place devant / derrière **au classement** (`mTimeGapPlace*`),
+    /// à distinguer de `gap_ahead`/`gap_behind` (voiture devant/derrière en piste).
+    #[serde(default)]
+    pub gap_place_ahead: f32,
+    #[serde(default)]
+    pub gap_place_behind: f32,
+    /// Modèle de la voiture du joueur (`mVehicleModel`, ex. « Porsche 963 »).
+    #[serde(default)]
+    pub vehicle_model: String,
+    /// Classe donnée par le jeu (`mVehicleClass`) : Hypercar, LMP2_ELMS, LMP2,
+    /// LMP3, GTE, GT3, Innovative, PaceCar ; `None` si inconnue.
+    #[serde(default)]
+    pub vehicle_class: Option<String>,
+    /// Temps de séance restant selon le jeu (`mSessionTimeRemaining`, s) ; 0 = inconnu.
+    #[serde(default)]
+    pub session_time_left: f32,
+    /// Heure du jour en piste (`mTimeOfDay`, brute).
+    #[serde(default)]
+    pub time_of_day: f32,
+    /// Dossier des résultats des commissaires (`paths.stewardResults`) ; vide si inconnu.
+    #[serde(default)]
+    pub steward_results_dir: String,
     /// Setup imposé par le serveur (`mIsFixedSetup`) : `None` si l'octet est
     /// illisible ou hors de 0/1 (jamais deviné).
     #[serde(default)]
@@ -1037,6 +1309,9 @@ pub struct LiveDiag {
     pub lmu_data: String,
     /// Zone « Rules » du plugin lue (voiture de sécurité, ordre figé).
     pub rules: bool,
+    /// Source réellement utilisée : « plugin » ou « native » (repli sans plugin).
+    #[serde(default)]
+    pub source: String,
     /// Données venant d'une capture rejouée, pas du jeu.
     pub replay: bool,
     /// Capture brute en cours d'enregistrement.
@@ -1175,6 +1450,14 @@ pub struct NearbyCar {
     pub lon: f32,
     /// Écart de vitesse (m/s) : `|v_autre| − |v_joueur|`, + = plus rapide.
     pub dv: f32,
+    /// Identifiant de la voiture (`mID`), pour retrouver sa classe (longueur) dans le
+    /// classement. Absent des captures anciennes : -1.
+    #[serde(default = "no_id")]
+    pub id: i32,
+}
+
+fn no_id() -> i32 {
+    -1
 }
 
 /// Voiture qui arrive par derrière, dans le repère du joueur, avec son identifiant
@@ -1197,9 +1480,69 @@ const APPROACH_MIN_DV: f64 = 2.0;
 
 /// Voitures derrière le joueur (jusqu'à `APPROACH_RANGE_M`) qui vont plus vite que
 /// lui, dans son repère. Même filtrage vertical que le spotter.
+/// Pas entre deux points de la trajectoire du joueur (m).
+const TRAIL_STEP_M: f64 = 2.0;
+/// Points gardés : `APPROACH_RANGE_M` couvert avec de la marge.
+const TRAIL_MAX: usize = 120;
+/// Saut au-delà duquel la trajectoire repart de zéro (téléportation, retour au stand).
+const TRAIL_JUMP_M: f64 = 50.0;
+/// Distance maximale entre une voiture et le point de trajectoire qui sert de repère (m).
+const TRAIL_MATCH_M: f64 = 15.0;
+/// Sans repère de trajectoire, le côté n'est pris dans l'axe actuel du joueur
+/// qu'à cette distance (m) : plus loin, la courbure du virage le fausse.
+const SIDE_DIRECT_M: f64 = 25.0;
+
+fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+}
+
+/// Ajoute la position du joueur à sa trajectoire, tous les `TRAIL_STEP_M`.
+fn push_trail(trail: &mut VecDeque<CarSample>, me: CarSample) {
+    match trail.back() {
+        Some(last) if dist2(last.pos, me.pos) > TRAIL_JUMP_M * TRAIL_JUMP_M => {
+            trail.clear();
+            trail.push_back(me);
+        }
+        Some(last) if dist2(last.pos, me.pos) < TRAIL_STEP_M * TRAIL_STEP_M => {}
+        _ => trail.push_back(me),
+    }
+    while trail.len() > TRAIL_MAX {
+        trail.pop_front();
+    }
+}
+
+/// Décalage latéral (m, + = droite) d'une voiture qui arrive par rapport à la ligne
+/// suivie par le joueur à l'endroit où elle se trouve : dans un virage, l'axe
+/// actuel du joueur décale à tort de plusieurs mètres une voiture qui roule dans
+/// ses traces (faux « par la droite »). Sans point de trajectoire proche, l'axe
+/// actuel ne sert que de près ; sinon 0 (côté inconnu).
+fn approach_lat(player: &CarSample, car: [f64; 3], trail: &VecDeque<CarSample>, right_sign: f64, lon: f64) -> f64 {
+    let best = trail
+        .iter()
+        .map(|p| (dist2(p.pos, car), p))
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((d2, p)) = best {
+        if d2 <= TRAIL_MATCH_M * TRAIL_MATCH_M {
+            let d = [car[0] - p.pos[0], car[1] - p.pos[1], car[2] - p.pos[2]];
+            return to_local(&p.ori, d).0 * right_sign;
+        }
+    }
+    let d = [car[0] - player.pos[0], car[1] - player.pos[1], car[2] - player.pos[2]];
+    let raw = to_local(&player.ori, d).0 * right_sign;
+    // De près, l'axe actuel suffit ; loin de l'axe, la voiture est sur une autre portion
+    // du circuit (gardée telle quelle pour que le filtre côté app l'écarte).
+    if lon.abs() <= SIDE_DIRECT_M || raw.abs() > 10.0 {
+        raw
+    } else {
+        0.0
+    }
+}
+
 fn compute_approaching(
     player: &CarSample,
     others: &[(i32, CarSample)],
+    trail: &VecDeque<CarSample>,
     forward_sign: f64,
     right_sign: f64,
 ) -> Vec<ApproachCar> {
@@ -1213,13 +1556,14 @@ fn compute_approaching(
         if d[1].abs() > SPOTTER_MAX_DY_M {
             continue;
         }
-        let (x, z) = to_local(&player.ori, d);
+        let (_, z) = to_local(&player.ori, d);
         let lon = z * forward_sign;
         let dv = o.speed - player.speed;
         if !lon.is_finite() || lon >= 0.0 || lon < -APPROACH_RANGE_M || dv < APPROACH_MIN_DV {
             continue;
         }
-        out.push(ApproachCar { id: *id, lat: (x * right_sign) as f32, lon: lon as f32, dv: dv as f32 });
+        let lat = approach_lat(player, o.pos, trail, right_sign, lon);
+        out.push(ApproachCar { id: *id, lat: lat as f32, lon: lon as f32, dv: dv as f32 });
     }
     out.sort_by(|a, b| b.lon.total_cmp(&a.lon));
     out
@@ -1367,12 +1711,12 @@ fn to_local(ori: &[[f64; 3]; 3], d: [f64; 3]) -> (f64, f64) {
 /// non pertinentes (stands).
 fn compute_nearby(
     player: &CarSample,
-    others: impl IntoIterator<Item = CarSample>,
+    others: impl IntoIterator<Item = (i32, CarSample)>,
     forward_sign: f64,
     right_sign: f64,
 ) -> Vec<NearbyCar> {
     let mut out: Vec<(f64, NearbyCar)> = Vec::new();
-    for o in others {
+    for (id, o) in others {
         let d = [
             o.pos[0] - player.pos[0],
             o.pos[1] - player.pos[1],
@@ -1392,6 +1736,7 @@ fn compute_nearby(
                 lat: (x * right_sign) as f32,
                 lon: (z * forward_sign) as f32,
                 dv: (o.speed - player.speed) as f32,
+                id,
             },
         ));
     }
@@ -1536,6 +1881,8 @@ struct PollState {
     dr_anchor_speed: f64,
     /// Auto-calibration des sens des axes locaux (spotter de proximité).
     spotter: SpotterCalib,
+    /// Trajectoire récente du joueur (repère du côté des voitures qui arrivent).
+    trail: VecDeque<CarSample>,
     // ── Tracé du jeu (pont REST `watch/trackmap`) ─────────────────────────
     /// Numéro du dernier tracé du jeu examiné (`lmu_rest::track_map_generation`).
     game_map_gen: u64,
@@ -1592,6 +1939,7 @@ impl PollState {
             dr_anchor_et: 0.0,
             dr_anchor_speed: 0.0,
             spotter: SpotterCalib::default(),
+            trail: VecDeque::new(),
             game_map_gen: 0,
             game_poly: None,
             align_samples: Vec::new(),
@@ -1895,6 +2243,26 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     );
 
     // La map n'existe pas → jeu non lancé (ou plugin absent du dossier Plugins/).
+    // Sans plugin, on reconstruit le même tampon depuis la mémoire native de LMU.
+    // Défaut : le plugin d'abord (messages du jeu et règles de piste en plus).
+    // La mémoire native ne sert que de repli, ou de source forcée pour un essai.
+    let force_native =
+        wants_native_source(std::env::var("LMU_LIVE_SOURCE").ok().as_deref());
+    let plugin_scor = scor_buf_raw;
+    let (scor_buf_raw, native_used) = if force_native {
+        match native_scoring_buffer(&mut state.shm) {
+            Some(b) => (Some(b), true),
+            None => (plugin_scor, false),
+        }
+    } else {
+        match plugin_scor {
+            Some(b) => (Some(b), false),
+            None => (native_scoring_buffer(&mut state.shm), true),
+        }
+    };
+    if native_used && scor_buf_raw.is_some() {
+        note_native_source();
+    }
     let Some(scor_buf_raw) = scor_buf_raw else {
         return LiveData::default(); // connected: false
     };
@@ -1920,7 +2288,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
 
     let scor_buf = scor_buf_raw;
     // Télémétrie : en-tête + voitures présentes (compteur `mNumVehicles` du bloc).
-    let tele_buf = state
+    let tele_plugin = state
         .shm
         .read_counted(
             TELEMETRY_MAP,
@@ -1930,6 +2298,17 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             MAX_VEH,
         )
         .filter(|b| version_ok(b));
+    let tele_buf = if force_native {
+        match native_telemetry_buffer(&mut state.shm) {
+            Some(b) => Some(b),
+            None => tele_plugin,
+        }
+    } else {
+        match tele_plugin {
+            Some(b) => Some(b),
+            None => native_telemetry_buffer(&mut state.shm),
+        }
+    };
 
     // Lecture brute de la map Extended (sans filtre de version) : sert à détecter
     // la FIN de session. Quand on quitte une session pour revenir aux menus, LMU
@@ -1958,6 +2337,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     // Maps électroniques embarquées (ABS/TC réels) depuis la mémoire native LMU :
     // le bloc rF2 ci-dessus ne les contient pas (seules les aides de difficulté).
     let (lmu_elec, lmu_state) = read_lmu_electronics(&mut state.shm);
+    let lmu_paths = read_lmu_paths(&mut state.shm);
     let steam_ids = read_lmu_steam_ids(&mut state.shm);
     let game_events = read_lmu_stream(&mut state.shm, &mut state.stream);
 
@@ -2320,6 +2700,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         state.lap_fuel_history.clear();
         // Nouvelle session → on recalibre le spotter (autre voiture possible).
         state.spotter = SpotterCalib::default();
+        state.trail.clear();
     }
 
     // ── Spotter de proximité (toutes les voitures de la télémétrie) ──────────
@@ -2356,10 +2737,11 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .collect::<Vec<_>>();
             let (fwd, right) = state.spotter.signs();
             let me = CarSample::from_tele(pt);
+            push_trail(&mut state.trail, me);
             (
-                compute_nearby(&me, others.iter().map(|(_, c)| *c), fwd, right),
+                compute_nearby(&me, others.iter().copied(), fwd, right),
                 state.spotter.calibrated(),
-                compute_approaching(&me, &others, fwd, right),
+                compute_approaching(&me, &others, &state.trail, fwd, right),
             )
         }
         _ => (Vec::new(), state.spotter.calibrated(), Vec::new()),
@@ -2473,6 +2855,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             time_behind_next: v.m_time_behind_next as f32,
             is_player: v.m_is_player != 0,
             in_pits: v.m_in_pits != 0,
+            in_garage: v.m_in_garage_stall != 0,
             current_sector: v.m_sector,
             last_s1: s1 as f32,
             last_s2: s2 as f32,
@@ -2643,8 +3026,35 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .as_ref()
                 .map(|e| e.track_limits_per_penalty)
                 .unwrap_or(0),
+            track_limits_per_point: lmu_elec.as_ref().map(|e| e.track_limits_per_point).unwrap_or(0),
             gap_ahead: lmu_elec.as_ref().map(|e| e.gap_ahead).unwrap_or(0.0),
             gap_behind: lmu_elec.as_ref().map(|e| e.gap_behind).unwrap_or(0.0),
+            lap_invalidated: lmu_elec.as_ref().is_some_and(|e| e.lap_invalidated == 1),
+            abs_active: lmu_elec.as_ref().is_some_and(|e| e.abs_active == 1),
+            tc_active: lmu_elec.as_ref().is_some_and(|e| e.tc_active == 1),
+            motor_map_max: lmu_elec
+                .as_ref()
+                .map(|e| if e.motor_map_max <= 60 && e.motor_map <= e.motor_map_max { e.motor_map_max } else { 0 })
+                .unwrap_or(0),
+            migration: lmu_elec.as_ref().map(|e| lmu_step(e.migration, e.migration_max).0).unwrap_or(0),
+            migration_max: lmu_elec.as_ref().map(|e| lmu_step(e.migration, e.migration_max).1).unwrap_or(0),
+            front_arb: lmu_elec.as_ref().map(|e| lmu_step(e.front_arb, e.front_arb_max).0).unwrap_or(0),
+            front_arb_max: lmu_elec.as_ref().map(|e| lmu_step(e.front_arb, e.front_arb_max).1).unwrap_or(0),
+            rear_arb: lmu_elec.as_ref().map(|e| lmu_step(e.rear_arb, e.rear_arb_max).0).unwrap_or(0),
+            rear_arb_max: lmu_elec.as_ref().map(|e| lmu_step(e.rear_arb, e.rear_arb_max).1).unwrap_or(0),
+            gap_place_ahead: lmu_elec.as_ref().map(|e| sane_gap(e.gap_place_ahead)).unwrap_or(0.0),
+            gap_place_behind: lmu_elec.as_ref().map(|e| sane_gap(e.gap_place_behind)).unwrap_or(0.0),
+            vehicle_model: lmu_elec.as_ref().map(|e| e.vehicle_model.clone()).unwrap_or_default(),
+            vehicle_class: lmu_elec
+                .as_ref()
+                .and_then(|e| lmu_class_label(e.vehicle_class))
+                .map(str::to_string),
+            session_time_left: lmu_elec
+                .as_ref()
+                .map(|e| if e.session_left.is_finite() && e.session_left > 0.0 { e.session_left } else { 0.0 })
+                .unwrap_or(0.0),
+            time_of_day: lmu_elec.as_ref().map(|e| if e.time_of_day.is_finite() { e.time_of_day } else { 0.0 }).unwrap_or(0.0),
+            steward_results_dir: lmu_paths.1.clone(),
             fixed_setup: lmu_elec.as_ref().and_then(|e| match e.fixed_setup {
                 0 => Some(false),
                 1 => Some(true),
@@ -2718,6 +3128,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         diag: LiveDiag {
             lmu_data: lmu_state.label().to_string(),
             rules: rules.is_some(),
+            source: if native_used { "native" } else { "plugin" }.to_string(),
             ..Default::default()
         },
         rules,
@@ -3109,6 +3520,10 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
         let mut in_session = false;
         // Setup réellement roulé : un tour bouclé = une ligne `setup_laps`.
         let mut laps_rec = super::setup_usage::LapRecorder::default();
+        // Porte de trame native : aligne la lecture sur une trame publiée par LMU
+        // (absente si le jeu ne l'expose pas → simple `sleep`).
+        let mut gate: Option<super::frame_gate::FrameGate> = None;
+        let mut gate_misses: u32 = 0;
         // Le thread s'arrête si on lui demande (`LIVE_POLLING`) **ou** si une
         // génération plus récente a pris le relais (redémarrage rapide).
         while LIVE_POLLING.load(Ordering::SeqCst)
@@ -3146,8 +3561,8 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
                 }
                 break;
             }
-            let delay = if data.connected { 50 } else { 600 };
-            std::thread::sleep(Duration::from_millis(delay));
+            let slot: u64 = if data.connected { 50 } else { 600 };
+            super::frame_gate::wait_slot(&mut gate, &mut gate_misses, slot, data.connected);
         }
     });
     Ok(())
@@ -3230,12 +3645,13 @@ mod spotter_tests {
             car(at([1.0, 4.0, 0.0]), ori, 50.0),   // pont : |dy| > 3 m
         ];
         // Convention supposée « x = gauche, z = arrière » → signes (−1, −1).
-        let out = compute_nearby(&p, others, -1.0, -1.0);
+        let out = compute_nearby(&p, others.into_iter().enumerate().map(|(i, c)| (i as i32, c)), -1.0, -1.0);
         assert_eq!(out.len(), 2);
         assert!((out[0].lat + 2.0).abs() < 1e-4 && (out[0].lon + 1.0).abs() < 1e-4);
         assert!((out[0].dv - 2.0).abs() < 1e-4);
         assert!((out[1].lat - 3.0).abs() < 1e-4 && (out[1].lon - 8.0).abs() < 1e-4);
         assert!((out[1].dv + 5.0).abs() < 1e-4);
+        assert_eq!((out[0].id, out[1].id), (0, 1), "identifiant gardé");
     }
 
     /// Violet = meilleur de la classe sur la séance, pas « meilleur des derniers secteurs ».
@@ -3291,6 +3707,44 @@ mod spotter_tests {
         }
         assert!(v.pos + v.neg <= SPOTTER_VOTE_CAP);
         assert_eq!(v.sign(), Some(1.0));
+    }
+
+    /// Point d'un virage de rayon `r` (cap = angle `phi`), repère x = côté du centre.
+    fn arc_sample(r: f64, phi: f64, side: f64) -> CarSample {
+        let (sn, cs) = phi.sin_cos();
+        // Axe local x (monde) = (cos, 0, -sin), axe z (avant) = (sin, 0, cos).
+        let pos = [r * (1.0 - cs) + side * cs, 0.0, r * sn - side * sn];
+        CarSample { pos, ori: [[cs, 0.0, sn], [0.0, 1.0, 0.0], [-sn, 0.0, cs]], speed: 40.0 }
+    }
+
+    #[test]
+    fn approach_side_follows_the_trail_in_a_corner() {
+        let r = 150.0;
+        let mut trail = VecDeque::new();
+        let end = 0.6;
+        let mut phi = 0.0;
+        while phi <= end {
+            push_trail(&mut trail, arc_sample(r, phi, 0.0));
+            phi += 1.0 / r;
+        }
+        let me = arc_sample(r, end, 0.0);
+        let back = end - 50.0 / r;
+        // Dans les traces du joueur, 50 m derrière en courbe : l'axe actuel la décale
+        // de plusieurs mètres, la trajectoire la remet au centre.
+        let in_line = arc_sample(r, back, 0.0);
+        let cars = vec![(7, CarSample { speed: 50.0, ..in_line })];
+        let raw = to_local(&me.ori, [in_line.pos[0] - me.pos[0], 0.0, in_line.pos[2] - me.pos[2]]).0;
+        assert!(raw.abs() > 5.0, "biais de courbure attendu : {raw}");
+        let a = compute_approaching(&me, &cars, &trail, 1.0, 1.0);
+        assert_eq!(a.len(), 1);
+        assert!(a[0].lat.abs() < 0.5, "dans les traces : {}", a[0].lat);
+        // Décalée de 3 m vers l'extérieur : côté juste.
+        let out = arc_sample(r, back, -3.0);
+        let a = compute_approaching(&me, &[(8, CarSample { speed: 50.0, ..out })], &trail, 1.0, 1.0);
+        assert!((a[0].lat + 3.0).abs() < 0.5, "extérieur : {}", a[0].lat);
+        // Sans trajectoire et de loin : côté inconnu plutôt que faux.
+        let a = compute_approaching(&me, &cars, &VecDeque::new(), 1.0, 1.0);
+        assert_eq!(a[0].lat, 0.0);
     }
 
     #[test]
@@ -3442,12 +3896,15 @@ mod shm_tests {
             tc: 3, tc_max: 11, tc_slip: 0, tc_slip_max: 0, tc_cut: 0, tc_cut_max: 0,
             abs: 2, abs_max: 9, motor_map: 1, virtual_energy: 0.62, state_of_charge: 48.0,
             regen: 0.0, battery_charge: 0.5, boost_state: 2, delta_best: -0.3, lift_coast: 0,
-            track_limits: 2, track_limits_per_penalty: 4, gap_ahead: 1.2, gap_behind: 0.8,
+            track_limits: 2, track_limits_per_penalty: 4, track_limits_per_point: 4, gap_ahead: 1.2, gap_behind: 0.8,
+            lap_invalidated: 0, abs_active: 0, tc_active: 0, motor_map_max: 5, migration: 2, migration_max: 6,
+            front_arb: 3, front_arb_max: 8, rear_arb: 2, rear_arb_max: 8, gap_place_ahead: 1.2, gap_place_behind: 0.8,
+            vehicle_model: String::new(), vehicle_class: 0, session_left: 0.0, time_of_day: 0.0,
             fixed_setup: 0,
         };
         assert!(lmu_plausible(&ok));
-        assert!(!lmu_plausible(&LmuElectronics { tc: 200, tc_max: 211, ..ok }));
-        assert!(!lmu_plausible(&LmuElectronics { virtual_energy: 31.0, ..ok }));
+        assert!(!lmu_plausible(&LmuElectronics { tc: 200, tc_max: 211, vehicle_model: String::new(), ..ok }));
+        assert!(!lmu_plausible(&LmuElectronics { virtual_energy: 31.0, vehicle_model: String::new(), ..ok }));
         assert!(!lmu_plausible(&LmuElectronics { delta_best: f32::NAN, ..ok }));
     }
 }
@@ -3515,5 +3972,76 @@ mod stream_tests {
         assert!(out[0].starts_with("<Incident"));
         // Même contenu : rien de neuf.
         assert!(stream_new_lines(&mut st, b"<Incident et=\"2\">X(3) reported contact (0.5) with another vehicle Y(4)</Incident>\n").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod native_buffer_tests {
+    use super::*;
+
+    fn put<T: Copy>(buf: &mut [u8], off: usize, v: T) {
+        assert!(off + size_of::<T>() <= buf.len());
+        unsafe { std::ptr::write_unaligned(buf.as_mut_ptr().add(off) as *mut T, v) };
+    }
+
+    #[test]
+    fn scoring_buffer_keeps_session_and_cars() {
+        let mut head = vec![0u8; size_of::<ScoringInfo>()];
+        put(&mut head, offset_of!(ScoringInfo, m_current_et), 42.5f64);
+        put(&mut head, offset_of!(ScoringInfo, m_num_vehicles), 2i32);
+        put(&mut head, offset_of!(ScoringInfo, m_session), 10i32);
+        let mut veh = vec![0u8; 2 * size_of::<VehicleScoring>()];
+        put(&mut veh, offset_of!(VehicleScoring, m_lap_dist), 1234.5f64);
+        put(
+            &mut veh,
+            size_of::<VehicleScoring>() + offset_of!(VehicleScoring, m_lap_dist),
+            99.0f64,
+        );
+
+        let buf = scoring_buffer_from(&head, &veh, 2).expect("tampon scoring");
+        let info: ScoringInfo = unsafe { read_at(&buf, 12) }.expect("info");
+        assert!((info.m_current_et - 42.5).abs() < 1e-9);
+        assert_eq!(info.m_num_vehicles, 2);
+        assert_eq!(info.m_session, 10);
+        let v0: VehicleScoring =
+            unsafe { read_at(&buf, 12 + size_of::<ScoringInfo>()) }.expect("voiture 0");
+        assert!((v0.m_lap_dist - 1234.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn telemetry_buffer_keeps_player_fields() {
+        let mut veh = vec![0u8; size_of::<VehicleTelemetry>()];
+        put(&mut veh, offset_of!(VehicleTelemetry, m_gear), 3i32);
+        put(&mut veh, offset_of!(VehicleTelemetry, m_engine_rpm), 7200.0f64);
+        put(&mut veh, offset_of!(VehicleTelemetry, m_fuel), 61.5f64);
+        put(
+            &mut veh,
+            offset_of!(VehicleTelemetry, m_local_vel) + offset_of!(Vec3, x),
+            55.0f64,
+        );
+
+        let buf = telemetry_buffer_from(&veh, 1).expect("tampon télémétrie");
+        assert_eq!(i32::from_le_bytes(buf[12..16].try_into().unwrap()), 1);
+        let t: VehicleTelemetry = unsafe { read_at(&buf, 16) }.expect("télémétrie");
+        assert_eq!(t.m_gear, 3);
+        assert!((t.m_engine_rpm - 7200.0).abs() < 1e-9);
+        assert!((t.m_fuel - 61.5).abs() < 1e-9);
+        assert!((t.m_local_vel.x - 55.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn buffers_reject_incomplete_input() {
+        assert!(scoring_buffer_from(&[0u8; 10], &[], 1).is_none());
+        assert!(telemetry_buffer_from(&[], 1).is_none());
+        assert!(telemetry_buffer_from(&[0u8; 10], 1).is_none());
+    }
+
+    #[test]
+    fn native_source_flag_is_strict() {
+        assert!(wants_native_source(Some("native")));
+        assert!(wants_native_source(Some("NATIVE")));
+        assert!(!wants_native_source(Some("plugin")));
+        assert!(!wants_native_source(Some("")));
+        assert!(!wants_native_source(None));
     }
 }

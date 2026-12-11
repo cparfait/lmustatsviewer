@@ -21,11 +21,12 @@ import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "@/stores/app";
 import { isTauri, live } from "@/lib/api";
 import { coachDictationTarget } from "@/lib/coachDictation";
-import { announceAnswer, setDriverTalking } from "@/lib/voice";
+import { announceAnswer, setDriverTalking, speak } from "@/lib/voice";
 import { notifyMicFallback, resetMicFallback, startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
 import { pttBeep } from "@/lib/radioFx";
 import { friendlyError } from "@/lib/ai/coach";
 import { askEngineer, radioLine } from "@/lib/engineer/ask";
+import { pickAnswer } from "@/lib/engineer/answerPick";
 import { buildGrammar } from "@/lib/spotterCommands";
 import { createOnceGate, micEngineWanted, pttKeysWanted } from "@/lib/voicePolicy";
 import { toast, toastError } from "@/stores/dialogs";
@@ -34,6 +35,8 @@ import { toast, toastError } from "@/stores/dialogs";
 const micErrorGate = createOnceGate();
 /** Délai entre deux essais d'ouverture du micro permanent après un échec (ms). */
 const MIC_RETRY_MS = 15_000;
+/** « Je t'écoute » après le mot seul : passé ce délai sans pouvoir le dire, on l'oublie. */
+const WAKE_ACK_TTL_MS = 2_500;
 /** Modèle vocal absent pour le mot déclencheur : dit une fois par langue. */
 const wakeModelGate = createOnceGate();
 
@@ -204,6 +207,24 @@ export function useCoachVoice() {
       }
     };
 
+    /**
+     * Phrase arrivée pendant qu'une réponse est encore en cours : gardée et traitée
+     * juste après, au lieu d'être perdue (l'ingénieur ne répondait pas).
+     */
+    let queued: string | null = null;
+    const answerOrQueue = async (text: string) => {
+      if (busy.current) {
+        queued = text;
+        return;
+      }
+      await answerQuestion(text);
+      while (queued != null && !disposed) {
+        const next = queued;
+        queued = null;
+        await answerQuestion(next);
+      }
+    };
+
     const onStart = async () => {
       if (capturing.current || busy.current) return;
       capturing.current = true;
@@ -291,9 +312,40 @@ export function useCoachVoice() {
       listen<{ text: string }>("wake-utterance", (e) => {
         if (disposed) return;
         setDriverTalking(false);
-        if (busy.current || capturing.current) return;
+        if (capturing.current) return;
         if (useAppStore.getState().pttBeeps) pttBeep("send");
-        void answerQuestion(e.payload?.text ?? "");
+        void answerOrQueue(e.payload?.text ?? "");
+      }),
+      // Ordre du stand relu : l'ingénieur a fini, le micro écoute la réponse sans mot.
+      listen("answer-listen", () => {
+        if (disposed || capturing.current || busy.current) return;
+        setDriverTalking(true);
+        if (useAppStore.getState().pttBeeps) pttBeep("open");
+      }),
+      listen<{ text: string; strict?: string }>("answer-utterance", (e) => {
+        if (disposed) return;
+        setDriverTalking(false);
+        if (capturing.current) return;
+        if (useAppStore.getState().pttBeeps) pttBeep("send");
+        void answerOrQueue(pickAnswer(e.payload?.text ?? "", e.payload?.strict, langRef.current));
+      }),
+      // « Ingénieur » seul : l'ingénieur confirme qu'il écoute (phrase variée).
+      // Voie normale et courte durée de vie : jamais par-dessus le pilote ni en
+      // plein freinage ; perdue plutôt que dite en retard.
+      listen("wake-listening", () => {
+        if (disposed || capturing.current || busy.current) return;
+        setDriverTalking(false);
+        speak(radioLine(tRef.current, "coach.wakeAck"), langRef.current, "normal", WAKE_ACK_TTL_MS);
+      }),
+      // L'accusé est fini : le micro écoute la question (la radio se tait).
+      listen("wake-resume", () => {
+        if (disposed || capturing.current || busy.current) return;
+        setDriverTalking(true);
+      }),
+      // Le pilote enchaîne sa question avant l'accusé : on le coupe.
+      listen("wake-speaking", () => {
+        if (disposed || capturing.current) return;
+        setDriverTalking(true);
       }),
       listen("wake-timeout", () => setDriverTalking(false)),
     ];

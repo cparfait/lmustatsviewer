@@ -277,6 +277,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* Titres façon garage du jeu : capitales étroites (Bahnschrift sous Windows). */
+  .font-garage {
+    font-family: "Bahnschrift Condensed", "Bahnschrift", "DIN Alternate", "Barlow Condensed", "Arial Narrow", sans-serif;
+    font-stretch: condensed;
+    letter-spacing: 0.01em;
+  }
   .font-mono {
     font-family: var(--font-mono);
     font-feature-settings:
@@ -323,8 +329,46 @@
   animation: tour-eq 0.9s ease-in-out infinite;
   transform-origin: bottom;
 }
+/* Le pilote de la visite : planche 2 poses (bouche ouverte | fermée), fermée au repos ; il
+   respire ; pendant la voix off, les deux poses alternent à un rythme irrégulier (il parle). */
+.tour-guide {
+  background: url("/guide/pilote.webp") 100% 0 / 200% 100% no-repeat;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.5));
+  transform-origin: 50% 100%;
+  animation: tour-guide-breathe 3.2s ease-in-out infinite;
+}
+.tour-guide.is-talking { animation: tour-guide-breathe 3.2s ease-in-out infinite, tour-guide-mouth 1.1s steps(1, end) infinite; }
+@keyframes tour-guide-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.008, 0.992); }
+}
+@keyframes tour-guide-mouth {
+  0% { background-position: 0 0; } 16% { background-position: 100% 0; } 28% { background-position: 0 0; }
+  47% { background-position: 100% 0; } 58% { background-position: 0 0; } 80% { background-position: 100% 0; }
+  90% { background-position: 0 0; }
+}
+@keyframes tour-guide-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+.animate-tour-guide-in { animation: tour-guide-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-tour-pop-in, .animate-tour-step-in, .animate-tour-eq { animation: none; }
+  .animate-tour-pop-in, .animate-tour-step-in, .animate-tour-eq, .animate-tour-guide-in,
+  .tour-guide { animation: none; }
+  .tour-guide.is-talking { animation: tour-guide-mouth 1.1s steps(1, end) infinite; }
+}
+
+/* Bandeau d'avertissement vif et clignotant (voix du jeu en double). */
+@keyframes alert-blink {
+  0%, 100% { background-color: #fbbf24; }
+  50%      { background-color: #f97316; }
+}
+.animate-alert-blink {
+  background-color: #fbbf24;
+  animation: alert-blink 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-alert-blink { animation: none; }
 }
 
 /* Clignotement « drapeau » des bords de l'écran (page Live). */

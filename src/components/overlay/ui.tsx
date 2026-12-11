@@ -24,14 +24,17 @@ export function Panel({
   return (
     <div
       className={cn(
-        "ov-panel rounded-xl border backdrop-blur-md text-white shadow-2xl",
+        "ov-panel rounded-xl border text-white shadow-2xl",
         className,
       )}
       style={{
+        // Opacité réglée (`--ov-bg-alpha`, 0 à 1) appliquée au fond, au flou et à
+        // l'ombre seulement : le texte et les graphes restent à pleine opacité.
         background:
-          "linear-gradient(180deg, rgba(15,18,24,0.92) 0%, rgba(10,12,16,0.92) 100%)",
+          "linear-gradient(180deg, rgba(15,18,24,calc(0.92 * var(--ov-bg-alpha, 1))) 0%, rgba(10,12,16,calc(0.92 * var(--ov-bg-alpha, 1))) 100%)",
+        backdropFilter: "blur(calc(12px * var(--ov-bg-alpha, 1)))",
         borderColor: `${accent}55`,
-        boxShadow: `0 8px 30px rgba(0,0,0,0.45), inset 0 0 0 1px ${accent}22`,
+        boxShadow: `0 8px 30px rgba(0,0,0,calc(0.45 * var(--ov-bg-alpha, 1))), inset 0 0 0 1px ${accent}22`,
         // Couleur d'accent lue par le style « Instrument » (look.css).
         ["--ov-accent" as string]: accent,
         ...style,

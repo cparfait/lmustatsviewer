@@ -12,7 +12,7 @@
  */
 
 import type { Corner } from "./corners";
-import { isNascarClass } from "../staticData";
+import { isInnovativeClass } from "../staticData";
 import { cornerTag, type CornerNamer } from "../ai/knowledge/corner-numbering";
 
 export interface LapChannels {
@@ -290,8 +290,8 @@ export function computeLapMetrics(
   // Catégorie
   const cat = isHyper
     ? "prototype (Hypercar)"
-    : isNascarClass(opts?.carClass)
-      ? "stock car (NASCAR Garage 56)"
+    : isInnovativeClass(opts?.carClass)
+      ? "Innovative class (special entry)"
       : /gt3|lmgt3|gte/i.test(opts?.carClass ?? "")
         ? "GT"
         : "";

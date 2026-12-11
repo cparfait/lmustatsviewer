@@ -75,6 +75,9 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => current;
 
+/** Thème actif, hors React (liens vers le site : `?theme=`). */
+export const currentTheme = (): Theme => current;
+
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getSnapshot);
   return { theme, setTheme, toggle, nextTheme: nextThemeFor(theme), colorScheme: COLOR_SCHEMES[theme] };

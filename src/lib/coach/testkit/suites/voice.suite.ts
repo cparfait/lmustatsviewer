@@ -35,6 +35,8 @@ import { cloudCacheMissing, cloudPhraseKey, cloudVoiceSnapshot, initCloudVoice, 
 import { loadVoicePacks, setVoicePackEnabled, voicePackMissing } from "@/lib/voicePack";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { piperPrepSnapshot, planPiperPrep, runPiperPrep } from "@/lib/piperPrep";
+import { computeBlocked } from "@/lib/variantAvailability";
+import { setVariantFilter, VariantPicker } from "@/lib/engineer/variants";
 import fr from "@/i18n/fr";
 import { startCoachService, stopCoachService } from "@/lib/coach";
 import { loadPaceTiers } from "@/lib/engineer/paceTiers";
@@ -290,6 +292,30 @@ async function voicePackSuite() {
   await endPlayback();
   eq(plays.map(engineOf), ["pack", "pack"], "phrases du paquet : dites avec la voix du paquet, urgentes comprises");
   eq(cloudRequests.length, 0, "paquet : aucune requête réseau");
+
+  // Préparation Piper : seulement ce que le paquet n'a pas (Piper ne dit que celles-là).
+  eq((await planPiperPrep(["Bien reçu", "Phrase hors paquet"], "fr")).missing, ["Phrase hors paquet"], "préparation Piper limitée aux phrases absentes du paquet");
+
+  // Variantes : avec le paquet, seulement celles qu'il peut dire.
+  const blocked = await computeBlocked(
+    "fr",
+    [
+      { path: "live.vTest", text: "Bien reçu | Compris | Reçu cinq sur cinq" },
+      { path: "live.vFuelLaps", text: "Carburant pour {{n}} tours | Il reste {{n}} tours d'essence" },
+    ],
+    (x) => x,
+    async (texts) => texts.filter((x) => x === "Compris" || x === "tours d'essence"),
+  );
+  eq([...blocked.fixed], ["Compris"], "formulation fixe absente du paquet : écartée");
+  eq(blocked.patterns.length, 1, "formulation chiffrée dont une partie manque : écartée");
+  eq(blocked.patterns[0].test("Il reste 12 tours d'essence"), true, "reconnue une fois remplie");
+  setVariantFilter((x) => !blocked.fixed.has(x) && !blocked.patterns.some((re) => re.test(x)));
+  const vp = new VariantPicker(0);
+  const said = [0, 1, 2, 3].map(() => vp.pick("k", "Bien reçu | Compris | Reçu cinq sur cinq"));
+  eq(said.includes("Compris"), false, "jamais une formulation absente du paquet");
+  eq(new Set(said).size, 2, "les autres tournent toujours");
+  eq(vp.pick("all", "Compris | Il reste 3 tours d'essence"), "Compris", "aucune permise : on revient à toutes");
+  setVariantFilter(null);
 
   plays = [];
   speak("Bonjour Cris, bonne course", "fr", "normal");
@@ -579,16 +605,12 @@ async function piperPrepSuite() {
   await endPlayback();
   eq(piperDisk.size, size, "phrase chiffrée : pas de fichier");
 
-  // Autre voix : ses propres phrases, et une génération lancée ne se mélange pas.
+  // Une seule voix Piper par langue (2026-12-11) : un ancien choix enregistré est ignoré.
   const before = piperPrepSnapshot().outcome;
   eq(before, "done", "état de la dernière génération");
   configureVoice({ piperByLang: { fr: "autre-voix" } });
-  const other = await planPiperPrep(texts, "fr");
-  eq(other.missing, texts, "autre voix : tout est à générer");
+  eq((await planPiperPrep(texts, "fr")).missing, [], "ancien choix de voix ignoré : la voix de la langue garde ses phrases");
   configureVoice({ piperByLang: {} });
-  eq(await runPiperPrep(other), "changed", "voix changée en route : arrêt");
-  eq(piperPrepSnapshot().done, 0, "voix changée : rien de généré pour l'ancienne");
-  eq((await planPiperPrep(texts, "fr")).missing, [], "la voix d'origine garde ses phrases");
 
   // Moteur en panne : arrêt rapide, et reprise de ce qui manque.
   const more = ["Phrase a", "Phrase b", "Phrase c", "Phrase d"];
@@ -598,6 +620,19 @@ async function piperPrepSuite() {
   eq(piperPrepSnapshot().failed, 2, "arrêt après deux échecs d'affilée");
   piperFails = false;
   eq((await planPiperPrep(more, "fr")).missing, more, "rien de faux gardé : tout reste à générer");
+
+  // Prononciation locale (« je » → « jeu ») : même texte et même clé qu'à la lecture.
+  const je = ["Je garde la phrase"];
+  piperCalls = [];
+  await runPiperPrep(await planPiperPrep(je, "fr"));
+  eq(piperCalls, ["Jeu garde la phrase"], "préparée avec la prononciation de la lecture");
+  clearSpeechCache();
+  piperCalls = [];
+  plays = [];
+  speak(je[0], "fr", "spotter");
+  await settle();
+  await endPlayback();
+  eq(piperCalls, [], "phrase avec « je » préparée : relue sur disque, sans Piper");
 }
 
 async function duplicateSuite() {

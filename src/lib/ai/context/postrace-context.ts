@@ -21,7 +21,9 @@ import { isContactOf, isPenaltyOf } from "../../streamEvents";
 import { describeLocation } from "../../trackLimitsLocate";
 import { trackLimitLap, type EventLocator } from "../../eventLocator";
 
-const MAX_LAPS_IN_TABLE = 40;
+// 40 tours × ~90 caractères + le reste du contexte dépassaient la fenêtre d'Ollama.
+// 24 tours suffisent à voir la tendance ; les stats couvrent déjà l'ensemble.
+const MAX_LAPS_IN_TABLE = 24;
 /** Événements de piste listés au plus (incidents les plus forts, limites de piste). */
 const MAX_EVENTS = 12;
 /** Au-delà, le jeu écrit INT_MAX : pas de limite de tours. */

@@ -351,7 +351,7 @@ export function run(): void {
   ok(txt.split("\n").some((l) => l.startsWith("- 4. you, ")), "sa propre ligne marquée « you »");
 
   section("coach — prompt système");
-  for (const lang of ["fr", "en", "es", "de", "it"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt"]) {
     const p = systemPrompt(lang);
     // Mêmes repères dans chaque langue : sections, noms des réglages, renvoi aux données manquantes.
     ok(p.split("\n# ").length - 1 === 5, `${lang} : 5 sections (règles, méthode, données LMU, formats, vérification)`);
@@ -367,7 +367,7 @@ export function run(): void {
     // se dit avec son cadre (séance en ligne ou non / classement de la communauté) », puis 7050 pour la liste élargie de rubriques facultatives.
     ok(p.length < 7050, `${lang} : prompt compact (${p.length} caractères)`);
   }
-  eq(systemPrompt("pt"), systemPrompt("en"), "langue inconnue → anglais");
+  eq(systemPrompt("nl"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");

@@ -43,6 +43,10 @@ pub struct PitMenuItem {
     pub current: i64,
     /// Libellés des options, dans l'ordre du jeu.
     pub options: Vec<String>,
+    /// Catégorie de la ligne pour le jeu (« PMC Value » : 20 aileron arrière,
+    /// 22 radiateur, 33/34 écopes de freins…), quand le jeu la donne.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pmc: Option<i64>,
 }
 
 /// Le menu peut arriver en tableau nu ou sous `pitMenu` (une ou deux fois).
@@ -65,7 +69,8 @@ pub fn parse_menu(v: &Value) -> Vec<PitMenuItem> {
                         .and_then(Value::as_array)
                         .map(|a| a.iter().map(|o| o.get("text").and_then(Value::as_str).unwrap_or("").trim().to_string()).collect())
                         .unwrap_or_default();
-                    Some(PitMenuItem { name, current, options })
+                    let pmc = it.get("PMC Value").and_then(Value::as_i64);
+                    Some(PitMenuItem { name, current, options, pmc })
                 })
                 .collect()
         })
@@ -119,6 +124,14 @@ fn err(e: FetchError) -> AppError {
     }
 }
 
+/// Lecture du menu des stands hors commande Tauri (régie tablette, thread dédié).
+pub fn read_pit_menu_blocking() -> Result<Vec<PitMenuItem>, AppError> {
+    require_allowed(ROUTE_MENU_GET)?;
+    let client = build_client().ok_or_else(|| AppError::Internal("client HTTP".to_string()))?;
+    let v = fetch_json(&client, &loopback_base(LMU_REST_PORT), ROUTE_MENU_GET).map_err(err)?;
+    Ok(parse_menu(&v))
+}
+
 /// Lit le menu des stands du jeu.
 #[tauri::command]
 pub async fn get_pit_menu() -> Result<Vec<PitMenuItem>, AppError> {
@@ -155,8 +168,34 @@ pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppErro
             crate::app_warn!("Menu des stands : réglage refusé par le jeu (HTTP {})", resp.status().as_u16());
             return Err(code("refused"));
         }
-        let after = fetch_json(&client, &base, ROUTE_MENU_GET).map_err(err)?;
-        Ok(parse_menu(&after).iter().any(|it| it.name == name.trim() && it.current == index))
+        // Le jeu applique parfois le réglage un peu après la réponse (pneus surtout) :
+        // relecture répétée jusqu'à ~1,2 s avant de conclure à un refus.
+        let mut seen = None;
+        for wait_ms in [0u64, 150, 300, 300, 450] {
+            if wait_ms > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(wait_ms));
+            }
+            let after = fetch_json(&client, &base, ROUTE_MENU_GET).map_err(err)?;
+            let menu = parse_menu(&after);
+            let it = menu.into_iter().find(|it| it.name == name.trim());
+            if it.as_ref().is_some_and(|it| it.current == index) {
+                return Ok(true);
+            }
+            seen = it;
+        }
+        // Détail au journal : ce qui était demandé et ce que le jeu affiche.
+        match seen {
+            Some(it) => crate::app_warn!(
+                "Menu des stands : « {} » demandé sur « {} » (index {index}), le jeu affiche « {} » (index {}) ; options : {:?}",
+                name.trim(),
+                it.options.get(index as usize).map(String::as_str).unwrap_or("?"),
+                it.options.get(it.current as usize).map(String::as_str).unwrap_or("?"),
+                it.current,
+                it.options
+            ),
+            None => crate::app_warn!("Menu des stands : « {} » absent après réglage", name.trim()),
+        }
+        Ok(false)
     })
     .await
     .map_err(|e| AppError::Internal(format!("pit menu: {e}")))?
@@ -224,7 +263,7 @@ mod tests {
     fn menu() -> Value {
         json!([
             {"name": "VIRTUAL ENERGY:", "currentSetting": 2, "settings": [{"text": "No Change"}, {"text": "40% 8.1 laps"}, {"text": "50% 10.1 laps"}]},
-            {"name": "TIRES:", "currentSetting": 0, "settings": [{"text": "No Change"}, {"text": "Medium"}]}
+            {"name": "TIRES:", "currentSetting": 0, "PMC Value": 8, "settings": [{"text": "No Change"}, {"text": "Medium"}]}
         ])
     }
 
@@ -245,7 +284,8 @@ mod tests {
     fn parses_bare_and_wrapped_menus() {
         let m = parse_menu(&menu());
         assert_eq!(m.len(), 2);
-        assert_eq!(m[0], PitMenuItem { name: "VIRTUAL ENERGY:".into(), current: 2, options: vec!["No Change".into(), "40% 8.1 laps".into(), "50% 10.1 laps".into()] });
+        assert_eq!(m[0], PitMenuItem { name: "VIRTUAL ENERGY:".into(), current: 2, options: vec!["No Change".into(), "40% 8.1 laps".into(), "50% 10.1 laps".into()], pmc: None });
+        assert_eq!(m[1].pmc, Some(8), "catégorie du jeu lue");
         assert_eq!(parse_menu(&json!({"pitMenu": menu()})).len(), 2);
         assert_eq!(parse_menu(&json!({"pitMenu": {"pitMenu": menu()}})).len(), 2);
         assert!(parse_menu(&json!({"x": 1})).is_empty());

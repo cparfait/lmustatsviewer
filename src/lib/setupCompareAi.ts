@@ -32,7 +32,7 @@ export const MAX_DIFF_LINES = 200;
 /** « full » : chaque écart expliqué ; « short » : synthèse de 250 mots (ancien mode). */
 export type CompareDetail = "full" | "short";
 
-const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian" };
+const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese" };
 
 /**
  * Valeur à citer : celle qu'affiche le jeu (« P3 », « 7.0 deg »), seule, pour que
@@ -141,6 +141,12 @@ const LEXICON: Record<string, string> = {
     "toe-in = convergenza, toe-out = divergenza, brake bias = ripartizione di frenata, traction control = controllo di trazione (TC), " +
     "differential = differenziale, rear wing = alettone posteriore, corner entry = ingresso curva, mid-corner = centro curva, " +
     "exit = uscita curva, grip = aderenza, tyre pressure = pressione degli pneumatici, gear ratio = rapporto del cambio",
+  pt:
+    "understeer = subesterço, oversteer = sobre-esterço, downforce = pressão aerodinâmica, drag = arrasto, anti-roll bar = barra estabilizadora, " +
+    "ride height = altura do carro, spring = mola, damper = amortecedor, bump = compressão, rebound = retorno, camber = cambagem, " +
+    "toe-in = convergência, toe-out = divergência, brake bias = balanço de freio, traction control = controle de tração (TC), " +
+    "differential = diferencial, rear wing = asa traseira, corner entry = entrada de curva, mid-corner = meio de curva, " +
+    "exit = saída de curva, grip = aderência, tyre pressure = pressão dos pneus, gear ratio = relação de marcha",
 };
 
 export function lexiconText(lang: string): string {

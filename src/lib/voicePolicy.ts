@@ -58,3 +58,46 @@ export function missingVoiceRow<T extends { is_default: boolean; installed: bool
   if (rows.some((a) => a.installed)) return null;
   return rows.find((a) => a.is_default) ?? rows[0] ?? null;
 }
+
+/** Hésitations seules : un appui suivi d'un « euh » ne doit rien déclencher. */
+const FILLERS = new Set([
+  "euh", "heu", "hum", "hmm", "mmh", "mm", "ah", "oh", "eh", "bah", "ben", "pff",
+  "uh", "um", "uhm", "er", "erm", "ehm", "ahm", "mh",
+]);
+
+/**
+ * Phrases que la dictée invente sur un silence ou un bruit (apprises sur des
+ * sous-titres de vidéos). Rejetées seulement quand elles sont toute la phrase.
+ */
+const PHANTOMS = [
+  "merci d avoir regarde", "merci de nous avoir regarde", "merci de votre attention",
+  "abonnez vous", "sous titrage", "sous titres realises par", "sous titres par",
+  "thanks for watching", "thank you for watching", "please subscribe", "subscribe",
+  "subtitles by", "amara org",
+  "gracias por ver", "suscribete", "subtitulos por",
+  "vielen dank furs zuschauen", "danke furs zuschauen", "untertitel",
+  "grazie per la visione", "iscriviti", "sottotitoli",
+  "obrigado por assistir", "inscreva se", "legendas",
+];
+
+function plain(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Dictée à jeter : vide, hésitations seules, ou phrase fantôme de la dictée
+ * (« merci d'avoir regardé »…). Une vraie phrase qui en contient une reste valable.
+ */
+export function isJunkTranscript(text: string): boolean {
+  const p = plain(text);
+  if (!p) return true;
+  const words = p.split(" ").filter((w) => !FILLERS.has(w));
+  if (words.length === 0) return true;
+  const rest = words.join(" ");
+  return PHANTOMS.some((ph) => rest === ph || rest.startsWith(`${ph} `) && rest.split(" ").length <= ph.split(" ").length + 3);
+}

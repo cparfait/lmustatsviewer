@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { assets, isTauri, type AssetInfo, type AssetKind } from "@/lib/api";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
-import { resetPiperAvailability } from "@/lib/voice";
+import { piperTarget, resetPiperAvailability } from "@/lib/voice";
 import { missingVoiceRow } from "@/lib/voicePolicy";
 import { piperPhrases, planPiperPrep, preparePiperPhrases } from "@/lib/piperPrep";
 
@@ -150,7 +150,12 @@ export function VoiceDownloads({
   }, [kind]);
 
   const lang = (i18n.language || "en").slice(0, 2).toLowerCase();
-  const rows = catalog.filter((a) => a.kind === kind && a.lang === lang);
+  // Une seule voix Piper par langue : celle qui parlera (Tugão pour le portugais du Portugal).
+  const target = kind === "tts" ? piperTarget(i18n.language || "en").voiceId : undefined;
+  const langRows = catalog.filter((a) => a.kind === kind && a.lang === lang);
+  const rows = target && langRows.some((a) => a.id === target)
+    ? langRows.filter((a) => a.id === target).map((a) => ({ ...a, is_default: true }))
+    : langRows;
   const defaultVoice = rows.find((a) => a.is_default);
 
   /**
@@ -183,6 +188,11 @@ export function VoiceDownloads({
     let installed = false;
     try {
       await assets.download(kind, a.id);
+      // Phrases Piper pré-générées de cette voix (D-50) : plus rien à préparer sur ce PC.
+      // Best-effort : sans elles, la préparation reste proposée.
+      if (kind === "tts" && catalog.some((r) => r.kind === "piperpack" && r.id === a.id && !r.installed)) {
+        await assets.download("piperpack", a.id).catch(() => {});
+      }
       // Une annonce ratée avant le téléchargement ne doit pas bloquer Piper.
       if (kind === "tts") resetPiperAvailability();
       if (!automatic) toastSuccess(t("config.assetDlDone"));

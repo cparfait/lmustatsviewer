@@ -23,5 +23,4 @@ export * from "./drill";
 export * from "./stint";
 export * from "./risk";
 export * from "./ghost";
-export * from "./phrasebank";
 export * from "./service";

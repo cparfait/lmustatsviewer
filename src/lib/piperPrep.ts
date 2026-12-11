@@ -8,8 +8,10 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { appLog } from "@/lib/api";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
-import { piperCacheKey, piperTarget } from "@/lib/voice";
+import { localPronunciation, piperCacheKey, piperTarget, voicePackInService } from "@/lib/voice";
+import { voicePackMissing } from "@/lib/voicePack";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
 /** Échecs d'affilée avant d'arrêter : Piper absent ou en panne, inutile d'insister. */
@@ -71,10 +73,15 @@ export function piperPhrases(
   return buildPrepList(lang, t, live, []).phrases;
 }
 
-/** Ce qui reste à générer pour la voix choisie. */
-export async function planPiperPrep(texts: string[], lang: string): Promise<PiperPrepPlan> {
+/**
+ * Ce qui reste à générer pour la voix choisie. Avec le paquet de voix (Derek) actif, Piper
+ * ne dit que les phrases absentes du paquet : seules celles-là sont générées.
+ */
+export async function planPiperPrep(all: string[], lang: string): Promise<PiperPrepPlan> {
   const { code, voiceId } = piperTarget(lang);
-  const keys = await Promise.all(texts.map((text) => piperCacheKey(code, text)));
+  const texts = voicePackInService(lang) ? await voicePackMissing(all, lang) : all;
+  // Même texte et même clé qu'à la lecture (`synthBuffer`) : la prononciation locale d'abord.
+  const keys = await Promise.all(texts.map((text) => piperCacheKey(code, localPronunciation(text, code))));
   const absent = new Set(await invoke<string[]>("tts_piper_cache_missing", { lang: code, voiceId, keys }));
   return { tag: targetTag(lang), lang, total: texts.length, missing: texts.filter((_, i) => absent.has(keys[i])) };
 }
@@ -98,10 +105,13 @@ export async function runPiperPrep(plan: PiperPrepPlan): Promise<PiperPrepOutcom
     const { code, voiceId, speakerId, rate } = piperTarget(plan.lang);
     let ok = true;
     try {
-      const cacheKey = await piperCacheKey(code, text);
-      await invoke<string>("tts_synthesize", { text, lang: code, voiceId, rate, speakerId, cacheKey });
-    } catch {
+      const spoken = localPronunciation(text, code);
+      const cacheKey = await piperCacheKey(code, spoken);
+      await invoke<string>("tts_synthesize", { text: spoken, lang: code, voiceId, rate, speakerId, cacheKey });
+    } catch (e) {
       ok = false;
+      const why = typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e);
+      void appLog.write("warn", "radio", `phrases Piper : échec sur « ${text.slice(0, 60)} » : ${why.slice(0, 160)}`).catch(() => {});
     }
     streak = ok ? 0 : streak + 1;
     current = { ...current, done: current.done + 1, failed: current.failed + (ok ? 0 : 1) };

@@ -26,6 +26,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import i18n, { i18nReady } from "@/i18n";
+import { dictLang } from "@/i18n/dicts";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { cloudPhraseKey } from "@/lib/cloudVoice";
 import { getCloudVoiceProvider, providerDefaultVoice } from "@/lib/cloudVoiceProviders";
@@ -48,6 +49,7 @@ interface Args {
   zip: boolean;
   version: number;
   onboarding: boolean;
+  texts: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -57,7 +59,8 @@ function parseArgs(argv: string[]): Args {
   };
   const local = process.env.LOCALAPPDATA ?? "";
   return {
-    langs: (get("langs") ?? "fr").split(",").map((l) => l.trim().toLowerCase()).filter(Boolean),
+    // « pt-PT » garde sa casse : c'est le dossier et l'archive du paquet Tiago (D-53).
+    langs: (get("langs") ?? "fr").split(",").map((l) => l.trim()).filter(Boolean).map((l) => dictLang(l)),
     out: get("out") ?? "voice-pack",
     cache: get("cache") ?? join(local, "com.cparfait.lmustatsviewer", "tts_cloud"),
     generate: argv.includes("--generate"),
@@ -65,6 +68,7 @@ function parseArgs(argv: string[]): Args {
     zip: argv.includes("--zip"),
     version: Math.max(1, Number(get("version") ?? 1) || 1),
     onboarding: argv.includes("--onboarding"),
+    texts: argv.includes("--texts"),
   };
 }
 
@@ -207,10 +211,20 @@ async function main() {
       bytes,
       keys: present.map((e) => e.key),
     };
-    writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 1));
+    // `--texts` seul ne modifie pas le paquet (manifeste, missing.txt) : export en lecture.
+    if (!args.texts) writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 1));
+    // `--texts` : correspondance empreinte → texte prononcé, pour faire du paquet un jeu
+    // de données d'entraînement (scripts/voice-train). Rien de ce fichier n'entre dans l'archive.
+    if (args.texts) {
+      const tsv = present.map((e) => `${e.key}\t${e.text.replace(/[\t\r\n]+/g, " ")}`).join("\n");
+      writeFileSync(join(args.out, `texts-${lang}.tsv`), tsv + "\n");
+      console.log(`[${lang}] textes : ${present.length} lignes → ${join(args.out, `texts-${lang}.tsv`)}`);
+      // Liste complète (présentes ou non) : source à traduire pour une langue sans paquet.
+      writeFileSync(join(args.out, `phrases-${lang}.txt`), entries.map((e) => e.text.replace(/[\t\r\n]+/g, " ")).join("\n") + "\n");
+    }
     const old = existsSync(join(dir, "missing.txt")) ? readFileSync(join(dir, "missing.txt"), "utf8") : "";
     const stillMissing = entries.filter((e) => !existsSync(join(dir, `${e.key}.audio`))).map((e) => e.text);
-    if (stillMissing.length || old) writeFileSync(join(dir, "missing.txt"), stillMissing.join("\n"));
+    if (!args.texts && (stillMissing.length || old)) writeFileSync(join(dir, "missing.txt"), stillMissing.join("\n"));
     console.log(
       `[${lang}] paquet : ${present.length}/${entries.length} phrases, ${(bytes / 1_048_576).toFixed(1)} Mo → ${dir}`,
     );
@@ -263,6 +277,8 @@ async function onboardingVoices(langs: string[], packDir: string, model: string,
     const manifestPath = join(dir, "manifest.json");
     const manifest: Record<string, string> = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {};
     const voice = providerDefaultVoice(provider, lang);
+    // Dossier et textes « pt-PT », synthèse et clés du paquet en « pt » (D-53).
+    const code = lang.slice(0, 2);
     const rate = 1.05;
     let reused = 0;
     const todo: { step: string; speech: string; fingerprint: string }[] = [];
@@ -273,7 +289,7 @@ async function onboardingVoices(langs: string[], packDir: string, model: string,
       if (entry && (entry === fingerprint || entry === legacyFingerprint) && existsSync(file) && statSync(file).size > 0) continue;
       // Le pack a déjà les narrations dont le texte envoyé à Cartesia est identique.
       if (step.startsWith("tour") && speech === normalizeForTts(text, lang)) {
-        const packKey = await cloudPhraseKey("cartesia", model, voice, lang, rate, speech);
+        const packKey = await cloudPhraseKey("cartesia", model, voice, code, rate, speech);
         const recorded = join(packDir, lang, `${packKey}.audio`);
         if (existsSync(recorded) && statSync(recorded).size > 0) {
           copyFileSync(recorded, file);
@@ -290,7 +306,7 @@ async function onboardingVoices(langs: string[], packDir: string, model: string,
     if (key) {
       for (const { step, speech, fingerprint } of todo) {
         try {
-          writeFileSync(join(dir, `${step}.mp3`), await synth(speech, lang, model, voice, rate, key));
+          writeFileSync(join(dir, `${step}.mp3`), await synth(speech, code, model, voice, rate, key));
           manifest[step] = fingerprint;
           changed = true;
         } catch (err) {

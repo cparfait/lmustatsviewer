@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
-  CircleDot,
   Disc3,
   Eraser,
   FileArchive,
@@ -38,9 +37,7 @@ import { useAppStore } from "@/stores/app";
 import { appLog, gameAudio, isTauri, live, type DuckStatus, type ShmStatus, type WheelBinding } from "@/lib/api";
 import { listOutputDevices } from "@/lib/useRadioAudio";
 import { RADIO_EXTRAS, WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
-import { convertPressure, type PressureUnit } from "@/lib/engineer/pressures";
-import type { LockAlertMode } from "@/lib/engineer/tyreEvents";
-import { DEFAULT_SPOTTER, sanitizeTuning } from "@/lib/engineer/proximity";
+import { convertPressure, type PressureUnitChoice } from "@/lib/engineer/pressures";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { announce, announceExample } from "@/lib/voice";
 import { getMessageText } from "@/lib/voiceMessages";
@@ -186,7 +183,11 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
   const extras = useAppStore((s) => s.radioExtras);
   const coexist = useAppStore((s) => s.coexistMode);
   const unit = useAppStore((s) => s.pressureUnit);
-  const lockMode = useAppStore((s) => s.lockAlertMode);
+  const unitChoice = useAppStore((s) => s.pressureUnitChoice);
+  // Unité du jeu relue à l'ouverture (changée dans LMU entre-temps ?).
+  useEffect(() => {
+    void useAppStore.getState().refreshGamePressureUnit();
+  }, []);
   const uiPenaltyFeed = useAppStore((s) => s.uiPenaltyFeed);
   const st = useAppStore.getState;
   return (
@@ -232,16 +233,6 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
             )}
           </Fragment>
         ))}
-        {extras.tyreEvents && (
-          <Row icon={<Disc3 className="h-4 w-4" />} tip={t("config.lockAlertTip")}
-          label={t("config.lockAlert")} desc={t("config.lockAlertDesc")}>
-            <Segmented<LockAlertMode>
-              value={lockMode}
-              onChange={(m) => void st().setLockAlertMode(m)}
-              options={(["strict", "sensitive"] as const).map((m) => ({ value: m, label: t(`config.lockAlert_${m}`) }))}
-            />
-          </Row>
-        )}
       </div>
       )}
       </div>
@@ -250,10 +241,13 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
       <div>
         <Row icon={<Gauge className="h-4 w-4" />} tip={t("config.pressureUnitTip")}
           label={t("config.pressureUnit")} desc={t("config.pressureUnitDesc")}>
-          <Segmented<PressureUnit>
-            value={unit}
+          <Segmented<PressureUnitChoice>
+            value={unitChoice}
             onChange={(u) => void st().setPressureUnit(u)}
-            options={(["kPa", "bar", "psi"] as const).map((u) => ({ value: u, label: u }))}
+            options={(["game", "kPa", "bar", "psi"] as const).map((u) => ({
+              value: u,
+              label: u === "game" ? t("config.pressureUnitGame", { unit }) : u,
+            }))}
           />
         </Row>
         <PressureWindowsEditor />
@@ -324,36 +318,6 @@ function PressureWindowsEditor() {
           {t("config.pressureWindowAdd")}
         </Button>
       </div>
-    </div>
-  );
-}
-
-// ── Voix › Annonces : spotter fin ────────────────────────────────────────────
-
-export function SpotterTuningRows() {
-  const { t } = useTranslation();
-  const tuning = useAppStore((s) => s.spotterTuning);
-  const set = (patch: Partial<typeof tuning>) => void useAppStore.getState().setSpotterTuning(sanitizeTuning({ ...tuning, ...patch }));
-  const num = (key: keyof typeof tuning, step: number, label: string, desc: string, tip: string) => (
-    <Row icon={<CircleDot className="h-4 w-4" />} label={label} desc={desc} tip={tip}>
-      <Input
-        type="number"
-        step={step}
-        className="h-8 w-20 text-xs tabular-nums"
-        value={tuning[key]}
-        onChange={(e) => set({ [key]: Number(e.target.value) } as Partial<typeof tuning>)}
-      />
-    </Row>
-  );
-  return (
-    <div className="space-y-2">
-      {num("carLength", 0.1, t("config.spotterCarLength"), t("config.spotterCarLengthDesc"), t("config.spotterCarLengthTip"))}
-      {num("clearFrames", 1, t("config.spotterClearFrames"), t("config.spotterClearFramesDesc"), t("config.spotterClearFramesTip"))}
-      {num("stillEveryS", 1, t("config.spotterStillEvery"), t("config.spotterStillEveryDesc"), t("config.spotterStillEveryTip"))}
-      {num("minSpeedKmh", 5, t("config.spotterMinSpeed"), t("config.spotterMinSpeedDesc"), t("config.spotterMinSpeedTip"))}
-      <Button size="sm" variant="ghost" onClick={() => void useAppStore.getState().setSpotterTuning(DEFAULT_SPOTTER)}>
-        {t("config.spotterTuningReset")}
-      </Button>
     </div>
   );
 }

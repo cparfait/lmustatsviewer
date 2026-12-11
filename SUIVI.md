@@ -48,8 +48,8 @@ Construire la **V3** de LMU Stats Viewer :
 
 ## 2. Décisions verrouillées
 
-> 44 décisions, **une par fichier** dans [`docs/decisions/`](docs/decisions/INDEX.md) — contenu mot pour mot, index local inclus.
-> Une nouvelle décision = un fichier `D-45-….md` + une ligne dans ce tableau. On n'en modifie pas une sans demande explicite du mainteneur.
+> 48 décisions, **une par fichier** dans [`docs/decisions/`](docs/decisions/INDEX.md) — contenu mot pour mot, index local inclus.
+> Une nouvelle décision = un fichier `D-46-….md` + une ligne dans ce tableau. On n'en modifie pas une sans demande explicite du mainteneur.
 
 | # | Décision | Fichier |
 |---|---|---|
@@ -96,6 +96,17 @@ Construire la **V3** de LMU Stats Viewer :
 | D-42 | Ordres du stand à la voix | [D-42-ordres-du-stand-a-la-voix.md](docs/decisions/D-42-ordres-du-stand-a-la-voix.md) |
 | D-43 | Alerte de blocage / plat retirée (2026-12-09) | [D-43-alerte-de-blocage-retiree.md](docs/decisions/D-43-alerte-de-blocage-retiree.md) |
 | D-44 | Aucun doublon avec les voix du jeu (2026-12-09) | [D-44-aucun-doublon-voix-du-jeu.md](docs/decisions/D-44-aucun-doublon-voix-du-jeu.md) |
+| D-45 | Service de la pénalité sans relecture (2026-12-09) | [D-45-service-de-la-peine-sans-relecture.md](docs/decisions/D-45-service-de-la-peine-sans-relecture.md) |
+| D-46 | Overlays : fusion et réglages sur l'écran (2026-12-09) | [D-46-overlays-fusion-et-reglages-sur-ecran.md](docs/decisions/D-46-overlays-fusion-et-reglages-sur-ecran.md) |
+| D-47 | Live : mémoire native LMU en source primaire (2026-12-09) | [D-47-memoire-native-lmu-source-primaire.md](docs/decisions/D-47-memoire-native-lmu-source-primaire.md) |
+| D-48 | Le plugin mémoire reste la source par défaut (2026-12-10) | [D-48-le-plugin-memoire-reste-la-source-par-defaut.md](docs/decisions/D-48-le-plugin-memoire-reste-la-source-par-defaut.md) |
+| D-49 | Phrases du coach écrites à la main, pénalités sans explication (2026-12-10) | [D-49-phrases-du-coach-ecrites-a-la-main.md](docs/decisions/D-49-phrases-du-coach-ecrites-a-la-main.md) |
+| D-50 | Beaucoup plus de variantes à la radio, paquet Piper (2026-12-10) | [D-50-beaucoup-de-variantes-pour-la-radio.md](docs/decisions/D-50-beaucoup-de-variantes-pour-la-radio.md) |
+| D-51 | Portugais (Brésil), sixième langue de l'app et du site (2026-12-10) | [D-51-portugais-bresil-sixieme-langue.md](docs/decisions/D-51-portugais-bresil-sixieme-langue.md) |
+| D-52 | Voix locale entraînée sur Derek (2026-12-10) | [D-52-voix-locale-entrainee-sur-derek.md](docs/decisions/D-52-voix-locale-entrainee-sur-derek.md) |
+| D-53 | Portugais du Portugal, septième langue de l'app (2026-12-11) | [D-53-portugais-portugal-septieme-langue.md](docs/decisions/D-53-portugais-portugal-septieme-langue.md) |
+| D-54 | Moteur Piper : le piper.exe de 2023 reste celui de l'app (2026-12-11) | [D-54-moteur-piper-2023-garde.md](docs/decisions/D-54-moteur-piper-2023-garde.md) |
+| D-55 | Voix IA locale : plus de serveur installé ni lancé par l'app, adresse d'un serveur à soi seulement (2026-12-11) | [D-55-voix-ia-locale-retiree.md](docs/decisions/D-55-voix-ia-locale-retiree.md) |
 
 ---
 
@@ -238,7 +249,7 @@ Voiture · Classe · Session · Type · Version (≥, + case « cette version un
 | 6 | Live : shared memory rF2/LMU, plein écran | ✅ Fait | Page `/live` |
 | 7 | Config + Changelog + i18n + transverse | ✅ Fait | Config, Changelog, i18n complet (4 langues) |
 | 8 | Polish : auto-updater, system tray, CI, installeur | ✅ Fait | Updater signé + tray + CI tag + NSIS |
-| 9 | Overlays in-game (Trace HUB) : framework + 9 overlays + mode Édition | 🔒 **Figé (2026-07-03)** — 🧪 volet **VR** rouvert le 2026-09-23 (cf. [D-24](docs/decisions/D-24-overlays-en-vr.md)) | **Fonctionnel et livré en l'état** (page `/overlays`, fenêtre transparente, 9 widgets, drag, persistance ; marche en borderless). Développement **arrêté** (plus de widgets ni de correctif plein écran) — cf. journal. |
+| 9 | Overlays in-game (Trace HUB) : framework + 9 overlays + mode Édition | 🔒 **Figé (2026-07-03)** — 🧪 volet **VR** rouvert le 2026-09-23 (cf. [D-24](docs/decisions/D-24-overlays-en-vr.md)) | **Fonctionnel et livré en l'état** (page `/overlays`, fenêtre transparente, 9 widgets, drag, persistance ; marche en borderless). Développement **arrêté** (plus de widgets ni de correctif plein écran) — cf. journal. Refonte 2026-12-09 : 22 widgets, réglages sur l'écran ([D-46](docs/decisions/D-46-overlays-fusion-et-reglages-sur-ecran.md)). |
 
 **Phase 7, suivi du 2026-12-06** : six palettes d’essai disponibles pour comparer les directions ardoise, tons chauds et couleurs du jeu en clair et en sombre. Choix final en attente.
 
@@ -321,6 +332,9 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 17. Voix locale haut de gamme pour grosses configs
 18. Branche `feat/radio-parity`
 19. Voix par défaut IT / ES
+20. Paquets de phrases Piper à publier (D-50)
+21. Derek en portugais (D-51) : textes prêts, génération en attente
+22. Portugais du Portugal (D-53) : Derek pt-PT, site et relecture à faire
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

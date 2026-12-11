@@ -17,6 +17,7 @@ import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
+import { dictLang, langLabel } from "@/i18n/dicts";
 import {
   Card,
   CardContent,
@@ -82,7 +83,6 @@ import {
   Target,
   Fuel,
   ShieldAlert,
-  MessagesSquare,
   Disc,
   Upload,
   Users,
@@ -115,10 +115,6 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { system, config as configApi, indexer, queries } from "@/lib/api";
 import { isTauri } from "@/lib/api";
 import { toast, toastSuccess, toastError } from "@/stores/dialogs";
-import {
-  applyOrGeneratePhrasebank,
-  clearPhrasebankForCurrentCombo,
-} from "@/lib/coachPhrasebank";
 import { importGhost, coachComboInfo } from "@/lib/coach";
 import {
   startCorpusRecording,
@@ -147,7 +143,6 @@ import {
   DiagnosticsRows,
   RadioPresetAndExtras,
   RadioSoundRows,
-  SpotterTuningRows,
   WheelActionsRows,
 } from "@/components/config/RadioExtrasSettings";
 import { getProvider, isForeignModel } from "@/lib/ai/providers";
@@ -162,7 +157,7 @@ import { ProviderTabs } from "@/components/ProviderIcon";
 import { FREE_LIST_URL } from "@/lib/ai/providers/free";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
 import { confirmCoachCost } from "@/lib/useCostNotice";
-import { CloudVoiceGuide, CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
+import { CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { ConfigHome } from "@/components/config/ConfigHome";
@@ -188,11 +183,13 @@ function aiEffectiveKey(id: string): string {
 }
 
 const LANGUAGES = [
-  { code: "fr", label: "Français", flag: "/flags/fr.png" },
-  { code: "en", label: "English", flag: "/flags/gb.png" },
-  { code: "es", label: "Español", flag: "/flags/es.png" },
-  { code: "de", label: "Deutsch", flag: "/flags/de.png" },
-  { code: "it", label: "Italiano", flag: "/flags/it.png" },
+  { code: "fr", flag: "/flags/fr.png" },
+  { code: "en", flag: "/flags/gb.png" },
+  { code: "es", flag: "/flags/es.png" },
+  { code: "de", flag: "/flags/de.png" },
+  { code: "it", flag: "/flags/it.png" },
+  { code: "pt", flag: "/flags/br.png" },
+  { code: "pt-PT", flag: "/flags/pt.png" },
 ];
 
 /** Crédits — sources de données / inspirations utilisées par l'app. */
@@ -282,7 +279,7 @@ function StepHeader({ id, n, title, desc, value, open, onOpen }: {
       aria-expanded={open}
       className={cn(
         "mt-3 flex w-full scroll-mt-4 items-center gap-3 rounded-md border p-3 text-left transition-colors",
-        open ? "border-primary/40 bg-primary/5" : "border-border hover:bg-muted/60",
+        open ? "border-primary/25" : "border-border hover:bg-muted/60",
       )}
     >
       <span
@@ -351,13 +348,26 @@ export function ConfigV2() {
   const [moreOpen, setMoreOpen] = useState(() => readMoreOpen(legacyExpert));
   // Listes repliées par défaut (une ligne de résumé, « Modifier » pour déplier) : `FoldList`.
   const [foldOpen, setFoldOpen] = useState<Record<string, boolean>>({});
+  // Aide « Comment ça marche ? » de la page de réglages courante.
+  const [helpCat, setHelpCat] = useState<CatId | null>(null);
   const toggleFold = (id: string) => setFoldOpen((o) => ({ ...o, [id]: !o[id] }));
   // Ingénieur radio pas à pas : une étape ouverte à la fois (voix → infos → conseils → lui parler).
   // `null` : toutes les étapes repliées (un clic sur l'étape ouverte la referme).
   const [radioStep, setRadioStep] = useState<RadioStep | null>("voice");
   const goStep = (s: RadioStep) => {
+    // Clic du pilote : l'ancien réglage visé (recherche, lien) ne doit plus recentrer la page,
+    // le titre de l'étape reste en haut.
+    setTarget(null);
     setRadioStep(s);
-    window.setTimeout(() => document.getElementById(STEP_ANCHOR[s])?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    const head = () => document.getElementById(STEP_ANCHOR[s]);
+    const startTop = () => head()?.getBoundingClientRect().top ?? 0;
+    window.setTimeout(() => head()?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    // L'étape refermée au-dessus ou un contenu chargé après coup a pu décaler la page pendant
+    // le défilement : on recale le titre en haut s'il a bougé.
+    window.setTimeout(() => {
+      const top = startTop();
+      if (head() && (top < 0 || top > 40)) head()?.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 700);
   };
   // Recherche d'un réglage d'Ingénieur radio : étapes déjà ouvertes sans le trouver.
   const stepsTried = useRef<Set<RadioStep>>(new Set());
@@ -432,6 +442,8 @@ export function ConfigV2() {
       void box.offsetWidth;
       box.classList.add("cfg-target");
       window.setTimeout(() => box.classList.remove("cfg-target"), 2000);
+      // Atteint : oublié, pour qu'ouvrir une étape ou une liste ensuite ne ramène pas ici.
+      setTarget(null);
     }, 80);
     return () => window.clearTimeout(id);
   }, [target, cat, moreOpen, foldOpen, radioStep]);
@@ -459,8 +471,6 @@ export function ConfigV2() {
   const coachDrill = useAppStore((s) => s.coachDrill);
   const coachStint = useAppStore((s) => s.coachStint);
   const coachRisk = useAppStore((s) => s.coachRisk);
-  const coachPhrasebank = useAppStore((s) => s.coachPhrasebank);
-  const [pbBusy, setPbBusy] = useState(false);
   const [ghostBusy, setGhostBusy] = useState(false);
   // Enregistrement de corpus (§14.1) : `recBusy` reflète l'état du module,
   // qui survit au démontage de la page — on peut lancer la capture puis aller
@@ -496,6 +506,8 @@ export function ConfigV2() {
   const noAiProvider = aiProviderList.length === 0 && aiCustomProviders.length === 0;
   const aiActiveKey = useAppStore((s) => s.aiProviderKeys[s.aiProvider] ?? "");
   const aiModel = useAppStore((s) => s.aiModel);
+  // IA de course distincte : le bloc principal dit alors qu'il sert à l'analyse.
+  const aiVoiceSeparate = useAppStore((s) => s.aiVoiceProvider !== "" || s.aiVoiceModel !== "");
   const aiSystemPromptByLang = useAppStore((s) => s.aiSystemPromptByLang);
   const spotterKeyCoach = useAppStore((s) => s.spotterKeyCoach);
   const radioMode = useAppStore((s) => s.radioMode);
@@ -582,7 +594,6 @@ export function ConfigV2() {
   const [emptyPlayer, setEmptyPlayer] = useState<number | null>(null);
 
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
-  const [cloudGuideOpen, setCloudGuideOpen] = useState(false);
   const [engineerGuideOpen, setEngineerGuideOpen] = useState(false);
   // Modale d'intro aux annonces vocales (explication + téléchargement de la
   // voix de la langue) — ouverte à l'activation du toggle si la voix manque.
@@ -781,7 +792,7 @@ export function ConfigV2() {
             role: "user",
             content:
               `Driver data:\n${facts.join("\n")}\n\n` +
-              `In ${i18n.language.startsWith("fr") ? "French" : i18n.language.startsWith("es") ? "Spanish" : i18n.language.startsWith("de") ? "German" : i18n.language.startsWith("it") ? "Italian" : "English"}, greet the driver by name and give a short, warm 2-3 sentence radio message using these facts (last race, favourite car and track). No lists, no headings.`,
+              `In ${i18n.language.startsWith("fr") ? "French" : i18n.language.startsWith("es") ? "Spanish" : i18n.language.startsWith("de") ? "German" : i18n.language.startsWith("it") ? "Italian" : i18n.language === "pt-PT" ? "European Portuguese (Portugal)" : i18n.language.startsWith("pt") ? "Brazilian Portuguese" : "English"}, greet the driver by name and give a short, warm 2-3 sentence radio message using these facts (last race, favourite car and track). No lists, no headings.`,
           },
         ],
         300,
@@ -1012,6 +1023,35 @@ export function ConfigV2() {
         <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
       </div>
 
+      {helpCat && (
+        <Modal label={t(SIDEBAR[helpCat].labelKey)} onClose={() => setHelpCat(null)}>
+          <div className="w-[min(560px,92vw)] rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                {(() => {
+                  const Icon = SIDEBAR[helpCat].icon;
+                  return <Icon className="h-5 w-5" />;
+                })()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                  {t("config.helpBadge")}
+                </p>
+                <h2 className="text-lg font-bold">{t(SIDEBAR[helpCat].labelKey)}</h2>
+              </div>
+            </div>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+              {t(`config.help${helpCat.charAt(0).toUpperCase()}${helpCat.slice(1)}`)}
+            </p>
+            <div className="mt-5 flex justify-end">
+              <Button size="sm" onClick={() => setHelpCat(null)}>
+                {t("config.helpClose")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       <Card className="overflow-hidden">
         <div className="flex min-h-[520px] flex-col sm:flex-row">
           {/* Navigation latérale */}
@@ -1067,10 +1107,26 @@ export function ConfigV2() {
                   {t(active.labelKey)}
                   {active.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
                 </h2>
+                {/* « Comment ça marche ? » sur TOUTES les pages de réglages : guide dédié
+                    quand il existe (Coach, Ingénieur), sinon la visite guidée. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (cat === "coach") setAiHelpOpen(true);
+                    else if (cat === "radio" && voiceAnnouncements) setEngineerGuideOpen(true);
+                    else setHelpCat(cat);
+                  }}
+                  aria-label={t("config.howItWorks")}
+                  title={t("config.howItWorks")}
+                  className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  {t("config.howItWorks")}
+                </button>
                 {/* Coach IA : l'interrupteur dans l'en-tête de la page, pas sur une ligne à part. */}
                 {cat === "coach" && (
                   <Switch
-                    className="ml-auto"
+                    className="ml-3"
                     aria-label={t("config.aiCoachEnable")}
                     title={t("config.aiCoachEnable")}
                     checked={aiCoachEnabled}
@@ -1082,6 +1138,24 @@ export function ConfigV2() {
                         // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
                         if (v) setAiHelpOpen(true);
                       })();
+                    }}
+                  />
+                )}
+                {/* Ingénieur : même chose, l'interrupteur en haut à droite (demande de Cris). */}
+                {cat === "radio" && (
+                  <Switch
+                    className={voiceAnnouncements ? "ml-3" : "ml-auto"}
+                    aria-label={t("config.voiceAnnounce")}
+                    title={t("config.voiceAnnounce")}
+                    checked={voiceAnnouncements}
+                    onCheckedChange={(v) => {
+                      useAppStore.getState().setVoiceAnnouncements(v);
+                      if (!v && spotterEnabled) useAppStore.getState().setSpotterEnabled(false);
+                      // À l'activation, si la voix neuronale de la langue manque :
+                      // modale d'explication + proposition de téléchargement.
+                      if (v && isTauri() && voiceEngine === "piper" && piperOk === false) setVoiceIntroOpen(true);
+                      // Sinon, l'aide pas à pas de l'ingénieur (demande de Cris).
+                      else if (v) setEngineerGuideOpen(true);
                     }}
                   />
                 )}
@@ -1291,7 +1365,7 @@ export function ConfigV2() {
                   <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.language")} tip={t("config.languageTip")}>
                     {(() => {
                       const current =
-                        LANGUAGES.find((l) => i18n.language?.startsWith(l.code)) ??
+                        LANGUAGES.find((l) => l.code === dictLang(i18n.language ?? "")) ??
                         LANGUAGES[0];
                       return (
                         <DropdownMenu>
@@ -1307,7 +1381,7 @@ export function ConfigV2() {
                                   alt={current.code}
                                   className="h-3.5 w-auto rounded-[2px]"
                                 />
-                                {current.label}
+                                {langLabel(current.code, i18n.language ?? "")}
                               </span>
                               <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                             </Button>
@@ -1324,7 +1398,7 @@ export function ConfigV2() {
                                   alt={l.code}
                                   className="h-3.5 w-auto rounded-[2px]"
                                 />
-                                {l.label}
+                                {langLabel(l.code, i18n.language ?? "")}
                                 {current.code === l.code && (
                                   <Check className="h-3.5 w-3.5 ml-auto text-primary" />
                                 )}
@@ -1534,39 +1608,12 @@ export function ConfigV2() {
                 {stepBox && voiceAnnouncements && (
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute -inset-x-2 rounded-lg border-2 border-primary/40"
+                    className="pointer-events-none absolute -inset-x-2 rounded-lg border-[3px] border-primary shadow-md shadow-primary/20"
                     style={{ top: stepBox.top, height: stepBox.height }}
                   />
                 )}
-                {cat === "radio" && (
-                <ToggleRow
-                  icon={<Volume2 className="h-4 w-4" />}
-                  label={t("config.voiceAnnounce")}
-                  desc={t("config.voiceAnnounceDesc")}
-                  tip={t("config.voiceAnnounceTip")}
-                  checked={voiceAnnouncements}
-                  onChange={(v) => {
-                    useAppStore.getState().setVoiceAnnouncements(v);
-                    if (!v && spotterEnabled)
-                      useAppStore.getState().setSpotterEnabled(false);
-                    // À l'activation, si la voix neuronale de la langue manque :
-                    // modale d'explication + proposition de téléchargement.
-                    if (v && isTauri() && voiceEngine === "piper" && piperOk === false)
-                      setVoiceIntroOpen(true);
-                    // Sinon, l'aide pas à pas de l'ingénieur (demande de Cris).
-                    else if (v) setEngineerGuideOpen(true);
-                  }}
-                />
-                )}
-                {cat === "radio" && voiceAnnouncements && (
-                  <div className="flex justify-end">
-                    <button type="button" onClick={() => setEngineerGuideOpen(true)} className="flex items-center gap-1 text-xs text-primary hover:underline">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                      {t("cloudGuide.button")}
-                    </button>
-                  </div>
-                )}
-                {/* Ingénieur coupé : la page s'arrête à l'interrupteur (demande de Cris). */}
+                {/* Interrupteur de l'ingénieur : dans l'en-tête de la page (plus haut).
+                    Ingénieur coupé : la page s'arrête là (demande de Cris). */}
                 {/* Onglet « Voix » : moteur, voix IA en ligne, voix, vitesse, volume,
                     effet radio, bips, téléchargements, personnalisation. */}
                 {cat === "radio" && voiceAnnouncements && stepHead("voice", t("config.voiceTabVoice"), t("config.voiceTabVoiceDesc"), VOICE_NAMES[voiceChoice])}
@@ -1592,12 +1639,6 @@ export function ConfigV2() {
                             id="voiceCloud"
                             title={t("config.voiceChoiceOnline")}
                             defaultOpen
-                            action={
-                              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setCloudGuideOpen(true)}>
-                                <HelpCircle className="h-3.5 w-3.5" />
-                                {t("cloudGuide.button")}
-                              </Button>
-                            }
                           >
                             <CloudVoiceSettings hideToggle />
                           </CollapsibleSection>
@@ -2343,7 +2384,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       checked={proximitySpotter}
                       onChange={(v) => void useAppStore.getState().setProximitySpotter(v)}
                     />
-                    {proximitySpotter && <SpotterTuningRows />}
                       </div>
                     </CollapsibleSection>
                     </ExpertOnly>
@@ -2519,92 +2559,13 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
               <div>
                 {/* Pas de sous-titre « Coach IA » : il répétait l'en-tête de la page. L'ancre reste. */}
                 <div id="cfg-ai" className="scroll-mt-4" />
-                <div className="mb-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setAiHelpOpen(true)}
-                    aria-label={t("config.aiHelpAria")}
-                    title={t("config.aiHelpTitle")}
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  >
-                    <HelpCircle className="h-3.5 w-3.5" />
-                    {t("cloudGuide.button")}
-                  </button>
-                </div>
-                {/* Phrases variées : générées par l'IA, donc ici et pas dans « Conseils par virage »
-                    (qui se fait sans IA). Seulement quand le coach IA est activé. */}
-                {aiCoachEnabled && (
-                <>
-                    <CollapsibleSection id="coachGroupPhrases" title={t("config.coachGroupPhrases")} desc={t("config.coachGroupPhrasesDesc")}>
-                      <div className="space-y-2">
-                    <ToggleRow
-                      icon={<MessagesSquare className="h-4 w-4" />}
-                      label={t("config.coachPhrasebank")}
-                      desc={t("config.coachPhrasebankDesc")}
-                      tip={t("config.coachPhrasebankTip")}
-                      checked={coachPhrasebank}
-                      onChange={(v) =>
-                        void useAppStore.getState().setCoachPhrasebank(v)
-                      }
-                    />
-                    {coachPhrasebank && (
-                      <div className="ml-2 flex flex-wrap items-center gap-2 border-l border-primary/10 pl-3 py-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={pbBusy}
-                          onClick={async () => {
-                            setPbBusy(true);
-                            try {
-                              const r = await applyOrGeneratePhrasebank(
-                                i18n.language,
-                                { force: true },
-                              );
-                              if (r === "generated")
-                                toastSuccess(t("config.phrasebankGenOk"));
-                              else if (r === "no-combo")
-                                toast(t("config.phrasebankNoCombo"));
-                              else toastError(t("config.phrasebankGenErr"));
-                            } finally {
-                              setPbBusy(false);
-                            }
-                          }}
-                        >
-                          {pbBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="h-3.5 w-3.5" />
-                          )}
-                          {t("config.phrasebankGenerate")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={pbBusy}
-                          onClick={async () => {
-                            await clearPhrasebankForCurrentCombo();
-                            toast(t("config.phrasebankCleared"));
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          {t("config.phrasebankClear")}
-                        </Button>
-                      </div>
-                    )}
-                      </div>
-                    </CollapsibleSection>
-                </>
-                )}
                 {aiCoachEnabled && (
                   <>
-                    <Separator />
                     {/* Cartes des fournisseurs configurés (clé par carte), façon harness. */}
                     <AiProvidersPanel />
 
                     <Separator />
-                    <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.aiProviderActive")} tip={t("config.aiProviderTip")}>
+                    <SettingRow icon={<Globe className="h-4 w-4" />} label={t(aiVoiceSeparate ? "config.aiProviderAnalysis" : "config.aiProviderActive")} tip={t("config.aiProviderTip")}>
                       {noAiProvider && !aiProviderList.length && !aiCustomProviders.length ? (
                         <span className="text-xs text-muted-foreground">{t("config.aiNoProvider")}</span>
                       ) : (
@@ -2652,7 +2613,12 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     {!noAiProvider && (
                     <>
                     <Separator />
-                    <SettingRow icon={<Cpu className="h-4 w-4" />} label={t("config.aiModel")} tip={t("config.aiModelTip")}>
+                    <SettingRow
+                      icon={<Cpu className="h-4 w-4" />}
+                      label={t(aiVoiceSeparate ? "config.aiModelAnalysis" : "config.aiModel")}
+                      desc={aiVoiceSeparate ? t("config.aiAnalysisUse") : undefined}
+                      tip={t("config.aiModelTip")}
+                    >
                       <AiModelPicker
                         provider={getProvider(aiProvider)}
                         models={aiModels}
@@ -3159,7 +3125,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
         </Modal>
       )}
 
-      {cloudGuideOpen && <CloudVoiceGuide onClose={() => setCloudGuideOpen(false)} />}
       {engineerGuideOpen && <EngineerGuide onClose={() => setEngineerGuideOpen(false)} />}
       {voiceModalOpen && (
         <VoiceMessagesModal onClose={() => setVoiceModalOpen(false)} />

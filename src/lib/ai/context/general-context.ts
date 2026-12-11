@@ -27,6 +27,7 @@ import { trackKeywords } from "../knowledge/braking-guide";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, type LapLinks } from "../lapLinks";
 import { OHNE_CLASS, computeTier, fetchBenchmarks, findBenchmark, type PaceBenchmark } from "../../ohne_speed";
 import { useAppStore } from "@/stores/app";
+import { isInnovativeClass, isNascarCar, mentionsNascar } from "../../staticData";
 import { communityReferenceFor } from "./community-context";
 import { trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
@@ -330,7 +331,7 @@ export async function communityCompareText(links?: LapLinks): Promise<string> {
 }
 
 /** Classes citées dans une question (« gt2 », « LMGT3 », « hypercar »…), forme brute. */
-const CLASS_TOKEN = /\b(lm\s?gt\s?\d|lm\s?gte|gt\s?\d|gte|lmp\s?\d|lmh|lmdh|hyper(?:car)?|dpi|gtp)\b/gi;
+const CLASS_TOKEN = /\b(lm\s?gt\s?\d|lm\s?gte|gt\s?\d|gte|lmp\s?\d|lmh|lmdh|hyper(?:car)?|dpi|gtp|innovative)\b/gi;
 
 /** Chiffres dictés (« GT trois », « LMP two ») → chiffres, pour reconnaître la classe. */
 const SPOKEN_DIGITS: Record<string, string> = {
@@ -348,6 +349,7 @@ export function normalizeSpokenClasses(question: string): string {
 
 /** Clé de comparaison d'une classe : « LMGT3 » ≈ « GT3 », « Hypercar » ≈ « Hyper », « LMP2 ELMS » ≈ « LMP2 ». */
 function classKey(c: string): string {
+  if (isInnovativeClass(c)) return "innovative";
   const k = c.toLowerCase().replace(/\s+/g, "");
   if (/^(hyper|lmh|lmdh)/.test(k)) return "hyper";
   if (/^(lm)?gte/.test(k)) return "gte";
@@ -377,6 +379,21 @@ export function unknownClassNote(rawQuestion: string, dataClasses: string[]): st
   );
 }
 
+/**
+ * Consigne si la question dit « NASCAR » (« Garage 56 », « G56 ») : c'est la Chevrolet
+ * Camaro ZL1, une VOITURE de la classe « Innovative » du jeu — pas la classe entière,
+ * qui pourra accueillir d'autres voitures. "" sinon. Pur, testable.
+ */
+export function nascarNote(rawQuestion: string): string {
+  if (!mentionsNascar(rawQuestion)) return "";
+  return (
+    `## "NASCAR" in the question\n` +
+    `"NASCAR" (also "Garage 56", "G56") means one car: the Chevrolet Camaro ZL1, the NASCAR Garage 56 entry of Le Mans 2023 ` +
+    `(car folder Camaro_ZL1_2023). The game files it in the "Innovative" class, and the driver's data lists it as class "Innovative", car "Chevrolet Camaro ZL1". ` +
+    `Answer for that car only (not for other cars of the Innovative class, if any), call it "NASCAR" if the driver does, and never treat "NASCAR" as an unknown class.`
+  );
+}
+
 /** Classes présentes dans les records du pilote. */
 async function dataClasses(): Promise<string[]> {
   const overview = await records.getOverview().catch(() => []);
@@ -394,12 +411,12 @@ export async function followUpGeneralContext(question: string, links?: LapLinks,
     communityCarsText(question),
     trackLeaderboardText(question, links),
   ]);
-  return [unknownClassNote(question, classes), setup, cars, leaders, summaries].filter(Boolean).join("\n\n");
+  return [nascarNote(question), unknownClassNote(question, classes), setup, cars, leaders, summaries].filter(Boolean).join("\n\n");
 }
 
 /** Question sur les voitures de la communauté (« les GT3 les plus utilisées par la communauté »). */
 const COMMUNITY_WORD = /\b(communaut[ée]|community|comunidad|comunit[àa]|autres pilotes|other drivers|otros pilotos|andere fahrer|altri piloti)(?![\p{L}])/iu;
-const CAR_WORD = /\b(voitures?|cars?|autos?|coches?|wagen|auto|gt\s?\d|gte|lmp\s?\d|hyper(?:car)?s?|utilis|popul|used|rapides?|fastest|quick)/i;
+const CAR_WORD = /\b(voitures?|cars?|autos?|coches?|wagen|auto|gt\s?\d|gte|lmp\s?\d|hyper(?:car)?s?|innovative|nascars?|utilis|popul|used|rapides?|fastest|quick)/i;
 
 export function isCommunityCarQuestion(question: string): boolean {
   return COMMUNITY_WORD.test(question) && CAR_WORD.test(question);
@@ -436,7 +453,10 @@ export async function communityCarsText(rawQuestion: string): Promise<string> {
   const cited = [...new Set((question.match(CLASS_TOKEN) ?? []).map(classKey))];
   const classes = (cited.length ? mine.filter((c) => cited.includes(classKey(c))) : mine).slice(0, 2);
   // Classe citée sans record du pilote : on la demande telle quelle (GT3, LMP2…).
-  if (!classes.length) classes.push(...cited.map((k) => (k === "hyper" ? "Hyper" : k.toUpperCase())).slice(0, 2));
+  if (!classes.length) {
+    const name = (k: string) => (k === "hyper" ? "Hyper" : k === "innovative" ? "Innovative" : k.toUpperCase());
+    classes.push(...cited.map(name).slice(0, 2));
+  }
   const texts = await Promise.all(
     classes.map((cls) =>
       community
@@ -462,7 +482,7 @@ export function isSetupQuestion(question: string): boolean {
 function carWords(car: string): string[] {
   return norm(car)
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3 && !["lmgt3", "lmh", "lmdh", "gt3", "gte", "lmp2", "evo", "the"].includes(w));
+    .filter((w) => w.length >= 3 && !["lmgt3", "lmh", "lmdh", "gt3", "gte", "lmp2", "evo", "the", "innovative", "nascar"].includes(w));
 }
 
 /** Le dossier circuit du jeu (« Spa », « Monza ») désigne-t-il ce circuit de la base ? */
@@ -486,7 +506,15 @@ export function pickBaseSetup(
   tracks: string[],
 ): { car: string; circuit?: string; setup?: SetupSummary; sameTrack?: boolean } | null {
   const q = ` ${norm(question).replace(/[^a-z0-9]+/g, " ")} `;
-  const named = groups.filter((g) => carWords(g.car).some((w) => q.includes(` ${w} `)));
+  // « la nascar » = la Camaro (une voiture) ; « l'innovative » = la classe (sa voiture, si seule).
+  const nascar = mentionsNascar(question);
+  const innovative = /\binnovative\b/i.test(question);
+  const named = groups.filter(
+    (g) =>
+      carWords(g.car).some((w) => q.includes(` ${w} `)) ||
+      (nascar && isNascarCar(g.car)) ||
+      (innovative && isInnovativeClass(g.car_class) && groups.filter((x) => isInnovativeClass(x.car_class)).length === 1),
+  );
   const group = named[0] ?? (groups.length === 1 ? groups[0] : undefined);
   if (!group) return null;
   const all = group.tracks.flatMap((t) => t.setups.map((s) => ({ s, circuit: t.name })));
@@ -685,8 +713,14 @@ export async function buildGeneralCoachContext(args: {
   recurringText?: string;
   links?: LapLinks;
   sent?: Set<string>;
+  /**
+   * Ne pas joindre « base: le setup du pilote » : quand l'app fabrique elle-même le
+   * setup complet (base neutre du jeu, décision du 2026-12-07), cette consigne
+   * contredirait la doctrine et ferait proposer des crans issus du setup perso.
+   */
+  skipSetupRequest?: boolean;
 }): Promise<string> {
-  const { question, recurringText, links, sent } = args;
+  const { question, recurringText, links, sent, skipSetupRequest } = args;
   const [digest, recent, style, summaries, classes, setup, cars, leaders] = await Promise.all([
     buildRecordsDigest(),
     queries
@@ -696,7 +730,7 @@ export async function buildGeneralCoachContext(args: {
     driverStyleContext().catch(() => ""),
     question ? trackSummariesForQuestion(question, links, sent) : Promise.resolve(""),
     dataClasses(),
-    question ? setupRequestText(question) : Promise.resolve(""),
+    question && !skipSetupRequest ? setupRequestText(question) : Promise.resolve(""),
     question ? communityCarsText(question) : Promise.resolve(""),
     question ? trackLeaderboardText(question, links) : Promise.resolve(""),
   ]);
@@ -714,6 +748,6 @@ export async function buildGeneralCoachContext(args: {
   ]
     .filter(Boolean)
     .join("\n");
-  const note = question ? unknownClassNote(question, classes) : "";
+  const note = question ? [nascarNote(question), unknownClassNote(question, classes)].filter(Boolean).join("\n\n") : "";
   return [head, note, setup, cars, leaders, recurringText ?? "", style, summaries, recent, digest].filter(Boolean).join("\n\n");
 }

@@ -49,6 +49,22 @@ export interface PurgeReport {
   skippedChanged: number;
 }
 
+/** Profil pilote du jeu face au pilote suivi (`config::GameProfileStatus`). */
+export interface GameProfileStatus {
+  /** `ok`, `empty` (nom vide), `different` (autre nom), `unknown` (illisible : rien à signaler). */
+  status: "ok" | "empty" | "different" | "unknown";
+  profileName: string;
+}
+
+/** Voix du jeu qui doublent l'ingénieur (`config::GameVoiceStatus`), `null` = réglage absent. */
+export interface GameVoiceStatus {
+  raceDirectorAudio: number | null;
+  spotterDetail: number | null;
+  spotterVolume: number | null;
+  /** `Measurement Units` du jeu : 0 métrique (kPa), 1 impérial (psi). */
+  measurementUnits?: number | null;
+}
+
 /** Résultat de la détection du jeu (`config::DetectResult`). */
 export interface DetectResult {
   lmu_path: string;
@@ -221,6 +237,8 @@ export interface PitMenuItem {
   /** Index de l'option choisie. */
   current: number;
   options: string[];
+  /** Catégorie de la ligne pour le jeu (« PMC Value » : 20 aileron arrière, 22 radiateur…), si donnée. */
+  pmc?: number;
 }
 
 /** Course du joueur pour la section Saison du Profil (`queries::CareerRace`). */
@@ -741,6 +759,8 @@ export interface LiveStanding {
   time_behind_next: number;
   is_player: boolean;
   in_pits: boolean;
+  /** Garée dans son box du garage (hors piste même si `in_pits` est faux). Optionnel. */
+  in_garage?: boolean;
   current_sector: number;
   last_s1: number;
   last_s2: number;
@@ -838,8 +858,36 @@ export interface LiveExtended {
   lift_coast: number;
   track_limits: number;
   track_limits_per_penalty: number;
+  /** Pas par point du jeu (points affichés = pas ÷ ce facteur) ; 0 = inconnu. */
+  track_limits_per_point?: number;
   gap_ahead: number;
   gap_behind: number;
+  /** Le jeu a annulé le tour en cours (`mLapInvalidated`). */
+  lap_invalidated?: boolean;
+  /** L'ABS / le TC intervient en ce moment (`mABSActive` / `mTCActive`). */
+  abs_active?: boolean;
+  tc_active?: boolean;
+  /** Nombre de cartographies moteur ; 0 = inconnu. */
+  motor_map_max?: number;
+  /** Crans au volant (valeur / max ; 0/0 = non réglable ou illisible). */
+  migration?: number;
+  migration_max?: number;
+  front_arb?: number;
+  front_arb_max?: number;
+  rear_arb?: number;
+  rear_arb_max?: number;
+  /** Écarts à la place devant / derrière au classement (s ; 0 = inconnu), ≠ voiture en piste. */
+  gap_place_ahead?: number;
+  gap_place_behind?: number;
+  /** Modèle de la voiture du joueur selon le jeu. */
+  vehicle_model?: string;
+  /** Classe selon le jeu : Hypercar, LMP2_ELMS, LMP2, LMP3, GTE, GT3, Innovative, PaceCar. */
+  vehicle_class?: string | null;
+  /** Temps de séance restant selon le jeu (s) ; 0 = inconnu. */
+  session_time_left?: number;
+  time_of_day?: number;
+  /** Dossier des résultats des commissaires ; vide si inconnu. */
+  steward_results_dir?: string;
   /** Setup imposé par le serveur (`mIsFixedSetup`), `null`/absent si inconnu. */
   fixed_setup?: boolean | null;
   stability_control: number;
@@ -899,6 +947,8 @@ export interface LiveDiag {
   /** Mémoire native LMU : ok / absent / size (version non prise en charge) / implausible (disposition changée). */
   lmu_data: "ok" | "absent" | "size" | "implausible" | "";
   rules: boolean;
+  /** Source du direct : « plugin », « native » (repli sans plugin) ou vide (inconnue). */
+  source?: "plugin" | "native" | "";
   replay: boolean;
   recording: boolean;
 }
@@ -1278,6 +1328,8 @@ export interface NearbyCar {
   lon: number;
   /** Écart de vitesse (m/s) : + = plus rapide que le joueur. */
   dv: number;
+  /** Identifiant de la voiture (classement) ; -1 ou absent dans les captures anciennes. */
+  id?: number;
 }
 
 // ─── Télémétrie post-session (.duckdb) (`telemetry`) ────────────────────────
@@ -1638,21 +1690,6 @@ export interface CornerHistoryRow {
   best_dt: number;
 }
 
-/**
- * Banque de phrases LLM à slots d'un combo × langue (§10, P4.3). `variants` est un
- * JSON opaque au backend (PhraseEntry[], cf. `lib/coach/phrasebank.ts`). `ref_key`
- * invalide la banque quand la réf du combo change.
- */
-export interface CoachPhrasebank {
-  track: string;
-  car_model: string;
-  lang: string;
-  class_id: string;
-  ref_key: string;
-  variants: string;
-  created_at: number;
-}
-
 export const coachRef = {
   /** Enregistre une réf (purge au-delà de 3 par combo). Renvoie son id. */
   save: (payload: CoachRefSavePayload) =>
@@ -1673,21 +1710,6 @@ export const coachRef = {
   /** Historique par virage d'un combo (trié `session_at` croissant). */
   historyLoad: (track: string, carModel: string) =>
     invoke<CornerHistoryRow[]>("coach_history_load", { track, carModel }),
-  /** Banque de phrases LLM d'un combo × langue (§10, P4.3), ou `null`. */
-  phrasebankLoad: (track: string, carModel: string, lang: string) =>
-    invoke<CoachPhrasebank | null>("coach_phrasebank_load", { track, carModel, lang }),
-  /** Enregistre (remplace) la banque de phrases d'un combo × langue (§10, P4.3). */
-  phrasebankSave: (args: {
-    track: string;
-    carModel: string;
-    lang: string;
-    classId: string;
-    refKey: string;
-    variants: string;
-  }) => invoke<void>("coach_phrasebank_save", args),
-  /** Supprime la banque de phrases d'un combo (toutes langues). */
-  phrasebankClear: (track: string, carModel: string) =>
-    invoke<number>("coach_phrasebank_clear", { track, carModel }),
   /** Parse un fichier MoTeC `.ld` en canaux bruts (ghost secondaire, §2.2, P5.5). */
   parseLd: (path: string) => invoke<LdChannel[]>("coach_parse_ld", { path }),
   /**
@@ -1709,9 +1731,16 @@ export const system = {
   /** Vérifie si rFactor2SharedMemoryMapPlugin64.dll est présent dans <lmuPath>/Plugins/. */
   checkPluginInstalled: (lmuPath: string) =>
     invoke<boolean>("check_plugin_installed", { lmuPath }),
+  /** Activation du plugin (CustomPluginVariables.JSON) : true / false, null si inconnue. */
+  checkPluginEnabled: (lmuPath: string) =>
+    invoke<boolean | null>("check_plugin_enabled", { lmuPath }),
   /** Installe le plugin shared memory (copie le DLL bundlé) — après confirmation (T13 #161). */
   installPlugin: (lmuPath: string) =>
     invoke<void>("install_plugin", { lmuPath }),
+  /** Active le plugin (« Enabled »: 1) — jeu fermé, avec sauvegarde du JSON. */
+  enablePlugin: () => invoke<string>("enable_plugin"),
+  /** Ouvre le dossier UserData/player dans l'Explorateur (lecture seule). */
+  openPluginFolder: () => invoke<void>("open_plugin_folder"),
   /** Crée ou retire l'icône du system tray à chaud. */
   setTrayEnabled: (enabled: boolean) =>
     invoke<void>("set_tray_enabled", { enabled }),
@@ -1749,6 +1778,11 @@ export const config = {
   dbQuarantineIdentityKept: () => invoke<boolean>("db_quarantine_identity_kept"),
   inspectLmu: (lmuPath: string) =>
     invoke<DetectResult>("inspect_lmu", { lmuPath }),
+  /** Profil pilote du jeu (`Settings.JSON`, lecture seule) comparé à `playerName`. */
+  gameProfileStatus: (lmuPath: string, playerName: string) =>
+    invoke<GameProfileStatus>("game_profile_status", { lmuPath, playerName }),
+  /** Directeur de course et spotter du jeu (`Settings.JSON`, lecture seule). */
+  gameVoiceStatus: (lmuPath: string) => invoke<GameVoiceStatus>("game_voice_status", { lmuPath }),
 };
 
 // ─── Indexation ─────────────────────────────────────────────────────────────
@@ -2156,7 +2190,8 @@ export const overlay = {
 /** Voix Piper / modèle Vosk téléchargeable (`assets::AssetInfo`). */
 /** `tts` voix Piper, `stt` modèle Vosk d'une langue, `asr` dictée Parakeet (toutes langues). */
 /** `voicepack` : paquet de voix préparée d'une langue (PLAN-VOIX-PREPAREE.md). */
-export type AssetKind = "tts" | "stt" | "asr" | "voicepack";
+/** `piperpack` : phrases Piper pré-générées d'une voix par défaut (id = id de la voix, D-50). */
+export type AssetKind = "tts" | "stt" | "asr" | "voicepack" | "piperpack";
 
 export interface AssetInfo {
   kind: AssetKind;

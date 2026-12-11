@@ -43,6 +43,7 @@ import { AvatarFetch } from "@/components/CommunitySettings";
 import { driverDotColor, mainClassOf } from "@/lib/driverHue";
 import { LoadError } from "@/components/LoadError";
 import { logError } from "@/lib/log";
+import { currentTheme } from "@/stores/theme";
 
 const RANKED_MIN = 20;
 /** Bloc « performance » teinté + séparateurs, comme les tableaux du tableau de bord. */
@@ -128,7 +129,14 @@ const recordKey = (track: string, course: string, cls: string) => `${track}|${co
 const comboQuery = (c: MyCombo) => ({ track: c.track, course: c.track_course, class: c.car_class });
 /** Page du combo sur le site (mêmes filtres) ; `me` y épingle la ligne du joueur (repère public). */
 const siteUrlFor = (q: Record<string, string>, myTag?: string | null) =>
-  `${SITE}/combo.html?${new URLSearchParams({ ...q, ...(myTag ? { me: myTag } : {}) }).toString()}`;
+  siteLink("combo.html", { ...q, ...(myTag ? { me: myTag } : {}) });
+
+/**
+ * Lien vers une page du site, avec le thème actif de l'app (`theme`) : le site
+ * l'applique aux visites venues de l'app seulement, le temps de l'onglet.
+ */
+const siteLink = (page: string, params: Record<string, string> = {}) =>
+  `${SITE}/${page}?${new URLSearchParams({ ...params, theme: currentTheme() }).toString()}`;
 
 /** « 1.4200 » → « 1.42 » (version majeure.mineure du serveur, cf. `gameMinor` côté serveur). */
 const gameMinor = (v: string) => {
@@ -767,7 +775,7 @@ function DriverCombos({
             <a
               // Votre repère suit (comme pour le lien « Classements ») : le site le retient et
               // affiche vos temps à côté des siens, même si ce navigateur ne vous connaissait pas.
-              href={`${SITE}/pilote.html?${new URLSearchParams({ tag: driver.tag, ...(meTag ? { me: meTag } : {}) })}`}
+              href={siteLink("pilote.html", { tag: driver.tag, ...(meTag ? { me: meTag } : {}) })}
               target="_blank"
               rel="noreferrer"
               // Ouverture explicite : depuis la liste générale, les clics de la fenêtre sont
@@ -1755,30 +1763,31 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">
-              {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
-            </h1>
-            <Button asChild variant="outline" size="sm" className="gap-1.5 border-input bg-card px-2.5 hover:text-foreground contrast:text-personal-time [&_svg]:size-3.5">
-              <a href={`${SITE}/classements.html${myTag ? `?${new URLSearchParams({ me: myTag })}` : ""}`} target="_blank" rel="noreferrer">
-                {t("leaderboard.siteLink")}
-                <ExternalLink aria-hidden="true" />
-              </a>
-            </Button>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("leaderboard.subtitle")}</p>
         </div>
-        {status && !status.enabled && (
-          <div className="flex max-w-xl items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
-            <span className="text-muted-foreground">{t("leaderboard.sharingOff")}</span>
-            <Button asChild size="sm" className="shrink-0 gap-1.5">
-              <Link to="/config?cat=community">
-                <Share2 className="h-3.5 w-3.5" />
-                {t("leaderboard.goConfig")}
-              </Link>
-            </Button>
-          </div>
-        )}
+        {/* Colonne de droite : le lien vers le site (action secondaire, sans cadre), puis l'encart « partage désactivé ». */}
+        <div className="flex flex-col items-end gap-2">
+          <Button asChild variant="ghost" size="sm" className="-mr-2.5 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground contrast:text-personal-time [&_svg]:size-3.5">
+            <a href={siteLink("classements.html", myTag ? { me: myTag } : {})} target="_blank" rel="noreferrer">
+              {t("leaderboard.siteLink")}
+              <ExternalLink aria-hidden="true" />
+            </a>
+          </Button>
+          {status && !status.enabled && (
+            <div className="flex max-w-xl items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
+              <span className="text-muted-foreground">{t("leaderboard.sharingOff")}</span>
+              <Button asChild size="sm" className="shrink-0 gap-1.5">
+                <Link to="/config?cat=community">
+                  <Share2 className="h-3.5 w-3.5" />
+                  {t("leaderboard.goConfig")}
+                </Link>
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Avatar Steam voulu (défaut) mais pas encore récupéré : un clic, une connexion Steam. */}

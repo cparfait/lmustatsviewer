@@ -1,15 +1,30 @@
+import {
+  Activity,
+  ChartColumn,
+  History,
+  Layers,
+  Radio,
+  Route,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  User,
+} from "lucide-react";
+
+/** Entrées du menu principal (ordre d'affichage), avec leur icône d'en-tête. */
 export const MAIN_MENU = [
-  { to: "/profile", key: "profile" },
-  { to: "/", key: "records", end: true },
-  { to: "/sessions", key: "sessions" },
-  { to: "/classement", key: "community" },
-  { to: "/setups", key: "setups" },
-  { to: "/live", key: "live" },
-  { to: "/overlays", key: "overlays" },
-  { to: "/telemetry", key: "telemetry" },
-  { to: "/coach", key: "coach" },
-  { to: "/strategy", key: "strategy" },
-  { to: "/config", key: "config" },
+  { to: "/profile", key: "profile", icon: User },
+  { to: "/", key: "records", end: true, icon: Trophy },
+  { to: "/sessions", key: "sessions", icon: History },
+  { to: "/classement", key: "community", icon: ChartColumn },
+  { to: "/setups", key: "setups", icon: SlidersHorizontal },
+  { to: "/live", key: "live", icon: Radio },
+  { to: "/overlays", key: "overlays", icon: Layers },
+  { to: "/telemetry", key: "telemetry", icon: Activity },
+  { to: "/coach", key: "coach", icon: Sparkles },
+  { to: "/strategy", key: "strategy", icon: Route },
+  { to: "/config", key: "config", icon: Settings },
 ] as const;
 
 export type MainMenuKey = (typeof MAIN_MENU)[number]["key"];

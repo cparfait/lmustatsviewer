@@ -10,4 +10,6 @@ export interface WidgetProps {
   t: Tr;
   /** Nombre de lignes réglé (classement, relatif) ; absent = défaut du widget. */
   rows?: number;
+  /** Vignette de la page Overlays : le widget montre un exemple au lieu de rester vide. */
+  sample?: boolean;
 }

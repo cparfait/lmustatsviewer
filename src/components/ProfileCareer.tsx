@@ -18,7 +18,7 @@ const fmtDate = (ts: number, lang: string) => new Date(ts * 1000).toLocaleDateSt
  * Profil ne montre pas — temps forts, défaut récurrent, progression (5 premières
  * courses contre 5 dernières). Les filtres année / en ligne / classe cadrent la
  * période. (Carte récap et championnats retirés du Profil le 2026-10-16, à la
- * demande du mainteneur ; leur logique reste dans `lib/career.ts` et `lib/wrappedCard.ts`.)
+ * demande du mainteneur.)
  */
 export function ProfileCareer() {
   const { t, i18n } = useTranslation();

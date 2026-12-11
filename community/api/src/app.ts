@@ -12,6 +12,7 @@
  *  - Aucune IP ni jeton dans la base ou les journaux.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
@@ -49,7 +50,7 @@ import {
   type Filters,
 } from "./stats.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
-import { injectHead, isIndexedPage, robotsTxt, seoHeadLinks, sitemapXml } from "./seo.js";
+import { applyMeta, comboMeta, injectHead, isIndexedPage, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
 import {
   deleteSetup,
   exportShared,
@@ -692,14 +693,23 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const combos = await comboList(db, { aids: "clean", conditions: "dry" }, "all");
       return c.body(sitemapXml(publicUrl, combos), 200, { "Content-Type": "application/xml; charset=utf-8" });
     });
+    // Textes des titres (combo) : lus une fois dans le dictionnaire du site.
+    let metaTexts: MetaTexts = {};
+    try {
+      metaTexts = readMetaTexts(readFileSync(join(opts.siteDir, "assets", "site.js"), "utf8"));
+    } catch {
+      /* site sans dictionnaire : titres laissés au JavaScript */
+    }
     app.use("/*", async (c, next) => {
       await next();
       if (c.req.method !== "GET" || c.res.status !== 200 || !isIndexedPage(c.req.path)) return;
       if (!(c.res.headers.get("content-type") ?? "").startsWith("text/html")) return;
-      const links = seoHeadLinks(publicUrl, c.req.path, new URL(c.req.url).searchParams);
+      const search = new URL(c.req.url).searchParams;
+      const links = seoHeadLinks(publicUrl, c.req.path, search);
       const headers = new Headers(c.res.headers);
       headers.delete("content-length");
-      const html = injectHead(await c.res.text(), links);
+      let html = injectHead(await c.res.text(), links);
+      if (c.req.path === "/combo.html") html = applyMeta(html, comboMeta(metaTexts, search));
       // Remise à zéro d'abord : sinon Hono recopie les en-têtes d'origine (dont la longueur).
       c.res = undefined;
       c.res = new Response(html, { status: 200, headers });

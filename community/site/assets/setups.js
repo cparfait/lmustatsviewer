@@ -1,11 +1,10 @@
-// Setups publiés par les pilotes depuis l'app (fiche d'un setup › Partager). Page pas encore
-// liée depuis le menu : elle arrive avec l'app 1.0.10. `?tests=1` montre aussi les
+// Setups publiés par les pilotes depuis l'app (fiche d'un setup › Partager). Sans setup
+// publié, la page annonce le partage à venir. `?tests=1` montre aussi les
 // publications d'essai (apps de développement et bêtas), jamais listées sinon.
 /* global t, esc, api, fmtTime, fmtNum, fmtDate, classBadge, carImg, flagImg, chrome, dataReady, filterBar, bindFilterBar, driverName */
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const REPO = "cparfait/lmustatsviewer";
 
 chrome();
 
@@ -14,32 +13,15 @@ const tests = params.get("tests") === "1";
 const state = { car: params.get("car") || "all", track: params.get("track") || "all" };
 const extra = tests ? { tests: 1 } : {};
 
-/** « v1.0.9 » ou « 1.0.10 » → [1, 0, 10] ; `null` si illisible. */
-const triple = (v) => {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v || "").trim());
-  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-};
-const older = (a, b) => {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
-  return false;
-};
-
 /**
- * Bandeau « arrive avec la prochaine mise à jour » : tant que la dernière version publiée
- * de l'app (GitHub) est antérieure à la première qui publie des setups. Il disparaît
- * tout seul à la sortie de cette version (rien n'est affiché si GitHub ne répond pas).
+ * « Bientôt disponible » : tant qu'aucun setup n'est publié, la page présente le partage
+ * de setups à venir à la place d'une liste vide. Elle bascule seule sur la liste au premier
+ * setup publié (les publications d'essai de `?tests=1` ne comptent pas).
  */
-async function soonBanner(since) {
-  const min = triple(since);
-  if (!min) return;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
-    if (!res.ok) return;
-    const latest = triple((await res.json()).tag_name);
-    if (latest && older(latest, min)) $("soon").hidden = false;
-  } catch {
-    /* GitHub injoignable : pas de bandeau */
-  }
+function showComingSoon() {
+  $("soon").hidden = false;
+  $("filtersWrap").hidden = true;
+  $("board").hidden = true;
 }
 
 function syncUrl() {
@@ -206,9 +188,12 @@ async function loadList() {
     $("list").innerHTML = `<p class="notice">${esc(t("offline"))}</p>`;
     return;
   }
-  void soonBanner(facets?.since);
   const cars = facets?.cars ?? [];
   const tracks = facets?.tracks ?? [];
+  if (!tests && !cars.length) {
+    showComingSoon();
+    return;
+  }
   if (!cars.some((c) => c.car_folder === state.car)) state.car = "all";
   if (!tracks.some((x) => x.track === state.track)) state.track = "all";
   const filters = $("filters");

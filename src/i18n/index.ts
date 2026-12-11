@@ -1,7 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import { loadDictForI18n } from "./dicts";
+import { dictLang, loadDictForI18n } from "./dicts";
 
 /**
  * Fonction de traduction (typage léger pour les helpers/sous-composants qui
@@ -33,13 +33,16 @@ export const i18nReady = i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    // « fr-FR » → « fr » : un seul fichier par langue, pas de variante régionale.
-    load: "languageOnly",
+    // « fr-FR » → « fr » : un fichier par langue, sauf « pt-PT » (portugais du Portugal,
+    // D-53) qui a le sien à côté de « pt » (Brésil). `convertDetectedLanguage` ramène la
+    // langue détectée ou mémorisée à cette clé ; i18next ne charge que celle-là.
+    load: "currentOnly",
     // Anglais par défaut : la langue du système est détectée en premier (un
-    // Windows français ouvre l'app en français), mais toute langue hors des
-    // cinq supportées retombe sur l'anglais — pas sur le français, qui
-    // n'aurait aucun sens pour le public international.
-    fallbackLng: "en",
+    // Windows français ouvre l'app en français), mais toute langue hors de celles
+    // supportées retombe sur l'anglais — pas sur le français, qui n'aurait aucun
+    // sens pour le public international. Une clé absente en pt-PT reprend le
+    // brésilien avant l'anglais.
+    fallbackLng: { "pt-PT": ["pt", "en"], default: ["en"] },
     interpolation: {
       escapeValue: false,
     },
@@ -47,6 +50,7 @@ export const i18nReady = i18n
       order: ["localStorage", "navigator"],
       caches: ["localStorage"],
       lookupLocalStorage: "i18nextLng",
+      convertDetectedLanguage: dictLang,
     },
   });
 

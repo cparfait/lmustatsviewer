@@ -260,6 +260,7 @@ async function saveGhostFromBuffer(
     minGapAhead: 999,
     limitsOk: true,
     limitsGained: 0,
+    gameInvalidated: false,
   };
   const lap: CompletedLap = {
     lapNum,

@@ -75,6 +75,12 @@ export interface TrackHistory {
   record: number | null;
   /** Record perso sur ce tracé avec cette voiture (null si inconnu ou jamais roulée ici). */
   carRecord: number | null;
+  /** Secteurs du tour record (S1, S2, S3), quand la base les a. */
+  recordSectors?: Sectors | null;
+  /** Secteurs du record avec cette voiture. */
+  carRecordSectors?: Sectors | null;
+  /** Meilleur temps jamais fait sur chaque secteur ici (tours différents). */
+  bestSectors?: Sectors | null;
   /** Meilleur tour de la classe lors de la dernière course ici. */
   frontLap: number | null;
   /** Secteur qui coûtait le plus lors de la dernière course ici (famille `weakSector`). */
@@ -83,6 +89,30 @@ export interface TrackHistory {
   pitLossS: number | null;
   /** Usure des pneus par tour au dernier relais, médiane des dernières courses ici (%). */
   wearPctPerLap: number | null;
+}
+
+/** Temps de secteur individuels (s), S1, S2, S3. */
+export type Sectors = [number, number, number];
+
+/** Secteurs du tour record d'une liste de meilleurs tours (null si absents). */
+function recordSectorsOf(rows: BestLapRow[]): Sectors | null {
+  const best = rows.reduce<BestLapRow | null>((a, b) => (a && a.best_lap <= b.best_lap ? a : b), null);
+  const s = best ? [best.best_lap_s1, best.best_lap_s2, best.best_lap_s3] : [];
+  return s.length === 3 && s.every((x) => x != null && x > 0) ? (s as Sectors) : null;
+}
+
+/** Meilleur temps de chaque secteur, toutes séances confondues (null s'il en manque un). */
+function bestSectorsOf(rows: BestLapRow[]): Sectors | null {
+  const min = (pick: (r: BestLapRow) => (number | null)[]) => {
+    const v = rows.flatMap(pick).filter((x): x is number => x != null && x > 0);
+    return v.length ? Math.min(...v) : null;
+  };
+  const s = [
+    min((r) => [r.abs_best_s1, r.best_lap_s1]),
+    min((r) => [r.abs_best_s2, r.best_lap_s2]),
+    min((r) => [r.abs_best_s3, r.best_lap_s3]),
+  ];
+  return s.every((x) => x != null) ? (s as Sectors) : null;
 }
 
 let last: TrackHistory | null = null;
@@ -138,6 +168,9 @@ async function readHistory(
       : null,
     record,
     carRecord,
+    recordSectors: recordSectorsOf(recs),
+    carRecordSectors: recordSectorsOf(carRecs),
+    bestSectors: bestSectorsOf(recs),
     frontLap: d?.classBestLap ?? null,
     weakSector: weak ? Number(weak.facts.sector) : null,
     pitLossS: median(losses),
@@ -270,6 +303,9 @@ export function arrivalPhrase(a: TrackArrival, t: Tr, lapVoice: (s: number) => s
         ? say("live.vArrivalCommunityTop")
         : say("live.vArrivalCommunity", { time: lapVoice(best) }),
     );
+    // Écart de ton record à ce temps (« tu es à 10 secondes du meilleur temps ici dans cette classe »).
+    const gap = mine != null ? Math.round((mine - best) * 10) / 10 : 0;
+    if (gap >= 0.1) out.push(say("live.vArrivalCommunityGap", { d: gap.toFixed(1) }));
   }
   return out.join(" ");
 }
@@ -281,6 +317,19 @@ export function trackHistoryBlock(h: TrackHistory | null, track: string): string
   const L = [`## History on this track (${h.carClass}, measured by the app)`];
   if (h.record != null) L.push(`Personal record here: ${fmt(h.record)}`);
   if (h.carRecord != null) L.push(`Personal record here with this car: ${fmt(h.carRecord)}`);
+  // Secteurs : « combien au S1 pour battre mon record ? » se calcule avec ces chiffres.
+  const secs = (x: Sectors) => x.map((v, i) => `S${i + 1} ${v.toFixed(3)}`).join(" · ");
+  const target = h.carRecordSectors ?? h.recordSectors;
+  if (h.recordSectors) L.push(`Sectors of that record lap (individual sector times, s): ${secs(h.recordSectors)}`);
+  if (h.carRecordSectors) L.push(`Sectors of the record lap with this car: ${secs(h.carRecordSectors)}`);
+  if (h.bestSectors) {
+    const ideal = h.bestSectors.reduce((a, b) => a + b, 0);
+    L.push(`Best time ever here on each sector (different laps): ${secs(h.bestSectors)} — ideal lap ${fmt(ideal)}`);
+  }
+  if (target)
+    L.push(
+      "To beat the record: each sector must be at or under the record lap's sector; a sector time to aim for = record lap time minus the other two sectors the driver expects to do.",
+    );
   if (h.lastRace)
     L.push(
       `Last race here: ${h.lastRace.finished ? `P${h.lastRace.classPos ?? "?"}/${h.lastRace.classCount ?? "?"} in class` : `left after ${h.lastRace.laps} laps`}`,

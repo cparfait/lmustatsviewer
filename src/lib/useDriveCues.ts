@@ -12,7 +12,7 @@ import { coachRef, isTauri, live, type LiveData } from "@/lib/api";
 import { FLAG_BLIND_SPOT_BEEP, FLAG_BRAKE_CUES, useConfigFlag } from "@/lib/configFlag";
 import { blindSpotCue, brakeCue } from "@/lib/radioFx";
 import { createBrakeCueState, stepBrakeCue } from "@/lib/brakeCue";
-import { ProximitySpotter } from "@/lib/engineer/proximity";
+import { ProximitySpotter, pairLength } from "@/lib/engineer/proximity";
 
 /** Délai minimal entre deux bips d'angle mort (s). */
 const BLIND_SPOT_COOLDOWN_S = 1.5;
@@ -67,7 +67,11 @@ export function useDriveCues(): void {
         if (c) brakeCue(c);
       }
       if (spotOn) {
-        const call = spot.update(d.nearby ?? [], speed, !!d.spotter_calibrated, nowS);
+        const classById = new Map(d.standings.map((s) => [s.id, s.vehicle_class]));
+        const mine = d.standings.find((s) => s.is_player)?.vehicle_class;
+        const call = spot.update(d.nearby ?? [], speed, !!d.spotter_calibrated, nowS, (c) =>
+          pairLength(mine, c.id != null ? classById.get(c.id) : mine),
+        );
         if ((call === "left" || call === "right" || call === "three") && nowS - lastSpotAt >= BLIND_SPOT_COOLDOWN_S) {
           lastSpotAt = nowS;
           blindSpotCue();

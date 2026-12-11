@@ -6,11 +6,11 @@
  */
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useTranslation } from "react-i18next";
-import { Brain, Check, Loader2, Rocket, Sparkles, Tablet, Volume2, X } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
-import { cloudVoiceSnapshot, refreshLocalServer, startLocalServer, stopLocalServer, subscribeCloudVoice } from "@/lib/cloudVoice";
-import { getCloudVoiceProvider } from "@/lib/cloudVoiceProviders";
+import { Brain, Check, GripVertical, Loader2, Rocket, Sparkles, Tablet, Volume2, X } from "lucide-react";
+import { moveItem, useDragReorder } from "@/lib/useDragReorder";
+import { useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { useAppStore } from "@/stores/app";
+import { useGameVoicesWatch } from "@/stores/gameVoices";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { voicePackActive } from "@/lib/voicePack";
 import {
@@ -18,6 +18,7 @@ import {
   forgetRegieDevice,
   mergeKnownRegieDevices,
   regie,
+  reorderRegieDevices,
   regiePort,
   REGIE_OFFLINE_S,
   REGIE_SCREENS,
@@ -43,6 +44,8 @@ const REGIE_SEEN_KEY = "lmu-regie-seen";
 interface HomeCard {
   icon: ComponentType<{ className?: string }>;
   title: string;
+  /** Nom affiché sur la ligne du titre (voix de l'ingénieur) : la valeur n'est alors pas répétée dessous. */
+  name?: string;
   value: string;
   tone: Tone;
   /** « Configurer » sous la valeur quand la fonction est allumée mais pas réglée ; sinon rien. */
@@ -137,22 +140,28 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
     void regie.pushScreen(screen, id).catch((e) => toastError(String(e)));
   };
   const screenOptions = REGIE_SCREENS.map((k) => ({ value: k, label: t(`config.regieScreens.${k}`) }));
-  // Voix locale (Allan sur ce PC) : état du serveur et démarrage / arrêt depuis la carte.
-  const cloud = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
-  const showLocalVoice =
-    isTauri() &&
-    voiceOn &&
-    choice === "online" &&
-    !!getCloudVoiceProvider(cloud.settings.provider).local &&
-    (cloud.settings.localCommand.trim() !== "" || cloud.localInstall.installed);
-  const localState = cloud.localServer.state;
-  useEffect(() => {
-    if (!showLocalVoice) return;
-    void refreshLocalServer();
-    const id = setInterval(() => void refreshLocalServer(), 5000);
-    return () => clearInterval(id);
-  }, [showLocalVoice]);
   const spotterOn = useAppStore((s) => s.spotterEnabled);
+  // Deux lignes : le spotter de l'app (voitures à côté), puis le directeur de course de
+  // LMU (voix du jeu, avec son propre spotter) qu'on peut laisser parler. État lu dans le profil.
+  const appSpotter = useAppStore((s) => s.proximitySpotter);
+  const lmuPath = useAppStore((s) => s.lmuPath);
+  const gameVoices = useGameVoicesWatch(isTauri() && voiceOn, lmuPath);
+  const gameRows = [
+    {
+      id: "spotter",
+      // Nommé par la voix que le joueur connaît (« Derek annonce… »), pas « l'app ».
+      label: t("config.homeAppSpotter", { voice: VOICE_NAMES[choice] }),
+      // Même description que le réglage « Spotter de proximité » de la Configuration.
+      tip: `${t("config.proximitySpotterDesc")}
+${t("config.proximitySpotterTip")}`,
+      on: appSpotter,
+      // Spotter de LMU actif dans le jeu : celui de l'app lui laisse la place (automatique).
+      paused: !!gameVoices?.spotter,
+      warn: false,
+      note: gameVoices?.spotter ? t("config.homeAppSpotterLeft") : null,
+      set: (v: boolean) => void st().setProximitySpotter(v),
+    },
+  ];
   // Lanceur d'outils : même config que « Lancer mes outils avec LMU » (Le jeu et moi).
   const [launcher, setLauncher] = useState<LauncherConfig>(EMPTY_LAUNCHER);
   const [known, setKnown] = useState<KnownTool[]>([]);
@@ -167,6 +176,17 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
     const k = known.find((n) => n.path.trim().toLowerCase() === x.path.trim().toLowerCase());
     const name = k?.name ?? (x.path.split(/[\\/]/).pop() || x.path).replace(/\.exe$/i, "");
     return { path: x.path, name, auto: x.auto_launch };
+  });
+  // Ordre des outils et des tablettes : glisser la poignée (ou flèches ↑ ↓), enregistré tout de suite.
+  const toolsDrag = useDragReorder(configuredTools.length, (from, to) => {
+    const next = { ...launcher, tools: moveItem(launcher.tools, from, to) };
+    setLauncher(next);
+    void saveLauncherConfig(next).catch(() => {});
+  });
+  const screensDrag = useDragReorder(regieScreens.length, (from, to) => {
+    const next = moveItem(regieScreens, from, to);
+    setRegieScreens(next);
+    reorderRegieDevices(next.map((d) => d.id));
   });
   const launchTool = async (path: string, name: string) => {
     if (launching[path]) return;
@@ -203,6 +223,8 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
     {
       icon: Volume2,
       title: t("config.navRadio"),
+      // Allumé : le nom de l'ingénieur (Derek, Henri, Allan) sur la première ligne (demande de Cris).
+      name: voiceOn ? VOICE_NAMES[choice] : undefined,
       value: voiceValue,
       // L'interrupteur de la carte allume l'ingénieur : pas de « Activer » en double.
       tone: voiceOn && !voiceReady ? "todo" : "neutral",
@@ -287,7 +309,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
         return (
           <div
             key={c.title}
-            className="relative flex min-w-0 flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:justify-center contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border"
+            className="relative flex min-w-0 flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border"
           >
             <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground contrast:text-sm contrast:font-semibold contrast:text-foreground">
               <button
@@ -297,6 +319,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
               >
                 <c.icon className="h-3.5 w-3.5 shrink-0 contrast:h-4 contrast:w-4 contrast:text-muted-foreground" />
                 {c.title}
+                {c.name && <span className="font-semibold text-foreground">· {c.name}</span>}
               </button>
               {c.on && (
                 <span className="relative z-10 ml-auto inline-flex shrink-0 items-center gap-2">
@@ -313,52 +336,46 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
                 </span>
               )}
             </span>
-            {c.cat === "radio" && showLocalVoice && (
-              <div className="relative z-10 mt-1 flex w-full items-center justify-between gap-2 rounded-md border border-input py-1 pl-2 pr-1 text-sm contrast:ml-[22px] contrast:w-[calc(100%-22px)]">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      localState === "ready" ? "bg-success" : localState === "starting" ? "animate-pulse bg-amber-500" : "bg-destructive",
-                    )}
-                  />
-                  <span className="truncate">
-                    {t("config.homeLocalVoice")} · <span className="text-xs text-muted-foreground">{t(`config.homeLocalVoice_${localState}`)}</span>
-                  </span>
-                </span>
-                {localState === "ready" ? (
-                  cloud.localServer.managed && (
-                    <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => void stopLocalServer()}>
-                      {t("config.cloudVoiceLocalStop")}
-                    </Button>
-                  )
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 shrink-0 gap-1.5 px-2 text-xs"
-                    disabled={localState === "starting"}
-                    onClick={() => void startLocalServer().catch((e) => toastError(String(e)))}
-                  >
-                    {localState === "starting" && <Loader2 className="animate-spin" />}
-                    {t("config.cloudVoiceLocalStart")}
-                  </Button>
-                )}
-              </div>
-            )}
-            {(!showToolButtons || !checked) && !showScreens && (
-              <span className={cn("w-full truncate text-sm font-semibold contrast:pl-[22px] contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
+            {(!showToolButtons || !checked) && !showScreens && !c.name && (
+              <span className={cn("w-full truncate text-sm font-semibold contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
                 {c.value}
               </span>
             )}
+            {c.cat === "radio" && checked && isTauri() && (
+              // Voix du jeu : un interrupteur « laisser parler » par voix, état lu dans le profil LMU.
+              <ul className="mt-1 flex w-full flex-col gap-1">
+                {gameRows.map((r) => (
+                  <li
+                    key={r.id}
+                    title={r.tip}
+                    className="relative z-10 flex w-full items-center justify-between gap-2 py-0.5 text-sm"
+                  >
+                    {/* Libellé entier sur deux lignes au besoin (pas de « … »), état en dessous. */}
+                    <span className={cn("min-w-0 flex-1 font-medium leading-snug", (!r.on || r.paused) && "text-muted-foreground")}>
+                      <span className="block break-words">{r.label}</span>
+                      {r.note && <span className={cn("block text-xs font-normal", r.warn ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{r.note}</span>}
+                    </span>
+                    {/* En pause : affiché coupé et non modifiable ; le choix est gardé et revient
+                        dès que le jeu ne s'en charge plus. */}
+                    <Switch checked={r.on && !r.paused} disabled={r.paused} onCheckedChange={r.set} aria-label={r.label} className={ROW_SWITCH} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {showToolButtons && (
               // Un outil par ligne : nom (clic = lancer maintenant) puis « ouvrir avec LMU ».
-              <ul className="mt-1 flex w-full flex-col gap-1 contrast:pl-[22px]">
-                {configuredTools.map(({ path, name, auto }) => (
+              <ul className="mt-1 flex w-full flex-col gap-1">
+                {configuredTools.map(({ path, name, auto }, i) => (
                   <li
                     key={path}
-                    className="relative z-10 flex w-full items-center justify-between gap-2 rounded-md border border-input pr-2"
+                    ref={toolsDrag.rowRef(i)}
+                    className={cn(
+                      "relative z-10 flex w-full items-center justify-between gap-2 rounded",
+                      toolsDrag.drag === i && "opacity-50",
+                      toolsDrag.drag !== null && toolsDrag.over === i && toolsDrag.drag !== i && "ring-1 ring-primary",
+                    )}
                   >
+                    {configuredTools.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...toolsDrag.handleProps(i)} />}
                     <Button
                       type="button"
                       variant="ghost"
@@ -366,7 +383,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
                       disabled={launching[path]}
                       aria-label={t("tools.launchTool", { name })}
                       title={t("tools.launchTool", { name })}
-                      className={cn("h-7 min-w-0 justify-start gap-1.5 px-2", !auto && "text-muted-foreground")}
+                      className={cn("h-7 min-w-0 justify-start gap-1.5 px-0 hover:bg-transparent hover:underline", !auto && "text-muted-foreground")}
                       onClick={() => void launchTool(path, name)}
                     >
                       {launching[path] && <Loader2 className="animate-spin" />}
@@ -385,15 +402,21 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
             )}
             {showScreens && (
               // Une tablette par ligne : nom, écran affiché (modifiable), écran allumé ou coupé.
-              <ul className="mt-1 flex w-full flex-col gap-1 contrast:pl-[22px]">
-                {regieScreens.map((d) => {
+              <ul className="mt-1 flex w-full flex-col gap-1">
+                {regieScreens.map((d, i) => {
                   const name = d.name || d.ip || t("config.regieDeviceUnnamed");
                   const offline = !checked || d.seen_s > REGIE_OFFLINE_S;
                   return (
                     <li
                       key={d.id}
-                      className="relative z-10 flex w-full items-center justify-between gap-2 rounded-md border border-input py-1 pl-2 pr-2 text-sm"
+                      ref={screensDrag.rowRef(i)}
+                      className={cn(
+                        "relative z-10 flex w-full items-center justify-between gap-2 rounded py-0.5 text-sm",
+                        screensDrag.drag === i && "opacity-50",
+                        screensDrag.drag !== null && screensDrag.over === i && screensDrag.drag !== i && "ring-1 ring-primary",
+                      )}
                     >
+                      {regieScreens.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...screensDrag.handleProps(i)} />}
                       <span
                         aria-hidden="true"
                         className={cn("h-2 w-2 shrink-0 rounded-full", offline || d.paused ? "bg-destructive" : "bg-success")}
@@ -452,5 +475,20 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
         );
       })}
     </div>
+  );
+}
+
+/** Poignée pour réordonner une ligne : saisir et glisser, ou flèches ↑ ↓ une fois sélectionnée. */
+function DragHandle({ label, ...props }: { label: string } & ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="-ml-1 shrink-0 cursor-grab touch-none rounded p-0.5 text-muted-foreground/60 hover:bg-accent hover:text-foreground active:cursor-grabbing"
+      {...props}
+    >
+      <GripVertical className="h-3.5 w-3.5" />
+    </button>
   );
 }

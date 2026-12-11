@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { narrateOnboarding, stopOnboardingNarration, type OnboardingVoiceStep } from "@/lib/onboardingNarration";
 import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
 import { useTranslation } from "react-i18next";
+import { dictLang, langLabel } from "@/i18n/dicts";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   Card,
@@ -34,11 +35,13 @@ import { cn } from "@/lib/utils";
 const SetupPreferences = lazy(() => import("@/components/onboarding/SetupPreferences"));
 
 const LANGUAGES = [
-  { code: "fr", label: "Français", flag: "/flags/fr.png" },
-  { code: "en", label: "English", flag: "/flags/gb.png" },
-  { code: "es", label: "Español", flag: "/flags/es.png" },
-  { code: "de", label: "Deutsch", flag: "/flags/de.png" },
-  { code: "it", label: "Italiano", flag: "/flags/it.png" },
+  { code: "fr", flag: "/flags/fr.png" },
+  { code: "en", flag: "/flags/gb.png" },
+  { code: "es", flag: "/flags/es.png" },
+  { code: "de", flag: "/flags/de.png" },
+  { code: "it", flag: "/flags/it.png" },
+  { code: "pt", flag: "/flags/br.png" },
+  { code: "pt-PT", flag: "/flags/pt.png" },
 ];
 
 type Step =
@@ -175,7 +178,7 @@ export function Onboarding() {
           {step === "idle" && (
             <div className="flex flex-wrap justify-center gap-1 pt-1" role="radiogroup" aria-label={t("config.language")}>
               {LANGUAGES.map((l) => {
-                const on = i18n.language?.startsWith(l.code);
+                const on = dictLang(i18n.language ?? "") === l.code;
                 return (
                   <button
                     key={l.code}
@@ -189,7 +192,7 @@ export function Onboarding() {
                     )}
                   >
                     <img src={l.flag} alt="" className="h-3 w-auto rounded-[2px]" />
-                    {l.label}
+                    {langLabel(l.code, i18n.language ?? "")}
                   </button>
                 );
               })}

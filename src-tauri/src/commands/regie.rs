@@ -7,24 +7,29 @@
 //! - `POST /api/login` : code à 6 chiffres → jeton de session (mémoire seule) ;
 //! - `GET /api/live` : dernière trame live allégée (sans tracé) ;
 //! - `GET /api/track` : tracé, voie des stands, bornes de secteurs ;
-//! - `GET /api/inputs` : pédales, volant, rapport, régime (écran Pédales, ~15 Hz).
+//! - `GET /api/inputs` : pédales, volant, rapport, régime (écran Pédales, ~15 Hz) ;
+//! - `GET /api/pit` : menu des stands du jeu (écran Stand) ;
+//! - `POST /api/pit/set`, `POST /api/pit/answer` : réglage du menu ou réponse à
+//!   un ordre vocal relu. **Seule exception** à la lecture seule, et seulement si
+//!   « Autoriser l'écriture dans le jeu » est actif : la régie ne touche pas au jeu
+//!   elle-même, elle transmet la demande à l'app (`regie-pit-set` / `regie-pit-answer`),
+//!   qui écrit avec les mêmes garde-fous qu'à la voix (relecture par le jeu).
 //!
 //! Garde-fous : écoute sur l'adresse du réseau local (pas `0.0.0.0`), code
 //! comparé en temps constant, 5 essais ratés par adresse → 60 s de blocage,
 //! en-tête `Host` limité à une adresse IP ou `localhost` (anti DNS rebinding),
-//! corps de requête ≤ 4 Ko, aucune route d'écriture (ni menu des stands, ni
-//! setup). Le code et les jetons changent à chaque démarrage.
+//! corps de requête ≤ 4 Ko, aucune autre route d'écriture (jamais de setup). Le code et les jetons changent à chaque démarrage.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::live;
 use crate::error::AppError;
@@ -55,8 +60,12 @@ const LOCKOUT: Duration = Duration::from_secs(60);
 /// au lieu d'ouvrir un thread de plus. 16 : deux tablettes qui chargent la page en
 /// même temps ouvrent chacune jusqu'à six connexions.
 const MAX_ACTIVE: usize = 16;
-/// Un jeton inutilisé depuis ce délai n'est plus valable (la tablette redemande le code).
-const TOKEN_TTL: Duration = Duration::from_secs(12 * 3600);
+/// Jetons **sans expiration** (choix de l'utilisateur, 2026-12-09) : gardés d'un lancement
+/// à l'autre (`regie_devices.json`, empreintes seulement), un appareil déjà connecté n'a
+/// jamais à retaper le code. Ils ne disparaissent que par « Se déconnecter » sur l'appareil
+/// ou « Déconnecter tous les appareils » dans l'app (`regie_forget_devices`).
+/// Fichier des appareils connectés (empreinte du jeton → dernière visite, ms).
+static TOKENS_FILE: OnceLock<std::path::PathBuf> = OnceLock::new();
 /// Une tablette compte comme connectée si elle a interrogé la régie depuis ce délai.
 const CLIENT_WINDOW: Duration = Duration::from_secs(15);
 /// Cadence du ménage des jetons, des échecs de code et des tablettes oubliées.
@@ -91,9 +100,15 @@ pub struct RegieDevice {
     pub paused: bool,
 }
 
+type Notify = Box<dyn Fn(&str, Value) + Send + Sync>;
+
 struct Shared {
+    /// Transmet une demande de la tablette à l'app (évènement Tauri). Absent dans les
+    /// tests : un rappel plutôt que l'`AppHandle`, pour ne pas lier la fenêtre aux tests.
+    app: Option<Notify>,
     code: String,
-    tokens: Mutex<HashMap<String, Instant>>,
+    /// Empreinte SHA-256 du jeton → dernière visite (ms depuis 1970).
+    tokens: Mutex<HashMap<String, u64>>,
     fails: Mutex<HashMap<IpAddr, (u32, Instant)>>,
 }
 
@@ -108,7 +123,7 @@ struct Running {
 
 static SERVER: Mutex<Option<Running>> = Mutex::new(None);
 /// Écrans de la tablette que l'app peut imposer (mêmes clés que `regie.html`).
-pub const SCREENS: [&str; 10] = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv"];
+pub const SCREENS: [&str; 11] = ["timing", "relative", "engineer", "flags", "inputs", "gear", "tyres", "map", "duel", "tv", "pit"];
 /// Dernier écran imposé depuis l'app : (horodatage ms de l'envoi, écran). Chaque tablette
 /// l'applique une fois par envoi (l'horodatage distingue les envois, même après redémarrage).
 static PUSH: Mutex<Option<(u64, String)>> = Mutex::new(None);
@@ -330,6 +345,53 @@ fn devices_list() -> Vec<RegieDevice> {
 static DARK: AtomicBool = AtomicBool::new(false);
 /// Réglage « Cartes : nord en haut » de l'app, repris par la carte de la tablette.
 static NORTH_UP: AtomicBool = AtomicBool::new(false);
+/// « Autoriser l'écriture dans le jeu » (Config) : la tablette peut régler le menu.
+static PIT_WRITES: AtomicBool = AtomicBool::new(false);
+/// Ordres du stand publiés par l'app, avec leur heure : l'ordre vocal relu qui attend
+/// le « oui », et le dernier résultat (fait, refusé, annulé…). Deux cases : un réglage
+/// fait depuis la tablette n'efface pas l'ordre vocal encore en attente.
+#[derive(Default)]
+struct PitOrders {
+    pending: Option<(Value, u64)>,
+    result: Option<(Value, u64)>,
+}
+static PIT_ORDER: Mutex<PitOrders> = Mutex::new(PitOrders { pending: None, result: None });
+/// Au-delà, l'ordre n'est plus envoyé à la tablette (le bandeau dure moins).
+const PIT_ORDER_KEEP_MS: u64 = 60_000;
+
+/// Range un ordre publié : `pending` attend, tout autre état est un résultat. Le
+/// résultat d'un ordre vocal (validé, annulé, périmé) clôt l'ordre en attente.
+fn store_pit_order(o: &mut PitOrders, order: Value, now: u64) {
+    if order.is_null() {
+        *o = PitOrders::default();
+        return;
+    }
+    let state = order.get("state").and_then(Value::as_str).unwrap_or("");
+    if state == "pending" {
+        o.pending = Some((order, now));
+    } else {
+        if order.get("source").and_then(Value::as_str) != Some("tablet") {
+            o.pending = None;
+        }
+        o.result = Some((order, now));
+    }
+}
+
+/// Ordres du stand à afficher (`{pending, result}`), avec leur âge (ms) calculé maintenant.
+fn pit_order_json(now: u64) -> Value {
+    let g = PIT_ORDER.lock().unwrap_or_else(|e| e.into_inner());
+    let aged = |slot: &Option<(Value, u64)>| match slot {
+        Some((v, at)) if now.saturating_sub(*at) < PIT_ORDER_KEEP_MS => {
+            let mut v = v.clone();
+            if let Some(o) = v.as_object_mut() {
+                o.insert("age_ms".into(), Value::from(now.saturating_sub(*at)));
+            }
+            v
+        }
+        _ => Value::Null,
+    };
+    serde_json::json!({"pending": aged(&g.pending), "result": aged(&g.result)})
+}
 
 fn theme_name() -> &'static str {
     if DARK.load(Ordering::Relaxed) {
@@ -353,6 +415,34 @@ pub fn new_code() -> String {
         let v = u32::from_le_bytes(random_bytes::<4>());
         if v < 4_294_000_000 {
             return format!("{:06}", v % 1_000_000);
+        }
+    }
+}
+
+/// Empreinte d'un jeton : seule elle est gardée (en mémoire comme sur disque).
+fn tok_key(tok: &str) -> String {
+    ring::digest::digest(&ring::digest::SHA256, tok.as_bytes()).as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Appareils déjà connectés, relus au démarrage.
+fn load_tokens() -> HashMap<String, u64> {
+    let Some(path) = TOKENS_FILE.get() else { return HashMap::new() };
+    let Ok(raw) = std::fs::read_to_string(path) else { return HashMap::new() };
+    parse_tokens(&raw)
+}
+
+/// Contenu du fichier des appareils : empreintes SHA-256 valides seulement.
+fn parse_tokens(raw: &str) -> HashMap<String, u64> {
+    let map: HashMap<String, u64> = serde_json::from_str(raw).unwrap_or_default();
+    map.into_iter().filter(|(k, _)| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit())).collect()
+}
+
+/// Enregistre les appareils connectés (sans effet tant que le fichier n'est pas connu).
+fn save_tokens(t: &HashMap<String, u64>) {
+    let Some(path) = TOKENS_FILE.get() else { return };
+    if let Ok(raw) = serde_json::to_string(t) {
+        if let Err(e) = std::fs::write(path, raw) {
+            crate::app_warn!("[regie] appareils connectés non enregistrés : {e}");
         }
     }
 }
@@ -492,14 +582,10 @@ fn bearer(req: &Request) -> Option<&str> {
 fn authorized(sh: &Shared, req: &Request) -> bool {
     let Some(tok) = bearer(req) else { return false };
     let Ok(mut t) = sh.tokens.lock() else { return false };
-    match t.get_mut(tok) {
-        Some(seen) if seen.elapsed() < TOKEN_TTL => {
-            *seen = Instant::now();
+    match t.get_mut(&tok_key(tok)) {
+        Some(seen) => {
+            *seen = now_ms();
             true
-        }
-        Some(_) => {
-            t.remove(tok);
-            false
         }
         None => false,
     }
@@ -510,14 +596,20 @@ fn authorized(sh: &Shared, req: &Request) -> bool {
 fn active_clients(sh: &Shared) -> usize {
     sh.tokens
         .lock()
-        .map(|t| t.values().filter(|seen| seen.elapsed() < CLIENT_WINDOW).count())
+        .map(|t| {
+            let now = now_ms();
+            t.values().filter(|seen| now.saturating_sub(**seen) < CLIENT_WINDOW.as_millis() as u64).count()
+        })
         .unwrap_or(0)
 }
 
-/// Ménage périodique : jetons expirés, échecs de code anciens, tablettes oubliées.
+/// Ménage périodique : visites enregistrées, échecs de code anciens, tablettes oubliées.
 fn sweep(sh: &Shared) {
-    if let Ok(mut t) = sh.tokens.lock() {
-        t.retain(|_, seen| seen.elapsed() < TOKEN_TTL);
+    if let Ok(t) = sh.tokens.lock() {
+        // Dernières visites gardées pour le prochain lancement (aucun jeton n'expire).
+        if sh.app.is_some() {
+            save_tokens(&t);
+        }
     }
     if let Ok(mut f) = sh.fails.lock() {
         f.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
@@ -596,7 +688,7 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
     match (req.method.as_str(), path) {
         ("GET", "/") | ("GET", "/index.html") => {
             // Thème posé dès le premier affichage (écran de connexion compris).
-            let page = PAGE.replacen("__THEME__", theme_name(), 1);
+            let page = PAGE.replacen("__THEME__", theme_name(), 1).replacen("__REV__", page_rev(), 1);
             respond(&stream, "200 OK", "text/html; charset=utf-8", page.as_bytes(), PAGE_CSP)
         }
         // Ressources publiques de l'écran d'accueil (aucune donnée live).
@@ -619,7 +711,10 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
                 Ok(true) => {
                     let tok = new_token();
                     if let Ok(mut t) = sh.tokens.lock() {
-                        t.insert(tok.clone(), Instant::now());
+                        t.insert(tok_key(&tok), now_ms());
+                        if sh.app.is_some() {
+                            save_tokens(&t);
+                        }
                     }
                     json(&stream, "200 OK", &serde_json::json!({"token": tok}));
                 }
@@ -628,7 +723,10 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
         // « Se déconnecter » sur la tablette : son jeton est oublié tout de suite.
         ("POST", "/api/logout") => {
             if let (Some(tok), Ok(mut t)) = (bearer(&req), sh.tokens.lock()) {
-                t.remove(tok);
+                t.remove(&tok_key(tok));
+                if sh.app.is_some() {
+                    save_tokens(&t);
+                }
             }
             json(&stream, "200 OK", &serde_json::json!({"ok": true}));
         }
@@ -647,21 +745,24 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
             }
             // Tablette coupée depuis l'app : aucune donnée, seulement les ordres (thème, écran, nom).
             if dev.as_deref().is_some_and(is_paused) {
-                json(&stream, "200 OK", &serde_json::json!({"connected": false, "ui_paused": true, "ui_theme": theme_name(), "ui_push": push_json(dev.as_deref()), "ui_name": dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null)}));
+                json(&stream, "200 OK", &serde_json::json!({"connected": false, "ui_paused": true, "ui_theme": theme_name(), "ui_rev": page_rev(), "ui_push": push_json(dev.as_deref()), "ui_name": dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null)}));
                 return;
             }
             let frame = live::last_frame().and_then(|d| serde_json::to_value(d).ok());
             let Some(frame) = frame else {
-                json(&stream, "200 OK", &serde_json::json!({"connected": false, "ui_theme": theme_name(), "ui_push": push_json(dev.as_deref()), "ui_name": dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null)}));
+                json(&stream, "200 OK", &serde_json::json!({"connected": false, "ui_theme": theme_name(), "ui_rev": page_rev(), "ui_push": push_json(dev.as_deref()), "ui_name": dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null)}));
                 return;
             };
             let out = if path == "/api/live" {
                 let mut v = light_frame(frame);
                 if let Some(o) = v.as_object_mut() {
                     o.insert("ui_theme".into(), Value::from(theme_name()));
+                    o.insert("ui_rev".into(), Value::from(page_rev()));
                     o.insert("ui_north_up".into(), Value::from(NORTH_UP.load(Ordering::Relaxed)));
                     o.insert("ui_push".into(), push_json(dev.as_deref()));
                     o.insert("ui_name".into(), dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null));
+                    o.insert("ui_pit".into(), pit_order_json(now_ms()));
+                    o.insert("ui_pit_writes".into(), Value::from(PIT_WRITES.load(Ordering::Relaxed)));
                 }
                 v
             } else if path == "/api/inputs" {
@@ -678,8 +779,56 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
             };
             json(&stream, "200 OK", &out);
         }
+        ("GET", "/api/pit") => {
+            if !authorized(sh, &req) {
+                json(&stream, "401 Unauthorized", &serde_json::json!({"error": "auth"}));
+                return;
+            }
+            let writes = PIT_WRITES.load(Ordering::Relaxed);
+            let out = match super::lmu_rest_write::read_pit_menu_blocking() {
+                Ok(menu) => serde_json::json!({"menu": menu, "writes": writes, "order": pit_order_json(now_ms())}),
+                Err(e) => serde_json::json!({"menu": [], "writes": writes, "order": pit_order_json(now_ms()), "error": pit_error(&e)}),
+            };
+            json(&stream, "200 OK", &out);
+        }
+        ("POST", "/api/pit/set") | ("POST", "/api/pit/answer") => {
+            if !authorized(sh, &req) {
+                json(&stream, "401 Unauthorized", &serde_json::json!({"error": "auth"}));
+                return;
+            }
+            if !PIT_WRITES.load(Ordering::Relaxed) {
+                json(&stream, "403 Forbidden", &serde_json::json!({"error": "writes_off"}));
+                return;
+            }
+            let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+            let event = if path == "/api/pit/set" {
+                let name = body.get("name").and_then(Value::as_str).map(str::trim).unwrap_or("");
+                let index = body.get("index").and_then(Value::as_i64).unwrap_or(-1);
+                if name.is_empty() || name.len() > 80 || !(0..=500).contains(&index) {
+                    json(&stream, "400 Bad Request", &serde_json::json!({"error": "bad"}));
+                    return;
+                }
+                ("regie-pit-set", serde_json::json!({"name": name, "index": index}))
+            } else {
+                let Some(yes) = body.get("yes").and_then(Value::as_bool) else {
+                    json(&stream, "400 Bad Request", &serde_json::json!({"error": "bad"}));
+                    return;
+                };
+                ("regie-pit-answer", serde_json::json!({"yes": yes}))
+            };
+            if let Some(notify) = sh.app.as_ref() {
+                notify(event.0, event.1);
+            }
+            json(&stream, "200 OK", &serde_json::json!({"ok": true}));
+        }
         _ => respond(&stream, "404 Not Found", "text/plain", b"not found", ""),
     }
+}
+
+/// Code d'erreur court du menu des stands (`pit_menu:off_track` → `off_track`).
+fn pit_error(e: &AppError) -> String {
+    let s = e.to_string();
+    s.rsplit("pit_menu:").next().filter(|_| s.contains("pit_menu:")).unwrap_or("unavailable").trim().to_string()
 }
 
 fn status_of(r: &Running) -> RegieStatus {
@@ -750,9 +899,19 @@ pub fn regie_start(app: AppHandle, port: Option<u16>) -> Result<RegieStatus, App
     let listener = TcpListener::bind(SocketAddr::new(IpAddr::V4(ip), port)).map_err(AppError::Io)?;
     listener.set_nonblocking(true).map_err(AppError::Io)?;
     let url = format!("http://{ip}:{port}");
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = TOKENS_FILE.set(dir.join("regie_devices.json"));
+    }
     let shared = Arc::new(Shared {
+        app: Some({
+            let app = app.clone();
+            Box::new(move |ev: &str, payload: Value| {
+                let _ = app.emit(ev, payload);
+            }) as Notify
+        }),
         code: new_code(),
-        tokens: Mutex::new(HashMap::new()),
+        tokens: Mutex::new(load_tokens()),
         fails: Mutex::new(HashMap::new()),
     });
     let stop = Arc::new(AtomicBool::new(false));
@@ -781,10 +940,54 @@ pub fn regie_stop() -> Result<RegieStatus, AppError> {
     Ok(stopped())
 }
 
+/// Empreinte de la page servie (FNV-1a). Envoyée à chaque trame : une tablette restée
+/// ouverte sur une ancienne page (app mise à jour, redémarrée) se recharge d'elle-même.
+/// Sans cela, la reconnexion par code gardait l'ancien code de la page en mémoire.
+pub fn page_rev() -> &'static str {
+    static REV: OnceLock<String> = OnceLock::new();
+    REV.get_or_init(|| {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in PAGE.bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    })
+}
+
 /// Thème courant de l'app (`dark` / `light`), suivi en direct par la tablette.
 #[tauri::command]
 pub fn regie_set_theme(theme: String) {
     DARK.store(theme == "dark", Ordering::Relaxed);
+}
+
+/// « Déconnecter tous les appareils » : chaque tablette devra retaper le code.
+#[tauri::command]
+pub fn regie_forget_devices() {
+    if let Ok(g) = SERVER.lock() {
+        if let Some(r) = g.as_ref() {
+            if let Ok(mut t) = r.shared.tokens.lock() {
+                t.clear();
+            }
+        }
+    }
+    if let Some(path) = TOKENS_FILE.get() {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// « Autoriser l'écriture dans le jeu » : la tablette peut-elle régler le menu des stands ?
+#[tauri::command]
+pub fn regie_set_pit_writes(on: bool) {
+    PIT_WRITES.store(on, Ordering::Relaxed);
+}
+
+/// Ordre du stand publié par l'app (relu, validé, refusé, annulé) : affiché par la
+/// tablette (bandeau quelques secondes, écran Stand). `null` efface.
+#[tauri::command]
+pub fn regie_set_pit_order(order: Value) {
+    let mut g = PIT_ORDER.lock().unwrap_or_else(|e| e.into_inner());
+    store_pit_order(&mut g, order, now_ms());
 }
 
 /// Réglage « Cartes : nord en haut » de l'app, suivi en direct par la tablette.
@@ -806,7 +1009,7 @@ mod tests {
     /// Arrêt puis redémarrage immédiat : le port est libre dès que l'arrêt rend la main.
     #[test]
     fn port_is_free_right_after_stop() {
-        let sh = Arc::new(Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
+        let sh = Arc::new(Shared { app: None, code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -855,7 +1058,7 @@ mod tests {
 
     #[test]
     fn lockout_after_five_wrong_codes() {
-        let sh = Shared { code: "424242".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) };
+        let sh = Shared { app: None, code: "424242".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) };
         let ip: IpAddr = "10.0.0.9".parse().unwrap();
         for _ in 0..MAX_FAILS {
             assert_eq!(check_code(&sh, ip, "000000"), Ok(false));
@@ -877,7 +1080,7 @@ mod tests {
     /// une place rendue resert.
     #[test]
     fn connections_over_the_cap_get_503() {
-        let sh = Arc::new(Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
+        let sh = Arc::new(Shared { app: None, code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -901,19 +1104,19 @@ mod tests {
         t.join().unwrap();
     }
 
-    /// Audit 6.6 : `clients` = tablettes actives, pas les jetons délivrés ; un jeton
-    /// inutilisé depuis 12 h est refusé puis oublié ; « Se déconnecter » l'efface.
+    /// Audit 6.6 : `clients` = tablettes actives, pas les jetons délivrés. Un jeton ne
+    /// périme jamais (appareil retenu) ; un jeton inconnu est refusé.
     #[test]
-    fn clients_are_live_tokens_and_tokens_expire() {
-        let sh = Shared { code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) };
-        let now = Instant::now();
-        let Some(long_ago) = now.checked_sub(TOKEN_TTL + Duration::from_secs(1)) else { return };
-        let idle = now.checked_sub(CLIENT_WINDOW + Duration::from_secs(1)).unwrap();
+    fn clients_are_live_tokens_and_tokens_never_expire() {
+        let sh = Shared { app: None, code: "1".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) };
+        let now = now_ms();
+        let long_ago = now.saturating_sub(400 * 24 * 3600 * 1000);
+        let idle = now - CLIENT_WINDOW.as_millis() as u64 - 1000;
         {
             let mut t = sh.tokens.lock().unwrap();
-            t.insert("live".into(), now);
-            t.insert("idle".into(), idle);
-            t.insert("old".into(), long_ago);
+            t.insert(tok_key("live"), now);
+            t.insert(tok_key("idle"), idle);
+            t.insert(tok_key("old"), long_ago);
         }
         assert_eq!(active_clients(&sh), 1);
         let req = |tok: &str| Request {
@@ -922,13 +1125,12 @@ mod tests {
             headers: HashMap::from([("authorization".to_string(), format!("Bearer {tok}"))]),
             body: Vec::new(),
         };
-        assert!(!authorized(&sh, &req("old")), "jeton expiré");
-        assert!(!sh.tokens.lock().unwrap().contains_key("old"), "et oublié");
+        assert!(authorized(&sh, &req("old")), "appareil absent depuis plus d'un an : toujours reconnu");
         assert!(authorized(&sh, &req("idle")), "jeton encore valable");
-        assert_eq!(active_clients(&sh), 2, "la tablette qui revient compte de nouveau");
-        sh.tokens.lock().unwrap().insert("old2".into(), long_ago);
+        assert_eq!(active_clients(&sh), 3, "les tablettes qui reviennent comptent de nouveau");
+        assert!(!authorized(&sh, &req("inconnu")), "jeton jamais délivré : refusé");
         sweep(&sh);
-        assert_eq!(sh.tokens.lock().unwrap().len(), 2, "le ménage retire les jetons expirés");
+        assert_eq!(sh.tokens.lock().unwrap().len(), 3, "le ménage ne retire aucun appareil");
     }
 
     /// Bout en bout sur la boucle locale : page, refus sans jeton, connexion,
@@ -937,7 +1139,7 @@ mod tests {
     fn end_to_end_on_loopback() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let sh = Arc::new(Shared { code: "135790".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
+        let sh = Arc::new(Shared { app: None, code: "135790".into(), tokens: Mutex::new(HashMap::new()), fails: Mutex::new(HashMap::new()) });
         {
             let sh = sh.clone();
             std::thread::spawn(move || {
@@ -1080,6 +1282,37 @@ mod tests {
         assert_eq!(push_json(None), Value::Null);
         assert_eq!(push_json(Some("devtabletC3")), Value::Null);
         assert_eq!(name_json("devtabletC3", 0), Value::Null);
+    }
+
+    #[test]
+    fn pit_orders_keep_pending_apart_from_tablet_results() {
+        let mut o = PitOrders::default();
+        store_pit_order(&mut o, serde_json::json!({"state": "pending", "items": ["42 L"], "source": "voice"}), 1);
+        store_pit_order(&mut o, serde_json::json!({"state": "done", "items": ["Aileron 6"], "source": "tablet"}), 2);
+        assert!(o.pending.is_some(), "un réglage de la tablette garde l'ordre vocal en attente");
+        assert_eq!(o.result.as_ref().unwrap().1, 2);
+        store_pit_order(&mut o, serde_json::json!({"state": "done", "items": ["42 L"], "source": "voice"}), 3);
+        assert!(o.pending.is_none(), "l'ordre vocal validé n'attend plus");
+        store_pit_order(&mut o, Value::Null, 4);
+        assert!(o.result.is_none());
+    }
+
+    #[test]
+    fn page_rev_is_stable_and_page_has_its_slot() {
+        assert_eq!(page_rev().len(), 16);
+        assert_eq!(page_rev(), page_rev());
+        assert_eq!(PAGE.matches("__REV__").count(), 1, "la page porte une seule fois son empreinte");
+    }
+
+    #[test]
+    fn remembered_devices_survive_a_restart() {
+        let now = now_ms();
+        let map = HashMap::from([(tok_key("tablette"), now), (tok_key("vieux"), 0), ("abc".to_string(), now)]);
+        let kept = parse_tokens(&serde_json::to_string(&map).unwrap());
+        assert_eq!(kept.len(), 2, "les appareils restent connectés, même très anciens ; une entrée illisible est ignorée");
+        assert!(kept.contains_key(&tok_key("vieux")));
+        assert!(parse_tokens("pas du json").is_empty());
+        assert_ne!(tok_key("tablette"), "tablette", "le jeton n'est jamais gardé en clair");
     }
 
     #[test]

@@ -6,9 +6,14 @@
  * déclare son icône, sa couleur d'accent, ses clés i18n, sa position par défaut
  * et la liste des éléments de contenu activables (onglet « Content »).
  *
- * Ordre = par **fonction** (l'ordre d'affichage dans la grille de gestion en
- * découle) : ① Chrono & performance, ② Course & positions, ③ Voiture & pilotage,
- * ④ Stratégie & session.
+ * Ordre = par **famille** (`family`, regroupement de la page de gestion et du menu
+ * « Ajouter » du mode Édition) : ① Chrono & performance, ② Course & positions,
+ * ③ Voiture & pilotage, ④ Stratégie & séance.
+ *
+ * Fusions du 2026-12-09 (D-46) : « Tableau de bord » + « Endurance » → « Séance »
+ * (`dashboard`), « Limites de piste » → « Drapeaux » (`flags`), « Coach IA » →
+ * « Radio » (`radio`), « Vitesse » → « Télémétrie » (`telemetry`). Les anciennes
+ * configurations sont converties par `migrateLegacyOverlays`.
  */
 
 import {
@@ -23,10 +28,7 @@ import {
   Map as MapIcon,
   LayoutGrid,
   Swords,
-  MessageSquare,
-  Timer,
   AlertTriangle,
-  TrendingUp,
   Activity,
   Crosshair,
   Radar,
@@ -52,12 +54,8 @@ export type OverlayId =
   | "trackmap"
   | "dashboard"
   | "rival"
-  | "tracklimits"
-  | "coach"
   | "cornercoach"
-  | "endurance"
   | "damage"
-  | "speed"
   | "liftcoast"
   | "cornerdelta"
   | "radar"
@@ -75,8 +73,14 @@ export interface OverlayElement {
   default?: boolean;
 }
 
+/** Famille d'un overlay (regroupement de la page Overlays et de « Ajouter »). */
+export type OverlayFamily = "timing" | "race" | "car" | "strategy";
+
+export const OVERLAY_FAMILIES: OverlayFamily[] = ["timing", "race", "car", "strategy"];
+
 export interface OverlayDef {
   id: OverlayId;
+  family: OverlayFamily;
   icon: LucideIcon;
   /** Couleur d'accent (hex) — liseré, glow, titres. */
   accent: string;
@@ -100,6 +104,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   // ── ① Chrono & performance ────────────────────────────────────────────────
   {
     id: "delta",
+    family: "timing",
     icon: Triangle,
     accent: "#22d3ee",
     defaultX: 700,
@@ -109,6 +114,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "cornerdelta",
+    family: "timing",
     icon: Crosshair,
     accent: "#fbbf24",
     defaultX: 700,
@@ -118,6 +124,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "cornercoach",
+    family: "timing",
     icon: Waypoints,
     accent: "#a855f7",
     defaultX: 520,
@@ -127,6 +134,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "sectors",
+    family: "timing",
     icon: Split,
     accent: "#a3e635",
     defaultX: 1120,
@@ -134,19 +142,11 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     width: 320,
     elements: [{ key: "delta" }, { key: "optimal" }, { key: "lap" }],
   },
-  {
-    id: "speed",
-    icon: TrendingUp,
-    accent: "#22c55e",
-    defaultX: 520,
-    defaultY: 840,
-    width: 320,
-    elements: [{ key: "topSpeed" }, { key: "minSpeed" }, { key: "current" }],
-  },
 
   // ── ② Course & positions ──────────────────────────────────────────────────
   {
     id: "standings",
+    family: "race",
     icon: List,
     accent: "#38bdf8",
     defaultX: 40,
@@ -155,34 +155,48 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     elements: [
       { key: "classColors" },
       { key: "classPosition" },
+      { key: "classOnly", default: false },
       { key: "gaps" },
-      { key: "sectors" },
+      { key: "interval", default: false },
       { key: "bestLap" },
+      { key: "lastLap", default: false },
+      { key: "pits" },
+      { key: "penalties" },
     ],
     rows: { default: 12, min: 6, max: 40, step: 1 },
   },
   {
     id: "relative",
+    family: "race",
     icon: ArrowUpDown,
     accent: "#a78bfa",
     defaultX: 40,
     defaultY: 360,
     width: 440,
-    elements: [{ key: "classColors" }, { key: "classPosition" }, { key: "gaps" }, { key: "pitFlag" }],
+    elements: [
+      { key: "classColors" },
+      { key: "classPosition" },
+      { key: "gaps" },
+      { key: "lapColors" },
+      { key: "lastLap", default: false },
+      { key: "pitFlag" },
+    ],
     // Nombre de voitures de chaque côté du joueur (3 → 7 lignes).
     rows: { default: 3, min: 1, max: 10, step: 1 },
   },
   {
     id: "rival",
+    family: "race",
     icon: Swords,
     accent: "#ef4444",
     defaultX: 700,
     defaultY: 260,
     width: 380,
-    elements: [{ key: "ahead" }, { key: "behind" }, { key: "lastLap" }],
+    elements: [{ key: "ahead" }, { key: "behind" }, { key: "lastLap" }, { key: "trend" }],
   },
   {
     id: "radar",
+    family: "race",
     icon: Radar,
     accent: "#f472b6",
     defaultX: 1540,
@@ -192,6 +206,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "trackmap",
+    family: "race",
     icon: MapIcon,
     accent: "#2dd4bf",
     defaultX: 1420,
@@ -200,18 +215,35 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     elements: [{ key: "classColors" }, { key: "playerHighlight" }],
   },
   {
+    // Direction de course : drapeaux + limites de piste (ex-widget « Limites de piste »).
     id: "flags",
+    family: "race",
     icon: Flag,
     accent: "#84cc16",
     defaultX: 760,
     defaultY: 160,
     width: 280,
-    elements: [{ key: "sectors" }],
+    elements: [{ key: "banner" }, { key: "sectors" }, { key: "trackLimits" }],
+  },
+  {
+    // Chat texte du jeu (pont REST, lecture seule), à placer où l'on veut.
+    id: "chat",
+    family: "race",
+    icon: MessagesSquare,
+    accent: "#38bdf8",
+    defaultX: 40,
+    defaultY: 560,
+    width: 360,
+    elements: [{ key: "chatHeader" }, { key: "chatFade" }],
+    // Nombre de messages affichés (les plus récents).
+    rows: { default: 5, min: 2, max: 12, step: 1 },
   },
 
   // ── ③ Voiture & pilotage ──────────────────────────────────────────────────
   {
+    // Télémétrie (+ Vmax / Vmin du tour, ex-widget « Vitesse »).
     id: "telemetry",
+    family: "car",
     icon: Zap,
     accent: "#10b981",
     defaultX: 40,
@@ -225,10 +257,12 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "trace" },
       { key: "shiftAnim" },
       { key: "lockup" },
+      { key: "minMax", default: false },
     ],
   },
   {
     id: "gforce",
+    family: "car",
     icon: Orbit,
     accent: "#fb923c",
     defaultX: 1200,
@@ -243,6 +277,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "aids",
+    family: "car",
     icon: SlidersHorizontal,
     accent: "#818cf8",
     defaultX: 680,
@@ -255,10 +290,13 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "limiter" },
       { key: "migration" },
       { key: "regen" },
+      { key: "motorMap" },
+      { key: "arb" },
     ],
   },
   {
     id: "liftcoast",
+    family: "car",
     icon: Activity,
     accent: "#eab308",
     defaultX: 860,
@@ -268,20 +306,26 @@ export const OVERLAY_DEFS: OverlayDef[] = [
   },
   {
     id: "tyres",
+    family: "car",
     icon: CircleDot,
     accent: "#ec4899",
     defaultX: 1480,
     defaultY: 360,
     width: 320,
     elements: [
+      { key: "compound" },
       { key: "temps" },
+      { key: "temp3", default: false },
       { key: "wear" },
+      { key: "wearRate" },
       { key: "pressure" },
+      { key: "psi", default: false },
       { key: "brakes" },
     ],
   },
   {
     id: "damage",
+    family: "car",
     icon: AlertTriangle,
     accent: "#dc2626",
     defaultX: 1120,
@@ -296,57 +340,49 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     ],
   },
 
-  // ── ④ Stratégie & session ─────────────────────────────────────────────────
+  // ── ④ Stratégie & séance ──────────────────────────────────────────────────
+  {
+    // Séance (ex-« Tableau de bord » + « Endurance ») : position, tours, temps
+    // restant, chronos, relais, arrêts, carburant.
+    id: "dashboard",
+    family: "strategy",
+    icon: LayoutGrid,
+    accent: "#f97316",
+    defaultX: 520,
+    defaultY: 600,
+    width: 340,
+    elements: [
+      { key: "position" },
+      { key: "laps" },
+      { key: "timeLeft" },
+      { key: "lastLap" },
+      { key: "bestLap" },
+      { key: "stint" },
+      { key: "pitstops" },
+      { key: "fuel" },
+    ],
+  },
   {
     id: "fuel",
+    family: "strategy",
     icon: Fuel,
     accent: "#f59e0b",
     defaultX: 1480,
     defaultY: 120,
     width: 320,
-    elements: [{ key: "toAdd" }, { key: "lapsLeft" }, { key: "consumption" }],
-  },
-  {
-    id: "tracklimits",
-    icon: AlertTriangle,
-    accent: "#ef4444",
-    defaultX: 1120,
-    defaultY: 40,
-    width: 300,
-    elements: [],
-  },
-  {
-    id: "coach",
-    icon: MessageSquare,
-    accent: "#8b5cf6",
-    defaultX: 40,
-    defaultY: 880,
-    width: 380,
-    // « Masquer hors demande » : n'apparaît qu'avec une demande à l'ingénieur.
-    elements: [{ key: "coachHideIdle" }],
-  },
-  {
-    // Sous-titres des annonces radio (ingénieur + spotter).
-    id: "radio",
-    icon: Radio,
-    accent: "#f59e0b",
-    defaultX: 40,
-    defaultY: 760,
-    width: 420,
-    elements: [],
-  },
-  {
-    id: "endurance",
-    icon: Timer,
-    accent: "#14b8a6",
-    defaultX: 1480,
-    defaultY: 840,
-    width: 320,
-    elements: [{ key: "stint" }, { key: "lapTimes" }, { key: "position" }],
+    elements: [
+      { key: "toAdd" },
+      { key: "lapsLeft" },
+      { key: "consumption" },
+      { key: "virtualEnergy" },
+      { key: "fuelTarget" },
+      { key: "pitWindow" },
+    ],
   },
   {
     // Liste des chronos du relais en cours (rythme), moyenne, relais précédents.
     id: "stintlaps",
+    family: "strategy",
     icon: ListOrdered,
     accent: "#2dd4bf",
     defaultX: 1200,
@@ -357,19 +393,20 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     rows: { default: 8, min: 3, max: 30, step: 1 },
   },
   {
-    // Chat texte du jeu (pont REST, lecture seule), à placer où l'on veut.
-    id: "chat",
-    icon: MessagesSquare,
-    accent: "#38bdf8",
+    // Radio : sous-titres de l'ingénieur et du spotter + échanges avec le Coach IA
+    // (ex-widget « Coach IA »).
+    id: "radio",
+    family: "strategy",
+    icon: Radio,
+    accent: "#f59e0b",
     defaultX: 40,
-    defaultY: 560,
-    width: 360,
-    elements: [{ key: "chatHeader" }, { key: "chatFade" }],
-    // Nombre de messages affichés (les plus récents).
-    rows: { default: 5, min: 2, max: 12, step: 1 },
+    defaultY: 760,
+    width: 420,
+    elements: [{ key: "radioLines" }, { key: "coachAnswers" }, { key: "hideIdle", default: false }],
   },
   {
     id: "weather",
+    family: "strategy",
     icon: Cloud,
     accent: "#60a5fa",
     defaultX: 1480,
@@ -377,22 +414,244 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     width: 320,
     elements: [{ key: "temps" }, { key: "wind" }, { key: "rain" }, { key: "forecast", default: false }],
   },
-  {
-    id: "dashboard",
-    icon: LayoutGrid,
-    accent: "#f97316",
-    defaultX: 520,
-    defaultY: 600,
-    width: 340,
-    elements: [
-      { key: "position" },
-      { key: "laps" },
-      { key: "lastLap" },
-      { key: "bestLap" },
-      { key: "fuel" },
-    ],
-  },
 ];
+
+// ── Profils prêts à l'emploi ─────────────────────────────────────────────────
+
+export type OverlayPresetId = "race" | "endurance" | "quali" | "stream";
+
+/** Profils de départ (page Overlays) : une sélection de widgets par usage. */
+export const OVERLAY_PRESETS: { id: OverlayPresetId; ids: OverlayId[] }[] = [
+  { id: "race", ids: ["standings", "relative", "delta", "fuel", "flags", "radar", "dashboard"] },
+  {
+    id: "endurance",
+    ids: ["relative", "standings", "fuel", "stintlaps", "tyres", "dashboard", "flags", "radio", "weather"],
+  },
+  { id: "quali", ids: ["delta", "cornerdelta", "sectors", "telemetry", "trackmap", "tyres"] },
+  { id: "stream", ids: ["standings", "trackmap", "telemetry", "radio", "flags"] },
+];
+
+/**
+ * Emplacement d'un widget dans un profil tout fait : bord d'accroche horizontal
+ * (`l` gauche, `c` centre, `r` droite) et vertical (`t` haut, `b` bas), décalage en px
+ * depuis ce bord. Accroché aux bords, le placement tient sur 1080p, 1440p ou ultra-large.
+ */
+interface PresetSlot {
+  h: "l" | "c" | "r";
+  v: "t" | "b";
+  x: number;
+  y: number;
+}
+
+/**
+ * Hauteur prévue (px, échelle 1) des widgets des profils tout faits : mesurée sur les
+ * données d'exemple, avec de la marge pour les widgets qui grandissent en course
+ * (classement plus long, messages de la direction de course, radio).
+ */
+export const PRESET_HEIGHTS: Partial<Record<OverlayId, number>> = {
+  standings: 320,
+  relative: 220,
+  delta: 150,
+  cornerdelta: 125,
+  sectors: 190,
+  fuel: 210,
+  flags: 170,
+  radar: 240,
+  dashboard: 210,
+  stintlaps: 230,
+  tyres: 280,
+  radio: 160,
+  weather: 160,
+  telemetry: 150,
+  trackmap: 365,
+};
+
+const M = 24; // marge au bord de l'écran
+const slot = (h: PresetSlot["h"], v: PresetSlot["v"], y = M, x = M): PresetSlot => ({ h, v, x, y });
+
+/**
+ * Disposition des profils tout faits : colonnes à gauche et à droite, le haut et le bas
+ * du centre pour le delta, la direction de course ou le tableau de bord ; le centre de
+ * l'écran (la piste) reste libre. Aucun widget ne chevauche un autre (testé).
+ */
+const PRESET_LAYOUTS: Record<OverlayPresetId, Partial<Record<OverlayId, PresetSlot>>> = {
+  race: {
+    standings: slot("l", "t"),
+    relative: slot("l", "t", 360),
+    delta: slot("c", "t", M, 0),
+    fuel: slot("r", "t"),
+    flags: slot("r", "t", 250),
+    dashboard: slot("r", "b"),
+    radar: slot("c", "b", 40, 0),
+  },
+  endurance: {
+    standings: slot("l", "t"),
+    relative: slot("l", "t", 360),
+    radio: slot("l", "b"),
+    flags: slot("c", "t", M, 0),
+    dashboard: slot("c", "b", M, 0),
+    fuel: slot("r", "t"),
+    stintlaps: slot("r", "t", 250),
+    tyres: slot("r", "t", 496),
+    weather: slot("r", "b"),
+  },
+  quali: {
+    delta: slot("c", "t", M, 0),
+    cornerdelta: slot("c", "t", 190, 0),
+    sectors: slot("l", "t"),
+    telemetry: slot("l", "b"),
+    trackmap: slot("r", "t"),
+    tyres: slot("r", "b"),
+  },
+  stream: {
+    standings: slot("l", "t"),
+    radio: slot("l", "b"),
+    flags: slot("c", "t", M, 0),
+    telemetry: slot("c", "b", M, 0),
+    trackmap: slot("r", "t"),
+  },
+};
+
+/** Profil tout fait dont la sélection est exactement `ids`, sinon `null`. */
+export function presetOf(ids: OverlayId[]): OverlayPresetId | null {
+  const want = new Set(ids);
+  const p = OVERLAY_PRESETS.find((x) => x.ids.length === want.size && x.ids.every((id) => want.has(id)));
+  return p?.id ?? null;
+}
+
+/**
+ * Positions (px, coin haut-gauche de l'écran principal) des widgets d'un profil tout
+ * fait pour un écran `w` × `h`, gardées dans l'écran.
+ */
+export function presetPositions(preset: OverlayPresetId, w: number, h: number): Partial<Record<OverlayId, { x: number; y: number }>> {
+  const out: Partial<Record<OverlayId, { x: number; y: number }>> = {};
+  for (const [id, s] of Object.entries(PRESET_LAYOUTS[preset]) as [OverlayId, PresetSlot][]) {
+    const ww = OVERLAY_BY_ID[id].width;
+    const hh = PRESET_HEIGHTS[id] ?? 200;
+    const x = s.h === "l" ? s.x : s.h === "r" ? w - s.x - ww : Math.round(w / 2 + s.x - ww / 2);
+    const y = s.v === "t" ? s.y : h - s.y - hh;
+    out[id] = { x: Math.max(0, Math.min(x, w - ww)), y: Math.max(0, Math.min(y, h - hh)) };
+  }
+  return out;
+}
+
+// ── Anciens widgets fusionnés (2026-12-09, D-46) ────────────────────────────
+
+/** Ancien identifiant → widget qui l'a absorbé (adresses VR / OBS comprises). */
+export const LEGACY_OVERLAY_IDS: Record<string, OverlayId> = {
+  endurance: "dashboard",
+  tracklimits: "flags",
+  coach: "radio",
+  speed: "telemetry",
+};
+
+/** Réglages stockés d'un overlay, forme minimale utile à la migration. */
+interface StoredOverlay {
+  enabled?: boolean;
+  x?: number;
+  y?: number;
+  scale?: number;
+  opacity?: number;
+  hideInPits?: boolean;
+  sessions?: Partial<Record<OverlaySessionKind, boolean>>;
+  content?: Record<string, boolean>;
+}
+
+/**
+ * Convertit une configuration enregistrée avant les fusions : un ancien widget
+ * activé active le widget qui l'absorbe, avec seulement la partie qui le remplace
+ * (et sa place à l'écran si le widget d'accueil n'était pas déjà affiché). Un
+ * widget d'accueil déjà affiché garde sa place et gagne la partie fusionnée. Les
+ * anciennes clés sont retirées. Sans ancienne clé, renvoie l'objet tel quel.
+ */
+export function migrateLegacyOverlays<T extends StoredOverlay>(
+  stored: Record<string, T> | undefined,
+): Record<string, T> | undefined {
+  if (!stored || !Object.keys(LEGACY_OVERLAY_IDS).some((k) => k in stored)) return stored;
+  const out: Record<string, StoredOverlay> = { ...stored };
+  const on = (o: StoredOverlay | undefined) => !!o?.enabled;
+  const frame = (o: StoredOverlay): StoredOverlay => ({
+    enabled: true,
+    x: o.x,
+    y: o.y,
+    scale: o.scale,
+    opacity: o.opacity,
+    hideInPits: o.hideInPits,
+    sessions: o.sessions,
+  });
+  /** Ancien seul → l'accueil prend sa place avec `alone` ; les deux → `both` ajouté. */
+  const fold = (
+    legacy: string,
+    host: OverlayId,
+    alone: (o: StoredOverlay) => Record<string, boolean>,
+    both: (o: StoredOverlay) => Record<string, boolean>,
+    hostOnly: Record<string, boolean>,
+  ) => {
+    const o = out[legacy];
+    const h = out[host];
+    delete out[legacy];
+    if (on(o) && !on(h)) {
+      out[host] = { ...h, ...frame(o!), content: { ...(h?.content ?? {}), ...alone(o!) } };
+    } else if (on(o) && on(h)) {
+      out[host] = { ...h, content: { ...(h!.content ?? {}), ...both(o!) } };
+    } else if (on(h)) {
+      out[host] = { ...h, content: { ...hostOnly, ...(h!.content ?? {}) } };
+    }
+  };
+  const c = (o: StoredOverlay, k: string) => o.content?.[k] !== false;
+
+  if ("endurance" in out)
+    fold(
+      "endurance",
+      "dashboard",
+      (o) => ({
+        position: c(o, "position"),
+        laps: false,
+        timeLeft: false,
+        lastLap: c(o, "lapTimes"),
+        bestLap: c(o, "lapTimes"),
+        stint: c(o, "stint"),
+        pitstops: true,
+        fuel: false,
+      }),
+      (o) => ({ stint: c(o, "stint"), pitstops: true }),
+      { stint: false, pitstops: false, timeLeft: false },
+    );
+  if ("tracklimits" in out)
+    fold(
+      "tracklimits",
+      "flags",
+      () => ({ banner: false, sectors: false, trackLimits: true }),
+      () => ({ trackLimits: true }),
+      { trackLimits: false },
+    );
+  if ("coach" in out)
+    fold(
+      "coach",
+      "radio",
+      (o) => ({ radioLines: false, coachAnswers: true, hideIdle: c(o, "coachHideIdle") }),
+      () => ({ radioLines: true, coachAnswers: true }),
+      { coachAnswers: false },
+    );
+  if ("speed" in out)
+    fold(
+      "speed",
+      "telemetry",
+      (o) => ({
+        speed: c(o, "current"),
+        gear: false,
+        rpm: false,
+        pedals: false,
+        trace: false,
+        shiftAnim: false,
+        lockup: false,
+        minMax: true,
+      }),
+      () => ({ minMax: true }),
+      { minMax: false },
+    );
+  return out as Record<string, T>;
+}
 
 export const OVERLAY_BY_ID: Record<OverlayId, OverlayDef> = Object.fromEntries(
   OVERLAY_DEFS.map((d) => [d.id, d]),

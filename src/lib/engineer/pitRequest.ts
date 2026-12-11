@@ -22,10 +22,30 @@ export type FuelOrder =
 
 export type Compound = "soft" | "medium" | "hard" | "wet" | "dry";
 
+export type Wheel = "fl" | "fr" | "rl" | "rr";
+
 export interface TyreOrder {
   kind: "change" | "keep";
-  axle: "all" | "front" | "rear";
+  /** Essieu (avant / arrière) ou côté (gauche / droit) ; « all » = les quatre. */
+  axle: "all" | "front" | "rear" | "left" | "right";
+  /** Roues nommées une à une (« avant gauche ») : l'emportent sur `axle`. */
+  wheels?: Wheel[];
   compound?: Compound;
+}
+
+/** Réglage du menu qu'on monte ou baisse d'un cran (aileron, grille, écopes, ratio). */
+export type AdjustPart = "wing" | "frontWing" | "grille" | "ducts" | "ductsFront" | "ductsRear" | "ratio";
+
+export interface AdjustOrder {
+  part: AdjustPart;
+  /** +1 = cran au-dessus dans le menu, −1 = en dessous. */
+  dir?: 1 | -1;
+  /** Nombre de crans (défaut 1). */
+  steps?: number;
+  /** Valeur visée (« aileron 7 », « ratio 0.95 »). */
+  value?: number;
+  /** Ratio : la valeur conseillée (mesurée en piste). */
+  advised?: boolean;
 }
 
 export interface PitOrder {
@@ -33,6 +53,8 @@ export interface PitOrder {
   tyres?: TyreOrder;
   repair?: "all" | "body" | "none";
   penalty?: boolean;
+  /** Aileron, grille, écopes de freins, ratio d'essence. */
+  adjust?: AdjustOrder[];
   /** Le pilote annonce qu'il rentre (« je rentre », « box ce tour »). */
   box?: boolean;
 }
@@ -40,10 +62,10 @@ export interface PitOrder {
 /** Nombre de réglages demandés (la seule annonce « je rentre » n'en est pas un). */
 export function orderSize(o: PitOrder | null): number {
   if (!o) return 0;
-  return (o.fuel ? 1 : 0) + (o.tyres ? 1 : 0) + (o.repair ? 1 : 0) + (o.penalty ? 1 : 0);
+  return (o.fuel ? 1 : 0) + (o.tyres ? 1 : 0) + (o.repair ? 1 : 0) + (o.penalty ? 1 : 0) + (o.adjust?.length ?? 0);
 }
 
-interface Lex {
+export interface Lex {
   /** Question, condition, constat ou tiers : pas un ordre. */
   notOrder: RegExp;
   /** Mots de correction (« 20 non 25 »). */
@@ -59,6 +81,10 @@ interface Lex {
   change: RegExp;
   front: RegExp;
   rear: RegExp;
+  left: RegExp;
+  right: RegExp;
+  /** Roues une à une (« avant gauche »). */
+  wheels: [Wheel, RegExp][];
   keep: RegExp;
   compounds: [Compound, RegExp][];
   repairAll: RegExp;
@@ -70,6 +96,15 @@ interface Lex {
   exceptFuel: RegExp;
   exceptTyres: RegExp;
   box: RegExp;
+  /** Pièces réglables (ordre : du plus précis au plus général). */
+  parts: [AdjustPart, RegExp][];
+  /** Monter (plus d'aileron, fermer la grille ou les écopes) / baisser. */
+  up: RegExp;
+  down: RegExp;
+  /** « N crans ». */
+  steps: RegExp;
+  /** Ratio conseillé (mesuré). */
+  advised: RegExp;
 }
 
 const N = "(\\d{1,3}(?:\\.\\d+)?)";
@@ -91,25 +126,33 @@ const LEX: Record<string, Lex> = {
       [/(^| )(un|1) quart (du|de|d un) reservoir( |$)/, 25],
     ],
     change:
-      /(^| )((change|changer|changez|mets|mettre|monte|chausse|passe) (moi )?(les |des |4 |de |du )?(pneus|gommes|roues|train|neufs)|(4|tous les) pneus|pneus neufs|nouveaux pneus|change (les |tous les )?pneus)( |$)/,
-    front: /(^| )(pneus avant|l avant|a l avant|train avant|avant seulement|que l avant)( |$)/,
-    rear: /(^| )(pneus arriere|l arriere|a l arriere|train arriere|arriere seulement|que l arriere)( |$)/,
+      /(^| )((change|changer|changez|mets|mettre|monte|chausse|passe|remplace) (moi )?(les |des |4 |2 |de |du |deux )*(pneus|gommes|roues|train|neufs)|(4|2|tous les|les 2) pneus|pneus neufs|nouveaux pneus|change (les |tous les )?pneus)( |$)/,
+    front: /(^| )(pneus avant|l avant|a l avant|train avant|avant seulement|que l avant|(pneus|roues|gommes|pluies?|softs?|tendres?|souples?|mediums?|durs?|inters?|slicks?) (de )?devant|les 2 avant)( |$)/,
+    rear: /(^| )(pneus arriere|l arriere|a l arriere|train arriere|arriere seulement|que l arriere|(pneus|roues|gommes|pluies?|softs?|tendres?|souples?|mediums?|durs?|inters?|slicks?) (de )?derriere|les 2 arriere)( |$)/,
+    left: /(^| )((pneus|roues|gommes) (du cote )?gauches?|cote gauche|la gauche seulement|que la gauche|a gauche seulement)( |$)/,
+    right: /(^| )((pneus|roues|gommes) (du cote )?droits?|cote droit|la droite seulement|que la droite|a droite seulement)( |$)/,
+    wheels: [["fl", /(^| )avant gauche( |$)/], ["fr", /(^| )avant droite?( |$)/], ["rl", /(^| )arriere gauche( |$)/], ["rr", /(^| )arriere droite?( |$)/]],
     keep: /(^| )(pas de pneus|garde (les |mes )?pneus|on garde (les )?pneus|ne change pas (les )?pneus|on laisse (les )?pneus|touche pas aux pneus|memes pneus|aucun pneu|on ne change pas les pneus)( |$)/,
     compounds: [
-      ["soft", /(^| )(tendres?|softs?)( |$)/],
+      ["soft", /(^| )(tendres?|softs?|souples?|mous|molles?|pneus? soft)( |$)/],
       ["medium", /(^| )(mediums?|mediuns?)( |$)/],
-      ["hard", /(^| )(durs|hards?)( |$)/],
-      ["wet", /(^| )(pluies?|pneus pluie|wets?|intermediaires?|inters?)( |$)/],
+      ["hard", /(^| )(durs?|hards?)( |$)/],
+      ["wet", /(^| )(pluies?|pneus pluie|wets?|intermediaires?|inters?|mouilles?|pneus? (de |pour la )?pluie|pneus? mouilles?|rain)( |$)/],
       ["dry", /(^| )(slicks?|secs)( |$)/],
     ],
-    repairAll: /(^| )(repare tout|reparation complete|repare toute la voiture|on repare|repare la voiture|repare les degats)( |$)/,
-    repairBody: /(^| )(repare (la )?carrosserie|carrosserie seulement|que la carrosserie)( |$)/,
-    repairNone: /(^| )(ne repare rien|ne repare pas|pas de reparation|on ne repare pas|laisse les degats|pas la peine de reparer)( |$)/,
+    repairAll: /(^| )((repare|reparer|repares|reparez|repars|repart|reparons)( moi| nous| nous)? (tout|tous|toute|toutes|le tout|la voiture|l auto|la caisse|toute la voiture|les degats|tous les degats|le chassis|la suspension|les suspensions|le moteur|la boite)|repartout|tout reparer|tout repare|reparer tout|reparation (complete|totale|generale)|reparations (completes|totales)|on repare(?! pas| rien)( tout)?|fais (les|toutes les)? reparations|fais reparer|(il )?faut reparer|(tu )?peux (tu )?reparer|on peut reparer|remets (la voiture|l auto|nous)( nous)? en etat|repare (moi |nous )?(ca|tout ca|c est tout))( |$)/,
+    repairBody: /(^| )((repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(la )?carrosserie|carrosserie (seulement|uniquement)|que la carrosserie|juste la carrosserie|uniquement la carrosserie)( |$)/,
+    repairNone: /(^| )(ne repare (rien|pas)|ne reparez (rien|pas)|ne reparer (rien|pas)|repare rien|reparer rien|pas de reparations?|aucune reparation|sans reparer|sans reparation|on ne repare (pas|rien)|on repare pas|laisse (tomber )?les reparations|laisse les degats|pas la peine de reparer|ne t occupe pas des reparations)( |$)/,
     penalty: /(^| )(purge|sers|fais) (la |ma )?penalite( |$)/,
     except: /(^| )tout sauf (l |la |le |les )?(essence|carburant|plein|energie|pneus|gommes|reparations?)( |$)/,
     exceptFuel: /essence|carburant|plein|energie/,
     exceptTyres: /pneus|gommes/,
     box: /(^| )(je rentre|je box|on box|box box|box ce tour|je m arrete|je fais (mon|un) arret|je passe au stand|je rentre ce tour)( |$)/,
+    parts: [["frontWing", /(^| )aileron avant( |$)/], ["wing", /(^| )(aileron|appui)( arriere)?( |$)/], ["grille", /(^| )(grille|calandre|cache radiateur|radiateur|adhesif radiateur)( |$)/], ["ductsFront", /(^| )(ecopes?|conduits?|prises?)( de freins?| des freins)?( a l)? avant( |$)/], ["ductsRear", /(^| )(ecopes?|conduits?|prises?)( de freins?| des freins)?( a l)? arriere( |$)/], ["ducts", /(^| )(ecopes?( de freins?| des freins)?|conduits? de freins?|prises? de freins?|refroidissement des freins)( |$)/], ["ratio", /(^| )(ratio|rapport (essence|carburant))( |$)/]],
+    up: /(^| )(ajoute|rajoute|plus d|plus de|monte|augmente|ferme|bouche|scotche|davantage|\+)( |$)/,
+    down: /(^| )(enleve|retire|moins d|moins de|baisse|diminue|ouvre|reduis|reduit|debouche)( |$)/,
+    steps: /(^| )(\d{1,2}) (crans?|clics?|points?|positions?)( |$)/,
+    advised: /(^| )(conseille|recommande|mesure|bon ratio|le bon)( |$)/,
   },
   en: {
     notOrder:
@@ -130,22 +173,30 @@ const LEX: Record<string, Lex> = {
       /(^| )((change|fit|put on|bolt on|give me) (the |new |fresh |4 |all )*(tyres|tires|softs?|mediums?|hards?|wets?|inters?|slicks?)|(4|four) (new |fresh )?(tyres|tires)|new (tyres|tires)|fresh (tyres|tires))( |$)/,
     front: /(^| )(front (tyres|tires)|fronts|front only|only the front)( |$)/,
     rear: /(^| )(rear (tyres|tires)|rears|rear only|only the rear)( |$)/,
+    left: /(^| )(left (side|tyres|tires|ones)|left side only|lefts)( |$)/,
+    right: /(^| )(right (side|tyres|tires|ones)|right side only|rights)( |$)/,
+    wheels: [["fl", /(^| )(front left|left front)( |$)/], ["fr", /(^| )(front right|right front)( |$)/], ["rl", /(^| )(rear left|left rear)( |$)/], ["rr", /(^| )(rear right|right rear)( |$)/]],
     keep: /(^| )(no (tyres|tires|tyre change|tire change)|keep (the |my )?(tyres|tires)|same (tyres|tires)|don t change (the )?(tyres|tires)|leave (the )?(tyres|tires))( |$)/,
     compounds: [
-      ["soft", /(^| )softs?( |$)/],
+      ["soft", /(^| )(softs?|softer)( |$)/],
       ["medium", /(^| )mediums?( |$)/],
       ["hard", /(^| )hards?( |$)/],
-      ["wet", /(^| )(wets?|rain (tyres|tires)|inters?|intermediates?)( |$)/],
+      ["wet", /(^| )(wets?|rains?|rain (tyres|tires)|inters?|intermediates?|full wets?)( |$)/],
       ["dry", /(^| )(slicks?|dry (tyres|tires))( |$)/],
     ],
-    repairAll: /(^| )(repair (everything|all|it|the car|the damage)|fix (everything|it|the car|the damage)|full repair)( |$)/,
-    repairBody: /(^| )(repair (the )?bodywork|bodywork only)( |$)/,
-    repairNone: /(^| )(no repairs?|don t (repair|fix)|skip (the )?repairs?|leave the damage)( |$)/,
+    repairAll: /(^| )((repair|fix) (everything|all|it all|it|it up|the car|the damage|all the damage|her up)|full repairs?|do (the |all the )?repairs|repairs please)( |$)/,
+    repairBody: /(^| )((repair|fix) (the |just the |only the )?bodywork|bodywork only|just the bodywork)( |$)/,
+    repairNone: /(^| )(no repairs?|don t (repair|fix)( anything| it)?|skip (the )?repairs?|leave the damage|no fixing)( |$)/,
     penalty: /(^| )(serve (the |my )?penalty)( |$)/,
     except: /(^| )(everything|all) (but|except) (the )?(fuel|gas|energy|tyres|tires|repairs?)( |$)/,
     exceptFuel: /fuel|gas|energy/,
     exceptTyres: /tyres|tires/,
     box: /(^| )(box (this lap|box)|i m (boxing|pitting|coming in)|pitting this lap|coming in this lap|box now)( |$)/,
+    parts: [["frontWing", /(^| )front wing( |$)/], ["wing", /(^| )(rear wing|wing|downforce)( |$)/], ["grille", /(^| )(grille|grill|radiator( cover| tape)?|rad tape)( |$)/], ["ductsFront", /(^| )front (brake )?ducts?( |$)/], ["ductsRear", /(^| )rear (brake )?ducts?( |$)/], ["ducts", /(^| )(brake ducts?|ducts|brake cooling)( |$)/], ["ratio", /(^| )(fuel )?ratio( |$)/]],
+    up: /(^| )(add|more|increase|raise|up|close|tape( up)?|plus)( |$)/,
+    down: /(^| )(remove|less|reduce|decrease|lower|down|open|take off|minus)( |$)/,
+    steps: /(^| )(\d{1,2}) (clicks?|steps?|notches?|positions?)( |$)/,
+    advised: /(^| )(recommended|advised|measured|suggested|right one|correct)( |$)/,
   },
   es: {
     notOrder:
@@ -166,22 +217,30 @@ const LEX: Record<string, Lex> = {
       /(^| )((cambia|pon|ponme|monta) (los |unos |4 )?(neumaticos|ruedas|gomas|blandos|medios|duros|de lluvia)|(4|cuatro) (neumaticos|ruedas|gomas)|neumaticos nuevos|ruedas nuevas)( |$)/,
     front: /(^| )(neumaticos delanteros|ruedas delanteras|solo delante|delanteros)( |$)/,
     rear: /(^| )(neumaticos traseros|ruedas traseras|solo detras|traseros)( |$)/,
+    left: /(^| )((neumaticos|ruedas) (del lado )?izquierd[oa]s|lado izquierdo|solo (la )?izquierda)( |$)/,
+    right: /(^| )((neumaticos|ruedas) (del lado )?derech[oa]s|lado derecho|solo (la )?derecha)( |$)/,
+    wheels: [["fl", /(^| )delanter[oa] izquierd[oa]( |$)/], ["fr", /(^| )delanter[oa] derech[oa]( |$)/], ["rl", /(^| )traser[oa] izquierd[oa]( |$)/], ["rr", /(^| )traser[oa] derech[oa]( |$)/]],
     keep: /(^| )(sin neumaticos|no cambies (los )?neumaticos|mismos neumaticos|deja los neumaticos|nada de neumaticos)( |$)/,
     compounds: [
-      ["soft", /(^| )(blandos?|softs?)( |$)/],
-      ["medium", /(^| )(medios|mediums?)( |$)/],
+      ["soft", /(^| )(blandos?|blandas?|suaves?|softs?)( |$)/],
+      ["medium", /(^| )(medios|medianos|mediums?)( |$)/],
       ["hard", /(^| )(duros|hards?)( |$)/],
-      ["wet", /(^| )(de lluvia|lluvia|mojado|wets?|intermedios?)( |$)/],
+      ["wet", /(^| )(de lluvia|lluvia|de agua|mojados?|wets?|intermedios?)( |$)/],
       ["dry", /(^| )(slicks?|secos)( |$)/],
     ],
-    repairAll: /(^| )(repara(lo)? todo|reparacion completa|repara el coche|repara los danos)( |$)/,
-    repairBody: /(^| )(repara (la )?carroceria|solo carroceria)( |$)/,
-    repairNone: /(^| )(sin reparacion(es)?|no repares|nada de reparaciones)( |$)/,
+    repairAll: /(^| )((repara|reparar|reparame|arregla|arreglar|arreglame)(lo)? (todo|el coche|los danos|el auto)|reparalo todo|arreglalo todo|reparacion (completa|total))( |$)/,
+    repairBody: /(^| )((repara|reparar|arregla) (solo )?(la )?carroceria|solo (la )?carroceria)( |$)/,
+    repairNone: /(^| )(sin reparacion(es)?|no (repares|arregles|repararemos)( nada)?|nada de reparaciones|ninguna reparacion)( |$)/,
     penalty: /(^| )(cumple|sirve) (la |mi )?penalizacion( |$)/,
     except: /(^| )todo menos (la |el |los )?(gasolina|combustible|energia|neumaticos|ruedas|reparacion(es)?)( |$)/,
     exceptFuel: /gasolina|combustible|energia/,
     exceptTyres: /neumaticos|ruedas/,
     box: /(^| )(entro|paro esta vuelta|box esta vuelta|entro en boxes|voy a boxes)( |$)/,
+    parts: [["frontWing", /(^| )aleron delantero( |$)/], ["wing", /(^| )(aleron( trasero)?|carga aerodinamica)( |$)/], ["grille", /(^| )(rejilla|radiador|cinta del radiador)( |$)/], ["ductsFront", /(^| )(conductos?|tomas?) de (los )?frenos? delanter[oa]s?( |$)/], ["ductsRear", /(^| )(conductos?|tomas?) de (los )?frenos? traser[oa]s?( |$)/], ["ducts", /(^| )((conductos?|tomas?) de (los )?frenos?|refrigeracion de frenos)( |$)/], ["ratio", /(^| )(ratio|relacion de combustible)( |$)/]],
+    up: /(^| )(anade|agrega|pon mas|mas|sube|aumenta|cierra|tapa)( |$)/,
+    down: /(^| )(quita|menos|baja|reduce|disminuye|abre)( |$)/,
+    steps: /(^| )(\d{1,2}) (clics?|pasos?|puntos?|posiciones?)( |$)/,
+    advised: /(^| )(recomendad[oa]|aconsejad[oa]|medid[oa]|correct[oa])( |$)/,
   },
   de: {
     notOrder:
@@ -202,22 +261,30 @@ const LEX: Record<string, Lex> = {
       /(^| )((wechsel|wechsle|zieh|gib mir|montier) (die |neue |4 |vier )*(reifen|softs?|mediums?|weiche|harte|regenreifen)|(4|vier) (neue )?reifen|neue reifen|reifen wechseln|frische reifen)( |$)/,
     front: /(^| )(vorderreifen|reifen vorne|nur vorne|vorne)( |$)/,
     rear: /(^| )(hinterreifen|reifen hinten|nur hinten|hinten)( |$)/,
+    left: /(^| )(linke (seite|reifen)|reifen links|nur links)( |$)/,
+    right: /(^| )(rechte (seite|reifen)|reifen rechts|nur rechts)( |$)/,
+    wheels: [["fl", /(^| )(vorne links|links vorne)( |$)/], ["fr", /(^| )(vorne rechts|rechts vorne)( |$)/], ["rl", /(^| )(hinten links|links hinten)( |$)/], ["rr", /(^| )(hinten rechts|rechts hinten)( |$)/]],
     keep: /(^| )(keine reifen|reifen (drauf )?lassen|gleiche reifen|reifen bleiben|keinen reifenwechsel)( |$)/,
     compounds: [
-      ["soft", /(^| )(weiche[n]?|softs?)( |$)/],
-      ["medium", /(^| )(mittlere[n]?|mediums?)( |$)/],
-      ["hard", /(^| )(harte[n]?|hards?)( |$)/],
-      ["wet", /(^| )(regenreifen|regen|wets?|intermediates?)( |$)/],
+      ["soft", /(^| )(weich|weiche[n]?|softreifen|softs?)( |$)/],
+      ["medium", /(^| )(mittel|mittlere[n]?|mediums?)( |$)/],
+      ["hard", /(^| )(hart|harte[n]?|hards?)( |$)/],
+      ["wet", /(^| )(regenreifen|regen|nassreifen|wets?|intermediates?)( |$)/],
       ["dry", /(^| )(slicks?|trockenreifen)( |$)/],
     ],
-    repairAll: /(^| )(alles reparieren|komplett reparieren|repariere alles|reparier alles|schaden reparieren)( |$)/,
-    repairBody: /(^| )(karosserie reparieren|nur karosserie)( |$)/,
-    repairNone: /(^| )(keine reparatur(en)?|nicht reparieren)( |$)/,
+    repairAll: /(^| )(alles (reparieren|flicken)|(repariere|reparier|reparieren) (alles|das auto|den schaden|die schaden)|komplett reparieren|voll reparieren|schaden reparieren|komplette reparatur)( |$)/,
+    repairBody: /(^| )((nur )?karosserie reparieren|nur (die )?karosserie)( |$)/,
+    repairNone: /(^| )(keine reparatur(en)?|nicht reparieren|nichts reparieren|ohne reparatur)( |$)/,
     penalty: /(^| )strafe (absitzen|abbussen|antreten)( |$)/,
     except: /(^| )alles ausser (dem |den |die |der )?(sprit|benzin|energie|reifen|reparatur(en)?)( |$)/,
     exceptFuel: /sprit|benzin|energie/,
     exceptTyres: /reifen/,
     box: /(^| )(ich komme rein|box diese runde|ich gehe in die box|box box)( |$)/,
+    parts: [["frontWing", /(^| )frontflugel( |$)/], ["wing", /(^| )(heckflugel|flugel|abtrieb)( |$)/], ["grille", /(^| )(kuhlergrill|kuhlerabdeckung|kuhler|grill|tape am kuhler)( |$)/], ["ductsFront", /(^| )(vordere bremsbeluftung|bremsbeluftung vorne|bremskuhlung vorne)( |$)/], ["ductsRear", /(^| )(hintere bremsbeluftung|bremsbeluftung hinten|bremskuhlung hinten)( |$)/], ["ducts", /(^| )(bremsbeluftung|bremskuhlung|bremsschachte?)( |$)/], ["ratio", /(^| )(ratio|kraftstoffverhaltnis|sprit verhaltnis)( |$)/]],
+    up: /(^| )(mehr|erhohe|erhohen|hoch|zu|schliess|schliessen|zukleben|abkleben)( |$)/,
+    down: /(^| )(weniger|reduziere|reduzieren|runter|weg|auf|offne|offnen|ab)( |$)/,
+    steps: /(^| )(\d{1,2}) (klicks?|stufen?|raster|schritte?)( |$)/,
+    advised: /(^| )(empfohlen\w*|gemessen\w*|richtig\w*)( |$)/,
   },
   it: {
     notOrder:
@@ -238,26 +305,81 @@ const LEX: Record<string, Lex> = {
       /(^| )((cambia|metti|montami|monta) (le |delle |4 )?(gomme|pneumatici|morbide|medie|dure|rain)|(4|quattro) gomme|gomme nuove|pneumatici nuovi)( |$)/,
     front: /(^| )(gomme anteriori|anteriori|solo davanti)( |$)/,
     rear: /(^| )(gomme posteriori|posteriori|solo dietro)( |$)/,
+    left: /(^| )((gomme|ruote) (di )?sinistr[ae]|lato sinistro|solo (a )?sinistra)( |$)/,
+    right: /(^| )((gomme|ruote) (di )?destr[ae]|lato destro|solo (a )?destra)( |$)/,
+    wheels: [["fl", /(^| )anteriore sinistr[ao]( |$)/], ["fr", /(^| )anteriore destr[ao]( |$)/], ["rl", /(^| )posteriore sinistr[ao]( |$)/], ["rr", /(^| )posteriore destr[ao]( |$)/]],
     keep: /(^| )(niente gomme|tieni le gomme|stesse gomme|non cambiare (le )?gomme|lascia le gomme)( |$)/,
     compounds: [
-      ["soft", /(^| )(morbide|soft)( |$)/],
-      ["medium", /(^| )(medie|medium)( |$)/],
-      ["hard", /(^| )(dure|hard)( |$)/],
-      ["wet", /(^| )(rain|da pioggia|pioggia|da bagnato|intermedie)( |$)/],
+      ["soft", /(^| )(morbide|morbida|morbidi|softs?)( |$)/],
+      ["medium", /(^| )(medie|media|medi|mediums?)( |$)/],
+      ["hard", /(^| )(dure|dura|duri|hards?)( |$)/],
+      ["wet", /(^| )(rain|da pioggia|pioggia|da bagnato|bagnato|wets?|intermedie)( |$)/],
       ["dry", /(^| )(slick|da asciutto|asciutte)( |$)/],
     ],
-    repairAll: /(^| )(ripara tutto|riparazione completa|ripara la macchina|ripara i danni)( |$)/,
-    repairBody: /(^| )(ripara (la )?carrozzeria|solo carrozzeria)( |$)/,
-    repairNone: /(^| )(niente riparazioni|non riparare|nessuna riparazione)( |$)/,
+    repairAll: /(^| )((ripara|riparare|riparami|aggiusta|aggiustami|sistema) (tutto|la macchina|l auto|i danni)|riparazione (completa|totale))( |$)/,
+    repairBody: /(^| )((ripara|riparare) (solo )?(la )?carrozzeria|solo (la )?carrozzeria)( |$)/,
+    repairNone: /(^| )(niente riparazioni|non riparare( niente| nulla)?|nessuna riparazione|senza riparazioni?)( |$)/,
     penalty: /(^| )sconta (la )?penalita( |$)/,
     except: /(^| )tutto tranne (la |il |le |i )?(benzina|carburante|energia|gomme|pneumatici|riparazioni?)( |$)/,
     exceptFuel: /benzina|carburante|energia/,
     exceptTyres: /gomme|pneumatici/,
     box: /(^| )(rientro|box questo giro|mi fermo|entro ai box)( |$)/,
+    parts: [["frontWing", /(^| )ala anteriore( |$)/], ["wing", /(^| )(alettone|ala posteriore|ala|carico)( |$)/], ["grille", /(^| )(griglia|radiatore|nastro (sul )?radiatore)( |$)/], ["ductsFront", /(^| )(prese|condotti) (dei )?freni anterior[ei]( |$)/], ["ductsRear", /(^| )(prese|condotti) (dei )?freni posterior[ei]( |$)/], ["ducts", /(^| )((prese|condotti) (dei )?freni|raffreddamento freni)( |$)/], ["ratio", /(^| )(ratio|rapporto (benzina|carburante))( |$)/]],
+    up: /(^| )(aggiungi|piu|aumenta|alza|chiudi|tappa)( |$)/,
+    down: /(^| )(togli|meno|riduci|abbassa|diminuisci|apri)( |$)/,
+    steps: /(^| )(\d{1,2}) (click|scatti|punti|posizioni|passi)( |$)/,
+    advised: /(^| )(consigliat[oa]|misurat[oa]|giust[oa])( |$)/,
+  },
+  // Portugais du Brésil (« bota », « põe » → « poe », « tô entrando » → « to entrando »).
+  pt: {
+    notOrder:
+      /(^| )(se|quando|depende|voce acha|acha que|devo|deveria|ou nao|ele tem|ela tem|eles tem|o lider|meu companheiro|na ultima parada|como|quanto|quantos|quantas|quais|aguentam|aguenta|vao aguentar|por que|porque)( |$)|(chuva|slicks?|macios|medios|duros|pneus|combustivel|gasolina) ou /,
+    correction: "nao|desculpa|perdao|quer dizer|melhor|digo|espera|alias",
+    full: /(^| )(enche o tanque|enche|tanque cheio|completa o tanque|abastece tudo|enche de (gasolina|combustivel))( |$)/,
+    end: /(^| )((combustivel|gasolina|energia) (ate|para|pra) o (fim|final)|pra terminar|para terminar|ate o fim|ate o final|o suficiente pra terminar)( |$)/,
+    none: /(^| )(sem (combustivel|gasolina|energia)|nao (coloca|coloque|poe|bota) (combustivel|gasolina|energia)|nada de (combustivel|gasolina)|0 (litro|litros|combustivel|gasolina)|nao abastece)( |$)/,
+    litres: new RegExp(`(^| )${N} (l|litro|litros)( |$)`),
+    pct: new RegExp(`(^| )${N} por ?cento( |$)`),
+    laps: new RegExp(`(^| )(((combustivel|gasolina|energia) )?(para|pra) ${N} voltas?|${N} voltas? de (combustivel|gasolina|energia))( |$)`),
+    fractions: [
+      [/(^| )(meio tanque|(a )?metade do tanque)( |$)/, 50],
+      // « três » arrive déjà en chiffre (normalisation).
+      [/(^| )(3|tres) quartos (de|do) tanque( |$)/, 75],
+      [/(^| )(um|1) quarto (de|do) tanque( |$)/, 25],
+    ],
+    change:
+      /(^| )((troca|trocar|troque|coloca|coloque|bota|poe|monta) (os |uns |4 |2 )?(pneus|rodas|borrachas|macios|medios|duros|de chuva|slicks?)|(4|2) pneus|pneus novos|rodas novas|jogo novo)( |$)/,
+    front: /(^| )(pneus dianteiros|rodas dianteiras|dianteiros|so na frente|so os da frente|so a frente)( |$)/,
+    rear: /(^| )(pneus traseiros|rodas traseiras|traseiros|so atras|so os de tras|so a traseira)( |$)/,
+    left: /(^| )((pneus|rodas) (do lado )?esquerdos?|lado esquerdo|so (o lado )?esquerdo|so a esquerda)( |$)/,
+    right: /(^| )((pneus|rodas) (do lado )?direitos?|lado direito|so (o lado )?direito|so a direita)( |$)/,
+    wheels: [["fl", /(^| )dianteir[oa] esquerd[oa]( |$)/], ["fr", /(^| )dianteir[oa] direit[oa]( |$)/], ["rl", /(^| )traseir[oa] esquerd[oa]( |$)/], ["rr", /(^| )traseir[oa] direit[oa]( |$)/]],
+    keep: /(^| )(sem pneus|nao troca (os )?pneus|nao troque (os )?pneus|mesmos pneus|deixa os pneus|mantem os pneus|mantenha os pneus|sem troca de pneus|nada de pneus)( |$)/,
+    compounds: [
+      ["soft", /(^| )(macios?|macias?|softs?)( |$)/],
+      ["medium", /(^| )(medios?|mediums?)( |$)/],
+      ["hard", /(^| )(duros?|duras?|hards?)( |$)/],
+      ["wet", /(^| )(de chuva|chuva|molhados?|wets?|intermediarios?|inters?)( |$)/],
+      ["dry", /(^| )(slicks?|secos|de seco|pista seca)( |$)/],
+    ],
+    repairAll: /(^| )((conserta|consertar|conserte|repara|reparar|repare|arruma|arrumar|arrume) (tudo|o carro|os danos|todos os danos|a suspensao|o motor|o cambio)|reparo (completo|total)|reparos completos|faz os reparos)( |$)/,
+    repairBody: /(^| )((conserta|consertar|repara|reparar|arruma) (so |somente |apenas )?(a )?(carroceria|lataria)|so (a )?(carroceria|lataria)|apenas (a )?(carroceria|lataria))( |$)/,
+    repairNone: /(^| )(sem reparos?|sem conserto|nao (conserta|repara|conserte|repare|arruma)( nada)?|nenhum reparo|nada de reparos?|deixa os danos)( |$)/,
+    penalty: /(^| )(cumpre|cumprir|paga|pagar) (a |minha )?(penalidade|punicao)( |$)/,
+    except: /(^| )tudo menos (o |a |os )?(combustivel|gasolina|energia|pneus|rodas|reparos?)( |$)/,
+    exceptFuel: /combustivel|gasolina|energia/,
+    exceptTyres: /pneus|rodas/,
+    box: /(^| )(to entrando|estou entrando|vou entrar|entro nessa volta|entro nesta volta|box nessa volta|box nesta volta|paro nessa volta|paro nesta volta|box box|vou pro box|vou para o box)( |$)/,
+    parts: [["frontWing", /(^| )(asa dianteira|aerofolio dianteiro)( |$)/], ["wing", /(^| )(asa( traseira)?|aerofolio( traseiro)?|downforce|pressao aerodinamica)( |$)/], ["grille", /(^| )(grade|radiador|fita (no |do )?radiador)( |$)/], ["ductsFront", /(^| )(dutos?|entradas?) de (ar )?(dos )?freios? dianteir[oa]s?( |$)/], ["ductsRear", /(^| )(dutos?|entradas?) de (ar )?(dos )?freios? traseir[oa]s?( |$)/], ["ducts", /(^| )((dutos?|entradas?) de (ar )?(dos )?freios?|refrigeracao (dos )?freios?)( |$)/], ["ratio", /(^| )(ratio|relacao de combustivel|taxa de combustivel)( |$)/]],
+    up: /(^| )(adiciona|acrescenta|mais|aumenta|sobe|fecha|tampa)( |$)/,
+    down: /(^| )(tira|menos|reduz|reduza|baixa|abaixa|diminui|abre)( |$)/,
+    steps: /(^| )(\d{1,2}) (cliques?|clicks?|passos?|pontos?|posicoes|posicao|niveis|nivel)( |$)/,
+    advised: /(^| )(recomendad[oa]|aconselhad[oa]|medid[oa]|cert[oa]|corret[oa])( |$)/,
   },
 };
 
-const lexOf = (lang: string): Lex => LEX[lang.slice(0, 2).toLowerCase()] ?? LEX.en;
+/** Motifs d'une langue (le routeur reprend ceux des réparations). */
+export const lexOf = (lang: string): Lex => LEX[lang.slice(0, 2).toLowerCase()] ?? LEX.en;
 
 /** « 20 non 25 litres » → « 25 litres » (la dernière valeur dite l'emporte). */
 export function dropCorrections(norm: string, lang: string): string {
@@ -294,6 +416,65 @@ function numberIn(m: RegExpExecArray | null): number | null {
   return null;
 }
 
+/** Mots qui coupent une phrase en morceaux (« aileron plus un et grille moins »). */
+const CLAUSE_BREAK = new Set(["et", "and", "y", "und", "e", "puis", "then", "luego", "dann", "poi", "depois", "~"]);
+
+/** Ratio dit en morceaux : « 0.95 », « 0 virgule 95 », « 0 95 ». */
+const RATIO_NUM = /(^| )(\d)(?:\.(\d{1,3})| (?:virgule|point|coma|komma|punto|virgola|virgula|ponto|dot) (\d{1,3})| (\d{2,3}))?( |$)/;
+
+/**
+ * Réglages « à crans » d'une phrase : pour chaque pièce nommée, le sens (monter /
+ * baisser), le nombre de crans ou une valeur visée, pris dans son morceau de phrase.
+ * `rest` = la phrase sans ces morceaux (pour la lecture des pneus et du carburant).
+ */
+export function parseAdjust(norm: string, L: Lex): { list: AdjustOrder[]; rest: string } {
+  const toks = norm.split(" ");
+  const used = new Array<boolean>(toks.length).fill(false);
+  const list: AdjustOrder[] = [];
+  for (const [part, re] of L.parts) {
+    const g = new RegExp(re.source, "g");
+    for (const m of norm.matchAll(g)) {
+      // Position en mots de la correspondance (le groupe 1 est l'espace de tête).
+      const startCh = (m.index ?? 0) + (m[1] ? m[1].length : 0);
+      const text = m[0].trim();
+      const start = norm.slice(0, startCh).split(" ").filter(Boolean).length;
+      const end = start + text.split(" ").length; // exclusif
+      if (used.slice(start, end).some(Boolean)) continue;
+      // Morceau de phrase autour de la pièce, jusqu'aux mots de liaison.
+      let a = start;
+      while (a > 0 && !CLAUSE_BREAK.has(toks[a - 1]) && !used[a - 1]) a--;
+      let b = end;
+      while (b < toks.length && !CLAUSE_BREAK.has(toks[b]) && !used[b]) b++;
+      for (let i = a; i < b; i++) used[i] = true;
+      const clause = ` ${[...toks.slice(a, start), ...toks.slice(end, b)].join(" ")} `;
+      const o: AdjustOrder = { part };
+      const up = L.up.test(clause);
+      const down = L.down.test(clause);
+      if (up !== down) o.dir = up ? 1 : -1;
+      const st = L.steps.exec(clause);
+      if (part === "ratio") {
+        if (L.advised.test(clause)) o.advised = true;
+        const r = RATIO_NUM.exec(clause);
+        if (r) {
+          const dec = r[3] ?? r[4] ?? r[5];
+          const v = Number(dec ? `${r[2]}.${dec}` : r[2]);
+          if (v >= 0.3 && v <= 3) o.value = v;
+        }
+      } else if (st) o.steps = Math.min(10, Math.max(1, Number(st[2])));
+      else {
+        const n = /(^| )(\d{1,3}(?:\.\d+)?)( |$)/.exec(clause);
+        if (n) {
+          if (o.dir) o.steps = Math.min(10, Math.max(1, Math.round(Number(n[2]))));
+          else o.value = Number(n[2]);
+        }
+      }
+      if (o.dir || o.value != null || o.advised) list.push(o);
+    }
+  }
+  const rest = toks.map((w, i) => (used[i] ? "~" : w)).join(" ");
+  return { list, rest };
+}
+
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
   return lexOf(lang).notOrder.test(` ${norm} `.replace(/\s+/g, " ").trim());
@@ -306,8 +487,12 @@ export function notAnOrder(norm: string, lang: string): boolean {
 export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
   if (!normIn || L.notOrder.test(normIn)) return null;
-  const norm = dropCorrections(normIn, lang);
   const order: PitOrder = {};
+  // Aileron, grille, écopes, ratio : lus d'abord, puis retirés de la phrase pour que
+  // « ouvre les écopes à l'avant » ne devienne pas « pneus avant ».
+  const adj = parseAdjust(dropCorrections(normIn, lang), L);
+  if (adj.list.length) order.adjust = adj.list;
+  const norm = adj.rest;
 
   // Carburant : la dernière mention l'emporte.
   const fuelHits: { at: number; o: FuelOrder }[] = [];
@@ -344,13 +529,29 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
     }
   }
   const changeAt = Math.max(lastAt(norm, L.change), compoundAt);
-  const frontAt = lastAt(norm, L.front);
-  const rearAt = lastAt(norm, L.rear);
-  const tyreTalk = changeAt >= 0 || ((frontAt >= 0 || rearAt >= 0) && keepAt < 0);
+  // Roues nommées une à une (« avant gauche ») : retirées avant de chercher l'essieu.
+  const wheels: Wheel[] = [];
+  let sides = norm;
+  for (const [w, re] of L.wheels) {
+    if (re.test(sides)) wheels.push(w);
+    sides = sides.replace(new RegExp(re.source, "g"), " ~ ");
+  }
+  const frontAt = lastAt(sides, L.front);
+  const rearAt = lastAt(sides, L.rear);
+  const leftAt = lastAt(sides, L.left);
+  const rightAt = lastAt(sides, L.right);
+  const where = Math.max(frontAt, rearAt, leftAt, rightAt);
+  const tyreTalk = changeAt >= 0 || ((where >= 0 || wheels.length > 0) && keepAt < 0);
   if (keepAt >= 0 && keepAt >= changeAt) order.tyres = { kind: "keep", axle: "all" };
   else if (tyreTalk) {
-    const axle = frontAt > rearAt ? "front" : rearAt > frontAt ? "rear" : "all";
-    order.tyres = { kind: "change", axle, ...(compound ? { compound } : {}) };
+    const axle: TyreOrder["axle"] =
+      where < 0 ? "all" : where === frontAt ? "front" : where === rearAt ? "rear" : where === leftAt ? "left" : "right";
+    order.tyres = {
+      kind: "change",
+      axle: wheels.length ? "all" : axle,
+      ...(wheels.length ? { wheels: [...wheels].sort() } : {}),
+      ...(compound ? { compound } : {}),
+    };
   }
 
   // Réparation : dernière mention.
@@ -389,7 +590,7 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
 
 /** La phrase parle du stand (pour tenter l'IA quand les motifs n'ont rien compris). */
 const PIT_WORDS =
-  /(^| )(stand|stands|box|pit|pits|boxes|boxen|pneus?|gommes?|tyres?|tires?|neumaticos|reifen|gomme|essence|carburant|plein|fuel|gas|gasolina|combustible|sprit|benzin|benzina|carburante|energie|energy|energia|reservoir|tank|deposito|serbatoio|repar\w*|ripar\w*)( |$)/;
+  /(^| )(stand|stands|box|pit|pits|boxes|boxen|pneus?|gommes?|tyres?|tires?|neumaticos|reifen|gomme|essence|carburant|plein|fuel|gas|gasolina|combustible|sprit|benzin|benzina|carburante|energie|energy|energia|reservoir|tank|deposito|serbatoio|repar\w*|ripar\w*|aileron|wing|aleron|flugel|alettone|grille|radiateur|radiator|ecopes?|ducts?|ratio|parada|combustivel|tanque|consert\w*|asa|aerofolio|radiador|dutos?)( |$)/;
 
 export function mentionsPit(norm: string): boolean {
   return PIT_WORDS.test(norm);
@@ -445,12 +646,12 @@ export function parsePitOrderJson(raw: string): PitOrder | null {
 }
 
 /** Consigne de l'IA de secours (extraction stricte, réponse JSON seule). */
-export const PIT_ORDER_AI_PROMPT = `You extract PIT STOP ORDERS from one radio sentence of a race driver (any of French, English, Spanish, German, Italian; imperfect speech-to-text).
+export const PIT_ORDER_AI_PROMPT = `You extract PIT STOP ORDERS from one radio sentence of a race driver (any of French, English, Spanish, German, Italian, Brazilian Portuguese; imperfect speech-to-text).
 Reply with ONE JSON object only, no text around it:
 {"acte": "ordre"|"question"|"constat"|"condition"|"tiers", "box": true|null, "carburant": null|{"sorte": "plein"|"zero"|"litres"|"pct"|"tours"|"fin", "valeur": number|null}, "pneus": "changer"|"garder"|null, "essieu": "avant"|"arriere"|null, "gomme": "soft"|"medium"|"hard"|"wet"|"dry"|null, "reparation": "oui"|"non"|null}
 Rules:
 - "acte" is "ordre" only if the driver ORDERS something for HIS OWN next stop. A question (even without "?"), a statement or story in the past, a condition ("if", "it depends"), a vague wish, or a sentence about another driver: set every other field to null.
-- box true if the driver says he is coming in (box this lap, je rentre, entro, ich komme rein, rientro).
+- box true if the driver says he is coming in (box this lap, je rentre, entro, ich komme rein, rientro, to entrando).
 - carburant: plein = fill up / 100 %; zero = no fuel / everything but fuel; litres + valeur; pct + valeur (half tank = 50, a quarter = 25); tours + number of laps; fin = enough to finish. On a correction ("20 no 25") keep the LAST value. Numbers in words become digits.
 - pneus: changer (all or part, a named compound, new tyres); garder (no tyres, keep them, same tyres). essieu only if he names front or rear. gomme only if he names a compound.
 - reparation: oui / non (no repairs, leave the damage). Merely mentioning damage is not an order.

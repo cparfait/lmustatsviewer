@@ -51,6 +51,12 @@ export function prepFreesLocalAlerts(outcome: string, generated: number, failed:
  */
 export const CLOUD_PREP_KEYS: readonly string[] = [
   "vFlagGreen",
+  "vCrippled",
+  "vStart30",
+  "vStart10",
+  "vChequered",
+  "vTrackSlippery",
+  "vTrackWet",
   "vColdTyres",
   "vTyreWear",
   "vTyreOverheat",
@@ -97,6 +103,9 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vPenMenuSet",
   "vLapCancelled",
   "vTyresReady",
+  "vRetiredAheadDirect",
+  "vRetiredAheadAnon",
+  "vDqAheadAnon",
   "vTyreStockNone",
   "vTyreStockOneSet",
   "vGridFuelTight",
@@ -107,6 +116,7 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vCautionStay",
   "vFuelBeforeEnergy",
   "vTrackLimitsPace",
+  "vLapInvalidated",
   // Cause du tête-à-queue (analyses de séance).
   "vSpinBrake",
   "vSpinLift",
@@ -123,6 +133,8 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
 export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vFlagYellow",
   "vFlagFcy",
+  "vFcyPrep",
+  "vFcyCount",
   "vFlagStopped",
   "vBoxBox",
   "vPitGo",
@@ -157,9 +169,11 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vPenEnterPits",
   "vPitEntrySoon",
   "vHazardAhead",
+  "vWrongWayCar",
   "vBoxCount1",
   "vBoxNow",
   "vRejoinWait",
+  "vRejoinWaitOff",
 ];
 
 /**
@@ -183,6 +197,8 @@ export const CLOUD_PREP_ANSWER_KEYS: readonly string[] = [
   "coach.voiceAck1",
   "coach.voiceAck2",
   "coach.voiceAck3",
+  // « Ingénieur » seul : « je t'écoute » (`useCoachVoice.ts`).
+  "coach.wakeAck",
   "coach.voiceUnclear",
   "coach.voiceUnavailable",
   "coach.voiceNotUnderstood",
@@ -199,10 +215,18 @@ export const CLOUD_PREP_ANSWER_KEYS: readonly string[] = [
   "coach.guardNoData",
   "coach.guardNoAction",
   "coach.guardUnsure",
+  // Question qui demande le coach IA, sans lui (`engineer/ask.ts`).
+  "onboardingVoice.testNeedsAi",
+  // Bilan au box sans défaut (`useBoxDebrief.ts`).
+  "lab.debrief.sayBalanced",
 ];
 
-/** Gabarits parlés de `live.*` : annonces (`v…`), réponses (`sp…`), notes vocales (`note…`). */
-const SPOKEN_LIVE = /^(v|sp|note)[A-Z]/;
+/**
+ * Gabarits parlés de `live.*` : annonces (`v…`), réponses (`sp…`, `a…` de
+ * `engineer/answers.ts`), notes vocales (`note…`) et réponses aux ordres du stand
+ * (`pitCmd…`, `pitReq…`, `pitAdj…`, `pitNext…`, `pitEnergy…`, `pitLoss…`).
+ */
+const SPOKEN_LIVE = /^(v|sp|a|note|pit(?:Cmd|Req|Adj|Next|Energy|Loss|Say))[A-Z]/;
 
 /**
  * **Toutes** les phrases fixes (sans variable) que l'ingénieur peut dire, lues dans
@@ -223,6 +247,23 @@ export function spokenFixedKeys(live: Record<string, unknown> | undefined): stri
  * en ligne ne les dit que préparées, donc préparées pour chacune des 4 roues.
  */
 export const CLOUD_PREP_WHEEL_KEYS: readonly string[] = ["vPunctureWheel", "vWheelDetachedWheel"];
+
+/**
+ * Annonces à cause nommée (`{{cause}}`) : pénalité typée et disqualification. Les
+ * causes forment une liste fermée (`live.<ns>.*`) : chaque phrase est préparée
+ * entière, une par cause, pour que la voix préparée la dise sans Piper.
+ */
+export const CLOUD_PREP_CAUSE_KEYS: readonly { key: string; ns: "penCause" | "dqCause" }[] = [
+  { key: "vPen_stopGo", ns: "penCause" },
+  { key: "vPen_driveThrough", ns: "penCause" },
+  { key: "vPen_time", ns: "penCause" },
+  { key: "vDisqualified", ns: "dqCause" },
+];
+
+/** Un gabarit à cause nommée, rendu pour chaque cause. */
+export function causeTemplates(tpl: string, causes: string[]): string[] {
+  return causes.map((c) => tpl.replace(/\{\{\s*cause\s*\}\}/g, c));
+}
 /** Clés `live.wheelVoice.*`, dans l'ordre des roues de la télémétrie. */
 export const WHEEL_VOICE_KEYS = ["fl", "fr", "rl", "rr"] as const;
 

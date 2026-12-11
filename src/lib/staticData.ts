@@ -11,16 +11,14 @@
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export type CarClass = "Hypercar" | "LMP2_WEC" | "LMP2_ELMS" | "LMP3" | "GT3" | "GTE" | "NASCAR";
+export type CarClass = "Hypercar" | "LMP2_WEC" | "LMP2_ELMS" | "LMP3" | "GT3" | "GTE" | "Innovative";
 
-export type LmuCarCategory = "hyper" | "lmp2" | "lmp3" | "gt3" | "gte" | "nascar";
+export type LmuCarCategory = "hyper" | "lmp2" | "lmp3" | "gt3" | "gte" | "innovative";
 
 export interface LmuCar {
   model: string;
   category: LmuCarCategory;
 }
-
-export type Tier = "Alien" | "Pro" | "Semi-Pro" | "Amateur" | "Offline";
 
 // ─── Classes — en dur (dépend du backend Rust `models.rs`) ──────────────────
 
@@ -35,7 +33,7 @@ export const CAR_CLASS_LABELS: Record<string, string> = {
   LMP3: "LMP3",
   GT3: "GT3",
   GTE: "GTE",
-  NASCAR: "NASCAR",
+  Innovative: "Innovative",
 };
 
 /** `color` : texte en thème sombre ; `light` : texte en thème clair (teintes du site, plus lisibles). */
@@ -50,7 +48,7 @@ export const CAR_CLASS_COLORS: Record<string, { color: string; background: strin
   LMP3:        { color: "#c084fc", light: "#7e3fc9", background: "rgba(192,132,252,0.15)" },
   GT3:         { color: "#4ade80", light: "#15803d", background: "rgba(74,222,128,0.15)" },
   GTE:         { color: "#fb923c", light: "#c2570c", background: "rgba(251,146,60,0.15)" },
-  NASCAR:      { color: "#facc15", light: "#a16207", background: "rgba(250,204,21,0.15)" },
+  Innovative:  { color: "#facc15", light: "#a16207", background: "rgba(250,204,21,0.15)" },
 };
 
 export const CAR_CLASS_SOLID_COLORS: Record<string, { color: string; background: string; border?: string }> = {
@@ -64,7 +62,7 @@ export const CAR_CLASS_SOLID_COLORS: Record<string, { color: string; background:
   LMP3:        { color: "#ffffff", background: "#a855f7" },
   GT3:         { color: "#ffffff", background: "#22c55e" },
   GTE:         { color: "#ffffff", background: "#f97316" },
-  NASCAR:      { color: "#1f2937", background: "#eab308" },
+  Innovative:  { color: "#1f2937", background: "#eab308" },
 };
 
 /**
@@ -73,16 +71,31 @@ export const CAR_CLASS_SOLID_COLORS: Record<string, { color: string; background:
  * inconnue garde son nom (couleur dérivée, cf. `classSolidColor`).
  */
 /**
- * Classe NASCAR (LMU 1.5 : Chevrolet Camaro ZL1 « Garage 56 »). Le nom exact de
- * la classe dans les fichiers du jeu n'est pas encore connu (1.5 non installée
- * lors de l'ajout) : on accepte « NASCAR », « Garage 56 » / « Garage56 » / « G56 ».
+ * Classe « Innovative » du jeu (LMU 1.5), nom relevé dans les résultats le 2026-12-08
+ * (`<CarClass>Innovative`, `<Category>WEC 2023, Innovative, Chevrolet Camaro ZL1`) et
+ * affiché tel quel. La classe peut accueillir d'autres voitures plus tard : « NASCAR »
+ * ne la désigne PAS, il désigne la Camaro seule (`mentionsNascar` / `isNascarCar`).
  */
-export function isNascarClass(raw: string | null | undefined): boolean {
-  return /nascar|garage[\s_-]*56|(^|[^a-z0-9])g56([^a-z0-9]|$)/i.test(raw ?? "");
+export function isInnovativeClass(raw: string | null | undefined): boolean {
+  return /innovative/i.test(raw ?? "");
+}
+
+/** « NASCAR », « Garage 56 », « G56 » cités dans un texte (question, commande vocale). */
+export function mentionsNascar(text: string | null | undefined): boolean {
+  return /(^|[^a-z0-9])(nascars?|garage[\s_-]*56|g56)([^a-z0-9]|$)/i.test(text ?? "");
+}
+
+/**
+ * Voiture désignée par « NASCAR » : la Chevrolet Camaro ZL1 (NASCAR Garage 56,
+ * dossier `Camaro_ZL1_2023`), seule NASCAR du jeu en 1.5. Nom de modèle (`CarType`,
+ * nom de setup, catalogue), pas nom d'équipage du live.
+ */
+export function isNascarCar(carName: string | null | undefined): boolean {
+  return /camaro/i.test(carName ?? "");
 }
 
 export function liveClassKey(vehicleClass: string): string {
-  if (isNascarClass(vehicleClass)) return "NASCAR";
+  if (isInnovativeClass(vehicleClass)) return "Innovative";
   const c = vehicleClass.toLowerCase();
   if (c.includes("hyper") || c.includes("lmh") || c.includes("lmdh")) return "Hypercar";
   if (c.includes("gt3") || c.includes("lmgt3")) return "GT3";
@@ -131,7 +144,7 @@ export const LMU_CAR_CATEGORY_LABELS: Record<LmuCarCategory, string> = {
   lmp3: "LMP3",
   gt3: "GT3",
   gte: "GTE",
-  nascar: "NASCAR",
+  innovative: "Innovative",
 };
 
 // ─── JSON loaders + préchargement ────────────────────────────────────────────

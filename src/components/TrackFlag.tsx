@@ -7,17 +7,22 @@ interface TrackFlagProps {
 }
 
 export function TrackFlag({ track, className = "h-3.5 w-auto rounded-[2px]" }: TrackFlagProps) {
-  // Chemin synchrone (si le cache est déjà chaud — cas normal après init).
-  const [url, setUrl] = useState<string | null>(() => getCircuitFlagUrlSync(track));
+  // Drapeau chargé en async si le cache était froid, mémorisé AVEC son circuit :
+  // le composant est réutilisé quand `track` change (en-tête de la page Setups),
+  // il ne doit pas garder le drapeau du circuit précédent.
+  const [loaded, setLoaded] = useState<{ track: string; url: string } | null>(null);
+  const url = getCircuitFlagUrlSync(track) ?? (loaded?.track === track ? loaded.url : null);
 
   useEffect(() => {
-    // Si le cache était froid au premier rendu, on charge en async puis on met à jour.
-    if (!url) {
-      getCircuitFlagUrl(track).then((u) => {
-        if (u) setUrl(u);
-      });
-    }
-  }, [track]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (getCircuitFlagUrlSync(track)) return;
+    let alive = true;
+    getCircuitFlagUrl(track).then((u) => {
+      if (alive && u) setLoaded({ track, url: u });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [track]);
 
   if (!url) return null;
   return (

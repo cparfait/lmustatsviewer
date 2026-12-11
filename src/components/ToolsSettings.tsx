@@ -58,7 +58,7 @@ const samePath = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** `part` : n'afficher que le lanceur (Le jeu et moi) ou que le diagnostic PC (Maintenance). */
-/** `highlight` : arrivée depuis la Vue d'ensemble → cadre orange et en-tête teinté (sinon présentation sobre). */
+/** `highlight` : arrivée depuis la Vue d'ensemble → la liste s'ouvre d'office (encadrée, comme à chaque dépliage). */
 export function ToolsSettings({ part, highlight = false }: { part?: "launcher" | "diag"; highlight?: boolean } = {}) {
   const { t } = useTranslation();
   const [cfg, setCfg] = useState<LauncherConfig>(EMPTY_LAUNCHER);
@@ -171,16 +171,16 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
   const launchedPids = new Map((status?.launched ?? []).map((l) => [l.path.toLowerCase(), l.pid]));
 
   const launcherRow = (
-    // Allumé : en-tête teinté et titre orange, comme l'étape ouverte de l'Ingénieur radio.
+    // Déplié : titre en couleur, sans fond (le cadre suffit), comme l'étape ouverte de l'Ingénieur radio.
     <div
       id="cfg-launcher"
       className={cn(
         "cfg-row flex items-center justify-between gap-4 rounded-md border p-3",
-        cfg.enabled && highlight ? "border-primary/40 bg-primary/5" : "border-border",
+        shown ? "border-primary/25" : "border-border",
       )}
     >
       <div className="space-y-0.5">
-        <p className={cn("text-sm", cfg.enabled && highlight ? "font-semibold text-primary" : "font-medium")}>
+        <p className={cn("text-sm", shown ? "font-semibold text-primary" : "font-medium")}>
           <HelpTip content={`${t("tools.desc")} ${t("tools.enableHint")}`}>{t("tools.title")}</HelpTip>
         </p>
         <p className="cfg-desc text-xs text-muted-foreground">{t("tools.enableHint")}</p>
@@ -216,8 +216,8 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
     <div className="space-y-3">
       {/* ── Lanceur d'outils ── */}
       {part !== "diag" && (
-      // Activé : cadre orange autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
-      <section className={cn("space-y-4", (cfg.enabled || shown) && highlight && "rounded-lg border-2 border-primary/40 p-3", !shown && "space-y-0", part === "launcher" && "mb-3")}>
+      // Déplié : cadre autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
+      <section className={cn("space-y-4", shown && "rounded-lg border-[3px] border-primary p-3 shadow-md shadow-primary/20", !shown && "space-y-0", part === "launcher" && "mb-3")}>
         {launcherRow}
 
         {/* Sans outil, la liste vide dit déjà tout : pas de phrase d'état en doublon. */}

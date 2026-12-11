@@ -9,7 +9,8 @@
 //!    seul mot** (grammaire `[mot, "[unk]"]`) écoute en continu ; rien d'autre n'est
 //!    transcrit. Mot entendu (2 lectures partielles consécutives) → événement
 //!    `wake-word`, puis la phrase est captée jusqu'au silence et dictée en entier ;
-//!    « Ingénieur » seul → on attend la question (6 s max).
+//!    « Ingénieur » seul → `wake-listening` (l'ingénieur répond « je t'écoute »),
+//!    puis on attend la question (6 s, recomptées après sa voix : `wake-resume`).
 //!  - **Silence pendant que l'ingénieur parle** (`voice_input_set_muted`) : le mot
 //!    n'est pas cherché dans sa propre voix.
 //!
@@ -250,11 +251,35 @@ struct Control {
     fallback: bool,
     /// Niveau crête récent (0..1), décroissant, pour le vumètre.
     level: f32,
+    /// Réponse attendue sans mot déclencheur (« oui » après un ordre relu), jusqu'à
+    /// cette heure. Le micro écoute dès que l'ingénieur a fini de parler.
+    answer_until: Option<Instant>,
+    /// Bip d'écoute déjà demandé pour cette réponse.
+    answer_signaled: bool,
+    /// L'ingénieur a parlé (micro coupé puis rouvert) depuis la demande : l'écoute de
+    /// la réponse ne commence qu'après sa voix (sinon elle coupait la radio avant la
+    /// relecture, qui arrivait trop tard).
+    answer_spoke: bool,
+    /// Réponses attendues (« oui », « non »…) : seconde lecture de la phrase, restreinte
+    /// à ces mots, bien plus sûre que la dictée libre pour un mot court.
+    answer_grammar: Vec<String>,
 }
 
 impl Control {
     fn new() -> Self {
-        Self { ring: VecDeque::new(), muted: false, ptt: None, clock: 0, device: String::new(), fallback: false, level: 0.0 }
+        Self {
+            ring: VecDeque::new(),
+            muted: false,
+            ptt: None,
+            clock: 0,
+            device: String::new(),
+            fallback: false,
+            level: 0.0,
+            answer_until: None,
+            answer_signaled: false,
+            answer_spoke: false,
+            answer_grammar: Vec::new(),
+        }
     }
 }
 
@@ -282,6 +307,27 @@ fn engine() -> &'static Mutex<Option<Engine>> {
 #[derive(Clone, Serialize)]
 struct UtterancePayload {
     text: String,
+    /// Réponse à un ordre relu : lecture restreinte aux réponses attendues ; `None`
+    /// si rien de sûr (mot hors liste, `[unk]`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    strict: Option<String>,
+}
+
+/// Seconde lecture d'une réponse, restreinte aux réponses attendues (`[unk]` ajouté :
+/// une phrase hors liste n'est jamais forcée en « oui »).
+fn answer_strict(app: &AppHandle, lang: &str, buf: &[i16], mut grammar: Vec<String>) -> Option<String> {
+    if grammar.is_empty() {
+        return None;
+    }
+    grammar.push("[unk]".into());
+    let r = super::stt::recognize_grammar_samples(app, lang, buf, &grammar).ok()?;
+    clean_answer(&r)
+}
+
+/// Résultat de la lecture restreinte : gardé seulement s'il est net (ni vide ni `[unk]`).
+pub(crate) fn clean_answer(r: &str) -> Option<String> {
+    let r = r.trim();
+    (!r.is_empty() && !r.contains("[unk]")).then(|| r.to_string())
 }
 
 #[derive(Clone, Serialize)]
@@ -479,9 +525,17 @@ fn run(
     // Prochaine recherche du modèle (`None` : plus rien à chercher) ; l'échec n'est
     // signalé qu'une fois, le micro étant déjà ouvert et le front à l'écoute.
     let mut next_model_try = word.as_ref().map(|_| Instant::now());
+    // Vrai quand le reconnaisseur n'existe que pour la fenêtre de réponse (pas de
+    // mot déclencheur) : il est alors libéré dès que la fenêtre se referme.
+    let mut rec_for_answer = false;
     let mut model_error_sent = false;
     let mut wake = Wake::Idle { hits: 0 };
     let mut was_muted = false;
+    // « Ingénieur » seul : l'ingénieur répond « je t'écoute » ; l'attente de la
+    // question reprend (6 s pleines) quand sa voix se tait, au lieu d'être perdue.
+    let mut question_pending = false;
+    // Le pilote a commencé sa question avant l'accusé : déjà signalé à l'app.
+    let mut question_started = false;
     let mut chunk: Vec<i16> = Vec::with_capacity(4096);
 
     while !stop.load(Ordering::SeqCst) {
@@ -508,6 +562,7 @@ fn run(
                 r.reset();
             }
             wake = Wake::Idle { hits: 0 };
+            question_pending = false;
             next_try = Instant::now();
         }
         if opened.is_none() {
@@ -601,10 +656,39 @@ fn run(
             let _ = app.emit("ptt-silence", ());
         }
 
-        // Mot déclencheur.
+        // Sans mot déclencheur : un reconnaisseur dédié à la fenêtre de réponse, créé
+        // quand elle s'ouvre et libéré quand elle se referme. Avant, « Dis oui pour
+        // confirmer » n'écoutait rien dans la configuration par défaut (mot coupé).
+        if word.is_none() {
+            let (open, has_grammar) = {
+                let c = ctl.lock().unwrap_or_else(|e| e.into_inner());
+                (c.answer_until.is_some(), !c.answer_grammar.is_empty())
+            };
+            if open && has_grammar {
+                if rec.is_none() && next_model_try.is_none() {
+                    next_model_try = Some(Instant::now());
+                }
+            } else if rec.is_some() && rec_for_answer && matches!(wake, Wake::Idle { .. }) {
+                // Fenêtre fermée : on relâche le modèle (sinon « oui » serait pris
+                // pour un mot déclencheur et lancerait des commandes fantômes).
+                rec = None;
+                rec_for_answer = false;
+                next_model_try = None;
+            }
+        }
+        // Mot déclencheur, ou réponse attendue sans mot déclencheur.
         if next_model_try.is_some_and(|at| Instant::now() >= at) {
             let w = word.as_deref().unwrap_or("");
-            let loaded = get_model(&app, &lang).map(|m| Recognizer::new_with_grammar(m, SR as f32, &[w, "[unk]"]));
+            let terms: Vec<String> = if !w.is_empty() {
+                vec![w.to_string(), "[unk]".to_string()]
+            } else {
+                let mut g = ctl.lock().unwrap_or_else(|e| e.into_inner()).answer_grammar.clone();
+                g.truncate(40);
+                g.push("[unk]".to_string());
+                g
+            };
+            let refs: Vec<&str> = terms.iter().map(|s| s.as_str()).collect();
+            let loaded = get_model(&app, &lang).map(|m| Recognizer::new_with_grammar(m, SR as f32, &refs));
             // Seul un modèle absent peut changer (téléchargement) : un échec de
             // chargement n'est pas retenté en boucle.
             next_model_try = matches!(loaded, Err(AppError::NotFound(_)))
@@ -612,9 +696,14 @@ fn run(
             let message = match loaded {
                 Ok(Some(r)) => {
                     rec = Some(r);
+                    rec_for_answer = w.is_empty();
                     None
                 }
-                Ok(None) => Some(format!("grammaire refusée : {w}")),
+                Ok(None) => Some(if w.is_empty() {
+                    "grammaire de réponse refusée".to_string()
+                } else {
+                    format!("grammaire refusée : {w}")
+                }),
                 Err(e) => Some(e.to_string()),
             };
             if let Some(message) = message.filter(|_| !model_error_sent) {
@@ -624,22 +713,63 @@ fn run(
             }
         }
         let Some(r) = rec.as_mut() else { continue };
-        if muted {
+        // Question déjà commencée par le pilote : une voix qui démarre (l'accusé, déjà
+        // coupé côté app) ne doit pas jeter le début de sa phrase.
+        if muted && !(question_pending && question_started) {
             if !was_muted {
                 r.reset();
                 wake = Wake::Idle { hits: 0 };
+                // Le bip d'écoute suivra la fin de la voix de l'ingénieur.
+                let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
+                c.answer_signaled = false;
+                if c.answer_until.is_some() {
+                    c.answer_spoke = true;
+                }
             }
             was_muted = true;
             continue;
         }
-        was_muted = false;
+        // Fin de l'accusé (« je t'écoute ») : la question a de nouveau 6 s pleines.
+        if std::mem::take(&mut was_muted) && question_pending && matches!(wake, Wake::Idle { .. }) {
+            r.reset();
+            question_started = false;
+            wake = Wake::Awaiting { since: now, buf: Vec::new(), vad: Vad::new() };
+            let _ = app.emit("wake-resume", ());
+        }
+        // Réponse attendue (« oui » / « non ») : on écoute la phrase suivante sans mot.
+        if matches!(wake, Wake::Idle { .. }) {
+            let signal = {
+                let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
+                match c.answer_until {
+                    Some(t) if Instant::now() >= t => {
+                        c.answer_until = None;
+                        None
+                    }
+                    Some(_) if c.answer_spoke => {
+                        let first = !c.answer_signaled;
+                        c.answer_signaled = true;
+                        Some(first)
+                    }
+                    _ => None,
+                }
+            };
+            if let Some(first) = signal {
+                if first {
+                    let _ = app.emit("answer-listen", ());
+                }
+                r.reset();
+                wake = Wake::Awaiting { since: now, buf: Vec::new(), vad: Vad::new() };
+            }
+        }
         let w = word.as_deref().unwrap_or("");
         // Copie du tampon circulaire, seulement quand on en a besoin.
         let ring_now = || ctl.lock().unwrap_or_else(|e| e.into_inner()).ring.iter().copied().collect::<Vec<i16>>();
         wake = match std::mem::replace(&mut wake, Wake::Idle { hits: 0 }) {
             Wake::Idle { hits } => {
                 let _ = r.accept_waveform(&chunk);
-                let heard = has_wake(r.partial_result().partial, w);
+                // Sans mot déclencheur (reconnaisseur de réponse), rien ne doit être
+                // pris pour un mot : la fenêtre de réponse a son propre chemin.
+                let heard = !w.is_empty() && has_wake(r.partial_result().partial, w);
                 let hits = if heard { hits + 1 } else { 0 };
                 if hits >= WAKE_CONFIRM {
                     let _ = app.emit("wake-word", ());
@@ -665,10 +795,14 @@ fn run(
                             Wake::Idle { hits: 0 }
                         }
                         Some(rest) if rest.is_empty() => {
+                            // L'app fait répondre « je t'écoute » (phrase variée).
+                            let _ = app.emit("wake-listening", ());
+                            question_pending = true;
+                            question_started = false;
                             Wake::Awaiting { since: now, buf: Vec::new(), vad: Vad::new() }
                         }
                         Some(rest) => {
-                            let _ = app.emit("wake-utterance", UtterancePayload { text: rest });
+                            let _ = app.emit("wake-utterance", UtterancePayload { text: rest, strict: None });
                             Wake::Idle { hits: 0 }
                         }
                     }
@@ -679,6 +813,11 @@ fn run(
             Wake::Awaiting { since, mut buf, mut vad } => {
                 vad.feed(&chunk);
                 if vad.heard_speech() {
+                    // Question commencée : l'accusé pas encore joué est abandonné.
+                    if question_pending && !question_started {
+                        question_started = true;
+                        let _ = app.emit("wake-speaking", ());
+                    }
                     if buf.is_empty() {
                         let ring = ring_now();
                         buf.extend_from_slice(&ring[ring.len().saturating_sub(preroll)..]);
@@ -688,13 +827,27 @@ fn run(
                     let long = buf.len() as f32 / SR as f32 >= WAKE_MAX_S;
                     if vad.silence_s().is_some_and(|s| s >= WAKE_END_SILENCE_S) || long {
                         let text = recognize_free_samples(&app, &lang, &buf).unwrap_or_default();
-                        let _ = app.emit("wake-utterance", UtterancePayload { text });
+                        let (answer, grammar) = {
+                            let mut c = ctl.lock().unwrap_or_else(|e| e.into_inner());
+                            (c.answer_until.take().is_some(), std::mem::take(&mut c.answer_grammar))
+                        };
+                        if answer {
+                            // « Ingénieur, oui » marche aussi : le mot est retiré.
+                            let text = after_wake(&text, w).filter(|r| !r.is_empty()).unwrap_or(text);
+                            let strict = answer_strict(&app, &lang, &buf, grammar);
+                            let _ = app.emit("answer-utterance", UtterancePayload { text, strict });
+                        } else {
+                            let _ = app.emit("wake-utterance", UtterancePayload { text, strict: None });
+                        }
+                        question_pending = false;
                         Wake::Idle { hits: 0 }
                     } else {
                         Wake::Awaiting { since, buf, vad }
                     }
                 } else if (now - since) as f32 / SR as f32 >= WAKE_AWAIT_S {
+                    ctl.lock().unwrap_or_else(|e| e.into_inner()).answer_until = None;
                     let _ = app.emit("wake-timeout", ());
+                    question_pending = false;
                     Wake::Idle { hits: 0 }
                 } else {
                     Wake::Awaiting { since, buf, vad }
@@ -781,17 +934,28 @@ pub fn voice_input_stop() {
     *engine().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// Le moteur tourne-t-il ?
-#[tauri::command]
-pub fn voice_input_running() -> bool {
-    engine().lock().unwrap_or_else(|e| e.into_inner()).is_some()
-}
-
 /// L'ingénieur parle : le mot déclencheur n'est pas cherché dans sa voix.
 #[tauri::command]
 pub fn voice_input_set_muted(muted: bool) {
     if let Some(e) = engine().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         e.ctl.lock().unwrap_or_else(|e| e.into_inner()).muted = muted;
+    }
+}
+
+/// L'ingénieur attend une réponse (« oui » / « non ») : pendant `seconds`, la
+/// phrase qui suit la fin de sa voix est écoutée sans mot déclencheur. Sans moteur
+/// ou sans mot déclencheur (push-to-talk seul) : sans effet.
+/// `grammar` : réponses attendues, relues à part (liste fermée).
+#[tauri::command]
+pub fn voice_input_expect_answer(seconds: f32, grammar: Option<Vec<String>>) {
+    if let Some(e) = engine().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
+        let s = seconds.clamp(1.0, 60.0);
+        c.answer_until = Some(Instant::now() + Duration::from_secs_f32(s));
+        c.answer_signaled = false;
+        // Ingénieur déjà en train de parler : sa voix compte.
+        c.answer_spoke = c.muted;
+        c.answer_grammar = grammar.unwrap_or_default().into_iter().map(|g| g.trim().to_lowercase()).filter(|g| !g.is_empty()).take(80).collect();
     }
 }
 
@@ -873,9 +1037,19 @@ pub fn ptt_end_dual(app: AppHandle, lang: String, grammar: Vec<String>) -> AppRe
         }
     };
     remember_utterance(&buf);
-    let (free, confidence) = recognize_free_samples_conf(&app, &lang, &buf)?;
-    // Une grammaire en échec ne doit pas faire perdre la dictée libre.
-    let strict = recognize_grammar_samples(&app, &lang, &buf, &grammar).unwrap_or_default();
+    // Les deux lectures portent sur le MÊME audio et sont indépendantes : en série,
+    // elles doublaient la latence de chaque prise de parole. Une grammaire en échec
+    // ne doit pas faire perdre la dictée libre (d'où le unwrap_or_default).
+    let (free, strict) = std::thread::scope(|s| {
+        let free = s.spawn(|| recognize_free_samples_conf(&app, &lang, &buf));
+        let strict = s.spawn(|| recognize_grammar_samples(&app, &lang, &buf, &grammar).unwrap_or_default());
+        let strict = strict.join().unwrap_or_default();
+        let free = free
+            .join()
+            .unwrap_or_else(|_| Err(AppError::Internal("reconnaissance interrompue".to_string())));
+        (free, strict)
+    });
+    let (free, confidence) = free?;
     Ok(Some(PttTexts { free, strict, confidence }))
 }
 
@@ -938,6 +1112,23 @@ mod tests {
         assert_eq!(after_wake("douze pour cent", "ingénieur"), None);
         assert_eq!(after_wake("", "ingénieur"), None);
         assert_eq!(after_wake("ingénieux", "ingénieur"), None);
+    }
+
+    #[test]
+    fn strict_answer_is_kept_only_when_clean() {
+        assert_eq!(clean_answer(" oui ").as_deref(), Some("oui"));
+        assert_eq!(clean_answer("[unk]"), None);
+        assert_eq!(clean_answer("oui [unk]"), None);
+        assert_eq!(clean_answer(""), None);
+    }
+
+    #[test]
+    fn answer_without_or_with_wake_word() {
+        // Réponse à un ordre relu : « oui » seul ou « ingénieur, oui ».
+        let pick = |text: &str| after_wake(text, "ingénieur").filter(|r| !r.is_empty()).unwrap_or(text.to_string());
+        assert_eq!(pick("oui"), "oui");
+        assert_eq!(pick("ingénieur oui"), "oui");
+        assert_eq!(pick("ingénieur"), "ingénieur");
     }
 
     /// « l'ingénieur » : d'un bloc ou en deux, le mot est reconnu, avec ou sans élision.

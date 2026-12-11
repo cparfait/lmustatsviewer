@@ -265,7 +265,7 @@ export function NewSetupDialog({
               }}
               options={[
                 { value: "", label: t("setups.selectCar") },
-                ...(["hyper", "lmp2", "lmp3", "gt3", "gte", "nascar"] as LmuCarCategory[]).map(
+                ...(["hyper", "lmp2", "lmp3", "gt3", "gte", "innovative"] as LmuCarCategory[]).map(
                   (cat) => ({
                     label: LMU_CAR_CATEGORY_LABELS[cat],
                     labelNode: <ClassBadge carClass={LMU_CAR_CATEGORY_LABELS[cat]} />,

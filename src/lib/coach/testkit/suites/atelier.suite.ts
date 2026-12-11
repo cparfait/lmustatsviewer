@@ -8,7 +8,7 @@ import { section, eq, ok } from "../assert";
 import type { LabLap, LiveData, SetupStats, RaceActivityRow, RecordOverviewRow, SetupEntry, SvmFile } from "@/lib/api";
 import { garageDiffs, learnableEntries, learnFromRest, learnFromSvm, resolveIndex, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 import { editedPatches, leverState, restTop, unknownLevers } from "@/lib/setupAssistant";
-import { auditPatches, auditSettings, parseAuditReply } from "@/lib/setupAudit";
+import { auditPatches, auditSettings, inertParams, parseAuditReply } from "@/lib/setupAudit";
 import { planProfile, profileForStyle } from "@/lib/setupProfiles";
 import { countFixed, displayOf, indexOf, isFixedParam, keyFigures, notesOf } from "@/lib/setupView";
 import { analyzeBalance, carMatches, circuitMatches, type ProbeLap, type ProbeSample } from "@/lib/balanceProbe";
@@ -176,6 +176,26 @@ function audit(): void {
     ["FRONTLEFT:39", "FRONTRIGHT:39"],
     "un cran sur la paire = les deux roues",
   );
+
+  section("atelier — lignes sans effet (setup complet)");
+  const fr = svmOf([
+    { name: "GENERAL", params: [p("FuelSetting", "0", "121.0l"), p("NumPitstopsSetting", "0", "3")] },
+    { name: "SUSPENSION", params: [
+      p("FrontAntiSwaySetting", "0", "Détaché"), p("Front3rdSpringSetting", "0", "Détaché"), p("Front3rdSlowBumpSetting", "0", "1"),
+      p("ChassisAdj00Setting", "4", "20%"), p("ChassisAdj01Setting", "0", "1"),
+    ] },
+    { name: "DRIVELINE", params: [p("FrontDiffPreloadSetting", "1", "1"), p("DiffPreloadSetting", "20", "125 Nm"), p("RearSplitSetting", "0", "0.0:100.0")] },
+    { name: "FRONTLEFT", params: [p("SpringRubberSetting", "0", "Détaché"), p("PressureSetting", "10", "128 kPa")] },
+  ]);
+  eq(
+    [...inertParams(fr)].sort(),
+    ["DRIVELINE.FrontDiffPreloadSetting", "FRONTLEFT.SpringRubberSetting", "SUSPENSION.ChassisAdj01Setting", "SUSPENSION.Front3rdSlowBumpSetting", "SUSPENSION.Front3rdSpringSetting"],
+    "« Détaché » (jeu en français), 3e ressort détaché, différentiel avant d'une propulsion « 0:100 », emplacement générique au cran 0",
+  );
+  ok(!inertParams(fr).has("SUSPENSION.FrontAntiSwaySetting"), "barre « Détaché » : un vrai cran, pas sans effet");
+  ok(!inertParams(fr).has("GENERAL.NumPitstopsSetting"), "stratégie : jamais déclarée sans effet");
+  const fitted = svmOf([{ name: "SUSPENSION", params: [p("Front3rdSpringSetting", "3", "90 N/mm"), p("Front3rdSlowBumpSetting", "2", "3")] }]);
+  eq([...inertParams(fitted)], [], "3e ressort monté : ses amortisseurs comptent");
 }
 
 function profiles(): void {
@@ -403,7 +423,7 @@ function i18nKeys(): void {
   const keys = ["setups.qvKey", "setups.key.brakeBias", "setups.corner.ride", "setupDetail.notch", "setupDetail.showFixed_other", "setupAssistant.inferredHint"];
   const get = (o: unknown, k: string) => k.split(".").reduce<unknown>((a, x) => (a as Record<string, unknown> | undefined)?.[x], o);
   for (const [l, o] of Object.entries(locales)) ok(keys.every((k) => typeof get(o, k) === "string"), `clés de la page Setups présentes (${l})`);
-  ok(Object.keys(lab).length === 5, "Atelier traduit en 5 langues (parité vérifiée par le typage)");
+  ok(Object.keys(lab).length === 7, "Atelier traduit en 7 langues, pt-PT compris (parité vérifiée par le typage)");
   ok(!/séance/i.test(JSON.stringify(lab.fr)), "« session », jamais « séance »");
 }
 
@@ -447,7 +467,7 @@ function compareAi(): void {
   ];
   eq(diffThemes(arbTc), ["anti-roll bars (mechanical balance)", "electronics (TC, ABS)"], "thèmes avec écart, ordre fixe");
   const sys = buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: arbTc, lang: "fr" })[0].content;
-  ok(sys.includes("ONLY for these themes, which each have at least one change: anti-roll bars (mechanical balance), electronics (TC, ABS).") && !/aero/.test(sys), "pas de rubrique Aero sans écart aéro");
+  ok(sys.includes("ONLY for these themes, which each have at least one change: anti-roll bars (mechanical balance), electronics (TC, ABS).") && !/\baero\b/.test(sys), "pas de rubrique Aero sans écart aéro");
   ok(sys.includes("never write that something does not change"), "jamais de rubrique « rien ne change »");
   ok(buildCompareMessages({ a: side("A", "Spa"), b: side("B", "Spa"), diffs: arbTc, lang: "fr" })[1].content.includes("A = P3 → B = P5"), "valeurs affichées (P3 → P5), pas les index");
   ok(sys.includes("never write an index or notch number"), "consigne : citer la valeur affichée");

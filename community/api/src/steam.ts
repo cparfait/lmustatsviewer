@@ -217,13 +217,13 @@ export async function pollSteam(db: Db, pollId: string) {
   };
 }
 
-export type PageLang = "fr" | "en" | "es" | "de" | "it";
+export type PageLang = "fr" | "en" | "es" | "de" | "it" | "pt";
 
 /** Langue de la page : première langue connue du navigateur, sinon anglais. */
 export function pickLang(acceptLanguage: string | undefined): PageLang {
   for (const part of (acceptLanguage ?? "").split(",")) {
     const code = part.trim().slice(0, 2).toLowerCase();
-    if (code === "fr" || code === "en" || code === "es" || code === "de" || code === "it") return code;
+    if (code === "fr" || code === "en" || code === "es" || code === "de" || code === "it" || code === "pt") return code;
   }
   return "en";
 }
@@ -299,6 +299,20 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
     taken: ["Account Steam già in uso", "Questo account Steam ha già giri condivisi da un'altra installazione. Nell'app, cancella i dati di questa installazione, poi riattiva la condivisione: i tuoi giri verranno recuperati."],
     invalid: ["Accesso non confermato", "Steam non ha confermato l'accesso. Ricomincia dall'app."],
     expired: ["Richiesta scaduta", "Questa richiesta è scaduta (10 minuti). Ricomincia dall'app."],
+  },
+  pt: {
+    band: "Entrar com a Steam",
+    crumbs: "Classificações",
+    cta: "Ver as classificações",
+    linked: ["Conta Steam vinculada", "Você poderá recuperar suas voltas em outro PC. Volte ao LMU Stats Viewer: você pode fechar esta aba."],
+    recovered: ["Voltas recuperadas", "Volte ao LMU Stats Viewer: você pode fechar esta aba."],
+    avatar: ["Avatar da Steam visível", "Seu avatar da Steam aparece ao lado do seu nome nas classificações (exceto no modo anônimo). Volte ao LMU Stats Viewer: você pode fechar esta aba."],
+    other_account: ["Outra conta Steam", "Esta conta Steam não é a vinculada às suas voltas compartilhadas. Entre novamente com a mesma conta."],
+    registered: ["Conectado com a Steam", "Volte ao LMU Stats Viewer: o compartilhamento está sendo ativado. Você pode fechar esta aba."],
+    not_found: ["Nenhuma volta vinculada a esta conta", "Esta conta Steam não tem voltas compartilhadas: não há nada para excluir."],
+    taken: ["Conta Steam já em uso", "Esta conta Steam já tem voltas compartilhadas a partir de outra instalação. No app, exclua os dados desta instalação e ative o compartilhamento de novo: suas voltas serão recuperadas."],
+    invalid: ["Login não confirmado", "A Steam não confirmou o login. Comece de novo pelo app."],
+    expired: ["Solicitação expirada", "Esta solicitação expirou (10 minutos). Comece de novo pelo app."],
   },
 };
 

@@ -14,6 +14,7 @@ import { emit } from "@tauri-apps/api/event";
 import { config, overlay as overlayApi } from "@/lib/api";
 import {
   OVERLAY_DEFS,
+  migrateLegacyOverlays,
   type OverlayAutoHide,
   type OverlayId,
   type OverlaySessionKind,
@@ -119,11 +120,12 @@ function clampRows(id: OverlayId, v: number | undefined): number | undefined {
   return Math.min(r.max, Math.max(r.min, n));
 }
 
-/** Fusionne les réglages d'un overlay stockés avec les défauts. */
+/** Fusionne les réglages d'un overlay stockés avec les défauts (anciens widgets convertis). */
 function mergeOverlays(
-  stored: Record<string, Partial<OverlaySettings>> | undefined,
+  raw: Record<string, Partial<OverlaySettings>> | undefined,
   base: Record<string, OverlaySettings>,
 ): Record<string, OverlaySettings> {
+  const stored = migrateLegacyOverlays(raw);
   const out: Record<string, OverlaySettings> = {};
   for (const def of OVERLAY_DEFS) {
     const d = base[def.id];
@@ -212,7 +214,13 @@ interface OverlaysStore {
   /** Crée un profil neuf (réglages par défaut) avec uniquement les overlays
    *  de `enabledIds` activés, puis l'active immédiatement. Liste vide → profil
    *  vierge (tous désactivés). Renvoie `true` si au moins un overlay est actif. */
-  createEmptyProfile: (name: string, enabledIds?: OverlayId[]) => Promise<boolean>;
+  /** `positions` : placement des widgets (profils tout faits), sinon positions par défaut. */
+  createEmptyProfile: (
+    name: string,
+    enabledIds?: OverlayId[],
+    positions?: Partial<Record<OverlayId, { x: number; y: number }>>,
+  ) => Promise<boolean>;
+  /** Charge un profil ; `""` le désactive (widgets coupés, profil gardé). */
   loadProfile: (name: string) => Promise<void>;
   deleteProfile: (name: string) => void;
   /** Applique une config reçue d'une autre fenêtre (pas de re-broadcast). */
@@ -348,12 +356,13 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
     });
   },
 
-  createEmptyProfile: async (name, enabledIds = []) => {
+  createEmptyProfile: async (name, enabledIds = [], positions) => {
     const cfg = get().cfg;
-    // Base 100 % défauts (positions/échelles d'origine) puis on active la sélection.
+    // Base 100 % défauts (positions/échelles d'origine) puis on active la sélection,
+    // placée sans chevauchement pour un profil tout fait.
     const blank = defaults().overlays;
     for (const id of enabledIds) {
-      if (blank[id]) blank[id] = { ...blank[id], enabled: true };
+      if (blank[id]) blank[id] = { ...blank[id], ...positions?.[id], enabled: true };
     }
     const hasActive = enabledIds.length > 0;
     const profile: OverlayProfile = {
@@ -361,12 +370,14 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
       highFps: cfg.highFps,
       globalOpacity: cfg.globalOpacity,
     };
+    // Nom vide (profil tout fait) : widgets appliqués sans enregistrer de profil —
+    // c'est au pilote de l'enregistrer s'il le veut.
     const next: OverlaysConfig = {
       ...cfg,
       overlays: blank,
       // Un profil avec overlays doit être visible (sinon rien ne s'affiche).
       masterEnabled: hasActive ? true : cfg.masterEnabled,
-      profiles: { ...cfg.profiles, [name]: profile },
+      profiles: name ? { ...cfg.profiles, [name]: profile } : cfg.profiles,
       activeProfile: name,
     };
     set(() => ({ cfg: next, saved: false }));
@@ -385,6 +396,13 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
 
   loadProfile: async (name) => {
     const cfg = get().cfg;
+    // « — Profil — » : désactive le profil en cours. Ses widgets sont coupés et la
+    // fenêtre overlay fermée ; le profil enregistré, lui, reste intact.
+    if (!name) {
+      await get().setAllEnabled(false);
+      mutate(set, get, { ...get().cfg, activeProfile: "" });
+      return;
+    }
     const p = cfg.profiles[name];
     if (!p) return;
     const base = defaults().overlays;

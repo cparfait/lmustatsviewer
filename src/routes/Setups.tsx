@@ -58,7 +58,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { CarImage } from "@/components/CarImage";
 import { TrackFlag } from "@/components/TrackFlag";
 import { NewSetupDialog } from "@/components/NewSetupDialog";
-import { keyFigures, notesOf, perCorner } from "@/lib/setupView";
+import { groupKey, keyFigures, notesOf, perCorner } from "@/lib/setupView";
 import { CommunitySetupsView } from "@/components/CommunitySetupsView";
 import { FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { sharedKey } from "@/lib/setupSharing";
@@ -111,6 +111,8 @@ export function Setups() {
       .catch((e) => logError("setups.shared", e)); // repère « Partagé » absent, liste intacte
   }, [shareOn]);
   const [activeCircuit, setActiveCircuit] = usePageState<string | null>("setups.circuit", null, { selection: true });
+  // Clé de groupe « voiture|classe » : deux LMP2 (WEC et ELMS) portent le même nom
+  // de voiture sans être la même voiture (SUIVI §3.6).
   const [activeCar, setActiveCar] = usePageState<string | null>("setups.car", null, { selection: true });
   const [selectedSetupId, setSelectedSetupId] = useState<number | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
@@ -134,10 +136,14 @@ export function Setups() {
           : await setupsApi.list();
         if (!ignore) {
           setGroups(data);
-          // Auto-sélection de la 1ʳᵉ voiture du garage (aussi si la voiture
-          // retenue de la visite précédente n'y est plus).
-          if (data.length > 0 && !data.some((g) => g.car === activeCar)) {
-            setActiveCar(data[0].car);
+          // Auto-sélection du 1ᵉʳ groupe du garage (aussi si celui retenu de la
+          // visite précédente n'y est plus ; un enregistrement d'avant la clé
+          // « voiture|classe » est reconnu par son nom de voiture).
+          if (
+            data.length > 0 &&
+            !data.some((g) => groupKey(g) === activeCar || g.car === activeCar)
+          ) {
+            setActiveCar(groupKey(data[0]));
           }
         }
       } catch (e) {
@@ -182,9 +188,13 @@ export function Setups() {
     }
   }
 
-  // Groupe de la voiture active (ou null).
+  // Groupe actif (voiture + classe), ou null. Repli sur le nom seul : sélection
+  // enregistrée avant l'ajout de la classe.
   const activeGroup = useMemo(
-    () => groups.find((g) => g.car === activeCar) ?? null,
+    () =>
+      groups.find((g) => groupKey(g) === activeCar) ??
+      groups.find((g) => g.car === activeCar) ??
+      null,
     [groups, activeCar]
   );
 
@@ -340,7 +350,7 @@ export function Setups() {
         <NewSetupDialog
           lmuPath={lmuPath}
           groups={groups}
-          initialCar={view === "car" ? activeCar : null}
+          initialCar={view === "car" ? activeGroup?.car ?? null : null}
           onCoach={coachReady ? (ask) => navigate("/coach", { state: { coachSetup: ask } }) : undefined}
           onClose={() => setShowNewDialog(false)}
           onCreated={(entry) => {
@@ -626,7 +636,7 @@ function CarView({
     items: [...gs]
       .sort((a, b) => a.car.localeCompare(b.car))
       .map((g) => ({
-        key: g.car,
+        key: groupKey(g),
         text: `${g.car} ${cls}`,
         count: g.tracks.reduce((n, tr) => n + tr.setups.length, 0),
         label: (
@@ -1114,11 +1124,10 @@ function GlobalView({
   stats: Map<number, SetupStats>;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = usePageState("setups.query", "");
-  const [type, setType] = usePageState<string>("setups.type", "", {
-    persist: true,
-    allowed: ["", "Course", "Qualif", "Autres"],
-  });
+  // Recherche et type : gardés au retour d'une fiche setup, oubliés quand on rouvre la
+  // page depuis le menu ou qu'on relance l'app (retour utilisateur 2026-12-10).
+  const [query, setQuery] = usePageState("setups.query", "", { selection: true });
+  const [type, setType] = usePageState<string>("setups.type", "", { selection: true });
 
   // Aplatit toute la hiérarchie (voiture → circuit → setups) en lignes, puis les range
   // par circuit (ordre alphabétique, comme les Records). Dans un circuit : ordre canonique
@@ -1485,7 +1494,7 @@ function CircuitView({
             <div className="flex flex-col gap-3">
               {cars.map(({ g, track }) => (
                 <ComboCard
-                  key={g.car}
+                  key={groupKey(g)}
                   header={
                     <>
                       <CarLogo carName={g.car} className="h-4 w-5 shrink-0 object-contain opacity-80" />

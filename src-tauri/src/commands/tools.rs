@@ -802,6 +802,24 @@ pub fn plugin_dma_off(text: &str, dll: &str) -> Option<String> {
     Some(format!("{}0{}", &text[..s], &text[e..]))
 }
 
+/// Le même JSON avec `" Enabled": 1` pour `dll`, les autres clés préservées.
+///
+/// Passe par `serde_json` : le fichier est réécrit (clés triées, indentation
+/// normalisée), sans effet pour le jeu. `None` si le fichier n'est pas un objet
+/// JSON valide.
+pub fn plugin_enable_on(text: &str, dll: &str) -> Option<String> {
+    let trimmed = text.trim_start_matches('\u{feff}');
+    let mut v: serde_json::Value = serde_json::from_str(trimmed).ok()?;
+    let obj = v.as_object_mut()?;
+    let entry = obj
+        .entry(dll.to_string())
+        .or_insert_with(|| serde_json::json!({}));
+    entry
+        .as_object_mut()?
+        .insert(" Enabled".to_string(), serde_json::json!(1));
+    serde_json::to_string_pretty(&v).ok()
+}
+
 /// État de l'hôte des plugins : fichier absent = `error` ; jeu lancé sans hôte
 /// = `warn` (encore au chargement, ou bloqué) ; sinon `ok`.
 pub fn plugin_host_status(file: bool, game_running: bool, host_running: bool) -> &'static str {
@@ -995,6 +1013,59 @@ pub async fn fix_plugin_dma(app: AppHandle) -> Result<String, AppError> {
     .map_err(|e| AppError::Internal(format!("fix_plugin_dma: {e}")))?
 }
 
+/// Active le plugin (`" Enabled": 1`), **jeu fermé**, après sauvegarde.
+///
+/// Installer le DLL ne suffit pas : le jeu ne charge un plugin que si son
+/// entrée est activée. Renvoie le chemin de la sauvegarde.
+#[tauri::command(async)]
+pub async fn enable_plugin(app: AppHandle) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if lmu_running() {
+            return Err(AppError::Config("game_running".into()));
+        }
+        let lmu = configured_lmu_path(&app)
+            .filter(|p| Path::new(p).is_dir())
+            .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path))
+            .ok_or_else(|| AppError::NotFound("lmu_path".into()))?;
+        let json = PathBuf::from(lmu)
+            .join("UserData")
+            .join("player")
+            .join("CustomPluginVariables.JSON");
+        let bytes = std::fs::read(&json)?;
+        let text = String::from_utf8(bytes.clone()).map_err(|_| AppError::Parse("utf8".into()))?;
+        let on = plugin_enable_on(&text, PLUGIN_DLL).ok_or_else(|| AppError::Parse("json".into()))?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let backup = json.with_extension(format!("JSON.lmusv-{stamp}.bak"));
+        std::fs::write(&backup, &bytes)?;
+        std::fs::write(&json, on)?;
+        Ok(backup.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("enable_plugin: {e}")))?
+}
+
+/// Ouvre le dossier qui contient `CustomPluginVariables.JSON` dans l'Explorateur.
+///
+/// Lecture seule : aucune écriture, aucun droit administrateur.
+#[tauri::command]
+pub fn open_plugin_folder(app: AppHandle) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let lmu = configured_lmu_path(&app)
+        .filter(|p| Path::new(p).is_dir())
+        .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path))
+        .ok_or_else(|| AppError::NotFound("lmu_path".into()))?;
+    let dir = PathBuf::from(lmu).join("UserData").join("player");
+    if !dir.is_dir() {
+        return Err(AppError::NotFound(dir.to_string_lossy().into_owned()));
+    }
+    app.opener()
+        .open_path(dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| AppError::Internal(format!("open_path: {e}")))
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Tests
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1073,12 +1144,12 @@ mod tests {
 
     #[test]
     fn tools_plugin_dma() {
-        let txt = "{\n  \"LMU.3.8.SharedMemoryMapPlugin.dll\": {\n    \"EnableDirectMemoryAccess\": 1\n  },\n  \"rFactor2SharedMemoryMapPlugin64.dll\": {\n    \" Enabled\": 1,\n    \"EnableDirectMemoryAccess\": 1,\n    \"EnableHWControlInput\": 1\n  }\n}";
+        let txt = "{\n  \"ChatTransceiver.dll\": {\n    \"EnableDirectMemoryAccess\": 1\n  },\n  \"rFactor2SharedMemoryMapPlugin64.dll\": {\n    \" Enabled\": 1,\n    \"EnableDirectMemoryAccess\": 1,\n    \"EnableHWControlInput\": 1\n  }\n}";
         assert_eq!(parse_plugin_dma(txt, PLUGIN_DLL), Some(true));
         let off = plugin_dma_off(txt, PLUGIN_DLL).unwrap();
         assert_eq!(parse_plugin_dma(&off, PLUGIN_DLL), Some(false));
         // L'autre plugin et la mise en forme ne bougent pas.
-        assert_eq!(parse_plugin_dma(&off, "LMU.3.8.SharedMemoryMapPlugin.dll"), Some(true));
+        assert_eq!(parse_plugin_dma(&off, "ChatTransceiver.dll"), Some(true));
         assert_eq!(off.len(), txt.len());
         assert!(serde_json::from_str::<Value>(&off).is_ok());
         let tolerant = "{ \"rFactor2SharedMemoryMapPlugin64.dll\": { \"EnableDirectMemoryAccess\" : true, } }";
@@ -1089,6 +1160,24 @@ mod tests {
         assert_eq!(parse_plugin_dma(no_key, PLUGIN_DLL), None);
         assert_eq!(parse_plugin_dma("{}", PLUGIN_DLL), None);
         assert!(plugin_dma_off("{}", PLUGIN_DLL).is_none());
+    }
+
+    #[test]
+    fn tools_plugin_enable() {
+        let off = r#"{ "rFactor2SharedMemoryMapPlugin64.dll": { " Enabled": 0, "EnableDirectMemoryAccess": 0 } }"#;
+        let on = plugin_enable_on(off, PLUGIN_DLL).expect("json");
+        assert_eq!(parse_plugin_enabled(&on, PLUGIN_DLL), PluginState::Enabled);
+        assert_eq!(parse_plugin_dma(&on, PLUGIN_DLL), Some(false), "le DMA ne bouge pas");
+
+        // Bloc absent : la clé est créée sans toucher aux autres plugins.
+        let bare = r#"{ "ChatTransceiver.dll": { " Enabled": 1 } }"#;
+        let on = plugin_enable_on(bare, PLUGIN_DLL).expect("json");
+        assert_eq!(parse_plugin_enabled(&on, PLUGIN_DLL), PluginState::Enabled);
+        let v: Value = serde_json::from_str(&on).expect("json");
+        assert_eq!(v["ChatTransceiver.dll"][" Enabled"], 1);
+
+        assert!(plugin_enable_on("{ broken", PLUGIN_DLL).is_none());
+        assert!(plugin_enable_on("[]", PLUGIN_DLL).is_none());
     }
 
     #[test]

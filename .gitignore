@@ -110,6 +110,10 @@ brag-output/
 
 # Paquets de voix préparée générés (scripts/voice-pack)
 /voice-pack/
+# Paquets de phrases Piper générés (scripts/piper-pack)
+/piper-pack/
+# Jeux de données et voix entraînées (scripts/voice-train, D-52)
+/voice-train/
 
 # notes de version générées par scripts/release-notes.mjs (artefact, pas une source)
 notes.md

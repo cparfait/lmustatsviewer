@@ -59,7 +59,11 @@ export class TyreEventWatcher {
       return out;
     }
     if (inPits) {
+      // Au stand : l'arrêt est voulu, le choc d'avant est oublié (ni « ça va ? », ni reprise).
       this.dirtSince = null;
+      this.crashAt = null;
+      this.stoppedSince = null;
+      this.asked = false;
       return out;
     }
     // Pneus sales.

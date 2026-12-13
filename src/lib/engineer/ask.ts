@@ -26,11 +26,36 @@ import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withou
 import { getProvider } from "@/lib/ai/providers";
 import { askCoachVoice, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
 import { sampleLiveData } from "@/components/overlay/sampleData";
+import { ANSWER_MAX_S, answerStale, type SessionKey } from "./answerFreshness";
+
+/** Délai maximal d'une étape IA préalable (extraction d'ordre, choix d'intention). */
+const AI_STEP_MS = 8000;
+/** Délai maximal de la réponse IA : au-delà, elle serait jetée comme tardive. */
+const AI_ANSWER_MS = 15000;
+
+/** Promesse rejetée après `ms` (l'appel HTTP continue, sa réponse est ignorée). */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(id);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(id);
+        reject(e);
+      },
+    );
+  });
+}
+import { classifyCrashReply, damageReport } from "./crashReply";
+import { safetyIntentOf } from "./safetyTopic";
 import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
 import { VariantPicker } from "@/lib/engineer/variants";
 import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
 import { buildStatus } from "@/lib/spotter";
-import { route, INTENT_HELP, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
+import { route, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
 import { radioLog, type Rating } from "@/lib/engineer/radioFeedback";
 
 const RATING_OF: Record<string, Rating> = {
@@ -39,13 +64,16 @@ const RATING_OF: Record<string, Rating> = {
   rateLate: "late",
   rateWrong: "wrong",
 };
-import { answerIntent, registerWatch } from "@/lib/engineer/answers";
+import { answerIntent, currentPitWindow, findCited, registerWatch } from "@/lib/engineer/answers";
+import { FOLLOW_UP_S, followUp, hasPronoun, splitQuestions, type LastAsk } from "@/lib/engineer/dialogue";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
-import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
+import { commandFromPhrases, isAction, noOrWrong } from "@/lib/engineer/commandPick";
 import { pitOrderAnswer } from "@/lib/engineer/answerPick";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
-import { factsBlock } from "@/lib/ai/facts";
+import { KIND_FACTS, MAX_FACTS, factsBlock } from "@/lib/ai/facts";
+import { driverRadio } from "./driverRadio";
+import { asksDetail, promptVarsFrom, questionBrief, questionKind, stationary } from "@/lib/ai/prompts/briefs";
 import { radioCard } from "@/lib/ai/knowledge/engineering-cards";
 import {
   PIT_CMDS,
@@ -54,7 +82,8 @@ import {
   preparePitOrderFrom,
   type PitCmd,
 } from "@/lib/engineer/pitVoice";
-import { mentionsPit, parsePitOrderJson } from "@/lib/engineer/pitRequest";
+import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
+import { plannedPitLap } from "@/lib/engineer/pitWindow";
 import { parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
@@ -65,7 +94,7 @@ import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
-import { checkVoiceAnswer, repairVoiceAnswer, type GuardReason } from "@/lib/ai/voiceGuard";
+import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, type GuardReason } from "@/lib/ai/voiceGuard";
 import { lastTrackHistory, trackHistoryBlock } from "@/lib/engineer/trackRecall";
 import { CLARIFY_MAX, THREAD_MS, clarifyStreak, isClarification, mayClarify, sttUnsure, type Exchange } from "@/lib/engineer/askRules";
 import { deliverRadio } from "@/lib/engineer/radioSplit";
@@ -73,6 +102,7 @@ import { FLAG_RADIO_SPLIT, readConfigFlag } from "@/lib/configFlag";
 import { firstRunReply, type FirstRunReply } from "@/lib/engineer/firstRunReplies";
 import { playOnboardingClip, stopOnboardingNarration } from "@/lib/onboardingNarration";
 import { matchIntent } from "@/lib/spotterCommands";
+import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "@/lib/engineer/sideCheck";
 
 /** Relecture d'un ordre de stand, avec ses conséquences chiffrées s'il y en a. */
 function confirmText(t: TFunction, what: string, notes?: string): string {
@@ -105,8 +135,8 @@ function insultJabBrief(name: string): string {
 }
 
 /** Une formulation de la phrase radio `key` (gabarit à variantes). */
-export function radioLine(t: TFunction, key: string): string {
-  return radioPicker.pick(key, t(key));
+export function radioLine(t: TFunction, key: string, vars?: Record<string, string | number>): string {
+  return radioPicker.pick(key, vars ? t(key, vars) : t(key));
 }
 
 /**
@@ -152,6 +182,16 @@ export { isAction };
 
 const exchanges: Exchange[] = [];
 
+/** Fenêtre où un « oui / non » répond encore à la question posée par l'IA. */
+const AI_QUESTION_S = 60;
+
+/** Dernière réponse de l'IA si c'était une question (≤ 60 s), sinon null. */
+export function pendingAiQuestion(now: number, list: readonly Exchange[] = exchanges): string | null {
+  const last = list.at(-1);
+  if (!last || now - last.at > AI_QUESTION_S * 1000) return null;
+  return /\?\s*$/.test(last.a.trim()) ? last.a.trim() : null;
+}
+
 function rememberExchange(q: string, a: string, clarify = isClarification(a)): void {
   exchanges.push({ q, a, at: Date.now(), clarify });
   if (exchanges.length > 6) exchanges.splice(0, exchanges.length - 6);
@@ -185,10 +225,19 @@ function radioThreadBlock(now = Date.now()): string {
 /** Repli honnête quand la réponse de l'IA est écartée (clé i18n à variantes). */
 function guardFallbackKey(reason: GuardReason, askWhere: boolean): string {
   if (reason === "emptyAck") return askWhere ? "coach.guardAckWhere" : "coach.guardAckEmpty";
-  if (reason === "number") return "coach.guardNoData";
+  if (reason === "number" || reason === "target") return "coach.guardNoData";
   if (reason === "promise" || reason === "done") return "coach.guardNoAction";
   return "coach.guardUnsure";
 }
+
+/** Dernière question de données répondue en local (reprise « et la 7 ? », pronoms). */
+let lastAsk: LastAsk | null = null;
+/** Heure (ms) de la dernière réponse à une question du pilote. */
+let lastAnswerAt = 0;
+/** Questions qui portent sur une voiture : on peut les reprendre pour une autre. */
+const FOLLOW_INTENTS = new Set<string>(["gap", "carInfo", "positionOf", "rival", "rivalStops", "canOvertake", "ahead", "behind"]);
+/** Celles qui lisent la voiture citée (numéro, place ou nom) dans la phrase. */
+const CAR_AWARE = new Set<string>(["carInfo", "positionOf", "rivalStops"]);
 
 export interface AskOptions {
   lang: string;
@@ -239,16 +288,32 @@ async function withGamePads(data: LiveData | null): Promise<LiveData | null> {
 
 /**
  * Répond à `question` (dictée libre) : parle, affiche, et renvoie la réponse.
- * Mode « stricte seule » (réglage) : seule la reconnaissance stricte compte,
- * comme l'ancienne touche du spotter (non reconnu → le point de course).
+ * La reconnaissance stricte (`o.strict`) prend le relais quand la dictée est mal comprise.
  */
 export async function askEngineer(question: string, o: AskOptions): Promise<AskResult> {
+  const at = Date.now();
+  const res = await askEngineerInner(question, o);
+  // Revue d'après séance : ce que le pilote a dit, et si ça a accroché.
+  if (!o.dryRun)
+    driverRadio.record({
+      at,
+      text: (question.trim() || (o.strict ?? "").trim()),
+      confidence: o.confidence ?? null,
+      via: res.via ?? "",
+      answered: !!res.text && res.via !== "fallback",
+      cancelled: o.disposed?.() ?? false,
+    });
+  return res;
+}
+
+async function askEngineerInner(question: string, o: AskOptions): Promise<AskResult> {
   const { lang, t } = o;
   const mode = o.mode ?? "auto";
   const st0 = useAppStore.getState();
   const firstRunTest = o.dryRun && st0.onboardingActive;
-  const strictOnly = !firstRunTest && st0.pttRecognition === "strict" && mode === "auto" && o.strict !== undefined;
-  const free = strictOnly ? "" : question.trim();
+  const free = question.trim();
+  /** Question de l'IA à laquelle ce « oui / non » répond, s'il y en a une. */
+  let aiFollow: string | null = null;
   const strict = (o.strict ?? "").trim();
   const heard = free || strict;
   const gone = () => o.disposed?.() ?? false;
@@ -271,6 +336,7 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     // tracées : « Répare tout » sans réponse visible en relisant la séance). L'IA a sa ligne.
     if (!o.dryRun && text && via !== "ai")
       void appLog.write("info", "voice", `réponse (${via}${gone() ? ", abandonnée : question suivante" : ""}) : « ${text.slice(0, 200)} »`).catch(() => {});
+    if (!gone() && text && via !== "command") lastAnswerAt = Date.now();
     if (!gone() && text) {
       const spoken = spokenReply(text);
       if (!clip && !(split && via === "ai") && shouldHold(engineer.driver, spoken, Date.now())) {
@@ -320,6 +386,20 @@ export async function askEngineer(question: string, o: AskOptions): Promise<AskR
     }
   }
   let r = route(free, lang);
+  // « J'ai quelqu'un à gauche ? » : sécurité. Réponse locale immédiate (jamais l'IA, jamais
+  // retenue jusqu'après le freinage), dite même après « tais-toi » (réponse au pilote).
+  if (r.intent === "sideCheck") {
+    resetInsults();
+    const text = radioLine(t, SIDE_ANSWER_KEYS[sideAnswer(sideReader.read(), sideClockS())]);
+    cancelHeldAnswer();
+    if (!o.dryRun) void appLog.write("info", "voice", `réponse (côtés) : « ${text} »`).catch(() => {});
+    if (!gone()) {
+      announceAnswer(text, lang);
+      toastSuccess(text);
+      void emit("coach-voice", { question: heard, answer: text });
+    }
+    return { text, via: "local" };
+  }
   // Easter egg : un juron → réponse amusée avec le nom du pilote. Juron seul : coach IA
   // en mode « très drôle » s'il est branché, sinon phrase fixe en voix locale (Piper,
   // aucun coût). Juron + vraie question (« putain, combien d'essence ? ») : la phrase
@@ -411,6 +491,9 @@ What the driver said: "${free}"`,
     if (lr?.kind === "clear") {
       return say(t(engineer.lapReports.clear() > 0 ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
     }
+    if (lr?.kind === "remove") {
+      return say(t(engineer.lapReports.remove(lr.topic) ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
+    }
     if (lr?.kind === "add") {
       engineer.lapReports.add(lr.topic, lr.every, data?.player?.total_laps ?? 0);
       return say(lr.every === 1 ? t("live.spLapReportOn") : t("live.spLapReportOnN", { n: lr.every }), "command");
@@ -437,6 +520,23 @@ What the driver said: "${free}"`,
     const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
     // Arrêt commencé (voiture arrêtée au box) : le menu ne compte plus pour cet arrêt.
     if (r.intent !== "pitPlan" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
+    // « Je rentre » (seul ou avec un tour) : la fenêtre d'arrêt est acquittée, la question
+    // du box fermée. « Je rentre au tour 17 » / « dans 3 tours » : arrêt prévu, retenu.
+    if (r.intent === "pitOrder") {
+      const order = parsePitOrder(norm, lang);
+      if (order?.box && !orderSize(order)) {
+        const done = data?.player?.total_laps ?? 0;
+        engineer.pit.ack(done);
+        engineer.questions.close("pitCall");
+        const at = plannedPitLap(norm, done);
+        if (at != null) {
+          const pw = data?.player ? currentPitWindow(data).info : null;
+          if (pw && at > pw.lastLap) return say(t("live.spPitPlanTooLate", { lap: pw.lastLap }), "command");
+          engineer.pit.plan(at);
+          return say(t("live.spPitPlanned", { lap: at }), "command");
+        }
+      }
+    }
     // Ordre relu, toujours : rien n'est écrit avant le « oui » du pilote.
     if (r.intent !== "pitPlan") {
       const prep = await preparePitCommand(r.intent as PitCmd, data, norm, t, pitO);
@@ -455,11 +555,31 @@ What the driver said: "${free}"`,
     const said = pitOrderAnswer(norm);
     if (said) r = { ...r, intent: said };
   }
+  // Réponse à « Ça va ? La voiture repart ? » : « ça va » → reçu ; « non », « ça tire »
+  // → point des dégâts connus du jeu. Autre chose : chemin habituel.
+  if (!o.dryRun && !engineer.pitOrders.waiting && engineer.questions.isOpen("crashCheck", performance.now() / 1000)) {
+    // Seulement une vraie réponse : sans intention (phrase assez courte) ou intention de
+    // réponse. « Et mes pneus ? » ou « ok combien de tours » restent des questions.
+    const replyLike = r.intent
+      ? ["yes", "no", "ackBox", "thanks", "damage"].includes(r.intent)
+      : r.norm.split(" ").length <= 8;
+    const reply = replyLike ? classifyCrashReply(r.norm, lang) : null;
+    if (reply) {
+      engineer.questions.close("crashCheck");
+      return say(reply === "ok" ? radioLine(t, "live.spCrashOk") : damageReport(data, t), "command");
+    }
+  }
   // « OK », « d'accord », « reçu » valent un oui quand un ordre attend.
   if (r.intent === "ackBox" && engineer.pitOrders.waiting && !o.dryRun) r = { ...r, intent: "yes" };
   if ((r.intent === "yes" || r.intent === "no") && engineer.pitOrders.waiting && !o.dryRun) {
     const answer = await resolvePitOrder(r.intent === "yes", data, t);
     if (answer) return say(answer, "command");
+  }
+  // « C'est faux » sans question ni ordre en attente : note la dernière annonce.
+  {
+    const pending = engineer.pitOrders.waiting || !!engineer.questions.latest(performance.now() / 1000);
+    const id = noOrWrong(r.intent, r.candidates, pending);
+    if (id !== r.intent) r = { ...r, intent: id };
   }
 
   // Exécute (ou, en test, annonce seulement) une intention locale.
@@ -476,14 +596,26 @@ What the driver said: "${free}"`,
       else cancelSpeech();
       return { text: next ? t("live.spUnmuted") : "", via: "command" };
     }
-    if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t), "command");
+    if (id === "coachLess" || id === "coachMore") {
+      // Présence du coach réglée à la voix (même réglage que la Config, retenu).
+      void useAppStore.getState().setCoachPresence(id === "coachLess" ? "discreet" : "present");
+      return say(t(id === "coachLess" ? "live.aCoachLess" : "live.aCoachMore"), "command");
+    }
+    if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t, st0.classPositions), "command");
     if (id.startsWith("rate")) {
       // Note la dernière annonce radio (≤ 2 min) ; accusé bref, jamais d'IA.
       const rating = RATING_OF[id];
-      const e = rating ? radioLog.rateLast(rating) : null;
+      const now = Date.now();
+      const onAnswer = !!rating && now - lastAnswerAt <= 120_000;
+      const e = rating ? radioLog.rateLast(rating, now, lastAnswerAt) : null;
+      if (!e && onAnswer) {
+        void appLog.write("info", "voice", `réponse jugée « ${rating} » par le pilote`).catch(() => {});
+        return say(radioLine(t, "live.spRateAnswer"), "command");
+      }
       return say(e ? t("live.spRated", { what: t(`live.rate_${rating}`) }) : t("live.spRateNothing"), "command");
     }
     // Recalcul au moment de parler si la réponse a dû attendre le freinage.
+    if (FOLLOW_INTENTS.has(id)) lastAsk = { intent: id, norm, at: performance.now() / 1000 };
     const fresh = () => live.getData().then((d) => (d?.session ? answerIntent(id, d, t, opts) : ""));
     return say(answerIntent(id, data, t, opts), via, undefined, fresh);
   };
@@ -499,17 +631,59 @@ What the driver said: "${free}"`,
   if (mode === "ai" && !aiReady) {
     return say(t(st0.aiCoachEnabled && !configured ? "coach.voiceNotConfigured" : "coach.voiceNoAi"), "none");
   }
-  if (r.intent && (control || (mode !== "ai" && (st0.localAnswers || !aiReady)))) {
+  const localPath = mode !== "ai" && (st0.localAnswers || !aiReady);
+  // Reprise courte (« et la 7 ? ») ou pronom (« et lui, il est où ? ») : la question ou
+  // la voiture d'avant, dans la minute.
+  {
+    const nowS = performance.now() / 1000;
+    const last = lastAsk && nowS - lastAsk.at <= FOLLOW_UP_S ? lastAsk : null;
+    if (last && !r.intent) {
+      const rest = followUp(norm, lang);
+      if (rest != null && !route(rest, lang).intent) {
+        // Les questions « mon écart », « devant », « derrière » ne lisent pas la voiture
+        // citée : la reprise qui en cite une passe en fiche de cette voiture.
+        const cited = !!data && !!findCited(data, opts.entities, norm);
+        const intent = CAR_AWARE.has(last.intent) ? last.intent : cited ? "carInfo" : null;
+        if (intent) r = { ...r, intent: intent as AnswerIntent, ambiguous: false };
+      }
+    }
+    if (last && data && r.intent && CAR_AWARE.has(r.intent) && hasPronoun(norm, lang) && !findCited(data, opts.entities, norm)) {
+      opts.norm = `${norm} ${last.norm}`;
+      opts.entities = extractEntities(opts.norm, lang);
+    }
+  }
+  // Deux questions dans une phrase, sans IA : réponse aux deux (ou à celle comprise, et
+  // on demande de redire l'autre) plutôt qu'à une seule en silence.
+  if (localPath && data && (!r.intent || r.ambiguous)) {
+    const parts = splitQuestions(norm, lang);
+    if (parts) {
+      const rs = parts.map((x) => route(x, lang));
+      const ok = rs.map((x) => !!x.intent && !x.ambiguous && !isAction(x.intent));
+      const answer = (x: (typeof rs)[number]) =>
+        answerIntent(x.intent as AnswerIntent, data, t, { ...opts, entities: x.entities, norm: x.norm });
+      if (ok[0] && ok[1] && rs[0].intent !== rs[1].intent) return say(`${answer(rs[0])}. ${answer(rs[1])}`, "local");
+      const one = ok[0] ? rs[0] : ok[1] ? rs[1] : null;
+      // it/pt : « e » est aussi « è / é » (est) une fois les accents ôtés — ne pas réclamer
+      // une « autre question » qui n'existe peut-être pas.
+      if (one && !["it", "pt"].includes(lang.slice(0, 2))) return say(`${answer(one)}. ${radioLine(t, "live.spAskOtherAgain")}`, "local");
+    }
+  }
+  // « Oui » / « non » à une question que l'IA vient de poser (aucune question locale
+  // ouverte) : la réponse va à l'IA avec sa question, au lieu d'un « reçu » local.
+  const aiQ = aiReady && (r.intent === "yes" || r.intent === "no") ? pendingAiQuestion(Date.now()) : null;
+  if (aiQ && !engineer.questions.latest(performance.now() / 1000)) {
+    r = { ...r, intent: null, ambiguous: false, candidates: [] };
+    aiFollow = aiQ;
+  } else if (r.intent && (control || localPath)) {
     return runIntent(r.intent, control ? "command" : "local");
   }
   // ── 2. Liste des commandes (phrases de la Config), libre puis stricte ──────
   if (mode !== "ai" && !r.ambiguous) {
     const cmd = firstRunTest
       ? matchIntent(heard, lang, true) as AnswerIntent | null
-      : commandFromPhrases(strictOnly ? "" : free, strict, lang, aiReady);
+      : commandFromPhrases(free, strict, lang, aiReady);
     if (cmd) return runIntent(cmd, "phrases");
   }
-  if (strictOnly) return say(buildStatus(data, t, st0.classPositions), "fallback");
 
   // ── 3. Sans IA : toujours une réponse locale ───────────────────────────────
   if (!aiReady || !p) {
@@ -518,6 +692,9 @@ What the driver said: "${free}"`,
     if (!firstRunTest && !r.intent && mentionsPit(norm)) return say(t("live.spPitOrderUnclear"), "command");
     // Question de pilotage ouverte : une fiche de savoir sûre (sous-virage, pluie,
     // pneus froids…) ; les fiches incertaines ne sont jamais dites.
+    // Dégâts, crevaison, pénalité : jamais « pas compris », le moteur dit ce qu'il sait.
+    const safe = !firstRunTest && !r.intent && data ? safetyIntentOf(norm) : null;
+    if (safe) return runIntent(safe, "local");
     const card = r.intent ? null : radioCard(norm, lang);
     if (card) return say(card, "local");
     const guess = r.ambiguous && r.candidates.length ? r.candidates[0] : r.guess;
@@ -550,36 +727,75 @@ What the driver said: "${free}"`,
   }
   // Ordre de stand que les motifs n'ont pas compris : l'IA l'extrait (JSON strict),
   // puis l'ordre est **toujours relu** avant d'être écrit (« dis oui »).
+  // Heure de la question pour la limite de fraîcheur : AVANT les appels préalables
+  // (extraction d'ordre, choix d'intention), sinon une réponse à 19 s passait pour 7 s.
+  const aiAskedAt = Date.now();
+  // Accusé immédiat : l'appel IA prend 1 à 3 s, le pilote sait qu'on a entendu.
+  if (!gone()) announceAnswer(t(`coach.voiceAck${1 + Math.floor(Math.random() * 3)}`), lang);
   if (!o.dryRun && !r.intent && mentionsPit(norm)) {
-    const raw = await extractPitOrder({ provider: p, model, apiKey, question: free }).catch(() => "");
+    const raw = await withTimeout(extractPitOrder({ provider: p, model, apiKey, question: free }), AI_STEP_MS).catch(() => "");
     const order = parsePitOrderJson(raw);
     if (order) {
-      if (data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
+      // Nouvelle question entre-temps, ou réponse trop tardive : pas d'ordre ouvert en silence.
+      if (gone()) return { text: "", via: "command" };
+      if (Date.now() - aiAskedAt > ANSWER_MAX_S * 1000) return say(radioLine(t, "coach.voiceTooLate"), "ai");
+      const nowData = (await live.getData().catch(() => null)) ?? data;
+      if (nowData?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
       const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
-      const prep = await preparePitOrderFrom(order, data, norm, t, pitO);
+      const prep = await preparePitOrderFrom(order, nowData, norm, t, pitO);
       if (!prep.changes) return say(prep.text, "command");
       openPitOrder(prep.changes, data?.player?.total_laps ?? 0, prep.notes);
       return say(confirmText(t, changesLabel(prep.changes, t), prep.notes), "command");
     }
   }
   try {
-    // Accusé immédiat : l'appel IA prend 1 à 3 s, le pilote sait qu'on a entendu.
-    if (!gone()) announceAnswer(t(`coach.voiceAck${1 + Math.floor(Math.random() * 3)}`), lang);
     if (mode !== "ai" && st0.localAnswers && r.ambiguous && r.candidates.length) {
       const help: Record<string, string> = {};
       for (const id of r.candidates) if (INTENT_HELP[id]) help[id] = INTENT_HELP[id]!;
-      const picked = await classifyIntent({ provider: p, model, apiKey, question: free, intents: help }).catch(
+      const picked = await withTimeout(classifyIntent({ provider: p, model, apiKey, question: free, intents: help }), AI_STEP_MS).catch(
         () => null,
       );
       if (picked) return runIntent(picked as AnswerIntent, "local");
     }
+    // Question que le moteur n'a pas reconnue (« on est à quel tour ? », « j'ai combien
+    // d'avance ? ») : l'IA choisit le sujet, le moteur donne les chiffres (jamais inventés).
+    // Rien qui colle (question ouverte) : réponse libre de l'IA, comme avant.
+    if (mode !== "ai" && st0.localAnswers && !r.intent && !r.ambiguous && !mentionsPit(norm) && mayPickTopic(norm)) {
+      const picked = await withTimeout(
+        classifyIntent({ provider: p, model, apiKey, question: free, intents: aiTopicChoices(), strict: true }),
+        AI_STEP_MS,
+      ).catch(() => null);
+      if (gone()) return { text: "", via: "local" };
+      if (picked) {
+        if (!o.dryRun) void appLog.write("info", "voice", `sujet choisi par l'IA : ${picked}`).catch(() => {});
+        return runIntent(picked as AnswerIntent, "local");
+      }
+    }
     // Sans données live, l'appel échoue comme avant (message d'erreur lisible).
     const liveData = data ?? (await live.getData());
+    // « Pourquoi j'ai perdu au tour 5 ? » : l'IA ne reçoit que le dernier tour. Pour un
+    // tour plus ancien, on le dit au lieu de la laisser inventer une cause.
+    const pastLap = pastLapAsked(free);
+    const lastDone = liveData?.player?.total_laps ?? 0;
+    if (pastLap != null && lastDone > 0 && pastLap < lastDone) {
+      return say(radioLine(t, "coach.guardPastLap", { lap: pastLap, last: lastDone }), "local");
+    }
+    // Sujet de sécurité : si la réponse de l'IA doit être écartée en entier, la réponse
+    // locale (bilan des dégâts, pénalité en cours) remplace le repli vague.
+    const safeLocal = (): string | null => {
+      const s = safetyIntentOf(norm);
+      return s && liveData?.session ? answerIntent(s, liveData, t, opts) || null : null;
+    };
     const baseCtx = await buildLiveCoachContext(liveData, free);
     const recent = recentDiagnosticsBlock();
     // Faits calculés par l'app : ils priment sur tout autre chiffre (les fiches de
     // savoir sont déjà jointes par `buildLiveCoachContext`).
-    const facts = factsBlock(r.candidates, data, t, opts);
+    // Sujet de la question (stratégie, pilotage, setup, rivaux, règlement) : consigne
+    // courte et faits du sujet calculés par le moteur. Voiture à l'arrêt ou détail
+    // demandé : réponse complète, plus de faits.
+    const kind = questionKind(norm);
+    const detail = stationary(liveData) || asksDetail(norm);
+    const facts = factsBlock(r.candidates, data, t, opts, KIND_FACTS[kind] ?? [], detail ? 6 : MAX_FACTS);
     // Liste fermée des noms de virage du circuit (+ ce que désignent les mots du pilote).
     const track = liveData?.session?.track ?? "";
     const corners = track ? cornerNamesBlock(track, track, free) : "";
@@ -589,26 +805,47 @@ What the driver said: "${free}"`,
     const systemOverride = useAppStore.getState().aiSystemPromptByLang[lang.slice(0, 2).toLowerCase()] ?? "";
     // Prompt radio : les faits calculés en dernier, juste avant la question (ce qu'un
     // petit modèle lit en dernier pèse le plus). Sinon, l'ancien ordre à l'identique.
-    const blocks = usesRadioPrompt(systemOverride, st0.aiVoiceRadioPrompt)
+    const blocks = usesRadioPrompt(st0.aiVoiceRadioPrompt)
       ? [baseCtx, history, recent, corners, thread, facts]
       : [baseCtx, facts, corners, history, recent, thread];
     const ctx = blocks.filter(Boolean).join("\n\n");
+    const askedAt = aiAskedAt;
+    const sessionOf = (d: LiveData | null | undefined): SessionKey | null =>
+      d?.session ? { track: d.session.track, session: d.session.session, servicing: d.player?.pit_state === 3 } : null;
     const answer = stripMd(
-      await askCoachVoice({
+      await withTimeout(askCoachVoice({
         provider: p,
         model,
         apiKey,
         lang,
-        question: insultName ? `${insultJabBrief(insultName)}
+        question: aiFollow
+          ? `(Short reply to your own question "${aiFollow}") ${free}`
+          : insultName ? `${insultJabBrief(insultName)}
 
 What the driver said: "${free}"` : free,
         contextText: ctx,
         systemOverride,
         radioPrompt: st0.aiVoiceRadioPrompt,
-      }),
+        vars: promptVarsFrom(liveData, writtenDriverName(st0.radioDriverName, st0.playerName), lang),
+        brief: questionBrief(kind),
+        detail,
+      }), AI_ANSWER_MS),
     );
     // Le coach répond de nouveau : un futur échec de modèle / clé sera rappelé.
     hintedErrors.clear();
+    // Réponse trop tardive ou séance changée : la situation n'est plus celle de la
+    // question, on ne la dit pas (le test de la Config, lui, la montre toujours).
+    if (!o.dryRun) {
+      const now = await live.getData().catch(() => null);
+      const stale = answerStale(Date.now() - askedAt, sessionOf(liveData), sessionOf(now));
+      if (stale) {
+        void appLog.write("info", "voice", `IA ignorée (${{ late: "trop tardive", session: "séance changée", pitStop: "arrêt au stand" }[stale]}) : « ${answer.slice(0, 200)} »`).catch(() => {});
+        // Sécurité : la réponse locale se relit sur les données du moment.
+        const s = safetyIntentOf(norm);
+        const local = s && now?.session ? answerIntent(s, now, t, opts) : "";
+        return local ? say(local, "local") : say(radioLine(t, "coach.voiceTooLate"), "ai");
+      }
+    }
     // Contrôle avant la radio : on ne dit pas un chiffre que l'IA n'a pas reçu, une
     // promesse qu'elle ne tiendra pas, ni un « Reçu. » à une vraie question.
     let spoken = answer;
@@ -617,7 +854,11 @@ What the driver said: "${free}"` : free,
       const verdict = checkVoiceAnswer(input);
       if (verdict) {
         const repaired = repairVoiceAnswer(input);
-        spoken = repaired ?? radioLine(t, guardFallbackKey(verdict.reason, !!verdict.askWhere));
+        const car = verdict.reason === "target" ? askedCar(free) : null;
+        spoken =
+          repaired ??
+          safeLocal() ??
+          (car ? radioLine(t, "coach.guardTarget", { car }) : radioLine(t, guardFallbackKey(verdict.reason, !!verdict.askWhere)));
         if (!gone()) toast(t("coach.guardToast", { why: t(`coach.guardWhy_${verdict.reason}`), text: answer }));
       }
     }
@@ -635,6 +876,13 @@ What the driver said: "${free}"` : free,
     // jamais le texte technique.
     const text = friendlyError(e, t, p, model);
     if (!o.dryRun) void appLog.write("warn", "voice", `IA en échec : ${errorMessage(e).slice(0, 200)}`).catch(() => {});
+    // Sécurité : l'IA en panne ne laisse pas le pilote sans bilan des dégâts / pénalité.
+    const s = safetyIntentOf(norm);
+    const local = s && !o.dryRun && !gone() ? await live.getData().then((d) => (d?.session ? answerIntent(s, d, t, opts) : "")).catch(() => "") : "";
+    if (local) {
+      toastError(text);
+      return say(local, "local");
+    }
     if (!gone()) {
       toastError(text);
       announceAnswer(radioLine(t, radioErrorKey(aiErrorKind(errorMessage(e)).kind, hintedErrors)), lang);

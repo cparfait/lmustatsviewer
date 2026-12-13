@@ -336,6 +336,44 @@ pub fn process_names() -> Option<Vec<String>> {
     None
 }
 
+/// PID du processus LMU (premier trouvé), `None` s'il ne tourne pas ou si
+/// l'instantané échoue. Sert à repérer un relancement du jeu (nouveau PID).
+#[cfg(windows)]
+pub fn lmu_process_id() -> Option<u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    // SAFETY : comme `process_names`.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut found = None;
+        if Process32FirstW(snap, &mut entry).is_ok() {
+            loop {
+                let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+                if String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case(LMU_PROCESS) {
+                    found = Some(entry.th32ProcessID);
+                    break;
+                }
+                if Process32NextW(snap, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snap);
+        found
+    }
+}
+
+#[cfg(not(windows))]
+pub fn lmu_process_id() -> Option<u32> {
+    None
+}
+
 /// LMU tourne-t-il ? (`false` si l'instantané échoue.)
 pub fn lmu_running() -> bool {
     process_names().is_some_and(|n| is_process_running(&n, LMU_PROCESS))
@@ -551,13 +589,16 @@ pub fn other_engineer_running() -> bool {
 /// Steam ne prend pas la main, lance l'exe du dossier détecté. Rien si LMU tourne déjà.
 /// Renvoie `running`, `steam` ou `exe`.
 #[tauri::command(async)]
-pub async fn launch_lmu(lmu_path: String) -> Result<String, String> {
+pub async fn launch_lmu(lmu_path: String, app: AppHandle) -> Result<String, String> {
+    // Circuit non officiel installé (D-64) : l'exe directement, comme le demandent ses auteurs.
+    let modded = crate::commands::track_mods::is_active(&app);
+    crate::commands::track_mods::mark_app_launch();
     tauri::async_runtime::spawn_blocking(move || {
         if lmu_running() {
             return Ok("running".to_string());
         }
         #[cfg(windows)]
-        {
+        if !modded {
             use std::os::windows::process::CommandExt;
             let url = format!("steam://rungameid/{LMU_STEAM_APPID}");
             let ok = Command::new("cmd")

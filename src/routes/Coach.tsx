@@ -24,13 +24,18 @@ import {
 } from "@/lib/ai/prompts/general";
 import { loadRecurring } from "@/lib/debrief/load";
 import { recurringContextText } from "@/lib/debrief/recurring";
-import type { LapLinks } from "@/lib/ai/lapLinks";
+import { keptLapLinks, type LapLinks } from "@/lib/ai/lapLinks";
 
 /** Demande transmise à la page Coach par la page Setups. */
 export interface CoachSetupAsk {
   question: string;
   forced?: { car: string; carClass: string; circuit: string | null };
+  /** Nouvelle discussion pour cette question (dictée au volant hors séance). */
+  fresh?: boolean;
 }
+
+/** Circuits déjà envoyés dans le fil en cours : gardés avec lui quand on quitte la page. */
+const generalSent = new Set<string>();
 
 export function Coach() {
   const { t, i18n } = useTranslation();
@@ -45,9 +50,11 @@ export function Coach() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Temps cités dans le contexte → leur séance (liens dans les réponses).
-  const lapLinks = useMemo<LapLinks>(() => new Map(), []);
+  // Gardés le temps de la session de l'app, comme le fil : au retour sur la page, les
+  // noms et temps de la réponse restent cliquables.
+  const lapLinks = useMemo<LapLinks>(() => keptLapLinks("general"), []);
   // Circuits dont le bilan a déjà été envoyé dans le fil (pas de renvoi à chaque question).
-  const sent = useMemo(() => new Set<string>(), []);
+  const sent = generalSent;
   const [recurringText, setRecurringText] = useState("");
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +116,8 @@ export function Coach() {
           questionScope="general"
           initialAsk={initialAsk}
           inline
+          history
+          onThreadSwitch={() => sent.clear()}
           title={t("coachPage.title")}
         />
       ) : (

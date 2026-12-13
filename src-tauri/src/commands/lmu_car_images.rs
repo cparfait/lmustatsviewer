@@ -13,7 +13,9 @@
 //!   `app_data_dir/car-images/` (jamais embarquée dans l'installeur : rendus
 //!   sous droits Studio 397 / constructeurs) ;
 //! - jeu fermé : seul le cache répond ; un échec est mémorisé deux minutes
-//!   (pas de requête à chaque affichage).
+//!   (pas de requête à chaque affichage) ;
+//! - jeu lancé depuis moins d'une minute, ou en chargement : rien n'est demandé
+//!   au jeu (`lmu_rest::one_off_read_allowed_now`, D-65).
 //!
 //! Mêmes règles que `lmu_rest` : GET seulement, boucle locale, pas de redirection.
 
@@ -278,7 +280,10 @@ fn resolve(dir: PathBuf, car_name: &str) -> Option<String> {
     if recent_miss.unwrap_or(true) {
         return None;
     }
-    match fetch_from_game(&dir, &key, car_name) {
+    // Jamais pendant le lancement du jeu ni un chargement (plantages relevés au
+    // lancement, D-65) : compté comme un échec, donc réessayé deux minutes après.
+    let allowed = crate::commands::lmu_rest::one_off_read_allowed_now();
+    match allowed.then(|| fetch_from_game(&dir, &key, car_name)).flatten() {
         Some(url) => {
             with_state(|s| s.hits.insert(key, url.clone()));
             Some(url)

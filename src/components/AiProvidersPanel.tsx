@@ -147,8 +147,8 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
   if (!provider) return null;
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-md border border-input px-3 py-2 transition-opacity ${
-        inUse ? "" : "opacity-55 hover:opacity-100 focus-within:opacity-100"
+      className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 transition-opacity ${
+        inUse ? "border-success/50 bg-success/5" : "border-input opacity-55 hover:opacity-100 focus-within:opacity-100"
       }`}
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -173,6 +173,11 @@ function ProviderCard({ id, onEdit }: { id: string; onEdit: () => void }) {
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium">{provider.name}</span>
             {showFree && <FreeBadge provider={provider} />}
+            {inUse && (
+              <span className="shrink-0 rounded-full bg-success/15 px-1.5 py-px text-[10px] font-semibold text-success">
+                {t("config.aiProviderInUse")}
+              </span>
+            )}
           </div>
           {def && (
             <div className="truncate text-[11px] text-muted-foreground">{def.baseUrl}</div>
@@ -639,10 +644,11 @@ export function AiProvidersPanel() {
   const showFree = freeIds.length > 0 || freeOpen;
 
   return (
-    <div className="space-y-4 py-2">
+    <div className="space-y-4 pb-1">
       <div className="space-y-2">
-        <div className="text-sm font-medium">{t("config.aiProvidersTitle")}</div>
-        <p className="text-xs text-muted-foreground/70">{t("config.aiProvidersDesc")}</p>
+        {/* Intertitre au style des autres blocs de Config (capitales, couleur du thème). */}
+        <div className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.aiProvidersTitle")}</div>
+        <p className="text-xs text-muted-foreground">{t("config.aiProvidersDesc")}</p>
 
         {list.length === 0 && customs.length === 0 && !form && (
           <p className="rounded-md border border-dashed border-input px-3 py-2 text-xs text-muted-foreground">

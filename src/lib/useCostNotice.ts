@@ -7,6 +7,7 @@
  */
 import { create } from "zustand";
 import { getProvider } from "@/lib/ai/providers";
+import { useAppStore } from "@/stores/app";
 import { getCloudVoiceProvider, type CloudVoiceProviderId } from "@/lib/cloudVoiceProviders";
 
 export type CostKind = "coach" | "voice";
@@ -43,7 +44,11 @@ export function coachProviderIsPaid(id: string): boolean {
 
 /** Vrai si on peut continuer : fournisseur gratuit/local, ou joueur prévenu qui accepte. */
 export async function confirmCoachCost(providerId: string): Promise<boolean> {
-  if (!coachProviderIsPaid(providerId)) return true;
+  // Fournisseur pas encore ajouté (valeur par défaut « google » sans clé) : rien ne sera
+  // facturé tant qu'il n'est pas dans la liste, pas d'avertissement (retour de Cris).
+  const st = useAppStore.getState();
+  const configured = st.aiProviderList.includes(providerId) || st.aiCustomProviders.some((d) => d.id === providerId);
+  if (!configured || !coachProviderIsPaid(providerId)) return true;
   return ask("coach", getProvider(providerId)?.name ?? providerId);
 }
 

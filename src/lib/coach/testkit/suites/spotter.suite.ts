@@ -4,7 +4,7 @@
  */
 
 import { section, ok, eq, approx } from "../assert";
-import { predictPitExit } from "@/lib/spotter";
+import { predictPitExit, spotterBeforeGreen } from "@/lib/spotter";
 import { computePitLoss, PitLossTracker, type PitLossSample } from "@/lib/pitLoss";
 import { nearestRival, classRelation, sectorEdge, buildRivalInfo } from "@/lib/rival";
 import { fuelToEnd, paceLapTime, type StrategySnapshot } from "@/lib/strategy";
@@ -145,4 +145,13 @@ export function run(): void {
   ok(inCriticalZone(0, 0.5), "fort braquage → critique");
   ok(inCriticalZone(0, -0.5), "braquage gauche (abs) → critique");
   ok(!inCriticalZone(0.2, 0.1), "roulage calme → non critique");
+  section("spotter — muet avant le drapeau vert");
+  {
+    ok(spotterBeforeGreen({ session: 10, game_phase: 3 }), "course, tour de formation : muet");
+    ok(spotterBeforeGreen({ session: 10, game_phase: 4 }), "course, décompte : muet");
+    ok(!spotterBeforeGreen({ session: 10, game_phase: 5 }), "course, vert : parle");
+    ok(!spotterBeforeGreen({ session: 10, game_phase: 6 }), "course, FCY : parle");
+    ok(!spotterBeforeGreen({ session: 2, game_phase: 3 }), "essais : pas concerné");
+    ok(!spotterBeforeGreen(null), "hors séance");
+  }
 }

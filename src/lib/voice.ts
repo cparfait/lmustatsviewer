@@ -27,6 +27,7 @@ import {
   MAX_VOICE_VOLUME,
 } from "@/lib/radioFx";
 import { invoke } from "@tauri-apps/api/core";
+import { normalizeGainFor } from "@/lib/loudness";
 import i18n from "i18next";
 import { dictLang } from "@/i18n/dicts";
 import { appLog, isTauri } from "@/lib/api";
@@ -43,7 +44,6 @@ import {
   noteCloudFallback,
   sha256Hex,
 } from "@/lib/cloudVoice";
-import { voicePackActive, voicePackAudioMany, voicePackTag } from "@/lib/voicePack";
 import { assembleAllowed, cloudModeFor, fixedPhrases, isFixedPhrase, type CloudMode } from "@/lib/cloudVoicePrep";
 import {
   assembleSegments,
@@ -60,6 +60,8 @@ import {
 } from "@/lib/cloudVoiceSegments";
 import { RADIO_CLASSES } from "@/lib/engineer/text";
 import { ttsWords } from "@/lib/ttsWords";
+import { playerPronunciation } from "@/lib/pronunciation";
+import { personaVoiceId } from "@/lib/voicePersona";
 import type { BenchEngine, BenchFacts } from "@/lib/cloudVoiceBench";
 
 export type VoicePriority = "spotter" | "critical" | "normal" | "chatty" | "coach";
@@ -82,18 +84,19 @@ const norm = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
  * Portugais du Portugal (D-53) : la voix reste la langue « pt » (réglages, cache, Piper),
  * mais l'app en pt-PT parle avec une voix européenne quand le pilote n'en a pas choisi.
  */
-const PT_PT_PIPER_VOICE = "pt_PT-tugao-medium";
+const PT_PT_PIPER_VOICE = "pt_PT-derek";
 const ptPortugal = (lang = "pt") => {
   if (norm(lang) !== "pt") return false;
   // Code nu « pt » (couche voix) : la variante est celle de l'app.
   return dictLang(lang.length > 2 ? lang : (i18n.language ?? "")) === "pt-PT";
 };
 
-/** Voix Piper d'une langue : Tugão pour l'app en pt-PT, sinon celle de la langue (choisie par le backend). */
+/**
+ * Voix Piper d'une langue : Nina si elle est choisie et parle la langue (D-60), Tiago pour
+ * l'app en pt-PT, sinon celle de la langue (choisie par le backend, `default_voice_id`).
+ */
 function piperVoice(code: string): string | undefined {
-  // Une seule voix Piper par langue, sans choix (Cris, 2026-12-11) : les anciens choix
-  // enregistrés sont ignorés ; le backend prend la voix de la langue (`default_voice_id`).
-  return code === "pt" && ptPortugal() ? PT_PT_PIPER_VOICE : undefined;
+  return personaVoiceId(code) ?? (code === "pt" && ptPortugal() ? PT_PT_PIPER_VOICE : undefined);
 }
 
 // Heuristiques de nom (les libellés varient selon l'OS / le navigateur).
@@ -163,9 +166,11 @@ function voiceScore(v: SpeechSynthesisVoice): number {
 // La voix préférée est mémorisée **par langue** (code 2 lettres) : une voix FR
 // ne doit pas être employée pour prononcer un texte EN.
 let preferredByLang: Record<string, string> = {};
-/** Voix Piper choisie par langue (id de modèle) — "" = défaut de la langue. */
-/** Locuteur choisi par langue (modèles multi-locuteur, ex. MLS) — 0 par défaut. */
-let preferredSpeakerByLang: Record<string, number> = {};
+/**
+ * Locuteur Piper : toujours 0. Nos voix Derek n'ont qu'un locuteur (D-58) ; un ancien choix
+ * enregistré (Pierre d'UPMC = 1) changerait sinon les clés du cache et des paquets de phrases.
+ */
+const SPEAKER = 0;
 let speechRate = 1.05;
 /**
  * Volume des annonces (0 – `MAX_VOICE_VOLUME`) — pour équilibrer avec le jeu.
@@ -220,7 +225,6 @@ export function configureVoice(opts: {
   engine?: VoiceEngine;
 }) {
   if (opts.voiceByLang !== undefined) preferredByLang = opts.voiceByLang;
-  if (opts.speakerByLang !== undefined) preferredSpeakerByLang = opts.speakerByLang;
   if (opts.rate !== undefined && opts.rate > 0) speechRate = opts.rate;
   if (opts.volume !== undefined) {
     speechVolume = Math.max(0, Math.min(MAX_VOICE_VOLUME, opts.volume));
@@ -287,12 +291,6 @@ export interface SpeakOpts {
   patient?: boolean;
   /** Voix locale seulement (bouton « Tester » de la voix Piper / système). */
   localOnly?: boolean;
-  /**
-   * Texte long dit tel quel (voix off de la visite guidée) : phrase entière lue dans
-   * le paquet de voix préparée s'il la contient, sinon Piper — jamais le réseau, même
-   * avec la voix en ligne active, et jamais recollée par morceaux.
-   */
-  packOnly?: boolean;
   /** Enregistrement embarqué, diffusé avec les mêmes réglages qu'une annonce. */
   recordedAudio?: AudioBuffer;
   /**
@@ -650,11 +648,36 @@ function playSpeech(item: QueueItem) {
   window.speechSynthesis.speak(u);
 }
 
+/**
+ * Gain d'égalisation de sonie d'un tampon (Piper, voix en ligne, phrases préparées),
+ * mesuré une seule fois : les tampons mis en cache sont rejoués sans nouvelle mesure.
+ */
+const levelCache = new WeakMap<AudioBuffer, number>();
+function levelGain(buffer: AudioBuffer): number {
+  let g = levelCache.get(buffer);
+  if (g === undefined) {
+    try {
+      const channels: Float32Array[] = [];
+      for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
+      g = normalizeGainFor(channels, buffer.sampleRate);
+    } catch {
+      g = 1;
+    }
+    levelCache.set(buffer, g);
+  }
+  return g;
+}
+
 /** Lecture d'une voix synthétisée ou enregistrée, filtrée si la radio est activée. */
 function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
-  const out = audioOutput() ?? ctx.destination; // gain maître (volume) → destination
+  const master = audioOutput() ?? ctx.destination; // gain maître (volume) → destination
+  // Sonie égalisée entre les sources, avant le filtre radio et le volume de l'utilisateur.
+  const level = ctx.createGain();
+  level.gain.value = levelGain(buffer);
+  level.connect(master);
+  const out: AudioNode = level;
   // Profil « Radio stand » : l'habillage est déjà dans le tampon (filtre, souffle,
   // clics de squelch) → pas de chaîne de filtre ni de lit de souffle ; les bips
   // d'ouverture et de fin sont conservés.
@@ -727,7 +750,7 @@ const prewarmGen: Record<SpeechCacheOwner, number> = { engineer: 0, coach: 0, ar
 /** Clé de cache : dépend du texte **et** des paramètres qui changent le rendu. */
 function synthKey(code: string, text: string): string {
   const voice = piperVoice(code) || "";
-  const speaker = preferredSpeakerByLang[code] || 0;
+  const speaker = SPEAKER;
   return `${code}|${voice}|${speaker}|${speechRate}|${text}`;
 }
 
@@ -737,23 +760,23 @@ export function piperTarget(lang: string) {
   return {
     code,
     voiceId: piperVoice(code),
-    speakerId: preferredSpeakerByLang[code] || undefined,
+    speakerId: undefined,
     rate: speechRate,
   };
 }
 
 /** Clé du cache disque de Piper. La voix n'y figure pas : le backend range par voix réelle. */
 export function piperCacheKey(code: string, text: string): Promise<string> {
-  return sha256Hex(`${preferredSpeakerByLang[code] || 0}|${speechRate}|${code}|${text}`);
+  return sha256Hex(`${SPEAKER}|${speechRate}|${code}|${text}`);
 }
 
 /**
- * Prononciations propres aux voix LOCALES (Piper, voix système), appliquées juste avant
- * leur synthèse : les voix Cartesia (Derek, Allan) lisent déjà bien ces mots, et le
- * paquet de voix garde ainsi les mêmes textes.
+ * Prononciations propres aux voix LOCALES (Derek sur le PC, voix système), appliquées juste
+ * avant leur synthèse ; la voix en ligne (Allan) lit déjà bien ces mots. Les corrections du
+ * joueur (Config › La voix › Prononciation, D-58) passent d'abord.
  */
 export function localPronunciation(text: string, lang: string): string {
-  let s = pronounceFrenchJe(text, lang);
+  let s = pronounceFrenchJe(playerPronunciation(text, lang), lang);
   if (norm(lang) === "fr") {
     // Pénalité « drive-through » : Piper la lit à la française (demande de Cris, 2026-12-03).
     s = s.replace(/\bdrive[- ]?thr(?:ough|u)\b/gi, "draïve frou");
@@ -788,7 +811,7 @@ async function synthBuffer(
       lang: code,
       voiceId: piperVoice(code),
       rate: speechRate,
-      speakerId: preferredSpeakerByLang[code] || undefined,
+      speakerId: undefined,
       // Sécurité / spotter : Piper passe en priorité normale le temps de la phrase.
       urgent: urgent || undefined,
       // Phrase fixe : relue sur disque si elle y est, sans attendre Piper.
@@ -826,7 +849,7 @@ export async function prewarmSpeech(
   if (!ctx) return;
   const gen = ++prewarmGen[owner];
   const mine = ownerKeys[owner];
-  const skipPiper = piperDown(code) || (opts?.piperOnlyIfSpoken === true && (packOn(code) || cloudVoiceOn()));
+  const skipPiper = piperDown(code) || (opts?.piperOnlyIfSpoken === true && cloudVoiceOn());
   for (const raw of skipPiper ? [] : texts) {
     // Un autre préchauffage du même propriétaire a pris la main, ou une vraie
     // annonce attend : on s'arrête, elle passe avant (le préchauffage est un confort).
@@ -847,7 +870,7 @@ export async function prewarmSpeech(
   // Voix en ligne : les phrases déjà préparées passent en mémoire (lecture
   // instantanée au moment critique). Cache disque seulement, aucune requête.
   // Paquet de voix préparée (sans voix en ligne) : même pré-chargement, depuis le disque.
-  if (!packOn(code) && (!cloudVoiceOn() || cloudAlertsLocal())) return;
+  if (!cloudVoiceOn() || cloudAlertsLocal()) return;
   for (const raw of texts) {
     if (!raw) continue;
     const text = normalizeForTts(raw, lang);
@@ -855,7 +878,7 @@ export async function prewarmSpeech(
     if (synthCache.has(cloudKey)) continue;
     if (!isFixedPhrase(text)) {
       // Annonce chiffrée : ses morceaux passent en mémoire (assemblage instantané ensuite).
-      if (assembleFor("cached", code)) await assembledBuffer(ctx, code, raw);
+      if (assembleFor("cached")) await assembledBuffer(ctx, code, raw);
       continue;
     }
     if (gen !== prewarmGen[owner] || inflight) return;
@@ -865,7 +888,7 @@ export async function prewarmSpeech(
       mine.add(cloudKey);
     }
     // Accueil sans chiffre : il nomme le circuit, donc lui aussi se recolle.
-    else if (assembleFor("cached", code)) await assembledBuffer(ctx, code, raw);
+    else if (assembleFor("cached")) await assembledBuffer(ctx, code, raw);
   }
 }
 
@@ -914,7 +937,7 @@ export function warmupVoice(lang: string) {
     lang: code,
     voiceId: piperVoice(code),
     rate: speechRate,
-    speakerId: preferredSpeakerByLang[code] || undefined,
+    speakerId: undefined,
   }).catch(() => {
     /* moteur absent ou commande inconnue : la première phrase sera juste plus lente */
   });
@@ -1019,9 +1042,7 @@ async function assembledBuffer(
   const keyOf = (text: string) => `${tag}|${synthKey(code, text)}`;
   const missing = [...new Set(segs.map((s) => s.text))].filter((t) => !segmentPcm.has(keyOf(t)));
   if (missing.length) {
-    const audio = packOn(code)
-      ? await voicePackAudioMany(missing, code)
-      : await cloudCachedAudioMany(missing, code, speechRate, { count });
+    const audio = await cloudCachedAudioMany(missing, code, speechRate, { count });
     if (!audio) return { buffer: null, matched: true };
     try {
       const decoded = await Promise.all(audio.map((a) => ctx.decodeAudioData(a)));
@@ -1039,64 +1060,14 @@ async function assembledBuffer(
   return { buffer, matched: true };
 }
 
-/** Pause entre « Je répète : » et la phrase reprise (ms). */
-const REPEAT_PAUSE_MS = 150;
-
-/**
- * Annonce reprise, du paquet : morceau « Je répète » + phrase d'origine (entière,
- * ou recollée de ses morceaux). `null` s'il manque l'un des deux (Piper la dit).
- */
-async function repeatFromPack(
-  ctx: AudioContext,
-  code: string,
-  prefix: string,
-  text: string,
-  raw: string,
-): Promise<AudioBuffer | null> {
-  const lex = lexiconFor(code);
-  if (!lex) return null;
-  const head = await voicePackAudioMany([stripEdges(lex.normalize(prefix))], code);
-  if (!head) return null;
-  const body = (await cloudCachedBuffer(ctx, code, text, false)) ?? (await assembledBuffer(ctx, code, raw, false)).buffer;
-  if (!body) return null;
-  try {
-    const sr = ctx.sampleRate;
-    const headPcm = trimSilence(monoOf(await ctx.decodeAudioData(head[0])), sr);
-    const pcm = joinPcm([headPcm, trimSilence(monoOf(body), sr)], [0, REPEAT_PAUSE_MS], sr);
-    if (pcm.length === 0) return null;
-    const buffer = ctx.createBuffer(1, pcm.length, sr);
-    buffer.copyToChannel(pcm, 0);
-    return buffer;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Le réglage « Annonces chiffrées » autorise-t-il l'assemblage pour ce mode ?
- * Paquet de voix préparée : toujours (lu sur le disque, aucune requête possible).
- */
-function assembleFor(mode: CloudMode, code?: string): boolean {
-  if (code && packOn(code)) return true;
+/** Le réglage « Annonces chiffrées » autorise-t-il l'assemblage pour ce mode ? */
+function assembleFor(mode: CloudMode): boolean {
   return assembleAllowed(mode, cloudNumbersMode());
 }
 
-/**
- * Paquet de voix préparée en service pour la langue : sans voix en ligne active
- * (un joueur avec sa propre clé garde ses réglages), paquet installé et activé.
- */
-function packOn(code: string): boolean {
-  return !cloudVoiceOn() && voicePackActive(code);
-}
-
-/** Le paquet de voix (Derek) dit les phrases qu'il contient dans cette langue. */
-export function voicePackInService(lang: string): boolean {
-  return packOn(norm(lang));
-}
-
-/** Identité du rendu « voix en ligne » en service (paquet ou voix du joueur). */
+/** Identité du rendu de la voix en ligne du joueur. */
 function renderTag(code: string): string {
-  return packOn(code) ? voicePackTag(code) : cloudVoiceTag(code);
+  return cloudVoiceTag(code);
 }
 
 /** Synthèse en ligne → `AudioBuffer` décodé, ou `null` (Piper prend le relais). */
@@ -1112,9 +1083,7 @@ async function cloudBuffer(ctx: AudioContext, code: string, text: string, patien
 
 /** Phrase préparée (cache disque) → `AudioBuffer`, sans requête ; `null` sinon. */
 async function cloudCachedBuffer(ctx: AudioContext, code: string, text: string, count = true): Promise<AudioBuffer | null> {
-  const bytes = packOn(code)
-    ? ((await voicePackAudioMany([text], code))?.[0] ?? null)
-    : await cloudCachedAudio(text, code, speechRate, { count });
+  const bytes = await cloudCachedAudio(text, code, speechRate, { count });
   if (!bytes) return null;
   try {
     return await ctx.decodeAudioData(bytes);
@@ -1195,57 +1164,9 @@ async function cloudAudio(
   item: QueueItem,
   stale: () => boolean,
 ): Promise<AudioBuffer | null> {
-  if (item.opts?.packOnly) {
-    if (!voicePackActive(code)) return null;
-    const audio = await voicePackAudioMany([item.text], code);
-    if (!audio) return null;
-    try {
-      return await ctx.decodeAudioData(audio[0]);
-    } catch {
-      return null;
-    }
-  }
   if (item.opts?.localOnly) return null;
   const mode = cloudMode(item);
   const cloudKey = `${renderTag(code)}|${synthKey(code, item.text)}`;
-  if (packOn(code)) {
-    // Paquet de voix préparée : toute annonce (urgente ou non) qu'il contient, entière
-    // ou recollée à partir de ses morceaux ; sinon Piper. Jamais le réseau.
-    const cached = synthCache.get(cloudKey);
-    if (cached) return cached;
-    const buf = await cloudCachedBuffer(ctx, code, item.text);
-    if (buf) {
-      rememberPhrase(cloudKey, buf);
-      return buf;
-    }
-    if (stale()) return null;
-    const res = await assembledBuffer(ctx, code, item.raw);
-    // Annonce reprise (« Je répète : … ») : le préfixe et la phrase d'origine, chacun du paquet.
-    const rep = item.retried ? item.opts?.replayPrefix : undefined;
-    if (!res.buffer && rep && item.raw.startsWith(`${rep} `) && item.text.startsWith(`${rep} `) && !stale()) {
-      const buf = await repeatFromPack(ctx, code, rep, item.text.slice(rep.length + 1), item.raw.slice(rep.length + 1));
-      if (buf) {
-        rememberPhrase(cloudKey, buf);
-        return buf;
-      }
-    }
-    // Prénom ajouté par l'ingénieur : la phrase sans lui, du paquet (Derek ne dit pas le prénom).
-    const plain = item.opts?.plainText;
-    if (!res.buffer && plain && !item.retried && !stale()) {
-      const buf =
-        (await cloudCachedBuffer(ctx, code, normalizeForTts(plain, code), false)) ??
-        (await assembledBuffer(ctx, code, plain, false)).buffer;
-      if (buf) {
-        rememberPhrase(cloudKey, buf);
-        return buf;
-      }
-    }
-    // Trace des phrases que le paquet ne couvre pas (couverture à compléter).
-    if (!res.buffer && !stale()) {
-      void appLog.write("info", "radio", `absent du paquet de voix, Piper : ${item.raw.slice(0, 80)}`).catch(() => {});
-    }
-    return res.buffer;
-  }
   const prepared = item.opts?.preferAssembled === true;
   if (
     mode === "live" &&
@@ -1453,6 +1374,14 @@ export function normalizeForTts(text: string, lang: string): string {
   s = s.replace(/°\s?C\b/g, ` ${w.degrees}`);
   // « % » seul est refusé par la voix en ligne (que de la ponctuation) : en toutes lettres.
   s = s.replace(/\s?%/g, ` ${w.percent}`);
+  // Numéros de version : « point », pas « virgule ». Trois nombres ou plus (« 1.4.2 »), ou
+  // deux après « LMU », « v » ou « version » (« LMU 1.5 », « v0.86 »).
+  const dot = (m: string) => m.split(".").join(` ${w.point} `);
+  s = s.replace(/\b\d+(?:\.\d+){2,}\b/g, dot);
+  s = s.replace(
+    /(\b(?:LMU|v|versions?|versión|versione|versão|Version)\s?)(\d+\.\d+)\b/gi,
+    (_m, pre: string, num: string) => pre + dot(num),
+  );
   // Décimales restantes : « 0.5 » lu à l'anglaise hors EN → mot local. Le
   // lookahead couvre les suites « 1.0.3 » (chaque point est traité).
   if (norm(lang) !== "en") s = s.replace(/(\d)\.(?=\d)/g, `$1 ${w.decimal} `);
@@ -1562,14 +1491,9 @@ export function announceLocal(text: string, lang: string) {
   announce(text, lang, undefined, { localOnly: true });
 }
 
-/**
- * Exemple ▶ de la Config : phrase entière du paquet de voix préparée (Derek) quand
- * il est en service (`coachEx_*` / `radioEx_*`, ajoutés par `scripts/voice-pack`),
- * sinon voix en ligne du joueur si activée, sinon Piper.
- */
+/** Exemple ▶ de la Config : voix en ligne du joueur si activée, sinon Derek (Piper). */
 export function announceExample(text: string, lang: string) {
-  if (packOn(norm(lang))) announce(text, lang, undefined, { packOnly: true });
-  else announceAnswer(text, lang);
+  announceAnswer(text, lang);
 }
 
 /**

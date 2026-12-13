@@ -10,15 +10,26 @@
 //!
 //! Les ids de `setups` et de `sessions` changent à chaque rescan : rien n'est
 //! clé sur eux. Un setup se reconnaît par son chemin (`<dossier>\<fichier>.svm`
-//! sous `Settings`), une session par ses tours.
+//! sous `Settings`) **et son contenu**, une session par ses tours.
+//!
+//! Contenu : à chaque tour noté, le fichier chargé est relu (en cache tant que sa
+//! date et sa taille ne bougent pas) et ses réglages ajustables donnent une
+//! **empreinte** (`setup_laps.fingerprint`, réglages dans `setup_prints`). Même
+//! chemin, autre empreinte : nouvelle **version** du même setup si au moins la
+//! moitié des réglages sont communs, sinon autre setup (refonte). Autre chemin,
+//! même empreinte (même voiture, même dossier) : le même setup renommé, son
+//! historique suit. Un tour sans empreinte (noté avant, fichier introuvable,
+//! setup intégré au jeu) reste rattaché à son chemin, comme avant.
 //!
 //! Le lien de référence `setups.linked_session_id` n'est **rempli que s'il est
 //! vide** (meilleure session roulée avec ce setup) : un choix du pilote n'est
 //! jamais remplacé, et un lien qu'il a retiré n'est pas reposé
 //! (`setup_link_cleared`). Réglage coupé, le scan ne lie plus rien.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection};
@@ -27,7 +38,8 @@ use tauri::{AppHandle, Manager, State};
 
 use super::live::{self, LiveData};
 use super::lmu_rest::{self, Freshness, LoadedSetup};
-use crate::db::{get_conn, DbState};
+use super::setups::{decode_svm_bytes, parse_svm, SvmFile};
+use crate::db::{config_get, get_conn, DbState};
 use crate::error::AppError;
 
 /// Écart toléré entre deux chronos identiques (XML au 1/10 000 s, flottant 32 bits).
@@ -140,12 +152,26 @@ fn insert_lap(
     setup: &LoadedSetup,
 ) -> Result<(), AppError> {
     let db = app.state::<DbState>();
+    // Fichier relu ici, une fois par tour (et seulement s'il a changé depuis).
+    let print = config_get(&db, "lmu_path")?
+        .filter(|p| !p.trim().is_empty())
+        .and_then(|lmu| loaded_svm_path(&lmu, setup.folder.as_deref(), &setup.file))
+        .and_then(|p| print_of_file(&p));
+    let at = now_epoch();
     let conn = get_conn(&db)?;
+    if let Some((fp, settings)) = &print {
+        let json = serde_json::to_string(settings).unwrap_or_else(|_| "{}".into());
+        conn.execute(
+            "INSERT OR IGNORE INTO setup_prints (fingerprint, settings, first_seen) VALUES (?1, ?2, ?3)",
+            params![fp, json, at],
+        )
+        .map_err(|e| AppError::Database(format!("setup_prints insert: {e}")))?;
+    }
     conn.execute(
-        "INSERT INTO setup_laps (recorded_at, track, session_kind, lap_num, lap_time, setup_name, setup_folder, setup_file, unsaved, car, wet)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        "INSERT INTO setup_laps (recorded_at, track, session_kind, lap_num, lap_time, setup_name, setup_folder, setup_file, unsaved, car, wet, fingerprint)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
-            now_epoch(),
+            at,
             track,
             session,
             lap_num,
@@ -156,10 +182,133 @@ fn insert_lap(
             setup.unsaved.map(i32::from),
             setup.car,
             wet,
+            print.as_ref().map(|p| &p.0),
         ],
     )
     .map_err(|e| AppError::Database(format!("setup_laps insert: {e}")))?;
     Ok(())
+}
+
+// ─── Empreinte des réglages ──────────────────────────────────────────────────
+
+/// Réglages ajustables d'un setup : `SECTION.Clé` → index du cran.
+pub type Settings = BTreeMap<String, i64>;
+
+/// Part commune à partir de laquelle un contenu changé reste le même setup (version).
+pub const SAME_SETUP_FROM: f64 = 0.5;
+
+/// Réglage figé sur cette voiture, dans toutes les langues du jeu (même liste que
+/// `FIXED` de `src/lib/setupNotches.ts`).
+fn is_fixed(comment: &str) -> bool {
+    matches!(
+        comment.trim().to_lowercase().as_str(),
+        "n/a"
+            | "non-adjustable"
+            | "fixed"
+            | "nicht einstellbar"
+            | "non réglable"
+            | "non reglable"
+            | "no ajustable"
+            | "non regolabile"
+            | "nao ajustavel"
+            | "não ajustável"
+    )
+}
+
+/// Réglages de course et non de voiture : carburant, énergie virtuelle, arrêts, symétrie.
+fn is_excluded(key: &str) -> bool {
+    let k = key.trim().to_ascii_lowercase();
+    matches!(k.as_str(), "fuelsetting" | "fuelcapacitysetting" | "virtualenergysetting" | "symmetric")
+        || k.starts_with("numpitstops")
+        || k.starts_with("pitstop")
+}
+
+/// Réglages ajustables d'un `.svm` (valeur entière, hors réglages figés et exclus).
+pub fn settings_of(svm: &SvmFile) -> Settings {
+    let mut out = Settings::new();
+    for sec in &svm.sections {
+        for p in &sec.params {
+            if is_excluded(&p.key) || p.comment.as_deref().is_some_and(is_fixed) {
+                continue;
+            }
+            if let Ok(v) = p.value.trim().parse::<i64>() {
+                out.insert(format!("{}.{}", sec.name.trim(), p.key.trim()), v);
+            }
+        }
+    }
+    out
+}
+
+/// Empreinte stable des réglages (SHA-256 des lignes `clé=index` triées, 32 hex).
+pub fn fingerprint(settings: &Settings) -> String {
+    let mut text = String::new();
+    for (k, v) in settings {
+        text.push_str(k);
+        text.push('=');
+        text.push_str(&v.to_string());
+        text.push('\n');
+    }
+    let d = ring::digest::digest(&ring::digest::SHA256, text.as_bytes());
+    d.as_ref()[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Réglages égaux ÷ réunion des clés (1 pour deux setups sans réglage).
+pub fn shared_part(a: &Settings, b: &Settings) -> f64 {
+    let keys: HashSet<&String> = a.keys().chain(b.keys()).collect();
+    if keys.is_empty() {
+        return 1.0;
+    }
+    let same = keys.iter().filter(|k| a.get(**k).is_some_and(|v| b.get(**k) == Some(v))).count();
+    same as f64 / keys.len() as f64
+}
+
+/// Fichier du setup chargé sous `<LMU>\UserData\player\Settings`.
+fn loaded_svm_path(lmu_path: &str, folder: Option<&str>, file: &str) -> Option<PathBuf> {
+    let file = file.trim();
+    if file.is_empty() {
+        return None;
+    }
+    let mut p = PathBuf::from(lmu_path).join("UserData").join("player").join("Settings");
+    if let Some(d) = folder.map(str::trim).filter(|d| !d.is_empty()) {
+        p.push(d);
+    }
+    p.push(if file.to_ascii_lowercase().ends_with(".svm") { file.to_string() } else { format!("{file}.svm") });
+    Some(p)
+}
+
+/// Empreinte lue, gardée tant que le fichier garde sa date et sa taille.
+struct CachedPrint {
+    modified: SystemTime,
+    len: u64,
+    print: Option<(String, Settings)>,
+}
+
+static PRINTS: Mutex<Option<HashMap<PathBuf, CachedPrint>>> = Mutex::new(None);
+
+/// Empreinte et réglages d'un fichier `.svm` (`None` : absent, illisible ou sans réglage).
+pub fn print_of_file(path: &Path) -> Option<(String, Settings)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta.modified().ok()?;
+    let len = meta.len();
+    if let Ok(cache) = PRINTS.lock() {
+        if let Some(c) = cache.as_ref().and_then(|m| m.get(path)) {
+            if c.modified == modified && c.len == len {
+                return c.print.clone();
+            }
+        }
+    }
+    // Illisible (écriture en cours, verrou du jeu) : rien en cache, relu au tour suivant.
+    let bytes = std::fs::read(path).ok()?;
+    let (text, _) = decode_svm_bytes(&bytes);
+    let print = parse_svm(&text)
+        .ok()
+        .map(|svm| settings_of(&svm))
+        .filter(|s| !s.is_empty())
+        .map(|s| (fingerprint(&s), s));
+    if let Ok(mut cache) = PRINTS.lock() {
+        cache.get_or_insert_with(HashMap::new).insert(path.to_path_buf(), CachedPrint { modified, len, print: print.clone() });
+    }
+    print
 }
 
 // ─── Reconnaissance des tours (pur) ──────────────────────────────────────────
@@ -167,6 +316,8 @@ fn insert_lap(
 /// Un tour noté en piste.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LapUse {
+    /// `setup_laps.id`.
+    pub id: i64,
     pub lap_num: i64,
     pub lap_time: Option<f64>,
     /// Clé du setup : `dossier\fichier` en minuscules (`fichier` seul sans dossier).
@@ -243,12 +394,157 @@ pub fn match_laps(xml: &[(i64, Option<f64>)], uses: &[LapUse]) -> HashMap<i64, u
     out
 }
 
+// ─── Versions et renommages (pur) ────────────────────────────────────────────
+
+/// Un tour noté, pour retrouver son setup par chemin et contenu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrintedLap {
+    pub id: i64,
+    pub at: i64,
+    /// Clé du chemin (`setup_key`).
+    pub key: String,
+    pub folder: Option<String>,
+    pub car: Option<String>,
+    pub print: Option<String>,
+}
+
+/// Un setup suivi dans le temps : ses versions (empreinte, premier tour), la
+/// dernière roulée étant la version courante.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lineage {
+    pub versions: Vec<(Option<String>, i64)>,
+    pub current: usize,
+    /// Premier tour de la version courante depuis qu'elle l'est redevenue (retour à
+    /// une version antérieure : date du retour, pas de sa première apparition).
+    pub current_since: i64,
+}
+
+/// Setups suivis : chaque tour → (setup, version) ; chaque chemin → son setup actuel.
+#[derive(Debug, Default)]
+pub struct Lineages {
+    pub list: Vec<Lineage>,
+    pub of_lap: HashMap<i64, (usize, usize)>,
+    pub of_key: HashMap<String, usize>,
+}
+
+impl Lineages {
+    fn create(&mut self, print: Option<String>, at: i64) -> (usize, usize) {
+        self.list.push(Lineage { versions: vec![(print, at)], current: 0, current_since: at });
+        (self.list.len() - 1, 0)
+    }
+}
+
+/// Rattache chaque tour (dans l'ordre chronologique) à un setup et à une version :
+/// - même chemin, même contenu (ou contenu encore inconnu) : même version ;
+/// - contenu déjà vu pour cette voiture dans ce dossier : ce setup-là (fichier
+///   renommé ou copié, retour à une version précédente) ;
+/// - même chemin, contenu changé : nouvelle version si la part commune atteint
+///   `SAME_SETUP_FROM` (ou si l'un des contenus est inconnu), sinon autre setup.
+pub fn resolve_lineages(laps: &[PrintedLap], dicts: &HashMap<String, Settings>) -> Lineages {
+    let mut out = Lineages::default();
+    let mut by_print: HashMap<(String, String, String), (usize, usize)> = HashMap::new();
+    let mut order: Vec<&PrintedLap> = laps.iter().collect();
+    order.sort_by_key(|l| (l.at, l.id));
+    for lap in order {
+        let cur = out.of_key.get(&lap.key).copied();
+        let Some(fp) = &lap.print else {
+            // Pas de contenu connu : le chemin décide, comme avant.
+            let place = match cur {
+                Some(l) => (l, out.list[l].current),
+                None => out.create(None, lap.at),
+            };
+            out.of_key.insert(lap.key.clone(), place.0);
+            out.of_lap.insert(lap.id, place);
+            continue;
+        };
+        let pk = (
+            lap.car.clone().unwrap_or_default().to_lowercase(),
+            lap.folder.clone().unwrap_or_default().trim().to_lowercase(),
+            fp.clone(),
+        );
+        let same_path = cur.and_then(|l| {
+            let v = out.list[l].current;
+            match &out.list[l].versions[v].0 {
+                None => {
+                    out.list[l].versions[v].0 = Some(fp.clone());
+                    Some((l, v))
+                }
+                Some(x) if x == fp => Some((l, v)),
+                Some(_) => None,
+            }
+        });
+        let place = if let Some(p) = same_path {
+            p
+        } else if let Some(&(l, v)) = by_print.get(&pk) {
+            if out.list[l].current != v {
+                out.list[l].current = v;
+                out.list[l].current_since = lap.at;
+            }
+            (l, v)
+        } else if let Some(l) = cur {
+            let old = out.list[l].versions[out.list[l].current].0.clone().unwrap_or_default();
+            let share = match (dicts.get(&old), dicts.get(fp)) {
+                (Some(a), Some(b)) => shared_part(a, b),
+                _ => 1.0,
+            };
+            if share >= SAME_SETUP_FROM {
+                out.list[l].versions.push((Some(fp.clone()), lap.at));
+                let v = out.list[l].versions.len() - 1;
+                out.list[l].current = v;
+                out.list[l].current_since = lap.at;
+                (l, v)
+            } else {
+                out.create(Some(fp.clone()), lap.at)
+            }
+        } else {
+            out.create(Some(fp.clone()), lap.at)
+        };
+        by_print.insert(pk, place);
+        out.of_key.insert(lap.key.clone(), place.0);
+        out.of_lap.insert(lap.id, place);
+    }
+    out
+}
+
+/// Tous les tours notés et les réglages connus, rattachés à leurs setups.
+fn lineages(conn: &Connection) -> Result<Lineages, AppError> {
+    let mut stmt = conn
+        .prepare("SELECT id, recorded_at, setup_folder, setup_file, car, fingerprint FROM setup_laps")
+        .map_err(|e| AppError::Database(format!("lineages prepare: {e}")))?;
+    let laps: Vec<PrintedLap> = stmt
+        .query_map([], |r| {
+            let folder: Option<String> = r.get(2)?;
+            let file: String = r.get(3)?;
+            Ok(PrintedLap {
+                id: r.get(0)?,
+                at: r.get(1)?,
+                key: setup_key(folder.as_deref(), &file),
+                folder,
+                car: r.get(4)?,
+                print: r.get(5)?,
+            })
+        })
+        .map_err(|e| AppError::Database(format!("lineages: {e}")))?
+        .flatten()
+        .collect();
+    let mut stmt = conn
+        .prepare("SELECT fingerprint, settings FROM setup_prints")
+        .map_err(|e| AppError::Database(format!("setup_prints prepare: {e}")))?;
+    let dicts: HashMap<String, Settings> = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(|e| AppError::Database(format!("setup_prints: {e}")))?
+        .flatten()
+        .filter_map(|(fp, json)| Some((fp, serde_json::from_str(&json).ok()?)))
+        .collect();
+    Ok(resolve_lineages(&laps, &dicts))
+}
+
 // ─── Lecture en base ─────────────────────────────────────────────────────────
 
 fn uses_between(conn: &Connection, from: i64, to: i64) -> Result<Vec<LapUse>, AppError> {
     let mut stmt = conn
         .prepare(
-            "SELECT lap_num, lap_time, setup_folder, setup_file, unsaved, wet
+            "SELECT lap_num, lap_time, setup_folder, setup_file, unsaved, wet, id
              FROM setup_laps WHERE recorded_at BETWEEN ?1 AND ?2 ORDER BY recorded_at, id",
         )
         .map_err(|e| AppError::Database(format!("setup_laps prepare: {e}")))?;
@@ -257,6 +553,7 @@ fn uses_between(conn: &Connection, from: i64, to: i64) -> Result<Vec<LapUse>, Ap
             let folder: Option<String> = r.get(2)?;
             let file: String = r.get(3)?;
             Ok(LapUse {
+                id: r.get(6)?,
                 lap_num: r.get(0)?,
                 lap_time: r.get(1)?,
                 key: setup_key(folder.as_deref(), &file),
@@ -378,7 +675,8 @@ pub fn usage_for_session(conn: &Connection, session_id: i64) -> Result<Vec<Sessi
     if matched.is_empty() {
         return Ok(vec![]);
     }
-    let times: HashMap<i64, Option<f64>> = pairs.iter().copied().collect();
+    // Meilleur tour : tours valides seulement (un tour coupé plus rapide n'est pas une référence).
+    let times: HashMap<i64, Option<f64>> = xml.iter().map(|l| (l.num, l.time.filter(|_| l.valid))).collect();
     let known = setups_by_key(conn)?;
     let mut by_key: HashMap<String, SessionSetupUse> = HashMap::new();
     let mut nums: Vec<(&i64, &usize)> = matched.iter().collect();
@@ -423,17 +721,27 @@ pub struct SetupSessionUse {
     pub unsaved: bool,
 }
 
-/// Sessions où ce setup (clé) a roulé, la plus récente d'abord.
+/// Sessions où ce setup (clé) a roulé, la plus récente d'abord : toutes ses
+/// versions, et ses anciens noms s'il a été renommé.
 pub fn sessions_for_key(conn: &Connection, key: &str) -> Result<Vec<SetupSessionUse>, AppError> {
+    let lin = lineages(conn)?;
+    sessions_in(conn, &lin, key)
+}
+
+fn sessions_in(conn: &Connection, lin: &Lineages, key: &str) -> Result<Vec<SetupSessionUse>, AppError> {
+    let Some(&target) = lin.of_key.get(key) else {
+        return Ok(vec![]);
+    };
+    let ids: HashSet<i64> = lin.of_lap.iter().filter(|(_, (l, _))| *l == target).map(|(id, _)| *id).collect();
     let mut stmt = conn
-        .prepare("SELECT recorded_at, setup_folder, setup_file FROM setup_laps ORDER BY recorded_at")
+        .prepare("SELECT id, recorded_at FROM setup_laps ORDER BY recorded_at")
         .map_err(|e| AppError::Database(format!("setup sessions prepare: {e}")))?;
     let stamps: Vec<i64> = stmt
-        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?)))
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
         .map_err(|e| AppError::Database(format!("setup sessions: {e}")))?
         .flatten()
-        .filter(|(_, d, f)| setup_key(d.as_deref(), f) == key)
-        .map(|(t, _, _)| t)
+        .filter(|(id, _)| ids.contains(id))
+        .map(|(_, t)| t)
         .collect();
     let (Some(first), Some(last)) = (stamps.first(), stamps.last()) else {
         return Ok(vec![]);
@@ -455,18 +763,37 @@ pub fn sessions_for_key(conn: &Connection, key: &str) -> Result<Vec<SetupSession
         if !stamps.iter().any(|t| (timestamp - BEFORE_S..=timestamp + AFTER_S).contains(t)) {
             continue;
         }
-        for u in usage_for_session(conn, id)? {
-            if setup_key(u.folder.as_deref(), &u.file) == key {
-                out.push(SetupSessionUse {
-                    session_id: id,
-                    session_type: session_type.clone(),
-                    track: track.clone(),
-                    timestamp,
-                    laps: u.laps.len(),
-                    best_lap: u.best_lap,
-                    unsaved: u.unsaved,
-                });
+        let (ts, xml) = player_laps(conn, id)?;
+        if xml.is_empty() {
+            continue;
+        }
+        let uses = uses_between(conn, ts - BEFORE_S, ts + AFTER_S)?;
+        let pairs: Vec<(i64, Option<f64>)> = xml.iter().map(|l| (l.num, l.time)).collect();
+        let matched = match_laps(&pairs, &uses);
+        let (mut laps, mut best, mut unsaved) = (0usize, None::<f64>, false);
+        for l in &xml {
+            let Some(ui) = matched.get(&l.num) else { continue };
+            let u = &uses[*ui];
+            if !ids.contains(&u.id) {
+                continue;
             }
+            laps += 1;
+            unsaved |= u.unsaved == Some(true);
+            // Meilleur tour : tours valides seulement.
+            if let Some(t) = l.time.filter(|_| l.valid) {
+                best = Some(best.map_or(t, |b| b.min(t)));
+            }
+        }
+        if laps > 0 {
+            out.push(SetupSessionUse {
+                session_id: id,
+                session_type,
+                track,
+                timestamp,
+                laps,
+                best_lap: best,
+                unsaved,
+            });
         }
     }
     Ok(out)
@@ -476,16 +803,9 @@ pub fn sessions_for_key(conn: &Connection, key: &str) -> Result<Vec<SetupSession
 /// avec ce setup qui a son meilleur tour (sinon le plus de tours). Ne remplace
 /// jamais un lien posé et ne repose pas un lien retiré par le pilote.
 pub fn autolink(conn: &Connection) -> Result<usize, AppError> {
-    let mut stmt = conn
-        .prepare("SELECT DISTINCT setup_folder, setup_file FROM setup_laps")
-        .map_err(|e| AppError::Database(format!("autolink prepare: {e}")))?;
-    let keys: Vec<String> = stmt
-        .query_map([], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?)))
-        .map_err(|e| AppError::Database(format!("autolink keys: {e}")))?
-        .flatten()
-        .map(|(d, f)| setup_key(d.as_deref(), &f))
-        .collect();
-    if keys.is_empty() {
+    // Chaque chemin roulé, avec l'historique de son setup (versions, anciens noms).
+    let lin = lineages(conn)?;
+    if lin.of_key.is_empty() {
         return Ok(0);
     }
     let known = setups_by_key(conn)?;
@@ -496,13 +816,15 @@ pub fn autolink(conn: &Connection) -> Result<usize, AppError> {
         .map_err(|e| AppError::Database(format!("autolink cleared: {e}")))?
         .flatten()
         .collect();
+    let mut keys: Vec<&String> = lin.of_key.keys().collect();
+    keys.sort();
     let mut n = 0;
     for key in keys {
-        if cleared.contains(&key) {
+        if cleared.contains(key) {
             continue;
         }
-        let Some((id, ..)) = known.get(&key).filter(|s| s.4.is_none()) else { continue };
-        let sessions = sessions_for_key(conn, &key)?;
+        let Some((id, ..)) = known.get(key).filter(|s| s.4.is_none()) else { continue };
+        let sessions = sessions_in(conn, &lin, key)?;
         let best = sessions.iter().min_by(|a, b| match (a.best_lap, b.best_lap) {
             (Some(x), Some(y)) => x.total_cmp(&y),
             (Some(_), None) => std::cmp::Ordering::Less,
@@ -572,6 +894,37 @@ pub struct SetupStats {
     pub best_session_id: Option<i64>,
     /// Dernier tour noté avec ce setup (epoch s), session importée ou non.
     pub last_driven: Option<i64>,
+    /// Version courante (1 = contenu d'origine) : les chiffres ci-dessus sont les siens.
+    pub version: usize,
+    /// Nombre de versions connues du setup (contenus successifs du fichier).
+    pub versions: usize,
+    /// Depuis quand la version courante est en place (epoch s) : son premier tour,
+    /// ou le premier tour du retour si l'on est revenu à une version antérieure.
+    pub version_since: Option<i64>,
+    /// Toutes versions confondues (anciens noms compris).
+    pub all_laps: usize,
+    pub all_best_lap: Option<f64>,
+    /// Détail par version, seulement quand le setup en a plusieurs (vide sinon).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub versions_detail: Vec<VersionStats>,
+}
+
+/// Ce qu'une version d'un setup a roulé.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct VersionStats {
+    /// Numéro (1 = contenu d'origine).
+    pub version: usize,
+    /// Première apparition de la version (epoch s), même si l'on y est revenu depuis.
+    pub since: i64,
+    /// Dernier tour noté avec cette version (epoch s).
+    pub last_driven: Option<i64>,
+    /// Tours reconnus dans les sessions importées.
+    pub laps: usize,
+    pub dry_laps: usize,
+    pub wet_laps: usize,
+    pub best_lap: Option<f64>,
+    /// Version en place.
+    pub current: bool,
 }
 
 /// Famille de session : `race`, `quali` ou `practice` (essais, warm-up…).
@@ -613,24 +966,29 @@ pub fn add_lap(st: &mut SetupStats, lap: &XmlLap, u: &LapUse, family: &str, sess
     }
 }
 
-/// Chiffres de tous les setups qui ont roulé : clé du setup → chiffres (sans `setup_id`).
+/// Chiffres de tous les setups qui ont roulé : clé du setup → chiffres de sa
+/// version courante (sans `setup_id`), avec le total toutes versions.
 pub fn stats_by_key(conn: &Connection) -> Result<HashMap<String, SetupStats>, AppError> {
-    let mut out: HashMap<String, SetupStats> = HashMap::new();
+    let lin = lineages(conn)?;
+    if lin.of_key.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut by_version: HashMap<(usize, usize), SetupStats> = HashMap::new();
+    let mut by_setup: HashMap<usize, SetupStats> = HashMap::new();
     // Dernier passage, même sans session importée.
     let mut stmt = conn
-        .prepare("SELECT setup_folder, setup_file, MAX(recorded_at) FROM setup_laps GROUP BY setup_folder, setup_file")
+        .prepare("SELECT id, recorded_at FROM setup_laps")
         .map_err(|e| AppError::Database(format!("stats last prepare: {e}")))?;
-    let last: Vec<(Option<String>, String, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+    let stamps: Vec<(i64, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
         .map_err(|e| AppError::Database(format!("stats last: {e}")))?
         .flatten()
         .collect();
-    if last.is_empty() {
-        return Ok(out);
-    }
-    for (d, f, t) in last {
-        let e = out.entry(setup_key(d.as_deref(), &f)).or_default();
-        e.last_driven = Some(e.last_driven.map_or(t, |x| x.max(t)));
+    for (id, t) in stamps {
+        let Some(&(l, v)) = lin.of_lap.get(&id) else { continue };
+        for e in [by_version.entry((l, v)).or_default(), by_setup.entry(l).or_default()] {
+            e.last_driven = Some(e.last_driven.map_or(t, |x| x.max(t)));
+        }
     }
     // Sessions dont la fenêtre contient au moins un tour noté.
     let mut stmt = conn
@@ -653,17 +1011,57 @@ pub fn stats_by_key(conn: &Connection) -> Result<HashMap<String, SetupStats>, Ap
         let pairs: Vec<(i64, Option<f64>)> = xml.iter().map(|l| (l.num, l.time)).collect();
         let matched = match_laps(&pairs, &uses);
         let family = session_family(&session_type);
-        let mut seen: Vec<String> = vec![];
+        let mut seen_versions: HashSet<(usize, usize)> = HashSet::new();
+        let mut seen_setups: HashSet<usize> = HashSet::new();
         for lap in &xml {
             let Some(ui) = matched.get(&lap.num) else { continue };
             let u = &uses[*ui];
-            let st = out.entry(u.key.clone()).or_default();
+            let Some(&(l, v)) = lin.of_lap.get(&u.id) else { continue };
+            let st = by_version.entry((l, v)).or_default();
             add_lap(st, lap, u, family, id);
-            if !seen.contains(&u.key) {
-                seen.push(u.key.clone());
+            if seen_versions.insert((l, v)) {
                 st.sessions += 1;
             }
+            let all = by_setup.entry(l).or_default();
+            add_lap(all, lap, u, family, id);
+            if seen_setups.insert(l) {
+                all.sessions += 1;
+            }
         }
+    }
+    let mut out = HashMap::new();
+    for (key, &l) in &lin.of_key {
+        let setup = &lin.list[l];
+        let v = setup.current;
+        let mut st = by_version.get(&(l, v)).cloned().unwrap_or_default();
+        st.version = v + 1;
+        st.versions = setup.versions.len();
+        st.version_since = Some(setup.current_since);
+        if let Some(all) = by_setup.get(&l) {
+            st.all_laps = all.laps;
+            st.all_best_lap = all.best_lap;
+        }
+        if setup.versions.len() > 1 {
+            st.versions_detail = setup
+                .versions
+                .iter()
+                .enumerate()
+                .map(|(i, (_, since))| {
+                    let vs = by_version.get(&(l, i));
+                    VersionStats {
+                        version: i + 1,
+                        since: *since,
+                        last_driven: vs.and_then(|x| x.last_driven),
+                        laps: vs.map_or(0, |x| x.laps),
+                        dry_laps: vs.map_or(0, |x| x.dry_laps),
+                        wet_laps: vs.map_or(0, |x| x.wet_laps),
+                        best_lap: vs.and_then(|x| x.best_lap),
+                        current: i == v,
+                    }
+                })
+                .collect();
+        }
+        out.insert(key.clone(), st);
     }
     Ok(out)
 }
@@ -728,7 +1126,7 @@ mod tests {
     use super::*;
 
     fn u(num: i64, time: Option<f64>, key: &str) -> LapUse {
-        LapUse { lap_num: num, lap_time: time, key: key.into(), folder: None, file: key.into(), unsaved: None, wet: None }
+        LapUse { id: num, lap_num: num, lap_time: time, key: key.into(), folder: None, file: key.into(), unsaved: None, wet: None }
     }
 
     #[test]
@@ -889,5 +1287,285 @@ mod tests {
         assert_eq!(linked(&conn), Some(7));
         let left: i64 = conn.query_row("SELECT COUNT(*) FROM setup_link_cleared", [], |r| r.get(0)).unwrap();
         assert_eq!(left, 0);
+    }
+
+    // ─── Empreinte, versions, renommages ─────────────────────────────────────
+
+    const SVM: &str = "VehicleClassSetting=\"Lexus RCF LMGT3\"\nUpgradeSetting=\n//VEH=C:\\LMU\\Installed\\Vehicles\\Lexus\\1.0\\lexus.veh\n\
+[GENERAL]\nNotes=\"ma note\"\nSymmetric=1\nCGHeightSetting=0//Non-adjustable\nFuelSetting=60//60L\nFuelCapacitySetting=0//110L\n\
+VirtualEnergySetting=80//80%\nNumPitstopsSetting=2//2\nPitstop1Setting=40//40L\nWedgeSetting=0//N/A\n\
+[FRONTWING]\nFWSetting=3//4.0 deg\n[REARWING]\nRWSetting=7//8\n[SUSPENSION]\nFrontAntiSwaySetting=5//P5\nRearToeInSetting=10//non réglable\n\
+[FRONTLEFT]\nCamberSetting=20//-2.5 deg\nPressureSetting=4//135 kPa\n";
+
+    fn settings(text: &str) -> Settings {
+        settings_of(&parse_svm(text).unwrap())
+    }
+
+    #[test]
+    fn print_skips_fixed_and_race_settings_and_is_stable() {
+        let s = settings(SVM);
+        let keys: Vec<&str> = s.keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            vec!["FRONTLEFT.CamberSetting", "FRONTLEFT.PressureSetting", "FRONTWING.FWSetting", "REARWING.RWSetting", "SUSPENSION.FrontAntiSwaySetting"]
+        );
+        assert_eq!(s["REARWING.RWSetting"], 7);
+        // Même contenu, ordre et carburant différents : même empreinte.
+        let other = SVM
+            .replace("FuelSetting=60//60L", "FuelSetting=20//20L")
+            .replace("NumPitstopsSetting=2//2", "NumPitstopsSetting=0//0")
+            .replace("[FRONTLEFT]\nCamberSetting=20//-2.5 deg\nPressureSetting=4//135 kPa\n", "[FRONTLEFT]\nPressureSetting=4//135 kPa\nCamberSetting=20//-2.5 deg\n");
+        assert_eq!(fingerprint(&settings(&other)), fingerprint(&s));
+        assert_eq!(fingerprint(&s).len(), 32);
+        // Deux crans d'aileron en moins : autre empreinte.
+        let less = settings(&SVM.replace("RWSetting=7//8", "RWSetting=5//6"));
+        assert_ne!(fingerprint(&less), fingerprint(&s));
+        assert!((shared_part(&s, &less) - 0.8).abs() < 1e-9);
+        assert!(is_fixed(" Non Réglable ") && is_fixed("nicht einstellbar") && !is_fixed("-2.5 deg"));
+    }
+
+    #[test]
+    fn print_of_file_reads_once_per_change() {
+        let dir = std::env::temp_dir().join(format!("lmu-print-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("UserData/player/Settings/Spa")).unwrap();
+        let path = loaded_svm_path(dir.to_str().unwrap(), Some("Spa"), "Course").unwrap();
+        assert!(path.ends_with("Settings/Spa/Course.svm"));
+        assert_eq!(print_of_file(&path), None, "fichier absent");
+        std::fs::write(&path, SVM).unwrap();
+        let a = print_of_file(&path).unwrap();
+        assert_eq!(print_of_file(&path).unwrap().0, a.0);
+        std::fs::write(&path, SVM.replace("RWSetting=7//8", "RWSetting=5//6 ")).unwrap();
+        assert_ne!(print_of_file(&path).unwrap().0, a.0, "taille changée : relu");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn pl(id: i64, key: &str, print: Option<&str>) -> PrintedLap {
+        PrintedLap { id, at: id * 100, key: key.into(), folder: Some("Spa".into()), car: Some("Lexus".into()), print: print.map(Into::into) }
+    }
+
+    fn dicts() -> HashMap<String, Settings> {
+        let base = settings(SVM);
+        let wing = settings(&SVM.replace("RWSetting=7//8", "RWSetting=5//6"));
+        let redo = settings(
+            &SVM.replace("RWSetting=7//8", "RWSetting=1//2")
+                .replace("FWSetting=3", "FWSetting=0")
+                .replace("CamberSetting=20", "CamberSetting=9")
+                .replace("PressureSetting=4", "PressureSetting=0"),
+        );
+        HashMap::from([("A".to_string(), base), ("B".to_string(), wing), ("C".to_string(), redo)])
+    }
+
+    #[test]
+    fn rewritten_file_becomes_a_version_and_a_redo_another_setup() {
+        let laps = [
+            pl(1, "spa\\course", None), // noté avant l'empreinte
+            pl(2, "spa\\course", Some("A")),
+            pl(3, "spa\\course", Some("B")), // réenregistré, deux crans d'aileron
+            pl(4, "spa\\course", Some("B")),
+            pl(5, "spa\\course", Some("C")), // refonte : 1 réglage sur 5 en commun
+        ];
+        let lin = resolve_lineages(&laps, &dicts());
+        assert_eq!(lin.of_lap[&1], (0, 0), "l'ancien tour reste au chemin, version d'origine");
+        assert_eq!(lin.of_lap[&2], (0, 0));
+        assert_eq!(lin.of_lap[&3], (0, 1));
+        assert_eq!(lin.of_lap[&4], (0, 1));
+        assert_eq!(lin.list[0].versions, vec![(Some("A".into()), 100), (Some("B".into()), 300)]);
+        assert_eq!(lin.of_lap[&5], (1, 0), "part commune < 0,5 : autre setup");
+        assert_eq!(lin.of_key["spa\\course"], 1);
+        assert!(shared_part(&dicts()["A"], &dicts()["C"]) < SAME_SETUP_FROM);
+    }
+
+    #[test]
+    fn going_back_to_an_old_version_dates_the_return() {
+        let laps = [pl(1, "spa\\course", Some("A")), pl(2, "spa\\course", Some("B")), pl(3, "spa\\course", Some("A"))];
+        let lin = resolve_lineages(&laps, &dicts());
+        assert_eq!(lin.of_lap[&3], (0, 0), "retour à la version d'origine, pas une troisième");
+        assert_eq!(lin.list[0].versions, vec![(Some("A".into()), 100), (Some("B".into()), 200)]);
+        assert_eq!((lin.list[0].current, lin.list[0].current_since), (0, 300));
+        // Toujours le même contenu : la date du retour ne bouge plus.
+        let lin = resolve_lineages(&[laps[0].clone(), laps[1].clone(), laps[2].clone(), pl(4, "spa\\course", Some("A"))], &dicts());
+        assert_eq!(lin.list[0].current_since, 300);
+    }
+
+    #[test]
+    fn renamed_file_keeps_its_history() {
+        let laps = [pl(1, "spa\\course", Some("A")), pl(2, "spa\\course v2", Some("A")), pl(3, "spa\\course v2", Some("B"))];
+        let lin = resolve_lineages(&laps, &dicts());
+        assert_eq!((lin.of_lap[&1], lin.of_lap[&2], lin.of_lap[&3]), ((0, 0), (0, 0), (0, 1)));
+        assert_eq!((lin.of_key["spa\\course"], lin.of_key["spa\\course v2"]), (0, 0));
+        // Autre voiture, même contenu : pas le même setup.
+        let mut other = pl(4, "spa\\autre", Some("A"));
+        other.car = Some("Ferrari".into());
+        let lin = resolve_lineages(&[pl(1, "spa\\course", Some("A")), other], &dicts());
+        assert_eq!(lin.of_lap[&4], (1, 0));
+    }
+
+    fn version_db() -> Connection {
+        let conn = crate::db::open_test_db();
+        let d = dicts();
+        for (fp, set) in [("A", &d["A"]), ("B", &d["B"])] {
+            conn.execute(
+                "INSERT INTO setup_prints (fingerprint, settings, first_seen) VALUES (?1, ?2, 0)",
+                params![fp, serde_json::to_string(set).unwrap()],
+            )
+            .unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime, timestamp) VALUES (1, 'a.xml', 'a.xml', 0, 1000), (2, 'b.xml', 'b.xml', 0, 50000);
+             INSERT INTO sessions (id, xml_id, session_type, timestamp, track) VALUES (7, 1, 'Practice1', 1000, 'Spa'), (8, 2, 'Race', 50000, 'Spa');
+             INSERT INTO results (id, session_id, driver_name, is_player) VALUES (1, 7, 'Moi', 1), (2, 8, 'Moi', 1);
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, lap_time, is_valid, s1, s2, s3) VALUES
+               (1, 7, 'Moi', 1, 136.0, 1, 48.0, 48.0, 40.0),
+               (1, 7, 'Moi', 2, 137.0, 1, 48.0, 49.0, 40.0),
+               (2, 8, 'Moi', 1, 139.0, 1, 50.0, 49.0, 40.0),
+               (2, 8, 'Moi', 2, 138.5, 1, 49.5, 49.0, 40.0);
+             INSERT INTO setups (id, car, circuit, name, svm_path) VALUES
+               (3, 'Lexus', 'Spa', 'Course.svm', 'C:\\LMU\\UserData\\player\\Settings\\Spa\\Course.svm');
+             INSERT INTO setup_laps (recorded_at, lap_num, lap_time, setup_name, setup_folder, setup_file, unsaved, car, fingerprint) VALUES
+               (1200, 1, 136.0, 'x', 'Spa', 'Course', 0, 'Lexus', 'A'),
+               (1340, 2, 137.0, 'x', 'Spa', 'Course', 0, 'Lexus', 'A'),
+               (50200, 1, 139.0, 'x', 'Spa', 'Course', 0, 'Lexus', 'B'),
+               (50340, 2, 138.5, 'x', 'Spa', 'Course', 0, 'Lexus', 'B');",
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn stats_follow_the_current_version() {
+        let conn = version_db();
+        let st = stats_for_setups(&conn).unwrap();
+        assert_eq!(st.len(), 1);
+        let s = &st[0];
+        // Les tours d'avant la réécriture ne comptent plus pour la version courante.
+        assert_eq!((s.setup_id, s.version, s.versions, s.version_since), (3, 2, 2, Some(50200)));
+        assert_eq!((s.laps, s.sessions, s.best_lap, s.race_laps), (2, 1, Some(138.5), 2));
+        assert_eq!((s.all_laps, s.all_best_lap), (4, Some(136.0)));
+        assert_eq!(s.last_driven, Some(50340));
+        // Les sessions du setup gardent toutes ses versions.
+        assert_eq!(sessions_for_key(&conn, "spa\\course").unwrap().len(), 2);
+    }
+
+    /// Troisième session (90000), roulée avec `file` au contenu `print`.
+    fn third_session(conn: &Connection, file: &str, print: &str) {
+        conn.execute_batch(&format!(
+            "INSERT INTO xml_index (id, filename, file_path, mtime, timestamp) VALUES (3, 'c.xml', 'c.xml', 0, 90000);
+             INSERT INTO sessions (id, xml_id, session_type, timestamp, track) VALUES (9, 3, 'Race', 90000, 'Spa');
+             INSERT INTO results (id, session_id, driver_name, is_player) VALUES (3, 9, 'Moi', 1);
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, lap_time, is_valid, s1, s2, s3) VALUES
+               (3, 9, 'Moi', 1, 137.5, 1, 48.5, 49.0, 40.0),
+               (3, 9, 'Moi', 2, 140.0, 1, 50.0, 50.0, 40.0);
+             INSERT INTO setup_laps (recorded_at, lap_num, lap_time, setup_name, setup_folder, setup_file, unsaved, car, fingerprint, wet) VALUES
+               (90200, 1, 137.5, 'x', 'Spa', '{file}', 0, 'Lexus', '{print}', 0.0),
+               (90340, 2, 140.0, 'x', 'Spa', '{file}', 0, 'Lexus', '{print}', 0.5);"
+        ))
+        .unwrap();
+    }
+
+    fn vs(version: usize, since: i64, last: i64, laps: usize, dry_wet: (usize, usize), best: f64, current: bool) -> VersionStats {
+        VersionStats {
+            version,
+            since,
+            last_driven: Some(last),
+            laps,
+            dry_laps: dry_wet.0,
+            wet_laps: dry_wet.1,
+            best_lap: Some(best),
+            current,
+        }
+    }
+
+    #[test]
+    fn versions_detail_after_a_rewrite() {
+        let conn = version_db();
+        let s = &stats_for_setups(&conn).unwrap()[0];
+        assert_eq!(
+            s.versions_detail,
+            vec![vs(1, 1200, 1340, 2, (0, 0), 136.0, false), vs(2, 50200, 50340, 2, (0, 0), 138.5, true)]
+        );
+    }
+
+    #[test]
+    fn versions_detail_after_going_back() {
+        let conn = version_db();
+        third_session(&conn, "Course", "A");
+        let s = &stats_for_setups(&conn).unwrap()[0];
+        // v1 de nouveau en place, depuis le retour ; la liste garde sa 1re apparition.
+        assert_eq!((s.version, s.versions, s.version_since), (1, 2, Some(90200)));
+        assert_eq!((s.laps, s.best_lap), (4, Some(136.0)));
+        assert_eq!(
+            s.versions_detail,
+            vec![vs(1, 1200, 90340, 4, (1, 1), 136.0, true), vs(2, 50200, 50340, 2, (0, 0), 138.5, false)]
+        );
+    }
+
+    #[test]
+    fn versions_detail_after_a_rename() {
+        let conn = version_db();
+        third_session(&conn, "Course v2", "B");
+        let st = stats_for_setups(&conn).unwrap();
+        assert_eq!(st.len(), 1);
+        let s = &st[0];
+        // Copie de la v2 sous un autre nom : même setup, même version, toujours depuis la réécriture.
+        assert_eq!((s.version, s.versions, s.version_since), (2, 2, Some(50200)));
+        assert_eq!(
+            s.versions_detail,
+            vec![vs(1, 1200, 1340, 2, (0, 0), 136.0, false), vs(2, 50200, 90340, 4, (1, 1), 137.5, true)]
+        );
+    }
+
+    #[test]
+    fn stats_follow_a_renamed_file() {
+        let conn = version_db();
+        conn.execute_batch(
+            "UPDATE setup_laps SET setup_file = 'Course v2', fingerprint = 'A' WHERE recorded_at > 50000;
+             UPDATE setups SET name = 'Course v2.svm', svm_path = 'C:\\LMU\\UserData\\player\\Settings\\Spa\\Course v2.svm';",
+        )
+        .unwrap();
+        let st = stats_for_setups(&conn).unwrap();
+        assert_eq!(st.len(), 1);
+        let s = &st[0];
+        assert_eq!((s.setup_id, s.version, s.versions), (3, 1, 1));
+        assert!(s.versions_detail.is_empty(), "une seule version : pas de détail");
+        assert_eq!((s.laps, s.sessions, s.best_lap), (4, 2, Some(136.0)));
+        let sessions = sessions_for_key(&conn, "spa\\course v2").unwrap();
+        assert_eq!(sessions.iter().map(|x| x.session_id).collect::<Vec<_>>(), vec![8, 7]);
+        assert_eq!(autolink(&conn).unwrap(), 1);
+    }
+
+    #[test]
+    fn old_database_gets_the_column_and_keeps_its_laps() {
+        let conn = crate::db::open_test_db();
+        conn.execute_batch(
+            "ALTER TABLE setup_laps DROP COLUMN fingerprint;
+             DROP TABLE setup_prints;
+             PRAGMA user_version = 3;
+             INSERT INTO xml_index (id, filename, file_path, mtime, timestamp) VALUES (1, 'a.xml', 'a.xml', 0, 1000);
+             INSERT INTO sessions (id, xml_id, session_type, timestamp, track) VALUES (7, 1, 'Practice1', 1000, 'Spa');
+             INSERT INTO results (id, session_id, driver_name, is_player) VALUES (1, 7, 'Moi', 1);
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, lap_time, is_valid, s1, s2, s3) VALUES
+               (1, 7, 'Moi', 1, 140.0, 1, 50.0, 50.0, 40.0);
+             INSERT INTO setups (id, car, circuit, name, svm_path) VALUES
+               (3, 'Lexus', 'Spa', 'Base.svm', 'C:\\LMU\\UserData\\player\\Settings\\Spa\\Base.svm');
+             INSERT INTO setup_laps (recorded_at, lap_num, lap_time, setup_name, setup_folder, setup_file) VALUES
+               (1200, 1, 140.0, 'x', 'Spa', 'Base');",
+        )
+        .unwrap();
+        assert!(conn.prepare("SELECT fingerprint FROM setup_laps").is_err());
+        crate::db::migrate(&conn).unwrap();
+        let fp: Option<String> = conn.query_row("SELECT fingerprint FROM setup_laps", [], |r| r.get(0)).unwrap();
+        assert_eq!(fp, None);
+        let n: i64 = conn.query_row("SELECT COUNT(*) FROM setup_prints", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
+        let st = stats_for_setups(&conn).unwrap();
+        assert_eq!((st[0].setup_id, st[0].laps, st[0].version, st[0].versions, st[0].all_laps), (3, 1, 1, 1, 1));
+        // Un tour noté ensuite avec son empreinte rejoint la même version.
+        conn.execute_batch(
+            "INSERT INTO setup_laps (recorded_at, lap_num, lap_time, setup_name, setup_folder, setup_file, fingerprint) VALUES
+               (1340, 2, 141.0, 'x', 'Spa', 'Base', 'A');",
+        )
+        .unwrap();
+        let st = stats_for_setups(&conn).unwrap();
+        assert_eq!((st[0].version, st[0].versions), (1, 1));
     }
 }

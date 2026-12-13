@@ -2,7 +2,7 @@
  * Paquet de phrases Piper pré-générées (docs/decisions/D-50) — exécuté sous node par
  * `scripts/piper-pack/build.mjs`, jamais embarqué dans l'app.
  *
- * Pour chaque langue demandée, avec la voix Piper **par défaut** de la langue (et son locuteur) :
+ * Pour chaque langue demandée (`--langs fr,en,es,de,it,pt,pt-pt`), avec la voix Derek de la langue :
  *  1. liste exacte de « Phrases Piper préparées » (`buildPrepList(...).phrases`, textes par
  *     défaut, toutes les variantes), phrases fixes seulement (`isFixedPhrase`) ;
  *  2. texte prononcé (`localPronunciation`) et clé = celle de l'app (`piperCacheKey` :
@@ -29,17 +29,28 @@ const PACK_FORMAT = 1;
 /** Vitesse par défaut de l'app (`voice_rate`, `stores/app.ts`). */
 const RATE = 1.05;
 /**
- * Voix par défaut de chaque langue (`default_voice_id`, `assets.rs`) et son locuteur
- * (`stores/app.ts` : Pierre, locuteur 1, pour UPMC — D-16). Licences : UPMC CC BY-SA 4.0,
- * Ryan CC BY-NC-SA 4.0, DaveFX, Thorsten et Paola CC0.
+ * Voix de chaque langue (`default_voice_id`, `assets.rs`, et `piperVoice` pour le portugais
+ * du Portugal) : nos voix entraînées sur Derek (D-58), un seul locuteur. `locale` = textes
+ * de l'app ; `code` = langue de la clé (`piperCacheKey`, toujours 2 lettres). Licence = celle
+ * de la voix de départ de l'entraînement (Siwis CC BY 4.0, Ryan CC BY-NC-SA 4.0, les autres CC0).
  */
-const DEFAULTS: Record<string, { voice: string; speaker: number; label: string; license: string; source: string }> = {
-  fr: { voice: "fr_FR-upmc-medium", speaker: 1, label: "UPMC (Pierre)", license: "CC BY-SA 4.0", source: "https://github.com/marytts/upmc-pierre-data" },
-  en: { voice: "en", speaker: 0, label: "Ryan", license: "CC BY-NC-SA 4.0", source: "https://www.kaggle.com/datasets/roholazandie/ryanspeech" },
-  es: { voice: "es", speaker: 0, label: "DaveFX", license: "CC0", source: "https://github.com/OHF-Voice/voice-datasets" },
-  de: { voice: "de", speaker: 0, label: "Thorsten", license: "CC0", source: "https://github.com/thorstenMueller/Thorsten-Voice" },
-  it: { voice: "it", speaker: 0, label: "Paola", license: "CC0", source: "https://github.com/OHF-Voice/voice-datasets" },
-  pt: { voice: "pt", speaker: 0, label: "Faber", license: "CC0", source: "https://github.com/OHF-Voice/voice-datasets" },
+const DEFAULTS: Record<string, { locale: string; code: string; voice: string; speaker: number; label: string; license: string; source: string }> = {
+  fr: { locale: "fr", code: "fr", voice: "fr_FR-derek", speaker: 0, label: "Derek", license: "CC BY 4.0 (Siwis)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  en: { locale: "en", code: "en", voice: "en_US-derek", speaker: 0, label: "Derek", license: "CC BY-NC-SA 4.0 (Ryan)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  es: { locale: "es", code: "es", voice: "es_ES-derek", speaker: 0, label: "Derek", license: "CC0 (DaveFX)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  de: { locale: "de", code: "de", voice: "de_DE-derek", speaker: 0, label: "Derek", license: "CC0 (Thorsten)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  it: { locale: "it", code: "it", voice: "it_IT-derek", speaker: 0, label: "Derek", license: "CC0 (Paola)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  pt: { locale: "pt", code: "pt", voice: "pt_BR-felipe", speaker: 0, label: "Felipe", license: "CC0 (Faber)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "pt-pt": { locale: "pt-PT", code: "pt", voice: "pt_PT-derek", speaker: 0, label: "Tiago", license: "CC0 (Tugão)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  // Nina (D-60) : voix féminine française, son propre paquet (`--langs fr-nina`).
+  "fr-nina": { locale: "fr", code: "fr", voice: "fr_FR-nina", speaker: 0, label: "Nina", license: "CC BY 4.0 (Siwis)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  // Nina dans les autres langues (`queue-nina.sh`) : licence de la voix de départ.
+  "en-nina": { locale: "en", code: "en", voice: "en_US-nina", speaker: 0, label: "Nina", license: "CC BY-NC-SA 4.0 (HFC female)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "es-nina": { locale: "es", code: "es", voice: "es_ES-nina", speaker: 0, label: "Nina", license: "CC0 (DaveFX)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "de-nina": { locale: "de", code: "de", voice: "de_DE-nina", speaker: 0, label: "Nina", license: "CC0 (Kerstin)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "it-nina": { locale: "it", code: "it", voice: "it_IT-nina", speaker: 0, label: "Nina", license: "CC0 (Paola)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "pt-pt-nina": { locale: "pt-PT", code: "pt", voice: "pt_PT-nina", speaker: 0, label: "Nina", license: "CC0 (Tugão)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
+  "pt-nina": { locale: "pt", code: "pt", voice: "pt_BR-nina", speaker: 0, label: "Nina", license: "CC0 (Faber)", source: "https://huggingface.co/datasets/rhasspy/piper-checkpoints" },
 };
 
 interface Args {
@@ -115,7 +126,7 @@ function piperBatch(a: Args, model: string, speaker: number, jobs: { spoken: str
 async function main() {
   const a = parseArgs(process.argv.slice(2));
   await i18nReady;
-  await i18n.loadLanguages(a.langs);
+  await i18n.loadLanguages(a.langs.map((l) => DEFAULTS[l]?.locale ?? l));
   setCloudSegmentSource(segmentTemplates);
   if (!existsSync(a.piper)) throw new Error(`piper introuvable : ${a.piper}`);
   let failed = 0;
@@ -133,17 +144,17 @@ async function main() {
       failed++;
       continue;
     }
-    const t = i18n.getFixedT(lang) as unknown as (k: string, o: { lng: string }) => string;
-    const live = i18n.getResourceBundle(lang, "translation")?.live as Record<string, unknown> | undefined;
-    const texts = buildPrepList(lang, t, live, []).phrases.filter(isFixedPhrase);
+    const t = i18n.getFixedT(d.locale) as unknown as (k: string, o: { lng: string }) => string;
+    const live = i18n.getResourceBundle(d.locale, "translation")?.live as Record<string, unknown> | undefined;
+    const texts = buildPrepList(d.locale, t, live, []).phrases.filter(isFixedPhrase);
     const dir = join(a.out, d.voice);
     const tmp = join(a.out, `.wav-${d.voice}`);
     mkdirSync(dir, { recursive: true });
     mkdirSync(tmp, { recursive: true });
 
     const entries = texts.map((text) => {
-      const spoken = localPronunciation(text, lang);
-      return { text, spoken, key: keyOf(d.speaker, lang, spoken) };
+      const spoken = localPronunciation(text, d.code);
+      return { text, spoken, key: keyOf(d.speaker, d.code, spoken) };
     });
     const unique = [...new Map(entries.map((e) => [e.key, e])).values()];
     const todo = unique.filter((e) => !existsSync(join(dir, `${e.key}.audio`)));
@@ -177,7 +188,8 @@ async function main() {
       voice: d.voice,
       label: d.label,
       speaker: d.speaker,
-      lang,
+      lang: d.code,
+      locale: d.locale,
       rate: RATE,
       codec: "opus",
       license: d.license,

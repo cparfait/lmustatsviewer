@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { TrackFlag } from "@/components/TrackFlag";
 import { Tip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { openExternal } from "@/lib/widgetServer";
 import { Select } from "@/components/ui/select";
 import {
@@ -38,10 +38,11 @@ import { useAppStore } from "@/stores/app";
 import { TierBadge } from "@/components/TierBadge";
 import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
 import { References } from "@/routes/References";
-import { CarIndexTab, INSIGHTS_KEY, PatchTab, RivalTab } from "@/routes/ClassementInsights";
+import { CarIndexTab, PatchTab, RivalTab } from "@/routes/ClassementInsights";
 import { AvatarFetch } from "@/components/CommunitySettings";
 import { driverDotColor, mainClassOf } from "@/lib/driverHue";
 import { LoadError } from "@/components/LoadError";
+import { Tile } from "@/components/StatTile";
 import { logError } from "@/lib/log";
 import { currentTheme } from "@/stores/theme";
 
@@ -165,19 +166,6 @@ function standing(t: (k: string, o?: Record<string, unknown>) => string, topPct:
   if (topPct <= 50) return { label: t("leaderboard.top", { pct: topPct }), tone: "text-emerald-500" };
   const bottom = rank && n ? Math.max(1, Math.ceil(((n - rank + 1) / n) * 100)) : Math.max(1, 101 - topPct);
   return { label: t("leaderboard.bottom", { pct: bottom }), tone: "text-orange-500" };
-}
-
-function Tile({ label, value, sub, icon: Icon, accent }: { label: string; value: string; sub?: ReactNode; icon: typeof Star; accent?: string }) {
-  return (
-    <div className="relative rounded-lg border border-border/60 bg-card px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground contrast:pr-7 contrast:text-xs contrast:font-semibold contrast:normal-case contrast:tracking-normal">{label}</p>
-      <p className={cn("mt-1 text-lg font-bold contrast:text-xl contrast:text-foreground", accent)}>{value}</p>
-      {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
-      <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-md bg-primary/10 text-primary contrast:bg-transparent contrast:text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-      </span>
-    </div>
-  );
 }
 
 /** Place sur la jauge : 1er = 0 % (vert, à gauche), dernier = 100 % (rouge, à droite). Seul = 1er. */
@@ -651,26 +639,21 @@ function DriverCompare({
 
   return (
     <Modal label={t("leaderboard.cmpTitle")} onClose={onClose} className="p-4">
-      <div className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2">
-              <Users className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold leading-tight">{t("leaderboard.cmpTitle")}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span>{q.course || q.track}</span>
-                {q.class && <ClassBadge carClass={q.class} size="sm" />}
-              </div>
-            </div>
-          </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("community.close")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+      <ModalCard size="lg">
+        <ModalHeader
+          icon={Users}
+          title={t("leaderboard.cmpTitle")}
+          subtitle={
+            <span className="flex items-center gap-1.5">
+              <span>{q.course || q.track}</span>
+              {q.class && <ClassBadge carClass={q.class} size="sm" />}
+            </span>
+          }
+          onClose={onClose}
+          closeLabel={t("community.close")}
+        />
         {body}
-      </div>
+      </ModalCard>
     </Modal>
   );
 }
@@ -752,14 +735,15 @@ function DriverCombos({
 
   return (
     <Modal label={label} onClose={onClose} className="p-4">
-      <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
+      <ModalCard size="xl" className="max-w-4xl">
+        {/* Mise en page de `ModalHeader`, gardée à la main pour le lien vers le site. */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-2">
-              <Route className="h-4 w-4 text-primary" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+              <Route className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center text-sm font-semibold leading-tight">
+              <div className="flex items-center text-base font-bold leading-tight">
                 <DriverMarks d={his ?? driver} cls={his ? mainClassOf(his.combos) : current.class} />
                 <span className="truncate">{label}</span>
               </div>
@@ -790,7 +774,7 @@ function DriverCombos({
               <ExternalLink className="h-3.5 w-3.5" />
               {t("leaderboard.profSite")}
             </a>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("community.close")}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose} aria-label={t("community.close")}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -903,7 +887,7 @@ function DriverCombos({
             </>
           )}
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }
@@ -960,7 +944,7 @@ function RemoteCompare({
   }, [rows, target, onClose]);
   if (!rows) {
     return createPortal(
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
         <Loader2 className="h-6 w-6 animate-spin text-white" />
       </div>,
       document.body,
@@ -1378,17 +1362,15 @@ const TAB_LABEL: Record<ClassementTab, string> = {
 export function Classement() {
   const { t } = useTranslation();
   const showOhneSpeed = useAppStore((s) => s.showOhneSpeed);
-  // Onglets communautaires avancés : désactivés par défaut (Configuration › Sessions).
-  const [insights, setInsights] = useState(false);
-  useEffect(() => {
-    if (!isTauri()) return;
-    void config.get(INSIGHTS_KEY).then((v) => setInsights(v === "1")).catch(() => {});
-  }, []);
   const [params, setParams] = useSearchParams();
   const available: ClassementTab[] = [
     "position",
     ...(showOhneSpeed ? (["references"] as const) : []),
-    ...(insights ? (["cars", "patch", "rival"] as const) : []),
+    // « Rival de la semaine » mis de côté (code gardé) : cf. docs/open-points/POINTS-OUVERTS.md.
+    // Index voitures et Effet du patch : toujours affichés (l'option « Onglets communautaires
+    // avancés » a été retirée le 2026-12-12).
+    "cars",
+    "patch",
   ];
   // Sans `?tab=` (entrée par le menu), on rouvre le dernier onglet consulté.
   const [lastTab, setLastTab] = usePageState<ClassementTab>("classement.tab", "position");

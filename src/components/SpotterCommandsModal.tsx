@@ -14,10 +14,10 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X, RotateCcw, Mic, Square, Loader2 } from "lucide-react";
+import { RotateCcw, Mic, Square, Loader2, MessageSquareText } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { isTauri } from "@/lib/api";
 import { startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
@@ -33,6 +33,7 @@ import {
   buildGrammar,
   matchIntent,
 } from "@/lib/spotterCommands";
+import { FREE_COMMANDS, splitExamples } from "@/lib/engineer/freeCommands";
 
 const CAP = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const toText = (phrases: string[]) => phrases.join("\n");
@@ -156,37 +157,19 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal label={t("config.spotterCmdTitle")} onClose={handleClose} className="p-4">
-      <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-        {/* ── Header ── */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 rounded-lg p-2">
-              <Mic className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight">
-                {t("config.spotterCmdTitle")}
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                {t("config.spotterCmdSubtitle")}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs gap-1.5"
-              onClick={handleResetAll}
-            >
+      <ModalCard size="lg">
+        <ModalHeader
+          icon={Mic}
+          title={t("config.spotterCmdTitle")}
+          subtitle={t("config.spotterCmdSubtitle")}
+          onClose={handleClose}
+          actions={
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={handleResetAll}>
               <RotateCcw className="h-3 w-3" />
               {t("config.spotterCmdResetAll")}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleClose} aria-label={t("coach.close")}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+          }
+        />
 
         {/* ── Corps ── */}
         <div className="overflow-y-auto px-5 py-4 space-y-3">
@@ -293,8 +276,36 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
               </div>
             );
           })}
+
+          {/* ── Aussi compris en langage libre (lecture seule, routeur) ── */}
+          <div className="pt-3 mt-1 border-t border-border">
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <MessageSquareText className="h-3.5 w-3.5 text-primary" />
+              {t("config.spotterFreeTitle")}
+            </div>
+            <p className="text-xs text-muted-foreground/80 mt-1 mb-2">
+              {t("config.spotterFreeHint")}
+            </p>
+            <dl className="grid grid-cols-1 sm:grid-cols-[minmax(0,14rem)_1fr] gap-x-4 gap-y-1.5 text-xs">
+              {FREE_COMMANDS.map((c) => (
+                <div key={c.key} className="contents">
+                  <dt className="font-medium sm:pt-0.5">{t(`config.spotterFree${c.key}`)}</dt>
+                  <dd className="flex flex-wrap gap-1 mb-1.5 sm:mb-0">
+                    {splitExamples(t(`config.spotterFree${c.key}Ex`)).map((ex) => (
+                      <span
+                        key={ex}
+                        className="rounded border border-border bg-muted/40 px-1.5 py-0.5 text-muted-foreground"
+                      >
+                        {ex}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

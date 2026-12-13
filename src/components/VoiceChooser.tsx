@@ -1,45 +1,86 @@
 /**
- * Config › Audio / Voix › « La voix » : un seul choix, en trois cartes, entre les trois
- * voix possibles de l'ingénieur (réorganisation du 2026-12-02, « on ne comprend rien aux
- * voix ») :
- * - **naturelle** : paquet de phrases préparées (`voicePack.ts`), téléchargé une fois ;
- * - **ordinateur** : Piper (ou la voix de Windows), sur le PC ;
- * - **en ligne** : service en ligne avec la clé du joueur (`cloudVoice.ts`).
+ * Config › Audio / Voix › « La voix » : un seul choix, en cartes (D-58) :
+ * - **Derek** : notre voix Piper entraînée, sur le PC (ou la voix de Windows) ;
+ * - **Nina** : voix féminine sur le PC, dans les langues où elle existe (D-60) ;
+ * - **Allan** : service en ligne avec la clé du joueur (`cloudVoice.ts`).
  *
- * Le choix ne fait que piloter les réglages existants (`setVoicePackEnabled`,
- * `updateCloudVoice({ enabled })`) ; l'ordre réel de lecture ne change pas (en ligne si
- * activée, sinon le paquet, sinon Piper, et Piper dit toujours ce qui manque).
+ * Allan, « Voix IA perso », porte la mention « mode expert ». Au premier lancement
+ * (`offerOnline` faux), Derek seul, sauf si Allan est déjà choisi.
+ *
+ * Le choix ne fait que piloter `updateCloudVoice({ enabled })` ; Derek dit toujours ce
+ * qu'Allan ne dit pas (alertes, délai dépassé, phrases non préparées).
  */
 import { useTranslation } from "react-i18next";
-import { Cloud, Laptop, Sparkles } from "lucide-react";
+import { Cloud, Laptop, UserRound, Volume2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import derekAvatar from "@/assets/voices/derek.webp";
+import allanAvatar from "@/assets/voices/allan.webp";
+import ninaAvatar from "@/assets/voices/nina.webp";
 import { ChoiceCards, type ChoiceCard } from "@/components/ui/choice-cards";
 import { cloudVoiceSnapshot, updateCloudVoice } from "@/lib/cloudVoice";
 import { confirmVoiceCost } from "@/lib/useCostNotice";
-import { setVoicePackEnabled } from "@/lib/voicePack";
 import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
+import { ninaSpeaks, setVoicePersona } from "@/lib/voicePersona";
 import { useAppStore } from "@/stores/app";
+import { cardVoiceFor, playVoiceSample, voiceSampleUrl } from "@/lib/voiceSamples";
 import { CloudVoiceQuick } from "@/components/CloudVoicePrepare";
 import { VoiceDownloads, type PiperPick } from "@/components/VoiceDownloads";
-import { VoicePackRow } from "@/components/VoicePackRow";
 
-export function VoiceChooser({ piperPick, onInstalled }: { piperPick: PiperPick; onInstalled?: () => void }) {
-  const { t } = useTranslation();
-  const { choice, naturalAvailable, naturalInstalled } = useVoiceChoice();
+export function VoiceChooser({
+  piperPick,
+  onInstalled,
+  hideTitle = false,
+  offerOnline = true,
+}: {
+  piperPick: PiperPick;
+  onInstalled?: () => void;
+  /** Config : l'en-tête de l'étape « La voix » pose déjà la question. */
+  hideTitle?: boolean;
+  /** Carte Allan proposée. Faux au premier lancement : Derek seul. */
+  offerOnline?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const withNina = ninaSpeaks(i18n.language || "en");
+  const { choice } = useVoiceChoice();
   const voiceEngine = useAppStore((s) => s.voiceEngine);
-  const piperSelected = choice === "pc" && voiceEngine === "piper";
-  const below = choice === "natural" ? (
-    <VoicePackRow hideSwitch part="row" />
-  ) : piperSelected && onInstalled ? (
-    <VoiceDownloads kind="tts" variant="single" noName onInstalled={onInstalled} pick={piperPick} />
-  ) : undefined;
-  const extra = choice === "natural" && naturalInstalled ? (
-    <VoicePackRow hideSwitch part="inline" />
-  ) : piperSelected ? (
-    <VoiceDownloads kind="tts" variant="single" inline pick={piperPick} />
+  const showOnline = offerOnline || choice === "online";
+  const piperSelected = (choice === "pc" || choice === "nina") && voiceEngine === "piper";
+  const below =
+    piperSelected && onInstalled ? (
+      <VoiceDownloads kind="tts" variant="single" noName onInstalled={onInstalled} pick={piperPick} />
+    ) : undefined;
+  // « Tester » seulement quand la voix choisie est installée ; sinon la carte garde « Écouter »
+  // et sa mention (un emplacement vide les masquait).
+  const chosenInstalled =
+    piperSelected &&
+    piperPick.options.some((o) => o.voiceId === cardVoiceFor(choice === "nina" ? "nina" : "pc", i18n.language || "en"));
+  const extra = chosenInstalled ? (
+    <VoiceDownloads kind="tts" variant="single" inline inlinePart="test" pick={piperPick} />
   ) : choice === "online" ? (
     <CloudVoiceQuick />
   ) : undefined;
+
+  const voiceVolume = useAppStore((s) => s.voiceVolume);
+  // « Écouter » : l'extrait livré avec l'app, pour choisir avant tout téléchargement (Cris).
+  // Pas sur la carte choisie dont la voix est installée : « Tester » y fait mieux.
+  const listenFor = (card: "pc" | "nina") => {
+    const voice = cardVoiceFor(card, i18n.language || "en");
+    const url = voiceSampleUrl(voice);
+    if (!url) return undefined;
+    if (card === choice && piperSelected && piperPick.options.some((o) => o.voiceId === voice)) return undefined;
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 gap-1 px-2 text-xs"
+        onClick={() => playVoiceSample(url, voiceVolume)}
+      >
+        <Volume2 className="h-3 w-3" />
+        {t("config.voiceSample")}
+      </Button>
+    );
+  };
 
   const pick = async (c: VoiceChoice) => {
     if (c === "online") {
@@ -47,28 +88,66 @@ export function VoiceChooser({ piperPick, onInstalled }: { piperPick: PiperPick;
       void updateCloudVoice({ enabled: true });
       return;
     }
+    await setVoicePersona(c === "nina" ? "nina" : "derek");
     void updateCloudVoice({ enabled: false });
-    void setVoicePackEnabled(c === "natural");
   };
 
   return (
     <ChoiceCards<VoiceChoice>
       title={t("config.voiceChoiceTitle")}
+      hideTitle={hideTitle}
+      columns={withNina && showOnline ? 3 : 2}
       value={choice}
       onChange={pick}
       below={below}
       cards={([
         {
-          value: "natural",
-          icon: Sparkles,
-          title: VOICE_NAMES.natural,
-          desc: `${t(naturalInstalled ? "config.voiceChoiceNaturalInstalled" : "config.voiceChoiceNatural")}. ${naturalAvailable ? t("config.voiceChoiceNaturalDesc") : t("config.voiceChoiceNaturalSoon")}`,
-          tag: naturalAvailable ? t("voicePack.recommended") : undefined,
-          disabled: !naturalAvailable,
+          value: "pc",
+          icon: Laptop,
+          avatar: derekAvatar,
+          accent: "primary",
+          title: VOICE_NAMES.pc,
+          subtitle: t("config.voiceChoicePcRole"),
+          chips: [t("config.voiceChipFree"), t("config.voiceChipOffline")],
+          desc: t("config.voiceChoicePcDesc"),
+          tag: t("voicePack.recommended"),
+          listen: listenFor("pc"),
         },
-        { value: "pc", icon: Laptop, title: VOICE_NAMES.pc, desc: `${t("config.voiceChoicePc")}. ${t("config.voiceChoicePcDesc")}` },
-        { value: "online", icon: Cloud, title: VOICE_NAMES.online, desc: `${t("config.voiceChoiceOnline")}. ${t("config.voiceChoiceOnlineDesc")}` },
-      ] as ChoiceCard<VoiceChoice>[]).map((c) => (c.value === choice && extra ? { ...c, extra } : c))}
+        {
+          value: "nina",
+          icon: UserRound,
+          avatar: ninaAvatar,
+          accent: "primary",
+          title: VOICE_NAMES.nina,
+          subtitle: t("config.voiceChoicePcRole"),
+          chips: [t("config.voiceChipFree"), t("config.voiceChipOffline")],
+          desc: t("config.voiceChoicePcDesc"),
+          listen: listenFor("nina"),
+        },
+        {
+          value: "online",
+          icon: Cloud,
+          avatar: allanAvatar,
+          accent: "success",
+          title: VOICE_NAMES.online,
+          subtitle: t("config.voiceChoiceAi"),
+          chips: [t("config.voiceChipNatural"), t("config.voiceChipPaidKey")],
+          desc: `${t("config.voiceChoiceAi")}. ${t("config.voiceChoiceOnlineDesc")}`,
+          tag: t("config.voiceChoiceExpertTag"),
+        },
+      ] as ChoiceCard<VoiceChoice>[])
+        .filter((c) => c.value === "pc" || (c.value === "nina" ? withNina : showOnline))
+        .map((c) =>
+          c.value !== choice
+            ? c
+            : {
+                ...c,
+                ...(extra ? { extra } : {}),
+                ...(piperSelected
+                  ? { titleBadge: <VoiceDownloads kind="tts" variant="single" inline inlinePart="check" pick={piperPick} /> }
+                  : {}),
+              },
+        )}
     />
   );
 }

@@ -217,7 +217,7 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
       {/* ── Lanceur d'outils ── */}
       {part !== "diag" && (
       // Déplié : cadre autour de l'interrupteur et de la liste, comme l'étape ouverte de l'Ingénieur radio.
-      <section className={cn("space-y-4", shown && "rounded-lg border-[3px] border-primary p-3 shadow-md shadow-primary/20", !shown && "space-y-0", part === "launcher" && "mb-3")}>
+      <section className={cn("space-y-4", shown && "rounded-md border-2 border-dashed border-primary p-3", !shown && "space-y-0", part === "launcher" && "mb-3")}>
         {launcherRow}
 
         {/* Sans outil, la liste vide dit déjà tout : pas de phrase d'état en doublon. */}
@@ -276,7 +276,8 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
                     </Button>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-3">
+                {/* Les deux interrupteurs côte à côte : ils règlent ensemble le lien avec LMU. */}
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                   <label className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Switch
                       checked={tool.auto_launch}
@@ -302,7 +303,7 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
                     {t("tools.closeWithLmu")}
                   </label>
                   {pid !== undefined && (
-                    <span className="text-xs text-emerald-500">{t("tools.launchedByApp", { pid })}</span>
+                    <span className="ml-auto text-xs text-emerald-500">{t("tools.launchedByApp", { pid })}</span>
                   )}
                 </div>
                 {testMsg[tool.path] && <p className="text-xs text-muted-foreground">{testMsg[tool.path]}</p>}

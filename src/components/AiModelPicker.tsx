@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshCw, Loader2, ExternalLink, AlertTriangle } from "lucide-react";
+import { RefreshCw, Loader2, ExternalLink, AlertTriangle, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { exactOption } from "@/components/ui/combobox-logic";
@@ -21,6 +21,12 @@ import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import { findOllamaModel } from "@/lib/ai/providers/ollama";
 import type { AIProvider, ModelInfo } from "@/lib/ai/types";
+import { cn } from "@/lib/utils";
+
+/** Modèle en service : vert, comme l'onglet du fournisseur actif. */
+const ACTIVE_MODEL = "border-success/50 bg-success/10 font-medium text-success";
+/** Modèle choisi mais pas prêt (Vue d'ensemble : pas encore en mémoire, absent…) : orange. */
+const PENDING_MODEL = "border-amber-500/50 bg-amber-500/10 font-medium text-amber-700 dark:text-amber-400";
 
 export function AiModelPicker({
   provider,
@@ -28,12 +34,21 @@ export function AiModelPicker({
   value,
   onChange,
   onRefresh,
+  tone = "ok",
+  onOpenConfig,
 }: {
   provider: AIProvider | undefined;
   models: ModelInfo[] | null | undefined;
   value: string;
   onChange: (v: string) => void;
   onRefresh: () => void;
+  /** Couleur du modèle choisi : vert s'il est prêt (défaut), orange sinon. */
+  tone?: "ok" | "warn";
+  /**
+   * Hors de la page Config (vue d'ensemble) : le lien mène aux réglages du Coach IA
+   * de l'app, pas au site du fournisseur (retour de Cris, 2026-12-13).
+   */
+  onOpenConfig?: () => void;
 }) {
   const { t } = useTranslation();
   // Texte en cours de frappe : ne devient le modèle qu'une fois validé. Écrire
@@ -82,7 +97,8 @@ export function AiModelPicker({
             disabled={options.length === 0}
             placeholder={t("config.aiModelChoose")}
             ariaLabel={t("config.aiModelChoose")}
-            className="h-8 w-[210px]"
+            // Modèle en service : en vert, comme le fournisseur actif.
+            className={cn("h-8 w-[210px]", installed && (tone === "ok" ? ACTIVE_MODEL : PENDING_MODEL))}
           />
         ) : (
           <Combobox
@@ -116,7 +132,10 @@ export function AiModelPicker({
                 setDraft(value);
               }
             }}
-            className="h-8 w-[210px] rounded-md border border-input bg-background pl-2.5 pr-7 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            className={cn(
+              "h-8 w-[210px] rounded-md border pl-2.5 pr-7 text-sm focus:outline-none focus:ring-1 focus:ring-ring",
+              value && draft === value ? (tone === "ok" ? ACTIVE_MODEL : PENDING_MODEL) : "border-input bg-background",
+            )}
           />
         )}
         <Tip content={t("config.aiRefreshModels")} side="top">
@@ -170,7 +189,16 @@ export function AiModelPicker({
 
       {/* Lien vers la doc : utile seulement quand l'id vient d'ailleurs que de la
           liste (rien de sondé, ou modèle saisi à la main). */}
-      {provider?.docsUrl && (options.length === 0 || (value && !inList)) && (
+      {onOpenConfig && (options.length === 0 || (value && !inList)) ? (
+        <button
+          type="button"
+          onClick={onOpenConfig}
+          className="relative z-10 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <Settings className="h-3 w-3" />
+          {t("config.homeSetup")}
+        </button>
+      ) : provider?.docsUrl && (options.length === 0 || (value && !inList)) && (
         <button
           type="button"
           onClick={openDocs}

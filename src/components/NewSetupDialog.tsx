@@ -1,19 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, CircleDashed, FilePlus2, Lightbulb, Plus, RefreshCw, Search, Trophy, Wand2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, FilePlus2, Lightbulb, Plus, RefreshCw, Search, Settings, Trophy, Wand2, X } from "lucide-react";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import type { CoachSetupAsk } from "@/routes/Coach";
 import { hasNeutralBase, neutralBaseCircuits, sameCar } from "@/lib/ai/coachSetup";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { analysisTarget } from "@/lib/ai/analysisTarget";
+import { testConnection } from "@/lib/ai/coach";
+import { markProviderTested } from "@/lib/ai/providerTested";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import {
   setups as setupsApi,
   type SetupEntry,
@@ -40,14 +37,23 @@ import {
  * Circuit + Notes + lien session). Émet `onCreated` à la création réussie ;
  * le parent décide de la navigation (redirection vers la fiche en mode
  * édition).
- * Coach IA prêt (`onCoach` fourni) : la modale propose d'abord de faire préparer le
- * setup par le coach (voiture et circuit choisis ici, profil validé sous sa réponse).
+ * Choix « Avec le Coach IA » / « Setup vide » toujours proposé. Avec le coach : la
+ * voiture et le circuit sont choisis ici, le profil sous sa réponse ; l'IA doit être
+ * configurée (sinon lien vers ses réglages) et son modèle doit répondre (petit appel
+ * de test, gardé quelques minutes) avant d'ouvrir la page Coach.
  */
+
+/** Derniers tests du modèle par fournisseur + modèle (évite un appel à chaque ouverture). */
+const aiChecks = new Map<string, { ok: boolean; error?: string; at: number }>();
+const AI_CHECK_TTL = 5 * 60_000;
+
 export function NewSetupDialog({
   lmuPath,
   groups,
   initialCar,
+  coachReady,
   onCoach,
+  onOpenAiConfig,
   onClose,
   onCreated,
 }: {
@@ -55,8 +61,12 @@ export function NewSetupDialog({
   groups: SetupGroup[];
   /** Voiture affichée par la page (vue par voiture), présélectionnée si elle est au catalogue. */
   initialCar?: string | null;
-  /** Coach IA prêt : création confiée au coach (page Coach, demande envoyée d'office). */
-  onCoach?: (ask: CoachSetupAsk) => void;
+  /** Coach IA configuré (activé, modèle choisi, clé si besoin). */
+  coachReady: boolean;
+  /** Création confiée au coach (page Coach, demande envoyée d'office). */
+  onCoach: (ask: CoachSetupAsk) => void;
+  /** Ouvre les réglages de l'IA (coach pas configuré). */
+  onOpenAiConfig: () => void;
   onClose: () => void;
   onCreated: (entry: SetupEntry) => void;
 }) {
@@ -71,7 +81,7 @@ export function NewSetupDialog({
     (c) => !LMU_CARS.some((o) => o !== c && o.category === c.category && o.model.length > c.model.length && sameCar(o.model, c.model)),
   );
 
-  const [mode, setMode] = useState<"coach" | "blank">(onCoach ? "coach" : "blank");
+  const [mode, setMode] = useState<"coach" | "blank">(coachReady ? "coach" : "blank");
   const [name, setName] = useState("");
   const [circuit, setCircuit] = useState("");
   const [car, setCar] = useState(() =>
@@ -89,7 +99,38 @@ export function NewSetupDialog({
 
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const coachMode = !!onCoach && mode === "coach";
+  const coachMode = mode === "coach";
+
+  // Mode coach : le modèle choisi doit répondre (clé acceptée, modèle existant, Ollama
+  // lancé…), sinon la page Coach s'ouvrirait sur une erreur.
+  const target = coachReady ? analysisTarget() : null;
+  const aiKey = target ? `${target.provider.id}|${target.model}` : "";
+  const [ai, setAi] = useState<{ state: "idle" | "checking" | "ok" | "fail"; error?: string }>({ state: "idle" });
+  const [aiRetry, setAiRetry] = useState(0);
+  useEffect(() => {
+    if (!coachMode || !target) {
+      setAi({ state: "idle" });
+      return;
+    }
+    const cached = aiChecks.get(aiKey);
+    if (cached && Date.now() - cached.at < AI_CHECK_TTL && aiRetry === 0) {
+      setAi({ state: cached.ok ? "ok" : "fail", error: cached.error });
+      return;
+    }
+    let alive = true;
+    setAi({ state: "checking" });
+    testConnection(target.provider, target.model, target.apiKey, t)
+      .then((r) => {
+        aiChecks.set(aiKey, { ...r, at: Date.now() });
+        markProviderTested(target.provider.id, target.apiKey, r.ok);
+        if (alive) setAi({ state: r.ok ? "ok" : "fail", error: r.error });
+      })
+      .catch((e) => alive && setAi({ state: "fail", error: String(e) }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachMode, aiKey, aiRetry]);
 
   // Mode coach : le préréglage neutre « LM » de ce combo doit exister, sinon le coach
   // ne pourrait rien préparer ; la page Coach ne s'ouvre pas et la fenêtre dit quoi faire.
@@ -180,7 +221,7 @@ export function NewSetupDialog({
   /** Création confiée au coach : il prépare le setup depuis le préréglage neutre du jeu. */
   function startCoach() {
     const lmuCar = LMU_CARS.find((c) => c.model === car);
-    if (!onCoach || !lmuCar || !circuit || base !== "ok") return;
+    if (!lmuCar || !circuit || base !== "ok" || ai.state !== "ok") return;
     onCoach({
       question: t("lab.coachSetup.askCar", { car: lmuCar.model }),
       forced: { car: lmuCar.model, carClass: vehicleClassForCar(lmuCar), circuit },
@@ -213,39 +254,68 @@ export function NewSetupDialog({
   }
 
   return (
-    <Modal label={t("setups.newSetup")} onClose={onClose}>
-      <Card className="w-full max-w-2xl mx-4">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Plus className="h-4 w-4 text-primary" />
-            {t("setups.newSetup")}
-          </CardTitle>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={onClose} aria-label={t("coach.close")}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {onCoach && (
-            <ChoiceCards<"coach" | "blank">
-              title={t("lab.coachSetup.newHow")}
-              value={mode}
-              onChange={setMode}
-              columns={2}
-              cards={[
-                { value: "coach", title: t("lab.coachSetup.newCoach"), desc: t("lab.coachSetup.newCoachDesc"), icon: Wand2, tag: t("lab.coachSetup.newCoachTag") },
-                { value: "blank", title: t("lab.coachSetup.newBlank"), desc: t("setups.newSetupDesc"), icon: FilePlus2 },
-              ]}
+    <Modal label={t("setups.newSetup")} onClose={onClose} className="p-4">
+      <ModalCard size="md" className="max-w-2xl">
+        <ModalHeader icon={Plus} title={t("setups.newSetup")} onClose={onClose} />
+        <ModalBody className="space-y-4">
+          <ChoiceCards<"coach" | "blank">
+            title={t("lab.coachSetup.newHow")}
+            value={mode}
+            onChange={setMode}
+            columns={2}
+            cards={[
+              { value: "coach", title: t("lab.coachSetup.newCoach"), desc: t("lab.coachSetup.newCoachDesc"), icon: Wand2, tag: t("lab.coachSetup.newCoachTag") },
+              { value: "blank", title: t("lab.coachSetup.newBlank"), desc: t("setups.newSetupDesc"), icon: FilePlus2 },
+            ]}
             />
+
+          {coachMode && !coachReady && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold">{t("lab.coachSetup.aiOffTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("lab.coachSetup.aiOffWhy")}</p>
+                </div>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onOpenAiConfig}>
+                <Settings className="h-3 w-3" />
+                {t("lab.coachSetup.aiOffGo")}
+              </Button>
+            </div>
           )}
-          {!onCoach && (
-            <p className="text-xs text-muted-foreground">
-              {t("setups.newSetupDesc")}
+          {coachMode && target && ai.state === "checking" && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <RefreshCw className="h-3 w-3 animate-spin" />
+              {t("lab.coachSetup.aiTesting", { model: target.model })}
             </p>
+          )}
+          {coachMode && target && ai.state === "ok" && (
+            <p className="flex items-center gap-1.5 text-xs text-success">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {t("lab.coachSetup.aiOk", { model: target.model })}
+            </p>
+          )}
+          {coachMode && target && ai.state === "fail" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold">{t("lab.coachSetup.aiFail", { model: target.model })}</p>
+                  {ai.error && <p className="text-xs text-muted-foreground">{ai.error}</p>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setAiRetry((n) => n + 1)}>
+                  <RefreshCw className="h-3 w-3" />
+                  {t("lab.coachSetup.baseRecheck")}
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onOpenAiConfig}>
+                  <Settings className="h-3 w-3" />
+                  {t("lab.coachSetup.aiOffGo")}
+                </Button>
+              </div>
+            </div>
           )}
 
           <div className="flex flex-col gap-1.5">
@@ -514,8 +584,9 @@ export function NewSetupDialog({
           </>)}
 
           {error && <p className="text-xs text-destructive">{error}</p>}
+        </ModalBody>
 
-          <div className="flex gap-2 justify-end">
+        <ModalFooter>
             <Button variant="outline" size="sm" onClick={onClose}>
               {t("config.cancel")}
             </Button>
@@ -525,7 +596,7 @@ export function NewSetupDialog({
               onClick={handleSubmit}
               disabled={
                 coachMode
-                  ? !car || !circuit || base !== "ok"
+                  ? !car || !circuit || base !== "ok" || ai.state !== "ok"
                   : !name.trim() ||
                     !circuit.trim() ||
                     !car ||
@@ -542,9 +613,8 @@ export function NewSetupDialog({
               )}
               {coachMode ? t("lab.coachSetup.newCoachGo") : t("setups.createSetup")}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+        </ModalFooter>
+      </ModalCard>
     </Modal>
   );
 }

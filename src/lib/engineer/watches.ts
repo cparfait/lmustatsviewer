@@ -8,6 +8,7 @@
  */
 
 import type { LiveData } from "@/lib/api";
+import { lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 
 export type WatchCond =
   | { kind: "timeLeft"; minutes: number }
@@ -79,7 +80,7 @@ export class WatchList {
           hit = sc.end_et > 0 && sc.end_et > sc.session_time && sc.end_et - sc.session_time <= c.minutes * 60;
           break;
         case "lapsLeft":
-          hit = sc.max_laps > 0 && sc.max_laps < 1000 && sc.max_laps - p.total_laps <= c.laps;
+          hit = (raceLapsLeft(sc, p.total_laps, lapsBehindLeader(data)) ?? Infinity) <= c.laps;
           break;
         case "fuelLaps":
           hit = fuelLaps != null && fuelLaps > 0 && fuelLaps <= c.laps;

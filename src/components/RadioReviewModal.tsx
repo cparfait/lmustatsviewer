@@ -7,11 +7,12 @@
 
 import { useEffect, useReducer } from "react";
 import { useTranslation } from "react-i18next";
-import { X, Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle } from "lucide-react";
+import { Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { penalized, radioLog, RATINGS, type Rating } from "@/lib/engineer/radioFeedback";
+import { driverRadio, reviewDriver } from "@/lib/engineer/driverRadio";
 
 const ICON: Record<Rating, React.ComponentType<{ className?: string }>> = {
   useful: ThumbsUp,
@@ -32,27 +33,16 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => radioLog.subscribe(refresh), []);
+  useEffect(() => driverRadio.subscribe(refresh), []);
+  const mine = reviewDriver(driverRadio.entries);
 
   const entries = radioLog.lastSession().slice().reverse();
   const stats = Object.entries(radioLog.stats).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
     <Modal label={t("live.rrTitle")} onClose={onClose} className="p-4">
-      <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 rounded-lg p-2">
-              <Radio className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight">{t("live.rrTitle")}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t("live.rrSubtitle")}</div>
-            </div>
-          </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("coach.close")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+      <ModalCard size="lg">
+        <ModalHeader icon={Radio} title={t("live.rrTitle")} subtitle={t("live.rrSubtitle")} onClose={onClose} />
 
         <div className="overflow-y-auto px-5 py-4 space-y-5">
           {entries.length === 0 ? (
@@ -90,6 +80,36 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
               ))}
             </ul>
           )}
+
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("live.rrDriverTitle")}</h3>
+            {mine.count === 0 ? (
+              <p className="text-xs text-muted-foreground">{t("live.rrDriverEmpty")}</p>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">{t("live.rrDriverCount", { count: mine.count, flagged: mine.flagged.length })}</p>
+                {mine.tips.length > 0 && (
+                  <ul className="space-y-1">
+                    {mine.tips.map((tip) => (
+                      <li key={tip} className="text-sm rounded-md border border-primary/30 bg-primary/5 px-2 py-1">
+                        {t(`live.rrTip_${tip}`)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {mine.flagged.length > 0 && (
+                  <ul className="space-y-1 max-h-48 overflow-y-auto">
+                    {mine.flagged.slice(-8).reverse().map(({ u, flags }) => (
+                      <li key={u.at} className="text-xs">
+                        <span className="text-foreground">« {u.text} »</span>{" "}
+                        <span className="text-amber-400">{flags.map((f) => t(`live.rrFlag_${f}`)).join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
@@ -130,7 +150,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
             <p className="text-xs text-muted-foreground">{t("live.rrHowVoice")}</p>
           </section>
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

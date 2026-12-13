@@ -210,6 +210,6 @@ export function nextCapMs(bestMs: number, tierTimesMs: number[]): number | null 
   for (const t of tiers) {
     if (t < bestMs) target = t;
   }
-  // Déjà plus rapide que tous les paliers → viser le plus rapide (alien).
-  return target ?? tiers[0];
+  // Déjà plus rapide que tous les paliers : aucun objectif plus lent que le meilleur tour.
+  return target;
 }

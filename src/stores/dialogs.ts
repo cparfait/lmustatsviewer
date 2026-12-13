@@ -26,6 +26,8 @@ export interface ConfirmRequest {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Titre lu à voix haute (D-66) : seulement l'installation d'un circuit modé. */
+  speakTitle?: boolean;
   resolve: (ok: boolean) => void;
 }
 

@@ -17,6 +17,7 @@
  */
 
 import type { RestSettingBound, SvmFile } from "@/lib/api";
+import { FIXED } from "@/lib/setupNotches";
 import { paramId, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 
 export type Symptom = "understeer" | "oversteer" | "brakeInstability" | "bottoming" | "kerbs" | "topSpeed" | "lowGrip";
@@ -181,7 +182,7 @@ function leverValues(svm: SvmFile, spec: LeverSpec): LeverValue[] {
 }
 
 /** Réglage figé sur cette voiture (« Detached » = barre déconnectée : réglable, c'est le cran 0). */
-const N_A = /^(n\/a|non-adjustable|fixed)$/i;
+const N_A = FIXED;
 
 /**
  * Index le plus haut d'un réglage d'après le jeu. `maxValue` est un NOMBRE de
@@ -302,11 +303,11 @@ export function applyStep(svm: SvmFile, rec: Recommendation, steps = 1): Section
  * cumule ses crans.
  */
 export function applyChanges(changes: { values: LeverValue[]; delta: number; max: number | null }[]): SectionPatch[] {
-  const next = new Map<string, { section: string; key: string; index: number; max: number | null }>();
+  const next = new Map<string, { section: string; key: string; index: number; orig: number; max: number | null }>();
   for (const c of changes) {
     for (const v of c.values) {
       const id = `${v.section}|${v.key}`;
-      const cur = next.get(id) ?? { section: v.section, key: v.key, index: v.index, max: c.max };
+      const cur = next.get(id) ?? { section: v.section, key: v.key, index: v.index, orig: v.index, max: c.max };
       cur.index += c.delta;
       next.set(id, cur);
     }
@@ -315,12 +316,24 @@ export function applyChanges(changes: { values: LeverValue[]; delta: number; max
   // Le texte du jeu n'est plus juste pour le nouvel index : on le retire, le jeu
   // le recalcule au chargement.
   for (const v of next.values()) {
-    const idx = Math.max(0, v.max != null ? Math.min(v.max, v.index) : v.index);
+    // Butée commune (la plus basse des roues) : une roue déjà au-delà (amortisseur AR à
+    // 21 crans quand l'AV en a 11) n'y est pas ramenée ; elle bouge de ses crans, sans
+    // dépasser son index de départ vers le haut (sa propre butée est inconnue).
+    const capped = v.max == null || v.index <= v.max ? v.index : Math.max(v.max, Math.min(v.index, v.orig));
+    const idx = Math.max(0, capped);
     const list = bySection.get(v.section) ?? [];
     list.push({ key: v.key, value: String(idx), comment: null });
     bySection.set(v.section, list);
   }
   return [...bySection.entries()].map(([name, params]) => ({ name, params }));
+}
+
+/** Crans réellement écrits pour la 1ʳᵉ valeur d'un réglage (après butées), 0 si rien. */
+export function appliedDelta(patches: SectionPatch[], values: LeverValue[]): number {
+  const v = values[0];
+  if (!v) return 0;
+  const p = patches.find((s) => s.name === v.section)?.params.find((x) => x.key === v.key);
+  return p ? Number(p.value) - v.index : 0;
 }
 
 /** « Mon setup V3 » → « Mon setup V4 » ; sans numéro → « … V2 ». */

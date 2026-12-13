@@ -15,7 +15,7 @@
  * l'appelant dit un repli honnête (variantes i18n). Rien n'est jamais inventé ici.
  */
 
-export type GuardReason = "number" | "promise" | "done" | "language" | "emptyAck";
+export type GuardReason = "number" | "promise" | "done" | "language" | "emptyAck" | "target";
 
 export interface GuardVerdict {
   reason: GuardReason;
@@ -198,11 +198,58 @@ export function sentenceFaults(sentence: string, srcNums: number[]): GuardVerdic
   return null;
 }
 
+// ── Voiture visée ───────────────────────────────────────────────────────────
+
+const CAR_NO = /(?:^|[^\p{L}\d])(?:la|le|el|il|o|a|the|car|voiture|numero|number|nummer|coche|auto|wagen|vettura|macchina|carro|#) ?(\d{1,3})(?![\d.,:]|\s?(?:%|s\b|sec|e\b|er\b|re\b|eme|tours?|laps?|l\b|litres?|liters?|km|°))/giu;
+
+/** Numéros de voiture cités (« la 7 », « car 12 », « #51 »). */
+export function carNumbers(text: string): string[] {
+  return [...plain(text).matchAll(CAR_NO)].map((m) => m[1]);
+}
+
+/**
+ * La question vise une voiture, la réponse en cite une autre sans jamais nommer la
+ * bonne : un chiffre « sourcé » peut alors être celui de la mauvaise voiture (l'écart
+ * de la 12 donné pour la 7). Une réponse qui cite la bonne voiture passe.
+ */
+export function wrongTarget(answer: string, question: string): string | null {
+  const want = carNumbers(question);
+  if (!want.length) return null;
+  const got = carNumbers(answer);
+  if (!got.length || got.some((n) => want.includes(n))) return null;
+  return got[0];
+}
+
+// ── Explication d'un tour passé ─────────────────────────────────────────────
+
+const WHY = /(^|[^\p{L}])(pourquoi|why|por ?que|warum|wieso|perche|como assim)([^\p{L}]|$)/u;
+const LAP_N = /(?:^|[^\p{L}\d])(?:tour|lap|vuelta|runde|giro|volta)(?: (?:numero|number|nummer|n|no|nr))? ?(\d{1,3})(?!\d)|(?:^|[^\p{L}\d])(\d{1,3}) ?(?:e|er|eme|th|st|nd|rd|a|o|\.)? (?:tour|lap|vuelta|runde|giro|volta)(?![\p{L}])/u;
+
+/**
+ * « Pourquoi j'ai perdu du temps au tour 5 ? » : numéro du tour passé dont la question
+ * demande la cause, ou null. Le contexte de l'IA ne porte que le dernier tour : sans
+ * données de ce tour-là, elle inventerait une raison.
+ */
+export function pastLapAsked(question: string): number | null {
+  const q = plain(question);
+  if (!WHY.test(q)) return null;
+  const m = q.match(LAP_N);
+  const n = m ? Number(m[1] ?? m[2]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Voiture visée par la question (premier numéro cité), pour un repli ciblé. */
+export function askedCar(question: string): string | null {
+  return carNumbers(question)[0] ?? null;
+}
+
 /** Première faute de la réponse entière, ou null. */
 export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   const ack = emptyAck(i.answer, i.question);
   if (ack.empty) return { reason: "emptyAck", detail: i.answer, askWhere: ack.askWhere };
   if (wrongLanguage(i.answer, i.lang)) return { reason: "language", detail: i.answer };
+  const other = wrongTarget(i.answer, i.question);
+  if (other) return { reason: "target", detail: other };
   const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
   for (const s of sentences(i.answer)) {
     const f = sentenceFaults(s, srcNums);
@@ -218,7 +265,7 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
 export function repairVoiceAnswer(i: GuardInput): string | null {
   const v = checkVoiceAnswer(i);
   if (!v) return i.answer;
-  if (v.reason === "language" || v.reason === "emptyAck") return null;
+  if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target") return null;
   const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
   const kept = sentences(i.answer).filter((s) => !sentenceFaults(s, srcNums));
   const text = kept.join(" ").trim();

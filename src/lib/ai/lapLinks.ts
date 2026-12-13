@@ -58,6 +58,37 @@ export function addHrefLink(links: LapLinks, seconds: number, href: string, hint
   else if (prev && prev.href !== href) links.set(key, null);
 }
 
+/** Liens d'un fil sous forme enregistrable (historique des discussions). */
+export interface SavedLinks {
+  times: [string, LapLink | null][];
+  mentions: [string, TrackMention][];
+}
+
+/** Copie enregistrable des liens : temps et circuits/pilotes cités. */
+export function exportLinks(links: LapLinks): SavedLinks {
+  return { times: [...links], mentions: [...(mentions.get(links) ?? [])] };
+}
+
+/** Remplace les liens de `links` par ceux enregistrés (fil rouvert depuis l'historique). */
+export function importLinks(links: LapLinks, saved: SavedLinks | undefined): void {
+  links.clear();
+  mentions.delete(links);
+  if (!saved) return;
+  for (const [k, v] of saved.times ?? []) links.set(k, v);
+  if (saved.mentions?.length) mentions.set(links, new Map(saved.mentions));
+}
+
+/**
+ * Liens par fil (`resetKey`), le temps de la session de l'app : le fil est gardé quand on
+ * quitte la page, ses liens doivent l'être aussi (sinon noms et temps ne sont plus cliquables).
+ */
+const linksByKey = new Map<string, LapLinks>();
+export function keptLapLinks(key: string): LapLinks {
+  let l = linksByKey.get(key);
+  if (!l) linksByKey.set(key, (l = new Map()));
+  return l;
+}
+
 /** Lien vers le classement communautaire d'un combo (page Classements). */
 export function communityComboHref(track: string, course: string, carClass: string): string {
   return `/classement?tab=position&combo=${encodeURIComponent(`${track}|${course}|${carClass}`)}`;

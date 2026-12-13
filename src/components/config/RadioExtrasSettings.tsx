@@ -8,7 +8,7 @@
  * repliables) pour rester homogène avec le reste de la page.
  */
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -25,6 +25,7 @@ import {
   Square,
   Users,
   Volume2,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -36,17 +37,16 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { appLog, gameAudio, isTauri, live, type DuckStatus, type ShmStatus, type WheelBinding } from "@/lib/api";
 import { listOutputDevices } from "@/lib/useRadioAudio";
+import { VoiceTestButton } from "@/components/config/VoiceTestButton";
 import { RADIO_EXTRAS, WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
 import { convertPressure, type PressureUnitChoice } from "@/lib/engineer/pressures";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { announce, announceExample } from "@/lib/voice";
 import { getMessageText } from "@/lib/voiceMessages";
-import { voicePackActive, voicePackMissing } from "@/lib/voicePack";
 
 /**
- * Vraie phrase de l'ingénieur (sans chiffre ni nom) pour l'exemple ▶ : avec Derek
- * (paquet de voix préparée), elle est jouée telle qu'enregistrée ; les annonces sans
- * phrase fixe gardent leur exemple écrit, dit par Henri.
+ * Vraie phrase de l'ingénieur (sans chiffre ni nom) pour l'exemple ▶ ; les annonces sans
+ * phrase fixe gardent leur exemple écrit.
  */
 const EXTRA_FIXED_KEY: Partial<Record<RadioExtra, string>> = {
   safetyCar: "vScOut",
@@ -63,20 +63,16 @@ const EXTRA_FIXED_KEY: Partial<Record<RadioExtra, string>> = {
   limitsPace: "vTrackLimitsPace",
 };
 
-/** Joue l'exemple : phrase fixe présente dans la voix de Derek si possible, sinon le texte d'exemple. */
-async function playExample(example: string, lang: string, fixedKey?: string) {
-  if (fixedKey && voicePackActive(lang)) {
-    const variants = getMessageText(lang.slice(0, 2), fixedKey)
-      .split("|")
-      .map((v) => v.trim())
-      .filter((v) => v && !v.includes("{{"));
-    if (variants.length) {
-      const missing = new Set(await voicePackMissing(variants, lang));
-      const ready = variants.find((v) => !missing.has(v));
-      if (ready) return announce(ready, lang);
-    }
-  }
-  announceExample(example, lang);
+/** Joue l'exemple : une vraie phrase fixe de l'annonce si elle en a une, sinon le texte d'exemple. */
+function playExample(example: string, lang: string, fixedKey?: string) {
+  const fixed = fixedKey
+    ? getMessageText(lang.slice(0, 2), fixedKey)
+        .split("|")
+        .map((v) => v.trim())
+        .find((v) => v && !v.includes("{{"))
+    : undefined;
+  if (fixed) announce(fixed, lang);
+  else announceExample(example, lang);
 }
 
 // ── Briques visuelles (identiques à ConfigV2) ────────────────────────────────
@@ -123,6 +119,8 @@ function Toggle(props: {
   example?: string;
   /** Clé d'une vraie phrase fixe (jouée avec la voix de Derek si elle y est). */
   fixedKey?: string;
+  /** Après l'interrupteur, tout à droite (ex. « Tester » du son, aligné sur les autres lignes). */
+  extra?: React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -141,6 +139,7 @@ function Toggle(props: {
           </Button>
         )}
         <Switch checked={props.checked} onCheckedChange={props.onChange} className="shrink-0" />
+        {props.extra}
       </div>
     </Row>
   );
@@ -246,7 +245,9 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
             onChange={(u) => void st().setPressureUnit(u)}
             options={(["game", "kPa", "bar", "psi"] as const).map((u) => ({
               value: u,
-              label: u === "game" ? t("config.pressureUnitGame", { unit }) : u,
+              // Unité du jeu entre parenthèses seulement quand « Jeu » est choisi : sinon
+              // `unit` est l'unité choisie, et « Jeu (psi) » doublait « psi ».
+              label: u !== "game" ? u : unitChoice === "game" ? t("config.pressureUnitGame", { unit }) : t("config.pressureUnitGameShort"),
             }))}
           />
         </Row>
@@ -353,6 +354,7 @@ export function RadioSoundRows() {
           options={options}
           className="h-8 w-56 text-xs"
         />
+        <VoiceTestButton />
       </Row>
       <Toggle
         icon={<Volume2 className="h-4 w-4" />}
@@ -361,6 +363,7 @@ export function RadioSoundRows() {
         tip={t("config.gameDuckingTip")}
         checked={ducking}
         onChange={(v) => void useAppStore.getState().setGameDucking(v)}
+        extra={ducking ? <VoiceTestButton /> : undefined}
       />
       {ducking && (
         <Row
@@ -384,6 +387,7 @@ export function RadioSoundRows() {
             onChange={(e) => void useAppStore.getState().setGameDuckLevel(Number(e.target.value) / 100)}
             className="w-40 accent-primary"
           />
+          <VoiceTestButton />
         </Row>
       )}
     </div>
@@ -392,10 +396,18 @@ export function RadioSoundRows() {
 
 // ── Voix › Parler : boutons du volant par action ─────────────────────────────
 
+/** Actions sans équivalent complet à la voix : toujours affichées. Les autres (« répète »,
+ *  « fais le point », « coupe le spotter », « compris », « note pour ce virage… ») se disent
+ *  à l'ingénieur : repliées, sauf celles qui ont déjà un bouton (aucun réglage perdu de vue). */
+const WHEEL_MAIN: readonly WheelAction[] = ["mute", "volumeUp", "volumeDown"];
+
 export function WheelActionsRows() {
   const { t } = useTranslation();
   const actions = useAppStore((s) => s.wheelActions);
   const [capturing, setCapturing] = useState<WheelAction | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const shown = WHEEL_ACTIONS.filter((a) => WHEEL_MAIN.includes(a) || actions[a] || moreOpen);
+  const folded = WHEEL_ACTIONS.filter((a) => !WHEEL_MAIN.includes(a) && !actions[a]);
   const capture = async (a: WheelAction) => {
     setCapturing(a);
     try {
@@ -415,7 +427,7 @@ export function WheelActionsRows() {
         {t("config.wheelActionsTitle")}
       </div>
       <p className="text-xs text-muted-foreground/70">{t("config.wheelActionsDesc")}</p>
-      {WHEEL_ACTIONS.map((a) => (
+      {shown.map((a) => (
         <div key={a} className="flex items-center justify-between gap-3 py-1.5">
           <div className="flex min-w-0 items-start gap-2">
             <Gamepad2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -443,6 +455,17 @@ export function WheelActionsRows() {
           </div>
         </div>
       ))}
+      {folded.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          className="flex w-full items-center gap-2 pt-1.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          {t(moreOpen ? "config.wheelActionsLess" : "config.wheelActionsMore", { count: folded.length })}
+          <ChevronDown className={cn("ml-auto h-3.5 w-3.5 transition-transform", moreOpen && "rotate-180")} />
+        </button>
+      )}
     </div>
   );
 }
@@ -450,7 +473,8 @@ export function WheelActionsRows() {
 // ── Maintenance : captures brutes et rapport de bug ──────────────────────────
 
 /** `basic` : vue simple, seul le rapport de bug s'affiche (sauf capture ou rejeu en cours). */
-export function DiagnosticsRows({ basic = false }: { basic?: boolean } = {}) {
+/** `children` : lignes ajoutées au même bloc (Config › Maintenance › Diagnostic). */
+export function DiagnosticsRows({ basic = false, children }: { basic?: boolean; children?: ReactNode } = {}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<ShmStatus | null>(null);
   const [replayPath, setReplayPath] = useState("");
@@ -541,6 +565,7 @@ export function DiagnosticsRows({ basic = false }: { basic?: boolean } = {}) {
       </Row>
       </>
       )}
+      {children}
       {status?.error && (
         <p className="flex items-center gap-1.5 px-1 text-xs text-destructive">
           <AlertTriangle className="h-3 w-3" />

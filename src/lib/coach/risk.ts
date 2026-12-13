@@ -7,7 +7,10 @@
  *  1. **Risque (coupures de piste)** — si un même virage accumule des coupures
  *     (`track_limits`) au fil du relais, le coach signale que forcer là **n'est pas
  *     rentable** (le gain au chrono ne vaut pas le risque de pénalité). Une alerte
- *     par virage.
+ *     par virage. L'alerte est **gardée** jusqu'au tour suivant et dite juste
+ *     avant d'arriver à ce virage (`holdRiskAdvice` / `takeHeldRiskAdvice`) : dite
+ *     tout de suite, elle suivait de quelques secondes l'annonce « n sur max » de
+ *     l'ingénieur sur la même coupure.
  *  2. **Cible de classe du jour** — compare tes **meilleurs secteurs** aux
  *     **meilleurs de ta classe présents en session** (standings) : « au secteur 2,
  *     le meilleur de ta classe reprend 0,20 s, vise là. » Plus motivant qu'un CSV.
@@ -49,10 +52,12 @@ export interface RiskState {
   lastTrackLimits: number;
   /** Dernier tour où une cible de classe a été donnée (−1 = jamais). */
   lastClassTargetLap: number;
+  /** Alerte de coupures gardée jusqu'à l'approche de son virage, au tour suivant. */
+  held: RiskAdvisory | null;
 }
 
 export function createRiskState(): RiskState {
-  return { corners: new Map(), lastCorner: null, lastTrackLimits: -1, lastClassTargetLap: -1 };
+  return { corners: new Map(), lastCorner: null, lastTrackLimits: -1, lastClassTargetLap: -1, held: null };
 }
 
 export function resetRisk(st: RiskState): void {
@@ -60,6 +65,23 @@ export function resetRisk(st: RiskState): void {
   st.lastCorner = null;
   st.lastTrackLimits = -1;
   st.lastClassTargetLap = -1;
+  st.held = null;
+}
+
+/** Garde une alerte de coupures jusqu'à l'approche de son virage (la dernière gagne). */
+export function holdRiskAdvice(st: RiskState, adv: RiskAdvisory): void {
+  st.held = adv;
+}
+
+/**
+ * Rend (et consomme) l'alerte gardée si `upcomingUid` — le prochain virage à
+ * négocier, juste après la clôture du précédent — est son virage ; sinon `null`.
+ */
+export function takeHeldRiskAdvice(st: RiskState, upcomingUid: string | undefined): RiskAdvisory | null {
+  const adv = st.held;
+  if (!adv || !upcomingUid || adv.corner_uid !== upcomingUid) return null;
+  st.held = null;
+  return adv;
 }
 
 /** Coupures répétées sur un même virage avant d'alerter (« pas rentable »). */
@@ -128,6 +150,25 @@ export function recordTrackLimit(
     };
   }
   return null;
+}
+
+/** Tours pendant lesquels un « secteur à travailler » dit par l'un fait taire l'autre. */
+export const SECTOR_TIP_GAP_LAPS = 5;
+
+/** Dernier « secteur à travailler » dit à la radio, et par qui. */
+export interface SectorTip {
+  lap: number;
+  by: "engineer" | "coach";
+}
+
+/**
+ * L'ingénieur (« tu perds X dans le secteur 2 », vs tes propres tours) et le coach
+ * (« le meilleur de ta classe reprend X au secteur 3 ») désignaient parfois deux
+ * secteurs différents dans le même tour. Un seul parle : `true` si l'**autre** a
+ * désigné un secteur il y a moins de `SECTOR_TIP_GAP_LAPS` tours.
+ */
+export function otherSectorTipRecent(tip: SectorTip | null, me: SectorTip["by"], lap: number): boolean {
+  return !!tip && tip.by !== me && lap - tip.lap >= 0 && lap - tip.lap < SECTOR_TIP_GAP_LAPS;
 }
 
 /**

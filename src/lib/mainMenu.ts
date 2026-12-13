@@ -33,8 +33,16 @@ export type MainMenuKey = (typeof MAIN_MENU)[number]["key"];
 export const MENU_MODULE_KEYS = ["profile", "sessions", "setups", "live", "strategy", "overlays", "telemetry"] as const;
 const toggleable = new Set<MainMenuKey>(MENU_MODULE_KEYS);
 
+/** Entrées masquables dans l'ordre du menu (Config › Modules du menu), le Coach à sa place
+ *  quand le coach IA est activé. */
+export function menuModulesInOrder(coachEnabled: boolean): MainMenuKey[] {
+  return MAIN_MENU.map((m) => m.key).filter((k) => toggleable.has(k) || (k === "coach" && coachEnabled));
+}
+
 export function visibleMainMenu(modules: Record<string, boolean>, coachEnabled: boolean) {
   return MAIN_MENU.filter(({ key }) =>
-    key === "coach" ? coachEnabled : !toggleable.has(key) || modules[key] !== false,
+    key === "coach"
+      ? coachEnabled && modules.coach !== false
+      : !toggleable.has(key) || modules[key] !== false,
   );
 }

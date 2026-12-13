@@ -12,7 +12,7 @@ import { RadioArbiter, type Candidate } from "@/lib/engineer/arbiter";
 import { ToneArbiter, desiredTone, TONE_HOLD_S, type ToneInputs } from "@/lib/engineer/tone";
 import { decideLapCallout, SectorTracker } from "@/lib/engineer/lapPolicy";
 import { ClosingTracker, estimate } from "@/lib/engineer/closing";
-import { onTrack, slowerPackAhead, fasterBehind } from "@/lib/engineer/traffic";
+import { denseTrafficAhead, onTrack, slowerPackAhead, fasterBehind, type OnTrackCar } from "@/lib/engineer/traffic";
 import { pitWindow, stopsNeeded, PitWindowTracker, EnergyTracker } from "@/lib/engineer/pitWindow";
 import { RivalPitWatcher } from "@/lib/engineer/rivalPits";
 import { BatteryWatcher } from "@/lib/engineer/battery";
@@ -188,6 +188,10 @@ export function run(): void {
     const dg = data([st({ is_player: true, driver: "Me", vehicle_class: "LMGT3", lap_dist: 1000, best_lap_time: 230 }), st({ driver: "hy", vehicle_class: "Hypercar", lap_dist: 800 })]);
     const fb = fasterBehind(onTrack(dg, 230));
     ok(fb !== null && fb.standing.driver === "hy", "Hypercar à ~6,6 s derrière → préavis");
+    const at = (...ahead: number[]) => ahead.map((aheadS) => ({ aheadS, behindS: 200 - aheadS }) as OnTrackCar);
+    eq(denseTrafficAhead(at(1, 3, 5, 7, 9.5)), true, "5 voitures à moins de 10 s devant : trafic dense");
+    eq(denseTrafficAhead(at(1, 3, 5, 7, 12)), false, "la 5e à 12 s : pas encore");
+    eq(denseTrafficAhead(at(1, 2, 3, 4)), false, "4 voitures : pas dense");
   }
 
   // ── Fenêtre d'arrêt + énergie ──
@@ -416,6 +420,25 @@ export function run(): void {
     eq(route("est-ce que mes pneus vont tenir jusqu'à la fin", "fr").intent, null, "jugement sur les pneus → l'IA");
     eq(route("will my tyres last until the end", "en").intent, null, "EN : jugement → l'IA");
     eq(route("when should i pit", "en").intent, "pitWindow", "EN : locution précise reste locale");
+    // « Combien de temps pour réparer ? » : durée de l'arrêt, pas le temps restant (retour 13/12).
+    const stopCases: [string, string][] = [
+      ["combien de temps pour réparer", "fr"],
+      ["ça prend combien de temps les réparations", "fr"],
+      ["combien de temps d'arrêt", "fr"],
+      ["l'arrêt dure combien", "fr"],
+      ["how long to repair", "en"],
+      ["how long is the pit stop", "en"],
+      ["cuánto tiempo para reparar", "es"],
+      ["wie lange dauert die reparatur", "de"],
+      ["quanto tempo per riparare", "it"],
+      ["quanto tempo para reparar", "pt"],
+      ["quanto tempo demora a paragem", "pt-PT"],
+    ];
+    for (const [q, l] of stopCases) eq(route(q, l).intent, "stopTime", `${l} : « ${q} » → durée de l'arrêt`);
+    eq(route("combien de temps il reste", "fr").intent, "remaining", "temps restant inchangé");
+    eq(route("combien de temps avant l'arrêt", "fr").intent === "stopTime", false, "« avant l'arrêt » n'est pas la durée de l'arrêt");
+    eq(route("how much time left", "en").intent, "remaining", "EN : temps restant inchangé");
+    eq(route("répare tout", "fr").intent === "stopTime", false, "ordre de réparation : pas une question de durée");
   }
 
   // ── Textes radio + réponses ──
@@ -434,6 +457,19 @@ export function run(): void {
     ok(answerIntent("ahead", d, t, opts).includes("Leo Martin"), "nom dit à la radio");
     ok(answerIntent("carInfo", d, t, { ...opts, entities: { carNo: "7" } }).startsWith("live.spCarInfo"), "la 7 trouvée");
     ok(answerIntent("forecast", d, t, opts) === "live.spForecastNone", "pas de prévision → le dit");
+    {
+      const withPit = (seconds: number, menu: { name: string; text: string }[]) =>
+        ({ ...d, rest: { pit: { state: "fresh", data: { pit_stop_length_s: seconds, pit_menu: menu } } } }) as unknown as LiveData;
+      const repair = [{ name: "DAMAGE:", text: "Repair All" }, { name: "TIRES:", text: "No Change" }];
+      const noRepair = [{ name: "DAMAGE:", text: "Do Not Repair" }, { name: "FUEL:", text: "+20.0L" }];
+      const a1 = answerIntent("stopTime", withPit(34.6, repair), t, { ...opts, norm: "combien de temps pour reparer" });
+      ok(a1.startsWith("live.vPitStopBrief") && a1.includes('"s":35') && a1.includes("live.stopWork_repair"), `durée de l'arrêt avec réparations (${a1})`);
+      const a2 = answerIntent("stopTime", withPit(12, noRepair), t, { ...opts, norm: "combien de temps pour reparer" });
+      ok(a2.includes("live.stopWork_fuel") && a2.endsWith("live.spStopNoRepair"), `réparations absentes du menu : le dit (${a2})`);
+      const a3 = answerIntent("stopTime", withPit(12, noRepair), t, { ...opts, norm: "combien de temps d arret" });
+      ok(!a3.includes("spStopNoRepair"), "durée de l'arrêt seule : pas de remarque sur les réparations");
+      eq(answerIntent("stopTime", d, t, opts), "live.spStopTimeUnknown", "durée inconnue → le dit");
+    }
     engineer.resetSession();
     ok(registerWatch({ kind: "rivalPit", target: "ahead" }, {}, "", d, t).startsWith("live.spWatchSet"), "alerte posée sur la voiture devant");
     eq(engineer.watches.size, 1, "une alerte en cours");

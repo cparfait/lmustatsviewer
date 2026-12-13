@@ -97,7 +97,14 @@ export function frozenState(inp: FoInput): FoState | null {
     const st = ahead ? inp.standings.find((s) => s.id === ahead.id) : undefined;
     if (ahead && st) {
       target = { kind: "car", id: ahead.id, name: st.driver };
-      if (len > 0) gapM = totalDist(st, len) - totalDist(me, len);
+      if (len > 0) {
+        // Distance physique sur la piste : une voiture d'un autre tour juste devant n'est
+        // pas à un tour (« recolle » à tort toutes les 20 s) — ramenée dans (−L/2, L/2].
+        let g = (totalDist(st, len) - totalDist(me, len)) % len;
+        if (g > len / 2) g -= len;
+        else if (g <= -len / 2) g += len;
+        gapM = g;
+      }
     }
   }
   return { target, column, slot, gapM };

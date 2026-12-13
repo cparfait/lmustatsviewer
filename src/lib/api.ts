@@ -456,6 +456,16 @@ export interface SvmFile {
   sections: SvmSection[];
 }
 
+/** Setup lu dans un fichier choisi sur le disque (`setups::SetupFileCandidate`). */
+export interface SetupFileCandidate {
+  source: string;
+  entry: string;
+  name: string;
+  content: string;
+  car: string;
+  readable: boolean;
+}
+
 /** Entrée setup (`setups::SetupEntry`) — V3 mono-profil, sans `profile_id`. */
 export interface SetupEntry {
   id: number;
@@ -778,6 +788,10 @@ export interface LiveStanding {
   /** Distance parcourue sur le tour courant (m) — position physique sur la piste
    *  (trafic : qui est devant / derrière, retardataires compris). */
   lap_dist: number;
+  /** Écart latéral à la trajectoire centrale du jeu (m) ; absent des anciennes versions. */
+  path_lateral?: number;
+  /** Bord de piste du même côté, depuis ce centre (m) : |path_lateral| > |track_edge| = hors piste. */
+  track_edge?: number;
   /**
    * État de stand (`mPitState`) : 0 aucun, 1 demande, 2 entrée, 3 arrêt, 4 sortie.
    * L'état 1 n'est qu'une demande, pas toujours suivie d'effet. Optionnel
@@ -793,6 +807,8 @@ export interface LiveStanding {
   throttle?: number;
   /** SteamID du pilote au volant (texte ; "" si inconnu) — change lors d'un relais. */
   steam_id?: string;
+  /** Qui conduit : -1 personne, 0 joueur local, 1 IA locale, 2 distant (coéquipier), 3 replay. */
+  control?: number;
 }
 
 /** Sauvegarde de course LMU lue sur le disque (`commands/race_save.rs`). */
@@ -885,11 +901,14 @@ export interface LiveExtended {
   vehicle_class?: string | null;
   /** Temps de séance restant selon le jeu (s) ; 0 = inconnu. */
   session_time_left?: number;
+  /** Heure du jour en piste (`mTimeOfDay`, brute ; 0 = inconnue). */
   time_of_day?: number;
   /** Dossier des résultats des commissaires ; vide si inconnu. */
   steward_results_dir?: string;
   /** Setup imposé par le serveur (`mIsFixedSetup`), `null`/absent si inconnu. */
   fixed_setup?: boolean | null;
+  /** Niveau de gomme de la piste (`mTrackGripLevel`) : 0 verte, 1 basse, 2 moyenne, 3 haute, 4 saturée ; absent si inconnu. */
+  track_grip_level?: number | null;
   stability_control: number;
   auto_shift: number;
   auto_clutch: number;
@@ -1120,10 +1139,14 @@ export interface RestWeekendWeather {
   race: RestForecastNode[];
 }
 
-/** `sessions` : multiplicateurs de conso et d'usure. */
+/** `sessions` : multiplicateurs de conso et d'usure, essais / qualif privés. */
 export interface RestSessionSettings {
   fuel_mult: number | null;
   tire_mult: number | null;
+  /** Qualif privée : chacun roule seul, les autres voitures sont des fantômes. */
+  private_qual?: boolean | null;
+  /** Essais privés, même conséquence. */
+  private_prac?: boolean | null;
 }
 
 export interface LmuRestLive {
@@ -1147,10 +1170,48 @@ export interface LmuRestLive {
   stops?: RestField<RestTeamStop[]>;
   /** Stock de pneus neufs du joueur (écran `TireManagement`). */
   tires?: RestField<RestTireStock>;
+  /** Freins (`garage/brakeinfo`) : nombres bruts, épaisseur de disque (m) supposée, à confirmer. */
+  brakes?: RestField<{ values: number[] }>;
   garage_state: RestFreshness;
   /** Pénalités en attente par voiture (flux « interface » du jeu, réglage
    *  désactivé par défaut) ; absent / null si coupé ou muet. */
   ui_penalties?: RestSlotPenalties[] | null;
+  /** Écran du jeu (`navigation/state`), lu aussi aux menus (une minute après le lancement). */
+  nav?: RestField<RestGameNav>;
+  /** Phase de la séance selon le jeu (`sessions/GetGameState`), en séance seulement. */
+  game_state?: RestField<RestGameState>;
+}
+
+/** Écran du jeu déduit de `navigation/state` (`lmu_rest::GameScreen`). */
+export type RestGameScreen = "loading" | "main_menu" | "event" | "realtime" | "other_menu" | "unknown";
+
+/** `navigation/state` (`lmu_rest::GameNav`). */
+export interface RestGameNav {
+  /** Écran brut (`NAV_MAIN_MENU`…), vide si absent. */
+  navigation_state: string;
+  /** Séance brute (`PRACTICE1`, `QUALIFY1`, `RACE1`…), vide si absente ; garde la dernière au menu. */
+  game_session: string;
+  /** État interne brut (`GSTATE_SETUP`…). */
+  game_state: string;
+  /** Build du jeu (`appBuild`, 15000 pour LMU 1.5). */
+  app_build: number | null;
+  loading: boolean | null;
+  /** Avancement du chargement, 0–1. */
+  loading_pct: number | null;
+  /** Scène du circuit en cours de chargement. */
+  scene: string | null;
+  screen: RestGameScreen;
+}
+
+/** `sessions/GetGameState` (`lmu_rest::GameState`). */
+export interface RestGameState {
+  /** `GPHASE_*` brut, vide si absent. */
+  game_phase: string;
+  in_monitor: boolean | null;
+  in_control: boolean | null;
+  race_finished: boolean | null;
+  /** `MultiStintState` brut, null hors relais multiples. */
+  multi_stint: string | null;
 }
 
 /** Dernier arrêt d'une équipe (`lmu_rest::TeamStop`). */
@@ -1261,6 +1322,33 @@ export interface SetupStats {
   best_session_id: number | null;
   /** Dernier tour noté avec ce setup (epoch s). */
   last_driven: number | null;
+  /** Version courante (1 = contenu d'origine du fichier) : les chiffres ci-dessus sont les siens. */
+  version?: number;
+  /** Versions connues (contenus successifs du fichier). */
+  versions?: number;
+  /** Depuis quand la version courante est en place (epoch s) : date du retour si l'on est revenu à une version antérieure. */
+  version_since?: number | null;
+  /** Toutes versions confondues (anciens noms compris). */
+  all_laps?: number;
+  all_best_lap?: number | null;
+  /** Détail par version, seulement quand le setup en a plusieurs. */
+  versions_detail?: SetupVersionStats[];
+}
+
+/** Ce qu'une version d'un setup a roulé. */
+export interface SetupVersionStats {
+  /** 1 = contenu d'origine. */
+  version: number;
+  /** Première apparition de la version (epoch s), même si l'on y est revenu depuis. */
+  since: number;
+  last_driven: number | null;
+  /** Tours reconnus dans les sessions importées. */
+  laps: number;
+  dry_laps: number;
+  wet_laps: number;
+  best_lap: number | null;
+  /** Version en place. */
+  current: boolean;
 }
 
 /** Une session roulée avec un setup (reconnue en piste). */
@@ -1448,6 +1536,8 @@ export interface TelemetryChannelData {
 export interface TrackOutline {
   points: [number, number][];
   dists: number[];
+  /** Altitude (m, repère du jeu) de chaque point, apprise en roulant ; null où elle manque. */
+  alts?: (number | null)[];
   s1: number | null;
   s2: number | null;
 }
@@ -1457,11 +1547,31 @@ export const tracks = {
   outline: (track: string) => invoke<TrackOutline | null>("track_outline", { track }),
 };
 
+/** Setup d’un enregistrement de télémétrie (clé `CarSetup` du `.duckdb`), ramené à la forme d’un `.svm`. */
+export interface TelemetrySetup {
+  svm: SvmFile;
+  /** Forme lue : texte `.svm` du jeu ou JSON. */
+  format: "svm" | "json";
+  count: number;
+}
+
+/** Setups de deux enregistrements (A = principal, B = référence) et leurs écarts. */
+export interface TelemetrySetupCompare {
+  a: TelemetrySetup | null;
+  b: TelemetrySetup | null;
+  diffs: SetupDiffSection[];
+}
+
 export const telemetry = {
   /** Liste les enregistrements `.duckdb` du dossier UserData/Telemetry. */
   listFiles: () => invoke<TelemetryFileInfo[]>("list_telemetry_files"),
   /** Métadonnées + canaux + tours segmentés d'un fichier. */
   getMeta: (path: string) => invoke<TelemetryMeta>("get_telemetry_meta", { path }),
+  /** Setup avec lequel l’enregistrement a été fait ; `null` si le fichier n’en porte pas. */
+  getSetup: (path: string) => invoke<TelemetrySetup | null>("get_telemetry_setup", { path }),
+  /** Setups de deux enregistrements et réglages qui diffèrent. */
+  compareSetups: (pathA: string, pathB: string) =>
+    invoke<TelemetrySetupCompare>("compare_telemetry_setups", { pathA, pathB }),
   /** Charge et rééchantillonne des canaux (optionnellement restreints à un tour). */
   getChannels: (
     path: string,
@@ -1868,7 +1978,37 @@ export const queries = {
     invoke<LapChartData>("get_lap_chart_data", { sessionId }),
   getChartCompareSessions: (sessionId: number) =>
     invoke<ChartCompareSession[]>("get_chart_compare_sessions", { sessionId }),
+  /** Séances du joueur sur ce tracé, avec ses tours et ses lignes de contact (carte cumulée). */
+  getTrackContactSessions: (track: string, trackCourse: string) =>
+    invoke<TrackContactSession[]>("get_track_contact_sessions", { track, trackCourse }),
+  /** Contacts passés de ces pilotes dans les séances du joueur (base locale). */
+  getDriverContactHistory: (names: string[]) =>
+    invoke<DriverContactHistory[]>("get_driver_contact_history", { names }),
 };
+
+/** Séance du joueur sur un tracé (`session_detail::TrackContactSession`). */
+export interface TrackContactSession {
+  session_id: number;
+  session_type: string;
+  timestamp: number;
+  player: string;
+  track_length: number;
+  finish_time: number | null;
+  best_lap_s1: number | null;
+  best_lap_s2: number | null;
+  best_lap_s3: number | null;
+  laps: { lap_num: number; et: number | null; lap_time: number | null; s1: number | null; s2: number | null }[];
+  incidents: StreamEventRow[];
+}
+
+/** Passé d'un pilote dans les séances du joueur (`session_detail::DriverContactHistory`). */
+export interface DriverContactHistory {
+  name: string;
+  sessions: number;
+  hours: number;
+  car_contacts: number;
+  hard_contacts: number;
+}
 
 // ─── Records personnels ─────────────────────────────────────────────────────
 
@@ -1985,6 +2125,8 @@ export const setups = {
     content: string,
     setupType?: string | null,
     notes?: string | null,
+    /** « file » : déposé depuis le disque ; sinon la communauté. */
+    source?: "file" | null,
   ) =>
     invoke<SetupEntry>("import_setup_content", {
       lmuPath,
@@ -1993,7 +2135,10 @@ export const setups = {
       content,
       setupType: setupType ?? null,
       notes: notes ?? null,
+      source: source ?? null,
     }),
+  /** « Importer un fichier… » : boîte ouverte par Rust (.svm / .zip), setups trouvés dedans. */
+  pickFiles: () => invoke<SetupFileCandidate[]>("pick_setup_files"),
   /** Setups en base avec leur instantané, filtrés par voiture / circuit, les plus récents d'abord. */
   entries: (car?: string | null, circuit?: string | null) =>
     invoke<SetupEntry[]>("list_setup_entries", { car: car ?? null, circuit: circuit ?? null }),
@@ -2191,7 +2336,7 @@ export const overlay = {
 /** `tts` voix Piper, `stt` modèle Vosk d'une langue, `asr` dictée Parakeet (toutes langues). */
 /** `voicepack` : paquet de voix préparée d'une langue (PLAN-VOIX-PREPAREE.md). */
 /** `piperpack` : phrases Piper pré-générées d'une voix par défaut (id = id de la voix, D-50). */
-export type AssetKind = "tts" | "stt" | "asr" | "voicepack" | "piperpack";
+export type AssetKind = "tts" | "stt" | "asr" | "piperpack";
 
 export interface AssetInfo {
   kind: AssetKind;
@@ -2330,6 +2475,12 @@ export const community = {
   setupPublish: (setupId: number, meta: SharedSetupMeta) =>
     invoke<{ id: number; version: number }>("community_setup_publish", { setupId, meta }),
   setupsMine: () => invoke<{ setups: MySharedSetup[] }>("community_setups_mine"),
+  /**
+   * Un setup publié avec son contenu `.svm` (réservé à l'app : jeton communautaire ou de
+   * lecture, D-70). `download` compte un téléchargement ; `null` si le setup n'existe plus.
+   */
+  setupItem: (id: number, download = false) =>
+    invoke<CommunitySharedSetupItem | null>("community_setup_item", { id, download }),
   /** Retire une version publiée (`all` : toutes les versions de ce setup). */
   setupDelete: (id: number, all: boolean) => invoke<number>("community_setup_delete", { id, all }),
 };
@@ -2414,8 +2565,7 @@ export type CommunityRoute =
   | "drivers/profile"
   | "notches"
   | "setups"
-  | "setups/facets"
-  | "setups/item";
+  | "setups/facets";
 
 /** Pilote tel qu'affiché publiquement (anonyme : repère seul). */
 export interface CommunityPublicDriver {
@@ -2445,14 +2595,16 @@ export interface CommunityTiers {
 /** Index des voitures d'une classe (100 % = la plus rapide du tracé). */
 export interface CommunityCarIndex {
   car_class: string;
-  top_n: number;
+  /** Temps d'une voiture sur un tracé : médiane de tous ses pilotes (« median_all »). */
+  method?: "median_all";
   layouts: { track: string; track_course: string }[];
   cars: {
     car_model: string;
     avg_pct: number;
     worst_pct: number;
     tracks: number;
-    cells: ({ time: number; pct: number; drivers: number } | null)[];
+    /** `best` : meilleur tour de la voiture sur le tracé (absent avant l'API du 2026-12-12). */
+    cells: ({ time: number; pct: number; drivers: number; best?: number } | null)[];
   }[];
 }
 

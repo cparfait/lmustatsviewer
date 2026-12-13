@@ -127,7 +127,10 @@ export function ProviderTabs({
             onClick={() => onChange(o.id)}
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active ? "bg-background px-3 text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+              // Fournisseur en service : en vert (même code que le modèle choisi et la carte « En service »).
+              active
+                ? "bg-success/15 px-3 font-semibold text-success shadow-sm ring-1 ring-success/40"
+                : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
             )}
           >
             {o.icon ?? <ProviderIcon id={o.id} name={o.name} baseUrl={o.baseUrl} />}

@@ -18,7 +18,7 @@ export interface Alarm {
  */
 export function parseAlarm(norm: string, now: number): Alarm | null {
   const n = ` ${norm} `;
-  const rel = / (?:dans|in|en|tra|fra|zwischen|in) (\d{1,3}) ?(minutes?|min|minutos?|minuten?|minut[oi]|heures?|hours?|horas?|stunden?|or[ae]) /.exec(n);
+  const rel = / (?:dans|in|en|em|tra|fra|entro|zwischen|daqui a|dentro de|d aqui a) (\d{1,3}) ?(minutes?|min|minutos?|minuten?|minut[oi]|heures?|hours?|horas?|stunden?|or[ae]) /.exec(n);
   if (rel) {
     const v = Number(rel[1]);
     const hours = /^(h|ho|st|or)/.test(rel[2]);

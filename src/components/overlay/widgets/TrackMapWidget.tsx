@@ -6,6 +6,8 @@ import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
 import { appSetting } from "@/lib/widgetLink";
 import { fitTransform, mapComplete, pathOfRuns, tickNormal, trackPaths, trackTicks, type Pt } from "@/lib/trackMapGeom";
+import { nearestByDist, pitExitView, pitMoment } from "@/lib/overlayPit";
+import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import type { WidgetProps } from "./types";
 
 const SIZE = 300;
@@ -41,7 +43,7 @@ function saveCache(track: string, o: Outline) {
   }
 }
 
-export function TrackMapWidget({ data, content, accent, t }: WidgetProps) {
+export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps) {
   const pts = data.track_points as Pt[];
   const dists = data.track_dists;
   const lapLen = data.session?.track_length ?? 0;
@@ -104,6 +106,11 @@ export function TrackMapWidget({ data, content, accent, t }: WidgetProps) {
   // Ligne de départ et bornes de secteurs : mesurées en roulant, donc lues à chaque trame
   // (le tracé figé garde ses distances pour les situer).
   const ticks = outline && view ? trackTicks(outline.dists, data.sector_dists ?? []) : [];
+  // Fantôme « si je rentre maintenant, je ressors ici » (perte au stand → distance).
+  const { loss } = usePitLossSetting(data, sample);
+  const exit = content.pitExit === true && outline && view && pitMoment(data) ? pitExitView(data, loss) : null;
+  const exitIdx = exit && outline ? nearestByDist(outline.dists, exit.exitDist) : -1;
+  const exitPt = exitIdx >= 0 && outline && view ? view.project(outline.pts[exitIdx]) : null;
 
   return (
     <Panel accent={accent} style={{ width: 332 }}>
@@ -169,6 +176,32 @@ export function TrackMapWidget({ data, content, accent, t }: WidgetProps) {
                 </g>
               );
             })}
+            {exitPt && (
+              <g>
+                <circle
+                  cx={clamp(exitPt[0])}
+                  cy={clamp(exitPt[1])}
+                  r={6}
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth={1.6}
+                  strokeDasharray="2.5 2"
+                />
+                <text
+                  x={clamp(exitPt[0])}
+                  y={clamp(exitPt[1] - 9)}
+                  textAnchor="middle"
+                  fontSize={8}
+                  fontWeight="bold"
+                  fill="#fbbf24"
+                  stroke="#0A0E1A"
+                  strokeWidth={2.5}
+                  paintOrder="stroke"
+                >
+                  {t("overlays.pitExit.short")}
+                </text>
+              </g>
+            )}
             {data.standings.map((s) => {
               const [cx, cy] = view.project([s.pos_x, s.pos_z]);
               const color =

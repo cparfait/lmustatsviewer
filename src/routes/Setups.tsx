@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
+  FileDown,
   Plus,
   GitCompareArrows,
   RefreshCw,
@@ -37,6 +38,7 @@ import {
   community,
   queries,
   setups as setupsApi,
+  type SetupFileCandidate,
   type SetupGroup,
   type SetupStats,
   type SetupSummary,
@@ -58,6 +60,7 @@ import { CarLogo } from "@/components/CarLogo";
 import { CarImage } from "@/components/CarImage";
 import { TrackFlag } from "@/components/TrackFlag";
 import { NewSetupDialog } from "@/components/NewSetupDialog";
+import { SetupFileImportDialog } from "@/components/SetupFileImportDialog";
 import { groupKey, keyFigures, notesOf, perCorner } from "@/lib/setupView";
 import { CommunitySetupsView } from "@/components/CommunitySetupsView";
 import { FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
@@ -116,6 +119,17 @@ export function Setups() {
   const [activeCar, setActiveCar] = usePageState<string | null>("setups.car", null, { selection: true });
   const [selectedSetupId, setSelectedSetupId] = useState<number | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
+  // Setups lus dans un .svm / .zip choisi sur le disque, en attente de confirmation.
+  const [fileCands, setFileCands] = useState<SetupFileCandidate[] | null>(null);
+  async function handlePickFiles() {
+    try {
+      const c = await setupsApi.pickFiles();
+      if (c.length) setFileCands(c);
+    } catch (e) {
+      logError("setups.pickFiles", e);
+      toastError(String(e));
+    }
+  }
   // Ce que chaque setup a roulé (reconnu en piste), relu après chaque scan.
   const stats = useSetupStats(groups);
 
@@ -286,6 +300,9 @@ export function Setups() {
               <GitCompareArrows className="h-4 w-4" /> {t("setups.compare")}
             </Link>
           </Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handlePickFiles} disabled={!lmuPath}>
+            <FileDown className="h-4 w-4" /> {t("setups.fileImport.button")}
+          </Button>
           <Button
             size="sm"
             className="gap-1.5"
@@ -346,12 +363,26 @@ export function Setups() {
         />
       )}
 
+      {fileCands && lmuPath && (
+        <SetupFileImportDialog
+          lmuPath={lmuPath}
+          candidates={fileCands}
+          onClose={() => setFileCands(null)}
+          onImported={(n) => {
+            setFileCands(null);
+            if (n) void handleRescan();
+          }}
+        />
+      )}
+
       {showNewDialog && (
         <NewSetupDialog
           lmuPath={lmuPath}
           groups={groups}
           initialCar={view === "car" ? activeGroup?.car ?? null : null}
-          onCoach={coachReady ? (ask) => navigate("/coach", { state: { coachSetup: ask } }) : undefined}
+          coachReady={coachReady}
+          onCoach={(ask) => navigate("/coach", { state: { coachSetup: ask } })}
+          onOpenAiConfig={() => navigate("/config?cat=ai")}
           onClose={() => setShowNewDialog(false)}
           onCreated={(entry) => {
             setShowNewDialog(false);

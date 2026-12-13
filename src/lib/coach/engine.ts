@@ -28,6 +28,7 @@ import {
   type LapBuffer,
   type KnownApex,
 } from "./windows";
+import { lineEndFor, measureLine, refLinesFromMeta, type CornerLinePass, type RefCornerLine } from "./line";
 
 /** Seuil d'appui frein « significatif » (%). */
 const BRAKE_ON_PCT = 5;
@@ -67,6 +68,8 @@ const WHEELSPIN_THROTTLE_PCT = 60;
 const WHEELSPIN_SLIP = 0.15;
 /** Vitesse minimale (km/h) — évite les faux positifs à l'arrêt / au départ. */
 const WHEELSPIN_MIN_KMH = 30;
+/** Gaz (%) sous lequel le pilote a levé le pied (mesure du lever avant freinage). */
+const LIFT_THROTTLE_PCT = 10;
 
 /** Tampon de contexte parallèle au tampon 8 canaux (inhibiteurs §6, non persisté). */
 interface CtxBuffer {
@@ -87,6 +90,9 @@ interface CtxBuffer {
   /** L'ABS / le TC intervient (0/1, `mABSActive` / `mTCActive`). */
   absActive: number[];
   tcActive: number[];
+  /** Position latérale / bord de piste du joueur (m, NaN = inconnu) — trajectoire (`line.ts`). */
+  lat: number[];
+  edge: number[];
 }
 
 function emptyCtx(): CtxBuffer {
@@ -105,6 +111,8 @@ function emptyCtx(): CtxBuffer {
     slipMax: [],
     absActive: [],
     tcActive: [],
+    lat: [],
+    edge: [],
   };
 }
 
@@ -139,6 +147,27 @@ export interface LapEligibility {
    * dans `limitsOk` (même motif de silence).
    */
   gameInvalidated: boolean;
+  /**
+   * Tour vu en entier : capté dès la ligne (≤ 60 m ou ≤ 1 s), jusqu'à la ligne
+   * (≤ 1,5 s avant le chrono) et sans trou de plus d'1 s. Un coach lancé en milieu de
+   * tour enregistrait sinon une référence à moitié vide avec le chrono complet du jeu.
+   */
+  complete?: boolean;
+}
+
+const LAP_START_MAX_M = 60;
+const LAP_START_MAX_S = 1;
+const LAP_END_MAX_S = 1.5;
+const LAP_GAP_MAX_S = 1;
+
+/** Le tampon couvre-t-il tout le tour chronométré `lapTime` ? */
+export function lapCovered(buf: { dist: number[]; time: number[] }, lapTime: number): boolean {
+  const n = buf.time.length;
+  if (n < 2 || !(lapTime > 0)) return false;
+  if (!(buf.dist[0] <= LAP_START_MAX_M || buf.time[0] <= LAP_START_MAX_S)) return false;
+  if (lapTime - buf.time[n - 1] > LAP_END_MAX_S) return false;
+  for (let i = 1; i < n; i++) if (buf.time[i] - buf.time[i - 1] > LAP_GAP_MAX_S) return false;
+  return true;
 }
 
 /** Hausses cumulées d'un compteur de coupures (une remise à zéro n'en est pas une). */
@@ -221,6 +250,16 @@ export interface CornerMeasurement {
 
   /** Contexte d'inhibiteurs agrégé sur la fenêtre (§6). */
   ctx: CornerContext;
+  /**
+   * Aucun appui de frein mesuré dans la fenêtre (virage passé à fond) : `brakeDist`
+   * vaut alors le début de fenêtre, ce n'est pas un point de freinage.
+   */
+  noBrake?: boolean;
+  /**
+   * Lever de pied avant le freinage (m) : distance parcourue sans gaz ni frein entre
+   * le relâché de l'accélérateur et le point de freinage. Absent sans freinage.
+   */
+  liftDist?: number;
 }
 
 /** Tour bouclé : tampon complet + virages auto-détectés (pour bâtir une réf). */
@@ -232,10 +271,14 @@ export interface CompletedLap {
   corners: DetectedCorner[];
   /** Éligibilité comme réf coach (§3.2) — décidée par le service (capture P1.3). */
   eligibility: LapEligibility;
+  /** Position latérale et bord de piste alignés sur `buf` (NaN = inconnu). */
+  lateral?: { lat: number[]; edge: number[] };
 }
 
 export type CoachEvent =
   | { type: "corner-passed"; measurement: CornerMeasurement }
+  /** Trajectoire d'un virage, mesurée à la fin de sa zone de sortie (`line.ts`). */
+  | { type: "corner-line"; line: CornerLinePass }
   | { type: "lap-completed"; lap: CompletedLap }
   | { type: "lap-reset" }
   | { type: "combo-changed"; track: string; carModel: string };
@@ -267,6 +310,12 @@ export interface CoachEngineState {
   lapInvalidated: boolean;
   /** Réglage : un tour avec coupures de piste n'est pas une référence (défaut : non). */
   strictLimits: boolean;
+  /** Trajectoires de réf par virage (`meta_json.line`). */
+  refLines: Record<string, RefCornerLine>;
+  /** Fin de zone de sortie de chaque fenêtre (même ordre que `windows`). */
+  lineEnds: number[];
+  /** Prochaine fenêtre dont la trajectoire reste à mesurer. */
+  nextLine: number;
 }
 
 function emptyBuffer(): LapBuffer {
@@ -303,6 +352,9 @@ export function createCoachState(): CoachEngineState {
     lapTiresOk: true,
     lapInvalidated: false,
     strictLimits: false,
+    refLines: {},
+    lineEnds: [],
+    nextLine: 0,
   };
 }
 
@@ -313,6 +365,10 @@ export function createCoachState(): CoachEngineState {
 export function setCoachRef(state: CoachEngineState, ref: CoachRef | null): void {
   state.ref = ref;
   state.windows = ref ? windowsFromRef(ref) : [];
+  state.refLines = refLinesFromMeta(ref?.meta_json);
+  state.lineEnds = state.windows.map((w, i) =>
+    lineEndFor(w.apexDist, w.exitDist, state.windows[i + 1]?.brakeDist ?? null),
+  );
   if (ref) {
     for (const w of state.windows) {
       if (!state.knownApex.some((k) => k.corner_uid === w.corner_uid)) {
@@ -322,6 +378,14 @@ export function setCoachRef(state: CoachEngineState, ref: CoachRef | null): void
   }
   // Réaligne le pointeur de fenêtre sur la position courante.
   state.nextWin = firstWindowAtOrAfter(state.windows, state.lastDist);
+  state.nextLine = firstLineAtOrAfter(state, state.lastDist);
+}
+
+/** Indice de la première fenêtre dont la zone de sortie finit à ≥ `d`. */
+function firstLineAtOrAfter(state: CoachEngineState, d: number): number {
+  let i = 0;
+  while (i < state.lineEnds.length && state.lineEnds[i] < d) i++;
+  return i;
 }
 
 /**
@@ -371,6 +435,7 @@ function resetLap(state: CoachEngineState, inPits: boolean): void {
   state.tainted = inPits;
   state.passed = new Set();
   state.nextWin = firstWindowAtOrAfter(state.windows, 0);
+  state.nextLine = 0;
   state.lapMinGap = Infinity;
   state.lapYellow = false;
   state.lapTiresOk = true;
@@ -409,8 +474,10 @@ function measureWindow(
   // Point de freinage : 1er franchissement du seuil, interpolé sous-trame.
   let brakeDist = buf.dist[i0];
   let ventry = buf.speed[i0];
+  let noBrake = true;
   for (let k = i0 + 1; k <= apexIdx; k++) {
     if (buf.brake[k] >= BRAKE_ON_PCT) {
+      noBrake = false;
       const b0 = buf.brake[k - 1];
       const b1 = buf.brake[k];
       const f = b1 > b0 ? (BRAKE_ON_PCT - b0) / (b1 - b0) : 0;
@@ -480,34 +547,19 @@ function measureWindow(
   }
 
   // ── Contexte d'inhibiteurs agrégé sur la fenêtre (§6) ──
-  const ctxBuf = state.ctx;
-  let gapBehindMin = Infinity;
-  let yellow = false;
-  let wheelFlat = false;
-  let minWear = Infinity;
-  let spin = vmin < SPIN_KMH;
-  let impact = 0;
-  for (let k = i0; k <= i1; k++) {
-    if (ctxBuf.gapBehind[k] < gapBehindMin) gapBehindMin = ctxBuf.gapBehind[k];
-    if (ctxBuf.yellow[k]) yellow = true;
-    if (ctxBuf.wheelFlat[k]) wheelFlat = true;
-    if (ctxBuf.minWear[k] < minWear) minWear = ctxBuf.minWear[k];
-    if (ctxBuf.antiStall[k]) spin = true;
-    if (ctxBuf.impact[k] > impact) impact = ctxBuf.impact[k];
+  const ctx = windowCtx(state, i0, i1, vmin);
+
+  // Lever de pied avant le freinage : du relâché de l'accélérateur au point de freinage.
+  let liftDist: number | undefined;
+  if (!noBrake) {
+    let k = i0;
+    while (k <= apexIdx && buf.brake[k] < BRAKE_ON_PCT) k++;
+    let j = k - 1;
+    while (j >= i0 && buf.throttle[j] < LIFT_THROTTLE_PCT) j--;
+    // Accélérateur jamais enfoncé dans la fenêtre : lever au moins depuis son début.
+    const liftStart = j >= i0 ? buf.dist[Math.min(j + 1, k)] : buf.dist[i0];
+    liftDist = Math.max(0, brakeDist - liftStart);
   }
-  const ctx: CornerContext = {
-    gapAheadEntry: ctxBuf.gapAhead[i0] ?? 999,
-    gapBehindMin: gapBehindMin === Infinity ? 999 : gapBehindMin,
-    yellow,
-    trackLimits: (ctxBuf.trackLimits[i1] ?? 0) > (ctxBuf.trackLimits[i0] ?? 0),
-    wheelFlat,
-    minWear: minWear === Infinity ? 100 : minWear,
-    spin,
-    impact,
-    // Maps TC/ABS : réglage ~constant, on prend la valeur à la sortie de fenêtre.
-    tcMap: ctxBuf.tcMap[i1] ?? 0,
-    absMap: ctxBuf.absMap[i1] ?? 0,
-  };
 
   const covered = buf.dist[i0] <= w.startDist + 8;
   return {
@@ -516,6 +568,7 @@ function measureWindow(
     lapNum,
     entryDist: w.startDist,
     brakeDist,
+    ...(noBrake ? { noBrake: true } : {}),
     apexDist: buf.dist[apexIdx],
     exitDist: buf.dist[i1],
     vmin: vmin === Infinity ? buf.speed[i0] : vmin,
@@ -540,7 +593,81 @@ function measureWindow(
     refBrakeReleaseDist,
     refCornerTime,
     ctx,
+    ...(liftDist !== undefined ? { liftDist } : {}),
   };
+}
+
+/** Contexte d'inhibiteurs agrégé sur `[i0, i1]` du tampon (§6). */
+function windowCtx(state: CoachEngineState, i0: number, i1: number, vmin: number): CornerContext {
+  const ctxBuf = state.ctx;
+  let gapBehindMin = Infinity;
+  let yellow = false;
+  let wheelFlat = false;
+  let minWear = Infinity;
+  let spin = vmin < SPIN_KMH;
+  let impact = 0;
+  for (let k = i0; k <= i1; k++) {
+    if (ctxBuf.gapBehind[k] < gapBehindMin) gapBehindMin = ctxBuf.gapBehind[k];
+    if (ctxBuf.yellow[k]) yellow = true;
+    if (ctxBuf.wheelFlat[k]) wheelFlat = true;
+    if (ctxBuf.minWear[k] < minWear) minWear = ctxBuf.minWear[k];
+    if (ctxBuf.antiStall[k]) spin = true;
+    if (ctxBuf.impact[k] > impact) impact = ctxBuf.impact[k];
+  }
+  return {
+    gapAheadEntry: ctxBuf.gapAhead[i0] ?? 999,
+    gapBehindMin: gapBehindMin === Infinity ? 999 : gapBehindMin,
+    yellow,
+    trackLimits: (ctxBuf.trackLimits[i1] ?? 0) > (ctxBuf.trackLimits[i0] ?? 0),
+    wheelFlat,
+    minWear: minWear === Infinity ? 100 : minWear,
+    spin,
+    impact,
+    // Maps TC/ABS : réglage ~constant, on prend la valeur à la sortie de fenêtre.
+    tcMap: ctxBuf.tcMap[i1] ?? 0,
+    absMap: ctxBuf.absMap[i1] ?? 0,
+  };
+}
+
+/**
+ * Trajectoire de la fenêtre `wi` : mesurée de l'entrée à la fin de sa zone de sortie
+ * contre la trajectoire de réf du virage. Rien sans trajectoire de réf, sans donnée
+ * latérale, ou si le virage a déjà été mesuré ce tour-ci.
+ */
+function emitLine(state: CoachEngineState, wi: number, lapNum: number, events: CoachEvent[]): void {
+  const w = state.windows[wi];
+  const refLine = w ? state.refLines[w.corner_uid] : undefined;
+  if (!w || !refLine) return;
+  const buf = state.buf;
+  const N = buf.dist.length;
+  if (N < 5) return;
+  const end = state.lineEnds[wi] ?? w.exitDist;
+  const i0 = idxAtDist(buf.dist, w.startDist);
+  const i1 = Math.min(N - 1, idxAtDist(buf.dist, end));
+  if (i1 <= i0) return;
+  const series = { dist: buf.dist, lat: state.ctx.lat, edge: state.ctx.edge };
+  const metrics = measureLine(series, { brakeDist: w.brakeDist, apexDist: w.apexDist, lineEnd: end }, refLine.s, refLine);
+  if (!Number.isFinite(metrics.apexIn) && !Number.isFinite(metrics.exitOut)) return;
+  let vmin = Infinity;
+  for (let k = i0; k <= i1; k++) if (buf.speed[k] < vmin) vmin = buf.speed[k];
+  let dt: number | null = null;
+  const ref = state.ref;
+  if (ref && ref.n_points >= 2) {
+    const refT = refTimeAt(ref, buf.dist[i1]) - refTimeAt(ref, buf.dist[i0]);
+    if (refT > 0) dt = buf.time[i1] - buf.time[i0] - refT;
+  }
+  events.push({
+    type: "corner-line",
+    line: {
+      corner_uid: w.corner_uid,
+      n: w.n,
+      lapNum,
+      metrics,
+      dt,
+      tainted: state.tainted || buf.dist[i0] > w.startDist + 8,
+      ctx: windowCtx(state, i0, i1, vmin),
+    },
+  });
 }
 
 /** Vrai si `pred` est satisfait sur ≥ 2 indices consécutifs de `[a, b]`. */
@@ -593,6 +720,11 @@ function finalizeLap(
   events: CoachEvent[],
 ): void {
   const buf = state.buf;
+  // Dernier(s) virage(s) du tour : leur zone de sortie s'arrête à la ligne.
+  const lastD = buf.dist[buf.dist.length - 1] ?? 0;
+  while (state.nextLine < state.windows.length && state.windows[state.nextLine].apexDist + 60 <= lastD) {
+    emitLine(state, state.nextLine++, lapNum, events);
+  }
   if (buf.dist.length >= MIN_LAP_SAMPLES && lapTime > 0) {
     const corners = detectAllCorners(buf);
     // Stabilise/enrichit les apex connus (indexe la mémoire chronique §4.2).
@@ -610,9 +742,10 @@ function finalizeLap(
     const limitsGained = limitsGainedOn(state.ctx.trackLimits);
     const gameInvalidated = state.lapInvalidated;
     const limitsOk = limitsGained === 0 && !gameInvalidated;
+    const complete = lapCovered(buf, lapTime);
     const eligibility: LapEligibility = {
       eligible:
-        clean && gapOk && noYellow && tiresOk && !gameInvalidated && (limitsOk || !state.strictLimits),
+        complete && clean && gapOk && noYellow && tiresOk && !gameInvalidated && (limitsOk || !state.strictLimits),
       clean,
       gapOk,
       noYellow,
@@ -621,10 +754,11 @@ function finalizeLap(
       limitsOk,
       limitsGained,
       gameInvalidated,
+      complete,
     };
     events.push({
       type: "lap-completed",
-      lap: { lapNum, lapTime, tainted: state.tainted, buf, corners, eligibility },
+      lap: { lapNum, lapTime, tainted: state.tainted, buf, corners, eligibility, lateral: { lat: state.ctx.lat, edge: state.ctx.edge } },
     });
   }
 }
@@ -645,6 +779,8 @@ export function stepCoach(
       state.combo = combo;
       state.ref = null;
       state.windows = [];
+      state.refLines = {};
+      state.lineEnds = [];
       state.knownApex = [];
       state.lapNum = frame.lapNum;
       state.lastDist = 0;
@@ -717,6 +853,8 @@ export function stepCoach(
     c.slipMax.push(frame.slipMax);
     c.absActive.push(frame.absActive ? 1 : 0);
     c.tcActive.push(frame.tcActive ? 1 : 0);
+    c.lat.push(frame.lateral ?? NaN);
+    c.edge.push(frame.trackEdge ?? NaN);
   }
 
   // ── Clôture des fenêtres franchies (sortie ≤ distance courante) ──
@@ -732,6 +870,11 @@ export function stepCoach(
       state.passed.add(w.corner_uid);
       events.push({ type: "corner-passed", measurement: m });
     }
+  }
+
+  // ── Trajectoire : à la fin de la zone de sortie (après la clôture de fenêtre) ──
+  while (state.nextLine < state.windows.length && d >= state.lineEnds[state.nextLine]) {
+    emitLine(state, state.nextLine++, state.lapNum, events);
   }
 
   return { state, events };

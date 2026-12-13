@@ -19,6 +19,15 @@ export const LOSS_KPA = 20;
 const LOSS_REARM_KPA = 8;
 /** Durée pendant laquelle l'écart doit tenir (s). */
 const LOSS_HOLD_S = 5;
+/**
+ * Seconde lecture : chute d'une roue sous son propre maximum du relais (kPa), pendant
+ * que les trois autres restent stables. Plus précoce que l'écart à la voisine, et
+ * insensible à un refroidissement général (toutes les roues baissent ensemble) comme à
+ * l'écart gauche/droite propre au circuit.
+ */
+export const DROP_KPA = 12;
+/** Chute des autres roues sous laquelle on les tient pour stables (kPa). */
+export const OTHERS_STABLE_KPA = 6;
 /** Vitesse minimale pour juger (km/h) : à l'arrêt les pressions retombent. */
 const MIN_SPEED_KMH = 60;
 /** Tours de relais avant le bilan de fenêtre (chauffe). */
@@ -74,6 +83,8 @@ export function outOfWindow(avg: number[], w: PressureWindow): PressureVerdict[]
 export class PressureWatcher {
   private lossSince: (number | null)[] = [null, null, null, null];
   private lossSaid = [false, false, false, false];
+  /** Pression la plus haute vue en roulant depuis le début du relais (kPa). */
+  private stintMax = [0, 0, 0, 0];
   private sum = [0, 0, 0, 0];
   private n = 0;
   private stintLaps = 0;
@@ -93,6 +104,7 @@ export class PressureWatcher {
     this.windowSaid = false;
     this.lossSaid = [false, false, false, false];
     this.lossSince = [null, null, null, null];
+    this.stintMax = [0, 0, 0, 0];
   }
 
   /**
@@ -103,9 +115,13 @@ export class PressureWatcher {
     if (!wheels || wheels.length !== 4) return [];
     const rolling = speedKmh >= MIN_SPEED_KMH;
     if (rolling) {
-      wheels.forEach((w, i) => (this.sum[i] += w.pressure));
+      wheels.forEach((w, i) => {
+        this.sum[i] += w.pressure;
+        if (w.pressure > this.stintMax[i] && !w.flat && !w.detached) this.stintMax[i] = w.pressure;
+      });
       this.n++;
     }
+    const drops = wheels.map((w, i) => (this.stintMax[i] > 0 && w.pressure > 0 ? this.stintMax[i] - w.pressure : 0));
     const out: number[] = [];
     for (let i = 0; i < 4; i++) {
       const p = wheels[i].pressure;
@@ -114,13 +130,16 @@ export class PressureWatcher {
         this.lossSince[i] = null;
         continue;
       }
-      const gap = q - p;
-      if (gap < LOSS_REARM_KPA) {
+      // Écart à la voisine, ou chute sous son maximum pendant que les autres tiennent.
+      const othersStable = drops.every((d, j) => j === i || d < OTHERS_STABLE_KPA);
+      const leaking = q - p >= LOSS_KPA || (othersStable && drops[i] >= DROP_KPA);
+      if (q - p < LOSS_REARM_KPA && drops[i] < LOSS_REARM_KPA) {
         this.lossSince[i] = null;
         this.lossSaid[i] = false;
         continue;
       }
-      if (!rolling || gap < LOSS_KPA) continue;
+      if (!leaking) this.lossSince[i] = null; // l'écart doit tenir sans interruption
+      if (!rolling || !leaking) continue;
       if (this.lossSince[i] == null) this.lossSince[i] = nowS;
       if (!this.lossSaid[i] && nowS - this.lossSince[i]! >= LOSS_HOLD_S) {
         this.lossSaid[i] = true;

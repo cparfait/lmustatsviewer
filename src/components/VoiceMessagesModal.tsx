@@ -10,7 +10,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  X,
   Play,
   RotateCcw,
   Flag,
@@ -30,7 +29,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { previewVoice } from "@/lib/voice";
@@ -118,37 +117,19 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal label={t("live.vmTitle")} onClose={handleClose} className="p-4">
-      <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-        {/* ── Header ── */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 rounded-lg p-2">
-              <MessageSquare className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight">
-                {t("live.vmTitle")}
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                {t("live.vmSubtitle")}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs gap-1.5"
-              onClick={handleResetAll}
-            >
+      <ModalCard size="lg">
+        <ModalHeader
+          icon={MessageSquare}
+          title={t("live.vmTitle")}
+          subtitle={t("live.vmSubtitle")}
+          onClose={handleClose}
+          actions={
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={handleResetAll}>
               <RotateCcw className="h-3 w-3" />
               {t("live.vmResetAll")}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleClose} aria-label={t("coach.close")}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+          }
+        />
 
         {/* ── Corps ── */}
         <div className="overflow-y-auto px-5 py-4 space-y-5">
@@ -249,7 +230,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

@@ -16,7 +16,8 @@
  *    après elle) ;
  *  - seuils de chevauchement décalés selon la longueur des deux voitures (classe) ;
  *  - un changement d'état doit tenir 2 trames (~100 ms) avant d'être dit ;
- *  - « toujours là » toutes les 5 s tant que le chevauchement dure.
+ *  - « toujours là » toutes les 5 s tant que le chevauchement dure, sauf au premier
+ *    tour d'une course (`skipCallAtStart`).
  */
 
 import type { NearbyCar } from "@/lib/api";
@@ -89,6 +90,10 @@ export function occupiedSides(
   return out;
 }
 
+/**
+ * Annonces spontanées. La question « j'ai quelqu'un à gauche ? » lit `sideCheck.ts`
+ * (`SideReader` : voitures par côté, horodatage), tenu à jour même spotter coupé.
+ */
 export class ProximitySpotter {
   private state: Side = { left: false, right: false };
   private candidate: Side = { left: false, right: false };
@@ -140,6 +145,15 @@ export class ProximitySpotter {
     }
     return null;
   }
+}
+
+/**
+ * Premier tour d'une course (séance ≥ 10, aucun tour bouclé) : le peloton est serré,
+ * une voiture reste à côté toute une ligne droite et « toujours là » revenait en
+ * boucle (retour du 13/12). On garde gauche / droite / trois de front / libre.
+ */
+export function skipCallAtStart(call: SpotCall, session: number | null | undefined, lapsDone: number): boolean {
+  return call === "still" && (session ?? 0) >= 10 && lapsDone < 1;
 }
 
 function transition(prev: Side, next: Side): SpotCall | null {

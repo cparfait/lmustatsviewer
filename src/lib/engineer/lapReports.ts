@@ -27,7 +27,20 @@ export type LapReportTopic = (typeof LAP_REPORT_TOPICS)[number];
 /** Nombre max de points réguliers à la fois (au-delà, le plus ancien saute). */
 export const MAX_LAP_REPORTS = 3;
 
-export type LapReportCmd = { kind: "add"; topic: LapReportTopic; every: number } | { kind: "clear" };
+export type LapReportCmd =
+  | { kind: "add"; topic: LapReportTopic; every: number }
+  | { kind: "remove"; topic: LapReportTopic }
+  | { kind: "clear" };
+
+/** « Arrête de me donner l'écart à chaque tour » : retirer ce point, pas l'ajouter. */
+const STOP: Record<string, RegExp> = {
+  fr: /(^| )(arrete|arretes|stop|cesse|plus besoin|ne me (donne|dis) plus|plus de)( |$)/,
+  en: /(^| )(stop|quit|no more|don t|dont|no need)( |$)/,
+  es: /(^| )(deja de|para de|basta de|no me (des|digas) mas|ya no)( |$)/,
+  de: /(^| )(hor auf|hoer auf|keine? .* mehr|nicht mehr)( |$)/,
+  it: /(^| )(smetti|basta|non (darmi|dirmi) piu)( |$)/,
+  pt: /(^| )(para de|pare de|chega de|nao (me )?(de|diga) mais)( |$)/,
+};
 
 const WORD_NUM: Record<string, number> = {
   deux: 2, trois: 3, quatre: 4, cinq: 5,
@@ -76,6 +89,7 @@ export function parseLapReport(norm: string, lang: string, intent: string | null
   if ((CLEAR[langOf(lang)] ?? CLEAR.fr).test(norm)) return { kind: "clear" };
   if (!intent || !(LAP_REPORT_TOPICS as readonly string[]).includes(intent)) return null;
   const every = everyLaps(norm, lang);
+  if (every && (STOP[langOf(lang)] ?? STOP.fr).test(norm)) return { kind: "remove", topic: intent as LapReportTopic };
   return every ? { kind: "add", topic: intent as LapReportTopic, every } : null;
 }
 
@@ -98,6 +112,13 @@ export class LapReports {
     this.subs = this.subs.filter((s) => s.topic !== topic);
     this.subs.push({ topic, every: Math.max(1, Math.round(every)), from: lap });
     if (this.subs.length > MAX_LAP_REPORTS) this.subs.shift();
+  }
+
+  /** Retire un sujet ; vrai s'il était suivi. */
+  remove(topic: LapReportTopic): boolean {
+    const n = this.subs.length;
+    this.subs = this.subs.filter((s) => s.topic !== topic);
+    return this.subs.length < n;
   }
 
   /** Efface tout ; renvoie le nombre de points annulés. */

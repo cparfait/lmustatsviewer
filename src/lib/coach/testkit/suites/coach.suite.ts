@@ -9,7 +9,10 @@
 
 import { section, ok, eq } from "../assert";
 import { createDiagState, diagnoseCorner } from "../../diagnostics";
-import { isCalmWindow } from "../../voice";
+import { createCoachVoiceState, isCalmWindow, unsayTip } from "../../voice";
+import { createDrillState, recordDrillPass, setDrillTargets } from "../../drill";
+import { nextCapMs } from "../../report";
+import { createPredictiveState, setPredictiveTargets, stepPredictive } from "../../predictive";
 import type { CoachWindow } from "../../windows";
 import { synthMeasurement, synthSession, noiseSpeed, duplicateFrames, shiftByOne } from "../synth";
 import { replayEngine, refFromLapFrames } from "../replay";
@@ -20,6 +23,54 @@ import { createBrakeCueState, stepBrakeCue, CUE_STEP_S } from "@/lib/brakeCue";
 import { serializeFramesJsonl, parseFramesJsonl } from "../record";
 
 export function run(): void {
+  section("coach — audit (freinage absent, Drill non jugé, objectif, conseil non dit)");
+  {
+    const cfg = { level: "fast" as const, calibrationLaps: 5 };
+    const st = createDiagState();
+    // Virage pris à fond : `brakeDist` = début de fenêtre, 150 m avant la réf.
+    const flat = () => synthMeasurement({ brakeDist: 150, noBrake: true });
+    diagnoseCorner(flat(), st, cfg);
+    const r = diagnoseCorner(flat(), st, cfg);
+    ok(!(r.kind === "diagnostic" && r.diag.code === "brake-timing"), "pas de freinage : jamais « freine 150 m plus tard »");
+
+    const calib = diagnoseCorner(synthMeasurement(), createDiagState(), { ...cfg, calibrationLaps: 1 });
+    eq(calib.kind === "none" && calib.unjudged, "calibrating", "étalonnage : « pas jugé », pas « propre »");
+    const d = createDrillState();
+    setDrillTargets(d, [{ corner_uid: "c500", n: 3 }]);
+    eq(recordDrillPass(d, synthMeasurement(), calib), null, "Drill : rien dit pendant l'étalonnage");
+    const pend = diagnoseCorner(synthMeasurement({ brakeDist: 320 }), createDiagState(), cfg);
+    eq(recordDrillPass(d, synthMeasurement(), pend), null, "Drill : erreur en attente de confirmation ≠ « propre »");
+
+    eq(nextCapMs(109_000, [109_800, 111_000]), null, "meilleur tour sous le palier alien : pas d'objectif plus lent");
+    eq(nextCapMs(112_000, [109_800, 111_000]), 111_000, "objectif = palier suivant sous le meilleur tour");
+
+    // Conseil délivré puis retenu par l'interface : le coach l'oublie.
+    const v = createCoachVoiceState();
+    v.focus = { uid: "c500", n: 3, code: "brake-timing", sinceLap: 2, spokenCount: 1, passesSinceSpoken: 0, worstDt: 0, cleanStreak: 0, spokenAtLeastOnce: true, before: [0.1, 0.2], after: [] };
+    v.lastByKey.set("c500|brake-timing", { lapNum: 2, magnitude: 20 });
+    v.spokenThisLap = 1;
+    unsayTip(v, { suffix: "x", vars: {}, kind: "brake-timing", corner: 3, corner_uid: "c500", magnitude: 20, unit: "m", sign: 1, positive: false, follow: true });
+    ok(!v.focus.before && !v.focus.spokenAtLeastOnce && !v.lastByKey.size && v.spokenThisLap === 0, "conseil non dit : ni vérification, ni verdict, budget rendu");
+
+    // Virage 1 freiné 80 m après la ligne : annonce avant la ligne, une seule fois.
+    const p = createPredictiveState();
+    const tg = (uid: string, n: number, brakeDist: number) => ({ corner_uid: uid, n, brakeDist, suffix: "vPredictName", vars: { name: "T" + n } });
+    setPredictiveTargets(p, [tg("c80", 1, 80), tg("c2000", 2, 2000)], 2);
+    const f = (dist: number, lapNum: number, trackLength?: number) => ({ dist, speed: 250, lapNum, inPits: false, trackLength });
+    stepPredictive(p, f(1500, 1, 4000)); // T2 : rien encore
+    eq(stepPredictive(p, f(1800, 1, 4000))?.corner, 2, "T2 annoncé avant son freinage");
+    eq(stepPredictive(p, f(3700, 1, 4000)), null, "trop tôt pour T1");
+    eq(stepPredictive(p, f(3800, 1, 4000))?.corner, 1, "T1 annoncé avant la ligne (≈ 290 m de marge à 250 km/h)");
+    eq(stepPredictive(p, f(3900, 1, 4000)), null, "pas deux fois avant la ligne");
+    eq(stepPredictive(p, f(10, 1, 4000)), null, "distance remise à zéro avant le tour : pas de doublon");
+    eq(stepPredictive(p, f(20, 2, 4000)), null, "nouveau tour : T1 déjà annoncé");
+    eq(stepPredictive(p, f(1800, 2, 4000))?.corner, 2, "T2 au tour suivant");
+    const q = createPredictiveState();
+    setPredictiveTargets(q, [tg("c80", 1, 80)], 1);
+    eq(stepPredictive(q, f(3800, 1)), null, "longueur du tour inconnue : comportement d'avant");
+    eq(stepPredictive(q, f(5, 2))?.corner, 1, "…le virage 1 reste annoncé après la ligne");
+  }
+
   // ── Diagnostics (§14.3) : un décalage franc → un diagnostic précis ──
   section("diagnostics.brakeTiming");
   {

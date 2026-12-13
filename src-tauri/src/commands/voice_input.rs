@@ -236,6 +236,8 @@ struct PttCapture {
     vad: Vad,
     sent: bool,
     started_at: usize,
+    /// Relâchée : la traîne de fin est en cours de lecture.
+    ending: bool,
 }
 
 /// État partagé entre le fil audio et les commandes.
@@ -243,6 +245,9 @@ struct Control {
     ring: VecDeque<i16>,
     muted: bool,
     ptt: Option<PttCapture>,
+    /// Capture en traîne mise de côté par un nouvel appui (relâcher puis rappuyer vite) :
+    /// la traîne la récupère, le nouvel appui garde la sienne.
+    ptt_done: Option<PttCapture>,
     /// Échantillons vus depuis le démarrage (horloge du moteur).
     clock: usize,
     /// Micro réellement ouvert (nom Windows) ; vide tant qu'aucun n'est ouvert.
@@ -271,6 +276,7 @@ impl Control {
             ring: VecDeque::new(),
             muted: false,
             ptt: None,
+            ptt_done: None,
             clock: 0,
             device: String::new(),
             fallback: false,
@@ -971,7 +977,10 @@ pub fn ptt_begin(auto_send: bool) -> bool {
     let pre = (PREROLL_S * SR as f32) as usize;
     let buf: Vec<i16> = c.ring.iter().skip(n.saturating_sub(pre)).copied().collect();
     let started_at = c.clock;
-    c.ptt = Some(PttCapture { buf, auto_send, vad: Vad::new(), sent: false, started_at });
+    if c.ptt.as_ref().is_some_and(|p| p.ending) {
+        c.ptt_done = c.ptt.take();
+    }
+    c.ptt = Some(PttCapture { buf, auto_send, vad: Vad::new(), sent: false, started_at, ending: false });
     true
 }
 
@@ -994,18 +1003,81 @@ pub(crate) fn take_last_utterance() -> Option<Vec<i16>> {
     LAST_UTTERANCE.lock().ok()?.take()
 }
 
+/// Traîne minimale après le relâchement du bouton (s) : la dernière syllabe part souvent
+/// avec le doigt. Prolongée tant que la voix porte, jusqu'à `PTT_TRAIL_MAX_S`.
+const PTT_TRAIL_S: f32 = 0.25;
+const PTT_TRAIL_MAX_S: f32 = 0.75;
+/// Pas de vérification de la traîne prolongée (s).
+const PTT_TRAIL_STEP_S: f32 = 0.05;
+
+/// RMS de blocs de 20 ms.
+fn block_rms(buf: &[i16]) -> Vec<f32> {
+    buf.chunks(SR / 50)
+        .map(|b| (b.iter().map(|&x| (x as f32) * (x as f32)).sum::<f32>() / b.len().max(1) as f32).sqrt())
+        .collect()
+}
+
+/// La voix porte-t-elle encore en fin de capture ? Le dernier 50 ms doit atteindre
+/// max(20 % du niveau de voix, 3 × le bruit de fond) de la capture (niveau de voix =
+/// 9e décile des blocs de 20 ms, bruit = 1er décile).
+pub(crate) fn trail_continues(buf: &[i16]) -> bool {
+    let tail = SR / 20;
+    if buf.len() < tail * 4 {
+        return false;
+    }
+    let mut blocks = block_rms(&buf[..buf.len() - tail]);
+    blocks.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let q = |f: f32| blocks[((blocks.len() - 1) as f32 * f).round() as usize];
+    let (voice, ambient) = (q(0.9), q(0.1));
+    if voice < 200.0 {
+        return false; // capture muette : rien à prolonger
+    }
+    let last = block_rms(&buf[buf.len() - tail..]).into_iter().fold(0.0f32, f32::max);
+    last >= (0.2 * voice).max(3.0 * ambient)
+}
+
+/// Termine la capture push-to-talk en gardant une courte traîne après le relâchement.
+/// `None` si aucune capture en cours (ou annulée pendant la traîne). La bascule
+/// (`auto_send`) attend déjà le silence : pas de traîne.
+fn take_ptt_with_trail() -> Option<Vec<i16>> {
+    /// La voix porte encore sur CETTE capture (`id` = début) ; false si un nouvel appui
+    /// l'a mise de côté ou si elle n'existe plus.
+    fn more(id: usize) -> bool {
+        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
+        let Some(e) = slot.as_ref() else { return false };
+        let c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
+        c.ptt.as_ref().is_some_and(|p| p.started_at == id && trail_continues(&p.buf))
+    }
+    let (auto, id) = {
+        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
+        let mut c = slot.as_ref()?.ctl.lock().unwrap_or_else(|e| e.into_inner());
+        let p = c.ptt.as_mut()?;
+        p.ending = true;
+        (p.auto_send, p.started_at)
+    };
+    if !auto {
+        std::thread::sleep(std::time::Duration::from_secs_f32(PTT_TRAIL_S));
+        let mut waited = PTT_TRAIL_S;
+        while waited < PTT_TRAIL_MAX_S && more(id) {
+            std::thread::sleep(std::time::Duration::from_secs_f32(PTT_TRAIL_STEP_S));
+            waited += PTT_TRAIL_STEP_S;
+        }
+    }
+    let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
+    let mut c = slot.as_ref()?.ctl.lock().unwrap_or_else(|e| e.into_inner());
+    if c.ptt.as_ref().is_some_and(|p| p.started_at == id) {
+        return c.ptt.take().map(|p| p.buf);
+    }
+    if c.ptt_done.as_ref().is_some_and(|p| p.started_at == id) {
+        return c.ptt_done.take().map(|p| p.buf);
+    }
+    None
+}
+
 /// Fin de push-to-talk : dictée de la capture. `None` si aucune capture en cours.
 #[tauri::command(async)]
 pub fn ptt_end(app: AppHandle, lang: String) -> AppResult<Option<String>> {
-    let buf = {
-        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
-        let Some(e) = slot.as_ref() else { return Ok(None) };
-        let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
-        match c.ptt.take() {
-            Some(p) => p.buf,
-            None => return Ok(None),
-        }
-    };
+    let Some(buf) = take_ptt_with_trail() else { return Ok(None) };
     remember_utterance(&buf);
     recognize_free_samples(&app, &lang, &buf).map(Some)
 }
@@ -1020,6 +1092,10 @@ pub struct PttTexts {
     strict: String,
     /// Confiance moyenne des mots de la dictée libre (0..1), `None` sans mot reconnu.
     confidence: Option<f32>,
+    /// Pic absolu de la capture (0 = silence numérique : micro coupé ou mal choisi).
+    peak: i32,
+    /// Durée de la capture (s).
+    seconds: f32,
 }
 
 /// Fin de push-to-talk, **double lecture** : la même capture passe à la dictée
@@ -1027,15 +1103,7 @@ pub struct PttTexts {
 /// (libre d'abord, stricte en secours). `None` si aucune capture en cours.
 #[tauri::command(async)]
 pub fn ptt_end_dual(app: AppHandle, lang: String, grammar: Vec<String>) -> AppResult<Option<PttTexts>> {
-    let buf = {
-        let slot = engine().lock().unwrap_or_else(|e| e.into_inner());
-        let Some(e) = slot.as_ref() else { return Ok(None) };
-        let mut c = e.ctl.lock().unwrap_or_else(|e| e.into_inner());
-        match c.ptt.take() {
-            Some(p) => p.buf,
-            None => return Ok(None),
-        }
-    };
+    let Some(buf) = take_ptt_with_trail() else { return Ok(None) };
     remember_utterance(&buf);
     // Les deux lectures portent sur le MÊME audio et sont indépendantes : en série,
     // elles doublaient la latence de chaque prise de parole. Une grammaire en échec
@@ -1050,7 +1118,9 @@ pub fn ptt_end_dual(app: AppHandle, lang: String, grammar: Vec<String>) -> AppRe
         (free, strict)
     });
     let (free, confidence) = free?;
-    Ok(Some(PttTexts { free, strict, confidence }))
+    let peak = buf.iter().map(|&x| (x as i32).abs()).max().unwrap_or(0);
+    let seconds = buf.len() as f32 / SR as f32;
+    Ok(Some(PttTexts { free, strict, confidence, peak, seconds }))
 }
 
 /// Abandonne la capture push-to-talk en cours (rien n'est dicté).
@@ -1063,6 +1133,22 @@ pub fn ptt_cancel() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ptt_trail_follows_voice() {
+        use super::{trail_continues, SR};
+        let tone = |n: usize, amp: f32| -> Vec<i16> { (0..n).map(|i| ((i as f32 * 0.3).sin() * amp) as i16).collect() };
+        // Bruit de fond, voix, puis fin de capture encore en voix : on prolonge.
+        let mut v = tone(SR / 5, 50.0);
+        v.extend(tone(SR, 6000.0));
+        assert!(trail_continues(&v), "voix qui porte encore");
+        // Même début, puis 100 ms de silence : la phrase est finie.
+        v.extend(tone(SR / 10, 50.0));
+        assert!(!trail_continues(&v), "silence en fin de capture");
+        // Capture muette : jamais prolongée.
+        assert!(!trail_continues(&vec![0i16; SR]), "micro muet");
+        assert!(!trail_continues(&tone(SR / 50, 6000.0)), "capture trop courte");
+    }
+
     use super::*;
 
     #[test]

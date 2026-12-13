@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BadgeEuro, Brain, CheckCircle2, ChevronLeft, ChevronRight, Gift, Hash, KeyRound, ListChecks, Mic, Radio, ShieldCheck, Siren, Sparkles, Zap, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalSpeechSlot } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 
 type GuideStep = { key: string; icon: React.ReactNode; points: number };
@@ -27,7 +27,7 @@ const STEPS: GuideStep[] = [
 /** Aide de l'ingénieur radio, ouverte quand on l'active (`engineerGuide.*`). */
 const ENGINEER_STEPS: GuideStep[] = [
   { key: "s1", icon: <Radio className="h-6 w-6" />, points: 3 },
-  { key: "s2", icon: <Sparkles className="h-6 w-6" />, points: 3 },
+  { key: "s2", icon: <Sparkles className="h-6 w-6" />, points: 2 },
   { key: "s3", icon: <ListChecks className="h-6 w-6" />, points: 3 },
   { key: "s4", icon: <Mic className="h-6 w-6" />, points: 2 },
 ];
@@ -40,8 +40,34 @@ const COACH_STEPS: GuideStep[] = [
   { key: "s4", icon: <ShieldCheck className="h-6 w-6" />, points: 3 },
 ];
 
+/*
+ * Guides ouverts tout seuls à l'activation (Coach IA, ingénieur) : une case « Ne plus afficher
+ * à l'activation » les coupe, pour qui allume et éteint souvent. « Comment ça marche ? » les
+ * ouvre toujours.
+ */
+const HIDE_ON_ENABLE_KEY = "guide.hideOnEnable";
+
+function hiddenGuides(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDE_ON_ENABLE_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** `true` si le guide `ns` doit s'ouvrir à l'activation de sa fonction. */
+export function showGuideOnEnable(ns: "coachGuide" | "engineerGuide"): boolean {
+  return !hiddenGuides().includes(ns);
+}
+
+function setGuideHidden(ns: string, hidden: boolean) {
+  const rest = hiddenGuides().filter((x) => x !== ns);
+  localStorage.setItem(HIDE_ON_ENABLE_KEY, JSON.stringify(hidden ? [...rest, ns] : rest));
+}
+
 export function CoachGuide({ onClose }: { onClose: () => void }) {
-  return <StepGuide ns="coachGuide" steps={COACH_STEPS} onClose={onClose} />;
+  return <StepGuide ns="coachGuide" steps={COACH_STEPS} onClose={onClose} hideOption />;
 }
 
 export function CloudVoiceGuide({ onClose }: { onClose: () => void }) {
@@ -49,12 +75,24 @@ export function CloudVoiceGuide({ onClose }: { onClose: () => void }) {
 }
 
 export function EngineerGuide({ onClose }: { onClose: () => void }) {
-  return <StepGuide ns="engineerGuide" steps={ENGINEER_STEPS} onClose={onClose} />;
+  return <StepGuide ns="engineerGuide" steps={ENGINEER_STEPS} onClose={onClose} hideOption />;
 }
 
-function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep[]; onClose: () => void }) {
+function StepGuide({
+  ns,
+  steps: STEPS,
+  onClose,
+  hideOption = false,
+}: {
+  ns: string;
+  steps: GuideStep[];
+  onClose: () => void;
+  /** Case « Ne plus afficher à l'activation » dans le pied. */
+  hideOption?: boolean;
+}) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
+  const [hidden, setHidden] = useState(() => hiddenGuides().includes(ns));
   const last = step === STEPS.length - 1;
   const total = STEPS.length;
 
@@ -74,7 +112,7 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
     // Comme la visite : un clic à côté ne ferme pas (fermeture accidentelle).
     <Modal label={t(`${ns}.title`)} onClose={onClose} backdropClose={false} className="z-[60] bg-black/70 p-4">
       <div
-        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-background ring-2 ring-primary/80"
+        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-card ring-2 ring-primary/80"
         style={{
           boxShadow:
             "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
@@ -90,7 +128,8 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
                   <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
                     {x.icon}
                   </div>
-                  <div className="relative flex items-start gap-3 pr-9">
+                  {/* Bandeau : non lu, seul le contenu de l'étape l'est (D-66). */}
+                  <div className="relative flex items-start gap-3 pr-9" data-no-speech>
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
                       {x.icon}
                     </div>
@@ -104,6 +143,7 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
                 </div>
               ))}
             </div>
+            <ModalSpeechSlot className="absolute right-14 top-4 text-primary-foreground/85 hover:bg-white/15 hover:text-primary-foreground [&_svg]:text-current" />
             <button
               type="button"
               onClick={onClose}
@@ -153,10 +193,27 @@ function StepGuide({ ns, steps: STEPS, onClose }: { ns: string; steps: GuideStep
           </div>
 
           {/* ── Pied : passer, raccourcis, précédent / suivant ── */}
-          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3">
-            <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground">
-              {t("tour.skip")}
-            </Button>
+          {/* Barre du bas : jamais lue à voix haute (D-66). */}
+          <div data-no-speech className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground">
+                {t("tour.skip")}
+              </Button>
+              {hideOption && (
+                <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 accent-primary"
+                    checked={hidden}
+                    onChange={(e) => {
+                      setHidden(e.target.checked);
+                      setGuideHidden(ns, e.target.checked);
+                    }}
+                  />
+                  {t("guide.hideOnEnable")}
+                </label>
+              )}
+            </div>
             <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex" aria-hidden>
               <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">←</kbd>
               <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">→</kbd>

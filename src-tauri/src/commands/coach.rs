@@ -92,6 +92,20 @@ pub struct CornerHistoryRow {
 /// Nombre de sessions conservées par combo dans `corner_history` (tendance §11).
 const KEEP_SESSIONS_PER_COMBO: i64 = 30;
 
+/// Purge d'un combo : garde les KEEP_REFS_PER_COMBO plus récentes ET la plus rapide de
+/// chaque type (?1 circuit, ?2 voiture, ?3 nombre gardé).
+const PRUNE_REFS_SQL: &str = "DELETE FROM coach_ref
+         WHERE track = ?1 AND car_model = ?2
+           AND id NOT IN (SELECT id FROM coach_ref
+                          WHERE track = ?1 AND car_model = ?2
+                          ORDER BY created_at DESC, id DESC LIMIT ?3)
+           AND id NOT IN (SELECT (SELECT r2.id FROM coach_ref r2
+                                  WHERE r2.track = ?1 AND r2.car_model = ?2 AND r2.kind = r1.kind
+                                  ORDER BY r2.lap_time ASC, r2.id DESC LIMIT 1)
+                          FROM coach_ref r1
+                          WHERE r1.track = ?1 AND r1.car_model = ?2
+                          GROUP BY r1.kind)";
+
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -178,13 +192,11 @@ pub fn coach_ref_save(
         .map_err(|e| AppError::Database(format!("coach_corner insert: {e}")))?;
     }
 
-    // Purge : garde les KEEP_REFS_PER_COMBO plus récentes du combo.
+    // Purge : garde les KEEP_REFS_PER_COMBO plus récentes du combo ET la plus rapide de
+    // chaque type. Une averse (3 tours mouillés plus lents, enregistrés car la réf sèche
+    // n'était plus « fraîche ») effaçait sinon la bonne référence sèche, et un ghost importé.
     tx.execute(
-        "DELETE FROM coach_ref
-         WHERE track = ?1 AND car_model = ?2
-           AND id NOT IN (SELECT id FROM coach_ref
-                          WHERE track = ?1 AND car_model = ?2
-                          ORDER BY created_at DESC, id DESC LIMIT ?3)",
+        PRUNE_REFS_SQL,
         rusqlite::params![payload.track, payload.car_model, KEEP_REFS_PER_COMBO],
     )
     .map_err(|e| AppError::Database(format!("coach_ref prune: {e}")))?;
@@ -496,4 +508,37 @@ pub fn coach_save_corpus(
     let path = dir.join(format!("{stem}-{stamp}.jsonl"));
     std::fs::write(&path, content.as_bytes())?;
     Ok(path.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod prune_tests {
+    use super::PRUNE_REFS_SQL;
+
+    #[test]
+    fn rain_laps_do_not_evict_fastest_reference() {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE coach_ref (id INTEGER PRIMARY KEY AUTOINCREMENT, track TEXT, car_model TEXT,
+             kind TEXT, created_at INTEGER, lap_time REAL);",
+        )
+        .unwrap();
+        // Réf sèche 110 s, puis quatre tours mouillés plus lents, plus récents.
+        for (t, at) in [(110.0, 1), (126.0, 2), (125.0, 3), (123.0, 4), (122.0, 5)] {
+            c.execute(
+                "INSERT INTO coach_ref (track, car_model, kind, created_at, lap_time) VALUES ('spa', 'car', 'best', ?1, ?2)",
+                rusqlite::params![at, t],
+            )
+            .unwrap();
+        }
+        c.execute(PRUNE_REFS_SQL, rusqlite::params!["spa", "car", 3]).unwrap();
+        let times: Vec<f64> = c
+            .prepare("SELECT lap_time FROM coach_ref ORDER BY lap_time")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        // Les 3 plus récentes + la plus rapide (sèche) ; seul le plus vieux mouillé part.
+        assert_eq!(times, vec![110.0, 122.0, 123.0, 125.0]);
+    }
 }

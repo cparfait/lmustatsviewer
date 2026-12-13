@@ -1077,7 +1077,7 @@ async fn sync_inner(db: &DbState) -> Result<SyncReport, AppError> {
 // ── Lectures publiques (page « Classement », lot 4) ──────────────────────────
 
 /// Routes publiques autorisées (agrégats seulement ; aucune donnée personnelle).
-const PUBLIC_ROUTES: [&str; 14] = [
+const PUBLIC_ROUTES: [&str; 13] = [
     "stats",
     "combos",
     "combos/detail",
@@ -1090,11 +1090,11 @@ const PUBLIC_ROUTES: [&str; 14] = [
     "patch",
     // Combos classés d'un pilote public (même contenu que sa page sur le site).
     "drivers/profile",
-    // Partage des setups : table de crans d'une voiture, setups publiés, un setup.
+    // Partage des setups : table de crans d'une voiture, setups publiés. Un setup avec
+    // son contenu passe par `community_setup_item` (jeton exigé, D-70).
     "notches",
     "setups",
     "setups/facets",
-    "setups/item",
 ];
 
 /// Lecture publique du service (sans jeton). `null` si le combo n'existe pas (404).
@@ -1236,6 +1236,74 @@ pub fn lap_counts(meta: &Value) -> Option<serde_json::Map<String, Value>> {
     m.insert("clean_laps".into(), json!(clean));
     m.insert("wet_laps".into(), json!(wet));
     Some(m)
+}
+
+/// Jeton de lecture des setups partagés, pour une app sans partage communautaire :
+/// installation anonyme créée à la première demande (`/register`), qui n'envoie rien
+/// d'autre et ne sert qu'à lire le contenu d'un setup (D-70). Rangé à part de l'identité
+/// Steam (`K_TOKEN`) pour ne rien changer au parcours « Partager ».
+const K_READER_TOKEN: &str = "community_reader_token_enc";
+
+fn reader_token(db: &DbState) -> Result<Option<String>, AppError> {
+    match cfg(db, K_READER_TOKEN)? {
+        Some(enc) => Ok(decrypt_key(&enc).ok().filter(|t| !t.is_empty())),
+        None => Ok(None),
+    }
+}
+
+async fn new_reader_token(db: &DbState) -> Result<String, AppError> {
+    let base = api_base(db)?;
+    let resp = client(&base)?.post(format!("{base}/register")).send().await.map_err(net_err)?;
+    if resp.status().as_u16() != 201 {
+        return Err(AppError::Internal(format!("serveur : HTTP {}", resp.status().as_u16())));
+    }
+    let v: Value = resp.json().await.map_err(net_err)?;
+    let Some(tok) = v["token"].as_str() else {
+        return Err(AppError::Internal("serveur : réponse d'enregistrement invalide".into()));
+    };
+    db::config_set(db, K_READER_TOKEN, &encrypt_key(tok)?)?;
+    Ok(tok.to_string())
+}
+
+/// Un setup publié AVEC son contenu `.svm` : le serveur ne le donne qu'à une app identifiée
+/// (le site renvoie vers l'app). Jeton du partage communautaire s'il existe, sinon jeton de
+/// lecture (créé au besoin, recréé une fois s'il est refusé). `download` compte un
+/// téléchargement. `null` si le setup n'existe plus.
+#[tauri::command]
+pub async fn community_setup_item(id: i64, download: bool, db: State<'_, DbState>) -> Result<Value, AppError> {
+    setup_item_inner(&db, id, download).await
+}
+
+async fn setup_item_inner(db: &DbState, id: i64, download: bool) -> Result<Value, AppError> {
+    let base = api_base(db)?;
+    let own = token(db)?;
+    let mut tok = match own.clone() {
+        Some(t) => t,
+        None => match reader_token(db)? {
+            Some(t) => t,
+            None => new_reader_token(db).await?,
+        },
+    };
+    let query = [("id", id.to_string()), ("download", if download { "1" } else { "0" }.to_string())];
+    for attempt in 0..2 {
+        let resp = client(&base)?
+            .get(format!("{base}/setups/item"))
+            .query(&query)
+            .bearer_auth(&tok)
+            .send()
+            .await
+            .map_err(net_err)?;
+        match resp.status().as_u16() {
+            200 => return resp.json().await.map_err(net_err),
+            404 => return Ok(Value::Null),
+            // Jeton de lecture effacé côté serveur : on en reprend un, une fois. Le jeton
+            // communautaire refusé passe aussi au jeton de lecture (le parcours « Partager »
+            // gère sa propre reconnexion).
+            401 if attempt == 0 => tok = new_reader_token(db).await?,
+            code => return Err(AppError::Internal(format!("serveur : HTTP {code}"))),
+        }
+    }
+    Err(AppError::Internal("serveur : HTTP 401".into()))
 }
 
 /// Mes setups publiés (toutes versions) ; liste vide si le partage n'est pas permis.

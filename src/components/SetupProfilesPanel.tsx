@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, CloudRain, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
@@ -36,14 +37,16 @@ export function SetupProfilesPanel({ entry, svm, notes }: { entry: SetupEntry; s
     let alive = true;
     void (async () => {
       const style = await readDriverStyle();
-      const b = await live.garageBounds().then(fresh).catch(() => null);
+      const b = await garageBoundsFor(entry.car, svm).catch(() => null);
       const others = await setupsApi.entries(entry.car).catch(() => []);
+      // Noms pris : tout le dossier du circuit, toutes voitures (le jeu ne range pas par voiture).
+      const sameFolder = await setupsApi.entries(null, entry.circuit).catch(() => others.filter((o) => o.circuit === entry.circuit));
       const tb = await learnForCar(svm, learnableEntries(others).map(svmOfEntry), b, entry.source !== "app").catch(() => undefined);
       if (!alive) return;
       setProfile(profileForStyle(style));
       setBounds(b);
       setTable(tb);
-      setTaken(others.filter((o) => o.circuit === entry.circuit).map((o) => o.name));
+      setTaken(sameFolder.map((o) => o.name));
     })();
     return () => {
       alive = false;

@@ -17,10 +17,30 @@ import type { LiveData, LiveWheel } from "@/lib/api";
 
 /** Seuil de falaise : sous ce % de gomme, le rythme s'effondre. */
 export const CLIFF_PCT = 25;
+
+/**
+ * Falaise selon la gomme : la tendre décroche plus tôt, la dure plus tard (± 2 points
+ * autour de la medium). Gomme inconnue ou pluie : la valeur de base.
+ */
+export function cliffFor(compound: string | null | undefined): number {
+  const c = compound ?? "";
+  if (/soft|tendre|blando|weich|morbid|macio/i.test(c)) return CLIFF_PCT + 2;
+  if (/hard|dur|duro|hart/i.test(c)) return CLIFF_PCT - 2;
+  return CLIFF_PCT;
+}
 /** Remontée de gomme qui signe un changement de pneu (points de %). */
 const FRESH_JUMP_PCT = 10;
 /** Tours d'usure gardés pour la pente. */
 const WEAR_WINDOW = 6;
+/**
+ * Chute brutale d'usure en un tour (choc, plat, sortie dans le gravier) : on la retire de
+ * la pente, sinon elle gonflait l'usure par tour pendant tout le relais (6 tours). Chute
+ * jugée anormale au-delà de 3 × l'usure habituelle (et d'au moins 1,5 point de plus), ou
+ * de 5 points en un tour quand l'usure habituelle n'est pas encore connue.
+ */
+const JUMP_FACTOR = 3;
+const JUMP_MARGIN_PCT = 1.5;
+const JUMP_ABS_PCT = 5;
 
 /** Ordre des roues dans `telemetry.wheels` : AVG, AVD, ARG, ARD. */
 export const WHEELS = ["fl", "fr", "rl", "rr"] as const;
@@ -40,18 +60,88 @@ export function fuseWear(prior: number | null, measured: number | null, laps: nu
   return (1 - w) * prior + w * measured;
 }
 
+// ── Usure attendue avant toute mesure ────────────────────────────────────────
+
+/** Usure de base (% / tour) par classe, pneu medium au sec sur un circuit moyen. */
+const WEAR_BASE: [RegExp, number][] = [
+  [/hyper|lmh|lmdh/i, 2.1],
+  [/p2/i, 1.2],
+  [/p3/i, 0.95],
+  [/gt/i, 1.4],
+];
+const WEAR_BASE_DEFAULT = 1.5;
+/** Gomme : la tendre s'use plus vite, la dure moins. */
+const WEAR_COMPOUND: [RegExp, number][] = [
+  [/soft|tendre|blando|weich|morbid|macio/i, 1.4],
+  [/hard|dur|duro|hart/i, 0.72],
+];
+/** Pluie : moins d'énergie dans le pneu. */
+const WEAR_WET = 0.7;
+/** Sévérité du circuit (1 = moyen). */
+const WEAR_TRACK: [RegExp, number][] = [
+  [/ricard/i, 0.7],
+  [/monza/i, 0.81],
+  [/imola/i, 0.89],
+  [/bahrain|sakhir/i, 0.94],
+  [/fuji/i, 0.95],
+  [/interlagos|carlos pace/i, 0.99],
+  [/lusail|losail|qatar/i, 1.02],
+  [/portim|algarve/i, 1.08],
+  [/spa/i, 1.33],
+  [/silverstone/i, 1.5],
+  [/barcelon|catalun/i, 1.56],
+  [/sarthe|le mans/i, 1.59],
+];
+
+const pick = (table: [RegExp, number][], s: string, dflt: number) => table.find(([re]) => re.test(s))?.[1] ?? dflt;
+
+/**
+ * Usure attendue (% / tour) quand rien n'a encore été mesuré, ni aux essais ni en piste :
+ * classe × gomme × pluie × circuit. Une estimation de départ, que la mesure remplace vite.
+ */
+export function defaultWearPrior(cls: string, compound: string, track: string, wet: boolean): number {
+  const base = pick(WEAR_BASE, cls ?? "", WEAR_BASE_DEFAULT);
+  const comp = wet || isWetCompound(compound) ? 1 : pick(WEAR_COMPOUND, compound ?? "", 1);
+  const v = base * comp * (wet ? WEAR_WET : 1) * pick(WEAR_TRACK, track ?? "", 1);
+  return Math.round(v * 1000) / 1000;
+}
+
 export class TyreWearTracker {
   private samples: number[][] = [[], [], [], []];
   /** Usure attendue (% / tour) avant mesure : celle relevée aux essais sur ce combo. */
   private prior: number | null = null;
+  /** Multiplicateur d'usure de la séance (x1 = normal) : l'a priori est rangé en x1. */
+  private mult = 1;
+  /** À défaut d'essais : estimation par classe, gomme et circuit. */
+  private fallback: number | null = null;
 
   reset(): void {
     this.samples = [[], [], [], []];
   }
 
   /** Usure a priori (pneu le plus sollicité du combo), null pour l'oublier. */
+  /**
+   * Multiplicateur d'usure de la séance. Nos estimations par défaut et l'usure reprise
+   * des essais sont en x1 : à x3, elles sous-estimaient l'usure, et la mesure ne
+   * corrigeait qu'en partie (l'a priori garde au moins 40 % du poids).
+   */
+  setMultiplier(m: number | null | undefined): void {
+    this.mult = m != null && m > 0 && m <= 10 ? m : 1;
+  }
+
+  /** A priori (essais, sinon estimation) ramené au multiplicateur de la séance. */
+  private scaledPrior(): number | null {
+    const p = this.prior ?? this.fallback;
+    return p != null ? p * this.mult : null;
+  }
+
   setPrior(perLap: number | null): void {
     this.prior = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
+  }
+
+  /** Estimation de repli (classe × gomme × circuit), utilisée sans usure d'essais. */
+  setFallback(perLap: number | null): void {
+    this.fallback = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
   }
 
   /** Tour bouclé : gomme restante (%) des 4 roues. */
@@ -61,14 +151,39 @@ export class TyreWearTracker {
       const s = this.samples[i];
       const last = s[s.length - 1];
       if (last != null && w > last + FRESH_JUMP_PCT) s.length = 0; // pneu changé
+      else if (last != null) {
+        const drop = last - w;
+        const typical = this.typicalDrop(i);
+        const limit = typical != null ? Math.max(JUMP_FACTOR * typical, typical + JUMP_MARGIN_PCT) : JUMP_ABS_PCT;
+        if (drop > limit) {
+          // Le niveau de gomme reste le vrai (on le garde), mais la pente ignore le saut :
+          // les points précédents descendent de l'excès.
+          const excess = drop - (typical ?? 0);
+          for (let k = 0; k < s.length; k++) s[k] -= excess;
+        }
+      }
       s.push(w);
       if (s.length > WEAR_WINDOW + 1) s.shift();
     });
   }
 
+  /** Usure habituelle d'un tour pour la roue `i` (%) : médiane des tours mesurés, sinon l'a priori. */
+  private typicalDrop(i: number): number | null {
+    const s = this.samples[i];
+    const d: number[] = [];
+    for (let k = 1; k < s.length; k++) if (s[k - 1] - s[k] >= 0) d.push(s[k - 1] - s[k]);
+    if (d.length >= 2) {
+      d.sort((a, b) => a - b);
+      const m = d.length >> 1;
+      return d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2;
+    }
+    const prior = this.scaledPrior();
+    return prior != null && prior > 0 ? prior : null;
+  }
+
   /**
    * Usure par tour (% / tour) de chaque roue : mesure (dès 2 tours) fusionnée avec
-   * l'a priori du combo s'il est connu ; null si ni l'une ni l'autre.
+   * l'a priori du combo (essais, sinon estimation par classe/gomme/circuit).
    */
   perLap(): (number | null)[] {
     return this.samples.map((s) => {
@@ -78,7 +193,7 @@ export class TyreWearTracker {
         const per = (s[0] - s[s.length - 1]) / (s.length - 1);
         measured = per > 0 ? per : null;
       }
-      const f = fuseWear(this.prior, measured, laps);
+      const f = fuseWear(this.scaledPrior(), measured, laps);
       return f != null ? Math.round(f * 1000) / 1000 : null;
     });
   }
@@ -104,10 +219,16 @@ export interface TyreChangePlan {
  * Roues à changer pour couvrir `stintLaps` tours après l'arrêt.
  * Une roue sans pente mesurée est jugée sur sa gomme actuelle seulement.
  */
-export function tyreChangePlan(wear: number[], perLap: (number | null)[], stintLaps: number, lapsToFinish: number | null): TyreChangePlan {
+export function tyreChangePlan(
+  wear: number[],
+  perLap: (number | null)[],
+  stintLaps: number,
+  lapsToFinish: number | null,
+  cliff = CLIFF_PCT,
+): TyreChangePlan {
   const laps = lapsToFinish != null ? Math.min(stintLaps, lapsToFinish) : stintLaps;
   const order = WHEELS.map((id, i) => ({ id, i, end: wear[i] - (perLap[i] ?? 0) * laps })).sort((a, b) => a.end - b.end);
-  const change = order.filter((w) => w.end < CLIFF_PCT).map((w) => w.id);
+  const change = order.filter((w) => w.end < cliff).map((w) => w.id);
   return { change, toFinish: lapsToFinish != null && lapsToFinish <= stintLaps };
 }
 
@@ -163,16 +284,40 @@ export class WetnessTrend {
 const WARMUP_MIN_S = 0.2;
 const WARMUP_MAX_S = 25;
 
+/**
+ * Référence d'un tour chaud : médiane des tours 3 à 5 après l'arrêt (même plein, même
+ * gomme). Comparer au meilleur tour de la séance (souvent fait réservoir presque vide)
+ * comptait le poids d'essence du plein comme de la chauffe et gonflait le coût.
+ */
+const REF_LAPS = 3;
+
 interface CarWarm {
   stops: number;
   laps: number;
-  /** Meilleurs S2 / S3 vus (s) : la référence d'un tour chaud. */
-  bestS2: number;
-  bestS3: number;
   /** Tour (compté en tours bouclés) qui sera le tour de sortie ; 0 = aucun. */
   outLap: number;
-  /** Coût mesuré sur le tour de sortie, en attente du tour suivant. */
-  partial: number | null;
+  /** Tour de sortie : S2 et S3 (le S1 est déjà dans la perte au stand). */
+  outS2: number;
+  outS3: number;
+  /** Tour suivant le tour de sortie (s), ou 0. */
+  next: number;
+  /** Tours de référence (tours 3 à 5 après l'arrêt) : chrono, S2, S3. */
+  ref: { lap: number; s2: number; s3: number }[];
+}
+
+const median = (xs: number[]): number => {
+  const v = [...xs].sort((a, b) => a - b);
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+
+/** Coût de chauffe (s) : surcoût S2 + S3 du tour de sortie et du tour suivant, face aux tours 3 à 5. */
+export function warmupCost(outS2: number, outS3: number, next: number, ref: { lap: number; s2: number; s3: number }[]): number | null {
+  if (ref.length < REF_LAPS || !(outS2 > 0 && outS3 > 0 && next > 0)) return null;
+  const lap = median(ref.map((r) => r.lap));
+  const s2 = median(ref.map((r) => r.s2));
+  const s3 = median(ref.map((r) => r.s3));
+  return Math.max(0, outS2 - s2) + Math.max(0, outS3 - s3) + Math.max(0, next - lap);
 }
 
 export class WarmupTracker {
@@ -191,10 +336,8 @@ export class WarmupTracker {
 
   /** Coût de chauffe médian de la classe (s), ou null (moins de 2 mesures). */
   median(cls: string): number | null {
-    const xs = [...this.measured(cls)].sort((a, b) => a - b);
-    if (xs.length < 2) return null;
-    const m = xs.length >> 1;
-    return xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2;
+    const xs = this.measured(cls);
+    return xs.length < 2 ? null : median(xs);
   }
 
   /** À chaque trame ; renvoie les mesures nouvellement bouclées (piste verte seulement). */
@@ -203,42 +346,45 @@ export class WarmupTracker {
     for (const s of d.standings) {
       let c = this.cars.get(s.driver);
       if (!c) {
-        c = { stops: s.num_pitstops, laps: s.total_laps, bestS2: 0, bestS3: 0, outLap: 0, partial: null };
+        c = { stops: s.num_pitstops, laps: s.total_laps, outLap: 0, outS2: 0, outS3: 0, next: 0, ref: [] };
         this.cars.set(s.driver, c);
       }
+      const drop = () => {
+        c!.outLap = 0;
+        c!.ref = [];
+      };
       if (s.num_pitstops > c.stops) {
         // Arrêt compté : le prochain tour bouclé est le tour de sortie.
+        drop();
         c.outLap = green ? s.total_laps + 1 : 0;
-        c.partial = null;
       }
       c.stops = s.num_pitstops;
       if (s.total_laps > c.laps) {
         const lap = s.total_laps;
-        if (c.outLap > 0 && lap === c.outLap) {
-          // Fin du tour de sortie : surcoût S2 + S3 (le S1 est déjà dans la perte au stand).
-          c.partial =
-            c.bestS2 > 0 && c.bestS3 > 0 && s.last_s2 > 0 && s.last_s3 > 0
-              ? Math.max(0, s.last_s2 - c.bestS2) + Math.max(0, s.last_s3 - c.bestS3)
-              : null;
-          if (c.partial == null) c.outLap = 0;
-        } else if (c.outLap > 0 && c.partial != null && lap === c.outLap + 1) {
-          const next = s.best_lap_time > 0 && s.last_lap_time > 0 ? Math.max(0, s.last_lap_time - s.best_lap_time) : null;
-          const total = next != null ? c.partial + next : null;
-          if (green && total != null && total >= WARMUP_MIN_S && total <= WARMUP_MAX_S) {
-            const arr = this.samples.get(s.vehicle_class) ?? [];
-            arr.push(total);
-            this.samples.set(s.vehicle_class, arr);
-            out.push({ cls: s.vehicle_class, seconds: total });
+        const k = c.outLap > 0 ? lap - c.outLap : -1;
+        // Neutralisation pendant la mesure : elle ne vaut plus rien.
+        if (k >= 0 && !green) drop();
+        else if (k === 0) {
+          c.outS2 = s.last_s2;
+          c.outS3 = s.last_s3;
+          if (!(c.outS2 > 0 && c.outS3 > 0)) drop();
+        } else if (k === 1) {
+          c.next = s.last_lap_time;
+          if (!(c.next > 0)) drop();
+        } else if (k >= 2 && k < 2 + REF_LAPS) {
+          if (s.last_lap_time > 0 && s.last_s2 > 0 && s.last_s3 > 0) c.ref.push({ lap: s.last_lap_time, s2: s.last_s2, s3: s.last_s3 });
+          else drop();
+          if (c.ref.length === REF_LAPS) {
+            const total = warmupCost(c.outS2, c.outS3, c.next, c.ref);
+            if (total != null && total >= WARMUP_MIN_S && total <= WARMUP_MAX_S) {
+              const arr = this.samples.get(s.vehicle_class) ?? [];
+              arr.push(total);
+              this.samples.set(s.vehicle_class, arr);
+              out.push({ cls: s.vehicle_class, seconds: total });
+            }
+            drop();
           }
-          c.outLap = 0;
-          c.partial = null;
-        } else if (c.outLap > 0 && lap > c.outLap + 1) {
-          c.outLap = 0;
-          c.partial = null;
-        }
-        // Référence : meilleurs secteurs (un tour lent ne change pas un minimum).
-        if (s.last_s2 > 0 && (c.bestS2 === 0 || s.last_s2 < c.bestS2)) c.bestS2 = s.last_s2;
-        if (s.last_s3 > 0 && (c.bestS3 === 0 || s.last_s3 < c.bestS3)) c.bestS3 = s.last_s3;
+        } else if (k >= 2 + REF_LAPS) drop();
         c.laps = lap;
       }
     }

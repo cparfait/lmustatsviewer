@@ -20,6 +20,7 @@ import { Check, Copy, ExternalLink, Flag, Glasses, MonitorPlay } from "lucide-re
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useOverlaysStore, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
+import { pitMoment } from "@/lib/overlayPit";
 import { LEGACY_OVERLAY_IDS, OVERLAY_BY_ID, OVERLAY_DEFS, overlayHidden, overlaySituation, type OverlayId } from "@/lib/overlays";
 import { widgetLink } from "@/lib/widgetLink";
 import { OPENKNEEBOARD_URL } from "@/lib/widgetServer";
@@ -140,7 +141,10 @@ export function WidgetPage({ id: rawId }: { id: string }) {
   const Widget = WIDGETS[def.id];
   const live = data ?? EMPTY_LIVE_DATA;
   // Même filtre que la fenêtre overlay (hors piste, stand, type de séance).
-  const hidden = overlayHidden(settings, overlaySituation(live), autoHideOf(cfg));
+  const hidden =
+    overlayHidden(settings, overlaySituation(live), autoHideOf(cfg)) ||
+    // Widgets d'arrêt : seulement au moment de s'arrêter (sauf « toujours affiché »).
+    (!!def.pitOnly && settings?.content?.always !== true && !pitMoment(live));
 
   return (
     <OverlayLookContext.Provider value={cfg.look}>

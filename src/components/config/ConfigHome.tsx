@@ -6,13 +6,20 @@
  */
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useTranslation } from "react-i18next";
-import { Brain, Check, GripVertical, Loader2, Rocket, Sparkles, Tablet, Volume2, X } from "lucide-react";
+import { Brain, Flag, GripVertical, Loader2, Play, Plus, Rocket, ShieldCheck, Sparkles, Tablet, Volume2, X } from "lucide-react";
+import { trackMods, foreignTracks, errorText, restoreMessage, sameGameVersion, formatGameVersion, trackModsEnabled, type TrackModsStatus } from "@/lib/trackMods";
+import derekAvatar from "@/assets/voices/derek.webp";
+import allanAvatar from "@/assets/voices/allan.webp";
+import ninaAvatar from "@/assets/voices/nina.webp";
+import coachAvatar from "@/assets/voices/coach.webp";
+import { CoachModelStatus } from "@/components/config/CoachModelStatus";
+import { CoachGuide, showGuideOnEnable } from "@/components/CloudVoiceGuide";
+import { RegiePairDialog } from "@/components/RegiePairDialog";
 import { moveItem, useDragReorder } from "@/lib/useDragReorder";
 import { useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { useAppStore } from "@/stores/app";
 import { useGameVoicesWatch } from "@/stores/gameVoices";
-import { useVoiceChoice } from "@/lib/useVoiceChoice";
-import { voicePackActive } from "@/lib/voicePack";
+import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import {
   emitRegieStatus,
   forgetRegieDevice,
@@ -28,18 +35,18 @@ import {
 } from "@/lib/regie";
 import { config, isTauri } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { EMPTY_LAUNCHER, loadLauncherConfig, saveLauncherConfig, tools, type KnownTool, type LauncherConfig } from "@/lib/toolLauncher";
 import { getProvider } from "@/lib/ai/providers";
 import type { CatId } from "@/lib/configNav";
 import { cn } from "@/lib/utils";
-import { toastError, toastSuccess } from "@/stores/dialogs";
+import { confirmDialog, toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { confirmCoachCost } from "@/lib/useCostNotice";
 
 type Tone = "ok" | "todo" | "neutral";
 
-const REGIE_SEEN_KEY = "lmu-regie-seen";
+/** Portrait de la voix de l'ingénieur sur sa carte (mêmes images que le choix de la voix). */
+const VOICE_AVATARS: Record<VoiceChoice, string> = { pc: derekAvatar, nina: ninaAvatar, online: allanAvatar };
 
 interface HomeCard {
   icon: ComponentType<{ className?: string }>;
@@ -56,6 +63,8 @@ interface HomeCard {
   /** Valeur en vert quand la fonction est allumée et réglée (voix, fournisseur, outils, appareils, « Activée »). */
   accent?: "primary" | "on";
   on?: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean };
+  /** Bouton « + » à côté de l'interrupteur, quand la fonction est allumée (ajouter une tablette). */
+  add?: { label: string; onClick: () => void };
 }
 
 /** Interrupteurs de la vue d'ensemble (cartes et lignes) : vert allumé (comme partout), rouge coupé,
@@ -73,15 +82,14 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
   const aiModel = useAppStore((s) => s.aiModel);
   const aiProviders = useAppStore((s) => s.aiProviderList.length + s.aiCustomProviders.length);
   const { choice } = useVoiceChoice();
-  // Voix pas encore choisie / prête : la voix naturelle (Derek, choix par défaut) sans son
-  // paquet installé. Henri (voix de l'ordinateur) et Allan (choisi exprès) parlent déjà.
-  const voiceReady = choice !== "natural" || voicePackActive((i18n.language || "fr").slice(0, 2));
+  // Derek se télécharge tout seul (D-58) et Allan est choisi exprès : la voix est prête.
+  const voiceReady = true;
   // Régie tablette : lancée par défaut au démarrage (`useRegieAutostart`).
+  const [coachGuideOpen, setCoachGuideOpen] = useState(false);
   const [regieOn, setRegieOn] = useState(false);
   const [regieBusy, setRegieBusy] = useState(false);
-  // Régie « configurée » : une tablette s'est déjà connectée (retenu sur ce PC, la liste
-  // des tablettes repart de zéro à chaque lancement).
-  const [regieSeen, setRegieSeen] = useState(() => localStorage.getItem(REGIE_SEEN_KEY) === "1");
+  /** Fenêtre « Ajouter une tablette » (QR code), ouverte à l'activation sans tablette connue. */
+  const [regiePairOpen, setRegiePairOpen] = useState(false);
   /** Tablettes connues (connectées puis éteintes), avec l'écran qu'elles affichent. */
   const [regieScreens, setRegieScreens] = useState<RegieDevice[]>(() => (isTauri() ? mergeKnownRegieDevices([]) : []));
   const regieDevices = regieScreens.filter((d) => d.seen_s <= REGIE_OFFLINE_S).map((d) => d.name || d.ip);
@@ -95,16 +103,61 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
         .then((st) => {
           setRegieOn(st.running);
           setRegieScreens(mergeKnownRegieDevices(st.running ? st.devices : []));
-          if (st.devices.length > 0) {
-            setRegieSeen(true);
-            localStorage.setItem(REGIE_SEEN_KEY, "1");
-          }
         })
         .catch(() => {});
     read();
     const id = setInterval(read, 5000);
     return () => clearInterval(id);
   }, []);
+  // Circuits non officiels (D-64) : mode en cours, lu à l'ouverture et après chaque bascule.
+  const [modStatus, setModStatus] = useState<TrackModsStatus | null>(null);
+  const [modBusy, setModBusy] = useState(false);
+  const readMods = () => void trackMods.status().then(setModStatus).catch(() => {});
+  useEffect(() => {
+    if (isTauri()) readMods();
+  }, []);
+  const modName = modStatus?.active?.name ?? null;
+  // Circuit modé posé hors de l'app : l'app ne peut ni le retirer ni en installer un autre.
+  const foreignMod = modName ? null : (foreignTracks(modStatus)[0]?.name ?? null);
+  // Coupé : retour au mode officiel. Rallumé : le dernier mod, depuis son dossier ;
+  // sans dossier (supprimé, ou jamais installé), la section pour en choisir un.
+  const toggleMods = async (on: boolean) => {
+    const last = modStatus?.last;
+    // Section des circuits coupée (D-67) : on l'ouvre pour l'allumer là (fenêtre d'explication).
+    // Plusieurs circuits installés : la section, pour choisir lequel.
+    const several = (modStatus?.library.filter((l) => l.available).length ?? 0) > 1;
+    if (on && (foreignMod || !last?.available || several || !trackModsEnabled(modStatus))) {
+      onOpen("me", "cfg-track-mods");
+      return;
+    }
+    if (on && last && sameGameVersion(last.targetGameVersion, modStatus?.gameVersion ?? null) === false) {
+      const ok = await confirmDialog({
+        speakTitle: true,
+        title: t("trackMods.installTitle", { name: last.name }),
+        message: t("trackMods.versionOld", {
+          v: formatGameVersion(last.targetGameVersion),
+          game: formatGameVersion(modStatus?.gameVersion),
+        }),
+        confirmLabel: t("trackMods.install"),
+      });
+      if (!ok) return;
+    }
+    setModBusy(true);
+    try {
+      if (on) {
+        const a = await trackMods.reinstall();
+        toastSuccess(t("trackMods.installed", { name: a.name, button: t("header.playLmuShort") }));
+      } else {
+        const m = restoreMessage(t, await trackMods.restore());
+        if (m) (m.ok ? toastSuccess : toast)(m.text);
+      }
+    } catch (e) {
+      toastError(errorText(t, e));
+    } finally {
+      setModBusy(false);
+      readMods();
+    }
+  };
   // Même chemin que l'interrupteur de la page Régie tablette (`RegieSettings`).
   // L'interrupteur bascule tout de suite (le démarrage du serveur prend un moment) ;
   // il revient en arrière si le démarrage échoue.
@@ -223,7 +276,7 @@ ${t("config.proximitySpotterTip")}`,
     {
       icon: Volume2,
       title: t("config.navRadio"),
-      // Allumé : le nom de l'ingénieur (Derek, Henri, Allan) sur la première ligne (demande de Cris).
+      // Allumé : le nom de l'ingénieur (Derek ou Allan) sur la première ligne (demande de Cris).
       name: voiceOn ? VOICE_NAMES[choice] : undefined,
       value: voiceValue,
       // L'interrupteur de la carte allume l'ingénieur : pas de « Activer » en double.
@@ -247,7 +300,8 @@ ${t("config.proximitySpotterTip")}`,
       icon: aiReady ? Brain : Sparkles,
       title: t("config.aiCoach"),
       // Allumé et réglé : le fournisseur utilisé (« Google Gemini »…).
-      value: !aiOn ? t("config.homeOff") : aiReady ? ([getProvider(aiProviderId)?.name ?? t("config.homeActive"), aiModel].filter(Boolean).join(" · ")) : t("config.homeNotSet"),
+      // Le modèle et son état sont sur la ligne dessous (CoachModelStatus).
+      value: !aiOn ? t("config.homeOff") : aiReady ? (getProvider(aiProviderId)?.name ?? t("config.homeActive")) : t("config.homeNotSet"),
       // Seul lien affiché : « Configurer », allumé sans fournisseur.
       tone: aiReady ? "ok" : aiOn ? "todo" : "neutral",
       action: aiOn && !aiReady ? t("config.homeSetup") : undefined,
@@ -257,7 +311,13 @@ ${t("config.proximitySpotterTip")}`,
       on: {
         checked: aiOn,
         // Activation avec un fournisseur payant : prévenir des coûts d'abord.
-        onChange: (v) => void (async () => (!v || (await confirmCoachCost(st().aiProvider))) && st().setAICoachEnabled(v))(),
+        onChange: (v) =>
+          void (async () => {
+            if (v && !(await confirmCoachCost(st().aiProvider))) return;
+            await st().setAICoachEnabled(v);
+            // À l'activation, le guide du Coach IA, comme sur sa page (sauf « Ne plus afficher »).
+            if (v && showGuideOnEnable("coachGuide")) setCoachGuideOpen(true);
+          })(),
       },
     },
     {
@@ -280,8 +340,8 @@ ${t("config.proximitySpotterTip")}`,
     {
       icon: Tablet,
       title: t("config.regieNav"),
-      // Allumée : les appareils connectés, sinon « Activée ». Jamais encore de tablette :
-      // l'activation ouvre la page pour en connecter une.
+      // Allumée : les appareils connectés, sinon « Activée ». Aucune tablette connue :
+      // l'activation propose d'en ajouter une par QR code.
       value: !regieOn ? t("config.homeRegieOff") : regieDevices.length > 0 ? regieDevices.join(", ") : t("config.homeOn"),
       tone: "neutral",
       cat: "regie",
@@ -290,9 +350,30 @@ ${t("config.proximitySpotterTip")}`,
         checked: regieOn,
         onChange: (v) => {
           void toggleRegie(v);
-          if (v && !regieSeen) onOpen("regie");
+          if (v && regieScreens.length === 0) setRegiePairOpen(true);
         },
         disabled: regieBusy || !isTauri(),
+      },
+      // Régie allumée : rouvre le QR code, pour une première tablette ou une de plus.
+      add: regieOn && isTauri() ? { label: t("config.regiePairTitle"), onClick: () => setRegiePairOpen(true) } : undefined,
+    },
+    {
+      // Interrupteur : coupé = mode officiel ; rallumé = le dernier mod installé.
+      icon: modName ? Flag : ShieldCheck,
+      title: t("trackMods.title"),
+      value: modName
+        ? t("trackMods.homeModded", { name: modName })
+        : foreignMod
+          ? t("trackMods.homeForeign", { name: foreignMod })
+          : t("trackMods.homeOfficial"),
+      tone: modName || foreignMod ? "todo" : "neutral",
+      cat: "me",
+      anchor: "cfg-track-mods",
+      on: {
+        checked: !!modName,
+        onChange: (v) => void toggleMods(v),
+        // Jeu 1.5+ : on peut encore couper (retour au mode officiel), plus allumer (D-64 §15).
+        disabled: modBusy || !modStatus?.lmuPathOk || !isTauri() || (!!modStatus?.blocked && !modName),
       },
     },
   ];
@@ -300,180 +381,245 @@ ${t("config.proximitySpotterTip")}`,
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {cards.map((c) => {
-        const checked = c.on?.checked ?? false;
-        const valueIsState = !checked || (c.cat === "regie" && regieDevices.length === 0);
-        const showToolButtons = c.cat === "me" && toolsSet;
+        // Carte sans interrupteur (circuits non officiels) : toujours affichée pleine.
+        const checked = c.on?.checked ?? true;
+        // Par l'ancre : la carte « Circuits non officiels » est aussi dans la catégorie « me ».
+        const showToolButtons = c.anchor === "cfg-launcher" && toolsSet && checked;
         // Tablettes listées même éteintes ou régie arrêtée : la liste ne saute pas.
         const showScreens = c.cat === "regie" && regieScreens.length > 0;
+        const showSpotter = c.cat === "radio" && checked && isTauri();
+        // Coach IA allumé et réglé : le modèle et s'il peut répondre (téléchargé, en mémoire…).
+        const showCoachModel = c.cat === "coach" && aiReady;
+        const hasBody = showToolButtons || showScreens || showSpotter || showCoachModel;
+        // Ingénieur allumé : le portrait de sa voix (Derek / Allan) à la place de l'icône.
+        // Coach IA allumé : le petit drone d'IA (tiré du portrait du coach) à la place du logo.
+        const avatar =
+          c.cat === "radio" && checked ? VOICE_AVATARS[choice] : c.cat === "coach" && checked ? coachAvatar : undefined;
 
         return (
           <div
             key={c.title}
-            className="relative flex min-w-0 flex-col items-start gap-1 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-accent/40 contrast:min-h-[88px] contrast:rounded-lg contrast:bg-secondary contrast:hover:border-selection-border"
+            className={cn(
+              "relative flex min-w-0 flex-col rounded-lg border bg-card text-left shadow-sm transition-colors hover:border-primary/40 contrast:bg-secondary contrast:hover:border-selection-border",
+              checked ? "border-border" : "border-dashed border-border bg-transparent shadow-none",
+            )}
           >
-            <span className="flex w-full items-center gap-1.5 text-xs text-muted-foreground contrast:text-sm contrast:font-semibold contrast:text-foreground">
+            {/* En-tête : toute la carte ouvre la page (pseudo-élément du bouton), sauf les réglages posés dessus. */}
+            <div className="flex items-center gap-3 p-3">
               <button
                 type="button"
                 onClick={() => onOpen(c.cat, c.anchor)}
-                className="flex cursor-pointer items-center gap-1.5 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
               >
-                <c.icon className="h-3.5 w-3.5 shrink-0 contrast:h-4 contrast:w-4 contrast:text-muted-foreground" />
-                {c.title}
-                {c.name && <span className="font-semibold text-foreground">· {c.name}</span>}
-              </button>
-              {c.on && (
-                <span className="relative z-10 ml-auto inline-flex shrink-0 items-center gap-2">
-                  <span aria-hidden="true" className={cn("hidden text-xs contrast:inline", checked ? "text-on-state" : "text-muted-foreground")}>
-                    {valueIsState ? c.value : t("config.homeActive")}
-                  </span>
-                  <Switch
-                    checked={checked}
-                    onCheckedChange={c.on.onChange}
-                    disabled={c.on.disabled}
-                    aria-label={c.title}
-                    className={STATE_SWITCH}
+                {avatar ? (
+                  <img
+                    src={avatar}
+                    alt=""
+                    // Personnage en pied (pas de rond : à cette taille, un buste recadré ne se lit pas).
+                    className="-my-1 h-16 w-11 shrink-0 select-none object-contain object-bottom drop-shadow-sm"
                   />
-                </span>
-              )}
-            </span>
-            {(!showToolButtons || !checked) && !showScreens && !c.name && (
-              <span className={cn("w-full truncate text-sm font-semibold contrast:text-xs contrast:font-normal contrast:text-muted-foreground", c.accent && "text-success", valueIsState && "contrast:hidden")}>
-                {c.value}
-              </span>
-            )}
-            {c.cat === "radio" && checked && isTauri() && (
-              // Voix du jeu : un interrupteur « laisser parler » par voix, état lu dans le profil LMU.
-              <ul className="mt-1 flex w-full flex-col gap-1">
-                {gameRows.map((r) => (
-                  <li
-                    key={r.id}
-                    title={r.tip}
-                    className="relative z-10 flex w-full items-center justify-between gap-2 py-0.5 text-sm"
-                  >
-                    {/* Libellé entier sur deux lignes au besoin (pas de « … »), état en dessous. */}
-                    <span className={cn("min-w-0 flex-1 font-medium leading-snug", (!r.on || r.paused) && "text-muted-foreground")}>
-                      <span className="block break-words">{r.label}</span>
-                      {r.note && <span className={cn("block text-xs font-normal", r.warn ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{r.note}</span>}
-                    </span>
-                    {/* En pause : affiché coupé et non modifiable ; le choix est gardé et revient
-                        dès que le jeu ne s'en charge plus. */}
-                    <Switch checked={r.on && !r.paused} disabled={r.paused} onCheckedChange={r.set} aria-label={r.label} className={ROW_SWITCH} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {showToolButtons && (
-              // Un outil par ligne : nom (clic = lancer maintenant) puis « ouvrir avec LMU ».
-              <ul className="mt-1 flex w-full flex-col gap-1">
-                {configuredTools.map(({ path, name, auto }, i) => (
-                  <li
-                    key={path}
-                    ref={toolsDrag.rowRef(i)}
+                ) : (
+                  <span
                     className={cn(
-                      "relative z-10 flex w-full items-center justify-between gap-2 rounded",
-                      toolsDrag.drag === i && "opacity-50",
-                      toolsDrag.drag !== null && toolsDrag.over === i && toolsDrag.drag !== i && "ring-1 ring-primary",
+                      "grid h-10 w-10 shrink-0 place-items-center rounded-full",
+                      checked ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
                     )}
                   >
-                    {configuredTools.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...toolsDrag.handleProps(i)} />}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={launching[path]}
-                      aria-label={t("tools.launchTool", { name })}
-                      title={t("tools.launchTool", { name })}
-                      className={cn("h-7 min-w-0 justify-start gap-1.5 px-0 hover:bg-transparent hover:underline", !auto && "text-muted-foreground")}
-                      onClick={() => void launchTool(path, name)}
-                    >
-                      {launching[path] && <Loader2 className="animate-spin" />}
-                      <span className="truncate">{name}</span>
-                    </Button>
-                    <Switch
-                      checked={auto}
-                      onCheckedChange={(v) => toggleTool(path, v)}
-                      aria-label={t("tools.autoLaunchTool", { name })}
-                      title={t(auto ? "tools.autoLaunchOn" : "tools.autoLaunchOff", { name })}
-                      className={ROW_SWITCH}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {showScreens && (
-              // Une tablette par ligne : nom, écran affiché (modifiable), écran allumé ou coupé.
-              <ul className="mt-1 flex w-full flex-col gap-1">
-                {regieScreens.map((d, i) => {
-                  const name = d.name || d.ip || t("config.regieDeviceUnnamed");
-                  const offline = !checked || d.seen_s > REGIE_OFFLINE_S;
-                  return (
-                    <li
-                      key={d.id}
-                      ref={screensDrag.rowRef(i)}
-                      className={cn(
-                        "relative z-10 flex w-full items-center justify-between gap-2 rounded py-0.5 text-sm",
-                        screensDrag.drag === i && "opacity-50",
-                        screensDrag.drag !== null && screensDrag.over === i && screensDrag.drag !== i && "ring-1 ring-primary",
-                      )}
-                    >
-                      {regieScreens.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...screensDrag.handleProps(i)} />}
-                      <span
-                        aria-hidden="true"
-                        className={cn("h-2 w-2 shrink-0 rounded-full", offline || d.paused ? "bg-destructive" : "bg-success")}
-                      />
-                      <span className={cn("min-w-0 flex-1 truncate font-medium", (d.paused || offline) && "text-muted-foreground")}>
-                        {name}
-                        {offline && <span className="ml-1.5 text-xs font-normal">· {t("config.homeRegieScreenOff")}</span>}
-                      </span>
-                      {offline && d.seen_s === Number.POSITIVE_INFINITY && (
-                        <button
-                          type="button"
-                          className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                          aria-label={t("config.homeRegieForget", { name })}
-                          title={t("config.homeRegieForget", { name })}
-                          onClick={() => {
-                            forgetRegieDevice(d.id);
-                            setRegieScreens((list) => list.filter((x) => x.id !== d.id));
-                          }}
+                    <c.icon className="h-[18px] w-[18px]" />
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold leading-tight">{c.title}</span>
+                  <span
+                    className={cn(
+                      "mt-0.5 block truncate text-xs",
+                      c.tone === "todo" ? "text-amber-600 dark:text-amber-400" : !checked ? "text-muted-foreground" : c.accent ? "font-medium text-success" : "text-muted-foreground",
+                    )}
+                  >
+                    {c.name ?? c.value}
+                  </span>
+                </span>
+              </button>
+              {c.add && (
+                <button
+                  type="button"
+                  onClick={c.add.onClick}
+                  aria-label={c.add.label}
+                  title={c.add.label}
+                  className="relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              )}
+              {c.on && (
+                <Switch
+                  checked={checked}
+                  onCheckedChange={c.on.onChange}
+                  disabled={c.on.disabled}
+                  aria-label={c.title}
+                  className={cn("relative z-10 shrink-0", STATE_SWITCH)}
+                />
+              )}
+            </div>
+            {hasBody && (
+              <div className="relative z-10 border-t border-border/70 px-3 py-2">
+                {showCoachModel && <CoachModelStatus onOpenConfig={() => onOpen("coach", "cfg-ai")} />}
+                {showSpotter && (
+                  // Voix du jeu : un interrupteur « laisser parler » par voix, état lu dans le profil LMU.
+                  <ul className="flex flex-col gap-1">
+                    {gameRows.map((r) => (
+                      <li key={r.id} title={r.tip} className="flex items-center justify-between gap-3 py-0.5 text-sm">
+                        {/* Libellé entier sur deux lignes au besoin (pas de « … »), état en dessous. */}
+                        <span className={cn("min-w-0 flex-1 leading-snug", (!r.on || r.paused) && "text-muted-foreground")}>
+                          <span className="block break-words">{r.label}</span>
+                          {r.note && <span className={cn("block text-xs", r.warn ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>{r.note}</span>}
+                        </span>
+                        {/* En pause : affiché coupé et non modifiable ; le choix est gardé et revient
+                            dès que le jeu ne s'en charge plus. */}
+                        <Switch checked={r.on && !r.paused} disabled={r.paused} onCheckedChange={r.set} aria-label={r.label} className={ROW_SWITCH} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {showToolButtons && (
+                  <>
+                    {/* Intitulé de la colonne des interrupteurs : ce qu'ils règlent. */}
+                    <div className="mb-1 flex justify-end text-mini text-muted-foreground">{t("config.homeToolsWithLmu")}</div>
+                    {/* Un outil par ligne : nom (clic = lancer maintenant) puis « ouvrir avec LMU ». */}
+                    <ul className="flex flex-col">
+                      {configuredTools.map(({ path, name, auto }, i) => (
+                        <li
+                          key={path}
+                          ref={toolsDrag.rowRef(i)}
+                          className={cn(
+                            "group/row flex items-center gap-2 rounded-md",
+                            toolsDrag.drag === i && "opacity-50",
+                            toolsDrag.drag !== null && toolsDrag.over === i && toolsDrag.drag !== i && "ring-1 ring-primary",
+                          )}
                         >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                      <Select
-                        value={(REGIE_SCREENS as readonly string[]).includes(d.screen) ? d.screen : undefined}
-                        placeholder={t("config.homeRegieScreenUnknown")}
-                        onValueChange={(v) => changeScreen(d.id, v as RegieScreen)}
-                        options={screenOptions}
-                        disabled={d.paused || offline}
-                        ariaLabel={t("config.homeRegieScreenFor", { name })}
-                        className="h-7 w-32 shrink-0 px-2 text-xs"
-                      />
-                      <Switch
-                        checked={!d.paused}
-                        onCheckedChange={(v) => toggleScreen(d.id, v)}
-                        aria-label={t("config.homeRegieScreenOn", { name })}
-                        title={t("config.homeRegieScreenOn", { name })}
-                        className={ROW_SWITCH}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+                          {configuredTools.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...toolsDrag.handleProps(i)} />}
+                          <button
+                            type="button"
+                            disabled={launching[path]}
+                            aria-label={t("tools.launchTool", { name })}
+                            title={t("tools.launchTool", { name })}
+                            className={cn(
+                              "flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded px-1 text-left text-sm hover:bg-accent/60",
+                              !auto && "text-muted-foreground",
+                            )}
+                            onClick={() => void launchTool(path, name)}
+                          >
+                            <span className="truncate">{name}</span>
+                            {launching[path] ? (
+                              <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                            ) : (
+                              <Play className="h-3 w-3 shrink-0 text-primary opacity-0 transition-opacity group-hover/row:opacity-100" />
+                            )}
+                          </button>
+                          <Switch
+                            checked={auto}
+                            onCheckedChange={(v) => toggleTool(path, v)}
+                            aria-label={t("tools.autoLaunchTool", { name })}
+                            title={t(auto ? "tools.autoLaunchOn" : "tools.autoLaunchOff", { name })}
+                            className={ROW_SWITCH}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {showScreens && (
+                  // Une tablette par ligne : état + nom, écran affiché (modifiable), écran allumé ou coupé.
+                  <ul className="flex flex-col gap-1.5">
+                    {regieScreens.map((d, i) => {
+                      const name = d.name || d.ip || t("config.regieDeviceUnnamed");
+                      const offline = !checked || d.seen_s > REGIE_OFFLINE_S;
+                      const forgettable = offline && d.seen_s === Number.POSITIVE_INFINITY;
+                      return (
+                        <li
+                          key={d.id}
+                          ref={screensDrag.rowRef(i)}
+                          className={cn(
+                            "flex items-center gap-2 rounded-md",
+                            screensDrag.drag === i && "opacity-50",
+                            screensDrag.drag !== null && screensDrag.over === i && screensDrag.drag !== i && "ring-1 ring-primary",
+                          )}
+                        >
+                          {regieScreens.length > 1 && <DragHandle label={t("config.homeReorder", { name })} {...screensDrag.handleProps(i)} />}
+                          <span
+                            aria-hidden="true"
+                            className={cn("h-2 w-2 shrink-0 rounded-full", offline || d.paused ? "bg-muted-foreground/40" : "bg-success")}
+                          />
+                          {/* Nom, et l'état dessous : la ligne garde de la place pour l'écran. */}
+                          <span className="min-w-0 flex-1 leading-tight">
+                            <span className={cn("block truncate text-sm font-medium", (d.paused || offline) && "text-muted-foreground")}>{name}</span>
+                            {offline && <span className="block text-mini text-muted-foreground">{t("config.homeRegieScreenOff")}</span>}
+                          </span>
+                          {/* Emplacement fixe : les listes d'écrans restent alignées, avec ou sans ×. */}
+                          <span className="grid w-5 shrink-0 place-items-center">
+                            {forgettable && (
+                              <button
+                                type="button"
+                                className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                aria-label={t("config.homeRegieForget", { name })}
+                                title={t("config.homeRegieForget", { name })}
+                                onClick={() => {
+                                  forgetRegieDevice(d.id);
+                                  setRegieScreens((list) => list.filter((x) => x.id !== d.id));
+                                }}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </span>
+                          <Select
+                            value={(REGIE_SCREENS as readonly string[]).includes(d.screen) ? d.screen : undefined}
+                            placeholder={t("config.homeRegieScreenUnknown")}
+                            onValueChange={(v) => changeScreen(d.id, v as RegieScreen)}
+                            options={screenOptions}
+                            disabled={d.paused || offline}
+                            ariaLabel={t("config.homeRegieScreenFor", { name })}
+                            className="h-7 w-32 shrink-0 px-2 text-xs"
+                          />
+                          <Switch
+                            checked={!d.paused}
+                            onCheckedChange={(v) => toggleScreen(d.id, v)}
+                            aria-label={t("config.homeRegieScreenOn", { name })}
+                            title={t("config.homeRegieScreenOn", { name })}
+                            className={ROW_SWITCH}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
             )}
             {c.action && (
-              <span
-                className={cn(
-                  "flex items-center gap-1 text-xs",
-                  c.tone === "ok" ? "text-success" : c.tone === "todo" ? "text-amber-500 contrast:text-accent-foreground" : "text-primary",
-                )}
+              // Vrai bouton : posé au-dessus de la zone cliquable de la carte (z-10), un simple
+              // texte avalait le clic sans rien ouvrir.
+              <button
+                type="button"
+                onClick={() => onOpen(c.cat, c.anchor)}
+                className="relative z-10 -mt-1 mb-3 ml-16 flex w-fit items-center gap-1 rounded text-xs font-medium text-amber-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 contrast:text-accent-foreground"
               >
-                {c.tone === "ok" && <Check className="h-3 w-3" />}
-                {c.action}
-                </span>
+                {c.action} →
+              </button>
             )}
           </div>
         );
       })}
+      {coachGuideOpen && <CoachGuide onClose={() => setCoachGuideOpen(false)} />}
+      {regiePairOpen && (
+        <RegiePairDialog
+          connected={regieScreens.filter((d) => regieOn && d.seen_s <= REGIE_OFFLINE_S).map((d) => d.id)}
+          onClose={() => setRegiePairOpen(false)}
+          onSettings={() => {
+            setRegiePairOpen(false);
+            onOpen("regie");
+          }}
+        />
+      )}
     </div>
   );
 }

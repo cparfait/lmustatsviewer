@@ -6,14 +6,14 @@
  * stockée en base via les commandes `config`. Aucune donnée mockée.
  */
 
-import { loadVoicePacks } from "@/lib/voicePack";
-import { initVariantAvailability } from "@/lib/variantAvailability";
 import { create } from "zustand";
 import { config, dictation, indexer, queries, ai, system, isTauri, type PurgeReport, type WheelBinding } from "@/lib/api";
 import { setAppTimezone } from "@/lib/utils";
 import { preloadStaticData } from "@/lib/staticData";
 import { configureVoice, setCloudSegmentSource, setSpeechReplay, setTalkSilence } from "@/lib/voice";
 import { initCloudVoice } from "@/lib/cloudVoice";
+import { initPronunciations } from "@/lib/pronunciation";
+import { initVoicePersona } from "@/lib/voicePersona";
 import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
 import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
@@ -108,6 +108,8 @@ interface AppState {
   pitAutoEnergy: boolean;
   /** Courte animation (volet + titre) au lancement de l'app. */
   launchIntro: boolean;
+  /** Propose d'ouvrir la page Live quand une séance démarre dans le jeu. */
+  liveSuggest: boolean;
   /** Config : mode expert (tous les réglages). Faux = menu simplifié. */
   expertMode: boolean;
   /** Fenêtre « Mise à jour installée » au premier lancement après une mise à jour. */
@@ -209,7 +211,6 @@ interface AppState {
    * + liste des commandes en secours (défaut) ; `strict` = liste des commandes
    * seule, comme l'ancienne touche « Parler » du spotter.
    */
-  pttRecognition: "dual" | "strict";
   /**
    * Annonces live sur toutes les pages (même app réduite) ; `false` = seulement
    * quand la page Live est affichée (comportement historique).
@@ -245,8 +246,6 @@ interface AppState {
   radioDriverName: string;
   /** Prononciation du prénom pour la voix ("" = lu tel quel). Voir `lib/driverName.ts`. */
   radioDriverPhonetic: string;
-  /** Coach par virage rigoureux : verdict mesuré, « oublie mon conseil », virage clos. */
-  coachRigor: boolean;
   /** Le coach dit pourquoi il se tait après deux tours sans conseil (veille : off par défaut). */
   coachSilenceNote: boolean;
   /** Le coach dit en quoi les conditions diffèrent de celles de la référence (veille : off par défaut). */
@@ -404,6 +403,7 @@ interface AppState {
   setGameWrites: (v: boolean) => Promise<void>;
   setPitAutoEnergy: (v: boolean) => Promise<void>;
   setLaunchIntro: (v: boolean) => Promise<void>;
+  setLiveSuggest: (v: boolean) => Promise<void>;
   setExpertMode: (v: boolean) => Promise<void>;
   setWhatsNew: (v: boolean) => Promise<void>;
   setLastSeenVersion: (v: string) => Promise<void>;
@@ -447,7 +447,6 @@ interface AppState {
   setDebriefRadio: (v: boolean) => Promise<void>;
   setTrackRecallRadio: (v: boolean) => Promise<void>;
   setPaceOutlookRadio: (v: boolean) => Promise<void>;
-  setPttRecognition: (v: "dual" | "strict") => Promise<void>;
   setAnnounceEverywhere: (v: boolean) => Promise<void>;
   setClassPositions: (v: boolean) => Promise<void>;
   setRadioStyleSetting: (s: RadioStyle) => Promise<void>;
@@ -460,7 +459,6 @@ interface AppState {
   setVoiceLapPrecision: (v: "tenth" | "ms") => Promise<void>;
   setRadioDriverName: (v: string) => Promise<void>;
   setRadioDriverPhonetic: (v: string) => Promise<void>;
-  setCoachRigor: (v: boolean) => Promise<void>;
   setCoachSilenceNote: (v: boolean) => Promise<void>;
   setCoachConditionsNote: (v: boolean) => Promise<void>;
   setCoachStrictLimits: (v: boolean) => Promise<void>;
@@ -530,6 +528,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   gameWrites: false,
   pitAutoEnergy: false,
   launchIntro: true,
+  liveSuggest: true,
   expertMode: false,
   whatsNew: true,
   lastSeenVersion: "",
@@ -540,7 +539,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceAnnouncements: false,
   voiceMutedInCar: false,
   coachDrill: false,
-  coachStint: false,
+  coachStint: true,
   coachRisk: false,
   voiceUriByLang: {},
   piperVoiceByLang: {},
@@ -570,7 +569,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   debriefRadio: true,
   trackRecallRadio: true,
   paceOutlookRadio: true,
-  pttRecognition: "dual",
   announceEverywhere: true,
   classPositions: true,
   radioStyle: "pitwall",
@@ -583,10 +581,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceLapPrecision: "tenth",
   radioDriverName: "",
   radioDriverPhonetic: "",
-  coachRigor: true,
   coachSilenceNote: false,
   coachConditionsNote: false,
-  coachStrictLimits: false,
+  coachStrictLimits: true,
   coachPresence: "normal",
   proximitySpotter: false,
   radioOutputDevice: "",
@@ -685,11 +682,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch {
       /* JSON corrompu → tous les modules visibles */
     }
-    // Sans choix français enregistré, la voix UPMC utilise le locuteur Pierre.
-    if (!piperVoiceByLang.fr) {
-      piperVoiceByLang.fr = "fr_FR-upmc-medium";
-      if (piperSpeakerByLang.fr === undefined) piperSpeakerByLang.fr = 1;
-    }
     const voiceRate = Number(cfg.voice_rate) > 0 ? Number(cfg.voice_rate) : 1.05;
     const voiceVolume =
       cfg.voice_volume != null && Number(cfg.voice_volume) >= 0
@@ -763,12 +755,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     setSpeechReplay(cfg.voice_replay !== "false");
     setTalkSilence(cfg.voice_quiet_zones !== "false");
     initVoiceOverrides(cfg.voice_overrides);
+    // Corrections de prononciation du joueur (D-58).
+    initPronunciations(cfg.voice_pronunciations);
+    // Derek ou Nina sur le PC (D-60).
+    initVoicePersona(cfg.voice_persona);
     // Voix en ligne (option, désactivée par défaut) : réglages + clé du fournisseur.
     await initCloudVoice(cfg.voice_cloud, cfg.voice_cloud_usage).catch(() => {});
-    // Paquet de voix préparée (phrases Cartesia livrées, lues sur le disque).
-    await loadVoicePacks().catch(() => {});
-    // Variantes : avec le paquet de voix, seulement celles qu'il peut dire (pas de Piper au milieu).
-    initVariantAvailability();
     initCommandOverrides(cfg.spotter_commands);
     // Noms de fichiers de setup en ASCII (le jeu masquerait sinon le fichier) : défaut oui.
     setAsciiSetupNames(cfg.setup_ascii_names !== "0");
@@ -790,6 +782,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       gameWrites: cfg.game_writes === "true",
       pitAutoEnergy: cfg.pit_auto_energy === "true",
       launchIntro: cfg.launch_intro !== "false",
+      liveSuggest: cfg.live_suggest !== "false",
       expertMode: cfg.expert_mode === "true",
       whatsNew: cfg.whats_new !== "false",
       lastSeenVersion,
@@ -799,7 +792,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       menuModules,
       voiceAnnouncements: cfg.voice_announcements === "true",
       coachDrill: cfg.coach_drill === "true",
-      coachStint: cfg.coach_stint === "true",
+      coachStint: cfg.coach_stint !== "false",
       coachRisk: cfg.coach_risk === "true",
       voiceUriByLang,
       piperVoiceByLang,
@@ -845,7 +838,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       debriefRadio: cfg.engineer_debrief_radio !== "false",
       trackRecallRadio: cfg.engineer_track_recall !== "false",
       paceOutlookRadio: cfg.engineer_pace_outlook !== "false",
-      pttRecognition: cfg.ptt_recognition === "strict" ? "strict" : "dual",
       announceEverywhere: cfg.voice_everywhere !== "false",
       classPositions: cfg.voice_class_positions !== "false",
       radioStyle,
@@ -858,10 +850,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       voiceLapPrecision: cfg.voice_lap_precision === "ms" ? "ms" : "tenth",
       radioDriverName: cfg.voice_driver_name ?? "",
       radioDriverPhonetic: cfg.voice_driver_phonetic ?? "",
-      coachRigor: cfg.coach_rigor !== "false",
       coachSilenceNote: cfg.coach_silence_note === "true",
       coachConditionsNote: cfg.coach_conditions_note === "true",
-      coachStrictLimits: cfg.coach_strict_limits === "true",
+      coachStrictLimits: cfg.coach_strict_limits !== "false",
       coachPresence: parsePresence(cfg.coach_presence),
       proximitySpotter: cfg.spotter_proximity === "true",
       radioOutputDevice: cfg.radio_output_device ?? "",
@@ -1102,6 +1093,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLaunchIntro: async (v) => {
     await config.set("launch_intro", v ? "true" : "false");
     set({ launchIntro: v });
+  },
+  setLiveSuggest: async (v) => {
+    await config.set("live_suggest", v ? "true" : "false");
+    set({ liveSuggest: v });
   },
 
   setWhatsNew: async (v) => {
@@ -1354,11 +1349,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ paceOutlookRadio: v });
   },
 
-  setPttRecognition: async (v) => {
-    await config.set("ptt_recognition", v);
-    set({ pttRecognition: v });
-  },
-
   setAnnounceEverywhere: async (v) => {
     await config.set("voice_everywhere", v ? "true" : "false");
     set({ announceEverywhere: v });
@@ -1422,11 +1412,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const phonetic = v.trim().slice(0, 40);
     await config.set("voice_driver_phonetic", phonetic);
     set({ radioDriverPhonetic: phonetic });
-  },
-
-  setCoachRigor: async (v) => {
-    await config.set("coach_rigor", v ? "true" : "false");
-    set({ coachRigor: v });
   },
 
   setCoachPresence: async (v) => {

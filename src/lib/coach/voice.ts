@@ -22,7 +22,7 @@
  *     conseil n'est prononcé que dans une fenêtre **calme** (gaz > 90 %, prochain
  *     freinage assez loin) et **fraîche** (≤ 8 s, sinon abandon → report débrief).
  *
- *  4. **Mode rigoureux** (`st.rigor`, réglage, défaut actif) : un conseil se
+ *  4. **Mode rigoureux** (toujours actif depuis le 12/12/2026) : un conseil se
  *     **juge sur mesure**, pas sur deux passages propres (qui peuvent n'être qu'un
  *     retour à la moyenne). « Avant » = tous les passages mesurés du virage (≤ 12,
  *     bons et mauvais) ; « après » = au moins 3 passages suivant le conseil ; test
@@ -54,10 +54,14 @@ export type CoachMsgKind =
   | "predict"
   | "recall"
   | "report"
-  // Coaching de stint (§12 P2, P5.3) : dérive pneus, lift & coast, prudence out-lap.
+  // Coaching de stint (§12 P2, P5.3) : dérive pneus, lift & coast.
   | "stint-drift"
   | "lift-coast"
-  | "out-lap"
+  // Lever de pied mesuré en essais (`liftMeasure.ts`).
+  | "lift-measure"
+  // Trajectoire : corde manquée, piste inutilisée en sortie (`line.ts`).
+  | "line-apex"
+  | "line-exit"
   // Risque + cible de classe (§12 P3, P5.4).
   | "risk-limits"
   | "class-target"
@@ -187,6 +191,8 @@ type Pending =
       queuedAt: number;
       /** Mode rigoureux : base « avant » à figer quand le conseil est réellement dit. */
       before?: number[];
+      /** Course : l'écart de 12 tours ne compte qu'à la délivrance (un conseil périmé ne le consomme pas). */
+      escalation?: boolean;
     }
   | { kind: "worse"; corner: number; corner_uid: string; queuedAt: number }
   | {
@@ -241,8 +247,6 @@ export interface CoachVoiceState {
   lastByKey: Map<string, SpokenMark>;
   /** Occurrences cumulées d'un `uid|code` sur la session (escalade Course §8). */
   occurrences: Map<string, number>;
-  /** Mode rigoureux (réglage) : verdict mesuré, virages clos, écart en course. */
-  rigor: boolean;
   /** Temps des derniers passages mesurés par virage (≤ `SAMPLES_MAX`). */
   samples: Map<string, number[]>;
   /** Virages clos pour la séance (conseil sans effet ou nuisible). */
@@ -261,7 +265,6 @@ export function createCoachVoiceState(): CoachVoiceState {
     spokenThisLap: 0,
     lastByKey: new Map(),
     occurrences: new Map(),
-    rigor: false,
     samples: new Map(),
     closed: new Set(),
     lastRaceTipLap: -Infinity,
@@ -354,7 +357,7 @@ function followTip(
   policy: ModePolicy,
 ): boolean {
   const f = st.focus;
-  if (!st.rigor || !f || f.uid !== m.corner_uid || !f.before || !f.after) return false;
+  if (!f || f.uid !== m.corner_uid || !f.before || !f.after) return false;
   if (m.dtVsRef !== null && isFinite(m.dtVsRef)) f.after.push(m.dtVsRef);
   const verdict = judgeTip(f.before, f.after);
   if (verdict === "better") {
@@ -424,7 +427,7 @@ function queueDiag(
   if (st.pending) return false; // un seul conseil en vol (§1.3)
   if (st.spokenThisLap >= policy.budgetPerLap) return false; // budget §9
   // Course, mode rigoureux : un conseil au plus tous les 12 tours.
-  if (st.rigor && policy.escalationOnly && diag.lapNum - st.lastRaceTipLap < RACE_TIP_GAP_LAPS) return false;
+  if (policy.escalationOnly && diag.lapNum - st.lastRaceTipLap < RACE_TIP_GAP_LAPS) return false;
   // Présence « discret » : un conseil au plus tous les N tours.
   if (policy.minLapsBetween && diag.lapNum - st.lastTipLap < policy.minLapsBetween) return false;
   // Anti-répétition backstop : même virage×diagnostic dans les 2 derniers tours,
@@ -439,9 +442,7 @@ function queueDiag(
       return false;
     }
   }
-  st.pending = { kind: "diag", diag, queuedAt: elapsed };
-  if (st.rigor && policy.escalationOnly) st.lastRaceTipLap = diag.lapNum;
-  st.lastTipLap = diag.lapNum;
+  st.pending = { kind: "diag", diag, queuedAt: elapsed, escalation: !!policy.escalationOnly };
   return true;
 }
 
@@ -500,7 +501,7 @@ function onDiagPractice(
   }
   // Mode rigoureux : un virage clos ne reçoit plus de conseil ; un conseil en
   // cours de vérification n'est pas répété (le passage nourrit le verdict).
-  if (st.rigor && st.closed.has(diag.corner_uid)) return;
+  if (st.closed.has(diag.corner_uid)) return;
   if (
     followTip(
       st,
@@ -539,7 +540,7 @@ function onDiagPractice(
     // du virage, bons et mauvais) et on annonce la vérification. Sans assez de
     // mesures, on retombe sur la pédagogie historique (série propre).
     const base = st.samples.get(f.uid) ?? [];
-    if (st.rigor && !f.spokenAtLeastOnce && base.length >= VERDICT_MIN_AFTER && st.pending?.kind === "diag") {
+    if (!f.spokenAtLeastOnce && base.length >= VERDICT_MIN_AFTER && st.pending?.kind === "diag") {
       st.pending.before = [...base];
     }
     f.spokenCount++;
@@ -548,6 +549,26 @@ function onDiagPractice(
   } else {
     f.passesSinceSpoken++; // pas pu parler (budget/vol) → le passage compte quand même
   }
+}
+
+/**
+ * Le conseil délivré n'a finalement pas été prononcé (ton « prudent », famille notée
+ * inutile, régime radio) : on défait ce que la délivrance avait posé, sinon le coach
+ * « vérifiait » puis jugeait (« tu as repris 2 dixièmes », « oublie mon conseil ») un
+ * conseil que le pilote n'a jamais entendu.
+ */
+export function unsayTip(st: CoachVoiceState, msg: CoachVoiceMsg): void {
+  if (msg.positive || msg.kind === "worse") return;
+  st.lastByKey.delete(keyOf(msg.corner_uid, msg.kind as DiagCode));
+  if (st.spokenThisLap > 0) st.spokenThisLap--;
+  const f = st.focus;
+  if (!f || f.uid !== msg.corner_uid) return;
+  if (msg.follow) {
+    f.before = undefined;
+    f.after = undefined;
+  }
+  if (f.spokenCount > 0) f.spokenCount--;
+  if (f.spokenCount === 0) f.spokenAtLeastOnce = false;
 }
 
 /** Verdict d'un virage réduit à ce dont la pédagogie a besoin (§1.3-1.5). */
@@ -580,8 +601,11 @@ export function observeCorner(
   }
   // Péremption du chantier : tenu trop longtemps sans résolution → on en libère un.
   // (Mode rigoureux : un chantier en vérification a son propre délai, `followTip`.)
-  const verifying = st.rigor && !!st.focus?.before;
+  const verifying = !!st.focus?.before;
   if (st.focus && !verifying && m.lapNum - st.focus.sinceLap > MAX_FOCUS_LAPS) st.focus = null;
+  // Chantier en vérification dont le virage ne repasse plus (renommé, détection fine
+  // coupée) : `followTip` ne le jugerait jamais, le coach restait muet toute la séance.
+  if (st.focus && verifying && m.corner_uid !== st.focus.uid && m.lapNum - st.focus.sinceLap > VERDICT_MAX_LAPS + 1) st.focus = null;
 
   if (result.kind === "muted") return; // mesure douteuse : n'influence pas la pédagogie
   if (result.kind === "none") {
@@ -734,6 +758,9 @@ export function stepCoachVoice(
   }
 
   const diag = p.diag;
+  // Écarts entre conseils : posés ici, quand le conseil part vraiment.
+  if (p.escalation) st.lastRaceTipLap = diag.lapNum;
+  st.lastTipLap = diag.lapNum;
   // Mode rigoureux : le conseil est réellement dit → la vérification commence.
   const follow = !!p.before && st.focus?.uid === diag.corner_uid;
   if (follow && st.focus) {

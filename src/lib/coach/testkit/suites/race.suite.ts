@@ -7,15 +7,23 @@
  */
 
 import { section, ok, eq, approx } from "../assert";
-import type { LiveRules, LiveStanding, LiveWheel, PitMenuItem } from "@/lib/api";
+import type { LiveData, LiveRules, LiveStanding, LiveWheel, PitMenuItem } from "@/lib/api";
 import { GameMessageTracker, parseGameMessage } from "@/lib/engineer/gameMessages";
 import { fmtLimitPoints, PenaltyTracker, TYPE_WAIT_S, uiPenaltyRise } from "@/lib/engineer/penalties";
-import { DriverSwapTracker } from "@/lib/engineer/driverSwap";
+import { DriverSwapTracker, playerAtWheel } from "@/lib/engineer/driverSwap";
 import { PressureWatcher, convertPressure, formatPressure, outOfWindow } from "@/lib/engineer/pressures";
+import { BrakeAxleWatcher } from "@/lib/engineer/brakes";
+import { answerStale } from "@/lib/engineer/answerFreshness";
+import { classifyCrashReply, damageFacts, damageReport, noDamage } from "@/lib/engineer/crashReply";
+import { safetyIntentOf } from "@/lib/engineer/safetyTopic";
+import { questionOfKey } from "@/lib/engineer/questions";
+import { CancelledLapGate } from "@/lib/engineer/lapFlags";
+import { LateralSignLearner, trackSide } from "@/lib/engineer/lateralSign";
 import { FrozenOrderTracker, frozenState } from "@/lib/engineer/frozenOrder";
-import { PitTrafficWatcher, aheadDist } from "@/lib/engineer/pitTraffic";
+import { PitTrafficWatcher, aheadDist, circularMedian, loopGap } from "@/lib/engineer/pitTraffic";
 import { EndgameWatcher, expectedFinish, pushWindowLaps } from "@/lib/engineer/endgame";
 import { TyreEventWatcher } from "@/lib/engineer/tyreEvents";
+import { StopBriefGate, stopBriefing, stopTasks } from "@/lib/engineer/stopBriefing";
 import { amountFrom, describeMenu, leadingNumber, planPitCommand } from "@/lib/engineer/pitVoice";
 import { parsePitCommand, route } from "@/lib/engineer/router";
 import { AlarmClock, parseAlarm } from "@/lib/engineer/alarm";
@@ -27,6 +35,26 @@ import { parseExtras, parsePressureWindows, parseWheelActions, DEFAULT_EXTRAS } 
 import { cornerForNote, noteDue } from "@/lib/useVoiceNotes";
 import { PIT_ORDER_TTL_S, PitOrderBook } from "@/lib/engineer/pitOrder";
 import { CautionPitCaller, cautionPitAdvice } from "@/lib/engineer/cautionPit";
+import { quietUntilLap, topicOf } from "@/lib/engineer/radioTopics";
+import { PitWindowTracker, plannedPitLap } from "@/lib/engineer/pitWindow";
+import { lapCovered } from "@/lib/coach/engine";
+import { TyreWearTracker } from "@/lib/engineer/tyres";
+import { RadioPolicy, type PolicyCtx } from "@/lib/engineer/policy";
+import { PttGuard } from "@/lib/pttGuard";
+import { isHandsFreeMic } from "@/lib/voicePolicy";
+import { RivalPenaltyWatch, nextRival } from "@/lib/engineer/rivalEvents";
+import { parsePitOrder } from "@/lib/engineer/pitRequest";
+import { aiTopicChoices, mayPickTopic } from "@/lib/engineer/router";
+import { raceLapsLeft } from "@/lib/strategy";
+import { asksDetail, fillPromptVars, questionKind } from "@/lib/ai/prompts/briefs";
+import { voiceUserMessage } from "@/lib/ai/prompts/radio";
+import { followUp, hasPronoun, splitQuestions } from "@/lib/engineer/dialogue";
+import { asksCurrentLap, fuelHorizonLaps, fuzzyCited, noSessionKey } from "@/lib/engineer/answers";
+import { askedCar, pastLapAsked, wrongTarget } from "@/lib/ai/voiceGuard";
+import { flagsOf, reviewDriver, type DriverUtterance } from "@/lib/engineer/driverRadio";
+import { anonymize, hydrateRest, parseJsonl, parseMeta, parseQuestions, toJsonl, type RecordedFrame } from "@/lib/replay/format";
+import { benchQuestions } from "@/lib/replay/bench";
+import { pendingAiQuestion } from "@/lib/engineer/ask";
 import { FuelEnergyWatch, fuelRunsOutFirst } from "@/lib/engineer/fuelEnergy";
 import { PitEntryLearner, PitEntryReminder, distToLine, parseEntryLines } from "@/lib/engineer/pitEntry";
 import { HazardWatch } from "@/lib/engineer/hazards";
@@ -155,7 +183,9 @@ function penalties() {
   eq(ds.update(7, "111", "A. Un"), null, "1re valeur : base");
   eq(ds.update(7, "111", "A. Un"), null, "même pilote");
   eq(ds.update(7, "", "A. Un"), null, "lecture ratée : rien");
-  eq(ds.update(7, "222", "B. Deux"), { driver: "B. Deux" }, "relais annoncé");
+  eq(ds.update(7, "222", "B. Deux", 2), { driver: "B. Deux", self: false }, "relais annoncé");
+  eq(ds.update(7, "111", "A. Un", 0), { driver: "A. Un", self: true }, "le joueur reprend le volant : « tu reprends le volant »");
+  ok(!playerAtWheel(2) && !playerAtWheel(1) && playerAtWheel(0) && playerAtWheel(undefined), "coéquipier ou IA au volant : pas le joueur");
   eq(ds.update(9, "333", "C. Trois"), null, "autre voiture : base");
   eq(DEFAULT_EXTRAS.driverSwap, false, "désactivé par défaut");
   eq(DEFAULT_EXTRAS.penaltyDetail, true, "familles existantes inchangées");
@@ -212,6 +242,57 @@ function pressures() {
   for (let i = 0; i < 20; i++) v.frame(i, four(180), 150);
   eq(v.lap({ min: 170, max: 190 }), [], "nouveau relais : tout dans la fenêtre");
   eq(new PressureWatcher().lap(null), null, "sans fenêtre : rien");
+
+  section("course — fuite lente : chute sous le maximum du relais");
+  {
+    // Essieu avant déjà asymétrique (circuit) : 172 / 180. Une fuite de 13 kPa sur l'avant
+    // gauche ne fait que 21 kPa d'écart à la voisine… au bout de longtemps ; ici, 13 suffit.
+    const lw = new PressureWatcher();
+    const set = (fl: number, fr = 180, rl = 175, rr = 176) => [wheel({ pressure: fl }), wheel({ pressure: fr }), wheel({ pressure: rl }), wheel({ pressure: rr })];
+    for (let i = 0; i < 10; i++) lw.frame(i, set(172), 150);
+    for (let i = 10; i < 15; i++) eq(lw.frame(i, set(159), 150), [], `chute de 13 kPa pas encore tenue (${i})`);
+    eq(lw.frame(15, set(159), 150), [0], "chute de 13 kPa tenue 5 s, les autres stables : fuite avant gauche");
+    const cool = new PressureWatcher();
+    for (let i = 0; i < 10; i++) cool.frame(i, set(180, 182, 178, 178), 150);
+    let said: number[] = [];
+    for (let i = 10; i < 30; i++) said = said.concat(cool.frame(i, set(165, 168, 163, 164), 150));
+    eq(said, [], "toutes les roues baissent ensemble (refroidissement) : pas de fuite");
+    const flick = new PressureWatcher();
+    for (let i = 0; i < 10; i++) flick.frame(i, set(175), 150);
+    for (let i = 10; i < 14; i++) flick.frame(i, set(160), 150);
+    flick.frame(14, set(170), 150);
+    for (let i = 15; i < 19; i++) eq(flick.frame(i, set(160), 150), [], "chute interrompue : le compte repart de zéro");
+  }
+
+  section("course — freins chauds par essieu");
+  {
+    const bw = new BrakeAxleWatcher();
+    const lim = { hot: 850 };
+    const lapOf = (f: number, r: number) => { for (let i = 0; i < 40; i++) bw.frame([f, f - 30, r, r]); };
+    lapOf(890, 700);
+    eq(bw.lap(lim, false), [], "1 tour à 890 °C devant : pas encore");
+    lapOf(900, 700);
+    eq(bw.lap(lim, false), ["front"], "2e tour au-dessus de 875 °C : freins avant");
+    lapOf(900, 700);
+    eq(bw.lap(lim, false), [], "dit une fois");
+    lapOf(820, 700);
+    bw.lap(lim, false);
+    lapOf(900, 700);
+    bw.lap(lim, false);
+    lapOf(900, 700);
+    eq(bw.lap(lim, false), ["front"], "réarmé après être repassé sous 850 °C");
+    const pw = new BrakeAxleWatcher();
+    for (let k = 0; k < 2; k++) { for (let i = 0; i < 40; i++) pw.frame([700, 700, 900, 900]); }
+    for (let i = 0; i < 40; i++) pw.frame([700, 700, 900, 900]);
+    eq(pw.lap(lim, true), [], "tour passé aux stands : ignoré");
+    for (let i = 0; i < 40; i++) pw.frame([700, 700, 900, 900]);
+    eq(pw.lap(lim, false), [], "un seul tour valide derrière");
+    for (let i = 0; i < 40; i++) pw.frame([700, 700, 900, 900]);
+    eq(pw.lap(lim, false), ["rear"], "deux tours valides : freins arrière");
+    const few = new BrakeAxleWatcher();
+    for (let i = 0; i < 5; i++) few.frame([950, 950, 950, 950]);
+    eq(few.lap(lim, false), [], "trop peu d'échantillons : pas jugé");
+  }
 }
 
 function frozen() {
@@ -325,6 +406,21 @@ function pitTraffic() {
   eq(g2(50, 300, 500), [], "vitesse du rival inconnue : on attend");
   eq(g2(51, 320, 520), [{ kind: "rivalExiting", driver: "Rival2" }], "rival qui sort devant");
   eq(g2(52, 340, 540), [], "une seule fois");
+  // Médianes à cheval sur la ligne d'arrivée (stands sur la ligne droite de départ).
+  eq(circularMedian([10, 15, 5395], 5400), 10, "médiane par-delà la ligne : pas 15");
+  eq(circularMedian([5390, 5395, 10], 5400), 5395, "et dans l'autre sens");
+  eq(circularMedian([5398, 4], 5400), 1, "deux passages de part et d'autre : au milieu");
+  eq(circularMedian([300, 100, 200], 0), 200, "longueur inconnue : médiane ordinaire");
+  eq(circularMedian([], 5400), null, "aucun passage");
+  eq(loopGap(5399, 1, 5400), 2, "écart par-delà la ligne");
+  const w3 = new PitTrafficWatcher();
+  const f3 = (t: number, d: number, inPits: boolean) =>
+    w3.update(t, [st({ driver: "Moi", is_player: true, lap_dist: 2000 }), st({ driver: "R", in_pits: inPits, lap_dist: d })], 5400);
+  for (const [i, d] of [5395, 8, 12].entries()) {
+    f3(i * 10, (d - 30 + 5400) % 5400, true);
+    f3(i * 10 + 1, d, false);
+  }
+  eq(w3.exit, 8, "sortie apprise de part et d'autre de la ligne");
 }
 
 function endgame() {
@@ -364,6 +460,40 @@ function tyreEvents() {
   w.update(11, [wheel({}), wheel({}), wheel({}), wheel({})], 2, false);
   eq(w.update(14.1, [wheel({}), wheel({}), wheel({}), wheel({})], 2, false), [{ kind: "crashCheck" }], "arrêté après un choc");
   eq(w.update(16, [wheel({}), wheel({}), wheel({}), wheel({})], 40, false), [{ kind: "crashResume" }], "reprise");
+  // Choc puis arrêt au stand : pas de « ça va ? », ni en sortant du stand.
+  const four = [wheel({}), wheel({}), wheel({}), wheel({})];
+  w.noteCrash(30);
+  w.update(31, four, 60, false);
+  w.update(32, four, 0, true);
+  eq(w.update(36, four, 0, true), [], "arrêté au stand après un choc : rien");
+  eq(w.update(38, four, 0, false), [], "choc oublié après le stand");
+  eq(w.update(42, four, 0, false), [], "toujours rien à l'arrêt");
+  eq(w.update(44, four, 60, false), [], "ni reprise");
+}
+
+function stopBrief() {
+  section("course — annonce de l'arrêt à l'entrée des stands");
+  const menu = [
+    { name: "VIRTUAL ENERGY:", text: "100%" },
+    { name: "FUEL:", text: "No Change" },
+    { name: "TIRES:", text: "Medium" },
+    { name: "DAMAGE:", text: "Repair All" },
+  ];
+  eq(stopTasks(menu), ["repair", "tyres4", "energy"], "réparations, 4 pneus, énergie");
+  eq(stopTasks([{ name: "FUEL:", text: "+20.0L" }, { name: "TIRES:", text: "No Change" }, { name: "DAMAGE:", text: "Do Not Repair" }]), ["fuel"], "carburant seul");
+  eq(stopTasks([{ name: "FL TIRE:", text: "Hard" }, { name: "FR TIRE:", text: "Hard" }, { name: "RL TIRE:", text: "No Change" }, { name: "RR TIRE:", text: "No Change" }]), ["tyres2"], "deux pneus");
+  eq(stopBriefing(2, menu), null, "menu vide (~2 s) : rien");
+  eq(stopBriefing(null, menu), null, "durée inconnue : rien");
+  eq(stopBriefing(86.4, menu), { seconds: 86, tasks: ["repair", "tyres4", "energy"] }, "86 s annoncées");
+  const g = new StopBriefGate();
+  eq(g.update(1, false), false, "demande seule : pas encore");
+  eq(g.update(2, true), true, "entrée de la voie : annonce due");
+  eq(g.update(2, true), true, "durée pas encore lue : on réessaie");
+  g.markDone();
+  eq(g.update(3, true), false, "une seule fois par passage");
+  eq(g.update(4, true), false, "sortie : rien");
+  g.update(0, false);
+  eq(g.update(2, true), true, "passage suivant : à nouveau");
 }
 
 function pitVoice() {
@@ -569,6 +699,259 @@ function watch1202() {
   eq(cautionPitAdvice({ ...base, pitsClosed: true }), null, "stands fermés : rien");
   eq(cautionPitAdvice({ ...base, fullStintLaps: null }), null, "relais à plein inconnu : rien");
   eq(cautionPitAdvice({ ...base, lapsLeft: null }), null, "tours restants inconnus : rien");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 21, rangeLaps: 1.2 }), "box", "carburant critique : jamais « reste dehors » après « box box »");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 21, rangeLaps: 3 }), "stay", "autonomie confortable : le calcul d'arrêts décide");
+
+  section("radio — bouton, micro, rivaux, dialogue, spotter");
+  ok(PttGuard.accidental(120), "appui de 120 ms : accidentel");
+  ok(!PttGuard.accidental(600), "appui de 600 ms : volontaire");
+  {
+    const g = new PttGuard();
+    eq(g.capture(0, 2), false, "1er appui muet : rien encore");
+    eq(g.capture(0, 2), true, "2e appui muet : « micro muet » dit");
+    eq(g.capture(0, 2), false, "… une seule fois");
+    eq(g.capture(0.4, 2), false, "le micro capte : réarmé");
+    eq(g.capture(0, 0.5), false, "appui court muet : non compté");
+    eq(g.failure(), false, "1er échec d'écoute : rien");
+    eq(g.failure(), true, "2e échec : « écoute en panne » dit");
+  }
+  ok(isHandsFreeMic("Casque (WH-1000XM4 Hands-Free AG Audio)"), "micro Bluetooth mains libres reconnu");
+  ok(isHandsFreeMic("Headset (Jabra Elite)"), "« Headset (…) » : profil mains libres");
+  ok(!isHandsFreeMic("Microphone (Blue Yeti)"), "micro USB : non");
+  {
+    const me = st({ id: 4, driver: "Moi", is_player: true, class_position: 4, position: 4 });
+    const w = new RivalPenaltyWatch();
+    const rivals = (n: number) => [me, st({ id: 5, driver: n > 1 ? "Relayeur" : "Paul Martin", class_position: 5, position: 5, num_penalties: Math.min(n, 1) }), st({ id: 9, driver: "Loin", class_position: 9, position: 9, num_penalties: Math.min(n, 1) })];
+    eq(w.update(rivals(0), me).length, 0, "1re lecture : mémorise seulement");
+    const got = w.update(rivals(1), me);
+    eq(got.map((x) => x.driver), ["Paul Martin"], "pénalité du rival direct (P5) annoncée, pas celle de P9");
+    eq(w.update(rivals(1), me).length, 0, "même compteur : rien de plus");
+    eq(w.update(rivals(2), me).length, 0, "relais (autre nom, même voiture) : pas de fausse pénalité");
+    const next = nextRival([st({ driver: "Devant", class_position: 3, time_behind_leader: 10 }), { ...me, time_behind_leader: 11.8 }], { ...me, time_behind_leader: 11.8 });
+    approx(next?.gap ?? 0, 1.8, 0.01, "place gagnée : la suivante à 1,8 s");
+    eq(nextRival([st({ driver: "Loin", class_position: 3, time_behind_leader: 0 }), { ...me, time_behind_leader: 12 }], { ...me, time_behind_leader: 12 }), null, "trop loin : non nommée");
+  }
+  eq(splitQuestions("combien d essence et l ecart devant", "fr"), ["combien d essence", "l ecart devant"], "deux questions : découpées sur « et »");
+  eq(splitQuestions("combien d essence", "fr"), null, "une question : pas de découpe");
+  eq(followUp("et la 7", "fr"), "la 7", "reprise « et la 7 ? »");
+  eq(followUp("combien d essence", "fr"), null, "pas une reprise");
+  ok(hasPronoun("il est a combien", "fr"), "pronom « il »");
+  {
+    const d = { standings: [st({ driver: "Max Verstappen", class_position: 2 }), st({ driver: "Lewis Hamilton", class_position: 3 })] } as unknown as LiveData;
+    eq(fuzzyCited(d, "ecart avec verstapen")?.driver, "Max Verstappen", "nom mal dicté retrouvé");
+    eq(fuzzyCited(d, "ecart avec voiture devant"), null, "mots courants : aucune correction");
+  }
+  eq(route("coupe le spotter", "fr").intent, "spotterOff", "« coupe le spotter »");
+  eq(route("remets le spotter", "fr").intent, "spotterOn", "« remets le spotter »");
+  eq(route("spotter seulement au depart", "fr").intent, "spotterStart", "« spotter seulement au départ »");
+  eq(route("turn off the spotter", "en").intent, "spotterOff", "en : spotter off");
+  eq(route("laisse moi rouler", "fr").intent, "coachLess", "« laisse-moi rouler » : coach discret");
+  eq(route("coach me more", "en").intent, "coachMore", "en : coach me more");
+  ok(route("la pluie arrive et je suis en slicks", "fr").intent !== "pitOrder", "constat « la pluie arrive » : pas un ordre de stand");
+  ok(route("la benzina e sufficiente fino alla fine", "it").intent !== "pitOrder", "it : constat carburant, pas un ordre");
+  eq(route("mets des pneus pluie", "fr").intent, "pitWet", "l'ordre « pneus pluie » reste un ordre");
+  eq(route("meno consigli", "it").intent, "coachLess", "it : « meno consigli »");
+  {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const p1 = new RadioPolicy(store);
+    p1.muteTopic("weather");
+    p1.muteTopic("gaps", 12);
+    const p2 = new RadioPolicy(store);
+    eq(p2.mutedTopicList(), ["weather"], "sujet coupé sans fin retenu d'une course à l'autre, pas celui à durée");
+    p2.setRegime("battle", 5, 0);
+    p2.setRegime("normal", 8, 0);
+    eq(new RadioPolicy(store).mutedTopicList(), ["weather"], "fin automatique d'un régime : les sujets coupés restent");
+    p2.clearTopics();
+    eq(new RadioPolicy(store).mutedTopicList(), [], "« reprends les annonces » : sujets rouverts");
+  }
+
+  section("questions non reconnues, tours, énergie, prompt");
+  {
+    const rt = (q: string, l = "fr") => route(q, l).intent;
+    eq(rt("on est a quel tour"), "lapsDone", "« on est à quel tour »");
+    eq(rt("what lap is it", "en"), "lapsDone", "en : what lap is it");
+    eq(rt("a che giro siamo", "it"), "lapsDone", "it : a che giro siamo");
+    eq(rt("j ai combien d avance"), "gap", "« j'ai combien d'avance »");
+    eq(rt("how far ahead am i", "en"), "gap", "en : how far ahead");
+    eq(rt("on est en tete"), "position", "« on est en tête ? » : ma position");
+    eq(rt("qui est en tete"), "classLeader", "« qui est en tête » : toujours le leader");
+    eq(rt("where s the 7", "en"), "carInfo", "en : where's the 7");
+    eq(rt("il est ou le 7"), "carInfo", "« il est où le 7 »");
+    ok(asksCurrentLap("on est a quel tour") && !asksCurrentLap("combien de tours j ai fait"), "quel tour ≠ tours faits");
+    const sc = { max_laps: 30 } as LiveData["session"];
+    eq(raceLapsLeft(sc, 20, 0), 10, "course au tour : 10 restants");
+    eq(raceLapsLeft(sc, 20, 1), 9, "un tour de retard : un de moins");
+    eq(raceLapsLeft({ max_laps: 0 } as LiveData["session"], 20, 1), null, "course au temps : null");
+    eq(parsePitOrder(route("change 2 pneus", "fr").norm, "fr")?.tyres?.axleUnclear, true, "« change 2 pneus » : essieu demandé");
+    eq(parsePitOrder(route("change les 2 pneus avant", "fr").norm, "fr")?.tyres?.axleUnclear, undefined, "« 2 pneus avant » : clair");
+    ok(!("coachMe" in aiTopicChoices()) && !("rateWrong" in aiTopicChoices()) && "fuel" in aiTopicChoices(), "sujets choisis par l'IA : données seulement");
+    ok(mayPickTopic("on en est ou") && !mayPickTopic("ok"), "tri : questions courtes seulement");
+    eq(fillPromptVars("Appelle-moi {{pilote}} en {{ voiture }}, {{inconnue}}", { pilote: "Cris", voiture: "" }), "Appelle-moi Cris en ?, {{inconnue}}", "variables du prompt");
+    eq(questionKind("comment je freine au virage 3"), "driving", "sujet pilotage");
+    eq(questionKind("on rentre au stand ou on tient"), "strategy", "sujet stratégie");
+    eq(questionKind("je monte l aileron"), "setup", "sujet setup");
+    eq(questionKind("bonjour"), "general", "sujet général");
+    ok(asksDetail("explique moi pourquoi je perds") && !asksDetail("mon ecart"), "détail demandé");
+    const msg = voiceUserMessage({ question: "q", contextText: "c", lang: "fr", radio: true, brief: "Topic: setup.", detail: true });
+    ok(msg.includes("Topic: setup.") && msg.includes("3 à 6 phrases"), "message : consigne du sujet et mode détaillé");
+  }
+
+  section("IA : voiture visée, oui à sa question, hors séance");
+  {
+    eq(wrongTarget("La 12 est à 2,3 s.", "où est la 7"), "12", "réponse sur la 12 à une question sur la 7 : écartée");
+    eq(wrongTarget("La 7 est P3, 2 s derrière la 12.", "où est la 7"), null, "la bonne voiture citée : gardée");
+    eq(pastLapAsked("pourquoi j'ai perdu du temps au tour 5"), 5, "tour passé : FR");
+    eq(pastLapAsked("pourquoi j'étais lent au 3e tour"), 3, "tour passé : ordinal");
+    eq(pastLapAsked("why was lap 12 so slow"), 12, "tour passé : EN");
+    eq(pastLapAsked("warum war runde 4 langsam"), 4, "tour passé : DE");
+    eq(pastLapAsked("pourquoi j'ai 2 tours de retard"), null, "« 2 tours de retard » n'est pas un tour passé");
+    eq(pastLapAsked("why am I 3 laps down"), null, "« 3 laps down » n'est pas un tour passé");
+    eq(pastLapAsked("combien au tour 5"), null, "sans « pourquoi » : rien");
+    eq(askedCar("où est la 7"), "7", "voiture visée pour le repli ciblé");
+    eq(wrongTarget("La 12 te reprend 0,3 s", "mon écart"), null, "question sans voiture : pas de contrôle");
+    const now = 1_000_000;
+    eq(pendingAiQuestion(now, [{ q: "q", a: "Tu veux qu'on passe aux Medium ?", at: now - 5000, clarify: false }]), "Tu veux qu'on passe aux Medium ?", "question de l'IA ouverte");
+    eq(pendingAiQuestion(now, [{ q: "q", a: "Tu veux qu'on passe aux Medium ?", at: now - 90_000, clarify: false }]), null, "trop vieille");
+    eq(pendingAiQuestion(now, [{ q: "q", a: "Garde tes Medium.", at: now - 5000, clarify: false }]), null, "pas une question");
+    eq(noSessionKey(null), "live.spNoGame", "jeu non relié");
+    eq(noSessionKey({ connected: true, paused: true } as LiveData), "live.spPausedSession", "pause");
+    eq(noSessionKey({ connected: true, paused: false, session: null } as unknown as LiveData), "live.spInMenus", "menus");
+  }
+
+  section("revue radio du pilote, banc de rejeu v2");
+  {
+    const u = (at: number, text: string, extra: Partial<DriverUtterance> = {}): DriverUtterance => ({ at, text, confidence: 0.9, via: "local", answered: true, cancelled: false, ...extra });
+    ok(flagsOf(u(0, "combien d essence il me reste", { confidence: 0.4 }), null).includes("unsure"), "dictée douteuse");
+    ok(flagsOf(u(0, "quel est mon ecart devant"), u(10_000, "mon ecart devant c est combien")).includes("rephrase"), "même demande redite");
+    ok(flagsOf(u(0, "mets des tendres"), u(5000, "non je voulais dire des mediums")).includes("corrected"), "corrigée");
+    ok(flagsOf(u(0, "mets en vingt"), null).includes("vague"), "nombre sans unité");
+    ok(!flagsOf(u(0, "mets vingt litres"), null).includes("vague"), "avec l'unité : clair");
+    ok(flagsOf(u(0, "blabla", { answered: false, via: "fallback" }), null).includes("noAnswer"), "sans réponse");
+    const rv = reviewDriver([u(0, "mets en vingt"), u(40_000, "ecart devant et puis la meteo")]);
+    ok(rv.flagged.length === 2 && rv.tips.includes("unitWithNumber") && rv.tips.includes("oneAtATime"), "conseils de la revue");
+    const base = { connected: true, standings: [{ is_player: false, driver: "Jean Dupont", id: 7, position: 2, steam_id: "123" }, { is_player: true, driver: "Moi", id: 3, position: 1 }] } as unknown as LiveData;
+    const fr: RecordedFrame[] = [{ t: 0, d: { ...base, rest: { a: 1 } as unknown as NonNullable<LiveData["rest"]> } }, { t: 500, d: { ...base, rest: null } }];
+    eq(hydrateRest(fr)[1].d.rest as unknown, { a: 1 }, "REST reporté sur les trames où il n'a pas changé");
+    const an = anonymize(fr);
+    eq(an[0].d.standings.map((x) => x.driver), ["Pilote 7", "Joueur"], "noms masqués à l'export");
+    eq(an[0].d.standings[0].steam_id, "", "SteamID retiré");
+    const txt = toJsonl([...fr, { t: 200, q: { text: "on est a quel tour", confidence: 0.9, via: "local", answered: true, cancelled: false } }], { version: 2, dropped: 3, longestGapMs: 2500, anonymized: true });
+    eq(parseJsonl(txt).length, 2, "trames relues sans les questions ni le bilan");
+    eq(parseQuestions(txt).length, 1, "questions relues");
+    eq(parseMeta(txt)?.dropped, 3, "trames perdues relues");
+    ok(benchQuestions(parseQuestions(txt), "fr")[0].text.includes("lapsDone"), "banc : question rejouée dans le routeur");
+  }
+
+  section("ordres du stand — négations, politesse, « pour N tours »");
+  {
+    const po = (q: string, l = "fr") => parsePitOrder(route(q, l).norm, l);
+    eq(po("ne fais pas le plein")?.fuel?.kind, "none", "« ne fais pas le plein » : pas le plein");
+    eq(po("don't fill it up", "en")?.fuel?.kind, "none", "en : don't fill it up");
+    eq(po("ne mets pas de pneus neufs")?.tyres?.kind, "keep", "« ne mets pas de pneus neufs » : on garde");
+    eq(po("no new tyres", "en")?.tyres?.kind, "keep", "en : no new tyres");
+    eq(po("no fuel new tyres", "en")?.tyres?.kind, "change", "« no fuel, new tyres » : la négation ne déborde pas");
+    eq(po("le plein s il te plait")?.fuel?.kind, "full", "« s'il te plaît » n'annule plus l'ordre");
+    eq(po("mets des tendres pour finir")?.fuel, undefined, "« des tendres pour finir » : pas d'essence ajoutée");
+    eq(po("mets de l essence pour 8 tours")?.fuel?.kind, "laps", "essence pour 8 tours : gardé");
+    eq(route("tais toi pour 3 tours", "fr").intent, "radioQuiet", "« tais-toi pour 3 tours » : silence, pas un ordre");
+    ok(route("je pousse pour 3 tours", "fr").intent !== "pitOrder", "« je pousse pour 3 tours » : pas un ordre d'essence");
+    eq(route("pon veintidos litros", "es").intent, "pitFuelAdd", "es : veintidós");
+    ok(route("rappelle moi la pression des pneus", "fr").intent !== "alarm", "« rappelle-moi la pression » : une question, pas un réveil");
+    eq(parseLapReport(route("arrete de me donner l ecart a chaque tour", "fr").norm, "fr", "gap")?.kind, "remove", "« arrête de me donner l'écart à chaque tour » : retiré");
+    const hd = { standings: [st({ is_player: true, best_lap_time: 90 })] } as unknown as LiveData;
+    eq(fuelHorizonLaps("combien d essence pour 20 tours", hd), 20, "« pour 20 tours » : horizon lu");
+    eq(fuelHorizonLaps("how much fuel for 45 minutes", hd), 30, "« 45 minutes » à 1:30 : 30 tours");
+    eq(fuelHorizonLaps("combien d essence", hd), null, "sans horizon : la fin de course, comme avant");
+    const lr = new LapReports();
+    lr.add("gap", 1, 0);
+    eq(lr.remove("gap"), true, "point régulier retiré");
+  }
+
+  section("radio — arrêt prévu, merci, dégâts, tours faits");
+  eq(plannedPitLap("je rentre au tour 17", 10), 17, "au tour 17");
+  eq(plannedPitLap("je rentre au 17e tour", 10), 17, "au 17e tour");
+  eq(plannedPitLap("je rentre dans 3 tours", 10), 14, "dans 3 tours : tour en cours 11, +3");
+  eq(plannedPitLap("je rentre", 10), null, "sans tour");
+  eq(plannedPitLap("je rentre au tour 8", 10), null, "tour passé : ignoré");
+  {
+    const pw = new PitWindowTracker();
+    const info = { required: true, rangeLaps: 4, lastLap: 14, limitedBy: "fuel" as const };
+    pw.update(info, 10, 0, false);
+    pw.plan(13);
+    eq(pw.update({ ...info, rangeLaps: 2 }, 11, 0, false), [], "arrêt prévu : rappels « se ferme » tus");
+    eq(pw.update({ ...info, rangeLaps: 1.8 }, 12, 0, false), ["planned"], "début du tour prévu : « box ce tour, comme prévu »");
+    eq(pw.update({ ...info, rangeLaps: 1.2 }, 12, 0, false), ["box"], "le box critique reste");
+    const pw2 = new PitWindowTracker();
+    pw2.update(info, 10, 0, false);
+    pw2.plan(12);
+    pw2.update(info, 11, 0, false);
+    pw2.update({ ...info, rangeLaps: 3 }, 13, 0, false);
+    eq(pw2.planned, null, "tour prévu passé sans arrêt : oublié, les rappels reprennent");
+    pw.update(info, 13, 1, false);
+    eq(pw.planned, null, "arrêt fait : tour prévu oublié");
+  }
+  eq(route("merci", "fr").intent, "thanks", "« merci » : accusé");
+  eq(route("ok merci", "fr").intent, "thanks", "« ok merci »");
+  eq(route("thanks", "en").intent, "thanks", "EN thanks");
+  eq(route("ok", "fr").intent === "thanks", false, "« ok » reste un oui / reçu");
+  eq(route("j'ai des dégâts ?", "fr").intent, "damage", "« j'ai des dégâts ? »");
+  eq(route("any damage?", "en").intent, "damage", "EN any damage");
+  eq(route("combien de tours j'ai faits", "fr").intent, "lapsDone", "tours faits");
+  eq(route("combien de tours il reste", "fr").intent, "remaining", "tours restants inchangé");
+  {
+    const tt = ((k: string) => k) as never;
+    const wheels = [0, 1, 2, 3].map(() => ({ flat: false, detached: false }));
+    ok(!damageReport({ telemetry: { wheels } } as unknown as LiveData, tt, false).includes("spDamageBox"), "dégâts à la demande : pas de conseil de rentrer");
+  }
+  const lapBuf = (t0: number, t1: number) => {
+    const time: number[] = [];
+    const dist: number[] = [];
+    for (let t = t0; t <= t1 + 1e-9; t += 0.5) {
+      time.push(t);
+      dist.push(t * 50);
+    }
+    return { dist, time };
+  };
+  eq(lapCovered(lapBuf(0.2, 99.5), 100), true, "tour vu en entier : référence possible");
+  eq(lapCovered(lapBuf(50, 99.5), 100), false, "coach lancé en milieu de tour : pas une référence");
+  eq(lapCovered({ dist: [10, 4990], time: [0.2, 99.5] }, 100), false, "trou de plus d'1 s : pas une référence");
+  eq(lapCovered({ dist: [10, 2000, 3000], time: [0.2, 40, 60] }, 100), false, "fin du tour manquante");
+  {
+    const w = new TyreWearTracker();
+    w.setFallback(1);
+    w.setMultiplier(3);
+    eq(w.perLap()[0], 3, "a priori x1 ramené au multiplicateur x3");
+    w.setMultiplier(null);
+    eq(w.perLap()[0], 1, "multiplicateur inconnu : x1");
+  }
+
+  section("radio — silence par sujet et durée");
+  eq(topicOf("ne me parle plus de la meteo"), "weather", "sujet météo");
+  eq(topicOf("moins de messages sur la strategie"), "strategy", "sujet stratégie");
+  eq(topicOf("stop telling me the lap times"), "laptimes", "sujet chronos (EN)");
+  eq(topicOf("ne me parle plus"), null, "sans sujet");
+  eq(quietUntilLap("silence radio pendant 3 tours", 12), 15, "pendant 3 tours");
+  eq(quietUntilLap("tais toi jusqu au 10e tour", 4), 10, "jusqu'au 10e tour");
+  eq(quietUntilLap("quiet until lap 20", 4), 20, "until lap 20");
+  eq(quietUntilLap("silence jusqu au tour 3", 8), null, "tour passé : ignoré");
+  eq(route("ne me parle plus de la météo", "fr").intent, "radioQuiet", "routé : silence météo");
+  eq(route("moins de messages sur la stratégie", "fr").intent, "radioEssential", "routé : moins de stratégie");
+  eq(route("tais-toi pendant 3 tours", "fr").intent, "radioQuiet", "routé : silence avec durée");
+  eq(route("quel temps fait-il", "fr").intent, "weather", "la question météo reste une question");
+  {
+    const pol = new RadioPolicy();
+    pol.muteTopic("weather", 15);
+    const ctx = { nowS: 1000, lap: 12, isRace: false, racing: true, finished: false, inPits: false, remainingS: null, lapsLeft: null, pitstops: 0, nearestGapS: Infinity, phases: false, budgets: false } as unknown as PolicyCtx;
+    const c = (key: string) => ({ key, text: key, prio: "normal" }) as unknown as Candidate;
+    eq(pol.filter([c("forecast:rain"), c("tyres:temp")], ctx).map((x) => x.key), ["tyres:temp"], "météo coupée, le reste passe");
+    eq(pol.filter([{ ...c("weather:rain"), prio: "critical" } as Candidate], ctx).length, 1, "une alerte critique passe toujours");
+    eq(pol.filter([c("forecast:rain")], { ...ctx, lap: 15 } as PolicyCtx).length, 1, "au tour 15 : la météo revient");
+    pol.muteTopic("gaps");
+    pol.setRegime("normal", 16, 0);
+    pol.clearTopics();
+    eq(pol.mutedTopicList(), [], "« reprends les annonces » rouvre les sujets");
+  }
   const cp = new CautionPitCaller();
   eq(cp.update(false, false, base), null, "pas de neutralisation");
   eq(cp.update(true, false, { ...base, pitsClosed: true }), null, "stands fermés : attend");
@@ -602,6 +985,13 @@ function watch1202() {
   le.observe([car(5, false, 2000)], 5000);
   le.observe([car(5, true, 30)], 5000);
   eq(le.line, 4800, "téléportation au garage ignorée");
+  const le3 = new PitEntryLearner();
+  le3.setTrack(null);
+  for (const [id, d] of [[1, 5396], [2, 3], [3, 6]] as const) {
+    le3.observe([car(id, false, (d - 40 + 5400) % 5400)], 5400);
+    le3.observe([car(id, true, d)], 5400);
+  }
+  eq(le3.line, 3, "entrée sur la ligne d'arrivée : médiane par-delà la ligne");
   const le2 = new PitEntryLearner();
   le2.setTrack(4700);
   eq(le2.line, 4700, "ligne mémorisée reprise");
@@ -618,7 +1008,8 @@ function watch1202() {
   ok(!rem.update({ requested: true, inPits: false, lapDist: 4400, speedMs: 50, line: null, trackLength: 5000 }), "ligne inconnue : rien");
 
   section("course — voiture arrêtée devant");
-  const hc = (id: number, lap_dist: number, o: { is_player?: boolean; in_pits?: boolean; finish_status?: number } = {}) => ({
+  type HcOpts = { is_player?: boolean; in_pits?: boolean; finish_status?: number; path_lateral?: number; track_edge?: number; vehicle_class?: string };
+  const hc = (id: number, lap_dist: number, o: HcOpts = {}) => ({
     id,
     driver: `d${id}`,
     is_player: false,
@@ -627,24 +1018,190 @@ function watch1202() {
     lap_dist,
     ...o,
   });
+  const kinds = (ev: { kind: string }[]) => ev.map((e) => e.kind).join(",");
   const hz = new HazardWatch();
   const me = hc(0, 1000, { is_player: true });
-  eq(hz.update(0, [me, hc(1, 1400)], 5000, 60), null, "première vue");
-  eq(hz.update(2, [me, hc(1, 1401)], 5000, 60), null, "immobile depuis 2 s : attend");
-  eq(hz.update(3.5, [me, hc(1, 1401)], 5000, 60)?.driver, "d1", "immobile 3 s, à 6,7 s devant : alerte");
-  eq(hz.update(4, [me, hc(1, 1401)], 5000, 60), null, "une fois par arrêt");
+  eq(hz.update(0, [me, hc(1, 1400)], 5000, 60), [], "première vue");
+  eq(hz.update(2, [me, hc(1, 1401)], 5000, 60), [], "immobile depuis 2 s : attend");
+  eq(hz.update(3.5, [me, hc(1, 1401)], 5000, 60)[0]?.driver, "d1", "immobile 3 s, à 6,7 s devant : alerte");
+  eq(hz.update(4, [me, hc(1, 1401)], 5000, 60), [], "une fois par arrêt");
   const hz2 = new HazardWatch();
   hz2.update(0, [me, hc(2, 1400, { in_pits: true })], 5000, 60);
-  eq(hz2.update(5, [me, hc(2, 1400, { in_pits: true })], 5000, 60), null, "aux stands : ignorée");
+  eq(hz2.update(5, [me, hc(2, 1400, { in_pits: true })], 5000, 60), [], "aux stands : ignorée");
   const hz3 = new HazardWatch();
   hz3.update(0, [me, hc(3, 1400)], 5000, 10);
-  eq(hz3.update(5, [me, hc(3, 1400)], 5000, 10), null, "joueur au ralenti : rien");
+  eq(hz3.update(5, [me, hc(3, 1400)], 5000, 10), [], "joueur au ralenti : rien");
   const hz4 = new HazardWatch();
   hz4.update(0, [me, hc(4, 3000)], 5000, 60);
-  eq(hz4.update(5, [me, hc(4, 3000)], 5000, 60), null, "trop loin (33 s)");
+  eq(hz4.update(5, [me, hc(4, 3000)], 5000, 60), [], "trop loin (33 s)");
   const hz5 = new HazardWatch();
   hz5.update(0, [hc(0, 4900, { is_player: true }), hc(5, 200)], 5000, 60);
-  eq(hz5.update(5, [hc(0, 4900, { is_player: true }), hc(5, 200)], 5000, 60)?.aheadM, 300, "par-delà la ligne de départ");
+  eq(hz5.update(5, [hc(0, 4900, { is_player: true }), hc(5, 200)], 5000, 60)[0]?.aheadM, 300, "par-delà la ligne de départ");
+
+  section("course — voiture arrêtée : réarmement, hors piste");
+  {
+    const w = new HazardWatch();
+    const p0 = hc(0, 1000, { is_player: true });
+    w.update(0, [p0, hc(1, 1400)], 5000, 60);
+    eq(kinds(w.update(3.5, [p0, hc(1, 1400)], 5000, 60)), "stopped", "1re annonce");
+    // L'épave se traîne de 30 m puis s'arrête : pas redite (avant : réarmée dès 4 m).
+    w.update(5, [p0, hc(1, 1415)], 5000, 60);
+    w.update(6, [p0, hc(1, 1430)], 5000, 60);
+    eq(w.update(10, [p0, hc(1, 1430)], 5000, 60), [], "épave qui se traîne : pas redite");
+    // Elle roule 600 m puis s'arrête de nouveau devant le joueur : redite.
+    for (let i = 1; i <= 6; i++) w.update(10 + i, [p0, hc(1, 1430 + i * 100)], 5000, 60);
+    const p1 = hc(0, 1700, { is_player: true });
+    eq(kinds(w.update(30, [p1, hc(1, 2030)], 5000, 60)), "stopped", "repartie 600 m puis arrêtée : redite");
+    for (let i = 1; i <= 6; i++) w.update(34 + i, [p1, hc(1, 2030 + i * 100)], 5000, 60);
+    const p2 = hc(0, 2300, { is_player: true });
+    const third = [...w.update(50, [p2, hc(1, 2630)], 5000, 60), ...w.update(54, [p2, hc(1, 2630)], 5000, 60)];
+    eq(third.filter((e) => e.kind === "stopped"), [], "au plus 2 fois par voiture");
+    const g = new HazardWatch();
+    g.update(0, [p0, hc(2, 1400, { path_lateral: -12, track_edge: -6 })], 5000, 60);
+    eq(g.update(4, [p0, hc(2, 1400, { path_lateral: -12, track_edge: -6 })], 5000, 60)[0]?.offTrack, true, "arrêtée 6 m au-delà du bord : hors piste");
+    const n = new HazardWatch();
+    n.update(0, [p0, hc(3, 1400, { path_lateral: 2, track_edge: 6 })], 5000, 60);
+    eq(n.update(4, [p0, hc(3, 1400, { path_lateral: 2, track_edge: 6 })], 5000, 60)[0]?.offTrack, false, "dans la largeur de piste : en piste");
+  }
+
+  section("course — voiture hors piste devant");
+  {
+    const w = new HazardWatch();
+    const p0 = hc(0, 1000, { is_player: true });
+    const out = (t: number, d: number, lat: number) => w.update(t, [p0, hc(7, d, { path_lateral: lat, track_edge: 6 })], 5000, 60);
+    out(0, 1200, 3);
+    eq(out(0.2, 1206, 14), [], "8 m au-delà du bord : à confirmer");
+    eq(out(0.4, 1212, 14), [], "tenu 0,2 s : pas encore");
+    eq(kinds(out(0.7, 1221, 14)), "offTrack", "tenu 0,5 s, à 220 m devant : annoncée");
+    eq(out(0.9, 1227, 14), [], "une fois par sortie");
+    const far = new HazardWatch();
+    const o2 = (t: number, d: number) => far.update(t, [p0, hc(8, d, { path_lateral: 14, track_edge: 6 })], 5000, 60);
+    o2(0, 1800);
+    o2(0.3, 1809);
+    eq(o2(0.8, 1824), [], "à 820 m : trop loin");
+    const still = new HazardWatch();
+    const o3 = (t: number) => still.update(t, [p0, hc(9, 1300, { path_lateral: 14, track_edge: 6 })], 5000, 60);
+    o3(0);
+    o3(0.3);
+    eq(o3(1).filter((e) => e.kind === "offTrack"), [], "immobile hors piste : relève de « arrêtée »");
+  }
+
+  section("course — accident devant, puis « c'est reparti »");
+  {
+    const w = new HazardWatch();
+    const p0 = hc(0, 1000, { is_player: true });
+    const car = (t: number, d: number) => w.update(t, [p0, hc(4, d, { vehicle_class: "LMP2" })], 5000, 60);
+    car(0, 1800);
+    car(0.5, 1815);
+    w.noteContact(0.6, { id: 4 }, 3500);
+    eq(car(1, 1830), [], "encore rapide juste après le choc : on attend");
+    const ev = car(2, 1835);
+    eq(kinds(ev), "crash", "lente après un gros choc, à 835 m : accident devant");
+    eq(ev[0]?.cls, "LMP2", "classe de la voiture");
+    eq(car(7, 1837).filter((e) => e.kind === "stopped"), [], "pas de doublon « arrêtée » ensuite");
+    eq(kinds([...car(8, 1857), ...car(9, 1877), ...car(10, 1897)]), "clear", "elle roule de nouveau, le joueur n'y est pas : c'est reparti");
+    const ok2 = new HazardWatch();
+    const c2 = (t: number, d: number) => ok2.update(t, [p0, hc(5, d)], 5000, 60);
+    c2(0, 1800);
+    ok2.noteContact(0.1, { id: 5 }, 3500);
+    for (let t = 1; t <= 4; t++) eq(c2(t, 1800 + t * 40), [], `continue à 40 m/s après le choc (${t} s) : rien`);
+    const small = new HazardWatch();
+    small.update(0, [p0, hc(6, 1800)], 5000, 60);
+    small.noteContact(0.1, { id: 6 }, 800);
+    eq(small.update(1, [p0, hc(6, 1802)], 5000, 60), [], "petit contact : rien");
+  }
+
+  section("course — sens gauche/droite appris, jaune dédoublonné");
+  {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const lrn = new LateralSignLearner(store);
+    eq(lrn.sign, null, "rien appris au départ");
+    const meC = { id: 0, is_player: true, path_lateral: 0 };
+    // Voiture à droite du joueur (spotter : lat > 0) avec un path_lateral plus grand : « + = droite ».
+    for (let i = 0; i < 5; i++) lrn.observe(i * 20, [{ lat: 3, lon: 1, dv: 0, id: i + 1 }], true, [meC, { id: i + 1, is_player: false, path_lateral: 3.2 }]);
+    eq(lrn.sign, null, "5 votes : pas encore");
+    lrn.observe(200, [{ lat: -3, lon: 0, dv: 0, id: 9 }], true, [meC, { id: 9, is_player: false, path_lateral: -2.8 }]);
+    eq(lrn.sign, 1, "6 votes concordants : + = droite");
+    eq(mem.get("lmu.pathLateralSign"), "1", "retenu d'une séance à l'autre");
+    eq(new LateralSignLearner(store).sign, 1, "relu au démarrage");
+    const raw = new LateralSignLearner(null);
+    for (let i = 0; i < 10; i++) raw.observe(i * 20, [{ lat: 3, lon: 1, dv: 0, id: 1 }], false, [meC, { id: 1, is_player: false, path_lateral: 3 }]);
+    eq(raw.sign, null, "spotter non calibré : aucun vote");
+    const mixed = new LateralSignLearner(null);
+    for (let i = 0; i < 10; i++) mixed.observe(i * 20, [{ lat: 3, lon: 1, dv: 0, id: 1 }], true, [meC, { id: 1, is_player: false, path_lateral: i % 2 ? 3 : -3 }]);
+    eq(mixed.sign, null, "votes contradictoires : on ne tranche pas");
+    const once = new LateralSignLearner(null);
+    for (let i = 0; i < 10; i++) once.observe(i, [{ lat: 3, lon: 1, dv: 0, id: 1 }], true, [meC, { id: 1, is_player: false, path_lateral: 3 }]);
+    eq(once.sign, null, "même voiture côte à côte 10 s : un seul vote");
+    eq(trackSide(1, 4, 6), "right", "+ = droite, lat 4 : à droite");
+    eq(trackSide(-1, 4, 6), "left", "+ = gauche, lat 4 : à gauche");
+    eq(trackSide(1, -9, -6), "left", "hors piste à gauche");
+    eq(trackSide(1, 1, 6), "middle", "près du centre : en pleine piste");
+    eq(trackSide(null, 4, 6), null, "sens inconnu : pas de côté");
+    // Jaune de secteur : se tait près d'une épave annoncée depuis moins de 30 s.
+    const w = new HazardWatch();
+    const p0 = hc(0, 1000, { is_player: true });
+    w.update(0, [p0, hc(1, 1400)], 5000, 60);
+    w.update(4, [p0, hc(1, 1400)], 5000, 60);
+    eq(w.announcedNear(1450, 6, 5000), true, "épave dite à 50 m de là il y a 2 s : jaune tu");
+    eq(w.announcedNear(3000, 6, 5000), false, "ailleurs sur la piste : jaune dit");
+    eq(w.announcedNear(1450, 40, 5000), false, "plus de 30 s après : jaune dit");
+  }
+
+  section("radio — réponse de l'IA périmée");
+  eq(answerStale(5000, { track: "Spa", session: 10 }, { track: "Spa", session: 10 }), null, "5 s, même séance : dite");
+  eq(answerStale(13000, { track: "Spa", session: 10 }, { track: "Spa", session: 10 }), "late", "13 s : trop tardive");
+  eq(answerStale(2000, { track: "Spa", session: 10 }, { track: "Spa", session: 11 }), "session", "séance changée : jetée");
+  eq(answerStale(2000, null, null), null, "séance inconnue : jugée au délai seul");
+  eq(answerStale(3000, { track: "Spa", session: 10 }, { track: "Spa", session: 10, servicing: true }), "pitStop", "arrêt commencé : jetée");
+  eq(answerStale(3000, { track: "Spa", session: 10, servicing: true }, { track: "Spa", session: 10, servicing: true }), null, "question posée à l'arrêt : dite");
+
+  section("radio — réponse à « ça va ? » après un choc");
+  eq(classifyCrashReply("ca va", "fr"), "ok", "FR ça va");
+  eq(classifyCrashReply("oui je repars", "fr"), "ok", "FR oui je repars");
+  eq(classifyCrashReply("ca va pas", "fr"), "damage", "FR ça va pas");
+  eq(classifyCrashReply("non ca tire a droite", "fr"), "damage", "FR ça tire à droite");
+  eq(classifyCrashReply("l aileron est casse", "fr"), "damage", "FR aileron cassé");
+  eq(classifyCrashReply("rien de casse", "fr"), "ok", "FR rien de cassé");
+  eq(classifyCrashReply("combien d essence", "fr"), null, "FR vraie question : chemin habituel");
+  eq(classifyCrashReply("all good", "en"), "ok", "EN all good");
+  eq(classifyCrashReply("no problem", "en"), "ok", "EN no problem");
+  eq(classifyCrashReply("its pulling left", "en"), "damage", "EN pulling");
+  eq(classifyCrashReply("todo bien", "es"), "ok", "ES todo bien");
+  eq(classifyCrashReply("tira a la izquierda", "es"), "damage", "ES tira");
+  eq(classifyCrashReply("alles gut", "de"), "ok", "DE alles gut");
+  eq(classifyCrashReply("das auto zieht nach rechts", "de"), "damage", "DE zieht");
+  eq(classifyCrashReply("tutto bene", "it"), "ok", "IT tutto bene");
+  eq(classifyCrashReply("vibra tanto", "it"), "damage", "IT vibra");
+  eq(classifyCrashReply("tudo bem", "pt-PT"), "ok", "PT tudo bem");
+  eq(classifyCrashReply("esta puxando", "pt"), "damage", "PT puxando");
+  {
+    const wheel = (o: { flat?: boolean; detached?: boolean } = {}) => ({ flat: false, detached: false, ...o });
+    const f = damageFacts({ telemetry: { wheels: [wheel({ flat: true }), wheel(), wheel(), wheel()] } } as unknown as LiveData);
+    eq(f.flat, [0], "crevaison avant gauche relevée");
+    eq(noDamage(f), false, "dégât connu");
+    eq(noDamage(damageFacts({ telemetry: { wheels: [wheel(), wheel(), wheel(), wheel()] } } as unknown as LiveData)), null, "sans donnée du jeu : on ne sait pas");
+    const tt = ((k: string) => k) as never;
+    ok(damageReport({ telemetry: { wheels: [wheel({ flat: true }), wheel(), wheel(), wheel()] } } as unknown as LiveData, tt).includes("live.vPunctureWheel"), "point des dégâts : la crevaison");
+    ok(damageReport({ telemetry: { wheels: [wheel(), wheel(), wheel(), wheel()] } } as unknown as LiveData, tt).includes("live.spDamageUnknown"), "point des dégâts : donnée absente dite");
+    eq(questionOfKey("crash:check"), "crashCheck", "« ça va ? » ouvre une question");
+  }
+
+  section("qualif — tour annulé : une fois par sortie");
+  {
+    const g = new CancelledLapGate();
+    eq(g.onCancelled(3, true), false, "tour de sortie : jamais");
+    eq(g.onCancelled(4, false), true, "1er tour annulé de la sortie : dit");
+    eq(g.onCancelled(4, false), false, "seconde source, même tour : pas de doublon");
+    eq(g.onCancelled(6, false), false, "2e tour annulé de la sortie : tu");
+    eq(g.onLapDone(6, 101.2, 102.0), true, "… mais il aurait été le meilleur : dit à la ligne");
+    eq(g.onCancelled(7, false), false, "3e tour annulé");
+    eq(g.onLapDone(7, 103.5, 102.0), false, "plus lent que le meilleur : rien");
+    eq(g.onLapDone(4, 100, 102.0), false, "le tour déjà annoncé n'est pas redit");
+    g.newStint();
+    eq(g.onCancelled(12, false), true, "nouvelle sortie : de nouveau dit");
+  }
 
   section("course — points réguliers à la voix");
   eq(everyLaps("donne moi mon ecart a chaque tour", "fr"), 1, "FR chaque tour");
@@ -706,8 +1263,31 @@ function watch1202() {
   eq(axleLane(undefined, "rear"), null, "canal absent : rien");
 }
 
+function safetyTopics(): void {
+  section("sujets de sécurité : jamais sans réponse locale");
+  const cases: [string, string | null][] = [
+    ["est ce que j ai creve a l arriere", "damage"],
+    ["la voiture est bien abimee non", "damage"],
+    ["did i get a puncture", "damage"],
+    ["i think i have a flat tire", "damage"],
+    ["tengo un pinchazo", "damage"],
+    ["habe ich einen platten", "damage"],
+    ["ho una foratura", "damage"],
+    ["o pneu esta furado", "damage"],
+    ["j ai pris une penalite pour quoi", "penaltyStatus"],
+    ["is that a drive through", "penaltyStatus"],
+    ["penalite pour avoir abime le mur", "penaltyStatus"],
+    ["habe ich eine strafe bekommen", "penaltyStatus"],
+    ["je durcis la suspension arriere", null],
+    ["la roue avant gauche est froide", null],
+    ["c est quoi l ecart avec la 7", null],
+  ];
+  for (const [q, want] of cases) eq(safetyIntentOf(q), want, q);
+}
+
 export function run(): void {
   watch1202();
+  safetyTopics();
   messages();
   penalties();
   pressures();
@@ -715,6 +1295,7 @@ export function run(): void {
   pitTraffic();
   endgame();
   tyreEvents();
+  stopBrief();
   pitVoice();
   alarm();
   coexistAndCorners();

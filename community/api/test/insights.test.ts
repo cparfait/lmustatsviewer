@@ -48,18 +48,23 @@ describe("index des voitures", () => {
     ctx = await setup();
     await populate(ctx.app, 3, 78, 0.25, { car_model: "Voiture A" });
     await populate(ctx.app, 3, 79, 0.25, { car_model: "Voiture B" });
+    // 78 → 82 s : médiane 80 (102,24 %) ; la moyenne des 3 meilleurs (79 s) l'aurait mise 2e.
+    await populate(ctx.app, 5, 78, 1, { car_model: "Voiture C" });
   });
   after(() => ctx.close());
 
-  test("100 % = voiture la plus rapide ; moyenne des 3 meilleurs pilotes par voiture", async () => {
+  test("100 % = voiture la plus rapide ; médiane de tous les pilotes de chaque voiture", async () => {
     const res = await ctx.app.request("/api/v1/cars?class=GT3");
     assert.equal(res.status, 200);
-    const body = (await res.json()) as { layouts: unknown[]; cars: { car_model: string; avg_pct: number; worst_pct: number; tracks: number; cells: ({ pct: number; drivers: number } | null)[] }[] };
+    const body = (await res.json()) as { layouts: unknown[]; cars: { car_model: string; avg_pct: number; worst_pct: number; tracks: number; cells: ({ pct: number; drivers: number; best: number } | null)[] }[] };
     assert.equal(body.layouts.length, 1);
-    assert.deepEqual(body.cars.map((c) => c.car_model), ["Voiture A", "Voiture B"]);
+    assert.deepEqual(body.cars.map((c) => c.car_model), ["Voiture A", "Voiture B", "Voiture C"]);
     assert.equal(body.cars[0].avg_pct, 100);
     assert.equal(body.cars[1].avg_pct, 101.28);
     assert.equal(body.cars[1].cells[0]?.drivers, 3);
+    assert.equal(body.cars[2].avg_pct, 102.24);
+    assert.equal(body.cars[2].cells[0]?.drivers, 5);
+    assert.equal(body.cars[2].cells[0]?.best, 78);
   });
 
   test("classe absente → 400", async () => {

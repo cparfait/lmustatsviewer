@@ -68,7 +68,15 @@ export async function createSetupVersion(args: {
   setupType?: string;
 }): Promise<SetupEntry> {
   const { entry, patches, label, notes } = args;
-  const name = safeSetupName(args.name ?? nextVersionName(baseName(entry)));
+  // Nom libre dans le dossier du circuit (toutes voitures) : un 2ᵉ essai depuis le même
+  // setup redonnait « Base V2 », déjà pris, et la création échouait.
+  let name = safeSetupName(args.name ?? nextVersionName(baseName(entry)));
+  if (!args.name) {
+    const taken = new Set(
+      (await setupsApi.entries(null, args.circuit ?? entry.circuit).catch(() => [] as SetupEntry[])).map((e) => baseName(e).toLowerCase()),
+    );
+    for (let i = 0; i < 50 && taken.has(name.toLowerCase()); i++) name = safeSetupName(nextVersionName(name));
+  }
   const copy = await setupsApi.duplicate(entry.id, name, args.circuit);
   if (args.setupType && args.setupType !== copy.setup_type) {
     await setupsApi.setType(copy.id, args.setupType);

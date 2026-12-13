@@ -20,6 +20,9 @@ use crate::error::AppError;
 
 const ROUTE_MENU_GET: &str = "/rest/garage/PitMenu/receivePitMenu";
 const ROUTE_MENU_SET: &str = "/rest/garage/PitMenu/loadPitMenu";
+
+/** Sérialise les écritures du menu des stands (lecture-modification-écriture). */
+static MENU_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// Chargement d'un setup par le jeu : `PUT` du nom (« Dossier\\Nom » ou « Nom »,
 /// texte brut), comme l'écran du garage. Relevé chez un autre outil, à confirmer.
 const ROUTE_SETUP_LOAD: &str = "/rest/garage/setup";
@@ -151,6 +154,10 @@ pub async fn get_pit_menu() -> Result<Vec<PitMenuItem>, AppError> {
 pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppError> {
     require_allowed(ROUTE_MENU_SET)?;
     tauri::async_runtime::spawn_blocking(move || {
+        // Le jeu reçoit le menu ENTIER à chaque écriture (lu, une ligne changée, renvoyé) :
+        // deux écrivains croisés (ordre vocal + énergie automatique) se réécrasaient.
+        // Une écriture à la fois, relecture comprise.
+        let _guard = MENU_WRITE.lock().unwrap_or_else(|e| e.into_inner());
         let client = build_client().ok_or_else(|| AppError::Internal("client HTTP".to_string()))?;
         let base = loopback_base(LMU_REST_PORT);
         let current = fetch_json(&client, &base, ROUTE_MENU_GET).map_err(err)?;
@@ -228,12 +235,18 @@ pub async fn load_setup_in_game(name: String) -> Result<bool, AppError> {
             return Err(code("refused"));
         }
         // Le jeu applique le setup en différé : quelques relectures.
-        let want = split_setup_name(&name).map(|(_, f)| f.to_lowercase()).unwrap_or_default();
+        // Dossier ET fichier : « Spa\Base » actif ne confirme pas « Monza\Base » demandé.
+        let (want_folder, want) = split_setup_name(&name)
+            .map(|(d, f)| (d.map(|x| x.to_lowercase()), f.to_lowercase()))
+            .unwrap_or_default();
         for _ in 0..4 {
             std::thread::sleep(std::time::Duration::from_millis(400));
             if let Ok(v) = fetch_json(&client, &base, ROUTE_SUMMARY) {
                 if let Ok(Parsed::Data(s)) = parse_summary(&v) {
-                    if s.file.to_lowercase() == want {
+                    let folder_ok = want_folder
+                        .as_deref()
+                        .map_or(true, |w| s.folder.as_deref().map(str::to_lowercase).as_deref() == Some(w));
+                    if s.file.to_lowercase() == want && folder_ok {
                         return Ok(true);
                     }
                 }

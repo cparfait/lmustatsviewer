@@ -44,6 +44,12 @@ export const usePrepStore = create<PrepStore>((set, get) => ({
   },
 }));
 
+/** Multiplicateur d'usure de la séance (x1 si inconnu ou hors plage). */
+function wearMultOf(d: LiveData): number {
+  const m = d.extended?.tire_mult;
+  return m != null && m > 0 && m <= 10 ? m : 1;
+}
+
 export function useRacePrep(): void {
   useEffect(() => {
     if (!isTauri()) return;
@@ -81,6 +87,7 @@ export function useRacePrep(): void {
         if (!combo) return;
         const lapDone = laps >= 0 && p.total_laps > laps;
         if (lapDone) {
+          engineer.tyreWear.setMultiplier(d.extended?.tire_mult);
           const w = wheelWear(d.telemetry?.wheels);
           if (w) wear.push(w);
         }
@@ -105,7 +112,8 @@ export function useRacePrep(): void {
             fuelPerLap: tel?.fuel_consumption,
             fuelCap: tel?.fuel_capacity,
             energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? (energyPerLap(d) ?? undefined) : undefined,
-            wearPerLap: wears.length ? Math.max(...wears) : undefined,
+            // Rangée en x1 : à la course, l'ingénieur la ramène au multiplicateur de la séance.
+            wearPerLap: wears.length ? Math.max(...wears) / wearMultOf(d) : undefined,
             pitLossS: pitLoss,
           });
           if (m !== out.m) out = { ...out, m };

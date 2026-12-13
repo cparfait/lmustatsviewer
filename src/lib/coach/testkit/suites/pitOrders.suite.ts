@@ -8,7 +8,8 @@ import { section, eq, ok } from "../assert";
 import type { PitMenuItem } from "@/lib/api";
 import { normalize, parsePitCommand, route } from "@/lib/engineer/router";
 import { dropCorrections, mentionsPit, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
-import { adjustItems, changesLabel, describeMenu, expandGlobalTyres, planAdjust, planPitCommand, planPitRequest, planTyreSet, planWheels, notesText, spokenPitChange, spokenPitLabel, stopTimeNote, stopWork } from "@/lib/engineer/pitVoice";
+import type { LiveData } from "@/lib/api";
+import { adjustItems, changesLabel, fuelAtBox, describeMenu, expandGlobalTyres, planAdjust, planPitCommand, planPitRequest, planTyreSet, planWheels, notesText, spokenPitChange, spokenPitLabel, stopTimeNote, stopWork } from "@/lib/engineer/pitVoice";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import { planStints } from "@/lib/racePlan/stintPlan";
 import { RetirementWatch, type RetireCar } from "@/lib/engineer/retirements";
@@ -146,6 +147,23 @@ export function run(): void {
     eq(r.changes[0]?.label, "+ 20.0L", "moitié de 60 L − 10 à bord → +20");
   }
   {
+    // Ordre donné en début de tour : 2,5 L brûlés avant le box → 7,5 L à l'arrivée.
+    const r = planPitRequest({ fuel: { kind: "laps", value: 8 } }, fuelMenu, { ...ctx, fuelAtBox: 7.5 }, t);
+    eq(r.changes[0]?.label, "+ 20.0L", "8 tours : 24 − 7,5 = 16,5 → +20");
+    const q = planPitRequest({ fuel: { kind: "laps", value: 8 } }, fuelMenu, { ...ctx, fuelNow: 14, fuelAtBox: 3 }, t);
+    eq(q.changes[0]?.label, "+ 30.0L", "14 L à bord mais 3 à l'arrivée : 21 manquants → +30 (avant : +10, ressorti court)");
+  }
+  section("ordres du stand — carburant à l'arrivée au box");
+  {
+    const base = { session: { track_length: 5000 }, telemetry: { fuel: 20, fuel_consumption: 4 } };
+    const at = (lapDist: number, inPits = false) =>
+      fuelAtBox({ ...base, standings: [{ is_player: true, lap_dist: lapDist, in_pits: inPits }] } as unknown as LiveData);
+    eq(at(1000), 16.8, "au 1/5 du tour : 20 − 4 × 0,8");
+    eq(at(4500), 19.6, "en fin de tour : presque tout");
+    eq(at(1000, true), 20, "dans la voie : l'essence actuelle");
+    eq(fuelAtBox({ standings: [], telemetry: { fuel: 12, fuel_consumption: 0 }, session: { track_length: 5000 } } as unknown as LiveData), 12, "sans conso : l'essence actuelle");
+  }
+  {
     const r = planPitRequest({ fuel: { kind: "none" } }, fuelMenu, ctx, t);
     eq(r.changes, [{ name: "FUEL:", index: 0, label: "+ 0.0L" }], "pas d'essence → +0");
     eq(r.notes, [{ key: "live.pitReqShort", vars: { n: 3, m: 12 } }], "pas d'essence : arrêt de plus");
@@ -192,6 +210,173 @@ export function run(): void {
 
   realGameMenu();
   userIdeas();
+  pressures();
+  repairFallback();
+}
+
+/** Pressions des pneus à la voix (2026-12-13) : six langues, unités, essieu / roue, plan, relecture. */
+function pressures(): void {
+  const p = (s: string, lang: string) => parsePitOrder(normalize(s, lang), lang);
+  const adj = (s: string, lang: string) => p(s, lang)?.adjust;
+  const F: ["fl", "fr"] = ["fl", "fr"];
+  const R: ["rl", "rr"] = ["rl", "rr"];
+
+  section("pressions — phrases (FR, variantes)");
+  eq(adj("Pressions à 167", "fr"), [{ part: "pressure", value: 167, unit: "kpa" }], "pressions à 167");
+  eq(adj("Pressions 167", "fr"), [{ part: "pressure", value: 167, unit: "kpa" }], "sans préposition");
+  eq(adj("Mets les pressions à 167", "fr"), [{ part: "pressure", value: 167, unit: "kpa" }], "avec verbe");
+  eq(p("Pressions avant à 165", "fr"), { adjust: [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }] }, "avant à 165 : pas un ordre de pneus");
+  eq(adj("Gonfle l'avant à 165", "fr"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "gonfle l'avant");
+  eq(adj("Pression arrière gauche à 1,7 bar", "fr"), [{ part: "pressure", wheels: ["rl"], value: 1.7, unit: "bar" }], "roue + bar (virgule dictée)");
+  eq(adj("Pression avant droite à 1 virgule 7", "fr"), [{ part: "pressure", wheels: ["fr"], value: 1.7, unit: "bar" }], "« virgule », bar déduit");
+  eq(adj("Pressions à 24", "fr"), [{ part: "pressure", value: 24, unit: "psi" }], "< 60 : psi déduit");
+  eq(adj("Pressions à 165 kilopascals", "fr"), [{ part: "pressure", value: 165, unit: "kpa" }], "kPa dit");
+  eq(adj("Pressions avant plus 2", "fr"), [{ part: "pressure", wheels: F, dir: 1, steps: 2 }], "plus 2");
+  eq(adj("Monte les pressions arrière de 1", "fr"), [{ part: "pressure", wheels: R, dir: 1, steps: 1 }], "monte de 1");
+  eq(adj("Baisse les pressions arrière de 2", "fr"), [{ part: "pressure", wheels: R, dir: -1, steps: 2 }], "baisse de 2");
+  eq(adj("Dégonfle un peu l'arrière", "fr"), [{ part: "pressure", wheels: R, dir: -1, steps: 1 }], "dégonfle : un cran");
+  eq(adj("Monte les pressions de 0,1 bar", "fr"), [{ part: "pressure", dir: 1, delta: 0.1, unit: "bar" }], "écart chiffré en bar");
+  eq(adj("Pressions avant à 165 et arrière à 170", "fr"), [
+    { part: "pressure", wheels: F, value: 165, unit: "kpa" },
+    { part: "pressure", wheels: R, value: 170, unit: "kpa" },
+  ], "deux essieux en une phrase");
+  eq(p("Le plein et pressions à 170", "fr"), { adjust: [{ part: "pressure", value: 170, unit: "kpa" }], fuel: { kind: "full" } }, "plein + pressions");
+
+  section("pressions — questions et constats (pas des ordres)");
+  eq(p("Mes pressions ?", "fr"), null, "« mes pressions ? » : question");
+  eq(p("Les pressions avant", "fr"), null, "sans valeur : question");
+  eq(p("Quelles pressions à l'avant", "fr"), null, "quelles pressions");
+  eq(p("Les pressions avant sont à 180", "fr"), null, "constat");
+  eq(route("Mes pressions ?", "fr").intent, "pressures", "route : la question des pressions");
+  eq(route("Pressions avant à 165", "fr").intent, "pitOrder", "route : ordre du stand");
+  ok(route("Rappelle-moi les pressions dans 5 minutes", "fr").intent !== "pitOrder", "rappel : pas un ordre");
+  eq(p("What are my pressures?", "en"), null, "EN question");
+  eq(route("My pressures", "en").intent, "pressures", "EN route question");
+
+  section("pressions — autres langues (variantes)");
+  eq(adj("Set the front pressures to 165", "en"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "EN fronts to 165");
+  eq(adj("Pressures 24 psi", "en"), [{ part: "pressure", value: 24, unit: "psi" }], "EN psi");
+  eq(adj("Rear left pressure 1.7 bar", "en"), [{ part: "pressure", wheels: ["rl"], value: 1.7, unit: "bar" }], "EN wheel bar");
+  eq(adj("Pressures up 2", "en"), [{ part: "pressure", dir: 1, steps: 2 }], "EN up 2");
+  eq(adj("Inflate the rears by 2", "en"), [{ part: "pressure", wheels: R, dir: 1, steps: 2 }], "EN inflate the rears");
+  eq(adj("Presiones delanteras a 165", "es"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "ES delanteras");
+  eq(adj("Sube las presiones traseras 2", "es"), [{ part: "pressure", wheels: R, dir: 1, steps: 2 }], "ES sube 2");
+  eq(adj("Presión trasera izquierda a 1,7 bares", "es"), [{ part: "pressure", wheels: ["rl"], value: 1.7, unit: "bar" }], "ES rueda + bares");
+  eq(adj("Reifendruck vorne auf 165", "de"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "DE vorne auf 165");
+  eq(adj("Druck hinten 2 runter", "de"), [{ part: "pressure", wheels: R, dir: -1, steps: 2 }], "DE 2 runter");
+  eq(adj("Druck vorne links auf 1,7 bar", "de"), [{ part: "pressure", wheels: ["fl"], value: 1.7, unit: "bar" }], "DE Rad + bar");
+  eq(adj("Pressioni anteriori a 165", "it"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "IT anteriori");
+  eq(adj("Gonfia le posteriori di 2", "it"), [{ part: "pressure", wheels: R, dir: 1, steps: 2 }], "IT gonfia");
+  eq(adj("Abbassa le pressioni di 1", "it"), [{ part: "pressure", dir: -1, steps: 1 }], "IT abbassa");
+  eq(adj("Pressões dianteiras em 165", "pt"), [{ part: "pressure", wheels: F, value: 165, unit: "kpa" }], "PT dianteiras em 165");
+  eq(adj("Calibra os traseiros em 24 psi", "pt"), [{ part: "pressure", wheels: R, value: 24, unit: "psi" }], "PT calibra psi");
+  eq(adj("Aumenta a pressão dianteira esquerda em 2", "pt"), [{ part: "pressure", wheels: ["fl"], dir: 1, steps: 2 }], "PT aumenta em 2 : écart");
+  eq(p("Quais são minhas pressões", "pt"), null, "PT question");
+
+  // Menu à quatre lignes de pression (kPa, 130 → 180, « 137 (+1) »), sur 136.
+  const opts = Array.from({ length: 51 }, (_, i) => `${130 + i}${i > 6 ? ` (+${i - 6})` : i < 6 ? ` (${i - 6})` : ""}`);
+  const line = (n: string, current = 6): PitMenuItem => ({ name: n, current, options: opts });
+  const pm: PitMenuItem[] = [line("FL PRESS:"), line("FR PRESS:"), line("RL PRESS:"), line("RR PRESS:"), { name: "TIRES:", current: 0, options: ["No Change", "Medium"] }];
+  const ch = (n: string, v: number, label: string) => ({ name: n, index: v - 130, label });
+  const plan = (o: Parameters<typeof planPitRequest>[0]) => planPitRequest(o, pm, {}, t);
+
+  section("pressions — plan sur le menu (kPa)");
+  eq(adjustItems(pm, "pressure").map((m) => m.name), ["FL PRESS:", "FR PRESS:", "RL PRESS:", "RR PRESS:"], "quatre lignes de pression");
+  eq(planPitCommand("pitTyresAll", pm), { changes: [{ name: "TIRES:", index: 1, label: "Medium" }] }, "pressions hors des lignes de pneus");
+  {
+    const lbl = "live.pitPressFront(v=165,wheel=live.pitSayAtFL)";
+    const r = plan({ adjust: [{ part: "pressure", wheels: ["fl", "fr"], value: 165, unit: "kpa" }] });
+    eq(r.changes, [ch("FL PRESS:", 165, lbl), ch("FR PRESS:", 165, lbl)], "avant à 165 : deux lignes");
+    eq(changesLabel(r.changes, t), lbl, "relecture groupée par essieu");
+  }
+  {
+    const lbl = "live.pitPressAll(v=170,wheel=live.pitSayAtFL)";
+    const r = plan({ adjust: [{ part: "pressure", value: 1.7, unit: "bar" }] });
+    eq(r.changes.map((c) => `${c.name}${c.index}`), ["FL PRESS:40", "FR PRESS:40", "RL PRESS:40", "RR PRESS:40"], "1,7 bar → 170 kPa, quatre lignes");
+    eq(changesLabel(r.changes, t), lbl, "relecture : les quatre en une fois");
+  }
+  {
+    const r = plan({ adjust: [{ part: "pressure", value: 24, unit: "psi" }] });
+    eq(r.changes[0].index, 165 - 130, "24 psi → 165 kPa");
+  }
+  {
+    const r = plan({ adjust: [{ part: "pressure", wheels: ["fl", "fr"], value: 165, unit: "kpa" }, { part: "pressure", wheels: ["rl", "rr"], value: 170, unit: "kpa" }] });
+    eq(changesLabel(r.changes, t), "live.pitPressFront(v=165,wheel=live.pitSayAtFL), live.pitPressRear(v=170,wheel=live.pitSayAtRL)", "deux essieux relus");
+  }
+  {
+    const r = plan({ adjust: [{ part: "pressure", wheels: ["fl", "rr"], value: 160, unit: "kpa" }] });
+    eq(changesLabel(r.changes, t), "live.pitPressWheel(v=160,wheel=live.pitSayAtFL), live.pitPressWheel(v=160,wheel=live.pitSayAtRR)", "roues dites une à une");
+  }
+  eq(plan({ adjust: [{ part: "pressure", wheels: ["rl", "rr"], dir: 1, steps: 2 }] }).changes.map((c) => c.label), ["live.pitPressRear(v=138,wheel=live.pitSayAtRL)", "live.pitPressRear(v=138,wheel=live.pitSayAtRL)"], "+2 crans : 136 → 138");
+  eq(plan({ adjust: [{ part: "pressure", dir: 1, delta: 0.1, unit: "bar" }] }).changes[0].index, 146 - 130, "+0,1 bar = 10 crans de 1 kPa");
+  {
+    const top = pm.map((m) => (m.name.includes("PRESS") ? { ...m, current: 50 } : m));
+    const r = planPitRequest({ adjust: [{ part: "pressure", dir: 1 }] }, top, {}, t);
+    eq(r.changes, [], "au maximum : rien");
+    eq(r.notes, [{ key: "live.pitPressMax", vars: { what: "live.pressWhat.all" } }], "borne haute dite une fois");
+  }
+  eq(plan({ adjust: [{ part: "pressure", wheels: ["fl", "fr"], value: 136, unit: "kpa" }] }).notes, [{ key: "live.pitPressSame", vars: { what: "live.pressWhat.front", v: "136" } }], "déjà à 136");
+  {
+    const r = plan({ adjust: [{ part: "pressure", wheels: ["fl", "fr"], dir: -1, steps: 10 }] });
+    eq(r.changes[0].index, 0, "−10 : plafonné au minimum du menu");
+  }
+
+  section("pressions — menu réel (une seule ligne, roues absentes)");
+  const real: PitMenuItem[] = [
+    { name: "FL TIRE:", current: 0, options: ["Aucun changement", "Neuf Medium "] },
+    { name: "FL PRESS:", current: 0, options: ["136", "137 (+1)"] },
+  ];
+  {
+    const r = planPitRequest({ adjust: [{ part: "pressure", value: 137, unit: "kpa" }] }, real, {}, t);
+    eq(r.changes, [{ name: "FL PRESS:", index: 1, label: "live.pitPressWheel(v=137,wheel=live.pitSayAtFL)" }], "seule la ligne présente");
+    eq(r.notes, [
+      { key: "live.pitPressNoItem", vars: { what: "live.pressWhat.fr" } },
+      { key: "live.pitPressNoItem", vars: { what: "live.pressWhat.rear" } },
+    ], "lignes absentes dites");
+    const none = planPitRequest({ adjust: [{ part: "pressure", value: 137, unit: "kpa" }] }, real.slice(0, 1), {}, t);
+    eq(none.notes, [{ key: "live.pitPressNoItem", vars: { what: "live.pressWhat.all" } }], "aucune ligne de pression");
+  }
+  {
+    // Menu en psi (grandeur des options) : la valeur dite en kPa est convertie.
+    const psi: PitMenuItem[] = [{ name: "FL PRESS:", current: 0, options: Array.from({ length: 11 }, (_, i) => `${20 + i}`) }];
+    const r = planPitRequest({ adjust: [{ part: "pressure", wheels: ["fl"], value: 170, unit: "kpa" }] }, psi, {}, t);
+    eq(r.changes[0].index, 5, "170 kPa ≈ 24,7 psi → 25");
+  }
+
+  section("pressions — variantes dites (une seule formulation)");
+  {
+    const tv = ((k: string) => (k.startsWith("live.pitPress") ? "A {{v}} | B {{v}} | C {{v}}" : k)) as never;
+    const r = planPitRequest({ adjust: [{ part: "pressure", value: 165, unit: "kpa" }] }, pm, {}, tv);
+    ok(r.changes.length === 4 && !r.changes[0].label.includes("|"), "relecture : une formulation");
+    const n = notesText([{ key: "live.pitPressMax", vars: { what: "x" } }], tv);
+    ok(!n.includes("|") && /^[ABC] /.test(n), "remarque : une formulation");
+  }
+}
+
+/** Réparations : repli sur la réparation complète, suspension et aéro dans les six langues. */
+function repairFallback(): void {
+  const p = (s: string, lang: string) => parsePitOrder(normalize(s, lang), lang);
+  section("réparations — carrosserie absente du menu");
+  const noBody: PitMenuItem[] = [{ name: "DAMAGE:", current: 0, options: ["Ne pas réparer", "Tout réparer"] }];
+  eq(planPitCommand("pitRepairBody", noBody), { changes: [{ name: "DAMAGE:", index: 1, label: "Tout réparer" }], note: "live.pitRepairBodyFallback" }, "repli : réparation complète annoncée");
+  {
+    const r = planPitRequest({ repair: "body" }, noBody, {}, t);
+    eq(r.changes, [{ name: "DAMAGE:", index: 1, label: "Tout réparer" }], "ordre complet : réparation complète");
+    eq(r.notes, [{ key: "live.pitRepairBodyFallback" }], "ordre complet : repli dit");
+  }
+  eq(planPitCommand("pitRepairBody", [{ name: "DAMAGE:", current: 0, options: ["N/A"] }]), { error: "noOption" }, "menu « N/A » : rien ne change");
+  eq(planPitCommand("pitRepairBody", [{ name: "DAMAGE:", current: 0, options: ["Ne pas réparer", "Réparer la carrosserie", "Tout réparer"] }]), { changes: [{ name: "DAMAGE:", index: 1, label: "Réparer la carrosserie" }] }, "carrosserie présente : pas de repli");
+
+  section("réparations — suspension et aéro (variantes, 6 langues)");
+  for (const [s, lang, want] of [
+    ["Répare la suspension", "fr", "all"], ["Répare-moi les suspensions", "fr", "all"], ["Remets tout en état", "fr", "all"],
+    ["Répare juste l'aéro", "fr", "body"], ["Que l'aéro", "fr", "body"],
+    ["Fix the suspension", "en", "all"], ["Suspension repair", "en", "all"], ["Just the aero", "en", "body"],
+    ["Repara la suspensión", "es", "all"], ["Solo la aerodinámica", "es", "body"],
+    ["Aufhängung reparieren", "de", "all"], ["Nur die Aero", "de", "body"],
+    ["Ripara la sospensione", "it", "all"], ["Solo l'aero", "it", "body"],
+    ["Conserta a suspensão", "pt", "all"], ["Só a aerodinâmica", "pt", "body"],
+  ] as const) eq(p(s, lang)?.repair, want, `${lang} « ${s} »`);
 }
 
 /** Idées d'un utilisateur (2026-12-09) : côtés, roues, aileron, grille, écopes, ratio, prochain arrêt, abandons. */

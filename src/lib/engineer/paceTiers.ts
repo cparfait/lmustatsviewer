@@ -118,9 +118,13 @@ export async function loadPaceTiers(
   return buildTiers(await loadDryDetail(track, liveClass, get));
 }
 
-/** Meilleur temps d'un détail de combo (s), ou null si le classement n'est pas établi. */
-export function communityBestOf(detail: Pick<CommunityDetail, "ranked" | "best"> | null): number | null {
-  const v = detail?.ranked ? Number(detail.best?.time) : NaN;
+/**
+ * Meilleur temps d'un détail de combo (s), ou null s'il n'y en a pas. Un seul chrono
+ * suffit : c'est un temps réel, pas un centile, le seuil `ranked` ne vaut que pour les
+ * paliers (Cris, 2026-12-13 : « un meilleur temps suffit »).
+ */
+export function communityBestOf(detail: Pick<CommunityDetail, "best"> | null): number | null {
+  const v = Number(detail?.best?.time);
   return v > 0 && isFinite(v) ? v : null;
 }
 

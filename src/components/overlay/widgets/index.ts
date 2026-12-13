@@ -23,6 +23,8 @@ import { CornerCoachWidget } from "./CornerCoachWidget";
 import { RadioWidget } from "./RadioWidget";
 import { StintLapsWidget } from "./StintLapsWidget";
 import { ChatWidget } from "./ChatWidget";
+import { PitStopWidget } from "./PitStopWidget";
+import { TrafficWidget } from "./TrafficWidget";
 
 export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
   telemetry: TelemetryWidget,
@@ -47,4 +49,6 @@ export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
   radio: RadioWidget,
   stintlaps: StintLapsWidget,
   chat: ChatWidget,
+  pitstop: PitStopWidget,
+  traffic: TrafficWidget,
 };

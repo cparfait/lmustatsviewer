@@ -7,7 +7,9 @@
 import { section, eq, ok } from "../assert";
 import type { LabLap, LiveData, SetupStats, RaceActivityRow, RecordOverviewRow, SetupEntry, SvmFile } from "@/lib/api";
 import { garageDiffs, learnableEntries, learnFromRest, learnFromSvm, resolveIndex, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
-import { editedPatches, leverState, restTop, unknownLevers } from "@/lib/setupAssistant";
+import { appliedDelta, applyChanges, editedPatches, leverState, restTop, unknownLevers } from "@/lib/setupAssistant";
+import { sameVehicle, vehKey } from "@/lib/setupBounds";
+import { FIXED } from "@/lib/setupNotches";
 import { auditPatches, auditSettings, inertParams, parseAuditReply } from "@/lib/setupAudit";
 import { planProfile, profileForStyle } from "@/lib/setupProfiles";
 import { countFixed, displayOf, indexOf, isFixedParam, keyFigures, notesOf } from "@/lib/setupView";
@@ -166,10 +168,21 @@ function audit(): void {
     "figé, stratégie, gomme, états, cran 0 non prouvé et hybride sur GT3 écartés ; paire au même cran fusionnée",
   );
   eq(
-    parseAuditReply('{"summary":"","changes":[{"id":"SUSPENSION.FrontCamberSetting","move":"more negative camber","steps":1,"reason":""}]}', auditSettings(amg))?.changes.map((c) => c.id),
+    parseAuditReply('{"summary":"","changes":[{"id":"SUSPENSION.FrontCamberSetting","move":"index down","steps":1,"reason":""}]}', auditSettings(amg))?.changes.map((c) => c.id),
     ["FRONT.CamberSetting"],
     "id mal recopié mais sans ambiguïté : retrouvé",
   );
+  {
+    // Carrossage : le sens d'index dépend de la voiture (BMW Hypercar : index plus haut = plus négatif).
+    const cam = (sts: ReturnType<typeof auditSettings>) => sts.find((x) => x.id === "FRONT.CamberSetting");
+    eq(cam(auditSettings(amg))?.opaque, true, "carrossage sans table des crans : sens inconnu, pas de mot « plus négatif »");
+    const id = (sec: string) => `${sec}.CamberSetting`;
+    const up = { displays: { "20": "-1.5 deg", "21": "-1.4 deg" } };
+    const down = { displays: { "20": "-1.0 deg", "21": "-1.1 deg" } };
+    const tbl = (e: typeof up) => ({ [id("FRONTLEFT")]: e, [id("FRONTRIGHT")]: e });
+    eq(cam(auditSettings(amg, null, tbl(up)))?.down, "more negative camber", "valeur qui monte avec l'index : −1 = plus négatif");
+    eq(cam(auditSettings(amg, null, tbl(down)))?.up, "more negative camber", "valeur qui descend avec l'index (BMW) : +1 = plus négatif");
+  }
   const pair = auditSettings(amg).find((s) => s.id === "FRONT.CamberSetting")!;
   eq(
     auditPatches([pair], [{ id: pair.id, dir: -1, steps: 1, reason: "" }]).map((s) => `${s.name}:${s.params[0].value}`),
@@ -609,6 +622,27 @@ function drivenStats(): void {
   setAsciiSetupNames(true);
 }
 
+function auditFixes(): void {
+  section("atelier — audit des setups (voiture exacte, butées par roue, noms libres)");
+  eq(vehKey("C:\\LMU\\Installed\\Vehicles\\ORECA_07\\1.31\\ORECA07_WEC.VEH"), "oreca_07/oreca07_wec", "VEH du .svm : dossier/fichier");
+  eq(vehKey("ORECA_07/1.31/ORECA07_ELMS.VEH"), "oreca_07/oreca07_elms", "vehFile du jeu : même clé");
+  eq(sameVehicle("ORECA_07/1.31/ORECA07_ELMS.VEH", "C:\\x\\Vehicles\\ORECA_07\\1.31\\ORECA07_WEC.VEH"), false, "deux LMP2 « Oreca 07 » : pas les mêmes bornes");
+  eq(sameVehicle("ORECA_07/1.41/ORECA07_WEC.VEH", "C:\\x\\Vehicles\\ORECA_07\\1.31\\ORECA07_WEC.VEH"), true, "même voiture, autre version du jeu");
+  eq(sameVehicle(null, "x.veh"), null, "fichier inconnu : on retombe sur le nom");
+  // Butée commune = celle de l'AV (11 crans) : la roue AR à 15 n'y est pas ramenée.
+  const vals = [
+    { section: "FRONTLEFT", key: "SlowBumpSetting", index: 9, display: "" },
+    { section: "REARLEFT", key: "SlowBumpSetting", index: 15, display: "" },
+  ];
+  const up = applyChanges([{ values: vals, delta: 2, max: 10 }]);
+  const val = (sec: string) => up.find((x) => x.name === sec)?.params[0]?.value;
+  eq([val("FRONTLEFT"), val("REARLEFT")], ["10", "15"], "+2 près de la butée : AV bornée à 10, AR gardée à 15");
+  eq(appliedDelta(up, vals), 1, "la note dit +1 (un seul cran écrit), pas +2");
+  const down = applyChanges([{ values: vals, delta: -1, max: 10 }]);
+  eq(down.find((x) => x.name === "REARLEFT")?.params[0]?.value, "14", "−1 sur la roue AR au-delà de la butée commune : 14");
+  ok(FIXED.test("nicht einstellbar") && FIXED.test("Non réglable") && FIXED.test("Non regolabile"), "réglage figé reconnu dans les langues du jeu");
+}
+
 export function run(): void {
   loaded();
   drivenStats();
@@ -623,6 +657,7 @@ export function run(): void {
   achievements();
   compareAi();
   compareRules();
+  auditFixes();
   driverHue();
   i18nKeys();
 }

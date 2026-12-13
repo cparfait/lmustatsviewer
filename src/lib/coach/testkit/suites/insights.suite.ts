@@ -277,6 +277,57 @@ export function run(): void {
     ok(r.symptoms.some((x) => x.symptom === "bottoming"), "talonnage déduit de la plateforme");
   }
 
+  section("Analyses — talonnage : deux roues, hors vibreur");
+  {
+    const run = (ride: (d: number) => number[], surface: (d: number) => number[]) => {
+      const rec = new ChassisRecorder();
+      let t = 0;
+      for (let lap = 1; lap <= 5; lap++) {
+        for (let d = 0; d < 3000; d += 25) {
+          rec.feed({ ...({} as ChassisSample), t, lap, dist: d, speed: 220, steer: 0, gLat: 0, bodySlip: 0, brake: 0, throttle: 1, slipFront: 0, slipRear: 0, ratio: [0, 0, 0, 0], ride: ride(d) as ChassisSample["ride"], defl: [0.05, 0.05, 0.05, 0.05], surface: surface(d) as ChassisSample["surface"], inPits: false });
+          t += 0.03;
+        }
+      }
+      return rec.report().bottoming;
+    };
+    const low = (d: number) => (d >= 1000 && d <= 1050 ? [0.002, 0.002, 0.04, 0.04] : [0.02, 0.02, 0.05, 0.05]);
+    const oneLow = (d: number) => (d >= 1000 && d <= 1050 ? [0.002, 0.02, 0.04, 0.04] : [0.02, 0.02, 0.05, 0.05]);
+    const flat = () => [0, 0, 0, 0];
+    const kerbAt = (d: number) => (d >= 1000 && d <= 1050 ? [5, 0, 0, 0] : [0, 0, 0, 0]);
+    ok(run(low, flat).some((z) => z.axle === "front"), "deux roues avant en butée : talonnage");
+    eq(run(low, kerbAt).length, 0, "sur vibreur : pas de talonnage");
+    eq(run(oneLow, flat).length, 0, "une seule roue basse : pas de talonnage");
+  }
+
+  section("Analyses — lacet au freinage, roue intérieure (à calibrer)");
+  {
+    const run = (f: (d: number) => Partial<ChassisSample>) => {
+      const rec = new ChassisRecorder();
+      let t = 0;
+      for (let lap = 1; lap <= 5; lap++) {
+        for (let d = 0; d < 3000; d += 25) {
+          rec.feed({ ...({} as ChassisSample), t, lap, dist: d, speed: 150, steer: 0, gLat: 0, bodySlip: 0, brake: 0, throttle: 0, slipFront: 0, slipRear: 0, ratio: [0, 0, 0, 0], ride: [0.03, 0.03, 0.05, 0.05], defl: [0.05, 0.05, 0.05, 0.05], surface: [0, 0, 0, 0], inPits: false, ...f(d) });
+          t += 0.03;
+        }
+      }
+      return rec.report();
+    };
+    const yaw = run((d) => (d >= 1000 && d < 1100 ? { brake: 0.8, yawRate: 0.2 } : {}));
+    ok((yaw.electronics?.yawBrakePerLap ?? 0) >= 1, "arrière qui se dérobe au freinage droit : compté");
+    ok(yaw.symptoms.some((x) => x.symptom === "brakeInstability"), "→ freinage instable, sans blocage");
+    const turning = run((d) => (d >= 1000 && d < 1100 ? { brake: 0.8, yawRate: 0.2, steer: 0.2 } : {}));
+    eq(turning.electronics?.yawBrakePerLap ?? 0, 0, "lacet en virage : pas compté");
+    const curve = run((d) => (d >= 1000 && d < 1100 ? { brake: 0.8, speed: 250, gLat: 0.7, yawRate: 0.12 } : {}));
+    eq(curve.electronics?.yawBrakePerLap ?? 0, 0, "courbe rapide volant droit : le lacet de trajectoire est retiré");
+    const inner = run((d) =>
+      d >= 1000 && d < 1100
+        ? { throttle: 1, speed: 120, gLat: 0.8, ratio: [0, 0, 0.2, 0.02] as ChassisSample["ratio"], defl: [0.05, 0.05, 0.02, 0.07] as ChassisSample["defl"] }
+        : {},
+    );
+    ok((inner.electronics?.innerSpinsPerLap ?? 0) >= 1, "roue intérieure seule qui patine : comptée à part");
+    eq(inner.electronics?.spinsPerLap ?? 0, 0, "… et retirée du patinage des deux roues");
+  }
+
   section("Analyses — contexte du Coach IA");
   {
     const txt = insightsContext({

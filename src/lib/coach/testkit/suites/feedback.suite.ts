@@ -13,7 +13,7 @@ import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-co
 import { buildLiveContext } from "@/lib/ai/context/live-context";
 import { lastPbInfo, trackCarSummaryText, trackOtherCarsText, trackSessionsText } from "@/lib/ai/context/driver-history-context";
 import type { SessionListRow, SetupGroup, SetupSummary, TrackCarSummaryRow } from "@/lib/api";
-import { communityCarIndexText, communityCombos, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, playerVsLeaderText, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
+import { communityCarIndexText, communityCombos, communityCompareTable, isCommunityCarQuestion, isSetupQuestion, leaderboardCombos, mentionKeywords, mostDrivenCombos, normalizeSpokenClasses, ohneSpeedText, pickBaseSetup, playerVsLeaderText, recentSessionsText, tracksInQuestion, unknownClassNote } from "@/lib/ai/context/general-context";
 import { parseCoachChart, splitCharts } from "@/lib/ai/coachCharts";
 import type { PaceBenchmark } from "@/lib/ohne_speed";
 import { addHrefLink, addLapLink, addTrackMention, communityComboHref, splitAnswer, splitLapTimes, type LapLinks } from "@/lib/ai/lapLinks";
@@ -72,6 +72,18 @@ export function run(): void {
     const g = predictPitExit(d, 15, false)!;
     eq(g.currentPos, 3, "général : comportement historique");
     eq(g.lost, 2, "général : la GT3 compte aussi");
+  }
+
+  section("spotter.predictPitExit : trafic d'autres classes à la sortie");
+  {
+    // Piste de 6 000 m en 100 s (60 m/s) ; perte au stand 25 s → je ressors autour des
+    // voitures que je précède de 15 à 27 s (900 à 1 620 m derrière moi).
+    const me = car({ position: 3, class_position: 1, is_player: true, vehicle_class: "Hypercar", time_behind_leader: 30, last_lap_time: 100, best_lap_time: 100, lap_dist: 3000 });
+    const gt = (d: number, extra: Partial<LiveStanding> = {}) => car({ position: 9, vehicle_class: "GT3", time_behind_leader: 200, lap_dist: d, ...extra });
+    const st = [me, gt(2000), gt(1800), gt(1500, { in_pits: true }), gt(2900), gt(1300, { vehicle_class: "Hypercar" })];
+    const d = { standings: st, session: { track_length: 6000 } } as unknown as LiveData;
+    eq(predictPitExit(d, 25, true)!.traffic, 2, "deux GT3 dans la fenêtre ; celle aux stands, celle trop près et l'Hypercar ne comptent pas");
+    eq(predictPitExit({ standings: st } as unknown as LiveData, 25, true)!.traffic, null, "sans longueur de piste : inconnu");
   }
 
   section("engineer.greenIsNews");
@@ -141,13 +153,16 @@ export function run(): void {
     // « Compare à mes autres courses ici » : sessions du circuit en autres voitures.
     const sess = (id: number, car: string, best: number | null, pos = 0): SessionListRow =>
       ({ session_id: id, session_type: "Race", timestamp: 1761400000 + id, car, car_class: "GT3",
-        best_lap: best, class_position: pos, class_participants: pos ? 12 : 0 }) as SessionListRow;
+        best_lap: best, class_position: pos, class_participants: pos ? 12 : 0, setting: "Multiplayer" }) as SessionListRow;
     const list = [sess(818, "BMW M4 LMGT3", 114.1732, 3), sess(675, "Oreca 07", 149.13), sess(676, "Porsche 911 GT3 R LMGT3", null), sess(674, "Oreca 07", 109.73)];
     const sl: LapLinks = new Map();
     const st = trackSessionsText(list, "Oreca 07", 674, sl);
     ok(st.includes("BMW M4 LMGT3 (GT3): 1:54.173 · P3/12 in class"), "autre voiture : meilleur tour et place en classe");
     ok(st.includes("no timed lap") && !st.includes("Oreca"), "sans tour chronométré signalé ; voiture de la session exclue");
     ok(st.includes("not comparable"), "rappel : temps d'une autre classe non comparables");
+    // Course hors ligne (contre l'IA) : la place est tue, la séance marquée « offline ».
+    const off = trackSessionsText([{ ...sess(819, "BMW M4 LMGT3", 114.5, 1), setting: "RaceWeekend" }], "Oreca 07");
+    ok(off.includes("offline session") && !off.includes("P1/"), "course locale : pas de place en classe");
     eq(sl.get("1:54.173")?.sessionId, 818, "temps cité → sa session");
     eq(trackSessionsText(list.slice(1, 2), "Oreca 07", 674), "", "seulement la voiture courante → rien");
     // Gros joueur : bilan SQL par voiture (`get_track_car_summary`), quel que soit le nombre de séances.
@@ -283,6 +298,25 @@ export function run(): void {
     );
     eq(driven.map((r) => `${r.track}|${r.car}`).join(" / "), "Spa|Mercedes-AMG LMGT3 / Monza|Ferrari 296",
       "Spa (8 séances cumulées) avant Monza (7), meilleur record ; pas de tour → ignoré");
+    eq(driven[0].sessions_count, 8, "séances cumulées sur le combo, toutes voitures");
+    // Tableau calculé par l'app : trié du mieux au moins bien classé, marques posées par l'app.
+    const pos = (rank: number, drivers: number) =>
+      ({ version: "1.3", drivers, rank, top_pct: Math.round((rank / drivers) * 100), gap_best: 5, gap_median: 1 });
+    const fuji = { ...row("Mercedes-AMG LMGT3", 106.53, 6, "Fuji"), optimal_lap: 106.1, record_date: 1_765_000_000 };
+    const table = communityCompareTable(
+      [
+        { record: fuji, ref: { pos: pos(114, 124), step: { drivers: 5, lap: 105.9, target: [35, 40, 30.9], gaps: [0.1, 0.4, 0.13], worst: 1 } } },
+        { record: { ...row("Oreca 07", 134.232, 12), car_class: "LMP2" }, ref: { pos: pos(37, 45), step: null } },
+        { record: row("BMW M4 LMGT3", 140, 3, "Monza"), ref: { pos: pos(5, 50), step: null } },
+        { record: row("Ferrari 296", 100, 2, "Imola"), ref: { pos: pos(60, 80), step: null } },
+      ],
+      1_765_000_000 + 10 * 86400,
+    );
+    const tl = table.split("\n");
+    ok(tl.some((l) => l.startsWith("1. [STRONGEST] Monza")) && tl.some((l) => l.startsWith("2. [STRONGEST] Imola")), "les 2 mieux classés marqués en tête");
+    ok(tl.some((l) => l.startsWith("4. [WEAKEST] Fuji")) && tl.some((l) => l.startsWith("3. [WEAKEST] Spa")), "rang 114/124 = le plus faible, jamais un point fort");
+    ok(table.includes("biggest loss S2 +0.400 s") && table.includes("0.430s from consistency"), "secteur le plus coûteux et gain de régularité");
+    ok(table.includes("6 sessions on this combo") && table.includes("(10 days ago)"), "séances et âge du record");
     // Référence communautaire hors séance : combos retenus (voiture citée, meilleur par tracé × classe).
     const spa = [
       row("BMW M4 LMGT3", 140.5, 3), row("Mercedes-AMG LMGT3", 139.9, 5),

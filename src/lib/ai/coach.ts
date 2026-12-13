@@ -5,6 +5,7 @@
  */
 
 import { invoke } from "@tauri-apps/api/core";
+import { fillPromptVars, type PromptVars } from "./prompts/briefs";
 import { listen } from "@tauri-apps/api/event";
 import { ai } from "../api";
 import type { Tr } from "../../i18n";
@@ -174,8 +175,8 @@ export async function testConnection(
 }
 
 /** Prompt système effectif : l'override utilisateur s'il est non vide, sinon le défaut. */
-function resolveSystem(lang: string, override?: string): string {
-  return override && override.trim() ? override : systemPrompt(lang);
+function resolveSystem(lang: string, override?: string, vars?: PromptVars): string {
+  return override && override.trim() ? fillPromptVars(override, vars ?? {}) : systemPrompt(lang);
 }
 
 /**
@@ -196,15 +197,21 @@ export async function askCoachVoice(args: {
   contextText: string;
   systemOverride?: string;
   radioPrompt?: boolean;
+  /** Variables du prompt personnalisé (`{{pilote}}`, `{{voiture}}`…). */
+  vars?: PromptVars;
+  /** Consigne du sujet de la question (`questionBrief`). */
+  brief?: string;
+  /** Réponse détaillée : plus longue, plus de jetons. */
+  detail?: boolean;
 }): Promise<string> {
   const { provider, model, apiKey, lang, question, contextText, systemOverride } = args;
-  const radio = usesRadioPrompt(systemOverride, args.radioPrompt);
-  const system = radio ? radioSystemPrompt(lang) : resolveSystem(lang, systemOverride);
+  const radio = usesRadioPrompt(args.radioPrompt);
+  const system = radio ? radioSystemPrompt(lang) : resolveSystem(lang, systemOverride, args.vars);
   const messages: AIMessage[] = [
     { role: "system", content: system },
-    { role: "user", content: voiceUserMessage({ question, contextText, lang, radio }) },
+    { role: "user", content: voiceUserMessage({ question, contextText, lang, radio, brief: args.brief, detail: args.detail }) },
   ];
-  return chat(provider, model, apiKey, messages, 160);
+  return chat(provider, model, apiKey, messages, args.detail ? 450 : 160);
 }
 
 /**
@@ -220,8 +227,14 @@ export async function classifyIntent(args: {
   question: string;
   /** Identifiant → description courte (anglais). */
   intents: Record<string, string>;
+  /**
+   * Question que le moteur local n'a pas reconnue : un sujet seulement si la question
+   * demande exactement cette donnée ; une question ouverte (pourquoi, comment piloter,
+   * un avis) reste à l'IA (« none »).
+   */
+  strict?: boolean;
 }): Promise<string | null> {
-  const { provider, model, apiKey, question, intents } = args;
+  const { provider, model, apiKey, question, intents, strict } = args;
   const ids = Object.keys(intents);
   if (!ids.length) return null;
   const list = ids.map((id) => `- ${id}: ${intents[id]}`).join("\n");
@@ -230,7 +243,11 @@ export async function classifyIntent(args: {
       role: "system",
       content:
         "You route a race driver's radio question to exactly ONE intent id from the list. " +
-        "Reply with the id only (no punctuation, no explanation), or the word none if nothing fits.",
+        "Reply with the id only (no punctuation, no explanation), or the word none if nothing fits." +
+        (strict
+          ? " Pick an id ONLY if the question plainly asks for the data that id gives. " +
+            "Open questions (why, how should I drive, what do you think, explanations, small talk) and orders: reply none."
+          : ""),
     },
     { role: "user", content: `Intents:\n${list}\n\nQuestion: ${question.trim()}` },
   ];
@@ -274,6 +291,8 @@ export async function converseStream(args: {
   history: AIMessage[];
   maxTokens: number;
   systemOverride?: string;
+  /** Variables du prompt personnalisé (`{{pilote}}`, `{{voiture}}`…). */
+  vars?: PromptVars;
   /** Nom du pilote à l'écrit (`writtenDriverName` : prénom, sinon nom de joueur) ; vide = non précisé. */
   driverName?: string;
   onToken: (chunk: string) => void;
@@ -295,7 +314,7 @@ export async function converseStream(args: {
   if (last >= 0 && tail[last].role === "user") {
     tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${languageLock(lang)}` };
   }
-  const system = resolveSystem(lang, systemOverride) + driverNameNote(args.driverName);
+  const system = resolveSystem(lang, systemOverride, args.vars ?? { pilote: args.driverName ?? "" }) + driverNameNote(args.driverName);
   const messages: AIMessage[] = [{ role: "system", content: system }, ...tail];
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.

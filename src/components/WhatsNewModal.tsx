@@ -20,9 +20,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Check, Download, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Download, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
@@ -52,13 +52,13 @@ export function WhatsNewHost({ blocked }: { blocked: boolean }) {
     else void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
   }, [configLoaded, blocked, tourOpen, open, enabled, lastSeen]);
 
-  // Téléchargements périmés (paquet de voix…) : mis à jour tout seuls, hors Live et
+  // Téléchargements périmés (voix de Derek, ses phrases préparées) : mis à jour tout seuls, hors Live et
   // hors accueil, une fois par lancement — le joueur qui ne clique pas a quand même
   // les nouveautés. L'ancien reste utilisé jusqu'au remplacement.
   useEffect(() => {
     if (!configLoaded || blocked) return;
     void autoRunUpdateTasks().then(({ ok, failed }) => {
-      if (ok.some((task) => task.kind === "voicepack")) toastSuccess(t("voicePack.updateDone"));
+      if (ok.some((task) => task.kind === "tts")) toastSuccess(t("voicePack.updateDone"));
       if (failed.length) toastError(t("config.assetDlError", { msg: String(failed[0].error) }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,33 +102,17 @@ function WhatsNewModal() {
   }, []);
 
   return (
-    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} className="bg-black/70 p-4">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl">
-        {/* En-tête */}
-        <div className="flex items-start gap-3 border-b border-border/60 p-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              {t(preview ? "whatsNew.kickerPreview" : "whatsNew.kicker")}
-            </p>
-            <h2 id="whats-new-title" className="text-lg font-bold leading-tight">
-              {t("whatsNew.title", { version: shownVersion })}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            aria-label={t("coach.close")}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} className="p-4">
+      <ModalCard size="lg">
+        <ModalHeader
+          icon={Sparkles}
+          eyebrow={t(preview ? "whatsNew.kickerPreview" : "whatsNew.kicker")}
+          title={t("whatsNew.title", { version: shownVersion })}
+          onClose={close}
+        />
 
         {/* Contenu */}
-        <div className="flex flex-col gap-6 overflow-y-auto p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4">
           {askName && (
             <section className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
               <h3 className="text-sm font-bold text-foreground">{t("config.firstNameAsk")}</h3>
@@ -143,7 +127,7 @@ function WhatsNewModal() {
         </div>
 
         {/* Pied */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 p-3">
+        <ModalFooter>
           <a
             href={DISCORD_URL}
             target="_blank"
@@ -164,8 +148,8 @@ function WhatsNewModal() {
           <Button size="sm" onClick={close}>
             {t("whatsNew.close")}
           </Button>
-        </div>
-      </div>
+        </ModalFooter>
+      </ModalCard>
     </Modal>
   );
 }
@@ -202,7 +186,7 @@ function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
           return (
             <li key={task.id} className="flex flex-wrap items-center gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium">{t(`postUpdate.task_${task.kind}`, { lang: langName(task.lang) })}</div>
+                <div className="text-sm font-medium">{t(`postUpdate.task_${task.kind}`, { name: task.name, lang: langName(task.lang) })}</div>
                 <p className="text-xs text-muted-foreground">{t(`postUpdate.task_${task.kind}Desc`)}</p>
               </div>
               {st?.done ? (

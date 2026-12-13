@@ -7,8 +7,8 @@
 //! `tts.rs`/`stt.rs`. Tant qu'une voix n'est pas téléchargée, le frontend
 //! bascule sur la synthèse du navigateur (repli existant).
 //!
-//! Intégrité : les `.onnx` Piper sont vérifiés par SHA-256 (URLs figées sur un
-//! commit HuggingFace). Les archives Vosk ne publient pas de checksum stable ;
+//! Intégrité : les `.onnx` Piper sont vérifiés par SHA-256 (fichiers publiés une fois pour
+//! toutes, jamais remplacés). Les archives Vosk ne publient pas de checksum stable ;
 //! l'extraction valide la structure (dossier `am`/`conf`).
 
 use crate::error::{AppError, AppResult};
@@ -18,91 +18,65 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager};
 
-/// Dépôt des voix Piper, figé sur un commit pour des URLs immuables.
-const HF_BASE: &str = "https://huggingface.co/rhasspy/piper-voices/resolve";
-const HF_COMMIT: &str = "e21c7de8d4eab79b902f0d61e662b3f21664b8d2";
-/// Commit plus récent du même dépôt (2026-09) : voix ajoutées après le premier
-/// catalogue (Serena, Sharvard). Les anciennes voix restent sur `HF_COMMIT`.
-const HF_COMMIT_2026: &str = "c10ece1aade47bb51c153c893d14e5bf8e5b7117";
 /// Modèles Vosk « small » (archives zip avec un dossier racine à aplatir).
 const VOSK_BASE: &str = "https://alphacephei.com/vosk/models";
 
+/// Serveur du site : voix Derek et paquets de phrases Piper, servis sous `/packs/`
+/// (`community/scripts/upload-packs.sh`). **Une ligne n'est ajoutée qu'une fois le fichier
+/// en ligne** : sinon le bouton de téléchargement mènerait à une erreur.
+const PACKS_BASE: &str = "https://lmu.cparfait.ovh/packs";
+
+/// Voix Piper entraînée sur Derek (D-52, D-58) : une par langue, fichiers
+/// `voice-<id>-v<version>.onnx` (+ `.onnx.json`) sur `PACKS_BASE`.
 struct TtsVoice {
-    /// Identifiant = nom de fichier sans extension (contrat de `tts.rs`).
+    /// Identifiant = nom de fichier local sans extension (contrat de `tts.rs`).
     id: &'static str,
     lang: &'static str,
     label: &'static str,
-    hf_path: &'static str,
-    /// Commit HuggingFace des fichiers (URLs immuables).
-    commit: &'static str,
+    /// Version publiée : une nouvelle version = un nouveau nom de fichier.
+    version: u32,
     size: u64,
     sha256: &'static str,
 }
 
-/// La voix Piper de chaque langue (une seule, sans choix). En français, UPMC contient
-/// Pierre, le locuteur par défaut dans `stores/app.ts`. En italien, Riccardo : seule voix
-/// d'homme de Piper (qualité x_low), comme les autres langues (demande de Cris, 2026-12-11).
+/// La voix Piper de chaque langue (une seule, sans choix). Le portugais du Portugal
+/// (`pt_PT-derek`, Tiago) est demandé explicitement par le frontend (`voice.ts`).
 pub(crate) fn default_voice_id(lang: &str) -> &str {
     match lang {
-        "fr" => "fr_FR-upmc-medium",
-        "it" => "it_IT-riccardo-x_low",
-        _ => lang,
+        "fr" => "fr_FR-derek",
+        "en" => "en_US-derek",
+        "es" => "es_ES-derek",
+        "de" => "de_DE-derek",
+        "it" => "it_IT-derek",
+        "pt" => "pt_BR-felipe",
+        _ => "",
     }
 }
 
-/// Même catalogue que l'ancien bundle (cf. `scripts/fetch-piper.ps1`).
+/// Seules voix de l'app (D-58) : affinées par nous depuis une voix Piper medium de la langue.
+/// Licences des voix de départ : Siwis CC BY 4.0, Ryan CC BY-NC-SA 4.0 (dérivé publié sous
+/// la même licence), Thorsten, DaveFX, Paola, Faber et Tugão CC0.
 const TTS_VOICES: &[TtsVoice] = &[
-    TtsVoice { id: "fr", lang: "fr", label: "Tom", hf_path: "fr/fr_FR/tom/medium/fr_FR-tom-medium", commit: HF_COMMIT, size: 63_511_038, sha256: "bf65074ccdeeeeaa832e75edb1c0a513c01c9a972bdf085ff8a6e71ea234fd41" },
-    TtsVoice { id: "fr_FR-siwis-medium", lang: "fr", label: "Siwis", hf_path: "fr/fr_FR/siwis/medium/fr_FR-siwis-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99" },
-    TtsVoice { id: "fr_FR-upmc-medium", lang: "fr", label: "UPMC", hf_path: "fr/fr_FR/upmc/medium/fr_FR-upmc-medium", commit: HF_COMMIT, size: 76_733_615, sha256: "9abb3800c199148897a9ed64e100d224f3de83579f100044174ad19418f1786f" },
-    TtsVoice { id: "en", lang: "en", label: "Ryan", hf_path: "en/en_US/ryan/medium/en_US-ryan-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "abf4c274862564ed647ba0d2c47f8ee7c9b717d27bdad9219100eb310db4047a" },
-    TtsVoice { id: "en_GB-alan-medium", lang: "en", label: "Alan", hf_path: "en/en_GB/alan/medium/en_GB-alan-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330" },
-    TtsVoice { id: "es", lang: "es", label: "DaveFX", hf_path: "es/es_ES/davefx/medium/es_ES-davefx-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "6658b03b1a6c316ee4c265a9896abc1393353c2d9e1bca7d66c2c442e222a917" },
-    TtsVoice { id: "es_MX-claude-high", lang: "es", label: "Claude", hf_path: "es/es_MX/claude/high/es_MX-claude-high", commit: HF_COMMIT, size: 63_122_309, sha256: "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0" },
-    TtsVoice { id: "de", lang: "de", label: "Thorsten", hf_path: "de/de_DE/thorsten/medium/de_DE-thorsten-medium", commit: HF_COMMIT, size: 63_201_294, sha256: "7e64762d8e5118bb578f2eea6207e1a35a8e0c30595010b666f983fc87bb7819" },
-    TtsVoice { id: "de_DE-eva_k-x_low", lang: "de", label: "Eva K", hf_path: "de/de_DE/eva_k/x_low/de_DE-eva_k-x_low", commit: HF_COMMIT, size: 20_628_813, sha256: "e88cf290fbfb768bf111330d2e8a46e376b0d85e3423a28bfebbc863a260dad8" },
-    TtsVoice { id: "it", lang: "it", label: "Paola", hf_path: "it/it_IT/paola/medium/it_IT-paola-medium", commit: HF_COMMIT, size: 63_511_038, sha256: "6fc918b5a0ea6137382833dddfa567bffbe6a5060c02043c87192ee59c04210c" },
-    // Évaluation 2026-10-15 (voice-eval/) : erreurs de transcription 2,0 % (Sharvard)
-    // contre 11,1 % pour DaveFX ; 0,4 % (Serena) contre 4,4 % pour Paola, même latence.
-    TtsVoice { id: "es_ES-sharvard-medium", lang: "es", label: "Sharvard", hf_path: "es/es_ES/sharvard/medium/es_ES-sharvard-medium", commit: HF_COMMIT_2026, size: 76_733_615, sha256: "40febfb1679c69a4505ff311dc136e121e3419a13a290ef264fdf43ddedd0fb1" },
-    TtsVoice { id: "it_IT-serena-medium", lang: "it", label: "Serena", hf_path: "it/it_IT/serena/medium/it_IT-serena-medium", commit: HF_COMMIT_2026, size: 63_516_051, sha256: "fe4e26b2c1236e2a44d2e295cad564d94a0d8b0a9fca1ccdfd70dd4af3116eb5" },
-    TtsVoice { id: "it_IT-riccardo-x_low", lang: "it", label: "Riccardo", hf_path: "it/it_IT/riccardo/x_low/it_IT-riccardo-x_low", commit: HF_COMMIT, size: 28_130_791, sha256: "1368de15f123275a7ef951c9e5e30be0f58a032daa14a0da44037443c1d1d21b" },
-    // Portugais (Brésil), 2026-12-10 : trois voix CC0 (OHF-Voice/voice-datasets), Faber par défaut.
-    TtsVoice { id: "pt", lang: "pt", label: "Faber", hf_path: "pt/pt_BR/faber/medium/pt_BR-faber-medium", commit: HF_COMMIT_2026, size: 63_201_294, sha256: "858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7" },
-    TtsVoice { id: "pt_BR-cadu-medium", lang: "pt", label: "Cadu", hf_path: "pt/pt_BR/cadu/medium/pt_BR-cadu-medium", commit: HF_COMMIT_2026, size: 62_950_044, sha256: "765f0809a6ea9035d4a6d0d008dbf8876e68b2dd32029312672fa8f405bdb535" },
-    TtsVoice { id: "pt_BR-jeff-medium", lang: "pt", label: "Jeff", hf_path: "pt/pt_BR/jeff/medium/pt_BR-jeff-medium", commit: HF_COMMIT_2026, size: 62_950_044, sha256: "3a6f4c46355813c2b7bbc4d16b6d13d60ed72074b952a393baace82a7d0c94b5" },
-    // Portugais du Portugal (D-53) : même langue « pt », voix par défaut quand l'app est en pt-PT
-    // (`voice.ts`). Dossier « tugão » sur Hugging Face, écrit encodé ; id sans accent (nom du fichier local).
-    TtsVoice { id: "pt_PT-tugao-medium", lang: "pt", label: "Tugão (Portugal)", hf_path: "pt/pt_PT/tug%C3%A3o/medium/pt_PT-tug%C3%A3o-medium", commit: HF_COMMIT_2026, size: 63_201_294, sha256: "223a7aaca69a155c61897e8ada7c3b13bc306e16c72dbb9c2fed733e2b0927d4" },
+    TtsVoice { id: "fr_FR-derek", lang: "fr", label: "Derek", version: 1, size: 63_516_051, sha256: "ad964961ab09194a7f28f72c2b0d9422dbededee4b78ed36a376f3c81c9e57c6" },
+    TtsVoice { id: "en_US-derek", lang: "en", label: "Derek", version: 1, size: 63_516_051, sha256: "a2356b1b6bbb6b8052d079b2b33037c88c60c46c409311a638f5e75d885c3796" },
+    TtsVoice { id: "es_ES-derek", lang: "es", label: "Derek", version: 1, size: 63_516_051, sha256: "c08eb309d2b9bf25dd60d54622a1d3d80815bf855a7d5ec047445428c2a10670" },
+    TtsVoice { id: "de_DE-derek", lang: "de", label: "Derek", version: 1, size: 63_516_051, sha256: "dbf468ea7174eb642dfe514c0c1273d75dc1d765426660522eb7de88033b0eef" },
+    TtsVoice { id: "it_IT-derek", lang: "it", label: "Derek", version: 1, size: 63_516_051, sha256: "7e92a52584eaed9500a225e65be77f54ddad5a06765d9408b177b62970b48c95" },
+    TtsVoice { id: "pt_BR-felipe", lang: "pt", label: "Felipe", version: 1, size: 63_516_051, sha256: "9027e485f9c922185c84d360cda8a98e162c29904ec590c24b7f626d624d93dd" },
+    TtsVoice { id: "pt_PT-derek", lang: "pt", label: "Tiago", version: 1, size: 63_516_051, sha256: "b2ad39d8e9e5be277254e68bdc2e0e0ccf14d5ba69542971c8beb491c8fe2358" },
+    // Nina (D-60) : voix féminine, choisie à la place de Derek là où elle existe.
+    TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 1, size: 63_516_051, sha256: "fd5ee000f51a0267588a3b1d486beb9cc0f9318a51bbf2660078f60293323616" },
+    TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 1, size: 63_516_051, sha256: "a6e02bd626ffa4a4a62a63458028b366e2ba8b9dfd69e6d8e17e66bc5fbb1c8e" },
 ];
 
-/// Paquets de voix préparée (PLAN-VOIX-PREPAREE.md, lot B) : une archive zip par
-/// langue (`<langue>/manifest.json` + `<empreinte>.audio`), produite par
-/// `scripts/voice-pack/build.mjs --zip`, déposée sur le serveur du site
-/// (`community/scripts/upload-packs.sh`, servie sous `/packs/`) et figée ici par
-/// taille + SHA-256. **Une ligne n'est ajoutée qu'une fois l'archive en ligne** : sinon
-/// le bouton de téléchargement mènerait à une erreur.
-const VOICE_PACK_BASE: &str = "https://lmu.cparfait.ovh/packs";
-
-struct VoicePackAsset {
-    lang: &'static str,
-    version: u32,
-    /// Nom de la voix affiché (« Cartesia — Jules »).
-    label: &'static str,
-    size: u64,
-    sha256: &'static str,
+/// Vrai si `id` est une voix du catalogue pour la langue `lang` (code à 2 lettres).
+pub(crate) fn is_catalog_voice(id: &str, lang: &str) -> bool {
+    TTS_VOICES.iter().any(|v| v.id == id && v.lang == lang)
 }
 
-const VOICE_PACKS: &[VoicePackAsset] = &[
-    VoicePackAsset { lang: "fr", version: 5, label: "Cartesia", size: 45984570, sha256: "a606a2e36b987b1bdec1faae65280ee04b99a1d8d9c32041aa0f93b255279e20" },
-    VoicePackAsset { lang: "en", version: 5, label: "Cartesia", size: 46478178, sha256: "02d7627f5eaf37c9dbcf75b2070c008216d87d69ff6d0d66de6a29265b16e7de" },
-    VoicePackAsset { lang: "es", version: 5, label: "Cartesia", size: 53698867, sha256: "2d373233712577b87843dd4bb8c5911e1f52353d59719ad205185984446de289" },
-    VoicePackAsset { lang: "de", version: 5, label: "Cartesia", size: 52181511, sha256: "0ccb15be5e42ce81bfc6236a8136785633d86a92783b744e44b8d9a2d0aed9f3" },
-    VoicePackAsset { lang: "it", version: 5, label: "Cartesia", size: 54118301, sha256: "da93b98f97b989300a5758c2660c3c5a1bc0504825ed3fb3eaa34d48791a4a56" },
-    // Portugais : Felipe (Brésil) et Tiago (Portugal, D-53), deux paquets côte à côte.
-    VoicePackAsset { lang: "pt", version: 1, label: "Cartesia", size: 60142106, sha256: "98c9c3a85a93bb0c6cfdc81750b1ddb9f48f6edfed5df38d0ef3d65b6f2d05ce" },
-    VoicePackAsset { lang: "pt-PT", version: 1, label: "Cartesia", size: 58207804, sha256: "2d5e3858bf1ed17bccffd2f94ef82a84284dcc5d49e1fe86e724e0a926f96f6d" },
-];
+fn voice_url(v: &TtsVoice, ext: &str) -> String {
+    format!("{PACKS_BASE}/voice-{id}-v{n}.{ext}", id = v.id, n = v.version)
+}
 
 /// Paquets de phrases Piper pré-générées (D-50, `scripts/piper-pack/build.mjs --zip`) : une
 /// archive par voix par défaut (`<voix>/manifest.json` + `<clé>.audio` en Opus), lue par
@@ -119,7 +93,7 @@ struct PiperPackAsset {
 const PIPER_PACKS: &[PiperPackAsset] = &[];
 
 fn piper_pack_url(p: &PiperPackAsset) -> String {
-    format!("{VOICE_PACK_BASE}/piper-pack-{v}-v{n}.zip", v = p.voice, n = p.version)
+    format!("{PACKS_BASE}/piper-pack-{v}-v{n}.zip", v = p.voice, n = p.version)
 }
 
 /// Version à proposer quand le paquet installé (`have`) est plus ancien que le publié.
@@ -130,8 +104,71 @@ fn pack_update(have: Option<u32>, published: u32) -> u32 {
     }
 }
 
-fn voice_pack_url(p: &VoicePackAsset) -> String {
-    format!("{VOICE_PACK_BASE}/voice-pack-{l}-v{v}.zip", v = p.version, l = p.lang)
+/// Fichier posé à l'installation d'un paquet de phrases Piper : sa version publiée.
+const VERSION_FILE: &str = "pack.version";
+
+/// Version d'un paquet installé. Sans fichier ou illisible : 1.
+fn installed_version(dir: &Path) -> u32 {
+    parse_version(std::fs::read_to_string(dir.join(VERSION_FILE)).ok().as_deref())
+}
+
+fn parse_version(text: Option<&str>) -> u32 {
+    text.and_then(|t| t.trim().parse::<u32>().ok()).filter(|v| *v > 0).unwrap_or(1)
+}
+
+/// Version installée d'une voix du catalogue (`<id>.version` posé au téléchargement ;
+/// absent = 1, première publication).
+fn voice_version_path(dir: &Path, id: &str) -> std::path::PathBuf {
+    dir.join(format!("{id}.version"))
+}
+
+/// Vrai pour un fichier de voix qui n'appartient plus au catalogue (voix Piper d'origine,
+/// voix d'essai, téléchargement interrompu d'une ancienne voix).
+fn is_legacy_voice_file(name: &str) -> bool {
+    let stem = name
+        .strip_suffix(".onnx.json")
+        .or_else(|| name.strip_suffix(".onnx"))
+        .or_else(|| name.strip_suffix(".version"))
+        .or_else(|| name.strip_suffix(".json"))
+        .or_else(|| name.strip_suffix(".part"));
+    stem.is_some_and(|s| !TTS_VOICES.iter().any(|v| v.id == s))
+}
+
+/// Efface les sous-dossiers de `root` qui ne portent pas l'id d'une voix du catalogue :
+/// phrases déjà générées (`<cache>/tts_piper/<voix>`) ou paquets de phrases
+/// (`<données>/piper_pack/<voix>`) d'une voix retirée. Rend le nombre de dossiers effacés.
+fn remove_legacy_voice_dirs(root: &Path) -> usize {
+    let Ok(rd) = std::fs::read_dir(root) else { return 0 };
+    rd.flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| !TTS_VOICES.iter().any(|v| v.id == e.file_name().to_string_lossy()))
+        .filter(|e| std::fs::remove_dir_all(e.path()).is_ok())
+        .count()
+}
+
+/// D-58 : au démarrage, efface les voix Piper d'origine, l'ancien paquet de voix
+/// Cartesia et les phrases déjà générées ou téléchargées de ces voix (versions
+/// précédentes). Seuls les dossiers de l'app sont touchés ; un fichier ouvert est
+/// simplement laissé pour la fois suivante.
+pub(crate) fn remove_legacy_voices(app: &tauri::AppHandle) {
+    let Ok(data) = app.path().app_data_dir() else { return };
+    let mut files = 0;
+    if let Ok(rd) = std::fs::read_dir(data.join("tts").join("voices")) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if is_legacy_voice_file(&name) && std::fs::remove_file(e.path()).is_ok() {
+                files += 1;
+            }
+        }
+    }
+    let pack = std::fs::remove_dir_all(data.join("voice_pack")).is_ok();
+    let mut dirs = remove_legacy_voice_dirs(&data.join("piper_pack"));
+    if let Ok(cache) = app.path().app_cache_dir() {
+        dirs += remove_legacy_voice_dirs(&cache.join("tts_piper"));
+    }
+    if files + dirs > 0 || pack {
+        crate::app_info!("voix retirées effacées : {files} fichier(s), {dirs} dossier(s) de phrases, paquet Cartesia {pack}");
+    }
 }
 
 struct SttModel {
@@ -265,7 +302,14 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
             installed: installed_voices.contains(v.id),
             is_default: v.id == default_voice_id(v.lang),
             deletable: tts_dir.as_ref().is_some_and(|d| d.join(format!("{}.onnx", v.id)).is_file()),
-            update_to: 0,
+            // Voix réentraînée et republiée (D-58) : proposée, puis installée seule au démarrage.
+            update_to: tts_dir
+                .as_ref()
+                .filter(|d| d.join(format!("{}.onnx", v.id)).is_file())
+                .map_or(0, |d| {
+                    let have = parse_version(std::fs::read_to_string(voice_version_path(d, v.id)).ok().as_deref());
+                    pack_update(Some(have), v.version)
+                }),
         })
         .collect();
     out.extend(STT_MODELS.iter().map(|m| AssetInfo {
@@ -279,29 +323,12 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
         deletable: stt_dir.as_ref().is_some_and(|d| d.join(m.lang).is_dir()),
         update_to: 0,
     }));
-    // Paquets de voix préparée publiés (lus par `voice_pack.rs`).
-    out.extend(VOICE_PACKS.iter().map(|p| {
-        let dir = super::voice_pack::pack_root(&app).map(|d| d.join(p.lang)).ok();
-        let installed = dir.as_ref().is_some_and(|d| d.join("manifest.json").is_file());
-        let have = dir.as_ref().filter(|_| installed).map(|d| super::voice_pack::installed_version(d));
-        AssetInfo {
-            kind: "voicepack".into(),
-            id: p.lang.into(),
-            lang: p.lang.into(),
-            label: p.label.into(),
-            size_mb: (p.size / 1_048_576) as u32 + 1,
-            installed,
-            is_default: true,
-            deletable: installed,
-            update_to: pack_update(have, p.version),
-        }
-    }));
     // Phrases Piper pré-générées, une archive par voix par défaut.
     out.extend(PIPER_PACKS.iter().filter_map(|p| {
         let v = TTS_VOICES.iter().find(|v| v.id == p.voice)?;
         let dir = super::tts::piper_pack_root(&app).map(|d| d.join(p.voice)).ok();
         let installed = dir.as_ref().is_some_and(|d| d.join("manifest.json").is_file());
-        let have = dir.as_ref().filter(|_| installed).map(|d| super::voice_pack::installed_version(d));
+        let have = dir.as_ref().filter(|_| installed).map(|d| installed_version(d));
         Some(AssetInfo {
             kind: "piperpack".into(),
             id: p.voice.into(),
@@ -513,12 +540,17 @@ pub async fn asset_download(
             };
             // Métadonnées d'abord (8 Ko) : le `.onnx` seul serait ignoré par
             // `tts.rs::read_meta` en cas d'interruption entre les deux fichiers.
-            let json_url = format!("{HF_BASE}/{}/{}.onnx.json", voice.commit, voice.hf_path);
+            let json_url = voice_url(voice, "onnx.json");
             let json_path = dir.join(format!("{id}.onnx.json"));
             download_file(&app, &client, &json_url, &json_path, None, &progress).await?;
             sanitize_voice_json(&json_path)?;
-            let onnx_url = format!("{HF_BASE}/{}/{}.onnx", voice.commit, voice.hf_path);
+            // Mise à jour : le worker Piper garde le modèle ouvert, il est libéré avant
+            // de le remplacer ; les phrases de l'ancienne voix ne servent plus.
+            super::tts::release_worker(voice.id);
+            let onnx_url = voice_url(voice, "onnx");
             download_file(&app, &client, &onnx_url, &dir.join(format!("{id}.onnx")), Some(voice.sha256), &progress).await?;
+            super::tts::clear_voice_cache(&app, voice.id);
+            std::fs::write(voice_version_path(&dir, voice.id), voice.version.to_string())?;
             let _ = app.emit("asset-progress", AssetProgress { downloaded: voice.size, ..progress });
         }
         "stt" => {
@@ -551,37 +583,6 @@ pub async fn asset_download(
             }
             let _ = app.emit("asset-progress", AssetProgress { downloaded: model.size, ..progress });
         }
-        "voicepack" => {
-            let pack = VOICE_PACKS
-                .iter()
-                .find(|p| p.lang == id)
-                .ok_or_else(|| AppError::NotFound(format!("paquet de voix inconnu: {id}")))?;
-            let root = super::voice_pack::pack_root(&app)?;
-            std::fs::create_dir_all(&root)?;
-            let progress = AssetProgress { kind, id: id.clone(), downloaded: 0, total: pack.size };
-            let zip_path = root.join(format!("voice-pack-{}.zip", pack.lang));
-            download_file(&app, &client, &voice_pack_url(pack), &zip_path, Some(pack.sha256), &progress).await?;
-            // Extrait à côté puis remplace : un paquet à moitié écrit n'est jamais lu.
-            let fresh = root.join(format!("{}.new", pack.lang));
-            if fresh.exists() {
-                std::fs::remove_dir_all(&fresh)?;
-            }
-            let extracted = extract_zip_strip_root(&zip_path, &fresh);
-            let _ = std::fs::remove_file(&zip_path);
-            extracted?;
-            if !fresh.join("manifest.json").is_file() {
-                let _ = std::fs::remove_dir_all(&fresh);
-                return Err(AppError::Internal("paquet de voix inattendu (manifest.json absent)".into()));
-            }
-            // Version publiée, pour proposer la suivante quand elle sortira.
-            std::fs::write(fresh.join(super::voice_pack::VERSION_FILE), pack.version.to_string())?;
-            let dest = root.join(pack.lang);
-            if dest.exists() {
-                remove_path(&dest)?;
-            }
-            std::fs::rename(&fresh, &dest)?;
-            let _ = app.emit("asset-progress", AssetProgress { downloaded: pack.size, ..progress });
-        }
         "piperpack" => {
             let pack = PIPER_PACKS
                 .iter()
@@ -604,7 +605,7 @@ pub async fn asset_download(
                 let _ = std::fs::remove_dir_all(&fresh);
                 return Err(AppError::Internal("paquet de phrases Piper inattendu (manifest.json absent)".into()));
             }
-            std::fs::write(fresh.join(super::voice_pack::VERSION_FILE), pack.version.to_string())?;
+            std::fs::write(fresh.join(VERSION_FILE), pack.version.to_string())?;
             let dest = root.join(pack.voice);
             if dest.exists() {
                 remove_path(&dest)?;
@@ -670,6 +671,7 @@ pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResul
             // Le modèle d'abord : s'il est ouvert, rien n'est effacé.
             let onnx = remove_path(&dir.join(format!("{}.onnx", v.id)))?;
             let json = remove_path(&dir.join(format!("{}.onnx.json", v.id)))?;
+            let _ = remove_path(&voice_version_path(&dir, v.id));
             if !onnx && !json {
                 return Err(AppError::Internal("not_downloaded".into()));
             }
@@ -682,16 +684,6 @@ pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResul
                 .find(|m| m.lang == id)
                 .ok_or_else(|| AppError::Internal("unknown".into()))?;
             if !remove_path(&stt_download_dir(&app)?.join(m.lang))? {
-                return Err(AppError::Internal("not_downloaded".into()));
-            }
-            Ok(())
-        }
-        "voicepack" => {
-            let p = VOICE_PACKS
-                .iter()
-                .find(|p| p.lang == id)
-                .ok_or_else(|| AppError::Internal("unknown".into()))?;
-            if !remove_path(&super::voice_pack::pack_root(&app)?.join(p.lang))? {
                 return Err(AppError::Internal("not_downloaded".into()));
             }
             Ok(())
@@ -727,8 +719,7 @@ mod tests {
     fn every_download_has_a_full_sha256() {
         let ok = |h: &str| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
         assert!(STT_MODELS.iter().all(|m| ok(m.sha256) && m.size > 0));
-        assert!(TTS_VOICES.iter().all(|v| ok(v.sha256)));
-        assert!(VOICE_PACKS.iter().all(|p| ok(p.sha256)));
+        assert!(TTS_VOICES.iter().all(|v| ok(v.sha256) && v.size > 0));
         assert!(PIPER_PACKS.iter().all(|p| ok(p.sha256) && p.size > 0 && p.version > 0));
     }
 
@@ -737,7 +728,6 @@ mod tests {
         for p in PIPER_PACKS {
             let v = TTS_VOICES.iter().find(|v| v.id == p.voice).expect("voix du catalogue");
             assert_eq!(v.id, default_voice_id(v.lang), "{} : voix par défaut seulement", p.voice);
-            assert!(p.voice != "en_GB-alan-medium", "Alan : tous droits réservés");
             assert!(piper_pack_url(p).ends_with(&format!("piper-pack-{}-v{}.zip", p.voice, p.version)));
         }
     }
@@ -768,19 +758,56 @@ mod tests {
     }
 
     #[test]
-    fn voice_packs_are_pinned() {
-        for p in VOICE_PACKS {
-            assert!(["fr", "en", "es", "de", "it", "pt", "pt-PT"].contains(&p.lang), "{}", p.lang);
-            assert_eq!(p.sha256.len(), 64, "{}", p.lang);
-            assert!(p.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", p.lang);
-            assert!(p.size > 0 && p.version > 0, "{}", p.lang);
-            assert!(voice_pack_url(p).ends_with(&format!("voice-pack-{}-v{}.zip", p.lang, p.version)));
+    fn version_defaults_to_one() {
+        assert_eq!(parse_version(None), 1, "paquet d'avant le suivi");
+        assert_eq!(parse_version(Some("2\n")), 2);
+        assert_eq!(parse_version(Some("0")), 1);
+        assert_eq!(parse_version(Some("abc")), 1);
+    }
+
+    #[test]
+    fn only_catalog_voices_survive_cleanup() {
+        assert!(!is_legacy_voice_file("fr_FR-derek.version"));
+        assert!(is_legacy_voice_file("fr_FR-upmc-medium.version"));
+        assert!(!is_legacy_voice_file("fr_FR-derek.onnx"));
+        assert!(!is_legacy_voice_file("pt_PT-derek.onnx.json"));
+        assert!(is_legacy_voice_file("fr_FR-upmc-medium.onnx"), "voix Piper d'origine");
+        assert!(is_legacy_voice_file("fr.onnx.json"));
+        assert!(is_legacy_voice_file("en_US-derek-essai.onnx"), "voix d'essai");
+        assert!(is_legacy_voice_file("it_IT-riccardo-x_low.part"));
+        assert!(!is_legacy_voice_file("notes.txt"), "autre fichier : laissé");
+    }
+
+    #[test]
+    fn phrases_of_retired_voices_are_removed() {
+        let root = std::env::temp_dir().join(format!("lmu-legacy-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["fr_FR-derek", "fr_FR-upmc-medium", "en_US-derek-essai"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+            std::fs::write(root.join(d).join("a.wav"), b"x").unwrap();
+        }
+        std::fs::write(root.join("notes.txt"), b"x").unwrap();
+        assert_eq!(remove_legacy_voice_dirs(&root), 2);
+        assert!(root.join("fr_FR-derek").join("a.wav").is_file(), "voix du catalogue gardée");
+        assert!(!root.join("fr_FR-upmc-medium").exists());
+        assert!(!root.join("en_US-derek-essai").exists());
+        assert!(root.join("notes.txt").is_file(), "fichier à plat : laissé");
+        assert_eq!(remove_legacy_voice_dirs(&root.join("absent")), 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn voices_are_published_on_the_site() {
+        for v in TTS_VOICES {
+            assert_ne!(v.sha256, "0".repeat(64), "{} : empreinte à relever", v.id);
+            assert!(v.size > 0 && v.version > 0, "{}", v.id);
+            assert!(voice_url(v, "onnx").starts_with("https://lmu.cparfait.ovh/packs/voice-"));
         }
     }
 
     #[test]
     fn catalog_has_one_default_per_language() {
-        assert_eq!(default_voice_id("fr"), "fr_FR-upmc-medium");
+        assert_eq!(default_voice_id("fr"), "fr_FR-derek");
         for lang in ["fr", "en", "es", "de", "it", "pt"] {
             assert_eq!(TTS_VOICES.iter().filter(|v| v.lang == lang && v.id == default_voice_id(lang)).count(), 1, "{lang}");
         }

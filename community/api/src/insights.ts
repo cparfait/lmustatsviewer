@@ -11,8 +11,6 @@ import { DEFAULT_FILTERS, percentile, publicDriver, type Filters } from "./stats
 
 /** Nombre de meilleurs pilotes moyennés pour la référence d'un combo. */
 export const TIER_TOP_N = 5;
-/** Nombre de meilleurs pilotes moyennés pour le temps d'une voiture (index voitures). */
-export const CAR_TOP_N = 3;
 
 const r3 = (v: number | null) => (v == null ? null : Math.round(v * 1000) / 1000);
 const r2 = (v: number | null) => (v == null ? null : Math.round(v * 100) / 100);
@@ -130,19 +128,21 @@ export async function tierReferences(db: Db, f: Filters = DEFAULT_FILTERS): Prom
 
 /**
  * Index des voitures d'une classe : sur chaque tracé, le temps d'une voiture est la
- * moyenne des meilleurs tours de ses `CAR_TOP_N` pilotes les plus rapides ; 100 % = la
- * voiture la plus rapide du tracé. Version la plus récente de chaque tracé.
+ * médiane des meilleurs tours de TOUS ses pilotes (2026-12-12, demande de Cris : « il faut
+ * prendre tous les temps, pas seulement les 3 premiers » ; la médiane plutôt que la moyenne
+ * pour qu'un tour très lent isolé ne tire pas la voiture vers le bas) ; 100 % = la voiture
+ * la plus rapide du tracé. Version la plus récente de chaque tracé.
  */
 export async function carIndex(db: Db, carClass: string, f: Filters = DEFAULT_FILTERS) {
   const rows = await bestsByVersion(db, f, { classes: [carClass], perCar: true });
   const layouts: { track: string; track_course: string }[] = [];
-  const perCar = new Map<string, ({ time: number; pct: number; drivers: number } | null)[]>();
+  const perCar = new Map<string, ({ time: number; pct: number; drivers: number; best: number } | null)[]>();
   for (const group of groupBy(rows, comboId).values()) {
     const version = latestOf(group);
     const byCar = groupBy(group.filter((r) => r.game_minor === version), (r) => r.car_model);
     const carTimes = [...byCar.entries()].map(([car, rs]) => {
-      const ts = rs.map((r) => r.best_time).sort((a, b) => a - b).slice(0, CAR_TOP_N);
-      return { car, time: mean(ts), drivers: rs.length };
+      const ts = rs.map((r) => r.best_time).sort((a, b) => a - b);
+      return { car, time: percentile(ts, 0.5) as number, best: ts[0], drivers: rs.length };
     });
     // Un seul modèle sur ce tracé : rien à comparer.
     if (carTimes.length < 2) continue;
@@ -153,7 +153,8 @@ export async function carIndex(db: Db, carClass: string, f: Filters = DEFAULT_FI
       if (!perCar.has(c.car)) perCar.set(c.car, []);
       const cells = perCar.get(c.car)!;
       while (cells.length < col) cells.push(null);
-      cells.push({ time: r3(c.time) as number, pct: r2((c.time / fastest) * 100) as number, drivers: c.drivers });
+      // `best` : meilleur tour de la voiture sur ce tracé (son pilote le plus rapide).
+      cells.push({ time: r3(c.time) as number, pct: r2((c.time / fastest) * 100) as number, drivers: c.drivers, best: r3(c.best) as number });
     }
   }
   const cars = [...perCar.entries()]
@@ -169,7 +170,7 @@ export async function carIndex(db: Db, carClass: string, f: Filters = DEFAULT_FI
       };
     })
     .sort((a, b) => a.avg_pct - b.avg_pct || b.tracks - a.tracks);
-  return { car_class: carClass, top_n: CAR_TOP_N, layouts, cars };
+  return { car_class: carClass, method: "median_all" as const, layouts, cars };
 }
 
 /** Versions présentes (la plus récente d'abord). */

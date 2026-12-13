@@ -64,6 +64,15 @@ export function onTrack(data: LiveData, myRefLapS: number): OnTrackCar[] {
   return out;
 }
 
+/** Trafic dense : au moins `DENSE_MIN` voitures à moins de `DENSE_WINDOW_S` devant. */
+export const DENSE_MIN = 5;
+export const DENSE_WINDOW_S = 10;
+
+/** Le pilote est-il en train de remonter une file de voitures (radio non urgente coupée) ? */
+export function denseTrafficAhead(cars: OnTrackCar[]): boolean {
+  return cars.filter((c) => c.aheadS <= DENSE_WINDOW_S).length >= DENSE_MIN;
+}
+
 /** Rapprochement (s/tour) sur une voiture plus lente, ou null si inconnu. */
 export function closingOn(car: OnTrackCar, myRefLapS: number, rankGap: number): number {
   const theirs = refLap(car.standing);

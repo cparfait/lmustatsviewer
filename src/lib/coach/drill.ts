@@ -138,6 +138,8 @@ export function recordDrillPass(
   const c = st.counts.get(m.corner_uid);
   if (!c) return null; // virage hors drill
   if (result.kind === "muted") return null; // passage douteux : on ne compte pas
+  // Étalonnage ou erreur en attente de confirmation : pas jugé, donc pas « propre ».
+  if (result.kind === "none" && result.unjudged) return null;
 
   c.total++;
   if (result.kind === "none") {

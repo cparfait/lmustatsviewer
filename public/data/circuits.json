@@ -1,5 +1,5 @@
 {
-  "_comment": "Source unique pour les circuits LMU. Pour ajouter un circuit : ajouter le nom dans 'circuits' (nom exact LMU), un mot-clé dans 'flags' (→ code pays ISO pour le drapeau), et optionnellement un alias dans 'aliases'.",
+  "_comment": "Source unique pour les circuits LMU. Pour ajouter un circuit : ajouter le nom dans 'circuits' (nom exact LMU), un mot-clé dans 'flags' (→ code pays ISO pour le drapeau, image `public/flags/<code>.png` en 320×213), et optionnellement un alias dans 'aliases'.",
 
   "_folders": "Dossiers de circuits du jeu (UserData/player/Settings/<dossier>), là où les setups sont écrits. Le jeu crée le dossier au premier passage sur le circuit : cette liste complète celle du disque pour un pilote qui n'y a pas encore roulé. Relevé du 2026-12-07 (dossiers contenant la sauvegarde auto du jeu).",
   "folders": [
@@ -77,6 +77,13 @@
     "silverstone":     "gb",
     "brands hatch":    "gb",
     "donington":       "gb",
-    "oulton":          "gb"
+    "oulton":          "gb",
+    "nürburgring":     "de",
+    "grand circuit":   "fr",
+    "bathurst":        "au",
+    "panorama":        "au",
+    "sepang":          "my",
+    "pekeliling":      "my",
+    "malaysia":        "my"
   }
 }

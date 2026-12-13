@@ -111,11 +111,18 @@ pub fn clear_index_cache(db: State<'_, DbState>) -> Result<(), AppError> {
 ///   PHP `_scan_empty_sessions` (V1, `functions.php:246`).
 fn purge_filter_sql(purge_type: &str) -> &'static str {
     match purge_type {
+        // Le joueur « a roulé » s'il a un tour CHRONOMÉTRÉ (un tour de sortie
+        // seul, sans temps, ne compte pas), ou s'il a pris part à une course :
+        // un abandon au 1er tour reste un résultat. Doit rester aligné sur
+        // `player_has_run` (relecture du XML avant retrait).
         "player" => "id NOT IN (
             SELECT DISTINCT s.xml_id
             FROM sessions s
             JOIN results r ON r.session_id = s.id
-            WHERE r.is_player = 1 AND r.laps_count > 0
+            WHERE r.is_player = 1 AND (
+                EXISTS (SELECT 1 FROM laps l WHERE l.result_id = r.id AND l.lap_time > 0)
+                OR (s.session_type LIKE 'Race%' AND r.laps_count > 0)
+            )
         )",
         // "global" + valeur inconnue → fallback global (comportement V1).
         _ => "has_any_laps = 0",
@@ -183,14 +190,28 @@ fn still_empty(path: &Path, mode: &str, player_name: &str) -> bool {
     let Ok(parsed) = parse_xml_file(path) else {
         return false;
     };
-    let mut drivers = parsed.sessions.iter().flat_map(|s| s.drivers.iter());
     match mode {
         "player" => {
             !player_name.is_empty()
-                && !drivers.any(|d| d.name == player_name && d.total_laps > 0)
+                && !parsed.sessions.iter().any(|s| {
+                    s.drivers
+                        .iter()
+                        .any(|d| d.name == player_name && player_has_run(&s.session_type, d))
+                })
         }
-        _ => !drivers.any(|d| !d.laps.is_empty()),
+        _ => !parsed
+            .sessions
+            .iter()
+            .flat_map(|s| s.drivers.iter())
+            .any(|d| !d.laps.is_empty()),
     }
+}
+
+/// Le joueur a-t-il vraiment roulé dans cette séance ? Un tour chronométré,
+/// ou une course prise (même abandonnée au 1er tour). Pendant de `purge_filter_sql`.
+fn player_has_run(session_type: &str, d: &crate::xml_parser::ParsedDriver) -> bool {
+    d.laps.iter().any(|l| l.lap_time > 0.0)
+        || (session_type.starts_with("Race") && d.total_laps > 0)
 }
 
 /// Déplace un XML en quarantaine sous `{date de purge}__{nom}`. Autre volume
@@ -1498,6 +1519,16 @@ mod tests {
         let a = compute_aggregates(&d, "Practice");
         assert_eq!(a.best_lap, Some(101.5));
         assert_eq!(a.total_laps_valid, 1);
+
+        // Purge « joueur » : un tour chronométré suffit à garder la séance…
+        assert!(player_has_run("Practice1", &d));
+        // …des tours de sortie sans temps, non — sauf en course (abandon au 1er tour).
+        let mut out_only = d;
+        out_only.laps = vec![lap(1, 0.0, None, false), lap(2, 0.0, None, true)];
+        out_only.total_laps = 2;
+        assert!(!player_has_run("Practice1", &out_only));
+        assert!(!player_has_run("Qualify", &out_only));
+        assert!(player_has_run("Race", &out_only));
     }
 
     // ── Intégrité : purge, remplacement d'un XML, liens setup → séance ──────

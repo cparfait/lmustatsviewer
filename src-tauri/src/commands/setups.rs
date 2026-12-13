@@ -203,11 +203,21 @@ fn write_svm_atomic(path: &Path, content: &str, keep_backup: bool) -> Result<(),
 /// setup d'un homonyme entre le test d'existence et l'écriture. Auparavant une
 /// duplication vers un nom déjà pris détruisait le setup existant sans un mot.
 pub(crate) fn write_svm_new(path: &Path, content: &str) -> Result<(), AppError> {
+    write_svm_new_like(path, content, None)
+}
+
+/// Comme `write_svm_new`, en reprenant l'encodage et les fins de ligne de `like`
+/// (copie d'un setup du jeu : Windows-1252 et CRLF restent tels quels).
+pub(crate) fn write_svm_new_like(path: &Path, content: &str, like: Option<&Path>) -> Result<(), AppError> {
     use std::io::Write;
 
+    let bytes = match like {
+        Some(src) => svm_bytes_for(src, content),
+        None => content.as_bytes().to_vec(),
+    };
     match fs::OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(mut f) => {
-            f.write_all(content.as_bytes())?;
+            f.write_all(&bytes)?;
             f.sync_all()?;
             Ok(())
         }
@@ -273,11 +283,19 @@ fn encode_cp1252(s: &str) -> Vec<u8> {
 /// Octets à écrire pour `path` : on conserve l'encodage du fichier existant
 /// (Windows-1252 s'il n'est pas de l'UTF-8 valide), UTF-8 sinon.
 fn svm_bytes_for(path: &Path, content: &str) -> Vec<u8> {
-    let was_cp1252 = fs::read(path).map(|b| decode_svm_bytes(&b).1).unwrap_or(false);
-    if was_cp1252 {
-        encode_cp1252(content)
+    let raw = fs::read(path).ok();
+    let was_cp1252 = raw.as_deref().map(|b| decode_svm_bytes(b).1).unwrap_or(false);
+    // Fins de ligne du fichier existant : le jeu écrit en CRLF, on ne le convertit pas.
+    let crlf = raw.as_deref().map(|b| b.windows(2).any(|w| w == b"\r\n")).unwrap_or(false);
+    let text = if crlf && !content.contains("\r\n") {
+        std::borrow::Cow::Owned(content.replace('\n', "\r\n"))
     } else {
-        content.as_bytes().to_vec()
+        std::borrow::Cow::Borrowed(content)
+    };
+    if was_cp1252 {
+        encode_cp1252(&text)
+    } else {
+        text.as_bytes().to_vec()
     }
 }
 
@@ -1055,7 +1073,7 @@ pub fn duplicate_setup(
 
     let new_content = write_svm(&svm);
     // `create_new` : on refuse d'écraser un setup existant portant ce nom.
-    write_svm_new(&new_svm_path, &new_content)?;
+    write_svm_new_like(&new_svm_path, &new_content, Some(Path::new(&entry.svm_path)))?;
 
     // L'instantané en base doit refléter ce qu'on vient réellement d'écrire
     // (donc le contenu relu du disque), pas l'ancienne photo de la base.
@@ -1172,9 +1190,10 @@ pub fn delete_setup(id: i64, delete_file: bool, db: State<'_, DbState>) -> Resul
     let entry = get_setup(id, db.clone())?;
 
     if delete_file {
+        // Corbeille plutôt qu'effacement : une erreur se rattrape.
         let path = Path::new(&entry.svm_path);
         if path.exists() {
-            fs::remove_file(path).map_err(|e| AppError::Io(e))?;
+            move_to_trash(path)?;
         }
     }
 
@@ -1190,12 +1209,18 @@ pub fn delete_setup(id: i64, delete_file: bool, db: State<'_, DbState>) -> Resul
 #[tauri::command]
 pub fn export_setup(id: i64, dest_path: String, db: State<'_, DbState>) -> Result<(), AppError> {
     let entry = get_setup(id, db)?;
-
-    let content_json = entry.content_json.ok_or_else(|| {
-        AppError::NotFound(format!("Pas de contenu JSON pour le setup {}", id))
-    })?;
-    let svm: SvmFile = serde_json::from_str(&content_json)
-        .map_err(|e| AppError::Parse(format!("deserialize svm: {e}")))?;
+    // Le fichier réel d'abord, octet pour octet (encodage et fins de ligne du jeu
+    // compris) : la photo en base pouvait dater d'avant un réenregistrement au garage.
+    let disk = Path::new(&entry.svm_path);
+    let raw = if disk.is_file() { fs::read(disk).ok() } else { None };
+    let svm: Option<SvmFile> = if raw.is_some() {
+        None
+    } else {
+        let content_json = entry.content_json.as_deref().ok_or_else(|| {
+            AppError::NotFound(format!("Pas de contenu JSON pour le setup {}", id))
+        })?;
+        Some(serde_json::from_str(content_json).map_err(|e| AppError::Parse(format!("deserialize svm: {e}")))?)
+    };
 
     // `dest_path` doit être un chemin COMPLET choisi par l'utilisateur via la
     // boîte de dialogue système. Un chemin relatif était écrit dans le dossier
@@ -1220,8 +1245,15 @@ pub fn export_setup(id: i64, dest_path: String, db: State<'_, DbState>) -> Resul
         }
     }
 
-    let content = write_svm(&svm);
-    write_svm_atomic(&dest, &content, false)?;
+    match (raw, svm) {
+        (Some(bytes), _) => {
+            let tmp = dest.with_extension("svm.tmp");
+            fs::write(&tmp, &bytes)?;
+            fs::rename(&tmp, &dest)?;
+        }
+        (None, Some(svm)) => write_svm_atomic(&dest, &write_svm(&svm), false)?,
+        (None, None) => unreachable!(),
+    }
 
     Ok(())
 }
@@ -1272,7 +1304,7 @@ pub fn compare_setup_with_content(
 }
 
 /// Écarts section par section, clé par clé (union des deux fichiers, triée).
-fn diff_svm(svm_a: &SvmFile, svm_b: &SvmFile) -> Vec<SetupDiffSection> {
+pub(crate) fn diff_svm(svm_a: &SvmFile, svm_b: &SvmFile) -> Vec<SetupDiffSection> {
     let mut result: Vec<SetupDiffSection> = Vec::new();
 
     let all_section_names: Vec<String> = svm_a
@@ -1516,9 +1548,12 @@ pub fn import_setup_content(
     content: String,
     setup_type: Option<String>,
     notes: Option<String>,
+    source: Option<String>,
     db: State<'_, DbState>,
 ) -> Result<SetupEntry, AppError> {
-    if content.len() > 64 * 1024 {
+    // « file » : déposé depuis le disque (Importer un fichier) ; sinon la communauté.
+    let source = if source.as_deref() == Some("file") { "file" } else { "community" };
+    if content.len() > MAX_SETUP_BYTES {
         return Err(AppError::Unsupported("Setup trop volumineux.".to_string()));
     }
     let mut svm = parse_svm(&content)?;
@@ -1544,8 +1579,8 @@ pub fn import_setup_content(
         .to_string();
     let conn = get_conn(&db)?;
     conn.execute(
-        "INSERT INTO setups (car, circuit, name, svm_path, content_json, updated_at, setup_type, linked_session_id, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, 'community')",
-        params![&car, &circuit, &file_name, svm_path.to_string_lossy().to_string(), &content_json, &now, &final_type],
+        "INSERT INTO setups (car, circuit, name, svm_path, content_json, updated_at, setup_type, linked_session_id, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8)",
+        params![&car, &circuit, &file_name, svm_path.to_string_lossy().to_string(), &content_json, &now, &final_type, source],
     )
     .map_err(|e| AppError::Database(format!("import_setup_content insert: {e}")))?;
     Ok(SetupEntry {
@@ -1558,8 +1593,130 @@ pub fn import_setup_content(
         updated_at: now,
         setup_type: final_type,
         linked_session_id: None,
-        source: "community".to_string(),
+        source: source.to_string(),
     })
+}
+
+/// Taille maximale d'un `.svm` accepté (un vrai setup fait quelques Ko).
+const MAX_SETUP_BYTES: usize = 64 * 1024;
+/// Nombre maximal de setups lus dans une même archive.
+const MAX_SETUPS_PER_ZIP: usize = 200;
+
+/// Un setup trouvé dans un fichier choisi par l'utilisateur, avant installation.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupFileCandidate {
+    /// Nom du fichier choisi (`GO_Spa_LMH.zip`, `Q.svm`).
+    pub source: String,
+    /// Chemin dans l'archive (`Spa/Porsche/Q.svm`), ou le nom du `.svm` seul.
+    pub entry: String,
+    /// Nom proposé pour le fichier du jeu (sans `.svm`).
+    pub name: String,
+    pub content: String,
+    /// Voiture lue dans le setup (vide si illisible).
+    pub car: String,
+    /// `false` : pas un setup lisible (ignoré à l'import).
+    pub readable: bool,
+}
+
+fn candidate_of(source: &str, entry: &str, bytes: &[u8]) -> SetupFileCandidate {
+    let content = String::from_utf8_lossy(bytes).into_owned();
+    let parsed = parse_svm(&content).ok().filter(|s| !s.sections.is_empty() && !s.header.vehicle_class.trim().is_empty());
+    let name = Path::new(entry).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    SetupFileCandidate {
+        source: source.to_string(),
+        entry: entry.replace('\\', "/"),
+        name,
+        car: parsed.as_ref().map(|s| extract_car_name(&s.header.vehicle_class)).unwrap_or_default(),
+        readable: parsed.is_some() && bytes.len() <= MAX_SETUP_BYTES,
+        content: if bytes.len() <= MAX_SETUP_BYTES { content } else { String::new() },
+    }
+}
+
+/// Setups d'un fichier `.svm` ou d'une archive `.zip` (seuls les `.svm` sont lus ; rien n'est
+/// écrit sur le disque : l'installation passe ensuite par `import_setup_content`).
+pub(crate) fn read_setup_file(path: &Path) -> Result<Vec<SetupFileCandidate>, AppError> {
+    use std::io::Read;
+    let source = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if ext == "svm" {
+        let bytes = fs::read(path)?;
+        return Ok(vec![candidate_of(&source, &source, &bytes)]);
+    }
+    if ext != "zip" {
+        return Err(AppError::Unsupported("Fichier .svm ou .zip attendu.".into()));
+    }
+    let mut zip = zip::ZipArchive::new(fs::File::open(path)?)
+        .map_err(|e| AppError::Unsupported(format!("Archive illisible : {e}")))?;
+    let mut out = Vec::new();
+    for i in 0..zip.len() {
+        let Ok(mut f) = zip.by_index(i) else { continue };
+        let Some(name) = f.enclosed_name() else { continue };
+        if !f.is_file() || !name.extension().is_some_and(|e| e.eq_ignore_ascii_case("svm")) {
+            continue;
+        }
+        let entry = name.to_string_lossy().into_owned();
+        let mut bytes = Vec::new();
+        // Lecture bornée : une entrée trop grosse est signalée, pas chargée.
+        (&mut f).take(MAX_SETUP_BYTES as u64 + 1).read_to_end(&mut bytes)?;
+        out.push(candidate_of(&source, &entry, &bytes));
+        if out.len() >= MAX_SETUPS_PER_ZIP {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// « Importer un fichier… » : boîte ouverte par Rust (`.svm` ou `.zip`, plusieurs à la fois),
+/// puis lecture des setups qu'ils contiennent. Annulé → liste vide.
+#[tauri::command(async)]
+pub async fn pick_setup_files(app: tauri::AppHandle) -> Result<Vec<SetupFileCandidate>, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+    let files = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().add_filter("Setup LMU (.svm, .zip)", &["svm", "zip"]).blocking_pick_files()
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?;
+    let paths: Vec<PathBuf> = files.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut out = Vec::new();
+        for p in paths {
+            out.extend(read_setup_file(&p)?);
+        }
+        Ok(out)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// Envoie un fichier à la Corbeille de Windows (récupérable), au lieu de l'effacer.
+#[cfg(windows)]
+pub(crate) fn move_to_trash(path: &Path) -> Result<(), AppError> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE, SHFILEOPSTRUCTW,
+    };
+    let full = fs::canonicalize(path)?;
+    // Chemin sans préfixe `\\?\` (refusé par SHFileOperation), terminé par deux zéros.
+    let text = full.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let mut from: Vec<u16> = std::ffi::OsStr::new(&text).encode_wide().collect();
+    from.extend([0, 0]);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: windows::core::PCWSTR(from.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT).0 as u16,
+        ..Default::default()
+    };
+    let r = unsafe { SHFileOperationW(&mut op) };
+    if r != 0 || op.fAnyOperationsAborted.as_bool() || path.exists() {
+        return Err(AppError::Internal(format!("Corbeille : échec ({r})")));
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn move_to_trash(path: &Path) -> Result<(), AppError> {
+    fs::remove_file(path).map_err(AppError::Io)
 }
 
 /// Cherche un `.svm` existant dans `Settings/` à utiliser comme squelette
@@ -2434,5 +2591,62 @@ mod class_tests {
         assert_eq!(extract_car_class("Hypercar Porsche 963 WEC2024"), "Hypercar");
         assert_eq!(extract_car_class("LMGT3 BMW M4"), "GT3");
         assert_eq!(extract_car_class("Inconnue"), "Unknown");
+    }
+}
+
+#[cfg(test)]
+mod file_import_tests {
+    use super::*;
+    use std::io::Write;
+
+    const SVM: &str = "VehicleClassSetting=\"Porsche 963 Hypercar\"\nUpgradeSetting=0\n[REARWING]\nRWSetting=7//7.0 deg\n";
+
+    #[test]
+    fn a_zip_gives_only_its_setups_and_flags_unreadable_ones() {
+        let base = std::env::temp_dir().join(format!("lmu_setupfile_{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        let zp = base.join("GO_Spa_963.zip");
+        {
+            let mut w = zip::ZipWriter::new(fs::File::create(&zp).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            for (n, c) in [
+                ("Spa/Porsche/Q.svm", SVM),
+                ("Spa/Porsche/R.SVM", SVM),
+                ("lisez-moi.txt", "non"),
+                ("vide.svm", "rien"),
+                ("../evil.svm", SVM),
+            ] {
+                w.start_file(n, o).unwrap();
+                w.write_all(c.as_bytes()).unwrap();
+            }
+            w.finish().unwrap();
+        }
+        let got = read_setup_file(&zp).unwrap();
+        let names: Vec<_> = got.iter().map(|c| (c.entry.as_str(), c.readable)).collect();
+        assert_eq!(names, vec![("Spa/Porsche/Q.svm", true), ("Spa/Porsche/R.SVM", true), ("vide.svm", false)]);
+        assert_eq!(got[0].name, "Q");
+        assert_eq!(got[0].source, "GO_Spa_963.zip");
+        assert!(!got[0].car.is_empty());
+
+        let one = base.join("Course.svm");
+        fs::write(&one, SVM).unwrap();
+        let got = read_setup_file(&one).unwrap();
+        assert_eq!((got.len(), got[0].name.as_str(), got[0].readable), (1, "Course", true));
+        assert!(read_setup_file(&base.join("x.txt")).is_err());
+        let _ = fs::remove_dir_all(base);
+    }
+
+    // Vraie Corbeille de l'utilisateur : lancé à la main (`cargo test -- --ignored`).
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn a_deleted_setup_goes_to_the_recycle_bin() {
+        let base = std::env::temp_dir().join(format!("lmu_trash_{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        let f = base.join("a supprimer.svm");
+        fs::write(&f, SVM).unwrap();
+        move_to_trash(&f).unwrap();
+        assert!(!f.exists());
+        let _ = fs::remove_dir_all(base);
     }
 }

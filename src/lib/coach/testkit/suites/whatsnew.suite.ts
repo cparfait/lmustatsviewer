@@ -6,7 +6,7 @@
 import { section, ok, eq } from "../assert";
 import { digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
-import { outdatedVoicePacks } from "@/lib/postUpdate";
+import { outdatedDownloads } from "@/lib/postUpdate";
 import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
 import type { AssetInfo } from "@/lib/api";
 
@@ -74,17 +74,40 @@ export function run(): void {
     update_to,
   });
   eq(
-    outdatedVoicePacks([
-      asset("voicepack", "fr", true, 2),
-      asset("voicepack", "en", true, 0),
-      asset("voicepack", "de", false, 0),
-      asset("voicepack", "it", true),
+    outdatedDownloads([
+      asset("piperpack", "fr", true, 2),
+      asset("piperpack", "en", true, 0),
+      asset("piperpack", "de", false, 0),
+      asset("piperpack", "it", true),
       asset("tts", "es", true, 2),
-    ]).map((a) => a.id),
-    ["fr"],
-    "seul un paquet de voix installé et en retard est proposé",
+      asset("tts", "pt", false, 2),
+    ]).map((a) => `${a.kind}:${a.id}`),
+    ["tts:es", "piperpack:fr"],
+    "voix et phrases installées et en retard : la voix d'abord",
   );
-  eq(outdatedVoicePacks([]).length, 0, "catalogue vide : rien");
+  eq(outdatedDownloads([]).length, 0, "catalogue vide : rien");
+  const fr = (kind: AssetInfo["kind"], id: string): AssetInfo => ({ ...asset(kind, id, true, 2), lang: "fr" });
+  const frAll = [fr("tts", "fr_FR-derek"), fr("piperpack", "fr_FR-derek"), fr("tts", "fr_FR-nina"), fr("piperpack", "fr_FR-nina")];
+  eq(
+    outdatedDownloads(frAll).map((a) => `${a.kind}:${a.id}`),
+    ["tts:fr_FR-derek"],
+    "Derek choisi : sa voix seule (ses phrases viennent avec), Nina laissée telle quelle",
+  );
+  eq(
+    outdatedDownloads(frAll, "nina").map((a) => `${a.kind}:${a.id}`),
+    ["tts:fr_FR-nina"],
+    "Nina choisie : sa voix seule, Derek laissé tel quel",
+  );
+  eq(
+    outdatedDownloads([fr("piperpack", "fr_FR-derek")]).map((a) => `${a.kind}:${a.id}`),
+    ["piperpack:fr_FR-derek"],
+    "phrases seules nouvelles : leur propre ligne",
+  );
+  eq(
+    outdatedDownloads([{ ...asset("tts", "nl_NL-derek", true, 2), lang: "nl" }], "nina").map((a) => a.id),
+    ["nl_NL-derek"],
+    "Nina choisie mais absente de la langue : Derek mis à jour",
+  );
 
   section("Journal : titre court et détail d'une nouveauté");
   eq(

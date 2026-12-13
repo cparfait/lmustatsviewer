@@ -30,6 +30,43 @@ export function aheadDist(from: number, to: number, len: number): number {
   return (((to - from) % len) + len) % len;
 }
 
+/** Écart le plus court entre deux distances-tour, dans un sens ou dans l'autre (m). */
+export function loopGap(a: number, b: number, len: number): number {
+  if (!(len > 0)) return Math.abs(a - b);
+  const d = aheadDist(a, b, len);
+  return Math.min(d, len - d);
+}
+
+/**
+ * Médiane de distances-tour sur un tour bouclé. Les stands sont souvent à cheval sur
+ * la ligne d'arrivée (entrée à 5 380 m, sortie à 20 m d'un tour de 5 400 m) : une
+ * médiane ordinaire de 5 390, 5 395 et 10 donnerait 5 390 par chance, mais de 10, 15
+ * et 5 395 elle donnerait 15 alors que la moitié des passages sont de l'autre côté.
+ * On coupe le cercle au plus grand trou entre deux valeurs, on déroule, puis on
+ * prend la médiane, ramenée dans [0, len). Sans longueur connue : médiane ordinaire.
+ * `upper` : nombre pair de valeurs → la plus haute des deux du milieu (une position
+ * vraiment vue) au lieu de leur moyenne.
+ */
+export function circularMedian(xs: readonly number[], len: number, upper = false): number | null {
+  if (!xs.length) return null;
+  const mid = (v: number[]) => {
+    const m = v.length >> 1;
+    return v.length % 2 || upper ? v[m] : (v[m - 1] + v[m]) / 2;
+  };
+  if (!(len > 0)) return mid([...xs].sort((a, b) => a - b));
+  const s = xs.map((x) => ((x % len) + len) % len).sort((a, b) => a - b);
+  // Plus grand trou : entre s[i-1] et s[i], ou entre la dernière et la première (par la ligne).
+  let cut = 0;
+  let gap = s[0] + len - s[s.length - 1];
+  for (let i = 1; i < s.length; i++)
+    if (s[i] - s[i - 1] > gap) {
+      gap = s[i] - s[i - 1];
+      cut = i;
+    }
+  const unrolled = [...s.slice(cut), ...s.slice(0, cut).map((x) => x + len)];
+  return mid(unrolled) % len;
+}
+
 export type PitTrafficEvent =
   | { kind: "boxOccupied"; driver: string }
   | { kind: "exitTraffic"; driver: string }
@@ -44,6 +81,8 @@ export class PitTrafficWatcher {
   private boxSamples: number[] = [];
   private sharers = new Set<string>();
   private exits: number[] = [];
+  /** Longueur du tour vue à la dernière trame (m), pour les médianes à cheval sur la ligne. */
+  private len = 0;
   private prevInPits = new Map<string, boolean>();
   private prevPitState = new Map<string, number>();
   private lastPos = new Map<string, Sample>();
@@ -71,12 +110,12 @@ export class PitTrafficWatcher {
 
   /** Position du box du joueur (médiane des arrêts), ou null. */
   get box(): number | null {
-    return median(this.boxSamples);
+    return circularMedian(this.boxSamples, this.len, true);
   }
 
   /** Position de la sortie des stands (médiane des sorties vues), ou null. */
   get exit(): number | null {
-    return median(this.exits);
+    return circularMedian(this.exits, this.len, true);
   }
 
   /** Voitures qui partagent le box du joueur. */
@@ -100,10 +139,13 @@ export class PitTrafficWatcher {
   update(nowS: number, standings: LiveStanding[], trackLength: number): PitTrafficEvent[] {
     const out: PitTrafficEvent[] = [];
     const len = trackLength > 0 ? trackLength : 0;
+    if (len > 0) this.len = len;
     const me = standings.find((s) => s.is_player);
     // Vitesses estimées (m/s) par voiture, à partir de la distance-tour.
+    const prevDist = new Map<string, number>();
     for (const s of standings) {
       const prev = this.lastPos.get(s.driver);
+      if (prev) prevDist.set(s.driver, prev.dist);
       if (prev && nowS > prev.t) {
         const d = aheadDist(prev.dist, s.lap_dist, len);
         const v = d / (nowS - prev.t);
@@ -116,10 +158,14 @@ export class PitTrafficWatcher {
       // Arrêt au box : apprentissage (joueur) ou repérage d'un partage (autres).
       if (ps === 3 && this.prevPitState.get(s.driver) !== 3) {
         if (s.is_player) this.boxSamples.push(s.lap_dist);
-        else if (this.box != null && Math.abs(s.lap_dist - this.box) < BOX_M) this.sharers.add(s.driver);
+        else if (this.box != null && loopGap(s.lap_dist, this.box, len) < BOX_M) this.sharers.add(s.driver);
       }
       // Sortie de la voie des stands : position de la sortie.
-      if (this.prevInPits.get(s.driver) === true && !s.in_pits && s.lap_dist > 0) {
+      // Une voiture renvoyée du garage en piste « sort » loin des stands : on exige un
+      // déplacement plausible depuis la trame d'avant (comme pour l'entrée).
+      const pd = prevDist.get(s.driver);
+      const moved = pd != null && loopGap(pd, s.lap_dist, len) < 150;
+      if (this.prevInPits.get(s.driver) === true && !s.in_pits && s.lap_dist > 0 && moved) {
         this.exits.push(s.lap_dist);
         if (this.exits.length > 25) this.exits.shift();
       }
@@ -161,10 +207,4 @@ export class PitTrafficWatcher {
     }
     return out;
   }
-}
-
-function median(xs: number[]): number | null {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
 }

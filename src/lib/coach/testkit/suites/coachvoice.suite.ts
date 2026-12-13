@@ -21,7 +21,7 @@ import { computeDebrief, debriefContextText, classPositionsByLap, type Debrief }
 import { recurringDefect, type RaceFamilies } from "@/lib/debrief/recurring";
 import { PaceOutlook } from "@/lib/engineer/paceOutlook";
 import { chequeredPhrase, clockJumped, dnfStillDriving, RACE_SEEN_GRACE_MS, RaceSeen, saveVerdict } from "@/lib/engineer/debriefRadio";
-import { arrivalPhrase, arrivalRearms, carModelOf, recallPhrase, sameCourse, spokenTrack, trackHistoryBlock, type TrackHistory } from "@/lib/engineer/trackRecall";
+import { arrivalPhrase, arrivalRearms, arrivalWindow, carModelOf, recallPhrase, sameCourse, spokenTrack, trackHistoryBlock, type TrackHistory } from "@/lib/engineer/trackRecall";
 import { communityBestOf } from "@/lib/engineer/paceTiers";
 import type { LapRow, LiveStanding, ResultRow, SessionDetail } from "@/lib/api";
 import { normalize, route } from "@/lib/engineer/router";
@@ -145,9 +145,8 @@ export function run(): void {
     ok(/^2\. /m.test(p) && /^14\. /m.test(p), `${lg} : 14 règles numérotées`);
     ok(radioReminder(lg).length > 40, `${lg} : rappel de format`);
   }
-  ok(usesRadioPrompt("", true) && usesRadioPrompt(undefined, undefined), "prompt radio par défaut");
-  ok(!usesRadioPrompt("  mon prompt  ", true), "prompt personnalisé : garde la main");
-  ok(!usesRadioPrompt("", false), "réglage coupé : prompt d'analyse");
+  ok(usesRadioPrompt(true) && usesRadioPrompt(undefined), "prompt radio par défaut");
+  ok(!usesRadioPrompt(false), "réglage coupé : prompt d'analyse (personnalisé compris)");
   const msg = voiceUserMessage({ question: "  et l'essence ? ", contextText: "## Live session\nFuel: 40.5L", lang: "fr", radio: true });
   ok(msg.indexOf("Fuel: 40.5L") < msg.indexOf("\"et l'essence ?\""), "radio : données avant la question");
   ok(msg.endsWith(languageLock("fr")) && msg.includes(radioReminder("fr")), "radio : rappels en toute fin");
@@ -336,6 +335,15 @@ export function run(): void {
   section("Accueil au circuit");
   eq(arrivalRearms(null, 1), false, "premier passage : la clé décide");
   eq(arrivalRearms(1, 5), false, "essais puis qualif : pas de second accueil");
+  eq(arrivalWindow(false, 0, 0), true, "essais : accueil au garage");
+  eq(arrivalWindow(true, 2, 0, 40), false, "course, grille à 40 s : l'accueil attend (annonces de départ d'abord)");
+  eq(arrivalWindow(true, 2, 0, 120), true, "course, grille à 2 min : accueil tout de suite (aussi sans tour de formation)");
+  eq(arrivalWindow(true, 2, 0, null), true, "course, grille sans temps connu : aucun décompte, accueil");
+  eq(arrivalWindow(true, 2, 0, -1), true, "course, temps de grille « -1 » (inconnu) : accueil");
+  eq(arrivalWindow(true, 4, 0, null), false, "course, décompte du départ : pas d'accueil");
+  eq(arrivalWindow(true, 3, 0), true, "course, tour de formation : accueil");
+  eq(arrivalWindow(true, 5, 0), false, "course lancée : plus d'accueil");
+  eq(arrivalWindow(true, 3, 1), false, "course, tour déjà bouclé : plus d'accueil");
   eq(arrivalRearms(5, 10), false, "qualif puis course : pas de second accueil");
   eq(arrivalRearms(10, 1), true, "après une course, retour aux essais : nouvelle épreuve");
   eq(arrivalRearms(1, 1), true, "même séance relancée : accueil redit");
@@ -370,7 +378,7 @@ export function run(): void {
   eq(carModelOf("Inconnue #9", rows), null, "livrée jamais roulée : inconnu");
   eq(carModelOf("", rows), null, "voiture absente : inconnu");
   eq(communityBestOf({ ranked: true, best: { time: 118.2, car_model: "x" } }), 118.2, "temps de la communauté lu");
-  eq(communityBestOf({ ranked: false, best: { time: 118.2, car_model: "x" } }), null, "classement non établi : rien");
+  eq(communityBestOf({ ranked: false, best: { time: 118.2, car_model: "x" } }), 118.2, "peu de pilotes (classement non établi) : le temps est dit quand même");
   eq(communityBestOf({ ranked: true, best: { time: 0, car_model: "x" } }), null, "temps nul : rien");
   eq(communityBestOf(null), null, "combo inconnu : rien");
   approx(d.cleanLaps, d.cleanLaps, 0, "débrief stable");

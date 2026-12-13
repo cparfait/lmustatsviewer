@@ -83,6 +83,7 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   // Annonces de course (sans variable, information).
   "vPenaltyServed",
   "vDriverSwapAnon",
+  "vDriverSwapYou",
   "vPitsClosed",
   "vPitsOpen",
   "vFoCatchUpSc",
@@ -106,6 +107,8 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vRetiredAheadDirect",
   "vRetiredAheadAnon",
   "vDqAheadAnon",
+  "vRiskyAheadAnon",
+  "vRiskyBehindAnon",
   "vTyreStockNone",
   "vTyreStockOneSet",
   "vGridFuelTight",
@@ -122,6 +125,19 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vSpinLift",
   "vSpinPower",
   "vSpinSpeed",
+  // Danger levé devant (« c'est reparti »).
+  "vHazardClear",
+  // Tour annulé qui aurait été le meilleur.
+  "vLapCancelledBest",
+  // Tour d'arrêt annoncé par le pilote, atteint.
+  "vBoxPlanned",
+  // Jour / nuit, phares éteints la nuit, gomme de la piste (`daylight.ts`).
+  "vNightfall",
+  "vDaybreak",
+  "vHeadlightsNight",
+  "vRubberUp",
+  "vRubberDown",
+  "vRubberGreen",
 ];
 
 /**
@@ -144,6 +160,8 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vDamage",
   "vOverheat",
   "vBrakeOverheat",
+  "vBrakeHotFront",
+  "vBrakeHotRear",
   "vPitLaneLimiter",
   "vLimiterForgotten",
   "vPitEntryLimiter",
@@ -156,7 +174,8 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vSpotClearRight",
   "vSpotStill",
   "vStintLiftCoast",
-  "vStintOutLap",
+  "vStintLiftCoastEnergy",
+  "vDrillNone",
   // Annonces de course urgentes (sans variable).
   "vScOut",
   "vScIn",
@@ -169,11 +188,15 @@ export const CLOUD_PREP_ALERT_KEYS: readonly string[] = [
   "vPenEnterPits",
   "vPitEntrySoon",
   "vHazardAhead",
+  "vHazardOffAhead",
+  "vCrashAhead",
+  "vOffTrackAhead",
   "vWrongWayCar",
   "vBoxCount1",
   "vBoxNow",
   "vRejoinWait",
   "vRejoinWaitOff",
+  "vRejoinGo",
 ];
 
 /**
@@ -207,6 +230,9 @@ export const CLOUD_PREP_ANSWER_KEYS: readonly string[] = [
   "coach.voiceHintKey",
   "coach.voiceUnsure",
   "coach.voiceGiveUp",
+  "coach.voiceTooLate",
+  "coach.voiceMicMuted",
+  "coach.voiceListenBroken",
   "coach.voiceNoAi",
   "coach.voiceNotConfigured",
   // Garde-fous du coach IA (réponse vide, chiffre inventé, promesse d'action…).

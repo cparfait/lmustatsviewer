@@ -11,6 +11,8 @@
  * la vigie (`vigie.ts`) ne parle qu'une fois la ligne franchie.
  */
 
+import { circularMedian, loopGap } from "./pitTraffic";
+
 /** Passages nécessaires avant de faire confiance à la ligne. */
 export const MIN_SAMPLES = 3;
 const MAX_SAMPLES = 15;
@@ -28,12 +30,6 @@ export interface EntryCar {
   driver: string;
   in_pits: boolean;
   lap_dist: number;
-}
-
-function median(v: number[]): number {
-  const s = [...v].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
 export class PitEntryLearner {
@@ -70,8 +66,10 @@ export class PitEntryLearner {
       this.seen.set(key, { inPits: c.in_pits, lapDist: c.lap_dist });
     }
     if (!added || this.samples.length < MIN_SAMPLES) return null;
-    const line = Math.round(median(this.samples));
-    if (this.known != null && Math.abs(line - this.known) < 5) return null;
+    // Médiane sur le tour bouclé : une entrée juste avant la ligne d'arrivée donne des
+    // passages vus des deux côtés (5 395 m et 3 m) selon la trame.
+    const line = Math.round(circularMedian(this.samples, trackLength) ?? 0) % trackLength;
+    if (this.known != null && loopGap(line, this.known, trackLength) < 5) return null;
     this.known = line;
     return line;
   }

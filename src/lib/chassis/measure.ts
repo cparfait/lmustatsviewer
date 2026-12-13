@@ -22,6 +22,7 @@
 
 import type { LiveData } from "@/lib/api";
 import type { Phase, Regime, Severity, Symptom } from "@/lib/setupAssistant";
+import { playerAtWheel } from "@/lib/engineer/driverSwap";
 
 // ── Seuils ──────────────────────────────────────────────────────────────────
 export const ZONE_M = 40;
@@ -45,9 +46,27 @@ const FAST_KMH = 170;
 const SPIN_SLIP = 0.08;
 const SPIN_FRAMES = 2;
 const SPIN_LONG_FRAMES = 6;
-const LOCK_SLIP = -0.25;
+/** Roue sous 65 % de la vitesse du sol : un vrai blocage, pas un pneu qui travaille fort. */
+const LOCK_SLIP = -0.35;
 const LOCK_FRAMES = 2;
 const LOCK_V_MIN_KMH = 60;
+/** Pédale au moment du blocage : au-delà, trop d'attaque ; en deçà, blocage au relâchement. */
+const LOCK_HARD_BRAKE = 0.6;
+/**
+ * Freinage instable en ligne droite (à calibrer sur captures) : frein ≥ 0,5, ≥ 100 km/h,
+ * volant ≤ 0,03, sans blocage, lacet ≥ 0,10 rad/s tenu 3 trames.
+ */
+const YAW_BRAKE = 0.5;
+const YAW_V_KMH = 100;
+const YAW_STEER = 0.03;
+const YAW_RAD_S = 0.1;
+const YAW_FRAMES = 3;
+/**
+ * Roue intérieure qui patine (à calibrer) : l'arrière la moins comprimée glisse 0,10 de
+ * plus que l'extérieure, l'extérieure sous le seuil de patinage. Problème de différentiel,
+ * compté à part du patinage des deux roues.
+ */
+const INNER_SPIN_GAP = 0.1;
 const DRIFT_DEG = 7;
 const DRIFT_FRAMES = 3;
 
@@ -98,6 +117,8 @@ export interface ChassisSample {
   defl: [number, number, number, number] | null;
   surface: [number, number, number, number];
   inPits: boolean;
+  /** Lacet |rad/s| (valeur absolue du jeu) ; absent des anciennes captures. */
+  yawRate?: number;
 }
 
 const avg2 = (a: number | undefined, b: number | undefined): number | null =>
@@ -107,6 +128,8 @@ const avg2 = (a: number | undefined, b: number | undefined): number | null =>
 export function sampleFromLive(d: LiveData, t: number): ChassisSample | null {
   const tel = d.telemetry;
   if (!d.connected || d.paused || !tel || !d.player) return null;
+  // Tours d'un coéquipier ou de l'IA : pas les réglages du pilote à juger.
+  if (!playerAtWheel(d.standings.find((s) => s.is_player)?.control)) return null;
   const w = tel.wheels;
   const me = d.standings.find((s) => s.is_player);
   const hasRide = w.every((x) => typeof x.ride_height === "number");
@@ -128,6 +151,7 @@ export function sampleFromLive(d: LiveData, t: number): ChassisSample | null {
     defl: hasDefl ? [w[0].susp_deflection!, w[1].susp_deflection!, w[2].susp_deflection!, w[3].susp_deflection!] : null,
     surface: [w[0].surface, w[1].surface, w[2].surface, w[3].surface],
     inPits: me?.in_pits ?? false,
+    yawRate: tel.yaw_rate,
   };
 }
 
@@ -158,7 +182,13 @@ export interface ElectronicsReport {
   longSpinsPerLap: number;
   lockFrontPerLap: number;
   lockRearPerLap: number;
+  /** Blocages par tour pédale ≥ 60 % (le reste : au relâchement). */
+  lockHardPerLap: number;
   driftsPerLap: number;
+  /** Lacet au freinage en ligne droite, sans blocage (par tour). À calibrer. */
+  yawBrakePerLap: number;
+  /** Patinage de la seule roue arrière intérieure (par tour). À calibrer. */
+  innerSpinsPerLap: number;
 }
 
 export interface PlatformZone {
@@ -269,7 +299,11 @@ interface LapCounts {
   longSpins: number;
   lockFront: number;
   lockRear: number;
+  /** Blocages (avant ou arrière) survenus pédale enfoncée à fond ou presque. */
+  lockHard: number;
   drifts: number;
+  yawBrake: number;
+  innerSpins: number;
 }
 
 interface KerbPassage {
@@ -291,6 +325,8 @@ export class ChassisRecorder {
   private counts = new Map<number, LapCounts>();
   private lap = -1;
   private spin = 0;
+  private innerSpin = 0;
+  private yawRun = 0;
   private lockF = 0;
   private lockR = 0;
   private drift = 0;
@@ -314,7 +350,7 @@ export class ChassisRecorder {
     this.traces.clear();
     this.counts.clear();
     this.lap = -1;
-    this.spin = this.lockF = this.lockR = this.drift = this.counterRun = 0;
+    this.spin = this.lockF = this.lockR = this.drift = this.counterRun = this.innerSpin = this.yawRun = 0;
     this.bottomF = this.bottomR = 0;
     this.bottoms = [];
     this.onKerb = [false, false];
@@ -336,12 +372,12 @@ export class ChassisRecorder {
 
   feed(s: ChassisSample): void {
     if (s.inPits) {
-      this.spin = this.lockF = this.lockR = this.drift = this.counterRun = 0;
+      this.spin = this.lockF = this.lockR = this.drift = this.counterRun = this.innerSpin = this.yawRun = 0;
       return;
     }
     if (s.lap !== this.lap) {
       this.lap = s.lap;
-      if (!this.counts.has(s.lap)) this.counts.set(s.lap, { spins: 0, longSpins: 0, lockFront: 0, lockRear: 0, drifts: 0 });
+      if (!this.counts.has(s.lap)) this.counts.set(s.lap, { spins: 0, longSpins: 0, lockFront: 0, lockRear: 0, lockHard: 0, drifts: 0, yawBrake: 0, innerSpins: 0 });
       this.dropOldLaps();
     }
     this.trace(s);
@@ -406,6 +442,9 @@ export class ChassisRecorder {
       this.bottoms = this.bottoms.filter((b) => b.lap !== old);
       this.passages = this.passages.filter((p) => p.lap !== old);
       this.counts.delete(old);
+      // Garde au sol et talonnages des tours oubliés : plus lus comme actuels.
+      this.aeroLaps.delete(old);
+      this.bumpHits = this.bumpHits.filter((b) => b.lap !== old);
     }
   }
 
@@ -454,7 +493,19 @@ export class ChassisRecorder {
     const c = this.counts.get(s.lap)!;
     const traction = s.throttle >= 0.5 && s.brake < 0.05 && s.speed >= V_MIN_KMH && s.speed <= 220;
     const rear = (s.ratio[2] + s.ratio[3]) / 2;
-    if (traction && rear >= SPIN_SLIP) {
+    // Roue intérieure = l'arrière la moins comprimée (débattement, sinon hauteur la plus haute).
+    let inner = -1;
+    if (s.defl && s.defl[2] !== s.defl[3]) inner = s.defl[2] < s.defl[3] ? 2 : 3;
+    else if (s.ride && s.ride[2] !== s.ride[3]) inner = s.ride[2] > s.ride[3] ? 2 : 3;
+    const outer = inner === 2 ? 3 : 2;
+    // Filtres (comme la mesure de référence) : en appui (|g lat| ≥ 0,4) et gaz ≥ 0,8.
+    const innerOnly =
+      traction && s.throttle >= 0.8 && Math.abs(s.gLat) >= 0.4 && inner >= 0 && s.ratio[inner] - s.ratio[outer] >= INNER_SPIN_GAP && s.ratio[outer] < SPIN_SLIP;
+    if (innerOnly) {
+      this.innerSpin += 1;
+      if (this.innerSpin === SPIN_FRAMES) c.innerSpins += 1;
+    } else this.innerSpin = 0;
+    if (traction && rear >= SPIN_SLIP && !innerOnly) {
       this.spin += 1;
       if (this.spin === SPIN_FRAMES) c.spins += 1;
       if (this.spin === SPIN_LONG_FRAMES) c.longSpins += 1;
@@ -463,12 +514,29 @@ export class ChassisRecorder {
     const braking = s.brake >= BRAKE_ON && s.speed >= LOCK_V_MIN_KMH;
     if (braking && Math.min(s.ratio[0], s.ratio[1]) <= LOCK_SLIP) {
       this.lockF += 1;
-      if (this.lockF === LOCK_FRAMES) c.lockFront += 1;
+      if (this.lockF === LOCK_FRAMES) {
+        c.lockFront += 1;
+        if (s.brake >= LOCK_HARD_BRAKE) c.lockHard += 1;
+      }
     } else this.lockF = 0;
     if (braking && Math.min(s.ratio[2], s.ratio[3]) <= LOCK_SLIP) {
       this.lockR += 1;
-      if (this.lockR === LOCK_FRAMES) c.lockRear += 1;
+      if (this.lockR === LOCK_FRAMES) {
+        c.lockRear += 1;
+        if (s.brake >= LOCK_HARD_BRAKE) c.lockHard += 1;
+      }
     } else this.lockR = 0;
+
+    const straightBrake =
+      s.brake >= YAW_BRAKE && s.speed >= YAW_V_KMH && Math.abs(s.steer) <= YAW_STEER && this.lockF === 0 && this.lockR === 0;
+    // Lacet dû à la trajectoire (courbe rapide prise volant presque droit) retiré :
+    // |lacet| − |a_lat| / v. Sans ça, freiner dans une courbe de 700 m à 250 km/h
+    // comptait 0,10 rad/s à chaque tour.
+    const pathYaw = s.speed > 1 ? (Math.abs(s.gLat) * 9.81) / (s.speed / 3.6) : 0;
+    if (straightBrake && (s.yawRate ?? 0) - pathYaw >= YAW_RAD_S) {
+      this.yawRun += 1;
+      if (this.yawRun === YAW_FRAMES) c.yawBrake += 1;
+    } else this.yawRun = 0;
 
     if (traction && s.bodySlip >= DRIFT_DEG) {
       this.drift += 1;
@@ -484,11 +552,15 @@ export class ChassisRecorder {
     // Hauteur nulle sur les 4 roues : donnée absente (voiture ou capture), pas un talonnage.
     if (s.ride.every((h) => h === 0)) return;
     const zone = Math.floor(s.dist / BOTTOM_ZONE_M);
-    if (Math.min(s.ride[0], s.ride[1]) <= BOTTOM_M) {
+    // Talonnage = les DEUX roues de l'essieu en butée, hors vibreur. Une seule roue basse
+    // ou un vibreur tapé à chaque tour donnaient un faux « monte la caisse ».
+    const kerb = (axle: 0 | 1) =>
+      s.surface?.[axle * 2] === KERB_SURFACE || s.surface?.[axle * 2 + 1] === KERB_SURFACE || this.onKerb[axle];
+    if (Math.max(s.ride[0], s.ride[1]) <= BOTTOM_M && !kerb(0)) {
       this.bottomF += 1;
       if (this.bottomF === BOTTOM_FRAMES) this.bottoms.push({ lap: s.lap, zone, axle: 0 });
     } else this.bottomF = 0;
-    if (Math.min(s.ride[2], s.ride[3]) <= BOTTOM_M) {
+    if (Math.max(s.ride[2], s.ride[3]) <= BOTTOM_M && !kerb(1)) {
       this.bottomR += 1;
       if (this.bottomR === BOTTOM_FRAMES) this.bottoms.push({ lap: s.lap, zone, axle: 1 });
     } else this.bottomR = 0;
@@ -726,7 +798,10 @@ export class ChassisRecorder {
       longSpinsPerLap: per("longSpins"),
       lockFrontPerLap: per("lockFront"),
       lockRearPerLap: per("lockRear"),
+      lockHardPerLap: per("lockHard"),
       driftsPerLap: per("drifts"),
+      yawBrakePerLap: per("yawBrake"),
+      innerSpinsPerLap: per("innerSpins"),
     };
   }
 
@@ -784,9 +859,12 @@ export function symptomsOf(
     out.push({ symptom: z.kind, phase: z.phase, regime: z.regime, severity: z.severity, dist: z.dist, driver: z.driver });
   }
   if (el) {
-    const locks = el.lockFrontPerLap + el.lockRearPerLap;
+    // Blocages, ou arrière qui se dérobe au freinage en ligne droite sans bloquer.
+    const locks = el.lockFrontPerLap + el.lockRearPerLap + (el.yawBrakePerLap ?? 0);
     if (locks >= 1)
       out.push({ symptom: "brakeInstability", phase: "entry", regime: "slow", severity: locks >= 3 ? "strong" : "light", dist: null, driver: null });
+    // La roue intérieure seule (`innerSpinsPerLap`) n'est PAS un survirage : mesurée,
+    // gardée à part tant que les seuils ne sont pas calibrés (pas de conseil d'antipatinage).
     if (el.spinsPerLap >= 1 && !out.some((s) => s.symptom === "oversteer" && s.phase === "exit"))
       out.push({ symptom: "oversteer", phase: "exit", regime: "slow", severity: el.longSpinsPerLap >= 1 ? "strong" : "light", dist: null, driver: null });
   }

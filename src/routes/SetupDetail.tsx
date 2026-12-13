@@ -1,5 +1,6 @@
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -67,7 +68,7 @@ import { baseName, freeName } from "@/lib/setupVersion";
 import { learnableEntries, learnForCar, paramId, resolveIndex, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { FLAG_SETUP_AUDIT, FLAG_SETUP_PLATES, FLAG_SETUP_PROFILES, FLAG_SETUP_SHARING, useConfigFlag } from "@/lib/configFlag";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 
 // ── Onglets de l'éditeur (regroupement logique des sections SVM) ─────────────
 
@@ -204,7 +205,7 @@ export function SetupDetail() {
     let alive = true;
     void (async () => {
       const others = await setupsApi.entries(entry.car).catch(() => []);
-      const b = await live.garageBounds().then(fresh).catch(() => null);
+      const b = await garageBoundsFor(entry.car, svm).catch(() => null);
       const tb = await learnForCar(svm, learnableEntries(others).map(svmOfEntry), b, entry.source !== "app").catch(() => undefined);
       if (!alive) return;
       setBounds(b);
@@ -538,40 +539,26 @@ export function SetupDetail() {
 
   return (
     <ModalShell label={entry.name.replace(/\.svm$/i, "")} onClose={closeModal} compact>
-      {/* En-tête — icône + titre + sous-titre + bouton fermer (style V1) */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-background/60 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-md border border-border flex items-center justify-center bg-primary/10 shrink-0">
-            <Wrench className="h-3.5 w-3.5 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold tracking-tight flex items-center gap-2 flex-wrap leading-tight">
-              <span className="truncate">
-                {t("setupDetail.modalTitle")} — {entry.car}
-              </span>
-              <SourceBadge source={entry.source} />
-            </h2>
-            <p className="text-micro text-muted-foreground">
-              {t("setupDetail.modalSubtitle")}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+      <ModalHeader
+        icon={Wrench}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="truncate">
+              {t("setupDetail.modalTitle")} — {entry.car}
+            </span>
+            <SourceBadge source={entry.source} />
+          </span>
+        }
+        subtitle={t("setupDetail.modalSubtitle")}
+        actions={
           <CarImage
             carName={entry.car}
             className="hidden sm:block h-8 w-auto max-w-[140px] object-contain opacity-80 [mask-image:linear-gradient(to_right,transparent,black_25%)]"
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={closeModal}
-            title={t("config.cancel")}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+        }
+        onClose={closeModal}
+        closeLabel={t("config.cancel")}
+      />
 
       {/* Meta bar — Nom (lecture seule) / Type (select) / Circuit (lecture seule) */}
       <div className="px-5 py-3 border-b border-border bg-muted/30 grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
@@ -648,7 +635,7 @@ export function SetupDetail() {
               parent est `overflow-hidden` pour épingler header/footer). */}
           <div className="flex-1 p-4 min-w-0 overflow-y-auto">
             {activeTab === "assistant" ? (
-              <SetupAssistantPanel
+              <SetupAssistantPanel key={entry.id}
                 entry={entry}
                 svm={svm}
                 notes={notesParam ? unquote(notesParam.value) : null}
@@ -663,7 +650,7 @@ export function SetupDetail() {
                 onChanged={() => loadSetup(entry.id)}
               />
             ) : activeTab === "profiles" ? (
-              <SetupProfilesPanel entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
+              <SetupProfilesPanel key={entry.id} entry={entry} svm={svm} notes={notesParam ? unquote(notesParam.value) : null} />
             ) : activeTab === "plates" ? (
               <SetupPlatesPanel svm={svm} />
             ) : activeTab === "share" ? (
@@ -845,14 +832,7 @@ function ModalShell({
 }) {
   return (
     <Modal label={label} onClose={onClose} className="p-4">
-      <div
-        className={cn(
-          "w-full bg-card border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col",
-          compact ? "max-w-[min(96vw,90rem)] h-[92vh]" : "max-w-md"
-        )}
-      >
-        {children}
-      </div>
+      <ModalCard size={compact ? "full" : "sm"}>{children}</ModalCard>
     </Modal>
   );
 }

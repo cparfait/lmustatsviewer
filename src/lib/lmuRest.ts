@@ -331,6 +331,20 @@ export function sessionMultipliers(
 }
 
 /**
+ * Séance privée (essais ou qualif « privés » du jeu) : le joueur roule seul, les autres
+ * voitures du classement roulent chacune dans leur propre séance. Leurs positions restent
+ * publiées mais elles ne sont pas sur sa piste : aucune alerte de trafic ne doit en venir.
+ * `session` : numéro rF2 (1–4 essais, 5–8 qualif). Faux si le réglage est inconnu.
+ */
+export function privateSession(rest: LmuRestLive | null | undefined, session: number): boolean {
+  const f = rest?.settings;
+  if (!f?.data || (f.state !== "fresh" && f.state !== "stale")) return false;
+  if (session >= 1 && session <= 4) return f.data.private_prac === true;
+  if (session >= 5 && session <= 8) return f.data.private_qual === true;
+  return false;
+}
+
+/**
  * Usure des plaquettes par tour (fraction/tour, la plus usée des quatre),
  * mesurée aux passages de ligne. Un bond vers le haut (plaquettes changées)
  * repart de zéro. Null tant que moins de 2 tours mesurés.

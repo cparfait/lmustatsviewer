@@ -1160,7 +1160,7 @@ body.cmp-open { overflow: hidden; }
 .su-table { min-width: 1320px; }
 .su-table col.su-c-class { width: 112px; } .su-table col.su-c-track { width: 160px; } .su-table col.su-c-time { width: 130px; }
 .su-table col.su-c-laps { width: 110px; } .su-table col.su-c-who { width: 180px; } .su-table col.su-c-dl { width: 84px; }
-.su-table col.su-c-ver { width: 96px; } .su-table col.su-c-date { width: 104px; } .su-table col.su-c-btn { width: 96px; }
+.su-table col.su-c-ver { width: 96px; } .su-table col.su-c-date { width: 104px; } .su-table col.su-c-btn { width: 52px; }
 .su-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .su-table .su-name .su-ell { overflow: hidden; text-overflow: ellipsis; }
 .su-table .su-name .su-sub { font-size: .78rem; }
@@ -1168,6 +1168,8 @@ body.cmp-open { overflow: hidden; }
 .su-table .su-dls { display: inline-flex; align-items: center; gap: 3px; }
 .su-table .su-dl { padding: 0; width: 32px; height: 28px; display: inline-grid; place-items: center; }
 .su-nolink { margin: 0 0 12px; }
+.su-legend .su-install { font-weight: 600; white-space: nowrap; }
+.su-nolink .su-install-btn { margin-left: 8px; vertical-align: middle; }
 .su-table .su-acts { white-space: nowrap; } .su-table .su-acts .su-dl + .su-dl { margin-left: 6px; }
 .su-table .su-date { font-size: .84rem; }
 @media (max-width: 760px) {

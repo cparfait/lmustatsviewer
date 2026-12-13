@@ -41,7 +41,7 @@ export function tourPronunciation(text: string, lang: string): string {
 /** Lit l'étape sur la sortie radio et coupe la phrase précédente. */
 export function narrate(text: string, lang: string, recordedAudio?: AudioBuffer): void {
   if (!text) return;
-  announce(tourPronunciation(text, lang), lang, undefined, { packOnly: true, recordedAudio });
+  announce(tourPronunciation(text, lang), lang, undefined, { localOnly: true, recordedAudio });
 }
 
 /** Coupe la narration en cours (fermeture de la visite, voix coupée). */

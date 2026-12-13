@@ -13,7 +13,8 @@
  * Asynchrone : appelée en dernier par `run.ts` (elle pose `window`).
  */
 
-import { section, eq } from "../assert";
+import { section, eq, ok, approx } from "../assert";
+import { loudnessGain, measureLufs, normalizeGainFor, MAX_BOOST, MIN_GAIN, PEAK_CEILING, TARGET_LUFS } from "@/lib/loudness";
 import { cloudModeFor } from "@/lib/cloudVoicePrep";
 import { isSegmentTemplateKey } from "@/lib/cloudVoiceSegments";
 import {
@@ -32,11 +33,9 @@ import {
   speak,
 } from "@/lib/voice";
 import { cloudCacheMissing, cloudPhraseKey, cloudVoiceSnapshot, initCloudVoice, planCloudPrep, runCloudPrep, updateCloudVoice } from "@/lib/cloudVoice";
-import { loadVoicePacks, setVoicePackEnabled, voicePackMissing } from "@/lib/voicePack";
+import { applyPronunciationRules, initPronunciations, pronunciationRules } from "@/lib/pronunciation";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { piperPrepSnapshot, planPiperPrep, runPiperPrep } from "@/lib/piperPrep";
-import { computeBlocked } from "@/lib/variantAvailability";
-import { setVariantFilter, VariantPicker } from "@/lib/engineer/variants";
 import fr from "@/i18n/fr";
 import { startCoachService, stopCoachService } from "@/lib/coach";
 import { loadPaceTiers } from "@/lib/engineer/paceTiers";
@@ -87,15 +86,6 @@ let cloudRequests: { text: string; done: Deferred<void> }[] = [];
 let piperCalls: string[] = [];
 /** Cache disque simulé de la voix en ligne : clé → texte. */
 const cloudCache = new Map<string, string>();
-/** Paquet de voix préparée simulé (FR) : empreinte → texte. */
-const PACK = { format: 1, provider: "cartesia", model: "sonic-3.6", voice: "voix-paquet", lang: "fr", rate: 1.05 };
-const packFiles = new Map<string, string>();
-let packInstalled = false;
-/** Met `texts` dans le paquet, normalisés comme les dit la course. */
-async function packWith(texts: string[]) {
-  const { texts: phrases } = cloudPrepTexts(texts, "fr");
-  for (const t of phrases) packFiles.set(await cloudPhraseKey(PACK.provider, PACK.model, PACK.voice, "fr", PACK.rate, t), t);
-}
 /** « Préparer la voix » en cours : le faux service répond tout de suite. */
 let instantCloud = false;
 
@@ -189,15 +179,6 @@ async function fakeInvoke(cmd: string, args: Record<string, unknown> = {}): Prom
       if (key) cloudCache.set(key, text);
       return { audio: enc(`cloud:${text}`), cached: false };
     }
-    case "voice_pack_manifest":
-      return args.lang === "fr" && packInstalled ? { ...PACK, count: packFiles.size, total: packFiles.size } : null;
-    case "voice_pack_missing":
-      return (args.keys as string[]).filter((k) => !packFiles.has(k));
-    case "voice_pack_read": {
-      const text = packFiles.get(String(args.key));
-      if (text === undefined) throw new Error("absente");
-      return enc(`pack:${text}`);
-    }
     case "tts_cloud_cache_missing":
       return (args.keys as string[]).filter((k) => !cloudCache.has(k));
     case "ai_get_provider_key":
@@ -274,77 +255,22 @@ const engineOf = (tag: string) => tag.split(":")[0];
 
 // ── Cas ──────────────────────────────────────────────────────────────────────
 
-/** Paquet de voix préparée (PLAN-VOIX-PREPAREE.md, lot C) : paquet d'abord, Piper sinon. */
-async function voicePackSuite() {
-  section("voix — paquet de voix préparée (sans clé)");
-  await updateCloudVoice({ enabled: false });
+/** Visite guidée (D-58) : toujours Derek sur le PC, jamais le réseau, même avec Allan. */
+async function tourSuite() {
+  section("voix — visite guidée (Derek seul)");
   await reset(false);
-  packFiles.clear();
-  packInstalled = true;
-  await packWith(["Drapeau jaune, attention", "Bien reçu"]);
-  await loadVoicePacks();
-
-  speak("Drapeau jaune, attention", "fr", "critical");
-  await settle();
-  await endPlayback();
-  speak("Bien reçu", "fr", "normal");
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["pack", "pack"], "phrases du paquet : dites avec la voix du paquet, urgentes comprises");
-  eq(cloudRequests.length, 0, "paquet : aucune requête réseau");
-
-  // Préparation Piper : seulement ce que le paquet n'a pas (Piper ne dit que celles-là).
-  eq((await planPiperPrep(["Bien reçu", "Phrase hors paquet"], "fr")).missing, ["Phrase hors paquet"], "préparation Piper limitée aux phrases absentes du paquet");
-
-  // Variantes : avec le paquet, seulement celles qu'il peut dire.
-  const blocked = await computeBlocked(
-    "fr",
-    [
-      { path: "live.vTest", text: "Bien reçu | Compris | Reçu cinq sur cinq" },
-      { path: "live.vFuelLaps", text: "Carburant pour {{n}} tours | Il reste {{n}} tours d'essence" },
-    ],
-    (x) => x,
-    async (texts) => texts.filter((x) => x === "Compris" || x === "tours d'essence"),
-  );
-  eq([...blocked.fixed], ["Compris"], "formulation fixe absente du paquet : écartée");
-  eq(blocked.patterns.length, 1, "formulation chiffrée dont une partie manque : écartée");
-  eq(blocked.patterns[0].test("Il reste 12 tours d'essence"), true, "reconnue une fois remplie");
-  setVariantFilter((x) => !blocked.fixed.has(x) && !blocked.patterns.some((re) => re.test(x)));
-  const vp = new VariantPicker(0);
-  const said = [0, 1, 2, 3].map(() => vp.pick("k", "Bien reçu | Compris | Reçu cinq sur cinq"));
-  eq(said.includes("Compris"), false, "jamais une formulation absente du paquet");
-  eq(new Set(said).size, 2, "les autres tournent toujours");
-  eq(vp.pick("all", "Compris | Il reste 3 tours d'essence"), "Compris", "aucune permise : on revient à toutes");
-  setVariantFilter(null);
-
-  plays = [];
-  speak("Bonjour Cris, bonne course", "fr", "normal");
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["piper"], "phrase absente du paquet (nom propre) : Piper");
-  eq(cloudRequests.length, 0, "phrase absente : toujours aucune requête");
-
-  eq(
-    (await voicePackMissing(cloudPrepTexts(["Bien reçu", "Pneus froids"], "fr").texts, "fr")).length,
-    1,
-    "couverture : la phrase manquante est repérée",
-  );
-
-  // Voix off de la visite : texte long dit entier depuis le paquet (chiffres compris), sinon Piper.
+  await updateCloudVoice({ enabled: true });
   const tourText = "Voici les 15 étapes de la visite, menu par menu.";
-  packFiles.set(await cloudPhraseKey(PACK.provider, PACK.model, PACK.voice, "fr", PACK.rate, normalizeForTts(tourText, "fr")), tourText);
   plays = [];
-  announce(tourText, "fr", undefined, { packOnly: true });
+  narrate(tourText, "fr");
   await settle();
   await endPlayback();
-  announce("Une étape absente du paquet.", "fr", undefined, { packOnly: true });
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["pack", "piper"], "visite guidée : texte du paquet, sinon Piper");
+  eq(plays.map(engineOf), ["piper"], "visite guidée : Derek, même avec la voix en ligne");
   eq(cloudRequests.length, 0, "visite guidée : jamais le réseau");
+  await updateCloudVoice({ enabled: false });
   const { legacyFingerprint, speech } = await onboardingClipFingerprint("tourPlay", fr.tour.playVoice, "fr");
   eq(legacyFingerprint, undefined, "une ancienne piste de lancement ne valide pas la nouvelle prononciation");
-  eq(speech.includes("Leu ment ultimète"), true, "la piste Cartesia prononce « Leu ment »");
+  eq(speech.includes("Leu ment ultimète"), true, "la piste de lancement prononce « Leu ment »");
   plays = [];
   configureVoice({ engine: "system" });
   narrate(tourText, "fr", { tag: "cartesia:enregistrement" } as unknown as AudioBuffer);
@@ -352,32 +278,6 @@ async function voicePackSuite() {
   await endPlayback();
   eq(plays, ["cartesia:enregistrement"], "piste embarquée jouée sur la sortie audio même avec le moteur système");
   configureVoice({ engine: "piper" });
-  plays = [];
-  speak(tourText, "fr", "normal");
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["pack"], "un texte fixe chiffré du paquet est lu par Derek aussi en radio");
-
-  // Réglage coupé : comportement d'avant (Piper).
-  await reset(false);
-  await setVoicePackEnabled(false);
-  speak("Drapeau jaune, attention", "fr", "critical");
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["piper"], "paquet désactivé : Piper, comme avant");
-  await setVoicePackEnabled(true);
-
-  // Joueur avec sa propre clé : ses réglages priment, le paquet ne sert pas.
-  await reset(false);
-  await updateCloudVoice({ enabled: true });
-  speak("Drapeau jaune, attention", "fr", "critical");
-  await settle();
-  await endPlayback();
-  eq(plays.map(engineOf), ["piper"], "voix en ligne active, phrase non préparée : pas le paquet (ses réglages priment)");
-
-  packInstalled = false;
-  packFiles.clear();
-  await loadVoicePacks();
 }
 
 function routeSuite() {
@@ -390,11 +290,32 @@ function routeSuite() {
   eq(localPronunciation("On the podium at Le Mans", "en"), "On the podium at Le Mans", "règles FR seulement");
   eq(normalizeForTts("Pénalité drive-through", "fr"), "Pénalité drive-through", "texte des voix Cartesia inchangé (paquet de voix)");
   eq(normalizeForTts("Drive-through penalty", "en"), "Drive-through penalty", "anglais inchangé");
+  eq(
+    normalizeForTts("Ce mod a été fait pour LMU 1.4.2, vous avez LMU 1.5.", "fr"),
+    "Ce mod a été fait pour LMU 1 point 4 point 2, vous avez LMU 1 point 5.",
+    "numéros de version : « point », pas « virgule »",
+  );
+  eq(normalizeForTts("Écart de 0.5 seconde", "fr"), "Écart de 0 virgule 5 seconde", "décimale ordinaire : toujours « virgule »");
+  eq(normalizeForTts("Hecho para LMU 1.4.2 (v0.86)", "es"), "Hecho para LMU 1 punto 4 punto 2 (v0 punto 86)", "versions en espagnol");
   eq(localPronunciation("Je te reçois cinq sur cinq.", "fr"), "Jeu te reçois cinq sur cinq.", "Je en voix locale : voyelle de « jeu » sans pause");
   eq(normalizeForTts("Je te reçois cinq sur cinq.", "fr"), "Je te reçois cinq sur cinq.", "La clé du pack Cartesia conserve « Je »");
   eq(tourPronunciation("Les setups et les overlays.", "fr-FR"), "Les setup et les oveurlé.", "pluriels anglais sans consonne finale ajoutée");
   eq(tourPronunciation("Les oveurlaid.", "fr"), "Les oveurlé.", "ancienne transcription sans d final");
   eq(tourPronunciation("Setups and overlays.", "en"), "Setups and overlays.", "narration anglaise inchangée");
+
+  section("voix — corrections de prononciation du joueur (D-58)");
+  const rules = [{ from: "Mans", to: "Manz" }, { from: "Le Mans", to: "Le Man" }, { from: "Ferrari", to: "Férari" }];
+  eq(applyPronunciationRules("Le Mans, puis Mans seul.", rules), "Le Man, puis Manz seul.", "l'expression la plus longue d'abord");
+  eq(applyPronunciationRules("FERRARI devant, Ferraris derrière.", rules), "Férari devant, Ferraris derrière.", "mot entier, majuscules ignorées");
+  eq(applyPronunciationRules("Écart : 1.2 s", [{ from: "s", to: "secondes" }]), "Écart : 1.2 secondes", "lettre seule : mot entier seulement");
+  eq(applyPronunciationRules("Pénalité (5 s)", [{ from: "(5 s)", to: "de cinq secondes" }]), "Pénalité de cinq secondes", "caractères spéciaux pris tels quels");
+  initPronunciations(JSON.stringify({ fr: [{ from: "Porsche", to: "Porche" }, { from: "", to: "x" }], en: [{ from: "Porsche", to: "Porsha" }] }));
+  eq(pronunciationRules("fr-FR").length, 1, "règle vide écartée au chargement");
+  eq(localPronunciation("La Porsche sur le podium", "fr"), "La Porche sur le podiome", "correction du joueur, puis règles de l'app");
+  eq(localPronunciation("The Porsche", "en"), "The Porsha", "chaque langue ses corrections");
+  eq(normalizeForTts("La Porsche", "fr"), "La Porsche", "voix en ligne : texte inchangé");
+  initPronunciations("{abîmé");
+  eq(localPronunciation("La Porsche", "fr"), "La Porsche", "JSON abîmé : aucune correction");
 
   section("voix — route de la voix en ligne (pur)");
   eq(cloudModeFor("normal", false, true), "live", "alertes locales : une info passe en ligne");
@@ -608,9 +529,9 @@ async function piperPrepSuite() {
   // Une seule voix Piper par langue (2026-12-11) : un ancien choix enregistré est ignoré.
   const before = piperPrepSnapshot().outcome;
   eq(before, "done", "état de la dernière génération");
-  configureVoice({ piperByLang: { fr: "autre-voix" } });
-  eq((await planPiperPrep(texts, "fr")).missing, [], "ancien choix de voix ignoré : la voix de la langue garde ses phrases");
-  configureVoice({ piperByLang: {} });
+  configureVoice({ piperByLang: { fr: "autre-voix" }, speakerByLang: { fr: 1 } });
+  eq((await planPiperPrep(texts, "fr")).missing, [], "ancien choix de voix ou de locuteur ignoré : Derek garde ses phrases");
+  configureVoice({ piperByLang: {}, speakerByLang: {} });
 
   // Moteur en panne : arrêt rapide, et reprise de ce qui manque.
   const more = ["Phrase a", "Phrase b", "Phrase c", "Phrase d"];
@@ -770,7 +691,39 @@ async function coachServiceSuite() {
   }
 }
 
+/** Sonie égalisée : mesure (approximation BS.1770) et gain borné, fonctions pures. */
+function loudnessSuite() {
+  section("voix — sonie égalisée entre les sources");
+  const sr = 48000;
+  const sine = (amp: number, seconds: number, hz = 1000) =>
+    Float32Array.from({ length: Math.round(sr * seconds) }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / sr));
+  // Référence BS.1770 : sinus 997 Hz à 0 dBFS crête, mono → ≈ −3,01 LUFS.
+  approx(measureLufs([sine(1, 2, 997)], sr), -3.01, 0.15, "sinus 1 kHz pleine échelle ≈ −3 LUFS");
+  approx(measureLufs([sine(0.1, 2, 997)], sr), -23.01, 0.15, "−20 dB de niveau → −20 LU");
+  eq(measureLufs([new Float32Array(sr)], sr), -Infinity, "silence : sonie −∞");
+  // Les silences d'une phrase ne tirent pas la mesure vers le bas (portes).
+  const padded = new Float32Array(sr * 4);
+  padded.set(sine(0.1, 2, 997), sr);
+  approx(measureLufs([padded], sr), -23.01, 1, "silences autour de la phrase ignorés");
+  // Deux sources de niveaux différents arrivent au même niveau après gain.
+  const quiet = sine(0.1, 2, 997);
+  const loud = sine(0.8, 2, 997);
+  const gQ = normalizeGainFor([quiet], sr);
+  const gL = normalizeGainFor([loud], sr);
+  approx(measureLufs([quiet.map((v) => v * gQ)], sr), TARGET_LUFS, 0.2, "source faible ramenée à la cible");
+  approx(measureLufs([loud.map((v) => v * gL)], sr), TARGET_LUFS, 0.2, "source forte ramenée à la cible");
+  // Bornes.
+  eq(loudnessGain(-Infinity, 0, 2), 1, "silence : aucun gain");
+  eq(loudnessGain(-60, 0.001, 2), MAX_BOOST, "phrase très faible : gain plafonné");
+  eq(loudnessGain(-30, 0.2, 0.3), 1, "phrase très courte : jamais amplifiée");
+  ok(loudnessGain(-5, 1, 0.3) < 1, "phrase très courte mais trop forte : quand même atténuée");
+  eq(loudnessGain(10, 1, 2), MIN_GAIN, "atténuation plafonnée");
+  approx(loudnessGain(-30, 0.5, 2), PEAK_CEILING / 0.5, 1e-9, "gain limité par la crête : pas d'écrêtage");
+  eq(loudnessGain(-30, 0.95, 2), 1, "crête déjà haute : ni gain ni baisse");
+}
+
 export async function run() {
+  loudnessSuite();
   routeSuite();
   installFakes();
   await initCloudVoice(JSON.stringify({ enabled: true, provider: "openai", voice: "ash" }));
@@ -780,6 +733,6 @@ export async function run() {
   await heardSuite();
   await tierLoadSuite();
   await coachServiceSuite();
-  await voicePackSuite();
+  await tourSuite();
   cancelSpeech();
 }

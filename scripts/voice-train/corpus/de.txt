@@ -1,0 +1,1304 @@
+Abkürzung gezählt
+Abstand nach hinten
+Abstand nach vorne
+Abstand zur Spitze: 12 Sekunden.
+Abstände
+Achtung hinten, er kommt näher
+Achtung, Auto steht vor dir auf der Strecke
+Achtung, Falschfahrer vor dir
+Achtung, Motor überhitzt
+Achtung, dein Spritverhältnis steht auf
+Achtung, der Grip lässt nach
+Achtung, der Sprit geht vor der Energie aus
+Achtung, du fährst zu langsam
+Achtung, du wirst angegriffen
+Achtung, ein Qualifying-Setup ist geladen
+Achtung, kalte Reifen
+Achtung, nur noch
+Aero beschädigt
+Aerodynamikschaden
+Alarme entfernt
+Algarve International Circuit
+Alle Stopps der Strategie sind erledigt
+Alles gut? Sag mir, ob du weiterfahren kannst
+Alles in Ordnung? Sag mir, ob das Auto weiterfahren kann
+Alles ok? Sag mir, ob das Auto noch fährt
+Alles okay? Kannst du weiterfahren?
+Als Nächstes: Kurve
+An welcher Stelle der Kurve: Eingang, Mitte oder Ausgang?
+Andere Bedingungen als bei der Referenz
+Ansagen aktiviert
+Auf der Seite KI-Coach kannst du deine Sitzungen analysieren und Fahrfragen stellen. Wähle unter Einstellungen und KI-Coach einen Anbieter und gib bei Bedarf dessen Schlüssel ein.
+Aufhängung beschädigt, hinten links
+Aufhängung beschädigt, hinten links, hinten rechts
+Aufhängung beschädigt, hinten rechts
+Aufhängung beschädigt, vorne links
+Aufhängung beschädigt, vorne links, hinten links
+Aufhängung beschädigt, vorne links, hinten links, hinten rechts
+Aufhängung beschädigt, vorne links, hinten rechts
+Aufhängung beschädigt, vorne links, vorne rechts
+Aufhängung beschädigt, vorne links, vorne rechts, hinten links
+Aufhängung beschädigt, vorne links, vorne rechts, hinten links, hinten rechts
+Aufhängung beschädigt, vorne links, vorne rechts, hinten rechts
+Aufhängung beschädigt, vorne rechts
+Aufhängung beschädigt, vorne rechts, hinten links
+Aufhängung beschädigt, vorne rechts, hinten links, hinten rechts
+Aufhängung beschädigt, vorne rechts, hinten rechts
+Aufhängungsschaden, hinten links
+Aufhängungsschaden, hinten links, hinten rechts
+Aufhängungsschaden, hinten rechts
+Aufhängungsschaden, vorne links
+Aufhängungsschaden, vorne links, hinten links
+Aufhängungsschaden, vorne links, hinten links, hinten rechts
+Aufhängungsschaden, vorne links, hinten rechts
+Aufhängungsschaden, vorne links, vorne rechts
+Aufhängungsschaden, vorne links, vorne rechts, hinten links
+Aufhängungsschaden, vorne links, vorne rechts, hinten links, hinten rechts
+Aufhängungsschaden, vorne links, vorne rechts, hinten rechts
+Aufhängungsschaden, vorne rechts
+Aufhängungsschaden, vorne rechts, hinten links
+Aufhängungsschaden, vorne rechts, hinten links, hinten rechts
+Aufhängungsschaden, vorne rechts, hinten rechts
+Ausfall, das ärgert; wir schauen es uns in Ruhe an.
+Ausgang
+Ausgefallen. Wir analysieren in Ruhe und kommen stärker zurück.
+Auto hinten
+Auto in falscher Richtung vor dir, Vorsicht
+Auto kommt an der Ausfahrt, Achtung
+Auto kommt, warte, bevor du auf die Strecke zurückfährst!
+Auto kommt, warte, bevor du wieder losfährst!
+Auto links
+Auto rechts
+Auto steht
+Auto vorne
+Auto zu stark beschädigt: Verkehr und Spotter aus, nur noch das Wichtigste
+Autodromo Enzo e Dino Ferrari
+Autodromo Nazionale Monza
+Autódromo José Carlos Pace
+Außerhalb des Druckfensters
+Bahrain
+Bahrain Endurance Circuit
+Bahrain International Circuit
+Bahrain Outer Circuit
+Bahrain Paddock Circuit
+Barcelona
+Batterie
+Batterie bei
+Batterie die ganze Runde voll: Du kannst mehr einsetzen
+Befehl verworfen, ich ändere nichts
+Begrenzer ist noch drin, schalt ihn aus
+Begrenzer noch aktiv!
+Begrenzer raus!
+Begrenzer! Du bist in der Boxengasse
+Begrenzer! Du fährst in die Box
+Bei dem Tempo an Abkürzungen kommt die Strafe vor dem Ziel
+Bei diesem Auto wird die Box in Energie-Prozent eingestellt: nenn mir einen Prozentwert
+Bei diesem Tempo an Verstößen kommt die Strafe vor dem Ziel.
+Bei diesem Tempo kommst du auf P
+Beim nächsten Mal rein, letzte Runde für die Strafe
+Beim nächsten Stopp Regenreifen: die Strecke ist nass
+Beim nächsten Stopp zurück auf Slicks: die Strecke trocknet
+Belagverschleiß nicht verfügbar: Die Spiel-API antwortet nicht
+Beläge bei
+Beste Community-Zeit in deiner Klasse im Trockenen
+Beste Runde
+Bestzeit der Session: Das bist du
+Bilanz: Das Auto ist ausgewogen, nichts zu korrigieren.
+Bis zum Ende der Session ist nichts angesagt
+Blau, lass ihn jetzt vorbei oder wir kassieren eine Strafe
+Blau, lass ihn vorbei
+Blaue Flagge, lass ihn jetzt vorbei oder es gibt eine Strafe
+Blaue Flagge, mach Platz
+Blaue Flagge, vorbeilassen
+Bleib hinter dem Safety-Car
+Box!
+Box, Box. Boxenstopp angefordert
+Box, Box. Stopp-Anfrage erhalten
+Box, Box. Wir sind bereit für dich
+Box, box! Komm diese Runde rein, Sprit kritisch
+Box, box! Sprit kritisch, komm diese Runde rein
+Boxen sind auf
+Boxen sind zu
+Boxenausfahrt, Begrenzer bis zur Linie drin lassen
+Boxenausfahrt, Begrenzer bis zur weißen Linie
+Boxenbefehl nicht verstanden. Sag zum Beispiel: volltanken, vier Medium, alles reparieren
+Boxeneinfahrt gleich da, Limiter bereit machen
+Boxeneinfahrt in fünf Sekunden.
+Boxeneinfahrt, Begrenzer rein
+Boxeneinstellungen aus der App sind aus. Aktiviere Schreibzugriffe aufs Spiel in den Einstellungen
+Boxenfenster offen: Du kannst bis Runde
+Boxengasse geschlossen
+Boxengasse offen
+Boxenmenü auf Strafe absitzen gestellt
+Boxenstopp abgeschlossen
+Boxenverlust gemessen
+Bremsbalance
+Bremsbeläge bei
+Bremsbeläge: vorne
+Bremse sanfter lösen
+Bremsen zu heiß, schon sie
+Bremsen überhitzen
+Bremsen: vorne
+Bremspunkt
+Bremstemperatur nicht verfügbar
+COTA National Circuit
+Circuit de Barcelona
+Circuit de Spa-Francorchamps
+Circuit de la Sarthe
+Circuit de la Sarthe Mulsanne
+Circuit of the Americas
+Coach nicht verfügbar: prüf das Coach-Modell in den Einstellungen
+Coach nicht verfügbar: prüf den API-Schlüssel des Coachs in den Einstellungen
+Community-Rekord geschlagen!
+Da ist es, Kurve
+Da sind wir
+Dafür brauche ich den KI-Coach online, und er antwortet nicht
+Dafür brauche ich den KI-Coach, aber ich erreiche ihn nicht
+Danke für das Rennen.
+Daran arbeiten: Sektor
+Darauf hab ich keine Antwort
+Darauf habe ich keine fertige Antwort. Für offene Fragen richte den KI-Coach ein.
+Darauf habe ich keine solide Antwort: was suchst du genau?
+Das Auto direkt vor dir ist ausgefallen: ein Platz gewonnen
+Das Auto hinter dir ist
+Das Auto vor dir ist
+Das Boxenmenü kann ich nur auf der Strecke lesen
+Das Live-Menü ist für die Zeit auf der Strecke: Rangliste in Echtzeit, Telemetrie, Karte und Coach, ideal auf einem zweiten Bildschirm. Es braucht ein kleines Plugin im Spiel; die App hilft dir bei der Installation. Diese Seite öffnet sich im Vollbild, also heben wir sie uns für deine nächste Sitzung auf.
+Das Menü geht nicht unter
+Das Safety Car kommt diese Runde rein, mach dich für den Restart bereit
+Das Safety-Car kommt diese Runde rein, mach dich bereit für den Restart
+Das Spiel hat die Einstellung im Boxenmenü nicht bestätigt
+Das Spiel hat die Einstellung nicht bestätigt, prüf das Boxenmenü
+Das bist du
+Das braucht den KI-Coach, und er antwortet nicht: Verbindung prüfen
+Das geht von hier aus nicht.
+Das ist die letzte Runde
+Das kam undeutlich an, sag's mir nochmal?
+Das kann ich von hier aus nicht machen.
+Das lasse ich erst mal liegen.
+Das reicht für
+Das verschieben wir auf später.
+Das wirkt in beide Richtungen
+Daytona International Speedway
+Daytona International Speedway Road Course
+Dazu habe ich gerade keine sichere Zahl.
+Dazu habe ich keine verlässlichen Daten.
+Dazu habe ich nichts Verlässliches: was genau willst du wissen?
+Dein Fenster schließt sich: spätestens
+Dein Rekord erreicht die beste Trockenzeit der Community
+Dein Rekord erreicht die beste Trockenzeit der Community.
+Dein Setup hat ungespeicherte Änderungen
+Dein Spritverhältnis steht auf
+Dein Tank ist vor der Energie leer, behalt ihn im Auge
+Dein Tempo bringt dich nach vorn: Du holst drei Zehntel pro Runde auf das Auto vor dir.
+Dein echter Rückstand ist wohl etwas größer
+Deine Notiz für diese Kurve: außen bleiben.
+Deine Pace hält dich auf deinem Platz.
+Deine Pace hält, niemand kommt näher.
+Deine Reichweite bringt dich bis Runde
+Deine Stopps
+Deine beste Runde
+Deine beste Runde überhaupt hier
+Deine nächste Marke
+Delta
+Den Alarm habe ich nicht verstanden. Sag zum Beispiel: sag mir, wenn noch zehn Minuten übrig sind
+Den Satz hab ich nicht ganz mitbekommen, nochmal?
+Denk an den Begrenzer, wir kommen rein
+Der Abstand kann in beide Richtungen gehen
+Der Druck fällt
+Der Führende liegt
+Der Motor wird heiß
+Der Motor überhitzt, Vorsicht
+Der Regen hört auf, die Strecke trocknet
+Der Regen nimmt zu
+Der Regen sollte
+Der Regen wird stärker
+Der Sieg, riesig!
+Der Sprit reicht nicht bis ins Ziel, wir müssen tanken
+Die Aufhängung hat was abbekommen, hinten links
+Die Aufhängung hat was abbekommen, hinten links, hinten rechts
+Die Aufhängung hat was abbekommen, hinten rechts
+Die Aufhängung hat was abbekommen, vorne links
+Die Aufhängung hat was abbekommen, vorne links, hinten links
+Die Aufhängung hat was abbekommen, vorne links, hinten links, hinten rechts
+Die Aufhängung hat was abbekommen, vorne links, hinten rechts
+Die Aufhängung hat was abbekommen, vorne links, vorne rechts
+Die Aufhängung hat was abbekommen, vorne links, vorne rechts, hinten links
+Die Aufhängung hat was abbekommen, vorne links, vorne rechts, hinten links, hinten rechts
+Die Aufhängung hat was abbekommen, vorne links, vorne rechts, hinten rechts
+Die Aufhängung hat was abbekommen, vorne rechts
+Die Aufhängung hat was abbekommen, vorne rechts, hinten links
+Die Aufhängung hat was abbekommen, vorne rechts, hinten links, hinten rechts
+Die Aufhängung hat was abbekommen, vorne rechts, hinten rechts
+Die Batterie bleibt voll: setz mehr ein
+Die Boxen sind geschlossen
+Die Boxen sind offen
+Die Boxeneinfahrt kommt, Limiter bereit
+Die Bremsen werden zu heiß
+Die Crew ist bereit, wir warten in der Box auf dich
+Die Crew wartet an der Box auf dich
+Die Drücke passen
+Die Einführungsrunde beginnt in dreißig Sekunden
+Die Flagge ist draußen, es ist vorbei.
+Die Hälfte ist geschafft
+Die Ranglisten zeigen dir, wo du stehst. Dein Rang unter den anderen Fahrern der App, Strecke für Strecke und Klasse für Klasse, und der Vergleich mit den Referenzzeiten. Deine Runden zu teilen ist freiwillig: Du entscheidest das in den Einstellungen.
+Die Referenz entstand unter besseren Bedingungen
+Die Reifen bauen ab, du verlierst
+Die Reifen sind am Ende
+Die Reifen sind bereit, jetzt gilt's
+Die Reifen werden zu heiß
+Die Spitze fuhr
+Die Strecke ist jetzt nass
+Die Strecke trocknet ab
+Die Strecke trocknet: Slicks werden wieder schneller
+Die Strecke wird nasser: denk beim nächsten Stopp an Regenreifen
+Die Strecke wird trockener
+Die Strecke wird tückisch, Vorsicht
+Die Zahl habe ich nicht, ich rate sie dir nicht.
+Die nächste Marke ist
+Die zählt nicht, abhaken
+Diese Runde an die Box, wir sitzen die Strafe ab
+Diese Runde zählt nicht, sie wurde gestrichen
+Dieses Auto hat kein Hybridsystem
+Dir fehlen
+Disqualifiziert
+Disqualifiziert. Wir reden später darüber.
+Disqualifiziert: Durchfahrtsstrafe nicht abgesessen
+Disqualifiziert: Entscheidung der Rennleitung
+Disqualifiziert: Stop and Go nicht abgesessen
+Disqualifiziert: erlaubte Rundenzahl überschritten
+Disqualifiziert: nachts ohne Licht gefahren
+Dreher am Gas: dosier das Gas feiner
+Dreher beim Beschleunigen, gib progressiver Gas
+Dreher beim Bremsen, bremse früher oder gerader
+Dreher beim Bremsen: früher bremsen, Räder gerade
+Dreher beim Gaswegnehmen, geh sanfter vom Gas
+Dreher beim Lupfen: sanfter vom Gas
+Dreher in der Kurve, zu viel Tempo
+Dreher in der Kurve: zu schnell hinein
+Drei
+Drei Runden, er ist acht Zehntel vorne. Angriff!
+Drei nebeneinander, du bist in der Mitte
+Drei, zwei, eins, verlangsamen!
+Dreißig Sekunden bis zur Einführungsrunde
+Drive-Through
+Drive-Through, Abkürzen der Strecke
+Drive-Through, Boxenausfahrt bei Rot
+Drive-Through, Frühstart
+Drive-Through, Kontakt mit einem anderen Auto
+Drive-Through, Regelverstoß
+Drive-Through, Safety-Car-Regeln missachtet
+Drive-Through, Stint zu lang
+Drive-Through, blaue Flaggen ignoriert
+Drive-Through, gefährliches Fahren
+Drive-Through, gefährliches Zurückkehren auf die Strecke
+Drive-Through, gelbe Flaggen missachtet
+Drive-Through, unsichere Boxenausfahrt
+Drive-Through, virtuelle Energie überschritten
+Drive-Through, zu schnell in der Boxengasse
+Drive-Through, Überholen vor der grünen Flagge
+Drive-through wegen zu schnell in der Boxengasse.
+Druckverlust
+Druckverlust vorne links.
+Drücke außerhalb des Fensters
+Drücke genau im Fenster
+Drücke im Fenster
+Drücke in
+Drücke korrigieren
+Du bist
+Du bist an der Spitze der Marken. Stark
+Du bist auf der Strecke, Begrenzer raus
+Du bist innerhalb einer Sekunde am Vordermann
+Du bist zu langsam, Vorsicht vor einer Strafe
+Du brauchst
+Du fährst die Bestzeit deiner Klasse
+Du fährst die schnellste Runde deiner Klasse
+Du fährst die schnellste Runde der Session
+Du fährst in die falsche Richtung!
+Du fällst auf P
+Du führst
+Du führst jetzt in der
+Du führst, gut gemacht
+Du gewinnst drei Zehntel.
+Du hast Dreck aufgesammelt, vorsichtig beim Bremsen
+Du hast gerade eine Marke geknackt. Nächste
+Du holst
+Du kannst bis Runde
+Du leerst die Batterie
+Du liegst
+Du lässt
+Du schlägst den Community-Rekord, stark
+Du startest von Position
+Du verlierst
+Du verlierst am meisten in Kurve
+Du verlierst dort im Schnitt
+Du übernimmst die Führung
+Du übernimmst die Führung in der
+Du übernimmst die Spitze der
+Durchfahrtsstrafe
+Durchfahrtsstrafe: Abkürzen der Strecke
+Durchfahrtsstrafe: Boxenausfahrt bei Rot
+Durchfahrtsstrafe: Frühstart
+Durchfahrtsstrafe: Kontakt mit einem anderen Auto
+Durchfahrtsstrafe: Regelverstoß
+Durchfahrtsstrafe: Safety-Car-Regeln missachtet
+Durchfahrtsstrafe: Stint zu lang
+Durchfahrtsstrafe: blaue Flaggen ignoriert
+Durchfahrtsstrafe: gefährliches Fahren
+Durchfahrtsstrafe: gefährliches Zurückkehren auf die Strecke
+Durchfahrtsstrafe: gelbe Flaggen missachtet
+Durchfahrtsstrafe: unsichere Boxenausfahrt
+Durchfahrtsstrafe: virtuelle Energie überschritten
+Durchfahrtsstrafe: zu schnell in der Boxengasse
+Durchfahrtsstrafe: Überholen vor der grünen Flagge
+Ein Auto vor dir ist ausgefallen: ein Platz gewonnen
+Ein Auto vor dir ist ausgefallen: ein Platz gewonnen.
+Ein Auto vor dir ist disqualifiziert: ein Platz gewonnen
+Ein Platz seit dem Start gewonnen.
+Ein Platz seit der Startaufstellung gutgemacht.
+Ein Platz seit der Startaufstellung verloren.
+Ein Platz unterwegs verloren.
+Ein Stopp, beste Runde
+Ein Tankstopp wird nötig
+Ein Teil des Rückstands kommt daher
+Eine Marke mehr. Jetzt zielen wir auf
+Eine Strafe abzusitzen
+Einen Platz gewonnen, P
+Einführungsrunde
+Einführungsrunde in zehn Sekunden, mach dich bereit
+Eins
+Energie beim Stopp auf
+Er ist hinter dir innerhalb einer Sekunde
+Er ist weniger als eine Sekunde vor dir
+Erheblicher Schaden
+Erste Tropfen auf der Strecke
+Es beginnt zu regnen
+Es bleibt nur ein neuer Reifensatz
+Es ist so weit
+Es läuft keine Rundenmeldung
+Es regnet stärker
+Fahr ans Safety-Car heran
+Fahr sicher zurück in die Boxengasse.
+Fahrerwechsel im Auto
+Fahrerwechsel: Julie übernimmt.
+Falsche Richtung!
+Fertig, Stopp abgeschlossen
+Fertig, raus! Begrenzer bis zur Ausfahrt
+Folge dem Safety-Car
+Frei
+Fuji
+Fuji Speedway
+Fuji Speedway Classic
+Full Course Yellow
+Full Course Yellow in zehn Sekunden, bereit machen zum Verlangsamen
+Full Course Yellow kommt: bereit machen zum Verlangsamen, zehn Sekunden
+Für diese Frage brauche ich den KI-Coach. Du kannst ihn später in Config unter KI-Coach einrichten.
+G T E
+GT drei
+Gebrauchte Regenreifen
+Gebrauchte harte Reifen
+Gebrauchte mittlere Reifen
+Gebrauchte weiche Reifen
+Gelb in Sektor
+Gelbe Flagge, Vorsicht
+Gelöscht
+Gelöscht, ein Alarm entfernt
+Gemischte Bedingungen im Vergleich zur Referenz
+Genau so
+Gib Gas, du fährst zu langsam
+Go, go! Begrenzer bis zur Linie
+Grad
+Grad Luft
+Grad Strecke
+Grad, Fenster
+Grad, hinten
+Grad: bei den nächsten Bremsungen fester bremsen
+Grad: etwas früher vom Gas
+Grand Prix of Long Beach
+Großer Schaden, Vorsicht
+Gruppe von
+Grün, grün, grün
+Grün, los geht's
+Grüne Flagge, los
+Gut gemacht
+Gut gemacht, du bist P
+Gut, Strafe erledigt
+Gute Arbeit.
+Hab ich nicht verstanden, sag's nochmal
+Halbzeit im Rennen
+Hier kenne ich dich
+Hier kenne ich dich:
+Hier sind deine Rekorde. Für jede Strecke und jedes Auto deine beste Runde, mit ihren Sektoren, deiner optimalen Runde und deiner Höchstgeschwindigkeit. Du siehst auch dein Niveau im Vergleich zu den Referenzzeiten der LMU-Stats-Viewer-Community und von OhneSpeed.
+Hier sind wir schon gefahren
+Hier sind wir schon gefahren:
+Hypercar
+Hypercar bei dir in fünfzehn Sekunden, in Kurve 4.
+Härtere Bedingungen als bei der Referenz
+Härtere Bedingungen: 20 Liter mehr Sprit. Ein Teil des Abstands kommt daher.
+Ich antworte nach dem Bremsen
+Ich bin erst mal still: Ich brauche zuerst eine saubere Runde als Referenz
+Ich bin still unter Gelb
+Ich bin still wegen Verkehr: Ich kann nicht sauber messen
+Ich bin still: Deine letzten Durchfahrten hatten Zwischenfälle, ich kann sie nicht vergleichen
+Ich bin still: noch keine saubere Referenzrunde.
+Ich finde diese Einstellung nicht im Boxenmenü
+Ich hab dich vielleicht nicht richtig verstanden, sagst du's nochmal?
+Ich habe dein Verhältnis noch nicht gemessen, gib mir einen Wert
+Ich habe die Box für deine Strafe eingestellt
+Ich habe die Weckzeit nicht verstanden
+Ich habe keine sichere Antwort: kannst du die Frage genauer stellen?
+Ich höre
+Ich höre, sprich
+Ich kann dieses Auto nicht zuordnen
+Ich lerne noch deine Marken, Tipps kommen in ein, zwei Runden
+Ich schaue mir die nächsten Runden an.
+Ich sehe die Kurven noch nicht, fahr eine Runde
+Ich stelle
+Ich wiederhole
+Ich wiederhole:
+Ich wiederhole: Box am Ende dieser Runde.
+Ich will nichts falsch verstehen: kannst du wiederholen?
+Ich zeige dir alles, Menü für Menü, von links nach rechts. Zum Weitergehen klickst du auf Weiter oder nutzt die Pfeiltasten. Und wenn du aufhören willst, drück Escape: Du kannst den Rundgang jederzeit wieder aufnehmen.
+Im Boxenmenü kann ich diese Räder nicht einzeln wählen
+Immer noch da
+Imola
+In
+In Führung
+In Führung in der
+In Sektor
+In den Einstellungen findest du alle Optionen der App. Das Menü links führt dich zum Spiel und deinem Profil, zur Anzeige, zum Renningenieur, zum KI-Coach und zu den Setups.
+In der Community ist die beste Trockenzeit deiner Klasse
+Innovative
+Ja, ich höre
+Ja?
+Jetzt führst du das Rennen an
+Jetzt ist es nass, Vorsicht
+Kalte Reifen in der Outlap, bring Temperatur rein
+Kalte Reifen, vorsichtig diese Runde
+Kein Befehl zum Zurücknehmen
+Kein Stopp nötig, du kommst ins Ziel
+Kein Verkehr in Sicht
+Kein Überholen des Safety-Cars
+Keine Daten verfügbar
+Keine Menüoption passt
+Keine Regenreifen für dieses Auto
+Keine Reifen nötig: sie halten bis ins Ziel
+Keine Runde mehr erlaubt, komm an die Box
+Keine Session aktiv
+Keine Strategie gespeichert: erstelle den Stintplan auf der Seite Strategie
+Keine Wettervorhersage verfügbar
+Keine aktiven Alarme
+Keine harten Reifen für dieses Auto
+Keine laufende Session, um eine Notiz aufzunehmen
+Keine mittleren Reifen für dieses Auto
+Keine neuen Reifen mehr: nur noch gebrauchte
+Keine neuen Reifen nötig: sie halten den nächsten Stint
+Keine offene Strafe
+Keine weichen Reifen für dieses Auto
+Keiner in deiner Klasse ist schneller als du
+Keiner ist schneller als du
+Kilopascal zu wenig
+Klassenbestzeit für dich
+Klassenbestzeit: Das bist du
+Komm diese Runde rein, um die Strafe abzusitzen
+Komm in die Box, du erreichst die maximal erlaubten Runden
+Komma
+Kraftstoff: noch etwa
+Kritischer Reifenverschleiß
+Kurve
+Kurve 1, La Source: zehn Meter später bremsen.
+Kurve 3: langsamer als zu Beginn des Stints, die Reifen lassen nach.
+Kurve 5: besser, du gewinnst eine Zehntel. Behalte das bei.
+Kurve 7: sauberer, du hast 5 Meter später gebremst.
+Kurze Frage: deine Rundenzeiten jede Runde, nur die besten oder keine?
+LMP drei
+LMP zwei
+Lass ihn sofort vorbei, sonst gibt's eine Strafe
+Lautstärke
+Le Mans
+Le Mans. Dein Rekord hier mit diesem Auto: 3 Minuten 29. Daran arbeiten: das Bremsen vor Arnage.
+Leichtere Bedingungen als bei der Referenz
+Letzte Minute, bring es heim
+Letzte Rennminute
+Letzte Runde
+Letzte Runde, bring es heim
+Letzte Runde, um die Strafe abzusitzen, komm beim nächsten Mal rein
+Letztes Fünftel des Rennens, nichts hält dich auf: Angriff!
+Letztes Mal war dein Fokus Kurve
+Licht ist Pflicht, schalte es ein.
+Licht vorgeschrieben, mach die Scheinwerfer an
+Lila Sektor für dich
+Lila, keiner in deiner Klasse ist dort schneller
+Limiter!
+Links frei
+Liter
+Liter an Bord. Bring Temperatur in die Reifen, ohne übertriebenes Schlängeln oder abruptes Bremsen
+Liter mehr, um durchzukommen
+Liter pro Runde schaffen
+Liter: wenn du keinen Sprit willst, stell es selbst ein
+Los geht's, grüne Flagge
+Lusail International Circuit
+Lusail Short Circuit
+Mach dein Licht an, es ist Pflicht
+Marke geknackt! Die nächste
+Marke geknackt, und niemand mehr vor dir in den Daten. Großartig
+Markiert, schauen wir uns später an
+Markierung notiert
+Martin ist weniger als eine Sekunde vorne.
+Maximale Rundenzahl erreicht, komm an die Box
+Meter früher
+Meter früher als sonst
+Meter früher bremsen
+Meter später
+Meter später als sonst
+Meter später bremsen
+Michelin Raceway Road Atlanta
+Minute
+Minuten
+Minuten auf der Uhr
+Minuten verbleibend
+Minuten übrig
+Mir fehlen Daten, um diese Einstellung zu berechnen
+Mit
+Moment, ich prüfe das
+Monza Curva Grande Circuit
+Motor heiß, behalte ihn im Auge
+Motor überhitzt, schone ihn
+Motortemperatur hoch
+Nach der Bremszone
+Neue Regenreifen
+Neue harte Reifen
+Neue mittlere Reifen
+Neue persönliche Bestzeit hier
+Neue weiche Reifen
+Neuer Community-Rekord
+Neutralisation endet diese Runde, bereite den Restart vor
+Neutralisation, Box offen: diese Runde reinkommen.
+Neutralisation: bleib draußen, an der Box ist nichts zu holen
+Neutralisation: jetzt an die Box, der Stopp kostet wenig
+Nicht verstanden, frag mich anders
+Nichts Klares zu korrigieren gegenüber deiner Referenz. Weiter so
+Nichts Sicheres von meiner Seite: was genau suchst du?
+Nichts nachzufüllen: es reicht bis ins Ziel
+Nichts zu bewerten: keine aktuelle Ansage
+Niemand auf P
+Niemand hinter dir in
+Niemand in deiner Klasse ist schneller
+Niemand in der Community war in deiner Klasse im Trockenen schneller
+Niemand in der Community war in deiner Klasse im Trockenen schneller.
+Niemand vor dir in
+Noch
+Noch ein Stopp bis ins Ziel
+Noch eine Minute
+Noch etwa
+Noch keine Referenz: Deine Runden hängen im Verkehr. Ich brauche eine freie Runde
+Noch keine Referenz: Die Reifen sind noch nicht auf Temperatur
+Noch keine Referenz: Streckenbegrenzung verletzt. Ich brauche eine Runde innerhalb der Grenzen
+Noch keine Referenz: gelbe Flaggen in deinen Runden. Ich warte auf eine saubere Runde
+Noch nicht genug Runden, um das zu sagen
+Noch nicht genug Runden, um die Zielposition zu schätzen
+Noch nicht genug gemessene Durchfahrten. Fahr ein paar saubere Runden und frag mich dann nochmal
+Nochmal?
+Notiert
+Notiz für Kurve
+Notiz nicht gespeichert, sprich etwas länger
+Nur noch
+Nur noch ein Satz neuer Reifen
+Nur noch eine Runde für die Strafe, beim nächsten Mal an die Box
+Nutz die Neutralisation, komm rein
+Nächste Marke als Ziel
+Nächster Fokus: Kurve
+Nächster langsamerer
+Nächstes Ziel: 1 Minute 52,5.
+Nächstes Ziel: unter
+Ok, weiter geht's, ich behalte die Schäden im Auge
+Okay, es geht weiter, ich behalte die Schäden im Blick
+Out-Lap: kalte Reifen, bring sie auf Temperatur
+Outlap, die Reifen sind kalt, steigere dich langsam
+Overlays sind kleine Anzeigen über dem Spiel: Abstände, Reifen, Kraftstoff, Pedale, Karte. Aktiviere die, die du willst, platziere sie mit der Maus und lege fest, wann sie erscheinen. Sie funktionieren auch in der virtuellen Realität und in deiner Streaming-Software.
+P 1, wir haben es geschafft!
+P 4 in der Klasse.
+Paul Ricard
+Persönlich beste Runde,
+Persönlicher Rekord auf dieser Strecke!
+Plane einen Wechsel beim nächsten Stopp ein
+Plätze seit dem Start gewonnen
+Plätze seit der Startaufstellung gutgemacht
+Plätze seit der Startaufstellung verloren
+Plätze unterwegs verloren
+Podestplatz, P
+Podestposition, P
+Podium! P
+Podium, P
+Portimão
+Position
+Position gewonnen
+Position verloren, P
+Prozent
+Prozent Bremsbeläge
+Prozent Energie
+Prozent Energie pro Runde schaffen
+Prozent Schaden
+Prozent Sparen
+Prozent Sparen kommst du ohne Stopp durch; lohnt sich, wenn dich das Lupfen weniger als
+Prozent Sparen nur ein Stopp; lohnt sich, wenn dich das Lupfen weniger als
+Prozent eingestellt
+Prozent pro Runde
+Prozent vorne
+Prozent, Strecke
+Prozent, achte aufs Bremsen
+Prozent, hinten
+Prozent, virtuelle Energie
+Prozent: Die Energie wird nicht reichen
+Qatar
+Qualifying
+Rad
+Rad abgerissen, sofort an die Box
+Rad blockiert, Bremse dosieren
+Rad hinten links abgerissen, sofort an die Box
+Rad hinten rechts abgerissen, sofort an die Box
+Rad ist weg, ab an die Box
+Rad vorne links abgerissen, sofort an die Box
+Rad vorne rechts abgerissen, sofort an die Box
+Raus aus
+Rechts frei
+Regen
+Regen setzt ein
+Regen wahrscheinlich
+Regenende erwartet
+Reicht bis ins Ziel, aber knapp
+Reicht bis ins Ziel, mit Reserve
+Reicht bis zum Ende
+Reifen
+Reifen auf Temperatur, los
+Reifen bei
+Reifen im Fenster
+Reifen im Fenster, das ist die Runde
+Reifen noch kalt
+Reifen noch kalt, ruhig angehen
+Reifen stark abgefahren, Vorsicht
+Reifen verschmutzt, Vorsicht beim nächsten Bremsen
+Reifen zu heiß
+Reifen zu heiß, schon sie
+Reifen überhitzen
+Reifen, Verschleiß min
+Reifenschaden
+Reifenschaden hinten links!
+Reifenschaden hinten rechts!
+Reifenschaden vorne links!
+Reifenschaden vorne rechts!
+Reifenschaden!
+Reifenschaden, Reifenschaden!
+Reifenschaden, hinten links!
+Reifenschaden, hinten rechts!
+Reifenschaden, vorne links!
+Reifenschaden, vorne rechts!
+Reihe
+Rennen
+Rennen vorbei, aber wir sind disqualifiziert; wir schauen uns das in Ruhe an.
+Rennende, nichts mehr zu verwalten: Angriff!
+Rennhälfte
+Restart! Restart!
+Rote Flagge, Session gestoppt
+Runde
+Runde beendet,
+Runde gestrichen
+Runde gestrichen, nächster Versuch
+Runde gestrichen, vergiss sie
+Runde gestrichen, weiter zur nächsten
+Runde hinter dir
+Runde mit Streckenbegrenzung: Ich nehme sie nicht als Referenz.
+Runde vor dir
+Runde übrig
+Runden
+Runden Reserve
+Runden Sprit, um ohne Stopp durchzufahren
+Runden hinter dir
+Runden im Tank
+Runden vor der Energie aus
+Runden vor dir
+Runden übrig
+Rundenmittel
+Räder drehen durch, Gas dosieren
+Rückstand auf Führenden
+Safety Car auf der Strecke. Du folgst Wagen 7, linke Reihe.
+Safety-Car auf der Strecke
+Safety-Car draußen, langsam
+Sag ich dir nach der Kurve
+Sag ja zum Bestätigen
+Sag mir nochmal in einem Satz, was du wissen willst?
+Sauber durch
+Schau vor einem Rennen bei Strategie vorbei. Dort bereitest du dein Trainingsprogramm vor und dann deinen Stint-Plan: Kraftstoff, Reifen und Boxenstopps, berechnet für die Renndauer.
+Scheinwerfer bitte, das ist Pflicht
+Schieß los
+Schließ zum Safety-Car auf
+Schmutzige Reifen nach dem Kies, Vorsicht in der nächsten Kurve.
+Schmutzige Reifen, Vorsicht beim nächsten Bremsen
+Schnellste Runde deiner Klasse in der Session!
+Schnellste Zeit der Session für dich
+Sebring
+Sebring International Raceway
+Sebring School Circuit
+Sektor
+Sekunden
+Sekunden Aufwärmen nach dem Stopp
+Sekunden bei dir
+Sekunden dahinter
+Sekunden ein
+Sekunden hinter dir
+Sekunden pro Runde
+Sekunden pro Runde kostet
+Sekunden pro Runde verloren
+Sekunden vor dir
+Service fertig, go go go
+Setup
+Sie halten bis zum Ende
+Sieg! Was für ein Rennen!
+Silverstone
+Silverstone Grand Prix Circuit
+Solide Pace, du hältst deine Position.
+Soll ich es einstellen? Sag ja und es ist erledigt
+Sorry, die Frage verstehe ich nicht
+Sorry, nicht verstanden
+Spa-Francorchamps
+Spar Sprit: vor dem Bremsen am Ende der Geraden lupfen
+Spotter an
+Spotter aus
+Sprach-Coach unvollständig: Wähle ein Modell in den Einstellungen.
+Sprit
+Sprit für etwa
+Sprit knapp: am Ende der Geraden vom Gas gehen
+Sprit wird knapp, am Ende der Geraden lupfen
+Spritverhältnis auf
+Stark gefahren.
+Stehendes Auto voraus, Vorsicht
+Stehendes Auto vorne, drei Sekunden entfernt.
+Stints von etwa
+Stop and Go
+Stop and Go, Abkürzen der Strecke
+Stop and Go, Boxenausfahrt bei Rot
+Stop and Go, Frühstart
+Stop and Go, Kontakt mit einem anderen Auto
+Stop and Go, Regelverstoß
+Stop and Go, Safety-Car-Regeln missachtet
+Stop and Go, Stint zu lang
+Stop and Go, blaue Flaggen ignoriert
+Stop and Go, gefährliches Fahren
+Stop and Go, gefährliches Zurückkehren auf die Strecke
+Stop and Go, gelbe Flaggen missachtet
+Stop and Go, unsichere Boxenausfahrt
+Stop and Go, virtuelle Energie überschritten
+Stop and Go, zu schnell in der Boxengasse
+Stop and Go, Überholen vor der grünen Flagge
+Stop-and-Go erhalten, das Boxenmenü ist zum Absitzen eingestellt.
+Stop-and-Go-Strafe
+Stop-and-Go-Strafe: Abkürzen der Strecke
+Stop-and-Go-Strafe: Boxenausfahrt bei Rot
+Stop-and-Go-Strafe: Frühstart
+Stop-and-Go-Strafe: Kontakt mit einem anderen Auto
+Stop-and-Go-Strafe: Regelverstoß
+Stop-and-Go-Strafe: Safety-Car-Regeln missachtet
+Stop-and-Go-Strafe: Stint zu lang
+Stop-and-Go-Strafe: blaue Flaggen ignoriert
+Stop-and-Go-Strafe: gefährliches Fahren
+Stop-and-Go-Strafe: gefährliches Zurückkehren auf die Strecke
+Stop-and-Go-Strafe: gelbe Flaggen missachtet
+Stop-and-Go-Strafe: unsichere Boxenausfahrt
+Stop-and-Go-Strafe: virtuelle Energie überschritten
+Stop-and-Go-Strafe: zu schnell in der Boxengasse
+Stop-and-Go-Strafe: Überholen vor der grünen Flagge
+Stopp
+Stopp erledigt, guter Stint
+Stopp etwa
+Stopps
+Stopps bis ins Ziel
+Stopps, beste Runde
+Stopps; lohnt sich, wenn dich das Lupfen weniger als
+Strafe abgesessen
+Strafe abgesessen, weiter geht's
+Strafe abgesessen: dein Boxenauftrag gilt wieder für den nächsten Stopp
+Strafe abzusitzen: diese Runde rein
+Strafe ausstehend: 10 Sekunden Stop-and-Go.
+Strafe erhalten
+Strafe für uns
+Strafen abzusitzen
+Strecke nass, pass deine Fahrweise an
+Telemetrie ist die genaue Analyse deiner Runden: Geschwindigkeit, Bremsen, Gas und Linie. Vergleiche zwei Runden und du siehst genau, wo du Zeit verlierst, Kurve für Kurve. Denk nur daran, die Aufzeichnung in den Spieloptionen zu aktivieren.
+Track Limits
+Track Limits, drei von vier. Vorsicht, beim nächsten gibt es eine Strafe.
+Track Limits, kein Spielraum mehr
+Tracklimit-Verstöße, du überziehst — lohnt sich nicht
+Training
+Und das war's, jetzt weißt du alles! Dieses Fragezeichen oben rechts öffnet diesen Rundgang wieder und zeigt alle Tastenkürzel. Gute Fahrt, und wir sehen uns auf der Strecke!
+Unter Sessions findest du deine ganze Historie: Training, Qualifying und Rennen. Klicke auf eine Strecke oder ein Auto, um die Liste zu filtern. Im Rennen zählt deine Position immer innerhalb deiner Klasse. Öffne eine Sitzung, um das komplette Ergebnis, deine Runden und die Zwischenfälle zu sehen.
+Unter Setups findest du deine Einstellungen nach Fahrzeug und Strecke. Du kannst sie kommentieren, vergleichen und mit Sitzungen verknüpfen. Sobald das Teilen aktiviert ist, kannst du ein Setup veröffentlichen und der Community zum Download anbieten.
+Verkehr an der Boxenausfahrt, bleib auf deiner Linie
+Verkehr: Gruppe von
+Verschleiß noch nicht gemessen: ich brauche drei Runden
+Verstanden
+Verstanden, Box diese Runde
+Verstanden, Boxenstopp eingestellt
+Verstanden, Funkstille außer Sicherheit
+Verstanden, Funkstille bis Runde
+Verstanden, ich sage es dir alle
+Verstanden, ich sage es dir jede Runde
+Verstanden, ich schaue nach
+Verstanden, im Zweikampf nur noch Sicherheitsansagen
+Verstanden, keine Rundenmeldungen mehr
+Verstanden, leg los
+Verstanden, nur das Wesentliche
+Verstanden, weiter, ich schaue mir die Schäden an
+Verstanden, wieder normale Ansagen
+Verstanden, wir bleiben draußen
+Verstanden, wir bringen das Auto heim: nur Sicherheit und Strategie
+Verwarnung der Rennleitung, fahr sauber
+Verwarnung wegen unsportlichen Fahrens, beruhige dich
+Verwarnung wegen unsportlichen Fahrens, bleib ruhig
+Violetter Sektor, Klassenbestzeit
+Voll reicht nicht: du musst
+Volltanken reicht nicht: du musst
+Volltanken: reicht bis ins Ziel, mit Reserve
+Von hier aus kann ich das nicht.
+Vorne
+Vorne 1,2, hinten 2,5.
+Vorne fuhren sie
+Vorsicht
+Vorsicht, das blockiert
+Vorsicht, der Sprit geht vor der Energie aus.
+Vorsicht, die Strecke wird rutschig
+Vorsicht, ein Auto kommt an deiner Boxenausfahrt.
+Warte, ich checke das und melde mich
+WeatherTech Raceway Laguna Seca
+Wechsel erledigt, neuer Fahrer am Steuer
+Wechsle
+Wechsle alle vier Reifen
+Wecker
+Wecker gestellt
+Weniger als eine Sekunde auf den Vordermann
+Wenn du jetzt reinkommst, behältst du P
+Wenn du jetzt reinkommst, kommst du als P
+Wieder sauber in
+Willst du deine Rundenzeiten jede Runde, nur die besten oder gar keine?
+Wir beenden das Rennen auf P
+Wir bleiben während der Neutralisation draußen
+Wir fahren raus, Begrenzer bis zur Ausfahrt
+Wir fangen mit deinem Profil an. Das ist deine Fahrerkarriere auf einen Blick: deine Sitzungen, deine Fahrzeit, deine Siege und Podien, online wie offline. Weiter unten deine Regelmäßigkeit übers Jahr und die Höhepunkte deiner Saison.
+Wir haben Abtrieb verloren
+Wir haben das Rad
+Wir haben das Rad hinten links verloren, komm an die Box
+Wir haben das Rad hinten rechts verloren, komm an die Box
+Wir haben das Rad vorne links verloren, komm an die Box
+Wir haben das Rad vorne rechts verloren, komm an die Box
+Wir haben ein Rad verloren, komm an die Box
+Wir haben eine Strafe bekommen
+Wir haben schwere Schäden
+Wir kommen ins Ziel, aber es wird eng
+Wir sind an der Box bereit, wir warten auf dich
+Wir sind angekommen
+Wo du am meisten verlierst
+Wo genau: Eingang, Mitte oder Ausgang?
+Wo macht sie das: Kurveneingang, Mitte oder Ausgang?
+Zehn Sekunden, gleich geht's in die Einführungsrunde
+Zehntel
+Zehntel gewonnen in Kurve
+Zehntel gut in Kurve
+Zehntel pro Runde
+Zehntel zurück
+Zeitstrafe
+Zeitstrafe: Abkürzen der Strecke
+Zeitstrafe: Boxenausfahrt bei Rot
+Zeitstrafe: Frühstart
+Zeitstrafe: Kontakt mit einem anderen Auto
+Zeitstrafe: Regelverstoß
+Zeitstrafe: Safety-Car-Regeln missachtet
+Zeitstrafe: Stint zu lang
+Zeitstrafe: blaue Flaggen ignoriert
+Zeitstrafe: gefährliches Fahren
+Zeitstrafe: gefährliches Zurückkehren auf die Strecke
+Zeitstrafe: gelbe Flaggen missachtet
+Zeitstrafe: unsichere Boxenausfahrt
+Zeitstrafe: virtuelle Energie überschritten
+Zeitstrafe: zu schnell in der Boxengasse
+Zeitstrafe: Überholen vor der grünen Flagge
+Zielflagge! P 3 in der Klasse, auf dem Podium. Beste Runde 3 Minuten 28, ein Stopp.
+Zielflagge, P
+Zielflagge, das Rennen ist beendet. Fahr sicher zurück in die Boxengasse.
+Zielflagge, das Rennen ist vorbei.
+Zielflagge, das war's. Bring das Auto ruhig zurück an die Box.
+Zu deinen Rundenzeiten: jede Runde, nur die besten oder keine?
+Zu spät für diesen Befehl, sag ihn noch mal
+Zu spät: dein Stopp hat begonnen, das Menü bleibt wie es war
+Zu viele Abkürzungen, so gibt es vor dem Ende eine Strafe
+Zum Beenden musst du nachtanken
+Zwei
+Zweiter Abkürzer in Kurve 9: Dort zu pushen lohnt sich nicht.
+abgerissen, sofort an die Box
+acht
+acht Komma acht
+acht Komma drei
+acht Komma eins
+acht Komma fünf
+acht Komma neun
+acht Komma null
+acht Komma sechs
+acht Komma sieben
+acht Komma vier
+acht Komma zwei
+achthundert
+achtundachtzig
+achtunddreißig
+achtundfünfzig
+achtundneunzig
+achtundsechzig
+achtundsiebzig
+achtundvierzig
+achtundzwanzig
+achtzehn
+achtzig
+an der Box
+andere Klasse
+auf
+auf dem Podium, stark
+auf den Führenden
+auf den Hintermann
+auf den Vordermann
+aufgehört
+aufhören
+aus der Strategie
+außer Sicherheit
+behalt das im Auge
+bei den Track Limits, die nächste kostet eine Strafe
+beste Runde
+bis
+bremse
+bringt dir
+da ist noch Grip
+da machen wir weiter
+da musst du arbeiten
+das bist du
+dein Fokus
+dein Rekord in dieser Klasse
+dein Rekord mit diesem Auto
+deine Bestzeit in der Klasse
+deine Bestzeit mit diesem Auto
+deine Kurvengeschwindigkeit sinkt, die Reifen bauen ab
+der Klassenbeste ist
+der Sprit geht
+der Sprit geht vor der Energie aus
+die Bremse bis zum Scheitel mitnehmen
+die anderen halten den nächsten Stint
+die nächste kostet eine Strafe
+dort hast du am meisten verloren
+drei
+drei Komma acht
+drei Komma drei
+drei Komma eins
+drei Komma fünf
+drei Komma neun
+drei Komma null
+drei Komma sechs
+drei Komma sieben
+drei Komma vier
+drei Komma zwei
+dreihundert
+dreiundachtzig
+dreiunddreißig
+dreiundfünfzig
+dreiundneunzig
+dreiundsechzig
+dreiundsiebzig
+dreiundvierzig
+dreiundzwanzig
+dreizehn
+dreißig
+du bist auf dem Podest
+du bist stärker in Sektor
+du blockierst beim Bremsen
+du brauchst
+du drehst durch, sanfter aufs Gas
+du führst
+du kannst mehr riskieren
+du kommst zu schnell rein
+ein
+ein Stopp
+ein. Sag ja zum Bestätigen
+eine
+eine Premiere in dieser Klasse
+eins
+eins Komma acht
+eins Komma drei
+eins Komma eins
+eins Komma fünf
+eins Komma neun
+eins Komma null
+eins Komma sechs
+eins Komma sieben
+eins Komma vier
+eins Komma zwei
+einundachtzig
+einunddreißig
+einundfünfzig
+einundneunzig
+einundsechzig
+einundsiebzig
+einundvierzig
+einundzwanzig
+elf
+fehlen: ein Stopp mehr
+frei
+früher ans Gas
+früher beschleunigen
+früher wieder aufs Gas
+fünf
+fünf Komma acht
+fünf Komma drei
+fünf Komma eins
+fünf Komma fünf
+fünf Komma neun
+fünf Komma null
+fünf Komma sechs
+fünf Komma sieben
+fünf Komma vier
+fünf Komma zwei
+fünfhundert
+fünfundachtzig
+fünfunddreißig
+fünfundfünfzig
+fünfundneunzig
+fünfundsechzig
+fünfundsiebzig
+fünfundvierzig
+fünfundzwanzig
+fünfzehn
+fünfzig
+gelöst
+gesamt
+gespeichert
+gleicher Bremspunkt jede Runde
+gut
+hat
+hinten
+hinten links
+hinten rechts
+hinter der Spitze
+hinter dir
+holt dich in
+hundert
+im Anflug
+im richtigen Fenster
+in
+in Folge
+in Sektor
+in deiner Klasse
+in deiner Klasse ins Ziel
+in der
+in der Klasse
+in der Klasse im Ziel
+in einer Runde
+in etwa
+in weniger als einer Minute
+in weniger als einer Runde
+ist in
+jede Runde dieselbe Marke treffen
+kann ohne Stopp durchfahren
+kannst du
+kommt
+kommt von hinten
+kommt, Kontakt in
+konnte nicht geladen werden, prüf es in der Garage
+konstant bremsen
+langsamer als deine Referenz
+langsamere Klasse
+letzte Runde
+letztes Mal P
+letztes Mal hast du in Runde
+letztes Rennen P
+letztes Rennen in Runde
+liegen
+länger auf der Bremse bleiben
+mehr Mindesttempo
+mehr Speed am Scheitel
+mehr als mit dem aktuellen Menü
+mehr mit
+mehr mit als sonst
+minus
+nach hinten
+nach vorne
+neue Reifen
+neue Reifen, kein voller Satz
+neun
+neun Komma acht
+neun Komma drei
+neun Komma eins
+neun Komma fünf
+neun Komma neun
+neun Komma null
+neun Komma sechs
+neun Komma sieben
+neun Komma vier
+neun Komma zwei
+neunhundert
+neunundachtzig
+neununddreißig
+neunundfünfzig
+neunundneunzig
+neunundsechzig
+neunundsiebzig
+neunundvierzig
+neunundzwanzig
+neunzehn
+neunzig
+nimm
+noch
+noch ein Stopp bis ins Ziel
+noch zu wenige Stopps gesehen, um seine Stints zu schätzen
+null
+null Komma acht
+null Komma drei
+null Komma eins
+null Komma fünf
+null Komma neun
+null Komma null
+null Komma sechs
+null Komma sieben
+null Komma vier
+null Komma zwei
+nächster Stopp
+perfekt, genau so
+plus
+raus
+rechne mit etwa
+reicht: du fährst unnötig Sprit mit
+rein
+reinkommen
+reinkommen, der Sprit ist die Grenze
+reinkommen, die Energie ist die Grenze
+ruhiger rein, der Ausgang zählt
+sauber
+sauber, so ist es richtig
+saubere Durchfahrten am Stück
+schneller als deine Referenz
+schneller, ziel darauf
+schnellere Klasse, lass vorbei
+schwächer in Sektor
+sechs
+sechs Komma acht
+sechs Komma drei
+sechs Komma eins
+sechs Komma fünf
+sechs Komma neun
+sechs Komma null
+sechs Komma sechs
+sechs Komma sieben
+sechs Komma vier
+sechs Komma zwei
+sechshundert
+sechsundachtzig
+sechsunddreißig
+sechsundfünfzig
+sechsundneunzig
+sechsundsechzig
+sechsundsiebzig
+sechsundvierzig
+sechsundzwanzig
+sechzehn
+sechzig
+sein Stopp ist fällig
+sie sind kalt, unter
+sieben
+sieben Komma acht
+sieben Komma drei
+sieben Komma eins
+sieben Komma fünf
+sieben Komma neun
+sieben Komma null
+sieben Komma sechs
+sieben Komma sieben
+sieben Komma vier
+sieben Komma zwei
+siebenhundert
+siebenundachtzig
+siebenunddreißig
+siebenundfünfzig
+siebenundneunzig
+siebenundsechzig
+siebenundsiebzig
+siebenundvierzig
+siebenundzwanzig
+siebzehn
+siebzig
+so wollen wir das
+stehende Autos voraus, Vorsicht
+trag mehr Speed
+triff denselben Bremspunkt
+trockene Strecke
+typischer Stint seiner Klasse, etwa
+und
+vergiss meinen Tipp, mach es wieder wie vorher
+verlassen
+verloren
+verloren, komm an die Box
+verträgt das Auto mehr
+vier
+vier Komma acht
+vier Komma drei
+vier Komma eins
+vier Komma fünf
+vier Komma neun
+vier Komma null
+vier Komma sechs
+vier Komma sieben
+vier Komma vier
+vier Komma zwei
+vierhundert
+vierundachtzig
+vierunddreißig
+vierundfünfzig
+vierundneunzig
+vierundsechzig
+vierundsiebzig
+vierundvierzig
+vierundzwanzig
+vierzehn
+vierzig
+von
+von hinten
+vorne
+vorne links
+vorne rechts
+war am meisten zu holen
+weg
+weicher ans Gas
+weniger als mit dem aktuellen Menü
+wir haben einen Platz verloren
+zehn
+zu heiß, über
+zu holen in Sektor
+zu schnell am Einlenken
+zum ersten Mal hier in dieser Klasse
+zurück
+zwanzig
+zwei
+zwei Komma acht
+zwei Komma drei
+zwei Komma eins
+zwei Komma fünf
+zwei Komma neun
+zwei Komma null
+zwei Komma sechs
+zwei Komma sieben
+zwei Komma vier
+zwei Komma zwei
+zweihundert
+zweiundachtzig
+zweiunddreißig
+zweiundfünfzig
+zweiundneunzig
+zweiundsechzig
+zweiundsiebzig
+zweiundvierzig
+zweiundzwanzig
+zwölf
+Öffne in den Einstellungen den Renningenieur. Nach der Aktivierung meldet er Kraftstoff, Reifen, Abstände und Flaggen. Halte die Sprechtaste gedrückt, um ihm eine Frage zu stellen.
+Über die Schaltfläche LMU starten öffnest du Le Mans Ultimate. Sie wird grün, sobald die App erkennt, dass das Spiel läuft. Ausgewählte Tools können zusammen mit dem Spiel starten. Aktiviere den Launcher in den Einstellungen unter Das Spiel und ich.
+Überhol das Safety-Car nicht

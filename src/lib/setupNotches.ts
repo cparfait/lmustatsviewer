@@ -31,7 +31,8 @@ export type NotchTables = Record<string, NotchTable>;
 export const NOTCH_TABLES_KEY = "setup_notch_tables";
 
 /** Réglage figé sur cette voiture : rien à apprendre ni à écrire. */
-const FIXED = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable)$/i;
+/** Réglage figé, dans toutes les langues du jeu (partagé par l'assistant, les profils, l'audit). */
+export const FIXED = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable|no ajustable|non regolabile|nao ajustavel|não ajustável)$/i;
 const INT = /^-?\d+$/;
 
 /** « Mercedes_AMGGT3Evo_2025/1.11 » depuis `//VEH=…\Vehicles\<dossier>\<version>\…`. */

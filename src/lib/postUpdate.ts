@@ -2,7 +2,7 @@
  * Mises à jour à proposer après une mise à jour de l'app.
  *
  * Une version de l'app peut publier des téléchargements plus récents que ceux
- * déjà installés (aujourd'hui : les paquets de voix de l'ingénieur). Chaque
+ * déjà installés (aujourd'hui : la voix de l'ingénieur choisie et ses phrases, D-58, D-60). Chaque
  * source déclare ses tâches en attente ; la fenêtre « Mise à jour installée »
  * les liste au-dessus des nouveautés et les lance en un clic.
  *
@@ -15,51 +15,76 @@
 
 import { create } from "zustand";
 import { assets, isTauri, type AssetInfo } from "@/lib/api";
-import { loadVoicePacks } from "@/lib/voicePack";
+import { VOICE_NAMES } from "@/lib/voiceNames";
+import { ninaVoiceFor, voicePersona, type VoicePersona } from "@/lib/voicePersona";
 
 export interface UpdateTask {
-  /** Identifiant stable (`voicepack:fr`). */
+  /** Identifiant stable (`piperpack:fr_FR-derek`). */
   id: string;
   /** Famille : choisit les textes `postUpdate.task_<kind>`. */
-  kind: "voicepack";
+  kind: "tts" | "piperpack";
   /** Langue concernée (code à 2 lettres), ou vide. */
   lang: string;
+  /** Prénom de la voix (Derek, Nina). */
+  name: string;
   sizeMb: number;
   /** Lance la mise à jour ; `onProgress` reçoit un pourcentage 0–100. */
   run: (onProgress: (pct: number) => void) => Promise<void>;
 }
 
-/** Paquets de voix installés dans une version plus ancienne que la publiée (pur). */
-export function outdatedVoicePacks(catalog: AssetInfo[]): AssetInfo[] {
-  return catalog.filter((a) => a.kind === "voicepack" && a.installed && (a.update_to ?? 0) > 0);
+const isNina = (voiceId: string) => voiceId.endsWith("-nina");
+
+/** Prénom affiché d'une voix du catalogue. */
+export function voiceDisplayName(voiceId: string): string {
+  return isNina(voiceId) ? VOICE_NAMES.nina : VOICE_NAMES.pc;
 }
 
-/** Télécharge la version publiée d'un paquet de voix et recharge les manifestes. */
-export async function updateVoicePack(id: string, onProgress: (pct: number) => void): Promise<void> {
+/**
+ * Voix et phrases installées dans une version plus ancienne que la publiée, pour la voix
+ * choisie seulement (Derek ou Nina, D-60) : l'autre reste telle quelle jusqu'à ce qu'on la
+ * reprenne. Une voix mise à jour ramène ses phrases (`updateDownload`) : ses phrases n'ont
+ * leur propre ligne que si la voix, elle, n'a pas changé (pur).
+ */
+export function outdatedDownloads(catalog: AssetInfo[], persona: VoicePersona = "derek"): AssetInfo[] {
+  const used = (a: AssetInfo) =>
+    persona === "nina" && ninaVoiceFor(a.lang) ? isNina(a.id) : !isNina(a.id);
+  const old = (kind: string) =>
+    catalog.filter((a) => a.kind === kind && a.installed && (a.update_to ?? 0) > 0 && used(a));
+  const voices = old("tts");
+  return [...voices, ...old("piperpack").filter((p) => !voices.some((v) => v.id === p.id))];
+}
+
+/** Télécharge la version publiée d'une voix ou de ses phrases préparées. */
+export async function updateDownload(kind: "tts" | "piperpack", id: string, onProgress: (pct: number) => void): Promise<void> {
   const unlisten = await assets.onProgress((p) => {
-    if (p.kind === "voicepack" && p.id === id && p.total > 0) {
+    if (p.kind === kind && p.id === id && p.total > 0) {
       onProgress(Math.min(100, Math.round((p.downloaded / p.total) * 100)));
     }
   });
   try {
-    await assets.download("voicepack", id);
-    await loadVoicePacks();
+    await assets.download(kind, id);
+    // Nouvelle voix : ses phrases préparées (effacées avec l'ancienne) reviennent aussitôt.
+    if (kind === "tts") await assets.download("piperpack", id).catch(() => {});
   } finally {
     unlisten();
   }
 }
 
-async function voicePackTasks(): Promise<UpdateTask[]> {
-  return outdatedVoicePacks(await assets.catalog()).map((a) => ({
-    id: `voicepack:${a.id}`,
-    kind: "voicepack" as const,
-    lang: a.lang,
-    sizeMb: a.size_mb,
-    run: (onProgress) => updateVoicePack(a.id, onProgress),
-  }));
+async function voiceTasks(): Promise<UpdateTask[]> {
+  return outdatedDownloads(await assets.catalog(), voicePersona()).map((a) => {
+    const kind = a.kind as "tts" | "piperpack";
+    return {
+      id: `${kind}:${a.id}`,
+      kind,
+      lang: a.lang,
+      name: voiceDisplayName(a.id),
+      sizeMb: a.size_mb,
+      run: (onProgress) => updateDownload(kind, a.id, onProgress),
+    };
+  });
 }
 
-const SOURCES: (() => Promise<UpdateTask[]>)[] = [voicePackTasks];
+const SOURCES: (() => Promise<UpdateTask[]>)[] = [voiceTasks];
 
 /** Toutes les mises à jour en attente ; une source en erreur est ignorée. */
 export async function pendingUpdateTasks(): Promise<UpdateTask[]> {

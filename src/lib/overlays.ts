@@ -39,6 +39,8 @@ import {
   Radio,
   ListOrdered,
   MessagesSquare,
+  Timer,
+  ArrowLeftRight,
   type LucideIcon,
 } from "lucide-react";
 
@@ -64,7 +66,9 @@ export type OverlayId =
   | "sectors"
   | "radio"
   | "stintlaps"
-  | "chat";
+  | "chat"
+  | "pitstop"
+  | "traffic";
 
 /** Un élément de contenu activable d'un overlay (onglet « Content »). */
 export interface OverlayElement {
@@ -93,6 +97,9 @@ export interface OverlayDef {
   elements: OverlayElement[];
   /** Nombre de lignes réglable (classement, relatif) : défaut et bornes. */
   rows?: { default: number; min: number; max: number; step: number };
+  /** Affiché seulement au moment de s'arrêter (arrêt demandé, voie des stands,
+   *  carburant ou énergie bas), sauf si l'élément `always` est coché. */
+  pitOnly?: boolean;
 }
 
 /**
@@ -162,6 +169,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "lastLap", default: false },
       { key: "pits" },
       { key: "penalties" },
+      { key: "pitExit", default: false },
     ],
     rows: { default: 12, min: 6, max: 40, step: 1 },
   },
@@ -205,6 +213,17 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     elements: [{ key: "classColors" }, { key: "warning" }],
   },
   {
+    // Trafic toutes classes : qui l'on va rattraper, qui va nous rattraper (en tours).
+    id: "traffic",
+    family: "race",
+    icon: ArrowLeftRight,
+    accent: "#fb923c",
+    defaultX: 700,
+    defaultY: 420,
+    width: 340,
+    elements: [{ key: "ahead" }, { key: "behind" }, { key: "classColors" }],
+  },
+  {
     id: "trackmap",
     family: "race",
     icon: MapIcon,
@@ -212,7 +231,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 1420,
     defaultY: 760,
     width: 360,
-    elements: [{ key: "classColors" }, { key: "playerHighlight" }],
+    elements: [{ key: "classColors" }, { key: "playerHighlight" }, { key: "pitExit", default: false }],
   },
   {
     // Direction de course : drapeaux + limites de piste (ex-widget « Limites de piste »).
@@ -377,6 +396,27 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "virtualEnergy" },
       { key: "fuelTarget" },
       { key: "pitWindow" },
+      { key: "saver", default: false },
+    ],
+  },
+  {
+    // Arrêt au stand : durée prévue, traversée de la voie, perte, après le plein, sortie.
+    id: "pitstop",
+    family: "strategy",
+    icon: Timer,
+    accent: "#fbbf24",
+    defaultX: 1480,
+    defaultY: 380,
+    width: 300,
+    pitOnly: true,
+    elements: [
+      { key: "always", default: false },
+      { key: "stop" },
+      { key: "lane" },
+      { key: "total" },
+      { key: "exitPos" },
+      { key: "afterFill" },
+      { key: "occupancy" },
     ],
   },
   {

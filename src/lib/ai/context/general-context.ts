@@ -28,8 +28,8 @@ import { addHrefLink, addLapLink, addTrackMention, communityComboHref, type LapL
 import { OHNE_CLASS, computeTier, fetchBenchmarks, findBenchmark, type PaceBenchmark } from "../../ohne_speed";
 import { useAppStore } from "@/stores/app";
 import { isInnovativeClass, isNascarCar, mentionsNascar } from "../../staticData";
-import { communityReferenceFor } from "./community-context";
-import { trackCarSummaryText } from "./driver-history-context";
+import { communityReferenceData, type CommunityRefData } from "./community-context";
+import { classPosText, trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
 import { buildSetupSummary } from "./setup-context";
 import { COACH_CHART_HINT } from "../coachCharts";
@@ -259,9 +259,9 @@ export async function trackLeaderboardText(question: string, links?: LapLinks): 
   return texts.filter(Boolean).join("\n\n");
 }
 
-/** Référence communautaire seule d'un record du pilote ("" si indisponible). */
-function communityOnlyForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
-  return communityReferenceFor({
+/** Référence communautaire d'un record du pilote, avec ses chiffres (null si indisponible). */
+function communityDataForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<CommunityRefData | null> {
+  return communityReferenceData({
     links,
     track: r.track,
     course: r.track_course,
@@ -270,20 +270,28 @@ function communityOnlyForRecord(r: RecordOverviewRow, links?: LapLinks): Promise
     sectors: [r.best_lap_s1, r.best_lap_s2, r.best_lap_s3],
     car: r.car,
   })
-    .then((t) => {
-      if (t && links) {
-        addTrackMention(links, mentionKeywords(r.track), {
-          track: r.track,
-          href: communityComboHref(r.track, r.track_course, r.car_class),
-          hint: `${r.track} (${r.track_course}) · ${r.car_class}`,
-        });
-      }
-      return t.replace(
-        "## Community reference",
-        `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
-      );
-    })
-    .catch(() => "");
+    .then((d) => (d ? { ...d, text: titleRecordRef(r, d.text, links) } : null))
+    .catch(() => null);
+}
+
+/** Titre la section d'un record (combo, voiture) et rend son circuit cliquable. */
+function titleRecordRef(r: RecordOverviewRow, t: string, links?: LapLinks): string {
+  if (t && links) {
+    addTrackMention(links, mentionKeywords(r.track), {
+      track: r.track,
+      href: communityComboHref(r.track, r.track_course, r.car_class),
+      hint: `${r.track} (${r.track_course}) · ${r.car_class}`,
+    });
+  }
+  return t.replace(
+    "## Community reference",
+    `## Community reference — ${r.track} (${r.track_course}) · ${r.car_class} · your record in ${r.car}`,
+  );
+}
+
+/** Référence communautaire seule d'un record du pilote ("" si indisponible). */
+function communityOnlyForRecord(r: RecordOverviewRow, links?: LapLinks): Promise<string> {
+  return communityDataForRecord(r, links).then((d) => d?.text ?? "");
 }
 
 /** Références communautaires des combos retenus d'un circuit ("" si serveur indisponible). */
@@ -314,7 +322,66 @@ export function mostDrivenCombos(rows: RecordOverviewRow[], max = MAX_COMPARE_CO
   return [...combos.values()]
     .sort((a, b) => b.sessions - a.sessions)
     .slice(0, max)
-    .map((c) => c.best);
+    // `sessions_count` = séances cumulées sur le combo (toutes voitures de la classe).
+    .map((c) => ({ ...c.best, sessions_count: c.sessions }));
+}
+
+/** Un combo comparé : record du pilote (séances cumulées) + chiffres de la communauté. */
+export interface CompareItem {
+  record: RecordOverviewRow;
+  ref: Pick<CommunityRefData, "pos" | "step">;
+}
+
+/** Rang relatif d'un combo : part des pilotes devant (0 = premier), plus petit = mieux. */
+const standing = (it: CompareItem) => (it.ref.pos.rank - 1) / Math.max(1, it.ref.pos.drivers - 1);
+
+/**
+ * Tableau de « Comparer à la communauté », calculé par l'app (pur, testable) : une ligne
+ * par combo, du mieux au moins bien classé, avec les 2 meilleurs et les 2 plus faibles
+ * marqués. Le modèle n'a plus de classement à faire, seulement à expliquer.
+ */
+export function rankCompareItems<T extends CompareItem>(items: T[]): { item: T; tag: "" | "STRONGEST" | "WEAKEST" }[] {
+  const sorted = [...items].sort((a, b) => standing(a) - standing(b));
+  // 2 de chaque côté à partir de 4 combos, 1 à 2 ou 3, aucun pour un seul.
+  const half = Math.min(2, Math.floor(sorted.length / 2));
+  return sorted.map((item, i) => ({
+    item,
+    tag: i < half ? "STRONGEST" : i >= sorted.length - half ? "WEAKEST" : "",
+  }));
+}
+
+export function communityCompareTable(items: CompareItem[], now = Date.now() / 1000): string {
+  if (!items.length) return "";
+  const lines = [
+    "## Combo table (computed by the app — use it as is, never re-rank)",
+    "Sorted from your best to your weakest standing. \"top X%\" = share of drivers at or ahead of you: SMALLER is better (top 10% = very good, top 90% = near the back).",
+    "[STRONGEST] / [WEAKEST] tags are the app's choice: strengths = [STRONGEST] combos only, areas to improve = [WEAKEST] combos only.",
+    "\"ideal\" = sum of your own best sectors on that combo: (best − ideal) is time you can gain from consistency alone.",
+  ];
+  rankCompareItems(items).forEach(({ item: it, tag: t }, i) => {
+    const r = it.record;
+    const { pos, step } = it.ref;
+    const tag = t ? ` [${t}]` : "";
+    const parts = [
+      `rank ${pos.rank}/${pos.drivers} (top ${pos.top_pct}%)`,
+      `best ${formatTime(r.best_lap)}`,
+      `to community best ${signed(pos.gap_best)}`,
+      `to median ${signed(pos.gap_median)}`,
+    ];
+    if (step) {
+      let s = `to next step (avg of the ${step.drivers} drivers just ahead, ${formatTime(step.lap)}) ${signed(r.best_lap - step.lap)}`;
+      if (step.gaps && step.worst != null) s += `, biggest loss S${step.worst + 1} ${signed(step.gaps[step.worst])}`;
+      parts.push(s);
+    } else if (pos.rank === 1) parts.push("community best: nobody ahead");
+    if (r.optimal_lap && r.optimal_lap > 0 && r.optimal_lap < r.best_lap) {
+      parts.push(`ideal ${formatTime(r.optimal_lap)} (${(r.best_lap - r.optimal_lap).toFixed(3)}s from consistency)`);
+    }
+    if (r.vmax && r.vmax > 0) parts.push(`top speed ${Math.round(r.vmax)} km/h`);
+    const days = Math.max(0, Math.round((now - r.record_date) / 86400));
+    parts.push(`${r.sessions_count} sessions on this combo`, `record set ${day(r.record_date)} (${days} days ago)`);
+    lines.push(`${i + 1}.${tag} ${r.track} (${r.track_course}) · ${r.car_class} · ${r.car} — ${parts.join(" · ")}`);
+  });
+  return lines.join("\n");
 }
 
 /**
@@ -323,11 +390,29 @@ export function mostDrivenCombos(rows: RecordOverviewRow[], max = MAX_COMPARE_CO
  */
 export async function communityCompareText(links?: LapLinks): Promise<string> {
   const overview = await records.getOverview().catch(() => []);
-  const texts = (await Promise.all(mostDrivenCombos(overview).map((r) => communityForRecord(r, links)))).filter(Boolean);
-  if (!texts.length) {
+  const combos = mostDrivenCombos(overview);
+  const [refs, benchmarks] = await Promise.all([
+    Promise.all(combos.map((r) => communityDataForRecord(r, links))),
+    ohneBenchmarks(),
+  ]);
+  const items: (CompareItem & { text: string })[] = [];
+  combos.forEach((record, i) => {
+    const ref = refs[i];
+    if (ref) items.push({ record, ref, text: ref.text });
+  });
+  if (!items.length) {
     return "## Community reference\nUnavailable: the community server did not answer or has too few drivers on these combos.";
   }
-  return texts.join("\n\n");
+  // Détail (classement nommé, secteurs, même voiture) des combos marqués seulement :
+  // le tableau porte déjà l'essentiel des autres, un petit modèle s'y perd moins.
+  const table = communityCompareTable(items);
+  const details = rankCompareItems(items)
+    .filter((x) => x.tag)
+    .map(({ item: it }) => {
+      const ohne = ohneSpeedText(benchFor(benchmarks, it.record.track, it.record.track_course, it.record.car_class), it.record.best_lap);
+      return [it.text, ohne].filter(Boolean).join("\n");
+    });
+  return [table, details.length ? "# Details of the tagged combos" : "", ...details].filter(Boolean).join("\n\n");
 }
 
 /** Classes citées dans une question (« gt2 », « LMGT3 », « hypercar »…), forme brute. */
@@ -628,9 +713,7 @@ export function recentSessionsText(rows: SessionListRow[], links?: LapLinks): st
     if (links && r.best_lap && r.best_lap > 0) {
       addLapLink(links, r.best_lap, r.session_id, `${day(r.timestamp)} · ${r.track} · ${r.car}`);
     }
-    const pos =
-      r.class_position > 0 && r.class_participants > 0 ? ` · P${r.class_position}/${r.class_participants} in class` : "";
-    lines.push(`${day(r.timestamp)} ${r.session_type} · ${r.track} · ${r.car} (${r.car_class}): ${best}${pos}`);
+    lines.push(`${day(r.timestamp)} ${r.session_type} · ${r.track} · ${r.car} (${r.car_class}): ${best}${classPosText(r)}`);
   }
   return lines.join("\n");
 }

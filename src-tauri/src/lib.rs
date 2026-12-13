@@ -205,10 +205,13 @@ pub fn run() {
             commands::session_detail::get_session_detail,
             commands::session_detail::get_lap_chart_data,
             commands::session_detail::get_chart_compare_sessions,
+            commands::session_detail::get_track_contact_sessions,
+            commands::session_detail::get_driver_contact_history,
             // Garage — configurations de voiture (.svm)
             commands::setups::scan_setups,
             commands::setups::list_track_folders,
             commands::setup_usage::get_session_setup_usage,
+            commands::live_record::get_session_pit_stops,
             commands::setup_usage::get_setup_session_usage,
             commands::setup_usage::set_loaded_setup_tracking,
             commands::setup_usage::get_setups_stats,
@@ -229,6 +232,7 @@ pub fn run() {
             commands::setups::get_setups_for_session,
             commands::setups::list_setup_entries,
             commands::setups::import_setup_content,
+            commands::setups::pick_setup_files,
             commands::setup_bases::capture_neutral_setup,
             commands::setup_bases::list_neutral_setups,
             commands::setup_bases::create_setup_from_neutral,
@@ -244,6 +248,8 @@ pub fn run() {
             commands::telemetry_link::telemetry_link_for_file,
             commands::telemetry_link::telemetry_links_for_session,
             commands::telemetry_link::telemetry_folder_status,
+            commands::telemetry_setup::get_telemetry_setup,
+            commands::telemetry_setup::compare_telemetry_setups,
             commands::insights::best_session,
             commands::insights::weekly_progress,
             commands::telemetry_lab::analyze_telemetry_lab,
@@ -273,6 +279,7 @@ pub fn run() {
             commands::community::community_notches_push,
             commands::community::community_setup_publish,
             commands::community::community_setups_mine,
+            commands::community::community_setup_item,
             commands::community::community_setup_delete,
             commands::community::community_set_rival,
             commands::community::community_my_combos,
@@ -315,6 +322,17 @@ pub fn run() {
             commands::tools::tools_launch_now,
             commands::tools::launch_lmu,
             commands::tools::lmu_is_running,
+            commands::track_mods::track_mods_status,
+            commands::track_mods::track_mods_pick,
+            commands::track_mods::track_mods_install,
+            commands::track_mods::track_mods_restore,
+            commands::track_mods::track_mods_delete,
+            commands::track_mods::track_mods_reinstall,
+            commands::track_mods::track_mods_switch,
+            commands::track_mods::track_mods_import_zip,
+            commands::track_mods::track_mods_staging,
+            commands::track_mods::track_mods_pick_staging,
+            commands::track_mods::track_mods_watch,
             commands::tools::pc_diagnostic,
             commands::tools::fix_plugin_dma,
             commands::tools::enable_plugin,
@@ -351,9 +369,6 @@ pub fn run() {
             commands::tts_cloud::tts_cloud_cache_missing,
             commands::tts_cloud::tts_cloud_get_json,
             // Paquet de voix préparée (lu sur le disque, jamais le réseau)
-            commands::voice_pack::voice_pack_manifest,
-            commands::voice_pack::voice_pack_missing,
-            commands::voice_pack::voice_pack_read,
             // Téléchargement à la demande des modèles vocaux (voix Piper, Vosk)
             commands::assets::assets_catalog,
             commands::assets::asset_download,
@@ -416,6 +431,9 @@ pub fn run() {
             crate::app_info!("démarrage v{}", app.package_info().version);
             // Son du jeu resté baissé après un arrêt brutal de l'app : rétabli.
             commands::audio_duck::restore_after_crash(app.handle());
+            // D-58 : voix Piper d'origine et paquet Cartesia des versions précédentes effacés.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || commands::assets::remove_legacy_voices(&handle));
 
             // Base locale : un fichier abîmé ne doit pas empêcher l'app de démarrer. On le
             // met de côté et on repart d'une base neuve (l'index se reconstruit depuis les

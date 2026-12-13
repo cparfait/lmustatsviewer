@@ -1,5 +1,9 @@
 import { SessionMoments } from "@/components/SessionMoments";
 import { SessionDebrief } from "@/components/SessionDebrief";
+import { ContactMap } from "@/components/ContactMap";
+import { RiskyDrivers } from "@/components/RiskyDrivers";
+import { SessionStintsTable } from "@/components/SessionStintsTable";
+import { FieldPitStops } from "@/components/FieldPitStops";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -961,6 +965,12 @@ function SessionView({ data }: { data: SessionDetailData }) {
 
         <TabsContent value="strategy">
           <StrategyTab results={results} lapsByDriver={lapsByDriver} />
+          <div className="mt-4">
+            <SessionStintsTable results={results} laps={laps} />
+          </div>
+          <div className="mt-4">
+            <FieldPitStops sessionId={session.id} results={results} />
+          </div>
         </TabsContent>
 
         <TabsContent value="incidents">
@@ -971,6 +981,8 @@ function SessionView({ data }: { data: SessionDetailData }) {
             durationS={session.session_minutes > 0 ? session.session_minutes * 60 : 3 * 3600}
             isRace={isRace}
           />
+          <ContactMap detail={data} playerName={playerName} />
+          <RiskyDrivers detail={data} numberByDriver={numberByDriver} />
           <IncidentsTab
             events={incidentEvents}
             playerName={playerName}

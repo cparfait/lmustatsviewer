@@ -17,9 +17,8 @@ import { useBriefingSetting } from "@/lib/briefing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, Lock, AlertTriangle, Trophy, Link2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Modal as ModalShell } from "@/components/ui/modal";
+import { Modal as ModalShell, ModalBody, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
 import { community, isTauri, type CommunityPosition, type CommunityStats, type CommunityStatus, type MyCombo } from "@/lib/api";
 import { formatTime } from "@/lib/utils";
@@ -31,15 +30,10 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   const { t } = useTranslation();
   return (
     <ModalShell label={title} onClose={onClose} className="p-4">
-      <Card className="flex max-h-[90vh] w-full max-w-2xl flex-col shadow-2xl">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-primary/20 bg-primary/[0.06] px-5 py-3">
-          <CardTitle className="text-base">{title}</CardTitle>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label={t("coach.close")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </CardHeader>
-        <CardContent className="overflow-y-auto p-5">{children}</CardContent>
-      </Card>
+      <ModalCard size="md" className="max-w-2xl">
+        <ModalHeader icon={Trophy} title={title} onClose={onClose} closeLabel={t("coach.close")} />
+        <ModalBody className="p-5">{children}</ModalBody>
+      </ModalCard>
     </ModalShell>
   );
 }

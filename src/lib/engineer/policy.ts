@@ -27,6 +27,7 @@
  */
 
 import type { Candidate } from "./arbiter";
+import { TOPIC_KEYS, type RadioTopic } from "./radioTopics";
 
 export type RadioRegime = "normal" | "battle" | "home" | "essential" | "quiet";
 
@@ -55,6 +56,10 @@ export interface PolicyCtx {
   finished: boolean;
   /** Temps restant (s), `null` si course aux tours. */
   remainingS: number | null;
+  /** Durée totale de la course chronométrée (s), si connue. */
+  durationS?: number | null;
+  /** Trafic dense devant (voir `denseTrafficAhead`) : situation, confort et stratégie se taisent. */
+  denseTraffic?: boolean;
   /** Tours restants, `null` si inconnu. */
   lapsLeft: number | null;
   pitstops: number;
@@ -66,12 +71,20 @@ export interface PolicyCtx {
   budgets: boolean;
   /** Qualif, tour lancé en cours (ni tour de sortie, ni stands) : on se tait. */
   qualiFlying?: boolean;
+  /** Course, tour de sortie après mon arrêt : le pilote chauffe et rejoint, le confort attend. */
+  raceOutLap?: boolean;
   /** Voiture hors d'état de se battre (gros dégâts, `crippled.ts`) : l'essentiel seul. */
   crippled?: boolean;
 }
 
+/** Toujours dits même si leur sujet est coupé : tour annulé, dernière minute. */
+const TOPIC_KEEP = ["lap:cancelled", "lapinv:", "time:"];
+
+/** Sujets coupés sans fin, retenus d'une course à l'autre. */
+const TOPICS_KEY = "lmu.radioMutedTopics";
+
 /** Préfixes de clé → famille. Toute clé inconnue est une « décision » (jamais bridée). */
-const SAFETY = ["flag:", "mech:", "vigie:", "traffic:", "faster:", "blue", "fuel:laps", "pit:box", "penalty"];
+const SAFETY = ["flag:", "mech:", "vigie:", "traffic:", "faster:", "blue", "fuel:laps", "pit:box", "penalty", "pressure:loss", "fo:", "sc:"];
 const SITUATION = ["pos:", "gap:", "closing:", "opening:", "leaderpit:"];
 const COMFORT = ["prefs:", "lap:", "group:lap", "sector:", "fastest", "delta", "race:half", "battery:saturated"];
 /** Stratégie gelée en fin de course (le box critique, lui, reste). */
@@ -87,8 +100,41 @@ const CRIPPLED_OK = [
   "race:debrief", "race:chequered", "sub:", "watch:", "alarm:", "recall:", "vigie:", "hazard:", "sector:yellow", "sector:clear",
   "weather:", "answer", "ask:",
 ];
+/**
+ * Tour lancé de qualif : liste blanche (sécurité, carburant, chrono, tour annulé, stands,
+ * dangers, météo, demandes du pilote). Les « décisions » non classées (conseils de
+ * pression, d'usure, de pilotage…) passaient aussi : elles attendent la fin du tour.
+ */
+const QUALI_OK = [
+  "flag:", "mech:", "vigie:", "traffic:", "faster:", "blue", "hazard:", "crash:", "sector:yellow", "sector:clear",
+  "fuel:", "battery:", "lap:cancelled", "lapinv:", "penalty", "pen:", "limits", "pit:", "pitx:", "box:",
+  "weather:", "forecast:", "time:", "contact:", "sc:", "fo:", "watch:", "alarm:", "answer", "ask:", "tyres:ready", "msg:",
+];
+
+/**
+ * Tour lancé de qualif encore jouable : en qualif, hors stands et tour de sortie, ligne
+ * passée de 400 m, et pas manifestement perdu (temps écoulé ≤ réf × part du tour × 1,05
+ * + 2,5 s). Un tour perdu rend la radio normale.
+ */
+export function qualiFlyingLap(i: {
+  session: number;
+  inPits: boolean;
+  outLap: boolean;
+  lapDist: number;
+  trackLen: number;
+  elapsedS: number;
+  refLapS: number;
+}): boolean {
+  if (!(i.session >= 5 && i.session <= 8) || i.inPits || i.outLap || i.lapDist <= 400) return false;
+  if (i.refLapS > 0 && i.trackLen > 0 && i.elapsedS > 0) {
+    const share = Math.min(1, i.lapDist / i.trackLen);
+    if (i.elapsedS > i.refLapS * share * 1.05 + 2.5) return false;
+  }
+  return true;
+}
+
 /** Messages tolérés dans la voie des stands (`recall:` : l'accueil au circuit se dit au garage). */
-const PIT_LANE_OK = ["pit:", "vigie:", "watch:", "recall:"];
+const PIT_LANE_OK = ["pit:", "vigie:", "watch:", "recall:", "pen:", "driverSwap", "msg:", "sc:", "tyres:stock"];
 
 const starts = (key: string, list: string[]) => list.some((p) => key.startsWith(p));
 
@@ -107,8 +153,20 @@ export function rivalOf(key: string): string | null {
 
 /** Départ : silence (hors sécurité) jusqu'à ce délai après la fin du tour 1 (s). */
 export const START_CALM_S = 20;
-/** Gel de la stratégie dans les N dernières secondes (20 min). */
+/**
+ * Gel de la stratégie en fin de course chronométrée : le dernier quart de la durée,
+ * entre 2 et 20 min. Un gel fixe de 20 min coupait la moitié d'une course de 45 min,
+ * arrêt obligatoire compris.
+ */
 export const END_FREEZE_S = 20 * 60;
+export const END_FREEZE_MIN_S = 2 * 60;
+export const END_FREEZE_SHARE = 0.25;
+
+/** Durée du gel de fin de course (s) ; 20 min si la durée est inconnue. */
+export function endFreezeS(durationS: number | null | undefined): number {
+  if (!(durationS != null && durationS > 0)) return END_FREEZE_S;
+  return Math.min(END_FREEZE_S, Math.max(END_FREEZE_MIN_S, durationS * END_FREEZE_SHARE));
+}
 /** … ou dans les N derniers tours (courses aux tours). */
 export const END_FREEZE_LAPS = 2;
 /** Calme après un gros choc (s) : sécurité seule. */
@@ -141,6 +199,35 @@ export const PER_RIVAL_PER_LAP = 2;
 
 export class RadioPolicy {
   regime: RegimeState = { kind: "normal", sinceLap: 0, stopsAtSet: 0 };
+  /** Sujets coupés à la voix (« ne me parle plus de la météo ») → tour de fin, ou null (sans fin). */
+  private mutedTopics = new Map<RadioTopic, number | null>();
+
+  /**
+   * `store` (localStorage) : les sujets coupés SANS fin (« ne me parle plus de la météo »)
+   * sont retenus d'une course à l'autre ; « reprends les annonces » les rouvre.
+   */
+  constructor(private store?: Pick<Storage, "getItem" | "setItem"> | null) {
+    this.loadTopics();
+  }
+
+  private loadTopics(): void {
+    try {
+      const raw = this.store?.getItem(TOPICS_KEY);
+      const list = raw ? (JSON.parse(raw) as unknown) : [];
+      if (Array.isArray(list)) for (const t of list) if (typeof t === "string" && t in TOPIC_KEYS) this.mutedTopics.set(t as RadioTopic, null);
+    } catch {
+      /* valeur illisible : rien de coupé */
+    }
+  }
+
+  private saveTopics(): void {
+    try {
+      const keep = [...this.mutedTopics].filter(([, until]) => until == null).map(([t]) => t);
+      this.store?.setItem(TOPICS_KEY, JSON.stringify(keep));
+    } catch {
+      /* stockage indisponible */
+    }
+  }
   private lap1DoneAt: number | null = null;
   private crashAt = -Infinity;
   /** Annonces d'incident dites depuis le dernier choc. */
@@ -156,6 +243,9 @@ export class RadioPolicy {
   /** Nouvelle session : tout repart de zéro (le régime aussi). */
   reset(): void {
     this.regime = { kind: "normal", sinceLap: 0, stopsAtSet: 0 };
+    // Nouvelle séance : les sujets à durée tombent, les sujets coupés sans fin restent.
+    this.mutedTopics.clear();
+    this.loadTopics();
     this.lap1DoneAt = null;
     this.crashAt = -Infinity;
     this.incidentSaid = 0;
@@ -170,6 +260,39 @@ export class RadioPolicy {
   setRegime(kind: RadioRegime, lap: number, stops: number, untilLap?: number): void {
     this.regime = { kind, sinceLap: lap, stopsAtSet: stops, untilLap };
     this.battleClearSince = null;
+  }
+
+  /**
+   * « Reprends les annonces » : rouvre aussi les sujets coupés. Seule la commande du
+   * pilote les rouvre (la fin automatique d'un régime — bataille finie, tour atteint —
+   * passe par `setRegime("normal")` et ne doit pas les effacer).
+   */
+  clearTopics(): void {
+    if (!this.mutedTopics.size) return;
+    this.mutedTopics.clear();
+    this.saveTopics();
+  }
+
+  /** Coupe un sujet (hors sécurité), jusqu'au tour `untilLap` ou jusqu'à « reprends les annonces ». */
+  muteTopic(topic: RadioTopic, untilLap: number | null = null): void {
+    this.mutedTopics.set(topic, untilLap);
+    this.saveTopics();
+  }
+
+  /** Sujets coupés en ce moment. */
+  mutedTopicList(): RadioTopic[] {
+    return [...this.mutedTopics.keys()];
+  }
+
+  private topicMuted(key: string, lap: number): boolean {
+    for (const [topic, until] of this.mutedTopics) {
+      if (until != null && lap >= until) {
+        this.mutedTopics.delete(topic);
+        continue;
+      }
+      if (starts(key, TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
+    }
+    return false;
   }
 
   /** Signale un gros choc (dégâts soudains) : calme de sécurité. */
@@ -207,6 +330,15 @@ export class RadioPolicy {
     return this.regime.kind;
   }
 
+  /**
+   * Le coach de pilotage peut-il parler ? Non pendant un régime choisi par le pilote
+   * (« tais-toi pour 3 tours », « on se bat », « juste l'essentiel », « rentre »).
+   * Le régime est tenu à jour par `filter` à chaque trame de l'ingénieur.
+   */
+  coachAllowed(): boolean {
+    return this.regime.kind === "normal";
+  }
+
   /** Filtre les candidats de la trame. Rien n'est consommé ici (voir `commit`). */
   filter(cands: Candidate[], ctx: PolicyCtx): Candidate[] {
     const regime = this.expire(ctx);
@@ -226,27 +358,33 @@ export class RadioPolicy {
     if (this.incidentCapped(c, ctx)) return false;
     if (cls === "safety") return true;
 
-    // 1. Régime choisi par le pilote.
+    // 1. Régime choisi par le pilote, puis sujets coupés à la voix.
+    if (this.topicMuted(c.key, ctx.lap)) return false;
     if (regime === "quiet" || regime === "battle") return false;
     if (regime === "home" && cls !== "decision") return false;
 
     // 2. Phases de course.
     if (ctx.phases) {
       // Après le damier : le bilan seul.
-      if (ctx.finished) return c.key === "race:debrief";
-      if (ctx.nowS - this.crashAt < CRASH_CALM_S) return false;
+      if (ctx.finished) return c.key === "race:debrief" || c.key === "race:chequered";
+      // Le calme après un choc ne tait pas ses propres suites (« ça va ? », « on reprend ») :
+      // la question posée par le choc doit pouvoir partir pendant ce calme.
+      if (ctx.nowS - this.crashAt < CRASH_CALM_S && !c.key.startsWith("crash:")) return false;
       if (ctx.nowS - this.boxAt < BOX_CALM_S && cls !== "decision") return false;
       if (ctx.inPits && !starts(c.key, PIT_LANE_OK)) return false;
       // Tour lancé de qualif : ni point de situation ni confort, le pilote est concentré.
-      if (ctx.qualiFlying && (cls === "situation" || cls === "comfort")) return false;
+      if (ctx.qualiFlying && !starts(c.key, QUALI_OK)) return false;
+      if (ctx.raceOutLap && ctx.isRace && cls === "comfort") return false;
       if (ctx.isRace && ctx.racing) {
         const startCalm = this.lap1DoneAt == null || ctx.nowS - this.lap1DoneAt < START_CALM_S;
         // L'accueil au circuit n'est proposé qu'avant le départ (cf. useRaceEngineer).
         if (startCalm && !c.key.startsWith("formation") && !c.key.startsWith("recall:")) return false;
         const endFreeze =
-          (ctx.remainingS != null && ctx.remainingS <= END_FREEZE_S) ||
+          (ctx.remainingS != null && ctx.remainingS <= endFreezeS(ctx.durationS)) ||
           (ctx.lapsLeft != null && ctx.lapsLeft <= END_FREEZE_LAPS);
         if (endFreeze && starts(c.key, STRATEGY)) return false;
+        // Retardataires en file devant : le pilote double, seul l'utile passe.
+        if (ctx.denseTraffic && (cls === "situation" || cls === "comfort" || starts(c.key, STRATEGY))) return false;
       }
     }
 

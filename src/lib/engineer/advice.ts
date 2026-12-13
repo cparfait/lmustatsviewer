@@ -34,6 +34,8 @@ export const STINT_SAVE_PCT = 3;
 export interface TyreState {
   wear: number[];
   perLap: (number | null)[];
+  /** Falaise de la gomme montée (%) ; absente = `CLIFF_PCT`. */
+  cliff?: number;
 }
 
 /** Tour (relatif, depuis maintenant) où une roue passe sous la falaise ; la plus pressée. */
@@ -43,7 +45,7 @@ export function tyreLimit(t: TyreState | null, extra = 0): { wheel: WheelId; lap
   t.wear.forEach((w, i) => {
     const per = t.perLap[i];
     if (!(per != null && per > 0) || !(w >= 0)) return;
-    const laps = (w - CLIFF_PCT) / (per * (1 + extra));
+    const laps = (w - (t.cliff ?? CLIFF_PCT)) / (per * (1 + extra));
     if (!best || laps < best.laps) best = { wheel: WHEELS[i], laps: Math.max(0, laps) };
   });
   return best;
@@ -107,7 +109,7 @@ export function pushAdvice(i: PushInput): PushAdvice {
     const idx = WHEELS.indexOf(lim.wheel);
     const per = (i.tyres.perLap[idx] ?? 0) * (1 + PUSH_WEAR_EXTRA);
     const end = i.tyres.wear[idx] - per * horizon;
-    if (end < CLIFF_PCT + PUSH_TYRE_MARGIN_PCT)
+    if (end < (i.tyres.cliff ?? CLIFF_PCT) + PUSH_TYRE_MARGIN_PCT)
       return { verdict: "tyresLimit", wheel: lim.wheel, laps: Math.max(0, Math.floor(lim.laps)), toFinish: !stopAhead };
   }
   // 4. Surchauffe : pousser l'aggrave.
@@ -132,6 +134,8 @@ export interface PaceInput {
   best: number;
   /** Rythme des autres voitures de ma classe en piste (s/tour). */
   classPaces: number[];
+  /** Part de l'écart au meilleur tour due au poids d'essence (s) ; null = inconnue. */
+  massPenalty?: number | null;
 }
 
 export type PaceAdvice =
@@ -160,9 +164,11 @@ export function paceAdvice(i: PaceInput): PaceAdvice {
   const last = i.last > 0 ? i.last : 0;
   if (!last) return { verdict: "unknown" };
   if (best && last > best * 1.07) return { verdict: "slowLap", offBest: r1(last - best) };
-  const offBest = best && last - best >= PACE_OFF_BEST_S ? r1(last - best) : null;
+  // Écart au meilleur tour à masse égale : l'essence en plus n'est pas un défaut de pilotage.
+  const off = best ? last - best - Math.max(0, i.massPenalty ?? 0) : 0;
+  const offBest = best && off >= PACE_OFF_BEST_S ? r1(off) : null;
   const others = i.classPaces.filter((x) => x > 0 && (!best || x < best * 1.2));
-  if (others.length < 2) return best ? { verdict: "ownOnly", offBest: r1(Math.max(0, last - best)) } : { verdict: "unknown" };
+  if (others.length < 2) return best ? { verdict: "ownOnly", offBest: r1(Math.max(0, off)) } : { verdict: "unknown" };
   const ref = median(others);
   const delta = r1(last - ref);
   const faster = others.filter((x) => x < last).length;
@@ -221,6 +227,8 @@ export interface Electronics {
   longSpinsPerLap: number;
   lockFrontPerLap: number;
   lockRearPerLap: number;
+  /** Blocages par tour pédale ≥ 60 % ; absent des anciennes mesures. */
+  lockHardPerLap?: number;
 }
 
 /** Tours mesurés avant de conseiller un cran. */
@@ -323,7 +331,10 @@ export interface LockInput {
   corners: number[];
 }
 
-export type LockCause = "wet" | "coldTyres" | "coldBrakes" | "absLow" | "biasFront" | "biasRear" | "driving";
+export type LockCause = "wet" | "coldTyres" | "coldBrakes" | "pedal" | "absLow" | "biasFront" | "biasRear" | "release" | "driving";
+
+/** Part des blocages pédale enfoncée au-delà de laquelle c'est l'attaque de la pédale. */
+export const LOCK_HARD_SHARE = 0.6;
 
 export type LockAdvice =
   | { verdict: "unknown" }
@@ -332,8 +343,10 @@ export type LockAdvice =
 
 /**
  * Le blocage, son essieu, son virage et sa cause la plus probable, dans l'ordre :
- * piste mouillée, pneus froids, freins froids, ABS bas, répartition (selon l'essieu),
- * sinon le pilotage (pression trop forte ou relâchée trop tard).
+ * piste mouillée, pneus froids, freins froids ; puis la pédale au moment du blocage :
+ * enfoncée (≥ 60 %) la plupart du temps → trop d'attaque, aucun réglage n'y changera
+ * rien ; sinon blocage au relâchement → ABS bas, répartition (selon l'essieu), ou la
+ * façon de relâcher. Sans mesure de la pédale : ABS, répartition, sinon le pilotage.
  */
 export function lockAdvice(i: LockInput): LockAdvice {
   if (!i.el || i.el.laps < AID_LAPS_MIN) return { verdict: "unknown" };
@@ -350,6 +363,7 @@ export function lockAdvice(i: LockInput): LockAdvice {
   if (i.wet) cause = "wet";
   else if (i.tyresCold) cause = "coldTyres";
   else if (i.brakesCold) cause = "coldBrakes";
+  else if (i.el.lockHardPerLap != null && i.el.lockHardPerLap >= LOCK_HARD_SHARE * (lf + lr)) cause = "pedal";
   else if (i.absMax > 0 && i.absLevel < i.absMax && lf + lr >= LOCK_UP) {
     cause = "absLow";
     absTo = i.absLevel + 1;
@@ -359,7 +373,7 @@ export function lockAdvice(i: LockInput): LockAdvice {
   } else if (bias.verdict === "forward" && axle === "rear") {
     cause = "biasRear";
     biasTo = bias.to;
-  }
+  } else if (i.el.lockHardPerLap != null) cause = "release";
   return { verdict: "locks", axle, perLap, cause, corner, absTo, biasTo };
 }
 
@@ -416,10 +430,13 @@ export interface CutInput {
   best: number;
   /** Coût de chauffe des pneus neufs (s), mesuré sur le plateau ; null = inconnu. */
   warmupS: number | null;
+  /** Part de « dernier − meilleur » due au poids d'essence (s) ; null = inconnue. */
+  massPenalty?: number | null;
+  /** Gomme restante moyenne (%) ; null = inconnue (on se rabat sur dernier − meilleur tour). */
+  wearPct?: number | null;
+  /** Piste mouillée (chauffe plus longue quand elle n'est pas mesurée). */
+  wet?: boolean;
 }
-
-/** Chauffe supposée quand elle n'est pas mesurée (s). */
-export const DEFAULT_WARMUP_S = 1.5;
 /** Tours avant que la voiture devant réponde à mon arrêt. */
 export const UNDERCUT_LAPS = 2;
 /** Gain des pneus neufs plafonné (s/tour) : au-delà, le tour lent n'est pas l'usure. */
@@ -433,19 +450,22 @@ export type CutAdvice =
   | { verdict: "neither"; gain: number; gap: number | null };
 
 /**
- * Undercut : en rentrant le premier, des pneus neufs rendent `last − best` par tour
- * pendant `UNDERCUT_LAPS` tours, moins la chauffe ; il passe si ce gain dépasse
- * l'écart avec la voiture devant. Overcut : si mes pneus usés perdent moins par tour
- * que la chauffe n'en coûte, rester dehors quand l'autre rentre fait gagner.
+ * Undercut : en rentrant le premier, des pneus neufs rendent par tour ce que l'usure
+ * coûte (modèle d'usure, sinon `last − best`) pendant `UNDERCUT_LAPS` tours, moins la
+ * chauffe (mesurée, sinon 4 s + 2 s pour un train sec) ; il passe si ce gain dépasse
+ * l'écart avec la voiture devant. Overcut : si, sur ces mêmes tours, mes pneus usés
+ * perdent moins que la chauffe n'en coûte, rester dehors quand l'autre rentre fait gagner.
  */
 export function cutAdvice(i: CutInput): CutAdvice {
   if (!i.stopAhead) return { verdict: "noStop" };
-  if (!(i.last > 0 && i.best > 0) || i.last > i.best * 1.07) return { verdict: "unknown" };
-  const fresh = Math.min(FRESH_GAIN_MAX_S, Math.max(0, i.last - i.best));
-  const warm = i.warmupS != null && i.warmupS > 0 ? i.warmupS : DEFAULT_WARMUP_S;
+  const byWear = i.wearPct != null && i.wearPct >= 0;
+  if (!byWear && (!(i.last > 0 && i.best > 0) || i.last > i.best * 1.07)) return { verdict: "unknown" };
+  const fresh = byWear ? wearPaceLoss(i.wearPct!) : Math.min(FRESH_GAIN_MAX_S, Math.max(0, i.last - i.best - Math.max(0, i.massPenalty ?? 0)));
+  const warm = i.warmupS != null && i.warmupS > 0 ? i.warmupS : warmupCost(4, !!i.wet);
   const gain = r2(fresh * UNDERCUT_LAPS - warm);
   if (i.ahead && gain > i.ahead.gap + 0.2) return { verdict: "undercut", driver: i.ahead.driver, gain, gap: r2(i.ahead.gap) };
-  if (warm > fresh + 0.3) return { verdict: "overcut", warmup: r2(warm), loss: r2(fresh) };
+  // Overcut : sur les mêmes tours, la chauffe de l'autre coûte plus que l'usure des miens.
+  if (gain < -0.3) return { verdict: "overcut", warmup: r2(warm), loss: r2(fresh) };
   return { verdict: "neither", gain: Math.max(0, gain), gap: i.ahead ? r2(i.ahead.gap) : null };
 }
 
@@ -472,4 +492,50 @@ export function gearAdvice(laps: { limiterS: number; topUsed: boolean; topPeak: 
   const peak = median(used.map((l) => l.topPeak));
   if (peak < TOP_PEAK_MIN) return { verdict: "long", pct: Math.round(peak * 100) };
   return { verdict: "ok" };
+}
+
+// ── Fenêtre de température des pneus, par classe ─────────────────────────────
+
+/**
+ * Fenêtre (°C) où le pneu travaille : les GT plus bas que les prototypes, et bien plus
+ * bas sous la pluie. Classe inconnue → fenêtre des prototypes.
+ */
+export function tyreWindow(cls: string | null | undefined, wet: boolean): [number, number] {
+  const c = (cls ?? "").toLowerCase();
+  if (/gt/.test(c)) return wet ? [40, 75] : [65, 95];
+  if (/p3/.test(c)) return wet ? [40, 75] : [70, 100];
+  return wet ? [45, 80] : [75, 105];
+}
+
+// ── Pneus neufs : ce qu'ils rendent, ce que coûte leur chauffe ───────────────
+
+/** Usure (gomme restante, %) à partir de laquelle le pneu perd du temps. */
+export const WEAR_LOSS_START_PCT = 70;
+/** Perte au tour à la falaise (s) et forme de la courbe jusque-là. */
+export const WEAR_LOSS_AT_CLIFF_S = 2.2;
+export const WEAR_LOSS_EXP = 1.3;
+/** Gomme restante (%) où la courbe atteint sa perte de falaise. */
+export const WEAR_LOSS_CLIFF_PCT = 20;
+/** Au-delà de la falaise : perte supplémentaire par point de gomme (s). */
+export const WEAR_LOSS_PAST_CLIFF_S = 0.25;
+
+/** Temps perdu au tour par des pneus usés (s), d'après la gomme restante (%) ; 0 si inconnue. */
+export function wearPaceLoss(remainingPct: number | null): number {
+  if (remainingPct == null || !(remainingPct >= 0)) return 0;
+  if (remainingPct >= WEAR_LOSS_START_PCT) return 0;
+  if (remainingPct <= WEAR_LOSS_CLIFF_PCT)
+    return WEAR_LOSS_AT_CLIFF_S + (WEAR_LOSS_CLIFF_PCT - remainingPct) * WEAR_LOSS_PAST_CLIFF_S;
+  const frac = (WEAR_LOSS_START_PCT - remainingPct) / (WEAR_LOSS_START_PCT - WEAR_LOSS_CLIFF_PCT);
+  return WEAR_LOSS_AT_CLIFF_S * frac ** WEAR_LOSS_EXP;
+}
+
+/** Chauffe d'un train neuf (s) : tour de sortie puis tour suivant ; sous la pluie, bien plus long. */
+export const WARMUP_LAP1_S = 4;
+export const WARMUP_LAP2_S = 2;
+export const WARMUP_WET_MULT = 2.5;
+
+/** Coût de chauffe (s) quand il n'est pas mesuré, au prorata des pneus changés. */
+export function warmupCost(tyresChanged: number, wet: boolean): number {
+  const n = Math.max(0, Math.min(4, Math.round(tyresChanged)));
+  return r2(((WARMUP_LAP1_S + WARMUP_LAP2_S) * n * (wet ? WARMUP_WET_MULT : 1)) / 4);
 }

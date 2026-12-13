@@ -30,7 +30,7 @@ export function CostNoticeDialog() {
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" />
         {/* Centrage par le conteneur : l'animation d'apparition remplace `transform`. */}
         <DialogPrimitive.Content className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center p-4 outline-none">
-          <div className="animate-tour-pop-in pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl bg-background shadow-2xl ring-2 ring-primary/80">
+          <div className="animate-tour-pop-in pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl bg-card shadow-2xl ring-2 ring-primary/80">
             {/* ── Bandeau : icône, sur-titre, titre, fermer ── */}
             <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-4 pt-5 text-primary-foreground">
               <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12]">

@@ -1,44 +1,19 @@
 /** Voix de l'ingénieur choisie dans Config › Audio / Voix (`VoiceChooser`), d'après les réglages enregistrés. */
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
-import { assets, isTauri } from "@/lib/api";
+import { useSyncExternalStore } from "react";
+import i18n from "i18next";
 import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
-import { subscribeVoicePack, voicePackEnabled, voicePackId, voicePackInfo } from "@/lib/voicePack";
+import { ninaSpeaks, useVoicePersona } from "@/lib/voicePersona";
 
-export type VoiceChoice = "natural" | "pc" | "online";
+/**
+ * `pc` : Derek, voix Piper entraînée (D-58) ; `nina` : Nina, voix féminine sur le PC, dans
+ * les langues où elle existe (D-60) ; `online` : Allan, voix en ligne du joueur.
+ */
+export type VoiceChoice = "pc" | "nina" | "online";
 
-let rev = 0;
-const packSnapshot = () => rev;
-const packSubscribe = (f: () => void) =>
-  subscribeVoicePack(() => {
-    rev++;
-    f();
-  });
-
-/** Voix choisie (d'après les réglages enregistrés) et disponibilité de la voix naturelle. */
-export function useVoiceChoice(): { choice: VoiceChoice; naturalAvailable: boolean; naturalInstalled: boolean } {
-  const { i18n } = useTranslation();
-  const lang = voicePackId(i18n.language || "fr");
-  useSyncExternalStore(packSubscribe, packSnapshot);
+/** Voix choisie : Allan si la voix en ligne est activée, sinon Nina ou Derek. */
+export function useVoiceChoice(): { choice: VoiceChoice } {
   const cloud = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
-  const [published, setPublished] = useState(false);
-  useEffect(() => {
-    if (!isTauri()) return;
-    let alive = true;
-    assets
-      .catalog()
-      .then((c) => alive && setPublished(c.some((a) => a.kind === "voicepack" && a.lang === lang)))
-      .catch(() => alive && setPublished(false));
-    return () => {
-      alive = false;
-    };
-  }, [lang]);
-  const naturalInstalled = voicePackInfo(lang) != null;
-  const naturalAvailable = published || naturalInstalled;
-  const choice: VoiceChoice = cloud.settings.enabled
-    ? "online"
-    : naturalAvailable && voicePackEnabled()
-      ? "natural"
-      : "pc";
-  return { choice, naturalAvailable, naturalInstalled };
+  const persona = useVoicePersona();
+  if (cloud.settings.enabled) return { choice: "online" };
+  return { choice: persona === "nina" && ninaSpeaks(i18n.language || "en") ? "nina" : "pc" };
 }

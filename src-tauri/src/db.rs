@@ -200,9 +200,18 @@ CREATE TABLE IF NOT EXISTS setup_laps (
     setup_file    TEXT    NOT NULL,              -- fichier, sans .svm
     unsaved       INTEGER,                       -- 1 : réglages non enregistrés
     car           TEXT,
-    wet           REAL                           -- humidité moyenne de la trajectoire (0-1)
+    wet           REAL,                          -- humidité moyenne de la trajectoire (0-1)
+    fingerprint   TEXT                           -- empreinte des réglages du fichier (NULL : inconnue)
 );
 CREATE INDEX IF NOT EXISTS idx_setup_laps_time ON setup_laps(recorded_at);
+
+-- Réglages derrière chaque empreinte de `setup_laps.fingerprint` (`section.clé → index`,
+-- JSON) : part commune entre deux contenus d'un même fichier (version ou autre setup).
+CREATE TABLE IF NOT EXISTS setup_prints (
+    fingerprint  TEXT    PRIMARY KEY,
+    settings     TEXT    NOT NULL,
+    first_seen   INTEGER NOT NULL DEFAULT 0     -- epoch s
+);
 
 -- Setups dont le pilote a retiré le lien de référence : le lien automatique ne le
 -- repose pas. Clé = chemin sous `Settings` (`setup_usage::key_of_path`), car les
@@ -210,6 +219,55 @@ CREATE INDEX IF NOT EXISTS idx_setup_laps_time ON setup_laps(recorded_at);
 CREATE TABLE IF NOT EXISTS setup_link_cleared (
     setup_key  TEXT PRIMARY KEY
 );
+
+-- Relevés en direct (`live_record.rs`) : complètent les résultats des courses en
+-- ligne, dont le XML n'a ni carburant ni usure par tour. `run_id` = un passage en
+-- séance vu par l'app ; la séance du XML est reconnue par les chronos du joueur
+-- (comme `setup_laps`). Pas vidés par une réindexation : données captées en piste.
+CREATE TABLE IF NOT EXISTS live_laps (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id        INTEGER NOT NULL,
+    recorded_at   INTEGER NOT NULL,              -- epoch s
+    track         TEXT    NOT NULL DEFAULT '',
+    session_kind  INTEGER NOT NULL DEFAULT -1,
+    lap_num       INTEGER NOT NULL,              -- compteur de tours du joueur
+    lap_time      REAL,
+    complete      INTEGER NOT NULL DEFAULT 0,    -- 1 : tour suivi de bout en bout
+    fuel          REAL,                          -- fraction du réservoir à la ligne
+    fuel_used     REAL,                          -- fraction consommée (tour complet seulement)
+    fuel_added    REAL,                          -- fraction ajoutée (plein) pendant le tour
+    ve            REAL,                          -- énergie virtuelle (fraction) à la ligne
+    ve_used       REAL,
+    twfl REAL, twfr REAL, twrl REAL, twrr REAL,  -- gomme restante (fraction)
+    pit           INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_live_laps_time ON live_laps(recorded_at);
+
+CREATE TABLE IF NOT EXISTS live_pit_stops (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id        INTEGER NOT NULL,
+    recorded_at   INTEGER NOT NULL,
+    track         TEXT    NOT NULL DEFAULT '',
+    session_kind  INTEGER NOT NULL DEFAULT -1,
+    car_id        INTEGER NOT NULL,              -- mID de la voiture
+    driver        TEXT    NOT NULL DEFAULT '',   -- pilote à l'entrée
+    driver_out    TEXT    NOT NULL DEFAULT '',   -- pilote à la sortie (relais)
+    vehicle       TEXT    NOT NULL DEFAULT '',
+    car_class     TEXT    NOT NULL DEFAULT '',
+    is_player     INTEGER NOT NULL DEFAULT 0,
+    lap           INTEGER NOT NULL,              -- tour en cours à l'entrée
+    entry_et      REAL    NOT NULL,              -- heure de séance (s)
+    exit_et       REAL    NOT NULL,
+    lane_s        REAL    NOT NULL,              -- temps dans la voie des stands
+    stop_s        REAL,                          -- temps à l'arrêt (NULL : inconnu)
+    fuel_added    REAL,                          -- % du réservoir (NULL : inconnu)
+    energy_added  REAL,                          -- % d'énergie virtuelle (NULL : inconnu)
+    tyres_changed INTEGER,                       -- roues changées 0-4 (NULL : inconnu)
+    tyres_fresh   INTEGER,
+    compound      TEXT,
+    penalty       INTEGER                        -- 1 : arrêt pour purger une pénalité
+);
+CREATE INDEX IF NOT EXISTS idx_live_pit_stops_time ON live_pit_stops(recorded_at);
 
 -- Fichiers XML purgés volontairement par l'utilisateur (« purger sessions vides »).
 -- La sync delta saute ces fichiers tant que leur `mtime` est inchangé : sans cela,
@@ -647,6 +705,16 @@ const MIGRATIONS: &[&[&str]] = &[
         "UPDATE OR IGNORE coach_notes SET car_class = 'Innovative' WHERE car_class = 'NASCAR'",
         "UPDATE OR IGNORE coach_ref SET car_class = 'Innovative' WHERE car_class = 'NASCAR'",
     ],
+    // 4 — setups suivis par leur contenu : empreinte des réglages à chaque tour
+    // (NULL pour les tours déjà notés : ils gardent le suivi par chemin).
+    &[
+        "ALTER TABLE setup_laps ADD COLUMN fingerprint TEXT",
+        "CREATE TABLE IF NOT EXISTS setup_prints (
+            fingerprint  TEXT    PRIMARY KEY,
+            settings     TEXT    NOT NULL,
+            first_seen   INTEGER NOT NULL DEFAULT 0
+        )",
+    ],
 ];
 
 /// Applique les migrations au-delà de `user_version`, chacune dans sa
@@ -672,6 +740,12 @@ fn run_migrations(conn: &Connection, migrations: &[&[&str]]) -> Result<(), AppEr
         tx.commit().map_err(fail)?;
     }
     Ok(())
+}
+
+/// Migrations au-delà du rang de la base (tests : base d'une version précédente).
+#[cfg(test)]
+pub(crate) fn migrate(conn: &Connection) -> Result<(), AppError> {
+    run_migrations(conn, MIGRATIONS)
 }
 
 /// Voir `FIX_LAP_VALIDITY` (tests : remise à niveau d'une base déjà indexée).

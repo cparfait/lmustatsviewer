@@ -39,6 +39,7 @@ import { CloudVoiceGuide } from "@/components/CloudVoiceGuide";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
+import { ninaSpeaks } from "@/lib/voicePersona";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { RadioSoundRows } from "@/components/config/RadioExtrasSettings";
@@ -84,7 +85,7 @@ export default function SetupPreferences({
   /** Écran affiché (voix de l'assistant). */
   onPage?: (page: Page) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
   const { settings: cloudVoice, hasKey } = useSyncExternalStore(subscribeCloudVoice, cloudVoiceSnapshot);
   const pages = prefsPages(voiceOn);
@@ -95,10 +96,16 @@ export default function SetupPreferences({
   const missingAllanKey = page === "voice" && voiceOn && cloudVoice.enabled && !hasKey;
   const Icon = PAGE_ICON[page];
   useEffect(() => onPage?.(page), [page, onPage]);
+  // Langue où Derek et Nina sont au choix (D-60) : la voix n'est téléchargée qu'une fois l'écran
+  // de la voix passé, pour ne pas installer Derek pour rien si le joueur prend Nina (Cris).
+  // Ailleurs, dès le premier écran : elle est prête pour le test de fin.
+  const voiceChosen = !ninaSpeaks(i18n.language) || idx > pages.indexOf("voice");
 
   return (
     <div className="space-y-3">
-      <VoiceDownloads kind="tts" variant="automatic" onInstalled={() => setAssetsVersion((version) => version + 1)} />
+      {voiceChosen && (
+        <VoiceDownloads kind="tts" variant="automatic" onInstalled={() => setAssetsVersion((version) => version + 1)} />
+      )}
       {/* Où en est l'import (il continue pendant les réglages). */}
       <div
         className={cn(
@@ -319,7 +326,7 @@ function VoiceOptions({ assetsVersion }: { assetsVersion: number }) {
   return (
     <>
     <div className="space-y-2 rounded-md border border-border p-3">
-        <VoiceChooser piperPick={piperPick} />
+        <VoiceChooser piperPick={piperPick} offerOnline={false} />
       {choice === "online" && isTauri() && (
         <>
           <div className="flex justify-end">

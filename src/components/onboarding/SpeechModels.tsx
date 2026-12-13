@@ -150,6 +150,7 @@ export function SpeechModels({ onInstalled, cards = false }: { onInstalled?: () 
     return (
       <ChoiceCards
         title={t("onboarding.speechTitle")}
+        hideTitle
         value={chosen}
         onChange={choose}
         columns={2}

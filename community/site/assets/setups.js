@@ -33,8 +33,9 @@ function syncUrl() {
 }
 
 // « Ouvrir dans l'app » : lien `lmustats://setup/<id>` (app 1.0.11 et plus), le setup est
-// enregistré au bon endroit, nom modifiable. Le navigateur ne dit pas si l'app est installée :
-// le téléchargement du .svm reste à côté, toujours disponible.
+// enregistré au bon endroit, nom modifiable. Seul moyen de récupérer un setup : l'API ne
+// donne le contenu `.svm` qu'à une app identifiée (D-70). Le navigateur ne dit pas si
+// l'app est installée : sans effet visible, la page invite à l'installer.
 const APP_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M12 8v6"/><path d="m9 11 3 3 3-3"/><path d="M8 21h8"/></svg>';
 const DL_SVG ='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 
@@ -69,14 +70,14 @@ function row(s) {
       <td class="r mono" title="${esc(dls)}"><span class="su-dls">${DL_SVG}${esc(fmtNum(s.downloads))}</span></td>
       <td class="sep c">${s.game_version ? `<span class="ver">v${esc(s.game_version)}</span>` : '<span class="muted">—</span>'}</td>
       <td class="r muted su-date">${esc(fmtDate(String(s.created_at).slice(0, 10)))}</td>
-      <td class="c su-acts"><a class="btn btn-primary btn-sm su-dl" data-app href="lmustats://setup/${esc(s.id)}" title="${esc(`${t("su.openApp")}\n${t("su.openAppTip")}`)}" aria-label="${esc(t("su.openApp"))}">${APP_SVG}</a><button type="button" class="btn btn-ghost btn-sm su-dl" data-dl="${esc(s.id)}" title="${esc(`${t("su.download")}\n${t("su.hint")}`)}" aria-label="${esc(t("su.download"))}">${DL_SVG}</button></td>
+      <td class="c su-acts"><a class="btn btn-primary btn-sm su-dl" data-app href="lmustats://setup/${esc(s.id)}" title="${esc(`${t("su.openApp")}\n${t("su.openAppTip")}`)}" aria-label="${esc(t("su.openApp"))}">${APP_SVG}</a></td>
     </tr>`;
 }
 
 /**
  * Après un clic sur « Ouvrir dans l'app » : si la page n'a pas perdu le focus au bout de
  * 2,5 s (pas d'app pour cette adresse, ou app trop ancienne : le navigateur ne dit rien),
- * explication et renvoi vers « Télécharger ». Un faux positif (fenêtre de confirmation du
+ * invitation à installer l'app. Un faux positif (fenêtre de confirmation du
  * navigateur laissée ouverte) reste sans gravité : le message est au conditionnel.
  */
 let appTimer = 0;
@@ -96,42 +97,6 @@ function watchAppLaunch() {
 }
 
 /**
- * Fichier `.svm` téléchargé dans le navigateur (compte un téléchargement). Chrome et Edge
- * ouvrent la fenêtre « Enregistrer sous » (nom et dossier au choix) ; ailleurs, téléchargement
- * classique sous le nom du setup.
- */
-async function download(id, name, btn) {
-  btn.disabled = true;
-  try {
-    // La fenêtre doit s'ouvrir dans la foulée du clic : elle est demandée avant le réseau.
-    const picker = window.showSaveFilePicker
-      ? await window
-          .showSaveFilePicker({ suggestedName: `${asciiFileName(name)}.svm`, types: [{ description: "Le Mans Ultimate setup", accept: { "text/plain": [".svm"] } }] })
-          .catch((e) => (e && e.name === "AbortError" ? "cancel" : null))
-      : null;
-    if (picker === "cancel") return;
-    const item = await api("setups/item", { id, download: 1 });
-    if (!item) throw new Error("not_found");
-    if (picker) {
-      const w = await picker.createWritable();
-      await w.write(item.svm);
-      await w.close();
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([item.svm], { type: "text/plain;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${asciiFileName(item.name)}.svm` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  } catch {
-    btn.textContent = t("offline");
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/**
  * Tours roulés avec ce setup chez son auteur (setup chargé reconnu en piste par l'app),
  * sous le meilleur tour ; rien pour une publication d'une app plus ancienne.
  */
@@ -141,23 +106,6 @@ function lapsLine(s) {
   const wet = s.wet_laps ? `<small class="muted">${esc(t("su.wet", { n: fmtNum(s.wet_laps) }))}</small>` : "";
   const tip = [t("su.lapsTip"), s.clean_laps != null ? t("su.clean", { n: fmtNum(s.clean_laps) }) : ""].filter(Boolean).join("\n");
   return `<span class="su-laps" title="${esc(tip)}"><span>${esc(laps)}</span>${wet}</span>`;
-}
-
-/**
- * Nom de fichier en ASCII, comme dans l'app : accents retirés, « · » et tirets longs en
- * « - », le reste hors ASCII retiré (le jeu peut ne pas lister au garage un nom accentué).
- */
-function asciiFileName(name) {
-  const special = { æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", ß: "ss", ø: "o", Ø: "O", ł: "l", Ł: "L", "·": "-", "–": "-", "—": "-", "’": "'" };
-  const out = [...String(name)]
-    .map((c) => {
-      if (c.charCodeAt(0) < 128) return c;
-      if (special[c]) return special[c];
-      const base = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      return base && [...base].every((x) => x.charCodeAt(0) < 128) ? base : " ";
-    })
-    .join("");
-  return out.replace(/[\\/:*?"<>|]/g, " ").split(/\s+/).filter(Boolean).join(" ") || "setup";
 }
 
 async function loadList() {
@@ -175,8 +123,6 @@ async function loadList() {
     ? setupsTable(rows)
     : `<div class="empty"><b>${esc(t("su.emptyT"))}</b>${esc(t("su.emptyD"))}</div>`;
   list.querySelectorAll("[data-app]").forEach((a) => a.addEventListener("click", watchAppLaunch));
-  const names = new Map(rows.map((s) => [String(s.id), s.name]));
-  list.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", () => void download(b.dataset.dl, names.get(b.dataset.dl) || "setup", b)));
 }
 
 (async () => {

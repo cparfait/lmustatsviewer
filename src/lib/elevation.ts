@@ -156,3 +156,45 @@ export function computeElevation(
   for (const v of z) if (v < minZ) minZ = v;
   return z.map((v) => v - minZ);
 }
+
+/**
+ * Altitude réelle (m, base zéro) lue dans le tracé appris en roulant : la V3
+ * garde la hauteur `mPos.y` du jeu tous les 20 m (moyenne de plusieurs passages).
+ * Renvoie `null` si le tracé n'a pas assez d'altitudes ou ne correspond pas au
+ * tour (autre variante du circuit) : l'appelant retombe alors sur le profil
+ * de référence (`computeElevation`).
+ */
+export function elevationFromOutline(
+  dist: number[],
+  outline: { dists: number[]; alts?: (number | null)[] } | null | undefined
+): number[] | null {
+  const alts = outline?.alts;
+  if (!outline || !alts || dist.length === 0) return null;
+  const xp: number[] = [];
+  const fp: number[] = [];
+  for (let i = 0; i < outline.dists.length; i++) {
+    const a = alts[i];
+    if (a !== null && a !== undefined && Number.isFinite(a)) {
+      xp.push(outline.dists[i]);
+      fp.push(a);
+    }
+  }
+  const lapLen = outline.dists[outline.dists.length - 1] + 10;
+  // Au moins 90 % des points du tracé avec une altitude.
+  if (xp.length < 30 || xp.length < 0.9 * outline.dists.length) return null;
+  let maxD = 0;
+  for (const d of dist) if (d > maxD) maxD = d;
+  // Tour enregistré de longueur comparable (sinon : autre tracé du même circuit).
+  if (Math.abs(maxD - lapLen) > 0.05 * lapLen) return null;
+
+  // Lissage léger du profil (3 points, circulaire) contre le tangage au freinage.
+  const m = fp.length;
+  const fs = fp.map((_, i) => (fp[(i - 1 + m) % m] + fp[i] + fp[(i + 1) % m]) / 3);
+  // Boucle : on prolonge d'un point de chaque côté pour interpoler à travers la ligne.
+  const xs = [xp[m - 1] - lapLen, ...xp, xp[0] + lapLen];
+  const ys = [fs[m - 1], ...fs, fs[0]];
+  const z = dist.map((d) => interp(((d % lapLen) + lapLen) % lapLen, xs, ys));
+  let minZ = Infinity;
+  for (const v of z) if (v < minZ) minZ = v;
+  return z.map((v) => v - minZ);
+}

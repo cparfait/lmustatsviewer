@@ -23,6 +23,7 @@ import {
   restStatus,
   restContextLines,
   sessionMultipliers,
+  privateSession,
 } from "@/lib/lmuRest";
 import { fromGameNodes, pickForecast } from "@/lib/engineer/forecast";
 import { AlertLatch } from "@/lib/engineer/alertLatch";
@@ -132,6 +133,18 @@ export function run(): void {
     eq(sessionMultipliers(rest()), null, "route absente (ancienne version du pont) : null");
     const lines = restContextLines(live({ rest: withSettings({ fuel_mult: 2, tire_mult: 1 }) }));
     ok(lines.some((l) => l.includes("fuel use x2") && l.includes("tyre wear x1")), "contexte IA : multiplicateurs donnés");
+  }
+
+  section("lmuRest.privateSession");
+  {
+    const priv = (q: boolean | null, p: boolean | null, state: RestField<unknown>["state"] = "fresh") =>
+      ({ ...rest(), settings: field({ fuel_mult: 1, tire_mult: 1, private_qual: q, private_prac: p }, state as never) }) as LmuRestLive;
+    ok(privateSession(priv(true, false), 5), "qualif privée (relevé du 13/12) : voitures fantômes");
+    ok(!privateSession(priv(true, false), 1), "essais publics dans le même week-end : trafic réel");
+    ok(privateSession(priv(false, true), 2), "essais privés");
+    ok(!privateSession(priv(true, true), 10), "course : jamais privée");
+    ok(!privateSession(priv(true, false, "invalid"), 5), "réponse illisible : trafic gardé");
+    ok(!privateSession(rest(), 5), "réglage inconnu : trafic gardé");
   }
 
   section("lmuRest.restSessionEnd (relevé réel)");

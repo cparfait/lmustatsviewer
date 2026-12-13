@@ -176,7 +176,12 @@ pub(crate) fn recognize_grammar_samples(
         return Ok(String::new());
     }
     let model = get_model(app, lang)?;
-    let grammar_refs: Vec<&str> = grammar.iter().map(|s| s.as_str()).collect();
+    // `[unk]` : un bruit ou une phrase hors liste sort « inconnu » au lieu d'être collé
+    // sur le mot le plus proche (un toussotement lu « oui » validait un ordre du stand).
+    let mut grammar_refs: Vec<&str> = grammar.iter().map(|s| s.as_str()).collect();
+    if !grammar_refs.contains(&"[unk]") {
+        grammar_refs.push("[unk]");
+    }
     let mut rec = Recognizer::new_with_grammar(model, 16_000.0, &grammar_refs)
         .ok_or_else(|| AppError::Internal("Échec d'init du Recognizer Vosk".into()))?;
     rec.set_words(false);
@@ -186,7 +191,12 @@ pub(crate) fn recognize_grammar_samples(
         .single()
         .map(|r| r.text.to_string())
         .unwrap_or_default();
-    Ok(text.trim().to_string())
+    // Mots hors liste retirés ; rien de sûr → vide (comme une prise sans parole).
+    let kept: Vec<&str> = text.split_whitespace().filter(|w| *w != "[unk]").collect();
+    if kept.len() < text.split_whitespace().count() && kept.len() <= 1 {
+        return Ok(String::new());
+    }
+    Ok(kept.join(" "))
 }
 
 /// Dictée libre sur des échantillons déjà décodés (16 kHz mono) — partagée par la

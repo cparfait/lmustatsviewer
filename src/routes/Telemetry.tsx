@@ -27,6 +27,7 @@ import { sessionTypeFromFile } from "@/lib/ai/context/session-telemetry";
 import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePageState";
 import { formatDateTime, formatTime } from "@/lib/utils";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
+import { LMU_TELEMETRY_GUIDE_URL, TelemetryGuideButton } from "@/components/telemetry/TelemetryGuide";
 
 const PAGE_SIZE_KEY = "telemetry-page-size";
 
@@ -244,14 +245,12 @@ export function Telemetry() {
             )}
           </div>
         )}
-        <a
-          href="https://guide.lemansultimate.com/hc/en-gb/articles/14524956311695-Telemetry-Recording"
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm text-primary underline"
-        >
-          {t("telemetry.emptyLink")}
-        </a>
+        <div className="flex flex-col items-center gap-3">
+          <TelemetryGuideButton variant="default" />
+          <a href={LMU_TELEMETRY_GUIDE_URL} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
+            {t("telemetry.emptyLink")}
+          </a>
+        </div>
       </div>
     );
   }
@@ -264,6 +263,9 @@ export function Telemetry() {
         <span className="text-sm text-muted-foreground">
           {t("telemetry.fileCount", { count: filteredFiles.length })}
         </span>
+        <div className="ml-auto">
+          <TelemetryGuideButton />
+        </div>
       </div>
 
       {error && (

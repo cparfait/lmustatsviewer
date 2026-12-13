@@ -19,6 +19,7 @@
  */
 
 import { dictLang } from "@/i18n/dicts";
+import { detailReminder } from "./briefs";
 
 const FR = `Tu es l'ingénieur de course du pilote dans Le Mans Ultimate (LMU), à la radio, pendant qu'il roule. Tu fais partie de son équipe : tu dis « on ».
 
@@ -262,11 +263,14 @@ const LEGACY_STYLE: Record<string, string> = {
 };
 
 /**
- * Le coach vocal part avec le prompt radio : réglage actif (défaut) et pas de prompt
- * personnalisé (celui de l'utilisateur garde toujours la main).
+ * Le coach vocal part avec le prompt radio dès que le réglage est actif (défaut), même
+ * avec un prompt personnalisé : celui-ci sert à l'analyse et au chat (D-59). Écrit pour
+ * l'analyse (méthode, rubriques), il faisait perdre à la radio ses règles propres
+ * (dictée approximative, aucune promesse, une à deux phrases). Réglage coupé : la voix
+ * reprend le prompt d'analyse, personnalisé compris.
  */
-export function usesRadioPrompt(systemOverride?: string, radioPrompt?: boolean): boolean {
-  return !(systemOverride && systemOverride.trim()) && radioPrompt !== false;
+export function usesRadioPrompt(radioPrompt?: boolean): boolean {
+  return radioPrompt !== false;
 }
 
 /**
@@ -277,7 +281,16 @@ export function usesRadioPrompt(systemOverride?: string, radioPrompt?: boolean):
  * avant la réponse, est celle qu'un petit modèle suit le mieux. Sinon : l'ancien
  * message à l'identique (question en tête, puis consigne, données et langue).
  */
-export function voiceUserMessage(o: { question: string; contextText: string; lang: string; radio: boolean }): string {
+export function voiceUserMessage(o: {
+  question: string;
+  contextText: string;
+  lang: string;
+  radio: boolean;
+  /** Consigne courte du sujet de la question (`questionBrief`), vide si aucune. */
+  brief?: string;
+  /** Réponse détaillée (voiture à l'arrêt ou détail demandé). */
+  detail?: boolean;
+}): string {
   const lg = o.lang.slice(0, 2).toLowerCase();
   const q = o.question.trim();
   if (!o.radio) {
@@ -291,7 +304,8 @@ export function voiceUserMessage(o: { question: string; contextText: string; lan
     "# Driver's question (voice dictation, may be approximate)",
     `"${q}"`,
     "",
-    radioReminder(o.lang),
+    ...(o.brief ? [o.brief] : []),
+    o.detail ? detailReminder(o.lang) : radioReminder(o.lang),
     languageLock(o.lang),
   ].join("\n");
 }

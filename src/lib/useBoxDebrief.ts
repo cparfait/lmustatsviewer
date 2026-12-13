@@ -9,6 +9,7 @@
  */
 
 import { useEffect } from "react";
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { create } from "zustand";
 import i18n from "@/i18n";
 import { isTauri, live, setups as setupsApi, type LiveData, type SetupEntry, type SvmFile } from "@/lib/api";
@@ -94,9 +95,11 @@ async function buildProposal(d: LiveData, report: BalanceReport): Promise<Debrie
   const all = await setupsApi.entries().catch(() => [] as SetupEntry[]);
   // Le setup que le jeu dit chargé d'abord ; sinon le plus récent du combo.
   const entry = findLoadedEntry(all, loadedSetup(d.rest)?.setup) ?? pickComboSetup(all, d.session.track, names);
-  const svm = entry ? svmOfEntry(entry) : null;
+  // Le fichier tel qu'il est sur le disque : l'instantané en base peut dater d'avant un
+  // réenregistrement au garage (+1 aurait écrit un cran de moins que ce qui roulait).
+  const svm = entry ? await setupsApi.getContent(entry.id).catch(() => svmOfEntry(entry)) : null;
   if (!entry || !svm) return base;
-  const bounds = await live.garageBounds().then(fresh).catch(() => null);
+  const bounds = await garageBoundsFor(entry.car, svm).catch(() => null);
   const table = await learnForCar(
     svm,
     learnableEntries(all.filter((e) => e.car === entry.car)).map(svmOfEntry),

@@ -13,6 +13,7 @@ import { FLAG_BLIND_SPOT_BEEP, FLAG_BRAKE_CUES, useConfigFlag } from "@/lib/conf
 import { blindSpotCue, brakeCue } from "@/lib/radioFx";
 import { createBrakeCueState, stepBrakeCue } from "@/lib/brakeCue";
 import { ProximitySpotter, pairLength } from "@/lib/engineer/proximity";
+import { privateSession } from "@/lib/lmuRest";
 
 /** Délai minimal entre deux bips d'angle mort (s). */
 const BLIND_SPOT_COOLDOWN_S = 1.5;
@@ -66,7 +67,8 @@ export function useDriveCues(): void {
         const c = stepBrakeCue(cue, tel.lap_dist_est || tel.lap_dist, speed, d.session.track_length, points);
         if (c) brakeCue(c);
       }
-      if (spotOn) {
+      // Essais / qualif privés : les voitures voisines sont des fantômes (autre séance).
+      if (spotOn && !privateSession(d.rest, d.session.session)) {
         const classById = new Map(d.standings.map((s) => [s.id, s.vehicle_class]));
         const mine = d.standings.find((s) => s.is_player)?.vehicle_class;
         const call = spot.update(d.nearby ?? [], speed, !!d.spotter_calibrated, nowS, (c) =>

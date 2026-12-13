@@ -129,7 +129,11 @@ describe("setups publiés", () => {
   test("contenu, versions et compteur de téléchargements", async () => {
     const list = (await (await ctx.app.request("/api/v1/setups?car=Mercedes_AMGGT3Evo_2025")).json()) as { setups: { id: number; name: string }[] };
     const id = list.setups.find((s) => s.name !== "Qualif")!.id;
-    const item = (await (await ctx.app.request(`/api/v1/setups/item?id=${id}&download=1`)).json()) as {
+    // Sans app identifiée : la fiche, jamais le contenu, et rien n'est compté.
+    const card = (await (await ctx.app.request(`/api/v1/setups/item?id=${id}&download=1`)).json()) as { svm?: string; downloads: number };
+    assert.equal(card.svm, undefined);
+    assert.equal(card.downloads, 0);
+    const item = (await (await authed(ctx, "GET", `/setups/item?id=${id}&download=1`, bob)).json()) as {
       svm: string;
       downloads: number;
       versions: { version: number }[];
@@ -137,6 +141,8 @@ describe("setups publiés", () => {
     assert.equal(item.svm, SVM);
     assert.equal(item.downloads, 1);
     assert.deepEqual(item.versions.map((v) => v.version), [2, 1]);
+    // Jeton inconnu : refus net (pas de repli silencieux sur la fiche).
+    assert.equal((await authed(ctx, "GET", `/setups/item?id=${id}`, "x".repeat(43))).status, 401);
     assert.equal((await ctx.app.request("/api/v1/setups/item?id=999999")).status, 404);
   });
 

@@ -8,7 +8,7 @@ import { section, ok, eq, approx } from "../assert";
 import { TrafficPredictor, fasterContact, carKey, READY_COVERAGE } from "@/lib/engineer/trafficPredict";
 import type { OnTrackCar } from "@/lib/engineer/traffic";
 import type { LiveStanding } from "@/lib/api";
-import { applyPresence, effectivePresence, parsePresence, DISCREET_GAP_LAPS } from "@/lib/coach/presence";
+import { applyPresence, effectivePresence, parsePresence, sideAllowed, DISCREET_GAP_LAPS } from "@/lib/coach/presence";
 import { policyFor } from "@/lib/coach/mode";
 import { QuestionBook, questionOfKey, resolveShortAnswer, wheelAckApplies } from "@/lib/engineer/questions";
 import { route } from "@/lib/engineer/router";
@@ -163,6 +163,14 @@ function presence(): void {
   const q = policyFor("qualify");
   eq(applyPresence(q, "present"), q, "qualif : silence en tour lancé conservé");
   eq(applyPresence(policyFor("race"), "present").escalationOnly, true, "course : seulement l'erreur répétée");
+  section("presence.side");
+  ok(sideAllowed("normal", "stint-drift", 5, 4), "normal : pas de budget sur les messages secondaires");
+  ok(!sideAllowed("discreet", "stint-drift", 5, 4), "discret : pneus qui fatiguent attendent 4 tours");
+  ok(!sideAllowed("discreet", "class-target", 7, 4), "discret : cible de classe aussi");
+  ok(sideAllowed("discreet", "risk-limits", 4 + DISCREET_GAP_LAPS, 4), "discret : budget écoulé → passe");
+  ok(sideAllowed("discreet", "lift-coast", 5, 4), "discret : lift & coast toujours");
+  ok(sideAllowed("discreet", "drill", 5, 4), "discret : drill demandé, toujours");
+  ok(sideAllowed("discreet", "recall", 5, 4), "discret : rappel de séance, toujours");
 }
 
 function questions(): void {

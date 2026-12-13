@@ -2,15 +2,16 @@
  * Coaching de stint (COACH-LIVE-SPEC.md §12 P2, P5.3) — module **pur** (types +
  * arithmétique seuls, aucune dépendance React/i18n/Tauri), rejouable (§14).
  *
- * Personne ne coache LMU **par virage au fil du relais**. Trois signaux, tous
+ * Personne ne coache LMU **par virage au fil du relais**. Deux signaux, tous
  * calculables sans référence externe :
  *  1. **Dérive de la vitesse de passage** (`vmin` qui baisse tour après tour sur un
  *     virage = pneus qui fatiguent) — alerte **une fois par virage et par stint**,
  *     dès qu'une baisse confirmée dépasse le seuil (anti-nag).
- *  2. **Lift & coast** quand le calcul carburant dit FUEL SHORT (§12) — délivré sur
+ *  2. **Lift & coast** quand on finit sans arrêt mais juste (§12) — délivré sur
  *     une **fenêtre haute charge** (fin de ligne droite), avec cooldown en tours.
- *  3. **Prudence de tour de sortie** (pneus froids) — une fois à chaque sortie de
- *     stand.
+ *
+ * Les pneus froids en sortie de stand ne sont plus dits ici : l'ingénieur les annonce
+ * déjà, et seulement quand la mesure les dit froids (doublon retiré le 12/12/2026).
  *
  * Un « stint » = la période entre deux passages aux stands. `resetStint` (sortie de
  * stand / changement de combo) repart des mesures à zéro : la fatigue se juge
@@ -18,6 +19,10 @@
  */
 
 import type { CornerMeasurement } from "./engine";
+import { IMPACT_MUTE } from "./diagnostics";
+import type { LiftCornerResult } from "./liftMeasure";
+import { sayMeters, saySeconds } from "@/lib/engineer/rounding";
+import { PUSH_FUEL_EXTRA, PUSH_FUEL_MARGIN_LAPS } from "@/lib/engineer/advice";
 
 /** Accumulateur de `vmin` d'un virage sur le relais courant. */
 interface StintCornerAcc {
@@ -33,13 +38,12 @@ export interface StintState {
   corners: Map<string, StintCornerAcc>;
   /** Dernier tour où un conseil lift & coast a été donné (−1 = jamais). */
   lastLiftLap: number;
-  /** Un conseil de prudence out-lap est-il en attente (sortie de stand) ? */
-  outLapPending: boolean;
 }
 
 /** Un conseil de stint prêt à formater (voix + widget). */
 export interface StintAdvisory {
-  kind: "stint-drift" | "lift-coast" | "out-lap";
+  /** `lift-measure` : lever de pied mesuré en essais (`liftMeasure.ts`). */
+  kind: "stint-drift" | "lift-coast" | "lift-measure";
   /** Suffixe i18n sous `live.`. */
   suffix: string;
   vars: Record<string, string | number>;
@@ -48,7 +52,7 @@ export interface StintAdvisory {
   corner_uid: string;
   /** Écart chiffré exact (baisse de `vmin` en km/h pour la dérive ; 0 sinon). */
   magnitude: number;
-  unit: "km/h" | "";
+  unit: "km/h" | "m" | "";
 }
 
 /**
@@ -80,32 +84,18 @@ const DROP_PCT = 0.025;
 const CLEAN_GAP_S = 1.5;
 /** Cooldown (tours) entre deux rappels lift & coast. */
 const LIFT_COOLDOWN_LAPS = 3;
-/**
- * Écart (en tours) qu'un lift & coast peut raisonnablement combler.
- *
- * Le déclencheur comparait le carburant embarqué au besoin **jusqu'à la fin de
- * la session**. Dans toute course à ravitaillement obligatoire, ce besoin est
- * hors de portée dès le premier tour : le conseil tombait donc en boucle pendant
- * des heures, alors que le plan prévoit simplement de refaire le plein.
- * Économiser du carburant n'a de sens que si le manque est **à portée** : à deux
- * tours près on peut le combler en levant le pied, à trente tours il faut
- * s'arrêter et le conseil n'a aucun sens.
- */
-const LIFT_MAX_SHORTFALL_LAPS = 2;
 
 export function createStintState(): StintState {
-  return { corners: new Map(), lastLiftLap: -1, outLapPending: false };
+  return { corners: new Map(), lastLiftLap: -1 };
 }
 
 /**
  * Démarre un nouveau relais : oublie l'historique de `vmin` (la fatigue se juge par
  * rapport au **début du relais courant**) et réarme le cooldown lift & coast.
- * `outLap` = un conseil de prudence out-lap est attendu (sortie de stand).
  */
-export function resetStint(st: StintState, opts?: { outLap?: boolean }): void {
+export function resetStint(st: StintState): void {
   st.corners.clear();
   st.lastLiftLap = -1;
-  st.outLapPending = opts?.outLap ?? false;
 }
 
 /** Médiane d'un tableau non vide (copie triée). */
@@ -126,6 +116,9 @@ export function recordStintCorner(
   m: CornerMeasurement,
 ): StintAdvisory | null {
   if (m.tainted || m.vmin <= 0) return null;
+  // Jaune / FCY, tête-à-queue, choc, crevaison : vitesse de passage sans rapport avec les pneus.
+  const c = m.ctx;
+  if (c.yellow || c.spin || c.wheelFlat || c.impact > IMPACT_MUTE) return null;
   // Trafic : un passage ralenti derrière une autre voiture ne dit rien des pneus.
   if (m.ctx.gapAheadEntry < CLEAN_GAP_S) return null;
   let acc = st.corners.get(m.corner_uid);
@@ -157,60 +150,60 @@ export function recordStintCorner(
 }
 
 /**
- * Manque de carburant **rattrapable** en levant le pied, exprimé en tours.
+ * Marge (tours) quand on **finit sans arrêt, mais juste** : c'est là, et seulement
+ * là, que lever le pied a un sens. `rangeLaps` est l'autonomie effective de
+ * l'ingénieur (`pitWindow` : essence ou énergie virtuelle, la plus courte).
  *
- * `null` si l'information manque, si le carburant embarqué suffit, ou si le
- * manque est trop grand pour être comblé autrement que par un arrêt. C'est ce
- * dernier cas qui produisait le faux positif permanent en course d'endurance.
+ * `null` si l'information manque, si la marge est confortable, ou si un arrêt est
+ * requis. Ce dernier cas est celui de l'ingénieur (fenêtre d'arrêt, « box box ») :
+ * l'ancien déclencheur (« manque de 2 tours au plus ») disait « lève le pied »
+ * pendant que l'ingénieur disait « rentre ». Le seuil est celui de « je peux
+ * pousser ? » (`pushAdvice`, verdict `fuelShort`) : les deux voix disent la même
+ * chose au même moment.
  */
-export function liftCoastShortfall(
+export function liftCoastMargin(
   sessionLapsLeft: number | null,
-  fuelLapsRemaining: number,
+  rangeLaps: number | null,
 ): number | null {
   if (sessionLapsLeft == null || sessionLapsLeft <= 0) return null;
-  if (!(fuelLapsRemaining > 0)) return null;
-  const shortfall = sessionLapsLeft - fuelLapsRemaining;
-  if (shortfall <= 0) return null; // de quoi finir : rien à économiser
-  if (shortfall > LIFT_MAX_SHORTFALL_LAPS) return null; // hors de portée : il faut s'arrêter
-  return shortfall;
+  if (rangeLaps == null || !(rangeLaps > 0)) return null;
+  const margin = rangeLaps - sessionLapsLeft;
+  if (margin < 0) return null; // arrêt requis : la fenêtre d'arrêt de l'ingénieur s'en charge
+  return margin < PUSH_FUEL_MARGIN_LAPS + sessionLapsLeft * PUSH_FUEL_EXTRA ? margin : null;
 }
 
 /**
- * Conseil **lift & coast** (§12) quand le carburant manque **de peu** pour finir
- * (`shortfallLaps`, cf. `liftCoastShortfall`) et qu'on est à haute charge
+ * Conseil **lift & coast** (§12) quand on finit sans arrêt mais juste
+ * (`marginLaps`, cf. `liftCoastMargin`) et qu'on est à haute charge
  * (`onThrottle`, fin de ligne droite = fenêtre calme). Rythmé par un cooldown en
- * tours pour ne pas répéter à chaque ligne droite.
+ * tours pour ne pas répéter à chaque ligne droite. `best` : virage où lever coûte
+ * le moins, mesuré en essais sur ce combo (`cheapestLift`) → la phrase le cite.
  */
 export function fuelAdvice(
   st: StintState,
-  o: { shortfallLaps: number | null; lapNum: number; onThrottle: boolean },
+  o: { marginLaps: number | null; lapNum: number; onThrottle: boolean; energy?: boolean; best?: LiftCornerResult | null },
 ): StintAdvisory | null {
-  if (o.shortfallLaps == null || !o.onThrottle) return null;
+  if (o.marginLaps == null || !o.onThrottle) return null;
   if (st.lastLiftLap >= 0 && o.lapNum - st.lastLiftLap < LIFT_COOLDOWN_LAPS) {
     return null;
   }
   st.lastLiftLap = o.lapNum;
+  const b = o.best;
+  if (b) {
+    return {
+      kind: "lift-coast",
+      suffix: o.energy ? "vStintLiftCoastWhereEnergy" : "vStintLiftCoastWhere",
+      vars: { n: b.n, d: sayMeters(b.extraM), s: saySeconds(b.costS, 2) },
+      corner: b.n,
+      corner_uid: b.corner_uid,
+      magnitude: b.extraM,
+      unit: "m",
+    };
+  }
   return {
     kind: "lift-coast",
-    suffix: "vStintLiftCoast",
-    vars: {},
-    corner: 0,
-    corner_uid: "",
-    magnitude: 0,
-    unit: "",
-  };
-}
-
-/**
- * Récupère (et consomme) le conseil de **prudence out-lap** en attente : pneus
- * froids en sortie de stand. Renvoie `null` s'il a déjà été délivré.
- */
-export function takeOutLapAdvice(st: StintState): StintAdvisory | null {
-  if (!st.outLapPending) return null;
-  st.outLapPending = false;
-  return {
-    kind: "out-lap",
-    suffix: "vStintOutLap",
+    // Énergie virtuelle qui limite (voitures WEC) : « énergie juste », pas « carburant ».
+    suffix: o.energy ? "vStintLiftCoastEnergy" : "vStintLiftCoast",
     vars: {},
     corner: 0,
     corner_uid: "",

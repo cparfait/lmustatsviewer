@@ -46,3 +46,13 @@ export function commandFromPhrases(free: string, strict: string, lang: string, a
   }
   return null;
 }
+
+/**
+ * « C'est faux », « wrong », « falsch »… sont à la fois un « non » et la note
+ * « fausse » de la dernière annonce (même phrase exacte, même score). Un non
+ * quand une question ou un ordre de stand attend une réponse, la note sinon.
+ */
+export function noOrWrong(intent: AnswerIntent | null, candidates: AnswerIntent[], answerPending: boolean): AnswerIntent | null {
+  if (intent === "no" && !answerPending && candidates.includes("rateWrong")) return "rateWrong";
+  return intent;
+}

@@ -10,9 +10,13 @@
  *    arrêt de plus** que d'attendre la fin du relais (relais à plein connu), sinon
  *    « reste dehors ».
  * Une annonce par neutralisation, quand les stands sont ouverts.
+ *
+ * Autonomie critique (≤ `BOX_CRITICAL_LAPS`) avec un arrêt dû : toujours « rentre ».
+ * La fenêtre d'arrêt vient de dire « Box box, carburant critique » au même seuil ; un
+ * « reste dehors » juste après la contredisait (relais à plein un peu court).
  */
 
-import { stopsNeeded } from "./pitWindow";
+import { BOX_CRITICAL_LAPS, stopsNeeded } from "./pitWindow";
 
 export type CautionAdvice = "box" | "stay";
 
@@ -32,6 +36,7 @@ export interface CautionPitInput {
 export function cautionPitAdvice(i: CautionPitInput): CautionAdvice | null {
   if (i.pitsClosed || i.lapsLeft == null || !(i.rangeLaps > 0)) return null;
   if (!i.required) return "stay";
+  if (i.rangeLaps <= BOX_CRITICAL_LAPS) return "box";
   if (!i.fullStintLaps || i.fullStintLaps <= 0) return null;
   // Arrêts au total si on rentre maintenant (celui-ci compris) ou si on attend.
   const ifNow = Math.max(1, Math.ceil(i.lapsLeft / i.fullStintLaps));

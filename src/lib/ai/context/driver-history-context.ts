@@ -223,12 +223,22 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
  * limite de nombre de séances — des milliers restent une ligne par voiture.
  * "" si le circuit n'a pas d'autre séance.
  */
+/**
+ * Place en classe d'une séance pour le coach : seulement en ligne (serveur public ou
+ * privé, `setting = Multiplayer`). Hors ligne, contre l'IA, la place ne dit rien du
+ * niveau du pilote : elle est tue et la séance marquée « offline ».
+ */
+export function classPosText(r: Pick<SessionListRow, "class_position" | "class_participants" | "setting">): string {
+  if (r.setting !== "Multiplayer") return " · offline session (position not counted)";
+  return r.class_position > 0 && r.class_participants > 0 ? ` · P${r.class_position}/${r.class_participants} in class` : "";
+}
+
 export function trackCarSummaryText(rows: TrackCarSummaryRow[], currentCar: string, links?: LapLinks): string {
   const total = rows.reduce((s, r) => s + r.sessions, 0);
   if (total === 0) return "";
   const lines = [
     `## Your whole history on this track — ${total} other sessions, by car (local database)`,
-    "(class positions are in races; lap times of different classes are not comparable)",
+    "(races = online races only, public or private servers; offline races against the AI are not counted. Lap times of different classes are not comparable)",
   ];
   for (const r of rows) {
     let txt = `${r.car} (${r.car_class}): ${plural(r.sessions, "session")}, ${plural(r.races, "race")}, ${day(r.first_ts)} → ${day(r.last_ts)}`;
@@ -267,9 +277,7 @@ export function trackSessionsText(
     if (links && r.best_lap && r.best_lap > 0) {
       addLapLink(links, r.best_lap, r.session_id, `${day(r.timestamp)} · ${r.session_type} · ${r.car}`);
     }
-    const pos =
-      r.class_position > 0 && r.class_participants > 0 ? ` · P${r.class_position}/${r.class_participants} in class` : "";
-    lines.push(`${day(r.timestamp)} ${r.session_type} · ${r.car} (${r.car_class}): ${best}${pos}`);
+    lines.push(`${day(r.timestamp)} ${r.session_type} · ${r.car} (${r.car_class}): ${best}${classPosText(r)}`);
   }
   return lines.join("\n");
 }

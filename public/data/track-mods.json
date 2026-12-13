@@ -1,0 +1,62 @@
+{
+  "_comment": "Circuits non officiels connus (D-64). 'version' : dernière version publiée relevée ; 'targetGameVersion' : version du jeu visée, au format de Core/Version.txt (1.4200 = 1.4.2). Les trois conversions d'anderoander ne la donnent pas : 1.4200 déduite de leur date de sortie (21-23/10/2026). 'match' : mots cherchés dans le nom du dossier de circuit (Installed/Locations) pour reconnaître le mod. Mises à jour : l'app compare la version installée à 'version' (relevé à la main, date dans 'checkedAt', D-67) et renvoie au lien 'url' ; overtake.gg ne se laisse pas lire par un programme (page « Checking your browser »). 'circuitFolder' / 'circuitVersion' : dossier sous Installed/Locations et version de sa fiche .mft pour la dernière publication (relevés à l'ouverture d'une archive ; vide si pas encore vue) ; le scan du jeu les compare.",
+  "checkedAt": "2026-12-13",
+  "mods": [
+    {
+      "id": "nordschleife3",
+      "name": "Nordschleife3",
+      "author": "anderoander",
+      "version": "0.1",
+      "targetGameVersion": "1.4200",
+      "url": "https://www.overtake.gg/downloads/nordschleife3.87858/",
+      "match": [
+        "nordschleife"
+      ],
+      "circuitFolder": "LMU_Nordschleife3",
+      "circuitVersion": "3.00"
+    },
+    {
+      "id": "bathurst-2024",
+      "name": "Bathurst 2024",
+      "author": "anderoander",
+      "version": "0.1",
+      "targetGameVersion": "1.4200",
+      "url": "https://www.overtake.gg/downloads/bathurst-2024.87781/",
+      "match": [
+        "bathurst",
+        "panorama"
+      ],
+      "circuitFolder": "LMU_Bathurst24",
+      "circuitVersion": "1.01"
+    },
+    {
+      "id": "le-grand-circuit-1967",
+      "name": "Le Grand Circuit 1967",
+      "author": "anderoander",
+      "version": "0.1",
+      "targetGameVersion": "1.4200",
+      "url": "https://www.overtake.gg/downloads/le-grand-circuit-1967.87782/",
+      "match": [
+        "1967",
+        "grand"
+      ],
+      "circuitFolder": "LMU_LeGrandCircuit1967",
+      "circuitVersion": "0.86"
+    },
+    {
+      "id": "jalan-pekeliling-2026",
+      "name": "Jalan Pekeliling Circuit 2026 (Sepang)",
+      "author": "haunetal1990",
+      "version": "1.01",
+      "targetGameVersion": "1.4200",
+      "url": "https://www.overtake.gg/downloads/jalan-pekeliling-circuit-2026-unofficial-mod.87730/",
+      "match": [
+        "sepang",
+        "pekeliling",
+        "malaysia"
+      ],
+      "circuitFolder": "SepangGP",
+      "circuitVersion": "1.01"
+    }
+  ]
+}

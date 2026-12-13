@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TelemetryLabPanel } from "@/components/TelemetryLabPanel";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
+import { TelemetrySetupCard } from "@/components/telemetry/TelemetrySetupCard";
 import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2, Clapperboard } from "lucide-react";
 import { TelemetryStudio } from "@/components/telemetry/studio/TelemetryStudio";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,7 +30,7 @@ import { TrackMap } from "@/components/telemetry/TrackMap";
 import { SteeringWheel } from "@/components/telemetry/SteeringWheel";
 import { TyreCard } from "@/components/telemetry/TyreCard";
 import { Gauge } from "@/components/telemetry/Gauge";
-import { computeElevation } from "@/lib/elevation";
+import { computeElevation, elevationFromOutline } from "@/lib/elevation";
 import { reconstructTrackSurface, type TrackSurface } from "@/lib/telemetry/trackSurface";
 
 // Vue 3D chargée à la demande (Three.js hors du bundle principal).
@@ -49,7 +50,7 @@ import {
   SECTION_TITLE,
 } from "@/components/telemetry/viewParts";
 import { gearLabel, fmtLap, fmtNum, divK } from "@/lib/telemetry/format";
-import { isTauri, telemetry } from "@/lib/api";
+import { isTauri, telemetry, tracks, type TrackOutline } from "@/lib/api";
 import type {
   TelemetrySessionLink,
   TelemetryMeta,
@@ -782,10 +783,34 @@ export function TelemetryView() {
     return { cur, ref };
   }, [data, lap, refData, refLap, meta, refMeta, officialOn]);
 
-  // Altitude reconstruite (m) pour la vue 3D (mémoïsée → pas à chaque frame).
+  // Tracé appris en roulant pour ce circuit : porte l'altitude réelle du jeu
+  // quand la V3 a déjà tourné dessus (essai par tracé, puis par circuit).
+  const [outline, setOutline] = useState<TrackOutline | null>(null);
+  const outlineTrack = meta?.info.track ?? "";
+  const outlineLayout = meta?.info.track_layout ?? "";
+  useEffect(() => {
+    setOutline(null);
+    if (!isTauri() || !outlineTrack) return;
+    let alive = true;
+    const byLayout = outlineLayout && outlineLayout !== outlineTrack ? tracks.outline(outlineLayout) : Promise.resolve(null);
+    byLayout
+      .then((o) => o ?? tracks.outline(outlineTrack))
+      .then((o) => alive && setOutline(o))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [outlineTrack, outlineLayout]);
+
+  // Altitude (m) pour la vue 3D (mémoïsée → pas à chaque frame) : relief réel
+  // appris en roulant si disponible, sinon profil de référence reconstruit.
   const elevation = useMemo(
-    () => (data && meta ? computeElevation(data.dist, meta.info.track, meta.info.track_layout) : []),
-    [data, meta]
+    () =>
+      data && meta
+        ? elevationFromOutline(data.dist, outline) ??
+          computeElevation(data.dist, meta.info.track, meta.info.track_layout)
+        : [],
+    [data, meta, outline]
   );
 
   // ── Rendu ────────────────────────────────────────────────────────────────────
@@ -1091,6 +1116,9 @@ export function TelemetryView() {
             </CardContent>
           </Card>
         )}
+
+        {/* Setup de l'enregistrement (clé CarSetup) et écarts avec la référence */}
+        <TelemetrySetupCard path={path} refPath={refPath} carName={meta.info.car_model || meta.info.car_name} />
 
         {/* Coach IA — juste sous l'électronique */}
         {aiCoachEnabled && meta && (

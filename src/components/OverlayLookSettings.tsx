@@ -1,5 +1,6 @@
 /**
- * Apparence des overlays (bouton « Apparence » de la page Overlays) : style Classique /
+ * Config des overlays (bouton « Config » de la page Overlays) : raccourci Afficher/Masquer,
+ * style Classique /
  * Instrument et options d'affichage communes à tous les widgets (fenêtre overlay et
  * widgets servis), avec un aperçu en direct sur des données d'exemple.
  *
@@ -9,13 +10,13 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { Card } from "@/components/ui/card";
+import { Palette } from "lucide-react";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useOverlaysStore } from "@/stores/overlays";
+import { useAppStore } from "@/stores/app";
+import { ShortcutCapture } from "@/components/config/VoiceSetupRows";
 import { OVERLAY_BY_ID, type OverlayId } from "@/lib/overlays";
 import { WIDGETS } from "@/components/overlay/widgets";
 import { sampleLiveData } from "@/components/overlay/sampleData";
@@ -73,28 +74,36 @@ function LookPreview() {
   );
 }
 
-/** Fenêtre des réglages d'apparence, ouverte par le bouton « Apparence ». */
+/** Fenêtre des réglages communs des overlays, ouverte par le bouton « Config ». */
 export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const look = useOverlaysStore((s) => s.cfg.look);
   const setLook = useOverlaysStore((s) => s.setLook);
   const instrument = look.style === "instrument";
+  const overlayToggleKey = useAppStore((s) => s.overlayToggleKey);
 
   return (
     <Modal label={t("overlays.look.title")} onClose={onClose} className="p-4">
-      <Card className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden">
-        <div className="flex items-start gap-3 border-b border-border p-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold">{t("overlays.look.title")}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{t("overlays.look.desc")}</p>
-          </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onClose} aria-label={t("overlays.look.close")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+      <ModalCard size="2xl">
+        <ModalHeader
+          icon={Palette}
+          title={t("overlays.look.title")}
+          subtitle={t("overlays.look.desc")}
+          onClose={onClose}
+          closeLabel={t("overlays.look.close")}
+        />
 
-        <div className="space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {/* Même réglage que Config › Live, overlays et stands (une seule valeur). */}
+            <Option title={t("config.overlayToggleKey")} hint={t("config.overlayToggleKeyTip")}>
+              <ShortcutCapture
+                label=""
+                value={overlayToggleKey}
+                onChange={(a) => void useAppStore.getState().setOverlayToggleKey(a)}
+                onClear={() => void useAppStore.getState().setOverlayToggleKey("")}
+              />
+            </Option>
             <Option title={t("overlays.look.style")} hint={t("overlays.look.styleHint")}>
               <Select
                 value={look.style}
@@ -142,7 +151,7 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
             <LookPreview />
           </div>
         </div>
-      </Card>
+      </ModalCard>
     </Modal>
   );
 }

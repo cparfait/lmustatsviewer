@@ -398,14 +398,21 @@ export function References() {
                                 key={c.pct}
                                 className={cn(
                                   "py-1.5 px-2 text-right font-mono tabular-nums",
-                                  mine &&
-                                    "cursor-pointer ring-2 ring-inset ring-orange-500 hover:bg-orange-500/15",
+                                  mine && "group cursor-pointer",
                                 )}
                                 style={{ color: c.color }}
                                 onClick={mine ? () => goSessions(my) : undefined}
                                 title={mine ? t("references.viewSessions") : undefined}
                               >
-                                {fmt(ms)}
+                                {/* Le cadre est porté par un span : avec border-collapse,
+                                    un border-radius posé sur la cellule est ignoré. */}
+                                {mine ? (
+                                  <span className="-mx-1.5 -my-0.5 block rounded-md px-1.5 py-0.5 ring-2 ring-inset ring-orange-500 group-hover:bg-orange-500/15">
+                                    {fmt(ms)}
+                                  </span>
+                                ) : (
+                                  fmt(ms)
+                                )}
                               </TableCell>
                             );
                           })}

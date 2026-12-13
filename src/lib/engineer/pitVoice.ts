@@ -16,9 +16,10 @@
 import type { TFunction } from "i18next";
 import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
-import { computeStrategy } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
-import { orderSize, parsePitOrder, type AdjustOrder, type AdjustPart, type PitOrder, type Wheel } from "./pitRequest";
+import { orderSize, parsePitOrder, pressUnitOf, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
+import { VariantPicker } from "./variants";
 import { loadRatio, pickRatioOption, RATIO_MARGIN } from "./fuelRatio";
 import { loadPlannedStops } from "@/lib/racePlan/planStore";
 import { planStop } from "@/lib/racePlan/stopPlan";
@@ -88,7 +89,8 @@ export interface PitChange {
   label: string;
 }
 
-export type PitPlan = { changes: PitChange[] } | { error: "noItem" | "noOption" | "noData" };
+/** `note` : remarque à dire avec le réglage (repli, clé de traduction). */
+export type PitPlan = { changes: PitChange[]; note?: string } | { error: "noItem" | "noOption" | "noData" };
 
 export interface PitCtx {
   /** Litres à embarquer pour finir (marge comprise), si connu. */
@@ -97,6 +99,12 @@ export interface PitCtx {
   energyNeed?: number | null;
   /** Carburant à bord (L). */
   fuelNow?: number | null;
+  /**
+   * Carburant estimé à l'arrivée au box (L) : ce qui reste après la fin du tour en cours
+   * (au plus tôt, l'arrêt est à la fin de ce tour). Un ordre « pour 8 tours » ou « 50 % »
+   * vise le niveau à la sortie : partir de l'essence actuelle faisait ressortir court.
+   */
+  fuelAtBox?: number | null;
   /** Nombre cité (litres, pourcentage). */
   amount?: number | null;
   /** Gomme montée (avant), pour « quatre pneus » sans gomme précisée. */
@@ -282,7 +290,14 @@ export function adjustItems(menu: PitMenuItem[], part: AdjustPart): PitMenuItem[
     }
     case "ratio":
       return one(-1, /ratio/i);
+    case "pressure":
+      return (["fl", "fr", "rl", "rr"] as Wheel[]).map((w) => pressureItem(menu, w)).filter((m): m is PitMenuItem => m != null);
   }
+}
+
+/** Ligne de pression d'une roue (« FL PRESS: »), exclue des lignes « pneus ». */
+export function pressureItem(menu: PitMenuItem[], w: Wheel): PitMenuItem | undefined {
+  return menu.find((m) => new RegExp(`^${w}\\b`, "i").test(m.name.trim()) && /press/i.test(m.name));
 }
 
 /** Options utilisables d'une ligne, rangées du plus bas au plus haut. */
@@ -374,7 +389,7 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
       if (!fuel) return { error: "noItem" };
       if (ctx.amount == null) return { error: "noData" };
       const relative = fuel.options.some((o) => /^\s*\+/.test(o));
-      return done([atLeast(fuel, relative ? ctx.amount : ctx.amount + (ctx.fuelNow ?? 0))]);
+      return done([atLeast(fuel, relative ? ctx.amount : ctx.amount + (ctx.fuelAtBox ?? ctx.fuelNow ?? 0))]);
     }
     case "pitEnergy": {
       const ve = energyItem(menu);
@@ -414,7 +429,14 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
       const dmg = items(menu, /damage|repair|dégâts|reparation/i)[0];
       if (!dmg) return { error: "noItem" };
       const re = cmd === "pitRepairAll" ? REPAIR_ALL : cmd === "pitRepairBody" ? REPAIR_BODY : REPAIR_NONE;
-      return done([optionMatching(dmg, re)]);
+      const c = optionMatching(dmg, re);
+      // Pas de « carrosserie seule » dans ce menu : réparation complète, annoncée.
+      // Menu sans option de réparation (« N/A ») : rien ne change.
+      if (!c && cmd === "pitRepairBody") {
+        const all = optionMatching(dmg, REPAIR_ALL);
+        if (all) return { changes: [all], note: "live.pitRepairBodyFallback" };
+      }
+      return done([c]);
     }
     case "pitServePenalty": {
       const pen = items(menu, /stop\/go|stop-go|penalt/i)[0];
@@ -454,12 +476,27 @@ export function amountFrom(norm: string): number | null {
   return m ? Number(m[1].replace(",", ".")) : null;
 }
 
+/**
+ * Carburant à l'arrivée au box (L) : essence actuelle moins la fin du tour en cours à la
+ * conso moyenne. Déjà dans la voie des stands : l'essence actuelle. null sans essence.
+ */
+export function fuelAtBox(data: LiveData | null): number | null {
+  const tel = data?.telemetry;
+  if (!tel || !(tel.fuel >= 0)) return null;
+  const me = data?.standings?.find((s) => s.is_player);
+  const len = data?.session?.track_length ?? 0;
+  if (!me || me.in_pits || !(len > 0) || !(tel.fuel_consumption > 0)) return tel.fuel;
+  const rest = Math.min(1, Math.max(0, 1 - me.lap_dist / len));
+  return Math.max(0, tel.fuel - rest * tel.fuel_consumption);
+}
+
 /** Contexte chiffré de l'arrêt calculé depuis les données live. */
 export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: number): PitCtx {
   const ctx: PitCtx = { amount: amountFrom(norm), reserveLaps };
   if (!data?.session || !data.player) return ctx;
   const tel = data.telemetry;
   ctx.fuelNow = tel?.fuel ?? null;
+  ctx.fuelAtBox = fuelAtBox(data);
   ctx.compound = tel?.front_compound || undefined;
   ctx.capacityL = tel && tel.fuel_capacity > 0 ? tel.fuel_capacity : null;
   ctx.fuelPerLap = tel && tel.fuel_consumption > 0 ? tel.fuel_consumption : null;
@@ -468,7 +505,7 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
   ctx.newTyres = stock && stock.state === "fresh" && stock.data ? stock.data.new_tires : null;
   const pit = data.rest?.pit;
   ctx.stopRules = pit && pit.state === "fresh" && pit.data ? pit.data.pit_rules : null;
-  const strat = computeStrategy(data.session, data.player, tel);
+  const strat = computeStrategy(data.session, data.player, tel, lapsBehindLeader(data));
   const lapsLeft = strat?.sessionLapsLeft ?? null;
   ctx.lapsLeft = lapsLeft;
   if (tel && tel.fuel_consumption > 0 && lapsLeft != null) {
@@ -718,11 +755,16 @@ export async function preparePitCommand(
       text: t(plan.error === "noItem" ? "live.pitCmdNoItem" : plan.error === "noData" ? "live.pitCmdNoData" : "live.pitCmdNoOption"),
     };
   }
-  return { text: "", changes: plan.changes };
+  return plan.note ? { text: "", changes: plan.changes, notes: notesText([{ key: plan.note }], t) } : { text: "", changes: plan.changes };
 }
 
 /** Réglages d'avant le dernier ordre écrit (« annule le dernier ordre »). */
 let lastUndo: PitChange[] = [];
+
+/** Nouvelle séance : « annule le dernier ordre » ne relit plus ceux de la précédente. */
+export function resetPitUndo(): void {
+  lastUndo = [];
+}
 
 /** Seconde moitié : écrit les réglages un à un, chacun relu par le jeu. */
 export async function applyPitChanges(changes: PitChange[], t: TFunction): Promise<string> {
@@ -891,7 +933,8 @@ function planFuel(order: NonNullable<PitOrder["fuel"]>, menu: PitMenuItem[], ctx
   }
   const relative = fuel.options.some((o) => /^\s*\+/.test(o));
   const nums = numericOptions(fuel);
-  const now = ctx.fuelNow ?? 0;
+  // Niveau de référence : l'essence à l'arrivée au box, pas celle d'aujourd'hui.
+  const now = ctx.fuelAtBox ?? ctx.fuelNow ?? 0;
   if (!nums.length) {
     out.notes.push({ key: "live.pitCmdNoOption" });
     return;
@@ -997,9 +1040,129 @@ function compoundMatcher(order: NonNullable<PitOrder["tyres"]>, ctx: PitCtx): Ma
   return mounted;
 }
 
+// ── Pressions des pneus ──────────────────────────────────────────────────────
+
+const ALL_WHEELS: Wheel[] = ["fl", "fr", "rl", "rr"];
+const KPA: Record<PressUnit, number> = { kpa: 1, bar: 100, psi: 6.894757 };
+
+/** Pression convertie d'une unité à l'autre (passage par le kPa). */
+export function convertPressure(v: number, from: PressUnit, to: PressUnit): number {
+  return (v * KPA[from]) / KPA[to];
+}
+
+/** Unité affichée par une ligne de pression du menu, déduite de la grandeur de ses options. */
+export function menuPressUnit(item: PitMenuItem): PressUnit {
+  const vs = rankedOptions(item).map((o) => o.v);
+  return pressUnitOf(vs.length ? vs[Math.floor(vs.length / 2)] : 100);
+}
+
+/** Écart entre deux options voisines (le cran), 1 par défaut. */
+function pressStep(item: PitMenuItem): number {
+  const vs = rankedOptions(item).map((o) => o.v);
+  let step = Infinity;
+  for (let i = 1; i < vs.length; i++) if (vs[i] - vs[i - 1] > 1e-9) step = Math.min(step, vs[i] - vs[i - 1]);
+  return Number.isFinite(step) ? step : 1;
+}
+
+/** Valeur dite d'une option de pression (« 137 (+1) » → « 137 »). */
+const pressText = (label: string) => label.replace(/\(.*?\)/g, "").trim();
+
+/**
+ * Roues regroupées pour la relecture : les quatre si toutes ont la même valeur, sinon
+ * par essieu quand les deux roues l'ont, sinon roue par roue.
+ */
+function pressGroups(vals: Map<Wheel, string>): { wheels: Wheel[]; v: string }[] {
+  const all = ALL_WHEELS.filter((w) => vals.has(w));
+  if (all.length === 4 && new Set(all.map((w) => vals.get(w))).size === 1) return [{ wheels: ALL_WHEELS, v: vals.get("fl")! }];
+  const out: { wheels: Wheel[]; v: string }[] = [];
+  for (const axle of [SET_WHEELS.front, SET_WHEELS.rear]) {
+    const [a, b] = axle;
+    if (vals.has(a) && vals.has(b) && vals.get(a) === vals.get(b)) out.push({ wheels: axle, v: vals.get(a)! });
+    else for (const w of axle) if (vals.has(w)) out.push({ wheels: [w], v: vals.get(w)! });
+  }
+  return out;
+}
+
+const PRESS_WHEEL_KEY: Record<Wheel, string> = { fl: "FL", fr: "FR", rl: "RL", rr: "RR" };
+
+/** Groupe de roues → clé de « ce qu'on règle » (`live.pressWhat.*`). */
+function pressWhat(ws: Wheel[], t: TFunction): string {
+  if (ws.length === 4) return t("live.pressWhat.all");
+  if (ws.length === 2 && ws.every((w) => SET_WHEELS.front.includes(w))) return t("live.pressWhat.front");
+  if (ws.length === 2 && ws.every((w) => SET_WHEELS.rear.includes(w))) return t("live.pressWhat.rear");
+  return ws.map((w) => t(`live.pressWhat.${w}`)).join(", ");
+}
+
+const pressPicker = new VariantPicker();
+
+/** Relecture d'un groupe : « pressions avant à 165 », « avant gauche à 170 ». */
+function pressLabel(g: { wheels: Wheel[]; v: string }, t: TFunction): string {
+  const key =
+    g.wheels.length === 4
+      ? "live.pitPressAll"
+      : g.wheels.length === 2
+        ? g.wheels[0] === "fl"
+          ? "live.pitPressFront"
+          : "live.pitPressRear"
+        : "live.pitPressWheel";
+  const vars = { v: g.v, wheel: t(`live.pitSayAt${PRESS_WHEEL_KEY[g.wheels[0]]}`) };
+  return pressPicker.pick(key, String(t(key, vars)));
+}
+
+/**
+ * Ordre de pressions → lignes du menu (une par roue, quatre au plus) + remarques. Valeur
+ * dite convertie dans l'unité du menu (déduite de la grandeur de ses options), option la
+ * plus proche ; écart en crans (ou chiffré dans une unité, ramené en crans).
+ */
+export function planPressure(o: AdjustOrder, menu: PitMenuItem[], out: PitRequestPlan, t: TFunction): void {
+  const ws = o.wheels?.length ? o.wheels : ALL_WHEELS;
+  const found = ws.map((w) => [w, pressureItem(menu, w)] as const);
+  const missing = found.filter(([, it]) => !it).map(([w]) => w);
+  if (missing.length) {
+    for (const g of pressGroups(new Map(missing.map((w) => [w, ""] as const))))
+      out.notes.push({ key: "live.pitPressNoItem", vars: { what: pressWhat(g.wheels, t) } });
+  }
+  const set = new Map<Wheel, string>();
+  const changes = new Map<Wheel, PitChange>();
+  const atMax = new Map<Wheel, string>();
+  const atMin = new Map<Wheel, string>();
+  const same = new Map<Wheel, string>();
+  let noData = false;
+  for (const [w, it] of found) {
+    if (!it) continue;
+    const unit = menuPressUnit(it);
+    let ord: AdjustOrder;
+    if (o.value != null) ord = { part: "pressure", value: convertPressure(o.value, o.unit ?? pressUnitOf(o.value), unit) };
+    else if (o.delta != null && o.unit && o.dir)
+      ord = { part: "pressure", dir: o.dir, steps: Math.max(1, Math.round(convertPressure(o.delta, o.unit, unit) / pressStep(it))) };
+    else ord = { part: "pressure", dir: o.dir, steps: o.steps };
+    const r = planAdjust(it, ord);
+    const cur = pressText(it.options[it.current] ?? "");
+    if ("change" in r) {
+      changes.set(w, r.change);
+      set.set(w, pressText(r.change.label));
+    } else if (r.error === "limit") (o.dir === 1 ? atMax : atMin).set(w, "");
+    else if (r.error === "same") same.set(w, cur);
+    else if (r.error === "noData") noData = true;
+    else out.notes.push({ key: "live.pitPressNoItem", vars: { what: pressWhat([w], t) } });
+  }
+  for (const g of pressGroups(set)) {
+    const label = pressLabel(g, t);
+    for (const w of g.wheels) out.changes.push({ ...changes.get(w)!, label });
+  }
+  for (const g of pressGroups(atMax)) out.notes.push({ key: "live.pitPressMax", vars: { what: pressWhat(g.wheels, t) } });
+  for (const g of pressGroups(atMin)) out.notes.push({ key: "live.pitPressMin", vars: { what: pressWhat(g.wheels, t) } });
+  for (const g of pressGroups(same)) out.notes.push({ key: "live.pitPressSame", vars: { what: pressWhat(g.wheels, t), v: g.v } });
+  if (noData) out.notes.push({ key: "live.pitCmdNoData" });
+}
+
 /** Réglages à crans d'un ordre → réglages + remarques. */
 function planAdjusts(list: AdjustOrder[], menu: PitMenuItem[], ctx: PitCtx, out: PitRequestPlan, t: TFunction): void {
   for (const o of list) {
+    if (o.part === "pressure") {
+      planPressure(o, menu, out, t);
+      continue;
+    }
     const what = t(`live.adjPart.${o.part}`);
     const its = adjustItems(menu, o.part);
     if (!its.length) {
@@ -1034,7 +1197,7 @@ export function stopWork(menu: PitMenuItem[], ctx: PitCtx): StopWork {
   if (fuel) {
     const v = NO_CHANGE.test(cur(fuel)) ? 0 : leadingNumber(cur(fuel));
     const relative = fuel.options.some((o) => /^\s*\+/.test(o));
-    if (v != null) out.litres = relative ? Math.max(0, v) : Math.max(0, v - (ctx.fuelNow ?? v));
+    if (v != null) out.litres = relative ? Math.max(0, v) : Math.max(0, v - (ctx.fuelAtBox ?? ctx.fuelNow ?? v));
   }
   const ve = energyItem(menu);
   if (ve) {
@@ -1099,7 +1262,10 @@ export function planPitRequest(order: PitOrder, menu: PitMenuItem[], ctx: PitCtx
   for (const cmd of simple) {
     const p = planPitCommand(cmd, menu, ctx);
     if ("error" in p) out.notes.push({ key: p.error === "noItem" ? "live.pitCmdNoItem" : "live.pitCmdNoOption" });
-    else out.changes.push(...p.changes);
+    else {
+      out.changes.push(...p.changes);
+      if (p.note) out.notes.push({ key: p.note });
+    }
   }
   // Un élément réglé deux fois : la dernière valeur l'emporte.
   const seen = new Map<string, PitChange>();
@@ -1110,9 +1276,16 @@ export function planPitRequest(order: PitOrder, menu: PitMenuItem[], ctx: PitCtx
   return out;
 }
 
-/** Remarques → une phrase (doublons retirés). */
+const notePicker = new VariantPicker();
+
+/**
+ * Remarques → une phrase (doublons retirés). Une remarque à variantes (« A | B ») est dite
+ * sous une seule formulation, en rotation : la phrase entière n'est pas découpée plus loin.
+ */
 export function notesText(notes: PitNote[], t: TFunction): string {
-  return [...new Set(notes.map((n) => t(n.key, n.vars ?? {})))].join(". ");
+  const seen = new Map<string, PitNote>();
+  for (const n of notes) seen.set(`${n.key}|${JSON.stringify(n.vars ?? {})}`, n);
+  return [...new Set([...seen.values()].map((n) => notePicker.pick(n.key, String(t(n.key, n.vars ?? {})))))].join(". ");
 }
 
 /** Ordre déjà structuré (secours IA) : lecture du menu, garde-fous, plan. */
@@ -1142,6 +1315,8 @@ async function preparePitRequest(
   reserveLaps: number,
 ): Promise<{ text: string; changes?: PitChange[]; notes?: string }> {
   if (!order) return { text: t("live.pitCmdNoOption") };
+  // « Change 2 pneus » : quatre roues changées en silence serait faux ; on demande lesquels.
+  if (order.tyres?.axleUnclear) return { text: t("live.pitReqWhichAxle") };
   const boxAck = order.box ? t("live.pitReqBoxAck") : "";
   if (!orderSize(order)) {
     // « Je rentre » seul : accusé + programme du stand.

@@ -27,6 +27,32 @@ type Row = CommunityLeaderboard["rows"][number];
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(3)}s`;
 const hasSectors = (r: Row) => r.s1 != null && r.s2 != null && r.s3 != null && r.s1 > 0 && r.s2 > 0 && r.s3 > 0;
 
+/** Palier au-dessus : moyenne des pilotes juste devant (secteurs connus). */
+export interface NextStep {
+  drivers: number;
+  lap: number;
+  target: [number, number, number];
+  /** Écarts du pilote par secteur (null si ses secteurs manquent). */
+  gaps: [number, number, number] | null;
+  /** Index (0–2) du secteur le plus coûteux. */
+  worst: number | null;
+}
+
+/** Palier au-dessus d'un temps, d'après le classement (pur). null si personne devant. */
+export function nextStepOf(best: number, mine: [number | null, number | null, number | null], rows: Row[]): NextStep | null {
+  const ahead = rows
+    .filter((r) => r.time < best && hasSectors(r))
+    .sort((a, b) => b.time - a.time)
+    .slice(0, NEXT_STEP_DRIVERS);
+  if (!ahead.length) return null;
+  const avg = (k: "s1" | "s2" | "s3") => ahead.reduce((a, r) => a + (r[k] as number), 0) / ahead.length;
+  const target: [number, number, number] = [avg("s1"), avg("s2"), avg("s3")];
+  const lap = ahead.reduce((a, r) => a + r.time, 0) / ahead.length;
+  const mineOk = mine.every((v) => v != null && v > 0);
+  const gaps = mineOk ? (target.map((t, i) => (mine[i] as number) - t) as [number, number, number]) : null;
+  return { drivers: ahead.length, lap, target, gaps, worst: gaps ? gaps.indexOf(Math.max(...gaps)) : null };
+}
+
 /**
  * Texte de la section à partir des réponses du serveur (pur, testable). `mine` = secteurs
  * du meilleur tour du pilote ; `ownTag` exclut sa propre ligne du classement.
@@ -85,21 +111,13 @@ export function summarizeCommunityReference(args: {
   }
 
   // Palier au-dessus : les pilotes les plus proches devant (secteurs connus).
-  const ahead = rows
-    .filter((r) => r.time < best && hasSectors(r))
-    .sort((a, b) => b.time - a.time)
-    .slice(0, NEXT_STEP_DRIVERS);
-  const mineOk = mine.every((v) => v != null && v > 0);
-  if (ahead.length > 0) {
-    const avg = (k: "s1" | "s2" | "s3") => ahead.reduce((a, r) => a + (r[k] as number), 0) / ahead.length;
-    const target = [avg("s1"), avg("s2"), avg("s3")];
-    const lap = ahead.reduce((a, r) => a + r.time, 0) / ahead.length;
+  const step = nextStepOf(best, mine, rows);
+  if (step) {
+    const { drivers, lap, target, gaps, worst } = step;
     let line =
-      `Next step (avg of the ${ahead.length} driver(s) just ahead of you, ${formatTime(lap)}): ` +
+      `Next step (avg of the ${drivers} driver(s) just ahead of you, ${formatTime(lap)}): ` +
       `S1 ${formatSectorSeconds(target[0])} · S2 ${formatSectorSeconds(target[1])} · S3 ${formatSectorSeconds(target[2])}`;
-    if (mineOk) {
-      const gaps = target.map((t, i) => (mine[i] as number) - t);
-      const worst = gaps.indexOf(Math.max(...gaps));
+    if (gaps && worst != null) {
       line += ` → your gaps ${gaps.map((g, i) => `S${i + 1} ${signed(g)}`).join(" · ")} (biggest: S${worst + 1})`;
     }
     lines.push(line);
@@ -147,7 +165,11 @@ export async function buildCommunityReferenceText(detail: SessionDetail): Promis
  * Référence communautaire d'un combo (circuit, tracé, classe) pour un meilleur tour
  * donné : utilisée après une séance et sur la page Coach (records). "" si indisponible.
  */
-export async function communityReferenceFor(args: {
+export async function communityReferenceFor(args: CommunityRefArgs): Promise<string> {
+  return (await communityReferenceData(args))?.text ?? "";
+}
+
+export interface CommunityRefArgs {
   track: string;
   course: string;
   carClass: string;
@@ -156,12 +178,22 @@ export async function communityReferenceFor(args: {
   car: string;
   /** Rend cliquable le meilleur temps de la communauté (→ classement du combo). */
   links?: LapLinks;
-}): Promise<string> {
+}
+
+/** Référence d'un combo : texte du contexte + chiffres (tableau « Comparer à la communauté »). */
+export interface CommunityRefData {
+  text: string;
+  pos: CommunityPosition;
+  step: NextStep | null;
+}
+
+/** Comme `communityReferenceFor`, avec les chiffres ; null si indisponible. */
+export async function communityReferenceData(args: CommunityRefArgs): Promise<CommunityRefData | null> {
   const { best, sectors, car } = args;
-  if (!best || best <= 0 || !args.carClass) return "";
+  if (!best || best <= 0 || !args.carClass) return null;
   const q = { track: args.track, course: args.course, class: args.carClass };
   const pos = await community.get<CommunityPosition>("combos/position", { ...q, time: best });
-  if (!pos || pos.drivers < 2) return "";
+  if (!pos || pos.drivers < 2) return null;
   if (args.links) {
     addHrefLink(
       args.links,
@@ -184,7 +216,7 @@ export async function communityReferenceFor(args: {
     .status()
     .then((s) => s.tag)
     .catch(() => null);
-  return summarizeCommunityReference({
+  const text = summarizeCommunityReference({
     best,
     mine: sectors,
     car,
@@ -192,4 +224,6 @@ export async function communityReferenceFor(args: {
     rows,
     ownTag,
   });
+  const own = rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
+  return { text, pos, step: nextStepOf(best, sectors, own) };
 }

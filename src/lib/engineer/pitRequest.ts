@@ -31,13 +31,27 @@ export interface TyreOrder {
   /** Roues nommées une à une (« avant gauche ») : l'emportent sur `axle`. */
   wheels?: Wheel[];
   compound?: Compound;
+  /** « Deux pneus » sans dire lesquels : on demande l'essieu plutôt que d'en changer quatre. */
+  axleUnclear?: boolean;
 }
 
+/** « 2 pneus », « two tyres » : deux roues annoncées. */
+const TWO_TYRES = / (2|deux|two|dos|zwei|due|dois|duas) (pneus?|tyres?|tires?|neumaticos?|ruedas?|gomas?|reifen|rader|gomme|pneumatici|ruote) /;
+
 /** Réglage du menu qu'on monte ou baisse d'un cran (aileron, grille, écopes, ratio). */
-export type AdjustPart = "wing" | "frontWing" | "grille" | "ducts" | "ductsFront" | "ductsRear" | "ratio";
+export type AdjustPart = "wing" | "frontWing" | "grille" | "ducts" | "ductsFront" | "ductsRear" | "ratio" | "pressure";
+
+/** Unité d'une pression dite (ou déduite de sa grandeur). */
+export type PressUnit = "kpa" | "bar" | "psi";
 
 export interface AdjustOrder {
   part: AdjustPart;
+  /** Pressions : roues visées (absent = les quatre). */
+  wheels?: Wheel[];
+  /** Pressions : unité de `value` ou de `delta` (dite, sinon déduite de la grandeur). */
+  unit?: PressUnit;
+  /** Pressions : écart chiffré dans une unité dite (« de 0.1 bar »), avec `dir`. */
+  delta?: number;
   /** +1 = cran au-dessus dans le menu, −1 = en dessous. */
   dir?: 1 | -1;
   /** Nombre de crans (défaut 1). */
@@ -105,6 +119,15 @@ export interface Lex {
   steps: RegExp;
   /** Ratio conseillé (mesuré). */
   advised: RegExp;
+  /** Pressions des pneus : nom, verbe (gonfler, dégonfler) ou unité qui ouvre l'ordre. */
+  press: RegExp;
+  /** Pressions : essieu avant / arrière (mot seul, dans le morceau de phrase). */
+  pressFront: RegExp;
+  pressRear: RegExp;
+  /** Pressions : préposition d'une valeur visée (« à 165 », « to 165 », « auf 165 »). */
+  pressTo: RegExp;
+  /** Pressions : constat ou rappel (« les pressions sont à 165 », « rappelle-moi… »), pas un ordre. */
+  pressState: RegExp;
 }
 
 const N = "(\\d{1,3}(?:\\.\\d+)?)";
@@ -112,7 +135,7 @@ const N = "(\\d{1,3}(?:\\.\\d+)?)";
 const LEX: Record<string, Lex> = {
   fr: {
     notOrder:
-      /(^| )(si|s il|s ils|quand|des que|lorsque|ca depend|est ce que|tu crois|tu penses|d apres toi|tu me conseilles|faudrait il|ou pas|ou non|il a|ils ont|elle a|le leader|mon equipier|au dernier arret|tout a l heure|comment|combien|pourquoi|quels?|quelles?|tiennent|tiendront|ca tient|ca passe)( |$)|^\w+( \w+)? ou |(pluie|slicks?|secs|tendres|mediums?|durs|pneus|plein|essence) ou /,
+      /(^| )(si|s il|s ils|quand|des que|lorsque|ca depend|est ce que|tu crois|tu penses|d apres toi|tu me conseilles|faudrait il|ou pas|ou non|il a|ils ont|elle a|le leader|mon equipier|au dernier arret|tout a l heure|comment|combien|pourquoi|quels?|quelles?|tiennent|tiendront|ca tient|ca passe|je bloque|ca bloque|je patine)( |$)|^\w+( \w+)? ou |(pluie|slicks?|secs|tendres|mediums?|durs|pneus|plein|essence) ou /,
     correction: "non|pardon|euh|plutot|enfin|attends|en fait|disons",
     full: /(^| )(le plein|fais le plein|remplis( le reservoir)?|reservoir plein|plein d (essence|energie)|a ras bord)( |$)/,
     end: /(^| )(plein jusqu a la fin|de quoi (finir|aller au bout|terminer|tenir jusqu au bout)|ce qu il faut pour (finir|terminer)|jusqu a la fin|pour finir)( |$)/,
@@ -140,8 +163,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(pluies?|pneus pluie|wets?|intermediaires?|inters?|mouilles?|pneus? (de |pour la )?pluie|pneus? mouilles?|rain)( |$)/],
       ["dry", /(^| )(slicks?|secs)( |$)/],
     ],
-    repairAll: /(^| )((repare|reparer|repares|reparez|repars|repart|reparons)( moi| nous| nous)? (tout|tous|toute|toutes|le tout|la voiture|l auto|la caisse|toute la voiture|les degats|tous les degats|le chassis|la suspension|les suspensions|le moteur|la boite)|repartout|tout reparer|tout repare|reparer tout|reparation (complete|totale|generale)|reparations (completes|totales)|on repare(?! pas| rien)( tout)?|fais (les|toutes les)? reparations|fais reparer|(il )?faut reparer|(tu )?peux (tu )?reparer|on peut reparer|remets (la voiture|l auto|nous)( nous)? en etat|repare (moi |nous )?(ca|tout ca|c est tout))( |$)/,
-    repairBody: /(^| )((repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(la )?carrosserie|carrosserie (seulement|uniquement)|que la carrosserie|juste la carrosserie|uniquement la carrosserie)( |$)/,
+    repairAll: /(^| )((repare|reparer|repares|reparez|repars|repart|reparons)( moi| nous| nous)? (tout|tous|toute|toutes|le tout|la voiture|l auto|la caisse|toute la voiture|les degats|tous les degats|le chassis|la suspension|les suspensions|le moteur|la boite)|repartout|tout reparer|tout repare|reparer tout|reparation (complete|totale|generale)|reparations (completes|totales)|on repare(?! pas| rien)( tout)?|fais (les|toutes les)? reparations|fais reparer|(il )?faut reparer|(tu )?peux (tu )?reparer|on peut reparer|remets (la voiture|l auto|nous)( nous)? en etat|repare (moi |nous )?(ca|tout ca|c est tout)|(repare|reparer|reparez|repars) (moi )?(la |les )?(suspensions?|direction|transmission)|remets tout en etat)( |$)/,
+    repairBody: /(^| )((repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(la )?carrosserie|carrosserie (seulement|uniquement)|que la carrosserie|juste la carrosserie|uniquement la carrosserie|(repare|reparer|reparez|repars)( moi)? (juste |seulement |que )?(l )?(aero|aerodynamique)|(juste |que |seulement )(l )?aero)( |$)/,
     repairNone: /(^| )(ne repare (rien|pas)|ne reparez (rien|pas)|ne reparer (rien|pas)|repare rien|reparer rien|pas de reparations?|aucune reparation|sans reparer|sans reparation|on ne repare (pas|rien)|on repare pas|laisse (tomber )?les reparations|laisse les degats|pas la peine de reparer|ne t occupe pas des reparations)( |$)/,
     penalty: /(^| )(purge|sers|fais) (la |ma )?penalite( |$)/,
     except: /(^| )tout sauf (l |la |le |les )?(essence|carburant|plein|energie|pneus|gommes|reparations?)( |$)/,
@@ -153,6 +176,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(enleve|retire|moins d|moins de|baisse|diminue|ouvre|reduis|reduit|debouche)( |$)/,
     steps: /(^| )(\d{1,2}) (crans?|clics?|points?|positions?)( |$)/,
     advised: /(^| )(conseille|recommande|mesure|bon ratio|le bon)( |$)/,
+    press: /(^| )(pressions?|gonfle|gonfles|gonflez|gonfler|regonfle|degonfle|degonfles|degonflez|degonfler|kpa|bars?|psi)( |$)/,
+    pressFront: /(^| )(avant|devant)( |$)/,
+    pressRear: /(^| )(arriere|derriere)( |$)/,
+    pressTo: /^(a|au|sur|vers)$/,
+    pressState: /(^| )(sont|est|etaient|etait|montent|baissent|restent|ont|font|rappelle|rappelles|previens|minutes?|secondes?|tours?)( |$)/,
   },
   en: {
     notOrder:
@@ -184,8 +212,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(wets?|rains?|rain (tyres|tires)|inters?|intermediates?|full wets?)( |$)/],
       ["dry", /(^| )(slicks?|dry (tyres|tires))( |$)/],
     ],
-    repairAll: /(^| )((repair|fix) (everything|all|it all|it|it up|the car|the damage|all the damage|her up)|full repairs?|do (the |all the )?repairs|repairs please)( |$)/,
-    repairBody: /(^| )((repair|fix) (the |just the |only the )?bodywork|bodywork only|just the bodywork)( |$)/,
+    repairAll: /(^| )((repair|fix) (everything|all|it all|it|it up|the car|the damage|all the damage|her up)|full repairs?|do (the |all the )?repairs|repairs please|(repair|fix) (the )?suspension|suspension (repair|fix)|patch (it|her) up)( |$)/,
+    repairBody: /(^| )((repair|fix) (the |just the |only the )?bodywork|bodywork only|just the bodywork|(repair|fix) (just |only )?the aero|aero only|just the aero)( |$)/,
     repairNone: /(^| )(no repairs?|don t (repair|fix)( anything| it)?|skip (the )?repairs?|leave the damage|no fixing)( |$)/,
     penalty: /(^| )(serve (the |my )?penalty)( |$)/,
     except: /(^| )(everything|all) (but|except) (the )?(fuel|gas|energy|tyres|tires|repairs?)( |$)/,
@@ -197,6 +225,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(remove|less|reduce|decrease|lower|down|open|take off|minus)( |$)/,
     steps: /(^| )(\d{1,2}) (clicks?|steps?|notches?|positions?)( |$)/,
     advised: /(^| )(recommended|advised|measured|suggested|right one|correct)( |$)/,
+    press: /(^| )(pressures?|inflate|deflate|kpa|bars?|psi)( |$)/,
+    pressFront: /(^| )(front|fronts)( |$)/,
+    pressRear: /(^| )(rear|rears|back)( |$)/,
+    pressTo: /^(to|at|on)$/,
+    pressState: /(^| )(are|is|were|was|went|rising|dropping|climbing|have|remind|minutes?|seconds?|laps?)( |$)/,
   },
   es: {
     notOrder:
@@ -228,8 +261,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(de lluvia|lluvia|de agua|mojados?|wets?|intermedios?)( |$)/],
       ["dry", /(^| )(slicks?|secos)( |$)/],
     ],
-    repairAll: /(^| )((repara|reparar|reparame|arregla|arreglar|arreglame)(lo)? (todo|el coche|los danos|el auto)|reparalo todo|arreglalo todo|reparacion (completa|total))( |$)/,
-    repairBody: /(^| )((repara|reparar|arregla) (solo )?(la )?carroceria|solo (la )?carroceria)( |$)/,
+    repairAll: /(^| )((repara|reparar|reparame|arregla|arreglar|arreglame)(lo)? (todo|el coche|los danos|el auto)|reparalo todo|arreglalo todo|reparacion (completa|total)|(repara|reparar|arregla|arreglar) (la )?suspension|arreglalo todo)( |$)/,
+    repairBody: /(^| )((repara|reparar|arregla) (solo )?(la )?carroceria|solo (la )?carroceria|(repara|arregla) solo (la )?aerodinamica|solo (la )?aerodinamica|solo el aero)( |$)/,
     repairNone: /(^| )(sin reparacion(es)?|no (repares|arregles|repararemos)( nada)?|nada de reparaciones|ninguna reparacion)( |$)/,
     penalty: /(^| )(cumple|sirve) (la |mi )?penalizacion( |$)/,
     except: /(^| )todo menos (la |el |los )?(gasolina|combustible|energia|neumaticos|ruedas|reparacion(es)?)( |$)/,
@@ -241,6 +274,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(quita|menos|baja|reduce|disminuye|abre)( |$)/,
     steps: /(^| )(\d{1,2}) (clics?|pasos?|puntos?|posiciones?)( |$)/,
     advised: /(^| )(recomendad[oa]|aconsejad[oa]|medid[oa]|correct[oa])( |$)/,
+    press: /(^| )(presion|presiones|infla|inflar|inflame|desinfla|desinflar|kpa|bar|bares|psi)( |$)/,
+    pressFront: /(^| )(delantera|delanteras|delantero|delanteros|delante)( |$)/,
+    pressRear: /(^| )(trasera|traseras|trasero|traseros|detras|atras)( |$)/,
+    pressTo: /^(a)$/,
+    pressState: /(^| )(estan|son|suben|bajan|tienen|recuerdame|recuerda|minutos?|segundos?|vueltas?)( |$)/,
   },
   de: {
     notOrder:
@@ -272,8 +310,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(regenreifen|regen|nassreifen|wets?|intermediates?)( |$)/],
       ["dry", /(^| )(slicks?|trockenreifen)( |$)/],
     ],
-    repairAll: /(^| )(alles (reparieren|flicken)|(repariere|reparier|reparieren) (alles|das auto|den schaden|die schaden)|komplett reparieren|voll reparieren|schaden reparieren|komplette reparatur)( |$)/,
-    repairBody: /(^| )((nur )?karosserie reparieren|nur (die )?karosserie)( |$)/,
+    repairAll: /(^| )(alles (reparieren|flicken)|(repariere|reparier|reparieren) (alles|das auto|den schaden|die schaden)|komplett reparieren|voll reparieren|schaden reparieren|komplette reparatur|(die )?aufhangung reparieren|(repariere|reparier) die aufhangung|fahrwerk reparieren|alles flicken)( |$)/,
+    repairBody: /(^| )((nur )?karosserie reparieren|nur (die )?karosserie|nur (die )?aero(dynamik)?( reparieren)?)( |$)/,
     repairNone: /(^| )(keine reparatur(en)?|nicht reparieren|nichts reparieren|ohne reparatur)( |$)/,
     penalty: /(^| )strafe (absitzen|abbussen|antreten)( |$)/,
     except: /(^| )alles ausser (dem |den |die |der )?(sprit|benzin|energie|reifen|reparatur(en)?)( |$)/,
@@ -285,6 +323,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(weniger|reduziere|reduzieren|runter|weg|auf|offne|offnen|ab)( |$)/,
     steps: /(^| )(\d{1,2}) (klicks?|stufen?|raster|schritte?)( |$)/,
     advised: /(^| )(empfohlen\w*|gemessen\w*|richtig\w*)( |$)/,
+    press: /(^| )(reifendruck|reifendrucke|luftdruck|druck|drucke|aufpumpen|kpa|bar|psi)( |$)/,
+    pressFront: /(^| )(vorne|vorderen|vordere|vorderachse)( |$)/,
+    pressRear: /(^| )(hinten|hinteren|hintere|hinterachse)( |$)/,
+    pressTo: /^(auf)$/,
+    pressState: /(^| )(sind|ist|waren|war|steigen|fallen|haben|erinnere|erinner|minuten?|sekunden?|runden?)( |$)/,
   },
   it: {
     notOrder:
@@ -316,8 +359,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(rain|da pioggia|pioggia|da bagnato|bagnato|wets?|intermedie)( |$)/],
       ["dry", /(^| )(slick|da asciutto|asciutte)( |$)/],
     ],
-    repairAll: /(^| )((ripara|riparare|riparami|aggiusta|aggiustami|sistema) (tutto|la macchina|l auto|i danni)|riparazione (completa|totale))( |$)/,
-    repairBody: /(^| )((ripara|riparare) (solo )?(la )?carrozzeria|solo (la )?carrozzeria)( |$)/,
+    repairAll: /(^| )((ripara|riparare|riparami|aggiusta|aggiustami|sistema) (tutto|la macchina|l auto|i danni)|riparazione (completa|totale)|(ripara|riparare|aggiusta|sistema) (la sospensione|le sospensioni)|sistema tutto)( |$)/,
+    repairBody: /(^| )((ripara|riparare) (solo )?(la )?carrozzeria|solo (la )?carrozzeria|(ripara|sistema) solo (l )?aero(dinamica)?|solo (l )?aero(dinamica)?)( |$)/,
     repairNone: /(^| )(niente riparazioni|non riparare( niente| nulla)?|nessuna riparazione|senza riparazioni?)( |$)/,
     penalty: /(^| )sconta (la )?penalita( |$)/,
     except: /(^| )tutto tranne (la |il |le |i )?(benzina|carburante|energia|gomme|pneumatici|riparazioni?)( |$)/,
@@ -329,6 +372,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(togli|meno|riduci|abbassa|diminuisci|apri)( |$)/,
     steps: /(^| )(\d{1,2}) (click|scatti|punti|posizioni|passi)( |$)/,
     advised: /(^| )(consigliat[oa]|misurat[oa]|giust[oa])( |$)/,
+    press: /(^| )(pressione|pressioni|gonfia|gonfiare|sgonfia|sgonfiare|kpa|bar|psi)( |$)/,
+    pressFront: /(^| )(anteriore|anteriori|davanti)( |$)/,
+    pressRear: /(^| )(posteriore|posteriori|dietro)( |$)/,
+    pressTo: /^(a|su)$/,
+    pressState: /(^| )(sono|stanno|salgono|scendono|hanno|ricordami|ricorda|minuti|minuto|secondi|giri)( |$)/,
   },
   // Portugais du Brésil (« bota », « põe » → « poe », « tô entrando » → « to entrando »).
   pt: {
@@ -362,8 +410,8 @@ const LEX: Record<string, Lex> = {
       ["wet", /(^| )(de chuva|chuva|molhados?|wets?|intermediarios?|inters?)( |$)/],
       ["dry", /(^| )(slicks?|secos|de seco|pista seca)( |$)/],
     ],
-    repairAll: /(^| )((conserta|consertar|conserte|repara|reparar|repare|arruma|arrumar|arrume) (tudo|o carro|os danos|todos os danos|a suspensao|o motor|o cambio)|reparo (completo|total)|reparos completos|faz os reparos)( |$)/,
-    repairBody: /(^| )((conserta|consertar|repara|reparar|arruma) (so |somente |apenas )?(a )?(carroceria|lataria)|so (a )?(carroceria|lataria)|apenas (a )?(carroceria|lataria))( |$)/,
+    repairAll: /(^| )((conserta|consertar|conserte|repara|reparar|repare|arruma|arrumar|arrume) (tudo|o carro|os danos|todos os danos|a suspensao|o motor|o cambio)|reparo (completo|total)|reparos completos|faz os reparos|(conserta|repara|arruma) a suspensao|(conserta|repara|arruma) a suspencao|deixa (o carro )?novo)( |$)/,
+    repairBody: /(^| )((conserta|consertar|repara|reparar|arruma) (so |somente |apenas )?(a )?(carroceria|lataria)|so (a )?(carroceria|lataria)|apenas (a )?(carroceria|lataria)|(conserta|repara|arruma) (so |apenas )?a aerodinamica|so a aerodinamica|so o aero)( |$)/,
     repairNone: /(^| )(sem reparos?|sem conserto|nao (conserta|repara|conserte|repare|arruma)( nada)?|nenhum reparo|nada de reparos?|deixa os danos)( |$)/,
     penalty: /(^| )(cumpre|cumprir|paga|pagar) (a |minha )?(penalidade|punicao)( |$)/,
     except: /(^| )tudo menos (o |a |os )?(combustivel|gasolina|energia|pneus|rodas|reparos?)( |$)/,
@@ -375,6 +423,11 @@ const LEX: Record<string, Lex> = {
     down: /(^| )(tira|menos|reduz|reduza|baixa|abaixa|diminui|abre)( |$)/,
     steps: /(^| )(\d{1,2}) (cliques?|clicks?|passos?|pontos?|posicoes|posicao|niveis|nivel)( |$)/,
     advised: /(^| )(recomendad[oa]|aconselhad[oa]|medid[oa]|cert[oa]|corret[oa])( |$)/,
+    press: /(^| )(pressao|pressoes|calibragem|calibra|calibre|calibrar|esvazia|esvaziar|kpa|bar|bares|psi)( |$)/,
+    pressFront: /(^| )(dianteira|dianteiras|dianteiro|dianteiros|frente)( |$)/,
+    pressRear: /(^| )(traseira|traseiras|traseiro|traseiros|tras|atras)( |$)/,
+    pressTo: /^(a|para|pra|em)$/,
+    pressState: /(^| )(estao|sao|sobem|caem|tem|lembra|lembre|lembrar|minutos?|segundos?|voltas?)( |$)/,
   },
 };
 
@@ -431,6 +484,7 @@ export function parseAdjust(norm: string, L: Lex): { list: AdjustOrder[]; rest: 
   const toks = norm.split(" ");
   const used = new Array<boolean>(toks.length).fill(false);
   const list: AdjustOrder[] = [];
+  parsePressures(norm, toks, used, L, list);
   for (const [part, re] of L.parts) {
     const g = new RegExp(re.source, "g");
     for (const m of norm.matchAll(g)) {
@@ -475,17 +529,181 @@ export function parseAdjust(norm: string, L: Lex): { list: AdjustOrder[]; rest: 
   return { list, rest };
 }
 
+// ── Pressions des pneus (« pressions avant à 165 », « monte l'arrière de 2 ») ──────
+
+/** Unités dites, toutes langues (« 1.7 bar », « 24 psi », « 165 kilopascals »). */
+const PRESS_UNITS: [PressUnit, RegExp][] = [
+  ["kpa", /(^| )(kpa|kilo ?pascals?|kilopascales|chilopascal|quilopascals?)( |$)/],
+  ["bar", /(^| )(bars?|bares)( |$)/],
+  ["psi", /(^| )(psi|p s i|livres?|pounds?|libras?|libbre|pfund)( |$)/],
+];
+/** Verbes qui montent / baissent une pression (toutes langues). */
+const INFLATE = /(^| )(gonfle|gonfles|gonflez|gonfler|regonfle|inflate|infla|inflar|inflame|aufpumpen|gonfia|gonfiare)( |$)/;
+const DEFLATE = /(^| )(degonfle|degonfles|degonflez|degonfler|deflate|desinfla|desinflar|ablassen|sgonfia|sgonfiare|esvazia|esvaziar)( |$)/;
+const PLUS = /(^| )(plus|\+)( |$)/;
+const MINUS = /(^| )(moins|minus)( |$)/;
+/** « 1 7 bar » (virgule retirée par la normalisation), « 1 virgule 7 » → « 1.7 ». */
+const DEC_WORDS = "virgule|point|coma|komma|punto|virgola|virgula|ponto|dot";
+
+/** Unité d'une valeur sans unité dite : < 10 → bar, < 60 → psi, sinon kPa. */
+export function pressUnitOf(v: number): PressUnit {
+  return v < 10 ? "bar" : v < 60 ? "psi" : "kpa";
+}
+
+/** Plage plausible d'une pression à froid ou à chaud, par unité. */
+const PRESS_RANGE: Record<PressUnit, [number, number]> = { bar: [0.5, 6], psi: [10, 60], kpa: [60, 600] };
+
+/** Un morceau de phrase sur les pressions → ordre (null si rien d'exploitable). */
+function pressureClause(clause: string, L: Lex, inheritDir?: 1 | -1): AdjustOrder | null {
+  let c = ` ${clause} `
+    .replace(new RegExp(` (\\d{1,2}) (?:${DEC_WORDS}) (\\d{1,3}) `, "g"), " $1.$2 ")
+    .replace(/ (\d) (\d{1,2}) (?=(bars?|bares) )/g, " $1.$2 ");
+  if (L.pressState.test(c)) return null;
+  const o: AdjustOrder = { part: "pressure" };
+  // Roues nommées une à une, puis essieu.
+  const wheels: Wheel[] = [];
+  for (const [w, re] of L.wheels) {
+    if (re.test(c)) wheels.push(w);
+    c = c.replace(new RegExp(re.source, "g"), " ~ ");
+  }
+  if (!wheels.length) {
+    const f = L.pressFront.test(c);
+    const r = L.pressRear.test(c);
+    if (f && !r) wheels.push("fl", "fr");
+    else if (r && !f) wheels.push("rl", "rr");
+  }
+  if (wheels.length && wheels.length < 4) o.wheels = [...wheels].sort();
+  const unit = PRESS_UNITS.find(([, re]) => re.test(c))?.[0];
+  const up = L.up.test(c) || INFLATE.test(c) || PLUS.test(c);
+  const down = (L.down.test(c) && !/ auf \d/.test(c)) || DEFLATE.test(c) || MINUS.test(c);
+  let dir: 1 | -1 | undefined = up !== down ? (up ? 1 : -1) : undefined;
+  // Nombres du morceau, avec le mot qui précède (« à 165 » = valeur visée).
+  const words = c.trim().split(/\s+/);
+  const nums = words
+    .map((w, i) => ({ v: /^\d{1,3}(?:\.\d+)?$/.test(w) ? Number(w) : NaN, to: i > 0 && L.pressTo.test(words[i - 1]), prep: words[i - 1] ?? "" }))
+    .filter((x) => Number.isFinite(x.v));
+  const n = nums.find((x) => x.to) ?? nums[nums.length - 1];
+  if (!n) {
+    if (!dir) return null;
+    o.dir = dir;
+    o.steps = 1;
+    return o;
+  }
+  if (!dir && !n.to && inheritDir) dir = inheritDir;
+  // « aumenta em 2 » (pt) : avec un sens, « em » dit l'écart, pas la valeur visée.
+  if (dir && n.to && n.prep === "em" && !unit && n.v <= 40) n.to = false;
+  const stepsWord = L.steps.test(c);
+  if (n.to || !dir || (!unit && !stepsWord && n.v > 40)) {
+    // Valeur visée.
+    const u = unit ?? pressUnitOf(n.v);
+    const [lo, hi] = PRESS_RANGE[u];
+    if (!(n.v >= lo && n.v <= hi)) return null;
+    o.value = n.v;
+    o.unit = u;
+    return o;
+  }
+  o.dir = dir;
+  if (unit && !stepsWord) {
+    if (!(n.v > 0)) return null;
+    o.delta = n.v;
+    o.unit = unit;
+  } else o.steps = Math.min(40, Math.max(1, Math.round(n.v)));
+  return o;
+}
+
+/**
+ * Pressions d'une phrase : chaque morceau qui nomme les pressions (ou un verbe « gonfler »,
+ * une unité), puis les morceaux qui suivent sans les renommer (« pressions avant à 165 et
+ * arrière à 170 »). Les mots lus sont marqués `used` (pas de « pneus avant » derrière).
+ */
+function parsePressures(norm: string, toks: string[], used: boolean[], L: Lex, list: AdjustOrder[]): void {
+  const g = new RegExp(L.press.source, "g");
+  for (const m of norm.matchAll(g)) {
+    const startCh = (m.index ?? 0) + (m[1] ? m[1].length : 0);
+    const start = norm.slice(0, startCh).split(" ").filter(Boolean).length;
+    if (used[start]) continue;
+    let a = start;
+    while (a > 0 && !CLAUSE_BREAK.has(toks[a - 1]) && !used[a - 1]) a--;
+    let b = start + 1;
+    while (b < toks.length && !CLAUSE_BREAK.has(toks[b]) && !used[b]) b++;
+    const clause = toks.slice(a, b).join(" ");
+    for (let i = a; i < b; i++) used[i] = true;
+    const first = pressureClause(clause, L);
+    if (!first) continue;
+    list.push(first);
+    // Suite : « … et (à) l'arrière à 170 » (essieu ou roue + nombre, sans autre réglage).
+    let prev = first;
+    while (b < toks.length && CLAUSE_BREAK.has(toks[b])) {
+      let e = b + 1;
+      while (e < toks.length && !CLAUSE_BREAK.has(toks[e]) && !used[e]) e++;
+      const next = toks.slice(b + 1, e).join(" ");
+      const where = ` ${next} `;
+      const named = L.wheels.some(([, re]) => re.test(where)) || L.pressFront.test(where) || L.pressRear.test(where);
+      if (!named || e - b - 1 > 7 || !/(^| )\d/.test(where)) break;
+      if (L.parts.some(([, re]) => re.test(where)) || L.compounds.some(([, re]) => re.test(where))) break;
+      const o = pressureClause(next, L, prev.dir);
+      if (!o) break;
+      for (let i = b; i < e; i++) used[i] = true;
+      list.push(o);
+      prev = o;
+      b = e;
+    }
+  }
+}
+
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
-  return lexOf(lang).notOrder.test(` ${norm} `.replace(/\s+/g, " ").trim());
+  return lexOf(lang).notOrder.test(` ${polite(norm)} `.replace(/\s+/g, " ").trim());
+}
+
+/** Formules de politesse retirées (« s'il te plaît » passait pour une condition « si »). */
+function polite(norm: string): string {
+  return norm
+    .replace(/(^| )(s il (te|vous) plait|stp|svp|please|por favor|bitte|per favore|por favore)( |$)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Mots du carburant : exigés pour « pour N tours » (sinon « je pousse pour 3 tours »). */
+const FUEL_WORD: Record<string, RegExp> = {
+  fr: /(^| )(essence|carburant|energie|plein|ravito|ravitaillement|litres?)( |$)/,
+  en: /(^| )(fuel|energy|gas|petrol|litres?|liters?)( |$)/,
+  es: /(^| )(gasolina|combustible|energia|litros?)( |$)/,
+  de: /(^| )(sprit|benzin|energie|kraftstoff|liter)( |$)/,
+  it: /(^| )(benzina|carburante|energia|litri|litro)( |$)/,
+  pt: /(^| )(combustivel|gasolina|energia|litros?)( |$)/,
+};
+
+/** Négations (mot seul) et limites de proposition, par langue. */
+const NEG: Record<string, RegExp> = {
+  fr: /^(ne|n|pas|sans|jamais|besoin)$/,
+  en: /^(don|dont|not|no|never|without|t)$/,
+  es: /^(no|sin|nunca)$/,
+  de: /^(nicht|kein|keine|keinen|ohne|nie)$/,
+  it: /^(non|senza|mai)$/,
+  pt: /^(nao|sem|nunca)$/,
+};
+const CLAUSE = /^(et|and|y|und|e|puis|then|mais|but|pero|aber|ma|mas|essence|plein|fuel|gasolina|benzina|sprit|combustivel|carburant)$/;
+
+/** La mention à `at` est niée par l'un des 3 mots qui la précèdent (même proposition). */
+function negatedAt(norm: string, at: number, lang: string): boolean {
+  if (at <= 0) return false;
+  const neg = NEG[(lang || "en").slice(0, 2)] ?? NEG.en;
+  const before = norm.slice(0, at).trim().split(" ").filter(Boolean);
+  for (let i = before.length - 1, n = 0; i >= 0 && n < 3; i--, n++) {
+    if (CLAUSE.test(before[i])) return false;
+    if (neg.test(before[i])) return true;
+  }
+  return false;
 }
 
 /**
  * Ordre de stand d'une phrase normalisée, ou null si elle n'en contient pas (ou si
  * c'est une question, une condition, un constat).
  */
-export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
+export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
+  const normIn = polite(rawNorm);
   if (!normIn || L.notOrder.test(normIn)) return null;
   const order: PitOrder = {};
   // Aileron, grille, écopes, ratio : lus d'abord, puis retirés de la phrase pour que
@@ -497,8 +715,13 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
   // Carburant : la dernière mention l'emporte.
   const fuelHits: { at: number; o: FuelOrder }[] = [];
   const push = (at: number, o: FuelOrder) => at >= 0 && fuelHits.push({ at, o });
-  push(lastAt(norm, L.full), { kind: "full" });
-  push(lastAt(norm, L.end), { kind: "end" });
+  const fuelWord = (FUEL_WORD[(lang || "en").slice(0, 2)] ?? FUEL_WORD.en).test(norm);
+  // « Ne fais pas le plein », « don't fill it up » : pas d'essence, pas le plein.
+  const fullAt = lastAt(norm, L.full);
+  push(fullAt, { kind: negatedAt(norm, fullAt, lang) ? "none" : "full" });
+  // « Pour finir » dans une phrase de pneus (« des tendres pour finir ») : pas d'essence.
+  const tyreWords = lastAt(norm, L.keep) >= 0 || lastAt(norm, L.change) >= 0 || L.compounds.some(([, re]) => re.test(norm));
+  if (fuelWord || !tyreWords) push(lastAt(norm, L.end), { kind: "end" });
   push(lastAt(norm, L.none), { kind: "none" });
   const lit = lastMatch(norm, L.litres);
   const litV = numberIn(lit);
@@ -509,7 +732,7 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
   for (const [re, v] of L.fractions) push(lastAt(norm, re), { kind: "pct", value: v });
   const laps = lastMatch(norm, L.laps);
   const lapsV = numberIn(laps);
-  if (laps && lapsV != null && lapsV > 0) push(laps.index, { kind: "laps", value: lapsV });
+  if (laps && lapsV != null && lapsV > 0 && fuelWord) push(laps.index, { kind: "laps", value: lapsV });
   if (fuelHits.length) {
     // À position égale, le plus précis d'abord (« plein jusqu'à la fin » = fin).
     const rank: Record<FuelOrder["kind"], number> = { end: 5, laps: 4, litres: 3, pct: 3, none: 2, full: 1 };
@@ -528,7 +751,11 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
       compound = c;
     }
   }
-  const changeAt = Math.max(lastAt(norm, L.change), compoundAt);
+  const rawChangeAt = Math.max(lastAt(norm, L.change), compoundAt);
+  // « Don't change the tyres », « ne mets pas de pneus neufs » : garder, pas changer.
+  const negChange = rawChangeAt >= 0 && negatedAt(norm, rawChangeAt, lang);
+  const changeAt = negChange ? -1 : rawChangeAt;
+  if (negChange && compoundAt === rawChangeAt) compound = undefined;
   // Roues nommées une à une (« avant gauche ») : retirées avant de chercher l'essieu.
   const wheels: Wheel[] = [];
   let sides = norm;
@@ -542,12 +769,14 @@ export function parsePitOrder(normIn: string, lang: string): PitOrder | null {
   const rightAt = lastAt(sides, L.right);
   const where = Math.max(frontAt, rearAt, leftAt, rightAt);
   const tyreTalk = changeAt >= 0 || ((where >= 0 || wheels.length > 0) && keepAt < 0);
-  if (keepAt >= 0 && keepAt >= changeAt) order.tyres = { kind: "keep", axle: "all" };
+  if ((keepAt >= 0 && keepAt >= changeAt) || (negChange && changeAt < 0)) order.tyres = { kind: "keep", axle: "all" };
   else if (tyreTalk) {
     const axle: TyreOrder["axle"] =
       where < 0 ? "all" : where === frontAt ? "front" : where === rearAt ? "rear" : where === leftAt ? "left" : "right";
+    const two = where < 0 && !wheels.length && TWO_TYRES.test(` ${norm} `);
     order.tyres = {
       kind: "change",
+      ...(two ? { axleUnclear: true } : {}),
       axle: wheels.length ? "all" : axle,
       ...(wheels.length ? { wheels: [...wheels].sort() } : {}),
       ...(compound ? { compound } : {}),

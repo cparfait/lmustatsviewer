@@ -30,6 +30,15 @@ Sans `--yes` : devis seul. Écouter les 20 premières (`voice-train/pt/wavs`) av
 Relancer ne repaie que les phrases nouvelles ou manquantes ; un autre `--voice` ou `--speed`
 dans le même dossier est refusé (deux rendus mélangés gâchent l'entraînement).
 
+**Anglais britannique (Derek UK, Nina UK)** : voix Cartesia choisies par Cris (2026-12-13), corpus
+`corpus/en.txt` (1 290 phrases, ≈ 1,80 $ par voix). `--lang en-GB` est envoyé tel quel à Cartesia.
+Écouter l'essai d'abord (`essai-accent-uk.mjs`).
+
+```powershell
+node scripts/voice-train/generate.mjs --corpus scripts/voice-train/corpus/en.txt --lang en-GB --voice 4bc3cb8c-adb9-4bb8-b5d5-cbbef950b991 --out voice-train/en-GB --yes
+node scripts/voice-train/generate.mjs --corpus scripts/voice-train/corpus/en.txt --lang en-GB --voice c46cf1f6-49a1-4d67-9a57-ff859a4046d3 --out voice-train/en-GB-nina --yes
+```
+
 **Langue avec paquet Derek (FR, EN, ES, DE, IT)** : rien à payer.
 
 ```powershell

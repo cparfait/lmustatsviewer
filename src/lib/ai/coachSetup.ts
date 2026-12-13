@@ -21,6 +21,7 @@
  * charger une fois le setup « Balanced » du jeu au garage, l'app le garde.
  */
 
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { live, neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { getLmuCars, getLmuCircuits, getLmuTrackFolders, isInnovativeClass, isNascarCar, mentionsNascar, mergeTrackFolders } from "@/lib/staticData";
@@ -336,6 +337,26 @@ export interface CoachSetupFallback {
   forced?: { car: string; carClass: string; circuit: string | null };
 }
 
+/** Dernière relecture du dossier des setups (promesse partagée quelques secondes). */
+let scanCache: { at: number; groups: Promise<Awaited<ReturnType<typeof setupsApi.list>>> } | null = null;
+const SCAN_TTL_MS = 5_000;
+
+/**
+ * Setups du jeu relus sur le disque : un préréglage « LM » sauvegardé au garage
+ * pendant que l'app tourne n'est dans la base qu'après un scan (jusqu'ici fait
+ * seulement à l'ouverture de la page Setups). Repli sur la liste en base.
+ */
+async function freshSetupGroups() {
+  const now = Date.now();
+  if (scanCache && now - scanCache.at < SCAN_TTL_MS) return scanCache.groups;
+  const lmuPath = useAppStore.getState().lmuPath;
+  const groups = (lmuPath ? setupsApi.scan(lmuPath) : Promise.reject(new Error("no lmuPath")))
+    .catch(() => setupsApi.list())
+    .catch(() => []);
+  scanCache = { at: now, groups };
+  return groups;
+}
+
 /**
  * Prépare le setup demandé (`null` si la question n'en demande pas). Ne jette
  * pas : une source indisponible donne un brouillon avec sa raison.
@@ -361,7 +382,7 @@ export async function prepareCoachSetup(question: string, fallback: CoachSetupFa
     taken: [],
   };
 
-  const groups = await setupsApi.list().catch(() => []);
+  const groups = await freshSetupGroups();
   const catalog = await getLmuCars().catch(() => []);
   // Voitures qui ont un fichier d'abord (base possible), puis le catalogue du jeu (pour la nommer).
   const known = [
@@ -423,10 +444,7 @@ export async function prepareCoachSetup(question: string, fallback: CoachSetupFa
     draft.status = "noBase";
     return draft;
   }
-  draft.bounds = await live
-    .garageBounds()
-    .then(fresh)
-    .catch(() => null);
+  draft.bounds = await garageBoundsFor(car.car, draft.baseSvm).catch(() => null);
   draft.table = await learnForCar(
     draft.baseSvm,
     learnableEntries(entries).map(svmOfEntry),
@@ -446,7 +464,7 @@ export async function prepareCoachSetup(question: string, fallback: CoachSetupFa
  * au coach une demande qu'il ne pourrait pas satisfaire (fenêtre « Nouveau setup »).
  */
 export async function hasNeutralBase(car: string, carClass: string, circuit: string): Promise<boolean> {
-  const groups = await setupsApi.list().catch(() => []);
+  const groups = await freshSetupGroups();
   const fileCar = groups.find((g) => sameCar(g.car, car) && classKey(g.car_class) === classKey(carClass))?.car ?? car;
   const entries = (await setupsApi.entries(fileCar).catch(() => [] as SetupEntry[])).filter((e) => svmOfEntry(e));
   const captured = await neutralSetups.list().catch(() => [] as NeutralBase[]);
@@ -459,7 +477,7 @@ export async function hasNeutralBase(car: string, carClass: string, circuit: str
  * fenêtre « Nouveau setup »).
  */
 export async function neutralBaseCircuits(car: string, carClass: string): Promise<Set<string>> {
-  const groups = await setupsApi.list().catch(() => []);
+  const groups = await freshSetupGroups();
   const fileCar = groups.find((g) => sameCar(g.car, car) && classKey(g.car_class) === classKey(carClass))?.car ?? car;
   const entries = (await setupsApi.entries(fileCar).catch(() => [] as SetupEntry[])).filter((e) => svmOfEntry(e));
   const captured = await neutralSetups.list().catch(() => [] as NeutralBase[]);

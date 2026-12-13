@@ -6,6 +6,11 @@
  * moins de `WARN_ETA_S`, l'ingénieur prévient — une fois par épisode. L'épisode se
  * termine quand le joueur a repris de la vitesse (`CLEAR_SPEED_MS`).
  *
+ * Après un « attends », et seulement après : « c'est bon, vas-y » une fois, quand la
+ * voiture annoncée n'est plus derrière (passée, ou rentrée aux stands) et qu'aucune
+ * autre ne remplit les conditions de l'alerte, le tout tenu `GO_HOLD_S`, tant que le
+ * joueur est encore arrêté ou au ralenti (`goNow`).
+ *
  * La vitesse des autres voitures vient de l'avance de leur distance sur le tour
  * entre deux trames (le classement ne donne pas leur vitesse).
  */
@@ -22,6 +27,8 @@ export const WARN_BEHIND_M = 400;
 export const WARN_ETA_S = 6;
 /** Écart de vitesse minimal pour parler d'une voiture « qui arrive » (m/s). */
 const CLOSING_MS = 8;
+/** « C'est bon, vas-y » : fenêtre vide tenue au moins ce temps (s) après un « attends ». */
+export const GO_HOLD_S = 0.5;
 
 export interface RejoinCar {
   id?: number;
@@ -46,19 +53,34 @@ export class RejoinWatch {
   private cars = new Map<string, { dist: number; t: number; v: number }>();
   private slowSince: number | null = null;
   private said = false;
+  /** Clé de la voiture annoncée par le dernier « attends ». */
+  private warnedKey: string | null = null;
+  /** Début de la fenêtre vide après « attends » (s). */
+  private clearSince: number | null = null;
+  private goSaid = false;
+  /** Vrai à la trame où il faut dire « c'est bon, vas-y » (lu après `update`). */
+  goNow = false;
   /** Voiture qui a déclenché la dernière alerte (journal). */
   last: { driver: string; behindM: number; closingMs: number; lapDist: number } | null = null;
 
   reset(): void {
     this.cars.clear();
     this.slowSince = null;
+    this.endEpisode();
+  }
+
+  private endEpisode(): void {
     this.said = false;
+    this.warnedKey = null;
+    this.clearSince = null;
+    this.goSaid = false;
   }
 
   /** Vrai quand il faut dire « voiture qui arrive, attends ». */
   update(nowS: number, cars: readonly RejoinCar[], speedMs: number, trackLength: number): boolean {
     const L = trackLength;
     const me = cars.find((c) => c.is_player);
+    this.goNow = false;
     // Vitesse des autres voitures (lissée), mise à jour à chaque trame.
     for (const c of cars) {
       if (c.is_player) continue;
@@ -84,36 +106,58 @@ export class RejoinWatch {
     }
     if (speedMs >= CLEAR_SPEED_MS) {
       this.slowSince = null;
-      this.said = false;
+      this.endEpisode();
       return false;
     }
     if (speedMs >= OFF_SPEED_MS) return false;
     if (this.slowSince == null) this.slowSince = nowS;
-    if (this.said || nowS - this.slowSince < OFF_HOLD_S) return false;
-    for (const c of cars) {
-      if (c.is_player || c.in_pits || c.in_garage || c.finish_status !== 0) continue;
-      const v = this.cars.get(c.id != null ? `#${c.id}` : c.driver)?.v ?? 0;
+    if (nowS - this.slowSince < OFF_HOLD_S) return false;
+    const keyOf = (c: RejoinCar) => (c.id != null ? `#${c.id}` : c.driver);
+    const behindOf = (c: RejoinCar) => {
       let behind = me.lap_dist - c.lap_dist;
       if (behind < 0) behind += L;
+      return behind;
+    };
+    let threat: { c: RejoinCar; behind: number; closing: number } | null = null;
+    let warnedBehind = false;
+    for (const c of cars) {
+      if (c.is_player || c.in_pits || c.in_garage || c.finish_status !== 0) continue;
+      const behind = behindOf(c);
       if (behind <= 0 || behind > WARN_BEHIND_M) continue;
-      const closing = v - speedMs;
-      if (closing < CLOSING_MS) continue;
-      if (behind / closing <= WARN_ETA_S) {
-        this.said = true;
-        this.last = { driver: c.driver, behindM: behind, closingMs: closing, lapDist: c.lap_dist };
-        return true;
-      }
+      if (keyOf(c) === this.warnedKey) warnedBehind = true;
+      const closing = (this.cars.get(keyOf(c))?.v ?? 0) - speedMs;
+      if (!threat && closing >= CLOSING_MS && behind / closing <= WARN_ETA_S) threat = { c, behind, closing };
+    }
+    if (!this.said) {
+      if (!threat) return false;
+      this.said = true;
+      this.warnedKey = keyOf(threat.c);
+      this.clearSince = null;
+      this.last = { driver: threat.c.driver, behindM: threat.behind, closingMs: threat.closing, lapDist: threat.c.lap_dist };
+      return true;
+    }
+    // Après « attends » : « vas-y » une fois, voiture annoncée partie et fenêtre vide tenue.
+    if (this.goSaid) return false;
+    if (threat || warnedBehind) {
+      this.clearSince = null;
+      return false;
+    }
+    if (this.clearSince == null) this.clearSince = nowS;
+    if (nowS - this.clearSince >= GO_HOLD_S) {
+      this.goSaid = true;
+      this.goNow = true;
     }
     return false;
   }
 }
 
 /** Clés qui passent encore quand le pilote a coupé les annonces en voiture (« tais-toi »). */
-export const MUTED_PASS_KEYS: ReadonlySet<string> = new Set(["rejoin:wait"]);
+export const MUTED_PASS_KEYS: ReadonlySet<string> = new Set(["rejoin:wait", "rejoin:go"]);
 
 /**
- * Coupure en voiture : seule l'alerte « attends, voiture qui arrive » reste (sécurité
- * au retour en piste, comme un ingénieur qui parle malgré la consigne de silence).
+ * Coupure en voiture : seules les alertes de retour en piste (« attends, voiture qui
+ * arrive », puis « c'est bon, vas-y ») restent (sécurité, comme un ingénieur qui parle
+ * malgré la consigne de silence).
  */
 export function mutedPass<T extends { key: string }>(cands: T[], safetyOnly: boolean): T[] {
   return safetyOnly ? cands.filter((c) => MUTED_PASS_KEYS.has(c.key)) : cands;

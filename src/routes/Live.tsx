@@ -64,7 +64,7 @@ import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import { classSolidColor, liveClassColor, liveClassKey } from "@/lib/staticData";
 import { toast, toastSuccess, toastError, confirmDialog } from "@/stores/dialogs";
-import { computeStrategy, type StrategySnapshot } from "@/lib/strategy";
+import { computeStrategy, type StrategySnapshot, lapsBehindLeader } from "@/lib/strategy";
 import { playerClassPosition } from "@/lib/livePosition";
 import { flagFromPhase, type FlagKind } from "@/lib/engineer/useRaceEngineer";
 import type { Tr } from "@/i18n";
@@ -549,7 +549,7 @@ function InfoScreen({
       {!showTuto && (
         // Carte « modale » posée au centre : l'écran vide devient un bloc lisible
         // au lieu d'un texte flottant sur le fond.
-        <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-border/60 bg-card shadow-2xl">
+        <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-2xl ring-2 ring-primary/80">
           {/* Bandeau : même gabarit que la visite guidée (icône, libellé, titre). */}
           <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-4 pt-5 text-primary-foreground">
             <div className="pointer-events-none absolute -right-5 -top-7 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
@@ -1030,7 +1030,7 @@ function Dashboard({
     ? flagFromPhase(flags.game_phase, flags.yellow_flag_state)
     : "none";
   const delta = player ? player.lap_delta : 0;
-  const fuelToFinish = computeStrategy(sc, player, tel);
+  const fuelToFinish = computeStrategy(sc, player, tel, lapsBehindLeader(data));
   const classPos = playerClassPosition(data.standings);
   const playerClass = data.standings.find((s) => s.is_player)?.vehicle_class ?? "";
 
@@ -1636,7 +1636,7 @@ function OverviewView({ data }: { data: LiveData }) {
   // Tours restants estimés (carburant restant / conso au tour).
   const fuelLaps =
     tel && tel.fuel_laps_remaining > 0 ? Math.floor(tel.fuel_laps_remaining) : 0;
-  const fuelToFinish = computeStrategy(data.session, player, tel);
+  const fuelToFinish = computeStrategy(data.session, player, tel, lapsBehindLeader(data));
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">

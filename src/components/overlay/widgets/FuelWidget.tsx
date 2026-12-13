@@ -6,10 +6,12 @@
  */
 
 import { Fuel } from "lucide-react";
+import { lapsBehindLeader } from "@/lib/strategy";
 import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
 import { computeFuelToFinish } from "@/components/overlay/format";
 import type { LiveData } from "@/lib/api";
 import { EMPTY_LAP_RATE, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
+import { saverTargets } from "@/lib/overlayPit";
 import type { WidgetProps } from "./types";
 import { toneColor, useOverlayLook } from "@/components/overlay/look";
 
@@ -37,7 +39,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   const look = useOverlayLook();
   const tel = data.telemetry;
   const ext = data.extended;
-  const calc = computeFuelToFinish(data.session, data.player, tel);
+  const calc = computeFuelToFinish(data.session, data.player, tel, lapsBehindLeader(data));
   const ve = ext && ext.virtual_energy > 0 ? ext.virtual_energy : 0;
   const veUse = veRate(data);
   const veLaps = ve > 0 && veUse ? ve / veUse : null;
@@ -48,6 +50,26 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   const sessionLeft = calc?.lapsLeft ?? null;
   const good = toneColor(look, "gain", "#4ade80");
   const bad = toneColor(look, "loss", "#f87171");
+  // Économie : cibles pour tenir 1, 2, 3 tours de plus, sur la ressource limitante.
+  const veLimits = ve > 0 && veUse != null && (fuelLaps == null || (veLaps ?? Infinity) <= fuelLaps);
+  const saver =
+    content.saver === true
+      ? veLimits && veUse
+        ? { rows: saverTargets(ve * 100, veUse * 100), unit: "%", digits: 1 }
+        : tel && tel.fuel_consumption > 0
+          ? { rows: saverTargets(tel.fuel, tel.fuel_consumption), unit: "L", digits: 2 }
+          : null
+      : null;
+  // État pour finir : sûr (≥ 1 tour de marge), juste, insuffisant.
+  const status =
+    sessionLeft != null && sessionLeft > 0 && limitLaps != null
+      ? limitLaps >= sessionLeft + 1
+        ? "safe"
+        : limitLaps >= sessionLeft
+          ? "tight"
+          : "short"
+      : null;
+  const warn = toneColor(look, "reference", "#fbbf24");
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
@@ -117,6 +139,43 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
           />
         )}
       </div>
+      {saver && saver.rows.length > 0 && (
+        <div className="border-t border-white/10 px-3 pt-1.5 pb-2">
+          <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-white/50">
+            <span>{t("overlays.saver.title")}</span>
+            {status && (
+              <span style={{ color: status === "safe" ? good : status === "tight" ? warn : bad }}>
+                {t(`overlays.saver.status_${status}`)}
+              </span>
+            )}
+          </div>
+          <table className="w-full text-[11px] tabular-nums">
+            <thead>
+              <tr className="text-[9px] text-white/40">
+                <th className="text-left font-normal">{t("overlays.saver.laps")}</th>
+                <th className="text-right font-normal">{t("overlays.saver.target")}</th>
+                <th className="text-right font-normal">{t("overlays.saver.save")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {saver.rows.map((r) => (
+                <tr key={r.extra} className={r.extra === 0 ? "text-white/60" : ""}>
+                  <td className="font-mono">
+                    {r.laps}
+                    {r.extra > 0 && <span className="text-white/40"> (+{r.extra})</span>}
+                  </td>
+                  <td className="text-right font-mono">
+                    {r.target.toFixed(saver.digits)} {saver.unit}
+                  </td>
+                  <td className="text-right font-mono" style={{ color: r.delta > 0 ? warn : good }}>
+                    {r.delta > 0 ? `−${r.delta.toFixed(saver.digits)}` : "OK"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Panel>
   );
 }

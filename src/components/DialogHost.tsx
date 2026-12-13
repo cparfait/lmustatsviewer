@@ -5,15 +5,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  PenLine,
   X,
   XCircle,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ModalBody, ModalCard, ModalFooter, ModalHeader, SpokenModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDialogStore } from "@/stores/dialogs";
@@ -115,7 +111,7 @@ export function DialogHost() {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" />
           <DialogPrimitive.Content
-            className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 outline-none"
+            className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 outline-none"
             onCloseAutoFocus={restoreFocus}
             onOpenAutoFocus={(e) => {
               rememberFocus();
@@ -128,40 +124,42 @@ export function DialogHost() {
             }}
           >
             {confirm && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <DialogPrimitive.Title asChild>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      {confirm.destructive && (
-                        <AlertTriangle className="h-4 w-4 text-destructive" />
-                      )}
-                      {confirm.title ?? t("config.confirm")}
-                    </CardTitle>
-                  </DialogPrimitive.Title>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <SpokenModal>
+              <ModalCard size="sm">
+                <ModalHeader
+                  icon={confirm.destructive ? AlertTriangle : Info}
+                  tone={confirm.destructive ? "danger" : "default"}
+                  speakTitle={confirm.speakTitle}
+                  title={
+                    <DialogPrimitive.Title asChild>
+                      <span>{confirm.title ?? t("config.confirm")}</span>
+                    </DialogPrimitive.Title>
+                  }
+                />
+                <ModalBody>
                   <DialogPrimitive.Description className="text-sm text-muted-foreground whitespace-pre-line">
                     {confirm.message}
                   </DialogPrimitive.Description>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      ref={cancelRef}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => resolveConfirm(false)}
-                    >
-                      {confirm.cancelLabel ?? t("config.cancel")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={confirm.destructive ? "destructive" : "default"}
-                      onClick={() => resolveConfirm(true)}
-                    >
-                      {confirm.confirmLabel ?? t("config.confirm")}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                </ModalBody>
+                <ModalFooter>
+                  <Button
+                    ref={cancelRef}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resolveConfirm(false)}
+                  >
+                    {confirm.cancelLabel ?? t("config.cancel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={confirm.destructive ? "destructive" : "default"}
+                    onClick={() => resolveConfirm(true)}
+                  >
+                    {confirm.confirmLabel ?? t("config.confirm")}
+                  </Button>
+                </ModalFooter>
+              </ModalCard>
+              </SpokenModal>
             )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
@@ -177,7 +175,7 @@ export function DialogHost() {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" />
           <DialogPrimitive.Content
-            className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 outline-none"
+            className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 outline-none"
             onCloseAutoFocus={restoreFocus}
             onOpenAutoFocus={(e) => {
               rememberFocus();
@@ -189,15 +187,17 @@ export function DialogHost() {
             {...(prompt?.title ? {} : { "aria-describedby": undefined })}
           >
             {prompt && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <DialogPrimitive.Title asChild>
-                    <CardTitle className="text-base">
-                      {prompt.title ?? prompt.message}
-                    </CardTitle>
-                  </DialogPrimitive.Title>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <SpokenModal>
+              <ModalCard size="sm">
+                <ModalHeader
+                  icon={PenLine}
+                  title={
+                    <DialogPrimitive.Title asChild>
+                      <span>{prompt.title ?? prompt.message}</span>
+                    </DialogPrimitive.Title>
+                  }
+                />
+                <ModalBody className="space-y-4">
                   {prompt.title && (
                     <DialogPrimitive.Description className="text-sm text-muted-foreground whitespace-pre-line">
                       {prompt.message}
@@ -216,26 +216,27 @@ export function DialogHost() {
                     }}
                     className="text-sm"
                   />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => resolvePrompt(null)}
-                    >
-                      {prompt.cancelLabel ?? t("config.cancel")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        resolvePrompt(promptValue.trim() ? promptValue.trim() : null)
-                      }
-                      disabled={!promptValue.trim()}
-                    >
-                      {prompt.confirmLabel ?? t("config.confirm")}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                </ModalBody>
+                <ModalFooter>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resolvePrompt(null)}
+                  >
+                    {prompt.cancelLabel ?? t("config.cancel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      resolvePrompt(promptValue.trim() ? promptValue.trim() : null)
+                    }
+                    disabled={!promptValue.trim()}
+                  >
+                    {prompt.confirmLabel ?? t("config.confirm")}
+                  </Button>
+                </ModalFooter>
+              </ModalCard>
+              </SpokenModal>
             )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

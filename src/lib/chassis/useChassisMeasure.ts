@@ -36,6 +36,8 @@ export class ChassisSession {
   private combo = "";
   private lap = -1;
   private pitThisLap = false;
+  /** Le jeu a annulé le tour en cours (coupure) : il ne compte pas comme tour propre. */
+  private invalidThisLap = false;
   private laps: LapRecord[] = [];
   private lastPublish = 0;
   private setup = "";
@@ -53,16 +55,34 @@ export class ChassisSession {
       reset = true;
     }
     const ls = loadedSetup(d.rest);
-    if (ls) this.setup = setupKey(ls.setup.folder, ls.setup.file) + (ls.setup.unsaved ? "*" : "");
+    if (ls) {
+      const key = setupKey(ls.setup.folder, ls.setup.file) + (ls.setup.unsaved ? "*" : "");
+      // Autre setup : les mesures (garde au sol mini, talonnages, amortisseurs) repartent
+      // de zéro, sinon un contact du setup précédent restait lu comme actuel.
+      if (this.setup && key !== this.setup) this.recorder.reset();
+      this.setup = key;
+    }
 
     const s = sampleFromLive(d, t);
+    // Séance redémarrée (même type) : le compteur de tours repart en arrière. Les tours
+    // de l'ancien run se mêlaient sinon aux nouveaux (même numéro, verdict d'essai faux).
+    if (s && this.lap >= 0 && s.lap < this.lap) {
+      this.recorder.reset();
+      this.laps = [];
+      this.lap = -1;
+      this.pitThisLap = false;
+      this.invalidThisLap = false;
+      reset = true;
+    }
     if (s) {
       if (s.inPits) this.pitThisLap = true;
+      if (d.extended?.lap_invalidated) this.invalidThisLap = true;
       if (this.lap >= 0 && s.lap > this.lap) {
         const time = d.player?.last_lap_time ?? 0;
-        this.laps.push({ lap: this.lap, time, setup: this.setup, clean: !this.pitThisLap && time > 0 });
+        this.laps.push({ lap: this.lap, time, setup: this.setup, clean: !this.pitThisLap && !this.invalidThisLap && time > 0 });
         if (this.laps.length > 60) this.laps.shift();
         this.pitThisLap = s.inPits;
+        this.invalidThisLap = false;
       }
       if (s.lap !== this.lap) this.lap = s.lap;
       this.recorder.feed(s);

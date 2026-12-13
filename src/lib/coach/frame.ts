@@ -88,6 +88,13 @@ export interface CoachFrame {
   /** L'ABS / le TC intervient (`extended.abs_active` / `tc_active`). */
   absActive: boolean;
   tcActive: boolean;
+  /**
+   * Écart latéral du joueur à la trajectoire centrale du jeu (m, `mPathLateral`) et
+   * bord de piste du même côté (`mTrackEdge`), lus au classement (~5 Hz). Absents
+   * des anciennes charges utiles → la trajectoire (`line.ts`) se tait.
+   */
+  lateral?: number;
+  trackEdge?: number;
 }
 
 /** Seuil de carcasse (°C) sous lequel les pneus sont jugés hors fenêtre (out-lap froid). */
@@ -192,5 +199,8 @@ export function frameFromLive(data: LiveData | null): CoachFrame | null {
     lapInvalidated: !!ext?.lap_invalidated,
     absActive: !!ext?.abs_active,
     tcActive: !!ext?.tc_active,
+    ...(me?.path_lateral != null && me.track_edge != null && Number.isFinite(me.path_lateral) && Number.isFinite(me.track_edge)
+      ? { lateral: me.path_lateral, trackEdge: me.track_edge }
+      : {}),
   };
 }

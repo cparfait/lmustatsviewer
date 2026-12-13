@@ -97,6 +97,7 @@ const LMU_OFF_VEHICLE_CLASS: usize = 826; // mVehicleClass : IP_VehicleClass (u8
 const LMU_OFF_SESSION_LEFT: usize = 1972; // mSessionTimeRemaining : f32 (s)
 const LMU_OFF_TIME_OF_DAY: usize = 1976; // mTimeOfDay : f32
 const LMU_OFF_FIXED_SETUP: usize = 1980; // mIsFixedSetup : bool (setup imposé par le serveur)
+const LMU_OFF_TRACK_GRIP: usize = 1981; // mTrackGripLevel : u8 (0 vert, 1 bas, 2 moyen, 3 haut, 4 saturé)
 const LMU_OFF_TL_PER_PENALTY: usize = 1983; // mTrackLimitsStepsPerPenalty : u8
 // Pas par point : `mTrackLimitsSteps` = points du jeu × ce facteur. Sans lui, on
 // annonçait des pas bruts (« 13 sur 24 ») au lieu des points affichés (0,25).
@@ -190,6 +191,8 @@ struct LmuElectronics {
     time_of_day: f32,
     /// `mIsFixedSetup` brut : 0 = libre, 1 = imposé, autre = inconnu.
     fixed_setup: u8,
+    /// `mTrackGripLevel` brut : 0 (vert) à 4 (saturé), autre = inconnu.
+    track_grip: u8,
 }
 
 /// État de la mémoire native LMU pour le diagnostic (`LiveDiag.lmu_data`).
@@ -260,6 +263,7 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
         let tl_pen: u8 = at(LMU_OFF_TL_PER_PENALTY);
         let tl_point: u8 = at(LMU_OFF_TL_PER_POINT);
         let fixed_setup: u8 = at(LMU_OFF_FIXED_SETUP);
+        let track_grip: u8 = at(LMU_OFF_TRACK_GRIP);
         let session_left: f32 = unsafe { read_at(&scoring, LMU_OFF_SESSION_LEFT - LMU_OFF_SESSION_LEFT)? };
         let time_of_day: f32 = unsafe { read_at(&scoring, LMU_OFF_TIME_OF_DAY - LMU_OFF_SESSION_LEFT)? };
         Some(LmuElectronics {
@@ -301,6 +305,7 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
             session_left,
             time_of_day,
             fixed_setup,
+            track_grip,
         })
     };
     match decode(shm) {
@@ -1087,6 +1092,11 @@ pub struct LiveStanding {
     /// piste, indépendante de l'ordre de course : sert au trafic (qui est
     /// physiquement devant / derrière le joueur, retardataires compris).
     pub lap_dist: f32,
+    /// Écart latéral à la trajectoire « centre » approximative du jeu (m, `mPathLateral`).
+    pub path_lateral: f32,
+    /// Bord de piste du même côté que la voiture, mesuré depuis ce centre (m,
+    /// `mTrackEdge`). |path_lateral| > |track_edge| : la voiture est hors de la piste.
+    pub track_edge: f32,
     /// État de stand (`mPitState`) : 0 aucun, 1 demande, 2 entrée, 3 arrêt,
     /// 4 sortie. L'état 1 n'est qu'une demande, pas toujours suivie d'effet.
     #[serde(default)]
@@ -1107,6 +1117,10 @@ pub struct LiveStanding {
     /// portée des nombres JS) ; "" si inconnu. Change lors d'un relais.
     #[serde(default)]
     pub steam_id: String,
+    /// Qui conduit (rF2 `mControl`) : -1 personne, 0 joueur local, 1 IA locale,
+    /// 2 distant (coéquipier en relais), 3 replay.
+    #[serde(default)]
+    pub control: i8,
 }
 
 /// Emplacement de la zone des stands lu dans le jeu (type `watch/trackmap`).
@@ -1236,6 +1250,10 @@ pub struct LiveExtended {
     /// illisible ou hors de 0/1 (jamais deviné).
     #[serde(default)]
     pub fixed_setup: Option<bool>,
+    /// Niveau de gomme de la piste (`mTrackGripLevel`) : 0 vert, 1 bas, 2 moyen,
+    /// 3 haut, 4 saturé ; `None` si illisible ou hors bornes (jamais deviné).
+    #[serde(default)]
+    pub track_grip_level: Option<u8>,
     pub stability_control: u8,
     pub auto_shift: u8,
     pub auto_clutch: u8,
@@ -1844,16 +1862,46 @@ impl ClassBestSectors {
     }
 }
 
+/// Médiane (0 si vide).
+fn median_f64(v: &[f64]) -> f64 {
+    if v.is_empty() {
+        return 0.0;
+    }
+    let mut s = v.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let m = s.len() / 2;
+    if s.len() % 2 == 1 { s[m] } else { (s[m - 1] + s[m]) / 2.0 }
+}
+
+/// Tour de consommation crédible : dès 3 mesures, entre la moitié et le double de la médiane.
+fn fuel_lap_plausible(history: &[f64], used: f64) -> bool {
+    if history.len() < 3 {
+        return true;
+    }
+    let med = median_f64(history);
+    used >= med / 2.0 && used <= med * 2.0
+}
+
 struct PollState {
     last_lap_num: i32,
     fuel_at_lap_start: f64,
     lap_fuel_history: Vec<f64>,
+    /// Le tour en cours est passé par les stands (limiteur, ravitaillement) : non mesuré.
+    lap_touched_pits: bool,
     best_s1: f64,
     best_s2: f64,
     best_s3: f64,
     track_key: String,
     /// Bucket lapDist (20 m) → (position moyenne, nombre de passages).
     track_buckets: HashMap<i64, ([f64; 2], u32)>,
+    /// Bucket lapDist (20 m) → (altitude moyenne `mPos.y`, nombre de passages).
+    /// À part du tracé : les buckets du tracé se figent à 2 passages (et ceux
+    /// comblés par le jeu n'ont pas d'altitude), l'altitude s'affine plus loin.
+    track_alts: HashMap<i64, (f64, u32)>,
+    /// Buckets d'altitude complets au dernier enregistrement.
+    alts_saved: usize,
+    /// Une altitude a changé depuis le dernier enregistrement.
+    alts_dirty: bool,
     /// Dossier de persistance des tracés (`{appdata}/tracks/`).
     tracks_dir: Option<PathBuf>,
     track_slug: String,
@@ -1922,11 +1970,15 @@ impl PollState {
             last_lap_num: 0,
             fuel_at_lap_start: 0.0,
             lap_fuel_history: Vec::new(),
+            lap_touched_pits: false,
             best_s1: 0.0,
             best_s2: 0.0,
             best_s3: 0.0,
             track_key: String::new(),
             track_buckets: HashMap::new(),
+            track_alts: HashMap::new(),
+            alts_saved: 0,
+            alts_dirty: false,
             tracks_dir: None,
             track_slug: String::new(),
             frames: 0,
@@ -2135,12 +2187,62 @@ fn load_sectors(dir: &Path, slug: &str) -> [(f64, u32); 2] {
     out
 }
 
+/// Passages au-delà desquels l'altitude d'un bucket n'est plus moyennée.
+const ALT_MAX_PASSES: u32 = 8;
+/// Passages minimum pour qu'une altitude soit enregistrée et exposée.
+const ALT_MIN_PASSES: u32 = 2;
+
+/// Nombre de buckets dont l'altitude est assez mesurée pour être gardée.
+fn complete_alts(alts: &HashMap<i64, (f64, u32)>) -> usize {
+    alts.values().filter(|(_, n)| *n >= ALT_MIN_PASSES).count()
+}
+
+/// Altitudes apprises en roulant (`{slug}.alt.json` : bucket → [altitude, passages]).
+/// Fichier à part du tracé : son format (`[x, z]`) reste lisible par les versions
+/// précédentes et les tracés livrés avec l'app n'ont pas d'altitude.
+fn load_alts(dir: &Path, slug: &str) -> HashMap<i64, (f64, u32)> {
+    let mut out = HashMap::new();
+    if let Ok(txt) = fs::read_to_string(dir.join(format!("{slug}.alt.json"))) {
+        if let Ok(v) = serde_json::from_str::<HashMap<String, [f64; 2]>>(&txt) {
+            for (k, [alt, n]) in v {
+                if let Ok(b) = k.parse::<i64>() {
+                    if alt.is_finite() {
+                        out.insert(b, (alt, (n.max(0.0) as u32).min(ALT_MAX_PASSES)));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Enregistre les altitudes assez mesurées (écriture atomique).
+fn save_alts(dir: &Path, slug: &str, alts: &HashMap<i64, (f64, u32)>) {
+    let m: HashMap<String, [f64; 2]> = alts
+        .iter()
+        .filter(|(_, (_, n))| *n >= ALT_MIN_PASSES)
+        .map(|(k, (a, n))| (k.to_string(), [(a * 100.0).round() / 100.0, *n as f64]))
+        .collect();
+    if m.len() < 30 {
+        return;
+    }
+    if let Ok(txt) = serde_json::to_string(&m) {
+        let tmp = dir.join(format!("{slug}.alt.json.tmp"));
+        if fs::write(&tmp, txt).is_ok() {
+            let _ = fs::rename(&tmp, dir.join(format!("{slug}.alt.json")));
+        }
+    }
+}
+
 /// Tracé d'un circuit hors live (page Détail de session) : points tous les 20 m dans
 /// l'ordre du tour, distance de chaque point, bornes de secteurs apprises en roulant.
 #[derive(Debug, Serialize)]
 pub struct TrackOutline {
     pub points: Vec<[f64; 2]>,
     pub dists: Vec<f64>,
+    /// Altitude (`mPos.y`, m) de chaque point, apprise en roulant ; `None` où
+    /// elle manque (points livrés avec l'app ou comblés par le tracé du jeu).
+    pub alts: Vec<Option<f64>>,
     pub s1: Option<f64>,
     pub s2: Option<f64>,
 }
@@ -2163,9 +2265,14 @@ pub async fn track_outline(app: AppHandle, track: String) -> Result<Option<Track
     keys.sort_unstable();
     let points = keys.iter().map(|k| buckets[k].0).collect();
     let dists = keys.iter().map(|k| *k as f64 * 20.0 + 10.0).collect();
+    let alt_map = load_alts(&dir, &slug);
+    let alts = keys
+        .iter()
+        .map(|k| alt_map.get(k).filter(|(_, n)| *n >= ALT_MIN_PASSES).map(|(a, _)| *a))
+        .collect();
     let sectors = load_sectors(&dir, &slug);
     let bound = |i: usize| (sectors[i].1 > 0 && sectors[i].0 > 0.0).then_some(sectors[i].0);
-    Ok(Some(TrackOutline { points, dists, s1: bound(0), s2: bound(1) }))
+    Ok(Some(TrackOutline { points, dists, alts, s1: bound(0), s2: bound(1) }))
 }
 
 /// Sauvegarde le tracé accumulé (écriture atomique).
@@ -2440,18 +2547,23 @@ fn extract_frame(state: &mut PollState) -> LiveData {
     let telemetry = player_tele.map(|t| {
         let speed_kmh = (t.m_local_vel.z.abs() * 3.6) as f32;
 
-        // Consommation carburant (moyenne glissante sur 5 tours). La référence
-        // `fuel_at_lap_start` n'est posée qu'au franchissement de ligne : le 1er
-        // passage arme la mesure, chaque passage suivant livre un tour complet.
-        // Tour avec passage aux stands ignoré (limiteur + ravitaillement faussent
-        // la mesure ; un ravitaillement rend de toute façon le delta négatif).
+        // Consommation carburant : médiane des 5 derniers tours mesurés. La
+        // référence `fuel_at_lap_start` n'est posée qu'au franchissement de ligne :
+        // le 1er passage arme la mesure, chaque passage suivant livre un tour complet.
+        // Tour passé par les stands, même un instant, ignoré (limiteur et
+        // ravitaillement faussent la mesure : le tour de sortie consomme peu). Dès 3
+        // mesures, un tour à plus du double ou moins de la moitié de la médiane
+        // (drapeau jaune, sortie, voiture de sécurité) est écarté.
         let lap = t.m_lap_number;
         let fuel = t.m_fuel;
+        let in_pits = player_scor.map(|p| p.m_in_pits != 0).unwrap_or(false);
+        if in_pits {
+            state.lap_touched_pits = true;
+        }
         if lap > state.last_lap_num {
-            let in_pits = player_scor.map(|p| p.m_in_pits != 0).unwrap_or(false);
-            if state.fuel_at_lap_start > 0.0 && !in_pits {
+            if state.fuel_at_lap_start > 0.0 && !state.lap_touched_pits {
                 let used = state.fuel_at_lap_start - fuel;
-                if used > 0.5 && used < 10.0 {
+                if used > 0.5 && used < 10.0 && fuel_lap_plausible(&state.lap_fuel_history, used) {
                     state.lap_fuel_history.push(used);
                     if state.lap_fuel_history.len() > 5 {
                         state.lap_fuel_history.remove(0);
@@ -2459,13 +2571,9 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 }
             }
             state.fuel_at_lap_start = fuel;
+            state.lap_touched_pits = in_pits;
         }
-        let avg_conso = if state.lap_fuel_history.is_empty() {
-            0.0
-        } else {
-            state.lap_fuel_history.iter().sum::<f64>()
-                / state.lap_fuel_history.len() as f64
-        };
+        let avg_conso = median_f64(&state.lap_fuel_history);
         let laps_left = if avg_conso > 0.0 { fuel / avg_conso } else { 0.0 };
 
         let wheels: [LiveWheel; 4] = std::array::from_fn(|i| {
@@ -2678,6 +2786,12 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             None => HashMap::new(),
         };
         state.last_saved = state.track_buckets.len();
+        state.track_alts = match &state.tracks_dir {
+            Some(dir) => load_alts(dir, &state.track_slug),
+            None => HashMap::new(),
+        };
+        state.alts_saved = complete_alts(&state.track_alts);
+        state.alts_dirty = false;
         state.sector_bounds = match &state.tracks_dir {
             Some(dir) => load_sectors(dir, &state.track_slug),
             None => [(0.0, 0); 2],
@@ -2698,6 +2812,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         // référence carburant de l'ancienne session fausserait le 1er tour).
         state.fuel_at_lap_start = 0.0;
         state.lap_fuel_history.clear();
+        state.lap_touched_pits = false;
         // Nouvelle session → on recalibre le spotter (autre voiture possible).
         state.spotter = SpotterCalib::default();
         state.trail.clear();
@@ -2840,6 +2955,13 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 ];
                 entry.1 += 1;
             }
+            let alt = state.track_alts.entry(bucket).or_insert((pos.y, 0));
+            if alt.1 < ALT_MAX_PASSES {
+                let c = alt.1 as f64;
+                alt.0 = (alt.0 * c + pos.y) / (c + 1.0);
+                alt.1 += 1;
+                state.alts_dirty = true;
+            }
         }
 
         standings.push(LiveStanding {
@@ -2854,6 +2976,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             laps_behind_leader: v.m_laps_behind_leader,
             time_behind_next: v.m_time_behind_next as f32,
             is_player: v.m_is_player != 0,
+            control: v.m_control as i8,
             in_pits: v.m_in_pits != 0,
             in_garage: v.m_in_garage_stall != 0,
             current_sector: v.m_sector,
@@ -2871,6 +2994,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             pos_z: pos.z,
             finish_status: v.m_finish_status,
             lap_dist: lap_dist as f32,
+            path_lateral: { v.m_path_lateral } as f32,
+            track_edge: { v.m_track_edge } as f32,
             pit_state: v.m_pit_state,
             id: v.m_id,
             mini: state.mini.as_ref().map(|m| m.times(v.m_id)).unwrap_or_default(),
@@ -2930,6 +3055,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             match track_align::align(&poly, &state.align_samples, lap_len) {
                 Some(a) => {
                     fill_from_game(&mut state.track_buckets, &poly, &a, lap_len);
+                    let n = (lap_len / 20.0).ceil() as i64;
+                    state.track_alts.retain(|k, _| *k < n);
                     state.game_filled = true;
                     state.align_samples.clear();
                 }
@@ -2968,6 +3095,17 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             save_track(dir, &state.track_slug, &state.track_buckets, &state.sector_bounds);
             state.last_saved = state.track_buckets.len();
             state.sectors_saved = sectors_n;
+        }
+        // Altitudes : dès que 10 buckets de plus sont complets (~3 s), sinon
+        // au plus toutes les ~60 s si les moyennes se sont affinées.
+        let alts_tick = state.frames % 60 == 30;
+        if state.alts_dirty && (alts_tick || state.frames % 1200 == 600) {
+            let alts_n = complete_alts(&state.track_alts);
+            if alts_n > state.alts_saved + 10 || state.frames % 1200 == 600 {
+                save_alts(dir, &state.track_slug, &state.track_alts);
+                state.alts_saved = alts_n;
+                state.alts_dirty = false;
+            }
         }
     }
 
@@ -3060,6 +3198,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 1 => Some(true),
                 _ => None,
             }),
+            track_grip_level: lmu_elec.as_ref().map(|e| e.track_grip).filter(|g| *g <= 4),
             stability_control: physics.m_stability_control,
             auto_shift: physics.m_auto_shift,
             auto_clutch: physics.m_auto_clutch,
@@ -3520,6 +3659,8 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
         let mut in_session = false;
         // Setup réellement roulé : un tour bouclé = une ligne `setup_laps`.
         let mut laps_rec = super::setup_usage::LapRecorder::default();
+        // Carburant / usure du joueur à chaque tour, arrêts de tout le plateau.
+        let mut live_rec = super::live_record::LiveRecorder::default();
         // Porte de trame native : aligne la lecture sur une trame publiée par LMU
         // (absente si le jeu ne l'expose pas → simple `sleep`).
         let mut gate: Option<super::frame_gate::FrameGate> = None;
@@ -3533,11 +3674,11 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
             let mut data = extract(&mut state);
             // Pont REST : le thread dédié lit le jeu ; ici on copie seulement.
             // Il n'interroge qu'une séance chargée (une pause ne l'interrompt
-            // pas) — jamais les menus ni le lancement du jeu (plantage relevé).
+            // pas) — jamais le lancement du jeu (plantage relevé) ; aux menus,
+            // seulement l'écran du jeu (`navigation/state`, cf. `probe_menu`).
             // Rejeu d'une capture : les données ne viennent pas du jeu, il se tait.
             in_session = data.session.is_some() || (data.paused && in_session);
-            lmu_rest::set_sim_present(data.connected && in_session && !data.diag.replay);
-            // Écrans du jeu (garage/*, tracé) interrogés seulement en piste :
+            lmu_rest::set_sim_present(data.connected && in_session && !data.diag.replay);            // Écrans du jeu (garage/*, tracé) interrogés seulement en piste :
             // LMU plante quand on le sollicite au garage, en pause ou aux menus.
             lmu_rest::set_player_spot(if data.paused {
                 lmu_rest::PlayerSpot::Frozen
@@ -3550,6 +3691,7 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
             });
             data.rest = lmu_rest::live_view();
             laps_rec.observe(&app, &data);
+            live_rec.observe(&app, &data);
             if let Ok(mut g) = LAST_FRAME.lock() {
                 *g = Some((Instant::now(), data.clone()));
             }
@@ -3847,6 +3989,28 @@ mod shm_tests {
     }
 
     #[test]
+    fn altitudes_round_trip_and_skip_thin_buckets() {
+        let dir = std::env::temp_dir().join("lmusv-live-tests-alts");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut alts: HashMap<i64, (f64, u32)> = (0..40).map(|k| (k, (100.0 + k as f64 * 0.123, 3))).collect();
+        alts.insert(40, (999.0, 1)); // une seule mesure : pas enregistrée
+        assert_eq!(complete_alts(&alts), 40);
+        save_alts(&dir, "test_track", &alts);
+        let back = load_alts(&dir, "test_track");
+        assert_eq!(back.len(), 40);
+        assert!(!back.contains_key(&40));
+        assert_eq!(back[&5], (100.62, 3)); // arrondi au centimètre
+        // Le fichier du tracé reste au format [x, z] : altitude dans un fichier à part.
+        assert!(dir.join("test_track.alt.json").exists());
+        // Trop peu de points : rien n'est écrit (comme pour le tracé).
+        let few: HashMap<i64, (f64, u32)> = (0..10).map(|k| (k, (1.0, 2))).collect();
+        save_alts(&dir, "few", &few);
+        assert!(load_alts(&dir, "few").is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn extract_from_a_replayed_capture() {
         let dir = std::env::temp_dir().join("lmusv-live-tests");
         let path = dir.join("synthetic.lmurec");
@@ -3900,7 +4064,7 @@ mod shm_tests {
             lap_invalidated: 0, abs_active: 0, tc_active: 0, motor_map_max: 5, migration: 2, migration_max: 6,
             front_arb: 3, front_arb_max: 8, rear_arb: 2, rear_arb_max: 8, gap_place_ahead: 1.2, gap_place_behind: 0.8,
             vehicle_model: String::new(), vehicle_class: 0, session_left: 0.0, time_of_day: 0.0,
-            fixed_setup: 0,
+            fixed_setup: 0, track_grip: 2,
         };
         assert!(lmu_plausible(&ok));
         assert!(!lmu_plausible(&LmuElectronics { tc: 200, tc_max: 211, vehicle_model: String::new(), ..ok }));
@@ -3912,6 +4076,20 @@ mod shm_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fuel_median_and_outliers() {
+        assert_eq!(median_f64(&[]), 0.0);
+        assert_eq!(median_f64(&[3.0, 1.0, 2.0]), 2.0);
+        assert_eq!(median_f64(&[4.0, 1.0, 3.0, 2.0]), 2.5);
+        // Moins de 3 mesures : tout passe.
+        assert!(fuel_lap_plausible(&[3.0, 3.1], 1.0));
+        // Dès 3 : un tour sous drapeau jaune (moitié de la conso) ou aberrant est écarté.
+        let h = [3.0, 3.1, 2.9];
+        assert!(fuel_lap_plausible(&h, 3.2));
+        assert!(!fuel_lap_plausible(&h, 1.2));
+        assert!(!fuel_lap_plausible(&h, 6.5));
+    }
 
     /// Une voiture qui roule de `from` à `to` (pas de 10 m), en changeant de
     /// secteur à `at`.

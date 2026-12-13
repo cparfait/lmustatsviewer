@@ -11,13 +11,12 @@
 
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, Globe } from "lucide-react";
 import { useAppStore } from "@/stores/app";
 import { getProvider } from "@/lib/ai/providers";
 import { findOllamaModel } from "@/lib/ai/providers/ollama";
 import { useModelList } from "@/lib/ai/useModelList";
 import { Switch } from "@/components/ui/switch";
-import { HelpTip, Tip } from "@/components/ui/tooltip";
+import { HelpTip } from "@/components/ui/tooltip";
 import { AiModelPicker } from "@/components/AiModelPicker";
 import { ProviderTabs } from "@/components/ProviderIcon";
 
@@ -75,44 +74,34 @@ export function VoiceCoachConfig() {
     }
   };
 
+  // Lignes d'un bloc à séparateurs (Config › Coach IA › En course) : le bloc porte le cadre.
   return (
     <>
-      <div className="flex items-center justify-between gap-3 py-2">
-        <div className="flex items-center gap-2">
-          <Cpu className="h-4 w-4 text-muted-foreground" />
-          <div>
-            <div className="text-sm font-medium"><HelpTip content={t("config.aiVoiceModelTip")}>{t("config.aiVoiceModel")}</HelpTip></div>
-            <div className="text-xs text-muted-foreground/70">
-              {t("config.aiVoiceModelHint")}
-            </div>
-            {/* L'IA réellement utilisée, dite en clair (pas seulement le nom du modèle). */}
-            {same && (
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {t("config.aiVoiceModelUsing", {
-                  model: `${getProvider(aiProvider)?.name ?? aiProvider} · ${aiModel || "—"}`,
-                })}
-              </div>
-            )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium leading-tight">
+            <HelpTip content={`${t("config.aiVoiceModelHint")}\n${t("config.aiVoiceModelTip")}`}>{t("config.aiVoiceModel")}</HelpTip>
           </div>
+          {/* L'IA réellement utilisée, dite en clair (pas seulement le nom du modèle). */}
+          {same && (
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">
+              {t("config.aiVoiceModelUsing", {
+                model: `${getProvider(aiProvider)?.name ?? aiProvider} · ${aiModel || "—"}`,
+              })}
+            </div>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="whitespace-nowrap text-xs text-muted-foreground">
-            {t("config.aiVoiceModelSame")}
-          </span>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2">
+          <span className="whitespace-nowrap text-xs text-muted-foreground">{t("config.aiVoiceModelSame")}</span>
           <Switch checked={same} onCheckedChange={toggleSame} />
-        </div>
+        </label>
       </div>
 
       {!same && (
-        <div className="ml-6 space-y-2.5 border-l border-primary/10 pl-3 pb-2">
-          {/* Fournisseur vocal */}
+        <>
+          {/* Fournisseur vocal : seuls les fournisseurs configurés (leur clé est sur leur carte). */}
           <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-1.5 text-sm">
-              <Tip content={t("config.aiVoiceProviderTip")} side="right">
-                <span className="cursor-help text-muted-foreground">
-                  <Globe className="h-3.5 w-3.5" />
-                </span>
-              </Tip>
+            <span className="text-sm font-medium leading-tight">
               <HelpTip content={t("config.aiVoiceProviderTip")}>{t("config.aiVoiceProvider")}</HelpTip>
             </span>
             <ProviderTabs
@@ -120,8 +109,6 @@ export function VoiceCoachConfig() {
               onChange={onProviderChange}
               ariaLabel={t("config.aiVoiceProvider")}
               className="justify-end"
-              // Seuls les fournisseurs CONFIGURÉS (cartes) sont proposés — leur
-              // clé est déjà saisie sur leur carte, rien à re-saisir ici.
               options={[
                 ...aiProviderList.map((id) => ({
                   id,
@@ -138,12 +125,7 @@ export function VoiceCoachConfig() {
 
           {/* Modèle vocal (sondé chez le fournisseur vocal) */}
           <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-1.5 text-sm">
-              <Tip content={t("config.aiModelTip")} side="right">
-                <span className="cursor-help text-muted-foreground">
-                  <Cpu className="h-3.5 w-3.5" />
-                </span>
-              </Tip>
+            <span className="text-sm font-medium leading-tight">
               <HelpTip content={t("config.aiModelTip")}>{t("config.aiVoiceModelPick")}</HelpTip>
             </span>
             <AiModelPicker
@@ -154,7 +136,7 @@ export function VoiceCoachConfig() {
               onRefresh={() => void refresh()}
             />
           </div>
-        </div>
+        </>
       )}
     </>
   );

@@ -92,7 +92,7 @@ export function SetupCompare() {
     setShared(null);
     setSharedFailed(false);
     community
-      .get<CommunitySharedSetupItem>("setups/item", { id: sharedId })
+      .setupItem(sharedId)
       .then((it) => {
         if (!alive) return;
         if (it) setShared(it);

@@ -22,20 +22,22 @@ import type { LiveStanding } from "@/lib/api";
 import { createStintLaps, stepStintLaps, stintStats } from "@/lib/stintLaps";
 import { splitChatLine, visibleChatLines, CHAT_FADE_AFTER_MS } from "@/lib/gameChat";
 import { dropIndex, moveItem } from "@/lib/useDragReorder";
+import { guessCircuit, rememberKey } from "@/lib/setupFileGuess";
 import type { Corner } from "@/lib/telemetry/corners";
 import {
   createStintState,
   resetStint,
   recordStintCorner,
   fuelAdvice,
-  liftCoastShortfall,
-  takeOutLapAdvice,
+  liftCoastMargin,
 } from "../../stint";
 import {
   createRiskState,
   resetRisk,
   noteCorner,
   recordTrackLimit,
+  holdRiskAdvice,
+  takeHeldRiskAdvice,
   classTargetAdvice,
 } from "../../risk";
 import {
@@ -59,6 +61,20 @@ const cm = (o: Partial<CornerMeasurement>) =>
   }) as unknown as CornerMeasurement;
 
 export function run(): void {
+  section("setups.fileImport.guessCircuit");
+  {
+    const F = ["Bahrain", "COTA", "Circuit Of The Americas", "Le Mans", "Lemans", "Monza", "Road Atlanta", "Silverstone", "Silverstonewec", "Spa", "Watkins Glen International", "Watkinsglen Short"];
+    eq(guessCircuit("GO_Spa_963_v2.zip", "Q.svm", F), "Spa", "Spa dans le nom de l'archive");
+    eq(guessCircuit("pack.zip", "Le Mans/Porsche/Race.svm", F), "Lemans", "Le Mans → dossier du jeu « Lemans »");
+    eq(guessCircuit("COTA_GT3.zip", "q.svm", F), "Circuit Of The Americas", "COTA → vrai dossier, pas l'ancien « COTA »");
+    eq(guessCircuit("HYMO-watkins-glen_bmw.zip", "r.svm", F), "Watkins Glen International", "Watkins Glen");
+    eq(guessCircuit("Silverstone_LMP2.svm", "Silverstone_LMP2.svm", F), "Silverstone", "Silverstone, pas la variante WEC");
+    eq(guessCircuit("RoadAtlanta_Q.svm", "RoadAtlanta_Q.svm", F), "Road Atlanta", "repli : dossier écrit tel quel");
+    eq(guessCircuit("space_setup.zip", "a.svm", F), null, "« space » n'est pas Spa : non reconnu");
+    eq(guessCircuit("Ferrari_499P.zip", "Q.svm", F), null, "aucun indice : non reconnu");
+    eq(guessCircuit("Ferrari_499P_v3.zip", "Q.svm", F, { [rememberKey("Ferrari_499P_v1.zip")]: "Monza" }), "Monza", "choix manuel retenu, même archive en nouvelle version");
+    eq(guessCircuit("Ferrari.zip", "Q.svm", F, { ferrari: "Imola" }), null, "choix retenu d'un dossier disparu : ignoré");
+  }
   // ── P5.1 heatmap des pertes ──
   section("analysis.lossColor");
   eq(lossColor(null), "#94a3b8", "null → grey");
@@ -122,28 +138,32 @@ export function run(): void {
     for (let i = 0; i < 8; i++) ok(pass(st, 80, 0.5) === null, "trafic → passage ignoré");
     eq(st.corners.has("b"), false, "aucun échantillon retenu sous trafic");
   }
-  section("stint.liftCoastShortfall");
+  section("stint.liftCoastMargin");
   {
-    eq(liftCoastShortfall(null, 10), null, "tours restants inconnus → null");
-    eq(liftCoastShortfall(12, 0), null, "autonomie inconnue → null");
-    eq(liftCoastShortfall(10, 12), null, "carburant suffisant → null");
-    // Le cas corrigé : course d'endurance à ravitaillement, manque énorme dès le
-    // 1ᵉʳ tour. Lever le pied n'y changera rien, il faut s'arrêter.
-    eq(liftCoastShortfall(120, 14), null, "manque hors de portée → null");
-    eq(liftCoastShortfall(12, 10), 2, "manque de 2 tours → rattrapable");
-    eq(liftCoastShortfall(12, 11.5), 0.5, "manque d'un demi-tour → rattrapable");
+    eq(liftCoastMargin(null, 10), null, "tours restants inconnus → null");
+    eq(liftCoastMargin(12, 0), null, "autonomie inconnue → null");
+    eq(liftCoastMargin(12, null), null, "autonomie absente → null");
+    eq(liftCoastMargin(10, 14), null, "marge confortable → null");
+    // Arrêt requis : l'ingénieur dit « rentre », le coach ne dit pas « lève le pied ».
+    eq(liftCoastMargin(120, 14), null, "endurance à ravitaillement → null");
+    eq(liftCoastMargin(12, 11.5), null, "manque d'un demi-tour → arrêt, null");
+    // Seuil de « je peux pousser ? » : 0,6 tour + 3 % des tours restants (10 → 0,9).
+    eq(liftCoastMargin(10, 10.5), 0.5, "finit sans arrêt mais juste → marge");
+    eq(liftCoastMargin(10, 10), 0, "pile à l'arrivée → marge nulle");
+    eq(liftCoastMargin(10, 11), null, "marge d'un tour → null");
   }
-  section("stint.fuel/outlap");
+  section("stint.fuel");
   {
     const st = createStintState();
-    ok(fuelAdvice(st, { shortfallLaps: null, lapNum: 5, onThrottle: true }) === null, "pas de manque → null");
-    ok(fuelAdvice(st, { shortfallLaps: 2, lapNum: 5, onThrottle: false }) === null, "hors haute charge → null");
-    ok(fuelAdvice(st, { shortfallLaps: 2, lapNum: 5, onThrottle: true })?.kind === "lift-coast", "manque → lift-coast");
-    ok(fuelAdvice(st, { shortfallLaps: 2, lapNum: 6, onThrottle: true }) === null, "cooldown blocks");
-    ok(fuelAdvice(st, { shortfallLaps: 2, lapNum: 8, onThrottle: true })?.kind === "lift-coast", "after cooldown");
-    resetStint(st, { outLap: true });
-    ok(takeOutLapAdvice(st)?.kind === "out-lap", "out-lap once");
-    ok(takeOutLapAdvice(st) === null, "out-lap consumed");
+    ok(fuelAdvice(st, { marginLaps: null, lapNum: 5, onThrottle: true }) === null, "pas de manque → null");
+    ok(fuelAdvice(st, { marginLaps: 2, lapNum: 5, onThrottle: false }) === null, "hors haute charge → null");
+    ok(fuelAdvice(st, { marginLaps: 2, lapNum: 5, onThrottle: true })?.kind === "lift-coast", "manque → lift-coast");
+    ok(fuelAdvice(st, { marginLaps: 2, lapNum: 6, onThrottle: true }) === null, "cooldown blocks");
+    ok(fuelAdvice(st, { marginLaps: 2, lapNum: 8, onThrottle: true })?.kind === "lift-coast", "after cooldown");
+    eq(fuelAdvice(createStintState(), { marginLaps: 0.5, lapNum: 1, onThrottle: true })?.suffix, "vStintLiftCoast", "essence → phrase carburant");
+    eq(fuelAdvice(createStintState(), { marginLaps: 0.5, lapNum: 1, onThrottle: true, energy: true })?.suffix, "vStintLiftCoastEnergy", "énergie → phrase énergie");
+    resetStint(st);
+    ok(fuelAdvice(st, { marginLaps: 2, lapNum: 9, onThrottle: true })?.kind === "lift-coast", "reset → cooldown réarmé");
   }
 
   // ── P5.4 risque + cible classe ──
@@ -173,6 +193,22 @@ export function run(): void {
     const r = recordTrackLimit(st, 3, driving);
     ok(r != null && r.corner === 9, "coupures attribuées à T9, pas à T8");
     eq(st.corners.has("t8"), false, "T8 n'a rien accumulé");
+  }
+  section("risk.trackLimits.held");
+  {
+    // L'alerte n'est pas dite sur la coupure (l'ingénieur vient d'annoncer
+    // « n sur max ») : gardée, elle sort à l'approche de son virage.
+    const st = createRiskState();
+    const r = recordTrackLimit(st, 0) ?? recordTrackLimit(st, 3, { uid: "t5", n: 5 });
+    ok(r != null && r.corner === 5, "alerte T5");
+    holdRiskAdvice(st, r!);
+    ok(takeHeldRiskAdvice(st, "t6") === null, "pas avant T6");
+    ok(takeHeldRiskAdvice(st, undefined) === null, "virage inconnu → rien");
+    ok(takeHeldRiskAdvice(st, "t5")?.corner === 5, "dite à l'approche de T5");
+    ok(takeHeldRiskAdvice(st, "t5") === null, "une seule fois");
+    holdRiskAdvice(st, r!);
+    resetRisk(st);
+    ok(takeHeldRiskAdvice(st, "t5") === null, "oubliée au reset");
   }
   section("risk.classTarget");
   {

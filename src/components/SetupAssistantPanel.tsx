@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, CheckCircle2, FlaskConical, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
-import { applyStep, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
+import { applyStep, appliedDelta, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
 import { applyToWorkingVersion } from "@/lib/setupVersion";
@@ -46,13 +47,20 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
 
   // Limites réelles des réglages, si le pont REST vient de les lire (joueur en
   // piste). Ouvrir ce panneau n'interroge jamais le jeu.
+  // Autre setup ouvert dans la même fiche : rien de l'ancien ne sert au nouveau, et une
+  // réponse tardive de l'ancien ne l'écrase pas.
   useEffect(() => {
     if (!isTauri()) return;
-    void live
-      .garageBounds()
-      .then((b) => setBounds(fresh(b)))
+    let alive = true;
+    setBounds(null);
+    setTable(undefined);
+    void garageBoundsFor(entry.car, svm)
+      .then((b) => alive && setBounds(b))
       .catch(() => {});
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [entry.id, entry.car, svm]);
 
   // Table des crans de la voiture : retrouve l'index des réglages restés « par
   // défaut » (le fichier n'en garde que l'affichage), sinon ils seraient ignorés.
@@ -77,11 +85,14 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
     setBusy(true);
     try {
       const steps = stepsFor(severity);
-      const sign = `${r.dir > 0 ? "+" : "−"}${steps}`;
+      const patches = applyStep(svm, r, steps);
+      // La note dit les crans vraiment écrits (près d'une butée, « +2 » n'en écrit qu'un).
+      const done = appliedDelta(patches, r.values) || r.dir * steps;
+      const sign = `${done > 0 ? "+" : "−"}${Math.abs(done)}`;
       // Version de travail pas encore roulée : modifiée sur place ; sinon nouvelle version.
       const { setup, reused } = await applyToWorkingVersion({
         entry,
-        patches: applyStep(svm, r, steps),
+        patches,
         label: `${paramLabel(r.values[0].key)} ${sign} (${symptomLabel})`,
         notes,
       });

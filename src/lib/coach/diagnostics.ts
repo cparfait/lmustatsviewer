@@ -65,7 +65,8 @@ export type MuteReason =
 export type DiagResult =
   | { kind: "diagnostic"; diag: CoachDiagnostic }
   | { kind: "muted"; reason: MuteReason }
-  | { kind: "none" };
+  /** `unjudged` : rien n'a été jugé (étalonnage, erreur pas encore confirmée) — pas « propre ». */
+  | { kind: "none"; unjudged?: "calibrating" | "pending" };
 
 /** Diagnostic structuré (la formulation voix/widget est P2.2/P2.3). */
 export interface CoachDiagnostic {
@@ -134,7 +135,7 @@ const HIST_MAX = 8;
 /** Écart de relâché du frein (m) au-delà duquel on parle de trail perdu. */
 const TRAIL_M = 20;
 /** Impact magnitude au-delà duquel la fenêtre est mutée (unité brute LMU, à calibrer). */
-const IMPACT_MUTE = 100;
+export const IMPACT_MUTE = 100;
 /** Gomme restante (%) sous laquelle les seuils s'élargissent (diagnostic « usure »). */
 const WEAR_WIDEN_PCT = 30;
 /** Facteur d'élargissement des seuils sur pneus usés. */
@@ -299,7 +300,8 @@ function paceHits(
   tg: PaceTargets,
 ): Partial<Record<PaceCode, boolean>> {
   const hit: Partial<Record<PaceCode, boolean>> = {};
-  hit["brake-timing"] = Math.abs(m.brakeDist - tg.brakeDist) > thr.distThr;
+  // Pas de freinage (virage pris à fond) : rien à comparer, pas « freine 150 m plus tard ».
+  hit["brake-timing"] = !m.noBrake && Math.abs(m.brakeDist - tg.brakeDist) > thr.distThr;
   hit["over-slow"] = tg.vmin - m.vmin > thr.vThr && !m.lockupProxy;
   hit["entry-too-fast"] = m.vmin > tg.vmin + thr.vThr && m.vexit < tg.vexit - thr.vThr;
   hit["late-throttle"] = m.fullThrottleDist - tg.fullThrottleDist > thr.distThr;
@@ -426,12 +428,12 @@ export function diagnoseCorner(
   // 3) Ce passage alimente la base σ de pace **uniquement s'il est dans le seuil** :
   //    un écart armé ne doit pas gonfler sa propre dispersion (sinon la confirmation
   //    au 2ᵉ passage retombe sous 2σ). `dtHist` reste complet → nourrit la constance.
-  if (!hits2["brake-timing"]) push(cs.brakeHist, m.brakeDist);
+  if (!hits2["brake-timing"] && !m.noBrake) push(cs.brakeHist, m.brakeDist);
   if (!hits2["over-slow"] && !hits2["entry-too-fast"]) push(cs.vminHist, m.vmin);
   if (m.dtVsRef !== null) push(cs.dtHist, m.dtVsRef);
 
   // 4) Calibration : au moins 3 tours valides avant tout message (§7).
-  if (cfg.calibrationLaps < 3) return { kind: "none" };
+  if (cfg.calibrationLaps < 3) return { kind: "none", unjudged: "calibrating" };
 
   const binary = arm === "lockup" || arm === "wheelspin";
 
@@ -462,7 +464,7 @@ export function diagnoseCorner(
       cs.pendingCount = 0;
       return emit(m, cs, arm, effTargets, usingShort);
     }
-    return { kind: "none" };
+    return { kind: "none", unjudged: "pending" };
   }
 
   cs.pending = null;

@@ -150,7 +150,7 @@ export async function importShared(
    */
   chooseName?: (proposed: string, item: CommunitySharedSetupItem, taken: string[]) => Promise<string | null>,
 ): Promise<SetupEntry | null> {
-  const item = await community.get<CommunitySharedSetupItem>("setups/item", { id: s.id, download: 1 });
+  const item = await community.setupItem(s.id, true);
   if (!item) throw new Error("not_found");
   const taken = (await setupsApi.entries(null, item.track).catch(() => [])).map((e) => e.name);
   const proposed = importName(item, taken);

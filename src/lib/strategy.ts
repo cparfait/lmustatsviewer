@@ -27,6 +27,25 @@ export interface StrategySnapshot {
 }
 
 /**
+ * Tours de retard du joueur sur le leader (0 si inconnu). Course au nombre de tours :
+ * la course finit quand le LEADER boucle le dernier tour, une voiture attardée en
+ * fait donc moins que `max_laps - tours faits`.
+ */
+export function lapsBehindLeader(d: Pick<LiveData, "standings"> | null | undefined): number {
+  const me = d?.standings.find((s) => s.is_player);
+  return Math.max(0, me?.laps_behind_leader ?? 0);
+}
+
+/**
+ * Tours restants d'une course au nombre de tours, pour une voiture qui a fait
+ * `done` tours avec `behind` tours de retard ; null hors course au tour.
+ */
+export function raceLapsLeft(sc: LiveData["session"], done: number, behind = 0): number | null {
+  if (!sc || !(sc.max_laps > 0 && sc.max_laps < 1000)) return null;
+  return sc.max_laps - done - Math.max(0, behind);
+}
+
+/**
  * Bilan stratégie depuis un snapshot live. `null` tant que la conso n'est pas
  * mesurée (< 2 franchissements de ligne) ou hors session.
  */
@@ -34,6 +53,7 @@ export function computeStrategy(
   sc: LiveData["session"],
   player: LiveData["player"],
   tel: LiveData["telemetry"],
+  lapsBehind = 0,
 ): StrategySnapshot | null {
   if (!sc || !tel || tel.fuel_consumption <= 0) return null;
 
@@ -41,7 +61,7 @@ export function computeStrategy(
   // entamé au drapeau). max_laps >= 1000 = sentinelle « course au temps ».
   let sessionLapsLeft: number | null = null;
   if (sc.max_laps > 0 && sc.max_laps < 1000) {
-    const left = sc.max_laps - (player?.total_laps ?? 0);
+    const left = sc.max_laps - (player?.total_laps ?? 0) - Math.max(0, lapsBehind);
     if (left > 0) sessionLapsLeft = left;
   } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
     const lapTime = paceLapTime(player?.last_lap_time ?? 0, player?.best_lap_time ?? 0);

@@ -111,9 +111,10 @@ export function scopedPosition(standings: LiveStanding[], classScope: boolean): 
     cls: null,
     ahead,
     behind,
-    // Général : écarts fournis par le jeu (au précédent / au leader).
-    gapAhead: pos > 1 ? pos0(me.time_behind_next) : null,
-    gapBehind: behind ? pos0(behind.time_behind_next) : null,
-    gapLeader: pos > 1 ? pos0(me.time_behind_leader) : null,
+    // Général : écarts fournis par le jeu (au précédent / au leader), seulement au même
+    // tour — sinon le jeu donne un temps sans les tours (« leader à 12 s » à un tour).
+    gapAhead: pos > 1 && ahead && ahead.laps_behind_leader === me.laps_behind_leader ? pos0(me.time_behind_next) : null,
+    gapBehind: behind && behind.laps_behind_leader === me.laps_behind_leader ? pos0(behind.time_behind_next) : null,
+    gapLeader: pos > 1 && me.laps_behind_leader === 0 ? pos0(me.time_behind_leader) : null,
   };
 }

@@ -1,0 +1,1300 @@
+Abandon, c'est rageant ; on regarde ça à froid.
+Abandon. On débriefe à froid et on revient plus fort.
+Accélère, tu roules trop lentement
+Algarve International Circuit
+Allume tes phares, ils sont obligatoires
+Annonces activées
+Après le freinage
+Arrêt
+Arrêt au stand effectué
+Arrêt d'environ
+Arrêt terminé, bon relais
+Assez pour finir, marge
+Attends, je vérifie et je te redis
+Attention
+Attention derrière, il revient sur toi
+Attention, c'est un setup de qualif qui est chargé
+Attention, il ne reste que
+Attention, l'essence finira avant l'énergie.
+Attention, l'essence lâchera avant l'énergie
+Attention, la piste devient glissante
+Attention, pneus froids
+Attention, surchauffe moteur
+Attention, ton ratio d'essence est à
+Attention, tu es sous attaque
+Attention, tu roules trop lentement
+Attention, une voiture arrive à ta sortie de box.
+Attention, voiture à contresens devant
+Attention, voiture à l'arrêt sur la piste devant
+Au
+Au plein : de quoi finir, marge comprise
+Au plein, ça ne suffit pas : il faudra tenir
+Aucun ordre à annuler
+Aucun rappel régulier en cours
+Aucune alerte en cours
+Aucune option du menu ne correspond
+Aucune pénalité en cours
+Autodromo Enzo e Dino Ferrari
+Autodromo Nazionale Monza
+Autódromo José Carlos Pace
+Avant une course, passe par Stratégie. Tu y prépares ton programme d'essais, puis ta feuille de relais : carburant, pneus et arrêts au stand, calculés pour la durée de la course.
+Avertissement de la direction de course, reste propre
+Avertissement pour conduite antisportive, calme le jeu
+Aéro abîmée
+Bahrain
+Bahrain Endurance Circuit
+Bahrain International Circuit
+Bahrain Outer Circuit
+Bahrain Paddock Circuit
+Barcelona
+Batterie
+Batterie pleine tout le tour : tu peux déployer davantage
+Batterie à
+Beau boulot.
+Bien joué
+Bien joué, tu passes P
+Bien joué.
+Bilan : voiture équilibrée, rien à corriger.
+Bleu, laisse-le passer
+Bleu, laisse-le passer maintenant ou on prend une pénalité
+Box !
+Box, box ! Carburant critique, rentre ce tour
+Box, box ! Rentre ce tour, carburant critique
+Box, box. Arrêt aux stands demandé
+Box, box. Demande d'arrêt reçue
+Box, box. On t'attend aux stands
+C'est bon, go ! Limiteur jusqu'à la sortie
+C'est bon, pénalité purgée
+C'est effacé
+C'est effacé, une alerte annulée
+C'est fait, arrêt bouclé
+C'est l'heure
+C'est le dernier tour
+C'est mouillé maintenant, prudence
+C'est noté
+C'est noté au stand
+C'est noté, je te le redis tous les
+C'est noté, je te le redis à chaque tour
+C'est parti, drapeau vert
+C'est reparti, relance
+C'est toi
+C'est toi qui mènes
+C'est ton meilleur tour à vie ici
+C'est ça, le
+COTA National Circuit
+Carburant : environ
+Carburant juste : lève le pied en fin de ligne droite
+Ce tour ne comptera pas, il est annulé
+Celui-là ne compte pas, on oublie
+Change
+Change les quatre pneus
+Changement de pilote : Julie prend le volant.
+Changement de pilote au volant
+Circuit de Barcelona
+Circuit de Spa-Francorchamps
+Circuit de la Sarthe
+Circuit de la Sarthe Mulsanne
+Circuit of the Americas
+Coach indisponible : vérifie la clé API du coach dans la configuration
+Coach indisponible : vérifie le modèle du coach dans la configuration
+Coach vocal incomplet : choisis un modèle dans la configuration.
+Compris, j'arrête les rappels à chaque tour
+Compris, je ne te parle plus que de sécurité pendant la bagarre
+Compris, je reprends les annonces normales
+Compris, juste l'essentiel
+Compris, on ramène la voiture : sécurité et stratégie seulement
+Compris, on reste dehors
+Compris, silence radio jusqu'au tour
+Compris, silence radio sauf sécurité
+Conditions différentes de la référence
+Conditions mixtes par rapport à la référence
+Conditions plus dures : 20 litres d'essence en plus. Une partie de l'écart vient de là.
+Conditions plus dures que la référence
+Conditions plus faciles que la référence
+Conduite antisportive, on a un avertissement, calme-toi
+Configuration rassemble les réglages de l’application. Le menu de gauche donne accès au jeu et à ton profil, à l’affichage, à l’ingénieur radio, au Coach IA et aux setups.
+Coupure comptée
+Course finie, mais on est disqualifiés ; on regardera pourquoi à froid.
+Crevaison
+Crevaison !
+Crevaison arrière droite !
+Crevaison arrière gauche !
+Crevaison avant droite !
+Crevaison avant gauche !
+Crevaison à l'
+Crevaison à l'arrière droite !
+Crevaison à l'arrière gauche !
+Crevaison à l'avant droite !
+Crevaison à l'avant gauche !
+Crevaison, crevaison !
+D'ici, je ne peux pas le faire.
+Damier, P
+Damier, c'est fini. Ramène la voiture tranquillement au stand.
+Damier, la course est finie.
+Dans Configuration, ouvre Ingénieur radio. Une fois activé, il annonce le carburant, les pneus, les écarts et les drapeaux. Maintiens ta touche Parler pour lui poser une question.
+Dans Sessions, tu retrouves tout ton historique : essais, qualifications et courses. Clique sur un circuit ou une voiture pour filtrer la liste. En course, ta place est toujours comptée dans ta classe. Ouvre une session pour voir le classement complet, tes tours et les incidents.
+Dans Setups, retrouve tes réglages par voiture et par circuit. Tu peux les annoter, les comparer et les lier à tes sessions. Une fois le partage activé, publie un setup depuis sa fiche pour que la communauté puisse le télécharger.
+Dans la communauté, le meilleur temps de ta classe au sec est
+Daytona International Speedway
+Daytona International Speedway Road Course
+De quoi finir, mais juste
+De quoi finir, marge comprise
+Dernier cinquième de course, rien ne te retient : attaque !
+Dernier tour de la course
+Dernier tour pour purger ta pénalité, rentre au prochain passage
+Dernier tour, on ramène ça
+Dernière minute de course
+Dernière minute, on tient
+Derrière
+Deux
+Deux secondes, je regarde ça
+Deuxième coupure au virage 9 : forcer là ne paie pas.
+Devant
+Devant à
+Devant à 1,2, derrière à 2,5.
+Devant, ça tournait en
+Dis oui pour confirmer
+Disqualification. On en reparle à froid.
+Disqualifié
+Disqualifié : conduite sans phares de nuit
+Disqualifié : drive-through non effectué
+Disqualifié : décision de la direction de course
+Disqualifié : nombre de tours dépassé
+Disqualifié : stop and go non effectué
+Dix secondes, on part en formation, prêt
+Donnée indisponible
+Drapeau bleu, facilite le dépassement
+Drapeau bleu, laisse passer
+Drapeau bleu, laisse passer maintenant ou c'est la pénalité
+Drapeau jaune, attention
+Drapeau rouge, course interrompue
+Drapeau vert, c'est parti
+Drapeau à damier ! P 3 dans ta classe, sur le podium. Meilleur tour en 3 minutes 28, un arrêt.
+Drapeau à damier, c'est fini.
+Drapeau à damier, course terminée. Rentre tranquillement au stand.
+Drive-through pour excès de vitesse dans les stands.
+Drive-through reçu
+Drive-through reçu : conduite dangereuse
+Drive-through reçu : contact avec une autre voiture
+Drive-through reçu : coupure de piste
+Drive-through reçu : drapeaux bleus ignorés
+Drive-through reçu : drapeaux jaunes non respectés
+Drive-through reçu : départ anticipé
+Drive-through reçu : dépassement avant le drapeau vert
+Drive-through reçu : excès de vitesse dans la voie des stands
+Drive-through reçu : infraction
+Drive-through reçu : procédure de voiture de sécurité non respectée
+Drive-through reçu : relais trop long
+Drive-through reçu : retour en piste dangereux
+Drive-through reçu : sortie de stand dangereuse
+Drive-through reçu : sortie des stands au feu rouge
+Drive-through reçu : énergie virtuelle dépassée
+Dégâts aéro
+Dégâts de suspension, arrière droite
+Dégâts de suspension, arrière gauche
+Dégâts de suspension, arrière gauche, arrière droite
+Dégâts de suspension, avant droite
+Dégâts de suspension, avant droite, arrière droite
+Dégâts de suspension, avant droite, arrière gauche
+Dégâts de suspension, avant droite, arrière gauche, arrière droite
+Dégâts de suspension, avant gauche
+Dégâts de suspension, avant gauche, arrière droite
+Dégâts de suspension, avant gauche, arrière gauche
+Dégâts de suspension, avant gauche, arrière gauche, arrière droite
+Dégâts de suspension, avant gauche, avant droite
+Dégâts de suspension, avant gauche, avant droite, arrière droite
+Dégâts de suspension, avant gauche, avant droite, arrière gauche
+Dégâts de suspension, avant gauche, avant droite, arrière gauche, arrière droite
+Dégâts importants
+Départ du tour de formation dans trente secondes
+Désolé, j'ai pas compris
+Désolé, je comprends pas la question
+Elle fait ça où : entrée, milieu ou sortie de virage ?
+Elles tiendront jusqu'à la fin
+En position de podium, P
+En tête
+En tête en
+En économisant
+Encore
+Encore environ
+Encore propre au
+Encore un arrêt pour finir
+Enlève le limiteur !
+Entrée des stands dans cinq secondes.
+Entrée des stands toute proche, prépare le limiteur
+Entrée des stands, mets le limiteur
+Et voilà, tu sais tout ! Ce point d'interrogation, en haut à droite, rouvre cette visite et liste tous les raccourcis. Bonne route, et à tout à l'heure en piste !
+Fenêtre d'arrêt ouverte : tu peux rentrer jusqu'au tour
+Fin de course, plus rien à gérer : attaque !
+Fin de la pluie prévue
+Fin de neutralisation ce tour, prépare la relance
+Freins : avant
+Freins en surchauffe
+Fuji
+Fuji Speedway
+Fuji Speedway Classic
+Full course yellow
+Full course yellow dans dix secondes, prépare-toi à ralentir
+G T E
+GT trois
+Go, go ! Limiteur jusqu'à la ligne
+Gommes froides, prudence ce tour
+Gommes sales, attention au prochain freinage
+Grand Prix of Long Beach
+Grosse casse, attention
+Groupe de
+Hors fenêtre de pression
+Hypercar
+Hypercar sur toi dans quinze secondes, au virage 4.
+Il commence à pleuvoir
+Il est dans ta seconde, derrière
+Il est à moins d'une seconde devant
+Il faudra ravitailler pour finir
+Il me faut le coach IA pour ça, et je n'arrive pas à le joindre
+Il me manque des données pour calculer ce réglage
+Il ne reste qu'un seul train de neufs
+Il reste
+Il te faut
+Il te manque
+Il te reste environ
+Imola
+Innovative
+J'ai mal saisi ta phrase, répète ?
+J'ai réglé le stand pour ta pénalité
+J'écoute, vas-y
+Jaune secteur
+Je laisse ça de côté pour l'instant.
+Je le règle ? Dis oui et c'est fait
+Je me tais : les derniers passages ont eu des incidents, je ne peux pas les comparer
+Je me tais : pas encore de tour de référence propre.
+Je me tais pour l'instant : il me faut d'abord un tour propre comme référence
+Je me tais sous drapeau jaune
+Je me tais à cause du trafic : impossible de mesurer proprement
+Je mets
+Je n'ai pas ce chiffre, je préfère ne pas te le donner au hasard.
+Je n'ai pas compris l'alerte. Dis par exemple : préviens-moi quand il reste dix minutes
+Je n'ai pas compris l'heure du réveil
+Je n'ai pas de chiffre sûr là-dessus pour l'instant.
+Je n'ai pas de réponse solide à ça : tu cherches quoi, précisément ?
+Je n'ai pas de réponse sûre : précise ta question ?
+Je n'ai pas de réponse toute faite à cette question. Pour les questions ouvertes, configure le Coach IA.
+Je n'ai pas encore mesuré ton ratio, donne-moi une valeur
+Je n'ai peut-être pas bien entendu, tu me le redis ?
+Je n'arrive pas à identifier cette voiture
+Je ne peux lire le menu des stands qu'en piste
+Je ne peux pas faire ça d'ici.
+Je ne trouve pas ce réglage dans le menu des stands
+Je ne vois pas encore les virages, fais un tour
+Je prends encore tes repères, les conseils arrivent dans un tour ou deux
+Je préfère ne pas me tromper : tu peux répéter ?
+Je regarde les prochains passages.
+Je répète
+Je répète :
+Je répète : box à la fin de ce tour.
+Je t'écoute
+Je te connais ici
+Je te connais ici :
+Je te dis ça après le virage
+Je te réponds après le freinage
+Je vais te faire le tour du propriétaire, menu par menu, de gauche à droite. Pour avancer, clique sur Suivant ou utilise les flèches du clavier. Et si tu veux arrêter, appuie sur Échap : tu pourras reprendre la visite quand tu veux.
+L'entrée des stands arrive, limiteur prêt
+L'écart peut jouer dans les deux sens
+L'équipe est prête, on t'attend au stand
+L'équipe t'attend au stand
+LMP deux
+LMP trois
+La P
+La batterie reste pleine : déploie plus
+La dernière fois, ton chantier était le virage
+La moitié de la course est faite
+La page Coach IA analyse tes sessions et répond à tes questions de pilotage. Pour choisir un fournisseur et renseigner sa clé si nécessaire, ouvre Configuration, rubrique Coach IA.
+La piste commence à sécher
+La piste devient piégeuse, attention
+La piste est maintenant mouillée
+La piste se mouille de plus en plus : pense aux pneus pluie au prochain arrêt
+La piste sèche
+La piste sèche : les slicks redeviennent plus rapides
+La pluie commence
+La pluie devrait s'arrêter
+La pluie redouble
+La pluie s'arrête, la piste sèche
+La pluie s'intensifie
+La pression baisse
+La suspension a pris, arrière droite
+La suspension a pris, arrière gauche
+La suspension a pris, arrière gauche, arrière droite
+La suspension a pris, avant droite
+La suspension a pris, avant droite, arrière droite
+La suspension a pris, avant droite, arrière gauche
+La suspension a pris, avant droite, arrière gauche, arrière droite
+La suspension a pris, avant gauche
+La suspension a pris, avant gauche, arrière droite
+La suspension a pris, avant gauche, arrière gauche
+La suspension a pris, avant gauche, arrière gauche, arrière droite
+La suspension a pris, avant gauche, avant droite
+La suspension a pris, avant gauche, avant droite, arrière droite
+La suspension a pris, avant gauche, avant droite, arrière gauche
+La suspension a pris, avant gauche, avant droite, arrière gauche, arrière droite
+La télémétrie, c'est l'analyse fine de tes tours : vitesse, freinage, accélérateur et trajectoire. Compare deux tours et tu verras exactement où tu perds du temps, virage par virage. Pense juste à activer l'enregistrement dans les options du jeu.
+La victoire, énorme !
+La voiture de sécurité rentre ce tour, prépare la relance
+La voiture de sécurité rentre ce tour, prépare-toi à relancer
+La voiture derrière est à
+La voiture devant est à
+La voiture juste devant abandonne : une place de gagnée
+Laisse passer tout de suite, sinon pénalité
+Le Mans
+Le Mans. Ton record ici avec cette voiture : 3 minutes 29. À reprendre : le freinage d'Arnage.
+Le bouton Lancer LMU ouvre Leuman ultimète. Il devient vert dès que l’application détecte que le jeu tourne. Tes outils sélectionnés peuvent aussi s’ouvrir avec le jeu. Active le lanceur dans Configuration, rubrique Le jeu et moi.
+Le jeu n'a pas confirmé le réglage du menu des stands
+Le jeu n'a pas confirmé le réglage, vérifie le menu des stands
+Le leader est à
+Le menu Live, c'est pour quand tu roules : classement en temps réel, télémétrie, carte et coach, idéal sur un deuxième écran. Il demande un petit plugin dans le jeu ; l'application t'aide à l'installer. Cette page s'ouvre en plein écran : on la gardera pour ta prochaine séance.
+Le menu des stands ne permet pas de choisir ces roues-là
+Le menu ne descend pas sous
+Le moteur chauffe
+Le moteur surchauffe, attention
+Le repère suivant, c'est
+Le secteur
+Le setup
+Les classements te disent où tu te situes. Ton rang parmi les autres pilotes de l'application, circuit par circuit et classe par classe, et la comparaison avec les temps de référence. Partager tes tours reste un choix : c'est toi qui décides, dans la configuration.
+Les freins chauffent trop
+Les oveurlaid, ce sont des petits panneaux posés par-dessus le jeu : écarts, pneus, carburant, pédales, carte. Active ceux que tu veux, place-les à la souris, et choisis quand ils s'affichent. Ils marchent aussi en réalité virtuelle et dans tes logiciels de streaming.
+Les pneus chauffent trop
+Les pneus décrochent, tu perds
+Les pneus lâchent
+Les pneus sont au bout
+Les pneus sont prêts, c'est maintenant
+Les premiers tournaient en
+Les pressions sont bonnes
+Les réglages du stand depuis l'app sont désactivés. Active les écritures dans le jeu dans la configuration
+Les stands sont fermés
+Les stands sont ouverts
+Libre
+Libre à droite
+Libre à gauche
+Limites de piste
+Limites de piste, trois sur quatre. Attention, la prochaine coûte une pénalité.
+Limiteur !
+Limiteur ! Tu entres dans les stands
+Limiteur ! Tu es dans la voie des stands
+Limiteur toujours actif !
+Limiteur toujours mis, coupe-le
+Lusail International Circuit
+Lusail Short Circuit
+Là où tu perds le plus
+Là-dessus, je n'ai pas de donnée fiable.
+Là-dessus, je n'ai rien de fiable : précise ce que tu veux savoir ?
+Martin est à moins d'une seconde devant.
+Mauvais sens !
+Maximum de tours autorisés atteint, rentre aux stands
+Meilleur temps de la communauté dans ta classe, au sec
+Meilleur temps de la session pour toi
+Meilleur temps de ta classe pour toi
+Meilleur tour
+Meilleur tour de la catégorie en session !
+Meilleur tour de la session : c'est toi
+Meilleur tour de ta classe : c'est toi
+Meilleur tour personnel,
+Menu des stands réglé pour purger la pénalité
+Merci pour la course.
+Mi-course
+Michelin Raceway Road Atlanta
+Moins d'une seconde sur le pilote devant
+Monza Curva Grande Circuit
+Moteur chaud, surveille-le
+Moyenne du tour
+Ne dépasse pas la voiture de sécurité
+Neutralisation : rentre maintenant, l'arrêt coûte peu
+Neutralisation : reste dehors, rien à gagner au stand
+Neutralisation imminente : prépare-toi à ralentir, dix secondes
+Neutralisation, stands ouverts : rentre ce tour.
+Note enregistrée pour le virage
+Note non enregistrée, parle un peu plus longtemps
+Nous voilà sur
+Nouveau record communautaire
+Nouveau record personnel ici
+Ok, on repart, je garde un œil sur les dégâts
+Ok, on repart, je surveille les dégâts
+On a de gros dégâts
+On a de quoi finir, mais c'est serré
+On a déjà roulé ici
+On a déjà roulé ici :
+On a perdu de l'appui, dégâts à
+On a perdu la roue
+On a perdu la roue arrière droite, rentre aux stands
+On a perdu la roue arrière gauche, rentre aux stands
+On a perdu la roue avant droite, rentre aux stands
+On a perdu la roue avant gauche, rentre aux stands
+On a perdu une roue, rentre aux stands
+On a pris une pénalité
+On arrive sur
+On commence par ton profil. C'est ta carrière de pilote en un coup d'œil : tes sessions, ton temps de piste, tes victoires et tes podiums, en ligne comme hors ligne. Plus bas, ta régularité sur l'année et les temps forts de ta saison.
+On est juste en essence, lève en bout de ligne droite
+On est prêts au stand, on t'attend
+On est à mi-course
+On finit P
+On repart, limiteur jusqu'à la sortie
+On reste en piste pendant la neutralisation
+On verra ça plus tard, je laisse pour le moment.
+Ordre annulé, je ne touche à rien
+Ordre du stand pas compris. Dis par exemple : le plein, quatre pneus médium, répare tout
+Oui ?
+Oui, je t'écoute
+P 1, on l'a fait !
+P 4 dans ta classe.
+Paquet de
+Pas assez d'essence pour finir, il faudra ravitailler
+Pas besoin de changer de pneus : ils tiendront le prochain relais
+Pas besoin de pneus : ils tiendront jusqu'à l'arrivée
+Pas compris, demande-moi autrement
+Pas compris, redis-moi ça
+Pas d'arrêt nécessaire, tu as de quoi finir
+Pas de durs sur cette voiture
+Pas de dépassement de la voiture de sécurité
+Pas de médiums sur cette voiture
+Pas de pneus pluie sur cette voiture
+Pas de prévision météo disponible
+Pas de session en cours
+Pas de session en cours pour enregistrer une note
+Pas de stratégie enregistrée : prépare la feuille de relais dans la page Stratégie
+Pas de système hybride sur cette voiture
+Pas de tendres sur cette voiture
+Pas de trafic en vue
+Pas encore assez de passages mesurés. Fais quelques tours propres et redemande-moi
+Pas encore assez de tours pour estimer l'arrivée
+Pas encore assez de tours pour juger
+Pas encore de référence : coupures de piste sur tes tours. Il me faut un tour dans les limites
+Pas encore de référence : des drapeaux jaunes sur tes tours. J'attends un tour propre
+Pas encore de référence : les pneus ne sont pas encore en température
+Pas encore de référence : tes tours sont pris dans le trafic. Il me faut un tour au clair
+Passe en pneus pluie au prochain arrêt : la piste est mouillée
+Paul Ricard
+Pense au limiteur, on rentre aux stands
+Personne dans la communauté n'a fait mieux dans ta classe au sec
+Personne dans la communauté n'a fait mieux dans ta classe au sec.
+Personne derrière toi en
+Personne devant toi en
+Personne en P
+Personne ne va plus vite dans ta catégorie
+Personne ne va plus vite que toi
+Personne ne va plus vite que toi dans ta classe
+Perte au stand mesurée
+Perte de pression
+Perte de pression à l'avant gauche.
+Phares obligatoires, allume tes phares
+Phares obligatoires, allume tes phares.
+Phares, s'il te plaît, c'est obligatoire
+Piste mouillée, adapte ton pilotage
+Place perdue, P
+Plaquettes : avant
+Plaquettes de frein à
+Plaquettes à
+Pluie probable
+Plus de pneus neufs : il ne reste que des usés
+Plus qu'un tour pour purger la pénalité, rentre au prochain passage
+Plus qu'un train de pneus neufs
+Plus qu'une minute
+Plus que
+Pneu
+Pneus dans la fenêtre
+Pneus dans la fenêtre, c'est le tour
+Pneus en surchauffe
+Pneus encore froids
+Pneus encore froids, vas-y doucement
+Pneus froids au tour de sortie, chauffe-les
+Pneus sales après le gravier, prudence au prochain virage.
+Pneus sales, prudence au prochain freinage
+Pneus trop chauds
+Pneus très usés, attention
+Pneus à température, vas-y
+Podium ! P
+Podium en vue, P
+Podium, P
+Portimão
+Position
+Pour cette question, il me faut le Coach IA. Tu pourras le configurer plus tard dans Config, rubrique Coach IA.
+Pour cette question, il me faut le coach IA. Tu pourras le configurer plus tard dans Config, rubrique Coach IA.
+Pour tes chronos : à chaque tour, seulement les meilleurs, ou aucun ?
+Pour ça, il me faut le coach IA en ligne, et il ne répond pas
+Premières gouttes sur la piste
+Pressions dans la fenêtre
+Pressions en
+Pressions hors fenêtre
+Pressions pile dans la fenêtre
+Pressions à revoir
+Prochain : virage
+Prochain chantier : virage
+Prochain objectif : sous
+Prochain repère : 1 minute 52 et 5.
+Prochain repère à viser
+Prochaine
+Profite de la neutralisation, rentre au stand
+Propre au
+Prudence, ça commence à glisser
+Prévois de les changer au prochain arrêt
+Pénalité drive-through
+Pénalité drive-through, conduite dangereuse
+Pénalité drive-through, contact avec une autre voiture
+Pénalité drive-through, coupure de piste
+Pénalité drive-through, drapeaux bleus ignorés
+Pénalité drive-through, drapeaux jaunes non respectés
+Pénalité drive-through, départ anticipé
+Pénalité drive-through, dépassement avant le drapeau vert
+Pénalité drive-through, excès de vitesse dans la voie des stands
+Pénalité drive-through, infraction
+Pénalité drive-through, procédure de voiture de sécurité non respectée
+Pénalité drive-through, relais trop long
+Pénalité drive-through, retour en piste dangereux
+Pénalité drive-through, sortie de stand dangereuse
+Pénalité drive-through, sortie des stands au feu rouge
+Pénalité drive-through, énergie virtuelle dépassée
+Pénalité effectuée, on repart
+Pénalité en attente : stop and go de 10 secondes.
+Pénalité en temps
+Pénalité en temps : conduite dangereuse
+Pénalité en temps : contact avec une autre voiture
+Pénalité en temps : coupure de piste
+Pénalité en temps : drapeaux bleus ignorés
+Pénalité en temps : drapeaux jaunes non respectés
+Pénalité en temps : départ anticipé
+Pénalité en temps : dépassement avant le drapeau vert
+Pénalité en temps : excès de vitesse dans la voie des stands
+Pénalité en temps : infraction
+Pénalité en temps : procédure de voiture de sécurité non respectée
+Pénalité en temps : relais trop long
+Pénalité en temps : retour en piste dangereux
+Pénalité en temps : sortie de stand dangereuse
+Pénalité en temps : sortie des stands au feu rouge
+Pénalité en temps : énergie virtuelle dépassée
+Pénalité pour nous
+Pénalité purgée
+Pénalité purgée : ton ordre de stand est remis pour le prochain arrêt
+Pénalité reçue
+Pénalité stop and go
+Pénalité stop and go, conduite dangereuse
+Pénalité stop and go, contact avec une autre voiture
+Pénalité stop and go, coupure de piste
+Pénalité stop and go, drapeaux bleus ignorés
+Pénalité stop and go, drapeaux jaunes non respectés
+Pénalité stop and go, départ anticipé
+Pénalité stop and go, dépassement avant le drapeau vert
+Pénalité stop and go, excès de vitesse dans la voie des stands
+Pénalité stop and go, infraction
+Pénalité stop and go, procédure de voiture de sécurité non respectée
+Pénalité stop and go, relais trop long
+Pénalité stop and go, retour en piste dangereux
+Pénalité stop and go, sortie de stand dangereuse
+Pénalité stop and go, sortie des stands au feu rouge
+Pénalité stop and go, énergie virtuelle dépassée
+Pénalité à purger : rentre ce tour
+Qatar
+Question pour le coach IA : il ne répond pas, vérifie sa connexion
+Rapproche-toi de la voiture de sécurité
+Ratio d'essence à
+Recolle à la voiture de sécurité
+Record de la communauté battu !
+Record perso sur ce circuit !
+Redis-moi ce que tu veux savoir, en une phrase ?
+Relais effectué, nouveau pilote au volant
+Relance ! Relance !
+Rentre au prochain passage, c'est ton dernier tour pour purger la pénalité
+Rentre aux stands ce tour, on purge la pénalité
+Rentre aux stands, tu arrives au maximum de tours autorisés
+Rentre ce tour pour purger ta pénalité
+Rentre tranquillement au stand.
+Repasse en slicks au prochain arrêt : la piste sèche
+Repère noté
+Repère passé ! Le prochain
+Repère passé, et plus personne devant dans la base. Superbe
+Repère posé, on regardera ça
+Reste derrière la voiture de sécurité
+Reçu
+Reçu, box ce tour
+Reçu, je regarde
+Reçu, je t'écoute
+Reçu, on repart, je regarde les dégâts
+Rien d'annoncé d'ici la fin de la session
+Rien de net à corriger par rapport à ta référence. Continue comme ça
+Rien de sûr de mon côté : tu cherches quoi, exactement ?
+Rien à ajouter : tu as de quoi finir
+Rien à noter : aucune annonce récente
+Roue
+Roue arrachée, rentre aux stands
+Roue arrière droite arrachée, rentre aux stands
+Roue arrière gauche arrachée, rentre aux stands
+Roue avant droite arrachée, rentre aux stands
+Roue avant gauche arrachée, rentre aux stands
+Roue partie, direction les stands
+Rythme solide, tu tiens ta place.
+Référence faite dans de meilleures conditions
+Répartition de freinage
+Répète ?
+Réveil
+Réveil réglé
+Safety car déployée, ralentis
+Sebring
+Sebring International Raceway
+Sebring School Circuit
+Secteur
+Secteur violet pour toi
+Secteur violet, meilleur de la catégorie
+Service fini, go go go
+Si tu rentres maintenant, tu gardes la P
+Si tu rentres maintenant, tu ressors P
+Silverstone
+Silverstone Grand Prix Circuit
+Sortie
+Sortie des stands, garde le limiteur jusqu'à la ligne
+Sortie des stands, limiteur jusqu'à la ligne blanche
+Sortie du
+Spa-Francorchamps
+Spotter activé
+Spotter coupé
+Stands fermés
+Stands ouverts
+Stop and go reçu
+Stop and go reçu : conduite dangereuse
+Stop and go reçu : contact avec une autre voiture
+Stop and go reçu : coupure de piste
+Stop and go reçu : drapeaux bleus ignorés
+Stop and go reçu : drapeaux jaunes non respectés
+Stop and go reçu : départ anticipé
+Stop and go reçu : dépassement avant le drapeau vert
+Stop and go reçu : excès de vitesse dans la voie des stands
+Stop and go reçu : infraction
+Stop and go reçu : procédure de voiture de sécurité non respectée
+Stop and go reçu : relais trop long
+Stop and go reçu : retour en piste dangereux
+Stop and go reçu : sortie de stand dangereuse
+Stop and go reçu : sortie des stands au feu rouge
+Stop and go reçu : énergie virtuelle dépassée
+Stop and go reçu, le menu des stands est réglé pour la purger.
+Suis la voiture de sécurité
+Sur cette voiture le stand se règle en pourcentage d'énergie : donne-moi un pourcentage
+Surchauffe des freins, ménage-les
+Surchauffe des pneus, ménage-les
+Surchauffe moteur, ménage-le
+Suspension touchée, arrière droite
+Suspension touchée, arrière gauche
+Suspension touchée, arrière gauche, arrière droite
+Suspension touchée, avant droite
+Suspension touchée, avant droite, arrière droite
+Suspension touchée, avant droite, arrière gauche
+Suspension touchée, avant droite, arrière gauche, arrière droite
+Suspension touchée, avant gauche
+Suspension touchée, avant gauche, arrière droite
+Suspension touchée, avant gauche, arrière gauche
+Suspension touchée, avant gauche, arrière gauche, arrière droite
+Suspension touchée, avant gauche, avant droite
+Suspension touchée, avant gauche, avant droite, arrière droite
+Suspension touchée, avant gauche, avant droite, arrière gauche
+Suspension touchée, avant gauche, avant droite, arrière gauche, arrière droite
+Ta fenêtre se ferme : rentre au plus tard
+Ta note pour ce virage : rester à l'extérieur.
+Te voilà leader de la course
+Te voilà leader en
+Température des freins indisponible
+Température moteur élevée
+Tes arrêts
+Ton autonomie te mène jusqu'au tour
+Ton essence sera vide avant l'énergie, surveille le réservoir
+Ton meilleur tour
+Ton prochain repère
+Ton ratio d'essence est à
+Ton record vaut le meilleur temps de la communauté au sec
+Ton record vaut le meilleur temps de la communauté au sec.
+Ton rythme te fait remonter : tu prends trois dixièmes par tour à la voiture devant.
+Ton rythme te garde à ta place.
+Ton rythme tient, personne ne revient.
+Ton setup a des modifications non enregistrées
+Ton vrai écart est sans doute un peu plus grand
+Toujours là
+Tour annulé
+Tour annulé, on passe au suivant
+Tour annulé, on repart sur le suivant
+Tour annulé, oublie-le
+Tour avec limites de piste : je ne le garde pas comme référence.
+Tour bouclé,
+Tour de formation
+Tour de formation dans dix secondes, prêt
+Tour de sortie : pneus froids, monte-les en température
+Tour de sortie, les pneus sont froids, vas-y progressivement
+Tous les arrêts de la stratégie sont faits
+Tout va bien ? Dis-moi si tu peux repartir
+Trafic : paquet de
+Trafic à la sortie des stands, reste sur ta ligne
+Trente secondes avant le tour de formation
+Trois
+Trois de front, tu es au milieu
+Trois tours, il est à huit dixièmes. Attaque !
+Trois, deux, un, ralentis !
+Trop de coupures, à ce rythme tu prends une pénalité avant la fin
+Trop tard : ton arrêt a commencé, le menu reste comme il était
+Trop tard pour cet ordre, redis-le moi
+Tu as jusqu'au tour
+Tu as ramassé des saletés, prudence au freinage
+Tu bats le record de la communauté, énorme
+Tu couvres
+Tu es au sommet des repères. Bravo
+Tu es dans la seconde de celui devant
+Tu es en avance de
+Tu es en piste, enlève le limiteur
+Tu es en retard de
+Tu es en tête, bravo
+Tu es trop lent, attention à la pénalité
+Tu es à
+Tu gagnes
+Tu gagnes trois dixièmes.
+Tu laisses
+Tu ne peux plus faire de tour, rentre aux stands
+Tu pars de la place
+Tu passes en tête des
+Tu perds
+Tu perds surtout au virage
+Tu prends la tête de la course
+Tu prends la tête en
+Tu recules en P
+Tu roules à contresens !
+Tu signes le meilleur temps de la session
+Tu signes le meilleur temps de ta classe
+Tu signes le meilleur tour de ta catégorie
+Tu vas bien ? Dis-moi si la voiture repart
+Tu veux tes chronos à chaque tour, seulement les meilleurs, ou aucun ?
+Tu vides la batterie
+Tu viens de passer un repère. Suivant
+Tête-à-queue au freinage : freine plus tôt, roues droites
+Tête-à-queue au freinage, freine plus tôt ou plus droit
+Tête-à-queue au lever de pied : relâche plus en douceur
+Tête-à-queue au lever de pied, relâche l'accélérateur plus doucement
+Tête-à-queue en appui, trop de vitesse dans le virage
+Tête-à-queue en courbe : tu es entré trop vite
+Tête-à-queue à l'accélération : dose mieux les gaz
+Tête-à-queue à la remise des gaz, accélère plus progressivement
+Un
+Un arrêt, meilleur tour
+Un ravitaillement sera nécessaire
+Un repère de plus. On vise maintenant
+Une partie de l'écart vient de là
+Une place de prise, P
+Une place gagnée depuis le départ.
+Une place laissée en route.
+Une place perdue depuis la grille.
+Une place reprise depuis la grille.
+Une pénalité à purger
+Une question : tes chronos, tu les veux à chaque tour, seulement les meilleurs, ou aucun ?
+Une voiture devant toi abandonne : une place de gagnée
+Une voiture devant toi abandonne : une place de gagnée.
+Une voiture devant toi est disqualifiée : une place de gagnée
+Usure des plaquettes indisponible : l'API du jeu ne répond pas
+Usure pas encore mesurée : il me faut trois tours
+Usure pneus critique
+Vas-y, je t'écoute
+Vert, vert, vert, on y va
+Victoire ! Quelle course !
+Violet, personne ne va plus vite dans ta catégorie
+Virage
+Virage 1, La Source : freine dix mètres plus tard.
+Virage 3 : tu passes moins vite qu'en début de relais, les pneus fatiguent.
+Virage 5 : c'est mieux, tu gagnes un dixième. Garde ça.
+Virage 7 : plus propre, tu as freiné 5 mètres plus tard.
+Voici tes records. Pour chaque circuit et chaque voiture, ton meilleur tour, avec ses secteurs, ton tour optimal et ta vitesse de pointe. Tu vois aussi ton niveau face aux temps de référence de la communauté L M U Stat vieweur et OhneSpeed.
+Voie des stands fermée
+Voie des stands ouverte
+Voilà, c'est ça
+Voiture arrêtée devant, prudence
+Voiture arrêtée devant, à trois secondes.
+Voiture de sécurité en piste
+Voiture de sécurité en piste. Tu suis la voiture 7, colonne de gauche.
+Voiture derrière
+Voiture devant
+Voiture qui arrive à la sortie, attention
+Voiture qui arrive, attends avant de retourner sur la piste !
+Voiture qui arrive, attends avant de te relancer !
+Voiture trop abîmée : je coupe le trafic et le spotter, je ne garde que l'essentiel
+Voiture à contresens devant, prudence
+Voiture à droite
+Voiture à gauche
+Volume
+WeatherTech Raceway Laguna Seca
+accompagne le frein jusqu'à la corde
+accélère plus tôt en sortie
+alertes annulées
+arrachée, rentre aux stands
+arrêts
+arrêts ; ça vaut le coup si le lift te coûte moins de
+arrêts pour finir
+arrêts, meilleur tour
+attention, ça bloque
+au général
+autre classe
+aux stands
+avance ton freinage de
+blocage de roue, dose le frein
+c'est bon
+c'est là qu'il y avait le plus à prendre
+c'est là que tu perdais le plus
+c'est toi
+c'est une première dans cette classe
+cale le même freinage
+calme l'entrée, la sortie compte
+carburant
+cent
+cherche le même repère à chaque tour
+cinq
+cinq cent
+cinq cents
+cinq virgule cinq
+cinq virgule deux
+cinq virgule huit
+cinq virgule neuf
+cinq virgule quatre
+cinq virgule sept
+cinq virgule six
+cinq virgule trois
+cinq virgule un
+cinq virgule zéro
+cinquante
+cinquante-cinq
+cinquante-deux
+cinquante-et-un
+cinquante-et-une
+cinquante-huit
+cinquante-neuf
+cinquante-quatre
+cinquante-sept
+cinquante-six
+cinquante-trois
+classe plus lente
+classe plus rapide, laisse passer
+colonne
+compte environ
+coupures, tu forces trop — pas rentable
+course
+d'affilée
+dans
+dans environ
+dans la bonne fenêtre
+dans le secteur
+dans moins d'un tour
+dans moins d'une minute
+dans ta classe
+dans un tour
+de la stratégie
+de mieux sur ta référence
+de moins qu'avec le menu actuel
+de perdu
+de perdu sur ta référence
+de plus
+de plus au point de corde
+de plus en vitesse mini
+de plus qu'avec le menu actuel
+de plus que d'habitude
+de suite
+degrés
+degrés : appuie plus fort sur les premiers freinages
+degrés : lève un peu plus tôt
+degrés air
+degrés piste
+degrés, arrière
+degrés, fenêtre
+delta
+dernier tour
+dernière course P
+dernière course quittée au tour
+derrière
+derrière à
+deux
+deux cent
+deux cents
+deux virgule cinq
+deux virgule deux
+deux virgule huit
+deux virgule neuf
+deux virgule quatre
+deux virgule sept
+deux virgule six
+deux virgule trois
+deux virgule un
+deux virgule zéro
+devant
+dix
+dix-huit
+dix-neuf
+dix-sept
+dixièmes
+dixièmes de gagnés au
+dixièmes par passage
+dixièmes repris au
+dixièmes repris, propre
+douze
+du leader
+dégagé
+en
+en approche
+en classe
+en classe à l'arrivée
+en limites de piste, la prochaine c'est la pénalité
+en moyenne, c'est là qu'il faut travailler
+encore
+encore un arrêt pour finir
+essais
+et
+fois sur
+freine
+garde
+garde le frein plus longtemps
+huit
+huit cent
+huit cents
+huit virgule cinq
+huit virgule deux
+huit virgule huit
+huit virgule neuf
+huit virgule quatre
+huit virgule sept
+huit virgule six
+huit virgule trois
+huit virgule un
+huit virgule zéro
+il lui reste
+il peut finir sans s'arrêter
+il reste du grip
+il te faut
+ils sont froids, sous
+kilopascals
+l'arrière droit
+l'arrière gauche
+l'avant droit
+l'avant gauche
+l'essence lâchera
+l'essence lâchera avant l'énergie
+la dernière fois, P
+la dernière fois, tu as arrêté au tour
+la prochaine coûte une pénalité
+la voiture peut en prendre plus
+le meilleur de ta classe reprend
+les autres tiendront le prochain relais
+limites de piste sur
+litres
+litres : si tu ne veux pas d'essence, règle-le toi-même
+litres de plus pour finir
+litres par tour
+litres à bord. Chauffe bien tes pneus, sans zigzags excessifs ni freinages brusques
+meilleur tour
+minute
+minutes
+minutes restantes
+moins
+mètres
+mètres plus tard
+mètres plus tard que d'habitude
+mètres plus tôt
+mètres plus tôt que d'habitude
+même freinage à chaque tour
+n'a pas pu être chargé, vérifie au garage
+neuf
+neuf cent
+neuf cents
+neuf virgule cinq
+neuf virgule deux
+neuf virgule huit
+neuf virgule neuf
+neuf virgule quatre
+neuf virgule sept
+neuf virgule six
+neuf virgule trois
+neuf virgule un
+neuf virgule zéro
+nickel, c'est ce qu'on veut
+on a perdu une place
+on reprend là
+onze
+oublie mon conseil, reviens à ce que tu faisais
+parfait, garde ça
+pas encore assez d'arrêts observés pour estimer ses relais
+passages propres d'affilée
+piste sèche
+place gagnée
+places gagnées depuis le départ
+places laissées en route
+places perdues depuis la grille
+places reprises depuis la grille
+pluie
+plus
+plus bas de
+plus droit à l'erreur
+plus faible au secteur
+plus lente à
+plus progressif à l'accélération
+pneus neufs
+pneus neufs, pas un train complet
+pneus à
+pneus, usure mini
+porte
+porte plus de vitesse
+pour cent
+pour cent : le déploiement va manquer
+pour cent d'énergie
+pour cent d'énergie par tour
+pour cent de plaquettes
+pour cent par tour
+pour cent vers l'avant
+pour cent, arrière
+pour cent, piste
+pour cent, surveille tes freinages
+pour cent, tu finis sans arrêt ; ça vaut le coup si le lift te coûte moins de
+pour cent, un seul arrêt ; ça vaut le coup si le lift te coûte moins de
+pour cent, énergie virtuelle
+pour ton arrêt, limité par l'énergie
+pour ton arrêt, limité par le carburant
+première fois ici dans cette classe
+prochain arrêt
+propre
+propre, c'est comme ça
+pénalités à purger
+qualif
+quarante
+quarante-cinq
+quarante-deux
+quarante-et-un
+quarante-et-une
+quarante-huit
+quarante-neuf
+quarante-quatre
+quarante-sept
+quarante-six
+quarante-trois
+quatorze
+quatre
+quatre cent
+quatre cents
+quatre virgule cinq
+quatre virgule deux
+quatre virgule huit
+quatre virgule neuf
+quatre virgule quatre
+quatre virgule sept
+quatre virgule six
+quatre virgule trois
+quatre virgule un
+quatre virgule zéro
+quatre-vingt-cinq
+quatre-vingt-deux
+quatre-vingt-dix
+quatre-vingt-dix-huit
+quatre-vingt-dix-neuf
+quatre-vingt-dix-sept
+quatre-vingt-douze
+quatre-vingt-huit
+quatre-vingt-neuf
+quatre-vingt-onze
+quatre-vingt-quatorze
+quatre-vingt-quatre
+quatre-vingt-quinze
+quatre-vingt-seize
+quatre-vingt-sept
+quatre-vingt-six
+quatre-vingt-treize
+quatre-vingt-trois
+quatre-vingt-un
+quatre-vingt-une
+quatre-vingts
+qui arrive derrière
+qui arrive, contact dans
+qui arrive, à
+qui va te rattraper dans
+quinze
+relais d'environ
+relais type de sa classe, environ
+relâche le frein plus progressivement
+remets les gaz plus tôt
+rentre aux stands
+reprends les gaz plus tôt
+retarde ton freinage de
+réglé
+sauf sécurité
+seconde au tour
+seconde de perdue au tour
+seconde par tour
+secondes
+secondes de chauffe après la sortie
+secondes derrière
+secondes derrière toi
+secondes devant
+secondes devant toi
+seize
+sept
+sept cent
+sept cents
+sept virgule cinq
+sept virgule deux
+sept virgule huit
+sept virgule neuf
+sept virgule quatre
+sept virgule sept
+sept virgule six
+sept virgule trois
+sept virgule un
+sept virgule zéro
+six
+six cent
+six cents
+six virgule cinq
+six virgule deux
+six virgule huit
+six virgule neuf
+six virgule quatre
+six virgule sept
+six virgule six
+six virgule trois
+six virgule un
+six virgule zéro
+sois régulier au freinage
+soixante
+soixante-cinq
+soixante-deux
+soixante-dix
+soixante-dix-huit
+soixante-dix-neuf
+soixante-dix-sept
+soixante-douze
+soixante-et-onze
+soixante-et-un
+soixante-et-une
+soixante-huit
+soixante-neuf
+soixante-quatorze
+soixante-quatre
+soixante-quinze
+soixante-seize
+soixante-sept
+soixante-six
+soixante-treize
+soixante-trois
+son arrêt est dû
+suffit : tu portes de l'essence pour rien
+sur
+sur le leader
+sur le pilote devant
+sur le podium, bravo
+sur le poursuivant
+sur toi dans
+surveille
+ta vitesse de passage baisse, les pneus fatiguent
+te rend
+ton chantier
+ton meilleur temps avec cette voiture
+ton meilleur temps dans la classe
+ton record avec cette voiture
+ton record dans cette classe
+tour
+tour derrière toi
+tour devant toi
+tour restant
+tours
+tours avant l'énergie
+tours d'essence
+tours d'essence pour finir sans arrêt
+tours de carburant
+tours derrière toi
+tours devant toi
+tours restants
+tours, il en manquera
+treize
+trente
+trente-cinq
+trente-deux
+trente-et-un
+trente-et-une
+trente-huit
+trente-neuf
+trente-quatre
+trente-sept
+trente-six
+trente-trois
+trois
+trois cent
+trois cents
+trois virgule cinq
+trois virgule deux
+trois virgule huit
+trois virgule neuf
+trois virgule quatre
+trois virgule sept
+trois virgule six
+trois virgule trois
+trois virgule un
+trois virgule zéro
+trop chauds, au-dessus de
+trop vite à l'entrée
+tu bloques au freinage
+tu entres trop vite
+tu es plus fort au secteur
+tu es sur le podium
+tu mènes
+tu patines, gaz plus doux
+tu peux freiner
+tu peux pousser plus fort
+tu y perds
+un
+un arrêt
+un arrêt de plus
+un virgule cinq
+un virgule deux
+un virgule huit
+un virgule neuf
+un virgule quatre
+un virgule sept
+un virgule six
+un virgule trois
+un virgule un
+un virgule zéro
+une
+vingt
+vingt-cinq
+vingt-deux
+vingt-et-un
+vingt-et-une
+vingt-huit
+vingt-neuf
+vingt-quatre
+vingt-sept
+vingt-six
+vingt-trois
+virage
+virgule
+vise là
+voiture arrêtée
+voitures arrêtées devant, attention
+zéro
+zéro virgule cinq
+zéro virgule deux
+zéro virgule huit
+zéro virgule neuf
+zéro virgule quatre
+zéro virgule sept
+zéro virgule six
+zéro virgule trois
+zéro virgule un
+zéro virgule zéro
+À ce rythme de coupures, la pénalité tombe avant l'arrivée
+À ce rythme de coupures, la pénalité tombera avant l'arrivée.
+À ce rythme, tu finis P
+À quel moment du virage : entrée, milieu ou sortie ?
+À reprendre : le secteur
+Ça arrive où exactement : entrée, milieu ou sortie ?
+Ça joue dans les deux sens
+Ça m'est arrivé flou, redis-moi ça ?
+Ça tombe plus fort
+Ça va ? Dis-moi si la voiture roule encore
+Ça va ? Tu peux repartir ?
+Ça, je ne peux pas le faire d'ici.
+Ça, je sais pas te répondre
+Écart au leader
+Écart au leader : 12 secondes.
+Écarts
+Économise : relâche avant le freinage en fin de ligne droite
+Énergie au stand réglée sur
+à reprendre dans le secteur
+ça patine, dose les gaz

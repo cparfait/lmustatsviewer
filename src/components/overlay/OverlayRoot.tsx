@@ -11,6 +11,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { Check, Plus } from "lucide-react";
 import { useOverlaysStore, OVERLAYS_SRC, autoHideOf, type OverlaysConfig } from "@/stores/overlays";
+import { pitMoment } from "@/lib/overlayPit";
 import {
   OVERLAY_DEFS,
   OVERLAY_FAMILIES,
@@ -246,6 +247,7 @@ export function OverlayRoot() {
 
   const live = data ?? EMPTY_LIVE_DATA;
   const situation = overlaySituation(live);
+  const pitNow = pitMoment(live);
 
   return (
     <OverlayLookContext.Provider value={cfg.look}>
@@ -363,6 +365,8 @@ export function OverlayRoot() {
         // Hors piste (global) / stand / type de séance : masqué en jeu, toujours visible en édition
         // et tant que la page Overlays de l'app est ouverte.
         if (!editMode && !preview && overlayHidden(settings, situation, autoHideOf(cfg))) return null;
+        // Widgets d'arrêt : seulement au moment de s'arrêter (sauf « toujours affiché »).
+        if (!editMode && !preview && def.pitOnly && settings.content?.always !== true && !pitNow) return null;
         const Widget = WIDGETS[def.id];
         return (
           <OverlayFrame

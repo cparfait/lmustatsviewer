@@ -58,42 +58,72 @@ export function generalReportPrompt(lang: string): string {
 export const GENERAL_REPORT_MAX_TOKENS = 3000;
 
 const COMMUNITY: Record<string, string> = {
-  fr: `Compare mes records à ceux de la communauté sur mes combos les plus roulés. Rubriques titrées, dans cet ordre :
-## Points forts — les combos où je suis le mieux classé (rang, top %), chiffres à l'appui.
-## Points d'amélioration — les combos où l'écart à la médiane ou au palier au-dessus est le plus grand.
-## Secteurs — pour chaque combo faible, le secteur qui coûte le plus face aux pilotes juste devant moi.
-## Recommandations — 3 objectifs concrets et atteignables (temps cible du palier au-dessus).
-Une ou deux lignes par point, toujours avec un chiffre tiré des données. Si la référence communautaire est indisponible, dis-le et n'invente rien.`,
-  en: `Compare my records with the community on my most-driven combos. Titled sections, in this order:
-## Strengths — the combos where I rank best (rank, top %), with figures.
-## Areas to improve — the combos with the biggest gap to the median or to the next step.
-## Sectors — for each weak combo, the sector that costs the most against the drivers just ahead of me.
-## Recommendations — 3 concrete, reachable goals (target time of the next step).
-One or two lines per point, always with a figure from the data. If the community reference is unavailable, say so and invent nothing.`,
-  es: `Compara mis récords con los de la comunidad en mis combos más rodados. Secciones con título, en este orden:
-## Puntos fuertes — los combos donde mejor me clasifico (puesto, top %), con cifras.
-## Puntos a mejorar — los combos con mayor diferencia con la mediana o con el escalón superior.
-## Sectores — para cada combo flojo, el sector que más me cuesta frente a los pilotos justo delante.
-## Recomendaciones — 3 objetivos concretos y alcanzables (tiempo objetivo del escalón superior).
-Una o dos líneas por punto, siempre con una cifra de los datos. Si la referencia de la comunidad no está disponible, dilo y no inventes nada.`,
-  de: `Vergleiche meine Rekorde mit der Community auf meinen meistgefahrenen Kombos. Abschnitte mit Titel, in dieser Reihenfolge:
-## Stärken — die Kombos, auf denen ich am besten platziert bin (Rang, Top %), mit Zahlen.
-## Verbesserungspunkte — die Kombos mit dem größten Abstand zum Median oder zur nächsten Stufe.
-## Sektoren — für jede schwache Kombo der Sektor, der gegen die Fahrer direkt vor mir am meisten kostet.
-## Empfehlungen — 3 konkrete, erreichbare Ziele (Zielzeit der nächsten Stufe).
-Ein bis zwei Zeilen pro Punkt, immer mit einer Zahl aus den Daten. Ist die Community-Referenz nicht verfügbar, sag es und erfinde nichts.`,
-  it: `Confronta i miei record con quelli della community sulle mie combo più guidate. Sezioni con titolo, in quest'ordine:
-## Punti di forza — le combo in cui sono classificato meglio (posizione, top %), con cifre.
-## Punti da migliorare — le combo con il distacco maggiore dalla mediana o dal gradino superiore.
-## Settori — per ogni combo debole, il settore che costa di più rispetto ai piloti appena davanti.
-## Raccomandazioni — 3 obiettivi concreti e raggiungibili (tempo obiettivo del gradino superiore).
-Una o due righe per punto, sempre con una cifra presa dai dati. Se il riferimento della community non è disponibile, dillo e non inventare nulla.`,
-  pt: `Compare os meus recordes com os da comunidade nos combos que eu mais rodo. Seções com título, nesta ordem:
-## Pontos fortes — os combos onde estou mais bem classificado (posição, top %), com números.
-## Pontos a melhorar — os combos com a maior diferença para a mediana ou para o degrau acima.
-## Setores — para cada combo fraco, o setor que mais custa em relação aos pilotos logo à minha frente.
-## Recomendações — 3 objetivos concretos e alcançáveis (tempo-alvo do degrau acima).
-Uma ou duas linhas por ponto, sempre com um número tirado dos dados. Se a referência da comunidade não estiver disponível, diga e não invente nada.`,
+  fr: `Compare mes records à ceux de la communauté. Appuie-toi sur le « Combo table » calculé par l'app : son ordre et ses marques [STRONGEST] / [WEAKEST] sont définitifs, ne reclasse rien. « top X % » : plus c'est petit, mieux c'est.
+Rubriques titrées, dans cet ordre, le titre seul sur sa ligne :
+## Points forts
+Les combos [STRONGEST] : rang et top %, puis ce qui marche (écart au palier au-dessus, secteur le moins coûteux, résultat obtenu en peu de séances…).
+## Points d'amélioration
+Les combos [WEAKEST] : écart à la médiane et au palier au-dessus, et la part de cet écart récupérable par la seule régularité (meilleur tour − tour idéal).
+## Secteurs
+Pour chaque combo [WEAKEST] : le secteur le plus coûteux face au palier au-dessus, combien il coûte, et sa part de l'écart total.
+## Recommandations
+3 objectifs concrets, un par ligne : combo, temps cible (tour idéal ou palier au-dessus, le plus proche), secteur à travailler. Peu de séances sur un combo : dis que rouler davantage peut suffire.
+Chaque point avec au moins deux chiffres tirés des données. Jamais un combo [WEAKEST] en point fort, ni l'inverse. Si la référence communautaire est indisponible, dis-le et n'invente rien.`,
+  en: `Compare my records with the community. Rely on the app-computed "Combo table": its order and its [STRONGEST] / [WEAKEST] tags are final, never re-rank. "top X%": smaller is better.
+Titled sections, in this order, the title alone on its line:
+## Strengths
+The [STRONGEST] combos: rank and top %, then what works (gap to the next step, cheapest sector, result reached in few sessions…).
+## Areas to improve
+The [WEAKEST] combos: gap to the median and to the next step, and how much of it consistency alone gives back (best lap − ideal lap).
+## Sectors
+For each [WEAKEST] combo: the costliest sector against the next step, how much it costs, and its share of the total gap.
+## Recommendations
+3 concrete goals, one per line: combo, target time (ideal lap or next step, whichever is closer), sector to work on. Few sessions on a combo: say that more laps may be enough.
+Every point with at least two figures from the data. Never a [WEAKEST] combo as a strength, nor the reverse. If the community reference is unavailable, say so and invent nothing.`,
+  es: `Compara mis récords con la comunidad. Apóyate en la «Combo table» calculada por la app: su orden y sus marcas [STRONGEST] / [WEAKEST] son definitivos, no reordenes nada. «top X %»: cuanto más pequeño, mejor.
+Secciones con título, en este orden, el título solo en su línea:
+## Puntos fuertes
+Los combos [STRONGEST]: puesto y top %, y lo que funciona (diferencia con el escalón superior, sector que menos cuesta, resultado logrado en pocas sesiones…).
+## Puntos a mejorar
+Los combos [WEAKEST]: diferencia con la mediana y con el escalón superior, y la parte recuperable solo con regularidad (mejor vuelta − vuelta ideal).
+## Sectores
+Para cada combo [WEAKEST]: el sector que más cuesta frente al escalón superior, cuánto cuesta y su parte de la diferencia total.
+## Recomendaciones
+3 objetivos concretos, uno por línea: combo, tiempo objetivo (vuelta ideal o escalón superior, el más cercano), sector a trabajar. Pocas sesiones en un combo: di que rodar más puede bastar.
+Cada punto con al menos dos cifras de los datos. Nunca un combo [WEAKEST] como punto fuerte, ni al revés. Si la referencia de la comunidad no está disponible, dilo y no inventes nada.`,
+  de: `Vergleiche meine Rekorde mit der Community. Stütze dich auf die von der App berechnete „Combo table“: Reihenfolge und Markierungen [STRONGEST] / [WEAKEST] sind endgültig, sortiere nichts um. „top X %“: je kleiner, desto besser.
+Abschnitte mit Titel, in dieser Reihenfolge, der Titel allein in seiner Zeile:
+## Stärken
+Die [STRONGEST]-Kombos: Rang und Top %, dann was funktioniert (Abstand zur nächsten Stufe, günstigster Sektor, Ergebnis mit wenigen Sessions…).
+## Verbesserungspunkte
+Die [WEAKEST]-Kombos: Abstand zum Median und zur nächsten Stufe, und wie viel davon allein durch Konstanz zurückkommt (beste Runde − Idealrunde).
+## Sektoren
+Für jede [WEAKEST]-Kombo: der teuerste Sektor gegenüber der nächsten Stufe, wie viel er kostet und sein Anteil am Gesamtabstand.
+## Empfehlungen
+3 konkrete Ziele, eines pro Zeile: Kombo, Zielzeit (Idealrunde oder nächste Stufe, was näher liegt), zu übender Sektor. Wenige Sessions auf einer Kombo: sag, dass mehr Runden reichen könnten.
+Jeder Punkt mit mindestens zwei Zahlen aus den Daten. Nie eine [WEAKEST]-Kombo als Stärke, und umgekehrt. Ist die Community-Referenz nicht verfügbar, sag es und erfinde nichts.`,
+  it: `Confronta i miei record con la community. Basati sulla «Combo table» calcolata dall'app: il suo ordine e i segni [STRONGEST] / [WEAKEST] sono definitivi, non riordinare nulla. «top X %»: più è piccolo, meglio è.
+Sezioni con titolo, in quest'ordine, il titolo da solo sulla sua riga:
+## Punti di forza
+Le combo [STRONGEST]: posizione e top %, poi cosa funziona (distacco dal gradino superiore, settore meno costoso, risultato ottenuto in poche sessioni…).
+## Punti da migliorare
+Le combo [WEAKEST]: distacco dalla mediana e dal gradino superiore, e quanto si recupera con la sola costanza (giro migliore − giro ideale).
+## Settori
+Per ogni combo [WEAKEST]: il settore più costoso rispetto al gradino superiore, quanto costa e la sua parte del distacco totale.
+## Raccomandazioni
+3 obiettivi concreti, uno per riga: combo, tempo obiettivo (giro ideale o gradino superiore, il più vicino), settore da lavorare. Poche sessioni su una combo: di' che girare di più può bastare.
+Ogni punto con almeno due cifre prese dai dati. Mai una combo [WEAKEST] come punto di forza, né il contrario. Se il riferimento della community non è disponibile, dillo e non inventare nulla.`,
+  pt: `Compare os meus recordes com a comunidade. Baseie-se na «Combo table» calculada pelo app: a ordem e as marcas [STRONGEST] / [WEAKEST] são definitivas, não reordene nada. «top X %»: quanto menor, melhor.
+Seções com título, nesta ordem, o título sozinho na sua linha:
+## Pontos fortes
+Os combos [STRONGEST]: posição e top %, e o que funciona (diferença para o degrau acima, setor que menos custa, resultado obtido em poucas sessões…).
+## Pontos a melhorar
+Os combos [WEAKEST]: diferença para a mediana e para o degrau acima, e quanto se recupera só com regularidade (melhor volta − volta ideal).
+## Setores
+Para cada combo [WEAKEST]: o setor que mais custa frente ao degrau acima, quanto custa e a sua parte da diferença total.
+## Recomendações
+3 objetivos concretos, um por linha: combo, tempo-alvo (volta ideal ou degrau acima, o mais próximo), setor a trabalhar. Poucas sessões num combo: diga que rodar mais pode bastar.
+Cada ponto com pelo menos dois números dos dados. Nunca um combo [WEAKEST] como ponto forte, nem o contrário. Se a referência da comunidade não estiver disponível, diga e não invente nada.`,
 };
 
 /** Consigne de « Comparer à la communauté » (page Coach). */
@@ -102,4 +132,4 @@ export function communityComparePrompt(lang: string): string {
 }
 
 /** Budget de sortie de la comparaison communauté. */
-export const COMMUNITY_COMPARE_MAX_TOKENS = 2000;
+export const COMMUNITY_COMPARE_MAX_TOKENS = 2500;

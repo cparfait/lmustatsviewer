@@ -22,6 +22,7 @@ import type { CoachRef } from "@/lib/api";
 import type { DetectCornersOptions } from "@/lib/telemetry/corners";
 import type { CompletedLap } from "./engine";
 import type { CoachFrame } from "./frame";
+import { lineEndFor, refCornerLine, type RefCornerLine } from "./line";
 
 /** Pas de la grille dense (m) — 1 point / 4 m (§3.1). */
 export const REF_STEP_M = 4;
@@ -149,6 +150,12 @@ export function buildRefPayload(
   meta: CaptureMeta,
   kind: "best" | "ghost" = "best",
   stepM: number = REF_STEP_M,
+  /**
+   * Apex déjà connus du combo (`state.knownApex`) : un virage garde son identifiant
+   * d'une référence à l'autre. Sans eux, l'identifiant suivait l'apex arrondi du tour
+   * (c1234 → c1238) et tout l'état par virage (historique, Drill, chantier) était perdu.
+   */
+  known: KnownApex[] = [],
 ): CoachRefSavePayload | null {
   const buf = lap.buf;
   const N = buf.dist.length;
@@ -167,7 +174,8 @@ export function buildRefPayload(
     }
   }
 
-  const corners = lap.corners.map((c) => cornerRow(buf, c));
+  const corners = lap.corners.map((c) => cornerRow(buf, c, known));
+  const line = refLinesForLap(lap, corners);
 
   const metaJson = JSON.stringify({
     trackTemp: meta.trackTemp,
@@ -183,6 +191,8 @@ export function buildRefPayload(
     tyreLeft: meta.tyreLeft,
     windSpeed: meta.windSpeed,
     windDir: meta.windDir,
+    // Trajectoire de réf par virage (corde, sortie) — absente sans donnée latérale.
+    ...(line ? { line } : {}),
   });
 
   return {
@@ -246,4 +256,22 @@ export function conditionsFromCapture(m: CaptureMeta): ConditionsSnapshot {
     windSpeed: m.windSpeed,
     windDir: m.windDir,
   };
+}
+
+/**
+ * Trajectoire de réf de chaque virage d'un tour (`line.ts`), indexée par
+ * `corner_uid` ; `null` sans donnée latérale exploitable.
+ */
+export function refLinesForLap(lap: CompletedLap, corners: CoachCornerRow[]): Record<string, RefCornerLine> | null {
+  const lat = lap.lateral;
+  if (!lat || lat.lat.length !== lap.buf.dist.length) return null;
+  const series = { dist: lap.buf.dist, lat: lat.lat, edge: lat.edge };
+  const sorted = [...corners].sort((a, b) => a.apex_dist - b.apex_dist);
+  const out: Record<string, RefCornerLine> = {};
+  sorted.forEach((c, i) => {
+    const lineEnd = lineEndFor(c.apex_dist, c.exit_dist, sorted[i + 1]?.brake_dist ?? null);
+    const r = refCornerLine(series, { brakeDist: c.brake_dist, apexDist: c.apex_dist, lineEnd });
+    if (r) out[c.corner_uid] = r;
+  });
+  return Object.keys(out).length ? out : null;
 }

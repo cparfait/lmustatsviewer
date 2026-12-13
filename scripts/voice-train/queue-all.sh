@@ -4,15 +4,17 @@
 # Une langue est finie quand son .onnx est exporté dans voice-train/out/.
 cd "/mnt/c/tmp/__DEV__/_LMU_V3 - Copie" || exit 1
 OUT=voice-train/out
-# nom | dossier | espeak | base | époques (≈ 150 passages du vocodeur)
+# nom | dossier | espeak | base | époques. Fr et pt-BR : ≈ 150 passages du vocodeur ; les suivantes à
+# ≈ 70 % (2026-12-11 : pt-BR à 693 et 935 époques, différence inaudible) ; it et pt-PT à 300
+# (2026-12-12 : anglais à 28 et 540 époques, même hauteur et même timbre).
 JOBS=(
   "fr_FR-derek|voice-train/fr|fr|fr/fr_FR/siwis/medium|760"
   "pt_BR-felipe|voice-train/pt-felipe|pt-br|pt/pt_BR/faber/medium|935"
-  "en_US-derek|voice-train/en|en-us|en/en_US/ryan/medium|770"
-  "de_DE-derek|voice-train/de|de|de/de_DE/thorsten/medium|860"
-  "es_ES-derek|voice-train/es|es|es/es_ES/davefx/medium|880"
-  "it_IT-derek|voice-train/it|it|it/it_IT/paola/medium|900"
-  "pt_PT-derek|voice-train/pt-PT|pt|pt/pt_PT/tugão/medium|895"
+  "en_US-derek|voice-train/en|en-us|en/en_US/ryan/medium|540"
+  "de_DE-derek|voice-train/de|de|de/de_DE/thorsten/medium|600"
+  "es_ES-derek|voice-train/es|es|es/es_ES/davefx/medium|615"
+  "it_IT-derek|voice-train/it|it|it/it_IT/paola/medium|300"
+  "pt_PT-derek|voice-train/pt-PT|pt|pt/pt_PT/tugão/medium|300"
 )
 while pgrep -f "train.sh --data voice-train/fr " >/dev/null; do sleep 60; done
 for job in "${JOBS[@]}"; do

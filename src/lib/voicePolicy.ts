@@ -15,6 +15,16 @@ export function micEngineWanted(s: { voice: boolean; micReady: boolean; wakeOn: 
 }
 
 /**
+ * Micro de casque Bluetooth en profil « mains libres » (HFP) : l'ouvrir en permanence
+ * bascule tout le casque en mono dégradé (son du jeu compris) pendant toute la course.
+ * Pour ces micros, l'écoute ne s'ouvre qu'à l'appui, même avec « micro prêt » coché.
+ */
+export function isHandsFreeMic(name: string | null | undefined): boolean {
+  const n = (name ?? "").trim();
+  return /hands-?free|mains libres|freisprech|manos libres|vivavoce|m[aã]os livres|\bhfp\b|ag audio|headset earphone/i.test(n) || /^(casque|headset) \(/i.test(n);
+}
+
+/**
  * Raccourcis globaux du push-to-talk : pris seulement si la voix sert. Une voix
  * allumée plus tôt dans la session les conserve : « coupe la radio » dit à la
  * touche doit pouvoir être suivi de « active le son » à la même touche.

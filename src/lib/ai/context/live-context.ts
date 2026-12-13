@@ -8,6 +8,7 @@
  */
 
 import { formatTime } from "../../utils";
+import { lapsBehindLeader } from "@/lib/strategy";
 import { computeStrategy, strategyToText } from "../../strategy";
 import { buildTyreInsights } from "../insights";
 import { playerClassPosition, gapBetween } from "../../livePosition";
@@ -136,7 +137,7 @@ export function buildLiveContext(data: LiveData): string {
     lines.push("");
     lines.push("## Fuel & strategy");
     lines.push(`Fuel: ${n(tel.fuel, 1, "L")} / ${n(tel.fuel_capacity, 1, "L")}`);
-    const strat = computeStrategy(s, p, tel);
+    const strat = computeStrategy(s, p, tel, lapsBehindLeader(data));
     if (strat) {
       lines.push("--- STRATEGY COMPUTER (trust these numbers, do not re-derive them) ---");
       lines.push(strategyToText(strat));

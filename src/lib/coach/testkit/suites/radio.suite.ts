@@ -9,7 +9,7 @@ import { section, ok, eq, approx } from "../assert";
 import { effectiveExtras, raceKindOf, ENDURANCE_MIN_S } from "@/lib/radioAuto";
 import { DEFAULT_EXTRAS, parsePreset } from "@/lib/radioSettings";
 import { BrakeMap, driverBusy, QUIET_BEFORE_BRAKE_M } from "@/lib/engineer/focus";
-import { RadioPolicy, classOf, rivalOf, type PolicyCtx } from "@/lib/engineer/policy";
+import { RadioPolicy, classOf, endFreezeS, rivalOf, type PolicyCtx } from "@/lib/engineer/policy";
 import { CrippleWatch } from "@/lib/engineer/crippled";
 import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "@/lib/engineer/arbiter";
 import { VariantPicker, NameDoser, splitVariants, NAME_GAP_S } from "@/lib/engineer/variants";
@@ -17,7 +17,7 @@ import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
 import { SIDE_CALLOUT_KEYS } from "@/lib/engineer/sideCallouts";
 import { VOICE_MESSAGE_GROUPS } from "@/lib/voiceMessages";
 import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
-import { ProximitySpotter, occupiedSides } from "@/lib/engineer/proximity";
+import { ProximitySpotter, occupiedSides, skipCallAtStart } from "@/lib/engineer/proximity";
 import { normalize, route } from "@/lib/engineer/router";
 import { commandFromPhrases, isAction } from "@/lib/engineer/commandPick";
 import { buildGrammar, matchIntent } from "@/lib/spotterCommands";
@@ -235,6 +235,13 @@ function policySuite() {
   eq(p.filter([c("recall:track", "chatty")], ctx({ inPits: true })).length, 1, "stands : l'accueil au circuit passe au garage");
   eq(p.filter([c("pit:open", "normal")], ctx({ remainingS: 600 })).length, 0, "20 dernières minutes : stratégie gelée");
   eq(p.filter([c("pit:box", "critical")], ctx({ remainingS: 600 })).length, 1, "le box critique reste");
+  eq(p.filter([c("pit:open", "normal")], ctx({ remainingS: 1000, durationS: 2700 })).length, 1, "course de 45 min : à 16 min de la fin, la stratégie parle encore");
+  eq(p.filter([c("pit:open", "normal")], ctx({ remainingS: 600, durationS: 2700 })).length, 0, "… gelée dans le dernier quart (11 min 15)");
+  eq(p.filter([c("pit:open", "normal")], ctx({ remainingS: 1100, durationS: 4 * 3600 })).length, 0, "4 h : plafond de 20 min");
+  eq(endFreezeS(300), 120, "course de 5 min : plancher de 2 min");
+  eq(endFreezeS(null), 1200, "durée inconnue : 20 min");
+  eq(p.filter([c("pos:change", "chatty"), c("lap:time", "chatty"), c("pit:open", "normal"), c("flag:yellow", "critical"), c("blue:x", "normal")], ctx({ denseTraffic: true })).map((x) => x.key).join(","), "flag:yellow,blue:x", "trafic dense : sécurité seule (drapeaux, bleus)");
+  eq(p.filter([c("pos:change", "chatty")], ctx({ denseTraffic: true, phases: false })).length, 1, "phases coupées : le trafic dense ne bride pas");
   eq(p.filter([c("pos:change", "chatty")], ctx({ finished: true })).length, 0, "après le damier : silence");
   p.noteCrash(2000);
   eq(p.filter([c("pit:open", "normal")], ctx({ nowS: 2010 })).length, 0, "après un choc : sécurité seule");
@@ -436,6 +443,11 @@ function proximitySuite() {
   s.update([], 50, true, 9);
   eq(s.update([], 50, true, 9.05), "clear", "libre");
   eq(s.update(L, 5, true, 10), null, "à l'arrêt : muet");
+  ok(skipCallAtStart("still", 10, 0), "course, 1er tour : pas de « toujours là »");
+  ok(!skipCallAtStart("left", 10, 0), "course, 1er tour : « voiture à gauche » reste");
+  ok(!skipCallAtStart("clear", 10, 0), "course, 1er tour : « libre » reste");
+  ok(!skipCallAtStart("still", 10, 1), "course, après le 1er tour : « toujours là » revient");
+  ok(!skipCallAtStart("still", 5, 0), "essais : « toujours là » inchangé");
 }
 
 const diag = (lap: number, uid = "c3", n = 3): CoachDiagnostic =>
@@ -466,7 +478,6 @@ function rigorSuite() {
   const practice = policyFor("practice");
   const run = (before: number[], after: number[]) => {
     const st = createCoachVoiceState();
-    st.rigor = true;
     let t = 0;
     let lap = 1;
     // Passages mesurés propres (la base « avant »), puis le passage fautif
@@ -722,6 +733,9 @@ function cloudPrepSuite() {
   const coachSrc = readFileSync("src/lib/engineer/ask.ts", "utf8") + readFileSync("src/lib/engineer/radioErrors.ts", "utf8");
   for (const m of coachSrc.matchAll(/"(coach\.(?:voice|guard)[A-Za-z0-9]+)"/g)) {
     if (m[1].endsWith("Toast")) continue; // toast, pas la radio
+    // Gabarit à variable (tour, voiture) : synthétisé au moment de le dire, jamais préparé.
+    const tpl = (bundles.fr as Record<string, Record<string, unknown>>).coach?.[m[1].slice("coach.".length)];
+    if (typeof tpl === "string" && tpl.includes("{{")) continue;
     ok(CLOUD_PREP_ANSWER_KEYS.includes(m[1]), `${m[1]} (dit à la radio) est préparé`);
   }
   // Réponses au pilote (questions, boutons, notes) : voix en ligne permise (announceAnswer),
@@ -899,12 +913,13 @@ function cloudSegmentsSuite() {
     const list = entries(b);
     const lex = buildLexicon(lang, list, (s) => s);
     const inv = new Set(segmentInventory(lex));
-    ok(inv.size > 200 && inv.size < 900, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
+    ok(inv.size > 200 && inv.size < 1_100, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
     // Plafond relevé avec les annonces du ratio carburant, les réponses chiffrées du stand (1.0.11),
     // puis les 6 formulations du coach par virage (D-49), puis jusqu'à 8 formulations (D-50),
-    // puis les 3 tournures des conseils locaux (pousser, rythme, relais).
-    ok(chars < 19_000, `${lang} : préparation bon marché (${chars} caractères)`);
+    // puis les 3 tournures des conseils locaux (pousser, rythme, relais, puis TC, ABS,
+    // répartition, blocages, dépassement, undercut, boîte).
+    ok(chars < 23_000, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;

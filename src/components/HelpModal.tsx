@@ -21,6 +21,7 @@ import {
   Activity,
   Bot,
   ChevronRight,
+  CircleHelp,
   Glasses,
   Keyboard,
   Layers,
@@ -31,10 +32,9 @@ import {
   ScrollText,
   Settings2,
   Trophy,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { DiscordIcon } from "@/components/DiscordIcon";
@@ -89,27 +89,29 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   const spotterKeyStatus = useAppStore((s) => s.spotterKeyStatus);
   const spotterKeyMute = useAppStore((s) => s.spotterKeyMute);
   const spotterKeyRepeat = useAppStore((s) => s.spotterKeyRepeat);
-  const spotterKeyTalk = useAppStore((s) => s.spotterKeyTalk);
   const spotterKeyCoach = useAppStore((s) => s.spotterKeyCoach);
   const overlayToggleKey = useAppStore((s) => s.overlayToggleKey);
 
-  const shortcuts: { label: string; value: string; icon: Icon }[] = [
-    { label: t("help.shortcutStatus"), value: spotterKeyStatus, icon: Radio },
-    { label: t("help.shortcutMute"), value: spotterKeyMute, icon: Radio },
-    { label: t("help.shortcutRepeat"), value: spotterKeyRepeat, icon: Radio },
-    { label: t("help.shortcutTalk"), value: spotterKeyTalk, icon: Radio },
-    { label: t("help.shortcutCoach"), value: spotterKeyCoach, icon: Bot },
-    { label: t("help.shortcutOverlay"), value: overlayToggleKey, icon: Layers },
+  // Chaque raccourci se règle dans un menu différent : le lien « Régler » de chaque groupe
+  // ouvre le bon menu et descend au réglage (titre cherché par la Config, `&label=`).
+  const setAt = (cat: string, label: string) => `/config?cat=${cat}&label=${encodeURIComponent(label)}`;
+  const spotterTo = setAt("radio", t("config.spotterKeyStatus"));
+  const shortcuts: { label: string; value: string; icon: Icon; to: string }[] = [
+    { label: t("help.shortcutStatus"), value: spotterKeyStatus, icon: Radio, to: spotterTo },
+    { label: t("help.shortcutMute"), value: spotterKeyMute, icon: Radio, to: spotterTo },
+    { label: t("help.shortcutRepeat"), value: spotterKeyRepeat, icon: Radio, to: spotterTo },
+    { label: t("help.shortcutCoach"), value: spotterKeyCoach, icon: Bot, to: setAt("radio", t("config.engineerKey")) },
+    { label: t("help.shortcutOverlay"), value: overlayToggleKey, icon: Layers, to: setAt("display", t("config.overlayToggleKey")) },
   ];
 
   // Regroupe les raccourcis par fonction (« Spotter », « Coach IA », « Overlays »),
   // dans l'ordre d'apparition.
-  const groups: { head: string; icon: Icon; rows: { detail: string; hint: string; value: string }[] }[] = [];
+  const groups: { head: string; icon: Icon; to: string; rows: { detail: string; hint: string; value: string }[] }[] = [];
   for (const s of shortcuts) {
     const { head, detail, hint } = splitLabel(s.label);
     let g = groups.find((x) => x.head === head);
     if (!g) {
-      g = { head, icon: s.icon, rows: [] };
+      g = { head, icon: s.icon, to: s.to, rows: [] };
       groups.push(g);
     }
     g.rows.push({ detail: detail || head, hint, value: s.value });
@@ -125,52 +127,49 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <Modal label={t("help.title")} onClose={onClose} className="bg-black/70 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl">
-        {/* En-tête : titre + actions principales */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-3 border-b border-border/60 px-6 py-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold leading-tight tracking-tight">
-              {t("help.title")}
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{t("help.subtitle")}</p>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              onClose();
-              useTourStore.getState().setOpen(true);
-            }}
-          >
-            <PlayCircle className="mr-1.5 h-4 w-4" />
-            {t("help.replayTour")}
-          </Button>
-          <Link
-            to="/changelog"
-            onClick={onClose}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border/70 px-3 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent/60 hover:text-foreground"
-          >
-            <ScrollText className="h-3.5 w-3.5" />
-            {t("changelog.title")}
-          </Link>
-          <a
-            href={DISCORD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#5865F2]/30 px-3 text-xs font-medium text-[#5865F2] transition-colors hover:bg-[#5865F2]/10"
-          >
-            <DiscordIcon className="h-3.5 w-3.5" />
-            Discord
-          </a>
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            aria-label={t("coach.close")}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    // Aide : pas de lecture à voix haute (demande de Cris, D-66 §6).
+    <Modal label={t("help.title")} onClose={onClose} speech={false} className="p-4">
+      <ModalCard size="xl">
+        {/* En-tête : titre + actions compactes */}
+        <ModalHeader
+          icon={CircleHelp}
+          title={t("help.title")}
+          subtitle={t("help.subtitle")}
+          onClose={onClose}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 text-xs"
+                onClick={() => {
+                  onClose();
+                  useTourStore.getState().setOpen(true);
+                }}
+              >
+                <PlayCircle className="h-3.5 w-3.5 text-primary" />
+                {t("help.replayTour")}
+              </Button>
+              <Link
+                to="/changelog"
+                onClick={onClose}
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent/60 hover:text-foreground"
+              >
+                <ScrollText className="h-3.5 w-3.5" />
+                {t("changelog.title")}
+              </Link>
+              <a
+                href={DISCORD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#5865F2]/30 px-2.5 text-xs font-medium text-[#5865F2] transition-colors hover:bg-[#5865F2]/10"
+              >
+                <DiscordIcon className="h-3.5 w-3.5" />
+                Discord
+              </a>
+            </>
+          }
+        />
 
         <div className="grid min-h-0 overflow-y-auto md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
           {/* Raccourcis clavier : panneau teinté, une carte par fonction */}
@@ -185,6 +184,14 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
                   <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                     <g.icon className="h-3.5 w-3.5" />
                     {g.head}
+                    <Link
+                      to={g.to}
+                      onClick={onClose}
+                      className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                    >
+                      <Settings2 className="h-3.5 w-3.5" />
+                      {t("help.setShortcut")}
+                    </Link>
                   </div>
                   {g.rows.map((r) => (
                     <div key={r.detail} className="flex min-h-9 items-center justify-between gap-3 py-1 text-sm">
@@ -203,14 +210,6 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{t("help.shortcutsNote")}</p>
-            <Link
-              to="/config?cat=voice"
-              onClick={onClose}
-              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md border border-border/70 bg-background px-3 text-xs font-medium transition-colors hover:border-primary/50 hover:text-primary"
-            >
-              <Settings2 className="h-3.5 w-3.5" />
-              {t("help.setShortcuts")}
-            </Link>
           </section>
 
           {/* Prérequis : une ligne par fonction, entièrement cliquable quand un écran la règle */}
@@ -257,7 +256,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
             </div>
           </section>
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

@@ -14,7 +14,7 @@
  *    propre chemin, quelle que soit la dernière question.
  */
 
-export type QuestionKind = "pitCall" | "lapPref";
+export type QuestionKind = "pitCall" | "lapPref" | "crashCheck";
 
 export interface OpenQuestion {
   kind: QuestionKind;
@@ -28,6 +28,8 @@ export const QUESTION_TTL_S: Record<QuestionKind, number> = {
   // Une fenêtre d'arrêt s'acquitte encore une à deux minutes après l'annonce.
   pitCall: 120,
   lapPref: 45,
+  // « Ça va ? La voiture repart ? » : la réponse vient dans la minute.
+  crashCheck: 60,
 };
 
 export class QuestionBook {
@@ -67,6 +69,7 @@ export class QuestionBook {
 export function questionOfKey(key: string): QuestionKind | null {
   if (key === "pit:open" || key === "pit:closing" || key === "pit:box") return "pitCall";
   if (key === "prefs:ask") return "lapPref";
+  if (key === "crash:check") return "crashCheck";
   return null;
 }
 
@@ -95,6 +98,8 @@ export function resolveShortAnswer(
   pitWindowSaid: boolean,
 ): ShortAnswer {
   if (latest === "lapPref") return "askAgain";
+  // « Ça va ? » : la réponse courte est lue avant (`crashReply.ts`) ; ici, simple reçu.
+  if (latest === "crashCheck") return "received";
   if (latest === "pitCall") return word === "no" ? "stayOut" : "ackPit";
   // Aucune question ouverte : « ok » garde l'ancien sens si une fenêtre d'arrêt a été
   // annoncée dans ce relais ; « oui » / « non » seuls ne décident rien.

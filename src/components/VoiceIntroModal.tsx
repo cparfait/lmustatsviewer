@@ -7,9 +7,9 @@
  */
 
 import { useTranslation } from "react-i18next";
-import { Volume2, X } from "lucide-react";
+import { Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { VoiceDownloads } from "@/components/VoiceDownloads";
 
 export function VoiceIntroModal({
@@ -24,25 +24,10 @@ export function VoiceIntroModal({
 
   return (
     <Modal label={t("config.voiceIntroTitle")} onClose={onClose} className="p-4">
-      <div className="w-full max-w-lg rounded-lg border border-border/60 bg-card shadow-2xl">
-        <div className="flex items-center gap-2 border-b border-primary/20 bg-primary/[0.08] px-4 py-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Volume2 className="h-3.5 w-3.5" />
-          </div>
-          <h2 className="text-sm font-semibold text-primary">
-            {t("config.voiceIntroTitle")}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("config.cancel")}
-            className="ml-auto text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      <ModalCard size="sm" className="max-w-lg">
+        <ModalHeader icon={Volume2} title={t("config.voiceIntroTitle")} onClose={onClose} closeLabel={t("config.cancel")} />
 
-        <div className="space-y-3 px-4 py-4 text-sm">
+        <ModalBody className="space-y-3 text-sm">
           <p className="leading-snug text-muted-foreground">
             {t("config.voiceIntroP1")}
           </p>
@@ -55,14 +40,14 @@ export function VoiceIntroModal({
           <p className="rounded-md bg-muted/40 px-3 py-2 text-xs leading-snug text-muted-foreground">
             {t("config.voiceIntroNote")}
           </p>
-        </div>
+        </ModalBody>
 
-        <div className="flex justify-end border-t border-border/50 px-4 py-3">
+        <ModalFooter>
           <Button size="sm" variant="outline" onClick={onClose}>
             {t("config.voiceIntroClose")}
           </Button>
-        </div>
-      </div>
+        </ModalFooter>
+      </ModalCard>
     </Modal>
   );
 }

@@ -1,12 +1,13 @@
 /**
- * Choix de la voix Piper de la langue active, une ligne par locuteur (« UPMC » ›
- * « Jessica », « Pierre ») : options, valeur choisie, choisir, choisir + écouter.
+ * Voix Piper de la langue active (Derek, un seul locuteur) : options, valeur choisie,
+ * choisir, choisir + écouter.
  * Partagé par Config › Audio / Voix et l'assistant du premier lancement
  * (passé tel quel à `VoiceDownloads` en `pick`).
  */
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useVoicePersona } from "@/lib/voicePersona";
 import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "@/stores/app";
 import { isTauri } from "@/lib/api";
@@ -38,7 +39,8 @@ export function usePiperPick(refresh: unknown): PiperPick {
       .catch(() => setVoices([]));
   }, [refresh]);
 
-  // Voix qui parlera (Tugão pour le portugais du Portugal) : seule proposée.
+  // Voix qui parlera (Tiago pour le portugais du Portugal, Nina si choisie) : seule proposée.
+  useVoicePersona();
   const target = piperTarget(i18n.language || "fr").voiceId;
   const options = voices
     .filter((v) => v.lang === lang && (!target || v.id === target))

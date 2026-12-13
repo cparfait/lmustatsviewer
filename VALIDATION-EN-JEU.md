@@ -12,6 +12,19 @@ colle pas est à signaler (capture d'écran + moment de la séance).
 
 ---
 
+## 0000000. 13 décembre : écran du jeu lu aux menus (D-65)
+
+App de dev ouverte **avant** de lancer LMU, page Live ou overlay affiché (le pont REST ne tourne que si
+quelqu'un écoute le flux live) :
+- [x] Lancer LMU : **aucun plantage** au démarrage (rien n'est lu pendant la première minute). *(2026-12-13)*
+- [x] Rester plus d'une minute au menu principal, puis lancer une séance et revenir au menu : aucun plantage. *(2026-12-13, qualif Barcelone)*
+- [x] Quitter puis relancer LMU sans fermer l'app : aucun plantage au second démarrage. *(2026-12-13 : relancé à 16:04, menu puis Qatar en piste)*
+- [ ] `logs/app.log` ou outils de dev : `rest.nav.data.screen` vaut `main_menu` au menu, `loading` pendant
+  le chargement d'un circuit, `realtime` en piste ; `rest.game_state.data.game_phase` suit la séance
+  (`GPHASE_GREEN`, `GPHASE_CHECKERED`…).
+
+---
+
 ## 000000. 9 décembre : idées d'un utilisateur (stand à la voix, pneus par arrêt, abandons)
 
 **Voix au stand fiabilisée** (relancer l'app de dev) :

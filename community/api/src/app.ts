@@ -643,11 +643,22 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   v1.get("/setups/facets", publicRead, async (c) => c.json(await setupFacets(db, c.req.query("tests") === "1")));
 
+  // Fiche d'un setup : publique, mais le contenu `.svm` (et le compteur de téléchargements)
+  // seulement pour une app identifiée (jeton d'installation) — le site renvoie vers l'app (D-70).
   v1.get("/setups/item", publicRead, async (c) => {
     const q = idQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
-    const s = await getSetup(db, q.data.id, q.data.download === "1");
-    return s ? c.json(s) : c.json({ error: "not_found" }, 404);
+    const m = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(c.req.header("authorization") ?? "");
+    const app = m ? await findInstallByToken(db, m[1]) : null;
+    if (m && !app) return c.json({ error: "unauthorized" }, 401);
+    const s = await getSetup(db, q.data.id, !!app && q.data.download === "1");
+    if (!s) return c.json({ error: "not_found" }, 404);
+    if (app) {
+      c.header("Cache-Control", "no-store");
+      return c.json(s);
+    }
+    const { svm: _svm, ...card } = s;
+    return c.json(card);
   });
 
   v1.get("/setups/mine", auth, limit("writePerInstall", (c) => c.get("install").id), async (c) =>

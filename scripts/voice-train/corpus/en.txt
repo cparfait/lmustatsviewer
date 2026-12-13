@@ -1,0 +1,1290 @@
+A car ahead of you has retired: that's a place gained
+A car ahead of you has retired: that's a place gained.
+A car ahead of you is disqualified: that's a place gained
+A fuel stop will be needed
+A full fill won't do it: you'll need to hold
+A full tank won't do it: you'll need to hold
+About
+About your lap times: every lap, only your best laps, or none?
+Aero damage
+Aero's damaged
+After the braking zone
+Ahead 1.2, behind 2.5.
+Alarm
+Alarm set
+Algarve International Circuit
+All done, go! Limiter to the exit
+All done, stop complete
+All good? Tell me if you can get going
+All the strategy's stops are done
+And that's it, you know everything! This question mark, at the top right, reopens this tour and lists all the shortcuts. Have a good drive, and see you on track!
+Announcements on
+Are you okay? Tell me if the car can go on
+At this pace you finish P
+At this rate of cuts, the penalty comes before the finish
+At this rate of track-limit hits, you'll get a penalty before the finish.
+At which point of the corner: entry, mid or exit?
+Autodromo Enzo e Dino Ferrari
+Autodromo Nazionale Monza
+Autódromo José Carlos Pace
+Back to slicks at the next stop: the track is drying
+Bahrain
+Bahrain Endurance Circuit
+Bahrain International Circuit
+Bahrain Outer Circuit
+Bahrain Paddock Circuit
+Barcelona
+Battery
+Battery at
+Battery full all lap: you can deploy more
+Battery staying full: deploy more
+Before a race, stop by Strategy. You prepare your practice program there, then your stint sheet: fuel, tyres and pit stops, worked out for the race length.
+Best community time in your class, in the dry
+Best lap
+Big damage, careful
+Blue flag, let him by now or you get a penalty
+Blue flag, let the car through
+Blue flag, let them by
+Blue, let him through now or we take a penalty
+Blues, make it easy for them
+Box next time by, it's your last lap to serve the penalty
+Box now, you're reaching the maximum allowed laps
+Box this lap to serve your penalty
+Box this lap, we serve the penalty
+Box!
+Box, box! Fuel critical, pit this lap
+Box, box! Pit this lap, fuel critical
+Box, box. Pit request received
+Box, box. Pit stop requested
+Box, box. We're ready for you
+Brake bias
+Brake pads at
+Brake temperature not available
+Brake temps too high, look after them
+Brakes are running too hot
+Brakes overheating
+Brakes: front
+Bring it back safely to the pit lane.
+COTA National Circuit
+Can't answer that one
+Car ahead
+Car ahead is
+Car behind
+Car behind is
+Car coming at the exit, careful
+Car coming, wait before you get going again!
+Car coming, wait before you rejoin the track!
+Car left
+Car right
+Car too damaged: I'm cutting traffic and spotter calls, essentials only
+Careful
+Careful behind, he's closing in
+Careful, a car is coming as you leave the box.
+Careful, a qualifying setup is loaded
+Careful, car going the wrong way ahead
+Careful, cold tyres
+Careful, fuel will run out before energy.
+Careful, fuel will run out before the energy
+Careful, only
+Careful, the track is getting slippery
+Careful, you're driving too slowly
+Careful, your fuel ratio is
+Catch up to the safety car
+Caution, pits open: box this lap.
+Caution: box now, the stop is cheap
+Caution: stay out, nothing to gain in the pits
+Change
+Change all four tyres
+Chequered flag! P 3 in class, on the podium. Best lap 3 minutes 28, one stop.
+Chequered flag, P
+Chequered flag, race over.
+Chequered flag, that's it. Bring the car back to the pits nice and easy.
+Chequered flag, the race is over. Bring it back safely to the pit lane.
+Circuit de Barcelona
+Circuit de Spa-Francorchamps
+Circuit de la Sarthe
+Circuit de la Sarthe Mulsanne
+Circuit of the Americas
+Class best for you
+Class best: it's you
+Clean again at
+Clean through
+Clear
+Clear left
+Clear right
+Cleared
+Cleared, one alert cancelled
+Close up to the safety car
+Coach unavailable: check the coach API key in the settings
+Coach unavailable: check the coach model in the settings
+Cold rubber, careful this lap
+Cold tyres on the out lap, get heat in them
+Community record beaten!
+Copy
+Copy, I'll tell you every
+Copy, I'll tell you every lap
+Copy, back to normal calls
+Copy, box this lap
+Copy, checking
+Copy, go ahead
+Copy, just the essentials
+Copy, pit stop set
+Copy, radio silence except for safety
+Copy, radio silence until lap
+Copy, safety calls only while you fight
+Copy, we bring it home: safety and strategy only
+Copy, we're going, I'm checking the damage
+Couldn't load the
+Critical tyre wear
+Cut counted
+DNF, that one stings; we'll look at it later.
+Daytona International Speedway
+Daytona International Speedway Road Course
+Debrief: the car is balanced, nothing to correct.
+Didn't get it, ask me another way
+Didn't get that, say it again
+Different conditions from the reference
+Dirty tyres after the gravel, careful into the next corner.
+Dirty tyres, careful at the next braking zone
+Dirty tyres, careful into the next braking zone
+Disqualified
+Disqualified. We'll talk it through later.
+Disqualified: drive-through not served
+Disqualified: driving without headlights in the dark
+Disqualified: lap allowance exceeded
+Disqualified: race control decision
+Disqualified: stop-go not served
+Do you want your lap times every lap, only the best ones, or none?
+Don't pass the safety car
+Down
+Drive-through
+Drive-through for speeding in the pit lane.
+Drive-through penalty
+Drive-through penalty: contact with another car
+Drive-through penalty: cutting the track
+Drive-through penalty: dangerous driving
+Drive-through penalty: exiting the pits under red
+Drive-through penalty: false start
+Drive-through penalty: ignored blue flags
+Drive-through penalty: infringement
+Drive-through penalty: passing before the green flag
+Drive-through penalty: safety car procedure not respected
+Drive-through penalty: speeding in the pit lane
+Drive-through penalty: stint too long
+Drive-through penalty: unsafe rejoin
+Drive-through penalty: unsafe release
+Drive-through penalty: virtual energy exceeded
+Drive-through penalty: yellow flags ignored
+Drive-through, contact with another car
+Drive-through, cutting the track
+Drive-through, dangerous driving
+Drive-through, exiting the pits under red
+Drive-through, false start
+Drive-through, ignored blue flags
+Drive-through, infringement
+Drive-through, passing before the green flag
+Drive-through, safety car procedure not respected
+Drive-through, speeding in the pit lane
+Drive-through, stint too long
+Drive-through, unsafe rejoin
+Drive-through, unsafe release
+Drive-through, virtual energy exceeded
+Drive-through, yellow flags ignored
+Driver change in the car
+Driver change: Julie takes over.
+Easier conditions than the reference
+End of the race, nothing left to manage: attack!
+Engine overheating, go easy on it
+Engine temperature high
+Engine's overheating, careful
+Engine's running hot
+Enough to finish
+Enough to finish, but tight
+Enough to finish, margin included
+Exit
+Fastest lap of your class this session!
+Fastest time of the session for you
+Final fifth of the race, nothing holding you back: attack!
+Final lap
+Final minute of the race
+First drops on the track
+Follow the safety car
+For that I need the AI coach online, and it's not answering
+For that question, I need the AI Coach. You can set it up later in Config, under AI Coach.
+For that question, I need the AI coach. You can set it up later in Config, under AI Coach.
+Formation lap
+Formation lap in ten seconds, get ready
+Formation lap starts in thirty seconds
+From here, I can't do that.
+Fuel is tight: lift and coast at the end of the straights
+Fuel ratio
+Fuel: about
+Fuji
+Fuji Speedway
+Fuji Speedway Classic
+Full course yellow
+Full course yellow coming: get ready to slow down, ten seconds
+Full course yellow in ten seconds, get ready to slow down
+Full tank: enough to finish, margin included
+G T E
+GT three
+Gained a place, P
+Gap ahead
+Gap behind
+Gap to leader
+Gap to the leader: 12 seconds.
+Gaps
+Go ahead
+Go go go, green flag
+Go to wets at the next stop: the track is wet
+Go, go! Limiter on to the line
+Good job
+Good job.
+Good, penalty served
+Grand Prix of Long Beach
+Green flag, go
+Green, go go go
+Green, green, green
+Group of
+Half the race done
+Halfway point
+He's less than a second up the road
+He's within a second behind
+Heading out, limiter on until the exit
+Headlights please, they're required
+Headlights required, switch them on.
+Headlights required, switch your lights on
+Here are your records. For every track and every car, your best lap, with its sectors, your optimal lap and your top speed. You also see your level against the LMU Stats Viewer community and OhneSpeed reference times.
+Here we are at
+Hot engine, keep an eye on it
+Hypercar
+Hypercar on you in fifteen seconds, at turn 4.
+I can only read the pit menu on track
+I can't do that from here.
+I can't find that setting in the pit menu
+I can't identify that car
+I can't see the corners yet, do a lap
+I didn't get the alarm time
+I didn't get the alert. Try: tell me when there are ten minutes left
+I didn't quite catch that, say again?
+I don't have a ready answer for that. For open questions, set up the AI Coach.
+I don't have a reliable number on that right now.
+I don't have a solid answer to that: what are you after?
+I don't have a sure answer: can you narrow the question?
+I don't have that figure, I won't guess it.
+I haven't measured your ratio yet, give me a value
+I know you here
+I know you here:
+I may not have heard that right, say again?
+I need the AI coach for that, and I can't reach it
+I repeat
+I repeat:
+I repeat: box at the end of this lap.
+I'd rather not get it wrong: can you repeat?
+I'll answer after the braking
+I'll leave that for now.
+I'll set
+I'll show you around, menu by menu, from left to right. To move on, click Next or use the arrow keys. And if you want to stop, press Escape: you can pick the tour up again whenever you like.
+I'll watch the next few laps.
+I'm listening
+I'm missing data to work out that setting
+I'm staying quiet for now: I need a clean lap as a reference first
+I'm staying quiet: no clean reference lap yet.
+I've no solid data on that.
+I've nothing reliable on that: tell me exactly what you want to know?
+I've set the pit stop for your penalty
+If you pit now, you come out P
+If you pit now, you keep P
+Imola
+In Sessions, you'll find your whole history: practice, qualifying and races. Click a track or a car to filter the list. In races, your position is always counted within your class. Open a session to see the full classification, your laps and the incidents.
+In Settings, open Race Engineer. Once enabled, the engineer calls out fuel, tyres, gaps and flags. Hold your talk key to ask a question.
+In Setups, find your settings by car and track. Annotate them, compare them, and link them to sessions. Once sharing is enabled, publish a setup from its details so the community can download it.
+In the community, the best dry time in your class is
+In the lead
+Innovative
+Into
+It cuts both ways
+It's coming down harder
+It's starting to rain
+It's time
+It's wet out there now, careful
+LMP three
+LMP two
+Lap allowance reached, box now
+Lap average
+Lap cancelled, forget it
+Lap deleted, on to the next one
+Lap done,
+Lap invalidated
+Lap invalidated, go again next lap
+Lap with track limits: I won't keep it as a reference.
+Last lap to serve your penalty, box next time by
+Last lap, bring it home
+Last minute, bring it home
+Last time your focus was turn
+Le Mans
+Le Mans. Your record here with this car: 3 minutes 29. To work on: braking for Arnage.
+Leader is
+Leading
+Leaving the pits, keep the limiter on to the line
+Less than a second to the car ahead
+Let him by right now, or it's a penalty
+Let's park that for now.
+Let's start with your profile. It's your driver career at a glance: your sessions, your track time, your wins and podiums, online and offline. Further down, your consistency over the year and the highlights of your season.
+Lift-off spin, come off the throttle more gently
+Limiter off!
+Limiter still on!
+Limiter!
+Limiter! You're entering the pits
+Limiter! You're in the pit lane
+Limiter's still on, switch it off
+Listening, go
+Losing
+Lost the
+Lost the front left wheel, pit now
+Lost the front right wheel, pit now
+Lost the rear left wheel, pit now
+Lost the rear right wheel, pit now
+Lusail International Circuit
+Lusail Short Circuit
+Mark noted
+Marked, we'll review it
+Marker passed! Next one
+Marker passed, and nobody left ahead in the data. Superb
+Martin is less than a second ahead.
+Michelin Raceway Road Atlanta
+Mixed conditions compared with the reference
+Monza Curva Grande Circuit
+Neutralisation ends this lap, prepare the restart
+New community record
+New personal best here
+Next focus: turn
+Next marker to aim for
+Next slower
+Next target: 1 minute 52.5.
+Next target: under
+Next up: turn
+Nice one, you're P
+Nice, turn
+No active alerts
+No data available
+No hards on this car
+No hybrid system on this car
+No lap report is running
+No mediums on this car
+No menu option matches
+No need for tyres: they'll last the next stint
+No need for tyres: they'll last to the finish
+No new tyres left: only used ones
+No order to undo
+No passing the safety car
+No penalty outstanding
+No reference yet: the tyres aren't up to temperature
+No reference yet: track-limit cuts on your laps. I need a lap within the limits
+No reference yet: yellow flags on your laps. I'm waiting for a clean lap
+No reference yet: your laps are caught in traffic. I need a lap in clear air
+No session in progress
+No session running to record a note
+No softs on this car
+No stop needed, you can make the finish
+No strategy saved: build the stint sheet on the Strategy page
+No traffic in sight
+No weather forecast available
+No wets on this car
+Nobody ahead of you in
+Nobody behind you in
+Nobody in P
+Nobody in the community has gone faster in your class in the dry
+Nobody in the community has gone faster in your class in the dry.
+Nobody in your class is quicker
+Nobody's quicker than you
+Not enough fuel to the end, we'll need a stop
+Not enough laps yet to predict the finish
+Not enough laps yet to tell
+Not enough measured laps yet. Do a few clean laps and ask me again
+Note not saved, speak a little longer
+Note saved for corner
+Noted
+Nothing certain on my side: what exactly are you after?
+Nothing clear to fix against your reference. Keep it up
+Nothing forecast until the end of the session
+Nothing to add: you've got enough to finish
+Nothing to rate: no recent call
+Ok, we go again, I'm keeping an eye on the damage
+Okay, we're moving again, I'm watching the damage
+One
+One lap left to serve the penalty, box next time by
+One minute to go
+One more marker. Now we aim for
+One more stop to the finish
+One penalty to serve
+One place down from the grid.
+One place gained from the start.
+One place lost along the way.
+One place made up from the grid.
+One set of new tyres left
+One stop, best lap
+Only
+Only one set of new tyres left
+Order cancelled, I'm not touching anything
+Out lap, tyres are cold, build it up
+Out lap: cold tyres, bring them up to temperature
+Out of
+Out of the pressure window
+Overlays are small panels shown on top of the game: gaps, tyres, fuel, pedals, map. Turn on the ones you want, place them with the mouse, and choose when they show. They also work in virtual reality and in your streaming software.
+P 1, we did it!
+P 4 in class.
+Pack of
+Pad wear unavailable: the game API isn't responding
+Pads at
+Pads: front
+Part of the gap comes from that
+Paul Ricard
+Penalty done, let's go
+Penalty for us
+Penalty pending: 10-second stop and go.
+Penalty received
+Penalty served
+Penalty served: your pit order is back for the next stop
+Penalty to serve: box this lap
+Personal best lap,
+Personal record on this track!
+Pick it up, you're driving too slowly
+Pit energy set to
+Pit entry coming up, get the limiter ready
+Pit entry in five seconds.
+Pit entry just ahead, limiter ready
+Pit entry, limiter on
+Pit exit, limiter on to the white line
+Pit lane closed
+Pit lane open
+Pit loss measured
+Pit menu set to serve the penalty
+Pit order not understood. Say for example: full tank, four mediums, fix everything
+Pit settings from the app are turned off. Enable in-game writes in the settings
+Pit stop completed
+Pit window open: you can pit until lap
+Pits closed
+Pits open
+Plan to change them at the next stop
+Podium position, P
+Podium spot, P
+Podium! P
+Podium, P
+Portimão
+Position
+Position lost, P
+Pressure dropping
+Pressure loss
+Pressure loss on the front left.
+Pressures are good
+Pressures in
+Pressures in the window
+Pressures out of the window
+Pressures right in the window
+Pressures to fix
+Puncture
+Puncture on the
+Puncture on the front left!
+Puncture on the front right!
+Puncture on the rear left!
+Puncture on the rear right!
+Puncture!
+Puncture, front left!
+Puncture, front right!
+Puncture, puncture!
+Puncture, rear left!
+Puncture, rear right!
+Purple sector for you
+Purple sector, class best
+Purple, nobody in your class is quicker there
+Qatar
+Quick question: your lap times, every lap, only the best ones, or none?
+Race over, but we're disqualified; we'll look into why later.
+Rain expected to stop
+Rain has stopped, track is drying
+Rain is picking up
+Rain is starting
+Rain likely
+Red flag, session stopped
+Remember the limiter, we're coming in
+Restart! Restart!
+Retired. We'll debrief properly and come back stronger.
+Safety car deployed, slow down
+Safety car deployed. Follow car 7, left-hand column.
+Safety car in this lap, get ready for the restart
+Safety car on track
+Save fuel: lift before braking at the end of the straight
+Saving
+Say again?
+Say yes to confirm
+Sebring
+Sebring International Raceway
+Sebring School Circuit
+Second cut at turn 9: pushing there doesn't pay.
+Sector
+Service done, go go go
+Session best: it's you
+Settings brings the app options together. Use the menu on the left to reach the game and your profile, appearance, the race engineer, the AI Coach and setups.
+Shall I set it? Say yes and it's done
+Significant damage
+Silverstone
+Silverstone Grand Prix Circuit
+Solid pace, you're holding your position.
+Sorry, I don't get the question
+Sorry, didn't catch that
+Spa-Francorchamps
+Spin mid-corner, too much speed
+Spin mid-corner: you went in too fast
+Spin on power, feed the throttle in more progressively
+Spin on the brakes: brake earlier, wheels straight
+Spin on the lift: release more gently
+Spin on the throttle: be smoother on the power
+Spin under braking, brake earlier or straighter
+Spotter off
+Spotter on
+Stand by, looking at it
+Stay behind the safety car
+Staying quiet because of traffic: I can't measure cleanly
+Staying quiet under yellow
+Staying quiet: your last passes had incidents, I can't compare them
+Still learning your marks, advice comes in a lap or two
+Still there
+Stop
+Stop about
+Stop and go
+Stop and go received, the pit menu is set to serve it.
+Stop and go, contact with another car
+Stop and go, cutting the track
+Stop and go, dangerous driving
+Stop and go, exiting the pits under red
+Stop and go, false start
+Stop and go, ignored blue flags
+Stop and go, infringement
+Stop and go, passing before the green flag
+Stop and go, safety car procedure not respected
+Stop and go, speeding in the pit lane
+Stop and go, stint too long
+Stop and go, unsafe rejoin
+Stop and go, unsafe release
+Stop and go, virtual energy exceeded
+Stop and go, yellow flags ignored
+Stop done, good stint
+Stop-go penalty
+Stop-go penalty: contact with another car
+Stop-go penalty: cutting the track
+Stop-go penalty: dangerous driving
+Stop-go penalty: exiting the pits under red
+Stop-go penalty: false start
+Stop-go penalty: ignored blue flags
+Stop-go penalty: infringement
+Stop-go penalty: passing before the green flag
+Stop-go penalty: safety car procedure not respected
+Stop-go penalty: speeding in the pit lane
+Stop-go penalty: stint too long
+Stop-go penalty: unsafe rejoin
+Stop-go penalty: unsafe release
+Stop-go penalty: virtual energy exceeded
+Stop-go penalty: yellow flags ignored
+Stopped car ahead, careful
+Stopped car ahead, three seconds away.
+Suspension damage, front left
+Suspension damage, front left, front right
+Suspension damage, front left, front right, rear left
+Suspension damage, front left, front right, rear left, rear right
+Suspension damage, front left, front right, rear right
+Suspension damage, front left, rear left
+Suspension damage, front left, rear left, rear right
+Suspension damage, front left, rear right
+Suspension damage, front right
+Suspension damage, front right, rear left
+Suspension damage, front right, rear left, rear right
+Suspension damage, front right, rear right
+Suspension damage, rear left
+Suspension damage, rear left, rear right
+Suspension damage, rear right
+Swap done, new driver at the wheel
+Telemetry is the detailed analysis of your laps: speed, braking, throttle and racing line. Compare two laps and you'll see exactly where you lose time, corner by corner. Just remember to turn on recording in the game options.
+Tell me again what you want to know, in one sentence?
+Tell you after this corner
+Ten seconds, formation lap coming, get ready
+Thanks for the race.
+That came through fuzzy, run that by me again?
+That covers
+That lap won't count, it's been invalidated
+That needs the AI coach and it's not answering, check the link
+That one doesn't count, move on
+That's it
+That's not something I can do from here.
+That's the flag, it's done.
+That's the win, huge!
+That's you
+That's your best lap ever here
+The
+The AI Coach page analyses your sessions and answers driving questions. Open Settings, then AI Coach, to choose a provider and add its key if required.
+The Launch LMU button opens Le Mans Ultimate. It turns green as soon as the app detects the game is running. Your selected tools can open alongside the game. Enable the launcher in Settings, under The game and me.
+The Live menu is for when you're driving: real-time standings, telemetry, map and coach, ideal on a second screen. It needs a small plugin in the game; the app helps you install it. This page opens full screen, so we'll keep it for your next session.
+The car just ahead has retired: that's a place gained
+The crew is ready, we're waiting for you in the box
+The crew's waiting for you in the box
+The front left wheel is off, box now
+The front right wheel is off, box now
+The game didn't confirm the pit menu setting
+The game didn't confirm the setting, check the pit menu
+The gap can go either way
+The leaderboards tell you where you stand. Your rank among the app's other drivers, track by track and class by class, and the comparison with the reference times. Sharing your laps is up to you: you decide, in the settings.
+The leaders were doing
+The menu won't go below
+The next marker is
+The pit menu doesn't let me pick those wheels
+The pits are closed
+The pits are open
+The rain is getting heavier
+The rain should stop
+The rear left wheel is off, box now
+The rear right wheel is off, box now
+The reference was set in better conditions
+The safety car peels off this lap, be ready to go
+The suspension's taken a hit, front left
+The suspension's taken a hit, front left, front right
+The suspension's taken a hit, front left, front right, rear left
+The suspension's taken a hit, front left, front right, rear left, rear right
+The suspension's taken a hit, front left, front right, rear right
+The suspension's taken a hit, front left, rear left
+The suspension's taken a hit, front left, rear left, rear right
+The suspension's taken a hit, front left, rear right
+The suspension's taken a hit, front right
+The suspension's taken a hit, front right, rear left
+The suspension's taken a hit, front right, rear left, rear right
+The suspension's taken a hit, front right, rear right
+The suspension's taken a hit, rear left
+The suspension's taken a hit, rear left, rear right
+The suspension's taken a hit, rear right
+The track is drying: slicks are becoming faster again
+The track is getting wetter: think about wets at the next stop
+The track is now wet
+The tyres are finished
+There it is, turn
+They'll last to the end
+Thirty seconds to the formation lap
+This car's pit menu works in energy percent: give me a percentage
+This is the final lap
+Three
+Three laps to go, he's eight tenths ahead. Attack!
+Three wide, you're in the middle
+Three, two, one, slow down!
+Time penalty
+Time penalty: contact with another car
+Time penalty: cutting the track
+Time penalty: dangerous driving
+Time penalty: exiting the pits under red
+Time penalty: false start
+Time penalty: ignored blue flags
+Time penalty: infringement
+Time penalty: passing before the green flag
+Time penalty: safety car procedure not respected
+Time penalty: speeding in the pit lane
+Time penalty: stint too long
+Time penalty: unsafe rejoin
+Time penalty: unsafe release
+Time penalty: virtual energy exceeded
+Time penalty: yellow flags ignored
+To work on: sector
+Too late for that order, tell me again
+Too late: your stop has started, the menu stays as it was
+Too many cuts, at this rate you get a penalty before the end
+Tougher conditions than the reference
+Tougher conditions: 20 litres more fuel. Part of the gap comes from that.
+Track is drying
+Track is starting to dry
+Track is wet now, adapt your driving
+Track limits
+Track limits, three of four. Careful, the next one is a penalty.
+Track's getting tricky, careful
+Traffic at pit exit, hold your line
+Traffic: pack of
+Turn
+Turn 1, La Source: brake ten metres later.
+Turn 3: slower than at the start of the stint, the tyres are fading.
+Turn 5: that's better, you gain a tenth. Keep it.
+Turn 7: cleaner, you braked 5 metres later.
+Turn your lights on, they're mandatory
+Two
+Tyre temps too high, look after them
+Tyres are badly worn, careful
+Tyres are going off, you're losing
+Tyres are ready, this is it
+Tyres are running too hot
+Tyres have dropped off
+Tyres in the window
+Tyres in the window, this is the lap
+Tyres overheating
+Tyres still cold
+Tyres still cold, take it easy
+Tyres too hot
+Tyres up to temperature, go
+Understood, no more lap reports
+Understood, we stay out
+Unsportsmanlike driving warning, calm it down
+Up
+Up front, they were lapping
+Use the caution, come into the pits
+Victory! What a race!
+Voice coach incomplete: pick a model in the settings.
+Volume
+Wait, I'll check and get back to you
+Warning for unsportsmanlike driving, calm it down
+Warning from race control, keep it clean
+Warning, engine overheating
+Watch it, grip is starting to go
+Watch out, car stopped on track ahead
+Watch out, you're under attack
+We can make it to the end, but it's close
+We finish P
+We stay out under this caution
+We're at half distance
+We're ready in the pits, waiting for you
+We're tight on fuel, lift at the end of the straight
+We've arrived at
+We've driven here before
+We've driven here before:
+We've got heavy damage
+We've hurt the suspension, front left
+We've hurt the suspension, front left, front right
+We've hurt the suspension, front left, front right, rear left
+We've hurt the suspension, front left, front right, rear left, rear right
+We've hurt the suspension, front left, front right, rear right
+We've hurt the suspension, front left, rear left
+We've hurt the suspension, front left, rear left, rear right
+We've hurt the suspension, front left, rear right
+We've hurt the suspension, front right
+We've hurt the suspension, front right, rear left
+We've hurt the suspension, front right, rear left, rear right
+We've hurt the suspension, front right, rear right
+We've hurt the suspension, rear left
+We've hurt the suspension, rear left, rear right
+We've hurt the suspension, rear right
+We've lost a wheel, box now
+We've lost downforce
+We've picked up a penalty
+Wear not measured yet: I need three laps
+WeatherTech Raceway Laguna Seca
+Well driven.
+Wheel torn off, pit now
+Wheel's gone, head to the pits
+Where does it do that: entry, mid or exit of the corner?
+Where exactly: entry, mid or exit?
+Where you lose the most
+Wrong way!
+Wrong-way car ahead, caution
+Yellow flag, caution
+Yellow in sector
+Yes, I'm listening
+Yes?
+You OK? Can you get going?
+You beat the community record, huge
+You can pit until lap
+You can't do another lap, box now
+You drop to P
+You just passed a marker. Next
+You lose most in turn
+You move to the front of
+You need
+You ok? Tell me if the car still runs
+You set the best lap in your class
+You set the session best lap
+You start from position
+You take the
+You take the lead
+You'll need to refuel to finish
+You're
+You're at the top of the markers. Well done
+You're down
+You're draining the battery
+You're gaining three tenths.
+You're going the wrong way!
+You're leading
+You're leading, well done
+You're on track, limiter off
+You're the race leader now
+You're too slow, watch out for a penalty
+You're up
+You're within a second of the car ahead
+You've got fuel for about
+You've picked up some debris, easy on the brakes
+Your best lap
+Your fuel ratio is
+Your fuel will be gone before the energy, watch the tank
+Your next marker
+Your note for this corner: stay on the outside.
+Your pace holds, nobody's coming back.
+Your pace is bringing you up: you're taking three tenths a lap off the car ahead.
+Your pace keeps you in place.
+Your range takes you to lap
+Your real gap is probably a bit bigger
+Your record matches the community's best dry time
+Your record matches the community's best dry time.
+Your setup has unsaved changes
+Your stops
+Your window is closing: box
+a first in this class
+ahead
+alerts cancelled
+and
+approaching
+at the latest
+back
+be consistent on the brakes
+behind
+best lap
+brake
+calmer entry, the exit matters
+can go to the end without stopping
+car behind
+car stopped
+carry
+carry more speed
+carry the brake towards the apex
+cars stopped ahead, careful
+clean
+clean passes running
+clean, that's the one
+clear
+column
+coming through
+coming through in
+coming up behind
+degrees
+degrees air
+degrees track
+degrees, rear
+degrees, window
+degrees: brake harder on the next few stops
+degrees: lift a bit earlier
+delta
+different class
+down on the delta
+dry track
+earlier on the power
+ease off the brake more gradually
+eight
+eight hundred
+eight hundred and
+eight point eight
+eight point five
+eight point four
+eight point nine
+eight point one
+eight point seven
+eight point six
+eight point three
+eight point two
+eight point zero
+eighteen
+eighty
+eighty-eight
+eighty-five
+eighty-four
+eighty-nine
+eighty-one
+eighty-seven
+eighty-six
+eighty-three
+eighty-two
+eleven
+energy is the limit
+except for safety
+expect about
+faster class, let it by
+fifteen
+fifty
+fifty-eight
+fifty-five
+fifty-four
+fifty-nine
+fifty-one
+fifty-seven
+fifty-six
+fifty-three
+fifty-two
+first time here in this class
+five
+five hundred
+five hundred and
+five point eight
+five point five
+five point four
+five point nine
+five point one
+five point seven
+five point six
+five point three
+five point two
+five point zero
+forget my advice, go back to what you were doing
+forty
+forty-eight
+forty-five
+forty-four
+forty-nine
+forty-one
+forty-seven
+forty-six
+forty-three
+forty-two
+four
+four hundred
+four hundred and
+four point eight
+four point five
+four point four
+four point nine
+four point one
+four point seven
+four point six
+four point three
+four point two
+four point zero
+fourteen
+from the strategy
+fuel
+fuel is the limit
+fuel will run out
+fuel will run out before the energy
+gentler on the power
+get on the throttle earlier
+gives you
+good
+hit the same marker every lap
+in
+in a row
+in about
+in class
+in class at the flag
+in less than a lap
+in one lap
+in sector
+in the pits
+in the right window
+in under a minute
+in your class
+is enough: you're carrying fuel for nothing
+is where there was the most to gain
+is you
+keep an eye on it
+kilopascals low
+lap
+lap ahead of you
+lap behind you
+lap to go
+laps
+laps ahead of you
+laps before the energy
+laps behind you
+laps margin
+laps of fuel left
+laps of fuel short of finishing without a stop
+laps remaining
+laps to go
+last lap
+last race P
+last race left on lap
+last time, P
+last time, you stopped on lap
+lead
+less than the current menu
+let's pick it up there
+litres
+litres on board. Get heat in the tyres, no excessive weaving or erratic braking
+litres per lap
+litres: if you want no fuel, set it yourself
+lock-up, easy on the brake
+lost
+metres earlier
+metres earlier than usual
+metres later
+metres later than usual
+minus
+minute
+minutes
+minutes left
+minutes left on the clock
+minutes remaining
+minutes to go
+more
+more litres to finish
+more minimum speed
+more speed to the apex
+more stops to the finish
+more than the current menu
+more than usual
+move your braking
+nail the same braking
+new tyres left
+new tyres left, not a full set
+next stop
+nine
+nine hundred
+nine hundred and
+nine point eight
+nine point five
+nine point four
+nine point nine
+nine point one
+nine point seven
+nine point six
+nine point three
+nine point two
+nine point zero
+nineteen
+ninety
+ninety-eight
+ninety-five
+ninety-four
+ninety-nine
+ninety-one
+ninety-seven
+ninety-six
+ninety-three
+ninety-two
+no margin left
+not enough stops seen yet to estimate the stints
+now
+of
+off the lead
+on average, that's where to work
+on the podium, well done
+on track limits, the next one is a penalty
+on you in
+on your reference
+one
+one hundred
+one hundred and
+one more stop to the finish
+one point eight
+one point five
+one point four
+one point nine
+one point one
+one point seven
+one point six
+one point three
+one point two
+one point zero
+one stop
+overall
+penalties to serve
+percent
+percent a lap
+percent damage
+percent energy left
+percent energy per lap
+percent front
+percent of pads left
+percent, just one stop; worth it if lifting costs you less than
+percent, rear
+percent, track
+percent, virtual energy
+percent, watch your braking
+percent, you finish without stopping; worth it if lifting costs you less than
+percent: deployment will run out
+perfect, keep that
+pick up the throttle sooner
+places down from the grid
+places gained from the start
+places lost along the way
+places made up from the grid
+plus
+point
+position gained
+practice
+push your braking
+qualifying
+rain
+same braking every lap
+seconds
+seconds a lap
+seconds a lap lost
+seconds ahead
+seconds ahead of you
+seconds back
+seconds behind
+seconds behind you
+seconds of warm-up after the stop
+setup, check it in the garage
+seven
+seven hundred
+seven hundred and
+seven point eight
+seven point five
+seven point four
+seven point nine
+seven point one
+seven point seven
+seven point six
+seven point three
+seven point two
+seven point zero
+seventeen
+seventy
+seventy-eight
+seventy-five
+seventy-four
+seventy-nine
+seventy-one
+seventy-seven
+seventy-six
+seventy-three
+seventy-two
+short: one more stop
+six
+six hundred
+six hundred and
+six point eight
+six point five
+six point four
+six point nine
+six point one
+six point seven
+six point six
+six point three
+six point two
+six point zero
+sixteen
+sixty
+sixty-eight
+sixty-five
+sixty-four
+sixty-nine
+sixty-one
+sixty-seven
+sixty-six
+sixty-three
+sixty-two
+slower class
+sorted
+spot on
+stints of about
+stops
+stops, best lap
+stops; worth it if lifting costs you less than
+ten
+tenths
+tenths back at turn
+tenths back, clean
+tenths gained at turn
+tenths per lap
+that's where you lost the most
+the car can take more
+the front left
+the front right
+the next one is a penalty
+the others will last the next stint
+the race
+the rear left
+the rear right
+the stop is due
+there's more grip there
+they have
+they're cold, under
+thirteen
+thirty
+thirty-eight
+thirty-five
+thirty-four
+thirty-nine
+thirty-one
+thirty-seven
+thirty-six
+thirty-three
+thirty-two
+three
+three hundred
+three hundred and
+three point eight
+three point five
+three point four
+three point nine
+three point one
+three point seven
+three point six
+three point three
+three point two
+three point zero
+to
+to find in sector
+to the car ahead
+to the car behind
+to the leader
+too fast on entry
+too hot, over
+track limits of
+track-limit cuts, you're pushing too hard — not worth it
+trail the brake longer
+turn
+twelve
+twenty
+twenty-eight
+twenty-five
+twenty-four
+twenty-nine
+twenty-one
+twenty-seven
+twenty-six
+twenty-three
+twenty-two
+two
+two hundred
+two hundred and
+two point eight
+two point five
+two point four
+two point nine
+two point one
+two point seven
+two point six
+two point three
+two point two
+two point zero
+typical stint in that class, about
+tyre is
+tyres at
+tyres, min wear
+up the road
+up, aim for that
+up, keep going
+watch the lock-up
+we lost a place
+weaker in sector
+wheel is off, box now
+wheel, pit now
+wheelspin, ease the throttle
+wheelspin, smoother on the throttle
+will catch you in
+you can brake
+you can push harder
+you need
+you're carrying too much speed
+you're leading
+you're locking up braking
+you're losing
+you're on the podium
+you're stronger in sector
+your best time in the class
+your best time with this car
+your class's best is
+your focus
+your minimum speed is dropping, tyres are fading
+your record in this class
+your record with this car
+zero
+zero point eight
+zero point five
+zero point four
+zero point nine
+zero point one
+zero point seven
+zero point six
+zero point three
+zero point two
+zero point zero

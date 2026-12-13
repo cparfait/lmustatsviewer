@@ -16,13 +16,14 @@
  */
 
 import type { RestSettingBound, SvmFile } from "@/lib/api";
+import { dictLang } from "@/i18n/dicts";
 import type { AIMessage } from "@/lib/ai/types";
 import { LEVERS, leverState, restTop, applyChanges, type LeverId, type LeverValue, type SectionPatch } from "@/lib/setupAssistant";
-import { paramId, restTarget, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
+import { FIXED, paramId, restTarget, topIndex, valueSlope, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 import { classExpertText, LMU_GARAGE_TEXT, SETUP_DOCTRINE_TEXT, SYMPTOM_GUIDE_TEXT, trackSetupText } from "@/lib/ai/knowledge/lmu-expert";
 
 /** Réglage figé sur cette voiture. */
-const FIXED = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable)$/i;
+
 /** Texte d'un état d'équipement, pas d'un cran (« Detached » reste un cran pour une barre). */
 const STATE = /^(standard|available|unavailable|detached|d[ée]tach[ée]|off|on|rwd|fwd|awd|none)$/i;
 /** Pièce non montée (le texte suit la langue du jeu). */
@@ -81,9 +82,23 @@ const OPAQUE = /^(AntilockBrakeSystemMapSetting|EngineMixtureSetting|EngineBraki
 /** Valeur affichée numérique (« 136 kPa », « -1.5 deg », « 86 Nm ») : +1 la fait monter d'un pas. */
 const NUMERIC = /^-?\d+(?:[.,]\d+)?\s*[a-z%°]*$/i;
 
-/** Mots des deux sens et sûreté du sens (`opaque` : effet inconnu). */
-function movesOf(key: string, display: string): { down: string; up: string; opaque: boolean } {
+/**
+ * Réglages dont le sens d'index varie d'une voiture à l'autre (carrossage BMW Hypercar :
+ * index plus haut = plus négatif) : le mot n'est sûr qu'avec la pente lue dans la table.
+ */
+const BY_VALUE = /(CamberSetting|ToeInSetting|(Slow|Fast)(Bump|Rebound)Setting)$/i;
+
+/**
+ * Mots des deux sens et sûreté du sens (`opaque` : effet inconnu). `slope` : sens réel
+ * de la valeur sur cette voiture (`valueSlope`), pour les réglages `BY_VALUE`.
+ */
+function movesOf(key: string, display: string, slope: 1 | -1 | null = 1): { down: string; up: string; opaque: boolean } {
   const known = MOVES.find(([rx]) => rx.test(key));
+  if (known && BY_VALUE.test(key)) {
+    // Pente inconnue : l'IA ne doit pas choisir un sens qui peut être l'inverse.
+    if (slope == null) return { down: "index down", up: "index up", opaque: true };
+    return slope === -1 ? { down: known[2], up: known[1], opaque: false } : { down: known[1], up: known[2], opaque: false };
+  }
   if (known) return { down: known[1], up: known[2], opaque: false };
   if (OPAQUE.test(key)) return { down: "map down", up: "map up", opaque: true };
   return NUMERIC.test(display.trim()) ? { down: "lower value", up: "higher value", opaque: false } : { down: "index down", up: "index up", opaque: true };
@@ -175,7 +190,7 @@ export function auditSettings(svm: SvmFile, bounds?: RestSettingBound[] | null, 
       values,
       top,
       inferred: values.some((x) => resolved.inferred.has(paramId(x.section, x.key))),
-      ...movesOf(key, values[0].display),
+      ...movesOf(key, values[0].display, valueSlope(e)),
       below: e?.displays[String(i - 1)] ?? null,
       above: e?.displays[String(i + 1)] ?? null,
     });
@@ -247,7 +262,7 @@ export const MAX_AUDIT_CHANGES = 8;
 /** Sans ressenti du pilote (contrôle général) : seulement les améliorations nettes. */
 export const MAX_GENERAL_CHANGES = 3;
 
-const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese" };
+const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese", "pt-PT": "European Portuguese" };
 
 const ZONE_NAME: Record<string, string> = {
   FRONT: "both front wheels",
@@ -283,7 +298,7 @@ export function buildAuditMessages(args: {
   extra?: string;
 }): AIMessage[] {
   const { settings, carClass, car, track, complaint, style, lang, extra } = args;
-  const lng = LANG_NAME[lang.slice(0, 2)] ?? "English";
+  const lng = LANG_NAME[dictLang(lang)] ?? LANG_NAME[lang.slice(0, 2)] ?? "English";
   const system = [
     "You are a senior race engineer for Le Mans Ultimate, expert in its car classes, its tracks and its garage. " +
       "You audit the driver's setup like a professional: read the driver's feedback (where on track, which corner phase: " +

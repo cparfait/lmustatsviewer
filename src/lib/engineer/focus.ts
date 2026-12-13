@@ -122,9 +122,13 @@ export const SPEECH_CHARS_PER_S = 18.7;
 export const SPEECH_LATENCY_S = 1;
 export const SPEECH_MARGIN_S = 1;
 
-/** Durée estimée d'une phrase dite (s). */
+/**
+ * Durée estimée d'une phrase dite (s). Un chiffre compte triple : « 1,4 » se dit
+ * « un virgule quatre », bien plus long que ses trois caractères.
+ */
 export function speechSeconds(text: string): number {
-  return SPEECH_BASE_S + text.length / SPEECH_CHARS_PER_S;
+  const digits = (text.match(/\d/g) ?? []).length;
+  return SPEECH_BASE_S + (text.length + 2 * digits) / SPEECH_CHARS_PER_S;
 }
 
 /**

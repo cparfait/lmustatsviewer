@@ -15,10 +15,11 @@ import type { LiveData } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import type { Intent } from "@/lib/spotterCommands";
 import { buildRivalInfo } from "@/lib/rival";
-import { computeStrategy, fuelToEnd } from "@/lib/strategy";
+import { computeStrategy, fuelToEnd, paceLapTime, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 import { scopedPosition, type ScopedPosition } from "@/lib/livePosition";
 import { radioClass } from "@/lib/engineer/text";
 import { lapVoiceText } from "@/lib/lapVoiceText";
+import { rubberLevel } from "@/lib/engineer/daylight";
 
 /** Écart max (s) pour considérer un rival « à portée » (commande Rival). */
 const RIVAL_MAX_GAP = 3;
@@ -52,6 +53,8 @@ export interface PitExitPrediction {
   newPos: number;
   /** Nombre de voitures qui passeraient devant (positions perdues). */
   lost: number;
+  /** Voitures d'autres classes autour de toi à la sortie (trafic à doubler) ; null = inconnu. */
+  traffic: number | null;
 }
 
 /**
@@ -81,7 +84,30 @@ export function predictPitExit(
     const gapToMe = s.time_behind_leader - myGap; // > 0 = derrière moi
     if (gapToMe > 0 && gapToMe < pitLossSec) jumped++;
   }
-  return { currentPos: basePos, newPos: basePos + jumped, lost: jumped };
+  return { currentPos: basePos, newPos: basePos + jumped, lost: jumped, traffic: exitTraffic(data, me, pitLossSec) };
+}
+
+/** Trafic à la sortie : de 10 s devant toi à 2 s derrière, une fois la perte au stand payée. */
+export const EXIT_TRAFFIC_AHEAD_S = 10;
+export const EXIT_TRAFFIC_BEHIND_S = 2;
+
+/**
+ * Voitures d'autres classes que tu retrouveras autour de toi en ressortant : leur
+ * retard sur toi en piste (distance convertie en temps à ton rythme) tombe dans
+ * [perte − 10 s, perte + 2 s]. null sans longueur de piste ni rythme.
+ */
+function exitTraffic(data: LiveData, me: LiveData["standings"][number], pitLossSec: number): number | null {
+  const len = data.session?.track_length ?? 0;
+  const pace = paceLapTime(me.last_lap_time, me.best_lap_time);
+  if (!(len > 0) || !(pace > 0)) return null;
+  let n = 0;
+  for (const s of data.standings) {
+    if (s.is_player || s.in_pits || s.vehicle_class === me.vehicle_class) continue;
+    const behindM = ((((me.lap_dist - s.lap_dist) % len) + len) % len);
+    const behindS = (behindM / len) * pace;
+    if (behindS >= pitLossSec - EXIT_TRAFFIC_AHEAD_S && behindS <= pitLossSec + EXIT_TRAFFIC_BEHIND_S) n++;
+  }
+  return n;
 }
 
 /**
@@ -136,7 +162,7 @@ export function buildStatus(
 
   // Restant : tours (course au tour) ou minutes (course au temps).
   if (sc.max_laps > 0 && sc.max_laps < 1000) {
-    const lapsLeft = sc.max_laps - p.total_laps;
+    const lapsLeft = raceLapsLeft(sc, p.total_laps, lapsBehindLeader(data)) ?? 0;
     if (lapsLeft > 0) parts.push(t("live.spLapsLeft", { count: lapsLeft }));
   } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
     const minLeft = Math.round((sc.end_et - sc.session_time) / 60);
@@ -191,7 +217,7 @@ export function buildAnswer(
     case "fuel": {
       // « Carburant pour finir » avec réserve si les tours restants sont connus (T13 #157),
       // sinon repli sur l'autonomie brute (tours d'essence).
-      const strat = computeStrategy(sc, p, data.telemetry);
+      const strat = computeStrategy(sc, p, data.telemetry, lapsBehindLeader(data));
       const fte = strat ? fuelToEnd(strat, fuelReserveLaps) : null;
       if (fte) {
         return fte.toAdd > 0.1
@@ -247,7 +273,7 @@ export function buildAnswer(
 
     case "remaining": {
       if (sc.max_laps > 0 && sc.max_laps < 1000) {
-        const lapsLeft = sc.max_laps - p.total_laps;
+        const lapsLeft = raceLapsLeft(sc, p.total_laps, lapsBehindLeader(data)) ?? 0;
         if (lapsLeft > 0) return t("live.spLapsLeft", { count: lapsLeft });
       } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
         const minLeft = Math.round((sc.end_et - sc.session_time) / 60);
@@ -269,19 +295,21 @@ export function buildAnswer(
           track: Math.round(w.track_temp),
         });
       }
-      return t("live.spWeatherDry", {
+      const dry = t("live.spWeatherDry", {
         air: Math.round(w.air_temp),
         track: Math.round(w.track_temp),
       });
+      // Gomme de la piste (`mTrackGripLevel`, 0 verte … 4 saturée), dite sur piste sèche.
+      const rubber = rubberLevel(data.extended?.track_grip_level);
+      return rubber == null ? dry : `${dry}, ${t(`live.spRubber${rubber}`)}`;
     }
 
     case "pit": {
       // Prédiction de position à la sortie des stands (T13 #151).
       const pred = predictPitExit(data, pitLossSec, classScope);
       if (!pred) return t("live.spNoData");
-      return pred.lost > 0
-        ? t("live.spPitExit", { pos: pred.newPos })
-        : t("live.spPitKeep", { pos: pred.newPos });
+      const pos = pred.lost > 0 ? t("live.spPitExit", { pos: pred.newPos }) : t("live.spPitKeep", { pos: pred.newPos });
+      return pred.traffic != null && pred.traffic >= 2 ? `${pos}, ${t("live.spPitExitTraffic", { count: pred.traffic })}` : pos;
     }
 
     case "rival": {
@@ -314,4 +342,14 @@ export function buildAnswer(
     default:
       return buildStatus(data, t, classScope);
   }
+}
+
+/**
+ * Course pas encore lancée (phases rF2 0-4 : avant séance, reconnaissance, grille,
+ * tour de formation, décompte) : le spotter « gauche / droite » se tait, les voitures
+ * roulent en file côte à côte. Il reprend au drapeau vert (phase 5).
+ */
+export function spotterBeforeGreen(session: { session: number; game_phase: number } | null | undefined): boolean {
+  if (!session || session.session < 10) return false;
+  return session.game_phase >= 0 && session.game_phase <= 4;
 }

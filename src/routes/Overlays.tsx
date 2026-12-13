@@ -2,7 +2,7 @@
  * Page de gestion des overlays in-game.
  *
  * Refonte du 2026-12-09 (D-46, retour testeur « trop brut ») : une barre courte
- * (profil, menu Affichage, Apparence, Mode Édition), des cartes compactes classées
+ * (profil, menu Affichage, Config, Mode Édition), des cartes compactes classées
  * par famille avec filtre « Actifs », des profils prêts à l'emploi quand rien n'est
  * actif, et les réglages d'un widget dans un panneau latéral avec aperçu en direct.
  * Les réglages se font aussi dans le jeu, sous le widget (`OverlayEditPanel`).
@@ -23,13 +23,14 @@ import {
   Plus,
   PowerOff,
   Trash2,
-  Palette,
+  Settings2,
   Glasses,
+  LayoutGrid,
   Flag,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Select } from "@/components/ui/select";
@@ -446,7 +447,7 @@ export function Overlays() {
             onAll={(v) => void (v ? setAllEnabled(true) : loadProfile(""))}
           />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowLook(true)}>
-            <Palette className="h-4 w-4" />
+            <Settings2 className="h-4 w-4" />
             {t("overlays.look.button")}
           </Button>
           <Button
@@ -740,13 +741,13 @@ function OverlaySettingsDrawer({
 
   return (
     <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} className="items-stretch justify-end bg-black/40 p-0">
-      <div className="flex h-full w-full max-w-md flex-col border-l border-border bg-background shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-border p-4">
-          <div className="grid h-9 w-9 place-items-center rounded-lg" style={{ background: `${accent}22`, color: accent }}>
+      <div className="flex h-full w-full max-w-md flex-col border-l-2 border-primary/80 bg-card shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: accent }}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold">{t(`overlays.items.${id}.title`)}</div>
+            <h2 className="truncate text-base font-bold leading-tight">{t(`overlays.items.${id}.title`)}</h2>
             <div className="truncate text-xs text-muted-foreground">{t(`overlays.items.${id}.desc`)}</div>
           </div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{activeLabel(s)}</span>
@@ -963,15 +964,16 @@ function CreateProfileModal({
 
   return (
     <Modal label={t("overlays.createTitle")} onClose={onCancel} className="p-4">
-      <Card className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden">
-        <div className="border-b border-border p-4">
-          <h2 className="text-lg font-bold">{t("overlays.createTitle")}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {t("overlays.createDesc")}
-          </p>
-        </div>
+      <ModalCard size="sm" className="max-w-lg">
+        <ModalHeader
+          icon={LayoutGrid}
+          title={t("overlays.createTitle")}
+          subtitle={t("overlays.createDesc")}
+          onClose={onCancel}
+          closeLabel={t("overlays.createCancel")}
+        />
 
-        <div className="space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {/* Départ tout fait : remplit la sélection (et le nom s'il est vide). */}
           <div className="flex flex-wrap gap-1.5">
             {OVERLAY_PRESETS.map((p) => (
@@ -1052,7 +1054,7 @@ function CreateProfileModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border p-4">
+        <ModalFooter>
           <Button variant="outline" size="sm" onClick={onCancel}>
             {t("overlays.createCancel")}
           </Button>
@@ -1067,8 +1069,8 @@ function CreateProfileModal({
               ? t("overlays.createAndEdit")
               : t("overlays.createConfirm")}
           </Button>
-        </div>
-      </Card>
+        </ModalFooter>
+      </ModalCard>
     </Modal>
   );
 }

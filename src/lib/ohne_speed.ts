@@ -262,9 +262,10 @@ function parseCSV(text: string): PaceBenchmark[] {
 let cachedBenchmarks: PaceBenchmark[] | null = null;
 
 /**
- * Source des paliers : la feuille ohne_speed (défaut, comportement historique) ou la
- * base communautaire (référence = moyenne des 5 meilleurs pilotes du combo sur la
- * version la plus récente, recalée seule après chaque patch). Clé `tier_source`.
+ * Source des paliers : la base communautaire (défaut depuis le 2026-12-12 ; référence =
+ * moyenne des 5 meilleurs pilotes du combo sur la version la plus récente, recalée seule
+ * après chaque patch) ou la feuille ohne_speed (gardée si choisie explicitement).
+ * Clé `tier_source` : absente = base communautaire.
  */
 export type TierSource = "ohne" | "community";
 export const TIER_SOURCE_KEY = "tier_source";
@@ -310,7 +311,7 @@ async function currentTierSource(): Promise<TierSource> {
   // Fenêtres de l'app : configuration ; widget par adresse : réglage transmis par le serveur
   // de widgets, à la connexion (un changement est vu au prochain chargement de la page).
   const v = await appSetting(TIER_SOURCE_KEY).catch(() => null);
-  tierSource = v === "community" ? "community" : "ohne";
+  tierSource = v === "ohne" ? "ohne" : "community";
   return tierSource;
 }
 

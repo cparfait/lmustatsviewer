@@ -212,56 +212,30 @@ fn read_meta(onnx: &std::path::Path, id: &str) -> (String, String, u32, Vec<Stri
     (fallback, id.to_string(), 1, Vec::new())
 }
 
-/// Voix d'essai (`<lang>_<RÉGION>-<nom>-essai.onnx`), posée à la main dans `tts/voices`
-/// pendant l'entraînement des voix Derek (D-52) : elle passe devant la voix de sa langue.
-/// Le portugais se départage par le préfixe : `pt_PT` quand l'app demande Tugão, `pt_BR` sinon.
-fn trial_voice(
-    files: &[std::path::PathBuf],
-    code: &str,
-    voice_id: Option<&str>,
-) -> Option<std::path::PathBuf> {
-    let prefix = match code {
-        "pt" if voice_id.is_some_and(|v| v.starts_with("pt_PT")) => "pt_PT",
-        "pt" => "pt_BR",
-        c => c,
-    };
-    files
-        .iter()
-        .find(|p| {
-            let s = stem(p);
-            s.ends_with("-essai") && s.starts_with(prefix)
-        })
-        .cloned()
-}
-
-/// Résout le modèle `.onnx` pour (langue, voix optionnelle).
+/// Résout le modèle `.onnx` pour (langue, voix optionnelle). Seules les voix du catalogue
+/// (`assets::TTS_VOICES`, D-58) sont lues : une voix Piper d'origine restée sur le disque
+/// n'est jamais prise.
 fn resolve_model(
     app: &tauri::AppHandle,
     lang: &str,
     voice_id: Option<&str>,
 ) -> Option<std::path::PathBuf> {
     let code = lang.get(0..2).unwrap_or("en").to_lowercase();
-    let files = voice_files(app);
-    // 0) Voix Derek entraînée, à l'essai sur le poste de Cris (absente ailleurs).
-    if let Some(p) = trial_voice(&files, &code, voice_id) {
-        return Some(p);
-    }
-    // 1) Voix explicitement choisie.
-    if let Some(id) = voice_id {
-        if let Some(p) = files.iter().find(|p| stem(p) == id) {
-            return Some(p.clone());
-        }
-    }
-    // 2) Voix de la langue (`assets::default_voice_id`), puis l'ancien défaut `<code>.onnx`.
-    let default = super::assets::default_voice_id(&code);
-    if let Some(p) = files.iter().find(|p| stem(p) == default) {
-        return Some(p.clone());
-    }
-    if let Some(p) = files.iter().find(|p| stem(p) == code) {
-        return Some(p.clone());
-    }
-    // 3) Première voix de la langue (via métadonnées).
-    files.iter().find(|p| read_meta(p, &stem(p)).0 == code).cloned()
+    pick_voice(&voice_files(app), &code, voice_id)
+}
+
+/// Voix demandée si elle est au catalogue pour cette langue et installée, sinon la voix de
+/// la langue (Nina choisie mais pas encore téléchargée : Derek parle en attendant, D-60).
+fn pick_voice(
+    files: &[std::path::PathBuf],
+    code: &str,
+    voice_id: Option<&str>,
+) -> Option<std::path::PathBuf> {
+    let find = |id: &str| files.iter().find(|p| stem(p) == id).cloned();
+    voice_id
+        .filter(|id| super::assets::is_catalog_voice(id, code))
+        .and_then(find)
+        .or_else(|| find(super::assets::default_voice_id(code)))
 }
 
 /// Liste les voix Piper installées (pour le sélecteur de la Config).
@@ -980,13 +954,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn voix_d_essai_par_langue_et_variante_du_portugais() {
+    fn seules_les_voix_du_catalogue_sont_lues() {
         let f = |s: &str| std::path::PathBuf::from(format!("{s}.onnx"));
-        let files = [f("fr_FR-upmc-medium"), f("fr_FR-derek-essai"), f("pt_PT-derek-essai"), f("pt_BR-felipe-essai")];
-        assert_eq!(trial_voice(&files, "fr", None), Some(f("fr_FR-derek-essai")));
-        assert_eq!(trial_voice(&files, "pt", None), Some(f("pt_BR-felipe-essai")));
-        assert_eq!(trial_voice(&files, "pt", Some("pt_PT-tugao-medium")), Some(f("pt_PT-derek-essai")));
-        assert_eq!(trial_voice(&files, "en", None), None);
+        let files = [f("fr_FR-upmc-medium"), f("fr_FR-derek"), f("pt_PT-derek"), f("pt_BR-felipe"), f("en_US-ryan-medium")];
+        assert_eq!(pick_voice(&files, "fr", None), Some(f("fr_FR-derek")));
+        assert_eq!(pick_voice(&files, "fr", Some("fr_FR-upmc-medium")), Some(f("fr_FR-derek")), "ancienne voix ignorée");
+        assert_eq!(pick_voice(&files, "pt", None), Some(f("pt_BR-felipe")));
+        assert_eq!(pick_voice(&files, "pt", Some("pt_PT-derek")), Some(f("pt_PT-derek")), "portugais du Portugal");
+        assert_eq!(pick_voice(&files, "en", None), None, "Derek absent : pas de repli sur Ryan");
+        assert_eq!(pick_voice(&files, "fr", Some("pt_PT-derek")), Some(f("fr_FR-derek")), "voix d'une autre langue ignorée");
+        assert_eq!(pick_voice(&files, "fr", Some("fr_FR-nina")), Some(f("fr_FR-derek")), "Nina pas encore là : Derek");
+        let with_nina = [f("fr_FR-derek"), f("fr_FR-nina")];
+        assert_eq!(pick_voice(&with_nina, "fr", Some("fr_FR-nina")), Some(f("fr_FR-nina")));
     }
 
     #[test]

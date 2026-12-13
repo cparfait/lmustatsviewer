@@ -153,6 +153,16 @@ export function SessionDebrief({
             {(d.trackLimits > 0 || d.penalties > 0 || d.contacts > 0) && (
               <li className="py-1.5">{t("debrief.incidents", { l: d.trackLimits, p: d.penalties, c: d.contacts })}</li>
             )}
+            <li className="py-1.5" title={t("debrief.safetyHint")}>
+              {d.safety.score != null
+                ? t("debrief.safety", {
+                    s: d.safety.score,
+                    c: Math.round(d.safety.contactsDeduction),
+                    l: Math.round(d.safety.cutsDeduction),
+                    p: d.safety.penaltiesDeduction,
+                  })
+                : t(`debrief.safetyMissing_${d.safety.missing}`)}
+            </li>
           </ul>
 
           {d.swings.length > 0 && (

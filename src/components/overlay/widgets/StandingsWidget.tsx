@@ -13,9 +13,11 @@ import { toneColor, useOverlayLook } from "@/components/overlay/look";
 import { fmtLap, liveClassColor } from "@/components/overlay/format";
 import { isMulticlass } from "@/lib/livePosition";
 import { fmtGap, standingsView } from "@/lib/overlayCalc";
+import { pitExitView, pitMoment, standingKey } from "@/lib/overlayPit";
+import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import type { WidgetProps } from "./types";
 
-export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12 }: WidgetProps) {
+export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, sample }: WidgetProps) {
   const look = useOverlayLook();
   const instrument = look.style === "instrument";
   const multi = isMulticlass(data.standings);
@@ -31,6 +33,16 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12 }
     ? `${t("overlays.items.standings.title")} · ${me.vehicle_class}`
     : t("overlays.items.standings.title");
   const showInterval = content.interval === true;
+  // Repère « sortie des stands » : après la dernière voiture qui passerait devant
+  // pendant un arrêt maintenant (sinon juste après nous).
+  const { loss } = usePitLossSetting(data, sample);
+  const exit = content.pitExit === true && pitMoment(data) ? pitExitView(data, loss, content.classPosition !== false) : null;
+  let exitAfter = -1;
+  if (exit) {
+    view.lines.forEach(({ s }, i) => {
+      if (s.is_player || exit.passing.has(standingKey(s))) exitAfter = i;
+    });
+  }
 
   return (
     <Panel accent={accent} style={{ width: 460 }}>
@@ -98,6 +110,17 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12 }
                         </td>
                       )}
                     </tr>
+                    {i === exitAfter && (
+                      <tr aria-hidden>
+                        <td colSpan={8} className="py-0">
+                          <div className="flex items-center gap-1.5 text-[9px] font-bold leading-3 text-amber-400">
+                            <span className="h-px flex-1 border-t border-dashed border-amber-400/70" />
+                            {t("overlays.pitExit.here")}
+                            <span className="h-px flex-1 border-t border-dashed border-amber-400/70" />
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                     {i === view.splitAfter && (
                       <tr aria-hidden>
                         <td colSpan={8} className="py-0 text-center text-[9px] leading-3 text-white/30">⋯</td>

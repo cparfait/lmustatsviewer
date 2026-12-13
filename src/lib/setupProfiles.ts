@@ -33,6 +33,7 @@
  */
 
 import type { RestSettingBound, SvmFile } from "@/lib/api";
+import { FIXED } from "@/lib/setupNotches";
 import { applyChanges, leverState, type LeverId, type LeverValue, type SectionPatch } from "@/lib/setupAssistant";
 import { paramId, valueSlope, type NotchTable } from "@/lib/setupNotches";
 import type { DriverStyle } from "@/lib/driverStyle";
@@ -192,7 +193,7 @@ export interface PlannedChange {
   note?: ProfileNote;
 }
 
-const FROZEN = /^(n\/a|non-adjustable|fixed|linked)$/i;
+const FROZEN = { test: (s: string) => FIXED.test(s) || /^linked$/i.test(s) };
 /** Carte ABS nommée par le jeu : seul cas où son sens est sûr. */
 const ABS_TOP = 9;
 const ABS_NAMED = /\((understeer|balanced|oversteer)\)/i;

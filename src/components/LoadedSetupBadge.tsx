@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Wrench } from "lucide-react";
-import { isTauri, live, setups as setupsApi, type LmuRestLive, type RestSettingBound, type SetupEntry } from "@/lib/api";
+import { isTauri, live, setups as setupsApi, type LmuRestLive, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
 import { fresh as freshField } from "@/lib/lmuRest";
 import { garageDiffs, svmOfEntry } from "@/lib/setupNotches";
@@ -66,10 +66,24 @@ export function LoadedSetupBadge({ rest }: { rest: LmuRestLive | null | undefine
 
   const unsaved = loaded?.setup.unsaved === true;
   const bounds = useGarageValues(unsaved && !!entry);
+  // Le fichier tel qu'il est sur le disque : la photo en base peut dater d'avant un
+  // réenregistrement, et le badge listait alors des écarts déjà enregistrés.
+  const [disk, setDisk] = useState<SvmFile | null>(null);
+  useEffect(() => {
+    if (!unsaved || !entry) return setDisk(null);
+    let alive = true;
+    setupsApi
+      .getContent(entry.id)
+      .then((s) => alive && setDisk(s))
+      .catch(() => alive && setDisk(null));
+    return () => {
+      alive = false;
+    };
+  }, [unsaved, entry]);
   const diffs = useMemo(() => {
-    const svm = unsaved && entry ? svmOfEntry(entry) : null;
+    const svm = unsaved && entry ? (disk ?? svmOfEntry(entry)) : null;
     return svm ? garageDiffs(svm, bounds) : null;
-  }, [unsaved, entry, bounds]);
+  }, [unsaved, entry, bounds, disk]);
 
   if (!loaded) return null;
   const { setup, fresh } = loaded;

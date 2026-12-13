@@ -31,7 +31,20 @@ import { saveAlternative } from "@/lib/engineer/pitWindow";
 import { FcyPrepWatch, FCY_COUNT_AFTER_S, StartCountdownWatch, TrackGripWatch } from "@/lib/engineer/raceDirector";
 import { parseGameMessage } from "@/lib/engineer/gameMessages";
 import { phraseFits, speechSeconds } from "@/lib/engineer/focus";
-import { normalize, parsePitCommand } from "@/lib/engineer/router";
+import { DaylightWatch, HeadlightWatch, RubberWatch, hourOfDay, isNightHour, DAYLIGHT_HOLD_S, HEADLIGHTS_HOLD_S, RUBBER_HOLD_S } from "@/lib/engineer/daylight";
+import { classOf } from "@/lib/engineer/policy";
+import { normalize, parsePitCommand, route } from "@/lib/engineer/router";
+import { GO_HOLD_S, mutedPass } from "@/lib/engineer/rejoin";
+import { SideReader, sideAnswer, sideCounts, SIDE_FRESH_S } from "@/lib/engineer/sideCheck";
+import { GarageExitWatch, garageFuelShort, SETTLE_S } from "@/lib/engineer/garageFuel";
+import type { NearbyCar } from "@/lib/api";
+import fr from "@/i18n/fr";
+import en from "@/i18n/en";
+import es from "@/i18n/es";
+import de from "@/i18n/de";
+import it from "@/i18n/it";
+import pt from "@/i18n/pt";
+import ptPT from "@/i18n/pt-PT";
 
 const car = (o: Partial<LiveStanding>): LiveStanding =>
   ({
@@ -130,6 +143,200 @@ export function run(): void {
     gar.update(0, inGarage(200), 5, L);
     gar.update(1, inGarage(250), 5, L);
     eq(gar.update(2.5, inGarage(325), 5, L), false, "voiture au garage : jamais annoncée");
+
+    // « C'est bon, vas-y » : après « attends » seulement, voiture passée, fenêtre vide tenue.
+    const go = new RejoinWatch();
+    const goes: number[] = [];
+    const step = (tS: number, other: number, v = 5) => {
+      const wait = go.update(tS, cars(other), v, L);
+      if (go.goNow) goes.push(tS);
+      return wait;
+    };
+    step(0, 200);
+    step(1, 250);
+    eq(step(2.5, 325), true, "vas-y : d'abord « attends »");
+    eq(go.goNow, false, "pas de « vas-y » à la trame de l'alerte");
+    step(3, 350);
+    step(3.5, 375);
+    step(4, 400);
+    step(5, 450);
+    eq(goes.length, 0, "voiture encore derrière : pas de « vas-y »");
+    step(6, 490);
+    step(6.5, 525); // passée devant
+    eq(goes.length, 0, "passée, mais pas encore tenu");
+    step(6.5 + GO_HOLD_S / 2, 537.5);
+    eq(goes.length, 0, "fenêtre vide depuis moins de 0,5 s");
+    step(6.5 + GO_HOLD_S, 550);
+    eq(goes, [6.5 + GO_HOLD_S], "fenêtre vide tenue : « vas-y »");
+    step(7.5, 600);
+    step(8, 625);
+    eq(goes.length, 1, "« vas-y » dit une seule fois");
+    step(9, 700, 30);
+    eq(goes.length, 1, "reparti : rien de plus");
+    // Sans « attends » : jamais de « vas-y ».
+    const quiet = new RejoinWatch();
+    let quietGo = false;
+    for (let s = 0; s <= 6; s += 0.5) {
+      quiet.update(s, cars(4000), 5, L);
+      quietGo ||= quiet.goNow;
+    }
+    eq(quietGo, false, "pas d'« attends » : pas de « vas-y »");
+    // Une deuxième voiture arrive pendant que la première passe : on attend encore.
+    const two = new RejoinWatch();
+    const pair = (a: number, b: number): RejoinCar[] => [
+      ...cars(a),
+      { id: 3, driver: "Autre", is_player: false, in_pits: false, finish_status: 0, lap_dist: b },
+    ];
+    let twoGo = -1;
+    const st = (tS: number, a: number, b: number) => {
+      two.update(tS, pair(a, b), 5, L);
+      if (two.goNow && twoGo < 0) twoGo = tS;
+    };
+    st(0, 200, 100);
+    st(1, 250, 150);
+    st(2.5, 325, 225);
+    st(3, 350, 250);
+    st(3.5, 470, 275);
+    st(4, 520, 300); // la première est passée (devant), la seconde arrive : 200 m, 50 m/s
+    st(4.5, 545, 325);
+    st(5, 570, 350);
+    eq(twoGo, -1, "deuxième voiture dans la fenêtre : pas de « vas-y »");
+    // Coupé en voiture : « vas-y » passe comme « attends ».
+    eq(mutedPass([{ key: "rejoin:go" }, { key: "lap:last" }], true).map((c) => c.key), ["rejoin:go"], "« tais-toi » : « vas-y » passe");
+  }
+
+  section("sideCheck : reconnaissance");
+  {
+    const yes: [string, string][] = [
+      ["fr", "j'ai quelqu'un à gauche ?"],
+      ["fr", "y a quelqu'un à droite ?"],
+      ["fr", "c'est libre à droite ?"],
+      ["fr", "une voiture à côté ?"],
+      ["fr", "une voiture à côté de moi ?"],
+      ["fr", "je peux me rabattre ?"],
+      ["fr", "ça passe à gauche ?"],
+      ["fr", "je suis seul ?"],
+      ["fr", "c'est dégagé à gauche ?"],
+      ["fr", "il y a du monde à droite ?"],
+      ["fr", "quelqu'un sur ma gauche ?"],
+      ["fr", "y a de la place à droite ?"],
+      ["fr", "je suis tout seul ?"],
+      ["en", "is anybody alongside?"],
+      ["en", "someone next to me?"],
+      ["de", "ist da ein Auto neben mir?"],
+      ["it", "ho una macchina affianco?"],
+      ["es", "¿tengo un coche al lado?"],
+      ["en", "anyone on my left?"],
+      ["en", "is it clear right?"],
+      ["en", "clear left?"],
+      ["en", "any car on my right?"],
+      ["en", "am I clear?"],
+      ["en", "can I move over?"],
+      ["es", "¿hay alguien a la izquierda?"],
+      ["es", "¿está libre a la derecha?"],
+      ["es", "¿estoy solo?"],
+      ["es", "¿puedo cerrarme?"],
+      ["de", "ist links frei?"],
+      ["de", "ist jemand rechts?"],
+      ["de", "bin ich allein?"],
+      ["de", "kann ich rüberziehen?"],
+      ["it", "c'è qualcuno a sinistra?"],
+      ["it", "è libero a destra?"],
+      ["it", "sono solo?"],
+      ["it", "posso rientrare?"],
+      ["pt", "tem alguém na esquerda?"],
+      ["pt", "tá livre na direita?"],
+      ["pt", "tô sozinho?"],
+      ["pt", "posso fechar?"],
+      ["pt-PT", "está alguém à esquerda?"],
+    ];
+    for (const [l, q] of yes) eq(route(q, l).intent, "sideCheck", `${l} « ${q} » : côtés`);
+    const no: [string, string][] = [
+      ["fr", "qui est devant ?"],
+      ["fr", "écart derrière ?"],
+      ["fr", "je peux le dépasser ?"],
+      ["fr", "qui est à côté de moi au classement ?"],
+      ["fr", "j'ai des dégâts à gauche ?"],
+      ["fr", "pression du pneu avant gauche ?"],
+      ["fr", "quelqu'un à gauche au tour 3 ?"],
+      ["fr", "gauche"],
+      ["en", "who is on my left?"],
+      ["en", "what's the gap to the car ahead right now?"],
+      ["en", "how is the front left tyre?"],
+      ["en", "who's behind?"],
+      ["en", "is there a car right behind me?"],
+      ["fr", "il y a combien de tours ?"],
+      ["it", "quanto distacco ho dalla macchina davanti?"],
+      ["es", "¿quién está a mi izquierda?"],
+      ["de", "wer ist links von mir?"],
+      ["it", "chi c'è a destra?"],
+      ["pt", "quem está na esquerda?"],
+      ["pt", "como está o pneu dianteiro esquerdo?"],
+    ];
+    for (const [l, q] of no) ok(route(q, l).intent !== "sideCheck", `${l} « ${q} » : pas une question de côtés`);
+  }
+
+  section("sideCheck : lecture et réponse");
+  {
+    const nb = (lat: number, lon: number, dv = 0): NearbyCar => ({ lat, lon, dv }) as NearbyCar;
+    eq(sideCounts([nb(-3, 0), nb(3.5, 2), nb(-3, 20), nb(0.5, 0), nb(9, 0)]), { left: 1, right: 1 }, "à côté : chevauchement et décalage latéral");
+    eq(sideCounts([nb(-3, 1), nb(-6, -3)]), { left: 2, right: 0 }, "deux à gauche");
+    eq(sideCounts([nb(3, 0, 30)]), { left: 0, right: 1 }, "une voiture qui passe vite est quand même à côté");
+    const r = new SideReader();
+    eq(sideAnswer(r.read(), 10), "unknown", "rien lu : je n'ai pas le côté");
+    r.observe(10, [], true, true);
+    eq(sideAnswer(r.read(), 11), "none", "personne");
+    r.observe(10, [nb(-3, 0)], true, true);
+    eq(sideAnswer(r.read(), 11), "left", "une à gauche");
+    r.observe(10, [nb(3, 0)], true, true);
+    eq(sideAnswer(r.read(), 11), "right", "une à droite");
+    r.observe(10, [nb(3, 0), nb(5, -2)], true, true);
+    eq(sideAnswer(r.read(), 11), "twoRight", "deux à droite");
+    r.observe(10, [nb(-3, 0), nb(-5, 2)], true, true);
+    eq(sideAnswer(r.read(), 11), "twoLeft", "deux à gauche");
+    r.observe(10, [nb(-3, 0), nb(3, 1)], true, true);
+    eq(sideAnswer(r.read(), 11), "both", "sandwich");
+    eq(sideAnswer(r.read(), 10 + SIDE_FRESH_S + 0.1), "unknown", "lecture périmée");
+    r.observe(10, [nb(-3, 0)], true, false);
+    eq(sideAnswer(r.read(), 10), "unknown", "aux stands / au garage / en pause : pas de côté");
+    r.observe(10, [nb(-3, 0)], false, true);
+    eq(sideAnswer(r.read(), 10), "unknown", "repère latéral non calibré");
+    // Phrases : 6 langues (pt-PT compris), au moins trois variantes chacune.
+    const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT } as unknown as Record<string, { live: Record<string, string> }>;
+    const keys = ["aSideNone", "aSideLeft", "aSideRight", "aSideTwoLeft", "aSideTwoRight", "aSideBoth", "aSideUnknown", "vRejoinGo", "vGarageFuelShort", "vGarageEnergyShort"];
+    for (const [l, b] of Object.entries(bundles))
+      for (const k of keys) {
+        const parts = (b.live[k] ?? "").split("|").map((x) => x.trim()).filter(Boolean);
+        ok(parts.length >= 3, `${l} ${k} : au moins trois variantes`);
+        if (k.startsWith("vGarage")) ok(parts.every((x) => x.includes("{{n}}")), `${l} ${k} : chaque variante dit le nombre de tours`);
+      }
+  }
+
+  section("garageFuel");
+  {
+    const base = { limitedBy: "fuel" as const, sessionLapsLeft: 20, consumptionKnown: true };
+    eq(garageFuelShort({ ...base, rangeLaps: 1.66 }), { kind: "fuel", laps: 1.6 }, "1,6 tour d'essence pour une séance longue : manque net");
+    eq(garageFuelShort({ ...base, rangeLaps: 2.6 }), null, "de quoi faire un tour lancé : rien");
+    eq(garageFuelShort({ ...base, rangeLaps: 12 }), null, "plein confortable : rien");
+    eq(garageFuelShort({ ...base, rangeLaps: 1.2, limitedBy: "energy" }), { kind: "energy", laps: 1.2 }, "énergie virtuelle limitante : dit l'énergie");
+    eq(garageFuelShort({ ...base, rangeLaps: 1.6, sessionLapsLeft: 2 }), null, "fin de séance proche : le besoin suit la séance");
+    eq(garageFuelShort({ ...base, rangeLaps: 0.8, sessionLapsLeft: 2 }), { kind: "fuel", laps: 0.8 }, "même pas le reste de la séance");
+    eq(garageFuelShort({ ...base, rangeLaps: 1.5, sessionLapsLeft: null }), { kind: "fuel", laps: 1.5 }, "séance inconnue : relais minimal");
+    eq(garageFuelShort({ ...base, rangeLaps: 0.5, consumptionKnown: false }), null, "consommation inconnue : rien");
+    eq(garageFuelShort({ ...base, rangeLaps: null }), null, "autonomie inconnue : rien");
+    const g = new GarageExitWatch();
+    eq(g.update(0, false, false), false, "en piste depuis le départ : rien");
+    eq(g.update(1, true, false), false, "au garage");
+    eq(g.update(2, false, false), false, "sortie du box : on attend que le plein se stabilise");
+    eq(g.update(2 + SETTLE_S, false, false), true, "vérification à la sortie");
+    eq(g.update(10, false, false), false, "une fois par sortie");
+    g.update(20, true, false);
+    g.update(21, false, false);
+    eq(g.update(21 + SETTLE_S, false, false), true, "nouvelle sortie : nouvelle vérification");
+    const race = new GarageExitWatch();
+    race.update(0, true, true);
+    race.update(1, false, true);
+    eq(race.update(1 + SETTLE_S, false, true), false, "course : jamais (la grille s'en charge)");
   }
 
   section("lapFlags");
@@ -367,6 +574,7 @@ export function run(): void {
   {
     const snap = { brake: 0, steer: 0, speedMs: 50, distToBrake: 500, at: 1000 };
     ok(speechSeconds("Box") < 1, "phrase courte");
+    ok(Math.abs(speechSeconds("Essence 12,4") - speechSeconds("Essence abcd") - 6 / 18.7) < 1e-9, "chaque chiffre compte triple");
     ok(phraseFits(snap, "Box", 1000), "tient avant le freinage");
     ok(!phraseFits(snap, "x".repeat(300), 1000), "trop longue avant le freinage");
     ok(phraseFits({ ...snap, speedMs: undefined }, "x".repeat(300), 1000), "vitesse inconnue : on parle");
@@ -381,6 +589,75 @@ export function run(): void {
     eq(cmd("Anula la última orden", "es"), "pitUndo", "ES anula la última orden");
     eq(cmd("Mach den letzten Befehl rückgängig", "de"), "pitUndo", "DE letzten Befehl rückgängig");
     eq(cmd("Annulla l'ultimo ordine", "it"), "pitUndo", "IT annulla l'ultimo ordine");
+  }
+
+  section("jour / nuit, phares, gomme (daylight)");
+  {
+    // Heure du jeu : heures ou secondes depuis minuit ; 0 = inconnue.
+    eq(hourOfDay(0), null, "0 : inconnue");
+    eq(hourOfDay(Number.NaN), null, "NaN : inconnue");
+    eq(hourOfDay(21.25), 21.25, "≤ 24 : heures");
+    eq(hourOfDay(75_600), 21, "secondes depuis minuit");
+    eq(hourOfDay(90_000), null, "hors bornes");
+    ok(isNightHour(20.5) && isNightHour(3) && !isNightHour(7) && !isNightHour(20.4), "nuit de 20 h 30 à 7 h");
+
+    // Bascule : première lecture = référence ; tenue 30 s ; dite une fois.
+    const d = new DaylightWatch();
+    eq(d.update(22, 0), null, "arrivée de nuit : rien");
+    eq(d.night, true, "nuit connue dès la 1re lecture");
+    const d2 = new DaylightWatch();
+    eq(d2.update(0, 0), null, "heure inconnue");
+    eq(d2.night, null, "nuit inconnue sans heure");
+    eq(d2.update(20.4, 1), null, "référence de jour");
+    eq(d2.update(20.6, 10), null, "bascule vue");
+    eq(d2.update(20.4, 15), null, "retour au jour : la bascule retombe");
+    eq(d2.update(20.6, 20), null, "bascule revue");
+    eq(d2.update(20.7, 20 + DAYLIGHT_HOLD_S - 1), null, "pas encore tenue");
+    eq(d2.update(20.8, 20 + DAYLIGHT_HOLD_S), "nightfall", "la nuit tombe");
+    eq(d2.update(21, 200), null, "dite une fois");
+    eq(d2.update(7.1, 300), null, "aube vue");
+    eq(d2.update(7.2, 300 + DAYLIGHT_HOLD_S), "daybreak", "le jour se lève");
+
+    // Phares : nuit, hors stands, éteints 10 s, ≥ 60 km/h ; alerte puis un rappel au tour suivant.
+    const h = new HeadlightWatch();
+    const at = (nowS: number, o: Partial<Parameters<HeadlightWatch["update"]>[0]> = {}) =>
+      h.update({ nowS, lap: 3, night: true, headlights: false, speedKmh: 150, inPits: false, ...o });
+    eq(at(0), false, "extinction vue");
+    eq(at(HEADLIGHTS_HOLD_S - 1), false, "pas encore tenue");
+    eq(at(HEADLIGHTS_HOLD_S, { speedKmh: 40 }), false, "trop lent : rien");
+    eq(at(HEADLIGHTS_HOLD_S + 1), true, "phares éteints la nuit : alerte");
+    eq(at(HEADLIGHTS_HOLD_S + 5), false, "pas de redite dans le tour");
+    eq(at(100, { lap: 4 }), true, "un rappel au tour suivant");
+    eq(at(300, { lap: 5 }), false, "pas de troisième alerte");
+    eq(at(301, { headlights: true }), false, "phares allumés : réarmé");
+    eq(at(302, { lap: 5 }), false, "éteints de nouveau : attente");
+    eq(at(302 + HEADLIGHTS_HOLD_S, { lap: 5 }), true, "nouvelle alerte après rallumage");
+    const hp = new HeadlightWatch();
+    const pit = (nowS: number, o: Partial<Parameters<HeadlightWatch["update"]>[0]> = {}) =>
+      hp.update({ nowS, lap: 1, night: true, headlights: false, speedKmh: 150, inPits: false, ...o });
+    eq([pit(0, { inPits: true }), pit(30, { inPits: true })], [false, false], "voie des stands : jamais");
+    eq([pit(31, { night: false }), pit(60, { night: false })], [false, false], "de jour : jamais");
+    eq([pit(61, { night: null }), pit(90, { night: null })], [false, false], "heure inconnue : jamais");
+    hp.noteGameWarning(100);
+    eq([pit(100), pit(140)], [false, false], "le jeu vient d'exiger les phares : il s'en charge");
+    eq(pit(161), true, "après le silence de 60 s : alerte");
+    eq(classOf({ key: "vigie:headlights", text: "", prio: "normal" }), "safety", "phares : classe sécurité");
+    eq(classOf({ key: "weather:daylight", text: "", prio: "normal" }), "decision", "jour / nuit : décision");
+
+    // Gomme : première lecture = référence ; changement tenu 20 s ; hors bornes ignoré.
+    const r = new RubberWatch();
+    eq(r.update(2, 0), null, "référence");
+    eq(r.update(null, 1), null, "inconnu : rien");
+    eq(r.update(7, 2), null, "hors bornes : ignoré");
+    eq(r.update(3, 5), null, "hausse vue");
+    eq(r.update(2, 10), null, "retombée : annulée");
+    eq(r.update(3, 11), null, "hausse revue");
+    eq(r.update(3, 11 + RUBBER_HOLD_S), "up", "la piste se gomme");
+    eq(r.update(1, 100), null, "baisse vue");
+    eq(r.update(1, 100 + RUBBER_HOLD_S), "down", "la gomme baisse");
+    eq(r.update(0, 200), null, "piste verte vue");
+    eq(r.update(0, 200 + RUBBER_HOLD_S), "green", "redevenue verte");
+    eq(r.update(0, 500), null, "dite une fois");
   }
 
   section("raceDirector (LMU 1.5)");

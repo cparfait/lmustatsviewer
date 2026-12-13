@@ -46,10 +46,12 @@ import { useReviewMarks } from "@/lib/reviewMarks";
 import { useRadioAudio } from "@/lib/useRadioAudio";
 import { useRadioFeedback } from "@/lib/engineer/useRadioFeedback";
 import { CommunityInvite } from "@/components/CommunitySettings";
+import { LiveSuggestCard } from "@/components/LiveSuggestCard";
 import { useOverlayAutoOpen, useOverlayShortcut } from "@/lib/useOverlayShortcut";
 import { useCommunitySync } from "@/lib/useCommunitySync";
 import { useDeepLinks } from "@/lib/useDeepLinks";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TrackModsLaunchWatch } from "@/components/TrackModsSettings";
 
 // Pages chargées à la demande : seul l'accueil (Dashboard), l'onboarding et
 // la page 404 font partie du premier chargement. Le reste arrive au premier
@@ -202,8 +204,9 @@ export default function App() {
       {/* Ingénieur de course : annonces live actives sur toutes les pages. */}
       <RaceEngineerHost />
       <DialogHost />
-      {/* Voix Piper de la langue (une seule) : téléchargée d'office si elle manque
-          (Tugão en portugais du Portugal, Riccardo en italien…). */}
+      {/* Circuit modé actif et jeu lancé hors de l'app (Steam) : alerte (D-64 §14). */}
+      {!isLive && <TrackModsLaunchWatch />}
+      {/* Voix Derek de la langue et ses phrases préparées : téléchargées d'office (D-58). */}
       {!isLive && !needsOnboarding && <PiperAutoDownload />}
       <CostNoticeDialog />
       <BoxDebriefCard />
@@ -267,6 +270,8 @@ export default function App() {
       </Suspense>
       {/* Invitation au partage communautaire : au lancement, puis une fois après un record. */}
       <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen} />
+      {/* Séance qui démarre dans le jeu : proposer la page Live. */}
+      <LiveSuggestCard blocked={isLive || needsOnboarding} />
     </div>
     </TooltipProvider>
   );

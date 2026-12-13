@@ -11,6 +11,7 @@
  */
 
 import { getMessageText } from "@/lib/voiceMessages";
+import { PROMPT_VAR_NAMES } from "@/lib/ai/prompts/briefs";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
@@ -18,15 +19,10 @@ import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalSto
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { dictLang, langLabel } from "@/i18n/dicts";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import { Switch } from "@/components/ui/switch";
@@ -38,11 +34,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MENU_MODULE_KEYS } from "@/lib/mainMenu";
+import { MENU_MODULE_KEYS, menuModulesInOrder } from "@/lib/mainMenu";
 import { ReplayBenchPanel } from "@/components/ReplayBenchPanel";
 import { RegieSettings } from "@/components/RegieSettings";
 import { ToolsSettings } from "@/components/ToolsSettings";
-import { InsightsToggle, TierSourceSelect } from "@/components/ClassementOptions";
+import { GuideCard, splitHelp } from "@/components/ui/guide-card";
+import { TrackModsSettings } from "@/components/TrackModsSettings";
+import { TierSourceSelect } from "@/components/ClassementOptions";
 import { LabSettings } from "@/components/LabSettings";
 import { FineCornersSetting, WeeklyGoalsSetting, RecordAnnounceSetting, ReviewMarksSetting, SessionDetailSettings } from "@/components/AnalysisExtrasSettings";
 import { AchievementsSetting, RadioSplitSetting, StreamEventsSetting, TelemetryAnalysisRows } from "@/components/LabSettings";
@@ -60,6 +58,7 @@ import {
   User,
   HardDrive,
   Settings2,
+  Lock,
   Wrench,
   Heart,
   ClipboardList,
@@ -70,6 +69,7 @@ import {
   Sparkles,
   Check,
   ChevronDown,
+  ChevronRight,
   BarChart2,
   Volume2,
   Radio,
@@ -95,7 +95,6 @@ import {
   Repeat,
   Timer,
   ArrowLeftRight,
-  Scale,
   Mic,
   AudioLines,
   MessageCircleQuestion,
@@ -108,7 +107,6 @@ import {
 import { useAppStore } from "@/stores/app";
 import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
-import { PiperPrepare } from "@/components/PiperPrepare";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { RADIO_STYLES, toRadioStyle } from "@/lib/radioFx";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -157,8 +155,10 @@ import { ProviderTabs } from "@/components/ProviderIcon";
 import { FREE_LIST_URL } from "@/lib/ai/providers/free";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
 import { confirmCoachCost } from "@/lib/useCostNotice";
-import { CoachGuide, EngineerGuide } from "@/components/CloudVoiceGuide";
+import { CoachGuide, EngineerGuide, showGuideOnEnable } from "@/components/CloudVoiceGuide";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
+import { PronunciationSettings } from "@/components/PronunciationSettings";
+import { VoiceTestButton } from "@/components/config/VoiceTestButton";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { ConfigHome } from "@/components/config/ConfigHome";
 import { ConfigSearch } from "@/components/config/ConfigSearch";
@@ -171,7 +171,7 @@ import {
   MicDeviceRow,
   ShortcutCapture,
   ToggleRow,
-  WakeWordRow,
+  WakeWordInput,
   WheelButtonRow,
 } from "@/components/config/VoiceSetupRows";
 import { VoiceCoachConfig } from "@/components/VoiceCoachConfig";
@@ -223,6 +223,17 @@ const CREDIT_SOURCES: { name: string; roleKey: string; url?: string }[] = [
     name: "awesome-free-llm-apis (mnfst)",
     roleKey: "creditFreeAi",
     url: FREE_LIST_URL,
+  },
+  // Voix de départ de l'entraînement de Derek et Nina (D-58 §7) : crédit dû.
+  {
+    name: "SIWIS French Speech Synthesis Database",
+    roleKey: "creditVoiceSiwis",
+    url: "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis",
+  },
+  {
+    name: "Ryan (Piper)",
+    roleKey: "creditVoiceRyan",
+    url: "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan",
   },
 ];
 
@@ -278,8 +289,9 @@ function StepHeader({ id, n, title, desc, value, open, onOpen }: {
       onClick={onOpen}
       aria-expanded={open}
       className={cn(
-        "mt-3 flex w-full scroll-mt-4 items-center gap-3 rounded-md border p-3 text-left transition-colors",
-        open ? "border-primary/25" : "border-border hover:bg-muted/60",
+        "mt-3 flex w-full scroll-mt-20 items-center gap-3 rounded-md border p-3 text-left transition-colors",
+        // Étape ouverte : en-tête teinté (fond) pour la repérer dans le pointillé.
+        open ? "border-primary/25 bg-primary/10" : "border-border hover:bg-muted/60",
       )}
     >
       <span
@@ -309,6 +321,23 @@ const MORE_SEL = "#config-content *";
 const SimpleCtx = createContext(false);
 
 /** Réglage fin : visible seulement avec « Plus de réglages » ouvert. */
+/** Ligne d'un bloc `TALK_GROUP` : libellé (+ « ? ») à gauche, une ligne d'info facultative
+ *  dessous (toujours visible, contrairement à `cfg-desc`), le réglage à droite. */
+function GroupRow({ label, tip, sub, children }: { label: string; tip?: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-sm font-medium leading-tight">{tip ? <HelpTip content={tip}>{label}</HelpTip> : label}</div>
+        {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** « Lui parler » : un bloc encadré dont les lignes sont séparées par un trait. */
+const TALK_GROUP = "cfg-row divide-y divide-border rounded-md border border-border px-3 [&>*]:py-2.5";
+
 function ExpertOnly({ children }: { children: React.ReactNode }) {
   return useContext(SimpleCtx) ? null : <>{children}</>;
 }
@@ -316,7 +345,7 @@ function ExpertOnly({ children }: { children: React.ReactNode }) {
 /** Titre de section d'une page (une page = une colonne, sans onglets ni dépliants). */
 function PageSection({ id, title, desc }: { id?: string; title: string; desc?: string }) {
   return (
-    <div id={id} className="scroll-mt-4 pt-4 first:pt-0">
+    <div id={id} className="scroll-mt-20 pt-4 first:pt-0">
       <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{title}</h3>
       {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
     </div>
@@ -332,14 +361,15 @@ export function ConfigV2() {
   const location = useLocation();
   const [cat, setCat] = useState<CatId>(() => resolveCat(location.search)?.cat ?? "home");
   /** Section où descendre (ancien lien, recherche) ou titre de réglage à montrer. */
-  const [target, setTarget] = useState<{ anchor?: string; label?: string } | null>(
-    () => (resolveCat(location.search)?.anchor ? { anchor: resolveCat(location.search)?.anchor } : null),
-  );
+  const [target, setTarget] = useState<{ anchor?: string; label?: string } | null>(() => {
+    const w = resolveCat(location.search);
+    return w?.anchor || w?.label ? { anchor: w.anchor, label: w.label } : null;
+  });
   useEffect(() => {
     const wanted = resolveCat(location.search);
     if (wanted) {
       setCat(wanted.cat);
-      setTarget(wanted.anchor ? { anchor: wanted.anchor } : null);
+      setTarget(wanted.anchor || wanted.label ? { anchor: wanted.anchor, label: wanted.label } : null);
     }
   }, [location.key, location.search]);
 
@@ -363,10 +393,10 @@ export function ConfigV2() {
     const startTop = () => head()?.getBoundingClientRect().top ?? 0;
     window.setTimeout(() => head()?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
     // L'étape refermée au-dessus ou un contenu chargé après coup a pu décaler la page pendant
-    // le défilement : on recale le titre en haut s'il a bougé.
+    // le défilement : on recale le titre en haut, sous l'en-tête collant de l'app (≈ 56 px), s'il a bougé.
     window.setTimeout(() => {
       const top = startTop();
-      if (head() && (top < 0 || top > 40)) head()?.scrollIntoView({ behavior: "auto", block: "start" });
+      if (head() && (top < 56 || top > 120)) head()?.scrollIntoView({ behavior: "auto", block: "start" });
     }, 700);
   };
   // Recherche d'un réglage d'Ingénieur radio : étapes déjà ouvertes sans le trouver.
@@ -458,6 +488,7 @@ export function ConfigV2() {
   const systemTray = useAppStore((s) => s.systemTray);
   const autoUpdate = useAppStore((s) => s.autoUpdate);
   const launchIntro = useAppStore((s) => s.launchIntro);
+  const liveSuggest = useAppStore((s) => s.liveSuggest);
   const whatsNew = useAppStore((s) => s.whatsNew);
   const showOhneSpeed = useAppStore((s) => s.showOhneSpeed);
   const mapIncidents = useAppStore((s) => s.mapIncidents);
@@ -495,7 +526,6 @@ export function ConfigV2() {
   const spotterKeyStatus = useAppStore((s) => s.spotterKeyStatus);
   const spotterKeyMute = useAppStore((s) => s.spotterKeyMute);
   const spotterKeyRepeat = useAppStore((s) => s.spotterKeyRepeat);
-  const spotterKeyTalk = useAppStore((s) => s.spotterKeyTalk);
   const spotterPttMode = useAppStore((s) => s.spotterPttMode);
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
   const aiProvider = useAppStore((s) => s.aiProvider);
@@ -518,7 +548,6 @@ export function ConfigV2() {
   const debriefRadio = useAppStore((s) => s.debriefRadio);
   const trackRecallRadio = useAppStore((s) => s.trackRecallRadio);
   const paceOutlookRadio = useAppStore((s) => s.paceOutlookRadio);
-  const pttRecognition = useAppStore((s) => s.pttRecognition);
   const announceEverywhere = useAppStore((s) => s.announceEverywhere);
   const classPositions = useAppStore((s) => s.classPositions);
   const radioQuietZones = useAppStore((s) => s.radioQuietZones);
@@ -528,7 +557,6 @@ export function ConfigV2() {
   const radioReplay = useAppStore((s) => s.radioReplay);
   const voiceLapPrecision = useAppStore((s) => s.voiceLapPrecision);
   const proximitySpotter = useAppStore((s) => s.proximitySpotter);
-  const coachRigor = useAppStore((s) => s.coachRigor);
   const coachSilenceNote = useAppStore((s) => s.coachSilenceNote);
   const coachConditionsNote = useAppStore((s) => s.coachConditionsNote);
   const coachStrictLimits = useAppStore((s) => s.coachStrictLimits);
@@ -629,8 +657,19 @@ export function ConfigV2() {
       );
       const next = heads[heads.indexOf(head) + 1];
       const b = box.getBoundingClientRect();
-      const top = head.getBoundingClientRect().top - b.top - 8;
-      const bottom = next ? next.getBoundingClientRect().top - b.top - 6 : b.height + 8;
+      // Le trait suit le bord des blocs : du haut de l'en-tête au bas du dernier bloc de
+      // l'étape (plus bas élément qui finit avant l'en-tête suivant), sans marge autour.
+      const headTop = head.getBoundingClientRect().top;
+      const limit = next ? next.getBoundingClientRect().top : Infinity;
+      let last = head.getBoundingClientRect().bottom;
+      for (const el of Array.from(box.querySelectorAll("*"))) {
+        if (el === head || head.contains(el) || el.closest("[aria-hidden]")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.top >= headTop && r.bottom <= limit && r.bottom > last) last = r.bottom;
+      }
+      // 6 px d'air entre le pointillé et les blocs (haut, bas et côtés : -inset-x-1.5).
+      const top = headTop - b.top - 6;
+      const bottom = last - b.top + 6;
       setStepBox((o) => (o && o.top === top && o.height === bottom - top ? o : { top, height: bottom - top }));
     };
     measure();
@@ -1023,34 +1062,22 @@ export function ConfigV2() {
         <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
       </div>
 
-      {helpCat && (
-        <Modal label={t(SIDEBAR[helpCat].labelKey)} onClose={() => setHelpCat(null)}>
-          <div className="w-[min(560px,92vw)] rounded-2xl border border-border bg-card p-6 shadow-2xl">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                {(() => {
-                  const Icon = SIDEBAR[helpCat].icon;
-                  return <Icon className="h-5 w-5" />;
-                })()}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-                  {t("config.helpBadge")}
-                </p>
-                <h2 className="text-lg font-bold">{t(SIDEBAR[helpCat].labelKey)}</h2>
-              </div>
-            </div>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              {t(`config.help${helpCat.charAt(0).toUpperCase()}${helpCat.slice(1)}`)}
-            </p>
-            <div className="mt-5 flex justify-end">
-              <Button size="sm" onClick={() => setHelpCat(null)}>
-                {t("config.helpClose")}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      {helpCat &&
+        (() => {
+          // Aide d'un menu : style des guides, introduction + liste (D-68). Bandeau non lu (D-66).
+          const Icon = SIDEBAR[helpCat].icon;
+          const help = splitHelp(t(`config.help${helpCat.charAt(0).toUpperCase()}${helpCat.slice(1)}`));
+          return (
+            <GuideCard
+              icon={<Icon />}
+              eyebrow={t("config.helpBadge")}
+              title={t(SIDEBAR[helpCat].labelKey)}
+              intro={help.intro}
+              points={help.points}
+              onClose={() => setHelpCat(null)}
+            />
+          );
+        })()}
 
       <Card className="overflow-hidden">
         <div className="flex min-h-[520px] flex-col sm:flex-row">
@@ -1136,7 +1163,7 @@ export function ConfigV2() {
                         if (v && !(await confirmCoachCost(useAppStore.getState().aiProvider))) return;
                         await useAppStore.getState().setAICoachEnabled(v);
                         // À l'activation, le guide du Coach IA (comme pour l'ingénieur).
-                        if (v) setAiHelpOpen(true);
+                        if (v && showGuideOnEnable("coachGuide")) setAiHelpOpen(true);
                       })();
                     }}
                   />
@@ -1155,7 +1182,7 @@ export function ConfigV2() {
                       // modale d'explication + proposition de téléchargement.
                       if (v && isTauri() && voiceEngine === "piper" && piperOk === false) setVoiceIntroOpen(true);
                       // Sinon, l'aide pas à pas de l'ingénieur (demande de Cris).
-                      else if (v) setEngineerGuideOpen(true);
+                      else if (v && showGuideOnEnable("engineerGuide")) setEngineerGuideOpen(true);
                     }}
                   />
                 )}
@@ -1351,6 +1378,12 @@ export function ConfigV2() {
               </CollapsibleSection>
             )}
 
+            {/* Circuits non officiels (D-64) : installer / retirer un circuit modé. */}
+            {cat === "me" && (
+              // En-tête repliable et interrupteur propres à la section (D-67).
+              <TrackModsSettings />
+            )}
+
             {/* ── Affichage & menu (modules + apparence/langue) ── */}
             {cat === "display" && (
               <div className="space-y-4">
@@ -1359,7 +1392,7 @@ export function ConfigV2() {
                     {t("config.preferences")}
                   </h3>
                   <SettingRow icon={<Sun className="h-4 w-4" />} label={t("config.theme")} tip={t("config.themeTip")}>
-                    <ThemePicker />
+                    <ThemePicker className="w-44 max-w-none" />
                   </SettingRow>
                   <Separator />
                   <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.language")} tip={t("config.languageTip")}>
@@ -1373,7 +1406,7 @@ export function ConfigV2() {
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-8 min-w-[140px] justify-between gap-2 font-normal"
+                              className="h-8 w-44 justify-between gap-2 font-normal"
                             >
                               <span className="flex items-center gap-2">
                                 <img
@@ -1420,7 +1453,7 @@ export function ConfigV2() {
                       value={timezone}
                       onValueChange={(v) => useAppStore.getState().setTimezone(v)}
                       ariaLabel={t("config.timezone")}
-                      className="h-8 max-w-[200px] px-2.5"
+                      className="h-8 w-44 px-2.5"
                       options={[
                         { value: "", label: t("config.timezoneSystem") },
                         ...TIMEZONES.map((tz) => ({ value: tz, label: tz })),
@@ -1447,6 +1480,15 @@ export function ConfigV2() {
                   />
                   <Separator />
                   <ToggleRow
+                    icon={<Radio className="h-4 w-4" />}
+                    label={t("liveSuggest.setting")}
+                    desc={t("liveSuggest.settingDesc")}
+                    tip={t("liveSuggest.settingTip")}
+                    checked={liveSuggest}
+                    onChange={(v) => useAppStore.getState().setLiveSuggest(v)}
+                  />
+                  <Separator />
+                  <ToggleRow
                     icon={<Sparkles className="h-4 w-4" />}
                     label={t("config.whatsNew")}
                     desc={t("config.whatsNewDesc")}
@@ -1466,11 +1508,15 @@ export function ConfigV2() {
                     open={!!foldOpen.modules}
                     onToggle={() => toggleFold("modules")}
                     summary={t("config.menuModulesSummary", {
-                      shown: MENU_MODULE_KEYS.filter((k) => menuModules[k] !== false).length + (showOhneSpeed ? 1 : 0),
-                      total: MENU_MODULE_KEYS.length + 1,
+                      shown:
+                        MENU_MODULE_KEYS.filter((k) => menuModules[k] !== false).length +
+                        (showOhneSpeed ? 1 : 0) +
+                        (aiCoachEnabled && menuModules.coach !== false ? 1 : 0),
+                      total: MENU_MODULE_KEYS.length + 1 + (aiCoachEnabled ? 1 : 0),
                     })}
                   >
-                  {MENU_MODULE_KEYS.map((key, i) => (
+                  {/* Dans l'ordre du menu ; le Coach n'y est que si le coach IA est activé. */}
+                  {menuModulesInOrder(aiCoachEnabled).map((key, i) => (
                     <Fragment key={key}>
                       {i > 0 && <Separator />}
                       <ToggleRow
@@ -1482,6 +1528,7 @@ export function ConfigV2() {
                           useAppStore.getState().setMenuModule(key, v)
                         }
                       />
+                      {/* Références OhneSpeed : onglet de Classements, qui suit Sessions dans le menu. */}
                       {key === "sessions" && (
                         <>
                           <Separator />
@@ -1558,7 +1605,7 @@ export function ConfigV2() {
                 {/* Analyse : détail des sessions, télémétrie, rythme ohne_speed. */}
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.prefAnalysisTitle")}</h3>
-                  <FoldList id="analysis" open={!!foldOpen.analysis} onToggle={() => toggleFold("analysis")} summary={t("config.foldSummary", { count: 8 })}>
+                  <FoldList id="analysis" open={!!foldOpen.analysis} onToggle={() => toggleFold("analysis")} summary={t("config.foldSummary", { count: 7 })}>
                   <SessionDetailSettings />
                   <TelemetryAnalysisRows />
                   <FineCornersSetting />
@@ -1567,7 +1614,6 @@ export function ConfigV2() {
                       <HelpTip content={t("config.ohneSpeedDesc")}>{t("config.ohneSpeed")}</HelpTip>
                     </h4>
                     <TierSourceSelect />
-                    <InsightsToggle />
                     <div className="cfg-row space-y-1 rounded-md border border-border p-3">
                       <div className="flex items-center justify-between gap-3">
                         <div className="text-sm font-medium">
@@ -1603,12 +1649,13 @@ export function ConfigV2() {
 
             {/* ── Voix & audio ── */}
             {cat === "radio" && (
-              <div ref={radioBoxRef} className="relative space-y-2">
+              // Intertitres décalés : sans ça, ils touchent le pointillé de l'étape ouverte.
+              <div ref={radioBoxRef} className="relative space-y-2 [&_.font-bold.uppercase.tracking-wider.text-primary]:pl-1.5">
                 {/* Cadre de l'étape ouverte : entoure son en-tête et son contenu. */}
                 {stepBox && voiceAnnouncements && (
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute -inset-x-2 rounded-lg border-[3px] border-primary shadow-md shadow-primary/20"
+                    className="pointer-events-none absolute -inset-x-1.5 z-10 rounded-lg border-2 border-dashed border-primary"
                     style={{ top: stepBox.top, height: stepBox.height }}
                   />
                 )}
@@ -1631,8 +1678,10 @@ export function ConfigV2() {
                     {(
                       <div className="space-y-2">
                         {tabVoice && (
-                          <VoiceChooser piperPick={piperPick} onInstalled={() => setAssetsVersion((v) => v + 1)} />
+                          <VoiceChooser piperPick={piperPick} hideTitle onInstalled={() => setAssetsVersion((v) => v + 1)} />
                         )}
+                        {/* Mots mal lus : le joueur écrit comment les dire (D-58). */}
+                        {tabVoice && <PronunciationSettings />}
                         {/* Voix en ligne avec la clé de l'utilisateur : seulement si elle est choisie. */}
                         {tabVoice && voiceChoice === "online" && isTauri() && (
                           <CollapsibleSection
@@ -1706,12 +1755,7 @@ export function ConfigV2() {
                               pick={piperPick}
                             />
                             )}
-                            {piperOk && !simple && (
-                              <PiperPrepare
-                                voiceLabel={VOICE_NAMES.pc}
-                                refreshKey={`${piperPick.value}|${voiceRate}|${assetsVersion}`}
-                              />
-                            )}
+                            {/* Phrases préparées : téléchargées avec la voix, plus de bouton « Préparer » (D-58). */}
                           </>
                         )}
                         {voiceEngine === "system" && (
@@ -1803,6 +1847,7 @@ export function ConfigV2() {
                             <span className="text-xs tabular-nums w-10 text-right text-muted-foreground">
                               {voiceRate.toFixed(2)}×
                             </span>
+                            <VoiceTestButton />
                           </div>
                         </div>
                         </ExpertOnly>
@@ -1832,6 +1877,7 @@ export function ConfigV2() {
                             <span className="text-xs tabular-nums w-10 text-right text-muted-foreground">
                               {Math.round(voiceVolume * 100)}%
                             </span>
+                            <VoiceTestButton />
                           </div>
                         </div>
                         <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
@@ -1843,13 +1889,17 @@ export function ConfigV2() {
                               {t("config.voiceRadioDesc")}
                             </div>
                           </div>
-                          <Switch
-                            checked={voiceRadio}
-                            onCheckedChange={(v) =>
-                              useAppStore.getState().setVoiceRadio(v)
-                            }
-                            className="shrink-0"
-                          />
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Switch
+                              checked={voiceRadio}
+                              onCheckedChange={(v) =>
+                                useAppStore.getState().setVoiceRadio(v)
+                              }
+                              className="shrink-0"
+                            />
+                            {/* « Tester » toujours en dernier : même colonne sur toutes les lignes. */}
+                            <VoiceTestButton />
+                          </div>
                         </div>
                         <ExpertOnly>
                         {/* Profil de l'effet radio + comparaison à l'écoute (A puis B). */}
@@ -1876,18 +1926,7 @@ export function ConfigV2() {
                               {/* Joue une phrase avec le profil choisi, dans la voix choisie : une
                                   phrase du paquet (drapeau vert), pour que Derek la dise lui-même
                                   au lieu de Piper ; la voix de l'ordinateur ou en ligne la dit aussi. */}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  previewVoice(
-                                    getMessageText(i18n.language.slice(0, 2), "vFlagGreen").split("|")[0].trim(),
-                                    i18n.language,
-                                  )
-                                }
-                              >
-                                {t("config.voiceTest")}
-                              </Button>
+                              <VoiceTestButton />
                             </div>
                           </div>
                         )}
@@ -1919,123 +1958,91 @@ export function ConfigV2() {
                     </CollapsibleSection>
                     )}
 
-                    {/* 1. Parler */}
+                    {/* 1. Parler : touche, bouton du volant, mode — un bloc à séparateurs, réglages
+                        alignés à droite (cases « touche » de même largeur). */}
                     <CollapsibleSection id="radioSecTalk" title={t("config.radioSecTalk")} defaultOpen>
-                      <div className="space-y-2">
-                      {/* Touche, bouton du volant, micro et options : un seul bloc de lignes
-                          identiques (titre à gauche, réglage à droite, explication sous le « ? »). */}
-                      <div className="cfg-row divide-y divide-border rounded-md border border-border px-3 [&>*]:py-2.5">
-                      <ShortcutCapture
-                        label={t("config.engineerKey")}
-                        value={spotterKeyCoach}
-                        onChange={(accel) => void useAppStore.getState().setSpotterKey("coach", accel)}
-                        onClear={() => void useAppStore.getState().setSpotterKey("coach", "")}
-                      />
-                      <ExpertOnly>
-                      <ShortcutCapture
-                        label={t("config.engineerKey2")}
-                        value={spotterKeyTalk}
-                        onChange={(a) => useAppStore.getState().setSpotterKey("talk", a)}
-                        onClear={() => useAppStore.getState().setSpotterKey("talk", "")}
-                      />
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="text-sm font-medium leading-tight">
-                          <HelpTip
-                            content={`${t("config.spotterPttHold")} — ${t("config.spotterPttHoldDesc")}
+                      <div className={TALK_GROUP}>
+                        <ShortcutCapture
+                          label={t("config.engineerKey")}
+                          tip={t("config.engineerKeyTip")}
+                          value={spotterKeyCoach}
+                          onChange={(accel) => void useAppStore.getState().setSpotterKey("coach", accel)}
+                          onClear={() => void useAppStore.getState().setSpotterKey("coach", "")}
+                        />
+                        <WheelButtonRow />
+                        <ExpertOnly>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="text-sm font-medium leading-tight">
+                              <HelpTip
+                                content={`${t("config.spotterPttHold")} — ${t("config.spotterPttHoldDesc")}
 ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
-                          >
-                            {t("config.spotterPttMode")}
-                          </HelpTip>
-                        </div>
-                        <div className="flex rounded-md border border-input overflow-hidden shrink-0">
-                          {(["hold", "toggle"] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => useAppStore.getState().setSpotterPttMode(m)}
-                              className={cn(
-                                "px-2.5 py-1 text-xs transition-colors",
-                                spotterPttMode === m
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-transparent hover:bg-accent",
-                              )}
-                            >
-                              {t(`config.spotterPtt${m === "hold" ? "Hold" : "Toggle"}`)}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      </ExpertOnly>
-                      <WheelButtonRow />
-                      {isTauri() && <MicDeviceRow />}
-                      </div>
-                      <ExpertOnly>
-                      <ToggleRow
-                        icon={<Mic className="h-4 w-4" />}
-                        label={t("config.micReady")}
-                        desc={t("config.micReadyDesc")}
-                        tip={t("config.micReadyTip")}
-                        checked={micReady}
-                        onChange={(v) => void useAppStore.getState().setMicReady(v)}
-                      />
-                      <ToggleRow
-                        icon={<AudioLines className="h-4 w-4" />}
-                        label={t("config.wakeWord")}
-                        desc={t("config.wakeWordDesc")}
-                        tip={t("config.wakeWordTip")}
-                        checked={wakeWordEnabled}
-                        onChange={(v) => void useAppStore.getState().setWakeWordEnabled(v)}
-                      />
-                      {wakeWordEnabled && <WakeWordRow />}
-                      <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.pttRecognitionTip")}>{t("config.pttRecognition")}</HelpTip></div>
-                          <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
-                            {pttRecognition === "dual"
-                              ? t("config.pttRecognitionDualDesc")
-                              : t("config.pttRecognitionStrictDesc")}
+                              >
+                                {t("config.spotterPttMode")}
+                              </HelpTip>
+                            </div>
+                            {/* Largeur de la case « touche » + gomme : bord droit commun. */}
+                            <div className="grid w-[13.375rem] shrink-0 grid-cols-2 overflow-hidden rounded-md border border-input">
+                              {(["hold", "toggle"] as const).map((m) => (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => useAppStore.getState().setSpotterPttMode(m)}
+                                  className={cn(
+                                    "h-8 px-2.5 text-xs font-medium transition-colors",
+                                    spotterPttMode === m
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+                                  )}
+                                >
+                                  {t(`config.spotterPtt${m === "hold" ? "Hold" : "Toggle"}`)}
+                                </button>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex rounded-md border border-input overflow-hidden shrink-0">
-                          {(["dual", "strict"] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => void useAppStore.getState().setPttRecognition(m)}
-                              className={cn(
-                                "px-2.5 py-1 text-xs transition-colors",
-                                pttRecognition === m
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-transparent hover:bg-accent",
-                              )}
-                            >
-                              {t(m === "dual" ? "config.pttRecognitionDual" : "config.pttRecognitionStrict")}
-                            </button>
-                          ))}
-                        </div>
+                        </ExpertOnly>
                       </div>
-    <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
-      <div className="min-w-0">
-        <div className="text-sm font-medium leading-tight">
-          <HelpTip content={t("config.pttBeepsTip")}>{t("config.pttBeeps")}</HelpTip>
-        </div>
-        <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
-          {t("config.pttBeepsDesc")}
-        </div>
-      </div>
-      <Switch
-        checked={pttBeeps}
-        onCheckedChange={(v) => {
-          void useAppStore.getState().setPttBeeps(v);
-          if (v) {
-            pttBeep("open");
-            setTimeout(() => pttBeep("send"), 450);
-          }
-        }}
-        className="shrink-0"
-      />
-    </div>
-                      </ExpertOnly>
+                    </CollapsibleSection>
+
+                    {/* 1 bis. Micro : choix + vumètre, puis ce qui le garde ouvert ou le signale. */}
+                    <CollapsibleSection id="radioSecMic" title={t("config.radioSecMic")} defaultOpen>
+                      <div className={TALK_GROUP}>
+                        {isTauri() && <MicDeviceRow />}
+                        <ExpertOnly>
+                          <ToggleRow
+                            bare
+                            icon={<Mic className="h-4 w-4" />}
+                            label={t("config.micReady")}
+                            desc={t("config.micReadyDesc")}
+                            tip={t("config.micReadyTip")}
+                            checked={micReady}
+                            onChange={(v) => void useAppStore.getState().setMicReady(v)}
+                          />
+                          <ToggleRow
+                            bare
+                            icon={<AudioLines className="h-4 w-4" />}
+                            label={t("config.wakeWord")}
+                            desc={t("config.wakeWordDesc")}
+                            tip={t("config.wakeWordTip")}
+                            checked={wakeWordEnabled}
+                            onChange={(v) => void useAppStore.getState().setWakeWordEnabled(v)}
+                            extra={wakeWordEnabled ? <WakeWordInput /> : undefined}
+                          />
+                          <ToggleRow
+                            bare
+                            icon={<Radio className="h-4 w-4" />}
+                            label={t("config.pttBeeps")}
+                            desc={t("config.pttBeepsDesc")}
+                            tip={t("config.pttBeepsTip")}
+                            checked={pttBeeps}
+                            onChange={(v) => {
+                              void useAppStore.getState().setPttBeeps(v);
+                              if (v) {
+                                pttBeep("open");
+                                setTimeout(() => pttBeep("send"), 450);
+                              }
+                            }}
+                          />
+                        </ExpertOnly>
                       </div>
                     </CollapsibleSection>
 
@@ -2175,12 +2182,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
           <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
             {t("live.vmSubtitle")}
           </div>
-          {/* Derek parle avec des phrases enregistrées : une phrase modifiée est dite par Henri. */}
-          {voiceChoice === "natural" && (
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {t("config.vmNaturalNote", { natural: VOICE_NAMES.natural, pc: VOICE_NAMES.pc })}
-            </div>
-          )}
         </div>
         <Button
           variant="outline"
@@ -2411,43 +2412,11 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         desc: t(`config.coachPresenceCard_${p}`),
                       }))}
                     />
-                    <ExpertOnly>
-                    <ToggleRow
-                      icon={<Scale className="h-4 w-4" />}
-                      label={t("config.coachRigor")}
-                      desc={t("config.coachRigorDesc")}
-                      tip={t("config.coachRigorTip")}
-                      checked={coachRigor}
-                      example={t("config.coachEx_rigor")}
-                      onChange={(v) => void useAppStore.getState().setCoachRigor(v)}
-                    />
-                    <ToggleRow
-                      icon={<Flag className="h-4 w-4" />}
-                      label={t("config.coachStrictLimits")}
-                      desc={t("config.coachStrictLimitsDesc")}
-                      tip={t("config.coachStrictLimitsTip")}
-                      checked={coachStrictLimits}
-                      example={t("config.coachEx_strictLimits")}
-                      onChange={(v) => void useAppStore.getState().setCoachStrictLimits(v)}
-                    />
-                    <ToggleRow
-                      icon={<CloudSun className="h-4 w-4" />}
-                      label={t("config.coachConditionsNote")}
-                      desc={t("config.coachConditionsNoteDesc")}
-                      tip={t("config.coachConditionsNoteTip")}
-                      checked={coachConditionsNote}
-                      example={t("config.coachEx_conditionsNote")}
-                      onChange={(v) => void useAppStore.getState().setCoachConditionsNote(v)}
-                    />
-                    <ToggleRow
-                      icon={<MessageCircleQuestion className="h-4 w-4" />}
-                      label={t("config.coachSilenceNote")}
-                      desc={t("config.coachSilenceNoteDesc")}
-                      tip={t("config.coachSilenceNoteTip")}
-                      checked={coachSilenceNote}
-                      example={t("config.coachEx_silenceNote")}
-                      onChange={(v) => void useAppStore.getState().setCoachSilenceNote(v)}
-                    />
+                      </div>
+                    </CollapsibleSection>
+                    {/* « Ce qu'il te dit » pour tous ; « Comment il juge » reste en mode expert. */}
+                    <CollapsibleSection id="coachGroupSays" title={t("config.coachGroupSays")} desc={t("config.coachGroupSaysDesc")} defaultOpen>
+                      <div className="space-y-2">
                     <ToggleRow
                       icon={<Target className="h-4 w-4" />}
                       label={t("config.coachDrill")}
@@ -2475,9 +2444,41 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       example={t("config.coachEx_risk")}
                       onChange={(v) => void useAppStore.getState().setCoachRisk(v)}
                     />
-                    </ExpertOnly>
+                    <ToggleRow
+                      icon={<CloudSun className="h-4 w-4" />}
+                      label={t("config.coachConditionsNote")}
+                      desc={t("config.coachConditionsNoteDesc")}
+                      tip={t("config.coachConditionsNoteTip")}
+                      checked={coachConditionsNote}
+                      example={t("config.coachEx_conditionsNote")}
+                      onChange={(v) => void useAppStore.getState().setCoachConditionsNote(v)}
+                    />
+                    <ToggleRow
+                      icon={<MessageCircleQuestion className="h-4 w-4" />}
+                      label={t("config.coachSilenceNote")}
+                      desc={t("config.coachSilenceNoteDesc")}
+                      tip={t("config.coachSilenceNoteTip")}
+                      checked={coachSilenceNote}
+                      example={t("config.coachEx_silenceNote")}
+                      onChange={(v) => void useAppStore.getState().setCoachSilenceNote(v)}
+                    />
                       </div>
                     </CollapsibleSection>
+                    <ExpertOnly>
+                    <CollapsibleSection id="coachGroupJudge" title={t("config.coachGroupJudge")} desc={t("config.coachGroupJudgeDesc")} defaultOpen>
+                      <div className="space-y-2">
+                    <ToggleRow
+                      icon={<Flag className="h-4 w-4" />}
+                      label={t("config.coachStrictLimits")}
+                      desc={t("config.coachStrictLimitsDesc")}
+                      tip={t("config.coachStrictLimitsTip")}
+                      checked={coachStrictLimits}
+                      example={t("config.coachEx_strictLimits")}
+                      onChange={(v) => void useAppStore.getState().setCoachStrictLimits(v)}
+                    />
+                      </div>
+                    </CollapsibleSection>
+                    </ExpertOnly>
                     <ExpertOnly>
                     <CollapsibleSection id="coachGroupTools" title={t("config.coachGroupTools")} desc={t("config.coachGroupToolsDesc")}>
                       <div className="space-y-2">
@@ -2558,218 +2559,193 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
             {cat === "coach" && (
               <div>
                 {/* Pas de sous-titre « Coach IA » : il répétait l'en-tête de la page. L'ancre reste. */}
-                <div id="cfg-ai" className="scroll-mt-4" />
+                <div id="cfg-ai" className="scroll-mt-20" />
                 {aiCoachEnabled && (
                   <>
                     {/* Cartes des fournisseurs configurés (clé par carte), façon harness. */}
                     <AiProvidersPanel />
 
-                    <Separator />
-                    <SettingRow icon={<Globe className="h-4 w-4" />} label={t(aiVoiceSeparate ? "config.aiProviderAnalysis" : "config.aiProviderActive")} tip={t("config.aiProviderTip")}>
-                      {noAiProvider && !aiProviderList.length && !aiCustomProviders.length ? (
-                        <span className="text-xs text-muted-foreground">{t("config.aiNoProvider")}</span>
-                      ) : (
-                        <ProviderTabs
-                          value={noAiProvider ? "" : aiProvider}
-                          onChange={(v) => {
-                            // Fournisseur payant choisi alors que le coach est actif : prévenir des coûts.
-                            const st = useAppStore.getState();
-                            void (async () => {
-                              if (st.aiCoachEnabled && v !== st.aiProvider && !(await confirmCoachCost(v))) return;
-                              await useAppStore.getState().setAIProvider(v);
-                            })();
-                          }}
-                          ariaLabel={t("config.aiProviderActive")}
-                          className="justify-end"
-                          // Seuls les fournisseurs CONFIGURÉS sont sélectionnables. La
-                          // valeur active hors liste (état hérité) reste affichée.
-                          options={[
-                            ...(aiProvider &&
-                            !noAiProvider &&
-                            !aiProviderList.includes(aiProvider) &&
-                            !aiCustomProviders.some((d) => d.id === aiProvider)
-                              ? [{ id: aiProvider, name: getProvider(aiProvider)?.name ?? aiProvider }]
-                              : []),
-                            ...aiProviderList.map((id) => ({
-                              id,
-                              name: getProvider(id)?.name ?? id,
-                            })),
-                            ...aiCustomProviders.map((d) => ({
-                              id: d.id,
-                              name: d.name || d.baseUrl,
-                              baseUrl: d.baseUrl,
-                            })),
-                          ]}
-                        />
-                      )}
-                    </SettingRow>
-
-                    {noAiProvider && (
-                      <>
-                        <Separator />
-                        <p className="py-2 text-xs text-muted-foreground">{t("config.aiNoProviderHint")}</p>
-                      </>
-                    )}
-                    {!noAiProvider && (
-                    <>
-                    <Separator />
-                    <SettingRow
-                      icon={<Cpu className="h-4 w-4" />}
-                      label={t(aiVoiceSeparate ? "config.aiModelAnalysis" : "config.aiModel")}
-                      desc={aiVoiceSeparate ? t("config.aiAnalysisUse") : undefined}
-                      tip={t("config.aiModelTip")}
-                    >
-                      <AiModelPicker
-                        provider={getProvider(aiProvider)}
-                        models={aiModels}
-                        value={aiModel}
-                        onChange={(v) => void useAppStore.getState().setAIModel(v)}
-                        onRefresh={() => void refreshAiModels()}
-                      />
-                    </SettingRow>
-
-                    {/* IA des questions en course : par défaut la même que l'analyse. */}
-                    <ExpertOnly>
-                    <VoiceCoachConfig />
-                    </ExpertOnly>
-                    </>
-                    )}
-
-                    <ExpertOnly>
-                    <Separator />
-                    <div className="py-2">
-                      <button
-                        type="button"
-                        onClick={() => setPromptOpen((v) => !v)}
-                        className="flex w-full items-center gap-2 text-sm font-medium"
-                      >
-                        <FileText className="h-4 w-4 text-muted-foreground" />
-                        {t("config.aiPrompt")}
-                        <span className="text-[10px] uppercase text-muted-foreground">
-                          {voiceLangCode}
-                        </span>
-                        {aiPromptCur && (
-                          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">
-                            {t("config.aiPromptCustom")}
-                          </span>
-                        )}
-                        <ChevronDown
-                          className={cn(
-                            "ml-auto h-4 w-4 text-muted-foreground transition-transform",
-                            promptOpen && "rotate-180",
+                    {/* Modèle et test : fournisseur en service, modèle, puis les deux essais dans le
+                        même bloc (résultat juste dessous). */}
+                    <CollapsibleSection id="aiSecModel" title={t("config.aiSecModel")} defaultOpen>
+                      <div className={TALK_GROUP}>
+                        <GroupRow label={t(aiVoiceSeparate ? "config.aiProviderAnalysis" : "config.aiProviderActive")} tip={t("config.aiProviderTip")}>
+                          {noAiProvider && !aiProviderList.length && !aiCustomProviders.length ? (
+                            <span className="text-xs text-muted-foreground">{t("config.aiNoProvider")}</span>
+                          ) : (
+                            <ProviderTabs
+                              value={noAiProvider ? "" : aiProvider}
+                              onChange={(v) => {
+                                // Fournisseur payant choisi alors que le coach est actif : prévenir des coûts.
+                                const st = useAppStore.getState();
+                                void (async () => {
+                                  if (st.aiCoachEnabled && v !== st.aiProvider && !(await confirmCoachCost(v))) return;
+                                  await useAppStore.getState().setAIProvider(v);
+                                })();
+                              }}
+                              ariaLabel={t("config.aiProviderActive")}
+                              className="justify-end"
+                              // Seuls les fournisseurs CONFIGURÉS sont sélectionnables. La
+                              // valeur active hors liste (état hérité) reste affichée.
+                              options={[
+                                ...(aiProvider &&
+                                !noAiProvider &&
+                                !aiProviderList.includes(aiProvider) &&
+                                !aiCustomProviders.some((d) => d.id === aiProvider)
+                                  ? [{ id: aiProvider, name: getProvider(aiProvider)?.name ?? aiProvider }]
+                                  : []),
+                                ...aiProviderList.map((id) => ({
+                                  id,
+                                  name: getProvider(id)?.name ?? id,
+                                })),
+                                ...aiCustomProviders.map((d) => ({
+                                  id: d.id,
+                                  name: d.name || d.baseUrl,
+                                  baseUrl: d.baseUrl,
+                                })),
+                              ]}
+                            />
                           )}
-                        />
-                      </button>
-                      {promptOpen && (
-                        <div className="mt-2 space-y-2">
-                          <p className="text-xs text-muted-foreground/70">
-                            {t("config.aiPromptNote")}
-                          </p>
-                          <textarea
-                            value={promptDraft}
-                            onChange={(e) => setPromptDraft(e.target.value)}
-                            placeholder={systemPrompt(i18n.language)}
-                            rows={8}
-                            className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono leading-snug focus:outline-none focus:ring-1 focus:ring-ring"
-                          />
+                        </GroupRow>
+                        {noAiProvider ? (
+                          <p className="text-xs text-muted-foreground">{t("config.aiNoProviderHint")}</p>
+                        ) : (
+                          <GroupRow
+                            label={t(aiVoiceSeparate ? "config.aiModelAnalysis" : "config.aiModel")}
+                            sub={aiVoiceSeparate ? t("config.aiAnalysisUse") : undefined}
+                            tip={t("config.aiModelTip")}
+                          >
+                            <AiModelPicker
+                              provider={getProvider(aiProvider)}
+                              models={aiModels}
+                              value={aiModel}
+                              onChange={(v) => void useAppStore.getState().setAIModel(v)}
+                              onRefresh={() => void refreshAiModels()}
+                            />
+                          </GroupRow>
+                        )}
+                        <div className="space-y-2">
                           <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                setPromptDraft(systemPrompt(i18n.language))
-                              }
-                            >
-                              {t("config.aiPromptDefault")}
-                            </Button>
+                            {/* « Connexion OK » à côté du bouton ; une erreur, souvent longue
+                                (limite gratuite, clé, modèle), s'affiche en entier dessous. */}
+                            {aiTestResult?.ok && (
+                              <span className="mr-auto inline-flex items-center gap-1 text-xs font-medium text-success">
+                                <Check className="h-3.5 w-3.5" />
+                                {t("config.aiTestOk")}
+                              </span>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={!aiPromptCur && !promptDraft}
-                              onClick={() => {
-                                setPromptDraft("");
-                                void useAppStore
-                                  .getState()
-                                  .setAISystemPrompt(i18n.language, "");
-                              }}
+                              className="h-8 gap-1.5"
+                              onClick={() => void handleTestAi()}
+                              disabled={aiTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
                             >
-                              {t("config.aiPromptReset")}
+                              {aiTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+                              {t("config.aiTestConnection")}
                             </Button>
+                            {/* Lu par la voix de l'ingénieur. */}
                             <Button
                               size="sm"
-                              disabled={promptDraft === aiPromptCur}
-                              onClick={() =>
-                                void useAppStore
-                                  .getState()
-                                  .setAISystemPrompt(i18n.language, promptDraft)
-                              }
+                              className="h-8 gap-1.5"
+                              onClick={() => void handleTestAiFun()}
+                              disabled={aiFunTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
                             >
-                              {t("config.aiPromptSave")}
+                              {aiFunTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                              {t("config.aiTestFun")}
                             </Button>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                    </ExpertOnly>
-                    <Separator />
-                    <div className="flex items-center justify-end gap-2 py-2">
-                      {/* « Connexion OK » à côté du bouton ; une erreur, souvent longue
-                          (limite gratuite, clé, modèle), s'affiche en entier dessous. */}
-                      {aiTestResult?.ok && (
-                        <span className="text-xs text-emerald-500">{t("config.aiTestOk")}</span>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 gap-1.5"
-                        onClick={() => void handleTestAi()}
-                        disabled={aiTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
-                      >
-                        {aiTesting ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Zap className="h-3.5 w-3.5" />
-                        )}
-                        {t("config.aiTestConnection")}
-                      </Button>
-                      {/* Lu par la voix de l'ingénieur (voix en ligne si elle est active, sinon Henri). */}
-                      <span>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 gap-1.5"
-                          onClick={() => void handleTestAiFun()}
-                          disabled={aiFunTesting || !aiModelReady || (aiNeedsKey && !aiActiveKey)}
-                        >
-                          {aiFunTesting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Sparkles className="h-3.5 w-3.5" />
+                          {aiTestResult && !aiTestResult.ok && (
+                            <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm leading-snug text-destructive">
+                              {aiTestResult.error}
+                            </div>
                           )}
-                          {t("config.aiTestFun")}
-                        </Button>
-                      </span>
-                    </div>
-                    {aiTestResult && !aiTestResult.ok && (
-                      <div className="mb-2 rounded-md border border-destructive/40 px-3 py-2 text-sm leading-snug text-destructive">
-                        {aiTestResult.error}
+                          {aiFunResult?.text && <AiAnswer text={aiFunResult.text} />}
+                          {aiFunResult && !aiFunResult.text && (
+                            <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm leading-snug text-destructive">
+                              {aiFunResult.error}
+                            </div>
+                          )}
+                        </div>
                       </div>
+                    </CollapsibleSection>
+
+                    {/* IA des questions en course : par défaut la même que l'analyse. */}
+                    {!noAiProvider && (
+                      <ExpertOnly>
+                        <CollapsibleSection id="aiSecRace" title={t("config.aiSecRace")} defaultOpen>
+                          <div className={TALK_GROUP}>
+                            <VoiceCoachConfig />
+                          </div>
+                        </CollapsibleSection>
+                      </ExpertOnly>
                     )}
-                    {aiFunResult?.text && (
-                      <div className="mb-2">
-                        <AiAnswer text={aiFunResult.text} />
-                      </div>
-                    )}
-                    {aiFunResult && !aiFunResult.text && (
-                      <div className="mb-2 rounded-md border border-destructive/40 px-3 py-2 text-sm leading-snug text-destructive">
-                        {aiFunResult.error}
-                      </div>
-                    )}
+
+                    {/* Avancé : instructions du coach (par langue), puis la note sur la clé. */}
                     <ExpertOnly>
-                    <Separator />
-                    <p className="text-xs text-muted-foreground/70 py-2">
-                      {t("config.aiKeyNote")}
-                    </p>
+                      <CollapsibleSection id="aiSecAdvanced" title={t("config.aiSecAdvanced")} defaultOpen>
+                        <div className={TALK_GROUP}>
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setPromptOpen((v) => !v)}
+                              className="flex w-full items-center gap-2 text-left text-sm font-medium"
+                            >
+                              {t("config.aiPrompt")}
+                              <span className="rounded border border-border px-1 text-[10px] uppercase text-muted-foreground">{voiceLangCode}</span>
+                              {aiPromptCur && (
+                                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-primary">{t("config.aiPromptCustom")}</span>
+                              )}
+                              <ChevronDown className={cn("ml-auto h-4 w-4 text-muted-foreground transition-transform", promptOpen && "rotate-180")} />
+                            </button>
+                            {promptOpen && (
+                              <div className="mt-2 space-y-2">
+                                <p className="text-xs text-muted-foreground/70">{t("config.aiPromptNote")}</p>
+                                <p className="text-xs text-muted-foreground/70">
+                                  {t("config.aiPromptVars")}{" "}
+                                  {PROMPT_VAR_NAMES.map((v) => (
+                                    <code key={v} className="mr-1 rounded bg-muted px-1">{`{{${v}}}`}</code>
+                                  ))}
+                                </p>
+                                <textarea
+                                  value={promptDraft}
+                                  onChange={(e) => setPromptDraft(e.target.value)}
+                                  placeholder={systemPrompt(i18n.language)}
+                                  rows={8}
+                                  className="w-full rounded-md border border-input bg-background p-2 text-xs font-mono leading-snug focus:outline-none focus:ring-1 focus:ring-ring"
+                                />
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                  <Button variant="ghost" size="sm" onClick={() => setPromptDraft(systemPrompt(i18n.language))}>
+                                    {t("config.aiPromptDefault")}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!aiPromptCur && !promptDraft}
+                                    onClick={() => {
+                                      setPromptDraft("");
+                                      void useAppStore.getState().setAISystemPrompt(i18n.language, "");
+                                    }}
+                                  >
+                                    {t("config.aiPromptReset")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    disabled={promptDraft === aiPromptCur}
+                                    onClick={() => void useAppStore.getState().setAISystemPrompt(i18n.language, promptDraft)}
+                                  >
+                                    {t("config.aiPromptSave")}
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground/80">
+                          <Lock className="h-3 w-3 shrink-0" />
+                          {t("config.aiKeyNote")}
+                        </p>
+                      </CollapsibleSection>
                     </ExpertOnly>
                   </>
                 )}
@@ -2910,8 +2886,9 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 <div id="cfg-tools">
                 <CollapsibleSection id="diagTitle" title={t("config.diagTitle")}>
                   <ToolsSettings part="diag" />
-                  <DiagnosticsRows basic={simple} />
-                  {/* Enregistrement de session pour le coach (était dans Conseils de pilotage › Outils). */}
+                  <DiagnosticsRows basic={simple}>
+                  {/* Enregistrement de session pour le coach (était dans Conseils de pilotage › Outils) :
+                      dans le bloc des captures, même cadre. */}
                   <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                     <div className="flex min-w-0 items-start gap-2">
                       <Tip content={t("config.coachRecordTip")} side="right">
@@ -2966,6 +2943,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         : t("config.coachRecordStart")}
                     </Button>
                   </div>
+                  </DiagnosticsRows>
                 </CollapsibleSection>
                 </div>
                 {/* Outils réservés au développement (banc de rejeu de l'ingénieur) : version de dev seulement. */}
@@ -3093,21 +3071,15 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
       </Card>
 
       {showConfirm && (
-        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)}>
-          <Card className="w-full max-w-md mx-4 shadow-2xl">
-            <CardHeader className="pb-2 px-4 pt-4 bg-primary/[0.08] border-b border-primary/20">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <div className="flex items-center justify-center h-7 w-7 rounded-md bg-primary/10 text-primary">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                </div>
-                {t("config.reindexConfirmTitle")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)} className="p-4">
+          <ModalCard size="sm">
+            <ModalHeader icon={AlertTriangle} title={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)} />
+            <ModalBody>
               <p className="text-sm text-muted-foreground">
                 {t("config.reindexConfirmText")}
               </p>
-              <div className="flex gap-2 justify-end">
+            </ModalBody>
+            <ModalFooter>
                 <Button
                   variant="outline"
                   size="sm"
@@ -3119,9 +3091,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   <Save className="h-3.5 w-3.5" />
                   {t("config.confirm")}
                 </Button>
-              </div>
-            </CardContent>
-          </Card>
+            </ModalFooter>
+          </ModalCard>
         </Modal>
       )}
 
@@ -3374,6 +3345,8 @@ function ActionRow({
           {badge}
         </span>
       )}
+      {/* L'icône de gauche est masquée en Config : la flèche dit que la ligne est un bouton. */}
+      <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", !badge && "ml-auto")} />
     </button>
   );
 

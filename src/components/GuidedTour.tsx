@@ -271,6 +271,8 @@ export function GuidedTour() {
       label={t(`tour.${slide.key}Title`)}
       onClose={() => setOpen(false)}
       backdropClose={false}
+      // La visite a déjà sa voix et son propre bouton haut-parleur.
+      speech={false}
       className="z-[60] block bg-transparent backdrop-blur-none"
     >
       {box ? (
@@ -307,7 +309,7 @@ export function GuidedTour() {
         )}
         <div
           // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
-          className="animate-tour-pop-in relative rounded-2xl bg-background ring-2 ring-primary/80"
+          className="animate-tour-pop-in relative rounded-2xl bg-card ring-2 ring-primary/80"
           style={{
             boxShadow:
               "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
@@ -328,7 +330,7 @@ export function GuidedTour() {
           {guideSide && (
             <span
               className={cn(
-                "absolute z-0 h-4 w-4 rotate-45 bg-background",
+                "absolute z-0 h-4 w-4 rotate-45 bg-card",
                 guideSide === "left"
                   ? "-left-[9px] border-b-2 border-l-2 border-primary/80"
                   : "-right-[9px] border-r-2 border-t-2 border-primary/80",

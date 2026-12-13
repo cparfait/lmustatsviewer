@@ -295,7 +295,7 @@ pub fn get_session_detail(
     let mut stmt_res = conn
         .prepare("SELECT * FROM results WHERE session_id = ?1 ORDER BY position ASC")
         .map_err(|e| AppError::Database(format!("results: {e}")))?;
-    let results: Vec<ResultRow> = stmt_res
+    let mut results: Vec<ResultRow> = stmt_res
         .query_map([session_id], map_result)
         .map_err(|e| AppError::Database(format!("results map: {e}")))?
         .collect::<Result<_, _>>()
@@ -312,7 +312,7 @@ pub fn get_session_detail(
              FROM laps WHERE session_id = ?1 ORDER BY driver_name, lap_num",
         )
         .map_err(|e| AppError::Database(format!("laps: {e}")))?;
-    let laps: Vec<LapRow> = stmt_laps
+    let mut laps: Vec<LapRow> = stmt_laps
         .query_map([session_id], |row| {
             Ok(LapRow {
                 driver_name: row.get(0)?,
@@ -339,6 +339,9 @@ pub fn get_session_detail(
         .map_err(|e| AppError::Database(format!("laps map: {e}")))?
         .collect::<Result<_, _>>()
         .map_err(|e| AppError::Database(format!("laps collect: {e}")))?;
+
+    // En ligne, le XML n'a ni carburant ni usure par tour : relevés en direct.
+    super::live_record::fill_detail(&conn, session_id, &mut results, &mut laps);
 
     // --- Événements de flux (chat, pénalités, incidents…) ---
     let mut stmt_stream = conn
@@ -582,4 +585,233 @@ pub fn get_chart_compare_sessions(
         .map_err(|e| AppError::Database(format!("compare sessions collect: {e}")))?;
 
     Ok(sessions)
+}
+
+// ── Contacts : carte cumulée par tracé, historique des pilotes ───────────────────
+
+/// Tour allégé du joueur pour situer un contact dans le tour.
+#[derive(Debug, Serialize)]
+pub struct ContactLapRow {
+    pub lap_num: i64,
+    pub et: Option<f64>,
+    pub lap_time: Option<f64>,
+    pub s1: Option<f64>,
+    pub s2: Option<f64>,
+}
+
+/// Une séance du joueur sur un tracé : de quoi situer ses contacts (carte cumulée).
+#[derive(Debug, Serialize)]
+pub struct TrackContactSession {
+    pub session_id: i64,
+    pub session_type: String,
+    pub timestamp: i64,
+    pub player: String,
+    pub track_length: f64,
+    pub finish_time: Option<f64>,
+    pub best_lap_s1: Option<f64>,
+    pub best_lap_s2: Option<f64>,
+    pub best_lap_s3: Option<f64>,
+    pub laps: Vec<ContactLapRow>,
+    /// Lignes `Incident` où le nom du joueur apparaît (filtrage fin côté TypeScript).
+    pub incidents: Vec<StreamEventRow>,
+}
+
+/// Séances du joueur sur ce tracé (les 200 plus récentes), avec ses tours et les
+/// lignes de contact qui le citent. Base locale seulement.
+#[tauri::command(async)]
+pub fn get_track_contact_sessions(
+    track: String,
+    track_course: String,
+    db: State<'_, DbState>,
+) -> Result<Vec<TrackContactSession>, AppError> {
+    let conn = get_conn(&db)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT s.id, s.session_type, s.timestamp, r.driver_name, x.track_length,
+                    r.finish_time, r.best_lap_s1, r.best_lap_s2, r.best_lap_s3
+             FROM sessions s
+             JOIN xml_index x ON x.id = s.xml_id
+             JOIN results r ON r.session_id = s.id AND r.is_player = 1
+             WHERE s.track = ?1 AND s.track_course = ?2
+             ORDER BY s.timestamp DESC
+             LIMIT 200",
+        )
+        .map_err(|e| AppError::Database(format!("track contacts: {e}")))?;
+    let heads: Vec<TrackContactSession> = stmt
+        .query_map(rusqlite::params![track, track_course], |row| {
+            Ok(TrackContactSession {
+                session_id: row.get(0)?,
+                session_type: row.get(1)?,
+                timestamp: row.get(2)?,
+                player: row.get(3)?,
+                track_length: row.get::<_, Option<f64>>(4)?.unwrap_or(0.0),
+                finish_time: row.get(5)?,
+                best_lap_s1: row.get(6)?,
+                best_lap_s2: row.get(7)?,
+                best_lap_s3: row.get(8)?,
+                laps: Vec::new(),
+                incidents: Vec::new(),
+            })
+        })
+        .map_err(|e| AppError::Database(format!("track contacts map: {e}")))?
+        .collect::<Result<_, _>>()
+        .map_err(|e| AppError::Database(format!("track contacts collect: {e}")))?;
+
+    let mut out = Vec::with_capacity(heads.len());
+    for mut s in heads {
+        let mut inc = conn
+            .prepare_cached(
+                "SELECT event_type, et, text FROM stream_events
+                 WHERE session_id = ?1 AND event_type = 'Incident' AND instr(text, ?2) > 0
+                 ORDER BY et",
+            )
+            .map_err(|e| AppError::Database(format!("track contacts stream: {e}")))?;
+        s.incidents = inc
+            .query_map(rusqlite::params![s.session_id, s.player], |row| {
+                Ok(StreamEventRow { event_type: row.get(0)?, et: row.get(1)?, text: row.get(2)? })
+            })
+            .map_err(|e| AppError::Database(format!("track contacts stream map: {e}")))?
+            .collect::<Result<_, _>>()
+            .map_err(|e| AppError::Database(format!("track contacts stream collect: {e}")))?;
+        if s.incidents.is_empty() {
+            // Aucun contact : inutile de charger les tours.
+            out.push(s);
+            continue;
+        }
+        backfill_lap_starts(&conn, s.session_id, &s.session_type, s.timestamp);
+        let mut laps = conn
+            .prepare_cached(
+                "SELECT lap_num, et, lap_time, s1, s2 FROM laps
+                 WHERE session_id = ?1 AND driver_name = ?2 ORDER BY lap_num",
+            )
+            .map_err(|e| AppError::Database(format!("track contacts laps: {e}")))?;
+        s.laps = laps
+            .query_map(rusqlite::params![s.session_id, s.player], |row| {
+                Ok(ContactLapRow {
+                    lap_num: row.get(0)?,
+                    et: row.get(1)?,
+                    lap_time: row.get(2)?,
+                    s1: row.get(3)?,
+                    s2: row.get(4)?,
+                })
+            })
+            .map_err(|e| AppError::Database(format!("track contacts laps map: {e}")))?
+            .collect::<Result<_, _>>()
+            .map_err(|e| AppError::Database(format!("track contacts laps collect: {e}")))?;
+        out.push(s);
+    }
+    Ok(out)
+}
+
+/// Passé d'un pilote dans les séances du joueur (base locale).
+#[derive(Debug, Serialize, PartialEq)]
+pub struct DriverContactHistory {
+    pub name: String,
+    /// Séances où il apparaît au classement.
+    pub sessions: i64,
+    /// Heures de roulage connues (tours valides).
+    pub hours: f64,
+    /// Contacts voiture contre voiture qu'il a signalés (doublons exacts retirés).
+    pub car_contacts: i64,
+    /// Dont chocs forts (intensité ≥ 1000).
+    pub hard_contacts: i64,
+}
+
+/// `Nom(12) reported contact (1769.18) with another vehicle X(3)` → (« Nom », voiture ?, intensité).
+fn contact_reporter(text: &str) -> Option<(&str, bool, f64)> {
+    let t = text.trim();
+    let at = t.find(" reported contact (")?;
+    let head = &t[..at];
+    let name = match head.rfind('(') {
+        Some(p) if head.ends_with(')') => head[..p].trim(),
+        _ => head.trim(),
+    };
+    let rest = &t[at + " reported contact (".len()..];
+    let close = rest.find(')')?;
+    let force: f64 = rest[..close].trim().parse().ok()?;
+    let car = rest[close..].contains("with another vehicle");
+    Some((name, car, force))
+}
+
+/// Contacts passés des pilotes cités (tous les fichiers de résultats indexés).
+#[tauri::command(async)]
+pub fn get_driver_contact_history(
+    names: Vec<String>,
+    db: State<'_, DbState>,
+) -> Result<Vec<DriverContactHistory>, AppError> {
+    let conn = get_conn(&db)?;
+    let wanted: std::collections::HashSet<String> =
+        names.iter().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+    let mut by: std::collections::HashMap<String, DriverContactHistory> = wanted
+        .iter()
+        .map(|n| {
+            (
+                n.clone(),
+                DriverContactHistory { name: n.clone(), sessions: 0, hours: 0.0, car_contacts: 0, hard_contacts: 0 },
+            )
+        })
+        .collect();
+    if by.is_empty() {
+        return Ok(Vec::new());
+    }
+    {
+        let mut stmt = conn
+            .prepare("SELECT driver_name, COUNT(*), COALESCE(SUM(total_lap_time), 0) FROM results GROUP BY driver_name")
+            .map_err(|e| AppError::Database(format!("driver history: {e}")))?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, f64>(2)?)))
+            .map_err(|e| AppError::Database(format!("driver history map: {e}")))?;
+        for r in rows.flatten() {
+            if let Some(h) = by.get_mut(r.0.trim()) {
+                h.sessions += r.1;
+                h.hours += r.2 / 3600.0;
+            }
+        }
+    }
+    {
+        let mut stmt = conn
+            .prepare(
+                // Premier tour des courses exclu (contacts souvent subis dans le
+                // peloton) : avant le début du tour 2 de la première voiture.
+                "SELECT DISTINCT e.session_id, e.et, e.text FROM stream_events e
+                 JOIN sessions s ON s.id = e.session_id
+                 WHERE e.event_type = 'Incident' AND instr(e.text, ' reported contact (') > 0
+                   AND NOT (s.session_type LIKE 'Race%' AND e.et < COALESCE(
+                     (SELECT MIN(l.et) FROM laps l WHERE l.session_id = e.session_id AND l.lap_num = 2), 0))",
+            )
+            .map_err(|e| AppError::Database(format!("driver contacts: {e}")))?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(2))
+            .map_err(|e| AppError::Database(format!("driver contacts map: {e}")))?;
+        for text in rows.flatten() {
+            let Some((name, car, force)) = contact_reporter(&text) else { continue };
+            if !car {
+                continue;
+            }
+            if let Some(h) = by.get_mut(name) {
+                h.car_contacts += 1;
+                if force >= 1000.0 {
+                    h.hard_contacts += 1;
+                }
+            }
+        }
+    }
+    let mut out: Vec<DriverContactHistory> = by.into_values().collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+#[cfg(test)]
+mod contact_tests {
+    use super::contact_reporter;
+
+    #[test]
+    fn reporter_of_a_contact_line() {
+        assert_eq!(
+            contact_reporter("Jean (Le) Pilote(7) reported contact (174.21) with another vehicle Paul(10)"),
+            Some(("Jean (Le) Pilote", true, 174.21))
+        );
+        assert_eq!(contact_reporter("Paul(3) reported contact (23.40) with Immovable"), Some(("Paul", false, 23.4)));
+        assert_eq!(contact_reporter("Paul(3) reports new aero damage"), None);
+    }
 }

@@ -457,7 +457,9 @@ pub async fn get_track_car_summary(
     db: State<'_, DbState>,
 ) -> Result<Vec<TrackCarSummaryRow>, AppError> {
     let conn = get_conn(&db)?;
-    let race = "s.session_type = 'Race' AND r.class_position > 0";
+    // Places en course : en ligne seulement (serveurs publics et privés = `Multiplayer`).
+    // Une course hors ligne contre l'IA ne dit rien du niveau du pilote (P1 facile).
+    let race = "s.session_type = 'Race' AND s.setting = 'Multiplayer' AND r.class_position > 0";
     let sql = format!(
         "SELECT r.unique_car_name, MAX(r.car_class), COUNT(*),
                 SUM(CASE WHEN {race} THEN 1 ELSE 0 END),

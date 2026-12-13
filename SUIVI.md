@@ -68,7 +68,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-13 | Titres des classements (2026-12-06) | [D-13-titres-des-classements-2026-12-06.md](docs/decisions/D-13-titres-des-classements-2026-12-06.md) |
 | D-14 | Logo de l’en-tête (2026-12-06) | [D-14-logo-de-l-en-tete-2026-12-06.md](docs/decisions/D-14-logo-de-l-en-tete-2026-12-06.md) |
 | D-15 | Premier lancement (2026-12-06) | [D-15-premier-lancement-2026-12-06.md](docs/decisions/D-15-premier-lancement-2026-12-06.md) |
-| D-16 | Voix Piper française (2026-12-06) | [D-16-voix-piper-francaise-2026-12-06.md](docs/decisions/D-16-voix-piper-francaise-2026-12-06.md) |
+| D-16 | Voix Piper française (2026-12-06, remplacée par D-58) | [D-16-voix-piper-francaise-2026-12-06.md](docs/decisions/D-16-voix-piper-francaise-2026-12-06.md) |
 | D-17 | Ordre de Configuration (2026-12-06) | [D-17-ordre-de-configuration-2026-12-06.md](docs/decisions/D-17-ordre-de-configuration-2026-12-06.md) |
 | D-18 | Visite guidée (2026-12-06) | [D-18-visite-guidee-2026-12-06.md](docs/decisions/D-18-visite-guidee-2026-12-06.md) |
 | D-19 | Choix du modèle Ollama local (2026-12-06) | [D-19-choix-du-modele-ollama-local-2026-12-06.md](docs/decisions/D-19-choix-du-modele-ollama-local-2026-12-06.md) |
@@ -107,6 +107,20 @@ Construire la **V3** de LMU Stats Viewer :
 | D-53 | Portugais du Portugal, septième langue de l'app (2026-12-11) | [D-53-portugais-portugal-septieme-langue.md](docs/decisions/D-53-portugais-portugal-septieme-langue.md) |
 | D-54 | Moteur Piper : le piper.exe de 2023 reste celui de l'app (2026-12-11) | [D-54-moteur-piper-2023-garde.md](docs/decisions/D-54-moteur-piper-2023-garde.md) |
 | D-55 | Voix IA locale : plus de serveur installé ni lancé par l'app, adresse d'un serveur à soi seulement (2026-12-11) | [D-55-voix-ia-locale-retiree.md](docs/decisions/D-55-voix-ia-locale-retiree.md) |
+| D-57 | Index voitures : médiane de tous les pilotes, plus les 3 meilleurs (2026-12-12) | [D-57-index-voitures-mediane-tous-pilotes.md](docs/decisions/D-57-index-voitures-mediane-tous-pilotes.md) |
+| D-58 | Voix de l'ingénieur : Derek entraîné (Piper) et Allan, rien d'autre ; corrections de prononciation (2026-12-12) | [D-58-voix-derek-entrainee-seule-voix-locale.md](docs/decisions/D-58-voix-derek-entrainee-seule-voix-locale.md) |
+| D-59 | Prompt du coach IA : variables d'identité, consigne par sujet, mode détaillé (2026-12-13) | [D-59-prompt-ia-variables-sujets-detail.md](docs/decisions/D-59-prompt-ia-variables-sujets-detail.md) |
+| D-60 | Nina, voix féminine de l'ingénieur sur le PC (2026-12-13) | [D-60-nina-voix-feminine.md](docs/decisions/D-60-nina-voix-feminine.md) |
+| D-61 | Setups suivis par l'empreinte de leurs réglages (2026-12-13) | [D-61-setups-suivis-par-empreinte.md](docs/decisions/D-61-setups-suivis-par-empreinte.md) |
+| D-62 | Une seule présentation pour toutes les fenêtres, bandeau rose réservé aux guides (2026-12-13) | [D-62-fenetres-harmonisees.md](docs/decisions/D-62-fenetres-harmonisees.md) |
+| D-63 | Coach IA : résultats des courses en ligne seulement, historique des discussions sur le PC (2026-12-13) | [D-63-coach-ia-courses-en-ligne-et-historique.md](docs/decisions/D-63-coach-ia-courses-en-ligne-et-historique.md) |
+| D-64 | Circuits non officiels : installation et retrait d'un circuit modé, contrôle de version (2026-12-13) | [D-64-circuits-non-officiels.md](docs/decisions/D-64-circuits-non-officiels.md) |
+| D-65 | Écran du jeu lu aux menus : `navigation/state` seule, une minute après le lancement (2026-12-13) | [D-65-ecran-du-jeu-lu-aux-menus.md](docs/decisions/D-65-ecran-du-jeu-lu-aux-menus.md) |
+| D-66 | Toute fenêtre lue à voix haute, bouton pour couper le son (2026-12-13) | [D-66-fenetres-lues-a-voix-haute.md](docs/decisions/D-66-fenetres-lues-a-voix-haute.md) |
+| D-67 | Circuits non officiels : section repliable, interrupteur, explication, vérification de version (2026-12-13) | [D-67-section-circuits-repliable-interrupteur.md](docs/decisions/D-67-section-circuits-repliable-interrupteur.md) |
+| D-68 | Aides et tutos au style des guides, en listes (2026-12-13) | [D-68-aides-au-style-des-guides.md](docs/decisions/D-68-aides-au-style-des-guides.md) |
+| D-69 | Score de sécurité de session sur 100 (contacts signalés, limites de piste, DT/SG), depuis le fichier de résultats (2026-12-13) | [D-69-score-de-securite.md](docs/decisions/D-69-score-de-securite.md) |
+| D-70 | Setups de la communauté récupérables uniquement avec l'app : `.svm` servi sur jeton, site sans téléchargement (2026-12-13) | [D-70-setups-du-site-reserves-a-l-app.md](docs/decisions/D-70-setups-du-site-reserves-a-l-app.md) |
 
 ---
 
@@ -335,6 +349,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 20. Paquets de phrases Piper à publier (D-50)
 21. Derek en portugais (D-51) : textes prêts, génération en attente
 22. Portugais du Portugal (D-53) : Derek pt-PT, site et relecture à faire
+23. Rival de la semaine mis de côté (onglet masqué, code gardé)
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

@@ -30,11 +30,15 @@ const LEGACY: Record<string, { cat: CatId; anchor?: string }> = {
 };
 
 /** Menu (et section) demandés par l'adresse `?cat=…`, anciens noms compris ; null sinon. */
-export function resolveCat(search: string): { cat: CatId; anchor?: string } | null {
-  const wanted = new URLSearchParams(search).get("cat");
+export function resolveCat(search: string): { cat: CatId; anchor?: string; label?: string } | null {
+  const params = new URLSearchParams(search);
+  const wanted = params.get("cat");
   if (!wanted) return null;
-  if ((CAT_IDS as readonly string[]).includes(wanted)) return { cat: wanted as CatId };
-  return LEGACY[wanted] ?? null;
+  // `&label=…` : titre d'un réglage où descendre (liens « Régler » de la fenêtre Aide).
+  const label = params.get("label") ?? undefined;
+  if ((CAT_IDS as readonly string[]).includes(wanted)) return { cat: wanted as CatId, label };
+  const legacy = LEGACY[wanted];
+  return legacy ? { ...legacy, label } : null;
 }
 
 const MORE_KEY = "lmu-config-more";

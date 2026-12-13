@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ArrowDown, ArrowUp, Check, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { garageBoundsFor } from "@/lib/setupBounds";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { chat, friendlyError } from "@/lib/ai/coach";
 import { analysisTarget, useAnalysisReady } from "@/lib/ai/analysisTarget";
@@ -86,7 +87,7 @@ export function SetupAuditPanel({
     if (!isTauri()) return;
     let alive = true;
     void (async () => {
-      const b = await live.garageBounds().then(fresh).catch(() => null);
+      const b = await garageBoundsFor(entry.car, svm).catch(() => null);
       const others = await setupsApi.entries(entry.car).catch(() => []);
       const tb = await learnForCar(svm, learnableEntries(others).map(svmOfEntry), b, entry.source !== "app").catch(() => undefined);
       if (!alive) return;

@@ -244,6 +244,31 @@ export function arrivalRearms(prevSession: number | null, session: number): bool
   return prevSession != null && session <= prevSession;
 }
 
+/**
+ * Temps de grille (s) qu'il faut encore avant le départ du tour de formation pour
+ * dire l'accueil sur la grille : il doit être fini avant « formation dans 30 s »
+ * (30 s + l'accueil et l'attente dans la file radio).
+ */
+export const GRID_WELCOME_MIN_S = 75;
+
+/**
+ * Moment où l'accueil peut partir. Hors course : toujours (garage ou tour 0, vu par
+ * l'appelant). En course, avant le premier tour :
+ *  - sur la grille (`game_phase` ≤ 2) si le temps restant est inconnu (aucun
+ *    décompte ne sera dit) ou d'au moins `GRID_WELCOME_MIN_S` ;
+ *  - pendant le tour de formation (`game_phase` 3), après le briefing.
+ * Sur la grille tard, il était coupé par « formation dans 30 s », « dans 10 s » et
+ * le briefing de formation, puis rejoué avec « Je répète : » (retour du 13/12). Une
+ * course sans tour de formation garde ainsi l'accueil sur la grille.
+ */
+export function arrivalWindow(isRace: boolean, gamePhase: number, lap: number, gridLeftS?: number | null): boolean {
+  if (!isRace) return true;
+  if (lap !== 0) return false;
+  if (gamePhase === 3) return true;
+  if (gamePhase > 3) return false;
+  return gridLeftS == null || !(gridLeftS > 0) || gridLeftS >= GRID_WELCOME_MIN_S;
+}
+
 /** Nom du tracé pour la voix : sans le suffixe de championnat du jeu. */
 export function spokenTrack(track: string): string {
   return (track || "")

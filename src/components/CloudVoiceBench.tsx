@@ -9,9 +9,9 @@
 
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { Headphones, Play, RefreshCw, X } from "lucide-react";
+import { Headphones, Play, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PrepareVoice } from "@/components/CloudVoicePrepare";
@@ -275,27 +275,20 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal label={t("config.cloudBenchTitle")} onClose={onClose} className="p-4">
-      <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 rounded-lg p-2">
-              <Headphones className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight">{t("config.cloudBenchTitle")}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t("config.cloudBenchSubtitle")}</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+      <ModalCard size="lg">
+        <ModalHeader
+          icon={Headphones}
+          title={t("config.cloudBenchTitle")}
+          subtitle={t("config.cloudBenchSubtitle")}
+          onClose={onClose}
+          closeLabel={t("config.cloudBenchClose")}
+          actions={
             <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => setStamp((n) => n + 1)}>
               <RefreshCw className="h-3 w-3" />
               {t("config.cloudBenchRefresh")}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label={t("config.cloudBenchClose")}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+          }
+        />
 
         <div className="overflow-y-auto px-5 py-4 space-y-5">
           {!isTauri() && <div className="text-xs text-amber-500">{t("config.cloudBenchDesktopOnly")}</div>}
@@ -370,7 +363,7 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
 
           <GeneratedPhrases lang={lang} refresh={refresh} />
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

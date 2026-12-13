@@ -36,7 +36,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -397,18 +397,18 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
 
   return (
     <Modal label={t("lapChart.title")} onClose={onClose} className="p-4">
-      <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <ModalCard size="xl">
 
-        {/* ── Header ── */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 rounded-lg p-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
+        {/* ── Header (mise en page de `ModalHeader`, gardée à la main pour le menu de comparaison) ── */}
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border shrink-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+              <TrendingUp className="h-5 w-5" />
             </div>
-            <div>
-              <div className="font-semibold text-sm leading-tight">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold leading-tight">
                 {data ? `${data.track}${data.track_course ? ` — ${data.track_course}` : ""}` : t("lapChart.title")}
-              </div>
+              </h2>
               {data && (
                 <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                   <SessionBadge type={data.session_type} />
@@ -1002,7 +1002,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
             </>
           )}
         </div>
-      </div>
+      </ModalCard>
     </Modal>
   );
 }

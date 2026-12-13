@@ -11,6 +11,7 @@ import type { LapRow, SessionDetail, TelemetryLapInfo } from "@/lib/api";
 import { fastestOfficialLap, lapStatuses, pauseLaps } from "@/lib/telemetry/officialLaps";
 import { consistencyDots, progression } from "@/lib/consistency";
 import { computeDebrief } from "@/lib/debrief/compute";
+import { computeSafety, interpolate, CUT_CURVE } from "@/lib/debrief/safety";
 import { confidenceFromLaps, debriefCards } from "@/lib/debrief/cards";
 import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
 import { detectCorners } from "@/lib/telemetry/corners";
@@ -206,6 +207,44 @@ export function run(): void {
   eq(f("Race", "Spa_Q_2026-06-08T20_30_01Z.duckdb"), "Race", "métadonnée explicite conservée");
   eq(f("Practice", "Spa_P_2026-06-08T20_30_01Z.duckdb"), "Practice", "essais confirmés");
   eq(f("", "x.duckdb"), "", "nom sans repère : rien d'inventé");
+
+  section("analyse — score de sécurité");
+  {
+    const ev = (event_type: string, et: number, text: string) => ({ event_type, et, text });
+    const hourLaps = Array.from({ length: 30 }, (_, i) => lr(i + 1, 120)); // 1 h
+    const threeHours = Array.from({ length: 90 }, (_, i) => lr(i + 1, 120)); // 3 h
+    const c3000 = ev("Incident", 10, "Me(0) reported contact (3000.00) with Immovable");
+    eq(computeSafety([c3000], "Me", hourLaps).score, 80, "un contact 3000 en 1 h retire 20");
+    eq(computeSafety([c3000], "Me", threeHours).score, 90, "même contact en 3 h retire 10");
+    const two = [c3000, ev("Incident", 20, "Me(0) reported contact (3000.00) with another vehicle Bob(2)")];
+    eq(computeSafety(two, "Me", threeHours).score, 80, "deux contacts 3000 en 3 h retirent 20");
+    eq(computeSafety([c3000, c3000], "Me", hourLaps).contacts, 1, "ligne en double comptée une fois");
+    const reportedByOther = ev("Incident", 10, "Bob(2) reported contact (3000.00) with another vehicle Me(0)");
+    eq(computeSafety([reportedByOther], "Me", hourLaps).score, 100, "contact signalé par l'autre pilote : pas compté deux fois");
+    eq(computeSafety([ev("Incident", 1, "Me(0) reported contact (40000.00) with Immovable")], "Me", hourLaps).score, 0, "plafond 15 000, score borné à 0");
+    const limits = [
+      ev("TrackLimits", 1, "1|0.25|0.25|Me|Warning"),
+      ev("TrackLimits", 2, "2|0.5|0.75|Me|Warning"),
+      ev("TrackLimits", 3, "2|0|0.75|Me|No Further Action"),
+      ev("TrackLimits", 4, "2|1|1|Other|Invalid Lap Cut Track"),
+    ];
+    const s = computeSafety(limits, "Me", Array.from({ length: 10 }, (_, i) => lr(i + 1, 100)));
+    approx(s.cutPoints, 0.75, 1e-9, "WarningPoints additionnés (pas CurrentPoints), joueur seul");
+    approx(s.cutsDeduction, interpolate(0.075, CUT_CURVE), 1e-9, "0,075 point/tour");
+    approx(interpolate(0.075, CUT_CURVE), 1 + (0.025 / 0.075) * 2, 1e-9, "interpolation entre 0,05 et 0,125");
+    const pen = [
+      ev("Penalty", 1, 'Me received Drive Thru penalty, 0s, 0laps for "Speeding". Result: penalties=1, 1st=Drive Thru,0s'),
+      ev("Penalty", 2, "Me served 1st Drive Thru penalty, result: penalties=0, 1st=Drive Thru,0s"),
+      ev("Penalty", 3, "Me received Stop/Go penalty, 10s, 0laps for Track Limits. Result: penalties=1, 1st=Stop/Go,10s"),
+      ev("Penalty", 4, "Me received Time penalty, 10s, 0laps for Erratic driving. Result: penalties=1, 1st=Time,10s"),
+      ev("Penalty", 5, 'Bob received Drive Thru penalty, 0s, 0laps for "Speeding". Result: penalties=1, 1st=Drive Thru,0s'),
+    ];
+    const p = computeSafety(pen, "Me", []);
+    eq([p.driveThroughs, p.stopGos, p.score], [1, 1, 35], "DT −25 et SG −40 reçus ; purgé, pénalité en temps et autres pilotes ignorés ; sans tour ni durée");
+    eq(computeSafety([c3000], "Me", [lr(1, null)]).missing, "noDrivingTime", "contact sans aucun temps au tour : non mesurable");
+    eq(computeSafety(limits, "Me", []).missing, "noLaps", "points de limites sans tour : non mesurable");
+    eq(computeSafety([], "Me", []).score, 100, "rien à reprocher : 100");
+  }
 
   section("analyse — aucun secteur inventé");
   const files: string[] = [];

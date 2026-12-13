@@ -10,6 +10,11 @@
  *    conseil tous les `DISCREET_GAP_LAPS` tours : jamais muet près du but) ;
  *  - **normal** sinon, et quand l'écart n'est pas connu (jamais un cran inventé).
  * Le niveau ne change pas la Qualif (silence en tour lancé) ni le mode Drill.
+ *
+ * « Discret » vaut pour **tout** ce que le coach dit de lui-même : les messages
+ * secondaires (pneus qui fatiguent, coupures répétées, cible de classe) partagent le
+ * budget des conseils par virage (`sideAllowed`). Restent libres : le lift & coast
+ * (finir la course), le Drill (demandé) et le rappel de séance (une fois).
  */
 
 import type { ModePolicy } from "./mode";
@@ -56,4 +61,16 @@ export function applyPresence(policy: ModePolicy, level: PresenceLevel): ModePol
   }
   // discret : un conseil par tour au plus, et pas plus d'un tous les N tours.
   return { ...policy, budgetPerLap: Math.min(1, policy.budgetPerLap), minLapsBetween: DISCREET_GAP_LAPS };
+}
+
+/** Messages secondaires soumis au budget « discret ». */
+export const DISCREET_SIDE_KINDS: ReadonlySet<string> = new Set(["stint-drift", "risk-limits", "class-target", "line-apex", "line-exit"]);
+
+/**
+ * Un message secondaire de type `kind` peut-il partir ? `lastTipLap` = tour du
+ * dernier conseil du coach (par virage ou secondaire soumis au budget).
+ */
+export function sideAllowed(level: PresenceLevel, kind: string, lapNum: number, lastTipLap: number): boolean {
+  if (level !== "discreet" || !DISCREET_SIDE_KINDS.has(kind)) return true;
+  return lapNum - lastTipLap >= DISCREET_GAP_LAPS;
 }

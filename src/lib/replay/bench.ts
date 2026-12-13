@@ -4,7 +4,8 @@
  * auraient signalé. Sert à régler seuils et annonces hors piste.
  */
 
-import type { RecordedFrame } from "./format";
+import type { RecordedFrame, RecordedQuestion } from "./format";
+import { route } from "@/lib/engineer/router";
 import { EventDetector } from "@/lib/liveEvents";
 import { StintRegistry } from "@/lib/engineer/rivalStints";
 import { WarmupTracker, WetnessTrend, TyreWearTracker, isWetCompound, wheelWear } from "@/lib/engineer/tyres";
@@ -12,7 +13,7 @@ import { WarmupTracker, WetnessTrend, TyreWearTracker, isWetCompound, wheelWear 
 export interface BenchLine {
   /** ms depuis le début de l'enregistrement. */
   t: number;
-  source: "events" | "stints" | "warmup" | "tyres";
+  source: "events" | "stints" | "warmup" | "tyres" | "radio" | "annonce";
   text: string;
 }
 
@@ -26,6 +27,18 @@ export interface BenchResult {
 export function mmss(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Questions du pilote rejouées dans le routeur : ce que l'app comprend AUJOURD'HUI de
+ * ce qu'il a dit (régler les tournures hors piste). `lang` : langue de la voix.
+ */
+export function benchQuestions(questions: RecordedQuestion[], lang: string): BenchLine[] {
+  return questions.map(({ t, q }) => {
+    const r = route(q.text, lang);
+    const now = r.intent ?? (r.ambiguous ? `ambigu (${r.candidates.join(", ")})` : "non reconnue");
+    return { t, source: "radio", text: `« ${q.text} » → ${now} (alors : ${q.via || "rien"}${q.answered ? "" : ", sans réponse"})` };
+  });
 }
 
 export function runBench(frames: RecordedFrame[]): BenchResult {

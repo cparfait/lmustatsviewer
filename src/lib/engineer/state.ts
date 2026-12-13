@@ -15,6 +15,7 @@ import { BrakeMap, type DriverSnapshot } from "./focus";
 import type { LiveTelemetry } from "@/lib/api";
 import type { WetData } from "./forecast";
 import { PadWearTracker } from "@/lib/lmuRest";
+import type { SectorTip } from "@/lib/coach/risk";
 import { StintRegistry } from "./rivalStints";
 import { TyreWearTracker, WarmupTracker, WetnessTrend } from "./tyres";
 import type { LapPref, LapPrefs, SessionKind } from "./prefs";
@@ -27,6 +28,8 @@ import { QuestionBook } from "./questions";
 import { PitOrderBook } from "./pitOrder";
 import { LapReports } from "./lapReports";
 import { GearingTracker } from "./gearing";
+import { FuelPaceTracker } from "./fuelPace";
+import { BrakeAxleWatcher } from "./brakes";
 
 export interface ForecastState {
   data: WetData;
@@ -77,18 +80,26 @@ class EngineerState {
   forecastValid = false;
   /** Dernier tour où un message de fenêtre d'arrêt / box a été dit. */
   lastPitCallLap = -99;
+  /** Dernier « secteur à travailler » dit (ingénieur ou coach) : un seul à la fois. */
+  sectorTip: SectorTip | null = null;
   /** Tours bouclés du joueur (dernière valeur vue). */
   lap = 0;
   /** Arrêts aux stands du joueur (dernière valeur vue). */
   pitstops = 0;
   /** Régimes radio posés à la voix, phases de course, budgets. */
-  policy = new RadioPolicy();
+  /** Spotter de proximité réglé à la voix : actif, coupé, ou seulement au départ (1er tour). */
+  spotterMode: "on" | "off" | "start" = "on";
+  policy = new RadioPolicy(typeof window !== "undefined" ? window.localStorage : null);
   /** Voiture hors d'état de se battre après de gros dégâts (trafic et spotter se taisent). */
   cripple = new CrippleWatch();
   /** Freinages appris (silence anticipé avant les zones de freinage). */
   brakes = new BrakeMap();
   /** Étagement de la boîte mesuré en piste (rupteur, dernier rapport). */
   gearing = new GearingTracker();
+  /** Chrono et essence de chaque tour : rythme à masse égale. */
+  fuelPace = new FuelPaceTracker();
+  /** Surchauffe des freins par essieu, confirmée sur deux tours. */
+  brakeAxles = new BrakeAxleWatcher();
   /** Dernier état de pilotage vu (garde « pilote occupé » de la file vocale). */
   driver: DriverSnapshot | null = null;
   /** Pénalités (compteur + centre de messages du jeu) — réponses « ai-je une pénalité ? ». */
@@ -125,6 +136,7 @@ class EngineerState {
 
   /** Nouvelle session : repart de zéro (les alertes posées sont effacées). */
   resetSession(): void {
+    this.spotterMode = "on";
     this.cripple.reset();
     this.closing.reset();
     this.energy.reset();
@@ -140,6 +152,7 @@ class EngineerState {
     this.watches.clear();
     this.forecastValid = false;
     this.lastPitCallLap = -99;
+    this.sectorTip = null;
     this.lap = 0;
     this.pitstops = 0;
     this.policy.reset();
@@ -148,6 +161,8 @@ class EngineerState {
     this.pressures.reset();
     this.pitTraffic.reset();
     this.gearing.reset();
+    this.fuelPace.reset();
+    this.brakeAxles.reset();
     // Les freinages appris restent : ils appartiennent au circuit, pas à la
     // session (essais → qualif → course). `brakes.setTrack` repart de zéro au
     // changement de circuit.

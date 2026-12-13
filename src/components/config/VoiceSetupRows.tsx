@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User } from "lucide-react";
+import { AlertTriangle, Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -22,17 +22,40 @@ import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { firstNameFrom, spokenDriverName, writtenDriverName } from "@/lib/driverName";
 
+/** Case « touche » commune au raccourci clavier et au bouton du volant : même largeur,
+ *  pour qu'elles tombent l'une sous l'autre. */
+const KEY_BOX = "h-8 w-44 truncate px-3 rounded-md border text-xs font-medium tabular-nums transition-colors";
+
+/** Gomme à droite d'une case « touche » (grisée quand il n'y a rien à effacer). */
+function ClearButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-input text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+    >
+      <Eraser className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
 /** Capture d'un raccourci clavier → chaîne d'accélérateur Tauri (ex. "Alt+S"). */
 export function ShortcutCapture({
   label,
   value,
   onChange,
   onClear,
+  tip,
 }: {
   label: string;
   value: string;
   onChange: (accel: string) => void;
   onClear?: () => void;
+  /** Explication sous le « ? » du libellé. */
+  tip?: string;
 }) {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
@@ -59,15 +82,15 @@ export function ShortcutCapture({
 
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-sm font-medium">{label}</span>
-      <div className="flex items-center gap-1.5">
+      <span className="text-sm font-medium leading-tight">{tip ? <HelpTip content={tip}>{label}</HelpTip> : label}</span>
+      <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={() => setRecording(true)}
           onBlur={() => setRecording(false)}
           onKeyDown={onKeyDown}
           className={cn(
-            "h-8 min-w-[8rem] px-3 rounded-md border text-xs font-medium tabular-nums transition-colors",
+            KEY_BOX,
             recording
               ? "border-primary text-primary animate-pulse"
               : "border-input hover:bg-muted/50",
@@ -77,17 +100,7 @@ export function ShortcutCapture({
             ? t("config.spotterRecording")
             : value || t("config.shortcutNone")}
         </button>
-        {onClear && (
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label={t("config.clearShortcut")}
-            title={t("config.clearShortcut")}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-input text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-          >
-            <Eraser className="h-3.5 w-3.5" />
-          </button>
-        )}
+        {onClear && <ClearButton label={t("config.clearShortcut")} onClick={onClear} disabled={!value} />}
       </div>
     </div>
   );
@@ -115,39 +128,49 @@ export function WheelButtonRow() {
       setCapturing(false);
     }
   };
+  // Même présentation que le raccourci clavier : une case « touche » (clic = capter) et la gomme.
   return (
-    <div className="flex items-center justify-between py-2 gap-3">
-      <div className="flex items-start gap-2 min-w-0">
-        <Tip content={t("config.wheelButtonTip")} side="right">
-          <span className="text-muted-foreground cursor-help mt-0.5 shrink-0">
-            <Gamepad2 className="h-4 w-4" />
-          </span>
-        </Tip>
-        <div className="min-w-0">
-          <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.wheelButtonTip")}>{t("config.wheelButton")}</HelpTip></div>
-          <div className="text-xs text-muted-foreground/80 mt-0.5 truncate">
-            {capturing
-              ? t("config.wheelButtonWaiting")
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm font-medium leading-tight">
+        <HelpTip content={t("config.wheelButtonTip")}>{t("config.wheelButton")}</HelpTip>
+      </span>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          disabled={capturing}
+          onClick={() => void capture()}
+          title={t("config.wheelButtonCapture")}
+          className={cn(
+            KEY_BOX,
+            "inline-flex items-center justify-center gap-1.5",
+            capturing
+              ? "border-primary text-primary animate-pulse"
               : failed
-                ? t("config.wheelButtonNone")
-                : binding?.label || t("config.wheelButtonUnset")}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5 shrink-0">
-        <Button size="sm" variant="outline" disabled={capturing} onClick={() => void capture()}>
-          {capturing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t("config.wheelButtonCapture")}
-        </Button>
-        {binding && !capturing && (
-          <Button
-            size="sm"
-            variant="ghost"
-            title={t("config.wheelButtonClear")}
-            onClick={() => void useAppStore.getState().setPttWheel(null)}
-          >
-            <Eraser className="h-3.5 w-3.5" />
-          </Button>
-        )}
+                ? "border-amber-500/60 text-amber-600 dark:text-amber-400"
+                : "border-input hover:bg-muted/50",
+          )}
+        >
+          {capturing ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <span className="truncate">{t("config.wheelButtonWaiting")}</span>
+            </>
+          ) : failed ? (
+            <span className="truncate">{t("config.wheelButtonNone")}</span>
+          ) : binding ? (
+            <>
+              <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate">{binding.label}</span>
+            </>
+          ) : (
+            <span className="truncate text-muted-foreground">{t("config.wheelButtonCapture")}</span>
+          )}
+        </button>
+        <ClearButton
+          label={t("config.wheelButtonClear")}
+          disabled={!binding || capturing}
+          onClick={() => void useAppStore.getState().setPttWheel(null)}
+        />
       </div>
     </div>
   );
@@ -194,21 +217,18 @@ export function MicDeviceRow() {
       ? [{ value: saved, label: t("config.micDeviceAbsent", { name: saved }) }]
       : []),
   ];
+  // Libellé à gauche (et l'état de l'écoute dessous), liste + vumètre empilés à droite :
+  // le vumètre a la largeur de la liste, il ne flotte plus sous le libellé.
   return (
-    <div className="py-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
-          <Tip content={t("config.micDeviceTip")} side="right">
-            <span className="text-muted-foreground cursor-help mt-0.5 shrink-0">
-              <Mic className="h-4 w-4" />
-            </span>
-          </Tip>
-          <div className="min-w-0">
-            <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.micDeviceTip")}>{t("config.micDevice")}</HelpTip></div>
-            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">{t("config.micDeviceDesc")}</div>
-          </div>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 pt-1.5">
+        <div className="text-sm font-medium leading-tight">
+          <HelpTip content={t("config.micDeviceTip")}>{t("config.micDevice")}</HelpTip>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <MicStatus />
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Select
             value={saved}
             onValueChange={(v) => void useAppStore.getState().setMicDevice(v)}
@@ -220,7 +240,7 @@ export function MicDeviceRow() {
             <Button
               type="button"
               size="icon"
-              variant="ghost"
+              variant="outline"
               className="h-8 w-8"
               aria-label={t("config.micDeviceRefresh")}
               onClick={() => void refresh()}
@@ -229,18 +249,14 @@ export function MicDeviceRow() {
             </Button>
           </Tip>
         </div>
+        <MicLevelMeter />
       </div>
-      <MicLevelMeter />
     </div>
   );
 }
 
-/**
- * Vumètre du micro qui écoute (moteur natif) et son nom. Le moteur ne tourne
- * qu'avec « Micro prêt » ou le mot déclencheur : sinon, une ligne d'aide.
- */
-function MicLevelMeter() {
-  const { t } = useTranslation();
+/** État du moteur d'écoute, interrogé toutes les 120 ms (partagé par le vumètre et la ligne d'état). */
+function useMicStatus() {
   const [st, setSt] = useState<{ device: string; fallback: boolean; level: number } | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -256,63 +272,86 @@ function MicLevelMeter() {
       window.clearInterval(id);
     };
   }, []);
+  return st;
+}
+
+/** Sous le libellé « Micro » : micro qui écoute, en orange avec ⚠ s'il n'est pas celui choisi. */
+function MicStatus() {
+  const { t } = useTranslation();
+  const st = useMicStatus();
   if (st === undefined) return null;
-  if (st === null) {
-    return <p className="text-mini text-muted-foreground/60 pl-6 mt-1">{t("config.micLevelOff")}</p>;
-  }
-  // Racine carrée : la voix normale remplit la moitié de la barre, pas un dixième.
-  const pct = Math.min(100, Math.round(Math.sqrt(st.level) * 100));
+  if (st === null) return <p className="mt-0.5 text-mini text-muted-foreground/70">{t("config.micLevelOff")}</p>;
+  const warn = st.fallback || !st.device;
   const label = !st.device
     ? t("config.micDeviceNone")
     : st.fallback
       ? t("config.micInUseFallback", { name: st.device })
       : t("config.micInUse", { name: st.device });
   return (
-    <div className="flex items-center gap-2 pl-6 mt-1.5">
+    <p className={cn("mt-0.5 flex items-start gap-1 text-mini", warn ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground/70")}>
+      {warn && <AlertTriangle className="mt-px h-3 w-3 shrink-0" />}
+      <span>{label}</span>
+    </p>
+  );
+}
+
+/** Vumètre du micro qui écoute (moteur natif), de la largeur de la liste des micros.
+ *  Le moteur ne tourne qu'avec « Micro prêt » ou le mot déclencheur : sinon, rien. */
+function MicLevelMeter() {
+  const { t } = useTranslation();
+  const st = useMicStatus();
+  if (!st) return null;
+  // Racine carrée : la voix normale remplit la moitié de la barre, pas un dixième.
+  const pct = Math.min(100, Math.round(Math.sqrt(st.level) * 100));
+  return (
+    <div
+      className="mr-[2.375rem] h-1.5 w-56 overflow-hidden rounded-full bg-muted"
+      role="meter"
+      aria-label={t("config.micLevel")}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+    >
       <div
-        className="h-1.5 w-40 shrink-0 rounded-full bg-muted overflow-hidden"
-        role="meter"
-        aria-label={t("config.micLevel")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-100", pct >= 95 ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className={cn("text-mini truncate", st.fallback || !st.device ? "text-amber-500" : "text-muted-foreground/70")}>
-        {label}
-      </span>
+        className={cn("h-full rounded-full transition-[width] duration-100", pct >= 95 ? "bg-destructive" : "bg-success")}
+        style={{ width: `${pct}%` }}
+      />
     </div>
   );
 }
 
-/** Mot déclencheur (bêta) : vide = mot par défaut de la langue. */
-export function WakeWordRow() {
+/** Mot déclencheur (bêta). Champ seul, posé sur la ligne de l'interrupteur
+ *  (`ToggleRow.extra`). Le mot de la langue (« ingénieur », « engineer »…) y est déjà
+ *  écrit dès l'activation ; tant que le joueur ne le change pas, rien n'est enregistré
+ *  (valeur vide = mot de la langue de l'app, qui suit donc un changement de langue). */
+export function WakeWordInput() {
   const { t } = useTranslation();
   const saved = useAppStore((s) => s.wakeWord);
-  const [draft, setDraft] = useState(saved);
-  useEffect(() => setDraft(saved), [saved]);
+  const fallback = t("live.wakeWordDefault");
+  const shown = saved.trim() || fallback;
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown]);
   const commit = () => {
-    if (draft.trim() !== saved) void useAppStore.getState().setWakeWord(draft);
+    const word = draft.trim();
+    // Champ vidé ou mot de la langue : on revient au défaut (rien d'enregistré).
+    const next = !word || word.toLowerCase() === fallback.toLowerCase() ? "" : word;
+    if (!word) setDraft(fallback);
+    if (next !== saved) void useAppStore.getState().setWakeWord(next);
   };
   return (
-    <div className="flex items-center justify-between py-1 pl-6 gap-3">
-      <div className="text-xs text-muted-foreground/80">{t("config.wakeWordPhrase")}</div>
-      <Input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-        }}
-        placeholder={t("live.wakeWordDefault")}
-        maxLength={30}
-        className="h-8 w-36 text-sm shrink-0"
-      />
-    </div>
+    <Input
+      aria-label={t("config.wakeWordPhrase")}
+      title={t("config.wakeWordPhrase")}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+      }}
+      placeholder={t("live.wakeWordDefault")}
+      maxLength={30}
+      className="h-8 w-36 text-sm shrink-0"
+    />
   );
 }
 
@@ -410,9 +449,9 @@ export function FirstNameField({
                 {t("config.firstNamePhonetic")}
               </HelpTip>
               {/* La voix naturelle (phrases enregistrées) ne sait pas dire un prénom : c'est
-                  Henri (voix de l'ordinateur) ou Allan (voix en ligne) qui le dit. */}
+                  Derek ou Allan (voix en ligne) qui le dit. */}
               <span className="text-xs font-normal text-muted-foreground">
-                {t("config.radioDriverNameVoice", { name: voiceChoice === "online" ? VOICE_NAMES.online : VOICE_NAMES.pc })}
+                {t("config.radioDriverNameVoice", { name: VOICE_NAMES[voiceChoice] })}
               </span>
             </label>
             <div className="flex items-center gap-2">
@@ -478,9 +517,9 @@ export function DriverNameRow() {
         <div className="min-w-0">
           <div className="text-sm font-medium leading-tight"><HelpTip content={t("config.radioDriverNameTip")}>{t("config.radioDriverPhonetic")}</HelpTip>
             {/* La voix naturelle (phrases enregistrées) ne sait pas dire un prénom : c'est
-                Henri (voix de l'ordinateur) ou Allan (voix en ligne) qui le dit. */}
+                Derek ou Allan (voix en ligne) qui le dit. */}
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-              {t("config.radioDriverNameVoice", { name: voiceChoice === "online" ? VOICE_NAMES.online : VOICE_NAMES.pc })}
+              {t("config.radioDriverNameVoice", { name: VOICE_NAMES[voiceChoice] })}
             </span>
           </div>
           <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
@@ -532,7 +571,13 @@ export function ToggleRow({
   onChange,
   disabled,
   example,
+  extra,
+  bare = false,
 }: {
+  /** Ligne d'un bloc à séparateurs (le bloc porte le cadre) : ni cadre ni marge propre. */
+  bare?: boolean;
+  /** Réglage complémentaire posé avant l'interrupteur, sur la même ligne. */
+  extra?: React.ReactNode;
   icon: React.ReactNode;
   label: string;
   desc?: string;
@@ -549,7 +594,9 @@ export function ToggleRow({
     <div
       data-disabled={disabled || undefined}
       className={cn(
-        "cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3",
+        bare
+          ? "flex items-center justify-between gap-4"
+          : "cfg-row flex items-center justify-between gap-4 rounded-md border border-border p-3",
         disabled && "opacity-50",
       )}
     >
@@ -581,6 +628,7 @@ export function ToggleRow({
             <Play className="h-3.5 w-3.5" />
           </Button>
         )}
+        {extra}
         <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-labelledby={labelId} className="shrink-0" />
       </div>
     </div>

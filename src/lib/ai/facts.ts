@@ -22,9 +22,31 @@ export function isFactIntent(i: AnswerIntent): boolean {
   return !ACTIONS.has(i) && !RADIO_COMMANDS.has(i);
 }
 
-export function factsBlock(candidates: AnswerIntent[], data: LiveData | null, t: Tr, opts: AnswerOpts): string {
-  const picked = ["status" as AnswerIntent, ...candidates.filter((i) => i !== "status" && isFactIntent(i))].slice(0, MAX_FACTS + 1);
-  const unknown = new Set([t("live.spNoData"), t("live.spNoSession")]);
+/** Faits du sujet d'une question ouverte (`questionKind`), calculés par le moteur. */
+export const KIND_FACTS: Record<string, AnswerIntent[]> = {
+  strategy: ["fuel", "tyres", "remaining", "pitWindow", "stops", "extendStint"],
+  rivals: ["ahead", "behind", "rival", "closing", "finishPosition"],
+  driving: ["pace", "whereLose", "coachMe", "whyLock"],
+  setup: ["adviseWheel", "brakeBias", "tyreTemp", "pressures"],
+  rules: ["penaltyStatus"],
+  general: [],
+};
+
+/**
+ * `extra` : faits du sujet ajoutés après les candidates du routeur. `max` : plafond
+ * (3 en radio, davantage en mode détaillé).
+ */
+export function factsBlock(
+  candidates: AnswerIntent[],
+  data: LiveData | null,
+  t: Tr,
+  opts: AnswerOpts,
+  extra: AnswerIntent[] = [],
+  max = MAX_FACTS,
+): string {
+  const rest = [...candidates, ...extra].filter((i, k, a) => i !== "status" && isFactIntent(i) && a.indexOf(i) === k);
+  const picked = ["status" as AnswerIntent, ...rest].slice(0, max + 1);
+  const unknown = new Set(["live.spNoData", "live.spNoSession", "live.spNoGame", "live.spPausedSession", "live.spInMenus"].map((k) => t(k)));
   const lines: string[] = [];
   for (const i of picked) {
     const a = answerIntent(i, data, t, opts).trim();

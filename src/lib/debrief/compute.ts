@@ -16,6 +16,7 @@
 import type { LapRow, ResultRow, SessionDetail, StreamEventRow } from "@/lib/api";
 import { computeRegularity } from "@/lib/regularity";
 import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
+import { computeSafety, type SafetyScore } from "./safety";
 
 export type DebriefStatus = "finished" | "dnf" | "dq" | "unknown";
 
@@ -97,6 +98,8 @@ export interface Debrief {
   trackLimits: number;
   penalties: number;
   contacts: number;
+  /** Score de sécurité sur 100 (contacts, limites de piste, DT/SG), cf. `safety.ts`. */
+  safety: SafetyScore;
   families: DefectFact[];
 }
 
@@ -265,19 +268,27 @@ export function lastStintWear(myLaps: LapRow[]): { pct: number | null; laps: num
  * 2 × tour propre médian ; médiane des arrêts dans la bande plausible, sinon null.
  */
 export function pitLoss(myLaps: LapRow[]): number | null {
-  const clean = cleanLaps(myLaps);
-  const ref = median(clean.map((l) => l.lap_time));
-  if (ref == null) return null;
+  const losses = [...stopLosses(myLaps).values()].filter(
+    (loss): loss is number => loss != null && loss >= PIT_LOSS_BAND[0] && loss <= PIT_LOSS_BAND[1],
+  );
+  return median(losses);
+}
+
+/**
+ * Temps perdu à chaque arrêt, brut (s), par numéro du tour d'entrée : tour d'entrée +
+ * tour de sortie − 2 × tour propre médian. `null` si un des deux tours n'a pas de
+ * temps ou sans tour propre de référence. Pas de bande ici : à l'appelant de juger.
+ */
+export function stopLosses(myLaps: LapRow[]): Map<number, number | null> {
+  const out = new Map<number, number | null>();
+  const ref = median(cleanLaps(myLaps).map((l) => l.lap_time));
   const byNum = new Map(myLaps.map((l) => [l.lap_num, l]));
-  const losses: number[] = [];
   for (const l of myLaps) {
     if (!l.is_pit) continue;
     const next = byNum.get(l.lap_num + 1);
-    if (l.lap_time == null || !next?.lap_time) continue;
-    const loss = l.lap_time + next.lap_time - 2 * ref;
-    if (loss >= PIT_LOSS_BAND[0] && loss <= PIT_LOSS_BAND[1]) losses.push(loss);
+    out.set(l.lap_num, ref == null || !l.lap_time || !next?.lap_time ? null : l.lap_time + next.lap_time - 2 * ref);
   }
-  return median(losses);
+  return out;
 }
 
 /** Médiane des arrêts des 3 premiers de la classe arrivés (course seulement). */
@@ -345,6 +356,7 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     trackLimits: ev.limits,
     penalties: ev.penalties,
     contacts: ev.contacts,
+    safety: computeSafety(detail.stream ?? [], me.driver_name, myLaps),
     families: [],
   };
   d.families = defectFamilies(d);
@@ -412,6 +424,10 @@ export function debriefContextText(d: Debrief): string {
   if (d.lastStintWearPct != null) L.push(`Last stint tyre wear: ${d.lastStintWearPct.toFixed(2)}% of rubber per lap (${d.lastStintLaps} laps)`);
   if (d.trackLimits || d.penalties || d.contacts)
     L.push(`Track-limit events: ${d.trackLimits} · penalties: ${d.penalties} · contacts: ${d.contacts}`);
+  if (d.safety.score != null)
+    L.push(
+      `Safety score: ${d.safety.score}/100 (contacts −${d.safety.contactsDeduction.toFixed(1)}, track limits −${d.safety.cutsDeduction.toFixed(1)}, drive-through/stop-go −${d.safety.penaltiesDeduction})`,
+    );
   L.push(
     `Defect families found this session (closed list; only measured facts): ${
       d.families.length ? d.families.map((f) => `${f.family} ${JSON.stringify(f.facts)}`).join(" · ") : "none"

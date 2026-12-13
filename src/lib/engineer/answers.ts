@@ -12,25 +12,53 @@
 import type { LiveData, LiveStanding } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
-import { computeStrategy } from "@/lib/strategy";
+import { TOPIC_WORDS, quietUntilLap, topicOf } from "./radioTopics";
+import { phonetic } from "@/lib/ai/knowledge/corner-names";
+import { damageReport } from "./crashReply";
+import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
 import { nextSlowerAhead, onTrack, slowerPackAhead } from "./traffic";
 import { fromGameNodes, nextRain, pickForecast, rainEnd, wetSession, type WetNode } from "./forecast";
-import { brakePads, gameForecast, guardPerLap, officialEnergyPerLap } from "@/lib/lmuRest";
+import { brakePads, gameForecast, pitScreen, plannedStopSeconds } from "@/lib/lmuRest";
+import { stopBriefing, stopWorkText } from "./stopBriefing";
+import { energyLaps, energyPerLap } from "./liveRange";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import type { WatchCond } from "./watches";
 import { coachCornerLosses } from "@/lib/coach/service";
-import { isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
+import { cliffFor, isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
 import { sessionKind, type LapPref } from "./prefs";
 import { BRAKE_COLD_C, brakeAvgLimits } from "./brakes";
 import { splitVariants, VariantPicker } from "./variants";
 import { formatPressure, type PressureUnit } from "./pressures";
 import { expectedFinish } from "./endgame";
 import { resolveShortAnswer } from "./questions";
-import { paceAdvice, pushAdvice, stintAdvice, STINT_SAVE_PCT, type Rival, type TyreState } from "./advice";
+import {
+  absAdvice,
+  biasAdvice,
+  cutAdvice,
+  gearAdvice,
+  lockAdvice,
+  mapAdvice,
+  overtakeAdvice,
+  paceAdvice,
+  pushAdvice,
+  stintAdvice,
+  tcAdvice,
+  tyreWindow,
+  STINT_SAVE_PCT,
+  type AidAdvice,
+  type BiasAdvice,
+  type Electronics,
+  type PushInput,
+  type Rival,
+  type TyreState,
+} from "./advice";
+import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
+import { coachRecentDiagnostics } from "@/lib/coach/service";
 import { paceOf } from "./endgame";
+import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
 
 /** « box », « je rentre » (toutes langues, texte normalisé) : accusé du box sans ambiguïté. */
 const EXPLICIT_BOX = / (box|boxing|pitting|rentre|entro|rein|rientro) /;
@@ -38,7 +66,6 @@ const EXPLICIT_BOX = / (box|boxing|pitting|rentre|entro|rein|rientro) /;
 const clockS = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
 
 /** Fenêtre de température « de travail » des pneus (°C, générique). */
-export const TYRE_WINDOW: [number, number] = [75, 105];
 
 export interface AnswerOpts {
   entities?: Entities;
@@ -54,6 +81,16 @@ export interface AnswerOpts {
 
 const inSession = (d: LiveData | null): d is LiveData =>
   !!d && d.connected && !d.paused && !!d.session && !!d.player;
+
+/**
+ * Pourquoi aucune réponse en direct : jeu non relié, séance en pause, ou dans les menus.
+ * Un seul « pas de session » laissait croire à une panne quand on était juste au menu.
+ */
+export function noSessionKey(d: LiveData | null): string {
+  if (!d || !d.connected) return "live.spNoGame";
+  if (d.paused) return "live.spPausedSession";
+  return "live.spInMenus";
+}
 
 const meOf = (d: LiveData) => d.standings.find((s) => s.is_player) ?? null;
 
@@ -90,16 +127,46 @@ function classNeighbor(d: LiveData, me: LiveStanding, dir: -1 | 1): LiveStanding
   );
 }
 
-/** Classe visée par la question (clé radio), ou null = général. */
-function targetClass(d: LiveData, me: LiveStanding, e: Entities | undefined): string | null {
+/**
+ * Classe visée par la question (clé radio), ou null = général. Sans classe citée, le
+ * réglage « positions dans la classe » décide : coupé, « le 3 » est le 3e au général.
+ */
+function targetClass(d: LiveData, me: LiveStanding, e: Entities | undefined, classPos = true): string | null {
   if (e?.cls) return e.cls;
-  if (e?.overall || !multiclass(d)) return null;
+  if (e?.overall || !classPos || !multiclass(d)) return null;
   return radioClass(me.vehicle_class);
 }
 
 function findAtPosition(d: LiveData, pos: number, cls: string | null): LiveStanding | null {
   if (!cls) return d.standings.find((s) => s.position === pos) ?? null;
   return d.standings.find((s) => radioClass(s.vehicle_class) === cls && s.class_position === pos) ?? null;
+}
+
+/**
+ * Horizon d'une question d'essence, en tours : « pour 20 tours », « for 45 minutes »
+ * (minutes → tours au meilleur tour, sinon au dernier). Null si la phrase n'en dit rien.
+ */
+export function fuelHorizonLaps(norm: string, d: LiveData): number | null {
+  const n = ` ${norm} `;
+  const laps = / (?:pour|for|para|fur|per|durante) (\d{1,3}) (?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?) /.exec(n);
+  if (laps) {
+    const v = Number(laps[1]);
+    return v > 0 && v <= 500 ? v : null;
+  }
+  const mins = / (?:pour|for|para|fur|per|durante) (\d{1,3}) ?(?:minutes?|min|minutos?|minuten?|minuti) /.exec(n);
+  const hours = / (?:pour|for|para|fur|per|durante) (\d{1,2}) ?(?:heures?|hours?|h|horas?|stunden?|ore) /.exec(n);
+  const sec = mins ? Number(mins[1]) * 60 : hours ? Number(hours[1]) * 3600 : 0;
+  if (!sec) return null;
+  const me = d.standings.find((s) => s.is_player);
+  const lap = me && me.best_lap_time > 0 ? me.best_lap_time : (me?.last_lap_time ?? 0);
+  return lap > 0 ? Math.max(1, Math.ceil(sec / lap)) : null;
+}
+
+/** « Quel tour ? » (le tour en cours) plutôt que « combien de tours faits ? ». */
+export function asksCurrentLap(norm: string): boolean {
+  const n = ` ${norm} `;
+  if (/ (fait|faits|boucles?|effectues|done|did|completed?|so far|llevo|dado|hecho|completadas|gefahren|habe|hab|fatto|completato|fatti|fiz|dei|feitas) /.test(n)) return false;
+  return / (quel|what|which|que|welche[rm]?|che|a che|em que) (tour|lap|vuelta|runde|giro|volta) |(tour|lap) (is it|are we on|am i on)| quel tour /.test(n);
 }
 
 /** Voiture citée par son numéro ou par un nom de pilote (token ≥ 3 lettres). */
@@ -114,25 +181,70 @@ export function findCited(d: LiveData, e: Entities | undefined, norm: string | u
       const parts = normalize(radioName(s.driver), "en").split(" ").filter((w) => w.length >= 3);
       if (parts.some((p) => toks.has(p))) return s;
     }
+    return fuzzyCited(d, norm);
   }
   return null;
 }
 
+/** Mots trop courants pour être pris pour un nom mal dicté. */
+const NAME_STOP = new Set([
+  ...Object.values(TOPIC_WORDS).flat(),
+  "restants", "restant", "reste", "freins", "freios", "frenos", "bremsen", "freni", "brakes", "temps", "tempo", "tiempo", "times", "sector", "secteur",
+  "wetter", "gomme", "gomma", "pneus", "pneumatici", "reifen", "neumaticos", "tyres", "tires", "essence", "benzina", "carburant", "fuel", "pluie",
+  "pioggia", "regen", "lluvia", "chuva", "meteo", "tours", "laps", "vueltas", "runden", "giri", "voltas", "perds", "pierdo", "perdo", "verliere",
+  "devant", "derriere", "combien", "ecart", "voiture", "position", "behind", "ahead", "where", "about", "which", "delante", "detras", "hinter", "davanti", "dietro", "atras", "frente"]);
+
 /**
- * Conso d'énergie virtuelle (fraction/tour) : mesure à la ligne, avec la table
- * du jeu comme garde-fou (avant 3 tours mesurés, après un ravitaillement, ou si
- * la mesure s'écarte de plus de 40 %).
+ * Nom dicté approché (« Verstapen » pour « Verstappen ») : clé phonétique égale, sinon
+ * distance d'édition ≤ 1 (≤ 2 au-delà de 8 lettres) et même première lettre. Mots de
+ * 5 lettres au moins ; deux voitures aussi proches → aucune correction.
  */
-export function energyPerLap(d: LiveData): number | null {
-  return guardPerLap(engineer.energy.perLap(), officialEnergyPerLap(d.rest))?.perLap ?? null;
+export function fuzzyCited(d: LiveData, norm: string): LiveStanding | null {
+  const words = norm.split(" ").filter((w) => w.length >= 5 && !NAME_STOP.has(w));
+  if (!words.length) return null;
+  let best: { s: LiveStanding; score: number } | null = null;
+  let tie = false;
+  for (const s of d.standings) {
+    if (s.is_player) continue;
+    const parts = normalize(radioName(s.driver), "en").split(" ").filter((w) => w.length >= 4);
+    let score = 0;
+    parts.forEach((part, idx) => {
+      const last = idx === parts.length - 1;
+      for (const w of words) {
+        const pk = phonetic(part);
+        const wk = phonetic(w);
+        if (pk.length < 5 || wk.length < 5 || Math.abs(pk.length - wk.length) > 2) continue;
+        const dist = editDistance(pk, wk);
+        const max = Math.max(pk.length, wk.length) >= 8 ? 2 : 1;
+        const near = pk === wk || (dist <= max && pk.slice(0, 2) === wk.slice(0, 2));
+        if (near) score = Math.max(score, (w === part ? 3 : 2) * (last ? 1 : 0.5));
+      }
+    });
+    if (score < 1.5) continue;
+    if (!best || score > best.score + 0.99) {
+      best = { s, score };
+      tie = false;
+    } else if (Math.abs(score - best.score) < 1) tie = true;
+  }
+  return best && !tie ? best.s : null;
 }
 
-/** Autonomie en énergie virtuelle (tours), si voiture WEC et mesurée. */
-function energyLaps(d: LiveData): number | null {
-  const ve = d.extended?.virtual_energy ?? 0;
-  const per = energyPerLap(d);
-  return ve > 0 && per ? ve / per : null;
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return d[b.length];
 }
+
+// Autonomie en énergie virtuelle : `liveRange.ts` (partagé avec le coach).
+export { energyPerLap } from "./liveRange";
 
 /** Longueur d'un relais à plein (tours) : énergie virtuelle ou réservoir. */
 function nextStintLaps(d: LiveData, energy: boolean): number | null {
@@ -148,7 +260,7 @@ function nextStintLaps(d: LiveData, energy: boolean): number | null {
 export function currentPitWindow(d: LiveData) {
   const p = d.player!;
   const tel = d.telemetry;
-  const strat = computeStrategy(d.session, p, tel);
+  const strat = computeStrategy(d.session, p, tel, lapsBehindLeader(d));
   return {
     strat,
     info: pitWindow(p.total_laps, tel?.fuel_laps_remaining ?? 0, energyLaps(d), strat?.sessionLapsLeft ?? null),
@@ -208,7 +320,7 @@ const tv = (t: Tr, key: string, vars?: Record<string, unknown>) => advicePicker.
 /** Pneus du joueur pour les conseils : gomme restante et usure par tour. */
 function tyreState(d: LiveData): TyreState | null {
   const wear = wheelWear(d.telemetry?.wheels);
-  return wear ? { wear, perLap: engineer.tyreWear.perLap() } : null;
+  return wear ? { wear, perLap: engineer.tyreWear.perLap(), cliff: cliffFor(d.telemetry?.front_compound) } : null;
 }
 
 /** Voisin suivi par l'estimateur d'écart (null si tendance inconnue). */
@@ -217,13 +329,96 @@ function rivalOf(side: "ahead" | "behind"): Rival | null {
   return c ? { driver: c.driver, gap: c.gap, rate: c.rate, trend: c.trend } : null;
 }
 
+/** Patinages et blocages par tour mesurés en piste (null avant les premiers tours). */
+function electronics(): Electronics | null {
+  return useChassisStore.getState().report?.electronics ?? null;
+}
+
+/** Piste mouillée (pluie ou trajectoire humide). */
+const wetTrack = (d: LiveData) => (d.weather?.rain ?? 0) > 0.1 || (d.weather?.path_wetness_avg ?? 0) > 0.1;
+
+/** Entrées communes « essence / pneus / rivaux » des conseils. */
+function pushInput(d: LiveData, o: AnswerOpts): PushInput {
+  const { strat, info } = currentPitWindow(d);
+  const lapsLeft = strat?.sessionLapsLeft ?? null;
+  const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
+  const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec) : null;
+  return {
+    lapsLeft,
+    rangeLaps: info?.rangeLaps ?? null,
+    limitedBy: info?.limitedBy ?? "fuel",
+    savePct: alt?.pct ?? null,
+    tyres: tyreState(d),
+    temps: (d.telemetry?.wheels ?? []).map((w) => w.temp),
+    window: tyreWindow(meOf(d)?.vehicle_class, wetTrack(d)),
+    ahead: rivalOf("ahead"),
+    behind: rivalOf("behind"),
+  };
+}
+
+/** Phrase d'un conseil TC / ABS (préfixe de clé `live.spTc` ou `live.spAbs`). */
+function aidLine(t: Tr, k: "Tc" | "Abs", a: AidAdvice): string | null {
+  switch (a.verdict) {
+    case "up":
+      return tv(t, `live.sp${k}Up`, { from: a.from, to: a.to, n: a.perLap });
+    case "max":
+      return tv(t, `live.sp${k}Max`, { from: a.from, n: a.perLap });
+    case "down":
+      return tv(t, `live.sp${k}Down`, { from: a.from, to: a.to });
+    case "keep":
+      return tv(t, `live.sp${k}Keep`, { from: a.from });
+    case "none":
+      return tv(t, `live.sp${k}None`);
+    default:
+      return null;
+  }
+}
+
+function biasLine(t: Tr, b: BiasAdvice): string | null {
+  if (b.verdict === "rearward") return tv(t, "live.spBiasRearward", { front: b.front.toFixed(1), to: b.to.toFixed(1), n: b.perLap });
+  if (b.verdict === "forward") return tv(t, "live.spBiasForward", { front: b.front.toFixed(1), to: b.to.toFixed(1), n: b.perLap });
+  if (b.verdict === "keep") return tv(t, "live.spBiasKeep", { front: b.front.toFixed(1) });
+  return null;
+}
+
 export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr, o: AnswerOpts): string {
-  if (!inSession(data)) return t("live.spNoSession");
+  if (!inSession(data)) return t(noSessionKey(data));
   const d = data;
   const p = d.player!;
   const me = meOf(d);
   const e = o.entities;
   const noData = t("live.spNoData");
+
+  // « Combien d'essence pour 20 tours / 45 minutes ? » : l'horizon demandé, pas la fin.
+  if (intent === "fuel" && o.norm) {
+    const h = fuelHorizonLaps(o.norm, d);
+    const tel = d.telemetry;
+    if (h != null && tel && tel.fuel_consumption > 0) {
+      const need = h * tel.fuel_consumption;
+      const short = need - tel.fuel;
+      return short > 0.1
+        ? t("live.spFuelHorizonShort", { laps: h, need: need.toFixed(1), short: short.toFixed(1) })
+        : t("live.spFuelHorizonOk", { laps: h, spare: Math.max(0, Math.floor(tel.fuel / tel.fuel_consumption - h)) });
+    }
+  }
+
+  // Hypercar (énergie virtuelle) : c'est l'énergie, pas les litres, qui fixe la fin du
+  // relais. Quand elle limite, la réponse « essence » parle d'énergie.
+  if (intent === "fuel") {
+    const eLaps = energyLaps(d);
+    const per = energyPerLap(d);
+    const fuelLaps = d.telemetry?.fuel_laps_remaining ?? 0;
+    if (eLaps != null && per && (!(fuelLaps > 0) || eLaps < fuelLaps)) {
+      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d))?.sessionLapsLeft ?? null;
+      if (left != null) {
+        const margin = eLaps - left;
+        return margin >= 0
+          ? t("live.spEnergyToEnd", { n: Math.floor(margin) })
+          : t("live.spEnergyShort", { pct: Math.ceil(-margin * per * 100) });
+      }
+      return t("live.spEnergyLaps", { n: Math.floor(eLaps), pct: Math.round((d.extended?.virtual_energy ?? 0) * 100) });
+    }
+  }
 
   switch (intent) {
     case "ahead":
@@ -242,7 +437,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "classLeader": {
       if (!me) return noData;
-      const cls = targetClass(d, me, e);
+      const cls = targetClass(d, me, e, o.classPositions ?? true);
       const lead = findAtPosition(d, 1, cls);
       const label = classLabel(t, cls);
       if (!lead) return noData;
@@ -252,7 +447,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "positionOf": {
       if (!me || !e?.pos) return noData;
-      const cls = targetClass(d, me, e);
+      const cls = targetClass(d, me, e, o.classPositions ?? true);
       const label = classLabel(t, cls);
       const car = findAtPosition(d, e.pos, cls);
       if (!car) return t("live.spPositionNone", { pos: e.pos, cls: label });
@@ -315,7 +510,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "tyreTemp": {
       const temps = (d.telemetry?.wheels ?? []).map((w) => w.temp).filter((x) => x > 0 && x < 250);
       if (!temps.length) return noData;
-      const [lo, hi] = TYRE_WINDOW;
+      const [lo, hi] = tyreWindow(me?.vehicle_class, wetTrack(d));
       const min = Math.round(Math.min(...temps));
       const max = Math.round(Math.max(...temps));
       if (min < lo) return t("live.spTyreCold", { temp: min, lo, hi });
@@ -354,7 +549,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const pct = (a: number, b: number) => Math.round(Math.min(a, b) * 100);
       let txt = t("live.spBrakePads", { f: pct(pads[0], pads[1]), r: pct(pads[2], pads[3]) });
       // Verdict : tiendront-elles jusqu'au bout (seuil 10 %) ?
-      const left = computeStrategy(d.session, p, d.telemetry)?.sessionLapsLeft ?? null;
+      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d))?.sessionLapsLeft ?? null;
       const lapsTo = engineer.pads.lapsTo(Math.min(...pads));
       if (left != null && lapsTo != null) txt += ". " + t(lapsTo >= left ? "live.spBrakePadsOk" : "live.spBrakePadsChange");
       return txt;
@@ -415,7 +610,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const cls = me.vehicle_class;
       const car =
         e?.carNo || e?.pos
-          ? (findCited(d, e, o.norm) ?? (e.pos ? findAtPosition(d, e.pos, targetClass(d, me, e)) : null))
+          ? (findCited(d, e, o.norm) ?? (e.pos ? findAtPosition(d, e.pos, targetClass(d, me, e, o.classPositions ?? true)) : null))
           : AHEAD_RX.test(n)
             ? classNeighbor(d, me, -1)
             : BEHIND_RX.test(n)
@@ -464,7 +659,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
           const { strat, info } = currentPitWindow(d);
           const stint = nextStintLaps(d, info?.limitedBy === "energy") ?? info?.rangeLaps ?? null;
           if (stint == null) return noData;
-          const plan = tyreChangePlan(wear, per, stint, strat?.sessionLapsLeft ?? null);
+          const plan = tyreChangePlan(wear, per, stint, strat?.sessionLapsLeft ?? null, cliffFor(d.telemetry?.front_compound));
           const wheel = (id: WheelId) => t(`live.spWheel${id[0].toUpperCase()}${id[1]}`);
           if (!plan.change.length) parts.push(t(plan.toFinish ? "live.spTyreChangeFinish" : "live.spTyreChangeNone"));
           else if (plan.change.length === 4) parts.push(t("live.spTyreChangeAll"));
@@ -514,27 +709,173 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "finishPosition": {
       const sc = d.session!;
       const remainingS = sc.end_et > 0 ? Math.max(0, sc.end_et - sc.session_time) : null;
-      const lapsLeft = sc.max_laps > 0 && sc.max_laps < 1000 ? sc.max_laps - p.total_laps : null;
+      const lapsLeft = raceLapsLeft(sc, p.total_laps, lapsBehindLeader(d));
       const f = expectedFinish(d.standings, sc.track_length, { remainingS, lapsLeft });
       return f ? t("live.spFinish", { p: f.pos, of: f.of }) : t("live.spFinishUnknown");
     }
 
-    case "canPush": {
-      const { strat, info } = currentPitWindow(d);
-      const lapsLeft = strat?.sessionLapsLeft ?? null;
-      const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
-      const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec) : null;
-      const a = pushAdvice({
-        lapsLeft,
-        rangeLaps: info?.rangeLaps ?? null,
-        limitedBy: info?.limitedBy ?? "fuel",
-        savePct: alt?.pct ?? null,
-        tyres: tyreState(d),
-        temps: (d.telemetry?.wheels ?? []).map((w) => w.temp),
-        window: TYRE_WINDOW,
-        ahead: rivalOf("ahead"),
-        behind: rivalOf("behind"),
+    case "adviseTc":
+    case "adviseAbs": {
+      const x = d.extended;
+      const input = { el: electronics(), level: intent === "adviseTc" ? (x?.tc ?? 0) : (x?.abs ?? 0), max: intent === "adviseTc" ? (x?.tc_max ?? 0) : (x?.abs_max ?? 0), wet: wetTrack(d) };
+      const a = intent === "adviseTc" ? tcAdvice(input) : absAdvice(input);
+      return aidLine(t, intent === "adviseTc" ? "Tc" : "Abs", a) ?? tv(t, "live.spAidUnknown");
+    }
+
+    case "adviseBias": {
+      const rear = d.telemetry?.rear_brake_bias ?? null;
+      return biasLine(t, biasAdvice(electronics(), rear)) ?? tv(t, "live.spAidUnknown");
+    }
+
+    case "adviseMap": {
+      const a = mapAdvice(pushInput(d, o));
+      if (a.verdict === "save") return tv(t, "live.spMapSave", { laps: a.marginLaps });
+      if (a.verdict === "saveStop") return tv(t, "live.spMapSaveStop", { pct: a.pct });
+      if (a.verdict === "power") return tv(t, "live.spMapPower");
+      return tv(t, "live.spMapUnknown");
+    }
+
+    case "adviseWheel": {
+      // Ce qui est à changer d'abord (monter un cran, corriger la répartition), puis ce qui peut descendre.
+      const el = electronics();
+      const x = d.extended;
+      const wet = wetTrack(d);
+      const tc = tcAdvice({ el, level: x?.tc ?? 0, max: x?.tc_max ?? 0, wet });
+      const abs = absAdvice({ el, level: x?.abs ?? 0, max: x?.abs_max ?? 0, wet });
+      const bias = biasAdvice(el, d.telemetry?.rear_brake_bias ?? null);
+      if (!el || el.laps < 2) return tv(t, "live.spAidUnknown");
+      const urgent: string[] = [];
+      const optional: string[] = [];
+      if (tc.verdict === "up" || tc.verdict === "max") urgent.push(aidLine(t, "Tc", tc)!);
+      if (abs.verdict === "up" || abs.verdict === "max") urgent.push(aidLine(t, "Abs", abs)!);
+      if (bias.verdict === "rearward" || bias.verdict === "forward") urgent.push(biasLine(t, bias)!);
+      if (tc.verdict === "down") optional.push(aidLine(t, "Tc", tc)!);
+      if (abs.verdict === "down") optional.push(aidLine(t, "Abs", abs)!);
+      const list = [...urgent, ...optional].slice(0, 2);
+      return list.length ? list.join(". ") : tv(t, "live.spAidAllGood");
+    }
+
+    case "whyLock": {
+      const w = d.telemetry?.wheels ?? [];
+      const temps = w.map((x) => x.temp).filter((x) => x > 0 && x < 250);
+      const brakes = w.map((x) => x.brake_temp).filter((x) => x > 0 && x < 2000);
+      const counts = new Map<number, number>();
+      for (const r of coachRecentDiagnostics()) if (r.code === "lockup") counts.set(r.n, (counts.get(r.n) ?? 0) + 1);
+      const corners = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+      const a = lockAdvice({
+        el: electronics(),
+        absLevel: d.extended?.abs ?? 0,
+        absMax: d.extended?.abs_max ?? 0,
+        rearBias: d.telemetry?.rear_brake_bias ?? null,
+        wet: wetTrack(d),
+        tyresCold: temps.length > 0 && Math.min(...temps) < tyreWindow(me?.vehicle_class, wetTrack(d))[0],
+        brakesCold: brakes.length > 0 && Math.max(...brakes) < BRAKE_COLD_C,
+        corners,
       });
+      if (a.verdict === "unknown") return tv(t, "live.spAidUnknown");
+      if (a.verdict === "none") return tv(t, "live.spLockNone");
+      const head = tv(t, a.axle === "front" ? "live.spLockFront" : "live.spLockRear", { n: a.perLap });
+      const where = a.corner != null ? `, ${t("live.spLockCorner", { c: a.corner })}` : "";
+      const causeKey = { wet: "spLockWet", coldTyres: "spLockColdTyres", coldBrakes: "spLockColdBrakes", pedal: "spLockPedal", release: "spLockRelease", absLow: "spLockAbs", biasFront: "spLockBiasFront", biasRear: "spLockBiasRear", driving: "spLockDriving" }[a.cause];
+      return `${head}${where}. ${tv(t, `live.${causeKey}`, { to: a.absTo ?? (a.biasTo != null ? a.biasTo.toFixed(1) : "") })}`;
+    }
+
+    case "canOvertake": {
+      const c = engineer.closing.current("ahead");
+      const ahead = me ? classNeighbor(d, me, -1) : null;
+      // Voiture devant au classement mais avec un tour d'avance : la doubler en piste ne
+      // reprend pas la place (avant : « prépare l'attaque », sans le dire).
+      const lapsUp = ahead && me ? me.laps_behind_leader - ahead.laps_behind_leader : 0;
+      if (ahead && lapsUp >= 1) return tv(t, "live.spPassLapAhead", { name: radioName(ahead.driver), count: lapsUp });
+      const { strat } = currentPitWindow(d);
+      const a = overtakeAdvice({
+        ahead: ahead
+          ? {
+              driver: ahead.driver,
+              gap: c && c.driver === ahead.driver ? c.gap : Math.abs(ahead.time_behind_leader - (me?.time_behind_leader ?? 0)),
+              rate: c && c.driver === ahead.driver ? c.rate : 0,
+              trend: c && c.driver === ahead.driver ? c.trend : "unknown",
+              lapsToCatch: c && c.driver === ahead.driver ? c.lapsToCatch : null,
+            }
+          : null,
+        myPace: me ? (paceOf(me) ?? 0) : 0,
+        rivalPace: ahead ? (paceOf(ahead) ?? 0) : 0,
+        lapsLeft: strat?.sessionLapsLeft ?? null,
+      });
+      const name = "driver" in a ? radioName(a.driver) : "";
+      switch (a.verdict) {
+        case "attack":
+          return tv(t, "live.spPassAttack", { name, d: a.edge.toFixed(1) });
+        case "even":
+          return tv(t, "live.spPassEven", { name });
+        case "slower":
+          return tv(t, "live.spPassSlower", { name, d: a.edge.toFixed(1) });
+        case "catching":
+          return tv(t, "live.spPassCatching", { name, n: a.laps, gap: a.gap.toFixed(1) });
+        case "notInTime":
+          return tv(t, "live.spPassNotInTime", { name, n: a.laps, left: a.lapsLeft });
+        case "noGain":
+          return tv(t, "live.spPassNoGain", { name, gap: a.gap.toFixed(1) });
+        default:
+          return tv(t, "live.spPassNoCar");
+      }
+    }
+
+    case "undercut": {
+      const { info } = currentPitWindow(d);
+      const ahead = me ? classNeighbor(d, me, -1) : null;
+      const behind = me ? classNeighbor(d, me, 1) : null;
+      const gapTo = (s: LiveStanding) => Math.abs(s.time_behind_leader - (me?.time_behind_leader ?? 0));
+      const cls = me?.vehicle_class ?? "";
+      const warm = engineer.warmup.median(cls) ?? engineer.warmupPrior[`${d.session!.track}::${cls}`] ?? null;
+      const a = cutAdvice({
+        stopAhead: !!info?.required,
+        ahead: ahead && !ahead.in_pits && ahead.laps_behind_leader === me?.laps_behind_leader ? { driver: ahead.driver, gap: gapTo(ahead) } : null,
+        behind: behind && !behind.in_pits ? { driver: behind.driver, gap: gapTo(behind) } : null,
+        last: p.last_lap_time,
+        best: p.best_lap_time,
+        warmupS: warm,
+        massPenalty: engineer.fuelPace.massPenalty(),
+        wearPct: (() => {
+          const w = wheelWear(d.telemetry?.wheels);
+          return w ? w.reduce((x, y) => x + y, 0) / 4 : null;
+        })(),
+        wet: wetTrack(d),
+      });
+      switch (a.verdict) {
+        case "noStop":
+          return tv(t, "live.spCutNoStop");
+        case "undercut":
+          return tv(t, "live.spCutUndercut", { name: radioName(a.driver), gain: a.gain.toFixed(1), gap: a.gap.toFixed(1) });
+        case "overcut":
+          return tv(t, "live.spCutOvercut", { warm: a.warmup.toFixed(1), loss: a.loss.toFixed(1) });
+        case "neither":
+          return a.gap != null
+            ? tv(t, "live.spCutNeitherGap", { gain: a.gain.toFixed(1), gap: a.gap.toFixed(1) })
+            : tv(t, "live.spCutNeither");
+        default:
+          return tv(t, "live.spCutUnknown");
+      }
+    }
+
+    case "gearing": {
+      const a = gearAdvice(engineer.gearing.history(), d.telemetry?.max_gears ?? 0);
+      switch (a.verdict) {
+        case "short":
+          return tv(t, "live.spGearShort", { s: a.limiterS.toFixed(1) });
+        case "topUnused":
+          return tv(t, "live.spGearTopUnused");
+        case "long":
+          return tv(t, "live.spGearLong", { pct: a.pct });
+        case "ok":
+          return tv(t, "live.spGearOk");
+        default:
+          return tv(t, "live.spGearUnknown");
+      }
+    }
+
+    case "canPush": {
+      const a = pushAdvice(pushInput(d, o));
       const wheel = (id: string) => t(`live.spWheel${id[0].toUpperCase()}${id[1]}`);
       switch (a.verdict) {
         case "fuelShort":
@@ -563,7 +904,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
             .map(paceOf)
             .filter((x): x is number => x != null)
         : [];
-      const a = paceAdvice({ last: p.last_lap_time, best: p.best_lap_time, classPaces });
+      const a = paceAdvice({ last: p.last_lap_time, best: p.best_lap_time, classPaces, massPenalty: engineer.fuelPace.massPenalty() });
       const off = "offBest" in a && a.offBest != null && a.verdict !== "slowLap" && a.verdict !== "ownOnly"
         ? `, ${t("live.spPaceOffBest", { d: a.offBest.toFixed(1) })}`
         : "";
@@ -654,19 +995,77 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "radioBattle":
       engineer.policy.setRegime("battle", p.total_laps, p.num_pitstops);
       return t("live.aRadioBattle");
+    case "coachLess":
+      return t("live.aCoachLess");
+    case "coachMore":
+      return t("live.aCoachMore");
+    case "spotterOff":
+      engineer.spotterMode = "off";
+      return t("live.aSpotterOff");
+    case "spotterOn":
+      engineer.spotterMode = "on";
+      return t("live.aSpotterOn");
+    case "spotterStart":
+      engineer.spotterMode = "start";
+      return t("live.aSpotterStart");
+    case "thanks":
+      return tv(t, "live.spThanks");
+    case "sideCheck":
+      // Normalement répondue tout de suite par `ask.ts` ; ici pour deux questions à la fois.
+      return tv(t, SIDE_ANSWER_KEYS[sideAnswer(sideReader.read(), sideClockS())]);
+    case "damage":
+      // À la demande : le point des dégâts, sans le conseil « si ça tire, rentre »
+      // (réservé à un symptôme décrit après un choc).
+      return damageReport(d, t, false);
+    case "stopTime": {
+      // Durée que le jeu prévoit pour le prochain arrêt, menu des stands tel qu'il est
+      // réglé (réparations comprises si elles y sont). Réparations demandées mais absentes
+      // du menu : on le dit, la durée ne les compte pas.
+      const menu = pitScreen(d.rest)?.pit_menu;
+      const brief = stopBriefing(plannedStopSeconds(d.rest), menu);
+      if (!brief) return tv(t, "live.spStopTimeUnknown");
+      const work = stopWorkText(brief.tasks, t);
+      const base = work ? tv(t, "live.vPitStopBrief", { s: brief.seconds, work }) : tv(t, "live.vPitStopBriefShort", { s: brief.seconds });
+      const asksRepair = /\b(repar|ripar|fix)/.test(o.norm ?? "");
+      return asksRepair && !brief.tasks.includes("repair") ? `${base}. ${tv(t, "live.spStopNoRepair")}` : base;
+    }
+    case "lapsDone": {
+      const done = Math.max(0, p.total_laps);
+      // « On est à quel tour ? » : le tour en cours (sur le total s'il est fixé), pas
+      // les tours bouclés.
+      if (asksCurrentLap(o.norm ?? "")) {
+        const max = d.session?.max_laps ?? 0;
+        return max > 0 && max < 1000
+          ? t("live.spCurrentLapOf", { lap: done + 1, total: max })
+          : t("live.spCurrentLap", { lap: done + 1 });
+      }
+      return t("live.spLapsDone", { count: done });
+    }
     case "radioHome":
       engineer.policy.setRegime("home", p.total_laps, p.num_pitstops);
       return t("live.aRadioHome");
     case "radioEssential":
-      engineer.policy.setRegime("essential", p.total_laps, p.num_pitstops);
-      return t("live.aRadioEssential");
     case "radioQuiet": {
-      const until = e?.lap && e.lap > p.total_laps ? e.lap : undefined;
+      // Un sujet nommé (« ne me parle plus de la météo ») ne coupe que ce sujet ; la
+      // sécurité passe toujours. Durée lue : « pendant 3 tours », « jusqu'au 10e tour ».
+      const norm = o.norm ?? "";
+      const until = quietUntilLap(norm, p.total_laps) ?? undefined;
+      const topic = topicOf(norm);
+      if (topic) {
+        engineer.policy.muteTopic(topic, until ?? null);
+        const what = t(`live.radioTopic_${topic}`);
+        return until ? t("live.aRadioTopicOffUntil", { what, n: until }) : t("live.aRadioTopicOff", { what });
+      }
+      if (intent === "radioEssential") {
+        engineer.policy.setRegime("essential", p.total_laps, p.num_pitstops);
+        return t("live.aRadioEssential");
+      }
       engineer.policy.setRegime("quiet", p.total_laps, p.num_pitstops, until);
       return until ? t("live.aRadioQuietUntil", { n: until }) : t("live.aRadioQuiet");
     }
     case "radioNormal":
       engineer.policy.setRegime("normal", p.total_laps, p.num_pitstops);
+      engineer.policy.clearTopics();
       return t("live.aRadioNormal");
 
     // ── Coaching de pilotage (mesures du coach par virage) ───────────────────
@@ -734,16 +1133,17 @@ function resolveWatchTarget(
   spec: Extract<WatchSpec, { kind: "rivalPit" }>,
   e: Entities,
   norm: string,
+  classPos: boolean,
 ): string | null {
   const me = meOf(d);
   if (!me) return null;
   if (spec.target === "entity") {
     const cited = findCited(d, e, norm);
     if (cited) return cited.driver;
-    if (e.pos) return findAtPosition(d, e.pos, targetClass(d, me, e))?.driver ?? null;
+    if (e.pos) return findAtPosition(d, e.pos, targetClass(d, me, e, classPos))?.driver ?? null;
     return null;
   }
-  if (spec.target === "leader") return findAtPosition(d, 1, targetClass(d, me, e))?.driver ?? null;
+  if (spec.target === "leader") return findAtPosition(d, 1, targetClass(d, me, e, classPos))?.driver ?? null;
   return classNeighbor(d, me, spec.target === "ahead" ? -1 : 1)?.driver ?? null;
 }
 
@@ -775,12 +1175,14 @@ export function registerWatch(
   norm: string,
   data: LiveData | null,
   t: Tr,
+  /** Réglage « positions dans la classe » (défaut oui). */
+  classPositions = true,
 ): string {
   if (!spec) return t("live.spWatchUnknown");
   let cond: WatchCond;
   if (spec.kind === "rivalPit") {
-    if (!inSession(data)) return t("live.spNoSession");
-    const driver = resolveWatchTarget(data, spec, entities, norm);
+    if (!inSession(data)) return t(noSessionKey(data));
+    const driver = resolveWatchTarget(data, spec, entities, norm, classPositions);
     if (!driver) return t("live.spWatchNoCar");
     cond = { kind: "rivalPit", driver };
   } else cond = spec;

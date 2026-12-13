@@ -2,7 +2,7 @@
  * Phrases fixes de Piper générées d'avance, pour la voix choisie (locuteur et vitesse
  * compris), et gardées sur disque par le backend (`tts_synthesize`, clé de cache) :
  * relues ensuite sans attendre Piper, même au premier lancement. Tout reste sur ce PC.
- * Proposé à l'installation d'une voix (`VoiceDownloads.tsx`) et dans `PiperPrepare.tsx`.
+ * Proposé à l'installation d'une voix (`VoiceDownloads.tsx`).
  *
  * Une phrase avec des chiffres n'est jamais générée d'avance : elle change à chaque fois.
  */
@@ -10,8 +10,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { appLog } from "@/lib/api";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
-import { localPronunciation, piperCacheKey, piperTarget, voicePackInService } from "@/lib/voice";
-import { voicePackMissing } from "@/lib/voicePack";
+import { localPronunciation, piperCacheKey, piperTarget } from "@/lib/voice";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
 /** Échecs d'affilée avant d'arrêter : Piper absent ou en panne, inutile d'insister. */
@@ -73,13 +72,9 @@ export function piperPhrases(
   return buildPrepList(lang, t, live, []).phrases;
 }
 
-/**
- * Ce qui reste à générer pour la voix choisie. Avec le paquet de voix (Derek) actif, Piper
- * ne dit que les phrases absentes du paquet : seules celles-là sont générées.
- */
-export async function planPiperPrep(all: string[], lang: string): Promise<PiperPrepPlan> {
+/** Ce qui reste à générer pour la voix de la langue (Derek). */
+export async function planPiperPrep(texts: string[], lang: string): Promise<PiperPrepPlan> {
   const { code, voiceId } = piperTarget(lang);
-  const texts = voicePackInService(lang) ? await voicePackMissing(all, lang) : all;
   // Même texte et même clé qu'à la lecture (`synthBuffer`) : la prononciation locale d'abord.
   const keys = await Promise.all(texts.map((text) => piperCacheKey(code, localPronunciation(text, code))));
   const absent = new Set(await invoke<string[]>("tts_piper_cache_missing", { lang: code, voiceId, keys }));

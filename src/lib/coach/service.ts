@@ -24,7 +24,7 @@ import {
   type CompletedLap,
   type CornerMeasurement,
 } from "./engine";
-import { buildRefPayload, captureMetaFromLive, conditionsFromCapture, rebuildRefCorners } from "./capture";
+import { buildRefPayload, captureMetaFromLive, conditionsFromCapture, rebuildRefCorners, REF_STEP_M } from "./capture";
 import { conditionsFromMeta, diffConditions, type ConditionsDiff } from "./conditionsDiff";
 import { createSilenceState, noteLap, noteVerdict, type SilenceReason, type SilenceState } from "./silence";
 import { CONFIG_FLAG_EVENT, FLAG_FINE_CORNERS, cachedConfigFlag, readConfigFlag } from "@/lib/configFlag";
@@ -42,12 +42,13 @@ import {
   isCalmWindow,
   observeCorner,
   stepCoachVoice,
+  unsayTip,
   voiceKeyForDiag,
   type CoachVoiceState,
   type CoachVoiceMsg,
 } from "./voice";
 import { modeFromSession, policyFor } from "./mode";
-import { applyPresence, effectivePresence, type CoachPresence } from "./presence";
+import { applyPresence, effectivePresence, sideAllowed, DISCREET_SIDE_KINDS, type CoachPresence } from "./presence";
 import {
   macroForCombo,
   mapMacroToWindows,
@@ -76,21 +77,36 @@ import {
   resetStint,
   recordStintCorner,
   fuelAdvice,
-  liftCoastShortfall,
-  takeOutLapAdvice,
+  liftCoastMargin,
   type StintState,
   type StintAdvisory,
 } from "./stint";
+import { createLineJudge, judgeLine, type LineAdvisory, type LineJudgeState } from "./line";
+import {
+  cheapestLift,
+  createLiftMeasure,
+  liftAdvice,
+  liftResults,
+  noteLiftFrame,
+  recordLiftPass,
+  type LiftCornerResult,
+  type LiftMeasureState,
+} from "./liftMeasure";
 import {
   createRiskState,
   resetRisk,
   noteCorner as noteRiskCorner,
   recordTrackLimit,
+  holdRiskAdvice,
+  otherSectorTipRecent,
+  takeHeldRiskAdvice,
   classTargetAdvice,
   type RiskState,
   type RiskAdvisory,
 } from "./risk";
-import { computeStrategy } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
+import { pitWindow } from "@/lib/engineer/pitWindow";
+import { energyLaps } from "@/lib/engineer/liveRange";
 import { calibrateDriverLevel } from "./calibration";
 import {
   createShortRefState,
@@ -128,6 +144,7 @@ import {
 import { sayLapTarget } from "@/lib/engineer/rounding";
 import { engineer } from "@/lib/engineer/state";
 import type { CoachFrame } from "./frame";
+import { playerAtWheel } from "@/lib/engineer/driverSwap";
 
 type Listener = (event: CoachEvent, state: CoachEngineState) => void;
 type RefListener = (lapTime: number, refId: number) => void;
@@ -161,6 +178,9 @@ const recallListeners = new Set<RecallListener>();
 const drillVerdictListeners = new Set<DrillVerdictListener>();
 const stintListeners = new Set<StintListener>();
 const riskListeners = new Set<RiskListener>();
+/** Conseils de trajectoire (corde, sortie — `line.ts`). */
+export type LineListener = (adv: LineAdvisory) => void;
+const lineListeners = new Set<LineListener>();
 /** Combo pour lequel une charge de réf est en vol (évite les doublons). */
 let loadingCombo = "";
 /** Dernier instantané live (pour bâtir les métadonnées de réf à la clôture). */
@@ -213,8 +233,6 @@ let stint: StintState = createStintState();
 // ── Coaching du risque + cible de classe (§12 P3, P5.4) ───────────────────────
 /** Coaching du risque actif ? (interrupteur Config via le hook). */
 let riskActive = false;
-/** Coach rigoureux (verdict mesuré, virages clos) — interrupteur Config, défaut actif. */
-let rigorActive = true;
 /** Niveau de présence choisi (Config) ; `normal` = comportement historique. */
 let presenceChoice: CoachPresence = "normal";
 /** Derniers tours propres (s), pour le niveau « auto ». */
@@ -222,6 +240,14 @@ let recentCleanLapsS: number[] = [];
 const RECENT_CLEAN_MAX = 5;
 /** État risque (coupures/virage + cooldown cible de classe). */
 let risk: RiskState = createRiskState();
+
+// ── Trajectoire (corde manquée, piste inutilisée en sortie) ───────────────────
+/** Historique par virage + anti-répétition des conseils de trajectoire. */
+let lineJudge: LineJudgeState = createLineJudge();
+
+// ── Lever de pied mesuré en essais (`liftMeasure.ts`) ─────────────────────────
+/** Mesures du combo : gardées d'une séance à l'autre (essais → course). */
+let lift: LiftMeasureState = createLiftMeasure();
 
 // ── Boucle d'apprentissage (§11, P4.1) ────────────────────────────────────────
 /** Modèle de voiture du combo courant (clé combo avec `comboTrack`, pour l'historique). */
@@ -236,6 +262,10 @@ let objectives: CoachObjective[] = [];
 let recallLine: ReportLine | null = null;
 /** Rappel déjà délivré sur ce combo (une fois par combo, §11). */
 let recallDone = false;
+/** « Pas encore de virage à travailler » déjà dit pour ce combo / cette séance ? */
+let drillNoneSaid = false;
+/** Historique du combo chargé (ou absent) : avant, `objectives` vide ne veut rien dire. */
+let historyReady = false;
 /** État `inPits` de la trame précédente (détection du front d'entrée aux stands). */
 let lastInPits = false;
 /**
@@ -280,7 +310,8 @@ type SideMsg =
   | { ch: "stint"; adv: StintAdvisory; at: number }
   | { ch: "risk"; adv: RiskAdvisory; at: number }
   | { ch: "drill"; msg: DrillVerdictMsg; at: number }
-  | { ch: "recall"; line: ReportLine; at: number };
+  | { ch: "recall"; line: ReportLine; at: number }
+  | { ch: "line"; adv: LineAdvisory; at: number };
 
 /** File des messages secondaires (ordre d'arrivée). */
 let sideQueue: SideMsg[] = [];
@@ -311,10 +342,24 @@ function drainSide(frame: CoachFrame, trackLengthM: number): boolean {
   // Purge des périmés.
   sideQueue = sideQueue.filter((m) => frame.elapsed - m.at <= SIDE_FRESH_MAX_S);
   if (sideQueue.length === 0) return false;
+  // Séance où le coach se tait en roulage (qualification) : rien des canaux secondaires
+  // non plus (rappel, pneus, cible de classe, lift & coast, verdicts de Drill).
+  if (!policyFor(modeFromSession(frame.sessionNum, state.ref !== null)).live) {
+    sideQueue = [];
+    return false;
+  }
   if (!isCalmWindow(frame, state.windows, state.nextWin, trackLengthM)) return false;
 
+  // Présence « discret » : pneus qui fatiguent, coupures, cible de classe partagent le
+  // budget des conseils par virage ; un message hors budget est abandonné (il serait
+  // périmé avant la fin de l'attente).
+  const level = effectivePresence(presenceChoice, presenceGapS(), recentCleanLapsS);
+  const sideKind = (m: SideMsg) => (m.ch === "stint" || m.ch === "risk" || m.ch === "line" ? m.adv.kind : m.ch);
+  sideQueue = sideQueue.filter((m) => sideAllowed(level, sideKind(m), frame.lapNum, voice.lastTipLap));
   const msg = sideQueue.shift();
   if (!msg) return false;
+  if (DISCREET_SIDE_KINDS.has(sideKind(msg))) voice.lastTipLap = frame.lapNum;
+  if (msg.ch === "risk" && msg.adv.kind === "class-target") engineer.sectorTip = { lap: frame.lapNum, by: "coach" };
   switch (msg.ch) {
     case "stint":
       for (const l of stintListeners) l(msg.adv);
@@ -327,6 +372,9 @@ function drainSide(frame: CoachFrame, trackLengthM: number): boolean {
       break;
     case "recall":
       for (const l of recallListeners) l(msg.line);
+      break;
+    case "line":
+      for (const l of lineListeners) l(msg.adv);
       break;
   }
   return true;
@@ -377,6 +425,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       drillPredict = createPredictiveState(); // …et nouvelles cibles « ton virage »
       resetStint(stint); // …et nouveau relais (dérive `vmin`/virage, §12, P5.3)
       resetRisk(risk); // …et remise à zéro du risque/cible de classe (§12, P5.4)
+      lineJudge = createLineJudge(); // …et nouvelles trajectoires
+      lift = createLiftMeasure(); // …et nouvelles mesures du lever de pied
       // Nouveau combo → nouvelle cible alien : on repart sur le défaut et on
       // re-calibrera dès le premier tour propre (§7, P3.2).
       comboTrack = ev.track;
@@ -397,6 +447,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       objectives = [];
       recallLine = null;
       recallDone = false;
+      drillNoneSaid = false;
+      historyReady = false;
       loadHistoryFor(ev.track, ev.carModel);
       // Réf macro ApexPoints (§4.2) : résolue dès le combo (indépendante de la
       // réf dense).
@@ -414,7 +466,8 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       refreshPredictiveTargets(ev.lap);
       // Cible de classe (§12, P5.4) : à la clôture d'un tour, compare tes meilleurs
       // secteurs au meilleur de ta classe présent en session (standings).
-      if (riskActive) {
+      // Un secteur désigné par l'ingénieur il y a peu : le coach ne propose pas l'autre.
+      if (riskActive && !otherSectorTipRecent(engineer.sectorTip, "coach", frame.lapNum)) {
         const me = lastData?.player;
         if (me) {
           const adv = classTargetAdvice(risk, {
@@ -425,9 +478,26 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
           if (adv) queueSide({ ch: "risk", adv, at: frame.elapsed });
         }
       }
+      maybeEmitDrillNone(frame.elapsed);
       maybeEmitRecall(frame.elapsed);
+    } else if (ev.type === "corner-line") {
+      // Trajectoire (corde, sortie) : jugée à la fin de la zone de sortie, contre la
+      // trajectoire de la réf. Le Drill a sa propre cadence : pas de conseil de ligne.
+      if (!drillActive) {
+        const adv = judgeLine(lineJudge, ev.line, state.refLines[ev.line.corner_uid], {
+          calibrationLaps: state.validLaps,
+          level: driverLevel,
+        });
+        if (adv) queueSide({ ch: "line", adv, at: frame.elapsed });
+      }
     } else if (ev.type === "corner-passed") {
       runDiagnostic(ev.measurement, frame);
+      // Lever de pied mesuré (essais seulement) : distance levée et temps du virage.
+      if (stintActive && inPractice(frame)) {
+        recordLiftPass(lift, ev.measurement);
+        const adv = liftAdvice(lift, ev.measurement.corner_uid);
+        if (adv) queueSide({ ch: "stint", adv, at: frame.elapsed });
+      }
       // Coaching de stint (§12, P5.3) : dérive de la vitesse de passage au fil du
       // relais (une alerte par virage et par stint). Canal indépendant du nominal.
       if (stintActive) {
@@ -436,7 +506,14 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       }
       // Risque (§12, P5.4) : mémorise le dernier virage franchi pour attribuer les
       // coupures de piste suivantes (elles surviennent en sortie de virage).
-      if (riskActive) noteRiskCorner(risk, ev.measurement);
+      if (riskActive) {
+        noteRiskCorner(risk, ev.measurement);
+        // Alerte gardée : dite dans la ligne droite qui précède son virage, au tour
+        // suivant (jamais collée à l'annonce « n sur max » de l'ingénieur).
+        const upcoming = state.windows[state.nextWin] ?? state.windows[0];
+        const held = takeHeldRiskAdvice(risk, upcoming?.corner_uid);
+        if (held) queueSide({ ch: "risk", adv: held, at: frame.elapsed });
+      }
       maybeEmitRecall(frame.elapsed);
     }
     for (const l of listeners) l(ev, state);
@@ -466,8 +543,10 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
     shortRef: short,
   });
   // Le passage courant nourrit l'habitude pour les virages suivants (§3.3).
-  updateShortRef(shortRef, measurement);
-  noteVerdict(silence, result.kind, result.kind === "muted" ? result.reason : undefined);
+  // Passages mis en silence (trafic, jaune, tête-à-queue…) : pas « l'habitude » du pilote.
+  if (result.kind !== "muted") updateShortRef(shortRef, measurement);
+  const calibrating = result.kind === "none" && result.unjudged === "calibrating";
+  noteVerdict(silence, calibrating ? "muted" : result.kind, result.kind === "muted" ? result.reason : calibrating ? "calibrating" : undefined);
   // « Pourquoi ? » (§12) : mémorise les derniers diagnostics chiffrés pour les
   // injecter au contexte live si le pilote demande une explication vocale (Alt+C).
   if (result.kind === "diagnostic") {
@@ -495,7 +574,6 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
       policyFor(modeFromSession(frame.sessionNum, state.ref !== null)),
       effectivePresence(presenceChoice, presenceGapS(), recentCleanLapsS),
     );
-    voice.rigor = rigorActive;
     observeCorner(
       voice,
       {
@@ -528,6 +606,9 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
 function refreshPredictiveTargets(lap: CompletedLap): void {
   if (state.ref !== null) return; // réf présente → pas de mode Découverte (§8)
   if (macro.length === 0) return; // circuit non couvert par ApexPoints
+  // Tour propre seulement : un tour de sortie des stands ou un tête-à-queue ajoutait un
+  // « virage » parasite, et ces cibles (plus de virages = mieux) devenaient définitives.
+  if (!lap.eligibility.clean || !lap.eligibility.noYellow) return;
   const corners = lap.corners;
   if (corners.length === 0 || corners.length <= predict.builtFromCount) return;
   const windows = windowsFromDetected(corners, state.knownApex);
@@ -627,6 +708,7 @@ async function loadHistoryFor(track: string, carModel: string): Promise<void> {
   } catch {
     /* pas d'historique → rien à rappeler (nouveau combo) */
   }
+  if (state.combo === combo) historyReady = true;
 }
 
 // ── Mode Drill (§8/§11, P4.2) ─────────────────────────────────────────────────
@@ -654,6 +736,20 @@ function refreshDrillPredict(): void {
   const targets = buildDrillPredictTargets(drill.targets, state.windows);
   setPredictiveTargets(drillPredict, targets, drill.targets.length);
   if (targets.length) for (const l of predictTargetsListeners) l(targets);
+}
+
+/**
+ * Mode Drill sans virage à travailler (combo neuf, historique trop court) : le dire
+ * une fois, au premier tour bouclé, au lieu d'un silence qui fait croire à une panne.
+ */
+function maybeEmitDrillNone(elapsed: number): void {
+  if (!drillActive || drillNoneSaid || !historyReady || objectives.length > 0) return;
+  drillNoneSaid = true;
+  queueSide({
+    ch: "drill",
+    msg: { suffix: "vDrillNone", vars: {}, corner: 0, corner_uid: "", code: "clean", clean: false, streak: 0, magnitude: 0, unit: "", sign: 0 },
+    at: elapsed,
+  });
 }
 
 /** Délivre le rappel inter-sessions une seule fois, au 1ᵉʳ virage/tour du combo. */
@@ -758,6 +854,15 @@ async function loadRefFor(track: string, carModel: string): Promise<void> {
         : stored;
     // Le combo peut avoir changé pendant la charge → on ignore les réponses périmées.
     if (state.combo === combo && loadingCombo === combo) {
+      // Nouvelle référence : les écarts par virage changent de base. Les anneaux σ, les
+      // échantillons et le chantier en vérification (avant / après) mêlaient sinon deux
+      // bases (« oublie mon conseil » alors qu'il avait marché, fausse « constance »).
+      const prev = state.ref;
+      if (prev && ref && prev.id !== ref.id) {
+        diag = createDiagState();
+        voice.samples.clear();
+        if (voice.focus?.before) voice.focus = null;
+      }
       setCoachRef(state, ref);
       // Drill (§8, P4.2) : les cibles « ton virage » s'ancrent aux nouvelles fenêtres.
       refreshDrillPredict();
@@ -790,7 +895,7 @@ async function maybeCaptureRef(lap: CompletedLap): Promise<void> {
   const refUsable = ref != null && currentRefMode(frame) === "fresh";
   if (ref && refUsable && lap.lapTime >= ref.lap_time) return;
 
-  const payload = buildRefPayload(lap, captureMetaFromLive(data, frame));
+  const payload = buildRefPayload(lap, captureMetaFromLive(data, frame), "best", REF_STEP_M, state.knownApex);
   if (!payload) return;
 
   sessionBestSaved = lap.lapTime;
@@ -841,6 +946,7 @@ function maybeResetSession(frame: CoachFrame): void {
   drillPredict = createPredictiveState();
   resetStint(stint);
   resetRisk(risk);
+  lineJudge = createLineJudge();
   hist = createSessionHistory();
   recentDiags = [];
   lastDiagByUid = new Map();
@@ -851,10 +957,29 @@ function maybeResetSession(frame: CoachFrame): void {
   lastInPits = frame.inPits;
   sessionBestSaved = Infinity; // la meilleure réf de session se rejoue à neuf
   recallDone = false; // le rappel inter-sessions se redonne une fois
+  drillNoneSaid = false;
+  // Les cibles « ton virage » du Drill se reconstruisent pour la nouvelle séance
+  // (sinon elles ne revenaient qu'au prochain chargement de référence).
+  refreshDrillPredict();
 }
+
+/** Le relais précédent était celui d'un coéquipier (ou de l'IA). */
+let teammateStint = false;
 
 function onLive(data: LiveData): void {
   lastData = data;
+  // Coéquipier (ou IA) au volant pendant son relais : ses tours ne nourrissent ni les
+  // références du coach, ni la dérive par virage.
+  if (!playerAtWheel(data.standings.find((s) => s.is_player)?.control)) {
+    teammateStint = true;
+    return;
+  }
+  if (teammateStint) {
+    // Reprise du volant : les coupures de piste comptées pendant le relais du
+    // coéquipier ne sont pas les tiennes (le compteur du jeu est par voiture).
+    teammateStint = false;
+    risk.lastTrackLimits = -1;
+  }
   const frame = frameFromLive(data);
   if (!frame) return;
   // Le coach parle aussi hors page Live : c'est lui qui nourrit alors la garde « pilote
@@ -876,30 +1001,43 @@ function onLive(data: LiveData): void {
     flushSession(comboTrack, comboCarModel, true);
   }
   // Nouveau relais au **front de sortie** des stands (§12, P5.3) : la dérive `vmin`
-  // se juge par rapport au début de ce relais, et un conseil out-lap est armé.
+  // se juge par rapport au début de ce relais.
   if (stintActive && lastInPits && !frame.inPits) {
-    resetStint(stint, { outLap: true });
+    resetStint(stint);
   }
   lastInPits = frame.inPits;
 
-  // Coaching de stint (§12, P5.3) : prudence out-lap (pneus froids) puis lift & coast
-  // si le carburant est juste, délivré sur une fenêtre haute charge (fin de ligne
+  // Coaching de stint (§12, P5.3) : lift & coast quand on finit sans arrêt mais
+  // juste (essence ou énergie virtuelle, comme l'ingénieur), délivré sur une fenêtre haute charge (fin de ligne
   // droite). Hors chemin critique — canal `coach` distinct du diagnostic par virage.
+  // Consommation à pleins gaz (essais) : base de l'économie du lever de pied mesuré.
+  if (stintActive && inPractice(frame) && data.telemetry) {
+    const ve = data.extended?.virtual_energy ?? 0;
+    noteLiftFrame(lift, {
+      dist: frame.dist,
+      throttle: frame.throttle,
+      fuel: data.telemetry.fuel,
+      energy: ve > 0 ? ve : null,
+      inPits: frame.inPits,
+    });
+  }
   if (stintActive && !frame.inPits) {
-    const out = takeOutLapAdvice(stint);
-    if (out) queueSide({ ch: "stint", adv: out, at: frame.elapsed });
-    const strat = computeStrategy(data.session, data.player, data.telemetry);
-    // Manque de carburant **rattrapable** en levant le pied (cf. `liftCoastShortfall`).
-    // On ne compare plus au besoin jusqu'à la fin de session : dans une course à
-    // ravitaillement obligatoire, ce besoin est hors de portée dès le 1ᵉʳ tour et
-    // le conseil tombait en boucle pendant toute la course.
-    const shortfallLaps = strat
-      ? liftCoastShortfall(strat.sessionLapsLeft, strat.fuelLapsRemaining)
-      : null;
+    const strat = computeStrategy(data.session, data.player, data.telemetry, lapsBehindLeader(data));
+    // Autonomie effective de l'ingénieur (`pitWindow`). Arrêt requis → c'est sa
+    // fenêtre d'arrêt qui parle, le coach se tait (cf. `liftCoastMargin`).
+    const lapsLeft = strat?.sessionLapsLeft ?? null;
+    const pw =
+      data.player && data.telemetry
+        ? pitWindow(data.player.total_laps, data.telemetry.fuel_laps_remaining, energyLaps(data), lapsLeft)
+        : null;
+    const marginLaps = liftCoastMargin(lapsLeft, pw?.rangeLaps ?? null);
     const fuel = fuelAdvice(stint, {
-      shortfallLaps,
+      marginLaps,
+      energy: pw?.limitedBy === "energy",
       lapNum: frame.lapNum,
       onThrottle: frame.throttle > 90,
+      // En course : le virage le moins coûteux mesuré en essais sur ce combo.
+      best: inPractice(frame) ? null : cheapestLift(lift, pw?.limitedBy === "energy"),
     });
     if (fuel) queueSide({ ch: "stint", adv: fuel, at: frame.elapsed });
   }
@@ -908,11 +1046,13 @@ function onLive(data: LiveData): void {
   // → « pas rentable ». Compteur cumulé lu à chaque trame, attribué au dernier virage.
   if (riskActive) {
     const adv = recordTrackLimit(risk, frame.trackLimits, drivingCorner(frame.dist));
-    if (adv) queueSide({ ch: "risk", adv, at: frame.elapsed });
+    if (adv) holdRiskAdvice(risk, adv);
   }
   // Fenêtre de délivrance (§1) : évaluée **après** le pas moteur, `state.nextWin`
   // pointe alors le prochain virage à venir (borne de la fenêtre calme).
   const trackLengthM = trackLengthFromRef();
+  // Découverte : pas de réf → longueur du tour annoncée par le jeu.
+  const lapLengthM = trackLengthM > 0 ? trackLengthM : (lastData?.session?.track_length ?? 0);
   const msg = stepCoachVoice(voice, frame, state.windows, state.nextWin, trackLengthM);
   if (msg) for (const l of speakListeners) l(msg, state);
   // Canaux secondaires (relais, risque, drill, rappel) : même fenêtre calme, et
@@ -923,14 +1063,14 @@ function onLive(data: LiveData): void {
   // hors Drill. Jamais de prédictif permanent quand une réf existe (dépendance §8)
   // → gate `ref === null` (= mode `discovery`, seul mode qui porte `predictive`).
   if (!drillActive && state.ref === null && policyFor(modeFromSession(frame.sessionNum, false)).predictive) {
-    const pmsg = stepPredictive(predict, frame);
+    const pmsg = stepPredictive(predict, { ...frame, trackLength: lapLengthM });
     if (pmsg) for (const l of predictListeners) l(pmsg);
   }
 
   // Callouts prédictifs Drill (§8, P4.2) : « ton virage » avant chaque virage
   // travaillé, à **chaque** tour (sans fade). Fonctionne avec réf présente.
   if (drillActive && drillPredict.targets.length) {
-    const dmsg = stepPredictive(drillPredict, frame, Infinity);
+    const dmsg = stepPredictive(drillPredict, { ...frame, trackLength: lapLengthM }, Infinity);
     if (dmsg) for (const l of predictListeners) l(dmsg);
   }
 }
@@ -950,11 +1090,15 @@ export async function startCoachService(): Promise<void> {
   drillPredict = createPredictiveState();
   stint = createStintState();
   risk = createRiskState();
+  lineJudge = createLineJudge();
+  lift = createLiftMeasure();
   hist = createSessionHistory();
   progression = [];
   objectives = [];
   recallLine = null;
   recallDone = false;
+  drillNoneSaid = false;
+  historyReady = false;
   lastInPits = false;
   lastSessionNum = -1;
   sessionBestSaved = Infinity;
@@ -983,6 +1127,8 @@ export async function startCoachService(): Promise<void> {
   // Option « détection fine des virages » lue avant la première réf, puis suivie à
   // chaud : la réf du combo est rechargée (fenêtres fines ou d'origine).
   await readConfigFlag(FLAG_FINE_CORNERS);
+  // Arrêté pendant la lecture : pas d'écouteur posé (il ne serait jamais retiré).
+  if (!started || token !== startToken) return;
   // Environnement sans fenêtre (tests node) : pas de suivi à chaud.
   globalThis.window?.addEventListener?.(CONFIG_FLAG_EVENT, onFineCornersChanged);
   const off = await live.onData(onLive);
@@ -1021,11 +1167,15 @@ export function stopCoachService(): void {
   drillPredict = createPredictiveState();
   stint = createStintState();
   risk = createRiskState();
+  lineJudge = createLineJudge();
+  lift = createLiftMeasure();
   hist = createSessionHistory();
   progression = [];
   objectives = [];
   recallLine = null;
   recallDone = false;
+  drillNoneSaid = false;
+  historyReady = false;
   lastInPits = false;
   lastSessionNum = -1;
   loadingCombo = "";
@@ -1056,6 +1206,11 @@ export function onCoachEvent(listener: Listener): () => void {
  * L'appelant formate via `t(live.<suffix>, vars)` et prononce (`speak`, priorité
  * `coach`). Renvoie le désabonnement.
  */
+/** L'interface n'a pas prononcé ce conseil : le coach l'oublie (pas de vérification ni de verdict). */
+export function coachTipUnsaid(msg: CoachVoiceMsg): void {
+  unsayTip(voice, msg);
+}
+
 export function onCoachSpeak(listener: SpeakListener): () => void {
   speakListeners.add(listener);
   return () => speakListeners.delete(listener);
@@ -1113,8 +1268,8 @@ export function onCoachDrillVerdict(listener: DrillVerdictListener): () => void 
 
 /**
  * Abonne un auditeur aux **conseils de stint** (§12, P5.3) : dérive de la vitesse
- * de passage (pneus qui fatiguent), lift & coast (carburant juste), prudence
- * out-lap. L'appelant localise (`t(live.<suffix>, vars)`), prononce (priorité
+ * de passage (pneus qui fatiguent), lift & coast (carburant juste).
+ * L'appelant localise (`t(live.<suffix>, vars)`), prononce (priorité
  * `coach`) et miroir widget. Renvoie le désabonnement.
  */
 export function onCoachStint(listener: StintListener): () => void {
@@ -1131,6 +1286,25 @@ export function onCoachStint(listener: StintListener): () => void {
 export function onCoachRisk(listener: RiskListener): () => void {
   riskListeners.add(listener);
   return () => riskListeners.delete(listener);
+}
+
+/** Abonnement aux conseils de trajectoire (corde manquée, piste inutilisée en sortie). */
+export function onCoachLine(listener: LineListener): () => void {
+  lineListeners.add(listener);
+  return () => lineListeners.delete(listener);
+}
+
+/**
+ * Lever de pied mesuré en essais, virage par virage (du moins cher au plus cher) :
+ * mètres levés en plus, temps perdu et essence / énergie économisées par tour.
+ */
+export function coachLiftReport(): LiftCornerResult[] {
+  return liftResults(lift);
+}
+
+/** Essais libres / test / warm-up (pas de qualif ni de course). */
+function inPractice(frame: CoachFrame): boolean {
+  return modeFromSession(frame.sessionNum, true) === "practice";
 }
 
 /**
@@ -1169,15 +1343,6 @@ export function setRiskMode(active: boolean): void {
   if (riskActive === active) return;
   riskActive = active;
   if (!active) risk = createRiskState();
-}
-
-/**
- * Coach rigoureux : un conseil se juge sur mesure (avant / après, test de Welch),
- * « oublie mon conseil » s'il nuit, virage clos s'il ne change rien ; `false` =
- * pédagogie historique (deux passages propres → « voilà, c'est ça »).
- */
-export function setCoachRigor(active: boolean): void {
-  rigorActive = active;
 }
 
 /**

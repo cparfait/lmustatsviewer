@@ -13,8 +13,9 @@ import { getPhrases, matchIntent } from "@/lib/spotterCommands";
 import { matchCards, radioCard, cardsContextText } from "@/lib/ai/knowledge/engineering-cards";
 import { factsBlock } from "@/lib/ai/facts";
 import { answerIntent } from "@/lib/engineer/answers";
+import { buildAnswer } from "@/lib/spotter";
 import { engineer } from "@/lib/engineer/state";
-import { RadioPolicy, type PolicyCtx } from "@/lib/engineer/policy";
+import { RadioPolicy, qualiFlyingLap, type PolicyCtx } from "@/lib/engineer/policy";
 import { RadioArbiter, type Candidate } from "@/lib/engineer/arbiter";
 import { applyLapPref, lapBudgetExempt, parseLapPrefs, questionDue, sessionKind } from "@/lib/engineer/prefs";
 import { TyreWearTracker, tyreChangePlan, WetnessTrend, WarmupTracker, isWetCompound } from "@/lib/engineer/tyres";
@@ -151,6 +152,15 @@ export function run(): void {
     w.push([99, 99, 99, 99]);
     eq(w.perLap(), [null, null, null, null], "pneus changés : pente réinitialisée");
 
+    // Choc au 4e tour : l'avant gauche perd 12 points d'un coup ; la pente reste ~2 %/tour.
+    const j = new TyreWearTracker();
+    for (const fl of [90, 88, 86, 74, 72, 70]) j.push([fl, 90, 90, 90]);
+    ok(Math.abs(j.measuredPerLap()[0]! - 2) < 1e-9, `chute brutale écartée de la pente — ${j.measuredPerLap()[0]}`);
+    // Usure forte mais régulière (4 %/tour) : rien n'est écarté.
+    const r = new TyreWearTracker();
+    for (let lap = 0; lap < 5; lap++) r.push([90 - 4 * lap, 90, 90, 90]);
+    ok(Math.abs(r.measuredPerLap()[0]! - 4) < 1e-9, "usure forte et régulière gardée");
+
     // 20 tours de relais : AVG 70 − 3×20 = 10 (falaise), AVD 70 − 40 = 30 (tient).
     const plan = tyreChangePlan([70, 70, 80, 85], [3, 2, 1, 1], 20, null);
     eq(plan.change, ["fl"], "seul l'avant gauche passe sous la falaise");
@@ -170,19 +180,30 @@ export function run(): void {
     ok(isWetCompound("Wet") && !isWetCompound("Medium"), "gomme pluie reconnue");
   }
   {
-    // Chauffe : meilleurs S2/S3 vus = 30,5/30,2 (le 1er instantané ne boucle aucun tour) ;
-    // tour de sortie S2/S3 = 33/31 (+3,3 s), tour suivant 101 vs 100 (+1 s).
+    // Chauffe : référence = médiane des tours 3 à 5 après l'arrêt (plein comparable),
+    // pas le meilleur tour de la séance (fait réservoir vide). Tour de sortie S2/S3 = 33/31,
+    // tour suivant 103 ; tours 3 à 5 : 102 / 101,8 / 102,2 (S2 31, S3 30,5).
     const wu = new WarmupTracker();
     const frame = (laps: number, stops: number, s2: number, s3: number, last: number, inPits = false) =>
-      data([st({ driver: "A", vehicle_class: "GT3", total_laps: laps, num_pitstops: stops, last_s2: s2, last_s3: s3, last_lap_time: last, best_lap_time: 100, in_pits: inPits })]);
+      data([st({ driver: "A", vehicle_class: "GT3", total_laps: laps, num_pitstops: stops, last_s2: s2, last_s3: s3, last_lap_time: last, best_lap_time: 99, in_pits: inPits })]);
     wu.push(frame(5, 0, 30, 30, 100), true);
-    wu.push(frame(6, 0, 30.5, 30.2, 100.7), true);
     wu.push(frame(7, 0, 31, 40, 110), true); // tour d'entrée
     wu.push(frame(7, 1, 31, 40, 110, true), true); // arrêt compté
     wu.push(frame(8, 1, 33, 31, 125), true); // tour de sortie
-    const got = wu.push(frame(9, 1, 30.5, 30.5, 101), true);
-    eq(got.length, 1, "une mesure de chauffe");
-    ok(Math.abs(got[0].seconds - 4.3) < 1e-9, `chauffe = 3,3 s (sortie) + 1 s (tour suivant) — ${got[0]?.seconds}`);
+    eq(wu.push(frame(9, 1, 31, 30.5, 103), true).length, 0, "tour suivant : on attend la référence");
+    wu.push(frame(10, 1, 31, 30.5, 102), true);
+    wu.push(frame(11, 1, 31.2, 30.4, 101.8), true);
+    const got = wu.push(frame(12, 1, 30.9, 30.6, 102.2), true);
+    eq(got.length, 1, "une mesure de chauffe après le 5e tour");
+    ok(Math.abs(got[0].seconds - 3.5) < 1e-9, `chauffe = 2 s (S2) + 0,5 s (S3) + 1 s (tour suivant), sans l'effet du plein — ${got[0]?.seconds}`);
+    // Le meilleur tour de la séance (99 s) n'entre plus en compte : l'ancienne méthode aurait donné 2,5 + 0,5 + 4 = 7 s.
+    const wu2 = new WarmupTracker();
+    const f2 = (laps: number, stops: number, last: number, inPits = false) => data([st({ driver: "B", vehicle_class: "GT3", total_laps: laps, num_pitstops: stops, last_s2: 31, last_s3: 30.5, last_lap_time: last, best_lap_time: 99, in_pits: inPits })]);
+    wu2.push(f2(3, 0, 100), true);
+    wu2.push(f2(3, 1, 100, true), true);
+    wu2.push(f2(4, 1, 120), true);
+    wu2.push(f2(5, 1, 103), false);
+    eq([wu2.push(f2(6, 1, 102), true), wu2.push(f2(7, 1, 102), true), wu2.push(f2(8, 1, 102), true)].flat().length, 0, "neutralisation pendant la mesure : rien");
     eq(wu.median("GT3"), null, "médiane : 2 mesures minimum");
   }
 
@@ -262,6 +283,15 @@ export function run(): void {
     eq(q.filter([cand("gap:ahead"), cand("lap:time")], qc({ qualiFlying: true })).length, 0, "tour lancé de qualif : silence situation/confort");
     eq(q.filter([cand("flag:yellow")], qc({ qualiFlying: true })).length, 1, "la sécurité passe");
     eq(q.filter([cand("lap:time")], qc({ qualiFlying: false })).length, 1, "hors tour lancé : chrono dit");
+    eq(q.filter([cand("pressure:hot"), cand("insights:brake")], qc({ qualiFlying: true })).length, 0, "tour lancé : les conseils attendent la fin du tour");
+    eq(q.filter([cand("lap:cancelled"), cand("fuel:low")], qc({ qualiFlying: true })).length, 2, "tour lancé : tour annulé et carburant passent");
+    const ql = { session: 6, inPits: false, outLap: false, lapDist: 2500, trackLen: 5000, elapsedS: 52, refLapS: 100 };
+    eq(qualiFlyingLap(ql), true, "tour lancé dans le rythme");
+    eq(qualiFlyingLap({ ...ql, elapsedS: 56 }), false, "tour manifestement perdu (> réf × part × 1,05 + 2,5 s) : radio normale");
+    eq(qualiFlyingLap({ ...ql, session: 10 }), false, "en course : jamais");
+    const rc = (o: Partial<PolicyCtx>) => ctx(500, { isRace: true, ...o });
+    eq(new RadioPolicy().filter([cand("lap:time")], rc({ raceOutLap: true })).length, 0, "tour de sortie après l'arrêt : le confort attend");
+    eq(new RadioPolicy().filter([cand("flag:yellow")], rc({ raceOutLap: true })).length, 1, "… la sécurité passe");
   }
 
   section("radio.prefs");
@@ -306,6 +336,31 @@ export function run(): void {
     ok(answerIntent("sessionBest", multi, t, { ...o, classPositions: false }).startsWith("live.spSessionBest{"), "réglage coupé : toutes classes");
     ok(answerIntent("sessionBest", multi, t, { ...o, classPositions: true, entities: { overall: true } }).startsWith("live.spSessionBest{"), "« au général » : toutes classes");
     ok(answerIntent("sessionBest", data([me]), t, { ...o, classPositions: true }).startsWith("live.spSessionBestMe{"), "une seule classe : phrase d'avant");
+    // « Qui est P1 ? » et « qui mène ? » suivent le même réglage « positions dans la classe ».
+    const multi2 = data([{ ...quick, position: 1 }, { ...me, position: 2 }]);
+    const pos1 = { ...o, entities: { pos: 1 } };
+    ok(answerIntent("positionOf", multi2, t, { ...pos1, classPositions: true }).startsWith("live.spPositionMe"), "P1 dans ma classe : moi");
+    ok(answerIntent("positionOf", multi2, t, { ...pos1, classPositions: false }).startsWith("live.spPositionOf"), "réglage coupé : P1 au général");
+    ok(answerIntent("classLeader", multi2, t, { ...o, classPositions: false }).startsWith("live.spClassLeader{"), "réglage coupé : leader au général");
+    ok(answerIntent("classLeader", multi2, t, { ...o, classPositions: true }).startsWith("live.spClassLeaderMe"), "réglage actif : leader de ma classe");
+  }
+
+  section("radio.fuelEnergy");
+  {
+    // Hypercar : « combien d'essence ? » parle d'énergie quand c'est elle qui limite.
+    engineer.energy.reset();
+    const hyper = (done: number, behind = 0) =>
+      data([st({ driver: "Me", is_player: true, laps_behind_leader: behind, total_laps: done })], {
+        session: { track: "Spa", session: 10, session_time: 600, end_et: 0, max_laps: 30, num_vehicles: 1, track_length: 7000, game_phase: 5 },
+        player: { driver: "Me", position: 1, total_laps: done, best_lap_time: 100, last_lap_time: 101, last_sectors: [0, 0, 0], best_sectors: [0, 0, 0], lap_delta: 0, num_pitstops: 0, num_penalties: 0, pit_state: 0, flag: 0 },
+        telemetry: { fuel: 60, fuel_consumption: 3, fuel_laps_remaining: 20 },
+        extended: { virtual_energy: 0.5, boost_state: 1, state_of_charge: 50 },
+        rest: { pit: { state: "fresh", age_ms: 0, data: { energy_per_lap: 0.05 } } },
+      } as unknown as Partial<LiveData>);
+    const o = { pitLossSec: 60, fuelReserveLaps: 1 };
+    eq(answerIntent("fuel", hyper(22), t, o), 'live.spEnergyToEnd{"n":2}', "énergie : 10 tours pour 8 restants");
+    eq(answerIntent("fuel", hyper(21, 1), t, o), 'live.spEnergyToEnd{"n":2}', "attardé d'un tour : un tour de moins à faire");
+    eq(answerIntent("fuel", hyper(15), t, o), 'live.spEnergyShort{"pct":25}', "énergie courte : 25 % à ajouter");
   }
 
   section("ai.knowledge");
@@ -379,5 +434,18 @@ export function run(): void {
     const txt = answerIntent("rivalStops", d, t, { pitLossSec: 60, fuelReserveLaps: 1, norm: "quand s arrete le leader" });
     ok(txt.includes("live.spRStops") && txt.includes("live.spRStint") && txt.includes("live.spRNext") && txt.includes("live.spRLeft"), `réponse complète — ${txt}`);
     engineer.resetSession();
+  }
+
+  section("point de piste : gomme");
+  {
+    const w = { air_temp: 21, track_temp: 30, rain: 0 } as unknown as LiveData["weather"];
+    const me = [st({ driver: "Me", is_player: true })];
+    const ans = (lvl: number | null, rain = 0) =>
+      buildAnswer("weather", data(me, { weather: { ...w!, rain }, extended: { track_grip_level: lvl } as unknown as LiveData["extended"] }), t);
+    ok(ans(3).endsWith(", live.spRubber3"), "piste sèche : niveau de gomme ajouté");
+    ok(ans(0).endsWith(", live.spRubber0"), "piste verte dite");
+    ok(!ans(null).includes("spRubber"), "gomme inconnue : rien");
+    ok(!ans(9).includes("spRubber"), "hors bornes : rien");
+    ok(!ans(3, 0.5).includes("spRubber"), "sous la pluie : la pluie seulement");
   }
 }

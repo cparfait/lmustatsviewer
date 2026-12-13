@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { CoachQuestionMenu } from "@/components/CoachQuestionMenu";
+import { CoachQuestionIdeas, CoachQuestionIdeasToggle, CoachQuestionMenu } from "@/components/CoachQuestionMenu";
 import { driverNamesOf } from "@/lib/ai/driverNames";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,10 +23,12 @@ import {
   Target,
   Youtube,
   ExternalLink,
+  History,
+  Trash2,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
+import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { TableTitle } from "@/components/TableTitle";
 import { Input } from "@/components/ui/input";
@@ -51,7 +53,9 @@ import {
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { buildTrackKnowledgeText } from "@/lib/ai/knowledge/track-knowledge";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
-import type { LapLinks } from "@/lib/ai/lapLinks";
+import { exportLinks, importLinks, keptLapLinks, type LapLinks } from "@/lib/ai/lapLinks";
+import { deleteChat, loadChats, newChatId, purgeChats, saveChat, type SavedChat } from "@/lib/ai/chatHistory";
+import { confirmDialog } from "@/stores/dialogs";
 import { registerCoachDictation } from "@/lib/coachDictation";
 import { splitCharts } from "@/lib/ai/coachCharts";
 import { CoachChart } from "@/components/CoachChart";
@@ -88,6 +92,7 @@ import { capContext } from "@/lib/ai/context/budget";
 import { announceAnswer, cancelSpeech, speak } from "@/lib/voice";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { writtenDriverName } from "@/lib/driverName";
+import coachMascot from "@/assets/coach/coach-mascot.png";
 
 /** Nombre de tours d'historique envoyés (en plus du 1er message qui porte le contexte). */
 const HISTORY_TAIL = 8;
@@ -225,6 +230,10 @@ function AssistantTurn({
  */
 /** Fil de conversation par cible (`resetKey`), le temps de la session de l'app. */
 const threadCache = new Map<string, Turn[]>();
+/** Lecture automatique des réponses (choix gardé sur ce PC). */
+const AUTO_READ_KEY = "coach.autoRead";
+/** Discussion de l'historique à laquelle appartient le fil en cours, par cible. */
+const chatIdCache = new Map<string, string>();
 
 /** Analyse préréglée affichée en tuile dans CoachPanel. */
 export interface CoachPreset {
@@ -250,9 +259,15 @@ export function CoachPanel({
   presets,
   questionScope = "session",
   initialAsk,
+  history = false,
+  onThreadSwitch,
 }: {
+  /** Historique des discussions (page Coach) : chaque discussion est gardée sur ce PC. */
+  history?: boolean;
+  /** Fil remplacé (discussion rouverte depuis l'historique) : la page oublie ce qu'elle a déjà envoyé. */
+  onThreadSwitch?: () => void;
   /** Question envoyée d'office à l'ouverture (page Setups : « Créer avec le coach »), voiture imposée si connue. */
-  initialAsk?: { question: string; forced?: { car: string; carClass: string; circuit: string | null } };
+  initialAsk?: { question: string; forced?: { car: string; carClass: string; circuit: string | null }; fresh?: boolean };
   /** Liste des « Idées de questions » : « general » hors séance (page Coach). */
   questionScope?: "session" | "general";
   /** Analyses préréglées (page Coach : « Bilan complet ») : une tuile chacune. */
@@ -368,7 +383,15 @@ export function CoachPanel({
   const [reading, setReading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [question, setQuestion] = useState("");
-  const [autoRead, setAutoRead] = useState(false); // B2 : lecture phrase-par-phrase en stream
+  // B2 : lecture phrase par phrase pendant la réponse. Active par défaut (demande du
+  // 2026-12-13), le choix du bouton casque est gardé d'une fois sur l'autre.
+  const [autoRead, setAutoReadState] = useState(() => localStorage.getItem(AUTO_READ_KEY) !== "false");
+  const toggleAutoRead = () => {
+    const next = !autoRead;
+    localStorage.setItem(AUTO_READ_KEY, String(next));
+    if (!next) cancelSpeech(); // coupée en pleine lecture : elle se tait tout de suite
+    setAutoReadState(next);
+  };
   const [sttOk, setSttOk] = useState(false); // B1 : reconnaissance vocale dispo
   const [recording, setRecording] = useState(false);
   const [notes, setNotes] = useState<CoachNote[]>([]); // objectifs épinglés du combo
@@ -396,6 +419,32 @@ export function CoachPanel({
   // Pilotes nommés dans les données envoyées (1er message du fil) : mis en valeur dans les réponses.
   const firstContent = thread[0]?.content ?? "";
   const driverNames = useMemo(() => driverNamesOf(firstContent), [firstContent]);
+
+  // ── Historique des discussions (page Coach) ──
+  const [chats, setChats] = useState<SavedChat<Turn>[]>(() => (history ? loadChats<Turn>(resetKey) : []));
+  const [showHistory, setShowHistory] = useState(false);
+  const chatIdRef = useRef(chatIdCache.get(resetKey) ?? newChatId());
+  chatIdCache.set(resetKey, chatIdRef.current);
+  // Longueur du fil déjà enregistrée : une discussion rouverte n'est pas réenregistrée
+  // (elle remonterait en tête de liste sans avoir changé).
+  const savedLenRef = useRef(thread.length);
+  useEffect(() => {
+    if (!history || busy) return;
+    const done = thread.filter((x) => x.role === "user" || x.content.trim());
+    if (done.length === savedLenRef.current || !done.some((x) => x.role === "assistant")) return;
+    savedLenRef.current = done.length;
+    const first = done[0];
+    const title = (first.display ?? first.content).replace(/\s+/g, " ").trim().slice(0, 120);
+    setChats(
+      saveChat(resetKey, {
+        id: chatIdRef.current,
+        title,
+        updatedAt: Date.now(),
+        turns: done,
+        links: lapLinks ? exportLinks(lapLinks) : undefined,
+      }),
+    );
+  }, [history, busy, thread, resetKey, lapLinks]);
 
   /** Contexte effectif : données + objectifs épinglés (le coach vérifie leur progression). */
   const resolveContext = async (question?: string, opts?: { skipSetupRequest?: boolean }) => {
@@ -502,9 +551,14 @@ export function CoachPanel({
   };
 
   /** B2 : lit à voix haute les phrases complètes apparues depuis le dernier appel. */
-  const speakNewSentences = (acc: string) => {
-    const ready = acc.slice(spokenRef.current);
-    const m = /^[\s\S]*[.!?\n]/.exec(ready); // jusqu'à la dernière ponctuation forte
+  const speakNewSentences = (acc: string, final = false) => {
+    let ready = acc.slice(spokenRef.current);
+    // Bloc ``` encore ouvert (graphique, objectifs en JSON) : on s'arrête devant, il sera
+    // retiré entier une fois refermé — jamais lu à voix haute.
+    const fences = ready.split("```").length - 1;
+    if (fences % 2 === 1 && !final) ready = ready.slice(0, ready.lastIndexOf("```"));
+    // Fin de réponse : la dernière phrase part même sans ponctuation finale.
+    const m = final ? (ready.trim() ? [ready] : null) : /^[\s\S]*[.!?\n]/.exec(ready); // jusqu'à la dernière ponctuation forte
     if (!m) return;
     const chunk = stripMarkdown(m[0]).trim();
     spokenRef.current += m[0].length;
@@ -571,6 +625,7 @@ export function CoachPanel({
         },
       });
       const answer = full || acc;
+      if (turn === turnRef.current && autoRead && answer.trim()) speakNewSentences(answer, true);
       if (turn === turnRef.current) {
         // Une réponse VIDE ne doit pas rester dans le fil : côté Anthropic, un
         // tour assistant vide fait échouer en 400 toutes les questions suivantes.
@@ -716,10 +771,16 @@ export function CoachPanel({
   const initialSent = useRef(false);
   useEffect(() => {
     if (!initialAsk || initialSent.current || !ready || reach !== "ok") return;
+    // Dictée au volant : la question ouvre une nouvelle discussion (l'ancienne reste dans
+    // l'historique). Fil vidé d'abord ; la question part au rendu suivant, sur le fil vide.
+    if (initialAsk.fresh && thread.length > 0) {
+      if (!busy) newChat();
+      return;
+    }
     initialSent.current = true;
     void ask(initialAsk.question, initialAsk.forced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialAsk, ready, reach]);
+  }, [initialAsk, ready, reach, thread.length, busy]);
 
   /**
    * Question toute prête : placée dans la zone de saisie, pas envoyée. Le premier
@@ -808,6 +869,8 @@ export function CoachPanel({
   };
 
   const hasThread = thread.length > 0;
+  // Page Coach : idées repliées par défaut (demande du 2026-12-13), ouvertes sur le bouton.
+  const [ideasOpen, setIdeasOpen] = useState(false);
 
   // Guide vidéo (lap guide) correspondant au combo — proposé en lien visible.
   const videoGuide = useMemo(
@@ -837,7 +900,11 @@ export function CoachPanel({
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-2 py-1.5">
         <span className="min-w-0 flex-1 basis-40 pl-1 text-[11px] text-muted-foreground/70">{t("coach.askHint")}</span>
         <div className="ml-auto flex items-center gap-1.5">
-          <CoachQuestionMenu onPick={placeQuestion} disabled={busy} scope={questionScope} />
+          {inline ? (
+            <CoachQuestionIdeasToggle open={ideasOpen} onToggle={() => setIdeasOpen((o) => !o)} disabled={busy} />
+          ) : (
+            <CoachQuestionMenu onPick={placeQuestion} disabled={busy} scope={questionScope} />
+          )}
           {sttOk && (
             <Button
               size="icon"
@@ -861,6 +928,16 @@ export function CoachPanel({
           </Button>
         </div>
       </div>
+      {inline && ideasOpen && (
+        <CoachQuestionIdeas
+          scope={questionScope}
+          disabled={busy}
+          onPick={(q) => {
+            placeQuestion(q);
+            setIdeasOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 
@@ -907,6 +984,50 @@ export function CoachPanel({
     setError(null);
     setOpen(false);
     setShowContext(false);
+    if (history) {
+      chatIdRef.current = newChatId();
+      chatIdCache.set(resetKey, chatIdRef.current);
+      savedLenRef.current = 0;
+      // Liens de la discussion quittée : la suivante reconstruit les siens.
+      if (lapLinks) importLinks(lapLinks, undefined);
+    }
+  };
+
+  /** Rouvre une discussion de l'historique : son fil et ses liens, prête à continuer. */
+  const openChat = (chat: SavedChat<Turn>) => {
+    if (busy || sendingRef.current) return;
+    cancelSpeech();
+    setReading(false);
+    turnRef.current += 1;
+    chatIdRef.current = chat.id;
+    chatIdCache.set(resetKey, chat.id);
+    savedLenRef.current = chat.turns.length;
+    if (lapLinks) importLinks(lapLinks, chat.links);
+    onThreadSwitch?.();
+    setThread(chat.turns);
+    threadCache.set(resetKey, chat.turns);
+    setError(null);
+    setShowContext(false);
+    setShowHistory(false);
+  };
+
+  const removeChat = (id: string) => {
+    setChats(deleteChat<Turn>(resetKey, id));
+    // La discussion affichée reste à l'écran ; si elle continue, elle sera réenregistrée à neuf.
+    if (id === chatIdRef.current) savedLenRef.current = 0;
+  };
+
+  const purgeHistory = async () => {
+    const ok = await confirmDialog({
+      title: t("coach.history.purgeTitle"),
+      message: t("coach.history.purgeConfirm", { count: chats.length }),
+      confirmLabel: t("coach.history.purge"),
+      destructive: true,
+    });
+    if (!ok) return;
+    purgeChats(resetKey);
+    setChats([]);
+    savedLenRef.current = 0;
   };
 
   /** Boutons du fil (arrêt, lecture auto, écouter, copier, épingler) : fenêtre et page Coach. */
@@ -933,7 +1054,7 @@ export function CoachPanel({
                   variant={autoRead ? "secondary" : "ghost"}
                   size="icon"
                   className="h-7 w-7"
-                  onClick={() => setAutoRead((v) => !v)}
+                  onClick={toggleAutoRead}
                   aria-label={t("coach.autoRead")}
                   title={t("coach.autoRead")}
                 >
@@ -978,7 +1099,20 @@ export function CoachPanel({
                     </div>
                   </div>
                 ) : (
-                  <div key={i}>
+                  <div key={i} className="flex gap-2.5">
+                    {/* Tête du coach : c'est lui qui répond (même personnage que l'attente). */}
+                    <span
+                      className="relative mt-1 h-10 w-10 shrink-0 overflow-hidden rounded-full bg-primary/10 ring-1 ring-primary/40"
+                      aria-hidden
+                    >
+                      <img
+                        src={coachMascot}
+                        alt=""
+                        draggable={false}
+                        className="absolute left-[-13px] top-[2px] w-[68px] max-w-none select-none"
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
                     <AssistantTurn
                       text={turn.content}
                       links={lapLinks}
@@ -990,6 +1124,7 @@ export function CoachPanel({
                       streaming={busy && i === thread.length - 1}
                     />
                     {thread[i - 1]?.setup && <CoachSetupCard draft={thread[i - 1].setup!} />}
+                    </div>
                   </div>
                 ),
               )}
@@ -1007,7 +1142,8 @@ export function CoachPanel({
                     role="status"
                     aria-live="polite"
                   >
-                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                    {/* Mascotte du coach (pose « réfléchit ») à la place de la roue d'attente. */}
+                    <img src={coachMascot} alt="" className="h-40 w-40 animate-bounce select-none [animation-duration:2s] sm:h-48 sm:w-48" draggable={false} />
                     <span className="text-2xl font-semibold text-foreground">{t("coach.analyzing")}</span>
                   </div>
                 ))}
@@ -1168,6 +1304,16 @@ export function CoachPanel({
               <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
             </a>
           )}
+          {history && (
+            <button
+              type="button"
+              onClick={() => setShowHistory((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <History className="h-3.5 w-3.5" />
+              {t("coach.history.title")} ({chats.length})
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void togglePreview()}
@@ -1177,6 +1323,62 @@ export function CoachPanel({
             {showContext ? t("coach.hideContext") : t("coach.showContext")}
           </button>
         </div>
+        {history && showHistory && (
+          <div className="mx-4 mb-4 rounded-md border bg-muted/20">
+            <div className="flex items-center gap-2 border-b px-3 py-1.5">
+              <span className="text-xs font-semibold">{t("coach.history.title")}</span>
+              <span className="text-[11px] text-muted-foreground">{t("coach.history.local")}</span>
+              {chats.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto h-7 gap-1.5 text-destructive hover:text-destructive"
+                  onClick={() => void purgeHistory()}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {t("coach.history.purge")}
+                </Button>
+              )}
+            </div>
+            {chats.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground">{t("coach.history.empty")}</p>
+            ) : (
+              <ul className="max-h-72 divide-y overflow-auto">
+                {chats.map((c) => (
+                  <li key={c.id} className="flex items-center gap-2 px-3 py-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openChat(c)}
+                      className={cn(
+                        "min-w-0 flex-1 text-left text-sm hover:text-primary disabled:opacity-50",
+                        c.id === chatIdRef.current && hasThread && "font-semibold text-primary",
+                      )}
+                      title={t("coach.history.open")}
+                    >
+                      <span className="block truncate">{c.title}</span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        {new Date(c.updatedAt).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" })}
+                        {" · "}
+                        {t("coach.history.answers", { count: c.turns.filter((x) => x.role === "assistant").length })}
+                      </span>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                      onClick={() => removeChat(c.id)}
+                      aria-label={t("coach.history.delete")}
+                      title={t("coach.history.delete")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {showContext && (
           <pre className="mx-4 mb-4 max-h-72 overflow-auto rounded-md border bg-muted/40 p-3 text-[11px] leading-snug">
             {previewText}
@@ -1219,19 +1421,18 @@ export function CoachPanel({
         // Coquille commune (audit 7.1) : Échap, focus confiné et rendu à la fermeture,
         // clic sur le voile, nom accessible.
         <Modal label={title ?? t("coach.title")} onClose={closeModal} className="p-2 sm:p-4">
-          <div className="relative flex max-h-[94vh] min-h-[min(60vh,100%)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-5 sm:py-3">
-              <div className="rounded-lg bg-primary/10 p-2">
-                <Brain className="h-4 w-4 text-primary" />
-              </div>
-              <div className="min-w-0 truncate font-semibold text-sm">{title ?? t("coach.title")}</div>
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
-                {toolbar}
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeModal} aria-label={t("coach.close")}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+          <ModalCard size="2xl" className="max-h-[94vh] min-h-[min(60vh,100%)]">
+            <ModalHeader
+              media={
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 ring-1 ring-primary/40">
+                  <img src={coachMascot} alt="" className="h-9 w-9 select-none" draggable={false} />
+                </div>
+              }
+              title={<span className="block truncate">{title ?? t("coach.title")}</span>}
+              actions={toolbar}
+              onClose={closeModal}
+              className="px-3 sm:px-5"
+            />
 
             <div className="flex-1 space-y-5 overflow-auto px-3 py-4 sm:px-6 sm:py-5">
               {threadBody}
@@ -1267,7 +1468,7 @@ export function CoachPanel({
                 <span className="hidden sm:inline">{t("coach.send")}</span>
               </Button>
             </div>
-          </div>
+          </ModalCard>
         </Modal>
       )}
     </div>
@@ -1358,7 +1559,9 @@ export function AICoachPanel({
   // Mémoire longitudinale : historique du combo (PB, tendance secteurs) depuis SQLite.
   const [historyText, setHistoryText] = useState("");
   // Temps cités dans cet historique → leur session (liens dans les réponses).
-  const lapLinks = useMemo<LapLinks>(() => new Map(), [detail]);
+  // Gardés par séance le temps de la session de l'app, comme le fil (liens au retour).
+  const sessionId = detail.session.id;
+  const lapLinks = useMemo<LapLinks>(() => keptLapLinks(`session-${sessionId}`), [sessionId]);
   useEffect(() => {
     let cancelled = false;
     setHistoryText("");

@@ -40,11 +40,14 @@ export const RADIO_EXTRAS = [
   "limitsPace",
   // Demande d'un utilisateur (2026-12-09) : abandon d'une voiture devant.
   "retirements",
+  // Pilote qui touche souvent, tout près (2026-12-13) : désactivé par défaut.
+  "riskyDrivers",
 ] as const;
 export type RadioExtra = (typeof RADIO_EXTRAS)[number];
 
 export const EXTRAS_OFF_BY_DEFAULT: readonly RadioExtra[] = [
   "driverSwap",
+  "riskyDrivers",
 ];
 
 export const DEFAULT_EXTRAS: Record<RadioExtra, boolean> = Object.fromEntries(

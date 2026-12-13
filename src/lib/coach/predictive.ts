@@ -150,6 +150,12 @@ export interface PredictiveFrame {
   lapNum: number;
   /** En stand / pit-lane → pas de callout. */
   inPits: boolean;
+  /**
+   * Longueur du tour (m), si connue. Permet d'annoncer le **premier** virage du
+   * tour suivant avant la ligne quand son freinage est trop proche de la ligne
+   * pour laisser le temps de parler après elle.
+   */
+  trackLength?: number;
 }
 
 export interface PredictiveState {
@@ -161,6 +167,8 @@ export interface PredictiveState {
   lapNum: number;
   /** Callouts déjà émis sur le tour courant (un par virage/tour). */
   firedThisLap: Set<string>;
+  /** Callouts émis avant la ligne pour le tour **suivant** (virage 1). */
+  firedNextLap: Set<string>;
   /** Nb total d'émissions par virage sur la session (fade §8). */
   calledCount: Map<string, number>;
 }
@@ -171,6 +179,7 @@ export function createPredictiveState(): PredictiveState {
     builtFromCount: 0,
     lapNum: -1,
     firedThisLap: new Set(),
+    firedNextLap: new Set(),
     calledCount: new Map(),
   };
 }
@@ -198,6 +207,7 @@ export function setPredictiveTargets(
   st.targets = targets;
   st.builtFromCount = fromCount;
   st.firedThisLap = new Set();
+  st.firedNextLap = new Set();
 }
 
 /**
@@ -218,7 +228,9 @@ export function stepPredictive(
   // Bascule de tour → nouveau budget (un callout par virage et par tour).
   if (frame.lapNum !== st.lapNum) {
     st.lapNum = frame.lapNum;
-    st.firedThisLap = new Set();
+    // Le virage 1 déjà annoncé avant la ligne compte pour ce nouveau tour.
+    st.firedThisLap = st.firedNextLap;
+    st.firedNextLap = new Set();
   }
   if (st.targets.length === 0) return null;
   if (frame.inPits || frame.speed < MIN_SPEED_KMH) return null;
@@ -233,6 +245,9 @@ export function stepPredictive(
     // dans sa fenêtre de déclenchement, aucune plus lointaine ne l'est non plus.
     if (frame.dist < tgt.brakeDist - lead) return null;
     if (st.firedThisLap.has(tgt.corner_uid)) return null;
+    // Distance déjà repartie de zéro alors que le numéro de tour n'a pas encore
+    // basculé : ce virage a déjà été annoncé avant la ligne.
+    if (st.firedNextLap.has(tgt.corner_uid)) return null;
     if ((st.calledCount.get(tgt.corner_uid) ?? 0) >= fadeMax) return null; // fade
     st.firedThisLap.add(tgt.corner_uid);
     st.calledCount.set(tgt.corner_uid, (st.calledCount.get(tgt.corner_uid) ?? 0) + 1);
@@ -241,6 +256,22 @@ export function stepPredictive(
       vars: tgt.vars,
       corner: tgt.n,
       corner_uid: tgt.corner_uid,
+    };
+  }
+  // Plus aucune zone devant soi sur ce tour : le premier virage du tour suivant,
+  // vu à travers la ligne (son freinage peut tomber avant la fin de la fenêtre).
+  const L = frame.trackLength ?? 0;
+  const first = st.targets[0];
+  if (L > 0 && first && frame.dist >= first.brakeDist + L - lead) {
+    if (st.firedNextLap.has(first.corner_uid)) return null;
+    if ((st.calledCount.get(first.corner_uid) ?? 0) >= fadeMax) return null;
+    st.firedNextLap.add(first.corner_uid);
+    st.calledCount.set(first.corner_uid, (st.calledCount.get(first.corner_uid) ?? 0) + 1);
+    return {
+      suffix: first.suffix,
+      vars: first.vars,
+      corner: first.n,
+      corner_uid: first.corner_uid,
     };
   }
   return null;

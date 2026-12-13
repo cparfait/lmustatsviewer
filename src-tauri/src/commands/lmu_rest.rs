@@ -23,6 +23,11 @@
 //! - État et conso des rivaux (`watch/standings`, `strategy/usage`) : en piste ou
 //!   au garage, jamais en pause ni aux menus. `usage` grossit avec la course, d'où
 //!   un plafond de corps à part ; son échec ne coupe jamais les autres routes.
+//! - Écran du jeu (`navigation/state`) : en séance avec `sessionInfo` ; aux
+//!   menus, **seule** route lue, toutes les 5 s, une minute après l'apparition
+//!   du processus du jeu (jamais pendant son lancement). Tant que le jeu dit
+//!   charger, rien d'autre que cet écran et `sessionInfo` (D-65).
+//! - Phase de la séance (`sessions/GetGameState`) : en séance seulement.
 //! - Chaque valeur porte un état de fraîcheur : absent / vide / invalide /
 //!   périmé (> 8 s) / frais. Le front ne se sert que des valeurs fraîches et
 //!   retombe sinon sur son comportement d'avant (mémoire partagée, `.wet`…).
@@ -96,6 +101,28 @@ pub const ROUTE_STRATEGY: &str = "/rest/strategy/overall";
 /// Écran de gestion des pneus (`tireInventory: {newTires, maxAvailableTires}`) :
 /// stock de pneus neufs. Écran du jeu : lu en piste seulement.
 pub const ROUTE_TIRES: &str = "/rest/garage/UIScreen/TireManagement";
+/// Freins (`garage/brakeinfo`) : 4 nombres (AVG, AVD, ARG, ARD), épaisseur restante
+/// en m : vérifié en jeu le 2026-12-13 (0,038 → 0,036 à l’avant en une séance, 0,032 à l’arrière). Lue en piste seulement (écran du garage), toutes
+/// les minutes ; la première réponse brute va au journal pour en vérifier le sens.
+pub const ROUTE_BRAKES: &str = "/rest/garage/brakeinfo";
+/// État de l'interface du jeu (`{state: {navigationState, gameSession},
+/// loadingStatus: {loading, percentage, track: {sceneDesc}}}`) : écran affiché
+/// (`NAV_MAIN_MENU`, `NAV_EVENT`, `NAV_REALTIME`…) et chargement en cours. Route
+/// que l'interface web du jeu interroge elle-même pour son écran de chargement :
+/// seule route lue aux menus (cf. `menu_probe_due`). Forme capturée le 2026-12-13
+/// au menu (LMU 1.5, ~5 Ko : `loadingData` est un JSON en texte, ignoré).
+pub const ROUTE_NAV: &str = "/navigation/state";
+/// Phase de la séance selon le jeu (`gamePhase` : `GPHASE_BEFORE`, `GPHASE_GREEN`,
+/// `GPHASE_CHECKERED`…), moniteur affiché (`inMonitor`), pilote aux commandes
+/// (`inControlOfVehicle`), course finie (`raceFinished`), relais multiples
+/// (`MultiStintState`). Lue en séance seulement, comme `sessions/weather`.
+pub const ROUTE_GAME_STATE: &str = "/rest/sessions/GetGameState";
+/// Délai, après l'apparition du jeu (mémoire partagée), avant la première lecture
+/// de `navigation/state` aux menus : le plantage relevé au lancement (2026-10-16)
+/// survenait vers 15 s, pendant `Game::Setup`.
+pub const MENU_PROBE_AFTER_LAUNCH: Duration = Duration::from_secs(60);
+/// Cadence de `navigation/state` aux menus.
+const EVERY_MENU_PROBE: Duration = Duration::from_secs(5);
 /// Messages gardés (les plus récents) et longueur max d'un message.
 pub const CHAT_KEEP: usize = 20;
 pub const CHAT_MAX_CHARS: usize = 300;
@@ -339,6 +366,11 @@ pub struct WeekendWeather {
 pub struct SessionSettings {
     pub fuel_mult: Option<f64>,
     pub tire_mult: Option<f64>,
+    /// Qualif privée (`SESSSET_private_qual`) : chacun roule seul, les autres voitures
+    /// du classement sont des fantômes (positions publiées, aucune présence en piste).
+    pub private_qual: Option<bool>,
+    /// Essais privés (`SESSSET_private_prac`), même conséquence.
+    pub private_prac: Option<bool>,
 }
 
 /// Une ligne de `getPlayerGarageData` : bornes d'un réglage.
@@ -422,6 +454,13 @@ pub struct TireStock {
     pub max_tires: i64,
 }
 
+/// Freins selon `garage/brakeinfo` : nombres lus dans l'ordre de la réponse :
+/// 4 valeurs, une par roue, épaisseur restante en mètres.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct BrakeInfo {
+    pub values: Vec<f64>,
+}
+
 /// Un message du chat du jeu.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ChatLine {
@@ -455,6 +494,58 @@ pub struct GameTrackMap {
     pub spots: Vec<(i64, [f64; 2])>,
 }
 
+/// Écran du jeu, déduit de `navigation/state`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GameScreen {
+    /// Chargement en cours (`loadingStatus.loading`), quel que soit l'écran.
+    Loading,
+    /// Menu principal (`NAV_MAIN_MENU`).
+    MainMenu,
+    /// Écrans d'une épreuve chargée hors pilotage : moniteur, garage, réglages
+    /// (`NAV_EVENT*`, `NAV_GARAGE`, `NAV_TUNING`, `NAV_LIVERY_EDITOR`).
+    Event,
+    /// Vue de pilotage (`NAV_REALTIME`).
+    Realtime,
+    /// Autre écran `NAV_*` (menus secondaires).
+    OtherMenu,
+    /// Réponse sans écran lisible.
+    Unknown,
+}
+
+/// `navigation/state`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct GameNav {
+    /// Écran brut (`NAV_MAIN_MENU`…), vide si absent.
+    pub navigation_state: String,
+    /// Séance brute selon l'interface (`PRACTICE1`, `QUALIFY1`, `RACE1`…), vide si absente.
+    /// Relevé 2026-12-13 : garde la **dernière** séance une fois revenu au menu.
+    pub game_session: String,
+    /// État interne brut (`GSTATE_SETUP`…), vide si absent.
+    pub game_state: String,
+    /// Build du jeu (`appBuild`, 15000 pour LMU 1.5).
+    pub app_build: Option<i64>,
+    /// `None` si le champ manque.
+    pub loading: Option<bool>,
+    /// Avancement du chargement, 0–1.
+    pub loading_pct: Option<f64>,
+    /// Scène du circuit en cours de chargement (`loadingStatus.track.sceneDesc`).
+    pub scene: Option<String>,
+    pub screen: GameScreen,
+}
+
+/// `sessions/GetGameState`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct GameState {
+    /// `GPHASE_*` brut, vide si absent.
+    pub game_phase: String,
+    pub in_monitor: Option<bool>,
+    pub in_control: Option<bool>,
+    pub race_finished: Option<bool>,
+    /// `MultiStintState` brut (`PAUSED_AI_IN_PIT`…), absent hors relais multiples.
+    pub multi_stint: Option<String>,
+}
+
 /// Instantané envoyé avec chaque trame `live-data` (compact : pas de garage).
 #[derive(Debug, Clone, Serialize)]
 pub struct LmuRestLive {
@@ -478,11 +569,17 @@ pub struct LmuRestLive {
     pub stops: RestField<Vec<TeamStop>>,
     /// Stock de pneus neufs du joueur (`TireManagement`).
     pub tires: RestField<TireStock>,
+    /// Freins (`garage/brakeinfo`), épaisseur restante par roue, en m.
+    pub brakes: RestField<BrakeInfo>,
     /// État seul des bornes de setup (données via `get_lmu_garage_bounds`).
     pub garage_state: Freshness,
     /// Pénalités en attente par voiture (flux « interface », `lmu_ui_socket.rs`) ;
     /// absent si le réglage est coupé ou le flux muet.
     pub ui_penalties: Option<Vec<crate::commands::lmu_ui_socket::SlotPenalties>>,
+    /// Écran du jeu (`navigation/state`), lu aussi aux menus.
+    pub nav: RestField<GameNav>,
+    /// Phase de la séance selon le jeu (`GetGameState`), en séance seulement.
+    pub game_state: RestField<GameState>,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -658,6 +755,32 @@ pub fn parse_tire_stock(v: &Value) -> Result<Parsed<TireStock>, ()> {
     let num = |k: &str| inv.get(k).and_then(|x| x.as_i64().or_else(|| x.as_f64().map(|f| f as i64)));
     let Some(new_tires) = num("newTires") else { return Ok(Parsed::Empty) };
     Ok(Parsed::Data(TireStock { new_tires, max_tires: num("maxAvailableTires").unwrap_or(-1) }))
+}
+
+/// `garage/brakeinfo` : tous les nombres finis de la réponse, dans l'ordre (tableau,
+/// objet ou imbrication peu profonde). Rien → vide.
+pub fn parse_brake_info(v: &Value) -> Result<Parsed<BrakeInfo>, ()> {
+    fn walk(v: &Value, depth: u8, out: &mut Vec<f64>) {
+        if depth > 3 || out.len() >= 16 {
+            return;
+        }
+        match v {
+            Value::Number(n) => {
+                if let Some(f) = n.as_f64().filter(|f| f.is_finite()) {
+                    out.push(f);
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|x| walk(x, depth + 1, out)),
+            Value::Object(o) => o.values().for_each(|x| walk(x, depth + 1, out)),
+            _ => {}
+        }
+    }
+    if !(v.is_array() || v.is_object()) {
+        return Err(());
+    }
+    let mut values = Vec::new();
+    walk(v, 0, &mut values);
+    Ok(if values.is_empty() { Parsed::Empty } else { Parsed::Data(BrakeInfo { values }) })
 }
 
 /// `watch/standings` : tableau d'une entrée par voiture, sans la conso.
@@ -1055,6 +1178,23 @@ fn setting_mult(v: &Value, name: &str) -> Option<f64> {
     }
 }
 
+/// Interrupteur `name` (`currentValue` ≠ 0, ou `stringValue` « On »). `None` = absent.
+fn setting_on(v: &Value, name: &str) -> Option<bool> {
+    let e = find_setting(v, name, 3)?;
+    if let Some(n) = e.get("currentValue").and_then(Value::as_f64) {
+        return Some(n != 0.0);
+    }
+    let s = match e {
+        Value::String(s) => s.as_str(),
+        _ => e.get("stringValue").and_then(Value::as_str)?,
+    };
+    match s.trim().to_ascii_lowercase().as_str() {
+        "on" | "true" | "1" => Some(true),
+        "off" | "false" | "0" => Some(false),
+        _ => None,
+    }
+}
+
 pub fn parse_session_settings(v: &Value) -> Result<Parsed<SessionSettings>, ()> {
     if !(v.is_object() || v.is_array()) {
         return if v.is_null() { Ok(Parsed::Empty) } else { Err(()) };
@@ -1062,8 +1202,72 @@ pub fn parse_session_settings(v: &Value) -> Result<Parsed<SessionSettings>, ()> 
     let s = SessionSettings {
         fuel_mult: setting_mult(v, "SESSSET_Fuel_Usage"),
         tire_mult: setting_mult(v, "SESSSET_Tire_Wear"),
+        private_qual: setting_on(v, "SESSSET_private_qual"),
+        private_prac: setting_on(v, "SESSSET_private_prac"),
     };
-    Ok(if s.fuel_mult.is_some() || s.tire_mult.is_some() { Parsed::Data(s) } else { Parsed::Empty })
+    let any = s.fuel_mult.is_some() || s.tire_mult.is_some() || s.private_qual.is_some() || s.private_prac.is_some();
+    Ok(if any { Parsed::Data(s) } else { Parsed::Empty })
+}
+
+/// Écran du jeu d'après `navigationState` et le drapeau de chargement.
+pub fn classify_screen(navigation_state: &str, loading: Option<bool>) -> GameScreen {
+    if loading == Some(true) {
+        return GameScreen::Loading;
+    }
+    match navigation_state {
+        "NAV_MAIN_MENU" => GameScreen::MainMenu,
+        "NAV_REALTIME" => GameScreen::Realtime,
+        "NAV_GARAGE" | "NAV_TUNING" | "NAV_LIVERY_EDITOR" => GameScreen::Event,
+        s if s.starts_with("NAV_EVENT") => GameScreen::Event,
+        s if s.starts_with("NAV_") => GameScreen::OtherMenu,
+        _ => GameScreen::Unknown,
+    }
+}
+
+/// `navigation/state` : `{state: {navigationState, gameSession}, loadingStatus:
+/// {loading, percentage, track: {sceneDesc}}}`. Sans écran ni drapeau de
+/// chargement lisible, la réponse est vide.
+pub fn parse_navigation(v: &Value) -> Result<Parsed<GameNav>, ()> {
+    as_object(v).ok_or(())?;
+    let state = v.get("state").unwrap_or(&Value::Null);
+    let status = v.get("loadingStatus").unwrap_or(&Value::Null);
+    let navigation_state = text(state, "navigationState");
+    let loading = status.get("loading").and_then(Value::as_bool);
+    if navigation_state.is_empty() && loading.is_none() {
+        return Ok(Parsed::Empty);
+    }
+    let loading_pct = num(status, "percentage").filter(|p| (0.0..=1.0).contains(p));
+    let scene = status
+        .get("track")
+        .map(|t| text(t, "sceneDesc"))
+        .filter(|s| !s.trim().is_empty());
+    let screen = classify_screen(&navigation_state, loading);
+    Ok(Parsed::Data(GameNav {
+        game_session: text(state, "gameSession"),
+        game_state: text(state, "gameState"),
+        app_build: state.get("appBuild").and_then(Value::as_i64),
+        navigation_state,
+        loading,
+        loading_pct,
+        scene,
+        screen,
+    }))
+}
+
+/// `sessions/GetGameState` : `{gamePhase, inMonitor, inControlOfVehicle,
+/// raceFinished, MultiStintState}`. Sans phase ni drapeau lisible, vide.
+pub fn parse_game_state(v: &Value) -> Result<Parsed<GameState>, ()> {
+    as_object(v).ok_or(())?;
+    let flag = |k: &str| v.get(k).and_then(Value::as_bool);
+    let game_phase = text(v, "gamePhase");
+    let in_monitor = flag("inMonitor");
+    let in_control = flag("inControlOfVehicle");
+    let race_finished = flag("raceFinished");
+    if game_phase.is_empty() && in_monitor.is_none() && in_control.is_none() && race_finished.is_none() {
+        return Ok(Parsed::Empty);
+    }
+    let multi_stint = Some(text(v, "MultiStintState")).filter(|s| !s.is_empty());
+    Ok(Parsed::Data(GameState { game_phase, in_monitor, in_control, race_finished, multi_stint }))
 }
 
 /// `watch/trackmap` : tableau de points `{type, x, y, z}`. Relevé : type 0 =
@@ -1249,7 +1453,10 @@ struct Store {
     chat: Slot<Vec<ChatLine>>,
     stops: Slot<Vec<TeamStop>>,
     tires: Slot<TireStock>,
+    brakes: Slot<BrakeInfo>,
     usage: Slot<HashMap<String, EnergyUse>>,
+    nav: Slot<GameNav>,
+    game_state: Slot<GameState>,
     reachable: bool,
     backoff: Duration,
 }
@@ -1269,14 +1476,19 @@ impl Store {
             chat: self.chat.view(now),
             stops: self.stops.view(now),
             tires: self.tires.view(now),
+            brakes: self.brakes.view(now),
             garage_state: self.garage.freshness(now),
             ui_penalties: crate::commands::lmu_ui_socket::penalties_view(),
+            nav: self.nav.view(now),
+            game_state: self.game_state.view(now),
         }
     }
 }
 
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
 static WORKER: AtomicBool = AtomicBool::new(false);
+/// `garage/brakeinfo` déjà consigné une fois au journal (cf. `ROUTE_BRAKES`).
+static BRAKES_LOGGED: AtomicBool = AtomicBool::new(false);
 /// Une séance est **chargée** dans le jeu (pas seulement la mémoire partagée
 /// présente) : rien n'est interrogé sinon. Cf. `set_sim_present`.
 static SIM_PRESENT: AtomicBool = AtomicBool::new(false);
@@ -1292,6 +1504,12 @@ static POLL_OFF_TRACK: AtomicBool = AtomicBool::new(false);
 static SETUP_TRACKING: AtomicBool = AtomicBool::new(true);
 /// Dernière lecture ponctuelle de chaque route de `ON_DEMAND_ROUTES`.
 static LAST_ON_DEMAND: Mutex<[Option<Instant>; 2]> = Mutex::new([None; 2]);
+/// Processus du jeu vu en dernier (cf. `observe_game_process`), partagé par la
+/// sonde des menus et les lectures ponctuelles hors pont (images de voitures).
+static GAME_PROC: Mutex<Option<GameProcess>> = Mutex::new(None);
+/// Dernier instantané des processus : au plus un toutes les `PROC_CHECK_EVERY`.
+static GAME_PROC_CHECKED: Mutex<Option<Instant>> = Mutex::new(None);
+const PROC_CHECK_EVERY: Duration = Duration::from_secs(5);
 
 fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> Option<R> {
     let mut g = STORE.lock().ok()?;
@@ -1323,6 +1541,83 @@ pub fn track_map() -> Option<GameTrackMap> {
 /// La mémoire partagée existe dès 9,4 s : ce n'est donc pas un signal suffisant.
 pub fn set_sim_present(present: bool) {
     SIM_PRESENT.store(present, Ordering::Relaxed);
+}
+
+/// Processus du jeu vu par le pont : PID et instant où on l'a vu apparaître.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameProcess {
+    pub pid: u32,
+    pub seen_at: Instant,
+}
+
+/// Suit le processus du jeu : un nouveau PID (lancement, relancement) repart de
+/// `now` ; plus de processus, plus rien.
+pub fn track_game_process(prev: Option<GameProcess>, pid: Option<u32>, now: Instant) -> Option<GameProcess> {
+    match (prev, pid) {
+        (_, None) => None,
+        (Some(p), Some(pid)) if p.pid == pid => Some(p),
+        (_, Some(pid)) => Some(GameProcess { pid, seen_at: now }),
+    }
+}
+
+/// Lecture de `navigation/state` aux menus (hors séance) : seulement quand le
+/// processus du jeu tourne depuis `MENU_PROBE_AFTER_LAUNCH`, jamais pendant son
+/// lancement. Un jeu déjà lancé quand l'app démarre attend aussi ce délai.
+pub fn menu_probe_due(game: Option<GameProcess>, now: Instant) -> bool {
+    game.is_some_and(|g| now.saturating_duration_since(g.seen_at) >= MENU_PROBE_AFTER_LAUNCH)
+}
+
+/// Processus du jeu à jour : instantané ToolHelp32 au plus toutes les 5 s, sinon
+/// la dernière valeur connue. Un nouveau PID repart de `now` (`track_game_process`).
+pub fn observe_game_process(now: Instant) -> Option<GameProcess> {
+    let due = GAME_PROC_CHECKED
+        .lock()
+        .ok()
+        .map(|mut last| {
+            let due = last.is_none_or(|t| now.saturating_duration_since(t) >= PROC_CHECK_EVERY);
+            if due {
+                *last = Some(now);
+            }
+            due
+        })
+        .unwrap_or(true);
+    let Ok(mut g) = GAME_PROC.lock() else { return None };
+    if due {
+        *g = track_game_process(*g, crate::commands::tools::lmu_process_id(), now);
+    }
+    *g
+}
+
+/// Une lecture **hors séance et hors pont** (catalogue, images) peut-elle viser
+/// le jeu ? Jeu lancé depuis au moins `MENU_PROBE_AFTER_LAUNCH` et pas en
+/// chargement selon `navigation/state` (`nav_loading`). En séance confirmée,
+/// toujours (le pont lui-même y lit `sessionInfo`).
+pub fn one_off_read_allowed(session_ready: bool, game: Option<GameProcess>, nav_loading: bool, now: Instant) -> bool {
+    if nav_loading {
+        return false;
+    }
+    session_ready || menu_probe_due(game, now)
+}
+
+/// `one_off_read_allowed` avec l'état courant. Pour les modules qui interrogent
+/// le jeu sans passer par le pont (`lmu_car_images`).
+pub fn one_off_read_allowed_now() -> bool {
+    let now = Instant::now();
+    one_off_read_allowed(session_ready(), observe_game_process(now), game_loading(), now)
+}
+
+/// Le jeu dit qu'il charge (`navigation/state` frais, `loading` vrai) : seules
+/// `navigation/state` et `sessionInfo` restent interrogées.
+pub fn blocked_while_loading(route: &str, loading: bool) -> bool {
+    loading && route != ROUTE_NAV && route != ROUTE_SESSION
+}
+
+fn game_loading() -> bool {
+    with_store(|s| {
+        s.nav.freshness(Instant::now()) == Freshness::Fresh
+            && s.nav.value.as_ref().is_some_and(|n| n.loading == Some(true))
+    })
+    .unwrap_or(false)
 }
 
 /// Position du joueur vue de la mémoire partagée (bloc Scoring).
@@ -1462,8 +1757,10 @@ struct Schedule {
 }
 
 /// `sessionInfo` d'abord : les autres routes en dépendent (`session_ready`).
-const ROUTES: [(&str, Duration); 13] = [
+const ROUTES: [(&str, Duration); 16] = [
     (ROUTE_SESSION, EVERY_FAST),
+    (ROUTE_NAV, EVERY_FAST),
+    (ROUTE_GAME_STATE, EVERY_FAST),
     (ROUTE_VEHICLE, EVERY_FAST),
     (ROUTE_PIT, EVERY_FAST),
     (ROUTE_WEATHER, EVERY_WEATHER),
@@ -1476,6 +1773,7 @@ const ROUTES: [(&str, Duration); 13] = [
     (ROUTE_CHAT, EVERY_CHAT),
     (ROUTE_STRATEGY, EVERY_STANDINGS),
     (ROUTE_TIRES, EVERY_WEATHER),
+    (ROUTE_BRAKES, EVERY_WEATHER),
 ];
 
 /// Recul suivant : 2 s, 4 s, 8 s… plafonné à 60 s.
@@ -1518,6 +1816,18 @@ fn record(store: &mut Store, route: &str, res: Result<Value, FetchError>, now: I
         ROUTE_CHAT => apply(&mut store.chat, res, parse_chat, now),
         ROUTE_STRATEGY => apply(&mut store.stops, res, parse_strategy, now),
         ROUTE_TIRES => apply(&mut store.tires, res, parse_tire_stock, now),
+        ROUTE_NAV => apply(&mut store.nav, res, parse_navigation, now),
+        ROUTE_GAME_STATE => apply(&mut store.game_state, res, parse_game_state, now),
+        ROUTE_BRAKES => {
+            if let Ok(v) = &res {
+                // Sens des nombres à confirmer : première réponse brute au journal.
+                if !BRAKES_LOGGED.swap(true, Ordering::Relaxed) {
+                    let raw = v.to_string();
+                    crate::app_info!("garage/brakeinfo (1re réponse) : {}", raw.chars().take(400).collect::<String>());
+                }
+            }
+            apply(&mut store.brakes, res, parse_brake_info, now)
+        }
         ROUTE_STANDINGS => {
             let ok = apply(&mut store.rivals, res, parse_standings, now);
             if let (Some(list), Some(usage)) = (store.rivals.value.as_mut(), store.usage.value.as_ref()) {
@@ -1576,9 +1886,10 @@ pub fn session_ready() -> bool {
     .unwrap_or(false)
 }
 
-/// Route autorisée sans séance confirmée par le jeu (seulement `sessionInfo`).
+/// Route autorisée sans séance confirmée par le jeu (`sessionInfo` et l'écran
+/// du jeu, `navigation/state`).
 pub fn needs_session(route: &str) -> bool {
-    route != ROUTE_SESSION
+    route != ROUTE_SESSION && route != ROUTE_NAV
 }
 
 /// Un passage : interroge les routes échues. Le réseau se fait **hors verrou** ;
@@ -1594,6 +1905,12 @@ fn poll_due(client: &reqwest::blocking::Client, base: &str, sched: &mut Schedule
             // Pas de séance confirmée, ou joueur hors piste (garage, pause,
             // menus) : on ne touche pas aux écrans du jeu (plantages relevés au
             // lancement et pendant les écrans d'interface), on réessaie bientôt.
+            sched.due[i] = now + EVERY_FAST;
+            continue;
+        }
+        if blocked_while_loading(route, game_loading()) {
+            // Le jeu charge (circuit, séance suivante) : rien d'autre que son
+            // écran et `sessionInfo` tant qu'il n'a pas fini.
             sched.due[i] = now + EVERY_FAST;
             continue;
         }
@@ -1631,6 +1948,37 @@ fn poll_due(client: &reqwest::blocking::Client, base: &str, sched: &mut Schedule
     }
 }
 
+/// Hors séance : lit seulement `navigation/state`, toutes les 5 s, une fois le
+/// processus du jeu lancé depuis `MENU_PROBE_AFTER_LAUNCH` (recul si le jeu est
+/// muet). Jeu arrêté : l'écran connu est oublié.
+fn probe_menu(client: &reqwest::blocking::Client, base: &str, next: &mut Instant) {
+    let now = Instant::now();
+    if now < *next {
+        return;
+    }
+    let game = observe_game_process(now);
+    if game.is_none() {
+        with_store(|s| {
+            s.nav.forget();
+            s.nav.value = None;
+        });
+    }
+    if !menu_probe_due(game, now) {
+        *next = now + EVERY_MENU_PROBE;
+        return;
+    }
+    let res = fetch_json(client, base, ROUTE_NAV);
+    let done = Instant::now();
+    let backoff = with_store(|s| {
+        let ok = record(s, ROUTE_NAV, res, done);
+        s.reachable = ok;
+        s.backoff = if ok { Duration::ZERO } else { next_backoff(s.backoff) };
+        s.backoff
+    })
+    .unwrap_or(BACKOFF_MAX);
+    *next = done + EVERY_MENU_PROBE.max(backoff);
+}
+
 /// Démarre le thread s'il ne tourne pas. Il s'arrête quand `keep_running`
 /// renvoie faux (plus aucune fenêtre n'écoute le flux live).
 pub fn ensure_worker(keep_running: fn() -> bool) {
@@ -1647,6 +1995,7 @@ pub fn ensure_worker(keep_running: fn() -> bool) {
         let now = Instant::now();
         let mut sched = Schedule { due: [now; ROUTES.len()] };
         let mut was_present = false;
+        let mut next_menu_probe = now;
         loop {
             if !keep_running() {
                 WORKER.store(false, Ordering::SeqCst);
@@ -1682,11 +2031,15 @@ pub fn ensure_worker(keep_running: fn() -> bool) {
                     s.stops.value = None;
                     s.tires.forget();
                     s.tires.value = None;
+                    s.game_state.forget();
+                    s.game_state.value = None;
                 });
             }
             was_present = present;
             if present {
                 poll_due(&client, &base, &mut sched);
+            } else {
+                probe_menu(&client, &base, &mut next_menu_probe);
             }
             std::thread::sleep(Duration::from_millis(250));
         }
@@ -1762,6 +2115,23 @@ pub async fn get_lmu_vehicle_condition() -> Result<RestField<VehicleCondition>, 
 #[cfg(test)]
 mod tests {
     #[test]
+    fn brake_info_any_shape() {
+        use super::*;
+        use serde_json::json;
+        let vals = |v: Value| match parse_brake_info(&v) {
+            Ok(Parsed::Data(b)) => b.values,
+            _ => vec![],
+        };
+        assert_eq!(vals(json!([0.035, 0.034, 0.032, 0.038])), vec![0.035, 0.034, 0.032, 0.038]);
+        assert_eq!(vals(json!({"brakes": [{"thickness": 0.035}, {"thickness": 0.034}]})), vec![0.035, 0.034]);
+        assert!(matches!(parse_brake_info(&json!([])), Ok(Parsed::Empty)));
+        assert!(parse_brake_info(&json!("404")).is_err());
+        // Écran du garage : lu en piste seulement, comme les autres.
+        assert!(reads_game_screens(ROUTE_BRAKES));
+        assert!(!route_allowed(ROUTE_BRAKES, true, PlayerSpot::GarageStall, false));
+    }
+
+    #[test]
     fn session_settings_multipliers() {
         use super::*;
         assert_eq!(mult_label("x2"), Some(2.0));
@@ -1784,7 +2154,7 @@ mod tests {
         });
         assert_eq!(
             parse_session_settings(&real),
-            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(1.0), tire_mult: Some(1.0) }))
+            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(1.0), tire_mult: Some(1.0), ..Default::default() }))
         );
         let obj = serde_json::json!({
             "SESSSET_Fuel_Usage": {"currentValue": 1, "stringValue": "x2", "settingID": 12},
@@ -1793,7 +2163,7 @@ mod tests {
         });
         assert_eq!(
             parse_session_settings(&obj),
-            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(2.0), tire_mult: Some(4.0) }))
+            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(2.0), tire_mult: Some(4.0), ..Default::default() }))
         );
         let arr = serde_json::json!([
             {"settingID": "SESSSET_Fuel_Usage", "stringValue": "x1"},
@@ -1801,12 +2171,21 @@ mod tests {
         ]);
         assert_eq!(
             parse_session_settings(&arr),
-            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(1.0), tire_mult: None }))
+            Ok(Parsed::Data(SessionSettings { fuel_mult: Some(1.0), tire_mult: None, ..Default::default() }))
         );
         let nested = serde_json::json!({"sessionSettings": {"SESSSET_Tire_Wear": {"stringValue": "x3"}}});
         assert_eq!(
             parse_session_settings(&nested),
-            Ok(Parsed::Data(SessionSettings { fuel_mult: None, tire_mult: Some(3.0) }))
+            Ok(Parsed::Data(SessionSettings { fuel_mult: None, tire_mult: Some(3.0), ..Default::default() }))
+        );
+        // Relevé réel (LMU, 13/12/2026, qualif privée activée) : les autres voitures sont des fantômes.
+        let private = serde_json::json!({
+            "SESSSET_private_qual": {"currentValue": 1, "numStepsTotal": 2, "settingID": 33, "stringValue": "On", "uiSelectionType": "Arrow", "valueType": "LONG"},
+            "SESSSET_private_prac": {"currentValue": 0, "numStepsTotal": 1, "settingID": 34, "stringValue": "Off", "uiSelectionType": "Switch", "valueType": "LONG"}
+        });
+        assert_eq!(
+            parse_session_settings(&private),
+            Ok(Parsed::Data(SessionSettings { private_qual: Some(true), private_prac: Some(false), ..Default::default() }))
         );
         assert_eq!(parse_session_settings(&serde_json::json!({})), Ok(Parsed::Empty));
         assert_eq!(parse_session_settings(&serde_json::Value::Null), Ok(Parsed::Empty));
@@ -2002,6 +2381,171 @@ mod tests {
         assert!(setup_tracking_from_config(None));
         assert!(setup_tracking_from_config(Some("1")));
         assert!(!setup_tracking_from_config(Some("0")));
+    }
+
+    #[test]
+    fn navigation_state_shapes() {
+        let main = json!({
+            "state": {"navigationState": "NAV_MAIN_MENU", "gameSession": ""},
+            "loadingStatus": {"loading": false, "percentage": 1.0}
+        });
+        let Parsed::Data(n) = parse_navigation(&main).unwrap() else { panic!() };
+        assert_eq!(n.screen, GameScreen::MainMenu);
+        assert_eq!(n.loading, Some(false));
+        assert_eq!(n.loading_pct, Some(1.0));
+        assert_eq!(n.scene, None);
+
+        let loading = json!({
+            "state": {"navigationState": "NAV_EVENT", "gameSession": "QUALIFY1"},
+            "loadingStatus": {"loading": true, "percentage": 0.42, "track": {"sceneDesc": "PORTIMAOWEC"}}
+        });
+        let Parsed::Data(n) = parse_navigation(&loading).unwrap() else { panic!() };
+        assert_eq!(n.screen, GameScreen::Loading, "le chargement prime sur l'écran");
+        assert_eq!(n.game_session, "QUALIFY1");
+        assert_eq!(n.scene.as_deref(), Some("PORTIMAOWEC"));
+
+        // Pourcentage hors bornes ignoré, champs inconnus tolérés.
+        let odd = json!({"state": {"navigationState": "NAV_REALTIME"}, "loadingStatus": {"percentage": 7}, "x": 1});
+        let Parsed::Data(n) = parse_navigation(&odd).unwrap() else { panic!() };
+        assert_eq!(n.screen, GameScreen::Realtime);
+        assert_eq!((n.loading, n.loading_pct), (None, None));
+
+        // Réponse réelle au menu (2026-12-13, LMU 1.5, après une qualif), abrégée.
+        let real = json!({
+            "loadingStatus": {
+                "loading": false, "loadingData": "{\"selectedCar\":{},\"trackInfo\":{}}", "percentage": -1.0,
+                "track": {"length": "4.657", "sceneDesc": "BARCELONAELMS", "track": "4 Hours of Barcelona",
+                          "type": "Road Course", "venue": "Circuit de Barcelona 1.07"}
+            },
+            "state": {
+                "appBuild": 15000, "gamePhase": "GREEN", "gameSession": "QUALIFY1", "gameState": "GSTATE_SETUP",
+                "internalStateCode": "OP_RAN_REALTIME_PASS", "navigationState": "NAV_MAIN_MENU",
+                "settingMode": "SETTING_GRANDPRIX", "user": {"admin": false, "userState": "DEFAULT"}
+            }
+        });
+        let Parsed::Data(n) = parse_navigation(&real).unwrap() else { panic!() };
+        assert_eq!(n.screen, GameScreen::MainMenu);
+        assert_eq!(n.loading_pct, None, "−1 hors chargement");
+        assert_eq!(n.game_session, "QUALIFY1", "dernière séance gardée au menu");
+        assert_eq!(n.game_state, "GSTATE_SETUP");
+        assert_eq!(n.app_build, Some(15000));
+        assert_eq!(n.scene.as_deref(), Some("BARCELONAELMS"));
+
+        assert_eq!(parse_navigation(&json!({"state": {}})).unwrap(), Parsed::Empty);
+        assert!(parse_navigation(&json!([1, 2])).is_err());
+    }
+
+    #[test]
+    fn screens_classified() {
+        use GameScreen::*;
+        for (nav, want) in [
+            ("NAV_MAIN_MENU", MainMenu),
+            ("NAV_EVENT", Event),
+            ("NAV_EVENT_MONITOR_FULL", Event),
+            ("NAV_EVENT_INPUT", Event),
+            ("NAV_GARAGE", Event),
+            ("NAV_TUNING", Event),
+            ("NAV_LIVERY_EDITOR", Event),
+            ("NAV_REALTIME", Realtime),
+            ("NAV_SETTINGS", OtherMenu),
+            ("", Unknown),
+            ("whatever", Unknown),
+        ] {
+            assert_eq!(classify_screen(nav, Some(false)), want, "{nav}");
+            assert_eq!(classify_screen(nav, None), want, "{nav} sans drapeau");
+            assert_eq!(classify_screen(nav, Some(true)), Loading, "{nav} en chargement");
+        }
+    }
+
+    #[test]
+    fn game_state_shapes() {
+        let v = json!({
+            "gamePhase": "GPHASE_GREEN", "inMonitor": false, "inControlOfVehicle": true,
+            "raceFinished": false, "MultiStintState": "PAUSED_AI_IN_PIT"
+        });
+        let Parsed::Data(g) = parse_game_state(&v).unwrap() else { panic!() };
+        assert_eq!(g.game_phase, "GPHASE_GREEN");
+        assert_eq!((g.in_monitor, g.in_control, g.race_finished), (Some(false), Some(true), Some(false)));
+        assert_eq!(g.multi_stint.as_deref(), Some("PAUSED_AI_IN_PIT"));
+
+        let Parsed::Data(g) = parse_game_state(&json!({"inMonitor": true, "MultiStintState": ""})).unwrap() else {
+            panic!()
+        };
+        assert_eq!(g.game_phase, "");
+        assert_eq!(g.multi_stint, None);
+
+        assert_eq!(parse_game_state(&json!({"other": 1})).unwrap(), Parsed::Empty);
+        // Réponse réelle hors séance (2026-12-13).
+        let menu = json!({"status": "unavailable", "reason": "Game is not in an active session", "gameState": "Setup"});
+        assert_eq!(parse_game_state(&menu).unwrap(), Parsed::Empty);
+        assert!(parse_game_state(&json!("GPHASE_GREEN")).is_err());
+    }
+
+    #[test]
+    fn menu_probe_waits_a_minute_after_each_launch() {
+        let t0 = Instant::now();
+        // Pas de jeu : jamais.
+        assert_eq!(track_game_process(None, None, t0), None);
+        assert!(!menu_probe_due(None, t0 + Duration::from_secs(3600)));
+
+        // Jeu vu à t0 : rien pendant la première minute (plantage vers 15 s).
+        let g = track_game_process(None, Some(42), t0);
+        assert_eq!(g, Some(GameProcess { pid: 42, seen_at: t0 }));
+        assert!(!menu_probe_due(g, t0 + Duration::from_secs(15)));
+        assert!(!menu_probe_due(g, t0 + Duration::from_secs(59)));
+        assert!(menu_probe_due(g, t0 + MENU_PROBE_AFTER_LAUNCH));
+
+        // Même PID : le délai ne repart pas.
+        let later = t0 + Duration::from_secs(120);
+        let same = track_game_process(g, Some(42), later);
+        assert_eq!(same, g);
+        assert!(menu_probe_due(same, later));
+
+        // Relancement (nouveau PID) : on repart de zéro.
+        let relaunched = track_game_process(same, Some(43), later);
+        assert_eq!(relaunched, Some(GameProcess { pid: 43, seen_at: later }));
+        assert!(!menu_probe_due(relaunched, later + Duration::from_secs(30)));
+
+        // Jeu arrêté : oublié.
+        assert_eq!(track_game_process(relaunched, None, later), None);
+    }
+
+    #[test]
+    fn one_off_reads_wait_for_launch_and_loading() {
+        let t0 = Instant::now();
+        let game = Some(GameProcess { pid: 7, seen_at: t0 });
+        let settled = t0 + MENU_PROBE_AFTER_LAUNCH;
+        // Jeu absent ou tout juste lancé : non (sauf séance confirmée par le jeu).
+        assert!(!one_off_read_allowed(false, None, false, settled));
+        assert!(!one_off_read_allowed(false, game, false, t0 + Duration::from_secs(15)));
+        assert!(one_off_read_allowed(true, game, false, t0 + Duration::from_secs(15)));
+        // Lancé depuis une minute : oui.
+        assert!(one_off_read_allowed(false, game, false, settled));
+        // Chargement annoncé par le jeu : jamais, même en séance.
+        assert!(!one_off_read_allowed(false, game, true, settled));
+        assert!(!one_off_read_allowed(true, game, true, settled));
+    }
+
+    #[test]
+    fn navigation_is_read_without_session_and_blocks_others_while_loading() {
+        use PlayerSpot::*;
+        assert!(!needs_session(ROUTE_NAV));
+        for spot in [Absent, Frozen, GarageStall, Driving] {
+            assert!(route_allowed(ROUTE_NAV, false, spot, false), "{spot:?}");
+        }
+        // Phase de séance : famille `sessions/*`, après une séance confirmée.
+        assert!(needs_session(ROUTE_GAME_STATE));
+        assert!(!route_allowed(ROUTE_GAME_STATE, false, Driving, false));
+        for spot in [Absent, Frozen, GarageStall, Driving] {
+            assert!(route_allowed(ROUTE_GAME_STATE, true, spot, false), "{spot:?}");
+        }
+        // Chargement annoncé par le jeu : seuls l'écran et `sessionInfo`.
+        for (route, _) in ROUTES {
+            let keep = route == ROUTE_NAV || route == ROUTE_SESSION;
+            assert_eq!(blocked_while_loading(route, true), !keep, "{route}");
+            assert!(!blocked_while_loading(route, false), "{route}");
+        }
+        assert_eq!(ROUTES[1].0, ROUTE_NAV, "écran du jeu juste après sessionInfo");
     }
 
     #[test]

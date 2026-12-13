@@ -87,7 +87,7 @@ export function stintsOf(c: CarStints): number[] {
 export function lapsLeftFor(d: LiveData, s: LiveStanding): number | null {
   const sc = d.session;
   if (!sc) return null;
-  if (sc.max_laps > 0 && sc.max_laps < 1000) return Math.max(0, sc.max_laps - s.total_laps);
+  if (sc.max_laps > 0 && sc.max_laps < 1000) return Math.max(0, sc.max_laps - s.total_laps - Math.max(0, s.laps_behind_leader ?? 0));
   const ref = s.best_lap_time > 0 ? s.best_lap_time : s.last_lap_time;
   if (!(sc.end_et > 0) || !(ref > 0)) return null;
   const left = sc.end_et - sc.session_time;

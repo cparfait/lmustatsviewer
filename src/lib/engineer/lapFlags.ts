@@ -71,3 +71,48 @@ export class TyresReadyWatch {
     return false;
   }
 }
+
+/**
+ * Tour annulé : ce qui mérite d'être dit (module pur).
+ *
+ * Deux sources signalent le même tour annulé (`mCountLapFlag` via `LapCancelWatch`,
+ * et `mLapInvalidated`) : elles passent toutes deux par cette porte, qui ne le dit
+ * qu'**une fois par sortie des stands**, jamais au tour de sortie. Les tours annulés
+ * suivants de la même sortie ne sont plus annoncés au moment de l'annulation ; à la
+ * ligne, on en reparle seulement s'il aurait battu le meilleur tour valide.
+ */
+export class CancelledLapGate {
+  private stintSaid = false;
+  private saidLap = -1;
+  private cancelled = new Set<number>();
+
+  reset(): void {
+    this.stintSaid = false;
+    this.saidLap = -1;
+    this.cancelled.clear();
+  }
+
+  /** Aux stands : la prochaine sortie a de nouveau droit à une annonce. */
+  newStint(): void {
+    this.stintSaid = false;
+    this.cancelled.clear();
+  }
+
+  /** Le tour `lap` vient d'être annulé (l'une ou l'autre source). Vrai : à dire. */
+  onCancelled(lap: number, outLap: boolean): boolean {
+    this.cancelled.add(lap);
+    if (outLap || this.stintSaid || this.saidLap === lap) return false;
+    this.stintSaid = true;
+    this.saidLap = lap;
+    return true;
+  }
+
+  /**
+   * Tour `lap` bouclé en `time` s ; `bestValid` = meilleur tour valide (s). Vrai : ce
+   * tour annulé, non annoncé, aurait été le meilleur (« dommage, il était plus rapide »).
+   */
+  onLapDone(lap: number, time: number, bestValid: number): boolean {
+    if (!this.cancelled.delete(lap)) return false;
+    return this.saidLap !== lap && time > 0 && bestValid > 0 && time < bestValid;
+  }
+}

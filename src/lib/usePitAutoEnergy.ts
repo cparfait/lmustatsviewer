@@ -15,7 +15,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { isTauri, live, type LiveData } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
-import { computeStrategy } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { chooseEnergy, energyItem, EnergyWatch, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { toast, toastError } from "@/stores/dialogs";
@@ -52,7 +52,7 @@ export function usePitAutoEnergy(): void {
         return;
       }
       const per = energyPerLap(d);
-      const strat = computeStrategy(d.session, p, d.telemetry);
+      const strat = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d));
       const lapsLeft = strat?.sessionLapsLeft ?? null;
       if (!per || lapsLeft == null) return;
       const range = ve / per;

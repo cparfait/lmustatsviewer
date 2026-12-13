@@ -67,15 +67,43 @@ export function stopsNeeded(
   return Math.ceil(missing / lapsPerStint);
 }
 
-export type PitWindowEvent = "open" | "closing" | "box";
+export type PitWindowEvent = "open" | "closing" | "box" | "planned";
+
+const LAP_WORD = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?)";
+const ORD = "(?:e|eme|er|ᵉ|th|st|nd|rd|te|ter|o|a|º|ª)?";
+
+/**
+ * Tour d'arrêt annoncé par le pilote (« je rentre au tour 17 », « au 17e tour »,
+ * « dans 3 tours »), en numéro de tour absolu, ou null. `completedLaps` = tours
+ * bouclés : le tour en cours est `completedLaps + 1` ; « dans 1 tour » = le suivant.
+ */
+export function plannedPitLap(norm: string, completedLaps: number): number | null {
+  const n = ` ${norm} `;
+  const rel = new RegExp(` (?:dans|in|en|tra|fra|em|daqui a) (\\d{1,2}) ${LAP_WORD} `).exec(n);
+  if (rel) {
+    const k = Number(rel[1]);
+    return k > 0 ? completedLaps + 1 + k : null;
+  }
+  const abs = new RegExp(` ${LAP_WORD} (\\d{1,3}) `).exec(n) ?? new RegExp(` (\\d{1,3}) ?${ORD} ${LAP_WORD} `).exec(n);
+  if (abs) {
+    const lap = Number(abs[1]);
+    return lap > completedLaps ? lap : null;
+  }
+  return null;
+}
 
 export class PitWindowTracker {
   private stint = -1;
   private said = { open: false, closing: false, box: false };
   private ackUntil = -1;
   private stayOutUntil = -1;
+  /** Tour d'arrêt annoncé par le pilote (« je rentre au tour 17 »), ou -1. */
+  private plannedLap = -1;
+  private plannedSaid = false;
 
   reset(): void {
+    this.plannedLap = -1;
+    this.plannedSaid = false;
     this.stint = -1;
     this.said = { open: false, closing: false, box: false };
     this.ackUntil = -1;
@@ -92,6 +120,20 @@ export class PitWindowTracker {
     this.ackUntil = lap + ACK_SILENCE_LAPS;
   }
 
+  /**
+   * Le pilote annonce son tour d'arrêt : rappels « ouverte / se ferme » tus jusque-là,
+   * puis « box ce tour, comme prévu » au début de ce tour. Le box critique reste.
+   */
+  plan(lap: number): void {
+    this.plannedLap = lap;
+    this.plannedSaid = false;
+  }
+
+  /** Tour d'arrêt prévu, ou null. */
+  get planned(): number | null {
+    return this.plannedLap > 0 ? this.plannedLap : null;
+  }
+
   /** Le pilote reste dehors : rappels tus, puis ré-armés. */
   stayOut(lap: number): void {
     this.stayOutUntil = lap + STAYOUT_SILENCE_LAPS;
@@ -102,14 +144,25 @@ export class PitWindowTracker {
     if (pitstops !== this.stint) {
       this.stint = pitstops;
       this.said = { open: false, closing: false, box: false };
+      // Arrêt fait (ou nouveau relais) : le tour prévu est oublié.
+      this.plannedLap = -1;
     }
-    if (!info || !info.required || inPits) return [];
+    if (inPits) return [];
+    // Tour prévu passé sans arrêt : oublié, les rappels de fenêtre reprennent.
+    if (this.plannedLap > 0 && lap > this.plannedLap) this.plannedLap = -1;
+    // Tour prévu : on entre dans le tour annoncé (`lap` = tours bouclés).
+    if (this.plannedLap > 0 && !this.plannedSaid && lap >= this.plannedLap - 1) {
+      this.plannedSaid = true;
+      return ["planned"];
+    }
+    if (!info || !info.required) return [];
     if (info.rangeLaps <= BOX_CRITICAL_LAPS) {
       if (this.said.box) return [];
       this.said.box = true;
       return ["box"];
     }
     if (lap < this.ackUntil || lap < this.stayOutUntil) return [];
+    if (this.plannedLap > 0) return [];
     const margin = Math.floor(info.rangeLaps);
     if (margin <= CLOSING_LAPS && !this.said.closing) {
       this.said.closing = true;

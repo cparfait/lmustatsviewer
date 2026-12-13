@@ -19,11 +19,12 @@
  */
 
 import { VOICE_NAMES } from "@/lib/voiceNames";
+import { useVoicePersona } from "@/lib/voicePersona";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { create } from "zustand";
-import { AlertTriangle, Check, Download, Loader2, Play, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Download, Loader2, Trash2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { assets, isTauri, type AssetInfo, type AssetKind } from "@/lib/api";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
@@ -66,6 +67,7 @@ export function VoiceDownloads({
   pick,
   noName = false,
   inline = false,
+  inlinePart,
 }: {
   kind: "tts" | "stt";
   /** `single` propose la voix par défaut, `automatic` l'installe pendant l'import initial. */
@@ -78,6 +80,8 @@ export function VoiceDownloads({
   noName?: boolean;
   /** `single` dans la carte : seulement la coche verte et « Tester » (voix installée). */
   inline?: boolean;
+  /** Avec `inline` : la coche seule (à côté du prénom) ou « Tester » seul (sous le rôle). */
+  inlinePart?: "check" | "test";
 }) {
   const { t, i18n } = useTranslation();
   const [catalog, setCatalog] = useState<AssetInfo[]>([]);
@@ -150,36 +154,16 @@ export function VoiceDownloads({
   }, [kind]);
 
   const lang = (i18n.language || "en").slice(0, 2).toLowerCase();
-  // Une seule voix Piper par langue : celle qui parlera (Tugão pour le portugais du Portugal).
+  // Une voix par langue (D-58) : Derek, Felipe au Brésil, Tiago au Portugal ; Nina si elle
+  // est choisie (D-60). Relu quand le joueur change de voix.
+  const persona = useVoicePersona();
   const target = kind === "tts" ? piperTarget(i18n.language || "en").voiceId : undefined;
   const langRows = catalog.filter((a) => a.kind === kind && a.lang === lang);
-  const rows = target && langRows.some((a) => a.id === target)
-    ? langRows.filter((a) => a.id === target).map((a) => ({ ...a, is_default: true }))
+  const wanted = target ?? langRows.find((a) => a.is_default)?.id;
+  const rows = wanted && langRows.some((a) => a.id === wanted)
+    ? langRows.filter((a) => a.id === wanted).map((a) => ({ ...a, is_default: true }))
     : langRows;
   const defaultVoice = rows.find((a) => a.is_default);
-
-  /**
-   * Voix qui parlera désormais : propose de générer ses phrases. Une autre voix installée
-   * sans être choisie attend qu'on la choisisse (`PiperPrepare`).
-   */
-  const offerPrep = useCallback(async (a: AssetInfo, hadVoice: boolean) => {
-    const chosen = useAppStore.getState().piperVoiceByLang[lang];
-    if (chosen ? chosen !== a.id : hadVoice && !a.is_default) return;
-    const texts = piperPhrases(
-      i18n.language,
-      (k, o) => t(k, o),
-      i18n.getResourceBundle(lang, "translation")?.live,
-    );
-    const plan = await planPiperPrep(texts, i18n.language);
-    if (plan.missing.length === 0) return;
-    const ok = await confirmDialog({
-      title: t("config.piperPrepOfferTitle"),
-      message: t("config.piperPrepOfferMsg", { voice: a.label, n: plan.missing.length }),
-      confirmLabel: t("config.piperPrepBtn"),
-      cancelLabel: t("config.piperPrepLater"),
-    });
-    if (ok) void preparePiperPhrases(plan, (k, o) => t(k, o));
-  }, [i18n, lang, t]);
 
   const download = useCallback(async (a: AssetInfo, automatic = false) => {
     if (useDownloads.getState().busy[kind]) return;
@@ -189,7 +173,7 @@ export function VoiceDownloads({
     try {
       await assets.download(kind, a.id);
       // Phrases Piper pré-générées de cette voix (D-50) : plus rien à préparer sur ce PC.
-      // Best-effort : sans elles, la préparation reste proposée.
+      // Best-effort : sans elles, chaque phrase est générée la première fois qu'elle est dite.
       if (kind === "tts" && catalog.some((r) => r.kind === "piperpack" && r.id === a.id && !r.installed)) {
         await assets.download("piperpack", a.id).catch(() => {});
       }
@@ -204,15 +188,18 @@ export function VoiceDownloads({
     } finally {
       setBusy(kind, null);
     }
-    if (installed && kind === "tts" && !automatic) void offerPrep(a, hadVoice).catch(() => {});
-  }, [catalog, kind, lang, offerPrep, onInstalled, t]);
+  }, [catalog, kind, lang, onInstalled, t]);
 
   useEffect(() => {
-    if (variant !== "automatic" || !defaultVoice || defaultVoice.installed || busyId) return;
+    if (variant !== "automatic" || !defaultVoice || busyId) return;
     if (attempted.current.has(defaultVoice.id)) return;
+    // Voix déjà là : ses phrases préparées (D-58), publiées après coup, arrivent seules.
+    const pack = catalog.find((r) => r.kind === "piperpack" && r.id === defaultVoice.id);
+    if (defaultVoice.installed && (!pack || pack.installed)) return;
     attempted.current.add(defaultVoice.id);
-    void download(defaultVoice, true);
-  }, [variant, defaultVoice, busyId, download]);
+    if (defaultVoice.installed) void assets.download("piperpack", defaultVoice.id).then(bumpCatalog, () => {});
+    else void download(defaultVoice, true);
+  }, [variant, defaultVoice, busyId, download, catalog]);
 
   if (!isTauri() || rows.length === 0 || variant === "automatic") return null;
 
@@ -249,14 +236,21 @@ export function VoiceDownloads({
     const installedVoice = pick?.options.find((o) => o.value === pick.value)
       ?? (waitsForDefault ? undefined : pick?.options.find((o) => o.voiceId === main.id) ?? pick?.options[0]);
     // Prénom d'affichage commun à toutes les langues (`voiceNames.ts`).
-    const name = VOICE_NAMES.pc;
+    const name = persona === "nina" && target ? VOICE_NAMES.nina : VOICE_NAMES.pc;
     if (inline) {
       if (!installedVoice || !pick) return null;
+      const check = (
+        <span title={t("config.assetInstalled")}>
+          <Check className="h-4 w-4 text-success" aria-label={t("config.assetInstalled")} />
+        </span>
+      );
+      if (inlinePart === "check") return check;
+      if (inlinePart === "test") return <TestButton onClick={() => pick.onTest(installedVoice.value)} />;
       return (
         <span className="flex items-center gap-1.5">
-          <span className="flex items-center gap-1 text-xs text-muted-foreground" title={t("config.assetInstalled")}>
+          {/* Le prénom est déjà le titre de la carte : la coche seule. */}
+          <span title={t("config.assetInstalled")}>
             <Check className="h-3.5 w-3.5 text-success" aria-label={t("config.assetInstalled")} />
-            {installedVoice.label}
           </span>
           <TestButton onClick={() => pick.onTest(installedVoice.value)} />
         </span>
@@ -302,7 +296,9 @@ export function VoiceDownloads({
     // Modèle proposé : la voix par défaut (TTS) / le modèle unique (STT). Le bandeau
     // disparaît dès qu'une voix de la langue est installée (la liste complète reste
     // accessible dans les réglages dépliés).
-    const main = missingVoiceRow(rows);
+    // Une voix de la langue déjà là (Derek, Nina choisie mais pas encore téléchargée) : c'est
+    // elle qui parle (`pick_voice`, D-60), pas la voix Windows : pas de bandeau.
+    const main = langRows.some((a) => a.installed) ? null : missingVoiceRow(rows);
     if (!main) return null;
     return (
       <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2">
@@ -333,7 +329,7 @@ export function VoiceDownloads({
           sont alignés, y compris ceux des locuteurs d'une voix à plusieurs voix. */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3">
       {rows.map((a) => {
-        // Voix installée : un choix par locuteur (UPMC = Jessica et Pierre).
+        // Voix installée : un choix par locuteur (nos voix Derek n'en ont qu'un).
         const speakers = pick && a.installed ? pick.options.filter((o) => o.voiceId === a.id) : [];
         const single = speakers.length === 1 ? speakers[0] : null;
         return (
@@ -410,12 +406,13 @@ function Radio({ checked, onClick }: { checked: boolean; onClick: () => void }) 
 }
 
 /** Locuteur imposé d'une voix à plusieurs locuteurs, par langue. */
+/** Fait parler la voix installée. Même libellé et icône que l'extrait « Écouter » des cartes. */
 function TestButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
   return (
     <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onClick}>
-      <Play className="h-3 w-3" />
-      {t("config.voiceTest")}
+      <Volume2 className="h-3 w-3" />
+      {t("config.voiceSample")}
     </Button>
   );
 }

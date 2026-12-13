@@ -16,6 +16,7 @@
 //        → devis seul
 //   ... --limit 20 --yes        essai sur 20 phrases (à écouter avant le reste)
 //   ... --yes                   tout le corpus
+//   --lang en-GB                locale envoyée telle quelle à Cartesia (voix britanniques)
 //
 // Options : --out <dossier> (défaut voice-train/<lang>), --model (défaut sonic-3.6),
 //           --speed (défaut 1.05, celle du paquet Derek), --limit <N>.
@@ -36,7 +37,9 @@ function parseArgs(argv) {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const lang = (get("lang") ?? "").toLowerCase();
+  // Langue ou locale Cartesia : « en », « en-GB » (casse rétablie : « en-gb » → « en-GB »).
+  const lang = (get("lang") ?? "").replace(/^([a-z]{2})(?:[-_]([a-z]{2}))?$/i, (_, l, r) =>
+    r ? `${l.toLowerCase()}-${r.toUpperCase()}` : l.toLowerCase());
   return {
     corpus: get("corpus"),
     lang,
@@ -67,8 +70,9 @@ async function listVoices(key, lang) {
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
     const r = await res.json();
     for (const v of r.data ?? []) {
-      const locale = (v.accents ?? []).map((a) => a.locale).find((l) => l?.startsWith(lang)) ?? v.language ?? "";
-      if (!String(locale).toLowerCase().startsWith(lang)) continue;
+      const want = lang.toLowerCase();
+      const locale = (v.accents ?? []).map((a) => a.locale).find((l) => l?.toLowerCase().startsWith(want)) ?? v.language ?? "";
+      if (!String(locale).toLowerCase().startsWith(want)) continue;
       rows.push(`${v.id}  ${v.name}${v.gender ? ` (${v.gender})` : ""} [${locale}]${v.description ? ` — ${String(v.description).slice(0, 70)}` : ""}`);
     }
     cursor = r.has_more ? r.next_page : undefined;

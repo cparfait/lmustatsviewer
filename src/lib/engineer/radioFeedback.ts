@@ -126,9 +126,12 @@ export class RadioLog {
   }
 
   /** Note vocale : la dernière annonce (≤ 2 min). Renvoie l'entrée notée ou null. */
-  rateLast(r: Rating, now = Date.now()): LogEntry | null {
+  rateLast(r: Rating, now = Date.now(), answeredAt = 0): LogEntry | null {
     const e = this.entries[this.entries.length - 1];
     if (!e || now - e.at > RATE_WINDOW_MS) return null;
+    // Une réponse à une question est venue après : « c'est faux » porte sur elle, pas
+    // sur l'annonce d'avant (une famille innocente était pénalisée).
+    if (answeredAt > e.at) return null;
     this.rate(e.id, r);
     return e;
   }
@@ -154,6 +157,11 @@ export class RadioLog {
     this.coachSaidAt.set(family, at);
     this.record([{ key, text }], this.lastSessionKey || "coach", at);
     return true;
+  }
+
+  /** Annonce du coach toujours dite (positif, débrief…) : journalisée pour être notable. */
+  coachNote(code: string, text: string, at = Date.now()): void {
+    this.record([{ key: coachKey(code), text }], this.lastSessionKey || "coach", at);
   }
 
   resetStats(): void {

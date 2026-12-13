@@ -16,6 +16,7 @@
 import { engineerTestActive } from "@/lib/engineer/testMode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "@/stores/app";
@@ -24,11 +25,12 @@ import { coachDictationTarget } from "@/lib/coachDictation";
 import { announceAnswer, setDriverTalking, speak } from "@/lib/voice";
 import { notifyMicFallback, resetMicFallback, startCapture, stopCapture, pcmToBase64 } from "@/lib/mic";
 import { pttBeep } from "@/lib/radioFx";
+import { PttGuard } from "@/lib/pttGuard";
 import { friendlyError } from "@/lib/ai/coach";
 import { askEngineer, radioLine } from "@/lib/engineer/ask";
 import { pickAnswer } from "@/lib/engineer/answerPick";
 import { buildGrammar } from "@/lib/spotterCommands";
-import { createOnceGate, micEngineWanted, pttKeysWanted } from "@/lib/voicePolicy";
+import { createOnceGate, isHandsFreeMic, micEngineWanted, pttKeysWanted } from "@/lib/voicePolicy";
 import { toast, toastError } from "@/stores/dialogs";
 
 /** Micro permanent impossible à ouvrir : dit une fois par micro choisi, pas à chaque essai. */
@@ -43,7 +45,6 @@ const wakeModelGate = createOnceGate();
 export function useCoachVoice() {
   const { t, i18n } = useTranslation();
   const keyCoach = useAppStore((s) => s.spotterKeyCoach);
-  const keyTalk = useAppStore((s) => s.spotterKeyTalk);
   const pttMode = useAppStore((s) => s.spotterPttMode);
   const pttWheel = useAppStore((s) => s.pttWheel);
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
@@ -55,6 +56,14 @@ export function useCoachVoice() {
   // La configuration IA (activation, fournisseur, modèle, clé) est relue au moment
   // d'une question ouverte (`aiReady`) : aucun abonnement nécessaire.
 
+  // Hors séance, sans fil du coach à l'écran : la question ouvre la page Coach.
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  // Page Live affichée : on attend une séance, la question reste à l'ingénieur (pas de saut vers Coach).
+  const { pathname } = useLocation();
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
   const tRef = useRef(t);
   const langRef = useRef(i18n.language);
   tRef.current = t;
@@ -65,6 +74,9 @@ export function useCoachVoice() {
   const busy = useRef(false);
   const lastToggle = useRef(0);
   const pttModeRef = useRef(pttMode);
+  /** Instant de l'appui (ms), pour écarter un effleurement du bouton. */
+  const pressedAt = useRef(0);
+  const pttGuard = useRef(new PttGuard());
   pttModeRef.current = pttMode;
   /** Appui / relâchement, branché par l'effet des événements, lu par les raccourcis. */
   const onPressRef = useRef<((pressed: boolean) => void) | null>(null);
@@ -72,7 +84,23 @@ export function useCoachVoice() {
   const voiceSeen = useRef(false);
   voiceSeen.current ||= voiceOn;
   const keysOn = pttKeysWanted(voiceOn, voiceSeen.current);
-  const engineOn = micEngineWanted({ voice: voiceOn, micReady, wakeOn });
+  // Micro Bluetooth « mains libres » : jamais ouvert en permanence (le casque passerait
+  // en mono dégradé toute la course) ; le mot déclencheur, lui, l'exige.
+  const [handsFree, setHandsFree] = useState(false);
+  useEffect(() => {
+    if (!voiceOn) return;
+    let gone = false;
+    invoke<{ name: string; is_default: boolean }[]>("voice_input_devices")
+      .then((list) => {
+        const name = micDevice || list.find((d) => d.is_default)?.name || "";
+        if (!gone) setHandsFree(isHandsFreeMic(name));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [voiceOn, micDevice]);
+  const engineOn = micEngineWanted({ voice: voiceOn, micReady: micReady && !handsFree, wakeOn });
   /** Échec d'ouverture du micro permanent : relance l'effet du moteur après un délai. */
   const [micRetry, setMicRetry] = useState(0);
   const micFailed = useRef(false);
@@ -181,15 +209,22 @@ export function useCoachVoice() {
      * commune `askEngineer` (local d'abord, liste des commandes, puis IA).
      * `strict` = lecture stricte de la même capture (liste des commandes).
      */
+    /** Génération de la question : une nouvelle prise de parole rend la précédente caduque. */
+    let gen = 0;
     const answerQuestion = async (question: string, strict?: string, confidence?: number | null) => {
+      const mine = ++gen;
       busy.current = true;
       try {
-        // Hors séance, un fil du coach affiché reçoit la dictée (question tapée pour toi).
+        // Hors séance, la question va au Coach IA : au fil affiché (question tapée pour
+        // toi), sinon à une nouvelle discussion de la page Coach. En séance, l'ingénieur.
         const coach = coachDictationTarget();
-        if (coach && question.trim() && !engineerTestActive()) {
+        const coachOn = useAppStore.getState().aiCoachEnabled;
+        const onLive = pathRef.current.startsWith("/live");
+        if ((coach || (coachOn && !onLive)) && question.trim() && !engineerTestActive()) {
           const data = await live.getData().catch(() => null);
           if (!data?.connected || !data.session) {
-            coach(question.trim());
+            if (coach) coach(question.trim());
+            else navigateRef.current("/coach", { state: { coachSetup: { question: question.trim(), fresh: true } } });
             return;
           }
         }
@@ -200,10 +235,12 @@ export function useCoachVoice() {
           confidence,
           // Banc « Tester l'ingénieur » affiché : course d'exemple, commandes non exécutées.
           dryRun: engineerTestActive(),
-          disposed: () => disposed,
+          // Nouvelle question posée entre-temps : celle-ci est abandonnée (journal
+          // « question suivante »), jamais deux réponses en même temps.
+          disposed: () => disposed || mine !== gen,
         });
       } finally {
-        busy.current = false;
+        if (mine === gen) busy.current = false;
       }
     };
 
@@ -226,8 +263,11 @@ export function useCoachVoice() {
     };
 
     const onStart = async () => {
-      if (capturing.current || busy.current) return;
+      // Une réponse en cours de calcul (IA lente) n'empêche plus de parler : la nouvelle
+      // question la remplace (avant : appui ignoré, sans bip ni rien).
+      if (capturing.current) return;
       capturing.current = true;
+      pressedAt.current = Date.now();
       try {
         // Moteur natif prêt : la capture reprend les 0,5 s d'avant l'appui
         // (premier mot jamais coupé) ; sinon capture navigateur, comme avant.
@@ -246,6 +286,14 @@ export function useCoachVoice() {
       if (!capturing.current) return;
       capturing.current = false;
       const lang = langRef.current;
+      // Effleurement du bouton (maintien) : abandonné en silence, pas de « pas compris ».
+      if (pttModeRef.current !== "toggle" && PttGuard.accidental(Date.now() - pressedAt.current)) {
+        if (viaEngine.current) {
+          setDriverTalking(false);
+          await invoke("ptt_cancel").catch(() => {});
+        } else stopCapture();
+        return;
+      }
       if (useAppStore.getState().pttBeeps) pttBeep("send");
       // Double lecture de la même capture : dictée libre + liste des commandes
       // (grammaire fermée, celle de la Config) ; `askEngineer` choisit.
@@ -256,11 +304,16 @@ export function useCoachVoice() {
       try {
         if (viaEngine.current) {
           setDriverTalking(false);
-          const res = await invoke<{ free: string; strict: string; confidence?: number | null } | null>(
+          const res = await invoke<{ free: string; strict: string; confidence?: number | null; peak?: number; seconds?: number } | null>(
             "ptt_end_dual",
             { lang, grammar },
           );
           if (res == null) return;
+          // Silence numérique deux fois de suite : micro coupé ou mal choisi, dit à la radio.
+          if (pttGuard.current.capture(res.peak, res.seconds)) {
+            announceAnswer(radioLine(tRef.current, "coach.voiceMicMuted"), lang);
+            return;
+          }
           free = res.free;
           strict = res.strict;
           confidence = res.confidence ?? null;
@@ -270,12 +323,14 @@ export function useCoachVoice() {
           const pcmBase64 = pcmToBase64(pcm);
           free = await invoke<string>("stt_recognize_free", { pcmBase64, lang });
           strict = await invoke<string>("stt_recognize", { pcmBase64, lang, grammar }).catch(() => "");
+          // Reconnaissance réussie : le compteur d'échecs repart de zéro.
+          pttGuard.current.capture(1, 1);
         }
       } catch (e) {
         // Capture ou reconnaissance en échec : le détail à l'écran, « pas
         // compris » (court, à variantes) à la radio.
         toastError(friendlyError(e, tRef.current));
-        announceAnswer(radioLine(tRef.current, "coach.voiceUnclear"), lang);
+        announceAnswer(radioLine(tRef.current, pttGuard.current.failure() ? "coach.voiceListenBroken" : "coach.voiceUnclear"), lang);
         return;
       }
       await answerQuestion(free, strict, confidence);
@@ -365,7 +420,7 @@ export function useCoachVoice() {
   // son » dit au bouton de volant les fait revenir).
   useEffect(() => {
     if (!isTauri() || !keysOn) return;
-    const keys = [...new Set([keyCoach, keyTalk].filter(Boolean))];
+    const keys = keyCoach ? [keyCoach] : [];
     if (!keys.length) return;
     let gone = false;
     void (async () => {
@@ -396,5 +451,5 @@ export function useCoachVoice() {
         }
       })();
     };
-  }, [keysOn, keyCoach, keyTalk, cancelCapture]);
+  }, [keysOn, keyCoach, cancelCapture]);
 }

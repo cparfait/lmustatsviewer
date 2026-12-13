@@ -284,6 +284,19 @@ function slugify(s: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Modèle du catalogue dont le mot-clé le plus long est contenu dans le nom (« bmw m4 lmgt3 evo » avant « bmw m4 lmgt3 »). */
+export function pickCarModel(carName: string, cars: { modelName: string; keywords: string[] }[]): string | null {
+  const lower = carName.toLowerCase();
+  let best: { name: string; len: number } | null = null;
+  for (const c of cars) {
+    for (const k of c.keywords) {
+      const kl = k.toLowerCase();
+      if (lower.includes(kl) && (!best || kl.length > best.len)) best = { name: c.modelName, len: kl.length };
+    }
+  }
+  return best ? best.name : null;
+}
+
 /**
  * Slug de l'image voiture pour un nom donné. Si le nom correspond à un modèle
  * connu (via ses `keywords` dans cars.json), on prend le slug du `modelName`
@@ -293,12 +306,8 @@ function slugify(s: string): string {
 export function getCarImageSlugSync(carName: string): string | null {
   if (!carName) return null;
   if (_carsData) {
-    const lower = carName.toLowerCase();
-    for (const c of _carsData.cars) {
-      if (c.keywords.some((k) => lower.includes(k.toLowerCase()))) {
-        return slugify(c.modelName);
-      }
-    }
+    const model = pickCarModel(carName, _carsData.cars);
+    if (model) return slugify(model);
   }
   return slugify(carName) || null;
 }

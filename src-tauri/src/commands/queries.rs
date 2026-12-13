@@ -662,6 +662,10 @@ pub struct SessionFilters {
     pub version: Option<String>,
     #[serde(default)]
     pub version_exact: bool,
+    /// Séances précises (`sessions.id`), ex. « les courses de ton meilleur résultat »
+    /// ouvertes depuis l'accueil. Vide ou absent : pas de restriction.
+    #[serde(default)]
+    pub ids: Option<Vec<i64>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -774,6 +778,11 @@ pub(crate) fn sessions_list(
                 conditions.push(versions_at_least_sql(conn, "s.game_version", v)?);
             }
         }
+    }
+    if let Some(ids) = filters.ids.as_ref().filter(|v| !v.is_empty()) {
+        // Entiers seulement (aucun texte du client dans la requête).
+        let list: Vec<String> = ids.iter().take(500).map(|i| i.to_string()).collect();
+        conditions.push(format!("s.id IN ({})", list.join(",")));
     }
     let where_sql = format!("WHERE {}", conditions.join(" AND "));
 
@@ -1154,6 +1163,23 @@ mod tests {
         // « Cette version uniquement » reste une égalité.
         let exact = SessionFilters { version: Some("9.9000".into()), version_exact: true, ..Default::default() };
         assert_eq!(sessions_list(&conn, &exact, None, None, None, None).unwrap().total, 1);
+    }
+
+    /// Filtre `ids` : seules les séances demandées ; liste vide = pas de restriction.
+    #[test]
+    fn ids_filter_keeps_only_given_sessions() {
+        let conn = crate::db::open_test_db();
+        seed_sessions(&conn, &["1.0", "1.0", "1.0", "1.0"]);
+        let all = sessions_list(&conn, &SessionFilters::default(), None, None, None, None).unwrap();
+        let wanted: Vec<i64> = all.rows.iter().take(2).map(|r| r.session_id).collect();
+        let f = SessionFilters { ids: Some(wanted.clone()), ..Default::default() };
+        let mut got: Vec<i64> = sessions_list(&conn, &f, None, None, None, None).unwrap().rows.iter().map(|r| r.session_id).collect();
+        got.sort();
+        let mut want = wanted;
+        want.sort();
+        assert_eq!(got, want);
+        let empty = SessionFilters { ids: Some(vec![]), ..Default::default() };
+        assert_eq!(sessions_list(&conn, &empty, None, None, None, None).unwrap().total, all.total);
     }
 
     /// Séances à égalité sur le tri : chaque séance apparaît une fois sur l'ensemble des pages.

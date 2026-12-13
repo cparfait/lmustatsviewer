@@ -9,7 +9,7 @@ import type { PitMenuItem } from "@/lib/api";
 import { normalize, parsePitCommand, route } from "@/lib/engineer/router";
 import { dropCorrections, mentionsPit, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import type { LiveData } from "@/lib/api";
-import { adjustItems, changesLabel, fuelAtBox, describeMenu, expandGlobalTyres, planAdjust, planPitCommand, planPitRequest, planTyreSet, planWheels, notesText, spokenPitChange, spokenPitLabel, stopTimeNote, stopWork } from "@/lib/engineer/pitVoice";
+import { adjustItems, changesLabel, fuelAtBox, describeMenu, expandGlobalTyres, planAdjust, planPitCommand, planPitRequest, planTyreSet, planWheels, notesText, partialText, pitPartialReport, pitPartOf, spokenPitChange, spokenPitLabel, stopTimeNote, stopWork } from "@/lib/engineer/pitVoice";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import { planStints } from "@/lib/racePlan/stintPlan";
 import { RetirementWatch, type RetireCar } from "@/lib/engineer/retirements";
@@ -788,4 +788,38 @@ function realGameMenu(): void {
   eq(planPitRequest({ fuel: { kind: "end" } }, lmp2, { ...lctx, fuelNeedL: 40 }, t).changes, [fuelOpt(71)], "de quoi finir : bord + 40 L → 71 L");
   eq(planPitRequest({ fuel: { kind: "none" } }, lmp2, { ...lctx, fuelNow: 3 }, t).notes[0], { key: "live.pitReqFuelFloor", vars: { n: 5 } }, "bord sous le minimum du menu : signalé");
   eq(stopWork(lmp2, { fuelNow: 30.4 }).litres, 75 - 30.4, "menu actuel (75 L) : 44,6 L à mettre");
+
+  section("ordre écrit à moitié — relecture du menu après l'échec");
+  eq(["FUEL:", "VIRTUAL ENERGY:", "FL TIRE:", "TIRES:", "FL PRESS:", "DAMAGE:", "DRIVER:"].map(pitPartOf),
+    ["fuel", "fuel", "tyres", "tyres", "pressures", "repair", "other"], "familles des lignes du menu");
+  {
+    const order = [
+      { name: "FUEL:", index: 40, label: "45l/7 tours" },
+      { name: "FL TIRE:", index: 1, label: "Neuf Medium" },
+      { name: "TIRES:", index: 1, label: "Neuf Medium" },
+      { name: "FL PRESS:", index: 5, label: "140" },
+      { name: "FR PRESS:", index: 5, label: "140" },
+    ];
+    const after: PitMenuItem[] = [
+      { name: "FUEL:", current: 40, options: [] },
+      { name: "FL TIRE:", current: 1, options: [] },
+      { name: "TIRES:", current: 1, options: [] },
+      { name: "FL PRESS:", current: 5, options: [] },
+      { name: "FR PRESS:", current: 3, options: [] },
+    ];
+    const r = pitPartialReport(order, after);
+    eq(r.done, ["fuel", "tyres"], "essence et pneus passés");
+    eq(r.missing, ["pressures"], "pressions pas passées (une roue sur deux suffit)");
+    eq(r.lines.filter((l) => !l.ok).map((l) => l.name), ["FR PRESS:"], "détail : la ligne manquée");
+    eq(partialText(r, t), "live.pitCmdPartial(done=live.pitPart.fuel live.pitPartAnd live.pitPart.tyres,missing=live.pitPart.pressures)", "phrase : fait / pas passé");
+    eq(pitPartialReport(order, after.filter((m) => m.name !== "TIRES:")).missing, ["tyres", "pressures"], "ligne absente du menu relu : pas passée");
+    eq(partialText(pitPartialReport(order, after.map((m) => ({ ...m, current: 0 }))), t), null, "rien de passé : « pas confirmé »");
+    eq(partialText(pitPartialReport(order, after.map((m) => (m.name === "FR PRESS:" ? { ...m, current: 5 } : m))), t), null, "tout relu : pas de phrase partielle");
+  }
+  for (const [lang, d] of [["fr", frDict], ["en", enDict], ["es", esDict], ["de", deDict], ["it", itDict], ["pt", ptDict]] as const) {
+    const live = (d as unknown as { live: Record<string, unknown> }).live;
+    const vs = String(live.pitCmdPartial ?? "").split("|").map((s) => s.trim()).filter(Boolean);
+    ok(vs.length >= 2 && vs.every((v) => v.includes("{{done}}") && v.includes("{{missing}}")), `${lang} : ordre à moitié, 2-3 variantes complètes`);
+    ok(typeof live.pitPartAnd === "string" && Object.keys((live.pitPart ?? {}) as object).length === 5, `${lang} : familles du stand traduites`);
+  }
 }

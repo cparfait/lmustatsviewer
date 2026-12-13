@@ -17,6 +17,7 @@ import {
   Snail,
   TriangleAlert,
   Video,
+  X,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
@@ -77,6 +78,8 @@ export function ReplayDock() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clock, setClock] = useState<number | null>(null);
+  // Régie fermée par le joueur : réduite à un bouton jusqu'au prochain replay.
+  const [closed, setClosed] = useState(false);
   const wasPlaying = useRef(false);
 
   // État de la régie : léger (aucune requête au jeu hors replay).
@@ -89,7 +92,10 @@ export function ReplayDock() {
         .then((s) => {
           if (!alive) return;
           setStatus(s);
-          if (!s.playing && wasPlaying.current) reset();
+          if (!s.playing && wasPlaying.current) {
+            reset();
+            setClosed(false);
+          }
           wasPlaying.current = s.playing;
         })
         .catch(() => {});
@@ -113,6 +119,7 @@ export function ReplayDock() {
     gameReplayApi.cars().then(setCars).catch(() => {});
     gameReplayApi.incidents().then(setIncidents).catch(() => {});
     setMode("VCRCOMMAND_PLAY");
+    setClosed(false);
   }, [ready, loadedName]);
 
   // Heure de la séance rejouée, si la mémoire partagée la suit.
@@ -150,6 +157,22 @@ export function ReplayDock() {
   };
 
   if (!status?.playing) return null;
+
+  if (closed) {
+    return (
+      <Tip content={t("gameReplay.dockOpen")}>
+        <button
+          type="button"
+          aria-label={t("gameReplay.dockOpen")}
+          onClick={() => setClosed(false)}
+          className="fixed bottom-4 left-4 z-50 inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background/95 px-3 text-xs font-semibold shadow-lg backdrop-blur transition-colors hover:bg-accent"
+        >
+          <Clapperboard className="h-4 w-4 text-primary" />
+          {t("gameReplay.dockTitle")}
+        </button>
+      </Tip>
+    );
+  }
 
   const focused = cars.find((c) => c.slot === status.focus_slot);
   const carOptions = cars.map((c) => ({
@@ -233,6 +256,10 @@ export function ReplayDock() {
               {open ? <ChevronDown className="ml-0.5 h-3 w-3" /> : <ChevronUp className="ml-0.5 h-3 w-3" />}
             </DockButton>
           )}
+          <div className="mx-0.5 h-6 w-px bg-border" />
+          <DockButton tip={t("gameReplay.dockClose")} onClick={() => setClosed(true)}>
+            <X className="h-4 w-4" />
+          </DockButton>
         </div>
       </div>
 

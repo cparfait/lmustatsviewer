@@ -72,3 +72,4 @@
 | D-70 | Setups de la communauté récupérables uniquement avec l'app : `.svm` servi sur jeton, site sans téléchargement (2026-12-13) | [D-70-setups-du-site-reserves-a-l-app.md](D-70-setups-du-site-reserves-a-l-app.md) |
 | D-72 | Replays du jeu (`.Vcr`) : inventaire, lien séance par date, « Voir dans le replay » et régie depuis l'app, jamais en roulant (2026-12-13) | [D-72-replays-du-jeu.md](D-72-replays-du-jeu.md) |
 | D-73 | Accueil : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs, en ligne et week-end, jamais additionnées (2026-12-13) | [D-73-accueil-en-ligne-et-week-end.md](D-73-accueil-en-ligne-et-week-end.md) |
+| D-74 | Voix du jeu (directeur de course, spotter) coupées par l’app sur réglage, valeurs d’origine rendues à la fermeture ou après un plantage (2026-12-13) | [D-74-voix-du-jeu-coupees.md](D-74-voix-du-jeu-coupees.md) |

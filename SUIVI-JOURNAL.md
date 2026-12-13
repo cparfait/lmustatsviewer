@@ -3,6 +3,28 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-13 (étude, lots T) — Fin de la relecture, fiabilité, contrôle IA, stands partiels, voix du jeu (D-74)
+
+- ✅ Demande de Cris : « termine-les », puis « fais tout ce qui n'est pas fini en T2 et T3 ». Relecture terminée en 4 lots (rapports privés `docs/prive/…/T1` à `T4`). Le décompte de 421 était faux : 22 modules n'avaient jamais été cités, ils sont lus (T4).
+- ✅ Fiabilité : erreurs JS globales journalisées (`frontGuard.ts`, `errorThrottle.ts`, 400 car., 1/min) ; sonde de page (`watchdog.rs`, battement 2,5 s, rechargement après 10 s, 3 au plus, 120 s d'écart ; journal seul en dev) ; témoin `session.running` et cause lue par `wevtutil` au lancement suivant.
+- ✅ Contrôle des réponses IA (`voiceGuard.ts`) : prémisse non prouvée, « d'après mes données », unité, négations contraires à la mesure, 70 mots en roulant. Sécurité toujours couverte par `safetyTopic.ts`.
+- ✅ Stands : ordre passé à moitié dit famille par famille (`pitVoice.ts`). Voix du jeu coupées sur réglage (D-74, `game_voices_mute.rs`).
+- ✅ Catalogue : 5 circuits ajoutés à `circuits.json`, image la plus précise gagne (`pickCarModel`), code mort des championnats retiré (24 clés i18n).
+- ✅ `npm test` 23 074 réussis, 0 échec ; typage : les 5 erreurs connues. Tests Rust des agents dans un dossier de build à part. Changelog 1.0.11 : 6 entrées.
+- ⏳ Non essayé en jeu : route d'écriture des options du jeu (D-74), ordre partiel, rechargement de page. Pas codé : « rends la place » (aucune ligne de limites dans `trace.txt` local), McLaren 720S. TR010 : image de volant manquante.
+- ⏳ T4 non traité : boîte conseillée sans tenir compte des rapports fixes (`answers.ts` « gearing ») ; conso des essais non ramenée au multiplicateur (`useRacePrep.ts`) ; résumé de relais, redite ciblée, place tenue avant annonce, virages muets, silence quand Discord parle.
+
+📋 Prochaine étape : essayer en jeu la coupure des voix du jeu et un ordre au stand partiel ; puis lots T4 si Cris valide.
+
+### 2026-12-13 (coach) — Envoi bloqué si l'IA n'est pas prête
+
+- ✅ Demande de Cris : « on ne doit pas pouvoir envoyer si le coach IA n'est pas configuré / chargé » (Ollama éteint → la question partait puis « Fournisseur injoignable »).
+- ✅ `AICoachPanel.tsx` : `locked = busy || !ready || reach !== "ok"`. Désactivés : Envoyer (carte et fenêtre), Entrée, tuiles Bilan / Comparer / analyses, idées de questions ; `ask`, `analyze`, `runPreset` refusent aussi (envoi par la voix compris). L'historique reste consultable.
+- ✅ Typage : les 5 erreurs déjà présentes. Changelog 1.0.11 : 1 « fixed ».
+- ⏳ Pas vu à l'écran (hors Tauri). Pendant la vérification (« checking », quelques ms à 1-2 s) l'envoi est aussi grisé.
+
+📋 Prochaine étape : Cris arrête Ollama, ouvre le Coach et vérifie que tout est grisé, puis « Revérifier » après relance.
+
 ### 2026-12-13 (accueil) — Stats en ligne et week-end séparées
 
 - ✅ Demande de Cris : « pour les stats il faut faire la différence en ligne et week-end ». Le bandeau de l'Accueil ne comptait que l'en ligne pour « Meilleur résultat » et additionnait le reste. Décision D-73 : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs par tuile, « En ligne » (ambre) puis « Week-end » (bleu), couleurs du Profil ; Records et Combos inchangés. Libellé « Meilleur résultat (En ligne) » → « Meilleur résultat » + `splitOnline` / `splitWeekend` en 7 fichiers de langue.
@@ -47,8 +69,16 @@
   - clic sur un point de la carte des contacts : la ligne est surlignée et amenée à l'écran dans la liste, et inversement ;
   - code couleur pilote (bleu, icône voiture) / décor (violet, icône mur), identique sur la carte et dans la liste. La taille du point donne la force du choc.
 - ✅ `npm test` : 22 921 réussis ; `cargo test --lib` : 375 réussis.
+- ✅ Page Replays : nouvelles colonnes Classement (P/participants, classe et place en classe, abandon) et Voiture (numéro, logo, modèle), d'après le résultat du joueur dans la séance liée (demande de Cris).
+- ℹ️ Nouvel essai : `play/0` a ouvert une course à Watkins Glen à 37 voitures, cohérent avec R1 3. Les trois courses ont le même plateau : les pilotes du replay ne permettent pas de savoir laquelle est ouverte.
 
-📋 Prochaine étape : comprendre quel replay ouvre `play/{id}`. Avec le jeu au menu principal, ouvrir `play/0`, lire `sessionInfo`, quitter le replay à la main, puis recommencer avec 1 et 3. Corriger l'identifiant en conséquence. Essayer ensuite le clap d'un incident dans l'app.
+- ✅ Essais d'identifiants :
+  - `play/6` a ouvert Barcelona Q1 2 : les identifiants sont bons ;
+  - `play/5` (Lusail, sans `metadata`) répond 500. « Regarder » est grisé pour ces replays, avec un message.
+- ⚠️ Plantage du jeu (Fatal Error 11) sur `setCamera` demandé depuis la vue cockpit d'ouverture d'un replay (`cameraName` vide). Le changement de caméra est maintenant refusé dans cet état. Le passage automatique en caméras TV demandé par Cris n'est pas fait.
+- ✅ Classement : « Vous n'avez pas encore de temps dans cette classe » centré sur les colonnes vides (demande de Cris).
+
+📋 Prochaine étape : depuis l'app relancée, cliquer le clap d'un incident de Barcelona Q1 2 ou d'une course de Watkins Glen. Vérifier le saut 5 s avant, la voiture suivie et la barre de contrôle. Ensuite, la proposition « secteurs » du Classement (page verrouillée : attendre le choix de Cris).
 
 ### 2026-12-13 (ollama) — Banc de test avant un tuto d'installation
 
@@ -66,6 +96,19 @@
 - ✅ Cliquable dès que possible (demande de Cris) : tuiles Courses → sessions de course (en ligne : `setting=Multiplayer`), Sessions → /sessions, courses → leur séance, voitures et circuits → sessions filtrées, meilleurs tours → Records.
 - ✅ Clés i18n `profile.*` ajoutées dans les 7 dictionnaires ; changelog 1.0.11 (1 ligne, 6 langues).
 - ✅ `npm test` : 22 921 réussis, 0 échec ; typage : seulement les 5 erreurs déjà présentes. Vu dans l'app de dev (haut de page, dernières courses, Mes voitures).
+- ✅ Suites demandées : « Mes voitures » triée par utilisation (sessions, puis circuits) ; tuiles colorées par sens (`Tone` : or victoires, orange podiums, violet meilleurs tours, rouge abandons, bleu/or/violet/vert pour le temps en piste) avec liseré du haut, icône et barre de la même teinte.
+- ✅ Régie du replay (`ReplayDock`) : bouton ✕ qui la réduit à une pastille « Replay du jeu » en bas à gauche ; rouverte d'un clic, et d'office au replay suivant. Clés `gameReplay.dockClose/dockOpen` (7 langues).
+- ✅ En-tête du Profil : cartes « Voiture favorite » (livrée la plus jouée, image servie par le jeu, rendu du modèle à défaut) et « Circuit favori » (tracé), au milieu, à côté des objectifs.
+- ✅ Séance : temps forts en texte neutre avec pastille de couleur et répétitions regroupées (×N) ; contacts : « Mur ou obstacle fixe » en gris (l'icône garde le violet de la carte), lignes du joueur marquées d'un trait bleu à gauche au lieu d'un cadre ; pilotes à risque : « (max …) » en gris.
+- 🧪 Essai demandé par Cris sur le Classement de l'app (pas encore sur le site, pendant verrouillé) : ligne sans temps à soi = une seule case grise « Vous n'avez pas encore de temps dans cette classe », ligne plus basse. Libellé `leaderboard.noTime` revu dans les 7 langues.
+- ✅ Accueil : chiffres du bandeau cliquables — meilleur résultat et meilleure progression ouvrent la course concernée (retrouvée dans `getCareerRaces`, même règle que les stats), podiums / victoires / top 10 ouvrent les courses du mode triées par position (`/sessions?session_type=Race&setting=…&sort=Position&dir=asc`). Sessions accepte `sort` et `dir` en lien profond. Clés `dashboard.openRace/openRaces`.
+- ✅ Meilleur résultat / meilleure progression : une seule course → sa séance ; plusieurs → `/sessions?ids=…` (nouveau filtre `ids` dans `SessionFilters`, entiers seulement, test `ids_filter_keeps_only_given_sessions`). Pastille « N courses choisies » avec ✕ « Tout afficher » ; le filtre de version est ignoré pour ces séances.
+- ✅ Sessions : le filtre Mode affichait « Multiplayer / Race Weekend » → `settingLabel` (En ligne / Week-end).
+- ✅ Bouton « Réinitialiser » des barres de filtres (6 pages) en couleur d'accent, sans cadre : il n'apparaît que quand un filtre est posé.
+- ✅ Profil : le bandeau ne saute plus à l'ouverture — favoris collés au nom, objectifs poussés à droite (`ml-auto` déplacé), `WeeklyGoalsCard` attend toutes ses cibles (`Promise.all`) avant de s'afficher, image et ligne de livrée de la voiture favorite à hauteur fixe.
+- ✅ `FilterField` : le gros cadre du dernier filtre cliqué (focus resté après choix à la souris) ne s'affiche plus qu'au clavier (`has-[:focus-visible]` au lieu de `focus-within`).
+- ✅ `FilterField` : un filtre choisi est coloré en entier (intitulé et valeur), plus seulement son cadre.
+- ℹ️ Le « P2 en ligne » de Cris : Sebring 03/10/2025 (v1.1), course sans record → absente du tableau des meilleurs tours, d'où le lien direct.
 - ⏳ Le numéro de course n'est pas affiché : la base ne le garde pas (`NumberFrame` prêt). Pas de DR/SR (interdit par le studio).
 
 📋 Prochaine étape : Cris relit le Profil en entier (thème clair compris) ; ensuite réutiliser `CarRow` dans les résultats d'une séance et le Classement si ça lui plaît.

@@ -372,6 +372,10 @@ export function CoachPanel({
   const [showContext, setShowContext] = useState(false);
   const [previewText, setPreviewText] = useState("");
   const [busy, setBusy] = useState(false);
+  // Fournisseur non configuré, éteint, sans le modèle ou en cours de vérification :
+  // rien ne part (sinon la question s'affiche puis échoue en « injoignable »).
+  const offline = !ready || reach !== "ok";
+  const locked = busy || offline;
   // Réponse terminée : le modèle vient d'être chargé (ou déchargé entre-temps).
   useEffect(() => {
     if (!busy) checkLoaded();
@@ -661,7 +665,7 @@ export function CoachPanel({
 
   /** Démarre une nouvelle analyse (réinitialise le fil). */
   const analyze = async (mode: PostRaceMode) => {
-    if (busy || sendingRef.current) return;
+    if (locked || sendingRef.current) return;
     sendingRef.current = true;
     try {
       // Plafond : le contexte post-course peut dépasser la fenêtre d'Ollama, qui
@@ -680,7 +684,7 @@ export function CoachPanel({
 
   /** Analyse préréglée : consigne + données propres (`extraContext`), budget dédié. */
   const runPreset = async (preset: CoachPreset) => {
-    if (busy || sendingRef.current) return;
+    if (locked || sendingRef.current) return;
     sendingRef.current = true;
     try {
       const isFirst = thread.length === 0;
@@ -703,7 +707,7 @@ export function CoachPanel({
   /** Question libre (continue le fil ; injecte le contexte si c'est le 1er message). */
   const ask = async (override?: string, forced?: { car: string; carClass: string; circuit: string | null }) => {
     const q = (override ?? question).trim();
-    if (!q || busy || sendingRef.current) return;
+    if (!q || locked || sendingRef.current) return;
     sendingRef.current = true;
     setQuestion(""); // vidé tout de suite : la question est partie
     try {
@@ -901,9 +905,9 @@ export function CoachPanel({
         <span className="min-w-0 flex-1 basis-40 pl-1 text-[11px] text-muted-foreground/70">{t("coach.askHint")}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {inline ? (
-            <CoachQuestionIdeasToggle open={ideasOpen} onToggle={() => setIdeasOpen((o) => !o)} disabled={busy} />
+            <CoachQuestionIdeasToggle open={ideasOpen} onToggle={() => setIdeasOpen((o) => !o)} disabled={locked} />
           ) : (
-            <CoachQuestionMenu onPick={placeQuestion} disabled={busy} scope={questionScope} />
+            <CoachQuestionMenu onPick={placeQuestion} disabled={locked} scope={questionScope} />
           )}
           {sttOk && (
             <Button
@@ -920,7 +924,7 @@ export function CoachPanel({
           <Button
             size="sm"
             className="h-8 gap-1.5"
-            disabled={busy || !question.trim()}
+            disabled={locked || !question.trim()}
             onClick={() => void ask()}
           >
             <Send className="h-3.5 w-3.5" />
@@ -931,7 +935,7 @@ export function CoachPanel({
       {inline && ideasOpen && (
         <CoachQuestionIdeas
           scope={questionScope}
-          disabled={busy}
+          disabled={locked}
           onPick={(q) => {
             placeQuestion(q);
             setIdeasOpen(false);
@@ -948,7 +952,7 @@ export function CoachPanel({
     return (
       <button
         type="button"
-        disabled={busy}
+        disabled={locked}
         onClick={() => void analyze(mode)}
         className={cn(
           "group flex items-start gap-3 rounded-lg border p-3 text-left transition-colors disabled:pointer-events-none disabled:opacity-50",
@@ -995,7 +999,7 @@ export function CoachPanel({
 
   /** Rouvre une discussion de l'historique : son fil et ses liens, prête à continuer. */
   const openChat = (chat: SavedChat<Turn>) => {
-    if (busy || sendingRef.current) return;
+    if (locked || sendingRef.current) return;
     cancelSpeech();
     setReading(false);
     turnRef.current += 1;
@@ -1260,7 +1264,7 @@ export function CoachPanel({
                     <button
                       key={preset.label}
                       type="button"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() => void runPreset(preset)}
                       className="group flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-left transition-colors hover:border-primary hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-50"
                     >
@@ -1439,7 +1443,7 @@ export function CoachPanel({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2.5 sm:px-5 sm:py-3">
-              <CoachQuestionMenu onPick={placeQuestion} disabled={busy} iconOnly scope={questionScope} />
+              <CoachQuestionMenu onPick={placeQuestion} disabled={locked} iconOnly scope={questionScope} />
               <Input
                 ref={modalAskRef}
                 value={question}
@@ -1448,7 +1452,7 @@ export function CoachPanel({
                   if (e.key === "Enter") void ask();
                 }}
                 placeholder={t("coach.ask")}
-                disabled={busy}
+                disabled={locked}
                 className="h-9 text-sm"
               />
               {sttOk && (
@@ -1463,7 +1467,7 @@ export function CoachPanel({
                   <Mic className={cn("h-3.5 w-3.5", recording && "text-primary animate-pulse")} />
                 </Button>
               )}
-              <Button className="h-9 gap-1.5 shrink-0" disabled={busy || !question.trim()} onClick={() => void ask()} title={t("coach.send")}>
+              <Button className="h-9 gap-1.5 shrink-0" disabled={locked || !question.trim()} onClick={() => void ask()} title={t("coach.send")}>
                 <Send className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("coach.send")}</span>
               </Button>

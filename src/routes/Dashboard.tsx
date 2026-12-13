@@ -1,7 +1,7 @@
-import { lazy, Suspense, useMemo, useState, useCallback } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useCallback } from "react";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +57,7 @@ const LapChartModal = lazy(() =>
 );
 import { Tip } from "@/components/ui/tooltip";
 import { useAppStore } from "@/stores/app";
-import type { BestLapRow } from "@/lib/api";
+import { isTauri, queries, type BestLapRow, type CareerRace } from "@/lib/api";
 import { finishStatusLabel, settingLabel } from "@/lib/finishStatus";
 
 /** Étiquette du type de session — délègue au composant partagé. */
@@ -65,7 +65,8 @@ const sessionTypeLabel = sharedSessionTypeLabel;
 
 
 /** Tuile du bandeau : une valeur, ou deux (en ligne, puis week-end). */
-type StatValue = { value: string; tone?: string };
+/** `to` : page ouverte au clic (course concernée ou liste des courses). */
+type StatValue = { value: string; tone?: string; to?: string; tip?: string };
 type StatCell = {
   label: string;
   icon: typeof Trophy;
@@ -90,6 +91,18 @@ export function Dashboard() {
     showOutdated,
     setShowOutdated,
   } = useAppStore();
+
+  // Courses du joueur : retrouver la course du meilleur résultat et de la meilleure
+  // progression, pour que ces chiffres ouvrent la course concernée.
+  const [careerRaces, setCareerRaces] = useState<CareerRace[]>([]);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let alive = true;
+    queries.getCareerRaces().then((r) => alive && setCareerRaces(r)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [dashboardStats]);
 
   // Filtres (barre de recherche `index.php` V1) — appliqués côté client.
   const [track, setTrack] = usePageState("dashboard.track", "", { persist: true });
@@ -235,15 +248,41 @@ export function Dashboard() {
     const combos = new Set(laps.map((l) => `${l.track}|${l.car}`)).size;
 
     // Résultats de course : en ligne et week-end (hors ligne) côte à côte, jamais additionnés.
-    const progression = (v: number | null) => ({
+    // Course (la plus récente à égalité) qui porte une valeur : même règle que le
+    // calcul des stats (course terminée normalement, position de classe connue).
+    const finished = careerRaces.filter((r) => r.finish_status === "Finished Normally" && r.class_position >= 1);
+    // Une seule course : sa séance ; plusieurs : la liste des Sessions réduite à elles.
+    const raceOf = (online: boolean, pick: (r: CareerRace) => number | null, v: number | null) => {
+      if (v == null) return undefined;
+      const hits = finished.filter((r) => r.online === online && pick(r) === v);
+      if (hits.length === 0) return undefined;
+      if (hits.length === 1) return `/sessions/${hits[0].session_id}`;
+      return `/sessions?ids=${hits.map((r) => r.session_id).join(",")}`;
+    };
+    const prog = (r: CareerRace) => (r.class_grid_pos > 0 ? r.class_grid_pos - r.class_position : null);
+    // Liste des courses du mode, meilleures positions d'abord.
+    const racesOf = (online: boolean) =>
+      `/sessions?session_type=Race&setting=${online ? "Multiplayer" : encodeURIComponent("Race Weekend")}&sort=Position&dir=asc`;
+    const listTip = t("dashboard.openRaces");
+    const progression = (v: number | null, online: boolean) => ({
       value: v != null ? formatSigned(v) : "N/A",
       tone: v != null && v > 0 ? "text-success" : undefined,
+      to: raceOf(online, prog, v),
+      tip: t("dashboard.openRaceOrList"),
     });
-    const finish = (v: number | null) => ({ value: v != null ? `P${v}` : "N/A" });
-    const wins = (v: number) => ({
+    const finish = (v: number | null, online: boolean) => ({
+      value: v != null ? `P${v}` : "N/A",
+      to: raceOf(online, (r) => r.class_position, v),
+      tip: t("dashboard.openRaceOrList"),
+    });
+    const count = (v: number, online: boolean, tone?: string) => ({
       value: String(v),
-      tone: v > 0 ? "text-yellow-600 dark:text-yellow-400" : undefined,
+      tone,
+      to: v > 0 ? racesOf(online) : undefined,
+      tip: listTip,
     });
+    const wins = (v: number, online: boolean) =>
+      count(v, online, v > 0 ? "text-yellow-600 dark:text-yellow-400" : undefined);
 
     const stats: StatCell[] = [
       {
@@ -259,31 +298,31 @@ export function Dashboard() {
       {
         label: t("dashboard.bestImprovement"),
         icon: TrendingUp,
-        split: [progression(ds.online_best_progression), progression(ds.offline_best_progression)],
+        split: [progression(ds.online_best_progression, true), progression(ds.offline_best_progression, false)],
       },
       {
         label: t("dashboard.bestResult"),
         icon: Flag,
-        split: [finish(ds.best_finish), finish(ds.offline_best_finish)],
+        split: [finish(ds.best_finish, true), finish(ds.offline_best_finish, false)],
       },
       {
         label: t("dashboard.podiums"),
         icon: Award,
-        split: [{ value: String(ds.online_podiums) }, { value: String(ds.offline_podiums) }],
+        split: [count(ds.online_podiums, true), count(ds.offline_podiums, false)],
       },
       {
         label: t("dashboard.wins"),
         icon: Trophy,
-        split: [wins(ds.online_wins), wins(ds.offline_wins)],
+        split: [wins(ds.online_wins, true), wins(ds.offline_wins, false)],
       },
       {
         label: t("dashboard.top10"),
         icon: Flag,
-        split: [{ value: String(ds.online_top10) }, { value: String(ds.offline_top10) }],
+        split: [count(ds.online_top10, true), count(ds.offline_top10, false)],
       },
     ];
     return stats;
-  }, [dashboardStats, visibleBestLaps, t]);
+  }, [dashboardStats, visibleBestLaps, careerRaces, t]);
 
   const lapsByClass = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -348,8 +387,8 @@ export function Dashboard() {
                 <div className="mt-1 grid grid-cols-2 gap-2">
                   {s.split.map((v, i) => {
                     const tag = i === 0 ? t("dashboard.splitOnline") : t("dashboard.splitWeekend");
-                    return (
-                      <div key={i} className="min-w-0" title={`${tag} : ${v.value}`}>
+                    const body = (
+                      <>
                         <p
                           className={cn(
                             "text-[10px] leading-tight truncate",
@@ -368,6 +407,20 @@ export function Dashboard() {
                         >
                           {v.value}
                         </p>
+                      </>
+                    );
+                    return v.to ? (
+                      <Link
+                        key={i}
+                        to={v.to}
+                        className="-mx-1 min-w-0 rounded-md px-1 transition-colors hover:bg-accent/60"
+                        title={`${tag} : ${v.value}${v.tip ? ` · ${v.tip}` : ""}`}
+                      >
+                        {body}
+                      </Link>
+                    ) : (
+                      <div key={i} className="min-w-0" title={`${tag} : ${v.value}`}>
+                        {body}
                       </div>
                     );
                   })}
@@ -498,7 +551,7 @@ export function Dashboard() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 gap-1 text-xs text-muted-foreground"
+                className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border"
                 onClick={clearFilters}
               >
                 <X className="h-3.5 w-3.5" /> {t("sessions.clearFilters")}

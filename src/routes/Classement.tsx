@@ -1952,7 +1952,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
               {t("leaderboard.onlyMine")}
             </Button>
             {hasFilters && (
-              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={clearFilters}>
+              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border" onClick={clearFilters}>
                 <X className="h-3.5 w-3.5" /> {t("sessions.clearFilters")}
               </Button>
             )}
@@ -2094,6 +2094,8 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             data-combo={isOpen ? undefined : key}
                             className={cn(
                               "group scroll-mt-16 contrast:[&>td]:py-2.5",
+                              // Essai : ligne sans temps à toi plus basse et plus discrète.
+                              r.other && !r.pos && !isOpen && "text-muted-foreground [&>td]:py-1",
                               i % 2 === 1 && "bg-muted/30",
                               // Combo ouvert : sa ligne cède la place au bandeau du détail (pas de doublon
                               // avec le 1er du classement ni avec votre position).
@@ -2174,50 +2176,63 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             <TableCell className="px-2 py-1.5 text-right font-mono font-semibold">
                               {r.record != null ? formatTime(r.record) : "—"}
                             </TableCell>
-                            <TableCell className={cn("px-2 py-1.5 text-right font-mono font-bold text-emerald-500 contrast:bg-personal-cell contrast:text-personal-time", GROUP_SEP, PERF_CELL)}>
-                              {r.other ? <span className="font-normal text-muted-foreground">—</span> : formatTime(r.combo.best)}
-                            </TableCell>
-                            <TableCell className={cn("px-2 py-1.5 text-right font-mono text-muted-foreground", PERF_CELL)}>
-                              {r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
-                            </TableCell>
-                            {showOhne && (
-                              <TableCell className={cn("px-2 py-1.5 text-center", PERF_CELL)}>
-                                <TierBadge
-                                  benchmarks={benchmarks}
-                                  track={r.combo.track}
-                                  layout={r.combo.track_course}
-                                  carClass={r.combo.car_class}
-                                  lapSeconds={r.other ? null : r.combo.best}
-                                />
+                            {/* Essai 2026-12-13 : sans temps à toi dans cette classe, les colonnes du
+                                joueur tiennent en une case grise (plus de tirets alignés). */}
+                            {r.other && !r.pos ? (
+                              <TableCell
+                                colSpan={showOhne ? 6 : 5}
+                                className={cn("px-3 py-1 text-center text-xs text-muted-foreground", GROUP_SEP)}
+                              >
+                                {offline ? "—" : t("leaderboard.noTime")}
                               </TableCell>
-                            )}
-                            {r.pos ? (
-                              <>
-                                {/* Position et « Top » réunis : « 5 / 7 · Dernier ». */}
-                                <TableCell
-                                  className={cn("px-2 py-1.5 whitespace-nowrap", PERF_CELL)}
-                                  title={isRanked ? undefined : t("leaderboard.provisionalTip", { n: r.pos!.drivers, min: RANKED_MIN })}
-                                >
-                                  <span className="font-mono">
-                                    <b>{r.pos!.rank}</b>{" "}
-                                    {/* Moins de 20 pilotes : effectif en orange (classement provisoire). */}
-                                    <span className={isRanked ? "text-muted-foreground" : "font-semibold text-amber-600 dark:text-amber-400"}>
-                                      / {r.pos!.drivers}
-                                    </span>
-                                  </span>
-                                  <span className={cn("ml-2.5 font-bold contrast:ml-0 contrast:block contrast:text-xs contrast:font-medium contrast:text-muted-foreground", st!.tone)}>{st!.label}</span>
-                                </TableCell>
-                                <TableCell className={cn("px-2 py-1.5", PERF_CELL)}><Gauge pct={gaugePct(r.pos!.rank, r.pos!.drivers)} /></TableCell>
-                              </>
                             ) : (
-                              <TableCell colSpan={2} className={cn("px-2 py-1.5 text-xs text-muted-foreground", PERF_CELL)}>
-                                {offline ? "—" : r.other ? t("leaderboard.noTime") : t("leaderboard.noData")}
+                              <>
+                              <TableCell className={cn("px-2 py-1.5 text-right font-mono font-bold text-emerald-500 contrast:bg-personal-cell contrast:text-personal-time", GROUP_SEP, PERF_CELL)}>
+                                {r.other ? <span className="font-normal text-muted-foreground">—</span> : formatTime(r.combo.best)}
                               </TableCell>
+                              <TableCell className={cn("px-2 py-1.5 text-right font-mono text-muted-foreground", PERF_CELL)}>
+                                {r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
+                              </TableCell>
+                              {showOhne && (
+                                <TableCell className={cn("px-2 py-1.5 text-center", PERF_CELL)}>
+                                  <TierBadge
+                                    benchmarks={benchmarks}
+                                    track={r.combo.track}
+                                    layout={r.combo.track_course}
+                                    carClass={r.combo.car_class}
+                                    lapSeconds={r.other ? null : r.combo.best}
+                                  />
+                                </TableCell>
+                              )}
+                              {r.pos ? (
+                                <>
+                                  {/* Position et « Top » réunis : « 5 / 7 · Dernier ». */}
+                                  <TableCell
+                                    className={cn("px-2 py-1.5 whitespace-nowrap", PERF_CELL)}
+                                    title={isRanked ? undefined : t("leaderboard.provisionalTip", { n: r.pos!.drivers, min: RANKED_MIN })}
+                                  >
+                                    <span className="font-mono">
+                                      <b>{r.pos!.rank}</b>{" "}
+                                      {/* Moins de 20 pilotes : effectif en orange (classement provisoire). */}
+                                      <span className={isRanked ? "text-muted-foreground" : "font-semibold text-amber-600 dark:text-amber-400"}>
+                                        / {r.pos!.drivers}
+                                      </span>
+                                    </span>
+                                    <span className={cn("ml-2.5 font-bold contrast:ml-0 contrast:block contrast:text-xs contrast:font-medium contrast:text-muted-foreground", st!.tone)}>{st!.label}</span>
+                                  </TableCell>
+                                  <TableCell className={cn("px-2 py-1.5", PERF_CELL)}><Gauge pct={gaugePct(r.pos!.rank, r.pos!.drivers)} /></TableCell>
+                                </>
+                              ) : (
+                                <TableCell colSpan={2} className={cn("px-2 py-1.5 text-xs text-muted-foreground", PERF_CELL)}>
+                                  {offline ? "—" : r.other ? t("leaderboard.noTime") : t("leaderboard.noData")}
+                                </TableCell>
+                              )}
+                              {/* Version du jeu du classement (la plus récente, ou celle du filtre). */}
+                              <TableCell className="px-2 py-1.5 text-center font-mono text-muted-foreground">
+                                {r.pos?.version ? gameMinor(r.pos.version) : "—"}
+                              </TableCell>
+                              </>
                             )}
-                            {/* Version du jeu du classement (la plus récente, ou celle du filtre). */}
-                            <TableCell className="px-2 py-1.5 text-center font-mono text-muted-foreground">
-                              {r.pos?.version ? gameMinor(r.pos.version) : "—"}
-                            </TableCell>
                           </TableRow>
                           {isOpen && (
                             <TableRow data-combo={key} className="scroll-mt-16 hover:bg-transparent">

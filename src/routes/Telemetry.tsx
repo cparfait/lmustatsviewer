@@ -326,7 +326,7 @@ export function Telemetry() {
               ]}
             />
             {hasFilters && (
-              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={clearFilters}>
+              <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border" onClick={clearFilters}>
                 <X className="h-3.5 w-3.5" />
                 {t("sessions.clearFilters")}
               </Button>

@@ -2068,7 +2068,7 @@ function StrategyTab({
  * Ligne du joueur dans les onglets d'événements : fond bleu léger et cadre bleu complet.
  * Un contour (et non une bordure) : il entoure la ligne entière sans en changer la hauteur.
  */
-const PLAYER_ROW_CLS = "bg-sky-500/10 outline-1 -outline-offset-1 outline-sky-500";
+const PLAYER_ROW_CLS = "bg-sky-500/10 shadow-[inset_3px_0_0_var(--color-sky-500)]";
 
 /** Instant d'un événement dans la séance, en `m:ss`. */
 function EventTimeCell({ et }: { et: number }) {
@@ -2276,7 +2276,7 @@ function IncidentsTab({
                       {inc.other != null ? (
                         <EventDriver name={inc.other} numberByDriver={numberByDriver} />
                       ) : (
-                        <span className="pl-[1.6rem]" style={{ color: CONTACT_OBJECT_COLOR }}>
+                        <span className="pl-[1.6rem] text-muted-foreground">
                           {objectKey ? t(`sessionDetail.incObj_${objectKey}`) : inc.object}
                         </span>
                       )}

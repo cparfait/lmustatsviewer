@@ -9,13 +9,29 @@
  *    ne commande rien (alertes et réglages passent par les commandes locales) ;
  *  - `done`    : un réglage dit fait (« c'est fait » sur un objet de setup) ;
  *  - `language`: la réponse n'est pas dans la langue du pilote ;
- *  - `emptyAck`: un accusé nu (« Reçu. ») servi à une question, une demande ou un problème.
+ *  - `emptyAck`: un accusé nu (« Reçu. ») servi à une question, une demande ou un problème ;
+ *  - `meta`    : la réponse parle des données elles-mêmes (« d'après mes données ») ;
+ *  - `premise` : « c'est à cause des pneus ? » → « oui » sans aucun fait qui l'appuie ;
+ *  - `unit`    : écart demandé en temps, réponse chiffrée sans temps (ou l'inverse en tours) ;
+ *  - `contradiction` : une négation contraire à un fait lu (« pas de dégâts » avec des dégâts).
+ *
+ * `trimToWords` coupe une réponse radio trop longue à la dernière phrase complète.
  *
  * `repairVoiceAnswer` garde les phrases saines quand une seule est fautive ; sinon
  * l'appelant dit un repli honnête (variantes i18n). Rien n'est jamais inventé ici.
  */
 
-export type GuardReason = "number" | "promise" | "done" | "language" | "emptyAck" | "target";
+export type GuardReason =
+  | "number"
+  | "promise"
+  | "done"
+  | "language"
+  | "emptyAck"
+  | "target"
+  | "meta"
+  | "premise"
+  | "unit"
+  | "contradiction";
 
 export interface GuardVerdict {
   reason: GuardReason;
@@ -178,6 +194,292 @@ export function emptyAck(answer: string, question: string): { empty: boolean; as
   return { empty, askWhere: empty && problem && !WHERE.test(q) };
 }
 
+// ── Formule interdite (« d'après mes données ») ─────────────────────────────
+
+/**
+ * Le prompt interdit de parler des données elles-mêmes : un ingénieur dit « tu as
+ * 12 tours », pas « d'après mes données tu as 12 tours ». Tournures d'introduction
+ * (retirées proprement en tête ou en fin de phrase) et mentions ailleurs dans la
+ * phrase (la phrase est alors retirée). Texte sans accents, 6 langues.
+ */
+const META_SRC = [
+  // fr
+  "(?:d'apres|selon|vu|si j'en crois|au vu de) (?:mes|les|nos|ces) (?:donnees|chiffres|infos|informations|mesures|releves|elements)",
+  "(?:dans|sur) (?:mes|les|nos) (?:donnees|infos|informations|releves)",
+  "les donnees (?:montrent|indiquent|disent|suggerent|jointes|fournies)",
+  // en
+  "(?:according to|based on|going by|judging by|looking at|from) (?:my|the|our) (?:data|numbers|figures|telemetry|info)",
+  "in (?:my|the|our) data",
+  "the data (?:shows?|says|suggests|indicates|provided)",
+  "(?:attached|provided) data",
+  // es
+  "(?:segun|de acuerdo con|por) (?:mis|los|nuestros) (?:datos|numeros)",
+  "en (?:mis|los) datos",
+  "los datos (?:muestran|indican|dicen)",
+  // de
+  "(?:laut|nach|gemass) (?:meinen|den|unseren) (?:daten|zahlen)",
+  "(?:den|meinen) daten (?:zufolge|nach)",
+  "in (?:meinen|den) daten",
+  "die daten (?:zeigen|sagen|deuten)",
+  // it
+  "(?:secondo|stando a|in base a)(?:i| i| ai)? (?:miei |nostri )?dati",
+  "(?:dai|nei) (?:miei |nostri )?dati",
+  "i dati (?:mostrano|dicono|indicano)",
+  // pt
+  "(?:segundo|de acordo com|conforme|pelos) (?:os |as )?(?:meus |nossos )?(?:dados|numeros)",
+  "nos (?:meus )?dados",
+  "os dados (?:mostram|indicam|dizem)",
+  // contexte du prompt
+  "(?:le|du|dans le) contexte",
+  "(?:the|in the) context",
+  "(?:el|en el) contexto",
+  "(?:im|der|dem) kontext",
+  "(?:il|nel) contesto",
+  "(?:o|no) contexto",
+  "facts computed by the app",
+];
+const META_ANY = new RegExp(`(?:^|[^a-z])(?:${META_SRC.join("|")})(?![a-z])`);
+const META_LEAD = new RegExp(`^(?:${META_SRC.join("|")})(?![a-z])[\\s,:;—-]*`);
+const META_TAIL = new RegExp(`[\\s,;—-]+(?:${META_SRC.join("|")})(?=[\\s.!?…]*$)`);
+
+/** La phrase parle-t-elle des données elles-mêmes ? */
+export function metaIn(sentence: string): boolean {
+  return META_ANY.test(plain(sentence));
+}
+
+/**
+ * Phrase sans la formule : retirée en tête (« D'après mes données, tu as… » → « Tu
+ * as… ») ou en fin (« …, selon les données. »). null si la formule est ailleurs.
+ */
+export function stripMeta(sentence: string): string | null {
+  const s = sentence.trim();
+  const p = plain(s);
+  // Retrait par positions : `plain` garde la longueur d'un texte NFC (accents retirés).
+  if (p.length !== s.length) return null;
+  let out = s;
+  const lead = p.match(META_LEAD);
+  if (lead) {
+    const rest = out.slice(lead[0].length);
+    out = rest.charAt(0).toUpperCase() + rest.slice(1);
+  } else {
+    const tail = p.match(META_TAIL);
+    if (tail?.index == null) return null;
+    out = out.slice(0, tail.index) + out.slice(tail.index + tail[0].length);
+  }
+  out = out.trim();
+  return out && !metaIn(out) && plain(out).replace(/[^a-z]/g, "").length >= 4 ? out : null;
+}
+
+// ── Faits du contexte (dégâts, pénalité, pneus) ─────────────────────────────
+
+/** Faits lus dans le contexte joint (lignes écrites par `live-context.ts`). */
+export interface GuardFacts {
+  /** Dégâts (%), 0 si la voiture est lue sans dégâts, null si inconnu. */
+  damagePct: number | null;
+  /** Pénalité en attente (drive-through, stop and go, temps). */
+  penaltyPending: boolean;
+  /** Carcasse des 4 pneus (°C), vide si non lue. */
+  tyreTempsC: number[];
+  /** Gomme restante des 4 pneus (%), vide si non lue. */
+  tyreRubberPct: number[];
+  /** Pluie (%) et vent (km/h), null si non lus. */
+  rainPct: number | null;
+  windKmh: number | null;
+}
+
+function valuesAfter(src: string, label: RegExp, unit: string): number[] {
+  const line = src.match(label)?.[1] ?? "";
+  return [...line.matchAll(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s?${unit}`, "g"))].map((m) => Number(m[1]));
+}
+
+/** Faits du contexte (pur : lit le texte reçu par l'IA). */
+export function factsFrom(sources: string): GuardFacts {
+  const dmg = sources.match(/^Damage: (\d+(?:\.\d+)?)%/m);
+  const car = /^## Car\s*$/m.test(sources);
+  const rain = sources.match(/\brain (\d+(?:\.\d+)?)%/);
+  const wind = sources.match(/\bwind (\d+(?:\.\d+)?) ?km\/h/);
+  return {
+    damagePct: dmg ? Number(dmg[1]) : car ? 0 : null,
+    penaltyPending: /^## Pending penalties\s*$/m.test(sources),
+    tyreTempsC: valuesAfter(sources, /^Tyre temp \(carcass\): (.+)$/m, "°C"),
+    tyreRubberPct: valuesAfter(sources, /^Tyre rubber remaining: (.+)$/m, "%"),
+    rainPct: rain ? Number(rain[1]) : null,
+    windKmh: wind ? Number(wind[1]) : null,
+  };
+}
+
+// ── Négations contraires aux faits ──────────────────────────────────────────
+
+/** Carcasse (°C) à partir de laquelle un slick est dans sa fenêtre (cf. `lapFlags.ts`). */
+export const TYRE_READY_C = 70;
+
+const NO_DAMAGE =
+  /\b(pas de degats?|aucun(s)? degats?|aucun dommage|pas (de casse|abimee?)|rien de casse|(voiture|auto) (est )?intacte|no damage|not damaged|undamaged|car is fine|sin danos|no (hay|tienes) danos|ningun dano|kein(en)? schaden|keine schaden|keine schaeden|unbeschadigt|nicht beschadigt|nessun danno|niente danni|non (hai|ci sono) danni|sem danos|nenhum dano|nao (tem|ha|houve) danos?)\b/;
+const NO_PENALTY =
+  /\b(pas de penalite|aucune penalite|pas penalise|no penalt(y|ies)|not penali[sz]ed|penalty[- ]free|sin (penalizacion|sancion)|ninguna (penalizacion|sancion)|no (tienes|hay) (penalizacion|sancion)|keine strafen?|nicht bestraft|nessuna penalita|niente penalita|non (hai|ci sono) penalita|sem (penalidade|punicao)|nenhuma (penalidade|punicao)|nao (tem|ha) (penalidade|punicao))\b/;
+const COLD_TYRES =
+  /\b(pneus? (sont |encore )?froids?|gommes? (sont |encore )?froides?|cold tyres?|cold tires?|(tyres|tires) are (still )?cold|neumaticos (estan |todavia )?frios|kalte reifen|reifen (sind )?(noch )?kalt|gomme (sono )?(ancora )?fredde|pneus (estao |ainda )?frios)\b/;
+const HOT_TYRES =
+  /\b(pneus? (sont )?(trop )?chauds?|surchauff\w*|overheat\w*|hot tyres?|hot tires?|(tyres|tires) are (too )?hot|neumaticos (estan )?(muy )?calientes|sobrecalent\w*|reifen (sind )?(zu )?heiss|uberhitz\w*|gomme (sono )?(troppo )?calde|surriscald\w*|pneus (estao )?(muito )?quentes|superaquec\w*)\b/;
+
+/**
+ * La phrase contredit-elle un fait lu (« pas de dégâts » avec des dégâts, « pas de
+ * pénalité » avec une pénalité en attente, pneus « froids » ou « chauds » contraires
+ * à la carcasse mesurée) ? Renvoie le fait contredit, ou null.
+ */
+export function contradictionIn(sentence: string, f: GuardFacts): string | null {
+  const s = plain(sentence);
+  if (/\?\s*$/.test(sentence.trim())) return null;
+  if (f.damagePct != null && f.damagePct > 0 && NO_DAMAGE.test(s)) return "damage";
+  if (f.penaltyPending && NO_PENALTY.test(s)) return "penalty";
+  if (f.tyreTempsC.length === 4) {
+    if (COLD_TYRES.test(s) && Math.min(...f.tyreTempsC) >= TYRE_READY_C) return "tyresCold";
+    if (HOT_TYRES.test(s) && Math.max(...f.tyreTempsC) < TYRE_READY_C) return "tyresHot";
+  }
+  return null;
+}
+
+// ── Prémisse fausse (« c'est à cause des pneus ? » → « oui ») ───────────────
+
+export type Cause = "tyres" | "traffic" | "damage" | "fuel" | "brakes" | "weather" | "penalty";
+
+const CAUSE_ASK =
+  /\b(a cause d|la faute (a|au|aux|de|du|des)|par la faute|parce que|because( of)?|due to|caused by|por culpa d|a causa d|debido a|(es|fue) por|wegen|liegt (es|das) an|lag (es|das) an|per colpa d|colpa d|e per (il|la|lo|i|le|via)|por causa d|(e|foi) por|culpa d)/;
+/** Forme courte : « c'est les pneus ? », « is it the traffic? ». */
+const CAUSE_SHORT = /^(est-ce que )?c'est (le|la|les|mes|ma|mon|du|des) \S+( \S+)?\s*\??$|^(is|was) it (the|my) \S+( \S+)?\s*\??$/;
+
+const CAUSE_WORDS: Record<Cause, RegExp> = {
+  tyres: /\b(pneus?|gommes?|tyres?|tires?|neumatic\w*|gomas?|reifen|gomme|pneumatic\w*)\b/,
+  traffic: /\b(trafic|traffic|trafico|verkehr|traffico|trafego|retardataires?|backmarkers?|lapped cars?|rezagados|nachzugler|doppiati|retardatarios)\b/,
+  damage: /\b(degats?|damage|danos?|schaden|danni|danno)\b/,
+  fuel: /\b(essence|carburant|fuel|combustible|gasolina|sprit|kraftstoff|benzina|carburante|combustivel)\b/,
+  brakes: /\b(freins?|brakes?|frenos?|bremsen?|freni|freios?)\b/,
+  weather: /\b(pluie|vent|rain|wind|lluvia|viento|regen|pioggia|vento|chuva)\b/,
+  penalty: /\b(penalites?|penalty|penalizacion|sancion|strafe|penalita|penalidade|punicao)\b/,
+};
+
+/** Indices du contexte (texte sans accents) qui appuient chaque cause. */
+const CAUSE_EVIDENCE: Record<Cause, RegExp> = {
+  tyres: /\b(cliff|falaise|overheat\w*|surchauff\w*|graining|blister\w*|worn|cold[- ]tyre|pneus? froids?|degradation)\b/,
+  traffic: /\b(traffic|trafic|blue flag|drapeau bleu|lapped|lapping|backmarker\w*|retardataire\w*|slower cars?)\b/,
+  damage: /$^/,
+  fuel: /\b(fuel sav\w*|lift and coast|lift-and-coast|short on fuel|not enough fuel|economie d'essence)\b/,
+  brakes: /\b(lock-?ups?|locking|brake fade|brakes? (too )?(cold|hot)|freins? (froids?|chauds?)|blocage)\b/,
+  weather: /\b(wet|mouille|pluie|rain(ing|y)?|wind gust\w*)\b/,
+  penalty: /\b(drive-through|stop and go|time penalty|penalty served)\b/,
+};
+
+const YES_START =
+  /^(oui|ouais|exact\w*|effectivement|tout a fait|absolument|en effet|c'est ca|yes|yeah|yep|correct|exactly|absolutely|indeed|definitely|that's it|that's right|claro|exacto|efectivamente|asi es|ja|genau|richtig|stimmt|jawohl|esatto|esattamente|certo|proprio cosi|sim|isso mesmo|exatamente|com certeza)\b/;
+/** « Si / Sì » : oui en espagnol et en italien, « si » (condition) ailleurs. */
+const YES_SI = /^si\b(?! (tu|vous|on|il|elle|you))/;
+
+/** Cause demandée par la question (« c'est à cause du trafic ? »), ou null. */
+export function causeAsked(question: string): Cause | null {
+  const q = plain(question).trim();
+  if (!CAUSE_ASK.test(q) && !CAUSE_SHORT.test(q)) return null;
+  for (const [c, re] of Object.entries(CAUSE_WORDS) as [Cause, RegExp][]) if (re.test(q)) return c;
+  return null;
+}
+
+/** La phrase commence-t-elle par une confirmation (oui, 6 langues) ? */
+export function startsWithYes(sentence: string, lang: string): boolean {
+  const s = plain(sentence).trim();
+  if (YES_START.test(s)) return true;
+  const lg = lang.slice(0, 2).toLowerCase();
+  return (lg === "es" || lg === "it") && YES_SI.test(s);
+}
+
+/** Un fait du contexte (ou un chiffre sourcé de la réponse) appuie-t-il la cause ? */
+export function causeSupported(cause: Cause, sources: string, answer: string, srcNums: number[]): boolean {
+  // La réponse cite une mesure reçue (pas un petit entier) : elle s'appuie sur un fait.
+  if (numbersIn(answer).some((n) => (n.decimals > 0 || n.value > 3) && numberSupported(n, srcNums))) return true;
+  const f = factsFrom(sources);
+  const src = plain(sources);
+  switch (cause) {
+    case "damage":
+      return (f.damagePct ?? 0) > 0;
+    case "penalty":
+      return f.penaltyPending || /\bpenalties: [1-9]/.test(src);
+    case "tyres":
+      if (f.tyreRubberPct.length && Math.min(...f.tyreRubberPct) <= 40) return true;
+      if (f.tyreTempsC.length === 4 && Math.min(...f.tyreTempsC) < TYRE_READY_C) return true;
+      break;
+    case "weather":
+      if ((f.rainPct ?? 0) >= 10 || (f.windKmh ?? 0) >= 25) return true;
+      break;
+  }
+  return CAUSE_EVIDENCE[cause].test(src);
+}
+
+/** Indices des phrases qui confirment à tort la cause demandée (vide = rien à redire). */
+export function falsePremise(i: GuardInput, srcNums: number[]): number[] {
+  const cause = causeAsked(i.question);
+  if (!cause) return [];
+  const list = sentences(i.answer);
+  if (!list.length || !startsWithYes(list[0], i.lang)) return [];
+  if (causeSupported(cause, i.sources, i.answer, srcNums)) return [];
+  // « Oui. C'est le trafic. » : le oui seul n'est que la moitié de la confirmation.
+  const bare = plain(list[0]).split(/[^a-z']+/).filter(Boolean).length <= 2;
+  return bare && list.length > 1 ? [0, 1] : [0];
+}
+
+// ── Unité demandée (temps ou tours) ─────────────────────────────────────────
+
+const ASK_TIME =
+  /\b(combien de (secondes?|dixiemes?)|en secondes?|en temps|ecart en temps|combien de temps d('|e )(avance|retard)|how many (seconds|tenths)|in seconds|gap in time|time gap|in terms of time|cuantos (segundos|decimas)|en segundos|diferencia en tiempo|wie viele (sekunden|zehntel)|in sekunden|zeitlich|quanti (secondi|decimi)|in secondi|distacco in tempo|quantos (segundos|decimos)|em segundos|diferenca em tempo)\b/;
+const ASK_LAPS =
+  /\b(combien de tours|en tours|how many laps|in laps|cuantas vueltas|en vueltas|wie viele runden|in runden|quanti giri|in giri|quantas voltas|em voltas)\b/;
+const TIME_IN =
+  /\d:\d{2}|\d ?(s|sec|min|h)\b|\b(secondes?|seconds?|secs?|segundos?|sekunden?|secondi|secondo|dixiemes?|tenths?|decimas?|zehntel|decimi|decimos?|minutes?|mins?|minutos?|minuten?|minuti|heures?|hours?|horas?|stunden?|ore)\b/;
+const LAPS_IN = /\b(tours?|laps?|vueltas?|runden?|giri|giro|voltas?)\b/;
+
+/**
+ * Question en temps et réponse chiffrée sans aucune valeur en temps (ou tours
+ * demandés et réponse en temps seulement) : l'IA a répondu à côté. Une réponse
+ * sans chiffre (« je ne l'ai pas ») passe.
+ */
+export function unitMismatch(answer: string, question: string): "time" | "laps" | null {
+  const q = plain(question);
+  const a = plain(answer);
+  if (!numbersIn(answer).length && !/\b(une|one|una|eine|um|uma) (seconde|second|segundo|sekunde|secondo)\b/.test(a)) return null;
+  const time = TIME_IN.test(a);
+  if (ASK_TIME.test(q) && !ASK_LAPS.test(q)) return time ? null : "time";
+  if (ASK_LAPS.test(q) && !ASK_TIME.test(q)) return time && !LAPS_IN.test(a) ? "laps" : null;
+  return null;
+}
+
+// ── Longueur en roulant ─────────────────────────────────────────────────────
+
+/** Mots au plus d'une réponse radio en roulant (le mode détaillé à l'arrêt garde la sienne). */
+export const RADIO_MAX_WORDS = 70;
+
+function wordCount(s: string): number {
+  return s.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Réponse coupée à la dernière phrase complète sous la limite. Première phrase déjà
+ * trop longue : coupée à la dernière virgule sous la limite, sinon gardée entière.
+ */
+export function trimToWords(text: string, max = RADIO_MAX_WORDS): string {
+  if (wordCount(text) <= max) return text;
+  const list = sentences(text);
+  const kept: string[] = [];
+  let n = 0;
+  for (const s of list) {
+    const w = wordCount(s);
+    if (n + w > max) break;
+    kept.push(s);
+    n += w;
+  }
+  if (kept.length) return kept.join(" ");
+  const first = list[0] ?? text;
+  const words = first.split(/\s+/).filter(Boolean).slice(0, max).join(" ");
+  const cut = Math.max(words.lastIndexOf(","), words.lastIndexOf(";"));
+  return cut > 0 ? `${words.slice(0, cut).trim()}.` : first;
+}
+
 // ── Verdict ─────────────────────────────────────────────────────────────────
 
 export interface GuardInput {
@@ -189,12 +491,14 @@ export interface GuardInput {
 }
 
 /** Fautes de la réponse, phrase par phrase (vide = rien à redire). */
-export function sentenceFaults(sentence: string, srcNums: number[]): GuardVerdict | null {
+export function sentenceFaults(sentence: string, srcNums: number[], facts?: GuardFacts): GuardVerdict | null {
   for (const n of numbersIn(sentence)) {
     if (!numberSupported(n, srcNums)) return { reason: "number", detail: n.raw };
   }
   if (promiseIn(sentence)) return { reason: "promise", detail: sentence };
   if (doneIn(sentence)) return { reason: "done", detail: sentence };
+  if (facts && contradictionIn(sentence, facts)) return { reason: "contradiction", detail: sentence };
+  if (metaIn(sentence)) return { reason: "meta", detail: sentence };
   return null;
 }
 
@@ -250,24 +554,43 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   if (wrongLanguage(i.answer, i.lang)) return { reason: "language", detail: i.answer };
   const other = wrongTarget(i.answer, i.question);
   if (other) return { reason: "target", detail: other };
+  const unit = unitMismatch(i.answer, i.question);
+  if (unit) return { reason: "unit", detail: unit };
   const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
-  for (const s of sentences(i.answer)) {
-    const f = sentenceFaults(s, srcNums);
+  const facts = factsFrom(i.sources);
+  const premise = falsePremise(i, srcNums);
+  const list = sentences(i.answer);
+  for (let k = 0; k < list.length; k++) {
+    const f = sentenceFaults(list[k], srcNums, facts);
     if (f) return f;
+    if (premise.includes(k)) return { reason: "premise", detail: list[k] };
   }
   return null;
 }
 
 /**
  * Réponse réparée : les phrases sans faute, si au moins une reste (et que la faute
- * n'est ni la langue ni un accusé à vide). `null` = rien de sain, l'appelant dit le repli.
+ * n'est ni la langue, ni un accusé à vide, ni la mauvaise voiture ou unité). Une
+ * formule interdite (« d'après mes données ») est retirée de sa phrase quand c'est
+ * propre ; une confirmation sans appui ou une négation contraire aux faits retire la
+ * phrase. `null` = rien de sain, l'appelant dit le repli.
  */
 export function repairVoiceAnswer(i: GuardInput): string | null {
   const v = checkVoiceAnswer(i);
   if (!v) return i.answer;
-  if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target") return null;
+  if (v.reason === "language" || v.reason === "emptyAck" || v.reason === "target" || v.reason === "unit") return null;
   const srcNums = numbersIn(`${i.sources}\n${i.question}`).map((n) => n.value);
-  const kept = sentences(i.answer).filter((s) => !sentenceFaults(s, srcNums));
+  const facts = factsFrom(i.sources);
+  const premise = falsePremise(i, srcNums);
+  const kept: string[] = [];
+  sentences(i.answer).forEach((s, k) => {
+    if (premise.includes(k)) return;
+    const f = sentenceFaults(s, srcNums, facts);
+    if (!f) return void kept.push(s);
+    if (f.reason !== "meta") return;
+    const clean = stripMeta(s);
+    if (clean && !sentenceFaults(clean, srcNums, facts)) kept.push(clean);
+  });
   const text = kept.join(" ").trim();
   return text && plain(text).replace(/[^a-z]/g, "").length >= 8 ? text : null;
 }

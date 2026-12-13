@@ -20,6 +20,8 @@ export function WeeklyGoalsCard({ refreshKey, inline = false, className }: { ref
   const on = useConfigFlag(FLAG_WEEKLY_GOALS);
   const [progress, setProgress] = useState<WeeklyProgress | null>(null);
   const [targets, setTargets] = useState<Record<GoalKind, number>>(GOAL_DEFAULTS);
+  // Cibles lues toutes ensemble : afficher avant ferait changer le nombre de jauges.
+  const [targetsLoaded, setTargetsLoaded] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -35,15 +37,23 @@ export function WeeklyGoalsCard({ refreshKey, inline = false, className }: { ref
       .weeklyProgress(weekStart())
       .then((p) => alive && setProgress(p))
       .catch(() => alive && setProgress(null));
-    for (const k of Object.keys(GOAL_KEYS) as GoalKind[]) {
-      void config.get(GOAL_KEYS[k]).then((v) => alive && setTargets((o) => ({ ...o, [k]: parseGoal(k, v) })));
-    }
+    const kinds = Object.keys(GOAL_KEYS) as GoalKind[];
+    void Promise.all(kinds.map((k) => config.get(GOAL_KEYS[k]).catch(() => null)))
+      .then((vals) => {
+        if (!alive) return;
+        setTargets((o) => {
+          const n = { ...o };
+          kinds.forEach((k, i) => (n[k] = parseGoal(k, vals[i])));
+          return n;
+        });
+        setTargetsLoaded(true);
+      });
     return () => {
       alive = false;
     };
   }, [on, tick, refreshKey]);
 
-  if (!on || !progress) return null;
+  if (!on || !progress || !targetsLoaded) return null;
   const goals = (Object.keys(GOAL_KEYS) as GoalKind[]).filter((k) => targets[k] > 0);
   if (goals.length === 0) return null;
   const content = (

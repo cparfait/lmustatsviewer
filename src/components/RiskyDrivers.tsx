@@ -70,7 +70,7 @@ export function RiskyDrivers({ detail, numberByDriver }: { detail: SessionDetail
                   <TableCell className="text-center font-mono">
                     {s.contacts}
                     {s.hardestContact != null && s.hardestContact >= 1000 && (
-                      <span className="ml-1 text-destructive">{t("riskyDrivers.hard", { n: Math.round(s.hardestContact) })}</span>
+                      <span className="ml-1.5 text-muted-foreground">{t("riskyDrivers.hard", { n: Math.round(s.hardestContact) })}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-center font-mono">

@@ -61,9 +61,24 @@ s'appelle donc « Replays du jeu ».
   - pas d'ouverture si un replay est déjà à l'écran (`replay_open`) ;
   - après le chargement, le circuit et la séance de `sessionInfo` sont comparés au replay demandé. S'ils diffèrent (`wrong_replay`), l'app ne saute ni ne suit aucune voiture.
 
+**Essais suivants (même soir).**
+
+- `play/0` a ouvert une course à Watkins Glen (37 voitures) et `play/6` Barcelona Q1 2 (17 voitures) : l'`id` de la liste est le bon.
+- `play/5` (Lusail Q1 1, seul replay sur 187 dont `metadata` est nul) répond 500 et ne charge rien. L'app grise « Regarder » pour ces replays (`game_playable`) et traduit un 500 en `unplayable`.
+- Le cas `play/2` → Paul Ricard n'a pas été reproduit. La vérification circuit + séance reste en place.
+
+**Plantage (20 h 41).**
+
+- Sur un replay ouvert depuis `play/6`, `getCameraInfo` renvoyait `{"cameraName":"","currentCameraGroup":"Driving"}`, la vue cockpit d'ouverture.
+- `setCamera` (`Onboard`) n'a pas répondu, et le jeu s'est fermé : « [ELS] Fatal Error 11 » dans `trace_…18_05_04-43.txt`, rapport envoyé à bugsplat.
+- Depuis une caméra TV nommée (`TRACKING003`), `setCamera` marchait.
+- Conséquences dans l'app :
+  - `game_replay_camera` refuse le changement tant que `cameraName` est vide (`camera_unsafe`) ;
+  - pas de passage automatique en caméras TV à l'ouverture (demande de Cris), tant qu'un appel sûr n'est pas trouvé.
+
 **Limites connues.**
 
-- Le passage d'un `id` au replay ouvert reste à comprendre. Piste : `watch/replay/setCurrentMetadata`.
+- Plusieurs séances au même circuit avec le même plateau (R1 1, R1 2, R1 3) ne se distinguent pas par l'API : la vérification ne peut pas les séparer.
 
 - Le jeu ne dit pas quel replay est à l'écran : l'app retient celui qu'elle a ouvert.
 - L'heure de lecture ne s'affiche que si la mémoire partagée la suit.

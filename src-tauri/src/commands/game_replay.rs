@@ -192,8 +192,25 @@ pub struct GameReplay {
     pub kind: Option<&'static str>,
     /// Identifiant du jeu pour la lecture (`None` si le jeu n'a pas répondu).
     pub game_id: Option<i64>,
+    /// Le jeu décrit ce replay (`metadata`). Relevé 2026-12-13 : sans description,
+    /// `watch/play` répond 500 et ne charge rien.
+    pub game_playable: bool,
     /// Séance de l'app enregistrée au même moment.
     pub session_id: Option<i64>,
+    /// Résultat du joueur dans la séance liée (classement, classe, voiture).
+    pub result: Option<ReplayResult>,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct ReplayResult {
+    pub position: i64,
+    pub class_position: i64,
+    pub participants: i64,
+    pub car_class: String,
+    pub car: String,
+    pub car_number: i64,
+    pub finish_status: String,
+    pub laps: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -293,7 +310,9 @@ fn scan_folder(folder: &Path) -> (Vec<GameReplay>, Vec<TempFile>) {
                 ended_at: mtime_s(&meta),
                 started_at: None,
                 game_id: None,
+            game_playable: false,
                 session_id: None,
+                result: None,
             });
         } else if lower.starts_with("_vcr") && lower.ends_with(".tmp") {
             temps.push(TempFile { file, size: meta.len(), modified_at: mtime_s(&meta) });
@@ -311,6 +330,7 @@ pub fn merge_game_list(replays: &mut [GameReplay], list: &Value) {
         let Some(name) = r.get("replayName").and_then(Value::as_str) else { continue };
         if let Some(mine) = replays.iter_mut().find(|x| x.name.eq_ignore_ascii_case(name.trim())) {
             mine.game_id = r.get("id").and_then(Value::as_i64);
+            mine.game_playable = r.get("metadata").is_some_and(|m| m.is_object());
             mine.started_at = r.get("timestamp").and_then(Value::as_i64);
         }
     }
@@ -335,6 +355,38 @@ pub fn link_sessions(replays: &mut [GameReplay], sessions: &[SessionStamp]) {
             .min_by_key(|(_, d)| *d);
         r.session_id = best.map(|(s, _)| s.id);
     }
+}
+
+/// Résultat du joueur de chaque séance liée.
+fn attach_results(db: &DbState, replays: &mut [GameReplay]) -> Result<(), AppError> {
+    let conn = db::get_conn(db)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT r.position, r.class_position, s.participants, r.car_class,
+                    CASE WHEN r.unique_car_name <> '' THEN r.unique_car_name ELSE r.car_type END,
+                    r.car_number, r.finish_status, r.laps_count
+             FROM results r JOIN sessions s ON s.id = r.session_id
+             WHERE r.session_id = ?1 AND r.is_player = 1 LIMIT 1",
+        )
+        .map_err(|e| AppError::Database(format!("replays: {e}")))?;
+    for r in replays.iter_mut() {
+        let Some(id) = r.session_id else { continue };
+        r.result = stmt
+            .query_row([id], |row| {
+                Ok(ReplayResult {
+                    position: row.get(0)?,
+                    class_position: row.get(1)?,
+                    participants: row.get(2)?,
+                    car_class: row.get(3)?,
+                    car: row.get(4)?,
+                    car_number: row.get(5)?,
+                    finish_status: row.get(6)?,
+                    laps: row.get(7)?,
+                })
+            })
+            .ok();
+    }
+    Ok(())
 }
 
 fn session_stamps(db: &DbState, from: i64, to: i64) -> Result<Vec<SessionStamp>, AppError> {
@@ -371,6 +423,7 @@ fn inventory(db: &DbState, ask_game: bool) -> Result<ReplayInventory, AppError> 
     if let (Some(min), Some(max)) = (replays.iter().map(|r| r.ended_at).min(), replays.iter().map(|r| r.ended_at).max()) {
         let stamps = session_stamps(db, min, max)?;
         link_sessions(&mut replays, &stamps);
+        attach_results(db, &mut replays)?;
     }
     let total_size = replays.iter().map(|r| r.size).sum::<u64>() + temp_files.iter().map(|t| t.size).sum::<u64>();
     Ok(ReplayInventory {
@@ -446,7 +499,19 @@ pub async fn game_replay_play(game_id: i64) -> Result<(), AppError> {
     if game_id < 0 {
         return Err(code("bad_id"));
     }
-    blocking(move || get_text(&format!("{ROUTE_PLAY}{game_id}"), Duration::from_secs(60)).map(|_| ())).await
+    blocking(move || {
+        let resp = client(Duration::from_secs(60))?
+            .get(format!("{}{ROUTE_PLAY}{game_id}", base()))
+            .send()
+            .map_err(|_| code("no_response"))?;
+        match resp.status().as_u16() {
+            200..=299 => Ok(()),
+            // Relevé : un replay que le jeu ne décrit pas (`metadata` nul) → 500.
+            500 => Err(code("unplayable")),
+            _ => Err(code("refused")),
+        }
+    })
+    .await
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -618,6 +683,13 @@ pub async fn game_replay_camera(group: String, direction: i64) -> Result<(), App
         return Err(code("bad_camera"));
     }
     blocking(move || {
+        // Relevé 2026-12-13 : `setCamera` demandé depuis la vue cockpit d'un replay qui
+        // vient de s'ouvrir (`currentCameraGroup` = `Driving`, `cameraName` vide) a fait
+        // planter le jeu (Fatal Error 11). Depuis les caméras TV, il marchait.
+        let info = get_json(ROUTE_CAMERA_INFO, Duration::from_secs(4))?;
+        if !camera_switch_safe(&info) {
+            return Err(code("camera_unsafe"));
+        }
         let resp = client(Duration::from_secs(10))?
             .post(format!("{}{ROUTE_CAMERA_SET}", base()))
             .json(&serde_json::json!({ "cameraGroup": group, "direction": direction }))
@@ -630,6 +702,11 @@ pub async fn game_replay_camera(group: String, direction: i64) -> Result<(), App
         }
     })
     .await
+}
+
+/// Changer de caméra sans risque : seulement depuis une caméra nommée (relevé du plantage).
+pub fn camera_switch_safe(info: &Value) -> bool {
+    info.get("cameraName").and_then(Value::as_str).is_some_and(|n| !n.trim().is_empty())
 }
 
 /// « Montre-moi ce moment » : saut, voiture suivie, puis lecture. Le saut vient
@@ -680,7 +757,9 @@ mod tests {
             ended_at,
             started_at: None,
             game_id: None,
+            game_playable: false,
             session_id: None,
+            result: None,
         }
     }
 
@@ -708,6 +787,10 @@ mod tests {
         let list = serde_json::json!([{ "id": 0, "replayName": "Watkins Glen International R1 3", "timestamp": 1797183151, "metadata": null }]);
         merge_game_list(&mut r, &list);
         assert_eq!((r[0].game_id, r[0].started_at), (Some(0), Some(1797183151)));
+        assert!(!r[0].game_playable, "sans description du jeu : non lisible (500)");
+        let list = serde_json::json!([{ "id": 4, "replayName": "Watkins Glen International R1 3", "metadata": { "session": "RACE" } }]);
+        merge_game_list(&mut r, &list);
+        assert!(r[0].game_playable);
     }
 
     #[test]
@@ -727,6 +810,13 @@ mod tests {
         assert_eq!((s.record, s.save_all, s.keep_per_track), (Some(true), Some(true), Some(5)));
         let root = Path::new("C:/LMU");
         assert_eq!(replay_folder(root, Some(&v)), root.join("UserData").join("Replays"));
+    }
+
+    #[test]
+    fn no_camera_switch_from_an_unnamed_camera() {
+        assert!(!camera_switch_safe(&serde_json::json!({ "cameraName": "", "currentCameraGroup": "Driving" })), "plantage relevé");
+        assert!(!camera_switch_safe(&serde_json::json!({})));
+        assert!(camera_switch_safe(&serde_json::json!({ "cameraName": "TRACKING003", "currentCameraGroup": "TracksideCycle" })));
     }
 
     #[test]

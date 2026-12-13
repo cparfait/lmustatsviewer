@@ -272,6 +272,8 @@ interface AppState {
   pressureWindows: Record<string, PressureWindow>;
   /** Cohabitation : annonces en doublon coupées si un autre ingénieur radio tourne. */
   coexistMode: boolean;
+  /** Voix du jeu (directeur de course, spotter) coupées en séance, remises à la fermeture. */
+  muteGameVoices: boolean;
   /** Familles d'annonces ajoutées, activables une à une. */
   radioExtras: Record<RadioExtra, boolean>;
   /** Boutons du volant liés à une action (en plus du push-to-talk). */
@@ -472,6 +474,7 @@ interface AppState {
   refreshGamePressureUnit: () => Promise<void>;
   setPressureWindows: (v: Record<string, PressureWindow>) => Promise<void>;
   setCoexistMode: (v: boolean) => Promise<void>;
+  setMuteGameVoices: (v: boolean) => Promise<void>;
   setRadioExtra: (k: RadioExtra, v: boolean) => Promise<void>;
   setWheelAction: (a: WheelAction, b: WheelBinding | null) => Promise<void>;
   applyRadioPreset: (p: RadioPreset) => Promise<void>;
@@ -593,6 +596,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pressureUnitChoice: "game",
   pressureWindows: {},
   coexistMode: false,
+  muteGameVoices: false,
   radioExtras: parseExtras(null),
   wheelActions: {},
   radioPreset: "auto",
@@ -862,6 +866,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       pressureUnitChoice: parsePressureUnitChoice(cfg.pressure_unit),
       pressureWindows: parsePressureWindows(cfg.pressure_windows),
       coexistMode: cfg.coexist_mode === "true",
+      muteGameVoices: cfg.mute_game_voices === "true",
       radioExtras: withRounding(parseExtras(cfg.radio_extras)),
       wheelActions: parseWheelActions(cfg.wheel_actions),
       radioPreset: parsePreset(cfg.radio_preset),
@@ -1463,6 +1468,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setCoexistMode: async (v) => {
     await config.set("coexist_mode", v ? "true" : "false");
     set({ coexistMode: v });
+  },
+
+  setMuteGameVoices: async (v) => {
+    await config.set("mute_game_voices", v ? "true" : "false");
+    set({ muteGameVoices: v });
   },
 
 

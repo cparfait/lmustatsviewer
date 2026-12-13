@@ -275,7 +275,7 @@ export function References() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1 text-xs text-muted-foreground"
+              className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border"
               onClick={() => {
                 setFilter("");
                 setClassFilter("");

@@ -7,6 +7,7 @@ import { OverlayApp } from "./components/overlay/OverlayApp";
 import { WidgetIndex, WidgetPage } from "./components/overlay/WidgetPage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isTauri } from "./lib/api";
+import { installGlobalErrorLogging, startHeartbeat } from "./lib/frontGuard";
 import { i18nReady } from "./i18n";
 import "./index.css";
 
@@ -21,11 +22,17 @@ function currentWindowLabel(): string {
   }
 }
 
+// Erreurs JS non capturées → `app.log`, dans toutes les fenêtres de l'app, dès le
+// chargement du module (avant même la fin de l'init i18n).
+if (isTauri()) installGlobalErrorLogging(currentWindowLabel());
+
 // With i18next v26, init() is always async even with inline resources.
 // We wait for the promise before the first render so t() always returns
 // translated strings — never raw keys.
 i18nReady.then(() => {
   const root = createRoot(document.getElementById("root")!);
+  // Battement de la page principale : la sonde Rust la recharge si elle se fige.
+  if (isTauri() && currentWindowLabel() === "main") startHeartbeat();
   if (!isTauri()) {
     // Hors de l'app : page servie par le serveur de widgets (VR OpenKneeboard,
     // OBS, navigateur) — un widget seul (`?w=<id>`) ou la liste des widgets.

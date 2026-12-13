@@ -25,6 +25,7 @@ import {
   Square,
   Users,
   Volume2,
+  VolumeX,
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -181,6 +182,7 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
   const preset = useAppStore((s) => s.radioPreset);
   const extras = useAppStore((s) => s.radioExtras);
   const coexist = useAppStore((s) => s.coexistMode);
+  const muteGame = useAppStore((s) => s.muteGameVoices);
   const unit = useAppStore((s) => s.pressureUnit);
   const unitChoice = useAppStore((s) => s.pressureUnitChoice);
   // Unité du jeu relue à l'ouverture (changée dans LMU entre-temps ?).
@@ -259,6 +261,14 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
           tip={t("config.coexistModeTip")}
           checked={coexist}
           onChange={(v) => void st().setCoexistMode(v)}
+        />
+        <Toggle
+          icon={<VolumeX className="h-4 w-4" />}
+          label={t("config.muteGameVoices")}
+          desc={t("config.muteGameVoicesDesc")}
+          tip={t("config.muteGameVoicesTip")}
+          checked={muteGame}
+          onChange={(v) => void st().setMuteGameVoices(v)}
         />
       </div>
       )}

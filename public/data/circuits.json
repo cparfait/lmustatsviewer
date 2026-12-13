@@ -21,13 +21,24 @@
     "Imola",
     "COTA",
     "Interlagos",
-    "Lusail"
+    "Lusail",
+    "Paul Ricard Circuit",
+    "Silverstone",
+    "Circuit de Barcelona",
+    "Daytona",
+    "Laguna Seca"
   ],
 
   "aliases": {
     "Autodromo Nazionale Monza":    "monza",
     "Autodromo Nazionale di Monza": "monza",
-    "Monza":                        "monza"
+    "Monza":                        "monza",
+    "Paul Ricard":                  "paulricard",
+    "Le Castellet":                 "paulricard",
+    "Barcelone":                    "circuit de barcelona",
+    "Barcelona-Catalunya":          "circuit de barcelona",
+    "Laguna":                       "lagunaseca",
+    "Daytona Road Course":          "daytona"
   },
 
   "flags": {

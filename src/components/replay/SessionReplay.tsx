@@ -73,6 +73,8 @@ export function SessionReplayBanner() {
                 ? t("gameReplay.onScreenHint")
                 : replay.game_id == null
                   ? t("gameReplay.gameClosedHint")
+                  : !replay.game_playable
+                    ? t("gameReplay.errUnplayable")
                   : t("gameReplay.momentsHint")}
           </div>
           {error && (
@@ -85,7 +87,7 @@ export function SessionReplayBanner() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={replay.game_id == null || loading} onClick={() => void watch(replay)}>
+          <Button size="sm" disabled={replay.game_id == null || !replay.game_playable || loading} onClick={() => void watch(replay)}>
             {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-1.5 h-3.5 w-3.5" />}
             {loading ? t("gameReplay.loading") : t("gameReplay.watch")}
           </Button>
@@ -107,7 +109,7 @@ export function WatchMomentButton({ moment, className }: { moment: PendingMoment
   const { t } = useTranslation();
   const replay = useSessionReplay();
   const { phase, loadedName, watch } = useGameReplay();
-  if (!replay || replay.game_id == null) return null;
+  if (!replay || replay.game_id == null || !replay.game_playable) return null;
   const busy = phase === "loading" && loadedName === replay.name;
   return (
     <Tip content={t("gameReplay.watchMomentTip")}>

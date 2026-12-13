@@ -61,12 +61,18 @@ export function FilterField({
     <div
       className={cn(
         "inline-flex h-7 items-stretch overflow-hidden rounded-md border border-primary/25 bg-background contrast:h-9 contrast:max-w-full contrast:border-border contrast:bg-rail",
-        "focus-within:ring-1 focus-within:ring-ring transition-colors hover:border-primary/50",
-        active && "border-primary ring-2 ring-primary/15 hover:border-primary contrast:border-selection-border contrast:bg-selection contrast:ring-0 contrast:focus-within:ring-2 contrast:focus-within:ring-ring contrast:hover:border-ring",
+        "has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring transition-colors hover:border-primary/50",
+        active && "border-primary ring-2 ring-primary/15 hover:border-primary contrast:border-selection-border contrast:bg-selection contrast:ring-0 contrast:has-[:focus-visible]:ring-2 contrast:has-[:focus-visible]:ring-ring contrast:hover:border-ring",
         className
       )}
     >
-      <span className="flex select-none items-center gap-1.5 whitespace-nowrap border-r border-primary/20 bg-primary/15 px-2 text-micro font-bold uppercase tracking-wide text-primary dark:bg-primary/20 dark:text-orange-200 contrast:shrink-0 contrast:border-border contrast:bg-transparent contrast:text-xs contrast:font-medium contrast:normal-case contrast:tracking-normal contrast:text-muted-foreground">
+      <span
+        className={cn(
+          "flex select-none items-center gap-1.5 whitespace-nowrap border-r border-primary/20 bg-primary/15 px-2 text-micro font-bold uppercase tracking-wide text-primary dark:bg-primary/20 dark:text-orange-200 contrast:shrink-0 contrast:border-border contrast:bg-transparent contrast:text-xs contrast:font-medium contrast:normal-case contrast:tracking-normal contrast:text-muted-foreground",
+          // Filtre choisi : tout le champ coloré (pas seulement le cadre), pour le repérer d'un coup d'œil.
+          active && "border-primary/40 bg-primary/30 dark:bg-primary/35 contrast:border-selection-border/40 contrast:bg-selection contrast:text-foreground",
+        )}
+      >
         <Icon className="h-3.5 w-3.5 shrink-0" />
         {label}
       </span>
@@ -80,7 +86,7 @@ export function FilterField({
         searchPlaceholder={t("header.searchList")}
         className={cn(
           "h-full gap-1 rounded-none border-0 bg-transparent pl-2 pr-1.5 text-xs font-semibold hover:border-0 focus:ring-0 contrast:min-w-0 contrast:gap-2 contrast:pr-2 contrast:text-[13px] contrast:text-foreground contrast:[&>svg]:opacity-100",
-          active && "bg-primary/[0.07] text-primary contrast:bg-transparent"
+          active && "bg-primary/15 text-primary contrast:bg-selection contrast:text-foreground"
         )}
       />
     </div>

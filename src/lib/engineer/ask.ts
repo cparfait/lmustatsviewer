@@ -94,7 +94,7 @@ import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
-import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, type GuardReason } from "@/lib/ai/voiceGuard";
+import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, trimToWords, type GuardReason } from "@/lib/ai/voiceGuard";
 import { lastTrackHistory, trackHistoryBlock } from "@/lib/engineer/trackRecall";
 import { CLARIFY_MAX, THREAD_MS, clarifyStreak, isClarification, mayClarify, sttUnsure, type Exchange } from "@/lib/engineer/askRules";
 import { deliverRadio } from "@/lib/engineer/radioSplit";
@@ -225,7 +225,10 @@ function radioThreadBlock(now = Date.now()): string {
 /** Repli honnête quand la réponse de l'IA est écartée (clé i18n à variantes). */
 function guardFallbackKey(reason: GuardReason, askWhere: boolean): string {
   if (reason === "emptyAck") return askWhere ? "coach.guardAckWhere" : "coach.guardAckEmpty";
-  if (reason === "number" || reason === "target") return "coach.guardNoData";
+  if (reason === "number" || reason === "target" || reason === "meta") return "coach.guardNoData";
+  if (reason === "unit") return "coach.guardUnit";
+  if (reason === "premise") return "coach.guardPremise";
+  if (reason === "contradiction") return "coach.guardContradiction";
   if (reason === "promise" || reason === "done") return "coach.guardNoAction";
   return "coach.guardUnsure";
 }
@@ -859,8 +862,12 @@ What the driver said: "${free}"` : free,
           repaired ??
           safeLocal() ??
           (car ? radioLine(t, "coach.guardTarget", { car }) : radioLine(t, guardFallbackKey(verdict.reason, !!verdict.askWhere)));
-        if (!gone()) toast(t("coach.guardToast", { why: t(`coach.guardWhy_${verdict.reason}`), text: answer }));
+        // Formule « d'après mes données » retirée proprement : simple retouche, pas de toast.
+        if (!gone() && (verdict.reason !== "meta" || !repaired)) toast(t("coach.guardToast", { why: t(`coach.guardWhy_${verdict.reason}`), text: answer }));
       }
+      // En roulant, une réponse radio reste courte : coupée à la dernière phrase
+      // complète sous la limite (à l'arrêt ou détail demandé, la réponse est complète).
+      if (!detail) spoken = trimToWords(spoken);
     }
     // Plafond dans le code : si le modèle redemande malgré le prompt, on renonce en une phrase.
     if (isClarification(spoken) && !mayClarify(exchanges)) spoken = radioLine(t, "coach.voiceGiveUp");

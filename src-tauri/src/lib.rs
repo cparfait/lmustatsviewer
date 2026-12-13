@@ -182,6 +182,9 @@ pub fn run() {
             commands::config::inspect_lmu,
             commands::config::game_profile_status,
             commands::config::game_voice_status,
+            commands::game_voices_mute::mute_game_voices,
+            commands::game_voices_mute::restore_game_voices,
+            commands::game_voices_mute::game_voices_pending,
             // Indexation
             commands::indexer::run_setup,
             commands::indexer::sync_index,
@@ -420,6 +423,8 @@ pub fn run() {
             // Journal + rapport de bug local
             commands::applog::log_write,
             commands::applog::export_report,
+            // Sonde de la page principale (battement)
+            commands::watchdog::front_heartbeat,
             // Notes vocales du pilote (par virage)
             commands::voice_notes::voice_note_keep_capture,
             commands::voice_notes::voice_note_save_last,
@@ -440,6 +445,10 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 commands::applog::init(&dir);
                 commands::applog::install_panic_hook();
+                // Témoin de séance : constate une fin anormale de la précédente.
+                commands::watchdog::begin_session(&dir, &app.package_info().version.to_string());
+                // Sonde de la page principale + rafraîchissement du témoin.
+                commands::watchdog::start(app.handle());
             }
             crate::app_info!("démarrage v{}", app.package_info().version);
             // Son du jeu resté baissé après un arrêt brutal de l'app : rétabli.
@@ -552,6 +561,8 @@ pub fn run() {
             // Micro accordé d'office aux pages de l'app : plus de demande WebView2.
             if let Some(win) = app.get_webview_window("main") {
                 mic_permission::allow_app_microphone(&win);
+                // Chute du processus de rendu signalée par WebView2.
+                commands::watchdog::watch_process_failed(&win);
             }
 
             Ok(())
@@ -588,6 +599,10 @@ pub fn run() {
             // Fermeture de l'app : le son du jeu retrouve son volume.
             if let tauri::RunEvent::Exit = event {
                 commands::audio_duck::restore_on_exit(app);
+                // Voix du jeu coupées par l'app : valeurs d'origine remises.
+                commands::game_voices_mute::restore_on_exit(app);
+                // Fermeture normale : le témoin de séance disparaît.
+                commands::watchdog::end_session();
             }
         });
 }

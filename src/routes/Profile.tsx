@@ -24,7 +24,7 @@ import { TrackFlag } from "@/components/TrackFlag";
 import { ProfileActivity } from "@/components/ProfileActivity";
 import { ProfileCareer } from "@/components/ProfileCareer";
 import { WeeklyGoalsCard } from "@/components/WeeklyGoalsCard";
-import { CareerStats, ModeStats, TrackTime, RecentRaces, SectionHead } from "@/components/ProfileOverview";
+import { CareerStats, ModeStats, TrackTime, RecentRaces, SectionHead, FavoriteCarImage, TrackSketch } from "@/components/ProfileOverview";
 import { CarRow, ClassFrame } from "@/components/CarRow";
 import { logError } from "@/lib/log";
 import { LoadError } from "@/components/LoadError";
@@ -638,7 +638,7 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
         <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-border bg-primary font-garage text-5xl font-semibold text-primary-foreground">
           {initial}
         </div>
-        <div className="min-w-0 flex-1 border-l border-border pl-6">
+        <div className="min-w-0 flex-1 border-l border-border pl-6 lg:flex-none lg:max-w-[34%]">
           <p className="text-xs text-muted-foreground">{t("profile.driverLabel")}</p>
           <h1 className="truncate font-garage text-6xl font-semibold uppercase leading-[0.95] tracking-wide">
             {displayName}
@@ -647,30 +647,36 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
             {stats.tracksVisited} {t("profile.tracks")} · {stats.carsUsed} {t("profile.cars")} · {stats.totalSessions} {t("profile.sessions")}
           </p>
         </div>
-        <div className="flex w-full shrink-0 flex-col gap-3 lg:w-[460px] lg:border-l lg:border-border lg:pl-6">
-          {/* Objectifs de la semaine (cibles dans Config › Préférences ; rien si toutes à 0). */}
-          <WeeklyGoalsCard inline className="w-full" />
           {(stats.favoriteCar || stats.favoriteTrack) && (
-            <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            <div className="grid w-full shrink-0 grid-cols-2 gap-2.5 lg:w-[520px]">
               {stats.favoriteCar && (
-                <span>
-                  {t("profile.favCar")}{" "}
-                  <Link to={`/sessions?car=${encodeURIComponent(stats.favoriteCar)}`} className="font-semibold text-foreground hover:underline">
-                    {stats.favoriteCar}
-                  </Link>
-                </span>
+                <Link
+                  to={`/sessions?car=${encodeURIComponent(stats.favoriteCar)}`}
+                  className="flex min-w-0 flex-col rounded-lg border border-border bg-background/40 px-3 py-2 transition-colors hover:border-foreground/40 hover:bg-accent/40"
+                >
+                  <span className="text-xs text-muted-foreground">{t("profile.favCar")}</span>
+                  <span className="truncate font-garage text-base font-semibold uppercase tracking-wide">{stats.favoriteCar}</span>
+                  <span className="mt-1 flex h-24 items-center justify-center">
+                    <FavoriteCarImage car={stats.favoriteCar} className="h-[76px] w-auto max-w-full object-contain" />
+                  </span>
+                </Link>
               )}
               {stats.favoriteTrack && (
-                <span>
-                  {t("profile.favTrack")}{" "}
-                  <Link to={`/sessions?track=${encodeURIComponent(stats.favoriteTrack)}`} className="font-semibold text-foreground hover:underline">
-                    {stats.favoriteTrack}
-                  </Link>
-                </span>
+                <Link
+                  to={`/sessions?track=${encodeURIComponent(stats.favoriteTrack)}`}
+                  className="flex min-w-0 flex-col rounded-lg border border-border bg-background/40 px-3 py-2 text-foreground transition-colors hover:border-foreground/40 hover:bg-accent/40"
+                >
+                  <span className="text-xs text-muted-foreground">{t("profile.favTrack")}</span>
+                  <span className="truncate font-garage text-base font-semibold uppercase tracking-wide">{stats.favoriteTrack}</span>
+                  <span className="mt-1 flex h-24 items-center justify-center">
+                    <TrackSketch course={stats.favoriteTrack} track={stats.favoriteTrack} className="max-h-24 w-40" />
+                  </span>
+                </Link>
               )}
-            </p>
+            </div>
           )}
-        </div>
+        {/* Objectifs de la semaine (cibles dans Config › Préférences ; rien si toutes à 0). */}
+        <WeeklyGoalsCard inline className="w-full shrink-0 lg:ml-auto lg:w-[420px] lg:border-l lg:border-border lg:pl-6" />
       </div>
     </Card>
   );

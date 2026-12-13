@@ -958,7 +958,7 @@ export function CarIndexTab() {
           <TrackFilters opts={opts} fTrack={fTrack} fCourse={fCourse} setFTrack={setFTrack} setFCourse={setFCourse} />
           {!single && <FilterField icon={Car} label={t("sessions.fCar")} value={fCar} onChange={setFCar} className="max-w-[280px]" options={carOptions} />}
           {hasFilters && (
-            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={clearAll}>
+            <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border" onClick={clearAll}>
               <X className="h-3.5 w-3.5" /> {t("sessions.clearFilters")}
             </Button>
           )}
@@ -1057,7 +1057,7 @@ export function PatchTab() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1 text-xs text-muted-foreground"
+              className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border"
               onClick={() => {
                 setCls("");
                 setFTrack("");

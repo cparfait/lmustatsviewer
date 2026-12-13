@@ -241,6 +241,9 @@ export const CLOUD_PREP_ANSWER_KEYS: readonly string[] = [
   "coach.guardNoData",
   "coach.guardNoAction",
   "coach.guardUnsure",
+  "coach.guardUnit",
+  "coach.guardPremise",
+  "coach.guardContradiction",
   // Question qui demande le coach IA, sans lui (`engineer/ask.ts`).
   "onboardingVoice.testNeedsAi",
   // Bilan au box sans défaut (`useBoxDebrief.ts`).

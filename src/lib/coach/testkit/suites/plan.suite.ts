@@ -10,7 +10,7 @@ import { EventDetector, eventsForSession } from "@/lib/liveEvents";
 import { chooseEnergy, energyItem, energyNeed, energyOptions, EnergyWatch } from "@/lib/pitMenu";
 import { parseJsonl, slimFrame, toJsonl, type RecordedFrame } from "@/lib/replay/format";
 import { mmss, runBench } from "@/lib/replay/bench";
-import { filterRaces, highlights, matchRounds, recurring, standings, summarize, titleMath, type Championship } from "@/lib/career";
+import { filterRaces, highlights, recurring, summarize } from "@/lib/career";
 import { recommend, applyStep, nextVersionName, stepsFor } from "@/lib/setupAssistant";
 import { trackSun, trackGeo, isNight } from "@/lib/racePlan/sun";
 import { planStints, clock, fullStintLaps, hm, type PlanInput } from "@/lib/racePlan/stintPlan";
@@ -174,19 +174,6 @@ export function run(): void {
     eq(recurring(races), null, "moins de 5 courses : pas de défaut récurrent");
     const dnfs = [1, 2, 3, 4, 5].map((i) => r(i, { finish_status: i <= 2 ? "DNF" : "Finished Normally" }));
     eq(recurring(dnfs)?.kind, "dnf", "40 % d'abandons : défaut récurrent");
-
-    const champ: Championship = { id: "1", name: "x", cls: "LMP2", scoring: "wec", rounds: [{ track: "spa", date: "2026-01-03" }, { track: "Monza", date: "2026-06-01" }] };
-    const m = matchRounds(champ, races);
-    ok(m[0]?.session_id === 2 || m[0]?.session_id === 3 || m[0]?.session_id === 4, "manche rattachée à ±7 jours (la plus proche)");
-    eq(m[1], null, "manche pas encore courue");
-    const rows = standings(champ, [
-      { session_id: 1, driver_name: "Me", class_position: 2, finish_status: "Finished Normally", is_player: true },
-      { session_id: 1, driver_name: "Max", class_position: 1, finish_status: "Finished Normally", is_player: false },
-      { session_id: 1, driver_name: "Bob", class_position: 3, finish_status: "DNF", is_player: false },
-    ]);
-    eq(rows.map((x) => [x.driver, x.points]), [["Max", 25], ["Me", 18], ["Bob", 0]], "barème WEC, abandon sans points");
-    eq(titleMath(rows, 1, "wec"), { kind: "chasing", leader: "Max", gap: 7, remaining: 1 }, "ce qu'il me faut");
-    eq(titleMath(rows, 0, "wec")?.kind, "out", "plus de manche : titre hors de portée");
   }
 
   section("live.events");

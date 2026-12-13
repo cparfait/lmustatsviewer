@@ -1,10 +1,9 @@
 /**
  * Carrière et saison (module pur) : bilan d'une période, temps forts, défaut
- * récurrent, championnats (manches rattachées par circuit et date, barème,
- * « ce qu'il me faut pour le titre »).
+ * récurrent.
  */
 
-import type { CareerRace, ClassResult } from "@/lib/api";
+import type { CareerRace } from "@/lib/api";
 
 export type OnlineFilter = "all" | "online" | "offline";
 
@@ -114,97 +113,4 @@ export function recurring(races: CareerRace[]): Recurring | null {
     if (lost >= RECURRING_SHARE) return { kind: "lostPlaces", share: lost };
   }
   return null;
-}
-
-// ── Championnats ─────────────────────────────────────────────────────────────
-
-export type Scoring = "wec" | "top10";
-
-/** Points par place (index 0 = 1er). */
-export const SCORING: Record<Scoring, number[]> = {
-  wec: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
-  top10: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-};
-
-export interface Round {
-  track: string;
-  /** AAAA-MM-JJ */
-  date: string;
-}
-
-export interface Championship {
-  id: string;
-  name: string;
-  cls: string;
-  scoring: Scoring;
-  rounds: Round[];
-}
-
-/** Écart toléré entre la date d'une manche et la course jouée (jours). */
-export const ROUND_TOLERANCE_DAYS = 7;
-
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-
-/** Course du joueur rattachée à chaque manche (ou null). */
-export function matchRounds(c: Championship, races: CareerRace[]): (CareerRace | null)[] {
-  const used = new Set<number>();
-  return c.rounds.map((round) => {
-    const day = Date.parse(`${round.date}T12:00:00Z`) / 1000;
-    if (!isFinite(day)) return null;
-    let best: CareerRace | null = null;
-    for (const r of races) {
-      if (used.has(r.session_id) || r.car_class !== c.cls) continue;
-      if (!norm(r.track).includes(norm(round.track)) && !norm(round.track).includes(norm(r.track))) continue;
-      const d = Math.abs(r.timestamp - day) / 86400;
-      if (d > ROUND_TOLERANCE_DAYS) continue;
-      if (!best || Math.abs(r.timestamp - day) < Math.abs(best.timestamp - day)) best = r;
-    }
-    if (best) used.add(best.session_id);
-    return best;
-  });
-}
-
-export interface StandingRow {
-  driver: string;
-  points: number;
-  isPlayer: boolean;
-  wins: number;
-}
-
-export function points(scoring: Scoring, classPos: number, finished: boolean): number {
-  return finished && classPos >= 1 ? (SCORING[scoring][classPos - 1] ?? 0) : 0;
-}
-
-export function standings(c: Championship, results: ClassResult[]): StandingRow[] {
-  const map = new Map<string, StandingRow>();
-  for (const r of results) {
-    const row = map.get(r.driver_name) ?? { driver: r.driver_name, points: 0, isPlayer: false, wins: 0 };
-    const fin = /finished/i.test(r.finish_status);
-    row.points += points(c.scoring, r.class_position, fin);
-    if (fin && r.class_position === 1) row.wins++;
-    row.isPlayer ||= r.is_player;
-    map.set(r.driver_name, row);
-  }
-  return [...map.values()].sort((a, b) => b.points - a.points || b.wins - a.wins);
-}
-
-export type TitleMath =
-  | { kind: "leading"; margin: number; secured: boolean }
-  | { kind: "chasing"; leader: string; gap: number; remaining: number }
-  | { kind: "out"; leader: string; gap: number }
-  | null;
-
-/** « Ce qu'il me faut pour le titre », d'après le classement et les manches restantes. */
-export function titleMath(rows: StandingRow[], remaining: number, scoring: Scoring): TitleMath {
-  const me = rows.find((r) => r.isPlayer);
-  if (!me || !rows.length) return null;
-  const max = SCORING[scoring][0] * remaining;
-  const leader = rows[0];
-  if (leader === me) {
-    const second = rows[1];
-    const margin = second ? me.points - second.points : me.points;
-    return { kind: "leading", margin, secured: margin > max };
-  }
-  const gap = leader.points - me.points;
-  return gap > max ? { kind: "out", leader: leader.driver, gap } : { kind: "chasing", leader: leader.driver, gap, remaining };
 }

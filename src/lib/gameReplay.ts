@@ -19,7 +19,22 @@ export interface GameReplay {
   kind: ReplayKind | null;
   /** Identifiant de lecture du jeu, `null` si le jeu n'a pas répondu. */
   game_id: number | null;
+  /** Le jeu décrit ce replay : sans description, il refuse de le charger (500). */
+  game_playable: boolean;
   session_id: number | null;
+  /** Résultat du joueur dans la séance liée. */
+  result: ReplayResult | null;
+}
+
+export interface ReplayResult {
+  position: number;
+  class_position: number;
+  participants: number;
+  car_class: string;
+  car: string;
+  car_number: number;
+  finish_status: string;
+  laps: number;
 }
 
 export interface ReplayInventory {
@@ -94,6 +109,8 @@ const ERROR_KEYS: Record<string, string> = {
   load_timeout: "gameReplay.errLoadTimeout",
   replay_open: "gameReplay.errReplayOpen",
   wrong_replay: "gameReplay.errWrongReplay",
+  unplayable: "gameReplay.errUnplayable",
+  camera_unsafe: "gameReplay.errCameraUnsafe",
 };
 
 /** Clé de traduction d'une erreur `game_replay:<code>`. */
@@ -224,6 +241,10 @@ export const useGameReplay = create<ReplayStore>((set, get) => ({
   setError: (error) => set({ error }),
   reset: () => set({ loadedName: null, phase: "idle" }),
   watch: async (replay, moment) => {
+    if (replay.game_id != null && !replay.game_playable) {
+      set({ error: "gameReplay.errUnplayable" });
+      return;
+    }
     if (replay.game_id == null) {
       set({ error: "gameReplay.errNoGame" });
       return;

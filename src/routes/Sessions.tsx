@@ -19,7 +19,7 @@ import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { TrackFlag } from "@/components/TrackFlag";
 import { CarLogo } from "@/components/CarLogo";
 import { cn, formatTime, formatDateTime } from "@/lib/utils";
-import { finishStatusLabel } from "@/lib/finishStatus";
+import { finishStatusLabel, settingLabel } from "@/lib/finishStatus";
 import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePageState";
 import {
   Eye,
@@ -170,7 +170,7 @@ export function Sessions() {
   // resynchronisés dans l'URL pour éviter une boucle navigate ↔ state.
   // Sans lien profond : on retrouve les filtres de la dernière visite ; avec un
   // lien profond, il impose tous ses filtres (les autres repartent à vide).
-  const deepLink = ["track", "course", "class", "car", "session_type", "setting"].some(
+  const deepLink = ["track", "course", "class", "car", "session_type", "setting", "sort", "ids"].some(
     (k) => searchParams.has(k)
   );
   const [track, setTrack] = usePageState(
@@ -205,14 +205,26 @@ export function Sessions() {
   });
 
   // Tri + pagination
-  const [sortBy, setSortBy] = usePageState<SortKey>("sessions.sortBy", "Date", {
-    persist: true,
-    allowed: SORT_KEYS,
-  });
-  const [sortDir, setSortDir] = usePageState<"asc" | "desc">("sessions.sortDir", "desc", {
-    persist: true,
-    allowed: ["asc", "desc"],
-  });
+  // Lien profond `ids` : séances précises (ex. les courses du meilleur résultat,
+  // depuis l'accueil). Jamais mémorisé : « Tout afficher » rend la liste complète.
+  const [ids, setIds] = useState<number[]>(() =>
+    (searchParams.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0),
+  );
+
+  // Lien profond : `sort` (clé de tri) et `dir` (asc/desc) imposent le tri, ex.
+  // les résultats de l'accueil ouvrent les courses triées par position.
+  const urlSort = searchParams.get("sort") as SortKey | null;
+  const urlDir = searchParams.get("dir");
+  const [sortBy, setSortBy] = usePageState<SortKey>(
+    "sessions.sortBy",
+    () => (urlSort && SORT_KEYS.includes(urlSort) ? urlSort : "Date"),
+    { fresh: deepLink && !!urlSort, persist: true, allowed: SORT_KEYS },
+  );
+  const [sortDir, setSortDir] = usePageState<"asc" | "desc">(
+    "sessions.sortDir",
+    () => (urlDir === "asc" || urlDir === "desc" ? urlDir : "desc"),
+    { fresh: deepLink && !!urlSort, persist: true, allowed: ["asc", "desc"] },
+  );
   const [page, setPage] = usePageState("sessions.page", 1, { fresh: deepLink, selection: true });
   const [perPage, setPerPage] = useState(() => {
     const s = localStorage.getItem(PAGE_SIZE_KEY);
@@ -268,8 +280,10 @@ export function Sessions() {
           car: car || undefined,
           session_type: sessionType || undefined,
           setting: setting || undefined,
-          version: selectedVersion || undefined,
-          version_exact: selectedVersion ? versionExact : undefined,
+          // Séances précises : le filtre de version ne doit pas en cacher une partie.
+          version: ids.length ? undefined : selectedVersion || undefined,
+          version_exact: !ids.length && selectedVersion ? versionExact : undefined,
+          ids: ids.length ? ids : undefined,
         },
         sortBy,
         sortDir,
@@ -295,6 +309,7 @@ export function Sessions() {
     setting,
     selectedVersion,
     versionExact,
+    ids,
     sortBy,
     sortDir,
     page,
@@ -337,7 +352,8 @@ export function Sessions() {
     !!carClass ||
     !!car ||
     !!sessionType ||
-    !!setting;
+    !!setting ||
+    ids.length > 0;
 
   const clearFilters = () => {
     setTrack("");
@@ -346,6 +362,7 @@ export function Sessions() {
     setCar("");
     setSessionType("");
     setSetting("");
+    setIds([]);
   };
 
   /** Clic sur une cellule = filtre rapide (cellules cliquables V1). */
@@ -494,7 +511,7 @@ export function Sessions() {
                 onChange={setSetting}
                 options={[
                   { value: "", label: t("sessions.allSettings") },
-                  ...settings.map((s) => ({ value: s, label: s })),
+                  ...settings.map((s) => ({ value: s, label: settingLabel(s, t) })),
                 ]}
               />
             )}
@@ -527,11 +544,26 @@ export function Sessions() {
               </label>
             )}
 
+            {ids.length > 0 && (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-primary bg-primary/15 pl-2.5 pr-1 text-xs font-semibold text-primary contrast:border-selection-border contrast:bg-selection contrast:text-foreground">
+                {t("sessions.idsSelection", { count: ids.length })}
+                <button
+                  type="button"
+                  onClick={() => setIds([])}
+                  className="rounded p-0.5 hover:bg-primary/20"
+                  aria-label={t("sessions.idsShowAll")}
+                  title={t("sessions.idsShowAll")}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            )}
+
             {hasFilters && (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 gap-1 text-xs text-muted-foreground"
+                className="h-7 gap-1 text-xs text-primary hover:text-primary contrast:text-selection-border"
                 onClick={clearFilters}
               >
                 <X className="h-3.5 w-3.5" /> {t("sessions.clearFilters")}

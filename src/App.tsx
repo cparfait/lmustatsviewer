@@ -51,6 +51,7 @@ import { CommunityInvite } from "@/components/CommunitySettings";
 import { LiveSuggestCard } from "@/components/LiveSuggestCard";
 import { useOverlayAutoOpen, useOverlayShortcut } from "@/lib/useOverlayShortcut";
 import { useCommunitySync } from "@/lib/useCommunitySync";
+import { useGameVoicesMute } from "@/lib/useGameVoicesMute";
 import { useDeepLinks } from "@/lib/useDeepLinks";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TrackModsLaunchWatch } from "@/components/TrackModsSettings";
@@ -152,6 +153,8 @@ export default function App() {
   useOverlayAutoOpen();
   // Partage communautaire (opt-in) : envoi des sessions + reprise après coupure.
   useCommunitySync();
+  // Voix du jeu coupées en séance (opt-in), remises à la fermeture ou en décochant.
+  useGameVoicesMute();
 
   // Resynchronisation auto quand l'utilisateur revient sur l'app après avoir
   // couru dans LMU (sync delta silencieuse — seuls les nouveaux XML sont relus).

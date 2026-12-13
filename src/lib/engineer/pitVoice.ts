@@ -795,6 +795,71 @@ export function expandGlobalTyres(changes: PitChange[], menu: PitMenuItem[]): Pi
   return [...changes.filter((c) => c !== gc), ...per, gc];
 }
 
+/** Famille d'une ligne du menu des stands, pour dire ce qui est passé (« essence », « pneus »…). */
+export type PitPart = "fuel" | "tyres" | "pressures" | "repair" | "other";
+const PIT_PARTS: PitPart[] = ["fuel", "tyres", "pressures", "repair", "other"];
+
+/** Famille d'une ligne d'après son nom dans le jeu (« FUEL: », « FL TIRE: », « FL PRESS: », « DAMAGE: »…). */
+export function pitPartOf(name: string): PitPart {
+  if (/press/i.test(name)) return "pressures";
+  if (tyreLineWheels(name) || /tire|tyre|pneu/i.test(name)) return "tyres";
+  if (/fuel|energy|essence|carbur|ratio/i.test(name)) return "fuel";
+  if (/damage|repair|répar/i.test(name)) return "repair";
+  return "other";
+}
+
+/** Bilan d'un ordre écrit à moitié, d'après le menu relu après l'échec. */
+export interface PitPartialReport {
+  /** Familles dont toutes les lignes sont relues comme demandé. */
+  done: PitPart[];
+  /** Familles dont au moins une ligne n'est pas passée. */
+  missing: PitPart[];
+  /** Détail ligne par ligne (journal). */
+  lines: { name: string; label: string; ok: boolean }[];
+}
+
+/**
+ * Compare l'ordre au menu relu : une ligne est passée si le jeu affiche l'option demandée.
+ * Une ligne absente du menu relu compte comme non passée. Module pur (testé).
+ */
+export function pitPartialReport(changes: PitChange[], after: PitMenuItem[]): PitPartialReport {
+  const lines = changes.map((c) => {
+    const it = after.find((m) => m.name === c.name);
+    return { name: c.name.trim(), label: c.label.trim(), ok: it != null && it.current === c.index };
+  });
+  const missing = new Set<PitPart>();
+  const seen = new Set<PitPart>();
+  changes.forEach((c, i) => {
+    const part = pitPartOf(c.name);
+    seen.add(part);
+    if (!lines[i].ok) missing.add(part);
+  });
+  return {
+    done: PIT_PARTS.filter((p) => seen.has(p) && !missing.has(p)),
+    missing: PIT_PARTS.filter((p) => missing.has(p)),
+    lines,
+  };
+}
+
+/** « l'essence, les pneus et les pressions » (conjonction de la langue). */
+function partsList(parts: PitPart[], t: TFunction): string {
+  const words = parts.map((p) => String(t(`live.pitPart.${p}`)));
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words.slice(0, -1).join(", ")} ${String(t("live.pitPartAnd"))} ${words[words.length - 1]}`;
+}
+
+const partialPicker = new VariantPicker();
+
+/**
+ * Phrase d'un ordre passé à moitié (« essence et pneus faits, pressions pas passées »),
+ * ou null s'il n'y a rien de passé (ou rien de manqué) : on garde alors « pas confirmé ».
+ */
+export function partialText(r: PitPartialReport, t: TFunction): string | null {
+  if (!r.done.length || !r.missing.length) return null;
+  const key = "live.pitCmdPartial";
+  return partialPicker.pick(key, String(t(key, { done: partsList(r.done, t), missing: partsList(r.missing, t) })));
+}
+
 /** Comme `applyPitChanges`, avec le résultat : `ok` si le jeu a relu chaque réglage. */
 export async function applyPitChangesResult(changes: PitChange[], t: TFunction): Promise<{ ok: boolean; text: string }> {
   // Valeurs d'avant, pour pouvoir annuler l'ordre à la voix.
@@ -820,8 +885,13 @@ export async function applyPitChangesResult(changes: PitChange[], t: TFunction):
     });
     trace.push(`${c.name.trim()} → ${c.label.trim()} ${ok ? "✓" : err ? `✗ (${err})` : "✗ (le jeu affiche autre chose)"}`);
     if (!ok) {
+      // Écrit à moitié ? Le menu relu dit quelles lignes sont passées.
+      const after = await live.pitMenu().catch(() => null);
+      const report = after ? pitPartialReport(changes, after) : null;
+      if (report) trace.push(`relu : ${report.lines.map((l) => `${l.name} ${l.ok ? "✓" : "✗"}`).join(", ")}`);
+      else trace.push("menu non relu après l'échec");
       log(false);
-      return { ok: false, text: t("live.pitCmdNotConfirmed") };
+      return { ok: false, text: (report && partialText(report, t)) || t("live.pitCmdNotConfirmed") };
     }
   }
   log(true);

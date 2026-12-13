@@ -11,6 +11,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn, formatDateTime } from "@/lib/utils";
+import { ClassBadge } from "@/components/ClassBadge";
+import { CarLogo } from "@/components/CarLogo";
+import { CarNumber } from "@/components/CarNumber";
+import { finishStatusLabel } from "@/lib/finishStatus";
 import {
   formatSize,
   gameReplayApi,
@@ -200,6 +204,8 @@ export default function GameReplays() {
                   <TableHead className="w-8" />
                   <TableHead>{t("gameReplay.colReplay")}</TableHead>
                   <TableHead>{t("gameReplay.colKind")}</TableHead>
+                  <TableHead>{t("gameReplay.colResult")}</TableHead>
+                  <TableHead>{t("gameReplay.colCar")}</TableHead>
                   <TableHead>{t("gameReplay.colDate")}</TableHead>
                   <TableHead className="text-right">{t("gameReplay.colSize")}</TableHead>
                   <TableHead>{t("gameReplay.colSession")}</TableHead>
@@ -226,6 +232,42 @@ export default function GameReplays() {
                         <div className="text-mini text-muted-foreground">{r.name}</div>
                       </TableCell>
                       <TableCell>{r.kind ? t(KIND_KEYS[r.kind]) : "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {r.result && r.result.position > 0 ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold tabular-nums">
+                              P{r.result.position}
+                              <span className="font-normal text-muted-foreground">
+                                {r.result.participants > 0 ? ` / ${r.result.participants}` : ""}
+                              </span>
+                            </span>
+                            {r.result.car_class && (
+                              <span className="inline-flex items-center gap-1">
+                                <ClassBadge carClass={r.result.car_class} />
+                                {r.result.class_position > 0 && r.result.class_position !== r.result.position && (
+                                  <span className="tabular-nums text-muted-foreground">P{r.result.class_position}</span>
+                                )}
+                              </span>
+                            )}
+                            {r.result.finish_status && r.result.finish_status !== "Finished Normally" && (
+                              <span className="text-mini text-amber-500">{finishStatusLabel(r.result.finish_status, t)}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {r.result && r.result.car ? (
+                          <div className="flex items-center gap-1.5 whitespace-nowrap">
+                            {r.result.car_number > 0 && <CarNumber n={r.result.car_number} />}
+                            <CarLogo carName={r.result.car} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
+                            <span className="font-medium">{r.result.car}</span>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(r.ended_at)}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{formatSize(r.size, t("gameReplay.unitMb"), t("gameReplay.unitGb"))}</TableCell>
                       <TableCell>
@@ -246,9 +288,9 @@ export default function GameReplays() {
                           <Button
                             size="sm"
                             variant={onScreen ? "secondary" : "ghost"}
-                            disabled={r.game_id == null || busy}
+                            disabled={r.game_id == null || !r.game_playable || busy}
                             onClick={() => void watch(r)}
-                            title={r.game_id == null ? t("gameReplay.gameClosedHint") : undefined}
+                            title={r.game_id == null ? t("gameReplay.gameClosedHint") : !r.game_playable ? t("gameReplay.errUnplayable") : undefined}
                           >
                             {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-1 h-3.5 w-3.5" />}
                             {busy ? t("gameReplay.loading") : onScreen ? t("gameReplay.onScreen") : t("gameReplay.watch")}

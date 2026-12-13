@@ -189,6 +189,8 @@ export interface SessionFilters {
   setting?: string;
   version?: string;
   version_exact?: boolean;
+  /** Séances précises (`sessions.id`) ; vide ou absent : pas de restriction. */
+  ids?: number[];
 }
 
 /** Ligne de la liste des sessions (`queries::SessionListRow`). */
@@ -1898,6 +1900,12 @@ export const config = {
     invoke<GameProfileStatus>("game_profile_status", { lmuPath, playerName }),
   /** Directeur de course et spotter du jeu (`Settings.JSON`, lecture seule). */
   gameVoiceStatus: (lmuPath: string) => invoke<GameVoiceStatus>("game_voice_status", { lmuPath }),
+  /** Coupe le directeur de course et le spotter du jeu (valeurs d'origine mémorisées). `true` si relu. */
+  muteGameVoices: () => invoke<boolean>("mute_game_voices"),
+  /** Remet les voix du jeu à leurs valeurs d'origine. `true` si rien à faire ou relu. */
+  restoreGameVoices: () => invoke<boolean>("restore_game_voices"),
+  /** Valeurs d'origine en attente (voix coupées par l'app, ou arrêt brutal). */
+  gameVoicesPending: () => invoke<boolean>("game_voices_pending"),
 };
 
 // ─── Indexation ─────────────────────────────────────────────────────────────

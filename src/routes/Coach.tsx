@@ -89,9 +89,9 @@ export function Coach() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("coachPage.title")}</h1>
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">{t("coachPage.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("coachPage.intro")}</p>
       </div>
       {aiCoachEnabled ? (

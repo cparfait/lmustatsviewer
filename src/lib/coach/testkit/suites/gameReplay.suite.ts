@@ -1,0 +1,56 @@
+/**
+ * Suite « replays du jeu » : moment visé (quelques secondes avant), voiture du jeu
+ * d'un incident, voiture d'un pilote dans le replay, temps, tailles, erreurs.
+ */
+
+import { section, eq } from "../assert";
+import {
+  formatReplayTime,
+  formatSize,
+  gameReplayErrorKey,
+  kindFromGameSession,
+  replayMatches,
+  seekTarget,
+  slotForDriver,
+  slotFromIncident,
+  type ReplayCar,
+} from "@/lib/gameReplay";
+
+const car = (slot: number, driver: string): ReplayCar => ({ slot, driver, number: "", class: "", vehicle: "", position: slot + 1 });
+
+export function run() {
+  section("Replays du jeu — moment visé");
+  eq(seekTarget(26.2), 21.2, "5 s avant le contact");
+  eq(seekTarget(2), 0, "jamais avant le départ du replay");
+  eq(seekTarget(100, 0), 100, "sans avance");
+
+  section("Replays du jeu — voiture d'un incident");
+  eq(slotFromIncident("Cris Tof(0) reported contact (2596.08) with Immovable"), 0, "numéro entre parenthèses");
+  eq(slotFromIncident("Robin Frijns(8) reported contact (1315.69) with another vehicle Mike Conway(3)"), 8, "le pilote qui signale");
+  eq(slotFromIncident("Pit stop"), null, "message sans contact");
+
+  section("Replays du jeu — voiture d'un pilote");
+  const cars = [car(0, "Cris Tof"), car(3, "Mike Conway"), car(5, "Sébastien Buemi")];
+  eq(slotForDriver(cars, "mike conway"), 3, "casse ignorée");
+  eq(slotForDriver(cars, "Sebastien Buemi"), 5, "accents ignorés");
+  eq(slotForDriver(cars, "Inconnu", 7), 7, "sinon le numéro de l'incident");
+  eq(slotForDriver([], null), null, "rien");
+
+  section("Replays du jeu — bon replay ouvert");
+  eq(kindFromGameSession("QUALIFY1"), "qualify", "qualif");
+  eq(kindFromGameSession("RACE1"), "race", "course");
+  const r1 = { track: "Watkins Glen International", kind: "race" as const };
+  eq(replayMatches(r1, { track: "Paul Ricard - ELMS", session: "QUALIFY1" }), false, "relevé : play/2 a ouvert Paul Ricard");
+  eq(replayMatches(r1, { track: "Watkins Glen International", session: "QUALIFY1" }), false, "même circuit, autre séance");
+  eq(replayMatches(r1, { track: "watkins glen international", session: "RACE1" }), true, "le bon");
+  eq(replayMatches(r1, { track: null, session: null }), true, "sans information : on laisse passer");
+
+  section("Replays du jeu — affichage");
+  eq(formatReplayTime(68), "1:08", "minutes");
+  eq(formatReplayTime(3725), "1:02:05", "heures");
+  eq(formatSize(10583792, "Mo", "Go"), "10 Mo", "Mo");
+  eq(formatSize(2512703), "2.4 MB", "petite taille");
+  eq(formatSize(3 * 1024 ** 3, "Mo", "Go"), "3.0 Go", "Go");
+  eq(gameReplayErrorKey("Unsupported: game_replay:driving"), "gameReplay.errDriving", "erreur connue");
+  eq(gameReplayErrorKey("boom"), "gameReplay.errOther", "erreur inconnue");
+}

@@ -59,7 +59,7 @@ export function SetupCompareRulesPanel({ diffs, a, b }: { diffs: SetupDiffSectio
           <>
             {/* Bilan : ce que B change par rapport à A */}
             <section>
-              <h4 className="mb-1 text-micro font-bold uppercase tracking-wide text-primary">{t("lab.cmp.summaryTitle")}</h4>
+              <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-1">{t("lab.cmp.summaryTitle")}</h4>
               {r.trends.length === 0 ? (
                 <p className="text-muted-foreground">{t("lab.cmp.noTrend")}</p>
               ) : (
@@ -95,7 +95,7 @@ export function SetupCompareRulesPanel({ diffs, a, b }: { diffs: SetupDiffSectio
 
             {/* Détail par thème */}
             <section className="flex flex-col gap-3">
-              <h4 className="text-micro font-bold uppercase tracking-wide text-primary">{t("lab.cmp.detailTitle", { count: r.changes.length })}</h4>
+              <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("lab.cmp.detailTitle", { count: r.changes.length })}</h4>
               {THEMES.filter((th) => r.changes.some((c) => c.theme === th)).map((th) => (
                 <div key={th}>
                   <p className="mb-1 text-xs font-semibold">{t(`lab.cmp.theme.${th}`)}</p>
@@ -133,7 +133,7 @@ export function SetupCompareRulesPanel({ diffs, a, b }: { diffs: SetupDiffSectio
 
             {r.others.length > 0 && (
               <section>
-                <h4 className="mb-1 text-micro font-bold uppercase tracking-wide text-primary">{t("lab.cmp.otherTitle")}</h4>
+                <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-1">{t("lab.cmp.otherTitle")}</h4>
                 <ul className="flex flex-col gap-0.5 text-xs">
                   {r.others.map((o, i) => (
                     <li key={`${o.section}${o.key}${i}`} className="flex justify-between gap-3">

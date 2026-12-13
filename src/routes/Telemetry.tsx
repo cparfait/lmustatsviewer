@@ -220,7 +220,7 @@ export function Telemetry() {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center">
         <FileWarning className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
-        <h1 className="mb-2 text-xl font-bold">{t("telemetry.title")}</h1>
+        <h1 className="mb-2 font-garage text-3xl font-semibold uppercase tracking-wide">{t("telemetry.title")}</h1>
         <p className="mb-4 text-sm text-muted-foreground">{t("telemetry.emptyHelp")}</p>
         {diagOn && folder && (
           <div className="mx-auto mb-4 max-w-xl space-y-1 rounded-md border border-border bg-muted/30 p-3 text-left text-xs">
@@ -256,10 +256,10 @@ export function Telemetry() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center gap-2">
         <Gauge className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-bold">{t("telemetry.title")}</h1>
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">{t("telemetry.title")}</h1>
         <span className="text-sm text-muted-foreground">
           {t("telemetry.fileCount", { count: filteredFiles.length })}
         </span>

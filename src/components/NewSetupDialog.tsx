@@ -319,7 +319,7 @@ export function NewSetupDialog({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <div className="text-xs text-muted-foreground">
               {t("setups.car")}
             </div>
             <Select
@@ -356,7 +356,7 @@ export function NewSetupDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <div className="text-xs text-muted-foreground">
               {t("setups.circuitFolder")}
             </div>
             <Select
@@ -430,7 +430,7 @@ export function NewSetupDialog({
           {!coachMode && (<>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="new-setup-name" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <label htmlFor="new-setup-name" className="text-xs text-muted-foreground">
                 {t("setups.newName")}
               </label>
               <Input
@@ -444,7 +444,7 @@ export function NewSetupDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <div className="text-xs text-muted-foreground">
                 {t("setups.newType")}
               </div>
               <Select
@@ -464,7 +464,7 @@ export function NewSetupDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="new-setup-notes" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <label htmlFor="new-setup-notes" className="text-xs text-muted-foreground">
               {t("setups.newNotes")}
             </label>
             <textarea
@@ -480,7 +480,7 @@ export function NewSetupDialog({
           {/* Lien vers une session (best lap) */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              <div className="text-xs text-muted-foreground">
                 {t("setups.linkedSession")}
               </div>
               <Button

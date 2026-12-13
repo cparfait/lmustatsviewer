@@ -305,11 +305,11 @@ export function RegieSettings() {
           />
           <div className="space-y-3">
             <div>
-              <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("config.regieAddress")}</p>
+              <p className="text-xs text-muted-foreground">{t("config.regieAddress")}</p>
               <p className="font-mono text-lg">{status.url}</p>
             </div>
             <div>
-              <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("config.regieCode")}</p>
+              <p className="text-xs text-muted-foreground">{t("config.regieCode")}</p>
               <p className="font-mono text-3xl font-bold tracking-[0.3em]">{status.code}</p>
             </div>
             <p className="text-xs text-muted-foreground">{t("config.regieClients", { count: status.clients })}</p>

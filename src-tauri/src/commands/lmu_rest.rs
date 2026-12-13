@@ -532,6 +532,23 @@ pub struct GameNav {
     /// Scène du circuit en cours de chargement (`loadingStatus.track.sceneDesc`).
     pub scene: Option<String>,
     pub screen: GameScreen,
+    /// Mode brut (`SETTING_GRANDPRIX`, `SETTING_REPLAY_PLAYBACK`…), vide si absent.
+    pub setting_mode: String,
+    /// Un replay du jeu est à l'écran (`settingMode` = `SETTING_REPLAY_PLAYBACK`,
+    /// relevé le 2026-12-13) : la mémoire partagée rejoue une ancienne séance.
+    pub replay: bool,
+}
+
+/// Mode « lecture d'un replay » de l'écran du jeu.
+pub const SETTING_REPLAY_PLAYBACK: &str = "SETTING_REPLAY_PLAYBACK";
+
+/// Replay du jeu à l'écran, d'après le dernier `navigation/state` lu.
+static REPLAY_PLAYBACK: AtomicBool = AtomicBool::new(false);
+
+/// Un replay du jeu est-il en lecture ? (l'ingénieur, le spotter et les relevés
+/// de séance se taisent : ce n'est pas une séance en cours).
+pub fn replay_playback() -> bool {
+    REPLAY_PLAYBACK.load(Ordering::Relaxed)
 }
 
 /// `sessions/GetGameState`.
@@ -1242,7 +1259,10 @@ pub fn parse_navigation(v: &Value) -> Result<Parsed<GameNav>, ()> {
         .map(|t| text(t, "sceneDesc"))
         .filter(|s| !s.trim().is_empty());
     let screen = classify_screen(&navigation_state, loading);
+    let setting_mode = text(state, "settingMode");
     Ok(Parsed::Data(GameNav {
+        replay: setting_mode == SETTING_REPLAY_PLAYBACK,
+        setting_mode,
         game_session: text(state, "gameSession"),
         game_state: text(state, "gameState"),
         app_build: state.get("appBuild").and_then(Value::as_i64),
@@ -1816,7 +1836,13 @@ fn record(store: &mut Store, route: &str, res: Result<Value, FetchError>, now: I
         ROUTE_CHAT => apply(&mut store.chat, res, parse_chat, now),
         ROUTE_STRATEGY => apply(&mut store.stops, res, parse_strategy, now),
         ROUTE_TIRES => apply(&mut store.tires, res, parse_tire_stock, now),
-        ROUTE_NAV => apply(&mut store.nav, res, parse_navigation, now),
+        ROUTE_NAV => {
+            let ok = apply(&mut store.nav, res, parse_navigation, now);
+            // Jeu muet ou écran illisible : plus de replay connu.
+            let replay = ok && store.nav.last_error.is_none() && store.nav.value.as_ref().is_some_and(|n| n.replay);
+            REPLAY_PLAYBACK.store(replay, Ordering::Relaxed);
+            ok
+        }
         ROUTE_GAME_STATE => apply(&mut store.game_state, res, parse_game_state, now),
         ROUTE_BRAKES => {
             if let Ok(v) = &res {
@@ -1962,6 +1988,7 @@ fn probe_menu(client: &reqwest::blocking::Client, base: &str, next: &mut Instant
             s.nav.forget();
             s.nav.value = None;
         });
+        REPLAY_PLAYBACK.store(false, Ordering::Relaxed);
     }
     if !menu_probe_due(game, now) {
         *next = now + EVERY_MENU_PROBE;

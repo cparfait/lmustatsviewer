@@ -647,7 +647,7 @@ export function AiProvidersPanel() {
     <div className="space-y-4 pb-1">
       <div className="space-y-2">
         {/* Intertitre au style des autres blocs de Config (capitales, couleur du thème). */}
-        <div className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.aiProvidersTitle")}</div>
+        <div className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("config.aiProvidersTitle")}</div>
         <p className="text-xs text-muted-foreground">{t("config.aiProvidersDesc")}</p>
 
         {list.length === 0 && customs.length === 0 && !form && (

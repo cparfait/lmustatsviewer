@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect } from "react";
+import { PageSkeleton } from "@/components/ui/skeleton";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { listen } from "@tauri-apps/api/event";
 import { Loader2 } from "lucide-react";
+import { QuickNav } from "@/components/layout/QuickNav";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
@@ -60,6 +62,8 @@ import { TrackModsLaunchWatch } from "@/components/TrackModsSettings";
 // ne fait donc plus partie du chargement initial (audit 5.1).
 const WhatsNewHost = lazy(() => import("@/components/WhatsNewModal").then((m) => ({ default: m.WhatsNewHost })));
 const Sessions = lazy(() => import("@/routes/Sessions").then((m) => ({ default: m.Sessions })));
+const GameReplays = lazy(() => import("@/routes/GameReplays"));
+const ReplayDock = lazy(() => import("@/components/replay/ReplayDock").then((m) => ({ default: m.ReplayDock })));
 const SessionDetail = lazy(() => import("@/routes/SessionDetail").then((m) => ({ default: m.SessionDetail })));
 const Records = lazy(() => import("@/routes/Records").then((m) => ({ default: m.Records })));
 const Classement = lazy(() => import("@/routes/Classement").then((m) => ({ default: m.Classement })));
@@ -229,9 +233,7 @@ export default function App() {
           <ErrorBoundary>
           <Suspense
             fallback={
-              <div className="flex justify-center py-24">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              </div>
+              <PageSkeleton />
             }
           >
           <Routes>
@@ -239,6 +241,7 @@ export default function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/sessions" element={<Sessions />} />
             <Route path="/sessions/:id" element={<SessionDetail />} />
+            <Route path="/replays" element={<GameReplays />} />
             <Route path="/records" element={<Records />} />
             <Route path="/references" element={<Navigate to="/classement?tab=references" replace />} />
             <Route path="/classement" element={<Classement />} />
@@ -262,6 +265,14 @@ export default function App() {
       </main>
       {!isLive && !needsOnboarding && <Footer />}
       {!isLive && !needsOnboarding && <ScrollToTop />}
+      {/* Navigation rapide : Ctrl+K, Alt+1…9, défilement retenu au retour (Live compris). */}
+      {!needsOnboarding && <QuickNav />}
+      {/* Régie du replay du jeu : visible seulement pendant la lecture d'un replay. */}
+      {!needsOnboarding && (
+        <Suspense fallback={null}>
+          <ReplayDock />
+        </Suspense>
+      )}
       {/* Visite guidée — ouverte à la fin de l'onboarding ou depuis l'aide « ? ». */}
       {!isLive && <GuidedTour />}
       {/* Nouveautés : au premier lancement qui suit une mise à jour (ou depuis le journal). */}

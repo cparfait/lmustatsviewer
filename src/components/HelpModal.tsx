@@ -30,9 +30,11 @@ import {
   PlayCircle,
   Radio,
   ScrollText,
+  Search,
   Settings2,
   Trophy,
 } from "lucide-react";
+import { showQuickNav } from "@/components/layout/QuickNav";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { useAppStore } from "@/stores/app";
@@ -138,6 +140,19 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           onClose={onClose}
           actions={
             <>
+              {/* Recherche : la fenêtre « Aller à… » (aussi Ctrl+K partout). */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 text-xs"
+                onClick={() => {
+                  onClose();
+                  setTimeout(showQuickNav, 0);
+                }}
+              >
+                <Search className="h-3.5 w-3.5 text-primary" />
+                {t("quickNav.button")}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -223,7 +238,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
                 const { head, detail, hint } = splitLabel(r.title);
                 const inner = (
                   <>
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <r.icon className="h-[18px] w-[18px]" />
                     </span>
                     <span className="min-w-0 flex-1">

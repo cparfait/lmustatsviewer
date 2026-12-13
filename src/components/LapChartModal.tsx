@@ -850,7 +850,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                     </div>
                     {/* Delta central */}
                     <div className="flex flex-col items-center justify-center border-x border-border/60 gap-1">
-                      <span className="text-muted-foreground text-micro uppercase tracking-wide">{t("lapChart.delta")}</span>
+                      <span className="text-xs text-muted-foreground">{t("lapChart.delta")}</span>
                       <span className={cn(
                         "font-mono font-bold text-base",
                         mainFaster ? "text-success" : "text-destructive"
@@ -890,7 +890,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <GitCompare className="h-3.5 w-3.5 text-orange-400" />
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {t("lapChart.compareLapByLap")}
                     </span>
                   </div>
@@ -900,7 +900,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                         partagés, avec neutralisation du style doré (en-tête gris). */}
                     <table className="w-full text-xs border-collapse">
                       <TableHeader className="sticky top-0 bg-card z-10 [&_tr]:bg-transparent dark:[&_tr]:bg-transparent [&_tr]:border-border/60 [&_th]:text-inherit [&_th]:font-normal">
-                        <TableRow className="text-muted-foreground text-micro uppercase tracking-wide border-b border-border/60">
+                        <TableRow className="text-xs text-muted-foreground border-b border-border/60">
                           <TableHead className="py-1 px-2 text-left">{t("lapChart.lap")}</TableHead>
                           <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_LAP }}>Session A</TableHead>
                           <TableHead className="py-1 px-2 text-right" style={{ color: COLOR_COMPARE }}>Session B</TableHead>
@@ -948,13 +948,13 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <Trophy className="h-3.5 w-3.5 text-amber-400" />
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {t("lapChart.top5Title")}
                     </span>
                   </div>
                   <Table className="w-full text-xs border-collapse">
                     <TableHeader className="[&_tr]:bg-transparent dark:[&_tr]:bg-transparent [&_tr]:border-0 [&_th]:text-inherit [&_th]:font-normal">
-                      <TableRow className="text-muted-foreground text-micro uppercase tracking-wide">
+                      <TableRow className="text-xs text-muted-foreground">
                         <TableHead className="py-1 px-2 text-left">#</TableHead>
                         <TableHead className="py-1 px-2 text-left">{t("lapChart.lap")}</TableHead>
                         <TableHead className="py-1 px-2 text-right">{t("lapChart.time")}</TableHead>

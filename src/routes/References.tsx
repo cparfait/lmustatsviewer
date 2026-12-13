@@ -194,10 +194,10 @@ export function References() {
   useDropStaleChoice(versionFilter, setVersionFilter, benchmarks ? versionOptions : null, "");
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       {/* En-tête */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
           {t("references.title")} <span className="text-primary">OhneSpeed</span>
         </h1>
         <p className="text-sm text-muted-foreground">{t("references.subtitle")}</p>
@@ -304,7 +304,7 @@ export function References() {
             {t("leaderboard.onlyMine")}
           </Button>
           {/* Légende des paliers */}
-          <div className="ml-auto flex flex-wrap items-center gap-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs text-muted-foreground ml-auto flex flex-wrap items-center gap-2.5">
             {TIER_COLUMNS.map((c) => (
               <span key={c.pct} className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
@@ -342,7 +342,7 @@ export function References() {
                 title={
                   <span className="inline-flex items-baseline gap-2">
                     {label}
-                    <span className="text-xs font-normal opacity-80">
+                    <span className="text-xs font-sans normal-case tracking-normal font-normal text-muted-foreground">
                       {rows.length} {t("references.circuits")}
                     </span>
                   </span>

@@ -24,14 +24,37 @@ function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "dark";
   const stored = localStorage.getItem(STORAGE_KEY);
   const savedTheme = THEMES.find((theme) => theme === stored);
-  // Sombre par défaut (2026-11-23) : l'assistant et les premières fenêtres sont en sombre.
-  return savedTheme ?? "dark";
+  if (savedTheme) return savedTheme;
+  // Nouvelle installation : Le Mans sombre par défaut (pilote design 2026-12-13).
+  // Un joueur qui met à jour garde l'ancien défaut (Classique sombre) : son thème est
+  // normalement déjà enregistré, et à défaut d'autres réglages de l'app trahissent
+  // une installation existante.
+  const existing = Object.keys(localStorage).some((k) => k.startsWith("lmu-") && k !== STORAGE_KEY);
+  return existing ? "dark" : "lmu-dark";
 }
 
+/**
+ * Familles de thèmes : chacune a une version claire et une version sombre. La bascule
+ * de l'en-tête passe de l'une à l'autre sans changer de famille ; la famille se choisit
+ * dans Configuration › Affichage.
+ */
+export const THEME_FAMILIES = {
+  standard: { light: "light", dark: "dark" },
+  contrast: { light: "light-contrast", dark: "contrast" },
+  soft: { light: "ivory", dark: "graphite" },
+  lmu: { light: "lmu-light", dark: "lmu-dark" },
+} as const satisfies Record<string, Record<"light" | "dark", Theme>>;
+export type ThemeFamily = keyof typeof THEME_FAMILIES;
+export const FAMILY_IDS = Object.keys(THEME_FAMILIES) as ThemeFamily[];
+
+export function familyOf(theme: Theme): ThemeFamily {
+  return FAMILY_IDS.find((f) => THEME_FAMILIES[f].light === theme || THEME_FAMILIES[f].dark === theme) ?? "standard";
+}
+
+/** Même famille, schéma inverse (clair ↔ sombre). */
 function nextThemeFor(theme: Theme): Theme {
-  if (theme === "lmu-dark") return "lmu-light";
-  if (theme === "lmu-light") return "lmu-dark";
-  return TRIAL_THEMES[(TRIAL_THEMES.indexOf(theme) + 1) % TRIAL_THEMES.length];
+  const fam = THEME_FAMILIES[familyOf(theme)];
+  return COLOR_SCHEMES[theme] === "dark" ? fam.light : fam.dark;
 }
 
 // Un seul état pour toute la fenêtre (audit 5.9). Avant, chaque appelant gardait le

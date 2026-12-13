@@ -120,7 +120,7 @@ function StepGuide({
       >
         <div className="relative overflow-hidden rounded-2xl">
           {/* ── Bandeau : icône, étape, titre, fermer, progression ── */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-3 pt-4 text-primary-foreground">
+          <div className="relative overflow-hidden bg-primary px-5 pb-3 pt-4 text-primary-foreground">
             <div className="grid">
               {STEPS.map((x, n) => (
                 <div key={x.key} aria-hidden={n !== step} className={cn("[grid-area:1/1]", n !== step && "invisible")}>
@@ -134,7 +134,7 @@ function StepGuide({
                       {x.icon}
                     </div>
                     <div className="min-w-0 flex-1 pt-0.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/75">
+                      <p className="text-xs text-muted-foreground">
                         {t("tour.stepOf", { n: n + 1, total })}
                       </p>
                       <h2 className="text-lg font-bold leading-snug">{t(`${ns}.${x.key}Title`)}</h2>

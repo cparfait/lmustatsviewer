@@ -1409,6 +1409,11 @@ pub struct LiveData {
     /// automatique des overlays (« Masquer hors piste »).
     #[serde(default)]
     pub player_in_garage_stall: bool,
+    /// Un replay du jeu est à l'écran : la séance montrée est **rejouée**. Les
+    /// données restent émises (régie de replay) mais sont marquées figées
+    /// (`paused`) : ingénieur, spotter et relevés de séance se taisent.
+    #[serde(default)]
+    pub game_replay: bool,
 }
 
 impl Default for LiveData {
@@ -1439,6 +1444,7 @@ impl Default for LiveData {
             rules: None,
             diag: LiveDiag::default(),
             player_in_garage_stall: false,
+            game_replay: false,
         }
     }
 }
@@ -3272,6 +3278,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         },
         rules,
         player_in_garage_stall: player_scor.is_some_and(|p| p.m_in_garage_stall != 0),
+        game_replay: false,
     }
 }
 
@@ -3672,6 +3679,14 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
         {
             apply_shm_cmds(&mut state.shm);
             let mut data = extract(&mut state);
+            // Replay du jeu à l'écran (écran lu par le pont REST) : séance rejouée,
+            // pas vécue. Figée pour l'app (ingénieur, spotter, pont REST au repos),
+            // et rien n'est relevé (tours, arrêts, setups roulés).
+            let game_replay = data.connected && lmu_rest::replay_playback();
+            if game_replay {
+                data.game_replay = true;
+                data.paused = true;
+            }
             // Pont REST : le thread dédié lit le jeu ; ici on copie seulement.
             // Il n'interroge qu'une séance chargée (une pause ne l'interrompt
             // pas) — jamais le lancement du jeu (plantage relevé) ; aux menus,
@@ -3690,8 +3705,10 @@ pub fn acquire(app: &AppHandle, label: &str) -> Result<(), AppError> {
                 lmu_rest::PlayerSpot::Driving
             });
             data.rest = lmu_rest::live_view();
-            laps_rec.observe(&app, &data);
-            live_rec.observe(&app, &data);
+            if !game_replay {
+                laps_rec.observe(&app, &data);
+                live_rec.observe(&app, &data);
+            }
             if let Ok(mut g) = LAST_FRAME.lock() {
                 *g = Some((Instant::now(), data.clone()));
             }

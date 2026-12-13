@@ -29,14 +29,40 @@ export const MAIN_MENU = [
 
 export type MainMenuKey = (typeof MAIN_MENU)[number]["key"];
 
+/**
+ * Groupes de la barre du haut (pilote design 2026-12-13), séparés par un trait, dans
+ * l'ordre du menu (Alt+chiffre inchangé) : mes données · en piste · analyse · réglages.
+ */
+export const MENU_GROUP: Record<MainMenuKey, number> = {
+  profile: 0,
+  records: 0,
+  sessions: 0,
+  community: 0,
+  setups: 0,
+  live: 1,
+  overlays: 1,
+  telemetry: 1,
+  coach: 2,
+  strategy: 2,
+  config: 3,
+};
+
 /** Entrées que l'utilisateur peut masquer dans Configuration. */
-export const MENU_MODULE_KEYS = ["profile", "sessions", "setups", "live", "strategy", "overlays", "telemetry"] as const;
+export const MENU_MODULE_KEYS = ["sessions", "setups", "live", "strategy", "overlays", "telemetry"] as const;
 const toggleable = new Set<MainMenuKey>(MENU_MODULE_KEYS);
 
 /** Entrées masquables dans l'ordre du menu (Config › Modules du menu), le Coach à sa place
  *  quand le coach IA est activé. */
 export function menuModulesInOrder(coachEnabled: boolean): MainMenuKey[] {
   return MAIN_MENU.map((m) => m.key).filter((k) => toggleable.has(k) || (k === "coach" && coachEnabled));
+}
+
+/**
+ * Onglets de la barre du haut : le Profil n'y est plus, il s'ouvre en cliquant sur le nom
+ * du joueur (pilote design 2026-12-13). Alt+chiffre suit cette liste.
+ */
+export function headerMenu(modules: Record<string, boolean>, coachEnabled: boolean) {
+  return visibleMainMenu(modules, coachEnabled).filter(({ key }) => key !== "profile");
 }
 
 export function visibleMainMenu(modules: Record<string, boolean>, coachEnabled: boolean) {

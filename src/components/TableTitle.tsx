@@ -25,11 +25,11 @@ export function TableTitle({
   return (
     <div
       className={cn(
-        "bg-primary text-primary-foreground px-4 py-1 flex items-center justify-between gap-4 flex-wrap"
+        "border-b border-border/70 px-4 py-2 flex items-center justify-between gap-4 flex-wrap"
       )}
     >
-      <h2 className="text-sm font-bold tracking-tight">{title}</h2>
-      {children && <div className="flex items-center gap-4">{children}</div>}
+      <h2 className="font-garage text-lg font-semibold uppercase tracking-wide text-foreground leading-tight [&_svg]:text-muted-foreground">{title}</h2>
+      {children && <div className="flex items-center gap-4 text-muted-foreground">{children}</div>}
     </div>
   );
 }

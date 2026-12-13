@@ -506,7 +506,7 @@ function DriverCompare({
               <Fragment key={side}>
                 {side === 1 && (
                   <div className="flex flex-col items-center justify-center px-2 text-center">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("leaderboard.cmpGap")}</span>
+                    <span className="text-xs text-muted-foreground">{t("leaderboard.cmpGap")}</span>
                     <span className="font-mono text-3xl font-extrabold leading-tight">{fmtGap(Math.abs(gap))}</span>
                     <span className="text-[11px] text-muted-foreground">s</span>
                   </div>
@@ -624,7 +624,7 @@ function DriverCompare({
               {perfRows}
               {perfRows.length > 0 && (
                 <tr className="border-t border-border/60 bg-muted/40">
-                  <td colSpan={3} className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                  <td colSpan={3} className="text-xs text-muted-foreground px-3 py-1">
                     {t("leaderboard.cmpContext")}
                   </td>
                 </tr>
@@ -1075,16 +1075,16 @@ function ComboDetail({
         {total != null && <span className="text-sm text-muted-foreground"> / {total}</span>}
       </span>
       <span className="min-w-0">
-        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("leaderboard.meTitle")}</span>
+        <span className="text-xs text-muted-foreground block">{t("leaderboard.meTitle")}</span>
         <span className="flex items-center font-bold">{who}</span>
       </span>
       <span>
-        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("leaderboard.lbTime")}</span>
+        <span className="text-xs text-muted-foreground block">{t("leaderboard.lbTime")}</span>
         <span className="font-mono text-lg font-bold">{formatTime(time)}</span>
       </span>
       {gap != null && (
         <span>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t("leaderboard.lbGap")}</span>
+          <span className="text-xs text-muted-foreground block">{t("leaderboard.lbGap")}</span>
           <span className="font-mono text-lg font-bold text-muted-foreground">+{gap.toFixed(3)}</span>
         </span>
       )}
@@ -1171,8 +1171,8 @@ function ComboDetail({
       )}
       <div className="overflow-x-auto rounded-md border border-border/60 bg-card">
         <table className="w-full min-w-[900px] text-xs">
-          <thead className="text-[10px] uppercase tracking-wider text-yellow-900 dark:text-yellow-100">
-            <tr className="border-b border-primary/30 bg-primary/15 dark:bg-primary/10">
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b border-border bg-muted/70">
               <th className={cn(th, "w-12 text-center")}>#</th>
               <th className={cn(th, "text-left")}>{t("leaderboard.lbDriver")}</th>
               <th className={cn(th, "w-16 text-center")}>{t("leaderboard.lbCompare")}</th>
@@ -1382,7 +1382,7 @@ export function Classement() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {available.length > 1 && (
         <div className="inline-flex flex-wrap rounded-lg border border-border/60 bg-card p-1">
           {available.map((v) => (
@@ -1745,7 +1745,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
             {t("leaderboard.title")} <span className="text-primary contrast:text-foreground">{t("leaderboard.titleAccent")}</span>
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("leaderboard.subtitle")}</p>
@@ -1827,7 +1827,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
         </p>
       )}
 
-      <h2 className="rounded-lg bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-bold text-primary-foreground contrast:from-banner-start contrast:to-banner-end contrast:text-base contrast:text-banner-foreground">
+      <h2 className="font-garage text-2xl font-semibold uppercase tracking-wide text-foreground">
         {t("leaderboard.banner")}
       </h2>
 

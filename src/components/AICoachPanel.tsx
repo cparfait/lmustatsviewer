@@ -181,7 +181,7 @@ function AssistantTurn({
       ))}
       {objectives.length > 0 && (
         <div className="@container mt-4">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+          <div className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2 flex items-center gap-1.5">
             <Target className="h-3.5 w-3.5" />
             {header}
           </div>
@@ -1176,7 +1176,7 @@ export function CoachPanel({
             <Link
               to="/config?cat=ai"
               title={t("coach.settings")}
-              className="inline-flex max-w-[50vw] items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] text-primary-foreground hover:bg-white/25"
+              className="inline-flex max-w-[50vw] items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
             >
               {!needsKey && (
                 <span

@@ -13,7 +13,6 @@ import {
   SortHeader as SortHead,
 } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
-import { TableTitle } from "@/components/TableTitle";
 import { ClassBadge } from "@/components/ClassBadge";
 import { SessionBadge } from "@/components/SessionBadge";
 import { sessionTypeLabel } from "@/lib/sessionLabels";
@@ -23,7 +22,6 @@ import { cn, formatTime, formatDateTime } from "@/lib/utils";
 import { finishStatusLabel } from "@/lib/finishStatus";
 import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePageState";
 import {
-  ChevronRight,
   Eye,
   BarChart3,
   X,
@@ -41,6 +39,7 @@ import {
   Globe,
   Package,
   WifiOff,
+  Clapperboard,
 } from "lucide-react";
 import { FilterField } from "@/components/FilterField";
 import { LapChartModal } from "@/components/LapChartModal";
@@ -402,35 +401,27 @@ export function Sessions() {
     <div className="flex flex-col gap-6">
       {/* Hero — compteurs (même format que les 7 stats du Dashboard) */}
       {heroTiles.length > 0 && (
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 rounded-lg border border-border bg-card overflow-hidden">
           {heroTiles.map(({ icon: Icon, value, label }) => (
-            <Card key={label} className="relative overflow-hidden">
-              <CardContent className="p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-micro uppercase tracking-wide text-muted-foreground font-medium leading-tight">
-                      {label}
-                    </p>
-                    <p
-                      className="mt-0.5 text-sm font-bold font-mono tracking-tight truncate"
-                      title={String(value)}
-                    >
-                      {value}
-                    </p>
-                  </div>
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <div key={label} className="min-w-0 px-4 py-3 border-border/70 [&:not(:last-child)]:border-r">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground leading-tight">
+                <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+                <span className="truncate">{label}</span>
+              </p>
+              <p
+                className="mt-1 font-garage text-[28px] leading-none font-semibold tabular-nums truncate"
+                title={String(value)}
+              >
+                {value}
+              </p>
+            </div>
           ))}
         </div>
       )}
 
-      {/* Filtres */}
-      <Card>
-        <CardContent className="p-3">
+      {/* Filtres (pilote : sans cadre autour, mêmes contrôles) */}
+      <div>
+        <div>
           <div className="flex items-center gap-2 flex-wrap">
             <FilterField
               icon={Flag}
@@ -551,16 +542,22 @@ export function Sessions() {
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground ml-auto" />
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      {/* Table */}
+      {/* Table (pilote : titre en police « garage » au-dessus, au lieu du bandeau plein) */}
+      <div className="-mb-3 flex items-baseline justify-between gap-4 flex-wrap">
+        <h2 className="font-garage text-2xl font-semibold uppercase tracking-wide text-foreground">
+          {t("sessions.title")}
+        </h2>
+        <span className="flex items-center gap-3 text-xs text-muted-foreground">
+          {t("sessions.filteredCount", { count: data?.total ?? 0 })}
+          <Button variant="ghost" size="sm" className="h-7 gap-1.5" onClick={() => navigate("/replays")}>
+            <Clapperboard className="h-3.5 w-3.5" /> {t("gameReplay.title")}
+          </Button>
+        </span>
+      </div>
       <Card className="overflow-hidden">
-        <TableTitle title={t("sessions.title")}>
-          <span className="text-xs font-semibold">
-            {t("sessions.filteredCount", { count: data?.total ?? 0 })}
-          </span>
-        </TableTitle>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             {/* Tableau très dense (~16 colonnes) : on resserre le padding
@@ -669,7 +666,6 @@ export function Sessions() {
                     {...sortProps}
                     className="px-2"
                   />
-                  <TableHead className="h-auto py-1 text-micro w-6 px-1" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -863,14 +859,10 @@ export function Sessions() {
                       </TableCell>
 
                       {/* Version */}
-                      <TableCell className="px-2 py-1.5">
+                      <TableCell className="px-2 py-1.5 text-center">
                         <span className="font-mono text-nano text-muted-foreground">
                           {s.game_version}
                         </span>
-                      </TableCell>
-
-                      <TableCell className="px-1 py-1.5">
-                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                       </TableCell>
                     </TableRow>
                   );
@@ -878,7 +870,7 @@ export function Sessions() {
 
                 {loadError && !loading && (
                   <TableRow>
-                    <TableCell colSpan={showOhneSpeed ? 17 : 16} className="py-6 text-center">
+                    <TableCell colSpan={showOhneSpeed ? 16 : 15} className="py-6 text-center">
                       <LoadError onRetry={() => void load()} />
                     </TableCell>
                   </TableRow>
@@ -886,7 +878,7 @@ export function Sessions() {
                 {rows.length === 0 && !loading && !loadError && (
                   <TableRow>
                     <TableCell
-                      colSpan={showOhneSpeed ? 17 : 16}
+                      colSpan={showOhneSpeed ? 16 : 15}
                       className="py-12 text-center text-sm text-muted-foreground"
                     >
                       {t("sessions.noResults")}

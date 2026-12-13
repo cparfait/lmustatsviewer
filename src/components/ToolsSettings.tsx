@@ -238,7 +238,7 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
         {/* Aucun outil mais des outils trouvés sur le PC : on passe directement à « Trouvés sur ton PC ». */}
         {(cfg.tools.length > 0 || suggestions.length === 0) && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("tools.yours")}</p>
+          <p className="text-xs text-muted-foreground">{t("tools.yours")}</p>
           {cfg.tools.length === 0 && (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
               {suggestions.length > 0 ? t("tools.emptyWithFound") : t("tools.empty")}
@@ -316,12 +316,12 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
         {/* Trouvés sur ton PC : une carte par outil connu, ajout en un clic. */}
         {suggestions.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("tools.suggestions")}</p>
+            <p className="text-xs text-muted-foreground">{t("tools.suggestions")}</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {suggestions.map((s) => (
                 <div key={s.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
                   <div className="flex items-start gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-sm font-bold text-primary">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-muted-foreground">
                       {s.name.charAt(0)}
                     </span>
                     <div className="min-w-0">

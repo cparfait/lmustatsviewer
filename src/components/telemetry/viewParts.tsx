@@ -73,7 +73,7 @@ export function Stat({ label, value }: { label: string; value: string }) {
 export function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between text-sm">
-      <span className="text-micro uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <span className="font-medium">{value || "—"}</span>
     </div>
   );

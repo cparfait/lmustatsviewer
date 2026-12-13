@@ -31,7 +31,7 @@ export function SetupSessionsUsed({ setupId, linkedSessionId }: { setupId: numbe
   if (rows == null) return null;
   return (
     <div>
-      <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-2">{t("lab.loaded.sessionsTitle")}</h3>
+      <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2">{t("lab.loaded.sessionsTitle")}</h3>
       <div className="mb-2">
         <SetupUsageSummary stats={stats.get(setupId)} />
       </div>

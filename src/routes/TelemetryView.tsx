@@ -1850,7 +1850,7 @@ export function TelemetryView() {
                   }}
                   className="mt-1.5 flex w-full items-center justify-between rounded bg-accent/30 px-1.5 py-1 text-sm hover:bg-accent/60"
                 >
-                  <span className="text-micro uppercase tracking-wide text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {t("telemetry.slowestPoint")}
                   </span>
                   <span className="tabular-nums">

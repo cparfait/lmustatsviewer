@@ -24,6 +24,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Tip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -224,93 +225,58 @@ export function Setups() {
   // ── Rendu principal ─────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* En-tête : titre + bascule vue + actions */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("setups.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("setups.subtitle")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Toggle vues : Tous (défaut, index) / Par voiture / Par circuit. */}
-          <div className="flex border border-input rounded-md overflow-hidden">
-            <button
-              onClick={() => setView("global")}
-              className={cn(
-                "h-9 px-3 text-xs font-medium flex items-center gap-1.5 transition-colors",
-                view === "global"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <TableIcon className="h-3.5 w-3.5" /> {t("setups.viewGlobal")}
-            </button>
-            <button
-              onClick={() => setView("car")}
-              className={cn(
-                "h-9 px-3 text-xs font-medium flex items-center gap-1.5 transition-colors border-l border-input",
-                view === "car"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Car className="h-3.5 w-3.5" /> {t("setups.viewCar")}
-            </button>
-            <button
-              onClick={() => setView("circuit")}
-              className={cn(
-                "h-9 px-3 text-xs font-medium flex items-center gap-1.5 transition-colors border-l border-input",
-                view === "circuit"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <MapPin className="h-3.5 w-3.5" /> {t("setups.viewCircuit")}
-            </button>
-            {shareOn && (
-              <button
-                onClick={() => setView("community")}
-                className={cn(
-                  "h-9 px-3 text-xs font-medium flex items-center gap-1.5 transition-colors border-l border-input",
-                  view === "community"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-background text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Users className="h-3.5 w-3.5" /> {t("lab.share.viewCommunity")}
-              </button>
-            )}
+    <div className="flex flex-col gap-6">
+      {/* En-tête : titre + actions ; dessous, le choix de vue. */}
+      <div className="flex flex-col gap-4">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
+              {t("setups.title")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {t("setups.subtitle")}
+            </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={handleRescan}
-            disabled={loading || !lmuPath}
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />{" "}
-            {t("setups.rescan")}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link to="/setups/compare">
-              <GitCompareArrows className="h-4 w-4" /> {t("setups.compare")}
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={handlePickFiles} disabled={!lmuPath}>
-            <FileDown className="h-4 w-4" /> {t("setups.fileImport.button")}
-          </Button>
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setShowNewDialog(true)}
-          >
-            <Plus className="h-4 w-4" /> {t("setups.newSetup")}
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              onClick={handleRescan}
+              disabled={loading || !lmuPath}
+            >
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />{" "}
+              {t("setups.rescan")}
+            </Button>
+            <Button variant="ghost" size="sm" className="gap-1.5" asChild>
+              <Link to="/setups/compare">
+                <GitCompareArrows className="h-4 w-4" /> {t("setups.compare")}
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handlePickFiles} disabled={!lmuPath}>
+              <FileDown className="h-4 w-4" /> {t("setups.fileImport.button")}
+            </Button>
+            <Button
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setShowNewDialog(true)}
+            >
+              <Plus className="h-4 w-4" /> {t("setups.newSetup")}
+            </Button>
+          </div>
         </div>
+        {/* Vues : Tous (défaut, index) / Par voiture / Par circuit / Communauté. */}
+        <Segmented
+          value={view}
+          onChange={setView}
+          className="self-start"
+          options={[
+            { value: "global", icon: <TableIcon />, label: t("setups.viewGlobal") },
+            { value: "car", icon: <Car />, label: t("setups.viewCar") },
+            { value: "circuit", icon: <MapPin />, label: t("setups.viewCircuit") },
+            ...(shareOn ? [{ value: "community" as const, icon: <Users />, label: t("lab.share.viewCommunity") }] : []),
+          ]}
+        />
       </div>
 
       {view !== "community" && loadError && !loading && (
@@ -600,12 +566,12 @@ function Hero({
 }) {
   const { t } = useTranslation();
   return (
-    <Card className="overflow-hidden bg-gradient-to-r from-card via-card to-muted/40">
+    <Card className="overflow-hidden">
       <CardContent className="flex items-center gap-4 p-5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             {lead}
-            <h2 className="truncate text-xl font-bold tracking-tight">{title}</h2>
+            <h2 className="truncate font-garage text-2xl font-semibold uppercase tracking-wide">{title}</h2>
             {badge}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
@@ -993,7 +959,7 @@ function QuickView({
                   <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${chips.length}, minmax(0, 1fr))` }}>
                     {chips.map((c) => (
                       <div key={c.id} className="min-w-0 rounded-md border border-border/60 bg-background/40 px-1 py-1 text-center" title={`${c.label} : ${c.value}`}>
-                        <p className="truncate text-micro font-semibold uppercase tracking-wide text-muted-foreground">{t(`setups.chip.${c.id}`)}</p>
+                        <p className="text-xs text-muted-foreground truncate">{t(`setups.chip.${c.id}`)}</p>
                         <p className="truncate font-mono text-sm font-bold tabular-nums">{c.value}</p>
                       </div>
                     ))}
@@ -1015,7 +981,7 @@ function QuickView({
             {cornerRows.length > 0 && (
               <table className="w-full table-fixed text-xs">
                 <thead>
-                  <tr className="text-micro font-bold uppercase tracking-wider text-muted-foreground">
+                  <tr className="text-xs text-muted-foreground">
                     <th className="w-[34%] pb-1 text-left font-bold" />
                     {(["FL", "FR", "RL", "RR"] as const).map((w) => (
                       <th key={w} className="pb-1 text-right font-bold">{w}</th>
@@ -1043,7 +1009,7 @@ function QuickView({
                 <SetupUsageSummary stats={qvStats.get(setupId)} />
                 {notes && (
                   <div>
-                    <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground mb-1.5">
+                    <p className="text-xs text-muted-foreground mb-1.5">
                       {t("setups.qvNotes")}
                     </p>
                     <p className="rounded-md border border-border/60 bg-background/40 p-2.5 text-xs text-muted-foreground leading-relaxed italic whitespace-pre-wrap">{notes}</p>
@@ -1111,7 +1077,7 @@ function parseBias(v: string | undefined): number | null {
 function QvSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-micro font-bold uppercase tracking-widest text-muted-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground mb-1.5">{title}</p>
       {children}
     </div>
   );
@@ -1307,7 +1273,7 @@ function CircuitGroup({
           className={cn("h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300 transition-transform", collapsed && "-rotate-90")}
         />
         <TrackFlag track={circuit} className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
-        <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs uppercase tracking-[0.12em]">{circuit}</span>
+        <span className="text-xs text-muted-foreground">{circuit}</span>
         <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold text-yellow-700 dark:text-yellow-300 tabular-nums">
           {rows.length}
         </span>

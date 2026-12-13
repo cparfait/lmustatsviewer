@@ -88,7 +88,7 @@ export function RegularityPanel({ laps }: { laps: LapRow[] }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-md border border-border p-3">
-            <p className="text-micro uppercase tracking-widest text-muted-foreground">{s.label}</p>
+            <p className="text-xs text-muted-foreground">{s.label}</p>
             <p className="text-lg font-semibold tabular-nums">{s.value}</p>
             {s.badge && (
               <span className={cn("mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold", s.badge.cls)}>
@@ -137,7 +137,7 @@ export function RegularityPanel({ laps }: { laps: LapRow[] }) {
                     unstable ? "border-amber-500/50 bg-amber-500/5" : stable ? "border-emerald-500/50 bg-emerald-500/5" : "border-border",
                   )}
                 >
-                  <p className="text-micro uppercase tracking-widest text-muted-foreground">S{i + 1}</p>
+                  <p className="text-xs text-muted-foreground">S{i + 1}</p>
                   <p className="text-base font-semibold tabular-nums">{x == null ? "—" : `± ${x.toFixed(3)} s`}</p>
                   {unstable && <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{t("extras.regUnstable")}</p>}
                   {stable && <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t("extras.regStable")}</p>}

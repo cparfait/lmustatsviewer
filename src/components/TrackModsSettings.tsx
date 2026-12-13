@@ -109,7 +109,7 @@ function PageLink({ url, label }: { url: string; label: string }) {
 function Steps({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
+      <div className="text-xs text-muted-foreground mb-1.5">{title}</div>
       <ol className="space-y-1.5">
         {items.map((s, i) => (
           <li key={i} className="flex gap-2 text-sm">
@@ -255,7 +255,7 @@ function TrackList({
   const foreign = status.unofficial.some((u) => !u.byApp);
   return (
     <div>
-      <div className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("trackMods.knownTitle")}</div>
+      <div className="text-xs text-muted-foreground mb-0.5">{t("trackMods.knownTitle")}</div>
       <p className="mb-1.5 text-xs text-muted-foreground">{t("trackMods.oneAtATime")}</p>
       <ul className="divide-y divide-border rounded-md border border-border">
         {catalog.map((m) => {
@@ -521,7 +521,7 @@ export function TrackModsSettings() {
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
       >
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-primary transition-transform", !open && "-rotate-90")} />
-        <span className="text-xs font-bold uppercase tracking-wider text-primary">{t("trackMods.title")}</span>
+        <span className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("trackMods.title")}</span>
         {status && (
           <span
             className={cn(

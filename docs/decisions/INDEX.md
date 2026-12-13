@@ -70,3 +70,5 @@
 | D-65 | Écran du jeu lu aux menus : `navigation/state` seule, une minute après le lancement (2026-12-13) | [D-65-ecran-du-jeu-lu-aux-menus.md](D-65-ecran-du-jeu-lu-aux-menus.md) |
 | D-69 | Score de sécurité de session sur 100 (contacts signalés, limites de piste, DT/SG), depuis le fichier de résultats (2026-12-13) | [D-69-score-de-securite.md](D-69-score-de-securite.md) |
 | D-70 | Setups de la communauté récupérables uniquement avec l'app : `.svm` servi sur jeton, site sans téléchargement (2026-12-13) | [D-70-setups-du-site-reserves-a-l-app.md](D-70-setups-du-site-reserves-a-l-app.md) |
+| D-72 | Replays du jeu (`.Vcr`) : inventaire, lien séance par date, « Voir dans le replay » et régie depuis l'app, jamais en roulant (2026-12-13) | [D-72-replays-du-jeu.md](D-72-replays-du-jeu.md) |
+| D-73 | Accueil : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs, en ligne et week-end, jamais additionnées (2026-12-13) | [D-73-accueil-en-ligne-et-week-end.md](D-73-accueil-en-ligne-et-week-end.md) |

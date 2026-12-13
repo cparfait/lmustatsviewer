@@ -30,6 +30,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import {
   ArrowLeft,
+  Moon,
+  Sun,
   Flag,
   Fuel,
   Cloud,
@@ -57,9 +59,9 @@ import {
 import { useAppStore } from "@/stores/app";
 import { useLmuRunning } from "@/stores/lmuRunning";
 import { Header } from "@/components/layout/Header";
-import { ThemeIcon } from "@/components/ThemePicker";
+
 import { LiveCoachPanel } from "@/components/AICoachPanel";
-import { useTheme } from "@/stores/theme";
+import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
 import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import { classSolidColor, liveClassColor, liveClassKey } from "@/lib/staticData";
@@ -551,7 +553,7 @@ function InfoScreen({
         // au lieu d'un texte flottant sur le fond.
         <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-2xl ring-2 ring-primary/80">
           {/* Bandeau : même gabarit que la visite guidée (icône, libellé, titre). */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-4 pt-5 text-primary-foreground">
+          <div className="relative overflow-hidden bg-primary px-5 pb-4 pt-5 text-primary-foreground">
             <div className="pointer-events-none absolute -right-5 -top-7 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
               {cfg.icon}
             </div>
@@ -560,7 +562,7 @@ function InfoScreen({
                 {cfg.icon}
               </div>
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em]">
+                <p className="font-garage text-sm uppercase tracking-wide">
                   {t("live.infoBadge")}
                 </p>
                 <h2 className="text-lg font-bold leading-snug sm:text-2xl">{cfg.title}</h2>
@@ -819,7 +821,7 @@ function PluginInstallGuide({
 
   return (
     <div className="w-full max-w-2xl rounded-xl border border-amber-400/30 bg-amber-400/5 p-6 space-y-4">
-      <p className="text-sm font-semibold text-amber-400 uppercase tracking-wide">
+      <p className="font-garage text-base uppercase tracking-wide text-muted-foreground">
         {t("live.pluginInstallGuideTitle")}
       </p>
 
@@ -1151,7 +1153,7 @@ function Dashboard({
 
         {sc?.track && (
           <div className="flex flex-col items-center text-center">
-            <span className="text-micro uppercase tracking-widest text-muted-foreground">
+            <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
               {t("live.statTrack")}
             </span>
             <span className="flex items-center gap-2 font-bold text-2xl leading-none">
@@ -1230,7 +1232,7 @@ function Dashboard({
             aria-label={t("header.toggleTheme")}
             className="flex items-center justify-center p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-accent/60"
           >
-            <ThemeIcon theme={nextTheme} className="h-3.5 w-3.5" />
+            {COLOR_SCHEMES[nextTheme] === "light" ? <Sun className="h-3.5 w-3.5" aria-hidden="true" /> : <Moon className="h-3.5 w-3.5" aria-hidden="true" />}
           </button>
           {/* Régie tablette : le même live sur une tablette ou un 2ᵉ écran du réseau local. */}
           <Link
@@ -1293,7 +1295,7 @@ function Dashboard({
             <Panel title={t("live.pPiloting")}>
               <div className="flex items-center justify-around">
                 <div className="text-center">
-                  <div className="text-micro uppercase tracking-widest text-muted-foreground">
+                  <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
                     {t("live.lSpeed")}
                   </div>
                   <div className="font-mono text-6xl font-bold tabular-nums">
@@ -1302,7 +1304,7 @@ function Dashboard({
                   <div className="text-xs text-muted-foreground">km/h</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-micro uppercase tracking-widest text-muted-foreground">
+                  <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
                     {t("live.lGear")}
                   </div>
                   <div
@@ -1443,7 +1445,7 @@ function Dashboard({
             <Panel title={t("live.pTiming")}>
               <div className="grid grid-cols-2 gap-4">
                 <div className="text-center">
-                  <div className="text-micro uppercase tracking-widest text-muted-foreground">
+                  <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
                     {t("live.lLastLap")}
                   </div>
                   <div className="font-mono text-3xl font-bold tabular-nums">
@@ -1451,7 +1453,7 @@ function Dashboard({
                   </div>
                 </div>
                 <div className="text-center">
-                  <div className="text-micro uppercase tracking-widest text-muted-foreground">
+                  <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
                     {t("live.lBestLap")}
                   </div>
                   <div className="font-mono text-3xl font-bold tabular-nums text-primary">
@@ -1479,7 +1481,7 @@ function Dashboard({
                       key={i}
                       className="rounded-md bg-card border border-border px-2 py-1.5 text-center"
                     >
-                      <div className="text-micro uppercase tracking-wide text-muted-foreground">
+                      <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
                         S{i + 1}
                       </div>
                       <div
@@ -1648,7 +1650,7 @@ function OverviewView({ data }: { data: LiveData }) {
             {/* Position : classe (mise en avant) + général */}
             {playerStanding && (
               <div className="mb-10 flex flex-col items-center">
-                <span className="text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
+                <span className="font-garage text-base uppercase tracking-wide text-muted-foreground mb-2">
                   {t("live.position")}
                 </span>
                 <div className="flex items-center gap-4">
@@ -1674,7 +1676,7 @@ function OverviewView({ data }: { data: LiveData }) {
               </div>
             )}
 
-            <span className="text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
+            <span className="font-garage text-base uppercase tracking-wide text-muted-foreground mb-2">
               {t("live.lCurrentLap")}
             </span>
             <span
@@ -1688,7 +1690,7 @@ function OverviewView({ data }: { data: LiveData }) {
               {fmtLap(player?.current_lap_time ?? 0)}
             </span>
 
-            <span className="mt-8 text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
+            <span className="font-garage text-base uppercase tracking-wide text-muted-foreground mt-8 mb-2">
               {t("live.lLastLap")}
             </span>
             <span className="font-mono text-8xl font-bold tracking-tighter tabular-nums">
@@ -1708,7 +1710,7 @@ function OverviewView({ data }: { data: LiveData }) {
             </span>
 
             <div className="mt-12 flex flex-col items-center">
-              <span className="text-sm uppercase tracking-[0.3em] text-muted-foreground mb-2">
+              <span className="font-garage text-base uppercase tracking-wide text-muted-foreground mb-2">
                 {t("live.lBestLap")}
               </span>
               <span className="font-mono text-5xl font-bold tracking-tight tabular-nums text-primary">
@@ -1781,7 +1783,7 @@ function OverviewView({ data }: { data: LiveData }) {
         <div className="flex items-center gap-5">
           <Fuel className="h-9 w-9 text-primary" />
           <div className="flex flex-col">
-            <span className="text-micro uppercase tracking-widest text-muted-foreground">
+            <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
               {t("live.fuel")}
             </span>
             <div className="flex items-baseline gap-2">
@@ -1820,7 +1822,7 @@ function OverviewView({ data }: { data: LiveData }) {
         {/* Écarts devant / derrière */}
         <div className="flex items-center justify-center gap-8">
           <div className="flex flex-col items-end">
-            <span className="text-micro uppercase tracking-widest text-muted-foreground">
+            <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
               {t("live.ahead")}
             </span>
             <span
@@ -1834,7 +1836,7 @@ function OverviewView({ data }: { data: LiveData }) {
           </div>
           <div className="h-12 w-px bg-border" />
           <div className="flex flex-col items-start">
-            <span className="text-micro uppercase tracking-widest text-muted-foreground">
+            <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
               {t("live.behind")}
             </span>
             <span className="font-mono text-3xl font-bold tabular-nums text-muted-foreground">
@@ -1861,7 +1863,7 @@ function TireMini({ pos, w }: { pos: string; w?: LiveWheel }) {
   const wear = w?.wear ?? 0;
   return (
     <div className="flex flex-col gap-0.5 px-3 py-1.5 rounded-md bg-card border border-border">
-      <span className="text-micro uppercase tracking-widest text-muted-foreground">
+      <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
         {pos}
       </span>
       <div className="flex items-baseline gap-2">
@@ -1901,7 +1903,7 @@ function RadioReviewButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 text-micro uppercase tracking-widest text-muted-foreground hover:text-foreground"
+        className="font-garage text-sm uppercase tracking-wide text-muted-foreground flex items-center gap-1.5 hover:text-foreground"
         title={t("live.rrSubtitle")}
       >
         <RadioIcon className="h-3.5 w-3.5" />
@@ -1932,7 +1934,7 @@ function SourceDiagBadge({ data }: { data: LiveData }) {
       {items.map((it) => (
         <span
           key={it.label}
-          className="flex items-center gap-1.5 text-micro uppercase tracking-widest text-muted-foreground"
+          className="font-garage text-sm uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"
           title={it.tip}
         >
           <span className={cn("h-2 w-2 rounded-full", it.tone)} />
@@ -1957,7 +1959,7 @@ function RestBadge({ data }: { data: LiveData }) {
   }
   return (
     <span
-      className="flex items-center gap-1.5 text-micro uppercase tracking-widest text-muted-foreground"
+      className="font-garage text-sm uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"
       title={lines.join("\n")}
     >
       <span className={cn("h-2 w-2 rounded-full", status === "ok" ? "bg-emerald-400" : "bg-muted-foreground/50")} />
@@ -1975,7 +1977,7 @@ function Stat({
 }) {
   return (
     <div className="flex flex-col">
-      <span className="text-micro uppercase tracking-widest text-muted-foreground">
+      <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
       <span className="font-mono text-4xl font-bold leading-none tabular-nums">
@@ -2072,7 +2074,7 @@ function Panel({
 }) {
   return (
     <div className="rounded-lg border border-border bg-card/40">
-      <div className="px-3 py-1.5 border-b border-border/60 text-mini font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+      <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground px-3 py-1.5 border-b border-border/60 flex items-center gap-1.5">
         <GaugeIcon className="h-3 w-3" />
         {title}
       </div>
@@ -2143,7 +2145,7 @@ function KV({
 }) {
   return (
     <div className="flex flex-col">
-      <span className="text-micro uppercase tracking-wide text-muted-foreground">
+      <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
       <span
@@ -2172,7 +2174,7 @@ function FuelToFinishKV({ info }: { info: StrategySnapshot | null }) {
   const need = info.fuelToAdd > 0.05;
   return (
     <div className="flex flex-col" title={t("live.fuelNeededFor", { laps: info.sessionLapsLeft, total: info.fuelNeeded.toFixed(1) })}>
-      <span className="text-micro uppercase tracking-wide text-muted-foreground">
+      <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
         {t("live.lFuelToFinish")}
       </span>
       <span
@@ -2323,7 +2325,7 @@ function TireBox({ label, w }: { label: string; w: LiveWheel }) {
   return (
     <div className="rounded-md bg-card border border-border p-2 flex flex-col gap-1">
       <div className="flex items-center justify-between">
-        <span className="text-micro uppercase tracking-wide text-muted-foreground">
+        <span className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
           {label}
         </span>
         {(w.flat || w.detached) && (

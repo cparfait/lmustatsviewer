@@ -13,7 +13,7 @@ import { TableTitle } from "@/components/TableTitle";
 import { CornerLabels } from "@/components/CornerLabels";
 import type { SessionDetail } from "@/lib/api";
 import { loadSessionContacts, loadTrackContacts, type LocatorBase } from "@/lib/eventLocator";
-import { contactZones, isPlaced, type ContactSpot } from "@/lib/contactMap";
+import { contactZones, isPlaced, SAME_CONTACT_S, type ContactSpot } from "@/lib/contactMap";
 import { fitTransform, nearestIndex, trackPaths, type Pt } from "@/lib/trackMapGeom";
 import { useAppStore } from "@/stores/app";
 import { cn } from "@/lib/utils";
@@ -23,11 +23,29 @@ type Scope = "session" | "track";
 const ROAD = "stroke-[#6b7280] dark:stroke-[#2b3240]";
 const ROAD_EDGE = "stroke-[#374151] dark:stroke-[#4b5565]";
 
-function dotColor(force: number): string {
-  return force >= 1000 ? "#ef4444" : force >= 200 ? "#f59e0b" : "#94a3b8";
+/** Couleur du type de contact (même code que la liste des incidents) : pilote / décor. */
+export const CONTACT_CAR_COLOR = "#38bdf8";
+export const CONTACT_OBJECT_COLOR = "#a78bfa";
+
+/** Taille du point selon la force du choc (fort ≥ 1000, moyen ≥ 200, léger). */
+function dotRadius(force: number, scope: Scope): number {
+  const r = force >= 1000 ? 17 : force >= 200 ? 13 : 9;
+  return scope === "track" ? Math.round(r * 0.75) : r;
 }
 
-export function ContactMap({ detail, playerName }: { detail: SessionDetail; playerName: string }) {
+export function ContactMap({
+  detail,
+  playerName,
+  selectedEt = null,
+  onSelect,
+}: {
+  detail: SessionDetail;
+  playerName: string;
+  /** Contact choisi (temps de séance), partagé avec la liste des incidents. */
+  selectedEt?: number | null;
+  /** Clic sur un point de cette séance (`null` : désélection). */
+  onSelect?: (et: number | null) => void;
+}) {
   const { t } = useTranslation();
   const northUp = useAppStore((s) => s.mapNorthUp);
   const [scope, setScope] = useState<Scope>("session");
@@ -133,18 +151,23 @@ export function ContactMap({ detail, playerName }: { detail: SessionDetail; play
                   const idx = nearestIndex(outline.dists, c.dist as number);
                   if (idx < 0 || !outline.points[idx]) return null;
                   const [x, y] = view.project(outline.points[idx] as Pt);
-                  const col = dotColor(c.force);
+                  const col = c.other ? CONTACT_CAR_COLOR : CONTACT_OBJECT_COLOR;
                   const who = c.other ?? c.object ?? "";
+                  // Points de cette séance : cliquables, reliés à la liste des incidents.
+                  const pickable = scope === "session" && !!onSelect;
+                  const picked = pickable && selectedEt != null && Math.abs(c.et - selectedEt) <= SAME_CONTACT_S;
                   return (
                     <circle
                       key={i}
                       cx={x}
                       cy={y}
-                      r={scope === "track" ? 9 : 12}
-                      fill={c.other ? col : "none"}
-                      fillOpacity={scope === "track" ? 0.4 : 0.6}
-                      stroke={col}
-                      strokeWidth={3}
+                      r={picked ? dotRadius(c.force, scope) + 6 : dotRadius(c.force, scope)}
+                      fill={col}
+                      fillOpacity={scope === "track" ? 0.35 : picked ? 0.95 : 0.55}
+                      stroke={picked ? "#ffffff" : col}
+                      strokeWidth={picked ? 5 : 3}
+                      className={cn(pickable && "cursor-pointer")}
+                      onClick={pickable ? () => onSelect!(picked ? null : c.et) : undefined}
                     >
                       <title>
                         {t("contactMap.dotTip", {
@@ -169,7 +192,7 @@ export function ContactMap({ detail, playerName }: { detail: SessionDetail; play
               {unplaced > 0 && <p className="text-xs text-muted-foreground">{t("contactMap.unplaced", { n: unplaced })}</p>}
               {zones.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t("contactMap.zonesTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("contactMap.zonesTitle")}</p>
                   <ul className="mt-1 space-y-0.5">
                     {zones.map((z, i) => (
                       <li key={i}>

@@ -90,7 +90,7 @@ export function LoadedSetupBadge({ rest }: { rest: LmuRestLive | null | undefine
   const changed = (diffs ?? []).map((d) => `${paramLabel(d.key, d.section)} : ${d.saved} → ${d.now}`);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/30 px-6 py-1.5 text-xs">
-      <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground uppercase tracking-wider text-micro">
+      <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
         <Wrench className="h-3.5 w-3.5 text-primary" />
         {t("lab.loaded.label")}
       </span>

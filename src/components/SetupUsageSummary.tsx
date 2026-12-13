@@ -31,7 +31,7 @@ export function SetupUsageSummary({ stats }: { stats: SetupStats | null | undefi
   ]);
   return (
     <div className="space-y-1 text-xs">
-      <p className="text-micro font-bold uppercase tracking-widest text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {t("lab.stats.title")}
         {(stats.versions ?? 1) > 1 && stats.version_since != null && (
           <span className="ml-2 normal-case tracking-normal font-normal" title={t("lab.stats.versionTip", { laps: stats.all_laps ?? 0 })}>

@@ -56,6 +56,9 @@ pub struct DashboardStats {
     pub offline_dnf: i64,
     pub offline_avg_progression: Option<f64>,
     pub offline_best_finish: Option<i64>,
+    /// Meilleure progression en course, en ligne / hors ligne (week-end).
+    pub online_best_progression: Option<i64>,
+    pub offline_best_progression: Option<i64>,
     /// Nombre de courses (session_type = Race).
     pub races_total: i64,
     /// Courses terminées « Finished Normally ».
@@ -152,7 +155,11 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
                       THEN r.progression END),
             MIN(CASE WHEN s.session_type = 'Race' AND s.setting <> 'Multiplayer'
                       AND r.finish_status = 'Finished Normally'
-                      AND r.class_position >= 1 THEN r.class_position END)
+                      AND r.class_position >= 1 THEN r.class_position END),
+            MAX(CASE WHEN s.session_type = 'Race' AND s.setting = 'Multiplayer'
+                      THEN r.progression END),
+            MAX(CASE WHEN s.session_type = 'Race' AND s.setting <> 'Multiplayer'
+                      THEN r.progression END)
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1",
         [],
@@ -184,6 +191,8 @@ fn dashboard_stats(conn: &Connection) -> Result<DashboardStats, AppError> {
             stats.offline_dnf = row.get(24)?;
             stats.offline_avg_progression = row.get(25)?;
             stats.offline_best_finish = row.get(26)?;
+            stats.online_best_progression = row.get(27)?;
+            stats.offline_best_progression = row.get(28)?;
             Ok(())
         },
     )
@@ -1252,6 +1261,7 @@ mod tests {
         assert_eq!((s.offline_races_total, s.offline_races_finished, s.offline_dnf), (1, 1, 0));
         approx(s.offline_avg_progression.unwrap(), 5.0);
         assert_eq!(s.offline_best_finish, Some(3));
+        assert_eq!((s.online_best_progression, s.offline_best_progression), (Some(3), Some(5)));
 
         // Meilleur tour de la classe : Sebring perdu face au rival, Spa et Monza gagnés.
         assert_eq!(s.fastest_laps, 2);
@@ -1307,6 +1317,7 @@ mod tests {
         assert_eq!(s.total_sessions, 0);
         assert_eq!(s.best_finish, None);
         assert_eq!(s.best_progression, None);
+        assert_eq!((s.online_best_progression, s.offline_best_progression), (None, None));
         assert_eq!(s.podiums, 0);
         assert_eq!(s.total_laps_valid, 0);
         assert_eq!(s.favorite_track, None);

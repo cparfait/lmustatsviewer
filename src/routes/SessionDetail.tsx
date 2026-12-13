@@ -1,10 +1,14 @@
 import { SessionMoments } from "@/components/SessionMoments";
+import { PageSkeleton } from "@/components/ui/skeleton";
 import { SessionDebrief } from "@/components/SessionDebrief";
 import { ContactMap } from "@/components/ContactMap";
 import { RiskyDrivers } from "@/components/RiskyDrivers";
 import { SessionStintsTable } from "@/components/SessionStintsTable";
 import { FieldPitStops } from "@/components/FieldPitStops";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SAME_CONTACT_S } from "@/lib/contactMap";
+import { CONTACT_CAR_COLOR, CONTACT_OBJECT_COLOR } from "@/components/ContactMap";
+import { BrickWall, Car } from "lucide-react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,6 +81,8 @@ import { TierBadge } from "@/components/TierBadge";
 import { ComparableBadge, RegularityPanel, ReviewMarksPanel } from "@/components/SessionExtras";
 import { FLAG_REGULARITY, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
 import { Link2 } from "lucide-react";
+import { SessionReplayBanner, SessionReplayProvider, WatchMomentButton } from "@/components/replay/SessionReplay";
+import { slotFromIncident } from "@/lib/gameReplay";
 import { AICoachPanel } from "@/components/AICoachPanel";
 import { VideoGuideCard } from "@/components/VideoGuideCard";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
@@ -207,9 +213,7 @@ export function SessionDetail() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageSkeleton stats={0} rows={12} />
     );
   }
   if (error || !data) {
@@ -225,7 +229,11 @@ export function SessionDetail() {
     );
   }
 
-  return <SessionView data={data} />;
+  return (
+    <SessionReplayProvider sessionId={data.session.id}>
+      <SessionView data={data} />
+    </SessionReplayProvider>
+  );
 }
 
 function SessionView({ data }: { data: SessionDetailData }) {
@@ -340,6 +348,8 @@ function SessionView({ data }: { data: SessionDetailData }) {
   }, [laps]);
 
   const incidentEvents = stream.filter((e) => e.event_type === "Incident");
+  // Contact choisi sur la carte ou dans la liste (temps de séance) : les deux se répondent.
+  const [pickedContact, setPickedContact] = useState<number | null>(null);
   const penaltyEvents = stream.filter((e) => e.event_type === "Penalty");
   const chatEvents = stream.filter((e) => e.event_type === "ChatMessage");
   const trackLimitEvents = stream.filter((e) => e.event_type === "TrackLimits");
@@ -467,7 +477,7 @@ function SessionView({ data }: { data: SessionDetailData }) {
   }, [playerResult, playerLaps, session.track_length, isRace]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       {/* En-tête — Badge type session + circuit en grand + classe + sous-ligne */}
       <div className="flex items-start gap-3 flex-wrap">
         <Button
@@ -484,7 +494,7 @@ function SessionView({ data }: { data: SessionDetailData }) {
               track={session.track_course || session.track}
               className="h-6 w-auto rounded-[2px] ring-1 ring-black/10 shrink-0"
             />
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight truncate">
+            <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide sm:text-4xl truncate">
               {session.track_course || session.track}
             </h1>
           </div>
@@ -882,6 +892,9 @@ function SessionView({ data }: { data: SessionDetailData }) {
         </Card>
       )}
 
+      {/* Replay du jeu de cette séance (s'il existe encore) */}
+      <SessionReplayBanner />
+
       {/* Onglets */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex-wrap h-auto">
@@ -981,12 +994,14 @@ function SessionView({ data }: { data: SessionDetailData }) {
             durationS={session.session_minutes > 0 ? session.session_minutes * 60 : 3 * 3600}
             isRace={isRace}
           />
-          <ContactMap detail={data} playerName={playerName} />
+          <ContactMap detail={data} playerName={playerName} selectedEt={pickedContact} onSelect={setPickedContact} />
           <RiskyDrivers detail={data} numberByDriver={numberByDriver} />
           <IncidentsTab
             events={incidentEvents}
             playerName={playerName}
             numberByDriver={numberByDriver}
+            pickedEt={pickedContact}
+            onPick={setPickedContact}
           />
         </TabsContent>
 
@@ -1611,13 +1626,13 @@ function LapsTab({
                   <ClassBadge carClass={r.car_class} solid />
                   <CarNumber
                     n={r.car_number}
-                    className="border-primary-foreground/40 bg-primary-foreground/15 text-primary-foreground"
+                    className="font-sans normal-case tracking-normal"
                   />
                   {r.driver_name}
                   {/* Bandeau couleur primaire : logo dans ses couleurs sur une
                       pastille blanche (lisible quelle que soit la marque), nom en
                       blanc atténué. */}
-                  <span className="inline-flex items-center gap-1.5 text-primary-foreground/85 font-normal">
+                  <span className="inline-flex items-center gap-1.5 text-muted-foreground font-sans normal-case tracking-normal font-normal">
                     <span>—</span>
                     <CarLogo
                       carName={r.unique_car_name || r.car_type}
@@ -2058,7 +2073,7 @@ const PLAYER_ROW_CLS = "bg-sky-500/10 outline-1 -outline-offset-1 outline-sky-50
 /** Instant d'un événement dans la séance, en `m:ss`. */
 function EventTimeCell({ et }: { et: number }) {
   return (
-    <TableCell className="font-mono text-muted-foreground align-top">
+    <TableCell className="font-mono text-muted-foreground">
       {Math.floor(et / 60)}:{Math.floor(et % 60).toString().padStart(2, "0")}
     </TableCell>
   );
@@ -2073,8 +2088,10 @@ function EventDriver({
   numberByDriver: Map<string, number>;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <CarNumber n={numberByDriver.get(name) ?? null} />
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="inline-flex w-9 shrink-0 justify-end">
+        <CarNumber n={numberByDriver.get(name) ?? null} />
+      </span>
       {name}
     </span>
   );
@@ -2101,7 +2118,7 @@ function SeverityBadge({ score }: { score: number }) {
         : "text-muted-foreground";
   return (
     <span className={cn("inline-flex items-center gap-0.5 text-micro font-mono tabular-nums", cls)}>
-      {score >= 200 && <AlertTriangle className="h-3 w-3" />}
+      <AlertTriangle className={cn("h-3 w-3", score < 200 && "invisible")} />
       {score.toFixed(0)}
     </span>
   );
@@ -2175,12 +2192,23 @@ function IncidentsTab({
   events,
   playerName,
   numberByDriver,
+  pickedEt = null,
+  onPick,
 }: {
   events: SessionDetailData["stream"];
   playerName: string;
   numberByDriver: Map<string, number>;
+  /** Contact choisi sur la carte (temps de séance). */
+  pickedEt?: number | null;
+  onPick?: (et: number | null) => void;
 }) {
   const { t } = useTranslation();
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  // Point cliqué sur la carte : la première ligne du contact vient à l'écran.
+  useEffect(() => {
+    if (pickedEt == null) return;
+    bodyRef.current?.querySelector<HTMLElement>("[data-picked='true']")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [pickedEt]);
   if (events.length === 0) return <EmptyEvents text={t("sessionDetail.noIncidents")} />;
   const playerCls = "font-medium text-sky-600 dark:text-sky-300";
   return (
@@ -2192,14 +2220,15 @@ function IncidentsTab({
               <TableHead className="w-14">
                 <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
               </TableHead>
-              <TableHead className="w-24 text-center">
+              <TableHead className="w-24">
                 <Tip content={t("sessionDetail.colSeverityTip")}>{t("sessionDetail.colSeverity")}</Tip>
               </TableHead>
-              <TableHead className="text-center">{t("sessionDetail.colDriver")}</TableHead>
-              <TableHead className="text-center">{t("sessionDetail.colIncidentWith")}</TableHead>
+              <TableHead className="pl-4">{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead className="pl-4">{t("sessionDetail.colIncidentWith")}</TableHead>
+              <TableHead className="w-8" />
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody ref={bodyRef}>
             {events.map((e, i) => {
               const inc = parseIncident(e.text);
               const isPlayer =
@@ -2207,33 +2236,54 @@ function IncidentsTab({
                 (inc
                   ? inc.driver === playerName || inc.other === playerName
                   : e.text.includes(playerName));
-              const rowCls = cn(i % 2 === 1 && "bg-muted/30", isPlayer && PLAYER_ROW_CLS);
+              const picked = isPlayer && pickedEt != null && Math.abs(e.et - pickedEt) <= SAME_CONTACT_S;
+              const rowCls = cn(
+                i % 2 === 1 && "bg-muted/30",
+                isPlayer && PLAYER_ROW_CLS,
+                isPlayer && onPick && "cursor-pointer",
+                picked && "bg-primary/20 outline outline-2 -outline-offset-2 outline-primary",
+              );
+              const rowProps = {
+                "data-picked": picked ? "true" : undefined,
+                onClick: isPlayer && onPick ? () => onPick(picked ? null : e.et) : undefined,
+              };
               if (!inc) {
                 return (
-                  <TableRow key={i} className={rowCls}>
+                  <TableRow key={i} className={rowCls} {...rowProps}>
                     <EventTimeCell et={e.et} />
-                    <TableCell colSpan={3} className="text-sm">{e.text}</TableCell>
+                    <TableCell colSpan={4} className="text-sm">{e.text}</TableCell>
                   </TableRow>
                 );
               }
               const objectKey = inc.object ? incidentObjectKey(inc.object) : null;
               return (
-                <TableRow key={i} className={rowCls}>
+                <TableRow key={i} className={rowCls} {...rowProps}>
                   <EventTimeCell et={e.et} />
-                  <TableCell className="text-center">
+                  <TableCell>
                     <SeverityBadge score={inc.force} />
                   </TableCell>
-                  <TableCell className={cn("text-center text-sm", inc.driver === playerName && playerCls)}>
+                  <TableCell className={cn("text-sm", inc.driver === playerName && playerCls)}>
                     <EventDriver name={inc.driver} numberByDriver={numberByDriver} />
                   </TableCell>
-                  <TableCell className={cn("text-center text-sm", inc.other != null && inc.other === playerName && playerCls)}>
-                    {inc.other != null ? (
-                      <EventDriver name={inc.other} numberByDriver={numberByDriver} />
-                    ) : (
-                      <span className="text-muted-foreground">
-                        {objectKey ? t(`sessionDetail.incObj_${objectKey}`) : inc.object}
-                      </span>
-                    )}
+                  <TableCell className={cn("text-sm", inc.other != null && inc.other === playerName && playerCls)}>
+                    {/* Code couleur partagé avec la carte des contacts : pilote (bleu) / décor (violet). */}
+                    <span className="inline-flex items-center gap-1.5">
+                      {inc.other != null ? (
+                        <Car className="h-3.5 w-3.5 shrink-0" style={{ color: CONTACT_CAR_COLOR }} aria-label={t("sessionDetail.incKindCar")} />
+                      ) : (
+                        <BrickWall className="h-3.5 w-3.5 shrink-0" style={{ color: CONTACT_OBJECT_COLOR }} aria-label={t("sessionDetail.incKindObject")} />
+                      )}
+                      {inc.other != null ? (
+                        <EventDriver name={inc.other} numberByDriver={numberByDriver} />
+                      ) : (
+                        <span className="pl-[1.6rem]" style={{ color: CONTACT_OBJECT_COLOR }}>
+                          {objectKey ? t(`sessionDetail.incObj_${objectKey}`) : inc.object}
+                        </span>
+                      )}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-0">
+                    <WatchMomentButton moment={{ et: e.et, driver: inc.driver, slot: slotFromIncident(e.text) }} />
                   </TableCell>
                 </TableRow>
               );
@@ -2292,7 +2342,7 @@ function PenaltiesTab({
               <TableHead className="w-14">
                 <Tip content={t("sessionDetail.colTimeTip")}>{t("sessionDetail.colTime")}</Tip>
               </TableHead>
-              <TableHead className="text-center">{t("sessionDetail.colDriver")}</TableHead>
+              <TableHead className="pl-4">{t("sessionDetail.colDriver")}</TableHead>
               <TableHead className="text-center">{t("sessionDetail.colPenState")}</TableHead>
               <TableHead className="text-center">{t("sessionDetail.colPenalty")}</TableHead>
               <TableHead className="text-center">{t("sessionDetail.colPenReason")}</TableHead>
@@ -2324,7 +2374,7 @@ function PenaltiesTab({
               return (
                 <TableRow key={i} className={rowCls}>
                   {time}
-                  <TableCell className={cn("text-center text-sm font-medium", isPlayer && "text-sky-600 dark:text-sky-300")}>
+                  <TableCell className={cn("text-sm font-medium", isPlayer && "text-sky-600 dark:text-sky-300")}>
                     {driver ? (
                       <EventDriver name={driver} numberByDriver={numberByDriver} />
                     ) : (

@@ -82,7 +82,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
           )}
 
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("live.rrDriverTitle")}</h3>
+            <h3 className="text-xs text-muted-foreground">{t("live.rrDriverTitle")}</h3>
             {mine.count === 0 ? (
               <p className="text-xs text-muted-foreground">{t("live.rrDriverEmpty")}</p>
             ) : (
@@ -113,7 +113,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("live.rrStats")}</h3>
+              <h3 className="text-xs text-muted-foreground">{t("live.rrStats")}</h3>
               {stats.length > 0 && (
                 <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => radioLog.resetStats()}>
                   <RotateCcw className="h-3 w-3" />

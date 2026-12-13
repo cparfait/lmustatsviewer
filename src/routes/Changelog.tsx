@@ -79,7 +79,7 @@ export function Changelog() {
     });
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className="flex w-full flex-col gap-6">
       <div>
         <Link
           to="/config"
@@ -87,7 +87,7 @@ export function Changelog() {
         >
           <ArrowLeft className="h-3 w-3" /> {t("changelog.back")}
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
           {t("changelog.title")}
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -157,7 +157,7 @@ function VersionCard({
             <span className="block truncate text-sm font-semibold">
               {entry.headline ? pickLang(entry.headline, lang) : entry.date}
               {entry.dev && (
-                <span className="ml-2 text-xs font-normal uppercase tracking-wide text-yellow-500/80">
+                <span className="text-xs text-muted-foreground ml-2 font-normal">
                   {t("changelog.dev")}
                 </span>
               )}
@@ -263,7 +263,7 @@ function KindList({ kind, items, lang }: { kind: ChangelogSectionKind; items: Ch
 
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <h3 className="text-xs text-muted-foreground">
         {meta.icon} {t(`changelog.${kind}`)} · {items.length}
       </h3>
       <ul className="flex flex-col divide-y divide-border/40">

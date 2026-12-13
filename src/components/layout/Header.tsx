@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Link, matchPath, NavLink, useLocation } from "react-router";
-import { Globe, User, Check, HelpCircle } from "lucide-react";
-import { ThemeIcon } from "@/components/ThemePicker";
+import { Fragment, useEffect, useState } from "react";
+import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
+import { Globe, User, Check, HelpCircle, Moon, Sun } from "lucide-react";
+
 import { HelpModal } from "@/components/HelpModal";
 import { LmuWordmark } from "@/components/layout/LmuWordmark";
 import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
-import { useTheme } from "@/stores/theme";
+import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useLmuRunning } from "@/stores/lmuRunning";
@@ -19,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { visibleMainMenu } from "@/lib/mainMenu";
+import { headerMenu, MENU_GROUP } from "@/lib/mainMenu";
 import { clearPageSelections } from "@/lib/usePageState";
 import { useTranslation } from "react-i18next";
 import { dictLang, langLabel } from "@/i18n/dicts";
@@ -33,6 +33,9 @@ const languages = [
   { code: "pt", flag: "br" },
   { code: "pt-PT", flag: "pt" },
 ];
+
+/** Page quittée pour ouvrir le Profil (bascule du nom du joueur). */
+let lastPageBeforeProfile = "/";
 
 export function Header() {
   const { nextTheme, toggle } = useTheme();
@@ -48,7 +51,14 @@ export function Header() {
   const currentLang =
     languages.find((l) => l.code === dictLang(i18n.language ?? "")) ?? languages[0];
 
-  const visibleNav = visibleMainMenu(menuModules, aiCoachEnabled);
+  const visibleNav = headerMenu(menuModules, aiCoachEnabled);
+  const profileActive = headerTarget ? headerTarget === "profile" : Boolean(matchPath("/profile", pathname));
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  // Dernière page hors Profil : un second clic sur le nom y ramène.
+  useEffect(() => {
+    if (!matchPath("/profile", pathname)) lastPageBeforeProfile = pathname + search;
+  }, [pathname, search]);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 contrast:border-border contrast:bg-rail">
@@ -63,7 +73,7 @@ export function Header() {
         </NavLink>
 
         <nav className="flex min-w-0 items-center gap-1 overflow-x-auto px-px py-1 [scrollbar-width:none] lg:ml-4">
-          {visibleNav.map((item) => {
+          {visibleNav.map((item, idx) => {
             const active = headerTarget
               ? item.key === headerTarget
               : Boolean(matchPath({ path: item.to, end: "end" in item && item.end }, pathname));
@@ -71,13 +81,15 @@ export function Header() {
             // Onglet Live mis en avant quand le jeu tourne (point pulsé + liseré rouge),
             // mais seulement une fois l'onglet ouvert : rien ne s'allume tant qu'on n'a pas cliqué.
             const liveOn = item.key === "live" && lmuRunning && active;
+            const newGroup = idx > 0 && MENU_GROUP[visibleNav[idx - 1].key] !== MENU_GROUP[item.key];
             return (
+              <Fragment key={item.to}>
+              {newGroup && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
               <Link
-                key={item.to}
                 to={item.to}
                 onClick={clearPageSelections}
                 aria-current={active ? "page" : undefined}
-                title={liveOn ? t("header.lmuRunning") : undefined}
+                title={liveOn ? t("header.lmuRunning") : idx < 10 ? `${t(`nav.${item.key}`)} (Alt+${(idx + 1) % 10})` : undefined}
                 data-tour={`nav-${item.key}`}
                 className={cn(
                   "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
@@ -104,6 +116,7 @@ export function Header() {
                   </span>
                 )}
               </Link>
+              </Fragment>
             );
           })}
         </nav>
@@ -126,7 +139,7 @@ export function Header() {
             onClick={toggle}
             aria-label={t("header.toggleTheme")}
           >
-            <ThemeIcon theme={nextTheme} className="h-4 w-4" />
+            {COLOR_SCHEMES[nextTheme] === "light" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
           </Button>
 
           <DropdownMenu>
@@ -169,16 +182,31 @@ export function Header() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Nom du joueur (mono-profil, lecture seule) */}
-          {playerName && (
-            <div className="flex items-center gap-1.5 pl-2 ml-1 border-l border-border/60">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary text-xs font-bold">
-                {playerName.charAt(0).toUpperCase()}
-              </div>
-              <span className="text-sm font-medium">{playerName}</span>
-              <User className="h-3.5 w-3.5 text-muted-foreground" />
+          {/* Nom du joueur : ouvre le Profil (l'onglet Profil n'est plus dans le menu). */}
+          <Link
+            to="/profile"
+            onClick={(e) => {
+              if (matchPath("/profile", pathname)) {
+                // Déjà sur le Profil : retour à la page d'où on venait.
+                e.preventDefault();
+                navigate(lastPageBeforeProfile);
+                return;
+              }
+              clearPageSelections();
+            }}
+            aria-current={profileActive ? "page" : undefined}
+            title={t("nav.profile")}
+            data-tour="nav-profile"
+            className={cn(
+              "ml-1 flex items-center gap-1.5 rounded-md border-l border-border/60 py-1 pl-2 pr-2 transition-colors hover:bg-accent/60",
+              profileActive && "bg-accent/60",
+            )}
+          >
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary text-xs font-bold">
+              {playerName ? playerName.charAt(0).toUpperCase() : <User className="h-3.5 w-3.5" />}
             </div>
-          )}
+            <span className="text-sm font-medium">{playerName || t("nav.profile")}</span>
+          </Link>
         </div>
       </div>
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}

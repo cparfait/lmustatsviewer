@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PageSkeleton } from "@/components/ui/skeleton";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
@@ -151,9 +152,7 @@ export function Records() {
   }
   if (!overview) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -239,7 +238,7 @@ function Overview({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
           {t("records.mvTitle")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("records.mvDesc")}</p>
@@ -312,7 +311,7 @@ function Overview({
                     className="h-4 w-auto rounded-[2px]"
                   />
                   {track}
-                  <span className="text-primary-foreground/80 font-normal text-xs">
+                  <span className="text-muted-foreground font-sans normal-case tracking-normal font-normal text-xs">
                     ({list.length})
                   </span>
                 </span>
@@ -522,9 +521,7 @@ function Progression({
   }
   if (!data) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageSkeleton />
     );
   }
 
@@ -540,7 +537,7 @@ function Progression({
         <Button variant="outline" size="sm" onClick={onBack}>
           <ArrowLeft className="h-4 w-4 mr-1.5" /> {t("records.pBack")}
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight inline-flex items-center gap-2">
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide inline-flex items-center gap-2">
           <TrackFlag track={combo.track} className="h-5 w-auto rounded-[2px]" />
           {combo.track}
           {combo.trackCourse && combo.trackCourse !== combo.track && (
@@ -571,7 +568,7 @@ function Progression({
       </div>
 
       {/* Cartes stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 rounded-lg border border-border bg-card overflow-hidden">
         <StatCard
           label={t("records.sBestLap")}
           value={formatTime(stats.all_time_pb)}
@@ -952,21 +949,17 @@ function StatCard({
   accent?: boolean;
 }) {
   return (
-    <Card>
-      <CardContent className="p-3">
-        <p className="text-micro uppercase tracking-wide text-muted-foreground font-medium">
-          {label}
-        </p>
-        <p
-          className={cn(
-            "mt-0.5 font-mono font-bold text-lg",
-            accent && "text-success"
-          )}
-        >
-          {value}
-        </p>
-      </CardContent>
-    </Card>
+    <div className="min-w-0 px-4 py-3 border-border/70 [&:not(:last-child)]:border-r">
+      <p className="text-xs text-muted-foreground leading-tight truncate">{label}</p>
+      <p
+        className={cn(
+          "mt-1 font-garage text-[26px] leading-none font-semibold tabular-nums truncate",
+          accent && "text-success"
+        )}
+      >
+        {value}
+      </p>
+    </div>
   );
 }
 

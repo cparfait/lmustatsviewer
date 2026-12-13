@@ -81,7 +81,7 @@ function InsightsLines({ s }: { s: InsightsState }) {
   if (!lines.length && !worst.length) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-border/40 pt-2">
-      <h5 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("chassis.insights")}</h5>
+      <h5 className="text-xs text-muted-foreground">{t("chassis.insights")}</h5>
       {lines.map((l) => (
         <p key={l.key} className={`text-[11px] ${l.warn ? "text-amber-600" : "text-muted-foreground"}`}>
           {l.text}
@@ -123,7 +123,7 @@ export function ChassisMeasuresPanel({ onUse }: { onUse?: (s: MeasuredSymptom) =
     <div className="rounded-md border border-border/60 p-3 flex flex-col gap-2 text-sm">
       <div className="flex items-center gap-2">
         <Activity className="h-4 w-4 text-primary" />
-        <h4 className="text-xs font-bold uppercase tracking-wide text-primary">{t("chassis.title")}</h4>
+        <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("chassis.title")}</h4>
         {report && (
           <span className="ml-auto text-[11px] text-muted-foreground truncate">
             {[car, track, t("chassis.laps", { count: report.laps })].filter(Boolean).join(" · ")}

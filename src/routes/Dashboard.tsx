@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState, useCallback } from "react";
+import { PageSkeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,7 +12,6 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
-import { TableTitle } from "@/components/TableTitle";
 import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
 import { SessionBadge } from "@/components/SessionBadge";
@@ -63,6 +63,16 @@ import { finishStatusLabel, settingLabel } from "@/lib/finishStatus";
 /** Étiquette du type de session — délègue au composant partagé. */
 const sessionTypeLabel = sharedSessionTypeLabel;
 
+
+/** Tuile du bandeau : une valeur, ou deux (en ligne, puis week-end). */
+type StatValue = { value: string; tone?: string };
+type StatCell = {
+  label: string;
+  icon: typeof Trophy;
+  value?: string;
+  tone?: string;
+  split?: [StatValue, StatValue];
+};
 
 export function Dashboard() {
   const { t } = useTranslation();
@@ -224,7 +234,18 @@ export function Dashboard() {
     const laps = visibleBestLaps;
     const combos = new Set(laps.map((l) => `${l.track}|${l.car}`)).size;
 
-    return [
+    // Résultats de course : en ligne et week-end (hors ligne) côte à côte, jamais additionnés.
+    const progression = (v: number | null) => ({
+      value: v != null ? formatSigned(v) : "N/A",
+      tone: v != null && v > 0 ? "text-success" : undefined,
+    });
+    const finish = (v: number | null) => ({ value: v != null ? `P${v}` : "N/A" });
+    const wins = (v: number) => ({
+      value: String(v),
+      tone: v > 0 ? "text-yellow-600 dark:text-yellow-400" : undefined,
+    });
+
+    const stats: StatCell[] = [
       {
         label: t("dashboard.totalRecords"),
         value: String(laps.length),
@@ -237,30 +258,31 @@ export function Dashboard() {
       },
       {
         label: t("dashboard.bestImprovement"),
-        value: ds.best_progression != null ? formatSigned(ds.best_progression) : "N/A",
         icon: TrendingUp,
+        split: [progression(ds.online_best_progression), progression(ds.offline_best_progression)],
       },
       {
         label: t("dashboard.bestResult"),
-        value: ds.best_finish != null ? `P${ds.best_finish}` : "N/A",
         icon: Flag,
+        split: [finish(ds.best_finish), finish(ds.offline_best_finish)],
       },
       {
         label: t("dashboard.podiums"),
-        value: String(ds.podiums),
         icon: Award,
+        split: [{ value: String(ds.online_podiums) }, { value: String(ds.offline_podiums) }],
       },
       {
         label: t("dashboard.wins"),
-        value: String(ds.wins),
         icon: Trophy,
+        split: [wins(ds.online_wins), wins(ds.offline_wins)],
       },
       {
         label: t("dashboard.top10"),
-        value: String(ds.top10),
         icon: Flag,
+        split: [{ value: String(ds.online_top10) }, { value: String(ds.offline_top10) }],
       },
     ];
+    return stats;
   }, [dashboardStats, visibleBestLaps, t]);
 
   const lapsByClass = useMemo(() => {
@@ -290,9 +312,7 @@ export function Dashboard() {
 
   if (loading && !dashboardStats) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <PageSkeleton stats={7} rows={10} />
     );
   }
 
@@ -310,38 +330,67 @@ export function Dashboard() {
         </div>
       )}
 
-      {/* Hero — 7 stats performance (index.php V1) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+      {/* Hero — 7 stats. Records et combos : une valeur ; résultats de course :
+          en ligne (ambre) et week-end (bleu, hors ligne) séparés, comme au Profil. */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 rounded-lg border border-border bg-card overflow-hidden">
         {stats.map((s) => {
           const Icon = s.icon;
           return (
-            <Card key={s.label} className="relative overflow-hidden">
-              <CardContent className="p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-micro uppercase tracking-wide text-muted-foreground font-medium leading-tight">
-                      {s.label}
-                    </p>
-                    <p
-                      className="mt-0.5 text-sm font-bold font-mono tracking-tight truncate"
-                      title={typeof s.value === "string" ? s.value : undefined}
-                    >
-                      {s.value}
-                    </p>
-                  </div>
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
+            <div
+              key={s.label}
+              className="min-w-0 px-4 py-3 border-border/70 [&:not(:last-child)]:border-r"
+            >
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground leading-tight">
+                <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+                <span className="truncate">{s.label}</span>
+              </p>
+              {s.split ? (
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  {s.split.map((v, i) => {
+                    const tag = i === 0 ? t("dashboard.splitOnline") : t("dashboard.splitWeekend");
+                    return (
+                      <div key={i} className="min-w-0" title={`${tag} : ${v.value}`}>
+                        <p
+                          className={cn(
+                            "text-[10px] leading-tight truncate",
+                            i === 0
+                              ? "text-amber-600 dark:text-amber-500"
+                              : "text-sky-600 dark:text-sky-400",
+                          )}
+                        >
+                          {tag}
+                        </p>
+                        <p
+                          className={cn(
+                            "mt-0.5 font-garage text-[22px] leading-none font-semibold tabular-nums truncate",
+                            v.tone,
+                          )}
+                        >
+                          {v.value}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
-              </CardContent>
-            </Card>
+              ) : (
+                <p
+                  className={cn(
+                    "mt-1 font-garage text-[28px] leading-none font-semibold tabular-nums truncate",
+                    s.tone,
+                  )}
+                  title={s.value}
+                >
+                  {s.value}
+                </p>
+              )}
+            </div>
           );
         })}
       </div>
 
-      {/* Barre de filtres */}
-      <Card>
-        <CardContent className="p-3">
+      {/* Barre de filtres (pilote : sans cadre autour, mêmes contrôles) */}
+      <div>
+        <div>
           <div className="flex items-center gap-2 flex-wrap">
             <FilterField
               icon={Flag}
@@ -456,15 +505,17 @@ export function Dashboard() {
               </Button>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      {/* Tableau des meilleurs temps — groupé par circuit (index.php V1) */}
-      <Card className="overflow-hidden">
-        <TableTitle
-          title={t("dashboard.bestTimesByTrack")}
-        >
-          <div className="flex items-center gap-3 text-micro font-medium">
+      {/* Tableau des meilleurs temps — groupé par circuit (index.php V1).
+          Pilote : titre en police « garage » au lieu du bandeau plein. */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <h2 className="font-garage text-2xl font-semibold uppercase tracking-wide text-foreground">
+          {t("dashboard.bestTimesByTrack")}
+        </h2>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               {t("dashboard.legendRecord")}
@@ -481,7 +532,7 @@ export function Dashboard() {
           {groups.length > 0 && (
             <button
               onClick={toggleAll}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary-foreground/15 hover:bg-primary-foreground/25 px-2.5 py-1 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 px-2.5 py-1 text-xs font-medium transition-colors"
             >
               <ChevronDown
                 className={cn(
@@ -494,8 +545,8 @@ export function Dashboard() {
                 : t("dashboard.collapseAll")}
             </button>
           )}
-        </TableTitle>
-      </Card>
+        </div>
+      </div>
 
       {groups.length === 0 && (
         <p className="text-center text-muted-foreground py-10 text-sm">
@@ -531,7 +582,9 @@ export function Dashboard() {
       {/* Graphique « Records par classe » (V2, conservé sur accord utilisateur) */}
       {lapsByClass.length > 0 && (
         <Card className="overflow-hidden">
-          <TableTitle title={t("dashboard.recordsByClass")} />
+          <h2 className="px-4 pt-3 font-garage text-xl font-semibold uppercase tracking-wide text-foreground">
+            {t("dashboard.recordsByClass")}
+          </h2>
           <CardContent className="pt-3">
             <div className="h-[230px]">
               <Suspense fallback={null}>
@@ -578,15 +631,21 @@ function DashboardGroup({
     value: string
   ) => void;
 }) {
+  // Meilleur tour du circuit, toutes lignes du groupe confondues (affiché dans l'en-tête).
+  const circuitBest = rows.reduce<number | null>(
+    (best, r) => (r.best_lap != null && r.best_lap > 0 && (best == null || r.best_lap < best) ? r.best_lap : best),
+    null,
+  );
   return (
     <Card className="overflow-hidden">
+      {/* Pilote design : en-tête de circuit sobre, police « garage », record du circuit à droite. */}
       <div
-        className="cursor-pointer group bg-primary/30 dark:bg-primary/25 hover:bg-primary/40 px-3 py-1.5 transition-colors flex items-center gap-2"
+        className="cursor-pointer group bg-muted/70 hover:bg-muted px-3 py-2 transition-colors flex items-center gap-2.5"
         onClick={onToggle}
       >
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300 transition-transform",
+            "h-4 w-4 text-muted-foreground transition-transform",
             collapsed && "-rotate-90"
           )}
         />
@@ -594,15 +653,21 @@ function DashboardGroup({
           <img
             src={flag}
             alt=""
-            className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20"
+            className="h-[18px] w-auto rounded-[2px] shadow-sm ring-1 ring-black/20"
           />
         )}
-        <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs uppercase tracking-[0.12em]">
+        <span className="font-garage text-lg leading-none font-semibold uppercase tracking-wide text-foreground">
           {title}
         </span>
-        <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold text-yellow-700 dark:text-yellow-300 tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {rows.length}
         </span>
+        {circuitBest != null && (
+          <span className="ml-auto flex items-baseline gap-2 text-xs text-muted-foreground">
+            {t("dashboard.legendRecord")}
+            <span className="font-mono text-sm font-semibold text-success">{formatTime(circuitBest)}</span>
+          </span>
+        )}
       </div>
       {!collapsed && (
         <Table className="w-full text-xs table-fixed min-w-[1100px]">
@@ -856,7 +921,7 @@ function DashboardRow({
             {finishStatusLabel(l.finish_status, t)}
           </span>
         ) : (
-          `P${l.class_position}`
+          <span className="font-garage text-sm font-semibold">{`P${l.class_position}`}</span>
         )}
       </TableCell>
       {/* Progression */}
@@ -883,7 +948,7 @@ function DashboardRow({
         {formatDateTime(l.timestamp)}
       </TableCell>
       {/* Version */}
-      <TableCell className="px-2 py-1 text-muted-foreground whitespace-nowrap font-mono text-micro">
+      <TableCell className="px-2 py-1 text-center text-muted-foreground whitespace-nowrap font-mono text-micro">
         {l.game_version || "\u2014"}
       </TableCell>
     </TableRow>

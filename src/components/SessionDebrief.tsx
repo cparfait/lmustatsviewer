@@ -32,7 +32,7 @@ function BarTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) 
 function Metric({ label, value, accent, sub }: { label: string; value: ReactNode; accent?: string; sub?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-micro uppercase tracking-wide text-muted-foreground font-medium leading-tight">{label}</p>
+      <p className="text-xs text-muted-foreground leading-tight">{label}</p>
       <p className={cn("mt-0.5 text-sm font-bold font-mono tabular-nums whitespace-nowrap", accent)}>{value}</p>
       {sub && <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{sub}</p>}
     </div>
@@ -41,7 +41,7 @@ function Metric({ label, value, accent, sub }: { label: string; value: ReactNode
 
 /** Petite étiquette de section (« À TRAVAILLER »). */
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <p className="text-micro uppercase tracking-wide text-muted-foreground font-medium">{children}</p>;
+  return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
 /**
@@ -100,7 +100,7 @@ export function SessionDebrief({
 
       <Card className="overflow-hidden">
         <TableTitle title={<BarTitle icon={<ClipboardCheck className="h-3.5 w-3.5" />}>{t("debrief.title")}</BarTitle>}>
-          <span className="text-xs font-normal opacity-90">{t("debrief.subtitle")}</span>
+          <span className="text-xs font-normal">{t("debrief.subtitle")}</span>
         </TableTitle>
         <CardContent className="p-3 space-y-4 text-sm">
           <ul className="divide-y divide-border/60">

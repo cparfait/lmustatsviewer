@@ -346,7 +346,7 @@ function ExpertOnly({ children }: { children: React.ReactNode }) {
 function PageSection({ id, title, desc }: { id?: string; title: string; desc?: string }) {
   return (
     <div id={id} className="scroll-mt-20 pt-4 first:pt-0">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{title}</h3>
+      <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{title}</h3>
       {desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}
     </div>
   );
@@ -1056,9 +1056,9 @@ export function ConfigV2() {
   const active = SIDEBAR[cat];
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-4xl mx-auto contrast:max-w-[1112px]">
+    <div className="flex flex-col gap-6 w-full max-w-[1112px] mx-auto">
       <div>
-        <h1 className="text-xl font-bold tracking-tight contrast:text-[28px]">{t("config.title")}</h1>
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide contrast:text-[32px]">{t("config.title")}</h1>
         <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
       </div>
 
@@ -1388,7 +1388,7 @@ export function ConfigV2() {
             {cat === "display" && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
+                  <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2">
                     {t("config.preferences")}
                   </h3>
                   <SettingRow icon={<Sun className="h-4 w-4" />} label={t("config.theme")} tip={t("config.themeTip")}>
@@ -1500,7 +1500,7 @@ export function ConfigV2() {
 
                 {/* Pages du menu : un interrupteur par page, sans sous-options. */}
                 <div>
-                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">
+                  <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2">
                     <HelpTip content={`${t("config.menuModulesDesc")} ${t("config.menuModulesNote")}`}>{t("config.menuModules")}</HelpTip>
                   </h3>
                   <FoldList
@@ -1550,7 +1550,7 @@ export function ConfigV2() {
 
                 {/* Live, overlays et stands (étaient cachés sous « Options » des pages). */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.prefLiveTitle")}</h3>
+                  <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("config.prefLiveTitle")}</h3>
                   <FoldList id="live" open={!!foldOpen.live} onToggle={() => toggleFold("live")} summary={t("config.foldSummary", { count: 6 })}>
                   <SettingRow
                     icon={<Monitor className="h-4 w-4" />}
@@ -1604,13 +1604,13 @@ export function ConfigV2() {
 
                 {/* Analyse : détail des sessions, télémétrie, rythme ohne_speed. */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{t("config.prefAnalysisTitle")}</h3>
+                  <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("config.prefAnalysisTitle")}</h3>
                   <FoldList id="analysis" open={!!foldOpen.analysis} onToggle={() => toggleFold("analysis")} summary={t("config.foldSummary", { count: 7 })}>
                   <SessionDetailSettings />
                   <TelemetryAnalysisRows />
                   <FineCornersSetting />
                   <div>
-                    <h4 className="pt-2 pb-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+                    <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground pt-2 pb-1.5">
                       <HelpTip content={t("config.ohneSpeedDesc")}>{t("config.ohneSpeed")}</HelpTip>
                     </h4>
                     <TierSourceSelect />
@@ -3275,7 +3275,7 @@ function CollapsibleSection({
       <div className={cn("space-y-2", (title || action) && "pt-3")}>
         {(title || action) && (
         <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-primary">{title}</div>
+          <div className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{title}</div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
         )}

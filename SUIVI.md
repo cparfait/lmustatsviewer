@@ -121,6 +121,8 @@ Construire la **V3** de LMU Stats Viewer :
 | D-68 | Aides et tutos au style des guides, en listes (2026-12-13) | [D-68-aides-au-style-des-guides.md](docs/decisions/D-68-aides-au-style-des-guides.md) |
 | D-69 | Score de sécurité de session sur 100 (contacts signalés, limites de piste, DT/SG), depuis le fichier de résultats (2026-12-13) | [D-69-score-de-securite.md](docs/decisions/D-69-score-de-securite.md) |
 | D-70 | Setups de la communauté récupérables uniquement avec l'app : `.svm` servi sur jeton, site sans téléchargement (2026-12-13) | [D-70-setups-du-site-reserves-a-l-app.md](docs/decisions/D-70-setups-du-site-reserves-a-l-app.md) |
+| D-72 | Replays du jeu (`.Vcr`) : inventaire, lien séance par date, « Voir dans le replay » et régie depuis l'app, jamais en roulant (2026-12-13) | [D-72-replays-du-jeu.md](docs/decisions/D-72-replays-du-jeu.md) |
+| D-73 | Accueil : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs, en ligne et week-end, jamais additionnées (2026-12-13) | [D-73-accueil-en-ligne-et-week-end.md](docs/decisions/D-73-accueil-en-ligne-et-week-end.md) |
 
 ---
 
@@ -210,6 +212,8 @@ progression · Meilleur résultat en ligne · Podiums.
 > Progression, Meilleur résultat en ligne, Podiums, Victoires, Top 10). Les
 > valeurs restent calculées côté Rust (`get_dashboard_stats`), Temps de conduite
 > et Tours désormais conformes §3.4 (tours 4-chronos).
+> **Màj 2026-12-13 (D-73)** : les cinq compteurs de course y sont en deux valeurs,
+> en ligne et week-end (hors ligne).
 
 **Tableau « Sessions » — `sessions.php`** (striping par événement `event_id`,
 toutes colonnes triables) :
@@ -350,6 +354,7 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 21. Derek en portugais (D-51) : textes prêts, génération en attente
 22. Portugais du Portugal (D-53) : Derek pt-PT, site et relecture à faire
 23. Rival de la semaine mis de côté (onglet masqué, code gardé)
+24. Banc de test Ollama + LMU (config minimale), avant le tuto d'installation
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

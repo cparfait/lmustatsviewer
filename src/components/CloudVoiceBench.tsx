@@ -225,7 +225,7 @@ const GeneratedPhrases = memo(function GeneratedPhrases({ lang, refresh }: { lan
 
   return (
     <section className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-primary">
+      <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
         {t("config.cloudBenchAll", { n: list.all.length })}
       </h3>
       <p className="text-xs text-muted-foreground">
@@ -300,7 +300,7 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
           </section>
 
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-primary">
+            <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
               {t("config.cloudBenchFamily_free")}
             </h3>
             <BenchRow text={free} priority={freePrio} lang={lang} refresh={refresh}>
@@ -328,7 +328,7 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
 
           {families.map(({ family, phrases }) => (
             <section key={family} className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-primary">
+              <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
                 {t(`config.cloudBenchFamily_${family}`)}
               </h3>
               {phrases.map((p) => (

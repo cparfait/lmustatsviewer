@@ -79,7 +79,7 @@ export function CoachQuestionMenu({
         {(general ? GENERAL_THEMES : THEMES).map(([id, count], i) => (
           <div key={id}>
             {i > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-primary">
+            <DropdownMenuLabel className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
               {general ? t(`coach.presetsGeneral.${id}.title`) : t(`coach.presets.${id}.title`)}
             </DropdownMenuLabel>
             {Array.from({ length: count }, (_, k) => {

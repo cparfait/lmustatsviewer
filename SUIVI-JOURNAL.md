@@ -3,6 +3,98 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-13 (accueil) — Stats en ligne et week-end séparées
+
+- ✅ Demande de Cris : « pour les stats il faut faire la différence en ligne et week-end ». Le bandeau de l'Accueil ne comptait que l'en ligne pour « Meilleur résultat » et additionnait le reste. Décision D-73 : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs par tuile, « En ligne » (ambre) puis « Week-end » (bleu), couleurs du Profil ; Records et Combos inchangés. Libellé « Meilleur résultat (En ligne) » → « Meilleur résultat » + `splitOnline` / `splitWeekend` en 7 fichiers de langue.
+- ✅ Rust `get_dashboard_stats` : `online_best_progression` / `offline_best_progression` (plus forte progression d'une course par portée), assertions ajoutées aux deux tests `dashboard_stats_*` : 2 réussis (build dans un dossier à part, l'app de dev verrouillait sherpa).
+- ✅ `npm test` : 22 915 réussis, 0 échec ; typage : les 5 erreurs déjà présentes. Changelog 1.0.11 : 1 « changed ».
+- ⏳ Pas vu à l'écran (la page est vide hors Tauri). À regarder : largeur des tuiles en fenêtre étroite (2 valeurs à 22 px).
+
+📋 Prochaine étape : Cris relance l'app de dev et regarde le bandeau de l'Accueil.
+
+### 2026-12-13 (replays) — Replays du jeu pilotés depuis l'app (D-72)
+
+- ✅ Demande de Cris : « finalise la fonction de replay, il faut quelque chose de top ». API du jeu relevée en direct (D-72) :
+  - chargement par `watch/play/{id}`, prêt en environ 35 s ;
+  - saut au temps `et` des résultats (contact à 26,2 s des deux côtés) ;
+  - voiture suivie, caméras et vitesses : tout fonctionne ;
+  - signal fiable du replay à l'écran : `settingMode = SETTING_REPLAY_PLAYBACK`.
+- ✅ Rust `commands/game_replay.rs` :
+  - inventaire du dossier (réglage du jeu ou `UserData\Replays`), complété par la liste du jeu ;
+  - lien à la séance par la date du fichier de résultats (±120 s, même type de séance) ;
+  - `_vcr*.tmp` signalés, Corbeille limitée aux `.Vcr` / `_vcr*.tmp` ;
+  - lecture et régie refusées en roulant, régie seulement quand un replay est à l'écran.
+- ✅ `lmu_rest::replay_playback` : pendant un replay, la trame live est `game_replay` et figée. L'ingénieur et le spotter se taisent ; tours, arrêts et setups roulés ne sont pas relevés.
+- ✅ Interface :
+  - page « Replays du jeu » (`/replays`, bouton dans Sessions) ;
+  - bandeau « Replay du jeu disponible » en tête de séance ;
+  - clap sur chaque incident (5 s avant, voiture du pilote) ;
+  - régie flottante pendant la lecture (vitesses, caméras, voiture suivie, contacts relevés par le jeu).
+- ✅ Textes en 7 langues, changelog 1.0.11. Tests :
+  - `npm test` : 22 911 réussis, 0 échec ;
+  - `cargo test --lib` : 374 réussis ;
+  - typage : seulement les 5 erreurs connues.
+- ⚠️ Essai réel par l'API :
+  - `play/2` (Watkins Glen R1 1) a ouvert Paul Ricard Q1 2, l'entrée n° 4 ;
+  - un second `play` pendant un replay est ignoré ;
+  - `isActive` dit `true` trop tôt (`GSTATE_INIT`).
+
+  Parades dans l'app :
+  - prêt seulement hors `GSTATE_INIT` ;
+  - pas d'ouverture si un replay est déjà à l'écran ;
+  - circuit et séance chargés comparés au replay demandé : sinon message, et ni saut ni voiture suivie.
+- ✅ Demandes de Cris sur l'onglet Incidents :
+  - clic sur un point de la carte des contacts : la ligne est surlignée et amenée à l'écran dans la liste, et inversement ;
+  - code couleur pilote (bleu, icône voiture) / décor (violet, icône mur), identique sur la carte et dans la liste. La taille du point donne la force du choc.
+- ✅ `npm test` : 22 921 réussis ; `cargo test --lib` : 375 réussis.
+
+📋 Prochaine étape : comprendre quel replay ouvre `play/{id}`. Avec le jeu au menu principal, ouvrir `play/0`, lire `sessionInfo`, quitter le replay à la main, puis recommencer avec 1 et 3. Corriger l'identifiant en conséquence. Essayer ensuite le clap d'un incident dans l'app.
+
+### 2026-12-13 (ollama) — Banc de test avant un tuto d'installation
+
+- ℹ️ Demande de Cris : un tuto pour installer Ollama et un modèle léger sur les grosses configs, sans bench pour savoir quelle config ne dégrade pas LMU. Rien de codé : protocole de mesure (4 passages, CapFrameX/PresentMon + `nvidia-smi`), repères provisoires par VRAM et réglages `OLLAMA_FLASH_ATTENTION` / `OLLAMA_KV_CACHE_TYPE` notés dans `POINTS-OUVERTS.md` (point 24 de `SUIVI.md` §7.2).
+
+📋 Prochaine étape : écrire le script PowerShell du passage C (requêtes en boucle à Ollama avec les paramètres de l'app, tokens/s et VRAM dédiée/partagée dans un CSV), puis les mesures de Cris.
+
+### 2026-12-13 (design, Profil) — Profil refait sur la maquette validée
+
+- ✅ Maquette `docs/prive/maquette-profil.html` validée « telle quelle » par Cris, appliquée à `routes/Profile.tsx` :
+  - en-tête : avatar rond, nom en très grand, objectifs de la semaine, voiture et circuit favoris (cliquables) ;
+  - nouveau `components/ProfileOverview.tsx` : Stats de carrière (7 tuiles, barre de %), Stats par mode (onglets En ligne / Hors ligne, 3 grandes + 6 petites tuiles), Temps en piste (4 tuiles), Dernières courses (3 cartes : voiture, tracé du circuit via `tracks.outline`, drapeau à défaut, position de classe, places gagnées) ; icônes discrètes en coin de tuile ;
+  - nouveau `components/CarRow.tsx` (`ClassFrame`, `NumberFrame`, `CarRow`) : lignes au format du jeu (classe encadrée à sa couleur, logo, vignette, nom) → section « Mes voitures » (remplace les cartes par classe ; graphiques gardés) ;
+  - anciennes sections remises au même style : Activité (heatmap inchangée) et Régularité, Saison, Circuits (lignes, 2 colonnes), Meilleurs tours par circuit (lignes avec `ClassFrame`, 10 puis « Tout déployer »), Succès (tuiles).
+- ✅ Cliquable dès que possible (demande de Cris) : tuiles Courses → sessions de course (en ligne : `setting=Multiplayer`), Sessions → /sessions, courses → leur séance, voitures et circuits → sessions filtrées, meilleurs tours → Records.
+- ✅ Clés i18n `profile.*` ajoutées dans les 7 dictionnaires ; changelog 1.0.11 (1 ligne, 6 langues).
+- ✅ `npm test` : 22 921 réussis, 0 échec ; typage : seulement les 5 erreurs déjà présentes. Vu dans l'app de dev (haut de page, dernières courses, Mes voitures).
+- ⏳ Le numéro de course n'est pas affiché : la base ne le garde pas (`NumberFrame` prêt). Pas de DR/SR (interdit par le studio).
+
+📋 Prochaine étape : Cris relit le Profil en entier (thème clair compris) ; ensuite réutiliser `CarRow` dans les résultats d'une séance et le Classement si ça lui plaît.
+
+### 2026-12-13 (design, suite) — Pages restantes au même style
+
+- ✅ Demande de Cris : « des pages entières n'ont pas bougé ». Passe automatique sur toutes les pages et composants (hors Accueil, Profil, Sessions, Records, Séance déjà faits, hors overlays en jeu et `components/ui`), script de règles sur les `className` statiques :
+  - 29 titres de section rouges en petites majuscules (Config, fiche et comparaison de setups, panneaux coach / setups / mods…) → `font-garage` en couleur de texte ;
+  - 81 petits libellés en majuscules espacées → `text-xs` atténué, casse normale (Classement, Setups, Overlays, Notes de version, fenêtres…) ; pastilles colorées exclues ;
+  - Live : 24 libellés (« Tour en cours »…) → `font-garage` majuscules, chiffres et cadres inchangés ;
+  - 4 cases d'icône roses décoratives → neutres (pas les boutons) ; 2 en-têtes de tableaux maison jaunes → gris ; dégradé de l'encart de Partage → aplat.
+- ✅ Libellés posés sur un bandeau rose (Live, avertissement de coût) : couleur héritée du bandeau gardée.
+- ✅ `npm test` : 22 894 réussis, 0 échec ; typage : seulement les 5 erreurs déjà présentes. Changelog : couvert par la ligne « Nouveau style » de la 1.0.11.
+- ⏳ Pas vu à l'écran. Pas repris : les cartes de la Télémétrie et de la Stratégie (structure), les tuiles de Live (lisibilité en course).
+
+📋 Prochaine étape : Cris passe sur Live, Télémétrie, Stratégie, Classement, Config, fiche de setup ; signaler tout libellé devenu trop grand dans une zone serrée (fenêtre des tours, panneaux du coach).
+
+### 2026-12-13 (design) — Refonte visuelle et navigation, reportées du pilote
+
+- ✅ Demandes de Cris : app « vieillotte », sans copier un concurrent ni effets « IA », sans RIEN perdre. Mise au point dans une copie pilote (`.claude/worktrees/pilote-design`, branche `pilote/design-sobre`, journal détaillé là-bas), puis reportée ici par fusion à trois fichier par fichier (base `714dfbd`) : 41 fichiers + 3 nouveaux, conflits réglés à la main (Setups, Classement insights, menu, tuiles, aide : version pilote ; i18n : version dev, plus récente).
+- ✅ Style : police `font-garage` pour titres de page et de section ; bandeaux roses (`TableTitle`, sections du Profil, Classement) → titres ; tuiles de chiffres → un bandeau (Accueil, Profil, Sessions, Records) ; dégradés et halos retirés ; en-têtes de tableaux neutres, noms de colonnes qui suivent le défilement (`ui/table.tsx`), chiffres à largeur fixe ; pastilles à hauteur fixe ; squelettes de chargement (`ui/skeleton.tsx`) ; icônes au trait 1,75 ; `gap-6` entre sections partout ; séparateurs de groupes dans le menu (`MENU_GROUP`).
+- ✅ Thèmes en familles claire + sombre (`THEME_FAMILIES`) : Classique · Contrasté · Feutré · Le Mans ; la bascule de l'en-tête ne fait que clair ↔ sombre ; Config : liste de familles + Clair / Sombre ; Le Mans sombre par défaut pour une nouvelle installation, l'ancien défaut pour une mise à jour.
+- ✅ Navigation (`layout/QuickNav.tsx`) : Ctrl+K « Aller à… » (pages, 30 dernières sessions, réglages), bouton dans l'aide ; Alt+1…9/0 sur les onglets (touche physique, AZERTY compris, Live compris) ; position de défilement retrouvée au retour. Profil retiré des onglets : le nom du joueur l'ouvre, un second clic ramène à la page d'avant.
+- ✅ Détails : Incidents / Pénalités alignés, Setups en onglets neutres (`ui/segmented.tsx`), « › » des Sessions retiré, version centrée, Config à 1112 px dans tous les thèmes.
+- ✅ `npm test` : 22 894 réussis, 0 échec ; typage : seulement les 5 erreurs déjà présentes. Changelog 1.0.11 : 4 « changed ». Rien de commité.
+- ⏳ Pas vu à l'écran dans la version de dev (vu par Cris dans le pilote au fil de l'eau). À regarder : en-tête de tableau qui suit le défilement, badges de classe plus larges dans les colonnes étroites, thème Contrasté du Classement.
+
+📋 Prochaine étape : Cris relance sa version de dev et passe sur Accueil, Sessions, une séance, Profil, Setups, Config › Affichage. Copie pilote supprimée (worktree et branche `pilote/design-sobre`) ; reste un dossier vide `.claude/worktrees/pilote-design`, tenu par un terminal ouvert dedans, à effacer après.
+
 ### 2026-12-13 (spotter) — Muet avant le drapeau vert
 
 - ✅ Demande de Cris : pas de « voiture à gauche / droite » pendant le tour de formation et le départ. `spotterBeforeGreen` (`lib/spotter.ts`) : en course, phases 0-4 (avant séance, reconnaissance, grille, formation, décompte) → le spotter de proximité se tait ; il reprend au vert (phase 5), FCY comprise. Test dans `spotter.suite.ts`.

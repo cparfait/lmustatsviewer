@@ -145,7 +145,7 @@ function BasicScreen({
     if (!rows.length) return undefined;
     return rows.map((r) => (
       <div key={r.key} className="flex flex-col leading-tight">
-        <span className="text-micro uppercase tracking-wider text-muted-foreground">{r.info.base}</span>
+        <span className="text-xs text-muted-foreground">{r.info.base}</span>
         {cell(r)}
       </div>
     ));
@@ -563,7 +563,7 @@ export function SetupDetail() {
       {/* Meta bar — Nom (lecture seule) / Type (select) / Circuit (lecture seule) */}
       <div className="px-5 py-3 border-b border-border bg-muted/30 grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
         <div>
-          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="text-xs text-muted-foreground block mb-1">
             {t("setupDetail.nameLabel")}
           </div>
           <div className="h-9 px-3 flex items-center rounded-md border border-input bg-background/50 font-mono text-sm truncate">
@@ -571,7 +571,7 @@ export function SetupDetail() {
           </div>
         </div>
         <div>
-          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="text-xs text-muted-foreground block mb-1">
             {t("setupDetail.type")}
           </div>
           <Select
@@ -587,7 +587,7 @@ export function SetupDetail() {
           />
         </div>
         <div>
-          <div className="block text-micro font-bold tracking-[0.15em] uppercase text-muted-foreground mb-1">
+          <div className="text-xs text-muted-foreground block mb-1">
             {t("setups.circuit")}
           </div>
           <div className="h-9 px-3 flex items-center rounded-md border border-input bg-background/50 text-sm truncate">
@@ -863,7 +863,7 @@ function MetaPanel({
           inline avec save direct via `set_setup_notes`. */}
       {editing ? (
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-2">
+          <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2">
             {t("setupDetail.notes")}
           </h3>
           {notesValue != null ? (
@@ -895,7 +895,7 @@ function MetaPanel({
       <SetupSessionsUsed setupId={entry.id} linkedSessionId={entry.linked_session_id} />
 
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-primary mb-2">
+        <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-2">
           {t("setupDetail.fileInfo")}
         </h3>
         <div className="text-sm space-y-1.5">
@@ -978,7 +978,7 @@ function NotesInlineEditor({
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+        <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
           {t("setupDetail.notes")}
         </h3>
         {!editing && (
@@ -1152,7 +1152,7 @@ function LinkedSessionSection({
   return (
     <div>
       <div className="flex items-center justify-between mb-2 gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-primary">
+        <h3 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">
           {t("setupDetail.linkedSession")}
         </h3>
         <div className="flex items-center gap-3 flex-wrap">

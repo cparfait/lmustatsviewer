@@ -77,8 +77,77 @@ export const CHANGELOG: ChangelogEntry[] = [
     localized: true,
     sections: [
       {
+        kind: "changed",
+        items: [
+          {
+            en: "New look: titles in the game's font, figures grouped in one strip, cleaner tables whose column names stay visible as you scroll.",
+            fr: "Nouveau style : titres dans la police du jeu, chiffres regroupés en un bandeau, tableaux plus lisibles dont les noms de colonnes restent visibles au défilement.",
+            es: "Nuevo estilo: títulos con la tipografía del juego, cifras agrupadas en una banda, tablas más claras cuyos nombres de columna siguen visibles al desplazarse.",
+            de: "Neuer Look: Titel in der Schrift des Spiels, Kennzahlen in einer Leiste, übersichtlichere Tabellen, deren Spaltennamen beim Scrollen sichtbar bleiben.",
+            it: "Nuovo stile: titoli nel carattere del gioco, cifre raccolte in una fascia, tabelle più leggibili i cui nomi di colonna restano visibili scorrendo.",
+            pt: "Novo visual: títulos na fonte do jogo, números agrupados em uma faixa, tabelas mais legíveis cujos nomes de coluna continuam visíveis ao rolar.",
+          },
+          {
+            en: "Themes: four families (Classic, High contrast, Muted, Le Mans), each in light and dark; the header button only switches between the two. Le Mans is the default for new installs.",
+            fr: "Thèmes : quatre familles (Classique, Contrasté, Feutré, Le Mans), chacune en clair et en sombre ; le bouton de l'en-tête passe seulement de l'un à l'autre. Le Mans est le thème des nouvelles installations.",
+            es: "Temas: cuatro familias (Clásico, Contrastado, Suave, Le Mans), cada una en claro y oscuro; el botón de la cabecera solo cambia entre ambos. Le Mans es el tema de las nuevas instalaciones.",
+            de: "Themes: vier Familien (Klassisch, Kontrastreich, Gedämpft, Le Mans), jeweils hell und dunkel; der Knopf oben wechselt nur zwischen beiden. Le Mans ist der Standard für neue Installationen.",
+            it: "Temi: quattro famiglie (Classico, Contrastato, Soffuso, Le Mans), ciascuna chiara e scura; il pulsante in alto passa solo dall'una all'altra. Le Mans è il tema delle nuove installazioni.",
+            pt: "Temas: quatro famílias (Clássico, Contrastado, Suave, Le Mans), cada uma em claro e escuro; o botão do cabeçalho só alterna entre os dois. Le Mans é o tema das novas instalações.",
+          },
+          {
+            en: "Navigation: Ctrl+K opens « Go to… » (pages, recent sessions, settings), Alt+1…0 opens the menu pages, and going back keeps your place on the page.",
+            fr: "Navigation : Ctrl+K ouvre « Aller à… » (pages, dernières sessions, réglages), Alt+1…0 ouvre les pages du menu, et le retour garde ta position dans la page.",
+            es: "Navegación: Ctrl+K abre « Ir a… » (páginas, últimas sesiones, ajustes), Alt+1…0 abre las páginas del menú y al volver se mantiene tu posición.",
+            de: "Navigation: Strg+K öffnet « Gehe zu… » (Seiten, letzte Sessions, Einstellungen), Alt+1…0 öffnet die Menüseiten, und beim Zurückgehen bleibt deine Position erhalten.",
+            it: "Navigazione: Ctrl+K apre « Vai a… » (pagine, ultime sessioni, impostazioni), Alt+1…0 apre le pagine del menu e tornando indietro resti dov'eri.",
+            pt: "Navegação: Ctrl+K abre « Ir para… » (páginas, últimas sessões, ajustes), Alt+1…0 abre as páginas do menu e ao voltar a sua posição é mantida.",
+          },
+          {
+            en: "Profile: opens by clicking your name at the top right; click again to go back.",
+            fr: "Profil : il s'ouvre en cliquant sur ton nom en haut à droite ; un second clic ramène à la page d'avant.",
+            es: "Perfil: se abre al hacer clic en tu nombre arriba a la derecha; otro clic te devuelve a la página anterior.",
+            de: "Profil: öffnet sich per Klick auf deinen Namen oben rechts; ein zweiter Klick führt zurück.",
+            it: "Profilo: si apre cliccando sul tuo nome in alto a destra; un secondo clic riporta alla pagina precedente.",
+            pt: "Perfil: abre ao clicar no seu nome no canto superior direito; um segundo clique volta à página anterior.",
+          },
+          {
+            en: "Profile: redesigned with big tiles for your career and each mode, your latest races with the track layout, and your cars listed as in the game; everything leads to the matching sessions.",
+            fr: "Profil : nouvelle présentation, avec de grandes tuiles pour ta carrière et chaque mode, tes dernières courses avec le tracé du circuit et tes voitures listées comme dans le jeu ; tout mène aux séances correspondantes.",
+            es: "Perfil: nueva presentación, con grandes casillas para tu carrera y cada modo, tus últimas carreras con el trazado del circuito y tus coches listados como en el juego; todo lleva a las sesiones correspondientes.",
+            de: "Profil: neu gestaltet, mit großen Kacheln für deine Karriere und jeden Modus, deinen letzten Rennen mit Streckenverlauf und deinen Autos wie im Spiel aufgelistet; alles führt zu den passenden Sitzungen.",
+            it: "Profilo: nuova presentazione, con grandi riquadri per la tua carriera e ogni modalità, le tue ultime gare con il tracciato e le tue auto elencate come nel gioco; tutto porta alle sessioni corrispondenti.",
+            pt: "Perfil: nova apresentação, com grandes blocos para a sua carreira e cada modo, as suas últimas corridas com o traçado do circuito e os seus carros listados como no jogo; tudo leva às sessões correspondentes.",
+          },
+          {
+            en: "Home: best progression, best result, podiums, wins and top 10 now show online and weekend apart.",
+            fr: "Accueil : meilleure progression, meilleur résultat, podiums, victoires et top 10 séparent désormais en ligne et week-end.",
+            es: "Inicio: mejor progresión, mejor resultado, podios, victorias y top 10 separan ahora en línea y fin de semana.",
+            de: "Start: beste Verbesserung, bestes Ergebnis, Podien, Siege und Top 10 trennen jetzt Online und Wochenende.",
+            it: "Home: miglior progressione, miglior risultato, podi, vittorie e top 10 separano ora online e weekend.",
+            pt: "Início: melhor progressão, melhor resultado, pódios, vitórias e top 10 agora separam online e fim de semana.",
+          },
+        ],
+      },
+      {
         kind: "added",
         items: [
+          {
+            en: "Game replays: watch them from the app and jump from an incident to the right moment, on the right car.",
+            fr: "Replays du jeu : regarde-les depuis l'app et saute d'un incident au bon moment, sur la bonne voiture.",
+            es: "Repeticiones del juego: míralas desde la app y salta de un incidente al momento justo, en el coche correcto.",
+            de: "Spiel-Replays: aus der App ansehen und von einem Vorfall zum richtigen Moment springen, beim richtigen Auto.",
+            it: "Replay del gioco: guardali dall'app e salta da un incidente al momento giusto, sull'auto giusta.",
+            pt: "Replays do jogo: assista pelo app e pule de um incidente para o momento certo, no carro certo.",
+          },
+          {
+            en: "Contact map: blue for contacts with a driver, purple for the scenery, in the list too; clicking a dot highlights its line.",
+            fr: "Carte des contacts : bleu pour un pilote, violet pour le décor, aussi dans la liste ; un clic sur un point surligne sa ligne.",
+            es: "Mapa de contactos: azul para un piloto, violeta para el decorado, también en la lista; un clic en un punto resalta su línea.",
+            de: "Kontaktkarte: Blau für einen Fahrer, Violett für die Streckenbegrenzung, auch in der Liste; ein Klick auf einen Punkt hebt seine Zeile hervor.",
+            it: "Mappa dei contatti: blu per un pilota, viola per le barriere, anche nell'elenco; un clic su un punto evidenzia la sua riga.",
+            pt: "Mapa de contatos: azul para um piloto, roxo para o cenário, também na lista; um clique num ponto destaca a linha.",
+          },
           {
             en: "Online races: the app now records fuel and tyre wear at each lap itself, so the debrief and Strategy tab are no longer empty for multiplayer races.",
             fr: "Courses en ligne : l'app relève elle-même le carburant et l'usure à chaque tour, le débrief et l'onglet Stratégie ne sont plus vides en multijoueur.",

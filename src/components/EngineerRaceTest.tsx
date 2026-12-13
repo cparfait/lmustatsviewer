@@ -153,11 +153,11 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
           {log.map((x, i) => (
             <div key={i} className="space-y-1">
               <div className="ml-10 rounded bg-muted px-2 py-1 text-right">
-                <span className="mr-1.5 text-mini uppercase tracking-wide text-primary">{t("engineerTest.you")}</span>
+                <span className="text-xs text-muted-foreground mr-1.5">{t("engineerTest.you")}</span>
                 {x.q}
               </div>
               <div className={cn("mr-10 rounded bg-background px-2 py-1", x.a === null && "text-muted-foreground")}>
-                <span className="mr-1.5 text-mini uppercase tracking-wide text-primary">{t("engineerTest.engineer")}</span>
+                <span className="text-xs text-muted-foreground mr-1.5">{t("engineerTest.engineer")}</span>
                 {x.a === null ? "…" : <AiInline text={x.a} />}
                 {modes && x.via && <span className="ml-1.5 text-mini text-muted-foreground">· {t(`config.engineerTestVia_${x.via}`)}</span>}
               </div>

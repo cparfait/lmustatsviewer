@@ -235,7 +235,7 @@ export function CommunitySettings() {
               [t("community.statName"), shownName],
             ].map(([k, v]) => (
               <div key={k} className="rounded-md bg-muted/50 px-3 py-2">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{k}</p>
+                <p className="text-xs text-muted-foreground">{k}</p>
                 <p className="truncate text-sm font-semibold">{v}</p>
               </div>
             ))}
@@ -430,7 +430,7 @@ function Teaser({ combo }: { combo: MyCombo | null }) {
         : null;
   if (!text) return null;
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-xl border border-primary/40 bg-gradient-to-r from-primary/15 to-primary/[0.03] p-3">
+    <div className="mb-4 flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <Trophy className="h-5 w-5" />
       </div>
@@ -658,7 +658,7 @@ function ActivateDialog({
         </div>
 
         <div className="mt-4 space-y-2 rounded-xl border-2 border-primary/70 bg-primary/[0.05] p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("community.nameAs")}</p>
+          <p className="text-xs text-muted-foreground">{t("community.nameAs")}</p>
           <div className="flex flex-wrap items-center gap-3">
             <span className={anon ? "text-xl font-extrabold line-through opacity-40" : "text-xl font-extrabold"}>
               {playerName}

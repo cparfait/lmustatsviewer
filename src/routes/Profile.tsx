@@ -13,30 +13,23 @@ import {
   Cell,
   LabelList,
 } from "recharts";
-import {
-  ChevronRight,
-  Clock,
-  Activity,
-  Repeat,
-  Car,
-  MapPin,
-  Route,
-} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAppStore } from "@/stores/app";
 import { queries, records } from "@/lib/api";
 import { AchievementsSection } from "@/components/AchievementsSection";
 import { formatTime, chartTooltipStyle, cn, classOrder } from "@/lib/utils";
-import { ClassBadge } from "@/components/ClassBadge";
 import { classChartColor } from "@/lib/staticData";
 import { CarLogo } from "@/components/CarLogo";
 import { TrackFlag } from "@/components/TrackFlag";
 import { ProfileActivity } from "@/components/ProfileActivity";
 import { ProfileCareer } from "@/components/ProfileCareer";
 import { WeeklyGoalsCard } from "@/components/WeeklyGoalsCard";
+import { CareerStats, ModeStats, TrackTime, RecentRaces, SectionHead } from "@/components/ProfileOverview";
+import { CarRow, ClassFrame } from "@/components/CarRow";
 import { logError } from "@/lib/log";
 import { LoadError } from "@/components/LoadError";
 import type {
+  CareerRace,
   RaceActivityRow,
   RecordOverviewRow,
   SessionsOverview,
@@ -86,6 +79,11 @@ interface ProfileStats {
   favoriteCar: string | null;
 }
 
+const EXPAND_BTN =
+  "shrink-0 rounded-[3px] border border-border px-2.5 py-0.5 font-garage text-sm font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground";
+const MORE_BTN =
+  "mt-1 w-full rounded py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground";
+
 export function Profile() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -94,6 +92,7 @@ export function Profile() {
   const [sessionsOverview, setSessionsOverview] = useState<SessionsOverview | null>(null);
   const [recordOverview, setRecordOverview] = useState<RecordOverviewRow[]>([]);
   const [raceActivity, setRaceActivity] = useState<RaceActivityRow[]>([]);
+  const [careerRaces, setCareerRaces] = useState<CareerRace[]>([]);
 
   // Une lecture en échec laisserait des compteurs à zéro : on le dit, avec « Réessayer ».
   const [loadError, setLoadError] = useState(false);
@@ -108,6 +107,7 @@ export function Profile() {
     queries.getSessionsOverview().then((v) => alive && setSessionsOverview(v)).catch(failed("profile.sessionsOverview"));
     records.getOverview().then((v) => alive && setRecordOverview(v)).catch(failed("profile.recordOverview"));
     queries.getRaceActivity().then((v) => alive && setRaceActivity(v)).catch(failed("profile.raceActivity"));
+    queries.getCareerRaces().then((v) => alive && setCareerRaces(v)).catch(failed("profile.careerRaces"));
     return () => {
       alive = false;
     };
@@ -229,6 +229,15 @@ export function Profile() {
       );
   }, [carsStats]);
 
+  // Lignes « Mes voitures » : les plus utilisées d'abord (sessions, puis circuits).
+  const carRows = useMemo(
+    () =>
+      carsStats
+        .map((c) => ({ car: c.car, carClass: c.carClass, sessions: c.sessions, tracks: c.tracks.size }))
+        .sort((a, b) => b.sessions - a.sessions || b.tracks - a.tracks || a.car.localeCompare(b.car)),
+    [carsStats],
+  );
+
   // Tous les circuits, cumul des sessions toutes voitures confondues, triés desc.
   const allTracks = useMemo(() => {
     const map = new Map<string, number>();
@@ -245,6 +254,7 @@ export function Profile() {
 
   const [expandCars, setExpandCars] = useState(false);
   const [expandTracks, setExpandTracks] = useState(false);
+  const [expandBest, setExpandBest] = useState(false);
   const [expandCarChart, setExpandCarChart] = useState(false);
 
   const carsChartData = useMemo(() => {
@@ -292,94 +302,62 @@ export function Profile() {
         stats={stats}
       />
 
-      <ProfileActivity races={raceActivity} />
-
-      <ProfileCareer />
+      <CareerStats stats={stats} />
+      <ModeStats stats={stats} />
+      <TrackTime stats={stats} />
+      <RecentRaces races={careerRaces} />
 
       {carsByClass.length > 0 && (
         <section>
-          <div className="bg-primary text-primary-foreground rounded-md mb-1.5 px-4 py-1 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Car className="h-4 w-4 opacity-90" />
-              <h2 className="text-sm font-bold tracking-tight">
-                {t("profile.topByClass")}
-              </h2>
-              <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-mini font-bold tabular-nums">
-                {carsStats.length}
-              </span>
-            </div>
+          <SectionHead
+            title={<>{t("profile.myCars")} <span className="ml-1 text-base text-muted-foreground tabular-nums">{carsStats.length}</span></>}
+            action={
+              carsStats.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandCars((v) => !v)}
+                  className={EXPAND_BTN}
+                >
+                  {expandCars ? t("profile.collapseAll") : t("profile.expandAll")}
+                </button>
+              )
+            }
+          />
+
+          <div className="grid grid-cols-1 gap-x-7 xl:grid-cols-2">
+            {(expandCars ? carRows : carRows.slice(0, 8)).map((c) => (
+              <CarRow
+                key={c.car}
+                car={c.car}
+                carClass={c.carClass}
+                to={`/sessions?car=${encodeURIComponent(c.car)}&class=${encodeURIComponent(c.carClass)}`}
+                title={t("profile.viewSessionsForCar", { car: c.car })}
+                right={
+                  <>
+                    <span className="text-xs text-muted-foreground">
+                      <b className="font-garage text-lg font-semibold text-foreground tabular-nums">{c.sessions}</b> {t("profile.unitSession", { count: c.sessions })}
+                    </span>
+                    <span className="hidden w-24 text-right text-xs text-muted-foreground sm:inline">
+                      <b className="font-garage text-lg font-semibold text-foreground tabular-nums">{c.tracks}</b> {t("profile.unitTrack", { count: c.tracks })}
+                    </span>
+                  </>
+                }
+              />
+            ))}
+          </div>
+          {!expandCars && carRows.length > 8 && (
             <button
               type="button"
-              onClick={() => setExpandCars((v) => !v)}
-              className="text-mini font-bold uppercase tracking-wider hover:opacity-80 transition-opacity"
+              onClick={() => setExpandCars(true)}
+              className={MORE_BTN}
             >
-              {expandCars ? t("profile.collapseAll") : t("profile.expandAll")}
+              +{carRows.length - 8} {t("profile.more")}
             </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {carsByClass.map((group) => {
-              const visible = expandCars ? group.cars : group.cars.slice(0, 3);
-              const hidden = group.cars.length - visible.length;
-              return (
-                <Card key={group.carClass} className="overflow-hidden">
-                  <div className="px-3 py-2 border-b border-border/40 bg-muted/30 flex items-center justify-between">
-                    <ClassBadge carClass={group.carClass} size="sm" />
-                    <span className="text-micro text-muted-foreground font-mono">
-                      {group.cars.length} {t("profile.cars")}
-                    </span>
-                  </div>
-                  <ol className="divide-y divide-border/40">
-                    {visible.map((c, i) => (
-                      <li key={c.car}>
-                        <Link
-                          to={`/sessions?car=${encodeURIComponent(c.car)}&class=${encodeURIComponent(group.carClass)}`}
-                          className="flex items-center gap-2.5 px-3 py-2 hover:bg-accent/40 transition-colors"
-                          title={t("profile.viewSessionsForCar", { car: c.car })}
-                        >
-                          <span
-                            className={cn(
-                              "text-micro font-mono font-bold w-4 text-center shrink-0",
-                              i === 0
-                                ? "text-amber-500"
-                                : "text-muted-foreground"
-                            )}
-                          >
-                            {i + 1}
-                          </span>
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center">
-                            <CarLogo carName={c.car} className="h-5 w-auto" />
-                          </div>
-                          <span
-                            className="text-xs font-medium truncate flex-1"
-                            title={c.car}
-                          >
-                            {c.car}
-                          </span>
-                          <span className="text-micro text-muted-foreground font-mono tabular-nums shrink-0">
-                            {t("profile.sessionsCount", { count: c.sessions })}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                  {!expandCars && hidden > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setExpandCars(true)}
-                      className="w-full px-3 py-1.5 text-micro font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors border-t border-border/40"
-                    >
-                      +{hidden} {t("profile.more")}
-                    </button>
-                  )}
-                </Card>
-              );
-            })}
-          </div>
+          )}
 
           {/* Graphiques résumé sous la grille des classes */}
           {carsStats.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mt-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mt-4">
               {/* Graphique voitures — top 10 par défaut, expandable */}
               {(() => {
                 const CHART_LIMIT = 10;
@@ -392,6 +370,9 @@ export function Profile() {
                 return (
                   <Card className="overflow-hidden">
                     <CardContent className="pt-3 px-2 pb-2">
+                      <h3 className="mb-2 text-center font-garage text-base font-semibold uppercase tracking-wide text-foreground">
+                        {t("profile.sessionsByCar")}
+                      </h3>
                       <div style={{ height: chartH }}>
                         <ResponsiveContainer width="100%" height="100%">
                           <BarChart
@@ -464,7 +445,7 @@ export function Profile() {
               {classPieData.length > 1 && (
                 <Card className="overflow-hidden">
                   <CardContent className="pt-3 pb-2">
-                    <h3 className="text-micro uppercase tracking-wider text-muted-foreground text-center mb-2">
+                    <h3 className="mb-2 text-center font-garage text-base font-semibold uppercase tracking-wide text-foreground">
                       {t("profile.classDistribution")}
                     </h3>
                     <div className="h-[210px]">
@@ -518,123 +499,107 @@ export function Profile() {
         </section>
       )}
 
+      <ProfileActivity races={raceActivity} />
+
+      <ProfileCareer />
+
       {allTracks.length > 0 && (
         <section>
-          <div className="bg-primary text-primary-foreground rounded-md mb-1.5 px-4 py-1 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 opacity-90" />
-              <h2 className="text-sm font-bold tracking-tight">
-                {t("profile.topCircuits")}
-              </h2>
-              <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-mini font-bold tabular-nums">
-                {allTracks.length}
-              </span>
-            </div>
-            {allTracks.length > 3 && (
-              <button
-                type="button"
-                onClick={() => setExpandTracks((v) => !v)}
-                className="text-mini font-bold uppercase tracking-wider hover:opacity-80 transition-opacity"
+          <SectionHead
+            title={<>{t("profile.topCircuits")} <span className="ml-1 text-base text-muted-foreground tabular-nums">{allTracks.length}</span></>}
+            action={
+              allTracks.length > 6 && (
+                <button type="button" onClick={() => setExpandTracks((v) => !v)} className={EXPAND_BTN}>
+                  {expandTracks ? t("profile.collapseAll") : t("profile.expandAll")}
+                </button>
+              )
+            }
+          />
+          <div className="grid grid-cols-1 gap-x-7 xl:grid-cols-2">
+            {(expandTracks ? allTracks : allTracks.slice(0, 6)).map((t2, i) => (
+              <Link
+                key={t2.track}
+                to={`/sessions?course=${encodeURIComponent(t2.track)}`}
+                className="flex items-center gap-3 border-b border-border/60 px-3 py-2 transition-colors hover:bg-accent/50"
+                title={t("profile.viewSessionsForTrack", { track: t2.track })}
               >
-                {expandTracks ? t("profile.collapseAll") : t("profile.expandAll")}
-              </button>
-            )}
+                <span
+                  className={cn(
+                    "inline-flex h-6 min-w-8 shrink-0 items-center justify-center rounded-[4px] border-2 px-1 font-garage text-base font-semibold leading-none tabular-nums",
+                    i === 0 ? "border-amber-500 text-amber-500" : "border-border text-muted-foreground",
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span className="flex h-6 w-9 shrink-0 items-center justify-center overflow-hidden">
+                  <TrackFlag track={t2.track} className="h-5 w-auto rounded-[2px]" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium" title={t2.track}>
+                  {t2.track}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  <b className="font-garage text-lg font-semibold text-foreground tabular-nums">{t2.sessions}</b>{" "}
+                  {t("profile.unitSession", { count: t2.sessions })}
+                </span>
+              </Link>
+            ))}
           </div>
-          <Card className="overflow-hidden">
-            <ol className="divide-y divide-border/40">
-              {(expandTracks ? allTracks : allTracks.slice(0, 3)).map((t2, i) => (
-                <li key={t2.track}>
-                  <Link
-                    to={`/sessions?course=${encodeURIComponent(t2.track)}`}
-                    className="flex items-center gap-3 px-4 py-2 hover:bg-accent/40 transition-colors"
-                    title={t("profile.viewSessionsForTrack", { track: t2.track })}
-                  >
-                    <span
-                      className={cn(
-                        "text-xs font-mono font-bold w-5 text-center shrink-0",
-                        i === 0
-                          ? "text-amber-500"
-                          : i < 3
-                          ? "text-foreground"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      #{i + 1}
-                    </span>
-                    <div className="flex h-7 w-9 shrink-0 items-center justify-center overflow-hidden">
-                      <TrackFlag
-                        track={t2.track}
-                        className="h-5 w-auto rounded-[2px]"
-                      />
-                    </div>
-                    <span
-                      className="text-sm font-medium truncate flex-1"
-                      title={t2.track}
-                    >
-                      {t2.track}
-                    </span>
-                    <span className="text-xs text-muted-foreground font-mono tabular-nums shrink-0">
-                      {t("profile.sessionsCount", { count: t2.sessions })}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-            {!expandTracks && allTracks.length > 3 && (
-              <button
-                type="button"
-                onClick={() => setExpandTracks(true)}
-                className="w-full px-3 py-1.5 text-mini font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors border-t border-border/40"
-              >
-                +{allTracks.length - 3} {t("profile.more")}
-              </button>
-            )}
-          </Card>
+          {!expandTracks && allTracks.length > 6 && (
+            <button type="button" onClick={() => setExpandTracks(true)} className={MORE_BTN}>
+              +{allTracks.length - 6} {t("profile.more")}
+            </button>
+          )}
         </section>
       )}
 
       {bestByTrack.length > 0 && (
         <section>
-          <div className="bg-primary text-primary-foreground rounded-md mb-1.5 px-4 py-1">
-            <h2 className="text-sm font-bold tracking-tight">
-              {t("profile.bestLapsByTrack")}
-            </h2>
+          <SectionHead
+            title={<>{t("profile.bestLapsByTrack")} <span className="ml-1 text-base text-muted-foreground tabular-nums">{bestByTrack.length}</span></>}
+            action={
+              bestByTrack.length > 10 && (
+                <button type="button" onClick={() => setExpandBest((v) => !v)} className={EXPAND_BTN}>
+                  {expandBest ? t("profile.collapseAll") : t("profile.expandAll")}
+                </button>
+              )
+            }
+          />
+          <div className="grid grid-cols-1 gap-x-7 xl:grid-cols-2">
+            {(expandBest ? bestByTrack : bestByTrack.slice(0, 10)).map((r) => (
+              <Link
+                key={`${r.track_course}-${r.car_class}-${r.car}`}
+                to={`/records?track=${encodeURIComponent(r.track)}&car=${encodeURIComponent(r.car)}&course=${encodeURIComponent(r.track_course)}&class=${encodeURIComponent(r.car_class)}`}
+                className="flex items-center gap-3 border-b border-border/60 px-3 py-2 transition-colors hover:bg-accent/50"
+              >
+                <span className="flex h-6 w-9 shrink-0 items-center justify-center overflow-hidden">
+                  <TrackFlag track={r.track_course} className="h-5 w-auto rounded-[2px]" />
+                </span>
+                <span className="flex w-[5.5rem] shrink-0">
+                  <ClassFrame carClass={r.car_class} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium" title={r.track_course}>{r.track_course}</div>
+                  <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <CarLogo carName={r.car} className="h-3.5 w-auto shrink-0 opacity-80" />
+                    <span className="truncate">{r.car}</span>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="font-garage text-xl font-semibold leading-none tabular-nums">{formatTime(r.best_lap)}</div>
+                  {r.optimal_lap != null && r.optimal_lap > 0 && (
+                    <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      {t("profile.optimal")} {formatTime(r.optimal_lap)}
+                    </div>
+                  )}
+                </div>
+              </Link>
+            ))}
           </div>
-          <Card className="overflow-hidden">
-            <div className="divide-y divide-border/40">
-              {bestByTrack.map((r) => (
-                <Link
-                  key={`${r.track_course}-${r.car_class}-${r.car}`}
-                  to={`/records?track=${encodeURIComponent(r.track)}&car=${encodeURIComponent(r.car)}&course=${encodeURIComponent(r.track_course)}&class=${encodeURIComponent(r.car_class)}`}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent/40 transition-colors group"
-                >
-                  <TrackFlag track={r.track_course} className="h-4 w-auto shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium truncate">
-                        {r.track_course}
-                      </span>
-                      <ClassBadge carClass={r.car_class} />
-                    </div>
-                    <div className="text-mini text-muted-foreground truncate">
-                      {r.car}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-sm font-mono font-semibold text-primary">
-                      {formatTime(r.best_lap)}
-                    </div>
-                    {r.optimal_lap != null && r.optimal_lap > 0 && (
-                      <div className="text-micro text-muted-foreground">
-                        {t("profile.optimal")}: {formatTime(r.optimal_lap)}
-                      </div>
-                    )}
-                  </div>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
-                </Link>
-              ))}
-            </div>
-          </Card>
+          {!expandBest && bestByTrack.length > 10 && (
+            <button type="button" onClick={() => setExpandBest(true)} className={MORE_BTN}>
+              +{bestByTrack.length - 10} {t("profile.more")}
+            </button>
+          )}
         </section>
       )}
 
@@ -662,383 +627,51 @@ interface HeroProps {
 }
 
 /**
- * Petit anneau de jauge (48 px) affiché à la place du picto d'une carte hero :
- * cercle de fond + arc coloré proportionnel au pourcentage, valeur au centre.
- */
-function GaugeIcon({ pct, color }: { pct: number; color: string }) {
-  const R = 18;
-  const CIRC = 2 * Math.PI * R;
-  const filled = Math.max(0, Math.min(100, pct));
-  return (
-    <svg
-      width="48"
-      height="48"
-      viewBox="0 0 48 48"
-      className="shrink-0"
-      aria-hidden="true"
-    >
-      <circle
-        cx="24"
-        cy="24"
-        r={R}
-        fill="none"
-        stroke="var(--color-muted)"
-        strokeWidth="5"
-      />
-      {filled > 0 && (
-        <circle
-          cx="24"
-          cy="24"
-          r={R}
-          fill="none"
-          stroke={color}
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={`${(filled / 100) * CIRC} ${CIRC}`}
-          transform="rotate(-90 24 24)"
-        />
-      )}
-      <text
-        x="24"
-        y="28"
-        textAnchor="middle"
-        fontSize="12"
-        fontWeight="700"
-        fill="var(--color-foreground)"
-        className="tabular-nums"
-      >
-        {`${Math.round(filled)}%`}
-      </text>
-    </svg>
-  );
-}
-
-/** Données d'un bilan course (en ligne ou hors ligne) pour `RaceResultsCard`. */
-interface RaceResults {
-  wins: number;
-  podiums: number;
-  top5: number;
-  top10: number;
-  dnf: number;
-  racesTotal: number;
-  racesFinished: number;
-  avgProgression: number | null;
-  bestFinish: number | null;
-}
-
-/** Thème couleur d'une `RaceResultsCard`. */
-interface RaceTheme {
-  /** Classes de la carte (bordure + départ du dégradé). */
-  card: string;
-  /** Classe de couleur des valeurs. */
-  value: string;
-  /** Couleur (hex) de la jauge d'en-tête. */
-  gauge: string;
-}
-
-/**
- * Carte « bilan course » générique : en-tête = jauge des courses finies (%) +
- * meilleur résultat ; colonnes = victoires · podiums · top 5 · top 10 · DNF ·
- * progression. Sert aux courses en ligne (ambre) comme hors ligne (bleu) via
- * `theme`. DNF en rouge et progression signée (vert/rouge) : seules exceptions.
- */
-function RaceResultsCard({
-  title,
-  data,
-  theme,
-}: {
-  title: string;
-  data: RaceResults;
-  theme: RaceTheme;
-}) {
-  const { t } = useTranslation();
-  const prog = data.avgProgression;
-  const items = [
-    { label: t("profile.statWins"), value: data.wins, accent: theme.value },
-    { label: t("profile.statPodiums"), value: data.podiums, accent: theme.value },
-    { label: t("profile.statTop5"), value: data.top5, accent: theme.value },
-    { label: t("profile.statTop10"), value: data.top10, accent: theme.value },
-    { label: t("profile.statDnf"), value: data.dnf, accent: "text-destructive" },
-    {
-      label: t("profile.statAvgProgression"),
-      value: prog != null ? `${prog > 0 ? "+" : ""}${prog.toFixed(1)}` : "—",
-      accent:
-        prog != null && prog > 0
-          ? "text-success"
-          : prog != null && prog < 0
-            ? "text-destructive"
-            : "text-muted-foreground",
-    },
-  ];
-  const best =
-    data.bestFinish != null && data.bestFinish >= 1 ? `P${data.bestFinish}` : null;
-  const finishPct =
-    data.racesTotal > 0
-      ? Math.round((data.racesFinished / data.racesTotal) * 100)
-      : 0;
-  return (
-    <Card
-      className={cn(
-        "overflow-hidden bg-gradient-to-r to-transparent",
-        theme.card
-      )}
-    >
-      <div className="flex h-full flex-col sm:flex-row sm:items-stretch">
-        {/* En-tête : jauge des courses finies */}
-        <div className="flex items-center gap-3 px-4 py-3 shrink-0">
-          <GaugeIcon pct={finishPct} color={theme.gauge} />
-          <div className="leading-tight">
-            <p className="text-sm font-bold text-foreground">{title}</p>
-            <p className="text-mini text-muted-foreground">
-              {t("profile.onlineFinished", {
-                a: data.racesFinished,
-                b: data.racesTotal,
-              })}
-            </p>
-            {best && (
-              <p className="text-mini text-muted-foreground">
-                {t("profile.ringBest", { pos: best })}
-              </p>
-            )}
-          </div>
-        </div>
-        {/* Stats : victoires · podiums · top 5 · top 10 · DNF · progression */}
-        <div className="flex-1 grid grid-cols-3 sm:grid-cols-6 divide-x divide-y sm:divide-y-0 divide-border/50 border-t border-border/50 sm:border-t-0 sm:border-l">
-          {items.map((it) => (
-            <div
-              key={it.label}
-              className="flex flex-col items-center justify-center gap-0.5 py-2.5 px-1"
-            >
-              <span
-                className={cn(
-                  "text-xl font-bold font-mono tabular-nums",
-                  it.accent
-                )}
-              >
-                {it.value}
-              </span>
-              <span className="text-micro uppercase tracking-wide text-muted-foreground text-center leading-tight">
-                {it.label}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-/**
- * En-tête de la page Profil — style Dashboard pilote pro.
- * Bandeau horizontal compact : avatar + nom + 4 stats inline avec
- * séparateurs verticaux, façon HUD de jeu de simu.
+ * En-tête du Profil : avatar, nom en très grand, puis objectifs de la semaine
+ * et favoris (cliquables vers les sessions filtrées).
  */
 function ProfileHero({ displayName, initial, stats }: HeroProps) {
   const { t } = useTranslation();
-  const heroStats: {
-    icon: typeof Clock;
-    label: string;
-    value: number | string;
-    suffix?: string;
-    color: string;
-    bg: string;
-    glow: string;
-    sublineMain?: string;
-    sublineAccent?: string;
-    /** Si défini : remplace le picto par un anneau de jauge (0-100) de cette couleur. */
-    ring?: { pct: number; color: string };
-  }[] = [
-    {
-      icon: Activity,
-      label: t("profile.statSessions"),
-      value: stats.totalSessions,
-      color: "text-sky-500",
-      bg: "bg-sky-500/10 ring-sky-500/20",
-      glow: "bg-sky-500/25",
-      sublineMain: t("profile.statSessionsBreakdown", {
-        races: stats.races,
-        qualifs: stats.qualifs,
-        practices: stats.practices,
-      }),
-    },
-    {
-      icon: Clock,
-      label: t("profile.statTrackTime"),
-      value: stats.drivingHours.toFixed(1),
-      suffix: "h",
-      color: "text-amber-500",
-      bg: "bg-amber-500/10 ring-amber-500/20",
-      glow: "bg-amber-500/25",
-      sublineMain: t("profile.statTimedLaps", {
-        count: stats.totalLapsValid.toLocaleString(),
-      }),
-    },
-    {
-      icon: Repeat,
-      label: t("profile.statLapsLabel"),
-      value: stats.totalLaps.toLocaleString(),
-      color: "text-violet-500",
-      bg: "bg-violet-500/10 ring-violet-500/20",
-      glow: "bg-violet-500/25",
-      // Picto remplacé par l'anneau des tours valides (%). Sous-ligne : valides + DNF.
-      ring: {
-        pct:
-          stats.totalLaps > 0
-            ? Math.round((stats.totalLapsValid / stats.totalLaps) * 100)
-            : 0,
-        color: "#8b5cf6",
-      },
-      sublineMain: t("profile.statValid", {
-        count: stats.totalLapsValid.toLocaleString(),
-      }),
-      sublineAccent: t("profile.sessionsDnf", { count: stats.dnf }),
-    },
-    {
-      icon: Route,
-      label: t("profile.statDistance"),
-      value: stats.distanceTotalKm.toLocaleString(undefined, {
-        maximumFractionDigits: 0,
-      }),
-      suffix: "km",
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10 ring-emerald-500/20",
-      glow: "bg-emerald-500/25",
-      sublineMain: t("profile.statDistanceValid", {
-        count: stats.distanceKm.toLocaleString(undefined, {
-          maximumFractionDigits: 0,
-        }),
-      }),
-    },
-  ];
-
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-primary-foreground text-2xl font-black shadow-md shrink-0">
-            {initial}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-micro uppercase tracking-[0.18em] text-muted-foreground font-medium">
-              {t("profile.driverLabel")}
-            </p>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
-              {displayName}
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5 truncate">
-              {stats.tracksVisited} circuits · {stats.carsUsed} voitures · {stats.totalSessions} sessions
-            </p>
-          </div>
-          {/* Objectifs de la semaine, dans le bandeau (cibles dans Config › Préférences ;
-              rien si toutes à 0). Passe sous le nom quand la fenêtre est étroite. */}
-          <WeeklyGoalsCard inline className="w-full shrink-0 lg:w-[460px] lg:border-l lg:border-border/60 lg:pl-5" />
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-5 lg:flex-nowrap">
+        <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-border bg-primary font-garage text-5xl font-semibold text-primary-foreground">
+          {initial}
         </div>
-      </Card>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {heroStats.map((s) => (
-          <Card
-            key={s.label}
-            className="relative overflow-hidden transition-shadow hover:shadow-lg"
-          >
-            {/* Halo coloré décoratif */}
-            <div
-              className={cn(
-                "pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full blur-3xl",
-                s.glow
+        <div className="min-w-0 flex-1 border-l border-border pl-6">
+          <p className="text-xs text-muted-foreground">{t("profile.driverLabel")}</p>
+          <h1 className="truncate font-garage text-6xl font-semibold uppercase leading-[0.95] tracking-wide">
+            {displayName}
+          </h1>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {stats.tracksVisited} {t("profile.tracks")} · {stats.carsUsed} {t("profile.cars")} · {stats.totalSessions} {t("profile.sessions")}
+          </p>
+        </div>
+        <div className="flex w-full shrink-0 flex-col gap-3 lg:w-[460px] lg:border-l lg:border-border lg:pl-6">
+          {/* Objectifs de la semaine (cibles dans Config › Préférences ; rien si toutes à 0). */}
+          <WeeklyGoalsCard inline className="w-full" />
+          {(stats.favoriteCar || stats.favoriteTrack) && (
+            <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+              {stats.favoriteCar && (
+                <span>
+                  {t("profile.favCar")}{" "}
+                  <Link to={`/sessions?car=${encodeURIComponent(stats.favoriteCar)}`} className="font-semibold text-foreground hover:underline">
+                    {stats.favoriteCar}
+                  </Link>
+                </span>
               )}
-            />
-            <CardContent className="relative p-4 flex items-center gap-3">
-              {s.ring ? (
-                <GaugeIcon pct={s.ring.pct} color={s.ring.color} />
-              ) : (
-                <div
-                  className={cn(
-                    "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1",
-                    s.bg,
-                    s.color
-                  )}
-                >
-                  <s.icon className="h-6 w-6" />
-                </div>
+              {stats.favoriteTrack && (
+                <span>
+                  {t("profile.favTrack")}{" "}
+                  <Link to={`/sessions?track=${encodeURIComponent(stats.favoriteTrack)}`} className="font-semibold text-foreground hover:underline">
+                    {stats.favoriteTrack}
+                  </Link>
+                </span>
               )}
-              <div className="min-w-0 flex-1">
-                <p className="text-micro uppercase tracking-[0.15em] text-muted-foreground font-semibold">
-                  {s.label}
-                </p>
-                <p
-                  className={cn(
-                    "mt-0.5 text-3xl font-black tabular-nums leading-none",
-                    s.color
-                  )}
-                >
-                  {s.value}
-                  {s.suffix && (
-                    <span className="text-lg font-bold opacity-70 ml-0.5">
-                      {s.suffix}
-                    </span>
-                  )}
-                </p>
-                {(s.sublineMain || s.sublineAccent) && (
-                  <p className="mt-1 text-micro text-muted-foreground font-medium leading-tight">
-                    {s.sublineMain}
-                    {s.sublineMain && s.sublineAccent && (
-                      <span className="mx-1 opacity-60">·</span>
-                    )}
-                    {s.sublineAccent && (
-                      <span className="text-destructive/80">
-                        {s.sublineAccent}
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+            </p>
+          )}
+        </div>
       </div>
-
-      {/* Bilan course : en ligne (ambre) + hors ligne (bleu). */}
-      <div className="flex flex-col gap-3">
-        <RaceResultsCard
-          title={t("profile.onlineResults")}
-          theme={{
-            card: "border-amber-500/30 from-amber-500/[0.08]",
-            value: "text-amber-600 dark:text-amber-500",
-            gauge: "#f59e0b",
-          }}
-          data={{
-            wins: stats.onlineWins,
-            podiums: stats.onlinePodiums,
-            top5: stats.onlineTop5,
-            top10: stats.onlineTop10,
-            dnf: stats.onlineDnf,
-            racesTotal: stats.onlineRacesTotal,
-            racesFinished: stats.onlineRacesFinished,
-            avgProgression: stats.onlineAvgProgression,
-            bestFinish: stats.bestFinish,
-          }}
-        />
-        <RaceResultsCard
-          title={t("profile.offlineResults")}
-          theme={{
-            card: "border-sky-500/30 from-sky-500/[0.08]",
-            value: "text-sky-600 dark:text-sky-400",
-            gauge: "#0ea5e9",
-          }}
-          data={{
-            wins: stats.offlineWins,
-            podiums: stats.offlinePodiums,
-            top5: stats.offlineTop5,
-            top10: stats.offlineTop10,
-            dnf: stats.offlineDnf,
-            racesTotal: stats.offlineRacesTotal,
-            racesFinished: stats.offlineRacesFinished,
-            avgProgression: stats.offlineAvgProgression,
-            bestFinish: stats.offlineBestFinish,
-          }}
-        />
-      </div>
-    </div>
+    </Card>
   );
 }

@@ -114,6 +114,9 @@ export interface DashboardStats {
   offline_dnf: number;
   offline_avg_progression: number | null;
   offline_best_finish: number | null;
+  /** Meilleure progression en course, en ligne / hors ligne (week-end). */
+  online_best_progression: number | null;
+  offline_best_progression: number | null;
   races_total: number;
   races_finished: number;
   dnf: number;
@@ -1037,6 +1040,8 @@ export interface LiveData {
   diag?: LiveDiag;
   /** Voiture du joueur dans son box de garage (`mInGarageStall`). */
   player_in_garage_stall?: boolean;
+  /** Un replay du jeu est à l'écran : séance rejouée (trame marquée figée). */
+  game_replay?: boolean;
 }
 
 // ─── Pont REST du jeu (`lmu_rest`, lecture seule) ───────────────────────────

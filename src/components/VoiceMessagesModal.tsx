@@ -149,7 +149,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
               <div key={group.id}>
                 <div className="flex items-center gap-2 mb-2 text-primary">
                   <Icon className="h-3.5 w-3.5" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wide">
+                  <h3 className="text-xs font-semibold">
                     {t(`live.vmCat${CAP(group.id)}`)}
                   </h3>
                 </div>

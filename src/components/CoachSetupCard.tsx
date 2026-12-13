@@ -323,7 +323,7 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
         <p className="text-muted-foreground">{t("lab.coachSetup.noChange")}</p>
       ) : (
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">
+          <div className="font-garage text-base font-semibold uppercase tracking-wide text-foreground mb-1">
             {t("lab.coachSetup.changes", { count: effective.length })}
           </div>
           <ul className="flex flex-col gap-1.5">

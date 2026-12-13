@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Award, CalendarRange, Medal, Timer, TrendingUp, Trophy } from "lucide-react";
+import { AlertTriangle, Award, Medal, Timer, TrendingUp, Trophy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { SectionHead } from "@/components/ProfileOverview";
 import { Select } from "@/components/ui/select";
 import { isTauri, queries, type CareerRace } from "@/lib/api";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
@@ -63,12 +64,10 @@ export function ProfileCareer() {
   return (
     <section>
       {/* Bandeau et cartes au gabarit des autres sections du Profil (Activité, Top par classe). */}
-      <div className="bg-primary text-primary-foreground rounded-md mb-1.5 px-4 py-1 flex items-center gap-2">
-        <CalendarRange className="h-4 w-4 opacity-90" />
-        <h2 className="text-sm font-bold tracking-tight">{t("career.title")}</h2>
-        <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-mini font-bold tabular-nums">{list.length}</span>
-        <span className="text-mini opacity-80 truncate hidden sm:inline">{t("career.subtitle")}</span>
-      </div>
+      <SectionHead
+        title={<>{t("career.title")} <span className="ml-1 text-base text-muted-foreground tabular-nums">{list.length}</span></>}
+        action={<span className="hidden truncate text-xs text-muted-foreground sm:inline">{t("career.subtitle")}</span>}
+      />
       {/* Largeur au contenu, comme les filtres des autres pages (rien de tronqué). */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select
@@ -95,11 +94,11 @@ export function ProfileCareer() {
           <CardContent className="p-4 text-sm text-muted-foreground">{t("career.empty")}</CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-2.5">
           {/* ── Temps forts ── */}
           <Card className="lg:col-span-3 p-5">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-mini font-bold uppercase tracking-[0.15em] text-muted-foreground">{t("career.highlights")}</h3>
+              <h3 className="font-garage text-xl font-semibold uppercase leading-tight tracking-wide">{t("career.highlights")}</h3>
               <Award className="h-4 w-4 text-amber-500 shrink-0" />
             </div>
             {hl.length === 0 ? (
@@ -110,7 +109,7 @@ export function ProfileCareer() {
                   const Icon = HL_ICON[h.kind];
                   return (
                     <li key={`${h.kind}-${h.race.session_id}`} className="flex items-start gap-3 py-2 first:pt-0 last:pb-0">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                         <Icon className="h-3.5 w-3.5" />
                       </span>
                       <span className="text-sm leading-6">
@@ -133,14 +132,14 @@ export function ProfileCareer() {
           {/* ── Progression et défaut récurrent ── */}
           <Card className="lg:col-span-2 p-5">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="text-mini font-bold uppercase tracking-[0.15em] text-muted-foreground">{t("career.progress")}</h3>
+              <h3 className="font-garage text-xl font-semibold uppercase leading-tight tracking-wide">{t("career.progress")}</h3>
               <TrendingUp className="h-4 w-4 text-emerald-500 shrink-0" />
             </div>
             {prog ? (
               <div className="mt-3">
                 <p
                   className={cn(
-                    "text-2xl font-black tabular-nums leading-none",
+                    "font-garage text-[34px] font-semibold tabular-nums leading-none",
                     trend === "up" ? "text-emerald-500" : trend === "down" ? "text-destructive" : "text-foreground",
                   )}
                 >

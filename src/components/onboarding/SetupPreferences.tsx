@@ -130,7 +130,7 @@ export default function SetupPreferences({
         <div className="border-b border-border px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <Icon className="h-4 w-4" />
               </div>
               <h2 className="text-base font-semibold">{t(`onboarding.prefs_${page}`)}</h2>

@@ -201,7 +201,7 @@ export function SetupCompare() {
         <Link to="/setups" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-2">
           <ArrowLeft className="h-3 w-3" /> {t("setupCompare.backToSetups")}
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">{t("setupCompare.title")}</h1>
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">{t("setupCompare.title")}</h1>
       </div>
 
       {/* Sélecteur A / B */}
@@ -341,17 +341,17 @@ export function SetupCompare() {
                       )}
                       <div className="overflow-hidden rounded-md border border-border/60">
                         <Table className="w-full text-sm">
-                          <TableHeader className="bg-primary/15 dark:bg-primary/10">
+                          <TableHeader className="bg-muted/70">
                             <TableRow>
-                              <TableHead className="text-left px-3 py-2 font-medium text-yellow-900 dark:text-yellow-100 text-xs uppercase tracking-wide">
+                              <TableHead className="text-xs text-muted-foreground text-left px-3 py-2">
                                 {t("setupCompare.parameter")}
                               </TableHead>
-                              <TableHead className="text-right px-3 py-2 font-medium text-muted-foreground text-xs uppercase tracking-wide w-32">A</TableHead>
+                              <TableHead className="text-xs text-muted-foreground text-right px-3 py-2 w-32">A</TableHead>
                               <TableHead className="w-8" />
-                              <TableHead className="text-right px-3 py-2 font-medium text-muted-foreground text-xs uppercase tracking-wide w-32">B</TableHead>
+                              <TableHead className="text-xs text-muted-foreground text-right px-3 py-2 w-32">B</TableHead>
                               <TableHead className="w-8" />
                               {!shared && (
-                                <TableHead className="px-2 py-2 text-center font-medium text-muted-foreground text-xs uppercase tracking-wide w-24">
+                                <TableHead className="text-xs text-muted-foreground px-2 py-2 text-center w-24">
                                   {t("setupCompare.keep")}
                                 </TableHead>
                               )}
@@ -360,7 +360,7 @@ export function SetupCompare() {
                           <TableBody>
                             {block.groups.map((group) => [
                               <TableRow key={`g-${group.group}`} className="border-t border-border/40 bg-muted/30">
-                                <TableCell colSpan={shared ? 5 : 6} className="px-3 py-1 text-micro font-bold uppercase tracking-[0.18em] text-primary">
+                                <TableCell colSpan={shared ? 5 : 6} className="font-garage text-base font-semibold uppercase tracking-wide text-foreground px-3 py-1">
                                   {group.label}
                                 </TableCell>
                               </TableRow>,

@@ -209,7 +209,7 @@ export function SetupPicker({
                 </div>
                 {tracks.map((tr) => (
                   <div key={tr.name}>
-                    <div className="flex items-center gap-1.5 px-4 pb-0.5 pt-1.5 text-micro font-bold uppercase tracking-wide text-primary">
+                    <div className="font-garage text-base font-semibold uppercase tracking-wide text-foreground flex items-center gap-1.5 px-4 pb-0.5 pt-1.5">
                       <TrackFlag track={tr.name} />
                       {tr.name}
                     </div>

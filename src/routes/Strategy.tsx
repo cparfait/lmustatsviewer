@@ -379,9 +379,9 @@ export function Strategy() {
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t("strategy.title")}</h1>
+        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">{t("strategy.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("strategy.subtitle")}</p>
       </div>
       <ol className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -436,7 +436,7 @@ function StepHeader({ n, icon, title, why, children }: { n: number; icon: ReactN
       <div className="flex flex-wrap items-center gap-3">
         <span className="h-6 w-6 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold shrink-0">{n}</span>
         {icon}
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="font-garage text-xl font-semibold uppercase tracking-wide">{title}</h2>
         {children}
       </div>
       <p className="text-xs text-muted-foreground">{why}</p>
@@ -601,7 +601,7 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
   );
   const group = (title: string, children: ReactNode) => (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">{title}</legend>
+      <legend className="text-xs text-muted-foreground mb-1">{title}</legend>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{children}</div>
     </fieldset>
   );

@@ -341,7 +341,7 @@ export function GuidedTour() {
 
           <div className="relative flex flex-col overflow-hidden rounded-2xl" style={{ maxHeight }}>
             {/* ── Bandeau : icône, étape, titre, voix, fermer ───────────────── */}
-            <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-4 pb-4 pt-5 text-primary-foreground sm:px-6">
+            <div className="relative shrink-0 overflow-hidden bg-primary px-4 pb-4 pt-5 text-primary-foreground sm:px-6">
               {/* Grande icône décorative, en filigrane. */}
               <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
                 {slide.icon}
@@ -351,7 +351,7 @@ export function GuidedTour() {
                   {slide.icon}
                 </div>
                 <div className="min-w-0 flex-1 pt-0.5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t("tour.stepOf", { n: step + 1, total })}
                   </p>
                   <h2 id="tour-title" className="text-lg font-bold leading-snug sm:text-2xl">

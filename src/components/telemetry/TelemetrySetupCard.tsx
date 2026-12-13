@@ -91,7 +91,7 @@ export function TelemetrySetupCard({ path, refPath, carName }: { path: string; r
                     if (!rows.length) return null;
                     return (
                       <div key={`${b.tab}-${g.group}`}>
-                        <div className="text-micro font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</div>
+                        <div className="text-xs text-muted-foreground">{g.label}</div>
                         {rows.map((r) => (
                           <div key={`${r.section}|${r.key}`} className="flex items-baseline justify-between gap-2 text-xs">
                             <span className="truncate text-muted-foreground" title={`[${r.section}] ${r.key}`}>{r.info.label}</span>
@@ -117,7 +117,7 @@ export function TelemetrySetupCard({ path, refPath, carName }: { path: string; r
             ) : (
               diffs && (
                 <>
-                  <div className="flex items-baseline justify-between gap-2 text-micro uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs text-muted-foreground flex items-baseline justify-between gap-2">
                     <span>{t("telemetry.setupDiffCount", { count: diffs.length })}</span>
                     <span>
                       {t("telemetry.setupDiffThis")} → {t("telemetry.setupDiffRef")}

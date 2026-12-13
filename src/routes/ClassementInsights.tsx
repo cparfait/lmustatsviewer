@@ -91,7 +91,7 @@ const zebra = (i: number) => cn("contrast:[&>td]:py-2.5", i % 2 === 1 && "bg-mut
 function Banner({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="space-y-1.5">
-      <h2 className="rounded-lg bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-bold text-primary-foreground contrast:from-banner-start contrast:to-banner-end contrast:text-base contrast:text-banner-foreground">
+      <h2 className="font-garage text-2xl font-semibold uppercase tracking-wide text-foreground">
         {title}
       </h2>
       <p className="px-1 text-xs text-muted-foreground">{desc}</p>
@@ -418,7 +418,7 @@ function LayoutRanking({
       <div className="flex items-center gap-2 bg-primary/30 px-3 py-1.5 dark:bg-primary/25 contrast:border-b contrast:border-border contrast:bg-secondary">
         {carClass && <ClassBadge carClass={carClass} size="sm" />}
         <TrackFlag track={layout.track} className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-yellow-700 dark:text-yellow-300 contrast:normal-case contrast:tracking-normal contrast:text-foreground">
+        <span className="text-xs text-muted-foreground contrast:normal-case contrast:tracking-normal contrast:text-foreground">
           {layoutName(layout)}
         </span>
         {layout.track_course !== layout.track && <span className="truncate text-[11px] text-muted-foreground">{layout.track}</span>}
@@ -1080,14 +1080,14 @@ export function PatchTab() {
         <>
           <div className="flex flex-wrap gap-6 rounded-lg border border-border bg-card p-3 text-sm">
             <div>
-              <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("insights.median")}</p>
+              <p className="text-xs text-muted-foreground">{t("insights.median")}</p>
               <p className={cn("text-2xl font-bold tabular-nums", (summary.delta ?? 0) <= 0 ? "text-emerald-500" : "text-orange-500")}>
                 {fmtDelta(summary.delta)}
               </p>
               <p className="text-xs text-muted-foreground">{fmtPct(summary.pct)}</p>
             </div>
             <div>
-              <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("insights.measured")}</p>
+              <p className="text-xs text-muted-foreground">{t("insights.measured")}</p>
               <p className="text-2xl font-bold tabular-nums">{filtered ? "—" : data.drivers}</p>
               <p className="text-xs text-muted-foreground">{t("insights.pairs", { count: summary.pairs })}</p>
             </div>
@@ -1226,14 +1226,14 @@ export function RivalTab() {
           <>
             <div className="flex flex-wrap items-center gap-6 rounded-md border border-border p-3">
               <div>
-                <p className="text-micro uppercase tracking-widest text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t("insights.rivalWeek", { from: data.week, to: data.week_end })}
                 </p>
                 <p className="text-lg font-semibold">{data.rival ? driverLabel(data.rival, t) : t("insights.rivalWaiting")}</p>
               </div>
               {cur && (
                 <div>
-                  <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("insights.rivalScore")}</p>
+                  <p className="text-xs text-muted-foreground">{t("insights.rivalScore")}</p>
                   <p className="text-2xl font-bold tabular-nums">
                     {cur.wins} – {cur.losses}
                     {cur.ties > 0 && <span className="text-base text-muted-foreground"> ({t("insights.ties", { count: cur.ties })})</span>}
@@ -1242,7 +1242,7 @@ export function RivalTab() {
                 </div>
               )}
               <div>
-                <p className="text-micro uppercase tracking-widest text-muted-foreground">{t("insights.rivalPoints")}</p>
+                <p className="text-xs text-muted-foreground">{t("insights.rivalPoints")}</p>
                 <p className="text-2xl font-bold tabular-nums">{data.points}</p>
               </div>
             </div>

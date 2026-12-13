@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { BarChart3, Flame } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionHead } from "@/components/ProfileOverview";
 import { cn } from "@/lib/utils";
 import type { RaceActivityRow } from "@/lib/api";
 
@@ -253,17 +254,14 @@ export function ProfileActivity({ races }: { races: RaceActivityRow[] }) {
 
   if (data.totalSessions === 0) {
     return (
-      <Card className="p-5">
-        <div className="flex items-center gap-2 mb-1">
-          <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-mini font-bold uppercase tracking-[0.15em] text-muted-foreground">
-            {t("profile.activityTitle")}
-          </h2>
-        </div>
-        <p className="text-sm text-muted-foreground py-6 text-center">
-          {t("profile.noActivity")}
-        </p>
-      </Card>
+      <section>
+        <SectionHead title={t("profile.activityTitle")} />
+        <Card className="p-5">
+          <p className="text-sm text-muted-foreground py-6 text-center">
+            {t("profile.noActivity")}
+          </p>
+        </Card>
+      </section>
     );
   }
 
@@ -310,15 +308,14 @@ export function ProfileActivity({ races }: { races: RaceActivityRow[] }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+    <section>
+    <SectionHead title={t("profile.activityTitle")} />
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-2.5">
       {/* ── ACTIVITÉ — heatmap ────────────────────────────────────────────── */}
       <Card className="lg:col-span-3 p-5 overflow-hidden">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-mini font-bold uppercase tracking-[0.15em] text-muted-foreground">
-              {t("profile.activityTitle")}
-            </h2>
-            <p className="mt-1.5 text-sm font-bold">
+            <p className="font-garage text-xl font-semibold uppercase leading-tight tracking-wide">
               {t("profile.racesAcrossDays", {
                 races: fmtNum(data.totalSessions),
                 days: fmtNum(data.activeDays),
@@ -399,9 +396,9 @@ export function ProfileActivity({ races }: { races: RaceActivityRow[] }) {
       <Card className="lg:col-span-2 p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-mini font-bold uppercase tracking-[0.15em] text-muted-foreground">
+            <h3 className="font-garage text-xl font-semibold uppercase leading-tight tracking-wide">
               {t("profile.regularityTitle")}
-            </h2>
+            </h3>
             <p className="text-micro text-muted-foreground mt-1">
               {t("profile.regularitySubtitle")}
             </p>
@@ -412,18 +409,18 @@ export function ProfileActivity({ races }: { races: RaceActivityRow[] }) {
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4">
           {regularity.map((s) => (
             <div key={s.label} className="min-w-0 flex flex-col">
-              <p className="text-micro uppercase tracking-wide text-muted-foreground font-semibold leading-tight min-h-[2.6em]">
+              <p className="font-garage text-sm font-semibold uppercase tracking-wide text-muted-foreground leading-tight min-h-[2.6em]">
                 {s.label}
               </p>
               <p
                 className={cn(
-                  "text-2xl font-black tabular-nums leading-none",
+                  "font-garage text-[34px] font-semibold tabular-nums leading-none",
                   s.accent
                 )}
               >
                 {s.value}
                 {s.suffix && (
-                  <span className="text-sm font-bold opacity-70 ml-0.5">
+                  <span className="ml-1 text-base text-muted-foreground">
                     {s.suffix}
                   </span>
                 )}
@@ -438,5 +435,6 @@ export function ProfileActivity({ races }: { races: RaceActivityRow[] }) {
         </div>
       </Card>
     </div>
+    </section>
   );
 }

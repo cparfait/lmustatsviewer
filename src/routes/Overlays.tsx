@@ -507,7 +507,7 @@ export function Overlays() {
         if (!defs.length) return null;
         return (
           <section key={fam} className="mb-6">
-            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <h2 className="text-xs text-muted-foreground mb-2">
               {t(`overlays.family.${fam}`)}
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -750,7 +750,7 @@ function OverlaySettingsDrawer({
             <h2 className="truncate text-base font-bold leading-tight">{t(`overlays.items.${id}.title`)}</h2>
             <div className="truncate text-xs text-muted-foreground">{t(`overlays.items.${id}.desc`)}</div>
           </div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{activeLabel(s)}</span>
+          <span className="text-xs text-muted-foreground">{activeLabel(s)}</span>
           <Switch checked={s.enabled} onCheckedChange={onToggle} aria-label={t("overlays.active")} />
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onClose} aria-label={t("overlays.back")}>
             <X className="h-4 w-4" />
@@ -926,7 +926,7 @@ function OverlaySettingsDrawer({
 function DrawerSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="mb-1 px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{title}</h3>
+      <h3 className="text-xs text-muted-foreground mb-1 px-2">{title}</h3>
       {children}
     </section>
   );

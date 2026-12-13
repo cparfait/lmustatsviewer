@@ -21,7 +21,7 @@ export function SessionMultipliersBadge({ rest }: { rest: LmuRestLive | null | u
       className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/30 px-6 py-1.5 text-xs"
       title={t("live.sessionMultHint")}
     >
-      <span className="inline-flex items-center gap-1.5 font-semibold text-muted-foreground uppercase tracking-wider text-micro">
+      <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
         <Gauge className="h-3.5 w-3.5 text-primary" />
         {t("live.sessionMultLabel")}
       </span>

@@ -50,6 +50,7 @@ import { run as runContactsRisk } from "./suites/contactsRisk.suite";
 import { run as runFieldPitStops } from "./suites/fieldPitStops.suite";
 import { run as runStints } from "./suites/stints.suite";
 import { run as runOverlayPit } from "./suites/overlayPit.suite";
+import { run as runGameReplay } from "./suites/gameReplay.suite";
 
 runPure();
 runCoach();
@@ -89,6 +90,7 @@ runFreeCommands();
 runFieldPitStops();
 runStints();
 runOverlayPit();
+runGameReplay();
 runContactsRisk();
 void (async () => {
   await runVoice();

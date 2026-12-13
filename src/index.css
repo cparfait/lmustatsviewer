@@ -251,6 +251,12 @@
   * {
     border-color: var(--color-border);
   }
+  /* Icônes (lucide) : trait un peu plus fin partout, même épaisseur d'une page à l'autre
+     (pilote design 2026-12-13). Les icônes de 12 px gardent le trait d'origine, lisible. */
+  /* Seulement le trait par défaut : un `strokeWidth` choisi exprès reste tel quel. */
+  svg.lucide[stroke-width="2"]:not(.h-3):not(.size-3) {
+    stroke-width: 1.75;
+  }
   /* Réserve en permanence la gouttière de la scrollbar verticale : l'apparition
      d'une barre de défilement (pages plus hautes que l'écran) ne réduit plus la
      largeur utile → aucun décalage horizontal du contenu centré (mx-auto). */

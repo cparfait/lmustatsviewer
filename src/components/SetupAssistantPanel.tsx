@@ -209,7 +209,7 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
       <p className="text-xs text-muted-foreground">{t("setupAssistant.oneAtATime")}</p>
 
       <div className="border-t border-border/60 pt-3 flex flex-col gap-2">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-primary">{t("setupAssistant.verdictTitle")}</h4>
+        <h4 className="font-garage text-base font-semibold uppercase tracking-wide text-foreground">{t("setupAssistant.verdictTitle")}</h4>
         <ul className="text-xs text-muted-foreground list-disc pl-5">
           <li>{t("setupAssistant.check1")}</li>
           <li>{t("setupAssistant.check2")}</li>

@@ -14,7 +14,7 @@ import { filterRaces, highlights, recurring, summarize } from "@/lib/career";
 import { recommend, applyStep, nextVersionName, stepsFor } from "@/lib/setupAssistant";
 import { trackSun, trackGeo, isNight } from "@/lib/racePlan/sun";
 import { planStints, clock, fullStintLaps, hm, type PlanInput } from "@/lib/racePlan/stintPlan";
-import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, type PrepState } from "@/lib/racePlan/prep";
+import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, fuelAtMult, migratePrepMap, sessionMult, type PrepState } from "@/lib/racePlan/prep";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import type { PitMenuItem } from "@/lib/api";
 
@@ -91,7 +91,7 @@ export function run(): void {
   section("plan.measures");
   {
     const m1 = mergeMeasures(undefined, { lapS: 100, bestS: 99, fuelPerLap: 3.2 });
-    eq(m1, { lapS: 100, lapN: 1, bestS: 99, fuelPerLap: 3.2 }, "première mesure");
+    eq(m1, { lapS: 100, lapN: 1, bestS: 99, fuelPerLap: 3.2, fuelX1: true }, "première mesure (conso marquée x1)");
     const m2 = mergeMeasures(m1, { lapS: 102, bestS: 100, wearPerLap: 1.5 });
     eq([m2.lapS, m2.lapN, m2.bestS, m2.wearPerLap], [101, 2, 99, 1.5], "moyenne du rythme, meilleur tour au minimum");
     ok(mergeMeasures(m2, { fuelPerLap: 3.2, bestS: 105 }) === m2, "rien de neuf : même objet (pas d'écriture)");
@@ -99,6 +99,25 @@ export function run(): void {
     let avg = mergeMeasures(undefined, { lapS: 100 });
     for (let i = 0; i < 40; i++) avg = mergeMeasures(avg, { lapS: 110 });
     ok(avg.lapN === LAP_AVG_MAX && avg.lapS! > 109, "moyenne glissante : suit l'évolution du rythme");
+  }
+
+  section("plan.fuelMult");
+  {
+    eq([sessionMult(2), sessionMult(0), sessionMult(null), sessionMult(25), sessionMult(NaN)], [2, 1, 1, 1, 1], "multiplicateur lisible, sinon x1");
+    const m = mergeMeasures(undefined, { fuelPerLap: 3, energyPerLap: 0.04 });
+    eq(fuelAtMult(m, 2), { fuelPerLap: 6, energyPerLap: 0.08 }, "essais x1 → course x2 : conso doublée");
+    eq(fuelAtMult(m, null), { fuelPerLap: 3, energyPerLap: 0.04 }, "multiplicateur inconnu : x1");
+    eq(fuelAtMult({ energyPerLap: 0.3, fuelX1: true }, 5).energyPerLap, 1, "énergie plafonnée à 100 %/tour");
+    eq(fuelAtMult({ fuelPerLap: 3 }, 2), {}, "valeur sans marque d'unité : ignorée");
+    const legacy: Record<string, PrepState> = {
+      "Spa::A": { ...emptyPrep(), fuel: 3, m: { fuelPerLap: 6, energyPerLap: 0.08, wearPerLap: 1.2, lapS: 130 } },
+      "Spa::B": { ...emptyPrep(), m: { fuelPerLap: 3, fuelX1: true } },
+      "Spa::C": emptyPrep(),
+    };
+    const mig = migratePrepMap(legacy);
+    eq(mig["Spa::A"].m, { wearPerLap: 1.2, lapS: 130 }, "ancienne conso (multiplicateur inconnu) oubliée, le reste gardé");
+    eq(mig["Spa::A"].fuel, 3, "progression gardée");
+    ok(mig["Spa::B"] === legacy["Spa::B"] && mig["Spa::C"] === legacy["Spa::C"], "valeurs x1 et états vides inchangés");
   }
 
   section("plan.stop");

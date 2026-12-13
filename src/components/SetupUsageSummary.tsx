@@ -2,12 +2,14 @@
  * Ce qu'un setup a roulé (reconnu en piste) : tours, sec / pluie, course / qualif /
  * essais, meilleur tour propre et ses secteurs. Aperçu rapide et fiche setup.
  * Setup à plusieurs versions : liste dépliable des versions (date de 1re apparition).
+ * Conseils de setup donnés par l'app pour ce setup : suivis ou non, et le rythme qui a suivi.
  */
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ChevronRight, Gauge } from "lucide-react";
 import type { SetupStats } from "@/lib/api";
+import { SetupAdviceFollow } from "@/components/SetupAdviceFollow";
 import { formatDateShort, formatDateTime, formatSectorSeconds, formatTime } from "@/lib/utils";
 
 export function SetupUsageSummary({ stats }: { stats: SetupStats | null | undefined }) {
@@ -114,6 +116,7 @@ export function SetupUsageSummary({ stats }: { stats: SetupStats | null | undefi
       {stats.last_driven != null && (
         <p className="text-muted-foreground">{t("lab.stats.last", { date: formatDateTime(stats.last_driven) })}</p>
       )}
+      <SetupAdviceFollow setupId={stats.setup_id} />
     </div>
   );
 }

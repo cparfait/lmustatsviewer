@@ -72,3 +72,27 @@ export class GearingTracker {
     return [...this.laps];
   }
 }
+
+/**
+ * Boîte réglable ou non (rapports fixes) : LMU fige les rapports de certaines classes.
+ * Relevé sur les `.svm` du jeu (UserData/player/Settings, 13 fichiers, déc. 2026) :
+ *  - GT3 (Vantage, BMW M4) et LMP3 (Adess) : `FinalDriveSetting`, `Gear1..6Setting`
+ *    tous « Fixed » → rapports fixes ;
+ *  - Hypercar (A424, BMW M Hybrid V8) : jeux de rapports (`RatioSetSetting` « Short »…)
+ *    et rapports chiffrés → réglable au garage ;
+ *  - LMP2 (Oreca ELMS et WEC) : jeu « Low Speed » et rapports chiffrés → réglable ;
+ *  - GTE (Vantage) et Innovative (Camaro G56) : rapports chiffrés → réglable.
+ * Un setup lu dont tous les rapports sont « Fixed » (ou N/A) l'emporte sur la classe.
+ */
+const FIXED_CLASSES = new Set(["GT3", "LMP3"]);
+const GEAR_KEY = /^(FinalDrive|Gear\d+)Setting$/i;
+const FIXED_TEXT = /^(n\/a|non-adjustable|fixed|nicht einstellbar|non r[ée]glable)$/i;
+
+export function gearboxFixed(
+  radioCls: string,
+  svm?: { sections: { params: { key: string; comment: string | null }[] }[] } | null,
+): boolean {
+  const gears = svm?.sections.flatMap((s) => s.params).filter((p) => GEAR_KEY.test(p.key)) ?? [];
+  if (gears.length) return gears.every((p) => FIXED_TEXT.test((p.comment ?? "").trim()));
+  return FIXED_CLASSES.has(radioCls);
+}

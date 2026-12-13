@@ -33,6 +33,7 @@ import {
 } from "@/lib/ai/coachSetup";
 import { CAR_CLASS_LABELS } from "@/lib/staticData";
 import { baseName, createSetupVersion, freeName, safeSetupName } from "@/lib/setupVersion";
+import { recordSetupAdvice } from "@/lib/setupAdvice";
 import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
@@ -277,6 +278,8 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
       const setupType = profile === "qualif" ? "Qualif" : "Course";
       let copy: SetupEntry;
       if (base.kind === "file" && base.entry) {
+        // Suivi : les crans du plan, notés sur le setup de départ.
+        if (draft.baseSvm) await recordSetupAdvice({ entry: base.entry, svm: draft.baseSvm, patches, source: "coach" });
         copy = await createSetupVersion({
           entry: base.entry,
           patches,

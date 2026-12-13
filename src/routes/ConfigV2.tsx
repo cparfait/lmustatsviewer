@@ -135,6 +135,7 @@ import { MAX_VOICE_VOLUME, pttBeep } from "@/lib/radioFx";
 import { VoiceMessagesModal } from "@/components/VoiceMessagesModal";
 import { VoiceIntroModal } from "@/components/VoiceIntroModal";
 import { SpotterCommandsModal } from "@/components/SpotterCommandsModal";
+import { MutedCornersRow } from "@/components/config/MutedCornersRow";
 import { INTENTS } from "@/lib/spotterCommands";
 import { HelpTip, Tip, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import {
@@ -2258,6 +2259,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       checked={radioQuietZones}
                       onChange={(v) => void useAppStore.getState().setRadioQuietZones(v)}
                     />
+<MutedCornersRow />
 <ToggleRow
                       icon={<Repeat className="h-4 w-4" />}
                       label={t("config.radioReplay")}

@@ -325,6 +325,8 @@ interface QueueItem {
   audio?: AudioBuffer;
   /** Requête à la voix en ligne en vol : reprise telle quelle, jamais payée deux fois. */
   cloudPending?: Promise<AudioBuffer | null>;
+  /** Échéance d'origine, gardée quand un virage muet a repoussé la péremption. */
+  baseExpiry?: number;
 }
 
 /**
@@ -409,6 +411,45 @@ const FIT_MAX_WAIT_MS = 5000;
  * le texte à dire, pour vérifier que la phrase finit avant le prochain freinage.
  */
 let busyGate: ((text?: string) => boolean) | null = null;
+/**
+ * Gardes supplémentaires nommées (ex. « amis qui parlent sur Discord ») : vraie =
+ * la voie est prise. Même règle que `busyGate` : seule la parole non critique attend.
+ */
+const extraGates = new Map<string, () => boolean>();
+/**
+ * Gardes qui **suspendent la péremption** tant qu'elles retiennent la file (virage muet :
+ * l'annonce attend la sortie du virage au lieu d'être jetée), au plus `HOLD_EXPIRY_MAX_MS`.
+ */
+const expiryHolders = new Set<string>();
+const HOLD_EXPIRY_MAX_MS = 15_000;
+
+/**
+ * Pose (ou retire avec `null`) une garde nommée, indépendante de `setSpeechGate`.
+ * `holdExpiry` : tant qu'elle est vraie, les annonces retenues ne périment pas.
+ */
+export function setExtraSpeechGate(name: string, gate: (() => boolean) | null, holdExpiry = false) {
+  if (gate) {
+    extraGates.set(name, gate);
+    if (holdExpiry) expiryHolders.add(name);
+    else expiryHolders.delete(name);
+  } else {
+    expiryHolders.delete(name);
+    if (extraGates.delete(name)) void pump();
+  }
+}
+
+/** Une garde « sans péremption » retient-elle la file en ce moment ? */
+function expiryHeld(): boolean {
+  for (const name of expiryHolders) {
+    try {
+      if (extraGates.get(name)?.()) return true;
+    } catch {
+      /* garde en erreur : ignorée */
+    }
+  }
+  return false;
+}
+
 /** Le pilote parle (push-to-talk tenu) : rien de non critique ne démarre. */
 let driverTalking = false;
 /** Instant de la prise de parole (0 = personne), pour l'expiration ci-dessous. */
@@ -498,6 +539,13 @@ function laneFree(now: number, text?: string): boolean {
     }
   }
   if (now < channelHoldUntil) return false;
+  for (const g of extraGates.values()) {
+    try {
+      if (g()) return false;
+    } catch {
+      /* garde en erreur : ignorée */
+    }
+  }
   try {
     return !busyGate?.(text);
   } catch {
@@ -1266,8 +1314,14 @@ async function pump() {
   // Purge des périmés. Une annonce importante qui n'a jamais pu passer (file
   // retenue, pilote occupé) a droit à une seconde chance, une seule.
   const alive: QueueItem[] = [];
+  const held = expiryHolders.size > 0 && expiryHeld();
   for (const it of queue) {
     if (it.expiry > now) alive.push(it);
+    // Virage muet : l'annonce non critique attend la sortie, elle n'est pas jetée.
+    // Échéance repoussée d'un instant à chaque passage : à la sortie du virage, il lui
+    // reste de quoi partir ; au plus HOLD_EXPIRY_MAX_MS au-delà de l'échéance d'origine.
+    else if (held && PRIORITY_RANK[it.priority] < PRIORITY_RANK.critical && now - (it.baseExpiry ?? it.expiry) < HOLD_EXPIRY_MAX_MS)
+      alive.push({ ...it, baseExpiry: it.baseExpiry ?? it.expiry, expiry: now + 2000 });
     else if (replayEnabled && it.opts?.retryIfLost && !it.retried) {
       alive.push({ ...it, retried: true, expiry: now + it.ttl });
     }

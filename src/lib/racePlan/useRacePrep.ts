@@ -11,7 +11,7 @@ import { useAppStore } from "@/stores/app";
 import { engineer } from "@/lib/engineer/state";
 import { TyreWearTracker, wheelWear } from "@/lib/engineer/tyres";
 import { energyPerLap } from "@/lib/engineer/answers";
-import { emptyPrep, mergeMeasures, PrepTracker, type PrepState } from "./prep";
+import { emptyPrep, mergeMeasures, migratePrepMap, PrepTracker, sessionMult, type PrepState } from "./prep";
 
 interface PrepStore {
   byCombo: Record<string, PrepState>;
@@ -46,8 +46,12 @@ export const usePrepStore = create<PrepStore>((set, get) => ({
 
 /** Multiplicateur d'usure de la séance (x1 si inconnu ou hors plage). */
 function wearMultOf(d: LiveData): number {
-  const m = d.extended?.tire_mult;
-  return m != null && m > 0 && m <= 10 ? m : 1;
+  return sessionMult(d.extended?.tire_mult);
+}
+
+/** Multiplicateur de carburant de la séance (`mFuelMult`, x1 si inconnu ou hors plage). */
+export function fuelMultOf(d: LiveData | null | undefined): number {
+  return sessionMult(d?.extended?.fuel_mult);
 }
 
 export function useRacePrep(): void {
@@ -63,7 +67,8 @@ export function useRacePrep(): void {
     void (async () => {
       const raw = await config.get(KEY).catch(() => null);
       try {
-        usePrepStore.setState({ byCombo: JSON.parse(raw || "{}") as Record<string, PrepState> });
+        // Consos d'avant la marque d'unité x1 : oubliées, le prochain tour d'essais les remesure.
+        usePrepStore.setState({ byCombo: migratePrepMap(JSON.parse(raw || "{}") as Record<string, PrepState>) });
       } catch {
         /* carte illisible : on repart de zéro */
       }
@@ -109,9 +114,11 @@ export function useRacePrep(): void {
           const m = mergeMeasures(out.m, {
             lapS: lapDone && tracker.lastClean ? p.last_lap_time : undefined,
             bestS: p.best_lap_time,
-            fuelPerLap: tel?.fuel_consumption,
+            // Conso et énergie rangées en x1, comme l'usure : la feuille de relais les
+            // ramène au multiplicateur de carburant de la séance visée.
+            fuelPerLap: tel && tel.fuel_consumption > 0 ? tel.fuel_consumption / fuelMultOf(d) : undefined,
             fuelCap: tel?.fuel_capacity,
-            energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? (energyPerLap(d) ?? undefined) : undefined,
+            energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? ((energyPerLap(d) ?? 0) / fuelMultOf(d) || undefined) : undefined,
             // Rangée en x1 : à la course, l'ingénieur la ramène au multiplicateur de la séance.
             wearPerLap: wears.length ? Math.max(...wears) / wearMultOf(d) : undefined,
             pitLossS: pitLoss,

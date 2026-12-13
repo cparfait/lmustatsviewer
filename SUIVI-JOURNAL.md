@@ -3,6 +3,19 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-13 (étude, suites T1 et T4) — Radio, questions, carburant, Discord, OBS, météo, conseils de setup
+
+- ✅ Demande de Cris : « fais » (reste de T1 et T4), puis « lance ça aussi » (OBS, météo, conseils de setup, hors rôle, écarts). 7 agents sur fichiers séparés.
+- ✅ Radio en course : délai de grâce du tour annulé, 8 s ou 300 m (`lapFlags.ts`) ; place annoncée une fois tenue (`positionHold.ts`) ; point de reprise du volant (`takeoverBrief.ts`) ; virages muets à la voix et en réglage (`cornerMute.ts`, `mutedCornerStore.ts`, `MutedCornersRow.tsx`).
+- ✅ Questions : politesse et test radio (`courtesy.ts`), « à chaque tour » hors sujets suivis, « tu aurais dû me prévenir » (`whyNotTold.ts`), numéro seul (`carPick.ts`, 45 s), redite ciblée (`recall.ts`, 80 phrases / 10 min), boîte fixe en GT3 et LMP3 (`gearing.ts`, relevé sur 13 `.svm`), menu des stands refusé si `control` ≠ 0, hors rôle sans IA (`offRole.ts`, 22 cas négatifs).
+- ✅ Carburant et énergie des essais rangés en x1 (`fuel_mult`), remultipliés dans la feuille de stratégie. Attente quand Discord, TeamSpeak ou Mumble parlent (`voiceChatHold.ts`, crête des sessions audio dans `audio_duck.rs`).
+- ✅ Scènes OBS automatiques (`obs_scenes.rs`, WebSocket v5, mot de passe dans le coffre Windows). Garde sur la prévision météo (`forecastGuard.ts`, ligne `forecast-check` au journal). Conseils de setup suivis (`setup_advice.rs`, `SetupAdviceFollow.tsx`).
+- ❌ Écarts par repères : pas mesurable, aucun enregistrement de séance ; outil `scripts/gap-refresh.mjs` prêt. « Rends la place » : les `trace_*.txt` ont `PlaceDiff` toujours à 0 et pas de nom. Volant TR010 : aucune source. McLaren 720S : le jeu la nomme lui-même « 720S LMGT3 Evo », rien à corriger.
+- ✅ `npm test` 24 351 réussis, 0 échec ; typage : les 5 erreurs connues. Changelog 1.0.11 : 12 entrées.
+- ⏳ Rien d'essayé en jeu : délai de grâce, zone muette, seuil Discord (0,03), OBS, énergie au multiplicateur, conseil suivi sur une V2.
+
+📋 Prochaine étape : essais en jeu ; enregistrer une course en ligne et lancer `node scripts/gap-refresh.mjs` pour trancher les écarts par repères.
+
 ### 2026-12-13 (étude, lots T) — Fin de la relecture, fiabilité, contrôle IA, stands partiels, voix du jeu (D-74)
 
 - ✅ Demande de Cris : « termine-les », puis « fais tout ce qui n'est pas fini en T2 et T3 ». Relecture terminée en 4 lots (rapports privés `docs/prive/…/T1` à `T4`). Le décompte de 421 était faux : 22 modules n'avaient jamais été cités, ils sont lus (T4).
@@ -77,6 +90,7 @@
   - `play/5` (Lusail, sans `metadata`) répond 500. « Regarder » est grisé pour ces replays, avec un message.
 - ⚠️ Plantage du jeu (Fatal Error 11) sur `setCamera` demandé depuis la vue cockpit d'ouverture d'un replay (`cameraName` vide). Le changement de caméra est maintenant refusé dans cet état. Le passage automatique en caméras TV demandé par Cris n'est pas fait.
 - ✅ Classement : « Vous n'avez pas encore de temps dans cette classe » centré sur les colonnes vides (demande de Cris).
+- ✅ Classement : les secteurs du tour record (S1 · S2 · S3) s'affichent sous le temps du record, à la demande de Cris (« les secteurs du meilleur pilote »). Ils viennent de `s1`/`s2`/`s3` de la liste `combos`, déjà renvoyés par le serveur ; rien n'a changé côté API.
 
 📋 Prochaine étape : depuis l'app relancée, cliquer le clap d'un incident de Barcelona Q1 2 ou d'une course de Watkins Glen. Vérifier le saut 5 s avant, la voiture suivie et la barre de contrôle. Ensuite, la proposition « secteurs » du Classement (page verrouillée : attendre le choix de Cris).
 
@@ -105,6 +119,8 @@
 - ✅ Meilleur résultat / meilleure progression : une seule course → sa séance ; plusieurs → `/sessions?ids=…` (nouveau filtre `ids` dans `SessionFilters`, entiers seulement, test `ids_filter_keeps_only_given_sessions`). Pastille « N courses choisies » avec ✕ « Tout afficher » ; le filtre de version est ignoré pour ces séances.
 - ✅ Sessions : le filtre Mode affichait « Multiplayer / Race Weekend » → `settingLabel` (En ligne / Week-end).
 - ✅ Bouton « Réinitialiser » des barres de filtres (6 pages) en couleur d'accent, sans cadre : il n'apparaît que quand un filtre est posé.
+- ✅ `CarImage` : l'image du jeu (cache `car-images/`) est désormais préférée aux rendus livrés `public/cars/`, gardés en attente et en secours — plusieurs avaient perdu leur aileron au détourage (Oreca 07, BMW M Hybrid V8, Ligier JS P325, Ginetta, TR010). Image résolue gardée en mémoire : affichée d'emblée aux rendus suivants. Changelog 1.0.11.
+- ✅ Profil : 3ᵉ carte « Catégorie favorite » dans le bandeau (classe qui cumule le plus de sessions, `ClassFrame` en grand, « N % des sessions »), cliquable vers `/sessions?class=`. Clé `profile.favClass`.
 - ✅ Profil : le bandeau ne saute plus à l'ouverture — favoris collés au nom, objectifs poussés à droite (`ml-auto` déplacé), `WeeklyGoalsCard` attend toutes ses cibles (`Promise.all`) avant de s'afficher, image et ligne de livrée de la voiture favorite à hauteur fixe.
 - ✅ `FilterField` : le gros cadre du dernier filtre cliqué (focus resté après choix à la souris) ne s'affiche plus qu'au clavier (`has-[:focus-visible]` au lieu de `focus-within`).
 - ✅ `FilterField` : un filtre choisi est coloré en entier (intitulé et valeur), plus seulement son cadre.

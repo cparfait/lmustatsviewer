@@ -44,6 +44,7 @@ export const FREE_COMMANDS: FreeCommand[] = [
   { key: "Rate", accepts: among("rateUseful", "rateUseless", "rateLate", "rateWrong") },
   { key: "Alarm", accepts: among("alarm") },
   { key: "Note", accepts: among("voiceNote") },
+  { key: "Corner", accepts: among("cornerMute", "cornerUnmute") },
   { key: "Pit", accepts: (i) => PIT_CMDS.has(i) },
 ];
 

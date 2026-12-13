@@ -142,6 +142,44 @@ pub struct DuckStatus {
     pub ducked: bool,
 }
 
+// ── Voix des amis (Discord, TeamSpeak, Mumble) ──────────────────────────────
+//
+// Lecture seule du niveau de crête des sessions audio des messageries vocales
+// (`IAudioMeterInformation` par session) : l'ingénieur attend que la voix se
+// taise (décision côté front, `src/lib/voiceChatHold.ts`). Rien n'est modifié.
+
+/// Exécutables de messagerie vocale écoutés (comparaison en minuscules).
+const VOICE_CHAT_PROCESSES: &[&str] = &[
+    "discord.exe",
+    "discordptb.exe",
+    "discordcanary.exe",
+    "ts3client_win64.exe",
+    "ts3client_win32.exe",
+    "teamspeak.exe",
+    "mumble.exe",
+];
+
+fn is_voice_chat_process(image_name: &str) -> bool {
+    let n = image_name.to_ascii_lowercase();
+    VOICE_CHAT_PROCESSES.iter().any(|g| *g == n)
+}
+
+/// Crête la plus forte des sessions lues (0..=1, valeurs illisibles ignorées).
+fn max_peak(peaks: &[f32]) -> f32 {
+    peaks.iter().copied().filter(|p| p.is_finite()).map(|p| p.clamp(0.0, 1.0)).fold(0.0, f32::max)
+}
+
+/// Niveau de sortie des messageries vocales, sondé par le front (~10 Hz).
+#[derive(Debug, Clone, Copy, Serialize, Default, PartialEq)]
+pub struct VoiceChatLevel {
+    /// L'API audio de Windows répond.
+    pub available: bool,
+    /// Sessions audio de messagerie vocale trouvées.
+    pub sessions: u32,
+    /// Crête la plus forte (0..=1) au moment de la lecture.
+    pub peak: f32,
+}
+
 fn marker_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|d| d.join(MARKER_FILE))
 }
@@ -395,6 +433,11 @@ mod worker {
         out
     }
 
+    /// Partagé avec la lecture des crêtes des messageries vocales.
+    pub(super) fn image_name(pid: u32) -> Option<String> {
+        process_image_name(pid)
+    }
+
     /// Nom de l'exécutable d'un processus (`Le Mans Ultimate.exe`).
     fn process_image_name(pid: u32) -> Option<String> {
         unsafe {
@@ -410,7 +453,108 @@ mod worker {
     }
 }
 
+/// Thread COM dédié à la lecture des crêtes : séparé du ducking (qui énumère
+/// toutes les sessions à chaque commande) pour rester léger à 10 Hz. La liste des
+/// sessions est mise en cache et rafraîchie toutes les 2 s ; le thread ne
+/// travaille qu'à la demande (aucune boucle quand le réglage est coupé).
+#[cfg(target_os = "windows")]
+mod voice_meter {
+    use super::*;
+    use std::sync::mpsc::{self, Receiver, Sender};
+    use std::sync::OnceLock;
+    use std::time::{Duration, Instant};
+
+    use windows::core::Interface;
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+    use windows::Win32::Media::Audio::{
+        eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2,
+        IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+
+    const REFRESH: Duration = Duration::from_secs(2);
+
+    pub(super) fn sample() -> Option<VoiceChatLevel> {
+        static TX: OnceLock<Sender<Sender<VoiceChatLevel>>> = OnceLock::new();
+        let tx = TX.get_or_init(|| {
+            let (tx, rx) = mpsc::channel();
+            if let Err(e) = std::thread::Builder::new().name("voice-chat-meter".into()).spawn(move || run(rx)) {
+                crate::app_error!("thread voice-chat-meter : {e}");
+            }
+            tx
+        });
+        let (reply, rx) = mpsc::channel();
+        tx.send(reply).ok()?;
+        rx.recv_timeout(Duration::from_millis(80)).ok()
+    }
+
+    fn run(rx: Receiver<Sender<VoiceChatLevel>>) {
+        let com_ok = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+        let enumerator: Option<IMMDeviceEnumerator> =
+            if com_ok { unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.ok() } else { None };
+        let mut meters: Vec<IAudioMeterInformation> = Vec::new();
+        let mut refreshed: Option<Instant> = None;
+        while let Ok(reply) = rx.recv() {
+            let Some(en) = enumerator.as_ref() else {
+                let _ = reply.send(VoiceChatLevel::default());
+                continue;
+            };
+            if refreshed.map_or(true, |t| t.elapsed() >= REFRESH) {
+                meters = voice_meters(en);
+                refreshed = Some(Instant::now());
+            }
+            let peaks: Vec<f32> = meters.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).collect();
+            let _ = reply.send(VoiceChatLevel { available: true, sessions: meters.len() as u32, peak: max_peak(&peaks) });
+        }
+    }
+
+    /// Compteurs de crête des sessions (non expirées) des messageries vocales.
+    fn voice_meters(enumerator: &IMMDeviceEnumerator) -> Vec<IAudioMeterInformation> {
+        let mut out = Vec::new();
+        let mut names: HashMap<u32, Option<String>> = HashMap::new();
+        unsafe {
+            let Ok(devices) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else { return out };
+            for i in 0..devices.GetCount().unwrap_or(0) {
+                let Ok(device) = devices.Item(i) else { continue };
+                let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+                let Ok(list) = manager.GetSessionEnumerator() else { continue };
+                for j in 0..list.GetCount().unwrap_or(0) {
+                    let Ok(ctl) = list.GetSession(j) else { continue };
+                    if ctl.GetState().map(|s| s == AudioSessionStateExpired).unwrap_or(true) {
+                        continue;
+                    }
+                    let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
+                    let pid = ctl2.GetProcessId().unwrap_or(0);
+                    if pid == 0 {
+                        continue;
+                    }
+                    let name = names.entry(pid).or_insert_with(|| worker::image_name(pid));
+                    if !name.as_deref().is_some_and(is_voice_chat_process) {
+                        continue;
+                    }
+                    if let Ok(m) = ctl.cast::<IAudioMeterInformation>() {
+                        out.push(m);
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
 // ── Commandes ────────────────────────────────────────────────────────────────
+
+/// Niveau de crête des messageries vocales (Discord, TeamSpeak, Mumble). Sondé
+/// par le front seulement quand « attendre quand mes amis parlent » est actif.
+#[tauri::command]
+pub fn voice_chat_level() -> VoiceChatLevel {
+    #[cfg(target_os = "windows")]
+    {
+        voice_meter::sample().unwrap_or_default()
+    }
+    #[cfg(not(target_os = "windows"))]
+    VoiceChatLevel::default()
+}
 
 /// Baisse le son du jeu : `level` = fraction retirée (0..=0.95).
 #[tauri::command]
@@ -533,6 +677,23 @@ mod tests {
         let s = duck_status();
         println!("{first:?} / {s:?}");
         assert!(!s.ducked);
+    }
+
+    #[test]
+    fn voice_chat_process_match() {
+        assert!(is_voice_chat_process("Discord.exe"));
+        assert!(is_voice_chat_process("ts3client_win64.exe"));
+        assert!(is_voice_chat_process("TeamSpeak.exe"));
+        assert!(is_voice_chat_process("mumble.exe"));
+        assert!(!is_voice_chat_process("Le Mans Ultimate.exe"));
+        assert!(!is_voice_chat_process("DiscordUpdate.exe"));
+    }
+
+    #[test]
+    fn peak_is_max_of_readable() {
+        assert_eq!(max_peak(&[]), 0.0);
+        assert_eq!(max_peak(&[0.1, 0.4, f32::NAN, 0.2]), 0.4);
+        assert_eq!(max_peak(&[3.0, -1.0]), 1.0);
     }
 
     #[test]

@@ -5,16 +5,19 @@ import { live } from "@/lib/api";
 /**
  * Image (rendu) d'une voiture.
  *
- * 1. Rendu livré `public/cars/<slug>.png` (modèles connus de `cars.json`).
- * 2. À défaut (voiture absente, nouveau DLC…), image servie **par le jeu**
- *    (`/rest/race/car/{id}/image`), mise en cache sur le PC par le backend :
- *    une fois téléchargée, elle s'affiche même jeu fermé.
+ * 1. Image **du jeu** quand elle existe (rendu officiel complet), mise en cache
+ *    sur le PC par le backend : une fois téléchargée, elle s'affiche même jeu fermé.
+ *    Préférée aux rendus livrés depuis 2026-12 : plusieurs de ceux-ci ont perdu
+ *    leur aileron au détourage (Oreca 07, BMW M Hybrid V8, Ligier JS P325…).
+ * 2. En attendant ou à défaut : rendu livré `public/cars/<slug>.png`.
  * 3. Sinon : rien (composant discret par nature).
  */
 type Source = { kind: "static"; src: string } | { kind: "game"; src: string } | { kind: "none" };
 
 /** Réponses du jeu déjà obtenues pendant la session (évite un aller-retour par affichage). */
 const gameImages = new Map<string, Promise<string | null>>();
+/** Images du jeu déjà résolues : affichées d'emblée, sans passer par le rendu livré. */
+const gameResolved = new Map<string, string>();
 
 function gameImage(carName: string): Promise<string | null> {
   let p = gameImages.get(carName);
@@ -23,7 +26,8 @@ function gameImage(carName: string): Promise<string | null> {
     gameImages.set(carName, p);
     // Un échec n'est pas définitif : le jeu peut être lancé plus tard.
     p.then((url) => {
-      if (!url) gameImages.delete(carName);
+      if (url) gameResolved.set(carName, url);
+      else gameImages.delete(carName);
     });
   }
   return p;
@@ -40,18 +44,17 @@ export function CarImage({
   // Voiture affichée : une réponse arrivée après un changement de voiture est ignorée.
   const current = useRef(carName);
   current.current = carName;
-  const [source, setSource] = useState<Source>(() =>
-    slug ? { kind: "static", src: `/cars/${slug}.png` } : { kind: "none" },
-  );
+  const initial = (): Source => {
+    const known = gameResolved.get(carName);
+    if (known) return { kind: "game", src: known };
+    return slug ? { kind: "static", src: `/cars/${slug}.png` } : { kind: "none" };
+  };
+  const [source, setSource] = useState<Source>(initial);
 
-  // Reset quand la voiture change ; sans slug, on demande directement au jeu.
+  // Reset quand la voiture change ; l'image du jeu remplace le rendu livré dès qu'elle arrive.
   useEffect(() => {
-    if (slug) {
-      setSource({ kind: "static", src: `/cars/${slug}.png` });
-      return;
-    }
-    setSource({ kind: "none" });
-    if (!carName) return;
+    setSource(initial());
+    if (!carName || gameResolved.has(carName)) return;
     let alive = true;
     gameImage(carName).then((url) => {
       if (alive && url) setSource({ kind: "game", src: url });
@@ -62,6 +65,12 @@ export function CarImage({
   }, [slug, carName]);
 
   const onError = () => {
+    if (source.kind === "game") {
+      // Fichier du cache illisible : on revient au rendu livré.
+      gameResolved.delete(carName);
+      setSource(slug ? { kind: "static", src: `/cars/${slug}.png` } : { kind: "none" });
+      return;
+    }
     if (source.kind !== "static") {
       setSource({ kind: "none" });
       return;

@@ -59,6 +59,8 @@ import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
 import { coachRecentDiagnostics } from "@/lib/coach/service";
 import { paceOf } from "./endgame";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
+import { gearboxFixed } from "./gearing";
+import { carTyres, type CarPickWhat } from "./carPick";
 
 /** « box », « je rentre » (toutes langues, texte normalisé) : accusé du box sans ambiguïté. */
 const EXPLICIT_BOX = / (box|boxing|pitting|rentre|entro|rein|rientro) /;
@@ -77,6 +79,8 @@ export interface AnswerOpts {
   classPositions?: boolean;
   /** Unité des pressions dites à la radio. */
   pressureUnit?: PressureUnit;
+  /** Boîte non réglable d'après le setup chargé (`.svm` lu) ; absent : selon la classe. */
+  gearFixed?: boolean;
 }
 
 const inSession = (d: LiveData | null): d is LiveData =>
@@ -379,6 +383,31 @@ function biasLine(t: Tr, b: BiasAdvice): string | null {
   if (b.verdict === "forward") return tv(t, "live.spBiasForward", { front: b.front.toFixed(1), to: b.to.toFixed(1), n: b.perLap });
   if (b.verdict === "keep") return tv(t, "live.spBiasKeep", { front: b.front.toFixed(1) });
   return null;
+}
+
+/**
+ * Réponse à « la 7 : l'écart, son chrono ou ses pneus ? » (`carPick.ts`) pour la voiture
+ * `no` : l'écart est la fiche de la voiture ; le chrono, ses derniers / meilleurs tours ;
+ * les pneus, d'après son dernier arrêt lu dans le jeu.
+ */
+export function carPickAnswer(what: CarPickWhat, data: LiveData | null, no: string, t: Tr, o: AnswerOpts): string {
+  const e: Entities = { carNo: no };
+  if (what === "gap") return answerIntent("carInfo", data, t, { ...o, entities: e, norm: no });
+  if (!inSession(data)) return t(noSessionKey(data));
+  const car = findCited(data, e, no);
+  if (!car) return t("live.spCarUnknown", { no });
+  if (car.is_player) return t("live.spCarIsYou");
+  const name = t("live.spCarNo", { no });
+  if (what === "lap") {
+    const last = lapVoice(car.last_lap_time, t);
+    const best = lapVoice(car.best_lap_time, t);
+    if (!last && !best) return tv(t, "live.spCarLapNone", { car: name });
+    return tv(t, "live.spCarLap", { car: name, last: last || best, best: best || last });
+  }
+  const ty = carTyres(data, car);
+  if (!ty) return tv(t, "live.spCarTyresUnknown", { car: name, stops: car.num_pitstops });
+  if (ty.laps == null) return tv(t, "live.spCarTyresChanged", { car: name, changed: ty.changed });
+  return tv(t, "live.spCarTyres", { car: name, laps: ty.laps, changed: ty.changed });
 }
 
 export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr, o: AnswerOpts): string {
@@ -860,13 +889,16 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "gearing": {
       const a = gearAdvice(engineer.gearing.history(), d.telemetry?.max_gears ?? 0);
+      // Rapports fixes (GT3, LMP3, ou setup lu « Fixed ») : constat seulement, aucun
+      // réglage de boîte à proposer. Sinon, conseil d'étagement à faire au garage.
+      const fixed = o.gearFixed ?? gearboxFixed(radioClass(me?.vehicle_class ?? ""));
       switch (a.verdict) {
         case "short":
-          return tv(t, "live.spGearShort", { s: a.limiterS.toFixed(1) });
+          return tv(t, fixed ? "live.spGearShortFixed" : "live.spGearShort", { s: a.limiterS.toFixed(1) });
         case "topUnused":
-          return tv(t, "live.spGearTopUnused");
+          return tv(t, fixed ? "live.spGearTopUnusedFixed" : "live.spGearTopUnused");
         case "long":
-          return tv(t, "live.spGearLong", { pct: a.pct });
+          return tv(t, fixed ? "live.spGearLongFixed" : "live.spGearLong", { pct: a.pct });
         case "ok":
           return tv(t, "live.spGearOk");
         default:
@@ -1010,6 +1042,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       return t("live.aSpotterStart");
     case "thanks":
       return tv(t, "live.spThanks");
+    case "radioCheck":
+      return tv(t, "live.spRadioCheck");
     case "sideCheck":
       // Normalement répondue tout de suite par `ask.ts` ; ici pour deux questions à la fois.
       return tv(t, SIDE_ANSWER_KEYS[sideAnswer(sideReader.read(), sideClockS())]);
@@ -1099,6 +1133,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     // Actions (menu des stands, réveil, note vocale) : exécutées dans `ask.ts`.
     case "alarm":
     case "voiceNote":
+    case "cornerMute":
+    case "cornerUnmute":
     case "pitFuelEnd":
     case "pitFuelAdd":
     case "pitEnergy":

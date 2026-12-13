@@ -1,4 +1,5 @@
 import { normalize } from "@/lib/engineer/router";
+import { isRadioCheck, isThanks } from "@/lib/engineer/courtesy";
 
 type BasicReply = "testGreeting" | "testIdentity" | "testCapabilities" | "testRadio" | "testThanks";
 export type FirstRunReply = BasicReply | "testNeedsAi";
@@ -62,5 +63,10 @@ const aliases: Record<string, Record<BasicReply, RegExp>> = {
 export function firstRunReply(question: string, lang: string): BasicReply | undefined {
   const patterns = aliases[lang.slice(0, 2).toLowerCase()] ?? aliases.en;
   const heard = normalize(question.replace(/[¿¡]/g, ""), lang);
-  return (Object.keys(patterns) as BasicReply[]).find((key) => patterns[key].test(heard));
+  const exact = (Object.keys(patterns) as BasicReply[]).find((key) => patterns[key].test(heard));
+  if (exact) return exact;
+  // « Merci chef », « tu m'entends bien ? » : politesses autour du mot (`courtesy.ts`).
+  if (isThanks(heard, lang)) return "testThanks";
+  if (isRadioCheck(heard, lang)) return "testRadio";
+  return undefined;
 }

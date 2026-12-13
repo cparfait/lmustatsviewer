@@ -21,6 +21,8 @@ import type {
   RestUsed,
 } from "@/lib/api";
 import { NO_CHANGE, NOT_AVAILABLE } from "@/lib/pitMenuText";
+import { fromGameNodes } from "@/lib/engineer/forecast";
+import { checkForecast, forecastContext, forecastLogLine, ForecastWatch } from "@/lib/engineer/forecastGuard";
 
 /** État d'une voiture selon le jeu (par numéro de voiture, sinon par nom), ou null. */
 export function rivalState(
@@ -161,8 +163,51 @@ export function enrichLive(d: LiveData): LiveData {
     }
   }
 
+  guardGameForecast(d, used);
+
   d.rest_used = used;
   return d;
+}
+
+const forecastWatch = new ForecastWatch();
+
+/**
+ * Prévision du jeu en ligne / après le vert (`forecastGuard.ts`) : écartée de la
+ * trame si l'observation la contredit, marquée « possible » en ligne si rien ne
+ * la corrobore. Un relevé par séance part au journal.
+ */
+function guardGameForecast(d: LiveData, used: RestUsed): void {
+  used.forecast = null;
+  const sc = d.session;
+  const rest = d.rest;
+  if (!sc || !rest || !d.weather) return;
+  const nodes = gameForecast(rest, sc.session);
+  if (!nodes) return;
+  const frac = sc.end_et > 0 ? Math.min(1, Math.max(0, sc.session_time / sc.end_et)) : 0;
+  const wetTrend = forecastWatch.sample(`${sc.track}|${sc.session}`, sc.session_time, d.weather.path_wetness_avg);
+  const obs = { airTempC: d.weather.air_temp, rain: d.weather.rain, wetness: d.weather.path_wetness_avg, wetTrend };
+  const ctx = forecastContext(d);
+  const check = checkForecast(fromGameNodes(nodes), frac, sc.end_et, obs, ctx);
+  used.forecast = check.verdict;
+  if (ctx !== "offline-pre" && forecastWatch.shouldLog(sc.session_time, check.verdict)) {
+    const line = forecastLogLine(ctx, check, obs, { track: sc.track, session: sc.session, frac, gameMode: sc.game_mode, phase: sc.game_phase });
+    writeForecastLog(line);
+  }
+  if (check.verdict === "rejected") d.rest = withoutGameForecast(rest);
+}
+
+/** Copie du pont sans prévision (écran des stands et météo du week-end). */
+export function withoutGameForecast(rest: LmuRestLive): LmuRestLive {
+  const pit = rest.pit?.data ? { ...rest.pit, data: { ...rest.pit.data, forecast: [] } } : rest.pit;
+  const weather = rest.weather?.data ? { ...rest.weather, data: { practice: [], qualify: [], race: [] } } : rest.weather;
+  return { ...rest, pit, weather };
+}
+
+/** Journal local (fichier `applog.rs` dans l'app, console ailleurs) ; ne lève jamais. */
+function writeForecastLog(line: string): void {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  console.info(`[forecast] ${line}`);
+  void import("@/lib/api").then((m) => m.appLog.write("info", "forecast", line)).catch(() => {});
 }
 
 /** Nœuds de prévision du jeu pour la séance en cours (≥ 2), sinon null. */
@@ -302,7 +347,8 @@ export function restContextLines(d: LiveData): string[] {
     const pct = ["start", "25%", "50%", "75%", "finish"];
     out.push(
       `Game weather forecast (session ${fc.length === 5 ? "start→finish" : "nodes"}): ` +
-        fc.map((n, i) => `${pct[i] ?? i} ${Math.round(n.temperature)}°C rain ${Math.round(n.rain_chance)}%`).join(" · "),
+        fc.map((n, i) => `${pct[i] ?? i} ${Math.round(n.temperature)}°C rain ${Math.round(n.rain_chance)}%`).join(" · ") +
+        (d.rest_used?.forecast === "possible" ? " — online, not confirmed by the observed weather: say it is only possible" : ""),
     );
   }
   const mult = sessionMultipliers(rest);

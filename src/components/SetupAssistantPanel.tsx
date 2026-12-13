@@ -12,6 +12,7 @@ import { applyStep, appliedDelta, PHASED, recommend, stepsFor, unknownLevers, ty
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
 import { applyToWorkingVersion } from "@/lib/setupVersion";
+import { recordSetupAdvice } from "@/lib/setupAdvice";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
 import { ChassisMeasuresPanel } from "@/components/ChassisMeasuresPanel";
 import { formatTime } from "@/lib/utils";
@@ -89,6 +90,8 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
       // La note dit les crans vraiment écrits (près d'une butée, « +2 » n'en écrit qu'un).
       const done = appliedDelta(patches, r.values) || r.dir * steps;
       const sign = `${done > 0 ? "+" : "−"}${Math.abs(done)}`;
+      // Suivi : noté avant l'écriture (empreinte du setup tel qu'il était).
+      await recordSetupAdvice({ entry, svm, patches, source: "assistant" });
       // Version de travail pas encore roulée : modifiée sur place ; sinon nouvelle version.
       const { setup, reused } = await applyToWorkingVersion({
         entry,

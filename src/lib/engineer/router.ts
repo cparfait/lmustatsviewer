@@ -23,7 +23,9 @@ import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
 import { quietUntilLap, topicOf } from "./radioTopics";
 import { parseAlarm } from "./alarm";
+import { isRadioCheck, isThanks } from "./courtesy";
 import { dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
+import { parseCornerCommand } from "./cornerMute";
 
 /** Intentions du routeur libre (spotter + intentions à paramètres). */
 export type AnswerIntent =
@@ -41,6 +43,8 @@ export type AnswerIntent =
   | "lapsDone"
   // « Merci », « c'est tout » : simple accusé, jamais d'IA.
   | "thanks"
+  // « Tu m'entends bien ? » : test radio, réponse locale.
+  | "radioCheck"
   // Spotter de proximité réglé à la voix.
   | "spotterOff"
   // Présence du coach réglée à la voix.
@@ -90,6 +94,9 @@ export type AnswerIntent =
   // Réveil radio et note vocale du virage (actions).
   | "alarm"
   | "voiceNote"
+  // Virages muets (« silence au virage 3 », « tu peux reparler au virage 3 »).
+  | "cornerMute"
+  | "cornerUnmute"
   // Menu des stands à la voix (actions, écritures dans le jeu).
   | PitCmd;
 
@@ -111,6 +118,7 @@ export const RADIO_COMMANDS = new Set<AnswerIntent>([
   "rateLate",
   "rateWrong",
   "thanks",
+  "radioCheck",
   "spotterOff",
   "spotterOn",
   "coachLess",
@@ -890,7 +898,7 @@ const WATCH_TRIGGERS: Record<string, string[]> = {
   es: ["avisame cuando", "avisame si", "dime cuando", "alertame cuando", "avisa cuando"],
   de: ["sag mir wenn", "sag mir bescheid wenn", "sag bescheid wenn", "warn mich wenn", "melde dich wenn", "gib mir bescheid wenn"],
   it: ["dimmi quando", "avvisami quando", "avvisami se", "fammi sapere quando", "fammi sapere se", "avvertimi quando", "avvertimi se", "segnalami quando"],
-  pt: ["me avisa quando", "me avise quando", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando"],
+  pt: ["me avisa quando", "me avise quando", "avisa me quando", "avise me quando", "avisa me se", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando"],
 };
 
 const W = {
@@ -1381,11 +1389,22 @@ export function route(text: string, lang: string): Route {
   }
   // « J'ai quelqu'un à gauche ? » : sécurité, motif strict, avant tout le reste.
   if (isSideCheck(text, norm, lang)) return { ...empty, intent: "sideCheck", candidates: ["sideCheck"] };
+  // Politesses entourées de mots d'adresse (« merci chef », « super, merci beaucoup »,
+  // « tu m'entends bien ? ») : la phrase entière doit en être une (`courtesy.ts`).
+  if (isThanks(norm, lang)) return { ...empty, intent: "thanks", candidates: ["thanks"] };
+  if (isRadioCheck(norm, lang)) return { ...empty, intent: "radioCheck", candidates: ["radioCheck"] };
   // Actions à motif strict : menu des stands, réveil, note vocale du virage.
   // Silence demandé avec un sujet (« ne me parle plus de la météo ») ou une durée
   // (« tais-toi pendant 3 tours ») : sans cette règle, la phrase était jugée ambiguë
   // avec la question météo, ou pas comprise du tout. Avant les ordres du stand :
   // « tais-toi pour 3 tours » n'est pas « de l'essence pour 3 tours ».
+  // Virage muet (« ne me parle pas dans ce virage », « silence au virage 3 ») : avant le
+  // silence général, qui prendrait « silence » pour toute la radio.
+  const corner = parseCornerCommand(norm, lang);
+  if (corner) {
+    const id = corner.mute ? "cornerMute" : "cornerUnmute";
+    return { ...empty, intent: id, candidates: [id] };
+  }
   const quiet = radioQuietRequest(norm, lang);
   if (quiet) return { ...empty, intent: quiet, candidates: [quiet] };
   const pit = parsePitCommand(norm, lang);

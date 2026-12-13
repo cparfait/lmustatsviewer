@@ -6,6 +6,7 @@
  */
 
 import { section, ok, eq, approx } from "../assert";
+import { VoiceChatHold, BUSY_WINDOW_MS, FORCED_WINDOW_MS, MAX_HOLD_MS, RESUME_MS } from "@/lib/voiceChatHold";
 import { effectiveExtras, raceKindOf, ENDURANCE_MIN_S } from "@/lib/radioAuto";
 import { DEFAULT_EXTRAS, parsePreset } from "@/lib/radioSettings";
 import { BrakeMap, driverBusy, QUIET_BEFORE_BRAKE_M } from "@/lib/engineer/focus";
@@ -643,6 +644,8 @@ function cloudPrepSuite() {
     "vDebriefDq",
     "vRecallIntro",
     "vArrivalCommunityTop",
+    // Morceau du résumé de reprise du volant (`takeoverBrief.ts`), jamais dit seul.
+    "vTakeoverDamage",
   ]);
   const catalog = new Map(VOICE_MESSAGE_GROUPS.flatMap((g) => g.items.map((m) => [m.key, m] as const)));
   for (const k of [...prios.keys()]) if (catalog.get(k)?.vars.length || NOT_ALONE.has(k)) prios.delete(k);
@@ -913,13 +916,15 @@ function cloudSegmentsSuite() {
     const list = entries(b);
     const lex = buildLexicon(lang, list, (s) => s);
     const inv = new Set(segmentInventory(lex));
-    ok(inv.size > 200 && inv.size < 1_100, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
+    // Plafond relevé avec le résumé de reprise du volant et les réponses des virages muets.
+    ok(inv.size > 200 && inv.size < 1_200, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
     // Plafond relevé avec les annonces du ratio carburant, les réponses chiffrées du stand (1.0.11),
     // puis les 6 formulations du coach par virage (D-49), puis jusqu'à 8 formulations (D-50),
     // puis les 3 tournures des conseils locaux (pousser, rythme, relais, puis TC, ABS,
-    // répartition, blocages, dépassement, undercut, boîte).
-    ok(chars < 23_000, `${lang} : préparation bon marché (${chars} caractères)`);
+    // répartition, blocages, dépassement, undercut, boîte), puis le résumé de reprise du
+    // volant et les virages muets.
+    ok(chars < 25_000, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;
@@ -1103,7 +1108,54 @@ function autoProfileSuite() {
   eq(parsePreset("custom"), "custom", "personnalisé lu");
 }
 
+/** « Attendre quand mes amis parlent » : décision pure, échantillons à 10 Hz. */
+function voiceChatHoldSuite() {
+  section("radio.voiceChatHold");
+  const feed = (h: VoiceChatHold, from: number, to: number, peak: (t: number) => number | null) => {
+    let held = false;
+    for (let t = from; t <= to; t += 100) {
+      h.push(t, peak(t));
+      held = h.holding(t);
+    }
+    return held;
+  };
+  {
+    const h = new VoiceChatHold();
+    ok(!feed(h, 0, 1000, () => 0.001), "silence : l'ingénieur parle");
+    ok(feed(h, 1100, 3000, () => 0.2), "voix au-dessus du seuil : il attend");
+    h.push(3100, 0);
+    ok(h.holding(3100) && h.holding(3000 + RESUME_MS - 50), "attente juste après la fin de la voix");
+    ok(!h.holding(3000 + RESUME_MS + 10), "reprise 0,9 s après la fin");
+    ok(!feed(h, 4000, 5000, () => null), "lecture impossible : silence");
+  }
+  {
+    const h = new VoiceChatHold();
+    // Conversation animée : voix 60 % du temps, sans silence de 0,9 s.
+    const chat = (t: number) => (t % 1000 < 600 ? 0.2 : 0);
+    ok(feed(h, 0, MAX_HOLD_MS - 200, chat), "longue conversation : retenue jusqu'à 20 s");
+    ok(!feed(h, MAX_HOLD_MS - 100, MAX_HOLD_MS + 100, chat), "20 s : l'ingénieur parle quand même");
+    ok(!feed(h, MAX_HOLD_MS + 200, MAX_HOLD_MS + FORCED_WINDOW_MS - 200, chat), "fenêtre d'au moins 8 s");
+    ok(feed(h, MAX_HOLD_MS + FORCED_WINDOW_MS + 100, MAX_HOLD_MS + FORCED_WINDOW_MS + 500, chat), "puis il peut attendre de nouveau");
+  }
+  {
+    const h = new VoiceChatHold();
+    // Musique : active 90 % du temps sur 30 s → ignorée.
+    const music = (t: number) => (t % 1000 < 900 ? 0.3 : 0);
+    feed(h, 0, BUSY_WINDOW_MS + 500, music);
+    ok(h.busySource(BUSY_WINDOW_MS + 500), "source active > 70 % sur 30 s : musique ou stream");
+    ok(!feed(h, BUSY_WINDOW_MS + 600, BUSY_WINDOW_MS + 5000, music), "musique ignorée : l'ingénieur parle");
+    const h2 = new VoiceChatHold();
+    ok(!h2.busySource(0), "rien d'observé : pas de source continue");
+    feed(h2, 0, 10_000, () => 0.3);
+    ok(!h2.busySource(10_000), "10 s de voix : fenêtre pas pleine, pas jugée");
+    const talk = (t: number) => (t % 10_000 < 5000 ? 0.2 : 0);
+    feed(h2, 10_100, 40_000, talk);
+    ok(!h2.busySource(40_000), "conversation à 50 % : prise en compte");
+  }
+}
+
 export function run() {
+  voiceChatHoldSuite();
   autoProfileSuite();
   focusSuite();
   policySuite();

@@ -26,6 +26,7 @@ import {
   privateSession,
 } from "@/lib/lmuRest";
 import { fromGameNodes, pickForecast } from "@/lib/engineer/forecast";
+import { checkForecast, forecastContext, forecastLogLine, ForecastWatch, type ForecastObs } from "@/lib/engineer/forecastGuard";
 import { AlertLatch } from "@/lib/engineer/alertLatch";
 import { route } from "@/lib/engineer/router";
 import { defaultPhrases, matchIntent } from "@/lib/spotterCommands";
@@ -167,13 +168,13 @@ export function run(): void {
   {
     const d = enrichLive(live({ rest: rest({ pit: field(pit({ fuel_per_lap: 3.2 })) }) }));
     eq(d.session!.end_et, 21605, "durée de séance connue sans mEndET");
-    eq(d.rest_used, { fuel: "game", sessionEnd: "game" }, "sources signalées");
+    eq(d.rest_used, { fuel: "game", sessionEnd: "game", forecast: "trusted" }, "sources signalées");
     approx(d.telemetry!.fuel_consumption, 3.2, 1e-9, "conso du jeu avant mesure");
     approx(d.telemetry!.fuel_laps_remaining, 50 / 3.2, 1e-9, "autonomie recalculée");
     const again = enrichLive(d);
     ok(again === d && again.telemetry!.fuel_consumption === 3.2, "idempotent");
     const quiet = enrichLive(live({ rest: null }));
-    eq(quiet.rest_used, { fuel: null, sessionEnd: null }, "pont absent : rien ne change");
+    eq(quiet.rest_used, { fuel: null, sessionEnd: null, forecast: null }, "pont absent : rien ne change");
     eq(quiet.session!.end_et, 0, "pont absent : end_et intact");
     const shm = enrichLive(live({ session: { ...live().session!, end_et: 3600 } }));
     eq(shm.session!.end_et, 3600, "mémoire partagée prioritaire quand elle sait");
@@ -188,6 +189,58 @@ export function run(): void {
     eq(pickForecast(fromGameNodes(game!), wet, true, 0, 30)?.source, "wet", "jeu incohérent (air 30 °C) : .wet validé");
     eq(pickForecast(fromGameNodes(game!), wet, false, 0, 30), null, "rien de cohérent : silence");
     eq(gameForecast(rest({ pit: field(pit(), "stale") }), 1), null, "prévision périmée : ignorée");
+  }
+
+  section("forecastGuard : prévision du jeu en ligne / après le vert");
+  {
+    const node = (rain: number, temp = 18, sky = 8) => ({ Humidity: 60, RainChance: rain, Sky: sky, Temperature: temp });
+    const dryThenRain = [node(0), node(0), node(60), node(80), node(10)];
+    const obs = (o: Partial<ForecastObs> = {}): ForecastObs => ({ airTempC: 18, rain: 0, wetness: 0, wetTrend: null, ...o });
+    const sess = live().session!;
+    eq(forecastContext({ session: { ...sess, game_phase: 3 }, standings: [] }), "offline-pre", "solo avant le vert");
+    eq(forecastContext({ session: { ...sess, game_phase: 5 }, standings: [] }), "offline-green", "solo après le vert");
+    eq(forecastContext({ session: { ...sess, game_mode: 2 }, standings: [] }), "online", "client en ligne");
+    eq(forecastContext({ session: { ...sess, game_mode: 0 }, standings: [{ control: 2 }] as LiveData["standings"] }), "online", "pilote distant : en ligne");
+    // Avant le vert hors ligne : rien ne change (le contrôle de température reste dans pickForecast).
+    eq(checkForecast(dryThenRain, 0, 3600, obs({ rain: 0.5 }), "offline-pre").verdict, "trusted", "avant le vert : inchangé");
+    eq(checkForecast(dryThenRain, 0, 3600, obs(), "offline-green").verdict, "trusted", "solo en vert, cohérente : gardée");
+    eq(checkForecast(dryThenRain, 0, 3600, obs({ rain: 0.4 }), "offline-green").reason, "rain-unforecast", "il pleut, elle dit sec : écartée");
+    eq(checkForecast([node(90), node(90)], 0, 3600, obs(), "offline-green").reason, "rain-missing", "elle dit pluie forte, piste sèche : écartée");
+    eq(checkForecast([node(90), node(90)], 0, 3600, obs({ wetness: 0.3 }), "offline-green").verdict, "trusted", "piste mouillée : pas de contradiction");
+    eq(checkForecast(dryThenRain, 0, 3600, obs({ airTempC: 24 }), "online").reason, "temp", "en ligne, air incohérent : écartée");
+    eq(checkForecast(dryThenRain, 0, 3600, obs({ airTempC: NaN }), "online").verdict, "rejected", "en ligne, pas de mesure : écartée");
+    eq(checkForecast(dryThenRain, 0, 3600, obs(), "online").verdict, "possible", "en ligne, sec et pluie annoncée plus tard : possible");
+    eq(checkForecast(dryThenRain, 0.35, 3600, obs({ wetTrend: 0.05 }), "online").verdict, "confirmed", "piste qui s'humidifie avant la pluie annoncée : confirmée");
+    eq(checkForecast(dryThenRain, 0, 3600, obs({ wetTrend: 0.05 }), "online").verdict, "possible", "pluie annoncée trop loin : la tendance ne suffit pas");
+    eq(checkForecast([node(70), node(70)], 0, 3600, obs({ rain: 0.3, wetness: 0.4 }), "online").verdict, "confirmed", "il pleut et elle le dit : confirmée");
+
+    // Bout en bout : enrichLive écarte la prévision contredite en ligne et la marque « possible » sinon.
+    const onlineRest = rest({ pit: field(pit({ forecast: [0, 0, 60, 80, 10].map((r) => ({ rain_chance: r, temperature: 18, sky: 8, humidity: 55 })) })) });
+    const base = { ...live().session!, end_et: 3600, game_mode: 2 };
+    const ok1 = enrichLive(live({ session: base, rest: onlineRest }));
+    eq(ok1.rest_used?.forecast, "possible", "en ligne, cohérente : possible");
+    ok(!!gameForecast(ok1.rest, 1), "possible : prévision gardée");
+    ok(restContextLines(ok1).some((l) => l.includes("only possible")), "contexte IA : dit « possible »");
+    const wetLive = live({ session: { ...base, track: "Other" }, rest: onlineRest });
+    wetLive.weather = { ...wetLive.weather!, rain: 0.4, path_wetness_avg: 0.3 };
+    const bad = enrichLive(wetLive);
+    eq(bad.rest_used?.forecast, "rejected", "il pleut, elle dit sec : écartée");
+    eq(gameForecast(bad.rest, 1), null, "écartée : plus de prévision du jeu dans la trame");
+    ok((bad.rest?.pit.data?.energy_per_lap ?? 0) > 0, "le reste de l'écran des stands est intact");
+
+    // Journal : une ligne par séance au plus.
+    const w = new ForecastWatch();
+    w.sample("A|10", 10, 0);
+    eq(w.shouldLog(10, "possible"), false, "pas tout de suite");
+    eq(w.shouldLog(200, "possible"), true, "après 2 min d'observation");
+    eq(w.shouldLog(300, "rejected"), false, "une seule ligne par séance");
+    w.sample("A|11", 5, 0);
+    eq(w.shouldLog(5, "rejected"), true, "nouvelle séance, contradiction : tout de suite");
+    const t = new ForecastWatch();
+    [0, 10, 20, 30, 40, 50].forEach((x) => t.sample("B|10", x, 0));
+    approx(t.sample("B|10", 60, 0.06)!, 0.06, 1e-9, "tendance d'humidité sur 1 min");
+    const line = forecastLogLine("online", checkForecast(dryThenRain, 0, 3600, obs(), "online"), obs(), { track: "Spa", session: 10, frac: 0, gameMode: 2, phase: 5 });
+    ok(line.startsWith("forecast-check ctx=online verdict=possible") && line.includes("observed air=18.0C"), "ligne de journal lisible");
   }
 
   section("lmuRest.brakePads / PadWearTracker");

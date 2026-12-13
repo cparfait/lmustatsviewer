@@ -1382,6 +1382,8 @@ export interface RestSettingBound {
 export interface RestUsed {
   fuel: "measured" | "game" | null;
   sessionEnd: "live" | "game" | null;
+  /** Verdict sur la prévision du jeu (`forecastGuard.ts`) ; null sans prévision. */
+  forecast?: "trusted" | "confirmed" | "possible" | "rejected" | null;
 }
 
 /** Voiture proche, exprimée dans le repère du joueur (`live::NearbyCar`). */
@@ -2252,7 +2254,18 @@ export const gameAudio = {
   /** Rend au jeu son volume d'origine. */
   unduck: () => invoke<void>("unduck_game_audio"),
   status: () => invoke<DuckStatus>("duck_status"),
+  /** Crête de sortie des messageries vocales (Discord, TeamSpeak, Mumble), lecture seule. */
+  voiceChatLevel: () => invoke<VoiceChatLevel>("voice_chat_level"),
 };
+
+/** Niveau de sortie des messageries vocales (`audio_duck.rs`). */
+export interface VoiceChatLevel {
+  available: boolean;
+  /** Sessions audio de messagerie vocale trouvées. */
+  sessions: number;
+  /** Crête la plus forte (0-1). */
+  peak: number;
+}
 
 /** Journal de l'application (`applog.rs`) et rapport de bug local. */
 export const appLog = {

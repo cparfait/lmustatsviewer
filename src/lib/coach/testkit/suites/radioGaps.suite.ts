@@ -342,12 +342,36 @@ export function run(): void {
   section("lapFlags");
   {
     const c = new LapCancelWatch();
-    eq(c.update(5, 2, false), false, "nouveau tour valide");
-    eq(c.update(5, 2, false), false, "toujours valide");
-    eq(c.update(5, 0, false), true, "tour annulé");
-    eq(c.update(5, 0, false), false, "dit une fois");
-    eq(c.update(6, 0, false), false, "tour suivant déjà invalide : rien");
-    eq(c.update(7, undefined, false), false, "drapeau inconnu");
+    eq(c.update(5, 2, false, 0, 100), null, "nouveau tour valide");
+    eq(c.update(5, 2, false, 1, 150), null, "toujours valide");
+    eq(c.update(5, 0, false, 2, 200), null, "baisse : en attente (délai de grâce)");
+    eq(c.update(5, 0, false, 9, 400), null, "7 s et 200 m : pas encore");
+    eq(c.update(5, 0, false, 10, 420), 5, "8 s tenues : tour annulé");
+    eq(c.update(5, 0, false, 12, 500), null, "dit une fois");
+    eq(c.update(6, 0, false, 13, 10), null, "tour suivant déjà invalide : rien");
+    eq(c.update(7, undefined, false, 14, 10), null, "drapeau inconnu");
+    // Baisse fugace (vibreur) : le drapeau remonte avant la fin du délai.
+    const g = new LapCancelWatch();
+    g.update(3, 2, false, 0, 0);
+    eq(g.update(3, 1, false, 1, 100), null, "baisse fugace");
+    eq(g.update(3, 2, false, 3, 160), null, "remonté : rien");
+    eq(g.update(3, 2, false, 20, 900), null, "toujours rien ensuite");
+    // Distance : 300 m parcourus suffisent, même en moins de 8 s.
+    const m = new LapCancelWatch();
+    m.update(4, 2, false, 0, 0);
+    m.update(4, 0, false, 1, 1000);
+    eq(m.update(4, 0, false, 3, 1250), null, "250 m : pas encore");
+    eq(m.update(4, 0, false, 4, 1310), 4, "310 m tenus : annoncé");
+    // Coupure juste avant la ligne : tenue jusqu'au tour suivant → le tour bouclé est annoncé.
+    const l = new LapCancelWatch();
+    l.update(8, 2, false, 0, 4000);
+    l.update(8, 0, false, 1, 4100);
+    eq(l.update(9, 2, false, 2, 20), 8, "baisse tenue jusqu'à la ligne : tour 8 annoncé");
+    // Aux stands pendant l'attente : rien.
+    const s2 = new LapCancelWatch();
+    s2.update(2, 2, false, 0, 0);
+    s2.update(2, 0, false, 1, 10);
+    eq(s2.update(2, 0, true, 20, 900), null, "aux stands : oublié");
     const r = new TyresReadyWatch();
     eq(r.update([40, 40, 40, 40], false), false, "pneus froids");
     eq(r.update([72, 71, 75, 70], false), true, "pneus dans la fenêtre");

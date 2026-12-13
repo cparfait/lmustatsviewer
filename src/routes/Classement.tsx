@@ -111,11 +111,18 @@ interface Row {
   leader?: RecordHolder | null;
   /** Meilleur temps du combo (record, tous pilotes). */
   record?: number | null;
+  /** Secteurs du tour record (null si le jeu ne les a pas écrits). */
+  recordSectors?: [number, number, number] | null;
   /**
    * Classement où le joueur n'a pas de temps (même circuit jamais roulé) : affiché pour voir les
    * meilleurs temps de toutes les classes (`combo.car_model` = voiture du record).
    */
   other?: boolean;
+}
+
+/** Temps de secteur : secondes à trois décimales, ou m:ss.fff au-delà d'une minute. */
+function fmtSector(v: number): string {
+  return v >= 60 ? formatTime(v) : v.toFixed(3);
 }
 
 /** Ordre des classes de l'app (SUIVI §3.6) ; une classe inconnue passe en dernier. */
@@ -1488,7 +1495,21 @@ async function fetchMyPositions({
   // Pilote du record de chaque combo : une seule requête, mêmes filtres que les positions.
   const leaders = new Map<string, RecordHolder>();
   const records = new Map<string, number>();
-  type ServerCombo = { track: string; track_course: string; car_class: string; best: number; best_car: string; best_driver?: RecordHolder };
+  const recordSectors = new Map<string, [number, number, number]>();
+  type ServerCombo = {
+    track: string;
+    track_course: string;
+    car_class: string;
+    best: number;
+    best_car: string;
+    best_driver?: RecordHolder;
+    /** Secteurs du tour record. */
+    s1?: number | null;
+    s2?: number | null;
+    s3?: number | null;
+  };
+  const sectorsOf = (c: ServerCombo): [number, number, number] | null =>
+    c.s1 != null && c.s2 != null && c.s3 != null && c.s1 > 0 && c.s2 > 0 && c.s3 > 0 ? [c.s1, c.s2, c.s3] : null;
   let serverCombos: ServerCombo[] = [];
   try {
     const list = await community.get<{ combos: ServerCombo[] }>("combos", extra);
@@ -1497,6 +1518,8 @@ async function fetchMyPositions({
       const k = recordKey(c.track, c.track_course, c.car_class);
       if (c.best_driver) leaders.set(k, c.best_driver);
       records.set(k, c.best);
+      const sec = sectorsOf(c);
+      if (sec) recordSectors.set(k, sec);
     }
   } catch {
     /* colonne vide : les positions restent affichées */
@@ -1513,6 +1536,7 @@ async function fetchMyPositions({
           pos: await community.get<CommunityPosition>("combos/position", { ...q, time: combo.best }).catch(() => null),
           leader: leaders.get(recordKey(combo.track, combo.track_course, combo.car_class)) ?? null,
           record: records.get(recordKey(combo.track, combo.track_course, combo.car_class)) ?? null,
+          recordSectors: recordSectors.get(recordKey(combo.track, combo.track_course, combo.car_class)) ?? null,
         };
       }),
     );
@@ -1530,6 +1554,7 @@ async function fetchMyPositions({
       pos: null,
       leader: c.best_driver ?? null,
       record: c.best,
+      recordSectors: sectorsOf(c),
       other: true,
     });
   }
@@ -2175,6 +2200,15 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             </TableCell>
                             <TableCell className="px-2 py-1.5 text-right font-mono font-semibold">
                               {r.record != null ? formatTime(r.record) : "—"}
+                              {/* Secteurs du tour record (demande de Cris). */}
+                              {r.recordSectors && (
+                                <span
+                                  className="block whitespace-nowrap text-micro font-normal text-muted-foreground"
+                                  title={t("leaderboard.recordSectorsTip")}
+                                >
+                                  {r.recordSectors.map((v, i) => `S${i + 1} ${fmtSector(v)}`).join(" · ")}
+                                </span>
+                              )}
                             </TableCell>
                             {/* Essai 2026-12-13 : sans temps à toi dans cette classe, les colonnes du
                                 joueur tiennent en une case grise (plus de tirets alignés). */}

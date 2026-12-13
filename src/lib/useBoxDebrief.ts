@@ -17,7 +17,8 @@ import { analyzeBalance, carMatches, circuitMatches, type BalanceReport, type Pr
 import { FLAG_BOX_DEBRIEF, useConfigFlag } from "@/lib/configFlag";
 import { fresh } from "@/lib/lmuRest";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
-import { recommend, type Recommendation } from "@/lib/setupAssistant";
+import { applyStep, recommend, type Recommendation } from "@/lib/setupAssistant";
+import { recordSetupAdvice } from "@/lib/setupAdvice";
 import { learnableEntries, learnForCar, svmOfEntry } from "@/lib/setupNotches";
 import { engineerVoiceActive } from "@/lib/engineer/sideCallouts";
 import { speak } from "@/lib/voice";
@@ -108,6 +109,8 @@ async function buildProposal(d: LiveData, report: BalanceReport): Promise<Debrie
   ).catch(() => undefined);
   const recs = recommend(svm, w.symptom, w.phase, w.regime, bounds, 3, table);
   const rec = recs.find((r) => !r.atLimit) ?? null;
+  // Suivi : le conseil du box est noté avec le setup roulé (jugé à la version suivante).
+  if (rec) void recordSetupAdvice({ entry, svm, patches: applyStep(svm, rec), source: "box" });
   return { ...base, entry, svm, rec, allAtLimit: !rec && recs.length > 0 };
 }
 

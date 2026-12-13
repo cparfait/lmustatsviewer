@@ -18,6 +18,8 @@ const ACTIONS = new Set<string>([
   "repeat",
   "alarm",
   "voiceNote",
+  "cornerMute",
+  "cornerUnmute",
   ...PIT_CMDS,
 ]);
 

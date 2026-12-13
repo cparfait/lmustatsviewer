@@ -43,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WidgetServerSettings } from "@/components/WidgetServerSettings";
+import { ObsSceneSettings } from "@/components/ObsSceneSettings";
 import { OverlayLookDialog } from "@/components/OverlayLookSettings";
 import { OverlayThumb } from "@/components/overlay/OverlayThumb";
 import { VrBanner, VrCopyButton } from "@/components/OverlayVr";
@@ -575,6 +576,10 @@ export function Overlays() {
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
+      </div>
+
+      <div className="mt-2">
+        <ObsSceneSettings />
       </div>
 
       {selected && (

@@ -14,7 +14,7 @@
  *    propre chemin, quelle que soit la dernière question.
  */
 
-export type QuestionKind = "pitCall" | "lapPref" | "crashCheck";
+export type QuestionKind = "pitCall" | "lapPref" | "crashCheck" | "carPick";
 
 export interface OpenQuestion {
   kind: QuestionKind;
@@ -30,6 +30,8 @@ export const QUESTION_TTL_S: Record<QuestionKind, number> = {
   lapPref: 45,
   // « Ça va ? La voiture repart ? » : la réponse vient dans la minute.
   crashCheck: 60,
+  // « La 7 : l'écart, son chrono ou ses pneus ? » (`carPick.ts`).
+  carPick: 45,
 };
 
 export class QuestionBook {

@@ -20,6 +20,7 @@ import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
 import { orderSize, parsePitOrder, pressUnitOf, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
 import { VariantPicker } from "./variants";
+import { playerAtWheel } from "./driverSwap";
 import { loadRatio, pickRatioOption, RATIO_MARGIN } from "./fuelRatio";
 import { loadPlannedStops } from "@/lib/racePlan/planStore";
 import { planStop } from "@/lib/racePlan/stopPlan";
@@ -745,6 +746,7 @@ export async function preparePitCommand(
   }
   if (cmd === "pitPlan") return { text: describeMenu(menu, t) || t("live.pitCmdNoItem") };
   if (!o.allowed) return { text: t("live.pitCmdWritesOff") };
+  if (notAtWheel(data)) return { text: notAtWheelText(t) };
   // « Annule le dernier ordre » : les réglages d'avant reviennent.
   if (cmd === "pitUndo") return lastUndo.length ? { text: "", changes: lastUndo } : { text: t("live.pitCmdNothingToUndo") };
   if (cmd === "pitOrder") return preparePitRequest(parsePitOrder(norm, o.lang ?? "en"), menu, data, norm, t, o.reserveLaps);
@@ -1358,6 +1360,22 @@ export function notesText(notes: PitNote[], t: TFunction): string {
   return [...new Set([...seen.values()].map((n) => notePicker.pick(n.key, String(t(n.key, n.vars ?? {})))))].join(". ");
 }
 
+/**
+ * Le joueur ne conduit pas sa voiture (champ `control` du jeu : 1 IA locale, 2 coéquipier
+ * en relais, 3 replay ; 0 = joueur local) : le menu des stands appartient à celui qui
+ * conduit, l'app n'y écrit rien. Inconnu → on considère que le joueur conduit.
+ */
+export function notAtWheel(data: LiveData | null | undefined): boolean {
+  const me = data?.standings?.find((s) => s.is_player);
+  return !!me && !playerAtWheel(me.control);
+}
+
+const wheelPicker = new VariantPicker();
+/** « Ce n'est pas toi au volant, je ne touche pas au menu » (variantes). */
+export function notAtWheelText(t: TFunction): string {
+  return wheelPicker.pick("live.pitCmdNotAtWheel", String(t("live.pitCmdNotAtWheel")));
+}
+
 /** Ordre déjà structuré (secours IA) : lecture du menu, garde-fous, plan. */
 export async function preparePitOrderFrom(
   order: PitOrder,
@@ -1373,6 +1391,7 @@ export async function preparePitOrderFrom(
     return { text: t("live.pitCmdNoGame") };
   }
   if (!o.allowed) return { text: t("live.pitCmdWritesOff") };
+  if (notAtWheel(data)) return { text: notAtWheelText(t) };
   return preparePitRequest(order, menu, data, norm, t, o.reserveLaps);
 }
 

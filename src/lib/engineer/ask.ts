@@ -90,6 +90,8 @@ import { engineer } from "@/lib/engineer/state";
 import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
+import { cornerHere, findCorner, parseCornerCommand, trackCornerList } from "@/lib/engineer/cornerMute";
+import { useMutedCorners } from "@/lib/engineer/mutedCornerStore";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
@@ -103,6 +105,43 @@ import { firstRunReply, type FirstRunReply } from "@/lib/engineer/firstRunReplie
 import { playOnboardingClip, stopOnboardingNarration } from "@/lib/onboardingNarration";
 import { matchIntent } from "@/lib/spotterCommands";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "@/lib/engineer/sideCheck";
+import { parseRecall, spokenHistory } from "@/lib/engineer/recall";
+import { parseWhyNotTold } from "@/lib/engineer/whyNotTold";
+import { carOnly, carPickGrammar, carPickPending, parseCarPickReply } from "@/lib/engineer/carPick";
+import { isOffRole } from "@/lib/engineer/offRole";
+import { periodicOnceOnly } from "@/lib/engineer/lapReports";
+import { notAtWheel, notAtWheelText } from "@/lib/engineer/pitVoice";
+import { carPickAnswer, type AnswerOpts } from "@/lib/engineer/answers";
+import type { Entities } from "@/lib/engineer/router";
+import { expectAnswer } from "@/lib/engineer/pitOrderFlow";
+import { gearboxFixed } from "@/lib/engineer/gearing";
+import { carNumber, radioClass } from "@/lib/engineer/text";
+import { setups as setupsApi, type SetupEntry } from "@/lib/api";
+import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
+import { svmOfEntry } from "@/lib/setupNotches";
+import { onSpeechEvent } from "@/lib/voice";
+
+// Historique des phrases réellement dites (début de lecture) : redite ciblée
+// (« répète ce que tu as dit sur les pneus », `recall.ts`).
+onSpeechEvent((e) => {
+  if (e.type === "start") spokenHistory.add(e.text, Date.now());
+});
+
+/**
+ * Boîte non réglable d'après le setup chargé (fichier `.svm` relu), sinon `undefined`
+ * (la classe décide alors, `gearboxFixed`). Jamais d'erreur : hors jeu, rien n'est lu.
+ */
+async function loadedGearFixed(data: LiveData | null): Promise<boolean | undefined> {
+  const loaded = loadedSetup(data?.rest)?.setup;
+  if (!loaded?.folder) return undefined;
+  const all = await setupsApi.entries().catch(() => [] as SetupEntry[]);
+  const entry = Array.isArray(all) ? findLoadedEntry(all, loaded) : null;
+  if (!entry) return undefined;
+  const svm = (await setupsApi.getContent(entry.id).catch(() => null)) ?? svmOfEntry(entry);
+  if (!svm) return undefined;
+  const me = data?.standings.find((s) => s.is_player);
+  return gearboxFixed(radioClass(me?.vehicle_class ?? ""), svm);
+}
 
 /** Relecture d'un ordre de stand, avec ses conséquences chiffrées s'il y en a. */
 function confirmText(t: TFunction, what: string, notes?: string): string {
@@ -271,6 +310,31 @@ function commandLabel(t: TFunction, id: string): string {
   const key = `config.spotterCmd${id[0].toUpperCase()}${id.slice(1)}`;
   const label = t(key);
   return label === key ? id : label.split(" (")[0];
+}
+
+/**
+ * Virage muet à la voix : « silence au virage 3 », « ne me parle pas dans ce virage »,
+ * « tu peux reparler au virage 3 ». Mémorisé par circuit (`mutedCornerStore.ts`).
+ */
+function cornerMuteReply(norm: string, lang: string, data: LiveData | null, t: TFunction): string {
+  const cmd = parseCornerCommand(norm, lang);
+  const track = data?.session?.track ?? "";
+  if (!cmd || !track) return t("live.spCornerNoSession");
+  const store = useMutedCorners.getState();
+  // Levée par numéro : pas besoin du tracé.
+  if (!cmd.mute && cmd.n) return t(store.unmute(track, cmd.n) ? "live.spCornerUnmuted" : "live.spCornerNotMuted", { n: cmd.n });
+  const list = trackCornerList(track, data?.track_points ?? [], data?.track_dists ?? []);
+  if (!list.length) return t("live.spCornerNoMap");
+  const tel = data?.telemetry;
+  const c = cmd.n
+    ? findCorner(list, cmd.n)
+    : tel
+      ? cornerHere(list, tel.lap_dist_est || tel.lap_dist, data?.session?.track_length ?? 0)
+      : null;
+  if (!c) return cmd.n ? t("live.spCornerUnknown", { n: cmd.n }) : t("live.spCornerNotHere");
+  if (!cmd.mute) return t(store.unmute(track, c.n) ? "live.spCornerUnmuted" : "live.spCornerNotMuted", { n: c.n });
+  store.mute(track, c);
+  return t("live.spCornerMuted", { n: c.n });
 }
 
 /** La question peut porter sur les plaquettes (intention, supposition ou candidate). */
@@ -478,7 +542,7 @@ What the driver said: "${free}"`,
   if (aboutPads(r)) data = await withGamePads(data);
 
   const norm = r.norm || normalize(strict, lang);
-  const opts = {
+  const opts: AnswerOpts & { entities: Entities; norm: string } = {
     // Perte au stand : temps de voie mesuré + durée de l'arrêt lue dans le jeu (pont REST).
     pitLossSec: effectivePitLoss(data, st0.pitLossSeconds, st0.pitLaneLoss),
     fuelReserveLaps: st0.fuelReserveLaps,
@@ -487,6 +551,45 @@ What the driver said: "${free}"`,
     entities: r.norm ? r.entities : extractEntities(norm, lang),
     norm,
   };
+
+  // Boîte de vitesses : le setup lu dit si les rapports sont réglables.
+  if ((r.intent === "gearing" || r.guess === "gearing") && data) opts.gearFixed = await loadedGearFixed(data);
+
+  // « Répète ce que tu as dit sur les pneus » : la phrase dite la plus récente sur ce
+  // sujet (10 min), jamais inventée. « Répète » seul garde son chemin (dernière phrase).
+  {
+    const topics = r.intent === "repeat" ? null : parseRecall(norm, lang);
+    if (topics) {
+      const hit = spokenHistory.find(topics, lang, Date.now());
+      return say(hit ? hit.text : radioLine(t, "live.spRecallNone"), "local");
+    }
+  }
+  // « Tu aurais dû me prévenir » : l'ingénieur ne sait pas pourquoi une annonce n'est
+  // pas venue ; il le dit et propose l'alerte « préviens-moi », tournure exacte citée.
+  {
+    const why = parseWhyNotTold(norm, lang);
+    if (why !== undefined) {
+      const text = why
+        ? radioLine(t, "live.spWhyNotToldEx", { ex: t(`live.whyEx_${why}`) })
+        : radioLine(t, "live.spWhyNotTold");
+      return say(text, "local");
+    }
+  }
+  // Réponse à « la 7 : l'écart, son chrono ou ses pneus ? » (45 s).
+  {
+    const nowS = performance.now() / 1000;
+    const no = carPickPending.get();
+    const what = no && engineer.questions.isOpen("carPick", nowS) ? parseCarPickReply(norm, lang) : null;
+    if (no && what) {
+      engineer.questions.close("carPick");
+      carPickPending.set(null);
+      return say(carPickAnswer(what, data, no, t, opts), "local");
+    }
+  }
+
+  // Demande hors du rôle (blague, poème, politique, autre sport, météo d'une ville) :
+  // refus local, sans appel IA. Détection prudente (`offRole.ts`) : au doute, on passe.
+  if (free && isOffRole(norm, lang, r.intent)) return say(radioLine(t, "live.spOffRole"), "local");
 
   // Points réguliers (réglage) : « mon écart à chaque tour », « arrête les rappels ».
   if (st0.radioExtras.lapReports && !o.dryRun) {
@@ -511,7 +614,7 @@ What the driver said: "${free}"`,
   }
 
   // Actions asynchrones : menu des stands (écritures dans le jeu), réveil, note vocale.
-  if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote")) {
+  if (r.intent && (PIT_CMDS.has(r.intent) || r.intent === "alarm" || r.intent === "voiceNote" || r.intent === "cornerMute" || r.intent === "cornerUnmute")) {
     if (o.dryRun) return say(t("config.engineerTestCommand", { name: commandLabel(t, r.intent) }), "command");
     if (r.intent === "alarm") {
       const a = parseAlarm(norm, Date.now());
@@ -520,6 +623,7 @@ What the driver said: "${free}"`,
       return say(t("live.spAlarmSet", { label: a.label }), "command");
     }
     if (r.intent === "voiceNote") return say(await saveNoteHere(t), "command");
+    if (r.intent === "cornerMute" || r.intent === "cornerUnmute") return say(cornerMuteReply(norm, lang, data, t), "command");
     const pitO = { allowed: st0.gameWrites, reserveLaps: st0.fuelReserveLaps, lang };
     // Arrêt commencé (voiture arrêtée au box) : le menu ne compte plus pour cet arrêt.
     if (r.intent !== "pitPlan" && data?.player?.pit_state === 3) return say(t("live.pitReqTooLate"), "command");
@@ -575,6 +679,11 @@ What the driver said: "${free}"`,
   // « OK », « d'accord », « reçu » valent un oui quand un ordre attend.
   if (r.intent === "ackBox" && engineer.pitOrders.waiting && !o.dryRun) r = { ...r, intent: "yes" };
   if ((r.intent === "yes" || r.intent === "no") && engineer.pitOrders.waiting && !o.dryRun) {
+    // Relais pris entre la relecture et le « oui » : l'ordre est abandonné, rien n'est écrit.
+    if (r.intent === "yes" && notAtWheel(data)) {
+      await resolvePitOrder(false, data, t);
+      return say(notAtWheelText(t), "command");
+    }
     const answer = await resolvePitOrder(r.intent === "yes", data, t);
     if (answer) return say(answer, "command");
   }
@@ -619,8 +728,10 @@ What the driver said: "${free}"`,
     }
     // Recalcul au moment de parler si la réponse a dû attendre le freinage.
     if (FOLLOW_INTENTS.has(id)) lastAsk = { intent: id, norm, at: performance.now() / 1000 };
-    const fresh = () => live.getData().then((d) => (d?.session ? answerIntent(id, d, t, opts) : ""));
-    return say(answerIntent(id, data, t, opts), via, undefined, fresh);
+    // « La météo à chaque tour » : sujet non suivi (ou option coupée) → réponse unique, dite comme telle.
+    const once = periodicOnceOnly(norm, lang, id, st0.radioExtras.lapReports) ? `${radioLine(t, "live.spLapReportOnceOnly")} ` : "";
+    const fresh = () => live.getData().then((d) => (d?.session ? once + answerIntent(id, d, t, opts) : ""));
+    return say(once + answerIntent(id, data, t, opts), via, undefined, fresh);
   };
 
   // ── 1. Commandes et réponses locales ────────────────────────────────────────
@@ -653,6 +764,18 @@ What the driver said: "${free}"`,
     if (last && data && r.intent && CAR_AWARE.has(r.intent) && hasPronoun(norm, lang) && !findCited(data, opts.entities, norm)) {
       opts.norm = `${norm} ${last.norm}`;
       opts.entities = extractEntities(opts.norm, lang);
+    }
+  }
+  // Numéro seul (« la 7 ? ») sans question à reprendre : l'ingénieur demande quoi.
+  {
+    const no = r.intent ? null : carOnly(norm, lang);
+    if (no) {
+      if (data?.standings?.length && !data.standings.some((s) => carNumber(s.vehicle_name) === no))
+        return say(t("live.spCarUnknown", { no }), "local");
+      carPickPending.set(no);
+      engineer.questions.open("carPick", performance.now() / 1000);
+      if (!o.dryRun) expectAnswer(45, carPickGrammar(lang));
+      return say(radioLine(t, "live.spCarPick", { car: t("live.spCarNo", { no }) }), "local");
     }
   }
   // Deux questions dans une phrase, sans IA : réponse aux deux (ou à celle comprise, et

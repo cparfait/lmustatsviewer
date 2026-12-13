@@ -32,6 +32,7 @@ import { communityReferenceData, type CommunityRefData } from "./community-conte
 import { classPosText, trackCarSummaryText } from "./driver-history-context";
 import { driverStyleContext } from "./lab-context";
 import { buildSetupSummary } from "./setup-context";
+import { adviceFollowContext, adviceFollowList } from "@/lib/setupAdvice";
 import { COACH_CHART_HINT } from "../coachCharts";
 import { buildRecordsDigest } from "./records-context";
 
@@ -631,6 +632,8 @@ export async function setupRequestText(question: string, earlierTracks: string[]
   const rules =
     "Never refuse for lack of a .svm file. Propose changes as deltas from this base (e.g. rear wing 7 → 6, front ARB −1 step), " +
     "each tied to the handling issue it addresses (sector, corner, balance), at most 6 changes, most important first.";
+  // Conseils déjà donnés pour cette voiture et ce qu'en a fait le pilote (court, 5 lignes au plus).
+  const follow = base?.car ? adviceFollowContext(await adviceFollowList().catch(() => []), base.car) : "";
   if (base?.setup) {
     const svm = await setups.getContent(base.setup.id).catch(() => null);
     if (svm) {
@@ -639,7 +642,10 @@ export async function setupRequestText(question: string, earlierTracks: string[]
         `## Setup request — base: the driver's setup "${base.setup.name}" for ${base.car}${where}`,
         rules,
         buildSetupSummary(svm, `${base.setup.name} — ${base.circuit}`),
-      ].join("\n");
+        follow,
+      ]
+        .filter(Boolean)
+        .join("\n");
     }
   }
   const car = base?.car ?? "the car named in the question";
@@ -648,7 +654,10 @@ export async function setupRequestText(question: string, earlierTracks: string[]
     `No saved setup for ${car} in the driver's garage, so its exact values are unknown.`,
     "Tell the driver to load the default setup in the garage first, then give relative changes from it (clicks / steps, direction), not absolute values.",
     rules,
-  ].join("\n");
+    follow,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** Mots génériques des noms de circuit, jamais utilisés seuls pour reconnaître un circuit. */

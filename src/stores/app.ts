@@ -274,6 +274,8 @@ interface AppState {
   coexistMode: boolean;
   /** Voix du jeu (directeur de course, spotter) coupées en séance, remises à la fermeture. */
   muteGameVoices: boolean;
+  /** Radio de l'ingénieur retenue pendant que les amis parlent (Discord, TeamSpeak, Mumble). */
+  waitForVoiceChat: boolean;
   /** Familles d'annonces ajoutées, activables une à une. */
   radioExtras: Record<RadioExtra, boolean>;
   /** Boutons du volant liés à une action (en plus du push-to-talk). */
@@ -475,6 +477,7 @@ interface AppState {
   setPressureWindows: (v: Record<string, PressureWindow>) => Promise<void>;
   setCoexistMode: (v: boolean) => Promise<void>;
   setMuteGameVoices: (v: boolean) => Promise<void>;
+  setWaitForVoiceChat: (v: boolean) => Promise<void>;
   setRadioExtra: (k: RadioExtra, v: boolean) => Promise<void>;
   setWheelAction: (a: WheelAction, b: WheelBinding | null) => Promise<void>;
   applyRadioPreset: (p: RadioPreset) => Promise<void>;
@@ -597,6 +600,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pressureWindows: {},
   coexistMode: false,
   muteGameVoices: false,
+  waitForVoiceChat: false,
   radioExtras: parseExtras(null),
   wheelActions: {},
   radioPreset: "auto",
@@ -867,6 +871,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       pressureWindows: parsePressureWindows(cfg.pressure_windows),
       coexistMode: cfg.coexist_mode === "true",
       muteGameVoices: cfg.mute_game_voices === "true",
+      waitForVoiceChat: cfg.wait_voice_chat === "true",
       radioExtras: withRounding(parseExtras(cfg.radio_extras)),
       wheelActions: parseWheelActions(cfg.wheel_actions),
       radioPreset: parsePreset(cfg.radio_preset),
@@ -1473,6 +1478,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setMuteGameVoices: async (v) => {
     await config.set("mute_game_voices", v ? "true" : "false");
     set({ muteGameVoices: v });
+  },
+
+  setWaitForVoiceChat: async (v) => {
+    await config.set("wait_voice_chat", v ? "true" : "false");
+    set({ waitForVoiceChat: v });
   },
 
 

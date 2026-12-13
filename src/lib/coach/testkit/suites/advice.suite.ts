@@ -318,7 +318,7 @@ export function run(): void {
   section("Conseils : textes (7 langues, 3 tournures, mêmes valeurs)");
   const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT } as unknown as Record<string, { live: Record<string, string> }>;
   const keys = Object.keys((fr as unknown as { live: Record<string, string> }).live).filter((k) => /^sp(Push|Pace|Stint|Tc|Abs|Aid|Bias|Map|Lock|Pass|Cut|Gear)/.test(k));
-  ok(keys.length === 78, `78 phrases de conseil (${keys.length})`);
+  ok(keys.length === 81, `81 phrases de conseil (${keys.length})`);
   const vars = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort().join(",");
   for (const [lang, b] of Object.entries(bundles)) {
     for (const k of keys) {

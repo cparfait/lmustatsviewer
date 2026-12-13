@@ -1082,6 +1082,40 @@ pub fn stats_for_setups(conn: &Connection) -> Result<Vec<SetupStats>, AppError> 
         .collect())
 }
 
+/// Chrono des tours notés reconnus **propres** dans les sessions importées
+/// (`setup_laps.id` → chrono). Un tour noté sans session importée n'y est pas :
+/// sans le XML, rien ne dit qu'il est propre (`setup_advice.rs`).
+pub fn clean_lap_times(conn: &Connection) -> Result<HashMap<i64, f64>, AppError> {
+    let mut out = HashMap::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT s.id FROM sessions s WHERE EXISTS (
+               SELECT 1 FROM setup_laps l WHERE l.recorded_at BETWEEN s.timestamp - ?1 AND s.timestamp + ?2)",
+        )
+        .map_err(|e| AppError::Database(format!("clean laps sessions prepare: {e}")))?;
+    let sessions: Vec<i64> = stmt
+        .query_map(params![BEFORE_S, AFTER_S], |r| r.get(0))
+        .map_err(|e| AppError::Database(format!("clean laps sessions: {e}")))?
+        .flatten()
+        .collect();
+    for id in sessions {
+        let (ts, xml) = player_laps(conn, id)?;
+        if xml.is_empty() {
+            continue;
+        }
+        let uses = uses_between(conn, ts - BEFORE_S, ts + AFTER_S)?;
+        let pairs: Vec<(i64, Option<f64>)> = xml.iter().map(|l| (l.num, l.time)).collect();
+        let matched = match_laps(&pairs, &uses);
+        for lap in &xml {
+            let (Some(ui), Some(t)) = (matched.get(&lap.num), lap.time) else { continue };
+            if lap.clean() {
+                out.insert(uses[*ui].id, t);
+            }
+        }
+    }
+    Ok(out)
+}
+
 // ─── Commandes ───────────────────────────────────────────────────────────────
 
 /// Ce que chaque setup a roulé (setup chargé reconnu en piste).

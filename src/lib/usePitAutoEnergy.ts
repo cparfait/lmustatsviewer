@@ -19,6 +19,7 @@ import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { chooseEnergy, energyItem, EnergyWatch, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { toast, toastError } from "@/stores/dialogs";
+import { notAtWheel } from "@/lib/engineer/pitVoice";
 
 /** Autonomie (tours) en dessous de laquelle on prépare l'arrêt. */
 export const AUTO_ENERGY_RANGE_LAPS = 6;
@@ -85,6 +86,8 @@ export function usePitAutoEnergy(): void {
         laps = d.player.total_laps;
         if (!lapDone || busy || handsOff || !st.gameWrites || !st.pitAutoEnergy) return;
         if (d.session.session < 10 || !me || me.in_pits) return;
+        // Coéquipier en relais, IA locale ou replay au volant : le menu est le sien, on n'y touche pas.
+        if (notAtWheel(d)) return;
         busy = true;
         void evaluate(d)
           .catch(() => {})

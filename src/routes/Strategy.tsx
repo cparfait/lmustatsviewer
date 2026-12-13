@@ -12,8 +12,8 @@ import { pitMenuErrorKey } from "@/lib/lmuRest";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { usePageState } from "@/lib/usePageState";
-import { GOALS, OPTIONAL, REQUIRED, emptyPrep, isDone, ready, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
-import { usePrepStore } from "@/lib/racePlan/useRacePrep";
+import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
+import { fuelMultOf, usePrepStore } from "@/lib/racePlan/useRacePrep";
 import { clock, fullStintLaps, hm, planStints, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
 import { savePlannedStops } from "@/lib/racePlan/planStore";
 import { planStop } from "@/lib/racePlan/stopPlan";
@@ -123,14 +123,19 @@ function fromGame(d: LiveData): Partial<SheetForm> {
   return out;
 }
 
-/** Valeurs mesurées en essais pour un circuit × voiture. */
-function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined): Partial<SheetForm> {
+/**
+ * Valeurs mesurées en essais pour un circuit × voiture. Conso et énergie sont
+ * rangées en x1 : on les ramène au multiplicateur de carburant `fuelMult` de la
+ * séance en cours (x1 hors jeu).
+ */
+function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined, fuelMult: number): Partial<SheetForm> {
   const out: Partial<SheetForm> = { track: combo.split("::")[0] };
   if (m?.lapS) out.lap = fmtLap(m.lapS);
   else if (m?.bestS) out.lap = fmtLap(m.bestS * 1.01);
-  if (m?.fuelPerLap) out.fuel = round(m.fuelPerLap, 2);
+  const f = fuelAtMult(m, fuelMult);
+  if (f.fuelPerLap) out.fuel = round(f.fuelPerLap, 2);
   if (m?.fuelCap) out.tank = round(m.fuelCap, 0);
-  if (m?.energyPerLap) out.energy = round(m.energyPerLap * 100, 1);
+  if (f.energyPerLap) out.energy = round(f.energyPerLap * 100, 1);
   const loss = m?.pitLossS ?? playerLoss;
   if (loss) out.loss = String(Math.round(loss));
   return out;
@@ -418,8 +423,10 @@ export function Strategy() {
         state={prep}
         hasSaved={!!byCombo[combo]}
         onPick={setPicked}
-        onUse={() => {
-          const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo]), "prep", true);
+        onUse={async () => {
+          // Multiplicateur de carburant de la séance en cours (x1 hors jeu ou inconnu).
+          const d = isTauri() ? await live.getData().catch(() => null) : null;
+          const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d)), "prep", true);
           if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
           scrollToStep(1);
         }}
@@ -468,8 +475,10 @@ function PrepCard({
       case "pace":
         return m.lapS ? t("strategy.valAvg", { v: fmtLap(m.lapS) }) : null;
       case "fuel": {
+        // Valeurs rangées en x1 (multiplicateur de carburant du jeu) : affichées comme telles.
         const parts = [m.fuelPerLap ? t("strategy.valFuel", { v: nf(m.fuelPerLap, 2) }) : null, m.energyPerLap ? t("strategy.valEnergy", { v: nf(m.energyPerLap * 100, 1) }) : null];
-        return parts.filter(Boolean).join(" · ") || null;
+        const txt = parts.filter(Boolean).join(" · ");
+        return txt ? `${txt} (x1)` : null;
       }
       case "wear":
         return m.wearPerLap ? t("strategy.valWear", { v: nf(m.wearPerLap, 1) }) : null;

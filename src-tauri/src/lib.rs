@@ -231,6 +231,8 @@ pub fn run() {
             commands::setup_usage::get_setup_session_usage,
             commands::setup_usage::set_loaded_setup_tracking,
             commands::setup_usage::get_setups_stats,
+            commands::setup_advice::record_setup_advice,
+            commands::setup_advice::get_setup_advice_follow,
             commands::setups::list_setups,
             commands::setups::get_setup,
             commands::setups::get_setup_content,
@@ -358,6 +360,10 @@ pub fn run() {
             commands::widget_server::widget_server_status,
             commands::widget_server::widget_server_set_language,
             commands::widget_server::widget_server_set_titles,
+            commands::obs_scenes::obs_get_settings,
+            commands::obs_scenes::obs_save_settings,
+            commands::obs_scenes::obs_import_password,
+            commands::obs_scenes::obs_status,
             commands::lmu_rest_write::get_pit_menu,
             commands::lmu_rest_write::set_pit_menu_item,
             commands::lmu_rest_write::load_setup_in_game,
@@ -420,6 +426,7 @@ pub fn run() {
             commands::audio_duck::duck_game_audio,
             commands::audio_duck::unduck_game_audio,
             commands::audio_duck::duck_status,
+            commands::audio_duck::voice_chat_level,
             // Journal + rapport de bug local
             commands::applog::log_write,
             commands::applog::export_report,
@@ -501,6 +508,9 @@ pub fn run() {
                     .flatten()
                     .is_some_and(|v| v == "true"),
             );
+
+            // Changement de scène OBS automatique (défaut : non).
+            commands::obs_scenes::init(app.handle());
 
             // Pénalités en attente lues sur le flux « interface » du jeu (défaut : non).
             commands::lmu_ui_socket::set_enabled(commands::lmu_ui_socket::enabled_from_config(

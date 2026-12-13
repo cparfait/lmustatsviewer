@@ -93,6 +93,18 @@ export function parseLapReport(norm: string, lang: string, intent: string | null
   return every ? { kind: "add", topic: intent as LapReportTopic, every } : null;
 }
 
+/**
+ * Demande périodique qu'on ne suivra pas (« la météo à chaque tour », ou n'importe
+ * quel sujet quand l'option est coupée) : la réponse est donnée une fois, et
+ * l'ingénieur doit le dire. Faux pour les préférences de chronos (`lapPref*`, leur
+ * propre « à chaque tour ») et pour « arrête de me donner… ».
+ */
+export function periodicOnceOnly(norm: string, lang: string, intent: string | null, enabled: boolean): boolean {
+  if (!intent || intent.startsWith("lapPref") || everyLaps(norm, lang) == null) return false;
+  if ((STOP[langOf(lang)] ?? STOP.fr).test(norm)) return false;
+  return !enabled || !(LAP_REPORT_TOPICS as readonly string[]).includes(intent);
+}
+
 interface Sub {
   topic: LapReportTopic;
   every: number;

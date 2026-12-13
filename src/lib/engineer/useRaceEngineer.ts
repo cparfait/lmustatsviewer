@@ -56,6 +56,7 @@ import { BatteryWatcher, CRITICAL_PCT } from "./battery";
 import { VigieTracker, type VigieEvent } from "./vigie";
 import { BOX_CRITICAL_LAPS } from "./pitWindow";
 import { consistentWithLive, parseWet, pickWetFile, wetSession } from "./forecast";
+import { isOnlineSession } from "./forecastGuard";
 import { engineer } from "./state";
 import { brakeAvgLimits } from "./brakes";
 import { defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
@@ -74,6 +75,11 @@ import { PitBoxCountdown, parseBoxes, pitExitCall } from "./pitBox";
 import { mutedPass, RejoinWatch } from "./rejoin";
 import { RivalPenaltyWatch, nextRival } from "./rivalEvents";
 import { CancelledLapGate, LapCancelWatch, TyresReadyWatch } from "./lapFlags";
+import { PositionHold } from "./positionHold";
+import { classNeighbourGaps, takeoverItems, takeoverPhrase } from "./takeoverBrief";
+import { mutedCornerBusy, noteMutedCornerFrame, useMutedCorners } from "./mutedCornerStore";
+// Alias : la garde nommée des virages muets (le bloc d'import voisin peut aussi l'importer).
+import { setExtraSpeechGate as setNamedSpeechGate } from "@/lib/voice";
 import { ApproachCaller } from "./approachSide";
 import { wheelsOffTrack } from "@/lib/liveEvents";
 import { RivalTyreWatch, TyreStockWatch } from "./rivalTyres";
@@ -112,6 +118,7 @@ import { cornerNamer } from "./cornerVoice";
 import { coexistFilter, gameVoicesFilter } from "./coexist";
 import { useGameVoicesWatch } from "@/stores/gameVoices";
 import { useInsightsStore } from "@/lib/insights/useRaceInsights";
+import { useVoiceChatHold } from "@/lib/voiceChatHold";
 
 export type FlagKind = "green" | "yellow" | "fcy" | "stopped" | "over" | "none";
 
@@ -310,6 +317,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const tyreSeenFresh = useRef(false);
   const coldWarned = useRef(false);
   const prevPos = useRef<number>(0);
+  /** Place gagnée / perdue : annoncée seulement une fois tenue (roue dans roue). */
+  const posHold = useRef(new PositionHold());
   /** Périmètre de `prevPos` (classe brute, ou "" = général). */
   const prevScope = useRef<string>("");
   const prevLaps = useRef<number>(-1);
@@ -416,8 +425,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   /** Dernière pénalité du joueur lue dans le flux du jeu (type et cause). */
   const streamPen = useRef<{ type: ReturnType<typeof penaltyType>; cause: ReturnType<typeof penaltyCause>; at: number } | null>(null);
   const limitsPaceSaid = useRef(false);
-  /** Dernier état « tour annulé » vu (`extended.lap_invalidated`), pour n'annoncer que la bascule. */
-  const lapInvalidPrev = useRef(false);
+  /** « Tour annulé » vu par `extended.lap_invalidated` : même délai de grâce que `mCountLapFlag`. */
+  const lapInvalid = useRef(new LapCancelWatch());
   /** Annonces issues d'une action asynchrone (écriture au menu), dites à la trame suivante. */
   const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number }[]>([]);
   const lastAnnouncedPb = useRef(0);
@@ -434,6 +443,12 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const insightsSaid = useRef({ spin: -1, stop: -1, cliffStint: 0, duelKey: "", duelLap: -99 });
   const forecastTrack = useRef("");
   const variants = useRef(new VariantPicker());
+  // Virages muets choisis par le pilote : la parole non critique attend la sortie du
+  // virage (sans périmer) ; la sécurité et le spotter passent.
+  useEffect(() => {
+    setNamedSpeechGate("mutedCorner", () => mutedCornerBusy(), true);
+    return () => setNamedSpeechGate("mutedCorner", null);
+  }, []);
   const names = useRef(new NameDoser());
 
   // Prévision `.wet` : rechargée au changement de circuit (lecture disque).
@@ -637,6 +652,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     setSpeechGate((text) => driverBusy(engineer.driver, clock(), text));
     return () => setSpeechGate(null);
   }, [voiceOn, quietZones]);
+  // Amis qui parlent sur Discord / TeamSpeak / Mumble : la radio non critique attend.
+  const waitVoiceChat = useAppStore((s) => s.waitForVoiceChat);
+  useVoiceChatHold(voiceOn && waitVoiceChat);
   useEffect(() => {
     if (!enabled || !track || !lmuPath || forecastTrack.current === track) return;
     forecastTrack.current = track;
@@ -790,6 +808,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       rejoin.current.reset();
       garageExit.current.reset();
       lapCancel.current.reset();
+      lapInvalid.current.reset();
       lapCancelGate.current.reset();
       rivalPens.current.reset();
       tyresReady.current.reset();
@@ -851,6 +870,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const warmedUp = now - warmupStart.current > WARMUP_MS;
 
     // Repères officiels des virages (coach : « virage 1, La Source »).
+    // Virages muets : position de la voiture pour la garde vocale.
+    if (tel) {
+      useMutedCorners.getState().seeTrack(sc.track);
+      noteMutedCornerFrame(sc.track, tel.lap_dist_est || tel.lap_dist, sc.track_length, tel.speed_kmh / 3.6);
+    }
     if (extras.cornerNames) cornerNamer.update(sc.track, data.track_points, data.track_dists, sc.track_length);
     else cornerNamer.update("", [], [], 0);
 
@@ -1021,6 +1045,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         // « place gagnée/perdue » dû au saut depuis la position de la session
         // précédente — prevPos fuyait d'une session à l'autre).
         prevPos.current = scopedPosition(data.standings, classPositions)?.pos ?? player.position;
+        posHold.current.sync(prevPos.current);
       }
 
       // Position annoncée : dans la classe en multiclasse (réglage), sinon au
@@ -1031,6 +1056,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (scopeKey !== prevScope.current) {
         prevScope.current = scopeKey;
         prevPos.current = sp?.pos ?? player.position;
+        posHold.current.sync(prevPos.current);
         prevLeader.current = (sp?.pos ?? player.position) === 1;
       }
       const leader = (sp?.pos ?? player.position) === 1;
@@ -1043,20 +1069,18 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // ── Positions — place gagnée / perdue ────────────────────────────────
       // Aux stands : positions, écarts et chronos sont distordus → silence ;
       // les baselines continuent de se mettre à jour.
+      // Annonce seulement une fois la place tenue ~3 s (ou un passage de secteur) :
+      // un roue dans roue ne donne plus « gagnée » puis « perdue » (`PositionHold`).
       const pos = sp?.pos ?? player.position;
-      if (
-        warmedUp &&
-        racing &&
-        !inPits &&
-        pos > 0 &&
-        prevPos.current > 0 &&
-        pos !== prevPos.current
-      ) {
+      const posSector = playerStanding?.current_sector ?? -1;
+      const posCh = warmedUp && racing && !inPits && pos > 0 ? posHold.current.update(pos, nowS, posSector) : null;
+      if (!(warmedUp && racing && !inPits)) posHold.current.sync(pos, posSector);
+      if (posCh) {
         // Place gagnée : la suivante est nommée si elle est à portée (même tour, ≤ 5 s).
-        const next = pos < prevPos.current && playerStanding && isRace && extras.rivalNames ? nextRival(data.standings, playerStanding) : null;
+        const next = posCh.to < posCh.from && playerStanding && isRace && extras.rivalNames ? nextRival(data.standings, playerStanding) : null;
         say(
           "pos:change",
-          pos < prevPos.current
+          posCh.to < posCh.from
             ? next
               ? t("live.vPosGainNext", { p: pos, name: radioName(next.car.driver), gap: next.gap.toFixed(1) })
               : t("live.vPosGain", { p: pos })
@@ -1714,9 +1738,32 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (extras.driverSwap) {
         const swap = engineer.driverSwap.update(playerStanding?.id, playerStanding?.steam_id, playerStanding?.driver ?? "", playerStanding?.control);
         if (swap) {
+          // Le joueur reprend le volant : résumé court (place, autonomie, pneus, dégâts,
+          // arrêt prévu, pluie, écarts) au lieu du seul « tu reprends le volant ».
+          let selfText = "";
+          if (swap.self) {
+            const gaps = classNeighbourGaps(data.standings, playerStanding);
+            const planned = engineer.pit.planned;
+            selfText = takeoverPhrase(
+              takeoverItems({
+                pos: sp?.pos ?? player.position,
+                inClass: !!sp?.cls,
+                rangeLaps: pw?.rangeLaps ?? null,
+                limitedBy: pw?.limitedBy ?? "fuel",
+                stopInLaps: planned != null && planned > player.total_laps ? planned - player.total_laps : null,
+                wear: wheelWear(tel?.wheels),
+                damage: tel?.damage_total ?? 0,
+                rainInS: currentForecast(data)?.rain?.inS ?? null,
+                aheadS: gaps.ahead,
+                behindS: gaps.behind,
+              }),
+              (k, v) => t(k, v as never),
+              (k, x) => variants.current.pick(k, x),
+            );
+          }
           say(
             "driverSwap",
-            swap.self ? t("live.vDriverSwapYou") : swap.driver ? t("live.vDriverSwap", { driver: swap.driver }) : t("live.vDriverSwapAnon"),
+            swap.self ? selfText || t("live.vDriverSwapYou") : swap.driver ? t("live.vDriverSwap", { driver: swap.driver }) : t("live.vDriverSwapAnon"),
             "normal",
             { score: 70 },
           );
@@ -1766,19 +1813,24 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // un chrono et où les points de limites ne sont en général pas comptés.
       // En course, l'annonce des points de limites suffit (pas de doublon).
       {
-        const inv = !!data.extended?.lap_invalidated;
+        // Bascule tenue 8 s ou 300 m (délai de grâce de `LapCancelWatch`), comme `mCountLapFlag`.
+        const inv = data.extended ? !!data.extended.lap_invalidated : undefined;
+        const invLap = lapInvalid.current.update(
+          player.total_laps,
+          inv == null ? undefined : inv ? 0 : 2,
+          playerStanding?.in_pits ?? false,
+          nowS,
+          playerStanding?.lap_dist ?? 0,
+        );
         if (
+          invLap != null &&
           extras.trackLimits &&
           warmedUp &&
           !isRace &&
-          inv &&
-          !lapInvalidPrev.current &&
-          !(playerStanding?.in_pits ?? false) &&
-          lapCancelGate.current.onCancelled(player.total_laps, outLap.current)
+          lapCancelGate.current.onCancelled(invLap, outLap.current)
         ) {
-          say(`lapinv:${lapNow}`, t("live.vLapInvalidated"), "normal", { score: 55 });
+          say(`lapinv:${invLap}`, t("live.vLapInvalidated"), "normal", { score: 55 });
         }
-        lapInvalidPrev.current = inv;
       }
 
       // ── Neutralisations : voiture de sécurité, ordre figé ────────────────
@@ -2330,7 +2382,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // ── Qualif / essais : tour annulé, pneus prêts pour le tour lancé ────
       if (!isRace && tel && warmedUp && racing) {
         if (inPits) lapCancelGate.current.newStint();
-        if (lapCancel.current.update(player.total_laps, player.count_lap_flag, inPits) && lapCancelGate.current.onCancelled(player.total_laps, outLap.current)) {
+        const cancelledLap = lapCancel.current.update(player.total_laps, player.count_lap_flag, inPits, nowS, playerStanding?.lap_dist ?? 0);
+        if (cancelledLap != null && lapCancelGate.current.onCancelled(cancelledLap, outLap.current)) {
           say("lap:cancelled", t("live.vLapCancelled"), "normal", { score: 70, ttlMs: 8000 });
         }
         const onWets = isWetCompound(tel.front_compound) || isWetCompound(tel.rear_compound);
@@ -2567,12 +2620,14 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (sc.end_et > 0 && warmedUp) {
         if (f && key && f.data[key] && !engineer.forecastValid) {
           const frac = Math.min(1, sc.session_time / sc.end_et);
-          engineer.forecastValid = consistentWithLive(f.data[key]!, frac, weather.air_temp);
+          // En ligne, le `.wet` local est celui du solo : jamais validé (forecastGuard.ts).
+          engineer.forecastValid = !isOnlineSession(data) && consistentWithLive(f.data[key]!, frac, weather.air_temp);
         }
         const fc = currentForecast(data);
         if (fc?.rain) {
           const { inS, chance } = fc.rain;
-          const txt = t("live.vRainForecast", { pct: chance, when: whenMinutes(t, inS) });
+          const fcKey = data.rest_used?.forecast === "possible" ? "live.vRainForecastPossible" : "live.vRainForecast";
+          const txt = t(fcKey, { pct: chance, when: whenMinutes(t, inS) });
           if (inS <= 300 && !forecastSaid.current.soon) {
             forecastSaid.current = { ...forecastSaid.current, first: true, soon: true };
             say("forecast:soon", txt, "normal", { score: 60, retryS: 30 });

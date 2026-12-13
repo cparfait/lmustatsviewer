@@ -24,6 +24,7 @@ import { OllamaModelBanner } from "@/components/OllamaModelBanner";
 import { auditPatches, auditSettings, buildAuditMessages, MAX_AUDIT_CHANGES, MAX_GENERAL_CHANGES, parseAuditReply, type AuditChange, type AuditResult, type AuditSetting } from "@/lib/setupAudit";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { applyToWorkingVersion } from "@/lib/setupVersion";
+import { recordSetupAdvice } from "@/lib/setupAdvice";
 import { readDriverStyle, styleForPrompt } from "@/lib/driverStyle";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
@@ -128,6 +129,8 @@ export function SetupAuditPanel({
       }
       setResult(r);
       setKeep(new Set(r.changes.map((c) => c.id)));
+      // Suivi : chaque changement proposé est noté avec le setup tel qu'il est.
+      void recordSetupAdvice({ entry, svm, patches: auditPatches(settings, r.changes), source: "audit" });
     } catch (e) {
       toastError(friendlyError(e, t, target.provider));
     } finally {

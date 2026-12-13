@@ -44,10 +44,9 @@ export function publishPitOrder(state: PitOrderState, changes: PitChange[], sour
  * Ordre relu : le micro écoutera la réponse sans mot déclencheur, juste après la
  * voix de l'ingénieur (mot déclencheur actif seulement ; sinon, la touche radio).
  */
-export function expectAnswer(): void {
+export function expectAnswer(seconds = ANSWER_WINDOW_S, grammar = answerGrammar(i18next.language)): void {
   if (!isTauri()) return;
-  const grammar = answerGrammar(i18next.language);
-  invoke("voice_input_expect_answer", { seconds: ANSWER_WINDOW_S, grammar }).catch(() => {});
+  invoke("voice_input_expect_answer", { seconds, grammar }).catch(() => {});
 }
 
 /**

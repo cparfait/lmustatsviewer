@@ -204,6 +204,21 @@ export function Profile() {
     return Array.from(map.values()).sort((a, b) => b.sessions - a.sessions);
   }, [recordOverview]);
 
+  // Catégorie favorite : la classe qui cumule le plus de sessions (voitures confondues).
+  const favoriteClass = useMemo(() => {
+    const by = new Map<string, { sessions: number; cars: number }>();
+    for (const c of carsStats) {
+      const e = by.get(c.carClass) ?? { sessions: 0, cars: 0 };
+      e.sessions += c.sessions;
+      e.cars += 1;
+      by.set(c.carClass, e);
+    }
+    let best: { carClass: string; sessions: number; cars: number } | null = null;
+    for (const [carClass, e] of by) if (!best || e.sessions > best.sessions) best = { carClass, ...e };
+    const total = carsStats.reduce((n, c) => n + c.sessions, 0);
+    return best && total > 0 ? { carClass: best.carClass, share: Math.round((best.sessions / total) * 100) } : null;
+  }, [carsStats]);
+
   // Voiture la plus utilisée pour chaque classe présente (par nombre de sessions).
   // Tri suivant l'ordre des classes V1 (cf. SUIVI §3.6, constante `CLASS_ORDER`).
   // Toutes les voitures groupées par classe, triées sessions desc dans chaque
@@ -300,6 +315,7 @@ export function Profile() {
         displayName={displayName}
         initial={initial}
         stats={stats}
+        favoriteClass={favoriteClass}
       />
 
       <CareerStats stats={stats} />
@@ -624,13 +640,14 @@ interface HeroProps {
   displayName: string;
   initial: string;
   stats: ProfileStats;
+  favoriteClass: { carClass: string; share: number } | null;
 }
 
 /**
  * En-tête du Profil : avatar, nom en très grand, puis objectifs de la semaine
  * et favoris (cliquables vers les sessions filtrées).
  */
-function ProfileHero({ displayName, initial, stats }: HeroProps) {
+function ProfileHero({ displayName, initial, stats, favoriteClass }: HeroProps) {
   const { t } = useTranslation();
   return (
     <Card className="overflow-hidden">
@@ -648,7 +665,7 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
           </p>
         </div>
           {(stats.favoriteCar || stats.favoriteTrack) && (
-            <div className="grid w-full shrink-0 grid-cols-2 gap-2.5 lg:w-[520px]">
+            <div className="grid w-full shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-[1fr_1fr_9.5rem] lg:w-[680px]">
               {stats.favoriteCar && (
                 <Link
                   to={`/sessions?car=${encodeURIComponent(stats.favoriteCar)}`}
@@ -670,6 +687,20 @@ function ProfileHero({ displayName, initial, stats }: HeroProps) {
                   <span className="truncate font-garage text-base font-semibold uppercase tracking-wide">{stats.favoriteTrack}</span>
                   <span className="mt-1 flex h-24 items-center justify-center">
                     <TrackSketch course={stats.favoriteTrack} track={stats.favoriteTrack} className="max-h-24 w-40" />
+                  </span>
+                </Link>
+              )}
+              {favoriteClass && (
+                <Link
+                  to={`/sessions?class=${encodeURIComponent(favoriteClass.carClass)}`}
+                  className="flex min-w-0 flex-col rounded-lg border border-border bg-background/40 px-3 py-2 transition-colors hover:border-foreground/40 hover:bg-accent/40"
+                >
+                  <span className="text-xs text-muted-foreground">{t("profile.favClass")}</span>
+                  <span className="flex flex-1 flex-col items-center justify-center gap-1.5">
+                    <ClassFrame carClass={favoriteClass.carClass} className="h-9 min-w-16 px-2 text-2xl" />
+                    <span className="text-center text-xs text-muted-foreground">
+                      {t("profile.favClassShare", { pct: favoriteClass.share })}
+                    </span>
                   </span>
                 </Link>
               )}

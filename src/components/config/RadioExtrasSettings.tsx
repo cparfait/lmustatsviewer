@@ -340,6 +340,7 @@ export function RadioSoundRows() {
   const device = useAppStore((s) => s.radioOutputDevice);
   const ducking = useAppStore((s) => s.gameDucking);
   const level = useAppStore((s) => s.gameDuckLevel);
+  const waitVoiceChat = useAppStore((s) => s.waitForVoiceChat);
   const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
   const [status, setStatus] = useState<DuckStatus | null>(null);
   useEffect(() => {
@@ -400,6 +401,14 @@ export function RadioSoundRows() {
           <VoiceTestButton />
         </Row>
       )}
+      <Toggle
+        icon={<Users className="h-4 w-4" />}
+        label={t("config.waitVoiceChat")}
+        desc={t("config.waitVoiceChatDesc")}
+        tip={t("config.waitVoiceChatTip")}
+        checked={waitVoiceChat}
+        onChange={(v) => void useAppStore.getState().setWaitForVoiceChat(v)}
+      />
     </div>
   );
 }

@@ -47,12 +47,18 @@ export interface PrepMeasures {
   lapN?: number;
   /** Meilleur tour (s). */
   bestS?: number;
-  /** Conso de carburant (L/tour). */
+  /** Conso de carburant (L/tour), rangée en x1 (divisée par le multiplicateur de la séance d'essais). */
   fuelPerLap?: number;
   /** Capacité du réservoir (L). */
   fuelCap?: number;
-  /** Conso d'énergie virtuelle (fraction/tour). */
+  /** Conso d'énergie virtuelle (fraction/tour), rangée en x1 comme le carburant. */
   energyPerLap?: number;
+  /**
+   * Marque d'unité : conso et énergie sont en x1. Absente = valeurs d'avant la
+   * correction, mesurées à un multiplicateur inconnu, oubliées au chargement
+   * (`migratePrepMap`) plutôt que devinées.
+   */
+  fuelX1?: true;
   /** Usure du pneu le plus sollicité (% de gomme / tour). */
   wearPerLap?: number;
   /** Perte d'un arrêt complet (s). */
@@ -79,9 +85,52 @@ export function mergeMeasures(prev: PrepMeasures | undefined, x: PrepMeasures): 
   for (const k of ["fuelPerLap", "fuelCap", "energyPerLap", "wearPerLap", "pitLossS"] as const) {
     if (pos(x[k])) out[k] = x[k];
   }
+  // Toute conso écrite ici est en x1 (contrat de l'appelant) : on marque l'unité.
+  if (pos(x.fuelPerLap) || pos(x.energyPerLap)) out.fuelX1 = true;
   const keys = new Set([...Object.keys(prev ?? {}), ...Object.keys(out)]) as Set<keyof PrepMeasures>;
   for (const k of keys) if ((prev ?? {})[k] !== out[k]) return out;
   return prev ?? out;
+}
+
+/**
+ * Multiplicateur de séance lisible (conso ou usure, réglage du jeu), 1 si
+ * inconnu, nul ou hors plage — jamais deviné.
+ */
+export function sessionMult(m: number | null | undefined): number {
+  return m != null && isFinite(m) && m > 0 && m <= 10 ? m : 1;
+}
+
+/**
+ * Conso et énergie des essais ramenées au multiplicateur de carburant de la
+ * séance visée (`mult`, x1 si inconnu). Le multiplicateur « carburant » du jeu
+ * s'applique aussi à l'énergie virtuelle.
+ */
+export function fuelAtMult(m: PrepMeasures | undefined, mult: number | null | undefined): { fuelPerLap?: number; energyPerLap?: number } {
+  if (!m?.fuelX1) return {};
+  const k = sessionMult(mult);
+  return {
+    fuelPerLap: m.fuelPerLap ? m.fuelPerLap * k : undefined,
+    energyPerLap: m.energyPerLap ? Math.min(1, m.energyPerLap * k) : undefined,
+  };
+}
+
+/**
+ * Carte `race_prep_map` relue : les consos d'avant la marque d'unité (`fuelX1`)
+ * ont été rangées brutes, à un multiplicateur inconnu — on les oublie (le
+ * prochain tour d'essais les remesure). Le reste est gardé tel quel.
+ */
+export function migratePrepMap(map: Record<string, PrepState>): Record<string, PrepState> {
+  const out: Record<string, PrepState> = {};
+  for (const [k, s] of Object.entries(map ?? {})) {
+    const m = s?.m;
+    if (m && !m.fuelX1 && (m.fuelPerLap != null || m.energyPerLap != null)) {
+      const rest = { ...m };
+      delete rest.fuelPerLap;
+      delete rest.energyPerLap;
+      out[k] = { ...s, m: rest };
+    } else out[k] = s;
+  }
+  return out;
 }
 
 export const emptyPrep = (): PrepState => ({ pace: 0, fuel: 0, wear: 0, fullTank: 0, pitLoss: 0, longRun: 0, warmup: 0, wet: 0 });

@@ -3,6 +3,13 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-13 (volants) — TR010, ADESS et versions Evo 2026
+
+- ✅ Demande de Cris : « cherche l'info on doit l'avoir ». Source des volants : les mêmes PNG que les 36 déjà présents (app de télémétrie installée, chemin noté dans `docs/prive/`), 42 images. 6 manquaient : Toyota TR010, ADESS AD25, BMW M Hybrid V8 Evo, Ferrari 296 LMGT3 Evo, Ford Mustang LMGT3 Evo, Porsche 911 GT3 R LMGT3 Evo → WebP 256 px via `scripts/optimize-steering-wheels.py` (7,8 Mo → 0,08 Mo).
+- ✅ `wheelSlugFor` (`steeringWheels.ts`) : le mot-clé le plus long gagne (avant : le premier), sinon les Evo prenaient le volant de base. Tests « Catalogue : volants ». `npm test` 24 396 réussis, 0 échec ; typage : les 5 erreurs connues. Changelog 1.0.11 : 1 entrée.
+
+📋 Prochaine étape : voir le volant TR010 dans la Télémétrie sur une séance en TR010.
+
 ### 2026-12-13 (étude, suites T1 et T4) — Radio, questions, carburant, Discord, OBS, météo, conseils de setup
 
 - ✅ Demande de Cris : « fais » (reste de T1 et T4), puis « lance ça aussi » (OBS, météo, conseils de setup, hors rôle, écarts). 7 agents sur fichiers séparés.
@@ -119,6 +126,9 @@
 - ✅ Meilleur résultat / meilleure progression : une seule course → sa séance ; plusieurs → `/sessions?ids=…` (nouveau filtre `ids` dans `SessionFilters`, entiers seulement, test `ids_filter_keeps_only_given_sessions`). Pastille « N courses choisies » avec ✕ « Tout afficher » ; le filtre de version est ignoré pour ces séances.
 - ✅ Sessions : le filtre Mode affichait « Multiplayer / Race Weekend » → `settingLabel` (En ligne / Week-end).
 - ✅ Bouton « Réinitialiser » des barres de filtres (6 pages) en couleur d'accent, sans cadre : il n'apparaît que quand un filtre est posé.
+- ✅ Classement (app) : « Écart au 1er » coloré selon sa part du record (`gapTone` : ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge).
+- ✅ Classement (app) : secteurs du tour record en 3 colonnes S1/S2/S3 (80 px, `px-3`) après « Record » au lieu d'une ligne sous le temps (colonne Voiture rétrécie, `min-w` 1240, colSpans 14/13). ⚠️ Pendant sur le site (classements) non modifié : à proposer.
+- ✅ `useGameCarImagePrefetch` (monté dans `Header`) : jeu lancé, toutes les voitures (modèles `cars.json` + voitures de la base) sont demandées au jeu une par une, 60 s après son lancement, puis toutes les 2 min 10 s pour les manquantes (au plus 5 tours) — respecte le délai de lancement D-65 et le cache d'échec de 2 min du backend.
 - ✅ `CarImage` : l'image du jeu (cache `car-images/`) est désormais préférée aux rendus livrés `public/cars/`, gardés en attente et en secours — plusieurs avaient perdu leur aileron au détourage (Oreca 07, BMW M Hybrid V8, Ligier JS P325, Ginetta, TR010). Image résolue gardée en mémoire : affichée d'emblée aux rendus suivants. Changelog 1.0.11.
 - ✅ Profil : 3ᵉ carte « Catégorie favorite » dans le bandeau (classe qui cumule le plus de sessions, `ClassFrame` en grand, « N % des sessions »), cliquable vers `/sessions?class=`. Clé `profile.favClass`.
 - ✅ Profil : le bandeau ne saute plus à l'ouverture — favoris collés au nom, objectifs poussés à droite (`ml-auto` déplacé), `WeeklyGoalsCard` attend toutes ses cibles (`Promise.all`) avant de s'afficher, image et ligne de livrée de la voiture favorite à hauteur fixe.

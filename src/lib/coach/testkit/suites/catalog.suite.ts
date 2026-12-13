@@ -3,9 +3,11 @@
  * (liste complète, reconnus dans une question de setup).
  */
 
+import * as fs from "node:fs";
 import { readFileSync } from "node:fs";
 import { section, eq, ok } from "../assert";
 import { pickCarModel } from "@/lib/staticData";
+import { wheelSlugFor } from "@/lib/steeringWheels";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
 
 export function run(): void {
@@ -21,6 +23,24 @@ export function run(): void {
   eq(pickCarModel("Toyota TR010", cars), "Toyota TR010", "TR010");
   eq(pickCarModel("Cadillac V-Series.R", cars), "Cadillac V-Series.R", "Cadillac");
 
+  section("Catalogue : volants");
+  const wheels: [string, string | null][] = [
+    ["Toyota TR010", "toyota-tr010"],
+    ["Toyota GR010-Hybrid", "toyota-gr010"],
+    ["Ferrari 296 LMGT3 Evo", "ferrari-296-lmgt3-evo"],
+    ["Ferrari 296 LMGT3", "ferrari-296-lmgt3"],
+    ["Ford Mustang LMGT3 Evo", "ford-mustang-lmgt3-evo"],
+    ["Porsche 911 GT3 R LMGT3 Evo", "porsche-911-gt3-r-lmgt3-evo"],
+    ["Porsche 911 GT3 R LMGT3", "porsche-911-gt3-r-lmgt3"],
+    ["BMW M Hybrid V8 Evo", "bmw-m-hybrid-v8-evo"],
+    ["BMW M Hybrid V8", "bmw-m-hybrid-v8"],
+    ["ADESS AD25", "adess-ad25"],
+    ["Voiture inconnue", null],
+  ];
+  for (const [car, slug] of wheels) {
+    eq(wheelSlugFor(car), slug, `volant : ${car}`);
+    if (slug) ok(fs.existsSync(`public/steering_wheels/${slug}.webp`), `image présente : ${slug}`);
+  }
   section("Catalogue : circuits");
   const list: string[] = circuits.circuits;
   for (const c of ["Paul Ricard", "Silverstone", "Barcelona", "Daytona", "Laguna Seca"]) {

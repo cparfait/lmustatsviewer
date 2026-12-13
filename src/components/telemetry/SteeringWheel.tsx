@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { STEERING_WHEEL_MAP } from "@/lib/steeringWheels";
+import { wheelSlugFor } from "@/lib/steeringWheels";
 
 interface SteeringWheelProps {
   /** Position volant en % (canal `Steering Pos`, plage ≈ −100..100). */
@@ -8,23 +8,6 @@ interface SteeringWheelProps {
   car?: string;
   size?: number;
   theme: "dark" | "light";
-}
-
-/** Minuscules + accents pliés (pour un matching robuste). */
-function fold(s: string): string {
-  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-}
-
-/**
- * Trouve le volant d'une voiture par mots-clés (config V1) → slug WebP, ou null.
- * Tolérant aux variantes (Evo, Gibson, livrée, accents).
- */
-function wheelSlug(car: string): string | null {
-  const f = fold(car);
-  for (const e of STEERING_WHEEL_MAP) {
-    if (e.keywords.some((k) => f.includes(k))) return e.wheel;
-  }
-  return null;
 }
 
 /**
@@ -36,7 +19,7 @@ function wheelSlug(car: string): string | null {
  */
 export function SteeringWheel({ steeringPct, car, size = 84, theme }: SteeringWheelProps) {
   const angle = (steeringPct / 100) * 180;
-  const sg = car ? wheelSlug(car) : null;
+  const sg = car ? wheelSlugFor(car) : null;
   const src = sg ? `/steering_wheels/${sg}.webp` : null;
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]); // nouvelle voiture → on retente l'image

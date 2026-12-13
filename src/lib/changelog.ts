@@ -149,6 +149,14 @@ export const CHANGELOG: ChangelogEntry[] = [
             pt: "Replays do jogo: assista pelo app e pule de um incidente para o momento certo, no carro certo.",
           },
           {
+            en: "Steering wheels: Toyota TR010, ADESS AD25 and the 2026 Evo versions (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) now show their own wheel.",
+            fr: "Volants : la Toyota TR010, l'ADESS AD25 et les versions Evo 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) ont maintenant leur propre volant.",
+            es: "Volantes: el Toyota TR010, el ADESS AD25 y las versiones Evo 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) ya tienen su propio volante.",
+            de: "Lenkräder: Toyota TR010, ADESS AD25 und die Evo-Versionen 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) zeigen jetzt ihr eigenes Lenkrad.",
+            it: "Volanti: la Toyota TR010, l'ADESS AD25 e le versioni Evo 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) ora hanno il loro volante.",
+            pt: "Volantes: o Toyota TR010, o ADESS AD25 e as versões Evo 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) agora têm o próprio volante.",
+          },
+          {
             en: "Radio: a cancelled lap is only called once the cancellation holds, and a position change only once it sticks (no more gained-then-lost in a side-by-side).",
             fr: "Radio : le tour annulé n'est annoncé que si l'annulation tient, et une place seulement une fois gardée (fini « gagnée » puis « perdue » dans un roue dans roue).",
             es: "Radio: la vuelta anulada solo se anuncia si la anulación se mantiene, y una posición solo cuando se conserva (se acabó «ganada» y luego «perdida» rueda con rueda).",

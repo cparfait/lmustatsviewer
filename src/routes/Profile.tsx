@@ -596,7 +596,7 @@ export function Profile() {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium" title={r.track_course}>{r.track_course}</div>
                   <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <CarLogo carName={r.car} className="h-3.5 w-auto shrink-0 opacity-80" />
+                    <CarLogo carName={r.car} className="h-5 w-5 shrink-0 opacity-80" />
                     <span className="truncate">{r.car}</span>
                   </div>
                 </div>

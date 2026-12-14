@@ -83,7 +83,7 @@ export function OverlayLookDialog({ onClose }: { onClose: () => void }) {
   const overlayToggleKey = useAppStore((s) => s.overlayToggleKey);
 
   return (
-    <Modal label={t("overlays.look.title")} onClose={onClose} className="p-4">
+    <Modal label={t("overlays.look.title")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="2xl">
         <ModalHeader
           icon={Palette}

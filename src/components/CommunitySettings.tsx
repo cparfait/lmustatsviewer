@@ -26,10 +26,21 @@ import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { confirmDialog, toast, toastError, toastSuccess } from "@/stores/dialogs";
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+/** `speech={false}` : fenêtre muette (aperçu des données envoyées). */
+function Modal({
+  title,
+  onClose,
+  speech = true,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  speech?: boolean;
+  children: React.ReactNode;
+}) {
   const { t } = useTranslation();
   return (
-    <ModalShell label={title} onClose={onClose} className="p-4">
+    <ModalShell label={title} onClose={onClose} speech={speech} className="p-4">
       <ModalCard size="md" className="max-w-2xl">
         <ModalHeader icon={Trophy} title={title} onClose={onClose} closeLabel={t("coach.close")} />
         <ModalBody className="p-5">{children}</ModalBody>
@@ -369,7 +380,7 @@ export function CommunitySettings() {
       )}
 
       {preview !== null && (
-        <Modal title={t("community.previewModalTitle")} onClose={() => setPreview(null)}>
+        <Modal title={t("community.previewModalTitle")} onClose={() => setPreview(null)} speech={false}>
           {preview ? (
             <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted/60 p-3 text-xs leading-relaxed">{preview}</pre>
           ) : (
@@ -572,7 +583,9 @@ function ActivateDialog({
   const { t } = useTranslation();
   const playerName = useAppStore((s) => s.playerName);
   const invite = variant !== "settings";
-  const [anon, setAnon] = useState(status.registered ? status.anonymous : false);
+  // Décochée à chaque activation (demande de Cris, 2026-12-14) : la désactivation passe le
+  // joueur en anonyme côté serveur, il ne faut pas le reprendre à la réactivation.
+  const [anon, setAnon] = useState(status.enabled ? status.anonymous : false);
   // Sessions passées cochées par défaut, depuis l'invitation comme depuis la Configuration.
   const [history, setHistory] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -745,7 +758,7 @@ function ActivateDialog({
         </div>
       </Modal>
       {preview !== null && (
-        <Modal title={t("community.previewModalTitle")} onClose={() => setPreview(null)}>
+        <Modal title={t("community.previewModalTitle")} onClose={() => setPreview(null)} speech={false}>
           {preview ? (
             <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted/60 p-3 text-xs leading-relaxed">{preview}</pre>
           ) : (

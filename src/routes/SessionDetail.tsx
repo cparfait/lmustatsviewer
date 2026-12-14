@@ -5,6 +5,9 @@ import { ContactMap } from "@/components/ContactMap";
 import { RiskyDrivers } from "@/components/RiskyDrivers";
 import { SessionStintsTable } from "@/components/SessionStintsTable";
 import { FieldPitStops } from "@/components/FieldPitStops";
+import { ShareSessionButton } from "@/components/ShareSessionButton";
+import { SessionPartsLinks } from "@/components/SessionPartsLinks";
+import { RacePositionChart } from "@/components/RacePositionChart";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SAME_CONTACT_S } from "@/lib/contactMap";
 import { CONTACT_CAR_COLOR, CONTACT_OBJECT_COLOR } from "@/components/ContactMap";
@@ -794,6 +797,8 @@ function SessionView({ data }: { data: SessionDetailData }) {
                   )}
                 </div>
               </div>
+              {/* Course en ligne coupée par une reconnexion : parties reliées. */}
+              <SessionPartsLinks sessionId={session.id} />
             </div>
           </CardContent>
         </Card>
@@ -809,7 +814,9 @@ function SessionView({ data }: { data: SessionDetailData }) {
                 {t("sessionDetail.playerPerformance")}
               </span>
             }
-          />
+          >
+            <ShareSessionButton detail={data} />
+          </TableTitle>
           <CardContent className="p-3">
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-x-3 gap-y-2">
               <PerfMetric
@@ -978,6 +985,11 @@ function SessionView({ data }: { data: SessionDetailData }) {
 
         <TabsContent value="strategy">
           <StrategyTab results={results} lapsByDriver={lapsByDriver} />
+          {isRace && (
+            <div className="mt-4">
+              <RacePositionChart results={results} laps={laps} />
+            </div>
+          )}
           <div className="mt-4">
             <SessionStintsTable results={results} laps={laps} />
           </div>
@@ -1416,7 +1428,7 @@ function ClassificationTab({
                       <TableCell className="px-1 w-7">
                         <CarLogo
                           carName={r.unique_car_name || r.car_type}
-                          className="h-3.5 w-auto object-contain opacity-80"
+                          className="h-5 w-5 object-contain opacity-80"
                         />
                       </TableCell>
                       <TableCell className="font-medium whitespace-nowrap">

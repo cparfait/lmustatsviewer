@@ -30,6 +30,7 @@ import { config, isTauri } from "@/lib/api";
 import type { DetectResult, IndexReport } from "@/lib/api";
 import { tools, type KnownTool } from "@/lib/toolLauncher";
 import { cn } from "@/lib/utils";
+import { TITLE_PAGE } from "@/lib/titles";
 
 // Préférences du premier lancement (voix, sons, micro…) : chargées à la demande.
 const SetupPreferences = lazy(() => import("@/components/onboarding/SetupPreferences"));
@@ -172,7 +173,7 @@ export function Onboarding() {
           <div className="mx-auto mb-4 w-56 max-w-full [&>svg]:h-auto [&>svg]:w-full">
             <LmuWordmark />
           </div>
-          <h1 className="text-2xl font-bold">{t("onboarding.welcome")}</h1>
+          <h1 className={TITLE_PAGE}>{t("onboarding.welcome")}</h1>
           {step === "idle" && <p className="text-sm text-muted-foreground">{t("onboarding.autoDetect")}</p>}
           {/* Langue d'abord : tout l'assistant (et la voix à télécharger) en dépend. */}
           {step === "idle" && (

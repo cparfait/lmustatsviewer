@@ -10,8 +10,9 @@ import { LiveHeat, miniDuel, deltaColor } from "@/lib/liveHeat";
 import { detectTrackCorners, officialCornerLabels, cornerTableFor } from "@/lib/trackCorners";
 import { CORNER_TABLE } from "@/data/cornerNames";
 import { adjust, addRating, coachKey, familyOf, penalized, RadioLog, COACH_PENALTY_MS } from "@/lib/engineer/radioFeedback";
-import { chaseRotationDeg, cumulative, distanceGapAt, headingAt, headingAtDist, indexAtOrAfter, interpAt, makeProjection, pedalRuns, pointAt, projectPoints, smoothAngle } from "@/lib/telemetry/studioGeom";
+import { chaseRotationDeg, cumulative, distanceGapAt, headingAt, headingAtDist, indexAtOrAfter, interpAt, makeProjection, pedalRuns, pointAt, projectPoints, smoothAngle, smoothTrack } from "@/lib/telemetry/studioGeom";
 import { drivingRadar, focusGroups } from "@/lib/telemetry/drivingRadar";
+import { activeStation, bodyMotion, bodySlip, carKind, carModel, deltaRate, groundHeights, pitchAt, kerbRuns, wheelSlipRatio, wheelTravel, lineColors, nearestPointIndex, ramp, tvFov, tvStations } from "@/lib/telemetry/studio3d";
 import { classSolidColor } from "@/lib/staticData";
 import { route } from "@/lib/engineer/router";
 import atlanta from "../../../../../src-tauri/src/data/tracks/michelin_raceway_road_atlanta.json";
@@ -27,6 +28,119 @@ function bundled(map: Record<string, [number, number]>): { pts: Pt[]; dists: num
 }
 
 export function run(): void {
+  {
+    // GPS arrondi et répété : les paliers deviennent une rampe, la longueur et les bouts tiennent.
+    const stairs = [0, 0, 0, 3, 3, 3, 6, 6, 6, 9].map((v) => ({ x: v, y: v }));
+    const sm = smoothTrack(stairs);
+    eq(sm.length, stairs.length, "lissage : même nombre de points");
+    eq([sm[0].y, sm[9].y], [0, 9], "lissage : extrémités en place");
+    eq(sm.every((p, i) => i === 0 || p.y >= sm[i - 1].y), true, "lissage : plus de marche descendante");
+    eq(Math.abs(sm[5].y - 5) < 0.6, true, "lissage : milieu sur la rampe");
+  }
+
+  section("studio3d (scène 3D du Studio)");
+  {
+    // Gain / perte : je perds 0,1 s sur les 100 premiers mètres, puis je regagne.
+    const dist = Array.from({ length: 41 }, (_, i) => i * 5);
+    const delta = dist.map((d) => (d <= 100 ? d * 0.001 : 0.1 - (d - 100) * 0.001));
+    const rate = deltaRate(delta, dist, 10);
+    ok(rate[10] > 0.0009 && rate[30] < -0.0009, "delta : perte puis gain par mètre");
+    const cols = lineColors("delta", { throttle: [], brake: [], speed: [], gear: [], delta, dist }, dist.length);
+    ok(cols[10][0] > cols[10][2] && cols[30][1] > cols[30][0], "delta : orange où je perds, vert où je gagne");
+    const sp = lineColors("speed", { throttle: [], brake: [0, 0, 0, 80], speed: [100, 200, 300, 250], gear: [], dist: [0, 1, 2, 3] }, 4);
+    ok(sp[0][2] > sp[0][0] && sp[2][1] > 0.9, "vitesse : lent bleu, rapide clair");
+    eq(sp[3], [0xef / 255, 0x44 / 255, 0x44 / 255], "vitesse : freinage toujours rouge");
+    const gr = lineColors("gear", { throttle: [], brake: [0, 50], speed: [], gear: [6, 6], dist: [] }, 2);
+    ok(gr[0][0] < 0.99 || gr[0][1] > 0.5, "rapport : pas de rouge hors freinage");
+    eq(gr[1], [0xef / 255, 0x44 / 255, 0x44 / 255], "rapport : freinage rouge");
+    const ped = lineColors("pedals", { throttle: [80, 0, 0], brake: [0, 60, 0], speed: [], gear: [], dist: [] }, 3);
+    eq([ped[0][1] > ped[0][0], ped[1][0] > ped[1][1]], [true, true], "pédales : vert accélérateur, rouge frein");
+    eq(ramp([[0, 0, 0], [1, 1, 1]], 0.5), [0.5, 0.5, 0.5], "rampe : milieu");
+    eq(nearestPointIndex([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }], 11, 3), 1, "clic : point le plus proche");
+
+    // Virage à gauche (y vers le sud) sur un cercle : vibreur à la corde du côté intérieur.
+    const L: { x: number; y: number }[] = [];
+    const R: { x: number; y: number }[] = [];
+    for (let k = 0; k < 120; k++) {
+      const a = (k / 120) * 2 * Math.PI;
+      L.push({ x: Math.cos(a) * 95, y: Math.sin(a) * 95 });
+      R.push({ x: Math.cos(a) * 105, y: Math.sin(a) * 105 });
+    }
+    const runs = kerbRuns(L, R, { x: 96, y: 0 });
+    eq(runs.map((r) => r.side), ["left", "right"], "vibreurs : corde intérieure, sortie extérieure");
+    ok(runs[0].sections.includes(0) && runs[0].sections.length >= 5, "vibreurs : corde centrée sur l'apex");
+
+    // Caméras TV sur un cercle parcouru : toutes à l'extérieur, la bonne au bon endroit.
+    const circle: { x: number; y: number }[] = [];
+    for (let k = 0; k <= 400; k++) {
+      const a = (k / 400) * 2 * Math.PI;
+      circle.push({ x: Math.cos(a) * 100, y: Math.sin(a) * 100 });
+    }
+    const cumC = cumulative(circle);
+    const st = tvStations(circle, cumC, 100, 20);
+    ok(st.length >= 5 && st.every((s) => Math.hypot(s.x, s.y) > 110), "TV : postes à l'extérieur du virage");
+    eq(activeStation(st, st[2].at - 10), 2, "TV : poste actif à l'approche");
+    ok(tvFov(400) < tvFov(40), "TV : focale resserrée de loin");
+    eq(["Hypercar", "LMP2", "LMP2_ELMS", "LMP3", "LMGT3", "GTE", "", "Inconnue"].map(carKind), ["hypercar", "lmp2", "lmp2", "lmp3", "gt", "gt", "hypercar", "hypercar"], "modèle 3D selon la classe");
+    eq(
+      [carModel("BMW M4 LMGT3", "LMGT3"), carModel("BMW M4 LMGT3 Evo", "GT3"), carModel("BMW_M4_LMGT3_2023", null),
+       carModel("BMW M Hybrid V8", "Hypercar"), carModel("Ferrari 296 LMGT3", "LMGT3"), carModel(null, "LMP2"),
+       carModel("Chevrolet Camaro ZL1", "Innovative"), carModel("Camaro_ZL1_2023", "NASCAR")],
+      ["bmw-m4-gt3", "bmw-m4-gt3", "bmw-m4-gt3", "hypercar", "gt", "lmp2", "chevrolet-camaro-nascar", "chevrolet-camaro-nascar"],
+      "modèle propre à la voiture, sinon silhouette de la classe",
+    );
+    // Sol sous la trajectoire : ruban en pente douce (0 → 10 m sur 100 m), trajectoire décalée de 3 m.
+    const centers = Array.from({ length: 11 }, (_, i) => ({ x: i * 10, y: 0 }));
+    const sy = centers.map((c) => c.x / 10);
+    const g = groundHeights([{ x: 0, y: 3 }, { x: 25, y: 3 }, { x: 100, y: -3 }], centers, sy);
+    ok(Math.abs(g[0]) < 1e-9 && Math.abs(g[1] - 2.5) < 0.2 && Math.abs(g[2] - 10) < 1e-9, "hauteur du ruban sous la trajectoire, interpolée");
+    const cum = Array.from({ length: 21 }, (_, i) => i * 5);
+    ok(Math.abs(pitchAt(cum.map((d) => d * 0.1), cum, 10) - Math.atan(0.1)) < 1e-9, "pente : montée de 10 %");
+    eq(pitchAt(cum.map(() => 3), cum, 10), 0, "pente : sol plat");
+  }
+
+  section("studio3d — comportement de la voiture (roues, suspensions, glisse)");
+  {
+    const time = Array.from({ length: 101 }, (_, i) => i / 10);
+    const tr = wheelTravel(time, [time.map(() => 10), time.map(() => 10), time.map(() => 10), time.map((t) => (t < 5 ? 10 : 0))]);
+    ok(Math.abs(tr[0][100] - 100) < 1e-9, "roue libre : 10 m/s pendant 10 s = 100 m");
+    ok(Math.abs(tr[3][100] - 50) < 0.6, "roue bloquée à mi-parcours : elle s'arrête de tourner");
+    const sr = wheelSlipRatio([[20], [27.78], [27.78], [33]], [100]);
+    ok(sr[0][0] < -0.15 && Math.abs(sr[1][0]) < 0.01 && sr[3][0] > 0.12, "blocage / roue libre / patinage");
+    eq(wheelSlipRatio([[0]], [3])[0][0], 0, "pas de glissement compté à l'arrêt");
+    const z = [0, 0, 0, 0, 0];
+    const bm = bodyMotion([[0, 0.02, 0, 0, 0], z, [0, 0.02, 0, 0, 0], z]);
+    ok(bm.roll[1] > 0 && Math.abs(bm.pitch[1]) < 1e-12 && bm.roll[0] === 0, "roulis : côté gauche enfoncé");
+    const bp = bodyMotion([[0, 0.02, 0, 0, 0], [0, 0.02, 0, 0, 0], z, z]);
+    ok(bp.pitch[1] > 0 && Math.abs(bp.roll[1]) < 1e-12, "tangage : avant qui plonge au freinage");
+
+    // Slalom à 30 m/s ; de 20 à 22 s la caisse pivote de 10° par rapport à sa trajectoire, puis revient.
+    const v = 30, dt = 0.04, N = 1000, track = 1.6;
+    const pathHead = (t: number) => 0.6 * Math.sin((2 * Math.PI * t) / 8);
+    const beta = (t: number) => (t > 20 && t < 22 ? ((10 * Math.PI) / 180) * Math.sin((Math.PI * (t - 20)) / 2) ** 2 : 0);
+    const ts: number[] = [], pts: { x: number; y: number }[] = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < N; i++) {
+      const t = i * dt;
+      ts.push(t);
+      pts.push({ x, y });
+      x += v * Math.cos(pathHead(t)) * dt;
+      y += v * Math.sin(pathHead(t)) * dt;
+    }
+    const yawRate = ts.map((t) => (pathHead(t + 1e-3) + beta(t + 1e-3) - pathHead(t - 1e-3) - beta(t - 1e-3)) / 2e-3);
+    const ws = [1, -1, 1, -1].map((side) => yawRate.map((r) => v + (side * r * track) / 2));
+    const kmh = ts.map(() => v * 3.6);
+    const cumS = pts.map((_, i) => i * v * dt);
+    const sl = bodySlip(pts, cumS, ts, ws, kmh, { track });
+    const at = (t: number) => (sl[Math.round(t / dt)] * 180) / Math.PI;
+    ok(Math.abs(at(21) - 10) < 1.5, `glisse estimée au sommet ≈ 10° (${at(21).toFixed(1)}°)`);
+    ok(Math.abs(at(10)) < 1 && Math.abs(at(30)) < 1, `hors glisse ≈ 0° (${at(10).toFixed(2)}°, ${at(30).toFixed(2)}°)`);
+    const flipped = bodySlip(pts, cumS, ts, [ws[1], ws[0], ws[3], ws[2]], kmh, { track });
+    ok(Math.abs((flipped[Math.round(21 / dt)] * 180) / Math.PI - 10) < 1.5, "sens gauche / droite des roues appris sur le tour");
+    const noise = bodySlip(pts, cumS, ts, [0, 1, 2, 3].map((k) => ts.map((_, i) => v + Math.sin(i * 0.37 + k))), kmh, { track });
+    ok(noise.every((b) => b === 0), "roues sans rapport avec le tracé : aucune glisse inventée");
+  }
+
   section("trackMapGeom.fitTransform");
   {
     // Rectangle allongé en diagonale : en « auto », il doit finir plus large que haut.

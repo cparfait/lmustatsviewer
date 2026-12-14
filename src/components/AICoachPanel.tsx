@@ -1423,8 +1423,9 @@ export function CoachPanel({
       {/* ── Modale : fil de conversation ── */}
       {open && !inline && (
         // Coquille commune (audit 7.1) : Échap, focus confiné et rendu à la fermeture,
-        // clic sur le voile, nom accessible.
-        <Modal label={title ?? t("coach.title")} onClose={closeModal} className="p-2 sm:p-4">
+        // clic sur le voile, nom accessible. Muette à l'ouverture (demande de Cris, 2026-12-14) :
+        // le coach garde sa propre lecture des réponses (barre d'outils).
+        <Modal label={title ?? t("coach.title")} onClose={closeModal} speech={false} className="p-2 sm:p-4">
           <ModalCard size="2xl" className="max-h-[94vh] min-h-[min(60vh,100%)]">
             <ModalHeader
               media={

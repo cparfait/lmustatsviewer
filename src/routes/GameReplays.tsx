@@ -261,7 +261,7 @@ export default function GameReplays() {
                         {r.result && r.result.car ? (
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
                             {r.result.car_number > 0 && <CarNumber n={r.result.car_number} />}
-                            <CarLogo carName={r.result.car} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
+                            <CarLogo carName={r.result.car} className="h-5 w-5 shrink-0 object-contain opacity-80" />
                             <span className="font-medium">{r.result.car}</span>
                           </div>
                         ) : (

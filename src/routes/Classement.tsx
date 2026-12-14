@@ -45,6 +45,7 @@ import { LoadError } from "@/components/LoadError";
 import { Tile } from "@/components/StatTile";
 import { logError } from "@/lib/log";
 import { currentTheme } from "@/stores/theme";
+import { TITLE_PANEL } from "@/lib/titles";
 
 const RANKED_MIN = 20;
 /** Bloc « performance » teinté + séparateurs, comme les tableaux du tableau de bord. */
@@ -121,6 +122,13 @@ interface Row {
 }
 
 /** Temps de secteur : secondes à trois décimales, ou m:ss.fff au-delà d'une minute. */
+/** Couleur de l'écart au 1er, selon sa part du record : ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
+function gapTone(ratio: number): string {
+  if (ratio <= 0.01) return "font-semibold text-emerald-600 dark:text-emerald-400";
+  if (ratio <= 0.03) return "font-semibold text-amber-600 dark:text-amber-400";
+  return "font-semibold text-rose-600 dark:text-rose-400";
+}
+
 function fmtSector(v: number): string {
   return v >= 60 ? formatTime(v) : v.toFixed(3);
 }
@@ -541,7 +549,7 @@ function DriverCompare({
                       </span>
                       <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                         {allClasses && r.car_class && <ClassBadge carClass={r.car_class} size="sm" />}
-                        <CarLogo carName={r.car_model} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
+                        <CarLogo carName={r.car_model} className="h-5 w-5 shrink-0 object-contain opacity-80" />
                         <span className="truncate">{r.car_model}</span>
                       </span>
                     </span>
@@ -645,7 +653,7 @@ function DriverCompare({
   }
 
   return (
-    <Modal label={t("leaderboard.cmpTitle")} onClose={onClose} className="p-4">
+    <Modal label={t("leaderboard.cmpTitle")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={Users}
@@ -741,7 +749,7 @@ function DriverCombos({
   const th = "px-2 py-1.5 font-medium";
 
   return (
-    <Modal label={label} onClose={onClose} className="p-4">
+    <Modal label={label} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="xl" className="max-w-4xl">
         {/* Mise en page de `ModalHeader`, gardée à la main pour le lien vers le site. */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
@@ -848,7 +856,7 @@ function DriverCombos({
                             <span className="flex min-w-0 items-center gap-1.5">
                               {/* Logo et temps en largeur fixe : les temps et les places s'alignent d'une ligne à l'autre. */}
                               <span className="flex w-8 shrink-0 justify-center">
-                                <CarLogo carName={c.car_model} className="h-3.5 w-auto object-contain opacity-80" />
+                                <CarLogo carName={c.car_model} className="h-5 w-5 object-contain opacity-80" />
                               </span>
                               <span className="w-[70px] shrink-0 text-right font-mono tabular-nums">{formatTime(c.time)}</span>
                               <span className="text-xs text-muted-foreground">
@@ -862,7 +870,7 @@ function DriverCombos({
                                 <span className="flex min-w-0 items-center gap-1.5">
                                   {/* Logo et temps en largeur fixe : les temps et les places s'alignent d'une ligne à l'autre. */}
                                   <span className="flex w-8 shrink-0 justify-center">
-                                    <CarLogo carName={me.car_model} className="h-3.5 w-auto object-contain opacity-80" />
+                                    <CarLogo carName={me.car_model} className="h-5 w-5 object-contain opacity-80" />
                                   </span>
                                   <span className="w-[70px] shrink-0 text-right font-mono tabular-nums">{formatTime(me.time)}</span>
                                   <span className="text-xs text-muted-foreground">
@@ -1267,7 +1275,7 @@ function ComboDetail({
                   )}
                   <td className="px-2 py-1.5">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <CarLogo carName={r.car_model} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
+                      <CarLogo carName={r.car_model} className="h-5 w-5 shrink-0 object-contain opacity-80" />
                       <span className="truncate">{r.car_model}</span>
                     </span>
                   </td>
@@ -1329,7 +1337,7 @@ function ComboDetail({
       )}
 
       <div>
-        <p className="text-sm font-semibold">{t("leaderboard.distTitle")}</p>
+        <p className={TITLE_PANEL}>{t("leaderboard.distTitle")}</p>
         {detail && (
           <>
             <p className="mb-2 text-xs text-muted-foreground">
@@ -2051,13 +2059,17 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
             {!isCollapsed && (
               <div className="overflow-x-auto">
                 {/* Largeurs fixes : colonnes alignées d'un circuit à l'autre. */}
-                <Table className="w-full min-w-[1000px] table-fixed text-xs contrast:min-w-[1160px] contrast:text-sm">
+                <Table className="w-full min-w-[1240px] table-fixed text-xs contrast:min-w-[1400px] contrast:text-sm">
                   <colgroup>
                     <col className="w-[64px]" />
                     <col className="w-[110px]" />
                     <col className="w-[210px] contrast:w-[170px]" />
                     <col />
-                    <col className="w-[100px]" />
+                    <col className="w-[84px]" />
+                    {/* Secteurs du tour record, chacun dans sa colonne. */}
+                    <col className="w-[80px]" />
+                    <col className="w-[80px]" />
+                    <col className="w-[80px]" />
                     <col className="w-[110px]" />
                     <col className="w-[100px]" />
                     {showOhne && <col className="w-[130px]" />}
@@ -2072,6 +2084,11 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                       <TableHead className={cn(POSITION_HEAD, "text-left")}>{t("leaderboard.colLeader")}</TableHead>
                       <TableHead className={cn(POSITION_HEAD, "text-left")}>{t("leaderboard.colCar")}</TableHead>
                       <TableHead className={cn(POSITION_HEAD, "text-right")}>{t("leaderboard.colRecord")}</TableHead>
+                      {(["S1", "S2", "S3"] as const).map((s) => (
+                        <TableHead key={s} className={cn(POSITION_HEAD, "px-3 text-right")} title={t("leaderboard.recordSectorsTip")}>
+                          {s}
+                        </TableHead>
+                      ))}
                       <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent contrast:text-personal-time", GROUP_SEP, PERF_HEAD)}>{t("leaderboard.colTime")}</TableHead>
                       <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colGap")}</TableHead>
                       {showOhne && <TableHead className={cn(POSITION_HEAD, "contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colLevel")}</TableHead>}
@@ -2102,7 +2119,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                               )}
                             >
                               <TableCell
-                                colSpan={showOhne ? 11 : 10}
+                                colSpan={showOhne ? 14 : 13}
                                 className="border-t border-primary/25 bg-primary/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-yellow-700 dark:text-yellow-300 contrast:border-border contrast:bg-layout-heading contrast:py-1.5 contrast:text-[13px] contrast:font-semibold contrast:normal-case contrast:tracking-normal contrast:text-foreground"
                               >
                                 <span
@@ -2177,7 +2194,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             <LeaderCell row={r} myTag={myTag} />
                             <TableCell className="px-2 py-1.5">
                               <div className="flex items-center gap-2">
-                                <CarLogo carName={r.combo.car_model} className="h-3.5 w-auto shrink-0 object-contain opacity-80" />
+                                <CarLogo carName={r.combo.car_model} className="h-5 w-5 shrink-0 object-contain opacity-80" />
                                 <span className="min-w-0 truncate">
                                   <span
                                     className="cursor-pointer font-medium hover:text-primary"
@@ -2200,16 +2217,30 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                             </TableCell>
                             <TableCell className="px-2 py-1.5 text-right font-mono font-semibold">
                               {r.record != null ? formatTime(r.record) : "—"}
-                              {/* Secteurs du tour record (demande de Cris). */}
-                              {r.recordSectors && (
-                                <span
-                                  className="block whitespace-nowrap text-micro font-normal text-muted-foreground"
-                                  title={t("leaderboard.recordSectorsTip")}
-                                >
-                                  {r.recordSectors.map((v, i) => `S${i + 1} ${fmtSector(v)}`).join(" · ")}
-                                </span>
-                              )}
                             </TableCell>
+                            {/* Secteurs du tour record (demande de Cris), une colonne chacun. */}
+                            {[0, 1, 2].map((k) => {
+                              // Écart de mon meilleur tour au record sur ce secteur (vert si je suis plus rapide).
+                              const mine = r.other ? null : [r.combo.best_s1, r.combo.best_s2, r.combo.best_s3][k];
+                              const gap = mine != null && r.recordSectors ? mine - r.recordSectors[k] : null;
+                              return (
+                                <TableCell key={k} className="px-3 py-1.5 text-right font-mono text-muted-foreground">
+                                  {r.recordSectors ? fmtSector(r.recordSectors[k]) : "—"}
+                                  {gap != null && (
+                                    <span
+                                      className={cn(
+                                        "block text-micro font-semibold",
+                                        gap <= 0 ? "text-emerald-600 dark:text-emerald-400" : r.record ? gapTone((gap * 3) / r.record) : "",
+                                      )}
+                                      title={t("leaderboard.sectorGapTip", { s: k + 1 })}
+                                    >
+                                      {gap <= 0 ? "−" : "+"}
+                                      {Math.abs(gap).toFixed(3)}
+                                    </span>
+                                  )}
+                                </TableCell>
+                              );
+                            })}
                             {/* Essai 2026-12-13 : sans temps à toi dans cette classe, les colonnes du
                                 joueur tiennent en une case grise (plus de tirets alignés). */}
                             {r.other && !r.pos ? (
@@ -2224,7 +2255,13 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                               <TableCell className={cn("px-2 py-1.5 text-right font-mono font-bold text-emerald-500 contrast:bg-personal-cell contrast:text-personal-time", GROUP_SEP, PERF_CELL)}>
                                 {r.other ? <span className="font-normal text-muted-foreground">—</span> : formatTime(r.combo.best)}
                               </TableCell>
-                              <TableCell className={cn("px-2 py-1.5 text-right font-mono text-muted-foreground", PERF_CELL)}>
+                              <TableCell
+                                className={cn(
+                                  "px-2 py-1.5 text-right font-mono",
+                                  r.pos && r.pos.rank > 1 && r.record ? gapTone(r.pos.gap_best / r.record) : "text-muted-foreground",
+                                  PERF_CELL,
+                                )}
+                              >
                                 {r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
                               </TableCell>
                               {showOhne && (
@@ -2271,7 +2308,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                           {isOpen && (
                             <TableRow data-combo={key} className="scroll-mt-16 hover:bg-transparent">
                               <TableCell
-                                colSpan={showOhne ? 11 : 10}
+                                colSpan={showOhne ? 14 : 13}
                                 className="border-b-2 border-primary/50 p-0 shadow-[inset_5px_0_0_var(--color-primary)]"
                               >
                                 <ComboDetail

@@ -560,6 +560,13 @@ export function brakeCue(kind: "tick" | "brake") {
   else cueNote(c, c.currentTime, 1320, 0.18, "square", 0.16);
 }
 
+/** Passage de rapport : bip court et aigu (sinus), distinct des bips de freinage. */
+export function shiftCue() {
+  const c = ac();
+  if (!c) return;
+  cueNote(c, c.currentTime, 1760, 0.05, "sine", 0.2);
+}
+
 /** Angle mort : double bip bref (triangle) quand une voiture arrive à côté. */
 export function blindSpotCue() {
   const c = ac();

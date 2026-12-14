@@ -25,6 +25,7 @@ import { SetupCompareRulesPanel } from "@/components/SetupCompareRulesPanel";
 import { SetupMixBar } from "@/components/SetupMixBar";
 import { pickId } from "@/lib/setupMix";
 import { groupByGarage, type GarageTab } from "@/lib/setupParams";
+import { normalizeSetupDiffs } from "@/lib/setupDiffNormalize";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -146,7 +147,9 @@ export function SetupCompare() {
   async function runCompare(a: number, b: number | null) {
     setComparing(true);
     try {
-      setDiffs(shared && b == null ? await setupsApi.compareWithContent(a, shared.svm) : b != null ? await setupsApi.compare(a, b) : null);
+      // Même valeur écrite autrement (gomme, tours estimés, nombres) : pas un écart ; bruit masqué.
+      const raw = shared && b == null ? await setupsApi.compareWithContent(a, shared.svm) : b != null ? await setupsApi.compare(a, b) : null;
+      setDiffs(raw ? normalizeSetupDiffs(raw) : null);
     } catch {
       setDiffs(null);
     } finally {
@@ -439,7 +442,7 @@ function SetupChip({
       )}>
         {label}
       </span>
-      <CarLogo carName={info.car} className="h-3.5 w-auto object-contain opacity-80 shrink-0" />
+      <CarLogo carName={info.car} className="h-5 w-5 object-contain opacity-80 shrink-0" />
       <ClassBadge carClass={info.car_class} solid />
       <span className="text-xs font-mono font-medium truncate">{info.setup.name}</span>
     </div>
@@ -463,7 +466,7 @@ function SharedSide({ item, failed }: { item: CommunitySharedSetupItem | null; f
       ) : (
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <CarLogo carName={item.car_model} className="h-3.5 w-auto object-contain opacity-80 shrink-0" />
+            <CarLogo carName={item.car_model} className="h-5 w-5 object-contain opacity-80 shrink-0" />
             <ClassBadge carClass={item.car_class} solid />
             <span className="truncate font-mono text-sm font-medium">
               {item.name} <span className="text-muted-foreground">v{item.version}</span>

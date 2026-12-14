@@ -285,8 +285,18 @@ function routeSuite() {
   // Prononciation propre aux voix locales (Piper) : les voix Cartesia lisent déjà bien « drive-through ».
   eq(localPronunciation("Drive-through pour excès de vitesse", "fr"), "draïve frou pour excès de vitesse", "drive-through dit « draïve frou » par Piper");
   eq(localPronunciation("Pénalité drive thru", "fr"), "Pénalité draïve frou", "drive thru aussi");
-  eq(localPronunciation("Le Mans. Ton record aux 24 Heures du Mans", "fr"), "Le Man. Ton record aux 24 Heures du Man", "Le Mans dit « Le Man » par Piper");
+  eq(localPronunciation("Le Mans. Ton record aux 24 Heures du Mans", "fr"), "Le Mant. Ton record aux 24 Heures du Mant", "Le Mans dit « Le Mant » (« ment ») par Piper");
+  eq(localPronunciation("Le spotter et les Spotters", "fr"), "Le sspotteur et les Sspotteurs", "spotter dit « spoteur »");
+  eq(localPronunciation("Tes widgets et le widget", "fr"), "Tes oui-gètes et le oui-gète", "widget dit « wigète », sans liaison");
+  eq(localPronunciation("Les overlays, l'overlay, Overlays", "fr"), "Les oveurlait, l'oveurlait, Oveurlait", "overlay dit « oveurlait »");
+  eq(localPronunciation("Tes setups et ton setup", "fr"), "Tes setup et ton setup", "setups : s du pluriel muet");
+  eq(localPronunciation("Environ 60 Mo, 1,8 Mo. Mode", "fr"), "Environ 60 M.O, 1,8 M.O. Mode", "Mo dit « M.O » après un nombre seulement");
+  eq(localPronunciation("The spotter widgets", "en"), "The spotter widgets", "mots anglais : FR seulement");
   eq(localPronunciation("P3, sur le podium.", "fr"), "P3, sur le podiome.", "podium dit « podiome » par Piper");
+  eq(localPronunciation("Les modes de jeu, les codes, les Périodes.", "fr"), "Les moddes de jeu, les coddes, les Périoddes.", "pluriels en -odes : « o » ouvert");
+  eq(localPronunciation("Deux méthodes, des robes.", "fr"), "Deux métoddes, des robbes.", "méthodes sans « th » anglais, pluriels en -obes");
+  eq(localPronunciation("Le mode expert, une note, des roses.", "fr"), "Le mode expert, une note, des roses.", "singulier et autres finales inchangés");
+  eq(localPronunciation("Game modes", "en"), "Game modes", "règle -odes : FR seulement");
   eq(localPronunciation("On the podium at Le Mans", "en"), "On the podium at Le Mans", "règles FR seulement");
   eq(normalizeForTts("Pénalité drive-through", "fr"), "Pénalité drive-through", "texte des voix Cartesia inchangé (paquet de voix)");
   eq(normalizeForTts("Drive-through penalty", "en"), "Drive-through penalty", "anglais inchangé");

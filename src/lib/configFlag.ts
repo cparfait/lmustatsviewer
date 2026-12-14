@@ -66,6 +66,8 @@ export const FLAG_REVIEW_MARKS = "review_marks_enabled";
 /** Bips de freinage 3-2-1 sur la référence du coach / bip d'angle mort (veille 2026-11-24). */
 export const FLAG_BRAKE_CUES = "brake_cues";
 export const FLAG_BLIND_SPOT_BEEP = "blind_spot_beep";
+/** Bip de passage de rapport à 97 % du régime maxi (2026-12-14). */
+export const FLAG_SHIFT_BEEP = "shift_beep";
 
 /**
  * Atelier setup et analyses (veille du 2026-10-20), toutes désactivées par défaut

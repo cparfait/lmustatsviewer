@@ -14,6 +14,7 @@ import { FLAG_CONSISTENCY_DOTS, FLAG_EVIDENCE_CARDS, FLAG_BEST_SESSION, useConfi
 import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { loadRecurring } from "@/lib/debrief/load";
 import { MIN_RACES, type RecurringDefect } from "@/lib/debrief/recurring";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Écart signé en secondes (« +0.412 s »). */
 const gap = (s: number) => `${s >= 0 ? "+" : ""}${s.toFixed(3)} s`;
@@ -41,7 +42,7 @@ function Metric({ label, value, accent, sub }: { label: string; value: ReactNode
 
 /** Petite étiquette de section (« À TRAVAILLER »). */
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
+  return <p className={TITLE_PANEL}>{children}</p>;
 }
 
 /**

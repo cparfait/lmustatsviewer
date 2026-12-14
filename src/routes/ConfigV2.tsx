@@ -177,6 +177,7 @@ import {
 } from "@/components/config/VoiceSetupRows";
 import { VoiceCoachConfig } from "@/components/VoiceCoachConfig";
 import { CommunitySettings } from "@/components/CommunitySettings";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Clé effective d'un fournisseur : propre au custom, sinon créneau global. */
 function aiEffectiveKey(id: string): string {
@@ -1131,7 +1132,7 @@ export function ConfigV2() {
             <div className="mb-4">
               <div className="flex items-center gap-2">
                 <active.icon className="h-5 w-5 text-primary contrast:text-accent-foreground" />
-                <h2 className="text-base font-semibold contrast:text-lg">
+                <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide contrast:text-[26px]">
                   {t(active.labelKey)}
                   {active.beta && <span className="ml-1 text-[10px] font-normal text-muted-foreground">({t("config.betaTag")})</span>}
                 </h2>
@@ -3043,7 +3044,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   {t("config.creditsNote")}
                 </p>
                 <section className="rounded-md border border-border bg-muted/30 p-3" aria-labelledby="cfg-community-thanks">
-                  <h3 id="cfg-community-thanks" className="text-sm font-semibold">{t("config.creditsCommunityTitle")}</h3>
+                  <h3 id="cfg-community-thanks" className={TITLE_PANEL}>{t("config.creditsCommunityTitle")}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("config.creditsCommunityThanks")}</p>
                 </section>
               </div>

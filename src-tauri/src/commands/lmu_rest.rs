@@ -542,6 +542,30 @@ pub struct GameNav {
 /// Mode « lecture d'un replay » de l'écran du jeu.
 pub const SETTING_REPLAY_PLAYBACK: &str = "SETTING_REPLAY_PLAYBACK";
 
+/// Écran du jeu lu dans la mémoire native (`mOptionsLocation`), noté par la
+/// boucle live : valeur + instant. Écran 1 = chargement.
+static SHM_SCREEN: Mutex<Option<(u8, Instant)>> = Mutex::new(None);
+const SHM_SCREEN_LOADING: u8 = 1;
+/// Au-delà, la valeur notée est trop ancienne pour décider quoi que ce soit.
+const SHM_SCREEN_FRESH: Duration = Duration::from_secs(3);
+
+/// Note l'écran du jeu lu en mémoire (`None` : mémoire absente).
+pub fn note_shm_screen(screen: Option<u8>) {
+    if let Ok(mut g) = SHM_SCREEN.lock() {
+        *g = screen.map(|s| (s, Instant::now()));
+    }
+}
+
+/// Le jeu charge-t-il, d'après une valeur notée récente ?
+pub fn shm_screen_loading(noted: Option<(u8, Instant)>, now: Instant) -> bool {
+    noted.is_some_and(|(s, at)| s == SHM_SCREEN_LOADING && now.saturating_duration_since(at) <= SHM_SCREEN_FRESH)
+}
+
+fn shm_loading_now() -> bool {
+    let noted = SHM_SCREEN.lock().ok().and_then(|g| *g);
+    shm_screen_loading(noted, Instant::now())
+}
+
 /// Replay du jeu à l'écran, d'après le dernier `navigation/state` lu.
 static REPLAY_PLAYBACK: AtomicBool = AtomicBool::new(false);
 
@@ -1633,6 +1657,10 @@ pub fn blocked_while_loading(route: &str, loading: bool) -> bool {
 }
 
 fn game_loading() -> bool {
+    // La mémoire native dit « chargement » sans rien demander au jeu.
+    if shm_loading_now() {
+        return true;
+    }
     with_store(|s| {
         s.nav.freshness(Instant::now()) == Freshness::Fresh
             && s.nav.value.as_ref().is_some_and(|n| n.loading == Some(true))
@@ -1990,7 +2018,9 @@ fn probe_menu(client: &reqwest::blocking::Client, base: &str, next: &mut Instant
         });
         REPLAY_PLAYBACK.store(false, Ordering::Relaxed);
     }
-    if !menu_probe_due(game, now) {
+    // Écran de chargement lu en mémoire : aucune requête (plantages REST connus
+    // aux écrans de transition).
+    if !menu_probe_due(game, now) || shm_loading_now() {
         *next = now + EVERY_MENU_PROBE;
         return;
     }
@@ -2141,6 +2171,17 @@ pub async fn get_lmu_vehicle_condition() -> Result<RestField<VehicleCondition>, 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shm_screen_loading_needs_fresh_value() {
+        use super::*;
+        let t0 = Instant::now();
+        assert!(!shm_screen_loading(None, t0));
+        assert!(shm_screen_loading(Some((1, t0)), t0 + Duration::from_secs(1)));
+        assert!(!shm_screen_loading(Some((1, t0)), t0 + Duration::from_secs(10)));
+        assert!(!shm_screen_loading(Some((0, t0)), t0));
+        assert!(!shm_screen_loading(Some((3, t0)), t0));
+    }
+
     #[test]
     fn brake_info_any_shape() {
         use super::*;

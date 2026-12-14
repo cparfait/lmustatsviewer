@@ -5,8 +5,9 @@
  *
  * - `/?w=<id>` : un widget seul, sur fond transparent, avec le contenu et la
  *   couleur réglés dans la page Overlays (même s'il est éteint à l'écran) ;
- *   `&bg=opaque` : fond sombre (captures de fenêtre qui gèrent mal la
- *   transparence) ; `&scale=1.5` : échelle d'affichage.
+ *   `&bg=opaque` : fond **du widget** entièrement opaque, quelle que soit la
+ *   transparence réglée dans la page Overlays (la page reste transparente) ;
+ *   `&scale=1.5` : échelle d'affichage.
  * - `/` : liste des widgets disponibles, avec leur adresse.
  *
  * Données : `lib/widgetLink.ts` (WebSocket en lecture seule). Dans OpenKneeboard,
@@ -96,19 +97,19 @@ export function WidgetPage({ id: rawId }: { id: string }) {
     if (widgetTitle) document.title = `LMU · ${widgetTitle}`;
   }, [widgetTitle]);
 
-  // Fond transparent (comme la fenêtre overlay), ou sombre si demandé.
+  // Page toujours transparente (comme la fenêtre overlay) : « opaque » ne touche
+  // que le fond du widget (demande de Cris, 2026-12-14).
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
-    const bg = opaque ? "#0b0d12" : "transparent";
-    html.style.background = bg;
-    body.style.background = bg;
+    html.style.background = "transparent";
+    body.style.background = "transparent";
     // `color-scheme: dark` (thème de l'app) peut faire peindre un fond sombre
     // derrière une page transparente dans les navigateurs embarqués.
-    html.style.colorScheme = opaque ? "dark" : "normal";
+    html.style.colorScheme = "normal";
     html.style.overflow = "hidden";
     body.classList.add("overlay-window");
-  }, [opaque]);
+  }, []);
 
   // Taille réelle → OpenKneeboard (le panneau VR prend la taille du widget).
   useLayoutEffect(() => {
@@ -154,9 +155,9 @@ export function WidgetPage({ id: rawId }: { id: string }) {
         style={{
           transform: `scale(${scale})`,
           transformOrigin: "top left",
-          // Opacité du fond seulement (voir `Panel`).
-          ["--ov-bg-alpha" as string]: (settings?.opacity ?? 1) * cfg.globalOpacity,
-          padding: opaque ? 8 : 0,
+          // Opacité du fond seulement (voir `Panel`). `bg=opaque` : le fond des panneaux
+          // plafonne à 0,92 × alpha, d'où 1 / 0,92 pour un fond vraiment plein.
+          ["--ov-bg-alpha" as string]: opaque ? 1 / 0.92 : (settings?.opacity ?? 1) * cfg.globalOpacity,
         }}
       >
         <ErrorBoundary fallback={null}>

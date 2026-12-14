@@ -1,8 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
-import { Globe, User, Check, HelpCircle, Moon, Sun } from "lucide-react";
+import { Globe, User, Check, Moon, Sun } from "lucide-react";
 
-import { HelpModal } from "@/components/HelpModal";
 import { LmuWordmark } from "@/components/layout/LmuWordmark";
 import { PlayLmuButton } from "@/components/layout/PlayLmuButton";
 import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
@@ -21,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { headerMenu, MENU_GROUP } from "@/lib/mainMenu";
 import { clearPageSelections } from "@/lib/usePageState";
+import { useGameCarImagePrefetch } from "@/components/CarImage";
 import { useTranslation } from "react-i18next";
 import { dictLang, langLabel } from "@/i18n/dicts";
 
@@ -40,13 +40,14 @@ let lastPageBeforeProfile = "/";
 export function Header() {
   const { nextTheme, toggle } = useTheme();
   const { t, i18n } = useTranslation();
-  const [helpOpen, setHelpOpen] = useState(false);
   const playerName = useAppStore((s) => s.playerName);
   const menuModules = useAppStore((s) => s.menuModules);
   const aiCoachEnabled = useAppStore((s) => s.aiCoachEnabled);
   const headerTarget = useTourStore((s) => s.headerTarget);
   const { pathname } = useLocation();
   const lmuRunning = useLmuRunning();
+  // Jeu lancé : images du jeu de toutes les voitures mises en cache d'avance.
+  useGameCarImagePrefetch(lmuRunning);
 
   const currentLang =
     languages.find((l) => l.code === dictLang(i18n.language ?? "")) ?? languages[0];
@@ -92,7 +93,7 @@ export function Header() {
                 title={liveOn ? t("header.lmuRunning") : idx < 10 ? `${t(`nav.${item.key}`)} (Alt+${(idx + 1) % 10})` : undefined}
                 data-tour={`nav-${item.key}`}
                 className={cn(
-                  "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
+                  "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 font-garage text-base font-semibold uppercase leading-none tracking-wide transition-colors",
                   // Soulignement rouge de l'onglet actif (couleur de marque du thème).
                   "after:pointer-events-none after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand-mark after:transition-opacity",
                   active
@@ -123,16 +124,6 @@ export function Header() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <PlayLmuButton />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setHelpOpen(true)}
-            aria-label={t("help.title")}
-            data-tour="help"
-          >
-            <HelpCircle className="h-4 w-4" />
-          </Button>
-
           <Button
             variant="ghost"
             size="icon"
@@ -209,7 +200,6 @@ export function Header() {
           </Link>
         </div>
       </div>
-      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
     </header>
   );
 }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import type { TrackSurface } from "@/lib/telemetry/trackSurface";
 
@@ -275,9 +275,11 @@ export function Track3D({
         <Line points={points} vertexColors={colors} lineWidth={3} />
         {/* Flèche de position, à plat, pointant le sens de marche (style Lab).
             Contour contrasté (flèche un peu plus grande, dessous) + remplissage or. */}
-        <group
-          position={[carPos[0], carPos[1] + size * 0.01, carPos[2]]}
-          rotation={[0, heading, 0]}
+        <SmoothCar
+          x={carPos[0]}
+          y={carPos[1] + size * 0.01}
+          z={carPos[2]}
+          heading={heading}
           scale={arrowScale}
         >
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -1.5, 0]} scale={1.35}>
@@ -288,9 +290,50 @@ export function Track3D({
             <extrudeGeometry args={[arrowShape, extrudeSettings]} />
             <meshBasicMaterial color="#FFB400" />
           </mesh>
-        </group>
+        </SmoothCar>
         <OrbitControls enableDamping target={[0, 0, 0]} maxDistance={size * 3} minDistance={size * 0.15} />
       </Canvas>
     </div>
+  );
+}
+
+/** Temps de réponse du lissage (s) : assez court pour coller à la lecture, assez long pour gommer les à-coups. */
+const SMOOTH_S = 0.08;
+
+/**
+ * Voiture glissée image par image vers sa position cible (rendu 3D), au lieu de
+ * sauter d'un échantillon à l'autre au rythme irrégulier des rendus React de la
+ * page : la position et le cap suivent la cible par lissage exponentiel. Un saut
+ * de plus d'un dixième de la piste (clic sur le graphe, changement de tour) est
+ * appliqué tout de suite.
+ */
+function SmoothCar({ x, y, z, heading, scale, children }: { x: number; y: number; z: number; heading: number; scale: number; children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const target = useRef({ x, y, z, heading });
+  target.current = { x, y, z, heading };
+  const placed = useRef(false);
+  useFrame((_, delta) => {
+    const g = ref.current;
+    if (!g) return;
+    const t = target.current;
+    const jump = Math.hypot(t.x - g.position.x, t.z - g.position.z) > Math.abs(scale) * 2000;
+    if (!placed.current || jump) {
+      g.position.set(t.x, t.y, t.z);
+      g.rotation.y = t.heading;
+      placed.current = true;
+      return;
+    }
+    const k = 1 - Math.exp(-Math.min(delta, 0.1) / SMOOTH_S);
+    g.position.x += (t.x - g.position.x) * k;
+    g.position.y += (t.y - g.position.y) * k;
+    g.position.z += (t.z - g.position.z) * k;
+    let d = t.heading - g.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    g.rotation.y += d * k;
+  });
+  return (
+    <group ref={ref} scale={scale}>
+      {children}
+    </group>
   );
 }

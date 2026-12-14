@@ -53,6 +53,7 @@ import {
 } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
 import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
+import { TITLE_PANEL, TITLE_SECTION } from "@/lib/titles";
 
 export type Page = "app" | "voice" | "sound" | "mic" | "test";
 
@@ -133,7 +134,7 @@ export default function SetupPreferences({
               <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <Icon className="h-4 w-4" />
               </div>
-              <h2 className="text-base font-semibold">{t(`onboarding.prefs_${page}`)}</h2>
+              <h2 className={TITLE_SECTION}>{t(`onboarding.prefs_${page}`)}</h2>
             </div>
             <span className="text-xs text-muted-foreground tabular-nums">
               {t("onboarding.prefsStepOf", { n: idx + 1, total: pages.length })}
@@ -251,7 +252,7 @@ function AppPage() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 p-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <h3 className={`flex items-center gap-2 ${TITLE_PANEL}`}>
           <Sun className="size-4 text-primary" aria-hidden="true" />
           {t("config.theme")}
         </h3>

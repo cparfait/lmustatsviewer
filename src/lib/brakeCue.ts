@@ -72,3 +72,38 @@ export function stepBrakeCue(
   }
   return null;
 }
+
+// ── Repère visuel (widget « Repère de freinage ») ───────────────────────────
+
+/** Fenêtre d'affichage du repère visuel (s avant le point de freinage). */
+export const MARKER_WINDOW_S = 3;
+
+export interface BrakeMarkerView {
+  /** Distance jusqu'au point de freinage (m). */
+  gapM: number;
+  /** Remplissage de la barre : 0 au début de la fenêtre, 1 au point. */
+  fill: number;
+  /** Couleur de l'étape : turquoise (loin), orange (< 1,2 s), rouge (< 0,4 s). */
+  color: string;
+}
+
+/**
+ * Prochain point de freinage de la référence, s'il est à moins de
+ * `MARKER_WINDOW_S` à la vitesse du moment ; null sinon (ou sous 15 m/s).
+ */
+export function brakeMarkerView(points: readonly number[], dist: number, speedMs: number, trackLen: number): BrakeMarkerView | null {
+  if (!(speedMs >= MIN_SPEED_MS) || !(trackLen > 0) || !points.length || !(dist >= 0)) return null;
+  let gap = Infinity;
+  for (const p of points) gap = Math.min(gap, (((p - dist) % trackLen) + trackLen) % trackLen);
+  const t = gap / speedMs;
+  if (!(t <= MARKER_WINDOW_S)) return null;
+  const color = t <= CUE_STEP_S ? "#ef4444" : t <= 3 * CUE_STEP_S ? "#f59e0b" : "#2dd4bf";
+  return { gapM: Math.round(gap), fill: Math.max(0, Math.min(1, 1 - t / MARKER_WINDOW_S)), color };
+}
+
+/** Évènement de l'app vers le widget : repères de freinage du combo en cours. */
+export const BRAKE_POINTS_EVENT = "brake-points";
+export interface BrakePointsPayload {
+  track: string;
+  points: number[];
+}

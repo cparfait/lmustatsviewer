@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, CheckCircle2, Circle, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Users, Wrench } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleHelp, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Users, Wrench } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { predictStop } from "@/lib/racePlan/stopTime";
 import { lastStopModel } from "@/lib/insights/useRaceInsights";
 import { cn } from "@/lib/utils";
 import { expandGlobalTyres } from "@/lib/engineer/pitVoice";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi ; 0 si illisible. */
 function parseLap(s: string): number {
@@ -60,7 +61,6 @@ function comboLabel(c: string): string {
 }
 
 const STEP_IDS = ["strategy-step-1", "strategy-step-2", "strategy-step-3"] as const;
-const scrollToStep = (i: number) => document.getElementById(STEP_IDS[i])?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 // ───────────────────────────── Feuille : état ─────────────────────────────
 
@@ -383,65 +383,132 @@ export function Strategy() {
     },
   ];
 
+  // Une étape à la fois (demande de Cris, 2026-12-14 : « on ne sait pas dans quel ordre
+  // faire les choses ») : onglets d'étapes, bandeau « À faire maintenant » calculé.
+  const [step, setStepRaw] = usePageState<number>("strategy.step", () => (combo && ready(prep) ? 1 : 0));
+  const setStep = (i: number) => {
+    setStepRaw(i);
+    document.getElementById("strategy-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const firstTodo = REQUIRED.find((k) => !isDone(prep, k));
+  const plan = sheet.plan;
+  const nextAction: { text: string; go?: { label: string; step: number }; alt?: { label: string; step: number } } = plan
+    ? pit.menu
+      ? { text: t("strategy.nextInRace"), go: { label: t("strategy.goPit"), step: 2 } }
+      : { text: t("strategy.nextRace", { count: plan.stints.length, stops: plan.stops }), go: { label: t("strategy.goPit"), step: 2 } }
+    : !combo
+      ? { text: t("strategy.nextDrive"), alt: { label: t("strategy.goPlanAnyway"), step: 1 } }
+      : firstTodo
+        ? {
+            text: t("strategy.nextMeasure", { task: t(`strategy.task.${firstTodo}`), tip: t(`strategy.taskTip.${firstTodo}`) }),
+            go: { label: t("strategy.goPrep"), step: 0 },
+            alt: { label: t("strategy.goPlanAnyway"), step: 1 },
+          }
+        : { text: t("strategy.nextPlan"), go: { label: t("strategy.goPlan"), step: 1 } };
+
+  const stepNav = (
+    <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+      {step > 0 ? (
+        <Button variant="ghost" size="sm" onClick={() => setStep(step - 1)}>
+          <ArrowLeft className="mr-1 h-3.5 w-3.5" />
+          {steps[step - 1].title}
+        </Button>
+      ) : (
+        <span />
+      )}
+      {step < steps.length - 1 && (
+        <Button size="sm" onClick={() => setStep(step + 1)}>
+          {t("strategy.nextStep", { step: steps[step + 1].title })}
+          <ArrowRight className="ml-1 h-3.5 w-3.5" />
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-6">
+    <div id="strategy-top" className="flex scroll-mt-4 flex-col gap-4">
       <div>
         <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">{t("strategy.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("strategy.subtitle")}</p>
       </div>
-      <ol className="grid grid-cols-1 md:grid-cols-3 gap-2">
-        {steps.map((s, i) => (
+
+      {/* À faire maintenant : une phrase, un bouton. */}
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3">
+        <span className="font-garage text-base font-semibold uppercase tracking-wide text-primary">{t("strategy.nextTitle")}</span>
+        <span className="min-w-0 flex-1 text-sm">{nextAction.text}</span>
+        {nextAction.alt && nextAction.alt.step !== step && (
+          <Button variant="ghost" size="sm" onClick={() => setStep(nextAction.alt!.step)}>
+            {nextAction.alt.label}
+          </Button>
+        )}
+        {nextAction.go && nextAction.go.step !== step && (
+          <Button size="sm" onClick={() => setStep(nextAction.go!.step)}>
+            {nextAction.go.label}
+            <ArrowRight className="ml-1 h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+
+      {/* Étapes en onglets, avec leur état. */}
+      <ol className="grid grid-cols-1 gap-2 md:grid-cols-3" role="tablist">
+        {steps.map((st, i) => (
           <li key={i}>
             <button
               type="button"
-              onClick={() => scrollToStep(i)}
+              role="tab"
+              aria-selected={step === i}
+              onClick={() => setStep(i)}
               className={cn(
-                "w-full h-full text-left rounded-lg border p-3 flex items-start gap-3 transition-colors hover:bg-muted/50",
-                s.done ? "border-emerald-500/40 bg-emerald-500/5" : "border-border",
+                "flex h-full w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none",
+                step === i ? "border-primary bg-card ring-1 ring-primary" : "border-border hover:bg-muted/50",
               )}
             >
               <span
                 className={cn(
-                  "h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0",
-                  s.done ? "bg-emerald-500 text-white" : "bg-primary/15 text-primary",
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                  st.done ? "bg-emerald-500 text-white" : step === i ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
                 )}
               >
-                {s.done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+                {st.done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold">{s.title}</span>
-                <span className="block text-xs text-muted-foreground">{s.status}</span>
+                <span className="block font-garage text-base font-semibold uppercase leading-tight tracking-wide">{st.title}</span>
+                <span className="block text-xs text-muted-foreground">{st.status}</span>
               </span>
             </button>
           </li>
         ))}
       </ol>
-      <PrepCard
-        combo={combo}
-        combos={combos}
-        current={current}
-        state={prep}
-        hasSaved={!!byCombo[combo]}
-        onPick={setPicked}
-        onUse={async () => {
-          // Multiplicateur de carburant de la séance en cours (x1 hors jeu ou inconnu).
-          const d = isTauri() ? await live.getData().catch(() => null) : null;
-          const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d)), "prep", true);
-          if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
-          scrollToStep(1);
-        }}
-      />
-      <StintSheet sheet={sheet} gameTrack={current.split("::")[0]} />
-      <PitCard pit={pit} sheet={sheet} gameWrites={gameWrites} />
+
+      {step === 0 && (
+        <PrepCard
+          combo={combo}
+          combos={combos}
+          current={current}
+          state={prep}
+          hasSaved={!!byCombo[combo]}
+          onPick={setPicked}
+          onUse={async () => {
+            // Multiplicateur de carburant de la séance en cours (x1 hors jeu ou inconnu).
+            const d = isTauri() ? await live.getData().catch(() => null) : null;
+            const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d)), "prep", true);
+            if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
+            setStep(1);
+          }}
+          footer={stepNav}
+        />
+      )}
+      {step === 1 && <StintSheet sheet={sheet} gameTrack={current.split("::")[0]} footer={stepNav} />}
+      {step === 2 && <PitCard pit={pit} sheet={sheet} gameWrites={gameWrites} footer={stepNav} />}
     </div>
   );
 }
 
-function StepHeader({ n, icon, title, why, children }: { n: number; icon: ReactNode; title: string; why: string; children?: ReactNode }) {
+function StepHeader({ icon, title, why, children }: { n: number; icon: ReactNode; title: string; why: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="h-6 w-6 rounded-full bg-primary/15 text-primary flex items-center justify-center text-xs font-bold shrink-0">{n}</span>
         {icon}
         <h2 className="font-garage text-xl font-semibold uppercase tracking-wide">{title}</h2>
         {children}
@@ -454,8 +521,9 @@ function StepHeader({ n, icon, title, why, children }: { n: number; icon: ReactN
 // ─────────────────────────── 1. Préparation ───────────────────────────
 
 function PrepCard({
-  combo, combos, current, state, hasSaved, onPick, onUse,
+  combo, combos, current, state, hasSaved, onPick, onUse, footer,
 }: {
+  footer: ReactNode;
   combo: string;
   combos: string[];
   current: string;
@@ -555,6 +623,7 @@ function PrepCard({
             </div>
           </>
         )}
+        {footer}
       </CardContent>
     </Card>
   );
@@ -562,7 +631,7 @@ function PrepCard({
 
 // ─────────────────────────── 2. Feuille de relais ───────────────────────────
 
-function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
+function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: string; footer: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { form, origin, errors, missing, plan, edit, pins, setPins, tyreSets, setTyreSets, driverList, sun, startHour } = sheet;
   const tyreOptions = (["all", "none", "front", "rear", "left", "right"] as TyreSet[]).map((v) => ({ value: v, label: t(`strategy.tyreSet.${v}`) }));
@@ -577,10 +646,16 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
   const nf = (v: number, d: number) => v.toLocaleString(i18n.language, { maximumFractionDigits: d });
   const small = [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }));
 
-  const field = (k: FieldKey, label: string, el: ReactNode, hint?: string) => (
+  /** `hint` : aide en bulle « ? » (moins de texte à l'écran) ; `note` : info courte toujours visible. */
+  const field = (k: FieldKey, label: string, el: ReactNode, hint?: string, note?: string) => (
     <label className="flex flex-col gap-1 text-xs text-muted-foreground min-w-0">
       <span className="flex items-center gap-1.5">
         {label}
+        {hint && (
+          <span title={hint} aria-label={hint} className="cursor-help text-muted-foreground/70 hover:text-foreground">
+            <CircleHelp className="h-3.5 w-3.5" />
+          </span>
+        )}
         {missing.includes(k) && (
           <span className="rounded bg-amber-500/15 px-1 py-px text-[10px] font-medium text-amber-600">{t("strategy.toFill")}</span>
         )}
@@ -591,7 +666,7 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
         )}
       </span>
       {el}
-      {errors[k] ? <span className="text-destructive">{t(errors[k]!)}</span> : hint ? <span>{hint}</span> : null}
+      {errors[k] ? <span className="text-destructive">{t(errors[k]!)}</span> : note ? <span>{note}</span> : null}
     </label>
   );
   /** `example` : un exemple de saisie, affiché « ex. … » en italique pâle (jamais confondu avec une valeur). */
@@ -608,11 +683,15 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
       )}
     />
   );
-  const group = (title: string, children: ReactNode) => (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-xs text-muted-foreground mb-1">{title}</legend>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{children}</div>
-    </fieldset>
+  /** Bloc de réglages repliable (ouvert par défaut, sauf l'équipe quand on roule seul). */
+  const group = (title: string, children: ReactNode, open = true) => (
+    <details open={open} className="group rounded-lg border border-border">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 font-garage text-base font-semibold uppercase tracking-wide [&::-webkit-details-marker]:hidden">
+        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
+        {title}
+      </summary>
+      <div className="grid grid-cols-2 gap-3 border-t border-border px-3 py-3">{children}</div>
+    </details>
   );
 
   const mismatch = gameTrack && form.track && gameTrack !== form.track;
@@ -649,6 +728,9 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
           </div>
         )}
 
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        {/* Gauche : les réglages. */}
+        <div className="flex flex-col gap-3">
         {group(
           t("strategy.groupRace"),
           <>
@@ -659,6 +741,7 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
               "track",
               t("strategy.track"),
               input("track", "Circuit de la Sarthe"),
+              undefined,
               form.track ? (sun ? t("strategy.sun", { rise: clock(sun.rise, 0), set: clock(sun.set, 0) }) : t("strategy.sunUnknown")) : undefined,
             )}
           </>,
@@ -671,7 +754,8 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
               "stintLaps",
               t("strategy.stintLaps"),
               input("stintLaps", sheet.autoStintLaps != null ? undefined : "20", "number"),
-              sheet.autoStintLaps != null ? t("strategy.stintLapsAuto", { n: sheet.autoStintLaps }) : t("strategy.stintLapsHint"),
+              sheet.autoStintLaps != null ? undefined : t("strategy.stintLapsHint"),
+              sheet.autoStintLaps != null ? t("strategy.stintLapsAuto", { n: sheet.autoStintLaps }) : undefined,
             )}
             {field("loss", t("strategy.pitLoss"), input("loss"), sheet.stopModel?.model.rules
                 ? t("strategy.pitLossRules", {
@@ -729,10 +813,15 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
               </>
             )}
           </>,
+          team || !!form.drivers.trim(),
         )}
+        </div>
+
+        {/* Droite : le résultat (résumé puis relais). */}
+        <div className="flex min-w-0 flex-col gap-3">
 
         {!plan ? (
-          <p className="text-sm text-muted-foreground rounded-md bg-muted/40 px-3 py-2">
+          <p className="rounded-md border border-dashed border-border bg-muted/40 px-3 py-6 text-center text-sm text-muted-foreground">
             {Object.keys(errors).length
               ? t("strategy.fixErrors")
               : t("strategy.missing", { fields: missing.map((k) => t(`strategy.${k}`)).join(", ") })}
@@ -845,6 +934,9 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
             </div>
           </>
         )}
+        </div>
+        </div>
+        {footer}
       </CardContent>
     </Card>
   );
@@ -852,7 +944,7 @@ function StintSheet({ sheet, gameTrack }: { sheet: Sheet; gameTrack: string }) {
 
 // ─────────────────────────── 3. Menu des stands ───────────────────────────
 
-function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; gameWrites: boolean }) {
+function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: Sheet; gameWrites: boolean; footer: ReactNode }) {
   const { t } = useTranslation();
   const { menu, error, busy, setBusy, read, stopsDone } = pit;
   const plan = sheet.plan;
@@ -928,7 +1020,7 @@ function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; game
 
         {/* Arrêt prévu par la feuille */}
         <div className="rounded-md bg-muted/40 p-3 flex flex-col gap-2">
-          <div className="text-sm font-semibold">{t("strategy.nextStop")}</div>
+          <div className={TITLE_PANEL}>{t("strategy.nextStop")}</div>
           {!plan ? (
             <p className="text-sm text-muted-foreground">{t("strategy.nextStopNoPlan")}</p>
           ) : !stops.length ? (
@@ -981,7 +1073,7 @@ function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; game
 
         {/* Menu tel qu'il est dans le jeu */}
         <div className="flex flex-col gap-2">
-          <div className="text-sm font-semibold">{t("strategy.pitCurrent")}</div>
+          <div className={TITLE_PANEL}>{t("strategy.pitCurrent")}</div>
           {error || !menu ? (
             <p className="text-sm text-muted-foreground">{t(error ?? "strategy.pitNone")}</p>
           ) : (
@@ -1005,6 +1097,7 @@ function PitCard({ pit, sheet, gameWrites }: { pit: PitState; sheet: Sheet; game
             </div>
           )}
         </div>
+        {footer}
       </CardContent>
     </Card>
   );

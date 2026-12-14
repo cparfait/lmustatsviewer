@@ -13,6 +13,7 @@ import { Check, Copy, ExternalLink, Glasses, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { openExternal, OPENKNEEBOARD_URL, widgetUrl } from "@/lib/widgetServer";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Bandeau du mode VR : les quatre gestes à faire, une fois. */
 export function VrBanner({ base, error }: { base: string | null; error: string }) {
@@ -22,7 +23,7 @@ export function VrBanner({ base, error }: { base: string | null; error: string }
       <div className="flex items-start gap-3">
         <Glasses className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="font-semibold">{t("overlays.vr.title")}</h3>
+          <h3 className={TITLE_PANEL}>{t("overlays.vr.title")}</h3>
           <p className="text-sm text-muted-foreground">{t("overlays.vr.desc")}</p>
         </div>
         {!base && !error && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}

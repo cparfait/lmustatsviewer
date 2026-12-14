@@ -21,18 +21,26 @@ export function TelemetryLoading({ what }: { what: "list" | "view" }) {
     return () => clearInterval(id);
   }, []);
   const slow = elapsed >= SLOW_AFTER_S;
+  // Même carte que les écrans d'attente du Live (en-tête gris, liseré primaire) : harmonisé.
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-24 text-center" role="status" aria-live="polite">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      <div className="text-sm font-medium">
-        {t(what === "list" ? "telemetry.loadingList" : "telemetry.loadingView")}
-      </div>
-      {slow && (
-        <div className="max-w-md text-xs text-muted-foreground">
-          {t(what === "list" ? "telemetry.loadingListSlow" : "telemetry.loadingViewSlow")}
-          <span className="ml-1 tabular-nums">({t("telemetry.loadingElapsed", { s: elapsed })})</span>
+    <div className="flex min-h-[calc(100vh-10rem)] items-center justify-center px-4" role="status" aria-live="polite">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary">
+        <div className="flex items-center gap-2.5 border-b border-border bg-muted px-5 py-3.5">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{t("nav.telemetry")}</h2>
         </div>
-      )}
+        <div className="px-6 py-5 text-center">
+          <div className="text-[15px] text-foreground/80">
+            {t(what === "list" ? "telemetry.loadingList" : "telemetry.loadingView")}
+          </div>
+          {slow && (
+            <div className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
+              {t(what === "list" ? "telemetry.loadingListSlow" : "telemetry.loadingViewSlow")}
+              <span className="ml-1 tabular-nums">({t("telemetry.loadingElapsed", { s: elapsed })})</span>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

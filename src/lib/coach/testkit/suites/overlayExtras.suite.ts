@@ -1,0 +1,206 @@
+/**
+ * Suite « options d'overlays » : feux de départ, limite dans la voie des stands,
+ * gomme de chaque voiture, compteurs par classe, delta multi-références, radar
+ * (voiture qui arrive vite), carte zoomée, notes de piste, fin de course au temps.
+ */
+
+import { section, eq, ok, approx } from "../assert";
+import type { LiveData, LiveStanding } from "@/lib/api";
+import {
+  DeltaRefRecorder,
+  addTrackNote,
+  classCounts,
+  closingThreats,
+  compoundShort,
+  compoundTypeLetter,
+  finishEstimate,
+  spokenNoteDue,
+  inView,
+  parseTrackNotes,
+  pitSpeedView,
+  startLightsView,
+  tyreTempColor,
+  upcomingNote,
+  zoomProject,
+} from "@/lib/overlayExtras";
+
+const car = (o: Partial<LiveStanding>): LiveStanding =>
+  ({
+    position: 1,
+    class_position: 1,
+    driver: "X",
+    vehicle_name: "Car",
+    vehicle_class: "GT3",
+    last_lap_time: 100,
+    best_lap_time: 100,
+    time_behind_leader: 0,
+    laps_behind_leader: 0,
+    time_behind_next: 0,
+    is_player: false,
+    in_pits: false,
+    total_laps: 5,
+    num_pitstops: 0,
+    pos_x: 0,
+    pos_z: 0,
+    lap_dist: 0,
+    finish_status: 0,
+    ...o,
+  }) as LiveStanding;
+
+export function run(): void {
+  section("overlayExtras — feux de départ");
+  {
+    const f = { game_phase: 4, yellow_flag_state: 0, sector_flags: [0, 0, 0] as [number, number, number], start_light: 3, num_red_lights: 5 };
+    eq(startLightsView(f), { lit: 3, total: 5, green: false }, "3 feux sur 5 pendant le compte à rebours");
+    eq(startLightsView({ ...f, start_light: 6 })?.green, true, "au-delà du total : vert");
+    eq(startLightsView({ ...f, game_phase: 5 }), null, "en course : rien");
+    eq(startLightsView({ ...f, game_phase: 5 }, true)?.green, true, "juste après le vert : feux verts");
+    eq(startLightsView({ ...f, num_red_lights: 0 }), null, "sans feux connus : rien");
+    eq(startLightsView(null), null, "sans drapeaux : rien");
+  }
+
+  section("overlayExtras — limite de vitesse dans la voie");
+  {
+    const base = {
+      extended: { pit_speed_limit: 60 / 3.6 } as LiveData["extended"],
+      telemetry: { speed_kmh: 63 } as LiveData["telemetry"],
+      player: { pit_state: 2 } as LiveData["player"],
+      standings: [car({ is_player: true })],
+    };
+    const v = pitSpeedView(base);
+    eq(v?.limitKmh, 60, "limite en km/h");
+    eq(v?.over, true, "63 > 60 : excès");
+    eq(pitSpeedView({ ...base, telemetry: { speed_kmh: 60.3 } as LiveData["telemetry"] })?.over, false, "tolérance 0,5 km/h");
+    eq(pitSpeedView({ ...base, player: { pit_state: 0 } as LiveData["player"] }), null, "en piste : rien");
+    eq(pitSpeedView({ ...base, extended: { pit_speed_limit: 0 } as LiveData["extended"] }), null, "limite inconnue : rien");
+  }
+
+  section("overlayExtras — gomme de chaque voiture");
+  {
+    eq(compoundShort({ front_compound: "Medium", rear_compound: "Medium" }), "M", "même gomme : une lettre");
+    eq(compoundShort({ front_compound: "Soft", rear_compound: "Medium" }), "S/M", "gommes différentes");
+    eq(compoundShort({ front_compound: "Wet", rear_compound: "Wet" }), "W", "pluie");
+    eq(compoundShort({}), "", "inconnue : rien");
+    eq(compoundShort({ front_compound: "", rear_compound: "Hard" }), "H", "une seule connue");
+    eq([0, 1, 2, 3].map(compoundTypeLetter), ["S", "M", "H", "W"], "type lu en mémoire : lettre");
+    eq(compoundTypeLetter(7), "", "type inconnu : rien");
+    eq(compoundTypeLetter(null), "", "absent : rien");
+  }
+
+  section("overlayExtras — compteurs par classe");
+  {
+    const list = [
+      car({ position: 1, vehicle_class: "Hyper" }),
+      car({ position: 2, vehicle_class: "GT3", is_player: true }),
+      car({ position: 3, vehicle_class: "GT3", in_garage: true }),
+      car({ position: 4, vehicle_class: "GT3", finish_status: 2 }),
+      car({ position: 5, vehicle_class: "Hyper" }),
+    ];
+    const c = classCounts(list);
+    eq(c.map((x) => x.cls), ["Hyper", "GT3"], "ordre : meilleure position de la classe");
+    eq(c[1], { cls: "GT3", active: 1, total: 3, mine: true }, "GT3 1/3, classe du joueur");
+    eq(c[0].active, 2, "Hyper 2/2");
+  }
+
+  section("overlayExtras — delta multi-références");
+  {
+    const r = new DeltaRefRecorder();
+    const lap = (n: number, len: number, inPits = false, lastLap = 0) => {
+      for (let i = 1; i <= 100; i++) r.push({ lap: n, dist: i * 10, time: (i / 100) * len, inPits, lastLap });
+    };
+    lap(0, 100); // tour pris en route : ignoré
+    lap(1, 100, false, 100); // passe la ligne : le tour 0 est ignoré
+    ok(r.session === null, "le tour pris en route ne sert pas de référence");
+    lap(2, 98, false, 100); // le tour 1 (100 s) est bouclé
+    eq(r.session?.lapTime, 100, "meilleur de la séance = 100");
+    lap(3, 105, false, 98); // le tour 2 (98 s) est bouclé
+    eq(r.session?.lapTime, 98, "meilleur de la séance = 98");
+    eq(r.last?.lapTime, 98, "dernier tour = 98");
+    approx(r.delta("session", 500, 50) ?? NaN, 1, 1e-6, "à mi-tour en 50 s : +1 s sur 98");
+    // Passage aux stands : nouveau relais.
+    r.push({ lap: 4, dist: 5, time: 0.1, inPits: true, lastLap: 105 });
+    eq(r.stint, null, "nouveau relais après les stands");
+    eq(r.session?.lapTime, 98, "la séance garde son meilleur");
+    eq(r.last, null, "le tour fini dans la voie (tour d'entrée) ne sert pas de référence");
+    eq(r.delta("stint", 500, 50), null, "pas encore de meilleur de relais");
+  }
+
+  section("overlayExtras — radar : voiture qui arrive vite");
+  {
+    const th = closingThreats([
+      { id: 1, lat: 0, lon: -20, dv: 10 }, // 2 s
+      { id: 2, lat: 1, lon: -20, dv: 4 }, // trop lent
+      { id: 3, lat: -1, lon: -50, dv: 10 }, // 5 s : trop loin
+      { id: 4, lat: 0, lon: -10, dv: 12 }, // 0,8 s
+    ]);
+    eq(th.map((x) => x.id), [4, 1], "seulement les rapides et proches, la plus pressante d'abord");
+    eq(closingThreats(undefined), [], "sans données : rien");
+  }
+
+  section("overlayExtras — carte zoomée");
+  {
+    const p = zoomProject((q) => [q[0], q[1]], [100, 100], 300, 4);
+    eq(p([100, 100]), [150, 150], "le joueur au centre");
+    eq(p([110, 100]), [190, 150], "10 px à droite → 40 px");
+    ok(!inView(p([200, 100]), 300), "hors de la vue zoomée");
+  }
+
+  section("overlayExtras — notes de piste");
+  {
+    const m = parseTrackNotes(JSON.stringify({ Spa: [{ dist: 900, text: "Eau Rouge plein" }, { dist: 100, text: "  T1 freine 100  " }, { dist: -5, text: "x" }, { dist: 50, text: " " }] }));
+    eq(m.Spa.map((n) => n.dist), [100, 900], "triées, invalides écartées");
+    eq(m.Spa[0].text, "T1 freine 100", "texte nettoyé");
+    eq(parseTrackNotes("pas du json"), {}, "JSON cassé : vide");
+    eq(upcomingNote(m.Spa, 700, 7000)?.note.dist, 900, "200 m avant : note affichée");
+    eq(upcomingNote(m.Spa, 600, 7000), null, "300 m avant : pas encore");
+    eq(upcomingNote(m.Spa, 920, 7000)?.inM, -20, "juste passée : encore affichée");
+    eq(upcomingNote(m.Spa, 6900, 7000)?.note.dist, 100, "la ligne passée : note du début du tour");
+    const added = addTrackNote(m.Spa, { dist: 905.4, text: "Raidillon" });
+    eq(added.map((n) => n.text), ["T1 freine 100", "Raidillon"], "remplace une note à moins de 10 m");
+    // Dites à la radio : 50 m/s → 150 m d'anticipation, une fois par tour.
+    const said = new Map<number, number>();
+    eq(spokenNoteDue(m.Spa, 700, 7000, 50, 3, said), null, "200 m avant à 180 km/h : trop tôt");
+    eq(spokenNoteDue(m.Spa, 760, 7000, 50, 3, said)?.text, "Eau Rouge plein", "140 m avant : dite");
+    eq(spokenNoteDue(m.Spa, 885, 7000, 50, 3, said), null, "15 m avant : trop tard");
+    said.set(900, 3);
+    eq(spokenNoteDue(m.Spa, 760, 7000, 50, 3, said), null, "déjà dite à ce tour");
+    eq(spokenNoteDue(m.Spa, 760, 7000, 50, 4, said)?.dist, 900, "tour suivant : redite");
+    eq(spokenNoteDue(m.Spa, 6900, 7000, 80, 4, said)?.dist, 100, "200 m avant, la ligne entre les deux : note du début du tour");
+  }
+
+  section("overlayExtras — fin de course au temps");
+  {
+    const session = { track: "X", session: 10, session_time: 1000, end_et: 1000 + 260, max_laps: 2147483647, num_vehicles: 2, track_length: 1000, game_phase: 5 };
+    const leader = car({ position: 1, lap_dist: 500, last_lap_time: 100, best_lap_time: 100 });
+    const me = car({ position: 2, is_player: true, lap_dist: 400, last_lap_time: 100, best_lap_time: 100 });
+    const tel = { fuel_consumption: 3.2 } as LiveData["telemetry"];
+    // Leader : ligne à 50, 150, 250, 350 → drapeau à 350 (premier passage après 260).
+    // Moi : ligne à 60, 160, 260, 360 → 4 passages ; calcul naïf ceil(260/100) = 3.
+    const f = finishEstimate({ session, standings: [leader, me], telemetry: tel });
+    eq(f?.lapsLeft, 4, "4 tours à boucler");
+    eq(f?.extraLap, true, "+1 tour probable");
+    eq(f?.tight, false, "le leader passe la ligne 10 s avant la fin : pas serré");
+    eq(finishEstimate({ session: { ...session, end_et: 1000 + 252 }, standings: [leader, me], telemetry: tel })?.tight, true, "2 s près : serré");
+    eq(f?.fuelPerLap, 3.2, "carburant d'un tour");
+    eq(f?.leaderLapsLeft, 4, "leader : lignes à 50, 150, 250, 350 → 4 tours");
+    approx(f?.fuelNeeded ?? 0, 11.52, 1e-9, "besoin : 0,6 tour + 3 tours × 3,2 L");
+    eq(f?.fuelMargin, null, "niveau inconnu : pas de marge");
+    const fm = finishEstimate({ session, standings: [leader, me], telemetry: { fuel_consumption: 3.2, fuel: 10 } as LiveData["telemetry"] });
+    approx(fm?.fuelMargin ?? 0, -1.52, 1e-9, "10 L à bord : il en manque 1,52");
+    const f2 = finishEstimate({ session: { ...session, end_et: 1000 + 220 }, standings: [leader, me], telemetry: tel });
+    eq(f2?.lapsLeft, 3, "220 s : drapeau du leader à 250, moi à 260 → 3 tours");
+    eq(f2?.extraLap, false, "pas de tour en plus");
+    eq(finishEstimate({ session: { ...session, max_laps: 30 }, standings: [leader, me], telemetry: tel }), null, "course aux tours : rien");
+    eq(finishEstimate({ session: { ...session, session: 5 }, standings: [leader, me], telemetry: tel }), null, "qualif : rien");
+  }
+
+  section("pneus : fenêtre de température du jeu");
+  {
+    eq(tyreTempColor(70, 85), "#4ade80", "−15 °C : encore dans la fenêtre");
+    eq(tyreTempColor(65, 85), "#60a5fa", "trop froid");
+    eq(tyreTempColor(100, 85), "#facc15", "+15 °C : chaud");
+    eq(tyreTempColor(110, 85), "#f87171", "+25 °C : trop chaud");
+    eq(tyreTempColor(100, null), "#facc15", "sans donnée : échelle fixe");
+    eq(tyreTempColor(50, 0), "#60a5fa", "optimum nul ignoré");
+  }
+}

@@ -2,7 +2,7 @@
  * Page de gestion des overlays in-game.
  *
  * Refonte du 2026-12-09 (D-46, retour testeur « trop brut ») : une barre courte
- * (profil, menu Affichage, Config, Mode Édition), des cartes compactes classées
+ * (profil, menu En jeu, Apparence, Placer à l'écran), des cartes compactes classées
  * par famille avec filtre « Actifs », des profils prêts à l'emploi quand rien n'est
  * actif, et les réglages d'un widget dans un panneau latéral avec aperçu en direct.
  * Les réglages se font aussi dans le jeu, sous le widget (`OverlayEditPanel`).
@@ -16,17 +16,19 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Check,
   ChevronDown,
-  PencilRuler,
+  LayoutGrid,
+  Move,
+  Power,
+  Palette,
   Eye,
   EyeOff,
   Save,
   Plus,
   PowerOff,
   Trash2,
-  Settings2,
   Glasses,
-  LayoutGrid,
   Flag,
+  Radio,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,10 +44,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { WidgetServerSettings } from "@/components/WidgetServerSettings";
-import { ObsSceneSettings } from "@/components/ObsSceneSettings";
+import { ObsSettings } from "@/components/ObsSettings";
 import { OverlayLookDialog } from "@/components/OverlayLookSettings";
 import { OverlayThumb } from "@/components/overlay/OverlayThumb";
+import { TrackNotesEditor } from "@/components/overlay/TrackNotesEditor";
 import { VrBanner, VrCopyButton } from "@/components/OverlayVr";
 import { useVrBase } from "@/lib/widgetServer";
 import { usePageState } from "@/lib/usePageState";
@@ -70,6 +72,8 @@ import {
   OVERLAYS_SRC,
   type OverlaysConfig,
 } from "@/stores/overlays";
+import { TITLE_PANEL, TITLE_SECTION } from "@/lib/titles";
+import { Segmented } from "@/components/ui/segmented";
 
 /** Slider stylé (range + valeur). */
 function Slider({
@@ -109,7 +113,6 @@ export function Overlays() {
   const { t, i18n } = useTranslation();
   const cfg = useOverlaysStore((s) => s.cfg);
   const loaded = useOverlaysStore((s) => s.loaded);
-  const saved = useOverlaysStore((s) => s.saved);
   const editMode = useOverlaysStore((s) => s.editMode);
   const load = useOverlaysStore((s) => s.load);
   const toggleOverlay = useOverlaysStore((s) => s.toggleOverlay);
@@ -133,6 +136,9 @@ export function Overlays() {
   const [showLook, setShowLook] = useState(false);
   // Mode VR : adresses à copier dans OpenKneeboard à la place des interrupteurs.
   const [vrMode, setVrMode] = usePageState("overlays.vr", false);
+  // Bouton « OBS » du haut : déplie la carte OBS et la fait venir à l'écran.
+  const [obsOpen, setObsOpen] = useState(0);
+  const [obsEnabled, setObsEnabled] = useState(false);
   // Filtre des cartes : toutes, ou seulement les actives.
   const [filter, setFilter] = usePageState<"all" | "active">("overlays.filter", "all");
   const vr = useVrBase(vrMode);
@@ -140,19 +146,6 @@ export function Overlays() {
   // revenir automatiquement au retour, sans avoir à recliquer « Mode Édition ».
   const returnToEditRef = useRef(false);
 
-  // Indicateur « Enregistré » transitoire : n'apparaît qu'au moment d'une
-  // sauvegarde (flanc false→true de `saved`), puis disparaît au bout de ~1,8 s.
-  const [savedFlash, setSavedFlash] = useState(false);
-  const prevSavedRef = useRef(saved);
-  useEffect(() => {
-    if (!prevSavedRef.current && saved) {
-      setSavedFlash(true);
-      const id = setTimeout(() => setSavedFlash(false), 1800);
-      prevSavedRef.current = saved;
-      return () => clearTimeout(id);
-    }
-    prevSavedRef.current = saved;
-  }, [saved]);
 
   // Page ouverte → la fenêtre overlay montre tous les overlays activés, même hors
   // piste (« Masquer hors piste » ne s'applique qu'en dehors de cette page).
@@ -362,40 +355,35 @@ export function Overlays() {
         <div className="flex items-center gap-3">
           {/* Plus de titre ni de compteur ici : le nom de la page est déjà dans la
               barre de navigation et le compte vit dans l'onglet « Actifs (n) ». */}
-          <div role="tablist" className="inline-flex rounded-md border border-border p-0.5 text-xs">
-            {(["all", "active"] as const).map((f) => (
-              <button
-                key={f}
-                role="tab"
-                aria-selected={filter === f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "rounded px-2.5 py-1 font-medium",
-                  filter === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f === "all" ? t("overlays.filterAll") : t("overlays.filterActive", { count: activeCount })}
-              </button>
-            ))}
-          </div>
-          {/* Place toujours réservée : l'indicateur ne pousse pas les boutons. */}
-          <span
-            aria-hidden={!savedFlash}
-            className={cn(
-              "inline-flex items-center gap-1 text-xs font-medium text-emerald-500 transition-opacity",
-              savedFlash ? "opacity-100" : "opacity-0",
-            )}
-          >
-            <Check className="h-3.5 w-3.5" /> {t("overlays.saved")}
-          </span>
+          <Segmented
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", icon: <LayoutGrid />, label: t("overlays.filterAll") },
+              { value: "active", icon: <Power />, label: t("overlays.filterActive", { count: activeCount }) },
+            ]}
+          />
+          {/* Tout couper d'un clic, à côté de « Actifs (n) » (aussi dans le menu En jeu) :
+              le profil en cours est désactivé, le profil enregistré reste intact. */}
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void loadProfile("")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground hover:border-destructive/60 hover:text-destructive"
+            >
+              <PowerOff className="h-3.5 w-3.5" /> {t("overlays.disableAll")}
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Profils : « + » crée, la liste charge, la disquette ré-enregistre. */}
-          <div className="flex items-center gap-1">
+          {/* Profil : ce qu'on enregistre et recharge (étiquette + liste + boutons nommés),
+              séparé des réglages du moment par un trait vertical. */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">{t("overlays.profileLabel")}</span>
             <Select
               value={cfg.activeProfile}
               onValueChange={(name) => void loadProfile(name)}
-              ariaLabel={t("overlays.profileNone")}
+              ariaLabel={t("overlays.profileLabel")}
               className="h-8 max-w-[180px] border-border"
               options={[
                 { value: "", label: t("overlays.profileNone") },
@@ -403,14 +391,26 @@ export function Overlays() {
               ]}
             />
             <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-2.5"
               onClick={() => void handleSave()}
               aria-label={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
               title={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
             >
               <Save className="h-4 w-4" />
+              <span className="hidden xl:inline">{t("overlays.profileSave")}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-2.5"
+              onClick={() => setShowCreate(true)}
+              aria-label={t("overlays.profileNew")}
+              title={t("overlays.profileNew")}
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden xl:inline">{t("overlays.profileNewShort")}</span>
             </Button>
             {cfg.activeProfile && (
               <Button
@@ -424,17 +424,8 @@ export function Overlays() {
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setShowCreate(true)}
-              aria-label={t("overlays.profileNew")}
-              title={t("overlays.profileNew")}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
           </div>
+          <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
           <DisplayMenu
             cfg={cfg}
             vrMode={vrMode}
@@ -447,8 +438,20 @@ export function Overlays() {
             onOpacity={setGlobalOpacity}
             onAll={(v) => void (v ? setAllEnabled(true) : loadProfile(""))}
           />
+          {obsEnabled && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setObsOpen((n) => n + 1)}
+              title={t("overlays.obsGroup.desc")}
+            >
+              <Radio className="h-4 w-4" />
+              {t("overlays.obsGroup.button")}
+            </Button>
+          )}
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowLook(true)}>
-            <Settings2 className="h-4 w-4" />
+            <Palette className="h-4 w-4" />
             {t("overlays.look.button")}
           </Button>
           <Button
@@ -458,26 +461,15 @@ export function Overlays() {
             onClick={handleEditMode}
             title={t("overlays.editModeHint")}
           >
-            <PencilRuler className="h-4 w-4" />
+            <Move className="h-4 w-4" />
             {editMode ? t("overlays.editModeOn") : t("overlays.editMode")}
           </Button>
         </div>
       </div>
 
       {/* État d'affichage résumé : on voit d'un coup d'œil pourquoi rien n'apparaît. */}
-      {(activeCount > 0 || !cfg.masterEnabled || cfg.autoHide || vrMode) && (
+      {(!cfg.masterEnabled || cfg.autoHide || vrMode) && (
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-        {/* Tout couper d'un clic (aussi dans le menu Affichage) : le profil en cours est
-            désactivé, le profil enregistré reste intact. */}
-        {activeCount > 0 && (
-          <button
-            type="button"
-            onClick={() => void loadProfile("")}
-            className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 font-medium text-muted-foreground hover:border-destructive/60 hover:text-destructive"
-          >
-            <PowerOff className="h-3.5 w-3.5" /> {t("overlays.disableAll")}
-          </button>
-        )}
         {!cfg.masterEnabled && (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400">
             <EyeOff className="h-3.5 w-3.5" /> {t("overlays.hidden")}
@@ -508,7 +500,7 @@ export function Overlays() {
         if (!defs.length) return null;
         return (
           <section key={fam} className="mb-6">
-            <h2 className="text-xs text-muted-foreground mb-2">
+            <h2 className={`mb-3 border-b border-border pb-2 ${TITLE_SECTION}`}>
               {t(`overlays.family.${fam}`)}
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -535,7 +527,7 @@ export function Overlays() {
                       >
                         <Icon className="h-3.5 w-3.5" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                      <span className={`min-w-0 flex-1 truncate ${TITLE_PANEL}`}>
                         {t(`overlays.items.${def.id}.title`)}
                       </span>
                       {!vrMode && (
@@ -570,16 +562,7 @@ export function Overlays() {
       })}
 
       <div className="mt-2">
-        <WidgetServerSettings
-          onVrMode={() => {
-            setVrMode(true);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-      </div>
-
-      <div className="mt-2">
-        <ObsSceneSettings />
+        <ObsSettings openSignal={obsOpen} onEnabledChange={setObsEnabled} />
       </div>
 
       {selected && (
@@ -661,6 +644,7 @@ function DisplayMenu({
         <Button variant="outline" size="sm" className="gap-1.5">
           {cfg.masterEnabled ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
           {t("overlays.display.button")}
+          {!cfg.masterEnabled && <span className="text-muted-foreground">· {t("overlays.display.hiddenState")}</span>}
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
@@ -745,14 +729,14 @@ function OverlaySettingsDrawer({
   };
 
   return (
-    <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} className="items-stretch justify-end bg-black/40 p-0">
+    <Modal label={t(`overlays.items.${id}.title`)} onClose={onClose} speech={false} className="items-stretch justify-end bg-black/40 p-0">
       <div className="flex h-full w-full max-w-md flex-col border-l-2 border-primary/80 bg-card shadow-2xl">
         <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: accent }}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-bold leading-tight">{t(`overlays.items.${id}.title`)}</h2>
+            <h2 className="truncate font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{t(`overlays.items.${id}.title`)}</h2>
             <div className="truncate text-xs text-muted-foreground">{t(`overlays.items.${id}.desc`)}</div>
           </div>
           <span className="text-xs text-muted-foreground">{activeLabel(s)}</span>
@@ -802,6 +786,7 @@ function OverlaySettingsDrawer({
                   />
                 </div>
               )}
+              {id === "tracknotes" && <TrackNotesEditor />}
               {def.rows && (
                 <div className="space-y-1.5 px-2 pt-2">
                   <div className="text-sm">{t(`overlays.rows.${id}`)}</div>
@@ -931,7 +916,7 @@ function OverlaySettingsDrawer({
 function DrawerSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="text-xs text-muted-foreground mb-1 px-2">{title}</h3>
+      <h3 className={`mb-1 px-2 ${TITLE_PANEL}`}>{title}</h3>
       {children}
     </section>
   );
@@ -968,7 +953,7 @@ function CreateProfileModal({
   const canCreate = trimmed.length > 0 && !duplicate;
 
   return (
-    <Modal label={t("overlays.createTitle")} onClose={onCancel} className="p-4">
+    <Modal label={t("overlays.createTitle")} onClose={onCancel} speech={false} className="p-4">
       <ModalCard size="sm" className="max-w-lg">
         <ModalHeader
           icon={LayoutGrid}

@@ -4,11 +4,66 @@
  * « Limites de piste », mémoire native LMU).
  */
 
+import { useEffect, useRef, useState } from "react";
 import { Flag } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { fmtLimitPoints, trackLimitPoints } from "@/lib/engineer/penalties";
 import type { WidgetProps } from "./types";
 import { isSectorYellow } from "@/lib/sectorFlags";
+import { pitSpeedView, startLightsView } from "@/lib/overlayExtras";
+
+/** Durée d'affichage des feux verts après le départ (ms). */
+const GREEN_SHOW_MS = 3000;
+
+/** Feux de départ (rouges allumés un par un, puis tous verts quelques secondes). */
+function StartLights({ data }: Pick<WidgetProps, "data">) {
+  const phase = data.flags?.game_phase ?? 0;
+  const prev = useRef(phase);
+  const [greenUntil, setGreenUntil] = useState(0);
+  useEffect(() => {
+    if (prev.current === 4 && phase === 5) {
+      setGreenUntil(Date.now() + GREEN_SHOW_MS);
+      const id = setTimeout(() => setGreenUntil(0), GREEN_SHOW_MS);
+      prev.current = phase;
+      return () => clearTimeout(id);
+    }
+    prev.current = phase;
+  }, [phase]);
+  const v = startLightsView(data.flags, greenUntil > Date.now());
+  if (!v) return null;
+  return (
+    <div className="flex justify-center gap-1.5 py-1">
+      {Array.from({ length: v.total }, (_, i) => {
+        const on = v.green || i < v.lit;
+        const color = v.green ? "#22c55e" : "#ef4444";
+        return (
+          <span
+            key={i}
+            className="h-5 w-5 rounded-full border border-black/50"
+            style={{ background: on ? color : "rgba(255,255,255,0.08)", boxShadow: on ? `0 0 10px ${color}` : undefined }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** Limite de vitesse dans la voie des stands, rouge au-dessus. */
+function PitSpeed({ data, t }: Pick<WidgetProps, "data" | "t">) {
+  const v = pitSpeedView(data);
+  if (!v) return null;
+  return (
+    <div
+      className="flex items-center justify-between rounded-md px-2 py-1"
+      style={{ background: v.over ? "#ef4444" : "rgba(255,255,255,0.08)", color: v.over ? "#000" : undefined }}
+    >
+      <span className="text-[10px] font-semibold uppercase tracking-wider">{t("overlays.extras.pitLimit")}</span>
+      <span className="font-mono text-[14px] font-bold tabular-nums">
+        {v.speedKmh} / {v.limitKmh} km/h
+      </span>
+    </div>
+  );
+}
 
 function TrackLimits({ data, t }: Pick<WidgetProps, "data" | "t">) {
   const ext = data.extended;
@@ -95,6 +150,8 @@ export function FlagsWidget({ data, content, accent, t }: WidgetProps) {
             ))}
           </div>
         )}
+        {content.startLights !== false && <StartLights data={data} />}
+        {content.pitSpeed !== false && <PitSpeed data={data} t={t} />}
         {showLimits && <TrackLimits data={data} t={t} />}
       </div>
     </Panel>

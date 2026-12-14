@@ -19,8 +19,8 @@ export const MAIN_MENU = [
   { to: "/sessions", key: "sessions", icon: History },
   { to: "/classement", key: "community", icon: ChartColumn },
   { to: "/setups", key: "setups", icon: SlidersHorizontal },
-  { to: "/live", key: "live", icon: Radio },
   { to: "/overlays", key: "overlays", icon: Layers },
+  { to: "/live", key: "live", icon: Radio },
   { to: "/telemetry", key: "telemetry", icon: Activity },
   { to: "/coach", key: "coach", icon: Sparkles },
   { to: "/strategy", key: "strategy", icon: Route },
@@ -31,16 +31,17 @@ export type MainMenuKey = (typeof MAIN_MENU)[number]["key"];
 
 /**
  * Groupes de la barre du haut (pilote design 2026-12-13), séparés par un trait, dans
- * l'ordre du menu (Alt+chiffre inchangé) : mes données · en piste · analyse · réglages.
+ * l'ordre du menu : mes données · préparer et rouler (setups, overlays, direct,
+ * télémétrie) · analyse · réglages. Live après Overlays (demande de Cris, 2026-12-13).
  */
 export const MENU_GROUP: Record<MainMenuKey, number> = {
   profile: 0,
   records: 0,
   sessions: 0,
   community: 0,
-  setups: 0,
-  live: 1,
+  setups: 1,
   overlays: 1,
+  live: 1,
   telemetry: 1,
   coach: 2,
   strategy: 2,

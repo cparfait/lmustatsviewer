@@ -254,7 +254,7 @@ export function NewSetupDialog({
   }
 
   return (
-    <Modal label={t("setups.newSetup")} onClose={onClose} className="p-4">
+    <Modal label={t("setups.newSetup")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="md" className="max-w-2xl">
         <ModalHeader icon={Plus} title={t("setups.newSetup")} onClose={onClose} />
         <ModalBody className="space-y-4">

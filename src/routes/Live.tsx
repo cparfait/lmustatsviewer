@@ -55,6 +55,7 @@ import {
   Volume2,
   VolumeX,
   Tablet,
+  X,
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
 import { useLmuRunning } from "@/stores/lmuRunning";
@@ -75,6 +76,8 @@ import { BriefingPanel } from "@/components/BriefingPanel";
 import { FixedSetupBanner } from "@/components/FixedSetupBanner";
 import { LoadedSetupBadge } from "@/components/LoadedSetupBadge";
 import { SessionMultipliersBadge } from "@/components/SessionMultipliersBadge";
+import { useStepLabelLearning } from "@/lib/useStepLabelLearning";
+import { TITLE_PAGE, TITLE_PANEL } from "@/lib/titles";
 
 /**
  * Estimation « carburant pour finir » :
@@ -226,12 +229,19 @@ export function Live() {
     };
   }, []);
 
-  const connected = data?.connected ?? false;
-  const paused = data?.paused ?? false;
+  // Horloge figée alors que le jeu n'est plus lancé : c'est un jeu fermé, pas une pause
+  // (la mémoire partagée garde sa dernière image). « Pas lancé » et « en pause » ont
+  // chacun leur écran et leur texte (demande de Cris, 2026-12-13).
+  const lmuRunning = useLmuRunning();
+  const gameClosed = isTauri() && !lmuRunning && (data?.paused ?? false) && !data?.game_replay;
+  const connected = (data?.connected ?? false) && !gameClosed;
+  const paused = (data?.paused ?? false) && !gameClosed;
   const session = data?.session ?? null;
   // session != null ⟺ begin != 0 (session active) ET n_vehicles > 0 (garanti par le Rust).
   // On n'exige plus session_time > 0 : m_current_et peut être 0 en phase de grille/formation.
   const inSession = connected && !!session;
+  // Libellés des crans (« P3 », « 50 kW ») appris depuis le garage déjà lu par l'app.
+  useStepLabelLearning(inSession ? data : null);
 
   // Dernier instantané « en session » : on le garde pour continuer d'afficher le
   // tableau de bord (figé, sous un filigrane d'état) pendant les pauses / fins de
@@ -480,6 +490,8 @@ function InfoScreen({
   // Tutoriel d'installation : auto-déployé si plugin absent, sinon accessible
   // à la demande (lien) sur tous les écrans d'information.
   const [showTuto, setShowTuto] = useState(false);
+  // Tuto ouvert d'office (plugin absent) puis fermé : ne pas le rouvrir tout seul.
+  const [tutoClosed, setTutoClosed] = useState(false);
   const [launching, setLaunching] = useState(false);
   // Partagé avec l'en-tête : passé au vert dès que le jeu tourne, même si le
   // direct n'a pas encore reçu de données.
@@ -551,23 +563,11 @@ function InfoScreen({
       {!showTuto && (
         // Carte « modale » posée au centre : l'écran vide devient un bloc lisible
         // au lieu d'un texte flottant sur le fond.
-        <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-2xl ring-2 ring-primary/80">
-          {/* Bandeau : même gabarit que la visite guidée (icône, libellé, titre). */}
-          <div className="relative overflow-hidden bg-primary px-5 pb-4 pt-5 text-primary-foreground">
-            <div className="pointer-events-none absolute -right-5 -top-7 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
-              {cfg.icon}
-            </div>
-            <div className="relative flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
-                {cfg.icon}
-              </div>
-              <div className="min-w-0 flex-1 pt-0.5">
-                <p className="font-garage text-sm uppercase tracking-wide">
-                  {t("live.infoBadge")}
-                </p>
-                <h2 className="text-lg font-bold leading-snug sm:text-2xl">{cfg.title}</h2>
-              </div>
-            </div>
+        <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary">
+          {/* En-tête sobre (comme les titres de section) : petite icône, titre en police « garage ». */}
+          <div className="flex items-center gap-2.5 border-b border-border bg-muted px-5 py-3.5 [&_svg]:h-5 [&_svg]:w-5">
+            {cfg.icon}
+            <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{cfg.title}</h2>
           </div>
 
           <div className="space-y-3 px-5 py-5 sm:px-6">
@@ -692,10 +692,14 @@ function InfoScreen({
           sans séance, le jeu parle déjà à l'app, donc le plugin marche. Auto-déployé si la
           DLL est absente ou désactivée ; sinon sur demande (activation inconnue). */}
       {(kind === "no-game" || kind === "no-session") &&
-        (showTuto || (kind === "no-game" && pluginProblem)) && (
+        (showTuto || (kind === "no-game" && pluginProblem && !tutoClosed)) && (
         <PluginInstallGuide
           lmuPath={lmuPath}
           t={t}
+          onClose={() => {
+            setShowTuto(false);
+            setTutoClosed(true);
+          }}
           installed={pluginInstalled}
           enabled={pluginEnabled}
           onChanged={onPluginChanged}
@@ -722,9 +726,12 @@ function PluginInstallGuide({
   installed = null,
   enabled = null,
   onChanged,
+  onClose,
 }: {
   lmuPath: string;
   t: Tr;
+  /** Ferme le tuto (croix de l'en-tête, Échap). */
+  onClose: () => void;
   /** DLL présente dans `Plugins\` (null = vérification en cours). */
   installed?: boolean | null;
   /** `" Enabled": 1` dans le fichier du jeu. */
@@ -733,6 +740,11 @@ function PluginInstallGuide({
   onChanged?: () => void;
 }) {
   const [copiedPath, setCopiedPath] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const [copiedVars, setCopiedVars] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [enabling, setEnabling] = useState(false);
@@ -820,10 +832,22 @@ function PluginInstallGuide({
   ];
 
   return (
-    <div className="w-full max-w-2xl rounded-xl border border-amber-400/30 bg-amber-400/5 p-6 space-y-4">
-      <p className="font-garage text-base uppercase tracking-wide text-muted-foreground">
-        {t("live.pluginInstallGuideTitle")}
-      </p>
+    // Même carte que l'écran d'info du Live : en-tête gris, titre « garage », liseré primaire.
+    <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary">
+      <div className="flex items-center gap-2.5 border-b border-border bg-muted px-5 py-3.5">
+        <Download className="h-5 w-5" />
+        <h2 className={`flex-1 ${TITLE_PAGE}`}>{t("live.pluginInstallGuideTitle")}</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="space-y-4 px-5 py-5 sm:px-6">
 
       {/* Où en est l'installation : sans ça, le tuto ne dit jamais si l'action a
           marché et on ne comprend pas pourquoi le direct reste incomplet. */}
@@ -840,7 +864,7 @@ function PluginInstallGuide({
           ) : (
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
           )}
-          <span className={installed ? "text-foreground/90" : "text-amber-200"}>
+          <span className={installed ? "text-foreground/90" : "text-amber-700 dark:text-amber-200"}>
             {installed ? t("live.pluginStatusDllOk") : t("live.pluginStatusDllMissing")}
           </span>
         </p>
@@ -850,7 +874,7 @@ function PluginInstallGuide({
           ) : (
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
           )}
-          <span className={enabled ? "text-foreground/90" : "text-amber-200"}>
+          <span className={enabled ? "text-foreground/90" : "text-amber-700 dark:text-amber-200"}>
             {enabled === null
               ? t("live.pluginStatusUnknown")
               : enabled
@@ -958,7 +982,7 @@ function PluginInstallGuide({
 
       {/* Explication : pourquoi le plugin est nécessaire */}
       <div className="rounded-lg bg-muted/40 border border-border/60 px-3 py-2.5 space-y-1">
-        <p className="text-sm font-semibold text-foreground/90">
+        <p className={TITLE_PANEL}>
           {t("live.pluginInstallWhyTitle")}
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
@@ -996,6 +1020,7 @@ function PluginInstallGuide({
           {t("live.pluginInstallDownload")}
         </a>
       )}
+      </div>
     </div>
   );
 }

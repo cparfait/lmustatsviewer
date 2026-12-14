@@ -112,18 +112,24 @@ Construire la **V3** de LMU Stats Viewer :
 | D-59 | Prompt du coach IA : variables d'identité, consigne par sujet, mode détaillé (2026-12-13) | [D-59-prompt-ia-variables-sujets-detail.md](docs/decisions/D-59-prompt-ia-variables-sujets-detail.md) |
 | D-60 | Nina, voix féminine de l'ingénieur sur le PC (2026-12-13) | [D-60-nina-voix-feminine.md](docs/decisions/D-60-nina-voix-feminine.md) |
 | D-61 | Setups suivis par l'empreinte de leurs réglages (2026-12-13) | [D-61-setups-suivis-par-empreinte.md](docs/decisions/D-61-setups-suivis-par-empreinte.md) |
-| D-62 | Une seule présentation pour toutes les fenêtres, bandeau rose réservé aux guides (2026-12-13) | [D-62-fenetres-harmonisees.md](docs/decisions/D-62-fenetres-harmonisees.md) |
+| D-62 | Une seule présentation pour toutes les fenêtres (révisée : en-tête gris, plus de bandeau rose) (2026-12-13) | [D-62-fenetres-harmonisees.md](docs/decisions/D-62-fenetres-harmonisees.md) |
 | D-63 | Coach IA : résultats des courses en ligne seulement, historique des discussions sur le PC (2026-12-13) | [D-63-coach-ia-courses-en-ligne-et-historique.md](docs/decisions/D-63-coach-ia-courses-en-ligne-et-historique.md) |
 | D-64 | Circuits non officiels : installation et retrait d'un circuit modé, contrôle de version (2026-12-13) | [D-64-circuits-non-officiels.md](docs/decisions/D-64-circuits-non-officiels.md) |
 | D-65 | Écran du jeu lu aux menus : `navigation/state` seule, une minute après le lancement (2026-12-13) | [D-65-ecran-du-jeu-lu-aux-menus.md](docs/decisions/D-65-ecran-du-jeu-lu-aux-menus.md) |
 | D-66 | Toute fenêtre lue à voix haute, bouton pour couper le son (2026-12-13) | [D-66-fenetres-lues-a-voix-haute.md](docs/decisions/D-66-fenetres-lues-a-voix-haute.md) |
 | D-67 | Circuits non officiels : section repliable, interrupteur, explication, vérification de version (2026-12-13) | [D-67-section-circuits-repliable-interrupteur.md](docs/decisions/D-67-section-circuits-repliable-interrupteur.md) |
-| D-68 | Aides et tutos au style des guides, en listes (2026-12-13) | [D-68-aides-au-style-des-guides.md](docs/decisions/D-68-aides-au-style-des-guides.md) |
+| D-68 | Aides et tutos au style des guides, en listes (révisée : en-tête gris commun) (2026-12-13) | [D-68-aides-au-style-des-guides.md](docs/decisions/D-68-aides-au-style-des-guides.md) |
 | D-69 | Score de sécurité de session sur 100 (contacts signalés, limites de piste, DT/SG), depuis le fichier de résultats (2026-12-13) | [D-69-score-de-securite.md](docs/decisions/D-69-score-de-securite.md) |
 | D-70 | Setups de la communauté récupérables uniquement avec l'app : `.svm` servi sur jeton, site sans téléchargement (2026-12-13) | [D-70-setups-du-site-reserves-a-l-app.md](docs/decisions/D-70-setups-du-site-reserves-a-l-app.md) |
 | D-72 | Replays du jeu (`.Vcr`) : inventaire, lien séance par date, « Voir dans le replay » et régie depuis l'app, jamais en roulant (2026-12-13) | [D-72-replays-du-jeu.md](docs/decisions/D-72-replays-du-jeu.md) |
 | D-73 | Accueil : Meilleure progression, Meilleur résultat, Podiums, Victoires, Top 10 en deux valeurs, en ligne et week-end, jamais additionnées (2026-12-13) | [D-73-accueil-en-ligne-et-week-end.md](docs/decisions/D-73-accueil-en-ligne-et-week-end.md) |
 | D-74 | Voix du jeu (directeur de course, spotter) coupées par l’app sur réglage, valeurs d’origine rendues à la fermeture ou après un plantage (2026-12-13) | [D-74-voix-du-jeu-coupees.md](docs/decisions/D-74-voix-du-jeu-coupees.md) |
+| D-75 | Rendus des voitures du jeu livrés avec l’app dans `public/cars/` (32 images), droits du studio et des constructeurs assumés (2026-12-13) ; étendue aux logos de marques du jeu, `public/logos/game/` (2026-12-14) | [D-75-rendus-du-jeu-livres.md](docs/decisions/D-75-rendus-du-jeu-livres.md) |
+| D-76 | Courses en ligne coupées par une reconnexion : fichiers reliés à la lecture (« Partie N », bilan), jamais fusionnés en base (2026-12-14) | [D-76-courses-reliees-pas-fusionnees.md](docs/decisions/D-76-courses-reliees-pas-fusionnees.md) |
+| D-77 | Écran du jeu lu en mémoire partagée (`mOptionsLocation`) : aucune requête au jeu pendant un chargement (2026-12-14) | [D-77-ecran-du-jeu-en-memoire.md](docs/decisions/D-77-ecran-du-jeu-en-memoire.md) |
+| D-78 | Studio 3D : silhouettes génériques par classe (Blender), rouge réservé au freinage sur la trajectoire (2026-12-14) | [D-78-studio-3d-silhouettes-par-classe.md](docs/decisions/D-78-studio-3d-silhouettes-par-classe.md) |
+| D-79 | Studio 3D : un modèle par voiture, fait main d'après les images du jeu, couleur unie (BMW M4 GT3, Camaro NASCAR) (2026-12-14) | [D-79-studio-3d-modeles-par-voiture.md](docs/decisions/D-79-studio-3d-modeles-par-voiture.md) |
+| D-80 | Studio 3D : la voiture bouge d'après la télémétrie (roues, suspensions), glisse de l'arrière estimée faute de lacet enregistré (2026-12-14) | [D-80-studio-3d-comportement-voiture.md](docs/decisions/D-80-studio-3d-comportement-voiture.md) |
 
 ---
 

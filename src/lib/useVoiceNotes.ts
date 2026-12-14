@@ -15,9 +15,10 @@ import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import type { TFunction } from "i18next";
-import { isTauri, voiceNotes, type LiveData } from "@/lib/api";
+import { config, isTauri, voiceNotes, type LiveData } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
-import { announceAnswer, isSpeaking, setDriverTalking } from "@/lib/voice";
+import { announceAnswer, isSpeaking, setDriverTalking, speak } from "@/lib/voice";
+import { TRACK_NOTES_KEY, parseTrackNotes, spokenNoteDue, type TrackNotesMap } from "@/lib/overlayExtras";
 import { audioContext, audioOutput } from "@/lib/radioFx";
 import { pcmToBase64, startCapture, stopCapture } from "@/lib/mic";
 import { detectTrackCorners } from "@/lib/trackCorners";
@@ -94,6 +95,9 @@ export async function saveNoteHere(t: TFunction): Promise<string> {
 
 export function useVoiceNotes(data: LiveData | null, active: boolean, lang: string, t: TFunction): void {
   const enabled = useAppStore((s) => s.radioExtras.voiceNotes);
+  const textOn = useAppStore((s) => s.radioExtras.trackNotes);
+  const textNotes = useRef<TrackNotesMap>({});
+  const textSaid = useRef(new Map<number, number>());
   const key = data?.session && data.player ? `${data.session.track}|${data.player.vehicle}` : "";
   const notes = useRef<Set<number>>(new Set());
   const buffers = useRef(new Map<number, AudioBuffer>());
@@ -126,6 +130,42 @@ export function useVoiceNotes(data: LiveData | null, active: boolean, lang: stri
       reloadNotes = null;
     };
   }, [active, key]);
+
+  // Notes de piste écrites (widget « Notes de piste ») : relues toutes les 10 s,
+  // elles peuvent changer depuis la page Overlays pendant la séance.
+  useEffect(() => {
+    textNotes.current = {};
+    textSaid.current.clear();
+    if (!active || !textOn || !isTauri()) return;
+    const load = () =>
+      void config
+        .get(TRACK_NOTES_KEY)
+        .then((raw) => {
+          textNotes.current = parseTrackNotes(raw);
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 10_000);
+    return () => clearInterval(id);
+  }, [active, textOn, key]);
+
+  // Lecture d'une note écrite à l'approche, une fois par tour, par l'ingénieur.
+  useEffect(() => {
+    if (!active || !textOn || !data?.session || !data.player || !data.telemetry || data.paused) return;
+    const tel = data.telemetry;
+    const note = spokenNoteDue(
+      textNotes.current[data.session.track],
+      tel.lap_dist_est || tel.lap_dist,
+      data.session.track_length,
+      tel.speed_kmh / 3.6,
+      data.player.total_laps,
+      textSaid.current,
+    );
+    if (!note) return;
+    textSaid.current.set(note.dist, data.player.total_laps);
+    // Priorité normale, courte durée de vie : dite à temps ou pas du tout.
+    speak(note.text, langRef.current, "normal", 4000);
+  }, [data, active, textOn]);
 
   // Enregistrement au bouton du volant (maintenu).
   useEffect(() => {

@@ -9,6 +9,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { isTauri, live, type RestSettingBound } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
+import { cachedStepLabels, stepLabel, type StepId } from "@/lib/stepLabels";
+import { loadStepLabels, stepLabelCar } from "@/lib/useStepLabelLearning";
 import type { WidgetProps } from "./types";
 
 /**
@@ -102,12 +104,24 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const migration =
     content.migration !== false
       ? (garageText(garage, "VM_BRAKE_MIGRATION") ??
-        (ext && (ext.migration_max ?? 0) > 0 ? step(ext.migration, ext.migration_max) : null))
+        (ext && (ext.migration_max ?? 0) > 0
+          ? (stepLabel(cachedStepLabels(), stepLabelCar(data), "migration", ext.migration, ext.migration_max) ??
+            step(ext.migration, ext.migration_max))
+          : null))
       : null;
   const showMap = content.motorMap !== false && !!ext && ext.motor_map > 0;
   const showArbF = content.arb !== false && !!ext && (ext.front_arb_max ?? 0) > 0;
   const showArbR = content.arb !== false && !!ext && (ext.rear_arb_max ?? 0) > 0;
   const regen = content.regen !== false ? garageText(garage, "VM_REGEN_LEVEL") : null;
+
+  // Libellés du jeu appris au garage (« P3 », « 1.5 %F ») à la place de « 3/5 ».
+  const [, setLabelsReady] = useState(false);
+  useEffect(() => {
+    void loadStepLabels().then(() => setLabelsReady(true));
+  }, []);
+  const car = stepLabelCar(data);
+  const named = (id: StepId, v: number | undefined, max: number | undefined, fallback: string) =>
+    fallback === "—" ? fallback : (stepLabel(cachedStepLabels(), car, id, v, max) ?? fallback);
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>
@@ -125,7 +139,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {content.tc !== false && (
           <Chip
             label="TC"
-            value={level(ext?.tc, ext?.tc_max)}
+            value={named("tc", ext?.tc, ext?.tc_max, level(ext?.tc, ext?.tc_max))}
             on={!!ext?.tc_active}
             accent={accent}
           />
@@ -133,7 +147,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {content.tc !== false && (
           <Chip
             label="TC CUT"
-            value={level(ext?.tc_cut, ext?.tc_cut_max)}
+            value={named("tc_cut", ext?.tc_cut, ext?.tc_cut_max, level(ext?.tc_cut, ext?.tc_cut_max))}
             on={!!ext && ext.tc_cut > 0}
             accent={accent}
           />
@@ -141,7 +155,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {content.tc !== false && (
           <Chip
             label="TC SLIP"
-            value={level(ext?.tc_slip, ext?.tc_slip_max)}
+            value={named("tc_slip", ext?.tc_slip, ext?.tc_slip_max, level(ext?.tc_slip, ext?.tc_slip_max))}
             on={!!ext && ext.tc_slip > 0}
             accent={accent}
           />
@@ -149,7 +163,7 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {content.abs !== false && (
           <Chip
             label="ABS"
-            value={level(ext?.abs, ext?.abs_max)}
+            value={named("abs", ext?.abs, ext?.abs_max, level(ext?.abs, ext?.abs_max))}
             on={!!ext?.abs_active}
             accent={accent}
           />
@@ -166,13 +180,13 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
         {migration && <Chip label={t("overlays.elements.migration")} value={migration} on accent={accent} />}
         {regen && <Chip label={t("overlays.elements.regen")} value={regen} on accent={accent} />}
         {showMap && (
-          <Chip label={t("overlays.elements.mapShort")} value={level(ext?.motor_map, ext?.motor_map_max)} on={false} accent={accent} />
+          <Chip label={t("overlays.elements.mapShort")} value={named("motor_map", ext?.motor_map, ext?.motor_map_max, level(ext?.motor_map, ext?.motor_map_max))} on={false} accent={accent} />
         )}
         {showArbF && (
-          <Chip label={t("overlays.elements.arbFront")} value={step(ext?.front_arb, ext?.front_arb_max)} on={false} accent={accent} />
+          <Chip label={t("overlays.elements.arbFront")} value={named("front_arb", ext?.front_arb, ext?.front_arb_max, step(ext?.front_arb, ext?.front_arb_max))} on={false} accent={accent} />
         )}
         {showArbR && (
-          <Chip label={t("overlays.elements.arbRear")} value={step(ext?.rear_arb, ext?.rear_arb_max)} on={false} accent={accent} />
+          <Chip label={t("overlays.elements.arbRear")} value={named("rear_arb", ext?.rear_arb, ext?.rear_arb_max, step(ext?.rear_arb, ext?.rear_arb_max))} on={false} accent={accent} />
         )}
       </div>
     </Panel>

@@ -35,6 +35,7 @@ import { useTourStore } from "@/stores/tour";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { FirstNameField } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Ouvre la fenêtre au lancement qui suit une mise à jour. */
 export function WhatsNewHost({ blocked }: { blocked: boolean }) {
@@ -102,7 +103,8 @@ function WhatsNewModal() {
   }, []);
 
   return (
-    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} className="p-4">
+    // Muette à l'ouverture (demande de Cris, 2026-12-14).
+    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={Sparkles}
@@ -115,7 +117,7 @@ function WhatsNewModal() {
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4">
           {askName && (
             <section className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
-              <h3 className="text-sm font-bold text-foreground">{t("config.firstNameAsk")}</h3>
+              <h3 className={TITLE_PANEL}>{t("config.firstNameAsk")}</h3>
               <FirstNameField />
             </section>
           )}
@@ -176,7 +178,7 @@ function UpdateTasks({ tasks, lang }: { tasks: UpdateTask[]; lang: string }) {
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
       <div>
-        <h3 className="text-sm font-bold text-foreground">{t("postUpdate.title")}</h3>
+        <h3 className={TITLE_PANEL}>{t("postUpdate.title")}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">{t("postUpdate.intro")}</p>
       </div>
       <ul className="flex flex-col gap-2">

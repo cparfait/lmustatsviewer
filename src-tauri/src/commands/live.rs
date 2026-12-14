@@ -106,6 +106,16 @@ const LMU_OFF_TL_PER_POINT: usize = 1984; // mTrackLimitsStepsPerPoint : u8
 const LMU_PATH_LEN: usize = 260;
 const LMU_OFF_PATH_USER_DATA: usize = 332; // paths.userData
 const LMU_OFF_PATH_STEWARD: usize = 852; // paths.stewardResults
+// Bloc `generic` : events[16] (u32) + gameVersion + FFBTorque = 72 o, puis
+// `appInfo` (ApplicationStateV01, pack 4) : HWND 8 o + 4 × u32 = 24 o.
+// Recoupé : 72 + sizeof(ApplicationStateV01) = 72 + 260 = 332 (`paths.userData`).
+const LMU_OFF_OPTIONS_LOCATION: usize = 96; // mOptionsLocation : u8 (0 interface, 1 chargement, 2 moniteur, 3 en piste)
+// Roues d'une LMUVehicleTelemetry : `mWheel[4]` (TelemWheelV01, 260 o) en fin de
+// structure, après `mExpansion[20]` à 828 → 848 + 4 × 260 = 1888 (`LMU_VEH_STRIDE`).
+const LMU_OFF_WHEELS: usize = 848;
+const LMU_WHEEL_STRIDE: usize = 260;
+const LMU_WHEEL_OPTIMAL_TEMP: usize = 236; // mOptimalTemp : f32
+const LMU_WHEEL_COMPOUND_TYPE: usize = 241; // mCompoundType : u8 (0 tendre, 1 medium, 2 dur, 3 pluie)
 
 /// Classe de la voiture du joueur (`IP_VehicleClass`) : libellé stable, `None`
 /// si inconnue (0xFF) ou hors énumération.
@@ -193,6 +203,10 @@ struct LmuElectronics {
     fixed_setup: u8,
     /// `mTrackGripLevel` brut : 0 (vert) à 4 (saturé), autre = inconnu.
     track_grip: u8,
+    /// `mOptimalTemp` brut de chaque pneu (AVG, AVD, ARG, ARD).
+    optimal_temp: [f32; 4],
+    /// `mCompoundType` brut de chaque pneu (0 tendre, 1 medium, 2 dur, 3 pluie).
+    compound_type: [u8; 4],
 }
 
 /// État de la mémoire native LMU pour le diagnostic (`LiveDiag.lmu_data`).
@@ -306,6 +320,13 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
             time_of_day,
             fixed_setup,
             track_grip,
+            optimal_temp: std::array::from_fn(|i| {
+                let off = LMU_OFF_WHEELS + i * LMU_WHEEL_STRIDE + LMU_WHEEL_OPTIMAL_TEMP;
+                unsafe { read_at::<f32>(&v, off) }.unwrap_or(0.0)
+            }),
+            compound_type: std::array::from_fn(|i| {
+                v.get(LMU_OFF_WHEELS + i * LMU_WHEEL_STRIDE + LMU_WHEEL_COMPOUND_TYPE).copied().unwrap_or(u8::MAX)
+            }),
         })
     };
     match decode(shm) {
@@ -313,6 +334,34 @@ fn read_lmu_electronics(shm: &mut shm::ShmReader) -> (Option<LmuElectronics>, Lm
         Some(_) => (None, LmuDataState::Implausible),
         None => (None, LmuDataState::Ok),
     }
+}
+
+/// Température optimale d'un pneu (°C) depuis `mOptimalTemp`. L'en-tête ne
+/// donne pas d'unité : les autres températures de pneu y sont en kelvins, donc
+/// une valeur au-dessus de 200 est convertie. Hors 30–200 °C : inconnue.
+fn optimal_temp_c(raw: f32) -> Option<f32> {
+    if !raw.is_finite() || raw <= 0.0 {
+        return None;
+    }
+    let c = if raw > 200.0 { raw - 273.15 } else { raw };
+    (30.0..=200.0).contains(&c).then_some(c)
+}
+
+/// Type de gomme d'un pneu (`mCompoundType`) : 0 tendre, 1 medium, 2 dur,
+/// 3 pluie ; toute autre valeur est inconnue. Ne dépend pas de la langue du jeu,
+/// contrairement au nom de la gomme.
+fn compound_kind(raw: u8) -> Option<u8> {
+    (raw <= 3).then_some(raw)
+}
+
+/// Écran du jeu lu dans `generic.appInfo.mOptionsLocation` : 0 interface,
+/// 1 chargement, 2 moniteur, 3 en piste. Aucune requête au jeu.
+fn read_lmu_screen(shm: &mut shm::ShmReader) -> Option<u8> {
+    if shm.region_len(LMU_DATA_MAP).is_none_or(|l| l < LMU_DATA_SIZE) {
+        return None;
+    }
+    let b = shm.read_range(LMU_DATA_MAP, LMU_OFF_OPTIONS_LOCATION, 1)?;
+    (b[0] <= 3).then_some(b[0])
 }
 
 /// Écart lu en mémoire : fini et dans une plage plausible (s), sinon 0 (inconnu).
@@ -970,6 +1019,14 @@ pub struct LiveWheel {
     /// Débattement de suspension (m). Sert aux coups sur vibreurs et bosses.
     #[serde(default)]
     pub susp_deflection: f32,
+    /// Température optimale du pneu monté (°C), donnée par le jeu (mémoire
+    /// native) ; `None` si absente ou implausible.
+    #[serde(default)]
+    pub optimal_temp: Option<f32>,
+    /// Type de gomme du pneu monté (0 tendre, 1 medium, 2 dur, 3 pluie), lu
+    /// dans la mémoire native ; `None` si absente ou inconnue.
+    #[serde(default)]
+    pub compound_type: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1121,6 +1178,12 @@ pub struct LiveStanding {
     /// 2 distant (coéquipier en relais), 3 replay.
     #[serde(default)]
     pub control: i8,
+    /// Gommes avant / arrière montées (télémétrie du jeu, nom du composé) ; ""
+    /// si le jeu ne les donne pas pour cette voiture.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub front_compound: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rear_compound: String,
 }
 
 /// Emplacement de la zone des stands lu dans le jeu (type `watch/trackmap`).
@@ -1172,6 +1235,12 @@ pub struct LiveFlags {
     pub game_phase: u8,
     pub yellow_flag_state: u8,
     pub sector_flags: [u8; 3],
+    /// Feux de départ (`mStartLight`) : nombre de feux rouges allumés pendant la
+    /// procédure de départ, et total (`mNumRedLights`). 0 / 0 hors départ.
+    #[serde(default)]
+    pub start_light: u8,
+    #[serde(default)]
+    pub num_red_lights: u8,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1414,6 +1483,10 @@ pub struct LiveData {
     /// (`paused`) : ingénieur, spotter et relevés de séance se taisent.
     #[serde(default)]
     pub game_replay: bool,
+    /// Écran du jeu lu en mémoire native (0 interface, 1 chargement, 2 moniteur,
+    /// 3 en piste) ; `None` si la mémoire native est absente.
+    #[serde(default)]
+    pub game_screen: Option<u8>,
 }
 
 impl Default for LiveData {
@@ -1445,6 +1518,7 @@ impl Default for LiveData {
             diag: LiveDiag::default(),
             player_in_garage_stall: false,
             game_replay: false,
+            game_screen: None,
         }
     }
 }
@@ -2333,6 +2407,10 @@ fn smooth_loop(pts: &[[f64; 2]], win: usize) -> Vec<[f64; 2]> {
 
 fn extract(state: &mut PollState) -> LiveData {
     let mut data = extract_frame(state);
+    // Lu à chaque trame, même aux menus (avant tout retour anticipé du reste) :
+    // sert aussi à ne pas interroger le jeu pendant un chargement.
+    data.game_screen = read_lmu_screen(&mut state.shm);
+    lmu_rest::note_shm_screen(data.game_screen);
     data.diag.replay = state.shm.replaying();
     data.diag.recording = state.shm.recording().is_some();
     state.shm.end_frame();
@@ -2631,6 +2709,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 slip_angle: slip_angle_deg(w.m_lateral_ground_vel, w.m_longitudinal_ground_vel),
                 ride_height: w.m_ride_height as f32,
                 susp_deflection: w.m_suspension_deflection as f32,
+                optimal_temp: lmu_elec.as_ref().and_then(|e| optimal_temp_c(e.optimal_temp[i])),
+                compound_type: lmu_elec.as_ref().and_then(|e| compound_kind(e.compound_type[i])),
             }
         });
 
@@ -2890,8 +2970,9 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         }
     }
 
-    // Pédales de chaque voiture (télémétrie), pour comparer les freinages au plateau.
-    let pedals_by_id: HashMap<i32, (f32, f32)> = match tele_buf.as_ref() {
+    // Pédales et gommes de chaque voiture (télémétrie) : freinages comparés au
+    // plateau, gomme affichée dans le relatif et le classement.
+    let pedals_by_id: HashMap<i32, (f32, f32, String, String)> = match tele_buf.as_ref() {
         Some(buf) => {
             let tele_n: i32 = unsafe { read_at(buf, offset_of!(Telemetry, _num)) }.unwrap_or(0);
             let tele_n = (tele_n.max(0) as usize).min(MAX_VEH);
@@ -2900,7 +2981,17 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .filter_map(|i| unsafe {
                     read_at::<VehicleTelemetry>(buf, base + i * size_of::<VehicleTelemetry>())
                 })
-                .map(|t| (t.m_id, (t.m_unfiltered_brake as f32, t.m_unfiltered_throttle as f32)))
+                .map(|t| {
+                    (
+                        t.m_id,
+                        (
+                            t.m_unfiltered_brake as f32,
+                            t.m_unfiltered_throttle as f32,
+                            c_str(&t.m_front_tire_compound_name),
+                            c_str(&t.m_rear_tire_compound_name),
+                        ),
+                    )
+                })
                 .collect()
         }
         None => HashMap::new(),
@@ -3012,6 +3103,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 .filter(|(_, n)| *n == c_str(&v.m_driver_name))
                 .map(|(s, _)| s.to_string())
                 .unwrap_or_default(),
+            front_compound: pedals_by_id.get(&v.m_id).map(|p| p.2.clone()).unwrap_or_default(),
+            rear_compound: pedals_by_id.get(&v.m_id).map(|p| p.3.clone()).unwrap_or_default(),
         });
     }
 
@@ -3255,6 +3348,8 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             game_phase: scor_info.m_game_phase,
             yellow_flag_state: scor_info.m_yellow_flag_state,
             sector_flags: scor_info.m_sector_flag,
+            start_light: scor_info.m_start_light,
+            num_red_lights: scor_info.m_num_red_lights,
         }),
         extended,
         track_layout,
@@ -3279,6 +3374,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         rules,
         player_in_garage_stall: player_scor.is_some_and(|p| p.m_in_garage_stall != 0),
         game_replay: false,
+        game_screen: None,
     }
 }
 
@@ -4081,7 +4177,7 @@ mod shm_tests {
             lap_invalidated: 0, abs_active: 0, tc_active: 0, motor_map_max: 5, migration: 2, migration_max: 6,
             front_arb: 3, front_arb_max: 8, rear_arb: 2, rear_arb_max: 8, gap_place_ahead: 1.2, gap_place_behind: 0.8,
             vehicle_model: String::new(), vehicle_class: 0, session_left: 0.0, time_of_day: 0.0,
-            fixed_setup: 0, track_grip: 2,
+            fixed_setup: 0, track_grip: 2, optimal_temp: [0.0; 4], compound_type: [1; 4],
         };
         assert!(lmu_plausible(&ok));
         assert!(!lmu_plausible(&LmuElectronics { tc: 200, tc_max: 211, vehicle_model: String::new(), ..ok }));
@@ -4093,6 +4189,32 @@ mod shm_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_offsets_line_up() {
+        // Écran : juste après HWND + 4 × u32 du bloc appInfo ; appInfo finit à paths.
+        assert_eq!(LMU_OFF_OPTIONS_LOCATION, 72 + 8 + 16);
+        assert_eq!(72 + 260, LMU_OFF_PATH_USER_DATA);
+        // Roues : en fin de structure véhicule.
+        assert_eq!(LMU_OFF_WHEELS + 4 * LMU_WHEEL_STRIDE, LMU_VEH_STRIDE);
+        assert_eq!(LMU_OFF_WHEELS, LMU_OFF_VEHICLE_CLASS + 2 + 20);
+        assert!(LMU_WHEEL_COMPOUND_TYPE < LMU_WHEEL_STRIDE);
+    }
+
+    #[test]
+    fn optimal_temp_units() {
+        assert_eq!(optimal_temp_c(0.0), None);
+        assert_eq!(optimal_temp_c(f32::NAN), None);
+        assert_eq!(optimal_temp_c(85.0), Some(85.0));
+        let k = optimal_temp_c(358.15).unwrap();
+        assert!((k - 85.0).abs() < 0.01);
+        assert_eq!(optimal_temp_c(12.0), None);
+        assert_eq!(optimal_temp_c(900.0), None);
+        assert_eq!(compound_kind(0), Some(0));
+        assert_eq!(compound_kind(3), Some(3));
+        assert_eq!(compound_kind(4), None);
+        assert_eq!(compound_kind(u8::MAX), None);
+    }
 
     #[test]
     fn fuel_median_and_outliers() {

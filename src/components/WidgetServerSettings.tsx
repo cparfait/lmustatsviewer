@@ -2,10 +2,10 @@
  * Widgets par adresse locale (page Overlays) : chaque widget s'ouvre seul dans
  * OpenKneeboard (VR), OBS ou un navigateur du même PC.
  *
- * Présenté en trois étapes : ① activer, ② choisir où l'afficher (OBS ou 2ᵉ écran,
- * chacun avec son mode d'emploi), ③ choisir le widget et copier SON adresse. La VR a
- * son propre mode (bouton « VR » de la page Overlays) : la carte y renvoie. La liste de
- * toutes les adresses et le port restent dans « Plus d'options ».
+ * « Ajouter un widget à la main » de la carte OBS (`ObsSettings`), repliée sous le
+ * parcours principal : pour qui ne relie pas l'app à OBS. Activer les adresses,
+ * l'ajouter dans OBS, choisir le widget et copier SON adresse. La VR a son propre mode (bouton « VR » de la page Overlays), hors de
+ * cette carte. La liste de toutes les adresses reste dans « Toutes les adresses ».
  *
  * Désactivé par défaut. Le serveur n'écoute que sur 127.0.0.1 et en lecture
  * seule (`src-tauri/src/commands/widget_server.rs`). `useWidgetServerAutostart`
@@ -16,9 +16,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Copy, ExternalLink, Glasses, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -37,13 +36,15 @@ import {
 
 const SCALES = [1, 1.25, 1.5, 2];
 
-/** Étape numérotée de la carte. */
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+/** Étape de la carte OBS ; numérotée pour le parcours principal, sans numéro dans l'ajout à la main. */
+export function Step({ n, title, children }: { n?: number; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3 rounded-md border border-border p-3">
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-        {n}
-      </span>
+      {n !== undefined && (
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+          {n}
+        </span>
+      )}
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-sm font-medium">{title}</p>
         {children}
@@ -52,7 +53,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
+export function WidgetServerSettings({ onActiveChange }: { onActiveChange?: (active: boolean) => void }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<WidgetServerStatus | null>(null);
   const [port, setPort] = useState(String(WIDGET_SERVER_DEFAULT_PORT));
@@ -61,8 +62,6 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
   const [opaque, setOpaque] = useState(false);
   const [scale, setScale] = useState(1);
   const [copied, setCopied] = useState("");
-  // Carte repliée par défaut : seuls le titre et « à quoi ça sert » sont visibles.
-  const [expanded, setExpanded] = useState(false);
   // Widget proposé d'abord : un de ceux affichés à l'écran, sinon le classement.
   const overlays = useOverlaysStore((s) => s.cfg.overlays);
   const [widget, setWidget] = useState<OverlayId>(
@@ -116,51 +115,14 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
     }));
 
   const running = status?.running ?? false;
+  useEffect(() => onActiveChange?.(running), [running, onActiveChange]);
   const url = status ? widgetUrl(status.url, widget, { opaque, scale }) : "";
 
   return (
-    <Card className="space-y-4 p-4">
-      <button
-        type="button"
-        className="flex w-full items-start gap-3 text-left"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-      >
-        <Glasses className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-            {t("overlays.web.title")}
-            {running && (
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-600">
-                {t("overlays.web.active")}
-              </span>
-            )}
-          </h3>
-          <p className="text-sm text-muted-foreground">{t("overlays.web.desc")}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-          {expanded ? t("overlays.web.hide") : t("overlays.web.show")}
-          <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="space-y-3">
-          {/* La VR a son propre mode (bouton « VR » en haut de la page). */}
-          {onVrMode && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
-              <span className="flex items-center gap-2 text-sm">
-                <Glasses className="h-4 w-4 shrink-0 text-primary" />
-                {t("overlays.web.vrHint")}
-              </span>
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={onVrMode}>
-                <Glasses className="h-4 w-4" />
-                {t("overlays.web.vrGo")}
-              </Button>
-            </div>
-          )}
+    <section className="space-y-3">
+      <p className="text-xs text-muted-foreground">{t("overlays.obsGroup.manualHint")}</p>
           {/* ① Activer */}
-          <Step n={1} title={t("overlays.web.step1")}>
+          <Step title={t("overlays.web.step1")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">{t("overlays.web.enableHint")}</p>
               <div className="flex items-center gap-2">
@@ -184,7 +146,7 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
           </Step>
 
           {/* ② Où l'afficher */}
-          <Step n={2} title={t("overlays.web.step2")}>
+          <Step title={t("overlays.web.step2")}>
             {/* Seule destination : OBS. Un autre écran (double, triple) se règle en Mode
                 Édition, sans adresse. */}
             <div className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">
@@ -197,7 +159,7 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
           </Step>
 
           {/* ③ Quel widget : une seule adresse, à copier ou à ouvrir */}
-          <Step n={3} title={t("overlays.web.step3")}>
+          <Step title={t("overlays.web.step3")}>
             {!running || !status ? (
               <p className="text-xs text-muted-foreground">{t("overlays.web.enableFirst")}</p>
             ) : (
@@ -292,8 +254,6 @@ export function WidgetServerSettings({ onVrMode }: { onVrMode?: () => void }) {
               </ul>
             </div>
           </details>
-        </div>
-      )}
-    </Card>
+    </section>
   );
 }

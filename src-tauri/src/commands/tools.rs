@@ -989,6 +989,9 @@ fn run_diagnostic(app: &AppHandle) -> Vec<DiagItem> {
             }
             Err(_) => items.push(item("display_mode", "error", ini.to_string_lossy())),
         }
+
+        // ── Fichiers du jeu : replays, dernier journal, retour de force (lecture seule) ──
+        items.extend(crate::commands::game_diag::game_file_items(&root));
     }
 
     // ── API REST du jeu : seulement si LMU tourne, route réputée sûre ──

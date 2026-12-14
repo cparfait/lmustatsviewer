@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { getCarLogoUrlSync, getCarLogoUrl } from "@/lib/staticData";
+import { carLogoForScheme, getCarLogoUrlSync, getCarLogoUrl } from "@/lib/staticData";
+import { useTheme } from "@/stores/theme";
+import { cn } from "@/lib/utils";
 
 interface CarLogoProps {
   carName: string;
@@ -23,14 +25,18 @@ export function CarLogo({ carName, className = "h-5 w-auto object-contain opacit
     };
   }, [carName, known]);
 
+  const { colorScheme } = useTheme();
   const url = known ?? (loaded?.carName === carName ? loaded.url : null);
   if (!url) return null;
+  // Logos du jeu : version pour fond clair quand le jeu en a une, sinon logo blanc inversé.
+  const { src, invert } = carLogoForScheme(url, colorScheme);
   return (
     <img
-      src={url}
+      src={src}
       alt={carName}
-      className={className}
-      style={{ maxWidth: "2.5rem" }}
+      className={cn(className, invert && "invert")}
+      // Largeur bornée par défaut (anciens logos en bandeau) ; un `max-w-*` passé la remplace.
+      style={/\bmax-w-/.test(className) ? undefined : { maxWidth: "2.5rem" }}
     />
   );
 }

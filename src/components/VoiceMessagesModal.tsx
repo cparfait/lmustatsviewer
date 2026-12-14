@@ -47,6 +47,7 @@ import {
   fillVars,
   missingVars,
 } from "@/lib/voiceMessages";
+import { TITLE_PANEL } from "@/lib/titles";
 
 const GROUP_ICON: Record<VoiceMsgGroup["id"], React.ComponentType<{ className?: string }>> = {
   flags: Flag,
@@ -116,7 +117,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal label={t("live.vmTitle")} onClose={handleClose} className="p-4">
+    <Modal label={t("live.vmTitle")} onClose={handleClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={MessageSquare}
@@ -149,7 +150,7 @@ export function VoiceMessagesModal({ onClose }: { onClose: () => void }) {
               <div key={group.id}>
                 <div className="flex items-center gap-2 mb-2 text-primary">
                   <Icon className="h-3.5 w-3.5" />
-                  <h3 className="text-xs font-semibold">
+                  <h3 className={TITLE_PANEL}>
                     {t(`live.vmCat${CAP(group.id)}`)}
                   </h3>
                 </div>

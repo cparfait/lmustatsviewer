@@ -253,7 +253,7 @@ export function Setups() {
                 <GitCompareArrows className="h-4 w-4" /> {t("setups.compare")}
               </Link>
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handlePickFiles} disabled={!lmuPath}>
+            <Button variant="ghost" size="sm" className="gap-1.5" onClick={handlePickFiles} disabled={!lmuPath}>
               <FileDown className="h-4 w-4" /> {t("setups.fileImport.button")}
             </Button>
             <Button
@@ -568,9 +568,10 @@ function Hero({
   return (
     <Card className="overflow-hidden">
       <CardContent className="flex items-center gap-4 p-5">
+        {/* Logo de marque en grand, à gauche du nom et des compteurs. */}
+        {lead}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            {lead}
             <h2 className="truncate font-garage text-2xl font-semibold uppercase tracking-wide">{title}</h2>
             {badge}
           </div>
@@ -597,7 +598,7 @@ const bestOf = (list: SetupSummary[]) =>
 /** Grille : liste | cartes | fiche rapide (3ᵉ colonne dès xl, sous les cartes avant). */
 function BrowseLayout({ side, main, quick }: { side: ReactNode; main: ReactNode; quick: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_22rem] 2xl:grid-cols-[16rem_minmax(0,1fr)_25rem]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_26rem] 2xl:grid-cols-[16rem_minmax(0,1fr)_34rem]">
       {side}
       <div className="flex min-w-0 flex-col gap-4">{main}</div>
       <div className="min-w-0 lg:col-start-2 xl:sticky xl:top-3 xl:col-start-3 xl:row-start-1">{quick}</div>
@@ -656,7 +657,7 @@ function CarView({
           {activeGroup && (
             <Hero
               title={activeGroup.car}
-              lead={<CarLogo carName={activeGroup.car} className="h-6 w-7 shrink-0 object-contain" />}
+              lead={<CarLogo carName={activeGroup.car} className="h-14 w-14 max-w-none shrink-0 object-contain" />}
               badge={<ClassBadge carClass={activeGroup.car_class} solid />}
               setups={ordered.length}
               other={tracks.length}
@@ -665,7 +666,7 @@ function CarView({
               visual={
                 <CarImage
                   carName={activeGroup.car}
-                  className="hidden h-20 w-auto max-w-[300px] shrink-0 object-contain sm:block [mask-image:linear-gradient(to_right,transparent,black_18%)]"
+                  className="hidden h-24 w-[260px] shrink-0 object-contain object-bottom sm:block [mask-image:linear-gradient(to_right,transparent,black_18%)]"
                 />
               }
             />
@@ -1196,9 +1197,7 @@ function GlobalView({
           <span className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
             <TableIcon className="h-3.5 w-3.5" />
             {t("setups.globalTitle")}
-            <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300">
-              {total}
-            </span>
+            <span className="font-garage text-base font-semibold leading-none tabular-nums text-foreground">{total}</span>
           </span>
           {circuits.length > 1 && (
             <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={toggleAll}>
@@ -1267,16 +1266,14 @@ function CircuitGroup({
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
-        className="w-full cursor-pointer group bg-primary/30 dark:bg-primary/25 hover:bg-primary/40 px-3 py-1.5 transition-colors flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="w-full cursor-pointer group bg-muted/70 hover:bg-muted px-3 py-2 transition-colors flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronDown
-          className={cn("h-3.5 w-3.5 text-yellow-700 dark:text-yellow-300 transition-transform", collapsed && "-rotate-90")}
+          className={cn("h-4 w-4 text-muted-foreground transition-transform", collapsed && "-rotate-90")}
         />
-        <TrackFlag track={circuit} className="h-3.5 w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
-        <span className="text-xs text-muted-foreground">{circuit}</span>
-        <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold text-yellow-700 dark:text-yellow-300 tabular-nums">
-          {rows.length}
-        </span>
+        <TrackFlag track={circuit} className="h-[18px] w-auto rounded-[2px] shadow-sm ring-1 ring-black/20" />
+        <span className="font-garage text-lg leading-none font-semibold uppercase tracking-wide text-foreground">{circuit}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{rows.length}</span>
       </button>
       {!collapsed && (
         <div className="overflow-x-auto">
@@ -1343,7 +1340,7 @@ function CircuitGroup({
                     <ClassBadge carClass={r.carClass} size="sm" />
                   </TableCell>
                   <TableCell className="px-1 py-1.5">
-                    <CarLogo carName={r.car} className="h-3.5 w-auto object-contain opacity-80" />
+                    <CarLogo carName={r.car} className="h-5 w-5 object-contain opacity-80" />
                   </TableCell>
                   <TableCell className="px-2 py-1.5 font-semibold truncate" title={r.car}>
                     {r.car}

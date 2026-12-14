@@ -53,6 +53,7 @@ import { formatTime, formatDateTime, cn } from "@/lib/utils";
 import { fetchBenchmarks, findBenchmark, OHNE_CLASS, type PaceBenchmark } from "@/lib/ohne_speed";
 import { useAppStore } from "@/stores/app";
 import type { Tr } from "@/i18n";
+import { TITLE_PAGE } from "@/lib/titles";
 
 // ── Types graphe ──────────────────────────────────────────────────────────────
 
@@ -396,7 +397,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
   // ── Rendu ──────────────────────────────────────────────────────────────────
 
   return (
-    <Modal label={t("lapChart.title")} onClose={onClose} className="p-4">
+    <Modal label={t("lapChart.title")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="xl">
 
         {/* ── Header (mise en page de `ModalHeader`, gardée à la main pour le menu de comparaison) ── */}
@@ -406,7 +407,7 @@ export function LapChartModal({ sessionId, onClose }: LapChartModalProps) {
               <TrendingUp className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold leading-tight">
+              <h2 className={TITLE_PAGE}>
                 {data ? `${data.track}${data.track_course ? ` — ${data.track_course}` : ""}` : t("lapChart.title")}
               </h2>
               {data && (

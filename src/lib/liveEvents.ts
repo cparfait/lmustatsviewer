@@ -14,6 +14,7 @@
  */
 
 import type { LiveData } from "@/lib/api";
+import { ContactWatch, type ContactDossier } from "@/lib/contactDossier";
 
 export type EventKind = "contact" | "trackLimits" | "offTrack" | "overtake" | "lostPlace" | "wheelToWheel" | "start";
 
@@ -34,6 +35,8 @@ export interface LiveEvent {
   /** Pilote concerné (dépassement, roue dans roue), ou places (départ). */
   detail?: string;
   value?: number;
+  /** Contact : les faits des secondes d'avant (`contactDossier.ts`). Absent des anciens événements. */
+  dossier?: ContactDossier;
 }
 
 export const CONTACT_MIN = 1500;
@@ -57,6 +60,7 @@ export class EventDetector {
   private laps = -1;
   private w2w = 0;
   private last = new Map<EventKind, number>();
+  private watch = new ContactWatch();
 
   reset(): void {
     this.impact = -1;
@@ -67,6 +71,7 @@ export class EventDetector {
     this.laps = -1;
     this.w2w = 0;
     this.last.clear();
+    this.watch.reset();
   }
 
   push(d: LiveData, nowMs: number): LiveEvent[] {
@@ -84,9 +89,12 @@ export class EventDetector {
       out.push({ kind, t: nowMs, track: sc.track, sessionStart: Math.round(nowMs / 1000 - sc.session_time), session: sc.session, lap: me.total_laps + 1, lapDist: me.lap_dist, ...extra });
     };
 
-    // Choc.
+    // Choc, avec son dossier (faits des secondes d'avant).
+    this.watch.push(d, nowMs);
     const imp = tel?.last_impact_magnitude ?? 0;
-    if (this.impact >= 0 && imp !== this.impact && imp >= CONTACT_MIN && !me.in_pits) emit("contact", { value: Math.round(imp) });
+    if (this.impact >= 0 && imp !== this.impact && imp >= CONTACT_MIN && !me.in_pits) {
+      emit("contact", { value: Math.round(imp), dossier: this.watch.dossier(d.standings) ?? undefined });
+    }
     this.impact = imp;
 
     // Limites de piste.

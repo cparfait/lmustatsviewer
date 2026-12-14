@@ -156,7 +156,7 @@ export function SpotterCommandsModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal label={t("config.spotterCmdTitle")} onClose={handleClose} className="p-4">
+    <Modal label={t("config.spotterCmdTitle")} onClose={handleClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={Mic}

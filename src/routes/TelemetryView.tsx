@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TelemetryLabPanel } from "@/components/TelemetryLabPanel";
@@ -10,11 +10,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { TrackFlag } from "@/components/TrackFlag";
 import { CarLogo } from "@/components/CarLogo";
+import { CarImage } from "@/components/CarImage";
 import { ClassBadge } from "@/components/ClassBadge";
 import { SessionBadge } from "@/components/SessionBadge";
 import { TelemetryCoachPanel } from "@/components/AICoachPanel";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { detectCorners } from "@/lib/telemetry/corners";
+import { applyCornerReference, buildCornerReference, referenceRefusal } from "@/lib/telemetry/cornerReference";
+import { useCornerReference } from "@/lib/telemetry/useCornerReference";
 import {
   analyzeLap,
   clampFocusCount,
@@ -33,10 +36,6 @@ import { Gauge } from "@/components/telemetry/Gauge";
 import { computeElevation, elevationFromOutline } from "@/lib/elevation";
 import { reconstructTrackSurface, type TrackSurface } from "@/lib/telemetry/trackSurface";
 
-// Vue 3D chargée à la demande (Three.js hors du bundle principal).
-const Track3D = lazy(() =>
-  import("@/components/telemetry/Track3D").then((m) => ({ default: m.Track3D }))
-);
 import {
   TelemetryChart,
   type TelemetrySeries,
@@ -50,7 +49,8 @@ import {
   SECTION_TITLE,
 } from "@/components/telemetry/viewParts";
 import { gearLabel, fmtLap, fmtNum, divK } from "@/lib/telemetry/format";
-import { isTauri, telemetry, tracks, type TrackOutline } from "@/lib/api";
+import { isTauri, queries, telemetry, tracks, type TrackOutline } from "@/lib/api";
+import { toastError, toastSuccess } from "@/stores/dialogs";
 import type {
   TelemetrySessionLink,
   TelemetryMeta,
@@ -78,6 +78,9 @@ const VIEW_CHANNELS = [
   "Clutch Pos",
   "Steering Pos",
   "Steering Shaft Torque",
+  // Studio 3D : roues (blocage, patinage, glisse estimée) et caisse sur ses suspensions.
+  "Wheel Speed",
+  "Susp Pos",
   "Gear",
   "Engine RPM",
   "Engine Max RPM",
@@ -229,6 +232,28 @@ export function TelemetryView() {
   const lanesOn = useConfigFlag(FLAG_CHASSIS_LANES);
   const viewChannels = lanesOn ? LANE_CHANNELS : VIEW_CHANNELS;
   const fineCorners = useConfigFlag(FLAG_FINE_CORNERS);
+  // Découpage des virages figé pour ce circuit (même numérotation à chaque tour et séance).
+  const cornerRef = useCornerReference(meta?.info.track, meta?.info.track_layout);
+  const [cornerRefMsg, setCornerRefMsg] = useState<string | null>(null);
+  const [ldBusy, setLdBusy] = useState(false);
+  // Export MoTeC : boîte « Enregistrer sous » de l'app, puis écriture côté Rust.
+  const exportLd = async () => {
+    if (!path || ldBusy) return;
+    const base = (path.split(/[\\/]/).pop() ?? "telemetry").replace(/\.duckdb$/i, "");
+    const dest = await queries
+      .pickSavePath(`${base}${lap !== null ? `_lap${lap}` : ""}.ld`, "MoTeC i2", ["ld"])
+      .catch(() => null);
+    if (!dest) return;
+    setLdBusy(true);
+    try {
+      const n = await telemetry.exportLd(path, lap, dest);
+      toastSuccess(t("telemetry.exportLdDone", { n }));
+    } catch (e) {
+      toastError(t("telemetry.exportLdFailed", { error: String(e) }));
+    } finally {
+      setLdBusy(false);
+    }
+  };
   /** Tour le plus rapide : au chrono officiel (tours valides hors pause) si l'option est active. */
   const pickFastest = (laps: TelemetryLapInfo[]) =>
     (officialOn ? fastestOfficialLap(laps) : null) ?? fastestLap(laps);
@@ -264,7 +289,9 @@ export function TelemetryView() {
   // Pilote aussi les 🔥 de la carte Analyse / carte / sélecteur de virage.
   const [weakCountRaw, setWeakCount] = usePageState<number>("telemetry.weakCount", FOCUS_COUNT);
   // Vue « Studio » (carte plein cadre, caméra de poursuite) ou vue classique.
-  const [studio, setStudio] = usePageState<boolean>("telemetry.studio", false);
+  // On arrive toujours sur la vue classique (`fresh`) ; le Studio s'ouvre à la demande.
+  const [studio, setStudio] = usePageState<boolean>("telemetry.studio", false, true);
+  const [classicTab, setClassicTab] = usePageState<"lap" | "loss" | "car">("telemetry.classicTab", "lap", { persist: true, allowed: ["lap", "loss", "car"] });
   // Sortie de Studio : un double-clic sur « Vue classique » tombait sur « Retour »
   // (même place à l'écran) et renvoyait à la liste. Clics ignorés juste après.
   const leftStudioAt = useRef(0);
@@ -282,8 +309,6 @@ export function TelemetryView() {
   const [focusCorner, setFocusCorner] = useState<number | null>(null);
   // Caméra de suivi sur la carte (zoom + recentrage sur la voiture).
   const [follow, setFollow] = useState(false);
-  // Vue carte : 2D ou 3D (relief reconstruit).
-  const [view3d, setView3d] = useState(false);
   // Superposition de la trajectoire de référence sur la carte (comparaison).
   const [showRefLine, setShowRefLine] = useState(true);
   // Heatmap des pertes (P5.1) : colore le tracé par temps perdu/virage (au lieu d'accél./frein).
@@ -380,7 +405,7 @@ export function TelemetryView() {
   }, [path, meta, lap, peakOn, viewChannels]);
 
   // Surface de piste reconstruite (vraie largeur) à partir du **tour le plus
-  // rapide** — méthode de LMU Telemetry Lab : bords = trajectoire ± largeur via
+  // rapide** — bords = trajectoire ± largeur via
   // les canaux `Path Lateral` / `Track Edge`. Tour découpé proprement par la
   // table `Lap` du jeu (`getChannels(lap=N)`), statique pour la session.
   useEffect(() => {
@@ -670,12 +695,35 @@ export function TelemetryView() {
   );
 
   // ── Segmentation virages auto + points de freinage (#6) ──────────────────────
-  const corners = useMemo(() => {
+  // Détection propre à ce tour (sert aussi à figer le découpage du circuit).
+  const detectedCorners = useMemo(() => {
     if (!data || lap === null) return [];
     const get = (name: string) =>
       data.channels.find((c) => c.name === name)?.values[0] ?? [];
     return detectCorners(get("Ground Speed"), get("Brake Pos"), data.dist, { fine: fineCorners });
   }, [data, lap, fineCorners]);
+  // Découpage figé du circuit s'il existe, sinon détection du tour.
+  const corners = useMemo(() => {
+    if (!data || lap === null || !cornerRef.ref) return detectedCorners;
+    const get = (name: string) =>
+      data.channels.find((c) => c.name === name)?.values[0] ?? [];
+    const fixed = applyCornerReference(cornerRef.ref, get("Ground Speed"), get("Brake Pos"), data.dist);
+    return fixed.length > 0 ? fixed : detectedCorners;
+  }, [data, lap, cornerRef.ref, detectedCorners]);
+  const freezeCorners = () => {
+    if (!data || lap === null || !meta) return;
+    const why = referenceRefusal(detectedCorners, data.dist, { valid: meta.laps.find((l) => l.lap === lap)?.valid });
+    if (why) {
+      setCornerRefMsg(t(`telemetry.cornerRefRefused_${why}`));
+      return;
+    }
+    const next = buildCornerReference(detectedCorners, data.dist, { lap, source: path?.split(/[\\/]/).pop() });
+    if (next)
+      void cornerRef
+        .save(next)
+        .then(() => setCornerRefMsg(t("telemetry.cornerRefSaved", { n: next.corners.length })))
+        .catch(() => setCornerRefMsg(t("telemetry.cornerRefSaveFailed")));
+  };
 
   // ── Analyse assistée (#90/#92) : temps perdu/virage, point lent, focus zones ──
   const analysis = useMemo(() => {
@@ -1001,6 +1049,7 @@ export function TelemetryView() {
         compare={compare}
         analysis={analysis}
         trackSurface={trackSurface}
+        elevation={elevation}
         idx={
           // Pendant la lecture, la tête de lecture prime : le survol ne déplace rien.
           !playing && hoverIdx != null && hoverIdx >= 0 && hoverIdx < n
@@ -1055,6 +1104,10 @@ export function TelemetryView() {
                 </div>
               </div>
             </div>
+            <CarImage
+              carName={meta.info.car_model || meta.info.car_name}
+              className="mx-auto max-h-24 w-full object-contain"
+            />
             <div className="flex items-center gap-2">
               <CarLogo carName={meta.info.car_model || meta.info.car_name} className="h-5 w-auto" />
               <div className="min-w-0">
@@ -1100,26 +1153,6 @@ export function TelemetryView() {
           </CardContent>
         </Card>
 
-        {/* Électronique — valeurs LIVE (suivent les changements faits en jeu) */}
-        {data.channels.some((c) => ELECTRONICS_CHANNELS.includes(c.name)) && (
-          <Card>
-            <CardContent className="flex flex-wrap gap-1.5 p-3">
-              <span className={cn("w-full", SECTION_TITLE)}>
-                {t("telemetry.electronics")}
-              </span>
-              {hasChan("ABSLevel") && <Elec l="ABS" v={elecInt("ABSLevel")} />}
-              {hasChan("TCLevel") && <Elec l="TC" v={elecInt("TCLevel")} />}
-              {hasChan("TCCut") && <Elec l="TC Cut" v={elecInt("TCCut")} />}
-              {hasChan("TCSlipAngle") && <Elec l="TC Slip" v={elecInt("TCSlipAngle")} />}
-              {hasChan("FuelMixtureMap") && <Elec l="Mix" v={elecInt("FuelMixtureMap")} />}
-              {hasChan("Brake Bias Rear") && <Elec l="BB" v={elecBB()} />}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Setup de l'enregistrement (clé CarSetup) et écarts avec la référence */}
-        <TelemetrySetupCard path={path} refPath={refPath} carName={meta.info.car_model || meta.info.car_name} />
-
         {/* Coach IA — juste sous l'électronique */}
         {aiCoachEnabled && meta && (
           <Card>
@@ -1136,38 +1169,32 @@ export function TelemetryView() {
           <CardContent className="p-2">
             <div className="mb-1 flex items-center gap-2 px-1 text-micro text-muted-foreground">
               <span className={SECTION_TITLE}>{t("telemetry.group.map")}</span>
-              {/* Bascule 2D / 3D */}
-              <div className="ml-auto flex overflow-hidden rounded border border-border">
-                <button
-                  onClick={() => setView3d(false)}
-                  className={cn("px-1.5 py-0.5 text-micro", !view3d ? "bg-primary text-primary-foreground" : "hover:bg-accent/60")}
-                >
-                  2D
-                </button>
-                <button
-                  onClick={() => setView3d(true)}
-                  className={cn("px-1.5 py-0.5 text-micro", view3d ? "bg-primary text-primary-foreground" : "hover:bg-accent/60")}
-                >
-                  3D
-                </button>
-              </div>
-              {!view3d && (
-                <button
-                  onClick={() => {
-                    setHoverIdx(null); // évite une caméra figée sur un survol périmé
-                    setFollow((f) => !f);
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-micro transition-colors",
-                    follow
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border text-muted-foreground hover:bg-accent/60"
-                  )}
-                >
-                  <LocateFixed className="h-3 w-3" /> {t("telemetry.follow")}
-                </button>
-              )}
-              {/* Surface de piste (vraie largeur) — disponible en 2D et 3D */}
+              {/* 3D : ouvre le Studio (une seule vue 3D dans l'app). */}
+              <button
+                onClick={() => {
+                  enteredStudioAt.current = Date.now();
+                  setStudio(true);
+                }}
+                title={t("studio.openHint")}
+                className="ml-auto rounded border border-border px-1.5 py-0.5 text-micro hover:bg-accent/60"
+              >
+                3D
+              </button>
+              <button
+                onClick={() => {
+                  setHoverIdx(null); // évite une caméra figée sur un survol périmé
+                  setFollow((f) => !f);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-micro transition-colors",
+                  follow
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border text-muted-foreground hover:bg-accent/60"
+                )}
+              >
+                <LocateFixed className="h-3 w-3" /> {t("telemetry.follow")}
+              </button>
+              {/* Surface de piste (vraie largeur) */}
               {trackSurface && (
                 <button
                   onClick={() => setShowRoad((s) => !s)}
@@ -1184,7 +1211,7 @@ export function TelemetryView() {
                 </button>
               )}
               {/* Superposition de la trajectoire de référence (visible en comparaison) */}
-              {!view3d && comparing && (
+              {comparing && (
                 <button
                   onClick={() => setShowRefLine((s) => !s)}
                   className={cn(
@@ -1200,7 +1227,7 @@ export function TelemetryView() {
                 </button>
               )}
               {/* Heatmap des pertes (P5.1) : colore le tracé par temps perdu/virage */}
-              {!view3d && analysis?.hasRef && (
+              {analysis?.hasRef && (
                 <button
                   onClick={() => setMapLoss((s) => !s)}
                   className={cn(
@@ -1220,7 +1247,7 @@ export function TelemetryView() {
                 </button>
               )}
               {/* Légende de la heatmap des pertes */}
-              {!view3d && mapLoss && analysis?.hasRef && (
+              {mapLoss && analysis?.hasRef && (
                 <span className="inline-flex items-center gap-1 text-micro text-muted-foreground">
                   <span className="h-0.5 w-3 rounded-full bg-[#22c55e]" aria-hidden />
                   {t("telemetry.lossLegendOk")}
@@ -1234,26 +1261,6 @@ export function TelemetryView() {
             </div>
             {!hasGps ? (
               <div className="py-12 text-center text-sm text-muted-foreground">GPS —</div>
-            ) : view3d ? (
-              <Suspense
-                fallback={
-                  <div className="flex items-center justify-center" style={{ height: 300 }}>
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                  </div>
-                }
-              >
-                <Track3D
-                  lat={lat}
-                  lon={lon}
-                  elevation={elevation}
-                  throttle={throttle}
-                  brake={brake}
-                  carIndex={dispIdx}
-                  trackSurface={showRoad ? trackSurface ?? undefined : undefined}
-                  height={300}
-                  theme={theme}
-                />
-              </Suspense>
             ) : (
               <div className="relative">
                 <TrackMap
@@ -1357,6 +1364,20 @@ export function TelemetryView() {
           <span className="font-normal text-muted-foreground">— {t("studio.openHint")}</span>
         </button>
 
+        {/* Export MoTeC .ld (tour affiché, ou séance entière) vers un fichier choisi. */}
+        {isTauri() && path && (
+          <button
+            type="button"
+            disabled={ldBusy}
+            onClick={() => void exportLd()}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent/60 disabled:opacity-50"
+            title={t("telemetry.exportLdHint")}
+          >
+            {ldBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {lap === null ? t("telemetry.exportLdSession") : t("telemetry.exportLdLap", { n: lap })}
+          </button>
+        )}
+
         {/* Sélecteur de virage (P5.2) : zoome tous les graphes sur T1..Tn */}
         {cornerChips.length > 0 && (
           <Card>
@@ -1403,6 +1424,125 @@ export function TelemetryView() {
           </Card>
         )}
 
+        {/* Trois onglets (refonte 2026-12-14) : regarder le tour, trouver où je perds,
+            vérifier la voiture. Le choix du virage, au-dessus, vaut pour tous. */}
+        <div className="flex border-b border-border" role="tablist">
+          {(["lap", "loss", "car"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={classicTab === k}
+              onClick={() => setClassicTab(k)}
+              className={cn(
+                "-mb-px border-b-2 px-4 py-2 font-garage text-base font-semibold uppercase tracking-wide focus-visible:outline-none",
+                classicTab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(`telemetry.classicTab_${k}`)}
+            </button>
+          ))}
+        </div>
+        {classicTab === "lap" && (
+          <>
+        {/* Graphes principaux (repliables, valeur live conservée) */}
+        {charts.map((c) => {
+          const isCollapsed = collapsed.has(c.key);
+          const cur = at(scal(c.ch));
+          return (
+            <Card key={c.key}>
+              <CardContent className="p-2">
+                <div className="flex items-center gap-2 px-1">
+                  <span className={SECTION_TITLE}>
+                    {c.title}
+                  </span>
+                  <span className="ml-auto text-sm font-semibold tabular-nums">
+                    {cur != null && isFinite(cur) ? cur.toFixed(c.key === "rpm" ? 0 : 1) : "—"}
+                    {c.unit && <span className="ml-0.5 text-micro text-muted-foreground">{c.unit}</span>}
+                  </span>
+                  <button
+                    onClick={() => toggleCollapse(c.key)}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent/60"
+                    aria-label={c.title}
+                    aria-expanded={!isCollapsed}
+                  >
+                    {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {!isCollapsed && (
+                  <div className="mt-1">
+                    <TelemetryChart
+                      x={chartX}
+                      series={c.series}
+                      xLabel={t("telemetry.axisDistanceShort")}
+                      height={160}
+                      syncKey="tlmview"
+                      yRange={c.yRange}
+                      cursorIdx={dispIdx}
+                      zoom={zoom}
+                      onZoom={onChartZoom}
+                      onHoverIdx={setHoverIdx}
+                      theme={theme}
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
+
+        {/* Voies châssis / pneus (opt-in) : avant / arrière */}
+        {lanes.map((c) => {
+          const isCollapsed = collapsed.has(c.key);
+          const val = (arr: number[]) => {
+            const v = at(arr);
+            return v != null && isFinite(v) ? v.toFixed(1) : "—";
+          };
+          return (
+            <Card key={c.key}>
+              <CardContent className="p-2">
+                <div className="flex items-center gap-2 px-1">
+                  <span className={SECTION_TITLE}>{c.title}</span>
+                  <span className="ml-auto text-sm font-semibold tabular-nums">
+                    {val(c.pair[0])} / {val(c.pair[1])}
+                    <span className="ml-0.5 text-micro text-muted-foreground">{c.unit}</span>
+                  </span>
+                  <button
+                    onClick={() => toggleCollapse(c.key)}
+                    className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent/60"
+                    aria-label={c.title}
+                    aria-expanded={!isCollapsed}
+                  >
+                    {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {!isCollapsed && (
+                  <div className="mt-1">
+                    <TelemetryChart
+                      x={chartX}
+                      series={c.series}
+                      xLabel={t("telemetry.axisDistanceShort")}
+                      height={160}
+                      syncKey="tlmview"
+                      cursorIdx={dispIdx}
+                      zoom={zoom}
+                      onZoom={onChartZoom}
+                      onHoverIdx={setHoverIdx}
+                      theme={theme}
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
+          </>
+        )}
+        {classicTab === "loss" && (
+          <>
+            {!comparing && (
+              <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">{t("telemetry.lossNoRef")}</p>
+            )}
         {/* « Ton ingénieur » sur le virage choisi : mesures face à la référence + piste à essayer. */}
         {bubbleOn && cornerBubble && (
           <Card>
@@ -1615,214 +1755,6 @@ export function TelemetryView() {
           </Card>
         )}
 
-        {/* Graphes principaux (repliables, valeur live conservée) */}
-        {charts.map((c) => {
-          const isCollapsed = collapsed.has(c.key);
-          const cur = at(scal(c.ch));
-          return (
-            <Card key={c.key}>
-              <CardContent className="p-2">
-                <div className="flex items-center gap-2 px-1">
-                  <span className={SECTION_TITLE}>
-                    {c.title}
-                  </span>
-                  <span className="ml-auto text-sm font-semibold tabular-nums">
-                    {cur != null && isFinite(cur) ? cur.toFixed(c.key === "rpm" ? 0 : 1) : "—"}
-                    {c.unit && <span className="ml-0.5 text-micro text-muted-foreground">{c.unit}</span>}
-                  </span>
-                  <button
-                    onClick={() => toggleCollapse(c.key)}
-                    className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent/60"
-                    aria-label={c.title}
-                    aria-expanded={!isCollapsed}
-                  >
-                    {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-                {!isCollapsed && (
-                  <div className="mt-1">
-                    <TelemetryChart
-                      x={chartX}
-                      series={c.series}
-                      xLabel={t("telemetry.axisDistanceShort")}
-                      height={160}
-                      syncKey="tlmview"
-                      yRange={c.yRange}
-                      cursorIdx={dispIdx}
-                      zoom={zoom}
-                      onZoom={onChartZoom}
-                      onHoverIdx={setHoverIdx}
-                      theme={theme}
-                    />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-
-        {/* Voies châssis / pneus (opt-in) : avant / arrière */}
-        {lanes.map((c) => {
-          const isCollapsed = collapsed.has(c.key);
-          const val = (arr: number[]) => {
-            const v = at(arr);
-            return v != null && isFinite(v) ? v.toFixed(1) : "—";
-          };
-          return (
-            <Card key={c.key}>
-              <CardContent className="p-2">
-                <div className="flex items-center gap-2 px-1">
-                  <span className={SECTION_TITLE}>{c.title}</span>
-                  <span className="ml-auto text-sm font-semibold tabular-nums">
-                    {val(c.pair[0])} / {val(c.pair[1])}
-                    <span className="ml-0.5 text-micro text-muted-foreground">{c.unit}</span>
-                  </span>
-                  <button
-                    onClick={() => toggleCollapse(c.key)}
-                    className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent/60"
-                    aria-label={c.title}
-                    aria-expanded={!isCollapsed}
-                  >
-                    {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-                {!isCollapsed && (
-                  <div className="mt-1">
-                    <TelemetryChart
-                      x={chartX}
-                      series={c.series}
-                      xLabel={t("telemetry.axisDistanceShort")}
-                      height={160}
-                      syncKey="tlmview"
-                      cursorIdx={dispIdx}
-                      zoom={zoom}
-                      onZoom={onChartZoom}
-                      onHoverIdx={setHoverIdx}
-                      theme={theme}
-                    />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* ─── Colonne droite : dashboard live ─── */}
-      <div className="flex flex-col gap-3 max-[1400px]:col-span-2 max-[1400px]:grid max-[1400px]:grid-cols-2 max-[1100px]:col-span-1 max-[1100px]:grid-cols-1">
-        {/* Vitesse / régime / rapport — jauge en arc */}
-        <Card>
-          <CardContent className="flex flex-col items-center gap-1 p-3">
-            <Gauge
-              speed={at(scal("Ground Speed")) ?? 0}
-              rpm={at(scal("Engine RPM")) ?? 0}
-              gear={gearLabel(at(scal("Gear")))}
-              throttle={at(scal("Throttle Pos")) ?? 0}
-              brake={at(scal("Brake Pos")) ?? 0}
-              theme={theme}
-            />
-            {/* Volant qui tourne (style V1) */}
-            <div className="mt-2 flex flex-col items-center gap-0.5">
-              <SteeringWheel
-                steeringPct={at(scal("Steering Pos")) ?? 0}
-                car={meta.info.car_model || meta.info.car_name}
-                theme={theme}
-              />
-              <span className="text-micro text-muted-foreground tabular-nums">
-                {t("telemetry.steering")}{" "}
-                {Math.round(((at(scal("Steering Pos")) ?? 0) / 100) * 180)}°
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* LAP DETAILS — temps + secteurs (tour vs référence) */}
-        {lapDetail && (
-          <Card>
-            <CardContent className="p-3">
-              <div className="flex items-center justify-between">
-                <span className={SECTION_TITLE}>
-                  {t("telemetry.lapTiming")}
-                </span>
-                <span className="text-micro tabular-nums text-muted-foreground">
-                  {t("telemetry.currentLap")}: {fmtLap(at(scal("Current LapTime")))}
-                </span>
-              </div>
-              <table className="mt-1.5 w-full text-sm">
-                <thead>
-                  <tr className="text-micro text-muted-foreground">
-                    <th className="text-left font-medium" />
-                    <th className="text-right font-medium">{t("telemetry.lapWord")}</th>
-                    {lapDetail.ref && <th className="text-right font-medium">{t("telemetry.refCol")}</th>}
-                    {lapDetail.ref && <th className="text-right font-medium">Δ</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  <LapRow label={t("telemetry.lapWord")} cur={lapDetail.cur.lap} ref={lapDetail.ref?.lap} hasRef={!!lapDetail.ref} bold />
-                  <LapRow label="S1" cur={lapDetail.cur.s1} ref={lapDetail.ref?.s1} hasRef={!!lapDetail.ref} />
-                  <LapRow label="S2" cur={lapDetail.cur.s2} ref={lapDetail.ref?.s2} hasRef={!!lapDetail.ref} />
-                  <LapRow label="S3" cur={lapDetail.cur.s3} ref={lapDetail.ref?.s3} hasRef={!!lapDetail.ref} />
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Pneus : 3 points (G/C/D), usure, pression, frein */}
-        <Card>
-          <CardContent className="p-3">
-            <span className={SECTION_TITLE}>
-              {t("telemetry.tyres")}
-            </span>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {WHEELS.map((w, wi) => (
-                <TyreCard
-                  key={w}
-                  label={w}
-                  pressure={wheel("TyresPressure")[wi]?.[dispIdx]}
-                  tempL={wheel("TyresTempLeft")[wi]?.[dispIdx]}
-                  tempC={wheel("TyresTempCentre")[wi]?.[dispIdx]}
-                  tempR={wheel("TyresTempRight")[wi]?.[dispIdx]}
-                  wear={wheel("Tyres Wear")[wi]?.[dispIdx]}
-                  compoundIdx={wheel("TyresCompound")[wi]?.[dispIdx]}
-                  carClass={meta.info.car_class}
-                  brakeTemp={wheel("Brakes Temp")[wi]?.[dispIdx]}
-                />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Moteur */}
-        <DashCard title={t("telemetry.engine")}>
-          <Stat label={t("telemetry.water")} value={fmtNum(at(scal("Engine Water Temp")), 0, "°C")} />
-          <Stat label={t("telemetry.oil")} value={fmtNum(at(scal("Engine Oil Temp")), 0, "°C")} />
-          <Stat label={t("telemetry.turbo")} value={fmtNum(divK(at(scal("Turbo Boost Pressure"))), 0, "kPa")} />
-        </DashCard>
-
-        {/* Hybride (si présent) */}
-        {hasHybrid && (
-          <DashCard title={t("telemetry.hybrid")}>
-            <Stat label={t("telemetry.soc")} value={fmtNum(at(scal("SoC")), 0, "%")} />
-            <Stat label={t("telemetry.energy")} value={fmtNum(at(scal("Virtual Energy")), 0, "%")} />
-            <Stat label={t("telemetry.regen")} value={fmtNum(at(scal("Regen Rate")), 0, "kW")} />
-          </DashCard>
-        )}
-
-        {/* Forces & conditions */}
-        <DashCard title={t("telemetry.forces")}>
-          <Stat label="G Long" value={fmtNum(at(scal("G Force Long")), 2, "G")} />
-          <Stat label="G Lat" value={fmtNum(at(scal("G Force Lat")), 2, "G")} />
-          <Stat label="FFB" value={fmtNum(at(scal("Steering Shaft Torque")), 0, "Nm")} />
-          <Stat label={t("telemetry.ambient")} value={fmtNum(at(scal("Ambient Temperature")), 0, "°C")} />
-          <Stat label={t("telemetry.wind")} value={fmtNum(at(scal("Wind Speed")), 1, "m/s")} />
-        </DashCard>
-
-        {/* Carburant */}
-        <DashCard title={t("telemetry.fuel")}>
-          <Stat label={t("telemetry.fuel")} value={fmtNum(at(scal("Fuel Level")), 1, "L")} />
-        </DashCard>
-
         {/* Analyse assistée : focus zones + temps perdu/virage + point lent (#90/#92) */}
         {analysis && analysis.corners.length > 0 && (
           <Card>
@@ -1830,6 +1762,34 @@ export function TelemetryView() {
               <div className="flex items-center justify-between">
                 <span className={SECTION_TITLE}>
                   {t("telemetry.analysisTitle")} ({analysis.corners.length})
+                </span>
+                <span className="flex items-center gap-1.5 text-micro">
+                  {cornerRef.ref ? (
+                    <>
+                      <span className="text-muted-foreground" title={t("telemetry.cornerRefFixedHint")}>
+                        {t("telemetry.cornerRefFixed", { lap: cornerRef.ref.lap ?? "?" })}
+                      </span>
+                      <button
+                        type="button"
+                        className="rounded px-1 underline-offset-2 hover:underline"
+                        onClick={() => {
+                          void cornerRef.reset().catch(() => {});
+                          setCornerRefMsg(null);
+                        }}
+                      >
+                        {t("telemetry.cornerRefReset")}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      title={t("telemetry.cornerRefFreezeHint")}
+                      className="rounded px-1 underline-offset-2 hover:underline"
+                      onClick={freezeCorners}
+                    >
+                      {t("telemetry.cornerRefFreeze")}
+                    </button>
+                  )}
                 </span>
                 {analysis.totalCornerLoss != null && analysis.totalCornerLoss > 0 && (
                   <span className="text-micro tabular-nums text-muted-foreground">
@@ -1840,6 +1800,8 @@ export function TelemetryView() {
                   </span>
                 )}
               </div>
+
+              {cornerRefMsg && <p className="mt-1 text-micro text-muted-foreground">{cornerRefMsg}</p>}
 
               {/* Point le plus lent */}
               {analysis.slowest && (
@@ -1944,8 +1906,151 @@ export function TelemetryView() {
           </Card>
         )}
 
+          </>
+        )}
+        {classicTab === "car" && (
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        {/* Pneus : 3 points (G/C/D), usure, pression, frein */}
+        <Card>
+          <CardContent className="p-3">
+            <span className={SECTION_TITLE}>
+              {t("telemetry.tyres")}
+            </span>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {WHEELS.map((w, wi) => (
+                <TyreCard
+                  key={w}
+                  label={w}
+                  pressure={wheel("TyresPressure")[wi]?.[dispIdx]}
+                  tempL={wheel("TyresTempLeft")[wi]?.[dispIdx]}
+                  tempC={wheel("TyresTempCentre")[wi]?.[dispIdx]}
+                  tempR={wheel("TyresTempRight")[wi]?.[dispIdx]}
+                  wear={wheel("Tyres Wear")[wi]?.[dispIdx]}
+                  compoundIdx={wheel("TyresCompound")[wi]?.[dispIdx]}
+                  carClass={meta.info.car_class}
+                  brakeTemp={wheel("Brakes Temp")[wi]?.[dispIdx]}
+                />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Moteur */}
+        <DashCard title={t("telemetry.engine")}>
+          <Stat label={t("telemetry.water")} value={fmtNum(at(scal("Engine Water Temp")), 0, "°C")} />
+          <Stat label={t("telemetry.oil")} value={fmtNum(at(scal("Engine Oil Temp")), 0, "°C")} />
+          <Stat label={t("telemetry.turbo")} value={fmtNum(divK(at(scal("Turbo Boost Pressure"))), 0, "kPa")} />
+        </DashCard>
+
+        {/* Hybride (si présent) */}
+        {hasHybrid && (
+          <DashCard title={t("telemetry.hybrid")}>
+            <Stat label={t("telemetry.soc")} value={fmtNum(at(scal("SoC")), 0, "%")} />
+            <Stat label={t("telemetry.energy")} value={fmtNum(at(scal("Virtual Energy")), 0, "%")} />
+            <Stat label={t("telemetry.regen")} value={fmtNum(at(scal("Regen Rate")), 0, "kW")} />
+          </DashCard>
+        )}
+
+        {/* Forces & conditions */}
+        <DashCard title={t("telemetry.forces")}>
+          <Stat label="G Long" value={fmtNum(at(scal("G Force Long")), 2, "G")} />
+          <Stat label="G Lat" value={fmtNum(at(scal("G Force Lat")), 2, "G")} />
+          <Stat label="FFB" value={fmtNum(at(scal("Steering Shaft Torque")), 0, "Nm")} />
+          <Stat label={t("telemetry.ambient")} value={fmtNum(at(scal("Ambient Temperature")), 0, "°C")} />
+          <Stat label={t("telemetry.wind")} value={fmtNum(at(scal("Wind Speed")), 1, "m/s")} />
+        </DashCard>
+
+        {/* Carburant */}
+        <DashCard title={t("telemetry.fuel")}>
+          <Stat label={t("telemetry.fuel")} value={fmtNum(at(scal("Fuel Level")), 1, "L")} />
+        </DashCard>
+
+        {/* Électronique — valeurs LIVE (suivent les changements faits en jeu) */}
+        {data.channels.some((c) => ELECTRONICS_CHANNELS.includes(c.name)) && (
+          <Card>
+            <CardContent className="flex flex-wrap gap-1.5 p-3">
+              <span className={cn("w-full", SECTION_TITLE)}>
+                {t("telemetry.electronics")}
+              </span>
+              {hasChan("ABSLevel") && <Elec l="ABS" v={elecInt("ABSLevel")} />}
+              {hasChan("TCLevel") && <Elec l="TC" v={elecInt("TCLevel")} />}
+              {hasChan("TCCut") && <Elec l="TC Cut" v={elecInt("TCCut")} />}
+              {hasChan("TCSlipAngle") && <Elec l="TC Slip" v={elecInt("TCSlipAngle")} />}
+              {hasChan("FuelMixtureMap") && <Elec l="Mix" v={elecInt("FuelMixtureMap")} />}
+              {hasChan("Brake Bias Rear") && <Elec l="BB" v={elecBB()} />}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Setup de l'enregistrement (clé CarSetup) et écarts avec la référence */}
+        <TelemetrySetupCard path={path} refPath={refPath} carName={meta.info.car_model || meta.info.car_name} />
+
         {/* Atelier (opt-in) : zones ABS/TC et vigie de la plateforme. */}
         {path && <TelemetryLabPanel path={path} />}
+          </div>
+        )}
+      </div>
+
+      {/* ─── Colonne droite : dashboard live ─── */}
+      <div className="flex flex-col gap-3 max-[1400px]:col-span-2 max-[1400px]:grid max-[1400px]:grid-cols-2 max-[1100px]:col-span-1 max-[1100px]:grid-cols-1">
+        {/* Vitesse / régime / rapport — jauge en arc */}
+        <Card>
+          <CardContent className="flex flex-col items-center gap-1 p-3">
+            <Gauge
+              speed={at(scal("Ground Speed")) ?? 0}
+              rpm={at(scal("Engine RPM")) ?? 0}
+              gear={gearLabel(at(scal("Gear")))}
+              throttle={at(scal("Throttle Pos")) ?? 0}
+              brake={at(scal("Brake Pos")) ?? 0}
+              theme={theme}
+            />
+            {/* Volant qui tourne (style V1) */}
+            <div className="mt-2 flex flex-col items-center gap-0.5">
+              <SteeringWheel
+                steeringPct={at(scal("Steering Pos")) ?? 0}
+                car={meta.info.car_model || meta.info.car_name}
+                theme={theme}
+              />
+              <span className="text-micro text-muted-foreground tabular-nums">
+                {t("telemetry.steering")}{" "}
+                {Math.round(((at(scal("Steering Pos")) ?? 0) / 100) * 180)}°
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* LAP DETAILS — temps + secteurs (tour vs référence) */}
+        {lapDetail && (
+          <Card>
+            <CardContent className="p-3">
+              <div className="flex items-center justify-between">
+                <span className={SECTION_TITLE}>
+                  {t("telemetry.lapTiming")}
+                </span>
+                <span className="text-micro tabular-nums text-muted-foreground">
+                  {t("telemetry.currentLap")}: {fmtLap(at(scal("Current LapTime")))}
+                </span>
+              </div>
+              <table className="mt-1.5 w-full text-sm">
+                <thead>
+                  <tr className="text-micro text-muted-foreground">
+                    <th className="text-left font-medium" />
+                    <th className="text-right font-medium">{t("telemetry.lapWord")}</th>
+                    {lapDetail.ref && <th className="text-right font-medium">{t("telemetry.refCol")}</th>}
+                    {lapDetail.ref && <th className="text-right font-medium">Δ</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  <LapRow label={t("telemetry.lapWord")} cur={lapDetail.cur.lap} ref={lapDetail.ref?.lap} hasRef={!!lapDetail.ref} bold />
+                  <LapRow label="S1" cur={lapDetail.cur.s1} ref={lapDetail.ref?.s1} hasRef={!!lapDetail.ref} />
+                  <LapRow label="S2" cur={lapDetail.cur.s2} ref={lapDetail.ref?.s2} hasRef={!!lapDetail.ref} />
+                  <LapRow label="S3" cur={lapDetail.cur.s3} ref={lapDetail.ref?.s3} hasRef={!!lapDetail.ref} />
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )}
+
       </div>
     </div>
   );

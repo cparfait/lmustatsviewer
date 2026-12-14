@@ -30,6 +30,7 @@ import {
 } from "@/lib/api";
 import { classOrder, cn, formatTime } from "@/lib/utils";
 import { communityComboHref } from "@/lib/ai/lapLinks";
+import { TITLE_PANEL } from "@/lib/titles";
 
 
 /** Combo public (`/combos`) : meilleur temps de la communauté par circuit, tracé et classe. */
@@ -287,7 +288,7 @@ function CarRanking({
       <CardContent className="space-y-3 p-4">
         {header ?? (
           <div>
-            <h3 className="text-sm font-semibold">{t("insights.rankingTitle")}</h3>
+            <h3 className={TITLE_PANEL}>{t("insights.rankingTitle")}</h3>
             <p className="text-xs text-muted-foreground">{t("insights.rankingDesc")}</p>
           </div>
         )}
@@ -314,7 +315,7 @@ function CarRanking({
               <span className={cn("text-right font-mono font-bold", i === 0 ? "text-primary" : "text-muted-foreground")}>{i + 1}</span>
               <span className="min-w-0">
                 <span className="flex items-center gap-2 font-medium">
-                  <CarLogo carName={c.car_model} className="h-3.5 w-5 shrink-0 object-contain" />
+                  <CarLogo carName={c.car_model} className="h-5 w-5 shrink-0 object-contain" />
                   <span className="truncate">{c.car_model}</span>
                 </span>
                 <span className="block pl-7 text-[11px] text-muted-foreground">
@@ -351,7 +352,7 @@ function ComboPicker({
     <Card>
       <CardContent className="space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-semibold">{t("insights.pickTitle")}</h3>
+          <h3 className={TITLE_PANEL}>{t("insights.pickTitle")}</h3>
           <p className="text-xs text-muted-foreground">{t("insights.pickDesc")}</p>
         </div>
         <ul className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
@@ -374,7 +375,7 @@ function ComboPicker({
                 {l.leader && (
                   <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={t("insights.pickLeader")}>
                     <Trophy className="h-3 w-3 text-primary" />
-                    <CarLogo carName={l.leader} className="h-3 w-4 object-contain" />
+                    <CarLogo carName={l.leader} className="h-5 w-5 object-contain" />
                     <span className="max-w-[120px] truncate">{l.leader}</span>
                   </span>
                 )}
@@ -456,7 +457,7 @@ function LayoutRanking({
               <span className={cn("text-right font-mono font-bold", i === 0 ? "text-primary" : "text-muted-foreground")}>{i + 1}</span>
               <span className="min-w-0">
                 <span className="flex items-center gap-2 font-medium">
-                  <CarLogo carName={r.car} className="h-3.5 w-5 shrink-0 object-contain" />
+                  <CarLogo carName={r.car} className="h-5 w-5 shrink-0 object-contain" />
                   <span className="truncate">{r.car}</span>
                 </span>
                 <span className={cn("block pl-7 text-[11px]", r.cell.drivers < 3 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
@@ -528,7 +529,7 @@ function SingleCarTable({ rows }: { rows: PublicCombo[] }) {
                   </TableCell>
                   <TableCell className={cn(CELL, "truncate")} title={r.best_car}>
                     <span className="inline-flex items-center gap-2">
-                      <CarLogo carName={r.best_car} className="h-3.5 w-5 shrink-0 object-contain" />
+                      <CarLogo carName={r.best_car} className="h-5 w-5 shrink-0 object-contain" />
                       {r.best_car}
                     </span>
                   </TableCell>
@@ -598,7 +599,7 @@ function CarMatrix({ view }: { view: IndexView }) {
               <TableRow key={c.car_model} className={zebra(r)}>
                 <TableCell className={cn(CELL, "sticky left-0 z-10 whitespace-nowrap bg-card")}>
                   <span className="inline-flex items-center gap-2 font-medium">
-                    <CarLogo carName={c.car_model} className="h-3.5 w-5 shrink-0 object-contain" />
+                    <CarLogo carName={c.car_model} className="h-5 w-5 shrink-0 object-contain" />
                     {c.car_model}
                   </span>
                 </TableCell>
@@ -678,7 +679,7 @@ function CarDetail({
       <Card>
         <CardContent className="space-y-3 p-4">
           <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <h3 className={`flex items-center gap-2 ${TITLE_PANEL}`}>
               <CarLogo carName={car} className="h-4 w-6 object-contain" />
               {t("insights.carLayoutsTitle", { car })}
             </h3>
@@ -1203,7 +1204,7 @@ export function RivalTab() {
           <div className="flex items-start gap-3">
             <Swords className="mt-0.5 h-5 w-5 text-primary" />
             <div>
-              <h3 className="font-semibold">{t("insights.rivalTitle")}</h3>
+              <h3 className={TITLE_PANEL}>{t("insights.rivalTitle")}</h3>
               <p className="text-xs text-muted-foreground">{t("insights.rivalDesc")}</p>
             </div>
           </div>
@@ -1277,7 +1278,7 @@ export function RivalTab() {
             )}
             {data.history.length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs font-semibold">{t("insights.rivalHistory")}</p>
+                <p className={TITLE_PANEL}>{t("insights.rivalHistory")}</p>
                 <ul className="space-y-0.5 text-xs text-muted-foreground">
                   {data.history.map((h) => (
                     <li key={h.week} className="flex gap-3">

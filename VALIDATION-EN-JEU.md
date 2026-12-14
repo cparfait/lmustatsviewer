@@ -1,4 +1,4 @@
-# À valider en jeu (mise à jour : 2026-12-09)
+# À valider en jeu (mise à jour : 2026-12-14)
 
 Liste de ce qui n'a pas encore pu être vérifié en roulant, regroupée par moment
 de séance pour être suivie au volant. Coche au fur et à mesure ; ce qui ne
@@ -9,6 +9,42 @@ colle pas est à signaler (capture d'écran + moment de la séance).
   elles partagent le dossier des tracés et le profil WebView2.
 - La reconnaissance vocale (Vosk) est compilée d'office : il suffit d'avoir
   téléchargé le modèle de la langue (Configuration › Audio / Voix).
+
+---
+
+## 00000000. 13-14 décembre : radio, stands, OBS (commits 0d4ee50, 1b31b41)
+
+**Données à rapporter** (sans elles, deux fonctions restent en attente) :
+- [ ] **Course en ligne enregistrée** : Config › Maintenance › enregistrement du banc de rejeu avant de rouler,
+      15-20 min de course avec du monde, puis `node scripts/gap-refresh.mjs <fichier.jsonl>`. Si les écarts du jeu
+      restent figés plus de ~2 s, coder l'écart calculé par repères de distance ; sinon abandonner.
+- [ ] **« Rends la place »** : en course, couper une chicane pour dépasser quelqu'un, puis garder le `trace_*.txt`
+      le plus récent du jeu. `PlaceDiff` passe à 1 → coder l'annonce ; reste à 0 → le jeu ne le signale pas, abandon.
+
+**Au stand / au garage**
+- [ ] Aux stands (en roulant, voie des stands comprise) : « pressions avant à 165 », puis « oui » → menu du jeu modifié.
+- [ ] Ordre partiel aux stands : seule la famille demandée (pneus, essence…) est annoncée et modifiée.
+- [ ] Essence au garage : quantité proposée cohérente.
+- [ ] Énergie / carburant au multiplicateur (x2, x3) : la conso des essais, enregistrée à x1, est remise à l'échelle.
+- [ ] Menu des stands refusé quand un autre pilote conduit (relais).
+
+**En piste**
+- [ ] Contrôle des côtés (voiture à gauche / à droite).
+- [ ] Reprise de piste après sortie : « vas-y » quand la voie est libre.
+- [ ] Tour annulé : annonce seulement après 8 s / 300 m de grâce.
+- [ ] Position annoncée seulement après 3 s ou un secteur tenus.
+- [ ] Virages muets : rien n'est dit dans un virage marqué muet.
+- [ ] Voix du jeu coupées (réglage, désactivé par défaut) : route `POST /rest/options/long` jamais confirmée.
+- [ ] Discord / TeamSpeak / Mumble : l'ingénieur se tait quand un coéquipier parle (seuil 0,03), pas sur le bruit.
+- [ ] Conseils de setup suivis : appliquer un conseil, rouler, l'app compare avec le setup précédent.
+
+**Streaming**
+- [ ] Scènes OBS automatiques (page Overlays) : connexion, lecture du mot de passe, changement de scène
+      menus → garage → piste → replay → damier → pause ; changement manuel respecté jusqu'au moment suivant.
+
+**Affichage (app, sans rouler)**
+- [ ] Page Télémétrie : photo de la voiture dans l'en-tête ; vue 3D du Studio sans saccades, route sans marches.
+- [ ] Images des voitures : rendus du jeu (D-75) sur Profil, Setups, Classements.
 
 ---
 

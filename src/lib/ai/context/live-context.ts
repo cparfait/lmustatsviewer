@@ -17,6 +17,7 @@ import { restContextLines } from "../../lmuRest";
 import { engineer } from "../../engineer/state";
 import { fmtLimitPoints, trackLimitPoints } from "../../engineer/penalties";
 import { coachConditionsNow } from "../../coach/service";
+import { cachedStepLabels, stepLabel, type StepId } from "../../stepLabels";
 
 function sessionTypeLabel(s: number): string {
   if (s === 0) return "Test";
@@ -172,9 +173,15 @@ export function buildLiveContext(data: LiveData): string {
   if (data.extended) {
     const e = data.extended;
     const steps: string[] = [];
-    if ((e.migration_max ?? 0) > 0) steps.push(`Brake migration ${e.migration}/${e.migration_max}`);
-    if ((e.front_arb_max ?? 0) > 0) steps.push(`Front anti-roll bar ${e.front_arb}/${e.front_arb_max}`);
-    if ((e.rear_arb_max ?? 0) > 0) steps.push(`Rear anti-roll bar ${e.rear_arb}/${e.rear_arb_max}`);
+    // Libellé du jeu appris au garage (« P3 », « 1.5 %F ») à côté du cran, s'il est connu.
+    const car = e.vehicle_model || data.standings.find((s) => s.is_player)?.vehicle_name || "";
+    const lbl = (step: StepId, v?: number, max?: number) => {
+      const l = stepLabel(cachedStepLabels(), car, step, v, max);
+      return `${v}/${max}${l ? ` (${l})` : ""}`;
+    };
+    if ((e.migration_max ?? 0) > 0) steps.push(`Brake migration ${lbl("migration", e.migration, e.migration_max)}`);
+    if ((e.front_arb_max ?? 0) > 0) steps.push(`Front anti-roll bar ${lbl("front_arb", e.front_arb, e.front_arb_max)}`);
+    if ((e.rear_arb_max ?? 0) > 0) steps.push(`Rear anti-roll bar ${lbl("rear_arb", e.rear_arb, e.rear_arb_max)}`);
     if (steps.length) {
       lines.push("");
       lines.push("## In-car adjustments (set from the wheel)");

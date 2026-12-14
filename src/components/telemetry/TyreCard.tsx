@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 interface TyreCardProps {
   label: string; // FL / FR / RL / RR
   pressure?: number; // kPa
@@ -38,10 +40,22 @@ function tempColor(t: number | undefined): string {
   return "#22c55e";
 }
 
+/** Une zone de la bande de roulement : teinte de sa température, chiffre dessus. */
+function Zone({ t, big }: { t: number | undefined; big?: boolean }) {
+  const c = tempColor(t);
+  return (
+    <div className="grid place-items-center" style={{ backgroundColor: `${c}24`, boxShadow: `inset 0 -3px 0 ${c}` }}>
+      <span className={big ? "font-mono text-base font-bold tabular-nums text-foreground" : "font-mono text-xs font-semibold tabular-nums text-foreground/75"}>
+        {t != null && isFinite(t) ? t.toFixed(0) : "--"}
+      </span>
+    </div>
+  );
+}
+
 /**
- * Carte pneu « jolie » (SVG) : anneau d'usure coloré
- * (rouge→vert) avec compound au centre, pression, température 3 points colorée,
- * température de frein. Tout en SVG/CSS — aucune dépendance.
+ * Carte pneu sobre (refonte 2026-12-14, « c'est pas très beau ») : en-tête roue +
+ * gomme + usure, la bande de roulement vue de dessus en trois zones (gauche / centre
+ * / droite) teintées par leur température, une jauge d'usure, puis pression et frein.
  */
 export function TyreCard({
   label,
@@ -54,64 +68,44 @@ export function TyreCard({
   carClass,
   brakeTemp,
 }: TyreCardProps) {
+  const { t } = useTranslation();
   const comp = compoundInfo(compoundIdx, carClass);
-  const wearPct = wear != null && isFinite(wear) ? Math.round(wear) : 0;
-  // r=16 → circonférence ≈ 100 → dasharray « wear 100 » = pourcentage.
-  const wearColor = `hsl(${(wearPct / 100) * 120}, 80%, 50%)`;
+  const hasWear = wear != null && isFinite(wear);
+  const wearPct = hasWear ? Math.round(wear) : 0;
+  const wearColor = `hsl(${(wearPct / 100) * 120}, 70%, 45%)`;
 
   return (
-    <div className="relative flex flex-col items-center rounded-lg border border-border bg-background/40 p-2">
-      {/* Étiquette coin */}
-      <span className="absolute left-1 top-1 rounded bg-muted px-1 text-[8px] font-bold uppercase text-muted-foreground">
-        {label}
-      </span>
-      {/* Pression */}
-      <span className="text-micro font-mono text-muted-foreground">
-        {pressure != null ? pressure.toFixed(1) : "--"} kPa
-      </span>
-
-      {/* Anneau d'usure + compound */}
-      <div className="relative my-0.5 h-14 w-14">
-        <svg viewBox="0 0 36 36" className="h-full w-full -scale-x-100 rotate-90">
-          <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-border" />
-          <circle
-            cx="18"
-            cy="18"
-            r="16"
-            fill="none"
-            stroke={wearColor}
-            strokeWidth="3.5"
-            strokeDasharray={`${wearPct} 100`}
-            strokeLinecap="round"
-            style={{ transition: "stroke-dasharray 0.1s linear" }}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-sm font-bold leading-none" style={{ color: comp.color }}>
-            {comp.label}
-          </span>
-          <span className="text-[9px] font-bold">{wearPct ? `${wearPct}%` : "--%"}</span>
-        </div>
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-background/40 p-2.5">
+      <div className="flex items-center gap-2">
+        <span className="font-garage text-base font-semibold uppercase leading-none tracking-wide">{label}</span>
+        <span
+          className="grid h-5 min-w-5 place-items-center rounded-full border px-1 text-[11px] font-bold leading-none"
+          style={{ color: comp.color, borderColor: comp.color }}
+          title={t("telemetry.tyreCompound")}
+        >
+          {comp.label}
+        </span>
+        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">{hasWear ? `${wearPct} %` : "-- %"}</span>
       </div>
 
-      {/* Température centre (grosse, colorée) */}
-      <span
-        className="font-mono text-sm font-bold tabular-nums"
-        style={{ color: tempColor(tempC) }}
-      >
-        {tempC != null ? tempC.toFixed(0) : "--"}°
-      </span>
-
-      {/* 3 points : intérieur / centre / extérieur */}
-      <div className="flex w-full justify-between px-0.5 text-[9px] font-mono tabular-nums">
-        <span style={{ color: tempColor(tempL) }}>{tempL != null ? tempL.toFixed(0) : "--"}</span>
-        <span style={{ color: tempColor(tempR) }}>{tempR != null ? tempR.toFixed(0) : "--"}</span>
+      {/* Bande de roulement : gauche / centre / droite. */}
+      <div className="grid h-14 grid-cols-[1fr_1.3fr_1fr] gap-px overflow-hidden rounded-md border border-border bg-border">
+        <Zone t={tempL} />
+        <Zone t={tempC} big />
+        <Zone t={tempR} />
       </div>
 
-      {/* Frein */}
-      <span className="mt-0.5 text-[9px] text-muted-foreground tabular-nums">
-        <span className="font-bold">F</span> {brakeTemp != null ? brakeTemp.toFixed(0) : "--"}°
-      </span>
+      {/* Usure (gomme restante). */}
+      <div className="h-1 overflow-hidden rounded-full bg-muted" title={t("telemetry.tyreWear")}>
+        <div className="h-full rounded-full" style={{ width: `${wearPct}%`, backgroundColor: wearColor }} />
+      </div>
+
+      <div className="flex flex-wrap justify-between gap-x-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+        <span className="font-mono">{pressure != null && isFinite(pressure) ? pressure.toFixed(1) : "--"} kPa</span>
+        <span>
+          {t("telemetry.tyreBrake")} <span className="font-mono text-foreground/80">{brakeTemp != null && isFinite(brakeTemp) ? brakeTemp.toFixed(0) : "--"}°</span>
+        </span>
+      </div>
     </div>
   );
 }

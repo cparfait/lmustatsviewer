@@ -1,7 +1,10 @@
 // Fiche pilote : son rang sur chaque combo, une carte par circuit (même présentation que
 // l'accueil et que la page Classements de l'app). Un pilote anonyme n'a pas de fiche.
 /* global setPageMeta, toggleInlineBoard, avatarImg, initialsBadge, countryFlag, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, flagImg, carImg, classBadge, chrome, dataReady */
+
 "use strict";
+/** Couleur de l'écart au 1er (comme l'app) : part du record ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
+const gapCls = (gap, record) => (!(record > 0) ? "" : gap / record <= 0.01 ? " gap-ok" : gap / record <= 0.03 ? " gap-mid" : " gap-bad");
 
 const RANKED_MIN = 20;
 // Ordre des classes de l'app (SUIVI §3.6).
@@ -128,7 +131,7 @@ chrome();
           const pos = `<td class="perf c mono"${isRanked ? "" : ` title="${esc(t("home.pending", { n: c.drivers }))}"`}><b>${c.rank}</b> <span class="${isRanked ? "muted" : "prov-n"}">/ ${fmtNum(c.drivers)}</span></td>
                <td class="perf"><b class="${st.cls}">${esc(st.label)}</b></td>
                <td class="perf"><span class="gauge"><i style="left:${c.drivers <= 1 ? 0 : Math.round(((c.rank - 1) / (c.drivers - 1)) * 100)}%"></i></span></td>
-               <td class="perf r mono gap">${c.rank === 1 ? "—" : "+" + c.gap_best.toFixed(3)}</td>`;
+               <td class="perf r mono gap${c.rank === 1 ? "" : gapCls(c.gap_best, c.time - c.gap_best)}">${c.rank === 1 ? "—" : "+" + c.gap_best.toFixed(3)}</td>`;
           return `<tr class="row-link" data-href="${esc(url)}">
           <td class="c go-cell">${detailLink(url)}</td>
           <td>${classBadge(c.car_class)}</td>

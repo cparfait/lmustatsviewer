@@ -304,7 +304,6 @@
         actions.push('<a class="btn btn-primary btn-sm" data-dl="version" href="' + esc(r.asset) + '">' +
           esc(d["cl.dl"]) + (r.size ? " · " + fmtSize(r.size, d["cl.unitMb"] || "MB") : "") + "</a>");
       }
-      actions.push('<a class="btn btn-ghost btn-sm" href="' + esc(r.url) + '" rel="noopener">' + esc(d["cl.gh"]) + "</a>");
 
       var titles = [r.name, r.version, "v" + r.version]
         .filter(Boolean).map(function (s) { return String(s).trim().toLowerCase(); });
@@ -419,9 +418,7 @@
         if (stale) { releases = stale; shareLatest(); render(); return; }
         list.setAttribute("aria-busy", "false");
         var d = window.LMUSV.dict();
-        list.innerHTML = '<p class="cl-state">' + esc(d["cl.error"]) +
-          ' <a href="https://github.com/' + window.LMUSV.repo + '/releases" rel="noopener">' +
-          esc(d["cl.errorGh"]) + "</a></p>";
+        list.innerHTML = '<p class="cl-state">' + esc(d["cl.error"]) + "</p>";
       });
   }
 

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 /// Extensions qu'une boîte d'enregistrement de l'app peut proposer.
-const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "jsonl", "json", "svm"];
+const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "jsonl", "json", "svm", "ld"];
 
 /// Chemins choisis et pas encore écrits (quelques entrées au plus).
 static GRANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());

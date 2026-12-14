@@ -210,3 +210,43 @@ export function pedalRuns(
   }
   return out;
 }
+
+/**
+ * Tracé lissé pour la vue 3D : le GPS enregistré est arrondi et répété sur plusieurs
+ * échantillons, ce qui dessine des marches d'escalier vu de près. Les répétitions sont
+ * remplacées par une interpolation jusqu'au point suivant, puis deux passes de moyenne
+ * glissante (±`half` points) ; les extrémités restent en place.
+ */
+export function smoothTrack(pts: readonly Pt[], half = 3): Pt[] {
+  const n = pts.length;
+  if (n < 3) return pts.slice();
+  const out: Pt[] = pts.map((p) => ({ x: p.x, y: p.y }));
+  let i = 0;
+  while (i < n - 1) {
+    let j = i + 1;
+    while (j < n && out[j].x === out[i].x && out[j].y === out[i].y) j++;
+    if (j < n && j - i > 1) {
+      for (let k = i + 1; k < j; k++) {
+        const f = (k - i) / (j - i);
+        out[k] = { x: out[i].x + (out[j].x - out[i].x) * f, y: out[i].y + (out[j].y - out[i].y) * f };
+      }
+    }
+    i = j;
+  }
+  let cur = out;
+  for (let pass = 0; pass < 2; pass++) {
+    const next: Pt[] = new Array(n);
+    for (let k = 0; k < n; k++) {
+      const h = Math.min(half, k, n - 1 - k);
+      let sx = 0;
+      let sy = 0;
+      for (let d = -h; d <= h; d++) {
+        sx += cur[k + d].x;
+        sy += cur[k + d].y;
+      }
+      next[k] = { x: sx / (2 * h + 1), y: sy / (2 * h + 1) };
+    }
+    cur = next;
+  }
+  return cur;
+}

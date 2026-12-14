@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatTime } from "@/lib/utils";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Ligne du tableau LAP DETAILS : libellé · tour · réf · delta (coloré). */
 export function LapRow({
@@ -48,7 +49,7 @@ export function LapRow({
 }
 
 /** Titre de section de la vue télémétrie : couleur primaire pour ressortir. */
-export const SECTION_TITLE = "text-micro font-semibold uppercase tracking-wide text-primary";
+export const SECTION_TITLE = TITLE_PANEL;
 
 export function DashCard({ title, children }: { title: string; children: ReactNode }) {
   return (

@@ -274,7 +274,7 @@ export function CloudVoiceBench({ onClose }: { onClose: () => void }) {
   const example = benchText(getMessageText(lang, "vFuelLaps"), { n: "2" });
 
   return (
-    <Modal label={t("config.cloudBenchTitle")} onClose={onClose} className="p-4">
+    <Modal label={t("config.cloudBenchTitle")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={Headphones}

@@ -201,7 +201,7 @@ export function CommunitySetupsView({ onImported }: { onImported: (e: SetupEntry
                         <ClassBadge carClass={s.car_class} size="sm" />
                       </TableCell>
                       <TableCell className="px-1 py-1.5 w-7">
-                        <CarLogo carName={s.car_model} className="h-3.5 w-auto object-contain opacity-80" />
+                        <CarLogo carName={s.car_model} className="h-5 w-5 object-contain opacity-80" />
                       </TableCell>
                       <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">{s.car_model}</TableCell>
                       <TableCell className="px-3 py-1.5 text-muted-foreground">{s.track}</TableCell>

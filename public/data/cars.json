@@ -1,5 +1,5 @@
 {
-  "_comment": "Source unique pour les voitures LMU. Pour ajouter une voiture : ajouter une entrée dans 'cars' (modelName = nom affiché, keywords = mots-clés lowercase pour matcher le vehicleName, steeringWheel = fichier PNG dans live/steering_wheels/). Pour les logos pages stats : ajouter la marque dans 'brands'.",
+  "_comment": "Source unique pour les voitures LMU. Pour ajouter une voiture : ajouter une entrée dans 'cars' (modelName = nom affiché, keywords = mots-clés lowercase pour matcher le vehicleName, steeringWheel = fichier PNG dans live/steering_wheels/). Logos : 'brands' associe un mot-clé du nom de voiture au slug du logo du jeu (public/logos/game/<slug>.webp, scripts/extract-game-logos.py) ; l'extension .png est historique.",
 
   "cars": [
     { "modelName": "Alpine A424",                         "category": "hyper", "keywords": ["alpine a424"] },
@@ -52,12 +52,12 @@
   },
 
   "brands": {
-    "acura":           "acura.png",
     "adess":           "adess.png",
     "alpine":          "alpine.png",
     "astonmartin":     "astonmartin.png",
-    "audi":            "audi.png",
-    "bentley":         "bentley.png",
+    "vantage":         "astonmartin.png",
+    "valkyrie":        "astonmartin.png",
+    "amr":             "astonmartin.png",
     "bmw":             "bmw.png",
     "cadillac":        "cadillac.png",
     "chevrolet":       "chevrolet.png",

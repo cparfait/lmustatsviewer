@@ -42,6 +42,8 @@ export const RADIO_EXTRAS = [
   "retirements",
   // Pilote qui touche souvent, tout près (2026-12-13) : désactivé par défaut.
   "riskyDrivers",
+  // Notes de piste écrites (widget « Notes de piste ») lues par l'ingénieur (2026-12-14).
+  "trackNotes",
 ] as const;
 export type RadioExtra = (typeof RADIO_EXTRAS)[number];
 

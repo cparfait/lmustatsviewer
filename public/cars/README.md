@@ -11,6 +11,8 @@ ou `<slug>.png`, il **prime** sur le `.svg` (priorité d'extension). Le script e
 idempotent et n'écrase jamais un rendu réel — relancez-le quand LMU ajoute des
 voitures (`node scripts/gen-car-placeholders.mjs`).
 
+**Depuis D-75** : les PNG sont les rendus du jeu (recadrés, 700 px de large), sauf Valkyrie, Glickenhaus, Huracán Evo 2 et Vanwall.
+
 **Format conseillé (rendu réel)** : fond transparent, vue latérale, largeur ~600–800 px.
 
 **Où trouver les modèles / rendus** : https://sketchfab.com/ (vérifier la licence avant réutilisation).

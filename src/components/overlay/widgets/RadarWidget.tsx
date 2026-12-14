@@ -5,6 +5,10 @@ import { Radar } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
 import type { WidgetProps } from "./types";
+import { closingThreats } from "@/lib/overlayExtras";
+
+/** Voiture qui arrive beaucoup plus vite par derrière. */
+const CLOSING = "#f97316";
 
 const SIZE = 200; // côté du radar (px)
 const RANGE_M = 70; // portée du centre au bord (mètres)
@@ -51,7 +55,15 @@ export function RadarWidget({ data, content, accent, t }: WidgetProps) {
   const rux = -fuy;
   const ruy = fux;
 
-  type Blip = { x: number; y: number; color: string; danger: boolean };
+  // Option « arrive vite » : voitures nettement plus rapides qui nous rejoignent
+  // dans les 3 s (mémoire partagée, `approaching`).
+  const threats = content.closing === true ? closingThreats(data.approaching) : [];
+  const closingIds = new Set(threats.map((x) => x.id));
+  // Côté gauche / droite seulement une fois les axes calibrés, sinon au milieu.
+  const arrowX =
+    threats.length > 0 && data.spotter_calibrated ? c + Math.max(-60, Math.min(60, threats[0].lat * scale * 4)) : c;
+
+  type Blip = { x: number; y: number; color: string; danger: boolean; closing: boolean };
   const blips: Blip[] = [];
   let dangerLeft = false;
   let dangerRight = false;
@@ -78,6 +90,7 @@ export function RadarWidget({ data, content, accent, t }: WidgetProps) {
             ? liveClassColor(s.vehicle_class) ?? "#e5e7eb"
             : "#e5e7eb",
         danger,
+        closing: s.id != null && closingIds.has(s.id),
       });
     }
   }
@@ -101,6 +114,18 @@ export function RadarWidget({ data, content, accent, t }: WidgetProps) {
             <rect x={SIZE - 7} y={c - 26} width={5} height={52} rx={2} fill="#ef4444" />
           )}
 
+          {/* Voiture qui arrive vite : flèche orange au bas du radar, du côté où elle arrive. */}
+          {threats.length > 0 && (
+            <g>
+              <polygon
+                points={`${arrowX},${SIZE - 26} ${arrowX - 9},${SIZE - 12} ${arrowX + 9},${SIZE - 12}`}
+                fill={CLOSING}
+                stroke="#000"
+                strokeWidth={0.5}
+              />
+            </g>
+          )}
+
           {/* Joueur : triangle pointant vers le haut. */}
           <polygon
             points={`${c},${c - 9} ${c - 6},${c + 7} ${c + 6},${c + 7}`}
@@ -117,9 +142,9 @@ export function RadarWidget({ data, content, accent, t }: WidgetProps) {
               width={7}
               height={10}
               rx={2}
-              fill={b.danger ? "#ef4444" : b.color}
-              stroke="rgba(0,0,0,0.6)"
-              strokeWidth={0.5}
+              fill={b.danger ? "#ef4444" : b.closing ? CLOSING : b.color}
+              stroke={b.closing ? "#fff" : "rgba(0,0,0,0.6)"}
+              strokeWidth={b.closing ? 1.2 : 0.5}
             />
           ))}
         </svg>

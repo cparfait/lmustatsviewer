@@ -156,7 +156,7 @@ function SortHeader<T extends string>({
   className,
 }: {
   col: T;
-  label: string;
+  label: React.ReactNode;
   sortBy: T;
   sortDir: "asc" | "desc";
   onSort: (k: T) => void;

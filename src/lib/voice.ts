@@ -828,10 +828,25 @@ export function localPronunciation(text: string, lang: string): string {
   if (norm(lang) === "fr") {
     // Pénalité « drive-through » : Piper la lit à la française (demande de Cris, 2026-12-03).
     s = s.replace(/\bdrive[- ]?thr(?:ough|u)\b/gi, "draïve frou");
-    // « Le Mans » : Piper dit « lemène » ; « Le Man » donne la bonne prononciation.
-    s = s.replace(/\b(le|du|au) Mans\b/gi, "$1 Man");
+    // « Le Mans » : espeak dit « man » (et Piper « lemène ») ; « Mant » donne « ment »
+    // (demande de Cris, 2026-12-14 : « du Mans » dit « du man »).
+    s = s.replace(/\b(le|du|au) Mans\b/gi, "$1 Mant");
+    // Mots anglais de l'app, dits à la française (demande de Cris, 2026-12-14). Graphies
+    // vérifiées sur les phonèmes d'espeak : « spoteur » ou « wigète » partent en anglais.
+    s = s.replace(/\b(s)potter(s?)\b/gi, "$1spotteur$2");
+    // « ouigètes » ferait une liaison (« les z-ouigètes ») ; le tiret l'évite.
+    s = s.replace(/\bwidget(s?)\b/gi, "oui-gète$1");
+    s = s.replace(/\b([Oo])verlays?\b/g, "$1veurlait");
+    // Pluriel anglais : le « s » ne se dit pas.
+    s = s.replace(/\b(setup)s\b/gi, "$1");
+    // Tailles : « 60 Mo » se dit « 60 M.O », pas « mo ».
+    s = s.replace(/(\d)\s?Mo\b/g, "$1 M.O");
     // « podium » : Piper dit « podion » ; « podiome » donne la bonne prononciation.
     s = s.replace(/\bpodium(s?)\b/gi, "podiome$1");
+    // Pluriels en « -odes » / « -obes » (modes, codes, périodes, robes) : espeak ferme le « o »
+    // (« môdes ») alors que le singulier est juste. Consonne doublée → « o » ouvert ; « th »
+    // devient « t », sinon « méthoddes » part en anglais (demande de Cris, 2026-12-14).
+    s = s.replace(/(\p{L}*?)o([db])es(?!\p{L})/giu, (_m, pre: string, c: string) => `${pre.replace(/th$/i, "t")}o${c}${c}es`);
     // « 1 minute 52 » : Piper dit « un minute » ; le chiffre seul devant un nom féminin
     // est écrit en toutes lettres (demande de Cris, 2026-12-11).
     s = s.replace(/(^|[^\d,.])1 (minute|seconde|heure|place|position|fois)\b/gi, "$1une $2");

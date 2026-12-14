@@ -315,9 +315,12 @@ async function api(route, query = {}) {
 let FLAGS = [];
 let CARS = [];
 let BRANDS = [];
+/** Logos du jeu (`/logos/game/index.json`, comme l'app) : { slug: { light, mono } }. */
+let GAME_LOGOS = {};
 const dataReady = Promise.all([
   fetch("/data/circuits.json?v=4").then((r) => r.json()).then((d) => { FLAGS = Object.entries(d.flags || {}); }).catch(() => {}),
-  fetch("/data/cars.json?v=4").then((r) => r.json()).then((d) => { CARS = d.cars || []; BRANDS = Object.entries(d.brands || {}); }).catch(() => {}),
+  fetch("/data/cars.json?v=5").then((r) => r.json()).then((d) => { CARS = d.cars || []; BRANDS = Object.entries(d.brands || {}); }).catch(() => {}),
+  fetch("/logos/game/index.json?v=1").then((r) => r.json()).then((d) => { GAME_LOGOS = d || {}; }).catch(() => {}),
 ]);
 const slugify = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 function flagUrl(track) {
@@ -334,14 +337,23 @@ const flagImg = (track) => { const u = flagUrl(track); return u ? `<img class="f
  * Logo de la marque (même table que l'app : `brands` de cars.json). Pas de photo de la
  * voiture : la livrée affichée ne serait pas celle avec laquelle le pilote a roulé.
  */
-function brandUrl(car) {
+function brandSlug(car) {
   const lower = (car || "").toLowerCase().replace(/[\s_-]/g, "");
   const hit = BRANDS.find(([k]) => lower.includes(k.replace(/[\s_-]/g, "")));
-  return hit ? `/logos/${hit[1]}` : null;
+  return hit ? hit[1].replace(/\.png$/, "") : null;
 }
+/**
+ * Logo du jeu de la marque. Thème clair : version claire du jeu (deux images, la CSS
+ * montre celle du thème : le changement de thème ne redessine pas les tableaux), ou
+ * logo tout blanc inversé.
+ */
 const carImg = (car) => {
-  const u = brandUrl(car);
-  return u ? `<img class="brand-img" src="${esc(u)}" alt="" loading="lazy">` : `<span class="brand-img"></span>`;
+  const slug = brandSlug(car);
+  const info = slug && GAME_LOGOS[slug];
+  if (!info) return `<span class="brand-img"></span>`;
+  const img = (file, cls) => `<img class="brand-img${cls}" src="/logos/game/${esc(file)}.webp" alt="" loading="lazy">`;
+  if (info.light) return img(slug, " brand-on-dark") + img(`${slug}-light`, " brand-on-light");
+  return img(slug, info.mono ? " brand-mono" : "");
 };
 // Visuel absent : on masque l'image (pas de gestionnaire en ligne, interdit par la CSP).
 document.addEventListener("error", (e) => {
@@ -686,9 +698,6 @@ function chrome() {
         <a href="/changelog.html">${esc(t("nav.changelog"))}</a>
         <a href="/classements.html">${esc(t("nav.community"))}</a>
         <a href="/setups.html">${esc(t("nav.setups"))}</a>
-        <a href="https://github.com/cparfait/lmustatsviewer">GitHub</a>
-        <a href="https://github.com/cparfait/lmustatsviewer/releases">${esc(t("footer.releases"))}</a>
-        <a href="https://github.com/cparfait/lmustatsviewer/issues">${esc(t("footer.issues"))}</a>
         <a href="https://discord.gg/G9ng9GdvSU">Discord</a>
         <a class="btn btn-sm btn-coffee" href="https://buymeacoffee.com/cristof" target="_blank" rel="noopener noreferrer">${COFFEE_SVG}<span>${esc(t("coffee"))}</span></a>
       </nav>
@@ -746,7 +755,7 @@ function toggleDevNote(btn) {
   note.className = "dev-note";
   note.setAttribute("role", "dialog");
   note.setAttribute("aria-label", t("footer.soloTip"));
-  note.innerHTML = `<p>${esc(t("footer.solo"))}</p><a href="https://github.com/cparfait/lmustatsviewer/issues" target="_blank" rel="noopener noreferrer">${esc(t("footer.issues"))} ›</a>`;
+  note.innerHTML = `<p>${esc(t("footer.solo"))}</p><a href="https://discord.gg/G9ng9GdvSU" target="_blank" rel="noopener noreferrer">${esc(t("footer.issues"))} ›</a>`;
   document.body.appendChild(note);
   // Sous le personnage (ou au-dessus s'il est en bas de l'écran), ramenée dans l'écran.
   const place = () => {

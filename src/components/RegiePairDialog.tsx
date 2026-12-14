@@ -72,7 +72,7 @@ export function RegiePairDialog({
   lastReady.current = ready;
 
   return (
-    <Modal label={t("config.regiePairTitle")} onClose={onClose} className="p-4">
+    <Modal label={t("config.regiePairTitle")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="md">
         <ModalHeader
           icon={Tablet}

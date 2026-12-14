@@ -1,10 +1,9 @@
 /**
- * HelpModal — aide in-app accessible via le « ? » du header.
+ * HelpModal — aide in-app accessible via le lien « Aide » du pied de page.
  *
- * Deux colonnes : à gauche les raccourcis clavier globaux (valeurs réelles du store,
- * pas les défauts), regroupés par fonction et dessinés en touches de clavier ; à droite
- * les prérequis de chaque fonction, chaque ligne entière menant à l'écran qui les règle.
- * En tête : visite guidée, notes de version, Discord.
+ * Deux listes simples : les raccourcis clavier globaux (valeurs réelles du store, pas
+ * les défauts, dessinés en touches), puis les prérequis de chaque fonction ; chaque
+ * ligne mène à l'écran qui la règle. En tête : « Aller à… » et la visite guidée.
  * Contenu 100 % i18n (`help.*`). Les libellés « Fonction — détail (précision) » sont
  * découpés à l'affichage (même forme dans les 5 langues) : fonction en titre, détail
  * en clair, précision entre parenthèses en pastille.
@@ -17,30 +16,13 @@
 import type { ComponentType } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  Activity,
-  Bot,
-  ChevronRight,
-  CircleHelp,
-  Glasses,
-  Keyboard,
-  Layers,
-  ListChecks,
-  Mic,
-  PlayCircle,
-  Radio,
-  ScrollText,
-  Search,
-  Settings2,
-  Trophy,
-} from "lucide-react";
+import { Activity, Bot, ChevronRight, Glasses, Layers, Mic, Radio, Trophy } from "lucide-react";
 import { showQuickNav } from "@/components/layout/QuickNav";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
-import { DiscordIcon } from "@/components/DiscordIcon";
-import { DISCORD_URL } from "@/lib/links";
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -74,14 +56,6 @@ function Keys({ combo }: { combo: string }) {
           {k}
         </kbd>
       ))}
-    </span>
-  );
-}
-
-function Pill({ children }: { children: string }) {
-  return (
-    <span className="shrink-0 rounded-full border border-border/70 px-1.5 py-px text-[10px] font-medium leading-4 text-muted-foreground">
-      {children}
     </span>
   );
 }
@@ -121,135 +95,94 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
 
   const requirements: { title: string; desc: string; icon: Icon; to?: string }[] = [
     { title: t("help.reqPlugin"), desc: t("help.reqPluginDesc"), icon: Radio, to: "/live" },
-    { title: t("help.reqTelemetry"), desc: t("help.reqTelemetryDesc"), icon: Activity },
-    { title: t("help.reqVoice"), desc: t("help.reqVoiceDesc"), icon: Mic, to: "/config?cat=voice" },
+    { title: t("help.reqTelemetry"), desc: t("help.reqTelemetryDesc"), icon: Activity, to: "/telemetry" },
+    { title: t("help.reqVoice"), desc: t("help.reqVoiceDesc"), icon: Mic, to: "/config?cat=radio" },
     { title: t("help.reqAi"), desc: t("help.reqAiDesc"), icon: Bot, to: "/config?cat=ai" },
     { title: t("help.reqVr"), desc: t("help.reqVrDesc"), icon: Glasses, to: "/overlays" },
     { title: t("help.reqCommunity"), desc: t("help.reqCommunityDesc"), icon: Trophy, to: "/config?cat=community" },
   ];
 
+  // Version simple (demande de Cris, 2026-12-13) : deux listes sans cartes ni icônes,
+  // deux liens en tête (Aller à…, visite guidée) ; plus de Discord ni de notes de version.
   return (
     // Aide : pas de lecture à voix haute (demande de Cris, D-66 §6).
     <Modal label={t("help.title")} onClose={onClose} speech={false} className="p-4">
-      <ModalCard size="xl">
-        {/* En-tête : titre + actions compactes */}
+      <ModalCard size="lg">
         <ModalHeader
-          icon={CircleHelp}
           title={t("help.title")}
-          subtitle={t("help.subtitle")}
           onClose={onClose}
           actions={
             <>
-              {/* Recherche : la fenêtre « Aller à… » (aussi Ctrl+K partout). */}
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1.5 text-xs"
+                className="h-7 text-xs"
                 onClick={() => {
                   onClose();
                   setTimeout(showQuickNav, 0);
                 }}
               >
-                <Search className="h-3.5 w-3.5 text-primary" />
                 {t("quickNav.button")}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 gap-1.5 text-xs"
+                className="h-7 text-xs"
                 onClick={() => {
                   onClose();
                   useTourStore.getState().setOpen(true);
                 }}
               >
-                <PlayCircle className="h-3.5 w-3.5 text-primary" />
                 {t("help.replayTour")}
               </Button>
-              <Link
-                to="/changelog"
-                onClick={onClose}
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-accent/60 hover:text-foreground"
-              >
-                <ScrollText className="h-3.5 w-3.5" />
-                {t("changelog.title")}
-              </Link>
-              <a
-                href={DISCORD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#5865F2]/30 px-2.5 text-xs font-medium text-[#5865F2] transition-colors hover:bg-[#5865F2]/10"
-              >
-                <DiscordIcon className="h-3.5 w-3.5" />
-                Discord
-              </a>
             </>
           }
         />
 
-        <div className="grid min-h-0 overflow-y-auto md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
-          {/* Raccourcis clavier : panneau teinté, une carte par fonction */}
-          <section className="border-b border-border/60 bg-muted/40 px-6 py-5 md:border-b-0 md:border-r">
-            <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold">
-              <Keyboard className="h-4 w-4 text-primary" />
-              {t("help.shortcuts")}
-            </h3>
-            <div className="space-y-3">
-              {groups.map((g) => (
-                <div key={g.head} className="rounded-xl border border-border/60 bg-background px-3.5 py-3">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <g.icon className="h-3.5 w-3.5" />
-                    {g.head}
-                    <Link
-                      to={g.to}
-                      onClick={onClose}
-                      className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                    >
-                      <Settings2 className="h-3.5 w-3.5" />
-                      {t("help.setShortcut")}
-                    </Link>
-                  </div>
-                  {g.rows.map((r) => (
-                    <div key={r.detail} className="flex min-h-9 items-center justify-between gap-3 py-1 text-sm">
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="inline-block first-letter:uppercase">{r.detail}</span>
-                        {r.hint && <Pill>{r.hint}</Pill>}
-                      </span>
-                      {r.value ? (
-                        <Keys combo={r.value} />
-                      ) : (
-                        <span className="shrink-0 text-xs italic text-muted-foreground/70">{t("help.notSet")}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ))}
+        <div className="min-h-0 space-y-4 overflow-y-auto bg-background/40 px-5 py-4">
+          {/* Raccourcis : une ligne par raccourci, la ligne mène à son réglage. */}
+          <Card className="overflow-hidden">
+            <h3 className="px-4 pt-3 pb-2 font-garage text-xl font-semibold uppercase tracking-wide">{t("help.shortcuts")}</h3>
+            <div className="border-t border-border">
+              {groups.flatMap((g) =>
+                g.rows.map((r) => (
+                  <Link
+                    key={`${g.head}-${r.detail}`}
+                    to={g.to}
+                    onClick={onClose}
+                    title={t("help.setShortcut")}
+                    className="flex items-center gap-3 border-b border-border/40 px-4 py-2 text-sm transition-colors last:border-0 odd:bg-muted/30 hover:bg-accent/40"
+                  >
+                    <span className="w-24 shrink-0 text-xs text-muted-foreground">{g.head}</span>
+                    <span className="min-w-0 flex-1 first-letter:uppercase">
+                      {r.detail}
+                      {r.hint && <span className="ml-1.5 text-xs text-muted-foreground">({r.hint})</span>}
+                    </span>
+                    {r.value ? (
+                      <Keys combo={r.value} />
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted-foreground">{t("help.notSet")}</span>
+                    )}
+                  </Link>
+                )),
+              )}
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{t("help.shortcutsNote")}</p>
-          </section>
+            <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{t("help.shortcutsNote")}</p>
+          </Card>
 
-          {/* Prérequis : une ligne par fonction, entièrement cliquable quand un écran la règle */}
-          <section className="px-6 py-5">
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-              <ListChecks className="h-4 w-4 text-primary" />
-              {t("help.requirements")}
-            </h3>
-            <div className="-mx-3 divide-y divide-border/50">
+          {/* Prérequis : nom, puis ce qu'il faut ; la ligne mène à l'écran qui le règle. */}
+          <Card className="overflow-hidden">
+            <h3 className="px-4 pt-3 pb-2 font-garage text-xl font-semibold uppercase tracking-wide">{t("help.requirements")}</h3>
+            <div className="border-t border-border">
               {requirements.map((r) => {
                 const { head, detail, hint } = splitLabel(r.title);
                 const inner = (
-                  <>
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <r.icon className="h-[18px] w-[18px]" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-semibold">{head}</span>
-                        {detail && <span className="text-sm text-foreground/60">{detail}</span>}
-                        {hint && <Pill>{hint}</Pill>}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{r.desc}</span>
-                    </span>
-                  </>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-sm font-semibold">{head}</span>
+                    {detail && <span className="ml-2 text-sm text-muted-foreground">{detail}</span>}
+                    {hint && <span className="ml-1.5 text-xs text-muted-foreground">({hint})</span>}
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{r.desc}</span>
+                  </span>
                 );
                 return r.to ? (
                   <Link
@@ -257,19 +190,19 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
                     to={r.to}
                     onClick={onClose}
                     title={t("help.go")}
-                    className="group flex items-start gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
+                    className="group flex items-start gap-2 border-b border-border/40 px-4 py-2.5 transition-colors last:border-0 odd:bg-muted/30 hover:bg-accent/40"
                   >
                     {inner}
-                    <ChevronRight className="mt-2.5 h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary group-focus-visible:text-primary" />
+                    <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50 group-hover:text-primary" />
                   </Link>
                 ) : (
-                  <div key={r.title} className="flex items-start gap-3 px-3 py-3">
+                  <div key={r.title} className="flex items-start gap-2 border-b border-border/40 px-4 py-2.5 last:border-0 odd:bg-muted/30">
                     {inner}
                   </div>
                 );
               })}
             </div>
-          </section>
+          </Card>
         </div>
       </ModalCard>
     </Modal>

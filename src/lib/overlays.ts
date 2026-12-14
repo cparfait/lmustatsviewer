@@ -41,6 +41,8 @@ import {
   MessagesSquare,
   Timer,
   ArrowLeftRight,
+  StickyNote,
+  Octagon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,7 +70,9 @@ export type OverlayId =
   | "stintlaps"
   | "chat"
   | "pitstop"
-  | "traffic";
+  | "traffic"
+  | "tracknotes"
+  | "brakemarker";
 
 /** Un élément de contenu activable d'un overlay (onglet « Content »). */
 export interface OverlayElement {
@@ -117,7 +121,18 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 700,
     defaultY: 40,
     width: 360,
-    elements: [{ key: "bar" }, { key: "trace" }],
+    elements: [
+      { key: "bar" },
+      { key: "trace" },
+      // Deltas en plus, à la même distance : meilleur de la séance, du relais,
+      // dernier tour, meilleur tour enregistré sur ce circuit avec cette catégorie.
+      { key: "refSession", default: false },
+      { key: "refStint", default: false },
+      { key: "refLast", default: false },
+      { key: "refAllTime", default: false },
+      // La première référence cochée prend la grande barre ; le delta du jeu passe en ligne.
+      { key: "refMain", default: false },
+    ],
   },
   {
     id: "cornerdelta",
@@ -170,6 +185,8 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "pits" },
       { key: "penalties" },
       { key: "pitExit", default: false },
+      { key: "compound", default: false },
+      { key: "classCounts", default: false },
     ],
     rows: { default: 12, min: 6, max: 40, step: 1 },
   },
@@ -188,6 +205,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "lapColors" },
       { key: "lastLap", default: false },
       { key: "pitFlag" },
+      { key: "compound", default: false },
     ],
     // Nombre de voitures de chaque côté du joueur (3 → 7 lignes).
     rows: { default: 3, min: 1, max: 10, step: 1 },
@@ -210,7 +228,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 1540,
     defaultY: 420,
     width: 220,
-    elements: [{ key: "classColors" }, { key: "warning" }],
+    elements: [{ key: "classColors" }, { key: "warning" }, { key: "closing", default: false }],
   },
   {
     // Trafic toutes classes : qui l'on va rattraper, qui va nous rattraper (en tours).
@@ -231,7 +249,13 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 1420,
     defaultY: 760,
     width: 360,
-    elements: [{ key: "classColors" }, { key: "playerHighlight" }, { key: "pitExit", default: false }],
+    elements: [
+      { key: "classColors" },
+      { key: "playerHighlight" },
+      { key: "pitExit", default: false },
+      // Carte « navigation » : zoomée et centrée sur la voiture.
+      { key: "navZoom", default: false },
+    ],
   },
   {
     // Direction de course : drapeaux + limites de piste (ex-widget « Limites de piste »).
@@ -242,7 +266,33 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultX: 760,
     defaultY: 160,
     width: 280,
-    elements: [{ key: "banner" }, { key: "sectors" }, { key: "trackLimits" }],
+    // Feux de départ et limite de la voie des stands : visibles seulement au départ
+    // et dans la voie.
+    elements: [{ key: "banner" }, { key: "sectors" }, { key: "trackLimits" }, { key: "startLights" }, { key: "pitSpeed" }],
+  },
+  {
+    // Notes de piste : texte écrit par le pilote, lié à une distance du tour,
+    // affiché à l'approche (notes saisies dans les réglages du widget).
+    id: "tracknotes",
+    family: "race",
+    icon: StickyNote,
+    accent: "#facc15",
+    defaultX: 760,
+    defaultY: 100,
+    width: 320,
+    elements: [{ key: "distance" }],
+  },
+  {
+    // Repère de freinage visuel : barre qui se remplit avant le point de freinage
+    // de la référence du coach (repères envoyés par l'app à chaque tour).
+    id: "brakemarker",
+    family: "timing",
+    icon: Octagon,
+    accent: "#2dd4bf",
+    defaultX: 810,
+    defaultY: 160,
+    width: 300,
+    elements: [{ key: "gap" }],
   },
   {
     // Chat texte du jeu (pont REST, lecture seule), à placer où l'on veut.
@@ -335,6 +385,7 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "compound" },
       { key: "temps" },
       { key: "temp3", default: false },
+      { key: "optimalTemp" },
       { key: "wear" },
       { key: "wearRate" },
       { key: "pressure" },
@@ -379,6 +430,8 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "stint" },
       { key: "pitstops" },
       { key: "fuel" },
+      // Course au temps : tours restants estimés, « +1 tour probable ».
+      { key: "finish", default: false },
     ],
   },
   {

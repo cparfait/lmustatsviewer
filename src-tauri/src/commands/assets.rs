@@ -54,8 +54,8 @@ pub(crate) fn default_voice_id(lang: &str) -> &str {
 }
 
 /// Seules voix de l'app (D-58) : affinées par nous depuis une voix Piper medium de la langue.
-/// Licences des voix de départ : Siwis CC BY 4.0, Ryan CC BY-NC-SA 4.0 (dérivé publié sous
-/// la même licence), Thorsten, DaveFX, Paola, Faber et Tugão CC0.
+/// Licences des voix de départ : Siwis CC BY 4.0, Ryan et hfc_female CC BY-NC-SA 4.0 (dérivés
+/// publiés sous la même licence), Thorsten, Kerstin, DaveFX, Paola, Faber et Tugão CC0.
 const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "fr_FR-derek", lang: "fr", label: "Derek", version: 1, size: 63_516_051, sha256: "ad964961ab09194a7f28f72c2b0d9422dbededee4b78ed36a376f3c81c9e57c6" },
     TtsVoice { id: "en_US-derek", lang: "en", label: "Derek", version: 1, size: 63_516_051, sha256: "a2356b1b6bbb6b8052d079b2b33037c88c60c46c409311a638f5e75d885c3796" },
@@ -64,9 +64,14 @@ const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "it_IT-derek", lang: "it", label: "Derek", version: 1, size: 63_516_051, sha256: "7e92a52584eaed9500a225e65be77f54ddad5a06765d9408b177b62970b48c95" },
     TtsVoice { id: "pt_BR-felipe", lang: "pt", label: "Felipe", version: 1, size: 63_516_051, sha256: "9027e485f9c922185c84d360cda8a98e162c29904ec590c24b7f626d624d93dd" },
     TtsVoice { id: "pt_PT-derek", lang: "pt", label: "Tiago", version: 1, size: 63_516_051, sha256: "b2ad39d8e9e5be277254e68bdc2e0e0ccf14d5ba69542971c8beb491c8fe2358" },
-    // Nina (D-60) : voix féminine, choisie à la place de Derek là où elle existe.
+    // Nina (D-60) : voix féminine, choisie à la place de Derek (une par langue, deux en portugais).
     TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 1, size: 63_516_051, sha256: "fd5ee000f51a0267588a3b1d486beb9cc0f9318a51bbf2660078f60293323616" },
     TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 1, size: 63_516_051, sha256: "a6e02bd626ffa4a4a62a63458028b366e2ba8b9dfd69e6d8e17e66bc5fbb1c8e" },
+    TtsVoice { id: "es_ES-nina", lang: "es", label: "Nina", version: 1, size: 63_516_051, sha256: "7df353b473a063f3bc5e220b46d5f3bd39569861050c04c7a25a212fc30ac591" },
+    TtsVoice { id: "de_DE-nina", lang: "de", label: "Nina", version: 1, size: 63_516_051, sha256: "6371dd6acea268c960d227b30dc2501c85dcf27203416538b9f8728d03a2569f" },
+    TtsVoice { id: "it_IT-nina", lang: "it", label: "Nina", version: 1, size: 63_516_051, sha256: "a6ea39b5d323702a1f5fff7ca8ca01235c16726502dab54d23b9b7a90e7f5b1a" },
+    TtsVoice { id: "pt_BR-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "e64d8557196f5344b7ab8f29bae08923cb5058713bb99e850209a1ae7403df88" },
+    TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "c834c79f3bc1e3c6e248f93a19856c3c01becf8a8818ce6cb61c62a8269cbe10" },
 ];
 
 /// Vrai si `id` est une voix du catalogue pour la langue `lang` (code à 2 lettres).

@@ -124,7 +124,9 @@ export function DialogHost() {
             }}
           >
             {confirm && (
-              <SpokenModal>
+              // Confirmations muettes (demande de Cris, 2026-12-14), sauf l'installation
+              // d'un circuit modé, qui demande sa lecture (`speakTitle`).
+              <SpokenModal enabled={!!confirm.speakTitle}>
               <ModalCard size="sm">
                 <ModalHeader
                   icon={confirm.destructive ? AlertTriangle : Info}
@@ -187,7 +189,8 @@ export function DialogHost() {
             {...(prompt?.title ? {} : { "aria-describedby": undefined })}
           >
             {prompt && (
-              <SpokenModal>
+              // Saisie d'un texte : muette (demande de Cris, 2026-12-14).
+              <>
               <ModalCard size="sm">
                 <ModalHeader
                   icon={PenLine}
@@ -236,7 +239,7 @@ export function DialogHost() {
                   </Button>
                 </ModalFooter>
               </ModalCard>
-              </SpokenModal>
+              </>
             )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

@@ -245,18 +245,44 @@ export function mergeTrackFolders(...lists: string[][]): string[] {
 
 let _cachedBrandMap: [string, string][] | null = null;
 
+/** Logos du jeu (`public/logos/game/`, scripts/extract-game-logos.py) :
+ *  `light` = le jeu a une version pour fond clair ; `mono` = logo tout blanc, inversé en thème clair. */
+export type GameLogoInfo = { light: boolean; mono: boolean };
+let _gameLogos: Record<string, GameLogoInfo> = {};
+
 async function getBrandMap(): Promise<[string, string][]> {
   if (_cachedBrandMap) return _cachedBrandMap;
-  const data = await loadCarsData();
+  const [data, game] = await Promise.all([
+    loadCarsData(),
+    fetch("/logos/game/index.json")
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, GameLogoInfo>>) : {}))
+      .catch(() => ({})),
+  ]);
+  _gameLogos = game;
   _cachedBrandMap = Object.entries(data.brands);
   return _cachedBrandMap;
+}
+
+/** Logo du jeu de la marque (`brands` de cars.json donne le slug, ex. « ferrari.png »). */
+function logoUrl(file: string): string | null {
+  const slug = file.replace(/\.png$/, "");
+  return _gameLogos[slug] ? `/logos/game/${slug}.webp` : null;
+}
+
+/** Variante d'un logo du jeu pour le thème : version claire du jeu, ou inversion d'un logo tout blanc. */
+export function carLogoForScheme(url: string, scheme: "light" | "dark"): { src: string; invert: boolean } {
+  const m = /^\/logos\/game\/([a-z0-9]+)\.webp$/.exec(url);
+  const info = m ? _gameLogos[m[1]] : undefined;
+  if (scheme === "dark" || !info) return { src: url, invert: false };
+  if (info.light) return { src: `/logos/game/${m![1]}-light.webp`, invert: false };
+  return { src: url, invert: info.mono };
 }
 
 function matchBrand(carName: string, brands: [string, string][]): string | null {
   if (!carName) return null;
   const lower = carName.toLowerCase().replace(/[\s_-]/g, "");
   for (const [keyword, file] of brands) {
-    if (lower.includes(keyword.replace(/[\s_-]/g, ""))) return `/logos/${file}`;
+    if (lower.includes(keyword.replace(/[\s_-]/g, ""))) return logoUrl(file);
   }
   return null;
 }

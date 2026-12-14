@@ -7,6 +7,7 @@ import { section, ok, eq } from "../assert";
 import { digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
 import { outdatedDownloads } from "@/lib/postUpdate";
+import { ninaVoiceFor } from "@/lib/voicePersona";
 import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
 import type { AssetInfo } from "@/lib/api";
 
@@ -107,6 +108,13 @@ export function run(): void {
     outdatedDownloads([{ ...asset("tts", "nl_NL-derek", true, 2), lang: "nl" }], "nina").map((a) => a.id),
     ["nl_NL-derek"],
     "Nina choisie mais absente de la langue : Derek mis à jour",
+  );
+
+  section("Nina dans toutes les langues (D-60)");
+  eq(
+    ["fr", "en-GB", "es", "de", "it", "pt-BR", "pt-PT"].map(ninaVoiceFor),
+    ["fr_FR-nina", "en_US-nina", "es_ES-nina", "de_DE-nina", "it_IT-nina", "pt_BR-nina", "pt_PT-nina"],
+    "une Nina par langue, Brésil et Portugal séparés",
   );
 
   section("Journal : titre court et détail d'une nouveauté");

@@ -243,7 +243,7 @@ fn lmu_root(db: &DbState) -> Option<PathBuf> {
     db::config_get(db, "lmu_path").ok().flatten().filter(|p| !p.trim().is_empty()).map(PathBuf::from)
 }
 
-fn settings_json(root: &Path) -> Option<Value> {
+pub(crate) fn settings_json(root: &Path) -> Option<Value> {
     let raw = std::fs::read_to_string(root.join("UserData").join("player").join("Settings.JSON")).ok()?;
     serde_json::from_str(&raw).ok()
 }

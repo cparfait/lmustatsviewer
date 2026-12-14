@@ -18,6 +18,7 @@ import {
   FLAG_FINE_CORNERS,
   FLAG_RECORD_BEEPS,
   FLAG_BRAKE_CUES,
+  FLAG_SHIFT_BEEP,
   FLAG_BLIND_SPOT_BEEP,
   FLAG_REGULARITY,
   FLAG_REVIEW_MARKS,
@@ -26,7 +27,7 @@ import {
   useConfigFlag,
 } from "@/lib/configFlag";
 import { GOAL_DEFAULTS, GOAL_KEYS, GOAL_MAX, parseGoal, type GoalKind } from "@/lib/weeklyGoals";
-import { blindSpotCue, brakeCue, recordBeeps } from "@/lib/radioFx";
+import { blindSpotCue, brakeCue, recordBeeps, shiftCue } from "@/lib/radioFx";
 import { MARK_BINDINGS_EVENT, MARK_KEY_KEY, MARK_WHEEL_KEY } from "@/lib/reviewMarks";
 
 export function FlagRow({ flag, icon, title, desc, children }: { flag: string; icon: React.ReactNode; title: string; desc: string; children?: React.ReactNode }) {
@@ -192,6 +193,14 @@ export function DriveCueSettings() {
               setTimeout(() => brakeCue("brake"), 1200);
             }}
           >
+            <Volume2 className="h-3 w-3" />
+            {t("extras.cueTest")}
+          </Button>
+        </div>
+      </FlagRow>
+      <FlagRow flag={FLAG_SHIFT_BEEP} icon={<Gauge className="h-4 w-4" />} title={t("extras.shiftBeepTitle")} desc={t("extras.shiftBeepDesc")}>
+        <div className="flex flex-wrap gap-2 pl-7">
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" onClick={() => shiftCue()}>
             <Volume2 className="h-3 w-3" />
             {t("extras.cueTest")}
           </Button>

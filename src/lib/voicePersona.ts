@@ -1,26 +1,45 @@
 /**
  * Voix de l'ingénieur sur le PC (D-60) : Derek, ou **Nina**, voix féminine entraînée comme
- * Derek à partir d'une voix Cartesia. Nina existe en français et en anglais ; ailleurs, Derek
- * parle quel que soit le choix. Enregistré dans la config (`voice_persona`).
+ * Derek à partir d'une voix Cartesia, dans toutes les langues de l'app (portugais du Portugal
+ * et du Brésil compris). Dans une langue sans Nina, Derek parle quel que soit le choix.
+ * Enregistré dans la config (`voice_persona`).
  *
  * Chaque voix a son cache et ses phrases préparées (`tts_piper/<voix>/`, `piper_pack/<voix>/`) :
  * changer de voix ne mélange rien.
  */
 import { useSyncExternalStore } from "react";
+import i18n from "i18next";
 import { config } from "@/lib/api";
+import { dictLang } from "@/i18n/dicts";
 
 export type VoicePersona = "derek" | "nina";
 
-/** Voix Piper de Nina par langue (code à 2 lettres), au catalogue `TTS_VOICES` (`assets.rs`). */
+/**
+ * Voix Piper de Nina par langue (code à 2 lettres, `pt-PT` pour le Portugal), au catalogue
+ * `TTS_VOICES` (`assets.rs`).
+ */
 const NINA_VOICES: Record<string, string> = {
   fr: "fr_FR-nina",
   en: "en_US-nina",
+  es: "es_ES-nina",
+  de: "de_DE-nina",
+  it: "it_IT-nina",
+  pt: "pt_BR-nina",
+  "pt-PT": "pt_PT-nina",
 };
 
 let persona: VoicePersona = "derek";
 const listeners = new Set<() => void>();
 
-const langKey = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
+/**
+ * Clé de `NINA_VOICES`. Portugais : la variante vient du code complet (« pt-PT ») ou, pour
+ * le code nu « pt » de la couche voix, de la langue de l'app (comme `ptPortugal`, `voice.ts`).
+ */
+const langKey = (lang: string) => {
+  const key = (lang || "en").slice(0, 2).toLowerCase();
+  if (key !== "pt") return key;
+  return dictLang(lang.length > 2 ? lang : (i18n.language ?? "")) === "pt-PT" ? "pt-PT" : "pt";
+};
 
 /** Charge le choix enregistré (inconnu : Derek). */
 export function initVoicePersona(raw?: string | null): void {

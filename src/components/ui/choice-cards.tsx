@@ -83,7 +83,7 @@ export function ChoiceCards<T extends string>({
           };
           if (c.avatar || c.chips?.length) {
             // Panneau vert = carte choisie (Cris : « sinon on ne comprend pas ») ; les autres, neutres.
-            const tint = on ? "from-success/35 via-success/10" : "from-muted-foreground/20 via-muted-foreground/5";
+            const tint = on ? "bg-success/15" : "bg-muted";
             return (
               <div
                 key={c.value}
@@ -103,16 +103,9 @@ export function ChoiceCards<T extends string>({
                   c.disabled && "cursor-not-allowed opacity-60",
                 )}
               >
-                {/* Panneau du personnage : teinte de l'équipe, rayures fines (pas d'ombre au sol : demande de Cris). */}
-                <div className={cn("relative w-28 shrink-0 overflow-hidden bg-gradient-to-br to-transparent", tint)}>
-                  <div
-                    aria-hidden
-                    className="absolute inset-0 opacity-60"
-                    style={{
-                      backgroundImage:
-                        "repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in oklab, currentColor 7%, transparent) 9px 11px)",
-                    }}
-                  />
+                {/* Panneau du personnage : fond uni (gris, vert pâle si choisi) ; plus de dégradé
+                    ni de rayures (refonte sobre, 2026-12-13). */}
+                <div className={cn("relative w-28 shrink-0 overflow-hidden border-r border-border/60", tint)}>
                   {c.avatar ? (
                     <img
                       src={c.avatar}

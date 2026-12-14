@@ -170,11 +170,12 @@ export function Dashboard() {
   useDropStaleChoice(setting, setSetting, filterOptions?.settings, "");
 
   // Filtrage des meilleurs tours (règle `index.php` array_filter).
-  const visibleBestLaps = useMemo(() => {
-    return bestLaps.filter((l) => {
+  // Records filtrés ; `byClass` : tous les filtres sauf la classe (le graphique par
+  // classe garde toutes ses lignes quand on y choisit une classe).
+  const [visibleBestLaps, lapsAnyClass] = useMemo(() => {
+    const anyClass = bestLaps.filter((l) => {
       if (track && l.track !== track) return false;
       if (trackCourse && l.track_course !== trackCourse) return false;
-      if (carClass && l.car_class !== carClass) return false;
       if (car && l.car !== car) return false;
       if (sessionType && l.session_type !== sessionType) return false;
       if (setting && l.setting !== setting) return false;
@@ -188,6 +189,7 @@ export function Dashboard() {
       }
       return true;
     });
+    return [carClass ? anyClass.filter((l) => l.car_class === carClass) : anyClass, anyClass] as const;
   }, [
     bestLaps,
     track,
@@ -326,7 +328,7 @@ export function Dashboard() {
 
   const lapsByClass = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const bl of visibleBestLaps) {
+    for (const bl of lapsAnyClass) {
       counts[bl.car_class] = (counts[bl.car_class] ?? 0) + 1;
     }
     return Object.entries(counts)
@@ -336,7 +338,7 @@ export function Dashboard() {
         fill: classChartColor(cls),
       }))
       .sort((a, b) => b.records - a.records);
-  }, [visibleBestLaps]);
+  }, [lapsAnyClass]);
 
   const hasFilters =
     !!track || !!trackCourse || !!carClass || !!car || !!sessionType || !!setting;
@@ -639,11 +641,9 @@ export function Dashboard() {
             {t("dashboard.recordsByClass")}
           </h2>
           <CardContent className="pt-3">
-            <div className="h-[230px]">
-              <Suspense fallback={null}>
-                <RecordsByClassChart data={lapsByClass} />
-              </Suspense>
-            </div>
+            <Suspense fallback={null}>
+              <RecordsByClassChart data={lapsByClass} selected={carClass} onSelect={setCarClass} />
+            </Suspense>
           </CardContent>
         </Card>
       )}
@@ -716,7 +716,7 @@ function DashboardGroup({
           {rows.length}
         </span>
         {circuitBest != null && (
-          <span className="ml-auto flex items-baseline gap-2 text-xs text-muted-foreground">
+          <span className="ml-auto inline-flex items-baseline gap-2 rounded-md border border-success/40 bg-success/10 px-2.5 py-1 text-xs text-muted-foreground">
             {t("dashboard.legendRecord")}
             <span className="font-mono text-sm font-semibold text-success">{formatTime(circuitBest)}</span>
           </span>
@@ -918,7 +918,7 @@ function DashboardRow({
       >
         <CarLogo
           carName={l.car}
-          className="h-3.5 w-auto object-contain opacity-80"
+          className="h-5 w-5 object-contain opacity-80"
         />
       </TableCell>
       <TableCell

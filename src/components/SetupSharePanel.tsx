@@ -29,6 +29,7 @@ import { liveClassKey } from "@/lib/staticData";
 import { cn, formatTime } from "@/lib/utils";
 import { changedSinceDriven, majorityType, useSetupStats } from "@/lib/setupStats";
 import { toastError, toastSuccess } from "@/stores/dialogs";
+import { TITLE_PANEL } from "@/lib/titles";
 
 export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFile }) {
   const { t } = useTranslation();
@@ -175,7 +176,7 @@ export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFil
 
       {/* Publier */}
       <section className="space-y-3 rounded-lg border p-4">
-        <h3 className="flex items-center gap-2 font-semibold">
+        <h3 className={`flex items-center gap-2 ${TITLE_PANEL}`}>
           <Upload className="h-4 w-4" />
           {t("lab.share.publishTitle")}
         </h3>
@@ -267,7 +268,7 @@ export function SetupSharePanel({ entry, svm }: { entry: SetupEntry; svm: SvmFil
       {shareable && (
         <section className="space-y-3 rounded-lg border p-4">
           <div className="flex items-center gap-2">
-            <h3 className="flex flex-1 items-center gap-2 font-semibold">
+            <h3 className={`flex flex-1 items-center gap-2 ${TITLE_PANEL}`}>
               <Download className="h-4 w-4" />
               {t("lab.share.communityTitle")}
             </h3>

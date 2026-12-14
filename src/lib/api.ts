@@ -682,6 +682,10 @@ export interface LiveWheel {
   ride_height?: number;
   /** Débattement de suspension (m). Absent des anciennes captures. */
   susp_deflection?: number;
+  /** Température optimale du pneu monté (°C), donnée par le jeu ; absente sinon. */
+  optimal_temp?: number | null;
+  /** Type de gomme du pneu monté (0 tendre, 1 medium, 2 dur, 3 pluie), mémoire native ; absent sinon. */
+  compound_type?: number | null;
 }
 
 export interface LiveTelemetry {
@@ -814,6 +818,9 @@ export interface LiveStanding {
   steam_id?: string;
   /** Qui conduit : -1 personne, 0 joueur local, 1 IA locale, 2 distant (coéquipier), 3 replay. */
   control?: number;
+  /** Gommes montées avant / arrière (nom du composé du jeu), absentes si inconnues. */
+  front_compound?: string;
+  rear_compound?: string;
 }
 
 /** Sauvegarde de course LMU lue sur le disque (`commands/race_save.rs`). */
@@ -859,6 +866,9 @@ export interface LiveFlags {
   game_phase: number;
   yellow_flag_state: number;
   sector_flags: [number, number, number];
+  /** Feux de départ : rouges allumés / total (`mStartLight` / `mNumRedLights`), 0 hors départ. */
+  start_light?: number;
+  num_red_lights?: number;
 }
 
 export interface LiveExtended {
@@ -1044,6 +1054,8 @@ export interface LiveData {
   player_in_garage_stall?: boolean;
   /** Un replay du jeu est à l'écran : séance rejouée (trame marquée figée). */
   game_replay?: boolean;
+  /** Écran du jeu lu en mémoire : 0 interface, 1 chargement, 2 moniteur, 3 en piste. */
+  game_screen?: number | null;
 }
 
 // ─── Pont REST du jeu (`lmu_rest`, lecture seule) ───────────────────────────
@@ -1576,6 +1588,10 @@ export const telemetry = {
   listFiles: () => invoke<TelemetryFileInfo[]>("list_telemetry_files"),
   /** Métadonnées + canaux + tours segmentés d'un fichier. */
   getMeta: (path: string) => invoke<TelemetryMeta>("get_telemetry_meta", { path }),
+  /** Exporte la séance (ou le tour `lap`) en MoTeC `.ld` vers `outPath`, choisi par
+   *  `queries.pickSavePath`. Renvoie le nombre de canaux écrits. */
+  exportLd: (path: string, lap: number | null, outPath: string) =>
+    invoke<number>("export_telemetry_ld", { path, lap, outPath }),
   /** Setup avec lequel l’enregistrement a été fait ; `null` si le fichier n’en porte pas. */
   getSetup: (path: string) => invoke<TelemetrySetup | null>("get_telemetry_setup", { path }),
   /** Setups de deux enregistrements et réglages qui diffèrent. */
@@ -2694,6 +2710,10 @@ export interface MyCombo {
   car_model: string;
   best: number;
   last_played: number;
+  /** Secteurs de ce meilleur tour (null s'ils manquent). */
+  best_s1?: number | null;
+  best_s2?: number | null;
+  best_s3?: number | null;
 }
 
 export interface CommunityPosition {

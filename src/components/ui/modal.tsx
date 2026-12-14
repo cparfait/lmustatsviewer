@@ -89,11 +89,14 @@ export function ModalSpeechScope({
   );
 }
 
-/** Lecture à voix haute d'une fenêtre qui n'est pas dans `Modal` (dialogues de `DialogHost`). */
-export function SpokenModal({ children }: { children: ReactNode }) {
+/**
+ * Lecture à voix haute d'une fenêtre qui n'est pas dans `Modal` (dialogues de `DialogHost`).
+ * `enabled={false}` : fenêtre muette (ni lecture, ni bouton haut-parleur).
+ */
+export function SpokenModal({ enabled = true, children }: { enabled?: boolean; children: ReactNode }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   return (
-    <ModalSpeechScope target={el}>
+    <ModalSpeechScope target={el} enabled={enabled}>
       <div ref={setEl} className="contents">
         {children}
       </div>
@@ -195,7 +198,7 @@ export type ModalSize = keyof typeof MODAL_SIZES;
 
 /** Classes de la carte, pour les fenêtres hors `Modal` (dialogues système). */
 export const MODAL_CARD_CLASS =
-  "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-2xl ring-2 ring-primary/80";
+  "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary";
 
 export function ModalCard({
   size = "md",
@@ -224,11 +227,11 @@ export function ModalHeader({
 }: {
   /** `true` : le titre est lu à voix haute (D-66) ; par défaut seuls le sous-titre et le contenu le sont. */
   speakTitle?: boolean;
-  /** Icône de la pastille (pleine, couleur primaire). */
+  /** Petite icône devant le titre (couleur primaire). */
   icon?: LucideIcon;
   /** Pastille sur mesure (mascotte, couleur propre) à la place de `icon`. */
   media?: ReactNode;
-  /** Sur-titre court, en capitales roses. */
+  /** Sur-titre court, en petit texte gris. */
   eyebrow?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -244,17 +247,11 @@ export function ModalHeader({
   const speech = useContext(ModalSpeechContext);
   useEffect(() => speech?.register(), [speech]);
   return (
-    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-3.5", className)}>
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted px-5 py-3.5", className)}>
       {media ??
         (Icon && (
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm",
-              tone === "danger" ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground",
-            )}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
+          // Petite icône simple (plus de pastille pleine) : même en-tête sobre que les guides.
+          <Icon className={cn("h-5 w-5 shrink-0", tone === "danger" ? "text-destructive" : "text-primary")} />
         ))}
       <div className="min-w-0 flex-1" {...(speakTitle ? { "data-speak-title": "" } : {})}>
         {eyebrow && (
@@ -262,14 +259,14 @@ export function ModalHeader({
             // Sur-titre (« Aide », « Nouveautés »…) : jamais lu à voix haute.
             data-no-speech
             className={cn(
-              "text-[11px] font-semibold uppercase tracking-[0.12em]",
-              tone === "danger" ? "text-destructive" : "text-primary",
+              "text-xs",
+              tone === "danger" ? "text-destructive" : "text-muted-foreground",
             )}
           >
             {eyebrow}
           </p>
         )}
-        <h2 className="text-base font-bold leading-tight">{title}</h2>
+        <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{title}</h2>
         {subtitle && <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>}
       </div>
       {(actions || onClose || speech) && (

@@ -35,7 +35,7 @@ const ENGINEER_STEPS: GuideStep[] = [
 /** Aide du Coach IA, ouverte quand on l'active ou par « Comment ça marche ? » (`coachGuide.*`). */
 const COACH_STEPS: GuideStep[] = [
   { key: "s1", icon: <Brain className="h-6 w-6" />, points: 3 },
-  { key: "s2", icon: <Gift className="h-6 w-6" />, points: 3 },
+  { key: "s2", icon: <Gift className="h-6 w-6" />, points: 2 },
   { key: "s3", icon: <KeyRound className="h-6 w-6" />, points: 3 },
   { key: "s4", icon: <ShieldCheck className="h-6 w-6" />, points: 3 },
 ];
@@ -110,44 +110,47 @@ function StepGuide({
   // dans la même case de grille (une seule visible) : la fenêtre ne change pas de taille.
   return (
     // Comme la visite : un clic à côté ne ferme pas (fermeture accidentelle).
-    <Modal label={t(`${ns}.title`)} onClose={onClose} backdropClose={false} className="z-[60] bg-black/70 p-4">
+    // Guide de la voix IA en ligne : muet (demande de Cris, 2026-12-14) ; coach et ingénieur restent lus.
+    <Modal
+      label={t(`${ns}.title`)}
+      onClose={onClose}
+      backdropClose={false}
+      speech={ns !== "cloudGuide"}
+      className="z-[60] bg-black/70 p-4"
+    >
       <div
-        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-card ring-2 ring-primary/80"
+        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-card ring-2 ring-primary"
         style={{
           boxShadow:
-            "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
+            "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
         }}
       >
         <div className="relative overflow-hidden rounded-2xl">
           {/* ── Bandeau : icône, étape, titre, fermer, progression ── */}
-          <div className="relative overflow-hidden bg-primary px-5 pb-3 pt-4 text-primary-foreground">
+          <div className="relative overflow-hidden border-b border-border bg-muted px-5 pb-3 pt-4 text-foreground">
             <div className="grid">
               {STEPS.map((x, n) => (
                 <div key={x.key} aria-hidden={n !== step} className={cn("[grid-area:1/1]", n !== step && "invisible")}>
-                  {/* Grande icône décorative, en filigrane. */}
-                  <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
-                    {x.icon}
-                  </div>
                   {/* Bandeau : non lu, seul le contenu de l'étape l'est (D-66). */}
                   <div className="relative flex items-start gap-3 pr-9" data-no-speech>
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
+                    <div className="flex h-8 shrink-0 items-center text-primary [&_svg]:h-5 [&_svg]:w-5">
                       {x.icon}
                     </div>
-                    <div className="min-w-0 flex-1 pt-0.5">
+                    <div className="min-w-0 flex-1 pt-0">
                       <p className="text-xs text-muted-foreground">
                         {t("tour.stepOf", { n: n + 1, total })}
                       </p>
-                      <h2 className="text-lg font-bold leading-snug">{t(`${ns}.${x.key}Title`)}</h2>
+                      <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{t(`${ns}.${x.key}Title`)}</h2>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-            <ModalSpeechSlot className="absolute right-14 top-4 text-primary-foreground/85 hover:bg-white/15 hover:text-primary-foreground [&_svg]:text-current" />
+            <ModalSpeechSlot className="absolute right-14 top-4 text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:text-current" />
             <button
               type="button"
               onClick={onClose}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               aria-label={t("tour.skip")}
             >
               <X className="h-4 w-4" />
@@ -162,7 +165,7 @@ function StepGuide({
                   onClick={() => setStep(i)}
                   aria-label={t("tour.stepOf", { n: i + 1, total })}
                   aria-current={i === step ? "step" : undefined}
-                  className={cn("h-1.5 flex-1 rounded-full transition-colors", i <= step ? "bg-white" : "bg-white/25 hover:bg-white/45")}
+                  className={cn("h-1.5 flex-1 rounded-full transition-colors", i <= step ? "bg-primary" : "bg-muted hover:bg-muted-foreground/40")}
                 />
               ))}
             </div>

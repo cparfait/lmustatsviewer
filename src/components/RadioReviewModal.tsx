@@ -13,6 +13,7 @@ import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 import { penalized, radioLog, RATINGS, type Rating } from "@/lib/engineer/radioFeedback";
 import { driverRadio, reviewDriver } from "@/lib/engineer/driverRadio";
+import { TITLE_PANEL } from "@/lib/titles";
 
 const ICON: Record<Rating, React.ComponentType<{ className?: string }>> = {
   useful: ThumbsUp,
@@ -40,7 +41,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
   const stats = Object.entries(radioLog.stats).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
-    <Modal label={t("live.rrTitle")} onClose={onClose} className="p-4">
+    <Modal label={t("live.rrTitle")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader icon={Radio} title={t("live.rrTitle")} subtitle={t("live.rrSubtitle")} onClose={onClose} />
 
@@ -82,7 +83,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
           )}
 
           <section className="space-y-2">
-            <h3 className="text-xs text-muted-foreground">{t("live.rrDriverTitle")}</h3>
+            <h3 className={TITLE_PANEL}>{t("live.rrDriverTitle")}</h3>
             {mine.count === 0 ? (
               <p className="text-xs text-muted-foreground">{t("live.rrDriverEmpty")}</p>
             ) : (
@@ -113,7 +114,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs text-muted-foreground">{t("live.rrStats")}</h3>
+              <h3 className={TITLE_PANEL}>{t("live.rrStats")}</h3>
               {stats.length > 0 && (
                 <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={() => radioLog.resetStats()}>
                   <RotateCcw className="h-3 w-3" />

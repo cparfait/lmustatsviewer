@@ -34,6 +34,7 @@ import { ClassFrame } from "@/components/CarRow";
 import { tracks, isTauri, live, queries, type CareerRace, type TrackOutline } from "@/lib/api";
 import { fitTransform, trackPaths } from "@/lib/trackMapGeom";
 import { cn } from "@/lib/utils";
+import { TITLE_SECTION } from "@/lib/titles";
 
 export interface OverviewStats {
   totalSessions: number;
@@ -84,7 +85,7 @@ const pctOf = (n: number, total: number) => (total > 0 ? Math.round((n / total) 
 export function SectionHead({ title, action }: { title: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3 border-b border-border pb-2">
-      <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide text-foreground">{title}</h2>
+      <h2 className={`${TITLE_SECTION} text-foreground`}>{title}</h2>
       {action}
     </div>
   );

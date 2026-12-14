@@ -110,7 +110,6 @@ export function VoiceChooser({
           subtitle: t("config.voiceChoicePcRole"),
           chips: [t("config.voiceChipFree"), t("config.voiceChipOffline")],
           desc: t("config.voiceChoicePcDesc"),
-          tag: t("voicePack.recommended"),
           listen: listenFor("pc"),
         },
         {

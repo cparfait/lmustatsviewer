@@ -18,3 +18,17 @@ du guide partout et un style hybride).
 6. **Exceptions tenues.** Le tiroir des widgets (Overlays) reste un panneau latéral : bord gauche
    rose, même gabarit d'en-tête. Le graphique des tours et le profil pilote (Classements) gardent
    un en-tête écrit à la main (menu de comparaison, lien vers le site), aux mêmes mesures.
+
+## Révision du 2026-12-13 (refonte sobre)
+
+Demandes du mainteneur : « le titre et icône font IA slop », « on voit pas bien », « remets du
+contraste », « pour harmoniser ». Remplace les §1, §2 et §5 :
+
+- **Carte** : liseré `ring-2 ring-primary` plein (plus /80), ombre portée marquée
+  (`0 30px 70px -10px rgba(0,0,0,.6)`), coins `rounded-2xl` (`MODAL_CARD_CLASS`).
+- **En-tête** : fond gris plein `bg-muted` et trait du bas ; petite icône primaire sans pastille ;
+  sur-titre en petit texte gris (plus de capitales roses) ; titre dans la police des titres de page
+  (`font-garage text-2xl uppercase`).
+- **Plus de bandeau rose** nulle part : guides, avertissement de coût, cartes d'attente du Live et de
+  la Télémétrie prennent ce même en-tête gris. Le filigrane d'icône et le halo sont retirés.
+- La fenêtre d'Aide est deux listes en cartes (raccourcis, prérequis), sans Discord ni notes de version.

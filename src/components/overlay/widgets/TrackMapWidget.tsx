@@ -9,6 +9,7 @@ import { fitTransform, mapComplete, pathOfRuns, tickNormal, trackPaths, trackTic
 import { nearestByDist, pitExitView, pitMoment } from "@/lib/overlayPit";
 import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import type { WidgetProps } from "./types";
+import { inView, zoomProject } from "@/lib/overlayExtras";
 
 const SIZE = 300;
 
@@ -101,8 +102,12 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
       })
     : null;
   const clamp = (v: number) => Math.max(3, Math.min(SIZE - 3, v));
-  const paths = outline && view ? trackPaths(outline.pts, outline.dists, outline.lapLen, view.project) : [];
-  const pitPath = outline && view && outline.pit.length >= 2 ? pathOfRuns(outline.pit, view.project) : null;
+  // Carte « navigation » : zoomée et centrée sur notre voiture (orientation inchangée).
+  const meCar = data.standings.find((s) => s.is_player);
+  const zoomed = content.navZoom === true && !!view && !!meCar;
+  const project = view && meCar && zoomed ? zoomProject(view.project, view.project([meCar.pos_x, meCar.pos_z]), SIZE) : view?.project;
+  const paths = outline && project ? trackPaths(outline.pts, outline.dists, outline.lapLen, project) : [];
+  const pitPath = outline && project && outline.pit.length >= 2 ? pathOfRuns(outline.pit, project) : null;
   // Ligne de départ et bornes de secteurs : mesurées en roulant, donc lues à chaque trame
   // (le tracé figé garde ses distances pour les situer).
   const ticks = outline && view ? trackTicks(outline.dists, data.sector_dists ?? []) : [];
@@ -110,13 +115,14 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
   const { loss } = usePitLossSetting(data, sample);
   const exit = content.pitExit === true && outline && view && pitMoment(data) ? pitExitView(data, loss) : null;
   const exitIdx = exit && outline ? nearestByDist(outline.dists, exit.exitDist) : -1;
-  const exitPt = exitIdx >= 0 && outline && view ? view.project(outline.pts[exitIdx]) : null;
+  const exitAt = exitIdx >= 0 && outline && project ? project(outline.pts[exitIdx]) : null;
+  const exitPt = exitAt && (!zoomed || inView(exitAt, SIZE)) ? exitAt : null;
 
   return (
     <Panel accent={accent} style={{ width: 332 }}>
       <PanelHeader accent={accent} icon={MapIcon} title={t("overlays.items.trackmap.title")} />
       <div className="p-2">
-        {outline && view ? (
+        {outline && view && project ? (
           <svg
             viewBox={`0 0 ${SIZE} ${SIZE}`}
             preserveAspectRatio="xMidYMid meet"
@@ -144,7 +150,8 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
               />
             ))}
             {ticks.map((tk) => {
-              const { at, normal } = tickNormal((i) => view.project(outline.pts[i]), outline.pts.length, tk.idx, [SIZE / 2, SIZE / 2]);
+              const { at, normal } = tickNormal((i) => project(outline.pts[i]), outline.pts.length, tk.idx, [SIZE / 2, SIZE / 2]);
+              if (zoomed && !inView(at, SIZE)) return null;
               const [x, y] = at;
               const [nx, ny] = normal;
               return (
@@ -203,7 +210,9 @@ export function TrackMapWidget({ data, content, accent, t, sample }: WidgetProps
               </g>
             )}
             {data.standings.map((s) => {
-              const [cx, cy] = view.project([s.pos_x, s.pos_z]);
+              const [cx, cy] = project([s.pos_x, s.pos_z]);
+              // Vue zoomée : les voitures hors du cadre ne sont pas collées au bord.
+              if (zoomed && !inView([cx, cy], SIZE, 4)) return null;
               const color =
                 content.classColors !== false
                   ? liveClassColor(s.vehicle_class) ?? "#fff"

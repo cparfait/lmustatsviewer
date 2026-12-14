@@ -609,7 +609,10 @@ fn session_inner(c: &Conn, seen: &mut u64, director: &mut Director) -> SessionEn
     crate::app_info!("OBS connecté (port {})", c.config.port);
 
     // Lecture dans un thread à part ; la boucle ci-dessous fait tourner la machine.
+    // Sous Windows, chaque copie du socket (`try_clone`) garde son propre délai : il faut
+    // le lever sur celle qui lit, sinon 3 s de silence d'OBS coupent la session en boucle.
     let _ = stream.set_read_timeout(None);
+    let _ = reader.get_ref().set_read_timeout(None);
     let (tx, rx) = mpsc::channel::<Incoming>();
     {
         let writer = writer.clone();
@@ -859,6 +862,200 @@ pub fn obs_import_password(db: State<'_, DbState>) -> Result<ObsImport, AppError
     obs_save_settings(config, pw_arg, db)?;
     Ok(ObsImport { found: true, has_password, port })
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// « Créer les scènes dans OBS » : connexion courte, requêtes une à une
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Connexion à part, le temps d'une série de requêtes (sans événements).
+struct OneShot {
+    stream: TcpStream,
+    reader: BufReader<TcpStream>,
+    writer: Mutex<TcpStream>,
+    id: u64,
+}
+
+impl OneShot {
+    fn open() -> Result<OneShot, &'static str> {
+        let c = conn().filter(|c| c.config.enabled).ok_or("off")?;
+        let addr = SocketAddr::from(([127, 0, 0, 1], c.config.port));
+        let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(1)).map_err(|_| "not_found")?;
+        let _ = stream.set_nodelay(true);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut reader = BufReader::new(stream.try_clone().map_err(|_| "error")?);
+        handshake(&mut stream, &mut reader, c.config.port).map_err(|_| "not_found")?;
+        let writer = Mutex::new(stream.try_clone().map_err(|_| "error")?);
+        let hello = match read_message(&mut reader, &writer) {
+            Ok(Incoming::Text(t)) => match parse_op(&t) {
+                Some((0, d)) => d,
+                _ => return Err("error"),
+            },
+            _ => return Err("error"),
+        };
+        let mut identify = identify_message(&hello, c.password.as_deref())?;
+        identify["d"]["eventSubscriptions"] = json!(0);
+        send_text(&writer, &identify).map_err(|_| "error")?;
+        match read_message(&mut reader, &writer) {
+            Ok(Incoming::Text(t)) if matches!(parse_op(&t), Some((2, _))) => {}
+            Ok(Incoming::Close(Some(CLOSE_AUTH_FAILED))) => return Err("auth_failed"),
+            _ => return Err("error"),
+        }
+        Ok(OneShot { stream, reader, writer, id: 0 })
+    }
+
+    /// Envoie une requête et attend sa réponse : `Ok(responseData)` ou `Err(commentaire d'OBS)`.
+    fn call(&mut self, kind: &str, data: Value) -> Result<Value, String> {
+        request(&self.writer, &mut self.id, kind, data).map_err(|e| e.to_string())?;
+        let want = self.id.to_string();
+        loop {
+            match read_message(&mut self.reader, &self.writer) {
+                Ok(Incoming::Text(t)) => {
+                    let Some((7, d)) = parse_op(&t) else { continue };
+                    if d.get("requestId").and_then(Value::as_str) != Some(want.as_str()) {
+                        continue;
+                    }
+                    if d.pointer("/requestStatus/result").and_then(Value::as_bool).unwrap_or(false) {
+                        return Ok(d.get("responseData").cloned().unwrap_or(Value::Null));
+                    }
+                    let comment = d.pointer("/requestStatus/comment").and_then(Value::as_str).unwrap_or(kind);
+                    return Err(format!("{kind}: {comment}"));
+                }
+                Ok(Incoming::Close(_)) => return Err("closed".into()),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    }
+}
+
+impl Drop for OneShot {
+    fn drop(&mut self) {
+        if let Ok(mut w) = self.writer.lock() {
+            let _ = w.write_all(&encode_client_frame(0x8, &1000u16.to_be_bytes(), mask()));
+        }
+        let _ = self.stream.shutdown(Shutdown::Both);
+    }
+}
+
+/// Une source d'une scène à créer. Une source déjà présente dans OBS (même nom)
+/// est réutilisée telle quelle : ses réglages ne sont pas modifiés.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObsPlanItem {
+    pub input_name: String,
+    pub input_kind: String,
+    #[serde(default)]
+    pub settings: Value,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObsPlanScene {
+    pub moment: String,
+    pub name: String,
+    pub items: Vec<ObsPlanItem>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObsCreateReport {
+    /// Scènes créées.
+    pub created: Vec<String>,
+    /// Scènes déjà présentes, laissées telles quelles (mais reliées à leur moment).
+    pub existing: Vec<String>,
+    /// Première erreur d'OBS, s'il y en a eu une (la suite est abandonnée).
+    pub error: Option<String>,
+}
+
+/// Taille du canevas d'OBS (résolution de base), pour placer les overlays.
+#[tauri::command]
+pub fn obs_canvas_size() -> Result<(u32, u32), AppError> {
+    let mut c = OneShot::open().map_err(|e| AppError::Internal(format!("obs: {e}")))?;
+    let v = c.call("GetVideoSettings", json!({})).map_err(AppError::Internal)?;
+    let w = v.get("baseWidth").and_then(Value::as_u64).unwrap_or(1920) as u32;
+    let h = v.get("baseHeight").and_then(Value::as_u64).unwrap_or(1080) as u32;
+    Ok((w, h))
+}
+
+/// Crée les scènes prévues (sans toucher à celles qui existent), puis relie
+/// chaque moment à sa scène dans le réglage.
+#[tauri::command]
+pub fn obs_create_scenes(plan: Vec<ObsPlanScene>, db: State<'_, DbState>) -> Result<ObsCreateReport, AppError> {
+    let mut c = OneShot::open().map_err(|e| AppError::Internal(format!("obs: {e}")))?;
+    let mut report = ObsCreateReport::default();
+    let scenes: std::collections::HashSet<String> = c
+        .call("GetSceneList", json!({}))
+        .map(|v| scene_names(&v).into_iter().collect())
+        .map_err(AppError::Internal)?;
+    let mut inputs: std::collections::HashSet<String> = c
+        .call("GetInputList", json!({}))
+        .map_err(AppError::Internal)?
+        .get("inputs")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|i| i.get("inputName")?.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let mut linked: Vec<(String, String)> = Vec::new();
+    'scenes: for sc in &plan {
+        if Moment::from_key(&sc.moment).is_none() || sc.name.trim().is_empty() {
+            continue;
+        }
+        if scenes.contains(&sc.name) {
+            report.existing.push(sc.name.clone());
+            linked.push((sc.moment.clone(), sc.name.clone()));
+            continue;
+        }
+        if let Err(e) = c.call("CreateScene", json!({ "sceneName": sc.name })) {
+            report.error = Some(e);
+            break;
+        }
+        for it in &sc.items {
+            let res = if inputs.contains(&it.input_name) {
+                c.call("CreateSceneItem", json!({ "sceneName": sc.name, "sourceName": it.input_name }))
+            } else {
+                c.call(
+                    "CreateInput",
+                    json!({ "sceneName": sc.name, "inputName": it.input_name, "inputKind": it.input_kind,
+                            "inputSettings": it.settings, "sceneItemEnabled": true }),
+                )
+            };
+            let id = match res {
+                Ok(v) => v.get("sceneItemId").and_then(Value::as_i64),
+                Err(e) => {
+                    report.error = Some(e);
+                    break 'scenes;
+                }
+            };
+            inputs.insert(it.input_name.clone());
+            if let (Some(id), Some(x), Some(y)) = (id, it.x, it.y) {
+                let _ = c.call(
+                    "SetSceneItemTransform",
+                    json!({ "sceneName": sc.name, "sceneItemId": id,
+                            "sceneItemTransform": { "positionX": x, "positionY": y } }),
+                );
+            }
+        }
+        report.created.push(sc.name.clone());
+        linked.push((sc.moment.clone(), sc.name.clone()));
+    }
+    drop(c);
+    crate::app_info!(
+        "OBS : {} scène(s) créée(s), {} déjà présente(s){}",
+        report.created.len(),
+        report.existing.len(),
+        if report.error.is_some() { ", arrêt sur erreur" } else { "" }
+    );
+    if !linked.is_empty() {
+        let raw = db::config_get(db.inner(), CONFIG_OBS_SCENES)?;
+        let mut config = ObsConfig::from_json(raw.as_deref());
+        for (m, n) in linked {
+            config.scenes.insert(m, n);
+        }
+        obs_save_settings(config, None, db)?;
+    }
+    Ok(report)
+}
+
 
 #[tauri::command]
 pub fn obs_status() -> ObsStatus {

@@ -16,6 +16,8 @@ import { fmtGap, standingsView } from "@/lib/overlayCalc";
 import { pitExitView, pitMoment, standingKey } from "@/lib/overlayPit";
 import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import type { WidgetProps } from "./types";
+import { CompoundTag } from "./CompoundTag";
+import { classCounts } from "@/lib/overlayExtras";
 
 export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, sample }: WidgetProps) {
   const look = useOverlayLook();
@@ -47,6 +49,20 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, 
   return (
     <Panel accent={accent} style={{ width: 460 }}>
       <PanelHeader accent={accent} icon={List} title={title} />
+      {content.classCounts === true && multi && (
+        // « GT3 12/18 » : voitures en piste / engagées, par classe.
+        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 px-3 pt-1.5 text-[10px]">
+          {classCounts(data.standings).map((c) => (
+            <span key={c.cls} className={`whitespace-nowrap font-mono ${c.mine ? "font-bold text-white" : "text-white/55"}`}>
+              <span
+                className="mr-1 inline-block h-2 w-1 rounded-sm align-middle"
+                style={{ background: content.classColors !== false ? (liveClassColor(c.cls) ?? "transparent") : "transparent" }}
+              />
+              {c.cls} {c.active}/{c.total}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="px-2 py-1.5">
         {view.lines.length === 0 ? (
           <div className="px-2 py-3 text-center text-[11px] text-white/40">
@@ -87,6 +103,11 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, 
                           <span className="ml-1 rounded bg-red-500/80 px-1 text-white">{s.num_penalties}</span>
                         )}
                       </td>
+                      {content.compound === true && (
+                        <td className="w-7 py-0.5 text-center font-mono text-[9px] font-bold">
+                          <CompoundTag s={s} />
+                        </td>
+                      )}
                       {content.lastLap === true && (
                         <td className="py-0.5 pl-2 text-right font-mono text-white/55 tabular-nums">
                           {fmtLap(s.last_lap_time)}

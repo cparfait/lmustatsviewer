@@ -14,7 +14,7 @@ interface SteeringWheelProps {
  * Volant qui tourne avec l'entrée volant (convention V1 : angle = steer/100·180°).
  *
  * Affiche l'**image de volant de la voiture** (WebP optimisé ~13 Ko, dérivé des
- * PNG V1/LMU Telemetry Lab — 45 Mo réduits à 0,5 Mo) ; repli sur un volant **SVG
+ * PNG de la V1 — 45 Mo réduits à 0,5 Mo) ; repli sur un volant **SVG
  * générique** si la voiture n'a pas d'image ou si le chargement échoue.
  */
 export function SteeringWheel({ steeringPct, car, size = 84, theme }: SteeringWheelProps) {

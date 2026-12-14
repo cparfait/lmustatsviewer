@@ -1,6 +1,9 @@
 // Page combo circuit × classe : répartition, position d'un temps, classement, par voiture.
 /* global setPageMeta, lbRowHtml, driverMarks, driversWord, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
+
 "use strict";
+/** Couleur de l'écart au 1er (comme l'app) : part du record ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
+const gapCls = (gap, record) => (!(record > 0) ? "" : gap / record <= 0.01 ? " gap-ok" : gap / record <= 0.03 ? " gap-mid" : " gap-bad");
 
 const RANKED_MIN = 20;
 const PAGE = 50;
@@ -451,7 +454,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
           <div class="me-rank">${r.rank}<small style="font-size:.9rem;color:var(--muted)"> / ${fmtNum(lb.drivers)}</small></div>
           <div class="me-main"><span class="me-k">${esc(t("me.title"))}</span><b>${driverName(r.driver, true, q.class || r.car_class || "")}</b></div>
           <div class="me-main"><span class="me-k">${esc(t("col.time"))}</span><span class="me-time">${fmtTime(r.time)}</span></div>
-          <div class="me-main"><span class="me-k">${esc(t("col.gap"))}</span><span class="me-time">${r.rank === 1 ? "—" : "+" + (r.time - detail.best.time).toFixed(3)}</span></div>
+          <div class="me-main"><span class="me-k">${esc(t("col.gap"))}</span><span class="me-time${r.rank === 1 ? "" : gapCls(r.time - detail.best.time, detail.best.time)}">${r.rank === 1 ? "—" : "+" + (r.time - detail.best.time).toFixed(3)}</span></div>
           <div class="me-main"><span class="me-k">${esc(t("me.where"))}</span><span class="me-where"><b class="${st.cls}">${esc(st.label)}</b><span class="gauge"><i style="left:${lb.drivers <= 1 ? 0 : Math.round(((r.rank - 1) / (lb.drivers - 1)) * 100)}%"></i></span></span></div>
           <div class="me-side"><div class="car">${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div>
             <button class="btn btn-ghost btn-sm" id="meJump">${esc(t("me.jump"))}</button>

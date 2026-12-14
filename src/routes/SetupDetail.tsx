@@ -831,7 +831,8 @@ function ModalShell({
   compact?: boolean;
 }) {
   return (
-    <Modal label={label} onClose={onClose} className="p-4">
+    // Éditeur de setup : un outil de travail, pas une fenêtre d'information — jamais lu à voix haute.
+    <Modal label={label} onClose={onClose} className="p-4" speech={false}>
       <ModalCard size={compact ? "full" : "sm"}>{children}</ModalCard>
     </Modal>
   );

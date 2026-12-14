@@ -45,7 +45,7 @@ import { FilterField } from "@/components/FilterField";
 import { LapChartModal } from "@/components/LapChartModal";
 import { TierBadge } from "@/components/TierBadge";
 import { Tip } from "@/components/ui/tooltip";
-import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
+import { computeTier, fetchBenchmarks, findBenchmark, OHNE_CLASS, type PaceBenchmark } from "@/lib/ohne_speed";
 import { useAppStore } from "@/stores/app";
 import { queries } from "@/lib/api";
 import { logError } from "@/lib/log";
@@ -74,8 +74,19 @@ const SORT_KEYS = [
   "Progression",
   "Pitstops",
   "GameVersion",
+  // Niveau ohne_speed : calculé dans l'app (pas de colonne en base) → tri côté app.
+  "Tier",
 ] as const;
 type SortKey = (typeof SORT_KEYS)[number];
+
+/** Écart au temps « Alien » de la référence (en %), pour trier par niveau ; sans référence → null. */
+function tierPercent(r: SessionListRow, benchmarks: PaceBenchmark[] | null): number | null {
+  if (!benchmarks?.length || !r.best_lap || r.best_lap <= 0) return null;
+  const cls = OHNE_CLASS[r.car_class];
+  if (!cls) return null;
+  const bm = findBenchmark(benchmarks, r.track, cls, r.track_course);
+  return bm ? computeTier(r.best_lap * 1000, bm).percent : null;
+}
 
 function ProgCell({ row }: { row: SessionListRow }) {
   if (row.session_type !== "Race" || row.progression == null) {
@@ -269,11 +280,12 @@ export function Sessions() {
     queries.getSessionsOverview().then(setOverview).catch((e) => logError("sessions.overview", e));
   }, [dataVersion]);
 
+  // Références de niveau, seulement utiles au tri par niveau (sinon pas de rechargement).
+  const tierBench = sortBy === "Tier" ? benchmarks : null;
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await queries.getSessionsList(
-        {
+      const filters = {
           track: track || undefined,
           track_course: trackCourse || undefined,
           car_class: carClass || undefined,
@@ -284,12 +296,34 @@ export function Sessions() {
           version: ids.length ? undefined : selectedVersion || undefined,
           version_exact: !ids.length && selectedVersion ? versionExact : undefined,
           ids: ids.length ? ids : undefined,
-        },
-        sortBy,
-        sortDir,
-        page,
-        perPage
-      );
+      };
+      let result: SessionsPage;
+      if (sortBy === "Tier") {
+        // Tri par niveau : toutes les séances filtrées (pages de 200, le maximum du
+        // backend), classées ici par écart à la référence, puis découpées en pages.
+        const all: SessionListRow[] = [];
+        for (let p = 1; ; p++) {
+          const chunk = await queries.getSessionsList(filters, "BestLap", "asc", p, 200);
+          all.push(...chunk.rows);
+          if (p >= chunk.total_pages) break;
+        }
+        const keyed = all.map((r) => ({ r, k: tierPercent(r, tierBench) }));
+        keyed.sort((a, b) => {
+          if (a.k == null || b.k == null) return a.k == null ? (b.k == null ? 0 : 1) : -1; // sans niveau : toujours en fin
+          return sortDir === "asc" ? a.k - b.k : b.k - a.k;
+        });
+        const totalPages = Math.max(1, Math.ceil(keyed.length / perPage));
+        const pg = Math.min(page, totalPages);
+        result = {
+          rows: keyed.slice((pg - 1) * perPage, pg * perPage).map((x) => x.r),
+          total: keyed.length,
+          page: pg,
+          per_page: perPage,
+          total_pages: totalPages,
+        };
+      } else {
+        result = await queries.getSessionsList(filters, sortBy, sortDir, page, perPage);
+      }
       setData(result);
       setLoadError(false);
     } catch (e) {
@@ -314,6 +348,7 @@ export function Sessions() {
     sortDir,
     page,
     perPage,
+    tierBench,
   ]);
 
   useEffect(() => {
@@ -651,16 +686,21 @@ export function Sessions() {
                     className="px-2 border-l border-border/55 bg-sky-500/10"
                   />
                   {showOhneSpeed && (
-                    <TableHead className="h-auto py-1 text-micro px-2 bg-sky-500/10 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1">
-                        {t("sessions.colTier")}
-                        {ohneOffline && (
-                          <span title={t("config.ohneSpeedOffline")}>
-                            <WifiOff className="h-3 w-3 text-amber-400" />
-                          </span>
-                        )}
-                      </span>
-                    </TableHead>
+                    <SortHead
+                      col="Tier"
+                      label={
+                        <span className="inline-flex items-center gap-1">
+                          {t("sessions.colTier")}
+                          {ohneOffline && (
+                            <span title={t("config.ohneSpeedOffline")}>
+                              <WifiOff className="h-3 w-3 text-amber-400" />
+                            </span>
+                          )}
+                        </span>
+                      }
+                      {...sortProps}
+                      className="px-2 bg-sky-500/10"
+                    />
                   )}
                   <SortHead
                     col="GridPos"
@@ -806,7 +846,7 @@ export function Sessions() {
                         <div className="flex items-center gap-1.5">
                           <CarLogo
                             carName={s.car}
-                            className="h-3.5 w-auto object-contain opacity-80 shrink-0"
+                            className="h-5 w-5 object-contain opacity-80 shrink-0"
                           />
                           <span className="font-medium whitespace-nowrap">
                             {s.car}

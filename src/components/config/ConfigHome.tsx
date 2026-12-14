@@ -1,12 +1,12 @@
 /**
  * Config › Vue d'ensemble : ce qui est réglé, en cartes, avec un bouton pour changer
  * (refonte du 2026-12-03). Les fonctions principales (ingénieur radio, Coach IA, régie
- * tablette, lanceur d'outils) s'allument ou se coupent directement sur leur carte. La plupart des joueurs n'ont pas besoin
+ * tablette, lanceur d'outils, scènes OBS quand elles sont activées) s'allument ou se coupent directement sur leur carte. La plupart des joueurs n'ont pas besoin
  * d'aller plus loin.
  */
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { useTranslation } from "react-i18next";
-import { Brain, Flag, GripVertical, Loader2, Play, Plus, Rocket, ShieldCheck, Sparkles, Tablet, Volume2, X } from "lucide-react";
+import { Brain, Clapperboard, Flag, GripVertical, Loader2, Play, Plus, Rocket, ShieldCheck, Sparkles, Tablet, Volume2, X } from "lucide-react";
 import { trackMods, foreignTracks, errorText, restoreMessage, sameGameVersion, formatGameVersion, trackModsEnabled, type TrackModsStatus } from "@/lib/trackMods";
 import derekAvatar from "@/assets/voices/derek.webp";
 import allanAvatar from "@/assets/voices/allan.webp";
@@ -18,6 +18,8 @@ import { RegiePairDialog } from "@/components/RegiePairDialog";
 import { moveItem, useDragReorder } from "@/lib/useDragReorder";
 import { useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { useAppStore } from "@/stores/app";
+import { useNavigate } from "react-router";
+import { obsScenes, type ObsConfig, type ObsStatus } from "@/lib/obsScenes";
 import { useGameVoicesWatch } from "@/stores/gameVoices";
 import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import {
@@ -59,6 +61,8 @@ interface HomeCard {
   action?: string;
   cat: CatId;
   anchor?: string;
+  /** Page hors Configuration ouverte au clic (scènes OBS : page Overlays). */
+  go?: () => void;
   /** Interrupteur on/off affiché sur la carte. */
   /** Valeur en vert quand la fonction est allumée et réglée (voix, fournisseur, outils, appareils, « Activée »). */
   accent?: "primary" | "on";
@@ -82,6 +86,36 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
   const aiModel = useAppStore((s) => s.aiModel);
   const aiProviders = useAppStore((s) => s.aiProviderList.length + s.aiCustomProviders.length);
   const { choice } = useVoiceChoice();
+  const navigate = useNavigate();
+  // Scènes OBS (page Overlays) : carte affichée seulement quand elles sont activées.
+  const [obsCfg, setObsCfg] = useState<ObsConfig | null>(null);
+  const [obsStatus, setObsStatus] = useState<ObsStatus | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    const read = () => {
+      void obsScenes
+        .get()
+        .then((s) => setObsCfg({ enabled: s.enabled, port: s.port, scenes: s.scenes ?? {} }))
+        .catch(() => {});
+      void obsScenes.status().then(setObsStatus).catch(() => {});
+    };
+    read();
+    const id = setInterval(read, 5000);
+    return () => clearInterval(id);
+  }, []);
+  const toggleObs = (on: boolean) => {
+    if (!obsCfg) return;
+    const next = { ...obsCfg, enabled: on };
+    setObsCfg(next);
+    void obsScenes
+      .save(next)
+      .then(setObsStatus)
+      .catch((e) => {
+        setObsCfg(obsCfg);
+        toastError(String(e));
+      });
+  };
+  const openObs = () => navigate("/overlays", { state: { obs: true } });
   // Derek se télécharge tout seul (D-58) et Allan est choisi exprès : la voix est prête.
   const voiceReady = true;
   // Régie tablette : lancée par défaut au démarrage (`useRegieAutostart`).
@@ -377,6 +411,25 @@ ${t("config.proximitySpotterTip")}`,
       },
     },
   ];
+  if (obsCfg?.enabled) {
+    const obsState = obsStatus?.state ?? "connecting";
+    const obsOk = obsState === "connected";
+    const obsTrouble = obsState !== "connected" && obsState !== "connecting" && obsState !== "off";
+    cards.push({
+      icon: Clapperboard,
+      title: t("overlays.obs.title"),
+      // Connecté : la scène en cours ; sinon l'état (OBS introuvable, mot de passe refusé…).
+      value:
+        obsOk && obsStatus?.currentScene
+          ? `${t("overlays.obs.state.connected")} · ${obsStatus.currentScene}`
+          : t(`overlays.obs.state.${obsState}`),
+      tone: obsTrouble ? "todo" : "neutral",
+      cat: "home",
+      go: openObs,
+      accent: obsOk ? "primary" : undefined,
+      on: { checked: true, onChange: toggleObs },
+    });
+  }
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -408,7 +461,7 @@ ${t("config.proximitySpotterTip")}`,
             <div className="flex items-center gap-3 p-3">
               <button
                 type="button"
-                onClick={() => onOpen(c.cat, c.anchor)}
+                onClick={() => (c.go ? c.go() : onOpen(c.cat, c.anchor))}
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
               >
                 {avatar ? (

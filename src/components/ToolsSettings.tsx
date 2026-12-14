@@ -383,10 +383,10 @@ export function ToolsSettings({ part, highlight = false }: { part?: "launcher" |
 
         {diag && (
           <ul className="divide-y divide-border rounded-md border border-border">
-            {diag.map((d) => {
+            {diag.map((d, i) => {
               const { icon: Icon, className } = STATUS_ICON[d.status] ?? STATUS_ICON.info;
               return (
-                <li key={d.id} className="flex items-start gap-3 p-3">
+                <li key={`${d.id}-${i}`} className="flex items-start gap-3 p-3">
                   <Icon className={`h-5 w-5 mt-0.5 shrink-0 ${className}`} />
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-medium">{t(`tools.diag_${d.id}`)}</p>

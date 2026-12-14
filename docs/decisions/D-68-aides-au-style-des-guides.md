@@ -14,3 +14,10 @@ capture du guide de l'ingénieur). Précise D-62 §5 (bandeau rose réservé aux
    et moi » cite les circuits non officiels ; la Vue d'ensemble se présente comme la page de raccourcis
    des principaux modes et outils.
 4. Bouton haut-parleur dans le bandeau (`ModalSpeechSlot`), lecture sans bandeau ni pied (D-66).
+
+## Révision du 2026-12-13 (refonte sobre)
+
+Le bandeau rose dégradé, la pastille d'icône et le filigrane sont abandonnés (« ia slop »). Les aides
+et tutos gardent leur structure (introduction, points en liste, pied) mais prennent l'en-tête commun
+de D-62 révisée : fond gris `bg-muted`, petite icône primaire, sur-titre gris, titre `font-garage`,
+liseré primaire plein et ombre marquée. Flèches de la visite guidée assorties (bord primaire, fond gris).

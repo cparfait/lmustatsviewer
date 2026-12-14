@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { getLmuCars } from "@/lib/staticData";
+import { useAppStore } from "@/stores/app";
 import { getCarImageSlugSync } from "@/lib/staticData";
 import { live } from "@/lib/api";
 
@@ -31,6 +33,42 @@ function gameImage(carName: string): Promise<string | null> {
     });
   }
   return p;
+}
+
+/**
+ * Jeu lancé : récupère d'avance l'image du jeu de **toutes** les voitures (modèles
+ * de `cars.json` + voitures de la base), une par une, pour qu'elles soient sur le
+ * disque avant d'être affichées. Le backend refuse pendant le lancement du jeu et
+ * garde un échec deux minutes : on refait donc un tour toutes les 2 min 10 s,
+ * pour les seules voitures manquantes, au plus 5 tours par lancement du jeu.
+ */
+export function useGameCarImagePrefetch(gameRunning: boolean) {
+  const dbCars = useAppStore((s) => s.filterOptions?.cars);
+  useEffect(() => {
+    if (!gameRunning) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let round = 0;
+    const run = async () => {
+      round += 1;
+      const models = (await getLmuCars().catch(() => [])).map((c) => c.model);
+      const names = [...new Set([...models, ...(dbCars ?? []).map((c) => c.car)])].filter(
+        (n) => n && !gameResolved.has(n),
+      );
+      for (const n of names) {
+        if (!alive) return;
+        await gameImage(n);
+      }
+      const missing = names.some((n) => !gameResolved.has(n));
+      if (alive && missing && round < 5) timer = setTimeout(run, 130_000);
+    };
+    // Laisse le jeu finir de démarrer avant le premier tour.
+    timer = setTimeout(run, 60_000);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [gameRunning, dbCars]);
 }
 
 export function CarImage({

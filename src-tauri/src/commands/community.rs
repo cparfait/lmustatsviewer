@@ -1399,6 +1399,11 @@ pub struct MyCombo {
     pub car_model: String,
     pub best: f64,
     pub last_played: i64,
+    /// Secteurs de ce meilleur tour (absents si le jeu ne les a pas écrits) :
+    /// écarts par secteur face au record dans la page Classements.
+    pub best_s1: Option<f64>,
+    pub best_s2: Option<f64>,
+    pub best_s3: Option<f64>,
 }
 
 /// Filtres de la page Classements (mêmes règles que le serveur : `session`, `mode`) et
@@ -1448,7 +1453,8 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
     }
     let sql = format!(
         "SELECT s.track, CASE WHEN s.track_course = '' THEN s.track ELSE s.track_course END,
-                r.car_class, r.unique_car_name, l.lap_time, s.timestamp, l.fcompound, l.rcompound
+                r.car_class, r.unique_car_name, l.lap_time, s.timestamp, l.fcompound, l.rcompound,
+                l.s1, l.s2, l.s3
          FROM laps l
          JOIN results r ON r.id = l.result_id AND r.is_player = 1
          JOIN sessions s ON s.id = l.session_id
@@ -1467,12 +1473,13 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
                 r.get::<_, i64>(5)?,
                 r.get::<_, String>(6)?,
                 r.get::<_, String>(7)?,
+                [r.get::<_, Option<f64>>(8)?, r.get::<_, Option<f64>>(9)?, r.get::<_, Option<f64>>(10)?],
             ))
         })
         .map_err(dbe)?;
     let mut map: std::collections::HashMap<(String, String, String), MyCombo> = std::collections::HashMap::new();
     for row in rows {
-        let (track, course, class, car, time, ts, cf, cr) = row.map_err(dbe)?;
+        let (track, course, class, car, time, ts, cf, cr, sec) = row.map_err(dbe)?;
         if is_wet(&cf) || is_wet(&cr) {
             continue;
         }
@@ -1483,10 +1490,18 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
             car_model: car.clone(),
             best: f64::MAX,
             last_played: 0,
+            best_s1: None,
+            best_s2: None,
+            best_s3: None,
         });
         if time < e.best {
             e.best = r3(time);
             e.car_model = car;
+            // Secteurs gardés seulement s'ils sont tous trois connus et positifs.
+            let ok = sec.iter().all(|v| v.is_some_and(|x| x > 0.0));
+            e.best_s1 = if ok { sec[0].map(r3) } else { None };
+            e.best_s2 = if ok { sec[1].map(r3) } else { None };
+            e.best_s3 = if ok { sec[2].map(r3) } else { None };
         }
         e.last_played = e.last_played.max(ts);
     }

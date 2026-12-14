@@ -98,7 +98,7 @@ export function SetupFileImportDialog({
   }
 
   return (
-    <Modal label={t("setups.fileImport.title")} onClose={onClose} className="p-4">
+    <Modal label={t("setups.fileImport.title")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader icon={FileDown} title={t("setups.fileImport.title")} onClose={onClose} />
         <ModalBody className="space-y-3 text-sm">

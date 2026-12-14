@@ -994,6 +994,10 @@ body.cmp-open { overflow: hidden; }
 .tbar-vs { margin-left: auto; font-size: .82rem; }
 .vs-win { color: #16a34a; font-weight: 700; }
 .vs-lose { color: #dc2626; font-weight: 700; }
+/* Écart au 1er coloré selon sa part du record (même règle que l'app). */
+.lb .gap.gap-ok, .gap-ok { color: #16a34a; font-weight: 700; }
+.lb .gap.gap-mid, .gap-mid { color: #d97706; font-weight: 700; }
+.lb .gap.gap-bad, .gap-bad { color: #dc2626; font-weight: 700; }
 .vs-cmp { margin-left: .5rem; }
 /* Œil « Détail » et icône « Comparer » : même rendu que dans l'app. */
 .eye-link, .cmp-link { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; vertical-align: middle; transition: background .15s, color .15s; }
@@ -1184,3 +1188,7 @@ body.cmp-open { overflow: hidden; }
   .su-table td:nth-child(11) { grid-area: btn; padding-left: 0; }
   .su-table td:nth-child(n+7):not(:nth-child(11)) { display: none; }
 }
+
+/* Logos de marques du jeu : variante du thème (cf. carImg dans site.js). */
+[data-theme="light"] .brand-on-dark, :root:not([data-theme="light"]) .brand-on-light { display: none !important; }
+[data-theme="light"] .brand-mono { filter: invert(1); }

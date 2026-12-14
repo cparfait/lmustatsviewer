@@ -5,7 +5,7 @@
 //! (Settings → Controls → Gameplay). Aucun parsing binaire `.bt` n'est requis :
 //! la crate `duckdb` lit ces fichiers directement.
 //!
-//! Structure interne d'un fichier (cf. analyse LMU Telemetry Lab) :
+//! Structure interne d'un fichier :
 //! - table `metadata` (key/value) — pilote, circuit, voiture, type de session…
 //! - table `channelsList` (channelName / frequency / unit) — canaux **continus**
 //! - table `eventsList` (eventName / unit) — canaux **événementiels**

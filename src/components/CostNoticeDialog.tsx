@@ -30,26 +30,23 @@ export function CostNoticeDialog() {
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" />
         {/* Centrage par le conteneur : l'animation d'apparition remplace `transform`. */}
         <DialogPrimitive.Content className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center p-4 outline-none">
-          <div className="animate-tour-pop-in pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl bg-card shadow-2xl ring-2 ring-primary/80">
+          <div className="animate-tour-pop-in pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.85)] ring-2 ring-primary">
             {/* ── Bandeau : icône, sur-titre, titre, fermer ── */}
-            <div className="relative overflow-hidden bg-primary px-5 pb-4 pt-5 text-primary-foreground">
-              <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12]">
-                <Coins className="h-32 w-32" />
-              </div>
+            <div className="relative overflow-hidden border-b border-border bg-muted px-5 pb-3.5 pt-4 text-foreground">
               <div className="relative flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30">
-                  <Coins className="h-6 w-6" />
+                <div className="flex h-8 shrink-0 items-center text-primary">
+                  <Coins className="h-5 w-5" />
                 </div>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <p className="text-xs">{t(k("eyebrow"))}</p>
-                  <DialogPrimitive.Title className="text-lg font-bold leading-snug sm:text-xl">
+                <div className="min-w-0 flex-1 pt-0">
+                  <p className="text-xs text-muted-foreground">{t(k("eyebrow"))}</p>
+                  <DialogPrimitive.Title className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">
                     {t("config.costNotice.title")}
                   </DialogPrimitive.Title>
                 </div>
                 <button
                   type="button"
                   onClick={() => answer(false)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   aria-label={t("config.costNotice.cancel")}
                 >
                   <X className="h-4 w-4" />

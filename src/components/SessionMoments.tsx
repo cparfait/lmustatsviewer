@@ -3,8 +3,11 @@ import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { eventsForSession, type LiveEvent } from "@/lib/liveEvents";
+import type { ContactDossier } from "@/lib/contactDossier";
+import type { TFunction } from "i18next";
 import { loadEvents, useEventsStore } from "@/lib/useLiveEvents";
 import { cn } from "@/lib/utils";
+import { TITLE_PANEL } from "@/lib/titles";
 
 /** Pastille de couleur par sorte d'événement ; le texte reste neutre. */
 const DOT: Record<LiveEvent["kind"], string> = {
@@ -16,6 +19,20 @@ const DOT: Record<LiveEvent["kind"], string> = {
   trackLimits: "bg-amber-500",
   offTrack: "bg-violet-500",
 };
+
+/** Les faits d'un contact en une ligne : « avec X, voiture derrière · … ». */
+export function dossierLine(d: ContactDossier, t: TFunction): string {
+  const parts: string[] = [];
+  const where = d.where ? t(`sessionDetail.dWhere_${d.where}`) : "";
+  if (d.other) parts.push(where ? t("sessionDetail.dWithWhere", { name: d.other, where }) : t("sessionDetail.dWith", { name: d.other }));
+  else if (where) parts.push(where);
+  if (d.closingKmh != null && Math.abs(d.closingKmh) >= 3) parts.push(t("sessionDetail.dClosing", { v: `${d.closingKmh > 0 ? "+" : ""}${d.closingKmh}` }));
+  parts.push(t("sessionDetail.dSpeed", { v: d.speedKmh }));
+  parts.push(d.brakingS > 0 ? t("sessionDetail.dBraking", { s: d.brakingS.toFixed(1) }) : t("sessionDetail.dNoBrake"));
+  if (d.blueS != null) parts.push(t("sessionDetail.dBlue", { s: d.blueS }));
+  if (d.offTrack) parts.push(t("sessionDetail.dOff"));
+  return parts.join(" · ");
+}
 
 /**
  * Temps forts et incidents enregistrés en direct pendant cette séance
@@ -42,7 +59,7 @@ export function SessionMoments({ track, timestamp, durationS, isRace }: { track:
   return (
     <Card className="mb-4">
       <CardContent className="p-4 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold flex items-center gap-2">
+        <h3 className={`flex items-center gap-2 ${TITLE_PANEL}`}>
           <Sparkles className="h-4 w-4 text-primary" />
           {t("sessionDetail.moments")}
         </h3>
@@ -55,6 +72,7 @@ export function SessionMoments({ track, timestamp, durationS, isRace }: { track:
               <span>
                 {t(`live.incident.${e.kind === "start" && (e.value ?? 0) < 0 ? "startLost" : e.kind}`, { name: e.detail ?? "", count: Math.abs(e.value ?? 0) })}
                 {n > 1 && <span className="ml-1.5 text-muted-foreground tabular-nums">×{n}</span>}
+                {e.dossier && <span className="block text-xs text-muted-foreground">{dossierLine(e.dossier, t)}</span>}
               </span>
             </li>
           ))}

@@ -17,6 +17,7 @@ import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
 import { pendingEntries } from "@/lib/whatsNew";
 import { cn } from "@/lib/utils";
+import { TITLE_PANEL } from "@/lib/titles";
 
 const LANG_MAP: Record<string, string> = {
   fr: "fr",
@@ -263,7 +264,7 @@ function KindList({ kind, items, lang }: { kind: ChangelogSectionKind; items: Ch
 
   return (
     <div>
-      <h3 className="text-xs text-muted-foreground">
+      <h3 className={TITLE_PANEL}>
         {meta.icon} {t(`changelog.${kind}`)} · {items.length}
       </h3>
       <ul className="flex flex-col divide-y divide-border/40">

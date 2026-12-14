@@ -81,7 +81,7 @@ function PronunciationModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal label={t("config.pronTitle")} onClose={close} className="p-4">
+    <Modal label={t("config.pronTitle")} onClose={close} speech={false} className="p-4">
       <ModalCard size="md">
         <ModalHeader icon={SpellCheck} title={t("config.pronTitle")} subtitle={t("config.pronHelp")} onClose={close} />
         <div className="space-y-2 overflow-y-auto px-5 py-4">

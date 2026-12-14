@@ -309,18 +309,18 @@ export function GuidedTour() {
         )}
         <div
           // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
-          className="animate-tour-pop-in relative rounded-2xl bg-card ring-2 ring-primary/80"
+          className="animate-tour-pop-in relative rounded-2xl bg-card ring-2 ring-primary"
           style={{
             boxShadow:
-              "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
+              "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
           }}
         >
-          {/* Flèche vers l'élément entouré (couleur du bandeau, ou du pied si la bulle est au-dessus). */}
+          {/* Flèche vers l'élément entouré (fond de l'en-tête, ou du pied si la bulle est au-dessus). */}
           {anchor && (
             <span
               className={cn(
                 "absolute z-0 h-3.5 w-3.5 rotate-45",
-                below ? "-top-[8px] bg-primary" : "-bottom-[8px] border-b-2 border-r-2 border-primary/80 bg-muted",
+                below ? "-top-[8px] border-l-2 border-t-2 border-primary bg-muted" : "-bottom-[8px] border-b-2 border-r-2 border-primary bg-muted",
               )}
               style={{ left: arrowLeft - 7 }}
             />
@@ -332,8 +332,8 @@ export function GuidedTour() {
               className={cn(
                 "absolute z-0 h-4 w-4 rotate-45 bg-card",
                 guideSide === "left"
-                  ? "-left-[9px] border-b-2 border-l-2 border-primary/80"
-                  : "-right-[9px] border-r-2 border-t-2 border-primary/80",
+                  ? "-left-[9px] border-b-2 border-l-2 border-primary"
+                  : "-right-[9px] border-r-2 border-t-2 border-primary",
               )}
               style={{ top: `max(24px, calc(100% - ${Math.round(GUIDE_H * 0.62)}px))` }}
             />
@@ -341,20 +341,16 @@ export function GuidedTour() {
 
           <div className="relative flex flex-col overflow-hidden rounded-2xl" style={{ maxHeight }}>
             {/* ── Bandeau : icône, étape, titre, voix, fermer ───────────────── */}
-            <div className="relative shrink-0 overflow-hidden bg-primary px-4 pb-4 pt-5 text-primary-foreground sm:px-6">
-              {/* Grande icône décorative, en filigrane. */}
-              <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32">
-                {slide.icon}
-              </div>
+            <div className="relative shrink-0 overflow-hidden border-b border-border bg-muted px-4 pb-3.5 pt-4 text-foreground sm:px-6">
               <div className="relative flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
+                <div className="flex h-8 shrink-0 items-center text-primary [&_svg]:h-5 [&_svg]:w-5">
                   {slide.icon}
                 </div>
-                <div className="min-w-0 flex-1 pt-0.5">
+                <div className="min-w-0 flex-1 pt-0">
                   <p className="text-xs text-muted-foreground">
                     {t("tour.stepOf", { n: step + 1, total })}
                   </p>
-                  <h2 id="tour-title" className="text-lg font-bold leading-snug sm:text-2xl">
+                  <h2 id="tour-title" className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">
                     {t(`tour.${slide.key}Title`)}
                   </h2>
                 </div>
@@ -362,7 +358,7 @@ export function GuidedTour() {
                   <button
                     type="button"
                     onClick={toggleVoice}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     aria-label={voiceOn ? t("tour.voiceOn") : t("tour.voiceOff")}
                     aria-pressed={voiceOn}
                     title={voiceOn ? t("tour.voiceOn") : t("tour.voiceOff")}
@@ -386,7 +382,7 @@ export function GuidedTour() {
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     aria-label={t("tour.skip")}
                   >
                     <X className="h-4 w-4" />
@@ -405,7 +401,7 @@ export function GuidedTour() {
                     aria-current={i === step ? "step" : undefined}
                     className={cn(
                       "h-1.5 flex-1 rounded-full transition-colors",
-                      i <= step ? "bg-white" : "bg-white/25 hover:bg-white/45",
+                      i <= step ? "bg-primary" : "bg-muted hover:bg-muted-foreground/40",
                     )}
                   />
                 ))}

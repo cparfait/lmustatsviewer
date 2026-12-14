@@ -11,6 +11,7 @@ import { isMulticlass } from "@/lib/livePosition";
 import { relativeView } from "@/lib/overlayCalc";
 import type { WidgetProps } from "./types";
 import { toneColor, useOverlayLook } from "@/components/overlay/look";
+import { CompoundTag } from "./CompoundTag";
 
 /** Voiture avec un tour d'avance / de retard sur le joueur. */
 const LAP_AHEAD = "#fb923c";
@@ -70,6 +71,11 @@ export function RelativeWidget({ data, content, accent, t, rows: side = 3 }: Wid
                     <td className="w-7 py-0.5 text-center text-[9px] font-bold text-amber-400">
                       {content.pitFlag !== false && s.in_pits ? "PIT" : ""}
                     </td>
+                    {content.compound === true && (
+                      <td className="w-7 py-0.5 text-center font-mono text-[9px] font-bold">
+                        <CompoundTag s={s} />
+                      </td>
+                    )}
                     {content.lastLap === true && (
                       <td className="py-0.5 pl-1 text-right font-mono text-white/55 tabular-nums">
                         {fmtLap(s.last_lap_time)}

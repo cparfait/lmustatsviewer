@@ -42,35 +42,32 @@ export function GuideCard({
   return (
     <Modal label={title} onClose={onClose} className="z-[60] bg-black/70 p-4">
       <div
-        className="animate-tour-pop-in relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-2xl bg-card ring-2 ring-primary/80"
+        className="animate-tour-pop-in relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-2xl bg-card ring-2 ring-primary"
         style={{
           boxShadow:
-            "0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 0 48px 4px color-mix(in oklab, var(--color-primary) 35%, transparent), 0 25px 50px -12px rgba(0,0,0,0.6)",
+            "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
         }}
       >
         <div className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl">
           {/* ── Bandeau : jamais lu à voix haute, seul le contenu l'est ── */}
-          <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/70 px-5 pb-4 pt-4 text-primary-foreground">
-            <div className="pointer-events-none absolute -right-4 -top-6 rotate-12 opacity-[0.12] [&_svg]:h-32 [&_svg]:w-32" aria-hidden>
-              {icon}
-            </div>
+          <div className="relative shrink-0 overflow-hidden border-b border-border bg-muted px-5 pb-3.5 pt-3.5 text-foreground">
             <div className="relative flex items-start gap-3 pr-20" data-no-speech>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-inner ring-1 ring-white/30 [&_svg]:h-6 [&_svg]:w-6">
+              <div className="flex h-8 shrink-0 items-center text-primary [&_svg]:h-5 [&_svg]:w-5">
                 {icon}
               </div>
-              <div className="min-w-0 flex-1 pt-0.5">
+              <div className="min-w-0 flex-1 pt-0">
                 {eyebrow && (
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-foreground/75">{eyebrow}</p>
+                  <p className="text-xs text-muted-foreground">{eyebrow}</p>
                 )}
-                <h2 className="text-lg font-bold leading-snug">{title}</h2>
+                <h2 className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">{title}</h2>
               </div>
             </div>
             <div className="absolute right-3 top-3 flex items-center gap-1">
-              <ModalSpeechSlot className="text-primary-foreground/85 hover:bg-white/15 hover:text-primary-foreground [&_svg]:text-current" />
+              <ModalSpeechSlot className="text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:text-current" />
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-primary-foreground/85 transition-colors hover:bg-white/15 hover:text-primary-foreground"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 aria-label={t("coach.close")}
               >
                 <X className="h-4 w-4" />

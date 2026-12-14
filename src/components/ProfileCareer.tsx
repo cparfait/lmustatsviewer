@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { isTauri, queries, type CareerRace } from "@/lib/api";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { filterRaces, highlights, recurring, summarize, type OnlineFilter } from "@/lib/career";
+import { CareerFactsCard } from "@/components/CareerFactsCard";
 
 /** Icône de chaque temps fort. */
 const HL_ICON = { win: Trophy, bestFinish: Medal, mostGained: TrendingUp, longest: Timer } as const;
@@ -161,6 +162,8 @@ export function ProfileCareer() {
           </Card>
         </div>
       )}
+      {/* Anecdotes de la période (toutes séances, mêmes filtres). */}
+      <CareerFactsCard online={online} cls={cls} from={period.from} to={period.to} />
     </section>
   );
 }

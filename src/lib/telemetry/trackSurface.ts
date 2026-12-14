@@ -10,7 +10,7 @@
  * - `Track Edge`    = demi‑largeur de piste au point courant (mètres ; on prend
  *   sa valeur absolue).
  *
- * Méthode reprise de **LMU Telemetry Lab** (`processGeometry`) : on part de la
+ * Méthode : on part de la
  * trajectoire GPS d'un seul tour (le plus rapide), et pour chaque point on
  * décale le long de la normale pour obtenir les deux bords :
  *

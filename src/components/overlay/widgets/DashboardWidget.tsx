@@ -9,6 +9,7 @@ import { fmtLap, positionStat } from "@/components/overlay/format";
 import { trackStint } from "@/components/overlay/stintTracker";
 import type { LiveData } from "@/lib/api";
 import type { WidgetProps } from "./types";
+import { finishEstimate } from "@/lib/overlayExtras";
 
 /** « 1:23:45 » / « 12:05 ». */
 function fmtClock(sec: number): string {
@@ -35,6 +36,7 @@ export function DashboardWidget({ data, content, accent, t }: WidgetProps) {
   const tel = data.telemetry;
   const stint = trackStint(data);
   const left = remaining(data, t);
+  const fin = content.finish === true ? finishEstimate(data) : null;
   return (
     <Panel accent={accent} style={{ width: 340 }}>
       <PanelHeader accent={accent} icon={LayoutGrid} title={t("overlays.items.dashboard.title")} />
@@ -71,6 +73,30 @@ export function DashboardWidget({ data, content, accent, t }: WidgetProps) {
           />
         )}
       </div>
+      {fin && (
+        // Course au temps : tours qu'il reste à boucler, tour en plus, carburant d'un tour.
+        <div className="flex flex-wrap items-baseline gap-x-2 border-t border-white/10 px-3 py-1.5 text-[11px]">
+          <span className="text-[9px] uppercase tracking-wide text-white/45">{t("overlays.extras.finishLabel")}</span>
+          <span className="font-mono font-semibold">{t("overlays.extras.finishLaps", { count: fin.lapsLeft })}</span>
+          {fin.extraLap && <span className="font-bold text-amber-400">{t("overlays.extras.finishExtra")}</span>}
+          {fin.tight && <span className="text-white/55">{t("overlays.extras.finishTight")}</span>}
+          <span className="text-white/55">{t("overlays.extras.finishLeader", { count: fin.leaderLapsLeft })}</span>
+          {fin.fuelNeeded != null ? (
+            // Besoin pour finir, et la marge à bord : rouge s'il en manque, ambre sous un tour.
+            <span
+              className={`ml-auto font-mono ${
+                fin.fuelMargin == null ? "text-white/55"
+                  : fin.fuelMargin < 0 ? "font-bold text-red-400"
+                  : fin.fuelPerLap != null && fin.fuelMargin < fin.fuelPerLap ? "text-amber-400"
+                  : "text-emerald-400"
+              }`}
+            >
+              {t("overlays.extras.finishNeed", { fuel: fin.fuelNeeded.toFixed(1) })}
+              {fin.fuelMargin != null && ` (${fin.fuelMargin >= 0 ? "+" : "−"}${Math.abs(fin.fuelMargin).toFixed(1)})`}
+            </span>
+          ) : null}
+        </div>
+      )}
     </Panel>
   );
 }

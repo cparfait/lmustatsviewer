@@ -10,8 +10,9 @@
 //! - catalogue `GET /rest/race/car` (liste des livrées), lu une fois par lancement
 //!   de l'app ; la voiture est retrouvée par son nom de modèle ;
 //! - image téléchargée **une seule fois**, mise en cache dans
-//!   `app_data_dir/car-images/` (jamais embarquée dans l'installeur : rendus
-//!   sous droits Studio 397 / constructeurs) ;
+//!   `app_data_dir/car-images/`. Les rendus livrés dans `public/cars/` sont
+//!   eux-mêmes des rendus du jeu depuis D-75 (choix de Cris, droits du studio et
+//!   des constructeurs assumés) ;
 //! - jeu fermé : seul le cache répond ; un échec est mémorisé deux minutes
 //!   (pas de requête à chaque affichage) ;
 //! - jeu lancé depuis moins d'une minute, ou en chargement : rien n'est demandé

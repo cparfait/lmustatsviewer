@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Génère les volants optimisés (public/steering_wheels/*.webp).
 
-Source : les PNG de volants par voiture de la V1 / LMU Telemetry Lab (~45 Mo,
+Source : les PNG de volants par voiture de la V1 (~45 Mo,
 trop lourds pour l'app auto-update). On les redimensionne à 256 px et on les
 encode en WebP (transparence conservée) → ~0,5 Mo pour ~36 voitures.
 

@@ -1,0 +1,98 @@
+{
+  "adess": {
+    "light": false,
+    "mono": true
+  },
+  "alpine": {
+    "light": true,
+    "mono": false
+  },
+  "astonmartin": {
+    "light": true,
+    "mono": false
+  },
+  "bmw": {
+    "light": true,
+    "mono": false
+  },
+  "cadillac": {
+    "light": true,
+    "mono": false
+  },
+  "chevrolet": {
+    "light": false,
+    "mono": false
+  },
+  "corvette": {
+    "light": false,
+    "mono": false
+  },
+  "duqueine": {
+    "light": false,
+    "mono": false
+  },
+  "ferrari": {
+    "light": false,
+    "mono": false
+  },
+  "ford": {
+    "light": false,
+    "mono": false
+  },
+  "genesis": {
+    "light": true,
+    "mono": false
+  },
+  "ginetta": {
+    "light": false,
+    "mono": false
+  },
+  "glickenhaus": {
+    "light": false,
+    "mono": false
+  },
+  "isottafraschini": {
+    "light": true,
+    "mono": false
+  },
+  "lamborghini": {
+    "light": false,
+    "mono": false
+  },
+  "lexus": {
+    "light": true,
+    "mono": false
+  },
+  "ligier": {
+    "light": true,
+    "mono": false
+  },
+  "mclaren": {
+    "light": false,
+    "mono": false
+  },
+  "mercedes": {
+    "light": false,
+    "mono": false
+  },
+  "oreca": {
+    "light": true,
+    "mono": false
+  },
+  "peugeot": {
+    "light": false,
+    "mono": false
+  },
+  "porsche": {
+    "light": false,
+    "mono": false
+  },
+  "toyota": {
+    "light": true,
+    "mono": false
+  },
+  "vanwall": {
+    "light": true,
+    "mono": false
+  }
+}

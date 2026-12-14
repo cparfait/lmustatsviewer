@@ -1,9 +1,8 @@
 /**
- * Reconstruction de l'altitude (Z) du circuit — porté de LMU Telemetry Lab
- * (`elevation_service.compute_z` + `track_db.find_track_in_registry`).
+ * Reconstruction de l'altitude (Z) du circuit
  *
- * Les fichiers `.duckdb` de LMU ne contiennent PAS de canal d'altitude. Le Lab
- * (et nous) reconstruit un profil d'élévation plausible à partir :
+ * Les fichiers `.duckdb` de LMU ne contiennent PAS de canal d'altitude. On
+ * reconstruit donc un profil d'élévation plausible à partir :
  *  - d'une base de **profils de référence par circuit/tracé** (distance→altitude,
  *    écrits à la main → `trackElevation.json`),
  *  - de la distance au tour (`Lap Dist`), interpolée + correction de boucle +

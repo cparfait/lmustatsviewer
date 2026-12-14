@@ -1,5 +1,7 @@
 /**
- * Changement de scène OBS automatique (page Overlays, sous les widgets) : l'app
+ * Parcours principal de la carte OBS (`ObsSettings`), en 3 étapes : ① relier
+ * l'app à OBS, ② créer les scènes (capture du jeu + widgets), ③ choisir la scène
+ * de chaque moment. L'app
  * bascule la scène d'OBS selon le moment de la séance (menus, garage, piste,
  * replay, après le damier, pause). Désactivé par défaut.
  *
@@ -10,18 +12,21 @@
  * moment (`src-tauri/src/commands/obs_scenes.rs`).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Clapperboard, Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Wand2 } from "lucide-react";
+import { Step } from "@/components/WidgetServerSettings";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { isTauri } from "@/lib/api";
+import { ensureWidgetServer } from "@/lib/widgetServer";
 import {
   OBS_DEFAULT_PORT,
   OBS_MOMENTS,
+  buildObsPlan,
+  obsSceneSetup,
   obsScenes,
   type ObsConfig,
   type ObsMoment,
@@ -29,7 +34,7 @@ import {
   type ObsStatus,
 } from "@/lib/obsScenes";
 
-const STATE_TONE: Record<ObsState, string> = {
+export const STATE_TONE: Record<ObsState, string> = {
   off: "bg-muted text-muted-foreground",
   connecting: "bg-muted text-muted-foreground",
   connected: "bg-emerald-500/15 text-emerald-600",
@@ -39,7 +44,14 @@ const STATE_TONE: Record<ObsState, string> = {
   error: "bg-amber-500/15 text-amber-600",
 };
 
-export function ObsSceneSettings() {
+export function ObsSceneSettings({
+  onStateChange,
+  toggleRef,
+}: {
+  onStateChange?: (state: ObsState) => void;
+  /** Interrupteur on / off posé dans l'en-tête de la carte OBS (`ObsSettings`). */
+  toggleRef?: MutableRefObject<((on: boolean) => void) | null>;
+}) {
   const { t } = useTranslation();
   const [cfg, setCfg] = useState<ObsConfig>({ enabled: false, port: OBS_DEFAULT_PORT, scenes: {} });
   const [hasPassword, setHasPassword] = useState(false);
@@ -48,7 +60,7 @@ export function ObsSceneSettings() {
   const [status, setStatus] = useState<ObsStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [createNote, setCreateNote] = useState("");
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -78,6 +90,35 @@ export function ObsSceneSettings() {
       }
     } catch (e) {
       setNote(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Crée les 6 scènes dans OBS (capture du jeu, overlays de l'app) et relie chaque moment.
+  const createScenes = async () => {
+    setBusy(true);
+    setCreateNote("");
+    try {
+      const server = await ensureWidgetServer();
+      const [w, h] = await obsSceneSetup.canvasSize();
+      const plan = buildObsPlan({
+        canvas: { w, h },
+        widgetBase: server.url.replace(/\/+$/, ""),
+        sceneName: (m) => `LMU · ${t(`overlays.obs.moments.${m}`).replace(/\s*\(.*\)$/, "")}`,
+        overlayTitle: (id) => t(`overlays.items.${id}.title`),
+        bigText: (m) => t(`overlays.obs.bigText.${m}`),
+      });
+      const r = await obsSceneSetup.create(plan);
+      const fresh = await obsScenes.get();
+      setCfg({ enabled: fresh.enabled, port: fresh.port, scenes: fresh.scenes ?? {} });
+      setCreateNote(
+        r.error
+          ? t("overlays.obs.createError", { error: r.error })
+          : t("overlays.obs.createDone", { created: r.created.length, existing: r.existing.length }),
+      );
+    } catch (e) {
+      setCreateNote(t("overlays.obs.createError", { error: String(e) }));
     } finally {
       setBusy(false);
     }
@@ -121,6 +162,7 @@ export function ObsSceneSettings() {
   };
 
   const state: ObsState = cfg.enabled ? (status?.state ?? "connecting") : "off";
+  useEffect(() => onStateChange?.(state), [state, onStateChange]);
   const obsList = status?.scenes ?? [];
   const sceneOptions = (current?: string) => {
     const opts = [{ value: "", label: t("overlays.obs.doNothing") }];
@@ -132,48 +174,34 @@ export function ObsSceneSettings() {
     return opts;
   };
 
+  const connected = state === "connected";
+  if (toggleRef) toggleRef.current = (v: boolean) => void save({ ...cfg, enabled: v, port: portValue() });
+
   return (
-    <Card className="space-y-4 p-4">
-      <button
-        type="button"
-        className="flex w-full items-start gap-3 text-left"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-      >
-        <Clapperboard className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-            {t("overlays.obs.title")}
+    <div className="space-y-3">
+      {/* ① Relier l'app à OBS (serveur WebSocket) */}
+      <Step n={1} title={t("overlays.obsGroup.step1")}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{t("overlays.obs.enableHint")}</p>
+          <div className="flex items-center gap-2">
             {cfg.enabled && (
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATE_TONE[state]}`}>
                 {t(`overlays.obs.state.${state}`)}
               </span>
             )}
-          </h3>
-          <p className="text-sm text-muted-foreground">{t("overlays.obs.desc")}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-          {expanded ? t("overlays.web.hide") : t("overlays.web.show")}
-          <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
-            <p className="text-xs text-muted-foreground">{t("overlays.obs.enableHint")}</p>
-            <div className="flex items-center gap-2">
-              {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            {/* Sans en-tête pour la porter (utilisation seule) : l'interrupteur reste ici. */}
+            {!toggleRef && (
               <Switch
                 checked={cfg.enabled}
                 disabled={busy}
                 onCheckedChange={(v: boolean) => void save({ ...cfg, enabled: v, port: portValue() })}
               />
-            </div>
+            )}
           </div>
-
-          <div className="space-y-2 rounded-md border border-border p-3">
-            <p className="text-sm font-medium">{t("overlays.obs.access")}</p>
+        </div>
+        {cfg.enabled && (
+          <>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-xs text-muted-foreground" htmlFor="obs-port">
                 {t("overlays.obs.port")}
@@ -213,39 +241,53 @@ export function ObsSceneSettings() {
               )}
             </div>
             <p className="text-xs text-muted-foreground">{t("overlays.obs.obsHint")}</p>
-            {note && <p className="text-xs text-muted-foreground">{note}</p>}
-          </div>
+          </>
+        )}
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      </Step>
 
-          <div className="space-y-2 rounded-md border border-border p-3">
-            <p className="text-sm font-medium">{t("overlays.obs.mapping")}</p>
-            {obsList.length === 0 && <p className="text-xs text-muted-foreground">{t("overlays.obs.scenesEmpty")}</p>}
-            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-              {OBS_MOMENTS.map((m) => (
-                <label key={m} className="flex items-center justify-between gap-2 text-sm">
-                  <span className={status?.moment === m && state === "connected" ? "font-semibold text-primary" : ""}>
-                    {t(`overlays.obs.moments.${m}`)}
-                  </span>
-                  <Select
-                    value={cfg.scenes[m] ?? ""}
-                    onValueChange={(v) => setScene(m, v)}
-                    ariaLabel={t(`overlays.obs.moments.${m}`)}
-                    className="h-8 w-52 px-2.5 text-xs"
-                    options={sceneOptions(cfg.scenes[m])}
-                  />
-                </label>
-              ))}
-            </div>
-            {state === "connected" && status?.currentScene && (
-              <p className="text-xs text-muted-foreground">
-                {t("overlays.obs.current", { scene: status.currentScene })}
-              </p>
-            )}
-            {state === "connected" && status?.manual && (
-              <p className="text-xs text-amber-600">{t("overlays.obs.manual")}</p>
-            )}
-          </div>
+      {/* ② Créer les scènes (capture du jeu + widgets de l'app) */}
+      <Step n={2} title={t("overlays.obsGroup.step2")}>
+        {/* Bouton toujours à sa place (grisé tant qu'OBS n'est pas connecté) : la carte
+            ne saute pas quand la connexion s'établit. */}
+        <div className="flex min-h-8 flex-wrap items-center gap-3">
+          <Button size="sm" className="w-fit gap-1.5" disabled={busy || !connected} onClick={() => void createScenes()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+            {t("overlays.obs.createScenes")}
+          </Button>
+          {!cfg.enabled && <span className="text-xs text-amber-600">{t("overlays.obsGroup.needConnection")}</span>}
         </div>
-      )}
-    </Card>
+        <p className="text-xs text-muted-foreground">{t("overlays.obs.createHint")}</p>
+        {createNote && <p className="text-xs text-muted-foreground">{createNote}</p>}
+      </Step>
+
+      {/* ③ La scène de chaque moment : l'app bascule toute seule */}
+      <Step n={3} title={t("overlays.obsGroup.step3")}>
+        <p className="text-xs text-muted-foreground">{t("overlays.obsGroup.step3Hint")}</p>
+        {obsList.length === 0 && <p className="text-xs text-muted-foreground">{t("overlays.obs.scenesEmpty")}</p>}
+        {/* Une seule colonne, chaque liste collée à son moment : en deux colonnes
+            étirées, la liste de gauche se lisait avec le libellé de droite. */}
+        <div className="grid w-fit grid-cols-[auto_13rem] items-center gap-x-3 gap-y-2">
+          {OBS_MOMENTS.map((m) => (
+            <label key={m} className="contents text-sm">
+              <span className={"text-sm " + (status?.moment === m && connected ? "font-semibold text-primary" : "")}>
+                {t(`overlays.obs.moments.${m}`)}
+              </span>
+              <Select
+                value={cfg.scenes[m] ?? ""}
+                onValueChange={(v) => setScene(m, v)}
+                ariaLabel={t(`overlays.obs.moments.${m}`)}
+                className="h-8 w-full px-2.5 text-xs"
+                options={sceneOptions(cfg.scenes[m])}
+              />
+            </label>
+          ))}
+        </div>
+        {connected && status?.currentScene && (
+          <p className="text-xs text-muted-foreground">{t("overlays.obs.current", { scene: status.currentScene })}</p>
+        )}
+        {connected && status?.manual && <p className="text-xs text-amber-600">{t("overlays.obs.manual")}</p>}
+      </Step>
+    </div>
   );
 }

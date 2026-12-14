@@ -409,7 +409,8 @@ describe("site public servi par le même service", () => {
     assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com https:\/\/cparfait\.goatcounter\.com;/);
     assert.equal((await ctx.app.request("/assets/site.js")).status, 200);
     assert.equal((await ctx.app.request("/data/cars.json")).status, 200);
-    assert.equal((await ctx.app.request("/logos/ferrari.png")).status, 200);
+    assert.equal((await ctx.app.request("/logos/game/ferrari.webp")).status, 200);
+    assert.equal((await ctx.app.request("/logos/game/index.json")).status, 200);
     // Drapeaux de pays : chargeables par l'app (autre origine) ; le reste reste « same-origin ».
     const flag = await ctx.app.request("/cflags/fr.svg");
     assert.equal(flag.status, 200);

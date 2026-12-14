@@ -15,7 +15,7 @@ s'applique aussi à Nina.
 3. **Catalogue.** `fr_FR-nina` dans `TTS_VOICES` (`assets.rs`), taille et empreinte à relever à la
    fin de l'entraînement. Phrases préparées : son propre paquet (`piper-pack-fr_FR-nina-v1.zip`).
 4. **Choix.** Config › La voix : une carte **Nina** entre Derek et Allan, seulement dans les
-   langues où elle existe (français, anglais depuis le 2026-12-13 ; `NINA_VOICES`, `lib/voicePersona.ts`).
+   langues où elle existe (toutes depuis le 2026-12-14, portugais du Portugal et du Brésil séparés ; `NINA_VOICES`, `lib/voicePersona.ts`).
    Réglage `voice_persona` (`derek` / `nina`). Sans mention « voix féminine » sur la carte
    (demande du mainteneur). Portrait dessiné par le mainteneur (`src/assets/voices/nina.webp`).
 5. **Repli.** Nina choisie mais pas encore téléchargée : Derek parle (`pick_voice`, `tts.rs`).
@@ -24,7 +24,9 @@ s'applique aussi à Nina.
    (≈ 2 $ par langue au tarif Pro, ≈ 2,70 $ en dépassement).
    Voix choisies le 2026-12-13 : Skylar (en), Marta (es), Marlene (de), Elena (it), Mariana (pt-PT),
    Larissa (pt-BR) — `scripts/voice-train/nina-toutes.mjs`, entraînement `queue-nina.sh` (300 époques
-   pour un premier jet). Anglais livré au catalogue le 2026-12-13 (`en_US-nina`).
+   pour un premier jet). Anglais livré au catalogue le 2026-12-13 (`en_US-nina`), les cinq autres le 2026-12-14
+   (`es_ES-nina`, `de_DE-nina`, `it_IT-nina`, `pt_PT-nina`, `pt_BR-nina`). Portugais : clé `pt-PT` de
+   `NINA_VOICES`, choisie d'après la langue de l'app quand la couche voix ne donne que « pt ».
 7. **Écouter avant de choisir** (mainteneur, 2026-12-13). Un extrait par voix est livré avec l'app
    (`src/assets/voices/samples/<voix>.ogg`, ≈ 30 Ko, fabriqué avec la voix entraînée ;
    `lib/voiceSamples.ts`) : bouton « Écouter » sur les cartes Derek et Nina, tant que la voix n'est

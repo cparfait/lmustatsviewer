@@ -10,15 +10,20 @@
  * lecture) vient de `TelemetryView` : cette vue n'est qu'une autre mise en page.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ChevronLeft, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, PanelRightClose, PanelRightOpen, Pause, Play } from "lucide-react";
+import { ArrowLeft, ChevronLeft, Repeat, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, PanelRightClose, PanelRightOpen, Pause, Play, Loader2 } from "lucide-react";
 import { TelemetryChart, type TelemetrySeries } from "@/components/telemetry/TelemetryChart";
 import { TrackMap } from "@/components/telemetry/TrackMap";
 import { TyreCard } from "@/components/telemetry/TyreCard";
 import { StudioMap } from "./StudioMap";
 import { StudioRadar } from "./StudioRadar";
+
+// Three.js n'est chargé qu'à l'ouverture de la vue 3D.
+const StudioMap3D = lazy(() => import("./StudioMap3D").then((m) => ({ default: m.StudioMap3D })));
+import type { BrakeMark, CamMode } from "./StudioMap3D";
 import { distanceGapAt, indexAtOrAfter, makeProjection, projectPoints } from "@/lib/telemetry/studioGeom";
+import { LINE_MODES, type LineMode } from "@/lib/telemetry/studio3d";
 import { drivingRadar, focusGroups } from "@/lib/telemetry/drivingRadar";
 import { brakeZoneEvidence, type BrakeZoneEvidence } from "@/lib/telemetry/brakeZone";
 import type { CornerAnalysis, LapAnalysis } from "@/lib/telemetry/analysis";
@@ -44,6 +49,8 @@ export interface StudioProps {
   compare: { map: Record<string, number[]>; delta: number[] } | null;
   analysis: LapAnalysis | null;
   trackSurface: TrackSurface | null;
+  /** Altitude reconstruite (m) de chaque échantillon de `data` (vue 3D). */
+  elevation: number[];
   /** Position affichée (survol compris quand la lecture est arrêtée). */
   idx: number;
   /** Tête de lecture seule : centre de la fenêtre des courbes (jamais la souris). */
@@ -98,14 +105,27 @@ export function TelemetryStudio(p: StudioProps) {
   const ch = (d: TelemetryChannelData | null, name: string): number[] =>
     d?.channels.find((c) => c.name === name)?.values[0] ?? [];
   const wheel = (name: string): number[][] => data.channels.find((c) => c.name === name)?.values ?? [];
+  // Tableaux stables d'un rendu à l'autre (calculs de la vue 3D mémorisés dessus).
+  const wheelSpeed = useMemo(() => data.channels.find((c) => c.name === "Wheel Speed")?.values, [data]);
+  const suspPos = useMemo(() => data.channels.find((c) => c.name === "Susp Pos")?.values, [data]);
+  const refWheelSpeed = useMemo(() => refData?.channels.find((c) => c.name === "Wheel Speed")?.values ?? null, [refData]);
+  const refSusp = useMemo(() => refData?.channels.find((c) => c.name === "Susp Pos")?.values ?? null, [refData]);
+  const refSpeed = useMemo(() => refData?.channels.find((c) => c.name === "Ground Speed")?.values[0] ?? null, [refData]);
 
   const [tab, setTab] = useState<"telemetry" | "tyres" | "analysis">("telemetry");
   // Panneau des courbes : étroit par défaut (la carte garde la place, circuit entier visible), élargi à la demande.
   const [panelOpen, setPanelOpen] = usePageState<boolean>("telemetry.studioPanel", false);
   const [axis, setAxis] = useState<"dist" | "time">("dist");
-  // Vue d'ensemble par défaut : le circuit entier, centré dans la zone libre.
-  const [chase, setChase] = useState(false);
+  // Carte 3D (relief, caméra derrière la voiture) ou 2D vue du dessus ; choix mémorisé.
+  const [view3d, setView3d] = usePageState<boolean>("telemetry.studio3d", true, { persist: true });
+  // 2D : vue d'ensemble par défaut (circuit entier) ; 3D : poursuite, derrière la voiture.
+  const [chase, setChase] = useState(view3d);
   const [ghost, setGhost] = useState(true);
+  // Vue 3D : caméra suivie, couleur de la trajectoire, synchro du fantôme ; choix mémorisés.
+  const [camMode, setCamMode] = usePageState<CamMode>("telemetry.studioCam", "chase", { persist: true, allowed: ["chase", "heli", "tv", "onboard"] });
+  const [lineMode, setLineMode] = usePageState<LineMode>("telemetry.studioLine", "pedals", { persist: true, allowed: LINE_MODES });
+  const [ghostSync, setGhostSync] = usePageState<"time" | "dist">("telemetry.studioGhostSync", "time", { persist: true, allowed: ["time", "dist"] });
+  const [loop, setLoop] = useState(false);
   const [viewMeters, setViewMeters] = useState(420);
   const [navMode, setNavMode] = useState<"corners" | "sectors">("corners");
   /** Élément choisi dans le navigateur (-1 = tout le tour). */
@@ -145,9 +165,29 @@ export function TelemetryStudio(p: StudioProps) {
           right: projectPoints(proj, p.trackSurface.rightLat, p.trackSurface.rightLon),
         }
       : null;
-    return { pts, refPts, surface };
+    // Altitude de la référence : celle de mon tour à la même distance parcourue.
+    let refElevation: number[] | null = null;
+    if (refPts && refData && p.elevation.length) {
+      const r0 = refData.dist[0] ?? 0;
+      const m0 = data.dist[0] ?? 0;
+      refElevation = new Array(refPts.length);
+      let j = 0;
+      for (let k = 0; k < refPts.length; k++) {
+        const d = (refData.dist[k] ?? r0) - r0 + m0;
+        while (j < data.dist.length - 1 && data.dist[j] < d) j++;
+        refElevation[k] = p.elevation[j] ?? 0;
+      }
+    }
+    return { pts, refPts, surface, refElevation };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, refData, p.trackSurface]);
+  }, [data, refData, p.trackSurface, p.elevation]);
+
+  // Bords de piste de la vue 3D : objet stable (sinon le ruban, les vibreurs et
+  // les lignes seraient recalculés à chaque image de la lecture → saccades).
+  const surface3d = useMemo(
+    () => (geo?.surface && p.trackSurface ? { ...geo.surface, progress: p.trackSurface.progress } : null),
+    [geo, p.trackSurface],
+  );
 
   const throttle = ch(data, "Throttle Pos");
   const brake = ch(data, "Brake Pos");
@@ -161,7 +201,13 @@ export function TelemetryStudio(p: StudioProps) {
     refData && compare
       ? distanceGapAt(data.time[i] ?? 0, data.dist[i] ?? 0, t0, d0, refData.time, refData.dist)
       : null;
-  const ghostIdx = refData && compare ? indexAtOrAfter(refData.time, (refData.time[0] ?? 0) + curTime) : null;
+  // Fantôme au même instant (l'écart se voit en mètres) ou au même endroit (il se lit en secondes).
+  const ghostIdx =
+    refData && compare
+      ? ghostSync === "dist"
+        ? indexAtOrAfter(refData.dist, (refData.dist[0] ?? 0) + curDist)
+        : indexAtOrAfter(refData.time, (refData.time[0] ?? 0) + curTime)
+      : null;
   // Écart cumulé rapporté au début du tour (les horloges du fichier sont absolues).
   const deltaRel = useMemo(() => {
     if (!compare || !compare.delta.length) return null;
@@ -203,6 +249,31 @@ export function TelemetryStudio(p: StudioProps) {
       setZoom(null);
     }
   };
+
+  // Boucle : en lecture, arrivé au bout du virage (ou secteur) choisi, on repart à son début.
+  useEffect(() => {
+    if (!loop || !p.playing || !cur?.win) return;
+    const d = data.dist[Math.round(p.idx)] ?? 0;
+    if (d > cur.win[1]) p.setIdx(cur.start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loop, p.playing, p.idx, cur?.start, cur?.win?.[1]]);
+
+  // Raccourcis de la vue 3D : 1 à 4 = caméras suivies, 0 = vue d'ensemble.
+  useEffect(() => {
+    if (!view3d) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.altKey || e.metaKey || el?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const k = ["1", "2", "3", "4"].indexOf(e.key);
+      if (k >= 0) {
+        setCamMode((["chase", "heli", "tv", "onboard"] as const)[k]);
+        setChase(true);
+      } else if (e.key === "0") setChase(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view3d]);
 
   // Encart du virage choisi : mesures face à la référence.
   const curTrace = { dist: data.dist, speed: ch(data, "Ground Speed"), brake };
@@ -353,6 +424,43 @@ export function TelemetryStudio(p: StudioProps) {
     active: cur?.corner?.n === c.n,
   }));
 
+  // ── Vue 3D : repères de freinage, secteurs, écart du fantôme ──────────────
+  // Étiquette sur le virage choisi, ou sinon sur le prochain virage devant la voiture.
+  const nextCorner = corners.find((c) => c.brakeIdx >= i && (data.dist[c.brakeIdx] ?? 0) - (data.dist[i] ?? 0) < 600);
+  const labelled = cur?.corner ?? nextCorner ?? null;
+  const brakeMarks: BrakeMark[] = useMemo(
+    () =>
+      corners.map((c) => {
+        const e = refTrace ? brakeZoneEvidence(c, curTrace, refTrace) : null;
+        const refIdx = e?.refBrakeDist != null && refData ? indexAtOrAfter(refData.dist, e.refBrakeDist) : null;
+        return { idx: c.brakeIdx, refIdx, n: c.n, gap: e?.refBrakeDist != null ? Math.round(e.brakeDist - e.refBrakeDist) : null };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [analysis, data, refData],
+  ).map((b) => ({
+    idx: b.idx,
+    refIdx: b.refIdx,
+    label:
+      labelled?.n !== b.n
+        ? null
+        : b.gap == null
+          ? t("studio.brakeMine", { n: b.n })
+          : b.gap <= -3
+            ? t("studio.brakeEarly", { n: b.n, m: -b.gap })
+            : b.gap >= 3
+              ? t("studio.brakeLate", { n: b.n, m: b.gap })
+              : t("studio.brakeSame", { n: b.n }),
+  }));
+  const sectorStarts = useMemo(() => sectors.slice(1).map((s) => s.from), [sectors]);
+  const ghostLabel =
+    ghostSync === "dist"
+      ? delta != null
+        ? `${sign(delta)} s`
+        : null
+      : gapM != null
+        ? `${gapM > 0 ? "+" : ""}${Math.round(gapM)} m`
+        : null;
+
   return (
     <div
       className={cn(
@@ -360,7 +468,60 @@ export function TelemetryStudio(p: StudioProps) {
         dark ? "border-white/10 bg-[#05070c]" : "border-slate-200 bg-[#eef1f6]",
       )}
     >
-      {geo ? (
+      {geo && view3d ? (
+        // Premier affichage : le moteur 3D se charge (quelques secondes la première fois).
+        <Suspense
+          fallback={
+            <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                {t("studio.loading3d")}
+              </span>
+            </div>
+          }
+        >
+          <StudioMap3D
+            pts={geo.pts}
+            elevation={p.elevation}
+            refPts={geo.refPts}
+            refElevation={geo.refElevation}
+            surface={surface3d}
+            throttle={throttle}
+            brake={brake}
+            speed={ch(data, "Ground Speed")}
+            gear={ch(data, "Gear")}
+            steering={ch(data, "Steering Pos")}
+            time={data.time}
+            wheelSpeed={wheelSpeed}
+            susp={suspPos}
+            refTime={refData?.time ?? null}
+            refWheelSpeed={refWheelSpeed}
+            refSusp={refSusp}
+            refSpeed={refSpeed}
+            dist={data.dist}
+            delta={deltaRel}
+            lineMode={lineMode === "delta" && !deltaRel ? "pedals" : lineMode}
+            idx={Math.min(Math.max(0, p.idx), Math.max(0, n - 1))}
+            ghostIdx={ghost ? ghostIdx : null}
+            ghostLabel={ghostLabel}
+            corners={cornerMarks}
+            brakeMarks={brakeMarks}
+            sectorStarts={sectorStarts}
+            viewMeters={viewMeters}
+            chase={chase}
+            camMode={camMode}
+            onZoomWheel={(f) => setViewMeters((m) => Math.max(80, Math.min(2500, m * f)))}
+            onSeek={(k) => p.setIdx(k)}
+            carName={p.meta.info.car_model || p.meta.info.car_name}
+            carClass={p.meta.info.car_class}
+            refCarName={p.refMeta ? p.refMeta.info.car_model || p.refMeta.info.car_name : null}
+            refCarClass={p.refMeta?.info.car_class ?? null}
+            insetLeft={lay.left}
+            insetRight={lay.right}
+            theme={p.theme}
+          />
+        </Suspense>
+      ) : geo ? (
         <StudioMap
           pts={geo.pts}
           refPts={geo.refPts}
@@ -442,6 +603,22 @@ export function TelemetryStudio(p: StudioProps) {
             <button type="button" className="rounded p-1 hover:bg-accent/60" onClick={() => goNav(navPos + 1)} aria-label={t("studio.next")}>
               <ChevronRight className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              disabled={!cur}
+              onClick={() => {
+                setLoop((l) => !l);
+                if (!loop && cur && !p.playing) {
+                  p.setIdx(cur.start);
+                  p.setPlaying(true);
+                }
+              }}
+              className={cn("rounded p-1 disabled:opacity-30", loop && cur ? "bg-primary/15 text-primary" : "hover:bg-accent/60")}
+              title={t("studio.loopHint")}
+              aria-label={t("studio.loop")}
+            >
+              <Repeat className="h-4 w-4" />
+            </button>
           </div>
           {!compare && <p className="px-1 text-micro text-muted-foreground">{t("studio.noRef")}</p>}
         </div>
@@ -483,6 +660,14 @@ export function TelemetryStudio(p: StudioProps) {
               {chase ? <Navigation className="h-3 w-3" /> : <MapIcon className="h-3 w-3" />}
               {t(chase ? "studio.chase" : "studio.overview")}
             </button>
+            <button
+              type="button"
+              onClick={() => setView3d((v) => !v)}
+              className={cn("rounded border px-1.5 py-0.5 font-semibold", view3d ? "border-primary text-foreground" : "border-border")}
+              title={t("studio.view3dHint")}
+            >
+              {view3d ? "3D" : "2D"}
+            </button>
             <input
               type="range"
               min={80}
@@ -496,6 +681,45 @@ export function TelemetryStudio(p: StudioProps) {
             />
             <span className="w-12 text-right tabular-nums">{Math.round(viewMeters)} m</span>
           </div>
+          {view3d && (
+            <div className="mt-1.5 flex flex-col gap-1 text-micro text-muted-foreground">
+              <div className="flex items-center gap-1" title={t("studio.camHint")}>
+                {(["chase", "heli", "tv", "onboard"] as const).map((m, k) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setCamMode(m);
+                      setChase(true);
+                    }}
+                    className={cn(
+                      "flex-1 rounded border px-1 py-0.5",
+                      chase && camMode === m ? "border-primary bg-primary/15 text-foreground" : "border-border hover:text-foreground",
+                    )}
+                  >
+                    <span className="mr-0.5 opacity-50">{k + 1}</span>
+                    {t(`studio.cam_${m}`)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1" title={t("studio.lineHint")}>
+                {LINE_MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={m === "delta" && !deltaRel}
+                    onClick={() => setLineMode(m)}
+                    className={cn(
+                      "flex-1 rounded border px-1 py-0.5 disabled:opacity-40",
+                      lineMode === m ? "border-primary bg-primary/15 text-foreground" : "border-border hover:text-foreground",
+                    )}
+                  >
+                    {t(`studio.line_${m}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -516,7 +740,7 @@ export function TelemetryStudio(p: StudioProps) {
                 type="button"
                 onClick={() => setTab(k)}
                 className={cn(
-                  "flex-1 px-3 py-2",
+                  "flex-1 px-3 py-2 focus-visible:outline-none",
                   tab === k ? "border-b-2 border-primary font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -568,7 +792,7 @@ export function TelemetryStudio(p: StudioProps) {
               })}
 
             {tab === "tyres" && (
-              <div className={cn("grid gap-2", panelOpen ? "grid-cols-2" : "grid-cols-1")}>
+              <div className={cn("grid gap-2", panelOpen ? "grid-cols-4" : "grid-cols-2")}>
                 {WHEELS.map((w, wi) => (
                   <TyreCard
                     key={w}
@@ -700,6 +924,16 @@ export function TelemetryStudio(p: StudioProps) {
                     <Ghost className="h-3 w-3" />
                     {t("studio.ghost")}
                   </button>
+                  {ghost && (
+                    <button
+                      type="button"
+                      onClick={() => setGhostSync((g) => (g === "time" ? "dist" : "time"))}
+                      className="rounded border border-border px-1.5 py-0.5 text-xs hover:bg-accent/60"
+                      title={t("studio.syncHint")}
+                    >
+                      {t(ghostSync === "time" ? "studio.syncTime" : "studio.syncDist")}
+                    </button>
+                  )}
                 </>
               )}
               <span className="ml-auto text-xs text-muted-foreground tabular-nums">{(curDist / 1000).toFixed(2)} km</span>

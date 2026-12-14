@@ -376,7 +376,7 @@ function Overview({
                         <div className="flex items-center gap-1.5">
                           <CarLogo
                             carName={r.car_type}
-                            className="h-3.5 w-auto object-contain opacity-80"
+                            className="h-5 w-5 object-contain opacity-80"
                           />
                           <span className="whitespace-nowrap">{r.car}</span>
                         </div>

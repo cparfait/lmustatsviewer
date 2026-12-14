@@ -8,15 +8,9 @@ import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
 import type { LiveData, LiveWheel } from "@/lib/api";
 import { EMPTY_LAP_RATE, ratePerLap, stepLapRate, type LapRateState } from "@/lib/overlayCalc";
+import { compoundColor, compoundTypeLetter, tyreTempColor } from "@/lib/overlayExtras";
 import type { WidgetProps } from "./types";
 
-/** Couleur selon la température de gomme (bleu froid → vert ok → rouge chaud). */
-function tempColor(temp: number): string {
-  if (temp < 60) return "#60a5fa";
-  if (temp < 85) return "#4ade80";
-  if (temp < 105) return "#facc15";
-  return "#f87171";
-}
 
 const KPA_PER_PSI = 6.894757;
 
@@ -53,14 +47,23 @@ function Tyre({
   t: WidgetProps["t"];
 }) {
   const psi = content.psi === true;
+  // Fenêtre réelle du jeu si connue (option « optimalTemp », active par défaut).
+  const opt = content.optimalTemp !== false ? w.optimal_temp ?? null : null;
+  const tempColor = (v: number) => tyreTempColor(v, opt);
+  // Gomme de ce pneu, lue en mémoire : juste, même avec des gommes mélangées.
+  const letter = content.compound !== false ? compoundTypeLetter(w.compound_type) : "";
   return (
     <div className="flex flex-col items-center gap-0.5 rounded-md bg-white/5 px-2 py-1.5">
       <span className="text-[9px] font-bold uppercase tracking-wide text-white/40">
         {label}
+        {letter && <span className="ml-1" style={{ color: compoundColor(letter) }}>{letter}</span>}
       </span>
       {content.temps !== false && (
         <span className="font-mono text-sm font-bold" style={{ color: tempColor(w.temp) }}>
           {Math.round(w.temp)}°
+          {opt != null && (
+            <span className="ml-1 text-[9px] font-normal text-white/40">/{Math.round(opt)}°</span>
+          )}
         </span>
       )}
       {content.temp3 === true && w.temp3 && (

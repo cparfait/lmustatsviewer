@@ -61,8 +61,8 @@ export function FilterField({
     <div
       className={cn(
         "inline-flex h-7 items-stretch overflow-hidden rounded-md border border-primary/25 bg-background contrast:h-9 contrast:max-w-full contrast:border-border contrast:bg-rail",
-        "has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring transition-colors hover:border-primary/50",
-        active && "border-primary ring-2 ring-primary/15 hover:border-primary contrast:border-selection-border contrast:bg-selection contrast:ring-0 contrast:has-[:focus-visible]:ring-2 contrast:has-[:focus-visible]:ring-ring contrast:hover:border-ring",
+        "has-[:focus-visible]:border-ring transition-colors hover:border-primary/50",
+        active && "border-primary hover:border-primary contrast:border-selection-border contrast:bg-selection contrast:has-[:focus-visible]:border-ring contrast:hover:border-ring",
         className
       )}
     >

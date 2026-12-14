@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-14 — Virages du coach dans l'ordre du tour, overlay Carte par classe
+
+- ✅ Cris : « continues », puis « pas de widget réseau » (idée abandonnée).
+- ✅ Virages : sans fiche officielle qui colle, le coach disait son propre ordre de détection (qui bouge d'une référence à l'autre), alors que les notes vocales et le silence par virage numérotent dans l'ordre du tour sur le tracé. `CornerNamer` (`cornerVoice.ts`) garde une liste de repli `trackOrderCorners` (même calcul que `cornerMute.trackCornerList`) pour la voix (`forUid`, `near`) ; le contexte de l'IA (`labelForUid`, `labelAt`, `known`) reste officiel seulement, pour ne jamais présenter un numéro inventé comme officiel. La pastille « T » du widget Coach virage prend le même numéro (`CoachCornerEvent.label`, `numberForUid`). Le découpage de la Télémétrie (`cornerReference.ts`, vitesse) reste à part : il sert aux mesures, pas aux numéros dits.
+- ✅ Overlay « Carte par classe » (`classlanes`, `ClassLanesWidget`, `classLanes`) : le tour en ligne droite, une voie par classe dans l'ordre de leur meilleure position, ma voiture cerclée de blanc, voitures aux stands pâles (élément « Voitures aux stands »), position dans la classe en option.
+- ✅ i18n 7 langues ; changelog 2 entrées (6 langues) ; tests (`numbering.suite.ts` : carré de 4 virages, `overlayExtras.suite.ts` : voies).
+- ✅ Vérifs : npm test 24 789 / 0 ; tsc (5 erreurs connues).
+- ⏳ Pas vu dans l'app ni en jeu.
+
+📋 Prochaine étape : en jeu, sur un circuit sans fiche officielle, vérifier que le coach dit les mêmes numéros que les notes vocales ; afficher la Carte par classe en course multiclasse. Les idées des études sont toutes traitées (widget réseau écarté par Cris).
+
 ### 2026-12-14 — Dossier d'un contact, repère de freinage visuel, bip de rapport
 
 - ✅ Cris : « la suite » (idées restantes des études, après les points 1-4).

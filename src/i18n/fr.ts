@@ -834,6 +834,11 @@ export default {
         desc: "Qui tu vas rattraper, qui va te rattraper",
         title: "Trafic",
       },
+      classlanes: {
+        tip: "Le tour déroulé en ligne droite, une voie par classe : qui est où sur la piste, d'un coup d'œil. Ta voiture est cerclée de blanc, celles aux stands sont pâles.",
+        desc: "Le tour en ligne droite, une voie par classe",
+        title: "Carte par classe",
+      },
       brakemarker: {
         tip: "Une barre se remplit avant le point où ta référence du coach commence à freiner (3 s avant), turquoise puis orange puis rouge. Il faut une référence enregistrée pour ce circuit et cette voiture.",
         desc: "Point de freinage de ta référence, à l'approche",
@@ -854,6 +859,8 @@ export default {
       startLights: "Feux de départ",
       navZoom: "Vue zoomée sur ma voiture",
       gap: "Distance au point de freinage",
+      pitCars: "Voitures aux stands",
+      positions: "Position dans la classe",
       closing: "Voiture qui arrive vite",
       classCounts: "Voitures en piste par classe",
       refAllTime: "Delta : meilleur tour enregistré",

@@ -135,7 +135,7 @@ export function useCornerCoach() {
       // Miroir visuel (P2.3) : le widget overlay `cornercoach` affiche le même
       // conseil + le détail chiffré exact que la voix n'énonce pas (§1.2). Porte
       // aussi les retours positifs §1.4 (`positive` → styling « validé »).
-      void emit("coach-corner", coachCornerEvent(msg, text));
+      void emit("coach-corner", coachCornerEvent(msg, text, cornerNamer.numberForUid(raw.corner_uid)));
     });
 
     // Callouts prédictifs Découverte (§8, P3.3) : repère ApexPoints prononcé avant

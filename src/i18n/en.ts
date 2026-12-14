@@ -834,6 +834,11 @@ export default {
         desc: "Who you'll catch, who will catch you",
         title: "Traffic",
       },
+      classlanes: {
+        tip: "The lap unrolled as a straight line, one lane per class: who is where on track at a glance. Your car has a white ring, cars in the pits are faded.",
+        desc: "The lap as a straight line, one lane per class",
+        title: "Class map",
+      },
       brakemarker: {
         tip: "A bar fills up before the point where your coach reference starts braking (3 s ahead), turquoise then orange then red. Needs a saved reference for this track and car.",
         desc: "Your reference's braking point, as you approach",
@@ -854,6 +859,8 @@ export default {
       startLights: "Start lights",
       navZoom: "Zoomed view on my car",
       gap: "Distance to the braking point",
+      pitCars: "Cars in the pits",
+      positions: "Position in class",
       closing: "Fast car coming",
       classCounts: "Cars running per class",
       refAllTime: "Delta: saved best lap",

@@ -834,6 +834,11 @@ export default {
         desc: "Wen du einholst, wer dich einholt",
         title: "Verkehr",
       },
+      classlanes: {
+        tip: "Die Runde als gerade Linie, eine Spur pro Klasse: wer wo auf der Strecke ist, auf einen Blick. Dein Auto hat einen weißen Ring, Autos in der Box sind blass.",
+        desc: "Die Runde als Gerade, eine Spur pro Klasse",
+        title: "Klassenkarte",
+      },
       brakemarker: {
         tip: "Ein Balken füllt sich vor dem Punkt, an dem deine Coach-Referenz zu bremsen beginnt (3 s vorher), türkis, dann orange, dann rot. Braucht eine gespeicherte Referenz für diese Strecke und dieses Auto.",
         desc: "Bremspunkt deiner Referenz, beim Anfahren",
@@ -854,6 +859,8 @@ export default {
       startLights: "Startampel",
       navZoom: "Gezoomte Ansicht auf mein Auto",
       gap: "Abstand zum Bremspunkt",
+      pitCars: "Autos in der Box",
+      positions: "Position in der Klasse",
       closing: "Schnelles Auto kommt",
       classCounts: "Autos auf der Strecke je Klasse",
       refAllTime: "Delta: gespeicherte Bestrunde",

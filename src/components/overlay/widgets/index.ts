@@ -27,6 +27,7 @@ import { PitStopWidget } from "./PitStopWidget";
 import { TrafficWidget } from "./TrafficWidget";
 import { TrackNotesWidget } from "./TrackNotesWidget";
 import { BrakeMarkerWidget } from "./BrakeMarkerWidget";
+import { ClassLanesWidget } from "./ClassLanesWidget";
 
 export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
   telemetry: TelemetryWidget,
@@ -55,4 +56,5 @@ export const WIDGETS: Record<OverlayId, FC<WidgetProps>> = {
   traffic: TrafficWidget,
   tracknotes: TrackNotesWidget,
   brakemarker: BrakeMarkerWidget,
+  classlanes: ClassLanesWidget,
 };

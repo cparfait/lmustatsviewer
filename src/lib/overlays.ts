@@ -43,6 +43,7 @@ import {
   ArrowLeftRight,
   StickyNote,
   Octagon,
+  Rows3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -72,7 +73,8 @@ export type OverlayId =
   | "pitstop"
   | "traffic"
   | "tracknotes"
-  | "brakemarker";
+  | "brakemarker"
+  | "classlanes";
 
 /** Un élément de contenu activable d'un overlay (onglet « Content »). */
 export interface OverlayElement {
@@ -293,6 +295,17 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultY: 160,
     width: 300,
     elements: [{ key: "gap" }],
+  },
+  {
+    // Carte linéaire : le tour en ligne droite, une voie par classe.
+    id: "classlanes",
+    family: "race",
+    icon: Rows3,
+    accent: "#a78bfa",
+    defaultX: 40,
+    defaultY: 760,
+    width: 460,
+    elements: [{ key: "pitCars" }, { key: "positions", default: false }],
   },
   {
     // Chat texte du jeu (pont REST, lecture seule), à placer où l'on veut.

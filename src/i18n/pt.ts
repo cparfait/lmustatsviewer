@@ -835,6 +835,11 @@ export default {
         desc: "Quem você vai alcançar, quem vai te alcançar",
         title: "Tráfego",
       },
+      classlanes: {
+        tip: "A volta desenrolada em linha reta, uma faixa por classe: quem está onde na pista, de relance. Seu carro tem um anel branco, os que estão nos boxes ficam pálidos.",
+        desc: "A volta em linha reta, uma faixa por classe",
+        title: "Mapa por classe",
+      },
       brakemarker: {
         tip: "Uma barra se enche antes do ponto onde sua referência do coach começa a frear (3 s antes), turquesa, depois laranja e vermelho. Precisa de uma referência salva para este circuito e este carro.",
         desc: "Ponto de frenagem da sua referência, na aproximação",
@@ -855,6 +860,8 @@ export default {
       startLights: "Luzes de largada",
       navZoom: "Visão ampliada do meu carro",
       gap: "Distância até o ponto de frenagem",
+      pitCars: "Carros nos boxes",
+      positions: "Posição na classe",
       closing: "Carro chegando rápido",
       classCounts: "Carros na pista por classe",
       refAllTime: "Delta: melhor volta salva",

@@ -835,6 +835,11 @@ export default {
         desc: "Quem vais apanhar, quem te vai apanhar",
         title: "Tráfego",
       },
+      classlanes: {
+        tip: "A volta desenrolada em linha reta, uma faixa por classe: quem está onde na pista, num relance. O teu carro tem um anel branco, os que estão nas boxes ficam pálidos.",
+        desc: "A volta em linha reta, uma faixa por classe",
+        title: "Mapa por classe",
+      },
       brakemarker: {
         tip: "Uma barra enche-se antes do ponto onde a tua referência do coach começa a travar (3 s antes), turquesa, depois laranja e vermelho. É preciso uma referência guardada para este circuito e este carro.",
         desc: "Ponto de travagem da tua referência, na aproximação",
@@ -855,6 +860,8 @@ export default {
       startLights: "Luzes de partida",
       navZoom: "Vista ampliada do meu carro",
       gap: "Distância ao ponto de travagem",
+      pitCars: "Carros nas boxes",
+      positions: "Posição na classe",
       closing: "Carro a chegar depressa",
       classCounts: "Carros em pista por classe",
       refAllTime: "Delta: melhor volta guardada",

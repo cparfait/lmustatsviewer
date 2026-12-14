@@ -834,6 +834,11 @@ export default {
         desc: "A quién alcanzarás, quién te alcanzará",
         title: "Tráfico",
       },
+      classlanes: {
+        tip: "La vuelta desplegada en línea recta, un carril por clase: quién está dónde en la pista, de un vistazo. Tu coche lleva un aro blanco, los que están en boxes aparecen pálidos.",
+        desc: "La vuelta en línea recta, un carril por clase",
+        title: "Mapa por clase",
+      },
       brakemarker: {
         tip: "Una barra se llena antes del punto donde tu referencia del coach empieza a frenar (3 s antes), turquesa, luego naranja y rojo. Hace falta una referencia guardada para este circuito y este coche.",
         desc: "Punto de frenada de tu referencia, al acercarte",
@@ -854,6 +859,8 @@ export default {
       startLights: "Semáforo de salida",
       navZoom: "Vista ampliada de mi coche",
       gap: "Distancia al punto de frenada",
+      pitCars: "Coches en boxes",
+      positions: "Posición en la clase",
       closing: "Coche que llega rápido",
       classCounts: "Coches en pista por clase",
       refAllTime: "Delta: mejor vuelta guardada",

@@ -103,6 +103,8 @@ export interface CoachCornerEvent {
   text: string;
   /** Numéro de virage. */
   corner: number;
+  /** Numéro affiché (officiel, sinon ordre du tour sur le tracé), s'il est connu : prime sur `corner`. */
+  label?: string;
   /** Type du message (icône / typage côté widget). */
   code: CoachMsgKind;
   /** Écart mesuré **exact** (valeur absolue, non arrondie « radio »). */
@@ -119,10 +121,12 @@ export interface CoachCornerEvent {
 export function coachCornerEvent(
   msg: CoachVoiceMsg,
   text: string,
+  label?: string | null,
 ): CoachCornerEvent {
   return {
     text,
     corner: msg.corner,
+    ...(label ? { label } : {}),
     code: msg.kind,
     magnitude: msg.magnitude,
     unit: msg.unit,

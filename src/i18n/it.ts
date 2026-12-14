@@ -834,6 +834,11 @@ export default {
         desc: "Chi raggiungerai, chi ti raggiungerà",
         title: "Traffico",
       },
+      classlanes: {
+        tip: "Il giro srotolato in linea retta, una corsia per classe: chi è dove in pista, a colpo d'occhio. La tua auto ha un anello bianco, quelle ai box sono sbiadite.",
+        desc: "Il giro in linea retta, una corsia per classe",
+        title: "Mappa per classe",
+      },
       brakemarker: {
         tip: "Una barra si riempie prima del punto in cui il tuo riferimento del coach inizia a frenare (3 s prima), turchese, poi arancione e rosso. Serve un riferimento salvato per questo circuito e questa auto.",
         desc: "Punto di frenata del tuo riferimento, in avvicinamento",
@@ -854,6 +859,8 @@ export default {
       startLights: "Semaforo di partenza",
       navZoom: "Vista ingrandita sulla mia auto",
       gap: "Distanza dal punto di frenata",
+      pitCars: "Auto ai box",
+      positions: "Posizione nella classe",
       closing: "Auto che arriva veloce",
       classCounts: "Auto in pista per classe",
       refAllTime: "Delta: miglior giro salvato",

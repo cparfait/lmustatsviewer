@@ -19,7 +19,7 @@ import { summarizeTheoreticalBest } from "@/lib/telemetry/theoreticalBest";
 import { buildTelemetryContext } from "@/lib/ai/context/telemetry-context";
 import type { TelemetryMeta } from "@/lib/api";
 import { formatRecentDiagnostics, RADIO_CORNERS_NOTE } from "@/lib/engineer/recentDiag";
-import { listLabel } from "@/lib/engineer/cornerVoice";
+import { cornerNamer, listLabel, trackOrderCorners } from "@/lib/engineer/cornerVoice";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import { radioSystemPrompt } from "@/lib/ai/prompts/radio";
 
@@ -81,6 +81,41 @@ export function run(): void {
     theo.includes("C1 [La Source (T1)] (braking point at 0.00 km): apex 80"),
     "meilleur théorique : même étiquette, position nommée",
   );
+
+  section("Numérotation : sans fiche officielle, l'ordre du tour sur le tracé");
+  {
+    // Carré de 400 m aux coins arrondis (rayon 50 m), un point tous les 10 m.
+    const pts: [number, number][] = [];
+    const R = 50;
+    const L = 300;
+    const seg = (x0: number, y0: number, dx: number, dy: number) => {
+      for (let d = 0; d < L; d += 10) pts.push([x0 + dx * d, y0 + dy * d]);
+    };
+    const arc = (cx: number, cy: number, a0: number) => {
+      for (let k = 0; k < 8; k++) {
+        const a = a0 + (k / 8) * (Math.PI / 2);
+        pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+      }
+    };
+    seg(0, -R, 1, 0); arc(L, 0, -Math.PI / 2);
+    seg(L + R, 0, 0, 1); arc(L, L, 0);
+    seg(L, L + R, -1, 0); arc(0, L, Math.PI / 2);
+    seg(-R, L, 0, -1); arc(0, 0, Math.PI);
+    pts.push(...pts.splice(0, 15)); // départ au milieu d'une ligne droite
+    const dists: number[] = [];
+    pts.forEach((p, i) => dists.push(i === 0 ? 0 : dists[i - 1] + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])));
+    const lapLen = dists[dists.length - 1];
+    const order = trackOrderCorners(pts, dists);
+    eq(order.length, 4, "4 virages détectés sur le carré");
+    eq(order.map((c) => c.n), ["1", "2", "3", "4"], "numérotés dans l'ordre du tour");
+    cornerNamer.update("Circuit inconnu", pts, dists, lapLen);
+    const third = Math.round(order[2].dist);
+    eq(cornerNamer.forUid(`c${third + 20}`), "3", "virage du coach rattaché au 3e virage du tracé");
+    eq(cornerNamer.numberForUid(`c${third}`), "3", "pastille du widget : même numéro");
+    eq(cornerNamer.labelForUid(`c${third}`), null, "contexte IA : pas de faux numéro officiel");
+    eq(cornerNamer.known.length, 0, "liste officielle vide");
+    cornerNamer.update("", [], [], 0);
+  }
 
   section("Coach télémétrie : setup lié et note de numérotation");
   const meta = {

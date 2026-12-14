@@ -80,7 +80,7 @@ export function CornerCoachWidget({ accent, t }: WidgetProps) {
                 className="shrink-0 rounded-md px-2 py-0.5 font-mono text-sm font-bold tabular-nums"
                 style={{ background: `${color}22`, color }}
               >
-                T{ev.corner}
+                T{ev.label ?? ev.corner}
               </span>
             )}
             <div className="min-w-0">

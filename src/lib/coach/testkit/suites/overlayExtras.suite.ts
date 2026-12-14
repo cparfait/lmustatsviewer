@@ -10,6 +10,7 @@ import {
   DeltaRefRecorder,
   addTrackNote,
   classCounts,
+  classLanes,
   closingThreats,
   compoundShort,
   compoundTypeLetter,
@@ -100,6 +101,25 @@ export function run(): void {
     eq(c.map((x) => x.cls), ["Hyper", "GT3"], "ordre : meilleure position de la classe");
     eq(c[1], { cls: "GT3", active: 1, total: 3, mine: true }, "GT3 1/3, classe du joueur");
     eq(c[0].active, 2, "Hyper 2/2");
+  }
+
+  section("overlayExtras — carte par classe");
+  {
+    const list = [
+      car({ position: 1, vehicle_class: "Hyper", class_position: 1, lap_dist: 3500 }),
+      car({ position: 2, vehicle_class: "GT3", class_position: 1, lap_dist: 700, is_player: true }),
+      car({ position: 3, vehicle_class: "GT3", class_position: 2, lap_dist: 6999, in_pits: true }),
+      car({ position: 4, vehicle_class: "GT3", class_position: 3, in_garage: true }),
+      car({ position: 5, vehicle_class: "Hyper", class_position: 2, finish_status: 2 }),
+    ];
+    const lanes = classLanes(list, 7000);
+    eq(lanes.map((l) => l.cls), ["Hyper", "GT3"], "classes dans l'ordre de leur meilleure position");
+    eq(lanes[0].cars.length, 1, "abandon écarté");
+    eq(lanes[0].cars[0].at, 0.5, "mi-tour");
+    eq(lanes[1].cars.length, 2, "garage écarté, stands gardés");
+    ok(lanes[1].mine && lanes[1].cars[lanes[1].cars.length - 1].player, "ma voiture dessinée en dernier (au-dessus)");
+    eq(classLanes(list, 7000, false)[1].cars.length, 1, "sans les voitures aux stands");
+    eq(classLanes(list, 0), [], "longueur inconnue : rien");
   }
 
   section("overlayExtras — delta multi-références");

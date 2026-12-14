@@ -453,6 +453,22 @@ export const CHANGELOG: ChangelogEntry[] = [
             pt: "OBS: um botão cria as seis cenas (captura do jogo, overlays do app posicionados) e as liga aos momentos da sessão.",
           },
           {
+            en: "New Class map overlay: the lap as a straight line, one lane per class.",
+            fr: "Nouvel overlay Carte par classe : le tour en ligne droite, une voie par classe.",
+            es: "Nuevo overlay Mapa por clase: la vuelta en línea recta, un carril por clase.",
+            de: "Neues Overlay Klassenkarte: die Runde als Gerade, eine Spur pro Klasse.",
+            it: "Nuovo overlay Mappa per classe: il giro in linea retta, una corsia per classe.",
+            pt: "Novo overlay Mapa por classe: a volta em linha reta, uma faixa por classe.",
+          },
+          {
+            en: "Corner coach: on tracks without official numbering, corners follow the lap order, as in voice notes.",
+            fr: "Coach virage : sur les circuits sans numérotation officielle, les virages suivent l'ordre du tour, comme les notes vocales.",
+            es: "Coach de curvas: en circuitos sin numeración oficial, las curvas siguen el orden de la vuelta, como las notas de voz.",
+            de: "Kurven-Coach: Auf Strecken ohne offizielle Nummerierung folgen die Kurven der Rundenreihenfolge, wie bei den Sprachnotizen.",
+            it: "Coach curve: sui circuiti senza numerazione ufficiale, le curve seguono l'ordine del giro, come le note vocali.",
+            pt: "Coach de curvas: em circuitos sem numeração oficial, as curvas seguem a ordem da volta, como as notas de voz.",
+          },
+          {
             en: "Contacts: each one recorded live now comes with its facts (other car, closing speed, braking, blue flag, off track) in the session's highlights.",
             fr: "Contacts : chacun, enregistré en direct, a maintenant ses faits (autre voiture, rapprochement, freinage, drapeau bleu, hors piste) dans les temps forts de la séance.",
             es: "Contactos: cada uno, grabado en directo, trae ahora sus datos (otro coche, acercamiento, frenada, bandera azul, fuera de pista) en los momentos destacados de la sesión.",

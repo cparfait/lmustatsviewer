@@ -154,6 +154,49 @@ export function classCounts(standings: LiveStanding[]): ClassCount[] {
   return [...by.values()].sort((a, b) => a.best - b.best).map(({ cls, active, total, mine }) => ({ cls, active, total, mine }));
 }
 
+// ── Carte linéaire : une voie par classe ────────────────────────────────────
+
+export interface LaneCar {
+  /** Position sur le tour, 0 (ligne) à 1. */
+  at: number;
+  classPos: number;
+  player: boolean;
+  inPits: boolean;
+}
+
+export interface ClassLane {
+  cls: string;
+  mine: boolean;
+  cars: LaneCar[];
+}
+
+/**
+ * Voitures en piste rangées par classe, chacune à sa place sur le tour (0 → 1),
+ * classes dans l'ordre de leur meilleure position. Sans les voitures au garage,
+ * abandonnées ou disqualifiées ; celles aux stands seulement si `withPits`.
+ */
+export function classLanes(standings: LiveStanding[], trackLen: number, withPits = true): ClassLane[] {
+  if (!(trackLen > 0)) return [];
+  const by = new Map<string, ClassLane & { best: number }>();
+  for (const s of standings) {
+    if (s.in_garage || s.finish_status === 2 || s.finish_status === 3) continue;
+    if (s.in_pits && !withPits && !s.is_player) continue;
+    const cls = s.vehicle_class || "?";
+    let lane = by.get(cls);
+    if (!lane) {
+      lane = { cls, mine: false, cars: [], best: Infinity };
+      by.set(cls, lane);
+    }
+    const at = ((s.lap_dist % trackLen) + trackLen) % trackLen / trackLen;
+    lane.cars.push({ at, classPos: s.class_position, player: s.is_player, inPits: s.in_pits });
+    if (s.is_player) lane.mine = true;
+    if (s.position > 0) lane.best = Math.min(lane.best, s.position);
+  }
+  return [...by.values()]
+    .sort((a, b) => a.best - b.best)
+    .map(({ cls, mine, cars }) => ({ cls, mine, cars: cars.sort((a, b) => Number(a.player) - Number(b.player)) }));
+}
+
 // ── Delta multi-références ──────────────────────────────────────────────────
 
 export type DeltaRef = "session" | "stint" | "last";

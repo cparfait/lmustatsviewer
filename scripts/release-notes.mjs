@@ -1,5 +1,5 @@
 // Génère les notes de release GitHub d'une version à partir de
-// `src/lib/changelog.ts`, dans les 5 langues de l'app.
+// `src/lib/changelog.ts`, dans 6 langues.
 //
 // Format : un titre par langue (« ## 🇫🇷 Français »…) puis les sections, les
 // langues séparées par « --- ». La page « Notes de version » de la vitrine
@@ -36,6 +36,7 @@ const LANGS = [
   { code: "es", title: "🇪🇸 Español" },
   { code: "de", title: "🇩🇪 Deutsch" },
   { code: "it", title: "🇮🇹 Italiano" },
+  { code: "pt", title: "🇧🇷 Português" },
 ];
 // Mêmes icônes que la page Notes de version de l'app (`routes/Changelog.tsx`).
 const ICONS = { added: "✅", improved: "⬆️", fixed: "🐛", changed: "♻️", removed: "🗑️" };

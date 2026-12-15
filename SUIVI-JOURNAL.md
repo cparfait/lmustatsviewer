@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-15 (sortie 1.0.11) — Posts et notes de version préparés
+
+- ✅ `docs/releases/ANNONCES-1.0.11.md` : Discord (6 langues), forum LMU (EN, FR, IT), OverTake (EN puis FR), Reddit (EN, premier message là-bas : il présente l'app entière). Rien de posté.
+- ✅ Les posts précisent que l'arrêt au stand à la voix et le chargement d'un setup demandent « Autoriser les écritures dans le jeu », coupé par défaut.
+- ✅ `scripts/release-notes.mjs` : portugais ajouté (6 langues) ; la page du site reconnaît déjà ce titre.
+- ⏳ Pour la sortie : fichiers de version et `latest_version` en 1.0.11, `dev` retiré et date mise dans `changelog.ts`, badge du README, tag `v1.0.11`, notes collées dans le brouillon, publication, puis posts.
+- ⏳ Revue des sources créditées (RELEASE.md §A.6) non refaite depuis le 2026-12-03.
+
+📋 Prochaine étape : essayer la bêta 5, puis sortir la 1.0.11 sur accord de Cris.
+
 ### 2026-12-15 (premier lancement) — Derek ou Nina face à face, nom du pilote écoutable (D-83, point 9)
 
 - ✅ Retour de Cris : le nom était demandé sans pouvoir l'écouter (ingénieur éteint par défaut, voix absente de l'installeur) et le choix Derek / Nina était caché tant que l'ingénieur était éteint.

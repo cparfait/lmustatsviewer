@@ -375,7 +375,11 @@ export function Onboarding() {
             <SetupPreferences
               importing={importing}
               sessions={report?.sessions_created ?? null}
-              onDone={() => setPrefsDone(true)}
+              onDone={() => {
+                setPrefsDone(true);
+                // Derek ou Nina choisi ici : pas de page de choix ensuite.
+                void useAppStore.getState().setEngineerPicked().catch(() => {});
+              }}
               driverName={playerChoice}
             />
           </Suspense>

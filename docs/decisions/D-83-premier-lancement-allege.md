@@ -52,3 +52,8 @@ point 2 de [D-81](D-81-plus-de-voix-windows.md). Le reste de ces deux décisions
    Nom du pilote : montré seulement ingénieur allumé, car la voix n'est pas dans l'installeur et
    « Écouter » n'existe pas sans elle. Ingénieur éteint : le prénom trouvé dans le jeu est gardé sans
    question. Voix pas encore là : le bouton annonce le téléchargement et sa taille.
+10. **Choix de l'ingénieur après une mise à jour** (accord de Cris). Ordre : nouveautés, choix Derek ou
+    Nina (`EngineerPickModal`, même contenu qu'au premier lancement), visite guidée, téléchargement de
+    la voix choisie. Une seule fois par PC (`engineer_picked`). Rien n'est téléchargé avant le choix,
+    sauf en Live, où l'ingénieur se tairait sinon. Allan déjà utilisé : page jamais montrée. App fermée
+    avant le choix : proposé au lancement suivant. Fermer la page garde les réglages en place.

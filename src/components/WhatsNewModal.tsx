@@ -9,7 +9,8 @@
  * dernière vue, réglage actif, ni onboarding ni Live) ; fermer la fenêtre marque la
  * version installée comme vue. Réglage d'affichage désactivé : la version est
  * marquée comme vue en silence (le réactiver ne ressort pas tout l'historique).
- * Dans les deux cas, la visite guidée suit chaque mise à jour (demande de Cris, D-83).
+ * Dans les deux cas suivent le choix de l'ingénieur (une seule fois par PC), puis la visite
+ * guidée (demandes de Cris, D-83).
  *
  * Au-dessus des nouveautés : les téléchargements que cette version rend périmés
  * (`lib/postUpdate.ts`, ex. paquet de voix de l'ingénieur), mis à jour tout seuls
@@ -29,18 +30,19 @@ import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
 import { SECTION_META, leadSep, splitItem } from "@/lib/changelogView";
-import { digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
+import { afterUpdateStep, digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
 import { autoRunUpdateTasks, pendingUpdateTasks, runUpdateTask, usePostUpdateRuns, type UpdateTask } from "@/lib/postUpdate";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useWhatsNewStore } from "@/stores/whatsNew";
+import { EngineerPickModal } from "@/components/onboarding/EngineerPickModal";
 import { FirstNameField } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
 import { TITLE_PANEL } from "@/lib/titles";
 
 /** Ouvre la fenêtre au lancement qui suit une mise à jour. */
-export function WhatsNewHost({ blocked }: { blocked: boolean }) {
+export function WhatsNewHost({ blocked, pickDue }: { blocked: boolean; /** Choix Derek / Nina jamais proposé. */ pickDue: boolean }) {
   const configLoaded = useAppStore((s) => s.configLoaded);
   const enabled = useAppStore((s) => s.whatsNew);
   const lastSeen = useAppStore((s) => s.lastSeenVersion);
@@ -61,26 +63,38 @@ export function WhatsNewHost({ blocked }: { blocked: boolean }) {
     }
   }, [configLoaded, blocked, tourOpen, open, enabled, lastSeen]);
 
+  const step = blocked
+    ? null
+    : afterUpdateStep({
+        upgradeDue: configLoaded && isUpgrade(lastSeen),
+        whatsNewOpen: open,
+        readingLog: pathname === "/changelog",
+        pickDue,
+        tourOpen,
+        tourPending,
+      });
+
   // Visite guidée après la mise à jour ; parti lire le journal complet, le joueur l'a en le quittant.
   useEffect(() => {
-    if (!tourPending || blocked || open || pathname === "/changelog") return;
+    if (step !== "tour") return;
     const { tourWelcome, setTourPending } = useWhatsNewStore.getState();
     setTourPending(false);
     useTourStore.getState().setOpen(true, tourWelcome);
-  }, [tourPending, blocked, open, pathname]);
+  }, [step]);
 
   // Téléchargements périmés (voix de Derek, ses phrases préparées) : mis à jour tout seuls, hors Live et
   // hors accueil, une fois par lancement — le joueur qui ne clique pas a quand même
-  // les nouveautés. L'ancien reste utilisé jusqu'au remplacement.
+  // les nouveautés. L'ancien reste utilisé jusqu'au remplacement. Rien avant le choix de l'ingénieur.
   useEffect(() => {
-    if (!configLoaded || blocked) return;
+    if (!configLoaded || blocked || pickDue) return;
     void autoRunUpdateTasks().then(({ ok, failed }) => {
       if (ok.some((task) => task.kind === "tts")) toastSuccess(t("voicePack.updateDone"));
       if (failed.length) toastError(t("config.assetDlError", { msg: String(failed[0].error) }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [configLoaded, blocked]);
+  }, [configLoaded, blocked, pickDue]);
 
+  if (step === "pick") return <EngineerPickModal />;
   if (!open || blocked) return null;
   return <WhatsNewModal />;
 }

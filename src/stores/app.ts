@@ -13,7 +13,7 @@ import { config, dictation, indexer, queries, ai, system, isTauri, type PurgeRep
 import { setAppTimezone } from "@/lib/utils";
 import { preloadStaticData } from "@/lib/staticData";
 import { configureVoice, setCloudSegmentSource, setSpeechReplay, setTalkSilence } from "@/lib/voice";
-import { initCloudVoice } from "@/lib/cloudVoice";
+import { cloudVoiceSnapshot, initCloudVoice } from "@/lib/cloudVoice";
 import { initPronunciations } from "@/lib/pronunciation";
 import { initVoicePersona } from "@/lib/voicePersona";
 import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
@@ -121,6 +121,8 @@ interface AppState {
   whatsNew: boolean;
   /** Dernière version dont le pilote a vu les nouveautés ("" = avant ce suivi). */
   lastSeenVersion: string;
+  /** Choix Derek / Nina déjà proposé sur ce PC (assistant, ou page après la mise à jour). */
+  engineerPicked: boolean;
   /** Pont REST : interroger aussi les écrans du jeu au garage, en pause et aux
    *  menus (ancien comportement ; off par défaut, LMU y plante parfois). */
   restPollOffTrack: boolean;
@@ -418,6 +420,7 @@ interface AppState {
   setExpertMode: (v: boolean) => Promise<void>;
   setWhatsNew: (v: boolean) => Promise<void>;
   setLastSeenVersion: (v: string) => Promise<void>;
+  setEngineerPicked: () => Promise<void>;
   setRestPollOffTrack: (v: boolean) => Promise<void>;
   setUiPenaltyFeed: (v: boolean) => Promise<void>;
   setOverlayTargetTier: (v: string) => Promise<void>;
@@ -546,6 +549,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   expertMode: false,
   whatsNew: true,
   lastSeenVersion: "",
+  engineerPicked: false,
   restPollOffTrack: false,
   uiPenaltyFeed: false,
   overlayTargetTier: "competitive",
@@ -814,6 +818,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     initVoicePersona(cfg.voice_persona);
     // Voix en ligne (option, désactivée par défaut) : réglages + clé du fournisseur.
     await initCloudVoice(cfg.voice_cloud, cfg.voice_cloud_usage).catch(() => {});
+    // Choix Derek / Nina après une mise à jour : pas pour qui utilise déjà Allan (D-83, point 10).
+    let engineerPicked = cfg.engineer_picked === "1";
+    if (!engineerPicked && cloudVoiceSnapshot().settings.enabled) {
+      engineerPicked = true;
+      await config.set("engineer_picked", "1").catch(() => {});
+    }
     initCommandOverrides(cfg.spotter_commands);
     // Noms de fichiers de setup en ASCII (le jeu masquerait sinon le fichier) : défaut oui.
     setAsciiSetupNames(cfg.setup_ascii_names !== "0");
@@ -843,6 +853,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       uiPenaltyFeed: cfg.lmu_ui_socket === "true",
       overlayTargetTier: cfg.overlay_target_tier || "competitive",
       menuModules,
+      engineerPicked,
       voiceAnnouncements: cfg.voice_announcements === "true",
       coachDrill: cfg.coach_drill === "true",
       coachStint: cfg.coach_stint !== "false",
@@ -1165,6 +1176,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     // rouvre pas en boucle pendant ce lancement.
     set({ lastSeenVersion: v });
     await config.set("last_seen_version", v);
+  },
+
+  setEngineerPicked: async () => {
+    // En mémoire d'abord, comme ci-dessus : la page ne se rouvre pas si l'écriture échoue.
+    set({ engineerPicked: true });
+    await config.set("engineer_picked", "1");
   },
 
   setRestPollOffTrack: async (v) => {

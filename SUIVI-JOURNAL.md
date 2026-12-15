@@ -12,8 +12,10 @@
 - ✅ « Il faut le design du site et on valide » (Cris) : titre centré et trait dégradé, surtitre, halo, boutons arrondis ; le choix actif prend la couleur du thème (plus le vert) sur cet écran seulement. Vu en Le Mans sombre et clair.
 - ✅ Sélectionner Derek ou Nina allume l'ingénieur (Cris) ; l'interrupteur reste pour l'éteindre, et aucun des deux n'est alors marqué choisi.
 - ✅ Prénom rempli avec celui trouvé dans le jeu, à l'installation comme à la mise à jour ; jamais remplacé s'il a déjà été saisi, même vidé exprès (`startFirstName`, 4 tests).
+- ✅ Même choix après une mise à jour, entre les nouveautés et la visite, une seule fois par PC (D-83, point 10 ; `afterUpdateStep`, 7 tests). Le contenu commun est dans `EngineerSetup`. Enchaînement rejoué au navigateur depuis la 1.0.10. Outils de développement : la simulation de mise à jour le remontre.
+- ✅ Changelog : « gratuites » remplacé par « locales » pour Derek et Nina (6 langues).
 - ✅ `derek-face.webp` et `nina-face.webp` : bras croisés, Nina retournée avec le logo du polo remis à l'endroit.
-- Tests 24917 / 0, `tsc` 0 erreur, lint 0 erreur. Écran vu au navigateur, composant monté seul : téléchargement et écoute du nom pas essayés dans l'app.
+- Tests 24924 / 0, `tsc` 0 erreur, lint 0 erreur. Écran vu au navigateur, composant monté seul : téléchargement et écoute du nom pas essayés dans l'app.
 - ⏳ Pas dans la bêta 4.
 
 📋 Prochaine étape : fabriquer la bêta 5 (avec l'entrée suivante), puis essayer une installation neuve : Nina, ingénieur allumé, écoute du prénom.

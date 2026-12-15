@@ -6,7 +6,7 @@
 import { section, ok, eq } from "../assert";
 import { appLang } from "@/i18n/dicts";
 import { coachWasUsed, optInDefault } from "@/lib/optInDefaults";
-import { digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
+import { afterUpdateStep, digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
 import { outdatedDownloads } from "@/lib/postUpdate";
 import { ninaVoiceFor } from "@/lib/voicePersona";
@@ -221,6 +221,16 @@ export function run(): void {
   eq(startFirstName("Christophe", "Cris Tof"), "Christophe", "déjà saisi : gardé");
   eq(startFirstName("", "Cris Tof"), "", "vidé exprès : laissé vide");
   eq(startFirstName(undefined, ""), "", "nom de joueur inconnu : rien");
+
+  section("Après une mise à jour : nouveautés, choix de l'ingénieur, visite (D-83)");
+  const base = { upgradeDue: false, whatsNewOpen: false, readingLog: false, pickDue: true, tourOpen: false, tourPending: true };
+  eq(afterUpdateStep({ ...base, upgradeDue: true }), null, "nouveautés pas encore montrées : rien avant elles");
+  eq(afterUpdateStep({ ...base, whatsNewOpen: true }), null, "nouveautés à l'écran : rien par-dessus");
+  eq(afterUpdateStep(base), "pick", "nouveautés fermées : choix de l'ingénieur avant la visite");
+  eq(afterUpdateStep({ ...base, pickDue: false }), "tour", "ingénieur choisi : la visite");
+  eq(afterUpdateStep({ ...base, readingLog: true }), null, "journal complet ouvert : on attend");
+  eq(afterUpdateStep({ ...base, pickDue: false, tourPending: false }), null, "lancement ordinaire : rien");
+  eq(afterUpdateStep({ ...base, tourPending: false }), "pick", "app fermée avant le choix : proposé au lancement suivant");
 
   section("Langue du premier lancement");
   for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])

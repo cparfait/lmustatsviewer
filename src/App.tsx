@@ -89,6 +89,7 @@ export default function App() {
   const { configLoaded, isConfigured, onboardingSkipped, onboardingActive, init } = useAppStore();
   const whatsNewOpen = useWhatsNewStore((s) => s.open);
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
+  const engineerPicked = useAppStore((s) => s.engineerPicked);
   // Fenêtres et voix du démarrage : après l'animation de lancement.
   const introPlaying = useLaunchIntroPlaying();
 
@@ -207,6 +208,9 @@ export default function App() {
   // `onboardingActive` : l'assistant reste affiché jusqu'à son bilan, même si
   // l'import vient de rendre l'app « configurée ».
   const needsOnboarding = (!isConfigured || onboardingActive) && !onboardingSkipped && !isLive;
+  // Choix Derek / Nina dû après la mise à jour : pas de voix téléchargée avant lui. En Live, la
+  // page attend mais la voix part, sinon l'ingénieur se tairait en course.
+  const pickDue = configLoaded && isConfigured && !engineerPicked;
   const showSetupReminder = !isConfigured && onboardingSkipped && !isLive;
 
   return (
@@ -220,7 +224,7 @@ export default function App() {
       {/* Voix Derek de la langue (D-81), ingénieur vocal allumé seulement : téléchargée sans
           question à l'activation, au lancement et à chaque changement de langue (D-83), après les
           nouveautés de la mise à jour. Ses phrases préparées suivent seules. */}
-      {voiceOn && !needsOnboarding && !whatsNewOpen && !introPlaying && <PiperAutoDownload />}
+      {voiceOn && !needsOnboarding && !whatsNewOpen && !(pickDue && !isLive) && !introPlaying && <PiperAutoDownload />}
       <CostNoticeDialog />
       <BoxDebriefCard />
       {/* Animation de lancement (désactivable dans Configuration → Préférences). */}
@@ -286,10 +290,10 @@ export default function App() {
       {!isLive && <GuidedTour />}
       {/* Nouveautés : au premier lancement qui suit une mise à jour (ou depuis le journal). */}
       <Suspense fallback={null}>
-        <WhatsNewHost blocked={isLive || needsOnboarding || introPlaying} />
+        <WhatsNewHost blocked={isLive || needsOnboarding || introPlaying} pickDue={pickDue} />
       </Suspense>
       {/* Invitation au partage communautaire : au lancement, puis une fois après un record. */}
-      <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen || introPlaying} />
+      <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen || pickDue || introPlaying} />
       {/* Séance qui démarre dans le jeu : proposer la page Live. */}
       <LiveSuggestCard blocked={isLive || needsOnboarding} />
     </div>

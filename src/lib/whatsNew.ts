@@ -96,3 +96,21 @@ export function digestEntry(entry: ChangelogEntry, maxPlain = MAX_PLAIN_ITEMS): 
   }
   return { highlights, plain, rest };
 }
+
+/**
+ * Ce qui s'ouvre après une mise à jour, une fois la fenêtre des nouveautés fermée : le choix de
+ * l'ingénieur s'il n'a jamais été proposé, puis la visite guidée (D-83, point 10). Rien tant que
+ * les nouveautés sont dues ou à l'écran, ou que le joueur lit le journal complet.
+ */
+export function afterUpdateStep(o: {
+  upgradeDue: boolean;
+  whatsNewOpen: boolean;
+  readingLog: boolean;
+  pickDue: boolean;
+  tourOpen: boolean;
+  tourPending: boolean;
+}): "pick" | "tour" | null {
+  if (o.upgradeDue || o.whatsNewOpen || o.readingLog || o.tourOpen) return null;
+  if (o.pickDue) return "pick";
+  return o.tourPending ? "tour" : null;
+}

@@ -99,12 +99,12 @@ export const CHANGELOG: ChangelogEntry[] = [
             featured: true,
             theme: "voice",
             text: {
-              en: "Derek and Nina: two natural engineer voices, free and offline.",
-              fr: "Derek et Nina : deux voix d'ingénieur naturelles, gratuites et sans internet.",
-              es: "Derek y Nina: dos voces de ingeniero naturales, gratuitas y sin internet.",
-              de: "Derek und Nina: zwei natürliche Ingenieurstimmen, kostenlos und ohne Internet.",
-              it: "Derek e Nina: due voci naturali per l'ingegnere, gratuite e senza internet.",
-              pt: "Derek e Nina: duas vozes naturais de engenheiro, gratuitas e sem internet.",
+              en: "Derek and Nina: two natural engineer voices, local and offline.",
+              fr: "Derek et Nina : deux voix d'ingénieur naturelles, locales et sans internet.",
+              es: "Derek y Nina: dos voces de ingeniero naturales, locales y sin internet.",
+              de: "Derek und Nina: zwei natürliche Ingenieurstimmen, lokal und ohne Internet.",
+              it: "Derek e Nina: due voci naturali per l'ingegnere, locali e senza internet.",
+              pt: "Derek e Nina: duas vozes naturais de engenheiro, locais e sem internet.",
             },
           },
           {

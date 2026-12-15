@@ -40,6 +40,7 @@ export function VoiceUpdateSim() {
       } else {
         // Les nouveautés de la version s'ouvriront au lancement, comme après une vraie mise à jour.
         await config.set("last_seen_version", "1.0.10");
+        await config.set("engineer_picked", "");
         if (sim === "v1010") await config.set("voice_engine", "system");
         toastSuccess(t("config.devVoiceSimRestart"));
       }

@@ -21,3 +21,11 @@ export function spokenDriverName(name: string, phonetic: string, playerName: str
 export function firstNameFrom(playerName: string): string {
   return playerName.trim().split(/\s+/)[0]?.slice(0, 40) ?? "";
 }
+
+/**
+ * Prénom au démarrage : celui du joueur s'il a déjà été saisi (même vidé exprès), sinon le
+ * premier mot du nom trouvé dans le jeu. `saved` : `undefined` = jamais enregistré.
+ */
+export function startFirstName(saved: string | undefined, playerName: string): string {
+  return saved ?? firstNameFrom(playerName);
+}

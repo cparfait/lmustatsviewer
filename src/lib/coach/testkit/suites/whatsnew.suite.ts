@@ -13,6 +13,7 @@ import { ninaVoiceFor } from "@/lib/voicePersona";
 import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
 import type { AssetInfo } from "@/lib/api";
 import { startTheme } from "@/stores/theme";
+import { startFirstName } from "@/lib/driverName";
 
 const entry = (version: string, featured = 0, plain = 0, fixed = 0): ChangelogEntry => ({
   version,
@@ -214,6 +215,12 @@ export function run(): void {
   eq(startTheme("ivory", false), "lmu-light", "autre famille claire : Le Mans clair");
   eq(startTheme("light", true), "light", "déjà passé : le choix du joueur est gardé");
   eq(startTheme("inconnu", true), "lmu-dark", "valeur illisible : Le Mans sombre");
+
+  section("Prénom trouvé dans le jeu");
+  eq(startFirstName(undefined, "Cris Tof"), "Cris", "jamais saisi : premier mot du nom de joueur");
+  eq(startFirstName("Christophe", "Cris Tof"), "Christophe", "déjà saisi : gardé");
+  eq(startFirstName("", "Cris Tof"), "", "vidé exprès : laissé vide");
+  eq(startFirstName(undefined, ""), "", "nom de joueur inconnu : rien");
 
   section("Langue du premier lancement");
   for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])

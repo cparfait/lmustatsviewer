@@ -11,8 +11,9 @@
 - ✅ Retours de Cris sur l'écran : deux grands blocs (`EngineerPicker` : nom, « Écouter », personnage, « Sélectionner »), « Locale » au lieu de « Gratuite » partout, « Sur ce PC » seulement si la voix est installée (Configuration).
 - ✅ « Il faut le design du site et on valide » (Cris) : titre centré et trait dégradé, surtitre, halo, boutons arrondis ; le choix actif prend la couleur du thème (plus le vert) sur cet écran seulement. Vu en Le Mans sombre et clair.
 - ✅ Sélectionner Derek ou Nina allume l'ingénieur (Cris) ; l'interrupteur reste pour l'éteindre, et aucun des deux n'est alors marqué choisi.
+- ✅ Prénom rempli avec celui trouvé dans le jeu, à l'installation comme à la mise à jour ; jamais remplacé s'il a déjà été saisi, même vidé exprès (`startFirstName`, 4 tests).
 - ✅ `derek-face.webp` et `nina-face.webp` : bras croisés, Nina retournée avec le logo du polo remis à l'endroit.
-- Tests 24913 / 0, `tsc` 0 erreur, lint 0 erreur. Écran vu au navigateur, composant monté seul : téléchargement et écoute du nom pas essayés dans l'app.
+- Tests 24917 / 0, `tsc` 0 erreur, lint 0 erreur. Écran vu au navigateur, composant monté seul : téléchargement et écoute du nom pas essayés dans l'app.
 - ⏳ Pas dans la bêta 4.
 
 📋 Prochaine étape : fabriquer la bêta 5 (avec l'entrée suivante), puis essayer une installation neuve : Nina, ingénieur allumé, écoute du prénom.

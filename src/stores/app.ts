@@ -24,6 +24,7 @@ import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
 import { getProvider } from "@/lib/ai/providers";
 import { coachWasUsed, hasKnownRegieDevice, optInDefault } from "@/lib/optInDefaults";
+import { startFirstName } from "@/lib/driverName";
 import { logError } from "@/lib/log";
 import { APP_VERSION } from "@/lib/appVersion";
 import {
@@ -663,6 +664,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         cfg[key] = value;
         await config.set(key, value).catch(() => {});
       }
+    }
+    // Prénom jamais saisi (mise à jour comprise) : celui du nom trouvé dans le jeu.
+    const firstName = startFirstName(cfg.voice_driver_name, cfg.player_name ?? "");
+    if (cfg.voice_driver_name === undefined && firstName) {
+      cfg.voice_driver_name = firstName;
+      await config.set("voice_driver_name", firstName).catch(() => {});
     }
     const timezone = cfg.timezone ?? "";
     const autoIndex = cfg.auto_index !== "false";

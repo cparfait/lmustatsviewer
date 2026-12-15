@@ -8,6 +8,7 @@
 - ⛔ Sortie de la 1.0.11 arrêtée par Cris : fabrication GitHub annulée avant l'installeur, ni brouillon ni publication. L'étiquette `v1.0.11` est restée sur `9624a88` : à déplacer sur la version corrigée, avec son accord.
 - ✅ Interlagos en double dans les classements : une séance (jeu 1.20) envoyée avec un nom en double UTF-8. Service : `fixDoubleUtf8` à la réception et dans les requêtes, migration 10 pour les séances déjà reçues. App : `fix_double_utf8` à la lecture des fichiers, migration 5 de la base locale. ✅ Service déployé le soir même (accord de Cris) : un seul Interlagos en ligne, 80 207 séances avant et après, aucun autre nom abîmé.
 - ✅ Records par circuit (`Dashboard`) : largeurs minimales par colonne (`COLS`), mesurées en 7 langues ; petite fenêtre, le tableau défile au lieu de se chevaucher.
+- ✅ Bêta 7 fabriquée avec ces corrections (build local non signé) : `LMU Stats Viewer_1.0.11-beta.7_x64-setup.exe`, 88,4 Mo, sha256 `061c2ce9f9a6619f0245648639e893f28cb4b35b3c85645a234bbafcbc79ad6b`. Installeur jamais lancé par l'assistant.
 - Décision de Cris : les circuits moddés (Nordschleife3, Bathurst, Nurburgring 24h) **restent** dans les classements.
 - Tests : app 24926 / 0, Rust 456 / 0, service 87 / 0 (le test du bandeau attendait le nom abîmé écarté ; il est maintenant rangé avec le vrai circuit).
 

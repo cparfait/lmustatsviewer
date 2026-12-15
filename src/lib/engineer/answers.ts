@@ -21,11 +21,11 @@ import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
 import { nextSlowerAhead, onTrack, slowerPackAhead } from "./traffic";
 import { fromGameNodes, nextRain, pickForecast, rainEnd, wetSession, type WetNode } from "./forecast";
-import { brakePads, gameForecast, pitScreen, plannedStopSeconds } from "@/lib/lmuRest";
+import { brakePads, gameForecast, pitScreen, plannedStopSeconds, rivalEnergyLaps, rivalState } from "@/lib/lmuRest";
 import { stopBriefing, stopWorkText } from "./stopBriefing";
 import { energyLaps, energyPerLap } from "./liveRange";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
-import type { WatchCond } from "./watches";
+import { chargePct, type WatchCond } from "./watches";
 import { coachCornerLosses } from "@/lib/coach/service";
 import { cliffFor, isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
 import { sessionKind, type LapPref } from "./prefs";
@@ -61,6 +61,8 @@ import { paceOf } from "./endgame";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
 import { gearboxFixed } from "./gearing";
 import { carTyres, type CarPickWhat } from "./carPick";
+import { fmtLimitPoints, trackLimitPoints } from "./penalties";
+import { compareSectors } from "./sectorDuel";
 
 /** « box », « je rentre » (toutes langues, texte normalisé) : accusé du box sans ambiguïté. */
 const EXPLICIT_BOX = / (box|boxing|pitting|rentre|entro|rein|rientro) /;
@@ -179,13 +181,15 @@ export function findCited(d: LiveData, e: Entities | undefined, norm: string | u
     const byNo = d.standings.find((s) => carNumber(s.vehicle_name) === e.carNo);
     if (byNo) return byNo;
   }
-  if (norm) {
-    const toks = new Set(norm.split(" ").filter((w) => w.length >= 3));
-    for (const s of d.standings) {
-      const parts = normalize(radioName(s.driver), "en").split(" ").filter((w) => w.length >= 3);
-      if (parts.some((p) => toks.has(p))) return s;
-    }
-    return fuzzyCited(d, norm);
+  return norm ? (citedByName(d, norm) ?? fuzzyCited(d, norm)) : null;
+}
+
+/** Voiture dont le pilote est nommé mot pour mot dans la phrase, ou null. */
+function citedByName(d: LiveData, norm: string | undefined): LiveStanding | null {
+  const toks = new Set((norm ?? "").split(" ").filter((w) => w.length >= 3));
+  for (const s of d.standings) {
+    const parts = normalize(radioName(s.driver), "en").split(" ").filter((w) => w.length >= 3);
+    if (parts.some((p) => toks.has(p))) return s;
   }
   return null;
 }
@@ -264,10 +268,10 @@ function nextStintLaps(d: LiveData, energy: boolean): number | null {
 export function currentPitWindow(d: LiveData) {
   const p = d.player!;
   const tel = d.telemetry;
-  const strat = computeStrategy(d.session, p, tel, lapsBehindLeader(d));
+  const strat = computeStrategy(d.session, p, tel, lapsBehindLeader(d), d.standings);
   return {
     strat,
-    info: pitWindow(p.total_laps, tel?.fuel_laps_remaining ?? 0, energyLaps(d), strat?.sessionLapsLeft ?? null),
+    info: pitWindow(p.total_laps, tel?.fuel_laps_remaining ?? 0, energyLaps(d), strat?.lapsToCover ?? null),
   };
 }
 
@@ -311,8 +315,14 @@ export function rankGap(myCls: string) {
 }
 
 /** Cible « voiture devant / derrière » dans une question (texte normalisé). */
+const LEADER_RX = / (leader|en tete|premier|first|lider|primero|fuhrende[rnm]?|erster|primo|in testa|primeiro) /;
 const AHEAD_RX = / (devant|ahead|in front|delante|vordermann|vorne|davanti) /;
 const BEHIND_RX = / (derriere|behind|detras|hintermann|hinten|dietro) /;
+
+/** Ce qui suit la préposition dans « écart avec Martin », « gap to Martin ». */
+const GAP_WITH_RX = / (?:avec|sur|to|with|con|zu|auf|da|para|com) (.+) $/;
+/** Au-delà (s) sur un secteur, l'un des deux tours n'est pas représentatif (stand, sortie de piste). */
+const SECTOR_OFF_S = 8;
 
 /** Perte moyenne en deçà de laquelle un virage n'est pas cité (s). */
 const LOSS_MIN_S = 0.05;
@@ -344,7 +354,7 @@ const wetTrack = (d: LiveData) => (d.weather?.rain ?? 0) > 0.1 || (d.weather?.pa
 /** Entrées communes « essence / pneus / rivaux » des conseils. */
 function pushInput(d: LiveData, o: AnswerOpts): PushInput {
   const { strat, info } = currentPitWindow(d);
-  const lapsLeft = strat?.sessionLapsLeft ?? null;
+  const lapsLeft = strat?.lapsToCover ?? null;
   const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
   const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec) : null;
   return {
@@ -418,6 +428,13 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
   const e = o.entities;
   const noData = t("live.spNoData");
 
+  // « Écart avec Martin » : la voiture nommée, pas celles de devant et de derrière.
+  if (intent === "gap" && me && o.norm) {
+    const named = GAP_WITH_RX.exec(` ${o.norm} `)?.[1];
+    const car = named ? findCited(d, undefined, named) : null;
+    if (car && !car.is_player) return answerIntent("carInfo", data, t, { ...o, norm: named });
+  }
+
   // « Combien d'essence pour 20 tours / 45 minutes ? » : l'horizon demandé, pas la fin.
   if (intent === "fuel" && o.norm) {
     const h = fuelHorizonLaps(o.norm, d);
@@ -438,7 +455,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     const per = energyPerLap(d);
     const fuelLaps = d.telemetry?.fuel_laps_remaining ?? 0;
     if (eLaps != null && per && (!(fuelLaps > 0) || eLaps < fuelLaps)) {
-      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d))?.sessionLapsLeft ?? null;
+      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d), d.standings)?.lapsToCover ?? null;
       if (left != null) {
         const margin = eLaps - left;
         return margin >= 0
@@ -578,13 +595,37 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const pct = (a: number, b: number) => Math.round(Math.min(a, b) * 100);
       let txt = t("live.spBrakePads", { f: pct(pads[0], pads[1]), r: pct(pads[2], pads[3]) });
       // Verdict : tiendront-elles jusqu'au bout (seuil 10 %) ?
-      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d))?.sessionLapsLeft ?? null;
+      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d), d.standings)?.sessionLapsLeft ?? null;
       const lapsTo = engineer.pads.lapsTo(Math.min(...pads));
       if (left != null && lapsTo != null) txt += ". " + t(lapsTo >= left ? "live.spBrakePadsOk" : "live.spBrakePadsChange");
       return txt;
     }
 
     case "battery": {
+      // L'énergie d'un autre (« celui devant », « la 7 », « Verstappen ») : donnée du jeu.
+      const n = ` ${o.norm ?? ""} `;
+      if (me) {
+        const rival = e?.carNo
+          ? d.standings.find((s) => carNumber(s.vehicle_name) === e.carNo)
+          : e?.pos
+            ? findAtPosition(d, e.pos, targetClass(d, me, e, o.classPositions ?? true))
+            : AHEAD_RX.test(n)
+              ? classNeighbor(d, me, -1)
+              : BEHIND_RX.test(n)
+                ? classNeighbor(d, me, 1)
+                : LEADER_RX.test(n)
+                  ? findAtPosition(d, 1, targetClass(d, me, e, o.classPositions ?? true))
+                  : citedByName(d, o.norm);
+        if (!rival && e?.carNo) return t("live.spCarUnknown", { no: e.carNo });
+        if (rival && !rival.is_player) {
+          const game = rivalState(d.rest, rival);
+          const name = radioName(rival.driver);
+          if (game?.energy_pct == null) return tv(t, "live.spRivalEnergyNone", { name });
+          const pct = Math.round(game.energy_pct);
+          const laps = rivalEnergyLaps(game);
+          return laps != null ? tv(t, "live.spRivalEnergyLaps", { name, pct, count: laps }) : tv(t, "live.spRivalEnergy", { name, pct });
+        }
+      }
       const x = d.extended;
       if (!x || !(x.boost_state > 0)) return t("live.spNoHybrid");
       const soc = Math.round(x.state_of_charge);
@@ -614,23 +655,28 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       if (!info) return noData;
       if (info.required)
         return t(info.limitedBy === "energy" ? "live.spPitWindowEnergy" : "live.spPitWindow", { lap: info.lastLap });
-      if (strat?.sessionLapsLeft != null) return t("live.spNoStopNeeded");
+      if (strat?.lapsToCover != null) return t("live.spNoStopNeeded");
       return t("live.spPitRange", { lap: info.lastLap });
     }
 
     case "stops": {
       const { strat, info } = currentPitWindow(d);
-      if (!info || strat?.sessionLapsLeft == null) return noData;
+      if (!info || strat?.lapsToCover == null) return noData;
       const perStint = nextStintLaps(d, info.limitedBy === "energy");
-      const n = stopsNeeded(strat.sessionLapsLeft, info.rangeLaps, perStint);
+      const n = stopsNeeded(strat.lapsToCover, info.rangeLaps, perStint);
       if (n == null) return noData;
       if (n === 0) return t("live.spNoStopNeeded");
       // Alternative « économie » : un arrêt de moins en levant le pied.
-      const alt = saveAlternative(strat.sessionLapsLeft, info.rangeLaps, perStint, o.pitLossSec);
+      const alt = saveAlternative(strat.lapsToCover, info.rangeLaps, perStint, o.pitLossSec);
       const base = t("live.spStops", { count: n });
       return alt && alt.maxCostS >= 0.1
         ? `${base} ${t(alt.stops === 0 ? "live.spStopsSaveNone" : "live.spStopsSave", { pct: alt.pct, count: alt.stops, s: alt.maxCostS.toFixed(1) })}`
         : base;
+    }
+
+    case "stopsDone": {
+      if (!me) return noData;
+      return me.num_pitstops > 0 ? tv(t, "live.spStopsDone", { count: me.num_pitstops }) : tv(t, "live.spStopsDoneNone");
     }
 
     case "rivalStops": {
@@ -668,6 +714,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const pref = intent.slice("lapPref".length).toLowerCase() as LapPref;
       const kind = sessionKind(d.session!.session);
       engineer.setLapPref(kind, pref);
+      engineer.questions.close("lapPref");
       const what = t(`live.lapPref${intent.slice("lapPref".length)}`);
       const k = t(`live.spKind${kind[0].toUpperCase()}${kind.slice(1)}`);
       return t("live.spLapPrefSet", { what, kind: k });
@@ -733,6 +780,72 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const last = engineer.penalties.lastTyped;
       const what = last ? `${t(`live.penType.${last.type}`)}, ${t(`live.penCause.${last.cause}`)}` : "";
       return what ? t("live.spPenaltyTyped", { count: n, what }) : t("live.spPenaltyCount", { count: n });
+    }
+
+    case "lapValid": {
+      if (me?.in_pits) return t("live.spInPits");
+      const flag = p.count_lap_flag;
+      if (d.extended?.lap_invalidated) return tv(t, "live.spLapInvalid");
+      if (flag == null) return d.extended?.lap_invalidated === false ? tv(t, "live.spLapValid") : noData;
+      // 2 = tour et chrono comptés ; en dessous, le chrono ne compte pas (tour de sortie, tour annulé).
+      return tv(t, flag >= 2 ? "live.spLapValid" : "live.spLapNotTimed");
+    }
+
+    case "trackLimits": {
+      const x = d.extended;
+      if (!x || !(x.track_limits_per_penalty > 0)) return noData;
+      if (!(x.track_limits > 0)) return tv(t, "live.spLimitsNone");
+      const pts = (v: number) => fmtLimitPoints(trackLimitPoints(v, x.track_limits_per_point));
+      return tv(t, "live.spLimits", {
+        n: pts(x.track_limits),
+        max: pts(x.track_limits_per_penalty),
+        left: pts(Math.max(0, x.track_limits_per_penalty - x.track_limits)),
+      });
+    }
+
+    case "topSpeed": {
+      const best = Math.round(engineer.topSpeed.best);
+      const last = Math.round(engineer.topSpeed.last);
+      if (best <= 0) return noData;
+      return last > 0 && last < best ? tv(t, "live.spTopSpeedLast", { last, best }) : tv(t, "live.spTopSpeed", { best });
+    }
+
+    case "trackRecord": {
+      const rec = engineer.record;
+      if (!me || !rec.loaded || rec.key !== `${d.session!.track}|${me.vehicle_class}`) return noData;
+      const cls = radioClass(me.vehicle_class);
+      const today = p.best_lap_time;
+      if (today > 0 && (rec.best == null || today < rec.best - 0.0005)) return tv(t, "live.spRecordToday", { time: lapVoice(today, t), cls });
+      if (rec.best == null) return tv(t, "live.spRecordNone", { cls });
+      const time = lapVoice(rec.best, t);
+      const diff = today - rec.best;
+      return today > 0 && diff >= 0.05
+        ? tv(t, "live.spRecordDiff", { time, cls, d: diff.toFixed(1) })
+        : tv(t, "live.spRecord", { time, cls });
+    }
+
+    case "sectorsVs": {
+      if (!me) return noData;
+      const n = ` ${o.norm ?? ""} `;
+      const car =
+        (e?.pos ? findAtPosition(d, e.pos, targetClass(d, me, e, o.classPositions ?? true)) : null) ??
+        (/ (leader|lider|fuhrenden?|premier) /.test(n) ? findAtPosition(d, 1, me.vehicle_class) : null) ??
+        (AHEAD_RX.test(n) ? classNeighbor(d, me, -1) : BEHIND_RX.test(n) ? classNeighbor(d, me, 1) : null) ??
+        findCited(d, e, o.norm) ??
+        classNeighbor(d, me, -1) ??
+        classNeighbor(d, me, 1);
+      if (!car || car.is_player) return noData;
+      const mine = [me.last_s1, me.last_s2, me.last_s3];
+      const his = [car.last_s1, car.last_s2, car.last_s3];
+      if (![...mine, ...his].every((x) => x > 0) || mine.some((x, i) => Math.abs(x - his[i]) > SECTOR_OFF_S)) return tv(t, "live.spSectorsNone");
+      const name = radioName(car.driver);
+      const c = compareSectors(me, car);
+      if (!c) return tv(t, "live.spSectorsEven", { name });
+      // Mêmes phrases que l'annonce automatique « secteurs contre le rival direct ».
+      if (c.gain && c.loss) return tv(t, "live.vSectorDuelBoth", { name, a: c.gain.tenths, sa: c.gain.s, b: c.loss.tenths, sb: c.loss.s });
+      return c.gain
+        ? tv(t, "live.vSectorDuelGain", { name, a: c.gain.tenths, sa: c.gain.s })
+        : tv(t, "live.vSectorDuelLoss", { name, b: c.loss!.tenths, sb: c.loss!.s });
     }
 
     case "finishPosition": {
@@ -962,7 +1075,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const { strat, info } = currentPitWindow(d);
       const a = stintAdvice({
         lap: p.total_laps,
-        lapsLeft: strat?.sessionLapsLeft ?? null,
+        lapsLeft: strat?.lapsToCover ?? null,
         rangeLaps: info?.rangeLaps ?? null,
         limitedBy: info?.limitedBy ?? "fuel",
         tyres: tyreState(d),
@@ -1199,6 +1312,8 @@ export function watchText(t: Tr, c: WatchCond, form: "set" | "fire"): string {
       return t(`${k}GapAhead`, { count: c.seconds });
     case "gapBehind":
       return t(`${k}GapBehind`, { count: c.seconds });
+    case "charge":
+      return t(`${k}${c.of === "battery" ? "Battery" : "Energy"}${c.side === "below" ? "Below" : "Above"}`, { n: c.pct });
     case "rain":
       return t(`${k}Rain`);
   }
@@ -1215,6 +1330,17 @@ export function registerWatch(
   classPositions = true,
 ): string {
   if (!spec) return t("live.spWatchUnknown");
+  if (spec.kind === "charge") {
+    if (!inSession(data)) return t(noSessionKey(data));
+    const of = spec.of ?? (chargePct(data, "battery") != null ? "battery" : "energy");
+    if (chargePct(data, of) == null) return t(of === "battery" ? "live.spNoHybrid" : "live.spNoEnergy");
+    // « Sous 30 ou au-dessus de 95 » : deux alertes, chacune dite une fois.
+    const conds: WatchCond[] = [];
+    if (spec.below != null) conds.push({ kind: "charge", of, side: "below", pct: spec.below });
+    if (spec.above != null) conds.push({ kind: "charge", of, side: "above", pct: spec.above });
+    for (const c of conds) engineer.watches.add(c);
+    return t("live.spWatchSet", { what: conds.map((c) => watchText(t, c, "set")).join(t("live.wOr")) });
+  }
   let cond: WatchCond;
   if (spec.kind === "rivalPit") {
     if (!inSession(data)) return t(noSessionKey(data));

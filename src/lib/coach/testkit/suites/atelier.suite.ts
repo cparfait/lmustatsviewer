@@ -26,7 +26,7 @@ import { buildCompareMessages, diffLines, diffThemes, lexiconText, MAX_DIFF_LINE
 import { kiloProvider } from "@/lib/ai/providers/free";
 import { diffIds, mixPatches, pickId } from "@/lib/setupMix";
 import { RULES, compareByRules, isNeutralRule, isSetting, measure, ruleFor } from "@/lib/setupCompareRules";
-import { driverDotColor, hueOf, mainClassOf } from "@/lib/driverHue";
+import { driverInitials } from "@/lib/driverInitials";
 import lab from "@/i18n/lab";
 import fr from "@/i18n/fr";
 import en from "@/i18n/en";
@@ -182,6 +182,10 @@ function audit(): void {
     const tbl = (e: typeof up) => ({ [id("FRONTLEFT")]: e, [id("FRONTRIGHT")]: e });
     eq(cam(auditSettings(amg, null, tbl(up)))?.down, "more negative camber", "valeur qui monte avec l'index : −1 = plus négatif");
     eq(cam(auditSettings(amg, null, tbl(down)))?.up, "more negative camber", "valeur qui descend avec l'index (BMW) : +1 = plus négatif");
+  }
+  for (const id of ["BODYAERO.BrakeDuctSetting", "BODYAERO.WaterRadiatorSetting"]) {
+    const cool = auditSettings(amg).find((s) => s.id === id)!;
+    ok(/more open/.test(cool.down) && /more closed/.test(cool.up) && !cool.opaque, `${id} : le cran 0 est ouvert, monter ferme`);
   }
   const pair = auditSettings(amg).find((s) => s.id === "FRONT.CamberSetting")!;
   eq(
@@ -561,19 +565,15 @@ function compareRules(): void {
   eq(uncovered, [], `les ${REAL_KEYS.length} réglages des vrais fichiers ont tous une règle`);
 }
 
-function driverHue(): void {
-  section("classements — pastille de couleur (pilote sans avatar)");
-  eq(hueOf("#7dd4"), hueOf("#7dd4"), "même repère, même couleur");
-  ok(hueOf("#7dd4") >= 0 && hueOf("#7dd4") < 360, "teinte dans le cercle");
-  ok(new Set(["#0517", "#ac4a", "#7dd4", "#32b1", "#6151"].map(hueOf)).size >= 4, "pilotes différents : couleurs variées");
-  // Même calcul que le site (site.js) : la pastille d'un pilote est la même partout.
-  eq(hueOf("#0517"), [..."#0517"].reduce((h, ch) => (h * 31 + ch.codePointAt(0)!) % 360, 0), "calcul identique au site");
-  eq(driverDotColor("#0517", "Hyper"), "#f87171", "classe connue : couleur de la classe (site)");
-  eq(driverDotColor("#0517", "LMP2 ELMS"), driverDotColor("#ac4a", "LMP2 WEC"), "LMP2 ELMS et WEC : même bleu");
-  eq(driverDotColor("#0517", "Hypercar LMH"), "#f87171", "nom brut du jeu normalisé");
-  eq(driverDotColor("#0517"), `hsl(${hueOf("#0517")} 55% 50%)`, "classe inconnue : couleur du repère");
-  eq(mainClassOf([{ car_class: "GT3" }, { car_class: "Hyper" }, { car_class: "GT3" }]), "GT3", "classe la plus jouée");
-  eq(mainClassOf([]), null, "aucun combo : pas de classe");
+function initials(): void {
+  section("classements — initiales (pilote sans avatar)");
+  eq(driverInitials("Pierre Maria"), "PM", "prénom et nom");
+  eq(driverInitials("Alain Van Hoecke"), "AH", "première et dernière partie");
+  eq(driverInitials("Kontos"), "KO", "un seul mot : deux lettres");
+  eq(driverInitials("pierrick_grazzini"), "PG", "séparateurs de pseudo, majuscules");
+  eq(driverInitials("élodie Öz"), "ÉÖ", "lettres accentuées");
+  eq(driverInitials("  "), "", "nom vide");
+  eq(driverInitials(null), "", "anonyme");
 }
 
 function loaded(): void {
@@ -658,6 +658,6 @@ export function run(): void {
   compareAi();
   compareRules();
   auditFixes();
-  driverHue();
+  initials();
   i18nKeys();
 }

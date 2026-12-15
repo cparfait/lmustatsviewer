@@ -18,7 +18,7 @@ import { FLAG_BOX_DEBRIEF, useConfigFlag } from "@/lib/configFlag";
 import { fresh } from "@/lib/lmuRest";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
 import { applyStep, recommend, type Recommendation } from "@/lib/setupAssistant";
-import { recordSetupAdvice } from "@/lib/setupAdvice";
+import { adviceFollowList, losingMoves, recordSetupAdvice } from "@/lib/setupAdvice";
 import { learnableEntries, learnForCar, svmOfEntry } from "@/lib/setupNotches";
 import { engineerVoiceActive } from "@/lib/engineer/sideCallouts";
 import { speak } from "@/lib/voice";
@@ -32,6 +32,8 @@ export interface DebriefProposal {
   rec: Recommendation | null;
   /** Le défaut existe mais tous les réglages concernés sont en butée. */
   allAtLimit: boolean;
+  /** Les réglages libres ont déjà été essayés ici et ont fait perdre du temps. */
+  allTried: boolean;
 }
 
 interface DebriefStore {
@@ -88,7 +90,7 @@ export function debriefSpeech(p: DebriefProposal): string {
 }
 
 async function buildProposal(d: LiveData, report: BalanceReport): Promise<DebriefProposal> {
-  const base: DebriefProposal = { id: Date.now(), report, entry: null, svm: null, rec: null, allAtLimit: false };
+  const base: DebriefProposal = { id: Date.now(), report, entry: null, svm: null, rec: null, allAtLimit: false, allTried: false };
   const w = report.worst;
   if (!w || !d.session) return base;
   const me = d.standings.find((s) => s.is_player);
@@ -107,11 +109,13 @@ async function buildProposal(d: LiveData, report: BalanceReport): Promise<Debrie
     bounds,
     entry.source !== "app",
   ).catch(() => undefined);
-  const recs = recommend(svm, w.symptom, w.phase, w.regime, bounds, 3, table);
-  const rec = recs.find((r) => !r.atLimit) ?? null;
+  const losing = losingMoves(await adviceFollowList(), entry.car, entry.circuit);
+  const recs = recommend(svm, w.symptom, w.phase, w.regime, bounds, 3, table, losing);
+  // Un réglage déjà essayé ici et plus lent n'est pas reproposé.
+  const rec = recs.find((r) => !r.atLimit && r.lostS == null) ?? null;
   // Suivi : le conseil du box est noté avec le setup roulé (jugé à la version suivante).
   if (rec) void recordSetupAdvice({ entry, svm, patches: applyStep(svm, rec), source: "box" });
-  return { ...base, entry, svm, rec, allAtLimit: !rec && recs.length > 0 };
+  return { ...base, entry, svm, rec, allAtLimit: !rec && recs.length > 0 && recs.every((r) => r.atLimit), allTried: !rec && recs.some((r) => r.lostS != null) };
 }
 
 export function useBoxDebrief(): void {

@@ -31,6 +31,24 @@ attendre la publication : entrée de la prochaine version, `dev: true` tant qu'e
 n'est pas sortie, `localized: true` avec les 5 langues (FR/EN/ES/DE/IT). Le journal
 technique (`SUIVI-JOURNAL.md`) ne remplace pas le changelog utilisateur.
 
+Le changelog est un **résumé par blocs**, pas une liste de tout (demande de Cris, 2026-12-15) : deux ou
+trois lignes par thème (`theme`), une trentaine par version. Compléter ou reformuler une ligne existante
+plutôt qu'en ajouter une ; un petit détail ne va que dans `SUIVI-JOURNAL.md`.
+
+## Ne rien casser
+
+À **chaque** ajout ou correction (demande de Cris, 2026-12-15) :
+
+1. Chercher d'abord ce qui existe déjà (annonce, phrase, réglage, question, module) : l'améliorer
+   ou le réutiliser, plutôt qu'ajouter un doublon.
+2. Avant de conclure, lancer `npm test` **et** `npm run test:regressions` (compare avec le dernier
+   commit ; `-- HEAD~5` pour remonter plus loin). Il pose toutes les questions connues à l'ancien et
+   au nouveau code, puis exécute les anciens tests sur le code actuel. Si du Rust a changé :
+   `cargo test` aussi.
+3. Chaque différence listée est soit corrigée, soit voulue et notée dans le journal. Ne pas
+   modifier un ancien test pour le faire passer sans dire pourquoi.
+4. Une régression trouvée laisse un test qui l'empêche de revenir.
+
 ## Règle d'or
 
 La migration depuis la V1 PHP est **terminée** : la V3 fait foi. Les calculs et affichages se

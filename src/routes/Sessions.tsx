@@ -1,3 +1,4 @@
+import { classLabel } from "@/lib/staticData";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -506,7 +507,7 @@ export function Sessions() {
               onChange={setCarClass}
               options={[
                 { value: "", label: t("sessions.allClasses") },
-                ...classes.map((c) => ({ value: c, label: c })),
+                ...classes.map((c) => ({ value: c, label: classLabel(c) })),
               ]}
             />
 

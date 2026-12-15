@@ -130,6 +130,8 @@ export interface PageStateOptions<T> {
   persist?: boolean;
   /** Valeurs acceptées à la relecture du disque (ex. clés de tri) ; autre → défaut. */
   allowed?: readonly T[];
+  /** Remet en état une valeur relue du disque (champs manquants, date passée…). */
+  revive?: (stored: T) => T;
   /**
    * Sélection (et non filtre) : gardée au retour depuis une sous-page, oubliée quand
    * on rouvre la page depuis le menu (`clearPageSelections`). Jamais persistée.
@@ -147,7 +149,7 @@ export function usePageState<T>(
   initial: T | (() => T),
   options: boolean | PageStateOptions<T> = false,
 ): [T, Dispatch<SetStateAction<T>>] {
-  const { fresh = false, persist = false, allowed, selection = false } =
+  const { fresh = false, persist = false, allowed, revive, selection = false } =
     typeof options === "boolean" ? { fresh: options } : options;
   if (selection) selectionKeys.add(key);
   const [value, setValue] = useState<T>(() => {
@@ -156,7 +158,7 @@ export function usePageState<T>(
     if (memory.has(key)) return memory.get(key) as T;
     if (persist) {
       const stored = readPersisted(browserStorage(), key, fallback, allowed);
-      if (stored !== undefined) return stored;
+      if (stored !== undefined) return revive ? revive(stored) : stored;
     }
     return fallback;
   });

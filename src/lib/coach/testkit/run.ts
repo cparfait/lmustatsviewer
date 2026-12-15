@@ -64,6 +64,7 @@ import { run as runGameReplay } from "./suites/gameReplay.suite";
 import { run as runFrontGuard } from "./suites/frontGuard.suite";
 import { run as runVoiceGuard } from "./suites/voiceGuard.suite";
 import { run as runRaceCalls } from "./suites/raceCalls.suite";
+import { run as runPlaceContact } from "./suites/placeContact.suite";
 
 runPure();
 runCoach();
@@ -115,6 +116,7 @@ runGameReplay();
 runFrontGuard();
 runVoiceGuard();
 runRaceCalls();
+runPlaceContact();
 runContactsRisk();
 runSessionShare();
 void (async () => {

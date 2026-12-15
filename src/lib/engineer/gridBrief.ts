@@ -35,9 +35,9 @@ export function gridBrief(i: {
 }): BriefItem[] {
   const out: BriefItem[] = [];
   const s = i.strat;
-  if (s && s.sessionLapsLeft != null && s.fuelPerLap > 0 && i.fuelL > 0) {
+  if (s && s.lapsToCover != null && s.fuelPerLap > 0 && i.fuelL > 0) {
     const fuelLaps = i.fuelL / s.fuelPerLap;
-    const margin = fuelLaps - s.sessionLapsLeft;
+    const margin = fuelLaps - s.lapsToCover;
     if (margin >= 0 && margin < Math.max(TIGHT_MARGIN_LAPS, i.reserveLaps)) out.push({ kind: "fuelTight" });
     else if (margin < 0 && -margin <= NEAR_NO_STOP_LAPS) out.push({ kind: "fuelShort", laps: Math.ceil(-margin) });
   }
@@ -57,4 +57,18 @@ export function gridBrief(i: {
     if (worst) out.push({ kind: "lowWheel", ...worst });
   }
   return out;
+}
+
+/**
+ * Place sur la grille au tour de formation : position au général et, en multiclasse
+ * quand elle diffère, position dans la classe. Null sans position connue.
+ */
+export function gridSlot(
+  standings: readonly { is_player: boolean; position: number; class_position: number; vehicle_class: string }[],
+): { p: number; c: number | null } | null {
+  const me = standings.find((s) => s.is_player);
+  if (!me || !(me.position > 0)) return null;
+  const multi = new Set(standings.map((s) => s.vehicle_class)).size > 1;
+  const c = multi && me.class_position > 0 && me.class_position !== me.position ? me.class_position : null;
+  return { p: me.position, c };
 }

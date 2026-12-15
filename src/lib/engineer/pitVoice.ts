@@ -506,8 +506,8 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
   ctx.newTyres = stock && stock.state === "fresh" && stock.data ? stock.data.new_tires : null;
   const pit = data.rest?.pit;
   ctx.stopRules = pit && pit.state === "fresh" && pit.data ? pit.data.pit_rules : null;
-  const strat = computeStrategy(data.session, data.player, tel, lapsBehindLeader(data));
-  const lapsLeft = strat?.sessionLapsLeft ?? null;
+  const strat = computeStrategy(data.session, data.player, tel, lapsBehindLeader(data), data.standings);
+  const lapsLeft = strat?.lapsToCover ?? null;
   ctx.lapsLeft = lapsLeft;
   if (tel && tel.fuel_consumption > 0 && lapsLeft != null) {
     ctx.fuelNeedL = Math.max(0, (lapsLeft + reserveLaps) * tel.fuel_consumption - tel.fuel);
@@ -558,7 +558,7 @@ export async function servePenaltyInMenu(stopGo = false): Promise<boolean> {
   const c = plan.changes[0];
   const item = menu.find((m) => m.name === c.name);
   if (!item || item.current === c.index) return false;
-  const ok = (await live.setPitMenuItem(c.name, c.index).catch(() => false)) === true;
+  const ok = (await live.setPitMenuItem(c.name, c.index, c.label).catch(() => false)) === true;
   // Trace : une écriture automatique doit rester lisible dans le journal radio.
   void appLog
     .write("info", "radio", `pénalité : ${c.name} → ${c.label} (${ok ? "écrit" : "refusé"})`)
@@ -582,7 +582,7 @@ export async function deferMenuOrder(menu: PitMenuItem[]): Promise<number> {
   deferred = [];
   for (const it of menu) {
     if (KEEP_RX.test(it.name) || it.current <= 0 || !NO_CHANGE_RX.test(it.options[0] ?? "")) continue;
-    if ((await live.setPitMenuItem(it.name, 0).catch(() => false)) === true) {
+    if ((await live.setPitMenuItem(it.name, 0, it.options[0] ?? "").catch(() => false)) === true) {
       deferred.push({ name: it.name, index: it.current, label: it.options[it.current] ?? "" });
     }
   }
@@ -599,7 +599,7 @@ export async function restoreDeferredMenu(): Promise<boolean> {
   const todo = deferred;
   deferred = [];
   let ok = todo.length > 0;
-  for (const c of todo) ok = ((await live.setPitMenuItem(c.name, c.index).catch(() => false)) === true) && ok;
+  for (const c of todo) ok = ((await live.setPitMenuItem(c.name, c.index, c.label).catch(() => false)) === true) && ok;
   return ok;
 }
 
@@ -820,6 +820,13 @@ export interface PitPartialReport {
   lines: { name: string; label: string; ok: boolean }[];
 }
 
+/** Mots d'un libellé d'option, autonomie et écarts chiffrés à part (même règle que `option_key`, Rust). */
+function optionKey(label: string): string {
+  const words = label.trim().toLowerCase().replace(/^([+-])\s+/, "$1").split(/[\s/()]+/).filter(Boolean);
+  const numeric = (w: string) => /^[+-]?\d/.test(w);
+  return (words.length && numeric(words[0]) ? words.filter((w, i) => i === 0 || !numeric(w)) : words).join(" ");
+}
+
 /**
  * Compare l'ordre au menu relu : une ligne est passée si le jeu affiche l'option demandée.
  * Une ligne absente du menu relu compte comme non passée. Module pur (testé).
@@ -827,7 +834,10 @@ export interface PitPartialReport {
 export function pitPartialReport(changes: PitChange[], after: PitMenuItem[]): PitPartialReport {
   const lines = changes.map((c) => {
     const it = after.find((m) => m.name === c.name);
-    return { name: c.name.trim(), label: c.label.trim(), ok: it != null && it.current === c.index };
+    const shown = it?.options[it.current];
+    // Le libellé fait foi (le jeu peut refaire sa liste) ; l'index seulement si le menu n'en donne pas.
+    const ok = it != null && (shown ? optionKey(shown) === optionKey(c.label) : it.current === c.index);
+    return { name: c.name.trim(), label: c.label.trim(), ok };
   });
   const missing = new Set<PitPart>();
   const seen = new Set<PitPart>();
@@ -881,7 +891,7 @@ export async function applyPitChangesResult(changes: PitChange[], t: TFunction):
     void appLog.write(ok ? "info" : "warn", "radio", `stand : ${ok ? "écrit" : "échec"} — ${trace.join(" ; ")}`).catch(() => {});
   for (const c of changes) {
     let err = "";
-    const ok = await live.setPitMenuItem(c.name, c.index).catch((e) => {
+    const ok = await live.setPitMenuItem(c.name, c.index, c.label).catch((e) => {
       err = String(e?.message ?? e);
       return false;
     });

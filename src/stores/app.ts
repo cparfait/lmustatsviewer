@@ -6,7 +6,9 @@
  * stockée en base via les commandes `config`. Aucune donnée mockée.
  */
 
+import { parseMutedTips, type CoachTipFamily } from "@/lib/coach/tipFamilies";
 import { create } from "zustand";
+import { noteEngineerActivated } from "@/lib/voiceAsk";
 import { config, dictation, indexer, queries, ai, system, isTauri, type PurgeReport, type WheelBinding } from "@/lib/api";
 import { setAppTimezone } from "@/lib/utils";
 import { preloadStaticData } from "@/lib/staticData";
@@ -20,6 +22,8 @@ import { setAsciiSetupNames } from "@/lib/setupVersion";
 import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, type RadioStyle } from "@/lib/radioFx";
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
+import { getProvider } from "@/lib/ai/providers";
+import { coachWasUsed, hasKnownRegieDevice, optInDefault } from "@/lib/optInDefaults";
 import { logError } from "@/lib/log";
 import { APP_VERSION } from "@/lib/appVersion";
 import {
@@ -152,8 +156,6 @@ interface AppState {
   voiceVolume: number;
   /** Effet radio/talkie (bips + souffle) autour des annonces (défaut on). */
   voiceRadio: boolean;
-  /** Moteur de synthèse : "piper" (neuronal embarqué) ou "system" (voix OS). */
-  voiceEngine: "piper" | "system";
   /** Spotter à la demande (raccourcis globaux Statut/Mute/Répète). Défaut off. */
   spotterEnabled: boolean;
   /** Accélérateur global « Statut » (format Tauri, ex. "Alt+S"). */
@@ -254,6 +256,10 @@ interface AppState {
   coachStrictLimits: boolean;
   /** Niveau de présence du coach en roulant (`coach/presence.ts`). */
   coachPresence: CoachPresence;
+  /** Conseils de pilotage coupés à la voix (le widget « Coach virage » reste). */
+  coachTipsOff: boolean;
+  /** Familles de conseils coupées (`tipFamilies.ts`). */
+  coachMutedTips: CoachTipFamily[];
   /** Spotter de proximité (voiture à gauche / à droite / libre). */
   proximitySpotter: boolean;
   /** Réglages fins du spotter (longueur de voiture, délai du « libre »…). */
@@ -426,7 +432,6 @@ interface AppState {
   setVoiceRate: (v: number) => Promise<void>;
   setVoiceVolume: (v: number) => Promise<void>;
   setVoiceRadio: (v: boolean) => Promise<void>;
-  setVoiceEngine: (v: "piper" | "system") => Promise<void>;
   setSpotterEnabled: (v: boolean) => Promise<void>;
   setSpotterKey: (
     action: "status" | "mute" | "repeat" | "talk" | "coach",
@@ -467,6 +472,8 @@ interface AppState {
   setCoachConditionsNote: (v: boolean) => Promise<void>;
   setCoachStrictLimits: (v: boolean) => Promise<void>;
   setCoachPresence: (v: CoachPresence) => Promise<void>;
+  setCoachTipsOff: (v: boolean) => Promise<void>;
+  setCoachTip: (f: CoachTipFamily, on: boolean) => Promise<void>;
   setProximitySpotter: (v: boolean) => Promise<void>;
   setRadioOutputDevice: (v: string) => Promise<void>;
   setGameDucking: (v: boolean) => Promise<void>;
@@ -553,7 +560,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   voiceRate: 1.05,
   voiceVolume: 1,
   voiceRadio: true,
-  voiceEngine: "piper",
   spotterEnabled: false,
   spotterKeyStatus: "Alt+S",
   spotterKeyMute: "Alt+M",
@@ -591,6 +597,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   coachConditionsNote: false,
   coachStrictLimits: true,
   coachPresence: "normal",
+  coachTipsOff: false,
+  coachMutedTips: [],
   proximitySpotter: false,
   radioOutputDevice: "",
   gameDucking: false,
@@ -610,7 +618,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   wakeWord: "",
   micDevice: "",
   overlayToggleKey: "",
-  aiCoachEnabled: true,
+  aiCoachEnabled: false,
   aiProvider: "google",
   aiCustomProviders: [],
   aiOllamaPort: OLLAMA_DEFAULT_PORT,
@@ -649,6 +657,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!lastSeenVersion && !isConfigured) {
       lastSeenVersion = APP_VERSION;
       await config.set("last_seen_version", APP_VERSION).catch(() => {});
+      // Installation neuve : Coach IA et régie tablette éteints, aucun fournisseur (D-83).
+      for (const [key, value] of [["ai_coach_enabled", "false"], ["ai_provider_list", "[]"], ["regie_enabled", "0"]]) {
+        if (cfg[key]) continue;
+        cfg[key] = value;
+        await config.set(key, value).catch(() => {});
+      }
     }
     const timezone = cfg.timezone ?? "";
     const autoIndex = cfg.auto_index !== "false";
@@ -698,7 +712,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const voiceRadio = cfg.voice_radio !== "false";
     // « Radio stand » par défaut ; « Classique » seulement si choisi explicitement.
     const radioStyle: RadioStyle = toRadioStyle(cfg.voice_radio_style);
-    const voiceEngine = cfg.voice_engine === "system" ? "system" : "piper";
     // Fournisseurs custom : définitions (JSON non secret) + clé chiffrée chacun.
     const aiCustomProviders: CustomProviderDef[] = (() => {
       try {
@@ -750,13 +763,38 @@ export const useAppStore = create<AppState>((set, get) => ({
     for (const id of [...aiProviderList, ...aiCustomProviders.map((d) => d.id)]) {
       aiProviderKeys[id] = await ai.getProviderKey(id).catch(() => "");
     }
+    // Mise à jour : Coach IA et régie jamais activés ni utilisés → éteints (D-83). Décidé une
+    // fois, puis enregistré ; un choix déjà fait n'est pas touché.
+    const aiCoachEnabled = optInDefault(
+      cfg.ai_coach_enabled,
+      coachWasUsed({
+        cfg,
+        providers: aiProviderList,
+        customCount: aiCustomProviders.length,
+        keys: aiProviderKeys,
+        needsKey: (id) => getProvider(id)?.needsKey ?? true,
+      }),
+    );
+    if (!cfg.ai_coach_enabled) {
+      await config.set("ai_coach_enabled", aiCoachEnabled ? "true" : "false").catch(() => {});
+      if (!aiCoachEnabled && aiProviderList.length) {
+        // Google posé d'office par les versions précédentes, sans clé.
+        aiProviderList = [];
+        cfg.ai_model = "";
+        await config.set("ai_provider_list", "[]").catch(() => {});
+        await config.set("ai_model", "").catch(() => {});
+      }
+    }
+    if (!cfg.regie_enabled) {
+      const on = optInDefault(undefined, !!cfg.regie_port || hasKnownRegieDevice());
+      await config.set("regie_enabled", on ? "1" : "0").catch(() => {});
+    }
     configureVoice({
       voiceByLang: voiceUriByLang,
       piperByLang: piperVoiceByLang,
       speakerByLang: piperSpeakerByLang,
       rate: voiceRate,
       volume: voiceVolume,
-      engine: voiceEngine,
     });
     setRadioEnabled(voiceRadio);
     setRadioStyle(radioStyle);
@@ -808,7 +846,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       voiceRate,
       voiceVolume,
       voiceRadio,
-      voiceEngine,
       spotterEnabled: cfg.spotter_enabled === "true",
       spotterKeyStatus: cfg.spotter_key_status || "Alt+S",
       spotterKeyMute: cfg.spotter_key_mute || "Alt+M",
@@ -862,6 +899,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       coachConditionsNote: cfg.coach_conditions_note === "true",
       coachStrictLimits: cfg.coach_strict_limits !== "false",
       coachPresence: parsePresence(cfg.coach_presence),
+      coachTipsOff: cfg.coach_tips_off === "true",
+      coachMutedTips: parseMutedTips(cfg.coach_muted_tips),
       proximitySpotter: cfg.spotter_proximity === "true",
       radioOutputDevice: cfg.radio_output_device ?? "",
       gameDucking: cfg.game_ducking === "true",
@@ -887,7 +926,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       wakeWordEnabled: cfg.wake_word_enabled === "true",
       wakeWord: cfg.wake_word ?? "",
       micDevice: cfg.voice_input_device ?? "",
-      aiCoachEnabled: cfg.ai_coach_enabled !== "false",
+      aiCoachEnabled,
       aiProvider: cfg.ai_provider || "google",
       aiProviderList,
       aiCustomProviders,
@@ -1160,6 +1199,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setVoiceAnnouncements: async (v, inCar = false) => {
+    // Allumer l'ingénieur vaut accord pour télécharger sa voix (D-81).
+    if (v) noteEngineerActivated();
     await config.set("voice_announcements", v ? "true" : "false");
     set({ voiceAnnouncements: v, voiceMutedInCar: !v && inCar });
   },
@@ -1225,12 +1266,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     setRadioEnabled(v);
     await config.set("voice_radio", v ? "true" : "false");
     set({ voiceRadio: v });
-  },
-
-  setVoiceEngine: async (v) => {
-    configureVoice({ engine: v });
-    await config.set("voice_engine", v);
-    set({ voiceEngine: v });
   },
 
   setSpotterEnabled: async (v) => {
@@ -1427,6 +1462,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   setCoachPresence: async (v) => {
     await config.set("coach_presence", v);
     set({ coachPresence: v });
+  },
+
+  setCoachTipsOff: async (v) => {
+    await config.set("coach_tips_off", v ? "true" : "false");
+    set({ coachTipsOff: v });
+  },
+
+  setCoachTip: async (f, on) => {
+    const next = get().coachMutedTips.filter((x) => x !== f);
+    if (!on) next.push(f);
+    await config.set("coach_muted_tips", JSON.stringify(next));
+    set({ coachMutedTips: next });
   },
 
   setProximitySpotter: async (v) => {

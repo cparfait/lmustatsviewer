@@ -46,10 +46,12 @@ import {
   setCoachSilenceNote,
   onCoachSilence,
   setCoachPresence,
+  setCoachMutedCodes,
   coachCornerEvent,
   type CoachCornerEvent,
 } from "@/lib/coach";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
+import { mutedTipCodes } from "@/lib/coach/tipFamilies";
 import { radioLog } from "@/lib/engineer/radioFeedback";
 import { engineer } from "@/lib/engineer/state";
 import { rowAmount, rowPhraseKey } from "@/lib/coach/conditionsDiff";
@@ -81,6 +83,7 @@ export function useCornerCoach() {
   const conditionsNote = useAppStore((s) => s.coachConditionsNote);
   const silenceNote = useAppStore((s) => s.coachSilenceNote);
   const presence = useAppStore((s) => s.coachPresence);
+  const mutedTips = useAppStore((s) => s.coachMutedTips);
 
   // Refs « vivantes » : le handler de délivrance est enregistré une seule fois
   // mais doit lire la langue / les traductions courantes (comme `useSpotter`).
@@ -107,7 +110,10 @@ export function useCornerCoach() {
     // journalisée sous sa propre clé, sinon « inutile » tombait sur un autre conseil.
     // Faux = rien dit ni affiché.
     const sayOut = (text: string, code: string, opts: { ttl?: number; always?: boolean } = {}): boolean => {
-      if (!voiceOn()) return true; // widget seul : rien à filtrer
+      const { coachMutedTips, coachTipsOff } = useAppStore.getState();
+      if (mutedTipCodes(coachMutedTips).has(code)) return false;
+      // Voix coupée, ou conseils coupés dans le menu des annonces : le widget seul.
+      if (!voiceOn() || coachTipsOff) return true;
       if (!engineer.policy.coachAllowed()) return false;
       if (opts.always) radioLog.coachNote(code, text);
       else if (!radioLog.coachSay(code, text)) return false;
@@ -376,6 +382,11 @@ export function useCornerCoach() {
   useEffect(() => {
     setCoachPresence(presence);
   }, [presence]);
+
+  // Conseils coupés un à un (menu « Ce que dit ton ingénieur ») : reflète Config.
+  useEffect(() => {
+    setCoachMutedCodes(mutedTipCodes(mutedTips));
+  }, [mutedTips]);
 
   // Coaching du risque + cible de classe (§12, P5.4) : reflète l'interrupteur Config.
   useEffect(() => {

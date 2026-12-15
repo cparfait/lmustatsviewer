@@ -29,6 +29,7 @@ import {
   LMU_CAR_CATEGORY_LABELS,
   CAR_CLASS_COLORS,
   vehicleClassForCar,
+  classLabel,
   type LmuCarCategory,
 } from "@/lib/staticData";
 
@@ -563,7 +564,7 @@ export function NewSetupDialog({
                       <div className="text-muted-foreground mt-0.5 flex gap-2">
                         <span>{r.session_type}</span>
                         <span>·</span>
-                        <span>{r.car_class}</span>
+                        <span>{classLabel(r.car_class)}</span>
                         <span>·</span>
                         <span>{formatDateTime(r.timestamp)}</span>
                       </div>

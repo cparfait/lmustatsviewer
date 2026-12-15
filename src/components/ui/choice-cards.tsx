@@ -95,7 +95,7 @@ export function ChoiceCards<T extends string>({
                 onClick={select}
                 onKeyDown={keys}
                 className={cn(
-                  "group relative flex min-h-32 cursor-pointer overflow-hidden rounded-xl border bg-card text-left transition-all",
+                  "relative flex min-h-32 cursor-pointer overflow-hidden rounded-xl border bg-card text-left transition-all",
                   below && cn(CARD_ORDER[i], "sm:order-none"),
                   on
                     ? "border-success shadow-md ring-2 ring-success/25"
@@ -111,12 +111,12 @@ export function ChoiceCards<T extends string>({
                       src={c.avatar}
                       alt=""
                       draggable={false}
-                      className="absolute bottom-2 left-1/2 h-[90%] w-auto -translate-x-1/2 select-none drop-shadow-md transition-transform duration-300 group-hover:scale-105 origin-bottom"
+                      className="absolute bottom-2 left-1/2 h-[90%] w-auto -translate-x-1/2 select-none drop-shadow-md"
                     />
                   ) : (
                     // Pas encore de personnage dessiné (Nina, D-60) : l'icône en grand.
                     Icon && (
-                      <Icon className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-foreground/40 transition-transform duration-300 group-hover:scale-105" />
+                      <Icon className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-foreground/40" />
                     )
                   )}
                   {on && (

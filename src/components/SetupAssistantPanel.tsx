@@ -8,25 +8,17 @@ import { garageBoundsFor } from "@/lib/setupBounds";
 import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
-import { applyStep, appliedDelta, PHASED, recommend, stepsFor, unknownLevers, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
+import { applyStep, appliedDelta, PHASED, recommend, stepsFor, unknownLevers, type LosingMoves, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
-import { applyToWorkingVersion } from "@/lib/setupVersion";
-import { recordSetupAdvice } from "@/lib/setupAdvice";
+import { applyToWorkingVersion, parentId } from "@/lib/setupVersion";
+import { adviceFollowList, losingMoves, recordSetupAdvice, signedGain } from "@/lib/setupAdvice";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
 import { ChassisMeasuresPanel } from "@/components/ChassisMeasuresPanel";
 import { formatTime } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 
-const SYMPTOMS: Symptom[] = ["understeer", "oversteer", "brakeInstability", "bottoming", "kerbs", "topSpeed", "lowGrip"];
-
-/** Parent noté dans la lignée (« … ← #123 »), pour le verdict mesuré. */
-const PARENT_RX = /←\s*#(\d+)/g;
-
-function parentId(notes: string | null): number | null {
-  const all = [...(notes ?? "").matchAll(PARENT_RX)];
-  return all.length ? Number(all[all.length - 1][1]) : null;
-}
+const SYMPTOMS: Symptom[] = ["understeer", "oversteer", "brakeInstability", "frontLocking", "wheelLocking", "bottoming", "kerbs", "topSpeed", "lowGrip"];
 
 /**
  * Assistant setup : symptôme → un réglage à la fois, d'un cran, écrit dans une
@@ -34,7 +26,7 @@ function parentId(notes: string | null): number | null {
  * notes. Puis verdict : ressenti du pilote + chrono mesuré (sessions liées).
  */
 export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: SetupEntry; svm: SvmFile; notes: string | null; onNotes: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [symptom, setSymptom] = usePageState<Symptom>("setupAssistant.symptom", "understeer");
   const [phase, setPhase] = usePageState<Phase>("setupAssistant.phase", "entry");
@@ -44,6 +36,7 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
   const [hint, setHint] = useState<string | null>(null);
   const [bounds, setBounds] = useState<RestSettingBound[] | null>(null);
   const [table, setTable] = useState<NotchTable | undefined>(undefined);
+  const [losing, setLosing] = useState<LosingMoves | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
   // Limites réelles des réglages, si le pont REST vient de les lire (joueur en
@@ -78,7 +71,17 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
     };
   }, [svm, entry.car, bounds]);
 
-  const recs = useMemo(() => recommend(svm, symptom, phase, regime, bounds, 3, table), [svm, symptom, phase, regime, bounds, table]);
+  // Réglages déjà essayés ici et plus lents : proposés après les autres.
+  useEffect(() => {
+    let alive = true;
+    setLosing(undefined);
+    void adviceFollowList().then((l) => alive && setLosing(losingMoves(l, entry.car, entry.circuit)));
+    return () => {
+      alive = false;
+    };
+  }, [entry.id, entry.car, entry.circuit]);
+
+  const recs = useMemo(() => recommend(svm, symptom, phase, regime, bounds, 3, table, losing), [svm, symptom, phase, regime, bounds, table, losing]);
   const unknown = useMemo(() => unknownLevers(svm, table), [svm, table]);
   const symptomLabel = t(`setupAssistant.symptom.${symptom}`) + (PHASED.includes(symptom) ? ` · ${t(`setupAssistant.phase.${phase}`)}` : "") + ` · ${t(`setupAssistant.regime.${regime}`)}`;
 
@@ -193,6 +196,9 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
                   {r.values.map((v) => `${paramLabel(v.key)} ${v.index}${v.display ? ` (${v.display})` : ""}${r.max != null ? ` / ${r.max}` : ""}`).join(" · ")}
                   {r.inferred && <span title={t("setupAssistant.inferredHint")}> · {t("setupAssistant.inferred")}</span>}
                 </div>
+                {r.lostS != null && (
+                  <div className="text-xs text-amber-600">{t("setupAssistant.alreadyLost", { gain: signedGain(r.lostS, i18n.language) })}</div>
+                )}
               </div>
               {r.atLimit ? (
                 <span className="inline-flex items-center gap-1 text-xs text-amber-600 shrink-0">

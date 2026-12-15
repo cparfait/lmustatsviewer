@@ -11,7 +11,7 @@
  */
 
 import type { ApproachCar, LiveData, LiveFlags, LiveStanding } from "@/lib/api";
-import { paceLapTime } from "@/lib/strategy";
+import { timedRaceLaps } from "@/lib/strategy";
 
 // ── Feux de départ ───────────────────────────────────────────────────────────
 
@@ -483,35 +483,22 @@ export interface FinishEstimate {
  */
 export function finishEstimate(data: Pick<LiveData, "session" | "standings" | "telemetry">): FinishEstimate | null {
   const sc = data.session;
-  if (!sc || sc.session < 10 || !(sc.end_et > 0) || sc.end_et <= sc.session_time) return null;
-  if (sc.max_laps > 0 && sc.max_laps < 1000) return null; // course aux tours
-  const lapLen = sc.track_length;
-  const me = data.standings.find((s) => s.is_player);
-  const leader = data.standings.find((s) => s.position === 1);
-  if (!me || !leader || !(lapLen > 0)) return null;
-  const lPace = paceLapTime(leader.last_lap_time, leader.best_lap_time);
-  const mPace = paceLapTime(me.last_lap_time, me.best_lap_time);
-  if (!(lPace > 0) || !(mPace > 0)) return null;
-  const T = sc.end_et - sc.session_time;
-  const frac = (s: LiveStanding) => Math.max(0, Math.min(1, s.lap_dist / lapLen));
-
-  // Passages de ligne du leader : 1er dans (1 − f) × rythme, puis tous les rythmes.
-  const lFirst = (1 - frac(leader)) * lPace;
-  const k = T <= lFirst ? 0 : Math.ceil((T - lFirst) / lPace);
-  const leaderFinish = lFirst + k * lPace; // premier passage après la fin du temps
-  const before = leaderFinish - lPace; // passage précédent (avant la fin du temps)
-  const tight = Math.min(leaderFinish - T, T - before) < 0.05 * lPace;
-
-  // Nos passages : on finit au premier passage après le drapeau du leader.
-  const mFirst = (1 - frac(me)) * mPace;
-  const j = leaderFinish <= mFirst ? 0 : Math.ceil((leaderFinish - mFirst) / mPace);
-  const lapsLeft = j + 1;
-  const naive = Math.ceil(T / mPace);
+  const laps = timedRaceLaps(sc, data.standings);
+  if (!sc || !laps) return null;
+  const naive = Math.ceil((sc.end_et - sc.session_time) / laps.myPace);
   const fpl = data.telemetry?.fuel_consumption ?? 0;
-  const fuelNeeded = fpl > 0 ? (1 - frac(me) + j) * fpl : null;
+  const fuelNeeded = fpl > 0 ? laps.distance * fpl : null;
   const onBoard = data.telemetry?.fuel;
   const fuelMargin = fuelNeeded != null && onBoard != null && onBoard >= 0 ? onBoard - fuelNeeded : null;
-  return { lapsLeft, extraLap: lapsLeft > naive, tight, fuelPerLap: fpl > 0 ? fpl : null, leaderLapsLeft: k + 1, fuelNeeded, fuelMargin };
+  return {
+    lapsLeft: laps.lapsLeft,
+    extraLap: laps.lapsLeft > naive,
+    tight: laps.tight,
+    fuelPerLap: fpl > 0 ? fpl : null,
+    leaderLapsLeft: laps.leaderLapsLeft,
+    fuelNeeded,
+    fuelMargin,
+  };
 }
 
 // ── Pneus : fenêtre de température du jeu ────────────────────────────────────

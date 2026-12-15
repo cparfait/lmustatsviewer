@@ -24,7 +24,7 @@ import type { PitCmd } from "./pitVoice";
 import { quietUntilLap, topicOf } from "./radioTopics";
 import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
-import { dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
+import { OPINION, asksAbout, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 import { parseCornerCommand } from "./cornerMute";
 
 /** Intentions du routeur libre (spotter + intentions à paramètres). */
@@ -76,6 +76,12 @@ export type AnswerIntent =
   | "pressures"
   | "penaltyStatus"
   | "finishPosition"
+  // Tour en cours valide, limites de piste, vitesse de pointe, record personnel, secteurs face à un rival.
+  | "lapValid"
+  | "trackLimits"
+  | "topSpeed"
+  | "trackRecord"
+  | "sectorsVs"
   // Conseils locaux (`advice.ts`) : pousser, rythme, allonger le relais.
   | "canPush"
   | "paceVerdict"
@@ -138,7 +144,9 @@ export interface Entities {
 
 /** Condition d'alerte lue, cible de rival non encore résolue. */
 export type WatchSpec =
-  | Exclude<WatchCond, { kind: "rivalPit" }>
+  | Exclude<WatchCond, { kind: "rivalPit" } | { kind: "charge" }>
+  /** Seuils de charge ; `of` absent = « sous 30 % » sans dire de quoi. */
+  | { kind: "charge"; of?: "battery" | "energy"; below?: number; above?: number }
   | { kind: "rivalPit"; target: "ahead" | "behind" | "leader" | "entity" };
 
 export interface Route {
@@ -375,13 +383,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["ou j en suis", "fais le point", "le point", "resume", "situation"] },
     { id: "ahead", family: "gap", idioms: ["qui est devant", "qui est juste devant", "devant moi", "voiture devant", "pilote devant", "il est ou devant", "qui j ai devant"] },
     { id: "behind", family: "gap", idioms: ["qui est derriere", "qui est juste derriere", "derriere moi", "voiture derriere", "pilote derriere", "qui me suit", "qui me pousse", "qui j ai derriere"] },
-    { id: "gap", family: "gap", idioms: ["quel ecart", "combien d avance", "mon avance", "combien de retard", "mon retard", "l ecart", "mes ecarts"], subjects: ["ecart", "ecarts", "gap"], cues: ["combien", "quel", "devant", "derriere"] },
+    { id: "gap", family: "gap", idioms: ["quel ecart", "combien d avance", "mon avance", "combien de retard", "mon retard", "l ecart", "mes ecarts"], subjects: ["ecart", "ecarts", "gap"], cues: ["combien", "quel", "devant", "derriere", "avec", "sur"] },
     { id: "closing", family: "rival", idioms: ["je reviens", "est ce que je reviens", "je le rattrape", "je rattrape", "il revient", "il se rapproche", "je me rapproche", "il s echappe", "je decroche", "il me rattrape", "je le rejoins", "je le reprends"] },
     { id: "rival", family: "rival", idioms: ["mon rival", "la bagarre", "ma bagarre", "mon adversaire", "le duel", "avec qui je me bats"] },
     { id: "position", family: "position", idioms: ["quelle position", "on est en tete", "je suis en tete", "on mene", "je mene", "on est premier", "je suis premier", "ma position", "quelle place", "je suis quel", "je suis combien", "tu es combien", "on est combien", "je suis ou au classement", "mon classement"], subjects: ["position", "place", "classement"], cues: ["quelle", "combien", "ou", "ma"] },
     { id: "classLeader", family: "position", idioms: ["qui mene", "qui est en tete", "qui est premier", "le leader", "premier en", "leader en", "qui gagne", "en tete en"] },
     { id: "sessionBest", family: "pace", idioms: ["meilleur tour de la session", "meilleur temps de la session", "record de la session", "meilleur tour du plateau", "meilleur temps du plateau", "qui est le plus rapide", "le plus rapide en piste", "meilleur tour de la course"] },
     { id: "pace", family: "pace", idioms: ["mon dernier tour", "dernier tour", "mon meilleur tour", "meilleur tour", "mon rythme", "mon chrono", "quel chrono", "mon temps au tour", "ma moyenne"], subjects: ["rythme", "chrono", "chronos"], cues: ["mon", "quel", "combien"] },
+    { id: "stopsDone", family: "pit", idioms: ["combien d arrets j ai fait", "combien d arrets j ai faits", "combien d arrets j ai deja fait", "combien d arrets j ai deja faits", "combien d arrets ai je fait", "combien d arrets ai je faits", "combien d arrets ai je deja fait", "combien d arrets on a fait", "combien d arrets on a faits", "combien d arrets on a deja fait", "combien de stops j ai fait", "combien de fois je me suis arrete", "combien de fois on s est arrete", "combien de fois je suis rentre", "combien de fois je suis passe aux stands", "mes arrets faits", "arrets deja faits", "arrets effectues"] },
     { id: "stops", family: "pit", idioms: ["combien d arrets", "nombre d arrets", "combien de stops", "combien de fois je m arrete", "combien d arret"] },
     { id: "pitWindow", family: "pit", idioms: ["quand est ce que je m arrete", "quand je m arrete", "quand m arreter", "quand dois je m arreter", "quand je dois m arreter", "quand je rentre", "quand rentrer", "jusqu a quand", "fenetre d arret", "quel tour je rentre", "quand est ce qu on rentre", "quand est ce que je rentre", "je dois m arreter quand", "je dois m arreter", "dois je m arreter", "quand faut il m arreter", "quand faut il rentrer", "je dois rentrer quand"] },
     { id: "pit", family: "pit", idioms: ["si je rentre", "si je m arrete", "ou je ressors", "je ressors ou", "si je boxe", "je ressors", "si on rentre"] },
@@ -427,6 +436,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["coach moi", "coache moi", "fais moi progresser", "aide moi a progresser", "donne moi un conseil de pilotage", "comment aller plus vite"] },
     { id: "whereLose", family: "coach", idioms: ["ou je perds", "ou est ce que je perds", "ou je perds du temps", "ou est ce que je perds du temps", "mon point faible", "quel virage je perds"] },
     { id: "pressures", family: "pressure", idioms: ["pression des pneus", "pressions des pneus", "mes pressions", "les pressions", "pressions avant", "pressions arriere", "pression avant", "pression arriere", "quelles pressions"] },
+    { id: "lapValid", family: "penalty", idioms: ["mon tour est valide", "mon tour est il valide", "mon tour est bon", "mon tour compte", "est ce que mon tour compte", "ce tour compte", "ce tour est valide", "il est annule mon tour", "mon tour est annule"] },
+    { id: "lapValid", family: "penalty", exact: ["tour valide", "tour annule ou pas"] },
+    { id: "trackLimits", family: "penalty", idioms: ["limites de piste", "limite de piste", "track limits", "combien de limites", "mes limites", "combien d avertissements", "mes avertissements", "combien de coupures", "mes coupures"] },
+    { id: "topSpeed", family: "pace", idioms: ["vitesse max", "vitesse maxi", "vitesse maximum", "vitesse maximale", "vitesse de pointe", "vmax", "v max", "ma pointe"] },
+    { id: "trackRecord", family: "pace", idioms: ["mon record", "record ici", "record du circuit", "record personnel", "record sur ce circuit", "mon meilleur temps ici", "mon meilleur tour ici", "meilleur temps sur ce circuit", "meilleur tour sur ce circuit"] },
+    { id: "sectorsVs", family: "coach", idioms: ["ou je perds sur", "ou je perds contre", "ou je perds face", "ou est ce que je perds sur", "ou est ce que je perds face", "ou je gagne sur", "ou je gagne contre", "ou il est plus rapide", "ou je suis plus rapide", "mes secteurs face", "mes secteurs contre", "compare les secteurs", "compare mes secteurs", "secteurs face a", "secteurs contre"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["ai je 1 penalite", "j ai 1 penalite", "est ce que j ai 1 penalite", "ai je purge", "j ai purge ma penalite", "j ai purge", "ma penalite", "quelle penalite", "penalite en cours", "il me reste 1 penalite", "des penalites"] },
     { id: "finishPosition", family: "position", idioms: ["ou je vais finir", "je vais finir ou", "position finale", "position a l arrivee", "ou je finis", "a quelle place je vais finir"] },
     { id: "canPush", family: "advice", idioms: ["je peux pousser", "est ce que je peux pousser", "on peut pousser", "je peux attaquer", "je peux y aller", "je peux accelerer", "je peux augmenter le rythme", "je peux hausser le rythme", "je peux mettre du rythme", "je pousse", "j attaque", "je peux attaquer maintenant", "faut il pousser", "je dois pousser"] },
@@ -452,13 +467,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["where am i", "give me a summary", "summary", "status", "situation report"] },
     { id: "ahead", family: "gap", idioms: ["who is ahead", "who s ahead", "who is in front", "car ahead", "driver ahead", "in front of me", "who is directly ahead"] },
     { id: "behind", family: "gap", idioms: ["who is behind", "who s behind", "car behind", "driver behind", "behind me", "who is chasing", "who is following"] },
-    { id: "gap", family: "gap", idioms: ["what s the gap", "how far ahead", "how far behind", "my lead", "how much of a lead", "what is the gap", "the gap", "my gaps"], subjects: ["gap", "gaps", "interval"], cues: ["how", "what", "ahead", "behind"] },
+    { id: "gap", family: "gap", idioms: ["what s the gap", "how far ahead", "how far behind", "my lead", "how much of a lead", "what is the gap", "the gap", "my gaps"], subjects: ["gap", "gaps", "interval"], cues: ["how", "what", "ahead", "behind", "to"] },
     { id: "closing", family: "rival", idioms: ["am i catching", "catching him", "is he catching", "am i closing", "closing in", "pulling away", "is he pulling away", "am i gaining", "gaining on"] },
     { id: "rival", family: "rival", idioms: ["my rival", "the battle", "who am i racing", "my opponent", "the fight"] },
     { id: "position", family: "position", idioms: ["what position", "are we leading", "am i leading", "are we first", "am i first", "are we in the lead", "my position", "what place", "where am i in the standings", "am i in"], subjects: ["position", "place", "standings"], cues: ["what", "my", "which"] },
     { id: "classLeader", family: "position", idioms: ["who is leading", "who s leading", "who is first", "the leader", "leader in", "first in", "who is winning"] },
     { id: "sessionBest", family: "pace", idioms: ["best lap of the session", "session best", "fastest lap", "who is fastest", "fastest car", "best time of the session"] },
     { id: "pace", family: "pace", idioms: ["my last lap", "last lap", "my best lap", "best lap", "my pace", "my lap time", "lap time", "my average"], subjects: ["pace", "laptime"], cues: ["my", "what", "how"] },
+    { id: "stopsDone", family: "pit", idioms: ["how many stops have i made", "how many stops have i done", "how many stops have we made", "how many stops have we done", "how many stops did i make", "how many stops did i do", "how many stops did we make", "how many pit stops have i made", "how many pit stops have i done", "how many pit stops have we made", "how many pit stops did i make", "how many times have i pitted", "how many times have we pitted", "how many times did i pit", "stops done so far", "stops made so far", "stops so far"] },
     { id: "stops", family: "pit", idioms: ["how many stops", "number of stops", "how many pit stops", "how many times do i pit"] },
     { id: "pitWindow", family: "pit", idioms: ["when do i pit", "when should i pit", "when do i box", "when should i box", "pit window", "until when", "which lap do i pit", "when do we pit", "when must i pit"] },
     { id: "pit", family: "pit", idioms: ["if i pit", "if i box", "where do i come out", "where will i rejoin", "if we pit", "pit now"] },
@@ -493,9 +509,9 @@ const T: Record<string, Def[]> = {
     { id: "radioEssential", family: "radio", idioms: ["just the essentials", "essentials only", "only the essentials", "talk less", "less talking", "fewer calls"] },
     { id: "radioQuiet", family: "radio", idioms: ["radio silence", "quiet until lap", "be quiet until", "stop talking", "leave me alone", "no more calls"] },
     { id: "radioNormal", family: "radio", idioms: ["you can talk again", "resume calls", "talk to me again", "back to normal", "normal calls", "battle is over"] },
-    { id: "lapPrefEvery", family: "lapPref", idioms: ["lap times every lap", "every lap time", "tell me every lap", "each lap time", "all my lap times"] },
+    { id: "lapPrefEvery", family: "lapPref", idioms: ["lap times every lap", "every lap time", "tell me every lap", "each lap time", "all my lap times", "all lap times", "all the lap times"] },
     { id: "lapPrefEvery", family: "lapPref", exact: ["every lap", "each lap"] },
-    { id: "lapPrefBest", family: "lapPref", idioms: ["only my best laps", "just my best laps", "only best laps", "only personal bests"] },
+    { id: "lapPrefBest", family: "lapPref", idioms: ["only my best laps", "just my best laps", "only best laps", "only personal bests", "only my personal best", "only my personal bests", "just my personal best", "just my personal bests", "just personal bests"] },
     { id: "lapPrefBest", family: "lapPref", exact: ["best laps", "only the best", "just the best"] },
     { id: "lapPrefNone", family: "lapPref", idioms: ["no lap times", "stop the lap times", "no more lap times", "don t tell me lap times"] },
     { id: "lapPrefNone", family: "lapPref", exact: ["none"] },
@@ -504,6 +520,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["coach me", "help me improve", "make me faster", "give me driving advice", "driving tip", "how to go faster"] },
     { id: "whereLose", family: "coach", idioms: ["where am i losing", "where do i lose", "where am i losing time", "where do i lose time", "my weak spot", "which corner am i losing"] },
     { id: "pressures", family: "pressure", idioms: ["tyre pressures", "tire pressures", "my pressures", "front pressures", "rear pressures", "the pressures", "what are my pressures"] },
+    { id: "lapValid", family: "penalty", idioms: ["is my lap valid", "is this lap valid", "is the lap valid", "does this lap count", "does my lap count", "is my lap good", "is my lap deleted", "was my lap deleted", "is my lap cancelled", "is my lap invalid"] },
+    { id: "lapValid", family: "penalty", exact: ["lap valid"] },
+    { id: "trackLimits", family: "penalty", idioms: ["track limits", "track limit", "how many warnings", "my warnings", "how many cuts"] },
+    { id: "topSpeed", family: "pace", idioms: ["top speed", "max speed", "maximum speed", "vmax", "fastest speed", "speed trap"] },
+    { id: "trackRecord", family: "pace", idioms: ["my record", "record here", "track record", "personal best here", "my best here", "my best time here", "my best lap here", "my best lap at this track", "all time best"] },
+    { id: "sectorsVs", family: "coach", idioms: ["where do i lose to", "where am i losing to", "where do i lose against", "where am i losing against", "where do i gain on", "where am i gaining on", "where am i faster than", "where is he faster", "where are they faster", "my sectors against", "my sectors versus", "compare sectors", "compare my sectors", "sectors against", "sectors versus"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["do i have a penalty", "have i got a penalty", "have i served", "did i serve", "my penalty", "what penalty", "any penalty", "penalty status"] },
     { id: "finishPosition", family: "position", idioms: ["where will i finish", "expected finish", "finishing position", "predicted finish", "where am i going to finish"] },
     { id: "canPush", family: "advice", idioms: ["can i push", "should i push", "can i attack", "can i go for it", "is it ok to push", "can i push now", "can i up the pace", "can i go faster", "ok to push", "do i push", "can we push"] },
@@ -529,13 +551,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["donde estoy", "resumen", "situacion"] },
     { id: "ahead", family: "gap", idioms: ["quien va delante", "quien esta delante", "coche de delante", "piloto de delante", "delante de mi"] },
     { id: "behind", family: "gap", idioms: ["quien va detras", "quien esta detras", "coche de detras", "piloto de detras", "detras de mi", "quien me sigue"] },
-    { id: "gap", family: "gap", idioms: ["que diferencia", "cuanta ventaja", "mi ventaja", "cuanto retraso", "la diferencia", "mis diferencias"], subjects: ["diferencia", "distancia", "gap"], cues: ["cuanto", "cual", "delante", "detras"] },
+    { id: "gap", family: "gap", idioms: ["que diferencia", "cuanta ventaja", "mi ventaja", "cuanto retraso", "la diferencia", "mis diferencias"], subjects: ["diferencia", "distancia", "gap"], cues: ["cuanto", "cual", "delante", "detras", "con"] },
     { id: "closing", family: "rival", idioms: ["le estoy alcanzando", "me estoy acercando", "me alcanza", "se escapa", "se acerca", "le alcanzo", "estoy recortando"] },
     { id: "rival", family: "rival", idioms: ["mi rival", "la batalla", "mi adversario", "el duelo", "con quien peleo"] },
     { id: "position", family: "position", idioms: ["que posicion", "vamos primeros", "voy primero", "vamos en cabeza", "mi posicion", "en que posicion voy", "que puesto"], subjects: ["posicion", "puesto", "clasificacion"], cues: ["que", "cual", "mi"] },
     { id: "classLeader", family: "position", idioms: ["quien lidera", "quien va primero", "quien gana", "el lider", "primero en", "lider en"] },
     { id: "sessionBest", family: "pace", idioms: ["mejor vuelta de la sesion", "mejor tiempo de la sesion", "vuelta rapida", "quien es el mas rapido", "record de la sesion"] },
     { id: "pace", family: "pace", idioms: ["mi ultima vuelta", "ultima vuelta", "mi mejor vuelta", "mejor vuelta", "mi ritmo", "mi tiempo por vuelta", "mi media"], subjects: ["ritmo", "crono"], cues: ["mi", "que", "cual"] },
+    { id: "stopsDone", family: "pit", idioms: ["cuantas paradas he hecho", "cuantas paradas hemos hecho", "cuantas paradas llevo", "cuantas paradas llevamos", "cuantas paradas hice", "cuantas veces he parado", "cuantas veces hemos parado", "cuantas veces he entrado a boxes", "paradas hechas", "paradas realizadas"] },
     { id: "stops", family: "pit", idioms: ["cuantas paradas", "numero de paradas", "cuantas veces paro"] },
     { id: "pitWindow", family: "pit", idioms: ["cuando paro", "cuando debo parar", "cuando entro", "ventana de parada", "hasta cuando", "en que vuelta paro", "cuando entramos"] },
     { id: "pit", family: "pit", idioms: ["si entro", "si paro", "donde salgo", "si entramos", "entrar a boxes"] },
@@ -581,6 +604,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["entrename", "ayudame a mejorar", "hazme mas rapido", "dame un consejo de pilotaje", "como ir mas rapido"] },
     { id: "whereLose", family: "coach", idioms: ["donde pierdo", "donde pierdo tiempo", "donde estoy perdiendo", "mi punto debil", "en que curva pierdo"] },
     { id: "pressures", family: "pressure", idioms: ["presion de los neumaticos", "presiones de los neumaticos", "mis presiones", "las presiones", "presiones delanteras", "presiones traseras"] },
+    { id: "lapValid", family: "penalty", idioms: ["mi vuelta es valida", "es valida mi vuelta", "es valida la vuelta", "esta vuelta es valida", "esta vuelta cuenta", "cuenta esta vuelta", "cuenta mi vuelta", "mi vuelta esta anulada"] },
+    { id: "lapValid", family: "penalty", exact: ["vuelta valida", "vuelta anulada"] },
+    { id: "trackLimits", family: "penalty", idioms: ["limites de pista", "limite de pista", "track limits", "cuantos avisos", "cuantas advertencias", "mis avisos"] },
+    { id: "topSpeed", family: "pace", idioms: ["velocidad maxima", "velocidad punta", "vmax", "mi punta"] },
+    { id: "trackRecord", family: "pace", idioms: ["mi record", "record aqui", "record del circuito", "record personal", "mi mejor tiempo aqui", "mi mejor vuelta aqui", "mejor vuelta en este circuito", "mejor tiempo en este circuito"] },
+    { id: "sectorsVs", family: "coach", idioms: ["donde pierdo con", "donde pierdo contra", "donde pierdo frente", "donde gano a", "donde gano contra", "donde es mas rapido", "donde soy mas rapido", "mis sectores contra", "mis sectores frente", "compara los sectores", "compara mis sectores", "sectores contra"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["tengo 1 penalizacion", "tengo penalizacion", "he cumplido", "cumpli la penalizacion", "mi penalizacion", "que penalizacion"] },
     { id: "finishPosition", family: "position", idioms: ["donde voy a terminar", "posicion final", "donde termino", "en que posicion termino"] },
     { id: "canPush", family: "advice", idioms: ["puedo apretar", "puedo atacar", "puedo empujar", "puedo ir mas rapido", "puedo subir el ritmo", "debo apretar", "aprieto ya", "ataco ya"] },
@@ -606,13 +635,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["wo stehe ich", "zusammenfassung", "lage", "status"] },
     { id: "ahead", family: "gap", idioms: ["wer ist vor mir", "wer ist vorne", "auto vor mir", "fahrer vor mir", "vor mir"] },
     { id: "behind", family: "gap", idioms: ["wer ist hinter mir", "wer ist hinten", "auto hinter mir", "fahrer hinter mir", "hinter mir", "wer folgt mir"] },
-    { id: "gap", family: "gap", idioms: ["wie gross ist der abstand", "wie viel vorsprung", "mein vorsprung", "wie viel ruckstand", "der abstand", "meine abstande"], subjects: ["abstand", "lucke", "gap"], cues: ["wie", "welcher", "vorne", "hinten"] },
+    { id: "gap", family: "gap", idioms: ["wie gross ist der abstand", "wie viel vorsprung", "mein vorsprung", "wie viel ruckstand", "der abstand", "meine abstande"], subjects: ["abstand", "lucke", "gap"], cues: ["wie", "welcher", "vorne", "hinten", "zu", "auf"] },
     { id: "closing", family: "rival", idioms: ["hole ich auf", "komme ich ran", "holt er auf", "kommt er ran", "fahrt er weg", "zieht er weg", "ich hole auf"] },
     { id: "rival", family: "rival", idioms: ["mein rivale", "der kampf", "mein gegner", "das duell"] },
     { id: "position", family: "position", idioms: ["welche position", "fuhren wir", "fuhre ich", "bin ich erster", "sind wir vorne", "meine position", "welcher platz", "auf welchem platz"], subjects: ["position", "platz", "platzierung"], cues: ["welche", "welcher", "meine", "wo"] },
     { id: "classLeader", family: "position", idioms: ["wer fuhrt", "wer ist erster", "wer liegt vorne", "der fuhrende", "erster in", "fuhrender in"] },
     { id: "sessionBest", family: "pace", idioms: ["beste runde der session", "bestzeit der session", "schnellste runde", "wer ist am schnellsten"] },
     { id: "pace", family: "pace", idioms: ["meine letzte runde", "letzte runde", "meine beste runde", "beste runde", "mein tempo", "meine rundenzeit", "mein schnitt"], subjects: ["tempo", "rundenzeit"], cues: ["mein", "meine", "wie"] },
+    { id: "stopsDone", family: "pit", idioms: ["wie viele stopps habe ich gemacht", "wie viele stopps hab ich gemacht", "wie viele stopps habe ich schon gemacht", "wie viele stopps hab ich schon gemacht", "wie viele stopps habe ich schon", "wie viele stopps hab ich schon", "wie viele stopps haben wir gemacht", "wie viele boxenstopps habe ich gemacht", "wie viele boxenstopps hatte ich", "wie oft war ich in der box", "wie oft war ich an der box", "wie oft war ich drin", "wie oft habe ich gestoppt", "gemachte stopps"] },
     { id: "stops", family: "pit", idioms: ["wie viele stopps", "anzahl der stopps", "wie oft muss ich rein"] },
     { id: "pitWindow", family: "pit", idioms: ["wann komme ich rein", "wann muss ich rein", "wann boxe ich", "boxenfenster", "bis wann", "in welcher runde komme ich rein", "wann gehen wir rein"] },
     { id: "pit", family: "pit", idioms: ["wenn ich reinkomme", "wenn ich jetzt reinkomme", "wo komme ich raus", "wenn wir reinkommen"] },
@@ -658,6 +688,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["coache mich", "hilf mir besser zu werden", "mach mich schneller", "gib mir einen fahrtipp", "wie werde ich schneller"] },
     { id: "whereLose", family: "coach", idioms: ["wo verliere ich", "wo verliere ich zeit", "meine schwachstelle", "in welcher kurve verliere ich"] },
     { id: "pressures", family: "pressure", idioms: ["reifendruck", "reifendrucke", "luftdruck", "meine drucke", "druck vorne", "druck hinten"] },
+    { id: "lapValid", family: "penalty", idioms: ["ist meine runde gultig", "ist die runde gultig", "ist diese runde gultig", "zahlt die runde", "zahlt meine runde", "zahlt diese runde", "meine runde gestrichen", "ist meine runde ungultig"] },
+    { id: "lapValid", family: "penalty", exact: ["runde gultig", "runde gestrichen"] },
+    { id: "trackLimits", family: "penalty", idioms: ["track limits", "track limit", "streckenbegrenzung", "streckenbegrenzungen", "streckenlimits", "wie viele verwarnungen", "meine verwarnungen"] },
+    { id: "topSpeed", family: "pace", idioms: ["hochstgeschwindigkeit", "top speed", "topspeed", "spitzengeschwindigkeit", "maximale geschwindigkeit", "vmax"] },
+    { id: "trackRecord", family: "pace", idioms: ["mein rekord", "rekord hier", "streckenrekord", "personliche bestzeit hier", "meine bestzeit hier", "meine beste runde hier", "meine beste zeit hier", "bestzeit auf dieser strecke"] },
+    { id: "sectorsVs", family: "coach", idioms: ["wo verliere ich auf", "wo verliere ich gegen", "wo gewinne ich auf", "wo gewinne ich gegen", "wo ist er schneller", "wo bin ich schneller", "meine sektoren gegen", "vergleiche die sektoren", "vergleiche meine sektoren", "sektoren gegen", "sektoren im vergleich"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["habe ich 1 strafe", "hab ich 1 strafe", "strafe abgesessen", "habe ich die strafe abgesessen", "meine strafe", "welche strafe"] },
     { id: "finishPosition", family: "position", idioms: ["wo komme ich an", "wo werde ich ankommen", "zielposition", "endposition", "auf welchem platz komme ich an"] },
     { id: "canPush", family: "advice", idioms: ["kann ich pushen", "darf ich pushen", "soll ich pushen", "kann ich angreifen", "kann ich attackieren", "kann ich gas geben", "kann ich schneller fahren", "kann ich das tempo erhohen"] },
@@ -683,13 +719,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["dove sono", "a che punto sono", "fai il punto", "riepilogo", "riassunto", "situazione"] },
     { id: "ahead", family: "gap", idioms: ["chi ho davanti", "chi c e davanti", "chi e davanti", "chi sta davanti", "davanti a me", "macchina davanti", "auto davanti", "pilota davanti", "chi mi precede"] },
     { id: "behind", family: "gap", idioms: ["chi ho dietro", "chi c e dietro", "chi e dietro", "chi sta dietro", "dietro di me", "macchina dietro", "auto dietro", "pilota dietro", "chi mi segue", "chi mi insegue"] },
-    { id: "gap", family: "gap", idioms: ["che distacco", "quanto vantaggio", "il mio vantaggio", "quanto ritardo", "quale distacco", "quanto distacco", "il distacco", "i distacchi", "distacco davanti", "distacco dietro"], subjects: ["distacco", "distacchi", "gap", "margine"], cues: ["quanto", "quale", "che", "davanti", "dietro"] },
+    { id: "gap", family: "gap", idioms: ["che distacco", "quanto vantaggio", "il mio vantaggio", "quanto ritardo", "quale distacco", "quanto distacco", "il distacco", "i distacchi", "distacco davanti", "distacco dietro"], subjects: ["distacco", "distacchi", "gap", "margine"], cues: ["quanto", "quale", "che", "davanti", "dietro", "da", "con"] },
     { id: "closing", family: "rival", idioms: ["lo sto prendendo", "lo prendo", "sto recuperando", "recupero su", "lo riprendo", "mi avvicino", "mi sto avvicinando", "si avvicina", "mi sta prendendo", "mi sta recuperando", "sta scappando", "si allontana", "sto guadagnando"] },
     { id: "rival", family: "rival", idioms: ["il mio rivale", "mio rivale", "la battaglia", "il duello", "il mio avversario", "con chi lotto", "con chi sto lottando"] },
     { id: "position", family: "position", idioms: ["che posizione", "siamo in testa", "sono in testa", "sono primo", "quale posizione", "in che posizione sono", "la mia posizione", "che posto", "in che posto sono", "dove sono in classifica", "la mia classifica"], subjects: ["posizione", "posto", "classifica"], cues: ["che", "quale", "mia", "dove"] },
     { id: "classLeader", family: "position", idioms: ["chi comanda", "chi e in testa", "chi e primo", "chi guida", "il leader", "primo in", "leader in", "chi vince", "chi sta vincendo", "in testa in"] },
     { id: "sessionBest", family: "pace", idioms: ["miglior giro della sessione", "miglior tempo della sessione", "giro piu veloce della sessione", "record della sessione", "giro piu veloce", "giro veloce", "chi e il piu veloce", "il piu veloce in pista", "miglior giro della gara"] },
     { id: "pace", family: "pace", idioms: ["il mio ultimo giro", "ultimo giro", "il mio miglior giro", "miglior giro", "il mio passo", "il mio ritmo", "il mio tempo sul giro", "tempo sul giro", "il mio tempo", "la mia media"], subjects: ["passo", "ritmo", "cronometro"], cues: ["mio", "che", "quale", "com e"] },
+    { id: "stopsDone", family: "pit", idioms: ["quante soste ho fatto", "quante soste ho gia fatto", "quante soste abbiamo fatto", "quante fermate ho fatto", "quanti pit stop ho fatto", "quante volte mi sono fermato", "quante volte mi sono fermata", "quante volte sono rientrato", "quante volte sono rientrata", "soste fatte", "soste effettuate"] },
     { id: "stops", family: "pit", idioms: ["quante soste", "numero di soste", "quante fermate", "quanti pit stop", "quante volte mi fermo", "quante volte devo fermarmi", "quante volte rientro"] },
     { id: "pitWindow", family: "pit", idioms: ["quando devo rientrare", "quando rientro", "quando mi fermo", "quando devo fermarmi", "quando mi devo fermare", "quando devo entrare ai box", "quando entro ai box", "finestra di sosta", "finestra pit", "fino a quando", "in che giro rientro", "a che giro rientro", "quando rientriamo", "quando ci fermiamo", "devo rientrare", "devo fermarmi"] },
     { id: "pit", family: "pit", idioms: ["se rientro", "se mi fermo", "se entro ai box", "se rientriamo", "se ci fermiamo", "dove esco", "dove rientro in pista", "in che posizione esco"] },
@@ -735,6 +772,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["allenami", "aiutami a migliorare", "fammi andare piu veloce", "dammi un consiglio di guida", "come andare piu veloce"] },
     { id: "whereLose", family: "coach", idioms: ["dove perdo", "dove perdo tempo", "dove sto perdendo", "il mio punto debole", "in che curva perdo"] },
     { id: "pressures", family: "pressure", idioms: ["pressione delle gomme", "pressioni delle gomme", "pressione gomme", "le mie pressioni", "le pressioni", "pressioni anteriori", "pressioni posteriori"] },
+    { id: "lapValid", family: "penalty", idioms: ["il mio giro e valido", "il giro e valido", "questo giro e valido", "e valido il giro", "e valido il mio giro", "questo giro conta", "conta questo giro", "il mio giro e annullato"] },
+    { id: "lapValid", family: "penalty", exact: ["giro valido", "giro annullato"] },
+    { id: "trackLimits", family: "penalty", idioms: ["limiti della pista", "limiti di pista", "limite della pista", "track limits", "quanti avvertimenti", "quanti avvisi", "i miei avvertimenti"] },
+    { id: "topSpeed", family: "pace", idioms: ["velocita massima", "velocita di punta", "vmax", "la mia punta"] },
+    { id: "trackRecord", family: "pace", idioms: ["il mio record", "record qui", "record della pista", "record del circuito", "record personale", "il mio miglior tempo qui", "il mio miglior giro qui", "miglior giro su questa pista", "miglior tempo su questa pista"] },
+    { id: "sectorsVs", family: "coach", idioms: ["dove perdo su", "dove perdo da", "dove perdo contro", "dove perdo rispetto", "dove guadagno su", "dove guadagno contro", "dove e piu veloce", "dove sono piu veloce", "i miei settori contro", "confronta i settori", "confronta i miei settori", "settori contro"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["ho 1 penalita", "ho penalita", "ho scontato", "ho scontato la penalita", "la mia penalita", "quale penalita"] },
     { id: "finishPosition", family: "position", idioms: ["dove arrivo", "posizione finale", "dove finiro", "dove finisco", "in che posizione arrivo"] },
     { id: "canPush", family: "advice", idioms: ["posso spingere", "devo spingere", "posso attaccare", "posso andare piu forte", "posso alzare il ritmo", "spingo"] },
@@ -762,13 +805,14 @@ const T: Record<string, Def[]> = {
     { id: "status", family: "status", idioms: ["como estou", "como estamos", "como esta a corrida", "como ta a corrida", "faz um resumo", "me da um resumo", "resumo", "situacao", "panorama geral", "como ta a situacao"] },
     { id: "ahead", family: "gap", idioms: ["quem esta na frente", "quem ta na frente", "quem esta na minha frente", "quem ta na minha frente", "na minha frente", "carro da frente", "carro na frente", "piloto da frente", "piloto na frente", "quem vem na frente", "quem e o da frente"] },
     { id: "behind", family: "gap", idioms: ["quem esta atras", "quem ta atras", "quem esta atras de mim", "quem ta atras de mim", "atras de mim", "carro de tras", "carro atras", "piloto de tras", "piloto atras", "quem vem atras", "quem me segue", "quem ta me seguindo", "quem esta me pressionando", "quem ta me pressionando"] },
-    { id: "gap", family: "gap", idioms: ["qual a diferenca", "quanta vantagem", "minha vantagem", "quanto atraso", "qual e a diferenca", "qual diferenca", "quanto de diferenca", "a diferenca", "as diferencas", "diferenca pro da frente", "diferenca pro de tras", "diferenca para o da frente", "diferenca para o de tras", "qual o gap", "o gap", "qual a distancia"], subjects: ["diferenca", "diferencas", "gap", "distancia", "vantagem", "margem"], cues: ["quanto", "qual", "frente", "tras", "atras"] },
+    { id: "gap", family: "gap", idioms: ["qual a diferenca", "quanta vantagem", "minha vantagem", "quanto atraso", "qual e a diferenca", "qual diferenca", "quanto de diferenca", "a diferenca", "as diferencas", "diferenca pro da frente", "diferenca pro de tras", "diferenca para o da frente", "diferenca para o de tras", "qual o gap", "o gap", "qual a distancia"], subjects: ["diferenca", "diferencas", "gap", "distancia", "vantagem", "margem"], cues: ["quanto", "qual", "frente", "tras", "atras", "para", "pro"] },
     { id: "closing", family: "rival", idioms: ["to chegando", "estou chegando", "to alcancando", "estou alcancando", "to pegando ele", "estou pegando ele", "to tirando a diferenca", "estou tirando a diferenca", "ele ta chegando", "ele esta chegando", "ele esta se aproximando", "ele ta se aproximando", "estou me aproximando", "to me aproximando", "ele esta fugindo", "ele ta fugindo", "ele esta abrindo", "ele ta abrindo", "to ganhando tempo", "estou ganhando tempo"] },
     { id: "rival", family: "rival", idioms: ["meu rival", "meu adversario", "a briga", "minha briga", "o duelo", "com quem estou brigando", "com quem to brigando", "com quem eu brigo", "quem e meu rival"] },
     { id: "position", family: "position", idioms: ["qual minha posicao", "estamos na frente", "estou na frente", "estou em primeiro", "estamos liderando", "qual a minha posicao", "qual e a minha posicao", "qual posicao", "que posicao", "em que posicao estou", "em que posicao eu estou", "minha posicao", "a minha posicao", "em que lugar estou", "que lugar", "to em quanto", "estou em quanto", "minha colocacao", "qual minha colocacao", "onde estou na classificacao"], subjects: ["posicao", "colocacao", "lugar", "classificacao"], cues: ["qual", "que", "minha", "onde", "quanto"] },
     { id: "classLeader", family: "position", idioms: ["quem lidera", "quem esta liderando", "quem ta liderando", "quem esta em primeiro", "quem ta em primeiro", "quem e o primeiro", "o lider", "primeiro na", "primeiro em", "lider na", "lider em", "quem esta ganhando", "quem ta ganhando", "quem ganha", "na lideranca"] },
     { id: "sessionBest", family: "pace", idioms: ["melhor volta da sessao", "melhor tempo da sessao", "volta mais rapida da sessao", "recorde da sessao", "volta mais rapida", "quem e o mais rapido", "quem esta mais rapido", "o mais rapido na pista", "melhor volta da corrida", "melhor tempo da corrida"] },
     { id: "pace", family: "pace", idioms: ["minha ultima volta", "ultima volta", "minha melhor volta", "melhor volta", "meu ritmo", "meu tempo de volta", "tempo de volta", "meu tempo", "meu melhor tempo", "minha media"], subjects: ["ritmo", "cronometro", "tempos"], cues: ["meu", "qual", "como"] },
+    { id: "stopsDone", family: "pit", idioms: ["quantas paradas eu fiz", "quantas paradas fiz", "quantas paradas ja fiz", "quantas paradas eu ja fiz", "quantas paradas fizemos", "quantas paragens fiz", "quantas paragens ja fiz", "quantos pit stops eu fiz", "quantos pit stops fiz", "quantos pit stops ja fiz", "quantos pits eu fiz", "quantas vezes eu parei", "quantas vezes parei", "quantas vezes ja parei", "paradas feitas", "paragens feitas"] },
     { id: "stops", family: "pit", idioms: ["quantas paradas", "numero de paradas", "quantos pit stops", "quantos pits", "quantas vezes eu paro", "quantas vezes vou parar", "quantas vezes tenho que parar", "quantas paradas faltam"] },
     { id: "pitWindow", family: "pit", idioms: ["quando eu paro", "quando paro", "quando devo parar", "quando tenho que parar", "quando eu tenho que parar", "quando vou parar", "quando entro no box", "quando entro nos boxes", "quando eu entro", "janela de parada", "janela de pit", "janela do pit", "ate quando", "em que volta eu paro", "em que volta eu entro", "que volta eu paro", "quando a gente para", "quando paramos", "tenho que parar", "devo parar"] },
     { id: "pit", family: "pit", idioms: ["se eu parar", "se eu entrar", "se eu entrar no box", "se eu for pro box", "se a gente parar", "onde eu volto", "onde eu saio", "em que posicao eu volto", "em que posicao eu saio", "volto onde", "saio onde"] },
@@ -814,6 +858,12 @@ const T: Record<string, Def[]> = {
     { id: "coachMe", family: "coach", idioms: ["me treina", "me ajuda a melhorar", "me faz andar mais rapido", "me da uma dica de pilotagem", "dica de pilotagem", "como andar mais rapido", "como ser mais rapido"] },
     { id: "whereLose", family: "coach", idioms: ["onde eu perco", "onde perco", "onde perco tempo", "onde estou perdendo", "onde to perdendo", "meu ponto fraco", "em que curva eu perco", "em qual curva eu perco"] },
     { id: "pressures", family: "pressure", idioms: ["pressao dos pneus", "pressoes dos pneus", "pressao pneus", "minhas pressoes", "as pressoes", "pressao dianteira", "pressao traseira", "pressoes dianteiras", "pressoes traseiras", "calibragem"] },
+    { id: "lapValid", family: "penalty", idioms: ["minha volta e valida", "a minha volta e valida", "minha volta ta valida", "minha volta esta valida", "essa volta vale", "esta volta vale", "essa volta conta", "esta volta conta", "minha volta foi anulada", "a volta e valida"] },
+    { id: "lapValid", family: "penalty", exact: ["volta valida", "volta anulada"] },
+    { id: "trackLimits", family: "penalty", idioms: ["limites de pista", "limite de pista", "limites da pista", "track limits", "quantos avisos", "quantas advertencias", "meus avisos", "os meus avisos"] },
+    { id: "topSpeed", family: "pace", idioms: ["velocidade maxima", "velocidade de ponta", "velocidade final", "vmax"] },
+    { id: "trackRecord", family: "pace", idioms: ["meu recorde", "o meu recorde", "recorde aqui", "recorde da pista", "recorde do circuito", "recorde pessoal", "meu melhor tempo aqui", "minha melhor volta aqui", "melhor volta nesta pista", "melhor tempo nesta pista"] },
+    { id: "sectorsVs", family: "coach", idioms: ["onde perco para", "onde eu perco para", "onde perco contra", "onde eu perco contra", "onde ganho de", "onde eu ganho de", "onde ganho contra", "onde ele e mais rapido", "onde sou mais rapido", "onde eu sou mais rapido", "meus setores contra", "os meus setores contra", "compara os setores", "compara meus setores", "setores contra"] },
     { id: "penaltyStatus", family: "penalty", idioms: ["tenho 1 penalidade", "tenho 1 punicao", "tenho penalidade", "tenho punicao", "tenho alguma punicao", "tenho alguma penalidade", "cumpri a penalidade", "cumpri a punicao", "minha penalidade", "minha punicao", "qual penalidade", "qual punicao"] },
     { id: "finishPosition", family: "position", idioms: ["onde vou terminar", "onde eu termino", "posicao final", "onde vou chegar", "em que posicao vou terminar", "em que posicao termino"] },
     { id: "canPush", family: "advice", idioms: ["posso acelerar", "posso atacar", "posso forcar", "posso puxar", "posso empurrar", "posso subir o ritmo", "devo acelerar", "devo atacar", "posso apertar"] },
@@ -913,6 +963,41 @@ const W = {
   leader: / (leader|premier|en tete|first|lider|primero|fuhrende|erster|primo|in testa|primeiro) /,
 };
 
+const CHARGE_BATTERY = / (batterie|battery|bateria|batteria|akku|hybride?|hibrid[oa]|ibrido) /;
+const CHARGE_ENERGY = / (energie|energy|energia) /;
+const CHARGE_BELOW =
+  / (?:sous|en dessous d[eu]s?|au dessous d[eu]s?|moins de|under|below|less than|menos d[eo]|por debajo del?|debajo del?|baje? del?|unter|weniger als|sotto|al di sotto del?|meno del?|abaixo d[eo]s?)(?: (?:les|los|il|l|el|the|die|os|of))? (\d{1,3}) /;
+const CHARGE_ABOVE =
+  / (?:au dessus d[eu]s?|plus de|depasse|above|over|more than|por encima del?|encima del?|mas del?|supere|uber|mehr als|sopra|al di sopra del?|piu del?|supera|acima d[eo]s?|mais d[eo]|passar? d[eo]s?)(?: (?:les|los|il|l|el|the|die|os|of))? (\d{1,3}) /;
+const CHARGE_FULL = / (pleine|chargee|full|charged|llena|cargada|voll|geladen|piena|carica|cheia|carregada) /;
+const CHARGE_EMPTY = / (vide|empty|flat|vacia|leer|scarica|vuota|vazia) /;
+const PCT_WORD = / (pour ?cent|percent|per cent|por ciento|prozent|per cento|por cento) /;
+/** Pourcentage d'autre chose (usure, freins, essence) : pas la batterie. */
+const CHARGE_NOT =
+  / (pneus?|gommes?|usure|tyres?|tires?|wear|neumaticos?|desgaste|reifen|verschleiss|gomm[ea]|usura|freins?|plaquettes?|brakes?|pads?|frenos?|bremsen?|freni|freios?|degats?|damage) /;
+/** Un écart est en cause (sinon « sous 1,7 bar » devenait « écart sous une seconde »). */
+const GAP_WORD = / (ecarts?|gap|distancia|diferencia|abstand|distacco|distanza|diferenca|second[aeoi]s?|secondes?|seconds?|segundos?|sekunden?|dixiemes?|tenths?) /;
+
+const TYRE_WEAR_Q = / (usure|wear|desgaste|verschleiss|abnutzung|usura) /;
+const TYRE_WORD_Q = / (pneus?|tyres?|tires?|neumaticos?|reifen|gomm[ea]|pneumatici) /;
+
+/** Seuil de batterie ou d'énergie (« sous 30 % », « au-dessus de 95 % »), ou null. */
+function parseCharge(n: string): WatchSpec | null {
+  const of = CHARGE_BATTERY.test(n) ? "battery" : CHARGE_ENERGY.test(n) ? "energy" : undefined;
+  if (CHARGE_NOT.test(n) || W.fuel.test(n) || (!of && !PCT_WORD.test(n))) return null;
+  const pct = (m: RegExpExecArray | null) => (m && Number(m[1]) <= 100 ? Number(m[1]) : undefined);
+  let below = pct(CHARGE_BELOW.exec(n));
+  let above = pct(CHARGE_ABOVE.exec(n));
+  if (below == null && above == null) {
+    const bare = pct(/ (\d{1,3}) /.exec(n));
+    if (bare != null) below = bare;
+    else if (of && CHARGE_FULL.test(n)) above = 95;
+    else if (of && CHARGE_EMPTY.test(n)) below = 10;
+    else return null;
+  }
+  return { kind: "charge", ...(of ? { of } : {}), ...(below != null ? { below } : {}), ...(above != null ? { above } : {}) };
+}
+
 export function isWatchRequest(norm: string, lang: string): boolean {
   const n = ` ${norm} `;
   return (WATCH_TRIGGERS[lng(lang)] ?? WATCH_TRIGGERS.en).some((t) => n.includes(` ${t} `));
@@ -927,6 +1012,10 @@ export function parseWatch(norm: string, ent: Entities): WatchSpec | null {
     return { kind: "rivalPit", target };
   }
   if (W.rain.test(n)) return { kind: "rain" };
+  // « 2 tours d'énergie » : autonomie ; sinon un pourcentage de batterie ou d'énergie.
+  if (CHARGE_ENERGY.test(n) && W.laps.test(n)) return { kind: "fuelLaps", laps: Number(W.laps.exec(n)![1]) };
+  const charge = secs || W.time.test(n) ? null : parseCharge(n);
+  if (charge) return charge;
   if (W.fuel.test(n)) {
     const m = W.laps.exec(n) ?? / (\d+) /.exec(n);
     return { kind: "fuelLaps", laps: m ? Number(m[1]) : DEFAULTS.fuelLaps };
@@ -935,7 +1024,8 @@ export function parseWatch(norm: string, ent: Entities): WatchSpec | null {
   if (t) return { kind: "timeLeft", minutes: Number(t[1]) };
   const l = W.laps.exec(n);
   if (l) return { kind: "lapsLeft", laps: Number(l[1]) };
-  if (secs || / (moins d|less than|menos de|weniger als|sous|under|meno di|sotto) /.test(n)) {
+  const gapTalk = GAP_WORD.test(n) || W.ahead.test(n) || W.behind.test(n);
+  if (secs || (gapTalk && / (moins d|less than|menos de|weniger als|sous|under|meno di|sotto) /.test(n))) {
     const s = secs ? Number(secs[1].replace(",", ".")) : DEFAULTS.gapS;
     return W.behind.test(n) ? { kind: "gapBehind", seconds: s } : { kind: "gapAhead", seconds: s };
   }
@@ -1301,6 +1391,7 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
   sessionBest: "fastest lap of the session",
   pace: "my last / best lap and delta",
   stops: "how many pit stops are still needed",
+  stopsDone: "how many pit stops I have already made",
   pitWindow: "latest lap to pit (pit window)",
   stopTime: "how long the next pit stop / the repairs will take (current pit menu)",
   pit: "where I would rejoin if I pit now",
@@ -1329,6 +1420,11 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
   tyreChange: "which tyres to change at the next stop, wets or slicks, tyre warm-up cost",
   pressures: "current tyre pressures (all, front or rear) and the lap average",
   penaltyStatus: "do I have a penalty to serve, which one, has it been served",
+  lapValid: "is my current lap valid or cancelled (track limits)",
+  trackLimits: "how many track limits I have and how many are allowed before a penalty",
+  topSpeed: "my top speed (last lap and session)",
+  trackRecord: "my personal best ever at this track in this class",
+  sectorsVs: "sector times compared with a given rival: where I gain, where I lose",
   finishPosition: "expected finishing position in my class at the current pace",
   canPush: "advice: can I push now (fuel margin, tyre life, tyre temperatures, rivals closing)",
   paceVerdict: "advice: is my pace good compared with my class and my best lap",
@@ -1349,6 +1445,14 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
 const WHO = / (qui|who|quien|wer|c est qui|ou est|il est ou|elle est ou|ou en est|where is|where s|wheres|donde esta|donde va|wo ist|wo fahrt|chi|dov e|dove e|dove sta|quem|onde esta|onde ta|onde vai|cade) /;
 
 /**
+ * Écart avec une place ou une voiture précise (« écart avec P3 », « gap to the 14 ») ;
+ * « écart au secteur 2 » ou « au virage 3 » n'en parle pas.
+ */
+const GAP_TO =
+  / (ecart|ecarts|combien (?:avec|sur)|gap|how far|distancia|diferencia|cuanto con|abstand|ruckstand|vorsprung|distacco|distanza|diferenca) /;
+const GAP_TO_NOT = / (au dixieme|dixiemes|centiemes?|secteurs?|sectors?|sectores|sektor|sektoren|settore|settori|setor|setores|virage|corner|turn|curva|kurve|tours?|laps?|vueltas?|runden?|giri|giro|voltas?) /;
+
+/**
  * Marqueurs de jugement / conseil (« ça tiendra jusqu'au bout ? », « tu me
  * conseilles quoi ? ») : sans locution précise, la question relève de l'IA, pas
  * d'une lecture de chiffres.
@@ -1362,7 +1466,7 @@ const QUIET_RX: Record<string, RegExp> = {
   en: /\b(stop talking|no more|don t tell me|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
   es: /\b(no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
   de: /\b(ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
-  it: /\b(non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta)\b/,
+  it: /\b(non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
   pt: /\b(nao fala|para de falar|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
 };
 const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
@@ -1376,6 +1480,36 @@ export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "r
   if (!(QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm)) return null;
   if (!topicOf(norm) && quietUntilLap(norm, 0) == null) return null;
   return LESS_RX.test(norm) ? "radioEssential" : "radioQuiet";
+}
+
+/**
+ * Questions et refus du lexique qui passent avant l'analyse des ordres du stand : un mot
+ * suffit à celle-ci (« risque de **pluie** » → pneus pluie, « wer ist **vorne** » → pneus
+ * avant, « je **rentre** pas » → je rentre). « Je rentre » et « je passe en slicks »
+ * restent des ordres, relus avant d'être écrits.
+ */
+const BEFORE_PIT = new Set<AnswerIntent>([
+  "forecast", "weather", "ahead", "behind", "position", "classLeader", "pitWindow", "pit", "pace", "stayOut", "adviseBias", "radioHome",
+]);
+/** Choix entre deux gommes, ou « lesquelles » : une question de pneus, pas un ordre. */
+const TYRE_CHOICE = / (o|ou|or|oder|welche) /;
+
+function isKnownQuestion(norm: string, lang: string): boolean {
+  const n = ` ${norm} `;
+  for (const d of T[lng(lang)] ?? T.en) {
+    for (const idiom of d.idioms ?? []) {
+      // « Assez pour finir » seul est une question ; « mets assez pour finir », un ordre.
+      if (d.id === "fuel" || (d.id === "tyreChange" && TYRE_CHOICE.test(` ${idiom} `))) {
+        if (norm === idiom) return true;
+        continue;
+      }
+      if (!BEFORE_PIT.has(d.id) || !idiom.includes(" ") || !n.includes(` ${idiom} `)) continue;
+      // « Risque de pluie, mets les pneus pluie » : le reste de la phrase est un ordre.
+      const rest = n.replace(` ${idiom} `, " ").trim();
+      if (!rest || !parsePitCommand(rest, lang)) return true;
+    }
+  }
+  return false;
 }
 
 export function route(text: string, lang: string): Route {
@@ -1405,10 +1539,24 @@ export function route(text: string, lang: string): Route {
     const id = corner.mute ? "cornerMute" : "cornerUnmute";
     return { ...empty, intent: id, candidates: [id] };
   }
-  const quiet = radioQuietRequest(norm, lang);
+  const defs = T[lng(lang)] ?? T.en;
+  // « No more lap times » : réglage des chronos, pas un silence sur le sujet.
+  const quiet = defs.some((d) => d.id === "lapPrefNone" && d.idioms?.includes(norm)) ? null : radioQuietRequest(norm, lang);
   if (quiet) return { ...empty, intent: quiet, candidates: [quiet] };
-  const pit = parsePitCommand(norm, lang);
+  const pit = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);
   if (pit) return { ...empty, intent: pit, candidates: [pit] };
+  // « Combien d'énergie il reste à celui devant / à la 7 ? » : sa jauge, pas son écart.
+  const nn = ` ${norm} `;
+  if (CHARGE_ENERGY.test(nn) && (entities.carNo || entities.pos || W.ahead.test(nn) || W.behind.test(nn) || W.leader.test(nn)))
+    return { ...empty, intent: "battery", candidates: ["battery"], guess: "battery" };
+  // « L'usure des 4 pneus », phrase courte sur ma voiture : l'état des pneus, pas un changement.
+  // « the 4 tyres » : un compte de pneus, pas la voiture n° 4.
+  const tyreCount = / [24] (pneus|tyres|tires|neumaticos|reifen|gomme|pneumatici) /.test(nn);
+  const others = (entities.carNo && !tyreCount) || entities.pos || W.ahead.test(nn) || W.behind.test(nn) || W.leader.test(nn);
+  if (!others && norm.split(" ").length <= 7 && TYRE_WEAR_Q.test(nn) && TYRE_WORD_Q.test(nn) && asksAbout(norm) && !/ (undercut|overcut) /.test(nn))
+    return { ...empty, intent: "tyres", candidates: ["tyres"], guess: "tyres" };
+  // « Les softs, t'en penses quoi ? » : un avis, pour l'IA (le sujet est connu).
+  if (asksAbout(norm) && orderSize(parsePitOrder(norm.replace(OPINION, " ").trim(), lang))) return { ...empty, guess: "tyreChange" };
   if (isStopTimeQuestion(norm, lang)) return { ...empty, intent: "stopTime", candidates: ["stopTime"] };
   // Réveil seulement si une heure ou un délai est compris : « rappelle-moi la pression
   // des pneus » reste une question.
@@ -1417,7 +1565,7 @@ export function route(text: string, lang: string): Route {
   if ((NOTE_RX[lng(lang)] ?? NOTE_RX.en).test(norm)) return { ...empty, intent: "voiceNote", candidates: ["voiceNote"] };
 
   const toks = tokenSet(norm);
-  const all = (T[lng(lang)] ?? T.en)
+  const all = defs
     .map((d) => ({ d, s: score(d, norm, toks) }))
     .sort((a, b) => b.s - a.s);
   const scored = all.filter((x) => x.s >= THRESHOLD);
@@ -1428,15 +1576,22 @@ export function route(text: string, lang: string): Route {
     scored.unshift({ d: { id: "carInfo", family: "identity" }, s: 150 });
   } else if (WHO.test(n) && entities.pos && !(scored[0]?.s >= 200)) {
     scored.unshift({ d: { id: "positionOf", family: "identity" }, s: 150 });
+  } else if (GAP_TO.test(n) && !GAP_TO_NOT.test(n) && (entities.carNo || entities.pos) && (!scored.length || scored[0].d.family === "gap")) {
+    // « Écart avec P3 » : la voiture citée, pas celles de devant et de derrière.
+    const id = entities.carNo ? "carInfo" : "positionOf";
+    return { ...empty, intent: id, candidates: [id], guess: id };
   }
 
   if (!scored.length) return { ...empty, guess: all[0] && all[0].s > 0 ? all[0].d.id : null };
   const best = scored[0];
   // Question de jugement sans locution précise (au plus 2 mots) → l'IA, qui a le contexte.
-  if (best.s <= 120 && JUDGMENT.test(n) && best.d.family !== "advice" && best.d.family !== "coach") return { ...empty, guess: best.d.id };
+  const literal = scored.find((x) => x.d.idioms?.includes(norm))?.d.id;
+  if (!literal && best.s <= 120 && JUDGMENT.test(n) && best.d.family !== "advice" && best.d.family !== "coach") return { ...empty, guess: best.d.id };
   const rival = scored.find((x) => x !== best && !benign(x.d.family, best.d.family));
   const ambiguous = !!rival && best.s - rival.s < MARGIN && best.s < 200;
   const candidates = [...new Set(scored.map((x) => x.d.id))];
+  // Ambiguë, mais phrase du lexique mot pour mot : son sens est connu.
+  if (ambiguous && literal) return { ...empty, intent: literal, candidates, guess: literal };
   return { ...empty, intent: ambiguous ? null : best.d.id, ambiguous, candidates, guess: best.d.id };
 }
 

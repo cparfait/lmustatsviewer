@@ -32,6 +32,8 @@ interface Exchange {
 }
 
 type TestMode = NonNullable<AskOptions["mode"]>;
+/** Quelques questions seulement, sans défilement (demande de Cris, 2026-12-15). */
+const EXAMPLES_SHOWN = 4;
 const MODES: TestMode[] = ["auto", "local", "ai"];
 
 export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
@@ -44,7 +46,7 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
   const [mode, setMode] = useState<TestMode>("auto");
   const endRef = useRef<HTMLDivElement>(null);
   // Questions que l'ingénieur comprend à coup sûr (vérifiées sur la course d'exemple, 5 langues).
-  const examples = t("engineerTest.questions").split(" | ").filter(Boolean);
+  const examples = t("engineerTest.questions").split(" | ").filter(Boolean).slice(0, EXAMPLES_SHOWN);
   const [holding, setHolding] = useState(false);
   /** Bouton « Maintenir pour parler » : même chemin que le bouton du volant. */
   const press = (on: boolean) => {

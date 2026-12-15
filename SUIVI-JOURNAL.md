@@ -3,6 +3,382 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-15 (bêta 4) — Bêta 1.0.11-beta.4 fabriquée
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.4_x64-setup.exe` (88,3 Mo, sha256 `5f15de8ada851b82b3be685242d7bf7df2070be1b2a9ada89dd865e6d2272cf8`). Même commande que les bêtas 1 à 3 ; les 5 fichiers de version remis à 1.0.10.
+- Avant fabrication : tests 24906 / 0, `cargo test --lib` 454 / 0, `tsc` et lint sans erreur, `test:regressions` : cinq anciens échecs déjà notés.
+- ✅ Les 14 voix et leurs `.onnx.json` répondent sur le serveur, taille du catalogue.
+- ⚠️ Mise à jour depuis la 1.0.10 : anciennes voix effacées au démarrage, ingénieur muet jusqu'à la fin du téléchargement de Derek (environ 61 Mo).
+- ⚠️ Décision de Cris : laisser en ligne `voice-pack-<langue>-v4.zip` (fr, en, es, de, it) un moment après la sortie de la 1.0.11 ; la 1.0.10 les télécharge. Aucune date de retrait fixée.
+- ⏳ Installateur jamais lancé. Paquets de phrases toujours non publiés (`PIPER_PACKS` vide).
+- ✅ Tout commité et poussé sur `main` (demande de Cris). Un rapport d'analyse supprimé depuis a été retiré des commits locaux avant l'envoi (D-71) : leurs empreintes ont changé, ancien historique dans la branche locale `sauvegarde/avant-push-2026-12-15`.
+
+📋 Prochaine étape : installer la bêta 4 par-dessus une 1.0.10, ingénieur allumé, puis en installation neuve avec Nina ; en piste, les essais des entrées « titre de la 1.0.11 », « phrases » et « silence ».
+
+### 2026-12-15 (changelog résumé) — 1.0.11 : d'environ 600 lignes à une trentaine
+
+- ✅ Demande de Cris (« trop long », « résumer et faire des blocs ») : 33 lignes, thème imposé sur chacune, 6 langues. Liste complète gardée dans `docs/releases/CHANGELOG-COMPLET-1.0.11.md` (français).
+- ✅ Règle ajoutée dans `AGENTS.md` : compléter une ligne existante, une trentaine par version. Accroche : « naturelles et locales ».
+- ✅ Septième mise en avant demandée par Cris : refonte graphique et thèmes.
+- Tests 24814 / 0 (moins qu'avant : un test par ligne du changelog), `tsc` 0 erreur, `test:regressions` : mêmes cinq anciens échecs. Page non revue à l'écran.
+
+📋 Prochaine étape : inchangée, les essais en jeu de l'entrée « titre de la 1.0.11 », puis la bêta 4.
+
+### 2026-12-15 (réponse chronos) — « Only my personal best » lisait le meilleur temps
+
+- ✅ Retour d'un pilote en 1.0.10 : à « tes chronos : à chaque tour, les meilleurs, ou aucun ? », l'ingénieur lisait son meilleur temps au lieu de retenir le choix. Ce n'est pas forcément l'accent : « all lap times », « only my personal best », « every lap please », « none please » n'étaient pas reconnus même bien transcrits, et « best lap » partait en question de rythme.
+- ✅ `lapPrefReply.ts` : tant que la question est ouverte (45 s), la réponse lui est rattachée (6 langues). Tous les mots doivent être ceux d'une réponse : « what's my best lap » ou « my gap every lap » gardent leur chemin. Le choix ferme la question. Quelques tournures anglaises reconnues aussi hors question. « Oui / non / ok » seuls : inchangé, la question est reposée.
+- Tests 24906 / 0, `tsc` 0 erreur ; `test:regressions` : mêmes cinq anciens échecs, aucune différence liée aux chronos.
+- ⏳ Non essayé à la voix ni en jeu. Une transcription vraiment fausse (accent) reste possible. La 1.0.10 n'écrit pas la phrase entendue dans son journal, elle l'affiche seulement (🎤).
+
+📋 Prochaine étape : demander à ce pilote la phrase affichée après 🎤 ; sinon inchangée, les essais en piste de l'entrée « phrases ».
+
+### 2026-12-15 (aide) — Fenêtre d'aide élargie, sans défilement
+
+- ✅ Demande de Cris : `HelpModal` passe en taille `2xl`, raccourcis à gauche et prérequis à droite. Aucun texte ni lien changé ; ligne du changelog complétée (6 langues).
+- Mesuré au navigateur (fenêtre montée seule) dans les 7 langues à 1280 × 720, taille minimale de l'app : rien ne défile. L'italien est le plus juste. Non revu dans l'app.
+- Tests 25914 / 0, `tsc` 0 erreur ; `test:regressions` : uniquement l'ingénieur vocal et les cinq anciens échecs déjà notés (entrées « silence » et « phrases »).
+
+📋 Prochaine étape : inchangée, les essais en piste de l'entrée « phrases », sinon la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (titre de la 1.0.11) — « Ton ingénieur a trouvé sa voix »
+
+- ✅ Choisi par Cris : titre, accroche et six mises en avant de la 1.0.11 (Derek et Nina, arrêt au stand à la voix, overlays refondus, setups, replays du jeu, portugais). OBS et page Coach écartés. Les lignes détaillées du journal restent.
+- Tests 25940 / 0, `tsc` 0 erreur, `test:regressions` : mêmes cinq anciens échecs.
+- ⏳ À essayer en jeu avant la sortie, puisque mis en avant : arrêt au stand à la voix, chargement d'un setup dans le garage, saut d'incident en incident dans un replay.
+
+📋 Prochaine étape : la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (nouveautés en bref) — La fenêtre de mise à jour souhaite la bienvenue
+
+- ✅ Demande de Cris : lister quelques nouveautés sans détail. La fenêtre existante (`WhatsNewModal`) s'intitule « Bienvenue sur LMU Stats Viewer <version> » et ne montre que des titres courts (`splitItem`, texte entier au survol), 7 mises en avant au plus (`MAX_HIGHLIGHTS`) ; le reste est compté.
+- ✅ L'écran de bienvenue de la visite (entrée suivante) ne sert plus que si cette fenêtre n'est pas montrée : réglage coupé, ou bêta suivante d'une version déjà présentée.
+- Tests 25917 / 0, `tsc` 0 erreur, `test:regressions` : mêmes cinq anciens échecs. Vérifié au navigateur avec les composants montés seuls, pas dans l'app.
+- ⚠️ La 1.0.11 n'a ni titre ni nouveauté `featured` : la fenêtre prend les 5 premiers ajouts du journal. À choisir avant la sortie.
+
+📋 Prochaine étape : choisir les mises en avant de la 1.0.11, puis la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (bienvenue) — Écran de bienvenue avant la visite, après une mise à jour
+
+- ✅ Demande de Cris : après une mise à jour, la visite s'ouvre sur « Bienvenue sur LMU Stats Viewer » (surtitre « Mise à jour installée »), sans numéro d'étape ; « Étape 1 » est ensuite le premier menu. Premier lancement et « ? » inchangés. Textes existants réutilisés (`onboarding.welcome`, `whatsNew.kicker`), `welcome` dans `stores/tour.ts`.
+- Tests 25914 / 0, `tsc` 0 erreur, `test:regressions` : mêmes cinq anciens échecs que l'entrée « phrases ». Vérifié au navigateur avec les composants montés seuls, pas dans l'app.
+- ⏳ Nina dit aussi la bienvenue (non écoutée) ; Derek non : sa piste `tourWelcome` est enregistrée et serait à régénérer (Cartesia).
+
+📋 Prochaine étape : inchangée, la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (voix de secours) — Seulement avec Allan, Derek ou Nina au choix
+
+- ✅ Demande de Cris : l'étape « Voix de secours » (Config › Ingénieur) ne s'affiche plus avec Nina (ni Derek), seulement avec Allan. Elle propose Derek ou Nina (même réglage `voice_persona`, Allan reste actif) ; le nom retenu est rappelé dans l'en-tête. Précise D-81 §3.
+- Tests 25903 / 0. `test:regressions` : aucune différence liée à ce changement (uniquement l'ingénieur vocal, travail antérieur non commité). `tsc` 0 erreur. Vérifié au navigateur avec des commandes simulées, pas dans l'app.
+
+📋 Prochaine étape : inchangée, la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (phrases) — Phrases comprises de travers par l'ingénieur
+
+- ✅ Ordres (`pitRequest.ts`) : « annule les pneus pluie et répare » garde les pneus et répare ; « enlève les pneus pluie » demande des slicks ; « répare » seul, en début de phrase ou après « et », vaut réparation complète. Comme avant, l'ordre est relu et attend « oui ».
+- ✅ `asksAbout` : une question d'usure ou un avis demandé n'est plus un ordre. « L'usure des 4 pneus » répond sur les pneus ; « les softs, t'en penses quoi ? » part à l'IA.
+- ✅ Alerte `charge` (`watches.ts`) : batterie ou énergie virtuelle, sous ou au-dessus d'un seuil. Refusée à voix haute si la voiture n'en a pas. « Sous X » ne crée plus une alerte d'écart si la phrase ne parle ni d'écart ni d'une voiture.
+- ✅ Énergie d'un rival (numéro, place, devant, derrière, leader, nom) : jauge du jeu (`rivalState`), avec les tours restants si connus ; sinon l'ingénieur dit qu'il ne l'a pas.
+- ✅ Virages cités par leur nom pour les silences (`cornerMute.ts`, noms de `cornerNames.ts` et surnoms : Parabolica, Roggia, Corkscrew, Senna, Combes). Le nom doit suivre un mot de lieu ; « laisse-moi rouler » seul reste `coachLess`.
+- ✅ 6 langues, 7 fichiers de textes, changelog. Tests 25914 / 0, `tsc` 0 erreur ; `test:regressions` : mêmes cinq anciens échecs que l'entrée « silence ».
+- ⏳ Rien essayé en jeu ni à la voix. « L'avant gauche » seul demande toujours de changer ce pneu.
+
+📋 Prochaine étape : en piste, dire « préviens-moi quand la batterie passe sous 30 % », « combien d'énergie il reste à celui devant ? » et « laisse-moi rouler à la Parabolica » (Monza). Sinon, la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (silence) — « Tais-toi jusqu'au virage N »
+
+- ✅ Défaut : « jusqu'au virage 3 » était compris « au virage 3 » ; le virage devenait muet à chaque tour et restait enregistré pour le circuit.
+- ✅ `cornerMute.ts` : champ `until` (6 langues ; « avant le virage 3 », « jusqu'au prochain virage », « pas un mot avant… »). Même intention `cornerMute`, rien d'enregistré.
+- ✅ `policy.ts` : `quietForMetres` pose le régime `quiet` jusqu'à 100 m après le sommet (sommet déjà passé : tour suivant), puis rend le régime d'avant. Compté en mètres roulés, donc juste au passage de la ligne ; levé au pire deux tours plus tard. « Reprends les annonces » le lève.
+- ✅ Pour tout régime `quiet` (aussi « jusqu'au tour 12 ») : une annonce non prioritaire retenue avant la demande ne sort plus (`silenced`).
+- ✅ Réponse `spCornerQuietUntil` et exemple du menu (7 fichiers de langue), changelog.
+- Tests 25834 / 0, `tsc` 0 erreur. `test:regressions` : aucune question sur le silence changée ; les cinq anciens tests en échec viennent des travaux précédents du jour.
+- ⏳ Rien essayé en jeu ni à la voix.
+- ✅ Phrases mal comprises trouvées en testant le routeur : corrigées, voir l'entrée « phrases ».
+
+📋 Prochaine étape : en piste, dire « tais-toi jusqu'au virage 3 » et vérifier la reprise à la sortie. Sinon, la bêta 4 (entrée « installation »).
+
+### 2026-12-15 (cartes de voix) — Zoom du personnage supprimé
+
+- ✅ Demande de Cris : le personnage (ou l'icône) ne grossit plus au survol des cartes à fiche (`ui/choice-cards.tsx`). Non revu à l'écran.
+- ✅ Demande de Cris : « tablette / smartphone » dans les bulles d'aide de la régie et de l'accueil de Config (`helpRegie`, `helpHome`, 7 langues). Les noms de menu restent « Régie tablette ».
+
+📋 Prochaine étape : inchangée, fabriquer la bêta 4 puis l'essayer en mise à jour et en installation neuve (avec Nina).
+
+### 2026-12-15 (invitation) — Secteurs et fenêtre de partage simplifiée
+
+- ✅ Invitation aux classements : S1, S2, S3 du meilleur tour et écart à ceux du 1er (`combos/leaderboard`, 1 ligne, même périmètre que la place). Secteurs absents : ligne masquée.
+- ✅ Demandes de Cris : sessions passées toujours incluses, « Détails du partage » supprimé, « Rester anonyme » retiré de l'invitation (laissé dans Configuration → Communauté, et dans la fenêtre d'activation ouverte depuis là).
+- ✅ La phrase d'accord cite désormais les sessions passées, le rythme, les aides de pilotage, et renvoie à Config pour l'anonymat et la suppression (7 langues). 15 textes devenus inutiles supprimés.
+- `formatSector` passe de `Classement.tsx` à `lib/utils.ts`, sans changement.
+- Tests 25724 / 0, `tsc` 0 erreur, `test:regressions` sans différence liée à ce changement (uniquement l'ingénieur vocal, travail antérieur non commité). Vérifié au navigateur avec des commandes simulées.
+- ⚠️ Écart assumé avec `COMMUNITY-SPEC.md` §9 (RGPD art. 25-2 : anonymat sur le même écran, historique séparé), noté dans la spec et signalé à Cris.
+
+📋 Prochaine étape : fabriquer la bêta 4 (avec cette fenêtre), puis l'essayer en mise à jour et en installation neuve (avec Nina).
+
+### 2026-12-15 (installation) — Premier lancement allégé et retours d'essai de la bêta (D-83)
+
+- ✅ « comme avant » retiré du débit « Complet » (7 langues).
+- ✅ Assistant : un seul écran (ingénieur, voix, nom du pilote). Nom prérempli dès la détection (`detectedName`), sans attendre l'import. « Écouter » le prénom masqué sans voix installée (remis ensuite, voir plus bas).
+- ✅ `VoiceDownloads` : variante `confirm` supprimée, `automatic` télécharge et montre une fenêtre de progression.
+- ✅ Visite guidée après chaque mise à jour (`WhatsNewHost`, `tourPending`). Avant : seulement après l'installation.
+- ✅ Installation neuve : Coach IA, fournisseur Google et régie étaient allumés **par défaut**, pas restaurés (base recréée à 15 h 31, aucune valeur ancienne). Éteints désormais ; la régie attend les réglages avant de démarrer.
+- ✅ Livrée favorite : `sessions_list` n'acceptait que 15/25/50/100/200 lignes, une demande de 500 retombait à 25. Accepte 1 à 500 (test Rust). Sur la base de Cris : #60:LM 39 séances, #63:ELMS 15. Au-delà de 500 séances avec une voiture, seules les 500 dernières comptent.
+- ✅ Test de l'ingénieur : 4 questions, sans défilement.
+- ✅ « Le Mans Ultimate » des pistes françaises : graphie « Leu Mant ultimeïte » (celle des voix locales) dans `sayGameName`. `detected`, `tourPlay` et `tourFinish` régénérées chez Cartesia ; prononciation validée à l'écoute par Cris sur les deux premières.
+- Textes et pistes `app`, `sound`, `mic`, `test` de l'assistant, et réponses locales `firstRunTest` (`ask.ts`) : plus utilisés, laissés en place.
+- Tests 25683 / 0, Rust `queries` 8 / 0, `tsc` 0 erreur. `test:regressions` : une seule différence nouvelle, voulue (ancien test de la graphie « Leu ment »). Vérifié au navigateur avec un téléchargement simulé ; rien essayé dans l'app installée.
+
+- ✅ `tourFinish` (texte changé plus tôt) régénérée dans les 6 autres langues : les 7 langues sont à jour.
+- ✅ **Bêta `1.0.11-beta.2`** : build LOCAL non signé, travail non commité. `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.2_x64-setup.exe` (88,7 Mo, sha256 `f32e8cabb9b6ff3b8d543badafbe50150eb5385fa0703c69e7d71ea864955aa6`). Fichiers de version remis à 1.0.10.
+- ✅ Après cette bêta : la finale compte comme une mise à jour de ses bêtas (`isNewer`, `whatsNew.ts`) ; sinon les testeurs n'auraient eu ni nouveautés ni visite en 1.0.11. Pas dans la bêta 2, sans effet sur elle.
+
+- ✅ **Retours d'essai de la bêta 2** (pas dans la bêta 2) :
+  - Visite, nouveautés, invitation et voix d'accueil attendent la fin de l'animation (`stores/launchIntro.ts`).
+  - Coach IA et régie éteints aussi à la mise à jour s'ils n'ont jamais servi (`optInDefaults.ts`, D-83 §4).
+  - Nom du pilote : 125 fichiers sur 156 marquent tous les pilotes `isPlayer` ; ils ne comptent plus (`rank_player_names`).
+  - « Écouter » coupe la voix en cours (`stopVoicePreviews`). Bouton d'écoute du prénom remis : sans voix installée, il la télécharge puis parle (`ensureVoice`).
+  - Page de bilan supprimée, avec ses textes et ses pistes `done` (7 langues). « Terminer » → téléchargement → visite.
+  - Invitation aux classements raccourcie, sans « Nouveau ». Le compte Steam (identifiant, avatar) est cité hors des détails.
+  - Quitter la visite ramène sur Records.
+  - Langue du système hors des 7 prises en charge : « en » dès le départ (`appLang`). Avant, les textes étaient en anglais mais la langue active restait « ru » ou « ja » : aucun drapeau choisi, pas de voix trouvée.
+  - Tests 25716 / 0, Rust `player_name` 12 / 0, `tsc` 0 erreur, `test:regressions` sans nouveauté. Parcours complet vérifié au navigateur avec des commandes simulées.
+
+- ✅ **Bêta `1.0.11-beta.3`** : build LOCAL non signé, travail non commité, avec les retours ci-dessus et `isNewer`. `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.3_x64-setup.exe` (88,3 Mo, sha256 `55dcfb000731738a9cc16a369edaa4e63a7b0e8d35dcee0bd86550efd19864ca`). Fichiers de version remis à 1.0.10. Pas encore installée.
+
+- ✅ **Retours d'essai de la bêta 3** (pas dans la bêta 3) :
+  - Visite : Nina, image et voix, si elle est choisie et installée (`useTourGuide`, D-83 §8). Nouveaux dessins de Cris pour Derek et Nina, en tenue de l'app (`maquettes/guide/{derek,nina}-bouche-*.png`) ; `public/guide/pilote.webp` supprimé.
+  - Cartes de choix de la voix : nouveaux portraits bras croisés de Derek, Nina et Allan (`src/assets/voices/`), tous à la même hauteur, comme dans la visite (pose 432 × 640).
+  - Allan choisi : Derek présente la visite, décision de Cris (pas de voix payante pour la visite).
+  - ⏳ Logos de marques encore visibles : badge F1 de Nina (visite), virgule des chaussures (les trois).
+  - Visite : voile flou gardé tant que la page de l'étape n'est pas affichée (`usePageReady`, 2,5 s au plus). Avant : page précédente puis tableau de chargement visibles entre deux étapes.
+  - Invitation aux classements : une seule coupe, circuit, classe, place, temps en vert et écart coloré.
+  - Tests 25724 / 0, `tsc` 0 erreur. Vérifié au navigateur avec des commandes simulées.
+
+📋 Prochaine étape : fabriquer la bêta 4, puis l'essayer en mise à jour et en installation neuve (avec Nina).
+
+### 2026-12-15 (bêta) — Les 14 voix publiées, bêta 1.0.11-beta.1
+
+- ✅ **Voix en ligne** (Cris : « Oui, publie les voix », en réponse à la question sur l'accord écrit de Cartesia et la publication) : les 14 voix de `TTS_VOICES` (Derek, Nina, Felipe, Tiago) et leurs `.onnx.json` sous `https://lmu.cparfait.ovh/packs/voice-<id>-v1.*`. Avant : 404 sur les 14, donc ingénieur muet (D-81 : plus de voix Windows, anciennes voix effacées au démarrage). Chaque `.onnx` retéléchargé en entier : empreinte égale à `assets.rs`. ⏳ Réponse écrite de Cartesia à archiver avec l'outil (D-52 §4).
+- ✅ `upload-packs.sh --voices [id…]` : envoie les voix installées sur ce PC, refuse une empreinte différente de celle d'`assets.rs`, n'écrase jamais un fichier publié.
+- ⚠️ **La v1 est figée.** Toute voix refaite par `queue-150.sh` passe en `version: 2` dans `assets.rs`, en même temps que son sha256 : garder 1 ferait échouer le téléchargement (empreinte différente), et les joueurs déjà équipés ne verraient pas la mise à jour.
+- ✅ Coach IA, index des voitures de la communauté : le texte disait « top undefined drivers » (`top_n` n'est plus renvoyé par le serveur) ; il dit maintenant « median of all the car's drivers » (`general-context.ts`). Champs `top_n` / `ranked` retirés des données factices de `coachvoice.suite` et `feedback.suite` (types seulement, mêmes attentes). Les cinq erreurs `tsc` sont closes.
+- ✅ Numéro `1.0.11-beta.1` et non `1.0.10-beta.4` : la 1.0.10 est sortie, une bêta 1.0.10 se verrait proposer un retour à la 1.0.10.
+- ✅ `npm test` 25 679 / 0 (avant et après ces corrections) ; `test:regressions` : mêmes différences que l'entrée « ingénieur » ci-dessous, quatre anciens tests voulus.
+- ⏳ `PIPER_PACKS` toujours vide : paquets de phrases non publiés, l'app fabrique les phrases elle-même.
+- ✅ **Bêta `1.0.11-beta.1`** : build LOCAL non signé (pas de `latest.json`), avec tout le travail non commité. Installeur : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.1_x64-setup.exe` (88,6 Mo, sha256 `a044db10a473fe76c41675cc98f36a9ba48e7e355ded225fee2a04b269f9de33`). Fabriqué avec `npm run tauri -- build --config '{"bundle":{"createUpdaterArtifacts":false}}'` (pas d'erreur de signature en fin de build) ; les 5 fichiers de version remis ensuite à 1.0.10.
+- ✅ 20 Mo d'enregistrements de test (`bench_out`) étaient dans `src-tauri/resources/tts/piper`, donc dans l'installateur : déplacés dans `voice-train/bench_out`, installateur refait. Origine du dossier non trouvée.
+- ✅ Config › Crédits : ligne « HFC female (Piper) », voix de départ de Nina en anglais (CC BY-NC-SA 4.0), 7 langues. Elle manquait, crédit dû dès la publication.
+- ⏳ Installateur jamais lancé : installation, téléchargement des voix depuis l'app et ingénieur à essayer.
+
+📋 Prochaine étape : installer la bêta, télécharger Derek depuis l'app, entendre l'ingénieur ; puis l'envoyer aux testeurs.
+
+### 2026-12-15 (ingénieur) — Trois idées de l'étude, et recherche de régressions
+
+- ✅ Place gagnée : `placeReason.ts` note pourquoi chaque voiture passe derrière (dépassement, stand, voiture à moins de la moitié de ta vitesse, hors course). Raisons mêlées : phrase neutre, qui ne parle plus de dépassement. Abandon déjà annoncé : pas redit. En essais, jamais de raison.
+- ✅ Contact : `contactVerdict.ts` compare la voiture 5 s après à son état d'avant. « Rien de cassé » seulement si le jeu a donné suspension et aéro **après** le contact ; alerte déjà dite : silence. Réglage existant « Après un choc ».
+- ✅ Questions : `lapValid`, `trackLimits`, `topSpeed`, `trackRecord` (base locale), `sectorsVs` (mêmes phrases que l'annonce automatique) ; « écart avec P3 / la 7 / Martin » vise la voiture citée.
+- ✅ `npm run test:regressions` (`scripts/check-regressions.mjs`), demandé à chaque ajout dans `AGENTS.md`. Passé sur HEAD, HEAD~3, ~6, ~9 et ~14.
+- ✅ Régressions d'avant trouvées et corrigées : l'analyse des ordres de stand captait une soixantaine de phrases connues (« risque de pluie », « je rentre pas », « wer ist vorne », « la mia media »), et « mi basta la benzina » coupait la radio en italien. Les questions du lexique passent d'abord, sauf si le reste de la phrase est un ordre.
+- Différences voulues avec HEAD : ces questions, « écart avec la 7 » → la voiture 7, « basta tempi » → plus de chronos. Quatre anciens tests échouent : blocage avant séparé du freinage instable (corrections du 15/12), deux données factices de `gridBrief` sans `lapsToCover`, « widget » prononcé autrement (autre session). `atelier.suite` non exécutable (`driverHue` retiré).
+- ⏳ Limite : l'outil couvre les questions à la voix et ce que les tests vérifient, pas l'affichage ni le jeu. Au-delà de HEAD~6, seuls les aiguillages sont comparables.
+- Tests 25675 / 0, lint sans erreur. ⚠️ Cinq erreurs `tsc` toujours hors de ce travail. Rien essayé en jeu : l'échelle de force des contacts et la mise à jour des dégâts sont à confirmer.
+- ✅ Tests Rust instables (accord de Cris) : quatre causes corrigées.
+  - Coffre Windows : avec plusieurs programmes qui écrivent à la fois, `CredWriteW` répond « ok » puis rend l'ancienne valeur ou rien, parfois pour de bon, sans code d'erreur (reproduit). `secret_vault.rs` relit deux fois avant de croire, et refait sinon ; sans confirmation, `put` rend `false` et la clé reste chiffrée dans la base. `community_vault.rs` passe par le même code. Les tests ont un coffre en mémoire ; un seul vise le vrai.
+  - Régie : le 503 était perdu si la demande arrivait après la fermeture (336 sur 336). `close_unread` lit le reste avant de fermer ; aussi sur les 400, et au serveur des widgets.
+  - Widgets OBS : `on_last` passait hors du verrou et pouvait couper le live d'un widget arrivé entre-temps. Test `a_widget_arriving_while_the_last_leaves_keeps_its_live`.
+  - Dossiers temporaires à nom fixe (`live`, `shm`, `lmu_car_images`) : un par processus.
+  - `cargo test --lib` 453 / 0 ; en boucle : 0 échec sur 10 seuls, 0 sur 27 à trois en même temps (avant : 7 sur 36). Écriture confirmée sous charge : 372 clés, 0 perdue.
+  - ⏳ Limite : un effacement confirmé peut encore revenir plus tard sous très forte charge (2 entrées de test retrouvées).
+
+📋 Prochaine étape : en course, vérifier les annonces après un arrêt du rival et après une touchette, et poser les nouvelles questions. Puis essayer les corrections du 15/12 (stand, tours restants, setups).
+
+### 2026-12-15 (menu des stands) — Réglage confirmé par son libellé (accord de Cris)
+
+- ✅ `set_pit_menu_item` reçoit le texte de l'option (`label`) : l'option est retrouvée par ce texte dans la liste actuelle du jeu, et la relecture compare le texte, pas l'index. Option disparue ou en double ailleurs : rien n'est écrit. Liste refaite pendant l'écriture : un second essai à la bonne place.
+- ✅ Cas réel dans `app.log` : « Neuf Mouillé » index 2 le 9/12, index 3 avec la liste du 10/12 (« Neuf Dur » ajouté).
+- ✅ Autonomies et écarts ignorés dans la comparaison (« 40% 8.1 laps », « 45l/7 tours », « 137 (+1) »), dans toutes les langues du jeu. Même règle pour le bilan d'un ordre passé à moitié (`pitPartialReport`).
+- ✅ Tous les écrivains passent le libellé : ordres vocaux, annulation, pénalité, énergie automatique, page Stratégie.
+- Tests 25101 / 0, Rust `lmu_rest_write` 9 / 0 (dont trois avec un faux serveur du jeu), lint sans erreur. ⚠️ Cinq erreurs `tsc` toujours hors de ces corrections. Rien essayé en jeu.
+
+📋 Prochaine étape : en piste, changer les pneus et l'essence à la voix et depuis la page Stratégie, puis vérifier au garage que « Alpine A424 Coach Qualif » (Barcelone) apparaît.
+
+### 2026-12-15 (corrections, suite) — Tours restants au temps et flèches des notes (accord de Cris)
+
+- ✅ Course au temps : `timedRaceLaps` (`strategy.ts`) compte les passages de ligne jusqu'au drapeau du leader ; `finishEstimate` (widget) s'en sert aussi. Essais, qualif ou leader sans chrono : ancien calcul.
+- ✅ Deux nombres séparés : `sessionLapsLeft` (tours à annoncer) et `lapsToCover` (essence, énergie, arrêts) = distance réelle + `FINISH_MARGIN_LAPS` 0,5 tour, avec un tour de plus si le leader peut passer la ligne juste avant la fin du temps. La réserve réglée par le pilote s'ajoute toujours.
+- ✅ Simulé (200 000 tirages par cas) : jamais trop court à rythme constant (13 à 17 % avant) ; 3,5 % des cas au plus, d'un demi-tour au plus, si le rythme réel dérive de ±1 %. Marge moyenne 0,64 tour. Arrêts aux stands et neutralisations non simulés.
+- ✅ Cris : « supprime les flèches, ça sera plus simple » → lignée écrite « Nom (#24) : … » ; `plain_note_text` (`setups.rs`) remplace aussi « − », « ’ », « œ »… à chaque écriture de note. Au scan, une note avec « ← » est nettoyée (copie `.bak`, date du fichier gardée). L'ancienne marque reste lue.
+- Tests 25 085 / 0, Rust `setups` 18 / 0, lint sans erreur. ⚠️ Toujours cinq erreurs `tsc` hors de ces corrections (`top_n`, `ranked`). Rien essayé en jeu.
+
+📋 Prochaine étape : relancer l'app, ouvrir la page Setups, puis vérifier au garage que « Alpine A424 Coach Qualif » (Barcelone) apparaît. Reste ensuite le menu des stands, à confirmer par libellé (`lmu_rest_write.rs`).
+
+### 2026-12-15 (corrections) — Cinq des huit défauts de l'étude corrigés (accord de Cris)
+
+- ✅ Blocage des roues : `symptomsOf` sépare l'avant (`frontLocking` : répartition vers l'arrière, puis moins de pression), l'arrière ou le lacet (`brakeInstability`, inchangé) et les deux (`wheelLocking` : pression seule). Nouveau levier `brakePressure`.
+- ✅ Réglage perdant : `losingMoves` (`setupAdvice.ts`) lit l'effet mesuré sur la même voiture et le même circuit, au sec, seuil +0,2 s ; l'assistant le place après les autres avec la perte affichée, le bilan au box ne le propose plus. Un changement de plusieurs réglages à la fois compte contre chacun d'eux.
+- ✅ Audit IA : monter le cran d'une écope ou d'un radiateur ferme (cran 0 = « Open », « No tape »).
+- ✅ « Combien d'arrêts j'ai fait ? » : intention `stopsDone`, 6 langues, trois formulations par réponse. ⚠️ Phrases absentes des paquets de voix préparés : à ajouter à la prochaine génération.
+- ✅ Planning des relais gardé sur disque (`persist`, option `revive` de `usePageState`) ; date passée ramenée à aujourd'hui ; une séance sur un autre circuit ne complète plus la feuille gardée. Vérifié dans un navigateur : feuille, pilote épinglé et plan retrouvés après rechargement.
+- Tests 25 066 / 0, lint sans erreur. ⚠️ `tsc -p tsconfig.app.json` : cinq erreurs dans du travail en cours, hors de ces corrections (`top_n`, `ranked` : `general-context.ts`, `coachvoice.suite.ts`, `feedback.suite.ts`). Rien essayé en jeu.
+
+📋 Prochaine étape : vérifier en jeu si les setups dont les notes contiennent « ← » apparaissent (liste dans l'entrée ci-dessous) ; puis tours restants avec marge explicite, et menu des stands par libellé.
+
+### 2026-12-15 (étude) — Étude comparative d'un outil radio : huit défauts relevés chez nous
+
+- ✅ Étude rédigée hors git : `docs/prive/analyses/`, fichier du 2026-12-15. Lecture de code seulement, aucun code modifié chez nous, rien essayé en jeu.
+- ⏳ Huit défauts relus dans notre code, non corrigés : tours restants en course au temps (`strategy.ts`), blocage avant conseillé comme un blocage arrière (`measure.ts`, `setupAssistant.ts`), « ← » dans les notes des `.svm` créés (`setupVersion.ts`), sens des écopes (`setupAudit.ts`), « combien d'arrêts j'ai fait » (`router.ts`), planning des relais perdu au redémarrage (`Strategy.tsx`), menu des stands confirmé par l'index seul (`lmu_rest_write.rs`), réglage déjà perdant reproposé (`setupAssistant.ts`). Détail : `POINTS-OUVERTS.md`.
+
+📋 Prochaine étape : vérifier dans le jeu si les trois setups dont les notes contiennent « ← » apparaissent (Barcelone : « Alpine A424 Coach Qualif » ; Spa : « BMW M Hybrid V8 Coach Agressif », « BMW M4 Coach Course »), puis corriger selon l'accord de Cris.
+
+### 2026-12-15 (serveur) — Audit de sécurité du VPS et corrections urgentes
+
+- ✅ Système, SSH, pare-feu, conteneurs, proxy, versions et API du service communautaire passés en revue en lecture seule.
+- ✅ Rapport classé par priorité : `docs/prive/audit-serveur-2026-12-15.md` (hors git, à ne pas recopier ici : le dépôt est en ligne).
+- ✅ Les trois corrections urgentes sont en place (accord de Cris), détail dans le rapport. Les 13 adresses du serveur répondent avec les mêmes codes qu'avant.
+- ✅ Accès SSH ajusté ensuite (décision de Cris) ; détail dans le rapport.
+- ✅ `seo.ts` : titre et description des pages combo insérés tels quels, longueurs bornées ; 2 tests ajoutés (API 84 / 0).
+- ✅ Suite (Cris : « corrige tout ») : bases, images, Docker et noyau à jour, serveur redémarré, 13 adresses contrôlées ; détail dans le rapport. allezrobert est traité dans son propre projet.
+- ✅ API (version 2026-12-15_0959) : confirmation de la connexion Steam quand le navigateur et l'app n'ont pas la même connexion Internet (`SteamGuard`, en mémoire seulement), sitemap en cache et limité, l'API survit à un redémarrage de la base. 2 tests ajoutés (86 / 0). Page de confirmation pas encore vue dans un navigateur.
+- ✅ `.claude/settings.local.json` retiré du suivi git.
+- ✅ `community/` commité, puis poussé avec le commit de la bêta 4.
+
+📋 Prochaine étape : pousser `main` (décision de Cris), Directus est passé en 12.7.0 le jour même. Copie chiffrée des sauvegardes vers Google Drive : reliée le 2026-12-15 (doc avec les données, dans le Drive). `community/site/sauvegarde.html` (en ligne, non commitée) est exigée par Google : ne pas la supprimer.
+
+### 2026-12-15 (Discord, hors dépôt) — Serveur en français et anglais, un seul accueil
+
+- ✅ Messages invisibles pour Cris : le salon `#help` était en sourdine sur son compte ; sourdine retirée.
+- ✅ Salons et catégories ES/DE/IT, `classements`, `leaderboards`, `captures` et `screenshots` supprimés (décision de Cris). `bugs` et `suggestions` (FR) recréés, historique perdu.
+- ✅ `#rules` reste dans toutes les langues (décision de Cris), liens refaits, portugais ajouté. Les versions ES/DE/IT/PT renvoient aux salons anglais.
+- ✅ Question d'arrivée, mot d'accueil et fiche du serveur : français et anglais seulement.
+- ✅ `#welcome` en tête d’INFOS, visible par tous, sans message d’accueil (décision de Cris : les arrivées seulement) ; Discord y annonce chaque arrivée (aucun salon n'était choisi avant). ⏳ Pas encore vu avec une vraie arrivée.
+- ✅ `#bienvenue` gardé (décision de Cris) : il contient des échanges avec un membre.
+
+📋 Prochaine étape : vérifier l'annonce à la prochaine arrivée. La suite des voix est dans l'entrée ci-dessous.
+
+### 2026-12-15 (Nina, suite) — Six Nina à 600 époques ; objectif 150 passages pour chaque voix
+
+- ✅ Nina en, es, de, it, pt-PT, pt-BR passées de 300 à 600 époques (`queue-nina-more.sh`, finie à 2 h 56) : installées en local, sha256 de `assets.rs` et extraits « Écouter » refaits ; exports `-e300` gardés. Cache local `tts_piper/<voix>` des anciennes versions vidé (la clé ne dépend pas du modèle).
+- ✅ Phrases préparées refaites pour les six Nina à 600 époques (anciens paquets : `piper-pack/_old/*-e300`). Lignes `PiperPackAsset` de l'entrée du 14/12 périmées : elles changeront encore avec l'objectif ci-dessous.
+- ✅ Cris : « les voix ne sont pas au même niveau, quel est l'objectif ultime ? » → repère : 150 passages du vocodeur (époques × 8192 / longueur moyenne des phrases), conseil de l'outil, pas une garantie. Déjà à 150 : Derek fr 760 et en 770, Felipe 935. Autres Derek : 105. Nina à 600 : fr 118, en et de 108, it et pt-PT 101, es 95, pt-BR 89.
+- ✅ Cris : « Oui, prépare » → `queue-150.sh` : Nina fr à 765 aujourd'hui, puis la nuit (20 h – 9 h) Derek es 880, de 860, it 900, Tiago 895 ; Nina en 835, es 945, de 840, it 895, pt-PT 890, pt-BR 1015. ≈ 26 h de calcul. Pause : `pause.sh` ; reprise : relancer la file.
+- ⚠️ Nina fr : erreur CUDA 999 après l'époque 540, relancée avec reprises automatiques (`queue-nina-more.sh --fr`).
+- ⚠️ Disque C descendu à 284 Mo : cinq anciens dossiers de compilation de `src-tauri/target` supprimés (69 Go, accord de Cris) ; puis `target/` entier, app fermée (accord de Cris) : 136 Go libres sur C. WSL : `menage.sh` ne garde que le dernier point de contrôle de chaque voix finie (lancé par la file).
+- ✅ npm test 24 968 / 0. `cargo test` : voir plus bas.
+- ✅ Nina fr à 765 époques (152 passages) à 10 h 44 : installée, sha256 `6151fdd4…1e71` dans `assets.rs`, extrait refait, cache local vidé. Paquets français refaits avec les graphies du 15/12 (961 phrases chacun ; anciens dans `piper-pack/_old/`) :
+  - `PiperPackAsset { voice: "fr_FR-nina", version: 1, size: 7044010, sha256: "94d9c68b26d6498d969a09ad0dee561d1b1c3b8be2097bb83825cf64e3debbad" }`
+  - `PiperPackAsset { voice: "fr_FR-derek", version: 1, size: 6959323, sha256: "3b00fcbbec955f414292032fc2672c80c6333f06327d1a2c1e74850d2cce3877" }`
+- ✅ npm test 24 997 / 0. Cris : « tu peux lancer, je n'utilise pas ma gpu » → file relancée vers 11 h avec `queue-150.sh --maintenant` (sans attendre la nuit).
+- ✅ **Derek espagnol à 880** (13 h 08) : installé sur ce PC, sha256 `b01b2259…7e25` dans `assets.rs`, extrait refait, cache local vidé, paquet refait (981 phrases, 8 224 223 octets, sha256 `f57ddd7c212fe3e290cf90c37d56b2bc0e13af8b2f7d5eff30a0010c7f71ef30`), ancien dans `piper-pack/_old/`. Publié ensuite tel quel en v1.
+- ✅ **Derek allemand à 860** (16 h 59) : installé sur ce PC, extrait et paquet refaits (977 phrases, 7 907 344 octets, sha256 `7982655e0bdf4be15ca56f31bc2ee0b4fdffc04c223bce55e94c342bb41be039`). **Pas en ligne** : la v1 publiée est celle à 600. `assets.rs` garde donc la v1 (`dbf468ea…0eef`) ; pour publier : `version: 2` + sha256 `34a04d0d80139cdf3c16815fb14ba604ea6e2be130f0f1537aafc28c1e3bd5ce`.
+- ⚠️ Erreur réparée : de 17 h 01 à 17 h 10, `assets.rs` portait l'empreinte allemande neuve en `version: 1`. Bêta 3 vérifiée (17 h 10) : elle contient la bonne empreinte. Les 14 voix en ligne ont été retéléchargées, toutes égales au catalogue.
+- ⚠️ Le même passage a recopié 13 voix dans le dossier de l'app, vidé par l'essai d'installation neuve de 16 h 38 : pour rejouer cet essai, les retirer de `tts/voices`. Refait par erreur à 18 h 34 après une nouvelle installation neuve, puis retiré (12 voix ; les deux téléchargées par l'app laissées). `install-local.py` accepte maintenant un nom de voix.
+- ✅ **Entraînement arrêté, les 14 voix en ligne sont les définitives.** Page d'écoute à l'aveugle `voice-train/out/comparaison-voix.html` (Nina fr 600 / 765, Derek es 615 / 880, Derek de 600 / 860, 24 phrases) ; Cris : « je ne vois pas de différences ». `queue-150.sh` arrêtée à 18 h 30, ne pas la relancer. L'objectif de 150 passages n'apporte rien d'audible au-delà de 600 époques environ.
+- ✅ Derek allemand remis à 600, comme en ligne : `out/de_DE-derek.onnx` = `-e600`, extrait refait, paquet refait (977 phrases, 7 874 198 octets, sha256 `f2e641da3e52efd39b03a8a5f1d8faad31d5aa7fc683a06be674232c970a26b0`). La 860 reste en `-e860` ; Derek italien interrompu, point de contrôle gardé.
+- ✅ Ménage de C (Cris : « supprimes les dossiers inutiles ») : dix anciens dossiers de fabrication Rust supprimés dans `C:/tmp` (`cargo-agent-*`, `lmu-csp-target`, `lmu-radio-target`, `lmu_check_target`, `__DEV__/lmu-target-test`), 139 Go récupérés. L'app se fabrique dans `src-tauri/target`, nulle part ailleurs.
+- ✅ **Fabrication Rust réparée.** Après le vidage de `target/`, `ring`, `lzma-sys`, `hidapi` et `libduckdb-sys` ne se fabriquaient plus (cl D8050, lib 1104). Cause : le dossier du projet porte une étiquette Windows d'**intégrité faible** héritée par son contenu (plus un refus « supprimer les enfants » et un identifiant `S-1-4-518052925-…`, sans doute posés par le bac à sable d'un outil, à confirmer) ; un `build_script_build` lancé d'ici tourne avec des droits réduits. Bitdefender hors de cause (exception de `target` retirée par Cris, sans effet).
+  - Solution (accord de Cris : « Oui, remets tout ») : `icacls "<projet>" /setintegritylevel "(OI)(CI)M"`, tout le projet est revenu au niveau normal ; fabrication à sa place d'origine, `src-tauri/target`. Le détour essayé entre-temps (`C:/tmp/__DEV__/lmu-v3-target`, jonction, `.cargo/config.toml`) est supprimé.
+  - Origine probable, non prouvée : le bac à sable de Codex (activé pour ce projet, l'app tourne depuis le 14/12 à 22 h 01) ; Cris le désinstalle. Si l'erreur D8050 revient : `icacls .` et chercher « Niveau obligatoire faible ».
+  - `cargo test --lib` 444 / 0 ; `cargo build --no-default-features` (celui de `tauri dev`) OK. Pas essayé : `npm run tauri dev` en entier, ni `release.ps1`.
+- ⏳ Rien de publié (accord écrit Cartesia + OK de Cris).
+
+- ✅ **Les 14 paquets de phrases à jour** (Cris : « Oui, refais-les »), contrôlés à 19 h 42, **non publiés** : Derek en, it, Felipe et Tiago refaits en entier ; 1 à 25 phrases récentes ajoutées aux autres. 978 à 986 phrases par voix, aucune manquante, archives saines. Voix copiées hors de l'app (`build.mjs --voices`), identiques aux voix en ligne. Les empreintes notées plus haut dans cette entrée sont périmées : celles d'`assets.rs` se relisent avec `build.mjs --langs … --zip --version 1`.
+
+📋 Prochaine étape : quand les textes de la 1.0.11 ne bougent plus, relancer `build.mjs` sur les 14 clés (n'ajoute que le manquant), puis, sur accord de Cris, publier (`upload-packs.sh --piper`) et remplir `PIPER_PACKS`. Un paquet publié est figé : toute retouche ensuite = version 2.
+
+### 2026-12-15 — Ingénieur : menu « Ce que dit ton ingénieur », un interrupteur par type d'annonce (D-82)
+
+- ✅ Demande d'un joueur (1.0.10) : moins d'annonces de blocage et de delta, records seulement. Cris : « il faut un menu complet », proposition validée.
+  - `engineer/callTypes.ts` (types, rangement des annonces au choix), `radioTopics.ts` (nouveaux sujets : delta, secteurs, carburant, trafic, pénalités, reconnus aussi à la voix), `policy.ts` (choix du menu gardés à part de ceux faits à la voix), `radioSettingsBus.ts` (le menu suit la voix).
+  - `coach/tipFamilies.ts` : conseils du coach coupables par famille ; `diagnostics.ts` passe à la cause suivante.
+  - Delta coupé : l'écart dit après le chrono (« à 3 dixièmes de ton meilleur ») se tait aussi.
+  - Corrigé au passage : « ne me parle plus des chronos » coupait aussi les jaunes de secteur (`sector:yellow`).
+  - La section « Spotter de proximité » des réglages fins est passée dans le détail de « Trafic et spotter ».
+- ✅ 26 tests ajoutés ; aucune nouvelle erreur de typage (5 connues). Menu vu et cliqué en page d'aperçu (supprimée), en français et en sombre seulement.
+- ⏳ Pas vu dans l'app lancée ni entendu en piste. `scripts/gen-config-search.py` échoue (il cite `PiperPrepare.tsx`, supprimé) : index de recherche complété à la main.
+
+📋 Prochaine étape : dans l'app, couper delta et conseils de blocage, choisir « Records », puis rouler quelques tours d'essais.
+
+### 2026-12-15 — Classements (app) : le filtre Version suit les versions du serveur
+
+- ✅ Cris : « je n'ai rien au dessus de 1.3 dans les filtres », « les versions ne correspondent pas », correction validée. Le filtre de `Classement.tsx` listait les versions des séances locales (`gameVersions` du store) ; il liste maintenant celles de `/combos` (serveur) et des séances locales (seules hors ligne), au format court de la colonne Version (« 1.50 »).
+  - Choix propre à la page (`classement.version`, `classement.versionExact`, gardés d'un lancement à l'autre), plus partagé avec le tableau de bord, Sessions et Records ; « Effacer les filtres » le remet aussi à zéro.
+  - `community_my_combos` compare sur `game_minor` (« 1.42 » contre « 1.4200 » en base) ; test `my_combos_filters_match_server_rules` complété.
+- ✅ Changelog 1 entrée.
+- ⏳ Pas vu dans l'app lancée (la partie Rust demande une recompilation).
+
+📋 Prochaine étape : relancer l'app et vérifier le filtre Version de Classements (≥ 1.50, = 1.42, 0.50).
+
+### 2026-12-15 — Classements : avatar et drapeau réunis en une image (app et site)
+
+- ✅ Cris : « l'avatar et le drapeau c'est peut-être un peu chargé l'un à côté de l'autre », proposition validée. Avatar 24 px, drapeau en pastille sur le coin bas droit (nom du pays au survol) ; sans avatar, initiales sur fond neutre au lieu du rond à la couleur de la classe ; anonyme : emplacement vide, noms alignés.
+  - App : `DriverMarks` sorti de `Classement.tsx` vers `src/components/DriverMarks.tsx` ; `lib/driverHue.ts` remplacé par `lib/driverInitials.ts` (7 tests dans `atelier.suite.ts`).
+  - Site : `driverMarks` (`site.js`) et `.dmarks` (`site.css`), repris par les classements, la page d'un combo, les setups et la recherche de pilote. La fiche pilote ne change pas.
+- ✅ npm test 24 965 / 0 ; API 82 / 0 ; tsc sans nouvelle erreur. Vu en clair et en sombre : site en local avec les vraies données, composant de l'app en page d'aperçu (supprimée). Changelog 1 entrée.
+- ✅ Site publié le 2026-12-15 (version 2026-12-15_0859).
+- ⏳ Pas vu dans l'app lancée.
+
+📋 Prochaine étape : vérifier la page Classements dans l'app.
+
+### 2026-12-15 — Classements : l'écart au 1er ouvre la session du meilleur tour
+
+- ✅ Cris : « sur l'app on doit pouvoir cliquer là pour nous amener à la session » (colonne « Écart au 1er »). `community_my_combos` renvoie `best_session_id` (session du meilleur tour retenu) ; la cellule de `Classement.tsx` devient un lien vers `/sessions/<id>?tab=laps`, infobulle `leaderboard.openSession` (7 langues). Combos sans temps à vous : inchangés.
+- ✅ tsc (5 erreurs connues, hors sujet) ; `cargo check` OK. Changelog 1 entrée.
+- ⏳ Pas essayé dans l'app lancée.
+
+📋 Prochaine étape : vérifier le clic dans l'app (Classements → écart → onglet Tours de la bonne session).
+
+### 2026-12-15 — Études de diction des 7 langues ; graphies françaises retenues
+
+- ✅ Étude de diction de la voix locale (Piper), une page par langue pour des relecteurs natifs : `docs/prive/diction/` (hors git), index `index.html`. fr 138 mots, en 93, es 139, de 149, it 143, pt 150, pt-PT 144. Phrases réelles de l'app, passées par `normalizeForTts` + `localPronunciation`, voix par défaut de chaque langue (pt : Felipe, pt-PT : Tiago). Pour chaque mot : écoute de la phrase et du mot seul, phonèmes espeak, « correct ? », graphie proposée, export JSON / texte. Synthèse et cas douteux par langue : note `etude-diction-7-langues.md` du dossier de notes partagé.
+- ✅ Cris : réponses fr (29 mots), puis « propose moi une page d'ecoute » → `fr-tour2.html` (actuel, sa graphie, variantes) ; choix exportés et intégrés : `FR_DICTION` dans `voice.ts` (appliqué dans `localPronunciation`, fr seulement, majuscule gardée). Sigles épelés (L M U, A B S, U A C), « L M U State vioueur », djizaune, eun-deur-keutt, oh-veur-keutt, tokeun, riplay, stinnte, dashbord, tchate, Bope, Ouine-dauze, Ho-peune hé-aïe, Antropique, Ioutube, Cartésia, Paillepeur, Allane, Sarte, Toh-yota, Asstonne Martine, Glickeunhaus, MacLaren, Lexusse.
+  - Cris : « fais moi tester encore » → `fr-tour3.html` (rendu de l'app) : 25 bons ; « fais moi écouter que les mauvais » → `fr-tour4.html` : undercut « eun-deur-keutt », overcut « oh-veur-keutt » (« keut » rend le « t » muet), « L M U State vioueur » (sans pause), Derek « Dé-rèque » (« déreke » part en anglais : dˈeɪɹɛk).
+  - ⚠️ « eun-deur-keutt » sans « h » : « les undercut » fait la liaison (« les-z-eun… »), choix de Cris.
+  - ⚠️ « chat » → « tchate » vaut aussi pour le mot français (absent des textes de l'app aujourd'hui).
+- ✅ Tests `voice.suite.ts` (7) ; npm test 24 966 / 0 ; tsc (5 erreurs connues, hors voix) ; phonèmes vérifiés de bout en bout sur les 29 phrases. Changelog 1 entrée.
+- ✅ Cris : « fais moi la meme page pour l'anglais » → `en-fr.html` (sons anglais, consignes en français). Au passage, erreur de mesure corrigée dans les 6 pages non françaises : espeak lit un sigle dit seul comme un mot (« ABS » → « abz »), mais l'épelle bien dans une phrase ; fausses alertes retirées.
+- ⏳ Réécouté sur les pages d'étude (même chaîne que l'app), pas dans l'app. Les 6 autres langues attendent leurs relecteurs.
+
+📋 Prochaine étape : envoyer les pages en, es, de, it, pt, pt-PT à des relecteurs natifs ; intégrer leurs réponses langue par langue (même méthode : 2e tour d'écoute, puis règles + tests).
+
+### 2026-12-14 — Plus de voix Windows, Derek obligatoire (D-81) ; points de voix périmés retirés
+
+- ✅ Cris : « on a plus besoin de voix de secours » puis « sur la prochaine version plus besoin de voix de secours. on force les utilisateurs à télécharger derek dans leur langue ». D-81.
+  - `voice.ts` : plus de moteur « system » ; phrase non synthétisée par la voix locale = non dite (trace « non dite » dans le journal de l'app) ; Web Speech gardée hors Tauri seulement.
+  - `stores/app.ts` : `voiceEngine` / `setVoiceEngine` / `voice_engine` retirés.
+  - Cris : « il faut une confirmation lors du choix de la langue pour lancer le download ». `VoiceDownloads` variante `confirm` : « Télécharger la voix de l'ingénieur ? » (nom, langue, taille) quand la voix de la langue manque, au lancement et à chaque changement de langue (`App.tsx`, annonces allumées ou non) et au premier lancement (`SetupPreferences`) ; « Plus tard » tient jusqu'au lancement suivant ; 4 textes × 7 langues.
+  - Cris : « bien compatible avec les vieilles versions lors de la mise à jour » : la question attend la fermeture des nouveautés et de toute autre confirmation ; `voice_engine` ancien ignoré ; voix déjà installée = rien ; mises à jour de voix inchangées (`postUpdate.ts`).
+  - Cris : « on telechargte qd on active l'assitant ingé », « car des joueurs n'en on pas besoin ». Ingénieur éteint : rien téléchargé ni demandé (`App.tsx`, `SetupPreferences`). Allumer l'ingénieur vaut accord, téléchargement sans question (`voiceAsk.ts`, appelé par `setVoiceAnnouncements`) ; la question reste pour un ingénieur déjà allumé sans voix (mise à jour, langue). `VoiceIntroModal` n'est plus ouverte à l'activation (Config). Le monté de `PiperAutoDownload` n'exclut plus la page Live (activation depuis le Live).
+  - Cris : « la voix ne peut pas etre déjà là car on la mise à jour quoi qu'il arrive ». Mise à jour automatique des voix (`postUpdate.ts`) réservée à l'ingénieur allumé (`outdatedDownloads(…, engineerOn)`, test `whatsnew.suite.ts`) ; activation sur une voix périmée = mise à jour immédiate (`VoiceDownloads`).
+  - Cris : « ajoute un bouton dans config de dev pour simuler une mise à jour et une installation comme si on avait pas les nouvelles voix. Pour qqun qui a la voix derek de la V10 aussi ». `VoiceUpdateSim` (Config › Outils de développement, build de dev seulement) + commande Rust `dev_simulate_old_voice` (refusée hors debug) : nouvelle installation, mise à jour sans voix, mise à jour depuis la 1.0.10 (faux `fr.onnx` + paquet Cartesia `voice_pack/<langue>`, voix Windows choisie, version vue 1.0.10). 13 textes × 7 langues. `cargo check` OK.
+  - `ConfigV2.tsx` (fichier aussi modifié par la session voix / communauté, seules les lignes du moteur touchées) : sélecteur Piper/Windows, liste des voix Windows et « aucune voix installée » retirés ; l'étape « Voix de secours » (Derek derrière Allan / Nina) reste. `VoiceChooser`, `Live.tsx`, index de recherche suivis ; 17 textes devenus inutiles retirés des 7 langues ; `voice.suite.ts` : test de piste embarquée sans moteur système.
+- ✅ Points ouverts clos (périmés par D-55 / D-58, et Cris pour le portugais) : voix par défaut IT / ES, voix locale haut de gamme, paquets de phrases Piper D-50, Derek en portugais, Portugais du Portugal. ⚠️ Les restes hors voix du portugais (site pt-PT, textes du coach en dur en brésilien, changelog sans pt-PT, relectures natives) sont partis avec : question posée à Cris, pas de réponse.
+- ✅ Changelog 1 entrée.
+- ⏳ Pas vu dans l'app : premier lancement sans voix, Config › La voix sans le bloc Windows.
+
+📋 Prochaine étape : lancer l'app (`npm run tauri dev`) et vérifier Config › La voix et un premier lancement sans voix installée ; puis séance de test en jeu.
+
+### 2026-12-14 — Libellés des classes du jeu (app + site), place sur la grille, appels de phares
+
+- ✅ Cris : « Libellé des classes : mets les libellés du jeu, mets à jour le site si besoin aussi ». Noms relevés dans les menus de LMU 1.5 (`Bin/UI.zip`, table `{ id, abbreviation, name }`) : Hypercar, LMP2 (les deux LMP2), LMP3, LMGT3, « LMGTE AM » (un menu) / « LMGTE » (descriptions), Innovative.
+  - App : `CAR_CLASS_LABELS` → Hypercar, LMP2, LMGT3, LMGTE (« LMP2 ELMS » gardé pour distinguer les deux LMP2) ; nouveau `classLabel()` (clé des fichiers ou nom live) dans les overlays Classement / Trafic / Carte par classe, le briefing, l'atelier et les 8 listes de filtres de classe (valeur filtrée inchangée).
+  - Site : `CLASS_LABELS` + `classLabel` (`site.js`) dans `classBadge`, fil d'Ariane, filtres, titres de page ; `seo.ts` (titres servis à Google) ; descriptions « (Hypercar, LMP2, LMP3, LMGT3) » en 6 langues ; tests API mis à jour (82/0). **Site et API pas redéployés.**
+- ✅ Cris : « fais si c'est possible et utile » (lot A 1.5). Faits : place sur la grille au tour de formation (`gridSlot`, classe ajoutée en multiclasse quand elle diffère) ; appels de phares répétés (`HeadlightFlashWatch` : 4 allumages en 10 s en roulant, un rappel toutes les 2 min). Textes 7 langues, 3 variantes. Non faits (raisons dans `POINTS-OUVERTS.md`) : pneus pluie autorisés et « passe par la voie des stands » (texte du jeu inconnu), stands fermés en formation (non vérifié), voiture N + classe.
+- ✅ Changelog 2 entrées ; tests `radioGaps.suite.ts` ; npm test 24 948 / 0 ; tsc (5 erreurs connues).
+- ⏳ Pas vu en jeu ni dans l'app (largeur des badges « HYPERCAR » / « LMP2 ELMS » à regarder).
+
+📋 Prochaine étape : redéployer le site et l'API communautaire (libellés), puis la séance de test en jeu (`VALIDATION-EN-JEU.md`) ; à cette occasion relever au centre de messages les textes « wet tyres » et « drive through the pit lane ».
+
+### 2026-12-14 — Coach IA : dossiers des contacts dans l'analyse de séance
+
+- ✅ Cris : « et la suite ce sera quoi ? » puis « Oui, fais-le » (commit, puis dossiers de contact au Coach IA). Commit c7f31fc (Carte par classe, virages du coach), mes blocs seulement : le travail en cours de la session voix / communauté reste hors commit.
+- ✅ `buildContactDossiersText` (`contactDossier.ts`) : rubrique « Contact facts recorded live », 8 dossiers au plus (les chocs les plus forts, remis dans l'ordre des tours), autre voiture et sa place, rapprochement, vitesse, frein, drapeau bleu, hors piste ; consigne explicite de ne pas désigner de fautif. `AICoachPanel` (analyse de séance) la joint au contexte, à partir des évènements live de la séance (`eventsForSession`, même rattachement que les temps forts).
+- ✅ Changelog 1 entrée (6 langues) ; tests `contactDossier.suite.ts` (rubrique vide sans dossier, ordre, plafond de 8, consigne).
+- ✅ Vérifs : npm test 24 804 / 0 ; tsc (5 erreurs connues).
+- ⏳ Pas vu avec une vraie analyse : il faut une séance roulée app ouverte avec au moins un contact.
+
+📋 Prochaine étape : session de test en jeu (course au temps multiclasse) d'après `VALIDATION-EN-JEU.md`, avec un contact léger, puis lancer l'analyse IA de la séance.
+
 ### 2026-12-14 — Virages du coach dans l'ordre du tour, overlay Carte par classe
 
 - ✅ Cris : « continues », puis « pas de widget réseau » (idée abandonnée).
@@ -48,6 +424,14 @@
 - ✅ Cris : « coupe 1 et 2 », « coupe 3 ». `SpokenModal` reçoit `enabled` ; `DialogHost` : confirmations muettes sauf `speakTitle` (installation d'un circuit modé, lue exprès), saisie de texte muette. `AICoachPanel` : `Modal speech={false}` (le coach garde sa lecture des réponses). Puis « coupe 4, 5 » : `WhatsNewModal` muette ; `StepGuide` (`CloudVoiceGuide.tsx`) muet pour `cloudGuide` seulement. Page : cases « Couper » / « Réactiver » retenues (localStorage, lues par le panneau), 1-5 passés en « déjà silencieuses ».
 - ✅ Cris : « Gratuit, sans carte bancaire : la liste « Fournisseurs gratuits »… c'est pas bon il faut dire gratuit en local pour pc puissant sur l'étape 2 coach ia ». `coachGuide.s2` : 2 points (gratuit en local avec Ollama, PC puissant ; payant), `s2Desc` « sur ton PC ou chez un fournisseur en ligne », `s2P3` supprimé (7 langues), `points: 2`.
 - ✅ Cris : diction FR « spotter => spoteur, Widgets => Wigète, Mo => M.O, Overlays => oveurlait », « Du Mans => du man au lieu du ment », « setups : ne pas prononcer le s du pluriel ». Phonèmes espeak vérifiés : « spoteur », « wigète » partent en anglais ; retenu `sspotteur` (`spɔtœʁ`), `oui-gète` (`wiʒɛt`, le tiret évite la liaison), `oveurlait`, `setup`, `<n> M.O` ; l'ancienne règle « Le Man » donnait `man` → « Mant » (`mɑ̃`). 6 tests.
+- ✅ Cris : « Annonces vocales — choisis ta voix : on parle de piper […] ni pour la voix windows. C'est juste la voix de l'app en local ou IA. Vérifie s'il reste des choses comme ça ailleurs ». 23 clés réécrites dans les 7 langues (voiceIntroP2, voiceDlHint, assetVoiceMissing, voiceAnnounceTip, cloudVoice*, cloudBench*, spotterTip, radioStyleDesc, radioOutputDesc, assetVoicesTitle, cloudGuide.s1P1/s5P1, help.reqVoiceDesc…) : « la voix de l'app » / « la voix IA en ligne ». Laissées : panneau hérité du moteur « système » (affiché seulement si ce moteur est encore choisi ; `voiceEngineTip` apparaît aussi dans la recherche des réglages), `piperPrepHint` / `piperPrepOfferMsg` inutilisées.
+- ✅ Cris (capture de l'activation du partage, « Rester anonyme » allumé) : « il faut désactiver ce bouton par défaut ». Cause : la désactivation du partage met `community_anonymous` à 1 (anonymisation serveur), repris à la réactivation. `CommunitySettings` : case initialisée à `status.enabled ? status.anonymous : false`. Puis « supprimer (rien de tout cela si anonyme) » : `community.sent4` sans parenthèse, 7 langues.
+- ✅ Cris : « widget : non c'est widgète », « Le Mans Ultimate : il dit le man ultimeute ». `oui-djète` (`widʒɛt`) ; Variantes d'« ultimate » écoutées, réponse de Cris : « aucun. Ultimate pas altimitte » → « Leu Mant Ultimate », puis « Ultimate à l'anglaise pour pas avoir le A à la française » → « Leu Mant Ultimught » (`ˈʌltɪmʌt`) ; « non on entend ultimeut » (Derek ne rend pas les voyelles anglaises) ; deux essais écoutés, Cris choisit « ultimeïte » → « Leu Mant ultimeïte » (`yltimɛjt`). « OBS doit être dit O.B.S lettre par lettre » : « O B S », puis « pas bien prononcé… obéhèsse sinon » → « hobéhèsse » (`obeɛs`), puis essai « oh-bé-hesse » choisi à l'écoute → « hoh-bé-hesse » (`ˈɔ ˈbe ˈɛs`, le h évite la liaison « scènes-z-OBS »).
+- ✅ Cris : « ce que la voix dit c'est bien : les comment ça marche, le tuto, l'onboarding, les réponses du coach IA ». Vérifié (lecture auto des réponses du coach allumée par défaut, indépendante de la fenêtre). Restent lues aussi, gardées par Cris : guide de la télémétrie (bouton « Comment activer la télémétrie ? »), présentation des circuits non officiels, confirmation d'installation d'un circuit modé.
+- ✅ Cris : « coupe 11, 12, 20, 26 ». `speech={false}` : `VoiceIntroModal`, activation du partage (`CommunitySettings`), confirmation de réindexation (`ConfigV2`), Corbeille des replays (`GameReplays`). Restent lues : les guides (5-10). « Tu n'as pas modifié Mo en M.O pour le message 26 ? » : la règle marche (« 412 Mo » → « 412 M.O ») ; les sons de la page dataient d'avant, régénérés avec les règles actuelles, bouton « Écouter » gardé sur les muettes.
+- ✅ Cris : « le mans ultimate est prononcé léman ulimate […] leu man ultimate (ultimate en anglais) ». `localPronunciation` seule : « Le Mans Ultimate », « Leuman ultimète » (`normalizeForTts`) et « Leu ment ultimète » (visite) → « Leu Mant eultimeute » (`lø mɑ̃ øltimøt`). `normalizeForTts` et la visite inchangés : leurs graphies font l'empreinte des pistes enregistrées (test « ancienne piste »).
+- ✅ Cris : « réactive tous les guides ». Seul le guide de la voix IA en ligne (5, `cloudGuide`) était coupé : `speech` retiré de `StepGuide`, tous les guides sont lus.
+- ✅ Cris (capture « Questions à essayer », 2 lignes) : « mets une seule ligne de test ». `EngineerRaceTest.tsx` : rangée sans retour à la ligne, défilement horizontal (barre fine), pastilles `shrink-0 whitespace-nowrap`. Pas vu dans l'app. Page d'écoute : colonne « Où elle s'ouvre » avec les vrais noms (Configuration › rubrique).
 - ✅ Cris : « coupe ceux que tu as mis en à couper ». `speech={false}` sur 13-19, 21-25, 27-29 (CloudVoiceBench, Pronunciation, VoiceMessages, SpotterCommands, RadioReview, RegiePair, NewSetup, SetupFileImport, LapChart, Classement ×2, Overlays ×2, OverlayLook ; `Modal` local de `CommunitySettings` reçoit `speech`, aperçu ×2 muet). Restent lues : 6-12 (guides, aides, invitation), 20 (réindexation) et 26 (Corbeille), « à toi de voir ». Entrée de changelog des fenêtres réécrite.
 - ✅ Changelog 1.0.11 : 4 entrées (5 langues).
 - ⏳ Pas entendu : si Cris entend encore un « o » fermé sur « mode » au singulier, c'est le modèle Derek, pas les phonèmes.
@@ -323,7 +707,17 @@
 - ✅ Logos Audi, Bentley et Acura supprimés (aucune voiture dans LMU, absents du jeu ; `audi.png`, `bentley.png` et entrées de `cars.json` → `brands`). Mots-clés `vantage` / `valkyrie` / `amr` → logo Aston Martin (la voiture « AMR » des setups n'avait pas de logo). Logos des tableaux et listes 14 → 20 px (`h-5 w-5`, 20 endroits : Sessions, Records, Classements, Analyses, Setups, Profil…).
 - ✅ Logos de marques du jeu (D-75 étendue) : `scripts/extract-game-logos.py` → `public/logos/game/` (24 WebP 128 px + variantes fond clair + `index.json`) ; `staticData.logoUrl` préfère le logo du jeu, `carLogoForScheme` choisit la variante (ou `invert` pour ADESS) selon le thème ; PNG gardés pour les marques absentes. Setups par voiture : logo 56 px à gauche du nom (`CarLogo` : `max-w-*` passé remplace la borne de 2,5 rem).
 - ✅ Setups par voiture : image de la voiture dans un cadre fixe (260 × 96, calée en bas) au lieu d'une hauteur fixe — les GT (images plus hautes) n'apparaissent plus plus petites que les prototypes.
-- ✅ Réglages : recherche repliée en loupe (on la prenait pour une entrée du menu) ; un clic l'élargit (transition de largeur 200 ms, coupée si « réduire les animations ») et donne le focus ; repliée en sortant du champ vide, Échap vide puis replie, choix d'un résultat = repli. `ConfigSearch.tsx`.
+- ✅ Site, Classements : phrase « Chronos lus dans les fichiers du jeu : rien n'est saisi à la main. » retirée (`home.trust` n'est plus affichée ; clés laissées dans les traductions).
+- ✅ Site : menu dans la police du menu de l'app (titres condensés, majuscules) avec les mêmes icônes lucide (trait 1,75 ; Fonctionnalités = grille, Classements = colonnes, Setups = curseurs, FAQ = aide, Nouveautés = notes) ; icône de la page active en orange. `site.css?v=85`, `site.js?v=90`. Publié le 2026-12-15 (version 2026-12-15_0031).
+- ✅ Tableau de bord : trait sous le bandeau de circuit quand le groupe est ouvert (même fond que la ligne des titres de colonnes, on ne voyait pas la limite).
+- ✅ Site communautaire harmonisé avec l'app (approuvé par Cris : « Oui, harmonise ») : bloc en fin de `site.css` — titres h1-h3 en police des titres de l'app (Bahnschrift condensée, droite, majuscules, `--title`), bandeaux orange `.tbar` / `.board-bar` → titre sur trait (compteur gris, sélecteurs `.seg` et bouton ⓘ neutres), en-têtes de circuit `.cg-head` et de carte `.pcard-h` neutres, en-têtes de tableaux neutres (`--th-bg` / `--th-text`), sur-titres `.kicker` masqués ; `accueil.css` : titres droits, seule la grande accroche reste en italique, « En direct » en gris, ligne de mots-clés du h1 en texte courant. Versions CSS montées (`site.css?v=84`, `accueil.css?v=82`). Vérifié par injection dans le site en ligne (accueil, Classements, combo, Notes de version, fiche pilote ; sombre et clair). Restent volontairement : boutons biseautés et bandes de couleur de l'accueil, couleur orange du site, sous-lignes de tracé teintées. **Publié le 2026-12-15** (version 2026-12-15_0027, vu en ligne).
+- ✅ Vérifié à l'écran dans les 8 thèmes (page d'aperçu temporaire, supprimée) : titres, onglets et groupes d'outils des Overlays, pastille Record, résultats de recherche des Réglages, clignotement, en-tête de tableau, fenêtre du tuto plugin, page 404. Rien d'illisible ; l'avertissement ambre du tuto reste lisible en clair (`text-amber-700`).
+- ✅ Revue d'ensemble du style : titres (404 et écran d'erreur passés en `TITLE_PAGE` ; nom de fichier de setup et accroche des nouveautés laissés en texte), tableaux (en-tête rose et jaune de la comparaison des Classements → en-tête neutre ; les autres tableaux faits main ont déjà un en-tête gris), halos roses sous 4 boutons retirés (`shadow-primary/25-30` : visite guidée, `guide-card`, guide des voix cloud, invitation de la Communauté). Dégradés restants tous fonctionnels (échelles de couleur, fondu de l'image de voiture, sélecteur de couleur, aperçu d'apparence).
+- ✅ Bascule clair / sombre de l'en-tête : le nouveau thème s'ouvre en cercle depuis le bouton (View Transitions + `clip-path`, 450 ms, `flushSync`) ; direct si non pris en charge ou « réduire les animations ». `startViewTransition` présent dans le WebView ; pas vu dans l'app.
+- ✅ Revue des fenêtres (D-62) : toutes ont l'en-tête gris + titre « garage » + liseré rouge ; seuls les trois guides (visite guidée, `guide-card`, guide des voix cloud) n'avaient pas l'ombre portée de la carte → ajoutée.
+- ✅ Overlays, barre d'outils de droite au style des onglets « Tous / Actifs » (`TOOL_GROUP` / `TOOL_BTN`, comme `Segmented`) : deux groupes sur fond neutre, boutons sans bordure qui s'éclairent au survol — Profil (liste en carte claire, Enregistrer, Nouveau, Supprimer) et réglages (En jeu, OBS, Apparence, Placer à l'écran en rouge, plein quand actif) ; le trait vertical disparaît.
+- ✅ « Activer le partage » (Classements) et « Rejoindre les classements » (Aide) mènent à `?cat=share&label=<Partager mes meilleurs tours>` : c'est l'interrupteur qui clignote, plus le titre « Communauté » (ancre `cfg-community` gardée pour les anciens liens).
+- ✅ Réglages : recherche repliée en loupe, **sur la ligne du titre « Configuration »** (seule au-dessus du menu elle faisait orpheline) ; un clic l’élargit vers la gauche (16 rem) (transition de largeur 200 ms, coupée si « réduire les animations ») et donne le focus ; repliée en sortant du champ vide, Échap vide puis replie, choix d'un résultat = repli.; résultats en 14 px (catégorie 12 px), liste 24 rem ; champ `type="text"` (la croix native doublait la nôtre). Voile flouté plein écran (`bg-background/60 backdrop-blur-sm`) derrière les résultats dès qu’on tape ; clic dessus = fermeture. Liste vivante : icône du menu dans un carré, mots cherchés en couleur primaire, ligne active (survol ou ↑ ↓) en fond primaire léger + filet gauche + ↵, Entrée ouvre la ligne active. Puis regroupés par menu (en-tête icône + nom sur bande `bg-muted/60`, une ligne par réglage, catégorie plus répétée) ; surlignage seulement en début de mot. Réglage atteint : clignote 3 fois (contour 2 px + fond primaire 16 %, 0,6 s, après 0,35 s de défilement) au lieu du fond à 9 % ; surligné fixe si « réduire les animations ». `ConfigSearch.tsx`.
 - ✅ Tableau de bord : record du circuit dans une pastille (bordure et fond verts) dans l'en-tête de chaque groupe. Pied de page : « LMU Stats Viewer » retiré devant le numéro de version (déjà dans l'en-tête).
 - ✅ Liens GitHub retirés (demande de Cris) : pied de page de l'app ; site → pied de page (GitHub, Versions, Signaler un problème), bouton « Voir sur GitHub » et « Détail sur GitHub » de la page Versions, lien de l'erreur de chargement ; la bulle du personnage pointe vers Discord. Gardés : boutons Télécharger (réécrits vers l'installeur par `app.js`), lecture des versions par l'API GitHub, crédit de la liste d'IA gratuites. Publié le 2026-12-14 (version 2026-12-14_2207).
 - ✅ Widgets par adresse : `bg=opaque` rend le **widget** opaque (`--ov-bg-alpha` = 1 / 0,92, les panneaux plafonnant à 0,92 × alpha) au lieu de peindre la page en sombre ; la page reste transparente. Aide de l'interrupteur réécrite (7 langues). Les sources OBS / OpenKneeboard qui utilisent déjà `bg=opaque` passent au nouveau rendu.

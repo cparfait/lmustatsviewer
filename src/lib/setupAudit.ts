@@ -74,7 +74,9 @@ const MOVES: [RegExp, string, string][] = [
   [/^SteerLockSetting$/i, "less lock", "more lock"],
   [/CamberSetting$/i, "more negative camber", "less negative camber"],
   [/ToeInSetting$/i, "less toe-in", "more toe-in"],
-  [/^BrakeDuct(Rear)?Setting$/i, "smaller duct", "bigger duct"],
+  // Refroidissement : le cran 0 est « Open » / « 0% Closed » / « No tape », monter ferme.
+  [/^BrakeDuct(Rear)?Setting$/i, "more open duct", "more closed duct"],
+  [/^(Water|Oil)RadiatorSetting$/i, "more open radiator", "more closed radiator"],
 ];
 
 /** Numéro de carte sans sens connu : l'IA ne doit pas deviner. */

@@ -20,9 +20,11 @@ JOBS=(
   "pt_PT-nina|voice-train/pt-PT-nina|pt"
   "pt_BR-nina|voice-train/pt-BR-nina|pt-br"
 )
+# `--fr` : seulement Nina française, de 540 à 600 (Cris, 2026-12-15).
+if [ "$1" = "--fr" ]; then JOBS=("fr_FR-nina|voice-train/fr-femme|fr"); fi
 for job in "${JOBS[@]}"; do
   IFS="|" read -r NAME DATA ESPEAK <<<"$job"
-  if [ -f "$OUT/$NAME.onnx" ] && [ ! -f "$OUT/$NAME-e300.onnx" ]; then
+  if [ "$NAME" != fr_FR-nina ] && [ -f "$OUT/$NAME.onnx" ] && [ ! -f "$OUT/$NAME-e300.onnx" ]; then
     cp "$OUT/$NAME.onnx" "$OUT/$NAME-e300.onnx"
     cp "$OUT/$NAME.onnx.json" "$OUT/$NAME-e300.onnx.json"
   fi

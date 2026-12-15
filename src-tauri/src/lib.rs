@@ -400,6 +400,7 @@ pub fn run() {
             commands::assets::assets_catalog,
             commands::assets::asset_download,
             commands::assets::asset_delete,
+            commands::assets::dev_simulate_old_voice,
             // Reconnaissance vocale par commandes (Vosk, spotter Couche 2)
             commands::stt::stt_available,
             commands::stt::stt_recognize,

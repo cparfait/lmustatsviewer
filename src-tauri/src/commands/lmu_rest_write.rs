@@ -148,10 +148,55 @@ pub async fn get_pit_menu() -> Result<Vec<PitMenuItem>, AppError> {
     .map_err(|e| AppError::Internal(format!("pit menu: {e}")))?
 }
 
+/// Mots d'un libellé d'option, pour comparer deux lectures du menu. Une valeur chiffrée
+/// est suivie d'une autonomie qui change à chaque tour (« 40% 8.1 laps », « 40l/18 laps »)
+/// ou d'un écart (« 137 (+1) ») : seuls son premier nombre et les mots comptent. Un libellé
+/// en toutes lettres (« Neuf Medium ») compte en entier.
+fn option_key(label: &str) -> Vec<String> {
+    let low = label.trim().to_lowercase();
+    let (sign, body) = match low.strip_prefix(['+', '-']) {
+        Some(rest) => (&low[..1], rest.trim_start()),
+        None => ("", low.as_str()),
+    };
+    let mut words: Vec<String> = body
+        .split(|c: char| c.is_whitespace() || "/()".contains(c))
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
+    let numeric = |w: &str| w.trim_start_matches(['+', '-']).starts_with(|c: char| c.is_ascii_digit());
+    if words.first().is_some_and(|w| numeric(w)) {
+        let mut first = true;
+        words.retain(|w| std::mem::take(&mut first) || !numeric(w));
+        words[0].insert_str(0, sign);
+    }
+    words
+}
+
+/// Index de l'option `label` dans la liste **actuelle** du jeu : celui demandé s'il porte
+/// bien ce libellé, sinon le seul qui le porte (liste refaite entre-temps). `None` si
+/// l'option a disparu ou si plusieurs la portent.
+fn locate_option(options: &[String], index: i64, label: &str) -> Option<i64> {
+    let want = option_key(label);
+    let same = |o: &String| option_key(o) == want;
+    if usize::try_from(index).ok().and_then(|i| options.get(i)).is_some_and(same) {
+        return Some(index);
+    }
+    let mut hits = options.iter().enumerate().filter(|(_, o)| same(o)).map(|(i, _)| i as i64);
+    let hit = hits.next()?;
+    hits.next().is_none().then_some(hit)
+}
+
+/// Le jeu affiche-t-il l'option demandée ? Le libellé fait foi, pas l'index.
+fn shows_option(it: &PitMenuItem, index: i64, label: &str) -> bool {
+    locate_option(&it.options, index, label) == Some(it.current)
+}
+
 /// Règle un élément du menu des stands puis relit le menu : `true` si le jeu
-/// affiche bien la nouvelle valeur.
+/// affiche bien la nouvelle valeur. `label` : texte de l'option choisie (absent = celui
+/// que porte `index` dans le menu lu juste avant l'écriture) ; si le jeu a refait sa liste,
+/// l'option est retrouvée par ce texte, jamais remplacée par celle qui a pris son numéro.
 #[tauri::command]
-pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppError> {
+pub async fn set_pit_menu_item(name: String, index: i64, label: Option<String>) -> Result<bool, AppError> {
     require_allowed(ROUTE_MENU_SET)?;
     tauri::async_runtime::spawn_blocking(move || {
         // Le jeu reçoit le menu ENTIER à chaque écriture (lu, une ligne changée, renvoyé) :
@@ -159,12 +204,35 @@ pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppErro
         // Une écriture à la fois, relecture comprise.
         let _guard = MENU_WRITE.lock().unwrap_or_else(|e| e.into_inner());
         let client = build_client().ok_or_else(|| AppError::Internal("client HTTP".to_string()))?;
-        let base = loopback_base(LMU_REST_PORT);
-        let current = fetch_json(&client, &base, ROUTE_MENU_GET).map_err(err)?;
-        let body = with_setting(&current, &name, index).ok_or_else(|| {
-            crate::app_warn!("Menu des stands : élément « {name} » ou option {index} absent");
+        set_item_at(&client, &loopback_base(LMU_REST_PORT), name.trim(), index, label.as_deref())
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("pit menu: {e}")))?
+}
+
+/// Corps de `set_pit_menu_item`, testable avec un faux serveur.
+fn set_item_at(client: &reqwest::blocking::Client, base: &str, name: &str, index: i64, label: Option<&str>) -> Result<bool, AppError> {
+    let mut wanted = label.map(str::trim).filter(|l| !l.is_empty()).map(str::to_string);
+    let mut index = index;
+    let mut seen = None;
+    // Deux essais : le second seulement si le jeu a refait sa liste pendant l'écriture.
+    for _ in 0..2 {
+        let current = fetch_json(client, base, ROUTE_MENU_GET).map_err(err)?;
+        let item = parse_menu(&current).into_iter().find(|it| it.name == name);
+        let options = item.map(|it| it.options).unwrap_or_default();
+        let text = match &wanted {
+            Some(l) => l.clone(),
+            None => usize::try_from(index).ok().and_then(|i| options.get(i)).cloned().unwrap_or_default(),
+        };
+        let at = locate_option(&options, index, &text).ok_or_else(|| {
+            crate::app_warn!("Menu des stands : « {name} », option « {text} » (index {index}) absente ; options : {options:?}");
             code("no_item")
         })?;
+        if at != index {
+            crate::app_warn!("Menu des stands : « {name} », « {text} » est passé de l'index {index} à {at}");
+        }
+        index = at;
+        let body = with_setting(&current, name, index).ok_or_else(|| code("no_item"))?;
         let payload = menu_array(&body).map(|a| Value::Array(a.clone())).unwrap_or(body);
         let resp = client
             .post(format!("{base}{ROUTE_MENU_SET}"))
@@ -177,35 +245,35 @@ pub async fn set_pit_menu_item(name: String, index: i64) -> Result<bool, AppErro
         }
         // Le jeu applique parfois le réglage un peu après la réponse (pneus surtout) :
         // relecture répétée jusqu'à ~1,2 s avant de conclure à un refus.
-        let mut seen = None;
         for wait_ms in [0u64, 150, 300, 300, 450] {
             if wait_ms > 0 {
                 std::thread::sleep(std::time::Duration::from_millis(wait_ms));
             }
-            let after = fetch_json(&client, &base, ROUTE_MENU_GET).map_err(err)?;
-            let menu = parse_menu(&after);
-            let it = menu.into_iter().find(|it| it.name == name.trim());
-            if it.as_ref().is_some_and(|it| it.current == index) {
+            let after = fetch_json(client, base, ROUTE_MENU_GET).map_err(err)?;
+            let it = parse_menu(&after).into_iter().find(|it| it.name == name);
+            if it.as_ref().is_some_and(|it| shows_option(it, index, &text)) {
                 return Ok(true);
             }
             seen = it;
         }
-        // Détail au journal : ce qui était demandé et ce que le jeu affiche.
-        match seen {
-            Some(it) => crate::app_warn!(
-                "Menu des stands : « {} » demandé sur « {} » (index {index}), le jeu affiche « {} » (index {}) ; options : {:?}",
-                name.trim(),
-                it.options.get(index as usize).map(String::as_str).unwrap_or("?"),
-                it.options.get(it.current as usize).map(String::as_str).unwrap_or("?"),
-                it.current,
-                it.options
-            ),
-            None => crate::app_warn!("Menu des stands : « {} » absent après réglage", name.trim()),
+        let moved = seen.as_ref().is_some_and(|it: &PitMenuItem| it.current == index && locate_option(&it.options, index, &text).is_some());
+        wanted = Some(text);
+        if !moved {
+            break;
         }
-        Ok(false)
-    })
-    .await
-    .map_err(|e| AppError::Internal(format!("pit menu: {e}")))?
+    }
+    // Détail au journal : ce qui était demandé et ce que le jeu affiche.
+    match seen {
+        Some(it) => crate::app_warn!(
+            "Menu des stands : « {name} » demandé sur « {} » (index {index}), le jeu affiche « {} » (index {}) ; options : {:?}",
+            wanted.as_deref().unwrap_or("?"),
+            it.options.get(it.current as usize).map(String::as_str).unwrap_or("?"),
+            it.current,
+            it.options
+        ),
+        None => crate::app_warn!("Menu des stands : « {name} » absent après réglage"),
+    }
+    Ok(false)
 }
 
 /// Fait charger un setup par le jeu, puis relit le setup actif (`garage/summary`) :
@@ -314,5 +382,124 @@ mod tests {
         assert!(with_setting(&menu(), "FUEL:", 0).is_none(), "élément absent");
         let wrapped = with_setting(&json!({"pitMenu": {"pitMenu": menu()}}), "TIRES:", 1).unwrap();
         assert_eq!(parse_menu(&wrapped)[1].current, 1);
+    }
+
+    #[test]
+    fn options_are_compared_by_label() {
+        let same = |a: &str, b: &str| option_key(a) == option_key(b);
+        assert!(same("40% 8.1 laps", "40% 7.9 laps"), "l'autonomie change à chaque tour");
+        assert!(same("40l/18 laps", "40L/17 laps"));
+        assert!(same("137 (+1)", "137 (0)"));
+        assert!(same("+ 10.0L", "+10.0L"));
+        assert!(!same("40% 8.1 laps", "50% 8.1 laps"));
+        assert!(!same("Neuf Medium", "Neuf Dur"));
+        assert!(!same("Medium 95%", "Medium 80%"));
+        assert!(!same("+1", "-1"));
+    }
+
+    fn opts(l: &[&str]) -> Vec<String> {
+        l.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Listes relevées en jeu les 9 et 10/12 : « Neuf Dur » ajouté, « Neuf Mouillé » décalé.
+    #[test]
+    fn a_rebuilt_list_never_swaps_the_tyre() {
+        let before = opts(&["Aucun changement", "Neuf Medium", "Neuf Mouillé", "INVALID", "Pneus mixtes"]);
+        let after = opts(&["Aucun changement", "Neuf Medium", "Neuf Dur", "Neuf Mouillé", "INVALID", "INVALID", "Pneus mixtes"]);
+        assert_eq!(locate_option(&before, 2, "Neuf Mouillé"), Some(2));
+        assert_eq!(locate_option(&after, 2, "Neuf Mouillé"), Some(3), "retrouvé à sa nouvelle place");
+        assert_eq!(locate_option(&before, 2, "Neuf Dur"), None, "disparu : rien n'est écrit");
+        assert_eq!(locate_option(&after, 1, "INVALID"), None, "deux fois le même texte : on ne devine pas");
+        assert_eq!(locate_option(&after, -1, "Neuf Dur"), Some(2));
+        let it = |current| PitMenuItem { name: "TIRES:".into(), current, options: after.clone(), pmc: None };
+        assert!(!shows_option(&it(2), 2, "Neuf Mouillé"), "même index, autre gomme : pas confirmé");
+        assert!(shows_option(&it(3), 2, "Neuf Mouillé"));
+    }
+
+    /// Faux jeu : rend `menus` tour à tour (le dernier se répète), garde les corps reçus.
+    fn fake_game(menus: Vec<Value>) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+        use std::io::{Read, Write};
+        let srv = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", srv.local_addr().unwrap());
+        let posts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = posts.clone();
+        std::thread::spawn(move || {
+            let mut n = 0;
+            for conn in srv.incoming() {
+                let Ok(mut c) = conn else { continue };
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                let (head, len) = loop {
+                    let k = c.read(&mut chunk).unwrap_or(0);
+                    buf.extend_from_slice(&chunk[..k]);
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let h = String::from_utf8_lossy(&buf[..i]).to_lowercase();
+                        let len = h.lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0usize);
+                        break (i + 4, len);
+                    }
+                    if k == 0 {
+                        break (buf.len(), 0);
+                    }
+                };
+                while buf.len() < head + len {
+                    let k = c.read(&mut chunk).unwrap_or(0);
+                    if k == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&chunk[..k]);
+                }
+                let body = if buf.starts_with(b"POST") {
+                    log.lock().unwrap().push(serde_json::from_slice(&buf[head..]).unwrap());
+                    "true".to_string()
+                } else {
+                    let m = menus[n.min(menus.len() - 1)].to_string();
+                    n += 1;
+                    m
+                };
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (base, posts)
+    }
+
+    fn tyres(current: i64, options: &[&str]) -> Value {
+        let s: Vec<Value> = options.iter().map(|o| json!({"text": o})).collect();
+        json!([{"name": "TIRES:", "currentSetting": current, "settings": s}])
+    }
+
+    const SHORT: [&str; 3] = ["Aucun changement", "Neuf Medium", "Neuf Mouillé"];
+    const LONG: [&str; 4] = ["Aucun changement", "Neuf Medium", "Neuf Dur", "Neuf Mouillé"];
+
+    #[test]
+    fn the_tyre_is_found_again_before_writing() {
+        let (base, posts) = fake_game(vec![tyres(0, &LONG), tyres(3, &LONG)]);
+        let c = build_client().unwrap();
+        assert!(set_item_at(&c, &base, "TIRES:", 2, Some("Neuf Mouillé")).unwrap());
+        assert_eq!(posts.lock().unwrap()[0][0]["currentSetting"], 3);
+    }
+
+    #[test]
+    fn a_missing_tyre_is_never_written() {
+        let (base, posts) = fake_game(vec![tyres(0, &SHORT)]);
+        let c = build_client().unwrap();
+        assert!(set_item_at(&c, &base, "TIRES:", 2, Some("Neuf Dur")).is_err());
+        assert!(posts.lock().unwrap().is_empty());
+    }
+
+    /// La liste change entre l'écriture et la relecture : l'index 2 désigne « Neuf Dur ».
+    #[test]
+    fn a_list_rebuilt_while_writing_is_corrected() {
+        let mut menus = vec![tyres(0, &SHORT)];
+        menus.extend(std::iter::repeat_n(tyres(2, &LONG), 6));
+        menus.push(tyres(3, &LONG));
+        let (base, posts) = fake_game(menus);
+        let c = build_client().unwrap();
+        assert!(set_item_at(&c, &base, "TIRES:", 2, None).unwrap());
+        let p = posts.lock().unwrap();
+        assert_eq!((p.len(), &p[1][0]["currentSetting"]), (2, &json!(3)));
     }
 }

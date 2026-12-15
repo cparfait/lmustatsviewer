@@ -161,10 +161,9 @@ export function Live() {
 
   // Les voix neuronales ne sont plus bundlées : si celle de la langue active
   // manque (premier lancement, ou après mise à jour), oriente une fois vers
-  // Config → Audio / Voix. En attendant, le repli voix système fonctionne.
+  // Config → Audio / Voix. En attendant, rien n'est dit (plus de voix Windows, D-81).
   useEffect(() => {
     if (voiceDlHintShown || !voiceAnnouncements || !isTauri()) return;
-    if (useAppStore.getState().voiceEngine !== "piper") return;
     invoke<boolean>("tts_available", { lang: i18n.language })
       .then((ok) => {
         if (!ok && !voiceDlHintShown) {
@@ -1057,7 +1056,7 @@ function Dashboard({
     ? flagFromPhase(flags.game_phase, flags.yellow_flag_state)
     : "none";
   const delta = player ? player.lap_delta : 0;
-  const fuelToFinish = computeStrategy(sc, player, tel, lapsBehindLeader(data));
+  const fuelToFinish = computeStrategy(sc, player, tel, lapsBehindLeader(data), data.standings);
   const classPos = playerClassPosition(data.standings);
   const playerClass = data.standings.find((s) => s.is_player)?.vehicle_class ?? "";
 
@@ -1663,7 +1662,7 @@ function OverviewView({ data }: { data: LiveData }) {
   // Tours restants estimés (carburant restant / conso au tour).
   const fuelLaps =
     tel && tel.fuel_laps_remaining > 0 ? Math.floor(tel.fuel_laps_remaining) : 0;
-  const fuelToFinish = computeStrategy(data.session, player, tel, lapsBehindLeader(data));
+  const fuelToFinish = computeStrategy(data.session, player, tel, lapsBehindLeader(data), data.standings);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">

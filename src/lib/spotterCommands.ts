@@ -44,6 +44,7 @@ export type Intent =
   | "sessionBest"
   | "pitWindow"
   | "stops"
+  | "stopsDone"
   | "ackBox"
   | "stayOut"
   | "yes"
@@ -80,6 +81,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["batterie", "énergie", "hybride"],
     sessionBest: ["meilleur tour de la session", "meilleur temps de la session"],
     pitWindow: ["quand m'arrêter", "quand je m'arrête", "fenêtre d'arrêt", "jusqu'à quand"],
+    stopsDone: ["combien d'arrêts j'ai fait", "combien de fois je me suis arrêté", "arrêts déjà faits"],
     stops: ["combien d'arrêts", "nombre d'arrêts"],
     ackBox: ["compris", "reçu", "bien reçu", "je rentre"],
     stayOut: ["je reste dehors", "on reste dehors"],
@@ -115,6 +117,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["battery", "energy", "hybrid"],
     sessionBest: ["session best", "fastest lap", "best lap of the session"],
     pitWindow: ["when do i pit", "pit window", "when should i pit"],
+    stopsDone: ["how many stops have i made", "how many times have i pitted", "stops so far"],
     stops: ["how many stops", "number of stops"],
     ackBox: ["copy", "copy that", "understood", "roger"],
     stayOut: ["staying out", "i'm staying out", "stay out"],
@@ -150,6 +153,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["batería", "energía", "híbrido"],
     sessionBest: ["mejor vuelta de la sesión", "vuelta rápida"],
     pitWindow: ["cuándo paro", "ventana de parada", "cuándo entro"],
+    stopsDone: ["cuántas paradas he hecho", "cuántas paradas llevo", "cuántas veces he parado"],
     stops: ["cuántas paradas", "número de paradas"],
     ackBox: ["entendido", "recibido", "copiado"],
     stayOut: ["me quedo fuera", "sigo en pista"],
@@ -185,6 +189,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["batterie", "energie", "hybrid"],
     sessionBest: ["schnellste runde", "bestzeit der session"],
     pitWindow: ["wann komme ich rein", "boxenfenster", "wann muss ich rein"],
+    stopsDone: ["wie viele stopps habe ich gemacht", "wie oft war ich in der box", "wie oft war ich an der box"],
     stops: ["wie viele stopps", "anzahl der stopps"],
     ackBox: ["verstanden", "roger", "kopiert"],
     stayOut: ["ich bleibe draußen", "bleibe draußen"],
@@ -223,6 +228,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["batteria", "energia", "ibrido"],
     sessionBest: ["miglior giro della sessione", "giro più veloce", "miglior tempo della sessione"],
     pitWindow: ["quando devo rientrare", "quando rientro", "quando mi fermo", "finestra di sosta", "fino a quando"],
+    stopsDone: ["quante soste ho fatto", "quante volte mi sono fermato", "soste fatte"],
     stops: ["quante soste", "numero di soste", "quante fermate"],
     ackBox: ["ricevuto", "capito", "copiato", "va bene"],
     stayOut: ["resto fuori", "rimango fuori", "resto in pista"],
@@ -260,6 +266,7 @@ const GRAMMAR: Record<string, Record<Intent, string[]>> = {
     battery: ["bateria", "energia", "híbrido"],
     sessionBest: ["melhor volta da sessão", "volta mais rápida", "melhor tempo da sessão"],
     pitWindow: ["quando eu paro", "quando devo parar", "quando entro no box", "janela de parada", "até quando"],
+    stopsDone: ["quantas paradas eu fiz", "quantas paradas já fiz", "quantas vezes eu parei"],
     stops: ["quantas paradas", "número de paradas"],
     ackBox: ["recebido", "entendido", "copiado", "beleza"],
     stayOut: ["fico na pista", "vou ficar na pista", "não vou parar"],
@@ -280,6 +287,7 @@ const INTENT_ORDER: Intent[] = [
   "no",
   "sessionBest",
   "pitWindow",
+  "stopsDone",
   "rivalStops",
   "tyreChange",
   "stops",
@@ -327,6 +335,7 @@ export const INTENTS: Intent[] = [
   "traffic",
   "pitWindow",
   "stops",
+  "stopsDone",
   "forecast",
   "tyreTemp",
   "brakeBias",

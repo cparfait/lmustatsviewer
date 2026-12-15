@@ -15,6 +15,8 @@ import { PROMPT_VAR_NAMES } from "@/lib/ai/prompts/briefs";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
+import { ninaSpeaks, setVoicePersona, useVoicePersona } from "@/lib/voicePersona";
+import { Segmented } from "@/components/ui/segmented";
 import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MENU_MODULE_KEYS, menuModulesInOrder } from "@/lib/mainMenu";
 import { ReplayBenchPanel } from "@/components/ReplayBenchPanel";
+import { VoiceUpdateSim } from "@/components/VoiceUpdateSim";
 import { RegieSettings } from "@/components/RegieSettings";
 import { ToolsSettings } from "@/components/ToolsSettings";
 import { GuideCard, splitHelp } from "@/components/ui/guide-card";
@@ -94,7 +97,6 @@ import {
   Gauge,
   Repeat,
   Timer,
-  ArrowLeftRight,
   Mic,
   AudioLines,
   MessageCircleQuestion,
@@ -125,9 +127,6 @@ import { cn, formatTime } from "@/lib/utils";
 import { checkForUpdate } from "@/lib/updater";
 import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
 import {
-  listVoicesForLang,
-  isNaturalVoice,
-  previewVoice,
   announceAnswer,
   speechSupported,
 } from "@/lib/voice";
@@ -236,6 +235,11 @@ const CREDIT_SOURCES: { name: string; roleKey: string; url?: string }[] = [
     name: "Ryan (Piper)",
     roleKey: "creditVoiceRyan",
     url: "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan",
+  },
+  {
+    name: "HFC female (Piper)",
+    roleKey: "creditVoiceHfc",
+    url: "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/hfc_female",
   },
 ];
 
@@ -469,11 +473,11 @@ export function ConfigV2() {
       }
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       const box = (el.closest(".rounded-md") as HTMLElement | null) ?? el;
-      // Surlignage doux (fond teinté + halo arrondi qui s'efface), voir `.cfg-target` dans index.css.
+      // Clignote trois fois après le défilement, voir `.cfg-target` dans index.css.
       box.classList.remove("cfg-target");
       void box.offsetWidth;
       box.classList.add("cfg-target");
-      window.setTimeout(() => box.classList.remove("cfg-target"), 2000);
+      window.setTimeout(() => box.classList.remove("cfg-target"), 2400);
       // Atteint : oublié, pour qu'ouvrir une étape ou une liste ensuite ne ramène pas ici.
       setTarget(null);
     }, 80);
@@ -517,13 +521,10 @@ export function ConfigV2() {
     const id = setInterval(() => setRecFrames(recordedFrames()), 1000);
     return () => clearInterval(id);
   }, [recBusy]);
-  const voiceUriByLang = useAppStore((s) => s.voiceUriByLang);
   const voiceLangCode = (i18n.language || "fr").slice(0, 2).toLowerCase();
-  const voiceUri = voiceUriByLang[voiceLangCode] ?? "";
   const voiceRate = useAppStore((s) => s.voiceRate);
   const voiceVolume = useAppStore((s) => s.voiceVolume);
   const voiceRadio = useAppStore((s) => s.voiceRadio);
-  const voiceEngine = useAppStore((s) => s.voiceEngine);
   const spotterEnabled = useAppStore((s) => s.spotterEnabled);
   const spotterKeyStatus = useAppStore((s) => s.spotterKeyStatus);
   const spotterKeyMute = useAppStore((s) => s.spotterKeyMute);
@@ -558,7 +559,6 @@ export function ConfigV2() {
   const radioAskPrefs = useAppStore((s) => s.radioAskPrefs);
   const radioReplay = useAppStore((s) => s.radioReplay);
   const voiceLapPrecision = useAppStore((s) => s.voiceLapPrecision);
-  const proximitySpotter = useAppStore((s) => s.proximitySpotter);
   const coachSilenceNote = useAppStore((s) => s.coachSilenceNote);
   const coachConditionsNote = useAppStore((s) => s.coachConditionsNote);
   const coachStrictLimits = useAppStore((s) => s.coachStrictLimits);
@@ -639,9 +639,12 @@ export function ConfigV2() {
   const tabRadio = cat === "radio" && radioStep === "talk";
   const tabCoach = cat === "radio" && radioStep === "tips";
   const tabSound = cat === "radio" && radioStep === "sound";
-  // Voix de secours : une étape à elle seule derrière la voix naturelle ou en ligne ;
-  // avec la voix de l'ordinateur, c'est la voix choisie (réglée à l'étape 1).
-  const hasBackup = voiceChoice !== "pc";
+  // Voix de secours : seulement derrière Allan (voix en ligne), Derek ou Nina au choix.
+  // Derek et Nina disent tout eux-mêmes : pas de secours (Cris, 2026-12-15).
+  const hasBackup = voiceChoice === "online";
+  const persona = useVoicePersona();
+  const backupNina = ninaSpeaks(i18n.language || "en");
+  const backupVoice = persona === "nina" && backupNina ? "nina" : "derek";
   const tabBackup = cat === "radio" && radioStep === "backup" && hasBackup;
   const visibleSteps = RADIO_STEPS.filter((s) => s !== "backup" || hasBackup);
   // Cadre de l'étape ouverte (de son en-tête à l'en-tête suivant), mesuré après rendu :
@@ -856,16 +859,6 @@ export function ConfigV2() {
     }
   };
 
-  const [voiceList, setVoiceList] = useState<SpeechSynthesisVoice[]>([]);
-  useEffect(() => {
-    if (!speechSupported()) return;
-    const refresh = () => setVoiceList(listVoicesForLang(i18n.language));
-    refresh();
-    window.speechSynthesis.addEventListener("voiceschanged", refresh);
-    return () =>
-      window.speechSynthesis.removeEventListener("voiceschanged", refresh);
-  }, [i18n.language]);
-
   // Incrémenté après chaque téléchargement de modèle vocal (VoiceDownloads)
   // pour re-tester tts/stt_available et recharger la liste des voix.
   const [assetsVersion, setAssetsVersion] = useState(0);
@@ -1059,9 +1052,13 @@ export function ConfigV2() {
 
   return (
     <div className="flex flex-col gap-6 w-full max-w-[1112px] mx-auto">
-      <div>
-        <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide contrast:text-[32px]">{t("config.title")}</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide contrast:text-[32px]">{t("config.title")}</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
+        </div>
+        {/* Recherche : loupe sur la ligne du titre, ouverte vers la gauche au clic. */}
+        <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
       </div>
 
       {helpCat &&
@@ -1085,7 +1082,6 @@ export function ConfigV2() {
         <div className="flex min-h-[520px] flex-col sm:flex-row">
           {/* Navigation latérale */}
           <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-border/60 bg-primary/5 p-2 contrast:border-border contrast:bg-rail contrast:p-3 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r">
-            <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
             {CAT_IDS.map((id) => {
               const c = SIDEBAR[id];
               const Icon = c.icon;
@@ -1180,11 +1176,9 @@ export function ConfigV2() {
                     onCheckedChange={(v) => {
                       useAppStore.getState().setVoiceAnnouncements(v);
                       if (!v && spotterEnabled) useAppStore.getState().setSpotterEnabled(false);
-                      // À l'activation, si la voix neuronale de la langue manque :
-                      // modale d'explication + proposition de téléchargement.
-                      if (v && isTauri() && voiceEngine === "piper" && piperOk === false) setVoiceIntroOpen(true);
-                      // Sinon, l'aide pas à pas de l'ingénieur (demande de Cris).
-                      else if (v && showGuideOnEnable("engineerGuide")) setEngineerGuideOpen(true);
+                      // À l'activation, la voix manquante se télécharge seule (D-81, `voiceAsk.ts`) ;
+                      // l'aide pas à pas de l'ingénieur s'ouvre (demande de Cris).
+                      if (v && showGuideOnEnable("engineerGuide")) setEngineerGuideOpen(true);
                     }}
                   />
                 )}
@@ -1668,7 +1662,7 @@ export function ConfigV2() {
                 {cat === "radio" && voiceAnnouncements && stepHead("voice", t("config.voiceTabVoice"), t("config.voiceTabVoiceDesc"), VOICE_NAMES[voiceChoice])}
                 {/* Bandeau bien visible (rien à déplier) tant que la voix
                     neuronale de la langue n'est pas téléchargée. */}
-                {tabVoice && voiceAnnouncements && voiceEngine === "piper" && (voiceChoice === "pc" || !simple) && (
+                {tabVoice && voiceAnnouncements && (voiceChoice === "pc" || !simple) && (
                   <VoiceDownloads
                     kind="tts"
                     variant="banner"
@@ -1694,17 +1688,14 @@ export function ConfigV2() {
                             <CloudVoiceSettings hideToggle />
                           </CollapsibleSection>
                         )}
-                        {hasBackup && stepHead("backup", t("config.voiceBackupTitle"), t("config.voiceBackupSummary"))}
-                        {/* Voix de l'ordinateur : choisie, ou en secours (noms, réponses libres)
-                            derrière la voix naturelle ou en ligne — alors en mode expert. */}
-                        {((voiceChoice === "pc" && tabVoice) || tabBackup) && (
+                        {hasBackup && stepHead("backup", t("config.voiceBackupTitle"), t("config.voiceBackupSummary"), VOICE_NAMES[backupVoice === "nina" ? "nina" : "pc"])}
+                        {/* Voix du PC en secours derrière Allan (noms, réponses libres). */}
+                        {tabBackup && (
                         <CollapsibleSection
                           id="voiceLocal"
-                          title={voiceChoice === "pc" && voiceEngine === "system" ? t("config.voiceChoicePc") : ""}
+                          title=""
                           defaultOpen
                         >
-                        {/* Voix de secours derrière la voix naturelle ou en ligne : repliée
-                            (une ligne de résumé) ; ouverte quand c'est la voix choisie. */}
                         <FoldList
                           id="voiceBackup"
                           open={!!foldOpen.voiceBackup}
@@ -1713,105 +1704,25 @@ export function ConfigV2() {
                           unfolded
                         >
                         <div className="space-y-3">
-                        {voiceEngine === "system" && (
-                        <div className="cfg-row flex items-start justify-between gap-3 rounded-md border border-border p-3">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium leading-tight">
-                              <HelpTip content={t("config.voiceEngineTip")}>{t("config.voiceEngine")}</HelpTip>
-                            </div>
-                            {/* Une ligne par moteur (nom en gras), puis le repli. */}
-                            <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                              <p>
-                                <strong className="font-semibold text-foreground">Piper</strong> : {t("config.voiceEnginePiperDesc")}
-                              </p>
-                              <p>
-                                <strong className="font-semibold text-foreground">{t("config.voiceEngineSystemShort")}</strong> : {t("config.voiceEngineSystemDesc")}
-                              </p>
-                              <p className="pt-1 text-muted-foreground/80">{t("config.voiceEngineAutoFallback")}</p>
-                            </div>
-                          </div>
-                          <Select
-                            value={voiceEngine}
-                            onValueChange={(v) =>
-                              useAppStore
-                                .getState()
-                                .setVoiceEngine(v === "system" ? "system" : "piper")
-                            }
-                            ariaLabel={t("config.voiceEngine")}
-                            className="h-8 shrink-0 px-2.5"
-                            options={[
-                              { value: "piper", label: t("config.voiceEnginePiper") },
-                              { value: "system", label: t("config.voiceEngineSystem") },
-                            ]}
-                          />
-                        </div>
-                        )}
-                        {voiceEngine === "piper" && (
-                          <>
-                            {/* Voix choisie : la ligne est sous sa carte (`VoiceChooser`). */}
-                            {voiceChoice !== "pc" && (
+                            {backupNina && (
+                              <Segmented
+                                ariaLabel={t("config.voiceBackupTitle")}
+                                value={backupVoice}
+                                onChange={(v) => void setVoicePersona(v)}
+                                options={[
+                                  { value: "derek", label: VOICE_NAMES.pc },
+                                  { value: "nina", label: VOICE_NAMES.nina },
+                                ]}
+                              />
+                            )}
+                            {/* Voix retenue : téléchargement, ou coche et écoute. */}
                             <VoiceDownloads
                               kind="tts"
                               variant="single"
                               onInstalled={() => setAssetsVersion((v) => v + 1)}
                               pick={piperPick}
                             />
-                            )}
                             {/* Phrases préparées : téléchargées avec la voix, plus de bouton « Préparer » (D-58). */}
-                          </>
-                        )}
-                        {voiceEngine === "system" && (
-                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium leading-tight">
-                              <HelpTip content={t("config.voiceVoiceTip")}>{t("config.voiceVoice")}</HelpTip>
-                            </div>
-                            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
-                              {t("config.voiceVoiceDesc")}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                              <Select
-                                value={voiceUri}
-                                onValueChange={(v) =>
-                                  useAppStore.getState().setVoiceUri(i18n.language, v)
-                                }
-                                ariaLabel={t("config.voiceVoice")}
-                                className="h-8 max-w-[220px] px-2.5"
-                                options={[
-                                  { value: "", label: t("config.voiceAuto") },
-                                  ...voiceList.map((v) => ({
-                                    value: v.voiceURI,
-                                    label:
-                                      v.name +
-                                      (isNaturalVoice(v)
-                                        ? ` — ${t("config.voiceNaturalTag")}`
-                                        : ""),
-                                  })),
-                                ]}
-                              />
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8"
-                              onClick={() =>
-                                previewVoice(
-                                  t("config.voiceTestPhrase"),
-                                  i18n.language,
-                                  { localOnly: true },
-                                )
-                              }
-                            >
-                              {t("config.voiceTest")}
-                            </Button>
-                          </div>
-                        </div>
-                        )}
-                        {voiceEngine === "system" && voiceList.length === 0 && (
-                          <div className="text-xs text-muted-foreground/70">
-                            {t("config.voiceNoneFound")}
-                          </div>
-                        )}
                         </div>
                         </FoldList>
                         </CollapsibleSection>
@@ -1912,9 +1823,7 @@ export function ConfigV2() {
                                 <HelpTip content={t("config.radioStyleTip")}>{t("config.radioStyle")}</HelpTip>
                               </div>
                               <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
-                                {voiceEngine === "piper"
-                                  ? t("config.radioStyleDesc")
-                                  : t("config.radioStylePiperOnly")}
+                                {t("config.radioStyleDesc")}
                               </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
@@ -2377,20 +2286,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     <DriverNameRow />
                       </div>
                     </CollapsibleSection>
-                    <ExpertOnly>
-                    <CollapsibleSection id="announceGroupSpotter" title={t("config.announceGroupSpotter")} desc={t("config.announceGroupSpotterDesc")}>
-                      <div className="space-y-2">
-<ToggleRow
-                      icon={<ArrowLeftRight className="h-4 w-4" />}
-                      label={t("config.proximitySpotter")}
-                      desc={t("config.proximitySpotterDesc")}
-                      tip={t("config.proximitySpotterTip")}
-                      checked={proximitySpotter}
-                      onChange={(v) => void useAppStore.getState().setProximitySpotter(v)}
-                    />
-                      </div>
-                    </CollapsibleSection>
-                    </ExpertOnly>
                     <RadioPresetAndExtras />
                   </div></ExpertOnly>
                 )}
@@ -2953,6 +2848,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 {import.meta.env.DEV && (
                   <CollapsibleSection id="devTools" title={t("config.devTools")} desc={t("config.devToolsDesc")}>
                     <ReplayBenchPanel />
+                    <VoiceUpdateSim />
                   </CollapsibleSection>
                 )}
                 <CollapsibleSection id="maintSecUpdates" title={t("config.maintSecUpdates")}>
@@ -3074,7 +2970,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
       </Card>
 
       {showConfirm && (
-        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)} className="p-4">
+        <Modal label={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)} speech={false} className="p-4">
           <ModalCard size="sm">
             <ModalHeader icon={AlertTriangle} title={t("config.reindexConfirmTitle")} onClose={() => setShowConfirm(false)} />
             <ModalBody>

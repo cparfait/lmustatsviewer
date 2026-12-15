@@ -122,6 +122,8 @@ export interface DiagConfig {
   refMode?: RefMode;
   /** Réf courte du virage (médianes des derniers passages propres, §3.3), si dispo. */
   shortRef?: ShortRefTargets;
+  /** Conseils coupés par le pilote : la cause suivante prend leur place. */
+  muted?: ReadonlySet<string>;
 }
 
 // ── Planchers de seuils par niveau (§7) ──────────────────────────────────────
@@ -352,8 +354,8 @@ function combinedHits(
 }
 
 /** Première cause dominante (ordre §5) d'une carte de dépassements. */
-function firstHit(hit: Partial<Record<DiagCode, boolean>>): DiagCode | null {
-  for (const code of PRIORITY) if (hit[code]) return code;
+function firstHit(hit: Partial<Record<DiagCode, boolean>>, muted?: ReadonlySet<string>): DiagCode | null {
+  for (const code of PRIORITY) if (hit[code] && !muted?.has(code)) return code;
   return null;
 }
 
@@ -422,8 +424,8 @@ export function diagnoseCorner(
   // 2) Candidats hystérésis (armement 2σ / extinction 1σ), sur l'historique passé.
   const hits2 = combinedHits(m, cs, cfg, 2);
   const hits1 = combinedHits(m, cs, cfg, 1);
-  const arm = firstHit(hits2);
-  const sustain = firstHit(hits1);
+  const arm = firstHit(hits2, cfg.muted);
+  const sustain = firstHit(hits1, cfg.muted);
 
   // 3) Ce passage alimente la base σ de pace **uniquement s'il est dans le seuil** :
   //    un écart armé ne doit pas gonfler sa propre dispersion (sinon la confirmation

@@ -7,7 +7,9 @@
 
 import { section, eq, ok } from "../assert";
 import type { SvmFile } from "@/lib/api";
-import { adviceFollowContext, adviceFollowLine, adviceFromPatches, movedSteps, signedGain, signedSteps, type AdviceFollow } from "@/lib/setupAdvice";
+import { parentId } from "@/lib/setupVersion";
+import { recommend } from "@/lib/setupAssistant";
+import { adviceFollowContext, adviceFollowLine, adviceFromPatches, losingMoves, movedSteps, signedGain, signedSteps, type AdviceFollow } from "@/lib/setupAdvice";
 
 const p = (key: string, value: string, comment: string | null = null) => ({ key, value, comment });
 
@@ -86,7 +88,41 @@ function texts(): void {
   eq(adviceFollowContext([{ ...F, follow: "pending" }], "BMW M4 GT3"), "", "rien de jugé : pas de bloc");
 }
 
+function losers(): void {
+  section("conseils de setup — réglages perdants");
+  const lost = { ...F, gain: 0.3 };
+  const of = (l: AdviceFollow[]) => [...losingMoves(l, F.car, F.circuit)];
+  eq(of([lost]), [["REARWING|RWSetting|-1", 0.3]], "suivi et plus lent : perdant dans ce sens");
+  eq(of([F]), [], "plus rapide : rien");
+  eq(of([{ ...lost, gain: 0.1 }]), [], "écart trop petit : pas perdant");
+  eq(of([{ ...lost, wet: true }]), [], "sous la pluie : pas compté");
+  eq(of([{ ...lost, car: "Autre" }, { ...lost, circuit: "Autre" }]), [], "autre voiture ou autre circuit : pas compté");
+  eq(of([{ ...lost, follow: "opposite", after: (F.before ?? 0) + 2 }]), [["REARWING|RWSetting|1", 0.3]], "fait à l'inverse : c'est ce sens-là qui a perdu");
+  eq(of([lost, { ...F, id: 9, changed_at: (F.changed_at ?? 0) + 10 }]), [], "le dernier essai fait foi");
+
+  const svm: SvmFile = {
+    header: { vehicle_class: "GT3", upgrade_setting: "", veh_path: null },
+    sections: [
+      { name: "REARWING", params: [p("RWSetting", "7")] },
+      { name: "FRONTWING", params: [p("FWSetting", "3")] },
+      { name: "FRONTLEFT", params: [p("SpringSetting", "7")] },
+      { name: "FRONTRIGHT", params: [p("SpringSetting", "7")] },
+      { name: "SUSPENSION", params: [p("FrontAntiSwaySetting", "4"), p("RearAntiSwaySetting", "4")] },
+    ],
+  };
+  const losing = losingMoves([lost], F.car, F.circuit);
+  eq(recommend(svm, "topSpeed", "mid", "fast", null, 3, undefined, losing).map((r) => [r.lever, r.lostS]), [["frontWing", null], ["rearWing", 0.3]], "le perdant passe après les autres");
+  eq(recommend(svm, "lowGrip", "mid", "fast", null, 3, undefined, losing)[0].lever, "rearWing", "l'autre sens du même réglage reste proposé");
+  const springs = losingMoves([{ ...lost, param: "FRONTLEFT.SpringSetting", before: 7, after: 6, dir: -1, steps: 1 }], F.car, F.circuit);
+  eq(recommend(svm, "kerbs", "mid", "slow", null, 3, undefined, springs).map((r) => r.lever), ["frontArb", "rearArb", "frontSprings"], "noté sur une roue : reconnu pour l'essieu");
+}
+
 export function run(): void {
   patches();
   texts();
+  losers();
+  section("notes de setup — parent de la lignée");
+  eq(parentId("Base V2 (#24) : Barre avant -1"), 24, "marque actuelle");
+  eq(parentId("Base V2 ← #24 : x\nBase V3 ← #31 : y"), 31, "ancienne flèche, dernier parent");
+  eq(parentId("pression 1,8 (voir #12)"), null, "note du pilote : pas un parent");
 }

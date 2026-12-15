@@ -118,7 +118,7 @@ export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) =
   const openObs = () => navigate("/overlays", { state: { obs: true } });
   // Derek se télécharge tout seul (D-58) et Allan est choisi exprès : la voix est prête.
   const voiceReady = true;
-  // Régie tablette : lancée par défaut au démarrage (`useRegieAutostart`).
+  // Régie tablette : lancée au démarrage si elle est activée (`useRegieAutostart`).
   const [coachGuideOpen, setCoachGuideOpen] = useState(false);
   const [regieOn, setRegieOn] = useState(false);
   const [regieBusy, setRegieBusy] = useState(false);

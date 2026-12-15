@@ -6,6 +6,8 @@
 #      bash community/scripts/upload-packs.sh fr it           seulement ces langues
 #      bash community/scripts/upload-packs.sh --piper         phrases Piper (piper-pack/, D-50)
 #      bash community/scripts/upload-packs.sh --piper it      seulement cette voix (id de la voix)
+#      bash community/scripts/upload-packs.sh --voices        voix de l'app (`TTS_VOICES`, assets.rs)
+#      bash community/scripts/upload-packs.sh --voices fr_FR-nina   seulement cette voix
 #
 #  Les archives viennent de `node scripts/voice-pack/build.mjs --zip`
 #  (voice-pack/voice-pack-<langue>-v<N>.zip, cf. PLAN-VOIX-PREPAREE.md). Elles sont
@@ -29,6 +31,24 @@ if [ "${1:-}" = "--piper" ]; then
   SRC="$ROOT/piper-pack"
   PREFIX="piper-pack"
 fi
+# Voix Piper de l'app : fichiers installés sur ce PC (`VOICES_DIR`), envoyés sous le nom que
+# l'app demande (`voice-<id>-v<version>.onnx` + `.onnx.json`). Une voix dont l'empreinte
+# diffère de celle d'`assets.rs` arrête tout : l'app refuserait de l'installer.
+VOICES=0
+if [ "${1:-}" = "--voices" ]; then
+  shift
+  VOICES=1
+  VOICES_DIR="${VOICES_DIR:-$(cygpath -u "$APPDATA")/com.cparfait.lmustatsviewer/tts/voices}"
+  SRC="$(mktemp -d)"
+  trap 'rm -rf "$SRC"' EXIT
+  while read -r id version sha; do
+    [ $# -eq 0 ] || [[ " $* " == *" $id "* ]] || continue
+    have="$(sha256sum < "$VOICES_DIR/$id.onnx" | cut -d' ' -f1)"
+    [ "$have" = "$sha" ] || { echo "$id : empreinte différente de celle d'assets.rs" >&2; exit 1; }
+    cp "$VOICES_DIR/$id.onnx" "$SRC/voice-$id-v$version.onnx"
+    cp "$VOICES_DIR/$id.onnx.json" "$SRC/voice-$id-v$version.onnx.json"
+  done < <(sed -nE 's/^ *TtsVoice \{ id: "([^"]+)".* version: ([0-9]+),.* sha256: "([0-9a-f]+)".*/\1 \2 \3/p' "$ROOT/src-tauri/src/commands/assets.rs")
+fi
 
 # shellcheck disable=SC1091
 [ -f "$HERE/.deploy.env" ] && . "$HERE/.deploy.env"
@@ -42,7 +62,9 @@ SITE_URL="${SITE_URL:-https://lmu.cparfait.ovh}"
 
 cd "$SRC" 2>/dev/null || { echo "dossier introuvable : $SRC (lancer d'abord build.mjs --zip)" >&2; exit 1; }
 FILES=()
-if [ $# -eq 0 ]; then
+if [ "$VOICES" = 1 ]; then
+  for f in voice-*-v*.onnx voice-*-v*.onnx.json; do [ -f "$f" ] && FILES+=("$f"); done
+elif [ $# -eq 0 ]; then
   for f in "$PREFIX"-*-v*.zip; do [ -f "$f" ] && FILES+=("$f"); done
 else
   for l in "$@"; do
@@ -58,7 +80,7 @@ for f in "${FILES[@]}"; do printf '  %s (%s octets)\n' "$f" "$(wc -c < "$f" | tr
 # un paquet déjà publié sous ce nom n'est jamais écrasé, il est ignoré sans erreur
 # (avec `--keep-old-files`, les anciennes versions arrêtaient tout le dépôt).
 tar -cf - "${FILES[@]}" | ssh "${SSH_OPTS[@]}" "$DEPLOY_TARGET" \
-  "mkdir -p \"\$HOME/$DEPLOY_DIR/packs\" && tar -xf - --skip-old-files -C \"\$HOME/$DEPLOY_DIR/packs\" && chmod 644 \"\$HOME/$DEPLOY_DIR/packs\"/*.zip"
+  "mkdir -p \"\$HOME/$DEPLOY_DIR/packs\" && tar -xf - --skip-old-files -C \"\$HOME/$DEPLOY_DIR/packs\" && find \"\$HOME/$DEPLOY_DIR/packs\" -type f -exec chmod 644 {} +"
 
 printf '\n\033[1m▶ Vérification des adresses publiques\033[0m\n'
 status=0

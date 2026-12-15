@@ -130,6 +130,9 @@ Construire la **V3** de LMU Stats Viewer :
 | D-78 | Studio 3D : silhouettes génériques par classe (Blender), rouge réservé au freinage sur la trajectoire (2026-12-14) | [D-78-studio-3d-silhouettes-par-classe.md](docs/decisions/D-78-studio-3d-silhouettes-par-classe.md) |
 | D-79 | Studio 3D : un modèle par voiture, fait main d'après les images du jeu, couleur unie (BMW M4 GT3, Camaro NASCAR) (2026-12-14) | [D-79-studio-3d-modeles-par-voiture.md](docs/decisions/D-79-studio-3d-modeles-par-voiture.md) |
 | D-80 | Studio 3D : la voiture bouge d'après la télémétrie (roues, suspensions), glisse de l'arrière estimée faute de lacet enregistré (2026-12-14) | [D-80-studio-3d-comportement-voiture.md](docs/decisions/D-80-studio-3d-comportement-voiture.md) |
+| D-81 | Plus de voix Windows : Derek proposé (avec confirmation) dans la langue de l'app, plus de repli (2026-12-14) | [D-81-plus-de-voix-windows.md](docs/decisions/D-81-plus-de-voix-windows.md) |
+| D-82 | Menu « Ce que dit ton ingénieur » : un interrupteur par type d'annonce, sécurité toujours active (2026-12-15) | [D-82-menu-des-types-d-annonces.md](docs/decisions/D-82-menu-des-types-d-annonces.md) |
+| D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](docs/decisions/D-83-premier-lancement-allege.md) |
 
 ---
 
@@ -346,7 +349,6 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 6. Setup complet depuis le Coach IA
 7. Audit V3
 8. Tests, lots 2 et 3
-9. Libellé des classes
 10. Atelier setup
 11. Noms de setup en ASCII
 12. Setup chargé reconnu en piste
@@ -354,14 +356,10 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 14. Branche `feat/veille-pistes`
 15. VR / anti-triche
 16. Piper sous forte charge CPU
-17. Voix locale haut de gamme pour grosses configs
 18. Branche `feat/radio-parity`
-19. Voix par défaut IT / ES
-20. Paquets de phrases Piper à publier (D-50)
-21. Derek en portugais (D-51) : textes prêts, génération en attente
-22. Portugais du Portugal (D-53) : Derek pt-PT, site et relecture à faire
 23. Rival de la semaine mis de côté (onglet masqué, code gardé)
 24. Banc de test Ollama + LMU (config minimale), avant le tuto d'installation
+25. Huit défauts relevés par lecture de code : corrigés, à essayer en jeu
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

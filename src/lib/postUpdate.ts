@@ -43,9 +43,11 @@ export function voiceDisplayName(voiceId: string): string {
  * Voix et phrases installées dans une version plus ancienne que la publiée, pour la voix
  * choisie seulement (Derek ou Nina, D-60) : l'autre reste telle quelle jusqu'à ce qu'on la
  * reprenne. Une voix mise à jour ramène ses phrases (`updateDownload`) : ses phrases n'ont
- * leur propre ligne que si la voix, elle, n'a pas changé (pur).
+ * leur propre ligne que si la voix, elle, n'a pas changé (pur). Ingénieur vocal éteint : rien
+ * (D-81, les joueurs qui ne s'en servent pas ne téléchargent rien ; l'activation s'en charge).
  */
-export function outdatedDownloads(catalog: AssetInfo[], persona: VoicePersona = "derek"): AssetInfo[] {
+export function outdatedDownloads(catalog: AssetInfo[], persona: VoicePersona = "derek", engineerOn = true): AssetInfo[] {
+  if (!engineerOn) return [];
   const used = (a: AssetInfo) =>
     persona === "nina" && ninaVoiceFor(a.lang) ? isNina(a.id) : !isNina(a.id);
   const old = (kind: string) =>
@@ -71,7 +73,9 @@ export async function updateDownload(kind: "tts" | "piperpack", id: string, onPr
 }
 
 async function voiceTasks(): Promise<UpdateTask[]> {
-  return outdatedDownloads(await assets.catalog(), voicePersona()).map((a) => {
+  const { useAppStore } = await import("@/stores/app");
+  const engineerOn = useAppStore.getState().voiceAnnouncements;
+  return outdatedDownloads(await assets.catalog(), voicePersona(), engineerOn).map((a) => {
     const kind = a.kind as "tts" | "piperpack";
     return {
       id: `${kind}:${a.id}`,

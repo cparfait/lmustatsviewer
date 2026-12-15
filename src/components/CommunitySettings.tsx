@@ -16,17 +16,20 @@ import { HelpTip } from "@/components/ui/tooltip";
 import { useBriefingSetting } from "@/lib/briefing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, Lock, AlertTriangle, Trophy, Link2 } from "lucide-react";
+import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, AlertTriangle, Trophy, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal as ModalShell, ModalBody, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
-import { community, isTauri, type CommunityPosition, type CommunityStats, type CommunityStatus, type MyCombo } from "@/lib/api";
-import { formatTime } from "@/lib/utils";
+import { community, isTauri, type CommunityLeaderboard, type CommunityPosition, type CommunityStats, type CommunityStatus, type MyCombo } from "@/lib/api";
+import { cn, formatSector, formatTime } from "@/lib/utils";
+import { ClassBadge } from "@/components/ClassBadge";
+import { TrackFlag } from "@/components/TrackFlag";
+import { gapTone } from "@/lib/gapTone";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { confirmDialog, toast, toastError, toastSuccess } from "@/stores/dialogs";
 
-/** `speech={false}` : fenêtre muette (aperçu des données envoyées). */
+/** `speech={false}` : fenêtre muette (aperçu des données envoyées, activation du partage). */
 function Modal({
   title,
   onClose,
@@ -399,23 +402,34 @@ export function CommunitySettings() {
 
 type DialogVariant = "settings" | "invite" | "record";
 
+type Sectors = [number, number, number];
+
+/** Les trois secteurs d'un tour, ou `null` s'il en manque un. */
+const sectorsOf = (s1?: number | null, s2?: number | null, s3?: number | null): Sectors | null =>
+  s1 && s2 && s3 && s1 > 0 && s2 > 0 && s3 > 0 ? [s1, s2, s3] : null;
+
 /** « Voici la place que vous auriez » : le bénéfice du partage, montré avant l'activation. */
 function Teaser({ combo }: { combo: MyCombo | null }) {
   const { t } = useTranslation();
   const [pos, setPos] = useState<CommunityPosition | null>(null);
   const [drivers, setDrivers] = useState<number | null>(null);
+  const [leaderSectors, setLeaderSectors] = useState<Sectors | null>(null);
 
   useEffect(() => {
     let alive = true;
     if (combo) {
+      const q = { track: combo.track, course: combo.track_course, class: combo.car_class };
       community
-        .get<CommunityPosition>("combos/position", {
-          track: combo.track,
-          course: combo.track_course,
-          class: combo.car_class,
-          time: combo.best,
-        })
+        .get<CommunityPosition>("combos/position", { ...q, time: combo.best })
         .then((p) => alive && setPos(p))
+        .catch(() => {});
+      // Secteurs du 1er, même périmètre que la place ci-dessus.
+      community
+        .get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 1, offset: 0 })
+        .then((l) => {
+          const r = l?.rows[0];
+          if (alive && r) setLeaderSectors(sectorsOf(r.s1, r.s2, r.s3));
+        })
         .catch(() => {});
     }
     community
@@ -427,29 +441,65 @@ function Teaser({ combo }: { combo: MyCombo | null }) {
     };
   }, [combo]);
 
-  const text =
-    combo && pos && pos.drivers > 0
-      ? t("community.teaserPos", {
-          time: formatTime(combo.best),
-          track: combo.track_course,
-          cls: combo.car_class,
-          rank: pos.rank,
-          n: pos.drivers,
-        })
-      : drivers
-        ? t("community.teaserDrivers", { count: drivers })
-        : null;
-  if (!text) return null;
+  if (combo && pos && pos.drivers > 0) {
+    const record = combo.best - pos.gap_best;
+    const sectors = sectorsOf(combo.best_s1, combo.best_s2, combo.best_s3);
+    return (
+      <div className="mb-4 rounded-lg border border-border bg-muted/40 p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <TrackFlag track={combo.track} className="h-4 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />
+          <span className="min-w-0 truncate">{combo.track_course}</span>
+          <ClassBadge carClass={combo.car_class} size="sm" />
+        </p>
+        {/* Place, temps et écart au 1er : mêmes couleurs que la page Classements. */}
+        <div className="mt-2 flex flex-wrap items-end gap-x-8 gap-y-2">
+          <span>
+            <span className="block text-xs text-muted-foreground">{t("leaderboard.meTitle")}</span>
+            <span className="text-2xl font-extrabold leading-none text-primary">{pos.rank}</span>
+            <span className="text-sm text-muted-foreground"> / {pos.drivers}</span>
+          </span>
+          <span>
+            <span className="block text-xs text-muted-foreground">{t("leaderboard.lbTime")}</span>
+            <span className="font-mono text-lg font-bold text-emerald-500">{formatTime(combo.best)}</span>
+          </span>
+          {pos.rank > 1 && record > 0 && (
+            <span>
+              <span className="block text-xs text-muted-foreground">{t("leaderboard.lbGap")}</span>
+              <span className={cn("font-mono text-lg", gapTone(pos.gap_best / record))}>+{pos.gap_best.toFixed(3)}</span>
+            </span>
+          )}
+        </div>
+        {/* Secteurs de ce tour, avec l'écart à ceux du 1er. */}
+        {sectors && (
+          <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-2">
+            {sectors.map((s, k) => {
+              const gap = leaderSectors && pos.rank > 1 ? s - leaderSectors[k] : null;
+              return (
+                <span key={k}>
+                  <span className="block text-xs text-muted-foreground">S{k + 1}</span>
+                  <span className="font-mono text-sm font-semibold">{formatSector(s)}</span>
+                  {gap != null && (
+                    <span
+                      className={cn("ml-2 font-mono text-xs", gapTone(record > 0 ? (gap * 3) / record : 0))}
+                      title={t("leaderboard.sectorGapTip", { s: k + 1 })}
+                    >
+                      {gap <= 0 ? "−" : "+"}
+                      {Math.abs(gap).toFixed(3)}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+  if (!drivers) return null;
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Trophy className="h-5 w-5" />
-      </div>
-      <div>
-        <p className="text-sm font-bold">{text}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{t("community.teaserCta")}</p>
-      </div>
-    </div>
+    <p className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-sm font-bold">
+      {t("community.teaserDrivers", { count: drivers })}
+    </p>
   );
 }
 
@@ -562,8 +612,9 @@ const steamError = (t: (k: string) => string, status: string) =>
         : t("community.steamFailed");
 
 /**
- * Fenêtre d'activation du partage : bénéfice (invitation), ce qui part / ne part jamais,
- * nom LMU non modifiable avec « Rester anonyme » (décoché par défaut), historique en option.
+ * Fenêtre d'activation du partage : bénéfice (invitation), ce qui part en une phrase (sessions
+ * passées comprises), nom LMU non modifiable. « Rester anonyme » n'est proposé que depuis la
+ * Configuration, où se trouve aussi l'aperçu exact d'un envoi.
  * N'active rien tant que le joueur n'a pas cliqué « Activer le partage ».
  */
 function ActivateDialog({
@@ -586,10 +637,7 @@ function ActivateDialog({
   // Décochée à chaque activation (demande de Cris, 2026-12-14) : la désactivation passe le
   // joueur en anonyme côté serveur, il ne faut pas le reprendre à la réactivation.
   const [anon, setAnon] = useState(status.enabled ? status.anonymous : false);
-  // Sessions passées cochées par défaut, depuis l'invitation comme depuis la Configuration.
-  const [history, setHistory] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
   const activateRef = useRef<HTMLButtonElement>(null);
   // Connexion Steam obligatoire : elle crée l'identité, ou reprend celle du compte Steam.
   const steam = useSteamLogin();
@@ -597,14 +645,6 @@ function ActivateDialog({
   useEffect(() => {
     if (invite) activateRef.current?.focus();
   }, [invite]);
-
-  const openPreview = async () => {
-    try {
-      setPreview(await community.preview());
-    } catch (e) {
-      toastError(String(e));
-    }
-  };
 
   const activate = async () => {
     setBusy(true);
@@ -626,7 +666,8 @@ function ActivateDialog({
         }
         if (r.existing && r.tag) recovered = r.tag;
       }
-      const s = await community.enable(history, anon);
+      // Sessions passées toujours incluses (demande de Cris, 2026-12-15) : la phrase du haut le dit.
+      const s = await community.enable(true, anon);
       toastSuccess(recovered ? t("community.steamRecovered", { tag: recovered }) : t("community.enabledToast"));
       await onActivated(s);
     } catch {
@@ -641,96 +682,40 @@ function ActivateDialog({
 
   return (
     <>
-      <Modal title={title} onClose={onClose}>
+      <Modal title={title} onClose={onClose} speech={false}>
         {variant === "record" && combo && (
           <p className="mb-3 text-sm font-semibold">
             {t("community.recordHook", { time: formatTime(combo.best), track: combo.track_course, cls: combo.car_class })}
           </p>
         )}
         {invite && <Teaser combo={combo} />}
-        <p className="mb-4 text-sm text-muted-foreground">{t("community.activateIntro")}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
-            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
-              {t("community.sentTitle")}
-            </p>
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
-              {[1, 2, 3, 4].map((i) => <li key={i}>{t(`community.sent${i}`)}</li>)}
-            </ul>
-          </div>
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
-              <X className="h-3.5 w-3.5 text-destructive" />
-              {t("community.neverTitle")}
-            </p>
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
-              {[1, 2, 3, 4].map((i) => <li key={i}>{t(`community.never${i}`)}</li>)}
-            </ul>
-          </div>
-        </div>
+        <p className="text-sm text-muted-foreground">{t("community.activateIntro")}</p>
 
-        <div className="mt-4 space-y-2 rounded-xl border-2 border-primary/70 bg-primary/[0.05] p-4">
-          <p className="text-xs text-muted-foreground">{t("community.nameAs")}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={anon ? "text-xl font-extrabold line-through opacity-40" : "text-xl font-extrabold"}>
-              {playerName}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
-              <Lock className="h-3 w-3" />
-              {t("community.nameLock")}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">
-              {t("community.previewLabel")}{" "}
-              <b className="text-foreground">{anon ? t("community.anonPending") : playerName}</b>
-            </span>
-            <label className="flex items-center gap-2 text-sm font-semibold">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
+          <span className="text-sm">
+            <span className="text-muted-foreground">{t("community.nameAs")}</span>{" "}
+            <b>{anon ? t("community.anonPending") : playerName}</b>
+          </span>
+          {/* Anonymat : seulement depuis la Configuration (demande de Cris, 2026-12-15). */}
+          {!invite && (
+            <label className="flex items-center gap-2 text-sm">
               {t("community.anonymous")}
               <Switch checked={anon} onCheckedChange={setAnon} />
             </label>
-          </div>
+          )}
         </div>
 
-        {!(status.registered && status.steam_linked) && (
-          <div className="mt-3 flex items-start gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <div className="space-y-1">
-              <p>{t("community.steamRequired")}</p>
-              {status.vault_tag && <p>{t("community.vaultFound", { tag: status.vault_tag })}</p>}
-              {steam.waiting && (
-                <p className="flex items-center gap-2 font-medium text-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {t("community.steamWaiting")}
-                  <button type="button" className="underline" onClick={steam.cancel}>
-                    {t("community.steamCancel")}
-                  </button>
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {status.history_available > 0 && (
-          <label className="mt-4 flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1 accent-[var(--color-primary)]"
-              checked={history}
-              onChange={(e) => setHistory(e.target.checked)}
-            />
-            {t("community.history", { count: status.history_available })}
-          </label>
-        )}
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
-          <div className="space-y-1">
-            <button type="button" className="text-xs text-primary underline" onClick={openPreview}>
-              {t("community.seeExact")}
+        {steam.waiting && (
+          <p className="mt-3 flex items-center gap-2 text-xs font-medium">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {t("community.steamWaiting")}
+            <button type="button" className="underline" onClick={steam.cancel}>
+              {t("community.steamCancel")}
             </button>
-            {invite && <p className="text-[11px] text-muted-foreground">{t("community.inviteLaterNote")}</p>}
-          </div>
+          </p>
+        )}
+
+        <div className="mt-4 flex justify-end">
           <div className="flex items-center gap-2">
             <Button
               variant={invite ? "ghost" : "outline"}
@@ -743,7 +728,7 @@ function ActivateDialog({
             <Button
               ref={activateRef}
               size={invite ? "default" : "sm"}
-              className={invite ? "gap-1.5 px-5 shadow-lg shadow-primary/30" : "gap-1.5"}
+              className={invite ? "gap-1.5 px-5" : "gap-1.5"}
               disabled={busy}
               onClick={activate}
             >
@@ -757,20 +742,6 @@ function ActivateDialog({
           </div>
         </div>
       </Modal>
-      {preview !== null && (
-        <Modal title={t("community.previewModalTitle")} onClose={() => setPreview(null)} speech={false}>
-          {preview ? (
-            <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted/60 p-3 text-xs leading-relaxed">{preview}</pre>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("community.previewEmpty")}</p>
-          )}
-          <div className="mt-4 flex justify-end">
-            <Button size="sm" variant="outline" onClick={() => setPreview(null)}>
-              {t("community.close")}
-            </Button>
-          </div>
-        </Modal>
-      )}
     </>
   );
 }

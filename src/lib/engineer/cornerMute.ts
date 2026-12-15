@@ -9,11 +9,15 @@
  *   déborde pas dans le virage) jusqu'à `EXIT_M` m après.
  * - **Commandes** : « ne me parle pas dans ce virage », « silence au virage 3 »,
  *   « tu peux reparler au virage 3 » (six langues, plusieurs tournures).
+ * - **Silence passager** : « tais-toi jusqu'au virage 3 » fait taire toute la radio
+ *   (hors sécurité) jusqu'à la sortie de ce virage, sans rien retenir pour le circuit
+ *   (régime `quiet` de `policy.ts`).
  *
  * La sécurité et le spotter passent toujours ; le reste attend la sortie du virage
  * (garde de la file vocale, `mutedCornerStore.ts`).
  */
 
+import { CORNER_TABLE } from "@/data/cornerNames";
 import { detectTrackCorners, officialCornerLabels } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
 
@@ -66,6 +70,25 @@ export function cornerHere(list: readonly TrackCorner[], lapDist: number, lapLen
   return best;
 }
 
+/** Distance à rouler (m) jusqu'au sommet d'un virage : sommet passé, c'est au tour suivant. */
+function aheadM(c: TrackCorner, lapDist: number, lapLen: number): number {
+  return (((c.dist - lapDist) % lapLen) + lapLen) % lapLen;
+}
+
+/** Prochain virage devant la voiture. */
+export function nextCorner(list: readonly TrackCorner[], lapDist: number, lapLen: number): TrackCorner | null {
+  if (!(lapLen > 0)) return null;
+  return list.reduce<TrackCorner | null>(
+    (best, c) => (!best || aheadM(c, lapDist, lapLen) < aheadM(best, lapDist, lapLen) ? c : best),
+    null,
+  );
+}
+
+/** Distance à rouler (m) jusqu'à la sortie d'un virage (fin d'un silence passager). */
+export function metresToExit(c: TrackCorner, lapDist: number, lapLen: number): number {
+  return aheadM(c, lapDist, lapLen) + EXIT_M;
+}
+
 /** Virage par son numéro (« 3 », « 10a »). */
 export function findCorner(list: readonly TrackCorner[], n: string): TrackCorner | null {
   const k = n.replace(/\s+/g, "").toUpperCase();
@@ -95,6 +118,60 @@ export interface CornerCommand {
   mute: boolean;
   /** Numéro cité, ou null pour « ce virage ». */
   n: string | null;
+  /** « Jusqu'au virage 3 » : silence passager dès maintenant ; `n` null = le prochain virage. */
+  until?: true;
+  /** Virage cité par son nom (« la Parabolica ») : nom officiel de la fiche du circuit. */
+  name?: string;
+}
+
+// ── Virages appelés par leur nom ─────────────────────────────────────────────
+
+const fold = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Noms d'usage → nom officiel. */
+const NICKNAMES: Record<string, string> = {
+  parabolica: "Curva Alboreto",
+  combes: "Les Combes",
+  roggia: "Variante della Roggia",
+  corkscrew: "Zanardi Corkscrew",
+  "s de senna": "S do Senna",
+  "senna s": "S do Senna",
+  "senna esses": "S do Senna",
+};
+/** Mots génériques qu'on peut omettre (« Ascari » pour « Variante Ascari »). */
+const GENERIC = /\b(curva|curve|corner|bend|hairpin|chicane|variante|della|the|esses)\b/g;
+/** Trop courants, une fois raccourcis, pour désigner un virage. */
+const SHORT_NO = new Set(["prima", "le mans", "cota", "sunset"]);
+
+/** Nom dit (sans accents) → nom officiel, les plus longs d'abord. */
+const SPOKEN_NAMES: [string, string][] = (() => {
+  const out = new Map<string, string>(Object.entries(NICKNAMES));
+  for (const c of CORNER_TABLE.flatMap((tbl) => tbl.corners)) {
+    if (!c.name) continue;
+    const full = fold(c.name);
+    out.set(full, c.name);
+    const short = full.replace(GENERIC, " ").replace(/\s+/g, " ").trim();
+    if (short.length >= 5 && !SHORT_NO.has(short) && !out.has(short)) out.set(short, c.name);
+  }
+  return [...out].sort((a, b) => b[0].length - a[0].length);
+})();
+
+/** Le nom doit suivre un mot de lieu ou de borne (« à la », « in », « bis zur »). */
+const PLACE: Record<string, string> = {
+  fr: "a|au|aux|dans|sur|avant|apres|jusqu a|jusqu au|d ici",
+  en: "at|in|into|through|until|till|til|before|for",
+  es: "en|hasta|antes de|antes del|a",
+  de: "in|bei|beim|an|am|im|bis|bis zu|bis zur|bis zum|vor",
+  it: "a|al|alla|alle|in|nella|nel|fino a|fino al|fino alla|prima di|prima della|prima del",
+  pt: "em|na|no|ate|antes de|antes da|antes do|a",
+};
+
+/** Virage nommé dans la phrase : son nom officiel et les mots dits, ou null. */
+function namedCorner(n: string, l: string): { name: string; said: string } | null {
+  for (const [said, name] of SPOKEN_NAMES)
+    if (new RegExp(` (?:${PLACE[l]})(?: (?:la|le|l|les|the|der|die|dem|den|a|o|el|virage|curva|kurve|corner|turn))* ${said} `).test(n)) return { name, said };
+  return null;
 }
 
 /** Mot « virage » (texte normalisé : sans accents, minuscules). */
@@ -117,12 +194,12 @@ const HERE_RX: Record<string, RegExp> = {
 };
 /** Demande de silence. */
 const MUTE_RX: Record<string, RegExp> = {
-  fr: /\b(ne me parle (pas|plus|jamais)|parle moi pas|silence|tais toi|taisez vous|pas d annonces?|pas de radio|aucune annonce|laisse moi tranquille|te tais|tu te tais|chut)\b/,
-  en: /\b(don t talk|dont talk|do not talk|don t speak|no talking|silence|quiet|no radio|no calls|mute|shut up|leave me alone)\b/,
-  es: /\b(no me hables|no hables|silencio|callate|sin radio|nada de radio|no digas nada)\b/,
-  de: /\b(sprich nicht|rede nicht|nicht reden|nicht sprechen|ruhe|still|funkstille|keine ansagen|kein funk|sei leise)\b/,
-  it: /\b(non parlarmi|non parlare|silenzio|zitto|niente radio|stai zitto)\b/,
-  pt: /\b(nao fala|nao fale|nao fales|nao me fala|nao me fales|silencio|quieto|sem radio|fica calado|fique calado|cala)\b/,
+  fr: /\b(ne me parle (pas|plus|jamais)|parle moi pas|silence|tais toi|taisez vous|pas d annonces?|pas de radio|aucune annonce|laisse moi (tranquille|rouler|piloter|conduire)|te tais|tu te tais|chut)\b/,
+  en: /\b(don t talk|dont talk|do not talk|don t speak|no talking|silence|quiet|no radio|no calls|mute|shut up|leave me alone|let me drive)\b/,
+  es: /\b(no me hables|no hables|silencio|callate|sin radio|nada de radio|no digas nada|dejame (conducir|pilotar|tranquilo))\b/,
+  de: /\b(lass mich fahren|lass mich in ruhe|sprich nicht|rede nicht|nicht reden|nicht sprechen|ruhe|still|funkstille|keine ansagen|kein funk|sei leise)\b/,
+  it: /\b(non parlarmi|non parlare|silenzio|zitto|niente radio|stai zitto|lasciami (guidare|stare))\b/,
+  pt: /\b(nao fala|nao fale|nao fales|nao me fala|nao me fales|silencio|quieto|sem radio|fica calado|fique calado|cala|me deixa pilotar|deixa me (pilotar|conduzir|guiar))\b/,
 };
 /** Levée du silence (cherchée d'abord : « plus de silence » n'est pas un silence). */
 const UNMUTE_RX: Record<string, RegExp> = {
@@ -132,6 +209,25 @@ const UNMUTE_RX: Record<string, RegExp> = {
   de: /\b(du kannst wieder|du darfst wieder|wieder reden|wieder sprechen|kein schweigen mehr|stille aufheben)\b/,
   it: /\b(puoi (ri)?parlare|torna a parlare|parla pure|togli il silenzio|niente piu silenzio)\b/,
   pt: /\b(podes? (voltar a )?falar|volta a falar|volte a falar|voltar a falar|tira o silencio|fim do silencio)\b/,
+};
+
+/** « Jusqu'au / avant le [3e | prochain] virage » : la borne touche le mot « virage ». */
+const UNTIL_RX: Record<string, RegExp> = {
+  fr: /\b(?:jusqu (?:au|a|apres)|avant|d ici)(?: (?:la sortie|la fin|apres))?(?: (?:le|la|du|de|au))*(?: (?:prochain|\d{1,2}(?: ?(?:e|eme|er|ere))?))? virage\b/,
+  en: /\b(?:until|till|til|before)(?: (?:after|we reach|i reach|the exit of|the end of))?(?: the)?(?: (?:next|\d{1,2}(?: ?(?:st|nd|rd|th))?))? (?:corner|turn)\b/,
+  es: /\b(?:hasta|antes de)(?: (?:despues de|pasar|la salida de|el final de))?(?: la)?(?: (?:proxima|siguiente|\d{1,2}(?: ?a)?))? curva\b/,
+  de: /\b(?:bis|vor)(?: (?:nach|zum ausgang|zum ende))?(?: (?:zur|der|die|von))*(?: (?:nachsten|\d{1,2}(?: ?(?:te|ten))?))? kurve\b/,
+  it: /\b(?:fino|prima)(?: (?:a dopo|all uscita|alla fine))?(?: (?:a|alla|della|la|di))*(?: (?:prossima|\d{1,2}(?: ?a)?))? curva\b/,
+  pt: /\b(?:ate|antes)(?: (?:depois|a saida|ao fim|o fim))?(?: (?:a|da|de))*(?: (?:proxima|\d{1,2}(?: ?a)?))? curva\b/,
+};
+/** Tournures de silence admises seulement avec une borne (« pas un mot avant le virage 3 »). */
+const UNTIL_MUTE_RX: Record<string, RegExp> = {
+  fr: /\b((?:pas|plus) (?:un|1) mot|ne (me )?(dis|dit) (plus )?rien|ne parle (plus|pas)|parle plus|arrete de (me )?parler|coupe la radio)\b/,
+  en: /\b(not a word|say nothing|don ?t say anything|stop talking|stay off the radio|hush)\b/,
+  es: /\b(ni (?:una|1) palabra|no me digas nada|deja de hablar|calla)\b/,
+  de: /\b(kein wort|sag nichts|nichts sagen|sei still|schweig|hor auf zu reden)\b/,
+  it: /\b((?:nemmeno|neanche) (?:una|1) parola|non dire niente|non dirmi niente|smetti di parlare)\b/,
+  pt: /\b(nem (?:uma|1) palavra|nenhuma palavra|nao (me )?(diz|diga|digas) nada|para de falar|calado)\b/,
 };
 
 const lng = (lang: string) => {
@@ -146,15 +242,25 @@ const lng = (lang: string) => {
  */
 export function parseCornerCommand(norm: string, lang: string): CornerCommand | null {
   const l = lng(lang);
-  const n = ` ${norm} `;
+  let n = ` ${norm} `;
   const word = CORNER_WORD[l];
+  // « À la Parabolica » : lu comme « à la virage », pour les mêmes motifs de silence.
+  const named = namedCorner(n, l);
+  if (named) n = n.replace(` ${named.said} `, ` ${l === "en" ? "turn" : word} `).replace(new RegExp(` (${word}) ${word} `), " $1 ");
   // « virage 3 », « virage numéro 3 », « turn 10a », « Kurve Nummer 3 ».
   const num = new RegExp(`\\b${word} (?:(?:n|no|numero|number|nummer|nr|num)\\s)?(\\d{1,2}[ab]?)(?![a-z0-9])`).exec(n);
   // « au 3e virage », « 3rd turn ».
   const ord = num ? null : new RegExp(`\\b(\\d{1,2})(?:e|eme|er|ere|st|nd|rd|th|o|a|te|ten)? ${word}\\b`).exec(n);
+  const unmute = UNMUTE_RX[l].test(n);
+  // Cherché d'abord : sans cela, « tais-toi jusqu'au virage 3 » rendait le virage 3 muet
+  // à chaque tour, au lieu de faire taire la radio tout de suite.
+  if (!unmute && UNTIL_RX[l].test(n) && (MUTE_RX[l].test(n) || UNTIL_MUTE_RX[l].test(n))) {
+    const at = num?.[1] ?? ord?.[1] ?? null;
+    return { mute: true, n: at ? at.toUpperCase() : null, until: true, ...(named && !at ? { name: named.name } : {}) };
+  }
+  if (named && !num && !ord) return unmute || MUTE_RX[l].test(n) ? { mute: !unmute, n: null, name: named.name } : null;
   const here = !num && !ord && HERE_RX[l].test(n);
   if (!num && !ord && !here) return null;
-  const unmute = UNMUTE_RX[l].test(n);
   const mute = !unmute && MUTE_RX[l].test(n);
   if (!unmute && !mute) return null;
   const label = num?.[1] ?? ord?.[1] ?? null;

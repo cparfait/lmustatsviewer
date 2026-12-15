@@ -860,9 +860,13 @@ export function symptomsOf(
   }
   if (el) {
     // Blocages, ou arrière qui se dérobe au freinage en ligne droite sans bloquer.
-    const locks = el.lockFrontPerLap + el.lockRearPerLap + (el.yawBrakePerLap ?? 0);
+    // L'essieu décide du remède : l'avant seul demande l'inverse de l'arrière (cf. `biasAdvice`).
+    const front = el.lockFrontPerLap;
+    const rear = el.lockRearPerLap + (el.yawBrakePerLap ?? 0);
+    const locks = front + rear;
+    const symptom: Symptom = rear >= front ? "brakeInstability" : front >= 2 * rear ? "frontLocking" : "wheelLocking";
     if (locks >= 1)
-      out.push({ symptom: "brakeInstability", phase: "entry", regime: "slow", severity: locks >= 3 ? "strong" : "light", dist: null, driver: null });
+      out.push({ symptom, phase: "entry", regime: "slow", severity: locks >= 3 ? "strong" : "light", dist: null, driver: null });
     // La roue intérieure seule (`innerSpinsPerLap`) n'est PAS un survirage : mesurée,
     // gardée à part tant que les seuils ne sont pas calibrés (pas de conseil d'antipatinage).
     if (el.spinsPerLap >= 1 && !out.some((s) => s.symptom === "oversteer" && s.phase === "exit"))

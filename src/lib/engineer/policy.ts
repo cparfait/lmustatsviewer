@@ -10,7 +10,8 @@
  *     - `home` (« on ramène la voiture ») : sécurité + décisions ;
  *     - `essential` (« juste l'essentiel ») : budgets serrés ;
  *     - `quiet` (« tais-toi [jusqu'au tour N] ») : sécurité seule, jusqu'au tour N
- *       ou jusqu'à la fin de la session.
+ *       ou jusqu'à la fin de la session ; « jusqu'au virage N » : jusqu'à la sortie
+ *       du virage, puis retour au régime d'avant ;
  *     `home` et `essential` se lèvent au prochain arrêt aux stands.
  *  2. **Phases de course** (réglage) : départ (jusqu'à 20 s après le tour 1),
  *     voie des stands, gel de la stratégie dans les 20 dernières minutes (ou les
@@ -28,6 +29,7 @@
 
 import type { Candidate } from "./arbiter";
 import { TOPIC_KEYS, type RadioTopic } from "./radioTopics";
+import { radioSettingsBus } from "./radioSettingsBus";
 
 export type RadioRegime = "normal" | "battle" | "home" | "essential" | "quiet";
 
@@ -40,6 +42,8 @@ export interface RegimeState {
   sinceLap: number;
   /** `quiet` borné : se lève à ce tour. */
   untilLap?: number;
+  /** `quiet` jusqu'à un virage : mètres restants, dernière position vue, régime à reprendre. */
+  corner?: { leftM: number; lastDist: number; resume: RegimeState };
   /** Arrêts aux stands à la pose (`home` / `essential` se lèvent au suivant). */
   stopsAtSet: number;
 }
@@ -48,6 +52,9 @@ export interface RegimeState {
 export interface PolicyCtx {
   nowS: number;
   lap: number;
+  /** Position sur le tour et longueur du tour (m), pour un silence « jusqu'au virage N ». */
+  lapDist?: number;
+  trackLen?: number;
   isRace: boolean;
   /** Course réellement lancée (vert ou ≥ 1 tour). */
   racing: boolean;
@@ -78,10 +85,12 @@ export interface PolicyCtx {
 }
 
 /** Toujours dits même si leur sujet est coupé : tour annulé, dernière minute. */
-const TOPIC_KEEP = ["lap:cancelled", "lapinv:", "time:"];
+const TOPIC_KEEP = ["lap:cancelled", "lapinv:", "time:", "battery:critical"];
 
 /** Sujets coupés sans fin, retenus d'une course à l'autre. */
 const TOPICS_KEY = "lmu.radioMutedTopics";
+/** Types décochés dans le menu « Ce que dit ton ingénieur » : « reprends les annonces » ne les rouvre pas. */
+const MENU_TOPICS_KEY = "lmu.radioMenuMutedTopics";
 
 /** Préfixes de clé → famille. Toute clé inconnue est une « décision » (jamais bridée). */
 const SAFETY = ["flag:", "mech:", "vigie:", "traffic:", "faster:", "blue", "fuel:laps", "pit:box", "penalty", "pressure:loss", "fo:", "sc:"];
@@ -201,6 +210,8 @@ export class RadioPolicy {
   regime: RegimeState = { kind: "normal", sinceLap: 0, stopsAtSet: 0 };
   /** Sujets coupés à la voix (« ne me parle plus de la météo ») → tour de fin, ou null (sans fin). */
   private mutedTopics = new Map<RadioTopic, number | null>();
+  /** Types décochés dans la Config (jamais de durée). */
+  private menuTopics = new Set<RadioTopic>();
 
   /**
    * `store` (localStorage) : les sujets coupés SANS fin (« ne me parle plus de la météo »)
@@ -211,22 +222,27 @@ export class RadioPolicy {
   }
 
   private loadTopics(): void {
-    try {
-      const raw = this.store?.getItem(TOPICS_KEY);
-      const list = raw ? (JSON.parse(raw) as unknown) : [];
-      if (Array.isArray(list)) for (const t of list) if (typeof t === "string" && t in TOPIC_KEYS) this.mutedTopics.set(t as RadioTopic, null);
-    } catch {
-      /* valeur illisible : rien de coupé */
-    }
+    const read = (key: string): RadioTopic[] => {
+      try {
+        const list = JSON.parse(this.store?.getItem(key) || "[]") as unknown;
+        return Array.isArray(list) ? list.filter((t): t is RadioTopic => typeof t === "string" && t in TOPIC_KEYS) : [];
+      } catch {
+        return []; // valeur illisible : rien de coupé
+      }
+    };
+    for (const t of read(TOPICS_KEY)) this.mutedTopics.set(t, null);
+    this.menuTopics = new Set(read(MENU_TOPICS_KEY));
   }
 
   private saveTopics(): void {
     try {
       const keep = [...this.mutedTopics].filter(([, until]) => until == null).map(([t]) => t);
       this.store?.setItem(TOPICS_KEY, JSON.stringify(keep));
+      this.store?.setItem(MENU_TOPICS_KEY, JSON.stringify([...this.menuTopics]));
     } catch {
       /* stockage indisponible */
     }
+    radioSettingsBus.bump();
   }
   private lap1DoneAt: number | null = null;
   private crashAt = -Infinity;
@@ -263,9 +279,41 @@ export class RadioPolicy {
   }
 
   /**
+   * « Tais-toi jusqu'au virage 3 » : sécurité seule pendant `leftM` mètres, puis retour
+   * au régime d'avant (« juste l'essentiel » reste « juste l'essentiel »).
+   */
+  quietForMetres(leftM: number, lapDist: number, lap: number, stops: number): void {
+    const resume = this.regime.corner?.resume ?? this.regime;
+    this.setRegime("quiet", lap, stops);
+    this.regime.corner = { leftM, lastDist: lapDist, resume };
+  }
+
+  /** Silence demandé par le pilote : un message retenu avant la demande ne sort pas non plus. */
+  silenced(c: Candidate): boolean {
+    return this.regime.kind === "quiet" && classOf(c) !== "safety";
+  }
+
+  /** Avance du silence « jusqu'au virage » ; le lève à la sortie (ou deux tours plus tard au pire). */
+  private advanceCorner(ctx: PolicyCtx): void {
+    const r = this.regime;
+    const q = r.corner;
+    if (!q) return;
+    const len = ctx.trackLen ?? 0;
+    if (ctx.lapDist != null && len > 0) {
+      let d = ctx.lapDist - q.lastDist;
+      if (d > len / 2) d -= len;
+      if (d < -len / 2) d += len;
+      q.leftM -= d;
+      q.lastDist = ctx.lapDist;
+    }
+    if (q.leftM <= 0 || ctx.lap >= r.sinceLap + 2) this.regime = q.resume;
+  }
+
+  /**
    * « Reprends les annonces » : rouvre aussi les sujets coupés. Seule la commande du
    * pilote les rouvre (la fin automatique d'un régime — bataille finie, tour atteint —
-   * passe par `setRegime("normal")` et ne doit pas les effacer).
+   * passe par `setRegime("normal")` et ne doit pas les effacer). Les types décochés dans
+   * le menu de la Config restent coupés : ils se recochent dans le menu.
    */
   clearTopics(): void {
     if (!this.mutedTopics.size) return;
@@ -279,19 +327,30 @@ export class RadioPolicy {
     this.saveTopics();
   }
 
-  /** Sujets coupés en ce moment. */
+  /** Interrupteur du menu : coche rouvre aussi un sujet coupé à la voix. */
+  setTopicEnabled(topic: RadioTopic, on: boolean): void {
+    if (on) {
+      this.menuTopics.delete(topic);
+      this.mutedTopics.delete(topic);
+    } else this.menuTopics.add(topic);
+    this.saveTopics();
+  }
+
+  /** Sujets coupés en ce moment (voix et menu). */
   mutedTopicList(): RadioTopic[] {
-    return [...this.mutedTopics.keys()];
+    return [...new Set([...this.mutedTopics.keys(), ...this.menuTopics])];
   }
 
   private topicMuted(key: string, lap: number): boolean {
     for (const [topic, until] of this.mutedTopics) {
       if (until != null && lap >= until) {
         this.mutedTopics.delete(topic);
+        radioSettingsBus.bump();
         continue;
       }
       if (starts(key, TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
     }
+    for (const topic of this.menuTopics) if (starts(key, TOPIC_KEYS[topic]) && !starts(key, TOPIC_KEEP)) return true;
     return false;
   }
 
@@ -316,6 +375,7 @@ export class RadioPolicy {
 
   /** Lève les régimes arrivés à échéance. Renvoie le régime courant. */
   private expire(ctx: PolicyCtx): RadioRegime {
+    this.advanceCorner(ctx);
     const r = this.regime;
     const back = () => this.setRegime("normal", ctx.lap, ctx.pitstops);
     if (r.kind === "quiet" && r.untilLap != null && ctx.lap >= r.untilLap) back();
@@ -356,6 +416,8 @@ export class RadioPolicy {
     if (ctx.crippled && !starts(c.key, CRIPPLED_OK)) return false;
     // Un incident = un constat + un bilan : au-delà, ses annonces non critiques se taisent.
     if (this.incidentCapped(c, ctx)) return false;
+    // Le préavis de trafic est la seule famille « sécurité » que le pilote peut couper.
+    if (c.prio !== "critical" && starts(c.key, TOPIC_KEYS.traffic) && this.topicMuted(c.key, ctx.lap)) return false;
     if (cls === "safety") return true;
 
     // 1. Régime choisi par le pilote, puis sujets coupés à la voix.

@@ -29,13 +29,21 @@ export function setTourVoiceEnabled(on: boolean): void {
   if (!on) stopNarration();
 }
 
+/**
+ * « Le Mans Ultimate » en français : « leu man » et « Ultimate » à l'anglaise, la graphie choisie
+ * à l'écoute pour les voix locales (`localPronunciation`), reprise pour les pistes Cartesia.
+ */
+export function sayGameName(text: string, lang: string): string {
+  if (lang.slice(0, 2).toLowerCase() !== "fr") return text;
+  return text.replace(/\b(?:Le Mans Ultimate|Leuman ultimète|Leu ment ultimète)\b/gi, "Leu Mant ultimeïte");
+}
+
 /** Graphies réservées à la narration française. */
 export function tourPronunciation(text: string, lang: string): string {
   if (lang.slice(0, 2).toLowerCase() !== "fr") return text;
-  return text
+  return sayGameName(text, lang)
     .replace(/\b(setup)s\b/gi, "$1")
-    .replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlé")
-    .replace(/\b(?:Le Mans Ultimate|Leuman ultimète)\b/gi, "Leu ment ultimète");
+    .replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlé");
 }
 
 /** Lit l'étape sur la sortie radio et coupe la phrase précédente. */

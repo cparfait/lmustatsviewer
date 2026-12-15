@@ -89,6 +89,9 @@ import {
   type PostRaceMode,
 } from "@/lib/ai/prompts/postrace";
 import { capContext } from "@/lib/ai/context/budget";
+import { buildContactDossiersText } from "@/lib/contactDossier";
+import { eventsForSession } from "@/lib/liveEvents";
+import { loadEvents, useEventsStore } from "@/lib/useLiveEvents";
 import { announceAnswer, cancelSpeech, speak } from "@/lib/voice";
 import { stripMarkdown } from "@/lib/ai/stripMarkdown";
 import { writtenDriverName } from "@/lib/driverName";
@@ -1651,6 +1654,19 @@ export function AICoachPanel({
       ),
     [detail, setupText, alienText, historyText, styleText, knowledgeText, telemetryText, communityText, locate],
   );
+  // Dossiers des contacts enregistrés en direct pendant cette séance (app ouverte).
+  const liveEvents = useEventsStore((s) => s.events);
+  useEffect(() => {
+    void loadEvents();
+  }, []);
+  const dossiersText = useMemo(() => {
+    const s = detail.session;
+    const durationS = s.session_minutes > 0 ? s.session_minutes * 60 : 3 * 3600;
+    const contacts = eventsForSession(liveEvents, s.track, s.timestamp, durationS, s.session_type === "Race").filter(
+      (e) => e.kind === "contact",
+    );
+    return buildContactDossiersText(contacts);
+  }, [detail, liveEvents]);
   // Débrief calculé (sans IA) + défaut qui revient : seule source de ces chiffres pour le coach.
   const debriefText = useMemo(() => {
     const d = computeDebrief(detail);
@@ -1701,7 +1717,7 @@ export function AICoachPanel({
             ).text;
           }
         }
-        return [text, debriefText, recurringText].filter(Boolean).join("\n\n");
+        return [text, dossiersText, debriefText, recurringText].filter(Boolean).join("\n\n");
       }}
       resetKey={`session-${detail.session.id}`}
       combo={combo}

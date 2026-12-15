@@ -10,7 +10,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri, type SetupEntry, type SvmFile } from "@/lib/api";
-import type { SectionPatch } from "@/lib/setupAssistant";
+import { outcomeOf } from "@/lib/chassis/trial";
+import { moveKey, type LosingMoves, type SectionPatch } from "@/lib/setupAssistant";
 import { paramLabel } from "@/lib/setupParams";
 
 export type AdviceSource = "assistant" | "audit" | "coach" | "box";
@@ -99,6 +100,27 @@ export function signedGain(gain: number, lang = "fr"): string {
 /** Crans réellement bougés (après − avant), ou ceux conseillés si la version n'est pas lue. */
 export function movedSteps(f: Pick<AdviceFollow, "before" | "after" | "dir" | "steps">): number {
   return f.before != null && f.after != null ? f.after - f.before : f.dir * f.steps;
+}
+
+/**
+ * Réglages qui ont fait perdre du temps sur cette voiture et ce circuit : sens réellement
+ * bougé → perte (s). Le dernier essai jugé d'un même sens fait foi ; la pluie ne compte pas
+ * (une piste qui change fausse la comparaison). Pur.
+ */
+export function losingMoves(list: AdviceFollow[], car: string, circuit: string): LosingMoves {
+  const judged = list
+    .filter((f) => f.car === car && f.circuit === circuit && f.gain != null && !f.wet && (f.follow === "followed" || f.follow === "opposite"))
+    .sort((a, b) => (a.changed_at ?? a.given_at) - (b.changed_at ?? b.given_at));
+  const out = new Map<string, number>();
+  for (const f of judged) {
+    const moved = movedSteps(f);
+    if (!moved) continue;
+    const [section, key] = splitParam(f.param);
+    const id = moveKey(section, key, moved);
+    if (outcomeOf(f.gain!) === "worse") out.set(id, f.gain!);
+    else out.delete(id);
+  }
+  return out;
 }
 
 /**

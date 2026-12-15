@@ -138,7 +138,7 @@ export function buildLiveContext(data: LiveData): string {
     lines.push("");
     lines.push("## Fuel & strategy");
     lines.push(`Fuel: ${n(tel.fuel, 1, "L")} / ${n(tel.fuel_capacity, 1, "L")}`);
-    const strat = computeStrategy(s, p, tel, lapsBehindLeader(data));
+    const strat = computeStrategy(s, p, tel, lapsBehindLeader(data), data.standings);
     if (strat) {
       lines.push("--- STRATEGY COMPUTER (trust these numbers, do not re-derive them) ---");
       lines.push(strategyToText(strat));

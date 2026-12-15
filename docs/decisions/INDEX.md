@@ -79,3 +79,6 @@
 | D-78 | Studio 3D : silhouettes génériques par classe (Blender), rouge réservé au freinage sur la trajectoire (2026-12-14) | [D-78-studio-3d-silhouettes-par-classe.md](D-78-studio-3d-silhouettes-par-classe.md) |
 | D-79 | Studio 3D : un modèle par voiture, fait main d'après les images du jeu, couleur unie (BMW M4 GT3, Camaro NASCAR) (2026-12-14) | [D-79-studio-3d-modeles-par-voiture.md](D-79-studio-3d-modeles-par-voiture.md) |
 | D-80 | Studio 3D : la voiture bouge d'après la télémétrie (roues, suspensions), glisse de l'arrière estimée faute de lacet enregistré (2026-12-14) | [D-80-studio-3d-comportement-voiture.md](D-80-studio-3d-comportement-voiture.md) |
+| D-81 | Plus de voix Windows : Derek proposé (avec confirmation) dans la langue de l'app, plus de repli (2026-12-14) | [D-81-plus-de-voix-windows.md](D-81-plus-de-voix-windows.md) |
+| D-82 | Menu « Ce que dit ton ingénieur » : un interrupteur par type d'annonce, sécurité toujours active (2026-12-15) | [D-82-menu-des-types-d-annonces.md](D-82-menu-des-types-d-annonces.md) |
+| D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](D-83-premier-lancement-allege.md) |

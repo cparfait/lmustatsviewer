@@ -270,14 +270,15 @@ async function tourSuite() {
   await updateCloudVoice({ enabled: false });
   const { legacyFingerprint, speech } = await onboardingClipFingerprint("tourPlay", fr.tour.playVoice, "fr");
   eq(legacyFingerprint, undefined, "une ancienne piste de lancement ne valide pas la nouvelle prononciation");
-  eq(speech.includes("Leu ment ultimète"), true, "la piste de lancement prononce « Leu ment »");
+  eq(speech.includes("Leu Mant ultimeïte"), true, "la piste de lancement dit « leu man », Ultimate à l'anglaise");
+  const detected = await onboardingClipFingerprint("detected", fr.onboardingVoice.detected, "fr");
+  eq(detected.speech.includes("Leu Mant ultimeïte"), true, "l'écran de détection dit le nom du jeu pareil");
+  eq((await onboardingClipFingerprint("welcome", fr.onboardingVoice.welcome, "fr")).legacyFingerprint !== undefined, true, "les pistes sans le nom du jeu restent valables");
   plays = [];
-  configureVoice({ engine: "system" });
   narrate(tourText, "fr", { tag: "cartesia:enregistrement" } as unknown as AudioBuffer);
   await settle();
   await endPlayback();
-  eq(plays, ["cartesia:enregistrement"], "piste embarquée jouée sur la sortie audio même avec le moteur système");
-  configureVoice({ engine: "piper" });
+  eq(plays, ["cartesia:enregistrement"], "piste embarquée jouée sur la sortie audio");
 }
 
 function routeSuite() {
@@ -286,9 +287,13 @@ function routeSuite() {
   eq(localPronunciation("Drive-through pour excès de vitesse", "fr"), "draïve frou pour excès de vitesse", "drive-through dit « draïve frou » par Piper");
   eq(localPronunciation("Pénalité drive thru", "fr"), "Pénalité draïve frou", "drive thru aussi");
   eq(localPronunciation("Le Mans. Ton record aux 24 Heures du Mans", "fr"), "Le Mant. Ton record aux 24 Heures du Mant", "Le Mans dit « Le Mant » (« ment ») par Piper");
+  eq(localPronunciation("Lance Le Mans Ultimate.", "fr"), "Lance Leu Mant ultimeïte.", "Le Mans Ultimate : « leu man ultimeïte »");
+  eq(localPronunciation("Leuman ultimète et Leu ment ultimète", "fr"), "Leu Mant ultimeïte et Leu Mant ultimeïte", "graphies de normalizeForTts et de la visite rattrapées");
   eq(localPronunciation("Le spotter et les Spotters", "fr"), "Le sspotteur et les Sspotteurs", "spotter dit « spoteur »");
-  eq(localPronunciation("Tes widgets et le widget", "fr"), "Tes oui-gètes et le oui-gète", "widget dit « wigète », sans liaison");
+  eq(localPronunciation("Tes widgets et le widget", "fr"), "Tes oui-djètes et le oui-djète", "widget dit « widgète », sans liaison");
   eq(localPronunciation("Les overlays, l'overlay, Overlays", "fr"), "Les oveurlait, l'oveurlait, Oveurlait", "overlay dit « oveurlait »");
+  eq(localPronunciation("Les oveurlaid.", "fr"), "Les oveurlait.", "graphie « oveurlaid » de normalizeForTts rattrapée");
+  eq(localPronunciation("Relie l'app à OBS.", "fr"), "Relie l'app à hoh-bé-hesse.", "OBS dit « oh-bé-hesse », sans liaison");
   eq(localPronunciation("Tes setups et ton setup", "fr"), "Tes setup et ton setup", "setups : s du pluriel muet");
   eq(localPronunciation("Environ 60 Mo, 1,8 Mo. Mode", "fr"), "Environ 60 M.O, 1,8 M.O. Mode", "Mo dit « M.O » après un nombre seulement");
   eq(localPronunciation("The spotter widgets", "en"), "The spotter widgets", "mots anglais : FR seulement");
@@ -298,6 +303,14 @@ function routeSuite() {
   eq(localPronunciation("Le mode expert, une note, des roses.", "fr"), "Le mode expert, une note, des roses.", "singulier et autres finales inchangés");
   eq(localPronunciation("Game modes", "en"), "Game modes", "règle -odes : FR seulement");
   eq(localPronunciation("On the podium at Le Mans", "en"), "On the podium at Le Mans", "règles FR seulement");
+  // Étude de diction (2026-12-15) : graphies choisies à l'écoute.
+  eq(localPronunciation(normalizeForTts("Je suis ton ingénieur dans LMU Stats Viewer.", "fr"), "fr"), "Jeu suis ton ingénieur dans L M U State vioueur.", "LMU Stats Viewer après normalizeForTts");
+  eq(localPronunciation("Mémoire de LMU, rien en ABS, UAC et JSON.", "fr"), "Mémoire de L M U, rien en A B S, U A C et Djizaune.", "sigles épelés, JSON « djizaune »");
+  eq(localPronunciation("L'undercut, l'Overcut, les tokens, Replays, un stint, le dashboard, le chat, la BoP.", "fr"), "L'eun-deur-keutt, l'Oh-veur-keutt, les tokeun, Riplay, un stinnte, le dashbord, le tchate, la Bope.", "mots anglais : graphies retenues, majuscule gardée, pluriel muet");
+  eq(localPronunciation("Windows, OpenAI, Anthropic, YouTube, Cartesia, Derek, Piper, Allan.", "fr"), "Ouine-dauze, Ho-peune hé-aïe, Antropique, Ioutube, Cartésia, Dé-rèque, Paillepeur, Allane.", "noms de services et de voix");
+  eq(localPronunciation("Circuit de la Sarthe : Toyota, Aston Martin, Glickenhaus, McLaren, Lexus.", "fr"), "Circuit de la Sarte : Toh-yota, Asstonne Martine, Glickeunhaus, MacLaren, Lexusse.", "circuit et marques");
+  eq(localPronunciation("Martin, P3. Un achat. Le chateau.", "fr"), "Martin, P3. Un achat. Le chateau.", "mots voisins intacts (Martin seul, achat)");
+  eq(localPronunciation("LMU replay on Windows", "en"), "LMU replay on Windows", "graphies de l'étude : FR seulement");
   eq(normalizeForTts("Pénalité drive-through", "fr"), "Pénalité drive-through", "texte des voix Cartesia inchangé (paquet de voix)");
   eq(normalizeForTts("Drive-through penalty", "en"), "Drive-through penalty", "anglais inchangé");
   eq(

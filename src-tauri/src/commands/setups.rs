@@ -687,7 +687,10 @@ pub(crate) fn scan_setups_in(lmu_path: &str, db: &DbState) -> Result<Vec<SetupGr
                     continue;
                 }
             };
-            let (content, _) = decode_svm_bytes(&bytes);
+            let (mut content, _) = decode_svm_bytes(&bytes);
+            if let Some(clean) = clean_arrow_notes(&svm_path, &content) {
+                content = clean;
+            }
             let parsed = match parse_svm(&content) {
                 Ok(p) => p,
                 Err(_) => {
@@ -1516,6 +1519,60 @@ fn one_line_notes(notes: &str) -> String {
         .to_string()
 }
 
+/// Texte d'une note sans flèche ni signe typographique hors Latin-1 (« ← #24 » → « (#24) »,
+/// « − » → « - », « œ » → « oe ») : un tel caractère pourrait empêcher le jeu d'afficher le
+/// setup (non vérifié). Une écriture sans équivalent simple (japonais, cyrillique…) est gardée.
+fn plain_note_text(notes: &str) -> String {
+    let mut out = String::with_capacity(notes.len());
+    let mut rest = notes;
+    while let Some(c) = rest.chars().next() {
+        let after = &rest[c.len_utf8()..];
+        if c == '←' {
+            if let Some(num) = after.trim_start().strip_prefix('#') {
+                let len = num.bytes().take_while(u8::is_ascii_digit).count();
+                if len > 0 {
+                    out.push_str(&format!("(#{})", &num[..len]));
+                    rest = &num[len..];
+                    continue;
+                }
+            }
+        }
+        match c {
+            _ if (c as u32) <= 0xFF => out.push(c),
+            '←' | '→' | '•' => out.push('-'),
+            '…' => out.push_str("..."),
+            '“' | '”' | '„' => out.push('\''),
+            '\u{202F}' | '\u{2009}' => out.push(' '),
+            _ => {
+                // Même table que les noms de fichiers ; « Setup » = aucun équivalent.
+                let plain = ascii_file_name(&c.to_string());
+                if plain == "Setup" { out.push(c) } else { out.push_str(&plain) }
+            }
+        }
+        rest = after;
+    }
+    out
+}
+
+/// Retire la flèche « ← » des notes écrites par une ancienne version de l'app. Seule la
+/// ligne `Notes=` change ; la date du fichier est gardée (sinon le setup passerait pour
+/// modifié depuis son dernier tour). Renvoie le nouveau texte s'il a été écrit.
+fn clean_arrow_notes(path: &Path, content: &str) -> Option<String> {
+    let clean: String = content
+        .split_inclusive('\n')
+        .map(|l| if l.trim_start().starts_with("Notes=") && l.contains('←') { plain_note_text(l) } else { l.to_string() })
+        .collect();
+    if clean == content {
+        return None;
+    }
+    let modified = fs::metadata(path).and_then(|m| m.modified()).ok();
+    write_svm_atomic(path, &clean, true).ok()?;
+    if let Some(m) = modified {
+        let _ = fs::File::options().write(true).open(path).and_then(|f| f.set_modified(m));
+    }
+    Some(clean)
+}
+
 /// `//VEH=` réduit à `\Vehicles\…` : le chemin d'installation du jeu peut contenir le
 /// nom de la session Windows. `None` si le chemin ne passe pas par `Vehicles`.
 pub(crate) fn public_veh_path(p: &str) -> Option<String> {
@@ -1822,7 +1879,7 @@ fn find_template_svm(
 /// et sans `//` (`one_line_notes`) : un saut de ligne ou un `//` dans la note
 /// abîmerait la ligne `Notes=` du fichier.
 fn upsert_general_notes(svm: &mut SvmFile, notes: &str) {
-    let quoted = format!("\"{}\"", one_line_notes(notes).replace('"', "\\\""));
+    let quoted = format!("\"{}\"", plain_note_text(&one_line_notes(notes)).replace('"', "\\\""));
     let section = svm
         .sections
         .iter_mut()
@@ -2429,6 +2486,15 @@ RWSetting=0 // test");
     }
 
     #[test]
+    fn notes_lose_arrows_and_typographic_signs() {
+        use super::plain_note_text as p;
+        assert_eq!(p("Base V2 ← #24 : Barre avant −1 · l’avant"), "Base V2 (#24) : Barre avant -1 · l'avant");
+        assert_eq!(p("Coach ← Base neutre : cœur…"), "Coach - Base neutre : coeur...");
+        assert_eq!(p("Réglage été"), "Réglage été");
+        assert_eq!(p("雨 ← "), "雨 - ");
+    }
+
+    #[test]
     fn notes_survive_a_write_parse_round_trip() {
         let mut svm = parse_svm("VehicleClassSetting=\"GT3\"\n[GENERAL]\nNotes=\"\"\n[REARWING]\nRWSetting=7//7.0 deg\n").unwrap();
         super::upsert_general_notes(&mut svm, &one_line_notes("a // b\nc"));
@@ -2527,6 +2593,29 @@ mod rescan_tests {
             .unwrap();
         assert_eq!(gone, 0, "B.svm supprimé du disque doit quitter la base");
         assert!(id_of(&db, "C.svm") > b);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Une note « ← #id » d'une ancienne version est nettoyée au scan, sans toucher au
+    /// reste du fichier ni à sa date.
+    #[test]
+    fn rescan_removes_arrows_from_notes() {
+        let root = game_dir("arrows");
+        let a = svm(&root, "A.svm");
+        let text = "VehicleClassSetting=\"GT3\"\r\n[GENERAL]\r\nNotes=\"A ← #24 : TC −1\"\r\n[REARWING]\r\nRWSetting=7//7.0 deg\r\n";
+        fs::write(&a, text).unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+        fs::File::options().write(true).open(&a).unwrap().set_modified(old).unwrap();
+        let before = fs::metadata(&a).unwrap().modified().unwrap();
+        let db = crate::db::state_from(crate::db::open_test_db());
+        scan_setups_in(&root.to_string_lossy(), &db).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), text.replace("← #24", "(#24)").replace('−', "-"));
+        assert_eq!(fs::metadata(&a).unwrap().modified().unwrap(), before, "date gardée");
+        let json: String = get_conn(&db)
+            .unwrap()
+            .query_row("SELECT content_json FROM setups", [], |r| r.get(0))
+            .unwrap();
+        assert!(json.contains("(#24)") && !json.contains('←'));
         let _ = fs::remove_dir_all(&root);
     }
 

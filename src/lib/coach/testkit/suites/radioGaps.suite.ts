@@ -25,13 +25,13 @@ import { TrackIncidentWatch, lapDelta, sectorOf } from "@/lib/engineer/trackInci
 import { HARD_CONTACT, RIVAL_HIT_CONTACT, concerns, parseGameEvent, parseGameEvents, penaltyCause, penaltyType } from "@/lib/engineer/gameEvents";
 import { RivalTyreWatch, TyreStockWatch } from "@/lib/engineer/rivalTyres";
 import { closestRival, compareSectors, SectorDuelCaller } from "@/lib/engineer/sectorDuel";
-import { gridBrief } from "@/lib/engineer/gridBrief";
+import { gridBrief, gridSlot } from "@/lib/engineer/gridBrief";
 import { classifyStop, StopLog, type StopEntry } from "@/lib/engineer/stopReason";
 import { saveAlternative } from "@/lib/engineer/pitWindow";
 import { FcyPrepWatch, FCY_COUNT_AFTER_S, StartCountdownWatch, TrackGripWatch } from "@/lib/engineer/raceDirector";
 import { parseGameMessage } from "@/lib/engineer/gameMessages";
 import { phraseFits, speechSeconds } from "@/lib/engineer/focus";
-import { DaylightWatch, HeadlightWatch, RubberWatch, hourOfDay, isNightHour, DAYLIGHT_HOLD_S, HEADLIGHTS_HOLD_S, RUBBER_HOLD_S } from "@/lib/engineer/daylight";
+import { DaylightWatch, HeadlightFlashWatch, HeadlightWatch, RubberWatch, hourOfDay, isNightHour, DAYLIGHT_HOLD_S, HEADLIGHTS_HOLD_S, RUBBER_HOLD_S } from "@/lib/engineer/daylight";
 import { classOf } from "@/lib/engineer/policy";
 import { normalize, parsePitCommand, route } from "@/lib/engineer/router";
 import { GO_HOLD_S, mutedPass } from "@/lib/engineer/rejoin";
@@ -545,7 +545,7 @@ export function run(): void {
 
   section("gridBrief");
   {
-    const strat = (fuelPerLap: number, left: number) => ({ fuelPerLap, sessionLapsLeft: left }) as unknown as StrategySnapshot;
+    const strat = (fuelPerLap: number, left: number) => ({ fuelPerLap, sessionLapsLeft: left, lapsToCover: left }) as unknown as StrategySnapshot;
     const setup = (o: Partial<RestLoadedSetup>) => ({ name: "", folder: "Spa", file: "Race", unsaved: false, ...o }) as RestLoadedSetup;
     const wheels = (p: number[]) => p.map((pressure) => ({ pressure }) as LiveWheel);
     eq(gridBrief({ strat: strat(3, 20), fuelL: 62, reserveLaps: 1, setup: null, wheels: null }), [{ kind: "fuelTight" }], "essence juste");
@@ -737,6 +737,39 @@ export function run(): void {
       { kind: "penalty", type: "driveThrough", cause: "blueIgnored" }, "bleus inchangés");
     eq(penaltyCause("Unsafe Release"), "unsafeRelease", "flux d'événements : unsafe release");
     eq(penaltyCause("Virtual Energy"), "virtualEnergy", "flux d'événements : énergie virtuelle");
+  }
+
+
+  section("1.5 — place sur la grille au tour de formation");
+  {
+    const st = (pos: number, cp: number, cls: string, me = false) => ({ is_player: me, position: pos, class_position: cp, vehicle_class: cls });
+    eq(gridSlot([st(1, 1, "GT3"), st(2, 2, "GT3", true)]), { p: 2, c: null }, "une classe : place au général seule");
+    eq(gridSlot([st(1, 1, "Hyper"), st(5, 2, "GT3", true)]), { p: 5, c: 2 }, "multiclasse : place dans la classe en plus");
+    eq(gridSlot([st(1, 1, "Hyper", true), st(5, 1, "GT3")]), { p: 1, c: null }, "même place au général et en classe : dite une fois");
+    eq(gridSlot([st(0, 0, "GT3", true)]), null, "position inconnue : rien");
+    eq(gridSlot([st(1, 1, "GT3")]), null, "pas de joueur : rien");
+  }
+
+  section("1.5 — appels de phares répétés");
+  {
+    const w = new HeadlightFlashWatch();
+    const at = (nowS: number, on: boolean, o: { speedKmh?: number; inPits?: boolean } = {}) =>
+      w.update({ nowS, headlights: on, speedKmh: o.speedKmh ?? 150, inPits: o.inPits ?? false });
+    let fired = 0;
+    for (let k = 0; k < 3; k++) fired += Number(at(k * 2, false)) + Number(at(k * 2 + 1, true));
+    eq(fired, 0, "3 appels en 6 s : rien (signaler un dépassement est normal)");
+    ok(!at(7, false) && at(8, true), "4e appel en 10 s : rappel");
+    let again = 0;
+    for (let k = 0; k < 8; k++) again += Number(at(20 + k * 2, false)) + Number(at(21 + k * 2, true));
+    eq(again, 0, "pas de second rappel avant 2 min");
+    w.reset();
+    let pits = 0;
+    for (let k = 0; k < 6; k++) pits += Number(at(k * 2, false, { inPits: true })) + Number(at(k * 2 + 1, true, { inPits: true }));
+    eq(pits, 0, "dans les stands : rien");
+    w.reset();
+    let lit = 0;
+    for (let k = 0; k < 20; k++) lit += Number(at(k, true));
+    eq(lit, 0, "phares allumés en continu : rien");
   }
 
 }

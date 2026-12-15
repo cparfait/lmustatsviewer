@@ -95,6 +95,11 @@ export function formatTime(
   return `${min}:${sec.toFixed(3).padStart(6, "0")}`;
 }
 
+/** Temps de secteur : secondes à trois décimales, ou m:ss.fff au-delà d'une minute. */
+export function formatSector(v: number): string {
+  return v >= 60 ? formatTime(v) : v.toFixed(3);
+}
+
 /** Formate un secteur exprimé en secondes : `ss.mmm`. */
 export function formatSectorSeconds(
   seconds: number | null | undefined

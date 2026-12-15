@@ -158,6 +158,8 @@ export function run(): void {
     const r = recommend(svm, "understeer", "entry", "slow");
     eq(r.map((x) => [x.lever, x.dir]), [["frontArb", -1], ["diffCoast", -1], ["rearBrake", 1]], "sous-virage entrée lent : chaîne ordonnée, 3 au plus");
     eq(recommend(svm, "understeer", "entry", "fast").map((x) => x.lever).includes("frontWing"), false, "aileron figé (N/A) écarté");
+    eq(recommend(svm, "frontLocking", "entry", "slow").map((x) => [x.lever, x.dir]), [["rearBrake", 1]], "blocage avant : répartition vers l'arrière");
+    eq(recommend(svm, "brakeInstability", "entry", "slow")[0].dir, -1, "arrière instable : répartition vers l'avant");
     const ov = recommend(svm, "oversteer", "mid", "slow");
     ok(ov[ov.length - 1].lever === "rearArb" && ov[ov.length - 1].atLimit, "barre AR déjà à 0 : en butée, rangée en dernier");
     const withBounds = recommend(svm, "understeer", "mid", "slow", [{ key: "VM_FRONT_ANTISWAY", value: 4, min: 0, max: 8, text: "120 N/mm" }]);

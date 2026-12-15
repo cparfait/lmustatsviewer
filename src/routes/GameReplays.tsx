@@ -313,7 +313,7 @@ export default function GameReplays() {
       )}
 
       {confirm && (
-        <Modal label={t("gameReplay.trashTitle")} onClose={() => setConfirm(null)} className="p-4">
+        <Modal label={t("gameReplay.trashTitle")} onClose={() => setConfirm(null)} speech={false} className="p-4">
           <ModalCard size="sm">
             <ModalHeader icon={Trash2} title={t("gameReplay.trashTitle")} onClose={() => setConfirm(null)} />
             <ModalBody className="space-y-2 text-sm">

@@ -13,7 +13,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function PageSkeleton({ stats = 6, rows = 8 }: { stats?: number; rows?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-label={t("pageLoading.label")} className="flex flex-col gap-6">
+    <div role="status" data-page-skeleton aria-label={t("pageLoading.label")} className="flex flex-col gap-6">
       <Skeleton className="h-8 w-64" />
       {stats > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 overflow-hidden rounded-lg border border-border bg-card">

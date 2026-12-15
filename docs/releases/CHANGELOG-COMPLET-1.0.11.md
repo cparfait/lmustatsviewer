@@ -1,0 +1,614 @@
+# 1.0.11 — liste complète des modifications (français)
+
+> Copie du 2026-12-15, avant le résumé de `src/lib/changelog.ts`. Ne pas tenir à jour : le détail vit dans `SUIVI-JOURNAL.md`.
+
+## Changements (53)
+
+- Voix de secours : proposée seulement avec Allan, au choix entre Derek et Nina.
+- Régie tablette : l'aide précise qu'elle marche aussi sur smartphone.
+- Choix de la voix : le personnage ne grossit plus sur sa carte.
+- Premier lancement : seuls la voix de l'ingénieur et ton nom de pilote sont demandés. Le reste se règle dans Config.
+- Coach IA et régie tablette : éteints tant que tu ne les actives pas, aussi lors d'une mise à jour. Si tu t'en sers déjà, rien ne change.
+- Premier lancement : seul ton nom de pilote est proposé, plus ceux de tes adversaires en ligne.
+- Visite guidée : elle attend la fin de l'animation de lancement, et la quitter te ramène sur Records.
+- Derek, Nina et Allan changent de tenue. Visite guidée : Nina la présente avec sa voix si tu l'as choisie. Plus de page qui clignote au chargement entre deux étapes.
+- Classements de la communauté : invitation plus courte, avec tes secteurs et l'écart au 1er. Les sessions passées sont incluses ; l'anonymat se règle dans Config.
+- Après une mise à jour : une fenêtre de bienvenue liste quelques nouveautés en bref. Le détail reste dans le journal complet.
+- Visite guidée : elle s'ouvre aussi après chaque mise à jour.
+- Voix de l'ingénieur : ingénieur allumé, la voix manquante se télécharge sans question ; une fenêtre montre juste l'avancement.
+- Ingénieur : un menu « Ce que dit ton ingénieur » coupe ou garde chaque type d'annonce : temps au tour (tous, records, aucun), delta, secteurs, météo, trafic, conseils de blocage… La sécurité reste toujours active.
+- Classements : le filtre Version propose toutes les versions du jeu ayant des temps classés (1.50, 1.42…), et plus seulement celles de vos sessions ; il est désormais séparé de celui du tableau de bord.
+- Classements : une seule image par pilote, avec le drapeau du pays sur le coin de l'avatar ; initiales s'il n'y a pas d'avatar.
+- Classements : un clic sur votre écart au 1er ouvre la session de votre meilleur tour.
+- Bascule clair / sombre : le nouveau thème s'étend en cercle depuis le bouton.
+- Voix de l'app en français : mots anglais, sigles et noms de marques mieux prononcés (replay, undercut, LMU, Windows, Toyota…).
+- Test de l'ingénieur : seulement quelques questions à essayer, sans défilement.
+- Communauté : « Rester anonyme » est de nouveau décoché quand on réactive le partage. Les voix s'appellent désormais simplement la voix de l'app ou la voix IA en ligne.
+- Guide du Coach IA, étape 2 : l'option gratuite est la locale, sur ton PC (PC puissant) ; puis les fournisseurs payants.
+- Fenêtres lues à voix haute : seules les fenêtres d'explication (guides, aides, invitations) se lisent encore à l'ouverture. Les fenêtres de travail, les confirmations, le Coach IA et les Nouveautés se taisent ; l'installation d'un circuit modé reste lue.
+- Réglages : la recherche se réduit à une loupe et s'élargit au clic.
+- Accueil des réglages : l'aide cite désormais la carte Scènes OBS, pour les streamers.
+- Pied de page : le lien GitHub disparaît.
+- Widgets par adresse : « Fond opaque » rend désormais le widget lui-même entièrement opaque ; la page autour reste transparente.
+- OBS : la connexion ne se coupe plus toutes les quelques secondes.
+- Overlays : OBS tient dans une seule carte, en trois étapes : relier OBS, créer les scènes avec le jeu et tes widgets, choisir la scène de chaque moment. Un bouton OBS en haut de la page y mène ; la carte s'ouvre d'elle-même quand OBS est activé.
+- Sessions : la colonne Niveau se trie comme les autres.
+- Logos des marques : ceux du jeu, au même format carré pour toutes ; en grand sur la page d'une voiture dans Setups.
+- Overlays : OBS s'allume et se coupe directement dans l'en-tête de son bloc.
+- Vue d'ensemble des réglages : une carte Scènes OBS quand elles sont activées, avec la connexion et la scène en cours.
+- Éditeur de setup : la fenêtre n'est plus lue à voix haute.
+- Menu : entrées dans la police des titres ; l'Aide passe dans le pied de page pour faire de la place.
+- Titres : même police et trois tailles sur toutes les pages et fenêtres.
+- Overlays : barre plus claire, avec un bloc Profil nommé (Enregistrer, Nouveau) et des boutons renommés En jeu, Apparence et Placer à l'écran.
+- Stratégie : une étape à la fois, avec un bandeau « À faire maintenant » qui dit quoi faire ensuite ; le plan de course montre ses réglages à gauche et le résultat à droite.
+- Télémétrie : la vue classique est rangée en trois onglets, Tour, Où je perds et Voiture ; cartes des pneus redessinées.
+- Studio 3D de la télémétrie : une voiture modélisée, un tracé lissé et le relief du circuit à l'échelle réelle.
+- Fenêtre d'aide simplifiée et élargie, sans défilement ; menu du haut réordonné (Live après Overlays) ; la page Live distingue « partie en pause » et « jeu non lancé ».
+- Nouveau style : titres dans la police du jeu, chiffres regroupés en un bandeau, tableaux plus lisibles dont les noms de colonnes restent visibles au défilement.
+- Thèmes : quatre familles (Classique, Contrasté, Feutré, Le Mans), chacune en clair et en sombre ; le bouton de l'en-tête passe seulement de l'un à l'autre. Le Mans est le thème des nouvelles installations.
+- Navigation : Ctrl+K ouvre « Aller à… » (pages, dernières sessions, réglages), Alt+1…0 ouvre les pages du menu, et le retour garde ta position dans la page.
+- Profil : il s'ouvre en cliquant sur ton nom en haut à droite ; un second clic ramène à la page d'avant.
+- Profil : nouvelle présentation, avec de grandes tuiles pour ta carrière et chaque mode, tes dernières courses avec le tracé du circuit et tes voitures listées comme dans le jeu ; tout mène aux séances correspondantes.
+- Studio de télémétrie : carte en 3D avec le relief du circuit et une caméra qui suit la voiture (la 2D reste disponible).
+- Studio 3D : caméras poursuite, hélico, TV et embarquée, souris pour tourner et zoomer autour de la voiture, vitesse affichée au-dessus d'elle, trajectoire colorée par pédales, vitesse, rapport ou temps gagné et perdu (freinage toujours en rouge).
+- Studio 3D : une silhouette de voiture par classe, roues qui tournent et braquent, repères de freinage pour toi et la référence, vibreurs et lignes de secteur, fantôme au même instant ou au même endroit, virage en boucle, clic sur la piste pour y aller.
+- Studio 3D : la BMW M4 GT3 et la Camaro NASCAR ont désormais leur propre modèle, en couleur unie.
+- Studio 3D : la voiture et le fantôme bougent selon la télémétrie : blocages et patinage des roues, roulis et tangage, glisse de l'arrière (estimée).
+- Télémétrie : la page s'ouvre toujours sur la vue classique ; le bouton 3D de la carte ouvre désormais le Studio 3D.
+- Images des voitures : celle du jeu est récupérée pour toutes les voitures dès que le jeu est lancé, chaque voiture garde ainsi son aileron.
+- Accueil : meilleure progression, meilleur résultat, podiums, victoires et top 10 séparent désormais en ligne et week-end.
+
+## Ajouts (199)
+
+- Derek et Nina : deux voix d'ingénieur naturelles, gratuites et sans internet.
+- Arrêt au stand à la voix : donne ton ordre, l'ingénieur le relit, dis « oui ».
+- Overlays refondus : page plus simple, profils tout faits, réglages à l'écran et nouveaux widgets.
+- Setups : un clic charge un setup dans le garage du jeu.
+- Replays du jeu : regarde-les depuis l'app et saute d'un incident à l'autre.
+- Nouvelles langues : portugais du Brésil et du Portugal, dans l'app et pour l'ingénieur.
+- Overlays : feux de départ et vitesse des stands, gommes de chaque voiture, voitures en piste par classe, deltas en plus, alerte voiture rapide au radar, carte zoomée sur ta voiture, fin de course au temps estimée, et nouveau widget de notes de piste.
+- Overlay pneus : les couleurs suivent la température idéale donnée par le jeu pour la gomme montée. Overlay aides : certains crans sont nommés comme dans le jeu (P3, 1.5 %F).
+- Comparaison de setups : les réglages identiques écrits autrement ne comptent plus comme des écarts, et les réglages sans effet sont masqués.
+- Diagnostic PC : indique si le jeu enregistre les replays, explique les problèmes du dernier journal du jeu et vérifie le retour de force de ton volant.
+- Les courses en ligne coupées par une reconnexion sont reliées : passage d'une partie à l'autre et bilan d'ensemble.
+- Image à partager d'une séance ou du meilleur tour, à copier ou enregistrer en PNG.
+- Anecdotes de carrière dans le profil : course la plus régulière, plus longue série sans incident, plus belle remontée…
+- Positions en course : graphe tour par tour de tout le plateau dans l'onglet Stratégie, ta voiture en évidence.
+- Virages en télémétrie : fige le découpage d'un circuit sur un tour propre, même numérotation d'un tour et d'une séance à l'autre.
+- Export MoTeC : enregistre un tour ou une séance de télémétrie en fichier .ld pour MoTeC i2.
+- Fiabilité : l'app n'interroge plus le jeu pendant les écrans de chargement.
+- Replays du jeu : regarde-les depuis l'app et saute d'un incident au bon moment, sur la bonne voiture.
+- OBS : un bouton crée les six scènes (capture du jeu, overlays de l'app placés) et les relie aux moments de la séance.
+- Voix : la voix de Windows disparaît. Quand tu allumes l'ingénieur de course, l'app télécharge Derek dans ta langue ; les joueurs qui ne s'en servent pas ne téléchargent rien.
+- Classes : l'app et le site reprennent les noms du jeu (Hypercar, LMGT3, LMGTE).
+- Ingénieur de course : ta place sur la grille au tour de formation, et un rappel quand tu fais trop d'appels de phares.
+- Coach IA : l'analyse de la séance s'appuie maintenant sur les faits de chaque contact enregistré en direct, sans jamais juger la faute.
+- Nouvel overlay Carte par classe : le tour en ligne droite, une voie par classe.
+- Coach virage : sur les circuits sans numérotation officielle, les virages suivent l'ordre du tour, comme les notes vocales.
+- Contacts : chacun, enregistré en direct, a maintenant ses faits (autre voiture, rapprochement, freinage, drapeau bleu, hors piste) dans les temps forts de la séance.
+- Nouvel overlay Repère de freinage : une barre se remplit avant le point de freinage de ta référence.
+- Bip de passage de rapport : un bip, en option, quand le régime atteint 97 % du maximum.
+- Courses au temps : l'overlay Séance donne les tours restants du leader et le carburant pour finir, avec ta marge.
+- Notes de piste : l'ingénieur peut lire tes notes écrites à l'approche de chacune.
+- Overlay Pneus : chaque pneu affiche sa propre gomme, lue dans le jeu.
+- Overlay Delta : la grande barre peut suivre la première référence cochée (séance, relais, dernier tour ou record).
+- Télémétrie : la photo de la voiture s'affiche à côté de son nom.
+- Images des voitures : l'app embarque désormais les rendus du jeu pour 33 voitures.
+- Volants : la Toyota TR010, l'ADESS AD25 et les versions Evo 2026 (BMW M Hybrid V8, Ferrari 296, Ford Mustang, Porsche 911 GT3 R) ont maintenant leur propre volant.
+- Radio : le tour annulé n'est annoncé que si l'annulation tient, et une place seulement une fois gardée (fini « gagnée » puis « perdue » dans un roue dans roue).
+- Endurance : quand tu reprends le volant, l'ingénieur fait un point rapide : place, essence, pneus, dégâts, prochain arrêt, écarts et pluie.
+- Virages muets : dis « silence au virage 3 » et l'ingénieur garde ses annonces pour la sortie (sécurité et spotter parlent toujours) ; la liste se gère dans les réglages.
+- Questions à la voix : « merci chef », « tu m'entends bien ? », « la 7 ? », « répète ce que tu as dit sur les pneus » et « tu aurais dû me prévenir » ont une réponse directe, sans IA.
+- Demandes hors sujet (blagues, poèmes, politique, autres sports) : réponse courte, sans appel à l'IA.
+- Boîte de vitesses : en GT3 et LMP3 (rapports fixes), l'ingénieur fait un simple constat ; ailleurs, il précise que ça se règle au garage.
+- Menu des stands : rien n'est modifié quand un coéquipier ou l'IA conduit, et l'ingénieur le dit.
+- Feuille de stratégie : l'essence et l'énergie mesurées en essais tiennent compte du multiplicateur de consommation de la course.
+- Nouveau réglage radio : l'ingénieur attend que tes amis aient fini de parler sur Discord, TeamSpeak ou Mumble (désactivé par défaut).
+- Scènes OBS automatiques pour les streamers : l'app change la scène d'OBS selon la séance (menus, garage, piste, replay, damier, pause) et rend la main dès que tu changes toi-même.
+- Météo en ligne : la prévision de pluie du jeu n'est plus présentée comme sûre ; elle est tue si le temps observé la contredit, sinon dite « pluie possible ».
+- Conseils de setup suivis : la fiche d'un setup dit si un conseil de l'app a été appliqué (dans le bon sens, à l'inverse ou pas du tout) et ce que ton rythme y a gagné.
+- Ordres au stand : quand un ordre ne passe qu'en partie, l'ingénieur dit ce que le jeu a pris et ce qui manque.
+- Nouveau réglage : couper le directeur de course et le spotter du jeu pendant la séance ; leurs réglages reviennent à la fermeture de l'app.
+- Coach IA : plus de cause confirmée sans preuve ni de « d'après mes données », « en temps ou en tours ? » quand l'unité ne va pas, aucune phrase contraire aux dégâts, pénalités ou pneus mesurés, et des réponses plus courtes en roulant.
+- Fiabilité : si la page de l'app se fige en course, elle se recharge d'elle-même ; les erreurs inattendues et les arrêts brutaux sont notés au journal.
+- Les images de la BMW M4 Evo et de la Ferrari 296 Evo s'affichent enfin.
+- Coach : les demandes de setup sont reconnues sur Paul Ricard, Silverstone, Barcelone, Daytona et Laguna Seca.
+- Carte des contacts : bleu pour un pilote, violet pour le décor, aussi dans la liste ; un clic sur un point surligne sa ligne.
+- Classements : les secteurs du tour record s'affichent sous le temps du record.
+- Courses en ligne : l'app relève elle-même le carburant et l'usure à chaque tour, le débrief et l'onglet Stratégie ne sont plus vides en multijoueur.
+- Onglet Stratégie : les arrêts de toutes les voitures, avec le temps dans la voie et le temps à l'arrêt.
+- Onglet Incidents : la carte de tes contacts, pour la séance ou toutes tes séances sur le circuit, et les pilotes les plus à risque du plateau.
+- Ingénieur : prévient quand un pilote qui touche beaucoup est juste devant ou derrière, par son nom ou son numéro, jamais au premier tour (option, désactivée par défaut).
+- Ingénieur : « Combien de temps pour réparer ? » ou « L'arrêt dure combien ? » donne la durée prévue de l'arrêt et le travail au menu des stands.
+- Ingénieur : à l'entrée des stands, il annonce la durée de l'arrêt et ce que l'équipe va faire (réparations, pneus, carburant ou énergie).
+- Overlays : deux nouveaux widgets, « Arrêt au stand » (affiché seulement quand l'arrêt approche : durée, traversée de la voie, tours après le plein) et « Trafic » (qui tu vas rattraper et qui va te rattraper, en tours).
+- Overlays : quand l'arrêt approche, la carte et le classement peuvent montrer où tu ressortirais, et le widget Carburant ce qu'il faut économiser pour tenir 1, 2 ou 3 tours de plus (options, désactivées par défaut).
+- Fiche de séance, onglet Stratégie : un tableau relais par relais avec gommes, rythme et sa tendance, carburant par tour, usure des pneus et temps perdu à chaque arrêt.
+- Page Setups : « Importer un fichier… » installe les setups d'un .svm ou d'un .zip, circuit deviné d'après le nom ; un setup supprimé part désormais dans la Corbeille.
+- Débrief de session : un score de sécurité sur 100, tiré de tes contacts, de tes points de limites de piste et des drive-through ou stop-and-go reçus.
+- Page Télémétrie : un tuto explique comment activer l'enregistrement de la télémétrie dans LMU (automatique ou avec une touche) et où vont les fichiers.
+- Les fenêtres d'aide (« Comment ça marche ? » de chaque menu de la Config) prennent le style des guides, en liste courte ; la voix des fenêtres ne lit jamais les titres ni la barre du bas.
+- Toutes les fenêtres de l'app sont lues à voix haute, dans la langue de l'interface ; un bouton haut-parleur dans leur en-tête coupe le son, choix retenu. Circuits non officiels : la section se replie en une ligne avec un interrupteur On/Off (Off remet d'abord les fichiers d'origine du jeu si un circuit est actif), une courte explication au premier allumage avec une alerte quand les circuits visent une autre version du jeu, et « Vérifier les mises à jour » remplace « Télécharger » pour les circuits installés.
+- Au démarrage d'une séance dans le jeu, une petite carte propose de passer sur la page Live (désactivable dans les Préférences).
+- Circuits non officiels (Configuration, Le jeu et moi) : installez un circuit modé depuis son dossier, puis revenez aux fichiers d'origine du jeu, ou remettez le dernier circuit, d'un interrupteur dans la vue d'ensemble de la Configuration. L'app liste aussi les circuits modés déjà présents dans le jeu, avec leur version, et passe de l'un à l'autre d'un clic. Le .zip d'un mod s'importe directement. Chaque mod connu indique la version du jeu pour laquelle il a été fait et un lien vers sa page pour les mises à jour.
+- Page Coach IA : vos discussions sont gardées dans un historique sur ce PC, à rouvrir pour continuer, à supprimer une par une ou toutes d'un coup.
+- Régie tablette : l'activer sans aucune tablette affiche un QR code pour en ajouter une, fermé dès que la tablette se connecte. Le bouton + de sa carte le rouvre pour en ajouter une autre.
+- Radio : une question que l'ingénieur ne reconnaît pas passe par l'IA, qui choisit seulement le sujet ; la réponse et ses chiffres viennent toujours des données en direct.
+- Ingénieur IA : réponse plus complète voiture à l'arrêt ou sur « explique », consigne et chiffres adaptés à chaque sujet, et variables ({{pilote}}, {{voiture}}, {{circuit}}…) dans votre prompt personnalisé.
+- Revue radio : une section « Ta radio » liste les échanges qui ont accroché (dictée douteuse, redite, sans réponse) avec jusqu'à 3 conseils pour parler à l'ingénieur.
+- Radio : « on est à quel tour ? », « j'ai combien d'avance ? », « on est en tête ? » et « il est où le 7 ? » sont compris, et les Hypercar ont leur réponse « essence » en énergie virtuelle.
+- Radio : « combien d'essence pour 20 tours ? » ou « pour 45 minutes ? » répond maintenant pour cet horizon, pas pour la fin de course.
+- Coach IA : le coach a maintenant sa mascotte, en tête de la fenêtre et pendant qu'il prépare sa réponse.
+- Radio : un micro muet ou une écoute en panne est maintenant dit à la radio, un appui de moins d'un quart de seconde est ignoré, et un casque Bluetooth mains libres n'ouvre son micro qu'à l'appui.
+- Radio : la pénalité d'un rival direct est annoncée, la voiture suivante est nommée après un dépassement si elle est à moins de 5 s, et votre chrono est donné avec l'écart à votre meilleur.
+- Radio : deux questions dans une phrase reçoivent deux réponses, « et la 7 ? » ou « et lui ? » reprend votre dernière question, et un nom de pilote mal compris est quand même retrouvé.
+- Radio : le spotter se coupe, se rallume ou se garde pour le départ seulement à la voix, le coach aussi (« laisse-moi rouler », « coache-moi plus »), et un sujet coupé sans fin le reste aux courses suivantes.
+- Qualif : pendant un tour lancé, seul l'essentiel passe, et la radio reprend si le tour est manifestement perdu. En course, le tour de sortie après votre arrêt est plus calme.
+- Analyse du setup : l'arrière qui se dérobe au freinage en ligne droite et la roue arrière intérieure qui patine en sortie sont maintenant détectés (seuils encore à calibrer).
+- Radio : « merci » ou « c'est tout » reçoit un simple « reçu », jamais un appel à l'IA ; « j'ai des dégâts ? » donne à tout moment les dégâts connus du jeu.
+- Voix de l'ingénieur : Derek, notre voix entraînée pour l'app, gratuite et sans internet dans toutes les langues, se télécharge seule avec ses phrases prêtes. Allan, voix IA perso avec ta clé, reste disponible en mode expert.
+- Nina rejoint Derek dans toutes les langues : une deuxième voix de l'ingénieur sur le PC, gratuite et sans internet, à choisir dans le choix de la voix ; chaque voix s'écoute avant d'être téléchargée.
+- Derek et Allan ont maintenant leur portrait dans le choix de la voix.
+- Son et effet radio : un bouton Tester sur chaque réglage, pour entendre tout de suite le changement.
+- Lui parler : réglages plus clairs, touche et bouton du volant côte à côte, et un bloc Micro avec son vumètre. Le mot déclencheur « ingénieur » est déjà écrit dès l'activation.
+- Vue d'ensemble de Config : cartes plus nettes, avec le portrait de l'ingénieur, un résumé clair sous chaque titre et des listes d'outils et de tablettes alignées.
+- Coach IA dans Config : le fournisseur en service est signalé, et modèle, essais et IA en course sont rangés en blocs clairs.
+- Config : les lignes d'action portent une flèche, les listes d'Affichage ont la même largeur et le Diagnostic tient dans un seul bloc.
+- Mes outils : le bouton « Tester » devient « Lancer » : il ouvre le programme tout de suite.
+- Boutons du volant : couper et volume restent en vue ; les cinq actions qu'on peut déjà dire à l'ingénieur sont repliées.
+- Coach IA : le fournisseur et le modèle actifs sont affichés en vert.
+- Ingénieur : l'étape ouverte est entourée d'un pointillé qui suit ses blocs, au lieu d'un cadre épais en plus.
+- Vue d'ensemble de Config : personnages en pied sur les cartes, dont un nouveau robot pour le Coach IA.
+- Carte Coach IA : choisis le modèle sur place et vois s'il est prêt (vert) ou pas encore chargé (orange), avec un bouton Charger.
+- Coach IA : plus d'avertissement « service payant » en l'allumant sans fournisseur ajouté, et le lien « Configurer » de sa carte fonctionne.
+- Prononciation : un mot mal lu ? Dans Config › La voix, écris comment le dire et écoute.
+- Conseils de l'ingénieur sans IA : demande « je peux pousser ? », « mon rythme est bon ? » ou « je peux allonger le relais ? » et il répond d'après ton essence, tes pneus, tes rivaux et le rythme de ta classe.
+- Plus de conseils sans IA : TC, ABS, répartition et map moteur, « pourquoi je bloque ? », « je peux le passer ? », undercut ou overcut, rapports trop longs ou trop courts, d'après ce que l'ingénieur mesure en piste.
+- Portugais (Brésil) : l'app, la radio de l'ingénieur et le site parlent désormais portugais, avec trois voix Piper.
+- Portugais (Portugal) : nouvelle langue de l'app, avec ses propres textes, un ingénieur qui parle portugais européen et la voix Piper Tugão.
+- Voix Piper : elle parle de nouveau dans toutes les langues quand un antivirus l'empêche d'écrire ses fichiers son.
+- Voix Piper : une seule voix par langue, téléchargée d'office si elle manque. L'italien a maintenant une voix d'homme, et le portugais du Portugal la sienne (Tugão).
+- Voix Derek en portugais : la voix naturelle est Felipe en portugais du Brésil et Tiago en portugais du Portugal, qui parlent dès les écrans du premier lancement, sans rien télécharger.
+- Visite guidée : un petit pilote présente chaque étape à côté de la bulle, et parle pendant que la voix lit.
+- Radio : beaucoup plus de formulations, jusqu'à 8 pour les annonces les plus fréquentes, dans les 5 langues.
+- Accueil au circuit : l'ingénieur dit à combien ton record est du meilleur temps de la communauté dans ta classe.
+- Direct sans le plugin mémoire : quand il n'est pas installé, l'app lit désormais la mémoire partagée native de LMU (séance, classement, télémétrie). Les messages du jeu et les règles de piste restent liés au plugin.
+- Guide du plugin : « Activer le plugin » (écrit l'activation dans le fichier du jeu, jeu fermé, avec sauvegarde) et « Ouvrir le dossier ». Sur la page Live, un bandeau prévient quand le direct lit la mémoire native sans plugin : les messages du jeu et la vitesse des stands ne sont pas annoncés.
+- Guide du plugin : l'état réel s'affiche (DLL installée ou non, activation activée ou non) et se met à jour après chaque bouton — on voit tout de suite si ça a marché, et qu'il faut relancer le jeu.
+- Overlays : en Mode Édition, le ⚙ d'un widget ouvre ses réglages directement sur l'écran, sans revenir dans l'app. Le panneau s'ouvre toujours là où il reste visible.
+- Mot déclencheur : dit seul, l'ingénieur répond « je t'écoute » (une phrase différente à chaque fois) avant que tu poses ta question.
+- Configuration, vue d'ensemble : les lignes sous chaque carte (outils, tablettes, voix) sont alignées à gauche, sans cadre.
+- Configuration : la rubrique « Ingénieur radio » s'appelle désormais « Ingénieur / spotter ».
+- Site web : les pages ouvertes depuis l'app prennent ton thème de l'app tant que l'onglet reste ouvert. Le bouton clair/sombre revient aux couleurs du site.
+- Site web : le bandeau des Classements compte à part les circuits du jeu et leurs tracés (20 circuits, 38 tracés), sans les circuits de mods.
+- Site web : une page Setups rejoint le menu. Le partage de setups entre pilotes arrive bientôt ; la page se remplira avec les premiers setups publiés.
+- Arrêt au stand à la voix : changer un côté ou des roues précises (« côté gauche », « avant droit »), ajouter ou enlever de l'aileron, fermer ou ouvrir la grille et les écopes de freins, et régler le ratio d'essence (« le ratio conseillé »).
+- Stratégie : choisis les pneus de chaque arrêt (quatre, aucun, avant, arrière, côté gauche ou droit), avec un bouton pour changer un côté par arrêt. Dis « prépare le prochain arrêt » et l'ingénieur le règle d'après ton plan.
+- Arrêt au stand à la voix : l'ingénieur relit toujours ton ordre et ne le règle qu'après ton « oui ». L'option « Relire l'ordre » disparaît.
+- Arrêt au stand à la voix : « les deux pneus de devant », « les pneus de derrière », « des pluies devant » sont compris.
+- Arrêt au stand à la voix : l'ingénieur ne lit plus de durée d'arrêt estimée, et dit la gomme en français (« des pneus pluie neufs », « des pneus tendres usés ») au lieu de « Neuf Mouillé ».
+- Voix préparée : la relecture et la confirmation des ordres du stand (« Je mets des pneus pluie neufs. Dis oui pour confirmer ») pourront être dites avec la voix préparée, dès la prochaine mise à jour du paquet de voix.
+- Accueil au circuit et bilan de course : les records sont dits au millième, comme à l'écran (1:33.922 au lieu de 1:33.9).
+- Page Overlays : l'aperçu du Coach IA montre une question et une réponse d'exemple au lieu d'un cadre vide.
+- Régie, écran Stand : refait pour le téléphone — de gros boutons par rubrique (pneus, carburant, réparations, aéro, pilote), puis un gros bouton par choix.
+- Régie, écran Stand : les réglages ont des noms lisibles (« Pneu avant gauche » au lieu de « FL TIRE »), et les choix que le jeu marque « INVALID » sont masqués.
+- Régie : la confirmation de l'arrêt au stand s'affiche en grand, au centre de l'écran.
+- Arrêt au stand à la voix : plus de façons de nommer la gomme sont comprises (« souples », « tendres », « pneus pluie », « inters », « durs »…). Si la voiture n'a pas cette gomme, l'ingénieur le dit.
+- Arrêt au stand à la voix, plus fiable : ton « oui » est bien mieux compris, l'ingénieur ne reste plus muet si tu parles pendant qu'il répond encore, et un ordre qu'il ne comprend pas reçoit un exemple de phrase. Les changements de pneus sont vérifiés un peu plus longtemps avant d'être déclarés non confirmés.
+- Arrêt au stand à la voix : la relecture parle comme un humain (« Je mets des pneus pluie neufs, 26 tours. Dis oui pour confirmer »), un « oui » mal transcrit (« où », « ouais ») valide quand même l'ordre, et les réparations se demandent avec plus de tournures (« il faut réparer », « tu peux réparer ? », « répare la suspension », « sans réparer »).
+- Régie tablette : un appareil déjà connecté le reste, même après un redémarrage de l'app (plus de code à retaper). « Déconnecter tous les appareils » dans la Config si besoin. Une aide dans les réglages de la tablette explique comment l'ajouter à l'écran d'accueil.
+- Régie tablette : un nouvel écran Stand montre l'ordre vocal qui attend ton « oui » (avec Valider / Annuler) et permet de régler le menu des stands à la main. Chaque changement validé s'affiche quelques secondes dans un bandeau. La page de la tablette se recharge d'elle-même après une mise à jour de l'app.
+- Arrêt au stand à la voix : après la relecture de l'ordre, dis simplement « oui », sans « ingénieur » (un bip indique qu'il écoute). « OK », « je confirme », « vas-y », « annule » marchent aussi.
+- Arrêt au stand à la voix : plus de façons de demander les réparations sont comprises (« réparer tout », « répare-moi tout », « répare la voiture », « ne répare rien »…).
+- Abandons devant : l'ingénieur te prévient quand une voiture devant toi abandonne ou est disqualifiée, et que tu gagnes une place.
+- Tour annulé : hors course, l'ingénieur te prévient quand le jeu annule ton tour, et le Coach IA ne s'en sert plus comme référence.
+- Overlay Aides : carto moteur, migration de freinage et barres antiroulis réglées au volant ; les puces TC et ABS s'allument quand elles interviennent vraiment.
+- Direction de course : préavis de full course yellow avec « trois, deux, un » avant de ralentir, décompte du tour de formation à 30 et 10 secondes, drapeau à damier avec « rentre au stand », et piste glissante puis mouillée.
+- Pénalités : sept nouvelles causes reconnues et expliquées (contact, retour en piste dangereux, énergie virtuelle, drapeaux jaunes, voiture de sécurité, conduite dangereuse, sortie de stand dangereuse).
+- Gros dégâts : quand la voiture ne peut plus se battre, l'ingénieur coupe le trafic, le spotter et les écarts, et ne garde que les stands, les dégâts, les drapeaux et les pénalités jusqu'à la réparation ou le retour au rythme.
+- Ingénieur de course : il annonce un jaune dans le secteur où une voiture est arrêtée ou au ralenti en piste, puis quand le secteur est dégagé, et prévient quand une voiture roule à contresens devant toi. Ces annonces arrivent même quand LMU ne les transmet pas.
+- Profil pilote : un bandeau prévient quand ton profil LMU est vide ou porte un autre nom, car tes nouvelles séances ne te seraient plus attribuées.
+- Classe Innovative : la Chevrolet Camaro ZL1 (NASCAR Garage 56) de LMU 1.5 est reconnue sous sa classe du jeu (couleur, filtres, classements, setups, ingénieur de course), et le coach comprend « NASCAR » comme cette voiture.
+- Ingénieur de course : il vérifie le ratio carburant face à ta conso réelle, compte jusqu'à ton emplacement aux stands, te dit d'attendre avant de repartir quand une voiture arrive et de quel côté une classe plus rapide va te passer. Il signale aussi un tour annulé et des pneus à température.
+- Ingénieur de course : il annonce tes contacts appuyés, les gros chocs et les changements de pilote de tes rivaux, les pneus neufs qu'ils ont pris, tes pneus neufs restants, le secteur où tu gagnes ou perds sur le rival le plus proche, et fait un point sur la grille (essence juste, setup non enregistré ou de qualif, pneu sous-gonflé).
+- Ingénieur de course : une phrase qui ne finirait pas avant le prochain freinage attend la ligne droite. Demander les arrêts dit aussi si un peu d'économie en évite un, « annule le dernier ordre » remet le menu des stands, et le débrief dit pourquoi tu t'es arrêté.
+- Ingénieur de course : donne tes ordres de stand en une phrase (essence, pneus, gomme, réparation, corrections, « tout sauf »). Il dit ce que ça implique (de quoi finir, arrêt de plus, durée de l'arrêt, pneus neufs restants), prévient quand c'est trop tard et demande à l'IA s'il ne comprend pas (cet ordre-là est relu avant d'être réglé).
+- Ingénieur de course : après « tais-toi », il dit encore « attends » si une voiture arrive quand tu repars, dit « go » à la fin du service au stand, et une longue réponse demandée au freinage arrive après le virage, mise à jour.
+- Setups : choisis un setup par séance (essais, qualif, warm-up, course, pluie) sur sa fiche ; le jeu le charge au garage au changement de séance.
+- Setups : un bouton « Charger dans le jeu » charge le setup dans le garage de LMU.
+- Assistant setup : un panneau « Mesuré en piste » lit la télémétrie de la séance (sous-virage ou survirage par virage, patinages et blocages par tour, talonnage, vibreurs). Il signale quand un défaut vient du pilotage plutôt que du setup, et donne le verdict d'un changement de réglage après 3 tours de chaque côté. Le Coach IA reçoit les mêmes mesures.
+- Mesuré en piste : le panneau montre aussi la plateforme aéro, les bosses, les vitesses d'amortisseur, la dégradation du relais, ton classement virage par virage face au plateau et où tu dépasses. Le Coach IA les reçoit aussi.
+- Ingénieur de course : il annonce quand les pneus décrochent, la cause d'un tête-à-queue, un pneu demandé mais pas changé, la zone où tu perds sur ton rival direct et la fin de la pluie. Plus de pluie annoncée sous un ciel dégagé.
+- Live : quand la voiture roule avec des modifications non enregistrées, le bandeau du setup chargé liste les réglages changés.
+- Coach IA : une fois un setup course ou qualif enregistré, un clic crée l'autre version à partir de la même base.
+- Stratégie : la durée de chaque arrêt suit le carburant et les pneus qu'il demande, selon les règles d'arrêt du jeu pour la voiture (énergie comprise), au lieu d'une perte fixe.
+- Images des voitures : une voiture sans image livrée (nouveau DLC) affiche désormais le rendu du jeu, récupéré quand LMU tourne puis gardé sur ton PC.
+- Usure des pneus : l'estimation part de l'usure mesurée en essais et s'affine tour après tour.
+- Ingénieur de course : quand un arrêt est demandé, un décompte « Trois, deux, limiteur ! » aide à enclencher le limiteur pile à la ligne d'entrée des stands.
+- Coach IA : demande un setup complet (« fais-moi un setup pour Spa en BMW GT3, débutant, très stable ») et l'app le prépare à partir du préréglage neutre « LM » du jeu pour cette voiture sur ce circuit (gardé par l'app quand tu le charges au garage) ; tu valides la catégorie, la voiture et le circuit, chaque changement expliqué et dans les plages de la voiture. Un clic l'enregistre comme nouveau fichier dans le jeu, sans rien écraser.
+- Nouveau setup : quand le Coach IA est configuré, la fenêtre propose de le faire préparer par le coach. Tu choisis la voiture et le circuit ; s'il manque le préréglage « LM » du jeu pour ce combo, la fenêtre dit comment l'obtenir au lieu d'ouvrir le coach.
+- Profils de setup et setups du Coach IA s'adaptent à la voiture et au circuit : antipatinage (TC à bord, Power cut, Slip Angle), répartition de freinage et, selon la catégorie, ABS (GT3), migration de freinage et régénération (Hypercar). Les circuits rapides gardent leur vitesse de pointe, les circuits urbains gagnent en motricité, les circuits bosselés en souplesse. Les réglages les plus importants viennent en premier, chacun avec sa raison ; un réglage n'est changé que s'il apporte quelque chose. Carrossage, pincement et amortisseurs suivent les règles d'ingénierie (carrossage avant plus négatif en qualif, plus de pincement arrière pour la stabilité, plus de souplesse sous la pluie), seulement sur les voitures dont le sens des réglages est connu.
+- Coach IA et voix IA en ligne : avant d'activer un service en ligne payant, une fenêtre rappelle que chaque question ou phrase est facturée par le fournisseur sur ton compte, et indique les options gratuites (Ollama, voix locale).
+- Profils de setup : nouveau profil « Agressif » (pointu à l'entrée, moins d'aide), proposé aussi dans la carte de setup du Coach IA avec l'option pluie.
+- Voix IA : nouveau fournisseur « Local (ce PC) », pour un serveur de voix que tu lances sur ton ordinateur (Chatterbox, Kokoro…) : il suffit d'indiquer son adresse. Gratuit et sans clé, le texte ne sort pas du PC.
+- Vue d'ensemble de Configuration : la carte Régie tablette liste les tablettes connectées, une par ligne, avec l'écran affiché par chacune : on le change dans la liste, et un interrupteur coupe ou rallume l'écran de la tablette. Les tablettes déjà vues restent dans la liste quand elles sont éteintes.
+- Cartes de choix (voix de l'ingénieur, type de course, présence du coach…) : l'option retenue est désormais en vert dans tous les thèmes.
+- Vue d'ensemble de Configuration : une pastille devant chaque tablette indique si elle est allumée (vert) ou éteinte (rouge).
+- Coach IA : la lecture automatique des réponses (🎧) se fait avec Allan quand c'est la voix de l'ingénieur, voix locale comprise, au lieu de passer à Henri.
+- Régie tablette : la page de la tablette affiche le nouveau logo de l'app.
+- Cartes de choix : leur description s'affiche avec une phrase par ligne.
+- Les interrupteurs on/off sont verts quand ils sont actifs, dans tous les thèmes. Dans la vue d'ensemble de Configuration, ils sont rouges quand ils sont coupés, sur les cartes comme sur les lignes des outils et des tablettes.
+- Animation au lancement : elle affiche le nouveau logo sur un fond uni, sans le halo ni la bande de vibreur en bas.
+- Mes outils passe avant Régie tablette dans la vue d’ensemble de Configuration. Un bouton permet de lancer chaque outil configuré à la demande.
+- Mes outils : chaque outil a son interrupteur pour s'ouvrir ou non avec LMU. Un outil coupé reste dans la liste et se lance toujours à la main.
+- US Track Pack 3 prêt : Watkins Glen et Indianapolis ont leur drapeau et leurs heures de lever et de coucher du soleil dans le plan de course. Daytona et Laguna Seca les reçoivent aussi.
+- Nouvelle page Coach : parle au Coach IA hors séance (progression, circuits, voitures). Cite un circuit et il reçoit tout ton historique dessus.
+- Page Coach : un bouton « Bilan complet » rédige un rapport sur tout ton historique, un bouton « Comparer à la communauté » situe tes combos les plus roulés face aux autres pilotes, et citer un circuit ajoute aussi cette comparaison.
+- Coach IA : un bouton « Nouvelle discussion » vide le fil, et une classe que tu n'as pas (ex. GT2) n'est plus remplacée par une autre : le coach le dit et te propose les tiennes.
+- Coach IA : les circuits cités dans les réponses ont leur drapeau, et le temps de la communauté renvoie au classement du combo.
+- Page Coach : demande un setup et le coach part de ton setup enregistré pour cette voiture (ou du setup par défaut du jeu), avec les changements cran par cran.
+- IA avec Ollama : le modèle local est chargé avant chaque requête (coach, ingénieur radio, analyses de setup), un modèle pas encore chargé ne provoque plus d'erreur. Les analyses de setup affichent le même bandeau « modèle pas chargé » que le coach.
+- Coach IA : les réponses qui énumèrent plusieurs voitures ou circuits arrivent en liste à puces.
+- Coach IA : hors séance, ton push-to-talk (touche ou bouton du volant) dicte ta question au coach affiché. En piste, il parle toujours à l'ingénieur.
+- Page Coach : les questions sur les voitures de la communauté (les plus utilisées, les plus rapides d'une classe) reçoivent l'index des voitures de la communauté.
+- Coach IA : les réponses peuvent contenir un graphique (barres ou courbes) pour comparer circuits, voitures ou tours.
+- Page Coach : « qui est le plus rapide à Spa en Hypercar ? » reçoit le classement communautaire et les temps OhneSpeed, même sans tour de ta part. Tes records sont aussi situés par rapport aux paliers OhneSpeed.
+- Page Coach : le leader de la communauté est mis en avant (pays, avatar), avec ses secteurs, et comparé à ton temps sur le même combo. Sans tour dessus, le coach estime ton temps d'après ton rythme dans cette classe.
+- Coach IA avec Ollama : il signale quand le modèle local n'est pas encore chargé, et un bouton le charge avant ta première question.
+- Setups partagés : sur le site, « Ouvrir dans l'app » enregistre le setup directement dans le bon dossier du jeu. Avant l'enregistrement, dans l'app comme depuis le site, tu peux renommer le fichier. Les setups de la communauté se récupèrent uniquement avec l'app.
+- Relancer l'app alors qu'elle est déjà ouverte ramène sa fenêtre au premier plan, au lieu d'en ouvrir une seconde.
+- Overlays : nouveau widget « Tours du relais » qui liste tes chronos depuis la sortie des stands, avec l'écart au meilleur du relais, la moyenne et tes relais précédents.
+- Overlays : nouveau widget « Chat du jeu » qui affiche le chat texte du jeu où tu veux à l'écran. Lecture seule.
+
+## Améliorations (164)
+
+- Télémétrie : la vue 3D montre le vrai relief des circuits que tu as roulés avec l'app ouverte, mesuré dans le jeu.
+- Cartes des voix : un seul bouton « Écouter » sur chaque voix, installée ou non.
+- Circuits non officiels : Bathurst, la Nordschleife, Sepang et le circuit du Mans 1967 affichent maintenant le drapeau de leur pays.
+- Coach IA, « Comparer à la communauté » : analyse plus riche, avec le classement de chaque combo, le secteur qui coûte le plus, le temps à gagner par la seule régularité et un temps cible ; tes meilleurs combos ne sont plus confondus avec les plus faibles.
+- Coach IA : la tête du coach apparaît à côté de chacune de ses réponses.
+- Coach IA : les réponses sont lues à voix haute automatiquement, au fil de l'écriture ; le bouton casque coupe la lecture et ton choix est gardé.
+- Bouton du volant ou touche radio hors séance (sauf sur la page Live) : ta question ouvre une nouvelle discussion sur la page Coach IA, et la réponse est lue à voix haute.
+- Coach IA : les résultats en course (places, podiums, victoires) ne comptent que les courses en ligne, serveurs publics ou privés ; les courses hors ligne contre l'IA sont écartées.
+- Page Coach IA : les idées de questions s'ouvrent juste sous la zone de question, rangées en onglets par thème, au lieu d'un menu qui sortait de la page.
+- Fenêtres : toutes les fenêtres ont la même présentation (contour rose, icône pleine, croix et boutons au même endroit) ; le bandeau rose reste réservé aux guides.
+- Coach IA : l'activer depuis la vue d'ensemble des réglages affiche aussi son guide, avec une case « Ne plus afficher à l'activation » (aussi dans le guide de l'ingénieur).
+- Après une mise à jour : une seule ligne par voix de l'ingénieur, seulement celle que tu as choisie, phrases comprises.
+- Nouveau setup : le choix entre Coach IA et setup vide est toujours proposé, et l'app vérifie que le modèle IA répond avant de passer la main au coach.
+- Références OhneSpeed : le cadre autour de vos temps a maintenant des coins arrondis.
+- Classements : l'Index voitures devient une page de stats lisible (chiffres clés, classement des voitures, choix d'un tracé pour voir la plus rapide), calculée sur le temps médian de tous les pilotes ; l'Effet du patch prend la présentation des tableaux et les filtres classe, circuit et tracé.
+- Classements : Index voitures et Effet du patch sont toujours affichés ; l'option « Onglets communautaires avancés » disparaît.
+- Index voitures : s'ouvre sur toutes les classes, l'une sous l'autre ; un clic sur une voiture ouvre sa fiche, un clic sur un tracé son classement ; le meilleur temps de chaque voiture ouvre le classement du combo.
+- Classements : l'onglet « Ma position » s'appelle désormais « Classement communauté » ; le Rival de la semaine est mis de côté pour l'instant.
+- Config : un clic sur une section ou une étape garde son titre visible sous la barre du haut.
+- Modules du menu : la liste dans Config suit désormais l'ordre du menu.
+- Modules du menu : la page Coach peut désormais être masquée du menu quand le coach IA est activé.
+- Overlays : le bouton Apparence s'appelle désormais Config et contient aussi le raccourci pour afficher ou masquer tous les overlays.
+- Niveaux des pilotes : la base communautaire est désormais la source des paliers par défaut. Si tu avais choisi la feuille ohne_speed, ton choix est conservé.
+- Conseils de pilotage : les pneus froids en sortie de stand ne sont plus dits qu'une fois, par l'ingénieur, et l'alerte de coupures répétées arrive au tour suivant, juste avant le virage. « Écarter les tours suspects » est activé par défaut et le coach vérifie toujours l'effet de ses conseils.
+- Widget Coach virage : il fonctionne aussi voix coupée et affiche les conseils sans parler.
+- Coach discret : pneus qui fatiguent, coupures répétées et cible de classe respectent aussi la limite d'un conseil tous les 4 tours, et l'ingénieur et le coach ne désignent plus deux secteurs différents coup sur coup.
+- Virages faibles : sur un circuit nouveau, le coach dit qu'il n'a encore rien à travailler. Le suivi du relais est activé par défaut et les options « Ce qu'il te dit » ne demandent plus le mode expert.
+- Réglages des conseils de pilotage : regroupés en « Ce qu'il te dit » et « Comment il juge ».
+- Lift & coast : le coach ne le demande plus que si tu finis sans arrêt mais de justesse, d'après l'essence ou l'énergie virtuelle comme l'ingénieur. Il ne dit plus « lève le pied » pendant que l'ingénieur te fait rentrer, et dit « énergie juste » quand c'est l'énergie virtuelle qui limite.
+- Commandes de reconnaissance : la fenêtre liste aussi ce que l'ingénieur comprend en langage libre (pressions, pénalités, conseils, régimes radio, menu des stands…), avec des exemples.
+- Dangers devant : l'alerte dit la classe de la voiture et, une fois appris en roulant, le côté de la piste ; le jaune du secteur se tait quand l'épave vient d'être annoncée.
+- Dangers devant : l'ingénieur prévient aussi d'un accident devant, d'une voiture qui sort de la piste et d'une voiture arrêtée hors piste, dit « RAS, c'est reparti » quand elle repart, et ne répète plus une épave qui se traîne.
+- Ingénieur : en course chronométrée courte, la stratégie ne se tait plus que dans le dernier quart de la course (de 2 à 20 min) au lieu des 20 dernières minutes ; et quand tu remontes une file de cinq voitures ou plus, seuls les messages urgents passent.
+- Ingénieur : la crevaison lente est repérée plus tôt, la surchauffe des freins indique l'essieu avant ou arrière après deux tours trop chauds, et les phrases chiffrées ne débordent plus sur les freinages.
+- La consommation est désormais la médiane de tes derniers tours, sans le tour de sortie des stands ni les tours sous drapeau jaune ; « si je rentre maintenant » dit aussi au milieu de combien de voitures d'autres classes tu ressors ; la gomme tendre est attendue à la falaise un peu plus tôt, la dure plus tard.
+- Ingénieur : les chronos sont comparés à essence égale, et l'usure des pneus a une première estimation selon la classe, la gomme et le circuit avant tout tour mesuré.
+- Conseils de l'ingénieur : fenêtre de température des pneus selon la classe (plus basse en GT3), chauffe des pneus neufs réaliste pour l'undercut, et « pourquoi je bloque ? » distingue l'attaque de la pédale du relâchement.
+- Bouton radio : un bip sonne désormais à l'ouverture du micro et à l'envoi de ta phrase ; il se coupe dans la Configuration.
+- Ingénieur : un « euh » seul ou une phrase fantôme inventée sur un bruit ne reçoit plus de réponse.
+- Coach par virage : 6 formulations écrites à la main par conseil au lieu de 3. L'option « Phrases variées (via IA) » disparaît.
+- Pénalités : l'ingénieur annonce le type et la cause, sans expliquer comment la purger.
+- Régie : chaque écran de la liste des tablettes a maintenant son icône, la même que sur la tablette.
+- Page Setups : la recherche et le filtre de type repartent à vide quand on revient sur la page par le menu.
+- Classement communauté : le lien vers le classement en ligne est désormais à droite de l'en-tête.
+- Voix IA : l'avertissement de service payant explique que « Préparer la voix » paie une fois les phrases habituelles, puis les rejoue gratuitement.
+- Overlays : l'opacité ne rend plus transparent que le fond des widgets. Le texte et les graphiques restent bien lisibles.
+- Overlays : un bouton « Tout désactiver » à côté du filtre Actifs coupe tous les widgets d'un coup. Tes widgets actifs s'affichent aussi dès le démarrage de l'app, sans passer par la page Overlays.
+- Profils d'overlays : choisir « — Profil — » désactive le profil en cours. Le bloc « Démarrer avec un profil tout fait » disparaît ; les profils tout faits restent dans la fenêtre « Nouveau profil ». La disquette propose « Enregistrer comme profil… ».
+- Widgets par adresse : l'option « 2ᵉ écran » disparaît, elle ne servait pas. Les adresses sont pour OBS ; en double ou triple écran, place le widget sur l'écran voulu en Mode Édition.
+- Configuration : l'interrupteur qui allume la voix de ton ingénieur est maintenant en haut à droite de la page « Ingénieur / spotter ».
+- Vue d'ensemble de la Config : classe Mes outils et tes tablettes en glissant la poignée (ou avec les flèches ↑ ↓). Les outils s'ouvrent avec LMU dans cet ordre.
+- Coach IA : le réglage de l'IA qui répond à tes questions en course est expliqué plus clairement.
+- Overlays : les profils tout faits rangent leurs widgets sur les bords de l'écran, sans les empiler les uns sur les autres.
+- Overlays : page plus simple, avec des profils tout faits (course, endurance, qualif, stream) et des widgets rangés par thème. Quatre widgets en double sont fusionnés dans d'autres : 22 widgets au lieu de 26, tes dispositions sont conservées.
+- Overlays : plus d'infos dans les widgets — classement par classe et pénalités, voitures à un tour dans le relatif, tendance du rival, énergie virtuelle et fenêtre d'arrêt, usure des pneus par tour, temps restant et relais dans Séance.
+- Ingénieur : l'accueil au circuit est aussi dit avant une course sans essais ni qualifs, jusqu'au tour de formation.
+- Live : le tutoriel du plugin n'apparaît plus que si le jeu n'est pas détecté, et s'ouvre tout seul si le plugin est installé mais désactivé dans le jeu.
+- Onglet Live : il ne s'allume plus en rouge quand le jeu tourne tant que tu ne l'as pas ouvert.
+- Ordres du stand à la voix : « dis oui pour confirmer » écoute vraiment, même sans mot déclencheur. Rien à presser, il suffit de répondre.
+- Radio un peu plus réactive : l'habillage « radio stand » n'est rendu qu'une fois par phrase au lieu de chaque lecture, les deux reconnaissances vocales tournent en même temps, et la pré-synthèse s'arrête dès qu'une vraie annonce attend.
+- Réglages : « Comment ça marche ? » du Coach IA et de l'Ingénieur / spotter passe dans le titre de la page, à côté de l'interrupteur, au lieu de prendre une ligne à lui seul.
+- Réglages : l'étape ouverte d'Ingénieur / spotter et la liste dépliée de « Lancer mes outils avec LMU » ressortent mieux, avec un cadre plus épais et plus vif, sans fond coloré derrière le titre.
+- Voix Derek : quand une mise à jour de l'app apporte une nouvelle version du paquet de voix, celle-ci se télécharge toute seule en arrière-plan au lancement, sans clic. L'ancienne voix sert jusqu'au remplacement.
+- Voitures plus rapides qui arrivent : l'ingénieur ne dit plus que la classe (« Hypercar derrière »), plus le côté, qui changeait trop vite.
+- « Voiture qui arrive, attends » après un arrêt précise maintenant : avant de retourner sur la piste, ou avant de te relancer.
+- Plus de doublons : pénalités, disqualification sont laissés au directeur de course de LMU quand il est actif, et les avertissements de limites de piste aussi quand il est réglé sur « complet ». L'app garde ce qu'elle dit seule : comment purger une pénalité, sa purge, et le rythme des coupures.
+- Voix de Le Mans Ultimate : l'option et le bandeau d'avertissement disparaissent. L'app suit les réglages du jeu : directeur de course ou spotter activé dans LMU, elle lui laisse ses annonces ; coupé, elle parle à sa place.
+- Voix de Derek : quand l'ingénieur ajoute ton prénom (« Chris, tour de formation… »), Derek dit le message sans lui au lieu de passer à la voix locale.
+- Spotter de proximité : plus aucun réglage à remplir. Il prend la classe de chaque voiture dans le jeu pour connaître sa longueur (Hypercar, LMP2, GT…), et les autres valeurs sont fixes.
+- Accueil au circuit : il n'est plus perdu quand une autre règle le retient à ce moment-là ; il est retenté pendant 30 secondes.
+- Voix de Derek : un message répété (« Je répète : … ») et les réponses à tes ordres au stand sont dits avec la voix de Derek, plus avec la voix locale.
+- Live : les écarts devant et derrière sont maintenant ceux des places au classement, donnés par le jeu, et non plus ceux d'une voiture que tu prends un tour.
+- Coach IA : il connaît le modèle et la classe de ta voiture, et les réglages faits au volant (migration de freinage, barres antiroulis).
+- Menu : l'onglet Config affiche son nom à côté de l'icône, et le badge « IA » du Coach n'est plus en couleur.
+- Setups : l'écran du garage s'adapte à la voiture : sur une Hypercar, la recharge et le moteur électrique apparaissent dans « Basique » ; sur la NASCAR, l'Ackermann porte son nom du jeu et figure dans « Basique ».
+- Setups : la fiche setup ressemble au garage du jeu : un écran « Basique » avec la voiture vue de dessus et chaque pneu à sa roue, une ligne par réglage avec des colonnes gauche / 3e ressort / droite, des flèches ‹ › pour modifier et une aide par onglet.
+- Setup complet préparé par l'app : le total ne compte plus que les réglages qui agissent vraiment sur la voiture ; les lignes sans effet sont grisées en bas de liste.
+- Pressions des pneus : l'unité peut suivre celle du jeu (métrique : kPa, impérial : psi), désormais le choix par défaut. La voix de Derek couvre aussi les blocages de roue, les pénalités avec leur cause et leurs explications, une fois le paquet de voix mis à jour.
+- Pénalités : après une pénalité, l'ingénieur explique comment la purger et comment éviter la suivante, par exemple mettre le limiteur avant la ligne d'entrée des stands.
+- Voix du jeu : le bandeau d'avertissement clignote maintenant dans une couleur vive, pour le voir avant de rouler.
+- Menu principal : chaque page a son icône et celle où tu es est soulignée en rouge. L'onglet Live s'allume avec un point rouge quand LMU tourne, et Config devient une icône d'engrenage.
+- Setups : le panneau de droite range les réglages comme au garage : freins (répartition avec une jauge, pression, migration), électronique (TC, TC cut, TC slip, ABS, carto moteur, hybride) puis aéro et énergie.
+- Overlay Aides : la migration de freinage et la régénération s'affichent comme au garage du jeu, sur les voitures qui les règlent (lues en roulant).
+- Setups : les vues « Par voiture » et « Par circuit » se lisent mieux. Chaque setup tient sur une ligne avec son type, ses tours roulés, son meilleur tour et sa date, le premier s'ouvre d'emblée dans le panneau de droite, et les classes suivent l'ordre habituel. Le panneau tient sans défiler : l'essentiel d'abord, le reste sous « Afficher plus ».
+- Setups : un réglage modifié par le Coach IA affiche « cran 13 » tant que le jeu n'a pas donné sa valeur, au lieu d'un « 13 » seul.
+- Overlay Coach IA : il n'apparaît plus que quand tu parles à l'ingénieur, avec ta demande puis la réponse (option « Masquer hors demande », active par défaut).
+- Overlay Aides : les options Richesse, Turbo et DRS / volet disparaissent, elles n'affichaient rien sur LMU.
+- Nouveau setup : fenêtre plus large, pastilles de catégorie et pastille de couleur devant chaque voiture, une seule entrée par voiture (la version Evo), et dans la liste des circuits, avec le Coach IA, si la base « LM » du jeu pour cette voiture est déjà là.
+- Live, guide d'installation du plugin : texte plus grand, chemins affichés en entier, et une fois ouvert il prend tout l'écran sans le message « Aucune session en cours ».
+- Navigation : une page ouverte depuis le menu repart de sa vue de base (pas de voiture, de circuit ou de plan déjà choisi, page 1 des tableaux) ; les filtres des tableaux sont gardés.
+- Fournisseurs IA : le voyant vert veut maintenant dire testé et disponible ; un fournisseur qui répond mais n'a jamais été testé est orange.
+- Configuration, Coach IA : l'interrupteur d'activation passe en haut à droite de la page, à côté du titre, et le sous-titre « Coach IA » en double disparaît, pour gagner de la place.
+- Setups : les réglages portent les noms et les rubriques du garage du jeu (Groupe motopropulseur, Roues et freins, Suspension, Amortisseurs, Châssis et aérodynamisme) au lieu des clés brutes du fichier, dans la fiche, la comparaison et le Coach IA.
+- Affichage : la liste déroulante regroupe les thèmes clairs et sombres dans Configuration et dans l’assistant de premier lancement.
+- Premier lancement : l’assistant détecte les outils installés, explique à voix haute comment confirmer le nom du pilote et installe la voix locale de la langue choisie. Une fois l’ingénieur activé, il propose les mêmes trois voix que Configuration et indique si Derek est déjà installé.
+- La visite guidée suit le menu affiché, présente le partage de setups avec la communauté et inclut des narrations Cartesia actualisées. Le bouton Lancer LMU devient vert dans tous les thèmes quand le jeu tourne.
+- L’ingénieur radio reconnaît davantage de jurons et d’insultes dans les cinq langues de l’application.
+- Les Crédits remercient les pilotes LMU qui testent l’application et partagent leurs retours.
+- Assistant de premier lancement : Retour disparaît à la première étape. Allan exige une clé API pour continuer et la carte Henri indique la voix Piper utilisée pour le test.
+- Setups se trouve désormais juste sous Coach IA dans Configuration.
+- La visite guidée met en évidence Live et le bouton Lancer LMU dans l’en-tête, et explique comment lancer le jeu avec tes outils.
+- Toutes les étapes de la visite guidée ont une piste Cartesia et suivent les réglages audio de la radio. L’étape Ingénieur radio met en évidence son entrée dans Configuration et la visite corrige la prononciation française de « setups », « overlays » et « Le Mans ».
+- Le test radio suggère uniquement des questions de course. La réponse « Coucou » enchaîne « je te reçois » sans pause, et les enregistrements de Derek couvrent les phrases fixes qui contiennent des chiffres.
+- Le test radio du premier lancement propose des réponses Cartesia préenregistrées aux salutations, aux présentations et aux essais radio. Il indique quand une question demande le Coach IA. La synthèse française prononce le pronom « je » avec le son de « jeu ».
+- Voix Piper française : Pierre (UPMC) est sélectionné par défaut.
+- Site : le personnage ouvre le mot du développeur depuis le pied de page.
+- Visite guidée : une fenêtre plus large et un texte agrandi facilitent la lecture des étapes.
+- Choix de la voix : le bouton Tester reste dans la carte sur les écrans étroits. La prononciation française de Le Mans Ultimate a été corrigée.
+- Test radio : les réponses affichent le prénom tel qu’il est écrit. Dans l’assistant, l’ingénieur répond en local et indique quand une question demande le Coach IA.
+- Configuration : Affichage rejoint les réglages de base et les rubriques de pilotage sont regroupées dans le menu.
+- Classements : les noms de circuits, les tracés et les titres de colonnes sont plus lisibles dans les six nouveaux thèmes. Les bandeaux de tracé ont un fond neutre et vos chronos se détachent en bleu.
+- Le nouveau logo LMU Stats Viewer apparaît dans l’en-tête de l’application et du site ainsi que sur l’écran de bienvenue, avec des couleurs adaptées au thème sélectionné.
+- Classements : un bouton à côté du titre ouvre le classement en ligne. La carte Sessions partagées réunit l’état du partage et le compteur.
+- Affichage : Clair LMU et Sombre LMU reprennent le rouge et le bleu du jeu, avec des filtres sélectionnés faciles à lire et des chronos mis en évidence.
+- Affichage : essaie quatre nouveaux thèmes, Sombre contrasté, Clair contrasté, Sombre graphite et Clair ivoire. Les réglages et filtres sélectionnés sont plus lisibles et ton chrono ressort dans les classements.
+- Overlay du coach IA : la réponse s'affiche en blanc, avec les temps à la couleur du widget, les écarts en rouge ou vert et les secteurs en pastille.
+- Page Setups : un échec de chargement affiche désormais un message avec un bouton Réessayer, au lieu d'une liste vide.
+- Coach IA : une idée de question se place dans la zone de saisie au lieu d'être envoyée, pour pouvoir la compléter. La page Coach a ses propres questions, avec le circuit à préciser.
+- Graphiques du coach IA : les barres s'affichaient en blocs noirs, sans axes. Elles prennent maintenant les couleurs de l'app, avec la valeur au-dessus de chaque barre, et un graphique sans données lisibles n'est plus dessiné.
+- Coach IA : les noms des pilotes du classement ressortent désormais en couleur dans les réponses.
+- Coach IA : un nouveau bouton « Idées de questions » propose des questions toutes prêtes classées par thème ; un clic envoie la question.
+- Réponses de l'IA : les écarts sans signe, les positions, les rangs et les pourcentages ressortent désormais, et un point-virgule ouvre un nouveau point.
+- Coach IA : les réponses détaillées disposent d'un choix plus large de rubriques (classement, réglages, pneus, carburant, stratégie, incidents…) et n'affichent que celles que la question concerne.
+- Coach IA : chaque position précise désormais son cadre, cette séance (en ligne ou hors ligne) ou le classement de la communauté.
+- Réponses de l'IA : un paragraphe compact est désormais découpé en une phrase d'en-tête suivie de points séparés.
+- Réponses de l'IA : la même mise en forme lisible partout, y compris la comparaison de réglages, l'audit de réglage et le bouton « Tester l'IA ».
+- Coach IA : lecture plus facile. Les tableaux sont dessinés en tableaux, les temps ressortent, les classements ont des pastilles numérotées et chaque rubrique a une couleur.
+- Coach IA : toute réponse s'affiche dans une carte, et une réponse qui se développe est découpée en rubriques colorées.
+- Coach IA : il sait maintenant qui est en tête du classement sur le combo de la session, et demande une précision quand la question est trop vague.
+- Références OhneSpeed : le bouton « Mes combos », le même que sur les classements, affiche votre niveau et ne liste que les combos que vous avez roulés.
+- Vue d'ensemble des réglages : la valeur d'une fonction allumée et réglée s'affiche en vert.
+- Démarrage : l'app ne charge plus que votre langue au lieu des cinq, son fichier de démarrage est allégé d'un quart environ.
+- Comparaison de setups : une ligne sous « Comparer » explique comment créer un nouveau setup à partir des deux, et mène aux réglages à choisir.
+- Setups partagés : « Comparer au mien » compare un setup en ligne à un des tiens (écarts, lecture par règles, IA) sans le télécharger.
+- Coach IA : il connaît désormais le caractère de chaque classe (Hypercar, LMP2, LMGT3) et de chaque circuit du jeu, et nomme les virages dans les analyses d'après-course et de télémétrie.
+- Audit IA d'un setup : il relit désormais tous les réglages modifiables au garage (aéro, refroidissement, freins, électronique, différentiel, suspension, amortisseurs, pneus), et chaque proposition a son bouton Appliquer.
+- Assistant et audit IA des setups : tant qu'une version créée par l'app n'a pas roulé, les nouveaux changements s'y ajoutent au lieu de créer une version à chaque clic.
+- Audit IA d'un setup avec un modèle local (Ollama) : l'analyse n'échoue plus sur « réponse illisible ».
+- Setups, Tous les setups : la liste est regroupée par circuit, avec drapeau et compteur, comme sur l'accueil. Chaque circuit se replie d'un clic.
+- Coach IA : la fenêtre d'analyse est plus large et s'adapte à la taille de la fenêtre. Chaque partie de l'analyse rapide ou complète a sa carte colorée ; le temps perdu s'affiche en rouge, le temps gagné en vert.
+- Télémétrie, vue Studio : le panneau des courbes est désormais réduit par défaut, pour voir le circuit en entier. Un clic l'agrandit ou le réduit.
+- Télémétrie : la carte cadre désormais le circuit entier, centré, même quand le tour choisi est incomplet. La vue Studio s'ouvre sur la vue d'ensemble du circuit, qui se zoome à la molette et se déplace à la souris.
+- Coach IA : l'analyse attend désormais les temps de la communauté sur ton combo avant de partir, pour situer ton rythme face aux autres pilotes.
+- Coach IA : pendant la préparation de l'analyse, le message « Analyse en cours » s'affiche désormais en grand au centre de la fenêtre.
+- Télémétrie : chaque enregistrement de la liste commence désormais par l'icône œil, comme dans la liste des séances.
+- Ton prénom : il se règle maintenant dans Config › Le jeu et moi et est demandé au premier lancement ou après cette mise à jour. L'ingénieur radio le dit et le Coach IA l'emploie dans ses analyses ; sans prénom, ils utilisent ton nom de joueur.
+- Prononciation du prénom : si la voix écorche ton prénom, écris comment le dire à côté du prénom (Config › Le jeu et moi) ou dans les réglages de l'Ingénieur radio. Ton prénom écrit ne change pas.
+- Indexation : la fenêtre ne se fige plus pendant l'indexation, la réindexation ou la purge des séances, ni pendant le scan des setups.
+- Ordre des classes : la LMP2 ELMS passe avant la LMP2 WEC sur toutes les pages.
+- Détail de séance : les valeurs sont centrées sous leurs titres (limites de piste, pénalités, incidents), le texte jaune est plus foncé sur fond clair et les badges à côté de la date ont la même hauteur.
+- Pénalités : une disqualification affiche le pilote quand le résultat de la séance compte un seul disqualifié. Le message du jeu ne nomme personne.
+- Détail de séance : vos lignes dans les onglets Chat, Incidents, Pénalités et Limites de piste sont entourées de bleu sur tout le tour.
+- Détail de séance : une ligne sur deux est colorée dans les onglets Chat, Incidents, Pénalités et Limites de piste.
+- Détail de séance : les titres de colonnes sont tous de la même couleur (limites de piste, tableau des tours).
+- Setups : la liste « Tous les setups » reçoit le même bouton œil que la liste des séances.
+- Détail de séance : les pénalités et les incidents sont rangés en colonnes (pilote, pénalité, motif, ce qui a été touché) au lieu du texte brut du jeu. Les noms des pilotes sont alignés quel que soit le numéro de la voiture.
+- Démarrage : l'app charge moins de données à l'ouverture.
+- Télémétrie : la lecture est plus fluide dans la vue Studio, les graphes ne sont plus reconstruits à chaque image.
+- Clés API de l'IA : elles sont maintenant rangées dans le coffre de Windows et non plus dans la base de l'app. Rien à refaire, les clés existantes sont déplacées toutes seules.
+- Régie : le nombre d'appareils compte les tablettes réellement en service. Une tablette inutilisée depuis 12 heures redemande le code.
+- Purge des séances vides : les fichiers retirés sont gardés 30 jours au lieu d'être effacés tout de suite. Une purge qui retirerait plus de la moitié de l'historique est refusée.
+- Télémétrie : chaque enregistrement de la liste a le bouton œil devant, comme dans la liste des sessions.
+- Coach IA avec Ollama : nouvelle option « Laisser réfléchir le modèle » sur la carte Ollama. Désactivée par défaut (réponses plus rapides) ; activée, un modèle qui sait réfléchir le fait avant de répondre, sauf à la radio.
+- Coach IA : il connaît tout ton historique sur le circuit, toutes voitures comprises (séances, courses, place moyenne et meilleure place en classe), et peut donc comparer une séance à tes autres courses sur place.
+
+## Corrections (178)
+
+- Ingénieur de course : « annule les pneus pluie et répare » ne monte plus les pneus pluie, et demander l'usure des pneus ou un avis sur les softs n'est plus pris pour un ordre.
+- Ingénieur de course : « préviens-moi quand la batterie passe sous 30 % » marche, « combien d'énergie il reste à la 7 ? » donne l'énergie de cette voiture, et tu peux nommer un virage (« laisse-moi rouler à la Parabolica »).
+- Ingénieur de course : « tais-toi jusqu'au virage 3 » le fait taire tout de suite, jusqu'à la sortie de ce virage. Avant, il se taisait dans le virage 3 à chaque tour.
+- Profil : la voiture favorite montre la livrée que tu utilises vraiment le plus, et plus seulement sur tes 25 dernières séances.
+- Coach IA : l'index des voitures de la communauté indique correctement à l'IA comment le rythme est calculé (médiane de tous les pilotes).
+- Clés API : l'app vérifie que Windows a bien enregistré la clé. Dans de rares cas, elle pouvait disparaître.
+- Widgets OBS : un widget rechargé pendant que le dernier se fermait pouvait rester sans données en direct.
+- Ingénieur : il dit pourquoi tu gagnes une place (dépassement, rival au stand, voiture ralentie, abandon) et, après un contact, si la voiture n'a rien ou a des dégâts légers.
+- Questions à la voix : tour valide ou non, limites de piste, vitesse de pointe, ton record ici, écart avec P3 ou un pilote nommé, secteurs face à un rival.
+- Questions à la voix : « risque de pluie ? » ou « je rentre pas » ne sont plus pris pour des ordres de stand.
+- Menu des stands : l'app vérifie le nom de l'option choisie ; elle ne peut plus valider une autre gomme si le jeu change sa liste.
+- Courses au temps : les tours restants suivent la position et le rythme du leader, avec une marge d'essence et d'énergie d'un demi-tour à part.
+- Setups : plus de flèche dans les notes des setups créés par l'app ; ceux déjà enregistrés sont nettoyés aussi.
+- Assistant setup : le blocage des roues avant reçoit le bon conseil (répartition vers l'arrière), et un réglage qui t'a déjà ralenti ici passe après les autres.
+- Audit IA du setup : les écopes de frein et les radiateurs ne sont plus conseillés à l'envers.
+- Ingénieur : « Combien d'arrêts j'ai fait ? » donne les arrêts déjà faits, et non ceux qui restent.
+- Stratégie : le planning des relais est gardé quand tu fermes l'app.
+- Voix française sur le PC : meilleure prononciation de « Le Mans », « spotter », « widget », « overlay », « setups », des tailles en Mo et des pluriels comme « modes ».
+- Coach IA : rien ne peut être envoyé tant que l'IA n'est pas configurée, pas lancée ou sans son modèle ; l'avertissement dit quoi corriger.
+- Spotter de proximité : plus de « voiture à gauche / à droite » sur la grille, pendant le tour de formation et le décompte ; il démarre au drapeau vert.
+- Spotter : plus de « Toujours là » répété au premier tour d'une course ; « voiture à gauche / droite » et « libre » restent.
+- Ingénieur : en course, l'accueil au circuit passe sur la grille s'il reste le temps, sinon au tour de formation après les annonces de départ, au lieu d'être coupé puis répété.
+- Ingénieur : interrogé sur les dégâts, il répond simplement (« Aucun dégât, tu peux repartir ») sans « d'après le jeu ».
+- Ingénieur : plus de « Ça va ? La voiture repart ? » quand tu t'arrêtes à ton stand après un accrochage.
+- Coach IA : les noms de pilotes et les temps d'une réponse restent cliquables quand on revient sur la page.
+- Purge des sessions sans tour du joueur : les séances où tu n'as fait qu'une sortie des stands, sans tour chronométré, partent aussi. Les courses restent, même abandonnées au 1er tour.
+- Setup préparé par l'app : le préréglage « LM » sauvegardé au garage est trouvé tout de suite, sans passer d'abord par la page Setups.
+- Accueil au circuit : le meilleur temps de la communauté est annoncé dès qu'il existe, même sur un combo avec peu de pilotes.
+- Vue d'ensemble de la configuration, carte Coach IA : le lien sous le modèle ouvre les réglages du Coach IA de l'app, plus le site du fournisseur.
+- Qualif et essais privés : l'ingénieur et le spotter ne signalent plus les autres voitures, qui roulent dans leur propre séance et ne sont pas sur ta piste.
+- Setups : les limites du garage ne servent plus qu'à la voiture exacte en piste, la note de version indique les crans réellement écrits et une nouvelle version ne reprend plus un nom déjà pris.
+- Setups : le conseil de carrossage suit le sens propre à chaque voiture, l'export copie le vrai fichier et les copies gardent l'encodage et les fins de ligne du jeu.
+- Coach de pilotage : les virages gardent leur identité quand la référence s'améliore, une averse n'efface plus votre référence sèche et un conseil jamais entendu n'est plus jugé.
+- Coach de pilotage : il respecte « tais-toi pour 3 tours », le mode bataille et « juste l'essentiel », se tait en qualification et ne dit plus « freine plus tard » dans un virage pris à fond.
+- Coach de pilotage : quand le virage 1 suit de près la ligne, son annonce part désormais avant la ligne et non plus pendant le freinage.
+- Ingénieur de course : une question sur les dégâts, une crevaison ou une pénalité obtient toujours une réponse tirée des données de la voiture, même si l'IA échoue, répond trop tard ou donne un chiffre douteux.
+- Setups : un fichier réenregistré avec d'autres réglages devient une nouvelle version avec ses propres chiffres, et un setup renommé garde son historique.
+- Setups : la fiche d'un setup modifié liste désormais toutes ses versions, avec leur date, leurs tours et leur meilleur tour.
+- Ingénieur de course : à « pourquoi j'ai perdu au tour 5 ? », il dit n'avoir que le dernier tour au lieu d'inventer une cause, et quand un chiffre risque d'être celui d'une autre voiture, il te fait redire le numéro.
+- Crédits : les voix à partir desquelles Derek et Nina ont été entraînés (SIWIS et Ryan) sont désormais citées, avec leur licence.
+- Ingénieur de course : après un gros choc, « ça va ? » est de nouveau posé et ta réponse comprise ; le calme qui suit le choc le faisait taire.
+- Ingénieur de course : il annonce la tombée de la nuit et le lever du jour, te rappelle d'allumer tes phares la nuit et signale quand la piste se gomme ou redevient verte.
+- Coach de pilotage : il te dit quand tu manques la corde ou laisses de la piste en sortie par rapport à ta référence, avec l'écart en mètres.
+- Coach de pilotage : en essais, il mesure ton lever de pied virage par virage et te dit ce qu'il coûte en temps et économise en essence ou en énergie par tour.
+- Arrêt au stand à la voix : « pressions à 167 », « pressions avant à 165 », « baisse l'arrière de 2 » : l'ingénieur règle les pressions dans le menu des stands et te les relit.
+- Réparations à la voix : « répare la carrosserie » passe sur la réparation complète quand le menu n'a pas la carrosserie seule, et le dit.
+- Demande « quelqu'un à gauche ? », « je suis seul ? » : l'ingénieur te dit tout de suite qui est à côté, même après « tais-toi ».
+- Retour en piste : après « attends », l'ingénieur dit maintenant « c'est bon, vas-y » une fois la voiture passée.
+- Essais et qualif : en sortant du garage avec trop peu d'essence ou d'énergie, l'ingénieur te prévient.
+- Coach de pilotage : en course, quand l'essence ou l'énergie est juste, il cite le virage où lever coûte le moins, mesuré en essais.
+- État de la piste à la radio : l'ingénieur dit aussi le niveau de gomme sur piste sèche.
+- Télémétrie : le setup utilisé pendant l'enregistrement s'affiche, avec les réglages qui diffèrent de la référence comparée.
+- Voix de l'ingénieur : la voix du PC, la voix en ligne et les phrases préparées sont désormais au même niveau sonore.
+- Positions à la radio : quand « positions dans la classe » est coupé, « qui est P1 ? », « qui mène ? » et « préviens-moi quand le 3 rentre » suivent le classement général.
+- Stands près de la ligne d'arrivée : l'entrée, la sortie et le box sont repérés au bon endroit même à cheval sur la ligne, et une voiture renvoyée du garage ne fausse plus la sortie apprise.
+- Mesures châssis : un redémarrage de séance, un changement de setup ou un tour coupé ne faussent plus la garde au sol ni le verdict d'essai d'un setup.
+- Ingénieur IA : votre prompt personnalisé ne s'applique plus qu'à l'analyse et au chat ; les questions radio gardent le prompt radio dédié (réponses courtes, à voix haute).
+- Radio : tours restants, essence pour finir et annonce du dernier tour tiennent compte d'un tour de retard, « change 2 pneus » demande l'essieu au lieu d'en changer quatre, et un « oui » à une question de l'IA lui revient.
+- Ingénieur IA : une réponse qui donne les chiffres d'une autre voiture quand vous demandiez la 7 n'est plus dite, et hors séance l'ingénieur précise si le jeu n'est pas relié, en pause ou dans les menus.
+- Radio : une crevaison lente, les consignes de neutralisation et le drapeau à damier ne sont plus tus, le « toujours là » du spotter ne coupe plus un « box box », et une seconde voiture arrêtée plus loin est annoncée aussi.
+- Radio : plus d'annonces de course en essais (leader, podium, dernière minute, ravitaillement), plus d'écart donné à une voiture d'un autre tour, et rejoindre une autre séance remet tout à zéro.
+- Ordres au stand : « ne fais pas le plein » ou « pas de pneus neufs » ne font plus l'inverse, « s'il te plaît » n'annule plus l'ordre, « tais-toi pour 3 tours » n'est plus un ordre d'essence, et un bruit n'est plus compris « oui ».
+- Voix : on peut reparler pendant qu'une réponse se calcule, les réponses de l'IA abandonnent après 15 s, « arrête de me donner l'écart à chaque tour » le retire enfin, et « c'est faux » après une réponse ne pénalise plus une annonce d'avant.
+- Endurance : au retour au volant, l'ingénieur dit « tu reprends le volant » au lieu de votre propre nom, les tours d'un coéquipier ne nourrissent plus le coach ni l'analyse du setup, et les écritures du menu des stands ne s'écrasent plus entre elles.
+- Setups : les limites des réglages lues au garage ne servent plus qu'à la voiture que vous pilotez, et freiner dans une courbe rapide n'est plus pris pour un freinage instable.
+- « Je rentre au tour 17 » ou « dans 3 tours » est maintenant retenu : plus de rappels de fenêtre d'ici là, puis « box ce tour, comme prévu ». Si l'essence ne tient pas jusque-là, l'ingénieur le dit.
+- « Je peux le dépasser ? » face à une voiture qui a un tour d'avance dit maintenant que la doubler ne rend pas la place, au lieu de « prépare l'attaque ».
+- Coach : un tour ne devient une référence que s'il a été enregistré en entier ; lancer le coach en milieu de tour ne laisse plus la moitié du circuit sans repères. L'usure estimée suit maintenant le multiplicateur d'usure de la séance.
+- « Ne me parle plus de la météo » ne coupe plus que ce sujet (météo, stratégie, écarts, chronos, pneus), et « pendant 3 tours » ou « jusqu'au 10e tour » est compris. La sécurité passe toujours.
+- « Combien de tours j'ai faits ? » donne maintenant tes tours bouclés, et non plus les tours restants.
+- Sous neutralisation, l'ingénieur ne dit plus « reste dehors » juste après « box box, carburant critique ».
+- Analyse du setup : le talonnage n'est plus compté sur les vibreurs ni quand une seule roue touche, donc plus de faux « monte la caisse ».
+- Stratégie : le coût de chauffe des pneus se mesure face aux tours 3 à 5 après l'arrêt au lieu du meilleur tour, et une chute d'usure brutale (choc, plat) ne gonfle plus l'usure par tour.
+- Le bouton radio ne coupe plus ton dernier mot : l'écoute continue un instant après le relâchement, plus longtemps si tu parles encore.
+- Une réponse de l'IA arrivée trop tard (plus de 12 s), après un changement de séance ou une fois l'arrêt au stand commencé n'est plus lue : l'ingénieur t'invite à reposer la question.
+- Après un choc, ta réponse à « Ça va, la voiture repart ? » est comprise : « ça va » donne un « bien reçu », « non » ou « ça tire à gauche » donne le point des dégâts.
+- Qualif et essais : « tour annulé » n'est dit qu'une fois par sortie, jamais au tour de sortie, et plus en double ; ensuite, seulement si le tour aurait été ton meilleur.
+- « C'est faux » note de nouveau la dernière annonce comme fausse ; ça reste un « non » quand l'ingénieur attend une réponse.
+- Les ordres « essence pour N tours » ou « N % » partent désormais de l'essence qui restera à l'arrivée au stand, pas de celle du réservoir à l'instant : tu ne ressors plus court.
+- Voix française de l'ordinateur : « 1 minute » se dit maintenant « une minute », et non plus « un minute ».
+- Ordres du stand à la voix : un ordre donné dans la voie des stands, ou juste avant la ligne, est désormais appliqué après ton « oui ».
+- Ordres du stand à la voix : l'ingénieur dit maintenant quelles roues changent (« à l'avant seulement », « côté gauche seulement »).
+- Essence jusqu'à la fin : en course au temps, un tour d'entrée aux stands plus lent ne fait plus compter trop peu de tours ni mettre trop peu d'essence.
+- Phrases Piper préparées : seules celles que la voix Derek n'a pas sont préparées, et les phrases avec « je » sont désormais relues sur le disque.
+- Voix locale : les réponses radio attendent la voix de ce PC au lieu de passer sur Henri après 3 secondes ; choisir « Local » propose de préparer la voix d'avance.
+- Ingénieur : un petit choc suivi d'un passage lent ne déclenche plus « voiture trop abîmée ».
+- Voix en ligne et paquet de voix : l'accueil au circuit n'attend plus 5 secondes avant de partir, et n'empêche plus les alertes de se préparer.
+- Ordres aux stands : « change les quatre pneus » règle aussi chaque roue, et le jeu garde les pneus neufs au lieu de répondre qu'il n'a pas confirmé.
+- Coach IA à la radio : il connaît maintenant les secteurs de ton tour record et tes meilleurs secteurs sur le circuit, pour répondre à « combien au secteur 1 pour battre mon record ? ».
+- Radio : quitter une séance ne déclenche plus une série de drapeaux jaunes dans tous les secteurs.
+- Radio : seul en piste, une voiture garée au garage ou qui y retourne ne déclenche plus « voiture qui arrive, attends ».
+- Voix : une seule réponse lente de Piper ne fait plus passer la radio sur la voix Windows pendant 30 secondes.
+- Live : le lien vers le guide du plugin porte désormais une icône « ? », pour qu'il se lise comme une aide et non comme du texte.
+- Réglages voix : les textes ne disent plus « Piper » là où ils parlent de la voix de l'ordinateur, mais « Henri », le nom utilisé partout ailleurs dans l'app.
+- Réglages : un lien « Comment ça marche ? » figure en haut à droite de chaque page et ouvre une courte aide pour cette section (guide dédié pour le Coach et l'Ingénieur).
+- Overlays : titre de page et badge « actif(s) » retirés (le nom est déjà dans la barre de navigation, le compte dans l'onglet « Actifs »), filtres remontés dans la barre d'actions — moins de vide avant les cartes.
+- Écran « Aucune séance en cours » : deux étapes explicites (choisir une séance, entrer en piste) et une ligne « En attente des données du jeu… », au lieu d'une phrase vague.
+- Écran « Le jeu n'est pas lancé » : quand le plugin mémoire est installé et activé, il ne dit plus qu'il manque, affiche « Plugin mémoire : installé et activé » et renomme le lien en « Guide du plugin (messages du jeu, dépannage) ».
+- Guide du plugin : encadré vert quand tout est installé et activé, texte « pourquoi » réécrit (le direct marche sans le plugin, il ajoute les messages du jeu et la vitesse des stands), étapes d'installation masquées et bouton devenu « Réinstaller le plugin ».
+- Live : l'écran « Le jeu n'est pas lancé » devient une carte centrée (bord, fond, ombre) au lieu d'un texte flottant.
+- Live, jeu fermé ou sans séance : le tableau de bord apparaît en fond, estompé, derrière le message — on voit à quoi ressemble la page avant de rouler. Il est rendu avec les couleurs du thème, donc il suit chaque thème.
+- Écran « Aucune séance en cours » : le lien vers le guide du plugin y figure aussi et ouvre le même guide.
+- Écran « Le jeu n'est pas lancé » : présenté dans une modale reprise de la visite guidée (bandeau coloré, titre, corps, pied d'actions), avec bouton « Lancer LMU », état du plugin en petit et lien du guide en gris au lieu du rouge quand le plugin est installé et activé.
+- Écran « Le jeu n'est pas lancé » : au clic, le bouton affiche « Le jeu se lance… », puis passe au vert « LMU en cours » dès que le jeu tourne, comme dans l'en-tête, et le titre devient « Le jeu est lancé, connexion en cours ».
+- Live : quand le jeu tourne mais que le plugin mémoire n'a pas été chargé par ce lancement, l'écran le dit (relancer le jeu) au lieu de demander de rejoindre une séance.
+- Les interrupteurs désactivés étaient presque invisibles sur certains thèmes clairs.
+- Retiré : l'annonce « gros blocage, plat possible ». L'app ne sait pas mesurer un plat, elle criait au loup sur des pneus intacts. Un vrai plat se sent dans la voiture, et le coach ne signale plus les blocages dus à l'ABS.
+- Radio : une alerte de sécurité n'est plus effacée par une réponse au pilote, un texte identique ne bloque plus l'annonce plus urgente, et « Répète » redit la dernière annonce réellement entendue (plus jamais celle de la séance précédente).
+- Radio : les annonces ne se taisent plus définitivement si le relâchement du bouton radio est perdu ou si une lecture ne se termine pas ; la file repart toute seule.
+- Coach : « Stop » arrête vraiment la réponse, et la réponse abandonnée n'écrase plus la suivante.
+- Coach : « compare mon setup complet » n'est plus pris pour « fabrique-moi un setup complet », et un setup complet ne reçoit plus la consigne inverse (partir du setup du pilote) dans la même demande.
+- Coach : les mesures châssis et les analyses de séance ne sont jointes que lorsqu'elles concernent la séance analysée.
+- Setups : une note sur plusieurs lignes ne fait plus échouer toute la sauvegarde ; les autres réglages sont enregistrés normalement.
+- Setups : la fiche relit le fichier réellement sur le disque, donc un réglage modifié dans le jeu depuis le dernier scan n'est plus déplacé dans le mauvais sens.
+- Setups : les setups LMP2 WEC et LMP2 ELMS ne sont plus mélangés dans un même groupe de voiture (même nom, deux voitures différentes). « Dupliquer » choisit aussi un nom libre au lieu d'échouer la deuxième fois.
+- Radio, mode « Complet » : l'app ne retire plus d'annonce à cause du directeur de course du jeu ou d'un autre ingénieur — « Complet » dit tout, comme avant.
+- Voix locale : le serveur s'arrête vraiment avec « Arrêter » ou à la fermeture de l'app, même après un plantage, et libère la mémoire de la carte graphique. « Démarrer » ne repasse plus sur « Arrêtée » quand la voix tourne déjà, et on peut l'arrêter pendant son démarrage.
+- Réglages, Ingénieur / spotter : ouvrir une étape (comme Infos de course) garde son titre en haut de l'écran au lieu d'arriver au milieu de ses options.
+- Coach : plus d'annonce de « blocage » quand c'était seulement l'ABS qui travaillait.
+- La détection du dossier LMU marche aussi pour une installation hors des bibliothèques Steam connues, tant que le jeu est lancé.
+- Limites de piste : l'ingénieur de course, l'overlay et le Coach IA donnent maintenant les points affichés par le jeu (par ex. 0,25 sur 6) au lieu d'un compteur interne brut.
+- Voitures plus rapides qui arrivent : le côté (gauche ou droite) est mesuré sur la trajectoire que tu as suivie, il n'est plus inversé en courbe.
+- Voix Derek : les classes sont dites en entier (« LMP2 », « LMP3 », « GT3 ») au lieu d'un simple « LMP ».
+- Ingénieur de course : plus de « Hypercar qui passe par la droite » quand aucune voiture n'arrive. Les voitures sur une autre portion du circuit ne comptent plus.
+- Setups : le drapeau en haut de la page suit le circuit choisi au lieu de garder celui du circuit précédent.
+- Ingénieur de course : revenir au garage par le menu ne déclenche plus le rappel « limiteur ».
+- Ingénieur de course : les ordres du stand marchent quand le jeu n'est pas en anglais (pneus, gomme, réparation, pénalité), et le contrôle des pneus après l'arrêt ne donne plus de fausse alerte.
+- Nouveau setup : la liste des circuits reprend tous les circuits du jeu (Barcelone, Paul Ricard, Silverstone…), même ceux où tu n'as pas encore roulé, chacun avec son drapeau.
+- Comparaison de setups, analyse IA : elle ne dit plus la comparaison limitée quand les deux setups sont pour la même voiture et le même circuit, ne traite que les thèmes qui changent vraiment, emploie les bons termes (sous-virage, barre antiroulis…) et cite les valeurs affichées par le jeu (« P3 »).
+- Coach IA : avec Ollama en local, seuls les modèles installés sont sélectionnables. Si le modèle enregistré est absent, choisis-en un dans la liste.
+- Classements : la jauge « Où vous êtes » garde son dégradé du vert au rouge et son curseur blanc dans tous les thèmes.
+- Coach IA : une réponse coupée ne laisse plus une fenêtre vide ; le texte reçu s'affiche.
+- Bouton « Tester l'IA » : la voix utilise maintenant la prononciation saisie pour votre prénom.
+- Fournisseurs d'IA : OpenRouter (et les autres offres mixtes) n'affiche plus l'étiquette « Modèles gratuits » ni les limites gratuites quand vous utilisez un modèle payant.
+- Coach IA : interrogé sur le classement, il ne donne plus votre position d'arrivée en course à la place de votre rang au classement.
+- Coach IA avec un modèle local (Ollama) : une question ne revient plus vide parce que le modèle a dépensé tout son budget à réfléchir.
+- Coach IA : une analyse complète longue risque moins d'être coupée, et une réponse interrompue indique maintenant pourquoi.
+- Coach IA : une réponse détaillée à une question de suivi n'est plus coupée en cours de route.
+- Ingénieur de course : les chronos sont dits « 2 minutes, 8, 127 » ou « 53 secondes, 760 », avec « minutes » au pluriel et des pauses à la place du mot « virgule ».
+- Accessibilité : la fenêtre des nouveautés et la confirmation de réindexation gardent la touche Tab à l'intérieur et rendent le focus à la fermeture.
+- Accessibilité : dans les réglages, chaque interrupteur porte le nom de sa ligne pour les lecteurs d'écran, et un clic sur le libellé d'un champ y place le curseur.
+- Réglages : si un réglage ne peut pas être enregistré, l'app le dit, au lieu de laisser l'interrupteur revenir en silence.
+- Visite guidée : la touche Tab reste dans la bulle de la visite, et le focus revient où il était à la fermeture.
+- Profil : si vos statistiques ne peuvent pas être lues, la page le dit et propose de réessayer, au lieu d'afficher des zéros.
+- Classements : « Profil sur le site » ouvre désormais la fiche du pilote avec vos temps à côté des siens, même si votre navigateur ne vous connaissait pas encore.
+- Classements : le lien « Profil sur le site » de la fenêtre d'un pilote s'ouvre désormais aussi quand elle vient de la liste générale.
+- Classements : dans la liste générale, un clic sur le pilote du record ouvre maintenant ses combos (ou la comparaison pour un pilote anonyme).
+- Classements : dans la fenêtre des combos d'un pilote, les temps et les places sont maintenant alignés d'une ligne à l'autre.
+- Classements : les fenêtres de comparaison et des combos d'un pilote gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture ; Échap ne ferme que la fenêtre du dessus.
+- Clavier : la fenêtre d'apparence des overlays garde maintenant Tab à l'intérieur et rend le focus à la fermeture.
+- Clavier : la fenêtre de création d'un profil d'overlays garde maintenant Tab à l'intérieur, se ferme avec Échap et rend le focus à la fermeture.
+- Clavier : les fenêtres d'aide du coach IA, du guide et du banc d'essai des voix en ligne, et du partage communautaire gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.
+- Clavier : les fenêtres d'aide, de revue radio, des commandes vocales, des messages vocaux et de présentation des voix gardent maintenant Tab à l'intérieur et rendent le focus à la fermeture.
+- Clavier : les fenêtres de nouveau setup, de détail d'un setup et du graphe de tours gardent maintenant Tab à l'intérieur, se ferment avec Échap et rendent le focus là où il était.
+- Graphe de tours : les libellés de la comparaison sont maintenant traduits, et les boutons de fermeture sont annoncés par les lecteurs d'écran.
+- Logos des voitures : ils apparaissent maintenant dès le premier affichage.
+- Classements et Sessions : un chargement raté affiche maintenant un message avec un bouton Réessayer, au lieu d'un tableau vide.
+- Coach IA : avec Google, le modèle proposé par défaut est maintenant un Gemini Flash, et plus un modèle Gemma.
+- Thème : le bouton de l'en-tête et la carte d'apparence de Config sont maintenant toujours d'accord.
+- Détail de séance : passer vite d'une séance à une autre n'affiche plus la précédente.
+- Filtres et listes déroulantes : en ouvrir une ne décale plus toute la page sur le côté.
+- Détail de séance : le nombre de pénalités par pilote affichait toujours 0, et les contacts entre deux voitures manquaient au nombre d'incidents. Les deux sont maintenant comptés.
+- Séance à un seul tour : la constance n'affiche plus 100 %. Avec un seul tour, l'écart-type et la constance affichent un tiret.
+- Débrief : les pénalités et contacts d'un pilote au nom proche du vôtre ne vous sont plus attribués.
+- Filtre par version du jeu : les versions sont comparées comme des nombres, une version 10 ne passe plus avant une version 9.
+- Liste des séances : une séance n'apparaît plus sur deux pages, ni ne disparaît, quand plusieurs lignes sont à égalité sur le tri.
+- Setups : un fichier de setup momentanément illisible garde son type et sa séance liée.
+- Fiabilité : une réindexation complète qui échoue ne laisse plus de séances sans leurs tours, et une erreur de la saisie vocale ne ferme plus l'app.
+- Fichiers de résultats illisibles : ils ne sont plus relus à chaque démarrage, seulement quand ils changent.
+- Notes de setup : un saut de ligne ou un // dans une note n'abîme plus le fichier du setup. La note est enregistrée sur une seule ligne.
+- Régie tablette et widgets : un arrêt suivi d'un redémarrage immédiat n'échoue plus sur un port occupé.
+- Tours valides : un tour chronométré sans ses trois secteurs n'est plus compté comme valide dans le détail de séance, le graphique des tours ni la régularité.
+- Tour optimal : la page de séance, le Dashboard et les Records affichent maintenant la même valeur.
+- Libellés : le Profil indique « Tours parcourus », et les deux médianes d'une séance sont nommées (tous tours, tours propres).
+- Détail de séance : la conso par tour ignore les ravitaillements et les valeurs aberrantes, et son libellé précise « % réservoir/tour ».
+- Dashboard : une meilleure progression négative ne s'affiche plus « +-3 », et les favoris à égalité ne changent plus d'un lancement à l'autre.
+- Coach IA : les virages sont désignés par leur nom et leur numéro officiels, sans mélanger les numérotations. Le coach de télémétrie tient aussi compte du setup de la session quand il est lié.
+- Coach IA avec un modèle local (Ollama) : une question ne reste plus sans réponse. Le modèle répond directement au lieu de « réfléchir » jusqu'à épuiser son budget, et une réponse vide dit maintenant pourquoi.
+
+## Retraits (2)
+
+- « Parler à l'ingénieur » : la deuxième touche facultative disparaît, une seule suffit.
+- « Parler à l'ingénieur » : le réglage Reconnaissance disparaît. Tu parles toujours librement, la liste des commandes prenant le relais au besoin.

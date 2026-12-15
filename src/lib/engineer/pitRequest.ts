@@ -651,9 +651,22 @@ function parsePressures(norm: string, toks: string[], used: boolean[], L: Lex, l
   }
 }
 
+/** Avis demandé (« les softs, t'en penses quoi ? ») : jamais un ordre, quelle que soit la langue. */
+export const OPINION =
+  /(^| )(t en penses quoi|tu en penses quoi|qu en penses tu|qu est ce que tu (en )?penses|tu en dis quoi|t en dis quoi|ton avis|what do you think|what about|your opinion|your thoughts|any thoughts|que te parecen?|que opinas|que piensas|tu opinion|was meinst du|was haltst du|was denkst du|deine meinung|che ne pensi|cosa ne pensi|che ne dici|il tuo parere|(o )?que (voce |tu )?(acha|achas)|sua opiniao|tua opiniao)( |$)/;
+/** Usure citée sans verbe de changement (« l'usure des 4 pneus ») : une question. */
+const WEAR = /(^| )(usure|uses|wear|worn|desgaste|desgastados?|gastos?|verschleiss|abnutzung|usura|usurat[ei]|consumat[ei])( |$)/;
+const SWAP =
+  /(^| )(change|changer|changez|mets|mettre|monte|remplace|replace|fit|put|swap|cambia|cambiar|pon|poner|monta|montar|wechsel|wechsle|wechseln|montier|montiere|aufziehen|cambiare|metti|troca|trocar|coloca|colocar|bota|poe)( |$)/;
+
+/** Question d'avis ou d'usure : les mots de pneus n'y commandent rien. */
+export function asksAbout(norm: string): boolean {
+  return OPINION.test(norm) || (WEAR.test(norm) && !SWAP.test(norm));
+}
+
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
-  return lexOf(lang).notOrder.test(` ${polite(norm)} `.replace(/\s+/g, " ").trim());
+  return asksAbout(norm) || lexOf(lang).notOrder.test(` ${polite(norm)} `.replace(/\s+/g, " ").trim());
 }
 
 /** Formules de politesse retirées (« s'il te plaît » passait pour une condition « si »). */
@@ -697,6 +710,52 @@ function negatedAt(norm: string, at: number, lang: string): boolean {
   return false;
 }
 
+/** « Annule les pneus pluie » : on renonce à ce changement. */
+const CANCEL: Record<string, RegExp> = {
+  fr: /^(annule|annules|annulez|annuler|oublie|oublies|oublier)$/,
+  en: /^(cancel|forget|scrap|scratch)$/,
+  es: /^(cancela|cancelar|anula|anular|olvida|olvidate)$/,
+  de: /^(storniere|stornier|stornieren|streich|streiche|streichen|vergiss|abbrechen|weglassen)$/,
+  it: /^(annulla|annullare|cancella|cancellare|dimentica|lascia)$/,
+  pt: /^(cancela|cancelar|cancele|anula|anular|esquece|esqueca)$/,
+};
+/** « Enlève les pneus pluie » : on les démonte (retour aux slicks). */
+const REMOVE: Record<string, RegExp> = {
+  fr: /^(enleve|enleves|enlevez|enlever|retire|retires|retirez|retirer)$/,
+  en: /^(remove|off)$/,
+  es: /^(quita|quitar|quitame)$/,
+  de: /^(entferne|entfernen|runter|abziehen)$/,
+  it: /^(togli|togliere|rimuovi|rimuovere)$/,
+  pt: /^(tira|tirar|tire|remove|remover)$/,
+};
+
+/** Le pneu cité à `at` est annulé ou démonté par un verbe proche (même proposition) ? */
+function undoneAt(norm: string, at: number, lang: string): "cancel" | "remove" | null {
+  if (at < 0) return null;
+  const l = (lang || "en").slice(0, 2);
+  const cancel = CANCEL[l] ?? CANCEL.en;
+  const remove = REMOVE[l] ?? REMOVE.en;
+  const kind = (w: string) => (cancel.test(w) ? "cancel" : remove.test(w) ? "remove" : null);
+  const before = norm.slice(0, at).trim().split(" ").filter(Boolean);
+  for (let i = before.length - 1, n = 0; i >= 0 && n < 4; i--, n++) {
+    if (CLAUSE.test(before[i]) || SWAP.test(before[i])) break;
+    const k = kind(before[i]);
+    if (k) return k;
+  }
+  // Allemand : le verbe suit (« Regenreifen stornieren »).
+  if (l !== "de") return null;
+  for (const w of norm.slice(at).trim().split(" ").slice(1, 4)) {
+    if (CLAUSE.test(w)) break;
+    const k = kind(w);
+    if (k) return k;
+  }
+  return null;
+}
+
+/** « … et répare » tout court : réparation complète. */
+const BARE_REPAIR =
+  /(^|(^| )(et|puis|and|then|y|luego|und|dann|e|poi|depois|~) )(repare|reparer|repares|reparez|repair|fix|repara|reparar|arregla|reparieren|repariere|reparier|ripara|riparare|aggiusta|conserta|consertar|arruma)(?= (et|puis|and|then|y|und|e|poi|depois) |$)/;
+
 /**
  * Ordre de stand d'une phrase normalisée, ou null si elle n'en contient pas (ou si
  * c'est une question, une condition, un constat).
@@ -704,7 +763,7 @@ function negatedAt(norm: string, at: number, lang: string): boolean {
 export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
   const normIn = polite(rawNorm);
-  if (!normIn || L.notOrder.test(normIn)) return null;
+  if (!normIn || L.notOrder.test(normIn) || asksAbout(normIn)) return null;
   const order: PitOrder = {};
   // Aileron, grille, écopes, ratio : lus d'abord, puis retirés de la phrase pour que
   // « ouvre les écopes à l'avant » ne devienne pas « pneus avant ».
@@ -753,7 +812,11 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   }
   const rawChangeAt = Math.max(lastAt(norm, L.change), compoundAt);
   // « Don't change the tyres », « ne mets pas de pneus neufs » : garder, pas changer.
-  const negChange = rawChangeAt >= 0 && negatedAt(norm, rawChangeAt, lang);
+  // « Annule les pneus pluie » : garder aussi ; « enlève les pneus pluie » : des slicks.
+  const undone = undoneAt(norm, rawChangeAt, lang);
+  const unfitWets = undone === "remove" && compound === "wet";
+  if (unfitWets) compound = "dry";
+  const negChange = rawChangeAt >= 0 && !unfitWets && (undone != null || negatedAt(norm, rawChangeAt, lang));
   const changeAt = negChange ? -1 : rawChangeAt;
   if (negChange && compoundAt === rawChangeAt) compound = undefined;
   // Roues nommées une à une (« avant gauche ») : retirées avant de chercher l'essieu.
@@ -791,6 +854,7 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   ];
   const r = rep.filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]).at(-1);
   if (r) order.repair = r[0];
+  else if (BARE_REPAIR.test(norm)) order.repair = "all";
 
   if (L.penalty.test(norm)) order.penalty = true;
   if (L.box.test(norm)) order.box = true;

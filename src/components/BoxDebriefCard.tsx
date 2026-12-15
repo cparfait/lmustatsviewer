@@ -75,7 +75,7 @@ export function BoxDebriefCard() {
             </p>
           ) : (
             <p className="text-xs text-amber-600">
-              {p.entry && p.allAtLimit ? t("lab.debrief.atLimit", { setup: baseName(p.entry) }) : t("lab.debrief.noSetup")}
+              {p.entry && p.allTried ? t("lab.debrief.allTried", { setup: baseName(p.entry) }) : p.entry && p.allAtLimit ? t("lab.debrief.atLimit", { setup: baseName(p.entry) }) : t("lab.debrief.noSetup")}
             </p>
           )}
           <div className="mt-1 flex items-center gap-2">

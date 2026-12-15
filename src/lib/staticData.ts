@@ -22,19 +22,31 @@ export interface LmuCar {
 
 // ─── Classes — en dur (dépend du backend Rust `models.rs`) ──────────────────
 
+/**
+ * Libellés affichés = noms du jeu (menus de LMU 1.5, `Bin/UI.zip`) : Hypercar, LMP2, LMP3,
+ * LMGT3, LMGTE, Innovative. Les clés restent celles des fichiers (`GT3`, `GTE`, `Hyper`…) :
+ * filtres, adresses et valeurs stockées ne changent pas. « ELMS » est gardé pour distinguer
+ * les deux LMP2, que le jeu appelle toutes deux « LMP2 ».
+ */
 export const CAR_CLASS_LABELS: Record<string, string> = {
-  Hypercar: "Hyper",
-  Hyper: "Hyper",
-  LMP2_WEC: "LMP2 WEC",
-  "LMP2 WEC": "LMP2 WEC",
+  Hypercar: "Hypercar",
+  Hyper: "Hypercar",
+  LMP2_WEC: "LMP2",
+  "LMP2 WEC": "LMP2",
   LMP2_ELMS: "LMP2 ELMS",
   "LMP2 ELMS": "LMP2 ELMS",
   LMP2: "LMP2",
   LMP3: "LMP3",
-  GT3: "GT3",
-  GTE: "GTE",
+  GT3: "LMGT3",
+  GTE: "LMGTE",
   Innovative: "Innovative",
 };
+
+/** Libellé du jeu pour une classe (clé des fichiers ou nom lu en direct). */
+export function classLabel(cls: string): string {
+  if (!cls) return cls;
+  return CAR_CLASS_LABELS[cls] ?? CAR_CLASS_LABELS[liveClassKey(cls)] ?? cls;
+}
 
 /** `color` : texte en thème sombre ; `light` : texte en thème clair (teintes du site, plus lisibles). */
 export const CAR_CLASS_COLORS: Record<string, { color: string; background: string; border?: string; light?: string }> = {

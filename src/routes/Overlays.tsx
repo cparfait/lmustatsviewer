@@ -109,6 +109,11 @@ function Slider({
   );
 }
 
+/** Barre d'outils : groupes au style de `Segmented` (fond neutre, boutons sans bordure). */
+const TOOL_GROUP = "inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5";
+const TOOL_BTN =
+  "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground hover:shadow-sm [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0";
+
 export function Overlays() {
   const { t, i18n } = useTranslation();
   const cfg = useOverlaysStore((s) => s.cfg);
@@ -376,94 +381,96 @@ export function Overlays() {
           )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {/* Profil : ce qu'on enregistre et recharge (étiquette + liste + boutons nommés),
-              séparé des réglages du moment par un trait vertical. */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">{t("overlays.profileLabel")}</span>
+          {/* Deux groupes au style des onglets « Tous / Actifs » (fond neutre, boutons sans
+              bordure) : le profil (ce qu'on enregistre et recharge), puis les réglages du moment. */}
+          <div className={TOOL_GROUP}>
+            <span className="pl-2 pr-1 text-xs text-muted-foreground">{t("overlays.profileLabel")}</span>
             <Select
               value={cfg.activeProfile}
               onValueChange={(name) => void loadProfile(name)}
               ariaLabel={t("overlays.profileLabel")}
-              className="h-8 max-w-[180px] border-border"
+              className="h-8 max-w-[180px] border-transparent bg-card shadow-sm ring-1 ring-border/70"
               options={[
                 { value: "", label: t("overlays.profileNone") },
                 ...Object.keys(cfg.profiles).map((name) => ({ value: name, label: name })),
               ]}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 px-2.5"
+            <button
+              type="button"
+              className={TOOL_BTN}
               onClick={() => void handleSave()}
               aria-label={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
               title={t(cfg.activeProfile ? "overlays.profileSave" : "overlays.profileSaveAs")}
             >
-              <Save className="h-4 w-4" />
+              <Save />
               <span className="hidden xl:inline">{t("overlays.profileSave")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 px-2.5"
+            </button>
+            <button
+              type="button"
+              className={TOOL_BTN}
               onClick={() => setShowCreate(true)}
               aria-label={t("overlays.profileNew")}
               title={t("overlays.profileNew")}
             >
-              <Plus className="h-4 w-4" />
+              <Plus />
               <span className="hidden xl:inline">{t("overlays.profileNewShort")}</span>
-            </Button>
+            </button>
             {cfg.activeProfile && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              <button
+                type="button"
+                className={cn(TOOL_BTN, "px-2 hover:text-destructive")}
                 onClick={() => deleteProfile(cfg.activeProfile)}
                 aria-label={t("overlays.profileDelete")}
                 title={t("overlays.profileDelete")}
               >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                <Trash2 />
+              </button>
             )}
           </div>
-          <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
-          <DisplayMenu
-            cfg={cfg}
-            vrMode={vrMode}
-            activeCount={activeCount}
-            onVrMode={setVrMode}
-            onMaster={(v) => void setMasterEnabled(v)}
-            onAutoHide={setAutoHide}
-            onAutoHideOptions={setAutoHideOptions}
-            onHighFps={setHighFps}
-            onOpacity={setGlobalOpacity}
-            onAll={(v) => void (v ? setAllEnabled(true) : loadProfile(""))}
-          />
-          {obsEnabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setObsOpen((n) => n + 1)}
-              title={t("overlays.obsGroup.desc")}
+          <div className={TOOL_GROUP}>
+            <DisplayMenu
+              cfg={cfg}
+              vrMode={vrMode}
+              activeCount={activeCount}
+              onVrMode={setVrMode}
+              onMaster={(v) => void setMasterEnabled(v)}
+              onAutoHide={setAutoHide}
+              onAutoHideOptions={setAutoHideOptions}
+              onHighFps={setHighFps}
+              onOpacity={setGlobalOpacity}
+              onAll={(v) => void (v ? setAllEnabled(true) : loadProfile(""))}
+            />
+            {obsEnabled && (
+              <button
+                type="button"
+                className={TOOL_BTN}
+                onClick={() => setObsOpen((n) => n + 1)}
+                title={t("overlays.obsGroup.desc")}
+              >
+                <Radio />
+                {t("overlays.obsGroup.button")}
+              </button>
+            )}
+            <button type="button" className={TOOL_BTN} onClick={() => setShowLook(true)}>
+              <Palette />
+              {t("overlays.look.button")}
+            </button>
+            {/* Placement : action principale, ressort en rouge (plein quand il est actif). */}
+            <button
+              type="button"
+              className={cn(
+                TOOL_BTN,
+                editMode
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground [&_svg]:text-primary-foreground"
+                  : "text-primary hover:text-primary [&_svg]:text-primary",
+              )}
+              onClick={handleEditMode}
+              title={t("overlays.editModeHint")}
             >
-              <Radio className="h-4 w-4" />
-              {t("overlays.obsGroup.button")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowLook(true)}>
-            <Palette className="h-4 w-4" />
-            {t("overlays.look.button")}
-          </Button>
-          <Button
-            variant={editMode ? "default" : "outline"}
-            size="sm"
-            className={cn("gap-1.5", !editMode && "border-primary/60 text-primary hover:text-primary")}
-            onClick={handleEditMode}
-            title={t("overlays.editModeHint")}
-          >
-            <Move className="h-4 w-4" />
-            {editMode ? t("overlays.editModeOn") : t("overlays.editMode")}
-          </Button>
+              <Move />
+              {editMode ? t("overlays.editModeOn") : t("overlays.editMode")}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -641,12 +648,12 @@ function DisplayMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          {cfg.masterEnabled ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+        <button type="button" className={TOOL_BTN}>
+          {cfg.masterEnabled ? <Eye /> : <EyeOff />}
           {t("overlays.display.button")}
           {!cfg.masterEnabled && <span className="text-muted-foreground">· {t("overlays.display.hiddenState")}</span>}
-          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-        </Button>
+          <ChevronDown className="opacity-60" />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 p-2">
         <MenuRow label={t("overlays.display.shown")} hint={t("overlays.display.shownHint")} checked={cfg.masterEnabled} onChange={onMaster} />

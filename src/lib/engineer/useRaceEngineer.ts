@@ -20,7 +20,8 @@ import { otherSectorTipRecent } from "@/lib/coach/risk";
 import { spokenDriverName } from "@/lib/driverName";
 import { useEffect, useMemo, useRef } from "react";
 import { effectiveExtras, raceKindOf } from "@/lib/radioAuto";
-import { appLog, config, live as liveApi, queries, type LiveData } from "@/lib/api";
+import { radioSettingsBus } from "./radioSettingsBus";
+import { appLog, community, config, live as liveApi, queries, type LiveData } from "@/lib/api";
 import { openPitOrder } from "./pitOrderFlow";
 import type { Tr } from "@/i18n";
 import {
@@ -76,6 +77,10 @@ import { mutedPass, RejoinWatch } from "./rejoin";
 import { RivalPenaltyWatch, nextRival } from "./rivalEvents";
 import { CancelledLapGate, LapCancelWatch, TyresReadyWatch } from "./lapFlags";
 import { PositionHold } from "./positionHold";
+import { PlaceReasonTracker } from "./placeReason";
+import { ContactVerdict } from "./contactVerdict";
+import { damageReport } from "./crashReply";
+import { matchCombo } from "@/lib/briefing";
 import { classNeighbourGaps, takeoverItems, takeoverPhrase } from "./takeoverBrief";
 import { mutedCornerBusy, noteMutedCornerFrame, useMutedCorners } from "./mutedCornerStore";
 // Alias : la garde nommée des virages muets (le bloc d'import voisin peut aussi l'importer).
@@ -84,7 +89,7 @@ import { ApproachCaller } from "./approachSide";
 import { wheelsOffTrack } from "@/lib/liveEvents";
 import { RivalTyreWatch, TyreStockWatch } from "./rivalTyres";
 import { SectorDuelCaller } from "./sectorDuel";
-import { gridBrief } from "./gridBrief";
+import { gridBrief, gridSlot } from "./gridBrief";
 import { GarageExitWatch, garageFuelShort } from "./garageFuel";
 import { sideClockS, sideReader } from "./sideCheck";
 import { StopLog } from "./stopReason";
@@ -105,7 +110,7 @@ import {
 } from "./answers";
 import { GameMessageTracker, type GameMsg, type GameWarning } from "./gameMessages";
 import { FcyPrepWatch, StartCountdownWatch, TrackGripWatch } from "./raceDirector";
-import { DaylightWatch, HeadlightWatch, RubberWatch } from "./daylight";
+import { DaylightWatch, HeadlightFlashWatch, HeadlightWatch, RubberWatch } from "./daylight";
 import { FrozenOrderTracker, type Column, type FoTarget } from "./frozenOrder";
 import { EndgameWatcher } from "./endgame";
 import { PaceOutlook } from "./paceOutlook";
@@ -319,6 +324,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const prevPos = useRef<number>(0);
   /** Place gagnée / perdue : annoncée seulement une fois tenue (roue dans roue). */
   const posHold = useRef(new PositionHold());
+  /** Pourquoi une place est gagnée : dépassement, stand, abandon, voiture ralentie. */
+  const placeReason = useRef(new PlaceReasonTracker());
+  /** « Rien de cassé » / « dégâts légers » quelques secondes après un contact. */
+  const contactVerdict = useRef(new ContactVerdict());
   /** Périmètre de `prevPos` (classe brute, ou "" = général). */
   const prevScope = useRef<string>("");
   const prevLaps = useRef<number>(-1);
@@ -400,6 +409,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   /** Bascule jour / nuit, phares éteints la nuit, gomme de la piste (`daylight.ts`). */
   const daylight = useRef(new DaylightWatch());
   const headlightWatch = useRef(new HeadlightWatch());
+  const headlightFlash = useRef(new HeadlightFlashWatch());
   const rubber = useRef(new RubberWatch());
   const chequeredSaid = useRef(false);
   const ratioCaller = useRef(new FuelRatioCaller());
@@ -572,6 +582,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       .get("radio_lap_prefs")
       .then((raw) => {
         engineer.lapPrefs = parseLapPrefs(raw);
+        radioSettingsBus.bump();
       })
       .catch(() => {});
     engineer.onPrefsChanged = () => void config.set("radio_lap_prefs", JSON.stringify(engineer.lapPrefs)).catch(() => {});
@@ -619,6 +630,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     if (data.session && privateSession(data.rest, data.session.session)) return;
     // Réglé à la voix : coupé, ou seulement au départ (jusqu'à la fin du 1er tour).
     if (engineer.spotterMode === "off") return;
+    // Type « Trafic et spotter » coupé dans le menu des annonces (ou à la voix).
+    if (engineer.policy.mutedTopicList().includes("traffic")) return;
     if (engineer.spotterMode === "start" && (data.player?.total_laps ?? 0) >= 1) return;
     // Course avant le drapeau vert (grille, tour de formation, décompte) : voitures
     // côte à côte en file, rien à signaler ; le spotter reprend au vert.
@@ -721,6 +734,25 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const { telemetry: tel, player, session: sc, weather } = data;
     const playerStanding = data.standings.find((s) => s.is_player) ?? null;
     const isRace = sc.session >= 10;
+    // Record personnel du circuit et de la classe (base locale), pour « c'est quoi mon record ici ? ».
+    if (sc.track && playerStanding?.vehicle_class) {
+      const recKey = `${sc.track}|${playerStanding.vehicle_class}`;
+      if (engineer.record.key !== recKey) {
+        engineer.record = { key: recKey, best: null, loaded: false };
+        const { track } = sc;
+        const cls = playerStanding.vehicle_class;
+        void community
+          .myCombos()
+          .then((mine) => {
+            if (engineer.record.key !== recKey) return;
+            const c = matchCombo(mine, track, cls);
+            // Une ligne par modèle de voiture : le record est le meilleur de la classe.
+            const bests = c ? mine.filter((m) => m.track === c.track && m.track_course === c.track_course && m.car_class === c.car_class && m.best > 0).map((m) => m.best) : [];
+            engineer.record = { key: recKey, best: bests.length ? Math.min(...bests) : null, loaded: true };
+          })
+          .catch(() => {});
+      }
+    }
     // Essais / qualif privés : les autres voitures roulent dans leur propre séance. Le jeu
     // publie leurs positions, mais aucune n'est sur la piste du joueur : pas de trafic.
     const ghosts = privateSession(data.rest, sc.session);
@@ -795,12 +827,15 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       hazards.current.reset();
       incidents.current.reset();
       retirements.current.reset();
+      placeReason.current.reset();
+      contactVerdict.current.reset();
       risky.current.reset();
       fcyPrep.current.reset();
       startCount.current.reset();
       trackGrip.current.reset();
       daylight.current.reset();
       headlightWatch.current.reset();
+      headlightFlash.current.reset();
       rubber.current.reset();
       chequeredSaid.current = false;
       ratioCaller.current.reset();
@@ -883,7 +918,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     let nearestGap = Infinity;
 
     // Stratégie commune (carburant, énergie virtuelle, tours restants).
-    const strat = player ? computeStrategy(sc, player, tel, lapsBehindLeader(data)) : null;
+    const strat = player ? computeStrategy(sc, player, tel, lapsBehindLeader(data), data.standings) : null;
     const pw = player ? currentPitWindow(data).info : null;
     const effRange = pw?.rangeLaps ?? null;
 
@@ -926,7 +961,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const laps =
       tel && tel.fuel_laps_remaining > 0 ? Math.floor(tel.fuel_laps_remaining) : 99;
     const enoughToFinish =
-      strat?.sessionLapsLeft != null && !!tel && tel.fuel_laps_remaining >= strat.sessionLapsLeft;
+      strat?.lapsToCover != null && !!tel && tel.fuel_laps_remaining >= strat.lapsToCover;
     const windowHandles = isRace && !!pw?.required;
     if (warmedUp && laps >= 1 && laps <= 3 && laps < fuelBucket.current && (full || (!enoughToFinish && !windowHandles))) {
       say("fuel:laps", t("live.vFuelLaps", { n: laps }), "critical");
@@ -988,6 +1023,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const newSusp = [0, 1, 2, 3].filter((i) =>
       dmgLatch.current.susp[i].update(susp == null ? null : susp.includes(i), now),
     );
+    if (newSusp.length) contactVerdict.current.noteAlert();
     if (warmedUp && newSusp.length) {
       const wheels = newSusp.map((i) => t(`live.wheelVoice.${WHEELS[i].toLowerCase()}`)).join(", ");
       say("mech:suspension", t("live.vSuspensionDamage", { wheels }), "normal", { score: 60, retryS: 20 });
@@ -996,6 +1032,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // Hystérésis : annonce ≥ 10 %, réarmement < 2 %, entre les deux inchangé.
     const aeroActive = aero == null ? null : aero >= 0.1 ? true : aero < 0.02 ? false : null;
     if (dmgLatch.current.aero.update(aeroActive, now) && warmedUp && aero != null) {
+      contactVerdict.current.noteAlert();
       say("mech:aero", t("live.vAeroDamage", { pct: Math.round(aero * 100) }), "normal", { score: 50, retryS: 20 });
     }
 
@@ -1074,16 +1111,32 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       const pos = sp?.pos ?? player.position;
       const posSector = playerStanding?.current_sector ?? -1;
       const posCh = warmedUp && racing && !inPits && pos > 0 ? posHold.current.update(pos, nowS, posSector) : null;
-      if (!(warmedUp && racing && !inPits)) posHold.current.sync(pos, posSector);
-      if (posCh) {
+      placeReason.current.update(nowS, data.standings, sp?.cls ?? null, (tel?.speed_kmh ?? 0) / 3.6, sc.track_length);
+      if (!(warmedUp && racing && !inPits)) {
+        posHold.current.sync(pos, posSector);
+        placeReason.current.clear();
+      }
+      // Raison de la place gagnée, en course seulement : en essais, c'est un chrono.
+      const why = posCh && posCh.to < posCh.from ? placeReason.current.take(posCh.from - posCh.to) : null;
+      if (posCh && posCh.to > posCh.from) placeReason.current.clear();
+      const gain = isRace ? why : null;
+      const whyName = gain?.driver && extras.rivalNames ? radioName(gain.driver) : "";
+      // Abandon déjà annoncé avec sa place (plus bas) : pas une seconde fois.
+      if (posCh && !(gain?.reason === "out" && gain.retired && extras.retirements)) {
         // Place gagnée : la suivante est nommée si elle est à portée (même tour, ≤ 5 s).
         const next = posCh.to < posCh.from && playerStanding && isRace && extras.rivalNames ? nextRival(data.standings, playerStanding) : null;
         say(
           "pos:change",
-          posCh.to < posCh.from
+          gain?.reason === "pit"
+            ? t(whyName ? "live.vPosGainPit" : "live.vPosGainPitAnon", { p: pos, name: whyName })
+            : gain?.reason === "slow"
+            ? t(whyName ? "live.vPosGainSlow" : "live.vPosGainSlowAnon", { p: pos, name: whyName })
+            : gain?.reason === "out"
+            ? t("live.vPosGainOut", { p: pos })
+            : posCh.to < posCh.from
             ? next
               ? t("live.vPosGainNext", { p: pos, name: radioName(next.car.driver), gap: next.gap.toFixed(1) })
-              : t("live.vPosGain", { p: pos })
+              : t(gain?.reason === "pass" ? "live.vPosGainPass" : "live.vPosGain", { p: pos })
             : t("live.vPosLoss", { p: pos }),
           "chatty",
           full ? { score: 30 } : { score: 30, cooldownS: 8 },
@@ -1430,7 +1483,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           const ref = prevBest.current;
           const diff = ref > 0 ? player.last_lap_time - ref : null;
           const deltaTxt =
-            diff == null
+            // Type « Delta » coupé : le chrono seul, sans l'écart à la fin.
+            diff == null || engineer.policy.mutedTopicList().includes("delta")
               ? ""
               : decision === "pb" && diff < -0.05
                 ? t("live.vLapPbGain", { d: (-diff).toFixed(1) })
@@ -1680,6 +1734,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         if (e.type === "penalty" && mine) {
           streamPen.current = { type: penaltyType(e.penalty), cause: penaltyCause(e.reason), at: nowS };
         } else if (e.type === "contact" && (mine || (e.otherId != null && e.otherId === playerStanding.id))) {
+          if (e.magnitude >= HARD_CONTACT) contactVerdict.current.note(nowS);
           // Contact du joueur avec une autre voiture, s'il est fort.
           const other = mine ? e.otherDriver : e.driver;
           if (other && extras.crashCheck && warmedUp && e.magnitude >= HARD_CONTACT)
@@ -1903,7 +1958,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           pitsClosed: ys === 1 || ys === 2,
           required: !!pw?.required,
           rangeLaps: pw?.rangeLaps ?? 0,
-          lapsLeft: strat?.sessionLapsLeft ?? null,
+          lapsLeft: strat?.lapsToCover ?? null,
           fullStintLaps: fullStint,
         });
         if (advice) say("sc:advice", t(advice === "box" ? "live.vCautionBox" : "live.vCautionStay"), "normal", { score: 85 });
@@ -2295,6 +2350,13 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (isRace && sc.game_phase === 3 && clockRunning.current && !formationSaid.current && tel && tel.fuel > 0) {
         formationSaid.current = true;
         say("formation", t("live.vFormation", { fuel: Math.round(tel.fuel) }), "normal", { score: 50, moment: "formation" });
+        const slot = gridSlot(data.standings);
+        if (slot) {
+          say("grid:slot", slot.c != null ? t("live.vGridSlotClass", { p: slot.p, c: slot.c }) : t("live.vGridSlot", { p: slot.p }), "normal", {
+            score: 55,
+            moment: "formation",
+          });
+        }
         // Brief de grille : carburant juste, setup non enregistré ou de qualif, roue basse.
         const brief = gridBrief({
           strat,
@@ -2477,6 +2539,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const dmg = tel?.damage_total ?? 0;
     if (dmgLatch.current.damage.update(dmg - prevDamage.current > 10, now) && warmedUp) {
       say("mech:damage", t("live.vDamage"), "critical");
+      contactVerdict.current.noteAlert();
       lastDamageAt.current = now;
       engineer.policy.noteCrash(nowS); // calme de sécurité après le choc
       engineer.cripple.noteCrash(nowS);
@@ -2531,6 +2594,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       const oneWheel = (hit: boolean[]) => (hit.filter(Boolean).length === 1 ? hit.indexOf(true) : -1);
       const flats = tel.wheels.map((w) => w.flat);
       if (dmgLatch.current.puncture.update(flats.some(Boolean), now)) {
+        contactVerdict.current.noteAlert();
         const i = oneWheel(flats);
         say(
           "mech:puncture",
@@ -2540,12 +2604,33 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       }
       const gone = tel.wheels.map((w) => w.detached);
       if (dmgLatch.current.detached.update(gone.some(Boolean), now)) {
+        contactVerdict.current.noteAlert();
         const i = oneWheel(gone);
         say(
           "mech:detached",
           i >= 0 ? t("live.vWheelDetachedWheel", { wheel: t(`live.wheelVoice.${WHEEL_KEYS[i]}`) }) : t("live.vWheelDetached"),
           "critical",
         );
+      }
+      // ── Verdict après un contact : rien de cassé, dégâts légers ────────────
+      const pitField = data.rest?.pit;
+      const verdict = contactVerdict.current.update(
+        nowS,
+        {
+          dent: dmg,
+          suspension: susp,
+          aero,
+          wheels: tel.wheels.filter((w) => w.flat || w.detached).length,
+          ageS: pitField?.state === "fresh" && pitField.age_ms != null ? pitField.age_ms / 1000 : null,
+        },
+        inPits,
+      );
+      if (verdict && extras.crashCheck) {
+        const text =
+          verdict === "heavy"
+            ? damageReport(data, t, false)
+            : t(verdict === "light" ? "live.vContactLight" : verdict === "noMore" ? "live.vContactNoMore" : "live.vContactOk");
+        say("contact:verdict", text, "normal", { score: verdict === "heavy" ? 70 : 50, ttlMs: 10000 });
       }
       // Pneus en surchauffe : seuil tenu ≥ 10 s, puis silence 2 min (anti-spam).
       const tyreTemps = tel.wheels.map((w) => w.temp).filter((x) => x > 0 && x < 250);
@@ -2589,6 +2674,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         inPits,
       });
       if (lightsOff) say("vigie:headlights", t("live.vHeadlightsNight"), "normal", { score: 75, cooldownS: 30 });
+      if (headlightFlash.current.update({ nowS, headlights: tel.headlights, speedKmh: tel.speed_kmh, inPits })) {
+        say("vigie:flash", t("live.vHeadlightFlash"), "normal", { score: 70 });
+      }
       const rb = rubber.current.update(data.extended?.track_grip_level, nowS);
       if (rb && !inPits) {
         say("track:rubber", t(rb === "up" ? "live.vRubberUp" : rb === "down" ? "live.vRubberDown" : "live.vRubberGreen"), "normal", { score: 35 });
@@ -2880,6 +2968,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     const policyCtx: PolicyCtx = {
       nowS,
       lap: lapNow,
+      lapDist: tel ? tel.lap_dist_est || tel.lap_dist : undefined,
+      trackLen: sc.track_length,
       isRace,
       racing: flag === "green" || lapNow >= 1,
       inPits,
@@ -2920,7 +3010,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // ── Arbitrage + diffusion ────────────────────────────────────────────────
     arbiter.current.textRepeatLaps = !full && replay ? TEXT_REPEAT_LAPS : 0;
     // Un candidat retenu ne repasse pas par la politique : le plafond d'incident vaut aussi pour lui.
-    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || mutedPass([c], safetyOnly).length === 0);
+    arbiter.current.dropPending((c) => engineer.policy.incidentCapped(c, policyCtx) || engineer.policy.silenced(c) || mutedPass([c], safetyOnly).length === 0);
     const { spoken, rejected } = arbiter.current.decide(allowed, nowS, lapNow, full);
     // Journal des rejets qui portent une annonce critique : « pourquoi ça n'a pas parlé »
     // était indiagnosticable (l'arbitre calculait la cause et personne ne la lisait).

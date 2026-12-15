@@ -1,3 +1,4 @@
+import { TITLE_PAGE } from "@/lib/titles";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, Home, RotateCcw } from "lucide-react";
 import i18n from "@/i18n";
@@ -59,7 +60,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
             <AlertTriangle className="h-6 w-6 text-destructive" />
           </div>
-          <h1 className="text-lg font-semibold">{t("errorBoundary.title")}</h1>
+          <h1 className={TITLE_PAGE}>{t("errorBoundary.title")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("errorBoundary.desc")}
           </p>

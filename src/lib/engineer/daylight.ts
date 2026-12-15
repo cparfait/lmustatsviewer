@@ -175,3 +175,42 @@ export class RubberWatch {
     return level > prev ? "up" : "down";
   }
 }
+
+/** Allumages comptés dans la fenêtre glissante. */
+export const FLASH_WINDOW_S = 10;
+/** Allumages (phares éteints → allumés) au-delà desquels on prévient. */
+export const FLASH_COUNT = 4;
+/** Un rappel au plus toutes les … secondes. */
+export const FLASH_COOLDOWN_S = 120;
+
+/**
+ * Appels de phares répétés (directeur de course LMU 1.5 : « excessive headlight flashing ») :
+ * vrai quand le pilote allume ses phares `FLASH_COUNT` fois en `FLASH_WINDOW_S` secondes, en
+ * roulant hors des stands. Un appel ou deux pour signaler un dépassement ne déclenche rien.
+ */
+export class HeadlightFlashWatch {
+  private prev: boolean | null = null;
+  private ons: number[] = [];
+  private lastWarnS = -Infinity;
+
+  reset() {
+    this.prev = null;
+    this.ons = [];
+    this.lastWarnS = -Infinity;
+  }
+
+  update(i: { nowS: number; headlights: boolean; speedKmh: number; inPits: boolean }): boolean {
+    const was = this.prev;
+    this.prev = i.headlights;
+    if (i.inPits || i.speedKmh < 30) {
+      this.ons = [];
+      return false;
+    }
+    if (was === false && i.headlights) this.ons.push(i.nowS);
+    this.ons = this.ons.filter((t) => i.nowS - t <= FLASH_WINDOW_S);
+    if (this.ons.length < FLASH_COUNT || i.nowS - this.lastWarnS < FLASH_COOLDOWN_S) return false;
+    this.lastWarnS = i.nowS;
+    this.ons = [];
+    return true;
+  }
+}

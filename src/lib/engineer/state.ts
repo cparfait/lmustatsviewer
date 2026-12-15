@@ -9,6 +9,7 @@
 import { ClosingTracker } from "./closing";
 import { EnergyTracker, PitWindowTracker } from "./pitWindow";
 import { WatchList } from "./watches";
+import { radioSettingsBus } from "./radioSettingsBus";
 import { RadioPolicy } from "./policy";
 import { CrippleWatch } from "./crippled";
 import { BrakeMap, type DriverSnapshot } from "./focus";
@@ -30,6 +31,7 @@ import { LapReports } from "./lapReports";
 import { GearingTracker } from "./gearing";
 import { FuelPaceTracker } from "./fuelPace";
 import { BrakeAxleWatcher } from "./brakes";
+import { TopSpeed } from "./topSpeed";
 
 export interface ForecastState {
   data: WetData;
@@ -66,6 +68,7 @@ class EngineerState {
   setLapPref(kind: SessionKind, pref: LapPref): void {
     this.lapPrefs = { ...this.lapPrefs, prefs: { ...this.lapPrefs.prefs, [kind]: pref } };
     this.onPrefsChanged?.();
+    radioSettingsBus.bump();
   }
 
   markAsked(kind: SessionKind): void {
@@ -96,6 +99,10 @@ class EngineerState {
   brakes = new BrakeMap();
   /** Étagement de la boîte mesuré en piste (rupteur, dernier rapport). */
   gearing = new GearingTracker();
+  /** Vitesse de pointe du joueur (dernier tour, séance). */
+  topSpeed = new TopSpeed();
+  /** Record personnel sur ce circuit et cette classe (tours secs de la base locale). */
+  record: { key: string; best: number | null; loaded: boolean } = { key: "", best: null, loaded: false };
   /** Chrono et essence de chaque tour : rythme à masse égale. */
   fuelPace = new FuelPaceTracker();
   /** Surchauffe des freins par essieu, confirmée sur deux tours. */
@@ -125,6 +132,7 @@ class EngineerState {
     const dist = tel.lap_dist_est > 0 ? tel.lap_dist_est : tel.lap_dist;
     this.brakes.push(dist, tel.brake, lap, tel.speed_kmh, trackLength);
     this.gearing.push(tel, lap, nowMs);
+    this.topSpeed.push(lap, tel.speed_kmh);
     this.driver = {
       brake: tel.brake,
       steer: tel.steering,
@@ -161,6 +169,7 @@ class EngineerState {
     this.pressures.reset();
     this.pitTraffic.reset();
     this.gearing.reset();
+    this.topSpeed.reset();
     this.fuelPace.reset();
     this.brakeAxles.reset();
     // Les freinages appris restent : ils appartiennent au circuit, pas à la

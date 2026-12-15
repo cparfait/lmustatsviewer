@@ -16,7 +16,7 @@ import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
 import { SessionBadge } from "@/components/SessionBadge";
 import { sessionTypeLabel as sharedSessionTypeLabel } from "@/lib/sessionLabels";
-import { getCircuitFlagUrlSync, classChartColor } from "@/lib/staticData";
+import { classLabel, getCircuitFlagUrlSync, classChartColor } from "@/lib/staticData";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import {
   cn,
@@ -482,7 +482,7 @@ export function Dashboard() {
               }}
               options={[
                 { value: "", label: t("sessions.allClasses") },
-                ...classes.map((c) => ({ value: c, label: c })),
+                ...classes.map((c) => ({ value: c, label: classLabel(c) })),
               ]}
             />
             {cars.length > 0 && (
@@ -693,7 +693,7 @@ function DashboardGroup({
     <Card className="overflow-hidden">
       {/* Pilote design : en-tête de circuit sobre, police « garage », record du circuit à droite. */}
       <div
-        className="cursor-pointer group bg-muted/70 hover:bg-muted px-3 py-2 transition-colors flex items-center gap-2.5"
+        className={cn("cursor-pointer group bg-muted/70 hover:bg-muted px-3 py-2 transition-colors flex items-center gap-2.5", !collapsed && "border-b border-border")}
         onClick={onToggle}
       >
         <ChevronDown

@@ -6,6 +6,7 @@
  * pour ne garder que sa catégorie en multiclasse.
  */
 
+import { classLabel } from "@/lib/staticData";
 import { Fragment } from "react";
 import { List } from "lucide-react";
 import { Panel, PanelHeader, RecordFlash } from "@/components/overlay/ui";
@@ -32,7 +33,7 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, 
   });
   const me = data.standings.find((s) => s.is_player);
   const title = classOnly && me
-    ? `${t("overlays.items.standings.title")} · ${me.vehicle_class}`
+    ? `${t("overlays.items.standings.title")} · ${classLabel(me.vehicle_class)}`
     : t("overlays.items.standings.title");
   const showInterval = content.interval === true;
   // Repère « sortie des stands » : après la dernière voiture qui passerait devant
@@ -58,7 +59,7 @@ export function StandingsWidget({ data, content, accent, t, rows: maxRows = 12, 
                 className="mr-1 inline-block h-2 w-1 rounded-sm align-middle"
                 style={{ background: content.classColors !== false ? (liveClassColor(c.cls) ?? "transparent") : "transparent" }}
               />
-              {c.cls} {c.active}/{c.total}
+              {classLabel(c.cls)} {c.active}/{c.total}
             </span>
           ))}
         </div>

@@ -23,7 +23,7 @@ export function VoiceIntroModal({
   const { t } = useTranslation();
 
   return (
-    <Modal label={t("config.voiceIntroTitle")} onClose={onClose} className="p-4">
+    <Modal label={t("config.voiceIntroTitle")} onClose={onClose} speech={false} className="p-4">
       <ModalCard size="sm" className="max-w-lg">
         <ModalHeader icon={Volume2} title={t("config.voiceIntroTitle")} onClose={onClose} closeLabel={t("config.cancel")} />
 

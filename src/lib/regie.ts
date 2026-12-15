@@ -12,6 +12,7 @@ import { config, isTauri, live } from "@/lib/api";
 import { applyRegiePitSet, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { announceAnswer } from "@/lib/voice";
 import { toast } from "@/stores/dialogs";
+import { REGIE_KNOWN_KEY } from "@/lib/optInDefaults";
 import { useAppStore } from "@/stores/app";
 
 export interface RegieStatus {
@@ -85,11 +86,10 @@ function pausedIds(): string[] {
 }
 
 /** Tablettes déjà vues sur ce PC (nom, dernier écran) : listées même éteintes ou régie arrêtée. */
-const KNOWN_KEY = "regie_known_devices";
 type KnownDevice = { id: string; name: string; screen: string };
 function knownDevices(): KnownDevice[] {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KNOWN_KEY) ?? "[]");
+    const v: unknown = JSON.parse(localStorage.getItem(REGIE_KNOWN_KEY) ?? "[]");
     return Array.isArray(v)
       ? v.filter((x): x is KnownDevice => !!x && typeof x.id === "string" && typeof x.name === "string" && typeof x.screen === "string")
       : [];
@@ -113,7 +113,7 @@ export function mergeKnownRegieDevices(live: RegieDevice[]): RegieDevice[] {
     if (i >= 0) next[i] = k;
     else next.push(k);
   }
-  if (JSON.stringify(next) !== JSON.stringify(known)) localStorage.setItem(KNOWN_KEY, JSON.stringify(next));
+  if (JSON.stringify(next) !== JSON.stringify(known)) localStorage.setItem(REGIE_KNOWN_KEY, JSON.stringify(next));
   const paused = pausedIds();
   return next.map(
     (k) => live.find((d) => d.id === k.id) ?? { ...k, ip: "", seen_s: Number.POSITIVE_INFINITY, paused: paused.includes(k.id) },
@@ -127,12 +127,12 @@ export function reorderRegieDevices(ids: readonly string[]): void {
     const i = ids.indexOf(id);
     return i < 0 ? ids.length + known.findIndex((x) => x.id === id) : i;
   };
-  localStorage.setItem(KNOWN_KEY, JSON.stringify([...known].sort((a, b) => rank(a.id) - rank(b.id))));
+  localStorage.setItem(REGIE_KNOWN_KEY, JSON.stringify([...known].sort((a, b) => rank(a.id) - rank(b.id))));
 }
 
 /** Retire une tablette éteinte de la liste (elle revient si elle se reconnecte). */
 export function forgetRegieDevice(id: string): void {
-  localStorage.setItem(KNOWN_KEY, JSON.stringify(knownDevices().filter((x) => x.id !== id)));
+  localStorage.setItem(REGIE_KNOWN_KEY, JSON.stringify(knownDevices().filter((x) => x.id !== id)));
 }
 
 /** Coupe ou rallume l'écran d'une tablette (elle reste connectée). */
@@ -148,22 +148,26 @@ export function regiePort(v: string | null): number {
   return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : REGIE_DEFAULT_PORT;
 }
 
-/** Lance la régie au démarrage de l'app : active par défaut, sauf si l'utilisateur l'a coupée. */
+/**
+ * Lance la régie au démarrage de l'app si le joueur l'a activée. `init` enregistre
+ * `regie_enabled` quand il manque (installation, mise à jour, D-83) : on attend les réglages.
+ */
 export function useRegieAutostart(): void {
   // Orientation commune des cartes : suivie même régie arrêtée (gardée pour le démarrage).
   const northUp = useAppStore((s) => s.mapNorthUp);
+  const configLoaded = useAppStore((s) => s.configLoaded);
   useEffect(() => {
     if (isTauri()) void regie.setMapNorthUp(northUp).catch(() => {});
   }, [northUp]);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !configLoaded) return;
     void (async () => {
       const [on, port] = await Promise.all([config.get("regie_enabled"), config.get("regie_port")]);
       for (const id of pausedIds()) await invoke<void>("regie_set_device_paused", { device: id, paused: true }).catch(() => {});
-      if (on !== "0") await regie.start(regiePort(port)).catch(() => {});
+      if (on === "1") await regie.start(regiePort(port)).catch(() => {});
     })();
-  }, []);
+  }, [configLoaded]);
 }
 
 /**

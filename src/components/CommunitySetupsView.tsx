@@ -4,6 +4,7 @@
  * téléchargement direct dans le jeu (NOUVEAU fichier, jamais d'écrasement). Lecture
  * publique : pas besoin de partager soi-même pour consulter et télécharger.
  */
+import { classLabel } from "@/lib/staticData";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, FolderOpen, GitCompareArrows, Loader2, Search, Users } from "lucide-react";
@@ -138,7 +139,7 @@ export function CommunitySetupsView({ onImported }: { onImported: (e: SetupEntry
             }}
             ariaLabel={t("setups.class")}
             className="w-36 px-3"
-            options={[{ value: "", label: t("lab.share.allClasses") }, ...classes.map((c) => ({ value: c, label: c }))]}
+            options={[{ value: "", label: t("lab.share.allClasses") }, ...classes.map((c) => ({ value: c, label: classLabel(c) }))]}
           />
           <Select
             value={car}

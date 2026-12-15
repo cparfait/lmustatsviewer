@@ -293,7 +293,7 @@ export function CoachSetupCard({ draft: initial }: { draft: CoachSetupDraft }) {
         // Base gardée par l'app : nouveau fichier du jeu, puis les crans du profil.
         copy = await neutralSetups.createFrom(lmuPath, base.circuit, base.name, circuit, finalName, setupType);
         if (patches.length) await setupsApi.update({ id: copy.id, sections: patches });
-        await setupsApi.setNotes(copy.id, [`${baseName(copy)} ← ${base.name} : ${label}`, ...lines].join("\n"));
+        await setupsApi.setNotes(copy.id, [`${baseName(copy)} (${base.name}) : ${label}`, ...lines].join("\n"));
       }
       setSaved(copy);
       setTaken((x) => [...x, copy.name]);

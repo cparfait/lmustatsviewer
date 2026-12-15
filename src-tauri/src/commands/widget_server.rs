@@ -31,7 +31,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, EventId, Listener, Manager};
 
 use super::live;
-use super::regie::{host_ok, read_request, respond};
+use super::regie::{close_unread, host_ok, read_request, respond};
 use crate::db::{self, DbState};
 use crate::error::AppError;
 
@@ -224,13 +224,10 @@ impl Hub {
     /// Envoie un message à tous les clients. File pleine → trame perdue pour ce
     /// client seulement ; client parti → retiré.
     fn broadcast(&self, text: Arc<str>) {
-        let gone = {
-            let Ok(mut cs) = self.clients.lock() else { return };
-            let before = cs.len();
-            cs.retain(|c| !matches!(c.tx.try_send(Msg::Text(text.clone())), Err(TrySendError::Disconnected(_))));
-            before > 0 && cs.is_empty()
-        };
-        if gone {
+        let Ok(mut cs) = self.clients.lock() else { return };
+        let before = cs.len();
+        cs.retain(|c| !matches!(c.tx.try_send(Msg::Text(text.clone())), Err(TrySendError::Disconnected(_))));
+        if before > 0 && cs.is_empty() {
             (self.on_last)();
         }
     }
@@ -248,30 +245,27 @@ impl Hub {
         .to_string()
     }
 
+    // `on_first` et `on_last` sont appelés sous le verrou de la liste : un widget qui
+    // arrive pendant que le dernier part ne doit pas voir son live coupé après coup.
+    // Ils ne doivent donc jamais revenir vers le hub.
     fn add(&self, tx: SyncSender<Msg>) -> Option<u64> {
-        let first = {
-            let mut cs = self.clients.lock().ok()?;
-            if cs.len() >= MAX_CLIENTS {
-                return None;
-            }
-            let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-            cs.push(Client { id, tx });
-            (cs.len() == 1, id)
-        };
-        if first.0 {
+        let mut cs = self.clients.lock().ok()?;
+        if cs.len() >= MAX_CLIENTS {
+            return None;
+        }
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        cs.push(Client { id, tx });
+        if cs.len() == 1 {
             (self.on_first)();
         }
-        Some(first.1)
+        Some(id)
     }
 
     fn remove(&self, id: u64) {
-        let last = {
-            let Ok(mut cs) = self.clients.lock() else { return };
-            let before = cs.len();
-            cs.retain(|c| c.id != id);
-            before > 0 && cs.is_empty() && before != cs.len()
-        };
-        if last {
+        let Ok(mut cs) = self.clients.lock() else { return };
+        let before = cs.len();
+        cs.retain(|c| c.id != id);
+        if before > 0 && cs.is_empty() {
             (self.on_last)();
         }
     }
@@ -455,6 +449,7 @@ fn handle(stream: TcpStream, hub: Arc<Hub>) {
     let Ok(reader) = stream.try_clone() else { return };
     let Some(req) = read_request(reader) else {
         respond(&stream, "400 Bad Request", "text/plain", b"bad request", "");
+        close_unread(&stream);
         return;
     };
     if !req.headers.get("host").map(|h| host_ok(h)).unwrap_or(false) {
@@ -752,6 +747,38 @@ mod tests {
         let mut out = String::new();
         let _ = s.read_to_string(&mut out);
         out
+    }
+
+    /// Un widget se connecte pendant que le dernier part (rechargement dans OBS) : la
+    /// coupure du live passe avant sa reprise, jamais après.
+    #[test]
+    fn a_widget_arriving_while_the_last_leaves_keeps_its_live() {
+        let live = Arc::new(AtomicBool::new(false));
+        let (on, off) = (live.clone(), live.clone());
+        let hub = Arc::new(Hub {
+            port: 0,
+            clients: Mutex::new(Vec::new()),
+            next_id: AtomicU64::new(1),
+            track: Mutex::new(None),
+            assets: Box::new(|_: &str| None),
+            snapshot: Box::new(|| Value::Null),
+            on_first: Box::new(move || on.store(true, Ordering::SeqCst)),
+            on_last: Box::new(move || {
+                std::thread::sleep(Duration::from_millis(150));
+                off.store(false, Ordering::SeqCst);
+            }),
+        });
+        let (tx, _rx) = mpsc::sync_channel(4);
+        let id = hub.add(tx.clone()).unwrap();
+        let leaving = {
+            let hub = hub.clone();
+            std::thread::spawn(move || hub.remove(id))
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        hub.add(tx).unwrap();
+        leaving.join().unwrap();
+        assert_eq!(hub.count(), 1);
+        assert!(live.load(Ordering::SeqCst), "le live du nouveau widget tourne");
     }
 
     /// Bout en bout sur la boucle locale : pages, garde-fous, poignée de main

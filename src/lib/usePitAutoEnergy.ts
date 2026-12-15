@@ -53,8 +53,8 @@ export function usePitAutoEnergy(): void {
         return;
       }
       const per = energyPerLap(d);
-      const strat = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d));
-      const lapsLeft = strat?.sessionLapsLeft ?? null;
+      const strat = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d), d.standings);
+      const lapsLeft = strat?.lapsToCover ?? null;
       if (!per || lapsLeft == null) return;
       const range = ve / per;
       if (range > AUTO_ENERGY_RANGE_LAPS || lapsLeft <= range) return; // pas d'arrêt à préparer
@@ -62,7 +62,7 @@ export function usePitAutoEnergy(): void {
       if (need == null) return;
       const choice = chooseEnergy(energyOptions(item), need);
       if (!choice || choice.index === item.current) return;
-      const ok = await live.setPitMenuItem(item.name, choice.index);
+      const ok = await live.setPitMenuItem(item.name, choice.index, item.options[choice.index] ?? "");
       if (ok) {
         watch.written(choice.index);
         toast(tRef.current("live.pitEnergySet", { pct: Math.round(choice.frac * 100) }));

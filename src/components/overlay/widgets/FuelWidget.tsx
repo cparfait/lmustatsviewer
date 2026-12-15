@@ -39,7 +39,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   const look = useOverlayLook();
   const tel = data.telemetry;
   const ext = data.extended;
-  const calc = computeFuelToFinish(data.session, data.player, tel, lapsBehindLeader(data));
+  const calc = computeFuelToFinish(data.session, data.player, tel, lapsBehindLeader(data), data.standings);
   const ve = ext && ext.virtual_energy > 0 ? ext.virtual_energy : 0;
   const veUse = veRate(data);
   const veLaps = ve > 0 && veUse ? ve / veUse : null;

@@ -1,7 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import { dictLang, loadDictForI18n } from "./dicts";
+import { appLang, loadDictForI18n } from "./dicts";
 
 /**
  * Fonction de traduction (typage léger pour les helpers/sous-composants qui
@@ -50,7 +50,9 @@ export const i18nReady = i18n
       order: ["localStorage", "navigator"],
       caches: ["localStorage"],
       lookupLocalStorage: "i18nextLng",
-      convertDetectedLanguage: dictLang,
+      // Windows en russe, japonais… : « en » tout de suite, sinon la langue active restait
+      // « ru » et l'app ne trouvait ni drapeau choisi ni voix à télécharger.
+      convertDetectedLanguage: appLang,
     },
   });
 

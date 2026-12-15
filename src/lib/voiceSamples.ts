@@ -3,6 +3,8 @@
  * pour choisir entre Derek et Nina avant tout téléchargement (Cris). Fabriqués avec les voix
  * entraînées (`src/assets/voices/samples/<voix>.ogg`, Opus ≈ 30 Ko).
  */
+import { stopOnboardingNarration } from "@/lib/onboardingNarration";
+import { cancelSpeech } from "@/lib/voice";
 import { ninaVoiceFor } from "@/lib/voicePersona";
 
 const FILES = import.meta.glob("../assets/voices/samples/*.ogg", {
@@ -36,9 +38,17 @@ export function voiceSampleUrl(voiceId: string | undefined): string | undefined 
 
 let playing: HTMLAudioElement | null = null;
 
-/** Joue l'extrait (coupe le précédent). */
-export function playVoiceSample(url: string, volume = 1): void {
+/** Coupe ce qui parle déjà (accueil, extrait, phrase d'essai) avant une écoute demandée. */
+export function stopVoicePreviews(): void {
+  stopOnboardingNarration();
   playing?.pause();
+  playing = null;
+  cancelSpeech({ keepCritical: true });
+}
+
+/** Joue l'extrait (coupe la voix en cours). */
+export function playVoiceSample(url: string, volume = 1): void {
+  stopVoicePreviews();
   const audio = new Audio(url);
   audio.volume = Math.min(1, Math.max(0, volume));
   playing = audio;

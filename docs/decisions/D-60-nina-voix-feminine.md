@@ -33,3 +33,4 @@ s'applique aussi à Nina.
    pas installée et choisie (« Tester » prend alors le relais). À l'installation, dans une langue où
    Nina existe, la voix n'est téléchargée qu'après l'écran de la voix (`SetupPreferences`) : une
    seule voix installée, celle choisie. Chaque nouvelle Nina apporte son extrait.
+8. **Visite guidée** (2026-12-15) : Nina la présente, image et voix ; voir [D-83](D-83-premier-lancement-allege.md) §8.

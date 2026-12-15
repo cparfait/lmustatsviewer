@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "node scripts/run-coach-tests.mjs",
     "test:coach": "node scripts/run-coach-tests.mjs",
+    "test:regressions": "node scripts/check-regressions.mjs",
     "replay": "node scripts/replay-session.mjs",
     "preview": "vite preview",
     "tauri": "tauri",

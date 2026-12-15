@@ -8,6 +8,9 @@ copies « -essai » sont retirées.
 
     python scripts/voice-train/install-local.py          # surveille (toutes les 2 min)
     python scripts/voice-train/install-local.py --once   # un seul passage
+    python scripts/voice-train/install-local.py --once de_DE-derek   # seulement cette voix
+
+Sans nom, les 14 voix sont copiées : à éviter si l'app vient d'être installée à neuf pour un essai.
 """
 import json, os, shutil, sys, time
 from pathlib import Path
@@ -61,11 +64,15 @@ def install(name: str, label: str) -> bool:
 
 def main() -> None:
     once = "--once" in sys.argv
+    only = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if unknown := [a for a in only if a not in NAMES]:
+        sys.exit(f"voix inconnue : {', '.join(unknown)}")
+    names = {n: label for n, label in NAMES.items() if not only or n in only}
     print("Surveillance de", OUT, "→", VOICES, flush=True)
     while True:
-        for name, label in NAMES.items():
+        for name, label in names.items():
             install(name, label)
-        if once or all((VOICES / f"{n}.onnx").is_file() for n in NAMES):
+        if once or all((VOICES / f"{n}.onnx").is_file() for n in names):
             break
         time.sleep(120)
     print("Toutes les voix sont branchées." if not once else "Passage fait.", flush=True)

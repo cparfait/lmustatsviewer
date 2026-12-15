@@ -17,6 +17,7 @@ export type WatchCond =
   | { kind: "rivalPit"; driver: string }
   | { kind: "gapAhead"; seconds: number }
   | { kind: "gapBehind"; seconds: number }
+  | { kind: "charge"; of: "battery" | "energy"; side: "below" | "above"; pct: number }
   | { kind: "rain" };
 
 export interface Watch {
@@ -28,6 +29,14 @@ export interface Watch {
 export const DEFAULTS = { timeLeftMin: 10, lapsLeft: 5, fuelLaps: 3, gapS: 1 };
 /** Nombre max d'alertes simultanées (au-delà, la plus ancienne saute). */
 export const MAX_WATCHES = 8;
+
+/** Charge de la batterie ou énergie virtuelle (%), ou null si la voiture n'en a pas. */
+export function chargePct(data: LiveData, of: "battery" | "energy"): number | null {
+  const x = data.extended;
+  if (!x) return null;
+  if (of === "battery") return x.boost_state > 0 ? x.state_of_charge : null;
+  return x.virtual_energy > 0 ? x.virtual_energy * 100 : null;
+}
 
 export class WatchList {
   private list: Watch[] = [];
@@ -94,6 +103,11 @@ export class WatchList {
         case "gapBehind": {
           const b = data.standings.find((s) => s.position === p.position + 1);
           hit = !!b && !b.in_pits && b.time_behind_next > 0 && b.time_behind_next <= c.seconds;
+          break;
+        }
+        case "charge": {
+          const v = chargePct(data, c.of);
+          hit = v != null && (c.side === "below" ? v <= c.pct : v >= c.pct);
           break;
         }
         case "rain":

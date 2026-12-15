@@ -106,6 +106,18 @@ const emptyForm = (): SheetForm => ({
   maxDrive: "",
 });
 
+/** Feuille relue du disque : champs inconnus ou abîmés au défaut, date passée ramenée à aujourd'hui. */
+function reviveForm(stored: SheetForm): SheetForm {
+  const base = emptyForm();
+  const out = { ...base };
+  for (const k of Object.keys(base) as FieldKey[]) {
+    if (typeof stored[k] === "string") (out as Record<string, string>)[k] = stored[k];
+  }
+  if (out.mode !== "rotate" && out.mode !== "balance") out.mode = base.mode;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date) || out.date < base.date) out.date = base.date;
+  return out;
+}
+
 /** Valeurs proposées par une séance du jeu en cours. */
 function fromGame(d: LiveData): Partial<SheetForm> {
   const out: Partial<SheetForm> = {};
@@ -144,11 +156,11 @@ function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number
 function useStintSheet() {
   const storeLoss = useAppStore((s) => s.pitLossSeconds);
   const playerName = useAppStore((s) => s.playerName);
-  const [form, setForm] = usePageState<SheetForm>("strategy.form", emptyForm);
-  const [origin, setOrigin] = usePageState<Partial<Record<FieldKey, Origin>>>("strategy.origin", {});
-  const [pins, setPins] = usePageState<Record<number, string>>("strategy.pins", {});
+  const [form, setForm] = usePageState<SheetForm>("strategy.form", emptyForm, { persist: true, revive: reviveForm });
+  const [origin, setOrigin] = usePageState<Partial<Record<FieldKey, Origin>>>("strategy.origin", {}, { persist: true });
+  const [pins, setPins] = usePageState<Record<number, string>>("strategy.pins", {}, { persist: true });
   /** Roues choisies à la main pour un arrêt (index du relais qui suit → jeu de roues). */
-  const [tyreSets, setTyreSets] = usePageState<Record<number, TyreSet>>("strategy.tyreSets", {});
+  const [tyreSets, setTyreSets] = usePageState<Record<number, TyreSet>>("strategy.tyreSets", {}, { persist: true });
   const [autoFilled, setAutoFilled] = usePageState("strategy.autoFilled", false);
 
   const edit = useCallback(
@@ -190,10 +202,12 @@ function useStintSheet() {
       if (!isTauri()) return false;
       const d = await live.getData().catch(() => null);
       if (!d?.session) return false;
+      // Feuille gardée pour un autre circuit : ne pas y mêler les mesures de cette séance.
+      if (!force && form.track && form.track !== d.session.track) return true;
       apply(fromGame(d), "game", force);
       return true;
     },
-    [apply],
+    [apply, form.track],
   );
 
   // Premier affichage : valeurs de la séance en cours dans les champs encore vides
@@ -957,7 +971,7 @@ function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: She
   const change = async (item: PitMenuItem, index: number) => {
     setBusy(true);
     try {
-      const ok = await live.setPitMenuItem(item.name, index);
+      const ok = await live.setPitMenuItem(item.name, index, item.options[index] ?? "");
       if (ok) toastSuccess(t("strategy.pitSet", { name: item.name.replace(/:$/, ""), value: item.options[index] }));
       else toastError(t("live.pitEnergyNotConfirmed"));
     } catch (e) {
@@ -977,7 +991,7 @@ function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: She
       const labels: string[] = [];
       // 4 pneus : chaque roue aussi, sinon le jeu remet la ligne globale à « aucun changement ».
       for (const c of expandGlobalTyres(r.changes, menu)) {
-        const ok = await live.setPitMenuItem(c.name, c.index).catch(() => false);
+        const ok = await live.setPitMenuItem(c.name, c.index, c.label).catch(() => false);
         if (!ok) {
           toastError(t("live.pitEnergyNotConfirmed"));
           return;

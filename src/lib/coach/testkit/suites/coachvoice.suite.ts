@@ -377,9 +377,9 @@ export function run(): void {
   eq(carModelOf("Team X #1", rows), null, "deux modèles possibles : on ne devine pas");
   eq(carModelOf("Inconnue #9", rows), null, "livrée jamais roulée : inconnu");
   eq(carModelOf("", rows), null, "voiture absente : inconnu");
-  eq(communityBestOf({ ranked: true, best: { time: 118.2, car_model: "x" } }), 118.2, "temps de la communauté lu");
-  eq(communityBestOf({ ranked: false, best: { time: 118.2, car_model: "x" } }), 118.2, "peu de pilotes (classement non établi) : le temps est dit quand même");
-  eq(communityBestOf({ ranked: true, best: { time: 0, car_model: "x" } }), null, "temps nul : rien");
+  eq(communityBestOf({ best: { time: 118.2, car_model: "x" } }), 118.2, "temps de la communauté lu");
+  eq(communityBestOf({ best: { time: 118.2, car_model: "x" } }), 118.2, "peu de pilotes (classement non établi) : le temps est dit quand même");
+  eq(communityBestOf({ best: { time: 0, car_model: "x" } }), null, "temps nul : rien");
   eq(communityBestOf(null), null, "combo inconnu : rien");
   approx(d.cleanLaps, d.cleanLaps, 0, "débrief stable");
 

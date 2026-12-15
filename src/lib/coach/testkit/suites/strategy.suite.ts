@@ -422,6 +422,10 @@ export function run(): void {
     eq(route("quels pneus je change ?", "fr").intent, "tyreChange", "FR : quels pneus");
     eq(route("pneus pluie ou slicks", "fr").intent, "tyreChange", "FR : pluie ou slicks");
     eq(route("mes pneus", "fr").intent, "tyres", "FR : « mes pneus » reste l'état des pneus");
+    for (const [l, qs] of Object.entries({"fr": ["combien d'arrêts j'ai fait", "combien de fois je me suis arrêté"], "en": ["how many stops have I made", "how many times have I pitted"], "es": ["cuántas paradas he hecho", "cuántas paradas llevo"], "de": ["wie viele Stopps habe ich gemacht", "wie oft war ich in der Box"], "it": ["quante soste ho fatto", "quante volte mi sono fermato"], "pt": ["quantas paradas eu fiz", "quantas paradas fiz"]})) for (const q of qs) eq(route(q, l).intent, "stopsDone", `${l} : « ${q} »`);
+    for (const [l, qs] of Object.entries({"fr": ["combien d'arrêts j'ai encore à faire", "combien d'arrêts j'ai à faire"], "en": ["how many stops do I have left"], "es": ["cuántas paradas"], "de": ["wie viele Stopps"], "it": ["quante soste"], "pt": ["quantas paradas"]})) for (const q of qs) eq(route(q, l).intent, "stops", `${l} : « ${q} »`);
+    ok(answerIntent("stopsDone", data([st({ driver: "Me", is_player: true, num_pitstops: 2 })]), t, { pitLossSec: 60, fuelReserveLaps: 1 }).includes("live.spStopsDone"), "arrêts faits : le compte du jeu");
+    ok(answerIntent("stopsDone", data([st({ driver: "Me", is_player: true, num_pitstops: 0 })]), t, { pitLossSec: 60, fuelReserveLaps: 1 }).includes("live.spStopsDoneNone"), "aucun arrêt fait");
     eq(route("which tyres to change", "en").intent, "tyreChange", "EN : tyres");
     eq(route("wie viele reifen", "de").intent, "tyreChange", "DE : reifen");
 

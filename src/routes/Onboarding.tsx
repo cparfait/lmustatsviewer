@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { narrateOnboarding, stopOnboardingNarration, type OnboardingVoiceStep } from "@/lib/onboardingNarration";
 import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { LmuWordmark } from "@/components/layout/LmuWordmark";
 import {
   FolderOpen,
@@ -25,14 +26,16 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useAppStore } from "@/stores/app";
+import { useLaunchIntroPlaying } from "@/stores/launchIntro";
 import { useTourStore } from "@/stores/tour";
+import { toast } from "@/stores/dialogs";
 import { config, isTauri } from "@/lib/api";
 import type { DetectResult, IndexReport } from "@/lib/api";
 import { tools, type KnownTool } from "@/lib/toolLauncher";
 import { cn } from "@/lib/utils";
 import { TITLE_PAGE } from "@/lib/titles";
 
-// Préférences du premier lancement (voix, sons, micro…) : chargées à la demande.
+// Réglages du premier lancement (voix, nom du pilote) : chargés à la demande.
 const SetupPreferences = lazy(() => import("@/components/onboarding/SetupPreferences"));
 
 const LANGUAGES = [
@@ -50,7 +53,6 @@ type Step =
   | "detecting"
   | "detected"
   | "prefs"
-  | "done"
   | "error"
   | "manual";
 
@@ -64,25 +66,36 @@ export function Onboarding() {
   const [detectedTools, setDetectedTools] = useState<KnownTool[]>([]);
   // Nom retenu : le plus probable par défaut, modifiable dans la liste.
   const [playerChoice, setPlayerChoice] = useState("");
+  const engineerOn = useAppStore((s) => s.voiceAnnouncements);
   const [report, setReport] = useState<IndexReport | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [manualPath, setManualPath] = useState("");
-  // L'import tourne pendant les préférences ; le bilan s'affiche quand les deux sont finis.
+  // L'import tourne pendant les préférences ; on entre dans l'app quand les deux sont finis.
   const [importing, setImporting] = useState(false);
   const [prefsDone, setPrefsDone] = useState(false);
+  // Voix en cours de téléchargement : sa fenêtre d'abord, la visite ensuite (D-83).
+  const [voiceSettled, setVoiceSettled] = useState(false);
+  const onVoiceSettled = useCallback(() => setVoiceSettled(true), []);
+  // Plus de page de bilan (D-83) : le nombre de sessions est déjà sur l'écran des réglages.
+  // L'app s'ouvre avec la visite guidée, relançable par le « ? » de l'en-tête.
   useEffect(() => {
-    if (step === "prefs" && prefsDone && !importing && report) setStep("done");
-  }, [step, prefsDone, importing, report]);
+    if (step !== "prefs" || !prefsDone || importing || !report) return;
+    if (engineerOn && !voiceSettled) return;
+    stopOnboardingNarration();
+    if (report.errors.length > 0) toast(`${report.errors.length} ${t("onboarding.errorsIgnored")}`);
+    useAppStore.setState({ isConfigured: true, onboardingActive: false });
+    useTourStore.getState().setOpen(true);
+  }, [step, prefsDone, importing, report, engineerOn, voiceSettled, t]);
 
   // Voix de l'assistant : une phrase par écran (fichiers livrés avec l'app).
-  const [prefsPage, setPrefsPage] = useState<OnboardingVoiceStep>("app");
   const [voiceOn, setVoiceOn] = useState(tourVoiceEnabled);
   const voiceStep: OnboardingVoiceStep | null =
-    step === "idle" ? "welcome" : step === "prefs" && !prefsDone ? prefsPage : step === "detected" || step === "done" ? step : null;
+    step === "idle" ? "welcome" : step === "prefs" && !prefsDone ? "voice" : step === "detected" ? step : null;
+  const introPlaying = useLaunchIntroPlaying();
   useEffect(() => {
-    if (voiceStep && voiceOn) void narrateOnboarding(voiceStep, i18n.language, t(`onboardingVoice.${voiceStep}`));
+    if (voiceStep && voiceOn && !introPlaying) void narrateOnboarding(voiceStep, i18n.language, t(`onboardingVoice.${voiceStep}`));
     else stopOnboardingNarration();
-  }, [voiceStep, voiceOn, i18n.language, t]);
+  }, [voiceStep, voiceOn, introPlaying, i18n.language, t]);
   useEffect(() => stopOnboardingNarration, []);
   // Base locale abîmée, mise de côté à ce démarrage : c'est pour cela qu'on revient ici.
   const [dbKept, setDbKept] = useState<string | null>(null);
@@ -112,12 +125,13 @@ export function Onboarding() {
 
   /**
    * Lance l'import puis enchaîne sur les préférences pendant qu'il tourne.
-   * L'assistant reste affiché jusqu'au bilan (sinon l'import terminé le ferme).
+   * L'assistant reste affiché jusqu'à « Terminer » (sinon l'import terminé le ferme).
    */
   const startImport = async (run: () => Promise<IndexReport>, failMsg?: string) => {
     setOnboardingActive(true);
     setReport(null);
     setPrefsDone(false);
+    setVoiceSettled(false);
     setImporting(true);
     setStep("prefs");
     try {
@@ -153,21 +167,17 @@ export function Onboarding() {
     if (!manualPath.trim()) return;
     await startImport(async () => {
       const detected = await config.inspectLmu(manualPath.trim());
+      setPlayerChoice(detected.player_name);
       return runSetup(detected.lmu_path, detected.player_name);
     }, t("onboarding.resultsNotFound"));
   };
 
-  // L'assistant reste affiché pendant l'import et jusqu'au bilan (`onboardingActive`),
-  // puis ce bouton entre dans l'app et ouvre la visite guidée (un passage par menu)
-  // — relançable ensuite via l'aide « ? » du header.
-  const handleFinish = () => {
-    stopOnboardingNarration();
-    useAppStore.setState({ isConfigured: true, onboardingActive: false });
-    useTourStore.getState().setOpen(true);
-  };
-
   return (
     <div className="flex items-center justify-center min-h-[70vh]">
+      {/* Voix choisie, ingénieur allumé : elle part maintenant, avec sa fenêtre de progression (D-83). */}
+      {engineerOn && prefsDone && step === "prefs" && (
+        <VoiceDownloads kind="tts" variant="automatic" onSettled={onVoiceSettled} />
+      )}
       <div className={cn("w-full space-y-6", step === "prefs" && !prefsDone ? "max-w-2xl" : "max-w-lg")}>
         <div className="text-center space-y-2">
           <div className="mx-auto mb-4 w-56 max-w-full [&>svg]:h-auto [&>svg]:w-full">
@@ -366,7 +376,7 @@ export function Onboarding() {
               importing={importing}
               sessions={report?.sessions_created ?? null}
               onDone={() => setPrefsDone(true)}
-              onPage={setPrefsPage}
+              driverName={playerChoice}
             />
           </Suspense>
         )}
@@ -384,53 +394,6 @@ export function Onboarding() {
                   {t("onboarding.indexingTime")}
                 </p>
               </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {step === "done" && report && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-success" />
-                {t("onboarding.done")}
-              </CardTitle>
-              <CardDescription>{t("onboarding.doneDesc")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="bg-muted/40 rounded-md p-4 space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {t("onboarding.filesScanned")}
-                  </span>
-                  <span className="font-mono">{report.files_scanned}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {t("onboarding.filesIndexed")}
-                  </span>
-                  <span className="font-mono">{report.added}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {t("onboarding.sessionsCreated")}
-                  </span>
-                  <span className="font-mono font-bold text-primary">
-                    {report.sessions_created}
-                  </span>
-                </div>
-                {report.errors.length > 0 && (
-                  <div className="pt-2 border-t border-border/60">
-                    <span className="text-destructive text-xs">
-                      {report.errors.length} {t("onboarding.errorsIgnored")}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">{t("onboarding.doneNext")}</p>
-              <Button className="w-full" size="lg" onClick={handleFinish}>
-                {t("onboarding.goToDashboard")}
-              </Button>
             </CardContent>
           </Card>
         )}

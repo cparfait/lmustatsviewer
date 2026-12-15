@@ -6,12 +6,13 @@
  * côté, avec une flèche. Élément introuvable (module masqué, fenêtre trop étroite) :
  * bulle au centre, comme avant. Les éléments visés portent un attribut `data-tour`.
  *
- * Ouverte automatiquement après la première configuration (Onboarding) et
+ * Ouverte automatiquement après la première configuration (Onboarding), après chaque mise à jour (`WhatsNewHost`) et
  * relançable depuis la modale d'aide « ? » du header. Contenu 100 % i18n
  * (`tour.*`). L'état d'ouverture vit dans `stores/tour.ts`.
  */
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -45,6 +46,9 @@ import { narrate, setTourVoiceEnabled, stopNarration, tourVoiceEnabled } from "@
 import { onSpeechEvent } from "@/lib/voice";
 import { useTourStore } from "@/stores/tour";
 import { useAppStore } from "@/stores/app";
+import { isTauri } from "@/lib/api";
+import { useVoiceChoice } from "@/lib/useVoiceChoice";
+import { ninaVoiceFor, type VoicePersona } from "@/lib/voicePersona";
 import { visibleMainMenu, type MainMenuKey } from "@/lib/mainMenu";
 import { loadTourRecording, TOUR_BUNDLED_CLIPS, type TourSlideKey } from "@/lib/onboardingNarration";
 
@@ -125,10 +129,65 @@ function useTargetBox(target: string | undefined, key: string): Box | null {
   return box;
 }
 
+/**
+ * Page de l'étape affichée ? Le temps qu'elle se charge, on verrait la page précédente puis un
+ * tableau de chargement : la visite garde son voile jusque-là (2,5 s au plus).
+ */
+function usePageReady(open: boolean, route: string | undefined, pathname: string): boolean {
+  const [readyRoute, setReadyRoute] = useState<string>();
+  const shown = useRef(pathname);
+  shown.current = pathname;
+  useLayoutEffect(() => {
+    if (!open || !route) return;
+    const path = route.split("?")[0];
+    const ok = () => shown.current === path && !document.querySelector("[data-page-skeleton]");
+    if (ok()) {
+      setReadyRoute(route);
+      return;
+    }
+    const start = Date.now();
+    let calm = 0;
+    const id = setInterval(() => {
+      // Deux relevés d'affilée : certaines pages montrent leur propre chargement juste après.
+      calm = ok() ? calm + 1 : 0;
+      if (calm < 2 && Date.now() - start < 2500) return;
+      clearInterval(id);
+      setReadyRoute(route);
+    }, 60);
+    return () => clearInterval(id);
+  }, [open, route]);
+  return !route || readyRoute === route;
+}
+
+/**
+ * Qui présente : Nina si elle est choisie et installée (sa voix lit alors la visite), sinon
+ * Derek et ses pistes enregistrées. `null` le temps de le savoir.
+ */
+function useTourGuide(open: boolean, lang: string): VoicePersona | null {
+  const { choice } = useVoiceChoice();
+  const [who, setWho] = useState<VoicePersona | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    if (choice !== "nina" || !isTauri()) {
+      setWho("derek");
+      return;
+    }
+    let alive = true;
+    setWho(null);
+    invoke<{ id: string }[]>("tts_list_voices")
+      .then((v) => alive && setWho(v.some((x) => x.id === ninaVoiceFor(lang)) ? "nina" : "derek"))
+      .catch(() => alive && setWho("derek"));
+    return () => {
+      alive = false;
+    };
+  }, [open, choice, lang]);
+  return who;
+}
+
 export function GuidedTour() {
   const { t, i18n } = useTranslation();
   const open = useTourStore((s) => s.open);
-  const setOpen = useTourStore((s) => s.setOpen);
+  const welcome = useTourStore((s) => s.welcome);
   const setHeaderTarget = useTourStore((s) => s.setHeaderTarget);
   const [stepIndex, setStep] = useState(0);
   const [voiceOn, setVoiceOn] = useState(tourVoiceEnabled);
@@ -156,6 +215,18 @@ export function GuidedTour() {
   const total = slides.length;
   const step = Math.min(stepIndex, total - 1);
   const slide = slides[step];
+  // Après une mise à jour sans fenêtre des nouveautés, le premier écran souhaite la bienvenue : il ne compte pas comme étape.
+  const lead = welcome ? 1 : 0;
+  const onWelcome = welcome && step === 0;
+  const title = onWelcome ? t("onboarding.welcome") : t(`tour.${slide.key}Title`);
+  // Quitter en route ramène sur Records, comme la dernière étape : « Passer » à l'étape
+  // Classements laissait sur Classements. À la première étape, aucune page n'a été ouverte.
+  const close = () => {
+    useTourStore.getState().setOpen(false);
+    if (step > 0) navigate("/");
+    // Sinon la réouverture ouvrait un instant la page de l'étape quittée.
+    setStep(0);
+  };
 
   // Live et le lanceur sont présentés depuis la barre du haut de la page actuelle.
   useLayoutEffect(() => {
@@ -164,17 +235,23 @@ export function GuidedTour() {
     return () => setHeaderTarget(null);
   }, [open, slide.key, setHeaderTarget]);
 
+  const guide = useTourGuide(open, i18n.language || "en");
+  const pageReady = usePageReady(open, slide.route, location.pathname);
+
   // Voix off : chaque étape lit son texte parlé (`tour.<key>Voice`), après un court
   // délai pour laisser la page s'ouvrir ; changer d'étape coupe la phrase en cours.
   useEffect(() => {
-    if (!open || !voiceOn) return;
+    if (!open || !voiceOn || !guide) return;
     const key = slide.key;
     const lang = i18n.language;
     const clip = TOUR_BUNDLED_CLIPS[key];
     const request = new AbortController();
     const id = setTimeout(async () => {
-      const text = t(`tour.${key}Voice`);
-      const recording = await loadTourRecording(clip, lang, text, request.signal);
+      const voice = t(`tour.${key}Voice`);
+      // Nina lit avec sa voix, installée sur le PC ; les pistes livrées sont celles de Derek
+      // (sans la bienvenue, seulement affichée : un texte différent rendrait la piste périmée).
+      const text = onWelcome && guide === "nina" ? `${t("onboarding.welcome")}. ${voice}` : voice;
+      const recording = guide === "nina" ? undefined : await loadTourRecording(clip, lang, text, request.signal);
       if (!request.signal.aborted) narrate(text, lang, recording);
     }, 350);
     return () => {
@@ -182,7 +259,7 @@ export function GuidedTour() {
       clearTimeout(id);
       stopNarration();
     };
-  }, [open, slide.key, voiceOn, i18n.language, t]);
+  }, [open, slide.key, onWelcome, voiceOn, guide, i18n.language, t]);
 
   const toggleVoice = () => {
     const on = !voiceOn;
@@ -268,14 +345,21 @@ export function GuidedTour() {
     // Coquille commune (Radix) : Tab confiné à la bulle, focus rendu à la fermeture. Le
     // voile de la coquille est rendu transparent : c'est la découpe ci-dessous qui assombrit.
     <Modal
-      label={t(`tour.${slide.key}Title`)}
-      onClose={() => setOpen(false)}
+      label={title}
+      onClose={() => close()}
       backdropClose={false}
       // La visite a déjà sa voix et son propre bouton haut-parleur.
       speech={false}
       className="z-[60] block bg-transparent backdrop-blur-none"
     >
-      {box ? (
+      {/* Voile flou : bulle au centre, ou page de l'étape pas encore affichée. Arrive d'un coup, part en fondu. */}
+      <div
+        className={cn(
+          "fixed inset-0 bg-black/70 backdrop-blur-sm",
+          box && pageReady && "invisible opacity-0 transition-all duration-200",
+        )}
+      />
+      {box && pageReady && (
         // Découpe : tout est assombri sauf l'élément, entouré d'un anneau qui pulse.
         <div
           className="pointer-events-none fixed rounded-lg ring-2 ring-primary transition-all duration-300"
@@ -290,13 +374,12 @@ export function GuidedTour() {
         >
           <span className="absolute inset-0 animate-ping rounded-lg ring-2 ring-primary/60" />
         </div>
-      ) : (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
       )}
 
       <div style={cardStyle}>
-        {guideSide && (
+        {guideSide && guide && (
           <TourGuide
+            who={guide}
             talking={talking}
             facing={guideSide === "left" ? "right" : "left"}
             className="animate-tour-guide-in absolute bottom-0"
@@ -309,7 +392,7 @@ export function GuidedTour() {
         )}
         <div
           // Liseré + halo à la couleur de l'app : la bulle se détache aussi en thème sombre.
-          className="animate-tour-pop-in relative rounded-2xl bg-card ring-2 ring-primary"
+          className="animate-tour-pop-in relative rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary"
           style={{
             boxShadow:
               "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
@@ -348,10 +431,10 @@ export function GuidedTour() {
                 </div>
                 <div className="min-w-0 flex-1 pt-0">
                   <p className="text-xs text-muted-foreground">
-                    {t("tour.stepOf", { n: step + 1, total })}
+                    {onWelcome ? t("whatsNew.kicker") : t("tour.stepOf", { n: step + 1 - lead, total: total - lead })}
                   </p>
                   <h2 id="tour-title" className="font-garage text-2xl font-semibold uppercase leading-none tracking-wide">
-                    {t(`tour.${slide.key}Title`)}
+                    {title}
                   </h2>
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
@@ -381,7 +464,7 @@ export function GuidedTour() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setOpen(false)}
+                    onClick={() => close()}
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     aria-label={t("tour.skip")}
                   >
@@ -392,12 +475,12 @@ export function GuidedTour() {
 
               {/* Progression : un segment par étape, cliquable. */}
               <div className="relative mt-3 flex gap-1">
-                {slides.map((s, i) => (
+                {!onWelcome && slides.map((s, i) => i >= lead && (
                   <button
                     key={s.key}
                     type="button"
                     onClick={() => setStep(i)}
-                    aria-label={t("tour.stepOf", { n: i + 1, total })}
+                    aria-label={t("tour.stepOf", { n: i + 1 - lead, total: total - lead })}
                     aria-current={i === step ? "step" : undefined}
                     className={cn(
                       "h-1.5 flex-1 rounded-full transition-colors",
@@ -426,7 +509,7 @@ export function GuidedTour() {
 
             {/* ── Pied : passer, raccourcis, précédent / suivant ────────────── */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-4 py-3 sm:px-6">
-              <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="text-muted-foreground">
+              <Button variant="ghost" size="sm" onClick={() => close()} className="text-muted-foreground">
                 {t("tour.skip")}
               </Button>
               <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:flex" aria-hidden>
@@ -445,8 +528,8 @@ export function GuidedTour() {
                   size="default"
                   // Focus de départ sur « Suivant » (sinon Radix prend le premier bouton : la voix).
                   autoFocus
-                  onClick={() => (isLast ? setOpen(false) : setStep(step + 1))}
-                  className="gap-1.5 px-4 shadow-md shadow-primary/25"
+                  onClick={() => (isLast ? close() : setStep(step + 1))}
+                  className="gap-1.5 px-4"
                 >
                   {isLast ? t("tour.start") : t("tour.next")}
                   {isLast ? <Rocket className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}

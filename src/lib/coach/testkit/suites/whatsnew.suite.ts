@@ -4,6 +4,8 @@
  */
 
 import { section, ok, eq } from "../assert";
+import { appLang } from "@/i18n/dicts";
+import { coachWasUsed, optInDefault } from "@/lib/optInDefaults";
 import { digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
 import { outdatedDownloads } from "@/lib/postUpdate";
@@ -50,6 +52,15 @@ export function run(): void {
   ok(isUpgrade("1.0.9", "1.0.10"), "1.0.10 > 1.0.9 (comparaison numérique, pas alphabétique)");
   ok(!isUpgrade("1.0.10", "1.0.9"), "retour à une version antérieure : pas de fenêtre");
   ok(isUpgrade("", "1.0.9"), "dernière vue inconnue : mise à jour");
+  ok(isUpgrade("1.0.11-beta.1", "1.0.11-beta.2"), "bêta suivante : mise à jour");
+  ok(isUpgrade("1.0.11-beta.2", "1.0.11"), "version finale après ses bêtas : mise à jour");
+  ok(!isUpgrade("1.0.11", "1.0.11-beta.2"), "bêta après la finale : pas de fenêtre");
+  ok(isUpgrade("1.0.10", "1.0.11-beta.1"), "première bêta : mise à jour");
+  const betaLog = [{ version: "1.0.11", date: "", sections: [] }, { version: "1.0.10", date: "", sections: [] }];
+  const shown = (seen: string, app: string) => pendingEntries(seen, app, betaLog).map((e) => e.version).join();
+  ok(shown("1.0.11-beta.2", "1.0.11") === "1.0.11", "finale après une bêta : nouveautés montrées");
+  ok(shown("1.0.11-beta.1", "1.0.11-beta.2") === "", "bêta suivante : pas de nouveautés répétées");
+  ok(shown("1.0.10", "1.0.11-beta.1") === "1.0.11", "première bêta : nouveautés montrées");
 
   section("Nouveautés : résumé d'une version");
   const d1 = digestEntry(entry("2.0.0", 2, 4, 3), 5);
@@ -58,6 +69,8 @@ export function run(): void {
   eq(d1.rest, { added: 1, fixed: 3 }, "le reste compté par type");
   const d3 = digestEntry(entry("2.0.2", 6, 2, 1), 5);
   eq([d3.highlights.length, d3.plain.length], [6, 0], "beaucoup de mises en avant : toutes, sans complément");
+  const d4 = digestEntry(entry("2.0.3", 9, 1, 0), 5);
+  eq([d4.highlights.length, d4.plain.length, d4.rest.added], [7, 0, 3], "plus de 7 mises en avant : les 7 premières, les autres comptées");
   const d2 = digestEntry(entry("2.0.1", 0, 3, 4), 5);
   eq(d2.plain.length, 5, "sans mise en avant : les 5 premiers items");
   eq(d2.rest, { fixed: 2 }, "le reste compté");
@@ -89,6 +102,7 @@ export function run(): void {
   eq(outdatedDownloads([]).length, 0, "catalogue vide : rien");
   const fr = (kind: AssetInfo["kind"], id: string): AssetInfo => ({ ...asset(kind, id, true, 2), lang: "fr" });
   const frAll = [fr("tts", "fr_FR-derek"), fr("piperpack", "fr_FR-derek"), fr("tts", "fr_FR-nina"), fr("piperpack", "fr_FR-nina")];
+  eq(outdatedDownloads(frAll, "derek", false).length, 0, "ingénieur vocal éteint : aucune voix mise à jour (D-81)");
   eq(
     outdatedDownloads(frAll).map((a) => `${a.kind}:${a.id}`),
     ["tts:fr_FR-derek"],
@@ -177,6 +191,23 @@ export function run(): void {
       }
     }
   }
+
+  section("Coach IA et régie : éteints sans activation (D-83)");
+  const used = (o: Partial<Parameters<typeof coachWasUsed>[0]>) =>
+    coachWasUsed({ cfg: {}, providers: ["google"], customCount: 0, keys: { google: "" }, needsKey: (id) => id !== "ollama", ...o });
+  ok(!used({}), "Google posé d'office, sans clé : jamais utilisé");
+  ok(used({ keys: { google: "k" } }), "clé saisie : utilisé");
+  ok(used({ cfg: { ai_key_enc_google: "" } }), "clé au coffre illisible : pas éteint par erreur");
+  ok(!used({ cfg: { ai_key_enc_mistral: "" } }), "fournisseur retiré : ne compte pas");
+  ok(used({ providers: ["ollama"], keys: {} }), "Ollama, sans clé : utilisé");
+  ok(used({ providers: [], customCount: 1 }), "fournisseur personnalisé : utilisé");
+  ok(optInDefault("true", false) && optInDefault("1", false), "activé par le joueur : gardé");
+  ok(!optInDefault("false", true) && !optInDefault("0", true), "coupé par le joueur : gardé");
+  ok(!optInDefault(undefined, false) && optInDefault(undefined, true), "sans choix : seulement si l'option a servi");
+
+  section("Langue du premier lancement");
+  for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])
+    ok(appLang(sys) === app, `système « ${sys} » : app en « ${app} »`);
 
   section("Nouveautés : journal réel");
   for (const e of CHANGELOG.filter((x) => x.headline || x.intro)) {

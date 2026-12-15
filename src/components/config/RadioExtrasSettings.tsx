@@ -8,11 +8,12 @@
  * repliables) pour rester homogène avec le reste de la page.
  */
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Disc3,
   Eraser,
   FileArchive,
@@ -20,6 +21,7 @@ import {
   Gauge,
   Headphones,
   Loader2,
+  Lock,
   Play,
   Radio,
   Square,
@@ -36,14 +38,19 @@ import { Input } from "@/components/ui/input";
 import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
-import { appLog, gameAudio, isTauri, live, type DuckStatus, type ShmStatus, type WheelBinding } from "@/lib/api";
+import { appLog, config, gameAudio, isTauri, live, type DuckStatus, type ShmStatus, type WheelBinding } from "@/lib/api";
 import { listOutputDevices } from "@/lib/useRadioAudio";
 import { VoiceTestButton } from "@/components/config/VoiceTestButton";
-import { RADIO_EXTRAS, WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
+import { WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
 import { convertPressure, type PressureUnitChoice } from "@/lib/engineer/pressures";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { announce, announceExample } from "@/lib/voice";
-import { getMessageText } from "@/lib/voiceMessages";
+import { VOICE_MESSAGE_GROUPS, fillVars, getMessageText } from "@/lib/voiceMessages";
+import { engineer } from "@/lib/engineer/state";
+import { parseLapPrefs, type LapPref } from "@/lib/engineer/prefs";
+import { radioSettingsBus } from "@/lib/engineer/radioSettingsBus";
+import { CALL_TYPES, CALL_TYPE_EXTRAS, CALL_TYPE_SAMPLE, isTopicType, lapChoice, type CallType } from "@/lib/engineer/callTypes";
+import { COACH_TIP_FAMILIES } from "@/lib/coach/tipFamilies";
 
 /**
  * Vraie phrase de l'ingénieur (sans chiffre ni nom) pour l'exemple ▶ ; les annonces sans
@@ -174,13 +181,188 @@ function Segmented<T extends string>({
   );
 }
 
+// ── Voix › Annonces : un type d'annonce par ligne ───────────────────────────
+
+/** Une annonce au choix (profil « Personnalisé »), dans le détail de son type. */
+function ExtraToggle({ k }: { k: RadioExtra }) {
+  const { t } = useTranslation();
+  const on = useAppStore((s) => s.radioExtras[k]);
+  const uiPenaltyFeed = useAppStore((s) => s.uiPenaltyFeed);
+  const st = useAppStore.getState;
+  return (
+    <>
+      <Toggle
+        icon={<Radio className="h-4 w-4" />}
+        label={t(`config.extra_${k}`)}
+        desc={t(`config.extra_${k}Desc`)}
+        tip={t(`config.extra_${k}Tip`)}
+        checked={on}
+        onChange={(v) => void st().setRadioExtra(k, v)}
+        example={t(`config.extraEx_${k}`)}
+        fixedKey={EXTRA_FIXED_KEY[k]}
+      />
+      {k === "penaltyDetail" && on && (
+        <Toggle
+          icon={<AlertTriangle className="h-4 w-4" />}
+          label={t("config.uiPenaltyFeed")}
+          desc={t("config.uiPenaltyFeedDesc")}
+          tip={t("config.uiPenaltyFeedTip")}
+          checked={uiPenaltyFeed}
+          onChange={(v) => void st().setUiPenaltyFeed(v)}
+          example={t("config.extraEx_uiPenaltyFeed")}
+        />
+      )}
+    </>
+  );
+}
+
+/** Phrase d'exemple d'un type : la vraie annonce, remplie avec ses valeurs d'exemple. */
+function callTypeExample(lang: string, type: CallType): string {
+  const key = CALL_TYPE_SAMPLE[type];
+  if (!key) return "";
+  const def = VOICE_MESSAGE_GROUPS.flatMap((g) => g.items).find((i) => i.key === key);
+  return fillVars(getMessageText(lang.slice(0, 2), key), def?.sample).split("|")[0].trim();
+}
+
+const LAP_CHOICES = ["auto", "every", "best", "none"] as const;
+
+/**
+ * « Ce que dit ton ingénieur » : chaque type se coupe d'un interrupteur, en Auto comme en
+ * Personnalisé. Les sujets coupés à la voix s'y voient décochés (`radioSettingsBus`).
+ */
+function CallTypesMenu() {
+  const { t, i18n } = useTranslation();
+  useSyncExternalStore(radioSettingsBus.subscribe, radioSettingsBus.rev);
+  const custom = useAppStore((s) => s.radioPreset) === "custom";
+  const tipsOff = useAppStore((s) => s.coachTipsOff);
+  const mutedTips = useAppStore((s) => s.coachMutedTips);
+  const spotter = useAppStore((s) => s.proximitySpotter);
+  const [open, setOpen] = useState<CallType | null>(null);
+  const st = useAppStore.getState;
+
+  // Préférences de chrono relues ici : la boucle de l'ingénieur, qui les charge, peut être
+  // arrêtée pendant qu'on est dans la Config (annonces réservées à la page Live).
+  useEffect(() => {
+    if (!isTauri()) return;
+    void config
+      .get("radio_lap_prefs")
+      .then((raw) => {
+        engineer.lapPrefs = parseLapPrefs(raw);
+        radioSettingsBus.bump();
+      })
+      .catch(() => {});
+  }, []);
+
+  const muted = engineer.policy.mutedTopicList();
+  const lap = lapChoice(engineer.lapPrefs.prefs, muted.includes("laptimes"));
+  const pickLap = (p: LapPref) => {
+    for (const k of ["practice", "quali", "race"] as const) engineer.setLapPref(k, p);
+    engineer.policy.setTopicEnabled("laptimes", p !== "none");
+    void config.set("radio_lap_prefs", JSON.stringify(engineer.lapPrefs)).catch(() => {});
+  };
+
+  return (
+    <div className="space-y-1 pt-1">
+      <div className="text-sm font-medium"><HelpTip content={t("config.callTypesDesc")}>{t("config.callTypesTitle")}</HelpTip></div>
+      <div className="text-xs text-muted-foreground">{t("config.callTypesDesc")}</div>
+      {CALL_TYPES.map((type) => {
+        const on = isTopicType(type) ? !muted.includes(type) : type === "coach" ? !tipsOff : true;
+        const extras = custom ? CALL_TYPE_EXTRAS[type] : [];
+        const hasDetails = extras.length > 0 || type === "coach" || type === "traffic";
+        if (type === "style" && !hasDetails) return null;
+        const isOpen = open === type;
+        const example = on ? callTypeExample(i18n.language, type) : "";
+        return (
+          <Fragment key={type}>
+            <Row
+              icon={type === "safety" ? <Lock className="h-4 w-4" /> : <Radio className="h-4 w-4" />}
+              label={t(`config.callType_${type}`)}
+              desc={type === "laptimes" && lap === null ? t("config.callTypeLapMixed") : t(`config.callType_${type}Desc`)}
+            >
+              <div className="flex shrink-0 items-center gap-2">
+                {example && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-primary"
+                    title={t("config.extraListen")}
+                    aria-label={t("config.extraListen")}
+                    onClick={() => announceExample(example, i18n.language)}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+                {hasDetails && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpen(isOpen ? null : type)}
+                  >
+                    {t("config.callTypeDetails")}
+                    <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isOpen && "rotate-180")} />
+                  </Button>
+                )}
+                {type === "laptimes" ? (
+                  <Segmented<LapPref | "mixed">
+                    value={lap ?? "mixed"}
+                    onChange={(p) => p !== "mixed" && pickLap(p)}
+                    options={LAP_CHOICES.map((p) => ({ value: p, label: t(`config.callTypeLap_${p}`) }))}
+                  />
+                ) : type === "safety" ? (
+                  <span className="text-xs text-muted-foreground">{t("config.callTypeAlways")}</span>
+                ) : type === "style" ? null : (
+                  <Switch
+                    checked={on}
+                    aria-label={t(`config.callType_${type}`)}
+                    onCheckedChange={(v) =>
+                      isTopicType(type) ? engineer.policy.setTopicEnabled(type, v) : void st().setCoachTipsOff(!v)
+                    }
+                  />
+                )}
+              </div>
+            </Row>
+            {isOpen && hasDetails && (
+              <div className={cn("ml-4 space-y-1 border-l border-border pl-3", !on && "pointer-events-none opacity-50")} inert={!on}>
+                {type === "traffic" && (
+                  <Toggle
+                    icon={<ArrowLeftRight className="h-4 w-4" />}
+                    label={t("config.proximitySpotter")}
+                    desc={t("config.proximitySpotterDesc")}
+                    tip={t("config.proximitySpotterTip")}
+                    checked={spotter}
+                    onChange={(v) => void st().setProximitySpotter(v)}
+                  />
+                )}
+                {type === "coach" &&
+                  COACH_TIP_FAMILIES.map((f) => (
+                    <Toggle
+                      key={f}
+                      icon={<Radio className="h-4 w-4" />}
+                      label={t(`config.coachTip_${f}`)}
+                      checked={!mutedTips.includes(f)}
+                      onChange={(v) => void st().setCoachTip(f, v)}
+                    />
+                  ))}
+                {extras.map((k) => (
+                  <ExtraToggle key={k} k={k} />
+                ))}
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Voix › Annonces : préréglages, familles, pressions, cohabitation ────────
 
 /** `presetOnly` : seulement le profil de course (menu simplifié de la Config). */
 export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: boolean } = {}) {
   const { t } = useTranslation();
   const preset = useAppStore((s) => s.radioPreset);
-  const extras = useAppStore((s) => s.radioExtras);
   const coexist = useAppStore((s) => s.coexistMode);
   const muteGame = useAppStore((s) => s.muteGameVoices);
   const unit = useAppStore((s) => s.pressureUnit);
@@ -189,12 +371,11 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
   useEffect(() => {
     void useAppStore.getState().refreshGamePressureUnit();
   }, []);
-  const uiPenaltyFeed = useAppStore((s) => s.uiPenaltyFeed);
   const st = useAppStore.getState;
   return (
     <>
-      {/* Un seul bloc : la question Auto / Personnalisé et, en Personnalisé, la liste des
-          annonces juste dessous (demande de Cris : « bloc commun », sans ligne de résumé). */}
+      {/* Un seul bloc : la question Auto / Personnalisé et, juste dessous, un type d'annonce
+          par ligne (demande de Cris : « bloc commun », sans ligne de résumé). */}
       <div className="space-y-2 rounded-lg border border-border p-3">
       {/* Auto (profil choisi à chaque séance, `radioAuto.ts`) ou Personnalisé (réglages du joueur). */}
       <ChoiceCards<RadioPreset>
@@ -207,35 +388,7 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
           { value: "custom", title: t("config.radioPreset_custom"), desc: t("config.radioPresetCard_custom") },
         ]}
       />
-      {!presetOnly && preset === "custom" && (
-      <div>
-        {RADIO_EXTRAS.map((k) => (
-          <Fragment key={k}>
-            <Toggle
-              icon={<Radio className="h-4 w-4" />}
-              label={t(`config.extra_${k}`)}
-              desc={t(`config.extra_${k}Desc`)}
-              tip={t(`config.extra_${k}Tip`)}
-              checked={extras[k]}
-              onChange={(v) => void st().setRadioExtra(k, v)}
-              example={t(`config.extraEx_${k}`)}
-              fixedKey={EXTRA_FIXED_KEY[k]}
-            />
-            {k === "penaltyDetail" && extras.penaltyDetail && (
-              <Toggle
-                icon={<AlertTriangle className="h-4 w-4" />}
-                label={t("config.uiPenaltyFeed")}
-                desc={t("config.uiPenaltyFeedDesc")}
-                tip={t("config.uiPenaltyFeedTip")}
-                checked={uiPenaltyFeed}
-                onChange={(v) => void st().setUiPenaltyFeed(v)}
-                example={t("config.extraEx_uiPenaltyFeed")}
-              />
-            )}
-          </Fragment>
-        ))}
-      </div>
-      )}
+      <CallTypesMenu />
       </div>
       {/* Réglages valables en Auto comme en Personnalisé. */}
       {!presetOnly && (

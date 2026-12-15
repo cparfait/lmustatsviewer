@@ -19,6 +19,7 @@ import { replayEngine, refFromLapFrames } from "../replay";
 import { limitsGainedOn } from "../../engine";
 import { angleGap, conditionsFromMeta, diffConditions, rowPhraseKey } from "../../conditionsDiff";
 import { createSilenceState, noteLap, noteVerdict } from "../../silence";
+import { mutedTipCodes, parseMutedTips } from "../../tipFamilies";
 import { createBrakeCueState, stepBrakeCue, CUE_STEP_S } from "@/lib/brakeCue";
 import { serializeFramesJsonl, parseFramesJsonl } from "../record";
 
@@ -32,6 +33,19 @@ export function run(): void {
     diagnoseCorner(flat(), st, cfg);
     const r = diagnoseCorner(flat(), st, cfg);
     ok(!(r.kind === "diagnostic" && r.diag.code === "brake-timing"), "pas de freinage : jamais « freine 150 m plus tard »");
+
+    // Conseil « blocage » coupé : jamais dit, et la cause suivante prend sa place.
+    const code = (muted?: ReadonlySet<string>) => {
+      const s = createDiagState();
+      const m = () => synthMeasurement({ lockupProxy: true, wheelspinProxy: true });
+      const d = diagnoseCorner(m(), s, { ...cfg, muted });
+      return d.kind === "diagnostic" ? d.diag.code : d.kind;
+    };
+    eq(code(), "lockup", "blocage dit par défaut");
+    eq(code(mutedTipCodes(["lockup"])), "wheelspin", "blocage coupé : le patinage est dit");
+    eq(code(mutedTipCodes(["lockup", "wheelspin"])), "none", "les deux coupés : rien");
+    eq(parseMutedTips('["line","x"]'), ["line"], "familles coupées : valeurs inconnues ignorées");
+    eq(parseMutedTips("{"), [], "familles coupées : valeur abîmée");
 
     const calib = diagnoseCorner(synthMeasurement(), createDiagState(), { ...cfg, calibrationLaps: 1 });
     eq(calib.kind === "none" && calib.unjudged, "calibrating", "étalonnage : « pas jugé », pas « propre »");

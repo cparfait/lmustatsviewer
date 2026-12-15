@@ -815,6 +815,11 @@ function realGameMenu(): void {
     eq(pitPartialReport(order, after.filter((m) => m.name !== "TIRES:")).missing, ["tyres", "pressures"], "ligne absente du menu relu : pas passée");
     eq(partialText(pitPartialReport(order, after.map((m) => ({ ...m, current: 0 }))), t), null, "rien de passé : « pas confirmé »");
     eq(partialText(pitPartialReport(order, after.map((m) => (m.name === "FR PRESS:" ? { ...m, current: 5 } : m))), t), null, "tout relu : pas de phrase partielle");
+    const tyres = ["Aucun changement", "Neuf Medium", "Neuf Dur", "Neuf Mouillé"];
+    const wet = [{ name: "TIRES:", index: 2, label: "Neuf Mouillé" }];
+    eq(pitPartialReport(wet, [{ name: "TIRES:", current: 2, options: tyres }]).missing, ["tyres"], "liste refaite, même numéro mais autre gomme : pas passé");
+    eq(pitPartialReport(wet, [{ name: "TIRES:", current: 3, options: tyres }]).done, ["tyres"], "bonne gomme à un autre numéro : passé");
+    eq(pitPartialReport([{ name: "FUEL:", index: 1, label: "45l/7 tours" }], [{ name: "FUEL:", current: 1, options: ["44l/7 tours", "45l/6 tours"] }]).done, ["fuel"], "autonomie recalculée : même option");
   }
   for (const [lang, d] of [["fr", frDict], ["en", enDict], ["es", esDict], ["de", deDict], ["it", itDict], ["pt", ptDict]] as const) {
     const live = (d as unknown as { live: Record<string, unknown> }).live;

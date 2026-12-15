@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { Fragment, useEffect, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { Globe, User, Check, Moon, Sun } from "lucide-react";
@@ -39,6 +40,28 @@ let lastPageBeforeProfile = "/";
 
 export function Header() {
   const { nextTheme, toggle } = useTheme();
+  // Bascule clair / sombre : le nouveau thème s'ouvre en cercle depuis le bouton
+  // (View Transitions de WebView2) ; sans prise en charge ou « réduire les animations » : direct.
+  const toggleAnimated = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    if (!doc.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      toggle();
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const vt = doc.startViewTransition(() => flushSync(toggle));
+    void vt.ready
+      .then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 450, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      })
+      .catch(() => {});
+  };
   const { t, i18n } = useTranslation();
   const playerName = useAppStore((s) => s.playerName);
   const menuModules = useAppStore((s) => s.menuModules);
@@ -127,7 +150,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={toggle}
+            onClick={toggleAnimated}
             aria-label={t("header.toggleTheme")}
           >
             {COLOR_SCHEMES[nextTheme] === "light" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}

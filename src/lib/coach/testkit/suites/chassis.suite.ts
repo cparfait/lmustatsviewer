@@ -4,7 +4,7 @@
  */
 
 import { section, eq, ok } from "../assert";
-import { ChassisRecorder, phaseOf, regimeOf, type ChassisSample } from "@/lib/chassis/measure";
+import { ChassisRecorder, phaseOf, regimeOf, symptomsOf, type ChassisSample } from "@/lib/chassis/measure";
 import { trialVerdict, outcomeOf, type LapRecord } from "@/lib/chassis/trial";
 import { chassisContext } from "@/lib/chassis/context";
 import { PitLimiterCountdown, timeToLine } from "@/lib/engineer/pitEntry";
@@ -144,7 +144,13 @@ export function run(): void {
     eq(e?.spinsPerLap, 1, "1 patinage par tour");
     eq(e?.lockFrontPerLap, 1, "1 blocage avant par tour");
     eq(e?.lockRearPerLap, 0, "aucun blocage arrière");
-    ok(rec.report().symptoms.some((s) => s.symptom === "brakeInstability"), "blocages → freinage instable");
+    const brakes = (lf: number, lr: number, yaw = 0) =>
+      symptomsOf([], { ...e!, spinsPerLap: 0, lockFrontPerLap: lf, lockRearPerLap: lr, yawBrakePerLap: yaw }, [], []).map((s) => s.symptom);
+    ok(rec.report().symptoms.some((s) => s.symptom === "frontLocking"), "l'avant bloque → blocage avant");
+    eq(brakes(0, 1), ["brakeInstability"], "l'arrière bloque → freinage instable");
+    eq(brakes(1, 0, 2), ["brakeInstability"], "lacet dominant → freinage instable");
+    eq(brakes(3, 2), ["wheelLocking"], "les deux essieux, un peu plus l'avant → pas de répartition");
+    eq(brakes(0.4, 0), [], "trop rare : rien");
   }
 
   section("Châssis — verdict d'un essai de réglage");

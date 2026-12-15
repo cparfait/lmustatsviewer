@@ -26,9 +26,14 @@ import { cn } from "@/lib/utils";
 import { create } from "zustand";
 import { AlertTriangle, Check, Download, Loader2, Trash2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { assets, isTauri, type AssetInfo, type AssetKind } from "@/lib/api";
 import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
+import { langLabel } from "@/i18n/dicts";
+import { takeActivationConsent } from "@/lib/voiceAsk";
+import { updateDownload } from "@/lib/postUpdate";
 import { useAppStore } from "@/stores/app";
+import { useTourStore } from "@/stores/tour";
 import { piperTarget, resetPiperAvailability } from "@/lib/voice";
 import { missingVoiceRow } from "@/lib/voicePolicy";
 import { piperPhrases, planPiperPrep, preparePiperPhrases } from "@/lib/piperPrep";
@@ -41,7 +46,9 @@ const useDownloads = create<{
   pct: Partial<Record<AssetKind, number>>;
   /** Incrémenté après une installation ou une suppression : recharge les catalogues. */
   rev: number;
-}>(() => ({ busy: {}, pct: {}, rev: 0 }));
+  /** Voix téléchargée d'office : la fenêtre de progression la montre (`null` : finie ou masquée). */
+  auto: AssetInfo | null;
+}>(() => ({ busy: {}, pct: {}, rev: 0, auto: null }));
 
 const setBusy = (kind: AssetKind, id: string | null) =>
   useDownloads.setState((s) => ({
@@ -49,6 +56,50 @@ const setBusy = (kind: AssetKind, id: string | null) =>
     pct: { ...s.pct, [kind]: 0 },
   }));
 const bumpCatalog = () => useDownloads.setState((s) => ({ rev: s.rev + 1 }));
+
+/** Change à chaque installation ou suppression (recharge la liste des voix installées). */
+export const useVoicesRev = () => useDownloads((s) => s.rev);
+/** Vrai pendant le téléchargement d'une voix. */
+export const useVoiceBusy = () => useDownloads((s) => !!s.busy.tts);
+
+/** Télécharge un modèle et, pour une voix, ses phrases préparées (D-50). Lève si le modèle échoue. */
+async function install(kind: AssetKind, a: AssetInfo, catalog: AssetInfo[]): Promise<void> {
+  setBusy(kind, a.id);
+  try {
+    await assets.download(kind, a.id);
+    // Best-effort : sans elles, chaque phrase est générée la première fois qu'elle est dite.
+    if (kind === "tts" && catalog.some((r) => r.kind === "piperpack" && r.id === a.id && !r.installed)) {
+      await assets.download("piperpack", a.id).catch(() => {});
+    }
+    // Une annonce ratée avant le téléchargement ne doit pas bloquer Piper.
+    if (kind === "tts") resetPiperAvailability();
+    bumpCatalog();
+  } finally {
+    setBusy(kind, null);
+  }
+}
+
+/**
+ * Voix qui parlera dans cette langue, téléchargée si elle manque (écoute demandée avant la fin
+ * de l'installation). La fenêtre de progression s'ouvre : il faut une `VoiceDownloads`
+ * `automatic` à l'écran. Vrai si la voix est prête.
+ */
+export async function ensureVoice(lang: string): Promise<boolean> {
+  if (!isTauri() || useDownloads.getState().busy.tts) return false;
+  const catalog = await assets.catalog();
+  const tts = catalog.filter((a) => a.kind === "tts" && a.lang === lang.slice(0, 2).toLowerCase());
+  const id = piperTarget(lang).voiceId;
+  const row = tts.find((a) => a.id === id) ?? tts.find((a) => a.is_default);
+  if (!row) return false;
+  if (row.installed) return true;
+  useDownloads.setState({ auto: row });
+  try {
+    await install("tts", row, catalog);
+    return true;
+  } finally {
+    useDownloads.setState({ auto: null });
+  }
+}
 
 /** Choix de la voix Piper dans la liste (voix installées, une ligne par locuteur). */
 export interface PiperPick {
@@ -60,6 +111,9 @@ export interface PiperPick {
   onTest: (value: string) => void;
 }
 
+/** Nom de langue dans une phrase : minuscule en français, espagnol, italien, portugais. */
+const lowerLangName = (name: string, ui: string) => (/^(fr|es|it|pt)/.test(ui) ? name.toLocaleLowerCase(ui) : name);
+
 export function VoiceDownloads({
   kind,
   variant = "list",
@@ -68,9 +122,14 @@ export function VoiceDownloads({
   noName = false,
   inline = false,
   inlinePart,
+  windowOnly = false,
+  onSettled,
 }: {
   kind: "tts" | "stt";
-  /** `single` propose la voix par défaut, `automatic` l'installe pendant l'import initial. */
+  /**
+   * `single` propose la voix par défaut ; `automatic` l'installe sans rien demander et montre
+   * seulement une fenêtre de progression (D-83 : ingénieur allumé, voix manquante).
+   */
   variant?: "banner" | "list" | "single" | "automatic";
   /** Appelé après une installation réussie (pour rafraîchir tts/stt_available). */
   onInstalled?: () => void;
@@ -82,12 +141,19 @@ export function VoiceDownloads({
   inline?: boolean;
   /** Avec `inline` : la coche seule (à côté du prénom) ou « Tester » seul (sous le rôle). */
   inlinePart?: "check" | "test";
+  /** `automatic` : montre la fenêtre de progression, sans lancer de téléchargement. */
+  windowOnly?: boolean;
+  /** `automatic` : plus de fenêtre à attendre (voix là, téléchargée, en échec, ou fenêtre masquée). */
+  onSettled?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [catalog, setCatalog] = useState<AssetInfo[]>([]);
+  const [loaded, setLoaded] = useState(!isTauri());
   const busyId = useDownloads((s) => s.busy[kind] ?? null);
   const pct = useDownloads((s) => s.pct[kind] ?? 0);
   const rev = useDownloads((s) => s.rev);
+  const auto = useDownloads((s) => s.auto);
+  const tourOpen = useTourStore((s) => s.open);
   const mounted = useRef(true);
   const attempted = useRef(new Set<string>());
 
@@ -124,7 +190,8 @@ export function VoiceDownloads({
     assets
       .catalog()
       .then((c) => mounted.current && setCatalog(c))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => mounted.current && setLoaded(true));
   };
   useEffect(() => {
     mounted.current = true;
@@ -168,40 +235,95 @@ export function VoiceDownloads({
   const download = useCallback(async (a: AssetInfo, automatic = false) => {
     if (useDownloads.getState().busy[kind]) return;
     const hadVoice = catalog.some((r) => r.kind === kind && r.lang === lang && r.installed);
-    setBusy(kind, a.id);
     let installed = false;
     try {
-      await assets.download(kind, a.id);
-      // Phrases Piper pré-générées de cette voix (D-50) : plus rien à préparer sur ce PC.
-      // Best-effort : sans elles, chaque phrase est générée la première fois qu'elle est dite.
-      if (kind === "tts" && catalog.some((r) => r.kind === "piperpack" && r.id === a.id && !r.installed)) {
-        await assets.download("piperpack", a.id).catch(() => {});
-      }
-      // Une annonce ratée avant le téléchargement ne doit pas bloquer Piper.
-      if (kind === "tts") resetPiperAvailability();
+      await install(kind, a, catalog);
       if (!automatic) toastSuccess(t("config.assetDlDone"));
-      bumpCatalog();
       onInstalled?.();
       installed = true;
     } catch (e) {
       toastError(t("config.assetDlError", { msg: String(e) }));
-    } finally {
-      setBusy(kind, null);
     }
   }, [catalog, kind, lang, onInstalled, t]);
 
   useEffect(() => {
-    if (variant !== "automatic" || !defaultVoice || busyId) return;
+    if (variant !== "automatic" || windowOnly || !defaultVoice || busyId) return;
     if (attempted.current.has(defaultVoice.id)) return;
     // Voix déjà là : ses phrases préparées (D-58), publiées après coup, arrivent seules.
     const pack = catalog.find((r) => r.kind === "piperpack" && r.id === defaultVoice.id);
+    // Ingénieur allumé à l'instant sur une voix d'une version précédente (D-81) : elle est remise
+    // à jour tout de suite (au lancement, la mise à jour automatique s'en charge, `postUpdate.ts`).
+    if (defaultVoice.installed && (defaultVoice.update_to ?? 0) > 0 && takeActivationConsent()) {
+      attempted.current.add(defaultVoice.id);
+      setBusy(kind, defaultVoice.id);
+      useDownloads.setState({ auto: defaultVoice });
+      void updateDownload("tts", defaultVoice.id, () => {})
+        .then(() => {
+          resetPiperAvailability();
+          bumpCatalog();
+          onInstalled?.();
+        }, (e) => toastError(t("config.assetDlError", { msg: String(e) })))
+        .finally(() => {
+          setBusy(kind, null);
+          useDownloads.setState({ auto: null });
+        });
+      return;
+    }
     if (defaultVoice.installed && (!pack || pack.installed)) return;
     attempted.current.add(defaultVoice.id);
     if (defaultVoice.installed) void assets.download("piperpack", defaultVoice.id).then(bumpCatalog, () => {});
-    else void download(defaultVoice, true);
-  }, [variant, defaultVoice, busyId, download, catalog]);
+    else {
+      // L'ingénieur allumé vaut accord (D-83) : sans cette voix, il se tairait.
+      useDownloads.setState({ auto: defaultVoice });
+      void download(defaultVoice, true).finally(() => useDownloads.setState({ auto: null }));
+    }
+  }, [variant, windowOnly, kind, defaultVoice, busyId, download, catalog, onInstalled, t]);
 
-  if (!isTauri() || rows.length === 0 || variant === "automatic") return null;
+  // Après l'effet ci-dessus : un téléchargement qu'il vient de lancer est déjà dans l'état partagé.
+  useEffect(() => {
+    if (onSettled && loaded && !useDownloads.getState().auto) onSettled();
+  }, [onSettled, loaded, auto, catalog]);
+
+  if (!isTauri() || rows.length === 0) return null;
+
+  if (variant === "automatic") {
+    // Pas deux fenêtres l'une sur l'autre : la visite guidée d'abord.
+    if (!auto || tourOpen) return null;
+    const ui = i18n.language || "en";
+    const hide = () => useDownloads.setState({ auto: null });
+    return (
+      <Modal label={t("config.voiceDlWinTitle")} onClose={hide} backdropClose={false} speech={false} className="p-4">
+        <ModalCard size="sm">
+          <ModalHeader icon={Download} title={t("config.voiceDlWinTitle")} />
+          <ModalBody className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {/* « parlera français » : nom de langue en minuscule sauf en anglais et en allemand. */}
+              {t("config.voiceDlWinMsg", { name: auto.label, lang: lowerLangName(langLabel(ui, ui), ui), size: auto.size_mb })}
+            </p>
+            <div className="flex items-center gap-3">
+              <div
+                role="progressbar"
+                aria-label={t("config.voiceDlWinTitle")}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct}
+                className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+              >
+                <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
+              </div>
+              <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{pct}%</span>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            {/* Le téléchargement continue en arrière-plan. */}
+            <Button variant="outline" size="sm" onClick={hide}>
+              {t("config.voiceDlWinHide")}
+            </Button>
+          </ModalFooter>
+        </ModalCard>
+      </Modal>
+    );
+  }
 
   const progressBar = (
     <span className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">

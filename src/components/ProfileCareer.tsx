@@ -1,3 +1,4 @@
+import { classLabel } from "@/lib/staticData";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Award, Medal, Timer, TrendingUp, Trophy } from "lucide-react";
@@ -87,7 +88,7 @@ export function ProfileCareer() {
             { value: "offline", label: t("career.offline") },
           ]}
         />
-        <Select value={cls} onValueChange={setCls} ariaLabel={t("career.allClasses")} options={[{ value: "", label: t("career.allClasses") }, ...classes.map((c) => ({ value: c, label: c }))]} />
+        <Select value={cls} onValueChange={setCls} ariaLabel={t("career.allClasses")} options={[{ value: "", label: t("career.allClasses") }, ...classes.map((c) => ({ value: c, label: classLabel(c) }))]} />
       </div>
 
       {list.length === 0 ? (

@@ -90,10 +90,10 @@ import { engineer } from "@/lib/engineer/state";
 import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
-import { cornerHere, findCorner, parseCornerCommand, trackCornerList } from "@/lib/engineer/cornerMute";
+import { cornerHere, findCorner, metresToExit, nextCorner, parseCornerCommand, trackCornerList, type TrackCorner } from "@/lib/engineer/cornerMute";
 import { useMutedCorners } from "@/lib/engineer/mutedCornerStore";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
-import { cornerNamer } from "@/lib/engineer/cornerVoice";
+import { cornerNamer, officialCornerDists } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
 import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, trimToWords, type GuardReason } from "@/lib/ai/voiceGuard";
@@ -113,6 +113,7 @@ import { periodicOnceOnly } from "@/lib/engineer/lapReports";
 import { notAtWheel, notAtWheelText } from "@/lib/engineer/pitVoice";
 import { carPickAnswer, type AnswerOpts } from "@/lib/engineer/answers";
 import type { Entities } from "@/lib/engineer/router";
+import { parseLapPrefReply } from "@/lib/engineer/lapPrefReply";
 import { expectAnswer } from "@/lib/engineer/pitOrderFlow";
 import { gearboxFixed } from "@/lib/engineer/gearing";
 import { carNumber, radioClass } from "@/lib/engineer/text";
@@ -312,6 +313,17 @@ function commandLabel(t: TFunction, id: string): string {
   return label === key ? id : label.split(" (")[0];
 }
 
+/** Silence passager jusqu'à la sortie du premier virage de `goals` devant la voiture. */
+function quietUntilCorner(goals: TrackCorner[], label: (c: TrackCorner) => string, data: LiveData | null, t: TFunction): string {
+  const tel = data?.telemetry;
+  const lapLen = data?.session?.track_length ?? 0;
+  const pos = tel ? tel.lap_dist_est || tel.lap_dist : 0;
+  const goal = tel ? nextCorner(goals, pos, lapLen) : null;
+  if (!goal) return t("live.spCornerNoSession");
+  engineer.policy.quietForMetres(metresToExit(goal, pos, lapLen), pos, data?.player?.total_laps ?? 0, data?.player?.num_pitstops ?? 0);
+  return t("live.spCornerQuietUntil", { n: label(goal) });
+}
+
 /**
  * Virage muet à la voix : « silence au virage 3 », « ne me parle pas dans ce virage »,
  * « tu peux reparler au virage 3 ». Mémorisé par circuit (`mutedCornerStore.ts`).
@@ -321,11 +333,27 @@ function cornerMuteReply(norm: string, lang: string, data: LiveData | null, t: T
   const track = data?.session?.track ?? "";
   if (!cmd || !track) return t("live.spCornerNoSession");
   const store = useMutedCorners.getState();
+  // Virage cité par son nom : fiche officielle du circuit (un nom peut couvrir deux virages).
+  if (cmd.name) {
+    const all = officialCornerDists(track, data?.track_points ?? [], data?.track_dists ?? []).filter((c) => c.name === cmd.name);
+    if (!all.length) return t("live.spCornerUnknown", { n: cmd.name });
+    const n = `${all.map((c) => c.n).join(t("live.spAnd"))}, ${cmd.name}`;
+    if (cmd.until) return quietUntilCorner(all, (c) => `${c.n}, ${cmd.name}`, data, t);
+    if (!cmd.mute) return t(all.map((c) => store.unmute(track, c.n)).some(Boolean) ? "live.spCornerUnmuted" : "live.spCornerNotMuted", { n });
+    for (const c of all) store.mute(track, c);
+    return t("live.spCornerMuted", { n });
+  }
   // Levée par numéro : pas besoin du tracé.
   if (!cmd.mute && cmd.n) return t(store.unmute(track, cmd.n) ? "live.spCornerUnmuted" : "live.spCornerNotMuted", { n: cmd.n });
   const list = trackCornerList(track, data?.track_points ?? [], data?.track_dists ?? []);
   if (!list.length) return t("live.spCornerNoMap");
   const tel = data?.telemetry;
+  // « Jusqu'au virage 3 » : silence passager, rien n'est retenu pour le circuit.
+  if (cmd.until) {
+    const goal = cmd.n ? findCorner(list, cmd.n) : null;
+    if (cmd.n && !goal) return t("live.spCornerUnknown", { n: cmd.n });
+    return quietUntilCorner(goal ? [goal] : list, (c) => c.n, data, t);
+  }
   const c = cmd.n
     ? findCorner(list, cmd.n)
     : tel
@@ -587,6 +615,16 @@ What the driver said: "${free}"`,
     }
   }
 
+  // Réponse à « tes chronos : à chaque tour, seulement les meilleurs, ou aucun ? » (45 s) :
+  // « all lap times », « only my personal best ». Avant, « best lap » lisait le meilleur temps.
+  if (!o.dryRun && !engineer.pitOrders.waiting && engineer.questions.isOpen("lapPref", performance.now() / 1000)) {
+    const pref = parseLapPrefReply(norm, lang);
+    if (pref) {
+      const id = `lapPref${pref[0].toUpperCase()}${pref.slice(1)}` as AnswerIntent;
+      r = { ...r, intent: id, ambiguous: false, candidates: [id], guess: id };
+    }
+  }
+
   // Demande hors du rôle (blague, poème, politique, autre sport, météo d'une ville) :
   // refus local, sans appel IA. Détection prudente (`offRole.ts`) : au doute, on passe.
   if (free && isOffRole(norm, lang, r.intent)) return say(radioLine(t, "live.spOffRole"), "local");
@@ -711,6 +749,7 @@ What the driver said: "${free}"`,
     if (id === "coachLess" || id === "coachMore") {
       // Présence du coach réglée à la voix (même réglage que la Config, retenu).
       void useAppStore.getState().setCoachPresence(id === "coachLess" ? "discreet" : "present");
+      if (id === "coachMore") void useAppStore.getState().setCoachTipsOff(false);
       return say(t(id === "coachLess" ? "live.aCoachLess" : "live.aCoachMore"), "command");
     }
     if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t, st0.classPositions), "command");

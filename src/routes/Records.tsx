@@ -1,3 +1,4 @@
+import { classLabel } from "@/lib/staticData";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useNavigate, useSearchParams } from "react-router";
@@ -262,7 +263,7 @@ function Overview({
             onChange={setClassFilter}
             options={[
               { value: "", label: t("records.mvAllClasses") },
-              ...classes.map((c) => ({ value: c, label: c })),
+              ...classes.map((c) => ({ value: c, label: classLabel(c) })),
             ]}
           />
           {gameVersions.length > 0 && (

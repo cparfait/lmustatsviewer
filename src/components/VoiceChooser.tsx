@@ -7,8 +7,8 @@
  * Allan, « Voix IA perso », porte la mention « mode expert ». Au premier lancement
  * (`offerOnline` faux), Derek seul, sauf si Allan est déjà choisi.
  *
- * Le choix ne fait que piloter `updateCloudVoice({ enabled })` ; Derek dit toujours ce
- * qu'Allan ne dit pas (alertes, délai dépassé, phrases non préparées).
+ * Le choix ne fait que piloter `updateCloudVoice({ enabled })` ; Derek ou Nina, au choix
+ * dans Config › « Voix de secours » (affichée avec Allan seulement), dit toujours ce qu'Allan ne dit pas (alertes, délai dépassé, phrases non préparées).
  */
 import { useTranslation } from "react-i18next";
 import { Cloud, Laptop, UserRound, Volume2 } from "lucide-react";
@@ -43,9 +43,8 @@ export function VoiceChooser({
   const { t, i18n } = useTranslation();
   const withNina = ninaSpeaks(i18n.language || "en");
   const { choice } = useVoiceChoice();
-  const voiceEngine = useAppStore((s) => s.voiceEngine);
   const showOnline = offerOnline || choice === "online";
-  const piperSelected = (choice === "pc" || choice === "nina") && voiceEngine === "piper";
+  const piperSelected = choice === "pc" || choice === "nina";
   const below =
     piperSelected && onInstalled ? (
       <VoiceDownloads kind="tts" variant="single" noName onInstalled={onInstalled} pick={piperPick} />

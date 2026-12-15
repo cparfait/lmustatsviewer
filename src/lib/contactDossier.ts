@@ -137,3 +137,48 @@ export class ContactWatch {
     return out;
   }
 }
+
+/** Dossiers donnés au Coach IA au plus (les chocs les plus forts). */
+const MAX_DOSSIERS_FOR_AI = 8;
+
+/**
+ * Rubrique du Coach IA : les dossiers des contacts enregistrés en direct pendant la
+ * séance (app ouverte), en anglais comme le reste du contexte. Vide s'il n'y en a pas.
+ */
+export function buildContactDossiersText(
+  contacts: { lap: number; value?: number; dossier?: ContactDossier }[],
+): string {
+  const withFacts = contacts.filter((c) => c.dossier);
+  if (!withFacts.length) return "";
+  const picked = [...withFacts]
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
+    .slice(0, MAX_DOSSIERS_FOR_AI)
+    .sort((a, b) => a.lap - b.lap);
+  const where: Record<NonNullable<ContactDossier["where"]>, string> = {
+    ahead: "car ahead",
+    behind: "car behind",
+    left: "car on the left",
+    right: "car on the right",
+    side: "car alongside",
+  };
+  const lines = picked.map(({ lap, value, dossier: d }) => {
+    const parts: string[] = [];
+    const w = d!.where ? where[d!.where] : null;
+    if (d!.other) parts.push(`with ${d!.other}${w ? ` (${w})` : ""}`);
+    else parts.push(w ?? "no car within 8 m (wall, kerb or debris)");
+    if (d!.closingKmh != null) parts.push(`closing speed ${d!.closingKmh > 0 ? "+" : ""}${d!.closingKmh} km/h`);
+    parts.push(`your speed ${d!.speedKmh} km/h`);
+    parts.push(d!.brakingS > 0 ? `you had been braking for ${d!.brakingS.toFixed(1)} s` : "you were not braking");
+    if (d!.blueS != null) parts.push(`blue flag shown to you for ${d!.blueS} s`);
+    if (d!.offTrack) parts.push("two wheels off track in the second before");
+    return `- L${lap}${value ? ` (impact ${value})` : ""}: ${parts.join("; ")}`;
+  });
+  return [
+    "## Contact facts recorded live (app open during the session)",
+    "Measured by the app over the 5 s before each impact. Facts only: they do not say whose fault it was — do not assign blame, use them to explain what happened and what to do differently.",
+    ...lines,
+    withFacts.length > picked.length ? `… (${withFacts.length - picked.length} more, lighter)` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

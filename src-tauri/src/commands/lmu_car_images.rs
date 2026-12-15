@@ -352,7 +352,7 @@ mod tests {
     #[test]
     #[ignore = "nécessite LMU lancé"]
     fn live_game_image() {
-        let dir = std::env::temp_dir().join("lmu-car-images-test");
+        let dir = std::env::temp_dir().join(format!("lmu-car-images-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let url = fetch_from_game(&dir, "porsche-963", "Porsche 963").expect("image du jeu");
         assert!(url.starts_with("data:image/webp;base64,"));

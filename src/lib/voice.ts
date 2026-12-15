@@ -65,7 +65,6 @@ import { personaVoiceId } from "@/lib/voicePersona";
 import type { BenchEngine, BenchFacts } from "@/lib/cloudVoiceBench";
 
 export type VoicePriority = "spotter" | "critical" | "normal" | "chatty" | "coach";
-export type VoiceEngine = "piper" | "system";
 
 /** Code langue app (2 lettres) → BCP-47. */
 export const SPEECH_LANG: Record<string, string> = {
@@ -178,7 +177,6 @@ let speechRate = 1.05;
  */
 let speechVolume = 1;
 /** Moteur de synthèse : Piper neuronal embarqué (défaut) ou voix système. */
-let engine: VoiceEngine = "piper";
 /** Langues où Piper vient d'échouer (heure de l'échec) → repli direct, sans
  *  réessayer en boucle. Réessayé après `PIPER_RETRY_MS`, et tout de suite quand
  *  une voix est téléchargée/choisie : avant, l'échec valait jusqu'au redémarrage
@@ -222,7 +220,6 @@ export function configureVoice(opts: {
   speakerByLang?: Record<string, number>;
   rate?: number;
   volume?: number;
-  engine?: VoiceEngine;
 }) {
   if (opts.voiceByLang !== undefined) preferredByLang = opts.voiceByLang;
   if (opts.rate !== undefined && opts.rate > 0) speechRate = opts.rate;
@@ -230,8 +227,7 @@ export function configureVoice(opts: {
     speechVolume = Math.max(0, Math.min(MAX_VOICE_VOLUME, opts.volume));
     setMasterVolume(speechVolume); // voix Piper + bips
   }
-  if (opts.engine !== undefined) engine = opts.engine;
-  if (opts.piperByLang !== undefined || opts.speakerByLang !== undefined || opts.engine !== undefined) resetPiperAvailability();
+  if (opts.piperByLang !== undefined || opts.speakerByLang !== undefined) resetPiperAvailability();
 }
 
 /**
@@ -819,6 +815,43 @@ export function piperCacheKey(code: string, text: string): Promise<string> {
 }
 
 /**
+ * Graphies de la voix locale française, choisies à l'écoute par Cris (étude de diction,
+ * 2026-12-15) et vérifiées sur les phonèmes d'espeak. Pluriels anglais : le « s » ne se dit pas.
+ * Le tiret ou le « h » de tête évitent les liaisons. « keutt » : « keut » rend le « t » muet.
+ * « Dé-rèque » : « Déreke » part en anglais (« dé-i-rek »).
+ */
+const FR_DICTION: [RegExp, string][] = [
+  // Graphie de `normalizeForTts` (« LMU Stats Viewer »).
+  [/\bL M U Stat vieweur\b|\bLMU Stats Viewer\b/gi, "L M U State vioueur"],
+  [/\bLMU\b/g, "L M U"],
+  [/\bABS\b/g, "A B S"],
+  [/\bUAC\b/g, "U A C"],
+  [/\bJSON\b/gi, "djizaune"],
+  [/\bBo[Pp]\b/g, "Bope"],
+  [/\bundercuts?\b/gi, "eun-deur-keutt"],
+  [/\bovercuts?\b/gi, "oh-veur-keutt"],
+  [/\btokens?\b/gi, "tokeun"],
+  [/\breplays?\b/gi, "riplay"],
+  [/\bstints?\b/gi, "stinnte"],
+  [/\bdashboards?\b/gi, "dashbord"],
+  [/\bchats?\b/gi, "tchate"],
+  [/\bWindows\b/g, "Ouine-dauze"],
+  [/\bOpenAI\b/g, "Ho-peune hé-aïe"],
+  [/\bAnthropic\b/g, "Antropique"],
+  [/\bYouTube\b/gi, "Ioutube"],
+  [/\bCartesia\b/g, "Cartésia"],
+  [/\bDerek\b/g, "Dé-rèque"],
+  [/\bPiper\b/g, "Paillepeur"],
+  [/\bAllan\b/g, "Allane"],
+  [/\bSarthe\b/g, "Sarte"],
+  [/\bToyota\b/g, "Toh-yota"],
+  [/\bAston Martin\b/g, "Asstonne Martine"],
+  [/\bGlickenhaus\b/g, "Glickeunhaus"],
+  [/\bMcLaren\b/g, "MacLaren"],
+  [/\bLexus\b/g, "Lexusse"],
+];
+
+/**
  * Prononciations propres aux voix LOCALES (Derek sur le PC, voix système), appliquées juste
  * avant leur synthèse ; la voix en ligne (Allan) lit déjà bien ces mots. Les corrections du
  * joueur (Config › La voix › Prononciation, D-58) passent d'abord.
@@ -830,15 +863,25 @@ export function localPronunciation(text: string, lang: string): string {
     s = s.replace(/\bdrive[- ]?thr(?:ough|u)\b/gi, "draïve frou");
     // « Le Mans » : espeak dit « man » (et Piper « lemène ») ; « Mant » donne « ment »
     // (demande de Cris, 2026-12-14 : « du Mans » dit « du man »).
+    // « Le Mans Ultimate » : « leu man » et « Ultimate » à l'anglaise (demande de Cris, 2026-12-14 :
+    // « Leuman ultimète » s'entendait « léman », « Ultimate » seul se lit « ultimat ») : « ultimeïte »
+    // choisi à l'écoute (lø mɑ̃ yltimɛjt). Les sons anglais (« Ultimught ») sortent « ultimeut ».
+    // Ici seulement (voix de l'app) : les graphies de `normalizeForTts` et de la visite
+    // servent d'empreinte aux pistes enregistrées, on les rattrape.
+    s = s.replace(/\b(?:Le Mans Ultimate|Leuman ultimète|Leu ment ultimète)\b/gi, "Leu Mant ultimeïte");
     s = s.replace(/\b(le|du|au) Mans\b/gi, "$1 Mant");
     // Mots anglais de l'app, dits à la française (demande de Cris, 2026-12-14). Graphies
     // vérifiées sur les phonèmes d'espeak : « spoteur » ou « wigète » partent en anglais.
     s = s.replace(/\b(s)potter(s?)\b/gi, "$1spotteur$2");
-    // « ouigètes » ferait une liaison (« les z-ouigètes ») ; le tiret l'évite.
-    s = s.replace(/\bwidget(s?)\b/gi, "oui-gète$1");
-    s = s.replace(/\b([Oo])verlays?\b/g, "$1veurlait");
+    // « widgète » (demande de Cris) : « oui-djète » donne widʒɛt ; le tiret évite la liaison.
+    s = s.replace(/\bwidget(s?)\b/gi, "oui-djète$1");
+    // « oveurlaid » : graphie de `normalizeForTts`, passée avant cette fonction.
+    s = s.replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlait");
     // Pluriel anglais : le « s » ne se dit pas.
     s = s.replace(/\b(setup)s\b/gi, "$1");
+    // « OBS » : « oh-bé-hesse », lettre par lettre (choisi à l'écoute par Cris) ; le « h » de tête
+    // évite la liaison (« les scènes-z-OBS »).
+    s = s.replace(/\bOBS\b/g, "hoh-bé-hesse");
     // Tailles : « 60 Mo » se dit « 60 M.O », pas « mo ».
     s = s.replace(/(\d)\s?Mo\b/g, "$1 M.O");
     // « podium » : Piper dit « podion » ; « podiome » donne la bonne prononciation.
@@ -847,6 +890,10 @@ export function localPronunciation(text: string, lang: string): string {
     // (« môdes ») alors que le singulier est juste. Consonne doublée → « o » ouvert ; « th »
     // devient « t », sinon « méthoddes » part en anglais (demande de Cris, 2026-12-14).
     s = s.replace(/(\p{L}*?)o([db])es(?!\p{L})/giu, (_m, pre: string, c: string) => `${pre.replace(/th$/i, "t")}o${c}${c}es`);
+    // Mots anglais, sigles et noms propres relus par Cris (étude de diction, 2026-12-15).
+    // Majuscule de tête gardée.
+    for (const [re, w] of FR_DICTION)
+      s = s.replace(re, (m) => (m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w));
     // « 1 minute 52 » : Piper dit « un minute » ; le chiffre seul devant un nom féminin
     // est écrit en toutes lettres (demande de Cris, 2026-12-11).
     s = s.replace(/(^|[^\d,.])1 (minute|seconde|heure|place|position|fois)\b/gi, "$1une $2");
@@ -906,7 +953,7 @@ export async function prewarmSpeech(
   owner: SpeechCacheOwner = "engineer",
   opts?: { piperOnlyIfSpoken?: boolean },
 ): Promise<void> {
-  if (engine !== "piper" || !isTauri()) return;
+  if (!isTauri()) return;
   const code = norm(lang);
   const ctx = audioContext();
   if (!ctx) return;
@@ -994,7 +1041,7 @@ function rememberPhrase(key: string, buffer: AudioBuffer) {
  * chargé) : la première vraie annonce n'attend plus le chargement. Best-effort.
  */
 export function warmupVoice(lang: string) {
-  if (engine !== "piper" || !isTauri()) return;
+  if (!isTauri()) return;
   const code = norm(lang);
   invoke("tts_warmup", {
     lang: code,
@@ -1286,7 +1333,7 @@ async function cloudAudio(
  */
 async function trySynthAndPlay(job: InFlight): Promise<boolean> {
   const item = job.item;
-  if (!item.opts?.recordedAudio && (engine !== "piper" || !isTauri())) return false;
+  if (!item.opts?.recordedAudio && (!isTauri())) return false;
   const code = norm(item.lang);
   const ctx = audioContext();
   if (!ctx) return false;
@@ -1375,12 +1422,18 @@ async function pump() {
   if (inflight !== job) return;
   inflight = null;
   if (!played) {
-    // Trace : chaque phrase dite par la voix Windows (« pourquoi pas Piper ? »).
-    if (engine === "piper" && isTauri() && !item.opts?.recordedAudio)
-      void appLog
-        .write("info", "radio", `voix système${piperDown(norm(item.lang)) ? " (Piper en pause)" : ""} : ${item.raw.slice(0, 80)}`)
-        .catch(() => {});
-    playSpeech(item); // repli voix système
+    // Plus de voix Windows dans l'app (D-81) : Derek manquant ou en panne, la phrase n'est
+    // pas dite (tracée). La voix du navigateur ne sert plus qu'en développement hors Tauri.
+    if (isTauri()) {
+      if (!item.opts?.recordedAudio)
+        void appLog
+          .write("info", "radio", `non dite (Derek ${piperDown(norm(item.lang)) ? "en pause" : "indisponible"}) : ${item.raw.slice(0, 80)}`)
+          .catch(() => {});
+      item.onEnd?.();
+      void pump();
+      return;
+    }
+    playSpeech(item);
   }
 }
 

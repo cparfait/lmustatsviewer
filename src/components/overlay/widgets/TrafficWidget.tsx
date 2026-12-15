@@ -3,6 +3,7 @@
  * rattraper et la plus rapide qui va nous rattraper, en tours et en écart.
  */
 
+import { classLabel } from "@/lib/staticData";
 import { ArrowLeftRight } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
@@ -27,7 +28,7 @@ function Row({ label, item, t, colors }: { label: string; item: TrafficCar | nul
           <span className="inline-block h-3 w-1 shrink-0 rounded-sm" style={{ background: color ?? "rgba(255,255,255,0.4)" }} />
           <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
             {item.car.driver || item.car.vehicle_name}
-            <span className="ml-1 text-[9px] text-white/40">{item.car.vehicle_class}</span>
+            <span className="ml-1 text-[9px] text-white/40">{classLabel(item.car.vehicle_class)}</span>
           </span>
           <span className="shrink-0 text-right font-mono text-[11px] tabular-nums">
             {t("overlays.traffic.inLaps", { laps: item.laps < 1 ? "<1" : item.laps.toFixed(1) })}

@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "@/stores/app";
 import { isTauri } from "@/lib/api";
 import { piperTarget, previewVoice } from "@/lib/voice";
+import { stopVoicePreviews } from "@/lib/voiceSamples";
 import type { PiperPick } from "@/components/VoiceDownloads";
 
 interface PiperVoiceInfo {
@@ -64,6 +65,7 @@ export function usePiperPick(refresh: unknown): PiperPick {
   /** Choisit la voix puis joue la phrase d'essai. */
   const onTest = (v: string) => {
     onSelect(v);
+    stopVoicePreviews();
     setTimeout(() => previewVoice(t("config.voiceTestPhrase"), i18n.language, { localOnly: true }), 150);
   };
   return { options, value, onSelect, onTest };

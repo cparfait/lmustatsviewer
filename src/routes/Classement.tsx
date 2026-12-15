@@ -4,12 +4,14 @@
  * de ses meilleurs tours locaux. Classements ouverts à tous : la page fonctionne même
  * si le joueur ne partage pas ses tours (il n'y apparaît simplement pas).
  */
+import { classLabel } from "@/lib/staticData";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { AlertTriangle, Car, ChevronDown, ExternalLink, Eye, Flag, Globe, Loader2, Package, Route, Share2, Star, Tag, Target, Timer, Trophy, Users, X } from "lucide-react";
 import { ClassBadge } from "@/components/ClassBadge";
+import { gapTone } from "@/lib/gapTone";
 import { CarLogo } from "@/components/CarLogo";
 import { Card, CardContent } from "@/components/ui/card";
 import { FilterField } from "@/components/FilterField";
@@ -32,15 +34,15 @@ import {
   type CommunityStatus,
   type MyCombo,
 } from "@/lib/api";
-import { cn, formatTime } from "@/lib/utils";
-import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
+import { cn, formatSector, formatTime } from "@/lib/utils";
+import { readPersisted, usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { useAppStore } from "@/stores/app";
 import { TierBadge } from "@/components/TierBadge";
 import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
 import { References } from "@/routes/References";
 import { CarIndexTab, PatchTab, RivalTab } from "@/routes/ClassementInsights";
 import { AvatarFetch } from "@/components/CommunitySettings";
-import { driverDotColor, mainClassOf } from "@/lib/driverHue";
+import { DriverMarks } from "@/components/DriverMarks";
 import { LoadError } from "@/components/LoadError";
 import { Tile } from "@/components/StatTile";
 import { logError } from "@/lib/log";
@@ -65,44 +67,6 @@ interface RecordHolder {
   avatar?: string | null;
 }
 
-/**
- * Avatar Steam (si le pilote l'a choisi) et drapeau du pays de son profil du jeu, servis
- * par le site communautaire ; sans avatar, une pastille à la couleur de la classe affichée
- * (`cls`, teintes du site ; sinon couleur tirée de son repère). Rien pour un pilote anonyme
- * (le serveur ne les renvoie pas).
- */
-function DriverMarks({ d, cls }: { d: { country?: string | null; avatar?: string | null; name?: string | null; tag?: string }; cls?: string | null }) {
-  const country = d.country && /^[A-Za-z]{2,3}$/.test(d.country) ? d.country.toLowerCase() : null;
-  const avatar = d.avatar && /^[0-9a-f]{40}$/.test(d.avatar) ? d.avatar : null;
-  const hide = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    e.currentTarget.style.display = "none";
-  };
-  // Pays puis avatar, emplacements de largeur fixe : les noms restent alignés.
-  return (
-    <span className="mr-1.5 inline-flex w-[38px] shrink-0 items-center gap-1 align-[-3px]">
-      <span className="inline-flex w-[16px] justify-center">
-        {country && (
-          <img
-            src={`${SITE}/cflags/${country === "uk" ? "gb" : country}.svg`}
-            alt={country.toUpperCase()}
-            title={country.toUpperCase()}
-            loading="lazy"
-            onError={hide}
-            className="h-2.5 w-[14px] rounded-[2px] object-cover ring-1 ring-black/10"
-          />
-        )}
-      </span>
-      <span className="inline-flex h-4 w-4">
-        {avatar ? (
-          <img src={`${SITE}/api/v1/avatar/${avatar}`} alt="" loading="lazy" onError={hide} className="h-4 w-4 rounded-full" />
-        ) : d.name ? (
-          <span aria-hidden="true" className="h-4 w-4 rounded-full" style={{ background: driverDotColor(d.tag || d.name, cls) }} />
-        ) : null}
-      </span>
-    </span>
-  );
-}
-
 interface Row {
   combo: MyCombo;
   pos: CommunityPosition | null;
@@ -119,18 +83,6 @@ interface Row {
    * meilleurs temps de toutes les classes (`combo.car_model` = voiture du record).
    */
   other?: boolean;
-}
-
-/** Temps de secteur : secondes à trois décimales, ou m:ss.fff au-delà d'une minute. */
-/** Couleur de l'écart au 1er, selon sa part du record : ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
-function gapTone(ratio: number): string {
-  if (ratio <= 0.01) return "font-semibold text-emerald-600 dark:text-emerald-400";
-  if (ratio <= 0.03) return "font-semibold text-amber-600 dark:text-amber-400";
-  return "font-semibold text-rose-600 dark:text-rose-400";
-}
-
-function fmtSector(v: number): string {
-  return v >= 60 ? formatTime(v) : v.toFixed(3);
 }
 
 /** Ordre des classes de l'app (SUIVI §3.6) ; une classe inconnue passe en dernier. */
@@ -159,6 +111,11 @@ const gameMinor = (v: string) => {
   const [major, frac = ""] = v.split(".");
   return `${Number(major)}.${frac.padEnd(2, "0").slice(0, 2)}`;
 };
+const compareMinor = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/** Version choisie sur cette page : propre à elle (les autres pages filtrent les séances locales). */
+const VERSION_KEY = "classement.version";
+const VERSION_EXACT_KEY = "classement.versionExact";
 
 /**
  * Libellé de position lisible : « Top X % » dans la moitié haute, « Derniers X % » dans
@@ -544,7 +501,7 @@ function DriverCompare({
                     <span className={cn("text-2xl font-extrabold", CMP_SIDES[side].text)}>P{r.rank}</span>
                     <span className="min-w-0">
                       <span className="flex items-center text-sm font-bold">
-                        {(r.driver.country || r.driver.avatar || r.driver.name) && <DriverMarks d={r.driver} cls={r.car_class ?? q.class} />}
+                        {(r.driver.country || r.driver.avatar || r.driver.name) && <DriverMarks d={r.driver} />}
                         <span className="truncate">{name(r.driver)}</span>
                       </span>
                       <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -622,7 +579,7 @@ function DriverCompare({
         {/* Détail du meilleur tour de chacun, puis le contexte (en retrait). */}
         <div className="overflow-hidden rounded-lg border border-border/60">
           <table className="w-full text-xs">
-            <thead className="border-b border-primary/30 bg-primary/15 text-[11px] uppercase tracking-wide text-yellow-900 dark:bg-primary/10 dark:text-yellow-100">
+            <thead className="border-b border-border bg-muted/70 text-micro uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-1.5 text-left font-bold">
                   {perfRows.length ? t("leaderboard.cmpDetail") : t("leaderboard.cmpContext")}
@@ -759,7 +716,7 @@ function DriverCombos({
             </div>
             <div className="min-w-0">
               <div className="flex items-center text-base font-bold leading-tight">
-                <DriverMarks d={his ?? driver} cls={his ? mainClassOf(his.combos) : current.class} />
+                <DriverMarks d={his ?? driver} />
                 <span className="truncate">{label}</span>
               </div>
               {his && (
@@ -1110,7 +1067,7 @@ function ComboDetail({
         me.rank,
         cls ? rows.length : (detail?.drivers ?? null),
         <>
-          <DriverMarks d={me.driver} cls={me.car_class ?? q.class} />
+          <DriverMarks d={me.driver} />
           <span className="truncate">{name(me.driver)}</span>
         </>,
         me.time,
@@ -1233,7 +1190,7 @@ function ComboDetail({
                   </td>
                   <td className="px-2 py-1.5">
                     <span className="flex min-w-0 items-center">
-                      <DriverMarks d={r.driver} cls={r.car_class ?? q.class} />
+                      <DriverMarks d={r.driver} />
                       {/* Pseudo : ses combos (profil public) ; anonyme : pas de profil, comparaison directe. */}
                       <button
                         type="button"
@@ -1437,6 +1394,8 @@ export function Classement() {
 interface MyPositionsData {
   stats: CommunityStats | null;
   rows: Row[];
+  /** Versions du jeu connues du serveur (« 1.50 »…) ; vide hors ligne. */
+  versions: string[];
   offline: boolean;
   /** Horodatage du chargement (ms). */
   at: number;
@@ -1481,6 +1440,7 @@ async function fetchMyPositions({
   if (fSession) extra.session = fSession;
   if (fMode) extra.mode = fMode;
   let st: CommunityStats | null = null;
+  let versions: string[] = [];
   try {
     st = await community.get<CommunityStats>("stats");
     if (selectedVersion) {
@@ -1489,12 +1449,13 @@ async function fetchMyPositions({
         ? [min]
         : ((await community.get<{ versions: { version: string }[] }>("combos"))?.versions ?? [])
             .map((v) => v.version)
-            .filter((v) => v.localeCompare(min, undefined, { numeric: true }) >= 0);
+            .filter((v) => compareMinor(v, min) >= 0);
       extra.version = (list.length ? list : [min]).join(",");
     }
   } catch {
     return {
       stats: null,
+      versions: [],
       rows: mine.map((combo) => ({ combo, pos: null, q: { ...comboQuery(combo), ...extra } })),
       offline: true,
       at: Date.now(),
@@ -1520,8 +1481,9 @@ async function fetchMyPositions({
     c.s1 != null && c.s2 != null && c.s3 != null && c.s1 > 0 && c.s2 > 0 && c.s3 > 0 ? [c.s1, c.s2, c.s3] : null;
   let serverCombos: ServerCombo[] = [];
   try {
-    const list = await community.get<{ combos: ServerCombo[] }>("combos", extra);
+    const list = await community.get<{ combos: ServerCombo[]; versions?: { version: string }[] }>("combos", extra);
     serverCombos = list?.combos ?? [];
+    versions = (list?.versions ?? []).map((v) => v.version);
     for (const c of serverCombos) {
       const k = recordKey(c.track, c.track_course, c.car_class);
       if (c.best_driver) leaders.set(k, c.best_driver);
@@ -1566,7 +1528,7 @@ async function fetchMyPositions({
       other: true,
     });
   }
-  return { stats: st, rows: out, offline: false, at: Date.now() };
+  return { stats: st, rows: out, versions, offline: false, at: Date.now() };
 }
 
 /** Charge (ou rejoint le chargement en cours) les positions pour ces filtres. */
@@ -1593,8 +1555,10 @@ function loadMyPositions(q: MyPositionsQuery): Promise<MyPositionsData> {
  */
 export function preloadMyPositions(): void {
   if (!isTauri()) return;
-  const { dataVersion, selectedVersion, versionExact } = useAppStore.getState();
-  void loadMyPositions({ dataVersion, session: "", mode: "", version: selectedVersion, versionExact }).catch(() => {});
+  const { dataVersion } = useAppStore.getState();
+  const version = readPersisted(localStorage, VERSION_KEY, "") || null;
+  const versionExact = readPersisted(localStorage, VERSION_EXACT_KEY, false) ?? false;
+  void loadMyPositions({ dataVersion, session: "", mode: "", version, versionExact }).catch(() => {});
 }
 
 function MyPosition({ showOhne }: { showOhne: boolean }) {
@@ -1634,6 +1598,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     persist: true,
     allowed: ["", "online", "offline"],
   });
+  const [fVersion, setFVersion] = usePageState(VERSION_KEY, "", { persist: true });
+  const [versionExact, setVersionExact] = usePageState(VERSION_EXACT_KEY, false, { persist: true });
+  const [serverVersions, setServerVersions] = useState<string[]>([]);
   // « Mes combos » : n'affiche que les combos roulés, teintés orange (re-clic = liste complète).
   // Retenu d'une visite et d'un lancement à l'autre, comme les filtres.
   const [showMine, setShowMine] = usePageState("classement.showMine", false, { persist: true });
@@ -1649,17 +1616,23 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     setFCar("");
     setFSession("");
     setFMode("");
+    setFVersion("");
     setOpen(linkedCombo);
     const next = new URLSearchParams(params);
     next.delete("combo");
     setParams(next, { replace: true });
   }, [linkedCombo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const gameVersions = useAppStore((s) => s.gameVersions);
-  const selectedVersion = useAppStore((s) => s.selectedVersion);
-  const setSelectedVersion = useAppStore((s) => s.setSelectedVersion);
-  const versionExact = useAppStore((s) => s.versionExact);
-  const setVersionExact = useAppStore((s) => s.setVersionExact);
-  const hasFilters = !!(fTrack || fCourse || fClass || fCar || fSession || fMode);
+  const localVersions = useAppStore((s) => s.gameVersions);
+  // Versions du serveur ET des séances locales (seules hors ligne), la plus récente d'abord.
+  // Le choix en cours reste listé même si la liste du serveur manque.
+  const versionOptions = useMemo(
+    () =>
+      [...new Set([...serverVersions, ...localVersions.map(gameMinor), ...(fVersion ? [fVersion] : [])])].sort((a, b) =>
+        compareMinor(b, a),
+      ),
+    [serverVersions, localVersions, fVersion],
+  );
+  const hasFilters = !!(fTrack || fCourse || fClass || fCar || fSession || fMode || fVersion);
   const clearFilters = () => {
     setFTrack("");
     setFCourse("");
@@ -1667,6 +1640,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     setFCar("");
     setFSession("");
     setFMode("");
+    setFVersion("");
   };
   /** Clic sur une cellule : filtre sur sa valeur (re-clic = retire le filtre). */
   const cellFilter = (setter: (v: string) => void, current: string, value: string) => (e: React.MouseEvent) => {
@@ -1682,7 +1656,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
       dataVersion,
       session: fSession,
       mode: fMode,
-      version: selectedVersion,
+      version: fVersion || null,
       versionExact,
     };
     const apply = (d: MyPositionsData) => {
@@ -1690,6 +1664,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
       setLoadError(false);
       setOffline(d.offline);
       if (d.stats) setStats(d.stats);
+      if (d.versions.length) setServerVersions(d.versions);
       setRows(d.rows);
     };
     // Préchargé (lancement de l'app) ou déjà vu : affichage immédiat, puis rafraîchi
@@ -1709,7 +1684,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [dataVersion, fSession, fMode, selectedVersion, versionExact, attempt]);
+  }, [dataVersion, fSession, fMode, fVersion, versionExact, attempt]);
 
   const options = useMemo(() => {
     const all = rows ?? [];
@@ -1795,7 +1770,8 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
             <div className="flex max-w-xl items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 text-sm">
               <span className="text-muted-foreground">{t("leaderboard.sharingOff")}</span>
               <Button asChild size="sm" className="shrink-0 gap-1.5">
-                <Link to="/config?cat=community">
+                {/* Droit sur l'interrupteur « Partager mes meilleurs tours » (il clignote), pas sur le titre de section. */}
+                <Link to={`/config?cat=share&label=${encodeURIComponent(t("community.shareTitle"))}`}>
                   <Share2 className="h-3.5 w-3.5" />
                   {t("leaderboard.goConfig")}
                 </Link>
@@ -1910,7 +1886,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                 setFClass(v);
                 setFCar("");
               }}
-              options={[{ value: "", label: t("sessions.allClasses") }, ...options.classes.map((v) => ({ value: v, label: v }))]}
+              options={[{ value: "", label: t("sessions.allClasses") }, ...options.classes.map((v) => ({ value: v, label: classLabel(v) }))]}
             />
             <FilterField
               icon={Car}
@@ -1943,19 +1919,19 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                 { value: "offline", label: t("sessions.offline") },
               ]}
             />
-            {gameVersions.length > 0 && (
+            {versionOptions.length > 0 && (
               <FilterField
                 icon={Package}
                 label={t("sessions.fVersion")}
-                value={selectedVersion ?? ""}
-                onChange={(v) => setSelectedVersion(v || null)}
+                value={fVersion}
+                onChange={setFVersion}
                 options={[
                   { value: "", label: t("header.allVersions") },
-                  ...gameVersions.map((v) => ({ value: v, label: `${versionExact ? "=" : "≥"} ${v}` })),
+                  ...versionOptions.map((v) => ({ value: v, label: `${versionExact ? "=" : "≥"} ${v}` })),
                 ]}
               />
             )}
-            {gameVersions.length > 0 && selectedVersion && (
+            {fVersion && (
               <label className="flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
                 <input
                   type="checkbox"
@@ -2225,7 +2201,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                               const gap = mine != null && r.recordSectors ? mine - r.recordSectors[k] : null;
                               return (
                                 <TableCell key={k} className="px-3 py-1.5 text-right font-mono text-muted-foreground">
-                                  {r.recordSectors ? fmtSector(r.recordSectors[k]) : "—"}
+                                  {r.recordSectors ? formatSector(r.recordSectors[k]) : "—"}
                                   {gap != null && (
                                     <span
                                       className={cn(
@@ -2262,7 +2238,16 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                   PERF_CELL,
                                 )}
                               >
-                                {r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
+                                {/* Clic sur l'écart : la session de votre meilleur tour (demande de Cris). */}
+                                {r.pos && !r.other && r.combo.best_session_id != null ? (
+                                  <Link
+                                    to={`/sessions/${r.combo.best_session_id}?tab=laps`}
+                                    title={t("leaderboard.openSession")}
+                                    className="hover:underline"
+                                  >
+                                    {r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`}
+                                  </Link>
+                                ) : r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
                               </TableCell>
                               {showOhne && (
                                 <TableCell className={cn("px-2 py-1.5 text-center", PERF_CELL)}>
@@ -2375,12 +2360,12 @@ function LeaderCell({ row, myTag }: { row: Row; myTag: string | null }) {
         <span className="text-muted-foreground">—</span>
       ) : mine ? (
         <span className="flex items-center font-semibold text-emerald-500">
-          <DriverMarks d={l} cls={row.combo.car_class} />
+          <DriverMarks d={l} />
           {t("leaderboard.recordYou")}
         </span>
       ) : l.name ? (
         <span className="flex min-w-0 items-center font-medium">
-          <DriverMarks d={l} cls={row.combo.car_class} />
+          <DriverMarks d={l} />
           <button
             type="button"
             onClick={(e) => (e.stopPropagation(), setProf(true))}

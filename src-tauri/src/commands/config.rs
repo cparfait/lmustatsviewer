@@ -303,7 +303,8 @@ fn player_candidates(xml_files: &mut [PathBuf], profile: Option<&str>) -> Vec<St
 
 /// Classe les noms de pilotes (un `Vec` par fichier de résultats) :
 /// 1. noms marqués joueur (`isPlayer`) dans les fichiers — le nom tel que le jeu
-///    l'écrit, celui qui sert à retrouver ses sessions ;
+///    l'écrit, celui qui sert à retrouver ses sessions. Les courses en ligne marquent
+///    **tous** les pilotes : un fichier à plusieurs marqués ne désigne personne ;
 /// 2. à défaut, le nom du profil du jeu ;
 /// 3. en dernier recours, présence dans le plus de fichiers (le joueur est dans
 ///    tous les siens).
@@ -323,7 +324,12 @@ fn rank_player_names(files: &[Vec<(String, bool)>], profile: Option<&str>) -> Ve
             if seen.insert(name) {
                 *present.entry(name).or_insert(0) += 1;
             }
-            if *is_player && seen_flag.insert(name) {
+            if *is_player {
+                seen_flag.insert(name);
+            }
+        }
+        if seen_flag.len() == 1 {
+            for name in seen_flag {
                 *flagged.entry(name).or_insert(0) += 1;
             }
         }
@@ -350,9 +356,9 @@ fn rank_player_names(files: &[Vec<(String, bool)>], profile: Option<&str>) -> Ve
     if let Some(p) = profile {
         push(p.to_string(), &mut out);
     }
-    // Aucun pilote marqué joueur : vrai doute → quelques noms parmi les plus présents,
-    // proposés dans la liste de choix de l'assistant (le joueur y choisit le sien).
-    if flagged.is_empty() {
+    // Ni marque sûre, ni nom du profil vu dans les résultats : vrai doute → quelques noms parmi
+    // les plus présents, proposés dans la liste de choix de l'assistant.
+    if flagged.is_empty() && !profile.is_some_and(|p| present.contains_key(p)) {
         for n in rank(&present).into_iter().take(6) {
             push(n, &mut out);
         }
@@ -562,9 +568,21 @@ mod player_name_tests {
 
     #[test]
     fn doute_liste_de_choix() {
-        // Aucun marqueur : le profil d'abord, puis les noms les plus présents, sans doublon.
-        let f = file(&[("Zed AI", false), ("Cris Tof", false)]);
-        assert_eq!(rank_player_names(&[f], Some("Cris Tof")), vec!["Cris Tof", "Zed AI"]);
+        // Aucun marqueur, nom du profil jamais vu : le profil d'abord, puis les plus présents.
+        let f = file(&[("Zed AI", false), ("Alpha AI", false)]);
+        assert_eq!(rank_player_names(&[f], Some("Cris Tof")), vec!["Cris Tof", "Alpha AI", "Zed AI"]);
+    }
+
+    #[test]
+    fn course_en_ligne_tous_marques_joueur() {
+        let online = file(&[("Adrian G#4463", true), ("Cris Tof", true), ("Akos C", true)]);
+        let solo = file(&[("Alpha AI", false), ("Cris Tof", true)]);
+        // Le nom du profil suffit, même sans course contre l'IA.
+        assert_eq!(rank_player_names(&[online.clone()], Some("Cris Tof")), vec!["Cris Tof"]);
+        // Sans profil : les fichiers à un seul marqué tranchent.
+        assert_eq!(rank_player_names(&[online.clone(), online.clone(), solo], None), vec!["Cris Tof"]);
+        // Aucun indice : la liste de choix reste.
+        assert_eq!(rank_player_names(&[online], None).len(), 3);
     }
 
     #[test]

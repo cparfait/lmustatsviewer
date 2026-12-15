@@ -1404,10 +1404,12 @@ pub struct MyCombo {
     pub best_s1: Option<f64>,
     pub best_s2: Option<f64>,
     pub best_s3: Option<f64>,
+    /// Session de ce meilleur tour : clic sur l'écart au 1er → la session.
+    pub best_session_id: Option<i64>,
 }
 
 /// Filtres de la page Classements (mêmes règles que le serveur : `session`, `mode`) et
-/// version du jeu comme la page Sessions (`>=` ou `=` si `version_exact`).
+/// version « majeure.mineure » comme le serveur (`>=` ou `=` si `version_exact`).
 #[derive(Debug, Default, Deserialize)]
 pub struct MyCombosFilter {
     pub session: Option<String>,
@@ -1443,18 +1445,31 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
     }
     let mut params: Vec<String> = Vec::new();
     if let Some(v) = f.version.as_deref().filter(|v| !v.is_empty() && *v != "all") {
-        if f.version_exact.unwrap_or(false) {
-            params.push(v.to_string());
-            extra.push_str(" AND s.game_version = ?1");
-        } else {
-            let cond = crate::commands::queries::versions_at_least_sql(&conn, "s.game_version", v)?;
-            extra.push_str(&format!(" AND {cond}"));
-        }
+        // Comparaison sur `game_minor` des deux côtés : le choix vaut « 1.42 », la base « 1.4200 ».
+        let wanted = game_minor(v);
+        let exact = f.version_exact.unwrap_or(false);
+        let mut stmt = conn.prepare("SELECT DISTINCT game_version FROM sessions").map_err(dbe)?;
+        let all = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(dbe)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(dbe)?;
+        params = all
+            .into_iter()
+            .filter(|g| match crate::commands::queries::compare_versions(&game_minor(g), &wanted) {
+                std::cmp::Ordering::Equal => true,
+                std::cmp::Ordering::Greater => !exact,
+                std::cmp::Ordering::Less => false,
+            })
+            .collect();
+        // Aucune version retenue : `IN ()` est valide en SQLite et ne garde rien.
+        let marks = vec!["?"; params.len()].join(", ");
+        extra.push_str(&format!(" AND s.game_version IN ({marks})"));
     }
     let sql = format!(
         "SELECT s.track, CASE WHEN s.track_course = '' THEN s.track ELSE s.track_course END,
                 r.car_class, r.unique_car_name, l.lap_time, s.timestamp, l.fcompound, l.rcompound,
-                l.s1, l.s2, l.s3
+                l.s1, l.s2, l.s3, s.id
          FROM laps l
          JOIN results r ON r.id = l.result_id AND r.is_player = 1
          JOIN sessions s ON s.id = l.session_id
@@ -1474,12 +1489,13 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
                 r.get::<_, String>(6)?,
                 r.get::<_, String>(7)?,
                 [r.get::<_, Option<f64>>(8)?, r.get::<_, Option<f64>>(9)?, r.get::<_, Option<f64>>(10)?],
+                r.get::<_, i64>(11)?,
             ))
         })
         .map_err(dbe)?;
     let mut map: std::collections::HashMap<(String, String, String), MyCombo> = std::collections::HashMap::new();
     for row in rows {
-        let (track, course, class, car, time, ts, cf, cr, sec) = row.map_err(dbe)?;
+        let (track, course, class, car, time, ts, cf, cr, sec, sid) = row.map_err(dbe)?;
         if is_wet(&cf) || is_wet(&cr) {
             continue;
         }
@@ -1493,10 +1509,12 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
             best_s1: None,
             best_s2: None,
             best_s3: None,
+            best_session_id: None,
         });
         if time < e.best {
             e.best = r3(time);
             e.car_model = car;
+            e.best_session_id = Some(sid);
             // Secteurs gardés seulement s'ils sont tous trois connus et positifs.
             let ok = sec.iter().all(|v| v.is_some_and(|x| x > 0.0));
             e.best_s1 = if ok { sec[0].map(r3) } else { None };
@@ -1631,6 +1649,12 @@ mod tests {
         assert_eq!(count(None, None, Some("1.4100"), false), 1); // ≥ 1.41
         assert_eq!(count(None, None, Some("1.4100"), true), 0); // = 1.41 uniquement
         assert_eq!(count(None, None, Some("1.5000"), false), 0);
+        // Format court du serveur, celui que la page envoie.
+        assert_eq!(count(None, None, Some("1.42"), true), 1);
+        assert_eq!(count(None, None, Some("1.42"), false), 1);
+        assert_eq!(count(None, None, Some("1.41"), true), 0);
+        assert_eq!(count(None, None, Some("0.50"), false), 1);
+        assert_eq!(count(None, None, Some("1.50"), false), 0);
         // Meilleur tour valide hors stands (79.0 aux stands est exclu).
         assert_eq!(my_combos_inner(&st, &MyCombosFilter::default()).unwrap()[0].best, 81.48);
     }

@@ -20,7 +20,7 @@ import type { RestSettingBound, SvmFile } from "@/lib/api";
 import { FIXED } from "@/lib/setupNotches";
 import { paramId, topIndex, withResolvedIndices, type NotchTable } from "@/lib/setupNotches";
 
-export type Symptom = "understeer" | "oversteer" | "brakeInstability" | "bottoming" | "kerbs" | "topSpeed" | "lowGrip";
+export type Symptom = "understeer" | "oversteer" | "brakeInstability" | "frontLocking" | "wheelLocking" | "bottoming" | "kerbs" | "topSpeed" | "lowGrip";
 export type Phase = "entry" | "mid" | "exit";
 /**
  * Type de virage. `medium` (virages moyens) mêle les deux chaînes : levier
@@ -49,6 +49,7 @@ export type LeverId =
   | "tcSlip"
   | "abs"
   | "brakeMigration"
+  | "brakePressure"
   | "regen"
   | "frontCamber"
   | "rearCamber"
@@ -90,6 +91,8 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
   abs: { match: [{ section: ANY, key: /^AntilockBrakeSystemMapSetting$/ }], rest: ["ABS_MAP", "ANTILOCK"] },
   // Migration (Hypercar) : l'index monte quand la migration BAISSE (0 = 2.5% F, 1 = 2.0% F).
   brakeMigration: { match: [{ section: ANY, key: /^BrakeMigrationSetting$/ }], rest: ["MIGRATION"] },
+  // Pression de freinage : l'index monte avec la pression (68 = 108 kgf, 80 = 120 kgf).
+  brakePressure: { match: [{ section: ANY, key: /^BrakePressureSetting$/ }], rest: ["BRAKE_PRESSURE"] },
   regen: { match: [{ section: ANY, key: /^RegenerationMapSetting$/ }], rest: ["REGEN"] },
   // Réglages pilotés par une règle exprimée en VALEUR (le sens de l'index varie selon la
   // voiture : lu dans la table des crans, cf. `valueSlope`) ; pas de bornes REST associées.
@@ -139,6 +142,10 @@ const TABLE: Record<Symptom, Partial<Record<Phase, Record<TableRegime, Chain>>> 
     },
   },
   brakeInstability: { any: { slow: [["rearBrake", -1], ["diffCoast", 1], ["rearArb", -1]], fast: [["rearBrake", -1], ["rearWing", 1], ["diffCoast", 1]] } },
+  // L'avant bloque : répartition vers l'arrière (l'inverse de l'arrière instable), puis moins de pression.
+  frontLocking: { any: { slow: [["rearBrake", 1], ["brakePressure", -1]], fast: [["rearBrake", 1], ["brakePressure", -1]] } },
+  // Les deux essieux bloquent : la répartition ne ferait que déplacer le problème.
+  wheelLocking: { any: { slow: [["brakePressure", -1]], fast: [["brakePressure", -1]] } },
   bottoming: { any: { slow: [["frontRide", 1], ["rearRide", 1], ["frontSprings", 1], ["rearSprings", 1]], fast: [["frontRide", 1], ["rearRide", 1], ["frontSprings", 1], ["rearSprings", 1]] } },
   kerbs: { any: { slow: [["frontArb", -1], ["rearArb", -1], ["frontSprings", -1], ["frontRide", 1]], fast: [["frontArb", -1], ["rearArb", -1], ["rearSprings", -1]] } },
   topSpeed: { any: { slow: [["rearWing", -1], ["frontWing", -1]], fast: [["rearWing", -1], ["frontWing", -1]] } },
@@ -166,6 +173,23 @@ export interface Recommendation {
   max: number | null;
   /** Au moins une valeur venait d'un réglage « par défaut », index retrouvé par la table des crans. */
   inferred: boolean;
+  /** Déjà essayé dans ce sens ici et plus lent : perte mesurée (s), sinon null. */
+  lostS: number | null;
+}
+
+/** Réglages perdants : `moveKey` → perte mesurée (s). */
+export type LosingMoves = ReadonlyMap<string, number>;
+
+/** Clé d'un réglage bougé dans un sens, roues gauche et droite d'un essieu confondues. */
+export function moveKey(section: string, key: string, dir: number): string {
+  return `${section.trim().replace(/(LEFT|RIGHT)$/i, "").toUpperCase()}|${key.trim()}|${Math.sign(dir)}`;
+}
+
+/** Perte mesurée si tous les paramètres du réglage ont déjà perdu dans ce sens, sinon null. */
+function lossOf(values: LeverValue[], dir: number, losing: LosingMoves | undefined): number | null {
+  if (!losing?.size) return null;
+  const lost = values.map((v) => losing.get(moveKey(v.section, v.key, dir)));
+  return lost.every((x): x is number => x != null) ? Math.max(...lost) : null;
 }
 
 function leverValues(svm: SvmFile, spec: LeverSpec): LeverValue[] {
@@ -246,7 +270,10 @@ function interleave(a: Chain, b: Chain): Chain {
   return out;
 }
 
-/** Recommandations pour un symptôme, sur un `.svm` donné (3 au plus). */
+/**
+ * Recommandations pour un symptôme, sur un `.svm` donné (3 au plus). Un réglage déjà
+ * essayé et perdant (`losing`) laisse sa place aux autres et passe après eux.
+ */
 export function recommend(
   svm: SvmFile,
   symptom: Symptom,
@@ -255,21 +282,24 @@ export function recommend(
   bounds?: RestSettingBound[] | null,
   max = 3,
   table?: NotchTable,
+  losing?: LosingMoves,
 ): Recommendation[] {
   const t = TABLE[symptom];
   const byRegime = PHASED.includes(symptom) ? t[phase] : t.any;
   const chain = regime === "medium" ? interleave(byRegime?.slow ?? [], byRegime?.fast ?? []) : (byRegime?.[regime] ?? []);
   const out: Recommendation[] = [];
+  const lost: Recommendation[] = [];
   for (const [lever, dir] of chain) {
     const { values, inferred, top } = leverState(svm, lever, bounds, table);
     // Réglage absent ou figé (« N/A ») sur cette voiture : on passe au suivant.
     if (!values.length || values.every((v) => N_A.test(v.display))) continue;
     const atLimit = dir < 0 ? values.every((v) => v.index <= 0) : top != null && values.every((v) => v.index >= top);
-    out.push({ lever, dir, values, atLimit, max: top, inferred });
+    const lostS = lossOf(values, dir, losing);
+    (lostS != null ? lost : out).push({ lever, dir, values, atLimit, max: top, inferred, lostS });
     if (out.length >= max) break;
   }
-  // Les réglages encore libres d'abord ; une butée reste visible mais en dernier.
-  return out.sort((a, b) => Number(a.atLimit) - Number(b.atLimit));
+  // Les réglages encore libres d'abord, puis les perdants ; une butée reste visible mais en dernier.
+  return [...out, ...lost].slice(0, max).sort((a, b) => Number(a.atLimit) - Number(b.atLimit));
 }
 
 export type SectionPatch = { name: string; params: { key: string; value: string; comment: string | null }[] };

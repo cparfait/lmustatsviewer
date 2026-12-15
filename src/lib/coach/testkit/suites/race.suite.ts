@@ -31,11 +31,13 @@ import { coexistFilter, gameVoicesFilter, gameVoicesOn, overlapsGameDirector, ov
 import { apexFromUid, nearestCorner, spokenCorner } from "@/lib/engineer/cornerVoice";
 import { cornerTableFor } from "@/lib/trackCorners";
 import { ProximitySpotter, occupiedSides, carLengthOf, pairLength } from "@/lib/engineer/proximity";
-import { parseExtras, parsePressureWindows, parseWheelActions, DEFAULT_EXTRAS } from "@/lib/radioSettings";
+import { parseExtras, parsePressureWindows, parseWheelActions, DEFAULT_EXTRAS, RADIO_EXTRAS } from "@/lib/radioSettings";
 import { cornerForNote, noteDue } from "@/lib/useVoiceNotes";
 import { PIT_ORDER_TTL_S, PitOrderBook } from "@/lib/engineer/pitOrder";
 import { CautionPitCaller, cautionPitAdvice } from "@/lib/engineer/cautionPit";
-import { quietUntilLap, topicOf } from "@/lib/engineer/radioTopics";
+import { quietUntilLap, RADIO_TOPICS, topicOf } from "@/lib/engineer/radioTopics";
+import { CALL_TYPES, CALL_TYPE_EXTRAS, isTopicType, lapChoice } from "@/lib/engineer/callTypes";
+import { radioSettingsBus } from "@/lib/engineer/radioSettingsBus";
 import { PitWindowTracker, plannedPitLap } from "@/lib/engineer/pitWindow";
 import { lapCovered } from "@/lib/coach/engine";
 import { TyreWearTracker } from "@/lib/engineer/tyres";
@@ -764,6 +766,48 @@ function watch1202() {
     eq(new RadioPolicy(store).mutedTopicList(), ["weather"], "fin automatique d'un régime : les sujets coupés restent");
     p2.clearTopics();
     eq(new RadioPolicy(store).mutedTopicList(), [], "« reprends les annonces » : sujets rouverts");
+  }
+
+  section("menu « Ce que dit ton ingénieur »");
+  {
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const pol = new RadioPolicy(store);
+    const ctx = { nowS: 1000, lap: 12, isRace: false, racing: true, finished: false, inPits: false, remainingS: null, lapsLeft: null, pitstops: 0, nearestGapS: Infinity, phases: false, budgets: false } as unknown as PolicyCtx;
+    const c = (key: string, prio = "normal") => ({ key, text: key, prio }) as unknown as Candidate;
+    const said = (...keys: string[]) => pol.filter(keys.map((k) => c(k)), ctx).map((x) => x.key);
+    const rev = radioSettingsBus.rev();
+    pol.setTopicEnabled("delta", false);
+    ok(radioSettingsBus.rev() > rev, "le menu est prévenu d'un changement");
+    eq(said("delta", "lap:time", "sector:worst:2"), ["lap:time", "sector:worst:2"], "delta coupé : chronos et secteurs restent");
+    pol.setTopicEnabled("sectors", false);
+    eq(said("sector:weak", "lap:bestsector", "sector:yellow:2", "sector:clear:2"), ["sector:yellow:2", "sector:clear:2"], "secteurs coupés : un jaune de secteur passe");
+    pol.muteTopic("laptimes");
+    eq(said("lap:time", "fastest", "lap:cancelled"), ["lap:cancelled"], "chronos coupés à la voix : tour annulé toujours dit");
+    eq(said("sector:yellow:1"), ["sector:yellow:1"], "chronos coupés : un jaune de secteur passe");
+    pol.setTopicEnabled("traffic", false);
+    eq(said("faster:Martin", "traffic:pack", "blue:Martin", "vigie:wait"), ["blue:Martin", "vigie:wait"], "trafic coupé : bleu et retour en piste restent");
+    pol.setTopicEnabled("fuel", false);
+    eq(said("fuel:refuel", "fuel:laps", "battery:critical"), ["fuel:laps", "battery:critical"], "carburant coupé : panne proche toujours dite");
+    pol.setTopicEnabled("penalties", false);
+    eq(said("limits:3", "penalty", "pen:served"), ["penalty", "pen:served"], "limites coupées : ma pénalité toujours dite");
+    pol.clearTopics();
+    eq(pol.mutedTopicList().sort(), ["delta", "fuel", "penalties", "sectors", "traffic"], "« reprends les annonces » ne recoche pas le menu");
+    eq(new RadioPolicy(store).mutedTopicList().length, 5, "choix du menu retenus");
+    pol.muteTopic("weather");
+    pol.setTopicEnabled("weather", true);
+    ok(!pol.mutedTopicList().includes("weather"), "cocher rouvre un sujet coupé à la voix");
+
+    eq(Object.values(CALL_TYPE_EXTRAS).flat().sort(), [...RADIO_EXTRAS].sort(), "chaque annonce au choix est rangée une seule fois");
+    ok(CALL_TYPES.filter(isTopicType).length === RADIO_TOPICS.length, "chaque sujet a sa ligne");
+    eq(lapChoice({}, false), "auto", "chronos : auto par défaut");
+    eq(lapChoice({ practice: "best", quali: "best", race: "best" }, false), "best", "records partout");
+    eq(lapChoice({ practice: "best" }, false), null, "choix différents par séance");
+    eq(lapChoice({ practice: "best", quali: "best", race: "best" }, true), "none", "sujet coupé : aucun");
+    eq(topicOf("no more delta times"), "delta", "en : delta");
+    eq(topicOf("ne me parle plus du trafic"), "traffic", "fr : trafic");
+    eq(topicOf("ne me parle plus des secteurs"), "sectors", "fr : secteurs");
+    eq(topicOf("stop talking about track limits"), "penalties", "en : track limits");
   }
 
   section("questions non reconnues, tours, énergie, prompt");

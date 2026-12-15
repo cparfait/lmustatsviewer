@@ -5,7 +5,7 @@
 
 import { section, eq, ok } from "../assert";
 import type { LiveData, NearbyCar } from "@/lib/api";
-import { ContactWatch } from "@/lib/contactDossier";
+import { buildContactDossiersText, ContactWatch } from "@/lib/contactDossier";
 import { EventDetector } from "@/lib/liveEvents";
 
 function frame(o: { speed?: number; brake?: number; flag?: number; off?: number; near?: NearbyCar[]; impact?: number; calibrated?: boolean }): LiveData {
@@ -86,4 +86,22 @@ export function run(): void {
     ok(!!c?.dossier, "contact : dossier joint");
     eq(c?.dossier?.where, "ahead", "voiture devant");
   }
+  section("dossier d'un contact : rubrique du Coach IA");
+  {
+    eq(buildContactDossiersText([{ lap: 3, value: 2000 }]), "", "contacts sans dossier : rien");
+    const txt = buildContactDossiersText([
+      { lap: 12, value: 4000, dossier: { other: "Rival", where: "behind", closingKmh: 28, speedKmh: 142, brakingS: 0.4, blueS: 6, offTrack: false } },
+      { lap: 5, value: 1800, dossier: { speedKmh: 90, brakingS: 0, offTrack: true } },
+    ]);
+    ok(txt.startsWith("## Contact facts recorded live"), "titre de rubrique");
+    ok(/do not assign blame/.test(txt), "consigne : pas de verdict sur la faute");
+    ok(txt.indexOf("- L5") < txt.indexOf("- L12"), "dans l'ordre des tours");
+    ok(txt.includes("with Rival (car behind); closing speed +28 km/h; your speed 142 km/h; you had been braking for 0.4 s; blue flag shown to you for 6 s"), "faits du contact avec Rival");
+    ok(txt.includes("no car within 8 m") && txt.includes("you were not braking") && txt.includes("two wheels off track"), "contact seul, hors piste");
+    const many = buildContactDossiersText(Array.from({ length: 11 }, (_, k) => ({ lap: k + 1, value: k * 100, dossier: { speedKmh: 100, brakingS: 0, offTrack: false } })));
+    eq(many.split("\n").filter((l) => l.startsWith("- L")).length, 8, "8 dossiers au plus");
+    ok(many.includes("… (3 more, lighter)"), "les plus légers résumés");
+    ok(!many.includes("- L1:") && !many.includes("- L3 "), "les plus légers écartés");
+  }
+
 }

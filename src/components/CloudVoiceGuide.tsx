@@ -110,16 +110,9 @@ function StepGuide({
   // dans la même case de grille (une seule visible) : la fenêtre ne change pas de taille.
   return (
     // Comme la visite : un clic à côté ne ferme pas (fermeture accidentelle).
-    // Guide de la voix IA en ligne : muet (demande de Cris, 2026-12-14) ; coach et ingénieur restent lus.
-    <Modal
-      label={t(`${ns}.title`)}
-      onClose={onClose}
-      backdropClose={false}
-      speech={ns !== "cloudGuide"}
-      className="z-[60] bg-black/70 p-4"
-    >
+    <Modal label={t(`${ns}.title`)} onClose={onClose} backdropClose={false} className="z-[60] bg-black/70 p-4">
       <div
-        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-card ring-2 ring-primary"
+        className="animate-tour-pop-in relative w-full max-w-[600px] rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary"
         style={{
           boxShadow:
             "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
@@ -229,7 +222,7 @@ function StepGuide({
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
               )}
-              <Button size="sm" onClick={() => (last ? onClose() : setStep((n) => n + 1))} className="gap-1.5 px-4 shadow-md shadow-primary/25">
+              <Button size="sm" onClick={() => (last ? onClose() : setStep((n) => n + 1))} className="gap-1.5 px-4">
                 {last ? t(`${ns}.done`) : t("tour.next")}
                 {!last && <ChevronRight className="h-4 w-4" />}
               </Button>

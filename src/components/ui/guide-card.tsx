@@ -42,7 +42,7 @@ export function GuideCard({
   return (
     <Modal label={title} onClose={onClose} className="z-[60] bg-black/70 p-4">
       <div
-        className="animate-tour-pop-in relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-2xl bg-card ring-2 ring-primary"
+        className="animate-tour-pop-in relative flex max-h-[92vh] w-full max-w-[600px] flex-col rounded-2xl bg-card shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6)] ring-2 ring-primary"
         style={{
           boxShadow:
             "0 0 0 1px rgba(0,0,0,0.35), 0 30px 70px -10px rgba(0,0,0,0.85)",
@@ -95,7 +95,7 @@ export function GuideCard({
           </div>
 
           <div data-no-speech className="flex shrink-0 items-center justify-end border-t border-border/60 bg-muted/40 px-4 py-3">
-            <Button size="sm" onClick={onClose} className="gap-1.5 px-4 shadow-md shadow-primary/25">
+            <Button size="sm" onClick={onClose} className="gap-1.5 px-4">
               {doneLabel ?? t("config.helpClose")}
             </Button>
           </div>

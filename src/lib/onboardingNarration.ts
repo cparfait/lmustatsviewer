@@ -1,6 +1,6 @@
 /**
  * Voix de l'assistant du premier lancement : une phrase par écran (accueil,
- * détection, application, ingénieur vocal, sons, micro, test, bilan).
+ * détection, ingénieur vocal).
  *
  * Au premier lancement aucune voix n'est encore téléchargée : ces phrases sont
  * **livrées avec l'app** (`public/voice/onboarding/<langue>/<écran>.mp3`, voix
@@ -18,10 +18,10 @@ import type { FirstRunReply } from "@/lib/engineer/firstRunReplies";
 import type { MainMenuKey } from "@/lib/mainMenu";
 import { voiceVariant } from "@/lib/cloudVoiceProviders";
 import { audioContext } from "@/lib/radioFx";
-import { tourPronunciation, tourVoiceEnabled } from "@/lib/tourNarration";
+import { sayGameName, tourPronunciation, tourVoiceEnabled } from "@/lib/tourNarration";
 import { normalizeForTts, pronounceFrenchJe } from "@/lib/voice";
 
-export type OnboardingVoiceStep = "welcome" | "detected" | "app" | "voice" | "sound" | "mic" | "test" | "done";
+export type OnboardingVoiceStep = "welcome" | "detected" | "voice";
 export type TourSlideKey = MainMenuKey | "welcome" | "spotter" | "play" | "finish";
 export const TOUR_BUNDLED_CLIPS = {
   welcome: "tourWelcome",
@@ -45,7 +45,7 @@ type VoiceClip = OnboardingVoiceStep | FirstRunReply | BundledTourClip;
 
 export async function onboardingClipFingerprint(clip: string, text: string, lang: string) {
   const original = pronounceFrenchJe(normalizeForTts(text, lang), lang);
-  const speech = clip.startsWith("tour") ? tourPronunciation(original, lang) : original;
+  const speech = clip.startsWith("tour") ? tourPronunciation(original, lang) : sayGameName(original, lang);
   const [hash, audioVersion] = await Promise.all([sha256Hex(text), sha256Hex(speech)]);
   return {
     speech,

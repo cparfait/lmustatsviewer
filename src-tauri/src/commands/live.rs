@@ -4103,7 +4103,7 @@ mod shm_tests {
 
     #[test]
     fn altitudes_round_trip_and_skip_thin_buckets() {
-        let dir = std::env::temp_dir().join("lmusv-live-tests-alts");
+        let dir = std::env::temp_dir().join(format!("lmusv-live-tests-alts-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let mut alts: HashMap<i64, (f64, u32)> = (0..40).map(|k| (k, (100.0 + k as f64 * 0.123, 3))).collect();
@@ -4125,7 +4125,7 @@ mod shm_tests {
 
     #[test]
     fn extract_from_a_replayed_capture() {
-        let dir = std::env::temp_dir().join("lmusv-live-tests");
+        let dir = std::env::temp_dir().join(format!("lmusv-live-tests-{}", std::process::id()));
         let path = dir.join("synthetic.lmurec");
         let mut rec = shm::Recorder::create(&path).unwrap();
         for i in 0..3 {

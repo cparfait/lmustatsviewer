@@ -1,6 +1,6 @@
 /**
  * Nouvelle version d'un setup : copie du fichier (jamais d'écrasement de l'original),
- * réglages modifiés, lignée notée dans les notes (« <nom> ← #id : … »). Partagé par
+ * réglages modifiés, lignée notée dans les notes (« <nom> (#id) : … »). Partagé par
  * l'assistant, l'audit IA, les profils et le bilan au box. `applyToWorkingVersion` :
  * une version de travail pas encore roulée est modifiée sur place (pas une version par clic).
  */
@@ -83,10 +83,19 @@ export async function createSetupVersion(args: {
     copy.setup_type = args.setupType;
   }
   if (patches.length) await setupsApi.update({ id: copy.id, sections: patches });
-  const lineage = `${name} ← #${entry.id} : ${label}`;
+  const lineage = `${name} (#${entry.id}) : ${label}`;
   const all = [notes?.trim() || "", lineage, ...(args.lines ?? [])].filter(Boolean).join("\n");
   await setupsApi.setNotes(copy.id, all);
   return copy;
+}
+
+/** Parent noté dans la lignée : « (#123) : », ou « ← #123 » (notes écrites avant la 1.0.11). */
+const PARENT_RX = /(?:←\s*#(\d+)|\(#(\d+)\) :)/g;
+
+/** Identifiant du dernier parent noté, ou null. */
+export function parentId(notes: string | null): number | null {
+  const last = [...(notes ?? "").matchAll(PARENT_RX)].pop();
+  return last ? Number(last[1] ?? last[2]) : null;
 }
 
 /** Premier nom libre « <base> » puis « <base> V2 »… parmi des noms déjà pris. */
@@ -103,13 +112,13 @@ export function freeName(base: string, taken: string[]): string {
 
 /**
  * Version de travail modifiable sur place : créée par l'app depuis un autre setup (ligne
- * de lignée « ← #id » dans ses notes), sans séance liée et pas roulée depuis sa dernière
+ * de lignée « (#id) » dans ses notes), sans séance liée et pas roulée depuis sa dernière
  * modification. Un setup du jeu, un setup créé à la main ou une version déjà mesurée en
  * piste ne le sont jamais : ils gardent leur valeur de référence.
  */
 export async function isWorkingVersion(entry: SetupEntry, notes: string | null): Promise<boolean> {
   if (entry.source !== "app" || entry.linked_session_id != null) return false;
-  if (!/←\s*#\d+/.test(notes ?? "")) return false;
+  if (parentId(notes) == null) return false;
   const st = (await setupsApi.stats().catch(() => null))?.find((x) => x.setup_id === entry.id);
   if (st == null) return true;
   return st.last_driven == null || changedSinceDriven(entry.updated_at, st);

@@ -217,7 +217,7 @@ export function buildAnswer(
     case "fuel": {
       // « Carburant pour finir » avec réserve si les tours restants sont connus (T13 #157),
       // sinon repli sur l'autonomie brute (tours d'essence).
-      const strat = computeStrategy(sc, p, data.telemetry, lapsBehindLeader(data));
+      const strat = computeStrategy(sc, p, data.telemetry, lapsBehindLeader(data), data.standings);
       const fte = strat ? fuelToEnd(strat, fuelReserveLaps) : null;
       if (fte) {
         return fte.toAdd > 0.1

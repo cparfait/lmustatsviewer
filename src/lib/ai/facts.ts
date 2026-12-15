@@ -24,11 +24,11 @@ export function isFactIntent(i: AnswerIntent): boolean {
 
 /** Faits du sujet d'une question ouverte (`questionKind`), calculés par le moteur. */
 export const KIND_FACTS: Record<string, AnswerIntent[]> = {
-  strategy: ["fuel", "tyres", "remaining", "pitWindow", "stops", "extendStint"],
+  strategy: ["fuel", "tyres", "remaining", "pitWindow", "stops", "stopsDone", "extendStint"],
   rivals: ["ahead", "behind", "rival", "closing", "finishPosition"],
   driving: ["pace", "whereLose", "coachMe", "whyLock"],
   setup: ["adviseWheel", "brakeBias", "tyreTemp", "pressures"],
-  rules: ["penaltyStatus"],
+  rules: ["penaltyStatus", "trackLimits", "lapValid"],
   general: [],
 };
 

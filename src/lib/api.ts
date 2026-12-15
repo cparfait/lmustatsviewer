@@ -2222,10 +2222,11 @@ export const live = {
   /** Menu des stands du jeu (lecture directe, API locale). */
   pitMenu: () => invoke<PitMenuItem[]>("get_pit_menu"),
   /**
-   * Règle un élément du menu des stands puis relit le menu (`true` = confirmé).
+   * Règle un élément du menu des stands puis relit le menu (`true` = confirmé). `label` :
+   * texte de l'option voulue, qui fait foi si le jeu a refait sa liste entre-temps.
    * Écriture dans le jeu : seulement si l'utilisateur l'a autorisée (Config).
    */
-  setPitMenuItem: (name: string, index: number) => invoke<boolean>("set_pit_menu_item", { name, index }),
+  setPitMenuItem: (name: string, index: number, label: string) => invoke<boolean>("set_pit_menu_item", { name, index, label }),
   /** Fait charger un setup par le jeu (« Dossier\Nom ») puis relit le setup actif. */
   loadSetupInGame: (name: string) => invoke<boolean>("load_setup_in_game", { name }),
   /** État de la voiture lu dans le jeu (pont REST) ; au garage, lecture ponctuelle. */
@@ -2714,6 +2715,8 @@ export interface MyCombo {
   best_s1?: number | null;
   best_s2?: number | null;
   best_s3?: number | null;
+  /** Session de ce meilleur tour. */
+  best_session_id?: number | null;
 }
 
 export interface CommunityPosition {

@@ -17,6 +17,7 @@ import { firstRunReply } from "@/lib/engineer/firstRunReplies";
 import { periodicOnceOnly } from "@/lib/engineer/lapReports";
 import { parseWhyNotTold } from "@/lib/engineer/whyNotTold";
 import { carOnly, parseCarPickReply } from "@/lib/engineer/carPick";
+import { parseLapPrefReply } from "@/lib/engineer/lapPrefReply";
 import { parseRecall, SpokenHistory, spokenHistory, RECALL_WINDOW_MS } from "@/lib/engineer/recall";
 import { gearboxFixed } from "@/lib/engineer/gearing";
 import { answerIntent } from "@/lib/engineer/answers";
@@ -107,6 +108,44 @@ function whyNotTold(): void {
     for (const k of ["spWhyNotTold", "spWhyNotToldEx", "spRadioCheck", "spLapReportOnceOnly", "spCarPick", "spRecallNone", "spOffRole", "pitCmdNotAtWheel", "spGearShortFixed"])
       ok((live[k] ?? "").split(" | ").length >= 2, `${name} : ${k} a des variantes`);
   }
+}
+
+/** Réponses à « tes chronos : à chaque tour, les meilleurs, ou aucun ? » (retour d'un pilote, 1.0.10). */
+function lapPrefReply(): void {
+  section("driverAsks.lapPrefReply");
+  const cases: [string, string | null, string[]][] = [
+    ["en", "every", ["all", "all of them", "all lap times", "all laptimes please", "every lap please", "yeah, every lap", "every one", "I want all lap times", "no, every lap", "not only the best, every lap"]],
+    ["en", "best", ["only my personal best", "personal best", "personal bests only", "just my PB", "only the best ones", "best lap", "my best lap", "all my best laps", "not every lap, only the best"]],
+    ["en", "none", ["none", "none please", "none of them", "nothing", "no thanks", "no lap times"]],
+    ["en", "auto", ["as before", "as usual"]],
+    ["en", null, ["what's my best lap", "give me my gap every lap", "change all tyres", "how many laps left", "box this lap", "ok", "yes", "no", "the last lap", "what is the best lap of the leader"]],
+    ["fr", "every", ["tous", "à chaque tour s'il te plaît", "tous les tours", "je veux tous les chronos"]],
+    ["fr", "best", ["seulement les meilleurs", "juste mon meilleur tour", "que mes records", "pas à chaque tour, seulement les meilleurs"]],
+    ["fr", "none", ["aucun merci", "rien", "pas de chronos", "non merci"]],
+    ["fr", null, ["c'est quoi mon meilleur tour", "mon écart à chaque tour", "change tous les pneus", "ok"]],
+    ["es", "every", ["todos", "en cada vuelta por favor"]],
+    ["es", "best", ["solo los mejores", "mi mejor vuelta"]],
+    ["es", "none", ["ninguno gracias", "nada"]],
+    ["es", null, ["cuál es mi mejor vuelta", "cambia todos los neumáticos"]],
+    ["de", "every", ["alle", "jede Runde bitte"]],
+    ["de", "best", ["nur die besten", "nur meine beste Runde", "nicht jede Runde, nur die besten"]],
+    ["de", "none", ["keine bitte", "nichts"]],
+    ["de", null, ["was ist meine beste Runde", "alle Reifen wechseln"]],
+    ["it", "every", ["tutti", "a ogni giro per favore"]],
+    ["it", "best", ["solo i migliori", "il mio miglior giro"]],
+    ["it", "none", ["nessuno grazie", "niente"]],
+    ["it", null, ["qual è il mio miglior giro", "cambia tutte le gomme"]],
+    ["pt", "every", ["todos", "toda volta por favor", "todas as voltas"]],
+    ["pt", "best", ["só os melhores", "minha melhor volta"]],
+    ["pt", "none", ["nenhum obrigado", "nada"]],
+    ["pt", null, ["qual é a minha melhor volta", "troca todos os pneus"]],
+  ];
+  for (const [lang, want, phrases] of cases)
+    for (const p of phrases) eq(parseLapPrefReply(n(p, lang), lang), want, `${lang} : « ${p} »`);
+  // Sans question ouverte : la demande explicite est reconnue, la vraie question reste une question.
+  eq(route("only my personal best", "en").intent, "lapPrefBest", "hors question : seulement mes records");
+  eq(route("all lap times", "en").intent, "lapPrefEvery", "hors question : tous les chronos");
+  eq(route("my best lap", "en").intent, "pace", "hors question : « my best lap » lit le temps");
 }
 
 function carPick(): void {
@@ -326,6 +365,7 @@ export async function run(): Promise<void> {
   periodic();
   whyNotTold();
   carPick();
+  lapPrefReply();
   recall();
   gearbox();
   wheel();

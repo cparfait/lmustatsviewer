@@ -59,19 +59,19 @@ pub(crate) fn default_voice_id(lang: &str) -> &str {
 const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "fr_FR-derek", lang: "fr", label: "Derek", version: 1, size: 63_516_051, sha256: "ad964961ab09194a7f28f72c2b0d9422dbededee4b78ed36a376f3c81c9e57c6" },
     TtsVoice { id: "en_US-derek", lang: "en", label: "Derek", version: 1, size: 63_516_051, sha256: "a2356b1b6bbb6b8052d079b2b33037c88c60c46c409311a638f5e75d885c3796" },
-    TtsVoice { id: "es_ES-derek", lang: "es", label: "Derek", version: 1, size: 63_516_051, sha256: "c08eb309d2b9bf25dd60d54622a1d3d80815bf855a7d5ec047445428c2a10670" },
+    TtsVoice { id: "es_ES-derek", lang: "es", label: "Derek", version: 1, size: 63_516_051, sha256: "b01b2259c2bfeafd5adfb81d7f7dd512c143dc3bc3df1d3395ff32e75e217e25" },
     TtsVoice { id: "de_DE-derek", lang: "de", label: "Derek", version: 1, size: 63_516_051, sha256: "dbf468ea7174eb642dfe514c0c1273d75dc1d765426660522eb7de88033b0eef" },
     TtsVoice { id: "it_IT-derek", lang: "it", label: "Derek", version: 1, size: 63_516_051, sha256: "7e92a52584eaed9500a225e65be77f54ddad5a06765d9408b177b62970b48c95" },
     TtsVoice { id: "pt_BR-felipe", lang: "pt", label: "Felipe", version: 1, size: 63_516_051, sha256: "9027e485f9c922185c84d360cda8a98e162c29904ec590c24b7f626d624d93dd" },
     TtsVoice { id: "pt_PT-derek", lang: "pt", label: "Tiago", version: 1, size: 63_516_051, sha256: "b2ad39d8e9e5be277254e68bdc2e0e0ccf14d5ba69542971c8beb491c8fe2358" },
     // Nina (D-60) : voix féminine, choisie à la place de Derek (une par langue, deux en portugais).
-    TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 1, size: 63_516_051, sha256: "fd5ee000f51a0267588a3b1d486beb9cc0f9318a51bbf2660078f60293323616" },
-    TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 1, size: 63_516_051, sha256: "a6e02bd626ffa4a4a62a63458028b366e2ba8b9dfd69e6d8e17e66bc5fbb1c8e" },
-    TtsVoice { id: "es_ES-nina", lang: "es", label: "Nina", version: 1, size: 63_516_051, sha256: "7df353b473a063f3bc5e220b46d5f3bd39569861050c04c7a25a212fc30ac591" },
-    TtsVoice { id: "de_DE-nina", lang: "de", label: "Nina", version: 1, size: 63_516_051, sha256: "6371dd6acea268c960d227b30dc2501c85dcf27203416538b9f8728d03a2569f" },
-    TtsVoice { id: "it_IT-nina", lang: "it", label: "Nina", version: 1, size: 63_516_051, sha256: "a6ea39b5d323702a1f5fff7ca8ca01235c16726502dab54d23b9b7a90e7f5b1a" },
-    TtsVoice { id: "pt_BR-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "e64d8557196f5344b7ab8f29bae08923cb5058713bb99e850209a1ae7403df88" },
-    TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "c834c79f3bc1e3c6e248f93a19856c3c01becf8a8818ce6cb61c62a8269cbe10" },
+    TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 1, size: 63_516_051, sha256: "6151fdd499e32fa6f20b0524323428227af4b5da806b77ee9e7e2538b9a51e71" },
+    TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 1, size: 63_516_051, sha256: "8617fe3058bd1c2b84159fe020f6c787adeca3af7201cf0a4ae9ca1351476c8d" },
+    TtsVoice { id: "es_ES-nina", lang: "es", label: "Nina", version: 1, size: 63_516_051, sha256: "b04bbf73395bd425628d849e51be7110b9f60d058b4f650e71e5f8ce03b274f6" },
+    TtsVoice { id: "de_DE-nina", lang: "de", label: "Nina", version: 1, size: 63_516_051, sha256: "de4db7bc27d1decfdcee3a6f1aa44eed724efa55d7d40acf0a71edeef2e9e31d" },
+    TtsVoice { id: "it_IT-nina", lang: "it", label: "Nina", version: 1, size: 63_516_051, sha256: "79a39db2cd0d7fe8324ce1a59acfae587224d18ce31e10659c6b4618ade2629f" },
+    TtsVoice { id: "pt_BR-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "f44ff57bde72078d87ad3b630ace8dd0a1ceac73bc45986bf7acaf44aaf3726b" },
+    TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "2b49279adb59e78cd571a4e3c5851c0841751e3a5285fb4a3cda97f87e983233" },
 ];
 
 /// Vrai si `id` est une voix du catalogue pour la langue `lang` (code à 2 lettres).
@@ -662,6 +662,42 @@ fn remove_path(p: &Path) -> AppResult<bool> {
 /// de l'app. L'identifiant doit appartenir au catalogue (aucun chemin arbitraire) et les
 /// fichiers fournis avec l'app (ressources) ne sont jamais touchés. Erreurs :
 /// `not_downloaded` (rien dans le dossier des téléchargements), `in_use`, `unknown`.
+/// Outil de développement (Config › Outils de développement, D-81) : remet la voix de `lang`
+/// dans l'état d'une ancienne installation, pour rejouer la mise à jour au prochain lancement.
+/// `mode` : `"none"` (aucune voix de l'app) ou `"v1010"` (version 1.0.10 : voix Piper
+/// d'origine nommée par la langue, `fr.onnx`…, et paquet Cartesia « Derek » dans
+/// `voice_pack/<lang>`). Les faux fichiers ne contiennent que du texte : le nettoyage du
+/// démarrage (`remove_legacy_voices`) les efface comme les vrais. Refusé hors build de dev.
+#[tauri::command]
+pub fn dev_simulate_old_voice(app: tauri::AppHandle, lang: String, mode: String) -> AppResult<u32> {
+    if !cfg!(debug_assertions) {
+        return Err(AppError::Internal("outil de développement".into()));
+    }
+    let data = app.path().app_data_dir().map_err(|e| AppError::Internal(e.to_string()))?;
+    let voices = tts_download_dir(&app)?;
+    let mut removed = 0;
+    for v in TTS_VOICES.iter().filter(|v| v.lang == lang) {
+        for ext in ["onnx", "onnx.json", "version"] {
+            if std::fs::remove_file(voices.join(format!("{}.{ext}", v.id))).is_ok() {
+                removed += 1;
+            }
+        }
+        if std::fs::remove_dir_all(data.join("piper_pack").join(v.id)).is_ok() {
+            removed += 1;
+        }
+    }
+    if mode == "v1010" && ["fr", "en", "es", "de", "it"].contains(&lang.as_str()) {
+        for ext in ["onnx", "onnx.json"] {
+            std::fs::write(voices.join(format!("{lang}.{ext}")), "voix Piper de la 1.0.10 (simulation)")?;
+        }
+        let pack = data.join("voice_pack").join(&lang);
+        std::fs::create_dir_all(&pack)?;
+        std::fs::write(pack.join(VERSION_FILE), "4")?;
+        std::fs::write(pack.join("simulation.txt"), "paquet Cartesia Derek de la 1.0.10 (simulation)")?;
+    }
+    Ok(removed)
+}
+
 #[tauri::command]
 pub fn asset_delete(app: tauri::AppHandle, kind: String, id: String) -> AppResult<()> {
     match kind.as_str() {

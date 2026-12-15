@@ -319,12 +319,15 @@ config `mockups` de `.claude/launch.json`).
   anonyme » **sur ce même écran**, avant validation. Le RGPD (art. 25-2) interdit de rendre une
   donnée accessible au public par défaut sans action de la personne : c'est cette case, cochée
   en connaissance de cause, qui constitue l'action.
+  **Modifié le 2026-12-15 (Cris, D-83 §7)** : dans l'invitation au lancement, le nom reste en clair
+  mais « Rester anonyme » n'y figure plus ; la phrase d'accord renvoie à la Configuration.
 - **Invitation** : une carte unique après la mise à jour, refusable, jamais relancée.
 - **Envoi** : file locale (`community_outbox` ou colonne `sent_at`) alimentée après chaque
   indexation (même point que `dataVersion`), lots en arrière-plan avec `Content-Digest`,
   reprise avec backoff ; une session n'est « envoyée » que si l'accusé `received` la cite
   (§4 bis).
-  Historique : proposé séparément (case distincte), jamais envoyé d'office.
+  Historique : envoyé avec le reste depuis le 2026-12-15 (Cris, D-83 §7), annoncé dans la phrase
+  d'accord. Avant : case distincte.
 - **Page « Classement »** (nouvelle entrée du menu de l'app) : les mêmes vues que le site —
   circuits, combo circuit × classe (répartition, classement, par voiture, par version) — avec en
   plus **« vous »** placé automatiquement sur chaque combo roulé, sans rien saisir. Lecture des

@@ -223,7 +223,7 @@ export function run(): void {
     ok(isCommunityCarQuestion("Quels sont les GT trois les plus utilisées par la communauté?"), "question voitures de la communauté");
     ok(!isCommunityCarQuestion("mon temps à Spa face à la communauté"), "un temps face à la communauté n'est pas l'index des voitures");
     const carIdx = communityCarIndexText({
-      car_class: "GT3", top_n: 3, layouts: [{ track: "Spa", track_course: "Spa" }, { track: "Monza", track_course: "Monza" }],
+      car_class: "GT3", layouts: [{ track: "Spa", track_course: "Spa" }, { track: "Monza", track_course: "Monza" }],
       cars: [
         { car_model: "Ferrari 296", avg_pct: 100.1, worst_pct: 100.4, tracks: 2, cells: [{ time: 1, pct: 100, drivers: 40 }, { time: 1, pct: 100.2, drivers: 30 }] },
         { car_model: "BMW M4 LMGT3", avg_pct: 100.6, worst_pct: 101, tracks: 2, cells: [{ time: 1, pct: 100.6, drivers: 90 }, null] },

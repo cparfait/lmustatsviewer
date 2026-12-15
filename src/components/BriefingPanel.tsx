@@ -5,6 +5,7 @@
  * la référence de la base communautaire. Les noms partent dans le corps de la requête ;
  * le serveur ne renvoie jamais un pilote anonyme.
  */
+import { classLabel } from "@/lib/staticData";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw, Users } from "lucide-react";
@@ -72,7 +73,7 @@ export function BriefingPanel({ data }: { data: LiveData }) {
           {t("briefing.title")}
           {combo && (
             <span className="normal-case tracking-normal text-muted-foreground/70">
-              · {combo.track_course} · {combo.car_class}
+              · {combo.track_course} · {classLabel(combo.car_class)}
             </span>
           )}
         </span>

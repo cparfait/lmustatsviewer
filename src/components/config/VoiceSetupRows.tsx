@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useId } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AlertTriangle, Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User } from "lucide-react";
+import { AlertTriangle, Eraser, Gamepad2, Loader2, Mic, Play, RefreshCw, User, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -17,6 +17,7 @@ import { HelpTip, Tip } from "@/components/ui/tooltip";
 import { useAppStore } from "@/stores/app";
 import type { WheelBinding } from "@/lib/api";
 import { announceAnswer, announceExample } from "@/lib/voice";
+import { stopVoicePreviews } from "@/lib/voiceSamples";
 import { cn } from "@/lib/utils";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
@@ -366,15 +367,25 @@ export function WakeWordInput() {
 export function FirstNameField({
   prefill = false,
   withPhonetic = false,
+  prepareVoice,
+  listenBusy = false,
+  detectedName,
 }: {
   prefill?: boolean;
   withPhonetic?: boolean;
+  /** Rend la voix prête avant l'écoute (premier lancement : rien d'installé). Faux : pas d'écoute. */
+  prepareVoice?: () => Promise<boolean>;
+  /** Voix en cours de téléchargement. */
+  listenBusy?: boolean;
+  /** Nom choisi à l'installation, avant que l'import l'enregistre (`playerName` encore vide). */
+  detectedName?: string;
 }) {
   const { t, i18n } = useTranslation();
   const saved = useAppStore((s) => s.radioDriverName);
   const savedPhonetic = useAppStore((s) => s.radioDriverPhonetic);
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
-  const playerName = useAppStore((s) => s.playerName);
+  const storedName = useAppStore((s) => s.playerName);
+  const playerName = detectedName || storedName;
   const suggestion = firstNameFrom(playerName);
   const { choice: voiceChoice } = useVoiceChoice();
   const [draft, setDraft] = useState(saved);
@@ -398,23 +409,38 @@ export function FirstNameField({
   };
   const split = withPhonetic && voiceOn;
   // Écoute : le prénom tel que l'ingénieur le dit (prononciation saisie, sinon le prénom).
+  // Voix pas encore installée (premier lancement) : le clic la télécharge d'abord.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const onListen = async () => {
+    commit();
+    commitPhonetic();
+    stopVoicePreviews();
+    if (prepareVoice) {
+      const ready = await prepareVoice();
+      if (!ready || !mounted.current) return;
+      stopVoicePreviews();
+    }
+    announceAnswer(
+      t("config.radioDriverNameTestPhrase", { name: spokenDriverName(draft, phonetic, playerName) }),
+      i18n.language,
+    );
+  };
   const listen = voiceOn && (
     <Button
       variant="outline"
       size="sm"
       className="h-8 shrink-0 gap-1.5"
-      disabled={!spokenDriverName(draft, phonetic, playerName)}
-      onClick={() => {
-        commit();
-        commitPhonetic();
-        announceAnswer(
-          t("config.radioDriverNameTestPhrase", { name: spokenDriverName(draft, phonetic, playerName) }),
-          i18n.language,
-        );
-      }}
+      disabled={listenBusy || !spokenDriverName(draft, phonetic, playerName)}
+      onClick={() => void onListen()}
     >
-      <Play className="h-3.5 w-3.5" />
-      {t("config.voiceTest")}
+      {listenBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Volume2 className="h-3.5 w-3.5" />}
+      {t("config.voiceSample")}
     </Button>
   );
   return (

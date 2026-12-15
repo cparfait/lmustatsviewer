@@ -520,7 +520,7 @@ export function communityCarIndexText(idx: CommunityCarIndex, max = 12): string 
   if (!cars.length) return "";
   const byPace = [...cars].sort((a, b) => a.avg_pct - b.avg_pct).map((c) => c.car_model);
   const lines = [
-    `## Community car index — ${idx.car_class} (${idx.layouts.length} layouts; pace = average of each car's top ${idx.top_n} drivers, % of the fastest car, 100 = fastest)`,
+    `## Community car index — ${idx.car_class} (${idx.layouts.length} layouts; pace = median of all the car's drivers, % of the fastest car, 100 = fastest)`,
     "Most used first (driver entries summed over layouts):",
   ];
   for (const c of cars) {

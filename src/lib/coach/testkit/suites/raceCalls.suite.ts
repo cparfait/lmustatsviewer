@@ -4,9 +4,15 @@
  */
 
 import { eq, ok, section } from "../assert";
+import type { Candidate } from "@/lib/engineer/arbiter";
+import type { LiveData } from "@/lib/api";
+import { parsePitOrder } from "@/lib/engineer/pitRequest";
+import { answerIntent } from "@/lib/engineer/answers";
+import { WatchList, chargePct } from "@/lib/engineer/watches";
+import { RadioPolicy, type PolicyCtx } from "@/lib/engineer/policy";
 import { HOLD_S, PositionHold } from "@/lib/engineer/positionHold";
 import { MAX_WORDS, classNeighbourGaps, takeoverItems, takeoverPhrase, type TakeoverInput } from "@/lib/engineer/takeoverBrief";
-import { cornerHere, findCorner, inMutedZone, parseCornerCommand, trackCornerList } from "@/lib/engineer/cornerMute";
+import { cornerHere, findCorner, inMutedZone, metresToExit, nextCorner, parseCornerCommand, trackCornerList } from "@/lib/engineer/cornerMute";
 import { mutedCornerBusy, noteMutedCornerFrame, useMutedCorners } from "@/lib/engineer/mutedCornerStore";
 import { normalize, route } from "@/lib/engineer/router";
 import type { LiveStanding } from "@/lib/api";
@@ -49,6 +55,8 @@ function squareTrack(): { pts: Pt[]; dists: number[] } {
   const dists = pts.map((_, i) => i * step);
   return { pts, dists };
 }
+
+const cornerOf = (text: string, lang: string) => parseCornerCommand(normalize(text, lang), lang);
 
 export function run() {
   section("Place gagnée / perdue tenue");
@@ -147,6 +155,186 @@ export function run() {
     eq(route("tu peux reparler au virage 3", "fr").intent, "cornerUnmute", "routeur : reprise du virage");
     eq(route("tu peux reparler", "fr").intent, "radioNormal", "« tu peux reparler » seul : inchangé");
     eq(route("ne me parle plus de la météo", "fr").intent, "radioQuiet", "silence par sujet : inchangé");
+  }
+
+  section("Silence passager « jusqu'au virage N »");
+  {
+    const cmd = (text: string, lang: string) => parseCornerCommand(normalize(text, lang), lang);
+    const until = (n: string | null) => ({ mute: true, n, until: true as const });
+    const said: [string, string, string | null][] = [
+      ["fr", "Tais-toi jusqu'au virage 3", "3"],
+      ["fr", "silence jusqu'au virage trois", "3"],
+      ["fr", "pas un mot avant le virage 3", "3"],
+      ["fr", "ne me parle plus jusqu'à la sortie du virage 10a", "10A"],
+      ["fr", "chut jusqu'au 3e virage", "3"],
+      ["fr", "ne dis rien d'ici le virage 5", "5"],
+      ["fr", "tais-toi jusqu'au prochain virage", null],
+      ["en", "quiet until turn 3", "3"],
+      ["en", "don't talk before turn three", "3"],
+      ["en", "not a word until the next corner", null],
+      ["en", "silence till after turn 5", "5"],
+      ["es", "silencio hasta la curva 3", "3"],
+      ["es", "no me hables antes de la curva 3", "3"],
+      ["es", "ni una palabra antes de la curva 3", "3"],
+      ["it", "nemmeno una parola prima della curva 3", "3"],
+      ["pt", "nem uma palavra antes da curva 3", "3"],
+      ["es", "cállate hasta la próxima curva", null],
+      ["de", "Ruhe bis Kurve 3", "3"],
+      ["de", "kein Wort vor Kurve drei", "3"],
+      ["de", "Funkstille bis zur nächsten Kurve", null],
+      ["it", "silenzio fino alla curva 3", "3"],
+      ["it", "non parlarmi prima della curva 3", "3"],
+      ["it", "zitto fino alla prossima curva", null],
+      ["pt", "silêncio até a curva 3", "3"],
+      ["pt", "não fala antes da curva 3", "3"],
+      ["pt-PT", "fica calado até à próxima curva", null],
+    ];
+    for (const [lang, text, n] of said) {
+      eq(cmd(text, lang), until(n), `${lang} : ${text}`);
+      eq(route(text, lang).intent, "cornerMute", `${lang} : routé « ${text} »`);
+    }
+    eq(cmd("tais-toi au virage 3", "fr"), { mute: true, n: "3" }, "« au virage 3 » : toujours le virage muet");
+    eq(route("tais-toi jusqu'au tour 12", "fr").intent, "radioQuiet", "« jusqu'au tour 12 » : inchangé");
+    eq(cmd("freine plus tard avant le virage 3", "fr"), null, "sans demande de silence : rien");
+
+    const list = [{ n: "1", dist: 200 }, { n: "3", dist: 900 }];
+    eq(nextCorner(list, 500, 3000)?.n, "3", "prochain virage");
+    eq(nextCorner(list, 1000, 3000)?.n, "1", "prochain virage après la ligne");
+    eq(metresToExit(list[1], 500, 3000), 500, "jusqu'à la sortie du virage 3");
+    eq(metresToExit(list[1], 950, 3000), 3050, "sommet passé : au tour suivant");
+
+    const ctx = (lapDist: number, lap = 5): PolicyCtx => ({
+      nowS: 1000, lap, lapDist, trackLen: 3000, isRace: true, racing: true, inPits: false, finished: false,
+      remainingS: null, lapsLeft: null, pitstops: 0, nearestGapS: 10, phases: false, budgets: false,
+    });
+    const flag = { key: "flag:yellow", text: "x", prio: "critical" } as Candidate;
+    const gap = { key: "pos:change", text: "x", prio: "chatty" } as Candidate;
+    const pass = (p: RadioPolicy, c: PolicyCtx) => p.filter([flag, gap], c).map((x) => x.key).join(",");
+    const p = new RadioPolicy();
+    p.quietForMetres(500, 500, 5, 0);
+    eq(pass(p, ctx(520)), "flag:yellow", "silence tout de suite, sécurité gardée");
+    ok(p.silenced(gap) && !p.silenced(flag), "message retenu avant la demande : jeté, sauf sécurité");
+    ok(!p.coachAllowed(), "le coach se tait aussi");
+    eq(pass(p, ctx(990)), "flag:yellow", "encore dans le virage 3");
+    eq(pass(p, ctx(1001)), "flag:yellow,pos:change", "sortie du virage 3 : la parole revient");
+    eq(p.regime.kind, "normal", "régime normal repris");
+    // Virage après la ligne, et régime d'avant rendu même si la demande est répétée.
+    p.setRegime("essential", 5, 0);
+    p.quietForMetres(400, 2900, 5, 0);
+    p.quietForMetres(400, 2900, 5, 0);
+    p.filter([], ctx(10, 6));
+    eq(p.regime.kind, "quiet", "ligne passée : toujours muet");
+    p.filter([], ctx(310, 6));
+    eq(p.regime.kind, "essential", "« juste l'essentiel » repris après le virage");
+    p.quietForMetres(400, 2900, 5, 0);
+    p.setRegime("normal", 5, 0);
+    eq(pass(p, ctx(2910)), "flag:yellow,pos:change", "« reprends les annonces » lève le silence");
+    p.quietForMetres(9000, 100, 5, 0);
+    p.filter([], { ...ctx(0, 7), lapDist: undefined });
+    eq(p.regime.kind, "normal", "position inconnue : levé au pire deux tours plus tard");
+  }
+
+  section("Phrases comprises de travers (2026-12-15)");
+  {
+    const pit = (text: string, lang: string) => parsePitOrder(normalize(text, lang), lang);
+    const keep = { tyres: { kind: "keep", axle: "all" }, repair: "all" } as const;
+    for (const [lang, text] of [
+      ["fr", "annule les pneus pluie et répare"],
+      ["en", "cancel the wets and repair"],
+      ["es", "cancela los neumáticos de lluvia y repara"],
+      ["de", "Regenreifen stornieren und reparieren"],
+      ["it", "annulla le gomme da pioggia e ripara"],
+      ["pt", "cancela os pneus de chuva e conserta"],
+    ]) {
+      eq(route(text, lang).intent, "pitOrder", `${lang} : ordre « ${text} »`);
+      eq(pit(text, lang), keep, `${lang} : pluie annulée, réparation gardée`);
+    }
+    eq(pit("enlève les pneus pluie", "fr")?.tyres, { kind: "change", axle: "all", compound: "dry" }, "enlever les pluie : slicks");
+    eq(pit("annule les slicks, mets les pluie", "fr")?.tyres, { kind: "change", axle: "all", compound: "wet" }, "annule puis mets : le second compte");
+    eq(pit("répare et change les pneus", "fr"), { tyres: { kind: "change", axle: "all" }, repair: "all" }, "« répare et… » : réparation lue");
+
+    for (const [lang, text] of [
+      ["fr", "l'usure des 4 pneus"],
+      ["en", "wear on the four tyres"],
+      ["es", "desgaste de los 4 neumáticos"],
+      ["de", "Verschleiß der 4 Reifen"],
+      ["it", "usura delle 4 gomme"],
+      ["pt", "desgaste dos 4 pneus"],
+    ])
+      eq(route(text, lang).intent, "tyres", `${lang} : question d'usure, pas un ordre`);
+    eq(route("pneus usés, change les pneus", "fr").intent, "pitOrder", "usure puis ordre : un ordre");
+    for (const [lang, text] of [
+      ["fr", "les softs, t'en penses quoi ?"],
+      ["en", "what do you think about the softs"],
+      ["es", "los blandos, qué te parecen"],
+      ["de", "die weichen, was meinst du"],
+      ["it", "le soft, che ne pensi"],
+      ["pt", "os macios, o que você acha"],
+    ])
+      eq(route(text, lang).intent, null, `${lang} : avis demandé, pas un ordre`);
+
+    const below30 = { kind: "charge", of: "battery", below: 30 } as const;
+    for (const [lang, text] of [
+      ["fr", "préviens-moi quand la batterie passe sous 30 %"],
+      ["en", "tell me when the battery drops below 30%"],
+      ["es", "avísame cuando la batería baje del 30 %"],
+      ["de", "sag mir, wenn die Batterie unter 30 % fällt"],
+      ["it", "dimmi quando la batteria scende sotto il 30 %"],
+      ["pt", "me avisa quando a bateria ficar abaixo de 30%"],
+    ])
+      eq(route(text, lang).watch, below30, `${lang} : alerte de batterie`);
+    eq(route("préviens-moi sous 30 % ou au-dessus de 95 %", "fr").watch, { kind: "charge", below: 30, above: 95 }, "deux seuils");
+    eq(route("préviens-moi quand la pression passe sous 1.7", "fr").watch, null, "pression : pas une alerte d'écart");
+    eq(route("préviens-moi quand les pneus passent sous 30 %", "fr").watch, null, "usure : pas une alerte de batterie");
+    eq(route("préviens-moi quand l'écart passe sous la seconde", "fr").watch, { kind: "gapAhead", seconds: 1 }, "écart : inchangé");
+
+    const st = (o: object) => ({ in_pits: false, num_pitstops: 0, vehicle_class: "Hyper", vehicle_name: "", position: 1, ...o });
+    const live = (soc: number, rivals: object[] = []) =>
+      ({
+        connected: true,
+        session: { track: "X", session: 10, session_time: 100, end_et: 0, max_laps: 0, track_length: 5000 },
+        player: { position: 2, total_laps: 3, num_pitstops: 0 },
+        standings: [
+          st({ driver: "Jean Rapide", is_player: false, class_position: 1, vehicle_name: "Equipe #7:LM" }),
+          st({ driver: "Moi", is_player: true, position: 2, class_position: 2, vehicle_name: "Equipe #12:LM" }),
+        ],
+        extended: { boost_state: 1, state_of_charge: soc, virtual_energy: 0.5 },
+        rest: { rivals: { state: "fresh", data: rivals } },
+      }) as unknown as LiveData;
+    const w = new WatchList();
+    w.add({ kind: "charge", of: "battery", side: "below", pct: 30 });
+    eq(w.evaluate(live(45), null).length, 0, "45 % : pas encore");
+    eq(w.evaluate(live(29), null).length, 1, "29 % : alerte dite");
+    eq(w.evaluate(live(28), null).length, 0, "dite une seule fois");
+    eq(chargePct({ ...live(50), extended: { boost_state: 0, state_of_charge: 0, virtual_energy: 0 } } as unknown as LiveData, "battery"), null, "sans hybride : aucune charge");
+
+    eq(route("combien d'énergie il reste à la 7", "fr").intent, "battery", "énergie de la 7");
+    eq(route("combien d'énergie il reste à celui devant moi ?", "fr").intent, "battery", "énergie de la voiture devant");
+
+    const say = ((k: string, o?: Record<string, unknown>) => (o ? `${k}(${JSON.stringify(o)})` : k)) as unknown as Parameters<typeof answerIntent>[2];
+    const energy = (text: string, d: LiveData) => {
+      const r = route(text, "fr");
+      return answerIntent("battery", d, say, { entities: r.entities, norm: normalize(text, "fr") } as Parameters<typeof answerIntent>[3]);
+    };
+    const known = live(50, [{ driver: "Jean Rapide", slot_id: 1, energy_pct: 42.4, energy_per_lap_pct: 8 }]);
+    for (const text of ["combien d'énergie il reste à la 7", "combien d'énergie il reste à celui devant moi ?", "combien d'énergie il reste à Rapide"]) {
+      ok(energy(text, known).startsWith("live.spRivalEnergyLaps("), `« ${text} » : jauge du rival`);
+      ok(energy(text, known).includes('"pct":42') && energy(text, known).includes('"count":5'), "42 %, 5 tours");
+      ok(energy(text, live(50)).startsWith("live.spRivalEnergyNone("), "inconnue : dit, sans chiffre inventé");
+    }
+    ok(energy("combien d'énergie il reste à la 99", known).startsWith("live.spCarUnknown("), "voiture absente");
+    ok(energy("combien de batterie", known).startsWith("live.spBatteryVe("), "ma batterie : inchangé");
+
+    eq(cornerOf("laisse-moi rouler à la Parabolica", "fr"), { mute: true, n: null, name: "Curva Alboreto" }, "Parabolica : nom officiel");
+    eq(cornerOf("silence aux Combes", "fr")?.name, "Les Combes", "les Combes");
+    eq(cornerOf("tais-toi jusqu'à la Parabolica", "fr"), { mute: true, n: null, until: true, name: "Curva Alboreto" }, "jusqu'à la Parabolica");
+    eq(cornerOf("let me drive at the Corkscrew", "en")?.name, "Zanardi Corkscrew", "EN Corkscrew");
+    eq(cornerOf("déjame conducir en la Parabolica", "es")?.name, "Curva Alboreto", "ES");
+    eq(cornerOf("lass mich fahren in der Parabolica", "de")?.name, "Curva Alboreto", "DE");
+    eq(cornerOf("lasciami guidare alla Parabolica", "it")?.name, "Curva Alboreto", "IT");
+    eq(cornerOf("me deixa pilotar na Parabolica", "pt")?.name, "Curva Alboreto", "PT");
+    eq(cornerOf("silêncio, vale", "pt"), null, "PT « vale » : pas le virage Vale");
+    eq(route("laisse-moi rouler", "fr").intent, "coachLess", "sans virage : moins de conseils, inchangé");
   }
 
   section("Virages muets : virages du circuit et zone");

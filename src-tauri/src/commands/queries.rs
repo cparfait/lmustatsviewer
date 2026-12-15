@@ -832,7 +832,7 @@ pub(crate) fn sessions_list(
         .map_err(|e| AppError::Database(format!("sessions count: {e}")))?;
 
     // --- Pagination ---
-    let per_page = per_page.filter(|p| [15, 25, 50, 100, 200].contains(p)).unwrap_or(25);
+    let per_page = per_page.filter(|p| (1..=500).contains(p)).unwrap_or(25);
     let total_pages = if per_page > 0 {
         ((total as f64) / (per_page as f64)).ceil() as i64
     } else {
@@ -1171,6 +1171,12 @@ mod tests {
         let conn = crate::db::open_test_db();
         seed_sessions(&conn, &["1.0", "1.0", "1.0", "1.0"]);
         let all = sessions_list(&conn, &SessionFilters::default(), None, None, None, None).unwrap();
+        // Taille demandée respectée : 500 retombait à 25, et la livrée favorite du profil ne
+        // comptait que les 25 dernières séances.
+        for (asked, got) in [(500, 500), (30, 30), (1, 1), (0, 25), (501, 25)] {
+            let page = sessions_list(&conn, &SessionFilters::default(), None, None, None, Some(asked)).unwrap();
+            assert_eq!(page.per_page, got, "taille {asked}");
+        }
         let wanted: Vec<i64> = all.rows.iter().take(2).map(|r| r.session_id).collect();
         let f = SessionFilters { ids: Some(wanted.clone()), ..Default::default() };
         let mut got: Vec<i64> = sessions_list(&conn, &f, None, None, None, None).unwrap().rows.iter().map(|r| r.session_id).collect();

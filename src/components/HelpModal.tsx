@@ -99,7 +99,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
     { title: t("help.reqVoice"), desc: t("help.reqVoiceDesc"), icon: Mic, to: "/config?cat=radio" },
     { title: t("help.reqAi"), desc: t("help.reqAiDesc"), icon: Bot, to: "/config?cat=ai" },
     { title: t("help.reqVr"), desc: t("help.reqVrDesc"), icon: Glasses, to: "/overlays" },
-    { title: t("help.reqCommunity"), desc: t("help.reqCommunityDesc"), icon: Trophy, to: "/config?cat=community" },
+    { title: t("help.reqCommunity"), desc: t("help.reqCommunityDesc"), icon: Trophy, to: `/config?cat=share&label=${encodeURIComponent(t("community.shareTitle"))}` },
   ];
 
   // Version simple (demande de Cris, 2026-12-13) : deux listes sans cartes ni icônes,
@@ -107,7 +107,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   return (
     // Aide : pas de lecture à voix haute (demande de Cris, D-66 §6).
     <Modal label={t("help.title")} onClose={onClose} speech={false} className="p-4">
-      <ModalCard size="lg">
+      <ModalCard size="2xl">
         <ModalHeader
           title={t("help.title")}
           onClose={onClose}
@@ -139,7 +139,8 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           }
         />
 
-        <div className="min-h-0 space-y-4 overflow-y-auto bg-background/40 px-5 py-4">
+        {/* Deux colonnes côte à côte : tout tient sans défiler (demande de Cris, 2026-12-15). */}
+        <div className="grid min-h-0 items-start gap-4 overflow-y-auto bg-background/40 px-5 py-4 lg:grid-cols-[23rem_minmax(0,1fr)]">
           {/* Raccourcis : une ligne par raccourci, la ligne mène à son réglage. */}
           <Card className="overflow-hidden">
             <h3 className="px-4 pt-3 pb-2 font-garage text-xl font-semibold uppercase tracking-wide">{t("help.shortcuts")}</h3>

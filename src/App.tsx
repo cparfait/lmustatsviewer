@@ -21,6 +21,7 @@ import { isTauri } from "@/lib/api";
 import { LaunchIntro } from "@/components/LaunchIntro";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
+import { useLaunchIntroPlaying } from "@/stores/launchIntro";
 import { fetchBenchmarks } from "@/lib/ohne_speed";
 import { useSpotter } from "@/lib/useSpotter";
 import { usePitLoss } from "@/lib/usePitLoss";
@@ -87,6 +88,9 @@ export default function App() {
   const isLive = location.pathname.startsWith("/live");
   const { configLoaded, isConfigured, onboardingSkipped, onboardingActive, init } = useAppStore();
   const whatsNewOpen = useWhatsNewStore((s) => s.open);
+  const voiceOn = useAppStore((s) => s.voiceAnnouncements);
+  // Fenêtres et voix du démarrage : après l'animation de lancement.
+  const introPlaying = useLaunchIntroPlaying();
 
   useEffect(() => {
     init();
@@ -213,8 +217,10 @@ export default function App() {
       <DialogHost />
       {/* Circuit modé actif et jeu lancé hors de l'app (Steam) : alerte (D-64 §14). */}
       {!isLive && <TrackModsLaunchWatch />}
-      {/* Voix Derek de la langue et ses phrases préparées : téléchargées d'office (D-58). */}
-      {!isLive && !needsOnboarding && <PiperAutoDownload />}
+      {/* Voix Derek de la langue (D-81), ingénieur vocal allumé seulement : téléchargée sans
+          question à l'activation, au lancement et à chaque changement de langue (D-83), après les
+          nouveautés de la mise à jour. Ses phrases préparées suivent seules. */}
+      {voiceOn && !needsOnboarding && !whatsNewOpen && !introPlaying && <PiperAutoDownload />}
       <CostNoticeDialog />
       <BoxDebriefCard />
       {/* Animation de lancement (désactivable dans Configuration → Préférences). */}
@@ -280,10 +286,10 @@ export default function App() {
       {!isLive && <GuidedTour />}
       {/* Nouveautés : au premier lancement qui suit une mise à jour (ou depuis le journal). */}
       <Suspense fallback={null}>
-        <WhatsNewHost blocked={isLive || needsOnboarding} />
+        <WhatsNewHost blocked={isLive || needsOnboarding || introPlaying} />
       </Suspense>
       {/* Invitation au partage communautaire : au lancement, puis une fois après un record. */}
-      <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen} />
+      <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen || introPlaying} />
       {/* Séance qui démarre dans le jeu : proposer la page Live. */}
       <LiveSuggestCard blocked={isLive || needsOnboarding} />
     </div>
@@ -291,9 +297,12 @@ export default function App() {
   );
 }
 
-/** Télécharge la voix Piper de la langue si elle manque (Piper choisi, annonces allumées). */
+/**
+ * Voix de l'ingénieur dans la langue de l'app (D-81), monté seulement ingénieur allumé : les
+ * joueurs qui ne s'en servent pas ne téléchargent rien. La voix manquante part sans question,
+ * avec une fenêtre de progression (D-83).
+ */
 function PiperAutoDownload() {
-  const on = useAppStore((s) => s.voiceAnnouncements && s.voiceEngine === "piper");
-  if (!on || !isTauri()) return null;
+  if (!isTauri()) return null;
   return <VoiceDownloads kind="tts" variant="automatic" />;
 }

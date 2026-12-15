@@ -4,6 +4,7 @@
  * cerclée de blanc, les voitures aux stands sont pâles.
  */
 
+import { classLabel } from "@/lib/staticData";
 import { Rows3 } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { liveClassColor } from "@/components/overlay/format";
@@ -40,7 +41,7 @@ export function ClassLanesWidget({ data, content, accent, t, sample }: WidgetPro
                   className="truncate pr-2 text-[10px] font-semibold uppercase tracking-wide"
                   style={{ width: LABEL_W, color: lane.mine ? "#fff" : "rgba(255,255,255,0.55)" }}
                 >
-                  {lane.cls}
+                  {classLabel(lane.cls)}
                 </span>
                 <svg width={track + 12} height={LANE_H} className="overflow-visible">
                   <line x1={6} x2={track + 6} y1={LANE_H / 2} y2={LANE_H / 2} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />

@@ -60,6 +60,12 @@ export function langLabel(code: string, ui: string): string {
 
 export const isLang = (lang: string): lang is Lang => (LANGS as readonly string[]).includes(lang);
 
+/** Langue de l'app pour la langue du système : la même si elle est prise en charge, sinon l'anglais. */
+export function appLang(lang: string): Lang {
+  const l = dictLang(lang);
+  return isLang(l) ? l : "en";
+}
+
 /** Dictionnaire d'origine d'une langue s'il est déjà chargé (jamais les textes personnalisés). */
 export function loadedDict(lang: string): Dict | undefined {
   const l = dictLang(lang);

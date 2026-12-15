@@ -20,9 +20,21 @@ export const MAX_ENTRIES = 3;
 /** Items montrés au moins par version : les mises en avant, complétées par les
  *  premiers items ordinaires (ajouts d'abord) quand il y en a peu. */
 export const MAX_PLAIN_ITEMS = 5;
+/** Mises en avant montrées au plus par version : la fenêtre reste courte, le reste est compté. */
+export const MAX_HIGHLIGHTS = 7;
 
 /** Ordre des types dans le résumé « Et aussi : … ». */
 const KIND_ORDER: ChangelogSectionKind[] = ["added", "improved", "changed", "fixed", "removed"];
+
+/** `version` plus récente que `seen` ; la version finale passe après ses bêtas (« 1.0.11 » > « 1.0.11-beta.2 »). */
+function isNewer(version: string, seen: string): boolean {
+  const base = (v: string) => v.split("-")[0];
+  const d = compareVersions(base(version), base(seen));
+  if (d !== 0) return d > 0;
+  const beta = version.includes("-");
+  if (beta !== seen.includes("-")) return !beta;
+  return compareVersions(version, seen) > 0;
+}
 
 /**
  * Entrées à montrer, de la plus récente à la plus ancienne : celles postérieures à
@@ -36,18 +48,19 @@ export function pendingEntries(
 ): ChangelogEntry[] {
   const upTo = changelog.filter((e) => compareVersions(e.version, appVersion) <= 0);
   const fresh = lastSeen
-    ? upTo.filter((e) => compareVersions(e.version, lastSeen) > 0)
+    ? // Bêta : le journal ne connaît que la version finale, déjà montrée à la première bêta.
+      upTo.filter((e) => isNewer(e.version, appVersion.includes("-") ? lastSeen.split("-")[0] : lastSeen))
     : upTo.filter((e) => compareVersions(e.version, appVersion) === 0);
   return [...fresh].sort((a, b) => compareVersions(b.version, a.version)).slice(0, MAX_ENTRIES);
 }
 
 /** Vrai si la version installée est plus récente que la dernière vue. */
 export function isUpgrade(lastSeen: string, appVersion: string = APP_VERSION): boolean {
-  return !lastSeen || compareVersions(appVersion, lastSeen) > 0;
+  return !lastSeen || isNewer(appVersion, lastSeen);
 }
 
 export interface EntryDigest {
-  /** Items mis en avant (`featured`), à montrer en entier. */
+  /** Premiers items mis en avant (`featured`), `MAX_HIGHLIGHTS` au plus. */
   highlights: ChangelogItem[];
   /** Premiers items ordinaires, pour compléter jusqu'à `maxPlain` items montrés. */
   plain: ChangelogItem[];
@@ -63,7 +76,7 @@ export interface EntryDigest {
 export function digestEntry(entry: ChangelogEntry, maxPlain = MAX_PLAIN_ITEMS): EntryDigest {
   const highlights: ChangelogItem[] = [];
   for (const s of entry.sections)
-    for (const it of s.items) if (normalizeItem(it).featured) highlights.push(it);
+    for (const it of s.items) if (normalizeItem(it).featured && highlights.length < MAX_HIGHLIGHTS) highlights.push(it);
 
   const shown = new Set<ChangelogItem>(highlights);
   const plain: ChangelogItem[] = [];

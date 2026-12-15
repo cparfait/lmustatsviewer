@@ -5,6 +5,7 @@
  */
 
 import { section, eq, ok, approx } from "../assert";
+import { computeStrategy } from "@/lib/strategy";
 import type { LiveData, LiveStanding } from "@/lib/api";
 import {
   DeltaRefRecorder,
@@ -210,6 +211,18 @@ export function run(): void {
     const f2 = finishEstimate({ session: { ...session, end_et: 1000 + 220 }, standings: [leader, me], telemetry: tel });
     eq(f2?.lapsLeft, 3, "220 s : drapeau du leader à 250, moi à 260 → 3 tours");
     eq(f2?.extraLap, false, "pas de tour en plus");
+    // Même calcul pour la stratégie : tours comptés sans surplus, marge à part.
+    const strat = (end: number, st = [leader, me], o = {}) =>
+      computeStrategy({ ...session, end_et: 1000 + end, ...o }, { last_lap_time: 100, best_lap_time: 100 } as LiveData["player"], { fuel_consumption: 3.2, fuel: 10 } as LiveData["telemetry"], 0, st);
+    eq(strat(260)?.sessionLapsLeft, 4, "stratégie : 4 tours, comme le widget");
+    approx(strat(260)?.lapsToCover ?? 0, 4.1, 1e-9, "à couvrir : 3,6 tours + 0,5 de marge");
+    approx(strat(260)?.fuelNeeded ?? 0, 13.12, 1e-9, "essence : marge comprise");
+    eq(strat(248)?.sessionLapsLeft, 3, "leader à 2 s du drapeau : 3 tours prévus");
+    approx(strat(248)?.lapsToCover ?? 0, 4.1, 1e-9, "mais un tour de plus est couvert");
+    const solo = car({ position: 1, is_player: true, lap_dist: 300, last_lap_time: 100.1, best_lap_time: 100.1 });
+    eq(strat(260, [solo])?.sessionLapsLeft, 3, "je suis leader : lignes à 70, 170, 270 → 3 tours");
+    eq(strat(260, [])?.sessionLapsLeft, 4, "positions inconnues : ancien calcul prudent");
+    eq([strat(260, [leader, me], { max_laps: 30 })?.sessionLapsLeft, strat(260, [leader, me], { max_laps: 30 })?.lapsToCover], [30, 30], "course aux tours : inchangée");
     eq(finishEstimate({ session: { ...session, max_laps: 30 }, standings: [leader, me], telemetry: tel }), null, "course aux tours : rien");
     eq(finishEstimate({ session: { ...session, session: 5 }, standings: [leader, me], telemetry: tel }), null, "qualif : rien");
   }

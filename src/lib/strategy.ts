@@ -7,11 +7,12 @@
  * la page Live (KV + alertes vocales) et par le contexte du Coach IA — le LLM
  * reçoit ces chiffres calculés en code et ne doit PAS les recalculer.
  *
- * Conventions : conso = moyenne glissante 5 tours (backend `live.rs`) ; course
- * au temps = +1 tour pour le tour entamé au drapeau.
+ * Conventions : conso = moyenne glissante 5 tours (backend `live.rs`) ; course au
+ * temps = tours comptés jusqu'au drapeau du leader (`timedRaceLaps`), la marge de
+ * sécurité étant à part (`lapsToCover`).
  */
 
-import type { LiveData } from "@/lib/api";
+import type { LiveData, LiveStanding } from "@/lib/api";
 
 export interface StrategySnapshot {
   /** Conso moyenne (L/tour, moyenne glissante 5 tours côté backend). */
@@ -20,7 +21,13 @@ export interface StrategySnapshot {
   fuelLapsRemaining: number;
   /** Tours restants de session (au tour ou estimés au temps) — null si inestimable. */
   sessionLapsLeft: number | null;
-  /** Litres nécessaires pour finir la session — null si `sessionLapsLeft` null. */
+  /**
+   * Tours à couvrir en essence et en énergie pour finir : distance réelle jusqu'à
+   * l'arrivée + marge de sécurité (course au temps), sinon `sessionLapsLeft`. À utiliser
+   * pour toute décision d'arrêt ou de plein ; `sessionLapsLeft` sert à compter les tours.
+   */
+  lapsToCover: number | null;
+  /** Litres nécessaires pour couvrir `lapsToCover` — null si inestimable. */
   fuelNeeded: number | null;
   /** Litres à ajouter pour finir (négatif = marge restante) — null si inestimable. */
   fuelToAdd: number | null;
@@ -45,6 +52,69 @@ export function raceLapsLeft(sc: LiveData["session"], done: number, behind = 0):
   return sc.max_laps - done - Math.max(0, behind);
 }
 
+/** Marge ajoutée à la distance à couvrir en course au temps (tours). */
+export const FINISH_MARGIN_LAPS = 0.5;
+/** Dérive de rythme envisagée d'ici la fin (part du temps restant)… */
+const PACE_DRIFT = 0.01;
+/** … au moins et au plus cette part d'un tour du leader. */
+const DRIFT_MIN_LAPS = 0.05;
+const DRIFT_MAX_LAPS = 0.5;
+
+export interface TimedRaceLaps {
+  /** Passages de ligne qu'il nous reste (tour en cours compris). */
+  lapsLeft: number;
+  /** Distance jusqu'à l'arrivée (tours, fraction) : fin du tour en cours + tours complets. */
+  distance: number;
+  /** Tours que le leader bouclera encore (tour en cours compris). */
+  leaderLapsLeft: number;
+  /** Le leader passe la ligne tout près de la fin du temps : un tour de plus ou de moins possible. */
+  tight: boolean;
+  /** Temps au tour retenus (s). */
+  myPace: number;
+  leaderPace: number;
+}
+
+/** Arrondi supérieur tolérant : 3,0000001 reste 3 (le leader et nous au même rythme). */
+const ceilLaps = (x: number) => Math.max(0, Math.ceil(x - 1e-6));
+
+/**
+ * Course au temps : quand le temps s'arrête, le leader finit son tour, puis chacun finit
+ * le sien. Passages de ligne restants d'après la place en piste et le rythme du leader et
+ * les nôtres ; `extraS` repousse la fin du temps. Null hors course au temps, ou sans
+ * rythme ou position connus.
+ */
+export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveStanding[], extraS = 0): TimedRaceLaps | null {
+  if (!sc || sc.session < 10 || !(sc.end_et > 0) || sc.end_et <= sc.session_time) return null;
+  if (sc.max_laps > 0 && sc.max_laps < 1000) return null; // course aux tours
+  const lapLen = sc.track_length;
+  const me = standings.find((s) => s.is_player);
+  const leader = standings.find((s) => s.position === 1);
+  if (!me || !leader || !(lapLen > 0)) return null;
+  const leaderPace = paceLapTime(leader.last_lap_time, leader.best_lap_time);
+  const myPace = paceLapTime(me.last_lap_time, me.best_lap_time);
+  if (!(leaderPace > 0) || !(myPace > 0)) return null;
+  const T = sc.end_et - sc.session_time + extraS;
+  const left = (s: LiveStanding) => 1 - Math.max(0, Math.min(1, s.lap_dist / lapLen));
+
+  // Passages du leader : 1er à la fin de son tour, puis un par tour ; drapeau au premier après T.
+  const first = left(leader) * leaderPace;
+  const k = ceilLaps((T - first) / leaderPace);
+  const flag = first + k * leaderPace;
+  const tight = Math.min(flag - T, T - (flag - leaderPace)) < 0.05 * leaderPace;
+  // Nous : arrivée à notre premier passage après le drapeau du leader.
+  const j = ceilLaps((flag - left(me) * myPace) / myPace);
+  return { lapsLeft: j + 1, distance: left(me) + j, leaderLapsLeft: k + 1, tight, myPace, leaderPace };
+}
+
+/**
+ * Distance à couvrir pour finir une course au temps, marge comprise : celle d'un leader
+ * un peu plus rapide que prévu (un tour de plus quand c'est serré) + `FINISH_MARGIN_LAPS`.
+ */
+function timedLapsToCover(sc: NonNullable<LiveData["session"]>, standings: readonly LiveStanding[], t: TimedRaceLaps): number {
+  const drift = Math.min(DRIFT_MAX_LAPS * t.leaderPace, Math.max(DRIFT_MIN_LAPS * t.leaderPace, PACE_DRIFT * (sc.end_et - sc.session_time)));
+  return Math.max(t.distance, timedRaceLaps(sc, standings, drift)?.distance ?? 0) + FINISH_MARGIN_LAPS;
+}
+
 /**
  * Bilan stratégie depuis un snapshot live. `null` tant que la conso n'est pas
  * mesurée (< 2 franchissements de ligne) ou hors session.
@@ -54,28 +124,37 @@ export function computeStrategy(
   player: LiveData["player"],
   tel: LiveData["telemetry"],
   lapsBehind = 0,
+  standings: readonly LiveStanding[] = [],
 ): StrategySnapshot | null {
   if (!sc || !tel || tel.fuel_consumption <= 0) return null;
 
-  // Tours restants : course au tour, sinon estimation au temps (+1 : tour
-  // entamé au drapeau). max_laps >= 1000 = sentinelle « course au temps ».
+  // Tours restants : course au tour, sinon au temps, jusqu'au drapeau du leader.
+  // max_laps >= 1000 = sentinelle « course au temps ».
   let sessionLapsLeft: number | null = null;
+  let lapsToCover: number | null = null;
   if (sc.max_laps > 0 && sc.max_laps < 1000) {
     const left = sc.max_laps - (player?.total_laps ?? 0) - Math.max(0, lapsBehind);
     if (left > 0) sessionLapsLeft = left;
   } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
+    const timed = timedRaceLaps(sc, standings);
     const lapTime = paceLapTime(player?.last_lap_time ?? 0, player?.best_lap_time ?? 0);
-    if (lapTime > 0) {
+    if (timed) {
+      sessionLapsLeft = timed.lapsLeft;
+      lapsToCover = timedLapsToCover(sc, standings, timed);
+    } else if (lapTime > 0) {
+      // Essais, qualif, ou leader sans chrono : notre seul rythme, +1 pour le tour entamé.
       sessionLapsLeft = Math.ceil((sc.end_et - sc.session_time) / lapTime) + 1;
     }
   }
 
-  const fuelNeeded =
-    sessionLapsLeft != null ? sessionLapsLeft * tel.fuel_consumption : null;
+  lapsToCover ??= sessionLapsLeft;
+
+  const fuelNeeded = lapsToCover != null ? lapsToCover * tel.fuel_consumption : null;
   return {
     fuelPerLap: tel.fuel_consumption,
     fuelLapsRemaining: tel.fuel_laps_remaining,
     sessionLapsLeft,
+    lapsToCover,
     fuelNeeded,
     fuelToAdd: fuelNeeded != null ? fuelNeeded - tel.fuel : null,
   };

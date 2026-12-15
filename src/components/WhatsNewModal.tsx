@@ -1,13 +1,15 @@
 /**
  * Fenêtre « Mise à jour installée » : au premier lancement qui suit une mise à jour,
  * les nouveautés de la (ou des) version(s) installée(s), tirées du journal
- * (`lib/changelog.ts`). Titre et accroche de la version, nouveautés mises en avant,
- * le reste compté par type avec un lien vers le journal complet.
+ * (`lib/changelog.ts`). Elle souhaite la bienvenue, puis liste quelques nouveautés par leur
+ * titre court (demande de Cris : pas de détail) ; le reste est compté par type, avec un lien
+ * vers le journal complet.
  *
  * `WhatsNewHost` décide de l'ouverture (version installée plus récente que la
  * dernière vue, réglage actif, ni onboarding ni Live) ; fermer la fenêtre marque la
  * version installée comme vue. Réglage d'affichage désactivé : la version est
  * marquée comme vue en silence (le réactiver ne ressort pas tout l'historique).
+ * Dans les deux cas, la visite guidée suit chaque mise à jour (demande de Cris, D-83).
  *
  * Au-dessus des nouveautés : les téléchargements que cette version rend périmés
  * (`lib/postUpdate.ts`, ex. paquet de voix de l'ingénieur), mis à jour tout seuls
@@ -18,7 +20,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, Download, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +28,7 @@ import { Modal, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/moda
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
-import { SECTION_META, leadSep, splitLead } from "@/lib/changelogView";
+import { SECTION_META, leadSep, splitItem } from "@/lib/changelogView";
 import { digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
 import { autoRunUpdateTasks, pendingUpdateTasks, runUpdateTask, usePostUpdateRuns, type UpdateTask } from "@/lib/postUpdate";
 import { toastError, toastSuccess } from "@/stores/dialogs";
@@ -44,14 +46,28 @@ export function WhatsNewHost({ blocked }: { blocked: boolean }) {
   const lastSeen = useAppStore((s) => s.lastSeenVersion);
   const tourOpen = useTourStore((s) => s.open);
   const open = useWhatsNewStore((s) => s.open);
+  const tourPending = useWhatsNewStore((s) => s.tourPending);
+  const { pathname } = useLocation();
   const { t } = useTranslation();
 
   useEffect(() => {
     if (!configLoaded || blocked || tourOpen || open) return;
     if (!isUpgrade(lastSeen)) return;
     if (enabled && pendingEntries(lastSeen).length) useWhatsNewStore.getState().show(false);
-    else void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+    else {
+      void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+      // Pas de fenêtre des nouveautés : la visite souhaite la bienvenue à sa place.
+      useWhatsNewStore.getState().setTourPending(true, true);
+    }
   }, [configLoaded, blocked, tourOpen, open, enabled, lastSeen]);
+
+  // Visite guidée après la mise à jour ; parti lire le journal complet, le joueur l'a en le quittant.
+  useEffect(() => {
+    if (!tourPending || blocked || open || pathname === "/changelog") return;
+    const { tourWelcome, setTourPending } = useWhatsNewStore.getState();
+    setTourPending(false);
+    useTourStore.getState().setOpen(true, tourWelcome);
+  }, [tourPending, blocked, open, pathname]);
 
   // Téléchargements périmés (voix de Derek, ses phrases préparées) : mis à jour tout seuls, hors Live et
   // hors accueil, une fois par lancement — le joueur qui ne clique pas a quand même
@@ -82,11 +98,15 @@ function WhatsNewModal() {
   }, [version, preview, lastSeen]);
 
   const close = () => {
-    if (!preview) void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+    if (!preview) {
+      void useAppStore.getState().setLastSeenVersion(APP_VERSION).catch(() => {});
+      useWhatsNewStore.getState().setTourPending(true);
+    }
     useWhatsNewStore.getState().close();
   };
 
   const shownVersion = entries[0]?.version ?? APP_VERSION;
+  const title = preview ? t("whatsNew.title", { version: shownVersion }) : `${t("onboarding.welcome")} ${shownVersion}`;
 
   // Prénom jamais saisi : on le demande ici (les installations antérieures n'ont pas
   // vu la question de l'accueil). Figé à l'ouverture : le bloc reste pendant la saisie.
@@ -104,12 +124,12 @@ function WhatsNewModal() {
 
   return (
     // Muette à l'ouverture (demande de Cris, 2026-12-14).
-    <Modal label={t("whatsNew.title", { version: shownVersion })} onClose={close} speech={false} className="p-4">
+    <Modal label={title} onClose={close} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
           icon={Sparkles}
           eyebrow={t(preview ? "whatsNew.kickerPreview" : "whatsNew.kicker")}
-          title={t("whatsNew.title", { version: shownVersion })}
+          title={title}
           onClose={close}
         />
 
@@ -253,7 +273,7 @@ function EntryBlock({
       )}
 
       {highlights.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-1.5">
           {highlights.map((it, i) => (
             <Highlight key={i} item={it} lang={lang} />
           ))}
@@ -289,25 +309,25 @@ function EntryBlock({
   );
 }
 
-/** « Titre : description » → titre en gras. */
+/** « Sujet : titre court », sujet en gras ; le texte entier est au survol et dans le journal. */
 function LeadText({ text, lang, accent = false }: { text: string; lang: string; accent?: boolean }) {
-  const { lead, rest } = splitLead(text);
+  const { lead, title } = splitItem(text);
   return (
-    <span className="text-foreground/90">
+    <span className="text-foreground/90" title={text}>
       {lead && (
         <span className={cn("font-semibold", accent ? "text-primary" : "text-foreground")}>
           {lead}
           {leadSep(lang)}
         </span>
       )}
-      {lead ? rest : text}
+      {title}
     </span>
   );
 }
 
 function Highlight({ item, lang }: { item: ChangelogItem; lang: string }) {
   return (
-    <li className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-2 text-sm">
+    <li className="flex items-start gap-2 text-sm">
       <span className="select-none leading-5 text-primary">★</span>
       <LeadText text={pickLang(normalizeItem(item).text, lang)} lang={lang} accent />
     </li>

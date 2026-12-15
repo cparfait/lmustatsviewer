@@ -7,6 +7,7 @@
  * - « Rival de la semaine » : duel hebdomadaire avec un pilote de rythme proche (inscription
  *   volontaire, partage communautaire requis).
  */
+import { classLabel } from "@/lib/staticData";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -954,7 +955,7 @@ export function CarIndexTab() {
               setFCourse("");
               setFCar("");
             }}
-            options={[{ value: "", label: t("sessions.allClasses") }, ...classes.map((c) => ({ value: c, label: c }))]}
+            options={[{ value: "", label: t("sessions.allClasses") }, ...classes.map((c) => ({ value: c, label: classLabel(c) }))]}
           />
           <TrackFilters opts={opts} fTrack={fTrack} fCourse={fCourse} setFTrack={setFTrack} setFCourse={setFCourse} />
           {!single && <FilterField icon={Car} label={t("sessions.fCar")} value={fCar} onChange={setFCar} className="max-w-[280px]" options={carOptions} />}
@@ -1051,7 +1052,7 @@ export function PatchTab() {
             label={t("sessions.fClass")}
             value={cls}
             onChange={setCls}
-            options={[{ value: "", label: t("sessions.allClasses") }, ...classes.map((c) => ({ value: c, label: c }))]}
+            options={[{ value: "", label: t("sessions.allClasses") }, ...classes.map((c) => ({ value: c, label: classLabel(c) }))]}
           />
           <TrackFilters opts={opts} fTrack={fTrack} fCourse={fCourse} setFTrack={setFTrack} setFCourse={setFCourse} />
           {(cls || filtered) && (

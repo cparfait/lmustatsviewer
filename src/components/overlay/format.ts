@@ -79,8 +79,9 @@ export function computeFuelToFinish(
   player: LiveData["player"],
   tel: LiveData["telemetry"],
   lapsBehind = 0,
+  standings: LiveData["standings"] = [],
 ): { lapsLeft: number; fuelNeeded: number; fuelToAdd: number } | null {
-  const s = computeStrategy(sc, player, tel, lapsBehind);
+  const s = computeStrategy(sc, player, tel, lapsBehind, standings);
   if (!s || s.sessionLapsLeft == null || s.fuelNeeded == null || s.fuelToAdd == null)
     return null;
   return {

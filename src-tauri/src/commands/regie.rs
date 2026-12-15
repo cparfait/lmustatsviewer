@@ -542,6 +542,26 @@ pub(crate) fn respond(mut s: impl Write, status: &str, ctype: &str, body: &[u8],
     let _ = s.write_all(body);
 }
 
+/// Ferme une connexion dont la demande n'a pas été lue en entier. Fermer tout de suite
+/// ferait couper la liaison par Windows à l'arrivée du reste, et la réponse déjà envoyée
+/// serait perdue : on lit donc ce qui arrive encore, en temps et en taille limités.
+pub(crate) fn close_unread(mut s: &TcpStream) {
+    const LINGER: Duration = Duration::from_millis(500);
+    let _ = s.shutdown(std::net::Shutdown::Write);
+    let end = Instant::now() + LINGER;
+    let mut buf = [0u8; 4096];
+    for _ in 0..16 {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() || s.set_read_timeout(Some(left)).is_err() {
+            return;
+        }
+        match s.read(&mut buf) {
+            Ok(n) if n > 0 => {}
+            _ => return,
+        }
+    }
+}
+
 fn json(s: impl Write, status: &str, v: &Value) {
     respond(s, status, "application/json; charset=utf-8", v.to_string().as_bytes(), "");
 }
@@ -678,6 +698,7 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
     let Ok(reader) = stream.try_clone() else { return };
     let Some(req) = read_request(reader) else {
         respond(&stream, "400 Bad Request", "text/plain", b"bad request", "");
+        close_unread(&stream);
         return;
     };
     if !req.headers.get("host").map(|h| host_ok(h)).unwrap_or(false) {
@@ -856,6 +877,7 @@ fn spawn_accept(
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let refusing = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let mut swept = Instant::now();
         while !stop.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == generation {
             if swept.elapsed() >= SWEEP_EVERY {
@@ -867,8 +889,16 @@ fn spawn_accept(
                     let _ = s.set_nonblocking(false);
                     // Une connexion = un thread court, dans la limite de `MAX_ACTIVE`.
                     let Some(slot) = ActiveSlot::take(&active) else {
-                        let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
-                        respond(&s, "503 Service Unavailable", "text/plain", b"busy", "Retry-After: 1\r\n");
+                        // Refus à part, pour ne pas retarder les autres ; en nombre limité
+                        // aussi : au-delà, la connexion est fermée sans réponse.
+                        if let Some(slot) = ActiveSlot::take(&refusing) {
+                            std::thread::spawn(move || {
+                                let _slot = slot;
+                                let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
+                                respond(&s, "503 Service Unavailable", "text/plain", b"busy", "Retry-After: 1\r\n");
+                                close_unread(&s);
+                            });
+                        }
                         continue;
                     };
                     let sh = shared.clone();
@@ -1089,17 +1119,25 @@ mod tests {
         // Connexions muettes : chacune occupe une place jusqu'au délai de lecture (3 s).
         let held: Vec<TcpStream> = (0..MAX_ACTIVE).map(|_| TcpStream::connect(addr).unwrap()).collect();
         std::thread::sleep(Duration::from_millis(400));
-        let ask = || {
+        let ask = |late: u64| {
             let mut s = TcpStream::connect(addr).unwrap();
+            std::thread::sleep(Duration::from_millis(late));
             s.write_all(format!("GET / HTTP/1.1\r\nHost: {addr}\r\n\r\n").as_bytes()).unwrap();
             let mut out = Vec::new();
             let _ = s.read_to_end(&mut out);
             String::from_utf8_lossy(&out).into_owned()
         };
-        assert!(ask().starts_with("HTTP/1.1 503"), "la connexion de trop est refusée");
+        // La demande peut arriver après la réponse : elle doit quand même être reçue.
+        for late in [0, 120, 0, 120] {
+            let r = ask(late);
+            assert!(r.starts_with("HTTP/1.1 503") && r.ends_with("busy"), "connexion de trop refusée (demande à +{late} ms) : {r:?}");
+        }
         drop(held);
-        std::thread::sleep(Duration::from_millis(400));
-        assert!(ask().starts_with("HTTP/1.1 200"), "les places rendues resservent");
+        let end = Instant::now() + Duration::from_secs(5);
+        while !ask(0).starts_with("HTTP/1.1 200") {
+            assert!(Instant::now() < end, "les places rendues resservent");
+            std::thread::sleep(Duration::from_millis(50));
+        }
         stop.store(true, Ordering::SeqCst);
         t.join().unwrap();
     }

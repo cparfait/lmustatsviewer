@@ -541,6 +541,7 @@ function runDiagnostic(measurement: CornerMeasurement, frame: CoachFrame): void 
     refAbsMap: refMaps.abs,
     refMode,
     shortRef: short,
+    muted: mutedCodes,
   });
   // Le passage courant nourrit l'habitude pour les virages suivants (§3.3).
   // Passages mis en silence (trafic, jaune, tête-à-queue…) : pas « l'habitude » du pilote.
@@ -1022,10 +1023,10 @@ function onLive(data: LiveData): void {
     });
   }
   if (stintActive && !frame.inPits) {
-    const strat = computeStrategy(data.session, data.player, data.telemetry, lapsBehindLeader(data));
+    const strat = computeStrategy(data.session, data.player, data.telemetry, lapsBehindLeader(data), data.standings);
     // Autonomie effective de l'ingénieur (`pitWindow`). Arrêt requis → c'est sa
     // fenêtre d'arrêt qui parle, le coach se tait (cf. `liftCoastMargin`).
-    const lapsLeft = strat?.sessionLapsLeft ?? null;
+    const lapsLeft = strat?.lapsToCover ?? null;
     const pw =
       data.player && data.telemetry
         ? pitWindow(data.player.total_laps, data.telemetry.fuel_laps_remaining, energyLaps(data), lapsLeft)
@@ -1403,6 +1404,12 @@ export function onCoachSilence(listener: SilenceListener): () => void {
 let strictLimitsActive = false;
 export function setCoachStrictLimits(active: boolean): void {
   strictLimitsActive = active;
+}
+
+/** Conseils coupés par le pilote (codes de diagnostic, cf. `tipFamilies.ts`). */
+let mutedCodes: ReadonlySet<string> = new Set();
+export function setCoachMutedCodes(codes: ReadonlySet<string>): void {
+  mutedCodes = codes;
 }
 
 /** Niveau de présence du coach en roulant (`presence.ts`). */

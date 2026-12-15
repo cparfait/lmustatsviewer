@@ -455,7 +455,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join("lmusv-shm-tests");
+        let d = std::env::temp_dir().join(format!("lmusv-shm-tests-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&d);
         d.join(name)
     }

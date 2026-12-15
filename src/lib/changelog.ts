@@ -319,12 +319,12 @@ export const CHANGELOG: ChangelogEntry[] = [
             featured: true,
             theme: "app",
             text: {
-              en: "Redesign: new look, clearer tables and four theme families, light and dark.",
-              fr: "Refonte graphique : nouveau style, tableaux plus lisibles et quatre familles de thèmes.",
-              es: "Rediseño: nuevo estilo, tablas más claras y cuatro familias de temas, en claro y oscuro.",
-              de: "Neues Design: neuer Look, klarere Tabellen und vier Themenfamilien, hell und dunkel.",
-              it: "Nuova grafica: nuovo stile, tabelle più leggibili e quattro famiglie di temi, chiari e scuri.",
-              pt: "Novo visual: novo estilo, tabelas mais claras e quatro famílias de temas, claro e escuro.",
+              en: "Redesign: new look, clearer tables and four theme families, light and dark. The Le Mans theme is applied when you install or update, keeping light or dark. You can change it in Config.",
+              fr: "Refonte graphique : nouveau style, tableaux plus lisibles et quatre familles de thèmes. Le thème Le Mans s'applique à l'installation et à la mise à jour, en gardant clair ou sombre. Il se change dans Config.",
+              es: "Rediseño: nuevo estilo, tablas más claras y cuatro familias de temas, en claro y oscuro. El tema Le Mans se aplica al instalar o actualizar, manteniendo claro u oscuro. Se cambia en Config.",
+              de: "Neues Design: neuer Look, klarere Tabellen und vier Themenfamilien, hell und dunkel. Beim Installieren oder Aktualisieren gilt das Le-Mans-Thema, hell oder dunkel bleibt. Ändern kannst du es in den Einstellungen.",
+              it: "Nuova grafica: nuovo stile, tabelle più leggibili e quattro famiglie di temi, chiari e scuri. Il tema Le Mans si applica all'installazione e all'aggiornamento, mantenendo chiaro o scuro. Si cambia in Config.",
+              pt: "Novo visual: novo estilo, tabelas mais claras e quatro famílias de temas, claro e escuro. O tema Le Mans é aplicado ao instalar ou atualizar, mantendo claro ou escuro. Você pode mudá-lo na Config.",
             },
           },
           {

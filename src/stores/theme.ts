@@ -20,19 +20,6 @@ export const COLOR_SCHEMES: Record<Theme, "light" | "dark"> = {
 // La clé existante conserve le choix des installations déjà configurées.
 const STORAGE_KEY = "lmu-theme-v2";
 
-function getInitialTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
-  const stored = localStorage.getItem(STORAGE_KEY);
-  const savedTheme = THEMES.find((theme) => theme === stored);
-  if (savedTheme) return savedTheme;
-  // Nouvelle installation : Le Mans sombre par défaut (pilote design 2026-12-13).
-  // Un joueur qui met à jour garde l'ancien défaut (Classique sombre) : son thème est
-  // normalement déjà enregistré, et à défaut d'autres réglages de l'app trahissent
-  // une installation existante.
-  const existing = Object.keys(localStorage).some((k) => k.startsWith("lmu-") && k !== STORAGE_KEY);
-  return existing ? "dark" : "lmu-dark";
-}
-
 /**
  * Familles de thèmes : chacune a une version claire et une version sombre. La bascule
  * de l'en-tête passe de l'une à l'autre sans changer de famille ; la famille se choisit
@@ -55,6 +42,29 @@ export function familyOf(theme: Theme): ThemeFamily {
 function nextThemeFor(theme: Theme): Theme {
   const fam = THEME_FAMILIES[familyOf(theme)];
   return COLOR_SCHEMES[theme] === "dark" ? fam.light : fam.dark;
+}
+
+/** Passage unique au thème Le Mans déjà fait sur ce PC (D-84). */
+const LMU_APPLIED_KEY = "lmu-theme-lmu-applied";
+
+/**
+ * Thème de départ (D-84). À l'installation et à la première ouverture après la mise à jour :
+ * famille Le Mans, en gardant clair ou sombre (sombre si rien n'est enregistré). Ensuite, le
+ * choix du joueur fait foi.
+ */
+export function startTheme(stored: string | null, lmuApplied: boolean): Theme {
+  const saved = THEMES.find((theme) => theme === stored);
+  if (saved && lmuApplied) return saved;
+  return THEME_FAMILIES.lmu[saved ? COLOR_SCHEMES[saved] : "dark"];
+}
+
+function getInitialTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  const theme = startTheme(localStorage.getItem(STORAGE_KEY), localStorage.getItem(LMU_APPLIED_KEY) !== null);
+  // Les deux ensemble : une autre fenêtre de l'app peut lire ces clés juste après.
+  localStorage.setItem(STORAGE_KEY, theme);
+  localStorage.setItem(LMU_APPLIED_KEY, "1");
+  return theme;
 }
 
 // Un seul état pour toute la fenêtre (audit 5.9). Avant, chaque appelant gardait le
@@ -97,6 +107,11 @@ function subscribe(listener: () => void) {
 }
 
 const getSnapshot = () => current;
+
+/** Pose le thème avant le premier affichage : l'assistant de premier lancement n'a pas d'en-tête pour le faire. */
+export function applyStartTheme(): void {
+  if (!applied) apply(current);
+}
 
 /** Thème actif, hors React (liens vers le site : `?theme=`). */
 export const currentTheme = (): Theme => current;

@@ -9,6 +9,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isTauri } from "./lib/api";
 import { installGlobalErrorLogging, startHeartbeat } from "./lib/frontGuard";
 import { i18nReady } from "./i18n";
+import { applyStartTheme } from "./stores/theme";
 import "./index.css";
 
 // Détecte la fenêtre courante : la fenêtre `overlay` (transparente, créée par le
@@ -54,6 +55,7 @@ i18nReady.then(() => {
       </StrictMode>,
     );
   } else {
+    applyStartTheme();
     root.render(
       <StrictMode>
         <BrowserRouter>

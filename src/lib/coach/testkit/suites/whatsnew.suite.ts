@@ -12,6 +12,7 @@ import { outdatedDownloads } from "@/lib/postUpdate";
 import { ninaVoiceFor } from "@/lib/voicePersona";
 import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
 import type { AssetInfo } from "@/lib/api";
+import { startTheme } from "@/stores/theme";
 
 const entry = (version: string, featured = 0, plain = 0, fixed = 0): ChangelogEntry => ({
   version,
@@ -59,7 +60,8 @@ export function run(): void {
   const betaLog = [{ version: "1.0.11", date: "", sections: [] }, { version: "1.0.10", date: "", sections: [] }];
   const shown = (seen: string, app: string) => pendingEntries(seen, app, betaLog).map((e) => e.version).join();
   ok(shown("1.0.11-beta.2", "1.0.11") === "1.0.11", "finale après une bêta : nouveautés montrées");
-  ok(shown("1.0.11-beta.1", "1.0.11-beta.2") === "", "bêta suivante : pas de nouveautés répétées");
+  ok(shown("1.0.11-beta.1", "1.0.11-beta.2") === "1.0.11", "bêta suivante : nouveautés montrées aussi");
+  ok(shown("1.0.11-beta.2", "1.0.11-beta.2") === "", "même bêta relancée : rien");
   ok(shown("1.0.10", "1.0.11-beta.1") === "1.0.11", "première bêta : nouveautés montrées");
 
   section("Nouveautés : résumé d'une version");
@@ -204,6 +206,14 @@ export function run(): void {
   ok(optInDefault("true", false) && optInDefault("1", false), "activé par le joueur : gardé");
   ok(!optInDefault("false", true) && !optInDefault("0", true), "coupé par le joueur : gardé");
   ok(!optInDefault(undefined, false) && optInDefault(undefined, true), "sans choix : seulement si l'option a servi");
+
+  section("Thème Le Mans à l'installation et à la mise à jour (D-84)");
+  eq(startTheme(null, false), "lmu-dark", "installation neuve : Le Mans sombre");
+  eq(startTheme("light", false), "lmu-light", "mise à jour en clair : Le Mans clair");
+  eq(startTheme("dark", false), "lmu-dark", "mise à jour en sombre : Le Mans sombre");
+  eq(startTheme("ivory", false), "lmu-light", "autre famille claire : Le Mans clair");
+  eq(startTheme("light", true), "light", "déjà passé : le choix du joueur est gardé");
+  eq(startTheme("inconnu", true), "lmu-dark", "valeur illisible : Le Mans sombre");
 
   section("Langue du premier lancement");
   for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])

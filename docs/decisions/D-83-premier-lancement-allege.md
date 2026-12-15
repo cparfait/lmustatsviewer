@@ -42,3 +42,13 @@ point 2 de [D-81](D-81-plus-de-voix-windows.md). Le reste de ces deux décisions
    Cartes de choix de la voix : Derek, Nina et Allan bras croisés, même tenue et même hauteur ; le
    doigt pointé est réservé à la visite. Allan choisi : Derek présente (tranché par Cris : la
    visite lue en ligne serait facturée au joueur).
+9. **Derek ou Nina d'abord, le nom ensuite** (complément du même jour, remplace l'ordre du point 1).
+   Cris : « il manque le choix de l'ingénieur entre Derek et Nina, on laisse Allan dans la config, car
+   c'est le gros changement de cette version », puis « il faut les mettre face à face, les bras
+   croisés ». Les deux cartes sont toujours visibles, ingénieur éteint compris. Choisir
+   Derek ou Nina allume l'ingénieur (Cris) ; éteint, aucun des deux n'est marqué choisi. Deux grands blocs (`EngineerPicker`) : nom, « Écouter », personnage,
+   « Sélectionner », au design du site (validé par Cris). La voix est dite « Locale », jamais « Gratuite », et « Sur ce PC » ne s'affiche
+   (Configuration) que si elle est installée. Allan n'apparaît que s'il était déjà choisi.
+   Nom du pilote : montré seulement ingénieur allumé, car la voix n'est pas dans l'installeur et
+   « Écouter » n'existe pas sans elle. Ingénieur éteint : le prénom trouvé dans le jeu est gardé sans
+   question. Voix pas encore là : le bouton annonce le téléchargement et sa taille.

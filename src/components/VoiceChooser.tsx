@@ -5,7 +5,7 @@
  * - **Allan** : service en ligne avec la clé du joueur (`cloudVoice.ts`).
  *
  * Allan, « Voix IA perso », porte la mention « mode expert ». Au premier lancement
- * (`offerOnline` faux), Derek seul, sauf si Allan est déjà choisi.
+ * (`offerOnline` faux), ces cartes ne servent que si Allan est déjà choisi ; sinon `EngineerPicker`.
  *
  * Le choix ne fait que piloter `updateCloudVoice({ enabled })` ; Derek ou Nina, au choix
  * dans Config › « Voix de secours » (affichée avec Allan seulement), dit toujours ce qu'Allan ne dit pas (alertes, délai dépassé, phrases non préparées).
@@ -60,6 +60,12 @@ export function VoiceChooser({
     <CloudVoiceQuick />
   ) : undefined;
 
+  // « Sur ce PC » seulement quand la voix y est vraiment (Cris).
+  const roleFor = (card: "pc" | "nina") =>
+    piperPick.options.some((o) => o.voiceId === cardVoiceFor(card, i18n.language || "en"))
+      ? t("config.voiceChoicePcRole")
+      : undefined;
+
   const voiceVolume = useAppStore((s) => s.voiceVolume);
   // « Écouter » : l'extrait livré avec l'app, pour choisir avant tout téléchargement (Cris).
   // Pas sur la carte choisie dont la voix est installée : « Tester » y fait mieux.
@@ -106,8 +112,8 @@ export function VoiceChooser({
           avatar: derekAvatar,
           accent: "primary",
           title: VOICE_NAMES.pc,
-          subtitle: t("config.voiceChoicePcRole"),
-          chips: [t("config.voiceChipFree"), t("config.voiceChipOffline")],
+          subtitle: roleFor("pc"),
+          chips: [t("config.voiceChipLocal"), t("config.voiceChipOffline")],
           desc: t("config.voiceChoicePcDesc"),
           listen: listenFor("pc"),
         },
@@ -117,8 +123,8 @@ export function VoiceChooser({
           avatar: ninaAvatar,
           accent: "primary",
           title: VOICE_NAMES.nina,
-          subtitle: t("config.voiceChoicePcRole"),
-          chips: [t("config.voiceChipFree"), t("config.voiceChipOffline")],
+          subtitle: roleFor("nina"),
+          chips: [t("config.voiceChipLocal"), t("config.voiceChipOffline")],
           desc: t("config.voiceChoicePcDesc"),
           listen: listenFor("nina"),
         },

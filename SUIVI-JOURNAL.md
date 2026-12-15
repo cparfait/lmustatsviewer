@@ -3,6 +3,30 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-15 (premier lancement) — Derek ou Nina face à face, nom du pilote écoutable (D-83, point 9)
+
+- ✅ Retour de Cris : le nom était demandé sans pouvoir l'écouter (ingénieur éteint par défaut, voix absente de l'installeur) et le choix Derek / Nina était caché tant que l'ingénieur était éteint.
+- ✅ `SetupPreferences` : « Choisis ton ingénieur », Derek et Nina face à face, toujours visibles, avec leur extrait livré ; interrupteur dessous ; nom et prononciation seulement ingénieur allumé. Ingénieur éteint : `usePrefillFirstName` garde le prénom du jeu.
+- ✅ Voix absente : le bouton dit « Télécharger la voix et écouter (… Mo) » (`useMissingVoiceMb`, 7 dictionnaires).
+- ✅ Retours de Cris sur l'écran : deux grands blocs (`EngineerPicker` : nom, « Écouter », personnage, « Sélectionner »), « Locale » au lieu de « Gratuite » partout, « Sur ce PC » seulement si la voix est installée (Configuration).
+- ✅ « Il faut le design du site et on valide » (Cris) : titre centré et trait dégradé, surtitre, halo, boutons arrondis ; le choix actif prend la couleur du thème (plus le vert) sur cet écran seulement. Vu en Le Mans sombre et clair.
+- ✅ Sélectionner Derek ou Nina allume l'ingénieur (Cris) ; l'interrupteur reste pour l'éteindre, et aucun des deux n'est alors marqué choisi.
+- ✅ `derek-face.webp` et `nina-face.webp` : bras croisés, Nina retournée avec le logo du polo remis à l'endroit.
+- Tests 24913 / 0, `tsc` 0 erreur, lint 0 erreur. Écran vu au navigateur, composant monté seul : téléchargement et écoute du nom pas essayés dans l'app.
+- ⏳ Pas dans la bêta 4.
+
+📋 Prochaine étape : fabriquer la bêta 5 (avec l'entrée suivante), puis essayer une installation neuve : Nina, ingénieur allumé, écoute du prénom.
+
+### 2026-12-15 (thème et nouveautés) — Thème Le Mans d'office, nouveautés à chaque bêta (D-84)
+
+- ✅ Demande de Cris : thème Le Mans à l'installation et à la mise à jour, clair ou sombre gardé, une seule fois par PC. L'assistant de premier lancement le prend aussi (avant : le thème n'était posé que par l'en-tête, absent de l'assistant).
+- ✅ Retour d'essai de la bêta 4 (mise à jour depuis la bêta 3) : pas de nouveautés, la visite directement. C'était voulu (`pendingEntries`) ; elles sont maintenant montrées à chaque nouvelle bêta. L'ancien test « pas de nouveautés répétées » est changé en conséquence.
+- ✅ 7 tests ajoutés ; ligne « Refonte graphique » du changelog complétée (6 langues).
+- Tests 24913 / 0, `tsc` 0 erreur, `test:regressions` : une seule différence, l'ancien test changé ci-dessus. Thèmes posés vérifiés au navigateur, pas dans l'app.
+- ⏳ Pas dans la bêta 4.
+
+📋 Prochaine étape : finir l'essai de la bêta 4, puis fabriquer la bêta 5 avec ces deux points et les autres retours.
+
 ### 2026-12-15 (bêta 4) — Bêta 1.0.11-beta.4 fabriquée
 
 - ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.4_x64-setup.exe` (88,3 Mo, sha256 `5f15de8ada851b82b3be685242d7bf7df2070be1b2a9ada89dd865e6d2272cf8`). Même commande que les bêtas 1 à 3 ; les 5 fichiers de version remis à 1.0.10.

@@ -1,6 +1,7 @@
 /**
  * Réglages du premier lancement (assistant `Onboarding`), faits **pendant l'import** des
- * sessions : activer ou non l'ingénieur vocal, choisir sa voix, vérifier le nom du pilote (D-83).
+ * sessions : choisir Derek ou Nina, activer ou non l'ingénieur vocal et, s'il l'est, vérifier le
+ * nom du pilote (D-83). Ingénieur éteint : le prénom trouvé dans le jeu est gardé sans question.
  * Rien d'autre : sons, micro, thème et le reste se règlent ensuite dans Configuration.
  * La voix choisie se télécharge après « Terminer » (`VoiceDownloads` dans `Onboarding`), ou
  * avant si le joueur veut entendre son prénom.
@@ -16,13 +17,14 @@ import { useAppStore } from "@/stores/app";
 import { isTauri } from "@/lib/api";
 import { stopVoicePreviews } from "@/lib/voiceSamples";
 import { toastError } from "@/stores/dialogs";
-import { ensureVoice, useVoiceBusy, useVoicesRev, VoiceDownloads } from "@/components/VoiceDownloads";
+import { ensureVoice, useMissingVoiceMb, useVoiceBusy, useVoicesRev, VoiceDownloads } from "@/components/VoiceDownloads";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { CloudVoiceGuide } from "@/components/CloudVoiceGuide";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
+import { EngineerPicker } from "@/components/onboarding/EngineerPicker";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
-import { FirstNameField, ToggleRow } from "@/components/config/VoiceSetupRows";
+import { FirstNameField, ToggleRow, usePrefillFirstName } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
 import { cloudVoiceSnapshot, subscribeCloudVoice } from "@/lib/cloudVoice";
 import { TITLE_SECTION } from "@/lib/titles";
@@ -48,6 +50,8 @@ export default function SetupPreferences({
   const { choice } = useVoiceChoice();
   const piperPick = usePiperPick(useVoicesRev());
   const voiceBusy = useVoiceBusy();
+  const missingMb = useMissingVoiceMb(i18n.language || "en");
+  usePrefillFirstName(driverName);
   // Écran quitté : une phrase d'essai en cours ne parle pas par-dessus la visite.
   useEffect(() => stopVoicePreviews, []);
   const prepareVoice = async () => {
@@ -95,7 +99,9 @@ export default function SetupPreferences({
           <p className="mt-1.5 text-xs text-muted-foreground">{t("onboarding.prefs_voiceDesc")}</p>
         </div>
 
-        <div className="space-y-2 px-5 py-4">
+        <div className="space-y-3 px-5 py-4">
+          {/* Toujours visible, ingénieur éteint compris : Derek ou Nina est la nouveauté (Cris). */}
+          {choice === "online" ? <VoiceChooser piperPick={piperPick} offerOnline={false} /> : <EngineerPicker />}
           <ToggleRow
             icon={<Volume2 className="h-4 w-4" />}
             label={t("onboarding.prefsVoiceOn")}
@@ -104,22 +110,21 @@ export default function SetupPreferences({
             onChange={(v) => void useAppStore.getState().setVoiceAnnouncements(v)}
           />
           {voiceOn ? (
-            <div className="space-y-2 rounded-md border border-border p-3">
-              <VoiceChooser piperPick={piperPick} offerOnline={false} />
+            <>
               {choice === "online" && isTauri() && <OnlineVoice />}
-            </div>
+              <div className="rounded-md border border-border p-3">
+                <FirstNameField
+                  withPhonetic
+                  detectedName={driverName}
+                  prepareVoice={prepareVoice}
+                  listenBusy={voiceBusy}
+                  missingMb={choice === "online" ? null : missingMb}
+                />
+              </div>
+            </>
           ) : (
             <p className="px-1 text-xs text-muted-foreground">{t("onboarding.prefsVoiceOffHint")}</p>
           )}
-          <div className="rounded-md border border-border p-3">
-            <FirstNameField
-              prefill
-              withPhonetic
-              detectedName={driverName}
-              prepareVoice={prepareVoice}
-              listenBusy={voiceBusy}
-            />
-          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">

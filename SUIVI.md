@@ -133,6 +133,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-81 | Plus de voix Windows : Derek proposé (avec confirmation) dans la langue de l'app, plus de repli (2026-12-14) | [D-81-plus-de-voix-windows.md](docs/decisions/D-81-plus-de-voix-windows.md) |
 | D-82 | Menu « Ce que dit ton ingénieur » : un interrupteur par type d'annonce, sécurité toujours active (2026-12-15) | [D-82-menu-des-types-d-annonces.md](docs/decisions/D-82-menu-des-types-d-annonces.md) |
 | D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](docs/decisions/D-83-premier-lancement-allege.md) |
+| D-84 | Thème Le Mans à l'installation et à la mise à jour, clair ou sombre gardé (2026-12-15) | [D-84-theme-le-mans-par-defaut.md](docs/decisions/D-84-theme-le-mans-par-defaut.md) |
 
 ---
 

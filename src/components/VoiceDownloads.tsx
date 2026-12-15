@@ -79,6 +79,31 @@ async function install(kind: AssetKind, a: AssetInfo, catalog: AssetInfo[]): Pro
   }
 }
 
+/** Ligne du catalogue de la voix qui parlera dans cette langue (Derek ou Nina). */
+function voiceRow(catalog: AssetInfo[], lang: string): AssetInfo | undefined {
+  const tts = catalog.filter((a) => a.kind === "tts" && a.lang === lang.slice(0, 2).toLowerCase());
+  const id = piperTarget(lang).voiceId;
+  return tts.find((a) => a.id === id) ?? tts.find((a) => a.is_default);
+}
+
+/** Taille (Mo) de la voix choisie si elle reste à télécharger, sinon `null`. */
+export function useMissingVoiceMb(lang: string): number | null {
+  const rev = useVoicesRev();
+  // Relu quand le joueur passe de Derek à Nina.
+  useVoicePersona();
+  const [catalog, setCatalog] = useState<AssetInfo[]>([]);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let gone = false;
+    assets.catalog().then((c) => !gone && setCatalog(c)).catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [rev]);
+  const row = voiceRow(catalog, lang);
+  return row && !row.installed ? row.size_mb : null;
+}
+
 /**
  * Voix qui parlera dans cette langue, téléchargée si elle manque (écoute demandée avant la fin
  * de l'installation). La fenêtre de progression s'ouvre : il faut une `VoiceDownloads`
@@ -87,9 +112,7 @@ async function install(kind: AssetKind, a: AssetInfo, catalog: AssetInfo[]): Pro
 export async function ensureVoice(lang: string): Promise<boolean> {
   if (!isTauri() || useDownloads.getState().busy.tts) return false;
   const catalog = await assets.catalog();
-  const tts = catalog.filter((a) => a.kind === "tts" && a.lang === lang.slice(0, 2).toLowerCase());
-  const id = piperTarget(lang).voiceId;
-  const row = tts.find((a) => a.id === id) ?? tts.find((a) => a.is_default);
+  const row = voiceRow(catalog, lang);
   if (!row) return false;
   if (row.installed) return true;
   useDownloads.setState({ auto: row });

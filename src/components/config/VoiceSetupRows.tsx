@@ -357,26 +357,40 @@ export function WakeWordInput() {
 }
 
 /**
+ * Premier lancement : enregistre une fois le premier mot du nom de joueur, même quand le champ
+ * n'est pas montré (ingénieur éteint). Un prénom déjà saisi n'est jamais remplacé.
+ */
+export function usePrefillFirstName(playerName: string) {
+  const suggestion = firstNameFrom(playerName);
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !suggestion) return;
+    done.current = true;
+    if (!useAppStore.getState().radioDriverName) void useAppStore.getState().setRadioDriverName(suggestion);
+  }, [suggestion]);
+}
+
+/**
  * Prénom du pilote (écrit) : l'ingénieur radio le dit avec parcimonie, le Coach IA
  * l'emploie dans ses analyses. Vide = le nom de joueur. Enregistré à la sortie du champ.
- * - `prefill` (accueil) : propose une fois le premier mot du nom de joueur.
  * - `withPhonetic` (Config › Le jeu et moi) : voix activée → le champ est coupé en
  *   deux, prénom + prononciation (facultative, pour une voix qui l'écorche).
  * Voix activée : bouton d'écoute du prénom tel que l'ingénieur le dit.
  */
 export function FirstNameField({
-  prefill = false,
   withPhonetic = false,
   prepareVoice,
   listenBusy = false,
+  missingMb = null,
   detectedName,
 }: {
-  prefill?: boolean;
   withPhonetic?: boolean;
   /** Rend la voix prête avant l'écoute (premier lancement : rien d'installé). Faux : pas d'écoute. */
   prepareVoice?: () => Promise<boolean>;
   /** Voix en cours de téléchargement. */
   listenBusy?: boolean;
+  /** Voix à télécharger avant l'écoute (Mo) : le bouton l'annonce. */
+  missingMb?: number | null;
   /** Nom choisi à l'installation, avant que l'import l'enregistre (`playerName` encore vide). */
   detectedName?: string;
 }) {
@@ -392,12 +406,6 @@ export function FirstNameField({
   useEffect(() => setDraft(saved), [saved]);
   const [phonetic, setPhonetic] = useState(savedPhonetic);
   useEffect(() => setPhonetic(savedPhonetic), [savedPhonetic]);
-  const prefilled = useRef(false);
-  useEffect(() => {
-    if (!prefill || prefilled.current || !suggestion) return;
-    prefilled.current = true;
-    if (!useAppStore.getState().radioDriverName) void useAppStore.getState().setRadioDriverName(suggestion);
-  }, [prefill, suggestion]);
   const commit = () => {
     if (draft.trim() !== saved) void useAppStore.getState().setRadioDriverName(draft);
   };
@@ -440,9 +448,11 @@ export function FirstNameField({
       onClick={() => void onListen()}
     >
       {listenBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Volume2 className="h-3.5 w-3.5" />}
-      {t("config.voiceSample")}
+      {missingMb === null ? t("config.voiceSample") : t("config.voiceDlListen", { size: missingMb })}
     </Button>
   );
+  // Libellé long (voix à télécharger) : sous les champs, pour ne pas les écraser.
+  const listenBelow = missingMb !== null;
   return (
     <div className="space-y-1.5">
       <div className={cn("grid gap-x-3 gap-y-2", split && "sm:grid-cols-2")}>
@@ -465,7 +475,7 @@ export function FirstNameField({
                 className="pl-9 h-8 text-sm"
               />
             </div>
-            {!split && listen}
+            {!split && !listenBelow && listen}
           </div>
         </div>
         {split && (
@@ -494,11 +504,12 @@ export function FirstNameField({
                   className="pl-9 h-8 text-sm"
                 />
               </div>
-              {listen}
+              {!listenBelow && listen}
             </div>
           </div>
         )}
       </div>
+      {listenBelow && listen}
       <p className="cfg-desc text-xs text-muted-foreground/80">{t("config.firstNameDesc")}</p>
       {/* Champ vide : le premier mot du nom de joueur, proposé en un clic (jamais imposé). */}
       {!saved && !draft.trim() && suggestion && (

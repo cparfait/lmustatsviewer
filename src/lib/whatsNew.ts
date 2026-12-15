@@ -46,10 +46,11 @@ export function pendingEntries(
   appVersion: string = APP_VERSION,
   changelog: ChangelogEntry[] = CHANGELOG,
 ): ChangelogEntry[] {
+  if (!isUpgrade(lastSeen, appVersion)) return [];
   const upTo = changelog.filter((e) => compareVersions(e.version, appVersion) <= 0);
   const fresh = lastSeen
-    ? // Bêta : le journal ne connaît que la version finale, déjà montrée à la première bêta.
-      upTo.filter((e) => isNewer(e.version, appVersion.includes("-") ? lastSeen.split("-")[0] : lastSeen))
+    ? // Bêta : le journal ne connaît que la version finale, remontrée à chaque nouvelle bêta.
+      upTo.filter((e) => isNewer(e.version, lastSeen))
     : upTo.filter((e) => compareVersions(e.version, appVersion) === 0);
   return [...fresh].sort((a, b) => compareVersions(b.version, a.version)).slice(0, MAX_ENTRIES);
 }

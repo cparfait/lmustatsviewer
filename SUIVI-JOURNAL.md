@@ -8,7 +8,9 @@
 - ✅ `docs/releases/ANNONCES-1.0.11.md` : Discord (6 langues), forum LMU (EN, FR, IT), OverTake (EN puis FR), Reddit (EN, premier message là-bas : il présente l'app entière). Rien de posté.
 - ✅ Les posts précisent que l'arrêt au stand à la voix et le chargement d'un setup demandent « Autoriser les écritures dans le jeu », coupé par défaut.
 - ✅ `scripts/release-notes.mjs` : portugais ajouté (6 langues) ; la page du site reconnaît déjà ce titre.
-- ⏳ Pour la sortie : fichiers de version et `latest_version` en 1.0.11, `dev` retiré et date mise dans `changelog.ts`, badge du README, tag `v1.0.11`, notes collées dans le brouillon, publication, puis posts.
+- ✅ Bêta 5 fabriquée (build local non signé) : `LMU Stats Viewer_1.0.11-beta.5_x64-setup.exe`, 88,4 Mo, sha256 `2629ec495c76717d5a6ce9ba3488490f5ff2874d3a60647f3acde5af05988805`. Installeur jamais lancé par l'assistant.
+- ✅ Fichiers de version et `latest_version` en 1.0.11, `dev` retiré et date au 2026-12-15 dans `changelog.ts` (à ajuster si la sortie glisse), badges du README. Tests 24924 / 0, Rust 454 / 0, `tsc`, lint et build sans erreur.
+- ⏳ Pour la sortie : pousser `main` et le tag `v1.0.11` ensemble (`latest_version` est lu sur `main` par la V1), notes collées dans le brouillon, publication, puis posts.
 - ⏳ Revue des sources créditées (RELEASE.md §A.6) non refaite depuis le 2026-12-03.
 
 📋 Prochaine étape : essayer la bêta 5, puis sortir la 1.0.11 sur accord de Cris.

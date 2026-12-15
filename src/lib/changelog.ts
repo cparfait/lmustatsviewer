@@ -72,8 +72,7 @@ export { APP_VERSION } from "./appVersion";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "1.0.11",
-    date: "2026-12-08",
-    dev: true,
+    date: "2026-12-15",
     localized: true,
     headline: {
       en: "Your engineer has found his voice",

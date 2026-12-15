@@ -8,6 +8,7 @@
 - ✅ Bouton du prénom : « Écouter » partout ; voix absente, une fenêtre « Téléchargement de la voix de ton ingénieur » montre l'avancement, puis le prénom est dit. Même titre pour le téléchargement automatique (7 dictionnaires).
 - ✅ Config › La voix : « Sur ce PC » supprimé des cartes Derek et Nina.
 - Tests 24924 / 0, `tsc` et lint sans erreur.
+- ✅ Bêta 6 fabriquée (build local non signé) : `LMU Stats Viewer_1.0.11-beta.6_x64-setup.exe`, 88,4 Mo, sha256 `d9f6bc069d6da317ccf9f3a75b5a0d36c507572ae0db9a3ba90af5514fc2cafd`. Installeur jamais lancé par l'assistant. `main` poussé, sans tag.
 
 📋 Prochaine étape : essayer la bêta 6, puis sortir la 1.0.11 sur accord de Cris.
 

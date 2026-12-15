@@ -100,30 +100,38 @@ const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)
  * Titre et description d'une page combo, comme les écrit `combo.js` (mêmes clés, mêmes
  * variables) : Google les lit dès le HTML, sans attendre le JavaScript. Anglais par défaut.
  */
+/** Noms des classes du jeu (même table que `CLASS_LABELS` de `site.js`). */
+const SITE_CLASS_LABELS: Record<string, string> = { Hypercar: "Hypercar", Hyper: "Hypercar", LMP2_WEC: "LMP2", "LMP2 WEC": "LMP2", LMP2_ELMS: "LMP2 ELMS", "LMP2 ELMS": "LMP2 ELMS", GT3: "LMGT3", GTE: "LMGTE" };
+
 export function comboMeta(texts: MetaTexts, search: URLSearchParams): { title: string; description: string } | null {
   const course = search.get("course");
-  if (!course) return null;
   const cls = search.get("class") ?? "";
+  // Mêmes bornes que l'API (`comboQuery`) : au-delà, la page garde son titre générique.
+  if (!course || course.length > 120 || cls.length > 32) return null;
   const lang = search.get("lang")?.toLowerCase() ?? "";
   const dict = texts[lang] ?? texts.en;
   const all = cls ? "" : "All";
   const title = dict?.[`meta.comboTitle${all}`];
   const description = dict?.[`meta.comboDesc${all}`];
   if (!title || !description) return null;
-  const vars = { course, class: cls };
+  const vars = { course, class: SITE_CLASS_LABELS[cls] ?? cls };
   return { title: fill(title, vars), description: fill(description, vars) };
 }
 
-/** Remplace `<title>`, la description et leurs équivalents og:* (valeurs échappées ici). */
+/**
+ * Remplace `<title>`, la description et leurs équivalents og:* (valeurs échappées ici).
+ * Remplacement par FONCTION : les valeurs viennent de l'adresse, et `String.replace`
+ * interpréterait leurs `$'`, `` $` `` ou `$&` dans un texte de remplacement.
+ */
 export function applyMeta(html: string, meta: { title: string; description: string } | null): string {
   if (!meta) return html;
   const t = escapeXml(meta.title);
   const d = escapeXml(meta.description);
   return html
-    .replace(/<title>[^<]*<\/title>/, `<title>${t}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*(")/, `$1${d}$2`)
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${t}$2`)
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, `$1${d}$2`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${t}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`)
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${t}${b}`)
+    .replace(/(<meta property="og:description" content=")[^"]*(")/, (_, a: string, b: string) => `${a}${d}${b}`);
 }
 
 export function robotsTxt(publicUrl: string): string {

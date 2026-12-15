@@ -18,6 +18,9 @@ if (!DATABASE_URL) {
 }
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, idleTimeoutMillis: 30_000 });
+// Postgres redémarre (mise à jour) : une connexion inactive coupée est remplacée, sans
+// quoi l'erreur non interceptée arrêterait tout le service.
+pool.on("error", (e) => console.log(JSON.stringify({ t: new Date().toISOString(), pool: e.message })));
 const db = pgDb(pool);
 
 // Postgres peut démarrer après nous (redémarrage du VPS) : on attend qu'il réponde.

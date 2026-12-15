@@ -34,7 +34,7 @@ import {
 } from "./ingest.js";
 import { avatarImage, steamAvatarFetcher, type AvatarFetcher } from "./avatar.js";
 import { RateLimiter, type Limit } from "./ratelimit.js";
-import { finishSteam, pickLang, pollSteam, startSteam, steamReturnPage, verifyWithSteam, type SteamVerifier } from "./steam.js";
+import { SteamGuard, confirmSteam, finishSteam, pickLang, pollSteam, startSteam, steamReturnPage, verifyWithSteam, type SteamVerifier } from "./steam.js";
 import {
   comboDetail,
   comboList,
@@ -394,6 +394,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   // ── Se connecter avec Steam (lier / retrouver son installation) ─────────────
+  const steamGuard = new SteamGuard();
   const steamVerify = opts.steamVerify ?? verifyWithSteam;
   const steamAvatars = opts.steamAvatars ?? steamAvatarFetcher();
 
@@ -409,14 +410,23 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       if (!install) return c.json({ error: "unauthorized" }, 401);
       installId = install.id;
     }
-    return c.json(await startSteam(db, body.data.mode, installId, publicUrl));
+    const { state, login } = await startSteam(db, body.data.mode, installId, publicUrl);
+    steamGuard.started(state, clientIp(c));
+    return c.json(login);
   });
 
   v1.get("/steam/return", async (c) => {
     c.header("Cache-Control", "no-store");
-    const { outcome, mode } = await finishSteam(db, c.req.query(), publicUrl, steamVerify, steamAvatars);
-    const page = steamReturnPage(outcome, mode, pickLang(c.req.header("accept-language")));
-    return c.html(page, outcome === "ok" ? 200 : 400);
+    const { outcome, mode, confirmKey } = await finishSteam(db, c.req.query(), publicUrl, steamVerify, steamAvatars, steamGuard, clientIp(c));
+    const page = steamReturnPage(outcome, mode, pickLang(c.req.header("accept-language")), confirmKey);
+    return c.html(page, outcome === "ok" || outcome === "confirm" ? 200 : 400);
+  });
+
+  // Bouton de la page de confirmation (connexion lancée depuis une autre connexion Internet).
+  v1.get("/steam/confirm", limit("steam", clientIp), async (c) => {
+    c.header("Cache-Control", "no-store");
+    const { outcome, mode } = await confirmSteam(db, c.req.query("key") ?? "", steamAvatars, steamGuard);
+    return c.html(steamReturnPage(outcome, mode, pickLang(c.req.header("accept-language"))), outcome === "ok" ? 200 : 400);
   });
 
   v1.get("/steam/poll", publicRead, async (c) => {
@@ -700,9 +710,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     app.use("/cflags/*", cache);
     // Référencement : robots.txt, sitemap des classements, liens canonique / hreflang.
     app.get("/robots.txt", (c) => c.text(robotsTxt(publicUrl)));
-    app.get("/sitemap.xml", cache, async (c) => {
-      const combos = await comboList(db, { aids: "clean", conditions: "dry" }, "all");
-      return c.body(sitemapXml(publicUrl, combos), 200, { "Content-Type": "application/xml; charset=utf-8" });
+    // Sitemap : requête lourde, gardée dix minutes en mémoire et soumise au limiteur.
+    let sitemap: { at: number; xml: Promise<string> } | null = null;
+    app.get("/sitemap.xml", limit("read", clientIp), cache, async (c) => {
+      if (!sitemap || Date.now() - sitemap.at > 600_000) {
+        const xml = comboList(db, { aids: "clean", conditions: "dry" }, "all").then((combos) => sitemapXml(publicUrl, combos));
+        const fresh = { at: Date.now(), xml };
+        sitemap = fresh;
+        // Un échec n'est jamais gardé.
+        xml.catch(() => { if (sitemap === fresh) sitemap = null; });
+      }
+      return c.body(await sitemap.xml, 200, { "Content-Type": "application/xml; charset=utf-8" });
     });
     // Textes des titres (combo) : lus une fois dans le dictionnaire du site.
     let metaTexts: MetaTexts = {};

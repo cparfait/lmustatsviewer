@@ -878,19 +878,20 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 h1 .cflag { width: 28px; height: 21px; margin-right: 10px; border-radius: 3px; vertical-align: 1px; }
 .avatar .av-lg { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .profile-id .avatar:has(.av-lg) { background: none; overflow: hidden; }
-.dsearch-list .av { width: 18px; height: 18px; }
 /* Pilote sans avatar : pastille de couleur (initiales dans le grand avatar de la fiche). */
 .av-ini { display: inline-grid; place-items: center; color: #fff; font-size: .55rem; font-weight: 800; line-height: 1; letter-spacing: .02em; }
 .avatar .av-ini.av-lg { display: grid; font-size: 1.45rem; }
 .av-ini.dot-hyper { background: var(--c-hyper); } .av-ini.dot-lmp2 { background: var(--c-lmp2); } .av-ini.dot-lmp3 { background: var(--c-lmp3); }
 .av-ini.dot-gt3 { background: var(--c-gt3); } .av-ini.dot-gte { background: var(--c-gte); }
 
-/* Colonne / emplacement fixe drapeau puis avatar : noms alignés quel que soit le pilote. */
-.dmarks { display: inline-flex; align-items: center; gap: 5px; width: 45px; margin-right: 6px; vertical-align: middle; flex: none; }
-.dmarks .fl-slot { display: inline-flex; justify-content: center; width: 20px; flex: none; }
-.dmarks .av-slot { display: inline-flex; width: 20px; height: 20px; flex: none; }
-.dmarks .av, .dmarks .cflag, .dmarks .cflag-txt { margin: 0; vertical-align: 0; }
-.lb-dense td.marks, .lb-dense th.marks { width: 52px; padding-right: 0; }
+/* Une image par pilote : avatar ou initiales neutres, drapeau en pastille sur le coin.
+   Marges verticales négatives : les lignes ne grandissent pas. */
+.dmarks { position: relative; display: inline-flex; width: 24px; height: 24px; margin: -4px 10px -4px 0; vertical-align: middle; flex: none; }
+.dm-av { position: relative; display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; background: var(--bg-3); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font-size: 10px; font-weight: 600; font-style: normal; line-height: 1; }
+.dmarks .dm-av .av { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.dmarks .cflag { position: absolute; right: -4px; bottom: -2px; width: 12px; height: 9px; margin: 0; box-shadow: 0 0 0 1.5px var(--surface); }
+.dmarks .cflag-txt { position: absolute; right: -6px; bottom: -4px; margin: 0; padding: 0 2px; background: var(--surface); font-size: 8px; line-height: 1.2; }
+.lb-dense td.marks, .lb-dense th.marks { width: 40px; padding-right: 0; }
 .lb-dense td.marks .dmarks { margin-right: 0; }
 
 /* Carte « Votre position » : place en clair + jauge du 1er (vert) au dernier (rouge). */
@@ -1192,3 +1193,52 @@ body.cmp-open { overflow: hidden; }
 /* Logos de marques du jeu : variante du thème (cf. carImg dans site.js). */
 [data-theme="light"] .brand-on-dark, :root:not([data-theme="light"]) .brand-on-light { display: none !important; }
 [data-theme="light"] .brand-mono { filter: invert(1); }
+
+/* ── Harmonisation avec l'app (2026-12-15, demande de Cris) ─────────────────────────────
+   Titres dans la police des titres de l'app (`font-garage` : Bahnschrift condensée, droite,
+   majuscules) ; bandeaux orange pleins → titres simples sur trait ; en-têtes de groupe et de
+   carte neutres ; sur-titres en petites capitales orange retirés. Sélecteurs préfixés de
+   `:root` pour passer devant vitrine.css (chargée après). */
+:root { --title: "Bahnschrift Condensed", "Bahnschrift", "DIN Alternate", "Barlow Condensed", "Arial Narrow", sans-serif; }
+:root h1, :root h2, :root h3 {
+  font-family: var(--title); font-stretch: condensed; font-style: normal; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .01em; line-height: 1.05;
+}
+:root .kicker { display: none; }
+/* Menu dans la police du menu de l'app (titres condensés, majuscules). */
+:root .nav a { display: inline-flex; align-items: center; gap: 6px; font-family: var(--title); font-stretch: condensed; font-size: 1rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+:root .nav .nav-ico { flex: none; opacity: .85; }
+:root .nav a[aria-current="page"] .nav-ico { color: var(--amber); opacity: 1; }
+/* En-têtes de tableaux neutres, comme ceux de l'app (plus de teinte orange). */
+:root, :root[data-theme="dark"] { --th-bg: color-mix(in srgb, var(--text) 6%, transparent); --th-text: var(--muted); }
+
+/* Barre de titre d'une liste : titre + compteur + réglages, sur un trait (plus de bandeau). */
+:root .tbar, :root .board-bar {
+  background: none; color: var(--text); box-shadow: none; border-radius: 0;
+  padding: 0 0 8px; border-bottom: 1px solid var(--border);
+}
+:root .tbar h3, :root .board-bar h3 { color: var(--text); font-size: 1.35rem; }
+:root .tbar-n { color: var(--muted); font-weight: 600; }
+:root .tbar .btn { color: var(--text); border-color: var(--border); }
+:root .tbar .btn:hover { background: var(--bg-3); border-color: var(--muted); }
+:root .seg { border-color: var(--border); background: var(--bg-3); padding: 2px; gap: 2px; }
+:root .seg button { color: var(--muted); border-radius: 6px; }
+:root .seg button + button { border-left: 0; }
+:root .seg button:hover { background: var(--surface); color: var(--text); }
+:root .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+:root .seg button:focus-visible { outline-color: var(--amber); }
+:root .tbar .info-btn { border-color: var(--muted); color: var(--muted); }
+:root .tbar .info-btn:hover, :root .tbar .info-btn[aria-expanded="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
+:root .tbar .info-btn:focus-visible { outline-color: var(--amber); }
+
+/* En-tête d'un circuit (cartes de classements) et des cartes de la fiche combo : neutres. */
+:root .cg-head { background: var(--bg-3); color: var(--text); }
+:root .cg-head:hover { background: color-mix(in srgb, var(--text) 8%, var(--bg-3)); }
+:root .cg-head.cg-static:hover { background: var(--bg-3); }
+:root .cg-name { font-family: var(--title); font-stretch: condensed; font-size: 1.05rem; letter-spacing: .02em; }
+:root .cg-n { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); }
+:root .cg-drivers { color: var(--muted); opacity: 1; }
+:root .pcard-h, [data-theme="dark"] .pcard-h {
+  background: var(--bg-3); color: var(--text); border-bottom: 1px solid var(--border);
+  font-family: var(--title); font-stretch: condensed; font-size: 1rem; letter-spacing: .02em;
+}

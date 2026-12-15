@@ -1,7 +1,7 @@
 // Accueil du site communautaire : chiffres, puis tous les classements d'un coup d'œil.
 // Vue « Par circuit » (une carte repliable par circuit, une ligne par classement — même
 // présentation que la page Classements de l'app) ou vue « Liste » (tableau unique).
-/* global toggleInlineBoard, carImg, driverName, driversWord, t, esc, api, fmtTime, fmtNum, flagImg, classBadge, classKey, chrome, dataReady, filterBar, bindFilterBar, getMe */
+/* global toggleInlineBoard, carImg, driverName, driversWord, t, esc, api, fmtTime, fmtNum, flagImg, classBadge, classLabel, classKey, chrome, dataReady, filterBar, bindFilterBar, getMe */
 "use strict";
 
 const RANKED_MIN = 20;
@@ -104,7 +104,7 @@ syncSegs();
   const filters = $("filters");
   filters.innerHTML = filterBar([
     { key: "track", label: t("f.circuit"), value: "", options: [["", t("f.all")], ...allTracks.map((x) => [x, x])] },
-    { key: "class", label: t("f.class"), value: "", options: [["", t("f.allF")], ...allClasses.map((x) => [x, x])] },
+    { key: "class", label: t("f.class"), value: "", options: [["", t("f.allF")], ...allClasses.map((x) => [x, classLabel(x)])] },
     { key: "session", label: t("f.session"), value: hq.session, options: [["", t("f.allF")], ["race", t("f.race")], ["qualify", t("f.qualify")], ["practice", t("f.practice")]] },
     { key: "mode", label: t("f.mode"), value: hq.mode, options: [["", t("f.all")], ["online", t("f.online")], ["offline", t("f.offline")]] },
     {
@@ -194,7 +194,7 @@ syncSegs();
             return `<tr class="row-link${prov ? " is-prov" : ""}" data-href="${url}">
             <td class="c go-cell">${detailLink(comboUrl(c))}</td>
             <td>${classBadge(c.car_class)}</td>
-            <td class="pilot">${c.best_driver ? driverName(c.best_driver, true, c.car_class) : "—"}</td>
+            <td class="pilot">${c.best_driver ? driverName(c.best_driver) : "—"}</td>
             <td><div class="car"><span class="logo-slot">${carImg(c.best_car)}</span><span class="car-txt"><span>${esc(c.best_car)}</span>${!sub && c.track_course !== c.track ? `<small class="muted">${esc(c.track_course)}</small>` : ""}</span></div></td>
             <td class="perf sep r best-t mono">${fmtTime(c.best)}</td>
             ${SECTORS.map((k) => `<td class="perf r mono sec${c[k] != null && c[k] === c[`best_${k}`] ? " pb" : ""}">${c[k] != null ? c[k].toFixed(3) : "—"}</td>`).join("")}
@@ -233,7 +233,7 @@ syncSegs();
           <td><a class="combo-cell" href="${esc(comboUrl(c))}">${flagImg(c.track)}<span><b>${esc(c.track_course)}</b>${c.track !== c.track_course ? `<small class="muted">${esc(c.track)}</small>` : ""}</span></a></td>
           <td>${classBadge(c.car_class)}</td>
           <td class="t best-t">${fmtTime(c.best)}</td>
-          <td class="pilot">${c.best_driver ? driverName(c.best_driver, true, c.car_class) : "—"}</td>
+          <td class="pilot">${c.best_driver ? driverName(c.best_driver) : "—"}</td>
           <td><div class="car">${carImg(c.best_car)}<span>${esc(c.best_car)}</span></div></td>
           <td>${driversCell(c.drivers)}</td>
           <td><span class="ver">v${esc(c.version)}</span></td>

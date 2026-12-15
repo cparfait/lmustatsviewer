@@ -1,5 +1,5 @@
 // Page combo circuit × classe : répartition, position d'un temps, classement, par voiture.
-/* global setPageMeta, lbRowHtml, driverMarks, driversWord, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
+/* global setPageMeta, lbRowHtml, driverMarks, driversWord, classLabel, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
 
 "use strict";
 /** Couleur de l'écart au 1er (comme l'app) : part du record ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
@@ -46,10 +46,10 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   unskel();
   // Sans classe : variante « toutes classes » (le libellé du filtre ne se glisse pas dans une phrase).
   const all = q.class ? "" : "All";
-  const metaVars = { course: q.course, class: q.class };
+  const metaVars = { course: q.course, class: classLabel(q.class) };
   setPageMeta(t(`meta.comboTitle${all}`, metaVars), t(`meta.comboDesc${all}`, metaVars));
   $("crumbTrack").textContent = q.course;
-  $("crumbClass").textContent = q.class || t("f.allClasses");
+  $("crumbClass").textContent = classLabel(q.class) || t("f.allClasses");
   $("title").textContent = q.course;
   // Bandeau : drapeau + circuit, classe ; sous le titre, le circuit quand le tracé diffère.
   $("eyebrow").innerHTML = `${flagImg(q.track)}<span class="cg-name">${esc(q.track)}</span>`;
@@ -75,7 +75,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
       key: "class",
       label: t("f.class"),
       value: q.class,
-      options: [["", t("f.allF")], ...classes.map((c) => [c.car_class, `${c.car_class} · ${c.drivers}`])],
+      options: [["", t("f.allF")], ...classes.map((c) => [c.car_class, `${classLabel(c.car_class)} · ${c.drivers}`])],
     },
     { key: "car", label: t("f.car"), value: q.car, options: [["", t("f.allF")], ...carOptions.map((x) => [x, x])] },
     { key: "session", label: t("f.session"), value: q.session, options: [["", t("f.allF")], ["race", t("f.race")], ["qualify", t("f.qualify")], ["practice", t("f.practice")]] },
@@ -316,7 +316,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
         <select data-side="${side}" aria-label="${esc(t("col.driver"))}">${options(side)}</select>
         <div class="cmp-who">
           <span class="cmp-rank">P${r.rank}</span>
-          <div><b>${driverName(r.driver, !!r.driver.name, q.class || r.car_class || "")}</b><div class="car">${q.class ? "" : classBadge(r.car_class)}${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div></div>
+          <div><b>${driverName(r.driver, !!r.driver.name)}</b><div class="car">${q.class ? "" : classBadge(r.car_class)}${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div></div>
         </div>
         <div class="cmp-time"><span class="mono">${fmtTime(r.time)}</span>${isSlower ? deficit(`+${f3(Math.abs(gap))} s`, true) : ""}</div>
       </div>`;
@@ -452,7 +452,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
       $("meCard").innerHTML = `
         <div class="me-card">
           <div class="me-rank">${r.rank}<small style="font-size:.9rem;color:var(--muted)"> / ${fmtNum(lb.drivers)}</small></div>
-          <div class="me-main"><span class="me-k">${esc(t("me.title"))}</span><b>${driverName(r.driver, true, q.class || r.car_class || "")}</b></div>
+          <div class="me-main"><span class="me-k">${esc(t("me.title"))}</span><b>${driverName(r.driver)}</b></div>
           <div class="me-main"><span class="me-k">${esc(t("col.time"))}</span><span class="me-time">${fmtTime(r.time)}</span></div>
           <div class="me-main"><span class="me-k">${esc(t("col.gap"))}</span><span class="me-time${r.rank === 1 ? "" : gapCls(r.time - detail.best.time, detail.best.time)}">${r.rank === 1 ? "—" : "+" + (r.time - detail.best.time).toFixed(3)}</span></div>
           <div class="me-main"><span class="me-k">${esc(t("me.where"))}</span><span class="me-where"><b class="${st.cls}">${esc(st.label)}</b><span class="gauge"><i style="left:${lb.drivers <= 1 ? 0 : Math.round(((r.rank - 1) / (lb.drivers - 1)) * 100)}%"></i></span></span></div>

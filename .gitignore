@@ -117,3 +117,6 @@ brag-output/
 
 # notes de version générées par scripts/release-notes.mjs (artefact, pas une source)
 notes.md
+
+# Réglages personnels de Claude Code (propres à ce poste)
+.claude/settings.local.json

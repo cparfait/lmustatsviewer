@@ -90,8 +90,61 @@ export async function startSteam(db: Db, mode: SteamMode, installId: string | nu
     "openid.identity": SELECT_ID,
     "openid.claimed_id": SELECT_ID,
   });
-  return { url: `${STEAM_OPENID}?${q}`, poll_id: pollId, expires_in: TTL_MS / 1000 };
+  return { state, login: { url: `${STEAM_OPENID}?${q}`, poll_id: pollId, expires_in: TTL_MS / 1000 } };
 }
+
+/**
+ * Garde contre le lien piégé : quelqu'un commence une connexion, envoie l'adresse Steam à
+ * un pilote et recevrait le jeton de SON installation. L'app et le navigateur du joueur
+ * partagent la même connexion Internet : si l'adresse du retour n'est pas celle du départ
+ * (ou n'est plus connue, après un redémarrage), le joueur doit confirmer.
+ * Tout reste en mémoire (empreintes seulement) : aucune IP en base ni dans les journaux.
+ */
+export class SteamGuard {
+  private readonly salt = randomBytes(16);
+  private starts = new Map<string, { origin: string; until: number }>();
+  private waiting = new Map<string, { state: string; steamId: string; until: number }>();
+
+  private origin(ip: string) {
+    return createHmac("sha256", this.salt).update(ip).digest("hex");
+  }
+
+  private sweep() {
+    const now = Date.now();
+    for (const m of [this.starts, this.waiting] as Map<string, { until: number }>[])
+      for (const [k, v] of m) if (v.until <= now) m.delete(k);
+  }
+
+  started(state: string, ip: string) {
+    this.sweep();
+    this.starts.set(state, { origin: this.origin(ip), until: Date.now() + TTL_MS });
+  }
+
+  sameOrigin(state: string, ip: string): boolean {
+    return this.starts.get(state)?.origin === this.origin(ip);
+  }
+
+  /** Met de côté une connexion déjà vérifiée par Steam ; renvoie la clé de confirmation. */
+  hold(state: string, steamId: string): string {
+    this.sweep();
+    const key = randomBytes(24).toString("base64url");
+    this.waiting.set(key, { state, steamId, until: Date.now() + TTL_MS });
+    return key;
+  }
+
+  /** Connexion mise de côté (une seule utilisation). */
+  take(key: string): { state: string; steamId: string } | null {
+    this.sweep();
+    const w = this.waiting.get(key) ?? null;
+    this.waiting.delete(key);
+    return w;
+  }
+}
+
+export type SteamFinish = { outcome: SteamOutcome | "confirm"; mode: SteamMode | null; confirmKey?: string };
+
+const modeOf = async (db: Db, state: string) =>
+  (await db.query<{ mode: SteamMode }>("select mode from steam_logins where state = $1", [state]))[0]?.mode ?? null;
 
 /** Retour de Steam : vérifie l'assertion, puis lie ou retrouve l'installation. */
 export async function finishSteam(
@@ -99,20 +152,48 @@ export async function finishSteam(
   query: Record<string, string>,
   publicUrl: string,
   verify: SteamVerifier,
-  avatars?: AvatarFetcher,
-): Promise<{ outcome: SteamOutcome; mode: SteamMode | null }> {
-  const [row] = await db.query<{ mode: SteamMode }>("select mode from steam_logins where state = $1", [query.state ?? ""]);
-  return { outcome: await finishOutcome(db, query, publicUrl, verify, avatars), mode: row?.mode ?? null };
+  avatars: AvatarFetcher | undefined,
+  guard: SteamGuard,
+  ip: string,
+): Promise<SteamFinish> {
+  const state = query.state ?? "";
+  const mode = await modeOf(db, state);
+  let confirmKey: string | undefined;
+  const outcome = await finishOutcome(db, state, avatars, async () => {
+    const steamId = await assertedSteamId(query, state, publicUrl, verify);
+    if (!steamId || guard.sameOrigin(state, ip)) return steamId;
+    confirmKey = guard.hold(state, steamId);
+    return "confirm";
+  });
+  return { outcome, mode, confirmKey };
+}
+
+/** Le joueur confirme avoir lancé lui-même la connexion depuis l'app. */
+export async function confirmSteam(db: Db, key: string, avatars: AvatarFetcher | undefined, guard: SteamGuard): Promise<SteamFinish> {
+  const held = guard.take(key);
+  if (!held) return { outcome: "expired", mode: null };
+  const mode = await modeOf(db, held.state);
+  return { outcome: await finishOutcome(db, held.state, avatars, async () => held.steamId), mode };
+}
+
+/** SteamID64 de l'assertion, confirmée par Steam ; `null` si elle n'est pas valable. */
+async function assertedSteamId(query: Record<string, string>, state: string, publicUrl: string, verify: SteamVerifier): Promise<string | null> {
+  const params = Object.fromEntries(Object.entries(query).filter(([k]) => k.startsWith("openid.")));
+  const m = CLAIMED_ID.exec(params["openid.claimed_id"] ?? "");
+  const shapeOk =
+    m != null &&
+    params["openid.mode"] === "id_res" &&
+    params["openid.op_endpoint"] === STEAM_OPENID &&
+    params["openid.return_to"] === returnUrl(publicUrl, state);
+  return m && shapeOk && (await verify(params).catch(() => false)) ? m[1] : null;
 }
 
 async function finishOutcome(
   db: Db,
-  query: Record<string, string>,
-  publicUrl: string,
-  verify: SteamVerifier,
-  avatars?: AvatarFetcher,
-): Promise<SteamOutcome> {
-  const state = query.state ?? "";
+  state: string,
+  avatars: AvatarFetcher | undefined,
+  identify: () => Promise<string | null>,
+): Promise<SteamOutcome | "confirm"> {
   const [row] = await db.query<{ poll_hash: string; mode: SteamMode; install_id: string | null; age_ms: number }>(
     `select poll_hash, mode, install_id, extract(epoch from now() - created_at) * 1000 as age_ms
      from steam_logins where state = $1 and status = 'pending'`,
@@ -128,16 +209,12 @@ async function finishOutcome(
   };
   if (Number(row.age_ms) > TTL_MS) return done("expired");
 
-  const params = Object.fromEntries(Object.entries(query).filter(([k]) => k.startsWith("openid.")));
-  const m = CLAIMED_ID.exec(params["openid.claimed_id"] ?? "");
-  const shapeOk =
-    m != null &&
-    params["openid.mode"] === "id_res" &&
-    params["openid.op_endpoint"] === STEAM_OPENID &&
-    params["openid.return_to"] === returnUrl(publicUrl, state);
-  if (!m || !shapeOk || !(await verify(params).catch(() => false))) return done("invalid");
+  const steamId = await identify();
+  if (!steamId) return done("invalid");
+  // En attente de la confirmation du joueur : rien n'est écrit, l'app voit « pending ».
+  if (steamId === "confirm") return "confirm";
 
-  const steamHash = await steamHashOf(db, m[1]);
+  const steamHash = await steamHashOf(db, steamId);
   /**
    * Avatar affiché par défaut : le SteamID64 est gardé à chaque connexion Steam réussie
    * (seulement pour lire l'avatar), sauf si le joueur l'a retiré (`avatar_off`).
@@ -145,7 +222,7 @@ async function finishOutcome(
   const keepSteamId = async (installId: string) => {
     const kept = await db.query(
       "update installs set steam_id = $2, avatar_checked_at = null where id = $1 and not avatar_off returning 1",
-      [installId, m[1]],
+      [installId, steamId],
     );
     if (kept.length && avatars) await refreshAvatars(db, avatars, [installId]).catch(() => 0);
   };
@@ -316,6 +393,16 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
 };
 
+/** Page de confirmation (connexion lancée depuis une autre connexion Internet) : titre, texte, bouton. */
+const CONFIRM: Record<PageLang, [string, string, string]> = {
+  fr: ["Est-ce bien vous ?", "Cette connexion a été lancée depuis une autre connexion Internet. Continuez seulement si vous venez de cliquer sur « Se connecter avec Steam » dans LMU Stats Viewer. Si quelqu'un vous a envoyé ce lien, fermez cette page : il aurait accès à vos tours partagés.", "C'est moi, continuer"],
+  en: ["Is this really you?", "This sign-in was started from another internet connection. Continue only if you have just clicked “Sign in with Steam” in LMU Stats Viewer. If someone sent you this link, close this page: they would get access to your shared laps.", "It's me, continue"],
+  es: ["¿Eres realmente tú?", "Este inicio de sesión se lanzó desde otra conexión a Internet. Continúa solo si acabas de pulsar «Iniciar sesión con Steam» en LMU Stats Viewer. Si alguien te envió este enlace, cierra esta página: tendría acceso a tus vueltas compartidas.", "Soy yo, continuar"],
+  de: ["Bist du das wirklich?", "Diese Anmeldung wurde über eine andere Internetverbindung gestartet. Fahre nur fort, wenn du gerade in LMU Stats Viewer auf „Mit Steam anmelden“ geklickt hast. Wenn dir jemand diesen Link geschickt hat, schließe diese Seite: Er bekäme Zugriff auf deine geteilten Runden.", "Ich bin es, weiter"],
+  it: ["Sei davvero tu?", "Questo accesso è stato avviato da un'altra connessione Internet. Continua solo se hai appena cliccato su «Accedi con Steam» in LMU Stats Viewer. Se qualcuno ti ha inviato questo link, chiudi questa pagina: avrebbe accesso ai tuoi giri condivisi.", "Sono io, continua"],
+  pt: ["É você mesmo?", "Este login foi iniciado em outra conexão de Internet. Continue somente se você acabou de clicar em “Entrar com a Steam” no LMU Stats Viewer. Se alguém enviou este link a você, feche esta página: essa pessoa teria acesso às suas voltas compartilhadas.", "Sou eu, continuar"],
+};
+
 const ICON_OK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const ICON_ERR = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>';
 
@@ -323,11 +410,13 @@ const ICON_ERR = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" st
  * Page affichée dans le navigateur au retour de Steam : aux couleurs du site (même feuille
  * de style, même `?v=` que les pages du site), sans script (CSP stricte). Textes fixes.
  */
-export function steamReturnPage(outcome: SteamOutcome, mode: SteamMode | null, lang: PageLang): string {
+export function steamReturnPage(outcome: SteamOutcome | "confirm", mode: SteamMode | null, lang: PageLang, confirmKey = ""): string {
   const L = PAGE[lang];
+  const asking = outcome === "confirm";
   const key: PageCase =
-    outcome === "ok" ? (mode === "recover" ? "recovered" : mode === "register" ? "registered" : mode === "avatar" ? "avatar" : "linked") : outcome;
-  const [title, body] = L[key];
+    asking ? "invalid" : outcome === "ok" ? (mode === "recover" ? "recovered" : mode === "register" ? "registered" : mode === "avatar" ? "avatar" : "linked") : outcome;
+  const [title, body] = asking ? CONFIRM[lang] : L[key];
+  const href = asking ? `/api/v1/steam/confirm?key=${encodeURIComponent(confirmKey)}` : "/classements.html";
   const ok = outcome === "ok";
   return `<!DOCTYPE html>
 <html lang="${lang}" data-theme="light">
@@ -348,7 +437,7 @@ export function steamReturnPage(outcome: SteamOutcome, mode: SteamMode | null, l
       <span class="steam-ico ${ok ? "is-ok" : "is-err"}">${ok ? ICON_OK : ICON_ERR}</span>
       <h1>${title}</h1>
       <p class="muted">${body}</p>
-      <a class="btn btn-primary" href="/classements.html">${L.cta}</a>
+      <a class="btn btn-primary" href="${href}">${asking ? CONFIRM[lang][2] : L.cta}</a>
     </div>
   </section>
 </main>

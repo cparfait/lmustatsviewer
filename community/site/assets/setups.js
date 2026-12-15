@@ -66,7 +66,7 @@ function row(s) {
       <td title="${esc(s.track)}"><span class="su-track">${flagImg(s.track)}${esc(s.track)}</span></td>
       <td class="perf sep r best-t mono" title="${esc(lapTip)}">${s.best_lap ? esc(fmtTime(s.best_lap)) : "—"}</td>
       <td class="perf r mono">${lapsLine(s) || '<span class="muted">—</span>'}</td>
-      <td class="pilot" title="${esc(s.author.name || t("anon", { tag: s.author.tag }))}">${driverName(s.author, true, s.car_class)}</td>
+      <td class="pilot" title="${esc(s.author.name || t("anon", { tag: s.author.tag }))}">${driverName(s.author)}</td>
       <td class="r mono" title="${esc(dls)}"><span class="su-dls">${DL_SVG}${esc(fmtNum(s.downloads))}</span></td>
       <td class="sep c">${s.game_version ? `<span class="ver">v${esc(s.game_version)}</span>` : '<span class="muted">—</span>'}</td>
       <td class="r muted su-date">${esc(fmtDate(String(s.created_at).slice(0, 10)))}</td>

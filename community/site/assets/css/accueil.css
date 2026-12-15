@@ -25,12 +25,13 @@
 
 .acc-wrap { width: min(1280px, 100% - 48px); margin-inline: auto; }
 
-/* Titres : condensés, gras, inclinés comme une livrée. */
+/* Titres : condensés, gras, droits comme dans l'app ; seule la grande accroche
+   (`.acc-slogan`) reste inclinée comme une livrée (harmonisation du 2026-12-15). */
 .acc-display {
   font-family: var(--cond);
   font-stretch: condensed;
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   text-transform: uppercase;
   letter-spacing: -0.01em;
   line-height: 0.92;
@@ -67,9 +68,12 @@
 }
 .acc-hero-grid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
 .acc-hero h1 { margin: 0; font: inherit; letter-spacing: normal; color: inherit; max-width: none; }
+/* La ligne de mots-clés du h1 reste en texte courant (les titres passent en majuscules condensées). */
+.acc-hero h1 .acc-kw { font-family: var(--font); font-stretch: normal; text-transform: none; letter-spacing: 0.04em; line-height: 1.4; }
 .acc-kw { display: block; line-height: 1.4; margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
 .acc-slogan { display: block; font-size: clamp(44px, 6vw, 88px); }
 .acc-slogan em { color: var(--acc-red); font-style: italic; }
+.acc-slogan.acc-display { font-style: italic; }
 .acc-lead { margin: 22px 0 30px; max-width: 30em; font-size: 19px; line-height: 1.55; color: var(--acc-lead); }
 .acc-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .acc-fine { display: flex; flex-wrap: wrap; align-items: center; margin: 16px 0 0; font-size: 13px; color: var(--muted); }
@@ -87,7 +91,7 @@
 .acc-timing { position: relative; margin-top: 56px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); }
 .acc-timing-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px; padding: 22px 0 14px; }
 .acc-timing-head h2 { font-size: 30px; }
-.acc-live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; color: var(--acc-red); }
+.acc-live { display: inline-flex; align-items: center; gap: 8px; font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; color: var(--muted); }
 .acc-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--acc-red); animation: acc-pulse 1.4s infinite; }
 @keyframes acc-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .acc-live::before { animation: none; } }
@@ -117,7 +121,7 @@
 .acc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .acc-tile { position: relative; padding: 22px 22px 24px; background: var(--surface); }
 .acc-tile::before { content: ""; position: absolute; left: 22px; top: 0; width: 36px; height: 4px; background: var(--c, var(--acc-red)); transform: skewX(-30deg); }
-.acc-tile h3 { margin: 6px 0 8px; font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-style: italic; text-transform: uppercase; font-size: 22px; letter-spacing: 0.01em; line-height: 1.1; }
+.acc-tile h3 { margin: 6px 0 8px; font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-style: normal; text-transform: uppercase; font-size: 22px; letter-spacing: 0.01em; line-height: 1.1; }
 .acc-tile p { margin: 0; font-size: 14.5px; color: var(--acc-lead); }
 .acc-when { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; color: var(--muted); }
 

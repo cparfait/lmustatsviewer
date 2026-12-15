@@ -267,3 +267,46 @@ describe("steam return page language", () => {
     assert.match(html, /<a class="btn btn-primary" href="\/classements\.html">Voir les classements<\/a>/);
   });
 });
+
+describe("Connexion Steam : lien envoyé par quelqu'un d'autre", () => {
+  let ctx: Ctx;
+  before(async () => { ctx = await setup({ publicUrl: PUBLIC, steamVerify: fakeSteam, requireSteam: true }); });
+  after(() => ctx.close());
+
+  const from = async (ip: string, path: string, init: RequestInit = {}) =>
+    ctx.app.request(path, { ...init, headers: { "x-real-ip": ip, "accept-language": "fr", ...(init.headers as Record<string, string>) } });
+  const begin = async (ip: string) =>
+    (await (await from(ip, "/api/v1/steam/start", { method: "POST", headers: { "content-type": "application/json" }, body: '{"mode":"register"}' })).json()) as { url: string; poll_id: string };
+  const back = (ip: string, url: string, steamId: string) => {
+    const returnTo = new URL(url).searchParams.get("openid.return_to")!;
+    const q = new URLSearchParams({
+      state: new URL(returnTo).searchParams.get("state")!,
+      "openid.mode": "id_res",
+      "openid.op_endpoint": STEAM_OPENID,
+      "openid.claimed_id": `https://steamcommunity.com/openid/id/${steamId}`,
+      "openid.return_to": returnTo,
+      "openid.sig": "ok",
+    });
+    return from(ip, `/api/v1/steam/return?${q}`);
+  };
+
+  test("même connexion Internet : aucune question", async () => {
+    const r = await begin("198.51.100.1");
+    const page = await back("198.51.100.1", r.url, "76561198000000101");
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(await page.text(), /steam\/confirm/);
+    assert.equal((await poll(ctx, r.poll_id)).status, "ok");
+  });
+
+  test("autre connexion : rien n'est remis sans confirmation, clé à usage unique", async () => {
+    const r = await begin("198.51.100.1");
+    const html = await (await back("203.0.113.9", r.url, "76561198000000102")).text();
+    assert.match(html, /Est-ce bien vous/);
+    assert.equal((await poll(ctx, r.poll_id)).status, "pending");
+    const link = /href="(\/api\/v1\/steam\/confirm\?key=[^"]+)"/.exec(html)![1];
+    assert.equal((await from("203.0.113.9", link)).status, 200);
+    assert.equal((await poll(ctx, r.poll_id)).status, "ok");
+    assert.equal((await from("203.0.113.9", link)).status, 400);
+    assert.equal((await from("203.0.113.9", "/api/v1/steam/confirm?key=inconnue")).status, 400);
+  });
+});

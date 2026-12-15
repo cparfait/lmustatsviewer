@@ -74,15 +74,15 @@ describe("seo : titre des pages combo écrit par le serveur", () => {
 
   test("circuit et classe dans le titre, langue demandée, anglais par défaut, valeurs échappées", () => {
     const q = (s: string) => new URLSearchParams(s);
-    assert.equal(comboMeta(texts, q("track=Monza&course=Monza&class=GT3"))?.title, "LMU Monza GT3 leaderboard — best lap times | LMU Stats Viewer");
-    assert.match(comboMeta(texts, q("course=Monza&class=GT3&lang=fr"))!.title, /^Classement LMU Monza GT3/);
+    assert.equal(comboMeta(texts, q("track=Monza&course=Monza&class=GT3"))?.title, "LMU Monza LMGT3 leaderboard — best lap times | LMU Stats Viewer");
+    assert.match(comboMeta(texts, q("course=Monza&class=GT3&lang=fr"))!.title, /^Classement LMU Monza LMGT3/);
     assert.match(comboMeta(texts, q("course=Monza"))!.title, /all classes/);
     assert.equal(comboMeta(texts, q("class=GT3")), null);
     const html = applyMeta(
       '<title>x</title><meta name="description" content="y"><meta property="og:title" content="x"><meta property="og:description" content="y">',
       comboMeta(texts, q('course=<b>"&class=GT3')),
     );
-    assert.match(html, /<title>LMU &lt;b&gt;&quot; GT3 leaderboard/);
+    assert.match(html, /<title>LMU &lt;b&gt;&quot; LMGT3 leaderboard/);
     assert.doesNotMatch(html, /content="[xy]"/);
   });
 });
@@ -116,5 +116,24 @@ describe("seo : servi par l'application", () => {
     assert.match(sitemap.headers.get("content-type") ?? "", /application\/xml/);
     assert.match(await sitemap.text(), /combo\.html\?track=Michelin\+Raceway\+Road\+Atlanta&amp;course=Michelin\+Raceway\+Road\+Atlanta&amp;class=GT3<\/loc>/);
     await ctx.close();
+  });
+});
+
+describe("seo : adresse piégée", () => {
+  const PAGE = '<head><title>x</title><meta name="description" content="x"><meta property="og:title" content="x"><meta property="og:description" content="x"></head><body>CORPS</body>';
+  const texts = { en: { "meta.comboTitleAll": "LMU {course}", "meta.comboDescAll": "Times {course}" } };
+
+  test("les motifs $ de String.replace restent du texte (la page ne grossit pas)", () => {
+    for (const course of ["$'".repeat(60), "$`".repeat(60), "$&".repeat(60), "A$$B", "$1$2"]) {
+      const html = applyMeta(PAGE, comboMeta(texts, new URLSearchParams({ course })));
+      assert.ok(html.includes(`<title>LMU ${course.replace(/&/g, "&amp;")}</title>`), course);
+      assert.equal(html.split("CORPS").length, 2, course);
+      assert.ok(html.length < 2_000, course);
+    }
+  });
+
+  test("tracé ou classe trop longs : titre générique", () => {
+    assert.equal(comboMeta(texts, new URLSearchParams({ course: "a".repeat(121) })), null);
+    assert.equal(comboMeta(texts, new URLSearchParams({ course: "a", class: "b".repeat(33) })), null);
   });
 });

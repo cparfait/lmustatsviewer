@@ -381,7 +381,6 @@ export function FirstNameField({
   withPhonetic = false,
   prepareVoice,
   listenBusy = false,
-  missingMb = null,
   detectedName,
 }: {
   withPhonetic?: boolean;
@@ -389,8 +388,6 @@ export function FirstNameField({
   prepareVoice?: () => Promise<boolean>;
   /** Voix en cours de téléchargement. */
   listenBusy?: boolean;
-  /** Voix à télécharger avant l'écoute (Mo) : le bouton l'annonce. */
-  missingMb?: number | null;
   /** Nom choisi à l'installation, avant que l'import l'enregistre (`playerName` encore vide). */
   detectedName?: string;
 }) {
@@ -448,11 +445,9 @@ export function FirstNameField({
       onClick={() => void onListen()}
     >
       {listenBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Volume2 className="h-3.5 w-3.5" />}
-      {missingMb === null ? t("config.voiceSample") : t("config.voiceDlListen", { size: missingMb })}
+      {t("config.voiceSample")}
     </Button>
   );
-  // Libellé long (voix à télécharger) : sous les champs, pour ne pas les écraser.
-  const listenBelow = missingMb !== null;
   return (
     <div className="space-y-1.5">
       <div className={cn("grid gap-x-3 gap-y-2", split && "sm:grid-cols-2")}>
@@ -475,7 +470,7 @@ export function FirstNameField({
                 className="pl-9 h-8 text-sm"
               />
             </div>
-            {!split && !listenBelow && listen}
+            {!split && listen}
           </div>
         </div>
         {split && (
@@ -504,12 +499,11 @@ export function FirstNameField({
                   className="pl-9 h-8 text-sm"
                 />
               </div>
-              {!listenBelow && listen}
+              {listen}
             </div>
           </div>
         )}
       </div>
-      {listenBelow && listen}
       <p className="cfg-desc text-xs text-muted-foreground/80">{t("config.firstNameDesc")}</p>
       {/* Champ vide : le premier mot du nom de joueur, proposé en un clic (jamais imposé). */}
       {!saved && !draft.trim() && suggestion && (

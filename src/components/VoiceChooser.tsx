@@ -60,12 +60,6 @@ export function VoiceChooser({
     <CloudVoiceQuick />
   ) : undefined;
 
-  // « Sur ce PC » seulement quand la voix y est vraiment (Cris).
-  const roleFor = (card: "pc" | "nina") =>
-    piperPick.options.some((o) => o.voiceId === cardVoiceFor(card, i18n.language || "en"))
-      ? t("config.voiceChoicePcRole")
-      : undefined;
-
   const voiceVolume = useAppStore((s) => s.voiceVolume);
   // « Écouter » : l'extrait livré avec l'app, pour choisir avant tout téléchargement (Cris).
   // Pas sur la carte choisie dont la voix est installée : « Tester » y fait mieux.
@@ -112,7 +106,6 @@ export function VoiceChooser({
           avatar: derekAvatar,
           accent: "primary",
           title: VOICE_NAMES.pc,
-          subtitle: roleFor("pc"),
           chips: [t("config.voiceChipLocal"), t("config.voiceChipOffline")],
           desc: t("config.voiceChoicePcDesc"),
           listen: listenFor("pc"),
@@ -123,7 +116,6 @@ export function VoiceChooser({
           avatar: ninaAvatar,
           accent: "primary",
           title: VOICE_NAMES.nina,
-          subtitle: roleFor("nina"),
           chips: [t("config.voiceChipLocal"), t("config.voiceChipOffline")],
           desc: t("config.voiceChoicePcDesc"),
           listen: listenFor("nina"),

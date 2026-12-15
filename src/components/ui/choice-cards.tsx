@@ -17,7 +17,7 @@ export interface ChoiceCard<T extends string> {
   avatar?: string;
   /** Fiche : teinte du panneau du personnage. */
   accent?: "primary" | "success";
-  /** Fiche : rôle en petites capitales sous le nom (« Sur ce PC »). */
+  /** Fiche : rôle en petites capitales sous le nom (« Voix IA perso »). */
   subtitle?: string;
   /** Fiche : atouts en pastilles, à la place des phrases de `desc`. */
   chips?: string[];

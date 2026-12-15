@@ -3,6 +3,14 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-15 (retours bêta 5) — Écoute du prénom et cartes de voix (D-83, point 11)
+
+- ✅ Bouton du prénom : « Écouter » partout ; voix absente, une fenêtre « Téléchargement de la voix de ton ingénieur » montre l'avancement, puis le prénom est dit. Même titre pour le téléchargement automatique (7 dictionnaires).
+- ✅ Config › La voix : « Sur ce PC » supprimé des cartes Derek et Nina.
+- Tests 24924 / 0, `tsc` et lint sans erreur.
+
+📋 Prochaine étape : essayer la bêta 6, puis sortir la 1.0.11 sur accord de Cris.
+
 ### 2026-12-15 (sortie 1.0.11) — Posts et notes de version préparés
 
 - ✅ `docs/releases/ANNONCES-1.0.11.md` : Discord (6 langues), forum LMU (EN, FR, IT), OverTake (EN puis FR), Reddit (EN, premier message là-bas : il présente l'app entière). Rien de posté.

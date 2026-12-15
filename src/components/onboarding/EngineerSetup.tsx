@@ -10,7 +10,7 @@ import { useAppStore } from "@/stores/app";
 import { isTauri } from "@/lib/api";
 import { stopVoicePreviews } from "@/lib/voiceSamples";
 import { toastError } from "@/stores/dialogs";
-import { ensureVoice, useMissingVoiceMb, useVoiceBusy, useVoicesRev, VoiceDownloads } from "@/components/VoiceDownloads";
+import { ensureVoice, useVoiceBusy, useVoicesRev, VoiceDownloads } from "@/components/VoiceDownloads";
 import { usePiperPick } from "@/lib/usePiperPick";
 import { CloudVoiceGuide } from "@/components/CloudVoiceGuide";
 import { CloudVoiceSettings } from "@/components/CloudVoiceSettings";
@@ -33,7 +33,6 @@ export function EngineerSetup({ driverName }: { /** Nom retenu à la détection,
   const { choice } = useVoiceChoice();
   const piperPick = usePiperPick(useVoicesRev());
   const voiceBusy = useVoiceBusy();
-  const missingMb = useMissingVoiceMb(i18n.language || "en");
   // Écran quitté : une phrase d'essai en cours ne parle pas par-dessus la visite.
   useEffect(() => stopVoicePreviews, []);
   const prepareVoice = async () => {
@@ -67,7 +66,6 @@ export function EngineerSetup({ driverName }: { /** Nom retenu à la détection,
               detectedName={driverName}
               prepareVoice={prepareVoice}
               listenBusy={voiceBusy}
-              missingMb={choice === "online" ? null : missingMb}
             />
           </div>
         </>

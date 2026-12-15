@@ -57,3 +57,6 @@ point 2 de [D-81](D-81-plus-de-voix-windows.md). Le reste de ces deux décisions
     la voix choisie. Une seule fois par PC (`engineer_picked`). Rien n'est téléchargé avant le choix,
     sauf en Live, où l'ingénieur se tairait sinon. Allan déjà utilisé : page jamais montrée. App fermée
     avant le choix : proposé au lancement suivant. Fermer la page garde les réglages en place.
+11. **Retours de Cris sur la bêta 5.** Le bouton du prénom dit simplement « Écouter » ; voix absente, le
+    clic la télécharge sous la fenêtre « Téléchargement de la voix de ton ingénieur », puis le prénom
+    est dit. « Sur ce PC » retiré aussi des cartes de Config (remplace ce qu'en dit le point 9).

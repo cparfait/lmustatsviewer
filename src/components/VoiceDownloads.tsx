@@ -86,24 +86,6 @@ function voiceRow(catalog: AssetInfo[], lang: string): AssetInfo | undefined {
   return tts.find((a) => a.id === id) ?? tts.find((a) => a.is_default);
 }
 
-/** Taille (Mo) de la voix choisie si elle reste à télécharger, sinon `null`. */
-export function useMissingVoiceMb(lang: string): number | null {
-  const rev = useVoicesRev();
-  // Relu quand le joueur passe de Derek à Nina.
-  useVoicePersona();
-  const [catalog, setCatalog] = useState<AssetInfo[]>([]);
-  useEffect(() => {
-    if (!isTauri()) return;
-    let gone = false;
-    assets.catalog().then((c) => !gone && setCatalog(c)).catch(() => {});
-    return () => {
-      gone = true;
-    };
-  }, [rev]);
-  const row = voiceRow(catalog, lang);
-  return row && !row.installed ? row.size_mb : null;
-}
-
 /**
  * Voix qui parlera dans cette langue, téléchargée si elle manque (écoute demandée avant la fin
  * de l'installation). La fenêtre de progression s'ouvre : il faut une `VoiceDownloads`

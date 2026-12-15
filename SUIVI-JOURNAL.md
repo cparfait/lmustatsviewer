@@ -6,12 +6,12 @@
 ### 2026-12-15 (retour d'un testeur) — Interlagos en double, colonnes qui se chevauchent
 
 - ⛔ Sortie de la 1.0.11 arrêtée par Cris : fabrication GitHub annulée avant l'installeur, ni brouillon ni publication. L'étiquette `v1.0.11` est restée sur `9624a88` : à déplacer sur la version corrigée, avec son accord.
-- ✅ Interlagos en double dans les classements : une séance (jeu 1.20) envoyée avec un nom en double UTF-8. Service : `fixDoubleUtf8` à la réception et dans les requêtes, migration 10 pour les séances déjà reçues. App : `fix_double_utf8` à la lecture des fichiers, migration 5 de la base locale. ⏳ Service pas encore déployé.
+- ✅ Interlagos en double dans les classements : une séance (jeu 1.20) envoyée avec un nom en double UTF-8. Service : `fixDoubleUtf8` à la réception et dans les requêtes, migration 10 pour les séances déjà reçues. App : `fix_double_utf8` à la lecture des fichiers, migration 5 de la base locale. ✅ Service déployé le soir même (accord de Cris) : un seul Interlagos en ligne, 80 207 séances avant et après, aucun autre nom abîmé.
 - ✅ Records par circuit (`Dashboard`) : largeurs minimales par colonne (`COLS`), mesurées en 7 langues ; petite fenêtre, le tableau défile au lieu de se chevaucher.
 - Décision de Cris : les circuits moddés (Nordschleife3, Bathurst, Nurburgring 24h) **restent** dans les classements.
 - Tests : app 24926 / 0, Rust 456 / 0, service 87 / 0 (le test du bandeau attendait le nom abîmé écarté ; il est maintenant rangé avec le vrai circuit).
 
-📋 Prochaine étape : déployer le service (accord de Cris), attendre la suite des retours du testeur (ingénieur), puis relancer la sortie.
+📋 Prochaine étape : attendre la suite des retours du testeur (ingénieur), puis relancer la sortie.
 
 ### 2026-12-15 (retours bêta 5) — Écoute du prénom et cartes de voix (D-83, point 11)
 

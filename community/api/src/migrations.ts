@@ -225,6 +225,18 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       alter table shared_setups add column wet_laps integer;
     `,
   },
+  {
+    id: 10,
+    name: "track_double_utf8",
+    sql: `
+      -- Interlagos envoyé en double UTF-8 (anciens fichiers du jeu) : rejoint le vrai circuit.
+      -- Les nouveaux envois sont corrigés à la réception (fixDoubleUtf8).
+      update sessions set
+        track = replace(replace(track, 'Ã³', 'ó'), 'Ã©', 'é'),
+        track_course = replace(replace(track_course, 'Ã³', 'ó'), 'Ã©', 'é')
+      where track like '%Ã%' or track_course like '%Ã%';
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

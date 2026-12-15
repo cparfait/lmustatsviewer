@@ -91,6 +91,20 @@ export function gameMinor(version: string): string {
   return `${Number(major)}.${frac.padEnd(2, "0").slice(0, 2)}`;
 }
 
+/**
+ * Nom de circuit écrit en double UTF-8 par d'anciens fichiers du jeu (« AutÃ³dromo » pour
+ * « Autódromo ») : remis d'aplomb. Un nom correct ressort tel quel.
+ */
+export function fixDoubleUtf8(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (!/[\u0080-\u00ff]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0)));
+  } catch {
+    return s;
+  }
+}
+
 /** Forme normalisée d'un nom de pilote (réservation de nom, homonymes). */
 export function normalizeName(name: string): string {
   return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();

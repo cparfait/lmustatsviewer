@@ -4,6 +4,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   SessionSummarySchema,
+  fixDoubleUtf8,
   gameMinor,
   normalizeName,
   type SessionSummary,
@@ -119,7 +120,7 @@ export async function ingestSessions(
         result.rejected.push({ index, session_key: key, reason: "invalid", detail: `${issue.path.join(".")}: ${issue.message}` });
         continue;
       }
-      const s = parsed.data;
+      const s = { ...parsed.data, track: fixDoubleUtf8(parsed.data.track), track_course: fixDoubleUtf8(parsed.data.track_course) };
       if (s.played_on < "2023-01-01" || s.played_on > addDays(today, 1)) {
         result.rejected.push({ index, session_key: s.session_key, reason: "bad_date" });
         continue;

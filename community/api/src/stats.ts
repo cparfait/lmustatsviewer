@@ -469,7 +469,7 @@ export async function listVersions(db: Db, f: Filters) {
 /**
  * Circuits officiels du jeu, tels que LMU les nomme (`sessions.track`). Les compteurs
  * « circuits » et « tracés » du bandeau ne retiennent qu'eux : un circuit de mod
- * (Bathurst, Nordschleife…) ou un nom mal encodé (« AutÃ³dromo… ») n'y entre pas.
+ * (Bathurst, Nordschleife…) n'y entre pas.
  * À compléter à chaque nouveau circuit livré par le jeu.
  */
 export const OFFICIAL_TRACKS = [

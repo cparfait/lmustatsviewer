@@ -587,14 +587,24 @@ fn new_driver() -> ParsedDriver {
     }
 }
 
+/// Nom écrit en double UTF-8 par d'anciens fichiers du jeu (« AutÃ³dromo » pour « Autódromo ») :
+/// remis d'aplomb, sinon le circuit compte pour un autre. Un nom correct ressort tel quel.
+pub(crate) fn fix_double_utf8(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_string();
+    }
+    let bytes: Option<Vec<u8>> = s.chars().map(|c| u8::try_from(u32::from(c)).ok()).collect();
+    bytes.and_then(|b| String::from_utf8(b).ok()).unwrap_or_else(|| s.to_string())
+}
+
 fn apply_header_field(h: &mut HeaderInfo, tag: &[u8], val: &str) {
     match tag {
         b"Setting" => h.setting = val.to_string(),
         b"DateTime" => h.timestamp = val.trim().parse().unwrap_or(0),
         b"TimeString" => h.time_string = val.to_string(),
-        b"TrackVenue" => h.track_venue = val.to_string(),
-        b"TrackCourse" => h.track_course = val.to_string(),
-        b"TrackEvent" => h.track_event = val.to_string(),
+        b"TrackVenue" => h.track_venue = fix_double_utf8(val),
+        b"TrackCourse" => h.track_course = fix_double_utf8(val),
+        b"TrackEvent" => h.track_event = fix_double_utf8(val),
         b"TrackLength" => h.track_length = parse_f64(val),
         b"GameVersion" => h.game_version = val.to_string(),
         b"RaceLaps" => h.race_laps = parse_i32(val),
@@ -680,6 +690,14 @@ mod server_tests {
     use super::*;
 
     /// `<ServerName>` et `<Dedicated>` lus dans l'en-tête ; absents → inconnu (-1).
+    #[test]
+    fn double_encoded_track_names_are_repaired() {
+        assert_eq!(fix_double_utf8("Aut\u{c3}\u{b3}dromo Jos\u{c3}\u{a9} Carlos Pace"), "Autódromo José Carlos Pace");
+        for ok in ["Autódromo José Carlos Pace", "São Paulo", "Nürburgring", "Fuji Speedway", "鈴鹿"] {
+            assert_eq!(fix_double_utf8(ok), ok);
+        }
+    }
+
     #[test]
     fn reads_server_name_and_dedicated() {
         let dir = std::env::temp_dir().join(format!("lmusv-xml-{}", std::process::id()));

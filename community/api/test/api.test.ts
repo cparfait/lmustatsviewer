@@ -10,6 +10,7 @@ import type { Db } from "../src/db.js";
 import { DEFAULT_INGEST } from "../src/ingest.js";
 import { migrate } from "../src/migrations.js";
 import { RateLimiter } from "../src/ratelimit.js";
+import { fixDoubleUtf8 } from "../../shared/src/session.js";
 import { digest, key, pgliteDb, populate, RA, register, send, session, setup } from "./helpers.js";
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -69,6 +70,24 @@ describe("échanges sécurisés : réception complète, tout ou rien, idempotenc
     assert.equal(r2.duplicates, 1);
     const n = await ctx.db.query<{ n: number }>("select count(*)::int as n from sessions where session_key = $1", [s.session_key]);
     assert.equal(n[0].n, 1);
+  });
+
+  test("circuit en double UTF-8 → rangé sous son vrai nom, et retrouvé sous l'ancien", async () => {
+    const inst = await register(ctx.app);
+    const bad = "AutÃ³dromo JosÃ© Carlos Pace", good = "Autódromo José Carlos Pace";
+    const s = session({ track: bad, track_course: bad });
+    assert.equal((await (await send(ctx.app, inst.token, [s])).json()).accepted, 1);
+    const read = () => ctx.db.query<{ track: string; track_course: string }>("select track, track_course from sessions where session_key = $1", [s.session_key]);
+    assert.deepEqual(await read(), [{ track: good, track_course: good }]);
+    // Séance reçue avant la correction : la migration 10 la range aussi.
+    await ctx.db.query("update sessions set track = $1, track_course = $1 where session_key = $2", [bad, s.session_key]);
+    await ctx.db.query("delete from schema_migrations where id = $1", [10]);
+    assert.deepEqual(await migrate(ctx.db), [10]);
+    assert.deepEqual(await read(), [{ track: good, track_course: good }]);
+    const q = new URLSearchParams({ track: bad, course: bad, class: String(s.car_class) });
+    assert.equal((await ctx.app.request(`/api/v1/combos/detail?${q}`)).status, 200);
+    for (const ok of ["São Paulo", "Nürburgring", "Fuji Speedway", "鈴鹿", good]) assert.equal(fixDoubleUtf8(ok), ok);
+    await ctx.db.query("delete from sessions where session_key = $1", [s.session_key]);
   });
 
   test("clé d'une autre installation → refusée, pas confirmée", async () => {
@@ -305,7 +324,7 @@ describe("agrégats publics", () => {
     assert.equal(stats.circuits, 1);
   });
 
-  test("bandeau : circuits et tracés officiels seulement (mods et noms mal encodés écartés)", async () => {
+  test("bandeau : circuits et tracés officiels seulement (mods écartés, nom mal encodé rangé avec le vrai)", async () => {
     const t = (await register(ctx.app)).token;
     await send(ctx.app, t, [
       session({ track: "Mount Panorama (Bathurst)", track_course: "Mount Panorama (Bathurst)" }),
@@ -313,8 +332,8 @@ describe("agrégats publics", () => {
       session({ track: "Michelin Raceway Road Atlanta", track_course: "Road Atlanta Short" }),
     ]);
     const stats = await (await ctx.app.request("/api/v1/stats")).json();
-    assert.equal(stats.circuits, 1);
-    assert.equal(stats.layouts, 2);
+    assert.equal(stats.circuits, 2);
+    assert.equal(stats.layouts, 3);
   });
 
   test("bornes anti-abus : trop rapide rejeté, trop lent conservé hors classement", async () => {

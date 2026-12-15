@@ -471,6 +471,17 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "app",
             text: {
+              en: "Display: Interlagos no longer appears twice in the leaderboards, and the best times table columns no longer overlap in a small window.",
+              fr: "Affichage : Interlagos n'apparaît plus en double dans les classements, et les colonnes des meilleurs temps ne se chevauchent plus dans une petite fenêtre.",
+              es: "Pantalla: Interlagos ya no aparece dos veces en las clasificaciones, y las columnas de mejores tiempos ya no se solapan en una ventana pequeña.",
+              de: "Anzeige: Interlagos erscheint in den Bestenlisten nicht mehr doppelt, und die Spalten der Bestzeiten überlappen in einem kleinen Fenster nicht mehr.",
+              it: "Schermata: Interlagos non compare più due volte nelle classifiche e le colonne dei migliori tempi non si sovrappongono più in una finestra piccola.",
+              pt: "Tela: Interlagos não aparece mais duas vezes nas classificações, e as colunas dos melhores tempos não se sobrepõem mais em uma janela pequena.",
+            },
+          },
+          {
+            theme: "app",
+            text: {
               en: "Reliability: no more freeze while sessions are indexed, and a lighter start.",
               fr: "Fiabilité : plus de fenêtre figée pendant l'indexation des séances, et un démarrage plus léger.",
               es: "Fiabilidad: la ventana ya no se congela al indexar las sesiones, y el inicio es más ligero.",

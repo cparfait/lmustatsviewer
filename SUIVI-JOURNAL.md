@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-15 (retour d'un testeur) — Interlagos en double, colonnes qui se chevauchent
+
+- ⛔ Sortie de la 1.0.11 arrêtée par Cris : fabrication GitHub annulée avant l'installeur, ni brouillon ni publication. L'étiquette `v1.0.11` est restée sur `9624a88` : à déplacer sur la version corrigée, avec son accord.
+- ✅ Interlagos en double dans les classements : une séance (jeu 1.20) envoyée avec un nom en double UTF-8. Service : `fixDoubleUtf8` à la réception et dans les requêtes, migration 10 pour les séances déjà reçues. App : `fix_double_utf8` à la lecture des fichiers, migration 5 de la base locale. ⏳ Service pas encore déployé.
+- ✅ Records par circuit (`Dashboard`) : largeurs minimales par colonne (`COLS`), mesurées en 7 langues ; petite fenêtre, le tableau défile au lieu de se chevaucher.
+- Décision de Cris : les circuits moddés (Nordschleife3, Bathurst, Nurburgring 24h) **restent** dans les classements.
+- Tests : app 24926 / 0, Rust 456 / 0, service 87 / 0 (le test du bandeau attendait le nom abîmé écarté ; il est maintenant rangé avec le vrai circuit).
+
+📋 Prochaine étape : déployer le service (accord de Cris), attendre la suite des retours du testeur (ingénieur), puis relancer la sortie.
+
 ### 2026-12-15 (retours bêta 5) — Écoute du prénom et cartes de voix (D-83, point 11)
 
 - ✅ Bouton du prénom : « Écouter » partout ; voix absente, une fenêtre « Téléchargement de la voix de ton ingénieur » montre l'avancement, puis le prénom est dit. Même titre pour le téléchargement automatique (7 dictionnaires).
@@ -322,6 +332,7 @@
 - ⚠️ Erreur réparée : de 17 h 01 à 17 h 10, `assets.rs` portait l'empreinte allemande neuve en `version: 1`. Bêta 3 vérifiée (17 h 10) : elle contient la bonne empreinte. Les 14 voix en ligne ont été retéléchargées, toutes égales au catalogue.
 - ⚠️ Le même passage a recopié 13 voix dans le dossier de l'app, vidé par l'essai d'installation neuve de 16 h 38 : pour rejouer cet essai, les retirer de `tts/voices`. Refait par erreur à 18 h 34 après une nouvelle installation neuve, puis retiré (12 voix ; les deux téléchargées par l'app laissées). `install-local.py` accepte maintenant un nom de voix.
 - ✅ **Entraînement arrêté, les 14 voix en ligne sont les définitives.** Page d'écoute à l'aveugle `voice-train/out/comparaison-voix.html` (Nina fr 600 / 765, Derek es 615 / 880, Derek de 600 / 860, 24 phrases) ; Cris : « je ne vois pas de différences ». `queue-150.sh` arrêtée à 18 h 30, ne pas la relancer. L'objectif de 150 passages n'apporte rien d'audible au-delà de 600 époques environ.
+- 🔁 **Entraînement relancé** le 15/12 à 23 h 15 (Cris : « relance l'optimisation des voix »), ce qui annule la ligne ci-dessus : `queue-150.sh --maintenant`, reprise à Derek italien, puis Tiago et Nina en, es, de, it, pt-PT, pt-BR. Les résultats restent dans `voice-train/out/` : la v1 en ligne est figée, donc ni `assets.rs` ni l'app ne bougent. Publication éventuelle en `version: 2`, sur accord de Cris (Derek allemand à 860 gardé en `-e860`).
 - ✅ Derek allemand remis à 600, comme en ligne : `out/de_DE-derek.onnx` = `-e600`, extrait refait, paquet refait (977 phrases, 7 874 198 octets, sha256 `f2e641da3e52efd39b03a8a5f1d8faad31d5aa7fc683a06be674232c970a26b0`). La 860 reste en `-e860` ; Derek italien interrompu, point de contrôle gardé.
 - ✅ Ménage de C (Cris : « supprimes les dossiers inutiles ») : dix anciens dossiers de fabrication Rust supprimés dans `C:/tmp` (`cargo-agent-*`, `lmu-csp-target`, `lmu-radio-target`, `lmu_check_target`, `__DEV__/lmu-target-test`), 139 Go récupérés. L'app se fabrique dans `src-tauri/target`, nulle part ailleurs.
 - ✅ **Fabrication Rust réparée.** Après le vidage de `target/`, `ring`, `lzma-sys`, `hidapi` et `libduckdb-sys` ne se fabriquaient plus (cl D8050, lib 1104). Cause : le dossier du projet porte une étiquette Windows d'**intégrité faible** héritée par son contenu (plus un refus « supprimer les enfants » et un identifiant `S-1-4-518052925-…`, sans doute posés par le bac à sable d'un outil, à confirmer) ; un `build_script_build` lancé d'ici tourne avec des droits réduits. Bitdefender hors de cause (exception de `target` retirée par Cris, sans effet).

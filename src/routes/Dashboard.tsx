@@ -658,6 +658,13 @@ export function Dashboard() {
   );
 }
 
+/**
+ * Largeur minimale de chaque colonne (px) pour que rien ne déborde sur la voisine, dans toutes
+ * les langues. Plus large, tout s'étire en proportion ; plus étroit, le tableau défile.
+ */
+const COLS = [66, 70, 98, 118, 96, 32, 204, 130, 96, 58, 58, 58, 84, 86, 110, 54, 112, 56];
+const COLS_MIN_W = COLS.reduce((a, b) => a + b, 0);
+
 // ── Groupe circuit + ses lignes ──────────────────────────────────────────────
 
 function DashboardGroup({
@@ -723,26 +730,11 @@ function DashboardGroup({
         )}
       </div>
       {!collapsed && (
-        <Table className="w-full text-xs table-fixed min-w-[1100px]">
+        <Table className="w-full text-xs table-fixed" style={{ minWidth: COLS_MIN_W }}>
           <colgroup>
-              <col className="w-[3.5%]" />
-              <col className="w-[3.5%]" />
-              <col className="w-[6%]" />
-              <col className="w-[5%]" />
-              <col className="w-[4.5%]" />
-              <col className="w-[2.5%]" />
-              <col className="w-[13%]" />
-              <col className="w-[10%]" />
-              <col className="w-[7%]" />
-              <col className="w-[4.5%]" />
-              <col className="w-[4.5%]" />
-              <col className="w-[4.5%]" />
-              <col className="w-[7%]" />
-              <col className="w-[5%]" />
-              <col className="w-[4%]" />
-              <col className="w-[5%]" />
-              <col className="w-[6.5%]" />
-              <col className="w-[9%]" />
+            {COLS.map((w, i) => (
+              <col key={i} style={{ width: `${(100 * w) / COLS_MIN_W}%` }} />
+            ))}
           </colgroup>
           <TableHeader>
               <TableRow className="border-primary/40">
@@ -922,7 +914,8 @@ function DashboardRow({
         />
       </TableCell>
       <TableCell
-        className="px-2 py-1 font-medium whitespace-nowrap cursor-pointer hover:text-primary"
+        className="px-2 py-1 font-medium truncate cursor-pointer hover:text-primary"
+        title={l.car}
         onClick={() => onCellFilter("car", l.car)}
       >
         {l.car}

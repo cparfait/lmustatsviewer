@@ -20,7 +20,7 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { z } from "zod";
-import { SessionBatchSchema } from "../../shared/src/session.js";
+import { SessionBatchSchema, fixDoubleUtf8 } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
 import {
   DEFAULT_INGEST,
@@ -145,8 +145,8 @@ function clientIp(c: Context): string {
 }
 
 const comboQuery = z.object({
-  track: z.string().min(1).max(120),
-  course: z.string().min(1).max(120),
+  track: z.string().min(1).max(120).transform(fixDoubleUtf8),
+  course: z.string().min(1).max(120).transform(fixDoubleUtf8),
   // Absent ou « all » = toutes les classes (classement général du circuit).
   class: z.string().min(1).max(32).optional(),
   // Une version (« 1.42 »), une liste (« 1.42,1.41 ») ou « all ».

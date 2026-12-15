@@ -715,6 +715,17 @@ const MIGRATIONS: &[&[&str]] = &[
             first_seen   INTEGER NOT NULL DEFAULT 0
         )",
     ],
+    // 5 — Interlagos lu en double UTF-8 dans d'anciens fichiers (`fix_double_utf8` répare la
+    // lecture) : les séances déjà indexées rejoignent le vrai circuit.
+    &[
+        "UPDATE xml_index SET track = replace(replace(track, 'Ã³', 'ó'), 'Ã©', 'é'),
+            track_course = replace(replace(track_course, 'Ã³', 'ó'), 'Ã©', 'é'),
+            track_event = replace(replace(track_event, 'Ã³', 'ó'), 'Ã©', 'é')
+         WHERE track LIKE '%Ã%' OR track_course LIKE '%Ã%' OR track_event LIKE '%Ã%'",
+        "UPDATE sessions SET track = replace(replace(track, 'Ã³', 'ó'), 'Ã©', 'é'),
+            track_course = replace(replace(track_course, 'Ã³', 'ó'), 'Ã©', 'é')
+         WHERE track LIKE '%Ã%' OR track_course LIKE '%Ã%'",
+    ],
 ];
 
 /// Applique les migrations au-delà de `user_version`, chacune dans sa
@@ -993,6 +1004,23 @@ mod open_tests {
 
     fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
         conn.prepare(&format!("SELECT {column} FROM {table} LIMIT 0")).is_ok()
+    }
+
+    /// Séances d'Interlagos indexées sous un nom en double UTF-8 : rendues au vrai circuit.
+    #[test]
+    fn migration_repairs_double_encoded_interlagos() {
+        let conn = open_test_db();
+        run_migrations(&conn, &MIGRATIONS[..4]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime, track, track_course) VALUES (1, 'a', 'a', 0, 'AutÃ³dromo JosÃ© Carlos Pace', 'Fuji');
+             INSERT INTO sessions (xml_id, session_type, track, track_course) VALUES (1, 'Race', 'AutÃ³dromo JosÃ© Carlos Pace', 'AutÃ³dromo JosÃ© Carlos Pace');",
+        )
+        .unwrap();
+        run_migrations(&conn, MIGRATIONS).unwrap();
+        let good = "Autódromo José Carlos Pace";
+        let one = |sql: &str| conn.query_row(sql, [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap();
+        assert_eq!(one("SELECT track, track_course FROM xml_index"), (good.into(), "Fuji".into()));
+        assert_eq!(one("SELECT track, track_course FROM sessions"), (good.into(), good.into()));
     }
 
     /// Base ancienne (colonnes manquantes, rang 0) : amenée à l'état courant, rang

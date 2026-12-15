@@ -49,6 +49,7 @@ pub mod audio_duck;
 pub mod game_voices_mute;
 pub mod frame_gate;
 pub mod game_replay;
+pub mod vcr;
 pub mod game_diag;
 #[cfg(test)]
 mod api_drift;

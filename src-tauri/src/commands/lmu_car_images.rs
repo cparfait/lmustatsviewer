@@ -47,6 +47,10 @@ pub struct CatalogCar {
     /// Nom du `.veh` sans extension : clé des images de l'interface du jeu.
     pub veh: String,
     pub labels: Vec<String>,
+    /// `fullPathTree` : « WEC 2026, Hypercar, BMW M Hybrid V8 » (= `Category` des résultats).
+    pub category: String,
+    /// Classe telle que l'écrivent les fichiers de résultats (« Hyper », « GT3 »…).
+    pub class: String,
 }
 
 #[derive(Default)]
@@ -134,7 +138,12 @@ pub fn parse_catalog(v: &Value) -> Vec<CatalogCar> {
             let name = it.get("name").and_then(Value::as_str);
             labels.extend([display, name].into_iter().flatten().map(str::to_string));
             labels.retain(|l| !l.trim().is_empty());
-            Some(CatalogCar { veh, labels })
+            let category = it.get("fullPathTree").and_then(Value::as_str).unwrap_or("").to_string();
+            let class = match category.split(',').nth(1).map(str::trim) {
+                Some("Hypercar") => "Hyper".to_string(),
+                _ => it.pointer("/classes/0").and_then(Value::as_str).unwrap_or("").to_string(),
+            };
+            Some(CatalogCar { veh, labels, category, class })
         })
         .collect()
 }
@@ -243,6 +252,14 @@ fn load_catalog(client: &reqwest::blocking::Client) -> Option<Vec<CatalogCar>> {
     }
     with_state(|s| s.catalog = Some(cars.clone()));
     Some(cars)
+}
+
+/// Catalogue des voitures du jeu, s'il est lancé et prêt à répondre (lu une fois par lancement).
+pub fn game_catalog() -> Option<Vec<CatalogCar>> {
+    if !crate::commands::lmu_rest::one_off_read_allowed_now() {
+        return with_state(|s| s.catalog.clone()).flatten();
+    }
+    load_catalog(&client()?)
 }
 
 fn fetch_from_game(dir: &Path, key: &str, car_name: &str) -> Option<String> {

@@ -471,6 +471,17 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "app",
             text: {
+              en: "Game replays: filters, select all or only the filtered ones, and Interlagos replays can be watched again. Your car and finishing position are read from the replay when the results file is gone.",
+              fr: "Replays du jeu : filtres, sélection de tous les replays ou des seuls filtrés, et ceux d'Interlagos se lancent à nouveau. Ta voiture et ta place sont lues dans le replay quand le fichier de résultats n'existe plus.",
+              es: "Repeticiones del juego: filtros, selección de todas o solo de las filtradas, y las de Interlagos vuelven a abrirse. Tu coche y tu posición se leen en la repetición cuando el archivo de resultados ya no existe.",
+              de: "Replays des Spiels: Filter, Auswahl aller oder nur der gefilterten Replays, und Interlagos-Replays lassen sich wieder öffnen. Auto und Platzierung werden aus dem Replay gelesen, wenn die Ergebnisdatei fehlt.",
+              it: "Replay del gioco: filtri, selezione di tutti o solo di quelli filtrati, e quelli di Interlagos si aprono di nuovo. Auto e posizione vengono lette dal replay quando il file dei risultati non esiste più.",
+              pt: "Replays do jogo: filtros, seleção de todos ou só dos filtrados, e os de Interlagos voltam a abrir. Seu carro e sua posição são lidos no replay quando o arquivo de resultados não existe mais.",
+            },
+          },
+          {
+            theme: "app",
+            text: {
               en: "Display: Interlagos no longer appears twice in the leaderboards, and the best times table columns no longer overlap in a small window.",
               fr: "Affichage : Interlagos n'apparaît plus en double dans les classements, et les colonnes des meilleurs temps ne se chevauchent plus dans une petite fenêtre.",
               es: "Pantalla: Interlagos ya no aparece dos veces en las clasificaciones, y las columnas de mejores tiempos ya no se solapan en una ventana pequeña.",

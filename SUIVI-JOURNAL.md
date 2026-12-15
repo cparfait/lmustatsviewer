@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-16 (replays du jeu) — filtres, sélection, Interlagos lançable, résultats lus dans le replay
+
+- ✅ Demandes de Cris sur `/replays` : filtres (circuit, séance, classe, voiture, avec ou sans séance), « Tout sélectionner » ou seulement les replays filtrés, message « Lancez le jeu » en bandeau orange. Un replay masqué par le filtre ne part jamais à la Corbeille.
+- ✅ « Regarder » grisé, trois causes : la page n'interrogeait le jeu qu'à l'ouverture (elle le cherche maintenant toutes les 10 s tant qu'il est fermé) ; les replays d'Interlagos n'étaient jamais reconnus (fichier « Aut+~c3+~b3dromo… », jeu « Autódromo… ») ; un replay que le jeu ne décrit pas reste grisé (Lusail Q1 1).
+- ✅ Classement et voiture sans fichier de résultats : lus dans le `.Vcr` (`commands/vcr.rs`, format dans D-72). Position identique aux résultats pour 34 séances sur 34 en course et en qualification ; en essais, la voiture seulement. 177 replays sur 192 lus en 1,4 s.
+- ⏳ Non vérifié : la classe venue du catalogue du jeu (`/rest/race/car`) pour les voitures jamais vues dans les résultats ; lecture réelle d'un replay d'Interlagos depuis l'app.
+- Tests : app 24934 / 0, Rust 460 / 0 ; page regardée au navigateur avec des données d'essai.
+
+📋 Prochaine étape : Cris essaie la page dans l'app de dev, puis bêta 8.
+
 ### 2026-12-15 (retour d'un testeur) — Interlagos en double, colonnes qui se chevauchent
 
 - ⛔ Sortie de la 1.0.11 arrêtée par Cris : fabrication GitHub annulée avant l'installeur, ni brouillon ni publication. L'étiquette `v1.0.11` est restée sur `9624a88` : à déplacer sur la version corrigée, avec son accord.

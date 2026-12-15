@@ -35,6 +35,8 @@ export interface ReplayResult {
   car_number: number;
   finish_status: string;
   laps: number;
+  /** Lu dans le replay, faute de fichier de résultats. */
+  from_replay: boolean;
 }
 
 export interface ReplayInventory {
@@ -44,6 +46,31 @@ export interface ReplayInventory {
   total_size: number;
   settings: { record: boolean | null; save_all: boolean | null; keep_per_track: number | null };
   game_online: boolean;
+  /** En piste : le jeu n'est pas interrogé. */
+  driving: boolean;
+}
+
+/** Filtres de la page des replays (vide = tous). */
+export interface ReplayFilters {
+  track: string;
+  kind: string;
+  carClass: string;
+  car: string;
+  /** `yes` : liés à une séance de l'app ; `no` : sans séance. */
+  linked: string;
+}
+
+export const NO_REPLAY_FILTER: ReplayFilters = { track: "", kind: "", carClass: "", car: "", linked: "" };
+
+export function filterReplays(replays: GameReplay[], f: ReplayFilters): GameReplay[] {
+  return replays.filter(
+    (r) =>
+      (!f.track || r.track === f.track) &&
+      (!f.kind || r.kind === f.kind) &&
+      (!f.carClass || r.result?.car_class === f.carClass) &&
+      (!f.car || r.result?.car === f.car) &&
+      (!f.linked || (r.session_id != null) === (f.linked === "yes")),
+  );
 }
 
 export interface ReplayStatus {

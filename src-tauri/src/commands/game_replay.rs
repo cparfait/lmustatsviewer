@@ -20,14 +20,18 @@
 //! provoqué des gels chez d'autres), commandes de régie seulement quand un replay
 //! est à l'écran, suppression = Corbeille et seulement dans le dossier des replays.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
+use super::lmu_car_images::{game_catalog, veh_stem};
 use super::lmu_rest::{self, loopback_base, LMU_REST_PORT};
+use super::vcr::{self, VcrInfo};
 use crate::db::{self, DbState};
 use crate::error::AppError;
 
@@ -154,6 +158,28 @@ pub fn kind_from_name(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Nom lisible d'un replay : le jeu écrit les octets non ASCII « +~xx » dans le nom du
+/// fichier (« Aut+~c3+~b3dromo » pour « Autódromo »). Un nom sans ce code ressort tel quel.
+pub fn decode_name(raw: &str) -> String {
+    let b = raw.as_bytes();
+    let hex = |i: usize| b.get(i).and_then(|c| (*c as char).to_digit(16));
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i..].starts_with(b"+~") {
+            if let (Some(h), Some(l)) = (hex(i + 2), hex(i + 3)) {
+                out.push((h * 16 + l) as u8);
+                i += 4;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    let text = String::from_utf8(out).unwrap_or_else(|_| raw.to_string());
+    crate::xml_parser::fix_double_utf8(&text)
+}
+
 /// Circuit d'après le nom (tout ce qui précède l'étiquette de séance).
 pub fn track_from_name(name: &str) -> String {
     let parts: Vec<&str> = name.split_whitespace().collect();
@@ -180,7 +206,7 @@ pub fn kind_from_session_type(t: &str) -> &'static str {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct GameReplay {
-    /// Nom du fichier sans extension (= `replayName` du jeu).
+    /// Nom du fichier sans extension, accents remis (`decode_name`).
     pub name: String,
     pub file: String,
     pub size: u64,
@@ -197,7 +223,7 @@ pub struct GameReplay {
     pub game_playable: bool,
     /// Séance de l'app enregistrée au même moment.
     pub session_id: Option<i64>,
-    /// Résultat du joueur dans la séance liée (classement, classe, voiture).
+    /// Résultat du joueur : séance liée, sinon ce que le replay lui-même contient.
     pub result: Option<ReplayResult>,
 }
 
@@ -211,6 +237,8 @@ pub struct ReplayResult {
     pub car_number: i64,
     pub finish_status: String,
     pub laps: i64,
+    /// Lu dans le replay (pas de fichier de résultats) : ni place dans la classe, ni état d'arrivée.
+    pub from_replay: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -237,6 +265,8 @@ pub struct ReplayInventory {
     pub settings: ReplaySettings,
     /// Le jeu a répondu : les replays peuvent être lus depuis l'app.
     pub game_online: bool,
+    /// En piste : le jeu n'est pas interrogé.
+    pub driving: bool,
 }
 
 fn lmu_root(db: &DbState) -> Option<PathBuf> {
@@ -300,7 +330,7 @@ fn scan_folder(folder: &Path) -> (Vec<GameReplay>, Vec<TempFile>) {
         let file = e.file_name().to_string_lossy().to_string();
         let lower = file.to_lowercase();
         if lower.ends_with(".vcr") {
-            let name = file[..file.len() - 4].to_string();
+            let name = decode_name(&file[..file.len() - 4]);
             replays.push(GameReplay {
                 kind: kind_from_name(&name),
                 track: track_from_name(&name),
@@ -328,7 +358,8 @@ pub fn merge_game_list(replays: &mut [GameReplay], list: &Value) {
     let Some(arr) = list.as_array() else { return };
     for r in arr {
         let Some(name) = r.get("replayName").and_then(Value::as_str) else { continue };
-        if let Some(mine) = replays.iter_mut().find(|x| x.name.eq_ignore_ascii_case(name.trim())) {
+        let name = decode_name(name.trim());
+        if let Some(mine) = replays.iter_mut().find(|x| x.name.eq_ignore_ascii_case(&name)) {
             mine.game_id = r.get("id").and_then(Value::as_i64);
             mine.game_playable = r.get("metadata").is_some_and(|m| m.is_object());
             mine.started_at = r.get("timestamp").and_then(Value::as_i64);
@@ -382,9 +413,163 @@ fn attach_results(db: &DbState, replays: &mut [GameReplay]) -> Result<(), AppErr
                     car_number: row.get(5)?,
                     finish_status: row.get(6)?,
                     laps: row.get(7)?,
+                    from_replay: false,
                 })
             })
             .ok();
+    }
+    Ok(())
+}
+
+/// Voiture d'un `.VEH` : (nom affiché, classe).
+type CarInfo = (String, String);
+
+/// Voitures connues par leur `.VEH` (nom sans extension, en majuscules).
+#[derive(Default)]
+struct KnownCars {
+    exact: HashMap<String, CarInfo>,
+    /// Même numéro, même saison, même équipe (« 83_25_AFCO ») : une autre livrée de la
+    /// même voiture. `None` quand deux voitures différentes portent ce préfixe.
+    family: HashMap<String, Option<CarInfo>>,
+}
+
+/// « 83_25_AFCODD58D0A5 » → « 83_25_AFCO » (les 8 derniers caractères identifient la livrée).
+fn car_family(veh: &str) -> Option<&str> {
+    let cut = veh.len().checked_sub(8)?;
+    let (head, id) = (veh.get(..cut)?, veh.get(cut..)?);
+    (head.len() >= 6 && head.contains('_') && id.chars().all(|c| c.is_ascii_hexdigit())).then_some(head)
+}
+
+impl KnownCars {
+    fn add(&mut self, veh: &str, car: CarInfo) {
+        let veh = veh.to_ascii_uppercase();
+        if car.0.is_empty() || self.exact.contains_key(&veh) {
+            return;
+        }
+        if let Some(f) = car_family(&veh) {
+            self.family
+                .entry(f.to_string())
+                .and_modify(|c| {
+                    if c.as_ref() != Some(&car) {
+                        *c = None;
+                    }
+                })
+                .or_insert_with(|| Some(car.clone()));
+        }
+        self.exact.insert(veh, car);
+    }
+
+    fn find(&self, veh: &str) -> Option<CarInfo> {
+        let veh = veh.to_ascii_uppercase();
+        self.exact.get(&veh).cloned().or_else(|| self.family.get(car_family(&veh)?)?.clone())
+    }
+}
+
+/// Voitures du catalogue du jeu, gardées pour les lire aussi jeu fermé.
+const CARS_FILE: &str = "replay-cars.json";
+
+fn known_cars(db: &DbState, data_dir: Option<&Path>) -> Result<KnownCars, AppError> {
+    let mut known = KnownCars::default();
+    let conn = db::get_conn(db)?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT DISTINCT veh_file, CASE WHEN unique_car_name <> '' THEN unique_car_name ELSE car_type END, car_class
+             FROM results WHERE veh_file <> '' ORDER BY id DESC",
+        )
+        .map_err(|e| AppError::Database(format!("replays: {e}")))?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+        .map_err(|e| AppError::Database(format!("replays: {e}")))?;
+    for (file, car, class) in rows.flatten() {
+        if let Some(veh) = veh_stem(&file) {
+            known.add(&veh, (car, class));
+        }
+    }
+    let saved: HashMap<String, CarInfo> = data_dir
+        .and_then(|d| std::fs::read_to_string(d.join(CARS_FILE)).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    for (veh, car) in saved {
+        known.add(&veh, car);
+    }
+    Ok(known)
+}
+
+/// Demande au jeu ses voitures et les garde sur le disque.
+fn learn_cars_from_game(known: &mut KnownCars, data_dir: Option<&Path>) {
+    let Some(catalog) = game_catalog() else { return };
+    let cars: HashMap<String, CarInfo> = catalog
+        .into_iter()
+        .filter(|c| !c.category.is_empty())
+        .filter_map(|c| {
+            let model = c.labels.first()?;
+            Some((c.veh.to_ascii_uppercase(), (crate::models::compute_unique_car_name(model, &c.category), c.class)))
+        })
+        .collect();
+    for (veh, car) in &cars {
+        known.add(veh, car.clone());
+    }
+    if let (Some(dir), Ok(json)) = (data_dir, serde_json::to_string(&cars)) {
+        // Simple confort hors ligne : un échec d'écriture n'empêche rien.
+        let _ = std::fs::write(dir.join(CARS_FILE), json);
+    }
+}
+
+/// Contenu déjà lu, par fichier (taille et date) : la page se relit toutes les 10 s.
+type Contents = HashMap<PathBuf, (u64, i64, Option<VcrInfo>)>;
+static CONTENTS: Mutex<Option<Contents>> = Mutex::new(None);
+
+fn contents(path: &Path, size: u64, date: i64) -> Option<VcrInfo> {
+    if let Some((s, d, info)) = CONTENTS.lock().ok().and_then(|g| g.as_ref()?.get(path).cloned()) {
+        if (s, d) == (size, date) {
+            return info;
+        }
+    }
+    let info = vcr::read(path);
+    if let Ok(mut g) = CONTENTS.lock() {
+        g.get_or_insert_with(HashMap::new).insert(path.to_path_buf(), (size, date, info.clone()));
+    }
+    info
+}
+
+/// Résultat tiré du replay. La position n'est donnée qu'en course et en qualification :
+/// en essais, les pilotes partis sortent du classement (relevé : 3 erreurs sur 5).
+fn result_from_contents(info: &VcrInfo, player: &str, kind: Option<&str>, car: Option<CarInfo>) -> Option<ReplayResult> {
+    let me = info.car_of(player)?;
+    let ranked = matches!(kind, Some("race" | "qualify"));
+    let position = if ranked { info.position_of(me.slot).unwrap_or(0) } else { 0 };
+    let (car, car_class) = car.unwrap_or_default();
+    Some(ReplayResult {
+        position: position as i64,
+        participants: if position > 0 { info.order.len() as i64 } else { 0 },
+        car_class,
+        car,
+        car_number: me.number.parse().unwrap_or(0),
+        from_replay: true,
+        ..Default::default()
+    })
+}
+
+/// Complète les replays sans séance avec ce que leur fichier contient.
+fn attach_contents(db: &DbState, folder: &Path, data_dir: Option<&Path>, replays: &mut [GameReplay], game_online: bool) -> Result<(), AppError> {
+    let player = db::config_get(db, "player_name")?.unwrap_or_default();
+    if player.trim().is_empty() || replays.iter().all(|r| r.result.is_some()) {
+        return Ok(());
+    }
+    let mut known = known_cars(db, data_dir)?;
+    let found: Vec<(usize, VcrInfo)> = replays
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.result.is_none())
+        .filter_map(|(i, r)| Some((i, contents(&folder.join(&r.file), r.size, r.ended_at)?)))
+        .collect();
+    let unknown = |k: &KnownCars| found.iter().any(|(_, v)| v.car_of(&player).is_some_and(|c| k.find(&c.veh).is_none()));
+    if game_online && unknown(&known) {
+        learn_cars_from_game(&mut known, data_dir);
+    }
+    for (i, info) in &found {
+        let car = info.car_of(&player).and_then(|c| known.find(&c.veh));
+        replays[*i].result = result_from_contents(info, &player, replays[*i].kind, car);
     }
     Ok(())
 }
@@ -408,13 +593,15 @@ fn session_stamps(db: &DbState, from: i64, to: i64) -> Result<Vec<SessionStamp>,
         .collect())
 }
 
-fn inventory(db: &DbState, ask_game: bool) -> Result<ReplayInventory, AppError> {
+/// `data_dir` : lire aussi le contenu des replays sans séance (page des replays).
+fn inventory(db: &DbState, ask_game: bool, data_dir: Option<&Path>) -> Result<ReplayInventory, AppError> {
     let root = lmu_root(db);
     let settings = root.as_deref().and_then(settings_json);
     let folder = root.as_deref().map(|r| replay_folder(r, settings.as_ref()));
     let (mut replays, temp_files) = folder.as_deref().map(scan_folder).unwrap_or_default();
     let mut game_online = false;
-    if ask_game && require_not_driving().is_ok() {
+    let driving = require_not_driving().is_err();
+    if ask_game && !driving {
         if let Ok(list) = get_json(ROUTE_LIST, Duration::from_secs(8)) {
             merge_game_list(&mut replays, &list);
             game_online = true;
@@ -424,6 +611,10 @@ fn inventory(db: &DbState, ask_game: bool) -> Result<ReplayInventory, AppError> 
         let stamps = session_stamps(db, min, max)?;
         link_sessions(&mut replays, &stamps);
         attach_results(db, &mut replays)?;
+        // En piste, pas de lecture de fichiers : la page attend le retour au garage.
+        if let (Some(f), Some(_), false) = (folder.as_deref(), data_dir, driving) {
+            attach_contents(db, f, data_dir, &mut replays, game_online)?;
+        }
     }
     let total_size = replays.iter().map(|r| r.size).sum::<u64>() + temp_files.iter().map(|t| t.size).sum::<u64>();
     Ok(ReplayInventory {
@@ -433,6 +624,7 @@ fn inventory(db: &DbState, ask_game: bool) -> Result<ReplayInventory, AppError> 
         total_size,
         settings: replay_settings(settings.as_ref()),
         game_online,
+        driving,
     })
 }
 
@@ -440,14 +632,15 @@ fn inventory(db: &DbState, ask_game: bool) -> Result<ReplayInventory, AppError> 
 /// identifiants de lecture (jamais en roulant).
 #[tauri::command]
 pub async fn game_replays(ask_game: bool, app: AppHandle) -> Result<ReplayInventory, AppError> {
-    blocking(move || inventory(&app.state::<DbState>(), ask_game)).await
+    let dir = app.path().app_data_dir().map_err(|e| AppError::Internal(format!("replays: {e}")))?;
+    blocking(move || inventory(&app.state::<DbState>(), ask_game, Some(&dir))).await
 }
 
 /// Le replay d'une séance de l'app, s'il existe encore.
 #[tauri::command]
 pub async fn game_replay_for_session(session_id: i64, app: AppHandle) -> Result<Option<GameReplay>, AppError> {
     blocking(move || {
-        let found = inventory(&app.state::<DbState>(), true)?.replays.into_iter().find(|r| r.session_id == Some(session_id));
+        let found = inventory(&app.state::<DbState>(), true, None)?.replays.into_iter().find(|r| r.session_id == Some(session_id));
         Ok(found)
     })
     .await
@@ -791,6 +984,58 @@ mod tests {
         let list = serde_json::json!([{ "id": 4, "replayName": "Watkins Glen International R1 3", "metadata": { "session": "RACE" } }]);
         merge_game_list(&mut r, &list);
         assert!(r[0].game_playable);
+    }
+
+    #[test]
+    fn accents_written_as_bytes_in_the_file_name_are_restored() {
+        // Relevé du 2026-12-15 (Interlagos).
+        let name = decode_name("Aut+~c3+~b3dromo Jos+~c3+~a9 Carlos Pace Q1 2");
+        assert_eq!(name, "Autódromo José Carlos Pace Q1 2");
+        assert_eq!(track_from_name(&name), "Autódromo José Carlos Pace");
+        for same in ["Paul Ricard - ELMS Q1 2", "Essai +~zz", "fin +~c", "+~ff seul"] {
+            assert_eq!(decode_name(same), same);
+        }
+        for game in ["Aut+~c3+~b3dromo Jos+~c3+~a9 Carlos Pace Q1 2", "Autódromo José Carlos Pace Q1 2"] {
+            let mut r = vec![replay(&name, 1)];
+            merge_game_list(&mut r, &serde_json::json!([{ "id": 7, "replayName": game, "metadata": {} }]));
+            assert_eq!(r[0].game_id, Some(7), "lisible quel que soit le nom donné par le jeu");
+        }
+    }
+
+    #[test]
+    fn a_replay_without_results_gives_car_and_position() {
+        let car = |slot, driver: &str, veh: &str| vcr::VcrCar { slot, driver: driver.into(), veh: veh.into(), number: "83".into() };
+        let info = VcrInfo { cars: vec![car(0, "Cris Tof", "83_25_AFCODD58D0A5"), car(5, "Autre", "8_26_TOYOT63257480")], order: vec![5, 0] };
+        let mut known = KnownCars::default();
+        known.add("83_25_AFCO11111111", ("Ferrari 499P".into(), "Hyper".into()));
+        known.add("12_26_WRT_11111111", ("BMW M4 LMGT3".into(), "GT3".into()));
+        known.add("12_26_WRT_22222222", ("BMW M Hybrid V8".into(), "Hyper".into()));
+        assert_eq!(known.find("83_25_afcodd58d0a5").unwrap().0, "Ferrari 499P", "autre livrée de la même voiture");
+        assert_eq!(known.find("12_26_WRT_11111111").unwrap().0, "BMW M4 LMGT3");
+        assert!(known.find("12_26_WRT_33333333").is_none(), "deux voitures possibles : on ne devine pas");
+        assert!(known.find("992S_PC").is_none());
+
+        let get = |kind| result_from_contents(&info, "Cris Tof", Some(kind), known.find("83_25_AFCODD58D0A5")).unwrap();
+        let r = get("race");
+        assert_eq!((r.position, r.participants, r.car.as_str(), r.car_class.as_str(), r.car_number), (2, 2, "Ferrari 499P", "Hyper", 83));
+        assert!(r.from_replay && r.class_position == 0 && r.finish_status.is_empty());
+        assert_eq!(get("practice").position, 0, "essais : position non fiable");
+        assert!(result_from_contents(&info, "Inconnu", Some("race"), None).is_none());
+    }
+
+    /// Contre les vrais fichiers : `LMU_REPLAYS=… cargo test --lib live_replay_contents -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "nécessite des replays du jeu"]
+    fn live_replay_contents() {
+        let dir = PathBuf::from(std::env::var("LMU_REPLAYS").unwrap());
+        let player = std::env::var("LMU_PLAYER").unwrap();
+        let t = std::time::Instant::now();
+        let (all, _) = scan_folder(&dir);
+        for r in &all {
+            let res = vcr::read(&dir.join(&r.file)).and_then(|i| result_from_contents(&i, &player, r.kind, None));
+            println!("{}|{:?}", r.file, res.map(|x| (x.position, x.participants, x.car_number)));
+        }
+        println!("{} replays, {:?}", all.len(), t.elapsed());
     }
 
     #[test]

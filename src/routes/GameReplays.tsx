@@ -2,10 +2,10 @@
  * Replays du jeu (`.Vcr`) : inventaire du dossier, place prise, lien vers la séance,
  * lecture dans le jeu et mise à la Corbeille. Voir D-72.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Clapperboard, ExternalLink, FolderOpen, Loader2, Play, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, AppWindow, Car, Clapperboard, ExternalLink, Flag, FolderOpen, Gamepad2, Loader2, Play, RefreshCw, Tag, Timer, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Modal, ModalBody, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -14,13 +14,18 @@ import { cn, formatDateTime } from "@/lib/utils";
 import { ClassBadge } from "@/components/ClassBadge";
 import { CarLogo } from "@/components/CarLogo";
 import { CarNumber } from "@/components/CarNumber";
+import { FilterField } from "@/components/FilterField";
+import { classLabel } from "@/lib/staticData";
 import { finishStatusLabel } from "@/lib/finishStatus";
 import {
+  NO_REPLAY_FILTER,
+  filterReplays,
   formatSize,
   gameReplayApi,
   gameReplayErrorKey,
   useGameReplay,
   type GameReplay,
+  type ReplayFilters,
   type ReplayInventory,
 } from "@/lib/gameReplay";
 
@@ -30,6 +35,9 @@ const KIND_KEYS = {
   warmup: "gameReplay.kindWarmup",
   race: "gameReplay.kindRace",
 } as const;
+
+/** Jeu fermé : on regarde s'il a démarré, pour activer « Regarder » sans recharger la page. */
+const GAME_POLL_MS = 10_000;
 
 export default function GameReplays() {
   const { t } = useTranslation();
@@ -41,8 +49,13 @@ export default function GameReplays() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<string[] | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const [filters, setFilters] = useState<ReplayFilters>(NO_REPLAY_FILTER);
+  const busyRef = useRef(false);
+
+  const load = useCallback((silent = false) => {
+    if (silent && busyRef.current) return;
+    busyRef.current = true;
+    if (!silent) setLoading(true);
     gameReplayApi
       .inventory(true)
       .then((i) => {
@@ -50,10 +63,46 @@ export default function GameReplays() {
         setError(null);
         setSelected((s) => new Set([...s].filter((f) => i.replays.some((r) => r.file === f))));
       })
-      .catch((e) => setError(gameReplayErrorKey(e)))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!silent) setError(gameReplayErrorKey(e));
+      })
+      .finally(() => {
+        busyRef.current = false;
+        if (!silent) setLoading(false);
+      });
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
+
+  const offline = inv != null && !inv.game_online;
+  useEffect(() => {
+    if (!offline) return;
+    const id = setInterval(() => {
+      if (!document.hidden) load(true);
+    }, GAME_POLL_MS);
+    return () => clearInterval(id);
+  }, [offline, load]);
+  // Le jeu a été fermé entre-temps : la page le constate au lieu de garder des boutons actifs.
+  useEffect(() => {
+    if (watchError === "gameReplay.errNoGame") load(true);
+  }, [watchError, load]);
+
+  const setFilter = (k: keyof ReplayFilters) => (v: string) => setFilters((f) => ({ ...f, [k]: v }));
+  const filtered = Object.values(filters).some(Boolean);
+  const shown = useMemo(() => filterReplays(inv?.replays ?? [], filters), [inv, filters]);
+  const choices = useMemo(() => {
+    const all = inv?.replays ?? [];
+    const uniq = (v: (string | null | undefined)[]) => [...new Set(v.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
+    return {
+      tracks: uniq(all.map((r) => r.track)),
+      kinds: (Object.keys(KIND_KEYS) as (keyof typeof KIND_KEYS)[]).filter((k) => all.some((r) => r.kind === k)),
+      classes: uniq(all.map((r) => r.result?.car_class)),
+      cars: uniq(all.map((r) => r.result?.car)),
+    };
+  }, [inv]);
+  // Seuls les replays affichés comptent : un replay masqué par le filtre ne part jamais à la Corbeille.
+  const picked = useMemo(() => shown.filter((r) => selected.has(r.file)), [shown, selected]);
+  const allPicked = shown.length > 0 && picked.length === shown.length;
+  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(shown.map((r) => r.file)));
 
   const linked = useMemo(() => inv?.replays.filter((r) => r.session_id != null).length ?? 0, [inv]);
 
@@ -100,7 +149,7 @@ export default function GameReplays() {
           <p className="text-sm text-muted-foreground">{t("gameReplay.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" className="gap-1.5" onClick={load} disabled={loading}>
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => load()} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> {t("gameReplay.refresh")}
           </Button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void reveal()} disabled={!inv?.folder}>
@@ -173,8 +222,65 @@ export default function GameReplays() {
         </div>
       )}
 
-      {inv && !inv.game_online && inv.replays.length > 0 && (
-        <p className="text-sm text-muted-foreground">{t("gameReplay.offlineHint")}</p>
+      {offline && inv.replays.length > 0 && (
+        <div role="status" className="flex items-center gap-3 rounded-lg border border-amber-500/60 bg-amber-500/15 px-4 py-3 text-sm font-semibold text-amber-700 dark:text-amber-300">
+          <Gamepad2 className="h-5 w-5 shrink-0" />
+          <span>{t(inv.driving ? "gameReplay.errDriving" : "gameReplay.offlineHint")}</span>
+        </div>
+      )}
+
+      {inv && inv.replays.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterField
+            icon={Flag}
+            label={t("sessions.fCircuit")}
+            value={filters.track}
+            onChange={setFilter("track")}
+            options={[{ value: "", label: t("sessions.allTracks") }, ...choices.tracks.map((v) => ({ value: v, label: v }))]}
+          />
+          <FilterField
+            icon={Timer}
+            label={t("gameReplay.colKind")}
+            value={filters.kind}
+            onChange={setFilter("kind")}
+            options={[{ value: "", label: t("sessions.allTypes") }, ...choices.kinds.map((k) => ({ value: k, label: t(KIND_KEYS[k]) }))]}
+          />
+          {choices.classes.length > 0 && (
+            <FilterField
+              icon={Tag}
+              label={t("sessions.fClass")}
+              value={filters.carClass}
+              onChange={setFilter("carClass")}
+              options={[{ value: "", label: t("sessions.allClasses") }, ...choices.classes.map((c) => ({ value: c, label: classLabel(c) }))]}
+            />
+          )}
+          {choices.cars.length > 0 && (
+            <FilterField
+              icon={Car}
+              label={t("sessions.fCar")}
+              value={filters.car}
+              onChange={setFilter("car")}
+              className="max-w-[260px]"
+              options={[{ value: "", label: t("sessions.allCars") }, ...choices.cars.map((c) => ({ value: c, label: c }))]}
+            />
+          )}
+          <FilterField
+            icon={AppWindow}
+            label={t("gameReplay.colSession")}
+            value={filters.linked}
+            onChange={setFilter("linked")}
+            options={[
+              { value: "", label: t("sessions.allTracks") },
+              { value: "yes", label: t("gameReplay.linkedYes") },
+              { value: "no", label: t("gameReplay.linkedNo") },
+            ]}
+          />
+          {filtered && (
+            <Button size="sm" variant="ghost" className="h-7 gap-1" onClick={() => setFilters(NO_REPLAY_FILTER)}>
+              <X className="h-3.5 w-3.5" /> {t("sessions.clearFilters")}
+            </Button>
+          )}
+        </div>
       )}
 
       {inv && inv.replays.length === 0 && !loading && (
@@ -189,19 +295,37 @@ export default function GameReplays() {
 
       {inv && inv.replays.length > 0 && (
         <Card>
-          {selected.size > 0 && (
-            <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-sm">
-              <span>{t("gameReplay.selected", { n: selected.size })}</span>
-              <Button size="sm" variant="outline" onClick={() => setConfirm([...selected])}>
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {t("gameReplay.toTrash")}
-              </Button>
-            </div>
-          )}
+          <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-sm">
+            <Button size="sm" variant="outline" onClick={toggleAll} disabled={shown.length === 0}>
+              {allPicked ? t("gameReplay.selectNone") : t(filtered ? "gameReplay.selectShown" : "gameReplay.selectAll", { n: shown.length })}
+            </Button>
+            {picked.length > 0 && (
+              <>
+                <span>
+                  {t("gameReplay.selected", { n: picked.length })} ({formatSize(picked.reduce((a, r) => a + r.size, 0), t("gameReplay.unitMb"), t("gameReplay.unitGb"))})
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setConfirm(picked.map((r) => r.file))}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {t("gameReplay.toTrash")}
+                </Button>
+              </>
+            )}
+          </div>
           <CardContent className="overflow-x-auto p-0">
             <Table className="text-xs">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-8" />
+                  <TableHead className="w-8">
+                    <input
+                      type="checkbox"
+                      aria-label={t("gameReplay.selectAll", { n: shown.length })}
+                      checked={allPicked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = picked.length > 0 && !allPicked;
+                      }}
+                      onChange={toggleAll}
+                      className="h-3.5 w-3.5 accent-primary"
+                    />
+                  </TableHead>
                   <TableHead>{t("gameReplay.colReplay")}</TableHead>
                   <TableHead>{t("gameReplay.colKind")}</TableHead>
                   <TableHead>{t("gameReplay.colResult")}</TableHead>
@@ -213,7 +337,14 @@ export default function GameReplays() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {inv.replays.map((r: GameReplay, i) => {
+                {shown.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
+                      {t("gameReplay.noMatch")}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {shown.map((r: GameReplay, i) => {
                   const busy = phase === "loading" && loadedName === r.name;
                   const onScreen = phase === "ready" && loadedName === r.name;
                   return (
@@ -233,10 +364,10 @@ export default function GameReplays() {
                       </TableCell>
                       <TableCell>{r.kind ? t(KIND_KEYS[r.kind]) : "—"}</TableCell>
                       <TableCell className="whitespace-nowrap">
-                        {r.result && r.result.position > 0 ? (
-                          <div className="flex items-center gap-2">
+                        {r.result && (r.result.position > 0 || r.result.car_class) ? (
+                          <div className="flex items-center gap-2" title={r.result.from_replay ? t("gameReplay.fromReplay") : undefined}>
                             <span className="font-semibold tabular-nums">
-                              P{r.result.position}
+                              {r.result.position > 0 ? `P${r.result.position}` : "—"}
                               <span className="font-normal text-muted-foreground">
                                 {r.result.participants > 0 ? ` / ${r.result.participants}` : ""}
                               </span>
@@ -249,7 +380,7 @@ export default function GameReplays() {
                                 )}
                               </span>
                             )}
-                            {r.result.finish_status && r.result.finish_status !== "Finished Normally" && (
+                            {r.result.finish_status && !["Finished Normally", "None"].includes(r.result.finish_status) && (
                               <span className="text-mini text-amber-500">{finishStatusLabel(r.result.finish_status, t)}</span>
                             )}
                           </div>
@@ -258,10 +389,10 @@ export default function GameReplays() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {r.result && r.result.car ? (
+                        {r.result && (r.result.car || r.result.car_number > 0) ? (
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
                             {r.result.car_number > 0 && <CarNumber n={r.result.car_number} />}
-                            <CarLogo carName={r.result.car} className="h-5 w-5 shrink-0 object-contain opacity-80" />
+                            {r.result.car && <CarLogo carName={r.result.car} className="h-5 w-5 shrink-0 object-contain opacity-80" />}
                             <span className="font-medium">{r.result.car}</span>
                           </div>
                         ) : (

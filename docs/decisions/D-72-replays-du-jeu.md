@@ -84,3 +84,18 @@ s'appelle donc « Replays du jeu ».
 - L'heure de lecture ne s'affiche que si la mémoire partagée la suit.
 - Pas de bouton ±10 s : il faudrait cette heure.
 - Quitter le replay depuis l'app n'est pas testé.
+
+**Contenu du `.Vcr` (2026-12-16).** Demande de Cris : retrouver le classement et la voiture quand le
+fichier de résultats n'existe plus.
+
+- **Nom du fichier** : le jeu y écrit les accents en octets (« +~c3+~b3 » pour « ó »), mais sa liste
+  donne le vrai nom. `decode_name` s'applique aux deux, sinon le replay n'est jamais lançable.
+- **Pied de fichier** (position à `IRSR` + 8) : une fiche par voiture, avec pilote, `.VEH`, équipe et
+  numéro. Le `.VEH` est celui du fichier de résultats ; il donne la voiture et la classe par les
+  séances déjà lues, par une autre livrée (même numéro, saison et équipe), ou par le catalogue du jeu.
+- **Événement 48** : ordre courant des voitures. Le dernier est l'ordre final, contrôlé contre 34
+  fichiers de résultats (course et qualification). Il est à moins de 1 Mo de la fin : seule la fin est lue.
+- **Pas affiché** : la place dans la classe et l'état d'arrivée (absents), la position en essais
+  (les pilotes partis sortent du classement).
+- **Garde-fou** : aucun fichier lu quand le joueur est en piste.
+- **Limite** : format non documenté ; un format inconnu laisse simplement des tirets.

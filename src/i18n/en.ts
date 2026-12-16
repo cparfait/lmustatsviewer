@@ -6358,6 +6358,7 @@ export default {
     title: "Pit stops of the whole field",
   },
   gameReplay: {
+    switching: "Closing the current replay, then opening the new one.",
     fromReplay: "Read from the replay: the results file of this session no longer exists.",
     selectAll: "Select all ({{n}})",
     selectShown: "Select filtered replays ({{n}})",

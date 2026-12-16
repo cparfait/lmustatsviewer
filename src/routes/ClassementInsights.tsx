@@ -662,7 +662,7 @@ function CarDetail({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label={t("insights.tileRank")} value={`${rank + 1} / ${view.cars.length}`} sub={carClass} icon={Trophy} />
+        <Tile label={t("insights.tileRank")} value={`${rank + 1} / ${view.cars.length}`} sub={classLabel(carClass)} icon={Trophy} />
         <Tile label={t("insights.avg")} value={fmtGapPct(me.avg_pct, t("insights.fastest"))} sub={t("insights.avgTip")} icon={Target} />
         <Tile
           label={t("insights.tileCarWins")}
@@ -786,7 +786,7 @@ export function CarIndexTab() {
   const opts = trackOptions(cls ? (single ?? index[cls]?.layouts ?? []) : Object.values(index).flatMap((d) => d.layouts), fTrack);
   const carOptions = useMemo(() => {
     const group = (c: string) => ({
-      label: c,
+      label: classLabel(c),
       options: (index[c]?.cars ?? [])
         .map((x) => x.car_model)
         .sort((a, b) => a.localeCompare(b))

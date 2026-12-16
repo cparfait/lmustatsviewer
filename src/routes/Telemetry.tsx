@@ -28,6 +28,7 @@ import { usePageState, useChangeEffect, useDropStaleChoice } from "@/lib/usePage
 import { formatDateTime, formatTime } from "@/lib/utils";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
 import { LMU_TELEMETRY_GUIDE_URL, TelemetryGuideButton } from "@/components/telemetry/TelemetryGuide";
+import { classLabel } from "@/lib/staticData";
 
 const PAGE_SIZE_KEY = "telemetry-page-size";
 
@@ -298,7 +299,7 @@ export function Telemetry() {
               }}
               options={[
                 { value: "", label: t("sessions.allClasses") },
-                ...options.classes.map((c) => ({ value: c, label: c })),
+                ...options.classes.map((c) => ({ value: c, label: classLabel(c) })),
               ]}
             />
             <FilterField

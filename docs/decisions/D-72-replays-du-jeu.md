@@ -99,3 +99,17 @@ fichier de résultats n'existe plus.
   (les pilotes partis sortent du classement).
 - **Garde-fou** : aucun fichier lu quand le joueur est en piste.
 - **Limite** : format non documenté ; un format inconnu laisse simplement des tirets.
+
+**Changer de replay (2026-12-16).** Demande de Cris : un clic ne doit pas rester sans effet quand un
+replay est déjà ouvert.
+
+- `POST /navigation/action/NAV_TO_MAIN_MENU` quitte le replay ; menu principal de retour en 3 à 6 s,
+  puis `play/{id}` fonctionne (4 changements réels réussis, environ 30 s chacun).
+- **Garde-fou** : dans une séance, cette commande l'abandonnerait. `navigation/state` est relu juste
+  avant ; rien n'est envoyé si ce n'est pas un replay, ou si un chargement est en cours.
+- **Quel replay est à l'écran** : pilotes de `watch/standings` comparés au pied du `.Vcr` (94 % pour
+  le bon, 6 % pour le suivant). Même plateau dans deux replays, ou fichier illisible : le dernier
+  ouvert par l'app décide, sinon le bon replay est rouvert.
+- Pendant un chargement, `settingMode` quitte un instant `SETTING_REPLAY_PLAYBACK` : ce n'est pas la
+  fin du replay.
+- Remplace « pas d'ouverture si un replay est déjà à l'écran » et « quitter n'est pas testé ».

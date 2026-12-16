@@ -65,7 +65,7 @@ import { LiveCoachPanel } from "@/components/AICoachPanel";
 import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
 import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
-import { classSolidColor, liveClassColor, liveClassKey } from "@/lib/staticData";
+import { classLabel, classSolidColor, liveClassColor, liveClassKey } from "@/lib/staticData";
 import { toast, toastSuccess, toastError, confirmDialog } from "@/stores/dialogs";
 import { computeStrategy, type StrategySnapshot, lapsBehindLeader } from "@/lib/strategy";
 import { playerClassPosition } from "@/lib/livePosition";
@@ -2636,7 +2636,7 @@ function TrackMap({ data }: { data: LiveData }) {
                   strokeWidth={picked ? 5 : 3}
                 >
                   <title>
-                    P{s.position} {s.driver} — {s.vehicle_class}
+                    P{s.position} {s.driver} — {classLabel(s.vehicle_class)}
                   </title>
                 </circle>
                 <text x={x} y={y + (s.is_player ? 7 : 5)} textAnchor="middle" fontSize={s.is_player ? 22 : 15} fontWeight="bold" fill="#0A0E1A" pointerEvents="none">

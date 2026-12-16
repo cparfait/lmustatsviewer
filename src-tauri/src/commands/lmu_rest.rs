@@ -575,6 +575,11 @@ pub fn replay_playback() -> bool {
     REPLAY_PLAYBACK.load(Ordering::Relaxed)
 }
 
+/// Le replay vient d'être quitté par l'app : ne pas attendre le prochain relevé.
+pub fn replay_left() {
+    REPLAY_PLAYBACK.store(false, Ordering::Relaxed);
+}
+
 /// `sessions/GetGameState`.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct GameState {

@@ -6356,6 +6356,7 @@ export default {
     title: "Paragens nas boxes de toda a grelha",
   },
   gameReplay: {
+    switching: "O replay atual vai fechar e o novo abre a seguir.",
     fromReplay: "Lido no replay: o ficheiro de resultados desta sessão já não existe.",
     selectAll: "Selecionar tudo ({{n}})",
     selectShown: "Selecionar os filtrados ({{n}})",

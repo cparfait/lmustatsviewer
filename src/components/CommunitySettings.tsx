@@ -28,6 +28,7 @@ import { gapTone } from "@/lib/gapTone";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { confirmDialog, toast, toastError, toastSuccess } from "@/stores/dialogs";
+import { classLabel } from "@/lib/staticData";
 
 /** `speech={false}` : fenêtre muette (aperçu des données envoyées, activation du partage). */
 function Modal({
@@ -685,7 +686,7 @@ function ActivateDialog({
       <Modal title={title} onClose={onClose} speech={false}>
         {variant === "record" && combo && (
           <p className="mb-3 text-sm font-semibold">
-            {t("community.recordHook", { time: formatTime(combo.best), track: combo.track_course, cls: combo.car_class })}
+            {t("community.recordHook", { time: formatTime(combo.best), track: combo.track_course, cls: classLabel(combo.car_class) })}
           </p>
         )}
         {invite && <Teaser combo={combo} />}

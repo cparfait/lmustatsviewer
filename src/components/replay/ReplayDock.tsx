@@ -23,6 +23,8 @@ import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
 import { isTauri, live } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { classLabel } from "@/lib/staticData";
+import { toast, toastError } from "@/stores/dialogs";
 import {
   formatReplayTime,
   gameReplayApi,
@@ -107,6 +109,16 @@ export function ReplayDock() {
     };
   }, [reset]);
 
+  // Un clic sur un incident se fait souvent loin du bandeau : l'avis s'affiche partout.
+  const switching = useGameReplay((s) => s.switching);
+  const watchError = useGameReplay((s) => s.error);
+  useEffect(() => {
+    if (switching) toast(t("gameReplay.switching"));
+  }, [switching, t]);
+  useEffect(() => {
+    if (watchError) toastError(t(watchError));
+  }, [watchError, t]);
+
   const ready = !!status?.playing && status.active;
 
   // Voitures et contacts du replay, relus à chaque nouveau replay.
@@ -178,7 +190,7 @@ export function ReplayDock() {
   const carOptions = cars.map((c) => ({
     value: String(c.slot),
     label: `${c.number ? `#${c.number} ` : ""}${c.driver}`,
-    hint: c.class || undefined,
+    hint: classLabel(c.class) || undefined,
   }));
   const contacts = incidents.filter((i) => i.with && i.with !== "Immovable");
   const shown = (contacts.length > 0 ? contacts : incidents).slice(0, 60);

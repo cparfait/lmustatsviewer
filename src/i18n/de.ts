@@ -6363,6 +6363,7 @@ export default {
     title: "Boxenstopps des ganzen Feldes",
   },
   gameReplay: {
+    switching: "Das aktuelle Replay wird geschlossen, dann öffnet sich das neue.",
     fromReplay: "Aus dem Replay gelesen: Die Ergebnisdatei dieser Session existiert nicht mehr.",
     selectAll: "Alle auswählen ({{n}})",
     selectShown: "Gefilterte auswählen ({{n}})",

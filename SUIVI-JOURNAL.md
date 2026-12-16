@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-16 (replays du jeu, suite) — Passer d'un replay à l'autre, « LMGT3 » partout
+
+- ✅ Retour de Cris : replay lancé depuis `/replays`, puis clic sur un contact de la séance : rien. Cause : pendant un chargement, le jeu annonce un instant « pas de replay » et l'app oubliait celui qu'elle avait ouvert ; le refus ne s'affichait qu'en haut de page. L'app reconnaît maintenant le replay à l'écran par ses pilotes (`game_replay_on_screen`), et les erreurs s'affichent en notification.
+- ✅ Un autre replay est ouvert : l'app le quitte (`game_replay_quit`), puis ouvre le bon, avec un message. L'écran du jeu est relu juste avant : rien n'est envoyé hors replay.
+- ✅ Essayé dans le jeu avec l'app de dev : Monza → contact de Sebring R1 19 (31 s, bon pilote suivi), Interlagos Q1 4 lancé depuis la page (première lecture réelle), Sebring P1 21 puis deux contacts de sa séance sans rechargement.
+- ✅ « GT3 » restants affichés « LMGT3 » : régie des replays, filtre Télémétrie, plan de piste du Live, tuiles Classements et Analyses, partage d'un record, guide vidéo, réponses de l'IA ; site : accueil et description des classements (**service pas redéployé**). Les noms de modèles (« Porsche 911 GT3 R ») et la radio de l'ingénieur (« GT3 » à l'oral) ne changent pas.
+- Tests : app 24940 / 0, Rust 462 / 0.
+
+📋 Prochaine étape : bêta 8 quand Cris le demande ; redéployer le site pour « LMGT3 » avec son accord.
+
 ### 2026-12-16 (replays du jeu) — filtres, sélection, Interlagos lançable, résultats lus dans le replay
 
 - ✅ Demandes de Cris sur `/replays` : filtres (circuit, séance, classe, voiture, avec ou sans séance), « Tout sélectionner » ou seulement les replays filtrés, message « Lancez le jeu » en bandeau orange. Un replay masqué par le filtre ne part jamais à la Corbeille.

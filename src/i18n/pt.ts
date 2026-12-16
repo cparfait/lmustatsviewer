@@ -6356,6 +6356,7 @@ export default {
     title: "Pit stops de todo o grid",
   },
   gameReplay: {
+    switching: "O replay atual será fechado e o novo será aberto em seguida.",
     fromReplay: "Lido no replay: o arquivo de resultados desta sessão não existe mais.",
     selectAll: "Selecionar tudo ({{n}})",
     selectShown: "Selecionar os filtrados ({{n}})",

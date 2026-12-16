@@ -14,6 +14,7 @@ import { ExternalLink, Play, Search, VideoOff, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TableTitle } from "@/components/TableTitle";
+import { classLabel } from "@/lib/staticData";
 
 /** Identifiant YouTube d'une URL (`watch?v=`, `youtu.be/`, `embed/`). */
 export function youtubeId(url: string): string | null {
@@ -64,7 +65,7 @@ export function VideoGuideCard({
             <VideoOff className="h-6 w-6" />
           </span>
           <p className="max-w-sm text-sm text-muted-foreground">
-            {t("sessionDetail.videoNone", { track, cls: carClass || "—" })}
+            {t("sessionDetail.videoNone", { track, cls: classLabel(carClass ?? "") || "—" })}
           </p>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={search}>
             <Search className="h-3.5 w-3.5" />

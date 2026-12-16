@@ -12,7 +12,7 @@
     ["hyper", "Hypercar"],
     ["lmp2", "LMP2"],
     ["lmp3", "LMP3"],
-    ["gt3", "GT3"]
+    ["gt3", "LMGT3"]
   ];
 
   function comboUrl(c) {

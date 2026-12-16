@@ -30,7 +30,7 @@ const DELTA_RE = /([+\-−]\d+(?:[.,]\d+)?\s?s)(?![\wÀ-ÿ])/g;
 const MARK_RE =
   /((?<![\d.,:+\-−])\d{1,2}:\d{2}\.\d{3}(?![\d:])|(?<![\d.,:+\-−\wÀ-ÿ])\d{1,3}[.,]\d{1,3}\s?s(?![\wÀ-ÿ])|(?<![\d.,:+\-−\wÀ-ÿ])\d{2,3}\.\d{3}(?![\d:%])|(?<![\wÀ-ÿ])(?:S|secteur |sector |sektor |settore )[1-3](?![\wÀ-ÿ])|(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])|(?<![\wÀ-ÿ.,/])P\d{1,3}(?![\wÀ-ÿ])|(?<![\d.,:/\wÀ-ÿ])\d{1,3}\s?\/\s?\d{1,3}(?![\d/.,:])|(?<![\d.,:\wÀ-ÿ])\d{1,3}(?:[.,]\d+)?\s?%|(?<![\wÀ-ÿ])[CT]\d{1,2}(?:\s\[[^\]\n]{1,48}\])?(?![\wÀ-ÿ])|(?<![\wÀ-ÿ.,])\d{2,3}(?:[.,]\d)?\s?km\/h|(?<![\wÀ-ÿ-])(?:Hypercar|Hyper|LMP2 WEC|LMP2 ELMS|LMP2|LMP3|GT3|GTE)(?![\wÀ-ÿ-]|\s(?:R|Evo)\b))/gi;
 /** Classe de voiture citée dans une réponse (même pastille que dans le reste de l'app). */
-const CLASS_RE = /^(?:Hypercar|Hyper|LMP2 WEC|LMP2 ELMS|LMP2|LMP3|GT3|GTE)$/i;
+const CLASS_RE = /^(?:Hypercar|Hyper|LMP2 WEC|LMP2 ELMS|LMP2|LMP3|GT3|GTE|LMGT3|LMGTE)$/i;
 
 /** « 2026-07-21 » dans la langue de l'app (« 21 juillet 2026 ») ; date invalide → telle quelle. */
 function localDate(iso: string): string {
@@ -69,7 +69,7 @@ function renderTimes(text: string, keyBase: string): ReactNode[] {
         </span>
       );
     }
-    if (CLASS_RE.test(part)) return <ClassBadge key={key} carClass={part} />;
+    if (CLASS_RE.test(part)) return <ClassBadge key={key} carClass={part.replace(/^LM(?=GT)/i, "")} />;
     // Virage (« C3 [La Source (T1)] », « T4 ») : pastille ambre.
     if (/^[CT]\d/i.test(part)) {
       return (

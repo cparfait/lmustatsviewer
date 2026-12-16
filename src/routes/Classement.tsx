@@ -1799,7 +1799,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
         <Tile
           label={t("leaderboard.tileBest")}
           value={best ? standing(t, best.pos!.top_pct, best.pos!.rank, best.pos!.drivers).label : "—"}
-          sub={best ? `${best.combo.track} · ${best.combo.car_class} · ${best.pos!.rank}/${best.pos!.drivers}` : undefined}
+          sub={best ? `${best.combo.track} · ${classLabel(best.combo.car_class)} · ${best.pos!.rank}/${best.pos!.drivers}` : undefined}
           icon={Star}
           accent={best ? standing(t, best.pos!.top_pct, best.pos!.rank, best.pos!.drivers).tone : undefined}
         />

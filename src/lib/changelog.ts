@@ -471,12 +471,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "app",
             text: {
-              en: "Game replays: filters, select all or only the filtered ones, and Interlagos replays can be watched again. Your car and finishing position are read from the replay when the results file is gone.",
-              fr: "Replays du jeu : filtres, sélection de tous les replays ou des seuls filtrés, et ceux d'Interlagos se lancent à nouveau. Ta voiture et ta place sont lues dans le replay quand le fichier de résultats n'existe plus.",
-              es: "Repeticiones del juego: filtros, selección de todas o solo de las filtradas, y las de Interlagos vuelven a abrirse. Tu coche y tu posición se leen en la repetición cuando el archivo de resultados ya no existe.",
-              de: "Replays des Spiels: Filter, Auswahl aller oder nur der gefilterten Replays, und Interlagos-Replays lassen sich wieder öffnen. Auto und Platzierung werden aus dem Replay gelesen, wenn die Ergebnisdatei fehlt.",
-              it: "Replay del gioco: filtri, selezione di tutti o solo di quelli filtrati, e quelli di Interlagos si aprono di nuovo. Auto e posizione vengono lette dal replay quando il file dei risultati non esiste più.",
-              pt: "Replays do jogo: filtros, seleção de todos ou só dos filtrados, e os de Interlagos voltam a abrir. Seu carro e sua posição são lidos no replay quando o arquivo de resultados não existe mais.",
+              en: "Game replays: filters, select all or only the filtered ones, and Interlagos replays can be watched again. Your car and finishing position are read from the replay when the results file is gone. You can go from one replay to another without leaving it in the game first.",
+              fr: "Replays du jeu : filtres, sélection de tous les replays ou des seuls filtrés, et ceux d'Interlagos se lancent à nouveau. Ta voiture et ta place sont lues dans le replay quand le fichier de résultats n'existe plus. Tu passes d'un replay à l'autre sans devoir quitter le premier dans le jeu.",
+              es: "Repeticiones del juego: filtros, selección de todas o solo de las filtradas, y las de Interlagos vuelven a abrirse. Tu coche y tu posición se leen en la repetición cuando el archivo de resultados ya no existe. Puedes pasar de una repetición a otra sin salir antes de la primera en el juego.",
+              de: "Replays des Spiels: Filter, Auswahl aller oder nur der gefilterten Replays, und Interlagos-Replays lassen sich wieder öffnen. Auto und Platzierung werden aus dem Replay gelesen, wenn die Ergebnisdatei fehlt. Du wechselst von einem Replay zum nächsten, ohne das erste im Spiel zu verlassen.",
+              it: "Replay del gioco: filtri, selezione di tutti o solo di quelli filtrati, e quelli di Interlagos si aprono di nuovo. Auto e posizione vengono lette dal replay quando il file dei risultati non esiste più. Passi da un replay all'altro senza dover uscire dal primo nel gioco.",
+              pt: "Replays do jogo: filtros, seleção de todos ou só dos filtrados, e os de Interlagos voltam a abrir. Seu carro e sua posição são lidos no replay quando o arquivo de resultados não existe mais. Você passa de um replay para outro sem precisar sair do primeiro no jogo.",
             },
           },
           {

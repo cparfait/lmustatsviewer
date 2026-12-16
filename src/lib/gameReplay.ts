@@ -84,6 +84,18 @@ export interface ReplayStatus {
   session: string | null;
 }
 
+/** Le replay est-il celui à l'écran, d'après ses pilotes (`maybe` : un autre a le même plateau) ? */
+export type OnScreen = "yes" | "no" | "maybe" | "unknown";
+
+/**
+ * Faut-il garder le replay à l'écran ? Le contenu tranche ; dans le doute, le dernier
+ * replay ouvert par l'app décide.
+ */
+export function keepOnScreen(seen: OnScreen, matches: boolean, openedLast: boolean): boolean {
+  if (!matches || seen === "no") return false;
+  return seen === "yes" || openedLast;
+}
+
 export interface ReplayCar {
   slot: number;
   driver: string;
@@ -117,6 +129,8 @@ export const gameReplayApi = {
   forSession: (sessionId: number) => invoke<GameReplay | null>("game_replay_for_session", { sessionId }),
   trash: (files: string[]) => invoke<number>("game_replays_trash", { files }),
   play: (gameId: number) => invoke<void>("game_replay_play", { gameId }),
+  quit: () => invoke<void>("game_replay_quit"),
+  onScreen: (file: string) => invoke<OnScreen>("game_replay_on_screen", { file }),
   status: () => invoke<ReplayStatus>("game_replay_status"),
   cars: () => invoke<ReplayCar[]>("game_replay_cars"),
   incidents: () => invoke<ReplayIncident[]>("game_replay_incidents"),
@@ -234,6 +248,8 @@ interface ReplayStore {
   loadedName: string | null;
   phase: Phase;
   error: string | null;
+  /** Le jeu quitte un autre replay avant d'ouvrir celui demandé. */
+  switching: boolean;
   /** Rappel de la dernière visite (« moment suivant »). */
   lastEt: number | null;
   setError: (e: string | null) => void;
@@ -260,13 +276,20 @@ async function goTo(moment: PendingMoment): Promise<void> {
   await gameReplayApi.show(seekTarget(moment.et), slot);
 }
 
+/** Dernier replay ouvert par l'app, gardé même si le jeu a paru quitter la lecture un instant. */
+let lastOpened: string | null = null;
+
 export const useGameReplay = create<ReplayStore>((set, get) => ({
   loadedName: null,
   phase: "idle",
   error: null,
+  switching: false,
   lastEt: null,
   setError: (error) => set({ error }),
-  reset: () => set({ loadedName: null, phase: "idle" }),
+  reset: () => {
+    // Pendant un chargement, le jeu quitte forcément la lecture : rien à oublier.
+    if (get().phase !== "loading") set({ loadedName: null, phase: "idle" });
+  },
   watch: async (replay, moment) => {
     if (replay.game_id != null && !replay.game_playable) {
       set({ error: "gameReplay.errUnplayable" });
@@ -276,25 +299,39 @@ export const useGameReplay = create<ReplayStore>((set, get) => ({
       set({ error: "gameReplay.errNoGame" });
       return;
     }
+    // Un changement de replay est en cours : pas deux demandes à la fois.
+    if (get().phase === "loading") return;
     set({ error: null });
     try {
       const status = await gameReplayApi.status().catch(() => null);
-      const already = status?.playing && status.active && get().loadedName === replay.name;
+      let already = false;
+      if (status?.playing && status.active) {
+        const seen = await gameReplayApi.onScreen(replay.file).catch(() => "unknown" as const);
+        already = keepOnScreen(seen, replayMatches(replay, status), lastOpened === replay.name);
+      }
       if (!already) {
         set({ phase: "loading", loadedName: replay.name });
+        // Le jeu ignore une ouverture pendant un replay : on quitte d'abord celui à l'écran.
+        if (status?.playing) {
+          set({ switching: true });
+          await gameReplayApi.quit();
+          set({ switching: false });
+        }
         await gameReplayApi.play(replay.game_id);
         // Le replay précédent reste « à l'écran » le temps que le jeu bascule.
         await sleep(3000);
         const ready = await waitReady(Date.now() + LOAD_TIMEOUT_MS);
         if (!replayMatches(replay, ready)) {
           // Un autre replay est à l'écran : ne surtout pas sauter dedans.
+          lastOpened = null;
           set({ loadedName: null, phase: "ready" });
           throw new Error("game_replay:wrong_replay");
         }
         // Les premières commandes juste après le chargement sont parfois ignorées.
         await sleep(1500);
       }
-      set({ phase: "ready" });
+      lastOpened = replay.name;
+      set({ phase: "ready", loadedName: replay.name });
       if (moment) {
         await goTo(moment);
         set({ lastEt: moment.et });
@@ -304,7 +341,7 @@ export const useGameReplay = create<ReplayStore>((set, get) => ({
     } catch (e) {
       // Échec du chargement : plus rien de connu à l'écran ; échec d'un saut : le replay reste.
       if (get().phase === "loading") set({ phase: "idle", loadedName: null });
-      set({ error: gameReplayErrorKey(e) });
+      set({ error: gameReplayErrorKey(e), switching: false });
     }
   },
 }));

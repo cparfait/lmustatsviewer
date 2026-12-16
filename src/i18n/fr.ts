@@ -6364,6 +6364,7 @@ export default {
     title: "Arrêts au stand du plateau",
   },
   gameReplay: {
+    switching: "Le replay en cours se ferme, puis le nouveau s'ouvre.",
     fromReplay: "Lu dans le replay : le fichier de résultats de cette séance n'existe plus.",
     selectAll: "Tout sélectionner ({{n}})",
     selectShown: "Sélectionner les replays filtrés ({{n}})",

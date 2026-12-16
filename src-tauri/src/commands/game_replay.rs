@@ -46,6 +46,8 @@ const ROUTE_CAMERA_SET: &str = "/rest/replay/CameraController/setCamera";
 const ROUTE_INCIDENTS: &str = "/rest/watch/getIncidentsList/2";
 const ROUTE_STANDINGS: &str = "/rest/watch/standings";
 const ROUTE_NAV: &str = "/navigation/state";
+/// Quitte le replay. Dans une séance, cette commande l'abandonnerait : voir `game_replay_quit`.
+const ROUTE_QUIT: &str = "/navigation/action/NAV_TO_MAIN_MENU";
 const ROUTE_SESSION_INFO: &str = "/rest/watch/sessionInfo";
 
 /// Commandes de lecture acceptées (liste fermée).
@@ -707,6 +709,98 @@ pub async fn game_replay_play(game_id: i64) -> Result<(), AppError> {
     .await
 }
 
+fn read_nav() -> Option<lmu_rest::GameNav> {
+    match lmu_rest::parse_navigation(&get_json(ROUTE_NAV, Duration::from_secs(4)).ok()?) {
+        Ok(lmu_rest::Parsed::Data(n)) => Some(n),
+        _ => None,
+    }
+}
+
+/// Retour au menu principal terminé : le replay suivant peut être demandé.
+fn back_to_menu(n: &lmu_rest::GameNav) -> bool {
+    !n.replay && n.loading != Some(true) && n.screen == lmu_rest::GameScreen::MainMenu
+}
+
+/// Quitte le replay à l'écran pour en ouvrir un autre (le jeu ignore un second
+/// `watch/play`). Relevé 2026-12-16 : menu principal de retour en 6 s environ.
+/// L'écran est relu juste avant : rien n'est envoyé si ce n'est pas un replay.
+#[tauri::command]
+pub async fn game_replay_quit() -> Result<(), AppError> {
+    blocking(|| {
+        let nav = read_nav().ok_or_else(|| code("no_response"))?;
+        if !nav.replay {
+            return require_not_driving();
+        }
+        // Pas de sortie pendant un chargement.
+        if nav.loading == Some(true) {
+            return Err(code("replay_open"));
+        }
+        let resp = client(Duration::from_secs(10))?
+            .post(format!("{}{ROUTE_QUIT}", base()))
+            .header("Content-Length", "0")
+            .send()
+            .map_err(|_| code("no_response"))?;
+        if !resp.status().is_success() {
+            return Err(code("replay_open"));
+        }
+        let end = std::time::Instant::now() + Duration::from_secs(45);
+        let mut steady = 0;
+        while std::time::Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(700));
+            steady = if read_nav().is_some_and(|n| back_to_menu(&n)) { steady + 1 } else { 0 };
+            if steady >= 2 {
+                lmu_rest::replay_left();
+                return Ok(());
+            }
+        }
+        Err(code("replay_open"))
+    })
+    .await
+}
+
+/// Part des pilotes à l'écran présents dans un replay (0 à 1).
+pub fn driver_share(on_screen: &[ReplayCar], info: &VcrInfo) -> f64 {
+    if on_screen.is_empty() {
+        return 0.0;
+    }
+    on_screen.iter().filter(|c| info.car_of(&c.driver).is_some()).count() as f64 / on_screen.len() as f64
+}
+
+/// Relevé 2026-12-16 : 94 % pour le bon replay, 6 % pour le suivant sur 190.
+const SAME_DRIVERS: f64 = 0.8;
+
+/// Ce replay est-il à l'écran du jeu, qui ne dit pas lequel il lit ? On compare les
+/// pilotes. `yes`, `no`, `maybe` (un autre replay du même circuit et du même type a le
+/// même plateau), `unknown` (fichier illisible).
+#[tauri::command]
+pub async fn game_replay_on_screen(file: String, app: AppHandle) -> Result<String, AppError> {
+    require_replay()?;
+    blocking(move || {
+        let root = lmu_root(&app.state::<DbState>()).ok_or_else(|| code("no_folder"))?;
+        let folder = replay_folder(&root, settings_json(&root).as_ref());
+        let (replays, _) = scan_folder(&folder);
+        let cars = parse_cars(&get_json(ROUTE_STANDINGS, Duration::from_secs(6))?);
+        let share = |r: &GameReplay| contents(&folder.join(&r.file), r.size, r.ended_at).map(|i| driver_share(&cars, &i));
+        let Some(wanted) = replays.iter().find(|r| r.file == file) else {
+            return Ok("unknown".to_string());
+        };
+        let answer = match share(wanted) {
+            _ if cars.is_empty() => "unknown",
+            None => "unknown",
+            Some(s) if s < SAME_DRIVERS => "no",
+            Some(_) => {
+                let twin = replays
+                    .iter()
+                    .filter(|r| r.file != file && r.track == wanted.track && r.kind == wanted.kind)
+                    .any(|r| share(r).is_some_and(|s| s >= SAME_DRIVERS));
+                if twin { "maybe" } else { "yes" }
+            }
+        };
+        Ok(answer.to_string())
+    })
+    .await
+}
+
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct ReplayStatus {
     /// Un replay est à l'écran du jeu.
@@ -1036,6 +1130,34 @@ mod tests {
             println!("{}|{:?}", r.file, res.map(|x| (x.position, x.participants, x.car_number)));
         }
         println!("{} replays, {:?}", all.len(), t.elapsed());
+    }
+
+    #[test]
+    fn the_replay_on_screen_is_known_by_its_drivers() {
+        let on = |names: &[&str]| {
+            let v: Vec<Value> = names.iter().enumerate().map(|(i, n)| serde_json::json!({ "slotID": i, "driverName": n })).collect();
+            parse_cars(&Value::Array(v))
+        };
+        let car = |d: &str| vcr::VcrCar { slot: 0, driver: d.into(), veh: String::new(), number: String::new() };
+        let info = VcrInfo { cars: ["A A", "B B", "C C", "D D", "E E"].map(car).to_vec(), order: vec![] };
+        assert!(driver_share(&on(&["a a", "B B", "C C", "D D", "X X"]), &info) >= SAME_DRIVERS);
+        assert!(driver_share(&on(&["A A", "X X", "Y Y"]), &info) < SAME_DRIVERS);
+        assert_eq!(driver_share(&[], &info), 0.0);
+    }
+
+    #[test]
+    fn the_next_replay_waits_for_the_main_menu() {
+        let nav = |mode: &str, screen: &str, loading: bool| {
+            let v = serde_json::json!({ "state": { "settingMode": mode, "navigationState": screen }, "loadingStatus": { "loading": loading } });
+            match lmu_rest::parse_navigation(&v) {
+                Ok(lmu_rest::Parsed::Data(n)) => n,
+                _ => panic!(),
+            }
+        };
+        assert!(back_to_menu(&nav("SETTING_GRANDPRIX", "NAV_MAIN_MENU", false)));
+        assert!(!back_to_menu(&nav("SETTING_GRANDPRIX", "NAV_MAIN_MENU", true)));
+        assert!(!back_to_menu(&nav("SETTING_REPLAY_PLAYBACK", "NAV_EVENT", false)));
+        assert!(!back_to_menu(&nav("SETTING_GRANDPRIX", "NAV_EVENT", false)));
     }
 
     #[test]

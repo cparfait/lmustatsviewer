@@ -6358,6 +6358,7 @@ export default {
     title: "Soste ai box di tutto lo schieramento",
   },
   gameReplay: {
+    switching: "Il replay in corso si chiude, poi si apre quello nuovo.",
     fromReplay: "Letto dal replay: il file dei risultati di questa sessione non esiste più.",
     selectAll: "Seleziona tutto ({{n}})",
     selectShown: "Seleziona i filtrati ({{n}})",

@@ -10,6 +10,7 @@ import {
   formatReplayTime,
   formatSize,
   gameReplayErrorKey,
+  keepOnScreen,
   kindFromGameSession,
   replayMatches,
   seekTarget,
@@ -26,6 +27,14 @@ export function run() {
   eq(seekTarget(26.2), 21.2, "5 s avant le contact");
   eq(seekTarget(2), 0, "jamais avant le départ du replay");
   eq(seekTarget(100, 0), 100, "sans avance");
+
+  section("Replays du jeu — replay déjà à l'écran");
+  eq(keepOnScreen("yes", true, false), true, "reconnu par ses pilotes, même ouvert ailleurs");
+  eq(keepOnScreen("no", true, true), false, "autre plateau : changer de replay");
+  eq(keepOnScreen("maybe", true, true), true, "même plateau deux fois : le dernier ouvert");
+  eq(keepOnScreen("maybe", true, false), false, "même plateau, pas ouvert par l'app : rouvrir le bon");
+  eq(keepOnScreen("unknown", true, true), true, "fichier illisible : le dernier ouvert");
+  eq(keepOnScreen("yes", false, true), false, "autre circuit ou autre séance");
 
   section("Replays du jeu — voiture d'un incident");
   eq(slotFromIncident("Cris Tof(0) reported contact (2596.08) with Immovable"), 0, "numéro entre parenthèses");

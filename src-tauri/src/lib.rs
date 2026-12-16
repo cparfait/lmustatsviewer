@@ -230,6 +230,8 @@ pub fn run() {
             commands::game_replay::game_replay_command,
             commands::game_replay::game_replay_camera,
             commands::game_replay::game_replay_show,
+            commands::game_replay::game_replay_quit,
+            commands::game_replay::game_replay_on_screen,
             commands::setup_usage::get_setup_session_usage,
             commands::setup_usage::set_loaded_setup_tracking,
             commands::setup_usage::get_setups_stats,

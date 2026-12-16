@@ -6362,6 +6362,7 @@ export default {
     title: "Paradas en boxes de toda la parrilla",
   },
   gameReplay: {
+    switching: "Se cierra la repetición actual y luego se abre la nueva.",
     fromReplay: "Leído en la repetición: el archivo de resultados de esta sesión ya no existe.",
     selectAll: "Seleccionar todo ({{n}})",
     selectShown: "Seleccionar los filtrados ({{n}})",

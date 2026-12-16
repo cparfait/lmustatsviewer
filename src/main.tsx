@@ -9,6 +9,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isTauri } from "./lib/api";
 import { installGlobalErrorLogging, startHeartbeat } from "./lib/frontGuard";
 import { i18nReady } from "./i18n";
+import { startDisplayScale } from "./lib/displayScale";
 import { applyStartTheme } from "./stores/theme";
 import "./index.css";
 
@@ -56,6 +57,7 @@ i18nReady.then(() => {
     );
   } else {
     applyStartTheme();
+    startDisplayScale();
     root.render(
       <StrictMode>
         <BrowserRouter>

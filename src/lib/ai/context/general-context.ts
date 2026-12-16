@@ -558,7 +558,7 @@ export async function communityCarsText(rawQuestion: string): Promise<string> {
 }
 
 /** Demande de setup (« fais-moi un setup », « quels réglages »…). */
-const SETUP_ASK = /\b(setups?|r[ée]glages?|config(?:uration)?s?|set-?up)\b/i;
+const SETUP_ASK = /\b(setups?|setup(?:u|em|ie|y|ów)|r[ée]glages?|config(?:uration)?s?|set-?up|ustawieni(?:a|e|ami|ach)|afstelling(?:en)?|instelling(?:en)?)\b|сетап|настройк/i;
 
 export function isSetupQuestion(question: string): boolean {
   return SETUP_ASK.test(question);

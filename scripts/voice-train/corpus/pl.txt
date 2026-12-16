@@ -1,0 +1,1175 @@
+Pozycja
+Paliwo
+okr.
+Przed
+ogółem
+Wszystkie klasy
+Pełny ekran
+Komunikaty głosowe: włączone
+Głos aplikacji nie jest jeszcze zainstalowany. Pobierz go w Ustawienia → Inżynier wyścigowy.
+Komunikaty głosowe: wyłączone
+Łączenie z symulatorem…
+Uruchom Le Mans Ultimate i wyjedź na tor.
+Uruchamianie gry…
+Gra działa, trwa łączenie
+Aplikacja czeka na pierwsze dane z gry. Live timing pojawi się, gdy tylko zostanie wczytana sesja.
+Gra działa, ale nie wczytano żadnej sesji.
+W el em u wybierz sesję: trening, kwalifikacje lub wyścig — albo uruchom sesję offline.
+Wyjedź na tor. Live timing otworzy się sam, gdy auto ruszy.
+Oczekiwanie na dane z gry…
+Wyjdź
+Przegląd
+Telemetria
+Klasyfikacja
+Mapa dwaD
+Trener AI
+Szukanie pamięci współdzielonej Le Mans Ultimate.
+Gra nie jest uruchomiona
+Brak trwającej sesji
+Sesja wstrzymana
+Uruchom el em u i wyjedź na tor
+Kopiuj ścieżkę
+Zainstaluj automatycznie
+Otwórz folder
+Nie znaleziono folderu.
+Ukryj
+Aktywacja w grze: włączona
+Aktywacja w grze: wyłączona
+Okrążenie
+Test
+Trening
+Kwalifikacje
+Rozgrzewka
+Wyścig
+Sesja
+Powietrze
+Wiatr
+Deszcz
+Jazda
+Prędkość
+Bieg
+Hamulec
+Kierownica
+Sprzęgło
+Zbiornik
+Zużycie na okrążenie
+Pozostałe okrążenia
+Do mety
+Okrążenia do końca: dwa · potrzeba trzy L
+Silnik i wspomagania
+Woda
+Olej
+Moment obrotowy
+Opony przednie
+Opony tylne
+Ogranicznik w alei
+Ogranicznik
+Światła
+Przegrzanie
+Anti-stall
+Czasy
+Bieżące okrążenie
+ZGŁ. PIT
+WJAZD
+BOKS
+WYJAZD
+pięć pit stop
+siedem pit stopy
+dwanaście pit stopów
+cztery pit stopu
+Ostatnie okrążenie
+Najlepsze okrążenie
+najlepsze
+Opony
+Uszkodzenia i incydenty
+Uszkodzenia
+Maks. uderzenie
+Suma uderzeń
+Postoje
+Kary
+Lewy przód
+Prawy przód
+Lewy tył
+Prawy tył
+hamulec
+Tor w trakcie rozpoznawania — przejedź kilka okrążeń.
+Zarys toru zostanie potem zachowany na przyszłe sesje.
+ZIELONA
+ŻÓŁTA
+SESJA ZATRZYMANA
+Aleja serwisowa
+Zużycie: zmierzone
+Długość sesji: odczytana z gry
+Zarys toru: uzupełniony przez grę
+Prognoza pogody: z gry
+Ustawienia sesji
+Mnożniki odczytane z gry: zużycie paliwa i opon mierzone tutaj nie jest bezpośrednio porównywalne z normalną sesją.
+inżynier
+Powtórka
+Dane pochodzą z odtwarzanego nagrania, a nie z gry.
+Nagrywanie
+Dane el em u
+Jak napisać komunikat
+Kilka wersji brzmienia: oddziel je znakiem
+▶ odtwarza zdanie z przykładowymi wartościami. Brakująca zmienna jest zaznaczona na czerwono.
+Dostosuj komunikaty
+Edytuj teksty komunikatów głosowych dla zabawy. Kilka wersji brzmienia: oddziel je znakiem
+Dostosuj
+Przetestuj ten komunikat
+Resetuj
+Resetuj wszystko
+zmodyfikowano
+META
+Poz.
+Kierowca
+Auto
+Klasa
+Ost.
+Najl.
+Różn.
+Post.
+Kar.
+Status
+Boksy
+Ukończono
+Na torze
+plus jeden okr.
+plus dwadzieścia dwa okr.
+plus osiem okr.
+plus piętnaście okr.
+Kliknij auto, aby porównać mini-sektory
+Gra nie potwierdziła ustawienia w menu pit
+Uwaga, numer sześć za tobą miał dużo kontaktów
+Uwaga, numer osiemnaście tuż przed tobą miał dużo kontaktów
+Uwaga, samochód tuż za tobą często łapie kontakty
+Uwaga, samochód tuż przed tobą często łapie kontakty
+Uwaga, za tobą Dubois, miał dużo kontaktów
+Uwaga, tuż przed tobą Rossi, miał dużo kontaktów
+Rekord życiowy na tym torze!
+Najlepsze okrążenie kategorii w sesji!
+Rekord społeczności pobity!
+Znacznik zapisany
+Na żywo
+Zielona flaga, jedziemy
+Żółta flaga, uwaga
+Full course yellow
+Czerwona flaga, wyścig przerwany
+Paliwo: około ośmiu okrążeń do końca
+Zużycie opon krytyczne
+Uwaga, zimne opony
+jedna
+P osiemnaście, pozycja zyskana
+P pięć, pozycja zyskana. Następny, Rossi, jest trzy przecinek jeden z przodu
+Wyprzedzanie udane, jesteś P trzydzieści jeden
+Martin zjeżdża do boksu, jesteś P trzy
+P jeden, awans dzięki postojom w boksach
+Weber zwalnia, wyprzedzasz, P piętnaście
+Wolny samochód z przodu, wyprzedzasz, P dziewięć
+P dwa, o jeden samochód mniej przed tobą
+Nic się nie stało, jedź dalej
+Bez nowych uszkodzeń
+Lekkie uszkodzenia, jedziemy dalej
+Twoje okrążenie na razie jest ważne
+Nie, okrążenie unieważnione
+To okrążenie nie liczy się do pomiaru czasu
+Na razie żadnych limitów toru
+Limity toru: pięć z siedem, do kary zostało dwanaście
+Na razie brak rekordu tutaj w gie te trzy
+W porównaniu z Martin jest remis we wszystkich trzech sektorach
+Brak porównywalnych sektorów na ostatnim okrążeniu
+Kara dla Weber, P cztery
+Kara dla samochodu na P sześć
+Pozycja stracona, P dziewięć
+Najlepsze okrążenie osobiste,
+Okrążenie zakończone,
+Mamy karę
+Ostatnie okrążenie wyścigu
+Półmetek
+Zwycięstwo! Co za wyścig!
+Podium, P trzy!
+Meta, P dwanaście z cztery w klasie.
+Meta, wyścig skończony.
+Od startu zysk: sześć pozycji.
+Jedna pozycja zyskana od startu.
+Od startu strata: dziewięć pozycji.
+Jedna pozycja oddana po drodze.
+Dobra robota.
+Odpadnięcie, szkoda; obejrzymy to na chłodno.
+Wyścig skończony, ale mamy dyskwalifikację; sprawdzimy dlaczego na chłodno.
+Nikt w społeczności nie jest szybszy w twojej klasie na suchym.
+ostatni wyścig P pięć z siedem w klasie
+ostatni wyścig przerwany na okrążeniu osiem
+Twoje tempo utrzymuje cię na pozycji.
+Uwaga, przegrzewa się silnik
+Poważne uszkodzenia
+Zaczyna padać
+Tor wysycha
+Wyjazd z boksów, trzymaj ogranicznik do linii
+Jazda, jazda! Ogranicznik do linii
+Obejmujesz prowadzenie w wyścigu
+Obejmujesz prowadzenie w gie te trzy
+Pozycja na podium, P piętnaście
+Mniej niż sekunda do kierowcy z przodu
+Uwaga, jesteś atakowany
+Z przodu Dubois, z tyłu Silva
+Samochód z przodu: Dubois
+Samochód z tyłu: Rossi
+Najlepszy osobisty sześć
+Fioletowy sektor, najlepszy w kategorii
+Przebita opona!
+Opony się przegrzewają
+Oderwane koło, zjedź do boksu
+Hamulce się przegrzewają
+Przednie hamulce się przegrzewają, otwórz przednie wloty
+Tylne hamulce się przegrzewają, otwórz tylne wloty
+Klocki hamulcowe: osiemdziesiąt procent
+Uszkodzenia aero, dziewięćdziesiąt procent
+Wysoka temperatura silnika
+Boks, boks. Postój zamówiony
+naprawy
+cztery opony
+dwie opony
+paliwo
+energia
+Postój zakończony
+Niebieska flaga, przepuść go
+Zostało cztery minuty
+Ostatnia minuta wyścigu
+Deszcz się nasila
+Trzeba będzie zatankować, żeby dojechać do końca
+Zakręt osiem: blokujesz koło na hamowaniu
+Wyjście z zakrętu trzydzieści jeden: buksujesz, łagodniej gazem
+Zakręt dwa: hamuj tak samo na każdym okrążeniu
+Zakręt trzy: za szybko na wjeździe
+Wyjście z zakrętu dwanaście: dodaj gaz wcześniej
+Zakręt dwadzieścia dwa: możesz jechać mocniej
+Zakręt sześć: trzymaj hamulec dłużej
+Zakręt osiem: czysto, tak ma być
+Zakręt trzydzieści jeden: zapomnij o mojej radzie, wróć do poprzedniego sposobu jazdy
+Obserwuję kolejne przejazdy.
+Samochód po lewej
+Samochód po prawej
+Trzy w jednej linii, jesteś pośrodku
+Wolne
+Wolne z lewej
+Wolne z prawej
+Nadal obok
+Przyjęte, w trakcie walki mówię tylko o bezpieczeństwie
+Przyjęte, dowozimy samochód: tylko bezpieczeństwo i strategia
+Przyjęte, tylko to, co najważniejsze
+Przyjęte, cisza na radiu, poza bezpieczeństwem
+Przyjęte, spotter wyłączony. Powiedz: włącz spottera, żeby go włączyć
+Spotter włączony ponownie
+Przyjęte, spotter tylko na start
+Przyjęte, zostawiam cię w spokoju: rada co najwyżej raz na cztery okrążenia
+Przyjęte, będę cię trenować częściej
+pogoda
+strategia
+różnice czasowe
+czasy okrążeń
+delta
+sektory
+ruch
+limity toru
+opony
+Przyjęte, cisza na radiu do okrążenia dwa, poza bezpieczeństwem
+Przyjęte, wracam do zwykłych komunikatów
+Za mało zmierzonych przejazdów. Zrób kilka czystych okrążeń i zapytaj ponownie
+Dubois: przygotuj się
+Następna robota: zakręt piętnaście, więcej prędkości
+Następna robota: zakręt sześć, powtarzalne hamowanie
+Ostatnim razem twoją robotą był zakręt trzydzieści jeden, wracamy do niego
+Następny: zakręt dziewięć, twoja robota
+Zakręt osiemnaście: czysto
+Zakręt pięć: czysto, siedem z rzędu
+Na razie nie ma tu zakrętu do pracy: pojeździj kilka sesji, znajdę je
+Zakręt osiem: twoja prędkość przejazdu spada, opony się męczą
+Paliwo na styk: zdejmij gaz pod koniec prostej
+Energia na styk: zdejmij gaz pod koniec prostej
+Zakręt dwadzieścia dwa: ścięcia toru osiem razy, przesadzasz, to się nie opłaca
+Silva jest mniej niż sekundę przed tobą
+Uwaga, z tyłu Weber w twojej sekundzie
+Kara odbyta
+Menu boksu ustawione pod odbycie kary
+Neutralizacja: zjedź teraz, postój kosztuje mało
+Neutralizacja: zostań na torze, w boksie nic nie zyskasz
+Uwaga, paliwo skończy się przed energią
+Z tyłu el em pe dwa
+Z tyłu nadjeżdża grupa Hypercar, siedem samochodów
+Kontakt: Weber
+Z przodu García mocno oberwał
+Z tyłu Dubois mocno oberwał
+Silva, z przodu, odpada: pozycja zyskana
+Samochód tuż przed tobą odpada: pozycja zyskana
+Jeden samochód przed tobą odpada: pozycja zyskana
+Rossi, z przodu, zdyskwalifikowany: pozycja zyskana
+Jeden samochód przed tobą zdyskwalifikowany: pozycja zyskana
+Zmiana kierowcy z przodu: za kierownicą Weber
+Zmiana kierowcy z tyłu: za kierownicą García
+Dubois: cztery nowe opony
+Silva: tylko paliwo, bez opon
+Martin: wymiana opon, trzy z czterech
+Koniec nowych opon: zostały tylko używane
+Został tylko jeden komplet nowych opon
+Nowych opon zostało tylko: pięć, to nie pełny komplet
+Wystarczy do końca, ale na styk
+Do dojechania bez postoju brakuje ci paliwa na jedno okrążenie
+W twoim setupie są niezapisane zmiany
+Uwaga, wczytany jest setup kwalifikacyjny
+Startujesz z pozycji osiem
+Startujesz z pozycji trzydzieści jeden, w klasie jako dziewięć
+Kara odbyta: twoje ustawienia boksu wracają na kolejny postój
+Brak polecenia do anulowania
+Jeden
+Boks!
+Nadjeżdża samochód, poczekaj, zanim ruszysz!
+Nadjeżdża samochód, poczekaj, zanim wrócisz na tor!
+Nikogo obok, jesteś sam
+Dwa samochody po lewej
+Dwa samochody po prawej
+Jesteś w kanapce, jeden po lewej, jeden po prawej
+Nie mam danych o stronach, miej oczy otwarte
+W porządku, jedź!
+Uwaga, paliwa tylko na osiemnaście okrążeń
+Uwaga, energii wirtualnej tylko na pięć okrążeń
+Zatrzymany samochód z przodu, w zakręcie cztery
+, po lewej stronie
+, po prawej stronie
+, na środku toru
+, w zakręcie trzydzieści jeden
+Samochód
+Zatrzymany samochód poza torem z przodu
+Zatrzymany samochód poza torem w zakręcie dziewięć
+Wypadek z przodu, ostrożnie
+Wypadek w zakręcie osiemnaście, ostrożnie
+Samochód poza torem z przodu, może wrócić
+Samochód poza torem w zakręcie dwa, może wrócić
+Czysto, z przodu znowu jadą
+Czysto w zakręcie trzy, jedziemy
+Samochód zbyt uszkodzony: wyłączam ruch i spottera, zostawiam tylko to, co najważniejsze
+Uwaga, z przodu samochód jedzie pod prąd
+Uwaga, samochód pod prąd w zakręcie pięć
+Żółta w sektorze siedem, zatrzymany samochód
+Żółta w sektorze dwanaście, zatrzymany samochód w zakręcie cztery
+Sektor jeden wolny
+Neutralizacja za chwilę: przygotuj się do zwolnienia, dziesięć sekund
+Trzy, dwa, jeden, zwalniaj!
+Okrążenie formujące za trzydzieści sekund
+Okrążenie formujące za dziesięć sekund, gotowy
+Flaga w szachownicę, wyścig skończony. Wróć spokojnie do boksu.
+Wróć spokojnie do boksu.
+Uwaga, tor robi się śliski
+Tor jest już mokry
+Zapada noc: tor chłodniejszy, mniej przyczepności, ale mniejsze zużycie
+Świta: tor się nagrzeje, pilnuj temperatury opon
+Jest noc, włącz światła
+Na torze przybywa gumy, przyczepność rośnie
+Na torze ubywa gumy, przyczepność spada
+Tor znowu jest zielony, będzie ślisko
+Z przodu zatrzymanych jest dwadzieścia dwa samochody, uwaga
+W zakręcie osiem zatrzymanych jest piętnaście samochodów, uwaga
+Okrążenie unieważnione, zapomnij o nim
+Szkoda, to unieważnione okrążenie byłoby twoim najlepszym
+Opony w oknie, to jest okrążenie
+Wjazd do boksów tuż-tuż, przygotuj ogranicznik
+Trzy
+Ogranicznik!
+Zatrzymany samochód z przodu, ostrożnie
+Przy takim tempie ścinania kara spadnie przed metą
+Zmiana: za kierownicą Dubois
+Zmiana kierowcy za kierownicą
+Wracasz za kierownicę
+P pięć w klasie
+paliwa na cztery okrążenia
+energii na osiem okrążeń
+postój zaplanowany za trzydzieści jeden okrążeń
+opony na dwa procent
+samochód ma uszkodzenia
+zapowiadany deszcz za siedem minut
+samochód z przodu: jeden przecinek siedem
+samochód z tyłu: zero przecinek osiem
+Przyjęte, milczę w zakręcie dziewięć
+Przyjęte, cisza do wyjścia z zakrętu trzy, poza bezpieczeństwem
+Przyjęte, znowu mówię w zakręcie dwanaście
+Zakręt dwadzieścia dwa nie był wyciszony
+Nie znajduję tu zakrętu piętnaście
+Nie wiem, w którym jesteś zakręcie
+Nie widzę jeszcze zakrętów, przejedź okrążenie
+tor cieplejszy o trzydzieści jeden stopni
+tor chłodniejszy o dziewięć stopni
+powietrze cieplejsze o osiemnaście stopni
+powietrze chłodniejsze o dwa stopnie
+o trzy litry paliwa więcej
+o pięć litrów paliwa mniej
+tor bardziej mokry
+tor bardziej suchy
+opony bardziej zużyte
+opony świeższe
+silniejszy lub zmieniony wiatr
+słabszy lub zmieniony wiatr
+inne opony
+Na razie milczę: potrzebuję najpierw czystego okrążenia jako referencji
+Jeszcze brak referencji: twoje okrążenia są w ruchu. Potrzebuję okrążenia na czystym torze
+Jeszcze brak referencji: żółte flagi na twoich okrążeniach. Czekam na czyste okrążenie
+Jeszcze brak referencji: opony nie są jeszcze w temperaturze
+Jeszcze brak referencji: ścięcia toru na twoich okrążeniach. Potrzebuję okrążenia w limitach
+Jeszcze zbieram twoje punkty odniesienia, rady pojawią się za okrążenie lub dwa
+Milczę z powodu ruchu: nie da się czysto zmierzyć
+Milczę przy żółtej fladze
+Milczę: ostatnie przejazdy miały incydenty, nie mogę ich porównać
+Nie ma nic wyraźnego do poprawienia względem referencji. Tak trzymaj
+Ostatnie okrążenie na odbycie kary, zjedź przy następnym przejeździe
+Zjedź na tym okrążeniu, żeby odbyć karę
+Zjedź do boksu, dobijasz do maksymalnej liczby okrążeń
+Uwaga, jedziesz za wolno
+Ostrzeżenie za niesportowe zachowanie, uspokój grę
+Zła strona toru!
+Światła obowiązkowe, włącz światła
+Spokojnie z mruganiem światłami, dyrekcja wyścigu to obserwuje
+Niebieska flaga, przepuść teraz albo będzie kara
+Ekipa jest gotowa, czekamy na ciebie w boksie
+Limity toru: siedem z dwanaście
+Limity toru: piętnaście z sześć, następne kosztuje karę
+Okrążenie unieważnione
+Samochód bezpieczeństwa na torze
+Samochód bezpieczeństwa zjeżdża na tym okrążeniu, przygotuj się do restartu
+Restart! Restart!
+Boksy zamknięte
+Boksy otwarte
+Startujesz z miejsca trzy
+Jedź za samochodem: Rossi
+Jedź za samochodem bezpieczeństwa
+Dojedź do samochodu: García
+Dojedź do samochodu bezpieczeństwa
+Przepuść samochód: Dubois, masz jechać za nim
+Nie wyprzedzaj samochodu bezpieczeństwa
+Uwaga, boks zajęty, stoi w nim Silva
+Ruch na wyjeździe z boksów, trzymaj swoją linię
+Weber wyjeżdża z boksów przed tobą
+Ciśnienia w oknie
+Brudne opony, ostrożnie na następnym hamowaniu
+Wszystko w porządku? Powiedz, czy samochód jedzie
+OK, jedziemy dalej, obserwuję uszkodzenia
+Brak kar do odbycia
+Jedna kara do odbycia
+trzydzieści jeden kar do odbycia
+dziewięć kar do odbycia
+osiemnaście kar do odbycia
+Jeszcze za mało okrążeń, żeby oszacować metę
+Nie rozumiem godziny budzika
+Głośność sześćdziesiąt procent
+Spotter włączony
+Spotter wyłączony
+Menu boksu mogę odczytać tylko na torze
+Ustawienia boksu z aplikacji są wyłączone. Włącz zapisy do gry w konfiguracji
+Nie znajduję tego ustawienia w menu boksu
+Brakuje mi danych, żeby obliczyć to ustawienie
+Żadna opcja menu nie pasuje
+Gra nie potwierdziła ustawienia, sprawdź menu boksu
+Menu boksu nie pozwala wybrać tych kół
+Nie mam jeszcze pomiaru twojego stosunku, podaj mi wartość
+W twoim menu nie ma samej karoserii, ustawiam pełną naprawę
+Brak zapisanej strategii: przygotuj arkusz stintów na stronie Strategia
+Wszystkie postoje ze strategii wykonane
+Postój pięć z siedem ze strategii
+Na pełnym baku: wystarczy do końca, z zapasem
+Wystarczy do końca, z zapasem
+W tym samochodzie boks ustawia się w procentach energii: podaj mi procent
+Nie trzeba nic dodawać: masz wystarczająco do końca
+Menu nie schodzi poniżej czterech litrów. Jeśli nie chcesz paliwa, ustaw to sam
+Uwaga, zostało tylko jeden nowych opon
+Przyjęte, boks na tym okrążeniu
+Dwie opony: przód czy tył?
+Przyjęte, boks na okrążeniu dwadzieścia dwa
+Za późno na to okrążenie: paliwa starczy do okrążenia piętnaście
+Za późno: twój postój już się zaczął, menu zostaje bez zmian
+nowe opony miękkie
+nowe opony pośrednie
+nowe opony twarde
+nowe opony deszczowe
+używane opony miękkie
+używane opony pośrednie
+używane opony twarde
+używane opony deszczowe
+pełna naprawa
+naprawa karoserii
+bez naprawy
+trzydzieści jeden litrów, dziewięć okrążeń
+osiemnaście procent, dwa okrążenia
+trzy litry
+pięć procent
+tylko z przodu
+tylko z tyłu
+tylko po lewej
+tylko po prawej
+przód lewo
+przód prawo
+tył lewo
+tył prawo
+Brak miękkich w tym samochodzie
+Brak pośrednich w tym samochodzie
+Brak twardych w tym samochodzie
+Brak opon deszczowych w tym samochodzie
+Brak trwającej sesji, żeby zapisać notatkę
+Notatka zapisana dla zakrętu siedem
+Notatka niezapisana, mów trochę dłużej
+Gra nie jest połączona, nie mam danych
+Jesteś w menu, jeszcze nie na torze
+Na czele
+Pozycja dwanaście
+Pozycja cztery w gie te trzy
+Na czele w el em pe dwa
+ostatnie okrążenie osiem
+najlepsze okrążenie piętnaście
+sześć okrążeń do końca
+trzydzieści jeden okrążeń do końca
+dziewięć okrążeń do końca
+osiemnaście okrążeń do końca
+dwa okrążenia ukończone
+trzy okrążenia ukończone
+pięć okrążeń ukończonych
+siedem okrążeń ukończone
+Zostało dwanaście minut
+w boksie
+paliwo na cztery okrążenia
+Do mety brakuje ci jeden litr
+Wystarczy do końca, zapas dwadzieścia dwa okrążenia
+Komunikaty włączone
+Odpowiem po hamowaniu
+Dane niedostępne
+opony trzydzieści jeden stopni
+zielony tor
+mało gumy
+średni poziom gumy
+dobrze nagumowany
+guma nasycona
+Jeśli zjedziesz teraz, wyjedziesz jako P dziewięć
+Jeśli zjedziesz teraz, utrzymasz P osiemnaście
+w ruchu: jeden samochód z innej klasy
+w ruchu: dwa samochody z innych klas
+w ruchu: trzy samochody z innych klas
+w ruchu: pięć samochodów z innych klas
+w twojej klasie
+szybsza klasa, przepuść
+wolniejsza klasa
+inna klasa
+Próg zaliczony i w bazie nie ma już nikogo przed tobą. Świetnie
+Okno postoju otwarte: możesz zjechać do okrążenia dwadzieścia dwa
+Boks, boks! Zjedź na tym okrążeniu, krytyczne paliwo
+Boks na tym okrążeniu, zgodnie z planem
+Weber, z przodu, zjeżdża: powinien wyjechać za tobą
+García, z przodu, zjeżdża: powinien wyjechać przed tobą
+Dubois, z przodu, zjeżdża: rozstrzygnie się przy wyjeździe z boksów
+Silva, z tyłu, właśnie zjechał do boksu: zagrożenie undercutem, cisnij przez te okrążenia
+Lider, Martin, zjeżdża do boksów
+Lider, Rossi, zjeżdża do boksów po stincie na dwa okrążenia
+Tor robi się coraz bardziej mokry: pomyśl o oponach deszczowych na następnym postoju
+Tor wysycha: slicki znowu są szybsze
+Pytanie: czasy okrążeń chcesz słyszeć co okrążenie, tylko najlepsze, czy wcale?
+Bateria pełna przez całe okrążenie: możesz używać wsparcia częściej
+Obrót przy hamowaniu, hamuj wcześniej albo prościej
+Obrót przy hamowaniu w zakręcie cztery, hamuj wcześniej albo prościej
+Obrót przy zdjęciu gazu, puszczaj pedał łagodniej
+Obrót przy zdjęciu gazu, zakręt jeden, puszczaj łagodniej
+Obrót przy dodawaniu gazu, przyspieszaj bardziej progresywnie
+Obrót przy dodawaniu gazu, zakręt dwadzieścia dwa, przyspieszaj bardziej progresywnie
+Obrót w środku zakrętu, za duża prędkość w zakręcie
+Obrót w środku zakrętu osiem, za duża prędkość
+Ogranicznik! Jesteś w alei serwisowej
+Ogranicznik wciąż włączony!
+Wjazd do boksów, włącz ogranicznik
+Jesteś na torze, wyłącz ogranicznik
+Ostatnia piąta część wyścigu, nic cię nie wstrzymuje: atakuj!
+za mniej niż minutę
+za około dziewięciu minut
+za mniej niż okrążenie
+za jedno okrążenie
+za osiemnaście okrążeń
+o dwa okrążenia
+o trzy okrążenia
+o pięć okrążeń
+o siedem okrążeń
+dwanaście okrążeń przed tobą
+cztery okrążenia przed tobą
+jedno okrążenie przed tobą
+dwadzieścia dwa okrążenia przed tobą
+osiem okrążeń za tobą
+piętnaście okrążeń za tobą
+sześć okrążeń za tobą
+trzydzieści jeden okrążeń za tobą
+Nikogo przed tobą w gie te trzy, prowadzisz
+Nikogo za tobą w el em pe dwa
+Przed tobą Martin, P trzy w el em pe dwa, dwa przecinek pięć
+Za tobą Dubois, P cztery w Hypercar, zero przecinek cztery
+w klasyfikacji ogólnej
+w el em pe dwa
+To ty prowadzisz w Hypercar
+P jeden gie te trzy: Silva, zero przecinek sześć
+Nikogo na P osiemnaście el em pe dwa
+P trzy gie te trzy to ty
+P siedem Hypercar: Rossi, jeden przecinek siedem
+Nie widzę numeru dwadzieścia dwa na mojej liście
+To ty
+Przyjęte, jedziemy dalej
+Chętnie
+Słyszę cię pięć na pięć
+uprzedź mnie, kiedy zacznie padać
+uprzedź mnie, kiedy zostaną mi trzy okrążenia paliwa
+uprzedź mnie, kiedy samochód z przodu zjedzie do boksu
+uprzedź mnie, kiedy będę mniej niż sekundę od samochodu z przodu
+uprzedź mnie, kiedy samochód z tyłu będzie mniej niż sekundę za mną
+uprzedź mnie, kiedy zostanie dziesięć minut
+Dubois: różnica, jego czas czy opony?
+Jeszcze brak czasu dla Dubois
+Nie mam danych o oponach Dubois, ma za sobą osiemnaście postojów
+Ostatnio nic na ten temat nie padło
+Nigdy nie wchodzisz na ostatni bieg; stałe przełożenia w tej klasie, nic do ustawienia, popracuj nad wyjściami z zakrętów
+Na ostatnim biegu dochodzisz tylko do dziewięćdziesiąt procent obrotów; stałe przełożenia w tej klasie, zyskuj na wyjściach z zakrętów
+To nie ty jesteś za kierownicą, nie ruszam menu
+Jestem twoim inżynierem, zajmuję się wyścigiem
+Powtórz drugie pytanie
+Brak uszkodzeń, możesz jechać
+Nie mam danych o uszkodzeniach
+Jeśli ściąga lub wibruje, zjedź, obejrzymy
+Jeszcze nie mam czasu postoju
+Napraw nie ma w menu
+numer dwadzieścia dwa
+Weber, García, P sześć w el em pe dwa, zero przecinek sześć
+Rossi, P dwa w Hypercar, zero przecinek osiem
+Stała różnica do García
+Jeszcze za mało okrążeń, żeby ocenić
+Brak ruchu w zasięgu wzroku
+Brak dostępnej prognozy pogody
+Nic nie zapowiadają do końca sesji
+Opony w oknie, osiemnaście stopni
+Balans hamulców: jeden przecinek dwa procent na przód
+w dobrym oknie
+Temperatura hamulców niedostępna
+Wytrzymają do końca
+Nie ma czego oceniać: brak niedawnych komunikatów
+Zapisane, to była pomyłka
+Okrążenie jeden
+Okrążenie osiem z piętnaście
+Energia: wystarczy do końca, zapas dziewięć okrążeń
+Energia: do mety brakuje trzydzieści pięć procent
+Energia pięćdziesiąt procent, zasięg trzy okrążenia
+Przydatne
+Nieprzydatne
+Za późno
+Błędne
+Normalny
+Różnica
+Pojedynek
+Zaplanuj ich wymianę na następnym postoju
+Ten samochód nie ma układu hybrydowego
+Na postój masz czas do okrążenia dwanaście, ogranicza cię paliwo
+Na postój masz czas do okrążenia cztery, ogranicza cię energia
+Postój niepotrzebny, masz wystarczająco do końca
+Twój zasięg wystarcza do okrążenia jeden
+Jeszcze jeden postój do końca
+Jeszcze dwadzieścia dwa postoje do końca
+Jeszcze osiem postojów do końca
+Jeszcze piętnaście postojów do końca
+Jeszcze bez postoju
+Masz za sobą jeden postój
+Masz za sobą sześć postojów
+Masz za sobą osiemnaście postojów
+Masz za sobą pięć postojów
+Rossi: jeszcze bez postoju
+Weber: jeden postój
+García: osiem postojów
+Silva: sześć postojów
+Rossi: dziewięć postojów
+stint około osiemnastu okrążeń
+typowy stint jego klasy, około dwóch okrążeń
+zostało mu trzydzieści pięć procent energii
+pora na jego postój
+może dojechać bez postoju
+jeszcze jeden postój do końca
+jeszcze pięć postojów do końca
+jeszcze siedem postojów do końca
+jeszcze dwanaście postojów do końca
+za mało zaobserwowanych postojów, żeby oszacować jego stinty
+Nie trzeba zmieniać opon: wytrzymają następny stint
+Opon nie trzeba zmieniać: wytrzymają do mety
+Zmień wszystkie cztery opony
+Zużycie jeszcze niezmierzone: potrzebuję trzech okrążeń
+Przejdź na opony deszczowe na następnym postoju: tor jest mokry
+Wróć na slicki na następnym postoju: tor wysycha
+Nie, zachowaj zapas: na mecie zostanie ci tylko cztery okrążenia paliwa
+Nie, zachowaj zapas: na mecie zostanie ci tylko osiem okrążeń energii
+Raczej oszczędzaj: oszczędność sześćdziesiąt procent oszczędzi ci postój
+Tak, możesz cisnąć: paliwo i opony wytrzymają do mety
+Tak, możesz cisnąć: paliwo i opony wytrzymają do postoju
+Jeszcze za mało zmierzonych okrążeń, żeby ci odpowiedzieć
+Tempo poprawne, w średniej twojej klasy
+Za mało samochodów twojej klasy do porównania; ostatnie okrążenie jest twoim najlepszym
+Zrób pełne okrążenie, a ci powiem
+Nie ma potrzeby wydłużać: dojedziesz bez postoju, zapas dwanaście okrążeń
+Możesz dojechać do okrążenia dwadzieścia dwa, decyduje paliwo
+Możesz dojechać do okrążenia sześć, decyduje energia
+oszczędzając sześćdziesiąt procent, do okrążenia dwa
+Jeszcze za mało zmierzonych okrążeń, żeby ocenić zasięg
+Ten samochód nie ma regulowanego te ce
+Ten samochód nie ma regulowanego a be es: robią to balans i pedał
+Nie mam jeszcze dość zmierzonych okrążeń, żeby ci doradzić, zapytaj za dwa okrążenia
+Nic do zmiany na kierownicy: buksowania i blokady są rzadkie
+Przełącz na oszczędniejszą mapę: na mecie zostanie ci tylko osiem okrążeń zapasu
+Oszczędna mapa i oszczędność trzydzieści pięć procent oszczędzą ci postój
+Ustaw najmocniejszą mapę, paliwo na to pozwala
+Nie mam jeszcze zużycia, żeby wybrać mapę, zapytaj za dwa okrążenia
+Prawie nie blokujesz, hamowania są czyste
+Blokujesz przód dwa razy na okrążeniu
+Blokujesz tył siedem razy na okrążeniu
+głównie w zakręcie jeden
+Tor jest mokry: hamuj wcześniej i słabiej, i zwiększ a be es, jeśli możesz
+Twoje opony są jeszcze zimne, nie mają przyczepności: hamuj łagodniej, aż się rozgrzeją
+Blokujesz przy wciśniętym pedale: to początek hamowania, żadne ustawienie tego nie zmieni, na początku naciskaj trochę słabiej
+Blokujesz przy puszczaniu pedału: puszczaj bardziej progresywnie w trakcie skrętu
+Ustawienia są dobre, to pedał: słabiej na początku i puszczaj w trakcie skrętu
+Silva ma okrążenie przewagi nad tobą: wyprzedzenie go nie oddaje ci pozycji
+Weber ma osiemnaście okrążeń przewagi nad tobą: wyprzedzenie go nie oddaje ci pozycji
+Weber ma cztery okrążenia przewagi nad tobą: wyprzedzenie go nie oddaje ci pozycji
+Weber ma trzydzieści jeden okrążeń przewagi nad tobą: wyprzedzenie go nie oddaje ci pozycji
+Z Weber macie takie samo tempo: potrzebny będzie błąd albo lepsze wyjście z zakrętu
+Doganiasz Weber: zero przecinek osiem sekundy, będziesz przy nim za sześciu okrążeń
+Doganiasz Silva, ale potrzeba dwanaście okrążeń, a zostało tylko cztery okrążenia
+Nie odrabiasz czasu do Rossi, jest zero przecinek sześć sekundy przed tobą
+Nikogo przed tobą w twojej klasie
+Nie ma już planowanego postoju, pytanie nie ma sensu
+Undercut działa na Rossi: nowe opony dają trzy przecinek jeden sekundy, a on jest tylko zero przecinek sześć sekundy przed tobą
+Ani jedno, ani drugie: nowe opony dają tylko jeden przecinek dwa sekundy przy różnicy zero przecinek osiem sekundy
+Na razie nie ma ruchu do zagrania w boksie
+Nie mam jeszcze dość czystych okrążeń, żeby policzyć undercut
+Twoja skrzynia jest za długa: nigdy nie używasz ostatniego biegu, skróć przełożenia w garażu
+Twoja skrzynia jest trochę za długa: na ostatnim biegu nie przekraczasz osiemdziesiąt procent obrotów, skróć ją w garażu
+Twoje przełożenia są dobre: dochodzisz do końca ostatniego biegu bez uderzania w ogranicznik
+Nie mam jeszcze dość zmierzonych okrążeń, żeby ocenić skrzynię
+Energia w boksie ustawiona na dziewięćdziesiąt procent
+czasy co okrążenie
+tylko najlepsze okrążenia
+czasy wyłączone
+czasy jak zwykle
+trening
+kwalifikacje
+wyścig
+Przyjęte
+Przyjęte, zostajemy na torze
+Polecenie anulowane, niczego nie zmieniam
+Za późno na to polecenie, powiedz je jeszcze raz
+Nie rozumiem polecenia dla boksu. Powiedz na przykład: pełny bak, cztery opony pośrednie, napraw wszystko
+Zapisane, będę ci to powtarzać co okrążenie
+Zapisane, będę to powtarzać co trzydzieści jeden okrążeń
+Przyjęte, kończę przypomnienia co okrążenie
+Brak regularnych przypomnień
+Co do czasów okrążeń: co okrążenie, tylko najlepsze, czy wcale?
+Skasowane, jeden alert anulowany
+Skasowane, dziewięć alerty anulowane
+Skasowane, osiemnaście alertów anulowanych
+Skasowane, dwa alertu anulowanego
+Brak aktywnych alertów
+Nie rozumiem alertu. Powiedz na przykład: uprzedź mnie, kiedy zostanie dziesięć minut
+Nie mogę zidentyfikować tego samochodu
+zostanie jedna minuta
+zostaną trzy minuty
+zostanie pięć minut
+zostanie siedem minut
+zostanie jedno okrążenie
+zostaną dwanaście okrążeń
+zostanie cztery okrążenia
+paliwa zostanie na jedno okrążenie
+paliwa zostanie na dwadzieścia dwa okrążenia
+paliwa zostanie na osiem okrążeń
+paliwa zostanie na piętnaście okrążeń
+Martin zjedzie do boksu
+różnica do przodu spadnie poniżej jednej sekundy
+różnica do przodu spadnie poniżej trzydziestu jeden sekund
+różnica do przodu spadnie poniżej dziewięciu sekund
+różnica do przodu spadnie poniżej osiemnastu sekund
+kierowca z tyłu będzie bliżej niż jedna sekunda
+kierowca z tyłu będzie bliżej niż dwóch sekund
+kierowca z tyłu będzie bliżej niż trzech sekund
+kierowca z tyłu będzie bliżej niż pięciu sekund
+bateria spadnie poniżej siedem procent
+bateria przekroczy dwanaście procent
+energia spadnie poniżej cztery procent
+energia przekroczy jeden procent
+bateria jest poniżej dwadzieścia dwa procent
+bateria jest powyżej osiem procent
+energia jest poniżej piętnaście procent
+energia jest powyżej sześć procent
+lub gdy
+Ten samochód nie ma energii wirtualnej
+Gra nie podaje mi energii García
+Silva: energii zostało pięćdziesiąt procent
+García ma dziewięćdziesiąt procent energii, około czterech okrążeń
+García ma dziewięćdziesiąt procent energii, około trzydziestu jeden okrążeń
+García ma dziewięćdziesiąt procent energii, około siedmiu okrążeń
+García ma dziewięćdziesiąt procent energii, około piętnastu okrążeń
+zacznie padać
+zostaje jedna minuta
+zostają osiemnaście minut
+zostaje dwie minuty
+zostaje trzy minuty
+zostaje jedno okrążenie
+zostają pięć okrążeń
+zostaje siedem okrążeń
+zostaje dwanaście okrążeń
+masz paliwa na jedno okrążenie
+masz paliwa na cztery okrążenia
+masz paliwa na dwadzieścia dwa okrążenia
+Martin jest w boksie
+jesteś mniej niż jedną sekundę od kierowcy z przodu
+jesteś mniej niż piętnastu sekund od kierowcy z przodu
+jesteś mniej niż sześciu sekund od kierowcy z przodu
+jesteś mniej niż trzydziestu jeden sekund od kierowcy z przodu
+kierowca z tyłu jest mniej niż jedną sekundę za tobą
+kierowca z tyłu jest mniej niż dziewięciu sekund za tobą
+kierowca z tyłu jest mniej niż osiemnastu sekund za tobą
+kierowca z tyłu jest mniej niż dwóch sekund za tobą
+pada deszcz
+— radio wybiera jedną za każdym razem, więc nie mówi ciągle tego samego.
+Za tobą numer trzydzieści jeden, ostrożnie, dużo kontaktów
+Przed tobą numer dwa, ostrożnie, dużo kontaktów
+Ostrożnie z tyłu, ten samochód często ma kontakty
+Ostrożnie z przodu, ten samochód często ma kontakty
+Z tyłu Silva, ostrożnie, dużo kontaktów
+Z przodu Weber, ostrożnie, dużo kontaktów
+Nowy rekord osobisty tutaj
+Masz najlepsze okrążenie w swojej kategorii
+Nowy rekord społeczności
+Zapisane
+Zielona, zielona, zielona, jedziemy
+Zostało paliwa na około piętnastu okrążeń
+Opony mocno zużyte, uwaga
+Opony jeszcze zimne, jedź spokojnie
+Jedna pozycja w górę, P dwa
+Awansujesz na P cztery, tuż przed tobą Dubois, strata: zero przecinek cztery
+Ładne wyprzedzanie, P dziewięć
+P pięć, García zatrzymał się w boksie
+Postój w boksie przed tobą, jesteś P dwadzieścia dwa
+P sześć, Silva ma problem
+P osiemnaście, samochód przed tobą ma problem
+Rywal z przodu odpadł, jesteś P trzy
+Brak uszkodzeń, wszystko w porządku
+Nic nowego w samochodzie, jedź dalej
+Drobne uszkodzenia, nic poważnego
+Tak, okrążenie na razie się liczy
+Okrążenie unieważnione, nie liczy się
+Czas z tego okrążenia nie zostanie zapisany
+Zero limitów toru, czysto
+Limity toru: cztery z jeden, zapas do kary: dwadzieścia dwa
+Nie mam twojego czasu tutaj w el em pe dwa
+Bez wyraźnej różnicy z Rossi, sektor po sektorze
+Nie da się porównać waszych sektorów na tym okrążeniu
+Dubois, P dwadzieścia dwa, dostaje karę
+P trzydzieści jeden dostaje karę
+Spadasz na P osiemnaście
+Dostaliśmy karę
+Ostatnie okrążenie, dowozimy to
+Jesteśmy w połowie wyścigu
+P jeden, udało się!
+P pięć, na podium, brawo!
+Kończymy na P jeden z dwadzieścia dwa w klasie.
+Flaga w szachownicę, koniec.
+Odrobione od startu: trzydzieści jeden pozycji.
+Jedna pozycja odrobiona od startu.
+Stracone od startu: osiemnaście pozycji.
+Jedna pozycja stracona od startu.
+Dobrze pojechane.
+Odpadnięcie. Zrobimy debriefing na spokojnie i wrócimy mocniejsi.
+Dyskwalifikacja. Porozmawiamy o tym na spokojnie.
+Twój rekord równa się najlepszemu czasowi społeczności na suchym.
+ostatnim razem P dwanaście z cztery w klasie
+ostatnim razem zakończenie na okrążeniu piętnaście
+Tempo trzyma, nikt nie dojeżdża.
+Silnik się przegrzewa, uwaga
+Mamy duże uszkodzenia
+Zaczyna padać deszcz
+Deszcz ustaje, tor wysycha
+Ruszamy, ogranicznik do końca alei
+Wszystko gotowe, jazda! Ogranicznik do wyjazdu
+Jesteś na czele, brawo
+Jesteś liderem w el em pe dwa
+P sześć, jesteś na podium
+Jesteś w sekundzie za tym z przodu
+Jest w twojej sekundzie, z tyłu
+Różnice: z przodu Martin, z tyłu Rossi
+Z przodu, Silva
+Z tyłu, Weber
+trzydzieści jeden, twój najlepszy
+Fioletowy, nikt w twojej kategorii nie jedzie szybciej
+Przebita opona, przebita opona!
+Opony za bardzo się grzeją
+Straciliśmy koło, zjedź do boksu
+Hamulce za bardzo się grzeją
+Przednie hamulce za mocno się grzeją od dwóch okrążeń, oszczędzaj je
+Tylne hamulce za mocno się grzeją od dwóch okrążeń, oszczędzaj je
+Zostało dwadzieścia pięć procent klocków
+Aero uszkodzona, trzydzieści pięć procent
+Silnik się grzeje
+Boks, boks. Prośba o postój przyjęta
+Postój skończony, dobry stint
+Niebieska, przepuść go
+Jeszcze jedną minutę
+Została tylko minuta
+Pada mocniej
+Za mało paliwa do końca, trzeba tankować
+W zakręcie piętnaście blokada koła, dozuj hamulec
+W zakręcie dziewięć buksuje, dozuj gaz
+W zakręcie trzy szukaj tego samego punktu na każdym okrążeniu
+W zakręcie pięć wjeżdżasz za szybko
+W zakręcie cztery przyspieszaj wcześniej na wyjściu
+W zakręcie osiem jest jeszcze zapas przyczepności
+W zakręcie trzydzieści jeden puszczaj hamulec bardziej progresywnie
+W zakręcie piętnaście idealnie, tak trzymaj
+Czysto w zakręcie dwa
+Znowu czysto w zakręcie dwanaście, cztery z rzędu
+Na razie nic do poprawienia na tym torze, potrzebuję najpierw kilku sesji
+Mamy mało paliwa, zdejmij gaz na końcu prostej
+Mamy mało energii, zdejmij gaz na końcu prostej
+Jesteś w sekundzie za Martin
+García dogania cię, mniej niż sekunda
+W porządku, kara odbyta
+Boks ustawiony pod twoją karę
+Skorzystaj z neutralizacji, zjedź do boksu
+Zostajemy na torze podczas neutralizacji
+Paliwo skończy się przed energią, pilnuj baku
+Martin odpada z wyścigu, zyskujesz pozycję
+Został już tylko jeden komplet nowych
+Mamy paliwo do końca, ale ciasno
+Pozycja piętnaście na starcie
+Pozycja osiemnaście na starcie, w twojej klasie dwa
+Wolne z obu stron
+Uwaga, ktoś po twojej lewej
+Uwaga, ktoś po twojej prawej
+Uwaga, dwa po twojej lewej
+Uwaga, dwa po twojej prawej
+Samochody z obu stron, trzymaj linię
+Brak informacji o bokach, patrz w lusterka
+Przejechał, jedź!
+Startujesz z paliwem na dwa okrążenia, to bardzo mało
+Startujesz z energią na siedem okrążeń, to bardzo mało
+Stoi samochód w żwirze z przodu
+Uwaga, wypadek z przodu
+Uwaga, z przodu samochód wypada z toru
+Wolne z przodu, samochód ruszył
+Samochód pod prąd z przodu, ostrożnie
+Full course yellow za dziesięć sekund, przygotuj się do zwolnienia
+Trzydzieści sekund do okrążenia formującego
+Dziesięć sekund, ruszamy na formujące, gotowy
+Meta, koniec. Zawieź samochód spokojnie do boksu.
+Ostrożnie, zaczyna się ślizgać
+Mokry tor, dostosuj jazdę
+Nadchodzi noc, tor się ochłodzi, opony będą się grzać wolniej
+Wstaje dzień, temperatura toru rośnie, uważaj na zużycie
+Masz wyłączone światła, włącz je
+Więcej gumy na linii, lepiej trzyma
+Mniej gumy na linii, hamuj trochę wcześniej
+Zielony tor, brak gumy, ostrożnie
+Okrążenie unieważnione, jedziemy dalej
+Unieważnione okrążenie było szybsze od twojego najlepszego, zrób je jeszcze raz czysto
+Opony gotowe, teraz
+Zbliża się wjazd do boksów, ogranicznik gotowy
+Uwaga, samochód stoi na torze z przodu
+Za dużo ścięć, w tym tempie dostaniesz karę przed końcem
+Zmiana kierowcy, za kierownicą Silva
+Zmiana wykonana, nowy kierowca za kierownicą
+Znowu jesteś za kierownicą
+Jesteś P dwa
+Jesteś P siedem w swojej klasie
+jedno okrążenie paliwa
+piętnaście okrążeń energii
+zjeżdżamy za dziewięć okrążeń
+zostało trzy procent gumy
+uwaga, uszkodzenia w samochodzie
+deszcz nadchodzi za dwanaście minut
+zero przecinek cztery do samochodu z przodu
+dwa przecinek pięć do samochodu z tyłu
+Zapisane, cisza w zakręcie osiemnaście
+Zapisane, milczę do zakrętu pięć
+Zapisane, zakręt cztery nie jest już wyciszony
+W zakręcie osiem nie było ciszy
+Na tym torze nie ma zakrętu sześć
+Nie widzę zakrętu w pobliżu, podaj mi numer
+Potrzebuję okrążenia, żeby zlokalizować zakręty
+Trzeba być na torze, żeby to zrobić
+Zjedź przy następnym przejeździe, to twoje ostatnie okrążenie na odbycie kary
+Kara do odbycia: zjedź na tym okrążeniu
+Osiągnięto maksymalną liczbę okrążeń, zjedź do boksu
+Jesteś za wolny, uwaga na karę
+Niesportowa jazda, mamy ostrzeżenie, uspokój się
+Jedziesz pod prąd!
+Włącz światła, są obowiązkowe
+Przestań mrugać światłami, dyrekcja wyścigu może ukarać
+Przepuść od razu, inaczej kara
+Jesteśmy gotowi w boksie, czekamy
+Ścięcie zaliczone, cztery z jeden
+trzydzieści jeden z dziewięć w limitach toru, następne to kara
+To okrążenie się nie liczy, jest unieważnione
+Safety car wyjechał, zwolnij
+Samochód bezpieczeństwa zjeżdża na tym okrążeniu, bądź gotowy do restartu
+Jedziemy, restart
+Aleja serwisowa jest zamknięta
+Aleja serwisowa jest otwarta
+Zostań za samochodem bezpieczeństwa
+Zbliż się do samochodu bezpieczeństwa
+Zakaz wyprzedzania samochodu bezpieczeństwa
+Boks zajęty przez Martin, uwaga
+Samochód nadjeżdża przy wyjeździe, uwaga
+García wyjeżdża z boksów tuż przed tobą
+Ciśnienia są dobre
+Zabrudzona guma, uwaga na następne hamowanie
+Jak się czujesz? Powiedz, czy samochód jeszcze jedzie
+OK, ruszamy, mam oko na uszkodzenia
+W tym menu nie ma samej karoserii, przechodzę na pełną naprawę
+zero
+jeden
+dwa
+trzy
+cztery
+pięć
+sześć
+siedem
+osiem
+dziewięć
+dziesięć
+jedenaście
+dwanaście
+trzynaście
+czternaście
+piętnaście
+szesnaście
+siedemnaście
+osiemnaście
+dziewiętnaście
+dwadzieścia
+dwadzieścia jeden
+dwadzieścia dwa
+dwadzieścia trzy
+dwadzieścia cztery
+dwadzieścia pięć
+dwadzieścia sześć
+dwadzieścia siedem
+dwadzieścia osiem
+dwadzieścia dziewięć
+trzydzieści
+trzydzieści jeden
+trzydzieści dwa
+trzydzieści trzy
+trzydzieści cztery
+trzydzieści pięć
+trzydzieści sześć
+trzydzieści siedem
+trzydzieści osiem
+trzydzieści dziewięć
+czterdzieści
+czterdzieści jeden
+czterdzieści dwa
+czterdzieści trzy
+czterdzieści cztery
+czterdzieści pięć
+czterdzieści sześć
+czterdzieści siedem
+czterdzieści osiem
+czterdzieści dziewięć
+pięćdziesiąt
+pięćdziesiąt jeden
+pięćdziesiąt dwa
+pięćdziesiąt trzy
+pięćdziesiąt cztery
+pięćdziesiąt pięć
+pięćdziesiąt sześć
+pięćdziesiąt siedem
+pięćdziesiąt osiem
+pięćdziesiąt dziewięć
+sześćdziesiąt
+sześćdziesiąt jeden
+sześćdziesiąt dwa
+sześćdziesiąt trzy
+sześćdziesiąt cztery
+sześćdziesiąt pięć
+sześćdziesiąt sześć
+sześćdziesiąt siedem
+sześćdziesiąt osiem
+sześćdziesiąt dziewięć
+siedemdziesiąt
+siedemdziesiąt jeden
+siedemdziesiąt dwa
+siedemdziesiąt trzy
+siedemdziesiąt cztery
+siedemdziesiąt pięć
+siedemdziesiąt sześć
+siedemdziesiąt siedem
+siedemdziesiąt osiem
+siedemdziesiąt dziewięć
+osiemdziesiąt
+osiemdziesiąt jeden
+osiemdziesiąt dwa
+osiemdziesiąt trzy
+osiemdziesiąt cztery
+osiemdziesiąt pięć
+osiemdziesiąt sześć
+osiemdziesiąt siedem
+osiemdziesiąt osiem
+osiemdziesiąt dziewięć
+dziewięćdziesiąt
+dziewięćdziesiąt jeden
+dziewięćdziesiąt dwa
+dziewięćdziesiąt trzy
+dziewięćdziesiąt cztery
+dziewięćdziesiąt pięć
+dziewięćdziesiąt sześć
+dziewięćdziesiąt siedem
+dziewięćdziesiąt osiem
+dziewięćdziesiąt dziewięć
+zero przecinek jeden
+zero przecinek trzy
+zero przecinek pięć
+zero przecinek siedem
+zero przecinek dziewięć
+jeden przecinek jeden
+jeden przecinek trzy
+jeden przecinek pięć
+jeden przecinek siedem
+jeden przecinek dziewięć
+dwa przecinek jeden
+dwa przecinek trzy
+dwa przecinek pięć
+dwa przecinek siedem
+dwa przecinek dziewięć
+trzy przecinek jeden
+trzy przecinek trzy
+trzy przecinek pięć
+trzy przecinek siedem
+trzy przecinek dziewięć
+cztery przecinek jeden
+cztery przecinek trzy
+cztery przecinek pięć
+cztery przecinek siedem
+cztery przecinek dziewięć
+pięć przecinek jeden
+pięć przecinek trzy
+pięć przecinek pięć
+pięć przecinek siedem
+pięć przecinek dziewięć
+sześć przecinek jeden
+sześć przecinek trzy
+sześć przecinek pięć
+sześć przecinek siedem
+sześć przecinek dziewięć
+siedem przecinek jeden
+siedem przecinek trzy
+siedem przecinek pięć
+siedem przecinek siedem
+siedem przecinek dziewięć
+osiem przecinek jeden
+osiem przecinek trzy
+osiem przecinek pięć
+osiem przecinek siedem
+osiem przecinek dziewięć
+dziewięć przecinek jeden
+dziewięć przecinek trzy
+dziewięć przecinek pięć
+dziewięć przecinek siedem
+dziewięć przecinek dziewięć

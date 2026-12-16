@@ -1,3 +1,4 @@
+import { latinRx, latinize } from "@/lib/latinize";
 import { normalize } from "@/lib/engineer/router";
 import { isRadioCheck, isThanks } from "@/lib/engineer/courtesy";
 
@@ -58,11 +59,36 @@ const aliases: Record<string, Record<BasicReply, RegExp>> = {
     testRadio: /^(esta me ouvindo|ta me ouvindo|voce me ouve|me ouve|teste de radio|radio check)$/,
     testThanks: /^(obrigado|obrigada|muito obrigado|muito obrigada|valeu|valeu mesmo)$/,
   },
+  ru: {
+    testGreeting: latinRx("^(привет|приветствую|здравствуй|здравствуйте|добрый день|доброе утро|добрый вечер|здорово|хай|салют|алло)$"),
+    testIdentity: latinRx("^((а )?ты кто( такой| такая)?|(а )?кто ты( такой| такая)?|как тебя зовут|как твое имя|как тебя звать|твое имя|представься)$"),
+    testCapabilities: latinRx(
+      "^(что (ты )?(умеешь|можешь)( делать)?|(а )?что ты (умеешь|можешь)( делать)?|чем (ты )?(можешь|умеешь) (мне )?помочь|как ты (можешь |мне )*(помочь|поможешь)|для чего ты( нужен| нужна)?|зачем ты( нужен| нужна)?|какая у тебя (роль|задача)|что (я )?(могу|можно) (у )?тебя спросить|о чем (я )?(могу|можно) (тебя )?спросить)$",
+    ),
+    testRadio: latinRx("^((ты )?меня слышишь|(ты )?слышишь меня|как слышно|меня слышно|проверка (связи|радио)|radio check)$"),
+    testThanks: latinRx("^(спасибо|большое спасибо|спасибо большое|благодарю)$"),
+  },
+  pl: {
+    testGreeting: /^(czesc|hej|hejka|siema|witaj|witam|dzien dobry|dobry wieczor|halo|elo)$/,
+    testIdentity: /^((a )?kim (ty )?jestes|(a )?kto ty jestes|jak (sie nazywasz|masz na imie|ci na imie)|jakie jest twoje imie|przedstaw sie)$/,
+    testCapabilities:
+      /^(co (ty )?(potrafisz|umiesz|mozesz)( (z)?robic)?|(a )?co ty (potrafisz|umiesz|mozesz)( (z)?robic)?|do czego (sluzysz|jestes)|po co (ty )?jestes|jaka jest twoja rola|jak (mozesz|mi mozesz|mozesz mi) pomoc( mi)?|w czym (mozesz|mi mozesz|mozesz mi) pomoc( mi)?|o co (moge|mozna) (cie )?(za)?pytac)$/,
+    testRadio: /^((czy )?mnie slyszysz|slyszysz mnie|(czy )?mnie slychac|jak mnie slychac|(test|proba) radia|radio check)$/,
+    testThanks: /^(dzieki|dziekuje|dziekuje bardzo|bardzo dziekuje|wielkie dzieki)$/,
+  },
+  nl: {
+    testGreeting: /^(hallo|hoi|hey|he|hi|hello|dag|goeiedag|goedendag|goedemorgen|goeiemorgen|goedemiddag|goeiemiddag|goedenavond|goeienavond|goeie)$/,
+    testIdentity: /^(wie ben (je|jij)|wie zijt ge|hoe heet (je|jij)|wat is (je|jouw) naam|stel (je|jezelf)( eens)? voor)$/,
+    testCapabilities:
+      /^(wat (kun|kan) (je|jij)( allemaal)?( voor (me|mij))?( doen)?|wat doe (je|jij)( allemaal| precies)?|waar(voor| ?toe) dien (je|jij)|waar ben (je|jij) voor|wat is (je|jouw) (rol|taak|functie)|hoe (kun|kan) (je|jij) (me|mij) helpen|waar(mee)? (kun|kan) (je|jij) (me|mij) (mee )?helpen|wat (kan|mag) ik (je|jou|aan je) (allemaal )?vragen)$/,
+    testRadio: /^(hoor je (me|mij)|(kun|kan) je (me|mij) horen|radio ?test|radio ?check|test radio)$/,
+    testThanks: /^(bedankt|dank je|dank je wel|dankjewel|dank u wel|hartelijk dank|heel erg bedankt)$/,
+  },
 };
 
 export function firstRunReply(question: string, lang: string): BasicReply | undefined {
   const patterns = aliases[lang.slice(0, 2).toLowerCase()] ?? aliases.en;
-  const heard = normalize(question.replace(/[¿¡]/g, ""), lang);
+  const heard = normalize(latinize(question.replace(/[¿¡]/g, "")), lang);
   const exact = (Object.keys(patterns) as BasicReply[]).find((key) => patterns[key].test(heard));
   if (exact) return exact;
   // « Merci chef », « tu m'entends bien ? » : politesses autour du mot (`courtesy.ts`).

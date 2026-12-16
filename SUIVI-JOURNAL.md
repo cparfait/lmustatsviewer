@@ -3,6 +3,37 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-16 (néerlandais) — Troisième langue en préparation, sélecteur de langue (D-85)
+
+- ✅ 7 123 textes traduits (`nl.ts`, `garage.ts`), questions, ordres au stand, Coach IA, garde vocale et nombres en lettres ; modèle Vosk au catalogue. Caché dans l'app publiée (`SOON`).
+- ✅ Voix choisies par Cris : Lucas (Derek) et Noa (Nina). Les 1 170 phrases de `nl.txt` sont enregistrées pour les deux voix, ajoutées à `nouvelles-voix.txt`.
+- ✅ Langues triées par ordre alphabétique partout ; premier lancement : un sélecteur remplace la rangée de boutons (demandes de Cris). Liste unique dans `LanguageSelect.tsx`.
+- ✅ Entraînement arrêté à 12 h 10 par une erreur de la carte graphique, jeu ouvert : repris sans perte. La file attend maintenant la fermeture du jeu après un tel échec.
+- ✅ Regardé au navigateur avec un faux service : premier lancement, Config, Overlays.
+- ✅ Menu du haut coupé dans une petite fenêtre (défaut ancien, toutes langues) : il se mesure et se resserre par paliers (`useFitNav.ts` : texte réduit, sans icônes, puis icônes seules) ; nom du joueur raccourci sous 1 560 px. Mesuré en dix langues à 1 280, 1 440 et 1 700 px, avec et sans Coach : rien de coupé.
+- ✅ « Taille de l'affichage » dans Config › Affichage (100, 110, 125, 150 %, accord de Cris) : zoom de la fenêtre principale seulement (`displayScale.ts`), réduit d'office pour garder 1 280 px de page. 100 % par défaut, overlays inchangés.
+- ✅ Records : la place en plus va à la colonne Livrée, qui s'affiche en entier dès 1 800 px ; la page garde donc sa largeur, alignée sur l'en-tête. Nom complet au survol sinon.
+- ✅ Réglage de taille essayé par Cris dans l'app de dev à 125 %.
+- Différence voulue : deux anciens tests prenaient `nl` comme langue inconnue, ils utilisent `sv`.
+- ⏳ Deux gommes différentes dans un même ordre (« zachte voor en harde achter ») : seule la dernière est gardée. Rien n'a été essayé au micro, aucune relecture native.
+- Tests : app 32634 / 0, Rust 463 / 0 ; 58 110 questions comparées à la version enregistrée, aucune réponse changée ; `tsc` et lint sans erreur.
+
+📋 Prochaine étape : écouter les six premières passes (russe, polonais, néerlandais), puis ouvrir les langues sur accord de Cris.
+
+### 2026-12-16 (russe et polonais) — Textes, reconnaissance et préparation des voix (D-85)
+
+- ✅ 7 311 textes traduits dans chaque langue, phrases de l'ingénieur comprises. Langues cachées dans l'app publiée (`SOON`, `dicts.ts`) : la 1.0.11 sort sans elles.
+- ✅ Nombres accordés (`slavicAgreement.ts`), à l'écran et à la voix ; questions à la voix, alertes, Coach IA et garde vocale en russe et en polonais ; modèles Vosk au catalogue (SHA-256 relevés). Tous les mots russes de la grammaire existent dans le modèle ; trois mots polonais absents (« zjadę », « dublowani », « zjeżdżałem ») ont reçu une autre tournure.
+- ✅ Regardé au navigateur avec un faux service : accueil, Config et Overlays. Menu russe resserré sous 1 560 px.
+- ✅ Voix choisies par Cris : Sergei et Tatiana (russe), Marcin et Ewa (polonais). Corpus `ru.txt` et `pl.txt` prêts (`corpus-live.mjs`), file `nouvelles-voix.sh` lancée. Méthode pour toute nouvelle voix (demande de Cris) : première passe de 200 époques pour toutes, à écouter, puis optimisation ; `queue-150.sh` est mise en pause pendant la première passe.
+- ✅ Ordres au stand et réponses du pilote compris en russe et en polonais (`pitRequest.ru.ts`, `pitRequest.pl.ts`).
+- ✅ Défaut ancien corrigé au passage : « don't repair the car » (et l'équivalent allemand, italien, portugais) était compris « tout réparer » (`repairRefused`, `pitRequest.ts`). Visible en 1.0.11.
+- ⏳ Quelques ordres slaves restent sans effet : « trzeba zmienić opony », ou trois réglages sans verbe dans une phrase. L'ingénieur demande de répéter.
+- ⏳ Rien n'a été essayé au micro ; aucune relecture native. Autres pages à regarder.
+- Tests : app 29780 / 0, Rust 462 / 0 ; 58 110 questions comparées à la version enregistrée, aucune réponse changée ; `tsc` et lint sans erreur.
+
+📋 Prochaine étape : enregistrer les phrases des quatre voix, les entraîner et les écouter, puis ouvrir les langues (vider `SOON`, catalogue `assets.rs`, `voicePersona.ts`, changelog), sur accord de Cris.
+
 ### 2026-12-16 (replays du jeu, suite) — Passer d'un replay à l'autre, « LMGT3 » partout
 
 - ✅ Retour de Cris : replay lancé depuis `/replays`, puis clic sur un contact de la séance : rien. Cause : pendant un chargement, le jeu annonce un instant « pas de replay » et l'app oubliait celui qu'elle avait ouvert ; le refus ne s'affichait qu'en haut de page. L'app reconnaît maintenant le replay à l'écran par ses pilotes (`game_replay_on_screen`), et les erreurs s'affichent en notification.

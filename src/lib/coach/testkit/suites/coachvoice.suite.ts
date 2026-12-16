@@ -137,7 +137,7 @@ export function run(): void {
     ok(!/\d+[.,]\d/.test(p.split("#").pop() ?? ""), `${lg} : exemples de ton sans chiffre`);
     ok(languageLock(lg).length > 20, `${lg} : rappel de langue`);
   }
-  eq(radioSystemPrompt("nl"), radioSystemPrompt("en"), "langue inconnue : anglais");
+  eq(radioSystemPrompt("sv"), radioSystemPrompt("en"), "langue inconnue : anglais");
 
   section("Coach vocal : message envoyé à l'IA");
   for (const lg of ["fr", "en", "es", "de", "it", "pt"]) {

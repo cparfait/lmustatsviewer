@@ -6,6 +6,7 @@
 //
 //   node scripts/voice-train/nina-toutes.mjs            identifiants trouvés et devis (rien de payé)
 //   node scripts/voice-train/nina-toutes.mjs --yes      génère tout
+//   ... --langs ru-derek,pl-derek,ru,pl      russe et polonais, Derek compris (D-85)
 //   ... --langs en,de                                   quelques langues seulement
 //
 // Clé : CARTESIA_API_KEY dans l'environnement, jamais écrite ni affichée.
@@ -28,6 +29,13 @@ const NINA = {
   // Deux « Mariana » chez Cartesia : celle choisie par Cris (2026-12-13).
   "pt-PT": { name: "Mariana", id: "d9300964-8269-4ca8-9e8e-4ae714fcdc09", lang: "pt", corpus: "pt-PT.txt", out: "pt-PT-nina" },
   "pt-BR": { name: "Larissa", lang: "pt", corpus: "pt-BR.txt", out: "pt-BR-nina" },
+  // Russe, polonais et néerlandais (D-85), voix choisies par Cris à l'écoute (2026-12-16) ; « -derek » : voix d'homme.
+  ru: { name: "Tatiana", id: "064b17af-d36b-4bfb-b003-be07dba1b649", lang: "ru", corpus: "ru.txt", out: "ru-nina" },
+  pl: { name: "Ewa", id: "f8aacd6e-1ac2-42d3-bcbf-125336ecd0f2", lang: "pl", corpus: "pl.txt", out: "pl-nina" },
+  "ru-derek": { name: "Sergei", id: "1e4176b1-3db9-44d6-a601-4fe68b041942", lang: "ru", corpus: "ru.txt", out: "ru" },
+  "pl-derek": { name: "Marcin", id: "d358377a-cd1d-45c5-abd0-701314e36cbe", lang: "pl", corpus: "pl.txt", out: "pl" },
+  nl: { name: "Noa", id: "96355f3d-0179-4c9a-a8d8-11ef0779a9b8", lang: "nl", corpus: "nl.txt", out: "nl-nina" },
+  "nl-derek": { name: "Lucas", id: "af482421-80f4-4379-b00c-a118def29cde", lang: "nl", corpus: "nl.txt", out: "nl" },
 };
 
 const arg = (name, def) => {

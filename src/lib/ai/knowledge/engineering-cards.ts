@@ -9,8 +9,12 @@
  *  - `low`    : piste à vérifier → donnée à l'IA comme simple contexte, jamais
  *               affirmée.
  * Les fiches sont choisies par mots-clés (texte normalisé : minuscules, sans
- * accents, 6 langues). Aucune ne contient de chiffre propre à une voiture.
+ * accents, 9 langues). Aucune ne contient de chiffre propre à une voiture.
  */
+
+import { latinize } from "@/lib/latinize";
+import { NL_CARDS, NL_NOT_KEYWORD } from "./engineering-cards.nl";
+import { SLAVIC_CARDS } from "./engineering-cards.slavic";
 
 export type Confidence = "high" | "medium" | "low";
 
@@ -20,12 +24,12 @@ export interface EngineeringCard {
   /** Mots-clés normalisés (toutes langues) ; un mot composé = sous-chaîne. */
   keywords: string[];
   /** Phrase radio courte (≤ 2 phrases), seulement pour les fiches `high`. */
-  radio?: Record<"fr" | "en" | "es" | "de" | "it" | "pt", string>;
+  radio?: Record<"fr" | "en" | "es" | "de" | "it" | "pt", string> & Partial<Record<"ru" | "pl" | "nl", string>>;
   /** Contenu pour l'IA (anglais compact). */
   detail: string;
 }
 
-export const CARDS: EngineeringCard[] = [
+const BASE_CARDS: EngineeringCard[] = [
   {
     id: "understeer_entry",
     confidence: "high",
@@ -169,12 +173,24 @@ export const CARDS: EngineeringCard[] = [
   },
 ];
 
+/** Fiches complètes : russe et polonais (`engineering-cards.slavic.ts`), néerlandais (`engineering-cards.nl.ts`) ajoutés aux autres langues. */
+export const CARDS: EngineeringCard[] = BASE_CARDS.map((c) => {
+  const s = SLAVIC_CARDS[c.id];
+  const nl = NL_CARDS[c.id];
+  if (!s && !nl) return c;
+  return {
+    ...c,
+    keywords: [...c.keywords, ...(s?.keywordsRu.map(latinize) ?? []), ...(s?.keywordsPl ?? []), ...(nl?.keywords ?? [])],
+    radio: c.radio && { ...c.radio, ru: s?.ru, pl: s?.pl, nl: nl?.radio },
+  };
+});
+
 /** Fiches pertinentes pour une question normalisée (meilleure d'abord). */
 export function matchCards(norm: string, max = 3): EngineeringCard[] {
   const n = ` ${norm} `;
   const toks = norm.split(" ");
   // Mot composé : sous-chaîne exacte ; mot seul : début de mot (« untersteuer » → « untersteuern »).
-  const hit = (k: string) => (k.includes(" ") ? n.includes(` ${k} `) : toks.some((w) => w.startsWith(k)));
+  const hit = (k: string) => (k.includes(" ") ? n.includes(` ${k} `) : toks.some((w) => w.startsWith(k) && !NL_NOT_KEYWORD.test(w)));
   return CARDS.map((c) => ({ c, hits: c.keywords.filter(hit).length }))
     .filter((x) => x.hits > 0)
     .sort((a, b) => b.hits - a.hits)

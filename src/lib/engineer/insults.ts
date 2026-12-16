@@ -9,6 +9,8 @@
  * (« con » veut dire « avec » en espagnol et en italien).
  */
 
+import { latinize } from "@/lib/latinize";
+
 const EN = [
   "fuck", "fuk", "fuick", "fucking", "shit", "asshole", "bitch", "bastard", "wtf", "shut up",
   "stupid", "idiot", "moron", "dumbass",
@@ -47,11 +49,34 @@ const BY_LANG: Record<string, string[]> = {
     "arrombado", "desgracado", "babaca", "otario", "imbecil", "idiota", "estupido", "viado",
     "sua mae", "pedaco de merda", "corno", "bosta",
   ],
+  // « Заткнись », « zamknij się » n'y sont pas : ce sont des demandes de silence. « Тупой »,
+  // « głupi » seuls non plus (« тупой поворот ») : il faut qu'ils visent l'ingénieur.
+  ru: [
+    "бля", "блять", "блядь", "бляди", "сука", "суки", "сучка", "сукин сын", "хуй", "хуя", "хуйня", "хуйню", "хуево", "нахуй", "на хуй", "похуй", "хуесос",
+    "пизда", "пиздец", "пиздобол", "пошел ты", "иди нахер", "иди в жопу", "иди к черту", "нахер", "жопа", "ебать", "ебаный", "ебаная", "ебанный", "ебанат", "ебало", "заебал", "заебала", "долбоеб", "долбаеб", "уебок", "уебище",
+    "мудак", "мудила", "гандон", "пидор", "пидорас", "пидарас", "говно", "говнюк", "дерьмо", "идиот", "идиоты", "дебил", "кретин", "придурок", "дурак", "козел", "урод", "ублюдок", "мразь", "тварь",
+    "лох", "чмо", "ты тупой", "ты тупая", "тупица", "твою мать", "мать твою", "заткни пасть", "завали ебало", "завали хлебало",
+  ].map(latinize),
+  pl: [
+    "kurwa", "kurwy", "kurwo", "kurwe", "kurwa mac", "chuj", "chuju", "chuja", "chujowy", "chujowo", "spierdalaj", "wypierdalaj", "pierdol sie", "odpierdol sie", "pierdolony", "pierdolona", "pierdole", "popierdolony",
+    "jebany", "jebana", "jebac", "jebac cie", "zjeb", "zjebie", "zjebany", "pojeb", "pojebie", "pojebany", "skurwysyn", "skurwysynu", "skurwiel", "sukinsyn", "sukinsynu", "pizda", "pizdo", "cipa", "cipo",
+    "dupek", "dupku", "gowno", "gnoju", "cwel", "cwelu", "debil", "debilu", "idiota", "idioto", "kretyn", "kretynie", "kretynko", "imbecyl", "glupek", "glupku", "palant", "palancie", "frajer", "frajerze", "matole",
+    "dupa wolowa", "ty glupi", "jestes glupi", "jestes glupia", "twoja stara", "twoja matka", "szmato", "zamknij ryj", "zamknij morde", "stul pysk", "stul ryj",
+  ],
+  // « Hou je mond », « kop dicht » n'y sont pas : ce sont des demandes de silence. « Naar de
+  // kloten » parle de la voiture, « stom » d'une bêtise : il faut que le mot vise l'ingénieur.
+  nl: [
+    "kut", "kutwijf", "klootzak", "klootzakken", "klojo", "lul", "lulhannes", "eikel", "hoer", "hoerenzoon", "hoerenkind", "slet", "teef", "trut", "mietje", "flikker op", "rot op", "rot toch op", "optiefen", "opgeflikkerd",
+    "sodemieter op", "donder op", "loop naar de hel", "val dood", "krijg de tering", "krijg de tyfus", "krijg de klere", "krijg de kanker", "kanker", "kankerlijer", "tering", "teringlijer", "tyfus", "tyfuslijer", "kolere",
+    "godverdomme", "godver", "gvd", "gadverdamme", "verdomme", "potverdomme", "nondeju", "sukkel", "idioot", "idioten", "debiel", "mongool", "imbeciel", "achterlijke", "randdebiel", "mafkees", "oelewapper", "onnozelaar",
+    "stommeling", "stomkop", "stommerik", "domkop", "domoor", "dwaas", "rotzak", "smeerlap", "schoft", "hufter", "lamzak", "droogkloot", "kloothommel", "je bent dom", "jij bent dom", "wat ben je dom",
+    "je moeder", "hou je bek", "houd je bek", "hou je muil", "hou je smoel", "bek dicht", "bek houden",
+  ],
 };
 
 /** Texte comparable : minuscules, sans accents, ponctuation → espaces. */
 function plain(s: string): string {
-  return ` ${s
+  return ` ${latinize(s)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

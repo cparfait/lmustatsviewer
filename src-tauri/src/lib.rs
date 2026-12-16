@@ -144,6 +144,9 @@ fn db_fatal_text(locale: &str) -> &'static str {
         "de" => "Die lokale Datenbank der App lässt sich nicht öffnen. Sie wurde nicht verändert. Prüfe den Speicherplatz und die Ordnerrechte, schließe eine eventuell offene zweite Instanz der App und starte sie neu.",
         "it" => "Impossibile aprire il database locale dell'app. Non è stato modificato. Controlla lo spazio su disco e i permessi della cartella, chiudi un'altra copia dell'app se è aperta e riavviala.",
         "pt" => "Não foi possível abrir o banco de dados local do app. Ele não foi modificado. Verifique o espaço em disco e as permissões da pasta, feche outra cópia do app se estiver aberta e reinicie-o.",
+        "ru" => "Не удалось открыть локальную базу данных приложения. Она не изменена. Проверь место на диске и права на папку, закрой вторую копию приложения, если она открыта, и запусти его снова.",
+        "pl" => "Nie można otworzyć lokalnej bazy danych aplikacji. Nie została zmieniona. Sprawdź miejsce na dysku i uprawnienia do folderu, zamknij drugą kopię aplikacji, jeśli jest otwarta, i uruchom ją ponownie.",
+        "nl" => "De lokale database van de app kan niet worden geopend. Ze is niet gewijzigd. Controleer de schijfruimte en de maprechten, sluit een eventueel tweede exemplaar van de app en start de app opnieuw.",
         _ => "The app's local database cannot be opened. It has not been changed. Check the disk space and the folder permissions, close any other running copy of the app, then restart it.",
     }
 }

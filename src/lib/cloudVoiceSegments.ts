@@ -18,7 +18,9 @@
  */
 
 import { splitVariants } from "@/lib/engineer/variants";
-import { ttsWords } from "@/lib/ttsWords";
+import { nl99, nlHundreds, nlNext } from "@/lib/cloudVoiceSegments.nl";
+import { slavic99, slavicAgree, slavicHundreds, slavicNextForms, slavicOrdinalAfter, SLAVIC_NOUN_GENDER } from "@/lib/cloudVoiceSegments.slavic";
+import { ttsWords, unitForms, unitWord } from "@/lib/ttsWords";
 
 // ── Nombres en toutes lettres ────────────────────────────────────────────────
 
@@ -26,9 +28,12 @@ import { ttsWords } from "@/lib/ttsWords";
  * Accord du nombre avec le nom qui suit : `plain` = nombre seul (« P un »,
  * « eins »), `masc` / `fem` = devant un nom (« un tour », « une minute »,
  * « una vuelta », « eine Runde »). Ne change que les nombres finissant par 1
- * (et par 2 en portugais : « duas voltas »).
+ * (et par 2 en portugais : « duas voltas »). Russe et polonais seulement : `neut`
+ * (« одно место », « jedno okrążenie »), `femAcc` (« через одну минуту », « za jedną
+ * minutę ») et génitif (`gen` : « около двух кругов », `genFem` : « около одной минуты ») ;
+ * ailleurs ces formes ne sont jamais demandées.
  */
-export type NumForm = "plain" | "masc" | "fem";
+export type NumForm = "plain" | "masc" | "fem" | "neut" | "femAcc" | "gen" | "genFem";
 
 const FR_U = [
   "zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
@@ -68,7 +73,7 @@ const ES_U = [
   "veintiocho", "veintinueve",
 ];
 const ES_T = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
-const ES_ONE: Record<NumForm, string> = { plain: "uno", masc: "un", fem: "una" };
+const ES_ONE: Record<NumForm, string> = { plain: "uno", masc: "un", fem: "una", neut: "uno", femAcc: "una", gen: "uno", genFem: "una" };
 
 function es99(n: number, form: NumForm): string {
   if (n === 1) return ES_ONE[form];
@@ -84,7 +89,7 @@ const IT_U = [
   "dieci", "undici", "dodici", "tredici", "quattordici", "quindici", "sedici", "diciassette", "diciotto", "diciannove",
 ];
 const IT_T = ["", "", "venti", "trenta", "quaranta", "cinquanta", "sessanta", "settanta", "ottanta", "novanta"];
-const IT_ONE: Record<NumForm, string> = { plain: "uno", masc: "un", fem: "una" };
+const IT_ONE: Record<NumForm, string> = { plain: "uno", masc: "un", fem: "una", neut: "uno", femAcc: "una", gen: "uno", genFem: "una" };
 
 function it99(n: number, form: NumForm): string {
   if (n === 1) return IT_ONE[form];
@@ -125,7 +130,7 @@ const DE_U = [
   "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
 ];
 const DE_T = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
-const DE_ONE: Record<NumForm, string> = { plain: "eins", masc: "ein", fem: "eine" };
+const DE_ONE: Record<NumForm, string> = { plain: "eins", masc: "ein", fem: "eine", neut: "ein", femAcc: "eine", gen: "ein", genFem: "eine" };
 
 function de99(n: number, form: NumForm): string {
   if (n === 1) return DE_ONE[form];
@@ -136,6 +141,14 @@ function de99(n: number, form: NumForm): string {
 }
 
 const code2 = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
+
+/** « ru » ou « pl » : nombres accordés, traités à part. */
+const slavicOf = (lang: string): "ru" | "pl" | null => {
+  const c = code2(lang);
+  return c === "ru" || c === "pl" ? c : null;
+};
+
+const isDutch = (lang: string): boolean => code2(lang) === "nl";
 
 /** Nombre de 0 à 99 en toutes lettres (forme `form`). */
 export function words99(n: number, lang: string, form: NumForm): string {
@@ -150,6 +163,12 @@ export function words99(n: number, lang: string, form: NumForm): string {
       return de99(n, form);
     case "pt":
       return pt99(n, form);
+    case "ru":
+      return slavic99(n, "ru", form);
+    case "pl":
+      return slavic99(n, "pl", form);
+    case "nl":
+      return nl99(n);
     default:
       return en99(n);
   }
@@ -175,6 +194,12 @@ function hundredsWord(h: number, exact: boolean, lang: string, form: NumForm): s
       const head = form === "fem" ? PT_H[h].replace(/os$/, "as") : PT_H[h];
       return exact ? head : `${head} e`;
     }
+    case "ru":
+      return slavicHundreds(h, "ru", form);
+    case "pl":
+      return slavicHundreds(h, "pl", form);
+    case "nl":
+      return nlHundreds(h);
     default:
       return `${EN_U[h]} hundred${exact ? "" : " and"}`;
   }
@@ -190,7 +215,9 @@ export function numberSegments(n: number, lang: string, form: NumForm = "plain")
   const h = Math.floor(n / 100);
   const r = n % 100;
   const head = hundredsWord(h, r === 0, lang, form);
-  return r === 0 ? [head] : [head, words99(r, lang, form)];
+  if (r === 0) return [head];
+  const slavic = slavicOf(lang);
+  return [head, slavic ? slavic99(r, slavic, form, true) : words99(r, lang, form)];
 }
 
 /** « 0.4 » d'un seul morceau (« zéro virgule quatre ») : les écarts les plus fréquents. */
@@ -243,7 +270,8 @@ export function valueSegments(raw: string, lang: string, form: NumForm = "plain"
   const chrono = CHRONO_RE.exec(v);
   if (chrono) {
     // Convention radio de `normalizeForTts` : « une, 42, 881 » (minute au féminin en FR).
-    const min = numberSegments(Number(chrono[1]), lang, code2(lang) === "fr" ? "fem" : "plain");
+    // Russe et polonais aussi : « одна, 42 », « dwie, 3 ».
+    const min = numberSegments(Number(chrono[1]), lang, code2(lang) === "fr" || slavicOf(lang) ? "fem" : "plain");
     const sec = numberSegments(Number(chrono[2]), lang);
     const ms = chrono[3] ? fractionSegments(chrono[3], lang, false) : [];
     if (!min || !sec || !ms) return null;
@@ -264,7 +292,9 @@ export function valueSegments(raw: string, lang: string, form: NumForm = "plain"
   const out: string[] = [];
   if (sign) out.push(sign === "+" ? w.plus : w.minus);
   if (frac === undefined) {
-    const ints = numberSegments(n, lang, sign ? "plain" : form);
+    // Russe et polonais : « плюс одна секунда », « plus dwie sekundy ».
+    const intForm = slavicOf(lang) ? (secs ? "fem" : form) : sign ? "plain" : form;
+    const ints = numberSegments(n, lang, intForm);
     if (!ints) return null;
     out.push(...ints);
   } else if (n < 10 && frac.length === 1) {
@@ -275,7 +305,7 @@ export function valueSegments(raw: string, lang: string, form: NumForm = "plain"
     if (!ints || !fr) return null;
     out.push(...ints, w.decimal, ...fr);
   }
-  if (secs) out.push(w.seconds);
+  if (secs) out.push(unitWord(lang, "seconds", frac === undefined ? intStr : `${intStr}.${frac}`));
   return seg(out, 0);
 }
 
@@ -303,11 +333,60 @@ const NOUN_GENDER: Record<string, { fem?: RegExp; masc?: RegExp }> = {
 /** Accord d'un nombre suivi de `after` (texte fixe du gabarit après la variable). */
 export function formBefore(after: string, lang: string): NumForm {
   const word = /^\s*([\p{L}]+)/u.exec(after)?.[1];
+  const slavic = slavicOf(lang);
+  if (slavic) {
+    const forms = Object.entries(SLAVIC_NOUN_GENDER[slavic]) as [NumForm, RegExp][];
+    return (word && forms.find(([, re]) => re.test(word))?.[0]) || "plain";
+  }
   const g = NOUN_GENDER[code2(lang)];
   if (!word || !g) return "plain";
   if (g.fem?.test(word)) return "fem";
   if (g.masc?.test(word)) return "masc";
   return "plain";
+}
+
+/**
+ * Nombres d'une phrase russe ou polonaise en toutes lettres, accordés au nom qui suit
+ * (« 2 минуты » → « две минуты », « około 5 okrążeń » → « około pięciu okrążeń ») : la voix
+ * locale lit les chiffres au masculin nominatif. S'applique au texte déjà passé par
+ * `normalizeForTts` (décimales « 0 запятая 5 », chrono « 1, 42, 881 »). Ordinaux (« 5-й »,
+ * « 5. okrążenie ») et nombres au-delà de 999 laissés en chiffres. Néerlandais aussi
+ * (« 1 ronden » → « één ronde ») : le chiffre seul risque l'article « een ». Autres
+ * langues : inchangé.
+ */
+export function spokenNumbers(text: string, lang: string): string {
+  if (isDutch(lang)) return spokenDutchNumbers(text);
+  const slavic = slavicOf(lang);
+  if (!slavic) return text;
+  const { decimal } = ttsWords(lang);
+  return text.replace(/(?<![\p{L}\d.,:/-])\d{1,3}(?![\d/]|[.,:]\d|-?\p{L})/gu, (num, at: number) => {
+    const prev = text.slice(0, at);
+    const next = text.slice(at + num.length);
+    if (slavicOrdinalAfter(next, slavic)) return num;
+    const words = (form: NumForm) => numberSegments(Number(num), lang, form)?.join(" ") ?? num;
+    // Après la virgule, ou dans un chrono : zéros de tête gardés, jamais d'accord.
+    if (prev.endsWith(` ${decimal} `) || /\d, $/.test(prev)) return fractionSegments(num, lang, false)?.join(" ") ?? num;
+    if (/^\d$/.test(num) && /^, \d{2}(?!\d)/.test(next)) return words("fem");
+    return words(slavicAgree(prev, num, next, slavic, (after) => formBefore(after, lang)).form);
+  });
+}
+
+/** `spokenNumbers` en néerlandais ; ordinaux (« 5e », « 3de »), heures (« 14:30 ») et plages (« 3-6 ») laissés en chiffres. */
+function spokenDutchNumbers(raw: string): string {
+  const { decimal } = ttsWords("nl");
+  // Décimale écrite à la néerlandaise (« 1,2 seconden »), comme le demande le prompt radio.
+  const text = raw.replace(/(?<![\d.,])(\d{1,3}),(?=\d{1,3}(?![\d.,]\d|\d))/g, `$1 ${decimal} `);
+  const afterDecimal = (prev: string) => prev.endsWith(` ${decimal} `);
+  const singular = text.replace(/(?<![\p{L}\d.,:/-])1(\s+[\p{L}'’]+)/gu, (all, next: string, at: number) => {
+    const prev = text.slice(0, at);
+    return afterDecimal(prev) ? all : `1${nlNext(prev, "1", next)}`;
+  });
+  return singular.replace(/(?<![\p{L}\d.,:/-])\d{1,3}(?![\d/]|[.,:]\d|-?\p{L}|-\d)/gu, (num, at: number) => {
+    const prev = singular.slice(0, at);
+    // Après la virgule, ou dans un chrono : zéros de tête gardés (« nul komma nul vijf »).
+    const segs = afterDecimal(prev) || /\d, $/.test(prev) ? fractionSegments(num, "nl", false) : numberSegments(Number(num), "nl");
+    return segs?.join(" ") ?? num;
+  });
 }
 
 // ── Gabarits ─────────────────────────────────────────────────────────────────
@@ -408,7 +487,14 @@ export interface SegmentLexicon {
   classes: Map<string, string>;
 }
 
-function compileVariant(key: string, variant: string, allowCls = false): CompiledVariant | null {
+/** Formes que peut prendre le texte fixe après un nombre ; une seule dans les langues sans accord. */
+function nextForms(prev: string, next: string, lang: string): string[] {
+  const slavic = slavicOf(lang);
+  if (slavic) return slavicNextForms(prev, next, slavic);
+  return isDutch(lang) ? [...new Set([next, nlNext(prev, "1", next)])] : [next];
+}
+
+function compileVariant(key: string, variant: string, lang: string, allowCls = false): CompiledVariant | null {
   const listed = LIST_SLOT_KEYS.has(key);
   const v = variant.replace(/[\s,.;:!?]+$/, "");
   const fixed: string[] = [];
@@ -425,9 +511,15 @@ function compileVariant(key: string, variant: string, allowCls = false): Compile
   for (let i = 1; i < fixed.length; i++) {
     // Deux variables collées : découpe ambiguë. Lettre collée après : ordinal (« 3ᵉ »).
     if (i < fixed.length - 1 && fixed[i] === "") return null;
-    if (/^\p{L}/u.test(fixed[i])) return null;
+    if (/^\p{L}/u.test(fixed[i]) || slavicOrdinalAfter(fixed[i], code2(lang))) return null;
   }
-  const re = new RegExp(`^${fixed.map(escapeRe).join("(.+?)")}$`, "u");
+  // Russe et polonais : le nom compté change avec le nombre (« 3 круга », « 5 кругов »).
+  // Néerlandais : singulier après 1 (« 1 ronde »).
+  const alt = (f: string, i: number) => {
+    const forms = i > 0 ? nextForms(fixed[i - 1], f, lang) : [f];
+    return forms.length > 1 ? `(?:${forms.map(escapeRe).join("|")})` : escapeRe(f);
+  };
+  const re = new RegExp(`^${fixed.map(alt).join("(.+?)")}$`, "u");
   return { key, re, fixed, slots, forms: [], head: fixed[0] };
 }
 
@@ -454,7 +546,7 @@ export function buildLexicon(
         if (SEGMENT_PHRASE_KEYS.includes(key) && !/\d/.test(k)) phraseSegments.push(k);
         continue;
       }
-      const cv = compileVariant(key, variant, classNames.length > 0);
+      const cv = compileVariant(key, variant, lang, classNames.length > 0);
       if (!cv) continue;
       cv.forms = cv.slots.map((_, i) => formBefore(cv.fixed[i + 1], lang));
       variants.push(cv);
@@ -515,6 +607,26 @@ function pushAll(out: Segment[], segs: Segment[], pending: number) {
 
 const MAX_DEPTH = 2;
 
+/** Textes fixes et accords d'un gabarit reconnu, accordés aux nombres lus (russe, polonais, néerlandais). */
+function agreedParts(cv: CompiledVariant, m: RegExpExecArray, lang: string): { fixed: string[]; forms: NumForm[] } {
+  const slavic = slavicOf(lang);
+  if (!slavic && !isDutch(lang)) return cv;
+  const fixed = [...cv.fixed];
+  const forms = [...cv.forms];
+  cv.slots.forEach((_, i) => {
+    const num = m[i + 1].trim().replace(/^[+-]/, "");
+    if (!/^\d+(?:[.,]\d+)?$/.test(num)) return;
+    if (!slavic) {
+      fixed[i + 1] = nlNext(cv.fixed[i], num, cv.fixed[i + 1]);
+      return;
+    }
+    const a = slavicAgree(cv.fixed[i], num, cv.fixed[i + 1], slavic, (after) => formBefore(after, lang));
+    fixed[i + 1] = a.next;
+    forms[i] = a.form;
+  });
+  return { fixed, forms };
+}
+
 /** Un passage de texte (phrase entière, fragment ou valeur de variable) en morceaux. */
 function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<string, Segment[] | null>): Segment[] | null {
   const s = stripEdges(span);
@@ -537,11 +649,12 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
       if (cv.head && !s.startsWith(cv.head.trimStart())) continue;
       const m = cv.re.exec(s);
       if (!m) continue;
+      const { fixed, forms } = agreedParts(cv, m, lex.lang);
       const out: Segment[] = [];
       let pending = 0;
       let okAll = true;
       for (let i = 0; i < cv.slots.length && okAll; i++) {
-        pending = pushFixed(out, cv.fixed[i], lex, pending);
+        pending = pushFixed(out, fixed[i], lex, pending);
         const value = m[i + 1];
         const name =
           named && cv.slots[i] === "track"
@@ -552,7 +665,7 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
         const list = listed && LIST_SLOTS.has(cv.slots[i]);
         const segs = list
           ? (matchSpan(value, lex, depth + 1, memo) ?? listSegments(value, lex, memo))
-          : (valueSegments(value, lex.lang, cv.forms[i]) ??
+          : (valueSegments(value, lex.lang, forms[i]) ??
             (name ? [{ text: name, pauseMs: 0 }] : null) ??
             (depth < MAX_DEPTH ? matchSpan(value, lex, depth + 1, memo) : null));
         if (!segs) okAll = false;
@@ -562,7 +675,7 @@ function matchSpan(span: string, lex: SegmentLexicon, depth: number, memo: Map<s
         }
       }
       if (!okAll) continue;
-      pushFixed(out, cv.fixed[cv.fixed.length - 1], lex, pending);
+      pushFixed(out, fixed[fixed.length - 1], lex, pending);
       if (out.length) out[0] = { ...out[0], pauseMs: 0 };
       result = out;
       break;
@@ -642,20 +755,24 @@ export function assembleSegments(raw: string, lex: SegmentLexicon): Segment[] | 
  */
 export function segmentInventory(lex: SegmentLexicon): string[] {
   const out = new Set<string>();
+  const slavic = slavicOf(lex.lang);
   for (const cv of lex.variants) {
-    for (const f of cv.fixed) {
-      const core = stripEdges(lex.normalize(f));
-      if (core) out.add(core);
-    }
+    cv.fixed.forEach((f, i) => {
+      const texts = i > 0 ? nextForms(cv.fixed[i - 1], f, lex.lang) : [f];
+      for (const text of texts) {
+        const core = stripEdges(lex.normalize(text));
+        if (core) out.add(core);
+      }
+    });
   }
   for (const p of lex.phraseSegments) out.add(p);
-  const forms: NumForm[] = ["plain", "masc", "fem"];
+  const forms: NumForm[] = slavic ? ["plain", "masc", "fem", "neut", "femAcc", "gen", "genFem"] : ["plain", "masc", "fem"];
   for (let n = 0; n < 100; n++) for (const f of forms) out.add(words99(n, lex.lang, f));
   for (let h = 1; h <= 9; h++)
     for (const exact of [true, false]) for (const f of forms) out.add(hundredsWord(h, exact, lex.lang, f));
   for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) out.add(shortDecimal(i, j, lex.lang));
   const w = ttsWords(lex.lang);
-  for (const word of [w.decimal, w.plus, w.minus, w.seconds]) out.add(word);
+  for (const word of [w.decimal, w.plus, w.minus, ...unitForms(lex.lang, "seconds")]) out.add(word);
   return [...out];
 }
 

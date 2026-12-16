@@ -1,6 +1,6 @@
 /**
  * Prompts utilisateur post-race : analyse rapide (≈300 tokens) et complète
- * (≈1000 tokens), 6 langues. La question est suivie du contexte de données
+ * (≈1000 tokens), 9 langues. La question est suivie du contexte de données
  * (`context/postrace-context.ts`).
  */
 
@@ -13,6 +13,9 @@ const QUICK: Record<string, string> = {
   de: `Schnellanalyse meiner Session. Gib mir 3 Punkte: meine größte Stärke, meine größte Schwäche und DIE Priorität Nr. 1 für meine nächste Session auf dieser Kombination. Eine Kennzahl pro Punkt. Sei direkt.`,
   it: `Analisi rapida della mia sessione. Dammi 3 punti: il mio principale punto di forza, il mio principale punto debole e LA priorità n°1 per la mia prossima sessione su questa combinazione. Un dato numerico per ogni punto. Sii diretto.`,
   pt: `Análise rápida da minha sessão. Me dê 3 pontos: meu principal ponto forte, meu principal ponto fraco e A prioridade nº 1 para a minha próxima sessão neste combo. Um dado numérico por ponto. Seja direto.`,
+  ru: `Быстрый анализ моей сессии. Дай мне 3 пункта: моя главная сильная сторона, моя главная слабая сторона и ГЛАВНЫЙ приоритет на следующую сессию в этой комбинации. Одна цифра на пункт. Говори прямо.`,
+  pl: `Szybka analiza mojej sesji. Podaj mi 3 punkty: moją główną mocną stronę, moją główną słabą stronę i NAJWAŻNIEJSZY priorytet na następną sesję w tej kombinacji. Jedna liczba na punkt. Mów wprost.`,
+  nl: `Snelle analyse van mijn sessie. Geef me 3 punten: mijn belangrijkste sterke punt, mijn belangrijkste zwakke punt en DE prioriteit nummer 1 voor mijn volgende sessie met deze combinatie. Eén getal per punt. Wees direct.`,
 };
 
 const FULL: Record<string, string> = {
@@ -52,6 +55,24 @@ const FULL: Record<string, string> = {
 3. Análise por setor — S1/S2/S3 vs a minha referência e vs a classe.
 4. Estratégia — gestão de combustível / pneus / paradas.
 5. Recomendações — 3 conselhos concretos e quantificados para a próxima sessão.`,
+  ru: `Полный анализ моей сессии в 5 частях, с цифрами:
+1. Сильные стороны — что получилось хорошо (сильные секторы, стабильность, управление ресурсами).
+2. Что улучшить — где теряется время (слабые секторы, нестабильность).
+3. Анализ по секторам — S1/S2/S3 относительно моего эталона и относительно класса.
+4. Стратегия — управление топливом / шинами / пит-стопами.
+5. Рекомендации — 3 конкретных совета с цифрами на следующую сессию.`,
+  pl: `Pełna analiza mojej sesji w 5 częściach, z liczbami:
+1. Mocne strony — co poszło dobrze (mocne sektory, regularność, zarządzanie).
+2. Do poprawy — gdzie ucieka czas (słabe sektory, brak regularności).
+3. Analiza sektorów — S1/S2/S3 względem mojego wzorca i względem klasy.
+4. Strategia — zarządzanie paliwem / oponami / pit stopami.
+5. Zalecenia — 3 konkretne wskazówki z liczbami na następną sesję.`,
+  nl: `Volledige analyse van mijn sessie in 5 delen, met getallen:
+1. Sterke punten — wat ik goed heb gedaan (sterke sectoren, regelmaat, management).
+2. Verbeterpunten — waar ik tijd heb verloren (zwakke sectoren, wisselvalligheid).
+3. Sectoranalyse — S1/S2/S3 tegenover mijn referentie en tegenover de klasse.
+4. Strategie — management van brandstof / banden / pitstops.
+5. Aanbevelingen — 3 concrete tips met getallen voor de volgende sessie.`,
 };
 
 /**

@@ -8,7 +8,9 @@
  */
 
 import type { LiveData, LiveStanding } from "@/lib/api";
+import { latinRx, latinize } from "@/lib/latinize";
 import { standingOfStop } from "./rivalTyres";
+import { slavicOrdinals } from "./slavicOrdinals";
 
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
@@ -20,12 +22,17 @@ const LEAD: Record<string, string> = {
   de: "(?:und )?(?:die |der |das )?(?:auto |wagen |nummer |startnummer )*",
   it: "(?:e )?(?:la |il )?(?:macchina |vettura |auto |numero )*",
   pt: "(?:e )?(?:o |a )?(?:carro |numero )*",
+  ru: latinize("(?:а |и )?(?:как (?:там )?|что (?:у|с|там у) |у |про )?(?:машин(?:а|ы|е|у|ой) |номер(?:а|у|ом)? |экипаж(?:а|у|ем)? |болид(?:а|у|ом)? )*"),
+  pl: "(?:a |i )?(?:co (?:z|u) |jak )?(?:auto |samochod |samochodu |samochodem |autem |numerem |numer |numeru |nr |zaloga )*",
+  nl: "(?:en )?(?:wat (?:met|over) |hoe zit het met |hoe staat het met )?(?:de |het |die )?(?:auto |wagen |bolide |startnummer |nummer |nr )*",
 };
 
 /** Numéro de voiture si la phrase n'est QUE ce numéro, sinon null. */
 export function carOnly(norm: string, lang: string): string | null {
   const re = new RegExp(`^${LEAD[lng(lang)] ?? LEAD.en}(\\d{1,3})$`);
-  const m = re.exec(norm.trim());
+  // « А седьмая? », « a siódemka? » : le numéro dit en toutes lettres suffit à lever le doute.
+  const said = slavicOrdinals(norm.trim(), lang, true);
+  const m = re.exec(said);
   // « 7 » seul est trop ambigu (chiffre mal dicté) : un mot avant le numéro est exigé.
   return m && norm.trim() !== m[1] ? m[1] : null;
 }
@@ -63,6 +70,21 @@ const REPLY: Record<string, [CarPickWhat, RegExp][]> = {
     ["lap", /(^| )(tempo|tempos|volta|cronometro|ritmo)( |$)/],
     ["tyres", /(^| )(pneus?)( |$)/],
   ],
+  ru: [
+    ["gap", latinRx("(^| )(отрыв|отрыва|разрыв|отставание|дистанция|расстояние|gap)( |$)")],
+    ["lap", latinRx("(^| )(время|времена|круг|круги|время круга|темп|хронометраж)( |$)")],
+    ["tyres", latinRx("(^| )(шины|шинам|шинах|резина|резину|колеса|покрышки)( |$)")],
+  ],
+  pl: [
+    ["gap", /(^| )(roznica|roznice|strata|przewaga|odstep|dystans|gap)( |$)/],
+    ["lap", /(^| )(czas|czasy|okrazenie|okrazenia|kolko|tempo)( |$)/],
+    ["tyres", /(^| )(opony|opon|oponach|gumy)( |$)/],
+  ],
+  nl: [
+    ["gap", /(^| )(verschil|afstand|gat|gap|achterstand|voorsprong|interval)( |$)/],
+    ["lap", /(^| )(rondetijd|rondetijden|tijd|tijden|ronde|tempo|pace)( |$)/],
+    ["tyres", /(^| )(banden|band|bandjes|rubber)( |$)/],
+  ],
 };
 
 /** Réponse courte à « l'écart, son chrono ou ses pneus ? » (5 mots au plus), sinon null. */
@@ -80,6 +102,9 @@ const GRAMMAR: Record<string, string[]> = {
   de: ["abstand", "rundenzeit", "zeit", "reifen"],
   it: ["distacco", "tempo", "giro", "gomme"],
   pt: ["diferença", "tempo", "volta", "pneus"],
+  ru: ["отрыв", "время круга", "время", "круг", "темп", "шины", "резина"],
+  pl: ["różnica", "strata", "czas okrążenia", "czas", "okrążenie", "tempo", "opony"],
+  nl: ["het verschil", "verschil", "de afstand", "afstand", "rondetijd", "zijn tijd", "tijd", "tempo", "zijn banden", "banden"],
 };
 export const carPickGrammar = (lang: string): string[] => GRAMMAR[lng(lang)] ?? GRAMMAR.en;
 

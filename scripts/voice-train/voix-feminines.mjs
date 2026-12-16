@@ -7,7 +7,8 @@
 //   node scripts/voice-train/voix-feminines.mjs            devis seul (liste, rien de payé)
 //   node scripts/voice-train/voix-feminines.mjs --yes      génère les extraits
 //
-// Options : --langs fr,en,es,de,it,pt-BR,pt-PT  --per 3  --model sonic-3.6
+// Options : --langs fr,en,es,de,it,pt-BR,pt-PT,ru,pl,nl  --per 3  --model sonic-3.6
+//           --genre homme   voix d'homme (Derek), page voice-train/out/masculines/index.html
 // Clé : CARTESIA_API_KEY dans l'environnement, jamais écrite ni affichée.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -26,8 +27,11 @@ const PHRASES = {
   it: "Box box box. Rientra ai box questo giro. Gomme morbide nuove e benzina per dodici giri.",
   "pt-BR": "Box box box. Entra nos boxes nesta volta. Pneus macios novos e combustível para doze voltas.",
   "pt-PT": "Box box box. Entra nas boxes nesta volta. Pneus macios novos e combustível para doze voltas.",
+  ru: "Бокс, бокс, бокс. Заезжай в этом круге. Новые мягкие шины и топливо на двенадцать кругов.",
+  pl: "Boks, boks, boks. Zjedź na tym okrążeniu. Nowe miękkie opony i paliwo na dwanaście okrążeń.",
+  nl: "Box, box, box. Kom deze ronde binnen. Nieuwe zachte banden en brandstof voor twaalf ronden.",
 };
-const LABELS = { fr: "Français", en: "Anglais", es: "Espagnol", de: "Allemand", it: "Italien", "pt-BR": "Portugais (Brésil)", "pt-PT": "Portugais (Portugal)" };
+const LABELS = { fr: "Français", en: "Anglais", es: "Espagnol", de: "Allemand", it: "Italien", "pt-BR": "Portugais (Brésil)", "pt-PT": "Portugais (Portugal)", ru: "Russe", pl: "Polonais", nl: "Néerlandais" };
 
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -37,7 +41,9 @@ const yes = process.argv.includes("--yes");
 const langs = String(arg("langs", Object.keys(PHRASES).join(","))).split(",");
 const per = Number(arg("per", 3)) || 3;
 const model = arg("model", "sonic-3.6");
-const out = join("voice-train", "out", "feminines");
+const men = arg("genre", "femme") === "homme";
+const title = men ? "Voix d'homme Cartesia" : "Voix féminines Cartesia";
+const out = join("voice-train", "out", men ? "masculines" : "feminines");
 
 const key = process.env.CARTESIA_API_KEY ?? "";
 if (!key) {
@@ -57,7 +63,7 @@ async function feminineVoices(lang) {
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 160)}`);
     const r = await res.json();
     for (const v of r.data ?? []) {
-      if (!/^fem/i.test(String(v.gender ?? ""))) continue;
+      if (!(men ? /^masc|^male/i : /^fem/i).test(String(v.gender ?? ""))) continue;
       if ((v.language ?? base) !== base) continue;
       if (base === "pt") {
         const hint = `${(v.accents ?? []).map((a) => a.locale).join(" ")} ${v.name} ${v.description ?? ""}`.toLowerCase();
@@ -95,7 +101,7 @@ const picks = [];
 for (const lang of langs) {
   const all = await feminineVoices(lang);
   const chosen = all.slice(0, per);
-  console.log(`${LABELS[lang] ?? lang} : ${all.length} voix féminines, essai de ${chosen.map((v) => v.name).join(", ") || "aucune"}`);
+  console.log(`${LABELS[lang] ?? lang} : ${all.length} voix, essai de ${chosen.map((v) => v.name).join(", ") || "aucune"}`);
   for (const v of chosen) picks.push({ lang, ...v });
 }
 const credits = picks.reduce((n, p) => n + PHRASES[p.lang].length, 0);
@@ -130,8 +136,8 @@ const sections = langs
   .join("\n");
 writeFileSync(
   join(out, "index.html"),
-  `<!DOCTYPE html><meta charset="utf-8"><title>Voix féminines Cartesia</title>
+  `<!DOCTYPE html><meta charset="utf-8"><title>${title}</title>
 <style>body{font:15px system-ui;max-width:820px;margin:2em auto;padding:0 1em}.v{margin:.8em 0;padding:.6em;border:1px solid #ccc;border-radius:8px}.t{color:#555;font-style:italic}code{font-size:11px;color:#888}audio{width:100%;margin-top:.4em}</style>
-<h1>Voix féminines Cartesia</h1>\n${sections}\n`,
+<h1>${title}</h1>\n${sections}\n`,
 );
 console.log(`Page d'écoute : ${join(out, "index.html")}`);

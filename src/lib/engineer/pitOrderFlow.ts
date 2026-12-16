@@ -61,6 +61,9 @@ const ANSWERS: Record<string, string[]> = {
   de: ["ja", "nein", "okay", "genau", "bestätige", "mach das", "passt", "abbrechen", "negativ"],
   it: ["sì", "no", "ok", "va bene", "d'accordo", "confermo", "vai", "fallo", "affermativo", "negativo", "annulla"],
   pt: ["sim", "não", "ok", "beleza", "pode ser", "confirmo", "confirmado", "pode ir", "manda", "faz isso", "afirmativo", "negativo", "positivo", "cancela"],
+  ru: ["да", "ага", "да да", "нет", "не надо", "нет нет", "окей", "хорошо", "ладно", "давай", "подтверждаю", "верно", "всё верно", "правильно", "делай", "конечно", "так точно", "понял", "принято", "отрицательно", "отмена", "отмени", "отставить", "забудь"],
+  pl: ["tak", "no", "no tak", "nie", "nie nie", "okej", "dobra", "dobrze", "zgoda", "jasne", "potwierdzam", "zgadza się", "pewnie", "dawaj", "rób", "zrób to", "przyjąłem", "negatywnie", "anuluj", "odwołaj", "zostaw"],
+  nl: ["ja", "ja ja", "jawel", "jep", "nee", "nee nee", "neen", "oké", "is goed", "prima", "akkoord", "klopt", "zeker", "bevestigd", "ik bevestig", "doe maar", "doe het", "begrepen", "ontvangen", "negatief", "annuleer", "laat maar", "toch niet"],
 };
 export const answerGrammar = (lang: string): string[] => ANSWERS[lang.slice(0, 2)] ?? ANSWERS.en;
 

@@ -52,6 +52,7 @@ import {
   joinPcm,
   namePieces,
   segmentInventory,
+  spokenNumbers,
   stripEdges,
   trimSilence,
   words99,
@@ -59,7 +60,8 @@ import {
   type SegmentLexicon,
 } from "@/lib/cloudVoiceSegments";
 import { RADIO_CLASSES } from "@/lib/engineer/text";
-import { ttsWords } from "@/lib/ttsWords";
+import { spokenSigles, ttsWords } from "@/lib/ttsWords";
+import { agreeCounts } from "@/lib/slavicAgreement";
 import { playerPronunciation } from "@/lib/pronunciation";
 import { personaVoiceId } from "@/lib/voicePersona";
 import type { BenchEngine, BenchFacts } from "@/lib/cloudVoiceBench";
@@ -74,6 +76,9 @@ export const SPEECH_LANG: Record<string, string> = {
   de: "de-DE",
   it: "it-IT",
   pt: "pt-BR",
+  ru: "ru-RU",
+  pl: "pl-PL",
+  nl: "nl-NL",
 };
 
 /** Normalise un code langue (« fr-FR » → « fr »). */
@@ -1501,12 +1506,17 @@ export function normalizeForTts(text: string, lang: string): string {
   const dot = (m: string) => m.split(".").join(` ${w.point} `);
   s = s.replace(/\b\d+(?:\.\d+){2,}\b/g, dot);
   s = s.replace(
-    /(\b(?:LMU|v|versions?|versión|versione|versão|Version)\s?)(\d+\.\d+)\b/gi,
+    /(\b(?:LMU|v|versions?|versión|versione|versão|Version|versie)\s?)(\d+\.\d+)\b/gi,
     (_m, pre: string, num: string) => pre + dot(num),
   );
+  // Russe et polonais : le nom s'accorde avec le nombre (« 3 круга », « 5 кругов »), tant
+  // qu'il est encore écrit en chiffres.
+  s = agreeCounts(s, lang);
   // Décimales restantes : « 0.5 » lu à l'anglaise hors EN → mot local. Le
   // lookahead couvre les suites « 1.0.3 » (chaque point est traité).
   if (norm(lang) !== "en") s = s.replace(/(\d)\.(?=\d)/g, `$1 ${w.decimal} `);
+  // Russe et polonais : sigles et nombres en lettres, au genre et au cas voulus (« две минуты »).
+  s = spokenNumbers(spokenSigles(s, lang), lang);
   return s.replace(/\s{2,}/g, " ").trim();
 }
 

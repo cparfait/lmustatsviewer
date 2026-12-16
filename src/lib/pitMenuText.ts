@@ -46,7 +46,7 @@ export const NO_CHANGE: Matcher = terms(
 );
 
 /** Option sans objet (« N/A », « INVALID ») : jamais choisie. */
-export const NOT_AVAILABLE: Matcher = terms(["n/a", "n/v", "n/d", "invalid"], ["无"]);
+export const NOT_AVAILABLE: Matcher = terms(["n/a", "n/v", "n/d", "invalid", "b.d."], ["无"]);
 
 /** « Pneus mixtes » : combinaison par roue, jamais choisie pour un changement. */
 export const MIXED: Matcher = terms(
@@ -59,7 +59,7 @@ export const USED: Matcher = terms(["used", "use", "usado", "gebraucht", "usata"
 
 export const COMPOUND: Record<"soft" | "medium" | "hard" | "wet", Matcher> = {
   soft: terms(["soft", "tendre", "souple", "blando", "weich", "morbida", "morbide", "macio", "miekkie"], ["ソフト", "소프트", "软胎"]),
-  medium: terms(["medium", "medio", "media", "medie", "mittel"], ["中性胎"]),
+  medium: terms(["medium", "medio", "media", "medie", "mittel", "srednie"], ["中性胎"]),
   hard: terms(["hard", "dur", "duro", "hart", "dura", "dure", "twarde"], ["ハード", "하드", "硬胎"]),
   wet: terms(
     ["wet", "wets", "rain", "monsoon", "intermediate", "inter", "mouille", "pluie", "mojado", "lluvia", "nass", "regen", "bagnato", "pioggia", "molhado", "chuva", "mokro", "deszcz"],

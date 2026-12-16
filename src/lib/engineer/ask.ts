@@ -854,7 +854,7 @@ What the driver said: "${free}"`,
   if (!aiReady || !p) {
     if (!firstRunTest) toast(t(st0.aiCoachEnabled && !configured ? "coach.voiceNotConfigured" : "coach.voiceNoAi"));
     // Ordre du stand pas compris : on le dit, avec un exemple, plutôt qu'un « pas compris » vague.
-    if (!firstRunTest && !r.intent && mentionsPit(norm)) return say(t("live.spPitOrderUnclear"), "command");
+    if (!firstRunTest && !r.intent && mentionsPit(norm, lang)) return say(t("live.spPitOrderUnclear"), "command");
     // Question de pilotage ouverte : une fiche de savoir sûre (sous-virage, pluie,
     // pneus froids…) ; les fiches incertaines ne sont jamais dites.
     // Dégâts, crevaison, pénalité : jamais « pas compris », le moteur dit ce qu'il sait.
@@ -897,7 +897,7 @@ What the driver said: "${free}"`,
   const aiAskedAt = Date.now();
   // Accusé immédiat : l'appel IA prend 1 à 3 s, le pilote sait qu'on a entendu.
   if (!gone()) announceAnswer(t(`coach.voiceAck${1 + Math.floor(Math.random() * 3)}`), lang);
-  if (!o.dryRun && !r.intent && mentionsPit(norm)) {
+  if (!o.dryRun && !r.intent && mentionsPit(norm, lang)) {
     const raw = await withTimeout(extractPitOrder({ provider: p, model, apiKey, question: free }), AI_STEP_MS).catch(() => "");
     const order = parsePitOrderJson(raw);
     if (order) {
@@ -925,7 +925,7 @@ What the driver said: "${free}"`,
     // Question que le moteur n'a pas reconnue (« on est à quel tour ? », « j'ai combien
     // d'avance ? ») : l'IA choisit le sujet, le moteur donne les chiffres (jamais inventés).
     // Rien qui colle (question ouverte) : réponse libre de l'IA, comme avant.
-    if (mode !== "ai" && st0.localAnswers && !r.intent && !r.ambiguous && !mentionsPit(norm) && mayPickTopic(norm)) {
+    if (mode !== "ai" && st0.localAnswers && !r.intent && !r.ambiguous && !mentionsPit(norm, lang) && mayPickTopic(norm)) {
       const picked = await withTimeout(
         classifyIntent({ provider: p, model, apiKey, question: free, intents: aiTopicChoices(), strict: true }),
         AI_STEP_MS,

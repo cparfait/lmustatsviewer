@@ -31,6 +31,8 @@ import de from "@/i18n/de";
 import it from "@/i18n/it";
 import pt from "@/i18n/pt";
 import ptPT from "@/i18n/pt-PT";
+import ru from "@/i18n/ru";
+import pl from "@/i18n/pl";
 
 /** Clé renvoyée telle quelle (paramètres entre parenthèses) : assertions stables. */
 const t = ((k: string, o?: Record<string, unknown>) =>
@@ -95,14 +97,14 @@ function whyNotTold(): void {
   eq(parseWhyNotTold(n("combien d'essence", "fr"), "fr"), undefined, "question ordinaire");
   // Chaque tournure citée est comprise comme l'alerte du même sujet, dans chaque langue.
   const dicts: [string, string, Record<string, unknown>][] = [
-    ["fr", "fr", fr], ["en", "en", en], ["es", "es", es], ["de", "de", de], ["it", "it", it], ["pt", "pt", pt], ["pt-PT", "pt", ptPT],
+    ["fr", "fr", fr], ["en", "en", en], ["es", "es", es], ["de", "de", de], ["it", "it", it], ["pt", "pt", pt], ["pt-PT", "pt", ptPT], ["ru", "ru", ru], ["pl", "pl", pl],
   ];
   for (const [name, lang, d] of dicts) {
     const live = (d as { live: Record<string, string> }).live;
     for (const kind of ["rain", "fuelLaps", "rivalPit", "gapAhead", "gapBehind", "timeLeft"]) {
       const ex = live[`whyEx_${kind}`];
       const norm = n(ex ?? "", lang);
-      const w = isWatchRequest(norm, lang) ? parseWatch(norm, extractEntities(norm, lang)) : null;
+      const w = isWatchRequest(norm, lang) ? parseWatch(norm, extractEntities(norm, lang), lang) : null;
       eq(w?.kind, kind, `${name} : « ${ex} » pose l'alerte ${kind}`);
     }
     for (const k of ["spWhyNotTold", "spWhyNotToldEx", "spRadioCheck", "spLapReportOnceOnly", "spCarPick", "spRecallNone", "spOffRole", "pitCmdNotAtWheel", "spGearShortFixed"])

@@ -827,4 +827,12 @@ function realGameMenu(): void {
     ok(vs.length >= 2 && vs.every((v) => v.includes("{{done}}") && v.includes("{{missing}}")), `${lang} : ordre à moitié, 2-3 variantes complètes`);
     ok(typeof live.pitPartAnd === "string" && Object.keys((live.pitPart ?? {}) as object).length === 5, `${lang} : familles du stand traduites`);
   }
+
+  section("ordres du stand — réparation refusée, jamais prise pour un ordre");
+  for (const [lang, q, want] of [
+    ["en", "don't repair the car", "none"], ["en", "don't fix the damage", "none"], ["en", "do not repair the suspension", undefined],
+    ["de", "repariere das Auto nicht", "none"], ["it", "non riparare la macchina", "none"], ["pt", "não conserte o carro", "none"],
+    ["es", "no repares el coche", "none"], ["fr", "ne répare pas la voiture", "none"],
+    ["en", "don't forget to repair the car", "all"], ["en", "no, repair the car", "all"], ["de", "repariere das Auto", "all"], ["it", "ripara la macchina", "all"],
+  ] as const) eq(parsePitOrder(normalize(q, lang), lang)?.repair, want, `${lang} « ${q} »`);
 }

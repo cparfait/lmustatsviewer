@@ -8,6 +8,7 @@
  * `localStorage` (lecture/écriture protégées : stockage indisponible → voix active).
  */
 
+import { spokenSigles } from "@/lib/ttsWords";
 import { announce, cancelSpeech } from "@/lib/voice";
 
 const STORAGE_KEY = "lmusv.tour.voice";
@@ -34,13 +35,16 @@ export function setTourVoiceEnabled(on: boolean): void {
  * à l'écoute pour les voix locales (`localPronunciation`), reprise pour les pistes Cartesia.
  */
 export function sayGameName(text: string, lang: string): string {
-  if (lang.slice(0, 2).toLowerCase() !== "fr") return text;
+  const l = lang.slice(0, 2).toLowerCase();
+  // Russe : en cyrillique, la voix locale lit mal les mots en lettres latines.
+  if (l === "ru") return text.replace(/\bLe Mans Ultimate\b/gi, "Ле-Ман Алтимейт").replace(/\bStats Viewer\b/gi, "Статс Вьюер");
+  if (l !== "fr") return text;
   return text.replace(/\b(?:Le Mans Ultimate|Leuman ultimète|Leu ment ultimète)\b/gi, "Leu Mant ultimeïte");
 }
 
-/** Graphies réservées à la narration française. */
+/** Graphies réservées à la narration (français ; sigles en russe, polonais et néerlandais, nom du jeu en russe). */
 export function tourPronunciation(text: string, lang: string): string {
-  if (lang.slice(0, 2).toLowerCase() !== "fr") return text;
+  if (lang.slice(0, 2).toLowerCase() !== "fr") return spokenSigles(sayGameName(text, lang), lang);
   return sayGameName(text, lang)
     .replace(/\b(setup)s\b/gi, "$1")
     .replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlé");

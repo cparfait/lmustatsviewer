@@ -48,6 +48,27 @@ Una o due righe per punto, sempre con una cifra presa dai dati. Non inventare nu
 ## Carros — qual carro combina mais comigo em cada classe, e por quê segundo os dados.
 ## Recomendações — 3 prioridades concretas para as minhas próximas sessões.
 Uma ou duas linhas por ponto, sempre com um número tirado dos dados. Não invente nada: se faltar um dado, diga.`,
+  ru: `Сделай полный обзор моего пилотажа по всей моей истории. Разделы с заголовками, в этом порядке:
+## Сильные стороны — трассы, машины и классы, где результат лучше всего (места в классе, стабильность), с цифрами.
+## Что улучшить — где нет прогресса или есть откат, и повторяющаяся ошибка, если она есть.
+## Трассы — прогресс по каждой трассе (первые и последние сессии), от самого обнадёживающего к самому слабому.
+## Машины — какая машина подходит мне лучше всего в каждом классе и почему, судя по данным.
+## Рекомендации — 3 конкретных приоритета на ближайшие сессии.
+Одна-две строки на пункт, всегда с цифрой из данных. Ничего не выдумывай: если данных нет, скажи об этом.`,
+  pl: `Zrób pełny bilans mojej jazdy na podstawie całej mojej historii. Sekcje z tytułami, w tej kolejności:
+## Mocne strony — tory, samochody i klasy, w których idzie mi najlepiej (miejsca w klasie, regularność), z liczbami.
+## Do poprawy — gdzie stoję w miejscu albo się cofam, i powtarzająca się słabość, jeśli jest.
+## Tory — postęp na każdym torze (pierwsze i ostatnie sesje), od najbardziej obiecującego do najsłabszego.
+## Samochody — który samochód najbardziej mi pasuje w każdej klasie i dlaczego, według danych.
+## Zalecenia — 3 konkretne priorytety na następne sesje.
+Jedna lub dwie linie na punkt, zawsze z liczbą z danych. Niczego nie wymyślaj: jeśli brakuje danych, powiedz to.`,
+  nl: `Maak een volledige balans van mijn rijden op basis van mijn hele historie. Secties met een titel, in deze volgorde:
+## Sterke punten — circuits, auto's en klassen waar ik het best presteer (posities in de klasse, regelmaat), met getallen.
+## Verbeterpunten — waar ik stilsta of achteruitga, en de terugkerende zwakte als die er is.
+## Circuits — vooruitgang per circuit (eerste tegenover laatste sessies), van het meest bemoedigende naar het zwakste.
+## Auto's — welke auto mij in elke klasse het best ligt, en waarom volgens de data.
+## Aanbevelingen — 3 concrete prioriteiten voor mijn volgende sessies.
+Een of twee regels per punt, altijd met een getal uit de data. Verzin niets: ontbreekt er data, zeg dat dan.`,
 };
 
 export function generalReportPrompt(lang: string): string {
@@ -124,6 +145,39 @@ Para cada combo [WEAKEST]: o setor que mais custa frente ao degrau acima, quanto
 ## Recomendações
 3 objetivos concretos, um por linha: combo, tempo-alvo (volta ideal ou degrau acima, o mais próximo), setor a trabalhar. Poucas sessões num combo: diga que rodar mais pode bastar.
 Cada ponto com pelo menos dois números dos dados. Nunca um combo [WEAKEST] como ponto forte, nem o contrário. Se a referência da comunidade não estiver disponível, diga e não invente nada.`,
+  ru: `Сравни мои рекорды с сообществом. Опирайся на «Combo table», рассчитанную приложением: её порядок и метки [STRONGEST] / [WEAKEST] окончательны, ничего не переставляй. «top X %»: чем меньше, тем лучше.
+Разделы с заголовками, в этом порядке, заголовок отдельно на своей строке:
+## Сильные стороны
+Комбинации [STRONGEST]: место и top %, затем что получается (отставание от следующей ступени, самый дешёвый сектор, результат за несколько сессий…).
+## Что улучшить
+Комбинации [WEAKEST]: отставание от медианы и от следующей ступени, и какую его часть вернёт одна только стабильность (лучший круг − идеальный круг).
+## Секторы
+Для каждой комбинации [WEAKEST]: самый дорогой сектор относительно следующей ступени, сколько он стоит и какова его доля в общем отставании.
+## Рекомендации
+3 конкретные цели, по одной на строку: комбинация, целевое время (идеальный круг или следующая ступень, что ближе), сектор для работы. Мало сессий в комбинации: скажи, что может хватить просто большего числа кругов.
+В каждом пункте не меньше двух цифр из данных. Никогда не называй комбинацию [WEAKEST] сильной стороной, и наоборот. Если эталон сообщества недоступен, скажи об этом и ничего не выдумывай.`,
+  pl: `Porównaj moje rekordy ze społecznością. Oprzyj się na „Combo table” obliczonej przez aplikację: jej kolejność i oznaczenia [STRONGEST] / [WEAKEST] są ostateczne, niczego nie przestawiaj. „top X %”: im mniej, tym lepiej.
+Sekcje z tytułami, w tej kolejności, tytuł sam w swojej linii:
+## Mocne strony
+Kombinacje [STRONGEST]: miejsce i top %, potem to, co działa (strata do następnego progu, najtańszy sektor, wynik osiągnięty w kilku sesjach…).
+## Do poprawy
+Kombinacje [WEAKEST]: strata do mediany i do następnego progu oraz jaką jej część odda sama regularność (najlepsze okrążenie − okrążenie idealne).
+## Sektory
+Dla każdej kombinacji [WEAKEST]: najdroższy sektor względem następnego progu, ile kosztuje i jaki ma udział w całej stracie.
+## Zalecenia
+3 konkretne cele, po jednym na linię: kombinacja, czas docelowy (okrążenie idealne albo następny próg, co bliżej), sektor do pracy. Mało sesji w kombinacji: powiedz, że może wystarczyć więcej okrążeń.
+Każdy punkt z co najmniej dwiema liczbami z danych. Nigdy nie podawaj kombinacji [WEAKEST] jako mocnej strony ani odwrotnie. Jeśli wzorzec społeczności jest niedostępny, powiedz to i niczego nie wymyślaj.`,
+  nl: `Vergelijk mijn records met de community. Baseer je op de “Combo table” die de app heeft berekend: de volgorde en de markeringen [STRONGEST] / [WEAKEST] staan vast, verander niets aan de rangschikking. “top X %”: hoe kleiner, hoe beter.
+Secties met een titel, in deze volgorde, de titel alleen op zijn regel:
+## Sterke punten
+De combinaties met [STRONGEST]: plaats en top %, daarna wat goed gaat (gat naar de volgende trede, goedkoopste sector, resultaat in weinig sessies…).
+## Verbeterpunten
+De combinaties met [WEAKEST]: gat naar de mediaan en naar de volgende trede, en hoeveel daarvan je alleen al met regelmaat terugwint (snelste ronde − ideale ronde).
+## Sectoren
+Voor elke combinatie met [WEAKEST]: de duurste sector tegenover de volgende trede, hoeveel die kost en welk deel van het totale gat dat is.
+## Aanbevelingen
+3 concrete doelen, één per regel: combinatie, doeltijd (ideale ronde of volgende trede, wat het dichtst bij ligt), sector om aan te werken. Weinig sessies met een combinatie: zeg dat meer ronden rijden al genoeg kan zijn.
+Elk punt met minstens twee getallen uit de data. Nooit een combinatie met [WEAKEST] als sterk punt, en ook niet andersom. Is de referentie van de community niet beschikbaar, zeg dat dan en verzin niets.`,
 };
 
 /** Consigne de « Comparer à la communauté » (page Coach). */

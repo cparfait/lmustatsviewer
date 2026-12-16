@@ -9,6 +9,8 @@
  * module que si le routeur n'a reconnu aucune intention.
  */
 
+import { latinize } from "@/lib/latinize";
+
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
 // `normalize` change « une » / « una » / « uma »… en « 1 » : les deux formes sont admises.
@@ -35,20 +37,40 @@ const ALONE: Record<string, RegExp> = {
   pt: b(
     "conta uma piada|me conta uma piada|conta piada|outra piada|piadas|anedota|me faz rir|faz me rir|poema|poesia|uma musica|uma cancao|canta pra mim|conta uma historia|me conta uma historia|politica|eleicao|eleicoes|governo|presidente da republica|receita|receitas|cozinhar|horoscopo|noticias do dia|netflix",
   ),
+  ru: b(
+    latinize(
+      "(?:расскажи|скажи|давай|знаешь)(?: мне| нам)?(?: какой нибудь| еще)? (?:анекдот\\w*|шутку|шутки)|анекдот\\w*|еще шутку|пошути|рассмеши меня|стих|стихи|стихотворение|поэзи\\w+|песню|песенку|спой(?: мне| нам)?|расскажи (?:мне )?(?:историю|сказку)|политик\\w*|выборы|выборов|правительств\\w+|премьер министр\\w*|президент(?:а)? (?:страны|россии|сша)|рецепт\\w*|приготовить ужин|гороскоп\\w*|новости (?:мира|дня)|фильм\\w*|сериал\\w*|netflix|нетфликс",
+    ),
+  ),
+  pl: b(
+    "(?:opowiedz|powiedz|znasz|rzuc)(?: mi| nam)?(?: jakis| jeszcze)? (?:dowcip\\w*|kawal\\w*|zart\\w*)|dowcip\\w*|jeszcze (?:jeden |1 )?kawal|rozsmiesz mnie|wiersz\\w*|poezj\\w+|piosenk\\w+|zaspiewaj(?: mi| nam)?|opowiedz (?:mi )?(?:historie|bajke)|polityk\\w*|wybory|wyborow|rzad|rzadu|premier|premiera|prezydent\\w*|przepis na \\w+|przepisy kulinarne|ugotowac|horoskop\\w*|wiadomosci (?:dnia|ze swiata)|serial\\w*|film\\w*|netflix",
+  ),
+  nl: b(
+    "(?:vertel|ken|weet|doe)(?: me| mij| ons| je)?(?: eens| nog)?(?: een| 1)?(?: goede| goeie| leuke)? (?:grap|grapje|grappen|mop|mopje|moppen)|nog (?:een |1 )?(?:grap|mop)|maak me (?:eens )?aan het lachen|gedicht|gedichten|poezie|zing (?:eens |een |1 |iets |voor )\\w+|liedje|vertel (?:me |mij |ons )?(?:eens )?(?:een |1 )(?:verhaal|verhaaltje)|politiek|politieke|verkiezingen|regering|minister president|premier|recept|recepten|avondeten|horoscoop|wereldnieuws|nieuws van vandaag|het journaal|netflix|een film|1 film|tv serie",
+  ),
 };
 
 /** Autres sports : seulement avec un pronostic, un score ou un résultat. */
 const SPORT = b(
-  "f1|formule 1|formula 1|formula one|football|soccer|basket|basketball|nba|nfl|tennis|rugby|ligue des champions|champions league|motogp|moto gp|super bowl|tour de france|fussball|bundesliga|calcio|serie a|futebol|futbol|liga|nascar cup|indycar|wrc|rallye",
+  "f1|formule 1|formula 1|formula one|football|soccer|basket|basketball|nba|nfl|tennis|rugby|ligue des champions|champions league|motogp|moto gp|super bowl|tour de france|fussball|bundesliga|calcio|serie a|futebol|futbol|liga|nascar cup|indycar|wrc|rallye" +
+    latinize("|формул\\w 1|формула один|ф1|футбол\\w*|хокке\\w+|баскетбол\\w*|теннис\\w*|лиг\\w чемпионов|мотогп|мото гп") +
+    "|formul\\w 1|formule jeden|pil(?:k\\w+|ce) nozn\\w+|siatkowk\\w+|koszykowk\\w+|zuz(?:el|lu)|hokej\\w*|tenis\\w*|ekstraklas\\w+|lig\\w mistrzow|skok\\w+ narciarski\\w+" +
+    "|voetbal|voetballen|eredivisie|wielrennen|schaatsen|ronde van frankrijk|ronde van vlaanderen",
 );
 const SPORT_ASK = b(
-  "gagner|gagne|gagnera|champion|score|match|resultat|resultats|win|wins|won|winner|result|results|ganar|gana|ganara|ganador|resultado|gewinnen|gewinnt|sieger|ergebnis|vincere|vince|vincitore|risultato|ganhar|ganha|vencer|vencedor|placar",
+  "gagner|gagne|gagnera|champion|score|match|resultat|resultats|win|wins|won|winner|result|results|ganar|gana|ganara|ganador|resultado|gewinnen|gewinnt|sieger|ergebnis|vincere|vince|vincitore|risultato|ganhar|ganha|vencer|vencedor|placar" +
+    latinize("|выигра\\w+|победи\\w+|победител\\w+|чемпион\\w*|счет|результат\\w*") +
+    "|wygra|wygral\\w*|wygrywa|zwyciez\\w+|mistrz(?:em)?|wynik\\w*" +
+    "|wint|winnen|gewonnen|winnaar|kampioen|uitslag|uitslagen|de stand|tussenstand",
 );
 
 /** Météo d'une ville (pas un circuit) : mot météo + ville connue hors calendrier. */
-const WEATHER = b("meteo|temps fait|fait il|pleut|weather|tiempo hace|clima|wetter|meteo|che tempo|tempo faz|previsao do tempo|temperatura");
+const WEATHER = b("meteo|temps fait|fait il|pleut|weather|tiempo hace|clima|wetter|meteo|che tempo|tempo faz|previsao do tempo|temperatura" + latinize("|погод\\w+|дождь|градусов") + "|pogod\\w+|pada|stopni" + "|het weer|weerbericht|regent|graden");
 const CITY = b(
-  "paris|londres|london|new york|tokyo|berlin|madrid|rome|roma|lisbonne|lisboa|lisbon|bruxelles|brussels|marseille|lyon|toulouse|lille|bordeaux|nantes|strasbourg|munich|munchen|hambourg|hamburg|milan|milano|naples|napoli|rio|moscou|moscow|pekin|beijing|sydney|chez moi|a la maison|at home|en casa|zu hause|a casa|em casa|chez toi",
+  "paris|londres|london|new york|tokyo|berlin|madrid|rome|roma|lisbonne|lisboa|lisbon|bruxelles|brussels|marseille|lyon|toulouse|lille|bordeaux|nantes|strasbourg|munich|munchen|hambourg|hamburg|milan|milano|naples|napoli|rio|moscou|moscow|pekin|beijing|sydney|chez moi|a la maison|at home|en casa|zu hause|a casa|em casa|chez toi" +
+    latinize("|москв\\w+|питере|петербург\\w*|киев\\w*|минск\\w*|казани|новосибирск\\w*|екатеринбург\\w*|париже|лондоне|берлине|варшаве|у меня дома|дома") +
+    "|warszaw\\w+|krakow\\w*|gdansk\\w*|wroclaw\\w*|poznan\\w*|lodzi|katowic\\w*|szczecin\\w*|lublin\\w*|paryzu|londynie|berlinie|moskwie|w domu|u mnie" +
+    "|amsterdam|rotterdam|den haag|utrecht|eindhoven|groningen|maastricht|antwerpen|gent|brugge|leuven|brussel|parijs|londen|berlijn|thuis",
 );
 
 export type OffRole = "topic" | "sport" | "city";

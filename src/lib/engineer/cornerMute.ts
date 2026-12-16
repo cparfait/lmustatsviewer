@@ -8,7 +8,7 @@
  *   une anticipation de `LEAD_S` s à la vitesse courante, pour qu'une phrase ne
  *   déborde pas dans le virage) jusqu'à `EXIT_M` m après.
  * - **Commandes** : « ne me parle pas dans ce virage », « silence au virage 3 »,
- *   « tu peux reparler au virage 3 » (six langues, plusieurs tournures).
+ *   « tu peux reparler au virage 3 » (neuf langues, plusieurs tournures).
  * - **Silence passager** : « tais-toi jusqu'au virage 3 » fait taire toute la radio
  *   (hors sécurité) jusqu'à la sortie de ce virage, sans rien retenir pour le circuit
  *   (régime `quiet` de `policy.ts`).
@@ -20,6 +20,9 @@
 import { CORNER_TABLE } from "@/data/cornerNames";
 import { detectTrackCorners, officialCornerLabels } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
+import { latinRx, latinize } from "@/lib/latinize";
+import { dutchOrdinals } from "./dutchOrdinals";
+import { slavicOrdinals } from "./slavicOrdinals";
 
 /** Début de la zone muette avant le sommet (m) : freinage et entrée. */
 export const ENTRY_M = 150;
@@ -127,7 +130,7 @@ export interface CornerCommand {
 // ── Virages appelés par leur nom ─────────────────────────────────────────────
 
 const fold = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  latinize(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Noms d'usage → nom officiel. */
 const NICKNAMES: Record<string, string> = {
@@ -157,6 +160,18 @@ const SPOKEN_NAMES: [string, string][] = (() => {
   return [...out].sort((a, b) => b[0].length - a[0].length);
 })();
 
+/** Noms tels que la dictée russe ou polonaise les écrit, déclinés → nom dit ci-dessus. */
+const SLAVIC_NAMES: [RegExp, string][] = (
+  [
+    ["парабол(?:ик|иц|ic|ik)\\w*", "parabolica"], ["(?:вариант\\w+ )?аскари", "ascari"], ["лесмо", "lesmo"], ["родж\\w+", "roggia"],
+    ["о руж|оруж|eau rouge", "eau rouge"], ["радийон\\w*|радильон\\w*", "raidillon"], ["ла сурс\\w*", "la source"],
+    ["(?:ле )?комб\\w?", "les combes"], ["мальмеди", "malmedy"], ["пуон\\w*", "pouhon"], ["бланшимон\\w*", "blanchimont"],
+    ["штопор\\w*|korkociag\\w*", "corkscrew"], ["копс\\w?", "copse"], ["бекетс\\w?", "becketts"], ["тоза|тоса|toz[ay]", "tosa"],
+    ["ривацц\\w|ривац\\w", "rivazza"], ["пирателл\\w", "piratella"], ["(?:эс|эсс\\w+) сенн\\w|s senny|esk\\w+ senny", "s do senna"],
+    ["шикан\\w+|szykan\\w+", "chicane"],
+  ] as [string, string][]
+).map(([src, name]) => [latinRx(` (?:${src}) `, "g"), ` ${name} `]);
+
 /** Le nom doit suivre un mot de lieu ou de borne (« à la », « in », « bis zur »). */
 const PLACE: Record<string, string> = {
   fr: "a|au|aux|dans|sur|avant|apres|jusqu a|jusqu au|d ici",
@@ -165,12 +180,15 @@ const PLACE: Record<string, string> = {
   de: "in|bei|beim|an|am|im|bis|bis zu|bis zur|bis zum|vor",
   it: "a|al|alla|alle|in|nella|nel|fino a|fino al|fino alla|prima di|prima della|prima del",
   pt: "em|na|no|ate|antes de|antes da|antes do|a",
+  ru: "v|vo|na|do|pered|posle",
+  pl: "w|we|na|do|przed",
+  nl: "(?:in|bij|op|tot|tot aan|voor|door)(?: (?:de|het|bocht))*",
 };
 
 /** Virage nommé dans la phrase : son nom officiel et les mots dits, ou null. */
 function namedCorner(n: string, l: string): { name: string; said: string } | null {
   for (const [said, name] of SPOKEN_NAMES)
-    if (new RegExp(` (?:${PLACE[l]})(?: (?:la|le|l|les|the|der|die|dem|den|a|o|el|virage|curva|kurve|corner|turn))* ${said} `).test(n)) return { name, said };
+    if (new RegExp(` (?:${PLACE[l]})(?: (?:la|le|l|les|the|der|die|dem|den|a|o|el|virage|curva|kurve|corner|turn|povorot[aeu]?|povorotom|zakretu|zakrecie|zakretem))* ${said} `).test(n)) return { name, said };
   return null;
 }
 
@@ -182,6 +200,9 @@ const CORNER_WORD: Record<string, string> = {
   de: "kurve",
   it: "curva",
   pt: "curva",
+  ru: latinize("(?:поворот\\w*|вираж\\w*)"),
+  pl: "(?:zakret\\w*|zakrecie|wiraz\\w*)",
+  nl: "bocht",
 };
 /** « Ce virage » (celui où l'on est). */
 const HERE_RX: Record<string, RegExp> = {
@@ -191,6 +212,9 @@ const HERE_RX: Record<string, RegExp> = {
   de: /\b(diese[rnm]?|der|die) kurve\b(?! \d)/,
   it: /\b(questa|quella|la) curva\b(?! \d)/,
   pt: /\b(esta|essa|nesta|nessa|a) curva\b(?! \d)/,
+  ru: latinRx("\\b(?:эт(?:от|ом|ого|ому)|данном|в|во) (?:поворот\\w*|вираж\\w*)\\b(?! \\d)"),
+  pl: /\b(?:ten|tym|tego|w) (?:zakret\w*|zakrecie|wiraz\w*)\b(?! \d)/,
+  nl: /\b(?:deze|die|de) bocht\b(?! \d)/,
 };
 /** Demande de silence. */
 const MUTE_RX: Record<string, RegExp> = {
@@ -200,6 +224,11 @@ const MUTE_RX: Record<string, RegExp> = {
   de: /\b(lass mich fahren|lass mich in ruhe|sprich nicht|rede nicht|nicht reden|nicht sprechen|ruhe|still|funkstille|keine ansagen|kein funk|sei leise)\b/,
   it: /\b(non parlarmi|non parlare|silenzio|zitto|niente radio|stai zitto|lasciami (guidare|stare))\b/,
   pt: /\b(nao fala|nao fale|nao fales|nao me fala|nao me fales|silencio|quieto|sem radio|fica calado|fique calado|cala|me deixa pilotar|deixa me (pilotar|conduzir|guiar))\b/,
+  ru: latinRx(
+    "\\b(?:не (?:говори|разговаривай|болтай|отвлекай|мешай)|не надо (?:говорить|болтать|разговаривать)|молчи|помолчи|замолчи|молчание|тишина|тишину|тихо|потише|заткнись|без (?:радио|разговоров|сообщений|болтовни)|никаких (?:сообщений|разговоров)|дай (?:мне )?(?:ехать|рулить|проехать|пилотировать)|оставь меня)\\b",
+  ),
+  pl: /\b(?:nie (?:mow|gadaj|odzywaj sie|przeszkadzaj|rozpraszaj)|cisza|cisze|cicho|milcz|zamilcz|zamknij sie|bez (?:radia|gadania|komunikatow)|zadnych komunikatow|daj mi (?:jechac|prowadzic|spokoj)|zostaw mnie)\b/,
+  nl: /\b(?:(?:praat|spreek|zeg) (?:\w+ ){0,6}?(?:niet|niks|niets)|niet (?:meer )?(?:praten|spreken|storen)|(?:niks|niets) zeggen|stoor me (?:\w+ ){0,4}niet|stilte|radiostilte|stil|zwijg|zwijgen|hou (?:even |dan |nu )?je (?:mond|kop|bek|klep)|(?:mond|kop) (?:dicht|houden)|geen (?:radio|berichten|meldingen|gepraat|gesprekken)|laat me (?:\w+ ){0,4}?(?:rijden|sturen|met rust|concentreren))\b/,
 };
 /** Levée du silence (cherchée d'abord : « plus de silence » n'est pas un silence). */
 const UNMUTE_RX: Record<string, RegExp> = {
@@ -209,6 +238,11 @@ const UNMUTE_RX: Record<string, RegExp> = {
   de: /\b(du kannst wieder|du darfst wieder|wieder reden|wieder sprechen|kein schweigen mehr|stille aufheben)\b/,
   it: /\b(puoi (ri)?parlare|torna a parlare|parla pure|togli il silenzio|niente piu silenzio)\b/,
   pt: /\b(podes? (voltar a )?falar|volta a falar|volte a falar|voltar a falar|tira o silencio|fim do silencio)\b/,
+  ru: latinRx(
+    "\\b(?:можешь (?:снова |опять |уже )?(?:говорить|разговаривать)|можно (?:снова |опять )?(?:говорить|разговаривать)|(?:снова|опять) говори|говори (?:снова|опять|как обычно)|не молчи|хватит молчать|(?:отмени|убери|сними|выключи) (?:тишину|молчание)|конец (?:тишины|молчания))\\b",
+  ),
+  pl: /\b(?:mozesz (?:juz |znowu |znow |ponownie )*(?:mowic|gadac|sie odzywac)|(?:znowu|znow) (?:mow|mozesz mowic)|mow (?:znowu|znow|normalnie|dalej)|nie milcz|koniec ciszy|(?:odwolaj|anuluj|wylacz) cisze)\b/,
+  nl: /\b(?:(?:je|jij) (?:mag|kan|kunt) (?:\w+ ){0,5}?(?:praten|spreken)|(?:praat|spreek) (?:maar )?(?:weer|opnieuw|verder|gerust)|weer (?:praten|spreken|iets zeggen)|niet meer (?:stil|zwijgen)|geen (?:radio)?stilte meer|einde (?:van de )?(?:radio)?stilte|(?:stop|annuleer|hef) (?:de )?(?:radio)?stilte)\b/,
 };
 
 /** « Jusqu'au / avant le [3e | prochain] virage » : la borne touche le mot « virage ». */
@@ -219,6 +253,11 @@ const UNTIL_RX: Record<string, RegExp> = {
   de: /\b(?:bis|vor)(?: (?:nach|zum ausgang|zum ende))?(?: (?:zur|der|die|von))*(?: (?:nachsten|\d{1,2}(?: ?(?:te|ten))?))? kurve\b/,
   it: /\b(?:fino|prima)(?: (?:a dopo|all uscita|alla fine))?(?: (?:a|alla|della|la|di))*(?: (?:prossima|\d{1,2}(?: ?a)?))? curva\b/,
   pt: /\b(?:ate|antes)(?: (?:depois|a saida|ao fim|o fim))?(?: (?:a|da|de))*(?: (?:proxima|\d{1,2}(?: ?a)?))? curva\b/,
+  ru: latinRx(
+    "\\b(?:до|перед|пока не (?:проеду|проедем|пройду|пройдем))(?: (?:выхода из|конца|после))?(?: (?:следующ\\w+|ближайш\\w+|этого|\\d{1,2}(?: ?(?:го|м))?))? (?:поворот\\w*|вираж\\w*)\\b",
+  ),
+  pl: /\b(?:do|przed|dopoki nie (?:przejade|miniemy))(?: (?:wyjscia z|konca))?(?: (?:nastepn\w+|najblizsz\w+|kolejn\w+|tego|\d{1,2}(?: ?(?:go|ego))?))? (?:zakret\w*|wiraz\w*)\b/,
+  nl: /\b(?:tot|voor|totdat we)(?: (?:aan|na|voorbij|de uitgang van|het einde van))*(?: (?:de|het))?(?: (?:volgende|eerstvolgende|\d{1,2}))? bocht\b/,
 };
 /** Tournures de silence admises seulement avec une borne (« pas un mot avant le virage 3 »). */
 const UNTIL_MUTE_RX: Record<string, RegExp> = {
@@ -228,6 +267,9 @@ const UNTIL_MUTE_RX: Record<string, RegExp> = {
   de: /\b(kein wort|sag nichts|nichts sagen|sei still|schweig|hor auf zu reden)\b/,
   it: /\b((?:nemmeno|neanche) (?:una|1) parola|non dire niente|non dirmi niente|smetti di parlare)\b/,
   pt: /\b(nem (?:uma|1) palavra|nenhuma palavra|nao (me )?(diz|diga|digas) nada|para de falar|calado)\b/,
+  ru: latinRx("\\b(?:ни (?:слова|1 слова|звука)|ничего не говори|(?:перестань|хватит|прекрати) (?:говорить|болтать)|выключи (?:радио|связь))\\b"),
+  pl: /\b(?:ani (?:slowa|1 slowa)|nic nie mow|(?:przestan|skoncz) (?:mowic|gadac)|wylacz radio)\b/,
+  nl: /\b(?:geen (?:woord|kik)|(?:stop|hou op) met (?:praten|kletsen)|hou (?:\w+ ){0,2}op met (?:praten|kletsen)|zet de radio uit)\b/,
 };
 
 const lng = (lang: string) => {
@@ -242,15 +284,18 @@ const lng = (lang: string) => {
  */
 export function parseCornerCommand(norm: string, lang: string): CornerCommand | null {
   const l = lng(lang);
-  let n = ` ${norm} `;
+  let n = ` ${dutchOrdinals(slavicOrdinals(norm, l), l)} `;
+  if (l === "ru" || l === "pl") for (const [re, name] of SLAVIC_NAMES) n = n.replace(re, name);
   const word = CORNER_WORD[l];
+  // Mot « virage » remis à la place d'un nom (les motifs ru / pl acceptent plusieurs formes).
+  const plainWord = l === "en" ? "turn" : l === "ru" ? "povorot" : l === "pl" ? "zakret" : word;
   // « À la Parabolica » : lu comme « à la virage », pour les mêmes motifs de silence.
   const named = namedCorner(n, l);
-  if (named) n = n.replace(` ${named.said} `, ` ${l === "en" ? "turn" : word} `).replace(new RegExp(` (${word}) ${word} `), " $1 ");
+  if (named) n = n.replace(` ${named.said} `, ` ${plainWord} `).replace(new RegExp(` (${word}) ${word} `), " $1 ");
   // « virage 3 », « virage numéro 3 », « turn 10a », « Kurve Nummer 3 ».
-  const num = new RegExp(`\\b${word} (?:(?:n|no|numero|number|nummer|nr|num)\\s)?(\\d{1,2}[ab]?)(?![a-z0-9])`).exec(n);
+  const num = new RegExp(`\\b${word} (?:(?:n|no|numero|number|nummer|nr|num|nomer|numer)\\s)?(\\d{1,2}[ab]?)(?![a-z0-9])`).exec(n);
   // « au 3e virage », « 3rd turn ».
-  const ord = num ? null : new RegExp(`\\b(\\d{1,2})(?:e|eme|er|ere|st|nd|rd|th|o|a|te|ten)? ${word}\\b`).exec(n);
+  const ord = num ? null : new RegExp(`\\b(\\d{1,2})(?:e|eme|er|ere|st|nd|rd|th|o|a|te|ten| m| go| y| ym)? ${word}\\b`).exec(n);
   const unmute = UNMUTE_RX[l].test(n);
   // Cherché d'abord : sans cela, « tais-toi jusqu'au virage 3 » rendait le virage 3 muet
   // à chaque tour, au lieu de faire taire la radio tout de suite.

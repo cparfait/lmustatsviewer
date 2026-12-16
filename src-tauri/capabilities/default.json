@@ -7,6 +7,7 @@
     "core:default",
     "core:window:allow-set-focus",
     "core:window:allow-unminimize",
+    "core:webview:allow-set-webview-zoom",
     "opener:default",
     "dialog:default",
     "dialog:allow-open",

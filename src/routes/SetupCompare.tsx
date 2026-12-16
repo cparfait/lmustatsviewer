@@ -26,6 +26,7 @@ import { SetupMixBar } from "@/components/SetupMixBar";
 import { pickId } from "@/lib/setupMix";
 import { groupByGarage, type GarageTab } from "@/lib/setupParams";
 import { normalizeSetupDiffs } from "@/lib/setupDiffNormalize";
+import { agreeCounts } from "@/lib/slavicAgreement";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -252,7 +253,7 @@ export function SetupCompare() {
             {diffs && (
               <Badge variant="default" className="gap-1.5">
                 <AlertTriangle className="h-3 w-3" />
-                {totalDiffs} {totalDiffs === 1 ? t("setupCompare.diffs") : t("setupCompare.diffs_many")}
+                {agreeCounts(`${totalDiffs} ${totalDiffs === 1 ? t("setupCompare.diffs") : t("setupCompare.diffs_many")}`, i18n.language)}
               </Badge>
             )}
             <Button

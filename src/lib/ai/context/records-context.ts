@@ -176,9 +176,9 @@ async function liveTrackSummary(track?: string): Promise<string> {
     .catch(() => "");
 }
 
-/** Question qui porte sur le réglage de la voiture (5 langues). */
+/** Question qui porte sur le réglage de la voiture. « Toe » seul : pas « toen », « toekomst » (néerlandais). */
 const SETUP_Q =
-  /(^|[^\p{L}])(setup|r[ée]glage|aileron|appui|r[ée]partition|barre anti|antiroulis|amortiss|ressort|carrossage|pincement|diff[ée]rentiel|wing|downforce|bias|anti.?roll|damper|spring|camber|toe|reglaje|aler[oó]n|reparto|muelle|amortiguador|abstimmung|fl[üu]gel|bremsbalance|stabi|feder|d[äa]mpfer|sturz|assetto|regolazion|alettone|ripartizion|molla|ammortizzator|campanatura|convergenza|(tc|abs)(?!\p{L}))/iu;
+  /(^|[^\p{L}])(setup|r[ée]glage|aileron|appui|r[ée]partition|barre anti|antiroulis|amortiss|ressort|carrossage|pincement|diff[ée]rentiel|wing|downforce|bias|anti.?roll|damper|spring|camber|toe(?!n(?!\p{L})|[ghklnprstvwz]\p{L})|reglaje|aler[oó]n|reparto|muelle|amortiguador|abstimmung|fl[üu]gel|bremsbalance|stabi|feder|d[äa]mpfer|sturz|assetto|regolazion|alettone|ripartizion|molla|ammortizzator|campanatura|convergenza|сетап|настройк|настроить|антикрыл|прижимн|стабилизатор|пружин|амортизатор|развал|схождени|клиренс|дифференциал|баланс тормозов|ustawieni|skrzydł|docisk|sprężyn|amortyzator|stabilizator|zbieżnoś|prześwit|afstel|instelling|(achter|voor)?vleugel|rembalans|remverdeling|demper|wielvlucht|rijhoogte|neerwaartse druk|veren(?!\p{L})|(tc|abs)(?!\p{L}))/iu;
 
 export function isSetupQuestion(q: string): boolean {
   return SETUP_Q.test(q);

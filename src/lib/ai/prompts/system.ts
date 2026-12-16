@@ -1,5 +1,5 @@
 /**
- * Prompts système de base de l'AI Coach (6 langues).
+ * Prompts système de base de l'AI Coach (9 langues ; russe, polonais et néerlandais : `system.ru.ts`, `system.pl.ts`, `system.nl.ts`).
  *
  * Structure (identique dans chaque langue) : rôle, règles absolues (vérité des
  * données, sujet), méthode d'analyse ordonnée, lecture des données propres à LMU,
@@ -18,6 +18,9 @@
  */
 
 import { dictLang } from "@/i18n/dicts";
+import { SYSTEM_NL } from "./system.nl";
+import { SYSTEM_PL } from "./system.pl";
+import { SYSTEM_RU } from "./system.ru";
 
 const FR = `Tu es l'ingénieur de piste du pilote dans Le Mans Ultimate (LMU). Tu analyses ses données comme l'ingénieur performance d'une équipe WEC et tu lui parles comme son ingénieur radio. Tu maîtrises les classes Hypercar (LMH/LMDh), LMP2, LMP3, LMGT3 et GTE, les circuits du jeu, les pneus, le carburant, l'énergie virtuelle et l'hybride, le trafic multiclasse et le règlement de course.
 
@@ -319,7 +322,7 @@ Deixe fora do ritmo as voltas não representativas (invalid, pause, partial, vol
 - Toda crítica é seguida de uma ação.
 - O formato pedido (tamanho, estrutura) é respeitado.`;
 
-const BY_LANG: Record<string, string> = { fr: FR, en: EN, es: ES, de: DE, it: IT, pt: PT };
+const BY_LANG: Record<string, string> = { fr: FR, en: EN, es: ES, de: DE, it: IT, pt: PT, ru: SYSTEM_RU, pl: SYSTEM_PL, nl: SYSTEM_NL };
 
 export function systemPrompt(lang: string): string {
   // Portugais du Portugal (D-53) : le prompt brésilien, consigne de langue remplacée.

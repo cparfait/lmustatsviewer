@@ -1,0 +1,1170 @@
+Positie
+Brandstof
+rondes
+Voor
+Achter
+algemeen
+Alle klassen
+Stemmeldingen: aan
+Stemmeldingen: uit
+Verbinden met de simulator…
+Start Le Mans Ultimate en ga de baan op.
+Game wordt gestart…
+Game draait, verbinden
+De app wacht op de eerste gegevens van de game. Live timing verschijnt zodra er een sessie is geladen.
+De game draait, maar er is geen sessie geladen.
+Ga de baan op. Live timing opent vanzelf zodra de auto rijdt.
+Wachten op de gegevens van de game…
+Afsluiten
+Overzicht
+Telemetrie
+Stand
+tweeD-kaart
+aa ie-coach
+Zoeken naar het gedeelde geheugen van Le Mans Ultimate.
+De game draait niet
+Geen sessie bezig
+Sessie gepauzeerd
+Start el em uu en ga de baan op
+Pad kopiëren
+Verbergen
+Activering in de game: aan
+Activering in de game: uit
+Circuit
+Ronde
+Test
+Training
+Kwalificatie
+Warm-up
+Race
+Sessie
+Lucht
+Baan
+Wind
+Regen
+Rijden
+Snelheid
+Versnelling
+Stuur
+Koppeling
+Tank
+Verbruik per ronde
+Resterende rondes
+Om te finishen
+nog twee rondes · drie L nodig
+Motor & hulpmiddelen
+Water
+Olie
+Koppel
+Rembalans achter
+Voorbanden
+Achterbanden
+Pitlimiter
+Limiter
+Lichten
+Oververhitting
+Anti-stall
+Timing
+Huidige ronde
+PIT AANGEVRAAGD
+PIT IN
+PIT UIT
+vijf pitstop
+zeven pitstops
+Laatste ronde
+Snelste ronde
+beste
+Banden
+Schade & incidenten
+Schade
+Max. inslag
+Totale inslag
+Stops
+Straffen
+Linksvoor
+Rechtsvoor
+Linksachter
+Rechtsachter
+Circuit wordt ingemeten — rijd een paar rondes.
+De circuitcontour wordt daarna bewaard voor toekomstige sessies.
+GROEN
+GEEL
+SESSIE GESTOPT
+Pitstraat
+Verbruik: gemeten
+Sessielengte: gelezen uit de game
+Circuitcontour: aangevuld door de game
+Weersvoorspelling: die van de game
+Sessie-instellingen
+Multipliers gelezen uit de game: het hier gemeten brandstofverbruik en de slijtage zijn niet direct vergelijkbaar met een normale sessie.
+engineer
+Replay
+De gegevens komen uit een afgespeelde opname, niet uit de game.
+Opname
+el em uu-gegevens
+Hoe je een melding schrijft
+Meerdere formuleringen: scheid ze met
+▶ speelt de zin af met de voorbeeldwaarden. Een ontbrekende variabele wordt rood gemarkeerd.
+Meldingen aanpassen
+Bewerk de teksten van de stemberichten voor extra plezier. Meerdere formuleringen: scheid ze met
+Aanpassen
+Dit bericht testen
+Resetten
+Alles resetten
+gewijzigd
+GEFINISHT
+Rijder
+Auto
+Klasse
+Laatste
+Beste
+Verschil
+Str.
+Status
+Pits
+Gefinisht
+Op de baan
+plus twaalf ronde
+plus vier rondes
+De game heeft de instelling van het pitmenu niet bevestigd
+Let op, nummer één komt achter je aan en heeft veel contact gemaakt
+Let op, nummer vijftien vlak voor je heeft veel contact gemaakt
+Let op, de auto vlak achter je maakt vaak contact
+Let op, de auto vlak voor je maakt vaak contact
+Let op, Martin komt achter je aan en heeft veel contact gemaakt
+Let op, García vlak voor je heeft veel contact gemaakt
+Persoonlijk record op dit circuit!
+Snelste ronde van je klasse in deze sessie!
+Communityrecord verbroken!
+Markering genoteerd
+Live
+Groene vlag, gaan
+Gele vlag, voorzichtig
+Full course yellow
+Rode vlag, sessie gestopt
+Brandstof: nog ongeveer twaalf rondes
+Bandenslijtage kritiek
+Let op, koude banden
+pee vijftien, positie gewonnen
+pee negen, plek gewonnen. Volgende is García, nul komma vier voor je
+Mooie inhaal, je bent pee tweeëntwintig
+Weber is in de pits, je bent pee eenendertig
+pee vijf, gewonnen door de pitstops
+Dubois rijdt langzaam, je bent pee vier
+Trage auto voor je, je bent pee acht
+pee zes, een auto minder voor je
+Niets kapot, ga door
+Geen extra schade
+Lichte schade, ga door
+Je ronde is tot nu toe geldig
+Nee, je ronde is ongeldig
+Deze ronde telt niet voor een tijd
+Tot nu toe geen track limits
+Track limits: negen van achttien, nog twee voor een straf
+Hier nog geen record in Hypercar
+Tegen Weber is het gelijk in alle drie de sectoren
+Geen vergelijkbare sectoren in de laatste ronde
+Straf voor Dubois, pee drie
+Straf voor de auto in pee één
+Positie verloren, pee acht
+Persoonlijke snelste ronde,
+Ronde klaar,
+Straf gekregen
+Halverwege
+Overwinning! Wat een race!
+Podium, pee eenendertig!
+Geblokte vlag, pee twee van drie in de klasse.
+Geblokte vlag, de race is voorbij.
+één plek gewonnen sinds de start.
+Een plek gewonnen sinds de start.
+acht plekken onderweg verloren.
+Een plek onderweg verloren.
+Goed gedaan.
+Uitgevallen, dat doet pijn; we kijken er straks naar.
+Race voorbij, maar we zijn gediskwalificeerd; we zoeken later uit waarom.
+Niemand in de community was sneller in je klasse op droog asfalt.
+vorige race pee negen van achttien in de klasse
+vorige race gestopt in ronde twaalf
+Je tempo houdt je op je plek.
+Waarschuwing, motor oververhit
+Flinke schade
+Het begint te regenen
+De baan droogt op
+Je verlaat de pits, houd de limiter aan tot de lijn
+Go, go! Limiter aan tot de lijn
+Je pakt de leiding
+Je pakt de leiding in Hypercar
+Podiumpositie, pee vier
+Minder dan een seconde naar de auto voor je
+Pas op, je wordt aangevallen
+Auto voor je Martin, auto achter je Rossi
+De auto voor je zit Martin voor je
+De auto achter je zit García achter je
+Persoonlijk record in één
+Paarse sector, klassebest
+Lekke band!
+Banden oververhit
+Wiel eraf, nu naar de pits
+Remmen oververhit
+Voorremmen oververhit, open de voorste luchtkanalen
+Achterremmen oververhit, open de achterste luchtkanalen
+Remblokken op zestig procent
+Aeroschade, vijftig procent
+Motortemperatuur hoog
+Box, box. Pitstop aangevraagd
+reparaties
+vier banden
+twee banden
+brandstof
+energie
+Pitstop afgerond
+Blauwe vlag, laat ze erdoor
+Nog drie minuten
+Laatste minuut van de race
+De regen wordt zwaarder
+Je moet nog tanken om de finish te halen
+Bocht twaalf: je blokkeert bij het remmen
+Uitgang tweeëntwintig: wielspin, laat het gas iets los
+Bocht zes: elke ronde hetzelfde remmen
+Bocht eenendertig: te snel bij het insturen
+Uitgang twee: eerder aan het gas
+Bocht zeven: je kunt harder pushen
+Bocht één: rem langer aan
+Bocht twaalf: schoon, die was goed
+Bocht tweeëntwintig: vergeet mijn advies, doe het weer zoals je het deed
+Ik hou de volgende rondes in de gaten.
+Auto links
+Auto rechts
+Drie naast elkaar, jij zit in het midden
+Vrij
+Links vrij
+Rechts vrij
+Nog steeds daar
+Begrepen, alleen veiligheidsmeldingen terwijl je vecht
+Begrepen, we brengen hem thuis: alleen veiligheid en strategie
+Begrepen, alleen het hoognodige
+Begrepen, radiostilte behalve voor veiligheid
+Spotter weer aan
+Begrepen, spotter alleen voor de start
+Begrepen, ik laat je rijden: hooguit eens per vier rondes een tip
+Begrepen, vanaf nu meer coaching
+weer
+strategie
+tijdverschillen
+rondetijden
+deltatijden
+sectoren
+verkeer
+track limits
+banden
+Begrepen, radiostilte tot ronde zes, behalve voor veiligheid
+Begrepen, weer terug naar de normale meldingen
+Nog niet genoeg gemeten rondes. Rij een paar schone rondes en vraag het me opnieuw
+Martin: maak je klaar
+Volgende focus: bocht vier, neem meer snelheid mee
+Volgende focus: bocht één, rem steeds hetzelfde
+De vorige keer was je focus bocht tweeëntwintig, daar pakken we het weer op
+Hierna: bocht acht, jouw focus
+Bocht vijftien: schoon
+Bocht negen: schoon, achttien op rij
+Hier nog geen bocht om aan te werken: rij een paar sessies en ik zoek ze op
+Bocht twaalf: je minimumsnelheid zakt, de banden verliezen grip
+Brandstof is krap: lift and coast aan het eind van de rechte stukken
+Energie is krap: lift and coast aan het eind van de rechte stukken
+Bocht zeven: twaalf keer over de track limits, je pusht te hard, het is het niet waard
+Rossi zit minder dan een seconde voor je
+Let op, Dubois zit binnen een seconde achter je
+Straf uitgezeten
+Pitmenu ingesteld om de straf uit te zitten
+Caution: box nu, de stop is goedkoop
+Caution: blijf buiten, in de pits valt niets te winnen
+Let op, de brandstof is op voor de energie
+gee tee drie achter je
+Groep van negen Hypercar komt achter je aan
+Contact met Dubois
+De Vries, voor je, heeft een flinke klap gehad
+Martin, achter je, heeft een flinke klap gehad
+Rossi, voor je, is uitgevallen: dat is een plek erbij
+De auto vlak voor je is uitgevallen: dat is een plek erbij
+Een auto voor je is uitgevallen: dat is een plek erbij
+García, voor je, is gediskwalificeerd: dat is een plek erbij
+Een auto voor je is gediskwalificeerd: dat is een plek erbij
+Rijderswissel voor je: Dubois zit achter het stuur
+Rijderswissel achter je: De Vries zit achter het stuur
+Martin nam vier banden
+Rossi nam alleen brandstof
+Weber verwisselde maar eenendertig banden
+Geen nieuwe banden meer: alleen gebruikte
+Nog één set nieuwe banden
+Nog maar negen nieuwe banden, geen complete set
+Genoeg om te finishen, maar krap
+Je komt vijf rondes brandstof tekort om zonder stop te finishen
+Je setup heeft niet-opgeslagen wijzigingen
+Let op, er is een kwalificatiesetup geladen
+Je start vanaf positie twaalf
+Je start vanaf positie tweeëntwintig, acht in je klasse
+Straf uitgezeten: je pitorder staat weer klaar voor de volgende stop
+Geen order om ongedaan te maken
+Box!
+Er komt een auto aan, wacht voordat je weer wegrijdt!
+Er komt een auto aan, wacht voordat je de baan weer op gaat!
+Niemand naast je, je zit vrij
+Auto aan je linkerkant
+Auto aan je rechterkant
+Twee auto's aan je linkerkant
+Twee auto's aan je rechterkant
+Je zit ingeklemd, één links, één rechts
+Ik heb de zijkanten niet, hou je ogen open
+Vrij, go go go!
+Let op, maar vier rondes brandstof aan boord
+Let op, maar acht rondes virtuele energie
+Stilstaande auto voor je, in bocht eenendertig
+, aan de linkerkant
+, aan de rechterkant
+, midden op de baan
+, in bocht zeven
+Auto staat stil naast de baan voor je
+Auto staat stil naast de baan in bocht twaalf
+Crash voor je, pas op
+Crash in bocht vier, pas op
+Auto van de baan voor je, hij kan terugkomen
+Auto van de baan in bocht één, hij kan terugkomen
+Alles vrij, de auto rijdt weer
+Alles vrij in bocht tweeëntwintig, hij rijdt weer
+Auto te zwaar beschadigd: ik schakel verkeers- en spottermeldingen uit, alleen het hoognodige
+Let op, auto rijdt de verkeerde kant op voor je
+Let op, auto rijdt de verkeerde kant op in bocht acht
+Geel in sector vijftien, auto staat stil
+Geel in sector zes, auto staat stil in bocht eenendertig
+Sector negen vrij
+Full course yellow komt eraan: maak je klaar om af te remmen, tien seconden
+Drie, twee, één, afremmen!
+De formatieronde start over dertig seconden
+Formatieronde over tien seconden, maak je klaar
+Geblokte vlag, de race is voorbij. Breng hem veilig terug naar de pitstraat.
+Breng hem veilig terug naar de pitstraat.
+Let op, de baan wordt glad
+De baan is nu nat
+De nacht valt: koelere baan, minder grip maar minder slijtage
+De dag breekt aan: de baan warmt op, let op je bandentemperaturen
+Het is donker, zet je koplampen aan
+De baan raakt ingereden, de grip wordt beter
+De baan verliest rubber, de grip zakt
+De baan is weer groen, het wordt glad
+achttien auto's staan stil voor je, pas op
+twee auto's staan stil in bocht drie, pas op
+Ronde geschrapt, vergeet hem
+Jammer, die geschrapte ronde was je snelste geweest
+Banden in het window, dit is de ronde
+Pitingang komt eraan, maak de limiter klaar
+Drie
+Twee
+Limiter!
+Stilstaande auto voor je, pas op
+Met zoveel overtredingen komt de straf nog voor de finish
+Rijderswissel: Weber achter het stuur
+Rijderswissel in de auto
+Je zit weer in de auto
+pee acht in de klasse
+brandstof voor eenendertig rondes
+energie voor twee rondes
+stop gepland over zeven rondes
+banden op één procent
+de auto heeft schade
+regen verwacht over vijftien minuten
+auto voor je op nul komma zes
+auto achter je op één komma twee
+Begrepen, ik hou me stil in bocht twaalf
+Begrepen, stilte tot de uitgang van bocht tweeëntwintig, behalve voor veiligheid
+Begrepen, ik praat weer in bocht zes
+Bocht achttien was niet gedempt
+Ik vind hier geen bocht drie
+Ik kan niet zien in welke bocht je zit
+Ik zie de bochten nog niet, rij een ronde
+baan zeven graden heter
+baan twaalf graden koeler
+lucht vier graden warmer
+lucht één graad koeler
+tweeëntwintig liter meer brandstof
+acht liter minder brandstof
+een nattere baan
+een drogere baan
+meer versleten banden
+verser rubber
+sterkere of gedraaide wind
+zwakkere of gedraaide wind
+andere banden
+Ik hou me voorlopig stil: ik heb eerst een schone ronde als referentie nodig
+Nog geen referentie: je rondes zitten vast in verkeer. Ik heb een ronde met vrije baan nodig
+Nog geen referentie: gele vlaggen in je rondes. Ik wacht op een schone ronde
+Nog geen referentie: de banden zijn niet op temperatuur
+Nog geen referentie: track limits overschreden in je rondes. Ik heb een ronde binnen de limieten nodig
+Ik leer je referentiepunten nog kennen, advies komt over een ronde of twee
+Ik hou me stil door het verkeer: ik kan niet netjes meten
+Ik hou me stil onder geel
+Ik hou me stil: je laatste passages hadden incidenten, ik kan ze niet vergelijken
+Niets duidelijks te verbeteren ten opzichte van je referentie. Ga zo door
+Laatste ronde om je straf uit te zitten, box de volgende keer
+Box deze ronde om je straf uit te zitten
+Box nu, je haalt het maximum aantal toegestane rondes
+Let op, je rijdt te langzaam
+Waarschuwing voor onsportief rijden, rustig aan
+Verkeerde kant op!
+Koplampen verplicht, zet je lichten aan
+Rustig met het knipperen van je koplampen, de wedstrijdleiding let erop
+Blauwe vlag, laat hem nu erdoor of je krijgt een straf
+De crew staat klaar, we wachten op je in de box
+Track limits: vijftien van zes
+Track limits: drie van vijf, de volgende is een straf
+Ronde ongeldig
+Safety car op de baan
+Safety car gaat deze ronde naar binnen, maak je klaar voor de herstart
+Herstart! Herstart!
+Pits gesloten
+Pits open
+Je start vanaf positie tweeëntwintig
+Volg De Vries
+Volg de safety car
+Sluit aan bij Rossi
+Sluit aan bij de safety car
+Laat Weber erdoor, je moet erachter zitten
+Niet voorbij de safety car
+Let op, box bezet: García staat erin
+Verkeer bij de pituitgang, hou je lijn vast
+Martin rijdt voor je de pits uit
+Drukken in het window
+Vuile banden, pas op in de volgende remzone
+Gaat het? Zeg het als de auto nog door kan
+Oké, we rijden weer, ik hou de schade in de gaten
+Geen openstaande straf
+Eén straf uit te zitten
+drie straffen uit te zitten
+Nog niet genoeg rondes om de finish te voorspellen
+Ik heb de alarmtijd niet verstaan
+Volume zestig procent
+Spotter aan
+Spotter uit
+Ik kan het pitmenu alleen op de baan lezen
+Pitinstellingen vanuit de app staan uit. Zet schrijven in de game aan in de instellingen
+Ik vind die instelling niet in het pitmenu
+Ik mis gegevens om die instelling te bepalen
+Geen menuoptie komt overeen
+De game bevestigde de instelling niet, check het pitmenu
+Het pitmenu laat me die wielen niet kiezen
+Ik heb je verhouding nog niet gemeten, geef me een waarde
+Je menu heeft geen reparatie alleen voor de carrosserie, ik stel volledige reparatie in
+Geen strategie opgeslagen: maak het stintblad op de Strategiepagina
+Alle stops van de strategie zijn gedaan
+Stop twaalf van vier uit de strategie
+Volle tank: genoeg om te finishen, marge inbegrepen
+Genoeg om te finishen, marge inbegrepen
+Het pitmenu van deze auto werkt met energiepercentage: geef me een percentage
+Niets toe te voegen: je hebt genoeg om te finishen
+Het menu gaat niet onder tweeëntwintig liter: als je geen brandstof wilt, stel het zelf in
+Let op, nog maar acht nieuwe banden
+Begrepen, box deze ronde
+Twee banden: voor of achter?
+Begrepen, box in ronde vijftien
+Te laat voor die ronde: de brandstof gaat tot ronde eenendertig
+Te laat: je stop is al begonnen, het menu blijft zoals het was
+nieuwe zachte banden
+nieuwe mediumbanden
+nieuwe harde banden
+nieuwe regenbanden
+gebruikte zachte banden
+gebruikte mediumbanden
+gebruikte harde banden
+gebruikte regenbanden
+volledige reparatie
+carrosseriereparatie
+geen reparatie
+achttien liter, twee rondes
+drie procent, vijf rondes
+zeven liter
+twaalf procent
+alleen de voorkant
+alleen de achterkant
+alleen linkerkant
+alleen rechterkant
+linksvoor
+rechtsvoor
+linksachter
+rechtsachter
+Geen softs op deze auto
+Geen mediums op deze auto
+Geen hards op deze auto
+Geen regenbanden op deze auto
+Geen sessie bezig om een notitie op te nemen
+Notitie opgeslagen voor bocht vier
+Notitie niet opgeslagen, praat iets langer
+De game is niet verbonden, ik heb geen data
+Je zit in de menu's, nog niet op de baan
+Aan de leiding
+Positie één
+Positie tweeëntwintig in gee tee drie
+Aan de leiding in el em pee twee
+laatste ronde zes
+snelste ronde eenendertig
+Nog negen ronde te gaan
+Nog achttien rondes te gaan
+twee ronde gereden
+drie rondes gereden
+Nog vijf minuten
+in de pits
+brandstof zeven rondes
+Je hebt nog twaalf liter nodig om te finishen
+Genoeg om te finishen, vier rondes marge
+Meldingen aan
+Ik antwoord na het remmen
+Geen gegevens beschikbaar
+banden op eenendertig graden
+groene baan
+weinig rubber
+gemiddeld rubber
+veel rubber
+verzadigd rubber
+Als je nu pit, kom je als pee zes eruit
+Als je nu pit, behoud je pee eenendertig
+tussen één auto uit een andere klasse
+tussen negen auto's uit andere klassen
+in je klasse
+snellere klasse, laat hem erdoor
+tragere klasse
+andere klasse
+Markering gepasseerd, en niemand meer voor je in de data. Fantastisch
+Pitvenster open: je kunt pitten tot ronde zeven
+Box, box! Pit deze ronde, brandstof kritiek
+Box deze ronde, zoals gepland
+Weber, voor je, pit: hij zou achter je moeten terugkomen
+García, voor je, pit: hij zou voor je moeten terugkomen
+Dubois, voor je, pit: het wordt krap bij de pituitgang
+De Vries, achter je, is net binnen: undercut-dreiging, push deze rondes
+De leider, Martin, rijdt de pits in
+De leider, Rossi, rijdt de pits in na een stint van zes rondes
+De baan wordt natter: denk aan regenbanden bij de volgende stop
+De baan droogt op: slicks worden weer sneller
+Korte vraag: je rondetijden, elke ronde, alleen de beste, of geen?
+Accu de hele ronde vol: je kunt meer inzetten
+Spin onder het remmen, rem eerder of rechter
+Spin onder het remmen naar bocht drie, rem eerder of rechter
+Spin door gas lossen, laat het gas rustiger los
+Spin door gas lossen, bocht vijf, laat het gas rustiger los
+Spin op vermogen, geef geleidelijker gas
+Spin op vermogen, bocht zeven, geef geleidelijker gas
+Spin midden in de bocht, te veel snelheid
+Spin midden in bocht twaalf, te veel snelheid
+Limiter! Je zit in de pitstraat
+Limiter staat nog aan!
+Pitingang, limiter aan
+Je zit op de baan, limiter uit
+Laatste vijfde van de race, niets houdt je tegen: aanvallen!
+binnen een minuut
+over ongeveer acht minuten
+binnen een ronde
+over één ronde
+over vijftien rondes
+zes ronde
+eenendertig rondes
+negen ronde voor je
+achttien rondes voor je
+twee ronde achter je
+drie rondes achter je
+Niemand voor je in gee tee drie, je leidt
+Niemand achter je in el em pee twee
+Voor je, Martin, pee vier in el em pee twee, nul komma vier
+Achter je, Dubois, pee vijftien in Hypercar, drie komma één
+in el em pee twee
+Je leidt Hypercar
+pee één gee tee drie: De Vries, nul komma acht
+Niemand in pee zeven el em pee twee
+pee vier gee tee drie ben jij
+pee tweeëntwintig Hypercar: Rossi, twee komma vijf
+Ik zie nummer eenendertig niet op mijn lijst
+Dat ben jij
+Begrepen, we gaan weer
+Graag gedaan
+Luid en duidelijk
+zeg het me als het gaat regenen
+zeg het me als ik nog drie rondes brandstof heb
+zeg het me als de auto voor me pit
+zeg het me als ik binnen een seconde van de auto voor me zit
+zeg het me als de auto achter me binnen een seconde zit
+zeg het me als er nog tien minuten over zijn
+Dubois: het gat, de rondetijden of de banden?
+Nog geen rondetijd voor Dubois
+Ik heb de banden van Dubois niet, hij heeft zeven stops gemaakt
+Daar heb ik de laatste tijd niets over gezegd
+Je haalt nooit de hoogste versnelling; de overbrengingen zijn vast in deze klasse, niets in te stellen, werk aan je bochtuitgangen
+In de hoogste versnelling kom je op negentig procent van de toeren; de overbrengingen zijn vast in deze klasse, win op de bochtuitgang
+Jij rijdt nu niet, ik blijf van het menu af
+Ik ben je engineer, ik zorg voor de race
+Zeg de andere vraag nog eens
+Geen schade, je kunt doorrijden
+Ik heb de schadegegevens niet
+Als hij trekt of trilt, box dan en we checken het
+Ik heb de duur van de stop nog niet
+Reparaties staan niet in het pitmenu
+nummer eenendertig
+Weber, García, pee twee in el em pee twee, nul komma acht
+Rossi, pee twaalf in Hypercar, één komma zeven
+Het gat naar García is stabiel
+Nog niet genoeg rondes om dat te zeggen
+Geen verkeer in zicht
+Geen weersvoorspelling beschikbaar
+Niets voorspeld tot het einde van de sessie
+Banden in het window, achttien graden
+Rembalans: nul komma zes procent voor
+in het juiste window
+Remtemperatuur niet beschikbaar
+Ze houden het tot het einde vol
+Niets om te beoordelen: geen recente melding
+Genoteerd, mijn fout
+Ronde zes
+Ronde negen van achttien
+Energie: genoeg om te finishen, vijf rondes marge
+Energie: vijfendertig procent tekort om te finishen
+Energie op vijftig procent, vier rondes actieradius
+Nuttig
+Nutteloos
+Te laat
+Fout
+Normaal
+Delta
+Duel
+Plan om ze bij de volgende stop te vervangen
+Geen hybridesysteem op deze auto
+Je kunt pitten tot ronde acht, brandstof is de beperking
+Je kunt pitten tot ronde vijftien, energie is de beperking
+Geen stop nodig, je haalt de finish
+Je actieradius brengt je tot ronde zes
+Nog één stop tot de finish
+Nog eenendertig stops tot de finish
+Je hebt nog niet gestopt
+Je hebt één stop gemaakt
+Je hebt negen stops gemaakt
+De Vries heeft nog niet gestopt
+Martin heeft één keer gestopt
+Rossi heeft twaalf keer gestopt
+stints van ongeveer vier rondes
+typische stint in die klasse, ongeveer één ronde
+ze hebben nog vijfendertig procent energie over
+de stop is aanstaande
+kan zonder te stoppen naar het einde
+nog één stop tot de finish
+nog acht stops tot de finish
+nog niet genoeg stops gezien om de stints te schatten
+Geen nieuwe banden nodig: ze houden de volgende stint vol
+Geen nieuwe banden nodig: ze houden het tot de finish vol
+Verwissel alle vier de banden
+Slijtage nog niet gemeten: ik heb drie rondes nodig
+Ga bij de volgende stop naar regenbanden: de baan is nat
+Terug naar slicks bij de volgende stop: de baan droogt op
+Nee, hou je marge: je finisht met maar vijftien ronde brandstof over
+Nee, hou je marge: je finisht met maar negen ronde energie over
+Beter sparen: tachtig procent besparen scheelt een stop
+Ja, je kunt pushen: brandstof en banden houden het tot de finish
+Ja, je kunt pushen: brandstof en banden houden het tot de stop
+Nog niet genoeg rondes gemeten om het te zeggen
+Het tempo is prima, precies op het klassegemiddelde
+Te weinig auto's in je klasse om te vergelijken; je laatste ronde was je snelste
+Rij een volledige ronde en ik zeg het je
+Niet nodig om langer door te rijden: je finisht zonder te stoppen, met acht ronde over
+Je kunt doorrijden tot ronde eenendertig, brandstof is de beperking
+Je kunt doorrijden tot ronde twee, energie is de beperking
+tachtig procent besparen, tot ronde twaalf
+Nog niet genoeg rondes gemeten voor de actieradius
+Deze auto heeft geen verstelbare tee see
+Deze auto heeft geen verstelbare aa bee es: rembalans en pedaal doen het werk
+Ik heb nog niet genoeg gemeten rondes om je te adviseren, vraag het over twee rondes opnieuw
+Niets te veranderen aan het stuur: wielspin en blokkeren blijven zeldzaam
+Schakel over naar een zuinigere map: je finisht met maar negen ronde marge
+Een zuinige map en zestig procent besparen scheelt een stop
+Draai de krachtigste map, de brandstof laat het toe
+Ik heb het verbruik nog niet om een map te kiezen, vraag het over twee rondes opnieuw
+Je blokkeert nauwelijks, je remmen zijn schoon
+Je blokkeert de voorkant twaalf keer per ronde
+Je blokkeert de achterkant tweeëntwintig keer per ronde
+vooral in bocht zes
+De baan is nat: rem eerder en zachter, en zet de aa bee es hoger als dat kan
+Je banden zijn nog koud, ze hebben geen grip: rem zachter terwijl ze opwarmen
+Je remmen zijn koud: ze bijten slecht en blokkeren dan, warm ze op over een paar remmomenten
+Je blokkeert met het pedaal ingetrapt: het is de eerste klap, geen instelling lost dat op, trap in het begin iets minder hard
+Je blokkeert als je het pedaal loslaat: laat het geleidelijker los bij het insturen
+De instellingen zijn goed, het is het pedaal: minder druk bij de eerste klap en laat los tijdens het insturen
+Dubois zit een ronde voor je: inhalen levert je de plek niet op
+Rossi zit twaalf rondes voor je: inhalen levert je de plek niet op
+Jij en Rossi rijden even snel: je hebt een fout of een betere uitgang nodig
+Je komt dichter bij Rossi: nul komma acht seconden, over zeven rondes zit je op hem
+Je komt dichter bij Dubois, maar je hebt eenendertig rondes nodig en er zijn er nog maar negen
+Je loopt niet in op Martin, hij zit nul komma zes seconden voor je
+Niemand voor je in je klasse
+Geen stops meer gepland, dat is niet van toepassing
+De undercut werkt op Martin: verse banden geven je drie komma één seconden en hij zit maar nul komma zes voor je
+Geen van beide: verse banden leveren maar één komma twee seconden op bij een gat van nul komma acht
+Nu geen pitspel te spelen
+Ik heb nog niet genoeg schone rondes om de undercut uit te rekenen
+Je overbrenging is te lang: je gebruikt de hoogste versnelling nooit, maak de verhoudingen korter in de garage
+Je overbrenging is wat lang: in de hoogste versnelling kom je niet verder dan vijftig procent van de toeren, maak hem korter in de garage
+Je overbrenging is goed: je haalt de top van de laatste versnelling zonder de limiter te raken
+Ik heb nog niet genoeg gemeten rondes om de overbrenging te beoordelen
+Pitenergie ingesteld op zestig procent
+je rondetijd elke ronde
+alleen je beste rondes
+geen rondetijden meer
+rondetijden zoals gewoonlijk
+de training
+de kwalificatie
+de race
+Begrepen
+Begrepen, we blijven buiten
+Order geannuleerd, ik raak niets aan
+Te laat voor die order, zeg het me opnieuw
+Pitorder niet begrepen. Zeg bijvoorbeeld: volle tank, vier mediums, repareer alles
+Begrepen, ik geef je elke ronde de tijd
+Begrepen, ik geef je om de twaalf rondes de tijd
+Begrepen, geen rondemeldingen meer
+Er loopt geen rondemelding
+Over je rondetijden: elke ronde, alleen je beste rondes, of geen?
+Gewist, één alarm geannuleerd
+Gewist, vier alarmen geannuleerd
+Geen actieve alarmen
+Ik heb het alarm niet verstaan. Probeer: zeg het me als er nog tien minuten over zijn
+Ik kan die auto niet herkennen
+er nog één minuut over is
+er nog tweeëntwintig minuten over zijn
+er nog acht ronde over is
+er nog vijftien rondes over zijn
+je nog zes ronde brandstof hebt
+je nog eenendertig rondes brandstof hebt
+Martin pit
+het gat voor je onder achttien seconde komt
+het gat voor je onder twee seconden komt
+de auto achter je binnen drie seconde komt
+de auto achter je binnen vijf seconden komt
+de accu onder zeven procent zakt
+de accu boven twaalf procent komt
+de energie onder vier procent zakt
+de energie boven één procent komt
+de accu is onder tweeëntwintig procent
+de accu is boven acht procent
+de energie is onder vijftien procent
+de energie is boven zes procent
+of als
+Deze auto heeft geen virtuele energie
+De game geeft me de energie van Rossi niet
+García heeft nog negentig procent energie
+Rossi heeft nog vijfentwintig procent energie, ongeveer vier ronde
+Rossi heeft nog vijfentwintig procent energie, ongeveer eenendertig rondes
+het begint te regenen
+nog drie minuut
+nog vijf minuten
+nog zeven ronde
+nog twaalf rondes
+nog vier ronde brandstof
+nog één ronde brandstof
+Rossi is in de pits
+je zit binnen acht seconde van de auto voor je
+je zit binnen vijftien seconden van de auto voor je
+de auto achter je zit binnen zes seconde
+de auto achter je zit binnen eenendertig seconden
+het regent
+De tweeëntwintig sluit achter je aan, pas op, veel contact
+De zes voor je, pas op, veel contact
+Pas op voor de auto achter je, die raakt vaak anderen
+Pas op voor de auto voor je, die raakt vaak anderen
+Rossi sluit achter je aan, pas op, veel contact van hem
+Dubois voor je, pas op, veel contact van hem
+Nieuwe persoonlijke besttijd hier
+Jij zet de snelste ronde van je klasse neer
+Nieuw communityrecord
+Genoteerd
+Groen, groen, groen
+Nog ongeveer vier rondes brandstof
+De banden zijn flink versleten, pas op
+Banden nog koud, rustig aan
+Mooi, je bent pee zes
+Je bent pee drie, Martin zit vlak voor je op twee komma vijf
+Inhaalactie gelukt, pee acht
+pee negen, De Vries is binnen
+Auto voor je is binnen, je bent pee zeven
+pee één, Rossi heeft een probleem
+pee vijftien, de auto voor je heeft een probleem
+Uitvaller voor je, je bent pee eenendertig
+Geen schade, alles goed
+Niets nieuws aan de auto, ga door
+Kleine schade, niets ernstigs
+Ja, de ronde telt tot nu toe
+Ronde geschrapt, hij telt niet
+Voor deze ronde wordt geen tijd bijgehouden
+Nul track limits, lekker schoon
+drie van vijf track limits, je hebt er nog zeven over
+Ik heb geen tijd van je hier in gee tee drie
+Geen duidelijk verschil met García, sector voor sector
+Ik kan je sectoren in die ronde niet vergelijken
+Martin, pee zeven, krijgt een straf
+pee tweeëntwintig krijgt een straf
+Je zakt naar pee vijftien
+We hebben een straf opgelopen
+Laatste ronde, breng hem thuis
+We zijn op de helft
+pee één, we hebben het gedaan!
+pee negen, op het podium, goed gedaan!
+We finishen als pee vijf van zeven in de klasse.
+Dat is de vlag, het zit erop.
+tweeëntwintig plekken goedgemaakt vanaf de grid.
+Een plek goedgemaakt vanaf de grid.
+vijftien plekken lager dan op de grid.
+Een plek lager dan op de grid.
+Goed gereden.
+Uitgevallen. We doen straks een goede debrief en komen sterker terug.
+Gediskwalificeerd. We praten er later over.
+Je record is gelijk aan de beste droge tijd van de community.
+de vorige keer pee twee van drie in de klasse
+de vorige keer stopte je in ronde vier
+Je tempo houdt stand, niemand komt terug.
+De motor wordt te heet, pas op
+We hebben zware schade
+De regen is gestopt, de baan droogt op
+We gaan eruit, limiter aan tot de uitgang
+Klaar, go! Limiter tot de uitgang
+Je leidt de race, goed gedaan
+Je leidt nu in gee tee drie
+pee één, je staat op het podium
+Je zit binnen een seconde van de auto voor je
+Hij zit binnen een seconde achter je
+Gaten: Weber voor, García achter
+Gat naar voren, Rossi
+Gat naar achteren, Dubois
+tweeëntwintig, je beste
+Paars, niemand in je klasse is daar sneller
+Lekke band, lekke band!
+De banden worden te heet
+We zijn een wiel kwijt, box nu
+De remmen worden te heet
+De voorremmen zijn al twee rondes te heet, spaar ze
+De achterremmen zijn al twee rondes te heet, spaar ze
+Nog negentig procent remblok over
+Aero is beschadigd, tachtig procent
+De motor wordt heet
+Box, box. Pitverzoek ontvangen
+Stop klaar, goede stint
+Blauwe vlag, laat de auto erdoor
+Nog vijf minuten te gaan
+Nog één minuut te gaan
+De regen neemt toe
+Niet genoeg brandstof tot het eind, we hebben een stop nodig
+Bocht vier, blokkerend, rustig op de rem
+Uit acht, wielspin, rustiger op het gas
+Bocht eenendertig, pak elke ronde hetzelfde remmerk
+Naar negen, je hebt te veel snelheid
+Bocht drie, pak het gas eerder op
+Bocht twaalf, daar zit meer grip
+Bocht tweeëntwintig, laat de rem geleidelijker los
+Bocht vier, perfect, hou dat vast
+Schoon door zes
+Weer schoon bij twee, drie op rij
+Nog niets om te oefenen op dit circuit, ik heb eerst een paar sessies nodig
+We zitten krap in de brandstof, lift aan het eind van de rechte
+We zitten krap in de energie, lift aan het eind van de rechte
+Je zit binnen een seconde van Weber
+De Vries komt dichterbij, onder een seconde
+Goed, straf uitgezeten
+Ik heb de pitstop voor je straf ingesteld
+Gebruik de caution, kom naar de pits
+We blijven buiten onder deze caution
+Je brandstof is op voor de energie, let op de tank
+Weber is uitgevallen, je wint een plek
+Nog maar één set nieuwe banden
+We halen het einde, maar het is spannend
+Gridplek vier
+Gridplek vijftien, zes in je klasse
+Vrij aan beide kanten
+Let op, iemand links van je
+Let op, iemand rechts van je
+Let op, twee links van je
+Let op, twee rechts van je
+Auto's aan beide kanten, hou je lijn vast
+Geen info over de zijkanten, kijk in je spiegels
+Hij is voorbij, nu gaan!
+Je vertrekt met één ronde brandstof, dat is erg krap
+Je vertrekt met vijftien rondes energie, dat is erg krap
+Auto staat stil in het grind voor je
+Let op, ongeluk voor je
+Let op, auto gaat er voor je af
+Vrij voor je, de auto is weer op gang gekomen
+Auto in de verkeerde richting voor je, voorzichtig
+Full course yellow over tien seconden, maak je klaar om af te remmen
+Dertig seconden tot de formatieronde
+Tien seconden, formatieronde komt eraan, maak je klaar
+Geblokte vlag, dat was het. Breng de auto rustig terug naar de pits.
+Pas op, de grip begint weg te vallen
+De baan is nu nat, pas je rijstijl aan
+De nacht komt eraan, de baan koelt af, de banden warmen trager op
+Het is weer licht, de baantemperatuur stijgt, let op de slijtage
+Je koplampen staan uit, zet ze aan
+Meer rubber op de lijn, hij grijpt beter
+Minder rubber op de lijn, rem iets eerder
+Groene baan, geen rubber meer, pas op
+Ronde geschrapt, op naar de volgende
+De geschrapte ronde was sneller dan je beste, doe hem nog eens schoon
+De banden zijn klaar, dit is het
+Pitingang vlak voor je, limiter klaar
+Let op, auto staat stil op de baan voor je
+Te veel overtredingen, zo krijg je voor het einde een straf
+Wissel klaar, García neemt over
+Wissel klaar, nieuwe rijder achter het stuur
+Terug achter het stuur
+Je bent pee één
+Je bent pee vijftien in de klasse
+negen rondes brandstof
+drie rondes energie
+we pitten over twaalf rondes
+nog tweeëntwintig procent profiel over
+pas op, de auto is beschadigd
+regen over zes minuten
+één komma zeven naar de auto voor je
+nul komma acht naar de auto achter je
+Genoteerd, stilte in bocht vier
+Genoteerd, ik hou me stil tot bocht acht
+Genoteerd, bocht eenendertig is niet meer gedempt
+Ik was niet stil in bocht twee
+Geen bocht vijf op dit circuit
+Geen bocht in de buurt, geef me het nummer
+Ik heb een ronde nodig om de bochten in kaart te brengen
+Daarvoor moet je op de baan zijn
+Box de volgende keer, het is je laatste ronde om de straf uit te zitten
+Straf uit te zitten: box deze ronde
+Rondelimiet bereikt, box nu
+Je bent te langzaam, pas op voor een straf
+Waarschuwing onsportief rijgedrag, rustig aan
+Je rijdt de verkeerde kant op!
+Doe je lichten aan, ze zijn verplicht
+Stop met knipperen, de wedstrijdleiding kan het bestraffen
+Laat hem nu erdoor, anders volgt een straf
+We staan klaar in de pits, we wachten op je
+Overtreding geteld, eenendertig van negen
+zeven van twaalf track limits, de volgende is een straf
+Die ronde telt niet, hij is ongeldig verklaard
+Safety car uit, ga langzamer
+De safety car gaat deze ronde de pits in, wees klaar
+Groen, go go go
+De pits zijn gesloten
+De pits zijn open
+Blijf achter de safety car
+Kom dicht achter de safety car
+Safety car niet inhalen
+Box bezet door Dubois, voorzichtig
+Er komt een auto bij de uitgang, voorzichtig
+Rossi komt vlak voor je de pits uit
+De drukken zijn goed
+Vuile banden, voorzichtig naar de volgende remzone
+Alles goed? Zeg of de auto nog rijdt
+Oké, we gaan weer, ik let op de schade
+Geen optie alleen carrosserie in dit menu, ik ga voor volledige reparatie
+Welke twee, voor of achter?
+Ontvangen, we staan klaar in ronde zes
+Dat haal je niet, je hebt genoeg tot ronde negen
+Na de remzone
+Je staat bovenaan de markeringen. Goed gedaan
+Box, box! Brandstof kritiek, pit deze ronde
+Dit is de geplande ronde, box aan het eind ervan
+De accu blijft vol: zet meer in
+Spin op de rem: rem eerder, wielen recht
+Spin bij het gas lossen: laat rustiger los
+Spin op het gas: wees soepeler met het vermogen
+Spin midden in de bocht: je ging te snel erin
+Limiter! Je rijdt de pits in
+Limiter uit!
+Einde van de race, niets meer te managen: aanvallen!
+Ontvangen, weer aan de slag
+Begrepen, ik hoor je goed
+De Vries, wil je het gat, de rondetijden of de banden?
+De Vries heeft nog geen tijdgenomen ronde gereden
+De game geeft me de banden van Martin niet; vier stops voor hem
+Niets daarover in de laatste tien minuten
+De hoogste versnelling wordt hier niet gebruikt; de bak is vast, werk aan je uitgangssnelheid
+Je blijft op vijfendertig procent van de toeren in de hoogste; de bak is niet in te stellen, werk aan je uitgangen
+Iemand anders rijdt, ik laat het pitmenu met rust
+Dat is mijn afdeling niet: ik doe de race
+Herhaal de andere vraag voor me
+Nu geen schade-informatie
+Box als de auto niet rechtdoor gaat
+Voor nu geen stoptijd
+Geen reparaties ingesteld in het menu
+Begrepen, genoteerd voor dat antwoord
+We zitten in ronde eenendertig
+We zitten in ronde twee van drie
+Tot nu toe geen stops
+Eén stop gedaan
+achttien stops gedaan
+Niet te hard: brandstof is krap, zes ronde marge bij de vlag
+Niet te hard: energie is krap, achttien ronde marge bij de vlag
+Beheers het liever: vijfentwintig procent besparen en we slaan een stop over
+Groen licht: brandstof en banden gaan helemaal door
+Groen licht: brandstof en banden houden het tot de volgende stop
+Geef me nog een ronde of twee data
+Je zit goed, op het tempo van je klasse
+Geen referentie in je klasse, maar je laatste ronde was je snelste
+Geef me eerst een volledige ronde
+Niet nodig: je haalt het einde zonder stop, vijftien ronde marge
+Met je brandstof haal je ronde negen
+Met je energie haal je ronde drie
+Ik heb het verbruik nog niet, vraag het over twee rondes opnieuw
+Geen tee see om aan te passen op deze auto
+Geen aa bee es op deze auto, beheers het blokkeren met het pedaal en de balans
+Nog een of twee schone rondes en ik zeg je wat je moet veranderen
+Je elektronica is goed, laat het zo
+Zuinige map, brandstof is krap: achttien ronde marge bij de vlag
+Met een zuinigere map is negentig procent besparen genoeg om een stop over te slaan
+Volle-vermogenmap, je hebt de brandstofmarge
+Nog een of twee rondes en ik zeg je welke map je moet draaien
+nul
+één
+twee
+drie
+vier
+vijf
+zes
+zeven
+acht
+negen
+tien
+elf
+twaalf
+dertien
+veertien
+vijftien
+zestien
+zeventien
+achttien
+negentien
+twintig
+eenentwintig
+tweeëntwintig
+drieëntwintig
+vierentwintig
+vijfentwintig
+zesentwintig
+zevenentwintig
+achtentwintig
+negenentwintig
+dertig
+eenendertig
+tweeëndertig
+drieëndertig
+vierendertig
+vijfendertig
+zesendertig
+zevenendertig
+achtendertig
+negenendertig
+veertig
+eenenveertig
+tweeënveertig
+drieënveertig
+vierenveertig
+vijfenveertig
+zesenveertig
+zevenenveertig
+achtenveertig
+negenenveertig
+vijftig
+eenenvijftig
+tweeënvijftig
+drieënvijftig
+vierenvijftig
+vijfenvijftig
+zesenvijftig
+zevenenvijftig
+achtenvijftig
+negenenvijftig
+zestig
+eenenzestig
+tweeënzestig
+drieënzestig
+vierenzestig
+vijfenzestig
+zesenzestig
+zevenenzestig
+achtenzestig
+negenenzestig
+zeventig
+eenenzeventig
+tweeënzeventig
+drieënzeventig
+vierenzeventig
+vijfenzeventig
+zesenzeventig
+zevenenzeventig
+achtenzeventig
+negenenzeventig
+tachtig
+eenentachtig
+tweeëntachtig
+drieëntachtig
+vierentachtig
+vijfentachtig
+zesentachtig
+zevenentachtig
+achtentachtig
+negenentachtig
+negentig
+eenennegentig
+tweeënnegentig
+drieënnegentig
+vierennegentig
+vijfennegentig
+zesennegentig
+zevenennegentig
+achtennegentig
+negenennegentig
+nul komma één
+nul komma drie
+nul komma vijf
+nul komma zeven
+nul komma negen
+één komma één
+één komma drie
+één komma vijf
+één komma zeven
+één komma negen
+twee komma één
+twee komma drie
+twee komma vijf
+twee komma zeven
+twee komma negen
+drie komma één
+drie komma drie
+drie komma vijf
+drie komma zeven
+drie komma negen
+vier komma één
+vier komma drie
+vier komma vijf
+vier komma zeven
+vier komma negen
+vijf komma één
+vijf komma drie
+vijf komma vijf
+vijf komma zeven
+vijf komma negen
+zes komma één
+zes komma drie
+zes komma vijf
+zes komma zeven
+zes komma negen
+zeven komma één
+zeven komma drie
+zeven komma vijf
+zeven komma zeven
+zeven komma negen
+acht komma één
+acht komma drie
+acht komma vijf
+acht komma zeven
+acht komma negen
+negen komma één
+negen komma drie
+negen komma vijf
+negen komma zeven
+negen komma negen

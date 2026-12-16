@@ -15,8 +15,17 @@
  * régionale : partout ailleurs que les dictionnaires, `langCode` la ramène à `pt` (les
  * modules du coach sans texte européen reprennent le brésilien).
  */
-export const LANGS = ["fr", "en", "de", "es", "it", "pt", "pt-PT"] as const;
+export const LANGS = ["fr", "en", "de", "es", "it", "pt", "pt-PT", "ru", "pl", "nl"] as const;
 export type Lang = (typeof LANGS)[number];
+
+/**
+ * Langues en préparation (D-85) : visibles en développement seulement, jamais proposées ni
+ * choisies d'office dans l'app publiée. Vider la liste pour les ouvrir à tous.
+ */
+const SOON: readonly string[] = ["ru", "pl", "nl"];
+
+/** Vrai si la langue peut être proposée au joueur. */
+export const langOffered = (code: string) => !SOON.includes(code) || !!import.meta.env?.DEV;
 
 /** Un dictionnaire complet (`translation`), bloc `lab` compris. */
 export type Dict = Record<string, unknown> & { live?: Record<string, string> };
@@ -29,6 +38,9 @@ const loaders: Record<Lang, () => Promise<{ default: object }>> = {
   it: () => import("./it"),
   pt: () => import("./pt"),
   "pt-PT": () => import("./pt-PT"),
+  ru: () => import("./ru"),
+  pl: () => import("./pl"),
+  nl: () => import("./nl"),
 };
 
 const loaded: Partial<Record<Lang, Dict>> = {};
@@ -58,12 +70,18 @@ export function langLabel(code: string, ui: string): string {
   }
 }
 
+/** Langues triées par leur nom affiché (`native` : leur nom dans leur propre langue) ; les deux portugais gardent leur ordre (tri stable). */
+export function byLangLabel<T extends { code: string }>(list: readonly T[], ui: string, native = false): T[] {
+  const order = new Intl.Collator(dictLang(ui) || "en");
+  return [...list].sort((a, b) => order.compare(langLabel(a.code, native ? a.code : ui), langLabel(b.code, native ? b.code : ui)));
+}
+
 export const isLang = (lang: string): lang is Lang => (LANGS as readonly string[]).includes(lang);
 
 /** Langue de l'app pour la langue du système : la même si elle est prise en charge, sinon l'anglais. */
 export function appLang(lang: string): Lang {
   const l = dictLang(lang);
-  return isLang(l) ? l : "en";
+  return isLang(l) && langOffered(l) ? l : "en";
 }
 
 /** Dictionnaire d'origine d'une langue s'il est déjà chargé (jamais les textes personnalisés). */
@@ -77,7 +95,9 @@ export function loadDict(lang: string): Promise<Dict | null> {
   const l = dictLang(lang);
   if (!isLang(l)) return Promise.resolve(null);
   pending[l] ??= Promise.all([loaders[l](), import("./lab")]).then(([dict, lab]) => {
-    const full: Dict = { ...(dict.default as Dict), lab: lab.default[l] };
+    // Russe, polonais et néerlandais : bloc `lab` dans leur propre dictionnaire.
+    const full: Dict = { ...(dict.default as Dict) };
+    if (l in lab.default) full.lab = lab.default[l as keyof typeof lab.default];
     loaded[l] = full;
     return full;
   });

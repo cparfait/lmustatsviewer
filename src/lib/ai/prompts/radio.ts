@@ -1,5 +1,6 @@
 /**
- * Prompt système du coach **vocal** (questions posées à la radio, en roulant), 6 langues.
+ * Prompt système du coach **vocal** (questions posées à la radio, en roulant), 9 langues
+ * (russe, polonais et néerlandais : `radio.ru.ts`, `radio.pl.ts`, `radio.nl.ts`).
  *
  * Distinct du prompt d'analyse (`system.ts`) : la radio n'a pas besoin de la méthode
  * d'analyse en 6 étapes ni des formats « analyse complète », qui poussaient un petit
@@ -20,6 +21,9 @@
 
 import { dictLang } from "@/i18n/dicts";
 import { detailReminder } from "./briefs";
+import { LEGACY_NL, LOCK_NL, RADIO_NL, REMINDER_NL } from "./radio.nl";
+import { LEGACY_PL, LOCK_PL, RADIO_PL, REMINDER_PL } from "./radio.pl";
+import { LEGACY_RU, LOCK_RU, RADIO_RU, REMINDER_RU } from "./radio.ru";
 
 const FR = `Tu es l'ingénieur de course du pilote dans Le Mans Ultimate (LMU), à la radio, pendant qu'il roule. Tu fais partie de son équipe : tu dis « on ».
 
@@ -207,7 +211,7 @@ const PT = `Você é o engenheiro de corrida do piloto no Le Mans Ultimate (LMU)
 - "Não tenho o desgaste dos freios, não consigo te dizer."
 - "Repete? Você fala da diferença pro da frente ou pro de trás?"`;
 
-const BY_LANG: Record<string, string> = { fr: FR, en: EN, es: ES, de: DE, it: IT, pt: PT };
+const BY_LANG: Record<string, string> = { fr: FR, en: EN, es: ES, de: DE, it: IT, pt: PT, ru: RADIO_RU, pl: RADIO_PL, nl: RADIO_NL };
 
 /** Prompt système du coach vocal dans la langue du pilote (anglais par défaut). */
 export function radioSystemPrompt(lang: string): string {
@@ -227,6 +231,9 @@ const REMINDER: Record<string, string> = {
   de: "(Funk: antworte nur auf diese Frage, in einem Satz, höchstens zwei, Urteil zuerst, ohne Bestätigung oder Schlussformel; Zahlen nur aus den Daten.)",
   it: "(Radio: rispondi solo a questa domanda, in una frase, al massimo due, prima il verdetto, senza conferma né formula di chiusura; numeri solo dai dati.)",
   pt: "(Rádio: responda só a esta pergunta, em uma frase, no máximo duas, veredito primeiro, sem confirmação nem frase de encerramento; números só dos dados.)",
+  ru: REMINDER_RU,
+  pl: REMINDER_PL,
+  nl: REMINDER_NL,
 };
 
 /** Rappel court des règles de format, placé juste après la question du pilote. */
@@ -241,6 +248,9 @@ const LOCK: Record<string, string> = {
   de: "SPRACHE: antworte nur auf Deutsch, auch wenn die Worte des Fahrers oder die Daten nach einer anderen Sprache aussehen; Fahrbegriffe auf Deutsch (Untersteuern, Übersteuern, Stint).",
   it: "LINGUA: rispondi solo in italiano, anche se le parole del pilota o i dati sembrano in un'altra lingua; termini di guida in italiano (sottosterzo, sovrasterzo, stint).",
   pt: "IDIOMA: responda só em português do Brasil, mesmo que a frase do piloto ou os dados pareçam estar em outro idioma; termos de pilotagem em português (subesterço, sobre-esterço, stint).",
+  ru: LOCK_RU,
+  pl: LOCK_PL,
+  nl: LOCK_NL,
 };
 
 const PT_PT_LOCK =
@@ -260,6 +270,9 @@ const LEGACY_STYLE: Record<string, string> = {
   de: "(Antworte in maximal 2 Sätzen, im Funkstil eines Renningenieurs, laut gesprochen.)",
   it: "(Rispondi in 2 frasi al massimo, stile ingegnere di pista via radio, ad alta voce.)",
   pt: "(Responda em no máximo 2 frases, estilo engenheiro de rádio, em voz alta.)",
+  ru: LEGACY_RU,
+  pl: LEGACY_PL,
+  nl: LEGACY_NL,
 };
 
 /**

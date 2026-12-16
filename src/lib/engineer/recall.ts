@@ -12,6 +12,7 @@
  * doit les contenir tous.
  */
 
+import { latinRx, latinize } from "@/lib/latinize";
 import { normalize } from "./router";
 
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
@@ -91,6 +92,42 @@ const TOPICS: Record<string, Record<RecallTopic, string>> = {
     energy: "bateria|energia|hibrido",
     gearbox: "cambio|caixa|marchas",
   },
+  ru: {
+    tyres: latinize("шин\\w*|резин\\w+|покрыш\\w+|колеса|колесах"),
+    fuel: latinize("топлив\\w+|бензин\\w*|расход\\w*|бак\\w?"),
+    gap: latinize("отрыв\\w*|отставани\\w+|разрыв\\w*|преимуществ\\w+"),
+    front: latinize("передн\\w+|спереди|перед|переда|переде"),
+    rear: latinize("задн\\w+|сзади|зад|зада|заде"),
+    brakes: latinize("тормоз\\w*|торможени\\w+"),
+    weather: latinize("дожд\\w+|погод\\w+|осадк\\w+"),
+    pit: latinize("бокс\\w*|пит|питы|пита|пит стоп\\w*|остановк\\w+|заезд\\w*"),
+    energy: latinize("батаре\\w+|энерги\\w+|гибрид\\w*|заряд\\w*"),
+    gearbox: latinize("коробк\\w+|передач\\w*|передаточн\\w+"),
+  },
+  pl: {
+    tyres: "opon\\w*|gum\\w*|ogumieni\\w+",
+    fuel: "paliw\\w+|benzyn\\w+|spalani\\w+|zuzyci\\w+ paliwa|bak\\w*",
+    gap: "strat\\w+|przewag\\w+|roznic\\w+|odstep\\w*",
+    front: "przedni\\w*|przod|przodu|przodzie",
+    rear: "tyln\\w+|tyl|tylu|tyle",
+    brakes: "hamulc\\w+|hamulec|hamowani\\w+",
+    weather: "deszcz\\w*|pogod\\w+|pada|padac|opad\\w+",
+    pit: "boks\\w*|pit|pit stop\\w*|zjazd\\w*|postoj\\w*|alei",
+    energy: "bateri\\w+|energi\\w+|hybryd\\w+",
+    gearbox: "skrzyni\\w*|bieg|biegi|biegow|biegach|przelozen\\w+",
+  },
+  nl: {
+    tyres: "(?:voor|achter|regen|linker|rechter)?banden|(?:voor|achter)?band|bandjes|bandenslijtage|bandentemperatu\\w+|bandenspanning",
+    fuel: "brandstof|benzine|brandstofverbruik|verbruik|tank|nafte?|sprit|fuel",
+    gap: "verschil|afstand|achterstand|voorsprong|gat|gap",
+    front: "vooraan|voorkant|vooras|voorbanden|voorband|voorwielen|voorremmen|voorvleugel|linksvoor|rechtsvoor",
+    rear: "achteraan|achterkant|achteras|achterbanden|achterband|achterwielen|achterremmen|achtervleugel|linksachter|rechtsachter",
+    brakes: "remmen|rem|voorremmen|achterremmen|remtemperatu\\w+",
+    weather: "regen|regent|regenen|het weer|weerbericht|weersverwachting|bui|buien",
+    pit: "pits?|box|pitstops?|pitstraat|stops?",
+    energy: "batterij|accu|energie|hybride",
+    gearbox: "versnellingsbak|bak|versnelling|versnellingen|overbrenging",
+  },
 };
 
 /** Demande de redite (il faut aussi un sujet cité pour que ce soit une redite ciblée). */
@@ -101,6 +138,9 @@ const ASK: Record<string, RegExp> = {
   de: /(^| )(wiederhol|wiederhole|wiederholen|was hast du (mir )?(gesagt|uber)|was du (mir )?gesagt hast|dein tipp|dein rat|was war dein)( |$)/,
   it: /(^| )(ripeti|ripetimi|cosa hai detto|che hai detto|quello che hai detto|il tuo consiglio|cosa dicevi)( |$)/,
   pt: /(^| )(repete|repita|o que voce disse|o que disseste|o que tu disseste|o que voce falou|que voce falou|seu conselho|teu conselho|o que disse)( |$)/,
+  ru: latinRx("(^| )(повтори|повторить|повторите|скажи еще раз|что ты (?:мне )?(?:сказал|сказала|говорил|говорила|советовал|советовала)|что было (?:сказано )?(?:про|насчет)|о чем ты говорил\\w?|ты (?:сказал|говорил|сказала|говорила)|твой совет|твоего совета|твое сообщение|напомни что)( |$)"),
+  pl: /(^| )(powtorz|powtorzyc|powiedz (?:to )?jeszcze raz|co (?:mi )?(?:mowiles|mowilas|powiedziales|powiedzialas|radziles|radzilas)|co to bylo (?:z|o)|co bylo (?:z|o)|twoja rada|twoja uwaga|twoj komunikat|jaka byla (?:twoja )?rada|przypomnij co)( |$)/,
+  nl: /(^| )(herhaal|herhalen|zeg (?:het |dat |me )*(?:nog eens|nog een keer|nog 1 keer|opnieuw)|wat (?:heb|had) je (?:me |mij |net |daarnet )*(?:gezegd|verteld)|wat zei je|wat je (?:me |net |daarnet )*(?:zei|vertelde|gezegd hebt|hebt gezegd)|wat vertelde je|wat was (?:je|jouw|het|dat) (?:advies|tip|bericht|melding|boodschap|opmerking)|(?:je|jouw) (?:advies|tip|bericht|melding|opmerking)|herinner me aan wat)( |$)/,
 };
 
 const rx = (alt: string) => new RegExp(`(^| )(${alt})( |$)`);

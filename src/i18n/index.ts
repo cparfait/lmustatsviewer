@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
+import { agreeCounts } from "@/lib/slavicAgreement";
 import { appLang, loadDictForI18n } from "./dicts";
 
 /**
@@ -26,10 +27,22 @@ const lazyDicts = {
   },
 };
 
+/** Phrases de l'ingénieur en russe et polonais : le nom s'accorde avec le nombre inséré (D-85). */
+const slavicCounts = {
+  type: "postProcessor" as const,
+  name: "slavicCounts",
+  process(value: string, key: string | string[], opts: { lng?: string }, translator: { language?: string }) {
+    const k = Array.isArray(key) ? key[0] : key;
+    if (typeof value !== "string" || !k?.startsWith("live.")) return value;
+    return agreeCounts(value, opts?.lng ?? translator?.language ?? "");
+  },
+};
+
 // `main.tsx` attend cette promesse avant le premier rendu : elle se résout quand les
 // dictionnaires de démarrage sont chargés.
 export const i18nReady = i18n
   .use(lazyDicts)
+  .use(slavicCounts)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
@@ -43,6 +56,7 @@ export const i18nReady = i18n
     // sens pour le public international. Une clé absente en pt-PT reprend le
     // brésilien avant l'anglais.
     fallbackLng: { "pt-PT": ["pt", "en"], default: ["en"] },
+    postProcess: ["slavicCounts"],
     interpolation: {
       escapeValue: false,
     },

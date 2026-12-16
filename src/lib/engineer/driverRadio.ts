@@ -14,6 +14,8 @@
  *  - `vague`     : nombre sans unité ni cible (« mets-en vingt »), ou deux demandes liées.
  */
 
+import { latinRx, latinize } from "@/lib/latinize";
+
 export interface DriverUtterance {
   at: number;
   text: string;
@@ -34,11 +36,11 @@ const REPHRASE_MS = 30_000;
 const CUT_MS = 2_500;
 
 const STOPWORDS = new Set(
-  "le la les un une des de du et a au aux en est je tu on il me te mon ma mes ton ta the a an of to is i you my your what how el los las que y de mi tu der die das und ich du mein il lo gli che e di o os as que eu voce meu".split(" "),
+  "le la les un une des de du et a au aux en est je tu on il me te mon ma mes ton ta the a an of to is i you my your what how el los las que y de mi tu der die das und ich du mein il lo gli che e di o os as que eu voce meu mnie mne menya nie jest czy dla zeby chto eto moy moya moje moja mnoy tebe ty het een ik jij jouw mijn zijn naar".split(" "),
 );
 
 function words(t: string): string[] {
-  return t
+  return latinize(t)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -56,17 +58,20 @@ export function similar(a: string, b: string): boolean {
   return common * 2 >= Math.min(A.size, B.size);
 }
 
-const CORRECTION = /^(non|no|nein|nao|je voulais dire|i meant|quise decir|ich meinte|volevo dire|eu quis dizer|pas ca|not that)\b/;
-const NUM = "(\\d{1,3}|vingt|trente|quarante|cinquante|twenty|thirty|forty|fifty|veinte|treinta|zwanzig|dreissig|venti|trenta|vinte|trinta)";
+const CORRECTION = /^(non|no|nein|nao|je voulais dire|i meant|quise decir|ich meinte|volevo dire|eu quis dizer|pas ca|not that|nee|neen|ik bedoelde?|niet dat)\b/;
+/** Russe et polonais : « но » (mais) et « no dobra » (d'accord) ne corrigent rien. */
+const SLAVIC_CORRECTION = latinRx("^(нет|не то|я хотел\\w? сказать|я имел\\w? в виду|nie|chcial[ae]m powiedziec|mialem na mysli|mialam na mysli|chodzilo mi|to znaczy)\\b");
+const NOT_CORRECTION = /^(но(?=[\s,]|$)|no[\s,]+(dobra|dobrze|tak|jasne|raczej|pewnie)(?=[\s,.!]|$))/i;
+const NUM = "(\\d{1,3}|vingt|trente|quarante|cinquante|twenty|thirty|forty|fifty|veinte|treinta|zwanzig|dreissig|venti|trenta|vinte|trinta|dvadtsat|tridtsat|sorok|pyatdesyat|dwadziescia|trzydziesci|czterdziesci|piecdziesiat|twintig|dertig|veertig|vijftig)";
 const BARE_NUMBER = new RegExp(`\\b${NUM}\\b`);
 /** L'unité juste après le nombre, ou une cible (« la 7 », « P3 », « tour 12 »). */
 const UNIT = new RegExp(
-  `\\b${NUM} ?(litres?|liters?|l|tours?|laps?|vueltas?|runden?|giri|voltas?|%|pour ?cent|percent|crans?|clicks?|minutes?|min|secondes?|sec)\\b|\\b(la|le|the|car|el|il|o|p|tour|lap|vuelta|runde|giro|volta) ?\\d`,
+  `\\b${NUM} ?(litres?|liters?|l|tours?|laps?|vueltas?|runden?|giri|voltas?|%|pour ?cent|percent|crans?|clicks?|minutes?|min|secondes?|sec|litr|litra|litrov|litry|litrow|krug|kruga|krugov|okrazenie|okrazenia|okrazen|kolek|protsent|protsenta|protsentov|procent|schelchka|schelchkov|klika|klikov|kliki|klikow|minuty|minut|sekundy|sekund|bara|ronden?|rondes|rondjes|klik|klikken|graden|minuut)\\b|\\b(la|le|the|car|el|il|o|p|tour|lap|vuelta|runde|giro|volta|nomer|mashina|krug|pozitsiya|numer|auto|okrazenie|pozycja|bocht|ronde) ?\\d|\\b(?:met|naar|achter|voor|van|is|en) (?:de |auto |wagen |nummer )+\\d`,
 );
-const TWO_ASKS = /\b(et aussi|et puis|puis|and also|and then|y tambien|y luego|und auch|und dann|e anche|e poi|e tambem|e depois)\b/;
+const TWO_ASKS = /\b(et aussi|et puis|puis|and also|and then|y tambien|y luego|und auch|und dann|e anche|e poi|e tambem|e depois|i esche|a esche|a takzhe|i potom|i jeszcze|a takze|a potem|i potem|en ook|en dan|en daarna|en verder)\b/;
 
 function plain(t: string): string {
-  return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9% ]+/g, " ").replace(/\s+/g, " ").trim();
+  return latinize(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9% ]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Formulation à risque : nombre sans unité ni cible, ou deux demandes enchaînées. */
@@ -83,7 +88,8 @@ export function flagsOf(u: DriverUtterance, next: DriverUtterance | null): Drive
   if (!u.answered && !u.cancelled) f.push("noAnswer");
   if (u.cancelled && next && next.at - u.at <= CUT_MS) f.push("cut");
   if (next && next.at - u.at <= REPHRASE_MS) {
-    if (CORRECTION.test(plain(next.text))) f.push("corrected");
+    const after = plain(next.text);
+    if ((CORRECTION.test(after) || SLAVIC_CORRECTION.test(after)) && !NOT_CORRECTION.test(next.text.trim())) f.push("corrected");
     else if (similar(u.text, next.text)) f.push("rephrase");
   }
   if (vague(u.text)) f.push("vague");

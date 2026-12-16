@@ -30,6 +30,12 @@ Sans `--yes` : devis seul. Écouter les 20 premières (`voice-train/pt/wavs`) av
 Relancer ne repaie que les phrases nouvelles ou manquantes ; un autre `--voice` ou `--speed`
 dans le même dossier est refusé (deux rendus mélangés gâchent l'entraînement).
 
+**Russe et polonais (D-85)** : corpus `corpus/ru.txt` et `corpus/pl.txt`, tirés des phrases de
+l'ingénieur par `corpus-live.mjs` (nombres en lettres, accordés comme dans l'app). Voix à choisir
+à l'oreille : `voix-feminines.mjs --langs ru,pl` (Nina), plus `--genre homme` (Derek). Voix de
+départ CC0 : Dmitri ou Denis (russe), Darkman et Gosia (polonais) ; pas Irina (licence inconnue)
+ni Ruslan (non commerciale).
+
 **Anglais britannique (Derek UK, Nina UK)** : voix Cartesia choisies par Cris (2026-12-13), corpus
 `corpus/en.txt` (1 290 phrases, ≈ 1,80 $ par voix). `--lang en-GB` est envoyé tel quel à Cartesia.
 Écouter l'essai d'abord (`essai-accent-uk.mjs`).
@@ -49,6 +55,24 @@ node scripts/voice-train/from-pack.mjs --lang fr
 Mesuré le 10/12 : FR 1 300 phrases, 40 min d'audio, 106 Mo, 2 min 30 de conversion.
 
 ## 2. Entraînement (WSL2 + carte NVIDIA)
+
+**Méthode pour toute nouvelle voix : deux temps** (Cris, 2026-12-16). Ajouter la voix à
+`nouvelles-voix.txt`, puis :
+
+```powershell
+wsl.exe -d Ubuntu -e bash scripts/voice-train/nouvelles-voix.sh
+```
+
+1. **Première passe** : chaque voix jusqu'à 200 époques (≈ 1 h 30 pour 1 200 phrases), exportée en
+   `voice-train/out/<voix>-e200.onnx`. On l'écoute tout de suite.
+2. **Optimisation** : jusqu'à 150 passages du vocodeur (≈ 900 époques, calculé selon la longueur
+   des phrases), après les premières passes. Voix déjà bonne à l'oreille : créer
+   `voice-train/out/.150/<voix>` et elle est sautée.
+
+La file peut être lancée avant les enregistrements : chaque voix attend les siens. Elle met en
+pause l'optimisation des anciennes voix (`queue-150.sh`), puis la reprend entre les deux temps.
+
+Une voix seule, à la main :
 
 ```powershell
 wsl bash scripts/voice-train/train.sh --data voice-train/pt --name pt_BR-derek --espeak pt-br --base pt/pt_BR/faber/medium

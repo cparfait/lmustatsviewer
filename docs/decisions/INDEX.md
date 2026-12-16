@@ -83,3 +83,4 @@
 | D-82 | Menu « Ce que dit ton ingénieur » : un interrupteur par type d'annonce, sécurité toujours active (2026-12-15) | [D-82-menu-des-types-d-annonces.md](D-82-menu-des-types-d-annonces.md) |
 | D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](D-83-premier-lancement-allege.md) |
 | D-84 | Thème Le Mans à l'installation et à la mise à jour, clair ou sombre gardé (2026-12-15) | [D-84-theme-le-mans-par-defaut.md](D-84-theme-le-mans-par-defaut.md) |
+| D-85 | Russe, polonais et néerlandais, voix et reconnaissance comprises, cachés jusqu'à ce que tout soit prêt (2026-12-16) | [D-85-russe-et-polonais.md](D-85-russe-et-polonais.md) |

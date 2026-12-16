@@ -264,7 +264,7 @@ export const MAX_AUDIT_CHANGES = 8;
 /** Sans ressenti du pilote (contrôle général) : seulement les améliorations nettes. */
 export const MAX_GENERAL_CHANGES = 3;
 
-const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese", "pt-PT": "European Portuguese" };
+const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese", "pt-PT": "European Portuguese", ru: "Russian", pl: "Polish", nl: "Dutch" };
 
 const ZONE_NAME: Record<string, string> = {
   FRONT: "both front wheels",

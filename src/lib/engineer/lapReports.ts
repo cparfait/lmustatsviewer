@@ -8,6 +8,8 @@
  * tout. Les abonnements ne durent que la séance.
  */
 
+import { latinRx } from "@/lib/latinize";
+
 /** Réponses locales qu'on peut redemander à chaque tour (intentions du routeur). */
 export const LAP_REPORT_TOPICS = [
   "gap",
@@ -40,6 +42,9 @@ const STOP: Record<string, RegExp> = {
   de: /(^| )(hor auf|hoer auf|keine? .* mehr|nicht mehr)( |$)/,
   it: /(^| )(smetti|basta|non (darmi|dirmi) piu)( |$)/,
   pt: /(^| )(para de|pare de|chega de|nao (me )?(de|diga) mais)( |$)/,
+  ru: latinRx("(^| )(хватит|перестань|прекрати|(?<!пит )стоп|больше не|не (?:надо|нужно|говори|сообщай|докладывай)(?: мне)?|отмени|отключи|убери)( |$)"),
+  pl: /(^| )(przestan|dosc|(?<!pit )stop|koniec z|juz nie|nie (?:mow|podawaj|trzeba|musisz)(?: mi)?|wylacz|anuluj)( |$)/,
+  nl: /(^| )((?<!pit )stop|hou op|schei uit|genoeg|niet meer|geen .* meer|hoeft niet|niet langer|laat maar)( |$)/,
 };
 
 const WORD_NUM: Record<string, number> = {
@@ -49,6 +54,11 @@ const WORD_NUM: Record<string, number> = {
   zwei: 2, drei: 3, vier: 4, funf: 5, fuenf: 5,
   due: 2, tre: 3, quattro: 4, cinque: 5,
   dois: 2, duas: 2, quatro: 4,
+  // Russe (latinisé) et polonais, cardinaux et ordinaux (« каждый второй круг », « co drugie okrążenie »).
+  dva: 2, tri: 3, chetyre: 4, pyat: 5, vtoroy: 2, tretiy: 3, chetvertyy: 4, pyatyy: 5,
+  dwa: 2, trzy: 3, cztery: 4, piec: 5, drugie: 2, trzecie: 3, czwarte: 4, piate: 5, dziesiate: 10, desyatyy: 10,
+  // Néerlandais (« om de twee ronden », « elke derde ronde »).
+  twee: 2, drie: 3, vijf: 5, tien: 10, tweede: 2, derde: 3, vierde: 4, vijfde: 5, tiende: 10, andere: 2,
 };
 const N = "(\\d{1,2}|[a-z]+)";
 
@@ -60,6 +70,9 @@ const EVERY: Record<string, RegExp[]> = {
   de: [new RegExp(`alle ${N} runden`), /(jede runde|in jeder runde)/],
   it: [new RegExp(`ogni ${N} giri`), /(ogni giro|tutti i giri)/],
   pt: [new RegExp(`cada ${N} voltas`), /(a cada volta|cada volta|toda volta|todas as voltas)/],
+  ru: [latinRx(`(?:кажд(?:ые|ый)|раз в|через каждые) ${N} круг(?:а|ов)?`), latinRx("(каждый круг|каждом круге|каждого круга|раз в круг|все круги)")],
+  pl: [new RegExp(`(?:co|raz na|co kazde) ${N} (?:okrazeni[ea]|okrazen|kolk[oa]|kolek)`), /(co okrazenie|co kolko|kazde okrazenie|kazdym okrazeniu|kazdego okrazenia|kazde kolko|kazdym kolku)/],
+  nl: [/(?:elke|iedere|om de|alle|per) (\d{1,2}|[a-z]+)(?:de|ste|e)? (?:ronden?|rondes|rondjes?|toeren|laps?)(?= |$)/, /(^| )((?:elke|iedere) (?:ronde|rondje|toer|lap)|ieder rondje|elk rondje|om de ronde|alle ronden)( |$)/],
 };
 
 const CLEAR: Record<string, RegExp> = {
@@ -69,6 +82,9 @@ const CLEAR: Record<string, RegExp> = {
   de: /(keine|stopp die|stoppe die) (rundenmeldungen|meldungen|erinnerungen)( mehr)?/,
   it: /(basta|ferma|annulla) (gli |i )?(aggiornamenti|promemoria)/,
   pt: /(para|pare|chega de|cancela) (com )?(os |seus )?(avisos|lembretes|boletins)/,
+  ru: latinRx("(?:отмени|отключи|хватит|убери|стоп|прекрати|никаких|больше никаких|не надо) (?:все |эти |мои )?(?:регулярны\\w+ )?(?:напоминани\\w+|доклад\\w*|отчет\\w*|сводк\\w+)"),
+  pl: /(?:anuluj|wylacz|dosc|stop|koniec|skoncz|zadnych|przestan z) (?:z |te |tych |wszystkie |wszystkich |moje )*(?:przypomnie\w+|raport\w*|meldunk\w+|meldunki)/,
+  nl: /(?:stop|geen|genoeg|annuleer|schrap|zet|hou op|schei uit) (?:met |de |het |je |die |alle |vaste |meer )*(?:rondemeldingen|rondeberichten|herinneringen|meldingen|updates|rapporten)( |$)/,
 };
 
 const langOf = (lang: string) => (lang || "fr").slice(0, 2).toLowerCase();

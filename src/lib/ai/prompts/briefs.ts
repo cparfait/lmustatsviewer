@@ -13,6 +13,8 @@
 
 import type { LiveData } from "@/lib/api";
 import { isSetupQuestion } from "@/lib/ai/context/records-context";
+import { NL_DETAIL_RX, NL_KIND_RX } from "./briefs.nl";
+import { SLAVIC_DETAIL_RX, SLAVIC_KIND_RX } from "./briefs.slavic";
 
 export interface PromptVars {
   pilote?: string;
@@ -81,11 +83,14 @@ const KIND_RX: [QuestionKind, RegExp][] = [
   ["driving", / (freina|frein|brak|trajectoire|line|corde|apex|virage|corner|vitesse|speed|sous vire|survire|understeer|oversteer|patine|wheelspin|bloqu|lock|pilot|conduite|drive|driving|frena|curva|bremse|kurve|frenata|travag|trava|perds|lose|losing|perdo|pierdo|verliere) /],
 ];
 
-/** Sujet d'une question ouverte (mots-clés, 6 langues, phrase normalisée). */
+/** Sujet d'une question ouverte (mots-clés, 9 langues, phrase normalisée). */
 export function questionKind(norm: string): QuestionKind {
-  if (isSetupQuestion(norm)) return "setup";
   const n = ` ${norm} `;
-  for (const [k, rx] of KIND_RX) if (rx.test(n)) return k;
+  if (isSetupQuestion(norm) || SLAVIC_KIND_RX.setup.test(n) || NL_KIND_RX.setup.test(n)) return "setup";
+  for (const [kind, rx] of KIND_RX) {
+    const k = kind as keyof typeof SLAVIC_KIND_RX;
+    if (rx.test(n) || SLAVIC_KIND_RX[k].test(n) || NL_KIND_RX[k].test(n)) return kind;
+  }
   return "general";
 }
 
@@ -108,7 +113,7 @@ export function questionBrief(kind: QuestionKind): string {
 
 /** Le pilote demande une réponse détaillée (« explique », « en détail », « pourquoi »). */
 export function asksDetail(norm: string): boolean {
-  return / (explique|expliquer|en detail|detaille|pourquoi|explain|in detail|detailed|why|explica|en detalle|por que|erklar|im detail|warum|spiega|nel dettaglio|perche|explique|em detalhe|por que) /.test(` ${norm} `);
+  return / (explique|expliquer|en detail|detaille|pourquoi|explain|in detail|detailed|why|explica|en detalle|por que|erklar|im detail|warum|spiega|nel dettaglio|perche|explique|em detalhe|por que) /.test(` ${norm} `) || SLAVIC_DETAIL_RX.test(` ${norm} `) || NL_DETAIL_RX.test(` ${norm} `);
 }
 
 /** Voiture à l'arrêt : garage, stand, pause, menus (on peut écouter une réponse longue). */
@@ -127,6 +132,9 @@ const DETAIL_REMINDER: Record<string, string> = {
   de: "(Der Fahrer steht oder will Details: antworte vollständig, in 3 bis 6 gesprochenen Sätzen, ohne Liste; zuerst das Urteil, dann die Zahlen dahinter und die Maßnahme. Zahlen nur aus den Daten.)",
   it: "(Il pilota è fermo o chiede il dettaglio: rispondi in modo completo, in 3-6 frasi parlate, senza elenco; prima il verdetto, poi i numeri che lo sostengono e l'azione. Numeri solo dai dati.)",
   pt: "(O piloto está parado ou pediu detalhe: responda por completo, em 3 a 6 frases faladas, sem lista; primeiro o veredito, depois os números que o sustentam e a ação. Números só dos dados.)",
+  ru: "(Пилот стоит или просит подробностей: ответь полностью, 3–6 разговорными предложениями, без списка; сначала вердикт, затем цифры, на которых он основан, и действие. Цифры только из данных.)",
+  pl: "(Kierowca stoi albo prosi o szczegóły: odpowiedz w pełni, w 3–6 mówionych zdaniach, bez listy; najpierw werdykt, potem liczby, które za nim stoją, i działanie. Liczby tylko z danych.)",
+  nl: "(De rijder staat stil of vraagt om details: antwoord volledig, in 3 tot 6 gesproken zinnen, zonder lijst; eerst het oordeel, dan de getallen erachter en de actie. Getallen alleen uit de data.)",
 };
 
 export function detailReminder(lang: string): string {

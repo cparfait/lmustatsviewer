@@ -15,10 +15,12 @@ import de from "@/i18n/de";
 import it from "@/i18n/it";
 import pt from "@/i18n/pt";
 import ptPT from "@/i18n/pt-PT";
+import ru from "@/i18n/ru";
+import pl from "@/i18n/pl";
 
 export function run() {
   section("Commandes libres — exemples de la modale compris par le routeur");
-  const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT } as unknown as Record<string, { config: Record<string, string> }>;
+  const bundles = { fr, en, es, de, it, pt, "pt-PT": ptPT, ru, pl } as unknown as Record<string, { config: Record<string, string> }>;
   for (const [lang, b] of Object.entries(bundles)) {
     for (const c of FREE_COMMANDS) {
       const label = b.config[`spotterFree${c.key}`];

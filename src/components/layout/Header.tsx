@@ -21,19 +21,11 @@ import {
 import { cn } from "@/lib/utils";
 import { headerMenu, MENU_GROUP } from "@/lib/mainMenu";
 import { clearPageSelections } from "@/lib/usePageState";
+import { useFitNav } from "@/lib/useFitNav";
 import { useGameCarImagePrefetch } from "@/components/CarImage";
 import { useTranslation } from "react-i18next";
-import { dictLang, langLabel } from "@/i18n/dicts";
-
-const languages = [
-  { code: "fr", flag: "fr" },
-  { code: "en", flag: "gb" },
-  { code: "es", flag: "es" },
-  { code: "de", flag: "de" },
-  { code: "it", flag: "it" },
-  { code: "pt", flag: "br" },
-  { code: "pt-PT", flag: "pt" },
-];
+import { byLangLabel, dictLang, langLabel } from "@/i18n/dicts";
+import { APP_LANGUAGES } from "@/components/LanguageSelect";
 
 /** Page quittée pour ouvrir le Profil (bascule du nom du joueur). */
 let lastPageBeforeProfile = "/";
@@ -73,8 +65,9 @@ export function Header() {
   useGameCarImagePrefetch(lmuRunning);
 
   const currentLang =
-    languages.find((l) => l.code === dictLang(i18n.language ?? "")) ?? languages[0];
+    APP_LANGUAGES.find((l) => l.code === dictLang(i18n.language ?? "")) ?? APP_LANGUAGES[0];
 
+  const navRef = useFitNav();
   const visibleNav = headerMenu(menuModules, aiCoachEnabled);
   const profileActive = headerTarget ? headerTarget === "profile" : Boolean(matchPath("/profile", pathname));
   const navigate = useNavigate();
@@ -96,7 +89,7 @@ export function Header() {
           <LmuWordmark />
         </NavLink>
 
-        <nav className="flex min-w-0 items-center gap-1 overflow-x-auto px-px py-1 [scrollbar-width:none] lg:ml-4">
+        <nav ref={navRef} className="group/nav flex min-w-0 items-center gap-1 overflow-x-auto px-px py-1 [scrollbar-width:none] lg:ml-4">
           {visibleNav.map((item, idx) => {
             const active = headerTarget
               ? item.key === headerTarget
@@ -117,6 +110,8 @@ export function Header() {
                 data-tour={`nav-${item.key}`}
                 className={cn(
                   "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 font-garage text-base font-semibold uppercase leading-none tracking-wide transition-colors",
+                  // Place insuffisante : paliers de `useFitNav`.
+                  "group-data-[fit]/nav:gap-1 group-data-[fit]/nav:px-1.5 group-data-[fit]/nav:text-sm group-data-[fit=2]/nav:px-1 group-data-[fit=2]/nav:tracking-normal",
                   // Soulignement rouge de l'onglet actif (couleur de marque du thème).
                   "after:pointer-events-none after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand-mark after:transition-opacity",
                   active
@@ -131,9 +126,9 @@ export function Header() {
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-mark" />
                   </span>
                 ) : (
-                  <Icon className={cn("h-4 w-4 shrink-0", active ? "text-brand-mark" : "opacity-80")} aria-hidden />
+                  <Icon className={cn("h-4 w-4 shrink-0 group-data-[fit=2]/nav:hidden", active ? "text-brand-mark" : "opacity-80")} aria-hidden />
                 )}
-                <span>{t(`nav.${item.key}`)}</span>
+                <span className={cn(!active && "group-data-[fit=3]/nav:sr-only")}>{t(`nav.${item.key}`)}</span>
                 {item.key === "coach" && (
                   <span className="rounded border border-current/40 px-1 py-px text-[10px] font-semibold leading-none">
                     {t("nav.aiBadge")}
@@ -161,7 +156,7 @@ export function Header() {
               <Button variant="ghost" size="sm" className="gap-1.5">
                 {currentLang ? (
                   <img
-                    src={`/flags/${currentLang.flag}.png`}
+                    src={currentLang.flag}
                     alt={langLabel(currentLang.code, i18n.language ?? "")}
                     className="h-3.5 w-auto rounded-[2px]"
                   />
@@ -176,14 +171,14 @@ export function Header() {
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{t("header.language")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {languages.map((l) => (
+              {byLangLabel(APP_LANGUAGES, i18n.language ?? "").map((l) => (
                 <DropdownMenuItem
                   key={l.code}
                   onSelect={() => i18n.changeLanguage(l.code)}
                   className="gap-2"
                 >
                   <img
-                    src={`/flags/${l.flag}.png`}
+                    src={l.flag}
                     alt={langLabel(l.code, i18n.language ?? "")}
                     className="h-3.5 w-auto rounded-[2px]"
                   />
@@ -219,7 +214,7 @@ export function Header() {
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-primary text-xs font-bold">
               {playerName ? playerName.charAt(0).toUpperCase() : <User className="h-3.5 w-3.5" />}
             </div>
-            <span className="text-sm font-medium">{playerName || t("nav.profile")}</span>
+            <span title={playerName || undefined} className="max-w-60 truncate text-sm font-medium max-[1560px]:max-w-28">{playerName || t("nav.profile")}</span>
           </Link>
         </div>
       </div>

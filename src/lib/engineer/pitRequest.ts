@@ -10,7 +10,14 @@
  * en chiffres). Dans chaque famille (carburant, pneus, réparation), la **dernière**
  * mention l'emporte : c'est ce qui règle les corrections (« garde les pneus… non,
  * change-les »).
+ *
+ * Russe, polonais et néerlandais : tables voisines (`pitRequest.ru.ts`, `pitRequest.pl.ts`,
+ * `pitRequest.nl.ts`).
  */
+
+import { PIT_NL } from "./pitRequest.nl";
+import { PIT_PL } from "./pitRequest.pl";
+import { PIT_RU } from "./pitRequest.ru";
 
 export type FuelOrder =
   | { kind: "full" }
@@ -36,7 +43,7 @@ export interface TyreOrder {
 }
 
 /** « 2 pneus », « two tyres » : deux roues annoncées. */
-const TWO_TYRES = / (2|deux|two|dos|zwei|due|dois|duas) (pneus?|tyres?|tires?|neumaticos?|ruedas?|gomas?|reifen|rader|gomme|pneumatici|ruote) /;
+const TWO_TYRES = / (2|deux|two|dos|zwei|due|dois|duas|dve|dwie|twee) (pneus?|tyres?|tires?|neumaticos?|ruedas?|gomas?|reifen|rader|gomme|pneumatici|ruote|shiny|kolesa|pokryshki|opony|gumy|kola|banden|wielen) /;
 
 /** Réglage du menu qu'on monte ou baisse d'un cran (aileron, grille, écopes, ratio). */
 export type AdjustPart = "wing" | "frontWing" | "grille" | "ducts" | "ductsFront" | "ductsRear" | "ratio" | "pressure";
@@ -129,6 +136,26 @@ export interface Lex {
   /** Pressions : constat ou rappel (« les pressions sont à 165 », « rappelle-moi… »), pas un ordre. */
   pressState: RegExp;
 }
+
+/** Tables d'une langue slave (et du néerlandais) : le lexique commun, plus ce qui dépend de sa grammaire. */
+export interface SlavicPit {
+  lex: Lex;
+  /** Tournures ramenées à une forme simple (« 25 а не 20 »), avant toute lecture. */
+  prep: (norm: string) => string;
+  /** Mots qui coupent une phrase en morceaux (« i », « a » : pas dans les autres langues). */
+  breaks: Set<string>;
+  /** Limites de proposition d'une négation. */
+  clause: RegExp;
+  neg: RegExp;
+  /** Mots qui transmettent la négation (verbe nié, « nouveaux ») : tout autre mot l'arrête. */
+  carry: RegExp;
+  cancel: RegExp;
+  remove: RegExp;
+  fuelWord: RegExp;
+}
+
+const SLAVIC: Record<string, SlavicPit> = { ru: PIT_RU, pl: PIT_PL, nl: PIT_NL };
+const slavicOf = (lang: string): SlavicPit | undefined => SLAVIC[(lang || "en").slice(0, 2).toLowerCase()];
 
 const N = "(\\d{1,3}(?:\\.\\d+)?)";
 
@@ -432,13 +459,13 @@ const LEX: Record<string, Lex> = {
 };
 
 /** Motifs d'une langue (le routeur reprend ceux des réparations). */
-export const lexOf = (lang: string): Lex => LEX[lang.slice(0, 2).toLowerCase()] ?? LEX.en;
+export const lexOf = (lang: string): Lex => slavicOf(lang)?.lex ?? LEX[lang.slice(0, 2).toLowerCase()] ?? LEX.en;
 
 /** « 20 non 25 litres » → « 25 litres » (la dernière valeur dite l'emporte). */
 export function dropCorrections(norm: string, lang: string): string {
   const w = lexOf(lang).correction;
   const re = new RegExp(`(^| )\\d{1,3}(?:\\.\\d+)?( \\w+)? (?:${w})(?: (?:${w}))* (?=\\d)`, "g");
-  let out = norm;
+  let out = slavicOf(lang)?.prep(norm) ?? norm;
   for (let i = 0; i < 3; i++) {
     const next = out.replace(re, "$1");
     if (next === out) break;
@@ -453,6 +480,20 @@ function lastAt(norm: string, re: RegExp): number {
   let at = -1;
   for (const m of norm.matchAll(g)) at = m.index ?? at;
   return at;
+}
+
+/** Refus juste avant un ordre de réparer (« don't repair the car », « non riparare la macchina »)… */
+const REPAIR_NOT_BEFORE = /(^| )(don t|dont|do not|never|non|nao|niet|no (me|lo|la|el)) ?$/;
+/** … ou juste après, en allemand et en néerlandais (« repariere das Auto nicht », « repareer de auto niet »). */
+const REPAIR_NOT_AFTER = /^ ?(bitte |maar )?(nicht|niet)( |$)/;
+
+/** Langues slaves : la négation des réparations est déjà dans leurs motifs. */
+const ownRepairNeg = (lang: string) => !!slavicOf(lang) && !/^nl/i.test(lang);
+
+/** L'ordre de réparer trouvé à `at` est-il nié ? Le russe et le polonais ont leur propre règle. */
+function repairRefused(norm: string, re: RegExp, at: number): boolean {
+  const hit = new RegExp(re.source, re.flags.replace("g", "")).exec(norm.slice(at))?.[0] ?? "";
+  return REPAIR_NOT_BEFORE.test(norm.slice(0, at)) || REPAIR_NOT_AFTER.test(norm.slice(at + hit.trimEnd().length));
 }
 
 function lastMatch(norm: string, re: RegExp): RegExpExecArray | null {
@@ -470,10 +511,12 @@ function numberIn(m: RegExpExecArray | null): number | null {
 }
 
 /** Mots qui coupent une phrase en morceaux (« aileron plus un et grille moins »). */
-const CLAUSE_BREAK = new Set(["et", "and", "y", "und", "e", "puis", "then", "luego", "dann", "poi", "depois", "~"]);
+const ANY_BREAK = new Set(["et", "and", "y", "und", "e", "puis", "then", "luego", "dann", "poi", "depois", "~"]);
+
+const breaksOf = (L: Lex): Set<string> => Object.values(SLAVIC).find((s) => s.lex === L)?.breaks ?? ANY_BREAK;
 
 /** Ratio dit en morceaux : « 0.95 », « 0 virgule 95 », « 0 95 ». */
-const RATIO_NUM = /(^| )(\d)(?:\.(\d{1,3})| (?:virgule|point|coma|komma|punto|virgola|virgula|ponto|dot) (\d{1,3})| (\d{2,3}))?( |$)/;
+const RATIO_NUM = /(^| )(\d)(?:\.(\d{1,3})| (?:virgule|point|coma|komma|punto|virgola|virgula|ponto|dot|przecinek|kropka|zapyataya|tochka|tselykh) (\d{1,3})| (\d{2,3}))?( |$)/;
 
 /**
  * Réglages « à crans » d'une phrase : pour chaque pièce nommée, le sens (monter /
@@ -481,6 +524,7 @@ const RATIO_NUM = /(^| )(\d)(?:\.(\d{1,3})| (?:virgule|point|coma|komma|punto|vi
  * `rest` = la phrase sans ces morceaux (pour la lecture des pneus et du carburant).
  */
 export function parseAdjust(norm: string, L: Lex): { list: AdjustOrder[]; rest: string } {
+  const CLAUSE_BREAK = breaksOf(L);
   const toks = norm.split(" ");
   const used = new Array<boolean>(toks.length).fill(false);
   const list: AdjustOrder[] = [];
@@ -533,8 +577,8 @@ export function parseAdjust(norm: string, L: Lex): { list: AdjustOrder[]; rest: 
 
 /** Unités dites, toutes langues (« 1.7 bar », « 24 psi », « 165 kilopascals »). */
 const PRESS_UNITS: [PressUnit, RegExp][] = [
-  ["kpa", /(^| )(kpa|kilo ?pascals?|kilopascales|chilopascal|quilopascals?)( |$)/],
-  ["bar", /(^| )(bars?|bares)( |$)/],
+  ["kpa", /(^| )(kpa|kilo ?pascals?|kilopascales|chilopascal|quilopascals?|kilopaskal\w*)( |$)/],
+  ["bar", /(^| )(bars?|bares|bara|bary|barov|barow|atmosfer\w*)( |$)/],
   ["psi", /(^| )(psi|p s i|livres?|pounds?|libras?|libbre|pfund)( |$)/],
 ];
 /** Verbes qui montent / baissent une pression (toutes langues). */
@@ -543,7 +587,7 @@ const DEFLATE = /(^| )(degonfle|degonfles|degonflez|degonfler|deflate|desinfla|d
 const PLUS = /(^| )(plus|\+)( |$)/;
 const MINUS = /(^| )(moins|minus)( |$)/;
 /** « 1 7 bar » (virgule retirée par la normalisation), « 1 virgule 7 » → « 1.7 ». */
-const DEC_WORDS = "virgule|point|coma|komma|punto|virgola|virgula|ponto|dot";
+const DEC_WORDS = "virgule|point|coma|komma|punto|virgola|virgula|ponto|dot|przecinek|kropka|zapyataya|tochka|tselaya|tselykh";
 
 /** Unité d'une valeur sans unité dite : < 10 → bar, < 60 → psi, sinon kPa. */
 export function pressUnitOf(v: number): PressUnit {
@@ -557,7 +601,7 @@ const PRESS_RANGE: Record<PressUnit, [number, number]> = { bar: [0.5, 6], psi: [
 function pressureClause(clause: string, L: Lex, inheritDir?: 1 | -1): AdjustOrder | null {
   let c = ` ${clause} `
     .replace(new RegExp(` (\\d{1,2}) (?:${DEC_WORDS}) (\\d{1,3}) `, "g"), " $1.$2 ")
-    .replace(/ (\d) (\d{1,2}) (?=(bars?|bares) )/g, " $1.$2 ");
+    .replace(/ (\d) (\d{1,2}) (?=(bars?|bares|bara|barov|barow|atmosfer\w*) )/g, " $1.$2 ");
   if (L.pressState.test(c)) return null;
   const o: AdjustOrder = { part: "pressure" };
   // Roues nommées une à une, puis essieu.
@@ -617,6 +661,7 @@ function pressureClause(clause: string, L: Lex, inheritDir?: 1 | -1): AdjustOrde
  * arrière à 170 »). Les mots lus sont marqués `used` (pas de « pneus avant » derrière).
  */
 function parsePressures(norm: string, toks: string[], used: boolean[], L: Lex, list: AdjustOrder[]): void {
+  const CLAUSE_BREAK = breaksOf(L);
   const g = new RegExp(L.press.source, "g");
   for (const m of norm.matchAll(g)) {
     const startCh = (m.index ?? 0) + (m[1] ? m[1].length : 0);
@@ -653,11 +698,11 @@ function parsePressures(norm: string, toks: string[], used: boolean[], L: Lex, l
 
 /** Avis demandé (« les softs, t'en penses quoi ? ») : jamais un ordre, quelle que soit la langue. */
 export const OPINION =
-  /(^| )(t en penses quoi|tu en penses quoi|qu en penses tu|qu est ce que tu (en )?penses|tu en dis quoi|t en dis quoi|ton avis|what do you think|what about|your opinion|your thoughts|any thoughts|que te parecen?|que opinas|que piensas|tu opinion|was meinst du|was haltst du|was denkst du|deine meinung|che ne pensi|cosa ne pensi|che ne dici|il tuo parere|(o )?que (voce |tu )?(acha|achas)|sua opiniao|tua opiniao)( |$)/;
+  /(^| )(t en penses quoi|tu en penses quoi|qu en penses tu|qu est ce que tu (en )?penses|tu en dis quoi|t en dis quoi|ton avis|what do you think|what about|your opinion|your thoughts|any thoughts|que te parecen?|que opinas|que piensas|tu opinion|was meinst du|was haltst du|was denkst du|deine meinung|che ne pensi|cosa ne pensi|che ne dici|il tuo parere|(o )?que (voce |tu )?(acha|achas)|sua opiniao|tua opiniao|(chto|kak) (ty )?(dumaesh|schitaesh|skazhesh|posovetuesh)|tvoe mnenie|chto naschet|co (ty )?(o tym )?(myslisz|sadzisz|powiesz|radzisz)|jak (myslisz|sadzisz|uwazasz)|twoje zdanie|twoja opinia|co ty na to|wat (denk|vind) (je|jij|ge)( ervan)?|wat zou (je|jij) doen|(jouw|je) mening|wat raad (je|jij) (me )?aan|wat stel (je|jij) voor)( |$)/;
 /** Usure citée sans verbe de changement (« l'usure des 4 pneus ») : une question. */
-const WEAR = /(^| )(usure|uses|wear|worn|desgaste|desgastados?|gastos?|verschleiss|abnutzung|usura|usurat[ei]|consumat[ei])( |$)/;
+const WEAR = /(^| )(usure|uses|wear|worn|desgaste|desgastados?|gastos?|verschleiss|abnutzung|usura|usurat[ei]|consumat[ei]|iznos\w*|iznoshen\w*|zuzyci\w+|zuzyt\w+|slijtage|bandenslijtage|versleten)( |$)/;
 const SWAP =
-  /(^| )(change|changer|changez|mets|mettre|monte|remplace|replace|fit|put|swap|cambia|cambiar|pon|poner|monta|montar|wechsel|wechsle|wechseln|montier|montiere|aufziehen|cambiare|metti|troca|trocar|coloca|colocar|bota|poe)( |$)/;
+  /(^| )(change|changer|changez|mets|mettre|monte|remplace|replace|fit|put|swap|cambia|cambiar|pon|poner|monta|montar|wechsel|wechsle|wechseln|montier|montiere|aufziehen|cambiare|metti|troca|trocar|coloca|colocar|bota|poe|pomenya[yt]\w*|menya[yt]\w*|smeni|smenit|zameni|postavit?|stav|zmien|zmienic|wymien|wymienic|zaloz|zalozyc|wissel|wisselen|vervang|vervangen|monteer|zet|doe)( |$)/;
 
 /** Question d'avis ou d'usure : les mots de pneus n'y commandent rien. */
 export function asksAbout(norm: string): boolean {
@@ -666,13 +711,14 @@ export function asksAbout(norm: string): boolean {
 
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
-  return asksAbout(norm) || lexOf(lang).notOrder.test(` ${polite(norm)} `.replace(/\s+/g, " ").trim());
+  const said = polite(norm);
+  return asksAbout(norm) || lexOf(lang).notOrder.test(slavicOf(lang)?.prep(said) ?? said);
 }
 
 /** Formules de politesse retirées (« s'il te plaît » passait pour une condition « si »). */
 function polite(norm: string): string {
   return norm
-    .replace(/(^| )(s il (te|vous) plait|stp|svp|please|por favor|bitte|per favore|por favore)( |$)/g, " ")
+    .replace(/(^| )(s il (te|vous) plait|stp|svp|please|por favor|bitte|per favore|por favore|pozhaluysta|prosze|poprosze)( |$)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -701,11 +747,15 @@ const CLAUSE = /^(et|and|y|und|e|puis|then|mais|but|pero|aber|ma|mas|essence|ple
 /** La mention à `at` est niée par l'un des 3 mots qui la précèdent (même proposition). */
 function negatedAt(norm: string, at: number, lang: string): boolean {
   if (at <= 0) return false;
-  const neg = NEG[(lang || "en").slice(0, 2)] ?? NEG.en;
+  const neg = slavicOf(lang)?.neg ?? NEG[(lang || "en").slice(0, 2)] ?? NEG.en;
+  const slavic = slavicOf(lang);
+  const clause = slavic?.clause ?? CLAUSE;
   const before = norm.slice(0, at).trim().split(" ").filter(Boolean);
-  for (let i = before.length - 1, n = 0; i >= 0 && n < 3; i--, n++) {
-    if (CLAUSE.test(before[i])) return false;
+  for (let i = before.length - 1, n = 0; i >= 0 && n < (slavic ? 5 : 3); i--, n++) {
+    if (clause.test(before[i])) return false;
     if (neg.test(before[i])) return true;
+    // « Не трать время, меняй шины » : la négation ne vaut que pour son propre verbe.
+    if (slavic && !slavic.carry.test(before[i])) return false;
   }
   return false;
 }
@@ -733,19 +783,22 @@ const REMOVE: Record<string, RegExp> = {
 function undoneAt(norm: string, at: number, lang: string): "cancel" | "remove" | null {
   if (at < 0) return null;
   const l = (lang || "en").slice(0, 2);
-  const cancel = CANCEL[l] ?? CANCEL.en;
-  const remove = REMOVE[l] ?? REMOVE.en;
+  const slavic = slavicOf(lang);
+  const cancel = slavic?.cancel ?? CANCEL[l] ?? CANCEL.en;
+  const remove = slavic?.remove ?? REMOVE[l] ?? REMOVE.en;
+  const clause = slavic?.clause ?? CLAUSE;
   const kind = (w: string) => (cancel.test(w) ? "cancel" : remove.test(w) ? "remove" : null);
   const before = norm.slice(0, at).trim().split(" ").filter(Boolean);
   for (let i = before.length - 1, n = 0; i >= 0 && n < 4; i--, n++) {
-    if (CLAUSE.test(before[i]) || SWAP.test(before[i])) break;
+    if (clause.test(before[i]) || SWAP.test(before[i])) break;
     const k = kind(before[i]);
     if (k) return k;
   }
-  // Allemand : le verbe suit (« Regenreifen stornieren »).
-  if (l !== "de") return null;
+  // Allemand, russe, polonais : le verbe peut suivre (« Regenreifen stornieren »).
+  if (l !== "de" && !slavic) return null;
   for (const w of norm.slice(at).trim().split(" ").slice(1, 4)) {
-    if (CLAUSE.test(w)) break;
+    if (clause.test(w) && !slavic) break;
+    if (slavic?.breaks.has(w)) break;
     const k = kind(w);
     if (k) return k;
   }
@@ -762,7 +815,8 @@ const BARE_REPAIR =
  */
 export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
-  const normIn = polite(rawNorm);
+  const said = polite(rawNorm);
+  const normIn = slavicOf(lang)?.prep(said) ?? said;
   if (!normIn || L.notOrder.test(normIn) || asksAbout(normIn)) return null;
   const order: PitOrder = {};
   // Aileron, grille, écopes, ratio : lus d'abord, puis retirés de la phrase pour que
@@ -774,7 +828,7 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   // Carburant : la dernière mention l'emporte.
   const fuelHits: { at: number; o: FuelOrder }[] = [];
   const push = (at: number, o: FuelOrder) => at >= 0 && fuelHits.push({ at, o });
-  const fuelWord = (FUEL_WORD[(lang || "en").slice(0, 2)] ?? FUEL_WORD.en).test(norm);
+  const fuelWord = (slavicOf(lang)?.fuelWord ?? FUEL_WORD[(lang || "en").slice(0, 2)] ?? FUEL_WORD.en).test(norm);
   // « Ne fais pas le plein », « don't fill it up » : pas d'essence, pas le plein.
   const fullAt = lastAt(norm, L.full);
   push(fullAt, { kind: negatedAt(norm, fullAt, lang) ? "none" : "full" });
@@ -853,7 +907,8 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
     ["none", lastAt(norm, L.repairNone)],
   ];
   const r = rep.filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]).at(-1);
-  if (r) order.repair = r[0];
+  if (r && r[0] !== "none" && !ownRepairNeg(lang) && repairRefused(norm, r[0] === "all" ? L.repairAll : L.repairBody, r[1])) order.repair = "none";
+  else if (r) order.repair = r[0];
   else if (BARE_REPAIR.test(norm)) order.repair = "all";
 
   if (L.penalty.test(norm)) order.penalty = true;
@@ -884,9 +939,19 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
 /** La phrase parle du stand (pour tenter l'IA quand les motifs n'ont rien compris). */
 const PIT_WORDS =
   /(^| )(stand|stands|box|pit|pits|boxes|boxen|pneus?|gommes?|tyres?|tires?|neumaticos|reifen|gomme|essence|carburant|plein|fuel|gas|gasolina|combustible|sprit|benzin|benzina|carburante|energie|energy|energia|reservoir|tank|deposito|serbatoio|repar\w*|ripar\w*|aileron|wing|aleron|flugel|alettone|grille|radiateur|radiator|ecopes?|ducts?|ratio|parada|combustivel|tanque|consert\w*|asa|aerofolio|radiador|dutos?)( |$)/;
+/** Les mêmes mots en russe (latinisé) et en polonais : à part, « shiny » est aussi un mot anglais. */
+const PIT_WORDS_SLAVIC =
+  /(^| )(boks\w*|pit stop\w*|shin|shiny|shinakh|rezin[auy]|kolesa|pokryshk\w+|topliv\w+|goryuch\w+|zaprav\w+|dozaprav\w+|energi\w+|pochini\w*|remont\w*|otremontiru\w+|antikryl\w+|reshetk\w+|opon(?:a|e|y|ach|ami|om)?|gumy|kola|paliw\w+|benzyn\w+|bak|baku|zatankuj|tankowani\w+|napraw\w*|skrzydl\w+|chlodnic\w+|davleni\w+|cisnieni\w+)( |$)/;
 
-export function mentionsPit(norm: string): boolean {
-  return PIT_WORDS.test(norm);
+/** Néerlandais : à part aussi (« band » se dit ailleurs). */
+const PIT_WORDS_NL =
+  /(^| )(banden|band|bandjes|(?:voor|achter|regen|linker|rechter)\w*banden?|bandenwissel|wielen|slicks?|brandstof|benzine|nafte?|tank|tanken|bijtanken|voltanken|aftanken|liters?|energie|pits?|pitstop|pitstraat|repareer|repareren|reparaties?|herstel|herstellen|herstelling(?:en)?|schade|vleugel|voorvleugel|achtervleugel|radiator\w*|rooster|remkoeling|bandenspanning\w*|bandendruk)( |$)/;
+
+/** Sans langue, les jeux de mots slaves comptent aussi. */
+export function mentionsPit(norm: string, lang?: string): boolean {
+  if (PIT_WORDS.test(norm)) return true;
+  if (lang != null && /^nl/i.test(lang)) return PIT_WORDS_NL.test(norm);
+  return (lang == null || !!slavicOf(lang)) && PIT_WORDS_SLAVIC.test(norm);
 }
 
 /**
@@ -939,7 +1004,7 @@ export function parsePitOrderJson(raw: string): PitOrder | null {
 }
 
 /** Consigne de l'IA de secours (extraction stricte, réponse JSON seule). */
-export const PIT_ORDER_AI_PROMPT = `You extract PIT STOP ORDERS from one radio sentence of a race driver (any of French, English, Spanish, German, Italian, Brazilian Portuguese; imperfect speech-to-text).
+export const PIT_ORDER_AI_PROMPT = `You extract PIT STOP ORDERS from one radio sentence of a race driver (any of French, English, Spanish, German, Italian, Brazilian Portuguese, Russian, Polish, Dutch; imperfect speech-to-text).
 Reply with ONE JSON object only, no text around it:
 {"acte": "ordre"|"question"|"constat"|"condition"|"tiers", "box": true|null, "carburant": null|{"sorte": "plein"|"zero"|"litres"|"pct"|"tours"|"fin", "valeur": number|null}, "pneus": "changer"|"garder"|null, "essieu": "avant"|"arriere"|null, "gomme": "soft"|"medium"|"hard"|"wet"|"dry"|null, "reparation": "oui"|"non"|null}
 Rules:

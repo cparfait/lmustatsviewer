@@ -20,7 +20,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { dictLang, langLabel } from "@/i18n/dicts";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import { DISPLAY_SCALES, setDisplayScale, useDisplayScale } from "@/lib/displayScale";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -30,12 +31,6 @@ import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import { Switch } from "@/components/ui/switch";
 /** Entre deux réglages encadrés : un espacement plutôt qu'un trait. */
 const Separator = (_: { className?: string }) => <div className="cfg-sep h-2" aria-hidden />;
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { MENU_MODULE_KEYS, menuModulesInOrder } from "@/lib/mainMenu";
 import { ReplayBenchPanel } from "@/components/ReplayBenchPanel";
 import { VoiceUpdateSim } from "@/components/VoiceUpdateSim";
@@ -182,16 +177,6 @@ import { TITLE_PANEL } from "@/lib/titles";
 function aiEffectiveKey(id: string): string {
   return useAppStore.getState().aiProviderKeys[id] ?? "";
 }
-
-const LANGUAGES = [
-  { code: "fr", flag: "/flags/fr.png" },
-  { code: "en", flag: "/flags/gb.png" },
-  { code: "es", flag: "/flags/es.png" },
-  { code: "de", flag: "/flags/de.png" },
-  { code: "it", flag: "/flags/it.png" },
-  { code: "pt", flag: "/flags/br.png" },
-  { code: "pt-PT", flag: "/flags/pt.png" },
-];
 
 /** Crédits — sources de données / inspirations utilisées par l'app. */
 const CREDIT_SOURCES: { name: string; roleKey: string; url?: string }[] = [
@@ -359,6 +344,7 @@ function PageSection({ id, title, desc }: { id?: string; title: string; desc?: s
 }
 
 export function ConfigV2() {
+  const displayScale = useDisplayScale();
   const { t, i18n } = useTranslation();
 
   // Catégorie ouvrable par lien direct (`/config?cat=community`), y compris quand la page
@@ -836,7 +822,7 @@ export function ConfigV2() {
             role: "user",
             content:
               `Driver data:\n${facts.join("\n")}\n\n` +
-              `In ${i18n.language.startsWith("fr") ? "French" : i18n.language.startsWith("es") ? "Spanish" : i18n.language.startsWith("de") ? "German" : i18n.language.startsWith("it") ? "Italian" : i18n.language === "pt-PT" ? "European Portuguese (Portugal)" : i18n.language.startsWith("pt") ? "Brazilian Portuguese" : "English"}, greet the driver by name and give a short, warm 2-3 sentence radio message using these facts (last race, favourite car and track). No lists, no headings.`,
+              `In ${i18n.language.startsWith("fr") ? "French" : i18n.language.startsWith("es") ? "Spanish" : i18n.language.startsWith("de") ? "German" : i18n.language.startsWith("it") ? "Italian" : i18n.language === "pt-PT" ? "European Portuguese (Portugal)" : i18n.language.startsWith("pt") ? "Brazilian Portuguese" : i18n.language.startsWith("ru") ? "Russian" : i18n.language.startsWith("pl") ? "Polish" : i18n.language.startsWith("nl") ? "Dutch" : "English"}, greet the driver by name and give a short, warm 2-3 sentence radio message using these facts (last race, favourite car and track). No lists, no headings.`,
           },
         ],
         300,
@@ -1391,52 +1377,23 @@ export function ConfigV2() {
                     <ThemePicker className="w-44 max-w-none" />
                   </SettingRow>
                   <Separator />
+                  <SettingRow
+                    icon={<Monitor className="h-4 w-4" />}
+                    label={t("config.displayScale")}
+                    desc={t("config.displayScaleDesc")}
+                    tip={t("config.displayScaleTip")}
+                  >
+                    <Select
+                      value={String(displayScale)}
+                      onValueChange={(v) => setDisplayScale(Number(v))}
+                      ariaLabel={t("config.displayScale")}
+                      className="h-8 w-44 px-2.5"
+                      options={DISPLAY_SCALES.map((n) => ({ value: String(n), label: `${n} %` }))}
+                    />
+                  </SettingRow>
+                  <Separator />
                   <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.language")} tip={t("config.languageTip")}>
-                    {(() => {
-                      const current =
-                        LANGUAGES.find((l) => l.code === dictLang(i18n.language ?? "")) ??
-                        LANGUAGES[0];
-                      return (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 w-44 justify-between gap-2 font-normal"
-                            >
-                              <span className="flex items-center gap-2">
-                                <img
-                                  src={current.flag}
-                                  alt={current.code}
-                                  className="h-3.5 w-auto rounded-[2px]"
-                                />
-                                {langLabel(current.code, i18n.language ?? "")}
-                              </span>
-                              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="min-w-[160px]">
-                            {LANGUAGES.map((l) => (
-                              <DropdownMenuItem
-                                key={l.code}
-                                onSelect={() => i18n.changeLanguage(l.code)}
-                                className="gap-2 cursor-pointer"
-                              >
-                                <img
-                                  src={l.flag}
-                                  alt={l.code}
-                                  className="h-3.5 w-auto rounded-[2px]"
-                                />
-                                {langLabel(l.code, i18n.language ?? "")}
-                                {current.code === l.code && (
-                                  <Check className="h-3.5 w-3.5 ml-auto text-primary" />
-                                )}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      );
-                    })()}
+                    <LanguageSelect />
                   </SettingRow>
                   <Separator />
                   <SettingRow

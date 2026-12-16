@@ -14,6 +14,7 @@
 import { queries, type BestLapRow, type CareerRace } from "@/lib/api";
 import { debriefOf } from "@/lib/debrief/load";
 import { KNOWN_TRACK_NAMES } from "@/lib/ohne_speed";
+import { latinize } from "@/lib/latinize";
 import { loadCommunityBest } from "./paceTiers";
 import { radioClass } from "./text";
 import type { Pick } from "./debriefRadio";
@@ -27,7 +28,7 @@ const PIT_SAMPLES = 5;
 const COMMUNITY_TIMEOUT_MS = 1500;
 
 function plain(s: string): string {
-  return (s || "")
+  return latinize(s || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

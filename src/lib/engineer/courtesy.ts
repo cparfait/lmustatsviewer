@@ -13,6 +13,8 @@
  * apostrophes et ponctuation → espaces).
  */
 
+import { latinize } from "@/lib/latinize";
+
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
 interface Lexicon {
@@ -23,6 +25,9 @@ interface Lexicon {
   /** Le test radio lui-même (« tu m'entends »). */
   radio: string[];
 }
+
+/** Lexique écrit en cyrillique, comparé au texte latinisé. */
+const cyr = (l: Lexicon): Lexicon => ({ filler: l.filler.map(latinize), thanks: l.thanks.map(latinize), radio: l.radio.map(latinize) });
 
 const LEX: Record<string, Lexicon> = {
   fr: {
@@ -108,6 +113,50 @@ const LEX: Record<string, Lexicon> = {
     radio: [
       "esta me ouvindo", "ta me ouvindo", "voce me ouve", "me ouve", "me ouves", "ouves me", "estas a ouvir me",
       "teste de radio", "radio check", "o radio funciona", "esta ai", "estas ai",
+    ],
+  },
+  ru: cyr({
+    filler: [
+      "шеф", "босс", "друг", "дружище", "брат", "братан", "бро", "ребята", "парни", "мужики", "команда", "тренер", "старик",
+      "за информацию", "за инфу", "за инфо", "за это", "за все", "за помощь", "за подсказку", "за сводку",
+      "большое", "огромное", "тебе", "вам", "очень", "еще раз", "снова", "хорошо", "нормально",
+      "ок", "окей", "ладно", "отлично", "супер", "класс", "круто", "идеально", "прекрасно", "понял", "поняла", "понятно", "принял", "приняла",
+      "принято", "ясно", "все", "это все", "ну", "а", "и", "эй", "алло", "привет", "прием", "сейчас",
+    ],
+    thanks: ["спасибо", "спасибо большое", "большое спасибо", "огромное спасибо", "спс", "благодарю", "благодарствую", "thanks"],
+    radio: [
+      "ты меня слышишь", "меня слышишь", "слышишь меня", "слышишь", "ты слышишь меня", "меня слышно", "слышно меня", "слышно", "как слышно", "как меня слышно",
+      "как слышишь", "проверка связи", "проверка радио", "проверка рации", "проверка микрофона", "радио работает", "связь есть", "есть связь", "ты на связи",
+      "на связи", "ты здесь", "ты тут", "раз раз", "раз раз раз", "radio check",
+    ],
+  }),
+  pl: {
+    filler: [
+      "szefie", "stary", "kolego", "chlopie", "chlopaki", "ziom", "brachu", "bracie", "ekipa", "trenerze", "panowie",
+      "za info", "za informacje", "za to", "za wszystko", "za pomoc", "za podpowiedz", "bardzo", "wielkie", "serdecznie", "ci", "jeszcze raz",
+      "ok", "okej", "dobra", "dobrze", "super", "swietnie", "ekstra", "spoko", "idealnie", "jasne", "przyjalem", "przyjelam", "przyjete", "zrozumialem",
+      "zrozumialam", "rozumiem", "to wszystko", "no", "a", "i", "hej", "halo", "czesc", "odbior", "teraz",
+    ],
+    thanks: ["dzieki", "dziekuje", "dziekuje bardzo", "bardzo dziekuje", "wielkie dzieki", "dzieki wielkie", "dziekowka", "dzieks", "thanks"],
+    radio: [
+      "slyszysz mnie", "czy mnie slyszysz", "czy ty mnie slyszysz", "mnie slyszysz", "slyszysz", "slychac mnie", "czy mnie slychac", "jak mnie slychac", "jak mnie slyszysz",
+      "odbierasz mnie", "odbierasz", "czy mnie odbierasz", "test radia", "proba radia", "sprawdzenie radia", "test lacznosci", "proba mikrofonu",
+      "radio dziala", "czy radio dziala", "jestes tam", "jestes", "jest lacznosc", "radio check", "raz raz", "raz raz raz",
+    ],
+  },
+  nl: {
+    filler: [
+      "chef", "baas", "maat", "vriend", "makker", "gast", "man", "jongen", "jongens", "mannen", "team", "coach", "kerel", "gozer",
+      "voor de info", "voor de informatie", "voor de update", "voor de tip", "voor de waarschuwing", "voor het melden", "voor alles", "voor dat", "voor je hulp", "daarvoor", "hiervoor",
+      "heel erg", "erg", "zeer", "veel", "hartelijk", "nogmaals", "echt", "he", "alvast", "goed", "allemaal", "nu",
+      "ok", "oke", "okay", "super", "perfect", "top", "prima", "mooi", "fijn", "geweldig", "lekker", "cool", "is goed", "komt goed", "duidelijk", "begrepen", "ontvangen", "genoteerd", "helder",
+      "dat was het", "dat is alles", "ah", "oh", "nou", "ja", "en", "hallo", "hey", "hoi",
+    ],
+    thanks: ["bedankt", "dank je", "dankje", "dank je wel", "dankjewel", "dank u", "dank u wel", "dankuwel", "dank", "veel dank", "hartelijk dank", "hartelijk bedankt", "heel erg bedankt", "merci", "thanks", "thank you", "danku", "bedankt hoor", "dank je hoor", "dankjewel hoor"],
+    radio: [
+      "hoor je me", "hoor je mij", "kun je me horen", "kan je me horen", "kun je mij horen", "kun je me goed horen", "kan je me goed horen", "kunt ge me horen", "hoort ge me", "hoor je me nog", "ontvang je me", "versta je me", "versta je mij",
+      "kun je me verstaan", "ben je daar", "ben je er", "ben je er nog", "ben je daar nog", "zijt ge daar", "luister je", "radiotest", "radio test", "radiocheck", "radio check", "test radio", "test test", "test",
+      "doet de radio het", "werkt de radio",
     ],
   },
 };

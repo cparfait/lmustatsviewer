@@ -660,10 +660,12 @@ export function Dashboard() {
 
 /**
  * Largeur minimale de chaque colonne (px) pour que rien ne déborde sur la voisine, dans toutes
- * les langues. Plus large, tout s'étire en proportion ; plus étroit, le tableau défile.
+ * les langues. Plus large, la livrée prend l'essentiel de la place en plus (nom en entier) ;
+ * plus étroit, le tableau défile.
  */
 const COLS = [66, 70, 98, 118, 96, 32, 204, 130, 96, 58, 58, 58, 84, 86, 110, 54, 112, 56];
 const COLS_MIN_W = COLS.reduce((a, b) => a + b, 0);
+const LIVERY_COL = 7;
 
 // ── Groupe circuit + ses lignes ──────────────────────────────────────────────
 
@@ -733,7 +735,7 @@ function DashboardGroup({
         <Table className="w-full text-xs table-fixed" style={{ minWidth: COLS_MIN_W }}>
           <colgroup>
             {COLS.map((w, i) => (
-              <col key={i} style={{ width: `${(100 * w) / COLS_MIN_W}%` }} />
+              <col key={i} style={i === LIVERY_COL ? undefined : { width: w }} />
             ))}
           </colgroup>
           <TableHeader>
@@ -921,7 +923,7 @@ function DashboardRow({
         {l.car}
       </TableCell>
       {/* Livrée (masquée si identique au nom de voiture, comme Sessions) */}
-      <TableCell className="px-2 py-1 text-muted-foreground whitespace-nowrap max-w-[150px] truncate">
+      <TableCell className="px-2 py-1 text-muted-foreground truncate" title={l.livery || undefined}>
         {l.livery && l.livery !== l.car ? l.livery : "—"}
       </TableCell>
       {/* Best lap — clic → graphe de tours */}

@@ -26,6 +26,17 @@ import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
 import { OPINION, asksAbout, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 import { parseCornerCommand } from "./cornerMute";
+import { latinize } from "@/lib/latinize";
+import { foldNumbers, type RouteLex, type SlavicLex, type WatchLex } from "./router.slavic";
+import { RU } from "./router.ru";
+import { PL } from "./router.pl";
+import { NL, NL_CARDINALS, NL_ORDINALS, dutchDigits, dutchNegated, foldDutch } from "./router.nl";
+
+/** Russe et polonais : lexiques à part (`router.ru.ts`, `router.pl.ts`), nombres déclinés. */
+const SLAVIC: Partial<Record<string, SlavicLex>> = { ru: RU, pl: PL };
+/** Toutes les langues à lexique voisin : le néerlandais (`router.nl.ts`) a ses propres nombres. */
+type OwnLex = Omit<SlavicLex, "numbers">;
+const OWN: Partial<Record<string, OwnLex>> = { ...SLAVIC, nl: NL };
 
 /** Intentions du routeur libre (spotter + intentions à paramètres). */
 export type AnswerIntent =
@@ -215,6 +226,9 @@ const NUM_WORDS: Record<string, Record<string, number>> = {
     dezessete: 17, dezassete: 17, dezoito: 18, dezenove: 19, dezanove: 19, vinte: 20, trinta: 30, quarenta: 40,
     cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90,
   },
+  ru: Object.fromEntries(RU.numbers.cardinals),
+  pl: Object.fromEntries(PL.numbers.cardinals),
+  nl: NL_CARDINALS,
 };
 
 /**
@@ -264,7 +278,15 @@ const ORDINALS: Record<string, Record<string, number>> = {
     primeiro: 1, primeira: 1, segundo: 2, segunda: 2, terceiro: 3, terceira: 3, quarto: 4, quarta: 4, quinto: 5, quinta: 5,
     sexto: 6, sexta: 6, setimo: 7, setima: 7, oitavo: 8, oitava: 8, nono: 9, nona: 9, decimo: 10, decima: 10,
   },
+  ru: slavicOrdinals(RU),
+  pl: slavicOrdinals(PL),
+  nl: NL_ORDINALS,
 };
+
+/** Ordinaux restés en mots : 1 à 9 (« десятых », « dziesiąte » sont aussi des dixièmes). */
+function slavicOrdinals(L: SlavicLex): Record<string, number> {
+  return Object.fromEntries([...L.numbers.ordinals].filter(([, o]) => o.n <= 9).map(([w, o]) => [w, o.n]));
+}
 
 const lng = (lang: string) => {
   const l = (lang || "en").slice(0, 2).toLowerCase();
@@ -279,13 +301,25 @@ const PERCENT: Record<string, string> = {
   de: "prozent",
   it: "per cento",
   pt: "por cento",
+  ru: latinize("процентов"),
+  pl: "procent",
+  nl: "procent",
 };
+
+/** Dictée ponctuée du russe et du polonais : « 25-м круге », « 14-ка », « № 7 », « 1,5 ». */
+function slavicDigits(text: string, l: string): string {
+  return text
+    .replace(/№/g, " номер ")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(l === "ru" ? /(\d)-[а-яё]{1,3}(?![а-яё])/g : /(\d)-(?:[a-ząęł]{1,4})(?![a-ząęł])/g, "$1");
+}
 
 /** Minuscules, sans accents, ponctuation → espace, nombres en lettres → chiffres. */
 export function normalize(text: string, lang: string): string {
   const l = lng(lang);
-  const base = (text || "")
-    .toLowerCase()
+  const slavic = SLAVIC[l];
+  const lower = (text || "").toLowerCase();
+  const base = latinize(slavic ? slavicDigits(lower, l) : l === "nl" ? dutchDigits(lower) : lower)
     .replace(/ß/g, "ss")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -301,6 +335,8 @@ export function normalize(text: string, lang: string): string {
     .trim();
   const words = NUM_WORDS[l];
   const toks = base.split(" ");
+  if (slavic) return foldNumbers(toks, slavic.numbers).join(" ");
+  if (l === "nl") return foldDutch(toks).join(" ");
   const out: string[] = [];
   for (let i = 0; i < toks.length; i++) {
     const v = words[toks[i]];
@@ -885,13 +921,35 @@ const T: Record<string, Def[]> = {
     { id: "rateLate", family: "rate", exact: ["tarde demais", "muito tarde", "atrasado"] },
     { id: "rateWrong", family: "rate", exact: ["errado", "falso", "nao e verdade", "ta errado", "esta errado"] },
   ],
+  ru: slavicDefs(RU, "ru"),
+  pl: slavicDefs(PL, "pl"),
+  nl: slavicDefs(NL, "nl"),
 };
+
+/**
+ * Lexique écrit en orthographe normale → formes normalisées, comme la phrase entendue
+ * (« кто на первом месте » → « kto na 1 meste »). « шин* » garde son astérisque.
+ */
+function slavicDefs(L: OwnLex, lang: string): Def[] {
+  const list = (xs?: string[]) => xs && [...new Set(xs.map((x) => normalize(x, lang)))];
+  return L.intents.map((d) => ({
+    id: d.id as AnswerIntent,
+    family: d.family,
+    ...(d.idioms ? { idioms: list(d.idioms) } : {}),
+    ...(d.subjects ? { subjects: list(d.subjects) } : {}),
+    ...(d.cues ? { cues: list(d.cues) } : {}),
+    ...(d.exact ? { exact: list(d.exact) } : {}),
+  }));
+}
 
 /** Paires de familles qui ne rendent pas une question ambiguë. */
 const BENIGN = new Set(["fuel|remaining", "gap|pit", "pit|tyres", "tyres|weather", "gap|rival", "gap|position", "pit|traffic", "advice|pace", "advice|pit", "advice|command", "advice|fuel", "advice|tyres", "advice|brakes", "advice|rival", "advice|gap", "advice|status"]);
 const benign = (a: string, b: string) => a === b || BENIGN.has([a, b].sort().join("|"));
 
 const tokenSet = (s: string) => new Set(s.split(" "));
+/** Mot présent ; « shin* » : un mot qui commence ainsi (déclinaisons russes et polonaises). */
+const hasWord = (toks: Set<string>, w: string) =>
+  w.endsWith("*") ? [...toks].some((x) => x.startsWith(w.slice(0, -1))) : toks.has(w);
 
 function score(def: Def, norm: string, toks: Set<string>): number {
   if (def.exact) return def.exact.includes(norm) ? 200 : 0;
@@ -901,8 +959,8 @@ function score(def: Def, norm: string, toks: Set<string>): number {
     const hit = multi ? ` ${norm} `.includes(` ${idiom} `) : toks.has(idiom);
     if (hit) best = Math.max(best, 100 + 10 * (idiom.split(" ").length - 1));
   }
-  const subj = (def.subjects ?? []).some((w) => toks.has(w));
-  const cue = (def.cues ?? []).some((w) => (w.includes(" ") ? ` ${norm} `.includes(` ${w} `) : toks.has(w)));
+  const subj = (def.subjects ?? []).some((w) => hasWord(toks, w));
+  const cue = (def.cues ?? []).some((w) => (w.includes(" ") ? ` ${norm} `.includes(` ${w} `) : hasWord(toks, w)));
   const base = best > 0 ? best : subj && cue ? 70 : subj ? 40 : 0;
   return best > 0 && subj ? base + 10 : base;
 }
@@ -912,6 +970,8 @@ function score(def: Def, norm: string, toks: Set<string>): number {
 export function extractEntities(norm: string, lang: string): Entities {
   const e: Entities = {};
   const n = ` ${norm} `;
+  const slavic = OWN[lng(lang)];
+  if (slavic) return slavicEntities(n, lang, slavic);
   if (/ (hypercars?|hyper|lmh|lmdh) /.test(n)) e.cls = "Hypercar";
   else if (/ (lmp ?2|l m p ?2) /.test(n)) e.cls = "LMP2";
   else if (/ (lmp ?3|l m p ?3) /.test(n)) e.cls = "LMP3";
@@ -940,6 +1000,36 @@ export function extractEntities(norm: string, lang: string): Entities {
   return e;
 }
 
+function slavicEntities(n: string, lang: string, L: OwnLex): Entities {
+  const e: Entities = {};
+  const first = (list: RegExp[]) => {
+    for (const re of list) {
+      const m = re.exec(n);
+      if (m) return m[1];
+    }
+    return undefined;
+  };
+  const cls = L.entity.classes.find(([, re]) => re.test(n));
+  if (cls) {
+    e.cls = cls[0];
+    // « GT 3 », « эл эм пэ два » : ce chiffre n'est pas une position.
+    n = n.replace(cls[1], " ");
+  }
+  if (L.entity.overall.test(n)) e.overall = true;
+  const pos = first(L.entity.pos);
+  if (pos) e.pos = Number(pos);
+  else {
+    const ord = ORDINALS[lng(lang)];
+    const word = n.trim().split(" ").find((w) => ord[w] !== undefined);
+    if (word) e.pos = ord[word];
+  }
+  const no = first(L.entity.carNo);
+  if (no) e.carNo = no;
+  const lap = first(L.entity.lap);
+  if (lap) e.lap = Number(lap);
+  return e;
+}
+
 // ── Alertes « préviens-moi quand… » ──────────────────────────────────────────
 
 const WATCH_TRIGGERS: Record<string, string[]> = {
@@ -949,6 +1039,9 @@ const WATCH_TRIGGERS: Record<string, string[]> = {
   de: ["sag mir wenn", "sag mir bescheid wenn", "sag bescheid wenn", "warn mich wenn", "melde dich wenn", "gib mir bescheid wenn"],
   it: ["dimmi quando", "avvisami quando", "avvisami se", "fammi sapere quando", "fammi sapere se", "avvertimi quando", "avvertimi se", "segnalami quando"],
   pt: ["me avisa quando", "me avise quando", "avisa me quando", "avise me quando", "avisa me se", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando"],
+  ru: RU.triggers.map((x) => normalize(x, "ru")),
+  pl: PL.triggers.map((x) => normalize(x, "pl")),
+  nl: NL.triggers.map((x) => normalize(x, "nl")),
 };
 
 const W = {
@@ -981,18 +1074,35 @@ const GAP_WORD = / (ecarts?|gap|distancia|diferencia|abstand|distacco|distanza|d
 const TYRE_WEAR_Q = / (usure|wear|desgaste|verschleiss|abnutzung|usura) /;
 const TYRE_WORD_Q = / (pneus?|tyres?|tires?|neumaticos?|reifen|gomm[ea]|pneumatici) /;
 
+/** Motifs d'alerte des langues latines et germaniques ; russe et polonais ont les leurs. */
+const WATCH_BASE: WatchLex = {
+  ...W,
+  battery: CHARGE_BATTERY,
+  energy: CHARGE_ENERGY,
+  below: CHARGE_BELOW,
+  above: CHARGE_ABOVE,
+  full: CHARGE_FULL,
+  empty: CHARGE_EMPTY,
+  pct: PCT_WORD,
+  notCharge: CHARGE_NOT,
+  gapWord: GAP_WORD,
+  less: / (moins d|less than|menos de|weniger als|sous|under|meno di|sotto) /,
+  end: / (fin|end|final|ende|fine|fim) /,
+};
+const watchLex = (lang: string): WatchLex => OWN[lng(lang)]?.watch ?? WATCH_BASE;
+
 /** Seuil de batterie ou d'énergie (« sous 30 % », « au-dessus de 95 % »), ou null. */
-function parseCharge(n: string): WatchSpec | null {
-  const of = CHARGE_BATTERY.test(n) ? "battery" : CHARGE_ENERGY.test(n) ? "energy" : undefined;
-  if (CHARGE_NOT.test(n) || W.fuel.test(n) || (!of && !PCT_WORD.test(n))) return null;
+function parseCharge(n: string, L: WatchLex): WatchSpec | null {
+  const of = L.battery.test(n) ? "battery" : L.energy.test(n) ? "energy" : undefined;
+  if (L.notCharge.test(n) || L.fuel.test(n) || (!of && !L.pct.test(n))) return null;
   const pct = (m: RegExpExecArray | null) => (m && Number(m[1]) <= 100 ? Number(m[1]) : undefined);
-  let below = pct(CHARGE_BELOW.exec(n));
-  let above = pct(CHARGE_ABOVE.exec(n));
+  let below = pct(L.below.exec(n));
+  let above = pct(L.above.exec(n));
   if (below == null && above == null) {
     const bare = pct(/ (\d{1,3}) /.exec(n));
     if (bare != null) below = bare;
-    else if (of && CHARGE_FULL.test(n)) above = 95;
-    else if (of && CHARGE_EMPTY.test(n)) below = 10;
+    else if (of && L.full.test(n)) above = 95;
+    else if (of && L.empty.test(n)) below = 10;
     else return null;
   }
   return { kind: "charge", ...(of ? { of } : {}), ...(below != null ? { below } : {}), ...(above != null ? { above } : {}) };
@@ -1000,36 +1110,41 @@ function parseCharge(n: string): WatchSpec | null {
 
 export function isWatchRequest(norm: string, lang: string): boolean {
   const n = ` ${norm} `;
+  if (OWN[lng(lang)]?.notTrigger.test(n)) return false;
   return (WATCH_TRIGGERS[lng(lang)] ?? WATCH_TRIGGERS.en).some((t) => n.includes(` ${t} `));
 }
 
 /** Lit la condition d'une alerte ; null si non comprise. */
-export function parseWatch(norm: string, ent: Entities): WatchSpec | null {
+export function parseWatch(norm: string, ent: Entities, lang = "en"): WatchSpec | null {
+  const L = watchLex(lang);
   const n = ` ${norm} `;
-  const secs = W.secs.exec(n);
-  if (W.pit.test(n) && (ent.carNo || ent.pos || W.ahead.test(n) || W.behind.test(n) || W.leader.test(n))) {
-    const target = ent.carNo || ent.pos ? "entity" : W.leader.test(n) ? "leader" : W.behind.test(n) ? "behind" : "ahead";
+  const secs = L.secs.exec(n);
+  if (L.pit.test(n) && (ent.carNo || ent.pos || L.ahead.test(n) || L.behind.test(n) || L.leader.test(n))) {
+    const target = ent.carNo || ent.pos ? "entity" : L.leader.test(n) ? "leader" : L.behind.test(n) ? "behind" : "ahead";
     return { kind: "rivalPit", target };
   }
-  if (W.rain.test(n)) return { kind: "rain" };
+  if (L.rain.test(n)) return { kind: "rain" };
   // « 2 tours d'énergie » : autonomie ; sinon un pourcentage de batterie ou d'énergie.
-  if (CHARGE_ENERGY.test(n) && W.laps.test(n)) return { kind: "fuelLaps", laps: Number(W.laps.exec(n)![1]) };
-  const charge = secs || W.time.test(n) ? null : parseCharge(n);
+  if (L.energy.test(n) && L.laps.test(n)) return { kind: "fuelLaps", laps: Number(L.laps.exec(n)![1]) };
+  const charge = secs || L.time.test(n) ? null : parseCharge(n, L);
   if (charge) return charge;
-  if (W.fuel.test(n)) {
-    const m = W.laps.exec(n) ?? / (\d+) /.exec(n);
+  if (L.fuel.test(n)) {
+    const m = L.laps.exec(n) ?? / (\d+) /.exec(n);
     return { kind: "fuelLaps", laps: m ? Number(m[1]) : DEFAULTS.fuelLaps };
   }
-  const t = W.time.exec(n);
+  const t = L.time.exec(n);
   if (t) return { kind: "timeLeft", minutes: Number(t[1]) };
-  const l = W.laps.exec(n);
+  if (L.halfHour?.test(n)) return { kind: "timeLeft", minutes: 30 };
+  const h = L.hours?.exec(n);
+  if (h) return { kind: "timeLeft", minutes: 60 * Number(h[1] ?? 1) };
+  const l = L.laps.exec(n);
   if (l) return { kind: "lapsLeft", laps: Number(l[1]) };
-  const gapTalk = GAP_WORD.test(n) || W.ahead.test(n) || W.behind.test(n);
-  if (secs || (gapTalk && / (moins d|less than|menos de|weniger als|sous|under|meno di|sotto) /.test(n))) {
+  const gapTalk = L.gapWord.test(n) || L.ahead.test(n) || L.behind.test(n);
+  if (secs || (gapTalk && L.less.test(n))) {
     const s = secs ? Number(secs[1].replace(",", ".")) : DEFAULTS.gapS;
-    return W.behind.test(n) ? { kind: "gapBehind", seconds: s } : { kind: "gapAhead", seconds: s };
+    return L.behind.test(n) ? { kind: "gapBehind", seconds: s } : { kind: "gapAhead", seconds: s };
   }
-  if (/ (fin|end|final|ende|fine|fim) /.test(n)) return { kind: "timeLeft", minutes: DEFAULTS.timeLeftMin };
+  if (L.end.test(n)) return { kind: "timeLeft", minutes: DEFAULTS.timeLeftMin };
   return null;
 }
 
@@ -1140,7 +1255,16 @@ const PIT_RX: Record<string, [PitCmd, RegExp][]> = {
     ["pitUndo", /(^| )(cancela (a |o )?ultima ordem|cancela (a )?ultima alteracao|desfaz (a )?ultima ordem)( |$)/],
     ["pitPlan", /(^| )(plano de parada|plano do pit|o que vamos fazer no box|o que a gente faz no box|menu do box|menu dos boxes)( |$)/],
   ],
+  ru: withRepairs(RU.pit, "ru"),
+  pl: withRepairs(PL.pit, "pl"),
+  nl: withRepairs(NL.pit, "nl"),
 };
+
+/** Les motifs de réparation vivent dans `pitRequest.ts`. */
+function withRepairs(list: [PitCmd, RegExp][], lang: string): [PitCmd, RegExp][] {
+  const L = lexOf(lang);
+  return [...list, ["pitRepairAll", L.repairAll], ["pitRepairBody", L.repairBody], ["pitRepairNone", L.repairNone]];
+}
 
 /** Question plutôt qu'ordre (« ai-je purgé ma pénalité ? ») : jamais une commande. */
 const ASKING = /(^| )(ai je|est ce que|j ai|do i|have i|did i|tengo|he|habe ich|hab ich|ho|devo|dois je|faut il|should i|need|tenho|eu tenho)( |$)/;
@@ -1152,14 +1276,33 @@ const ASKING = /(^| )(ai je|est ce que|j ai|do i|have i|did i|tengo|he|habe ich|
 const STATEMENT =
   /(^| )(pluie|pioggia|rain|lluvia|regen|chuva|orage|averse|benzina|essence|fuel|carburant|gasolina|sprit|combustivel) (arrive|tombe|commence|approche|suffit|tient|e vicina|e sufficiente|sta arrivando|arriva|basta|is coming|coming|starts|is enough|will last|llega|viene|es suficiente|kommt|reicht|esta chegando|chega|vem|e suficiente)( |$)/;
 
+/**
+ * Russe, polonais : la négation précède le verbe (« не меняй все четыре шины », « nie
+ * tankuj do końca ») ou clôt la phrase (« … не надо »). Pneus niés : on les garde.
+ */
+function unlessNegated(cmd: PitCmd, re: RegExp, norm: string, lang: string): PitCmd | null {
+  if (cmd === "pitTyresNone" || cmd === "pitRepairNone" || cmd === "pitPlan") return cmd;
+  // Néerlandais : la négation suit le verbe et son complément (« los de straf niet in »).
+  if (lng(lang) === "nl") return !dutchNegated(norm) ? cmd : /^pit(Tyres|Wet|Dry)/.test(cmd) ? "pitTyresNone" : null;
+  const at = re.exec(norm)?.index ?? 0;
+  const no = /(^| )(ne|nie)( \w+)? ?$/.test(norm.slice(0, at + 1)) || / (ne nado|ne nuzhno|nie trzeba|nie potrzeba)$/.test(norm);
+  if (!no) return cmd;
+  return /^pit(Tyres|Wet|Dry)/.test(cmd) ? "pitTyresNone" : null;
+}
+
 /** Commande du menu des stands dite à la voix, ou null. */
 export function parsePitCommand(norm: string, lang: string): PitCmd | null {
-  if (ASKING.test(` ${norm} `)) return null;
-  if (STATEMENT.test(norm)) return null;
+  const rx = routeLex(lang);
+  const slavic = OWN[lng(lang)];
+  if (rx.asking.test(` ${norm} `)) {
+    // « Какой план на пит-стоп ? » : relire le plan reste permis, jamais le changer.
+    return slavic?.pit.some(([cmd, re]) => cmd === "pitPlan" && re.test(norm)) ? "pitPlan" : null;
+  }
+  if (rx.statement.test(norm)) return null;
   let legacy: PitCmd | null = null;
   for (const [cmd, re] of PIT_RX[lng(lang)] ?? PIT_RX.en)
     if (re.test(norm)) {
-      legacy = cmd;
+      legacy = slavic ? unlessNegated(cmd, re, norm, lang) : cmd;
       break;
     }
   // « Charge le plan d'arrêt » : appliquer le plan, pas le relire.
@@ -1173,6 +1316,8 @@ export function parsePitCommand(norm: string, lang: string): PitCmd | null {
   // (« mets des mediums au prochain arrêt » reste un ordre de pneus).
   if (!orderSize(order) && (applyPlan || isNextStopOrder(norm, lang))) return "pitNextStop";
   if (!order) return legacy;
+  // « Не заправляй до конца », « nie dolewaj 20 litrów » : refus, pas une quantité à mettre.
+  if (slavic?.refuseFuel.test(` ${norm} `) && orderSize(order) === 1 && order.fuel && order.fuel.kind !== "none") return null;
   // Un seul réglage que la commande simple sait déjà faire : on la garde.
   if (legacy && orderSize(order) === 1 && !order.box && dropCorrections(norm, lang) === norm && simpleCmdOf(order) === legacy) return legacy;
   return "pitOrder";
@@ -1220,6 +1365,9 @@ const NEXT_STOP: Record<string, NextStopLex> = {
     noun: / (a |o |minha |meu |nossa )?(proxima|proximo|seguinte) (parada|pit|pit stop|stop|entrada no box|entrada nos boxes|box)|parada (seguinte|prevista|programada|planejada)|parada (segundo|conforme|de acordo com) (a |o )?(estrategia|plano) /,
     apply: / ((aplica|aplicar|aplique|segue|seguir|siga|carrega|carregar|carregue|usa|usar|use) (a |o |minha |meu )?(estrategia|plano|plano de paradas)|(segundo|conforme|de acordo com|pela|pelo) (a |o |minha |meu )?(estrategia|plano)|(parada|box) como (estava )?(previst[oa]|planejad[oa]|combinad[oa])) /,
   },
+  ru: RU.nextStop,
+  pl: PL.nextStop,
+  nl: NL.nextStop,
 };
 
 /** Verbe d'action + nom d'arrêt, dans n'importe quel ordre. */
@@ -1259,6 +1407,9 @@ const ALARM_RX: Record<string, RegExp> = {
   de: /(^| )(weck mich|wecker|erinnere mich)( |$)/,
   it: /(^| )(svegliami|sveglia|ricordami)( |$)/,
   pt: /(^| )(me acorda|me acorde|despertador|alarme|me lembra|me lembre)( |$)/,
+  ru: RU.alarm,
+  pl: PL.alarm,
+  nl: NL.alarm,
 };
 
 const NOTE_RX: Record<string, RegExp> = {
@@ -1268,6 +1419,9 @@ const NOTE_RX: Record<string, RegExp> = {
   de: /(^notiz |(^| )(notiz (fur )?(diese|die) kurve|notiz aufnehmen)( |$))/,
   it: /(^nota |(^| )(nota (per )?(questa|la) curva|registra una nota)( |$))/,
   pt: /(^nota |(^| )(nota (para |pra )?(esta|essa|a) curva|grava uma nota|grave uma nota|nota de voz)( |$))/,
+  ru: RU.note,
+  pl: PL.note,
+  nl: NL.note,
 };
 
 /**
@@ -1276,7 +1430,7 @@ const NOTE_RX: Record<string, RegExp> = {
  * (pneus, dégâts, pressions, écart…) écartent la phrase : « dégâts à gauche ? » n'est
  * pas une question de trafic. Garde-fous dans `isSideCheck`.
  */
-const SIDE_RX: Record<string, { side: RegExp; who: RegExp; alone: RegExp; not: RegExp }> = {
+const SIDE_RX: Record<string, { side: RegExp; who: RegExp; alone: RegExp; not: RegExp; whoOk?: RegExp }> = {
   fr: {
     side: / (gauche|droite|cote|cotes|flanc) /,
     who: / (quelqu 1|quelqu un|qqn|personne|voiture|voitures|caisse|bagnole|monde|libre|degage|clair|seul|passe|rabattre|place) /,
@@ -1313,9 +1467,14 @@ const SIDE_RX: Record<string, { side: RegExp; who: RegExp; alone: RegExp; not: R
     alone: / (estou sozinho|to sozinho|ta livre|esta livre|ta limpo|esta limpo|ta limpa|esta limpa|posso fechar|posso fechar a porta|posso voltar pra linha|posso voltar para a linha) /,
     not: / (pneu|pneus|roda|rodas|dano|danos|pressao|pressoes|freio|freios|dianteiro|traseiro|dianteira|traseira|reta|retrovisor|espelho|diferenca|volta|voltas|posicao|asa) /,
   },
+  ru: RU.side,
+  pl: PL.side,
+  nl: NL.side,
 };
 /** Premier mot d'une question d'identité (« qui est à côté de moi au classement ? »). */
-const SIDE_WHO_FIRST = new Set(["qui", "who", "whos", "quien", "wer", "chi", "quem"]);
+const SIDE_WHO_FIRST = new Set(["qui", "who", "whos", "quien", "wer", "chi", "quem", "kto"]);
+/** « Wie » : « qui » en néerlandais, mais « comment » en allemand. */
+const asksWho = (word: string, lang: string) => SIDE_WHO_FIRST.has(word) || (word === "wie" && lng(lang) === "nl");
 
 /**
  * Question « quelqu'un à côté ? » : 2 à 9 mots, aucun chiffre dans la dictée, pas une
@@ -1324,8 +1483,8 @@ const SIDE_WHO_FIRST = new Set(["qui", "who", "whos", "quien", "wer", "chi", "qu
 export function isSideCheck(raw: string, norm: string, lang: string): boolean {
   if (/\d/.test(raw)) return false;
   const words = norm.split(" ").filter(Boolean);
-  if (words.length < 2 || words.length > 9 || SIDE_WHO_FIRST.has(words[0])) return false;
   const rx = SIDE_RX[lng(lang)] ?? SIDE_RX.en;
+  if (words.length < 2 || words.length > 9 || (asksWho(words[0], lang) && !rx.whoOk?.test(norm))) return false;
   const n = ` ${norm} `;
   if (rx.not.test(n)) return false;
   return rx.alone.test(n) || (rx.side.test(n) && rx.who.test(n));
@@ -1368,6 +1527,9 @@ const STOP_TIME_RX: Record<string, { time: RegExp; what: RegExp; not: RegExp }> 
     what: / (repar\w*|parada|paragem|box|pit|pit stop|boxes) /,
     not: / (ate|antes|falta|faltam|perco|perda|quando) /,
   },
+  ru: RU.stopTime,
+  pl: PL.stopTime,
+  nl: NL.stopTime,
 };
 
 export function isStopTimeQuestion(norm: string, lang: string): boolean {
@@ -1468,6 +1630,9 @@ const QUIET_RX: Record<string, RegExp> = {
   de: /\b(ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
   it: /\b(non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
   pt: /\b(nao fala|para de falar|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
+  ru: RU.quiet,
+  pl: PL.quiet,
+  nl: NL.quiet,
 };
 const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
 
@@ -1479,7 +1644,7 @@ const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
 export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "radioEssential" | null {
   if (!(QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm)) return null;
   if (!topicOf(norm) && quietUntilLap(norm, 0) == null) return null;
-  return LESS_RX.test(norm) ? "radioEssential" : "radioQuiet";
+  return routeLex(lang).less.test(norm) ? "radioEssential" : "radioQuiet";
 }
 
 /**
@@ -1494,15 +1659,41 @@ const BEFORE_PIT = new Set<AnswerIntent>([
 /** Choix entre deux gommes, ou « lesquelles » : une question de pneus, pas un ordre. */
 const TYRE_CHOICE = / (o|ou|or|oder|welche) /;
 
+/** Motifs du routage : communs aux langues latines et germaniques, propres aux langues slaves. */
+const ROUTE_BASE: RouteLex = {
+  who: WHO,
+  gapTo: GAP_TO,
+  gapToNot: GAP_TO_NOT,
+  judgment: JUDGMENT,
+  less: LESS_RX,
+  tyreChoice: TYRE_CHOICE,
+  tyreCount: / [24] (pneus|tyres|tires|neumaticos|reifen|gomme|pneumatici) /,
+  tyreWear: TYRE_WEAR_Q,
+  tyreWord: TYRE_WORD_Q,
+  asking: ASKING,
+  statement: STATEMENT,
+};
+function routeLex(lang: string): RouteLex {
+  return OWN[lng(lang)]?.route ?? ROUTE_BASE;
+}
+
+/** « Меняем шины? » dicté avec son point d'interrogation, sans demande polie : une question. */
+function writtenQuestion(text: string, norm: string, L: OwnLex | undefined): boolean {
+  return !!L && /\?\s*$/.test(text) && (!L.politeAsk.test(` ${norm} `) || / (skaz\w*|skazhi|powied\w*) /.test(` ${norm} `));
+}
+
 function isKnownQuestion(norm: string, lang: string): boolean {
   const n = ` ${norm} `;
+  const choice = routeLex(lang).tyreChoice;
   for (const d of T[lng(lang)] ?? T.en) {
     for (const idiom of d.idioms ?? []) {
       // « Assez pour finir » seul est une question ; « mets assez pour finir », un ordre.
-      if (d.id === "fuel" || (d.id === "tyreChange" && TYRE_CHOICE.test(` ${idiom} `))) {
+      if (d.id === "fuel" || (d.id === "tyreChange" && choice.test(` ${idiom} `))) {
         if (norm === idiom) return true;
         continue;
       }
+      // « Менять шины », « zmienić opony » : l'infinitif seul demande un avis.
+      if (d.id === "tyreChange" && norm === idiom && SLAVIC[lng(lang)]) return true;
       if (!BEFORE_PIT.has(d.id) || !idiom.includes(" ") || !n.includes(` ${idiom} `)) continue;
       // « Risque de pluie, mets les pneus pluie » : le reste de la phrase est un ordre.
       const rest = n.replace(` ${idiom} `, " ").trim();
@@ -1519,7 +1710,7 @@ export function route(text: string, lang: string): Route {
   if (!norm) return empty;
 
   if (isWatchRequest(norm, lang)) {
-    return { ...empty, intent: "watch", candidates: ["watch"], watch: parseWatch(norm, entities) };
+    return { ...empty, intent: "watch", candidates: ["watch"], watch: parseWatch(norm, entities, lang) };
   }
   // « J'ai quelqu'un à gauche ? » : sécurité, motif strict, avant tout le reste.
   if (isSideCheck(text, norm, lang)) return { ...empty, intent: "sideCheck", candidates: ["sideCheck"] };
@@ -1543,17 +1734,20 @@ export function route(text: string, lang: string): Route {
   // « No more lap times » : réglage des chronos, pas un silence sur le sujet.
   const quiet = defs.some((d) => d.id === "lapPrefNone" && d.idioms?.includes(norm)) ? null : radioQuietRequest(norm, lang);
   if (quiet) return { ...empty, intent: quiet, candidates: [quiet] };
-  const pit = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);
+  const rx = routeLex(lang);
+  const wx = watchLex(lang);
+  const cmd = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);
+  const pit = cmd !== "pitPlan" && writtenQuestion(text, norm, OWN[lng(lang)]) ? null : cmd;
   if (pit) return { ...empty, intent: pit, candidates: [pit] };
   // « Combien d'énergie il reste à celui devant / à la 7 ? » : sa jauge, pas son écart.
   const nn = ` ${norm} `;
-  if (CHARGE_ENERGY.test(nn) && (entities.carNo || entities.pos || W.ahead.test(nn) || W.behind.test(nn) || W.leader.test(nn)))
+  if (wx.energy.test(nn) && (entities.carNo || entities.pos || wx.ahead.test(nn) || wx.behind.test(nn) || wx.leader.test(nn)))
     return { ...empty, intent: "battery", candidates: ["battery"], guess: "battery" };
   // « L'usure des 4 pneus », phrase courte sur ma voiture : l'état des pneus, pas un changement.
   // « the 4 tyres » : un compte de pneus, pas la voiture n° 4.
-  const tyreCount = / [24] (pneus|tyres|tires|neumaticos|reifen|gomme|pneumatici) /.test(nn);
-  const others = (entities.carNo && !tyreCount) || entities.pos || W.ahead.test(nn) || W.behind.test(nn) || W.leader.test(nn);
-  if (!others && norm.split(" ").length <= 7 && TYRE_WEAR_Q.test(nn) && TYRE_WORD_Q.test(nn) && asksAbout(norm) && !/ (undercut|overcut) /.test(nn))
+  const tyreCount = rx.tyreCount.test(nn);
+  const others = (entities.carNo && !tyreCount) || entities.pos || wx.ahead.test(nn) || wx.behind.test(nn) || wx.leader.test(nn);
+  if (!others && norm.split(" ").length <= 7 && rx.tyreWear.test(nn) && rx.tyreWord.test(nn) && asksAbout(norm) && !/ (undercut|overcut) /.test(nn))
     return { ...empty, intent: "tyres", candidates: ["tyres"], guess: "tyres" };
   // « Les softs, t'en penses quoi ? » : un avis, pour l'IA (le sujet est connu).
   if (asksAbout(norm) && orderSize(parsePitOrder(norm.replace(OPINION, " ").trim(), lang))) return { ...empty, guess: "tyreChange" };
@@ -1572,11 +1766,11 @@ export function route(text: string, lang: string): Route {
 
   // Questions à entité : « qui est P6 en LMP2 », « où est la 14 ».
   const n = ` ${norm} `;
-  if (WHO.test(n) && entities.carNo) {
+  if (rx.who.test(n) && entities.carNo) {
     scored.unshift({ d: { id: "carInfo", family: "identity" }, s: 150 });
-  } else if (WHO.test(n) && entities.pos && !(scored[0]?.s >= 200)) {
+  } else if (rx.who.test(n) && entities.pos && !(scored[0]?.s >= 200)) {
     scored.unshift({ d: { id: "positionOf", family: "identity" }, s: 150 });
-  } else if (GAP_TO.test(n) && !GAP_TO_NOT.test(n) && (entities.carNo || entities.pos) && (!scored.length || scored[0].d.family === "gap")) {
+  } else if (rx.gapTo.test(n) && !rx.gapToNot.test(n) && (entities.carNo || entities.pos) && (!scored.length || scored[0].d.family === "gap")) {
     // « Écart avec P3 » : la voiture citée, pas celles de devant et de derrière.
     const id = entities.carNo ? "carInfo" : "positionOf";
     return { ...empty, intent: id, candidates: [id], guess: id };
@@ -1586,7 +1780,7 @@ export function route(text: string, lang: string): Route {
   const best = scored[0];
   // Question de jugement sans locution précise (au plus 2 mots) → l'IA, qui a le contexte.
   const literal = scored.find((x) => x.d.idioms?.includes(norm))?.d.id;
-  if (!literal && best.s <= 120 && JUDGMENT.test(n) && best.d.family !== "advice" && best.d.family !== "coach") return { ...empty, guess: best.d.id };
+  if (!literal && best.s <= 120 && rx.judgment.test(n) && best.d.family !== "advice" && best.d.family !== "coach") return { ...empty, guess: best.d.id };
   const rival = scored.find((x) => x !== best && !benign(x.d.family, best.d.family));
   const ambiguous = !!rival && best.s - rival.s < MARGIN && best.s < 200;
   const candidates = [...new Set(scored.map((x) => x.d.id))];

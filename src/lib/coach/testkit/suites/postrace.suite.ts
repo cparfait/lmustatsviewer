@@ -367,7 +367,7 @@ export function run(): void {
     // se dit avec son cadre (séance en ligne ou non / classement de la communauté) », puis 7050 pour la liste élargie de rubriques facultatives.
     ok(p.length < 7050, `${lang} : prompt compact (${p.length} caractères)`);
   }
-  eq(systemPrompt("nl"), systemPrompt("en"), "langue inconnue → anglais");
+  eq(systemPrompt("sv"), systemPrompt("en"), "langue inconnue → anglais");
   // Ollama : fenêtre de contexte fixée (sinon défaut d'Ollama, prompt système coupé).
   const body = ollamaProvider.buildBody([{ role: "user", content: "x" }], "gemma", 400) as { options: Record<string, number> };
   eq(body.options.num_ctx, OLLAMA_NUM_CTX, "Ollama : num_ctx envoyé");

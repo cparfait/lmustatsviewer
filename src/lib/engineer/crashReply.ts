@@ -13,6 +13,7 @@
 import type { Tr as TFunction } from "@/i18n";
 import type { LiveData } from "@/lib/api";
 import { aeroDamage, damagedSuspensionsOrNull } from "@/lib/lmuRest";
+import { latinize } from "@/lib/latinize";
 import { VariantPicker } from "./variants";
 
 const picker = new VariantPicker();
@@ -60,6 +61,48 @@ const WORDS: Record<string, Words> = {
     fine: ["sem dano", "nada quebrado", "nada", "sem problema"],
     hurt: ["nao", "puxa", "aerofolio", "fumaca", "fumo", "vibra", "quebr", "dano", "furo", "direcao", "mal", "roda", "pneu"],
     ok: ["bem", "sim", "tudo bem", "ok", "beleza", "tudo certo", "sigo"],
+  },
+  ru: {
+    fine: [
+      "нет повреждений", "без повреждений", "повреждений нет", "ничего не сломал", "ничего не сломала", "ничего не сломано", "не сломано", "ничего страшного", "ничего серьезного",
+      "все цело", "без проблем", "нет проблем", "нет все нормально", "нет все хорошо", "нет все в порядке", "не пострадал", "не пострадала",
+    ].map(latinize),
+    hurt: [
+      "нет", "плохо", "так себе", "не очень", "не едет", "не могу", "не все", "тянет", "уводит", "ведет", "крыло", "антикрыл", "дымит", "дымится", "вибр", "трясет", "сломал", "сломан",
+      "поврежд", "помят", "прокол", "пробил", "пробит", "руль", "рулево", "странно", "подвеск", "колесо", "колеса", "шина", "шины", "отвал", "оторва",
+    ].map(latinize),
+    ok: [
+      "да", "ок", "окей", "ага", "нормально", "норм", "норма", "порядок", "в порядке", "все хорошо", "хорошо", "отлично", "я цел", "цел", "цела", "жив", "жива", "едет", "еду", "едем", "поехали", "поехал",
+      "продолжаю", "продолжаем", "на ходу",
+    ].map(latinize),
+  },
+  pl: {
+    fine: [
+      "bez uszkodzen", "brak uszkodzen", "nie ma uszkodzen", "zadnych uszkodzen", "nic nie peklo", "nic sie nie stalo", "nic mi nie jest", "nic powaznego", "nic zlamanego", "nic nie jest uszkodzone",
+      "nie ma problemu", "bez problemu", "zaden problem", "nie wszystko ok", "nie wszystko dobrze", "nie wszystko w porzadku",
+    ],
+    hurt: [
+      "nie", "zle", "slabo", "srednio", "kiepsko", "ciagnie", "sciaga", "znosi", "skrzydl", "dymi", "wibr", "drga", "trzesie", "zlama", "peklo", "pekni", "urwa", "uszkodz", "przebi", "kapec", "kapcia",
+      "kierownic", "dziwnie", "zawieszeni", "kolo", "kola", "opona", "opony", "gume",
+    ],
+    ok: [
+      "tak", "ok", "okej", "dobrze", "dobra", "w porzadku", "wszystko gra", "gra", "spoko", "luz", "jade", "jedziemy", "jedzie", "ruszam", "ruszamy", "zyje", "caly", "cala", "jest ok", "daje rade",
+    ],
+  },
+  nl: {
+    fine: [
+      "geen schade", "geen probleem", "geen problemen", "geen zorgen", "niet kapot", "niet beschadigd", "niks kapot", "niets kapot", "niks stuk", "niets stuk", "niks gebroken", "niets gebroken",
+      "niks aan de hand", "niets aan de hand", "niks ergs", "niets ergs", "niks mis", "niets mis", "valt mee", "valt wel mee", "valt best mee", "valt goed mee",
+      "nee alles goed", "nee alles ok", "nee alles oke", "nee alles prima", "nee alles in orde", "nee het gaat", "nee gaat goed",
+    ],
+    hurt: [
+      "nee", "neen", "niet", "nope", "mwah", "matig", "slecht", "trekt", "vleugel", "voorvleugel", "achtervleugel", "rook", "trilt", "trilling", "vibreert", "kapot", "schade", "beschadig", "gebroken",
+      "afgebroken", "stuk", "lek", "lekke", "klapband", "stuur", "krom", "scheef", "raar", "vreemd", "ophanging", "wiel", "band", "voorband", "achterband", "sleept", "eraf",
+    ],
+    ok: [
+      "ja", "jep", "jawel", "ok", "oke", "okay", "goed", "prima", "top", "in orde", "alles goed", "alles in orde", "het gaat", "gaat wel", "gaat goed", "komt goed", "ik rij", "ik rijd", "we rijden",
+      "ik ga door", "we gaan door", "ik ga verder", "we gaan verder", "de auto rijdt", "hij rijdt nog", "hij rijdt goed", "alles heel", "nog heel",
+    ],
   },
 };
 

@@ -192,6 +192,10 @@ const STT_MODELS: &[SttModel] = &[
     SttModel { lang: "it", name: "vosk-model-small-it-0.22", size: 49_665_141, sha256: "9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267" },
     // Portugais (Brésil), D-51 : SHA-256 relevé le 2026-12-11 sur alphacephei.com.
     SttModel { lang: "pt", name: "vosk-model-small-pt-0.3", size: 32_453_112, sha256: "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7" },
+    // Russe, polonais et néerlandais (D-85) : SHA-256 relevés le 2026-12-16 sur alphacephei.com (Apache 2.0).
+    SttModel { lang: "ru", name: "vosk-model-small-ru-0.22", size: 46_236_750, sha256: "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4" },
+    SttModel { lang: "pl", name: "vosk-model-small-pl-0.22", size: 52_979_372, sha256: "c4cd16498ea544f446f9e9a55cbd602b71cfe5a2b6f2b0834d81e1b6fce15f0d" },
+    SttModel { lang: "nl", name: "vosk-model-small-nl-0.22", size: 40_441_176, sha256: "039811c3b829de64e4f123a9f684a53784005b212a346ac0b899dc7efce2ed0a" },
 ];
 
 /// Modèle de dictée Parakeet (sherpa-onnx), fichiers un par un sur HuggingFace, figés

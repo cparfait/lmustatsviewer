@@ -473,7 +473,7 @@ export function describeMenu(menu: PitMenuItem[], t: TFunction): string {
 
 /** Nombre cité dans la commande (« ajoute 20 litres », « énergie 85 »). */
 export function amountFrom(norm: string): number | null {
-  const m = / (\d{1,3}(?:[.,]\d+)?) ?(?:l|litres?|liters?|litri|liter|%|pour ?cent|percent|por ?ciento|prozent|per ?cento)? /.exec(` ${norm} `);
+  const m = / (\d{1,3}(?:[.,]\d+)?) ?(?:l|litres?|liters?|litri|liter|litr\w*|%|pour ?cent|percent|por ?ciento|prozent|per ?cento|protsent\w*|procent\w*)? /.exec(` ${norm} `);
   return m ? Number(m[1].replace(",", ".")) : null;
 }
 

@@ -8,6 +8,8 @@
  *  - **Pronom** (« il est à combien ? », « et lui ? ») : la voiture citée juste avant.
  */
 
+import { latinRx, latinize } from "@/lib/latinize";
+
 const LINKS: Record<string, string[]> = {
   fr: ["et", "puis", "aussi"],
   en: ["and", "then"],
@@ -15,6 +17,10 @@ const LINKS: Record<string, string[]> = {
   de: ["und"],
   it: ["e", "poi"],
   pt: ["e", "tambem"],
+  ru: ["и", "а", "потом", "также", "еще"].map((w) => latinize(w)),
+  pl: ["i", "a", "oraz", "potem", "tez"],
+  // « Dan » n'y est pas : il veut aussi dire « que » (« sneller dan de leider »).
+  nl: ["en"],
 };
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
 
@@ -46,6 +52,9 @@ const PRONOUNS: Record<string, RegExp> = {
   de: /\b(ihn|er|sie|ihm)\b/,
   it: /\b(lui|lei|gli)\b/,
   pt: /\b(ele|ela|dele|dela)\b/,
+  ru: latinRx("\\b(он|она|они|его|ее|их|него|нее|них|нему|ней|ним|ему)\\b"),
+  pl: /\b(on|ona|oni|jego|jej|ich|niego|niej|nich|nim|nia|jemu)\b/,
+  nl: /\b(hij|hem|zij|ze|haar|hen|hun)\b/,
 };
 
 /** La phrase désigne une voiture par un pronom. */

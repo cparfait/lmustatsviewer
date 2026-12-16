@@ -19,7 +19,18 @@
  *
  * `repairVoiceAnswer` garde les phrases saines quand une seule est fautive ; sinon
  * l'appelant dit un repli honnête (variantes i18n). Rien n'est jamais inventé ici.
+ *
+ * Russe, polonais, néerlandais : motifs dans `voiceGuard.ru.ts` / `.pl.ts` / `.nl.ts`, choisis par
+ * l'écriture du texte (`hit`). Le cyrillique est ramené en lettres latines par `plain`.
  */
+
+import { latinize } from "@/lib/latinize";
+import { GUARD_NL, NL_MARK, NL_SHARED, NL_STOP, nlUninvert } from "./voiceGuard.nl";
+import { GUARD_PL, PL_LETTERS, PL_SHARED, PL_STOP } from "./voiceGuard.pl";
+import { cyrillicShare, GUARD_RU } from "./voiceGuard.ru";
+import type { Cause, GuardTable } from "./voiceGuard.types";
+
+export type { Cause } from "./voiceGuard.types";
 
 export type GuardReason =
   | "number"
@@ -41,13 +52,26 @@ export interface GuardVerdict {
   askWhere?: boolean;
 }
 
-/** Minuscules sans accents (comparaisons de mots). */
+/** Minuscules sans accents, en lettres latines (comparaisons de mots). */
 function plain(s: string): string {
-  return (s || "")
-    .toLowerCase()
+  return latinize((s || "").toLowerCase())
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[’`]/g, "'");
+}
+
+const CYRILLIC = /[а-яё]/i;
+
+type RxKey = { [K in keyof GuardTable]: GuardTable[K] extends RegExp ? K : never }[keyof GuardTable];
+
+/**
+ * Le texte répond-il au motif de sa langue ? Cyrillique : motif russe seul (translittéré,
+ * il ne doit pas rencontrer ceux des autres langues) ; sinon motif commun, puis polonais et néerlandais.
+ * `p` : `plain(raw)`, déjà sans blancs de bord si le motif commence par `^`.
+ */
+function hit(key: RxKey, base: RegExp | RegExp[], raw: string, p: string): boolean {
+  if (CYRILLIC.test(raw)) return GUARD_RU[key].test(p);
+  return (Array.isArray(base) ? base.some((re) => re.test(p)) : base.test(p)) || GUARD_PL[key].test(p) || GUARD_NL[key].test(p);
 }
 
 /** Phrases d'un texte (ponctuation finale gardée). */
@@ -121,14 +145,16 @@ const DONE_OBJ = new RegExp(`\\b${OBJ}\\b`);
 export function promiseIn(sentence: string): boolean {
   const s = plain(sentence);
   if (/\?\s*$/.test(sentence.trim())) return false; // une question au pilote n'engage rien
-  return PROMISE.some((re) => re.test(s));
+  return hit("promise", PROMISE, sentence, s);
 }
 
 /** La phrase dit-elle un réglage fait (« c'est fait » sur un objet de setup) ? */
 export function doneIn(sentence: string): boolean {
   const s = plain(sentence);
   if (/\?\s*$/.test(sentence.trim()) || /\b(quand|une fois|si|dis-moi|when|once|if|cuando|wenn|quando|assim que)\b/.test(s)) return false;
-  return DONE.test(s) && DONE_OBJ.test(s);
+  const cyr = CYRILLIC.test(sentence);
+  if ((cyr ? [GUARD_RU] : [GUARD_PL, GUARD_NL]).some((g) => g.done.test(s) && g.doneObj.test(s) && !g.doneIf.test(s))) return true;
+  return !cyr && DONE.test(s) && DONE_OBJ.test(s);
 }
 
 // ── Langue ──────────────────────────────────────────────────────────────────
@@ -141,10 +167,14 @@ const STOP: Record<string, string[]> = {
   it: ["il", "lo", "la", "gli", "le", "tu", "che", "di", "e", "non", "con", "per", "una", "un", "del", "al", "sei", "tuo", "tua"],
   // Mots propres au portugais (« que », « no », « a » sont partagés avec l'espagnol ou l'italien).
   pt: ["o", "os", "voce", "nao", "com", "do", "da", "dos", "das", "na", "em", "seu", "sua", "seus", "pra", "uma", "um", "tem", "isso", "ele", "eu"],
+  pl: PL_STOP,
+  nl: NL_STOP,
 };
 
 /** Langue la plus probable d'un texte (null si trop court pour juger). */
 export function guessLang(text: string): string | null {
+  const cyr = cyrillicShare(text);
+  if (cyr.cyrillic >= 3 && cyr.share > 0.5) return "ru";
   const words = plain(text).split(/[^a-z']+/).filter(Boolean);
   if (words.length < 6) return null;
   let best: string | null = null;
@@ -152,7 +182,9 @@ export function guessLang(text: string): string | null {
   const scores: Record<string, number> = {};
   for (const [lg, list] of Object.entries(STOP)) {
     const set = new Set(list);
-    const n = words.filter((w) => set.has(w)).length;
+    let n = words.filter((w) => set.has(w)).length;
+    // « De », « je », « en »… : le néerlandais les partage, ils ne comptent qu'avec deux mots à lui.
+    if (lg === "nl" && n >= 2) n += words.filter((w) => NL_SHARED.includes(w)).length;
     scores[lg] = n;
     if (n > bestN) {
       best = lg;
@@ -165,10 +197,24 @@ export function guessLang(text: string): string | null {
 /** Réponse écrite dans une autre langue que celle du pilote ? */
 export function wrongLanguage(answer: string, lang: string): boolean {
   const want = lang.slice(0, 2).toLowerCase();
+  if (want === "ru") {
+    // L'écriture suffit : les noms de pilotes et de voitures restent en lettres latines.
+    const c = cyrillicShare(answer);
+    return c.words >= 6 && c.share < 0.25;
+  }
   const got = guessLang(answer);
+  if (got === "ru") return true;
   if (!got || got === want) return false;
+  // Le polonais partage « na », « do », « to »… avec d'autres langues : ses lettres propres tranchent.
+  if (want === "pl" && (answer.match(PL_LETTERS) ?? []).length >= 2) return false;
   const words = plain(answer).split(/[^a-z']+/).filter(Boolean);
-  const own = words.filter((w) => new Set(STOP[want] ?? []).has(w)).length;
+  if (want === "nl") {
+    // « De », « je », « en », « is »… sont aussi du français ou de l'anglais : seuls les autres mots accusent.
+    const foreign = words.filter((w) => STOP[got].includes(w) && !NL_SHARED.includes(w) && !NL_STOP.includes(w)).length;
+    return foreign >= 2 && foreign > words.filter((w) => NL_STOP.includes(w)).length;
+  }
+  const ownSet = new Set([...(STOP[want] ?? []), ...(want === "pl" ? PL_SHARED : [])]);
+  const own = words.filter((w) => ownSet.has(w)).length;
   const other = words.filter((w) => new Set(STOP[got]).has(w)).length;
   return other >= 3 && other >= 2 * Math.max(1, own);
 }
@@ -187,11 +233,11 @@ const WHERE = /\b(entree|milieu|sortie|apex|corde|freinage|entry|mid|exit|brakin
 /** L'accusé nu répond-il à vide (question, demande ou problème) ? */
 export function emptyAck(answer: string, question: string): { empty: boolean; askWhere: boolean } {
   const a = plain(answer).trim();
-  if (!ACK.test(a)) return { empty: false, askWhere: false };
+  if (!hit("ack", ACK, answer, a)) return { empty: false, askWhere: false };
   const q = plain(question).trim();
-  const problem = PROBLEM.test(q);
-  const empty = question.includes("?") || QUESTION_START.test(q) || DEMAND.test(q) || problem;
-  return { empty, askWhere: empty && problem && !WHERE.test(q) };
+  const problem = hit("problem", PROBLEM, question, q);
+  const empty = question.includes("?") || hit("questionStart", QUESTION_START, question, q) || hit("demand", DEMAND, question, q) || problem;
+  return { empty, askWhere: empty && problem && !hit("where", WHERE, question, q) };
 }
 
 // ── Formule interdite (« d'après mes données ») ─────────────────────────────
@@ -237,10 +283,15 @@ const META_SRC = [
   "(?:il|nel) contesto",
   "(?:o|no) contexto",
   "facts computed by the app",
+  // ru, pl, nl
+  ...GUARD_RU.meta,
+  ...GUARD_PL.meta,
+  ...GUARD_NL.meta,
 ];
 const META_ANY = new RegExp(`(?:^|[^a-z])(?:${META_SRC.join("|")})(?![a-z])`);
 const META_LEAD = new RegExp(`^(?:${META_SRC.join("|")})(?![a-z])[\\s,:;—-]*`);
 const META_TAIL = new RegExp(`[\\s,;—-]+(?:${META_SRC.join("|")})(?=[\\s.!?…]*$)`);
+const META_LEAD_NL = new RegExp(`^(?:${GUARD_NL.meta.join("|")})(?![a-z])`);
 
 /** La phrase parle-t-elle des données elles-mêmes ? */
 export function metaIn(sentence: string): boolean {
@@ -254,17 +305,30 @@ export function metaIn(sentence: string): boolean {
 export function stripMeta(sentence: string): string | null {
   const s = sentence.trim();
   const p = plain(s);
-  // Retrait par positions : `plain` garde la longueur d'un texte NFC (accents retirés).
-  if (p.length !== s.length) return null;
+  // Retrait par positions : `plain` garde la longueur d'un texte NFC (accents retirés), pas
+  // celle du cyrillique (« ж » → « zh ») : ses positions sont retrouvées lettre à lettre.
+  const cyr = CYRILLIC.test(s);
+  if (!cyr && p.length !== s.length) return null;
+  const at = (i: number): number => {
+    if (!cyr) return i;
+    let k = 0;
+    for (let n = 0; k < s.length && n < i; k++) n += plain(s[k]).length;
+    return k;
+  };
   let out = s;
   const lead = p.match(META_LEAD);
   if (lead) {
-    const rest = out.slice(lead[0].length);
+    let rest = out.slice(at(lead[0].length));
+    if (META_LEAD_NL.test(p)) {
+      const direct = nlUninvert(rest);
+      if (direct == null) return null;
+      rest = direct;
+    }
     out = rest.charAt(0).toUpperCase() + rest.slice(1);
   } else {
     const tail = p.match(META_TAIL);
     if (tail?.index == null) return null;
-    out = out.slice(0, tail.index) + out.slice(tail.index + tail[0].length);
+    out = out.slice(0, at(tail.index)) + out.slice(at(tail.index + tail[0].length));
   }
   out = out.trim();
   return out && !metaIn(out) && plain(out).replace(/[^a-z]/g, "").length >= 4 ? out : null;
@@ -330,18 +394,16 @@ const HOT_TYRES =
 export function contradictionIn(sentence: string, f: GuardFacts): string | null {
   const s = plain(sentence);
   if (/\?\s*$/.test(sentence.trim())) return null;
-  if (f.damagePct != null && f.damagePct > 0 && NO_DAMAGE.test(s)) return "damage";
-  if (f.penaltyPending && NO_PENALTY.test(s)) return "penalty";
+  if (f.damagePct != null && f.damagePct > 0 && hit("noDamage", NO_DAMAGE, sentence, s)) return "damage";
+  if (f.penaltyPending && hit("noPenalty", NO_PENALTY, sentence, s)) return "penalty";
   if (f.tyreTempsC.length === 4) {
-    if (COLD_TYRES.test(s) && Math.min(...f.tyreTempsC) >= TYRE_READY_C) return "tyresCold";
-    if (HOT_TYRES.test(s) && Math.max(...f.tyreTempsC) < TYRE_READY_C) return "tyresHot";
+    if (hit("coldTyres", COLD_TYRES, sentence, s) && Math.min(...f.tyreTempsC) >= TYRE_READY_C) return "tyresCold";
+    if (hit("hotTyres", HOT_TYRES, sentence, s) && Math.max(...f.tyreTempsC) < TYRE_READY_C) return "tyresHot";
   }
   return null;
 }
 
 // ── Prémisse fausse (« c'est à cause des pneus ? » → « oui ») ───────────────
-
-export type Cause = "tyres" | "traffic" | "damage" | "fuel" | "brakes" | "weather" | "penalty";
 
 const CAUSE_ASK =
   /\b(a cause d|la faute (a|au|aux|de|du|des)|par la faute|parce que|because( of)?|due to|caused by|por culpa d|a causa d|debido a|(es|fue) por|wegen|liegt (es|das) an|lag (es|das) an|per colpa d|colpa d|e per (il|la|lo|i|le|via)|por causa d|(e|foi) por|culpa d)/;
@@ -377,15 +439,18 @@ const YES_SI = /^si\b(?! (tu|vous|on|il|elle|you))/;
 /** Cause demandée par la question (« c'est à cause du trafic ? »), ou null. */
 export function causeAsked(question: string): Cause | null {
   const q = plain(question).trim();
-  if (!CAUSE_ASK.test(q) && !CAUSE_SHORT.test(q)) return null;
-  for (const [c, re] of Object.entries(CAUSE_WORDS) as [Cause, RegExp][]) if (re.test(q)) return c;
+  if (!hit("causeAsk", CAUSE_ASK, question, q) && !hit("causeShort", CAUSE_SHORT, question, q)) return null;
+  const cyr = CYRILLIC.test(question);
+  for (const [c, re] of Object.entries(CAUSE_WORDS) as [Cause, RegExp][]) {
+    if (cyr ? GUARD_RU.causeWords[c].test(q) : re.test(q) || GUARD_PL.causeWords[c].test(q) || GUARD_NL.causeWords[c].test(q)) return c;
+  }
   return null;
 }
 
 /** La phrase commence-t-elle par une confirmation (oui, 6 langues) ? */
 export function startsWithYes(sentence: string, lang: string): boolean {
   const s = plain(sentence).trim();
-  if (YES_START.test(s)) return true;
+  if (hit("yesStart", YES_START, sentence, s)) return true;
   const lg = lang.slice(0, 2).toLowerCase();
   return (lg === "es" || lg === "it") && YES_SI.test(s);
 }
@@ -442,10 +507,13 @@ const LAPS_IN = /\b(tours?|laps?|vueltas?|runden?|giri|giro|voltas?)\b/;
 export function unitMismatch(answer: string, question: string): "time" | "laps" | null {
   const q = plain(question);
   const a = plain(answer);
-  if (!numbersIn(answer).length && !/\b(une|one|una|eine|um|uma) (seconde|second|segundo|sekunde|secondo)\b/.test(a)) return null;
-  const time = TIME_IN.test(a);
-  if (ASK_TIME.test(q) && !ASK_LAPS.test(q)) return time ? null : "time";
-  if (ASK_LAPS.test(q) && !ASK_TIME.test(q)) return time && !LAPS_IN.test(a) ? "laps" : null;
+  const oneSecond = /\b(une|one|una|eine|um|uma) (seconde|second|segundo|sekunde|secondo)\b/;
+  if (!numbersIn(answer).length && !hit("oneSecond", oneSecond, answer, a)) return null;
+  const time = hit("timeIn", TIME_IN, answer, a);
+  const askTime = hit("askTime", ASK_TIME, question, q);
+  const askLaps = hit("askLaps", ASK_LAPS, question, q);
+  if (askTime && !askLaps) return time ? null : "time";
+  if (askLaps && !askTime) return time && !hit("lapsIn", LAPS_IN, answer, a) ? "laps" : null;
   return null;
 }
 
@@ -506,9 +574,19 @@ export function sentenceFaults(sentence: string, srcNums: number[], facts?: Guar
 
 const CAR_NO = /(?:^|[^\p{L}\d])(?:la|le|el|il|o|a|the|car|voiture|numero|number|nummer|coche|auto|wagen|vettura|macchina|carro|#) ?(\d{1,3})(?![\d.,:]|\s?(?:%|s\b|sec|e\b|er\b|re\b|eme|tours?|laps?|l\b|litres?|liters?|km|°))/giu;
 
-/** Numéros de voiture cités (« la 7 », « car 12 », « #51 »). */
-export function carNumbers(text: string): string[] {
-  return [...plain(text).matchAll(CAR_NO)].map((m) => m[1]);
+/**
+ * Numéros de voiture cités (« la 7 », « car 12 », « #51 », « номер 14 », « numer 14 »).
+ * Polonais (langue donnée ou lettres propres) : « o 14 » et « a 14 » n'y sont pas des
+ * articles, le motif commun est écarté. Néerlandais (langue donnée ou mots propres) : « de 7 ».
+ */
+export function carNumbers(text: string, lang = ""): string[] {
+  const p = plain(text).trim();
+  const of = (re: RegExp) => [...p.matchAll(re)].map((m) => m.slice(1).find((x) => x != null) ?? "");
+  if (CYRILLIC.test(text)) return of(GUARD_RU.carNo);
+  if (lang.slice(0, 2).toLowerCase() === "pl" || text.search(PL_LETTERS) >= 0) return of(GUARD_PL.carNo);
+  if (lang.slice(0, 2).toLowerCase() === "nl" || (!lang && NL_MARK.test(p))) return of(GUARD_NL.carNo);
+  const common = of(CAR_NO);
+  return common.length ? common : of(GUARD_PL.carNo);
 }
 
 /**
@@ -516,10 +594,10 @@ export function carNumbers(text: string): string[] {
  * bonne : un chiffre « sourcé » peut alors être celui de la mauvaise voiture (l'écart
  * de la 12 donné pour la 7). Une réponse qui cite la bonne voiture passe.
  */
-export function wrongTarget(answer: string, question: string): string | null {
-  const want = carNumbers(question);
+export function wrongTarget(answer: string, question: string, lang = ""): string | null {
+  const want = carNumbers(question, lang);
   if (!want.length) return null;
-  const got = carNumbers(answer);
+  const got = carNumbers(answer, lang);
   if (!got.length || got.some((n) => want.includes(n))) return null;
   return got[0];
 }
@@ -536,6 +614,8 @@ const LAP_N = /(?:^|[^\p{L}\d])(?:tour|lap|vuelta|runde|giro|volta)(?: (?:numero
  */
 export function pastLapAsked(question: string): number | null {
   const q = plain(question);
+  const g = CYRILLIC.test(question) ? GUARD_RU : [GUARD_PL, GUARD_NL].find((t) => t.why.test(q));
+  if (g) return g.why.test(q) ? g.lapNumber(q) : null;
   if (!WHY.test(q)) return null;
   const m = q.match(LAP_N);
   const n = m ? Number(m[1] ?? m[2]) : NaN;
@@ -552,7 +632,7 @@ export function checkVoiceAnswer(i: GuardInput): GuardVerdict | null {
   const ack = emptyAck(i.answer, i.question);
   if (ack.empty) return { reason: "emptyAck", detail: i.answer, askWhere: ack.askWhere };
   if (wrongLanguage(i.answer, i.lang)) return { reason: "language", detail: i.answer };
-  const other = wrongTarget(i.answer, i.question);
+  const other = wrongTarget(i.answer, i.question, i.lang);
   if (other) return { reason: "target", detail: other };
   const unit = unitMismatch(i.answer, i.question);
   if (unit) return { reason: "unit", detail: unit };

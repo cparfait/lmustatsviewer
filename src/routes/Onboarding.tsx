@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { narrateOnboarding, stopOnboardingNarration, type OnboardingVoiceStep } from "@/lib/onboardingNarration";
 import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
 import { useTranslation } from "react-i18next";
-import { dictLang, langLabel } from "@/i18n/dicts";
+import { LanguageSelect } from "@/components/LanguageSelect";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   Card,
@@ -37,16 +37,6 @@ import { TITLE_PAGE } from "@/lib/titles";
 
 // Réglages du premier lancement (voix, nom du pilote) : chargés à la demande.
 const SetupPreferences = lazy(() => import("@/components/onboarding/SetupPreferences"));
-
-const LANGUAGES = [
-  { code: "fr", flag: "/flags/fr.png" },
-  { code: "en", flag: "/flags/gb.png" },
-  { code: "es", flag: "/flags/es.png" },
-  { code: "de", flag: "/flags/de.png" },
-  { code: "it", flag: "/flags/it.png" },
-  { code: "pt", flag: "/flags/br.png" },
-  { code: "pt-PT", flag: "/flags/pt.png" },
-];
 
 type Step =
   | "idle"
@@ -187,26 +177,8 @@ export function Onboarding() {
           {step === "idle" && <p className="text-sm text-muted-foreground">{t("onboarding.autoDetect")}</p>}
           {/* Langue d'abord : tout l'assistant (et la voix à télécharger) en dépend. */}
           {step === "idle" && (
-            <div className="flex flex-wrap justify-center gap-1 pt-1" role="radiogroup" aria-label={t("config.language")}>
-              {LANGUAGES.map((l) => {
-                const on = dictLang(i18n.language ?? "") === l.code;
-                return (
-                  <button
-                    key={l.code}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => void i18n.changeLanguage(l.code)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
-                      on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground hover:bg-muted/50",
-                    )}
-                  >
-                    <img src={l.flag} alt="" className="h-3 w-auto rounded-[2px]" />
-                    {langLabel(l.code, i18n.language ?? "")}
-                  </button>
-                );
-              })}
+            <div className="flex justify-center pt-1">
+              <LanguageSelect native className="h-9 w-60" />
             </div>
           )}
         </div>

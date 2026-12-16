@@ -11,6 +11,7 @@
  * my best lap », « my gap every lap » ou « change all tyres » gardent leur chemin.
  */
 
+import { latinRx, latinize } from "@/lib/latinize";
 import type { LapPref } from "./prefs";
 
 const lng = (lang: string) => (lang || "en").slice(0, 2).toLowerCase();
@@ -75,6 +76,34 @@ const WORDS: Record<string, Words> = {
     best: /\b(?:melhor|melhores|recordes?|pb)\b/,
     every: /\b(?:cada|toda|todas|todo|todos|tudo)\b/,
     filler: "sim ok nao entao eh so somente apenas em a o as os meu meus minha minhas seus teus de eu quero queria prefiro me da diz dime fala tempo tempos volta voltas vez pessoal pessoais por favor obrigado obrigada e para",
+  },
+  ru: {
+    not: latinRx("\\bне (?:на |после )?(?:(?:кажд\\w+|все) (?:круг\\w*|раз|времена)|(?:только )?(?:мои )?лучш\\w+)(?=\\s|$)", "g"),
+    auto: latinRx("\\bкак (?:раньше|обычно|всегда|сейчас|прежде|было)\\b"),
+    none: latinRx("\\b(?:никак\\w+|ничего|никогда|нисколько|нет спасибо|не (?:надо|нужно|говори|хочу)|вообще не (?:надо|нужно)|без (?:времени|времен))\\b"),
+    best: latinRx("\\b(?:лучш\\w+|рекорд\\w*|pb|быстрейш\\w+|самый быстрый|самые быстрые)\\b"),
+    every: latinRx("\\b(?:кажд\\w+|все|всех|любой)\\b"),
+    filler: latinize(
+      "да ок окей нет ну э так тогда лучше только лишь просто на в по после и мне мои мой мое моих моем твои я хочу хотел хотела бы давай говори скажи сообщай называй предпочитаю пусть будет это круг круга круге круги кругов время времена времен раз личный личные личных лично пожалуйста спасибо шеф а вообще для",
+    ),
+  },
+  pl: {
+    not: /\bnie (?:na |po |co )?(?:(?:kazd\w+|wszystkie|co) (?:okrazeni\w*|kolk\w+|czasy|raz\w*)|(?:tylko )?(?:moje )?najleps\w+)(?=\s|$)/g,
+    auto: /\b(?:jak|tak jak) (?:wczesniej|zwykle|zawsze|teraz|dotychczas|przedtem|bylo)\b/,
+    none: /\b(?:zadn\w+|nic|nigdy|wcale|nie dziekuje|nie dzieki|nie (?:chce|trzeba|podawaj|mow)|bez czasow)\b/,
+    best: /\b(?:najleps\w+|rekord\w*|pb|najszybs\w+|zyciow\w+)\b/,
+    every: /\b(?:kazd\w+|wszystkie|wszystko|co (?:okrazenie|kolko))\b/,
+    filler:
+      "tak ok okej nie no to wiec dobra tylko jedynie po prostu na w po i mi moje moj moja moich twoje ja chce chcialbym chcialabym wole poprosze podawaj mow daj powiedz niech bedzie okrazenie okrazenia okrazeniu okrazen kolko kolka kolku czas czasy czasow raz razem osobiste osobisty prosze dzieki dziekuje szefie a mnie dla",
+  },
+  nl: {
+    not: /\bniet (?:na |in |bij )?(?:(?:elke|iedere|alle) (?:ronden?|rondes|rondjes?|keer|tijden)|(?:alleen |enkel )?(?:de |het |mijn )?beste?)\b/g,
+    auto: /\b(?:zoals|net als) (?:eerder|anders|altijd|nu|voorheen|gewoonlijk|gewoon|vroeger|daarvoor|normaal)\b/,
+    none: /\b(?:geen(?: enkele?)?|niks|niets|nooit|nee (?:bedankt|dank je|dankjewel)|helemaal niet|hoeft niet|niet nodig|zonder tijden)\b/,
+    best: /\b(?:beste?|snelste|records?|pb|pr)\b/,
+    every: /\b(?:elke?|iedere?|alle|allemaal|alles|altijd)\b/,
+    filler:
+      "ja oke ok okay nee neen nou uh eh dus dan maar alleen enkel slechts gewoon liever graag de het een 1 mijn mij me ik wil zou willen heb hebben geef zeg meld noem doe na in van bij op voor en om ronde ronden rondes rondje rondjes rondetijd rondetijden tijd tijden keer persoonlijke persoonlijk alsjeblieft aub bedankt dank je dankjewel maat hoor",
   },
 };
 

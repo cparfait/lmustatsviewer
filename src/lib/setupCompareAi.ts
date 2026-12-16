@@ -32,7 +32,7 @@ export const MAX_DIFF_LINES = 200;
 /** « full » : chaque écart expliqué ; « short » : synthèse de 250 mots (ancien mode). */
 export type CompareDetail = "full" | "short";
 
-const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese" };
+const LANG_NAME: Record<string, string> = { fr: "French", en: "English", es: "Spanish", de: "German", it: "Italian", pt: "Brazilian Portuguese", ru: "Russian", pl: "Polish", nl: "Dutch" };
 
 /**
  * Valeur à citer : celle qu'affiche le jeu (« P3 », « 7.0 deg »), seule, pour que
@@ -147,6 +147,24 @@ const LEXICON: Record<string, string> = {
     "toe-in = convergência, toe-out = divergência, brake bias = balanço de freio, traction control = controle de tração (TC), " +
     "differential = diferencial, rear wing = asa traseira, corner entry = entrada de curva, mid-corner = meio de curva, " +
     "exit = saída de curva, grip = aderência, tyre pressure = pressão dos pneus, gear ratio = relação de marcha",
+  ru:
+    "understeer = недостаточная поворачиваемость, oversteer = избыточная поворачиваемость, downforce = прижимная сила, drag = лобовое сопротивление, anti-roll bar = стабилизатор, " +
+    "ride height = клиренс, spring = пружина, damper = амортизатор, bump = сжатие, rebound = отбой, camber = развал, " +
+    "toe-in = положительное схождение, toe-out = отрицательное схождение, brake bias = баланс тормозов, traction control = трекшн-контроль (TC), " +
+    "differential = дифференциал, rear wing = заднее антикрыло, corner entry = вход в поворот, mid-corner = середина поворота, " +
+    "exit = выход из поворота, grip = сцепление, tyre pressure = давление в шинах, gear ratio = передаточное число",
+  pl:
+    "understeer = podsterowność, oversteer = nadsterowność, downforce = docisk aerodynamiczny, drag = opór aerodynamiczny, anti-roll bar = stabilizator, " +
+    "ride height = prześwit, spring = sprężyna, damper = amortyzator, bump = kompresja, rebound = odbicie, camber = pochylenie koła, " +
+    "toe-in = zbieżność, toe-out = rozbieżność, brake bias = balans hamulców, traction control = kontrola trakcji (TC), " +
+    "differential = mechanizm różnicowy, rear wing = tylne skrzydło, corner entry = wejście w zakręt, mid-corner = środek zakrętu, " +
+    "exit = wyjście z zakrętu, grip = przyczepność, tyre pressure = ciśnienie w oponach, gear ratio = przełożenie biegu",
+  nl:
+    "understeer = onderstuur, oversteer = overstuur, downforce = downforce, drag = luchtweerstand, anti-roll bar = stabilisatorstang, " +
+    "ride height = rijhoogte, spring = veer, damper = demper, bump = ingaande demping, rebound = uitgaande demping, camber = camber, " +
+    "toe-in = toespoor, toe-out = uitspoor, brake bias = rembalans, traction control = tractiecontrole (TC), " +
+    "differential = differentieel, rear wing = achtervleugel, corner entry = insturen, mid-corner = midden van de bocht, " +
+    "exit = uitkomen van de bocht, grip = grip, tyre pressure = bandendruk, gear ratio = overbrengingsverhouding",
 };
 
 export function lexiconText(lang: string): string {

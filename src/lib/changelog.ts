@@ -329,12 +329,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "app",
             text: {
-              en: "Navigation: Ctrl+K opens any page, session or setting.",
-              fr: "Navigation : Ctrl+K mène à n'importe quelle page, séance récente ou réglage.",
-              es: "Navegación: Ctrl+K abre cualquier página, sesión reciente o ajuste.",
-              de: "Navigation: Strg+K öffnet jede Seite, letzte Sitzung oder Einstellung.",
-              it: "Navigazione: Ctrl+K apre qualsiasi pagina, sessione recente o impostazione.",
-              pt: "Navegação: Ctrl+K abre qualquer página, sessão recente ou ajuste.",
+              en: "Navigation: Ctrl+K opens any page, session or setting. The top menu stays whole, even in a small window. Display size from 100 to 150% in Config.",
+              fr: "Navigation : Ctrl+K mène à n'importe quelle page, séance récente ou réglage. Le menu du haut reste entier, même dans une petite fenêtre. Taille de l'affichage de 100 à 150 % dans Config.",
+              es: "Navegación: Ctrl+K abre cualquier página, sesión reciente o ajuste. El menú superior se ve entero, incluso en una ventana pequeña. Tamaño de la interfaz del 100 al 150 % en Configuración.",
+              de: "Navigation: Strg+K öffnet jede Seite, letzte Sitzung oder Einstellung. Das obere Menü bleibt vollständig, auch im kleinen Fenster. Anzeigegröße von 100 bis 150 % in den Einstellungen.",
+              it: "Navigazione: Ctrl+K apre qualsiasi pagina, sessione recente o impostazione. Il menu in alto resta intero, anche in una finestra piccola. Dimensione dell'interfaccia dal 100 al 150% nelle impostazioni.",
+              pt: "Navegação: Ctrl+K abre qualquer página, sessão recente ou ajuste. O menu do topo fica inteiro, mesmo em uma janela pequena. Tamanho da interface de 100 a 150% nas configurações.",
             },
           },
           {

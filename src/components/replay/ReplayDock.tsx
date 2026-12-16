@@ -177,7 +177,7 @@ export function ReplayDock() {
           type="button"
           aria-label={t("gameReplay.dockOpen")}
           onClick={() => setClosed(false)}
-          className="fixed bottom-4 left-4 z-50 inline-flex h-10 items-center gap-2 rounded-full border border-border bg-background/95 px-3 text-xs font-semibold shadow-lg backdrop-blur transition-colors hover:bg-accent"
+          className="fixed bottom-4 left-4 z-50 inline-flex h-10 items-center gap-2 rounded-full border-2 border-primary bg-card px-3 text-xs font-semibold shadow-lg transition-colors hover:bg-accent"
         >
           <Clapperboard className="h-4 w-4 text-primary" />
           {t("gameReplay.dockTitle")}
@@ -196,7 +196,7 @@ export function ReplayDock() {
   const shown = (contacts.length > 0 ? contacts : incidents).slice(0, 60);
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 w-[min(960px,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-border bg-background/95 shadow-2xl backdrop-blur">
+    <div className="fixed bottom-4 left-1/2 z-50 w-[min(1120px,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border-2 border-primary bg-card shadow-[0_0_28px_-2px_color-mix(in_srgb,var(--color-primary)_60%,transparent)]">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Clapperboard className="h-4 w-4 shrink-0 text-primary" />
         <div className="min-w-0 max-w-[14rem]">

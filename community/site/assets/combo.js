@@ -1,5 +1,5 @@
 // Page combo circuit × classe : répartition, position d'un temps, classement, par voiture.
-/* global enhanceSelect, CMP_SVG, courseName, isModTrack, modLast, modBadge, meName, mePickHtml, bindPick, pickRows, setPageMeta, lbRowHtml, driverMarks, driversWord, classLabel, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
+/* global enhanceSelect, CMP_SVG, courseName, isModTrack, modLast, modBadge, meName, mePickHtml, bindPick, pickRows, setPageMeta, lbRowHtml, driverMarks, driversWord, classLabel, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, slugify, chrome, dataReady, driverName, filterBar, bindFilterBar */
 
 "use strict";
 /** Couleur de l'écart au 1er (comme l'app) : part du record ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
@@ -26,6 +26,92 @@ const parseTime = (txt) => {
   const n = +s;
   return Number.isFinite(n) && n > 20 ? n : null;
 };
+
+/**
+ * Zones de freinage (D-96). `o` : contour du tracé (points à pas constant, qui ne partent pas
+ * de la ligne) ; `b` : chiffres du serveur. La position relevée en piste (`b.mark`) cale les deux.
+ */
+function brakeHtml(o, b) {
+  const n = o.pts.length;
+  const P = (a) => {
+    const x = ((((a / o.m) * n) % n) + n) % n;
+    const i = Math.floor(x);
+    const [p, r] = [o.pts[i], o.pts[(i + 1) % n]];
+    return [p[0] + (r[0] - p[0]) * (x - i), p[1] + (r[1] - p[1]) * (x - i)];
+  };
+  const [md, mx, mz] = b.mark;
+  const here = [(mx - o.x0) * o.s, (-mz - o.y0) * o.s];
+  let at = 0;
+  let off = Infinity;
+  for (let a = 0; a < o.m; a += 2) {
+    const p = P(a);
+    const gap = Math.hypot(p[0] - here[0], p[1] - here[1]);
+    if (gap < off) { off = gap; at = a; }
+  }
+  // Repère à plus de 40 m du dessin : ce n'est pas ce tracé. Le tableau reste, pas la carte.
+  const fits = off / o.s <= 40;
+  const toMap = (d) => at + ((d - md) * o.m) / b.lap_m;
+  const seg = (from, to) => {
+    const steps = Math.max(1, Math.ceil((to - from) / 10));
+    return Array.from({ length: steps + 1 }, (_, i) => P(from + ((to - from) * i) / steps).map((v) => v.toFixed(1)).join(" ")).join(" L");
+  };
+  /** Virage où finit le freinage : le plus proche du relâchement, jamais avant l'appui. */
+  const cornerOf = (z) => {
+    if (!fits) return null;
+    let best = null;
+    let gap = 150;
+    for (const [a, num, name] of o.corners) {
+      const rel = (((a - toMap(z.at)) % o.m) + o.m) % o.m;
+      const g = Math.abs(rel - (z.end - z.at));
+      if (rel < o.m / 2 && g < gap) { gap = g; best = { num, name }; }
+    }
+    return best;
+  };
+  const zones = b.zones.map((z, i) => ({ ...z, i, c: cornerOf(z) }));
+  const label = (z) => [z.c?.num ? `T${z.c.num}` : z.i + 1, z.c?.name].filter(Boolean).join(" · ");
+  const pad = 14;
+  const map = !fits ? "" : `<svg class="bz-map" viewBox="${-pad} ${-pad} ${o.w + 2 * pad} ${o.h + 2 * pad}" aria-hidden="true">
+    <path class="track-line" d="M${o.pts.map((p) => p.join(" ")).join(" L")} Z"/>
+    ${zones.map((z) => `<g class="bz" data-z="${z.i}"><path class="bz-early" d="M${seg(toMap(z.early), toMap(z.at))}"/><path class="bz-on" d="M${seg(toMap(z.at), toMap(z.end))}"/></g>`).join("")}
+    ${zones.map((z) => {
+      const [p, r] = [P(toMap(z.at) - 8), P(toMap(z.at) + 8)];
+      const len = Math.hypot(r[0] - p[0], r[1] - p[1]) || 1;
+      const [cx, cy] = P(toMap(z.at));
+      // Numéro du côté extérieur du circuit (à l'opposé du centre).
+      let [nx, ny] = [-(r[1] - p[1]) / len, (r[0] - p[0]) / len];
+      if (nx * (cx - o.w / 2) + ny * (cy - o.h / 2) < 0) [nx, ny] = [-nx, -ny];
+      return `<text class="bz-n" data-z="${z.i}" x="${(cx + nx * 8).toFixed(1)}" y="${(cy + ny * 8).toFixed(1)}">${esc(z.c?.num ?? String(z.i + 1))}</text>`;
+    }).join("")}
+    <circle class="track-sf" cx="${P(toMap(0))[0].toFixed(1)}" cy="${P(toMap(0))[1].toFixed(1)}" r="2.6"/>
+  </svg>`;
+  return `<p class="sub">${esc(t("brakes.sub", { n: fmtNum(b.drivers) }))}</p>${map}
+    <div class="bz-scroll"><table class="bz-table"><thead><tr><th>${esc(t("brakes.corner"))}</th><th>${esc(t("brakes.speed"))} <small>km/h</small></th><th>${esc(t("brakes.dist"))}</th><th title="${esc(t("brakes.spreadTip"))}">${esc(t("brakes.spread"))}</th></tr></thead><tbody>
+    ${zones.map((z) => `<tr data-z="${z.i}"><td>${esc(label(z))}</td><td class="mono">${z.v_in} → ${z.v_min}</td><td class="mono">${z.end - z.at} m</td><td class="mono">${z.late - z.early} m</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+async function brakePanel(isMod) {
+  // Circuit de mod : certains gardent le nom de tracé du circuit qu'ils remplacent.
+  $("brakes").hidden = isMod;
+  if (isMod) return;
+  const body = $("brakesBody");
+  const msg = (title, text) => { body.innerHTML = `<div class="bz-wait">${title ? `<b>${esc(title)}</b>` : ""}<span class="muted">${esc(text)}</span></div>`; };
+  if (!q.class) return msg("", t("brakes.pick"));
+  try {
+    const r = await fetch(`/assets/tracks/${slugify(q.course)}.json?v=1`);
+    const o = r.ok ? await r.json() : null;
+    const b = o && (await api("combos/brakes", { course: q.course, class: q.class, car: q.car, m: o.m }));
+    if (!b) { $("brakes").hidden = true; return; }
+    if (!b.zones.length) return msg(t("brakes.wait"), t("brakes.waitD", { n: Math.min(b.drivers, b.min_drivers), min: b.min_drivers }));
+    body.innerHTML = brakeHtml(o, b);
+    // Survol d'une ligne : sa zone ressort sur la carte, et inversement.
+    const light = (z) => body.querySelectorAll("[data-z]").forEach((e) => e.classList.toggle("lit", e.dataset.z === z));
+    body.addEventListener("pointerover", (e) => light(e.target.closest("[data-z]")?.dataset.z));
+    body.addEventListener("pointerleave", () => light(undefined));
+  } catch {
+    msg("", t("offline"));
+  }
+}
 
 chrome();
 // Squelettes de chargement retirés dès que les données (ou l'erreur) arrivent.
@@ -57,7 +143,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   $("headClass").innerHTML = q.class ? classBadge(q.class) : `<span class="cls cls-all">${esc(t("f.allClasses"))}</span>`;
   $("subtitle").textContent = !isMod && q.track !== q.course ? q.track : "";
   if (q.class) document.getElementById("combo").dataset.cls = classKey(q.class);
-  $("brakeMap").innerHTML = trackSvg(course, 6);
+  void brakePanel(isMod);
 
   // Barre de filtres (comme dans l'app). La liste des voitures vient du combo SANS filtre voiture.
   const tracks = [...new Set(combos.map((c) => c.track))].sort((a, b) => modLast(a, b) || a.localeCompare(b));

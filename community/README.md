@@ -322,12 +322,11 @@ Captures de la vitrine (`assets/img/shots/<nom>-light|dark.png`) : depuis `commu
 `powershell -ExecutionPolicy Bypass -File ../site-tools/capture-set.ps1 -Theme dark` (guide écran
 par écran), puis `-Theme light`.
 
-Contours des circuits (`site/assets/tracks.js`) : générés à partir de la télémétrie du jeu,
-par tracé exact (un tour complet enregistré suffit) :
+Tracés (`site/assets/tracks/<tracé>.json`, carte des freinages D-96) : générés depuis la géométrie
+du jeu, avec les virages officiels de l'app. Depuis la racine du dépôt :
 
 ```sh
-pip install duckdb
-python scripts/tracks-from-telemetry.py "<LMU>/UserData/Telemetry" site/assets/tracks.js
+node community/node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.app.json community/scripts/tracks-from-game.mts <dossier des g_*.json>
 ```
 
 Après toute modification du site, incrémenter le `?v=` des liens CSS/JS dans les pages HTML.

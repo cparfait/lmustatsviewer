@@ -107,6 +107,17 @@ export const CHANGELOG: ChangelogEntry[] = [
             },
           },
           {
+            theme: "telemetry",
+            text: {
+              en: "Community braking zones: on the site, a map of where drivers brake. The app sends a few figures from your best lap if you share.",
+              fr: "Zones de freinage de la communauté : sur le site, la carte des freinages. L'app envoie quelques chiffres de ton meilleur tour si tu partages.",
+              es: "Zonas de frenada de la comunidad: en la web, un mapa de las frenadas. La app envía unos datos de tu mejor vuelta si compartes.",
+              de: "Bremszonen der Community: auf der Website eine Karte der Bremspunkte. Die App sendet ein paar Werte deiner besten Runde, wenn du teilst.",
+              it: "Zone di frenata della community: sul sito, la mappa delle frenate. L'app invia pochi dati del tuo giro migliore se condividi.",
+              pt: "Zonas de frenagem da comunidade: no site, um mapa das frenagens. O app envia alguns dados da sua melhor volta se você compartilhar.",
+            },
+          },
+          {
             theme: "engineer",
             text: {
               en: "Corner names: the engineer says the real name (Tosa, Arnage…), or the number if there is none. Ask him about a corner by name or number.",

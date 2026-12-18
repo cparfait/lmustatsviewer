@@ -5847,7 +5847,7 @@ export default {
   },
   community: {
     shareTitle: "Share my best laps",
-    shareDesc: "Your best valid lap from each session joins the community leaderboards, with a summary of your pit stops, fuel use, tyre wear and warm-up. Off by default: nothing leaves without your consent.",
+    shareDesc: "Your best valid lap from each session joins the community leaderboards, with a summary of your pit stops, fuel use, tyre wear and warm-up, and your braking points. Off by default: nothing leaves without your consent.",
     statSent: "Sessions shared",
     statPending: "Waiting to be sent",
     statLast: "Last sent",
@@ -5920,7 +5920,7 @@ export default {
     recordTitle: "New personal best: share it?",
     recordHook: "{{time}} at {{track}} ({{cls}}): your best lap so far.",
     teaserDrivers: "Compare yourself with {{count}} LMU drivers, track by track.",
-    activateIntro: "We send your best laps, past ones included, your pace, your driving aids and a summary of your pit stops, fuel use, tyre wear and warm-up. Other drivers see your LMU name, your country and your Steam avatar; your Steam ID is stored too. You can go anonymous or delete everything whenever you want, in Config.",
+    activateIntro: "We send your best laps, past ones included, your pace, your driving aids and a summary of your pit stops, fuel use, tyre wear and warm-up, and your braking points. Other drivers see your LMU name, your country and your Steam avatar; your Steam ID is stored too. You can go anonymous or delete everything whenever you want, in Config.",
     nameAs: "Name shown",
     anonPending: "Driver #···· (anonymous, tag assigned on activation)",
     later: "Later",

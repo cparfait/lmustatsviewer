@@ -275,6 +275,29 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       create index live_measures_combo_idx on live_measures (lower(track_course), car_class);
     `,
   },
+  {
+    id: 13,
+    name: "brake_laps",
+    sql: `
+      -- Zones de freinage (D-96) : le tour propre le plus rapide par joueur, tracé, voiture et
+      -- version du jeu. zones = [[début m, km/h, mini km/h, relâchement m], …].
+      -- mark = [distance m, x, z] : cale les distances sur le dessin du circuit.
+      create table brake_laps (
+        install_id uuid not null references installs(id) on delete cascade,
+        track_course text not null,
+        car_class text not null,
+        car_model text not null,
+        game_minor text not null,
+        measured_on date not null,
+        lap_s real not null,
+        lap_m real not null,
+        mark real[] not null,
+        zones jsonb not null,
+        primary key (install_id, track_course, car_class, car_model, game_minor)
+      );
+      create index brake_laps_combo_idx on brake_laps (lower(track_course), car_class);
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

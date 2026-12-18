@@ -266,6 +266,11 @@ export async function exportInstall(db: Db, install: Install) {
      from live_measures where install_id = $1 order by measured_on desc`,
     [install.id],
   );
+  const brake_laps = await db.query(
+    `select track_course, car_class, car_model, game_minor, measured_on::text as measured_on, lap_s, lap_m, mark, zones
+     from brake_laps where install_id = $1 order by measured_on desc`,
+    [install.id],
+  );
   return {
     install_id: install.id,
     tag: install.tag,
@@ -278,6 +283,7 @@ export async function exportInstall(db: Db, install: Install) {
     rival_opt_in: profile?.rival_opt_in ?? false,
     rival_weeks,
     live_measures,
+    brake_laps,
     sessions,
   };
 }

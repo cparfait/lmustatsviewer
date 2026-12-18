@@ -114,6 +114,7 @@ Unité = **résumé de session**, une par session où le joueur a au moins un to
   alimenter l'étape 2.
 
 - `race` (facultatif, D-93) : résumé des arrêts, de la conso et de l'usure, calculé sur le PC.
+- Freinages (D-96) : à part, par `POST /measures` (champ `brakes`), meilleur tour seulement.
 
 ## 4. Validation et anti-abus (serveur)
 
@@ -188,6 +189,7 @@ Implémentée au lot 1 (`community/api`, détail dans `community/README.md`) :
 | GET | `/api/v1/combos` | Liste des combos (version la plus récente de chacun) |
 | GET | `/api/v1/combos/detail?track=&course=&class=[&version=&aids=clean\|all&conditions=dry\|wet]` | n pilotes, `ranked` (n ≥ 20), meilleur, p1…p90, histogramme (pas 0,5 s), par voiture, versions, tours valides |
 | GET | `/api/v1/combos/race?course=&class=` | Données de course (D-93) : perte au stand, temps de voie, chauffe, conso, énergie et usure par voiture, 3 pilotes au moins |
+| GET | `/api/v1/combos/brakes?course=&class=&car=&m=` | Zones de freinage (D-96), 3 pilotes au moins ; `m` = longueur attendue du tour |
 | POST | `/api/v1/measures` | Mesures en direct (D-93) : temps de voie, chauffe, énergie ; jeton et `Content-Digest`, 50 au plus par envoi |
 | GET | `/api/v1/combos/leaderboard?…&limit=&offset=` | Classement (rang « compétition »), pilote `{ name \| null, tag, homonym }` |
 | GET | `/api/v1/combos/position?…&time=` | Rang, top %, écarts au meilleur et à la médiane d'un temps |
@@ -297,7 +299,7 @@ bord plutôt que de page marketing.
 5. **Profil public** (seulement si nom public activé) : progression, circuits favoris.
 6. Confidentialité, À propos, Télécharger.
 
-Étape 2 : la carte du circuit avec les **zones de freinage communautaires**, colorées par
+Étape 2 (faite, D-96, page combo) : la carte du circuit avec les **zones de freinage communautaires**, colorées par
 classe — l'effet « waouh » et la réponse visible au problème des fiches tierces.
 
 **Partage** : une image d'aperçu générée par page (« Road Atlanta · GT3 · top 12 % »), pour que

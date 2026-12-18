@@ -27,6 +27,19 @@
 
 📋 Prochaine étape : pousser et déployer le site, après accord de Cris.
 
+### 2026-12-18 (site et app) — Zones de freinage de la communauté (D-96)
+
+- ✅ Demande de Cris : le panneau « Bientôt » de la page combo devient une vraie carte des freinages, avec un tableau (virage, vitesse, distance, écart entre pilotes). Léger : un seul tour gardé, moins de 1 Ko, quelle que soit la durée de la course.
+- ✅ App : `brakeZones.ts` relève les freinages de chaque tour propre, sans le coach ni l'enregistrement du jeu. Envoi par le canal des mesures en direct (D-93). Textes du partage (10 langues) et FAQ du site (9) complétés.
+- ✅ Serveur : migration 13 `brake_laps`, `GET /combos/brakes`. Export et effacement des données du joueur couverts.
+- ❌ Défaut évité : la géométrie du jeu ne part pas de la ligne (Spa 836 m, Le Mans 1 030 m, Monza 1 470 m). Calage par une position relevée en piste ; contrôlé avec les fiches de virages et les tracés livrés (15 m d'écart au plus).
+- ✅ 38 tracés, un petit fichier chacun (3 Ko) ; `tracks.js` et `tracks-from-telemetry.py`, devenus inutiles, retirés.
+- ✅ Page vue au navigateur avec des pilotes inventés (Spa, Le Mans) : bureau, mobile, pas assez de tours, toutes classes.
+- ⚠️ Pas essayé en piste ni avec de vraies données. Variantes sans fiche officielle : zones sans numéro de virage.
+- ⏳ Ni commité ni déployé.
+
+📋 Prochaine étape : déployer le serveur **avant** de publier la 1.2.1, puis rouler trois tours propres et vérifier l'envoi.
+
 ### 2026-12-18 (site) — Classements : colonnes Classe et Pilote aérées
 
 - ✅ Demande de Cris. Vue « Par circuit » : au-delà de 1400 px de large, Classe (112 → 190 px max) et Pilote du record (210 → 360 px max) prennent une part de la place laissée à Voiture. `site.css?v=100`.

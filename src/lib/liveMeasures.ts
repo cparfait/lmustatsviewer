@@ -1,10 +1,11 @@
 /**
  * Mesures faites en direct et absentes des fichiers de résultats (D-93) : temps de voie,
- * chauffe des pneus, énergie virtuelle par tour. Gardées ici par circuit × voiture ; la
+ * chauffe des pneus, énergie virtuelle par tour, zones de freinage (D-96). Gardées ici par circuit × voiture ; la
  * synchro communautaire (`community.rs`) les envoie si le partage est actif, après les
  * avoir rattachées à une séance du jeu (version, tracé, modèle de voiture).
  */
 import { config } from "@/lib/api";
+import type { BrakeLap } from "@/lib/brakeZones";
 
 export interface LiveMeasure {
   track: string;
@@ -16,6 +17,8 @@ export interface LiveMeasure {
   warm?: number;
   /** Énergie par tour (fraction), en x1. */
   energy?: number;
+  /** Freinages du tour le plus rapide. */
+  brakes?: BrakeLap;
 }
 
 const KEY = "live_measures_map";
@@ -25,7 +28,7 @@ export const MEASURE_FRESH_S = 12 * 3600;
 const SAME = 0.02;
 
 const FIELDS = ["lane", "warm", "energy"] as const;
-type Values = Pick<LiveMeasure, (typeof FIELDS)[number]>;
+type Values = Pick<LiveMeasure, (typeof FIELDS)[number] | "brakes">;
 
 /** Fusionne une mesure ; rend `prev` tel quel si elle n'apporte rien. */
 export function mergeMeasure(
@@ -44,6 +47,10 @@ export function mergeMeasure(
     const old = fresh?.[k];
     if (old != null && Math.abs(old - v) <= SAME * old) continue;
     out[k] = Math.round(v * 10_000) / 10_000;
+    changed = true;
+  }
+  if (x.brakes && !(fresh?.brakes && fresh.brakes.lap_s <= x.brakes.lap_s)) {
+    out.brakes = x.brakes;
     changed = true;
   }
   return changed ? out : prev;

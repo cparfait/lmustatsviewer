@@ -17,6 +17,8 @@ import { buildAnswer } from "@/lib/spotter";
 import { engineer } from "@/lib/engineer/state";
 import { expectedUse, withExpected } from "@/lib/engineer/expected";
 import { mergeMeasure, MEASURE_FRESH_S } from "@/lib/liveMeasures";
+import { BrakeLapRecorder, brakeZones, type BrakeLap } from "@/lib/brakeZones";
+import type { CoachFrame } from "@/lib/coach/frame";
 import { RadioPolicy, qualiFlyingLap, type PolicyCtx } from "@/lib/engineer/policy";
 import { RadioArbiter, type Candidate } from "@/lib/engineer/arbiter";
 import { applyLapPref, lapBudgetExempt, parseLapPrefs, questionDue, sessionKind } from "@/lib/engineer/prefs";
@@ -443,6 +445,63 @@ export function run(): void {
     const m3 = mergeMeasure(m2, "Spa", "BMW #32:LM", { warm: 5 }, 1200 + MEASURE_FRESH_S);
     ok(m3?.lane === undefined && m3?.warm === 5, "trop vieux : on repart à neuf");
     ok(mergeMeasure(m2, "Spa", "BMW #32:LM", { lane: Number.NaN }, 1300) === m2, "valeur invalide ignorée");
+
+    // Freinages : seul le tour le plus rapide est gardé.
+    const bl = (lap_s: number): BrakeLap => ({ lap_s, lap_m: 5000, mark: [505, 1, 2], zones: [[600, 250, 90, 700]] });
+    const b1 = mergeMeasure(m2, "Spa", "BMW #32:LM", { brakes: bl(120) }, 1300);
+    ok(b1?.brakes?.lap_s === 120 && b1?.lane === 24, "freinages ajoutés aux autres mesures");
+    ok(mergeMeasure(b1, "Spa", "BMW #32:LM", { brakes: bl(121) }, 1400) === b1, "tour plus lent : rien à écrire");
+    eq(mergeMeasure(b1, "Spa", "BMW #32:LM", { brakes: bl(119) }, 1400)?.brakes?.lap_s, 119, "tour plus rapide : remplace");
+  }
+
+  section("zones de freinage (D-96)");
+  {
+    // Tour de synthèse : 5 000 m, freinages à 1 000 m (250 → 90) et 3 000 m (200 → 120), effleurement à 4 000 m.
+    const at = (d: number): [number, number] => {
+      if (d >= 1000 && d < 1120) return [250 - ((d - 1000) / 120) * 160, d >= 1050 && d < 1060 ? 0 : 80];
+      if (d >= 3000 && d < 3080) return [200 - ((d - 3000) / 80) * 80, 60];
+      if (d >= 4000 && d < 4010) return [199, 10];
+      if (d >= 1120 && d < 1600) return [90 + ((d - 1120) / 480) * 110, 0];
+      return [d < 1000 ? 250 : d < 3000 || d > 3400 ? 200 : 120 + ((d - 3080) / 320) * 80, 0];
+    };
+    /** Roule `laps` tours à 20 Hz et rend les tours relevés. */
+    const drive = (laps: number, o: { pit?: boolean; invalid?: boolean; wet?: number } = {}) => {
+      const rec = new BrakeLapRecorder();
+      const got: BrakeLap[] = [];
+      let last = 0;
+      for (let lap = 0; lap <= laps; lap++) {
+        let d = 2;
+        let time = 0.05;
+        while (d < 5000) {
+          const [speed, brake] = at(d);
+          const frame = { track: "T", carModel: "C", lapNum: lap, lapTime: time, lastLapTime: last, dist: d, speed, brake, inPits: !!o.pit && d < 50, yellow: false, lapInvalidated: !!o.invalid } as CoachFrame;
+          const r = rec.push({ frame, trackLen: 5000, wetness: o.wet ?? 0, pos: { dist: d, x: d, z: -d } });
+          if (r) got.push(r);
+          d += speed / 3.6 / 20;
+          time += 0.05;
+          if (lap === laps && d > 100) break;
+        }
+        last = time;
+      }
+      return got;
+    };
+    const one = drive(1);
+    eq(one.length, 1, "un tour propre = un relevé");
+    const z = one[0]?.zones ?? [];
+    eq(z.length, 2, "deux freinages, l'effleurement est ignoré, la pédale relâchée un instant ne coupe pas");
+    ok(Math.abs(z[0][0] - 1000) <= 4 && z[0][1] === 250 && Math.abs(z[0][2] - 90) <= 4, `1er freinage (${z[0]})`);
+    ok(one[0].mark[0] >= 500 && one[0].mark[0] <= 505 && one[0].mark[1] === one[0].mark[0], "repère de position vers 500 m");
+    eq(drive(1, { pit: true }).length, 0, "tour passé par les stands : rien");
+    eq(drive(1, { invalid: true }).length, 0, "tour annulé : rien");
+    eq(drive(1, { wet: 0.5 }).length, 0, "piste humide : rien");
+    ok(JSON.stringify(one[0]).length < 200, "moins de 200 octets pour deux zones");
+    // Course de 12 h (360 tours) : le relevé gardé ne grossit pas.
+    let kept: ReturnType<typeof mergeMeasure>;
+    for (const b of drive(360)) kept = mergeMeasure(kept, "T", "C", { brakes: b }, 1000);
+    ok(JSON.stringify(kept).length < 300, `course longue : ${JSON.stringify(kept).length} octets gardés`);
+    const many = { d: [] as number[], s: [] as number[], b: [] as number[] };
+    for (let i = 0; i < 30; i++) for (let k = 0; k < 40; k++) { many.d.push(i * 400 + k * 10 + 1); many.s.push(k < 10 ? 200 : k < 20 ? 200 - (k - 9) * 10 : 200); many.b.push(k >= 10 && k < 20 ? 80 : 0); }
+    eq(brakeZones(many.d, many.s, many.b).length, 0, "relevé incohérent (30 freinages) : écarté");
   }
 
   section("ai.knowledge");

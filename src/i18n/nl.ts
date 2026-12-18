@@ -5990,7 +5990,7 @@ export default {
   },
   community: {
     shareTitle: "Mijn snelste ronden delen",
-    shareDesc: "Je snelste geldige ronde van elke sessie komt in de community-ranglijsten, met een samenvatting van je pitstops, verbruik en banden (slijtage, opwarmen). Standaard uit: er verlaat niets je pc zonder jouw toestemming.",
+    shareDesc: "Je snelste geldige ronde van elke sessie komt in de community-ranglijsten, met een samenvatting van je pitstops, verbruik en banden (slijtage, opwarmen), en je rempunten. Standaard uit: er verlaat niets je pc zonder jouw toestemming.",
     statSent: "Gedeelde sessies",
     statPending: "Wacht op verzending",
     statLast: "Laatst verzonden",
@@ -6063,7 +6063,7 @@ export default {
     recordTitle: "Nieuw persoonlijk record: delen?",
     recordHook: "{{time}} op {{track}} ({{cls}}): je snelste ronde tot nu toe.",
     teaserDrivers: "Vergelijk jezelf met {{count}} LMU-rijders, circuit voor circuit.",
-    activateIntro: "We versturen je snelste ronden, ook de oudere, je tempo, je rijhulpen en een samenvatting van je pitstops, verbruik en banden (slijtage, opwarmen). Andere rijders zien je LMU-naam, je land en je Steam-avatar; je Steam-ID wordt ook bewaard. Je kunt anoniem worden of alles verwijderen wanneer je wilt, in Config.",
+    activateIntro: "We versturen je snelste ronden, ook de oudere, je tempo, je rijhulpen en een samenvatting van je pitstops, verbruik en banden (slijtage, opwarmen), en je rempunten. Andere rijders zien je LMU-naam, je land en je Steam-avatar; je Steam-ID wordt ook bewaard. Je kunt anoniem worden of alles verwijderen wanneer je wilt, in Config.",
     nameAs: "Getoonde naam",
     anonPending: "Rijder #···· (anoniem, tag wordt bij activering toegekend)",
     later: "Later",

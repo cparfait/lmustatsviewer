@@ -36,6 +36,7 @@ import { useStreamEvents } from "@/lib/raceEvents";
 import { BoxDebriefCard } from "@/components/BoxDebriefCard";
 import { useCoachVoice } from "@/lib/useCoachVoice";
 import { useCornerCoach } from "@/lib/useCornerCoach";
+import { useBrakeZones } from "@/lib/useBrakeZones";
 import { useChassisMeasure } from "@/lib/chassis/useChassisMeasure";
 import { useRaceInsights } from "@/lib/insights/useRaceInsights";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
@@ -137,6 +138,8 @@ export default function App() {
   useRadioFeedback();
   // Programme d'essais : préparation de course cochée toute seule (circuit × voiture).
   useRacePrep();
+  // Zones de freinage des tours propres (carte de la communauté).
+  useBrakeZones();
   // Événements de piste (incidents sur la carte, temps forts des sessions).
   useLiveEvents();
   // Setup « Balanced » du jeu chargé : gardé comme base neutre (setup complet du Coach IA).

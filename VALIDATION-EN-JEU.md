@@ -154,7 +154,7 @@ Essais libres solo, 3-4 tours propres chacun, télémétrie du jeu activée, pag
 **3. Ce que je fais ensuite avec ces fichiers**
 - `ohne_speed.ts` : `TRACK_MAP` (TrackVenue) et `COURSE_MAP` (tracé court ≠ GP, jamais la référence de l'autre), dès que la feuille OhneSpeed couvre les circuits.
 - Tracés embarqués : `src-tauri/src/data/tracks/*.json` + `BUNDLED_TRACKS` dans `live.rs` (⚠️ à committer avec, sinon la compilation casse).
-- Site : `python community/scripts/tracks-from-telemetry.py "<LMU>/UserData/Telemetry" community/site/assets/tracks.js`, puis `?v=` et déploiement.
+- Site : tracé ajouté à `COURSES` de `community/scripts/tracks-from-game.mts`, puis régénération (cf. `community/README.md`) et déploiement.
 - `circuits.json` (liste `circuits` = noms exacts des dossiers de setups) et `FOLDER_ALIASES` de `forecast.ts`.
 - Détection des virages sur les vrais tracés (test `maps.suite.ts`). Noms de virages : seulement si une carte officielle colle au tracé du jeu.
 

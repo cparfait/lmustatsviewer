@@ -285,10 +285,6 @@ h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); letter-spacing: -.028em; }
 .og .txt .top { font-size: 2.2rem; font-weight: 900; color: #FFB400; letter-spacing: -.04em; }
 .og .brand-og { position: absolute; left: 6%; bottom: 10%; font-size: .72rem; color: #94A3BE; display: flex; align-items: center; gap: 6px; }
 
-.soon { position: relative; overflow: hidden; }
-.soon .veil { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(2px); }
-.soon .veil b { display: block; font-size: 1.05rem; margin-bottom: 6px; }
-.brake-dot { stroke: #0A0E1A; stroke-width: 1.5; }
 
 @media (max-width: 960px) {
   .counters, .kpis { grid-template-columns: repeat(2, 1fr); }
@@ -761,13 +757,25 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 .grid-2 { gap: 14px; margin-top: 14px; }
 .pcard { position: relative; }
 .pcard-h { position: relative; z-index: 2; }
-.pcard.soon .pcard-b { overflow: hidden; }
-.pcard.soon #brakeMap svg { max-height: 100%; }
 .pcard-h { margin: 0; padding: 7px 14px; background: color-mix(in srgb, var(--amber) 30%, var(--surface)); color: #a16207; font-size: .76rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 [data-theme="dark"] .pcard-h { background: color-mix(in srgb, var(--amber) 25%, var(--surface)); color: #fde047; }
 .pcard-b { padding: 14px 16px 16px; }
 .pcard-b > .sub { margin: 0 0 12px; font-size: .84rem; color: var(--muted); }
-.pcard.soon .veil { top: 33px; }
+/* Zones de freinage : rouge = freinage ; trait clair = là où freinent les plus prudents. */
+.bz-map { display: block; width: 100%; height: 230px; margin-bottom: 10px; }
+.bz-map .track-line { stroke-width: 2.6; stroke-opacity: .38; }
+.bz path { fill: none; stroke: #ef4444; stroke-linecap: round; stroke-linejoin: round; }
+.bz-on { stroke-width: 4; } .bz-early { stroke-width: 3; stroke-opacity: .35; }
+.bz.lit .bz-on { stroke-width: 6.5; }
+.bz-n { font-size: 7px; font-weight: 700; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+.bz-n.lit { font-size: 10px; }
+.bz-scroll { max-height: 300px; overflow: auto; }
+.bz-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.bz-table th { padding: 4px 6px; text-align: right; font-size: .68rem; color: var(--muted); font-weight: 600; }
+.bz-table td { padding: 4px 6px; text-align: right; border-top: 1px solid var(--border); white-space: nowrap; }
+.bz-table th:first-child, .bz-table td:first-child { text-align: left; white-space: normal; }
+.bz-table tr.lit td { background: color-mix(in srgb, #ef4444 14%, transparent); }
+.bz-wait { display: grid; gap: 6px; text-align: center; padding: 26px 10px; }
 @media (max-width: 760px) {
   .combo-head .combo-hero { padding: 10px 12px; gap: 10px; }
   .combo-head .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

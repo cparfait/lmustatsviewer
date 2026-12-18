@@ -65,6 +65,29 @@ export const RaceDataSchema = z
 
 export type RaceData = z.infer<typeof RaceDataSchema>;
 
+/** Zone de freinage : [début m, vitesse km/h, vitesse mini km/h, relâchement m]. */
+const BrakeZoneSchema = z
+  .tuple([
+    z.number().finite().min(0).max(30_000),
+    z.number().finite().min(20).max(450),
+    z.number().finite().min(0).max(450),
+    z.number().finite().min(0).max(30_000),
+  ])
+  .refine(([from, vIn, vMin, to]) => to >= from && vIn > vMin, "zone");
+
+/** Freinages du meilleur tour (D-96) : jamais la télémétrie, 25 zones au plus. */
+export const BrakeLapSchema = z
+  .object({
+    lap_s: z.number().finite().min(20).max(1800),
+    lap_m: z.number().finite().min(1000).max(30_000),
+    /** Repère : [distance m, x, z] d'une position relevée vers 500 m. */
+    mark: z.tuple([z.number().finite().min(400).max(700), z.number().finite().min(-50_000).max(50_000), z.number().finite().min(-50_000).max(50_000)]),
+    zones: z.array(BrakeZoneSchema).min(1).max(25),
+  })
+  .strict()
+  .refine((b) => b.zones.every((z, i) => z[3] <= b.lap_m * 1.02 && (i === 0 || z[0] >= b.zones[i - 1][3])), "order");
+export type BrakeLap = z.infer<typeof BrakeLapSchema>;
+
 /**
  * Mesures faites en direct par l'app, absentes des fichiers de résultats (D-93) : une
  * ligne par voiture, tracé et version du jeu, la dernière mesure remplace la précédente.
@@ -82,9 +105,11 @@ export const LiveMeasureSchema = z
     warmup_s: z.number().finite().gt(0).max(60).nullable(),
     /** Énergie virtuelle par tour (fraction), ramenée en x1. */
     energy_per_lap: z.number().finite().gt(0).lt(1).nullable(),
+    /** Absent des versions de l'app d'avant D-96. */
+    brakes: BrakeLapSchema.nullish(),
   })
   .strict()
-  .refine((m) => m.lane_s != null || m.warmup_s != null || m.energy_per_lap != null, "empty");
+  .refine((m) => m.brakes != null || m.lane_s != null || m.warmup_s != null || m.energy_per_lap != null, "empty");
 
 export type LiveMeasure = z.infer<typeof LiveMeasureSchema>;
 

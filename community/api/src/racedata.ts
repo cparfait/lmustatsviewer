@@ -9,6 +9,7 @@
  * perte au stand. Un joueur pèse 5 séances au plus par sujet ; il faut 3 pilotes.
  */
 import { LiveMeasureSchema, fixDoubleUtf8, gameMinor } from "../../shared/src/session.js";
+import { saveBrakeLap } from "./brakes.js";
 import type { Db } from "./db.js";
 
 /** Séances retenues par joueur et par sujet (un joueur ne fait pas la valeur). */
@@ -241,6 +242,13 @@ export async function saveMeasures(db: Db, installId: string, items: unknown[], 
     const p = LiveMeasureSchema.safeParse(raw);
     if (!p.success || Number.isNaN(Date.parse(p.data.measured_on)) || p.data.measured_on < "2023-01-01" || p.data.measured_on > limit) continue;
     const m = p.data;
+    const course = fixDoubleUtf8(m.track_course);
+    if (m.brakes)
+      await saveBrakeLap(db, { install: installId, course, carClass: m.car_class, car: m.car_model, version: gameMinor(m.game_version), day: m.measured_on }, m.brakes);
+    if (m.lane_s == null && m.warmup_s == null && m.energy_per_lap == null) {
+      stored++;
+      continue;
+    }
     await db.query(
       `insert into live_measures (install_id, track_course, car_class, car_model, game_minor, measured_on, lane_s, warmup_s, energy_per_lap)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -249,7 +257,7 @@ export async function saveMeasures(db: Db, installId: string, items: unknown[], 
          lane_s = coalesce(excluded.lane_s, live_measures.lane_s),
          warmup_s = coalesce(excluded.warmup_s, live_measures.warmup_s),
          energy_per_lap = coalesce(excluded.energy_per_lap, live_measures.energy_per_lap)`,
-      [installId, fixDoubleUtf8(m.track_course), m.car_class, m.car_model, gameMinor(m.game_version), m.measured_on, m.lane_s, m.warmup_s, m.energy_per_lap],
+      [installId, course, m.car_class, m.car_model, gameMinor(m.game_version), m.measured_on, m.lane_s, m.warmup_s, m.energy_per_lap],
     );
     stored++;
   }

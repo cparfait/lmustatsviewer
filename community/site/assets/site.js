@@ -1,6 +1,5 @@
 // Site lmu.cparfait.ovh (vitrine + classements) — socle commun (i18n, thème, en-tête, API, rendu).
 // Toute donnée venant des joueurs passe par esc() avant d'entrer dans le DOM.
-/* global TRACK_PATHS */
 "use strict";
 
 const I18N = {
@@ -38,7 +37,7 @@ const I18N = {
     "col.driver": "Pilote", "col.car": "Voiture", "col.time": "Temps", "col.gap": "Écart", "col.version": "Version", "col.date": "Date",
     "byCar.title": "Par voiture", "byCar.sub": "Du meilleur tour (début de barre) à la médiane (trait) de chaque modèle",
     "versions.title": "Versions du jeu", "versions.sub": "Chaque mise à jour et sa BoP ont leur propre classement",
-    "brakes.title": "Zones de freinage de la communauté", "brakes.soon": "Bientôt", "brakes.text": "Calculées à partir des tours partagés — jamais saisies à la main.",
+    "brakes.title": "Zones de freinage de la communauté", "brakes.sub": "Là où freinent {n} pilotes, sur leur tour le plus rapide.", "brakes.wait": "Pas encore assez de partages", "brakes.waitD": "{n} pilote sur {min} pour l'instant. Pour participer : version 1.2.1 de l'app au minimum, partage activé, puis un tour propre sur le sec.", "brakes.pick": "Choisissez une classe pour voir ses freinages.", "brakes.corner": "Virage", "brakes.speed": "Vitesse", "brakes.dist": "Distance", "brakes.spread": "Écart", "brakes.spreadTip": "Écart entre les pilotes qui freinent tôt et ceux qui freinent tard",
     "share.title": "Partager cette page", "share.copy": "Copier le lien", "share.copied": "Lien copié",
     "versions.all": "Toutes", "find.ph": "Trouver un pilote dans ce classement…", "find.none": "Aucun pilote de ce nom sur ce combo.", "find.matches": "Résultats : {n}", "search.ph": "Rechercher un pilote…", "search.none": "Aucun pilote trouvé", "search.combos": "{n} combos", "profile.kicker": "Fiche pilote", "profile.sub": "Son meilleur tour et son rang sur chaque combo (toutes versions)", "profile.none": "Pilote introuvable (il est peut-être anonyme).", "profile.positions": "Ses positions par combo", "profile.k.combos": "Combos roulés", "profile.k.ranked": "Définitifs (20+ pilotes)", "profile.k.records": "Records", "profile.k.podiums": "Podiums", "profile.k.best": "Meilleur classement", "col.where": "Où il se situe", "col.gapFirst": "Écart au 1er", "provisional.short": "provisoire ({n}/20)", "col.track": "Circuit", "col.class": "Classe", "col.rank": "Position", "col.top": "Top",
     "f.toggle": "Filtres", "search.open": "Rechercher un pilote", "f.circuit": "Circuit", "f.layout": "Tracé", "f.class": "Classe", "f.car": "Voiture", "f.session": "Session", "f.mode": "Mode", "f.version": "Version", "f.all": "Tous", "f.allF": "Toutes", "f.allClasses": "Toutes les classes", "trk.mod": "Non officiel", "trk.mods": "Circuits non officiels", "trk.modTip": "Un circuit non officiel (mod) est un circuit fait par des joueurs, à installer en plus de ceux du jeu.", "home.allClasses": "Classement du circuit, toutes classes", "f.race": "Course", "f.qualify": "Qualif", "f.practice": "Essais", "f.online": "En ligne", "f.offline": "Hors ligne", "f.latest": "Dernière", "f.several": "Plusieurs",
@@ -80,7 +79,7 @@ const I18N = {
     "col.driver": "Driver", "col.car": "Car", "col.time": "Time", "col.gap": "Gap", "col.version": "Version", "col.date": "Date",
     "byCar.title": "By car", "byCar.sub": "From best lap (start of bar) to median (tick) for each model",
     "versions.title": "Game versions", "versions.sub": "Each update and its BoP get their own leaderboard",
-    "brakes.title": "Community braking zones", "brakes.soon": "Coming soon", "brakes.text": "Computed from shared laps — never typed in by hand.",
+    "brakes.title": "Community braking zones", "brakes.sub": "Where {n} drivers brake, on their fastest lap.", "brakes.wait": "Not enough shared laps yet", "brakes.waitD": "{n} of {min} drivers so far. To take part: app version 1.2.1 or later, sharing on, then one clean lap in the dry.", "brakes.pick": "Pick a class to see its braking zones.", "brakes.corner": "Corner", "brakes.speed": "Speed", "brakes.dist": "Distance", "brakes.spread": "Spread", "brakes.spreadTip": "Gap between drivers who brake early and those who brake late",
     "share.title": "Share this page", "share.copy": "Copy link", "share.copied": "Link copied",
     "versions.all": "All", "find.ph": "Find a driver in this leaderboard…", "find.none": "No driver by that name on this combo.", "find.matches": "Results: {n}", "search.ph": "Search a driver…", "search.none": "No driver found", "search.combos": "{n} combos", "profile.kicker": "Driver profile", "profile.sub": "Their best lap and position on each combo (all versions)", "profile.none": "Driver not found (they may be anonymous).", "profile.positions": "Positions by combo", "profile.k.combos": "Combos driven", "profile.k.ranked": "Final (20+ drivers)", "profile.k.records": "Records", "profile.k.podiums": "Podiums", "profile.k.best": "Best standing", "col.where": "Where they stand", "col.gapFirst": "Gap to P1", "provisional.short": "provisional ({n}/20)", "col.track": "Track", "col.class": "Class", "col.rank": "Position", "col.top": "Top",
     "f.toggle": "Filters", "search.open": "Search a driver", "f.circuit": "Track", "f.layout": "Layout", "f.class": "Class", "f.car": "Car", "f.session": "Session", "f.mode": "Mode", "f.version": "Version", "f.all": "All", "f.allF": "All", "f.allClasses": "All classes", "trk.mod": "Unofficial", "trk.mods": "Unofficial tracks", "trk.modTip": "An unofficial track (mod) is a track made by players, installed on top of the game's own tracks.", "home.allClasses": "Track leaderboard, all classes", "f.race": "Race", "f.qualify": "Qualifying", "f.practice": "Practice", "f.online": "Online", "f.offline": "Offline", "f.latest": "Latest", "f.several": "Several",
@@ -122,7 +121,7 @@ const I18N = {
     "col.driver": "Piloto", "col.car": "Coche", "col.time": "Tiempo", "col.gap": "Diferencia", "col.version": "Versión", "col.date": "Fecha",
     "byCar.title": "Por coche", "byCar.sub": "De la mejor vuelta (inicio de la barra) a la mediana (marca) de cada modelo",
     "versions.title": "Versiones del juego", "versions.sub": "Cada actualización y su BoP tienen su propia clasificación",
-    "brakes.title": "Zonas de frenada de la comunidad", "brakes.soon": "Próximamente", "brakes.text": "Calculadas a partir de las vueltas compartidas, nunca introducidas a mano.",
+    "brakes.title": "Zonas de frenada de la comunidad", "brakes.sub": "Dónde frenan {n} pilotos, en su vuelta más rápida.", "brakes.wait": "Aún no hay suficientes vueltas compartidas", "brakes.waitD": "{n} de {min} pilotos por ahora. Para participar: versión 1.2.1 de la app o posterior, compartir activado y una vuelta limpia en seco.", "brakes.pick": "Elige una clase para ver sus frenadas.", "brakes.corner": "Curva", "brakes.speed": "Velocidad", "brakes.dist": "Distancia", "brakes.spread": "Margen", "brakes.spreadTip": "Diferencia entre los pilotos que frenan pronto y los que frenan tarde",
     "share.title": "Compartir esta página", "share.copy": "Copiar el enlace", "share.copied": "Enlace copiado",
     "versions.all": "Todas", "find.ph": "Buscar un piloto en esta clasificación…", "find.none": "Ningún piloto con ese nombre en este combo.", "find.matches": "Resultados: {n}", "search.ph": "Buscar un piloto…", "search.none": "Ningún piloto encontrado", "search.combos": "{n} combos", "profile.kicker": "Ficha del piloto", "profile.sub": "Su mejor vuelta y su posición en cada combo (todas las versiones)", "profile.none": "Piloto no encontrado (quizá sea anónimo).", "profile.positions": "Sus puestos por combinación", "profile.k.combos": "Combinaciones rodadas", "profile.k.ranked": "Definitivas (20+ pilotos)", "profile.k.records": "Récords", "profile.k.podiums": "Podios", "profile.k.best": "Mejor clasificación", "col.where": "Dónde se sitúa", "col.gapFirst": "Diferencia con el 1.º", "provisional.short": "provisional ({n}/20)", "col.track": "Circuito", "col.class": "Clase", "col.rank": "Posición", "col.top": "Top",
     "f.toggle": "Filtros", "search.open": "Buscar un piloto", "f.circuit": "Circuito", "f.layout": "Trazado", "f.class": "Clase", "f.car": "Coche", "f.session": "Sesión", "f.mode": "Modo", "f.version": "Versión", "f.all": "Todos", "f.allF": "Todas", "f.allClasses": "Todas las clases", "trk.mod": "No oficial", "trk.mods": "Circuitos no oficiales", "trk.modTip": "Un circuito no oficial (mod) es un circuito hecho por jugadores, que se instala además de los del juego.", "home.allClasses": "Clasificación del circuito, todas las clases", "f.race": "Carrera", "f.qualify": "Clasificación", "f.practice": "Libres", "f.online": "En línea", "f.offline": "Sin conexión", "f.latest": "Última", "f.several": "Varias",
@@ -164,7 +163,7 @@ const I18N = {
     "col.driver": "Fahrer", "col.car": "Auto", "col.time": "Zeit", "col.gap": "Abstand", "col.version": "Version", "col.date": "Datum",
     "byCar.title": "Nach Auto", "byCar.sub": "Von der besten Runde (Balkenanfang) bis zum Median (Strich) jedes Modells",
     "versions.title": "Spielversionen", "versions.sub": "Jedes Update und seine BoP haben eine eigene Rangliste",
-    "brakes.title": "Bremszonen der Community", "brakes.soon": "Demnächst", "brakes.text": "Aus geteilten Runden berechnet — nie von Hand eingetragen.",
+    "brakes.title": "Bremszonen der Community", "brakes.sub": "Wo {n} Fahrer auf ihrer schnellsten Runde bremsen.", "brakes.wait": "Noch nicht genug geteilte Runden", "brakes.waitD": "Bisher {n} von {min} Fahrern. Zum Mitmachen: App ab Version 1.2.1, Teilen aktiviert, dann eine saubere Runde im Trockenen.", "brakes.pick": "Wähle eine Klasse, um ihre Bremszonen zu sehen.", "brakes.corner": "Kurve", "brakes.speed": "Tempo", "brakes.dist": "Strecke", "brakes.spread": "Streuung", "brakes.spreadTip": "Abstand zwischen Fahrern, die früh, und solchen, die spät bremsen",
     "share.title": "Diese Seite teilen", "share.copy": "Link kopieren", "share.copied": "Link kopiert",
     "versions.all": "Alle", "find.ph": "Fahrer in dieser Rangliste finden…", "find.none": "Kein Fahrer mit diesem Namen auf dieser Kombo.", "find.matches": "Treffer: {n}", "search.ph": "Fahrer suchen…", "search.none": "Kein Fahrer gefunden", "search.combos": "{n} Kombos", "profile.kicker": "Fahrerprofil", "profile.sub": "Seine beste Runde und Position auf jeder Kombo (alle Versionen)", "profile.none": "Fahrer nicht gefunden (vielleicht anonym).", "profile.positions": "Platzierungen pro Kombination", "profile.k.combos": "Gefahrene Kombos", "profile.k.ranked": "Endgültig (20+ Fahrer)", "profile.k.records": "Rekorde", "profile.k.podiums": "Podien", "profile.k.best": "Beste Platzierung", "col.where": "Wo er steht", "col.gapFirst": "Abstand zu P1", "provisional.short": "vorläufig ({n}/20)", "col.track": "Strecke", "col.class": "Klasse", "col.rank": "Position", "col.top": "Top",
     "f.toggle": "Filter", "search.open": "Fahrer suchen", "f.circuit": "Strecke", "f.layout": "Variante", "f.class": "Klasse", "f.car": "Auto", "f.session": "Session", "f.mode": "Modus", "f.version": "Version", "f.all": "Alle", "f.allF": "Alle", "f.allClasses": "Alle Klassen", "trk.mod": "Inoffiziell", "trk.mods": "Inoffizielle Strecken", "trk.modTip": "Eine inoffizielle Strecke (Mod) ist eine von Spielern gebaute Strecke, die zusätzlich zu den Strecken des Spiels installiert wird.", "home.allClasses": "Rangliste der Strecke, alle Klassen", "f.race": "Rennen", "f.qualify": "Qualifying", "f.practice": "Training", "f.online": "Online", "f.offline": "Offline", "f.latest": "Neueste", "f.several": "Mehrere",
@@ -206,7 +205,7 @@ const I18N = {
     "col.driver": "Pilota", "col.car": "Vettura", "col.time": "Tempo", "col.gap": "Distacco", "col.version": "Versione", "col.date": "Data",
     "byCar.title": "Per vettura", "byCar.sub": "Dal miglior giro (inizio della barra) alla mediana (tacca) di ogni modello",
     "versions.title": "Versioni del gioco", "versions.sub": "Ogni aggiornamento e il suo BoP hanno una classifica propria",
-    "brakes.title": "Zone di frenata della community", "brakes.soon": "Prossimamente", "brakes.text": "Calcolate dai giri condivisi — mai inserite a mano.",
+    "brakes.title": "Zone di frenata della community", "brakes.sub": "Dove frenano {n} piloti, nel loro giro più veloce.", "brakes.wait": "Non ci sono ancora abbastanza giri condivisi", "brakes.waitD": "{n} di {min} piloti per ora. Per partecipare: app versione 1.2.1 o successiva, condivisione attiva, poi un giro pulito sull'asciutto.", "brakes.pick": "Scegli una classe per vedere le sue frenate.", "brakes.corner": "Curva", "brakes.speed": "Velocità", "brakes.dist": "Distanza", "brakes.spread": "Scarto", "brakes.spreadTip": "Differenza tra chi frena presto e chi frena tardi",
     "share.title": "Condividi questa pagina", "share.copy": "Copia il link", "share.copied": "Link copiato",
     "versions.all": "Tutte", "find.ph": "Trova un pilota in questa classifica…", "find.none": "Nessun pilota con questo nome su questa combo.", "find.matches": "Risultati: {n}", "search.ph": "Cerca un pilota…", "search.none": "Nessun pilota trovato", "search.combos": "{n} combo", "profile.kicker": "Scheda pilota", "profile.sub": "Il suo miglior giro e la sua posizione su ogni combo (tutte le versioni)", "profile.none": "Pilota non trovato (forse è anonimo).", "profile.positions": "Le sue posizioni per combo", "profile.k.combos": "Combo guidate", "profile.k.ranked": "Definitive (20+ piloti)", "profile.k.records": "Record", "profile.k.podiums": "Podi", "profile.k.best": "Miglior piazzamento", "col.where": "Dove si colloca", "col.gapFirst": "Distacco dal 1º", "provisional.short": "provvisoria ({n}/20)", "col.track": "Circuito", "col.class": "Classe", "col.rank": "Posizione", "col.top": "Top",
     "f.toggle": "Filtri", "search.open": "Cerca un pilota", "f.circuit": "Circuito", "f.layout": "Tracciato", "f.class": "Classe", "f.car": "Vettura", "f.session": "Sessione", "f.mode": "Modo", "f.version": "Versione", "f.all": "Tutti", "f.allF": "Tutte", "f.allClasses": "Tutte le classi", "trk.mod": "Non ufficiale", "trk.mods": "Circuiti non ufficiali", "trk.modTip": "Un circuito non ufficiale (mod) è un circuito creato dai giocatori, da installare in aggiunta a quelli del gioco.", "home.allClasses": "Classifica del circuito, tutte le classi", "f.race": "Gara", "f.qualify": "Qualifica", "f.practice": "Prove libere", "f.online": "Online", "f.offline": "Offline", "f.latest": "Ultima", "f.several": "Diverse",
@@ -248,7 +247,7 @@ const I18N = {
     "col.driver": "Piloto", "col.car": "Carro", "col.time": "Tempo", "col.gap": "Diferença", "col.version": "Versão", "col.date": "Data",
     "byCar.title": "Por carro", "byCar.sub": "Da melhor volta (início da barra) à mediana (traço) de cada modelo",
     "versions.title": "Versões do jogo", "versions.sub": "Cada atualização e seu BoP têm a própria classificação",
-    "brakes.title": "Zonas de frenagem da comunidade", "brakes.soon": "Em breve", "brakes.text": "Calculadas a partir das voltas compartilhadas — nunca digitadas à mão.",
+    "brakes.title": "Zonas de frenagem da comunidade", "brakes.sub": "Onde {n} pilotos freiam, na volta mais rápida de cada um.", "brakes.wait": "Ainda não há voltas compartilhadas suficientes", "brakes.waitD": "{n} de {min} pilotos por enquanto. Para participar: app na versão 1.2.1 ou mais recente, compartilhamento ativado e uma volta limpa no seco.", "brakes.pick": "Escolha uma classe para ver as frenagens.", "brakes.corner": "Curva", "brakes.speed": "Velocidade", "brakes.dist": "Distância", "brakes.spread": "Variação", "brakes.spreadTip": "Diferença entre quem freia cedo e quem freia tarde",
     "share.title": "Compartilhar esta página", "share.copy": "Copiar link", "share.copied": "Link copiado",
     "versions.all": "Todas", "find.ph": "Encontrar um piloto nesta classificação…", "find.none": "Nenhum piloto com esse nome neste combo.", "find.matches": "Resultados: {n}", "search.ph": "Buscar um piloto…", "search.none": "Nenhum piloto encontrado", "search.combos": "{n} combos", "profile.kicker": "Perfil de piloto", "profile.sub": "A melhor volta e a posição em cada combo (todas as versões)", "profile.none": "Piloto não encontrado (talvez seja anônimo).", "profile.positions": "Posições por combo", "profile.k.combos": "Combos rodados", "profile.k.ranked": "Definitivas (20+ pilotos)", "profile.k.records": "Recordes", "profile.k.podiums": "Pódios", "profile.k.best": "Melhor posição", "col.where": "Onde está", "col.gapFirst": "Diferença para o P1", "provisional.short": "provisória ({n}/20)", "col.track": "Pista", "col.class": "Classe", "col.rank": "Posição", "col.top": "Top",
     "f.toggle": "Filtros", "search.open": "Buscar um piloto", "f.circuit": "Pista", "f.layout": "Traçado", "f.class": "Classe", "f.car": "Carro", "f.session": "Sessão", "f.mode": "Modo", "f.version": "Versão", "f.all": "Todos", "f.allF": "Todas", "f.allClasses": "Todas as classes", "trk.mod": "Não oficial", "trk.mods": "Circuitos não oficiais", "trk.modTip": "Um circuito não oficial (mod) é um circuito feito por jogadores, instalado além dos circuitos do jogo.", "home.allClasses": "Classificação da pista, todas as classes", "f.race": "Corrida", "f.qualify": "Classificatório", "f.practice": "Treino", "f.online": "Online", "f.offline": "Offline", "f.latest": "Mais recente", "f.several": "Várias",
@@ -418,8 +417,15 @@ const I18N = {
     "versions.title": "Wersje gry",
     "versions.sub": "Każda aktualizacja i jej BoP mają własny ranking",
     "brakes.title": "Strefy hamowania społeczności",
-    "brakes.soon": "Wkrótce",
-    "brakes.text": "Obliczane z udostępnionych okrążeń — nigdy nie wpisywane ręcznie.",
+    "brakes.sub": "Gdzie hamuje {n} kierowców na swoim najszybszym okrążeniu.",
+    "brakes.wait": "Za mało udostępnionych okrążeń",
+    "brakes.waitD": "Na razie kierowcy: {n} z {min}. Aby dołączyć: aplikacja w wersji co najmniej 1.2.1, włączone udostępnianie i jedno czyste okrążenie na suchym torze.",
+    "brakes.pick": "Wybierz klasę, aby zobaczyć jej strefy hamowania.",
+    "brakes.corner": "Zakręt",
+    "brakes.speed": "Prędkość",
+    "brakes.dist": "Dystans",
+    "brakes.spread": "Rozrzut",
+    "brakes.spreadTip": "Różnica między kierowcami hamującymi wcześnie i późno",
     "share.title": "Udostępnij tę stronę",
     "share.copy": "Kopiuj link",
     "share.copied": "Link skopiowany",
@@ -680,8 +686,15 @@ const I18N = {
     "versions.title": "Версии игры",
     "versions.sub": "У каждого обновления и его BoP свой рейтинг",
     "brakes.title": "Зоны торможения сообщества",
-    "brakes.soon": "Скоро",
-    "brakes.text": "Рассчитываются по отправленным кругам, никогда не вводятся вручную.",
+    "brakes.sub": "Где тормозят пилоты на своём быстрейшем круге (пилотов: {n}).",
+    "brakes.wait": "Пока мало отправленных кругов",
+    "brakes.waitD": "Пилотов пока: {n} из {min}. Чтобы участвовать: приложение версии 1.2.1 или новее, включённая отправка данных и один чистый круг по сухой трассе.",
+    "brakes.pick": "Выбери класс, чтобы увидеть его зоны торможения.",
+    "brakes.corner": "Поворот",
+    "brakes.speed": "Скорость",
+    "brakes.dist": "Дистанция",
+    "brakes.spread": "Разброс",
+    "brakes.spreadTip": "Разница между теми, кто тормозит рано, и теми, кто тормозит поздно",
     "share.title": "Поделиться страницей",
     "share.copy": "Копировать ссылку",
     "share.copied": "Ссылка скопирована",
@@ -942,8 +955,15 @@ const I18N = {
     "versions.title": "Gameversies",
     "versions.sub": "Elke update en de bijbehorende BoP krijgen hun eigen ranglijst",
     "brakes.title": "Remzones van de community",
-    "brakes.soon": "Binnenkort",
-    "brakes.text": "Berekend uit gedeelde ronden — nooit met de hand ingevoerd.",
+    "brakes.sub": "Waar {n} rijders remmen, in hun snelste ronde.",
+    "brakes.wait": "Nog niet genoeg gedeelde ronden",
+    "brakes.waitD": "Tot nu toe {n} van {min} rijders. Meedoen: app-versie 1.2.1 of nieuwer, delen ingeschakeld en één schone ronde op droog asfalt.",
+    "brakes.pick": "Kies een klasse om de remzones te zien.",
+    "brakes.corner": "Bocht",
+    "brakes.speed": "Snelheid",
+    "brakes.dist": "Afstand",
+    "brakes.spread": "Spreiding",
+    "brakes.spreadTip": "Verschil tussen rijders die vroeg en die laat remmen",
     "share.title": "Deze pagina delen",
     "share.copy": "Link kopiëren",
     "share.copied": "Link gekopieerd",
@@ -1175,14 +1195,6 @@ const classKey = (c) => (/hyper|lmh|lmdh/i.test(c) ? "hyper" : /p2/i.test(c) ? "
 function classBadge(c) {
   const k = classKey(c);
   return `<span class="cls cls-${k}">${esc(classLabel(c).toUpperCase())}</span>`;
-}
-
-/** Contour du TRACÉ exact (clé = `track_course`) ; "" s'il n'est pas connu. */
-function trackSvg(course, pad = 6) {
-  const d = typeof TRACK_PATHS !== "undefined" ? TRACK_PATHS[course] : null;
-  if (!d) return "";
-  const first = d.match(/M([\d.]+) ([\d.]+)/);
-  return `<svg viewBox="${-pad} ${-pad} ${200 + 2 * pad} ${200 + 2 * pad}" aria-hidden="true"><path class="track-glow" d="${d}"/><path class="track-line" d="${d}"/>${first ? `<circle class="track-sf" cx="${first[1]}" cy="${first[2]}" r="5"/>` : ""}</svg>`;
 }
 
 /** Nom du pays dans la langue du site (« FR » → « France »). */

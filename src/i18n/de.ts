@@ -5852,7 +5852,7 @@ export default {
   },
   community: {
     shareTitle: "Meine besten Runden teilen",
-    shareDesc: "Deine beste gültige Runde jeder Session fließt in die Community-Ranglisten ein, dazu eine Zusammenfassung deiner Boxenstopps, deines Verbrauchs und deiner Reifen (Verschleiß, Aufwärmen). Standardmäßig aus: Ohne deine Zustimmung wird nichts gesendet.",
+    shareDesc: "Deine beste gültige Runde jeder Session fließt in die Community-Ranglisten ein, dazu eine Zusammenfassung deiner Boxenstopps, deines Verbrauchs und deiner Reifen (Verschleiß, Aufwärmen) sowie deine Bremspunkte. Standardmäßig aus: Ohne deine Zustimmung wird nichts gesendet.",
     statSent: "Geteilte Sessions",
     statPending: "Warten auf Versand",
     statLast: "Zuletzt gesendet",
@@ -5925,7 +5925,7 @@ export default {
     recordTitle: "Neue persönliche Bestzeit: teilen?",
     recordHook: "{{time}} auf {{track}} ({{cls}}): deine bisher beste Runde.",
     teaserDrivers: "Vergleiche dich mit {{count}} LMU-Fahrern, Strecke für Strecke.",
-    activateIntro: "Gesendet werden deine besten Runden, auch frühere, dein Tempo, deine Fahrhilfen und eine Zusammenfassung deiner Boxenstopps, deines Verbrauchs und deiner Reifen (Verschleiß, Aufwärmen). Andere Fahrer sehen deinen LMU-Namen, dein Land und deinen Steam-Avatar; deine Steam-ID wird ebenfalls gespeichert. Du kannst jederzeit anonym werden oder alles löschen, in den Einstellungen.",
+    activateIntro: "Gesendet werden deine besten Runden, auch frühere, dein Tempo, deine Fahrhilfen und eine Zusammenfassung deiner Boxenstopps, deines Verbrauchs und deiner Reifen (Verschleiß, Aufwärmen) sowie deine Bremspunkte. Andere Fahrer sehen deinen LMU-Namen, dein Land und deinen Steam-Avatar; deine Steam-ID wird ebenfalls gespeichert. Du kannst jederzeit anonym werden oder alles löschen, in den Einstellungen.",
     nameAs: "Angezeigter Name",
     anonPending: "Fahrer #···· (anonym, Kennung wird bei Aktivierung vergeben)",
     later: "Später",

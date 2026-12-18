@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { groupZones, type BrakeFigures } from "../src/brakes.js";
 import { capPerDriver, pooledLoss, versionsDesc, walkBack, type Sample } from "../src/racedata.js";
 import { digest, register, send, session, setup } from "./helpers.js";
 
@@ -154,6 +155,49 @@ describe("données de course : réception et lecture", () => {
     assert.equal((await ctx.app.request("/api/v1/measures", { method: "POST", body: "{}" })).status, 401);
     await ctx.app.request("/api/v1/me", { method: "DELETE", headers: { authorization: `Bearer ${inst[2].token}` } });
     assert.equal((await read()).pit_lane, null, "données effacées avec l'installation");
+  });
+
+  test("zones de freinage : 3 pilotes, médiane, meilleur tour gardé, effacement", async () => {
+    const lap = (lap_s: number, shift: number) => ({ lap_s, lap_m: 5400, mark: [505 + shift, 100, -200], zones: [[600 + shift, 280, 80, 720 + shift], [2000 + shift, 220, 120, 2080 + shift]] });
+    const send = (token: string, brakes: unknown, extra = {}) => {
+      const body = JSON.stringify({ measures: [{ game_version: "1.5000", measured_on: new Date().toISOString().slice(0, 10), track_course: "Bahrain Paddock Circuit", car_class: "GT3", car_model: "Porsche", lane_s: null, warmup_s: null, energy_per_lap: null, brakes, ...extra }] });
+      return ctx.app.request("/api/v1/measures", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "content-digest": digest(body), "x-real-ip": "10.9.8.1" },
+        body,
+      });
+    };
+    const read = async (more = "") =>
+      (await (await ctx.app.request(`/api/v1/combos/brakes?course=Bahrain%20Paddock%20Circuit&class=GT3${more}`)).json()) as BrakeFigures;
+    const inst = [];
+    for (let i = 0; i < 4; i++) inst.push(await register(ctx.app, `10.9.7.${i}`));
+    assert.deepEqual(await (await send(inst[0].token, lap(120, 0))).json(), { stored: 1 });
+    assert.deepEqual(await (await send(inst[0].token, { ...lap(110, 0), zones: [[700, 80, 280, 720]] })).json(), { stored: 0 }, "zone impossible refusée");
+    await send(inst[0].token, lap(125, 35)); // plus lent : ignoré
+    await send(inst[1].token, lap(121, 10));
+    assert.deepEqual([(await read()).drivers, (await read()).zones.length], [2, 0], "2 pilotes : rien d'affiché");
+    await send(inst[2].token, lap(122, 20));
+    await send(inst[3].token, lap(140, 30)); // hors du rythme (107 %)
+    const r = await read();
+    assert.equal(r.drivers, 3);
+    assert.equal(r.lap_m, 5400);
+    assert.deepEqual(r.mark, [515, 100, -200]);
+    assert.deepEqual(r.zones.map((z) => [z.at, z.early, z.late, z.end, z.v_in, z.v_min, z.drivers]), [[610, 605, 615, 730, 280, 80, 3], [2010, 2005, 2015, 2090, 220, 120, 3]]);
+    assert.equal((await read("&car=Autre")).drivers, 0);
+    assert.equal((await read("&m=5380")).drivers, 3);
+    assert.equal((await read("&m=25000")).drivers, 0, "mod au même nom de tracé, autre longueur");
+    await ctx.app.request("/api/v1/me", { method: "DELETE", headers: { authorization: `Bearer ${inst[2].token}` } });
+    assert.equal((await read()).zones.length, 0, "données effacées avec l'installation");
+  });
+
+  test("zones de freinage : deux virages proches restent séparés malgré beaucoup de pilotes", () => {
+    const laps = Array.from({ length: 60 }, (_, i) => ({
+      install: String(i), lap_s: 100, lap_m: 5000,
+      zones: [[1000 + (i % 31) * 2, 250, 120, 1090], [1150 + (i % 21) * 2, 180, 90, 1220]] as [number, number, number, number][],
+    }));
+    const z = groupZones(laps);
+    assert.equal(z.length, 2, JSON.stringify(z));
+    assert.ok(z[0].v_in === 250 && z[1].v_in === 180);
   });
 
   test("classe exigée", async () => {

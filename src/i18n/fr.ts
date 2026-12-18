@@ -5853,7 +5853,7 @@ export default {
   },
   community: {
     shareTitle: "Partager mes meilleurs tours",
-    shareDesc: "Votre meilleur tour valide de chaque session rejoint les classements communautaires, avec un résumé de vos arrêts, de votre consommation et de vos pneus (usure, chauffe). Désactivé par défaut : rien ne part sans votre accord.",
+    shareDesc: "Votre meilleur tour valide de chaque session rejoint les classements communautaires, avec un résumé de vos arrêts, de votre consommation et de vos pneus (usure, chauffe), et vos points de freinage. Désactivé par défaut : rien ne part sans votre accord.",
     statSent: "Sessions partagées",
     statPending: "En attente d'envoi",
     statLast: "Dernier envoi",
@@ -5926,7 +5926,7 @@ export default {
     recordTitle: "Nouveau record personnel : le partager ?",
     recordHook: "{{time}} sur {{track}} ({{cls}}) : ton meilleur tour à ce jour.",
     teaserDrivers: "Compare-toi à {{count}} pilotes LMU, circuit par circuit.",
-    activateIntro: "On envoie tes meilleurs tours, anciens compris, ton rythme, tes aides de pilotage et un résumé de tes arrêts, de ta conso et de tes pneus (usure, chauffe). Les autres pilotes voient ton nom LMU, ton pays et ton avatar Steam ; ton identifiant Steam est aussi enregistré. Tu peux passer en anonyme ou tout effacer quand tu veux, dans Config.",
+    activateIntro: "On envoie tes meilleurs tours, anciens compris, ton rythme, tes aides de pilotage et un résumé de tes arrêts, de ta conso et de tes pneus (usure, chauffe), et tes points de freinage. Les autres pilotes voient ton nom LMU, ton pays et ton avatar Steam ; ton identifiant Steam est aussi enregistré. Tu peux passer en anonyme ou tout effacer quand tu veux, dans Config.",
     nameAs: "Nom affiché",
     anonPending: "Pilote #···· (anonyme, repère attribué à l'activation)",
     later: "Plus tard",

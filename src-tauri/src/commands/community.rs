@@ -1206,6 +1206,32 @@ fn bare_livery(s: &str) -> String {
 /// Écart maximal entre une mesure et la séance qui donne sa version du jeu (s).
 const MEASURE_LINK_S: i64 = 24 * 3600;
 
+/// Zones de freinage d'un tour (D-96), relues avant l'envoi : mêmes bornes que le serveur, qui
+/// refuserait sinon toute la mesure. `None` si quoi que ce soit cloche.
+fn brake_lap(v: &Value) -> Option<Value> {
+    let (lap_s, lap_m) = (v["lap_s"].as_f64()?, v["lap_m"].as_f64()?);
+    let zones = v["zones"].as_array()?;
+    let mark: Vec<f64> = v["mark"].as_array()?.iter().filter_map(Value::as_f64).collect();
+    let [at, x, z] = mark[..] else { return None };
+    if !(400.0..=700.0).contains(&at) || x.abs() > 50_000.0 || z.abs() > 50_000.0 {
+        return None;
+    }
+    if !(20.0..=1800.0).contains(&lap_s) || !(1000.0..=30_000.0).contains(&lap_m) || !(1..=25).contains(&zones.len()) {
+        return None;
+    }
+    let (mut out, mut prev) = (Vec::new(), 0.0);
+    for z in zones {
+        let n: Vec<f64> = z.as_array()?.iter().filter_map(Value::as_f64).collect();
+        let [from, v_in, v_min, to] = n[..] else { return None };
+        if from < prev || to < from || to > lap_m * 1.02 || !(20.0..=450.0).contains(&v_in) || v_min < 0.0 || v_min >= v_in {
+            return None;
+        }
+        prev = to;
+        out.push(json!([from, v_in, v_min, to]));
+    }
+    Some(json!({ "lap_s": lap_s, "lap_m": lap_m, "mark": mark, "zones": out }))
+}
+
 /// Mesures en direct pas encore envoyées : `(clé locale, heure, mesure)`. La version du jeu, le
 /// tracé et le modèle viennent de la séance du joueur la plus proche, sur ce circuit et avec
 /// cette livrée ; sans séance à moins d'un jour, la mesure attend (rien n'est deviné).
@@ -1242,7 +1268,8 @@ fn pending_measures(conn: &Connection, map: &Value, sent: &Value, since: i64) ->
             }
             let num = |k: &str, lo: f64, hi: f64| m[k].as_f64().filter(|v| (lo..=hi).contains(v));
             let (lane, warm, energy) = (num("lane", 3.0, 90.0), num("warm", 0.1, 60.0), num("energy", 0.0001, 0.9999));
-            if lane.is_some() || warm.is_some() || energy.is_some() {
+            let brakes = brake_lap(&m["brakes"]);
+            if lane.is_some() || warm.is_some() || energy.is_some() || brakes.is_some() {
                 let day = chrono::DateTime::from_timestamp(at, 0)
                     .map(|d| d.date_naive().format("%Y-%m-%d").to_string())
                     .unwrap_or_default();
@@ -1258,6 +1285,7 @@ fn pending_measures(conn: &Connection, map: &Value, sent: &Value, since: i64) ->
                         "lane_s": lane,
                         "warmup_s": warm,
                         "energy_per_lap": energy,
+                        "brakes": brakes,
                     }),
                 ));
             }
@@ -1942,6 +1970,17 @@ mod tests {
         assert!(got[0].2["warmup_s"].is_null());
         assert!(pending_measures(&conn, &m, &json!({ "a": 200300 }), 0).unwrap().is_empty(), "déjà envoyée");
         assert!(pending_measures(&conn, &m, &Value::Null, 200301).unwrap().is_empty(), "avant l'activation du partage");
+    }
+
+    #[test]
+    fn brake_lap_is_checked_before_sending() {
+        let ok = json!({ "lap_s": 138.2, "lap_m": 6975, "mark": [505, -120, 340], "zones": [[310, 245, 72, 420], [2300, 280, 150, 2420]] });
+        assert_eq!(brake_lap(&ok).unwrap()["zones"].as_array().unwrap().len(), 2);
+        assert!(brake_lap(&Value::Null).is_none());
+        for zones in [json!([]), json!([[310, 245, 72]]), json!([[310, 72, 245, 420]]), json!([[2300, 280, 150, 2420], [310, 245, 72, 420]]), json!([[6900, 245, 72, 9000]])] {
+            assert!(brake_lap(&json!({ "lap_s": 138.2, "lap_m": 6975, "mark": [505, -120, 340], "zones": zones })).is_none(), "{zones}");
+        }
+        assert!(brake_lap(&json!({ "lap_s": 138.2, "lap_m": 6975, "zones": [[310, 245, 72, 420]] })).is_none(), "repère absent");
     }
 
     #[test]

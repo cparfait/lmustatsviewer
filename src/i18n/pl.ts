@@ -6137,7 +6137,7 @@ export default {
   },
   community: {
     shareTitle: "Udostępnij moje najlepsze okrążenia",
-    shareDesc: "Twoje najlepsze ważne okrążenie z każdej sesji trafia do rankingów społeczności, wraz z podsumowaniem pit stopów, zużycia paliwa oraz opon (zużycie, rozgrzewanie). Domyślnie wyłączone: nic nie wychodzi bez twojej zgody.",
+    shareDesc: "Twoje najlepsze ważne okrążenie z każdej sesji trafia do rankingów społeczności, wraz z podsumowaniem pit stopów, zużycia paliwa oraz opon (zużycie, rozgrzewanie), a także punkty hamowania. Domyślnie wyłączone: nic nie wychodzi bez twojej zgody.",
     statSent: "Udostępnione sesje",
     statPending: "Czeka na wysłanie",
     statLast: "Ostatnio wysłano",
@@ -6212,7 +6212,7 @@ export default {
     recordTitle: "Nowy rekord życiowy: udostępnić go?",
     recordHook: "{{time}} na torze {{track}} ({{cls}}): twoje dotychczas najlepsze okrążenie.",
     teaserDrivers: "Porównaj się z {{count}} kierowcami LMU, tor po torze.",
-    activateIntro: "Wysyłamy twoje najlepsze okrążenia, także dawne, tempo, wspomaganie jazdy oraz podsumowanie pit stopów, zużycia paliwa oraz opon (zużycie, rozgrzewanie). Inni kierowcy widzą twoją nazwę LMU, kraj i awatar Steam; zapisujemy też twój identyfikator Steam. W każdej chwili możesz przejść na anonimowość albo usunąć wszystko w Ustawieniach.",
+    activateIntro: "Wysyłamy twoje najlepsze okrążenia, także dawne, tempo, wspomaganie jazdy oraz podsumowanie pit stopów, zużycia paliwa oraz opon (zużycie, rozgrzewanie), a także punkty hamowania. Inni kierowcy widzą twoją nazwę LMU, kraj i awatar Steam; zapisujemy też twój identyfikator Steam. W każdej chwili możesz przejść na anonimowość albo usunąć wszystko w Ustawieniach.",
     nameAs: "Wyświetlana nazwa",
     anonPending: "Kierowca #···· (anonimowy, tag zostanie nadany przy aktywacji)",
     later: "Później",

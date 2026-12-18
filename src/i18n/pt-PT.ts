@@ -2859,7 +2859,7 @@ export default {
   },
   community: {
     shareTitle: "Partilhar as minhas melhores voltas",
-    shareDesc: "A tua melhor volta válida de cada sessão entra nas classificações da comunidade, com um resumo das tuas paragens, do consumo e dos pneus (desgaste, aquecimento). Desativado por predefinição: nada sai sem o teu consentimento.",
+    shareDesc: "A tua melhor volta válida de cada sessão entra nas classificações da comunidade, com um resumo das tuas paragens, do consumo e dos pneus (desgaste, aquecimento), e os teus pontos de travagem. Desativado por predefinição: nada sai sem o teu consentimento.",
     statSent: "Sessões partilhadas",
     statPending: "A aguardar envio",
     statLast: "Último envio",
@@ -2932,7 +2932,7 @@ export default {
     recordTitle: "Novo recorde pessoal: partilhar?",
     recordHook: "{{time}} em {{track}} ({{cls}}): a tua melhor volta até agora.",
     teaserDrivers: "Compara-te com {{count}} pilotos do LMU, pista a pista.",
-    activateIntro: "Enviamos as tuas melhores voltas, incluindo as antigas, o teu ritmo, as tuas ajudas de condução e um resumo das tuas paragens, do consumo e dos pneus (desgaste, aquecimento). Os outros pilotos veem o teu nome no LMU, o teu país e o teu avatar da Steam; o teu ID da Steam também é guardado. Podes ficar anónimo ou apagar tudo quando quiseres, na Config.",
+    activateIntro: "Enviamos as tuas melhores voltas, incluindo as antigas, o teu ritmo, as tuas ajudas de condução e um resumo das tuas paragens, do consumo e dos pneus (desgaste, aquecimento), e os teus pontos de travagem. Os outros pilotos veem o teu nome no LMU, o teu país e o teu avatar da Steam; o teu ID da Steam também é guardado. Podes ficar anónimo ou apagar tudo quando quiseres, na Config.",
     nameAs: "Nome apresentado",
     anonPending: "Piloto #···· (anónimo, tag atribuída na ativação)",
     later: "Mais tarde",

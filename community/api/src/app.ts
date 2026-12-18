@@ -50,6 +50,7 @@ import {
   type ComboKey,
   type Filters,
 } from "./stats.js";
+import { brakeFigures } from "./brakes.js";
 import { raceFigures, saveMeasures } from "./racedata.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
 import { applyMeta, comboMeta, injectHead, isIndexedPage, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
@@ -493,6 +494,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const q = raceQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
     return c.json(await raceFigures(db, { course: q.data.course, carClass: q.data.class }));
+  });
+
+  v1.get("/combos/brakes", publicRead, async (c) => {
+    const q = raceQuery.extend({ car: z.string().min(1).max(120).optional(), m: z.coerce.number().min(1000).max(30_000).optional() }).safeParse(c.req.query());
+    if (!q.success) return c.json({ error: "bad_request" }, 400);
+    return c.json(await brakeFigures(db, { course: q.data.course, carClass: q.data.class, car: q.data.car, lengthM: q.data.m }));
   });
 
   v1.get("/combos/leaderboard", publicRead, async (c) => {

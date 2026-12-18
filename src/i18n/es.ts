@@ -5851,7 +5851,7 @@ export default {
   },
   community: {
     shareTitle: "Compartir mis mejores vueltas",
-    shareDesc: "Tu mejor vuelta válida de cada sesión se suma a las clasificaciones de la comunidad, con un resumen de tus paradas, tu consumo y tus neumáticos (desgaste, calentamiento). Desactivado por defecto: nada sale sin tu consentimiento.",
+    shareDesc: "Tu mejor vuelta válida de cada sesión se suma a las clasificaciones de la comunidad, con un resumen de tus paradas, tu consumo y tus neumáticos (desgaste, calentamiento), y tus puntos de frenada. Desactivado por defecto: nada sale sin tu consentimiento.",
     statSent: "Sesiones compartidas",
     statPending: "Pendientes de envío",
     statLast: "Último envío",
@@ -5924,7 +5924,7 @@ export default {
     recordTitle: "Nuevo récord personal: ¿compartirlo?",
     recordHook: "{{time}} en {{track}} ({{cls}}): tu mejor vuelta hasta ahora.",
     teaserDrivers: "Compárate con {{count}} pilotos de LMU, circuito a circuito.",
-    activateIntro: "Enviamos tus mejores vueltas, incluidas las antiguas, tu ritmo, tus ayudas de pilotaje y un resumen de tus paradas, tu consumo y tus neumáticos (desgaste, calentamiento). Los demás pilotos ven tu nombre de LMU, tu país y tu avatar de Steam; también se guarda tu ID de Steam. Puedes pasar a anónimo o borrarlo todo cuando quieras, en Config.",
+    activateIntro: "Enviamos tus mejores vueltas, incluidas las antiguas, tu ritmo, tus ayudas de pilotaje y un resumen de tus paradas, tu consumo y tus neumáticos (desgaste, calentamiento), y tus puntos de frenada. Los demás pilotos ven tu nombre de LMU, tu país y tu avatar de Steam; también se guarda tu ID de Steam. Puedes pasar a anónimo o borrarlo todo cuando quieras, en Config.",
     nameAs: "Nombre visible",
     anonPending: "Piloto #···· (anónimo, identificador asignado al activar)",
     later: "Más tarde",

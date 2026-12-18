@@ -5847,7 +5847,7 @@ export default {
   },
   community: {
     shareTitle: "Condividi i miei giri migliori",
-    shareDesc: "Il tuo miglior giro valido di ogni sessione entra nelle classifiche della community, con un riepilogo delle tue soste, dei consumi e delle gomme (usura, riscaldamento). Disattivato per impostazione predefinita: nulla esce senza il tuo consenso.",
+    shareDesc: "Il tuo miglior giro valido di ogni sessione entra nelle classifiche della community, con un riepilogo delle tue soste, dei consumi e delle gomme (usura, riscaldamento), e i tuoi punti di frenata. Disattivato per impostazione predefinita: nulla esce senza il tuo consenso.",
     statSent: "Sessioni condivise",
     statPending: "In attesa di invio",
     statLast: "Ultimo invio",
@@ -5920,7 +5920,7 @@ export default {
     recordTitle: "Nuovo record personale: lo condividi?",
     recordHook: "{{time}} a {{track}} ({{cls}}): il tuo miglior giro finora.",
     teaserDrivers: "Confrontati con {{count}} piloti LMU, circuito per circuito.",
-    activateIntro: "Inviamo i tuoi giri migliori, anche quelli passati, il tuo passo, i tuoi aiuti alla guida e un riepilogo delle tue soste, dei consumi e delle gomme (usura, riscaldamento). Gli altri piloti vedono il tuo nome LMU, il tuo paese e il tuo avatar Steam; viene salvato anche il tuo ID Steam. Puoi passare all'anonimato o cancellare tutto quando vuoi, in Config.",
+    activateIntro: "Inviamo i tuoi giri migliori, anche quelli passati, il tuo passo, i tuoi aiuti alla guida e un riepilogo delle tue soste, dei consumi e delle gomme (usura, riscaldamento), e i tuoi punti di frenata. Gli altri piloti vedono il tuo nome LMU, il tuo paese e il tuo avatar Steam; viene salvato anche il tuo ID Steam. Puoi passare all'anonimato o cancellare tutto quando vuoi, in Config.",
     nameAs: "Nome mostrato",
     anonPending: "Pilota #···· (anonimo, tag assegnato all'attivazione)",
     later: "Più tardi",

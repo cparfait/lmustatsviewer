@@ -3,13 +3,22 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (administration) — `/cris` : estimation des utilisateurs sans partage
+
+- ✅ Demande de Cris. Carte « Sans partage (estimation) » : installeurs téléchargés (GitHub) moins joueurs vus sur cette version ou une plus récente, sur les deux dernières versions stables d'au moins 10 jours. `cris.js?v=2`.
+- ✅ Rien de plus n'est collecté, app inchangée. Un signal d'usage anonyme a été écarté : il contredirait la FAQ et `COMMUNITY-SPEC.md` §1.
+- ✅ Vu au navigateur avec des joueurs inventés aux totaux du 18/12 et les vrais téléchargements : 80 à 90 personnes, environ 69 % des utilisateurs partagent. Panne GitHub essayée. Tests `/cris` 4 / 0.
+- ⚠️ Ordre de grandeur : doubles téléchargements et versions anciennes gardées ne se voient pas.
+
+📋 Prochaine étape : pousser et déployer le site, après accord de Cris.
+
 ### 2026-12-18 (site) — Classements : colonnes Classe et Pilote aérées
 
 - ✅ Demande de Cris. Vue « Par circuit » : au-delà de 1400 px de large, Classe (112 → 190 px max) et Pilote du record (210 → 360 px max) prennent une part de la place laissée à Voiture. `site.css?v=100`.
 - ✅ Vu au navigateur à 1828 px ; largeurs mesurées à 1300, 1400, 1600, 1828 et 2560 px : inchangé jusqu'à 1400, aucun nom coupé à partir de 1600.
-- ℹ️ La page Classements de l'app n'est pas touchée.
+- ✅ Poussé (`571264d`, avec `388961c` déjà commité) et déployé (18/12 23:00, API « healthy ») ; `site.css?v=100` vérifié en ligne. La page Classements de l'app n'est pas touchée.
 
-📋 Prochaine étape : déployer le site.
+📋 Prochaine étape : aucune pour ce point.
 
 ### 2026-12-18 (administration) — Page `/cris` : graphiques et liste des joueurs (D-95)
 

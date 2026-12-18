@@ -365,7 +365,10 @@
         .map(([name, a, b]) => ({ name, value: count((p) => ago(p.last_seen) >= a && ago(p.last_seen) <= b) }))));
 
     const dl = card("Téléchargements par version", "Installeur Windows, compté par GitHub.", h("p", { class: "adm-muted" }, "Chargement…"));
-    downloads(dl, color);
+    const alone = card("Sans partage (estimation)", "Installeurs téléchargés moins joueurs qui partagent. Un ordre de grandeur : l'app n'envoie rien quand le partage est coupé.", h("p", { class: "adm-muted" }, "Chargement…"));
+    const published = releases();
+    downloads(dl, color, published);
+    withoutSharing(alone, P, published);
 
     const by = new Map();
     for (const p of P) by.set(p.country || "", (by.get(p.country || "") || 0) + 1);
@@ -394,24 +397,67 @@
         card("Circuits", null, hbars(top(D.top.tracks))), card("Voitures", null, hbars(top(D.top.cars))), card("Pays", null, hbars(countries)),
         card("Catégories", null, hbars(top(D.top.classes))), card("Version du jeu", null, hbars(top(D.top.game_versions))),
         card("Type de partie", null, hbars(top(D.top.settings, { Multiplayer: "Multijoueur", Offline: "Hors ligne", "Race Weekend": "Week-end de course" })))),
-      card("Partage et options", null, facts),
+      h("h2", { class: "adm-h2" }, "Partage"),
+      h("div", { class: "adm-row" }, alone, card("Partage et options", null, facts)),
       playersCard(P, versions, color),
       h("p", { class: "adm-muted" }, `Chiffres du ${dfmt({ dateStyle: "long", timeStyle: "short" }).format(new Date(D.generated_at))}. Les joueurs masqués par la modération ne sont pas comptés.`));
     drawTime("week");
   }
 
-  async function downloads(box, color) {
-    const done = (n) => { box.lastChild.remove(); box.append(n); };
+  /** Versions publiées sur GitHub, de la plus récente à la plus ancienne : nom, date, installeurs téléchargés. */
+  async function releases() {
+    const r = await fetch("https://api.github.com/repos/cparfait/lmustatsviewer/releases?per_page=12", { referrerPolicy: "no-referrer" });
+    if (!r.ok) throw new Error(String(r.status));
+    return (await r.json()).filter((x) => !x.draft).map((x) => ({
+      name: x.tag_name.replace(/^v/, ""), at: x.published_at, beta: x.prerelease,
+      value: x.assets.filter((a) => a.name.endsWith(".exe")).reduce((n, a) => n + a.download_count, 0),
+    })).filter((x) => x.value);
+  }
+  const replaceLast = (box, n) => { box.lastChild.remove(); box.append(n); };
+  const noGithub = () => h("p", { class: "adm-muted" }, "GitHub ne répond pas pour l'instant. Recharge la page dans quelques minutes.");
+
+  async function downloads(box, color, published) {
     try {
-      const r = await fetch("https://api.github.com/repos/cparfait/lmustatsviewer/releases?per_page=12", { referrerPolicy: "no-referrer" });
-      if (!r.ok) throw new Error(String(r.status));
-      const rows = (await r.json()).filter((x) => !x.draft).map((x) => ({
-        name: x.tag_name.replace(/^v/, ""), at: x.published_at,
-        value: x.assets.filter((a) => a.name.endsWith(".exe")).reduce((n, a) => n + a.download_count, 0),
-      })).filter((x) => x.value).slice(0, 8);
-      done(hbars(rows.map((x) => ({ ...x, color: color(x.name), tip: [[null, "Téléchargements", fmt(x.value)], [null, "Sortie", dTable.format(new Date(x.at))]] }))));
+      const rows = (await published).slice(0, 8);
+      replaceLast(box, hbars(rows.map((x) => ({ ...x, color: color(x.name), tip: [[null, "Téléchargements", fmt(x.value)], [null, "Sortie", dTable.format(new Date(x.at))]] }))));
     } catch {
-      done(h("p", { class: "adm-muted" }, "GitHub ne répond pas pour l'instant. Recharge la page dans quelques minutes."));
+      replaceLast(box, noGithub());
+    }
+  }
+
+  /** Une version plus jeune n'a pas encore été installée par tout le monde. */
+  const SETTLED_DAYS = 10;
+  /**
+   * Utilisateurs sans partage, sur les deux dernières versions stables assez anciennes :
+   * installeurs téléchargés (mises à jour comprises) moins joueurs vus sur cette version ou
+   * une plus récente. Trop haut si quelqu'un télécharge deux fois, trop bas s'il a gardé une
+   * version plus ancienne.
+   */
+  async function withoutSharing(box, P, published) {
+    try {
+      const rows = (await published)
+        .filter((x) => !x.beta && Date.now() - new Date(x.at) >= SETTLED_DAYS * 86400000)
+        .sort((a, b) => cmpVersion(b.name, a.name)).slice(0, 2)
+        .map((x) => {
+          const sharing = P.filter((p) => cmpVersion(p.app_version, x.name) >= 0).length;
+          return { ...x, sharing, alone: Math.max(0, x.value - sharing) };
+        });
+      if (!rows.length) return replaceLast(box, h("p", { class: "adm-muted" }, "Pas encore de version assez ancienne pour estimer."));
+      // Arrondi à la dizaine : l'estimation n'est pas plus précise.
+      const tens = rows.map((x) => Math.round(x.alone / 10) * 10).sort((a, b) => a - b);
+      const [lo, hi] = [tens[0], tens[tens.length - 1]];
+      // Part de ceux qui partagent : sur la version la plus téléchargée, la plus complète.
+      const ref = rows.reduce((a, b) => (b.value > a.value ? b : a));
+      const share = Math.min(100, Math.round((ref.sharing / ref.value) * 100));
+      replaceLast(box, h("div", { class: "adm-body" },
+        h("dl", { class: "adm-facts" }, [
+          [lo === hi ? `≈ ${fmt(lo)}` : `${fmt(lo)} à ${fmt(hi)}`, "personnes sans partage"],
+          [`≈ ${share} %`, `des utilisateurs partagent (version ${ref.name})`],
+        ].map(([v, t]) => h("div", {}, h("dt", {}, t), h("dd", {}, v)))),
+        h("p", { class: "adm-muted", style: "margin:14px 0 0;font-size:.84rem" },
+          rows.map((x) => `${x.name} : ${plural(x.value, "installeur", "installeurs")}, ${joueurs(x.sharing)} sur cette version ou une plus récente.`).join(" "))));
+    } catch {
+      replaceLast(box, noGithub());
     }
   }
 

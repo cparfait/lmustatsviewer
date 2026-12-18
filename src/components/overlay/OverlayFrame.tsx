@@ -72,7 +72,9 @@ export function OverlayFrame({
     if (!editMode) return;
     e.preventDefault();
     onSelect?.(id);
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    // currentTarget (le cadre) et pas target : un glisser commencé sur un texte ou
+    // un graphique du widget doit garder la capture sur le cadre.
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -96,7 +98,9 @@ export function OverlayFrame({
 
   const onPointerUp = (e: React.PointerEvent) => {
     if (!dragRef.current) return;
-    (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
     dragRef.current = null;
     updateSettings(id, { x: pos.x, y: pos.y });
     // Persiste + diffuse tout de suite (pas en différé) → la page principale reçoit
@@ -112,10 +116,13 @@ export function OverlayFrame({
   return (
     <div
       ref={(el) => registerEl?.(id, el)}
-      onPointerDown={() => {
-        if (editMode) onSelect?.(id);
-      }}
-      className="absolute"
+      // Tout le widget se saisit en mode Édition (barre ET contenu) ; les boutons de
+      // la barre stoppent la propagation, ils restent cliquables.
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      className={editMode ? "absolute cursor-move select-none" : "absolute"}
       style={{
         left: 0,
         top: 0,
@@ -128,9 +135,6 @@ export function OverlayFrame({
     >
       {editMode && (
         <div
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
           className="flex items-center gap-1 mb-1 cursor-move select-none rounded-md px-2 py-1 text-[11px] font-semibold uppercase tracking-wider backdrop-blur"
           style={{
             background: "rgba(10,12,16,0.85)",

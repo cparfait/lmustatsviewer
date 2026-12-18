@@ -36,9 +36,9 @@
 - ✅ 38 tracés, un petit fichier chacun (3 Ko) ; `tracks.js` et `tracks-from-telemetry.py`, devenus inutiles, retirés.
 - ✅ Page vue au navigateur avec des pilotes inventés (Spa, Le Mans) : bureau, mobile, pas assez de tours, toutes classes.
 - ⚠️ Pas essayé en piste ni avec de vraies données. Variantes sans fiche officielle : zones sans numéro de virage.
-- ⏳ Ni commité ni déployé.
+- ✅ Commité (`22a8dbe`) et déployé (19/12 00:53, serveur et site, API « healthy ») depuis une copie propre du commit. Page en ligne vérifiée : message « pas encore assez de partages ». Pas poussé sur GitHub.
 
-📋 Prochaine étape : déployer le serveur **avant** de publier la 1.2.1, puis rouler trois tours propres et vérifier l'envoi.
+📋 Prochaine étape : avec la 1.2.1, rouler trois tours propres et vérifier l'envoi.
 
 ### 2026-12-18 (site) — Classements : colonnes Classe et Pilote aérées
 

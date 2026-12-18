@@ -19,6 +19,55 @@ pub fn get_app_version() -> String {
     env!("APP_VERSION").to_string()
 }
 
+/// Langue de l'app pour un code de langue Windows enregistré par l'installateur (NSIS).
+/// Mêmes codes que `nsis/hooks.nsi` ; une langue ajoutée à `tauri.conf.json` va aussi ici.
+fn installer_lang_code(lcid: &str) -> Option<&'static str> {
+    Some(match lcid.trim() {
+        "1033" => "en",
+        "1036" => "fr",
+        "1031" => "de",
+        "1034" => "es",
+        "1040" => "it",
+        "1046" => "pt",
+        "2070" => "pt-PT",
+        // Bêta à dix langues seulement (D-85) ; ailleurs, l'app ramène ces codes à l'anglais.
+        "1049" => "ru",
+        "1045" => "pl",
+        "1043" => "nl",
+        _ => return None,
+    })
+}
+
+/// Langue choisie dans l'installateur, reprise par l'app au premier lancement seulement.
+#[tauri::command]
+pub fn installer_language() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use windows::core::w;
+        use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+        let mut buf = [0u16; 16];
+        let mut size = std::mem::size_of_val(&buf) as u32;
+        let rc = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                w!("Software\\cparfait\\LMU Stats Viewer"),
+                w!("Installer Language"),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
+        };
+        if rc.is_err() {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        installer_lang_code(&String::from_utf16_lossy(&buf[..end])).map(str::to_string)
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 #[tauri::command]
 pub fn get_platform() -> PlatformInfo {
     PlatformInfo {
@@ -49,6 +98,13 @@ pub fn set_tray_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), Stri
         app.remove_tray_by_id("main-tray");
         Ok(())
     }
+}
+
+/// Enregistre la taille et la position de la fenêtre avant une mise à jour : l'installeur
+/// arrête l'app sans fermeture normale. Commande synchrone, donc sur le thread principal.
+#[tauri::command]
+pub fn save_main_window(app: tauri::AppHandle) {
+    crate::save_main_window(&app);
 }
 
 /// Vérifie si le plugin shared memory rF2 est installé dans le dossier Plugins de LMU.
@@ -106,4 +162,45 @@ pub fn install_plugin(lmu_path: String, app: tauri::AppHandle) -> Result<(), App
     std::fs::copy(&src, &dst)
         .map_err(|e| AppError::Internal(format!("copie du plugin échouée : {e}")))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod installer_language_tests {
+    use super::installer_lang_code;
+
+    /// Chaque langue de l'installateur est reconnue par l'app, et ses messages la traduisent.
+    #[test]
+    fn every_installer_language_is_known() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let all: serde_json::Value = serde_json::from_str(include_str!("../../tauri.langs.conf.json")).unwrap();
+        let published = conf["bundle"]["windows"]["nsis"]["languages"].as_array().unwrap();
+        // La bêta de relecture reprend les langues publiées, dans le même ordre, puis les siennes.
+        let langs = all["bundle"]["windows"]["nsis"]["languages"].as_array().unwrap();
+        assert!(langs.starts_with(published));
+        let hooks = include_str!("../../nsis/hooks.nsi");
+        assert!(hooks.starts_with('\u{feff}'), "hooks.nsi doit garder son BOM (accents)");
+        assert!(hooks.contains("!define MUI_LANGDLL_ALLLANGUAGES"), "langues cachées selon le Windows du joueur");
+        assert_eq!(langs[0], "English", "repli des autres Windows : la première langue");
+        for l in langs {
+            let (lcid, app) = match l.as_str().unwrap() {
+                "English" => ("1033", "en"),
+                "French" => ("1036", "fr"),
+                "German" => ("1031", "de"),
+                "Spanish" => ("1034", "es"),
+                "Italian" => ("1040", "it"),
+                "PortugueseBR" => ("1046", "pt"),
+                "Portuguese" => ("2070", "pt-PT"),
+                "Russian" => ("1049", "ru"),
+                "Polish" => ("1045", "pl"),
+                "Dutch" => ("1043", "nl"),
+                other => panic!("langue sans code : {other}"),
+            };
+            assert_eq!(installer_lang_code(lcid), Some(app));
+            if app != "en" {
+                // Cinq messages : ancienne version, plugin (trois), garder les données.
+                assert_eq!(hooks.matches(&format!("$LANGUAGE = {lcid}")).count(), 5, "{app}");
+            }
+        }
+        assert_eq!(installer_lang_code("1041"), None);
+    }
 }

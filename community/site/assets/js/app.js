@@ -22,22 +22,6 @@
   /* La langue est choisie par ../boot.js (?lang=, choix mémorisé, navigateur, anglais) et
      changée depuis l'en-tête commun (../site.js), qui recharge la page : ici on traduit. */
 
-  /* Vidéo de présentation : une version par langue (voix et textes traduits).
-     Langue sans version : l'anglais. On ne recharge la source que si elle change,
-     pour ne pas couper une lecture en cours. */
-  var VIDEO_LANGS = ["fr", "en", "es", "de", "it"];
-  function setPromoVideo(lang) {
-    var v = document.getElementById("promoVideo");
-    if (!v) return;
-    var l = VIDEO_LANGS.indexOf(lang) !== -1 ? lang : "en";
-    var src = "assets/video/presentation-" + l + ".mp4";
-    var source = v.querySelector("source");
-    if (source && source.getAttribute("src") === src) return;
-    v.setAttribute("poster", "assets/video/presentation-" + l + ".jpg");
-    if (source) source.setAttribute("src", src);
-    v.load();
-  }
-
   function applyLang(lang) {
     var dict = window.VITRINE_I18N[lang] || window.VITRINE_I18N.en;
 
@@ -59,7 +43,6 @@
     });
 
     labelShots(dict);
-    setPromoVideo(lang);
 
     // Les pages qui construisent du contenu en JS (la page des versions)
     // écoutent cet évènement pour se retraduire.
@@ -71,11 +54,16 @@
    * Le gabarit vient de la traduction : la ponctuation varie d'une langue à
    * l'autre (« Agrandir : X » en français, « Enlarge: X » en anglais).
    */
+  function titleOf(fig) {
+    var tile = fig.closest(".acc-tile");
+    return tile && tile.querySelector("h3");
+  }
+
   function labelShots(dict) {
     var tpl = dict["a11y.zoom"] || "{0}";
     document.querySelectorAll("#galleryGrid .shot").forEach(function (fig) {
       var btn = fig.querySelector(".shot-open");
-      var strong = fig.querySelector("figcaption strong");
+      var strong = titleOf(fig);
       if (btn && strong) btn.setAttribute("aria-label", tpl.replace("{0}", strong.textContent));
     });
   }
@@ -122,38 +110,7 @@
     var lb = document.getElementById("lightbox");
     if (!grid || !lb) return;   // page sans galerie (notes de version)
 
-    var tabs = Array.prototype.slice.call(document.querySelectorAll("#galleryTabs .tab"));
-    var shots = Array.prototype.slice.call(document.querySelectorAll("#galleryGrid .shot"));
-    var filter = "all";
-    function applyFilter() {
-      shots.forEach(function (s) {
-        s.hidden = s.hasAttribute("data-pending") || !(filter === "all" || s.dataset.cat === filter);
-      });
-    }
-    // Capture pas encore prise (écran ajouté avant sa photo) : la vignette reste
-    // cachée et ne compte pas dans la visionneuse ; elle apparaît dès que
-    // l'image se charge, dans un thème ou dans l'autre.
-    shots.forEach(function (s) {
-      if (!s.hasAttribute("data-pending")) return;
-      var img = s.querySelector("img");
-      if (!img) return;
-      img.addEventListener("load", function () {
-        s.removeAttribute("data-pending");
-        applyFilter();
-      });
-    });
-
-    tabs.forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        tabs.forEach(function (t) {
-          var on = t === tab;
-          t.classList.toggle("is-active", on);
-          t.setAttribute("aria-selected", String(on));
-        });
-        filter = tab.dataset.filter;
-        applyFilter();
-      });
-    });
+    var shots = Array.prototype.slice.call(grid.querySelectorAll(".shot"));
 
     var lbImg = document.getElementById("lbImg");
     var lbText = document.getElementById("lbText");
@@ -164,21 +121,18 @@
     var index = 0;
     var opener = null;   // pour rendre le focus à la vignette d'origine
 
-    function visibleShots() { return shots.filter(function (s) { return !s.hidden; }); }
-
     function show(i) {
-      var list = visibleShots();
+      var list = shots;
       if (!list.length) return;
       index = (i + list.length) % list.length;
       var fig = list[index];
       var img = fig.querySelector("img");
-      var strong = fig.querySelector("figcaption strong");
-      // Enfant direct : le titre peut lui-même contenir des <span> (marqueur
-      // « bêta »), qu'il ne faut pas confondre avec la description.
-      var span = fig.querySelector("figcaption > span");
+      var strong = titleOf(fig);
+      lbImg.style.visibility = "";   // site.js masque toute image en erreur
       lbImg.src = img.src;
       lbImg.alt = strong ? strong.textContent : "";
-      lbText.textContent = (strong ? strong.textContent : "") + (span ? " — " + span.textContent : "");
+      var soon = fig.querySelector(".acc-soon");
+      lbText.textContent = (strong ? strong.textContent : "") + (soon ? " — " + soon.textContent : "");
       lbCount.textContent = (index + 1) + " / " + list.length;
       var solo = list.length < 2;
       lbPrev.hidden = solo;
@@ -195,7 +149,7 @@
 
     function close() {
       lb.hidden = true;
-      lbImg.src = "";
+      lbImg.removeAttribute("src");   // src="" déclencherait une erreur de chargement
       document.body.style.overflow = "";
       if (opener) { opener.focus(); opener = null; }
     }
@@ -204,7 +158,7 @@
       var btn = fig.querySelector(".shot-open");
       if (!btn) return;
       btn.addEventListener("click", function () {
-        open(visibleShots().indexOf(fig), btn);
+        open(shots.indexOf(fig), btn);
       });
     });
 
@@ -214,10 +168,10 @@
       var shot = btn.querySelector("img") && btn.querySelector("img").dataset.shot;
       var fig = shots.filter(function (f) { var i = f.querySelector("img"); return i && i.dataset.shot === shot; })[0];
       if (!fig) return;
-      var strong = fig.querySelector("figcaption strong");
+      var strong = titleOf(fig);
       if (strong) btn.setAttribute("aria-label", strong.textContent);
       btn.addEventListener("click", function () {
-        var i = visibleShots().indexOf(fig);
+        var i = shots.indexOf(fig);
         if (i !== -1) open(i, btn);
       });
     });
@@ -253,6 +207,45 @@
         if (next >= focusables.length) next = 0;
         focusables[next].focus();
       }
+    });
+  }
+
+  /* ─────────────── Deux images par fonctionnalité ─────────────── */
+
+  /** Le curseur fait défiler les deux images ; un glissement au doigt déplace le curseur. */
+  function initDuos() {
+    document.querySelectorAll(".acc-duo").forEach(function (duo) {
+      var view = duo.querySelector(".acc-duo-view"), cur = duo.querySelector(".acc-duo-cur");
+      var drag = false;
+      function span() { return view.scrollWidth - view.clientWidth; }
+      function settle() {
+        drag = false;
+        var to = +cur.value >= 50 ? 100 : 0;
+        cur.value = to;
+        view.scrollTo({ left: to / 100 * span(), behavior: reduceMotion ? "auto" : "smooth" });
+      }
+      cur.addEventListener("input", function () {
+        drag = true;
+        view.classList.add("is-drag");
+        view.scrollLeft = cur.value / 100 * span();
+      });
+      cur.addEventListener("change", settle);
+      // Au clavier, une flèche change d'image (au lieu d'avancer d'un centième).
+      cur.addEventListener("keydown", function (e) {
+        var next = /^(ArrowRight|ArrowUp|End|PageUp)$/.test(e.key) ? 100 : /^(ArrowLeft|ArrowDown|Home|PageDown)$/.test(e.key) ? 0 : -1;
+        if (next < 0) return;
+        e.preventDefault();
+        view.classList.add("is-drag");
+        cur.value = next;
+        settle();
+      });
+      var rest = 0;
+      view.addEventListener("scroll", function () {
+        if (!drag && !view.classList.contains("is-drag")) cur.value = view.scrollLeft / (span() || 1) * 100;
+        // L'accroche revient une fois le défilement fini, sinon elle coupe l'animation.
+        clearTimeout(rest);
+        rest = setTimeout(function () { if (!drag) view.classList.remove("is-drag"); }, 160);
+      }, { passive: true });
     });
   }
 
@@ -406,6 +399,7 @@
     applyLang(document.documentElement.lang || "en");
     applyTheme(document.documentElement.getAttribute("data-theme") || "light");
     initGallery();
+    initDuos();
     initNavState();
     initReveal();
     initRelease();

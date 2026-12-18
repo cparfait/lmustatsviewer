@@ -201,7 +201,8 @@ export function Select({
           <SelectPrimitive.Viewport className="p-1">
             {options.map((o, i) =>
               isGroup(o) ? (
-                <SelectPrimitive.Group key={`g:${o.label}:${i}`}>
+                // Recherche sans résultat dans ce groupe : son titre disparaît avec lui.
+                o.options.some(match) && <SelectPrimitive.Group key={`g:${o.label}:${i}`}>
                   <SelectPrimitive.Label className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {o.labelNode ?? o.label}
                   </SelectPrimitive.Label>

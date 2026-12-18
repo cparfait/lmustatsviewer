@@ -34,6 +34,7 @@ import { takeActivationConsent } from "@/lib/voiceAsk";
 import { updateDownload } from "@/lib/postUpdate";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
+import { useShareInviteStore } from "@/stores/shareInvite";
 import { piperTarget, resetPiperAvailability } from "@/lib/voice";
 import { missingVoiceRow } from "@/lib/voicePolicy";
 import { piperPhrases, planPiperPrep, preparePiperPhrases } from "@/lib/piperPrep";
@@ -159,6 +160,7 @@ export function VoiceDownloads({
   const rev = useDownloads((s) => s.rev);
   const auto = useDownloads((s) => s.auto);
   const tourOpen = useTourStore((s) => s.open);
+  const shareOpen = useShareInviteStore((s) => s.open);
   const mounted = useRef(true);
   const attempted = useRef(new Set<string>());
 
@@ -293,7 +295,7 @@ export function VoiceDownloads({
 
   if (variant === "automatic") {
     // Pas deux fenêtres l'une sur l'autre : la visite guidée d'abord.
-    if (!auto || tourOpen) return null;
+    if (!auto || tourOpen || shareOpen) return null;
     const ui = i18n.language || "en";
     const hide = () => useDownloads.setState({ auto: null });
     return (
@@ -303,7 +305,7 @@ export function VoiceDownloads({
           <ModalBody className="space-y-3">
             <p className="text-sm text-muted-foreground">
               {/* « parlera français » : nom de langue en minuscule sauf en anglais et en allemand. */}
-              {t("config.voiceDlWinMsg", { name: auto.label, lang: lowerLangName(langLabel(ui, ui), ui), size: auto.size_mb })}
+              {t("config.voiceDlWinMsg", { name: auto.label, lang: lowerLangName(langLabel(ui, ui, false), ui), size: auto.size_mb })}
             </p>
             <div className="flex items-center gap-3">
               <div

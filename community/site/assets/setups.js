@@ -32,7 +32,7 @@ function syncUrl() {
   history.replaceState(null, "", `${location.pathname}${q.toString() ? "?" + q : ""}`);
 }
 
-// « Ouvrir dans l'app » : lien `lmustats://setup/<id>` (app 1.0.11 et plus), le setup est
+// « Ouvrir dans l'app » : lien `lmustats://setup/<id>` (app 1.2 et plus), le setup est
 // enregistré au bon endroit, nom modifiable. Seul moyen de récupérer un setup : l'API ne
 // donne le contenu `.svm` qu'à une app identifiée (D-70). Le navigateur ne dit pas si
 // l'app est installée : sans effet visible, la page invite à l'installer.

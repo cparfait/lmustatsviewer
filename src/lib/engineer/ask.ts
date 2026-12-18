@@ -55,8 +55,9 @@ import { aiErrorKind, type AiErrorKind } from "@/lib/ai/errorKind";
 import { VariantPicker } from "@/lib/engineer/variants";
 import { noAnswerKey, radioErrorKey } from "@/lib/engineer/radioErrors";
 import { buildStatus } from "@/lib/spotter";
-import { route, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
+import { route, asksLess, INTENT_HELP, aiTopicChoices, mayPickTopic, extractEntities, normalize, type AnswerIntent } from "@/lib/engineer/router";
 import { radioLog, type Rating } from "@/lib/engineer/radioFeedback";
+import { keepWrongExcerpt } from "@/lib/engineer/wrongExcerpt";
 
 const RATING_OF: Record<string, Rating> = {
   rateUseful: "useful",
@@ -84,7 +85,7 @@ import {
 } from "@/lib/engineer/pitVoice";
 import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import { plannedPitLap } from "@/lib/engineer/pitWindow";
-import { parseLapReport } from "@/lib/engineer/lapReports";
+import { MAX_LAP_REPORTS, parseLapReport } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
 import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
@@ -102,7 +103,7 @@ import { CLARIFY_MAX, THREAD_MS, clarifyStreak, isClarification, mayClarify, stt
 import { deliverRadio } from "@/lib/engineer/radioSplit";
 import { FLAG_RADIO_SPLIT, readConfigFlag } from "@/lib/configFlag";
 import { firstRunReply, type FirstRunReply } from "@/lib/engineer/firstRunReplies";
-import { playOnboardingClip, stopOnboardingNarration } from "@/lib/onboardingNarration";
+import { playFirstRunReply, stopOnboardingNarration } from "@/lib/onboardingNarration";
 import { matchIntent } from "@/lib/spotterCommands";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "@/lib/engineer/sideCheck";
 import { parseRecall, spokenHistory } from "@/lib/engineer/recall";
@@ -110,11 +111,17 @@ import { parseWhyNotTold } from "@/lib/engineer/whyNotTold";
 import { carOnly, carPickGrammar, carPickPending, parseCarPickReply } from "@/lib/engineer/carPick";
 import { isOffRole } from "@/lib/engineer/offRole";
 import { periodicOnceOnly } from "@/lib/engineer/lapReports";
+import { onlyThisSession } from "@/lib/engineer/radioHabits";
+import { forgetRadio, kindOf, radioRecap, talkLess, talkMore } from "@/lib/engineer/radioHabitReplies";
+import { topicOf } from "@/lib/engineer/radioTopics";
 import { notAtWheel, notAtWheelText } from "@/lib/engineer/pitVoice";
 import { carPickAnswer, type AnswerOpts } from "@/lib/engineer/answers";
 import type { Entities } from "@/lib/engineer/router";
 import { parseLapPrefReply } from "@/lib/engineer/lapPrefReply";
 import { expectAnswer } from "@/lib/engineer/pitOrderFlow";
+import { isAskable, learnedPhrases, pendingGuess } from "@/lib/engineer/didYouMean";
+import { coachNotes, notesBlock, parseNoteCommand, spokenNotes, type NoteCommand } from "@/lib/engineer/coachNotes";
+import { fillSlots, hasSlots, slotsBlock, slotValues } from "@/lib/ai/voiceSlots";
 import { gearboxFixed } from "@/lib/engineer/gearing";
 import { carNumber, radioClass } from "@/lib/engineer/text";
 import { setups as setupsApi, type SetupEntry } from "@/lib/api";
@@ -203,8 +210,28 @@ export function resolveVoiceTarget(st: {
   };
 }
 
+/** « Retiens que… », « relis mes notes du circuit », « oublie la dernière note » : fait et réponse dite. */
+function noteReply(cmd: NoteCommand, d: LiveData | null, t: TFunction): string {
+  const track = d?.connected ? (d.session?.track ?? "") : "";
+  const cls = d?.standings.find((s) => s.is_player)?.vehicle_class ?? "";
+  if (!track || !cls) return radioLine(t, "live.spNoteNoTrack");
+  if (cmd.kind === "keep") {
+    coachNotes.keep(track, cls, cmd.text, Date.now());
+    return radioLine(t, "live.spNoteKept", { note: cmd.text });
+  }
+  const here = coachNotes.here(track, cls);
+  if (!here.length) return radioLine(t, "live.spNotesNone");
+  if (cmd.kind === "read") return radioLine(t, "live.spNotesHere", { notes: spokenNotes(here) });
+  if (cmd.kind === "forgetAll") {
+    coachNotes.forgetHere(track, cls);
+    return radioLine(t, "live.spNotesForgotten");
+  }
+  coachNotes.forget(here[here.length - 1]);
+  return radioLine(t, "live.spNoteForgotten");
+}
+
 /** Retire un markdown léger pour la lecture vocale. */
-function stripMd(s: string): string {
+export function stripMd(s: string): string {
   return s
     .replace(/[*_`#>]/g, "")
     .replace(/\n{2,}/g, ". ")
@@ -277,6 +304,10 @@ function guardFallbackKey(reason: GuardReason, askWhere: boolean): string {
 let lastAsk: LastAsk | null = null;
 /** Heure (ms) de la dernière réponse à une question du pilote. */
 let lastAnswerAt = 0;
+/** Son texte : joint à l'extrait gardé quand le pilote dit « c'est faux ». */
+let lastAnswerText = "";
+/** Tournure retenue qui a donné cette réponse (vide : compris par le routeur). */
+let lastLearned = "";
 /** Questions qui portent sur une voiture : on peut les reprendre pour une autre. */
 const FOLLOW_INTENTS = new Set<string>(["gap", "carInfo", "positionOf", "rival", "rivalStops", "canOvertake", "ahead", "behind"]);
 /** Celles qui lisent la voiture citée (numéro, place ou nom) dans la phrase. */
@@ -431,7 +462,11 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
     // tracées : « Répare tout » sans réponse visible en relisant la séance). L'IA a sa ligne.
     if (!o.dryRun && text && via !== "ai")
       void appLog.write("info", "voice", `réponse (${via}${gone() ? ", abandonnée : question suivante" : ""}) : « ${text.slice(0, 200)} »`).catch(() => {});
-    if (!gone() && text && via !== "command") lastAnswerAt = Date.now();
+    if (!gone() && text && via !== "command") {
+      lastAnswerAt = Date.now();
+      lastAnswerText = text;
+      lastLearned = fromLearned;
+    }
     if (!gone() && text) {
       const spoken = spokenReply(text);
       if (!clip && !(split && via === "ai") && shouldHold(engineer.driver, spoken, Date.now())) {
@@ -446,7 +481,7 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
         });
       } else if (clip) {
         cancelSpeech();
-        void playOnboardingClip(clip, lang, text).then((played) => {
+        void playFirstRunReply(clip, lang, text).then((played) => {
           if (!played && !gone()) announceLocal(text, lang);
         });
       } else if (split && via === "ai") deliverRadio(spokenReply(text), lang, gone);
@@ -480,7 +515,43 @@ async function askEngineerInner(question: string, o: AskOptions): Promise<AskRes
       return say(t(`onboardingVoice.${reply}`), "local", reply);
     }
   }
+  // Mémoire du circuit. Une demande que l'app sait déjà tenir (« retiens que je veux mon
+  // écart à chaque tour », « … que tu me préviens quand… ») garde son chemin habituel.
+  {
+    const cmd = free ? parseNoteCommand(free, lang) : null;
+    const inner = cmd?.kind === "keep" ? route(cmd.text, lang) : null;
+    if (cmd && !(inner && (inner.intent === "watch" || parseLapReport(inner.norm, lang, inner.intent)))) {
+      resetInsults();
+      if (o.dryRun) return say(t("config.engineerTestCommand", { name: t("config.coachNotesTitle") }), "command");
+      return say(noteReply(cmd, await live.getData().catch(() => null), t), "command");
+    }
+  }
   let r = route(free, lang);
+  // Réponse à « tu veux dire : les pneus ? » : « oui » → la question d'origine reprend avec
+  // ce sujet, et la tournure est retenue ; « non » → on redemande. Autre chose : chemin habituel.
+  let fromLearned = "";
+  {
+    const guess = pendingGuess.get();
+    const nowS = performance.now() / 1000;
+    if (guess && !o.dryRun && !engineer.pitOrders.waiting && engineer.questions.latest(nowS)?.kind === "didYouMean") {
+      const said = r.intent === "yes" || r.intent === "no" ? r.intent : pitOrderAnswer(r.norm || normalize(strict, lang));
+      // Toute autre phrase ferme la question : un « oui » dit plus tard ne vaut plus.
+      engineer.questions.close("didYouMean");
+      pendingGuess.set(null);
+      if (said === "no") return say(radioLine(t, "live.spDidYouMeanNo"), "local");
+      if (said === "yes") {
+        learnedPhrases.learn(guess.norm, guess.lang, guess.intent);
+        fromLearned = guess.norm;
+        r = { ...route(guess.text, guess.lang), intent: guess.intent, ambiguous: false, candidates: [guess.intent], guess: guess.intent };
+      }
+    }
+    // Tournure déjà confirmée par le pilote : comprise d'emblée, sans question ni IA.
+    const known = r.intent || r.ambiguous || !r.norm ? null : learnedPhrases.find(r.norm, lang);
+    if (known) {
+      fromLearned = r.norm;
+      r = { ...r, intent: known, candidates: [known], guess: known };
+    }
+  }
   // « J'ai quelqu'un à gauche ? » : sécurité. Réponse locale immédiate (jamais l'IA, jamais
   // retenue jusqu'après le freinage), dite même après « tais-toi » (réponse au pilote).
   if (r.intent === "sideCheck") {
@@ -576,6 +647,7 @@ What the driver said: "${free}"`,
     fuelReserveLaps: st0.fuelReserveLaps,
     classPositions: st0.classPositions,
     pressureUnit: st0.pressureUnit,
+    lang,
     entities: r.norm ? r.entities : extractEntities(norm, lang),
     norm,
   };
@@ -633,14 +705,20 @@ What the driver said: "${free}"`,
   if (st0.radioExtras.lapReports && !o.dryRun) {
     const lr = parseLapReport(norm, lang, r.intent);
     if (lr?.kind === "clear") {
+      engineer.habits.clearReports(kindOf(data));
       return say(t(engineer.lapReports.clear() > 0 ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
     }
     if (lr?.kind === "remove") {
+      engineer.habits.dropReport(kindOf(data), lr.topic);
       return say(t(engineer.lapReports.remove(lr.topic) ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
     }
     if (lr?.kind === "add") {
       engineer.lapReports.add(lr.topic, lr.every, data?.player?.total_laps ?? 0);
-      return say(lr.every === 1 ? t("live.spLapReportOn") : t("live.spLapReportOnN", { n: lr.every }), "command");
+      const set = lr.every === 1 ? t("live.spLapReportOn") : t("live.spLapReportOnN", { n: lr.every });
+      // Retenu pour les prochaines séances du même type, sauf « juste pour cette course ».
+      if (onlyThisSession(norm, lang)) return say(set, "command");
+      engineer.habits.keepReport(kindOf(data), lr.topic, lr.every, MAX_LAP_REPORTS);
+      return say(`${set}. ${radioLine(t, "live.spKept")}`, "command");
     }
   }
 
@@ -752,15 +830,27 @@ What the driver said: "${free}"`,
       if (id === "coachMore") void useAppStore.getState().setCoachTipsOff(false);
       return say(t(id === "coachLess" ? "live.aCoachLess" : "live.aCoachMore"), "command");
     }
-    if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t, st0.classPositions), "command");
+    if (id === "watch") return say(registerWatch(r.watch, r.entities, r.norm, data, t, st0.classPositions, lang), "command");
+    {
+      const line = (key: string, vars?: Record<string, string | number>) => radioLine(t, key, vars);
+      if (id === "radioMore") return say(talkMore(data, line, st0.radioExtras.lapReports), "command");
+      if (id === "radioForget") return say(forgetRadio(data, line), "command");
+      if (id === "radioRecap") return say(radioRecap(data, t, line, (x) => commandLabel(t, x), st0.coachPresence), "command");
+      // « Parle moins » retire d'abord ce que « parle plus » a ajouté ; redit, l'essentiel seul.
+      const less = id === "radioEssential" && !topicOf(norm) && asksLess(norm, lang) ? talkLess(data, line) : null;
+      if (less) return say(less, "command");
+    }
     if (id.startsWith("rate")) {
       // Note la dernière annonce radio (≤ 2 min) ; accusé bref, jamais d'IA.
       const rating = RATING_OF[id];
       const now = Date.now();
       const onAnswer = !!rating && now - lastAnswerAt <= 120_000;
       const e = rating ? radioLog.rateLast(rating, now, lastAnswerAt) : null;
+      // « C'est faux » sur la réponse d'une tournure retenue : elle est oubliée.
+      if (rating === "wrong" && !e && onAnswer && lastLearned) learnedPhrases.forget(lastLearned, lang);
       if (!e && onAnswer) {
         void appLog.write("info", "voice", `réponse jugée « ${rating} » par le pilote`).catch(() => {});
+        if (rating === "wrong" && !o.dryRun) void keepWrongExcerpt({ at: lastAnswerAt, key: "answer", text: lastAnswerText });
         return say(radioLine(t, "live.spRateAnswer"), "command");
       }
       return say(e ? t("live.spRated", { what: t(`live.rate_${rating}`) }) : t("live.spRateNothing"), "command");
@@ -771,6 +861,18 @@ What the driver said: "${free}"`,
     const once = periodicOnceOnly(norm, lang, id, st0.radioExtras.lapReports) ? `${radioLine(t, "live.spLapReportOnceOnly")} ` : "";
     const fresh = () => live.getData().then((d) => (d?.session ? once + answerIntent(id, d, t, opts) : ""));
     return say(once + answerIntent(id, data, t, opts), via, undefined, fresh);
+  };
+
+  // « Tu veux dire : les pneus ? » : question posée, ou null si elle n'a pas lieu d'être
+  // (réglage coupé, essai, action, sujet sans libellé à dire).
+  const askTopic = (id: AnswerIntent): AskResult | null => {
+    if (firstRunTest || o.dryRun || !st0.didYouMean || !free || !r.norm || !isAskable(id)) return null;
+    const topic = commandLabel(t, id);
+    if (topic === id) return null;
+    pendingGuess.set({ text: free, norm: r.norm, lang, intent: id });
+    engineer.questions.open("didYouMean", performance.now() / 1000);
+    expectAnswer(30);
+    return say(radioLine(t, "live.spDidYouMean", { topic: topic.toLowerCase() }), "local");
   };
 
   // ── 1. Commandes et réponses locales ────────────────────────────────────────
@@ -847,6 +949,11 @@ What the driver said: "${free}"`,
     const cmd = firstRunTest
       ? matchIntent(heard, lang, true) as AnswerIntent | null
       : commandFromPhrases(free, strict, lang, aiReady);
+    // Sans IA, un mot-clé noyé dans une phrase (« on tient combien avec ce qu'il reste »)
+    // n'est qu'un indice : on ne répond d'emblée que si le routeur suppose le même sujet.
+    const weak = !!cmd && !aiReady && !!free && matchIntent(free, lang) === cmd && matchIntent(free, lang, true) !== cmd && r.guess !== cmd;
+    const asked = weak ? askTopic(r.guess && isAskable(r.guess) ? r.guess : cmd) : null;
+    if (asked) return asked;
     if (cmd) return runIntent(cmd, "phrases");
   }
 
@@ -863,6 +970,10 @@ What the driver said: "${free}"`,
     const card = r.intent ? null : radioCard(norm, lang);
     if (card) return say(card, "local");
     const guess = r.ambiguous && r.candidates.length ? r.candidates[0] : r.guess;
+    // Simple supposition (sous le seuil) : on demande plutôt que de répondre à côté. Une
+    // phrase seulement ambiguë garde sa réponse directe.
+    const asked = guess && !r.ambiguous ? askTopic(guess) : null;
+    if (asked) return asked;
     if (!firstRunTest && guess && !isAction(guess)) return runIntent(guess, "local");
     // Rien de local : l'ingénieur dit qu'il ne comprend pas (ou que le coach IA
     // n'est pas branché) ; l'explication reste dans le toast ci-dessus. Le point de
@@ -967,17 +1078,21 @@ What the driver said: "${free}"`,
     const thread = radioThreadBlock();
     // Ce que l'app sait de ce tracé (record, dernière course, perte au stand mesurée).
     const history = trackHistoryBlock(lastTrackHistory(), track);
+    // Ce que le pilote a demandé de retenir ici (`coachNotes.ts`).
+    const notes = notesBlock(coachNotes.here(track, liveData?.standings.find((s) => s.is_player)?.vehicle_class ?? ""));
+    // Repères de chiffres : remplis au moment de parler (`voiceSlots.ts`).
+    const slots = slotsBlock(slotValues(liveData, st0.classPositions));
     const systemOverride = useAppStore.getState().aiSystemPromptByLang[lang.slice(0, 2).toLowerCase()] ?? "";
     // Prompt radio : les faits calculés en dernier, juste avant la question (ce qu'un
     // petit modèle lit en dernier pèse le plus). Sinon, l'ancien ordre à l'identique.
     const blocks = usesRadioPrompt(st0.aiVoiceRadioPrompt)
-      ? [baseCtx, history, recent, corners, thread, facts]
-      : [baseCtx, facts, corners, history, recent, thread];
+      ? [baseCtx, history, notes, recent, corners, thread, slots, facts]
+      : [baseCtx, facts, corners, history, notes, recent, thread];
     const ctx = blocks.filter(Boolean).join("\n\n");
     const askedAt = aiAskedAt;
     const sessionOf = (d: LiveData | null | undefined): SessionKey | null =>
       d?.session ? { track: d.session.track, session: d.session.session, servicing: d.player?.pit_state === 3 } : null;
-    const answer = stripMd(
+    const written = stripMd(
       await withTimeout(askCoachVoice({
         provider: p,
         model,
@@ -998,10 +1113,14 @@ What the driver said: "${free}"` : free,
     );
     // Le coach répond de nouveau : un futur échec de modèle / clé sera rappelé.
     hintedErrors.clear();
+    const now = o.dryRun ? null : await live.getData().catch(() => null);
+    // Repères remplis avec les données de maintenant, pas celles de la question. Une réponse
+    // faite seulement de repères sans valeur laisse le texte vide : traitée plus bas.
+    const values = slotValues(now ?? liveData, st0.classPositions);
+    const answer = fillSlots(written, values);
     // Réponse trop tardive ou séance changée : la situation n'est plus celle de la
     // question, on ne la dit pas (le test de la Config, lui, la montre toujours).
     if (!o.dryRun) {
-      const now = await live.getData().catch(() => null);
       const stale = answerStale(Date.now() - askedAt, sessionOf(liveData), sessionOf(now));
       if (stale) {
         void appLog.write("info", "voice", `IA ignorée (${{ late: "trop tardive", session: "séance changée", pitStop: "arrêt au stand" }[stale]}) : « ${answer.slice(0, 200)} »`).catch(() => {});
@@ -1013,11 +1132,14 @@ What the driver said: "${free}"` : free,
     }
     // Contrôle avant la radio : on ne dit pas un chiffre que l'IA n'a pas reçu, une
     // promesse qu'elle ne tiendra pas, ni un « Reçu. » à une vraie question.
-    let spoken = answer;
+    let spoken = answer || (written ? (safeLocal() ?? radioLine(t, guardFallbackKey("number", false))) : "");
+    // Encore les mots de l'IA, sans correction : ses repères pourront être relus plus tard.
+    let asWritten = !!answer && hasSlots(written);
     if (st0.aiVoiceGuard && answer) {
-      const input = { answer, sources: ctx, question: free, lang };
+      const input = { answer, sources: `${ctx}\n${Object.values(values).join("\n")}`, question: free, lang };
       const verdict = checkVoiceAnswer(input);
       if (verdict) {
+        asWritten = false;
         const repaired = repairVoiceAnswer(input);
         const car = verdict.reason === "target" ? askedCar(free) : null;
         spoken =
@@ -1032,14 +1154,26 @@ What the driver said: "${free}"` : free,
       if (!detail) spoken = trimToWords(spoken);
     }
     // Plafond dans le code : si le modèle redemande malgré le prompt, on renonce en une phrase.
-    if (isClarification(spoken) && !mayClarify(exchanges)) spoken = radioLine(t, "coach.voiceGiveUp");
+    if (isClarification(spoken) && !mayClarify(exchanges)) {
+      spoken = radioLine(t, "coach.voiceGiveUp");
+      asWritten = false;
+    }
+    // Réponse retenue jusqu'après un freinage : les chiffres sont relus à ce moment-là.
+    const short = st0.aiVoiceGuard && !detail;
+    const refill = asWritten
+      ? () =>
+          live.getData().then((d) => {
+            const s = fillSlots(written, slotValues(d, st0.classPositions));
+            return short ? trimToWords(s) : s;
+          })
+      : undefined;
     rememberExchange(free, spoken);
     // Journal : la réponse de l'IA (sert à relire une séance : « qu'a-t-il répondu ? »).
     if (!o.dryRun) {
       const fixed = spoken !== answer ? " (corrigée par le contrôle)" : "";
       void appLog.write("info", "voice", `IA${fixed} : « ${spoken.slice(0, 300)} »`).catch(() => {});
     }
-    return say(spoken, "ai");
+    return say(spoken, "ai", undefined, refill);
   } catch (e) {
     // Écran : le message détaillé (quoi corriger). Radio : une phrase courte,
     // jamais le texte technique.

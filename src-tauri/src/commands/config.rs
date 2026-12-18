@@ -67,17 +67,31 @@ pub struct DetectResult {
 }
 
 /// Détecte automatiquement l'installation LMU + le nom du joueur.
+///
+/// Hors du thread principal : tous les fichiers de résultats sont parcourus.
 #[tauri::command]
-pub fn detect_lmu() -> Result<DetectResult, AppError> {
-    let lmu_path = internal_detect_lmu_path()
-        .ok_or_else(|| AppError::NotFound("Installation LMU introuvable".into()))?;
-    inspect_lmu_path(lmu_path)
+pub async fn detect_lmu() -> Result<DetectResult, AppError> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let lmu_path = internal_detect_lmu_path()
+            .ok_or_else(|| AppError::NotFound("Installation LMU introuvable".into()))?;
+        inspect_lmu_path(lmu_path)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("detect_lmu: {e}")))?
+}
+
+/// Dossier du jeu seul (avec son dossier Results), sans chercher les joueurs.
+pub(crate) fn detect_lmu_folder() -> Option<String> {
+    internal_detect_lmu_path()
+        .filter(|p| PathBuf::from(p).join("UserData").join("Log").join("Results").is_dir())
 }
 
 /// Inspecte un chemin LMU fourni manuellement (dossier Results + joueur).
 #[tauri::command]
-pub fn inspect_lmu(lmu_path: String) -> Result<DetectResult, AppError> {
-    inspect_lmu_path(lmu_path)
+pub async fn inspect_lmu(lmu_path: String) -> Result<DetectResult, AppError> {
+    tauri::async_runtime::spawn_blocking(move || inspect_lmu_path(lmu_path))
+        .await
+        .map_err(|e| AppError::Internal(format!("inspect_lmu: {e}")))?
 }
 
 fn inspect_lmu_path(lmu_path: String) -> Result<DetectResult, AppError> {
@@ -125,7 +139,8 @@ fn inspect_lmu_path(lmu_path: String) -> Result<DetectResult, AppError> {
     })
 }
 
-/// Nombre de fichiers de résultats récents examinés pour deviner le joueur.
+/// Nombre de fichiers de résultats récents lus en entier pour deviner le joueur actuel.
+/// Les plus anciens ne servent qu'à compléter la liste (`older_player_names`).
 const PLAYER_SCAN_FILES: usize = 20;
 
 /// Nom saisi dans le profil du jeu : `UserData/player/Settings.JSON`, clé
@@ -281,7 +296,9 @@ fn json_string_field(content: &str, key: &str) -> Option<String> {
 }
 
 /// Candidats au nom du joueur, le plus probable d'abord (cf. `rank_player_names`),
-/// d'après les `PLAYER_SCAN_FILES` fichiers de résultats les plus récents.
+/// d'après les `PLAYER_SCAN_FILES` fichiers de résultats les plus récents. Suivent les
+/// joueurs trouvés dans tous les autres fichiers (PC partagé, pilote absent depuis
+/// longtemps) : ils s'ajoutent à la liste sans changer le nom proposé par défaut.
 fn player_candidates(xml_files: &mut [PathBuf], profile: Option<&str>) -> Vec<String> {
     xml_files.sort_by_key(|p| {
         std::cmp::Reverse(std::fs::metadata(p).and_then(|m| m.modified()).ok())
@@ -298,7 +315,74 @@ fn player_candidates(xml_files: &mut [PathBuf], profile: Option<&str>) -> Vec<St
                 .collect()
         })
         .collect();
-    rank_player_names(&files, profile)
+    let older = older_player_names(xml_files.get(PLAYER_SCAN_FILES..).unwrap_or_default());
+    merge_older_names(rank_player_names(&files, profile), &older)
+}
+
+/// Nombre maximal de noms proposés.
+const MAX_CANDIDATES: usize = 8;
+
+/// Ajoute les joueurs des anciens fichiers, les plus présents d'abord, sans doublon.
+/// Ils passent avant les derniers noms « par défaut » si la liste est pleine.
+fn merge_older_names(mut recent: Vec<String>, older: &HashMap<String, usize>) -> Vec<String> {
+    let mut extra: Vec<(&String, &usize)> = older.iter().filter(|(n, _)| !recent.contains(*n)).collect();
+    extra.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    extra.truncate(MAX_CANDIDATES - 1);
+    recent.truncate(MAX_CANDIDATES - extra.len());
+    recent.extend(extra.into_iter().map(|(n, _)| n.clone()));
+    recent
+}
+
+/// Joueur de chaque ancien fichier (nom → nombre de fichiers), lu en parallèle.
+fn older_player_names(files: &[PathBuf]) -> HashMap<String, usize> {
+    if files.is_empty() {
+        return HashMap::new();
+    }
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).min(8);
+    let chunk = files.len().div_ceil(threads);
+    let mut out: HashMap<String, usize> = HashMap::new();
+    std::thread::scope(|s| {
+        let jobs: Vec<_> = files
+            .chunks(chunk)
+            .map(|part| {
+                s.spawn(move || {
+                    part.iter()
+                        .filter_map(|p| std::fs::read(p).ok())
+                        .filter_map(|raw| single_player(&String::from_utf8_lossy(&raw)))
+                        .collect::<Vec<String>>()
+                })
+            })
+            .collect();
+        for name in jobs.into_iter().filter_map(|j| j.join().ok()).flatten() {
+            *out.entry(name).or_insert(0) += 1;
+        }
+    });
+    out
+}
+
+/// Nom du seul pilote marqué `isPlayer` d'un fichier de résultats, sans l'analyser en
+/// entier ; `None` s'il n'y en a pas ou s'il y en a plusieurs (course en ligne).
+fn single_player(xml: &str) -> Option<String> {
+    let field = |block: &str, open: &str, close: &str| -> Option<String> {
+        let rest = &block[block.find(open)? + open.len()..];
+        Some(rest[..rest.find(close)?].trim().to_string())
+    };
+    let mut found: Option<String> = None;
+    for block in xml.split("<Driver>").skip(1) {
+        let block = block.split("</Driver>").next().unwrap_or(block);
+        if field(block, "<isPlayer>", "</isPlayer>").as_deref() != Some("1") {
+            continue;
+        }
+        let Some(raw) = field(block, "<Name>", "</Name>").filter(|n| !n.is_empty()) else {
+            continue;
+        };
+        let name = quick_xml::escape::unescape(&raw).map(|n| n.trim().to_string()).unwrap_or(raw);
+        match &found {
+            Some(f) if *f != name => return None,
+            _ => found = Some(name),
+        }
+    }
+    found
 }
 
 /// Classe les noms de pilotes (un `Vec` par fichier de résultats) :
@@ -363,7 +447,7 @@ fn rank_player_names(files: &[Vec<(String, bool)>], profile: Option<&str>) -> Ve
             push(n, &mut out);
         }
     }
-    out.truncate(8);
+    out.truncate(MAX_CANDIDATES);
     out
 }
 
@@ -495,8 +579,10 @@ fn read_steam_install_path_from_registry() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod player_name_tests {
+    use std::collections::HashMap;
+
     use super::{
-        game_profile_status, json_string_field, profile_status, rank_player_names, read_profile_nationality,
+        game_profile_status, json_string_field, merge_older_names, profile_status, rank_player_names, read_profile_nationality, single_player,
         voice_status_from_options, voice_status_of,
     };
 
@@ -583,6 +669,41 @@ mod player_name_tests {
         assert_eq!(rank_player_names(&[online.clone(), online.clone(), solo], None), vec!["Cris Tof"]);
         // Aucun indice : la liste de choix reste.
         assert_eq!(rank_player_names(&[online], None).len(), 3);
+    }
+
+    #[test]
+    fn joueur_d_un_ancien_fichier() {
+        let d = |n: &str, p: u8| format!("<Driver><Name>{n}</Name><isPlayer>{p}</isPlayer></Driver>");
+        assert_eq!(single_player(&(d("Alpha AI", 0) + &d("Tom &amp; Léa", 1))).as_deref(), Some("Tom & Léa"));
+        // Même joueur dans deux séances du fichier.
+        assert_eq!(single_player(&(d("Léa", 1) + &d("Léa", 1))).as_deref(), Some("Léa"));
+        // En ligne, tous marqués : ne désigne personne.
+        assert_eq!(single_player(&(d("Léa", 1) + &d("Tom", 1))), None);
+        assert_eq!(single_player(&d("Alpha AI", 0)), None);
+        assert_eq!(single_player("<Driver><Name>tronqué"), None);
+    }
+
+    #[test]
+    fn anciens_joueurs_ajoutes_sans_changer_le_premier() {
+        let older: HashMap<String, usize> =
+            [("Léa", 300), ("Cris Tof", 80), ("Tom", 2)].iter().map(|(n, c)| (n.to_string(), *c)).collect();
+        assert_eq!(merge_older_names(vec!["Cris Tof".into()], &older), vec!["Cris Tof", "Léa", "Tom"]);
+        assert_eq!(merge_older_names(vec!["Cris Tof".into()], &HashMap::new()), vec!["Cris Tof"]);
+        let full: Vec<String> = (0..8).map(|i| format!("IA {i}")).collect();
+        let merged = merge_older_names(full, &older);
+        assert_eq!(merged.len(), 8);
+        assert_eq!(merged[0], "IA 0");
+        assert!(merged.contains(&"Léa".to_string()));
+    }
+
+    /// Mesure sur les vrais résultats : `LMU_PATH=… cargo test mesure_detection -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn mesure_detection() {
+        let Ok(path) = std::env::var("LMU_PATH") else { return };
+        let t = std::time::Instant::now();
+        let r = super::inspect_lmu_path(path).unwrap();
+        println!("{} fichiers, {:?}, {} ms", r.xml_count, r.player_candidates, t.elapsed().as_millis());
     }
 
     #[test]

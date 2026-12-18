@@ -31,18 +31,17 @@ export default defineConfig(async () => ({
       ? { protocol: "ws", host, port: 1421 }
       : undefined,
     watch: {
-      // `maquettes/` : essais hors dépôt (dont des profils Chrome temporaires aux
-      // fichiers verrouillés, qui font planter la surveillance avec EBUSY).
-      // `*-chrome-*` : profils Chrome temporaires créés à la racine par des outils de capture.
-      // `docs/` : analyses écrites par d'autres outils (fichiers temporaires verrouillés, EBUSY).
-      // `.*.tmpdir` / `.*.tmp` : écritures atomiques d'éditeurs (journal, notes)
-      // qui laissent des fichiers verrouillés et font planter la surveillance (EBUSY).
-      // `*.md` : aucun Markdown n'est importé par l'app.
+      // Seulement ce qui compose la page : `src`, `public` et les fichiers de la racine
+      // (index.html, version.json, configurations). Tout autre dossier du dépôt est ignoré,
+      // y compris ceux à venir : la surveillance ouvre chaque fichier un par un, et les voix
+      // (près de 80 000 fichiers) laissaient la page blanche plus d'une minute au lancement.
+      // Elle plantait aussi (EBUSY) sur les fichiers verrouillés d'autres outils.
       ignored: [
-        "**/src-tauri/**",
-        "**/maquettes/**",
-        "**/*-chrome-*/**",
-        "**/docs/**",
+        (file: string) => {
+          const [top, ...rest] = path.relative(__dirname, file).split(/[\\/]/);
+          if (top === "" || top === "src" || top === "public") return false;
+          return rest.length > 0 || !!fs.statSync(file, { throwIfNoEntry: false })?.isDirectory();
+        },
         "**/.*.tmpdir/**",
         "**/.*.tmp",
         "**/*.md",

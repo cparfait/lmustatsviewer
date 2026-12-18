@@ -214,6 +214,20 @@ export async function askCoachVoice(args: {
   return chat(provider, model, apiKey, messages, args.detail ? 450 : 160);
 }
 
+/** Remarque spontanée (`engineer/aiRemarks.ts`) : une phrase, ou SILENCE. */
+export async function askCoachRemark(args: { provider: AIProvider; model: string; apiKey: string; lang: string; contextText: string; task: string }): Promise<string> {
+  return chat(
+    args.provider,
+    args.model,
+    args.apiKey,
+    [
+      { role: "system", content: radioSystemPrompt(args.lang) },
+      { role: "user", content: [args.contextText, args.task, languageLock(args.lang)].join("\n\n") },
+    ],
+    160,
+  );
+}
+
 /**
  * Aiguillage d'une question ambiguë : le modèle **choisit seulement** une
  * intention dans la liste fermée (identifiant), il ne répond pas. La réponse

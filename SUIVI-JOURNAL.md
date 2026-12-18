@@ -3,6 +3,502 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-17 (version 1.2) — 1.0.11 renumérotée 1.2.0, changelog resserré, annonces prêtes
+
+- ✅ Demande de Cris : « prépare la nouvelle version, ça sera la 1.2 ; le pack de voix sera finalisé après ». La 1.0.11 n'est jamais sortie : elle devient la **1.2.0** (`version.json`, `package.json`, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock` par `cargo check`). `latest_version` reste 1.0.10 jusqu'à `release:announce`.
+- ✅ **Changelog « simple et efficace »** (demande de Cris) : entrée 1.0.11 remplacée par 1.2.0, 22 lignes → 15, intro raccourcie, 7 mises en avant, 6 langues. Retirés : classements, outils de setup, OBS (fusionné dans Overlays), fenêtre retenue et taille d'affichage ; voix Windows fusionnée dans Derek et Nina ; « éteints par défaut » couvre aussi les écritures dans le jeu. Date provisoire 2026-12-17, à ajuster le jour de la sortie. Pas de `dev: true` (sinon badge « en développement » dans la version publiée).
+- ✅ **Annonces** : `docs/releases/ANNONCES-1.2.md` (Discord 6 langues, forum LMU EN/FR/IT, OverTake, liste « avant de poster »), lien de la vidéo YouTube compris. Notes GitHub : `docs/releases/NOTES-1.2.0.md`. Aucune taille de voix annoncée, le pack n'étant pas fini.
+- ✅ Site : « 1.0.11 ou plus récent » → « 1.2 » dans `site.js` (toutes langues) et `setups.js`, `site.js?v=100`, `setups.js?v=82`. Non déployé.
+- Tests : app 34 778 / 0 (moins qu'avant : moins de lignes de changelog à contrôler), typage sans erreur, `community/api` 88 / 0, `cargo check` sans erreur. ⚠️ Le dossier du dépôt refuse la création de fichiers à sa racine (droits Windows : refus pour « Tout le monde ») : `npm test` a tourné via une copie du lanceur écrivant dans `scripts/`, `test:regressions` n'a pas pu tourner. Changements sans effet sur les réponses de l'ingénieur. Rien de commité.
+
+📋 Prochaine étape : finir le pack de voix, puis `release.ps1` (tag `v1.2.0`), coller `NOTES-1.2.0.md` dans la release, publier, rendre la vidéo publique, retirer les bandeaux « Bientôt en V1.2 » du site, poster les annonces.
+
+### 2026-12-17 (lancement en développement) — Page blanche d'une minute au démarrage : corrigée
+
+- ✅ **Symptôme** (signalé par Cris) : `npm run tauri:dev` ouvre la fenêtre, la page reste blanche une minute ou plus, puis tout s'affiche. Seulement en développement : l'app installée n'utilise pas ce serveur.
+- ✅ **Cause 1** : Vite surveillait un par un tous les fichiers du dépôt, dont près de 80 000 fichiers de voix (`piper-pack`, `voice-train`, `voice-pack`). `vite.config.ts` ne surveille plus que `src`, `public` et les fichiers de la racine ; un nouveau gros dossier ne posera plus le problème.
+- ✅ **Cause 2** : Tailwind cherchait ses classes dans tout le dépôt. `src/index.css` le limite à `src` et `index.html`. Style construit comparé : 43 classes en moins sur 2053, aucune utilisée telle quelle par l'app.
+- Mesures : fabrication du style 158 s → 2,8 s ; page complète 60 s → 7 s au navigateur.
+- ℹ️ Une app lancée par une session Claude écrit dans une copie d'AppData propre à Claude : elle affiche l'écran « Bienvenue », sans les données de Cris. Lancer l'app depuis son propre terminal.
+
+📋 Prochaine étape : rien de particulier ; si un fichier hors de `src` et `public` doit un jour recharger la page, l'ajouter dans `vite.config.ts`.
+
+### 2026-12-17 (vidéo) — Maquette de la vidéo YouTube de la 1.2, voix en sept langues
+
+- ✅ Demande de Cris. Vidéo de 72 s présentée par Derek et Nina, avec le logo. Une seule image, textes à l'écran en anglais ; une piste voix par langue (les sept langues de l'app), avec les voix maison de l'app.
+- ✅ Tout est dans `brag-output/v12/` (hors git) : `SCRIPT.md`, `out/` (vidéos, pistes audio), `youtube/` (fiche, sous-titres, miniature). Refaire : `python voices.py <ligne>` puis `bash render.sh`.
+- ✅ Captures en anglais faites sur une copie de l'app, avec son propre profil : rien n'a été écrit dans le vrai profil ni dans le jeu. Pseudos des autres pilotes floutés ou fictifs.
+- ℹ️ La réponse radio et les bandeaux verts sont redessinés à partir des textes de l'app, pas filmés.
+- ℹ️ Piste pour « l'app ne s'ouvre pas correctement » (21 h 45, entrée fenêtre de l'app) : des copies de l'app pour ces captures tournaient de 21 h 15 à 21 h 50, avec une fenêtre identique, parfois déplacée hors de l'écran. Confusion possible, non vérifiée. Elles sont fermées.
+- ✅ Retours de Cris : partie OBS remplacée par les langues disponibles, « font peau neuve » reformulé (Derek disait « neuuve »).
+- ✅ App relancée à 22 h 40 (`npm run tauri:dev`) : elle s'est ouverte normalement.
+- ⚠️ Vite surveille aussi `brag-output/` : chaque fichier HTML écrit là recharge la page de l'app en développement (vu dans le journal de Vite). Autre cause possible du souci de 21 h 45 ; à exclure dans `vite.config.ts`.
+- ✅ **Vidéo déposée sur YouTube, en privé** : https://youtu.be/WvUChEpK9Rw (chaîne de Cris). Titre, description et sous-titres dans les sept langues, miniature, mots-clés. « Audio tracks » retiré des descriptions.
+- ✅ Fonctionnalités avancées activées par Cris ; six pistes audio ajoutées (FLAC, `out/pistes/`), « pistes audio » remis dans les sept descriptions.
+- ⏳ Voix allemande, espagnole, italienne et portugaises non écoutées ; la vidéo n'est pas publique.
+- ⚠️ La vidéo annonce « 1.2 », le code est encore en 1.0.11 (`package.json`, `tauri.conf.json`, changelog).
+
+- ✅ **2026-12-18 : tout ce que dit la vidéo vérifié dans le code**, à la demande de Cris. Corrigé dans les sept langues (voix, écran, sous-titres, descriptions) : plus de « profils » d'overlays (→ 27 widgets, VR) ; « sans internet » → après un premier téléchargement (voix et reconnaissance téléchargées au premier usage) ; « avec tes mots » → à voix haute (liste de phrases) ; « où doubler » → « Can I pass him? » (l'app dit si, pas où) ; « ce que chaque contact t'a coûté » → le temps perdu sur l'ensemble des contacts ; « any screen » → tablette (même Wi-Fi). Confirmés : arrêt au stand à la voix avec « oui », Derek et Nina, 7 langues à l'écran et à la radio, stratégie avec usure par relais, setup chargé en un clic, 3D avec fantôme, classements, gratuit, licence MIT, dépôt public.
+- ✅ Vidéo refaite : 74,2 s, `hyperframes check` sans erreur. Chapitres 0:00 / 0:13 / 0:29 / 0:41 / 0:55.
+- ⚠️ Le changelog de l'app dit encore « profils tout faits » (`src/lib/changelog.ts` l. 181-185) ; le code garde des profils d'overlays enregistrables et des préréglages dans « Nouveau profil » (`src/routes/Overlays.tsx`, `src/lib/overlays.ts` `OVERLAY_PRESETS`). À trancher par Cris.
+
+📋 Prochaine étape : nouvelle vidéo à déposer sur YouTube (la vidéo ne peut pas être remplacée), en privé, avec textes, sous-titres et pistes ; puis supprimer l'ancienne (WvUChEpK9Rw) avec l'accord de Cris.
+
+### 2026-12-17 (Config) — Restes du mode expert retirés, « Le coach IA parle de lui-même » dans Coach IA
+
+- ✅ Demande de Cris. Plus rien n'était masqué depuis le 2026-12-03 (`CATS_WITH_MORE` vide) : retirés `ExpertOnly`, « Plus de réglages », `expertMode` (store), `expert` (index de recherche), `presetOnly` / `basic` / `modes`, le style `cfg-new` et 10 textes par langue. Rien ne change à l'écran.
+- ✅ Réglage « Le coach IA parle de lui-même » déplacé : Config › Coach IA › En course (avant : Ingénieur / spotter › Lui parler). Grisé si les annonces vocales sont coupées ; index de recherche suivi.
+- ℹ️ Gardé : la mention « mode expert » sur la carte Allan (`voiceChoiceExpertTag`, aide `s2P2`), demandée par Cris, à trancher.
+- ⚠️ `scripts/gen-config-search.py` plantait (deux composants supprimés) : réparé, mais `configSearchIndex.ts` a été complété à la main depuis ; le relancer perdrait des entrées. Non régénéré.
+- `npm test` : 34 877 réussis, 0 échec ; typage et lint sans erreur. Les 9 pages de Config ouvertes au navigateur sans erreur. L'interrupteur n'a pas pu être basculé là (l'enregistrement du réglage demande l'app) : à essayer dans l'app. Rien de commité.
+
+📋 Prochaine étape : essayer en jeu le coach en direct (D-90), voir l'entrée plus bas.
+
+### 2026-12-17 (fenêtre de l'app) — Taille, position et état agrandi retenus
+
+- ✅ Demande de Cris. La fenêtre s'ouvrait toujours en 1700 × 960, centrée. Elle se rouvre maintenant comme elle a été laissée ; 1700 × 960 reste la taille du tout premier lancement.
+- ✅ Extension officielle `tauri-plugin-window-state`, limitée à la fenêtre `main` (les overlays gardent leur propre gestion). Version fixée à 2.4.1 : les 2.5 imposent Tauri 2.12 ou plus et faisaient monter tout le moteur de fenêtre.
+- ✅ Enregistrement à la fermeture normale, à la réduction dans la zone de notification et juste avant une mise à jour (`save_main_window`) : l'installeur arrête l'app sans fermeture normale.
+- ℹ️ Limite : quittée alors qu'elle est réduite dans la barre des tâches, une fenêtre agrandie se rouvre à sa taille normale.
+- ✅ Ligne « Navigation » du changelog complétée, six langues.
+- Tests : app 34877 / 0, Rust 467 / 0, typage et lint sans erreur ; 70 776 questions comparées, aucune réponse changée, six anciens tests échouent (voix, téléchargements après mise à jour, visite : sans rapport avec la fenêtre). Essai réel sur une copie isolée : déplacée, agrandie, fermée, relancée, restaurée, tout est retrouvé. Pas essayés : une vraie mise à jour, un écran débranché. Rien de commité ; absent de la bêta 15.
+
+- ✅ **Signalé par Cris à 21 h 45 (« l'app ne s'ouvre pas ») : page blanche d'une minute en développement, sans lien avec la mémorisation** — voir l'entrée « lancement en développement » du même jour. La taille a été enregistrée à 21:42:29 et 21:43:07, donc fermetures normales, pas des plantages.
+
+📋 Prochaine étape : inclure ce point dans la prochaine bêta et vérifier la taille après une vraie mise à jour.
+
+### 2026-12-17 (site en ligne) — Nouvelle page d'accueil déployée, bandeaux « Bientôt en V1.2 »
+
+- ✅ **Bandeau « Bientôt en V1.2 »** (demande de Cris : « sur tout ce qui n'existe pas pour le moment ») en 9 langues : section Derek et Nina (à la place de « Nouveau »), portrait des ingénieurs, Vue Studio 3D, page Coach IA, page Overlays (widgets Trafic, Chat du jeu, Carte par classe, Notes de piste). Tri fait en comparant au code du tag v1.0.10 ; stratégie et tablette y sont déjà. Aussi dans la légende de l'image agrandie.
+- 📌 **À retirer à la sortie** : `.crew-soon` et `.acc-soon` dans `index.html` (clé `soon` de `i18n.js`).
+- ✅ **Site déployé** à 21 h 26 à la demande de Cris (`2026-12-17_2126 2990509+modifié`, API « healthy »), vérifié en ligne : `accueil.css?v=89`, `i18n.js?v=91`, `app.js?v=80`, `changelog.js?v=77`. Rien de commité.
+- ✅ **`lmustatsviewer.cparfait.ovh` renvoie vers le nouveau site** (accord de Cris) : l'adresse reste sur son serveur local (conteneur `lmustatsviewer-site`, port 8896), où `index.html` et `changelog.html` sont remplacés par deux pages de renvoi qui gardent page et langue (`community/site-tools/ancienne-adresse/`). Anciennes pages dans `/home/apache/lmustatsviewer-site.bak-20261217` ; `assets/` laissé en place. Le DNS n'a pas été changé, contrairement à ce que prévoit `community/README.md` §1 : toujours possible plus tard, pas nécessaire.
+- ⚠️ Cris annonce « V1.2 » ; l'app et `setups.html` disent toujours 1.0.11. Numéro à trancher avant la sortie.
+- ✅ Tuile Overlays : « en VR (beta) » dans les 9 langues (demande de Cris), `i18n.js?v=92`, redéployé.
+- 📋 **Prochaine étape** : notes des releases GitHub (la page Nouveautés affiche encore les anciens textes) et numéro de la prochaine version, au choix de Cris.
+
+### 2026-12-17 (coach en direct) — Chiffres du moment, conseils aux pédales, mémoire par circuit, remarques de l'IA (D-90)
+
+- ✅ **Réponses de l'IA** : elle écrit un repère, l'app met le chiffre au moment de parler (`ai/voiceSlots.ts`), relu si la réponse a attendu un freinage.
+- ✅ **Trois conseils** : frein pas assez appuyé, roue libre, gaz remis puis relâchés. Mesurés de la même façon sur la référence.
+- ✅ **« Retiens que… »** : note par circuit et classe, 10 langues, relue et effacée à la voix ou dans la Configuration, redite après l'accueil (`engineer/coachNotes.ts`).
+- ✅ **L'IA parle d'elle-même** sur un fait mesuré, avec droit de se taire (`engineer/aiRemarks.ts`). Coupé par défaut.
+- ✅ **Défaut corrigé au passage** : le découpage en phrases coupait « 1.2 s » en « 1. » et « 2 s ». Le contrôle pouvait écarter un chiffre juste, et la voix dire « 1. 2 ».
+- `npm test` : 34 877 réussis, 0 échec. Typage et lint sans erreur. `test:regressions` : 70 776 questions, 0 réponse changée ; 6 anciens contrôles en échec, voulus : 4 plafonds de morceaux de voix (`inv.size` passé de 1 200 à 1 250 pour les trois nouveaux conseils, l'autre déjà relevé avant), et 2 déjà connus (Nina, visite après le partage).
+- ⚠️ Rien n'a été essayé en jeu ni avec un vrai appel IA. Textes ru, pl, nl, pt sans relecture native. Rien de commité.
+
+📋 Prochaine étape : essayer en jeu (points dans `docs/open-points/POINTS-OUVERTS.md`), puis régler les seuils.
+
+### 2026-12-17 (écran d'indexation) — Accueil : indexation, détection et erreur au modèle des autres étapes
+
+- ✅ Signalé par Cris : l'écran « Indexation en cours » n'avait pas le bon design. Même carte que les autres étapes (titre avec icône, texte, encadré) ; détection et erreur alignées aussi (choix de l'assistant).
+- ✅ Vraie barre d'avancement : le Rust émettait déjà `index-progress` après chaque lot, personne ne l'écoutait (`Onboarding.tsx`). Import fini mais voix encore en téléchargement : l'écran dit « Import terminé » au lieu de « Indexation en cours ».
+- Vu au navigateur avec de fausses données (détection, indexation à 62 %, erreur), pas dans l'app. Pas dans la bêta 15. Rien de commité.
+
+📋 Prochaine étape : inchangée (essais de la bêta 15, envoi au testeur) ; ces retouches partent avec la bêta suivante.
+
+### 2026-12-17 (notes de version, Vue Studio) — Changelog court et même format partout (D-89)
+
+- ✅ **Changelog réécrit** (demande de Cris : « trop long », « comme sur l'app ») : 1.0.0 à 1.0.11 en blocs par thème, une phrase d'intro, 6 langues. 1.0.10 : 301 lignes → 22 ; 1.0.11 : 41 → 22. Anciens textes gardés dans `docs/releases/CHANGELOG-COMPLET-1.0.0-1.0.10.md`.
+- ✅ **Format imposé** : `CHANGELOG_LIMITS` (22 lignes par version, 4 par thème, 200 caractères), vérifié par la suite « nouveautés » ; règle dans `AGENTS.md` et `RELEASE.md`. `release-notes.mjs` range par thème comme l'app.
+- ✅ **App, page Notes de version** : les thèmes s'affichent tous dépliés ; sujet en gras sur toutes les lignes.
+- ✅ **Site, page Notes de version** (`changelog.js?v=77`) : un titre « ## Langue » fait toujours foi ; avant, une ligne courte pouvait passer dans une autre langue. Contrôlé avec les nouvelles notes, 7 langues.
+- ✅ **Accueil du site** : la 2ᵉ image de Télémétrie est la Vue Studio (`telemetry-studio-{light,dark}.png`, Spa, voiture fantôme), prise dans l'app 1.0.11 avec une base à part ; `telemetry-zoom-*` retirées.
+- ⚠️ Vu en prenant l'image : en thème clair, la courbe « Rapport » de la Vue Studio est presque blanche sur blanc. Pas corrigé.
+- ✅ `npm test` : 34 877 réussis, 0 échec ; `community/api` : 88 réussis. La limite a déjà servi : ligne « Navigation » de la 1.0.11 raccourcie dans les 6 langues.
+- 📋 **Prochaine étape** : avec l'accord de Cris, remplacer les notes des releases GitHub 1.0.0 à 1.0.10 par les versions courtes (`node scripts/release-notes.mjs <version>`, copie des anciennes dans `docs/prive/notes-github-avant-2026-12-17.json`) ; déployer le site. Rien de commité.
+
+### 2026-12-17 (mise à jour des anciennes versions) — La 0.9.3 propose encore la 0.9.4
+
+- ✅ **Cause trouvée** (signalé par Cris, capture d'une 0.9.3 installée) : la 0.9.3 lit `version.json` dans le dépôt `lmustatsviewer/lmustatsviewer` (ancien compte), resté à 0.9.4 depuis le 2026-04-04. Le `version.json` de `cparfait/lmustatsviewer` est bon (`latest_version` 1.0.10) ; le code de la 0.9.4 le lit. Piège noté dans `RELEASE.md` §A.1.
+- ✅ **Corrigé en ligne** : Cris a invité `cparfait` sur l'ancien dépôt ; `version.json` et `version_dev.json` y annoncent la 1.0.10 (historique des versions gardé, liens vers `releases/latest`). L'adresse lue par la 0.9.3 renvoie bien 1.0.10 ; pas encore revu dans la 0.9.3 elle-même.
+- ✅ **Intégré aux prochaines publications** (demande de Cris) : `scripts/announce-legacy.mjs` (`npm run release:announce`, essai par défaut, `-- --yes` pour écrire) lit la dernière release publiée et met à jour l'ancien dépôt et `latest_version` ici. Ajouté à la checklist `RELEASE.md` §A.6. Séparé de `release.ps1`, qui tourne avant la publication.
+- ⏳ **Prochaine étape** : le lancer juste après la publication de la 1.0.11, puis commiter et pousser `version.json`. Rien de commité ici.
+
+### 2026-12-17 (choix de la langue, page Steam) — Un seul nom par langue, logo de la page de retour Steam
+
+- ✅ **Choix de la langue** (demande de Cris) : un seul nom par langue, dans la langue affichée, premier lancement compris. Les deux portugais portent leur pays (choix de l'assistant : sinon deux lignes identiques). Accueil, en-tête et réglages (`langLabel`, `LanguageSelect`).
+- ✅ **Page de retour Steam** (signalé par Cris) : elle gardait l'ancien en-tête, que `site.css` n'habille plus. Même logo que le site ; l'étiquette « Classements » disparaît, comme sur les autres pages. Un test compare désormais les deux logos.
+- Tests : app 33197 / 0, service communautaire 88 / 0, typage sans erreur. Les deux vus au navigateur, la page Steam avec un rendu statique, pas après une vraie connexion.
+- ✅ **Page Steam en ligne** (accord de Cris, « seulement Steam ») : version `2026-12-17_2028 2990509+steam`, faite du code déjà sur le serveur avec le seul `steam.ts` (et son test) remplacé, puis `update.sh` habituel. La nouvelle page d'accueil du site n'est pas partie : `deploy.cmd` l'enverrait.
+- La bêta 15 garde l'ancien choix de la langue. Rien de commité.
+
+📋 Prochaine étape : la suite de la bêta 15 (essais, envoi au testeur, Nina polonaise) ; Cris décide quand publier la nouvelle page d'accueil du site.
+
+### 2026-12-17 (usure prévue) — Gomme restante à la fin de chaque relais
+
+- ✅ Accord de Cris, demande du testeur. Feuille de relais : champ « Usure des pneus (%/tour) » et colonne « Gomme à la fin » (pneu le plus usé, les quatre roues en bulle). Rouge et message sous 25 % (`CLIFF_PCT`, le seuil de l'ingénieur).
+- ✅ Calcul dans `planStints` (`tyreLeft`) : départ en pneus neufs, usure régulière ; une roue gardée cumule, « avant », « côté gauche »… ne remettent à neuf que ces roues. Tour de formation non compté.
+- ✅ Les essais gardent aussi les quatre roues (`wearWheels`, en x1) ; `wearAtMult` les ramène au multiplicateur d'usure de la séance en cours, x1 hors jeu. Valeur tapée à la main, ou mesure d'avant ce travail : la même usure sur les quatre roues.
+- ✅ Dix langues ; ligne « Stratégie » du changelog complétée. Les stratégies déjà enregistrées s'ouvrent avec une usure vide.
+- ℹ️ Limite : la gomme (tendre, medium, dure) et la pluie ne sont pas prises en compte.
+- Tests : app 33183 / 0 (12 nouveaux), typage et lint sans erreur ; 70 776 questions comparées, aucune réponse changée, les trois mêmes anciens tests échouent. Page essayée au navigateur avec des valeurs d'exemple. Pas fait : mesure des quatre roues en jeu. Rien de commité ; absent de la bêta 15.
+
+📋 Prochaine étape : nouvelle bêta avec l'usure prévue (accord de Cris à demander), puis rouler quelques tours et vérifier que « Utiliser ces mesures dans le plan » remplit l'usure.
+
+### 2026-12-17 (réponse du testeur) — « Predicted tyre » = usure prévue en fin de relais
+
+- ℹ️ Réponse transmise par Cris : il veut l'**usure attendue** des pneus. Un site de calcul de carburant lui demande l'usure par tour et donne à peu près l'usure en fin de relais. Il joue en **fenêtré sans bordure**, avec un **second écran**.
+- ℹ️ Lecture du code, rien de codé : la feuille de relais ne calcule aucune usure. `wearPerLap` (pneu le plus sollicité, en x1) est mesuré en essais mais seulement affiché dans la préparation. Pour « avant seulement », « gauche seulement »…, il faudra l'usure des quatre roues.
+- ℹ️ Son affichage est compatible avec les overlays ; la fenêtre overlay couvre tous les écrans. La correction du flash (bêta 14 et suivantes) reste à confirmer chez lui.
+
+📋 Prochaine étape : accord de Cris pour ajouter l'usure prévue à la feuille de relais ; envoi de la bêta 15 au testeur pour vérifier le flash.
+
+### 2026-12-17 (bêta 15) — Bêta 1.0.11-beta.15 fabriquée, accueil corrigé et voix
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.15_x64-setup.exe` (106 Mo, sha256 `eef7a6f9f62f9d2354214afd604253391849576d9c4309a703f106896b800322`). Sept langues. Fichiers de version remis à 1.0.11. Remplace la bêta 14.
+- ✅ En plus de la bêta 14 : nom du pilote à l'accueil (trois corrections), explication parlée du partage, prononciations corrigées.
+- ℹ️ 17 Mo de plus que la bêta 14, surtout les pistes d'accueil néerlandaises, polonaises et russes, embarquées alors que ces langues sont cachées. Les voix radio de ces trois langues n'y sont pas.
+- Avant fabrication : app 33171 / 0, Rust 467 / 0, typage et lint sans erreur. Contrôlés après : numéro du programme, sept langues de l'installeur, 29 pistes par langue dans le programme. Installeur ni ouvert ni installé par l'assistant.
+
+📋 Prochaine étape : Cris installe la bêta 15 et essaie l'accueil, l'invitation au partage et le raccourci Afficher / Masquer en jeu, puis l'envoie au testeur. `brancher.mjs` quand Nina polonaise sera finie.
+
+### 2026-12-17 (éditeur de setup) — Image de la voiture retirée de l'en-tête
+
+- ✅ Demande de Cris : plus d'image de la voiture en haut de la fenêtre d'un setup (`SetupDetail.tsx`). Le nom de la voiture reste dans le titre ; les images de la page Setups et de la création d'un setup ne changent pas. Petit détail : pas de ligne au changelog.
+- Tests : app 33171 / 0, typage et lint sans erreur ; 70 776 questions comparées, aucune réponse changée, les trois mêmes anciens tests échouent. Pas regardé à l'écran. Rien de commité ; absent de la bêta 14.
+
+📋 Prochaine étape : inchangée — faire écouter les pistes de l'invitation dans les autres langues, brancher Nina polonaise une fois finie (`brancher.mjs`), puis nouvelle bêta.
+
+### 2026-12-17 (nom du pilote à l'accueil, voix de l'invitation au partage)
+
+- ✅ **Nom du pilote, trois corrections** (accord de Cris) : un dossier choisi à la main passe aussi par « Installation détectée », avec la liste ; les joueurs sont cherchés dans tous les fichiers de résultats ; « Ce n'est pas moi » permet d'écrire son nom (dix langues). Le nom proposé par défaut reste tiré des 20 fichiers récents, les autres s'ajoutent à la liste (huit noms au plus).
+- ℹ️ Mesuré sur les vrais résultats : 161 fichiers en 971 ms, version de développement. Détection sortie du thread principal ; les outils utilisent `detect_lmu_folder`, sans chercher les joueurs. Limite : un pilote vu seulement en ligne, où tous sont marqués joueurs, reste à écrire soi-même.
+- ✅ **Voix de l'invitation au partage** (demande de Cris) : dix pistes `shareInvite.mp3` (20 à 26 s) faites sur ce PC avec nos voix Derek, `node scripts/voice-pack/build.mjs --langs fr,en --onboarding --piper --only shareInvite`. Texte français de Cris, piste française validée par lui ; les neuf autres traductions et pistes restent à écouter. Bouton haut-parleur dans l'en-tête, voix coupée à la fermeture. Exception voulue aux fenêtres muettes.
+- ✅ Prononciation : « face aux zautres » en français ; « Steam » (es, de, it, pt) et « Stats Viewer » (de, nl, pl) étaient mal lus, corrigés dans `localPronunciation` (`NAME_DICTION`). Les dix pistes ont été retranscrites sur le PC : texte retrouvé, à quelques mots près.
+- ✅ Néerlandais, polonais, russe (langues cachées) : les 29 pistes de l'accueil et de la visite faites avec nos voix Derek et retranscrites. Mots anglais mal lus corrigés en néerlandais (« races », « tools », « live »…) et « Live » en polonais ; ces graphies valent aussi pour la radio.
+- ⏳ Derek polonais est une première passe : effacer `public/voice/onboarding/pl/*.mp3` et les refaire quand sa version finale sera prête (l'empreinte ne voit pas un changement de voix). Italien et portugais du Portugal : version publiée de la voix, pas la plus récente de `voice-train/out`.
+- ✅ **Nina polonaise branchée en l'état** (demande de Cris) : export à 243 époques sur 850, fait sur le processeur sans arrêter l'entraînement. Les six voix nl, ru, pl sont dans l'app de développement ; Derek et Nina polonais restent provisoires. `brancher.mjs` accepte désormais une version intermédiaire (`<voix>-e<époques>`). Ces voix ne sont pas dans l'installeur ni en ligne : un testeur ne les aurait pas.
+- ⏳ À la fin de l'entraînement (au rythme mesuré, vers 3 h 30 le 18/12), relancer `brancher.mjs` pour la version finale.
+- ⏳ Constaté, non corrigé : la feuille de relais ne connaît pas la gomme. « Préparer cet arrêt » prend le premier pneu neuf pour le sec (`tyreOption`), même sous la pluie.
+- Tests : app 33171 / 0, Rust 467 / 0, typage et lint sans erreur ; 70 776 questions comparées, aucune réponse changée, les trois mêmes anciens tests échouent. Écrans essayés au navigateur avec de fausses données, pas dans l'app. Rien de commité ; la bêta 14 ne contient pas ce travail.
+
+📋 Prochaine étape : faire écouter les pistes de l'invitation dans les autres langues, nouvelle bêta avec ce travail et l'accueil corrigé (accord de Cris à demander), puis `brancher.mjs` quand Nina polonaise sera finie.
+
+### 2026-12-17 (bêta 14) — Bêta 1.0.11-beta.14 fabriquée, stratégies nommées et flash des overlays
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.14_x64-setup.exe` (89,1 Mo, sha256 `5c076d238a5f1c8f8175f5bc0e0e23125846ad4cce54acc77fa97bdb10802088`). Sept langues. Fichiers de version remis à 1.0.11. Remplace la bêta 13.
+- ✅ En plus de la bêta 13 : stratégies nommées, fenêtre des overlays gardée ouverte et transparente dès le départ.
+- Avant fabrication : app 33171 / 0, Rust 465 / 0, typage et lint sans erreur. Contrôlés après : numéro du programme, sept langues, les deux nouveautés présentes. Installeur ni ouvert ni installé par l'assistant.
+- ℹ️ App de dev lancée pour Cris avec `npm run tauri:dev -- --no-watch` : sans `--no-watch`, remettre les numéros de version la redémarre. Pas de `dev:reset` pendant une fabrication : il arrête tous les `node` du dépôt.
+
+📋 Prochaine étape : Cris essaie le raccourci Afficher / Masquer en jeu (flash, overlays devant le jeu, souris libre, images par seconde), puis envoi de la bêta 14 au testeur.
+
+### 2026-12-17 (stratégies nommées, flash des overlays) — Deux retours du testeur codés (accord de Cris)
+
+- ✅ **Overlays** : masquer ne ferme plus la fenêtre, elle reste ouverte et vide, sans flux live ni boucle d'affichage (`setMasterEnabled`, `useOverlayData(highFps, active)`). Masquer sort aussi du mode Édition. Fond transparent posé avant le premier rendu (`TRANSPARENT_BACKGROUND_JS`) : mesuré au navigateur, le `body` était bien opaque au départ (`rgb(11, 16, 31)`).
+- ✅ Réafficher remet la fenêtre devant le jeu sans prendre le focus (`raise_topmost`) : avant, la recréer s'en chargeait. Ajoute `Win32_UI_WindowsAndMessaging` à la dépendance `windows`.
+- ℹ️ Contrepartie : overlays masqués, une fenêtre transparente reste au-dessus du jeu. Désactiver tous les widgets la ferme toujours.
+- ✅ **Stratégies nommées** (`savedPlans.ts`, base : `saved_strategies`) : ouvrir, enregistrer, enregistrer sous, supprimer, repère « Modifiée » ; question avant de perdre des changements ou de remplacer un nom. La feuille en cours ne change pas de fonctionnement. Dix langues.
+- ✅ Corrigé pendant l'essai : au clavier, l'appui sur Entrée dans la liste refermait aussitôt la question.
+- Tests : app 33168 / 0 (13 nouveaux), Rust 465 / 0, typage et lint sans erreur. 70 776 questions comparées, aucune réponse changée ; trois anciens tests échouent (plafond du texte vocal, voix Nina absente, partage avant la visite), sur des sujets que ce travail ne touche pas. Stratégies essayées au navigateur avec une fausse base. **Pas fait : overlays dans l'app ni en jeu.** Rien de commité.
+- ⏳ « Predicted tyre » : Cris demande au testeur ce qu'il entend par là.
+
+📋 Prochaine étape : bêta 14, puis essai en jeu du raccourci Afficher / Masquer (flash, overlays devant le jeu, souris libre, images par seconde overlays masqués).
+
+### 2026-12-17 (retour testeur, bêta 11) — Stratégie à enregistrer, pneus prévus, flash des overlays
+
+- ℹ️ Retour transmis par Cris : spotter apprécié, réglages jugés simples. Trois points analysés par lecture du code ; rien de codé ni d'essayé.
+- ⏳ **Flash en réaffichant les overlays** : masquer ferme la fenêtre, afficher en recrée une de la taille du bureau (`setMasterEnabled` → `open_overlay_window` / `close_overlay_window`). Cause probable : `index.html` pose `bg-background` (opaque) sur le `body`, rendu transparent seulement au montage d'`OverlayApp`. Pistes : fond transparent dès le départ, et garder la fenêtre ouverte (`OverlayRoot` ne rend déjà rien si `masterEnabled` est faux).
+- ⏳ **Stratégie** : une seule feuille, gardée après fermeture (`strategy.form`, persistée). Préparer une autre course l'écrase : il manque des stratégies nommées.
+- ⏳ **Pneus prévus** : la feuille choisit les roues changées, ni la gomme ni l'usure prévue en fin de relais. `wearPerLap` est déjà mesuré en essais. Sens exact de la demande à confirmer avec le testeur.
+
+📋 Prochaine étape : accord de Cris pour corriger le flash et ajouter les stratégies nommées ; demander au testeur ce qu'il entend par « predicted tyre ».
+
+### 2026-12-17 (accueil du site) — Derek et Nina en scène, deux images par fonctionnalité
+
+- ✅ Nouvelle section sous le premier écran : Derek et Nina, un extrait radio chacun (`crew.js`), bouche, onde et texte calés sur le son. Extraits fr, en, es, de, it, pt ; en polonais, russe et néerlandais, la voix est en anglais et le texte le dit.
+- ✅ « Ce que fait l'app » (demandes de Cris) : 8 tuiles, deux images chacune et un curseur (souris, doigt, clavier). Régie montrée sur une tablette puis un téléphone, overlays posés sur une scène de course.
+- ✅ Retirés : « L'application en images » et la vidéo (demande de Cris) ; les trois grandes rangées d'écrans, qui faisaient doublon (choix de l'assistant). Fichiers vidéo supprimés du disque, récupérables dans git.
+- ✅ Corrigé, défaut antérieur : l'image agrandie restait invisible. `site.js` masque toute image en erreur, et la visionneuse en provoquait une avec un `src` vide.
+- ℹ️ Nouvelles captures (Stratégie, Coach, régie, overlays) : vrais composants, données fictives, réponse du coach écrite par l'assistant. Images en français pour toutes les langues.
+- ℹ️ La section dit « Nouveau », sans numéro de version (Cris). Le téléchargement public est encore la 1.0.10, sans Derek et Nina.
+- ⏳ Les dessins d'origine de Derek et Nina portent des logos de marques tierces (badge, chaussures) : masqués sur le site, toujours dans l'app.
+- Versions : `accueil.css?v=88`, `i18n.js?v=90`, `app.js?v=79`, `crew.js?v=1` ; `changelog.html` aligné. `serve-site.mjs` sert les `.mp3`.
+- Tests : service communautaire 87 / 0. Au navigateur : curseur à la souris, au clavier et par défilement, agrandissement, thèmes clair et sombre, 390 px en allemand, neuf langues sans débordement à 360 et 1 600 px. Pas fait : son écouté à l'oreille, vrai téléphone, page d'un classement. Rien de commité ni déployé.
+- ✅ Titre et accroche de la section : texte choisi par Cris, traduit dans les neuf langues : « Au stand pour vous » / « Choisissez votre ingénieur. Ils suivent la course, vous informent et répondent à vos questions. »
+- ✅ Phrase sous « Ce que fait l'app » retirée dans les neuf langues (Cris).
+- ✅ Overlays : vraie image de LMU (demande de Cris), vue cockpit prise dans son replay de Fuji, interface du jeu masquée ; les vrais overlays y sont posés avec des données d'exemple.
+
+📋 Prochaine étape : Cris regarde l'accueil et écoute les deux voix, puis déploiement du site, de préférence avec la sortie de la 1.0.11.
+
+### 2026-12-17 (bêta 13) — Bêta 1.0.11-beta.13 fabriquée, choix de l'ingénieur sans défilement
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.13_x64-setup.exe` (89,1 Mo, sha256 `dbebbd083916a2e3d01cb2a2041528b824fe11bfa381901b3d2c586f14660c79`). Sept langues. Fichiers de version remis à 1.0.11. Remplace la bêta 12.
+- ✅ En plus de la bêta 12 : choix de l'ingénieur sans défilement dès 1 280 × 720, prénom et prononciation alignés.
+- Avant fabrication : app 33155 / 0, typage et lint sans erreur ; tests Rust non relancés (code Rust inchangé depuis la bêta 12). Contrôlés après : numéro du programme, identifiant, sept langues, nouveaux paliers de hauteur présents. Installeur ni ouvert ni installé par l'assistant.
+
+📋 Prochaine étape : Cris essaie la bêta 13 en venant de la 1.0.10 (choix de l'ingénieur, partage, connexion Steam), puis une installation neuve et la désinstallation.
+
+### 2026-12-17 (filtres du site) — Même style que le thème Le Mans de l'app
+
+- ✅ Accord de Cris pour l'essai : intitulés neutres (plus de fond orangé ni de majuscules), couleur réservée au filtre choisi, dont tout le champ change de fond (`site.css`, bloc `.fsel`). `site.css?v=95` dans les pages et dans `steam.ts`.
+- ✅ Demande de Cris, page Classements : recherche calée à droite, « Réinitialiser » dans la barre des filtres comme dans l'app (visible seulement si un filtre est posé, textes de l'app dans les neuf langues) ; l'ancien bouton de la barre du tableau est retiré. `site.js?v=99`, `home.js?v=81`. La page d'un classement (combo) n'a pas ce bouton.
+- ✅ Menu Circuit : étiquette « Non officiel » alignée à droite (Cris).
+- ℹ️ Les anciens thèmes clair et sombre de l'app gardent leurs intitulés colorés.
+- Tests : page Classements au navigateur avec les données en ligne, thème Le Mans clair et sombre, et à 375 px en clair, sans débordement. Pas vus : les pages combo et pilote, un filtre Version choisi. Réinitialisation essayée, barre vue à 1 100, 1 500 et 1 900 px. Service communautaire 87 / 0.
+- ✅ Déployé à 12:21 à la demande de Cris (`2026-12-17_1221 2990509+modifié`), API « healthy », page Classements vérifiée en ligne. Rien de commité.
+
+📋 Prochaine étape : finir l'essai de la bêta 12 (partage et Steam), puis bêta suivante.
+
+### 2026-12-16 (choix de l'ingénieur sans défilement) — La page tient dans la fenêtre dès 1 280 × 720
+
+- ✅ Signalé par Cris sur la bêta 12 : au premier lancement, il fallait défiler pour voir toute la page. Deux paliers de hauteur (`fit` sous 1 160 px, `short` sous 920 px, `src/index.css`) : logo retiré et personnages réduits, puis personnage à gauche du nom et des boutons. Grande fenêtre : rien ne change.
+- ✅ Même composant, même gain pour la fenêtre du choix après une mise à jour.
+- ✅ Prénom et prononciation alignés par le bas (Cris : décalés en allemand, libellé sur deux lignes ; `FirstNameField`). Écart mesuré à zéro dans les dix langues.
+- Tests : app 33155 / 0, typage sans erreur. Mesuré au navigateur avec de fausses données, zéro défilement de 1 280 × 720 à 2 560 × 1 300 : premier lancement en français et en allemand, mise à jour en français. Pas vu dans l'app installée, ni avec Allan (autre sélecteur), ni avec une taille d'affichage agrandie. Pas dans la bêta 12. Rien de commité.
+
+📋 Prochaine étape : Cris finit son essai de la bêta 12 (partage et Steam), puis bêta suivante avec ses retours.
+
+### 2026-12-16 (bêta 12) — Bêta 1.0.11-beta.12 fabriquée, fenêtre de partage allégée (D-88)
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.12_x64-setup.exe` (89,1 Mo, sha256 `9af2e268a8c68f734e8eff379fe89b16b94deba398ce64ed2c900213533e0f08`). Sept langues. Fichiers de version remis à 1.0.11. Remplace la bêta 11.
+- ✅ En plus de la bêta 11 : fenêtre de partage réécrite (titre en question, phrase qui dit ce qui devient visible, exemple en bleu, bouton de partage en premier).
+- ⏳ Toujours là : « Plus tard » sans aucun temps enregistré → jamais reproposé. Connexion Steam depuis cette fenêtre jamais essayée.
+- ℹ️ Les installeurs des bêtas 7 à 10 ne sont plus dans le dossier (pas supprimés par cette session). La bêta 10 à dix langues est à refaire si aucune copie n'existe.
+- Avant fabrication : app 33155 / 0, Rust 465 / 0, typage et lint sans erreur. Contrôlés après : numéro, identifiant, sept langues, nouveau texte présent. Installeur ni ouvert ni installé par l'assistant.
+
+📋 Prochaine étape : Cris essaie la bêta 12 en venant de la 1.0.10, connexion Steam comprise.
+
+### 2026-12-16 (captures du site) — Les six autres écrans refaits avec l'app actuelle
+
+- ✅ Demande de Cris : Télémétrie, Sessions, Éditeur de réglages, Live, Overlays et Classements refaits en 1.0.11, thème Le Mans, clair et sombre (1 920 × 1 009). Galerie et sections de l'accueil reprennent les mêmes fichiers. `index.html` : hauteur de la capture Classements 1 084 → 1 009.
+- ℹ️ Méthode : compilation de développement sous l'identifiant `com.cparfait.lmustatsviewer.photos` (`TAURI_CONFIG`), copie de la base sans partage, voix ni régie, photographiée par le débogage de WebView2. App arrêtée, dossiers et copie de la base effacés. `src-tauri/target/debug` garde cet identifiant jusqu'à la prochaine compilation.
+- ℹ️ Live : course fictive (`sampleData.ts`, Monza et noms de voitures ajoutés pour la photo), pas une vraie séance. Classements : top Hypercar de Spa, pour ne pas mettre les rangs de Cris en avant. Les autres écrans montrent ses vraies données.
+- ✅ Image de partage de la page Nouveautés : Records au lieu de l'ancienne `changelog-dark.png`. Les deux `changelog-*.png` ne servent plus ; fichiers laissés.
+- Tests : accueil et galerie au navigateur en clair, en sombre et à 390 px, toutes les images chargées, sans débordement.
+- ✅ Déployé à 22:38 (`2026-12-16_2238 2990509+modifié`), API « healthy ». Rien de commité.
+
+📋 Prochaine étape : remplacer la capture du Live par une vraie course si Cris en fournit une.
+
+### 2026-12-16 (accueil du site, capture) — Écran Records actuel à la place de l'ancienne télémétrie
+
+- ✅ Demande de Cris : la grande image de l'accueil montrait l'ancienne interface (octobre, orange). Elle montre maintenant l'écran Records de la 1.0.11, thème Le Mans, en clair et en sombre (`records-light.png`, `records-dark.png`, 1 920 × 1 009).
+- ℹ️ Mêmes fichiers dans la galerie et dans l'image de partage de l'accueil : renouvelées aussi. Les autres captures (télémétrie, sessions, réglages, live, overlays, classements) restent d'anciennes versions.
+- ℹ️ Méthode : composants réels de l'app (`Header`, `Dashboard`, `Footer`) servis par Vite avec une copie en lecture de la base de Cris et des commandes simulées, photographiés par Chrome sans fenêtre. Page d'essai et copie de la base supprimées.
+- Tests : accueil vu en clair, en sombre et à 390 px, sans débordement.
+- ✅ Déployé le 16/12 à 21 h 44 à la demande de Cris (`2026-12-16_2144 2990509+modifié`, API « healthy »), vérifié en ligne. Rien de commité.
+
+📋 Prochaine étape : refaire les autres captures de la galerie (télémétrie, sessions, réglages, live, overlays, classements), si Cris le souhaite.
+
+### 2026-12-16 (fenêtre de partage expliquée) — L'invitation dit à quoi elle sert (D-88, point 7)
+
+- ✅ Retour de Cris sur la bêta 11 : on voyait un temps sans comprendre pourquoi. Ajoutés : question en titre, phrase d'explication, « Exemple : ta place avec ton meilleur tour sur ce circuit », libellés en clair (« Retard sur le 1er »), ce que le joueur y gagne, rôle de Steam. Dix langues ; tutoiement en français dans cette fenêtre.
+- ℹ️ La fenêtre d'après un record suit la même forme, avec son titre et son temps ; celle de la Configuration garde le nom affiché, l'anonymat et le détail de ce qui part (bouton de partage en premier aussi).
+- ✅ Puis, à la demande de Cris : bloc de l'exemple en bleu (thèmes clair et sombre vus), et aucune mention du duel de la semaine, mis de côté (onglet masqué, `Classement.tsx`) ; remplacé par la publication des setups. « Ton nom » retiré de la ligne des avantages (Cris) ; le nom affiché reste écrit plus bas, avant l'accord.
+- ✅ Version finale, allégée (Cris : « c'est chargé ») : titre « Où te situes-tu face aux autres pilotes ? », une phrase, l'exemple, la phrase d'accord. Retirés : secteurs, avantages, nom affiché, texte sur Steam. Vue en français, en allemand, et en russe sans aucun temps.
+- ✅ Phrase d'accord réécrite en phrases simples (Cris : « pas bonne »), mêmes informations ; elle sert aussi à l'activation depuis la Configuration.
+- ✅ Puis phrase d'accord retirée de l'invitation (Cris : « ne mets rien ») ; gardée dans la Configuration. Ce qui devient public (nom, pays, avatar Steam) est dit dans la phrase du haut. Bouton de partage placé avant « Plus tard ».
+- ⏳ Défaut connu, pas corrigé : « Plus tard » sans aucun temps enregistré → jamais reproposé (la relance attend un temps battu). Proposé à Cris : relancer une fois au premier temps.
+- Tests : app 33155 / 0, typage et lint sans erreur. Vue au navigateur avec de fausses données : français, russe, et sans aucun temps. Pas dans la bêta 11. Rien de commité.
+
+📋 Prochaine étape : Cris valide la fenêtre, puis bêta 12 sur son accord ; connexion Steam toujours à essayer.
+
+### 2026-12-16 (bêta 11) — Bêta 1.0.11-beta.11 fabriquée, partage proposé avant la visite (D-88)
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.11_x64-setup.exe` (89,1 Mo, sha256 `289825a2c14c26ed5bfcb2fb6344846f03cf106b8e19b98523b7c065731661bf`). Sept langues. Fichiers de version remis à 1.0.11. Remplace la bêta 9 pour les testeurs habituels.
+- ✅ En plus de la bêta 9 : l'invitation au partage avant la visite guidée, reproposée une fois après un ancien « Plus tard ».
+- ℹ️ Ni le russe, ni le polonais, ni le néerlandais : un relecteur qui passe de la bêta 10 à la 11 les perd.
+- Avant fabrication : app 33155 / 0, Rust 465 / 0, typage et lint sans erreur. Contrôlés après : numéro du programme, sept langues dans le script de l'installeur, invitation présente dans l'app. Installeur ni ouvert ni installé par l'assistant.
+- ✅ Installée par Cris : l'invitation s'est bien ouverte dans la vraie app (réponse « Plus tard » enregistrée). À sa demande, réponses effacées sur son PC (version vue, ingénieur, partage) pour essayer la mise à jour depuis une vraie 1.0.10 ; base copiée avant dans `src-tauri/target/sauvegarde-base-avant-1.0.10.db` (161 séances).
+
+📋 Prochaine étape : essayer la bêta 11 sur un PC ou un compte Windows qui ne partage pas encore, connexion Steam comprise.
+
+### 2026-12-16 (partage avant la visite) — L'invitation au partage passe avant la visite guidée (D-88)
+
+- ✅ Demande de Cris : avoir le plus de monde possible. L'invitation arrivait en dernier, après trois fenêtres. Ordre : nouveautés, ingénieur, partage, visite ; à l'installation : réglages, partage, visite. L'accord reste explicite, jamais activé d'office.
+- ✅ Reproposée une fois à ceux qui avaient dit « Plus tard » avant la 1.0.11 (`INVITE_ROUND`, `src/lib/shareInvite.ts`) ; « Plus tard » devient un vrai bouton. « Rester anonyme » reste dans la Configuration (choix de Cris).
+- ✅ `afterUpdateStep` gagne l'étape `share` ; l'accueil n'ouvre plus la visite lui-même, il la met en attente. La fenêtre de téléchargement de la voix attend aussi la réponse.
+- Repère avant sortie : 183 pilotes, 14 arrivés en 7 jours.
+- Tests : app 33155 / 0, typage et lint sans erreur. Au navigateur avec un faux service : mise à jour, première installation, ancien « Plus tard », partage déjà actif. Pas essayé : la connexion Steam depuis cette fenêtre, ni l'app installée. Rien de commité.
+- ℹ️ Pas dans la bêta 10 : il faut une nouvelle fabrication (prochain numéro libre : `1.0.11-beta.11`).
+- ℹ️ Réglages de l'app de Cris remis comme en 1.0.10 (`last_seen_version`, `engineer_picked`) avec son accord, pour revoir l'enchaînement.
+
+📋 Prochaine étape : fabriquer la bêta 11 (sept langues) sur accord de Cris, puis y essayer le partage.
+
+### 2026-12-16 (bêta 10) — Bêta 1.0.11-beta.10 à dix langues, pour les relecteurs (D-85)
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.10_x64-setup.exe` (89,1 Mo, sha256 `050fe20dfc13ae299e8d45612bc561594e8a8d21675980593be56e8355cd5475`), par `npm run tauri:build:langs`. Remplace la `1.0.12-beta.1`, à ne pas distribuer. Fichiers de version remis à 1.0.11.
+- ✅ Les dix langues ont été lues dans la vraie fenêtre de choix ; rien n'est installé. Contenu de la bêta 9, plus le russe, le polonais et le néerlandais.
+- ℹ️ Les voix de ces trois langues ne sont ni dans l'installeur ni en ligne : voix Windows chez les relecteurs.
+- ℹ️ La bêta 9 (sept langues) reste celle des testeurs habituels, mais la 10 a un numéro plus haut : la 9 ne doit pas être donnée après elle à la même personne.
+- Avant fabrication : app 33146 / 0, Rust 465 / 0, typage sans erreur.
+
+📋 Prochaine étape : Cris essaie la bêta 10, puis la donne à un joueur par langue pour relecture.
+
+### 2026-12-16 (voix branchées) — Derek et Nina en russe, polonais et néerlandais dans l'app de dev (D-85)
+
+- ✅ À la demande de Cris (« branche au fil de l'eau ») : `scripts/voice-train/brancher.mjs --suivre` pose chaque voix finie dans `src-tauri/resources/tts/voices` (hors git, pas dans l'installeur), puis sa version optimisée à la même place, vide ses phrases déjà générées et refait l'extrait « Écouter » avec le `piper.exe` de l'app. Branchées à 19 h 06 : Derek nl, ru, pl et Nina nl, première passe.
+- ✅ `UNPUBLISHED_VOICES` (`assets.rs`) : voix lues si elles sont sur le PC, jamais proposées au téléchargement. À la publication, la ligne passe dans `TTS_VOICES`. `voicePersona.ts` et `voiceSamples.ts` connaissent les six voix.
+- ✅ Néerlandais passé en tête de `nouvelles-voix.txt` (Cris : voix aussi prévues pour un autre jeu ; accord écrit de Cartesia à vérifier pour cet usage avant de les distribuer).
+- ℹ️ Le dossier de données de l'app n'est pas touché. Une app installée mais fabriquée sur ce PC lit aussi ces voix : un essai d'installation neuve en ru, pl ou nl y est faussé.
+- ⚠️ Défaut ancien : `.gitignore` (`samples/`) écarte tous les extraits « Écouter », les 14 déjà livrés compris : aucun n'est dans git. Une app fabriquée depuis une autre copie du dépôt n'aurait pas ces boutons.
+- ✅ Lucas et Noa relancés à 19 h 53 jusqu'à 850 époques, devant les autres (Cris) : 6e colonne de `nouvelles-voix.txt`, option `--voix nl_`. Nina russe en pause vers 148 / 200, reprise ensuite. Puis 850 pour toutes les voix qui n'y sont pas (Cris) : russe juste après, polonais (6e colonne), et `jusqua-850.sh` pour Nina pt-PT, pt-BR, fr, en, de et Derek fr, en (exports en ligne gardés en `-e<époques>`, `assets.rs` inchangé).
+- ✅ 23 h 28, demande de Cris : plus de version courte (200 époques) dans cette file. Nina russe et Nina polonaise vont d'une traite à 850 (`nouvelles-voix.sh --directe`). Ordre : néerlandais, russe, les sept voix de `jusqua-850.sh`, polonais.
+- ✅ Finies à 850 et branchées dans l'app de développement : Derek et Nina nl, Derek et Nina ru (17/12, 14 h 08). À 15 h 22, Nina polonaise (Ewa, jamais entraînée) passe en tête à la demande de Cris ; Nina pt-PT arrêtée vers 694 / 850, reprise ensuite.
+- ✅ 17/12 au soir : pause à 23 h 07 (Ewa 775 / 850), reprise à 23 h 19 (Cris). Essai au-delà de 850 demandé par Cris, en dernier dans la file : Derek et Nina français à 1 000 (`jusqua-850.sh --voix fr_ --cible 1000`, exports à 850 gardés en `-e850`). Si l'écoute est meilleure, toutes les voix iront plus loin. Les voix françaises atteignent déjà vers 850 les 150 passages du vocodeur ; ce sont plutôt pl, ru, pt et es qui en manquent (cibles 950 à 1 130).
+- ✅ Puis (Cris) : Derek polonais juste après Ewa ; après le français à 1 000, deux voix britanniques nouvelles ajoutées puis **retirées** le 18/12 (« ajoute uk » mal compris : Cris parlait des voix anglaises existantes ; enregistrements `voice-train/en-GB*` du 13/12 toujours là, choix tranché par Cris le 18/12 : « on conserve les us pour uk », Derek et Nina américains restent les voix anglaises gratuites ; pas de voix `en_GB` à entraîner) ; puis les 20 voix existantes à 1 000 (`jusqua-850.sh --cible 1000`, toutes listées, exports précédents gardés en `-e<époques>`). Pas branchées dans l'app : `en_GB` n'y existe pas encore.
+- ✅ 18/12, 14 h 48 (Cris) : « on va jusqu'à 850 pour tout et on arrête, sauf pour le fr ». Toutes les voix sont à 850 ou plus ; la montée générale à 1 000 est annulée. Seul l'essai continue : Derek et Nina français de 850 à 1 000 (exports à 850 gardés en `-e850`), puis la file s'arrête.
+- ✅ Défaut de la méthode en deux passes corrigé (`train.sh`) : la reprise repartait à 5 % du pas d'apprentissage de départ ; il est remis où il serait d'une traite (9,9e-5 à 200 sur 850). Les voix passées de 600 à 840-945 l'ont été avec l'ancien réglage : gain sans doute plus faible que prévu.
+- Tests : app 33146 / 0, Rust (voix) 22 / 0, typage et lint sans erreur. Pas essayé dans l'app ouverte, pas écouté. Rien de commité.
+
+📋 Prochaine étape : Cris écoute l'ingénieur en néerlandais dans l'app de dev ; restent les enregistrements d'accueil dans les trois langues, la relecture native et la mise en ligne des voix.
+
+### 2026-12-16 (bêta 9) — Bêta 1.0.11-beta.9 fabriquée, sept langues visibles sur tous les Windows
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.9_x64-setup.exe` (89,0 Mo, sha256 `93c4e3d7e07a97f07c0b8b724ca27a567b44ae273777ebad81da017e13d3eb5c`). Fichiers de version remis à 1.0.11. Remplace la bêta 8. Seule la fenêtre de choix a été ouverte par l'assistant, rien n'est installé.
+- ✅ En plus de la bêta 8 : fenêtre de choix sans filtre de jeu de caractères, messages de test avec filtre radio et bips, nom des circuits de mod. Russe, polonais et néerlandais restent cachés.
+- Avant fabrication : app 33146 / 0, Rust 464 / 0, typage et lint sans erreur.
+- ⏳ `1.0.12-beta.1` toujours à ne pas distribuer ; la bêta à dix langues est à refaire en `1.0.11-beta.10`.
+
+📋 Prochaine étape : Cris installe la bêta 9 et écoute les messages de test ; puis refaire la bêta à dix langues sur son accord.
+
+### 2026-12-16 (numéro des bêtas) — On reste sur 1.0.11-beta.x tant que la 1.0.11 n'est pas sortie
+
+- ✅ Décision de Cris : pas de numéro 1.0.12 avant la sortie de la 1.0.11, bêta à dix langues comprise. Remplace le choix « Numéro 1.0.12 » de l'entrée « bêta à dix langues ». Prochain numéro libre : `1.0.11-beta.9`.
+- ✅ Vérifié : `version.json`, `package.json`, `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` sont à 1.0.11, aucune fabrication en cours.
+- ⚠️ `1.0.12-beta.1` (17 h 47) est à ne pas distribuer : qui l'installe ne se verrait pas proposer la 1.0.11, plus basse. Elle n'a pas non plus le filtre radio des messages de test. Fichier laissé en place.
+- ℹ️ Conséquence du numéro 1.0.11 : les relecteurs russes, polonais et néerlandais se verront proposer la 1.0.11 finale, qui n'a pas ces langues.
+
+📋 Prochaine étape : fabriquer `1.0.11-beta.9` sur accord de Cris, et refaire la bêta à dix langues sous un numéro 1.0.11-beta.
+
+### 2026-12-16 (voix d'essai) — Extraits et test du micro avec le filtre radio et les bips, toutes langues
+
+- ✅ Signalé par Cris : des messages de test n'avaient ni filtre ni bip. Cause : les extraits « Écouter » (Derek, Nina, Felipe) et les réponses enregistrées du test micro étaient lus comme de simples fichiers audio. « Tester » avec une voix installée passait déjà par la radio.
+- ✅ Les deux passent maintenant par `announce` avec `recordedAudio`, comme la visite guidée : bips, profil radio choisi, volume, sortie audio, baisse du son du jeu. Effet radio éteint dans les réglages : voix nue, comme en course. `playVoiceSample(url, lang)` (`voiceSamples.ts`), `playFirstRunReply` (`onboardingNarration.ts`, remplace `playOnboardingClip`).
+- ℹ️ Inchangé : les phrases d'accueil de l'assistant (accueil, détection, ingénieur) restent sans filtre, ce ne sont pas des tests.
+- Tests : app 33146 / 0 (réponses du test micro dans six langues, piste périmée, écran quitté), typage et lint sans erreur. Au navigateur : les 14 extraits (sept langues) joués avec bip et habillage. Pas écouté à l'oreille ni essayé dans l'app installée. Nouveautés complétées (ligne « Exemples à écouter »).
+- ⏳ Côté app : à partir de la prochaine fabrication. Rien de commité.
+
+📋 Prochaine étape : Cris écoute « Écouter » sur Derek et Nina dans deux langues, et le test du micro au premier lancement ; redéploiement du site de l'entrée suivante toujours à faire.
+
+### 2026-12-16 (bêta à dix langues) — 1.0.12-beta.1, russe, polonais et néerlandais ouverts pour relecture (D-85)
+
+- ✅ Accord de Cris : une bêta à part pour les relecteurs ; la 1.0.11 garde ses sept langues (`SOON` inchangé). Commande `npm run tauri:build:langs` : pose `VITE_ALL_LANGS=1` et ajoute `src-tauri/tauri.langs.conf.json`.
+- ✅ Installateur : cinq messages traduits dans les trois langues (`hooks.nsi`), codes reconnus par l'app (`installer_lang_code`), écrans standards polonais écrits dans `nsis/Polish.nsh` (l'outil de Tauri ne les a pas ; fichier SANS BOM, il l'ajoute). Aucune relecture native.
+- ✅ Build LOCAL non signé : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.12-beta.1_x64-setup.exe` (89,0 Mo, sha256 `a778bebff8c8ee19e08702b7583b6a664cedb2519fb7b014e0b1461cf031ac06`). Fichiers de version remis à 1.0.11. Seule la fenêtre de choix a été ouverte par l'assistant, rien n'est installé.
+- ✅ Signalé par Cris : russe et polonais absents de la fenêtre de choix. NSIS cache les langues d'un autre jeu de caractères que Windows ; `MUI_LANGDLL_ALLLANGUAGES` (`hooks.nsi`) lève ce filtre. Les dix noms ont été lus dans la vraie fenêtre. ⚠️ La bêta 8 a encore le filtre : sur un Windows russe ou polonais, ses sept langues sont concernées. Corrigé pour toute prochaine fabrication.
+- ℹ️ Numéro 1.0.12 : une bêta 1.0.11 se verrait proposer la 1.0.11 finale, sans ces langues. À la sortie de la 1.0.12 sans elles, les relecteurs repasseraient en anglais.
+- ⏳ Pas de voix Derek ni Nina dans ces langues (absentes de `TTS_VOICES`, entraînement en cours) : repli sur la voix Windows de la langue, si le PC en a une.
+- Tests avant fabrication : app 33120 / 0, Rust 464 / 0, typage et lint sans erreur. Les retouches de voix faites par une autre session à partir de 17 h 42 ne sont pas dedans.
+
+📋 Prochaine étape : Cris essaie l'installeur, puis le donne à un joueur par langue pour relecture.
+
+### 2026-12-16 (circuits de mod, bandeau du site) — Nom du mod au lieu du circuit remplacé, affichage allégé
+
+- ✅ Signalé par Cris : « Nurburgring 24h » s'affichait « Lusail International Circuit ». Cause : ce mod remplace Lusail et garde son nom de tracé. Règle unique `courseName` (`staticData.ts` pour l'app, `site.js` pour le site) : circuit de mod au tracé d'un circuit du jeu → nom du mod. Titres, filtres, sous-titres, comparaison, onglets de Classements, titre lu par Google et les aperçus de liens (`seo.ts`). Les adresses et les requêtes gardent le tracé d'origine.
+- ✅ Corrigé du même coup : le niveau OhneSpeed de ces combos se calculait sur le tracé remplacé ; il est maintenant cherché au nom du mod.
+- ✅ Affichage allégé (demande de Cris), circuits de mod sous 20 pilotes seulement : le classement reste ; répartition (app et site), « votre temps », voitures, zones de freinage, top 10 % et médiane (site) masqués. Filtre Tracé masqué quand le mod n'en a qu'un. Circuits du jeu inchangés.
+- ✅ Bandeau « pas de temps dans ce classement » du site refait (demande de Cris : « moche ») : une ligne sobre, circuit et classe à gauche, message au milieu, œil et croix à droite. Une règle CSS l'empilait en grille. Même habillage sur la page d'un classement ; le bandeau avec votre position ne change pas.
+- Tests : app 33120 / 0 (trois cas ajoutés), typage sans erreur, 70 776 questions comparées sans changement ; seul ancien test en échec : plafond vocal, déjà noté en D-87 ; service communautaire 87 / 0. Site vu au navigateur avec les données en ligne (clair, sombre, 390 px) ; page Classements de l'app montée seule au navigateur avec les données en ligne, pas dans l'app installée ; ses autres onglets non regardés.
+- ✅ Site et API déployés le 16/12 à 17 h 54 à la demande de Cris (`2026-12-16_1754 2990509+modifié`, API « healthy »), vérifiés en ligne (`combo.js?v=88`, `site.js?v=98`, `site.css?v=94`, `home.js?v=80`). Côté app : après la bêta 8, donc dans la prochaine. Rien de commité.
+
+📋 Prochaine étape : à la prochaine bêta, ouvrir un circuit de mod dans Classements et ses autres onglets ; couleurs des filtres toujours à décider.
+
+### 2026-12-16 (bêta 8) — Bêta 1.0.11-beta.8 fabriquée, installeur en sept langues
+
+- ✅ Build LOCAL non signé, travail non commité : `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.0.11-beta.8_x64-setup.exe` (89,0 Mo, sha256 `58f2a6723e9fc8813f103afe23535d82085777d2370a74a82cb33e5a08978589`). Fichiers de version remis à 1.0.11. Installeur jamais lancé par l'assistant.
+- ✅ Première bêta avec l'installeur en anglais, français, allemand, espagnol, italien, portugais (Brésil et Portugal) ; la bêta 7 n'avait que français et anglais. Contient aussi les circuits non officiels signalés.
+- ℹ️ Le choix de langue ne s'affiche que si `HKCU\Software\cparfait\LMU Stats Viewer`, valeur `Installer Language`, est absente : une mise à jour garde la langue déjà retenue. Pour le revoir, supprimer cette valeur.
+- Avant fabrication : app 33117 / 0, Rust 464 / 0, typage et lint sans erreur.
+
+📋 Prochaine étape : Cris essaie l'installeur dans plusieurs langues, idéalement aussi sur un Windows neuf (premier lancement de l'app dans la langue choisie).
+
+### 2026-12-16 (site : comparaison, filtres, accueil) — Fenêtre au design de l'app, sec / pluie retiré, flèches sur les meilleurs temps
+
+- ✅ Fenêtre « Comparaison de pilotes » du site alignée sur celle de l'app (demande de Cris) : mesures et couleurs reprises de `DriverCompare` et `ModalCard` (en-tête, ambre / bleu ciel, cible, secteurs, tableau), même habillage pour le choix du pilote. La liste native des pilotes est remplacée par le menu des filtres du site (`enhanceSelect`), avec recherche.
+- ✅ Filtre « Conditions : Sec / Pluie » retiré du site (demande de Cris), avec ses textes dans les neuf langues. Un ancien lien `&conditions=wet` ouvre le classement normal. L'app n'a ce filtre sur aucune page : rien à y retirer.
+- ✅ Filtre « Aides » (sans aide au freinage / toutes aides) retiré du site aussi (demande de Cris) : sur les 50 classements les plus roulés, les deux choix donnaient les mêmes 3 539 pilotes. Le serveur garde sa règle par défaut (`aids=clean`) : un tour avec aide au freinage ou à la direction resterait hors classement.
+- ℹ️ Le serveur garde le paramètre `conditions` et sa valeur par défaut `dry` : les classements restent au sec, les tours sous la pluie n'y entrent pas.
+- ✅ Accueil, « Meilleurs temps » (demande de Cris : trop large) : cases étroites entre deux flèches, six visibles sur grand écran, deux sur téléphone (glissement possible). Jusqu'à trente classements, les classes à tour de rôle, LMGTE comprise ; circuits non officiels exclus. Nom exact de la classe (« LMP2 ELMS » au lieu de « LMP2 »).
+- ✅ Défaut ancien corrigé : redimensionner la fenêtre avec un menu de filtre ouvert provoquait une erreur en console (`site.js`).
+- Tests : navigateur avec les données en ligne, clair, sombre, 375 / 1 024 / 1 600 px, sans débordement ; flèches jusqu'au bout ; Échap ferme le menu puis la fenêtre. Service communautaire 87 / 0, typage sans erreur. Traductions des flèches sans relecture native. Nouveautés de l'app inchangées : site seul.
+- ✅ Site déployé le 16/12 à 17 h 08 à la demande de Cris (`2026-12-16_1708 2990509+modifié`, API « healthy »), avec l'entrée suivante et `circuits.json` ; vérifié en ligne (`combo.js?v=87`, `site.js?v=97`, `site.css?v=93`, `i18n.js?v=85`, `best.js?v=79`, `accueil.css?v=86`). Rien de commité.
+
+📋 Prochaine étape : couleurs des filtres, différentes entre l'app (thèmes contrastés : intitulés neutres) et le site (intitulés colorés) — avis donné à Cris, style commun à décider.
+
+### 2026-12-16 (circuits non officiels) — Signalés et en fin de liste dans les classements
+
+- ℹ️ Question de Cris : un testeur sans aucun mod voyait Nordschleife3, Bathurst et « Nurburgring 24h ». Ils viennent des séances d'autres pilotes reçues par le serveur, pas de son PC.
+- ✅ Accord de Cris : ils restent dans les classements, avec la mention « Non officiel », après ceux du jeu. App : filtres Circuit et Tracé (groupe à part) de Classements et de ses onglets, cartes de circuit. Site : filtres, cartes, vue liste, page du classement.
+- ✅ Une seule liste pour les deux : `unofficial` dans `public/data/circuits.json` (mots du nom). Un mod inconnu n'est pas signalé tant que son mot n'y est pas ; un nouveau circuit officiel ne l'est jamais par erreur.
+- Tests : app 33117 / 0, typage et lint sans erreur, 70 776 questions comparées sans changement, service 87 / 0 ; seul ancien test en échec : plafond vocal, déjà noté en D-87. Site vu au navigateur avec les données en ligne ; page Classements de l'app montée seule au navigateur avec des données d'essai, pas dans l'app installée.
+- ⏳ Site et `public/data` à redéployer ; rien de commité.
+
+📋 Prochaine étape : redéployer le site avec `public/data/circuits.json`, sur accord de Cris.
+
+### 2026-12-16 (site et désinstallation) — Recherche de tous les pilotes, site en pleine largeur, résultats gardés
+
+- ✅ Signalé par Cris : « Vous n'avez pas encore fait ce combo » s'affichait sans être identifié. Le repère retenu par le navigateur peut venir d'un lien ou d'un pilote anonyme. Le site ne l'affirme plus que s'il connaît le nom (« Cris Tof, vous n'avez pas de temps dans ce classement avec ces filtres », bouton « Ce n'est pas moi ») ; sinon il demande le nom. Aux trois endroits : classement ouvert sur place, page du classement, fenêtre de comparaison.
+- ✅ Signalé par Cris : son nom était introuvable dans la comparaison. La recherche ne portait que sur le classement ouvert ; elle porte maintenant sur tous les pilotes du site (`/drivers`), ceux sans temps étant marqués « Pas de temps ici » (choisissables pour « C'est moi », pas comme adversaire). Une seule fonction, `bindPick` (`site.js`), au lieu de deux.
+- ✅ Tout le site à la largeur des classements (demande de Cris) : accueil, nouveautés (liste sur deux colonnes dès 1 200 px) et en-tête ; textes de l'accueil agrandis dès 1 500 px. Mesuré de 375 à 1 920 px sur quatre pages, et l'accueil de 1 100 à 2 560 px dans les neuf langues : mêmes bords, aucun débordement.
+- ✅ Thème Le Mans de base sur tout le site (demande de Cris), clair par défaut, page de retour Steam comprise. Venu de l'app (`?theme=`), le site garde le thème choisi dans l'app le temps de l'onglet ; le bouton clair / sombre reste maintenant dans cette famille au lieu de la quitter.
+- ✅ Désinstallation (question de Cris) : elle gardait déjà les données, sauf case « Supprimer les données » cochée. Dans ce cas elle propose maintenant de les garder, Oui par défaut, en sept langues (`NSIS_HOOK_PREUNINSTALL`). Cette case efface aussi l'identité du classement en ligne ; les temps déjà en ligne ne sont pas retirés par la désinstallation.
+- Tests : site essayé au navigateur avec les données en ligne ; crochet compilé avec le NSIS de Tauri dans un script d'essai. App 33074 / 0 ; typage sans erreur ; 70 776 questions comparées, aucune réponse changée ; seul ancien test en échec : plafond vocal, déjà noté en D-87 ; service communautaire 87 / 0. Test Rust des langues de l'installateur changé exprès : cinq messages traduits par langue au lieu de quatre ; `cargo test` complet : 464 / 0.
+- ✅ Site déployé le 16/12 à 16 h 45 à la demande de Cris (`2026-12-16_1645 2990509+modifié`, API « healthy »), vérifié en ligne (`boot.js?v=80`, `site.js?v=96`, `combo.js?v=86`, `site.css?v=92`, `vitrine.css?v=77`, `accueil.css?v=85`).
+- ⏳ Désinstallation réelle non essayée. Traductions sans relecture native. Rien de commité.
+
+📋 Prochaine étape : à la prochaine bêta, désinstaller avec la case cochée et vérifier Oui puis Non.
+
+### 2026-12-16 (comparaison, site) — « Qui êtes-vous ? » au lieu d'une fausse panne
+
+- ✅ Signalé par Cris (Monza, Hypercar) : la comparaison disait « Le service ne répond pas » alors que le service répondait. Cause : le message servait aussi quand un des deux pilotes n'a aucun temps dans ce classement (repère « moi » retenu par le navigateur, mais sans temps ici). Il est maintenant réservé aux vraies pannes.
+- ✅ Comportement changé exprès (demande de Cris) : site qui ne vous connaît pas, ou vous sans temps ici → la fenêtre propose « C'est moi » (nom cherché dans ce classement, puis retenu) ou « Un autre pilote » (recherche, cinq premiers proposés). Avant, un inconnu était comparé d'office au 1er.
+- ✅ L'autre pilote choisi reste la référence tant que la page est ouverte ; bouton « Choisir un autre pilote » dans la comparaison. Textes dans les neuf langues, sans relecture native.
+- ✅ App, même défaut : comparaison ouverte depuis une fiche pilote sans temps à soi → « Seul pilote de ce classement ». Elle prend maintenant le 1er (`Classement.tsx`). Non essayé dans l'app.
+- Tests : essayé au navigateur avec les données en ligne (inconnu, sans temps ici, autre pilote, pilote absent, vraie panne, téléphone) ; app 33074 / 0 ; typage sans erreur ; 70 776 questions comparées, aucune réponse changée ; seul ancien test en échec : plafond vocal, déjà noté en D-87.
+- ✅ En ligne (`combo.js?v=85`, `site.js?v=94`, `site.css?v=90`) : parti avec l'envoi de 16 h 13 d'une autre session. Fichiers en ligne comparés un par un aux fichiers locaux : identiques, pas de second déploiement. Rien de commité.
+
+📋 Prochaine étape : essayer dans l'app la comparaison depuis une fiche pilote, sans temps à soi ; celle de l'entrée suivante reste valable.
+
+### 2026-12-16 (installateur) — Langues de l'app, choix repris au premier lancement
+
+- ✅ Installateur en sept langues (EN, FR, DE, ES, IT, PT-BR, PT-PT) au lieu de deux ; l'anglais passe en tête, car les autres Windows prennent la première (ils recevaient du français).
+- ✅ Ses deux messages maison (ancienne 0.9, plugin Live Timing) étaient toujours en français : traduits dans les sept langues (`nsis/hooks.nsi`, UTF-8 avec BOM obligatoire).
+- ✅ Premier lancement : l'app s'ouvre dans la langue choisie dans l'installateur, sinon celle de Windows (`installer_language`, `i18n/index.ts`). Une langue déjà mémorisée ne change jamais.
+- ✅ Site : couleur de la catégorie Innovative (jaune) ajoutée à la bande sous le menu (demande de Cris) ; déployée le 16/12, vérifiée en ligne.
+- Tests : app 33074 / 0 ; Rust, nouveau test des langues de l'installateur réussi ; typage et lint sans erreur ; 70 776 questions comparées, aucune réponse changée ; anciens tests : un seul échec, le plafond du texte vocal (25 325 caractères), déjà noté en D-87.
+- ✅ Installateur d'essai construit, messages sortis dans les sept langues ; premier lancement simulé au navigateur (huit cas).
+- ⏳ Aucune installation réelle essayée. Au polonais, russe et néerlandais ouverts : les ajouter aussi à l'installateur (rappel dans `dicts.ts`) ; ces joueurs déjà installés ont l'anglais mémorisé.
+
+📋 Prochaine étape : à la prochaine bêta, essayer l'installateur sur un PC ou un compte Windows sans l'app, en choisissant une autre langue que le français.
+
+### 2026-12-16 (habitudes radio) — Silence jusqu'à la fin, demandes retenues, verdict du virage (D-87)
+
+- ✅ Défaut de l'entrée suivante corrigé dans les neuf langues reconnues : « tais-toi jusqu'à la fin » coupe la radio jusqu'au damier.
+- ✅ Les idées de l'entrée suivante sont codées (demande de Cris) : « parle plus / moins », points à chaque tour et alerte derrière retenus, relecture et oubli des réglages radio, verdict du virage travaillé, prévisions d'arrêt vérifiées au bilan. Règles et seuils dans D-87 ; textes dans les 10 dictionnaires.
+- Comportement changé exprès : « préviens-moi quand derrière est à 2 secondes » et l'équivalent devant regardent ta **classe** (réglage « positions dans la classe »), plus le général. Un point demandé « à chaque tour » revient aux séances suivantes du même type.
+- Plafond du texte français préparé pour la voix relevé de 25 000 à 26 000 caractères (25 325 avec les nouvelles phrases) : seul ancien test en échec, voulu.
+- Tests : app 33074 / 0 (suite `radioHabits.suite.ts`) ; `tsc` et lint sans erreur ; 70 776 questions comparées à la version enregistrée, aucune réponse changée. Rust non touché par cette session, non relancé.
+- ⏳ Rien essayé en jeu ni au micro. Nouvelles phrases absentes des voix déjà enregistrées ; aucune relecture native.
+- 📋 Question de Cris : une mémoire pour le coach IA. Avis : oui, courte et faite de faits (réglages retenus, virages faibles, ce qui a été corrigé), pas les conversations entières. Pas maintenant (Cris) : gardée comme idée, `SUIVI.md` §7.2 n° 27.
+
+📋 Prochaine étape : Cris essaie en piste « tais-toi jusqu'à la fin », « parle plus » et l'alerte derrière à chaque fois.
+
+### 2026-12-16 (veille radio) — Étude d'un outil concurrent, aucune modification de l'app
+
+- ✅ Nouveautés d'un outil fermé comparées à notre ingénieur ; détail dans `docs/prive/analyses/` (hors git). Idées seulement.
+- ⚠️ Défaut trouvé chez nous, **non corrigé** : « tais-toi jusqu'à la fin » et « silence jusqu'à la fin de la course » sont lus comme un ordre d'essence jusqu'à la fin (relu, attend « oui »). « Tais-toi jusqu'au damier » n'est pas compris. Cause : `radioQuietRequest` (`router.ts`) ne connaît qu'un sujet ou un numéro de tour.
+- 📋 Idées proposées à Cris : « parle plus / moins » par paliers ; points à chaque tour et alerte derrière retenus d'une course à l'autre ; relire nos réglages radio à la voix ; verdict parlé sur le virage travaillé la dernière fois ; annonces vérifiées à l'arrivée.
+- Aucun code touché ; suite de tests non lancée.
+
+📋 Prochaine étape : corriger le silence « jusqu'à la fin » sur accord de Cris, puis choisir parmi les idées ; celles des entrées suivantes restent valables.
+
+### 2026-12-16 (site) — En-tête aligné, drapeaux, trois langues de plus
+
+- ✅ En-tête du site aligné sur le contenu de la page (demande de Cris, après un essai centré) : logo au bord gauche, boutons au bord droit, 1 280 px sur l'accueil et les nouveautés, largeur des tableaux ailleurs. La recherche repasse en loupe sous 1 360 px, comme avant.
+- ⚠️ Déployé à 16 h 13 (`2026-12-16_1613`) : l'envoi a emporté le travail en cours d'une autre session (choix du pilote à comparer, `combo.js`, modifié pendant l'envoi). Essayé en ligne : il fonctionne, sans erreur. À l'avenir, regarder `git status` de `community/` juste avant d'envoyer.
+- ✅ Choix de la langue : drapeaux au lieu de FR, EN… ; liste avec drapeau et nom. Un `?lang=` dans l'adresse n'annule plus le choix fait ensuite.
+- ✅ Langues du site alignées sur celles de l'app (décision de Cris) : polonais, russe et néerlandais ajoutés au site, au référencement et à la page de retour Steam. Ces trois langues sont encore cachées dans l'app publiée : ses libellés restent en anglais dans ces textes, à traduire à l'ouverture. Aucune relecture native.
+- Le jeu propose aussi le chinois simplifié, le japonais et le coréen (page Steam et fichiers du jeu) ; l'app non, donc le site non plus.
+- ✅ Texte ancien corrigé : reconnaissance vocale « cinq langues » → six (EN, ES, DE, IT, PT).
+- Test changé exprès : `pickLang("ru-RU,de;q=0.7")` donne `ru` et non plus `de`.
+- Tests : service communautaire 87 / 0, typage sans erreur ; en-tête mesuré dans les neuf langues, rien ne déborde.
+- ✅ Déployé à la demande de Cris (`deploy.sh`, version `2026-12-16_1525 2990509+modifié`, API « healthy »), vérifié en ligne. Modifications non commitées.
+- ✅ Langue du site (signalé par Cris : affiché en anglais) : un lien avec `?lang=` était mémorisé pour toujours. Il ne vaut plus que pour l'onglet ; seul un choix dans la liste est retenu (`lmu-lang-choice`, ancienne clé `lmu-lang` effacée), sinon langue du navigateur. Essayé en local (`boot.js?v=79`, `site.js?v=93`) , déployé le 16/12 et vérifié en ligne.
+
+📋 Prochaine étape : à l'ouverture du polonais, du russe et du néerlandais dans l'app, traduire ses libellés dans les textes du site ; celle de l'entrée suivante reste valable.
+
 ### 2026-12-16 (néerlandais) — Troisième langue en préparation, sélecteur de langue (D-85)
 
 - ✅ 7 123 textes traduits (`nl.ts`, `garage.ts`), questions, ordres au stand, Coach IA, garde vocale et nombres en lettres ; modèle Vosk au catalogue. Caché dans l'app publiée (`SOON`).
@@ -19,6 +515,29 @@
 - Tests : app 32634 / 0, Rust 463 / 0 ; 58 110 questions comparées à la version enregistrée, aucune réponse changée ; `tsc` et lint sans erreur.
 
 📋 Prochaine étape : écouter les six premières passes (russe, polonais, néerlandais), puis ouvrir les langues sur accord de Cris.
+
+### 2026-12-16 (cinq ajouts) — Radio, débrief et coach (D-86)
+
+- ✅ Les cinq idées de l'entrée suivante sont codées, à la demande de Cris : spotter en stéréo, extrait gardé quand une annonce est « fausse », « tu veux dire… ? » avec tournures retenues, coût des contacts au débrief, virages comparés à la dernière fois. Règles et seuils dans D-86 ; textes dans les 10 dictionnaires.
+- ✅ Défaut ancien corrigé au passage : l'enregistreur de séance disait « noms remplacés », mais laissait ceux des rivaux, des arrêts, des événements du jeu et le chat (`anonymize`, `replay/format.ts`).
+- Comportement changé exprès : **sans coach IA**, un mot-clé noyé dans une phrase (« on tient combien avec ce qu'il reste ») donne une question au lieu d'une réponse directe, sauf si le routeur suppose le même sujet. Réglage « Tu veux dire… ? » pour revenir à l'ancien.
+- Tests : app 32634 / 0 (suite `fiveIdeas.suite.ts`) ; Rust 463 / 0 ; `tsc` et lint sans erreur ; 58 110 questions comparées, aucune réponse changée. Anciens tests sur le code actuel : 2 échecs « langue inconnue → anglais », dus au néerlandais ajouté par une autre session (ces tests prenaient `nl` comme langue inconnue).
+- ✅ Regardé au navigateur avec un faux service : les deux réglages, la liste des tournures (et « oublier »), le tableau des virages et la ligne du débrief, avec des données d'essai. Au passage, libellé manquant « Arrêts faits » ajouté dans la liste des commandes (10 dictionnaires).
+- ✅ Extrait d'une annonce fausse : **vrais noms des pilotes gardés**, rapport de bug compris (demande de Cris) ; identifiants Steam et chat retirés. L'enregistreur de séance continue de remplacer les noms.
+- 📋 Travail en équipe sur plusieurs PC : gardé comme idée pour plus tard (Cris), `SUIVI.md` §7.2 n° 26.
+- ✅ Spotter en stéréo **allumé par défaut**, mises à jour comprises (demande de Cris).
+- ⏳ Pas essayé dans le jeu : la stéréo au casque, « oui » au micro, l'extrait écrit en piste, la comparaison des virages (il faut deux séances sur le même circuit).
+- ⏳ `scripts/gen-config-search.py` est périmé (fichiers supprimés) : lignes de l'index de recherche ajoutées à la main.
+
+📋 Prochaine étape : Cris essaie ces cinq ajouts en piste, casque branché ; celle des voix russes et polonaises (plus bas) reste valable.
+
+### 2026-12-16 (veille) — Étude d'un plugin tiers, aucune modification de l'app
+
+- ✅ Fonctions annoncées comparées aux nôtres ; détail dans `docs/prive/analyses/` (hors git). Logiciel fermé : idées seulement, aucun contenu repris.
+- ✅ Idées retenues, faites le jour même (entrée au-dessus) : spotter en stéréo (option casque) ; dernières secondes de radio gardées quand une annonce est notée « faux » ; question mal comprise confirmée par oui / non puis retenue ; coût des contacts en places au débrief ; point de freinage et vitesse à la corde comparés à la séance d'avant.
+- Aucun code touché, aucun test lancé.
+
+📋 Prochaine étape : voir l'entrée au-dessus.
 
 ### 2026-12-16 (russe et polonais) — Textes, reconnaissance et préparation des voix (D-85)
 

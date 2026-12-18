@@ -36,6 +36,7 @@ import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useWhatsNewStore } from "@/stores/whatsNew";
+import { useShareInviteStore } from "@/stores/shareInvite";
 import { EngineerPickModal } from "@/components/onboarding/EngineerPickModal";
 import { FirstNameField } from "@/components/config/VoiceSetupRows";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ export function WhatsNewHost({ blocked, pickDue }: { blocked: boolean; /** Choix
   const tourOpen = useTourStore((s) => s.open);
   const open = useWhatsNewStore((s) => s.open);
   const tourPending = useWhatsNewStore((s) => s.tourPending);
+  const shareSettled = useShareInviteStore((s) => s.settled);
   const { pathname } = useLocation();
   const { t } = useTranslation();
 
@@ -72,7 +74,13 @@ export function WhatsNewHost({ blocked, pickDue }: { blocked: boolean; /** Choix
         pickDue,
         tourOpen,
         tourPending,
+        shareSettled,
       });
+
+  // Invitation au partage (`CommunityInvite`) : elle s'ouvre, ou passe la main à la visite.
+  useEffect(() => {
+    if (step === "share") useShareInviteStore.getState().setDue();
+  }, [step]);
 
   // Visite guidée après la mise à jour ; parti lire le journal complet, le joueur l'a en le quittant.
   useEffect(() => {

@@ -27,7 +27,8 @@ import { PitTrafficWatcher } from "./pitTraffic";
 import { AlarmClock } from "./alarm";
 import { QuestionBook } from "./questions";
 import { PitOrderBook } from "./pitOrder";
-import { LapReports } from "./lapReports";
+import { LAP_REPORT_TOPICS, LapReports } from "./lapReports";
+import { RadioHabits } from "./radioHabits";
 import { GearingTracker } from "./gearing";
 import { FuelPaceTracker } from "./fuelPace";
 import { BrakeAxleWatcher } from "./brakes";
@@ -50,6 +51,8 @@ class EngineerState {
   pitOrders = new PitOrderBook();
   /** Points réguliers demandés à la voix (« mon écart à chaque tour »). */
   lapReports = new LapReports();
+  /** Demandes retenues d'une séance à l'autre (points à chaque tour, alerte derrière). */
+  habits = new RadioHabits(typeof window !== "undefined" ? window.localStorage : null, LAP_REPORT_TOPICS);
   /** Arrêts et relais de tout le plateau (registre des arrêts adverses). */
   stints = new StintRegistry();
   /** Usure des pneus du joueur par roue et par tour. */
@@ -140,6 +143,13 @@ class EngineerState {
       distToBrake: this.brakes.distToNext(dist, trackLength),
       at: nowMs,
     };
+  }
+
+  /** Repose les demandes retenues pour ce type de séance (après `resetSession`). */
+  restoreHabits(kind: SessionKind, lap: number): void {
+    for (const r of this.habits.reports(kind)) this.lapReports.add(r.topic, r.every, lap);
+    const gap = this.habits.gapBehind;
+    if (gap != null && kind === "race") this.watches.add({ kind: "gapBehind", seconds: gap, repeat: true });
   }
 
   /** Nouvelle session : repart de zéro (les alertes posées sont effacées). */

@@ -914,7 +914,7 @@ fn run_diagnostic(app: &AppHandle) -> Vec<DiagItem> {
     let lmu = configured
         .clone()
         .filter(|p| Path::new(p).is_dir())
-        .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path));
+        .or_else(|| crate::commands::config::detect_lmu_folder());
     match &lmu {
         Some(p) => items.push(item("lmu_folder", "ok", p.clone())),
         None => items.push(item("lmu_folder", "error", configured.unwrap_or_default())),
@@ -1038,7 +1038,7 @@ pub async fn fix_plugin_dma(app: AppHandle) -> Result<String, AppError> {
         }
         let lmu = configured_lmu_path(&app)
             .filter(|p| Path::new(p).is_dir())
-            .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path))
+            .or_else(|| crate::commands::config::detect_lmu_folder())
             .ok_or_else(|| AppError::NotFound("lmu_path".into()))?;
         let json = PathBuf::from(lmu).join("UserData").join("player").join("CustomPluginVariables.JSON");
         let bytes = std::fs::read(&json)?;
@@ -1069,7 +1069,7 @@ pub async fn enable_plugin(app: AppHandle) -> Result<String, AppError> {
         }
         let lmu = configured_lmu_path(&app)
             .filter(|p| Path::new(p).is_dir())
-            .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path))
+            .or_else(|| crate::commands::config::detect_lmu_folder())
             .ok_or_else(|| AppError::NotFound("lmu_path".into()))?;
         let json = PathBuf::from(lmu)
             .join("UserData")
@@ -1099,7 +1099,7 @@ pub fn open_plugin_folder(app: AppHandle) -> Result<(), AppError> {
     use tauri_plugin_opener::OpenerExt;
     let lmu = configured_lmu_path(&app)
         .filter(|p| Path::new(p).is_dir())
-        .or_else(|| crate::commands::config::detect_lmu().ok().map(|d| d.lmu_path))
+        .or_else(|| crate::commands::config::detect_lmu_folder())
         .ok_or_else(|| AppError::NotFound("lmu_path".into()))?;
     let dir = PathBuf::from(lmu).join("UserData").join("player");
     if !dir.is_dir() {

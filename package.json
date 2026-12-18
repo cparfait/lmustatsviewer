@@ -1,7 +1,7 @@
 {
   "name": "lmustatsviewer-v3",
   "private": true,
-  "version": "1.0.11",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,8 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
+    "tauri:build:langs": "node scripts/build-langs.mjs",
+    "release:announce": "node scripts/announce-legacy.mjs",
     "tauri:icon": "tauri icon"
   },
   "dependencies": {

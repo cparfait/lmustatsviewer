@@ -294,22 +294,23 @@ export async function pollSteam(db: Db, pollId: string) {
   };
 }
 
-export type PageLang = "fr" | "en" | "es" | "de" | "it" | "pt";
+const PAGE_LANGS = ["fr", "en", "es", "de", "it", "pt", "pl", "ru", "nl"] as const;
+export type PageLang = (typeof PAGE_LANGS)[number];
 
 /** Langue de la page : première langue connue du navigateur, sinon anglais. */
 export function pickLang(acceptLanguage: string | undefined): PageLang {
   for (const part of (acceptLanguage ?? "").split(",")) {
     const code = part.trim().slice(0, 2).toLowerCase();
-    if (code === "fr" || code === "en" || code === "es" || code === "de" || code === "it" || code === "pt") return code;
+    const known = PAGE_LANGS.find((l) => l === code);
+    if (known) return known;
   }
   return "en";
 }
 
 type PageCase = "linked" | "recovered" | "registered" | "avatar" | Exclude<SteamOutcome, "ok">;
-const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Record<PageCase, [string, string]>> = {
+const PAGE: Record<PageLang, { band: string; cta: string } & Record<PageCase, [string, string]>> = {
   fr: {
     band: "Se connecter avec Steam",
-    crumbs: "Classements",
     cta: "Voir les classements",
     linked: ["Compte Steam lié", "Vous pourrez retrouver vos tours sur un autre PC. Revenez dans LMU Stats Viewer : cet onglet peut être fermé."],
     recovered: ["Tours retrouvés", "Revenez dans LMU Stats Viewer : cet onglet peut être fermé."],
@@ -323,7 +324,6 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
   en: {
     band: "Sign in with Steam",
-    crumbs: "Leaderboards",
     cta: "See the leaderboards",
     linked: ["Steam account linked", "You will be able to recover your laps on another PC. Go back to LMU Stats Viewer: you can close this tab."],
     recovered: ["Laps recovered", "Go back to LMU Stats Viewer: you can close this tab."],
@@ -337,7 +337,6 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
   es: {
     band: "Iniciar sesión con Steam",
-    crumbs: "Clasificaciones",
     cta: "Ver las clasificaciones",
     linked: ["Cuenta de Steam vinculada", "Podrás recuperar tus vueltas en otro PC. Vuelve a LMU Stats Viewer: puedes cerrar esta pestaña."],
     recovered: ["Vueltas recuperadas", "Vuelve a LMU Stats Viewer: puedes cerrar esta pestaña."],
@@ -351,7 +350,6 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
   de: {
     band: "Mit Steam anmelden",
-    crumbs: "Ranglisten",
     cta: "Ranglisten ansehen",
     linked: ["Steam-Konto verknüpft", "Du kannst deine Runden auf einem anderen PC wiederfinden. Kehre zu LMU Stats Viewer zurück: Dieser Tab kann geschlossen werden."],
     recovered: ["Runden wiedergefunden", "Kehre zu LMU Stats Viewer zurück: Dieser Tab kann geschlossen werden."],
@@ -365,7 +363,6 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
   it: {
     band: "Accedi con Steam",
-    crumbs: "Classifiche",
     cta: "Vedi le classifiche",
     linked: ["Account Steam collegato", "Potrai ritrovare i tuoi giri su un altro PC. Torna su LMU Stats Viewer: puoi chiudere questa scheda."],
     recovered: ["Giri ritrovati", "Torna su LMU Stats Viewer: puoi chiudere questa scheda."],
@@ -379,7 +376,6 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
   },
   pt: {
     band: "Entrar com a Steam",
-    crumbs: "Classificações",
     cta: "Ver as classificações",
     linked: ["Conta Steam vinculada", "Você poderá recuperar suas voltas em outro PC. Volte ao LMU Stats Viewer: você pode fechar esta aba."],
     recovered: ["Voltas recuperadas", "Volte ao LMU Stats Viewer: você pode fechar esta aba."],
@@ -391,7 +387,49 @@ const PAGE: Record<PageLang, { band: string; crumbs: string; cta: string } & Rec
     invalid: ["Login não confirmado", "A Steam não confirmou o login. Comece de novo pelo app."],
     expired: ["Solicitação expirada", "Esta solicitação expirou (10 minutos). Comece de novo pelo app."],
   },
+  pl: {
+    band: "Zaloguj się przez Steam",
+    cta: "Zobacz rankingi",
+    linked: ["Konto Steam powiązane", "Swoje okrążenia odzyskasz też na innym komputerze. Wróć do LMU Stats Viewer: możesz zamknąć tę kartę."],
+    recovered: ["Okrążenia odzyskane", "Wróć do LMU Stats Viewer: możesz zamknąć tę kartę."],
+    avatar: ["Awatar Steam widoczny", "Twój awatar Steam pojawia się obok twojej nazwy w rankingach (z wyjątkiem trybu anonimowego). Wróć do LMU Stats Viewer: możesz zamknąć tę kartę."],
+    other_account: ["Inne konto Steam", "To konto Steam nie jest tym, które powiązano z twoimi udostępnionymi okrążeniami. Zaloguj się ponownie na to samo konto."],
+    registered: ["Zalogowano przez Steam", "Wróć do LMU Stats Viewer: udostępnianie jest właśnie włączane. Możesz zamknąć tę kartę."],
+    not_found: ["Brak udostępnionych okrążeń powiązanych z tym kontem", "To konto Steam nie ma udostępnionych okrążeń: nie ma czego usuwać."],
+    taken: ["Konto Steam jest już używane", "To konto Steam ma już okrążenia udostępnione z innej instalacji. W aplikacji usuń dane tej instalacji, a potem ponownie włącz udostępnianie: twoje okrążenia zostaną odzyskane."],
+    invalid: ["Logowanie niepotwierdzone", "Steam nie potwierdził logowania. Zacznij od nowa z aplikacji."],
+    expired: ["Żądanie wygasło", "To żądanie wygasło (10 minut). Zacznij od nowa z aplikacji."],
+  },
+  ru: {
+    band: "Вход через Steam",
+    cta: "Смотреть рейтинги",
+    linked: ["Аккаунт Steam привязан", "Ты сможешь восстановить свои круги на другом ПК. Вернись в LMU Stats Viewer: эту вкладку можно закрыть."],
+    recovered: ["Круги восстановлены", "Вернись в LMU Stats Viewer: эту вкладку можно закрыть."],
+    avatar: ["Аватар Steam показывается", "Твой аватар Steam отображается рядом с именем в рейтингах (кроме анонимного режима). Вернись в LMU Stats Viewer: эту вкладку можно закрыть."],
+    other_account: ["Другой аккаунт Steam", "Этот аккаунт Steam не тот, что привязан к твоим отправленным кругам. Войди снова с тем же аккаунтом."],
+    registered: ["Вход через Steam выполнен", "Вернись в LMU Stats Viewer: обмен включается. Эту вкладку можно закрыть."],
+    not_found: ["С этим аккаунтом не связано ни одного круга", "С этим аккаунтом Steam круги не отправлялись: удалять нечего."],
+    taken: ["Аккаунт Steam уже используется", "У этого аккаунта Steam уже есть круги, отправленные с другой установки. В приложении удали данные этой установки, затем снова включи обмен: твои круги вернутся."],
+    invalid: ["Вход не подтверждён", "Steam не подтвердил вход. Начни заново из приложения."],
+    expired: ["Запрос истёк", "Срок действия этого запроса истёк (10 минут). Начни заново из приложения."],
+  },
+  nl: {
+    band: "Inloggen met Steam",
+    cta: "De ranglijsten bekijken",
+    linked: ["Steam-account gekoppeld", "Je kunt je ronden nu op een andere pc terughalen. Ga terug naar LMU Stats Viewer: je kunt dit tabblad sluiten."],
+    recovered: ["Ronden teruggehaald", "Ga terug naar LMU Stats Viewer: je kunt dit tabblad sluiten."],
+    avatar: ["Steam-avatar wordt getoond", "Je Steam-avatar verschijnt naast je naam in de ranglijsten (behalve in anonieme modus). Ga terug naar LMU Stats Viewer: je kunt dit tabblad sluiten."],
+    other_account: ["Ander Steam-account", "Dit Steam-account is niet het account dat aan je gedeelde ronden is gekoppeld. Log opnieuw in met hetzelfde account."],
+    registered: ["Ingelogd met Steam", "Ga terug naar LMU Stats Viewer: delen wordt aangezet. Je kunt dit tabblad sluiten."],
+    not_found: ["Geen gedeelde ronden gekoppeld aan dit account", "Dit Steam-account heeft geen gedeelde ronden: er is niets om te verwijderen."],
+    taken: ["Steam-account al in gebruik", "Dit Steam-account heeft al ronden gedeeld vanaf een andere installatie. Verwijder in de app de gegevens van deze installatie en zet delen daarna weer aan: je ronden worden teruggehaald."],
+    invalid: ["Inloggen niet bevestigd", "Steam heeft het inloggen niet bevestigd. Begin opnieuw vanuit de app."],
+    expired: ["Verzoek verlopen", "Dit verzoek is verlopen (10 minuten). Begin opnieuw vanuit de app."],
+  },
 };
+
+/** Logo de l'en-tête, le même que sur le site (`site.js`) : `site.css` n'en habille pas d'autre. */
+const BRAND = `<a class="brand" href="/" aria-label="LMU Stats Viewer"><svg class="brand-wordmark" width="154" height="32" viewBox="21 14 327 68" aria-hidden="true" focusable="false"><use class="brand-monogram" href="/assets/lmu-wordmark.svg#monogram"></use><use href="/assets/lmu-wordmark.svg#lettering"></use></svg></a>`;
 
 /** Page de confirmation (connexion lancée depuis une autre connexion Internet) : titre, texte, bouton. */
 const CONFIRM: Record<PageLang, [string, string, string]> = {
@@ -401,6 +439,9 @@ const CONFIRM: Record<PageLang, [string, string, string]> = {
   de: ["Bist du das wirklich?", "Diese Anmeldung wurde über eine andere Internetverbindung gestartet. Fahre nur fort, wenn du gerade in LMU Stats Viewer auf „Mit Steam anmelden“ geklickt hast. Wenn dir jemand diesen Link geschickt hat, schließe diese Seite: Er bekäme Zugriff auf deine geteilten Runden.", "Ich bin es, weiter"],
   it: ["Sei davvero tu?", "Questo accesso è stato avviato da un'altra connessione Internet. Continua solo se hai appena cliccato su «Accedi con Steam» in LMU Stats Viewer. Se qualcuno ti ha inviato questo link, chiudi questa pagina: avrebbe accesso ai tuoi giri condivisi.", "Sono io, continua"],
   pt: ["É você mesmo?", "Este login foi iniciado em outra conexão de Internet. Continue somente se você acabou de clicar em “Entrar com a Steam” no LMU Stats Viewer. Se alguém enviou este link a você, feche esta página: essa pessoa teria acesso às suas voltas compartilhadas.", "Sou eu, continuar"],
+  pl: ["Czy to na pewno ty?", "To logowanie rozpoczęto z innego połączenia internetowego. Kontynuuj tylko wtedy, gdy kliknięcie „Zaloguj się przez Steam” w LMU Stats Viewer sprzed chwili było twoje. Jeśli ktoś przysłał ci ten link, zamknij tę stronę: ta osoba uzyskałaby dostęp do twoich udostępnionych okrążeń.", "To ja, kontynuuj"],
+  ru: ["Это точно ты?", "Этот вход был начат с другого интернет-подключения. Продолжай, только если кнопка «Sign in with Steam» в LMU Stats Viewer была нажата тобой только что. Если эту ссылку тебе кто-то прислал, закрой страницу: этот человек получит доступ к твоим отправленным кругам.", "Это я, продолжить"],
+  nl: ["Ben jij dit echt?", "Deze inlogpoging is gestart vanaf een andere internetverbinding. Ga alleen verder als je zojuist in LMU Stats Viewer op “Sign in with Steam” hebt geklikt. Heeft iemand je deze link gestuurd, sluit dan deze pagina: diegene zou toegang krijgen tot je gedeelde ronden.", "Ik ben het, doorgaan"],
 };
 
 const ICON_OK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -419,17 +460,17 @@ export function steamReturnPage(outcome: SteamOutcome | "confirm", mode: SteamMo
   const href = asking ? `/api/v1/steam/confirm?key=${encodeURIComponent(confirmKey)}` : "/classements.html";
   const ok = outcome === "ok";
   return `<!DOCTYPE html>
-<html lang="${lang}" data-theme="light">
+<html lang="${lang}" data-theme="light" data-app-theme="lmu-light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${title} — LMU Stats Viewer</title>
-<link rel="icon" href="/favicon.ico?v=38">
-<link rel="stylesheet" href="/assets/site.css?v=38">
+<link rel="icon" href="/favicon.ico?v=76">
+<link rel="stylesheet" href="/assets/site.css?v=95">
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/"><img class="brand-logo" src="/assets/icon-32.png?v=1" alt=""><span>LMU Stats Viewer <span class="brand-sub">${L.crumbs}</span></span></a></div></header>
+<header class="site-header"><div class="wrap header-inner">${BRAND}</div></header>
 <main class="wrap steam-page">
   <section class="cgroup steam-card">
     <div class="cg-head cg-static"><span class="cg-name">${L.band}</span></div>

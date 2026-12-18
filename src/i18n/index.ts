@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
@@ -38,6 +39,31 @@ const slavicCounts = {
   },
 };
 
+const STORED_LANG = "i18nextLng";
+
+/** Vrai au tout premier lancement : aucune langue mémorisée (lu avant l'init, qui en mémorise une). */
+const firstLaunch = (() => {
+  try {
+    return "__TAURI_INTERNALS__" in window && !localStorage.getItem(STORED_LANG);
+  } catch {
+    return false;
+  }
+})();
+
+/**
+ * Premier lancement : la langue choisie dans l'installateur passe avant celle de Windows.
+ * Ensuite la langue mémorisée fait foi, mises à jour comprises.
+ */
+async function applyInstallerLanguage(): Promise<void> {
+  if (!firstLaunch) return;
+  try {
+    const lang = await invoke<string | null>("installer_language");
+    if (lang && appLang(lang) !== i18n.language) await i18n.changeLanguage(appLang(lang));
+  } catch {
+    /* valeur illisible : on garde la langue de Windows */
+  }
+}
+
 // `main.tsx` attend cette promesse avant le premier rendu : elle se résout quand les
 // dictionnaires de démarrage sont chargés.
 export const i18nReady = i18n
@@ -63,11 +89,12 @@ export const i18nReady = i18n
     detection: {
       order: ["localStorage", "navigator"],
       caches: ["localStorage"],
-      lookupLocalStorage: "i18nextLng",
+      lookupLocalStorage: STORED_LANG,
       // Windows en russe, japonais… : « en » tout de suite, sinon la langue active restait
       // « ru » et l'app ne trouvait ni drapeau choisi ni voix à télécharger.
       convertDetectedLanguage: appLang,
     },
-  });
+  })
+  .then(applyInstallerLanguage);
 
 export default i18n;

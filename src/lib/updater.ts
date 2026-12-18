@@ -8,6 +8,7 @@
 
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { exit } from "@tauri-apps/plugin-process";
+import { invoke } from "@tauri-apps/api/core";
 
 /** Vérifie la disponibilité d'une mise à jour. `null` si à jour. */
 export async function checkForUpdate(): Promise<Update | null> {
@@ -22,6 +23,8 @@ export async function downloadAndRelaunch(
   update: Update,
   onProgress: (pct: number) => void
 ): Promise<void> {
+  // L'installeur arrête l'app sans fermeture normale : taille et place de la fenêtre d'abord.
+  await invoke("save_main_window").catch(() => {});
   let total = 0;
   let downloaded = 0;
   await update.downloadAndInstall((event) => {

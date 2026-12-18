@@ -21,7 +21,7 @@ import type { CornerMeasurement } from "./engine";
 import type { ShortRefTargets } from "./shortref";
 import type { RefMode } from "./staleness";
 
-/** Les 9 diagnostics (§5), dans l'ordre de priorité de sélection. */
+/** Les 12 diagnostics (§5), dans l'ordre de priorité de sélection. */
 export type DiagCode =
   | "lockup"
   | "wheelspin"
@@ -29,11 +29,18 @@ export type DiagCode =
   | "brake-timing"
   | "over-slow"
   | "entry-too-fast"
+  | "throttle-dip"
+  | "coasting"
   | "late-throttle"
+  | "brake-light"
   | "grip-unused"
   | "no-trail";
 
-/** Ordre de priorité : binaire → constance → pace (§5). */
+/**
+ * Ordre de priorité : binaire → constance → pace (§5). Les gaz relâchés et la roue libre
+ * passent avant « remets les gaz plus tôt » : ils en sont la cause, et conseiller plus tôt
+ * à qui les remet déjà trop tôt serait le mauvais conseil.
+ */
 const PRIORITY: DiagCode[] = [
   "lockup",
   "wheelspin",
@@ -41,7 +48,10 @@ const PRIORITY: DiagCode[] = [
   "brake-timing",
   "over-slow",
   "entry-too-fast",
+  "throttle-dip",
+  "coasting",
   "late-throttle",
+  "brake-light",
   "grip-unused",
   "no-trail",
 ];
@@ -76,7 +86,7 @@ export interface CoachDiagnostic {
   lapNum: number;
   /** Écart mesuré vs réf, dans l'unité du diagnostic (valeur absolue). */
   magnitude: number;
-  unit: "m" | "km/h" | "s" | "g" | "";
+  unit: "m" | "km/h" | "s" | "g" | "%" | "";
   /** +1 = trop tard / trop haut / trop fort ; -1 = trop tôt / trop bas ; 0 = neutre. */
   sign: number;
   /**
@@ -131,6 +141,15 @@ const DIST_FLOOR: Record<DriverLevel, number> = { beginner: 15, intermediate: 8,
 const DT_FLOOR: Record<DriverLevel, number> = { beginner: 0.4, intermediate: 0.15, fast: 0.1 };
 const V_FLOOR: Record<DriverLevel, number> = { beginner: 8, intermediate: 5, fast: 4 };
 const G_FLOOR: Record<DriverLevel, number> = { beginner: 0.25, intermediate: 0.15, fast: 0.1 };
+
+/** Roue libre de plus que la réf (s) avant d'en parler. */
+const COAST_FLOOR: Record<DriverLevel, number> = { beginner: 0.5, intermediate: 0.3, fast: 0.2 };
+/** Frein maximal sous celui de la réf (points de %) avant d'en parler. */
+const PEAK_FLOOR: Record<DriverLevel, number> = { beginner: 30, intermediate: 20, fast: 15 };
+/** Sous ce frein maximal (%), la réf ne freine pas fort non plus : rien à comparer. */
+const PEAK_REF_MIN = 50;
+/** Temps perdu mini dans le virage (s) : un geste différent qui ne coûte rien ne se corrige pas. */
+const PEDAL_LOSS_S = 0.05;
 
 /** Taille de l'anneau de mesures propres par virage. */
 const HIST_MAX = 8;
@@ -317,6 +336,25 @@ function paceHits(
 }
 
 /**
+ * Gestes aux pédales comparés à la réf **dense** seule : la réf courte est l'habitude du
+ * pilote, et c'est justement une habitude qu'on corrige ici. Seulement si le virage coûte
+ * du temps. `mult` 1 (extinction) : la moitié du seuil.
+ */
+function pedalHits(m: CornerMeasurement, cfg: DiagConfig, mult: number): Partial<Record<DiagCode, boolean>> {
+  const a = m.pedals;
+  const b = m.refPedals;
+  if (!a || !b || (cfg.refMode ?? "fresh") !== "fresh" || (m.dtVsRef ?? 0) < PEDAL_LOSS_S) return {};
+  const share = mult / 2;
+  return {
+    "throttle-dip": a.throttleDip && !b.throttleDip,
+    coasting: a.coastS - b.coastS > COAST_FLOOR[cfg.level] * share,
+    // ABS ou blocage : le pilote est déjà à la limite, freiner plus fort ne sert à rien.
+    "brake-light":
+      !m.absActive && !m.lockupProxy && b.peakBrake >= PEAK_REF_MIN && b.peakBrake - a.peakBrake > PEAK_FLOOR[cfg.level] * share,
+  };
+}
+
+/**
  * Carte complète des dépassements pour `mult`, en appliquant la politique de réf
  * (§3.3) :
  *  - **`fresh`** : cible = réf dense, mais un écart de pace n'est retenu que s'il est
@@ -350,7 +388,7 @@ function combinedHits(
   } else {
     pace = short ? paceHits(m, cfg, thr, short) : {};
   }
-  return { ...hit, ...pace };
+  return { ...hit, ...pace, ...pedalHits(m, cfg, mult) };
 }
 
 /** Première cause dominante (ordre §5) d'une carte de dépassements. */
@@ -382,6 +420,12 @@ function build(
       return { ...base, magnitude: tg.vmin - m.vmin, unit: "km/h", sign: -1, relative };
     case "entry-too-fast":
       return { ...base, magnitude: m.vmin - tg.vmin, unit: "km/h", sign: 1, relative };
+    case "throttle-dip":
+      return { ...base, magnitude: 0, unit: "", sign: 0, relative: false };
+    case "coasting":
+      return { ...base, magnitude: (m.pedals?.coastS ?? 0) - (m.refPedals?.coastS ?? 0), unit: "s", sign: 1, relative: false };
+    case "brake-light":
+      return { ...base, magnitude: (m.refPedals?.peakBrake ?? 0) - (m.pedals?.peakBrake ?? 0), unit: "%", sign: -1, relative: false };
     case "late-throttle":
       return { ...base, magnitude: m.fullThrottleDist - tg.fullThrottleDist, unit: "m", sign: 1, relative };
     case "grip-unused":

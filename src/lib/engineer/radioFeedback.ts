@@ -26,6 +26,8 @@ export interface LogEntry {
   /** Séance (circuit + type) au moment de l'annonce. */
   session: string;
   rating?: Rating;
+  /** Extrait des données gardé sur ce PC (annonce jugée fausse), chemin du fichier. */
+  excerpt?: string;
 }
 
 export type Counts = Record<Rating, number>;
@@ -92,6 +94,8 @@ export class RadioLog {
   private coachSaidAt = new Map<string, number>();
   /** Appelé après chaque note (persistance). */
   onStatsChanged: ((s: Stats) => void) | null = null;
+  /** Appelé quand une annonce vient d'être jugée fausse (extrait des données gardé). */
+  onWrong: ((e: LogEntry) => void) | null = null;
 
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -122,7 +126,16 @@ export class RadioLog {
     e.rating = r;
     this.onStatsChanged?.(this.stats);
     this.notify();
+    if (r === "wrong" && !e.excerpt) this.onWrong?.(e);
     return true;
+  }
+
+  /** L'extrait de cette annonce est écrit : la revue de la radio le montre. */
+  setExcerpt(id: number, path: string): void {
+    const e = this.entries.find((x) => x.id === id);
+    if (!e) return;
+    e.excerpt = path;
+    this.notify();
   }
 
   /** Note vocale : la dernière annonce (≤ 2 min). Renvoie l'entrée notée ou null. */

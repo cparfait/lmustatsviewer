@@ -7,13 +7,12 @@
   // JS actif : les effets d'apparition de la vitrine ne s'appliquent qu'ici, pour que le
   // contenu reste visible si les scripts ne se chargent pas.
   root.classList.add("js");
-  var langs = ["fr", "en", "es", "de", "it", "pt"];
+  var langs = ["fr", "en", "es", "de", "it", "pt", "pl", "ru", "nl"];
   try {
-    // Palette de l'app : clair par défaut, sombre au choix.
-    root.setAttribute("data-theme", localStorage.getItem("lmu-theme") === "dark" ? "dark" : "light");
-    // Thème de l'app : seulement pour une visite ouverte depuis l'app (`?theme=`), gardé le
-    // temps de l'onglet (sessionStorage), jamais proposé sur le site. Le bouton clair/sombre
-    // le quitte. Retiré de l'adresse, pour ne pas le transmettre en partageant le lien.
+    // Thème Le Mans de l'app : clair par défaut, sombre au choix.
+    // Visite ouverte depuis l'app (`?theme=`) : le thème choisi dans l'app, gardé le temps de
+    // l'onglet (sessionStorage). Le bouton clair/sombre reste dans sa famille (site.js).
+    // Retiré de l'adresse, pour ne pas le transmettre en partageant le lien.
     var appThemes = { light: "light", dark: "dark", contrast: "dark", "light-contrast": "light",
       graphite: "dark", ivory: "light", "lmu-dark": "dark", "lmu-light": "light" };
     var params = new URLSearchParams(location.search);
@@ -25,17 +24,18 @@
       history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
     }
     var at = sessionStorage.getItem("lmu-app-theme");
-    if (appThemes.hasOwnProperty(at)) {
-      root.setAttribute("data-theme", appThemes[at]);
-      root.setAttribute("data-app-theme", at);
-    }
-    // Langue : ?lang= d'un lien direct (retenu) > choix mémorisé > navigateur > anglais.
-    // Une langue simplement devinée n'est jamais mémorisée : le site suit le navigateur.
+    if (!appThemes.hasOwnProperty(at)) at = localStorage.getItem("lmu-theme") === "dark" ? "lmu-dark" : "lmu-light";
+    root.setAttribute("data-theme", appThemes[at]);
+    root.setAttribute("data-app-theme", at);
+    // Langue : ?lang= d'un lien direct (gardé le temps de l'onglet) > choix fait dans la liste
+    // (mémorisé) > navigateur > anglais. Seul un vrai choix est mémorisé : sinon un lien reçu
+    // en anglais figerait le site en anglais. `lmu-lang` (ancienne clé) mêlait les deux.
+    localStorage.removeItem("lmu-lang");
     var q = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
     var l = langs.indexOf(q) !== -1 ? q : "";
-    if (l) localStorage.setItem("lmu-lang", l);
+    if (l) sessionStorage.setItem("lmu-link-lang", l);
     if (!l) {
-      var stored = localStorage.getItem("lmu-lang");
+      var stored = sessionStorage.getItem("lmu-link-lang") || localStorage.getItem("lmu-lang-choice");
       if (langs.indexOf(stored) !== -1) l = stored;
     }
     if (!l) {

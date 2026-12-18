@@ -1,0 +1,24 @@
+{
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "French",
+          "German",
+          "Spanish",
+          "Italian",
+          "PortugueseBR",
+          "Portuguese",
+          "Russian",
+          "Polish",
+          "Dutch"
+        ],
+        "customLanguageFiles": {
+          "Polish": "nsis/Polish.nsh"
+        }
+      }
+    }
+  }
+}

@@ -32,5 +32,5 @@ aussi les voix et la reconnaissance ».
    (Apache 2.0 ; les modèles plus gros interdisent l'usage commercial). Voix : Derek = Lucas,
    Nina = Noa, depuis Pim et Ronnie (CC0).
 10. **Choix de la langue** : une seule liste, `components/LanguageSelect.tsx` (en-tête, réglages,
-    premier lancement), triée par nom affiché. Au premier lancement, chaque langue est écrite dans
-    sa propre langue : le joueur ne lit pas forcément l'écran.
+    premier lancement), triée par nom affiché. Un seul nom par langue, dans la langue affichée,
+    premier lancement compris (Cris, 2026-12-17) ; les deux portugais portent leur pays.

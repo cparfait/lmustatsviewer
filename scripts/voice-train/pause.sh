@@ -3,7 +3,8 @@
 # train.sh (sinon il exporte un modèle à mi-chemin), puis l'entraînement. Relancer la même file
 # pour reprendre au dernier point de contrôle.
 # Lancer : wsl.exe -d Ubuntu -e bash scripts/voice-train/pause.sh
-pkill -f "scripts/voice-train/queue-[a-z0-9-]+\.sh"
+pkill -f "scratchpad/relais\.sh"
+pkill -f "scripts/voice-train/(queue-[a-z0-9-]+|nouvelles-voix|jusqua-850)\.sh"
 pkill -f "scripts/voice-train/train\.sh"
 pkill -INT -f "piper-train/venv/bin/python.* fit"
 for i in $(seq 1 30); do pgrep -f "piper-train/venv/bin/python.* fit" >/dev/null || break; sleep 5; done

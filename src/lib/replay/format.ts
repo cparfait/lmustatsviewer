@@ -51,21 +51,73 @@ export function hydrateRest(frames: RecordedFrame[]): RecordedFrame[] {
   });
 }
 
+/** Nom (complet, puis nom de famille ou prénom d'au moins 3 lettres) → ce qui le remplace. */
+export type NameMap = Map<string, string>;
+
+/** Remplacements d'une séance : « Pilote 7 » pour un nom complet, « Pilote » pour un bout de nom. */
+export function nameMap(frames: LiveData[]): NameMap {
+  const full: NameMap = new Map();
+  const parts: NameMap = new Map();
+  for (const d of frames) {
+    for (const s of d.standings) {
+      const name = (s.driver ?? "").trim().toLowerCase();
+      if (!name || full.has(name)) continue;
+      const alias = s.is_player ? "Joueur" : `Pilote ${s.id ?? s.position}`;
+      full.set(name, alias);
+      for (const p of name.split(/\s+/)) if (p.length >= 3) parts.set(p, s.is_player ? "Joueur" : "Pilote");
+    }
+  }
+  for (const [k, v] of parts) if (!full.has(k)) full.set(k, v);
+  return full;
+}
+
+/** Remplaceur de noms dans un texte libre (mots entiers, casse ignorée, le plus long d'abord). */
+export function nameHider(names: NameMap): (text: string) => string {
+  const keys = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!keys.length) return (text) => text;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${keys.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  return (text) => text.replace(re, (m) => names.get(m.toLowerCase()) ?? "Pilote");
+}
+
 /**
- * Export partageable : noms des pilotes remplacés (« Pilote 7 », par numéro de
- * voiture sinon par id), identifiants Steam retirés. Le joueur devient « Joueur ».
+ * Export partageable : noms des pilotes remplacés (« Pilote 7 », par numéro de voiture sinon
+ * par id), identifiants Steam retirés, messages du chat retirés. Les noms sont aussi remplacés
+ * là où le jeu les répète : nom de la voiture, événements, état des rivaux, arrêts.
  */
 export function anonymize<T extends RecordedFrame | RecordedQuestion>(items: T[]): T[] {
+  const names = nameMap(items.flatMap((it) => ("d" in it ? [it.d] : [])));
+  const hide = nameHider(names);
   return items.map((it) => {
     if (!("d" in it)) return it;
     const d = it.d;
     const standings = d.standings.map((s) => ({
       ...s,
       driver: s.is_player ? "Joueur" : `Pilote ${s.id ?? s.position}`,
+      ...(s.vehicle_name ? { vehicle_name: hide(s.vehicle_name) } : {}),
       steam_id: "",
     }));
-    return { ...it, d: { ...d, standings } };
+    const out: LiveData = { ...d, standings };
+    if (d.game_events?.length) out.game_events = d.game_events.map(hide);
+    if (d.rest) out.rest = anonymizeRest(d.rest, hide);
+    return { ...it, d: out };
   });
+}
+
+/** Extrait aux vrais noms : seuls les identifiants Steam et les messages du chat sont retirés. */
+export function stripPrivate(d: LiveData): LiveData {
+  const out: LiveData = { ...d, standings: d.standings.map((s) => ({ ...s, steam_id: "" })) };
+  if (d.rest) out.rest = anonymizeRest(d.rest, (name) => name);
+  return out;
+}
+
+function anonymizeRest(rest: NonNullable<LiveData["rest"]>, hide: (t: string) => string): NonNullable<LiveData["rest"]> {
+  const out = { ...rest };
+  if (rest.chat) out.chat = { ...rest.chat, state: "empty", data: null };
+  if (rest.rivals?.data)
+    out.rivals = { ...rest.rivals, data: rest.rivals.data.map((r) => ({ ...r, driver: hide(r.driver ?? ""), ...(r.team ? { team: hide(r.team) } : {}) })) };
+  if (rest.stops?.data)
+    out.stops = { ...rest.stops, data: rest.stops.data.map((r) => ({ ...r, driver: hide(r.driver ?? ""), team: hide(r.team ?? "") })) };
+  return out;
 }
 
 export function toJsonl(items: (RecordedFrame | RecordedQuestion)[], meta?: RecordingMeta): string {

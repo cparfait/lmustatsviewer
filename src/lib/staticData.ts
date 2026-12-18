@@ -171,6 +171,8 @@ interface CircuitsJson {
   circuits: string[];
   /** Dossiers de circuits du jeu (`Settings/<dossier>`), même ceux pas encore créés sur ce PC. */
   folders?: string[];
+  /** Mots du nom des circuits non officiels (mods, D-64) ; lus aussi par le site. */
+  unofficial?: string[];
   flags: Record<string, string>;
   aliases: Record<string, string>;
 }
@@ -384,6 +386,33 @@ export function getCircuitFlagUrlSync(track: string): string | null {
 export async function getCircuitFlagUrl(track: string): Promise<string | null> {
   const code = await getCircuitCountry(track);
   return code ? `/flags/${code}.png` : null;
+}
+
+// ─── Circuits non officiels ─────────────────────────────────────────────────
+
+/** Le nom contient un des mots des circuits de mod (`unofficial` de circuits.json). */
+export function matchesUnofficial(track: string, words: string[]): boolean {
+  const lower = track.toLowerCase();
+  return words.some((w) => lower.includes(w));
+}
+
+/** Circuit (ou tracé) de mod. Sync : catalogue chargé au démarrage ; pas encore là → `false`. */
+export function isUnofficialTrack(track: string): boolean {
+  return matchesUnofficial(track, _circuitsData?.unofficial ?? []);
+}
+
+/**
+ * Nom de tracé à afficher. Un mod qui remplace un circuit du jeu garde le nom du tracé
+ * remplacé (« Nurburgring 24h » / « Lusail International Circuit ») : on montre le mod.
+ * Pour l'affichage et les filtres seulement : les clés et les requêtes gardent `track_course`.
+ */
+export function courseName(track: string, course: string | null | undefined, isMod: (track: string) => boolean = isUnofficialTrack): string {
+  return !course || (isMod(track) && !isMod(course)) ? track : course;
+}
+
+/** Circuits officiels d'abord, non officiels en fin de liste ; l'ordre reçu est gardé dans chaque part. */
+export function unofficialLast<T>(list: T[], nameOf: (x: T) => string, isMod: (track: string) => boolean = isUnofficialTrack): T[] {
+  return [...list.filter((x) => !isMod(nameOf(x))), ...list.filter((x) => isMod(nameOf(x)))];
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

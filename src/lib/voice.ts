@@ -280,6 +280,8 @@ export interface SpeakOpts {
    * démarre pendant ce délai (le spotter garde la parole).
    */
   holdChannelMs?: number;
+  /** Position stéréo (−1 gauche … 0 centre … 1 droite) : spotter en stéréo, casque. */
+  pan?: number;
   /**
    * Réponse au pilote (question posée, lecture d'une analyse) : voix en ligne en
    * direct malgré sa priorité critique (une alerte, elle, n'y passe que préparée).
@@ -725,7 +727,13 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
   // Sonie égalisée entre les sources, avant le filtre radio et le volume de l'utilisateur.
   const level = ctx.createGain();
   level.gain.value = levelGain(buffer);
-  level.connect(master);
+  const pan = item.opts?.pan ?? 0;
+  if (pan && typeof ctx.createStereoPanner === "function") {
+    const side = ctx.createStereoPanner();
+    side.pan.value = Math.max(-1, Math.min(1, pan));
+    level.connect(side);
+    side.connect(master);
+  } else level.connect(master);
   const out: AudioNode = level;
   // Profil « Radio stand » : l'habillage est déjà dans le tampon (filtre, souffle,
   // clics de squelch) → pas de chaîne de filtre ni de lit de souffle ; les bips
@@ -857,12 +865,35 @@ const FR_DICTION: [RegExp, string][] = [
 ];
 
 /**
+ * Noms anglais que nos voix lisaient lettre à lettre dans leur langue (« sté-am », « Fiver »),
+ * vérifiés sur les phonèmes d'espeak et par retranscription (2026-12-17).
+ */
+const NAME_DICTION: Record<string, [RegExp, string][]> = {
+  es: [[/\bSteam\b/g, "Estím"]],
+  de: [[/\bSteam\b/g, "Stiem"], [/\bStats Viewer\b/g, "Stäts Wiuer"]],
+  it: [[/\bSteam\b/g, "Stim"]],
+  pt: [[/\bSteam\b/g, "Stime"]],
+  nl: [
+    [/\bStats Viewer\b/g, "Stets Vjoeër"],
+    [/\braces\b/gi, "reesis"],
+    [/\brace(info|duur)\b/gi, "race $1"],
+    [/\btools\b/gi, "toels"],
+    [/\blive\b/gi, "laif"],
+    [/\brealtime\b/gi, "riel-taim"],
+    [/\blauncher\b/gi, "lontsjer"],
+    [/\bdownloaden\b/gi, "daunlooden"],
+  ],
+  pl: [[/\bStats Viewer\b/g, "Stats Wjuer"], [/\bLive\b/g, "Lajw"]],
+};
+
+/**
  * Prononciations propres aux voix LOCALES (Derek sur le PC, voix système), appliquées juste
  * avant leur synthèse ; la voix en ligne (Allan) lit déjà bien ces mots. Les corrections du
  * joueur (Config › La voix › Prononciation, D-58) passent d'abord.
  */
 export function localPronunciation(text: string, lang: string): string {
   let s = pronounceFrenchJe(playerPronunciation(text, lang), lang);
+  for (const [re, w] of NAME_DICTION[norm(lang)] ?? []) s = s.replace(re, w);
   if (norm(lang) === "fr") {
     // Pénalité « drive-through » : Piper la lit à la française (demande de Cris, 2026-12-03).
     s = s.replace(/\bdrive[- ]?thr(?:ough|u)\b/gi, "draïve frou");
@@ -884,6 +915,8 @@ export function localPronunciation(text: string, lang: string): string {
     s = s.replace(/\b([Oo])(?:verlays?|veurlaid)\b/g, "$1veurlait");
     // Pluriel anglais : le « s » ne se dit pas.
     s = s.replace(/\b(setup)s\b/gi, "$1");
+    // Liaison (choisie à l'écoute par Cris, 2026-12-17) : espeak colle le « z » à « aux ».
+    s = s.replace(/\bface aux autres\b/gi, "face aux zautres");
     // « OBS » : « oh-bé-hesse », lettre par lettre (choisi à l'écoute par Cris) ; le « h » de tête
     // évite la liaison (« les scènes-z-OBS »).
     s = s.replace(/\bOBS\b/g, "hoh-bé-hesse");

@@ -44,7 +44,8 @@ import { VoiceTestButton } from "@/components/config/VoiceTestButton";
 import { WHEEL_ACTIONS, type RadioExtra, type RadioPreset, type WheelAction } from "@/lib/radioSettings";
 import { convertPressure, type PressureUnitChoice } from "@/lib/engineer/pressures";
 import { toast, toastError, toastSuccess } from "@/stores/dialogs";
-import { announce, announceExample } from "@/lib/voice";
+import { announce, announceExample, speak } from "@/lib/voice";
+import { spotPan } from "@/lib/engineer/spotPan";
 import { VOICE_MESSAGE_GROUPS, fillVars, getMessageText } from "@/lib/voiceMessages";
 import { engineer } from "@/lib/engineer/state";
 import { parseLapPrefs, type LapPref } from "@/lib/engineer/prefs";
@@ -359,8 +360,7 @@ function CallTypesMenu() {
 
 // ── Voix › Annonces : préréglages, familles, pressions, cohabitation ────────
 
-/** `presetOnly` : seulement le profil de course (menu simplifié de la Config). */
-export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: boolean } = {}) {
+export function RadioPresetAndExtras() {
   const { t } = useTranslation();
   const preset = useAppStore((s) => s.radioPreset);
   const coexist = useAppStore((s) => s.coexistMode);
@@ -391,7 +391,6 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
       <CallTypesMenu />
       </div>
       {/* Réglages valables en Auto comme en Personnalisé. */}
-      {!presetOnly && (
       <div>
         <Row icon={<Gauge className="h-4 w-4" />} tip={t("config.pressureUnitTip")}
           label={t("config.pressureUnit")} desc={t("config.pressureUnitDesc")}>
@@ -424,7 +423,6 @@ export function RadioPresetAndExtras({ presetOnly = false }: { presetOnly?: bool
           onChange={(v) => void st().setMuteGameVoices(v)}
         />
       </div>
-      )}
     </>
   );
 }
@@ -488,12 +486,20 @@ function PressureWindowsEditor() {
 
 // ── Voix › Son : sortie audio, son du jeu baissé ─────────────────────────────
 
+/** Essai de la stéréo : « voiture à gauche » à gauche, puis « voiture à droite » à droite. */
+function previewSpotterStereo(language: string) {
+  const line = (key: string) => getMessageText(language.slice(0, 2), key).split("|")[0].trim();
+  speak(line("vSpotLeft"), language, "normal", 10_000, { pan: spotPan("left", true) });
+  speak(line("vSpotRight"), language, "normal", 15_000, { pan: spotPan("right", true) });
+}
+
 export function RadioSoundRows() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const device = useAppStore((s) => s.radioOutputDevice);
   const ducking = useAppStore((s) => s.gameDucking);
   const level = useAppStore((s) => s.gameDuckLevel);
   const waitVoiceChat = useAppStore((s) => s.waitForVoiceChat);
+  const spotterStereo = useAppStore((s) => s.spotterStereo);
   const [devices, setDevices] = useState<{ id: string; label: string }[]>([]);
   const [status, setStatus] = useState<DuckStatus | null>(null);
   useEffect(() => {
@@ -561,6 +567,17 @@ export function RadioSoundRows() {
         tip={t("config.waitVoiceChatTip")}
         checked={waitVoiceChat}
         onChange={(v) => void useAppStore.getState().setWaitForVoiceChat(v)}
+      />
+      <Toggle
+        icon={<Headphones className="h-4 w-4" />}
+        label={t("config.spotterStereo")}
+        desc={t("config.spotterStereoDesc")}
+        tip={t("config.spotterStereoTip")}
+        checked={spotterStereo}
+        onChange={(v) => {
+          void useAppStore.getState().setSpotterStereo(v);
+          if (v) previewSpotterStereo(i18n.language);
+        }}
       />
     </div>
   );
@@ -644,9 +661,8 @@ export function WheelActionsRows() {
 
 // ── Maintenance : captures brutes et rapport de bug ──────────────────────────
 
-/** `basic` : vue simple, seul le rapport de bug s'affiche (sauf capture ou rejeu en cours). */
 /** `children` : lignes ajoutées au même bloc (Config › Maintenance › Diagnostic). */
-export function DiagnosticsRows({ basic = false, children }: { basic?: boolean; children?: ReactNode } = {}) {
+export function DiagnosticsRows({ children }: { children?: ReactNode } = {}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<ShmStatus | null>(null);
   const [replayPath, setReplayPath] = useState("");
@@ -688,8 +704,6 @@ export function DiagnosticsRows({ basic = false, children }: { basic?: boolean; 
           </Button>
         </div>
       </Row>
-      {(!basic || status?.recording || status?.replaying) && (
-      <>
       <Row icon={<Disc3 className="h-4 w-4" />} tip={t("config.captureTitleTip")}
           label={t("config.captureTitle")} desc={t("config.captureDesc")}>
         {status?.recording ? (
@@ -735,8 +749,6 @@ export function DiagnosticsRows({ basic = false, children }: { basic?: boolean; 
           </div>
         )}
       </Row>
-      </>
-      )}
       {children}
       {status?.error && (
         <p className="flex items-center gap-1.5 px-1 text-xs text-destructive">

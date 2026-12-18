@@ -7,7 +7,7 @@
 
 import { useEffect, useReducer } from "react";
 import { useTranslation } from "react-i18next";
-import { Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle } from "lucide-react";
+import { Radio, RotateCcw, ThumbsUp, ThumbsDown, Clock, XCircle, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,12 @@ const TONE: Record<Rating, string> = {
   late: "text-sky-400 border-sky-500/60 bg-sky-500/10",
   wrong: "text-red-400 border-red-500/60 bg-red-500/10",
 };
+
+/** Montre le fichier de l'extrait dans l'explorateur. */
+async function revealExcerpt(path: string): Promise<void> {
+  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+  await revealItemInDir(path).catch(() => {});
+}
 
 export function RadioReviewModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -55,7 +61,20 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
                   <span className="font-mono text-xs text-muted-foreground w-16 shrink-0">
                     {new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                   </span>
-                  <span className="flex-1 min-w-[12rem] text-sm">{e.text}</span>
+                  <span className="flex-1 min-w-[12rem] text-sm">
+                    {e.text}
+                    {e.excerpt && (
+                      <button
+                        type="button"
+                        title={t("live.rrExcerptTip")}
+                        onClick={() => void revealExcerpt(e.excerpt!)}
+                        className="ml-2 inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
+                      >
+                        <FolderOpen className="h-3 w-3" />
+                        {t("live.rrExcerpt")}
+                      </button>
+                    )}
+                  </span>
                   <span className="flex gap-1">
                     {RATINGS.map((r) => {
                       const Icon = ICON[r];
@@ -149,6 +168,7 @@ export function RadioReviewModal({ onClose }: { onClose: () => void }) {
               </table>
             )}
             <p className="text-xs text-muted-foreground">{t("live.rrHowVoice")}</p>
+            <p className="text-xs text-muted-foreground">{t("live.rrExcerptHow")}</p>
           </section>
         </div>
       </ModalCard>

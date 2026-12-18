@@ -87,6 +87,10 @@ pub struct CornerHistoryRow {
     pub iqr_dt: f64,
     pub success_rate: f64,
     pub best_dt: f64,
+    #[serde(default)]
+    pub brake_m: Option<f64>,
+    #[serde(default)]
+    pub vmin: Option<f64>,
 }
 
 /// Nombre de sessions conservées par combo dans `corner_history` (tendance §11).
@@ -352,8 +356,9 @@ pub fn coach_history_upsert(
     for r in &rows {
         tx.execute(
             "INSERT INTO corner_history (track, car_model, corner_uid, n, session_at,
-                                         passes, median_dt, iqr_dt, success_rate, best_dt)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                                         passes, median_dt, iqr_dt, success_rate, best_dt,
+                                         brake_m, vmin)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             rusqlite::params![
                 track,
                 car_model,
@@ -365,6 +370,8 @@ pub fn coach_history_upsert(
                 r.iqr_dt,
                 r.success_rate,
                 r.best_dt,
+                r.brake_m,
+                r.vmin,
             ],
         )
         .map_err(|e| AppError::Database(format!("corner_history insert: {e}")))?;
@@ -402,7 +409,7 @@ pub fn coach_history_load(
     let mut stmt = conn
         .prepare(
             "SELECT corner_uid, n, session_at, passes, median_dt, iqr_dt,
-                    success_rate, best_dt
+                    success_rate, best_dt, brake_m, vmin
              FROM corner_history
              WHERE track = ?1 AND car_model = ?2
              ORDER BY session_at ASC, n ASC",
@@ -419,6 +426,8 @@ pub fn coach_history_load(
                 iqr_dt: r.get(5)?,
                 success_rate: r.get(6)?,
                 best_dt: r.get(7)?,
+                brake_m: r.get(8)?,
+                vmin: r.get(9)?,
             })
         })
         .map_err(|e| AppError::Database(format!("corner_history query: {e}")))?

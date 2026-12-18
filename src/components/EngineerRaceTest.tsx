@@ -6,7 +6,7 @@
  * Commandes reconnues mais pas exécutées. Assistant du premier lancement et
  * Config › Ingénieur radio › Lui parler › Tester.
  *
- * `modes` (Config, « Plus de réglages ») : sélecteur Auto / Sans IA / Avec IA pour
+ * Sélecteur Auto / Sans IA / Avec IA pour
  * forcer le chemin de réponse et comparer ; la source de chaque réponse s'affiche.
  */
 
@@ -27,7 +27,7 @@ import { HelpTip } from "@/components/ui/tooltip";
 interface Exchange {
   q: string;
   a: string | null;
-  /** Source de la réponse (affichée quand le sélecteur de mode est visible). */
+  /** Source de la réponse. */
   via?: AskResult["via"];
 }
 
@@ -36,7 +36,7 @@ type TestMode = NonNullable<AskOptions["mode"]>;
 const EXAMPLES_SHOWN = 4;
 const MODES: TestMode[] = ["auto", "local", "ai"];
 
-export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
+export function EngineerRaceTest() {
   const { t, i18n } = useTranslation();
   const keyCoach = useAppStore((s) => s.spotterKeyCoach);
   const wheel = useAppStore((s) => s.pttWheel);
@@ -91,7 +91,7 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
     setBusy(true);
     setQuestion("");
     try {
-      const r = await askEngineer(text, { lang: i18n.language, t, dryRun: true, mode: modes ? mode : "auto" });
+      const r = await askEngineer(text, { lang: i18n.language, t, dryRun: true, mode });
       setLog((l) => {
         // Hors Tauri, pas d'événement : on remplit le fil directement.
         if (!isTauri()) return [...l, { q: text, a: r.text, via: r.via }].slice(-8);
@@ -161,7 +161,7 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
               <div className={cn("mr-10 rounded bg-background px-2 py-1", x.a === null && "text-muted-foreground")}>
                 <span className="text-xs text-muted-foreground mr-1.5">{t("engineerTest.engineer")}</span>
                 {x.a === null ? "…" : <AiInline text={x.a} />}
-                {modes && x.via && <span className="ml-1.5 text-mini text-muted-foreground">· {t(`config.engineerTestVia_${x.via}`)}</span>}
+                {x.via && <span className="ml-1.5 text-mini text-muted-foreground">· {t(`config.engineerTestVia_${x.via}`)}</span>}
               </div>
             </div>
           ))}
@@ -170,7 +170,6 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
       )}
 
       <div className="flex items-center gap-2">
-        {modes && (
           <div className="flex shrink-0 rounded-md border border-input bg-white p-0.5 dark:bg-background" role="group" aria-label={t("config.engineerTestMode")}>
             {MODES.map((m) => (
               <button
@@ -187,7 +186,6 @@ export function EngineerRaceTest({ modes = false }: { modes?: boolean } = {}) {
               </button>
             ))}
           </div>
-        )}
         <Input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}

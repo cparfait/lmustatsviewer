@@ -4,7 +4,7 @@
  * de ses meilleurs tours locaux. Classements ouverts à tous : la page fonctionne même
  * si le joueur ne partage pas ses tours (il n'y apparaît simplement pas).
  */
-import { classLabel } from "@/lib/staticData";
+import { classLabel, courseName, isUnofficialTrack, unofficialLast } from "@/lib/staticData";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
@@ -14,7 +14,7 @@ import { ClassBadge } from "@/components/ClassBadge";
 import { gapTone } from "@/lib/gapTone";
 import { CarLogo } from "@/components/CarLogo";
 import { Card, CardContent } from "@/components/ui/card";
-import { FilterField } from "@/components/FilterField";
+import { FilterField, trackItems } from "@/components/FilterField";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TrackFlag } from "@/components/TrackFlag";
 import { Tip } from "@/components/ui/tooltip";
@@ -289,9 +289,10 @@ function DriverCompare({
     const tTag = target.driver.tag;
     const ti = rows.findIndex((r) => r.driver.tag === tTag);
     const ref =
-      meTag && meTag !== tTag
+      // Vous sans temps dans ce classement : le 1er sert de référence, comme sans repère.
+      meTag && meTag !== tTag && rows.some((r) => r.driver.tag === meTag)
         ? meTag
-        : meTag
+        : meTag === tTag
           ? (rows[ti - 1] ?? rows[ti + 1])?.driver.tag
           : (rows[0]?.driver.tag !== tTag ? rows[0] : rows[1])?.driver.tag;
     return [ref ?? "", tTag];
@@ -617,7 +618,7 @@ function DriverCompare({
           title={t("leaderboard.cmpTitle")}
           subtitle={
             <span className="flex items-center gap-1.5">
-              <span>{q.course || q.track}</span>
+              <span>{courseName(q.track ?? "", q.course)}</span>
               {q.class && <ClassBadge carClass={q.class} size="sm" />}
             </span>
           }
@@ -804,7 +805,7 @@ function DriverCombos({
                           <td className="px-2 py-1.5">
                             <span className="flex min-w-0 items-center gap-1.5">
                               <TrackFlag track={c.track} />
-                              <span className="truncate">{c.track_course || c.track}</span>
+                              <span className="truncate">{courseName(c.track, c.track_course)}</span>
                               <ClassBadge carClass={c.car_class} size="sm" />
                               {key === curKey && <span className="rounded bg-primary/15 px-1 text-[10px] font-semibold text-primary">{t("leaderboard.profCurrent")}</span>}
                             </span>
@@ -1096,7 +1097,7 @@ function ComboDetail({
           <div className="ml-auto flex items-center gap-3">
             <span className="flex items-center gap-2 text-sm font-semibold">
               <TrackFlag track={q.track} className="h-4 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />
-              <span>{q.course || q.track}</span>
+              <span>{courseName(q.track ?? "", q.course)}</span>
               {q.class && <ClassBadge carClass={q.class} size="sm" />}
             </span>
             <a href={siteUrl} target="_blank" rel="noreferrer" title={t("leaderboard.openSite")} aria-label={t("leaderboard.openSite")} className="text-primary hover:opacity-80">
@@ -1114,7 +1115,7 @@ function ComboDetail({
             <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               {t("leaderboard.aroundTitle")}
               <span className="text-muted-foreground">·</span>
-              <span>{q.course || q.track}</span>
+              <span>{courseName(q.track ?? "", q.course)}</span>
               {q.class && <ClassBadge carClass={q.class} size="sm" />}
             </p>
             <p className="text-xs text-muted-foreground">{t("leaderboard.aroundSub")}</p>
@@ -1293,7 +1294,8 @@ function ComboDetail({
         />
       )}
 
-      <div>
+      {/* Mod roulé par quelques pilotes : le classement suffit, pas de répartition. */}
+      {!(isUnofficialTrack(q.track ?? "") && (detail?.drivers ?? 0) < RANKED_MIN) && <div>
         <p className={TITLE_PANEL}>{t("leaderboard.distTitle")}</p>
         {detail && (
           <>
@@ -1312,7 +1314,7 @@ function ComboDetail({
             </div>
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -1691,7 +1693,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     const uniq = (xs: string[]) => [...new Set(xs)].sort((a, b) => a.localeCompare(b));
     return {
       tracks: uniq(all.map((r) => r.combo.track)),
-      courses: uniq(all.filter((r) => !fTrack || r.combo.track === fTrack).map((r) => r.combo.track_course)),
+      courses: uniq(all.filter((r) => !fTrack || r.combo.track === fTrack).map((r) => courseName(r.combo.track, r.combo.track_course))),
       classes: uniq(all.map((r) => r.combo.car_class)),
       cars: uniq(all.filter((r) => !fClass || r.combo.car_class === fClass).map((r) => r.combo.car_model)),
     };
@@ -1707,14 +1709,15 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
     const m = new Map<string, Row[]>();
     for (const r of rows ?? []) {
       const c = r.combo;
-      if ((fTrack && c.track !== fTrack) || (fCourse && c.track_course !== fCourse)) continue;
+      if ((fTrack && c.track !== fTrack) || (fCourse && courseName(c.track, c.track_course) !== fCourse)) continue;
       if ((fClass && c.car_class !== fClass) || (fCar && c.car_model !== fCar)) continue;
       if (showMine && r.other) continue;
       m.set(c.track, [...(m.get(c.track) ?? []), r]);
     }
     // Dans chaque circuit, regroupement par TRACÉ : le principal (même nom que le circuit)
     // d'abord, puis les plus fournis ; dans un tracé, les classes dans l'ordre de l'app.
-    return [...m.entries()].map(([track, list]) => {
+    // Les circuits non officiels passent après ceux du jeu.
+    return unofficialLast([...m.entries()], ([track]) => track).map(([track, list]) => {
       const count = new Map<string, number>();
       for (const r of list) count.set(r.combo.track_course, (count.get(r.combo.track_course) ?? 0) + 1);
       const rank = (c: string) => (c === track ? -1e9 : -(count.get(c) ?? 0));
@@ -1867,15 +1870,16 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                 setFTrack(v);
                 setFCourse("");
               }}
-              options={[{ value: "", label: t("sessions.allTracks") }, ...options.tracks.map((v) => ({ value: v, label: v }))]}
+              options={trackItems(options.tracks, t("sessions.allTracks"), t("trackMods.introTitle"))}
             />
-            {options.courses.length > 0 && (
+            {/* Mod à tracé unique : ce filtre ne ferait que répéter le circuit. */}
+            {options.courses.length > (isUnofficialTrack(fTrack) ? 1 : 0) && (
               <FilterField
                 icon={Route}
                 label={t("sessions.fLayout")}
                 value={fCourse}
                 onChange={setFCourse}
-                options={[{ value: "", label: t("sessions.allLayouts") }, ...options.courses.map((v) => ({ value: v, label: v }))]}
+                options={trackItems(options.courses, t("sessions.allLayouts"), t("trackMods.introTitle"))}
               />
             )}
             <FilterField
@@ -2020,6 +2024,13 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                   {track}
                 </button>
               </Tip>
+              {isUnofficialTrack(track) && (
+                <Tip content={t("trackMods.introWhat")}>
+                  <span className="rounded border border-border bg-background px-1.5 py-0 text-micro font-semibold text-muted-foreground contrast:bg-rail contrast:text-xs">
+                    {t("leaderboard.unofficial")}
+                  </span>
+                </Tip>
+              )}
               <span className="rounded-full bg-primary/20 px-1.5 py-0 text-micro font-bold tabular-nums text-yellow-700 dark:text-yellow-300 contrast:rounded contrast:border contrast:border-border contrast:bg-rail contrast:text-xs contrast:text-muted-foreground">
                 {list.length}
               </span>
@@ -2027,7 +2038,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
             {trackOpen && (
               <div className="border-b border-border/60">
                 <p className="px-4 pt-3 text-xs font-semibold text-primary">
-                  {t("leaderboard.allClassesTitle", { course: mainCourse })}
+                  {t("leaderboard.allClassesTitle", { course: courseName(track, mainCourse) })}
                 </p>
                 <ComboDetail q={{ track, course: mainCourse }} myBest={null} myRank={null} myTag={myTag} />
               </div>
@@ -2077,8 +2088,8 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                     {list.map((r, i) => {
                       const key = `${r.combo.track}|${r.combo.track_course}|${r.combo.car_class}`;
                       // Sous-titre de tracé : plusieurs tracés dans ce circuit, ou un seul au nom différent.
-                      const courses = new Set(list.map((x) => x.combo.track_course));
-                      const withCourses = courses.size > 1 || list[0].combo.track_course !== track;
+                      const courses = new Set(list.map((x) => courseName(track, x.combo.track_course)));
+                      const withCourses = courses.size > 1 || !courses.has(track);
                       const newCourse = withCourses && (i === 0 || list[i - 1].combo.track_course !== r.combo.track_course);
                       const isRanked = !!r.pos && r.pos.drivers >= RANKED_MIN;
                       const isOpen = open === key;
@@ -2101,9 +2112,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                 <span
                                   className="cursor-pointer hover:underline"
                                   title={t("leaderboard.clickFilter")}
-                                  onClick={cellFilter(setFCourse, fCourse, r.combo.track_course)}
+                                  onClick={cellFilter(setFCourse, fCourse, courseName(track, r.combo.track_course))}
                                 >
-                                  ↳ {r.combo.track_course}
+                                  ↳ {courseName(track, r.combo.track_course)}
                                 </span>
                               </TableCell>
                             </TableRow>
@@ -2179,11 +2190,11 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                   >
                                     {r.combo.car_model}
                                   </span>
-                                  {!withCourses && r.combo.track_course !== r.combo.track && (
+                                  {!withCourses && courseName(track, r.combo.track_course) !== track && (
                                     <span
                                       className="block cursor-pointer text-micro font-normal text-muted-foreground hover:text-primary"
                                       title={t("leaderboard.clickFilter")}
-                                      onClick={cellFilter(setFCourse, fCourse, r.combo.track_course)}
+                                      onClick={cellFilter(setFCourse, fCourse, courseName(track, r.combo.track_course))}
                                     >
                                       {r.combo.track_course}
                                     </span>
@@ -2254,7 +2265,7 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                   <TierBadge
                                     benchmarks={benchmarks}
                                     track={r.combo.track}
-                                    layout={r.combo.track_course}
+                                    layout={courseName(track, r.combo.track_course)}
                                     carClass={r.combo.car_class}
                                     lapSeconds={r.other ? null : r.combo.best}
                                   />

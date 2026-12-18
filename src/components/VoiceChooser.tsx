@@ -22,7 +22,6 @@ import { confirmVoiceCost } from "@/lib/useCostNotice";
 import { useVoiceChoice, type VoiceChoice } from "@/lib/useVoiceChoice";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { ninaSpeaks, setVoicePersona } from "@/lib/voicePersona";
-import { useAppStore } from "@/stores/app";
 import { cardVoiceFor, playVoiceSample, voiceSampleUrl } from "@/lib/voiceSamples";
 import { CloudVoiceQuick } from "@/components/CloudVoicePrepare";
 import { VoiceDownloads, type PiperPick } from "@/components/VoiceDownloads";
@@ -60,7 +59,6 @@ export function VoiceChooser({
     <CloudVoiceQuick />
   ) : undefined;
 
-  const voiceVolume = useAppStore((s) => s.voiceVolume);
   // « Écouter » : l'extrait livré avec l'app, pour choisir avant tout téléchargement (Cris).
   // Pas sur la carte choisie dont la voix est installée : « Tester » y fait mieux.
   const listenFor = (card: "pc" | "nina") => {
@@ -73,7 +71,7 @@ export function VoiceChooser({
         variant="outline"
         size="sm"
         className="h-7 gap-1 px-2 text-xs"
-        onClick={() => playVoiceSample(url, voiceVolume)}
+        onClick={() => void playVoiceSample(url, i18n.language || "en")}
       >
         <Volume2 className="h-3 w-3" />
         {t("config.voiceSample")}

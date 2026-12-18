@@ -34,6 +34,12 @@ export function diagLine(d: RecentDiag, labelFor?: UidLabeler): string {
       return `${t}: entering too fast, exit compromised`;
     case "late-throttle":
       return `${t}: ${m} m late back to full throttle`;
+    case "throttle-dip":
+      return `${t}: throttle reapplied then lifted again on exit`;
+    case "coasting":
+      return `${t}: ${d.magnitude.toFixed(1)} s longer than the reference without brake or throttle`;
+    case "brake-light":
+      return `${t}: peak brake ${m} points lower than the reference`;
     case "grip-unused":
       return `${t}: available grip not fully used`;
     case "no-trail":

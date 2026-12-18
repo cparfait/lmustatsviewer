@@ -71,6 +71,13 @@ const WHEELSPIN_MIN_KMH = 30;
 /** Gaz (%) sous lequel le pilote a levé le pied (mesure du lever avant freinage). */
 const LIFT_THROTTLE_PCT = 10;
 
+/** Gaz remis (%) au-delà duquel un relâché qui suit compte comme une hésitation. */
+const REAPPLY_PCT = 50;
+/** Gaz (%) sous lequel la remise est considérée relâchée. */
+const DIP_PCT = 25;
+/** Durée mini du relâché (s) : un lever bref au passage de rapport ne compte pas. */
+const DIP_MIN_S = 0.15;
+
 /** Tampon de contexte parallèle au tampon 8 canaux (inhibiteurs §6, non persisté). */
 interface CtxBuffer {
   gapAhead: number[];
@@ -206,6 +213,16 @@ export interface CornerContext {
   absMap: number;
 }
 
+/** Gestes aux pédales dans un virage (frein, transition, remise des gaz). */
+export interface PedalUse {
+  /** Frein le plus fort (%). */
+  peakBrake: number;
+  /** Temps sans frein ni gaz entre le freinage et le plein gaz (s). */
+  coastS: number;
+  /** Gaz remis après la corde, puis relâchés avant la sortie. */
+  throttleDip: boolean;
+}
+
 /** Mesure d'un virage à la clôture de sa fenêtre. */
 export interface CornerMeasurement {
   corner_uid: string;
@@ -260,6 +277,9 @@ export interface CornerMeasurement {
    * le relâché de l'accélérateur et le point de freinage. Absent sans freinage.
    */
   liftDist?: number;
+  /** Gestes aux pédales, mesurés de la même façon sur le tour et sur la réf. Absents sans freinage ou sans réf. */
+  pedals?: PedalUse;
+  refPedals?: PedalUse;
 }
 
 /** Tour bouclé : tampon complet + virages auto-détectés (pour bâtir une réf). */
@@ -561,6 +581,9 @@ function measureWindow(
     liftDist = Math.max(0, brakeDist - liftStart);
   }
 
+  const pedals = noBrake ? null : pedalUse(buf.time, buf.brake, buf.throttle, buf.speed, i0, i1);
+  const refPedals = pedals && ref && hasRef ? refPedalUse(ref, w.startDist, w.endDist) : null;
+
   const covered = buf.dist[i0] <= w.startDist + 8;
   return {
     corner_uid: w.corner_uid,
@@ -594,6 +617,7 @@ function measureWindow(
     refCornerTime,
     ctx,
     ...(liftDist !== undefined ? { liftDist } : {}),
+    ...(pedals && refPedals ? { pedals, refPedals } : {}),
   };
 }
 
@@ -689,6 +713,60 @@ function refMaxAbsGLat(ref: CoachRef, d0: number, d1: number): number {
     if (v > m) m = v;
   }
   return m;
+}
+
+/**
+ * Gestes aux pédales sur `[i0, i1]`, ou `null` sans appui de frein. Même calcul pour le
+ * tour du pilote et pour la réf (`refPedalUse`) : seul l'écart entre les deux compte.
+ */
+export function pedalUse(
+  time: number[],
+  brake: number[],
+  throttle: number[],
+  speed: number[],
+  i0: number,
+  i1: number,
+): PedalUse | null {
+  let apex = i0;
+  for (let k = i0; k <= i1; k++) if (speed[k] < speed[apex]) apex = k;
+  let on = i0;
+  while (on <= apex && brake[on] < BRAKE_ON_PCT) on++;
+  if (on > apex) return null;
+
+  let peakBrake = 0;
+  for (let k = on; k <= apex; k++) peakBrake = Math.max(peakBrake, brake[k]);
+
+  let coastS = 0;
+  for (let k = on + 1; k <= i1 && throttle[k] < FULL_THROTTLE_PCT; k++) {
+    if (brake[k] < BRAKE_ON_PCT && throttle[k] < LIFT_THROTTLE_PCT) coastS += Math.max(0, time[k] - time[k - 1]);
+  }
+
+  let throttleDip = false;
+  let reapplied = false;
+  let dipFrom = -1;
+  for (let k = apex; k <= i1 && !throttleDip; k++) {
+    if (throttle[k] >= REAPPLY_PCT) reapplied = true;
+    if (!reapplied || throttle[k] > DIP_PCT) dipFrom = -1;
+    else if (dipFrom < 0) dipFrom = k;
+    else throttleDip = time[k] - time[dipFrom] >= DIP_MIN_S;
+  }
+  return { peakBrake, coastS, throttleDip };
+}
+
+/** Les mêmes gestes sur la réf, relue sur sa grille. */
+function refPedalUse(ref: CoachRef, d0: number, d1: number): PedalUse | null {
+  if (ref.step_m <= 0) return null;
+  const time: number[] = [];
+  const brake: number[] = [];
+  const throttle: number[] = [];
+  const speed: number[] = [];
+  for (let d = d0; d <= d1; d += ref.step_m) {
+    time.push(refTimeAt(ref, d));
+    brake.push(refValueAt(ref, "brake", d));
+    throttle.push(refValueAt(ref, "throttle", d));
+    speed.push(refValueAt(ref, "speed", d));
+  }
+  return time.length > 1 ? pedalUse(time, brake, throttle, speed, 0, time.length - 1) : null;
 }
 
 /** Dernière distance de réf < `apexDist` où le frein est encore appuyé (trail). */

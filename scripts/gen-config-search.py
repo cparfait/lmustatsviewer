@@ -1,5 +1,5 @@
 """Génère src/lib/configSearchIndex.ts : la liste des réglages de la Config pour la
-recherche (titre, explication au survol, menu, réglage fin ou non).
+recherche (titre, explication au survol, menu).
 
 À relancer après un ajout de réglage :  python scripts/gen-config-search.py
 """
@@ -14,8 +14,6 @@ COMPONENTS = {
     'src/components/config/VoiceSetupRows.tsx': 'radio',
     'src/components/CloudVoiceSettings.tsx': 'radio',
     'src/components/CloudVoicePrepare.tsx': 'radio',
-    'src/components/PiperPrepare.tsx': 'radio',
-    'src/components/VoicePackRow.tsx': 'radio',
     'src/components/VoiceDownloads.tsx': 'radio',
     'src/components/AiProvidersPanel.tsx': 'coach',
     'src/components/VoiceCoachConfig.tsx': 'coach',
@@ -41,7 +39,6 @@ SEC = re.compile(r'(?:CollapsibleSection|PageSection)[^>]*?title=\{t\("([\w.]+)"
 STEP = re.compile(r'stepHead\("\w+", t\("([\w.]+)"\)')
 TIP = re.compile(r'tip=\{t\("([\w.]+)"\)\}')
 SKIP = re.compile(r'(Desc|Hint|Placeholder|Aria|aria|Note|Subtitle|Title_)$')
-MORE: set = set()  # plus de « Plus de réglages » (2026-12-03)
 
 
 def tag_at(lines, i):
@@ -55,7 +52,6 @@ def tag_at(lines, i):
 def scan(path, default_cat, out):
     lines = io.open(path, encoding='utf-8').read().split('\n')
     cat = default_cat
-    depth = 0
     for i, L in enumerate(lines):
         if path.endswith('ConfigV2.tsx'):
             m = re.search(r'\{\(?cat === "(\w+)"', L)
@@ -63,8 +59,6 @@ def scan(path, default_cat, out):
                 cat = m.group(1)
             if '<ConfigHome' in L:
                 continue
-        depth += L.count('<ExpertOnly>') - L.count('</ExpertOnly>')
-        expert = depth > 0 or '!simple' in L
         if cat is None:
             continue
         found = []
@@ -83,7 +77,7 @@ def scan(path, default_cat, out):
             if SKIP.search(k):
                 continue
             c = OVERRIDES.get(k, cat)
-            out.append((k, tip, c, bool(expert) or (path not in ('src/routes/ConfigV2.tsx',) and c in MORE)))
+            out.append((k, tip, c))
 
 
 rows = []
@@ -92,24 +86,24 @@ for f, c in COMPONENTS.items():
     scan(f, c, rows)
 
 # Réglages que le balayage ne voit pas (aide construite) ou à ne pas proposer (dev seulement, bouton).
-rows.append(('tools.title', 'tools.desc', 'me', False))
+rows.append(('tools.title', 'tools.desc', 'me'))
 DROP = {'config.devTools', 'tools.remove'}
 rows = [r for r in rows if r[0] not in DROP]
 
 seen = set()
 uniq = []
-for k, tip, c, e in rows:
+for k, tip, c in rows:
     if c not in ('me', 'radio', 'coach', 'display', 'setups', 'share', 'regie', 'advanced', 'credits'):
         continue
     key = (k, c)
     if key in seen:
         continue
     seen.add(key)
-    uniq.append((k, tip, c, e))
+    uniq.append((k, tip, c))
 
 body = '\n'.join(
-    '  { k: "%s",%s cat: "%s"%s },' % (k, ' tip: "%s",' % tip if tip else '', c, ', expert: true' if e else '')
-    for k, tip, c, e in uniq
+    '  { k: "%s",%s cat: "%s" },' % (k, ' tip: "%s",' % tip if tip else '', c)
+    for k, tip, c in uniq
 )
 io.open(OUT, 'w', encoding='utf-8', newline='\n').write(
     '/* Généré par scripts/gen-config-search.py — ne pas modifier à la main. */\n'
@@ -118,6 +112,6 @@ io.open(OUT, 'w', encoding='utf-8', newline='\n').write(
     '  /** Clé i18n du titre du réglage. */\n  k: string;\n'
     '  /** Clé i18n de l\'explication au survol, si elle existe. */\n  tip?: string;\n'
     '  cat: Exclude<CatId, "home">;\n'
-    '  /** Réglage fin : visible avec « Plus de réglages ». */\n  expert?: boolean;\n}\n\n'
+    '}\n\n'
     'export const CONFIG_SEARCH: ConfigSearchEntry[] = [\n' + body + '\n];\n')
 print(len(uniq), 'réglages indexés')

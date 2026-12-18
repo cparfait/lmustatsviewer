@@ -10,6 +10,8 @@
 #
 #   wsl.exe -d Ubuntu -e bash scripts/voice-train/nouvelles-voix.sh [--premiere]
 #     --premiere   s'arrête après la première passe (le temps d'écouter)
+#     --voix nl_   seulement les voix dont le nom commence ainsi (pour les passer devant)
+#     --directe    sans première passe : chaque voix va d'une traite à son nombre d'époques
 #   Sauter l'optimisation d'une voix déjà bonne : créer voice-train/out/.150/<voix>
 #   Pause : pause.sh
 cd "/mnt/c/tmp/__DEV__/_LMU_V3 - Copie" || exit 1
@@ -18,6 +20,15 @@ DONE=$OUT/.150
 FIRST=200
 mkdir -p "$DONE"
 mapfile -t JOBS < <(grep -vE '^\s*(#|$)' scripts/voice-train/nouvelles-voix.txt | tr -d '\r')
+ONLY_FIRST=0 DIRECT=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --premiere) ONLY_FIRST=1; shift ;;
+    --directe) DIRECT=1; shift ;;
+    --voix) mapfile -t JOBS < <(printf '%s\n' "${JOBS[@]}" | grep "^$2"); shift 2 ;;
+    *) echo "option inconnue : $1" >&2; exit 2 ;;
+  esac
+done
 
 # Pause de queue-150.sh : la file d'abord, puis train.sh, puis l'entraînement (ordre de pause.sh).
 PAUSED=0
@@ -55,9 +66,9 @@ game_open() { /mnt/c/Windows/System32/tasklist.exe /FI "IMAGENAME eq Le Mans Ult
 
 # $1 = premiere | optimisation
 pass() {
-  local job name data espeak base corpus epochs mark state try start x
+  local job name data espeak base corpus target epochs mark state try start x
   for job in "${JOBS[@]}"; do
-    IFS="|" read -r name data espeak base corpus <<<"$job"
+    IFS="|" read -r name data espeak base corpus target <<<"$job"
     mark=""
     [ "$1" = premiere ] && mark="-e$FIRST"
     { [ -f "$DONE/$name$mark" ] || [ -f "$DONE/$name" ]; } && continue
@@ -67,7 +78,7 @@ pass() {
     done
     make_room
     epochs=$FIRST
-    [ "$1" = premiere ] || epochs=$(full_epochs "$data")
+    [ "$1" = premiere ] || epochs=${target:-$(full_epochs "$data")}
     try=1
     while [ $try -le 3 ]; do
       echo "== $(date '+%d/%m %T') $name, $1, jusqu'à $epochs époques (essai $try)"
@@ -92,12 +103,14 @@ pass() {
   done
 }
 
-pass premiere
-echo "== $(date '+%d/%m %T') première passe finie : voix à écouter ($OUT/<voix>-e$FIRST.onnx)"
+if [ "$DIRECT" = 0 ]; then
+  pass premiere
+  echo "== $(date '+%d/%m %T') première passe finie : voix à écouter ($OUT/<voix>-e$FIRST.onnx)"
+fi
 if [ "$PAUSED" = 1 ]; then
   echo "== $(date '+%d/%m %T') reprise de la série en pause"
   bash scripts/voice-train/queue-150.sh --maintenant
 fi
-[ "${1:-}" = "--premiere" ] && exit 0
+[ "$ONLY_FIRST" = 1 ] && exit 0
 pass optimisation
 echo "== $(date '+%d/%m %T') nouvelles voix : file terminée"

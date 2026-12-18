@@ -5,7 +5,7 @@
  * Avant, seul le chrono se réglait « à chaque tour » (`prefs.ts`). Ici le pilote
  * abonne n'importe quelle réponse locale courte : au passage de la ligne, l'ingénieur
  * redit la réponse qu'il aurait donnée à la question. « Arrête les rappels » efface
- * tout. Les abonnements ne durent que la séance.
+ * tout. Les abonnements ne durent que la séance ; ceux à retenir vivent dans `radioHabits.ts`.
  */
 
 import { latinRx } from "@/lib/latinize";
@@ -133,6 +133,14 @@ export class LapReports {
 
   get size(): number {
     return this.subs.length;
+  }
+
+  has(topic: LapReportTopic): boolean {
+    return this.subs.some((s) => s.topic === topic);
+  }
+
+  all(): readonly { topic: LapReportTopic; every: number }[] {
+    return this.subs;
   }
 
   /** Redemander un sujet remplace sa cadence. */

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/SourceBadge";
-import { CarImage } from "@/components/CarImage";
 import {
   live,
   queries,
@@ -550,12 +549,6 @@ export function SetupDetail() {
           </span>
         }
         subtitle={t("setupDetail.modalSubtitle")}
-        actions={
-          <CarImage
-            carName={entry.car}
-            className="hidden sm:block h-8 w-auto max-w-[140px] object-contain opacity-80 [mask-image:linear-gradient(to_right,transparent,black_25%)]"
-          />
-        }
         onClose={closeModal}
         closeLabel={t("config.cancel")}
       />

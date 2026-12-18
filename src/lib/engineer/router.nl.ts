@@ -342,6 +342,7 @@ const INTENTS: LexDef[] = BASE.map((d) => ({
 const TRIGGERS = [
   // « Waarschuw me vijf minuten voor het einde » : sans conjonction.
   ...cross(["waarschuw", "verwittig"], ["me", "mij"]),
+  ...cross(["zeg het me", "zeg het", "zeg me", "laat het me weten", "laat me weten"], ["elke keer", "altijd"]),
   ...cross(
     ["zeg", "zeg me", "zeg mij", "zeg het", "zeg het me", "zeg het mij", "waarschuw", "waarschuw me", "waarschuw mij", "verwittig me", "verwittig mij", "geef een seintje", "geef me een seintje", "geef mij een seintje", "geef een melding", "geef me een melding", "laat weten", "laat me weten", "laat het me weten", "laat het weten", "vertel me", "meld", "meld het", "meld me", "roep"],
     ["als", "wanneer", "zodra", "indien"],

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { STEAM_OPENID, pickLang, steamReturnPage } from "../src/steam.js";
@@ -247,8 +248,9 @@ describe("steam return page language", () => {
   test("picks the first supported language, including Italian and Portuguese", () => {
     assert.equal(pickLang("it-IT,it;q=0.9,en;q=0.8"), "it");
     assert.equal(pickLang("pt-BR,de;q=0.7"), "pt");
-    assert.equal(pickLang("ru-RU,de;q=0.7"), "de");
+    assert.equal(pickLang("ru-RU,de;q=0.7"), "ru");
     assert.equal(pickLang("ja"), "en");
+    assert.equal(pickLang("pl-PL,en;q=0.8"), "pl");
     assert.equal(pickLang(undefined), "en");
   });
   test("renders the Italian page", () => {
@@ -260,6 +262,13 @@ describe("steam return page language", () => {
     const html = steamReturnPage("ok", "link", "pt");
     assert.match(html, /<html lang="pt"/);
     assert.match(html, /Conta Steam vinculada/);
+  });
+
+  test("the header logo is the one of the site", () => {
+    const logo = (src: string) => src.match(/<a class="brand"[\s\S]*?<\/a>/)?.[0].replace(/>\s+</g, "><");
+    const site = logo(readFileSync(new URL("../../site/assets/site.js", import.meta.url), "utf8"));
+    assert.ok(site);
+    assert.equal(logo(steamReturnPage("ok", "link", "fr")), site);
   });
 
   test("the button opens the leaderboards, not the home page", () => {

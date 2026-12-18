@@ -10,7 +10,7 @@
  *  - la sécurité (drapeaux, mécanique, box critique, dangers) passe toujours.
  */
 
-import { latinize } from "@/lib/latinize";
+import { latinize, latinRx } from "@/lib/latinize";
 
 export const RADIO_TOPICS = [
   "delta", "sectors", "laptimes", "gaps", "fuel", "tyres", "strategy", "weather", "traffic", "penalties",
@@ -99,6 +99,28 @@ const LAP_WORD = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?)";
 const ORD = "(?:e|eme|er|ᵉ|th|st|nd|rd|te|ter|o|a|º|ª)?";
 
 /**
+ * « Jusqu'à la fin », « jusqu'au damier », « until the end of the race ». Faux pour la fin
+ * d'un tour, d'un relais, d'un virage : ce n'est pas la fin de la course.
+ */
+const UNTIL_END: Record<string, RegExp> = {
+  fr: / (?:jusqu (?:a|au)|pour) (?:la |l |le )?(?:toute fin|fin|bout|damier|drapeau|arrivee|reste)(?! (?:du|de la|de l|de ce|de cette|de mon|des) (?:\d|tour|relais|stint|virage|ligne|secteur|safety|jaune|drapeau|neutralisation))(?= )/,
+  en: / (?:until|till|til|to|for) the (?:very )?(?:end|finish|flag|chequered flag|checkered flag|rest)(?! of (?:the |this |my )?(?:lap|stint|corner|turn|sector|straight|yellow|safety))(?= )/,
+  es: / hasta (?:el |la )?(?:final|fin|meta|bandera|llegada)(?! de (?:la |el |esta |este |mi )?(?:vuelta|relevo|stint|curva|recta|sector))(?! del (?:relevo|stint|sector))(?= )/,
+  de: / bis (?:zum |zur |ins |ans )?(?:ende|schluss|ziel|zielflagge|rennende)(?! (?:der|des|dieser|dieses|meines) (?:runde|stints?|kurve|geraden?|sektors?))(?= )/,
+  it: / fino (?:alla |al |all )(?:fine|traguardo|bandiera|arrivo)(?! (?:del |dello |della |di questo |di questa )(?:giro|stint|curva|settore|rettilineo))(?= )/,
+  pt: / ate (?:o |a |ao |a )?(?:fim|final|bandeira|bandeirada|chegada|meta)(?! (?:da |do |desta |dessa |deste |desse )(?:volta|stint|curva|setor|reta))(?= )/,
+  ru: latinRx(" до (?:самого )?(?:конца|финиша|клетчатого флага|флага)(?! (?:этого |текущего )?(?:круга|стинта|отрезка|поворота|сектора))(?= )"),
+  pl: / do (?:samego )?(?:konca|mety|flagi)(?! (?:tego )?(?:okrazenia|stintu|przejazdu|zakretu|sektora|kolka))(?= )/,
+  nl: / tot (?:aan )?(?:het (?:einde|eind)|de (?:finish|vlag|eindstreep))(?! van (?:de |deze |het |dit |mijn )(?:ronde|stint|bocht|sector|rondje))(?= )/,
+};
+export function untilEnd(norm: string, lang: string): boolean {
+  return (UNTIL_END[(lang || "en").slice(0, 2).toLowerCase()] ?? UNTIL_END.en).test(` ${norm} `);
+}
+
+/** « Jusqu'à la fin du tour », « until the end of the lap » : le tour en cours. */
+const END_OF_LAP = / (?:fin (?:du|de ce) tour|end of (?:the|this) lap|final de (?:la|esta) vuelta|ende (?:der|dieser) runde|fine (?:del|di questo) giro|(?:fim|final) (?:da|desta|dessa) volta) /;
+
+/**
  * Tour où le silence s'arrête, ou null (sans fin : jusqu'à « reprends les annonces »).
  *  - « pendant 3 tours », « for 3 laps », « durante 3 vueltas » → tour courant + 3 ;
  *  - « jusqu'au tour 10 », « jusqu'au 10e tour », « until lap 10 » → 10.
@@ -118,6 +140,7 @@ export function quietUntilLap(norm: string, currentLap: number): number | null {
     const lap = Number(at[1]);
     return lap > currentLap ? lap : null;
   }
+  if (END_OF_LAP.test(n)) return currentLap + 1;
   return / rond(?:e|en|es) /.test(n) ? dutchUntilLap(n, currentLap) : slavicUntilLap(n, currentLap);
 }
 

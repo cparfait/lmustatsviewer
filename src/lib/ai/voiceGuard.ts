@@ -76,7 +76,8 @@ function hit(key: RxKey, base: RegExp | RegExp[], raw: string, p: string): boole
 
 /** Phrases d'un texte (ponctuation finale gardée). */
 export function sentences(text: string): string[] {
-  return (text.match(/[^.!?…]+[.!?…]*/g) ?? []).map((s) => s.trim()).filter(Boolean);
+  // Le point d'un nombre (« 1.2 s », « 1:42.8 ») ne finit pas une phrase.
+  return (text.match(/(?:[^.!?…]|(?<=\d)\.(?=\d))+[.!?…]*/g) ?? []).map((s) => s.trim()).filter(Boolean);
 }
 
 // ── Chiffres ────────────────────────────────────────────────────────────────

@@ -184,6 +184,11 @@ export class SpokenHistory {
     if (this.list.length > KEEP) this.list.splice(0, this.list.length - KEEP);
   }
 
+  /** Phrases dites dans les `ms` dernières, de la plus ancienne à la plus récente. */
+  recent(ms: number, now: number): string[] {
+    return this.list.filter((e) => now - e.at <= ms).map((e) => e.text);
+  }
+
   /** Phrase la plus récente (≤ 10 min) qui porte sur tous les sujets demandés, sinon null. */
   find(topics: RecallTopic[], lang: string, now: number): SaidLine | null {
     for (let i = this.list.length - 1; i >= 0; i--) {

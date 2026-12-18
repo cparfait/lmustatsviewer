@@ -12,7 +12,7 @@ import {
   normalizeItem,
   pickLang,
 } from "@/lib/changelog";
-import { SECTION_META, groupByTheme, shortDetail, splitItem, type ThemeGroup } from "@/lib/changelogView";
+import { CHANGELOG_LIMITS, KIND_ORDER, SECTION_META, groupByTheme, shortDetail, splitItem, type ThemeGroup } from "@/lib/changelogView";
 import { useWhatsNewStore } from "@/stores/whatsNew";
 import { useAppStore } from "@/stores/app";
 import { pendingEntries } from "@/lib/whatsNew";
@@ -55,7 +55,7 @@ async function translateEntry(entry: ChangelogEntry, targetLang: string) {
 }
 
 /** Jusqu'à ce nombre de nouveautés, les thèmes d'une version s'affichent dépliés. */
-const THEMES_OPEN_MAX = 15;
+const THEMES_OPEN_MAX = CHANGELOG_LIMITS.perVersion;
 
 /** Jusqu'à cette longueur, une nouveauté s'affiche en entier, sans détail à déplier. */
 const ITEM_INLINE_MAX = 240;
@@ -208,9 +208,6 @@ function VersionCard({
   );
 }
 
-/** Ordre des types à l'intérieur d'un thème. */
-const KIND_ORDER: ChangelogSectionKind[] = ["added", "improved", "changed", "fixed", "removed"];
-
 /**
  * Un thème d'une version : un gros bloc replié, avec son nombre de nouveautés. Déplié,
  * il range ses nouveautés par type (ajouts, améliorations, corrections), mises en
@@ -303,7 +300,7 @@ function ItemRow({ item, kind, lang }: { item: ChangelogItem; kind: ChangelogSec
   if (text.length <= ITEM_INLINE_MAX) {
     const colon = lead ? text.indexOf(":") : -1;
     const rest = colon >= 0 ? text.slice(colon + 1).trim() : text;
-    if (!body) return <li className="flex items-start gap-2 py-2">{head}</li>;
+    if (!body && !lead) return <li className="flex items-start gap-2 py-2">{head}</li>;
   return (
       <li className="flex items-start gap-2 py-2">
         <span className="select-none text-xs leading-5" title={t(`changelog.${kind}`)}>

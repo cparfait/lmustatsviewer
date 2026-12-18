@@ -57,6 +57,11 @@ export interface PlanInput {
   /** Conso d'énergie virtuelle (fraction/tour), si la voiture en a. */
   energyPerLap?: number | null;
   /**
+   * Usure par tour de chaque roue (points de gomme, AVG, AVD, ARG, ARD), si connue :
+   * gomme prévue à la fin de chaque relais.
+   */
+  wearPerLap?: number[] | null;
+  /**
    * Tour de formation avant le départ lancé : il consomme un tour de carburant et
    * d'énergie, ajouté au **premier** relais (défaut : non, ancien calcul).
    */
@@ -88,6 +93,8 @@ export interface Stint {
   energy: number | null;
   /** Perte de l'arrêt qui précède ce relais (s), null pour le premier. */
   stopBeforeS?: number | null;
+  /** Gomme restante prévue à la fin du relais (%, AVG, AVD, ARG, ARD), null sans usure connue. */
+  tyreLeft?: number[] | null;
 }
 
 export interface Plan {
@@ -102,6 +109,16 @@ export interface Plan {
   /** Carburant brûlé sur toute la course (L), si la conso est connue. */
   fuelTotalL: number | null;
 }
+
+/** Roues (AVG, AVD, ARG, ARD) changées par chaque choix. */
+const CHANGED: Record<TyreSet, readonly boolean[]> = {
+  all: [true, true, true, true],
+  none: [false, false, false, false],
+  front: [true, true, false, false],
+  rear: [false, false, true, true],
+  left: [true, false, true, false],
+  right: [false, true, false, true],
+};
 
 /** Garde-fou : jamais plus de relais que ça (saisie absurde). */
 const MAX_STINTS = 200;
@@ -127,6 +144,9 @@ export function planStints(i: PlanInput): Plan | null {
   let streak = 0;
   let prev = "";
   let lossBefore = i.pitLossS;
+  // Départ en pneus neufs, usure régulière : une roue gardée cumule ses relais.
+  const wear = i.wearPerLap?.length === 4 ? i.wearPerLap : null;
+  let rubber = [100, 100, 100, 100];
   while (t < i.raceS && stints.length < MAX_STINTS) {
     const idx = stints.length;
     const end = Math.min(t + stintS, i.raceS);
@@ -150,7 +170,8 @@ export function planStints(i: PlanInput): Plan | null {
     const burnLaps = laps + (idx === 0 && i.formationLap ? 1 : 0);
     const fuelL = need(burnLaps, i.fuelPerLap, i.fuelCap ?? null);
     const energy = need(burnLaps, i.energyPerLap, 1);
-    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, tyres, night, last, fuelL, energy, stopBeforeS: idx > 0 ? lossBefore : null });
+    if (wear) rubber = rubber.map((r, w) => Math.max(0, (CHANGED[tyres][w] ? 100 : r) - laps * wear[w]));
+    stints.push({ index: idx, driver, startS: t, endS: end, laps, newTyres, tyres, night, last, fuelL, energy, stopBeforeS: idx > 0 ? lossBefore : null, tyreLeft: wear ? rubber : null });
     // Arrêt suivant : ce qu'il faudra mettre pour le relais d'après (tours restants plafonnés).
     const nextLaps = Math.min(i.stintLaps, Math.max(1, Math.ceil((i.raceS - end) / i.lapS)));
     const nextTyres = tyreCount(tyreSetAt(i, idx + 1));

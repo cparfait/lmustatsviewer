@@ -1,6 +1,6 @@
 [package]
 name = "lmustatsviewer"
-version = "1.0.11"
+version = "1.2.0"
 description = "Le Mans Ultimate Stats Viewer — v3"
 authors = ["cparfait"]
 edition = "2021"
@@ -22,6 +22,9 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # Raccourcis clavier globaux (spotter : Statut / Mute / Répète, actifs hors focus).
 tauri-plugin-global-shortcut = "2"
+# Taille, position et état agrandi de la fenêtre principale, retenus d'un lancement à
+# l'autre. Version fixée : les 2.5 imposent Tauri 2.12 ou plus.
+tauri-plugin-window-state = "=2.4.1"
 # Liens `lmustats://` du site (setups partagés ouverts dans l'app, commands/deep_link.rs).
 tauri-plugin-deep-link = "2"
 # Une seule app à la fois : un second lancement (ou un lien) passe la main à la première.
@@ -56,7 +59,7 @@ quick-xml = "0.42"
 # que celles de Tauri (wry), pour manipuler directement sa WebView2.
 webview2-com = "0.38"
 windows-core = "0.61"
-windows = { version = "0.58", features = ["Win32_System_Memory", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_Security", "Win32_Security_Credentials", "Win32_Media_Multimedia", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_UI_Shell"] }
+windows = { version = "0.58", features = ["Win32_System_Memory", "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_Security", "Win32_Security_Credentials", "Win32_Media_Multimedia", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # Push-to-talk sur un bouton de volant (commands/wheel.rs) : lecture HID brute en
 # arrière-plan pour les volants dont les boutons échappent à winmm (> 32 boutons).
 hidapi = "2"

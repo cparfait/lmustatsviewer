@@ -41,6 +41,7 @@
     "Daytona Road Course":          "daytona"
   },
 
+  "unofficial": ["nordschleife", "nurburgring", "nürburgring", "nuerburgring", "bathurst", "panorama", "sepang", "pekeliling", "grand circuit"],
   "flags": {
     "sarthe":          "fr",
     "mans":            "fr",

@@ -729,6 +729,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     } catch {
       /* site sans dictionnaire : titres laissés au JavaScript */
     }
+    // Circuits non officiels : lus une fois, comme le site.
+    let unofficial: string[] = [];
+    try {
+      if (opts.publicDir) unofficial = JSON.parse(readFileSync(join(opts.publicDir, "data", "circuits.json"), "utf8")).unofficial ?? [];
+    } catch {
+      /* catalogue absent : titres au nom du tracé */
+    }
     app.use("/*", async (c, next) => {
       await next();
       if (c.req.method !== "GET" || c.res.status !== 200 || !isIndexedPage(c.req.path)) return;
@@ -738,7 +745,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const headers = new Headers(c.res.headers);
       headers.delete("content-length");
       let html = injectHead(await c.res.text(), links);
-      if (c.req.path === "/combo.html") html = applyMeta(html, comboMeta(metaTexts, search));
+      if (c.req.path === "/combo.html") html = applyMeta(html, comboMeta(metaTexts, search, unofficial));
       // Remise à zéro d'abord : sinon Hono recopie les en-têtes d'origine (dont la longueur).
       c.res = undefined;
       c.res = new Response(html, { status: 200, headers });

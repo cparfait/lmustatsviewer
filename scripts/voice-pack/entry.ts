@@ -21,17 +21,17 @@
  * La clé n'est lue que dans l'environnement : jamais écrite, jamais affichée.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
 import i18n, { i18nReady } from "@/i18n";
 import { dictLang } from "@/i18n/dicts";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { cloudPhraseKey } from "@/lib/cloudVoice";
 import { getCloudVoiceProvider, providerDefaultVoice } from "@/lib/cloudVoiceProviders";
 import { arrivalTrackNames } from "@/lib/engineer/trackRecall";
-import { normalizeForTts, setCloudSegmentSource } from "@/lib/voice";
+import { localPronunciation, normalizeForTts, setCloudSegmentSource } from "@/lib/voice";
 import { segmentTemplates } from "@/lib/voiceMessages";
 import { onboardingClipFingerprint, TOUR_BUNDLED_CLIPS } from "@/lib/onboardingNarration";
 
@@ -49,6 +49,10 @@ interface Args {
   zip: boolean;
   version: number;
   onboarding: boolean;
+  /** `--onboarding` : synthèse sur ce PC avec notre voix Piper, au lieu de Cartesia. */
+  piper: boolean;
+  /** `--onboarding` : ces pistes seulement. */
+  only: string[];
   texts: boolean;
 }
 
@@ -68,6 +72,8 @@ function parseArgs(argv: string[]): Args {
     zip: argv.includes("--zip"),
     version: Math.max(1, Number(get("version") ?? 1) || 1),
     onboarding: argv.includes("--onboarding"),
+    piper: argv.includes("--piper"),
+    only: (get("only") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     texts: argv.includes("--texts"),
   };
 }
@@ -119,7 +125,7 @@ async function main() {
   const model = provider.defaultModel;
   let failed = 0;
   if (args.onboarding) {
-    process.exitCode = (await onboardingVoices(args.langs, args.out, model, key)) ? 1 : 0;
+    process.exitCode = (await onboardingVoices(args, model, key)) ? 1 : 0;
     return;
   }
 
@@ -256,13 +262,61 @@ async function main() {
   if (failed) process.exitCode = 1;
 }
 
+/** Nos voix Derek par langue (mêmes que `scripts/piper-pack/entry.ts`). */
+const PIPER_VOICES: Record<string, string> = {
+  fr: "fr_FR-derek", en: "en_US-derek", es: "es_ES-derek", de: "de_DE-derek", it: "it_IT-derek", pt: "pt_BR-felipe", "pt-PT": "pt_PT-derek",
+  nl: "nl_NL-derek", pl: "pl_PL-derek", ru: "ru_RU-derek",
+};
+
+/**
+ * Fichier de la voix : celui de l'app, sinon celui de l'entraînement, de préférence la version
+ * publiée (empreinte de `assets.rs`), pour que l'accueil et l'ingénieur aient la même voix.
+ */
+function piperModel(voice: string): string | undefined {
+  const installed = [join(process.env.APPDATA ?? "", "com.cparfait.lmustatsviewer", "tts", "voices"), join("src-tauri", "resources", "tts", "voices")]
+    .map((d) => resolve(d, `${voice}.onnx`))
+    .find((p) => existsSync(p));
+  if (installed) return installed;
+  const out = resolve("voice-train", "out");
+  if (!existsSync(out)) return undefined;
+  const published = readFileSync(join("src-tauri", "src", "commands", "assets.rs"), "utf8");
+  const files = readdirSync(out).filter((f) => f.startsWith(voice) && f.endsWith(".onnx")).map((f) => join(out, f));
+  const same = files.find((f) => published.includes(createHash("sha256").update(readFileSync(f)).digest("hex")));
+  return same ?? files.find((f) => f.endsWith(`${voice}.onnx`));
+}
+
+/** Synthèse locale d'une piste, au niveau des pistes Cartesia déjà livrées (≈ −16 LUFS, MP3 mono). */
+function piperClip(speech: string, lang: string, dest: string): void {
+  const voice = PIPER_VOICES[lang];
+  const model = voice && piperModel(voice);
+  if (!model) throw new Error(`voix Derek introuvable pour ${lang} : l'installer depuis l'app`);
+  const exe = resolve("src-tauri/resources/tts/piper/piper.exe");
+  const wav = `${resolve(dest)}.wav`;
+  // Le `piper.exe` de 2023 refuse les phonèmes de plusieurs caractères (cf. `sanitize_voice_json`).
+  const conf = `${resolve(dest)}.json`;
+  const voiceJson = JSON.parse(readFileSync(`${model}.json`, "utf8")) as { phoneme_id_map?: Record<string, unknown> };
+  for (const k of Object.keys(voiceJson.phoneme_id_map ?? {})) if ([...k].length > 1) delete voiceJson.phoneme_id_map![k];
+  writeFileSync(conf, JSON.stringify(voiceJson));
+  try {
+    const r = spawnSync(exe, ["--model", model, "--config", conf, "--output_file", wav, "--length_scale", (1 / 1.05).toFixed(3), "--sentence_silence", "0.35"], {
+      input: `${speech.replace(/\s+/g, " ")}\n`,
+      cwd: dirname(exe),
+    });
+    if (r.status !== 0) throw new Error(`piper : code ${r.status} ${String(r.stderr ?? "").slice(0, 300)}`);
+    execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", wav, "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", dest]);
+  } finally {
+    rmSync(wav, { force: true });
+    rmSync(conf, { force: true });
+  }
+}
+
 /**
  * Voix de l'assistant du premier lancement (`onboardingVoice.*`), livrée **avec l'app**
  * (`public/voice/onboarding/<langue>/<écran>.mp3`, lue par `onboardingNarration.ts`).
  * Le manifeste vérifie le texte affiché et celui envoyé à la synthèse. Une
  * modification de prononciation seule suffit à régénérer la piste concernée.
  */
-async function onboardingVoices(langs: string[], packDir: string, model: string, key: string): Promise<number> {
+async function onboardingVoices({ langs, out: packDir, piper, only }: Args, model: string, key: string): Promise<number> {
   const provider = getCloudVoiceProvider("cartesia");
   let failed = 0;
   for (const lang of langs) {
@@ -283,6 +337,7 @@ async function onboardingVoices(langs: string[], packDir: string, model: string,
     let reused = 0;
     const todo: { step: string; speech: string; fingerprint: string }[] = [];
     for (const [step, text] of Object.entries(texts)) {
+      if (only.length && !only.includes(step)) continue;
       const { speech, fingerprint, legacyFingerprint } = await onboardingClipFingerprint(step, text, lang);
       const file = join(dir, `${step}.mp3`);
       const entry = manifest[step];
@@ -303,7 +358,14 @@ async function onboardingVoices(langs: string[], packDir: string, model: string,
     const chars = todo.reduce((n, { speech }) => n + speech.length, 0);
     console.log(`[${lang}] voix de l'assistant : ${Object.keys(texts).length} pistes, ${reused} reprises du pack, ${todo.length} à générer (${chars} caractères, ≈ ${(chars * USD_PER_CHAR).toFixed(2)} $)`);
     let changed = reused > 0;
-    if (key) {
+    if (piper) {
+      for (const { step, speech, fingerprint } of todo) {
+        piperClip(localPronunciation(speech, code), lang, join(dir, `${step}.mp3`));
+        manifest[step] = fingerprint;
+        changed = true;
+        console.log(`[${lang}] « ${step} » faite avec notre voix Derek`);
+      }
+    } else if (key) {
       for (const { step, speech, fingerprint } of todo) {
         try {
           writeFileSync(join(dir, `${step}.mp3`), await synth(speech, code, model, voice, rate, key));

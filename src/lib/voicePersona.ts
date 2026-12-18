@@ -26,6 +26,9 @@ const NINA_VOICES: Record<string, string> = {
   it: "it_IT-nina",
   pt: "pt_BR-nina",
   "pt-PT": "pt_PT-nina",
+  ru: "ru_RU-nina",
+  pl: "pl_PL-nina",
+  nl: "nl_NL-nina",
 };
 
 let persona: VoicePersona = "derek";

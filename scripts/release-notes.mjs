@@ -1,8 +1,8 @@
 // Génère les notes de release GitHub d'une version à partir de
 // `src/lib/changelog.ts`, dans 6 langues.
 //
-// Format : un titre par langue (« ## 🇫🇷 Français »…) puis les sections, les
-// langues séparées par « --- ». La page « Notes de version » de la vitrine
+// Format (D-89), le même que l'app : un titre par langue (« ## 🇫🇷 Français »…),
+// la phrase d'intro, puis un bloc par thème ; les langues sont séparées par « --- ». La page « Notes de version » de la vitrine
 // repère ces titres et n'affiche que la langue du visiteur (repli anglais).
 //
 //   node scripts/release-notes.mjs            → version en développement (sinon la dernière)
@@ -20,6 +20,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 async function load(rel) {
   const res = await build({
     entryPoints: [resolve(root, rel)],
+    alias: { "@": resolve(root, "src") },
     bundle: true,
     format: "esm",
     platform: "node",
@@ -38,8 +39,6 @@ const LANGS = [
   { code: "it", title: "🇮🇹 Italiano" },
   { code: "pt", title: "🇧🇷 Português" },
 ];
-// Mêmes icônes que la page Notes de version de l'app (`routes/Changelog.tsx`).
-const ICONS = { added: "✅", improved: "⬆️", fixed: "🐛", changed: "♻️", removed: "🗑️" };
 
 const args = process.argv.slice(2);
 const outIdx = args.indexOf("--out");
@@ -47,6 +46,7 @@ const outFile = outIdx !== -1 ? args[outIdx + 1] : null;
 const wanted = args.find((a, i) => !a.startsWith("--") && i !== outIdx + 1);
 
 const { CHANGELOG, pickLang, normalizeItem } = await load("src/lib/changelog.ts");
+const { KIND_ORDER, groupByTheme, leadSep, splitLead } = await load("src/lib/changelogView.ts");
 const entry = wanted
   ? CHANGELOG.find((e) => e.version === wanted.replace(/^v/, ""))
   : CHANGELOG.find((e) => e.dev) ?? CHANGELOG[0];
@@ -59,12 +59,15 @@ const blocks = [];
 for (const { code, title } of LANGS) {
   const labels = (await load(`src/i18n/${code}.ts`)).default.changelog;
   const lines = [`## ${title}`, ""];
-  for (const section of entry.sections) {
-    lines.push(`### ${ICONS[section.kind] ?? ""} ${labels[section.kind] ?? section.kind}`.trim(), "");
-    for (const item of section.items) {
-      const { text, featured } = normalizeItem(item);
-      const t = pickLang(text, code);
-      lines.push(featured ? `- **${t}**` : `- ${t}`);
+  if (entry.intro) lines.push(pickLang(entry.intro, code), "");
+  for (const { theme, items } of groupByTheme(entry)) {
+    lines.push(`### ${labels[`theme_${theme}`]}`, "");
+    for (const kind of KIND_ORDER) {
+      for (const x of items.filter((i) => i.kind === kind)) {
+        const t = pickLang(normalizeItem(x.item).text, code);
+        const { lead, rest } = splitLead(t);
+        lines.push(lead && rest ? `- **${lead}**${leadSep(code)}${rest}` : `- ${t}`);
+      }
     }
     lines.push("");
   }

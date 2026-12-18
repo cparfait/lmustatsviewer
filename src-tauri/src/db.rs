@@ -393,7 +393,9 @@ CREATE TABLE IF NOT EXISTS corner_history (
     median_dt    REAL    NOT NULL DEFAULT 0,-- pace : Δt médian vs réf (s)
     iqr_dt       REAL    NOT NULL DEFAULT 0,-- constance : IQR des Δt (s)
     success_rate REAL    NOT NULL DEFAULT 0,-- % passages sous seuil [0,1]
-    best_dt      REAL    NOT NULL DEFAULT 0 -- meilleur (min) Δt de la session (s)
+    best_dt      REAL    NOT NULL DEFAULT 0,-- meilleur (min) Δt de la session (s)
+    brake_m      REAL,                      -- point de freinage médian (m), NULL si non mesuré
+    vmin         REAL                       -- vitesse médiane à la corde (km/h), NULL si non mesurée
 );
 
 -- (Plus utilisée depuis 2026-12-10, D-49 : phrases du coach écrites à la main ;
@@ -725,6 +727,12 @@ const MIGRATIONS: &[&[&str]] = &[
         "UPDATE sessions SET track = replace(replace(track, 'Ã³', 'ó'), 'Ã©', 'é'),
             track_course = replace(replace(track_course, 'Ã³', 'ó'), 'Ã©', 'é')
          WHERE track LIKE '%Ã%' OR track_course LIKE '%Ã%'",
+    ],
+    // 6 — virage par virage contre la dernière fois : freinage et vitesse à la corde
+    // (NULL pour les séances déjà notées : elles ne se comparent pas sur ces deux mesures).
+    &[
+        "ALTER TABLE corner_history ADD COLUMN brake_m REAL",
+        "ALTER TABLE corner_history ADD COLUMN vmin REAL",
     ],
 ];
 

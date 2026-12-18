@@ -95,7 +95,7 @@ const MENU_TOPICS_KEY = "lmu.radioMenuMutedTopics";
 /** Préfixes de clé → famille. Toute clé inconnue est une « décision » (jamais bridée). */
 const SAFETY = ["flag:", "mech:", "vigie:", "traffic:", "faster:", "blue", "fuel:laps", "pit:box", "penalty", "pressure:loss", "fo:", "sc:"];
 const SITUATION = ["pos:", "gap:", "closing:", "opening:", "leaderpit:"];
-const COMFORT = ["prefs:", "lap:", "group:lap", "sector:", "fastest", "delta", "race:half", "battery:saturated"];
+const COMFORT = ["prefs:", "lap:", "group:lap", "sector:", "fastest", "delta", "race:half", "battery:saturated", "ai:"];
 /** Stratégie gelée en fin de course (le box critique, lui, reste). */
 const STRATEGY = ["pit:open", "pit:closing", "rivalpit:", "leaderpit:", "posture:", "fuel:refuel"];
 /**
@@ -379,6 +379,8 @@ export class RadioPolicy {
     const r = this.regime;
     const back = () => this.setRegime("normal", ctx.lap, ctx.pitstops);
     if (r.kind === "quiet" && r.untilLap != null && ctx.lap >= r.untilLap) back();
+    // « Jusqu'à la fin » (`Infinity`) : le damier lève le silence, le bilan se dit.
+    else if (r.kind === "quiet" && r.untilLap === Infinity && ctx.finished) back();
     else if ((r.kind === "home" || r.kind === "essential") && ctx.pitstops > r.stopsAtSet) back();
     else if (r.kind === "battle") {
       if (ctx.lap - r.sinceLap >= BATTLE_MAX_LAPS) back();

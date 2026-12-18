@@ -1,5 +1,5 @@
 // Page combo circuit × classe : répartition, position d'un temps, classement, par voiture.
-/* global setPageMeta, lbRowHtml, driverMarks, driversWord, classLabel, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
+/* global enhanceSelect, CMP_SVG, courseName, isModTrack, modLast, modBadge, meName, mePickHtml, bindPick, pickRows, setPageMeta, lbRowHtml, driverMarks, driversWord, classLabel, classKey, getMe, setMe, standing, t, esc, api, fmtTime, fmtNum, fmtDate, flagImg, carImg, classBadge, trackSvg, chrome, dataReady, driverName, filterBar, bindFilterBar */
 
 "use strict";
 /** Couleur de l'écart au 1er (comme l'app) : part du record ≤ 1 % vert, ≤ 3 % ambre, au-delà rouge. */
@@ -13,8 +13,6 @@ const q = {
   course: params.get("course") || params.get("track") || "",
   class: params.get("class") || "",
   version: params.get("version") || "",
-  aids: params.get("aids") || "",
-  conditions: params.get("conditions") || "",
   car: params.get("car") || "",
   session: params.get("session") || "",
   mode: params.get("mode") || "",
@@ -46,21 +44,23 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   unskel();
   // Sans classe : variante « toutes classes » (le libellé du filtre ne se glisse pas dans une phrase).
   const all = q.class ? "" : "All";
-  const metaVars = { course: q.course, class: classLabel(q.class) };
+  const isMod = isModTrack(q.track);
+  const course = courseName(q.track, q.course);
+  const metaVars = { course, class: classLabel(q.class) };
   setPageMeta(t(`meta.comboTitle${all}`, metaVars), t(`meta.comboDesc${all}`, metaVars));
-  $("crumbTrack").textContent = q.course;
+  $("crumbTrack").textContent = course;
   $("crumbClass").textContent = classLabel(q.class) || t("f.allClasses");
-  $("title").textContent = q.course;
+  $("title").textContent = course;
   // Bandeau : drapeau + circuit, classe ; sous le titre, le circuit quand le tracé diffère.
-  $("eyebrow").innerHTML = `${flagImg(q.track)}<span class="cg-name">${esc(q.track)}</span>`;
+  $("eyebrow").innerHTML = `${flagImg(q.track)}<span class="cg-name">${esc(q.track)}</span>${modBadge(q.track)}`;
   // Sans classe : classement général du circuit (une ligne par pilote et par classe).
   $("headClass").innerHTML = q.class ? classBadge(q.class) : `<span class="cls cls-all">${esc(t("f.allClasses"))}</span>`;
-  $("subtitle").textContent = q.track !== q.course ? q.track : "";
+  $("subtitle").textContent = !isMod && q.track !== q.course ? q.track : "";
   if (q.class) document.getElementById("combo").dataset.cls = classKey(q.class);
-  $("brakeMap").innerHTML = trackSvg(q.course, 6);
+  $("brakeMap").innerHTML = trackSvg(course, 6);
 
   // Barre de filtres (comme dans l'app). La liste des voitures vient du combo SANS filtre voiture.
-  const tracks = [...new Set(combos.map((c) => c.track))].sort();
+  const tracks = [...new Set(combos.map((c) => c.track))].sort((a, b) => modLast(a, b) || a.localeCompare(b));
   const courses = [...new Set(combos.filter((c) => c.track === q.track).map((c) => c.track_course))];
   const classes = combos.filter((c) => c.track === q.track && c.track_course === q.course);
   const base = q.car ? await api("combos/detail", { ...q, car: "" }).catch(() => null) : detail;
@@ -70,7 +70,8 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   const vSelected = !q.version || q.version === "all" ? "all" : detail?.selected ?? allVersions;
   $("filters").innerHTML = filterBar([
     { key: "track", label: t("f.circuit"), value: q.track, options: tracks.map((x) => [x, x]) },
-    { key: "course", label: t("f.layout"), value: q.course, options: courses.map((x) => [x, x]) },
+    // Mod à tracé unique : ce filtre ne ferait que répéter le circuit.
+    ...(isMod && courses.length < 2 ? [] : [{ key: "course", label: t("f.layout"), value: q.course, options: courses.map((x) => [x, courseName(q.track, x)]) }]),
     {
       key: "class",
       label: t("f.class"),
@@ -89,8 +90,6 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
         selected: vSelected,
       },
     },
-    { key: "conditions", label: t("f.conditions"), value: q.conditions, options: [["", t("dry")], ["wet", t("wet")]] },
-    { key: "aids", label: t("f.aids"), value: q.aids, options: [["", t("aidsClean")], ["all", t("aidsAll")]] },
   ]);
   bindFilterBar($("filters"), (key, value) => {
     if (key === "version") {
@@ -120,9 +119,16 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   const version = q.version || "";
   const selected = detail.selected;
   const allSel = selected.length === (detail.versions?.length ?? 0);
-  $("meta").innerHTML = `<span>${esc(allSel && selected.length > 1 ? t("versions.all") : selected.map((v) => "v" + v).join(" + "))}</span><span>${fmtNum(detail.drivers)} ${esc(t("drivers"))}</span>`;
+  $("meta").innerHTML = `<span>${esc(allSel && selected.length > 1 ? t("versions.all") : selected.map((v) => "v" + v).join(" + "))}</span><span>${fmtNum(detail.drivers)} ${esc(driversWord(detail.drivers))}</span>`;
   if (!detail.ranked) {
     $("notice").innerHTML = `<p class="notice">${esc(t("provisional", { n: detail.drivers }))}</p>`;
+  }
+
+  // Mod roulé par quelques pilotes : le classement suffit. Répartition, « votre temps », voitures,
+  // top 10 % et médiane ne diraient que le même temps plusieurs fois.
+  if (isMod && !detail.ranked) {
+    document.querySelectorAll("#combo .grid-2").forEach((x) => { x.hidden = true; });
+    for (const id of ["k-p10", "k-med"]) $(id).closest(".kpi").hidden = true;
   }
 
   // Chiffres clés.
@@ -213,9 +219,15 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   $("more").addEventListener("click", () => loadMore());
 
   // Comparaison : un clic sur l'icône (ou le pseudo d'un anonyme) ouvre la fenêtre — vous à
-  // gauche (sinon le 1er, ou le pilote juste devant si c'est votre nom), le pilote cliqué à
-  // droite, chacun modifiable. Le pseudo d'un pilote public ouvre sa fiche.
+  // gauche (ou le pilote juste devant si c'est votre nom), le pilote cliqué à droite, chacun
+  // modifiable. Site qui ne vous connaît pas, ou vous sans temps ici : la fenêtre demande qui
+  // vous êtes, ou un autre pilote. Le pseudo d'un pilote public ouvre sa fiche.
   let cmpTags = ["", ""];
+  /** Autre pilote choisi comme référence : gardé pour les comparaisons suivantes de la page. */
+  let cmpRef = "";
+  /** Repère « moi » sans temps dans ce classement (constaté par une comparaison). */
+  let meAbsent = "";
+  const cmpLeft = (tag) => (me && me !== tag && me !== meAbsent ? me : cmpRef !== tag ? cmpRef : "");
   let cmpSeq = 0;
   const plainName = (d) => (d.name ? (d.homonym ? `${d.name} · ${d.tag}` : d.name) : t("anon", { tag: d.tag }));
   const minor = (v) => {
@@ -228,8 +240,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     if (!b) return;
     const tag = b.dataset.tag;
     const i = rows.findIndex((r) => r.driver.tag === tag);
-    const ref = me && me !== tag ? me : me ? (rows[i - 1] ?? rows[i + 1])?.driver.tag : (rows[0]?.driver.tag !== tag ? rows[0] : rows[1])?.driver.tag;
-    cmpTags = [ref || "", tag];
+    cmpTags = [(me === tag ? (rows[i - 1] ?? rows[i + 1])?.driver.tag : cmpLeft(tag)) || "", tag];
     renderCompare();
   });
   function cmpShell() {
@@ -241,8 +252,9 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     el.innerHTML = `
       <div class="cmp-modal" role="dialog" aria-modal="true" aria-labelledby="cmpTitle">
         <div class="cmp-head">
-          <div><b id="cmpTitle">${esc(t("cmp.title"))}</b><div class="cmp-sub"><span>${esc(q.course)}</span>${q.class ? classBadge(q.class) : ""}</div></div>
-          <button type="button" class="cmp-x" aria-label="${esc(t("cmp.close"))}">×</button>
+          ${CMP_SVG}
+          <div class="cmp-head-t"><h2 id="cmpTitle">${esc(t("cmp.title"))}</h2><div class="cmp-sub"><span>${esc(courseName(q.track, q.course))}</span>${q.class ? classBadge(q.class) : ""}</div></div>
+          <button type="button" class="cmp-x" aria-label="${esc(t("cmp.close"))}"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         <div class="cmp-body" id="cmpBody"></div>
       </div>`;
@@ -253,14 +265,17 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     };
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest(".cmp-x")) close();
+      if (e.target.closest(".cmp-change")) renderPick();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !el.hidden) close();
+      // Menu d'un pilote ouvert : Échap ne ferme que lui.
+      if (e.key === "Escape" && !e.defaultPrevented && !el.hidden) close();
     });
     el.addEventListener("change", (e) => {
       const sel = e.target.closest("select[data-side]");
       if (!sel) return;
       cmpTags[+sel.dataset.side] = sel.value;
+      if (sel.dataset.side === "0" && sel.value !== me) cmpRef = sel.value;
       renderCompare();
     });
     return el;
@@ -270,18 +285,75 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     el.hidden = false;
     document.body.classList.add("cmp-open");
     const body = $("cmpBody");
-    if (!cmpTags[0]) {
-      body.innerHTML = `<p class="cmp-empty">${esc(t("cmp.alone"))}</p>`;
-      return;
-    }
+    if (!cmpTags[0]) return renderPick();
     if (!body.querySelector(".cmp-pair")) body.innerHTML = `<div class="skeleton sk-line"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line"></div>`;
     const seq = ++cmpSeq;
-    const res = await api("combos/compare", { ...q, version, tags: cmpTags.join(",") }).catch(() => null);
+    const res = await api("combos/compare", { ...q, version, tags: cmpTags.join(",") }).catch(() => undefined);
     if (seq !== cmpSeq) return;
     const by = new Map((res?.rows ?? []).map((r) => [r.driver.tag, r]));
     const L = by.get(cmpTags[0]);
     const R = by.get(cmpTags[1]);
-    body.innerHTML = L && R ? compareHtml(L, R) : `<p class="cmp-empty">${esc(t("offline"))}</p>`;
+    if (L && R) {
+      body.innerHTML = compareHtml(L, R);
+      body.querySelectorAll("select[data-side]").forEach(enhanceSelect);
+      return;
+    }
+    if (res === undefined) {
+      body.innerHTML = `<p class="cmp-empty">${esc(t("offline"))}</p>`;
+      return;
+    }
+    // Le service a répondu : l'un des deux n'a simplement pas de temps dans ce classement.
+    if (!L) {
+      if (cmpTags[0] === me) meAbsent = me;
+      if (cmpTags[0] === cmpRef) cmpRef = "";
+    }
+    return renderPick();
+  }
+  /** Choix du pilote de gauche : « c'est moi » (retenu par le site) ou n'importe quel autre. */
+  async function renderPick() {
+    const body = $("cmpBody");
+    const target = cmpTags[1];
+    const seq = ++cmpSeq;
+    const lb = await api("combos/leaderboard", { ...q, version, limit: 6, offset: 0, tag: target }).catch(() => undefined);
+    if (seq !== cmpSeq) return;
+    const empty = (k) => { body.innerHTML = `<p class="cmp-empty">${esc(t(k))}</p>`; };
+    if (lb === undefined) return empty("offline");
+    if (!lb?.me) return empty("cmp.noTarget");
+    if (lb.drivers < 2) return empty("cmp.alone");
+    const askMe = !me || me === meAbsent;
+    const knownName = me && askMe ? await meName(me) : "";
+    if (seq !== cmpSeq) return;
+    const top = lb.rows.filter((r) => r.driver.tag !== target).slice(0, 5);
+    body.innerHTML = `
+      <p class="cmp-pick-h">${t("cmp.with", { name: `<b>${esc(plainName(lb.me.driver))}</b>` })}</p>
+      ${askMe ? `<div class="cmp-box"><p class="cmp-box-h">${esc(t("me.set"))}</p><div class="me-pick cmp-pick">
+        ${mePickHtml(knownName, "cmpMe", "cmpMeList")}</div></div>` : ""}
+      <div class="cmp-box"><p class="cmp-box-h">${esc(t("cmp.other"))}</p><div class="me-pick cmp-pick">
+        <input class="search" id="cmpOther" placeholder="${esc(t("find.ph"))}" aria-label="${esc(t("find.ph"))}" autocomplete="off">
+        <div class="me-pick-list" id="cmpOtherList">${pickRows(top, lb.drivers)}</div></div></div>`;
+    body.querySelector(".me-forget")?.addEventListener("click", () => {
+      setMe("");
+      me = "";
+      showMe(false);
+      renderPick();
+    });
+    if ($("cmpMe")) {
+      bindPick($("cmpMe"), $("cmpMeList"), { ...q, version }, (tag) => {
+        setMe(tag);
+        me = tag;
+        // Vous avez désigné le pilote cliqué : reste à choisir à qui vous comparer.
+        cmpTags[0] = tag === target ? "" : tag;
+        renderCompare();
+        showMe(false);
+        loadMore(true);
+      });
+    }
+    bindPick($("cmpOther"), $("cmpOtherList"), { ...q, version }, (tag) => {
+      cmpRef = tag === me ? "" : tag;
+      cmpTags[0] = tag;
+      renderCompare();
+    }, { skip: target, needTime: true });
+    ($("cmpMe") ?? $("cmpOther")).focus();
   }
   /** Retard du plus lent : pastille rouge, la donnée à lire en premier. */
   const deficit = (text, lg = false) => `<span class="cmp-chip${lg ? " lg" : ""}">${esc(text)}</span>`;
@@ -313,7 +385,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
       const isSlower = !tie && r === slower;
       return `
       <div class="cmp-card s${side}${isSlower ? "" : " win"}">
-        <select data-side="${side}" aria-label="${esc(t("col.driver"))}">${options(side)}</select>
+        <div class="fsel"><select data-side="${side}" aria-label="${esc(t("col.driver"))}">${options(side)}</select></div>
         <div class="cmp-who">
           <span class="cmp-rank">P${r.rank}</span>
           <div><b>${driverName(r.driver, !!r.driver.name)}</b><div class="car">${q.class ? "" : classBadge(r.car_class)}${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div></div>
@@ -386,8 +458,9 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
         <div class="cmp-mid"><span>${esc(t("cmp.gap"))}</span><b>${f3(Math.abs(gap))}</b><small>s</small></div>
         ${card(R, 1)}
       </div>
-      ${notes.length ? `<p class="cmp-note">⚠ ${esc(notes.join(" "))}</p>` : ""}
-      <p class="cmp-say">${say}</p>
+      <button type="button" class="btn btn-ghost btn-sm cmp-change">${esc(t("cmp.change"))}</button>
+      ${notes.length ? `<p class="cmp-note"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>${esc(notes.join(" "))}</span></p>` : ""}
+      <div class="cmp-say"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><p>${say}</p></div>
       ${secs}
       <div class="cmp-box">
         <table class="cmp-table">
@@ -409,63 +482,58 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   // Ma position : ligne épinglée en couleur au-dessus du tableau.
   let me = getMe();
   async function showMe(scroll) {
-    if (!me) {
-      // Pas encore identifié : on choisit son nom dans CE classement, puis on affiche
+    const lb = me ? await api("combos/leaderboard", { ...q, version, limit: 1, offset: 0, tag: me }).catch(() => undefined) : null;
+    if (lb === undefined) {
+      $("meCard").innerHTML = scroll ? `<div class="me-card me-empty">${esc(t("offline"))}</div>` : "";
+      return;
+    }
+    const r = lb?.me;
+    if (!r) {
+      const knownName = me ? await meName(me) : "";
+      // Arrivée sur la page sans identité à montrer : rien tant qu'on ne demande pas sa position.
+      if (!scroll && !knownName) { $("meCard").innerHTML = ""; return; }
+      // Pas encore identifié (ou le pilote retenu n'a pas de temps ici) : on choisit son nom
+      // dans CE classement, puis on affiche
       // tout de suite son temps et sa position (repère retenu pour les autres circuits).
       $("meCard").innerHTML = `
         <div class="me-card me-empty me-pick">
-          <input class="search" id="mePick" placeholder="${esc(t("me.pickPh"))}" autocomplete="off">
-          <div class="me-pick-list" id="mePickList"></div>
+          ${mePickHtml(knownName, "mePick", "mePickList")}
         </div>`;
       const input = $("mePick");
-      input.focus();
-      let tm = null;
-      input.addEventListener("input", () => {
-        clearTimeout(tm);
-        tm = setTimeout(async () => {
-          const v = input.value.trim();
-          if (v.length < 2) { $("mePickList").innerHTML = ""; return; }
-          const res = await api("combos/leaderboard", { ...q, version, limit: 6, offset: 0, name: v }).catch(() => null);
-          const found = res?.rows ?? [];
-          $("mePickList").innerHTML = found.length
-            ? found.map((r) => `<button type="button" data-tag="${esc(r.driver.tag)}"><span class="mono">${r.rank}<small class="muted"> / ${fmtNum(res.drivers)}</small></span><span>${driverName(r.driver)}</span><span class="mono">${fmtTime(r.time)}</span></button>`).join("")
-            : `<span class="muted">${esc(t("me.pickNone"))}</span>`;
-        }, 250);
-      });
-      $("mePickList").addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-tag]");
-        if (!b) return;
-        setMe(b.dataset.tag);
-        me = b.dataset.tag;
+      if (input) {
+        if (scroll) input.focus();
+        bindPick(input, $("mePickList"), { ...q, version }, (tag) => {
+          setMe(tag);
+          me = tag;
+          showMe(true);
+          loadMore(true);
+        });
+      }
+      $("meCard").querySelector(".me-forget")?.addEventListener("click", () => {
+        setMe("");
+        me = "";
         showMe(true);
-        loadMore(true);
       });
       if (scroll) $("meCard").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const lb = await api("combos/leaderboard", { ...q, version, limit: 1, offset: 0, tag: me }).catch(() => null);
-    const r = lb?.me;
-    if (!r) {
-      $("meCard").innerHTML = `<div class="me-card me-empty">${esc(t("me.none"))} <button class="btn btn-ghost btn-sm" id="meClear" style="margin-left:auto">${esc(t("me.clear"))}</button></div>`;
-    } else {
-      const st = standing(Math.max(1, Math.ceil((r.rank / lb.drivers) * 100)), r.rank, lb.drivers);
-      $("meCard").innerHTML = `
-        <div class="me-card">
-          <div class="me-rank">${r.rank}<small style="font-size:.9rem;color:var(--muted)"> / ${fmtNum(lb.drivers)}</small></div>
-          <div class="me-main"><span class="me-k">${esc(t("me.title"))}</span><b>${driverName(r.driver)}</b></div>
-          <div class="me-main"><span class="me-k">${esc(t("col.time"))}</span><span class="me-time">${fmtTime(r.time)}</span></div>
-          <div class="me-main"><span class="me-k">${esc(t("col.gap"))}</span><span class="me-time${r.rank === 1 ? "" : gapCls(r.time - detail.best.time, detail.best.time)}">${r.rank === 1 ? "—" : "+" + (r.time - detail.best.time).toFixed(3)}</span></div>
-          <div class="me-main"><span class="me-k">${esc(t("me.where"))}</span><span class="me-where"><b class="${st.cls}">${esc(st.label)}</b><span class="gauge"><i style="left:${lb.drivers <= 1 ? 0 : Math.round(((r.rank - 1) / (lb.drivers - 1)) * 100)}%"></i></span></span></div>
-          <div class="me-side"><div class="car">${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div>
-            <button class="btn btn-ghost btn-sm" id="meJump">${esc(t("me.jump"))}</button>
-            <button class="btn btn-ghost btn-sm" id="meClear">${esc(t("me.clear"))}</button></div>
-        </div>`;
-      $("meJump").addEventListener("click", async () => {
-        while (!$("lbBody").querySelector("tr.is-me") && !$("more").hidden) await loadMore();
-        $("lbBody").querySelector("tr.is-me")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
-    }
-    $("meClear")?.addEventListener("click", () => { setMe(""); me = ""; showMe(true); loadMore(true); });
+    const st = standing(Math.max(1, Math.ceil((r.rank / lb.drivers) * 100)), r.rank, lb.drivers);
+    $("meCard").innerHTML = `
+      <div class="me-card">
+        <div class="me-rank">${r.rank}<small style="font-size:.9rem;color:var(--muted)"> / ${fmtNum(lb.drivers)}</small></div>
+        <div class="me-main"><span class="me-k">${esc(t("me.title"))}</span><b>${driverName(r.driver)}</b></div>
+        <div class="me-main"><span class="me-k">${esc(t("col.time"))}</span><span class="me-time">${fmtTime(r.time)}</span></div>
+        <div class="me-main"><span class="me-k">${esc(t("col.gap"))}</span><span class="me-time${r.rank === 1 ? "" : gapCls(r.time - detail.best.time, detail.best.time)}">${r.rank === 1 ? "—" : "+" + (r.time - detail.best.time).toFixed(3)}</span></div>
+        <div class="me-main"><span class="me-k">${esc(t("me.where"))}</span><span class="me-where"><b class="${st.cls}">${esc(st.label)}</b><span class="gauge"><i style="left:${lb.drivers <= 1 ? 0 : Math.round(((r.rank - 1) / (lb.drivers - 1)) * 100)}%"></i></span></span></div>
+        <div class="me-side"><div class="car">${carImg(r.car_model)}<span>${esc(r.car_model)}</span></div>
+          <button class="btn btn-ghost btn-sm" id="meJump">${esc(t("me.jump"))}</button>
+          <button class="btn btn-ghost btn-sm" id="meClear">${esc(t("me.clear"))}</button></div>
+      </div>`;
+    $("meJump").addEventListener("click", async () => {
+      while (!$("lbBody").querySelector("tr.is-me") && !$("more").hidden) await loadMore();
+      $("lbBody").querySelector("tr.is-me")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    $("meClear").addEventListener("click", () => { setMe(""); me = ""; showMe(true); loadMore(true); });
     if (scroll) $("meCard").scrollIntoView({ behavior: "smooth", block: "center" });
   }
   $("meBtn").addEventListener("click", () => showMe(true));
@@ -486,7 +554,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     const b = $("lbBody").querySelector(`button.cmp-btn[data-tag="${CSS.escape(cmpWanted)}"]`);
     if (b) b.click();
     else {
-      cmpTags = [me && me !== cmpWanted ? me : "", cmpWanted];
+      cmpTags = [cmpLeft(cmpWanted), cmpWanted];
       renderCompare();
     }
   }

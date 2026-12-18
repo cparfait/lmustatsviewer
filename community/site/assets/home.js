@@ -1,7 +1,7 @@
 // Accueil du site communautaire : chiffres, puis tous les classements d'un coup d'œil.
 // Vue « Par circuit » (une carte repliable par circuit, une ligne par classement — même
 // présentation que la page Classements de l'app) ou vue « Liste » (tableau unique).
-/* global toggleInlineBoard, carImg, driverName, driversWord, t, esc, api, fmtTime, fmtNum, flagImg, classBadge, classLabel, classKey, chrome, dataReady, filterBar, bindFilterBar, getMe */
+/* global courseName, modLast, modBadge, toggleInlineBoard, carImg, driverName, driversWord, t, esc, api, fmtTime, fmtNum, flagImg, classBadge, classLabel, classKey, chrome, dataReady, filterBar, bindFilterBar, getMe */
 "use strict";
 
 const RANKED_MIN = 20;
@@ -96,7 +96,7 @@ syncSegs();
   }
 
   const allClasses = [...new Set(combos.map((c) => c.car_class))].sort(byClass);
-  const allTracks = [...new Set(combos.map((c) => c.track))].sort();
+  const allTracks = [...new Set(combos.map((c) => c.track))].sort((a, b) => modLast(a, b) || a.localeCompare(b));
 
   let classFilter = null;
   let trackFilter = null;
@@ -118,7 +118,7 @@ syncSegs();
         empty: t("f.allF"),
       },
     },
-  ]) + `<input class="search" id="search" placeholder="${esc(t("search"))}">`;
+  ], `<a class="freset" href="/classements.html" id="resetBtn" hidden>${FDROP_CLOSE}${esc(t("f.reset"))}</a>`) + `<input class="search" id="search" placeholder="${esc(t("search"))}">`;
   bindFilterBar(filters, (key, value) => {
     if (key === "session" || key === "mode" || key === "version") {
       // « Toutes » (ou rien de coché) = défaut : adresse sans paramètre de version.
@@ -155,8 +155,8 @@ syncSegs();
     const matchTrack = (track, course) =>
       (!q || `${track} ${course}`.toLowerCase().includes(q)) && (!trackFilter || track === trackFilter);
     const rows = combos
-      .filter((c) => matchTrack(c.track, c.track_course) && (!classFilter || c.car_class === classFilter))
-      .sort(sort === "az" ? (a, b) => a.track_course.localeCompare(b.track_course) || byClass(a.car_class, b.car_class) : (a, b) => b.drivers - a.drivers);
+      .filter((c) => matchTrack(c.track, courseName(c.track, c.track_course)) && (!classFilter || c.car_class === classFilter))
+      .sort((a, b) => modLast(a.track, b.track) || (sort === "az" ? a.track_course.localeCompare(b.track_course) || byClass(a.car_class, b.car_class) : b.drivers - a.drivers));
     $("resultsCount").textContent = rows.length === 1 ? t("home.count1") : t("home.count", { n: fmtNum(rows.length) });
 
     if (!rows.length) {
@@ -181,7 +181,7 @@ syncSegs();
         // ceux de cette classe.
         total: !classFilter && list[0].track_drivers != null ? list[0].track_drivers : list.reduce((s, c) => s + c.drivers, 0),
       }))
-      .sort(sort === "az" ? (a, b) => a.track.localeCompare(b.track) : (a, b) => b.total - a.total);
+      .sort((a, b) => modLast(a.track, b.track) || (sort === "az" ? a.track.localeCompare(b.track) : b.total - a.total));
     // Fréquentation : relative au classement le plus roulé de la même classe.
     const classMax = new Map();
     for (const c of rows) classMax.set(c.car_class, Math.max(classMax.get(c.car_class) ?? 1, c.drivers));
@@ -195,7 +195,7 @@ syncSegs();
             <td class="c go-cell">${detailLink(comboUrl(c))}</td>
             <td>${classBadge(c.car_class)}</td>
             <td class="pilot">${c.best_driver ? driverName(c.best_driver) : "—"}</td>
-            <td><div class="car"><span class="logo-slot">${carImg(c.best_car)}</span><span class="car-txt"><span>${esc(c.best_car)}</span>${!sub && c.track_course !== c.track ? `<small class="muted">${esc(c.track_course)}</small>` : ""}</span></div></td>
+            <td><div class="car"><span class="logo-slot">${carImg(c.best_car)}</span><span class="car-txt"><span>${esc(c.best_car)}</span>${!sub && courseName(c.track, c.track_course) !== c.track ? `<small class="muted">${esc(c.track_course)}</small>` : ""}</span></div></td>
             <td class="perf sep r best-t mono">${fmtTime(c.best)}</td>
             ${SECTORS.map((k) => `<td class="perf r mono sec${c[k] != null && c[k] === c[`best_${k}`] ? " pb" : ""}">${c[k] != null ? c[k].toFixed(3) : "—"}</td>`).join("")}
             <td class="perf c mono" title="${esc(`${fmtNum(c.drivers)} ${driversWord(c.drivers)}`)}"><span class="drv-n">${PERSON_SVG}<b>${fmtNum(c.drivers)}</b></span></td>
@@ -209,7 +209,7 @@ syncSegs();
       .map((g) => {
         const open = !collapsed.has(g.track);
         return `<section class="cgroup">
-        <div class="cg-head" data-track="${esc(g.track)}"><button type="button" class="cg-toggle" aria-expanded="${open}" aria-label="${esc(g.track)}">${CHEVRON_SVG}</button><a class="cg-link" href="${esc(trackUrl(g))}" title="${esc(t("home.allClasses"))}">${flagImg(g.track)}<span class="cg-name">${esc(g.track)}</span></a><span class="cg-n">${g.list.length}</span><span class="cg-drivers">${fmtNum(g.total)} ${esc(driversWord(g.total))}</span></div>
+        <div class="cg-head" data-track="${esc(g.track)}"><button type="button" class="cg-toggle" aria-expanded="${open}" aria-label="${esc(g.track)}">${CHEVRON_SVG}</button><a class="cg-link" href="${esc(trackUrl(g))}" title="${esc(t("home.allClasses"))}">${flagImg(g.track)}<span class="cg-name">${esc(g.track)}</span></a>${modBadge(g.track)}<span class="cg-n">${g.list.length}</span><span class="cg-drivers">${fmtNum(g.total)} ${esc(driversWord(g.total))}</span></div>
         ${open ? `<div class="lb-scroll"><table class="lb cg-table">${head}<tbody>${(() => {
           const { groups: courses, withHeaders } = groupByCourse(g.list, g.track);
           return courses
@@ -230,7 +230,7 @@ syncSegs();
           (c) => `
         <tr class="row-link${c.drivers < RANKED_MIN ? " is-prov" : ""}" data-href="${esc(comboUrl(c))}">
           <td class="c go-cell">${detailLink(comboUrl(c))}</td>
-          <td><a class="combo-cell" href="${esc(comboUrl(c))}">${flagImg(c.track)}<span><b>${esc(c.track_course)}</b>${c.track !== c.track_course ? `<small class="muted">${esc(c.track)}</small>` : ""}</span></a></td>
+          <td><a class="combo-cell" href="${esc(comboUrl(c))}">${flagImg(c.track)}<span><b>${esc(courseName(c.track, c.track_course))}</b>${modBadge(c.track)}${c.track !== courseName(c.track, c.track_course) ? `<small class="muted">${esc(c.track)}</small>` : ""}</span></a></td>
           <td>${classBadge(c.car_class)}</td>
           <td class="t best-t">${fmtTime(c.best)}</td>
           <td class="pilot">${c.best_driver ? driverName(c.best_driver) : "—"}</td>

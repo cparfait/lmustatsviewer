@@ -225,6 +225,7 @@ const INTENTS: LexDef[] = [
 const TRIGGERS = [
   ...cross(["uprzedź", "uprzedź mnie", "ostrzeż", "ostrzeż mnie", "daj znać", "daj mi znać", "zawiadom", "zawiadom mnie", "powiadom", "powiadom mnie", "krzyknij", "poinformuj", "poinformuj mnie", "zaalarmuj mnie"], ["kiedy", "gdy", "jak", "jak tylko", "jeśli", "jeżeli", "gdyby", "na"]),
   ...cross(["powiedz", "powiedz mi", "przypomnij", "przypomnij mi"], ["kiedy", "gdy", "jak tylko"]),
+  ...cross(["ostrzegaj mnie", "uprzedzaj mnie", "mów mi", "informuj mnie"], ["za każdym razem", "zawsze", "kiedy", "gdy"]),
 ];
 
 // ── Motifs (sans accents) ────────────────────────────────────────────────────

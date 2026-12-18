@@ -115,8 +115,6 @@ interface AppState {
   launchIntro: boolean;
   /** Propose d'ouvrir la page Live quand une séance démarre dans le jeu. */
   liveSuggest: boolean;
-  /** Config : mode expert (tous les réglages). Faux = menu simplifié. */
-  expertMode: boolean;
   /** Fenêtre « Mise à jour installée » au premier lancement après une mise à jour. */
   whatsNew: boolean;
   /** Dernière version dont le pilote a vu les nouveautés ("" = avant ce suivi). */
@@ -199,6 +197,10 @@ interface AppState {
   aiVoiceGuard: boolean;
   /** Dictée libre incertaine (confiance Vosk basse) : faire répéter au lieu d'interroger l'IA. */
   sttConfirmUnsure: boolean;
+  /** Sans coach IA, question mal comprise : « tu veux dire… ? », et tournure retenue. */
+  didYouMean: boolean;
+  /** Le coach IA parle de lui-même sur un fait mesuré (`engineer/aiRemarks.ts`). Coupé par défaut : appels payants. */
+  aiRemarks: boolean;
   /**
    * Moteur de la dictée libre (questions à l'ingénieur) : `parakeet` (plus juste et plus
    * rapide, modèle à télécharger ; Vosk tant qu'il ne l'est pas) ou `vosk` (comme avant).
@@ -285,6 +287,8 @@ interface AppState {
   muteGameVoices: boolean;
   /** Radio de l'ingénieur retenue pendant que les amis parlent (Discord, TeamSpeak, Mumble). */
   waitForVoiceChat: boolean;
+  /** Spotter en stéréo (casque) : la voiture à gauche s'entend surtout à gauche. */
+  spotterStereo: boolean;
   /** Familles d'annonces ajoutées, activables une à une. */
   radioExtras: Record<RadioExtra, boolean>;
   /** Boutons du volant liés à une action (en plus du push-to-talk). */
@@ -417,7 +421,6 @@ interface AppState {
   setPitAutoEnergy: (v: boolean) => Promise<void>;
   setLaunchIntro: (v: boolean) => Promise<void>;
   setLiveSuggest: (v: boolean) => Promise<void>;
-  setExpertMode: (v: boolean) => Promise<void>;
   setWhatsNew: (v: boolean) => Promise<void>;
   setLastSeenVersion: (v: string) => Promise<void>;
   setEngineerPicked: () => Promise<void>;
@@ -456,6 +459,8 @@ interface AppState {
   /** Range (ou non) la carte d'un fournisseur à double liste dans la section gratuite. */
   setProviderInFreeSection: (id: string, inFree: boolean) => Promise<void>;
   setSttConfirmUnsure: (v: boolean) => Promise<void>;
+  setDidYouMean: (v: boolean) => Promise<void>;
+  setAiRemarks: (v: boolean) => Promise<void>;
   setSttEngine: (v: "parakeet" | "vosk") => Promise<void>;
   setDebriefRadio: (v: boolean) => Promise<void>;
   setTrackRecallRadio: (v: boolean) => Promise<void>;
@@ -489,6 +494,7 @@ interface AppState {
   setCoexistMode: (v: boolean) => Promise<void>;
   setMuteGameVoices: (v: boolean) => Promise<void>;
   setWaitForVoiceChat: (v: boolean) => Promise<void>;
+  setSpotterStereo: (v: boolean) => Promise<void>;
   setRadioExtra: (k: RadioExtra, v: boolean) => Promise<void>;
   setWheelAction: (a: WheelAction, b: WheelBinding | null) => Promise<void>;
   applyRadioPreset: (p: RadioPreset) => Promise<void>;
@@ -546,7 +552,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   pitAutoEnergy: false,
   launchIntro: true,
   liveSuggest: true,
-  expertMode: false,
   whatsNew: true,
   lastSeenVersion: "",
   engineerPicked: false,
@@ -582,6 +587,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   aiVoiceRadioPrompt: true,
   aiVoiceGuard: true,
   sttConfirmUnsure: true,
+  didYouMean: true,
+  aiRemarks: false,
   sttEngine: "parakeet",
   debriefRadio: true,
   trackRecallRadio: true,
@@ -614,6 +621,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   coexistMode: false,
   muteGameVoices: false,
   waitForVoiceChat: false,
+  spotterStereo: true,
   radioExtras: parseExtras(null),
   wheelActions: {},
   radioPreset: "auto",
@@ -846,7 +854,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       pitAutoEnergy: cfg.pit_auto_energy === "true",
       launchIntro: cfg.launch_intro !== "false",
       liveSuggest: cfg.live_suggest !== "false",
-      expertMode: cfg.expert_mode === "true",
       whatsNew: cfg.whats_new !== "false",
       lastSeenVersion,
       restPollOffTrack: cfg.rest_poll_off_track === "true",
@@ -897,6 +904,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       aiVoiceRadioPrompt: cfg.ai_voice_radio_prompt !== "false",
       aiVoiceGuard: cfg.ai_voice_guard !== "false",
       sttConfirmUnsure: cfg.stt_confirm_unsure !== "false",
+      didYouMean: cfg.did_you_mean !== "false",
+      aiRemarks: cfg.ai_remarks === "true",
       sttEngine: cfg.stt_free_engine === "vosk" ? "vosk" : "parakeet",
       debriefRadio: cfg.engineer_debrief_radio !== "false",
       trackRecallRadio: cfg.engineer_track_recall !== "false",
@@ -929,6 +938,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       coexistMode: cfg.coexist_mode === "true",
       muteGameVoices: cfg.mute_game_voices === "true",
       waitForVoiceChat: cfg.wait_voice_chat === "true",
+      spotterStereo: cfg.spotter_stereo !== "false",
       radioExtras: withRounding(parseExtras(cfg.radio_extras)),
       wheelActions: parseWheelActions(cfg.wheel_actions),
       radioPreset: parsePreset(cfg.radio_preset),
@@ -1153,10 +1163,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ showOhneSpeed: v });
   },
 
-  setExpertMode: async (v) => {
-    await config.set("expert_mode", v ? "true" : "false");
-    set({ expertMode: v });
-  },
   setLaunchIntro: async (v) => {
     await config.set("launch_intro", v ? "true" : "false");
     set({ launchIntro: v });
@@ -1397,6 +1403,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ sttConfirmUnsure: v });
   },
 
+  setDidYouMean: async (v) => {
+    await config.set("did_you_mean", v ? "true" : "false");
+    set({ didYouMean: v });
+  },
+
+  setAiRemarks: async (v) => {
+    await config.set("ai_remarks", v ? "true" : "false");
+    set({ aiRemarks: v });
+  },
+
   setSttEngine: async (v) => {
     await config.set("stt_free_engine", v);
     await dictation.setEngine(v).catch(() => {});
@@ -1554,6 +1570,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setWaitForVoiceChat: async (v) => {
     await config.set("wait_voice_chat", v ? "true" : "false");
     set({ waitForVoiceChat: v });
+  },
+
+  setSpotterStereo: async (v) => {
+    await config.set("spotter_stereo", v ? "true" : "false");
+    set({ spotterStereo: v });
   },
 
 

@@ -31,9 +31,11 @@ attendre la publication : entrée de la prochaine version, `dev: true` tant qu'e
 n'est pas sortie, `localized: true` avec les 5 langues (FR/EN/ES/DE/IT). Le journal
 technique (`SUIVI-JOURNAL.md`) ne remplace pas le changelog utilisateur.
 
-Le changelog est un **résumé par blocs**, pas une liste de tout (demande de Cris, 2026-12-15) : deux ou
-trois lignes par thème (`theme`), une trentaine par version. Compléter ou reformuler une ligne existante
-plutôt qu'en ajouter une ; un petit détail ne va que dans `SUIVI-JOURNAL.md`.
+Le changelog est un **résumé par blocs**, pas une liste de tout (demande de Cris, [D-89](docs/decisions/D-89-notes-de-version-courtes.md)) :
+seulement les points importants pour le joueur, une phrase d'intro, puis des lignes courtes rangées par
+`theme`. Maximum **22 lignes par version, 4 par thème, 200 caractères par ligne** dans chaque langue :
+`npm test` échoue au-delà. Compléter, fusionner ou remplacer une ligne plutôt qu'en ajouter une ; ne pas
+relever la limite. Un petit détail ne va que dans `SUIVI-JOURNAL.md`.
 
 ## Ne rien casser
 

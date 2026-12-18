@@ -14,7 +14,7 @@ import { filterRaces, highlights, recurring, summarize } from "@/lib/career";
 import { recommend, applyStep, nextVersionName, stepsFor } from "@/lib/setupAssistant";
 import { trackSun, trackGeo, isNight } from "@/lib/racePlan/sun";
 import { planStints, clock, fullStintLaps, hm, type PlanInput } from "@/lib/racePlan/stintPlan";
-import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, fuelAtMult, migratePrepMap, sessionMult, type PrepState } from "@/lib/racePlan/prep";
+import { PrepTracker, emptyPrep, ready, isDone, mergeMeasures, LAP_AVG_MAX, fuelAtMult, migratePrepMap, sessionMult, sheetWear, wearAtMult, type PrepState } from "@/lib/racePlan/prep";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import type { PitMenuItem } from "@/lib/api";
 
@@ -86,6 +86,25 @@ export function run(): void {
     ok(Math.abs((formation.stints[0].energy ?? 0) - 0.6) < 1e-9, "tour de formation : (10 + 1 + 1) × 5 % au 1er relais");
     eq(formation.stints[1].energy, 0.55, "relais suivants inchangés");
     eq(formation.fuelTotalL, (formation.totalLaps + 1) * 3, "total : un tour de plus");
+  }
+
+  section("plan.tyreLeft");
+  {
+    const left = (o: Partial<PlanInput>) => planStints({ ...base, ...o })!.stints.map((s) => s.tyreLeft);
+    eq(left({}), [null, null, null, null], "usure inconnue : rien de prévu");
+    const w = [3, 2, 1, 4];
+    eq(left({ wearPerLap: w }), [[70, 80, 90, 60], [40, 60, 80, 20], [70, 80, 90, 60], [55, 70, 85, 40]], "pneus gardés : l'usure se cumule ; neufs tous les 2 relais");
+    eq(left({ wearPerLap: w, tyreSets: { 1: "left", 2: "right", 3: "front" } }), [[70, 80, 90, 60], [70, 60, 90, 20], [40, 80, 80, 60], [85, 90, 75, 40]], "un côté ou un essieu : seules ces roues repartent à 100 %");
+    eq(left({ wearPerLap: w, tyreSets: { 1: "rear" } })[1], [40, 60, 90, 60], "train arrière seul");
+    eq(left({ wearPerLap: [12, 1, 1, 1] })[0]![0], 0, "jamais sous 0 %");
+    const m = mergeMeasures(undefined, { wearPerLap: 1.5, wearWheels: [1.5, 1, 1.2, 0.9] });
+    ok(mergeMeasures(m, { wearWheels: [1.5, 1, 1.2, 0.9] }) === m, "mêmes roues : pas d'écriture");
+    eq(wearAtMult(m, 2), { perLap: 3, wheels: [3, 2, 2.4, 1.8] }, "essais x1 → course x2 : usure doublée");
+    eq(wearAtMult(mergeMeasures(m, { wearPerLap: 1.8 }), 1).wheels, undefined, "roues plus anciennes que le pneu le plus usé : écartées");
+    eq(wearAtMult(undefined, 2), {}, "rien de mesuré");
+    eq(sheetWear(1.5, "1.5;1;1.2;0.9"), [1.5, 1, 1.2, 0.9], "les quatre roues mesurées");
+    eq(sheetWear(2, "1.5;1;1.2;0.9"), [2, 2, 2, 2], "valeur tapée : la même partout");
+    eq([sheetWear(null, ""), sheetWear(0, ""), sheetWear(NaN, "")], [null, null, null], "vide, nulle ou illisible");
   }
 
   section("plan.measures");

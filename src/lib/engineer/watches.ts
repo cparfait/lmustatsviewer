@@ -2,12 +2,15 @@
  * Alertes « préviens-moi quand… » posées à la voix (module pur).
  *
  * Le pilote pose une condition au push-to-talk ; elle est évaluée à chaque
- * trame et annoncée **une seule fois** quand elle devient vraie, puis retirée.
+ * trame et annoncée **une seule fois** quand elle devient vraie, puis retirée. Seule
+ * exception : l'écart derrière demandé « à chaque fois », qui se réarme quand la voiture
+ * s'éloigne. Les écarts suivent la classe ou le général, comme les autres réponses.
  * La cible d'une alerte de rival est résolue **à la pose** (nom du pilote) :
  * « quand la voiture devant s'arrête » vise celle qui est devant maintenant.
  */
 
 import type { LiveData } from "@/lib/api";
+import { scopedPosition } from "@/lib/livePosition";
 import { lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 
 export type WatchCond =
@@ -16,14 +19,20 @@ export type WatchCond =
   | { kind: "fuelLaps"; laps: number }
   | { kind: "rivalPit"; driver: string }
   | { kind: "gapAhead"; seconds: number }
-  | { kind: "gapBehind"; seconds: number }
+  /** `repeat` : redite à chaque retour sous le seuil. */
+  | { kind: "gapBehind"; seconds: number; repeat?: boolean }
   | { kind: "charge"; of: "battery" | "energy"; side: "below" | "above"; pct: number }
   | { kind: "rain" };
 
 export interface Watch {
   id: number;
   cond: WatchCond;
+  /** Alerte répétée déjà dite : attend que l'écart se rouvre. */
+  waiting?: boolean;
 }
+
+/** Réouverture nécessaire avant de redire une alerte répétée (s au-dessus du seuil). */
+export const REARM_S = 1;
 
 /** Seuils par défaut quand le pilote n'en donne pas. */
 export const DEFAULTS = { timeLeftMin: 10, lapsLeft: 5, fuelLaps: 3, gapS: 1 };
@@ -52,7 +61,9 @@ export class WatchList {
   }
 
   add(cond: WatchCond): Watch {
-    const w = { id: this.nextId++, cond };
+    const w: Watch = { id: this.nextId++, cond };
+    // Une seule alerte répétée derrière : la nouvelle demande remplace l'ancienne.
+    if (cond.kind === "gapBehind" && cond.repeat) this.list = this.list.filter((x) => !(x.cond.kind === "gapBehind" && x.cond.repeat));
     this.list.push(w);
     if (this.list.length > MAX_WATCHES) this.list.shift();
     return w;
@@ -66,7 +77,7 @@ export class WatchList {
   }
 
   /** Évalue les alertes ; renvoie celles qui se déclenchent (retirées de la liste). */
-  evaluate(data: LiveData, fuelLaps: number | null): Watch[] {
+  evaluate(data: LiveData, fuelLaps: number | null, classPositions = true): Watch[] {
     const sc = data.session;
     const p = data.player;
     const me = data.standings.find((s) => s.is_player);
@@ -79,6 +90,7 @@ export class WatchList {
     }
     if (!this.list.length || !sc || !p) return [];
 
+    const near = scopedPosition(data.standings, classPositions);
     const fired: Watch[] = [];
     const keep: Watch[] = [];
     for (const w of this.list) {
@@ -98,12 +110,22 @@ export class WatchList {
           hit = pitted.has(c.driver);
           break;
         case "gapAhead":
-          hit = !!me && !me.in_pits && p.position > 1 && me.time_behind_next > 0 && me.time_behind_next <= c.seconds;
+          hit = !!me && !me.in_pits && near?.gapAhead != null && near.gapAhead <= c.seconds;
           break;
         case "gapBehind": {
-          const b = data.standings.find((s) => s.position === p.position + 1);
-          hit = !!b && !b.in_pits && b.time_behind_next > 0 && b.time_behind_next <= c.seconds;
-          break;
+          const gap = near?.gapBehind ?? null;
+          const close = !!near?.behind && !near.behind.in_pits && gap != null && gap <= c.seconds;
+          if (!c.repeat) {
+            hit = close;
+            break;
+          }
+          if (w.waiting && gap != null && gap > c.seconds + REARM_S) w.waiting = false;
+          if (close && !w.waiting && !me?.in_pits) {
+            w.waiting = true;
+            fired.push(w);
+          }
+          keep.push(w);
+          continue;
         }
         case "charge": {
           const v = chargePct(data, c.of);

@@ -78,6 +78,14 @@ poste ou de nouveau dépôt.
   fichier sur `raw.githubusercontent.com/.../main/version.json`. L'oublier fait
   silencieusement afficher « Application à jour » aux installations V1.
 
+> ⚠️ **La 0.9.3 installée ne lit pas ce dépôt.** Son `VERSION_CHECK_URL` vise
+> `lmustatsviewer/lmustatsviewer` (ancien compte GitHub, `version.json` sur `main`) ; seul le code
+> à partir de la 0.9.4 lit `cparfait/lmustatsviewer`. Le compte `cparfait` peut écrire dans l'ancien dépôt
+> depuis le 2026-12-17 : `npm run release:announce` y reporte la version après chaque publication
+> (§A.6). Ne pas supprimer ce dépôt.
+> Son `release_url` pointe sur `releases/latest` : un numéro un peu ancien y mène quand même à la
+> dernière version.
+
 Le script `src-tauri/build.rs` s'exécute avant chaque compilation et, à partir de
 `version.json` :
 
@@ -136,10 +144,11 @@ est créée avec l'installeur signé + `latest.json`.
 **Publier :** GitHub → *Releases* → ouvrir le brouillon `v1.1.0` → rédiger les notes de
 version → **Publish release**.
 
-> **Notes de version** : les générer depuis `src/lib/changelog.ts` dans les 5 langues avec
+> **Notes de version** (format imposé, D-89 : une intro, puis un bloc par thème, comme dans l'app ; rien
+> à ajouter à la main) : les générer depuis `src/lib/changelog.ts` dans les 6 langues avec
 > `node scripts/release-notes.mjs 1.1.0 --out notes.md`, puis coller le contenu dans la release.
 > Format : un titre par langue (`## 🇫🇷 Français`, `## 🇬🇧 English`, `## 🇪🇸 Español`,
-> `## 🇩🇪 Deutsch`, `## 🇮🇹 Italiano`), langues séparées par `---`. La page « Notes de version »
+> `## 🇩🇪 Deutsch`, `## 🇮🇹 Italiano`, `## 🇧🇷 Português`), langues séparées par `---`. La page « Notes de version »
 > de la vitrine s'appuie sur ces titres pour n'afficher que la langue du visiteur (repli anglais).
 
 > Tant que la release est en **brouillon**, aucun client ne la voit. La publication est
@@ -193,6 +202,9 @@ Utile pour tester un installeur sans passer par la CI.
 Nécessite les assets Piper, Vosk **et** sherpa-onnx en local (libvosk et sherpa-onnx sont liées à la compilation ;
 le moteur Piper est bundlé). Les voix/modèles ne sont pas bundlés : l'app les
 télécharge à la demande.
+
+**Bêta de relecture à dix langues** (russe, polonais, néerlandais, D-85) : `npm run tauri:build:langs`.
+Changer d'abord `version.json`, puis le remettre. Jamais pour une version publiée.
 
 ### Avant un build, récupérer les assets (une fois)
 
@@ -258,6 +270,9 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
 - [ ] Workflow *Release* vert (Actions).
 - [ ] Release **brouillon** vérifiée : présence de l'`.exe` **et** de `latest.json`.
 - [ ] Notes de version rédigées → **Publish release**.
+- [ ] **Anciennes versions prévenues**, une fois la release publiée : `npm run release:announce`
+  (essai), puis `npm run release:announce -- --yes`. Met à jour l'ancien dépôt lu par la 0.9.3 et
+  `latest_version` dans le `version.json` local, à commiter et pousser sur `main` (lu par la 0.9.4).
 - [ ] **Captures du site refaites** (vitrine `assets/img/shots/<nom>-light|dark.png`) avec l'app
   publiée : depuis `community/site`, `powershell -ExecutionPolicy Bypass -File
   ../site-tools/capture-set.ps1 -Theme dark` puis `-Theme light` (cf. `community/README.md`),
@@ -334,6 +349,8 @@ utilisateurs voient la mise à jour au prochain lancement. Rien à héberger à 
    → [B.6](#b6-ajouter-un-drapeau-de-circuit).
 3. **Alias** (facultatif) : si le circuit apparaît sous plusieurs noms XML, mapper chaque
    nom vers un slug commun dans `aliases{}`.
+   **Circuit non officiel** (mod) : ajouter un mot de son nom dans `unofficial[]`. Classements de
+   l'app et du site le signalent et le placent en fin de liste. À retirer si le jeu livre ce circuit.
 4. **Profil d'élévation** (facultatif, vue 3D télémétrie) : ajouter le circuit dans
    `src/lib/trackElevation.json` sous forme de points `[distance_m, altitude_m]` par layout.
    Sans profil, la vue 3D reste plate (aucune erreur).

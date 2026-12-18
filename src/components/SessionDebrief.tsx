@@ -154,6 +154,17 @@ export function SessionDebrief({
             {(d.trackLimits > 0 || d.penalties > 0 || d.contacts > 0) && (
               <li className="py-1.5">{t("debrief.incidents", { l: d.trackLimits, p: d.penalties, c: d.contacts })}</li>
             )}
+            {d.contactCost && d.contactCost.lostS > 0 && (
+              <li className="py-1.5" title={t("debrief.contactCostHint")}>
+                {t("debrief.contactCost", { s: d.contactCost.lostS.toFixed(1) })}
+                {d.classPos != null && d.contactCost.classPosWithout != null && d.contactCost.classPosWithout < d.classPos && (
+                  <span className="font-medium text-amber-600"> {t("debrief.contactCostPlace", { p: d.contactCost.classPosWithout, was: d.classPos })}</span>
+                )}
+                {d.contactCost.unmeasured > 0 && (
+                  <span className="text-muted-foreground"> · {t("debrief.contactCostSkipped", { n: d.contactCost.unmeasured })}</span>
+                )}
+              </li>
+            )}
             <li className="py-1.5" title={t("debrief.safetyHint")}>
               {d.safety.score != null
                 ? t("debrief.safety", {

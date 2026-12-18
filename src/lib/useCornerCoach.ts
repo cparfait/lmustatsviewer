@@ -179,7 +179,11 @@ export function useCornerCoach() {
     const offReport = onCoachReport((report) => {
       if (disposed) return;
       const texts = report.lines
-        .map((l) => say(l.suffix, l.vars))
+        .map((l) => {
+          if (!l.parts) return say(l.suffix, l.vars);
+          const what = l.parts.map((p) => tRef.current(`live.${p.suffix}`, p.vars)).join(", ");
+          return say(l.suffix, { ...l.vars, what });
+        })
         .filter(Boolean);
       if (!texts.length) return;
       if (!sayOut(texts.join(" "), "report", { ttl: REPORT_TTL_MS, always: true })) return;

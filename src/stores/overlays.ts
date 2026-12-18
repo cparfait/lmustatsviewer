@@ -204,7 +204,8 @@ interface OverlaysStore {
   setEditMode: (v: boolean) => Promise<void>;
   /** Met à jour l'état édition local uniquement (réception event, pas de backend). */
   applyEditMode: (v: boolean) => void;
-  /** Interrupteur global : ferme/ouvre la fenêtre overlay (conserve l'état). */
+  /** Interrupteur global : masque/affiche les overlays (conserve l'état). La fenêtre
+   *  reste ouverte, vide : la fermer puis la recréer faisait clignoter l'écran en jeu. */
   setMasterEnabled: (v: boolean) => Promise<void>;
   setGlobalOpacity: (v: number) => void;
   /** Apparence des overlays (fusion partielle). */
@@ -329,8 +330,13 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
     await persistNow(next);
     set(() => ({ saved: true }));
     try {
-      if (v) await overlayApi.open();
-      else await overlayApi.close();
+      if (v) {
+        await overlayApi.open();
+      } else {
+        // Masquer sort du mode Édition : sinon la fenêtre, vide, garderait la souris.
+        set(() => ({ editMode: false }));
+        await overlayApi.setEditMode(false);
+      }
     } catch {
       /* ignore */
     }

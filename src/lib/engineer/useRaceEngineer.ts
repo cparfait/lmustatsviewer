@@ -44,6 +44,8 @@ import { classOf, qualiFlyingLap, type PolicyCtx } from "./policy";
 import { driverBusy } from "./focus";
 import { NameDoser, VariantPicker, splitVariants } from "./variants";
 import { lapVoiceText } from "@/lib/lapVoiceText";
+import { spotPan } from "./spotPan";
+import { excerptBuffer } from "@/lib/replay/excerpt";
 import { ProximitySpotter, pairLength, skipCallAtStart, type SpotCall } from "./proximity";
 import { ToneArbiter, setSharedTone, BATTLE_GAP_S } from "./tone";
 import { decideLapCallout, SectorTracker, LEADER_GAP_EVERY, CLASS_GAPS_EVERY, CLASS_GAPS_MAX_S, FLYING_FACTOR } from "./lapPolicy";
@@ -113,6 +115,7 @@ import { FcyPrepWatch, StartCountdownWatch, TrackGripWatch } from "./raceDirecto
 import { DaylightWatch, HeadlightFlashWatch, HeadlightWatch, RubberWatch } from "./daylight";
 import { FrozenOrderTracker, type Column, type FoTarget } from "./frozenOrder";
 import { EndgameWatcher } from "./endgame";
+import { CallCheck, callLine } from "./callCheck";
 import { PaceOutlook } from "./paceOutlook";
 import { chequeredPhrase, clockJumped, dnfStillDriving, RaceSeen, SAVE_RETRY_MS, saveVerdict } from "./debriefRadio";
 import { arrivalPhrase, arrivalRearms, arrivalWindow, loadTrackArrival, within } from "./trackRecall";
@@ -120,6 +123,14 @@ import { TyreEventWatcher } from "./tyreEvents";
 import { StopBriefGate, stopBriefing, stopWorkText } from "./stopBriefing";
 import { formatPressure } from "./pressures";
 import { cornerNamer } from "./cornerVoice";
+import { coachNotes, notesBlock, spokenNotes } from "./coachNotes";
+import { REMARK_MAX_MS, REMARK_TASK, RemarkWatch, remarkContext, remarkToSay } from "./aiRemarks";
+import { resolveVoiceTarget } from "./ask";
+import { diagLine } from "./recentDiag";
+import { spokenHistory } from "./recall";
+import { askCoachRemark } from "@/lib/ai/coach";
+import { coachRecentDiagnostics } from "@/lib/coach/service";
+import { fillSlots, slotValues } from "@/lib/ai/voiceSlots";
 import { coexistFilter, gameVoicesFilter } from "./coexist";
 import { useGameVoicesWatch } from "@/stores/gameVoices";
 import { useInsightsStore } from "@/lib/insights/useRaceInsights";
@@ -438,7 +449,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   /** « Tour annulé » vu par `extended.lap_invalidated` : même délai de grâce que `mCountLapFlag`. */
   const lapInvalid = useRef(new LapCancelWatch());
   /** Annonces issues d'une action asynchrone (écriture au menu), dites à la trame suivante. */
-  const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number }[]>([]);
+  const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number; ttlMs?: number; fill?: (d: LiveData) => string }[]>([]);
+  /** Remarques spontanées du coach IA (réglage, coupé par défaut). */
+  const remarks = useRef(new RemarkWatch());
   const lastAnnouncedPb = useRef(0);
   const lapsSinceLapCallout = useRef(99);
   const formationSaid = useRef(false);
@@ -501,6 +514,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const gameMsgs = useRef(new GameMessageTracker());
   const frozen = useRef(new FrozenOrderTracker());
   const endgame = useRef(new EndgameWatcher());
+  /** Prévisions « il ressortira derrière / devant toi », vérifiées pour le bilan. */
+  const callCheck = useRef(new CallCheck());
   const tyreEv = useRef(new TyreEventWatcher());
   const stopBrief = useRef(new StopBriefGate());
   const lastTrack = useRef("");
@@ -543,6 +558,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const recallReadyAt = useRef(0);
   /** Réplique d'arrivée prête (chargée en arrière-plan), dite à la trame suivante. */
   const recallText = useRef<string | null>(null);
+  /** Notes du pilote pour ce circuit, à dire une fois après l'accueil (`coachNotes.ts`). */
+  const recallNotes = useRef<string | null>(null);
   /**
    * Premier envoi de l'accueil à la file radio (ms, `performance.now`) : il est
    * reproposé à chaque trame tant qu'aucune règle ne le laisse partir, au plus
@@ -596,6 +613,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   // vieillit et la réponse devient « je n'ai pas le côté ».
   useEffect(() => {
     if (!data) return;
+    // 90 dernières secondes en mémoire : gardées si le pilote juge une annonce fausse.
+    if (!data.paused) excerptBuffer.push(data, Date.now());
     const tel = data.telemetry;
     const me = data.standings.find((s) => s.is_player);
     const onTrack =
@@ -648,7 +667,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // « Gauche / droite / trois de front » coupent tout ; « toujours là » et « libre » ne
     // coupent jamais une alerte critique (« box box », jaune), seulement le reste.
     const urgent = call === "left" || call === "right" || call === "three";
-    rawSpeak(t(SPOT_KEYS[call]), lang, urgent ? "spotter" : "critical", ttl, { holdChannelMs: SPOT_HOLD_MS });
+    rawSpeak(t(SPOT_KEYS[call]), lang, urgent ? "spotter" : "critical", ttl, {
+      holdChannelMs: SPOT_HOLD_MS,
+      pan: spotPan(call, useAppStore.getState().spotterStereo),
+    });
   }, [data, enabled, safetyOnly, proximity, coexistMode, leaveToSpotter, full, lang, t]);
 
   // Garde « pilote occupé » de la file vocale : revérifiée juste avant chaque
@@ -705,6 +727,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       if (myClass && recallKey.current !== key) {
         recallKey.current = key;
         recallText.current = null;
+        recallNotes.current = null;
         // Course comprise : une course seule (sans essais avant) n'avait jamais d'accueil.
         // Dans un week-end, la clé (même combo) le garde à la première séance.
         const speak = trackRecallRadio;
@@ -721,6 +744,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
             }
             if (recallKey.current !== key) return;
             recallText.current = text;
+            const kept = coachNotes.here(track, myClass);
+            recallNotes.current = kept.length ? variants.current.pick("live.spNotesHere", t("live.spNotesHere", { notes: spokenNotes(kept) })) : null;
             recallReadyAt.current = performance.now();
             trace(
               "info",
@@ -772,7 +797,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     };
     // Annonces différées (résultat d'une écriture au menu des stands).
     if (lateSays.current.length) {
-      for (const d of lateSays.current.splice(0)) say(d.key, d.text, d.prio, { score: d.score });
+      for (const d of lateSays.current.splice(0)) say(d.key, d.fill ? d.fill(data) : d.text, d.prio, { score: d.score, ...(d.ttlMs ? { ttlMs: d.ttlMs } : {}) });
     }
 
     // ── (Re)démarrage de session + warm-up ───────────────────────────────────
@@ -856,7 +881,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       clearDeferredMenu();
       limitsPaceSaid.current = false;
       lateSays.current = [];
+      remarks.current.reset();
       engineer.resetSession();
+      engineer.restoreHabits(sessionKind(sc.session), player?.total_laps ?? 0);
+      callCheck.current.reset();
       resetPitUndo();
       driverRadio.reset();
       lastAnnouncedPb.current = 0;
@@ -2039,8 +2067,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
                 : ev.outcome === "front"
                   ? "live.vRivalPitAheadFront"
                   : "live.vRivalPitAheadClose";
-          say(`rivalpit:${ev.driver}:${ev.stops}`, t(key, { name }), "normal", { score: 55, retryS: 15 });
+          const callKey = `rivalpit:${ev.driver}:${ev.stops}`;
+          if (ev.outcome === "behind" || ev.outcome === "front") callCheck.current.predict(callKey, ev.driver, ev.outcome, player?.num_pitstops ?? 0);
+          say(callKey, t(key, { name }), "normal", { score: 55, retryS: 15 });
         }
+        callCheck.current.update(data.standings, nowS);
       } else rivalPits.current.push(data, 0); // garde le suivi à jour
 
       // ── Pneus pris par un rival direct à son arrêt (strategy/overall) ────
@@ -2518,8 +2549,52 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         }
       }
 
+      // ── Le coach IA parle de lui-même (réglage) : à la ligne, sur un fait mesuré ─
+      if (lapDone) {
+        const st = useAppStore.getState();
+        if (inPits) remarks.current.pit();
+        else if (player.last_lap_time > 0) {
+          const sp = scopedPosition(data.standings, st.classPositions);
+          const near = (s: LiveData["standings"][number] | null, gap: number | null) => (s && gap != null ? { id: String(s.id ?? s.driver), gap } : null);
+          remarks.current.push({
+            lap: player.total_laps,
+            time: player.last_lap_time,
+            ahead: isRace ? near(sp?.ahead ?? null, sp?.gapAhead ?? null) : null,
+            behind: isRace ? near(sp?.behind ?? null, sp?.gapBehind ?? null) : null,
+          });
+        }
+        const target = st.aiRemarks && st.aiCoachEnabled && !safetyOnly ? resolveVoiceTarget(st) : null;
+        const { provider, model, apiKey } = target ?? {};
+        const quali = sc.session >= 5 && sc.session <= 8;
+        const facts =
+          provider && model && (!provider.needsKey || apiKey) && warmedUp && !inPits && !quali && !(player.finish_status ?? 0)
+            ? remarks.current.due(nowS, player.total_laps, coachRecentDiagnostics(), (d) => diagLine(d, (uid) => cornerNamer.labelForUid(uid)))
+            : [];
+        if (provider && model && facts.length) {
+          remarks.current.called(nowS, player.total_laps, facts);
+          const here = `${sc.track}|${sc.session}`;
+          const askedAt = performance.now();
+          const ctx = remarkContext({
+            facts,
+            data,
+            classScope: st.classPositions,
+            notes: notesBlock(coachNotes.here(sc.track, playerStanding?.vehicle_class ?? "")),
+            said: spokenHistory.recent(180_000, Date.now()),
+          });
+          void askCoachRemark({ provider, model, apiKey: apiKey ?? "", lang, contextText: ctx, task: REMARK_TASK })
+            .then((answer) => {
+              const text = remarkToSay(answer, ctx, data, st.classPositions, lang);
+              const late = performance.now() - askedAt > REMARK_MAX_MS || here !== `${lastTrack.current}|${prevSessionKind.current}`;
+              trace("info", `remarque IA (${facts.map((f) => f.key).join(", ")}) : ${late ? "trop tardive" : text ? `« ${text} »` : "silence"}`);
+              if (text && !late)
+                lateSays.current.push({ key: "ai:remark", text, prio: "chatty", score: 20, ttlMs: 8000, fill: (d) => fillSlots(text, slotValues(d, st.classPositions)) });
+            })
+            .catch((e) => trace("warn", `remarque IA en échec : ${String(e).slice(0, 120)}`));
+        }
+      }
+
       // ── Alertes « préviens-moi » posées au push-to-talk ──────────────────
-      for (const w of engineer.watches.evaluate(data, effRange)) {
+      for (const w of engineer.watches.evaluate(data, effRange, useAppStore.getState().classPositions)) {
         say(`watch:${w.id}`, t("live.vWatchFired", { what: watchText(t, w.cond, "fire") }), "normal", {
           score: 80,
           retryS: 15,
@@ -2933,7 +3008,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // Arrivée normale : la consigne du directeur de course (« rentre au stand ») ferme le bilan.
       const home = finishStatus === 1 ? t("live.vChequeredHome") : "";
       if (home) chequeredSaid.current = true;
-      say("race:debrief", [debrief, home].filter(Boolean).join(" "), "normal", { score: 90, moment: "race:final" });
+      const calls = home ? callLine(callCheck.current.summary(), radioName, (key, vars) => pickPart(key, t(key, vars))) : "";
+      say("race:debrief", [debrief, calls, home].filter(Boolean).join(" "), "normal", { score: 90, moment: "race:final" });
     }
     // Sans bilan (réglage coupé) : le damier seul.
     if (!debriefRadio && isRace && finishStatus === 1 && raceSeen.current.seen && !chequeredSaid.current) {
@@ -2959,6 +3035,10 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         trace("info", `accueil transmis à la file radio, ${Math.round(performance.now() - recallReadyAt.current)} ms après sa préparation`);
       }
     }
+
+    // Notes du pilote : après l'accueil (dit ou abandonné), aux mêmes moments.
+    if (recallNotes.current && !recallText.current && beforeStart && clockRunning.current && (inPits || lapNow === 0))
+      say("recall:notes", recallNotes.current, "chatty", { score: 29, retryS: 30, ttlMs: ARRIVAL_TTL_MS });
 
     // ── Politique de parole : régime choisi à la voix, phases, budgets ───────
     // Le régime (« on se bat », « tais-toi jusqu'au tour 12 »…) vaut dans les deux
@@ -3044,10 +3124,12 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
         }
       }
     }
+    if (spoken.some((c) => c.key === "recall:notes")) recallNotes.current = null;
     engineer.policy.commit(spoken, policyCtx);
     radioLog.record(spoken, `${sc.track}|${sc.session}`);
     // Carnet des questions : une question n'est ouverte que si elle part vraiment à la voix.
     for (const c of spoken) {
+      if (c.key.startsWith("rivalpit:")) callCheck.current.markSaid(c.key);
       const q = questionOfKey(c.key);
       if (q) engineer.questions.open(q, nowS);
       // Secteur à travailler dit : le coach ne désigne pas un autre secteur juste après.

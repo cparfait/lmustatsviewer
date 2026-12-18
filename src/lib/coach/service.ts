@@ -123,6 +123,9 @@ import {
   toHistoryRows,
   totalPasses,
   buildProgression,
+  compareCorners,
+  type CornerCompare,
+  type CornerSessionStat,
   type SessionHistoryState,
   type CornerProgress,
 } from "./history";
@@ -135,6 +138,7 @@ import {
   type ReportLine,
   type CoachObjective,
 } from "./report";
+import { workVerdict } from "./cornerWork";
 import {
   fetchBenchmarks,
   findBenchmark,
@@ -256,12 +260,16 @@ let comboCarModel = "";
 let hist: SessionHistoryState = createSessionHistory();
 /** Progression chargée du combo (sessions **passées**) — base du rapport/rappel. */
 let progression: CornerProgress[] = [];
+/** Virages du dernier relais débriefé, pour la comparaison avec la dernière fois. */
+let lastStats: CornerSessionStat[] = [];
 /** Objectifs structurés déduits des faiblesses chroniques (§11) — lecture UI. */
 let objectives: CoachObjective[] = [];
 /** Rappel inter-sessions en attente (chargé) — délivré au 1ᵉʳ virage du combo. */
 let recallLine: ReportLine | null = null;
 /** Rappel déjà délivré sur ce combo (une fois par combo, §11). */
 let recallDone = false;
+/** Verdict sur le virage du rappel déjà donné cette séance (`cornerWork.ts`). */
+let workDone = false;
 /** « Pas encore de virage à travailler » déjà dit pour ce combo / cette séance ? */
 let drillNoneSaid = false;
 /** Historique du combo chargé (ou absent) : avant, `objectives` vide ne veut rien dire. */
@@ -444,9 +452,11 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
       // Apprentissage (§11) : session neuve + charge de l'historique du combo
       // (progression/objectifs/rappel) — le rappel attend le 1ᵉʳ virage.
       progression = [];
+      lastStats = [];
       objectives = [];
       recallLine = null;
       recallDone = false;
+      workDone = false;
       drillNoneSaid = false;
       historyReady = false;
       loadHistoryFor(ev.track, ev.carModel);
@@ -515,6 +525,7 @@ function dispatch(events: CoachEvent[], frame: CoachFrame): void {
         if (held) queueSide({ ch: "risk", adv: held, at: frame.elapsed });
       }
       maybeEmitRecall(frame.elapsed);
+      maybeEmitWork(ev.measurement.corner_uid, frame.elapsed);
     }
     for (const l of listeners) l(ev, state);
   }
@@ -760,6 +771,19 @@ function maybeEmitRecall(elapsed: number): void {
   queueSide({ ch: "recall", line: recallLine, at: elapsed });
 }
 
+/**
+ * Virage du rappel, trois passages propres plus tard : mieux, pareil ou moins bien que la
+ * dernière fois. Le Drill a déjà son retour à chaque passage.
+ */
+function maybeEmitWork(uid: string, elapsed: number): void {
+  if (drillActive || workDone || !recallDone || !recallLine || recallLine.uid !== uid) return;
+  const v = workVerdict(summarizeSession(hist), progression, uid);
+  if (!v) return;
+  workDone = true;
+  const suffix = { better: "vWorkBetter", same: "vWorkSame", worse: "vWorkWorse" }[v.kind];
+  queueSide({ ch: "recall", line: { suffix, vars: { n: v.n, d: v.d }, corner: v.n, kind: "recall" }, at: elapsed });
+}
+
 /** Benchmark ohne_speed du combo courant (best-effort) — cap chiffré du rapport. */
 function comboBenchmark(): PaceBenchmark | null {
   if (!benchmarks || !comboTrack || !comboOhneClass) return null;
@@ -802,6 +826,7 @@ function flushSession(track: string, carModel: string, speak: boolean): void {
   // toute matière. On continue désormais d'accumuler entre deux sorties courtes.
   if (stats.length === 0 || !track || !carModel) return;
   hist = createSessionHistory();
+  lastStats = stats;
   void coachRef.historyUpsert(track, carModel, toHistoryRows(stats)).catch(() => {
     /* écriture best-effort ; l'absence d'historique dégrade juste le rappel suivant */
   });
@@ -958,6 +983,7 @@ function maybeResetSession(frame: CoachFrame): void {
   lastInPits = frame.inPits;
   sessionBestSaved = Infinity; // la meilleure réf de session se rejoue à neuf
   recallDone = false; // le rappel inter-sessions se redonne une fois
+  workDone = false;
   drillNoneSaid = false;
   // Les cibles « ton virage » du Drill se reconstruisent pour la nouvelle séance
   // (sinon elles ne revenaient qu'au prochain chargement de référence).
@@ -1095,9 +1121,11 @@ export async function startCoachService(): Promise<void> {
   lift = createLiftMeasure();
   hist = createSessionHistory();
   progression = [];
+  lastStats = [];
   objectives = [];
   recallLine = null;
   recallDone = false;
+  workDone = false;
   drillNoneSaid = false;
   historyReady = false;
   lastInPits = false;
@@ -1172,9 +1200,11 @@ export function stopCoachService(): void {
   lift = createLiftMeasure();
   hist = createSessionHistory();
   progression = [];
+  lastStats = [];
   objectives = [];
   recallLine = null;
   recallDone = false;
+  workDone = false;
   drillNoneSaid = false;
   historyReady = false;
   lastInPits = false;
@@ -1438,6 +1468,18 @@ export function setDriverLevel(level: DriverLevel): void {
 }
 
 // ── Combo courant ─────────────────────────────────────────────────────────────
+
+/**
+ * Virage par virage contre la dernière fois (même circuit, même voiture) : le relais en
+ * cours dès 3 passages par virage, sinon le dernier relais terminé.
+ */
+export function coachCornerCompare(): CornerCompare[] {
+  if (!progression.length) return [];
+  const now = summarizeSession(hist);
+  const fresh = new Set(now.map((s) => s.corner_uid));
+  const stats = [...now, ...lastStats.filter((s) => !fresh.has(s.corner_uid))].sort((a, b) => a.n - b.n);
+  return compareCorners(stats, progression);
+}
 
 /** Combo courant + virages macro (Config : import de ghost, enregistrement). */
 export function coachComboInfo(): {

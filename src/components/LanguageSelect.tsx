@@ -25,13 +25,13 @@ export const APP_LANGUAGES = [
 ].filter((l) => langOffered(l.code));
 
 /**
- * Sélecteur de langue. `native` : chaque langue est écrite dans sa propre langue, son nom dans
- * la langue affichée à côté (premier lancement : le joueur ne lit pas forcément l'écran).
+ * Sélecteur de langue : un seul nom par langue, dans la langue affichée (au premier lancement,
+ * celle détectée). Le drapeau aide le joueur qui ne lit pas l'écran.
  */
-export function LanguageSelect({ native = false, className }: { native?: boolean; className?: string }) {
+export function LanguageSelect({ align = "end", className }: { align?: "center" | "end"; className?: string }) {
   const { t, i18n } = useTranslation();
   const ui = i18n.language ?? "";
-  const label = (code: string) => langLabel(code, native ? code : ui);
+  const label = (code: string) => langLabel(code, ui);
   const current = APP_LANGUAGES.find((l) => l.code === dictLang(ui)) ?? APP_LANGUAGES[0];
   return (
     <DropdownMenu>
@@ -40,7 +40,7 @@ export function LanguageSelect({ native = false, className }: { native?: boolean
           variant="outline"
           size="sm"
           aria-label={`${t("config.language")} : ${label(current.code)}`}
-          className={cn("h-8 w-44 justify-between gap-2 font-normal", className)}
+          className={cn("h-8 w-56 justify-between gap-2 font-normal", className)}
         >
           <span className="flex items-center gap-2">
             <img src={current.flag} alt="" className="h-3.5 w-auto rounded-[2px]" />
@@ -50,20 +50,17 @@ export function LanguageSelect({ native = false, className }: { native?: boolean
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align={native ? "center" : "end"}
+        align={align}
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto"
       >
-        {byLangLabel(APP_LANGUAGES, ui, native).map((l) => (
+        {byLangLabel(APP_LANGUAGES, ui).map((l) => (
           <DropdownMenuItem
             key={l.code}
             onSelect={() => void i18n.changeLanguage(l.code)}
             className="cursor-pointer gap-2"
           >
             <img src={l.flag} alt="" className="h-3.5 w-auto rounded-[2px]" />
-            <span lang={native ? l.code : undefined}>{label(l.code)}</span>
-            {native && label(l.code) !== langLabel(l.code, ui) && (
-              <span className="text-xs text-muted-foreground">{langLabel(l.code, ui)}</span>
-            )}
+            {label(l.code)}
             {current.code === l.code && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}
           </DropdownMenuItem>
         ))}

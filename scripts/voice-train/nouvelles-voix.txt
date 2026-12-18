@@ -1,8 +1,8 @@
 # Voix à créer par nouvelles-voix.sh, dans l'ordre. Une voix finie peut rester : elle est sautée.
-# nom | dossier des enregistrements | espeak | voix de départ (rhasspy/piper-checkpoints, medium) | corpus
-ru_RU-derek|voice-train/ru|ru|ru/ru_RU/dmitri/medium|ru
-pl_PL-derek|voice-train/pl|pl|pl/pl_PL/darkman/medium|pl
-ru_RU-nina|voice-train/ru-nina|ru|ru/ru_RU/denis/medium|ru
-pl_PL-nina|voice-train/pl-nina|pl|pl/pl_PL/gosia/medium|pl
-nl_NL-derek|voice-train/nl|nl|nl/nl_NL/pim/medium|nl
-nl_NL-nina|voice-train/nl-nina|nl|nl/nl_NL/ronnie/medium|nl
+# nom | dossier des enregistrements | espeak | voix de départ (rhasspy/piper-checkpoints, medium) | corpus | époques visées (facultatif)
+nl_NL-derek|voice-train/nl|nl|nl/nl_NL/pim/medium|nl|850
+nl_NL-nina|voice-train/nl-nina|nl|nl/nl_NL/ronnie/medium|nl|850
+ru_RU-derek|voice-train/ru|ru|ru/ru_RU/dmitri/medium|ru|850
+pl_PL-derek|voice-train/pl|pl|pl/pl_PL/darkman/medium|pl|850
+ru_RU-nina|voice-train/ru-nina|ru|ru/ru_RU/denis/medium|ru|850
+pl_PL-nina|voice-train/pl-nina|pl|pl/pl_PL/gosia/medium|pl|850

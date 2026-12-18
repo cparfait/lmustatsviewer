@@ -143,6 +143,15 @@ export function itemTheme(item: ChangelogItem): ChangelogTheme {
   return "app";
 }
 
+/**
+ * Taille maxi d'une version depuis la 1.0.0 (D-89), vérifiée par la suite « nouveautés » :
+ * seuls les points importants y figurent, le reste va dans le journal technique.
+ */
+export const CHANGELOG_LIMITS = { perVersion: 22, perTheme: 4, itemChars: 200, introChars: 200, introFrom: 5 } as const;
+
+/** Ordre des types à l'intérieur d'un thème. */
+export const KIND_ORDER: ChangelogSectionKind[] = ["added", "improved", "changed", "fixed", "removed"];
+
 export interface ThemeGroup {
   theme: ChangelogTheme;
   items: { item: ChangelogItem; kind: ChangelogSectionKind }[];

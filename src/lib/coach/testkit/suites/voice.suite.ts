@@ -37,9 +37,14 @@ import { applyPronunciationRules, initPronunciations, pronunciationRules } from 
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { piperPrepSnapshot, planPiperPrep, runPiperPrep } from "@/lib/piperPrep";
 import fr from "@/i18n/fr";
+import en from "@/i18n/en";
+import es from "@/i18n/es";
+import de from "@/i18n/de";
+import it from "@/i18n/it";
+import pt from "@/i18n/pt";
 import { startCoachService, stopCoachService } from "@/lib/coach";
 import { loadPaceTiers } from "@/lib/engineer/paceTiers";
-import { onboardingClipFingerprint } from "@/lib/onboardingNarration";
+import { onboardingClipFingerprint, playFirstRunReply, stopOnboardingNarration } from "@/lib/onboardingNarration";
 import { narrate, tourPronunciation } from "@/lib/tourNarration";
 
 // ── Faux environnement ───────────────────────────────────────────────────────
@@ -82,6 +87,8 @@ interface FakeSource {
 let plays: string[] = [];
 let lastSource: FakeSource | null = null;
 /** Requêtes à la voix en ligne en attente de réponse (le test les libère). */
+/** Oscillateurs créés : les bips de la radio. */
+let beepNotes = 0;
 let cloudRequests: { text: string; done: Deferred<void> }[] = [];
 let piperCalls: string[] = [];
 /** Cache disque simulé de la voix en ligne : clé → texte. */
@@ -98,6 +105,10 @@ class FakeAudioContext {
     return new Proxy(this, {
       get: (t, k) => (k in t ? (t as unknown as Record<PropertyKey, unknown>)[k] : anyNode()),
     });
+  }
+  createOscillator(): unknown {
+    beepNotes++;
+    return anyNode();
   }
   createBufferSource(): unknown {
     const src: FakeSource & Record<string, unknown> = {
@@ -281,10 +292,51 @@ async function tourSuite() {
   eq(plays, ["cartesia:enregistrement"], "piste embarquée jouée sur la sortie audio");
 }
 
+/** Test du micro au premier lancement : réponse enregistrée dite à la radio, bips compris. */
+async function firstRunReplySuite() {
+  section("voix — réponses du test micro à la radio");
+  const realFetch = globalThis.fetch;
+  const manifests: Record<string, Record<string, string>> = {};
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    const code = url.split("/")[3];
+    return url.endsWith("manifest.json")
+      ? { ok: true, json: async () => manifests[code] ?? {} }
+      : { ok: true, arrayBuffer: async () => new TextEncoder().encode(`piste:${code}`).buffer };
+  }) as unknown as typeof fetch;
+  try {
+    for (const [lang, dict] of Object.entries({ fr, en, es, de, it, pt })) {
+      await reset(false);
+      const text = dict.onboardingVoice.testRadio;
+      manifests[lang] = { testRadio: (await onboardingClipFingerprint("testRadio", text, lang)).fingerprint };
+      beepNotes = 0;
+      eq(await playFirstRunReply("testRadio", lang, text), true, `${lang} : piste à jour trouvée`);
+      await settle();
+      eq(plays, [`piste:${lang}`], `${lang} : piste jouée par la radio`);
+      eq(beepNotes, 1, `${lang} : bip d'ouverture`);
+      await endPlayback();
+      eq(beepNotes, 3, `${lang} : double bip de fin`);
+    }
+    await reset(false);
+    eq(await playFirstRunReply("testRadio", "fr", "Texte changé"), false, "piste périmée : à l'appelant de la dire");
+    await playFirstRunReply("testRadio", "fr", fr.onboardingVoice.testRadio);
+    await settle();
+    beepNotes = 0;
+    stopOnboardingNarration();
+    await endPlayback();
+    eq(beepNotes, 0, "écran quitté : réponse coupée, sans bip de fin");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
 function routeSuite() {
   section("voix — prononciation des mots anglais (FR)");
   // Prononciation propre aux voix locales (Piper) : les voix Cartesia lisent déjà bien « drive-through ».
   eq(localPronunciation("Drive-through pour excès de vitesse", "fr"), "draïve frou pour excès de vitesse", "drive-through dit « draïve frou » par Piper");
+  eq(localPronunciation("face aux autres pilotes", "fr"), "face aux zautres pilotes", "liaison « aux autres »");
+  eq(localPronunciation("Melde dich mit Steam an, LMU Stats Viewer", "de"), "Melde dich mit Stiem an, LMU Stäts Wiuer", "noms anglais lus par la voix allemande");
+  eq(localPronunciation("Sign in with Steam", "en"), "Sign in with Steam", "anglais : rien à corriger");
   eq(localPronunciation("Pénalité drive thru", "fr"), "Pénalité draïve frou", "drive thru aussi");
   eq(localPronunciation("Le Mans. Ton record aux 24 Heures du Mans", "fr"), "Le Mant. Ton record aux 24 Heures du Mant", "Le Mans dit « Le Mant » (« ment ») par Piper");
   eq(localPronunciation("Lance Le Mans Ultimate.", "fr"), "Lance Leu Mant ultimeïte.", "Le Mans Ultimate : « leu man ultimeïte »");
@@ -757,5 +809,6 @@ export async function run() {
   await tierLoadSuite();
   await coachServiceSuite();
   await tourSuite();
+  await firstRunReplySuite();
   cancelSpeech();
 }

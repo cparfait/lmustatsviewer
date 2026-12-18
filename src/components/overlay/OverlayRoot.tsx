@@ -56,7 +56,8 @@ export function OverlayRoot() {
     screens: { x: number; y: number; w: number; h: number }[];
   }>({ x: 0, y: 0, w: 0, h: 0, screens: [] });
 
-  const data = useOverlayData(cfg.highFps);
+  // Overlays masqués : la fenêtre reste ouverte mais ne reçoit ni ne dessine plus rien.
+  const data = useOverlayData(cfg.highFps, cfg.masterEnabled);
 
   // Chargement initial + abonnements de synchro.
   useEffect(() => {

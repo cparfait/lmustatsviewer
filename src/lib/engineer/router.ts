@@ -21,7 +21,8 @@
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
-import { quietUntilLap, topicOf } from "./radioTopics";
+import { quietUntilLap, topicOf, untilEnd } from "./radioTopics";
+import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
 import { OPINION, asksAbout, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
@@ -50,6 +51,8 @@ export type AnswerIntent =
   | "radioEssential"
   | "radioQuiet"
   | "radioNormal"
+  // Habitudes radio (`radioHabits.ts`) : en dire plus, relire ou oublier ce que le pilote a réglé.
+  | RadioHabitIntent
   // Tours bouclés (« combien de tours j'ai faits ? »), à ne pas confondre avec les tours restants.
   | "lapsDone"
   // « Merci », « c'est tout » : simple accusé, jamais d'IA.
@@ -124,6 +127,9 @@ export const RADIO_COMMANDS = new Set<AnswerIntent>([
   "radioEssential",
   "radioQuiet",
   "radioNormal",
+  "radioMore",
+  "radioRecap",
+  "radioForget",
   "yes",
   "no",
   "lapPrefEvery",
@@ -452,7 +458,7 @@ const T: Record<string, Def[]> = {
     { id: "rivalStops", family: "pit", idioms: ["arrets du leader", "arrets des rivaux", "relais du leader", "combien d arrets pour le leader", "combien d arrets il reste au leader", "quand s arrete le leader", "quand le leader rentre", "quand est ce que le leader s arrete", "le leader s est arrete", "arrets de la voiture devant", "arrets de la voiture derriere", "quand s arrete la voiture devant", "quand s arrete la voiture derriere", "combien d arrets pour la voiture devant", "combien d arrets pour la voiture derriere"] },
     { id: "tyreChange", family: "tyres", idioms: ["quels pneus changer", "quels pneus je change", "combien de pneus", "combien de pneus je change", "je change les pneus", "faut il changer les pneus", "changer les pneus", "pneus pluie ou slicks", "slicks ou pluie", "pluie ou slicks", "je mets des pneus pluie", "je passe en pneus pluie", "je passe en slicks", "je repasse en slicks"] },
     { id: "stayOut", family: "command", idioms: ["je reste dehors", "on reste dehors", "je reste en piste", "negatif je reste", "je ne rentre pas", "non je reste", "on ne rentre pas", "je rentre pas"] },
-    { id: "watchCancel", family: "command", idioms: ["annule les alertes", "annule mes alertes", "oublie les alertes", "plus d alertes", "annule l alerte", "arrete de surveiller", "efface les alertes"] },
+    { id: "watchCancel", family: "command", idioms: ["arrete l alerte", "arrete les alertes", "coupe l alerte", "enleve l alerte", "annule les alertes", "annule mes alertes", "oublie les alertes", "plus d alertes", "annule l alerte", "arrete de surveiller", "efface les alertes"] },
     { id: "ackBox", family: "command", exact: ["compris", "recu", "bien recu", "ok", "d accord", "ok je rentre", "je rentre", "box box", "box", "copie", "ca marche", "c est note"] },
     { id: "yes", family: "command", exact: ["oui", "ouais", "affirmatif", "oui oui", "oui merci", "volontiers", "ok", "okay", "d accord", "oui d accord", "ok d accord", "confirme", "je confirme", "oui je confirme", "confirmer", "confirmation", "c est bon", "oui c est bon", "vas y", "oui vas y", "ok vas y", "valide", "je valide", "oui valide", "c est ca", "oui c est ca", "exact", "exactement", "parfait", "oui parfait", "ca marche", "oui s il te plait", "oui stp", "yes"] },
     { id: "no", family: "command", exact: ["non", "negatif", "non merci", "pas besoin", "non non", "non annule", "annule", "annuler", "annule l ordre", "laisse tomber", "oublie", "oublie ca", "non laisse tomber", "surtout pas", "pas maintenant", "non c est faux", "c est faux", "non pas ca"] },
@@ -461,7 +467,7 @@ const T: Record<string, Def[]> = {
     { id: "radioEssential", family: "radio", idioms: ["juste l essentiel", "que l essentiel", "seulement l essentiel", "parle moins", "moins d annonces", "moins de messages"] },
     { id: "radioQuiet", family: "radio", idioms: ["silence radio", "tais toi jusqu au tour", "silence jusqu au tour", "ne me parle plus", "laisse moi tranquille", "plus d annonces"] },
     { id: "radioNormal", family: "radio", idioms: ["tu peux reparler", "reprends les annonces", "parle moi a nouveau", "annonces normales", "fin de la bagarre", "c est fini la bagarre", "retour a la normale"] },
-    { id: "lapPrefEvery", family: "lapPref", idioms: ["mes chronos a chaque tour", "chrono a chaque tour", "chronos a chaque tour", "dis moi chaque chrono", "donne moi chaque tour", "tous mes chronos"] },
+    { id: "lapPrefEvery", family: "lapPref", idioms: ["mon chrono a chaque tour", "mes chronos a chaque tour", "chrono a chaque tour", "chronos a chaque tour", "dis moi chaque chrono", "donne moi chaque tour", "tous mes chronos"] },
     { id: "lapPrefEvery", family: "lapPref", exact: ["chaque tour", "a chaque tour"] },
     { id: "lapPrefBest", family: "lapPref", idioms: ["seulement mes meilleurs tours", "que les meilleurs tours", "juste les meilleurs tours", "seulement mes records", "que mes meilleurs tours"] },
     { id: "lapPrefBest", family: "lapPref", exact: ["les meilleurs", "seulement les meilleurs"] },
@@ -536,7 +542,7 @@ const T: Record<string, Def[]> = {
     { id: "rivalStops", family: "pit", idioms: ["leader stops", "rival stops", "leader stint", "how many stops for the leader", "how many stops has the leader", "when does the leader pit", "when will the leader pit", "when does the leader stop", "has the leader pitted", "stops of the car ahead", "stops of the car behind", "when does the car ahead pit", "when does the car behind pit"] },
     { id: "tyreChange", family: "tyres", idioms: ["which tyres to change", "which tires to change", "how many tyres", "how many tires", "change tyres", "change tires", "change the tyres", "change the tires", "wets or slicks", "slicks or wets", "do i need new tyres", "do i need new tires", "switch to wets", "switch to slicks"] },
     { id: "stayOut", family: "command", idioms: ["i m staying out", "i am staying out", "staying out", "stay out", "negative staying out", "not pitting", "i m not pitting"] },
-    { id: "watchCancel", family: "command", idioms: ["cancel the alerts", "cancel alerts", "cancel my alerts", "clear alerts", "stop watching", "forget the alerts"] },
+    { id: "watchCancel", family: "command", idioms: ["stop the alert", "cancel the alert", "cancel the alerts", "cancel alerts", "cancel my alerts", "clear alerts", "stop watching", "forget the alerts"] },
     { id: "ackBox", family: "command", exact: ["copy", "copy that", "understood", "roger", "ok", "okay", "boxing", "box box", "box", "got it", "pitting this lap"] },
     { id: "yes", family: "command", exact: ["yes", "yeah", "yep", "affirmative", "yes please", "sure", "ok", "okay", "confirm", "confirmed", "i confirm", "yes confirm", "go ahead", "yes go ahead", "do it", "yes do it", "correct", "that s right", "that s correct", "copy", "copy that", "roger", "sounds good", "perfect", "please do"] },
     { id: "no", family: "command", exact: ["no", "nope", "negative", "no thanks", "cancel", "cancel it", "no cancel", "cancel that", "forget it", "forget that", "never mind", "don t", "don t do it", "not now", "wrong"] },
@@ -1033,12 +1039,12 @@ function slavicEntities(n: string, lang: string, L: OwnLex): Entities {
 // ── Alertes « préviens-moi quand… » ──────────────────────────────────────────
 
 const WATCH_TRIGGERS: Record<string, string[]> = {
-  fr: ["previens moi", "previens", "dis moi quand", "dis moi des que", "avertis moi", "alerte moi", "signale moi", "fais moi signe", "tiens moi au courant", "annonce moi quand"],
-  en: ["let me know when", "tell me when", "warn me when", "alert me when", "notify me when", "let me know if", "tell me if", "warn me if"],
-  es: ["avisame cuando", "avisame si", "dime cuando", "alertame cuando", "avisa cuando"],
-  de: ["sag mir wenn", "sag mir bescheid wenn", "sag bescheid wenn", "warn mich wenn", "melde dich wenn", "gib mir bescheid wenn"],
-  it: ["dimmi quando", "avvisami quando", "avvisami se", "fammi sapere quando", "fammi sapere se", "avvertimi quando", "avvertimi se", "segnalami quando"],
-  pt: ["me avisa quando", "me avise quando", "avisa me quando", "avise me quando", "avisa me se", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando"],
+  fr: ["previens moi", "previens", "dis moi quand", "dis moi des que", "avertis moi", "alerte moi", "signale moi", "fais moi signe", "tiens moi au courant", "annonce moi quand", "surveille derriere", "surveille l ecart derriere", "surveille celui de derriere", "surveille la voiture de derriere"],
+  en: ["let me know when", "tell me when", "warn me when", "alert me when", "notify me when", "let me know if", "tell me if", "warn me if", "tell me every time", "warn me every time", "let me know every time", "tell me whenever", "warn me whenever", "let me know whenever", "always tell me when", "always warn me when", "watch the gap behind", "watch the car behind"],
+  es: ["avisame cuando", "avisame si", "dime cuando", "alertame cuando", "avisa cuando", "avisame siempre", "avisame cada vez", "vigila detras", "vigila atras"],
+  de: ["sag mir wenn", "sag mir bescheid wenn", "sag bescheid wenn", "warn mich wenn", "melde dich wenn", "gib mir bescheid wenn", "sag mir jedes mal", "warn mich jedes mal", "sag mir immer", "warn mich immer"],
+  it: ["dimmi quando", "avvisami quando", "avvisami se", "fammi sapere quando", "fammi sapere se", "avvertimi quando", "avvertimi se", "segnalami quando", "avvisami ogni volta", "dimmi ogni volta", "avvisami sempre", "controlla dietro"],
+  pt: ["me avisa quando", "me avise quando", "avisa me quando", "avise me quando", "avisa me se", "me avisa se", "me avise se", "avisa quando", "avisa se", "me fala quando", "me diz quando", "me diga quando", "me alerta quando", "me alerte quando", "me avisa toda vez", "me avisa sempre", "avisa me sempre", "avisa me toda vez", "avisa me cada vez"],
   ru: RU.triggers.map((x) => normalize(x, "ru")),
   pl: PL.triggers.map((x) => normalize(x, "pl")),
   nl: NL.triggers.map((x) => normalize(x, "nl")),
@@ -1144,6 +1150,8 @@ export function parseWatch(norm: string, ent: Entities, lang = "en"): WatchSpec 
     const s = secs ? Number(secs[1].replace(",", ".")) : DEFAULTS.gapS;
     return L.behind.test(n) ? { kind: "gapBehind", seconds: s } : { kind: "gapAhead", seconds: s };
   }
+  // « Surveille derrière » sans chiffre : le seuil par défaut.
+  if (/^ ?(?:surveille|watch the (?:gap|car) behind|vigila|controlla) ?/.test(n) && L.behind.test(n)) return { kind: "gapBehind", seconds: DEFAULTS.gapS };
   if (L.end.test(n)) return { kind: "timeLeft", minutes: DEFAULTS.timeLeftMin };
   return null;
 }
@@ -1624,12 +1632,12 @@ const JUDGMENT =
 
 /** Demande de silence (ou de moins de radio), par langue. */
 const QUIET_RX: Record<string, RegExp> = {
-  fr: /\b(ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille|coupe)\b/,
-  en: /\b(stop talking|no more|don t tell me|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
-  es: /\b(no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
-  de: /\b(ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
-  it: /\b(non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
-  pt: /\b(nao fala|para de falar|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
+  fr: /\b(parle moi moins|plus (?:un|1) mot|ne me parle plus|arrete de me parler|arrete de parler|plus d annonces?|moins d annonces|moins de messages|parle moins|tais toi|silence|laisse moi tranquille|coupe)\b/,
+  en: /\b(not (?:a|1|another) word|stop talking|no more|don t tell me|quiet|silence|talk less|fewer calls|less talk|shut up|cut)\b/,
+  es: /\b(ni (?:una|1) palabra|no me hables|deja de hablar|callate|silencio|menos mensajes|habla menos|no mas|corta)\b/,
+  de: /\b(kein wort|ruhe|funkstille|keine ansagen|weniger|sei still|hor auf|schluss mit)\b/,
+  it: /\b((?:neanche|nemmeno|non) (?:una|1) parola|parlami meno|non parlarmi|smetti di parlare|zitto|silenzio|meno messaggi|parla meno|basta (?:con|parlar\w*|messaggi|annunci|avvisi))\b/,
+  pt: /\b(nem mais (?:uma|1) palavra|nem (?:uma|1) palavra|calado|nao fala|para de falar|silencio|quieto|menos mensagens|fala menos|chega de|cala)\b/,
   ru: RU.quiet,
   pl: PL.quiet,
   nl: NL.quiet,
@@ -1643,9 +1651,12 @@ const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
  */
 export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "radioEssential" | null {
   if (!(QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm)) return null;
-  if (!topicOf(norm) && quietUntilLap(norm, 0) == null) return null;
+  if (!topicOf(norm) && quietUntilLap(norm, 0) == null && !untilEnd(norm, lang)) return null;
   return routeLex(lang).less.test(norm) ? "radioEssential" : "radioQuiet";
 }
+
+/** « Parle moins » (et non « juste l'essentiel », qui dit déjà jusqu'où). */
+export const asksLess = (norm: string, lang: string): boolean => routeLex(lang).less.test(norm);
 
 /**
  * Questions et refus du lexique qui passent avant l'analyse des ordres du stand : un mot
@@ -1718,6 +1729,9 @@ export function route(text: string, lang: string): Route {
   // « tu m'entends bien ? ») : la phrase entière doit en être une (`courtesy.ts`).
   if (isThanks(norm, lang)) return { ...empty, intent: "thanks", candidates: ["thanks"] };
   if (isRadioCheck(norm, lang)) return { ...empty, intent: "radioCheck", candidates: ["radioCheck"] };
+  // « Parle plus », « comment on travaille ensemble ? » : phrase entière seulement.
+  const habit = radioHabitIntent(norm, lang);
+  if (habit) return { ...empty, intent: habit, candidates: [habit] };
   // Actions à motif strict : menu des stands, réveil, note vocale du virage.
   // Silence demandé avec un sujet (« ne me parle plus de la météo ») ou une durée
   // (« tais-toi pendant 3 tours ») : sans cette règle, la phrase était jugée ambiguë

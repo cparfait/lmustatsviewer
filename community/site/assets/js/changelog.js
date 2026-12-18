@@ -211,13 +211,15 @@
       return { text: text, kind: /^#{1,6}\s/.test(text) ? "head" : "text", lang: guessLang(text) };
     });
 
-    // Un titre de langue impose la sienne aux blocs qui suivent (sauf texte
-    // nettement dans une autre langue) ; une ligne « --- » le referme.
-    var forced = null;
+    // Un titre de langue impose la sienne aux blocs qui suivent ; une ligne
+    // « --- » le referme. Écrit en titre Markdown (« ## 🇫🇷 Français », notes
+    // générées), il fait toujours foi ; un simple mot « Français » (anciennes
+    // notes) cède devant un texte nettement dans une autre langue.
+    var forced = null, strict = false;
     blocks.forEach(function (b) {
-      if (b.kind === "marker") { forced = b.lang; return; }
+      if (b.kind === "marker") { forced = b.lang; strict = /^\s*#/.test(b.text); return; }
       if (b.kind === "hr") { forced = null; return; }
-      if (forced && (b.lang === null || b.kind === "head")) b.lang = forced;
+      if (forced && (strict || b.lang === null || b.kind === "head")) b.lang = forced;
     });
     // Blocs encore indécidables : un titre prend la langue de ce qu'il
     // introduit, le reste celle du bloc précédent ; à défaut, commun à toutes.

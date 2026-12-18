@@ -59,21 +59,21 @@ export default function SetupPreferences({
       </div>
 
       <div className="rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border px-5 py-4">
+        <div className="border-b border-border px-5 py-4 fit:py-3 short:py-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <Volume2 className="h-4 w-4" />
             </div>
             <h2 className={TITLE_SECTION}>{t("onboarding.prefs_voice")}</h2>
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">{t("onboarding.prefs_voiceDesc")}</p>
+          <p className="mt-1.5 short:mt-1 text-xs text-muted-foreground">{t("onboarding.prefs_voiceDesc")}</p>
         </div>
 
-        <div className="px-5 py-4">
+        <div className="px-5 py-4 fit:py-3">
           <EngineerSetup driverName={driverName} />
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3 short:py-2">
           {missingAllanKey && (
             <p id="onboarding-allan-key" role="status" className="text-right text-xs text-muted-foreground">
               {t("onboarding.prefsAllanKeyRequired")}

@@ -21,11 +21,17 @@ export type Lang = (typeof LANGS)[number];
 /**
  * Langues en préparation (D-85) : visibles en développement seulement, jamais proposées ni
  * choisies d'office dans l'app publiée. Vider la liste pour les ouvrir à tous.
+ * À l'ouverture : reprendre dans `tauri.conf.json` les langues de `tauri.langs.conf.json`
+ * (messages et codes de l'installateur déjà prêts) et traduire les libellés de l'app cités par le site.
  */
 const SOON: readonly string[] = ["ru", "pl", "nl"];
 
-/** Vrai si la langue peut être proposée au joueur. */
-export const langOffered = (code: string) => !SOON.includes(code) || !!import.meta.env?.DEV;
+/**
+ * Vrai si la langue peut être proposée au joueur. `VITE_ALL_LANGS=1` à la fabrication : bêta de
+ * relecture à dix langues (`npm run tauri:build:langs`) ; la version publiée ne le pose pas.
+ */
+export const langOffered = (code: string) =>
+  !SOON.includes(code) || !!import.meta.env?.DEV || import.meta.env?.VITE_ALL_LANGS === "1";
 
 /** Un dictionnaire complet (`translation`), bloc `lab` compris. */
 export type Dict = Record<string, unknown> & { live?: Record<string, string> };
@@ -58,22 +64,24 @@ export const dictLang = (lang: string) =>
 
 /**
  * Nom d'une langue de l'app dans la langue affichée (« Portugais », « Englisch »…).
- * Sans précision de pays : les deux portugais portent le même nom, le drapeau les distingue.
+ * Les deux portugais portent leur pays (« Portugais (Brésil) »), sauf `country` faux (dans une phrase).
  */
-export function langLabel(code: string, ui: string): string {
+export function langLabel(code: string, ui: string, country = true): string {
   const base = langCode(code);
+  const tag = country && base === "pt" ? (dictLang(code) === "pt-PT" ? "pt-PT" : "pt-BR") : base;
   try {
-    const name = new Intl.DisplayNames([dictLang(ui) || "en"], { type: "language" }).of(base) ?? base;
+    const name =
+      new Intl.DisplayNames([dictLang(ui) || "en"], { type: "language", languageDisplay: "standard" }).of(tag) ?? base;
     return name.charAt(0).toLocaleUpperCase(ui || "en") + name.slice(1);
   } catch {
     return base.toUpperCase();
   }
 }
 
-/** Langues triées par leur nom affiché (`native` : leur nom dans leur propre langue) ; les deux portugais gardent leur ordre (tri stable). */
-export function byLangLabel<T extends { code: string }>(list: readonly T[], ui: string, native = false): T[] {
+/** Langues triées par leur nom affiché. */
+export function byLangLabel<T extends { code: string }>(list: readonly T[], ui: string): T[] {
   const order = new Intl.Collator(dictLang(ui) || "en");
-  return [...list].sort((a, b) => order.compare(langLabel(a.code, native ? a.code : ui), langLabel(b.code, native ? b.code : ui)));
+  return [...list].sort((a, b) => order.compare(langLabel(a.code, ui), langLabel(b.code, ui)));
 }
 
 export const isLang = (lang: string): lang is Lang => (LANGS as readonly string[]).includes(lang);

@@ -78,6 +78,8 @@ describe("seo : titre des pages combo écrit par le serveur", () => {
     assert.match(comboMeta(texts, q("course=Monza&class=GT3&lang=fr"))!.title, /^Classement LMU Monza LMGT3/);
     assert.match(comboMeta(texts, q("course=Monza"))!.title, /all classes/);
     assert.equal(comboMeta(texts, q("class=GT3")), null);
+    // Mod qui remplace Lusail : titre au nom du mod.
+    assert.match(comboMeta(texts, q("track=Nurburgring 24h&course=Lusail&class=GT3"), ["nurburgring"])!.title, /^LMU Nurburgring 24h LMGT3/);
     const html = applyMeta(
       '<title>x</title><meta name="description" content="y"><meta property="og:title" content="x"><meta property="og:description" content="y">',
       comboMeta(texts, q('course=<b>"&class=GT3')),

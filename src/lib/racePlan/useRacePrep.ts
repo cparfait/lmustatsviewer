@@ -45,8 +45,8 @@ export const usePrepStore = create<PrepStore>((set, get) => ({
 }));
 
 /** Multiplicateur d'usure de la séance (x1 si inconnu ou hors plage). */
-function wearMultOf(d: LiveData): number {
-  return sessionMult(d.extended?.tire_mult);
+export function wearMultOf(d: LiveData | null | undefined): number {
+  return sessionMult(d?.extended?.tire_mult);
 }
 
 /** Multiplicateur de carburant de la séance (`mFuelMult`, x1 si inconnu ou hors plage). */
@@ -110,7 +110,7 @@ export function useRacePrep(): void {
         // Valeurs mesurées : relevées à chaque tour bouclé (et la perte au stand dès qu'elle est connue).
         if (lapDone || (pitLoss != null && out.m?.pitLossS !== pitLoss)) {
           const tel = d.telemetry;
-          const wears = wear.measuredPerLap().filter((x): x is number => x != null);
+          const wears = wear.measuredPerLap().filter((x): x is number => x != null).map((x) => x / wearMultOf(d));
           const m = mergeMeasures(out.m, {
             lapS: lapDone && tracker.lastClean ? p.last_lap_time : undefined,
             bestS: p.best_lap_time,
@@ -120,7 +120,8 @@ export function useRacePrep(): void {
             fuelCap: tel?.fuel_capacity,
             energyPerLap: (d.extended?.virtual_energy ?? 0) > 0 ? ((energyPerLap(d) ?? 0) / fuelMultOf(d) || undefined) : undefined,
             // Rangée en x1 : à la course, l'ingénieur la ramène au multiplicateur de la séance.
-            wearPerLap: wears.length ? Math.max(...wears) / wearMultOf(d) : undefined,
+            wearPerLap: wears.length ? Math.max(...wears) : undefined,
+            wearWheels: wears.length === 4 ? wears : undefined,
             pitLossS: pitLoss,
           });
           if (m !== out.m) out = { ...out, m };

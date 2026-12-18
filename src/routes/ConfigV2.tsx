@@ -17,7 +17,7 @@ import { AiAnswer } from "@/components/AiAnswer";
 import { VOICE_NAMES } from "@/lib/voiceNames";
 import { ninaSpeaks, setVoicePersona, useVoicePersona } from "@/lib/voicePersona";
 import { Segmented } from "@/components/ui/segmented";
-import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment, createContext, useContext } from "react";
+import { useId, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, Fragment } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { LanguageSelect } from "@/components/LanguageSelect";
@@ -153,11 +153,13 @@ import { confirmCoachCost } from "@/lib/useCostNotice";
 import { CoachGuide, EngineerGuide, showGuideOnEnable } from "@/components/CloudVoiceGuide";
 import { EngineerRaceTest } from "@/components/EngineerRaceTest";
 import { PronunciationSettings } from "@/components/PronunciationSettings";
+import { LearnedPhrases } from "@/components/config/LearnedPhrases";
+import { CoachNotes } from "@/components/config/CoachNotes";
 import { VoiceTestButton } from "@/components/config/VoiceTestButton";
 import { VoiceChooser } from "@/components/VoiceChooser";
 import { ConfigHome } from "@/components/config/ConfigHome";
 import { ConfigSearch } from "@/components/config/ConfigSearch";
-import { CAT_IDS, CATS_WITH_MORE, readMoreOpen, resolveCat, writeMoreOpen, type CatId } from "@/lib/configNav";
+import { CAT_IDS, resolveCat, type CatId } from "@/lib/configNav";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { useVoiceChoice } from "@/lib/useVoiceChoice";
 import {
@@ -303,15 +305,6 @@ function StepHeader({ id, n, title, desc, value, open, onOpen }: {
   );
 }
 
-/** Éléments comparés pour montrer ce que « Plus de réglages » ajoute (les blocs ajoutés
- *  sont montés d'un coup : on garde le plus haut de chaque bloc). */
-const MORE_SEL = "#config-content *";
-
-/** Vrai tant que « Plus de réglages » est replié sur la page : les réglages fins
- *  (`ExpertOnly`) sont masqués. */
-const SimpleCtx = createContext(false);
-
-/** Réglage fin : visible seulement avec « Plus de réglages » ouvert. */
 /** Ligne d'un bloc `TALK_GROUP` : libellé (+ « ? ») à gauche, une ligne d'info facultative
  *  dessous (toujours visible, contrairement à `cfg-desc`), le réglage à droite. */
 function GroupRow({ label, tip, sub, children }: { label: string; tip?: string; sub?: string; children: React.ReactNode }) {
@@ -328,10 +321,6 @@ function GroupRow({ label, tip, sub, children }: { label: string; tip?: string; 
 
 /** « Lui parler » : un bloc encadré dont les lignes sont séparées par un trait. */
 const TALK_GROUP = "cfg-row divide-y divide-border rounded-md border border-border px-3 [&>*]:py-2.5";
-
-function ExpertOnly({ children }: { children: React.ReactNode }) {
-  return useContext(SimpleCtx) ? null : <>{children}</>;
-}
 
 /** Titre de section d'une page (une page = une colonne, sans onglets ni dépliants). */
 function PageSection({ id, title, desc }: { id?: string; title: string; desc?: string }) {
@@ -365,9 +354,6 @@ export function ConfigV2() {
     }
   }, [location.key, location.search]);
 
-  // « Plus de réglages » par page (remplace l'ancien interrupteur global « Mode expert »).
-  const legacyExpert = useAppStore((s) => s.expertMode);
-  const [moreOpen, setMoreOpen] = useState(() => readMoreOpen(legacyExpert));
   // Listes repliées par défaut (une ligne de résumé, « Modifier » pour déplier) : `FoldList`.
   const [foldOpen, setFoldOpen] = useState<Record<string, boolean>>({});
   // Aide « Comment ça marche ? » de la page de réglages courante.
@@ -393,37 +379,10 @@ export function ConfigV2() {
   };
   // Recherche d'un réglage d'Ingénieur radio : étapes déjà ouvertes sans le trouver.
   const stepsTried = useRef<Set<RadioStep>>(new Set());
-  // Éléments visibles avant « Plus de réglages » : ceux qui apparaissent ensuite sont
-  // surlignés un instant et la page descend au premier (ils sont répartis dans toute la page).
-  const beforeMore = useRef<Set<Element> | null>(null);
-  const toggleMore = (c: CatId, v: boolean) => {
-    beforeMore.current = v ? new Set(document.querySelectorAll(MORE_SEL)) : null;
-    const next = { ...moreOpen, [c]: v };
-    setMoreOpen(next);
-    writeMoreOpen(next);
-  };
-  const simple = CATS_WITH_MORE.includes(cat) && !moreOpen[cat];
-  const openCat = (c: CatId, opts?: { anchor?: string; label?: string; expert?: boolean }) => {
-    // Réglage fin trouvé par la recherche : la page l'affiche, sans changer le choix retenu.
-    if (opts?.expert && CATS_WITH_MORE.includes(c) && !moreOpen[c]) setMoreOpen({ ...moreOpen, [c]: true });
+  const openCat = (c: CatId, opts?: { anchor?: string; label?: string }) => {
     setCat(c);
     setTarget(opts?.anchor || opts?.label ? { anchor: opts.anchor, label: opts.label } : null);
   };
-  useEffect(() => {
-    const before = beforeMore.current;
-    if (!before) return;
-    beforeMore.current = null;
-    const added = Array.from(document.querySelectorAll<HTMLElement>(MORE_SEL)).filter(
-      (n) => !before.has(n) && n.offsetParent !== null && n.offsetHeight > 0,
-    );
-    const addedSet = new Set(added);
-    const top = added.filter((n) => !n.parentElement || !addedSet.has(n.parentElement));
-    if (!top.length) return;
-    top.forEach((n) => n.classList.add("cfg-new"));
-    top[0].scrollIntoView({ behavior: "smooth", block: "center" });
-    const id = window.setTimeout(() => top.forEach((n) => n.classList.remove("cfg-new")), 4000);
-    return () => window.clearTimeout(id);
-  }, [moreOpen]);
   // Descend à la section visée, ou au réglage trouvé par la recherche (surligné un instant).
   useEffect(() => {
     stepsTried.current = new Set();
@@ -468,7 +427,7 @@ export function ConfigV2() {
       setTarget(null);
     }, 80);
     return () => window.clearTimeout(id);
-  }, [target, cat, moreOpen, foldOpen, radioStep]);
+  }, [target, cat, foldOpen, radioStep]);
 
   const playerName = useAppStore((s) => s.playerName);
   const lmuPath = useAppStore((s) => s.lmuPath);
@@ -534,6 +493,8 @@ export function ConfigV2() {
   const aiVoiceRadioPrompt = useAppStore((s) => s.aiVoiceRadioPrompt);
   const aiVoiceGuard = useAppStore((s) => s.aiVoiceGuard);
   const sttConfirmUnsure = useAppStore((s) => s.sttConfirmUnsure);
+  const didYouMean = useAppStore((s) => s.didYouMean);
+  const aiRemarks = useAppStore((s) => s.aiRemarks);
   const debriefRadio = useAppStore((s) => s.debriefRadio);
   const trackRecallRadio = useAppStore((s) => s.trackRecallRadio);
   const paceOutlookRadio = useAppStore((s) => s.paceOutlookRadio);
@@ -860,17 +821,6 @@ export function ConfigV2() {
       .catch(() => setPiperOk(false));
   }, [i18n.language, assetsVersion]);
 
-  const [sttOk, setSttOk] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!isTauri()) {
-      setSttOk(false);
-      return;
-    }
-    invoke<boolean>("stt_available", { lang: i18n.language })
-      .then(setSttOk)
-      .catch(() => setSttOk(false));
-  }, [i18n.language, assetsVersion]);
-
   const cap = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
   const piperPick = usePiperPick(`${piperOk}|${assetsVersion}`);
 
@@ -1044,7 +994,7 @@ export function ConfigV2() {
           <p className="mt-0.5 text-xs text-muted-foreground contrast:text-sm">{t("config.subtitle")}</p>
         </div>
         {/* Recherche : loupe sur la ligne du titre, ouverte vers la gauche au clic. */}
-        <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label, expert: r.expert })} />
+        <ConfigSearch onPick={(r) => openCat(r.cat, { label: r.label })} />
       </div>
 
       {helpCat &&
@@ -1108,7 +1058,6 @@ export function ConfigV2() {
           </nav>
 
           {/* Contenu de la catégorie active */}
-          <SimpleCtx.Provider value={simple}>
           <section className="min-w-0 flex-1 p-5 contrast:p-6">
             <div id="config-content" className="w-full">
             <div className="mb-4">
@@ -1619,7 +1568,7 @@ export function ConfigV2() {
                 {cat === "radio" && voiceAnnouncements && stepHead("voice", t("config.voiceTabVoice"), t("config.voiceTabVoiceDesc"), VOICE_NAMES[voiceChoice])}
                 {/* Bandeau bien visible (rien à déplier) tant que la voix
                     neuronale de la langue n'est pas téléchargée. */}
-                {tabVoice && voiceAnnouncements && (voiceChoice === "pc" || !simple) && (
+                {tabVoice && voiceAnnouncements && (
                   <VoiceDownloads
                     kind="tts"
                     variant="banner"
@@ -1695,7 +1644,6 @@ export function ConfigV2() {
                       <div className="space-y-2">
                         <CollapsibleSection id="voiceSound" title="" defaultOpen>
                         <div className="space-y-3">
-                        <ExpertOnly>
                         <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="text-sm font-medium leading-tight">
                             <HelpTip content={t("config.voiceRateTip")}>{t("config.voiceRate")}</HelpTip>
@@ -1720,7 +1668,6 @@ export function ConfigV2() {
                             <VoiceTestButton />
                           </div>
                         </div>
-                        </ExpertOnly>
                         <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                           <div className="min-w-0">
                             <div className="text-sm font-medium leading-tight">
@@ -1771,7 +1718,6 @@ export function ConfigV2() {
                             <VoiceTestButton />
                           </div>
                         </div>
-                        <ExpertOnly>
                         {/* Profil de l'effet radio + comparaison à l'écoute (A puis B). */}
                         {voiceRadio && (
                           <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
@@ -1799,7 +1745,6 @@ export function ConfigV2() {
                           </div>
                         )}
                         <RadioSoundRows />
-                        </ExpertOnly>
                         </div>
                         </CollapsibleSection>
                       </div>
@@ -1817,14 +1762,11 @@ export function ConfigV2() {
                   <div className="space-y-2 py-2">
                     {/* 0. Reconnaissance vocale : en tête et ouverte (demande du 19/10) —
                         modèle Vosk de la langue + moteur de la dictée libre (Parakeet). */}
-                    {/* Vue simple : seulement s'il reste à la télécharger. */}
-                    {(!simple || sttOk === false) && (
                     <CollapsibleSection id="radioSecStt" title={t("config.radioSecStt")} defaultOpen>
                       {/* Un seul choix, comme dans l'assistant du premier lancement : Complète / Légère,
                           en cartes comme le choix de la voix (coche verte dans la carte choisie). */}
                       <SpeechModels cards onInstalled={() => setAssetsVersion((v) => v + 1)} />
                     </CollapsibleSection>
-                    )}
 
                     {/* 1. Parler : touche, bouton du volant, mode — un bloc à séparateurs, réglages
                         alignés à droite (cases « touche » de même largeur). */}
@@ -1838,7 +1780,6 @@ export function ConfigV2() {
                           onClear={() => void useAppStore.getState().setSpotterKey("coach", "")}
                         />
                         <WheelButtonRow />
-                        <ExpertOnly>
                           <div className="flex items-center justify-between gap-3">
                             <div className="text-sm font-medium leading-tight">
                               <HelpTip
@@ -1867,7 +1808,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                               ))}
                             </div>
                           </div>
-                        </ExpertOnly>
                       </div>
                     </CollapsibleSection>
 
@@ -1875,7 +1815,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     <CollapsibleSection id="radioSecMic" title={t("config.radioSecMic")} defaultOpen>
                       <div className={TALK_GROUP}>
                         {isTauri() && <MicDeviceRow />}
-                        <ExpertOnly>
                           <ToggleRow
                             bare
                             icon={<Mic className="h-4 w-4" />}
@@ -1910,20 +1849,18 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                               }
                             }}
                           />
-                        </ExpertOnly>
                       </div>
                     </CollapsibleSection>
 
                     {/* 2. Tester (avec / sans IA) */}
                     <CollapsibleSection id="radioSecTest" title={t("config.radioSecTest")}>
                       <div className="space-y-2">
-                      {/* Un seul banc : « Plus de réglages » ajoute Auto / Sans IA / Avec IA. */}
-                      <EngineerRaceTest modes={!simple} />
+                      {/* Un seul banc, avec le choix Auto / Sans IA / Avec IA. */}
+                      <EngineerRaceTest />
                       </div>
                     </CollapsibleSection>
 
                     {/* 3. Raccourcis sans parler (Statut / Mute / Répète) */}
-                    <ExpertOnly>
                     <CollapsibleSection id="radioSecDirect" title={t("config.radioSecDirect")}>
                       <div className="space-y-2">
                       <ToggleRow
@@ -1962,10 +1899,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       <ReviewMarksSetting />
                       </div>
                     </CollapsibleSection>
-                    </ExpertOnly>
 
 
-                    <ExpertOnly>
                     {/* 4. Commandes reconnues (liste commune, modifiable) */}
                     <CollapsibleSection id="radioSecCommands" title={t("config.radioSecCommands")}>
                       <div className="space-y-2">
@@ -2006,6 +1941,16 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         checked={sttConfirmUnsure}
                         onChange={(v) => void useAppStore.getState().setSttConfirmUnsure(v)}
                       />
+                      <ToggleRow
+                        icon={<Mic className="h-4 w-4" />}
+                        label={t("config.didYouMean")}
+                        desc={t("config.didYouMeanDesc")}
+                        tip={t("config.didYouMeanTip")}
+                        checked={didYouMean}
+                        onChange={(v) => void useAppStore.getState().setDidYouMean(v)}
+                      />
+                      <LearnedPhrases />
+                      <CoachNotes />
                       {aiCoachEnabled && <RadioSplitSetting />}
                       <p className="text-xs text-muted-foreground/80">{t("config.radioSecCommandsDesc")}</p>
                       <div className="flex flex-wrap gap-x-1 gap-y-1 cursor-default">
@@ -2027,20 +1972,17 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       </Button>
                       </div>
                     </CollapsibleSection>
-                    </ExpertOnly>
 
                   </div>
                 )}
                 {cat === "radio" && voiceAnnouncements && stepHead("announces", t("config.voiceTabAnnounces"), t("config.voiceTabAnnouncesDesc"), t(`config.radioPreset_${radioPreset}`))}
-                {/* La question principale d'abord ; en « Plus de réglages », la liste détaillée suit en bas. */}
-                {tabAnnounces && voiceAnnouncements && simple && <RadioPresetAndExtras presetOnly />}
                 {/* Records au volant : marche aussi sans annonces vocales (bips). */}
                 {tabAnnounces && voiceAnnouncements && (
                   <div className="py-2">
-                    <ExpertOnly><RecordAnnounceSetting /></ExpertOnly>
+                    <RecordAnnounceSetting />
                   </div>
                 )}
-                {tabAnnounces && voiceAnnouncements && !simple && (
+                {tabAnnounces && voiceAnnouncements && (
                   <div className="pb-2">
       <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
         <div className="min-w-0">
@@ -2066,12 +2008,9 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 {/* Réglages des annonces regroupés en sections repliables (chaque réglage
                     garde l'ancien comportement accessible : décoché = comme avant). */}
                 {tabAnnounces && voiceAnnouncements && (
-                  <ExpertOnly><div className="space-y-2 pt-1">
-                    {/* En mode simple, seule la question « Que doit annoncer ton ingénieur ? »,
-                        en tête ; en expert, la liste détaillée suit en bas (ci-dessous). */}
+                  <div className="space-y-2 pt-1">
                     <CollapsibleSection id="announceGroupWhen" title={t("config.announceGroupWhen")} desc={t("config.announceGroupWhenDesc")}>
                       <div className="space-y-2">
-<ExpertOnly>
 <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                     <div className="flex items-start gap-2 min-w-0">
                       <Tip content={t("config.radioModeTip")} side="right">
@@ -2108,7 +2047,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       ))}
                     </div>
                   </div>
-</ExpertOnly>
 <ToggleRow
                     icon={<Monitor className="h-4 w-4" />}
                     label={t("config.announceEverywhere")}
@@ -2117,7 +2055,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     checked={announceEverywhere}
                     onChange={(v) => void useAppStore.getState().setAnnounceEverywhere(v)}
                   />
-<ExpertOnly>
 <ToggleRow
                       icon={<Ear className="h-4 w-4" />}
                       label={t("config.radioQuietZones")}
@@ -2190,7 +2127,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                       example={t("config.radioEx_askPrefs")}
                       onChange={(v) => setEngineerLimit("setRadioAskPrefs", v)}
                     />
-</ExpertOnly>
                       </div>
                     </CollapsibleSection>
                     <CollapsibleSection id="announceGroupWhat" title={t("config.announceGroupWhat")} desc={t("config.announceGroupWhatDesc")}>
@@ -2204,7 +2140,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     example={t("config.radioEx_classPos")}
                     onChange={(v) => void useAppStore.getState().setClassPositions(v)}
                   />
-<ExpertOnly>
 <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
                       <div className="flex items-start gap-2 min-w-0">
                         <Tip content={t("config.voiceLapPrecisionTip")} side="right">
@@ -2239,12 +2174,11 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                         ))}
                       </div>
                     </div>
-</ExpertOnly>
                     <DriverNameRow />
                       </div>
                     </CollapsibleSection>
                     <RadioPresetAndExtras />
-                  </div></ExpertOnly>
+                  </div>
                 )}
                 {/* Coach par virage — modes avancés (mêmes réglages que Config V1,
                     gated sur les annonces vocales). Intertitre pour distinguer ce
@@ -2269,7 +2203,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     />
                       </div>
                     </CollapsibleSection>
-                    {/* « Ce qu'il te dit » pour tous ; « Comment il juge » reste en mode expert. */}
+                    {/* « Ce qu'il te dit », puis « Comment il juge ». */}
                     <CollapsibleSection id="coachGroupSays" title={t("config.coachGroupSays")} desc={t("config.coachGroupSaysDesc")} defaultOpen>
                       <div className="space-y-2">
                     <ToggleRow
@@ -2319,7 +2253,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     />
                       </div>
                     </CollapsibleSection>
-                    <ExpertOnly>
                     <CollapsibleSection id="coachGroupJudge" title={t("config.coachGroupJudge")} desc={t("config.coachGroupJudgeDesc")} defaultOpen>
                       <div className="space-y-2">
                     <ToggleRow
@@ -2333,8 +2266,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     />
                       </div>
                     </CollapsibleSection>
-                    </ExpertOnly>
-                    <ExpertOnly>
                     <CollapsibleSection id="coachGroupTools" title={t("config.coachGroupTools")} desc={t("config.coachGroupToolsDesc")}>
                       <div className="space-y-2">
                     <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
@@ -2404,7 +2335,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                     </div>
                       </div>
                     </CollapsibleSection>
-                    </ExpertOnly>
                   </div>
                 )}
               </div>
@@ -2527,17 +2457,25 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
 
                     {/* IA des questions en course : par défaut la même que l'analyse. */}
                     {!noAiProvider && (
-                      <ExpertOnly>
                         <CollapsibleSection id="aiSecRace" title={t("config.aiSecRace")} defaultOpen>
                           <div className={TALK_GROUP}>
                             <VoiceCoachConfig />
+                            {/* Parle de lui-même : à côté de l'IA utilisée en course (demande de Cris). */}
+                            <ToggleRow
+                              bare
+                              icon={<Radio className="h-4 w-4" />}
+                              label={t("config.aiRemarks")}
+                              desc={voiceAnnouncements ? t("config.aiRemarksDesc") : t("config.spotterNeedsVoice")}
+                              tip={t("config.aiRemarksTip")}
+                              checked={aiRemarks}
+                              onChange={(v) => void useAppStore.getState().setAiRemarks(v)}
+                              disabled={!voiceAnnouncements}
+                            />
                           </div>
                         </CollapsibleSection>
-                      </ExpertOnly>
                     )}
 
                     {/* Avancé : instructions du coach (par langue), puis la note sur la clé. */}
-                    <ExpertOnly>
                       <CollapsibleSection id="aiSecAdvanced" title={t("config.aiSecAdvanced")} defaultOpen>
                         <div className={TALK_GROUP}>
                           <div>
@@ -2601,7 +2539,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                           {t("config.aiKeyNote")}
                         </p>
                       </CollapsibleSection>
-                    </ExpertOnly>
                   </>
                 )}
               </div>
@@ -2619,7 +2556,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   checked={autoIndex}
                   onChange={(v) => useAppStore.getState().setAutoIndex(v)}
                 />
-                <ExpertOnly>
                 <ToggleRow
                   icon={<Radio className="h-4 w-4" />}
                   label={t("config.restPollOffTrack")}
@@ -2628,7 +2564,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   checked={restPollOffTrack}
                   onChange={(v) => useAppStore.getState().setRestPollOffTrack(v)}
                 />
-                </ExpertOnly>
                 <ActionRow
                   icon={<RefreshCw className={cn("h-4 w-4", indexing && "animate-spin")} />}
                   label={t("config.syncDelta")}
@@ -2644,7 +2579,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   disabled={indexing}
                 />
                 </CollapsibleSection>
-                <ExpertOnly>
                 <CollapsibleSection id="maintSecCleanup" title={t("config.maintSecCleanup")}>
                 <ActionRow
                   icon={<Eraser className="h-4 w-4" />}
@@ -2688,7 +2622,6 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                   />
                 )}
                 </CollapsibleSection>
-                </ExpertOnly>
 
                 {maintMsg && (
                   <div className="text-xs text-success bg-success/5 px-2.5 py-1.5 rounded-md mt-0.5">
@@ -2741,7 +2674,7 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 <div id="cfg-tools">
                 <CollapsibleSection id="diagTitle" title={t("config.diagTitle")}>
                   <ToolsSettings part="diag" />
-                  <DiagnosticsRows basic={simple}>
+                  <DiagnosticsRows>
                   {/* Enregistrement de session pour le coach (était dans Conseils de pilotage › Outils) :
                       dans le bloc des captures, même cadre. */}
                   <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
@@ -2902,27 +2835,8 @@ ${t("config.spotterPttToggle")} : ${t("config.spotterPttToggleDesc")}`}
                 </section>
               </div>
             )}
-            {/* « Plus de réglages » : les réglages fins de la page, repliés par défaut. */}
-            {/* Voix coupée : la page Ingénieur radio n'a pas de réglage fin à montrer. */}
-            {CATS_WITH_MORE.includes(cat) && !(cat === "radio" && !voiceAnnouncements) && (
-              <button
-                type="button"
-                onClick={() => toggleMore(cat, !moreOpen[cat])}
-                aria-expanded={!!moreOpen[cat]}
-                className="mt-6 flex w-full items-center justify-between gap-3 rounded-md border border-dashed border-border px-3 py-2.5 text-left hover:bg-accent/40"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {t(moreOpen[cat] ? "config.lessSettings" : "config.moreSettings")}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">{t(`config.moreSettingsDesc_${cat}`)}</span>
-                </span>
-                <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", moreOpen[cat] && "rotate-180")} />
-              </button>
-            )}
             </div>
           </section>
-          </SimpleCtx.Provider>
         </div>
       </Card>
 

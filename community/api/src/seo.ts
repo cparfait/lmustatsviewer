@@ -3,7 +3,7 @@
 // vivent dans le dictionnaire du site (`site/assets/site.js`, `site/assets/js/i18n.js`).
 
 /** Langues du site : même liste que `site/assets/boot.js` (anglais par défaut). */
-export const SITE_LANGS = ["en", "fr", "es", "de", "it", "pt"] as const;
+export const SITE_LANGS = ["en", "fr", "es", "de", "it", "pt", "pl", "ru", "nl"] as const;
 
 /**
  * Pages indexables et paramètres qui définissent leur contenu. Les autres paramètres
@@ -103,8 +103,17 @@ const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)
 /** Noms des classes du jeu (même table que `CLASS_LABELS` de `site.js`). */
 const SITE_CLASS_LABELS: Record<string, string> = { Hypercar: "Hypercar", Hyper: "Hypercar", LMP2_WEC: "LMP2", "LMP2 WEC": "LMP2", LMP2_ELMS: "LMP2 ELMS", "LMP2 ELMS": "LMP2 ELMS", GT3: "LMGT3", GTE: "LMGTE" };
 
-export function comboMeta(texts: MetaTexts, search: URLSearchParams): { title: string; description: string } | null {
-  const course = search.get("course");
+export function comboMeta(
+  texts: MetaTexts,
+  search: URLSearchParams,
+  /** Mots des circuits de mod (`unofficial` de circuits.json). */
+  unofficial: string[] = [],
+): { title: string; description: string } | null {
+  // Mod qui remplace un circuit du jeu : son nom, pas celui du tracé remplacé (`courseName` de `site.js`).
+  const isMod = (s: string) => unofficial.some((w) => s.toLowerCase().includes(w));
+  const track = search.get("track") ?? "";
+  const asked = search.get("course");
+  const course = asked && track.length <= 120 && isMod(track) && !isMod(asked) ? track : asked;
   const cls = search.get("class") ?? "";
   // Mêmes bornes que l'API (`comboQuery`) : au-delà, la page garde son titre générique.
   if (!course || course.length > 120 || cls.length > 32) return null;

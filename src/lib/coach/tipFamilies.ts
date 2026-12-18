@@ -9,9 +9,9 @@ export type CoachTipFamily = (typeof COACH_TIP_FAMILIES)[number];
 export const TIP_CODES: Record<CoachTipFamily, readonly string[]> = {
   lockup: ["lockup"],
   wheelspin: ["wheelspin"],
-  braking: ["brake-timing", "no-trail"],
+  braking: ["brake-timing", "no-trail", "brake-light"],
   speed: ["over-slow", "entry-too-fast", "grip-unused", "consistency"],
-  exit: ["late-throttle"],
+  exit: ["late-throttle", "throttle-dip", "coasting"],
   line: ["line-apex", "line-exit"],
 };
 

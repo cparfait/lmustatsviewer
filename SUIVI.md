@@ -135,6 +135,11 @@ Construire la **V3** de LMU Stats Viewer :
 | D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](docs/decisions/D-83-premier-lancement-allege.md) |
 | D-84 | Thème Le Mans à l'installation et à la mise à jour, clair ou sombre gardé (2026-12-15) | [D-84-theme-le-mans-par-defaut.md](docs/decisions/D-84-theme-le-mans-par-defaut.md) |
 | D-85 | Russe, polonais et néerlandais, voix et reconnaissance comprises, cachés jusqu'à ce que tout soit prêt (2026-12-16) | [D-85-russe-et-polonais.md](docs/decisions/D-85-russe-et-polonais.md) |
+| D-86 | Spotter en stéréo, annonces fausses gardées, « tu veux dire… ? », coût des contacts au débrief, virages comparés à la dernière fois (2026-12-16) | [D-86-radio-debrief-cinq-ajouts.md](docs/decisions/D-86-radio-debrief-cinq-ajouts.md) |
+| D-87 | Silence jusqu'à la fin, « parle plus / moins », demandes retenues, verdict du virage travaillé, prévisions d'arrêt vérifiées (2026-12-16) | [D-87-memoire-des-demandes-radio.md](docs/decisions/D-87-memoire-des-demandes-radio.md) |
+| D-88 | Partage communautaire proposé avant la visite guidée, reproposé une fois avec la 1.0.11 (2026-12-16) | [D-88-partage-propose-avant-la-visite.md](docs/decisions/D-88-partage-propose-avant-la-visite.md) |
+| D-89 | Notes de version courtes, par thème, même format dans l'app, sur GitHub et sur le site, contrôlé par un test (2026-12-17) | [D-89-notes-de-version-courtes.md](docs/decisions/D-89-notes-de-version-courtes.md) |
+| D-90 | Coach en direct : chiffres remplis au moment de parler, trois conseils aux pédales, mémoire par circuit, remarques spontanées de l'IA coupées par défaut (2026-12-17) | [D-90-coach-ia-en-direct.md](docs/decisions/D-90-coach-ia-en-direct.md) |
 
 ---
 
@@ -362,6 +367,8 @@ npm run dev:reset  # débloque puis lance : arrête l'app de dev restée vive, l
 23. Rival de la semaine mis de côté (onglet masqué, code gardé)
 24. Banc de test Ollama + LMU (config minimale), avant le tuto d'installation
 25. Huit défauts relevés par lecture de code : corrigés, à essayer en jeu
+26. Idée pour plus tard : travail en équipe sur plusieurs PC (endurance)
+27. Mémoire du coach par circuit : faite (D-90), à essayer en jeu
 
 > Intitulés seuls : le contexte, les mesures déjà faites et ce qu'il reste à faire sont dans le fichier. La
 > « prochaine étape » qui compte est en tête de `SUIVI-JOURNAL.md`.

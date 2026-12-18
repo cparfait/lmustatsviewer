@@ -1,7 +1,13 @@
-@import "tailwindcss";
+/* Classes cherchées dans le code de l'app seulement. Sans `source`, Tailwind parcourt tout le
+   dépôt (compilations Rust, voix, vidéos) : une à trois minutes de page blanche en développement. */
+@import "tailwindcss" source("../src");
+@source "../index.html";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant contrast (&:where(.theme-contrast, .theme-contrast *));
+/* Hauteur de fenêtre : le choix de l'ingénieur tient sans défilement dès 1 280 × 720 (D-83). */
+@custom-variant fit (@media (max-height: 1159px));
+@custom-variant short (@media (max-height: 919px));
 
 @theme {
   --color-background: #f4f5f8;
@@ -480,15 +486,6 @@
     background-color: color-mix(in oklab, var(--color-primary) 12%, transparent);
     box-shadow: 0 0 0 2px var(--color-primary);
   }
-}
-
-/* Réglages qui viennent d'apparaître avec « Plus de réglages » : surlignés un instant. */
-#config-content .cfg-new {
-  animation: cfg-new-flash 4s ease-out;
-}
-@keyframes cfg-new-flash {
-  0%, 60% { box-shadow: inset 3px 0 0 var(--color-primary); background-color: color-mix(in oklab, var(--color-primary) 10%, transparent); }
-  100% { box-shadow: inset 3px 0 0 transparent; background-color: transparent; }
 }
 
 /* Bascule clair / sombre (Header) : pas de fondu par défaut, le cercle animé en JS fait la transition. */

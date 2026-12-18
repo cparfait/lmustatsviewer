@@ -292,7 +292,7 @@ export default function App() {
       <Suspense fallback={null}>
         <WhatsNewHost blocked={isLive || needsOnboarding || introPlaying} pickDue={pickDue} />
       </Suspense>
-      {/* Invitation au partage communautaire : au lancement, puis une fois après un record. */}
+      {/* Invitation au partage communautaire : avant la visite guidée (D-88), puis une fois après un record. */}
       <CommunityInvite blocked={isLive || needsOnboarding || whatsNewOpen || pickDue || introPlaying} />
       {/* Séance qui démarre dans le jeu : proposer la page Live. */}
       <LiveSuggestCard blocked={isLive || needsOnboarding} />

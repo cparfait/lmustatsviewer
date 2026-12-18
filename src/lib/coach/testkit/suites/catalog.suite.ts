@@ -6,13 +6,23 @@
 import * as fs from "node:fs";
 import { readFileSync } from "node:fs";
 import { section, eq, ok } from "../assert";
-import { pickCarModel } from "@/lib/staticData";
+import { courseName, matchesUnofficial, pickCarModel, unofficialLast } from "@/lib/staticData";
 import { wheelSlugFor } from "@/lib/steeringWheels";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
+import { OFFICIAL_TRACKS } from "../../../../../community/api/src/stats";
 
 export function run(): void {
   const cars = JSON.parse(readFileSync("public/data/cars.json", "utf8")).cars;
   const circuits = JSON.parse(readFileSync("public/data/circuits.json", "utf8"));
+
+  section("Catalogue : circuits non officiels");
+  const isMod = (x: string) => matchesUnofficial(x, circuits.unofficial);
+  for (const x of ["Nordschleife3", "Nordschleife3 24H Nurburgring", "Nurburgring 24h", "Mount Panorama (Bathurst)"]) ok(isMod(x), `${x} : non officiel`);
+  for (const x of [...OFFICIAL_TRACKS, ...circuits.circuits]) ok(!isMod(x), `${x} : officiel`);
+  eq(courseName("Nurburgring 24h", "Lusail International Circuit", isMod), "Nurburgring 24h", "mod qui remplace Lusail : nom du mod");
+  eq(courseName("Nordschleife3", "Nordschleife3 24H Nurburgring", isMod), "Nordschleife3 24H Nurburgring", "tracé propre au mod gardé");
+  eq(courseName("Lusail International Circuit", "Lusail Short Circuit", isMod), "Lusail Short Circuit", "circuit du jeu inchangé");
+  eq(unofficialLast(["Nordschleife3", "Monza", "Mount Panorama (Bathurst)", "Fuji"], (x) => x, isMod).join(", "), "Monza, Fuji, Nordschleife3, Mount Panorama (Bathurst)", "mods en fin de liste, ordre gardé");
 
   section("Catalogue : voiture la plus spécifique");
   eq(pickCarModel("BMW M4 LMGT3 Evo", cars), "BMW M4 LMGT3 Evo", "BMW M4 Evo");

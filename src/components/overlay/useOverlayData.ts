@@ -53,7 +53,8 @@ function smoothTelemetry(
 /** Délai pendant lequel on conserve la dernière trame valide après une coupure. */
 const GRACE_MS = 1500;
 
-export function useOverlayData(highFps: boolean): LiveData | null {
+/** `active` faux (overlays masqués) : ni flux live ni boucle d'affichage. */
+export function useOverlayData(highFps: boolean, active = true): LiveData | null {
   const [display, setDisplay] = useState<LiveData | null>(null);
   const latestRef = useRef<LiveData | null>(null);
   const displayRef = useRef<LiveData | null>(null);
@@ -64,6 +65,7 @@ export function useOverlayData(highFps: boolean): LiveData | null {
   highFpsRef.current = highFps;
 
   useEffect(() => {
+    if (!active) return;
     let unlisten: UnlistenFn | null = null;
     let raf = 0;
     let mounted = true;
@@ -151,8 +153,14 @@ export function useOverlayData(highFps: boolean): LiveData | null {
       cancelAnimationFrame(raf);
       if (unlisten) unlisten();
       if (polling) liveApi.stopPolling().catch(() => {});
+      // Ne pas réafficher de vieilles valeurs à la réactivation.
+      latestRef.current = null;
+      displayRef.current = null;
+      lastGoodRef.current = null;
+      lostSinceRef.current = 0;
+      setDisplay(null);
     };
-  }, []);
+  }, [active]);
 
   return display;
 }

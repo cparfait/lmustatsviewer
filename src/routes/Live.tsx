@@ -62,6 +62,7 @@ import { useLmuRunning } from "@/stores/lmuRunning";
 import { Header } from "@/components/layout/Header";
 
 import { LiveCoachPanel } from "@/components/AICoachPanel";
+import { CornerComparePanel } from "@/components/CornerComparePanel";
 import { COLOR_SCHEMES, useTheme } from "@/stores/theme";
 import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
@@ -1582,6 +1583,7 @@ function Dashboard({
               )}
             </Panel>
           </div>
+          <CornerComparePanel className="xl:col-span-2" />
         </div>
       )}
 

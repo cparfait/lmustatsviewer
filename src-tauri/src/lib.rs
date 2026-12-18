@@ -8,9 +8,32 @@ pub mod xml_parser;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WindowEvent};
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 pub use db::DbState;
 pub use error::{AppError, AppResult};
+
+/// Ce qui est retenu de la fenêtre principale d'un lancement à l'autre. Pas la visibilité :
+/// l'app quittée depuis la zone de notification redémarrerait cachée.
+fn main_window_flags() -> StateFlags {
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+
+/// Écrit tout de suite la taille et la position de la fenêtre principale. L'extension ne le fait
+/// qu'à une fermeture normale : ni la mise à jour ni un arrêt de Windows n'y passent.
+/// À appeler depuis le thread principal (les événements de fenêtre y prennent le même verrou).
+pub(crate) fn save_main_window(app: &tauri::AppHandle) {
+    // Réduite dans la barre des tâches, elle ne se dit plus agrandie : on garde l'état connu.
+    let minimized = app
+        .get_webview_window("main")
+        .is_some_and(|w| w.is_minimized().unwrap_or(false));
+    if minimized {
+        return;
+    }
+    if let Err(e) = app.save_window_state(main_window_flags()) {
+        crate::app_warn!("taille de la fenêtre non enregistrée : {e}");
+    }
+}
 
 /// Affiche et met au premier plan la fenêtre principale.
 fn show_main(app: &tauri::AppHandle) {
@@ -167,9 +190,17 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // Fenêtre principale seulement : l'overlay gère lui-même sa taille et sa place.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(main_window_flags())
+                .with_filter(|label| label == "main")
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             // Système
             commands::system::get_app_version,
+            commands::system::installer_language,
             commands::deep_link::deep_link_take,
             commands::system::get_platform,
             commands::system::ping,
@@ -177,6 +208,7 @@ pub fn run() {
             commands::system::check_plugin_enabled,
             commands::system::install_plugin,
             commands::system::set_tray_enabled,
+            commands::system::save_main_window,
             // Configuration + détection du jeu
             commands::config::get_config,
             commands::config::set_config,
@@ -441,6 +473,7 @@ pub fn run() {
             // Journal + rapport de bug local
             commands::applog::log_write,
             commands::applog::export_report,
+            commands::applog::save_radio_excerpt,
             // Sonde de la page principale (battement)
             commands::watchdog::front_heartbeat,
             // Notes vocales du pilote (par virage)
@@ -601,6 +634,7 @@ pub fn run() {
             // si la préférence `system_tray` est active (défaut : oui).
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
+                    save_main_window(window.app_handle());
                     let state = window.state::<DbState>();
                     let tray_enabled = db::config_get(state.inner(), "system_tray")
                         .ok()

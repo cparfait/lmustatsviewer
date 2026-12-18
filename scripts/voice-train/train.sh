@@ -160,6 +160,25 @@ import piper_tts.train.__main__ as m
 if "none" in sys.argv:
     default = m._default_callbacks
     m._default_callbacks = lambda: [c for c in default() if getattr(c, "monitor", None) != "val_mos"]
+
+# Reprise avec plus d'époques que la passe précédente : celle-ci a fini à 5 % du pas d'apprentissage
+# de départ, et la suite repartirait de là (10 fois trop bas à 200 sur 850). Le pas est remis où il
+# serait dans un entraînement fait d'une traite. Reprise au même nombre d'époques : rien ne change.
+from piper_tts.train.vits.lightning import VitsModel
+reassert = VitsModel._reassert_scheduler_gammas
+def rescale(self):
+    s = self.lr_schedulers()
+    s = list(s) if isinstance(s, (list, tuple)) else [s] if s else []
+    pairs = list(zip(s, self._resolved_gammas))
+    longer = any(abs(x.gamma - g) > 1e-9 for x, g in pairs)
+    reassert(self)
+    if longer:
+        for x, g in pairs:
+            for group, base in zip(x.optimizer.param_groups, x.base_lrs):
+                group["lr"] = base * g ** x.last_epoch
+            x._last_lr = [group["lr"] for group in x.optimizer.param_groups]
+            print(f"== Pas d'apprentissage remis à {x._last_lr[0]:.2e} (époque {x.last_epoch})", flush=True)
+VitsModel._reassert_scheduler_gammas = rescale
 m.main()
 EOF
 fi

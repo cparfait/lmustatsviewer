@@ -1823,6 +1823,9 @@ export interface CornerHistoryRow {
   success_rate: number;
   /** Meilleur (min) Δt de la session (s). */
   best_dt: number;
+  /** Point de freinage médian (m) et vitesse médiane à la corde (km/h) ; null avant la 1.0.11. */
+  brake_m?: number | null;
+  vmin?: number | null;
 }
 
 export const coachRef = {
@@ -2289,6 +2292,8 @@ export const appLog = {
   write: (level: "info" | "warn" | "error", source: string, message: string) =>
     invoke<void>("log_write", { level, source, message }),
   /** Crée un zip (journaux, réglages sans clés, dernière capture si demandé) ; renvoie son chemin. */
+  /** Garde l'extrait d'une annonce jugée fausse (dossier de l'app, les 20 derniers) ; renvoie son chemin. */
+  saveExcerpt: (content: string) => invoke<string>("save_radio_excerpt", { content }),
   exportReport: (includeReplay: boolean) => invoke<string>("export_report", { includeReplay }),
 };
 

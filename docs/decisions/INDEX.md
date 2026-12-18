@@ -84,3 +84,8 @@
 | D-83 | Premier lancement allégé (voix et nom du pilote), voix téléchargée sans question, visite après chaque mise à jour (2026-12-15) | [D-83-premier-lancement-allege.md](D-83-premier-lancement-allege.md) |
 | D-84 | Thème Le Mans à l'installation et à la mise à jour, clair ou sombre gardé (2026-12-15) | [D-84-theme-le-mans-par-defaut.md](D-84-theme-le-mans-par-defaut.md) |
 | D-85 | Russe, polonais et néerlandais, voix et reconnaissance comprises, cachés jusqu'à ce que tout soit prêt (2026-12-16) | [D-85-russe-et-polonais.md](D-85-russe-et-polonais.md) |
+| D-86 | Spotter en stéréo, annonces fausses gardées, « tu veux dire… ? », coût des contacts au débrief, virages comparés à la dernière fois (2026-12-16) | [D-86-radio-debrief-cinq-ajouts.md](D-86-radio-debrief-cinq-ajouts.md) |
+| D-87 | Silence jusqu'à la fin, « parle plus / moins », demandes retenues, verdict du virage travaillé, prévisions d'arrêt vérifiées (2026-12-16) | [D-87-memoire-des-demandes-radio.md](D-87-memoire-des-demandes-radio.md) |
+| D-88 | Partage communautaire proposé avant la visite guidée, reproposé une fois avec la 1.0.11 (2026-12-16) | [D-88-partage-propose-avant-la-visite.md](D-88-partage-propose-avant-la-visite.md) |
+| D-89 | Notes de version courtes, par thème, même format dans l'app, sur GitHub et sur le site, contrôlé par un test (2026-12-17) | [D-89-notes-de-version-courtes.md](D-89-notes-de-version-courtes.md) |
+| D-90 | Coach en direct : chiffres remplis au moment de parler, trois conseils aux pédales, mémoire par circuit, remarques spontanées de l'IA coupées par défaut (2026-12-17) | [D-90-coach-ia-en-direct.md](D-90-coach-ia-en-direct.md) |

@@ -69,8 +69,16 @@ wsl.exe -d Ubuntu -e bash scripts/voice-train/nouvelles-voix.sh
    des phrases), après les premières passes. Voix déjà bonne à l'oreille : créer
    `voice-train/out/.150/<voix>` et elle est sautée.
 
+Sans version courte : ajouter `--directe`, chaque voix va d'une traite à son nombre d'époques.
+
 La file peut être lancée avant les enregistrements : chaque voix attend les siens. Elle met en
 pause l'optimisation des anciennes voix (`queue-150.sh`), puis la reprend entre les deux temps.
+
+Brancher une voix **en cours d'entraînement** : copier son `last.ckpt` hors du dossier d'entraînement,
+l'exporter sur le processeur (`CUDA_VISIBLE_DEVICES=`, `piper_tts.train.export_onnx`) en
+`voice-train/out/<voix>-e<époques>.onnx` (+ `.onnx.json`, copie du `config.json`), créer
+`voice-train/out/.150/<voix>-e<époques>`, puis lancer `brancher.mjs`. L'entraînement n'est pas
+interrompu, et `brancher.mjs` prendra la version finale une fois finie.
 
 Une voix seule, à la main :
 
@@ -96,3 +104,8 @@ wsl bash scripts/voice-train/train.sh --data voice-train/fr --name fr_FR-derek -
   (cf. Serena, `assets.rs::sanitize_voice_json`).
 - Le portugais n'est pas une langue de l'app (`src/i18n/pt.ts` vide) : le corpus sert à
   entraîner la voix, il ne remplace pas une traduction relue.
+
+## Brancher une voix pas encore en ligne
+
+`node scripts/voice-train/brancher.mjs --suivre` : pose dans `src-tauri/resources/tts/voices` chaque voix
+de `UNPUBLISHED_VOICES` (`assets.rs`) dès qu'elle est finie, puis sa version optimisée, et refait son extrait.

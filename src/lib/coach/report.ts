@@ -17,10 +17,10 @@
  * réf courte/périmée §3.3) : ce n'est pas un chantier.
  */
 
-import type { CornerSessionStat, CornerProgress } from "./history";
+import { compareCorners, type CornerSessionStat, type CornerProgress } from "./history";
 
 /** Type d'une ligne de rapport (icône / typage côté widget). */
-export type ReportKind = "progress" | "chantier" | "cap" | "recall";
+export type ReportKind = "progress" | "compare" | "chantier" | "cap" | "recall";
 
 /** Une ligne de rapport prête à localiser (suffixe i18n `live.*` + variables). */
 export interface ReportLine {
@@ -29,9 +29,13 @@ export interface ReportLine {
   /** Numéro de virage concerné (0 = aucun, ex. le cap chiffré). */
   corner: number;
   kind: ReportKind;
+  /** Identifiant du virage (rappel seulement) : suivi pour le verdict de la séance. */
+  uid?: string;
+  /** Morceaux à localiser puis à réunir dans `{{what}}` (freinage, vitesse à la corde). */
+  parts?: { suffix: string; vars: Record<string, string | number> }[];
 }
 
-/** Le rapport « 1+1+1 » : 0 à 3 lignes ordonnées progrès → chantier → cap. */
+/** Le rapport « 1+1+1 » : 0 à 4 lignes, progrès → chantier → comparaison → cap. */
 export interface SessionReport {
   lines: ReportLine[];
 }
@@ -40,6 +44,9 @@ export interface SessionReport {
 const MIN_GAIN_S = 0.05;
 /** Score de faiblesse minimal pour retenir un chantier / objectif / rappel. */
 const WEAKNESS_MIN = 0.05;
+/** Écarts dits à la radio : en dessous, c'est la dispersion normale d'un pilote. */
+export const SAY_BRAKE_M = 4;
+export const SAY_APEX_KMH = 2;
 
 /**
  * Score de faiblesse d'un virage (session ou progression) : perte de rythme
@@ -119,6 +126,19 @@ export function buildSessionReport(
     });
   }
 
+  // Ce qui a changé depuis la dernière fois, en mètres et en km/h : sur le virage du
+  // progrès s'il y en a un (le pourquoi du gain), sinon sur celui du chantier.
+  const target = progressUid ?? worst?.corner_uid ?? null;
+  const cmp = target ? compareCorners(stats, progress).find((c) => c.corner_uid === target) : undefined;
+  if (cmp) {
+    const parts: NonNullable<ReportLine["parts"]> = [];
+    const m = Math.round(cmp.brakeM ?? 0);
+    const v = Math.round(cmp.apexKmh ?? 0);
+    if (Math.abs(m) >= SAY_BRAKE_M) parts.push({ suffix: m > 0 ? "vCmpBrakeLater" : "vCmpBrakeEarlier", vars: { m: Math.abs(m) } });
+    if (Math.abs(v) >= SAY_APEX_KMH) parts.push({ suffix: v > 0 ? "vCmpApexUp" : "vCmpApexDown", vars: { v: Math.abs(v) } });
+    if (parts.length) lines.push({ suffix: "vReportCompare", vars: { n: cmp.n }, corner: cmp.n, kind: "compare", parts });
+  }
+
   // 3) Cap chiffré ohne_speed (§11) — prochain objectif de temps.
   if (capTime) {
     lines.push({
@@ -147,6 +167,7 @@ export function buildRecall(progress: CornerProgress[]): ReportLine | null {
     suffix: "vRecallChantier",
     vars: { n: worst.n },
     corner: worst.n,
+    uid: worst.corner_uid,
     kind: "recall",
   };
 }

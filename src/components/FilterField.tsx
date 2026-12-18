@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Select, type SelectItems } from "@/components/ui/select";
 import { TrackFlag } from "@/components/TrackFlag";
 import { CarLogo } from "@/components/CarLogo";
-import { CAR_CLASS_COLORS, liveClassKey } from "@/lib/staticData";
+import { CAR_CLASS_COLORS, isUnofficialTrack, liveClassKey } from "@/lib/staticData";
 
 /** Repère devant un choix, selon le filtre (reconnu à son icône, la même sur toutes les pages). */
 function decoFor(icon: ComponentType<SVGProps<SVGSVGElement>>): ((v: string) => ReactNode) | undefined {
@@ -28,6 +28,17 @@ function defaultValue(options: SelectItems[]): string | undefined {
     if (o.value === "" || o.value === "all") return o.value;
   }
   return undefined;
+}
+
+/** Choix d'un filtre Circuit ou Tracé : « Tous », les officiels, puis les mods dans un groupe à part. */
+export function trackItems(names: string[], allLabel: string, unofficialLabel: string): SelectItems[] {
+  const opt = (v: string) => ({ value: v, label: v });
+  const mods = names.filter(isUnofficialTrack);
+  return [
+    { value: "", label: allLabel },
+    ...names.filter((v) => !isUnofficialTrack(v)).map(opt),
+    ...(mods.length ? [{ label: unofficialLabel, options: mods.map(opt) }] : []),
+  ];
 }
 
 /**

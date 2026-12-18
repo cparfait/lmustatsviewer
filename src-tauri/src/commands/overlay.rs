@@ -30,6 +30,48 @@ use crate::error::AppError;
 
 const OVERLAY_LABEL: &str = "overlay";
 
+/// Fond transparent posé **avant** le premier rendu de la page.
+///
+/// `index.html` est commun à toutes les fenêtres et donne au `body` le fond opaque
+/// de l'app ; la fenêtre overlay ne le retirait qu'une fois React monté. Entre les
+/// deux, tous les écrans étaient peints d'un aplat (flash d'environ 0,2 s signalé par
+/// un testeur, 2026-12-17). Feuille construite en JS : ne dépend ni du `<head>` (pas
+/// encore analysé à ce moment) ni de la CSP.
+const TRANSPARENT_BACKGROUND_JS: &str = r#"(() => {
+  const s = new CSSStyleSheet();
+  s.replaceSync("html, body { background: transparent !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+})();"#;
+
+/// Remet la fenêtre au-dessus du jeu, sans lui donner le focus.
+///
+/// `set_always_on_top(true)` ne fait rien si la fenêtre l'est déjà : or le jeu peut
+/// être repassé devant depuis. Avant, réafficher les overlays recréait la fenêtre, qui
+/// revenait donc devant ; maintenant qu'elle est gardée ouverte, on le demande.
+#[cfg(windows)]
+fn raise_topmost(win: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    };
+    let Ok(hwnd) = win.hwnd() else { return };
+    // SAFETY : poignée d'une fenêtre de l'app ; un échec est sans conséquence.
+    unsafe {
+        let _ = SetWindowPos(
+            HWND(hwnd.0),
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn raise_topmost(_win: &tauri::WebviewWindow) {}
+
 /// Rectangle englobant **tous** les moniteurs (bureau virtuel), en pixels physiques.
 ///
 /// Sous Windows, le moniteur principal est toujours à `(0,0)` : un écran placé à sa
@@ -75,6 +117,7 @@ pub async fn open_overlay_window(app: AppHandle) -> Result<(), AppError> {
     if let Some(win) = app.get_webview_window(OVERLAY_LABEL) {
         let _ = win.show();
         let _ = win.set_always_on_top(true);
+        raise_topmost(&win);
         let _ = win.set_ignore_cursor_events(true);
         return Ok(());
     }
@@ -88,6 +131,7 @@ pub async fn open_overlay_window(app: AppHandle) -> Result<(), AppError> {
         WebviewUrl::App("index.html".into()),
     )
     .title("LMU Overlay")
+    .initialization_script(TRANSPARENT_BACKGROUND_JS)
     .transparent(true)
     .decorations(false)
     .always_on_top(true)

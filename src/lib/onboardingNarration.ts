@@ -1,6 +1,6 @@
 /**
  * Voix de l'assistant du premier lancement : une phrase par écran (accueil,
- * détection, ingénieur vocal).
+ * détection, ingénieur vocal), puis l'invitation au partage (`shareInvite`).
  *
  * Au premier lancement aucune voix n'est encore téléchargée : ces phrases sont
  * **livrées avec l'app** (`public/voice/onboarding/<langue>/<écran>.mp3`, voix
@@ -19,9 +19,9 @@ import type { MainMenuKey } from "@/lib/mainMenu";
 import { voiceVariant } from "@/lib/cloudVoiceProviders";
 import { audioContext } from "@/lib/radioFx";
 import { sayGameName, tourPronunciation, tourVoiceEnabled } from "@/lib/tourNarration";
-import { normalizeForTts, pronounceFrenchJe } from "@/lib/voice";
+import { announce, cancelSpeech, normalizeForTts, pronounceFrenchJe } from "@/lib/voice";
 
-export type OnboardingVoiceStep = "welcome" | "detected" | "voice";
+export type OnboardingVoiceStep = "welcome" | "detected" | "voice" | "shareInvite";
 export type TourSlideKey = MainMenuKey | "welcome" | "spotter" | "play" | "finish";
 export const TOUR_BUNDLED_CLIPS = {
   welcome: "tourWelcome",
@@ -59,6 +59,8 @@ export async function onboardingClipFingerprint(clip: string, text: string, lang
 const manifests = new Map<string, Promise<Record<string, string>>>();
 let current: HTMLAudioElement | null = null;
 let seq = 0;
+/** Réponse du test micro en cours sur la radio (`playFirstRunReply`). */
+let replyOnAir = false;
 
 function manifestFor(code: string): Promise<Record<string, string>> {
   let m = manifests.get(code);
@@ -85,14 +87,14 @@ async function clipUrl(clip: VoiceClip, lang: string, text: string): Promise<str
 
 /** Décode une piste Cartesia locale pour la sortie audio et le filtre de la radio. */
 export async function loadTourRecording(
-  clip: BundledTourClip,
+  clip: BundledTourClip | FirstRunReply,
   lang: string,
   text: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<AudioBuffer | undefined> {
   try {
     const url = await clipUrl(clip, lang, text);
-    if (!url || signal.aborted) return;
+    if (!url || signal?.aborted) return;
     const ctx = audioContext();
     if (!ctx) return;
     const response = await fetch(url, { signal });
@@ -102,12 +104,21 @@ export async function loadTourRecording(
   }
 }
 
+/** Piste livrée et à jour pour cette phrase dans cette langue ? */
+export async function hasOnboardingClip(step: OnboardingVoiceStep, lang: string, text: string): Promise<boolean> {
+  return (await clipUrl(step, lang, text).catch(() => null)) != null;
+}
+
 /** Coupe la phrase en cours. */
 export function stopOnboardingNarration(): void {
   seq++;
   if (current) {
     current.pause();
     current = null;
+  }
+  if (replyOnAir) {
+    replyOnAir = false;
+    cancelSpeech({ keepCritical: true });
   }
 }
 
@@ -117,28 +128,30 @@ export async function narrateOnboarding(step: OnboardingVoiceStep, lang: string,
     stopOnboardingNarration();
     return;
   }
-  await playOnboardingClip(step, lang, text);
-}
-
-/** Une réponse de l’ingénieur utilise la même lecture locale que les écrans de l’assistant. */
-export async function playOnboardingClip(
-  clip: OnboardingVoiceStep | FirstRunReply,
-  lang: string,
-  text: string,
-): Promise<boolean> {
   stopOnboardingNarration();
   const id = seq;
   try {
-    const url = await clipUrl(clip, lang, text);
-    if (id !== seq) return true;
-    if (!url) return false;
+    const url = await clipUrl(step, lang, text);
+    if (id !== seq || !url) return;
     const audio = new Audio(url);
     current = audio;
     await audio.play();
-    return true;
   } catch {
-    if (id !== seq) return true;
-    current = null;
-    return false;
+    if (id === seq) current = null;
   }
+}
+
+/**
+ * Réponse enregistrée du test micro : dite à la radio comme en course (bips, filtre, volume,
+ * sortie audio), dans toutes les langues. `false` : pas de piste à jour, à l'appelant de la dire.
+ */
+export async function playFirstRunReply(clip: FirstRunReply, lang: string, text: string): Promise<boolean> {
+  stopOnboardingNarration();
+  const id = seq;
+  const recordedAudio = await loadTourRecording(clip, lang, text);
+  if (id !== seq) return true;
+  if (!recordedAudio) return false;
+  replyOnAir = true;
+  announce(text, lang, () => (replyOnAir = false), { localOnly: true, recordedAudio });
+  return true;
 }

@@ -7,14 +7,14 @@
  * - « Rival de la semaine » : duel hebdomadaire avec un pilote de rythme proche (inscription
  *   volontaire, partage communautaire requis).
  */
-import { classLabel } from "@/lib/staticData";
+import { classLabel, courseName, isUnofficialTrack } from "@/lib/staticData";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Car, ChevronDown, ChevronRight, Flag, Info, Loader2, Package, Route, Swords, Tag, Target, Trophy, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FilterField } from "@/components/FilterField";
+import { FilterField, trackItems } from "@/components/FilterField";
 import { Tile } from "@/components/StatTile";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -75,8 +75,7 @@ function Busy() {
   );
 }
 
-const layoutName = (l: { track: string; track_course: string }) =>
-  l.track_course && l.track_course !== l.track ? l.track_course : l.track;
+const layoutName = (l: { track: string; track_course: string }) => courseName(l.track, l.track_course);
 
 // Même présentation que le tableau « Ma position » (Classement.tsx) : lignes compactes,
 // zébrées, en-têtes contrastés, bloc « performance » teinté. Constantes recopiées ici
@@ -106,12 +105,12 @@ function trackOptions(rows: { track: string; track_course: string }[], fTrack: s
   const uniq = (v: string[]) => [...new Set(v)].sort((a, b) => a.localeCompare(b));
   return {
     tracks: uniq(rows.map((r) => r.track)),
-    courses: uniq(rows.filter((r) => !fTrack || r.track === fTrack).map((r) => r.track_course)),
+    courses: uniq(rows.filter((r) => !fTrack || r.track === fTrack).map(layoutName)),
   };
 }
 
 const matches = (r: { track: string; track_course: string }, fTrack: string, fCourse: string) =>
-  (!fTrack || r.track === fTrack) && (!fCourse || r.track_course === fCourse);
+  (!fTrack || r.track === fTrack) && (!fCourse || layoutName(r) === fCourse);
 
 /** Filtres Circuit + Tracé, partagés par les deux onglets. */
 function TrackFilters({
@@ -138,15 +137,15 @@ function TrackFilters({
           setFTrack(v);
           setFCourse("");
         }}
-        options={[{ value: "", label: t("sessions.allTracks") }, ...opts.tracks.map((v) => ({ value: v, label: v }))]}
+        options={trackItems(opts.tracks, t("sessions.allTracks"), t("trackMods.introTitle"))}
       />
-      {opts.courses.length > 0 && (
+      {opts.courses.length > (isUnofficialTrack(fTrack) ? 1 : 0) && (
         <FilterField
           icon={Route}
           label={t("sessions.fLayout")}
           value={fCourse}
           onChange={setFCourse}
-          options={[{ value: "", label: t("sessions.allLayouts") }, ...opts.courses.map((v) => ({ value: v, label: v }))]}
+          options={trackItems(opts.courses, t("sessions.allLayouts"), t("trackMods.introTitle"))}
         />
       )}
     </>
@@ -362,16 +361,16 @@ function ComboPicker({
               <button
                 type="button"
                 onClick={() => onPick(l)}
-                aria-current={current && matches(l, current.track, current.track_course) ? "true" : undefined}
+                aria-current={current && matches(l, current.track, layoutName(current)) ? "true" : undefined}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5",
-                  current && matches(l, current.track, current.track_course) && "border-primary/50 bg-primary/10 font-semibold",
+                  current && matches(l, current.track, layoutName(current)) && "border-primary/50 bg-primary/10 font-semibold",
                 )}
               >
                 <TrackFlag track={l.track} className="h-3 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{layoutName(l)}</span>
-                  {l.track_course !== l.track && <span className="block truncate text-[11px] text-muted-foreground">{l.track}</span>}
+                  {layoutName(l) !== l.track && <span className="block truncate text-[11px] text-muted-foreground">{l.track}</span>}
                 </span>
                 {l.leader && (
                   <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={t("insights.pickLeader")}>
@@ -423,7 +422,7 @@ function LayoutRanking({
         <span className="text-xs text-muted-foreground contrast:normal-case contrast:tracking-normal contrast:text-foreground">
           {layoutName(layout)}
         </span>
-        {layout.track_course !== layout.track && <span className="truncate text-[11px] text-muted-foreground">{layout.track}</span>}
+        {layoutName(layout) !== layout.track && <span className="truncate text-[11px] text-muted-foreground">{layout.track}</span>}
       </div>
       <div className="p-3 pb-0">
         <ListHead
@@ -525,8 +524,8 @@ function SingleCarTable({ rows }: { rows: PublicCombo[] }) {
                       {r.track}
                     </span>
                   </TableCell>
-                  <TableCell className={cn(CELL, "truncate text-muted-foreground")} title={r.track_course}>
-                    {r.track_course}
+                  <TableCell className={cn(CELL, "truncate text-muted-foreground")} title={layoutName(r)}>
+                    {layoutName(r)}
                   </TableCell>
                   <TableCell className={cn(CELL, "truncate")} title={r.best_car}>
                     <span className="inline-flex items-center gap-2">
@@ -584,7 +583,7 @@ function CarMatrix({ view }: { view: IndexView }) {
                 <TableHead
                   key={`${l.track}|${l.track_course}`}
                   className={cn(HEAD, "text-right", i === 0 && GROUP_SEP)}
-                  title={l.track_course !== l.track ? `${l.track} — ${l.track_course}` : l.track}
+                  title={layoutName(l) !== l.track ? `${l.track} — ${l.track_course}` : l.track}
                 >
                   {/* Nom complet sur deux lignes au plus (plus de « Autodromo E… »). */}
                   <span className="ml-auto flex min-w-[96px] max-w-[130px] items-start justify-end gap-1 whitespace-normal text-right leading-tight">
@@ -712,7 +711,7 @@ function CarDetail({
                   <TrackFlag track={r.l.track} className="h-3 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{layoutName(r.l)}</span>
-                    {r.l.track_course !== r.l.track && <span className="block truncate text-[11px] text-muted-foreground">{r.l.track}</span>}
+                    {layoutName(r.l) !== r.l.track && <span className="block truncate text-[11px] text-muted-foreground">{r.l.track}</span>}
                   </span>
                 </span>
                 <span className={cn("text-center font-mono font-bold", r.pos === 1 ? "text-primary" : "text-muted-foreground")}>
@@ -807,7 +806,7 @@ export function CarIndexTab() {
   // filtrée et ressort dans le classement du tracé.
   const pickLayout = (l: { track: string; track_course: string }) => {
     setFTrack(l.track);
-    setFCourse(l.track_course);
+    setFCourse(layoutName(l));
   };
   // Clic sur une voiture : sa fiche (la classe suit, en vue toutes classes) ; le filtre
   // circuit est levé pour montrer tous ses tracés.
@@ -1124,8 +1123,8 @@ export function PatchTab() {
                           {c.track}
                         </span>
                       </TableCell>
-                      <TableCell className={cn(CELL, "truncate text-muted-foreground")} title={c.track_course}>
-                        {c.track_course}
+                      <TableCell className={cn(CELL, "truncate text-muted-foreground")} title={layoutName(c)}>
+                        {layoutName(c)}
                       </TableCell>
                       <TableCell className={CELL}>
                         <ClassBadge carClass={c.car_class} size="sm" />

@@ -8,25 +8,30 @@
  * - Transparence : aperçu exact d'un envoi ; suppression réelle des données du serveur.
  * - « Rester anonyme » est décoché par défaut (décision mainteneur 2026-09-27) : le nom LMU
  *   qui sera affiché est écrit en clair sur l'écran d'activation, avec la case juste à côté.
- * - `CommunityInvite` : la même fenêtre, proposée au lancement puis une seule fois après
- *   un record personnel. Rien n'est partagé tant que le joueur n'a pas cliqué « Activer
+ * - `CommunityInvite` : la même fenêtre, proposée avant la visite guidée (premier lancement,
+ *   mise à jour ; D-88), puis une seule fois après un record personnel. Rien n'est partagé tant que le joueur n'a pas cliqué « Activer
  *   le partage » (consentement explicite) : le bouton est seulement mis en avant.
  */
 import { HelpTip } from "@/components/ui/tooltip";
 import { useBriefingSetting } from "@/lib/briefing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, AlertTriangle, Trophy, Link2 } from "lucide-react";
+import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, AlertTriangle, Trophy, Link2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal as ModalShell, ModalBody, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
-import { community, isTauri, type CommunityLeaderboard, type CommunityPosition, type CommunityStats, type CommunityStatus, type MyCombo } from "@/lib/api";
-import { cn, formatSector, formatTime } from "@/lib/utils";
+import { community, isTauri, type CommunityPosition, type CommunityStats, type CommunityStatus, type MyCombo } from "@/lib/api";
+import { cn, formatTime } from "@/lib/utils";
 import { ClassBadge } from "@/components/ClassBadge";
 import { TrackFlag } from "@/components/TrackFlag";
 import { gapTone } from "@/lib/gapTone";
 import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
+import { useWhatsNewStore } from "@/stores/whatsNew";
+import { useShareInviteStore } from "@/stores/shareInvite";
+import { hasOnboardingClip, narrateOnboarding, stopOnboardingNarration } from "@/lib/onboardingNarration";
+import { setTourVoiceEnabled, tourVoiceEnabled } from "@/lib/tourNarration";
+import { INVITE_ROUND, nextInvite, type InviteState } from "@/lib/shareInvite";
 import { confirmDialog, toast, toastError, toastSuccess } from "@/stores/dialogs";
 import { classLabel } from "@/lib/staticData";
 
@@ -35,18 +40,21 @@ function Modal({
   title,
   onClose,
   speech = true,
+  actions,
   children,
 }: {
   title: string;
   onClose: () => void;
   speech?: boolean;
+  /** Boutons de l'en-tête, avant la croix. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <ModalShell label={title} onClose={onClose} speech={speech} className="p-4">
       <ModalCard size="md" className="max-w-2xl">
-        <ModalHeader icon={Trophy} title={title} onClose={onClose} closeLabel={t("coach.close")} />
+        <ModalHeader icon={Trophy} title={title} actions={actions} onClose={onClose} closeLabel={t("coach.close")} />
         <ModalBody className="p-5">{children}</ModalBody>
       </ModalCard>
     </ModalShell>
@@ -403,18 +411,11 @@ export function CommunitySettings() {
 
 type DialogVariant = "settings" | "invite" | "record";
 
-type Sectors = [number, number, number];
-
-/** Les trois secteurs d'un tour, ou `null` s'il en manque un. */
-const sectorsOf = (s1?: number | null, s2?: number | null, s3?: number | null): Sectors | null =>
-  s1 && s2 && s3 && s1 > 0 && s2 > 0 && s3 > 0 ? [s1, s2, s3] : null;
-
 /** « Voici la place que vous auriez » : le bénéfice du partage, montré avant l'activation. */
 function Teaser({ combo }: { combo: MyCombo | null }) {
   const { t } = useTranslation();
   const [pos, setPos] = useState<CommunityPosition | null>(null);
   const [drivers, setDrivers] = useState<number | null>(null);
-  const [leaderSectors, setLeaderSectors] = useState<Sectors | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -423,14 +424,6 @@ function Teaser({ combo }: { combo: MyCombo | null }) {
       community
         .get<CommunityPosition>("combos/position", { ...q, time: combo.best })
         .then((p) => alive && setPos(p))
-        .catch(() => {});
-      // Secteurs du 1er, même périmètre que la place ci-dessus.
-      community
-        .get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 1, offset: 0 })
-        .then((l) => {
-          const r = l?.rows[0];
-          if (alive && r) setLeaderSectors(sectorsOf(r.s1, r.s2, r.s3));
-        })
         .catch(() => {});
     }
     community
@@ -444,9 +437,9 @@ function Teaser({ combo }: { combo: MyCombo | null }) {
 
   if (combo && pos && pos.drivers > 0) {
     const record = combo.best - pos.gap_best;
-    const sectors = sectorsOf(combo.best_s1, combo.best_s2, combo.best_s3);
     return (
-      <div className="mb-4 rounded-lg border border-border bg-muted/40 p-3">
+      <div className="mb-4 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3">
+        <p className="mb-2 text-xs font-semibold text-sky-700 dark:text-sky-300">{t("community.inviteExample")}</p>
         <p className="flex items-center gap-2 text-sm font-semibold">
           <TrackFlag track={combo.track} className="h-4 w-auto shrink-0 rounded-[2px] ring-1 ring-black/10" />
           <span className="min-w-0 truncate">{combo.track_course}</span>
@@ -455,44 +448,21 @@ function Teaser({ combo }: { combo: MyCombo | null }) {
         {/* Place, temps et écart au 1er : mêmes couleurs que la page Classements. */}
         <div className="mt-2 flex flex-wrap items-end gap-x-8 gap-y-2">
           <span>
-            <span className="block text-xs text-muted-foreground">{t("leaderboard.meTitle")}</span>
+            <span className="block text-xs text-muted-foreground">{t("community.invitePlace")}</span>
             <span className="text-2xl font-extrabold leading-none text-primary">{pos.rank}</span>
-            <span className="text-sm text-muted-foreground"> / {pos.drivers}</span>
+            <span className="text-sm text-muted-foreground"> {t("community.inviteDrivers", { count: pos.drivers })}</span>
           </span>
           <span>
-            <span className="block text-xs text-muted-foreground">{t("leaderboard.lbTime")}</span>
-            <span className="font-mono text-lg font-bold text-emerald-500">{formatTime(combo.best)}</span>
+            <span className="block text-xs text-muted-foreground">{t("community.inviteLap")}</span>
+            <span className="font-mono text-lg font-bold text-emerald-700 dark:text-emerald-500">{formatTime(combo.best)}</span>
           </span>
           {pos.rank > 1 && record > 0 && (
             <span>
-              <span className="block text-xs text-muted-foreground">{t("leaderboard.lbGap")}</span>
+              <span className="block text-xs text-muted-foreground">{t("community.inviteGap")}</span>
               <span className={cn("font-mono text-lg", gapTone(pos.gap_best / record))}>+{pos.gap_best.toFixed(3)}</span>
             </span>
           )}
         </div>
-        {/* Secteurs de ce tour, avec l'écart à ceux du 1er. */}
-        {sectors && (
-          <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-2">
-            {sectors.map((s, k) => {
-              const gap = leaderSectors && pos.rank > 1 ? s - leaderSectors[k] : null;
-              return (
-                <span key={k}>
-                  <span className="block text-xs text-muted-foreground">S{k + 1}</span>
-                  <span className="font-mono text-sm font-semibold">{formatSector(s)}</span>
-                  {gap != null && (
-                    <span
-                      className={cn("ml-2 font-mono text-xs", gapTone(record > 0 ? (gap * 3) / record : 0))}
-                      title={t("leaderboard.sectorGapTip", { s: k + 1 })}
-                    >
-                      {gap <= 0 ? "−" : "+"}
-                      {Math.abs(gap).toFixed(3)}
-                    </span>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        )}
       </div>
     );
   }
@@ -618,6 +588,47 @@ const steamError = (t: (k: string) => string, status: string) =>
  * Configuration, où se trouve aussi l'aperçu exact d'un envoi.
  * N'active rien tant que le joueur n'a pas cliqué « Activer le partage ».
  */
+/**
+ * Explication de l'invitation, dite par l'ingénieur (demande de Cris, 2026-12-17) : piste livrée
+ * avec l'app, même préférence que la voix de l'accueil. Langue sans piste : ni voix ni bouton.
+ */
+function useInviteVoice(active: boolean) {
+  const { t, i18n } = useTranslation();
+  const text = t("onboardingVoice.shareInvite");
+  const lang = i18n.language;
+  const [available, setAvailable] = useState(false);
+  const [on, setOn] = useState(tourVoiceEnabled);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    void hasOnboardingClip("shareInvite", lang, text).then((ok) => alive && setAvailable(ok));
+    return () => {
+      alive = false;
+    };
+  }, [active, lang, text]);
+  useEffect(() => {
+    if (!active || !available || !on) return;
+    void narrateOnboarding("shareInvite", lang, text);
+    return stopOnboardingNarration;
+  }, [active, available, on, lang, text]);
+  const label = t(on ? "tour.voiceOn" : "tour.voiceOff");
+  return available ? (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-8 w-8"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        setTourVoiceEnabled(!on);
+        setOn(!on);
+      }}
+    >
+      {on ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4" />}
+    </Button>
+  ) : null;
+}
+
 function ActivateDialog({
   status,
   variant = "settings",
@@ -642,12 +653,14 @@ function ActivateDialog({
   const activateRef = useRef<HTMLButtonElement>(null);
   // Connexion Steam obligatoire : elle crée l'identité, ou reprend celle du compte Steam.
   const steam = useSteamLogin();
+  const voiceButton = useInviteVoice(variant === "invite");
 
   useEffect(() => {
     if (invite) activateRef.current?.focus();
   }, [invite]);
 
   const activate = async () => {
+    stopOnboardingNarration();
     setBusy(true);
     try {
       // Rien ne part sans lien Steam : connexion d'abord (sauf installation déjà liée).
@@ -683,28 +696,30 @@ function ActivateDialog({
 
   return (
     <>
-      <Modal title={title} onClose={onClose} speech={false}>
+      <Modal title={title} onClose={onClose} speech={false} actions={voiceButton}>
         {variant === "record" && combo && (
           <p className="mb-3 text-sm font-semibold">
             {t("community.recordHook", { time: formatTime(combo.best), track: combo.track_course, cls: classLabel(combo.car_class) })}
           </p>
         )}
+        {/* Courte exprès (D-88, point 7) : à quoi ça sert et la place du joueur. */}
+        {invite && <p className="mb-4 text-sm">{t("community.inviteWhy")}</p>}
         {invite && <Teaser combo={combo} />}
-        <p className="text-sm text-muted-foreground">{t("community.activateIntro")}</p>
+        {!invite && <p className="text-sm text-muted-foreground">{t("community.activateIntro")}</p>}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
-          <span className="text-sm">
-            <span className="text-muted-foreground">{t("community.nameAs")}</span>{" "}
-            <b>{anon ? t("community.anonPending") : playerName}</b>
-          </span>
-          {/* Anonymat : seulement depuis la Configuration (demande de Cris, 2026-12-15). */}
-          {!invite && (
+        {/* Nom affiché et anonymat : seulement depuis la Configuration (demandes de Cris, 15 et 16/12). */}
+        {!invite && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
+            <span className="text-sm">
+              <span className="text-muted-foreground">{t("community.nameAs")}</span>{" "}
+              <b>{anon ? t("community.anonPending") : playerName}</b>
+            </span>
             <label className="flex items-center gap-2 text-sm">
               {t("community.anonymous")}
               <Switch checked={anon} onCheckedChange={setAnon} />
             </label>
-          )}
-        </div>
+          </div>
+        )}
 
         {steam.waiting && (
           <p className="mt-3 flex items-center gap-2 text-xs font-medium">
@@ -718,14 +733,7 @@ function ActivateDialog({
 
         <div className="mt-4 flex justify-end">
           <div className="flex items-center gap-2">
-            <Button
-              variant={invite ? "ghost" : "outline"}
-              size="sm"
-              className={invite ? "text-muted-foreground" : undefined}
-              onClick={onClose}
-            >
-              {t("community.later")}
-            </Button>
+            {/* Partager d'abord, « Plus tard » ensuite (Cris, 2026-12-16). */}
             <Button
               ref={activateRef}
               size={invite ? "default" : "sm"}
@@ -740,6 +748,13 @@ function ActivateDialog({
                   ? t("community.activate")
                   : t("community.activateSteam")}
             </Button>
+            <Button
+              variant="outline"
+              size={invite ? "default" : "sm"}
+              onClick={onClose}
+            >
+              {t("community.later")}
+            </Button>
           </div>
         </div>
       </Modal>
@@ -747,14 +762,7 @@ function ActivateDialog({
   );
 }
 
-/**
- * Suivi de l'invitation (localStorage) :
- * - absent → invitation au lancement ;
- * - `record` → « Plus tard » a été choisi : on garde la photo des meilleurs tours et on
- *   repropose **une seule fois**, dès qu'un de ces temps est battu ;
- * - `done` → plus jamais (le réglage reste dans Configuration → Communauté).
- */
-type InviteState = { stage: "record" | "done"; bests?: Record<string, number> };
+/** Suivi de l'invitation sur ce PC (`lib/shareInvite.ts`). */
 const INVITE_KEY = "lmu.communityInvite";
 const comboKey = (c: MyCombo) => `${c.track}|${c.track_course}|${c.car_class}`;
 
@@ -774,55 +782,78 @@ interface InviteShow {
   combos: MyCombo[];
 }
 
-/** Invitation au partage : au lancement, puis une seule fois après un record personnel. */
+/**
+ * Invitation au partage : avant la visite guidée quand elle est due (`useShareInviteStore`), sinon au
+ * lancement ; puis une seule fois après un record personnel. Sans rien à proposer, elle passe la main.
+ */
 export function CommunityInvite({ blocked }: { blocked: boolean }) {
   const { t } = useTranslation();
   const playerName = useAppStore((s) => s.playerName);
   const dataVersion = useAppStore((s) => s.dataVersion);
   const tourOpen = useTourStore((s) => s.open);
+  const tourPending = useWhatsNewStore((s) => s.tourPending);
+  const due = useShareInviteStore((s) => s.due);
   const [show, setShow] = useState<InviteShow | null>(null);
 
   useEffect(() => {
-    if (!isTauri() || blocked || tourOpen || !playerName || show) return;
+    if (blocked || tourOpen || show) return;
+    // Nouveautés et choix de l'ingénieur d'abord : `WhatsNewHost` dit quand c'est son tour.
+    if (tourPending && !due) return;
+    const { settle, setOpen } = useShareInviteStore.getState();
     const state = readInvite();
-    if (state?.stage === "done") return;
+    const offer = nextInvite(state);
+    if (!isTauri() || !playerName || !offer) {
+      settle();
+      return;
+    }
+    const open = (s: InviteShow) => {
+      setOpen();
+      setShow(s);
+    };
     let alive = true;
+    // Base locale trop lente à répondre : la visite n'attend pas plus longtemps.
+    const giveUp = due ? setTimeout(settle, 6000) : undefined;
     const id = setTimeout(async () => {
       try {
         const [status, combos] = await Promise.all([community.status(), community.myCombos()]);
         if (!alive) return;
         if (status.enabled || status.registered) {
           writeInvite({ stage: "done" });
+          settle();
           return;
         }
-        if (!state) {
-          setShow({ status, variant: "invite", combo: combos[0] ?? null, combos });
+        if (offer === "invite") {
+          open({ status, variant: "invite", combo: combos[0] ?? null, combos });
           return;
         }
         const pb = combos.find((c) => {
-          const before = state.bests?.[comboKey(c)];
+          const before = state?.bests?.[comboKey(c)];
           return before != null && c.best < before - 0.0005;
         });
-        if (pb) setShow({ status, variant: "record", combo: pb, combos });
+        if (pb) open({ status, variant: "record", combo: pb, combos });
+        else settle();
       } catch {
-        /* service injoignable : on réessaiera au prochain lancement / import */
+        /* lecture impossible : on réessaiera au prochain lancement / import */
+        if (alive) settle();
       }
-    }, state ? 1000 : 2500);
+    }, due ? 0 : offer === "record" ? 1000 : 2500);
     return () => {
       alive = false;
       clearTimeout(id);
+      clearTimeout(giveUp);
     };
-  }, [blocked, tourOpen, playerName, dataVersion, show]);
+  }, [blocked, tourOpen, tourPending, due, playerName, dataVersion, show]);
 
   if (!show || blocked) return null;
 
   const close = (activated: boolean) => {
     if (!activated && show.variant === "invite") {
-      writeInvite({ stage: "record", bests: Object.fromEntries(show.combos.map((c) => [comboKey(c), c.best])) });
+      writeInvite({ stage: "record", round: INVITE_ROUND, bests: Object.fromEntries(show.combos.map((c) => [comboKey(c), c.best])) });
     } else {
       writeInvite({ stage: "done" });
     }
     setShow(null);
+    useShareInviteStore.getState().settle();
   };
 
   return (

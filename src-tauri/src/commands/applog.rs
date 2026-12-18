@@ -419,6 +419,53 @@ fn add_bytes<W: Write + std::io::Seek>(zip: &mut zip::ZipWriter<W>, name: &str, 
     Ok(())
 }
 
+/// Dossier des extraits « annonce fausse » et nombre de fichiers gardés.
+const EXCERPT_DIR: &str = "radio-excerpts";
+const EXCERPT_KEEP: usize = 20;
+/// Taille maximale d'un extrait (90 s de données).
+const EXCERPT_MAX_BYTES: usize = 64 * 1024 * 1024;
+
+/// Extraits présents, du plus ancien au plus récent (le nom porte la date).
+fn excerpt_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Écrit un extrait et ne garde que les `keep` derniers.
+fn write_excerpt(dir: &Path, stamp: &str, content: &str, keep: usize) -> AppResult<PathBuf> {
+    fs::create_dir_all(dir)?;
+    let out = dir.join(format!("annonce-{stamp}.jsonl"));
+    fs::write(&out, content)?;
+    let files = excerpt_files(dir);
+    for old in files.iter().take(files.len().saturating_sub(keep)) {
+        let _ = fs::remove_file(old);
+    }
+    Ok(out)
+}
+
+/// Garde les dernières secondes de données d'une annonce que le pilote a jugée fausse.
+/// Le nom et le dossier sont choisis ici : la fenêtre n'envoie que le contenu.
+#[tauri::command(async)]
+pub fn save_radio_excerpt(app: AppHandle, content: String) -> AppResult<String> {
+    if content.len() > EXCERPT_MAX_BYTES {
+        return Err(AppError::Unsupported("Extrait trop lourd.".to_string()));
+    }
+    let data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(format!("app_data_dir: {e}")))?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%3f").to_string();
+    let out = write_excerpt(&data.join(EXCERPT_DIR), &stamp, &content, EXCERPT_KEEP)?;
+    Ok(out.to_string_lossy().into_owned())
+}
+
 /// Assemble `reports/lmu-report-AAAAMMJJ-HHMMSS.zip` (journaux, config
 /// expurgée, infos système, et en option le dernier enregistrement brut) et
 /// renvoie son chemin absolu.
@@ -447,6 +494,12 @@ pub fn export_report(app: AppHandle, include_replay: bool) -> AppResult<String> 
 
     add_bytes(&mut zip, "config.json", config_json(&app).as_bytes())?;
     add_bytes(&mut zip, "system.txt", system_txt(&app).as_bytes())?;
+
+    // Extraits des annonces jugées fausses (vrais noms des pilotes, sans chat ni identifiant Steam).
+    for p in excerpt_files(&data.join(EXCERPT_DIR)).into_iter().rev().take(5) {
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        add_file(&mut zip, &format!("{EXCERPT_DIR}/{name}"), &p)?;
+    }
 
     if include_replay {
         if let Some(p) = newest_file(&data.join("replays")).filter(|p| is_inside(p, &data)) {
@@ -548,6 +601,21 @@ mod tests {
         assert_eq!(sanitize(&"é".repeat(3000), FRONT_MSG_MAX).chars().count(), 2000);
         assert_eq!(Level::parse("WARNING"), Level::Warn);
         assert_eq!(Level::parse("bogus"), Level::Info);
+    }
+
+    #[test]
+    fn excerpts_keep_only_the_latest() {
+        let dir = temp_dir("excerpt");
+        for i in 0..5 {
+            write_excerpt(&dir, &format!("2026010{i}-000000000"), "{}", 3).unwrap();
+        }
+        let names: Vec<String> =
+            excerpt_files(&dir).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(
+            names,
+            ["annonce-20260102-000000000.jsonl", "annonce-20260103-000000000.jsonl", "annonce-20260104-000000000.jsonl"]
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

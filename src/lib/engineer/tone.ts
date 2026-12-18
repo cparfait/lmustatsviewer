@@ -110,12 +110,14 @@ export function getSharedTone(): Tone {
 /**
  * Gabarits d'annonce qui poussent à attaquer : tus quand le ton est `prudent`.
  * (Coach par virage : grip non exploité, trop lent à l'apex, remise des gaz
- * tardive ; cible de classe.)
+ * tardive, roue libre, frein peu appuyé ; cible de classe.)
  */
 export const PUSH_SUFFIXES = new Set([
   "vCornerGripUnused",
   "vCornerOverSlow",
   "vCornerOverSlowUsual",
   "vCornerLateThrottle",
+  "vCornerCoasting",
+  "vCornerBrakeLight",
   "vClassTarget",
 ]);

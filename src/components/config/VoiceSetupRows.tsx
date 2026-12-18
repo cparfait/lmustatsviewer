@@ -450,7 +450,7 @@ export function FirstNameField({
   );
   return (
     <div className="space-y-1.5">
-      <div className={cn("grid gap-x-3 gap-y-2", split && "sm:grid-cols-2")}>
+      <div className={cn("grid items-end gap-x-3 gap-y-2", split && "sm:grid-cols-2")}>
         <div className="space-y-1">
           <label className="text-sm font-medium flex flex-wrap items-center gap-x-1.5" htmlFor="cfg-first-name">
             {t("config.firstName")}

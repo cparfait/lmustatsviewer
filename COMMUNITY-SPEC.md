@@ -321,7 +321,10 @@ config `mockups` de `.claude/launch.json`).
   en connaissance de cause, qui constitue l'action.
   **Modifié le 2026-12-15 (Cris, D-83 §7)** : dans l'invitation au lancement, le nom reste en clair
   mais « Rester anonyme » n'y figure plus ; la phrase d'accord renvoie à la Configuration.
-- **Invitation** : une carte unique après la mise à jour, refusable, jamais relancée.
+  **Modifié le 2026-12-16 (Cris, D-88 §7)** : ni le nom ni la phrase d'accord n'y figurent plus ; ils
+  restent dans la Configuration. La phrase du haut annonce le nom, le pays et l'avatar Steam rendus publics.
+- **Invitation** : avant la visite guidée, refusable ; une seule relance, après un record personnel.
+  **Modifié le 2026-12-16 (Cris, D-88)** : reproposée une fois avec la 1.0.11 après un « Plus tard ».
 - **Envoi** : file locale (`community_outbox` ou colonne `sent_at`) alimentée après chaque
   indexation (même point que `dataVersion`), lots en arrière-plan avec `Content-Digest`,
   reprise avec backoff ; une session n'est « envoyée » que si l'accusé `received` la cite

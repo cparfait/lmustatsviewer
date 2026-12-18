@@ -176,6 +176,12 @@ export function voiceKeyForDiag(
     }
     case "entry-too-fast":
       return { suffix: "vCornerEntryFast", vars: { n } };
+    case "throttle-dip":
+      return { suffix: "vCornerThrottleDip", vars: { n } };
+    case "coasting":
+      return { suffix: "vCornerCoasting", vars: { n } };
+    case "brake-light":
+      return { suffix: "vCornerBrakeLight", vars: { n } };
     case "late-throttle":
       return { suffix: "vCornerLateThrottle", vars: { n } };
     case "grip-unused":

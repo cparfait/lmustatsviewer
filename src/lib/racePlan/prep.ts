@@ -61,6 +61,8 @@ export interface PrepMeasures {
   fuelX1?: true;
   /** Usure du pneu le plus sollicité (% de gomme / tour). */
   wearPerLap?: number;
+  /** Usure de chaque roue (AVG, AVD, ARG, ARD), en x1 ; absente tant que les quatre ne sont pas mesurées. */
+  wearWheels?: number[];
   /** Perte d'un arrêt complet (s). */
   pitLossS?: number;
 }
@@ -85,6 +87,8 @@ export function mergeMeasures(prev: PrepMeasures | undefined, x: PrepMeasures): 
   for (const k of ["fuelPerLap", "fuelCap", "energyPerLap", "wearPerLap", "pitLossS"] as const) {
     if (pos(x[k])) out[k] = x[k];
   }
+  const wheels = x.wearWheels;
+  if (wheels?.length === 4 && wheels.every(pos) && !wheels.every((v, i) => v === out.wearWheels?.[i])) out.wearWheels = wheels;
   // Toute conso écrite ici est en x1 (contrat de l'appelant) : on marque l'unité.
   if (pos(x.fuelPerLap) || pos(x.energyPerLap)) out.fuelX1 = true;
   const keys = new Set([...Object.keys(prev ?? {}), ...Object.keys(out)]) as Set<keyof PrepMeasures>;
@@ -112,6 +116,30 @@ export function fuelAtMult(m: PrepMeasures | undefined, mult: number | null | un
     fuelPerLap: m.fuelPerLap ? m.fuelPerLap * k : undefined,
     energyPerLap: m.energyPerLap ? Math.min(1, m.energyPerLap * k) : undefined,
   };
+}
+
+/**
+ * Usure des essais (% de gomme / tour) ramenée au multiplicateur d'usure de la séance
+ * visée (x1 si inconnu). `wheels` manque si les quatre roues n'ont pas été mesurées.
+ */
+export function wearAtMult(m: PrepMeasures | undefined, mult: number | null | undefined): { perLap?: number; wheels?: number[] } {
+  if (!m?.wearPerLap) return {};
+  const k = sessionMult(mult);
+  // Roues d'une mesure plus ancienne que le pneu le plus usé : ne pas mélanger les deux.
+  const same = m.wearWheels?.length === 4 && Math.abs(Math.max(...m.wearWheels) - m.wearPerLap) < 1e-6;
+  return { perLap: m.wearPerLap * k, wheels: same ? m.wearWheels!.map((v) => v * k) : undefined };
+}
+
+/**
+ * Usure par roue de la feuille : les quatre roues mesurées (`wheels`, « 1.2;0.9;1;0.8 »)
+ * tant que la valeur affichée est bien la plus forte des quatre ; sinon (valeur tapée à
+ * la main) la même usure partout.
+ */
+export function sheetWear(perLap: number | null, wheels: string | undefined): number[] | null {
+  if (!(perLap != null && perLap > 0)) return null;
+  const w = (wheels ?? "").split(";").map(Number);
+  if (w.length === 4 && w.every((v) => v > 0) && Math.abs(Math.max(...w) - perLap) < 1e-6) return w;
+  return [perLap, perLap, perLap, perLap];
 }
 
 /**

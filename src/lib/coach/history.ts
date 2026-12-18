@@ -32,12 +32,18 @@ export interface CornerPass {
   dt: number;
   /** Passage « sous le seuil » (aucun diagnostic de rythme retenu). */
   success: boolean;
+  /** Point de freinage (m depuis la ligne) ; null : virage passé sans freiner. */
+  brake: number | null;
+  /** Vitesse à la corde (km/h) ; null si non mesurée. */
+  vmin: number | null;
 }
 
 /** Accumulateur d'un virage sur la session courante. */
 interface CornerAcc {
   n: number;
   dts: number[];
+  brakes: number[];
+  vmins: number[];
   successes: number;
   total: number;
 }
@@ -73,6 +79,8 @@ export function passFromResult(
     n: m.n,
     dt: m.dtVsRef,
     success: result.kind === "none",
+    brake: !m.noBrake && isFinite(m.brakeDist) ? m.brakeDist : null,
+    vmin: isFinite(m.vmin) && m.vmin > 0 ? m.vmin : null,
   };
 }
 
@@ -80,11 +88,13 @@ export function passFromResult(
 export function recordPass(st: SessionHistoryState, pass: CornerPass): void {
   let a = st.corners.get(pass.corner_uid);
   if (!a) {
-    a = { n: pass.n, dts: [], successes: 0, total: 0 };
+    a = { n: pass.n, dts: [], brakes: [], vmins: [], successes: 0, total: 0 };
     st.corners.set(pass.corner_uid, a);
   }
   a.n = pass.n; // identité stable par uid ; on garde le dernier numéro vu
   a.dts.push(pass.dt);
+  if (pass.brake != null) a.brakes.push(pass.brake);
+  if (pass.vmin != null) a.vmins.push(pass.vmin);
   a.total++;
   if (pass.success) a.successes++;
 }
@@ -139,6 +149,10 @@ export interface CornerSessionStat {
   /** [0,1]. */
   successRate: number;
   bestDt: number;
+  /** Point de freinage médian (m) ; null sous 3 freinages mesurés. */
+  brakeM: number | null;
+  /** Vitesse médiane à la corde (km/h) ; null sous 3 mesures. */
+  vmin: number | null;
 }
 
 /**
@@ -159,6 +173,8 @@ export function summarizeSession(
       iqrDt: iqr(a.dts),
       successRate: a.successes / a.total,
       bestDt: Math.min(...a.dts),
+      brakeM: a.brakes.length >= MIN_PASSES ? median(a.brakes) : null,
+      vmin: a.vmins.length >= MIN_PASSES ? median(a.vmins) : null,
     });
   }
   out.sort((x, y) => x.n - y.n);
@@ -176,6 +192,8 @@ export function toHistoryRows(stats: CornerSessionStat[]): CornerHistoryRow[] {
     iqr_dt: s.iqrDt,
     success_rate: s.successRate,
     best_dt: s.bestDt,
+    brake_m: s.brakeM,
+    vmin: s.vmin,
   }));
 }
 
@@ -197,6 +215,9 @@ export interface CornerProgress {
   trend: number;
   /** Δt médian de la session précédente (gain session-à-session) ; `null` si < 2. */
   prevMedianDt: number | null;
+  /** Point de freinage médian (m) et vitesse à la corde (km/h) de la dernière session, si mesurés. */
+  latestBrakeM: number | null;
+  latestVmin: number | null;
 }
 
 /** Pente OLS de `ys` sur l'indice 0..n-1. 0 si < 2 points. */
@@ -246,8 +267,44 @@ export function buildProgression(rows: CornerHistoryRow[]): CornerProgress[] {
       latestSuccessRate: last.success_rate,
       trend: slope(window),
       prevMedianDt: prev ? prev.median_dt : null,
+      latestBrakeM: last.brake_m ?? null,
+      latestVmin: last.vmin ?? null,
     });
   }
   out.sort((x, y) => x.n - y.n);
+  return out;
+}
+
+// ── Virage par virage contre la dernière fois ─────────────────────────────────
+
+/** Écart au-delà duquel deux points de freinage ne sont pas le même virage (m). */
+const BRAKE_DELTA_MAX_M = 150;
+
+/** Un virage de cette séance comparé à la dernière enregistrée (même circuit, même voiture). */
+export interface CornerCompare {
+  corner_uid: string;
+  n: number;
+  /** Point de freinage (m) : > 0 = plus tard qu'avant ; null si non comparable. */
+  brakeM: number | null;
+  /** Vitesse à la corde (km/h) : > 0 = plus vite qu'avant ; null si non comparable. */
+  apexKmh: number | null;
+  /** Temps dans le virage (s) : < 0 = plus rapide qu'avant. */
+  dt: number;
+}
+
+/** Compare chaque virage mesuré aux médianes de la dernière session enregistrée. */
+export function compareCorners(stats: CornerSessionStat[], progress: CornerProgress[]): CornerCompare[] {
+  const byUid = new Map(progress.map((p) => [p.corner_uid, p] as const));
+  const out: CornerCompare[] = [];
+  for (const s of stats) {
+    const p = byUid.get(s.corner_uid);
+    if (!p) continue;
+    const brake = s.brakeM != null && p.latestBrakeM != null ? s.brakeM - p.latestBrakeM : null;
+    const brakeM = brake != null && Math.abs(brake) <= BRAKE_DELTA_MAX_M ? brake : null;
+    const apexKmh = s.vmin != null && p.latestVmin != null ? s.vmin - p.latestVmin : null;
+    // Séance d'avant enregistrée sans ces mesures (version plus ancienne) : rien à comparer.
+    if (brakeM == null && apexKmh == null) continue;
+    out.push({ corner_uid: s.corner_uid, n: s.n, brakeM, apexKmh, dt: s.medianDt - p.latestMedianDt });
+  }
   return out;
 }

@@ -89,7 +89,7 @@ function highlight(label: string, words: string[]): ReactNode {
 export function ConfigSearch({
   onPick,
 }: {
-  onPick: (r: { cat: Exclude<CatId, "home">; label: string; expert: boolean }) => void;
+  onPick: (r: { cat: Exclude<CatId, "home">; label: string }) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [q, setQ] = useState("");
@@ -179,7 +179,7 @@ export function ConfigSearch({
           }
           const r = list[active] ?? list[0];
           if (e.key === "Enter" && r) {
-            onPick({ cat: r.cat, label: r.label, expert: !!r.expert });
+            onPick({ cat: r.cat, label: r.label });
             close();
           }
         }}
@@ -231,7 +231,7 @@ export function ConfigSearch({
                         type="button"
                         onMouseEnter={() => setActive(i)}
                         onClick={() => {
-                          onPick({ cat: r.cat, label: r.label, expert: !!r.expert });
+                          onPick({ cat: r.cat, label: r.label });
                           close();
                         }}
                         className={`mt-0.5 flex w-full items-center gap-2 rounded-md border-l-2 py-1.5 pl-7 pr-2.5 text-left text-sm transition-colors ${

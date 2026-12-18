@@ -18,6 +18,7 @@ import { run as runRest } from "./suites/rest.suite";
 import { run as runMaps } from "./suites/maps.suite";
 import { run as runStrategy } from "./suites/strategy.suite";
 import { run as runPlan } from "./suites/plan.suite";
+import { run as runSavedPlans } from "./suites/savedPlans.suite";
 import { run as runVoice } from "./suites/voice.suite";
 import { run as runVeille } from "./suites/veille.suite";
 import { run as runRace } from "./suites/race.suite";
@@ -72,6 +73,9 @@ import { run as runSlavicRouter } from "./suites/slavicRouter.suite";
 import { run as runDutchRouter } from "./suites/dutchRouter.suite";
 import { run as runSlavicAi } from "./suites/slavicAi.suite";
 import { run as runDutchAi } from "./suites/dutchAi.suite";
+import { run as runFiveIdeas } from "./suites/fiveIdeas.suite";
+import { run as runLiveCoach } from "./suites/liveCoach.suite";
+import { run as runRadioHabits } from "./suites/radioHabits.suite";
 
 runPure();
 runCoach();
@@ -85,6 +89,7 @@ runRest();
 runMaps();
 runStrategy();
 runPlan();
+runSavedPlans();
 runRace();
 runPostRace();
 runWhatsNew();
@@ -139,6 +144,9 @@ void (async () => {
   await runRadioFlow();
   await runAskReplay();
   await runDriverAsks();
+  await runFiveIdeas();
+  await runLiveCoach();
+  await runRadioHabits();
   runVeille();
   report();
   // Minuteries de fond des modules (compteur de la voix en ligne) : inutile d'attendre.

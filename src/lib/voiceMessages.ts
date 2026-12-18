@@ -391,6 +391,10 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vDebriefBestStops", vars: ["time", "n"], sample: { time: "1:52.3", n: 2 } },
       { key: "vDebriefBestStop1", vars: ["time"], sample: { time: "1:52.3" } },
       { key: "vDebriefEnd", vars: [] },
+      // Prévisions d'arrêt des rivaux, vérifiées (`callCheck.ts`).
+      { key: "vCallMissBehind", vars: ["name"], sample: { name: "Vanthoor" } },
+      { key: "vCallMissFront", vars: ["name"], sample: { name: "Vanthoor" } },
+      { key: "vCallsRight", vars: ["n"], sample: { n: 3 } },
       { key: "vDebriefDnf", vars: [] },
       { key: "vDebriefDq", vars: [] },
       // Accueil au circuit (début de session hors course).
@@ -450,6 +454,9 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vCornerLateThrottle", vars: ["n"], sample: { n: 9 } },
       { key: "vCornerGripUnused", vars: ["n"], sample: { n: 4 } },
       { key: "vCornerNoTrail", vars: ["n"], sample: { n: 2 } },
+      { key: "vCornerThrottleDip", vars: ["n"], sample: { n: 5 } },
+      { key: "vCornerCoasting", vars: ["n"], sample: { n: 4 } },
+      { key: "vCornerBrakeLight", vars: ["n"], sample: { n: 1 } },
       // Trajectoire (line.ts) : {{d}} = mètres d'écart à la réf (corde, sortie).
       { key: "vCornerMissedApex", vars: ["n", "d"], sample: { n: 4, d: 2 } },
       { key: "vCornerExitUnused", vars: ["n", "d"], sample: { n: 4, d: 3 } },
@@ -476,10 +483,15 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
         vars: ["n", "d", "made", "total"],
         sample: { n: 3, d: 2, made: 8, total: 10 },
       },
+      { key: "vReportCompare", vars: ["n", "what"], sample: { n: 4, what: "+8 m, +3 km/h" } },
       { key: "vReportChantierPace", vars: ["n"], sample: { n: 9 } },
       { key: "vReportChantierConsistency", vars: ["n"], sample: { n: 9 } },
       { key: "vReportCap", vars: ["time"], sample: { time: "3:52.0" } },
       { key: "vRecallChantier", vars: ["n"], sample: { n: 9 } },
+      // Suite du rappel, trois passages plus tard (`cornerWork.ts`) : {{d}} dixièmes.
+      { key: "vWorkBetter", vars: ["n", "d"], sample: { n: 9, d: 2 } },
+      { key: "vWorkSame", vars: ["n"], sample: { n: 9 } },
+      { key: "vWorkWorse", vars: ["n", "d"], sample: { n: 9, d: 2 } },
       // Mode Drill §8/§11 (P4.2) : {{n}} = virage, {{c}} = série de passages propres.
       { key: "vDrillNext", vars: ["n"], sample: { n: 3 } },
       { key: "vDrillClean", vars: ["n"], sample: { n: 3 } },

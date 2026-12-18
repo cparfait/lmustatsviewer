@@ -12,7 +12,8 @@
 import type { LiveData, LiveStanding } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
-import { TOPIC_WORDS, quietUntilLap, topicOf } from "./radioTopics";
+import { TOPIC_WORDS, quietUntilLap, topicOf, untilEnd } from "./radioTopics";
+import { asksEveryTime, clampGap, onlyThisSession } from "./radioHabits";
 import { phonetic } from "@/lib/ai/knowledge/corner-names";
 import { damageReport } from "./crashReply";
 import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
@@ -83,6 +84,8 @@ export interface AnswerOpts {
   pressureUnit?: PressureUnit;
   /** Boîte non réglable d'après le setup chargé (`.svm` lu) ; absent : selon la classe. */
   gearFixed?: boolean;
+  /** Langue de la question (« jusqu'à la fin »). */
+  lang?: string;
 }
 
 const inSession = (d: LiveData | null): d is LiveData =>
@@ -1130,6 +1133,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
 
     case "watchCancel": {
       const n = engineer.watches.clear();
+      engineer.habits.keepGapBehind(null);
       return n > 0 ? t("live.spWatchCancel", { count: n }) : t("live.spWatchNone");
     }
 
@@ -1196,11 +1200,15 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       // Un sujet nommé (« ne me parle plus de la météo ») ne coupe que ce sujet ; la
       // sécurité passe toujours. Durée lue : « pendant 3 tours », « jusqu'au 10e tour ».
       const norm = o.norm ?? "";
-      const until = quietUntilLap(norm, p.total_laps) ?? undefined;
+      const lap = quietUntilLap(norm, p.total_laps);
+      // « Jusqu'à la fin » : `Infinity`, levé au damier (régime) ou à la séance suivante (sujet).
+      const end = lap == null && untilEnd(norm, o.lang ?? "fr");
+      const until = end ? Infinity : (lap ?? undefined);
       const topic = topicOf(norm);
       if (topic) {
         engineer.policy.muteTopic(topic, until ?? null);
         const what = t(`live.radioTopic_${topic}`);
+        if (end) return tv(t, "live.aRadioTopicOffEnd", { what });
         return until ? t("live.aRadioTopicOffUntil", { what, n: until }) : t("live.aRadioTopicOff", { what });
       }
       if (intent === "radioEssential") {
@@ -1208,6 +1216,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         return t("live.aRadioEssential");
       }
       engineer.policy.setRegime("quiet", p.total_laps, p.num_pitstops, until);
+      if (end) return tv(t, "live.aRadioQuietEnd");
       return until ? t("live.aRadioQuietUntil", { n: until }) : t("live.aRadioQuiet");
     }
     case "radioNormal":
@@ -1243,7 +1252,11 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "rateWrong":
       return "";
 
-    // Actions (menu des stands, réveil, note vocale) : exécutées dans `ask.ts`.
+    // Actions (menu des stands, réveil, note vocale) : exécutées dans `ask.ts`, comme les
+    // habitudes radio (`radioHabitReplies.ts`).
+    case "radioMore":
+    case "radioRecap":
+    case "radioForget":
     case "alarm":
     case "voiceNote":
     case "cornerMute":
@@ -1328,6 +1341,7 @@ export function registerWatch(
   t: Tr,
   /** Réglage « positions dans la classe » (défaut oui). */
   classPositions = true,
+  lang = "fr",
 ): string {
   if (!spec) return t("live.spWatchUnknown");
   if (spec.kind === "charge") {
@@ -1348,6 +1362,16 @@ export function registerWatch(
     if (!driver) return t("live.spWatchNoCar");
     cond = { kind: "rivalPit", driver };
   } else cond = spec;
+  // « À chaque fois », « à chaque course » : alerte derrière répétée, et retenue sauf
+  // « juste pour cette course ».
+  if (cond.kind === "gapBehind" && asksEveryTime(norm, lang)) {
+    cond = { kind: "gapBehind", seconds: clampGap(cond.seconds), repeat: true };
+    engineer.watches.add(cond);
+    const once = onlyThisSession(norm, lang);
+    if (!once) engineer.habits.keepGapBehind(cond.seconds);
+    const set = tv(t, "live.spWatchRepeat", { what: watchText(t, cond, "set") });
+    return once ? set : `${set}. ${tv(t, "live.spKept")}`;
+  }
   engineer.watches.add(cond);
   return t("live.spWatchSet", { what: watchText(t, cond, "set") });
 }

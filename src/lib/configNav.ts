@@ -9,10 +9,6 @@ export type CatId = "home" | "me" | "radio" | "coach" | "display" | "setups" | "
 
 export const CAT_IDS: readonly CatId[] = ["home", "me", "display", "radio", "coach", "setups", "regie", "share", "advanced", "credits"];
 
-/** Menus qui ont des réglages fins repliés sous « Plus de réglages ». Aucun depuis le
- *  2026-12-03 (demande de Cris) : chaque page montre tout. */
-export const CATS_WITH_MORE: readonly CatId[] = [];
-
 /** Ancien identifiant de menu → nouveau menu (+ section où descendre). */
 const LEGACY: Record<string, { cat: CatId; anchor?: string }> = {
   profile: { cat: "me" },
@@ -39,29 +35,4 @@ export function resolveCat(search: string): { cat: CatId; anchor?: string; label
   if ((CAT_IDS as readonly string[]).includes(wanted)) return { cat: wanted as CatId, label };
   const legacy = LEGACY[wanted];
   return legacy ? { ...legacy, label } : null;
-}
-
-const MORE_KEY = "lmu-config-more";
-
-/** « Plus de réglages » ouvert, par menu (retenu sur ce PC). */
-export function readMoreOpen(expertFallback: boolean): Partial<Record<CatId, boolean>> {
-  try {
-    const raw = localStorage.getItem(MORE_KEY);
-    if (raw) {
-      const v: unknown = JSON.parse(raw);
-      if (v && typeof v === "object") return v as Partial<Record<CatId, boolean>>;
-    }
-  } catch {
-    /* stockage indisponible */
-  }
-  // Ancien « mode expert » activé : tout reste visible après la mise à jour.
-  return expertFallback ? Object.fromEntries(CATS_WITH_MORE.map((c) => [c, true])) : {};
-}
-
-export function writeMoreOpen(v: Partial<Record<CatId, boolean>>): void {
-  try {
-    localStorage.setItem(MORE_KEY, JSON.stringify(v));
-  } catch {
-    /* stockage indisponible : l'état vaut pour cette visite */
-  }
 }

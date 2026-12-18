@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleHelp, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Users, Wrench } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleHelp, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Save, Trash2, Users, Wrench } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,19 +9,21 @@ import { Switch } from "@/components/ui/switch";
 import { isTauri, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { pitMenuErrorKey } from "@/lib/lmuRest";
-import { toastError, toastSuccess } from "@/stores/dialogs";
+import { confirmDialog, promptDialog, toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
 import { usePageState } from "@/lib/usePageState";
-import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
-import { fuelMultOf, usePrepStore } from "@/lib/racePlan/useRacePrep";
+import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, sheetWear, wearAtMult, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
+import { fuelMultOf, usePrepStore, wearMultOf } from "@/lib/racePlan/useRacePrep";
 import { clock, fullStintLaps, hm, planStints, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
 import { savePlannedStops } from "@/lib/racePlan/planStore";
+import { cleanPlanName, findPlan, sameSheet, useSavedPlans, type SheetSnapshot } from "@/lib/racePlan/savedPlans";
 import { planStop } from "@/lib/racePlan/stopPlan";
 import { trackSun } from "@/lib/racePlan/sun";
 import { predictStop } from "@/lib/racePlan/stopTime";
 import { lastStopModel } from "@/lib/insights/useRaceInsights";
 import { cn } from "@/lib/utils";
 import { expandGlobalTyres } from "@/lib/engineer/pitVoice";
+import { CLIFF_PCT, WHEELS } from "@/lib/engineer/tyres";
 import { TITLE_PANEL } from "@/lib/titles";
 
 /** « 1:58.4 » → 118,4 s ; « 118.4 » accepté aussi ; 0 si illisible. */
@@ -75,6 +77,10 @@ interface SheetForm {
   fuel: string;
   tank: string;
   energy: string;
+  /** Usure du pneu le plus sollicité (% de gomme par tour). */
+  wear: string;
+  /** Usure mesurée des quatre roues (« 1.2;0.9;1;0.8 »), sans champ à l'écran (`sheetWear`). */
+  wearWheels: string;
   /** Tour de formation compté dans le carburant du 1er relais ("yes" / "no"). */
   formation: string;
   tyreEvery: string;
@@ -98,6 +104,8 @@ const emptyForm = (): SheetForm => ({
   fuel: "",
   tank: "",
   energy: "",
+  wear: "",
+  wearWheels: "",
   formation: "no",
   tyreEvery: "2",
   drivers: "",
@@ -118,6 +126,13 @@ function reviveForm(stored: SheetForm): SheetForm {
   return out;
 }
 
+/** Usure mesurée en essais, au multiplicateur d'usure de la séance visée. */
+function wearFields(m: PrepMeasures | undefined, mult: number): Partial<SheetForm> {
+  const w = wearAtMult(m, mult);
+  if (!w.perLap) return {};
+  return { wear: round(w.perLap, 2), wearWheels: w.wheels?.map((v) => round(v, 2)).join(";") ?? "" };
+}
+
 /** Valeurs proposées par une séance du jeu en cours. */
 function fromGame(d: LiveData): Partial<SheetForm> {
   const out: Partial<SheetForm> = {};
@@ -131,16 +146,18 @@ function fromGame(d: LiveData): Partial<SheetForm> {
     const e = energyPerLap(d);
     if (e && e > 0) out.energy = round(e * 100, 1);
   }
+  const { byCombo, current } = usePrepStore.getState();
+  if (d.session?.track && current.split("::")[0] === d.session.track) Object.assign(out, wearFields(byCombo[current]?.m, wearMultOf(d)));
   if (d.session && d.session.session >= 10 && d.session.end_et > 0) out.duration = hm(d.session.end_et);
   return out;
 }
 
 /**
- * Valeurs mesurées en essais pour un circuit × voiture. Conso et énergie sont
- * rangées en x1 : on les ramène au multiplicateur de carburant `fuelMult` de la
+ * Valeurs mesurées en essais pour un circuit × voiture. Conso, énergie et usure sont
+ * rangées en x1 : on les ramène aux multiplicateurs (`fuelMult`, `wearMult`) de la
  * séance en cours (x1 hors jeu).
  */
-function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined, fuelMult: number): Partial<SheetForm> {
+function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number | undefined, fuelMult: number, wearMult: number): Partial<SheetForm> {
   const out: Partial<SheetForm> = { track: combo.split("::")[0] };
   if (m?.lapS) out.lap = fmtLap(m.lapS);
   else if (m?.bestS) out.lap = fmtLap(m.bestS * 1.01);
@@ -148,6 +165,7 @@ function fromPrep(combo: string, m: PrepMeasures | undefined, playerLoss: number
   if (f.fuelPerLap) out.fuel = round(f.fuelPerLap, 2);
   if (m?.fuelCap) out.tank = round(m.fuelCap, 0);
   if (f.energyPerLap) out.energy = round(f.energyPerLap * 100, 1);
+  Object.assign(out, wearFields(m, wearMult));
   const loss = m?.pitLossS ?? playerLoss;
   if (loss) out.loss = String(Math.round(loss));
   return out;
@@ -162,10 +180,12 @@ function useStintSheet() {
   /** Roues choisies à la main pour un arrêt (index du relais qui suit → jeu de roues). */
   const [tyreSets, setTyreSets] = usePageState<Record<number, TyreSet>>("strategy.tyreSets", {}, { persist: true });
   const [autoFilled, setAutoFilled] = usePageState("strategy.autoFilled", false);
+  /** Stratégie enregistrée d'où vient la feuille ("" : aucune). */
+  const [savedName, setSavedName] = usePageState("strategy.savedName", "", { persist: true });
 
   const edit = useCallback(
     (k: FieldKey, v: string) => {
-      setForm((f) => ({ ...f, [k]: v }));
+      setForm((f) => ({ ...f, [k]: v, ...(k === "wear" ? { wearWheels: "" } : {}) }));
       setOrigin((o) => {
         if (!o[k]) return o;
         const n = { ...o };
@@ -192,7 +212,7 @@ function useStintSheet() {
         for (const k of changed) n[k] = src;
         return n;
       });
-      return changed.length;
+      return changed.filter((k) => k !== "wearWheels").length;
     },
     [form, setForm, setOrigin],
   );
@@ -222,6 +242,17 @@ function useStintSheet() {
     setOrigin({});
     setPins({});
     setTyreSets({});
+    setSavedName("");
+  };
+
+  const snapshot: SheetSnapshot = { form: { ...form }, origin: { ...origin } as Record<string, string>, pins, tyreSets };
+  /** Remplace la feuille par une stratégie enregistrée. */
+  const loadSnapshot = (name: string, s: SheetSnapshot) => {
+    setForm(reviveForm(s.form as unknown as SheetForm));
+    setOrigin(s.origin as Partial<Record<FieldKey, Origin>>);
+    setPins(s.pins);
+    setTyreSets(s.tyreSets);
+    setSavedName(name);
   };
 
   // ── Lecture et contrôle des champs ──
@@ -231,6 +262,7 @@ function useStintSheet() {
   const fuel = parseNum(form.fuel);
   const tank = parseNum(form.tank);
   const energyPct = parseNum(form.energy);
+  const wearN = parseNum(form.wear);
   const lossN = parseNum(form.loss);
   const maxDriveH = form.maxDrive.trim() ? parseHm(form.maxDrive) : null;
   const typed = parseNum(form.stintLaps);
@@ -248,7 +280,7 @@ function useStintSheet() {
   if (form.start.trim() && !(startH >= 0 && startH < 24)) errors.start = "strategy.errClock";
   if (form.lap.trim() && !(lapS > 0)) errors.lap = "strategy.errLap";
   if (typed != null && !(typed >= 1)) errors.stintLaps = "strategy.errStintLaps";
-  for (const k of ["fuel", "tank", "energy", "loss"] as const) {
+  for (const k of ["fuel", "tank", "energy", "wear", "loss"] as const) {
     const v = parseNum(form[k]);
     if (v != null && !(v >= 0)) errors[k] = "strategy.errNumber";
   }
@@ -301,11 +333,12 @@ function useStintSheet() {
             fuelPerLap: fuel && fuel > 0 ? fuel : null,
             fuelCap: tank && tank > 0 ? tank : null,
             energyPerLap: energyPct && energyPct > 0 ? energyPct / 100 : null,
+            wearPerLap: sheetWear(wearN, form.wearWheels),
             formationLap: form.formation === "yes",
             stopLoss,
           })
         : null,
-    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, tyreSets, fuel, tank, energyPct, form.formation, stopLoss],
+    [valid, stintLaps, durationH, startH, lapS, lossS, driverList, form.mode, form.perDriver, form.tyreEvery, maxDriveH, sun, pins, tyreSets, fuel, tank, energyPct, wearN, form.wearWheels, form.formation, stopLoss],
   );
 
   // Arrêts gardés pour la radio (« prépare le prochain arrêt »), même page fermée.
@@ -319,6 +352,7 @@ function useStintSheet() {
 
   return {
     form, origin, pins, setPins, tyreSets, setTyreSets, edit, apply, fillFromGame, reset,
+    snapshot, loadSnapshot, savedName, setSavedName,
     errors, missing, plan, driverList, sun, autoStintLaps, storeLoss,
     stopModel: stopLoss ? stopModel : null,
     startHour: isNaN(startH) ? 0 : startH,
@@ -504,9 +538,9 @@ export function Strategy() {
           hasSaved={!!byCombo[combo]}
           onPick={setPicked}
           onUse={async () => {
-            // Multiplicateur de carburant de la séance en cours (x1 hors jeu ou inconnu).
+            // Multiplicateurs de carburant et d'usure de la séance en cours (x1 hors jeu ou inconnu).
             const d = isTauri() ? await live.getData().catch(() => null) : null;
-            const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d)), "prep", true);
+            const n = sheet.apply(fromPrep(combo, prep.m, useAppStore.getState().pitLossByCombo[combo], fuelMultOf(d), wearMultOf(d)), "prep", true);
             if (n) toastSuccess(t("strategy.usedMeasures", { count: n }));
             setStep(1);
           }}
@@ -563,7 +597,7 @@ function PrepCard({
         return txt ? `${txt} (x1)` : null;
       }
       case "wear":
-        return m.wearPerLap ? t("strategy.valWear", { v: nf(m.wearPerLap, 1) }) : null;
+        return m.wearPerLap ? `${t("strategy.valWear", { v: nf(m.wearPerLap, 1) })} (x1)` : null;
       case "pitLoss":
         return m.pitLossS ? t("strategy.valSeconds", { v: Math.round(m.pitLossS) }) : null;
       default:
@@ -645,6 +679,97 @@ function PrepCard({
 
 // ─────────────────────────── 2. Feuille de relais ───────────────────────────
 
+/** Stratégies nommées : ouvrir, enregistrer, enregistrer sous un autre nom, supprimer. */
+function SavedPlansBar({ sheet }: { sheet: Sheet }) {
+  const { t } = useTranslation();
+  const { snapshot, savedName, setSavedName, loadSnapshot } = sheet;
+  const { plans, loaded, load, save, remove } = useSavedPlans();
+  useEffect(() => {
+    if (isTauri()) void load().catch(() => {});
+  }, [load]);
+
+  const active = savedName ? findPlan(plans, savedName) : undefined;
+  // Comparaison après remise en état : une date passée est ramenée à aujourd'hui des deux côtés.
+  const revived = (s: SheetSnapshot): SheetSnapshot => ({ ...s, form: { ...reviveForm(s.form as unknown as SheetForm) } });
+  const blank: SheetSnapshot = { form: { ...emptyForm() }, origin: {}, pins: {}, tyreSets: {} };
+  const changed = !sameSheet(revived(snapshot), active ? revived(active) : blank);
+
+  const store = async (name: string) => {
+    try {
+      await save({ ...snapshot, name, savedAt: Date.now() });
+      setSavedName(name);
+      toastSuccess(t("strategy.saved.done", { name }));
+    } catch {
+      toastError(t("strategy.saved.error"));
+    }
+  };
+  const saveAs = async () => {
+    const raw = await promptDialog({
+      title: t("strategy.saved.saveAs"),
+      message: t("strategy.saved.nameAsk"),
+      defaultValue: cleanPlanName([snapshot.form.track, snapshot.form.duration].filter(Boolean).join(" ")),
+      confirmLabel: t("strategy.saved.save"),
+    });
+    const name = cleanPlanName(raw ?? "");
+    if (!name) return;
+    if (findPlan(plans, name) && !(await confirmDialog({ message: t("strategy.saved.replaceAsk", { name }), confirmLabel: t("strategy.saved.replace") }))) return;
+    await store(name);
+  };
+  const open = async (name: string) => {
+    const p = findPlan(plans, name);
+    if (!p || p === active) return;
+    // Choix fait avec Entrée : le même appui répondrait aussitôt à la question (vérifié).
+    await new Promise((r) => setTimeout(r, 50));
+    if (changed && !(await confirmDialog({ message: t("strategy.saved.openAsk", { name }), confirmLabel: t("strategy.saved.open") }))) return;
+    loadSnapshot(p.name, p);
+  };
+  const del = async () => {
+    if (!active) return;
+    const name = active.name;
+    if (!(await confirmDialog({ message: t("strategy.saved.deleteAsk", { name }), confirmLabel: t("strategy.saved.delete"), destructive: true }))) return;
+    try {
+      await remove(name);
+      setSavedName("");
+    } catch {
+      toastError(t("strategy.saved.error"));
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2">
+      <span className="text-sm font-medium">{t("strategy.saved.title")}</span>
+      {plans.length > 0 && (
+        <Select
+          value={active?.name ?? ""}
+          onValueChange={(v) => void open(v)}
+          className="h-8 w-64 max-w-full"
+          ariaLabel={t("strategy.saved.title")}
+          options={[...(active ? [] : [{ value: "", label: t("strategy.saved.choose") }]), ...plans.map((p) => ({ value: p.name, label: p.name }))]}
+        />
+      )}
+      {active && changed && <span className="text-xs text-amber-600">{t("strategy.saved.changed")}</span>}
+      {loaded && !plans.length && <span className="text-xs text-muted-foreground">{t("strategy.saved.none")}</span>}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {active && (
+          <Button size="sm" variant="outline" disabled={!changed} onClick={() => void store(active.name)}>
+            <Save className="h-3.5 w-3.5 mr-1" />
+            {t("strategy.saved.save")}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" disabled={!loaded || (!active && !changed)} onClick={() => void saveAs()}>
+          {!active && <Save className="h-3.5 w-3.5 mr-1" />}
+          {t("strategy.saved.saveAs")}
+        </Button>
+        {active && (
+          <Button size="sm" variant="ghost" onClick={() => void del()} title={t("strategy.saved.delete")} aria-label={t("strategy.saved.delete")}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: string; footer: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { form, origin, errors, missing, plan, edit, pins, setPins, tyreSets, setTyreSets, driverList, sun, startHour } = sheet;
@@ -709,6 +834,9 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
   );
 
   const mismatch = gameTrack && form.track && gameTrack !== form.track;
+  const wearCol = plan?.stints.some((s) => s.tyreLeft);
+  /** Relais finis sous le seuil où le rythme s'effondre. */
+  const wornStints = plan?.stints.filter((s) => s.tyreLeft && Math.min(...s.tyreLeft) < CLIFF_PCT) ?? [];
   const fuelCol = plan?.stints.some((s) => s.fuelL != null || s.energy != null);
 
   return (
@@ -732,6 +860,8 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
             </Button>
           </div>
         </StepHeader>
+
+        <SavedPlansBar sheet={sheet} />
 
         {mismatch && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2">
@@ -789,6 +919,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
             {field("fuel", t("strategy.fuel"), input("fuel", "3.2"))}
             {field("tank", t("strategy.tank"), input("tank", "90"))}
             {field("energy", t("strategy.energy"), input("energy"), t("strategy.energyHint"))}
+            {field("wear", t("strategy.wear"), input("wear", "1.5"), t("strategy.wearHint"))}
             {field(
               "formation",
               t("strategy.formation"),
@@ -866,6 +997,11 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                 ))}
               </div>
             )}
+            {wornStints.length > 0 && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                {t("strategy.wearLow", { pct: CLIFF_PCT, stints: wornStints.map((s) => s.index + 1).join(", ") })}
+              </div>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground">
@@ -877,6 +1013,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                     <th className="text-right py-1.5 pr-3">{t("strategy.colLaps")}</th>
                     {fuelCol && <th className="text-right py-1.5 pr-3">{t(sheet.hasEnergy ? "strategy.colEnergy" : "strategy.colFuel")}</th>}
                     <th className="text-center py-1.5 pr-3">{t("strategy.colTyres")}</th>
+                    {wearCol && <th className="text-right py-1.5 pr-3">{t("strategy.colWear")}</th>}
                     <th className="text-center py-1.5">{t("strategy.colNight")}</th>
                   </tr>
                 </thead>
@@ -919,6 +1056,14 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                           ""
                         )}
                       </td>
+                      {wearCol && (
+                        <td
+                          className={cn("py-1 pr-3 text-right tabular-nums", wornStints.includes(s) && "font-medium text-destructive")}
+                          title={s.tyreLeft?.map((v, w) => `${t(`overlays.wheels.${WHEELS[w]}`)} ${Math.round(v)} %`).join(" · ")}
+                        >
+                          {s.tyreLeft ? `${Math.round(Math.min(...s.tyreLeft))} %` : "—"}
+                        </td>
+                      )}
                       <td className="py-1 text-center">{s.night ? <Moon className="h-3.5 w-3.5 inline text-indigo-400" /> : ""}</td>
                     </tr>
                   ))}
@@ -928,6 +1073,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1"><Moon className="h-3 w-3 text-indigo-400" /> {t("strategy.legendNight")}</span>
               {fuelCol && <span>{t("strategy.legendFuel")}</span>}
+              {wearCol && <span>{t("strategy.legendWear")}</span>}
               {team && <span>{t("strategy.legendPin")}</span>}
               <Button variant="ghost" size="sm" className="h-6" onClick={alternateSides} title={t("strategy.alternateSidesTip")}>
                 <Wrench className="h-3 w-3 mr-1" />

@@ -4,13 +4,14 @@
  */
 
 import { section, ok, eq } from "../assert";
-import { appLang } from "@/i18n/dicts";
+import { appLang, byLangLabel, langLabel } from "@/i18n/dicts";
 import { coachWasUsed, optInDefault } from "@/lib/optInDefaults";
 import { afterUpdateStep, digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
-import { CHANGELOG, pickLang, type ChangelogEntry } from "@/lib/changelog";
+import { CHANGELOG, normalizeItem, pickLang, type ChangelogEntry } from "@/lib/changelog";
+import { INVITE_ROUND, nextInvite } from "@/lib/shareInvite";
 import { outdatedDownloads } from "@/lib/postUpdate";
 import { ninaVoiceFor } from "@/lib/voicePersona";
-import { CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
+import { CHANGELOG_LIMITS, CHANGELOG_THEMES, groupByTheme, itemTheme, shortDetail, splitItem } from "@/lib/changelogView";
 import type { AssetInfo } from "@/lib/api";
 import { startTheme } from "@/stores/theme";
 import { startFirstName } from "@/lib/driverName";
@@ -122,15 +123,15 @@ export function run(): void {
     "phrases seules nouvelles : leur propre ligne",
   );
   eq(
-    outdatedDownloads([{ ...asset("tts", "nl_NL-derek", true, 2), lang: "nl" }], "nina").map((a) => a.id),
-    ["nl_NL-derek"],
+    outdatedDownloads([{ ...asset("tts", "sv_SE-derek", true, 2), lang: "sv" }], "nina").map((a) => a.id),
+    ["sv_SE-derek"],
     "Nina choisie mais absente de la langue : Derek mis à jour",
   );
 
   section("Nina dans toutes les langues (D-60)");
   eq(
-    ["fr", "en-GB", "es", "de", "it", "pt-BR", "pt-PT"].map(ninaVoiceFor),
-    ["fr_FR-nina", "en_US-nina", "es_ES-nina", "de_DE-nina", "it_IT-nina", "pt_BR-nina", "pt_PT-nina"],
+    ["fr", "en-GB", "es", "de", "it", "pt-BR", "pt-PT", "ru", "pl", "nl"].map(ninaVoiceFor),
+    ["fr_FR-nina", "en_US-nina", "es_ES-nina", "de_DE-nina", "it_IT-nina", "pt_BR-nina", "pt_PT-nina", "ru_RU-nina", "pl_PL-nina", "nl_NL-nina"],
     "une Nina par langue, Brésil et Portugal séparés",
   );
 
@@ -195,6 +196,26 @@ export function run(): void {
     }
   }
 
+  section("Journal : court, par thème, seulement l'important (D-89)");
+  for (const e of CHANGELOG.filter((x) => !x.version.startsWith("0."))) {
+    const groups = groupByTheme(e);
+    const items = e.sections.flatMap((sct) => sct.items);
+    ok(items.length <= CHANGELOG_LIMITS.perVersion, `${e.version} : ${items.length} lignes, ${CHANGELOG_LIMITS.perVersion} au plus`);
+    for (const g of groups)
+      ok(g.items.length <= CHANGELOG_LIMITS.perTheme, `${e.version}, ${g.theme} : ${g.items.length} lignes, ${CHANGELOG_LIMITS.perTheme} au plus`);
+    if (items.length >= CHANGELOG_LIMITS.introFrom) ok(!!e.headline && !!e.intro, `${e.version} : un titre et une phrase d'intro`);
+    for (const lg of ["fr", "en", "es", "de", "it", "pt"]) {
+      if (e.intro) ok(pickLang(e.intro, lg).length <= CHANGELOG_LIMITS.introChars, `${e.version}, ${lg} : intro courte`);
+      for (const it of items) {
+        const text = normalizeItem(it).text;
+        const line = pickLang(text, lg);
+        ok(typeof text !== "string" && !!text[lg as "fr"], `${e.version} traduit en ${lg} : ${line.slice(0, 30)}`);
+        ok(line.length <= CHANGELOG_LIMITS.itemChars, `${e.version}, ${lg}, ${line.length} caractères (${CHANGELOG_LIMITS.itemChars} au plus) : ${line.slice(0, 30)}`);
+      }
+    }
+    ok(items.every((it) => typeof it === "object" && "theme" in it && !!it.theme), `${e.version} : thème écrit sur chaque ligne`);
+  }
+
   section("Coach IA et régie : éteints sans activation (D-83)");
   const used = (o: Partial<Parameters<typeof coachWasUsed>[0]>) =>
     coachWasUsed({ cfg: {}, providers: ["google"], customCount: 0, keys: { google: "" }, needsKey: (id) => id !== "ollama", ...o });
@@ -223,7 +244,7 @@ export function run(): void {
   eq(startFirstName(undefined, ""), "", "nom de joueur inconnu : rien");
 
   section("Après une mise à jour : nouveautés, choix de l'ingénieur, visite (D-83)");
-  const base = { upgradeDue: false, whatsNewOpen: false, readingLog: false, pickDue: true, tourOpen: false, tourPending: true };
+  const base = { upgradeDue: false, whatsNewOpen: false, readingLog: false, pickDue: true, tourOpen: false, tourPending: true, shareSettled: true };
   eq(afterUpdateStep({ ...base, upgradeDue: true }), null, "nouveautés pas encore montrées : rien avant elles");
   eq(afterUpdateStep({ ...base, whatsNewOpen: true }), null, "nouveautés à l'écran : rien par-dessus");
   eq(afterUpdateStep(base), "pick", "nouveautés fermées : choix de l'ingénieur avant la visite");
@@ -232,9 +253,32 @@ export function run(): void {
   eq(afterUpdateStep({ ...base, pickDue: false, tourPending: false }), null, "lancement ordinaire : rien");
   eq(afterUpdateStep({ ...base, tourPending: false }), "pick", "app fermée avant le choix : proposé au lancement suivant");
 
+  section("Invitation au partage : après l'ingénieur, avant la visite (D-88)");
+  const share = { ...base, pickDue: false, shareSettled: false };
+  eq(afterUpdateStep({ ...base, shareSettled: false }), "pick", "le choix de l'ingénieur passe avant");
+  eq(afterUpdateStep(share), "share", "ingénieur choisi : l'invitation avant la visite");
+  eq(afterUpdateStep({ ...share, shareSettled: true }), "tour", "réponse donnée : la visite");
+  eq(afterUpdateStep({ ...share, readingLog: true }), null, "journal complet ouvert : on attend");
+  eq(afterUpdateStep({ ...share, tourPending: false }), null, "lancement ordinaire : pas dans l'enchaînement");
+  eq(nextInvite(null), "invite", "jamais proposée : invitation");
+  eq(nextInvite({ stage: "record", bests: {} }), "invite", "« Plus tard » avant la 1.0.11 : reproposée");
+  eq(nextInvite({ stage: "record", bests: {}, round: INVITE_ROUND }), "record", "« Plus tard » depuis : seulement après un record");
+  eq(nextInvite({ stage: "done" }), null, "partage activé ou refusé deux fois : plus jamais");
+
   section("Langue du premier lancement");
   for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])
     ok(appLang(sys) === app, `système « ${sys} » : app en « ${app} »`);
+
+  section("Sélecteur de langue : un seul nom, dans la langue affichée");
+  const codes = ["fr", "en", "es", "de", "it", "pt", "pt-PT", "ru", "pl", "nl"].map((code) => ({ code }));
+  for (const { code: ui } of codes) {
+    const names = byLangLabel(codes, ui).map((l) => langLabel(l.code, ui));
+    ok(new Set(names).size === codes.length, `${ui} : aucun nom en double (${names.join(", ")})`);
+  }
+  eq(langLabel("pt", "fr"), "Portugais (Brésil)", "portugais du Brésil, en français");
+  eq(langLabel("pt-PT", "fr"), "Portugais (Portugal)", "portugais du Portugal, en français");
+  eq(langLabel("de", "fr-FR"), "Allemand", "allemand, en français");
+  eq(langLabel("pt-PT", "pt-PT", false), "Português", "dans une phrase : sans le pays");
 
   section("Nouveautés : journal réel");
   for (const e of CHANGELOG.filter((x) => x.headline || x.intro)) {

@@ -17,6 +17,7 @@ import type { LapRow, ResultRow, SessionDetail, StreamEventRow } from "@/lib/api
 import { computeRegularity } from "@/lib/regularity";
 import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
 import { computeSafety, type SafetyScore } from "./safety";
+import { contactCost, type ContactCost } from "./contactCost";
 
 export type DebriefStatus = "finished" | "dnf" | "dq" | "unknown";
 
@@ -98,6 +99,8 @@ export interface Debrief {
   trackLimits: number;
   penalties: number;
   contacts: number;
+  /** Temps et place perdus dans les contacts (course seulement), null si non mesurable. */
+  contactCost: ContactCost | null;
   /** Score de sécurité sur 100 (contacts, limites de piste, DT/SG), cf. `safety.ts`. */
   safety: SafetyScore;
   families: DefectFact[];
@@ -356,6 +359,9 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     trackLimits: ev.limits,
     penalties: ev.penalties,
     contacts: ev.contacts,
+    contactCost: isRace
+      ? contactCost({ me, finished: status === "finished", classRows, laps: detail.laps, myLaps, contactLaps: ev.contactLaps, clean: cleanLaps })
+      : null,
     safety: computeSafety(detail.stream ?? [], me.driver_name, myLaps),
     families: [],
   };
@@ -424,6 +430,13 @@ export function debriefContextText(d: Debrief): string {
   if (d.lastStintWearPct != null) L.push(`Last stint tyre wear: ${d.lastStintWearPct.toFixed(2)}% of rubber per lap (${d.lastStintLaps} laps)`);
   if (d.trackLimits || d.penalties || d.contacts)
     L.push(`Track-limit events: ${d.trackLimits} · penalties: ${d.penalties} · contacts: ${d.contacts}`);
+  if (d.contactCost && d.contactCost.lostS > 0)
+    L.push(
+      `Time lost in contacts (contact lap + next lap vs own median, class-wide slowdowns removed): ${d.contactCost.lostS.toFixed(1)} s over ${d.contactCost.measured} measured contact lap(s)` +
+        (d.contactCost.classPosWithout != null && d.classPos != null && d.contactCost.classPosWithout < d.classPos
+          ? ` · on time alone, without them: P${d.contactCost.classPosWithout} in class (traffic not modelled)`
+          : ""),
+    );
   if (d.safety.score != null)
     L.push(
       `Safety score: ${d.safety.score}/100 (contacts −${d.safety.contactsDeduction.toFixed(1)}, track limits −${d.safety.cutsDeduction.toFixed(1)}, drive-through/stop-go −${d.safety.penaltiesDeduction})`,

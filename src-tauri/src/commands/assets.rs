@@ -49,6 +49,9 @@ pub(crate) fn default_voice_id(lang: &str) -> &str {
         "de" => "de_DE-derek",
         "it" => "it_IT-derek",
         "pt" => "pt_BR-felipe",
+        "ru" => "ru_RU-derek",
+        "pl" => "pl_PL-derek",
+        "nl" => "nl_NL-derek",
         _ => "",
     }
 }
@@ -74,9 +77,27 @@ const TTS_VOICES: &[TtsVoice] = &[
     TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "2b49279adb59e78cd571a4e3c5851c0841751e3a5285fb4a3cda97f87e983233" },
 ];
 
-/// Vrai si `id` est une voix du catalogue pour la langue `lang` (code à 2 lettres).
+/// Voix entraînées mais pas encore en ligne (D-85) : `(id, langue, prénom)`. Lues si leur fichier
+/// est sur le PC (`resources/tts/voices`, posé par `scripts/voice-train/brancher.mjs`), jamais
+/// proposées au téléchargement. À la publication, la ligne passe dans `TTS_VOICES`.
+const UNPUBLISHED_VOICES: &[(&str, &str, &str)] = &[
+    ("ru_RU-derek", "ru", "Derek"),
+    ("ru_RU-nina", "ru", "Nina"),
+    ("pl_PL-derek", "pl", "Derek"),
+    ("pl_PL-nina", "pl", "Nina"),
+    ("nl_NL-derek", "nl", "Derek"),
+    ("nl_NL-nina", "nl", "Nina"),
+];
+
+/// Vrai si `id` est une voix de l'app pour la langue `lang` (code à 2 lettres).
 pub(crate) fn is_catalog_voice(id: &str, lang: &str) -> bool {
     TTS_VOICES.iter().any(|v| v.id == id && v.lang == lang)
+        || UNPUBLISHED_VOICES.iter().any(|v| v.0 == id && v.1 == lang)
+}
+
+/// Vrai si `id` est une voix de l'app, en ligne ou pas encore.
+fn is_known_voice(id: &str) -> bool {
+    TTS_VOICES.iter().any(|v| v.id == id) || UNPUBLISHED_VOICES.iter().any(|v| v.0 == id)
 }
 
 fn voice_url(v: &TtsVoice, ext: &str) -> String {
@@ -136,7 +157,7 @@ fn is_legacy_voice_file(name: &str) -> bool {
         .or_else(|| name.strip_suffix(".version"))
         .or_else(|| name.strip_suffix(".json"))
         .or_else(|| name.strip_suffix(".part"));
-    stem.is_some_and(|s| !TTS_VOICES.iter().any(|v| v.id == s))
+    stem.is_some_and(|s| !is_known_voice(s))
 }
 
 /// Efface les sous-dossiers de `root` qui ne portent pas l'id d'une voix du catalogue :
@@ -146,7 +167,7 @@ fn remove_legacy_voice_dirs(root: &Path) -> usize {
     let Ok(rd) = std::fs::read_dir(root) else { return 0 };
     rd.flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter(|e| !TTS_VOICES.iter().any(|v| v.id == e.file_name().to_string_lossy()))
+        .filter(|e| !is_known_voice(&e.file_name().to_string_lossy()))
         .filter(|e| std::fs::remove_dir_all(e.path()).is_ok())
         .count()
 }
@@ -321,6 +342,18 @@ pub fn assets_catalog(app: tauri::AppHandle) -> Vec<AssetInfo> {
                 }),
         })
         .collect();
+    // Voix pas encore en ligne : montrées seulement si elles sont déjà sur ce PC.
+    out.extend(UNPUBLISHED_VOICES.iter().filter(|v| installed_voices.contains(v.0)).map(|&(id, lang, label)| AssetInfo {
+        kind: "tts".into(),
+        id: id.into(),
+        lang: lang.into(),
+        label: label.into(),
+        size_mb: 61,
+        installed: true,
+        is_default: id == default_voice_id(lang),
+        deletable: false,
+        update_to: 0,
+    }));
     out.extend(STT_MODELS.iter().map(|m| AssetInfo {
         kind: "stt".into(),
         id: m.lang.into(),
@@ -858,5 +891,19 @@ mod tests {
         }
         let ids: HashSet<_> = TTS_VOICES.iter().map(|v| v.id).collect();
         assert_eq!(ids.len(), TTS_VOICES.len(), "ids uniques");
+    }
+
+    /// D-85 : une voix pas encore en ligne parle, survit au nettoyage, et n'a pas de doublon publié.
+    #[test]
+    fn unpublished_voices_speak_but_are_not_offered() {
+        for (id, lang, _) in UNPUBLISHED_VOICES {
+            assert!(is_catalog_voice(id, lang), "{id}");
+            assert!(!is_catalog_voice(id, "fr"), "{id} : autre langue");
+            assert!(!is_legacy_voice_file(&format!("{id}.onnx")), "{id}");
+            assert!(!TTS_VOICES.iter().any(|v| v.id == *id), "{id} : en ligne, à retirer d'ici");
+        }
+        for lang in ["ru", "pl", "nl"] {
+            assert!(is_catalog_voice(default_voice_id(lang), lang), "{lang}");
+        }
     }
 }

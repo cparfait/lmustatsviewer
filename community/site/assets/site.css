@@ -673,6 +673,11 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 .cg-table { table-layout: fixed; min-width: 1270px; font-size: .82rem; }
 .cg-table col.c-class { width: 112px; } .cg-table col.c-pilot { width: 210px; } .cg-table col.c-time { width: 120px; } .cg-table col.c-drv { width: 90px; }
 .cg-table col.c-sec { width: 78px; } .cg-table col.c-pop { width: 190px; } .cg-table col.c-ver { width: 90px; } .cg-table col.c-go { width: 76px; }
+/* Grand écran : Classe et Pilote prennent une part de la place libre, sinon laissée à Voiture. */
+@media (min-width: 1400px) {
+  .cg-table:not(.pf-table) col.c-class { width: clamp(112px, 112px + (100vw - 1400px) * .15, 190px); }
+  .cg-table:not(.pf-table) col.c-pilot { width: clamp(210px, 210px + (100vw - 1400px) * .3, 360px); }
+}
 .cg-table th { padding: 5px 10px; font-size: .64rem; overflow: hidden; text-overflow: ellipsis; }
 .cg-table td { padding: 5px 10px; }
 .cg-table .r { text-align: right; } .cg-table .c { text-align: center; }

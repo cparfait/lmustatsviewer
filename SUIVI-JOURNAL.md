@@ -3,20 +3,29 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (site) — Classements : colonnes Classe et Pilote aérées
+
+- ✅ Demande de Cris. Vue « Par circuit » : au-delà de 1400 px de large, Classe (112 → 190 px max) et Pilote du record (210 → 360 px max) prennent une part de la place laissée à Voiture. `site.css?v=100`.
+- ✅ Vu au navigateur à 1828 px ; largeurs mesurées à 1300, 1400, 1600, 1828 et 2560 px : inchangé jusqu'à 1400, aucun nom coupé à partir de 1600.
+- ℹ️ La page Classements de l'app n'est pas touchée.
+
+📋 Prochaine étape : déployer le site.
+
 ### 2026-12-18 (administration) — Page `/cris` : graphiques et liste des joueurs (D-95)
 
 - ✅ Demande de Cris. Page du site (pas de l'app), à l'adresse `/cris` et non `/admin`, ouverte par connexion Steam aux seuls `ADMIN_STEAM_IDS`. `adminweb.ts`, `cris.html`, `cris.js`, `cris.css`.
 - ✅ Joueurs actifs (dont nouveaux), versions, total et sessions par jour / semaine / mois ; heures de présence ; parc de versions, téléchargements GitHub, dernière visite ; circuits, voitures, pays ; liste triable avec recherche et filtres.
 - ✅ Serveur 105 / 0 (dont 4 nouveaux : accès, rejeu, autre compte, calculs), typage OK. Page vue au navigateur avec des joueurs inventés : clair, sombre, mobile, clavier, nom piégé.
-- ⚠️ Ni commitée ni déployée. Jamais vue avec les vraies données, ni avec la vraie connexion Steam.
+- ✅ Poussée (`b319b9c`) et déployée (18/12 22:33), compte de Cris autorisé dans le `.env` du serveur. Contrôlé en ligne : `/cris` 200, chiffres 401 sans connexion, `/admin` 404, calculs réels en 1,5 s (184 joueurs).
+- ⚠️ La vraie connexion Steam reste à essayer par Cris.
 
-📋 Prochaine étape : mettre le SteamID64 de Cris dans `ADMIN_STEAM_IDS` (`.env` du serveur), déployer, ouvrir `/cris`.
+📋 Prochaine étape : Cris ouvre `/cris` et se connecte avec Steam.
 
 ### 2026-12-18 (administration) — Version de l'app de chaque joueur
 
 - ✅ Demande de Cris. Commande `admin.js versions` (`appVersions`, `stats.ts`) : version au dernier envoi de chaque joueur, total par version, actifs sur 7 jours.
 - ✅ Relevé du 18/12 (lecture seule, 184 joueurs) : 1.0.9 109, 1.0.10 62, 1.0.8 7, 1.0.7 3, 1.2.0 2, bêta 1. Liste nominative hors git (`docs/prive/`).
-- ✅ Serveur 101 / 0, typage OK. ⚠️ Commande non commitée ni déployée.
+- ✅ Serveur 101 / 0, typage OK. Commande déployée avec `/cris`.
 
 📋 Prochaine étape : voir la page `/cris` ci-dessus.
 

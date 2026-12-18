@@ -67,6 +67,12 @@
 .adm-hbars .track { height: 14px; display: block; }
 .adm-hbars .fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--s1); }
 .adm-hbars .num { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.adm-hbars button.lab { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.adm-hbars .go { cursor: pointer; }
+.adm-hbars button.lab:hover { text-decoration: underline; }
+.adm-hbars button.lab:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+.adm-hbars .track.go:hover .fill { filter: brightness(1.15); }
+.adm-players { scroll-margin-top: 84px; }
 .adm-flag { width: 20px; height: 14px; object-fit: cover; border-radius: 2px; flex: none; }
 
 .adm-heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: .74rem; color: var(--muted); }

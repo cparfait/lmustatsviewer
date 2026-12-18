@@ -9,6 +9,8 @@
 - ✅ Rien de plus n'est collecté, app inchangée. Un signal d'usage anonyme a été écarté : il contredirait la FAQ et `COMMUNITY-SPEC.md` §1.
 - ✅ Vu au navigateur avec des joueurs inventés aux totaux du 18/12 et les vrais téléchargements : 80 à 90 personnes, environ 69 % des utilisateurs partagent. Panne GitHub essayée. Tests `/cris` 4 / 0.
 - ⚠️ Ordre de grandeur : doubles téléchargements et versions anciennes gardées ne se voient pas.
+- ✅ Demandes de Cris : un clic sur une barre de « Version de l'app » ou « Dernière visite » affiche ses joueurs dans la liste (nouveau filtre « Dernière visite », bouton « Tout afficher ») ; pas de temps « Année » (`periods.year`, 10 ans au plus). `cris.js?v=3`, `cris.css?v=2`.
+- ℹ️ « Téléchargements par version » n'est pas cliquable : GitHub ne dit pas qui télécharge.
 
 📋 Prochaine étape : pousser et déployer le site, après accord de Cris.
 

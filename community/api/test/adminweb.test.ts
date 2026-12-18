@@ -113,7 +113,7 @@ test("chiffres : actifs, nouveaux, versions par période, masqués exclus", asyn
   assert.deepEqual([day[1].active, day[1].sessions], [0, 0]);
   const { start: _, ...today } = day[40];
   assert.deepEqual(today, { active: 1, fresh: 0, sessions: 2, versions: { "1.0.10": 1 } });
-  for (const u of ["day", "week", "month"] as const) {
+  for (const u of ["day", "week", "month", "year"] as const) {
     assert.equal(d.periods[u].reduce((n, p) => n + p.fresh, 0), 2, `${u} : chaque joueur est nouveau une seule fois`);
     assert.equal(d.periods[u].reduce((n, p) => n + p.sessions, 0), 4, u);
   }

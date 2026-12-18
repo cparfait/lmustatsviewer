@@ -63,6 +63,7 @@
     day: { label: "Jour", axis: (d) => dShort.format(d), title: (d) => cap(dLong.format(d)), now: "en cours" },
     week: { label: "Semaine", axis: (d) => dShort.format(d), title: (d) => `Semaine du ${dFull.format(d)}`, now: "en cours" },
     month: { label: "Mois", axis: (d) => mShort.format(d), title: (d) => cap(mLong.format(d)), now: "en cours" },
+    year: { label: "Année", axis: (d) => String(d.getFullYear()), title: (d) => `Année ${d.getFullYear()}`, now: "en cours" },
   };
   /** Ordre des versions : 1.0.9 < 1.0.10 < 1.2.0-beta.1 < 1.2.0. */
   function cmpVersion(a, b) {
@@ -214,7 +215,7 @@
 
   const card = (title, note, ...body) => h("section", { class: "adm-card" }, h("h3", {}, title), note && h("p", {}, note), ...body);
 
-  /** Barres horizontales : [{ name, value, color, flag, tip: [[couleur, nom, valeur]…] }]. */
+  /** Barres horizontales : [{ name, value, color, flag, tip: [[couleur, nom, valeur]…], go }]. `go` : action au clic. */
   function hbars(rows) {
     if (!rows.length) return h("p", { class: "adm-muted adm-body" }, "Aucune donnée sur cette période.");
     const max = Math.max(...rows.map((r) => r.value), 1);
@@ -222,10 +223,12 @@
       const ev = {
         onpointermove: (e) => showTip(e.clientX, e.clientY, r.name, r.tip || [[null, "Joueurs", fmt(r.value)]]),
         onpointerleave: hideTip,
+        onclick: r.go && (() => { hideTip(); r.go(); }),
       };
+      const go = r.go ? " go" : "";
       return [
-        h("span", { class: "lab", ...ev }, r.flag || null, h("span", {}, r.name)),
-        h("span", { class: "track", ...ev }, r.value > 0 && h("span", { class: "fill", style: `width:${(r.value / max) * 100}%${r.color ? `;background:${r.color}` : ""}` })),
+        h(r.go ? "button" : "span", { class: `lab${go}`, type: r.go && "button", "aria-label": r.go && `${r.name} : afficher ${joueurs(r.value)}`, ...ev }, r.flag || null, h("span", {}, r.name)),
+        h("span", { class: `track${go}`, ...ev }, r.value > 0 && h("span", { class: "fill", style: `width:${(r.value / max) * 100}%${r.color ? `;background:${r.color}` : ""}` })),
         h("span", { class: "num" }, fmt(r.value)),
       ];
     }));
@@ -253,8 +256,14 @@
   }
 
   // ── Page ───────────────────────────────────────────────────────────────────
+  /** Tranches de « Dernière visite » : nom, de, à (en jours). */
+  const SEEN = [["7 jours ou moins", 0, 7], ["8 à 30 jours", 8, 30], ["31 à 60 jours", 31, 60], ["Plus de 60 jours", 61, Infinity]];
+  const seenIn = (p, [, a, b]) => p.seen_days >= a && p.seen_days <= b;
+
   function render(D) {
     const P = D.players;
+    const today = date(D.generated_at.slice(0, 10));
+    for (const p of P) p.seen_days = Math.max(0, Math.round((today - date(p.last_seen)) / 86400000));
     const count = (f) => P.filter(f).length;
     const versions = [...new Set(P.map((p) => p.app_version))];
     const stable = versions.filter((v) => !v.includes("-")).sort(cmpVersion);
@@ -309,7 +318,7 @@
         h("thead", {}, h("tr", {}, h("th", {}, "Jour"), HOURS.map((x) => h("th", { class: "n" }, `${x} h`)))),
         h("tbody", {}, FULL.map((d, i) => h("tr", {}, h("td", {}, d), HOURS.map((x) => h("td", { class: "n" }, fmt(at(i, x)))))))))));
 
-    // Graphiques dans le temps, tous au même pas (jour, semaine ou mois).
+    // Graphiques dans le temps, tous au même pas (jour, semaine, mois ou année).
     const time = h("div", { class: "adm-row" });
     const main = h("div", {});
     function drawTime(unit) {
@@ -318,7 +327,7 @@
         const d = date(r.start), partial = i === rows.length - 1;
         return { label: U.axis(d), title: partial ? `${U.title(d)} (${U.now})` : U.title(d), values, partial };
       };
-      const by = { day: "par jour", week: "par semaine", month: "par mois" }[unit];
+      const by = { day: "par jour", week: "par semaine", month: "par mois", year: "par année" }[unit];
       main.replaceChildren(card(`Joueurs actifs ${by}`, "Ont envoyé au moins une session depuis l'app. Colonne pâle : période en cours.",
         ...chart({
           label: `Joueurs actifs ${by}`, total: "Total", height: 280,
@@ -344,25 +353,24 @@
         heatCard);
     }
 
-    // Parc installé : versions du moment.
+    const players = playersCard(P, versions, color);
+
+    // Parc installé : versions du moment. Un clic sur une barre affiche ses joueurs dans la liste.
     const verBody = h("div", {});
     function drawVersions(which) {
       const list = P.filter((p) => which === "all" || p[which]);
       verBody.replaceChildren(hbars(versions.map((v) => {
         const n = list.filter((p) => p.app_version === v).length;
-        return { name: v, value: n, color: color(v), tip: [[null, "Joueurs", fmt(n)], [null, "Part", `${list.length ? Math.round((n / list.length) * 100) : 0} %`]] };
+        return { name: v, value: n, color: color(v), go: () => players.show({ version: v, activity: which === "all" ? "" : which }), tip: [[null, "Joueurs", fmt(n)], [null, "Part", `${list.length ? Math.round((n / list.length) * 100) : 0} %`]] };
       }).filter((r) => r.value).sort((a, b) => cmpVersion(b.name, a.name))));
     }
     drawVersions("sent_30d");
-    const verCard = card("Version de l'app", "Au dernier envoi de chaque joueur : une mise à jour sans session envoyée depuis ne se voit pas encore.",
+    const verCard = card("Version de l'app", "Au dernier envoi de chaque joueur : une mise à jour sans session envoyée depuis ne se voit pas encore. Clique sur une barre pour voir les joueurs.",
       h("div", { style: "margin-top:12px" }, seg([["sent_7d", "Actifs 7 j"], ["sent_30d", "Actifs 30 j"], ["all", "Tous"]], "sent_30d", drawVersions, "Joueurs comptés")), verBody);
 
     // Dernière visite.
-    const today = date(D.generated_at.slice(0, 10));
-    const ago = (iso) => Math.max(0, Math.round((today - date(iso)) / 86400000));
-    const seenCard = card("Dernière visite", "Dernier contact de l'app avec le serveur, même sans session envoyée.",
-      hbars([["7 jours ou moins", 0, 7], ["8 à 30 jours", 8, 30], ["31 à 60 jours", 31, 60], ["Plus de 60 jours", 61, Infinity]]
-        .map(([name, a, b]) => ({ name, value: count((p) => ago(p.last_seen) >= a && ago(p.last_seen) <= b) }))));
+    const seenCard = card("Dernière visite", "Dernier contact de l'app avec le serveur, même sans session envoyée. Clique sur une barre pour voir les joueurs.",
+      hbars(SEEN.map((r, i) => ({ name: r[0], value: count((p) => seenIn(p, r)), go: () => players.show({ seen: String(i) }) }))));
 
     const dl = card("Téléchargements par version", "Installeur Windows, compté par GitHub.", h("p", { class: "adm-muted" }, "Chargement…"));
     const alone = card("Sans partage (estimation)", "Installeurs téléchargés moins joueurs qui partagent. Un ordre de grandeur : l'app n'envoie rien quand le partage est coupé.", h("p", { class: "adm-muted" }, "Chargement…"));
@@ -399,7 +407,7 @@
         card("Type de partie", null, hbars(top(D.top.settings, { Multiplayer: "Multijoueur", Offline: "Hors ligne", "Race Weekend": "Week-end de course" })))),
       h("h2", { class: "adm-h2" }, "Partage"),
       h("div", { class: "adm-row" }, alone, card("Partage et options", null, facts)),
-      playersCard(P, versions, color),
+      players.el,
       h("p", { class: "adm-muted" }, `Chiffres du ${dfmt({ dateStyle: "long", timeStyle: "short" }).format(new Date(D.generated_at))}. Les joueurs masqués par la modération ne sont pas comptés.`));
     drawTime("week");
   }
@@ -481,6 +489,9 @@
     const act = h("select", { "aria-label": "Activité", onchange: again },
       h("option", { value: "" }, "Tous les joueurs"), h("option", { value: "sent_7d" }, "Actifs sur 7 jours"),
       h("option", { value: "sent_30d" }, "Actifs sur 30 jours"), h("option", { value: "gone" }, "Inactifs depuis 30 jours"));
+    const seen = h("select", { "aria-label": "Dernière visite", onchange: again }, h("option", { value: "" }, "Toutes les visites"),
+      SEEN.map(([name], i) => h("option", { value: i }, `Vus : ${name.toLowerCase()}`)));
+    const reset = h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => filter({}) }, "Tout afficher");
     const out = h("output", {});
     const heads = COLS.map(([key, label, , down, cls]) => h("th", { class: cls, scope: "col" }, h("button", {
       type: "button", onclick: () => { if (sort === key) desc = !desc; else { sort = key; desc = !!down; } draw(); },
@@ -498,7 +509,8 @@
       const needle = norm(q.value.trim());
       const order = COLS.find((c) => c[0] === sort)[2];
       const list = P.filter((p) => (!needle || norm(`${p.driver || ""} ${p.tag}`).includes(needle)) && (!ver.value || p.app_version === ver.value)
-        && (!act.value || (act.value === "gone" ? !p.sent_30d : p[act.value]))).sort((a, b) => (desc ? -1 : 1) * order(a, b));
+        && (!act.value || (act.value === "gone" ? !p.sent_30d : p[act.value]))
+        && (!seen.value || seenIn(p, SEEN[seen.value]))).sort((a, b) => (desc ? -1 : 1) * order(a, b));
       heads.forEach((th, i) => {
         const on = COLS[i][0] === sort;
         if (on) th.setAttribute("aria-sort", desc ? "descending" : "ascending"); else th.removeAttribute("aria-sort");
@@ -508,10 +520,19 @@
       body.replaceChildren(...(list.length ? list.slice(0, max).map(row)
         : [h("tr", {}, h("td", { colspan: COLS.length, class: "adm-muted" }, "Aucun joueur ne correspond. Élargis la recherche ou les filtres."))]));
       more.hidden = list.length <= max;
+      reset.hidden = !(q.value || ver.value || act.value || seen.value);
+    }
+    /** Remplace tous les filtres (les absents sont vidés). */
+    function filter(f) {
+      q.value = ""; ver.value = f.version || ""; act.value = f.activity || ""; seen.value = f.seen || "";
+      again();
     }
     draw();
-    return card("Joueurs", "Les noms des joueurs anonymes ne sont visibles qu'ici : ne pas les publier.", h("div", { class: "adm-tools" }, q, ver, act, out),
+    const el = card("Joueurs", "Les noms des joueurs anonymes ne sont visibles qu'ici : ne pas les publier.", h("div", { class: "adm-tools" }, q, ver, act, seen, reset, out),
       h("div", { class: "adm-scroll", tabindex: 0, role: "region", "aria-label": "Liste des joueurs" }, h("table", {}, h("thead", {}, h("tr", {}, heads)), body)), more);
+    el.classList.add("adm-players");
+    el.tabIndex = -1;
+    return { el, show(f) { filter(f); el.focus({ preventScroll: true }); el.scrollIntoView({ block: "start" }); } };
   }
 
   // ── Connexion ──────────────────────────────────────────────────────────────

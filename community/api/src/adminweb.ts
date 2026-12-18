@@ -56,9 +56,9 @@ class Tokens {
 }
 
 const TZ = "Europe/Paris";
-type Unit = "day" | "week" | "month";
+type Unit = "day" | "week" | "month" | "year";
 /** Nombre de périodes affichées, la période en cours comprise. */
-const SPAN: Record<Unit, number> = { day: 60, week: 52, month: 24 };
+const SPAN: Record<Unit, number> = { day: 60, week: 52, month: 24, year: 10 };
 
 export interface PeriodRow {
   start: string;
@@ -141,12 +141,12 @@ export async function adminDashboard(db: Db) {
      from (select distinct s.install_id, date_trunc('hour', s.received_at at time zone '${TZ}') as t
            ${live} and s.received_at > now() - interval '56 days') x group by 1, 2`,
   );
-  const [day, week, month] = [await periods(db, "day"), await periods(db, "week"), await periods(db, "month")];
+  const [day, week, month, year] = [await periods(db, "day"), await periods(db, "week"), await periods(db, "month"), await periods(db, "year")];
   return {
     generated_at: new Date().toISOString(),
     kpi,
     sharing,
-    periods: { day, week, month },
+    periods: { day, week, month, year },
     hours,
     top: {
       classes: await top(db, "car_class"),

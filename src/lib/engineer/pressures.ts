@@ -34,13 +34,11 @@ const MIN_SPEED_KMH = 60;
 export const WINDOW_AFTER_LAPS = 2;
 
 export type PressureUnit = "kPa" | "bar" | "psi";
-/** Choix de l'unité dans la Config : une unité, ou celle du jeu (défaut). */
+/** Choix de l'unité dans la Config : une unité, ou celle du réglage « Unités » (défaut, « Auto »). */
 export type PressureUnitChoice = "game" | PressureUnit;
 
-/** Unité des pressions du jeu (`Measurement Units` : 1 = impérial → psi, sinon kPa). */
-export function gamePressureUnit(measurementUnits: number | null | undefined): PressureUnit {
-  return measurementUnits === 1 ? "psi" : "kPa";
-}
+/** Unité des pressions suivant les unités en service (D-97) : psi en impérial, sinon kPa. */
+export const autoPressureUnit = (imperial: boolean): PressureUnit => (imperial ? "psi" : "kPa");
 
 /** Fenêtre de pression à chaud (kPa). */
 export interface PressureWindow {

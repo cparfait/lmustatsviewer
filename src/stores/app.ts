@@ -17,6 +17,7 @@ import { cloudVoiceSnapshot, initCloudVoice } from "@/lib/cloudVoice";
 import { initPronunciations } from "@/lib/pronunciation";
 import { initVoicePersona } from "@/lib/voicePersona";
 import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
+import { METRIC, parseUnitChoice, resolveUnits, setUnits, type UnitChoice, type Units } from "@/lib/units";
 import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
 import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, type RadioStyle } from "@/lib/radioFx";
@@ -30,7 +31,6 @@ import { APP_VERSION } from "@/lib/appVersion";
 import {
   parseExtras,
   parsePreset,
-  parsePressureUnit,
   parsePressureUnitChoice,
   parsePressureWindows,
   parseWheelActions,
@@ -40,7 +40,7 @@ import {
   type RadioPreset,
   type WheelAction,
 } from "@/lib/radioSettings";
-import { gamePressureUnit, type PressureUnit, type PressureUnitChoice, type PressureWindow } from "@/lib/engineer/pressures";
+import { autoPressureUnit, type PressureUnit, type PressureUnitChoice, type PressureWindow } from "@/lib/engineer/pressures";
 import { setRadioRounding } from "@/lib/engineer/rounding";
 import { parsePresence, type CoachPresence } from "@/lib/coach/presence";
 import {
@@ -59,6 +59,25 @@ import type {
 // Annonces chiffrées de la voix en ligne : reconnues parmi les gabarits effectifs
 // (personnalisations comprises, relues à chaque annonce).
 setCloudSegmentSource(segmentTemplates);
+
+/** Pose les unités de la fenêtre principale ; renvoie ce que le store doit retenir. */
+function applyUnits(units: Units, pressure: PressureUnitChoice) {
+  setUnits(units);
+  return { units, pressureUnit: pressure === "game" ? autoPressureUnit(units.imperial) : pressure };
+}
+
+/** Unités au démarrage : choix du joueur, ou dernières lues dans le jeu (relues juste après). */
+function bootUnits(cfg: Record<string, string>) {
+  const unitChoice = parseUnitChoice(cfg.unit_system);
+  let last: Partial<Units> | null = null;
+  try {
+    last = JSON.parse(cfg.units_game_last || "null");
+  } catch {
+    /* valeur illisible : métrique en attendant la lecture du jeu */
+  }
+  const units = unitChoice === "game" ? { mph: last?.mph === true, imperial: last?.imperial === true } : resolveUnits(unitChoice, null);
+  return { unitChoice, ...applyUnits(units, parsePressureUnitChoice(cfg.pressure_unit)) };
+}
 
 /**
  * Version de la logique d'indexation. À **incrémenter** dès que le parser ou
@@ -107,6 +126,10 @@ interface AppState {
   mapIncidents: boolean;
   /** Cartes « nord en haut » (repère brut) au lieu de la rotation automatique. */
   mapNorthUp: boolean;
+  /** Réglage « Unités » : celles du jeu (défaut), métrique ou impérial (D-97). */
+  unitChoice: UnitChoice;
+  /** Unités en service, déduites de `unitChoice` et des réglages du jeu. */
+  units: Units;
   /** L'app peut écrire dans le jeu (menu des stands) — expérimental, coupé par défaut. */
   gameWrites: boolean;
   /** Réglage automatique de l'énergie au menu des stands (exige `gameWrites`). */
@@ -281,7 +304,7 @@ interface AppState {
   gameDucking: boolean;
   /** Part du son du jeu retirée pendant la radio (0-0,95). */
   gameDuckLevel: number;
-  /** Unité des pressions dites et affichées (effective : celle du jeu si `pressureUnitChoice` = « game »). */
+  /** Unité des pressions dites (effective : celle de `units` si `pressureUnitChoice` = « game »). */
   pressureUnit: PressureUnit;
   /** Choix de la Config : une unité, ou celle du jeu (défaut). */
   pressureUnitChoice: PressureUnitChoice;
@@ -500,7 +523,9 @@ interface AppState {
   setGameDuckLevel: (v: number) => Promise<void>;
   setPressureUnit: (v: PressureUnitChoice) => Promise<void>;
   /** Relit l'unité du jeu (`Settings.JSON`) quand le choix est « game ». */
-  refreshGamePressureUnit: () => Promise<void>;
+  setUnitChoice: (v: UnitChoice) => Promise<void>;
+  /** Relit les unités du jeu (changées dans LMU entre-temps ?). */
+  refreshGameUnits: () => Promise<void>;
   setPressureWindows: (v: Record<string, PressureWindow>) => Promise<void>;
   setCoexistMode: (v: boolean) => Promise<void>;
   setMuteGameVoices: (v: boolean) => Promise<void>;
@@ -559,6 +584,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   showOhneSpeed: true,
   mapIncidents: true,
   mapNorthUp: false,
+  unitChoice: "game",
+  units: METRIC,
   gameWrites: false,
   pitAutoEnergy: false,
   launchIntro: true,
@@ -970,7 +997,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       radioOutputDevice: cfg.radio_output_device ?? "",
       gameDucking: cfg.game_ducking === "true",
       gameDuckLevel: ((v) => (Number.isFinite(v) ? Math.min(0.95, Math.max(0, v)) : 0.6))(Number(cfg.game_duck_level ?? "0.6")),
-      pressureUnit: parsePressureUnit(cfg.pressure_unit),
+      ...bootUnits(cfg),
       pressureUnitChoice: parsePressureUnitChoice(cfg.pressure_unit),
       pressureWindows: parsePressureWindows(cfg.pressure_windows),
       coexistMode: cfg.coexist_mode === "true",
@@ -1014,8 +1041,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       })(),
       selectedVersion: cfg.default_since_version ?? null,
     });
-    // Unité des pressions du jeu (choix « game », par défaut).
-    void get().refreshGamePressureUnit();
+    void get().refreshGameUnits();
     // Moteur de dictée côté Rust (précharge Parakeet s'il est choisi et installé).
     void dictation.setEngine(cfg.stt_free_engine === "vosk" ? "vosk" : "parakeet").catch(() => {});
     if (isConfigured) {
@@ -1610,16 +1636,27 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setPressureUnit: async (v) => {
     await config.set("pressure_unit", v);
-    set({ pressureUnitChoice: v });
-    if (v === "game") await get().refreshGamePressureUnit();
-    else set({ pressureUnit: v });
+    set({ pressureUnitChoice: v, pressureUnit: v === "game" ? autoPressureUnit(get().units.imperial) : v });
   },
 
-  refreshGamePressureUnit: async () => {
-    const { pressureUnitChoice, lmuPath } = get();
-    if (pressureUnitChoice !== "game" || !lmuPath || !isTauri()) return;
+  setUnitChoice: async (v) => {
+    await config.set("unit_system", v);
+    set({ unitChoice: v });
+    if (v === "game") await get().refreshGameUnits();
+    else set(applyUnits(resolveUnits(v, null), get().pressureUnitChoice));
+  },
+
+  refreshGameUnits: async () => {
+    const { unitChoice, lmuPath } = get();
+    if (unitChoice !== "game" || !lmuPath || !isTauri()) return;
     const s = await config.gameVoiceStatus(lmuPath).catch(() => null);
-    if (s) set({ pressureUnit: gamePressureUnit(s.measurementUnits) });
+    // Réglage illisible (profil absent) : on garde les dernières unités connues.
+    if (!s || (s.measurementUnits == null && s.speedKph == null) || get().unitChoice !== "game") return;
+    const units = resolveUnits("game", { speedKph: s.speedKph, measurement: s.measurementUnits });
+    const now = get().units;
+    if (units.mph === now.mph && units.imperial === now.imperial) return;
+    set(applyUnits(units, get().pressureUnitChoice));
+    await config.set("units_game_last", JSON.stringify(units)).catch(() => {});
   },
 
   setPressureWindows: async (v) => {

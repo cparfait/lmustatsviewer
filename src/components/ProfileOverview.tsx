@@ -4,6 +4,7 @@
  * (en ligne / hors ligne), temps en piste et dernières courses. Tout ce qui a une
  * destination est cliquable (sessions filtrées, séance, records).
  */
+import { toUnit, unitName } from "@/lib/units";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -379,7 +380,7 @@ export function ModeStats({ stats }: { stats: OverviewStats }) {
 
 export function TrackTime({ stats }: { stats: OverviewStats }) {
   const { t } = useTranslation();
-  const km = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const km = (v: number) => toUnit("km", v).toLocaleString(undefined, { maximumFractionDigits: 0 });
   const left = "items-start text-left [&>span]:text-left";
   return (
     <section>
@@ -407,7 +408,7 @@ export function TrackTime({ stats }: { stats: OverviewStats }) {
         />
         <BigTile
           className={cn(left, "min-h-[140px]")}
-          value={<>{km(stats.distanceTotalKm)}<span className="ml-1 text-4xl text-muted-foreground">km</span></>}
+          value={<>{km(stats.distanceTotalKm)}<span className="ml-1 text-4xl text-muted-foreground">{unitName("km")}</span></>}
           label={t("profile.statDistance")} icon={Route} tone="emerald"
           sub={`${t("profile.statDistanceValid", { count: km(stats.distanceKm) })} · ${stats.tracksVisited} ${t("profile.tracks")} · ${stats.carsUsed} ${t("profile.cars")}`}
         />

@@ -41,6 +41,7 @@ import { useRaceInsights } from "@/lib/insights/useRaceInsights";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart, useRegiePit } from "@/lib/regie";
 import { CostNoticeDialog } from "@/components/CostNoticeDialog";
+import { useUnitsSync } from "@/lib/useUnitsSync";
 import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
@@ -125,6 +126,7 @@ export default function App() {
   usePitLoss();
   useCommunityPriors();
   useRegieAutostart();
+  useUnitsSync();
   useRegiePit();
   useToolLauncher();
   useWidgetServerAutostart();

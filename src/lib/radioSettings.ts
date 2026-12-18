@@ -6,7 +6,7 @@
  */
 
 import type { WheelBinding } from "@/lib/api";
-import type { PressureUnit, PressureUnitChoice, PressureWindow } from "@/lib/engineer/pressures";
+import type { PressureUnitChoice, PressureWindow } from "@/lib/engineer/pressures";
 
 /**
  * Familles d'annonces ajoutées (actives par défaut : information pure), sauf
@@ -86,11 +86,7 @@ export function parseWheelActions(raw: string | undefined | null): Partial<Recor
 }
 
 
-export function parsePressureUnit(raw: string | undefined | null): PressureUnit {
-  return raw === "bar" || raw === "psi" ? raw : "kPa";
-}
-
-/** Choix enregistré : une unité, ou « game » (unité du jeu, défaut). */
+/** Choix enregistré : une unité, ou « game » (celle du réglage « Unités », défaut). */
 export function parsePressureUnitChoice(raw: string | undefined | null): PressureUnitChoice {
   return raw === "kPa" || raw === "bar" || raw === "psi" ? raw : "game";
 }

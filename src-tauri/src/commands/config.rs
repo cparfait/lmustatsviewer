@@ -229,6 +229,8 @@ pub struct GameVoiceStatus {
     pub spotter_volume: Option<f64>,
     /// `Measurement Units` : 0 = métrique (pressions en kPa), 1 = impérial (psi).
     pub measurement_units: Option<f64>,
+    /// `Speed Units` : vrai = km/h, faux = mph (réglage à part dans le jeu).
+    pub speed_kph: Option<bool>,
 }
 
 /// Valeur numérique de `"clé" : nombre` (première occurrence).
@@ -239,12 +241,26 @@ fn json_number_field(content: &str, key: &str) -> Option<f64> {
     rest[..end].parse().ok()
 }
 
+/// Valeur booléenne de `"clé" : true|false` (première occurrence) ; 0 / 1 acceptés.
+fn json_bool_field(content: &str, key: &str) -> Option<bool> {
+    let at = content.find(&format!("\"{key}\""))?;
+    let rest = content[at + key.len() + 2..].trim_start().strip_prefix(':')?.trim_start();
+    if rest.starts_with("true") {
+        Some(true)
+    } else if rest.starts_with("false") {
+        Some(false)
+    } else {
+        json_number_field(content, key).map(|n| n != 0.0)
+    }
+}
+
 pub(crate) fn voice_status_of(content: &str) -> GameVoiceStatus {
     GameVoiceStatus {
         race_director_audio: json_number_field(content, "Race Director Audio"),
         spotter_detail: json_number_field(content, "Spotter Detail"),
         spotter_volume: json_number_field(content, "Spotter Volume"),
         measurement_units: json_number_field(content, "Measurement Units"),
+        speed_kph: json_bool_field(content, "Speed Units"),
     }
 }
 
@@ -260,6 +276,7 @@ pub(crate) fn voice_status_from_options(v: &serde_json::Value) -> Option<GameVoi
         spotter_detail: cur("GAMEOPT_spotter_detail"),
         spotter_volume: cur("SOUNDOPT_spotter_vol"),
         measurement_units: None,
+        speed_kph: None,
     })
 }
 
@@ -273,7 +290,7 @@ fn read_game_voice_status(lmu_path: &str) -> GameVoiceStatus {
         .and_then(|c| fetch_json(&c, &loopback_base(LMU_REST_PORT), "/rest/options/settings").ok())
         .and_then(|v| voice_status_from_options(&v));
     match live {
-        Some(l) => GameVoiceStatus { measurement_units: file.measurement_units, ..l },
+        Some(l) => GameVoiceStatus { measurement_units: file.measurement_units, speed_kph: file.speed_kph, ..l },
         None => file,
     }
 }
@@ -597,6 +614,16 @@ mod player_name_tests {
         assert_eq!(v.spotter_detail, Some(0.0));
         assert!((v.spotter_volume.unwrap() - 0.7).abs() < 1e-6);
         assert_eq!(voice_status_of("{}").race_director_audio, None);
+    }
+
+    #[test]
+    fn unites_du_jeu_lues_dans_le_profil() {
+        // Forme réelle du fichier : vitesse en booléen, le reste en nombre, description sous `clé#`.
+        let s = "{\"Measurement Units\": 1,\n \"Measurement Units#\": \"0 = metric\",\n \"Speed Units\": false,\n \"Speed Units#\": \"false=MPH, true=KPH\",}";
+        let v = voice_status_of(s);
+        assert_eq!((v.measurement_units, v.speed_kph), (Some(1.0), Some(false)));
+        assert_eq!(voice_status_of("{\"Speed Units\": true}").speed_kph, Some(true));
+        assert_eq!(voice_status_of("{}").speed_kph, None);
     }
 
     #[test]

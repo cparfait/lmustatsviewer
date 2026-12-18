@@ -345,6 +345,9 @@ fn devices_list() -> Vec<RegieDevice> {
 static DARK: AtomicBool = AtomicBool::new(false);
 /// Réglage « Cartes : nord en haut » de l'app, repris par la carte de la tablette.
 static NORTH_UP: AtomicBool = AtomicBool::new(false);
+/// Unités de l'app (D-97) : vitesses en mph, et tout le reste en impérial.
+static UNIT_MPH: AtomicBool = AtomicBool::new(false);
+static UNIT_IMPERIAL: AtomicBool = AtomicBool::new(false);
 /// « Autoriser l'écriture dans le jeu » (Config) : la tablette peut régler le menu.
 static PIT_WRITES: AtomicBool = AtomicBool::new(false);
 /// Ordres du stand publiés par l'app, avec leur heure : l'ordre vocal relu qui attend
@@ -780,6 +783,8 @@ fn handle(stream: TcpStream, peer: IpAddr, sh: &Shared) {
                     o.insert("ui_theme".into(), Value::from(theme_name()));
                     o.insert("ui_rev".into(), Value::from(page_rev()));
                     o.insert("ui_north_up".into(), Value::from(NORTH_UP.load(Ordering::Relaxed)));
+                    o.insert("ui_mph".into(), Value::from(UNIT_MPH.load(Ordering::Relaxed)));
+                    o.insert("ui_imperial".into(), Value::from(UNIT_IMPERIAL.load(Ordering::Relaxed)));
                     o.insert("ui_push".into(), push_json(dev.as_deref()));
                     o.insert("ui_name".into(), dev.as_deref().map(|d| name_json(d, name_ack)).unwrap_or(Value::Null));
                     o.insert("ui_pit".into(), pit_order_json(now_ms()));
@@ -1024,6 +1029,13 @@ pub fn regie_set_pit_order(order: Value) {
 #[tauri::command]
 pub fn regie_set_map_north_up(north_up: bool) {
     NORTH_UP.store(north_up, Ordering::Relaxed);
+}
+
+/// Réglage « Unités » de l'app, suivi en direct par la tablette.
+#[tauri::command]
+pub fn regie_set_units(mph: bool, imperial: bool) {
+    UNIT_MPH.store(mph, Ordering::Relaxed);
+    UNIT_IMPERIAL.store(imperial, Ordering::Relaxed);
 }
 
 #[tauri::command]

@@ -1,3 +1,4 @@
+import { unitName, unitNum } from "@/lib/units";
 import { classLabel } from "@/lib/staticData";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -335,7 +336,7 @@ function Overview({
                       {t("records.hOptimal")}
                     </TableHead>
                     <TableHead className="text-right bg-sky-500/10">
-                      {t("records.hVmax")} (km/h)
+                      {t("records.hVmax")} ({unitName("speed")})
                     </TableHead>
                     <TableHead className="border-l border-border/55">
                       {t("records.hLevel")}
@@ -401,7 +402,7 @@ function Overview({
                         {formatTime(r.optimal_lap)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-muted-foreground">
-                        {r.vmax != null ? r.vmax.toFixed(2) : "—"}
+                        {r.vmax != null ? unitNum("speed", r.vmax, 2) : "—"}
                       </TableCell>
                       <TableCell>
                         <TierBadge
@@ -592,8 +593,8 @@ function Progression({
           value={formatTime(stats.optimal)}
         />
         <StatCard
-          label={`${t("records.sVmax")} (km/h)`}
-          value={stats.vmax != null ? stats.vmax.toFixed(2) : "—"}
+          label={`${t("records.sVmax")} (${unitName("speed")})`}
+          value={stats.vmax != null ? unitNum("speed", stats.vmax, 2) : "—"}
         />
         <StatCard
           label={t("records.sLastRecord")}

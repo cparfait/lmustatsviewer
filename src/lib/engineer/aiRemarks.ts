@@ -9,6 +9,7 @@
  */
 import type { LiveData } from "@/lib/api";
 import type { RecentDiag } from "@/lib/coach/service";
+import { aiUnitText } from "@/lib/ai/aiUnits";
 import { checkVoiceAnswer, repairVoiceAnswer, trimToWords } from "@/lib/ai/voiceGuard";
 import { fillSlots, slotsBlock, slotValues } from "@/lib/ai/voiceSlots";
 import { isClarification } from "./askRules";
@@ -139,7 +140,7 @@ export function remarkToSay(answer: string, context: string, data: LiveData, cla
   const values = slotValues(data, classScope);
   const filled = fillSlots(a, values);
   if (!filled) return null;
-  const input = { answer: filled, sources: `${context}\n${Object.values(values).join("\n")}`, question: "", lang };
+  const input = { answer: filled, sources: `${context}\n${aiUnitText(context)}\n${Object.values(values).join("\n")}`, question: "", lang };
   if (!checkVoiceAnswer(input)) return trimToWords(a) || null;
   const repaired = repairVoiceAnswer(input);
   return repaired ? trimToWords(repaired) || null : null;

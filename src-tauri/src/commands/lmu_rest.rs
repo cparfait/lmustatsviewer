@@ -1001,6 +1001,8 @@ pub fn per_lap_from_table(table: &[TableEntry], unit: TableUnit, capacity: Optio
                     TableUnit::Liters => e.value,
                     TableUnit::Gallons => e.value * 3.785_411_784,
                 },
+                // Jeu réglé en impérial : table en gallons, l'app compte en litres.
+                (TableUnit::Gallons, TableUnit::Liters) => e.value * 3.785_411_784,
                 // Table en % d'un réservoir de carburant : convertie en litres.
                 (TableUnit::Percent, TableUnit::Liters) => e.value / 100.0 * capacity.filter(|c| *c > 0.0)?,
                 _ => return None,
@@ -2310,6 +2312,17 @@ mod tests {
         let l = per_lap_from_table(&t, TableUnit::Liters, Some(100.0)).unwrap();
         assert!((l - 5.0).abs() < 0.1);
         assert!(per_lap_from_table(&t, TableUnit::Liters, None).is_none());
+    }
+
+    /// Jeu réglé en impérial : la table est en gallons, l'app compte en litres.
+    #[test]
+    fn per_lap_from_gallon_table() {
+        let t: Vec<TableEntry> = [(0.0, 0.0), (10.0, 12.5), (12.0, 15.0), (14.0, 17.5)]
+            .iter()
+            .map(|&(value, laps)| TableEntry { value, unit: TableUnit::Gallons, laps })
+            .collect();
+        let l = per_lap_from_table(&t, TableUnit::Liters, None).unwrap();
+        assert!((l - 0.8 * 3.785_411_784).abs() < 0.05, "{l}");
     }
 
     #[test]

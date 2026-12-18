@@ -93,3 +93,4 @@
 | D-93 | Données de course de la communauté : arrêts, conso et usure en résumé, dernier recours après les mesures du joueur (2026-12-18) | [D-93-donnees-de-course-de-la-communaute.md](D-93-donnees-de-course-de-la-communaute.md) |
 | D-94 | Un seul numéro de virage partout (radio, carte, télémétrie), posé à sa position et contrôlé sur le tracé ; quatre tracés de plus livrés avec l'app (2026-12-18) | [D-94-numeros-de-virages-uniques.md](D-94-numeros-de-virages-uniques.md) |
 | D-95 | Page d'administration du site à l'adresse `/cris` : connexion Steam réservée, lecture seule (2026-12-18) | [D-95-page-d-administration-du-site.md](D-95-page-d-administration-du-site.md) |
+| D-97 | Métrique ou impérial partout : tout reste calculé et envoyé en métrique, conversion à l'affichage, à la saisie et à la voix (2026-12-18) | [D-97-metrique-ou-imperial.md](D-97-metrique-ou-imperial.md) |

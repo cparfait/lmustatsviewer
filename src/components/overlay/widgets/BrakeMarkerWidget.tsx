@@ -5,6 +5,7 @@
  * (`useDriveCues`, évènement `brake-points`).
  */
 
+import { fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
 import { Octagon } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
@@ -42,7 +43,7 @@ export function BrakeMarkerWidget({ data, content, accent, t, sample }: WidgetPr
             </div>
             {content.gap !== false && (
               <span className="w-14 shrink-0 text-right font-mono text-[13px] font-bold tabular-nums" style={{ color: view.color }}>
-                {view.gapM} m
+                {fmtUnit("dist", view.gapM)}
               </span>
             )}
           </>

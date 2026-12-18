@@ -22,7 +22,7 @@ import i18n, { i18nReady } from "@/i18n";
 import { buildPrepList } from "@/lib/cloudVoicePrepList";
 import { isFixedPhrase } from "@/lib/cloudVoicePrep";
 import { localPronunciation, setCloudSegmentSource } from "@/lib/voice";
-import { segmentTemplates } from "@/lib/voiceMessages";
+import { segmentTemplatesAllUnits } from "@/lib/voiceMessages";
 
 /** Version du format du manifeste. */
 const PACK_FORMAT = 1;
@@ -127,7 +127,7 @@ async function main() {
   const a = parseArgs(process.argv.slice(2));
   await i18nReady;
   await i18n.loadLanguages(a.langs.map((l) => DEFAULTS[l]?.locale ?? l));
-  setCloudSegmentSource(segmentTemplates);
+  setCloudSegmentSource(segmentTemplatesAllUnits);
   if (!existsSync(a.piper)) throw new Error(`piper introuvable : ${a.piper}`);
   let failed = 0;
 

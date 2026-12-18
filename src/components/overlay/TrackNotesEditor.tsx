@@ -5,6 +5,7 @@
  * jeu en plus).
  */
 
+import { fmtUnit, fromUnit, unitName, unitNum } from "@/lib/units";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MapPin, Plus, Trash2 } from "lucide-react";
@@ -68,13 +69,14 @@ export function TrackNotesEditor() {
           setTrack(tr);
         }
         const ld = d.telemetry?.lap_dist ?? 0;
-        if (ld > 0) setDist(String(Math.round(ld)));
+        if (ld > 0) setDist(unitNum("dist", ld));
       })
       .catch(() => {});
   };
 
   const add = () => {
-    const d = Number(dist);
+    // Saisie dans l'unité montrée, notes enregistrées en mètres.
+    const d = dist.trim() ? Math.round(fromUnit("dist", Number(dist))) : 0;
     if (!track || !text.trim() || !Number.isFinite(d) || d < 0) return;
     setList(addTrackNote(notes[track] ?? [], { dist: d, text }));
     setText("");
@@ -105,7 +107,7 @@ export function TrackNotesEditor() {
       )}
       {list.map((n, i) => (
         <div key={`${n.dist}-${i}`} className="flex items-center gap-2">
-          <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground">{n.dist} m</span>
+          <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground">{fmtUnit("dist", n.dist)}</span>
           <span className="min-w-0 flex-1 truncate text-sm">{n.text}</span>
           <Button
             variant="ghost"
@@ -125,7 +127,7 @@ export function TrackNotesEditor() {
             min={0}
             value={dist}
             onChange={(e) => setDist(e.target.value)}
-            placeholder="m"
+            placeholder={unitName("dist")}
             className={`${inputCls} w-20 font-mono`}
             aria-label={t("overlays.extras.notesDist")}
           />

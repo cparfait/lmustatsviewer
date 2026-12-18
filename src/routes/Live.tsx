@@ -1,3 +1,4 @@
+import { fmtUnit, unitName, unitNum } from "@/lib/units";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Radio as RadioIcon } from "lucide-react";
 import { RadioReviewModal } from "@/components/RadioReviewModal";
@@ -1197,14 +1198,14 @@ function Dashboard({
             <div className="flex items-center gap-4 text-sm">
               <span className="flex items-center gap-1.5" title={t("live.wAir")}>
                 <Cloud className="h-4 w-4 text-muted-foreground" />
-                {weather.air_temp.toFixed(0)}°
+                {unitNum("temp", weather.air_temp)}°
               </span>
               <span
                 className="flex items-center gap-1.5"
                 title={t("live.wTrack")}
               >
                 <Thermometer className="h-4 w-4 text-primary" />
-                {weather.track_temp.toFixed(0)}°
+                {unitNum("temp", weather.track_temp)}°
               </span>
               <span
                 className="flex items-center gap-1.5"
@@ -1324,9 +1325,9 @@ function Dashboard({
                     {t("live.lSpeed")}
                   </div>
                   <div className="font-mono text-6xl font-bold tabular-nums">
-                    {tel ? Math.round(tel.speed_kmh) : "—"}
+                    {tel ? unitNum("speed", tel.speed_kmh) : "—"}
                   </div>
-                  <div className="text-xs text-muted-foreground">km/h</div>
+                  <div className="text-xs text-muted-foreground">{unitName("speed")}</div>
                 </div>
                 <div className="text-center">
                   <div className="font-garage text-sm uppercase tracking-wide text-muted-foreground">
@@ -1384,14 +1385,14 @@ function Dashboard({
                   <div className="grid grid-cols-4 gap-4 flex-1">
                     <KV
                       label={t("live.lTank")}
-                      v={`${tel.fuel.toFixed(1)} L`}
+                      v={fmtUnit("vol", tel.fuel, 1)}
                       big
                     />
                     <KV
                       label={t("live.lConsumption")}
                       v={
                         tel.fuel_consumption > 0
-                          ? `${tel.fuel_consumption.toFixed(2)} L`
+                          ? fmtUnit("perLap", tel.fuel_consumption, 2)
                           : "—"
                       }
                     />
@@ -1414,11 +1415,11 @@ function Dashboard({
                 <div className="grid grid-cols-3 gap-3">
                   <KV
                     label={t("live.lWater")}
-                    v={`${tel.water_temp.toFixed(0)}°C`}
+                    v={fmtUnit("temp", tel.water_temp)}
                   />
                   <KV
                     label={t("live.lOil")}
-                    v={`${tel.oil_temp.toFixed(0)}°C`}
+                    v={fmtUnit("temp", tel.oil_temp)}
                   />
                   <KV
                     label={t("live.lTorque")}
@@ -1444,7 +1445,7 @@ function Dashboard({
                     label={t("live.lPitLimit")}
                     v={
                       ext && ext.pit_speed_limit > 0
-                        ? `${Math.round(ext.pit_speed_limit * 3.6)} km/h`
+                        ? fmtUnit("speed", ext.pit_speed_limit * 3.6)
                         : "—"
                     }
                   />
@@ -1755,8 +1756,8 @@ function OverviewView({ data }: { data: LiveData }) {
                 <span className="h-3 w-3 rounded-full bg-success" />
               </div>
               <span className="font-mono text-4xl font-bold tabular-nums">
-                {tel ? tel.speed_kmh.toFixed(0) : "———"}{" "}
-                <span className="text-lg text-muted-foreground">km/h</span>
+                {tel ? unitNum("speed", tel.speed_kmh) : "———"}{" "}
+                <span className="text-lg text-muted-foreground">{unitName("speed")}</span>
               </span>
             </div>
             <div className="flex items-center justify-between gap-6 px-5 py-3 rounded-lg bg-card border border-border">
@@ -1838,8 +1839,8 @@ function OverviewView({ data }: { data: LiveData }) {
               >
                 {t("live.lFuelToFinish")} :{" "}
                 {fuelToFinish.fuelToAdd > 0.05
-                  ? `+${fuelToFinish.fuelToAdd.toFixed(1)} L`
-                  : `✓ ${Math.abs(fuelToFinish.fuelToAdd).toFixed(1)} L`}
+                  ? `+${fmtUnit("vol", fuelToFinish.fuelToAdd, 1)}`
+                  : `✓ ${fmtUnit("vol", Math.abs(fuelToFinish.fuelToAdd), 1)}`}
               </span>
             )}
           </div>
@@ -1899,7 +1900,7 @@ function TireMini({ pos, w }: { pos: string; w?: LiveWheel }) {
             temp > 0 ? tempColor(temp) : ""
           )}
         >
-          {temp > 0 ? `${temp.toFixed(0)}°` : "——°"}
+          {temp > 0 ? `${unitNum("temp", temp)}°` : "——°"}
         </span>
         <span
           className={cn(
@@ -2210,8 +2211,8 @@ function FuelToFinishKV({ info }: { info: StrategySnapshot | null }) {
         )}
       >
         {need
-          ? `+${info.fuelToAdd.toFixed(1)} L`
-          : `✓ ${Math.abs(info.fuelToAdd).toFixed(1)} L`}
+          ? `+${fmtUnit("vol", info.fuelToAdd, 1)}`
+          : `✓ ${fmtUnit("vol", Math.abs(info.fuelToAdd), 1)}`}
       </span>
     </div>
   );
@@ -2360,7 +2361,7 @@ function TireBox({ label, w }: { label: string; w: LiveWheel }) {
       </div>
       <div className="flex items-baseline justify-between">
         <span className={cn("font-mono text-xl font-bold", tempColor(w.temp))}>
-          {w.temp > 0 ? `${w.temp.toFixed(0)}°` : "—"}
+          {w.temp > 0 ? `${unitNum("temp", w.temp)}°` : "—"}
         </span>
         <span className={cn("font-mono text-sm font-bold", wearColor(w.wear))}>
           {w.wear.toFixed(0)}%
@@ -2380,15 +2381,15 @@ function TireBox({ label, w }: { label: string; w: LiveWheel }) {
                     ? "bg-sky-400"
                     : "bg-success"
             )}
-            title={`${temp.toFixed(0)}°C`}
+            title={fmtUnit("temp", temp)}
           />
         ))}
       </div>
       <div className="flex justify-between text-micro text-muted-foreground font-mono">
-        <span>{w.pressure.toFixed(0)} kPa</span>
+        <span>{fmtUnit("pressure", w.pressure)}</span>
         <span>
           {t("live.tireBrake")}{" "}
-          {w.brake_temp >= 0 ? `${w.brake_temp.toFixed(0)}°` : "—"}
+          {w.brake_temp >= 0 ? `${unitNum("temp", w.brake_temp)}°` : "—"}
         </span>
       </div>
     </div>

@@ -3,6 +3,7 @@
  * tours restants, chronos, tours du relais en cours, arrêts, carburant.
  */
 
+import { unitName, unitNum } from "@/lib/units";
 import { LayoutGrid } from "lucide-react";
 import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
 import { fmtLap, positionStat } from "@/components/overlay/format";
@@ -68,8 +69,8 @@ export function DashboardWidget({ data, content, accent, t }: WidgetProps) {
         {content.fuel !== false && (
           <Stat
             label={t("overlays.elements.fuel")}
-            value={tel ? tel.fuel.toFixed(1) : "—"}
-            unit="L"
+            value={tel ? unitNum("vol", tel.fuel, 1) : "—"}
+            unit={unitName("vol")}
           />
         )}
       </div>
@@ -92,7 +93,7 @@ export function DashboardWidget({ data, content, accent, t }: WidgetProps) {
               }`}
             >
               {t("overlays.extras.finishNeed", { fuel: fin.fuelNeeded.toFixed(1) })}
-              {fin.fuelMargin != null && ` (${fin.fuelMargin >= 0 ? "+" : "−"}${Math.abs(fin.fuelMargin).toFixed(1)})`}
+              {fin.fuelMargin != null && ` (${fin.fuelMargin >= 0 ? "+" : "−"}${unitNum("vol", Math.abs(fin.fuelMargin), 1)})`}
             </span>
           ) : null}
         </div>

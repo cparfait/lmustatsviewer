@@ -1,3 +1,4 @@
+import { unitName, unitNum } from "@/lib/units";
 import { useTranslation } from "react-i18next";
 
 interface TyreCardProps {
@@ -46,7 +47,7 @@ function Zone({ t, big }: { t: number | undefined; big?: boolean }) {
   return (
     <div className="grid place-items-center" style={{ backgroundColor: `${c}24`, boxShadow: `inset 0 -3px 0 ${c}` }}>
       <span className={big ? "font-mono text-base font-bold tabular-nums text-foreground" : "font-mono text-xs font-semibold tabular-nums text-foreground/75"}>
-        {t != null && isFinite(t) ? t.toFixed(0) : "--"}
+        {t != null && isFinite(t) ? unitNum("temp", t) : "--"}
       </span>
     </div>
   );
@@ -101,9 +102,9 @@ export function TyreCard({
       </div>
 
       <div className="flex flex-wrap justify-between gap-x-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
-        <span className="font-mono">{pressure != null && isFinite(pressure) ? pressure.toFixed(1) : "--"} kPa</span>
+        <span className="font-mono">{pressure != null && isFinite(pressure) ? unitNum("pressure", pressure, 1) : "--"} {unitName("pressure")}</span>
         <span>
-          {t("telemetry.tyreBrake")} <span className="font-mono text-foreground/80">{brakeTemp != null && isFinite(brakeTemp) ? brakeTemp.toFixed(0) : "--"}°</span>
+          {t("telemetry.tyreBrake")} <span className="font-mono text-foreground/80">{brakeTemp != null && isFinite(brakeTemp) ? unitNum("temp", brakeTemp) : "--"}°</span>
         </span>
       </div>
     </div>

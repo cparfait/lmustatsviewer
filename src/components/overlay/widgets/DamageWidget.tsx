@@ -1,5 +1,6 @@
 /** Overlay Damage : dégâts carrosserie, impacts, usure pneus, crevaisons, moteur. */
 
+import { unitNum } from "@/lib/units";
 import { AlertTriangle } from "lucide-react";
 import { Panel, PanelHeader, HBar, Stat } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
@@ -99,12 +100,12 @@ export function DamageWidget({ data, content, accent, t }: WidgetProps) {
             <div className="flex gap-3 text-right">
               <Stat
                 label={t("overlays.damage.water")}
-                value={tel ? `${Math.round(tel.water_temp)}°` : "—"}
+                value={tel ? `${unitNum("temp", tel.water_temp)}°` : "—"}
                 color={tel && tel.water_temp > 110 ? "#f87171" : undefined}
               />
               <Stat
                 label={t("overlays.damage.oil")}
-                value={tel ? `${Math.round(tel.oil_temp)}°` : "—"}
+                value={tel ? `${unitNum("temp", tel.oil_temp)}°` : "—"}
                 color={tel && tel.oil_temp > 130 ? "#f87171" : undefined}
               />
             </div>

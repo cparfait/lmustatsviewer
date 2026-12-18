@@ -71,6 +71,7 @@ import {
   BarChart2,
   Volume2,
   Radio,
+  Ruler,
   Globe,
   Brain,
   Cpu,
@@ -101,6 +102,7 @@ import {
   Film,
   Pencil,
 } from "lucide-react";
+import { type UnitChoice } from "@/lib/units";
 import { useAppStore } from "@/stores/app";
 import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
@@ -444,6 +446,7 @@ export function ConfigV2() {
   const showOhneSpeed = useAppStore((s) => s.showOhneSpeed);
   const mapIncidents = useAppStore((s) => s.mapIncidents);
   const mapNorthUp = useAppStore((s) => s.mapNorthUp);
+  const unitChoice = useAppStore((s) => s.unitChoice);
   const gameWrites = useAppStore((s) => s.gameWrites);
   const pitAutoEnergy = useAppStore((s) => s.pitAutoEnergy);
   const overlayTargetTier = useAppStore((s) => s.overlayTargetTier);
@@ -1343,6 +1346,25 @@ export function ConfigV2() {
                   <Separator />
                   <SettingRow icon={<Globe className="h-4 w-4" />} label={t("config.language")} tip={t("config.languageTip")}>
                     <LanguageSelect />
+                  </SettingRow>
+                  <Separator />
+                  <SettingRow
+                    icon={<Ruler className="h-4 w-4" />}
+                    label={t("config.units")}
+                    desc={t("config.unitsDesc")}
+                    tip={t("config.unitsTip")}
+                  >
+                    <Select
+                      value={unitChoice}
+                      onValueChange={(v) => void useAppStore.getState().setUnitChoice(v as UnitChoice)}
+                      ariaLabel={t("config.units")}
+                      className="h-8 w-44 px-2.5"
+                      options={[
+                        { value: "game", label: t("config.unitsGame") },
+                        { value: "metric", label: t("config.unitsMetric") },
+                        { value: "imperial", label: t("config.unitsImperial") },
+                      ]}
+                    />
                   </SettingRow>
                   <Separator />
                   <SettingRow

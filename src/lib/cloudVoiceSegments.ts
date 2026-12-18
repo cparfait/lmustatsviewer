@@ -313,20 +313,20 @@ export function valueSegments(raw: string, lang: string, form: NumForm = "plain"
 const NOUN_GENDER: Record<string, { fem?: RegExp; masc?: RegExp }> = {
   fr: { fem: /^(minutes?|secondes?|fois|coupures?|alertes?|heures?|places?|voitures?)$/i },
   es: {
-    fem: /^(vueltas?|décimas?|paradas?|alertas?|seguidas|salidas?|veces|vez|horas?|curvas?|posici(ón|ones))$/i,
-    masc: /^(segundos?|grados?|por|metros?|minutos?|litros?|coches?|puestos?)$/i,
+    fem: /^(vueltas?|décimas?|paradas?|alertas?|seguidas|salidas?|veces|vez|horas?|curvas?|posici(ón|ones)|millas?)$/i,
+    masc: /^(segundos?|grados?|por|metros?|pies?|minutos?|litros?|gal(ón|ones)|coches?|puestos?)$/i,
   },
   it: {
-    fem: /^(volte|volta|soste?|ore|ora|curve?|posizion[ei])$/i,
-    masc: /^(gir[io]|second[io]|grad[io]|per|metr[io]|decim[io]|minut[io]|litr[io]|tagli|taglio|avvis[io])$/i,
+    fem: /^(volte|volta|soste?|ore|ora|curve?|posizion[ei]|miglia)$/i,
+    masc: /^(gir[io]|second[io]|grad[io]|per|metr[io]|pied[ei]|decim[io]|minut[io]|litr[io]|gallon[ei]|tagli|taglio|avvis[io])$/i,
   },
   de: {
-    fem: /^(runden?|sekunden?|minuten?|kurven?|stunden?)$/i,
-    masc: /^(grad|prozent|meter|zehntel|liter|stopps?|alarme?|mal|platz)$/i,
+    fem: /^(runden?|sekunden?|minuten?|kurven?|stunden?|gallonen?|meilen?)$/i,
+    masc: /^(grad|prozent|meter|fuß|zehntel|liter|stopps?|alarme?|mal|platz)$/i,
   },
   pt: {
-    fem: /^(voltas?|paradas?|vez|vezes|horas?|curvas?|posi(ção|ções)|décimas?|saídas?|seguidas)$/i,
-    masc: /^(segundos?|graus?|por|metros?|minutos?|litros?|carros?|lugares?|décimos?|avisos?|alertas?|pontos?|cliques?)$/i,
+    fem: /^(voltas?|paradas?|vez|vezes|horas?|curvas?|posi(ção|ções)|décimas?|saídas?|seguidas|milhas?)$/i,
+    masc: /^(segundos?|graus?|por|metros?|pés?|minutos?|litros?|gal(ão|ões)|carros?|lugares?|décimos?|avisos?|alertas?|pontos?|cliques?)$/i,
   },
 };
 

@@ -8,6 +8,7 @@
  * `CoachWidget`). N'affiche donc que ce qui a été **prononcé** (même timing §1).
  */
 
+import { converts, fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
 import { onAppEvent } from "@/lib/widgetLink";
 import { Waypoints } from "lucide-react";
@@ -28,7 +29,9 @@ const REPORT_COLOR = "#fbbf24";
 /** Détail chiffré exact (« 14.3 m ») — `null` si le diagnostic n'a pas de métrique. */
 function detail(ev: CoachCornerEvent): string | null {
   if (!ev.unit || ev.magnitude <= 0) return null;
-  const val = ev.unit === "%" ? ev.magnitude.toFixed(0) : ev.unit === "m" ? ev.magnitude.toFixed(1) : ev.magnitude.toFixed(2);
+  if (ev.unit === "m") return fmtUnit("dist", ev.magnitude, converts("dist") ? 0 : 1);
+  if (ev.unit === "km/h") return fmtUnit("speed", ev.magnitude, 2);
+  const val = ev.unit === "%" ? ev.magnitude.toFixed(0) : ev.magnitude.toFixed(2);
   return `${val} ${ev.unit}`;
 }
 

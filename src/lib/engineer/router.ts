@@ -18,6 +18,7 @@
  *  - Commandes brèves (« compris », « répète »…) : énoncé entier uniquement.
  */
 
+import { gallonsAsLitres } from "./gallons";
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
@@ -436,7 +437,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["combien d arrets", "nombre d arrets", "combien de stops", "combien de fois je m arrete", "combien d arret"] },
     { id: "pitWindow", family: "pit", idioms: ["quand est ce que je m arrete", "quand je m arrete", "quand m arreter", "quand dois je m arreter", "quand je dois m arreter", "quand je rentre", "quand rentrer", "jusqu a quand", "fenetre d arret", "quel tour je rentre", "quand est ce qu on rentre", "quand est ce que je rentre", "je dois m arreter quand", "je dois m arreter", "dois je m arreter", "quand faut il m arreter", "quand faut il rentrer", "je dois rentrer quand"] },
     { id: "pit", family: "pit", idioms: ["si je rentre", "si je m arrete", "ou je ressors", "je ressors ou", "si je boxe", "je ressors", "si on rentre"] },
-    { id: "fuel", family: "fuel", idioms: ["combien d essence", "il me reste combien", "tours d essence", "j ai assez", "assez pour finir", "ma conso", "je consomme combien", "ma consommation"], subjects: ["carburant", "essence", "fuel", "jus", "reservoir", "litres", "autonomie", "conso", "consommation"], cues: ["combien", "reste", "niveau", "tenir", "assez", "quel", "quelle"] },
+    { id: "fuel", family: "fuel", idioms: ["combien d essence", "il me reste combien", "tours d essence", "j ai assez", "assez pour finir", "ma conso", "je consomme combien", "ma consommation"], subjects: ["carburant", "essence", "fuel", "jus", "reservoir", "litres", "autonomie", "conso", "consommation", "gallons"], cues: ["combien", "reste", "niveau", "tenir", "assez", "quel", "quelle"] },
     { id: "tyreTemp", family: "tyres", idioms: ["temperature des pneus", "temperature pneus", "temperature de mes pneus", "pneus chauds", "pneus froids", "chauffe des pneus", "pneus en temperature", "mes pneus sont chauds"] },
     { id: "tyres", family: "tyres", idioms: ["mes pneus", "etat des pneus", "usure des pneus"], subjects: ["pneus", "pneu", "gommes", "gomme", "usure"], cues: ["etat", "combien", "tiennent", "comment", "ou", "quel"] },
     { id: "forecast", family: "weather", idioms: ["previsions", "prevision", "meteo a venir", "va t il pleuvoir", "il va pleuvoir", "la pluie arrive", "pluie prevue", "risque de pluie", "ca va pleuvoir"] },
@@ -520,7 +521,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["how many stops", "number of stops", "how many pit stops", "how many times do i pit"] },
     { id: "pitWindow", family: "pit", idioms: ["when do i pit", "when should i pit", "when do i box", "when should i box", "pit window", "until when", "which lap do i pit", "when do we pit", "when must i pit"] },
     { id: "pit", family: "pit", idioms: ["if i pit", "if i box", "where do i come out", "where will i rejoin", "if we pit", "pit now"] },
-    { id: "fuel", family: "fuel", idioms: ["how much fuel", "fuel left", "laps of fuel", "enough fuel", "enough to finish", "my consumption", "fuel usage", "fuel per lap"], subjects: ["fuel", "petrol", "gas", "range", "consumption", "litres", "liters", "tank"], cues: ["how", "much", "left", "enough", "what"] },
+    { id: "fuel", family: "fuel", idioms: ["how much fuel", "fuel left", "laps of fuel", "enough fuel", "enough to finish", "my consumption", "fuel usage", "fuel per lap"], subjects: ["fuel", "petrol", "gas", "range", "consumption", "litres", "liters", "tank", "gallons", "gallon"], cues: ["how", "much", "left", "enough", "what"] },
     { id: "tyreTemp", family: "tyres", idioms: ["tyre temperature", "tire temperature", "tyre temps", "tire temps", "are my tyres warm", "are my tires warm", "tyres cold", "tires cold", "tyres hot", "tires hot"] },
     { id: "tyres", family: "tyres", idioms: ["my tyres", "my tires", "tyre wear", "tire wear", "tyre status", "tire status"], subjects: ["tyres", "tires", "tyre", "tire", "wear", "rubber"], cues: ["how", "what", "state", "status", "left"] },
     { id: "forecast", family: "weather", idioms: ["forecast", "weather forecast", "is it going to rain", "will it rain", "rain coming", "rain expected", "chance of rain"] },
@@ -604,7 +605,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["cuantas paradas", "numero de paradas", "cuantas veces paro"] },
     { id: "pitWindow", family: "pit", idioms: ["cuando paro", "cuando debo parar", "cuando entro", "ventana de parada", "hasta cuando", "en que vuelta paro", "cuando entramos"] },
     { id: "pit", family: "pit", idioms: ["si entro", "si paro", "donde salgo", "si entramos", "entrar a boxes"] },
-    { id: "fuel", family: "fuel", idioms: ["cuanto combustible", "cuanta gasolina", "vueltas de combustible", "me llega", "suficiente para terminar", "mi consumo"], subjects: ["combustible", "gasolina", "autonomia", "consumo", "litros", "deposito"], cues: ["cuanto", "cuanta", "queda", "suficiente", "cual"] },
+    { id: "fuel", family: "fuel", idioms: ["cuanto combustible", "cuanta gasolina", "vueltas de combustible", "me llega", "suficiente para terminar", "mi consumo"], subjects: ["combustible", "gasolina", "autonomia", "consumo", "litros", "deposito", "galones", "galoes"], cues: ["cuanto", "cuanta", "queda", "suficiente", "cual"] },
     { id: "tyreTemp", family: "tyres", idioms: ["temperatura de los neumaticos", "temperatura neumaticos", "neumaticos frios", "neumaticos calientes"] },
     { id: "tyres", family: "tyres", idioms: ["mis neumaticos", "estado de los neumaticos", "desgaste de los neumaticos"], subjects: ["neumaticos", "neumatico", "gomas", "desgaste"], cues: ["como", "cuanto", "estado", "que"] },
     { id: "forecast", family: "weather", idioms: ["pronostico", "prevision", "va a llover", "lloverá", "llovera", "viene lluvia", "probabilidad de lluvia"] },
@@ -688,7 +689,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["wie viele stopps", "anzahl der stopps", "wie oft muss ich rein"] },
     { id: "pitWindow", family: "pit", idioms: ["wann komme ich rein", "wann muss ich rein", "wann boxe ich", "boxenfenster", "bis wann", "in welcher runde komme ich rein", "wann gehen wir rein"] },
     { id: "pit", family: "pit", idioms: ["wenn ich reinkomme", "wenn ich jetzt reinkomme", "wo komme ich raus", "wenn wir reinkommen"] },
-    { id: "fuel", family: "fuel", idioms: ["wie viel sprit", "wie viel benzin", "runden sprit", "reicht der sprit", "reicht es bis ins ziel", "mein verbrauch"], subjects: ["sprit", "benzin", "kraftstoff", "reichweite", "verbrauch", "liter", "tank"], cues: ["wie", "viel", "reicht", "noch", "welcher"] },
+    { id: "fuel", family: "fuel", idioms: ["wie viel sprit", "wie viel benzin", "runden sprit", "reicht der sprit", "reicht es bis ins ziel", "mein verbrauch"], subjects: ["sprit", "benzin", "kraftstoff", "reichweite", "verbrauch", "liter", "tank", "gallonen"], cues: ["wie", "viel", "reicht", "noch", "welcher"] },
     { id: "tyreTemp", family: "tyres", idioms: ["reifentemperatur", "temperatur der reifen", "reifen kalt", "reifen warm", "reifen heiss"] },
     { id: "tyres", family: "tyres", idioms: ["meine reifen", "reifenzustand", "reifenverschleiss"], subjects: ["reifen", "verschleiss"], cues: ["wie", "zustand", "noch"] },
     { id: "forecast", family: "weather", idioms: ["vorhersage", "wettervorhersage", "wird es regnen", "kommt regen", "regenwahrscheinlichkeit", "regnet es gleich"] },
@@ -772,7 +773,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["quante soste", "numero di soste", "quante fermate", "quanti pit stop", "quante volte mi fermo", "quante volte devo fermarmi", "quante volte rientro"] },
     { id: "pitWindow", family: "pit", idioms: ["quando devo rientrare", "quando rientro", "quando mi fermo", "quando devo fermarmi", "quando mi devo fermare", "quando devo entrare ai box", "quando entro ai box", "finestra di sosta", "finestra pit", "fino a quando", "in che giro rientro", "a che giro rientro", "quando rientriamo", "quando ci fermiamo", "devo rientrare", "devo fermarmi"] },
     { id: "pit", family: "pit", idioms: ["se rientro", "se mi fermo", "se entro ai box", "se rientriamo", "se ci fermiamo", "dove esco", "dove rientro in pista", "in che posizione esco"] },
-    { id: "fuel", family: "fuel", idioms: ["quanta benzina", "quanto carburante", "giri di benzina", "giri di carburante", "mi basta la benzina", "basta la benzina", "ho abbastanza benzina", "abbastanza per finire", "basta per finire", "il mio consumo", "quanto consumo", "consumo per giro"], subjects: ["benzina", "carburante", "fuel", "serbatoio", "litri", "autonomia", "consumo"], cues: ["quanto", "quanta", "quanti", "resta", "rimane", "basta", "abbastanza", "quale"] },
+    { id: "fuel", family: "fuel", idioms: ["quanta benzina", "quanto carburante", "giri di benzina", "giri di carburante", "mi basta la benzina", "basta la benzina", "ho abbastanza benzina", "abbastanza per finire", "basta per finire", "il mio consumo", "quanto consumo", "consumo per giro"], subjects: ["benzina", "carburante", "fuel", "serbatoio", "litri", "autonomia", "consumo", "galloni"], cues: ["quanto", "quanta", "quanti", "resta", "rimane", "basta", "abbastanza", "quale"] },
     { id: "tyreTemp", family: "tyres", idioms: ["temperatura delle gomme", "temperatura gomme", "temperatura degli pneumatici", "temperatura pneumatici", "gomme calde", "gomme fredde", "gomme in temperatura", "pneumatici caldi", "pneumatici freddi"] },
     { id: "tyres", family: "tyres", idioms: ["le mie gomme", "stato delle gomme", "usura delle gomme", "usura gomme", "i miei pneumatici", "stato degli pneumatici", "usura degli pneumatici"], subjects: ["gomme", "gomma", "pneumatici", "pneumatico", "usura"], cues: ["stato", "quanto", "quanta", "come", "che"] },
     { id: "forecast", family: "weather", idioms: ["previsioni", "previsione", "previsioni meteo", "piovera", "sta per piovere", "arriva la pioggia", "pioggia in arrivo", "pioggia prevista", "rischio pioggia", "probabilita di pioggia"] },
@@ -858,7 +859,7 @@ const T: Record<string, Def[]> = {
     { id: "stops", family: "pit", idioms: ["quantas paradas", "numero de paradas", "quantos pit stops", "quantos pits", "quantas vezes eu paro", "quantas vezes vou parar", "quantas vezes tenho que parar", "quantas paradas faltam"] },
     { id: "pitWindow", family: "pit", idioms: ["quando eu paro", "quando paro", "quando devo parar", "quando tenho que parar", "quando eu tenho que parar", "quando vou parar", "quando entro no box", "quando entro nos boxes", "quando eu entro", "janela de parada", "janela de pit", "janela do pit", "ate quando", "em que volta eu paro", "em que volta eu entro", "que volta eu paro", "quando a gente para", "quando paramos", "tenho que parar", "devo parar"] },
     { id: "pit", family: "pit", idioms: ["se eu parar", "se eu entrar", "se eu entrar no box", "se eu for pro box", "se a gente parar", "onde eu volto", "onde eu saio", "em que posicao eu volto", "em que posicao eu saio", "volto onde", "saio onde"] },
-    { id: "fuel", family: "fuel", idioms: ["quanto combustivel", "quanto de combustivel", "quanta gasolina", "quanto de gasolina", "voltas de combustivel", "voltas de gasolina", "da pra terminar", "da para terminar", "combustivel suficiente", "suficiente pra terminar", "meu consumo", "quanto estou gastando", "quanto to gastando", "consumo por volta", "quanto tem no tanque"], subjects: ["combustivel", "gasolina", "fuel", "tanque", "litros", "autonomia", "consumo"], cues: ["quanto", "quanta", "quantas", "resta", "sobra", "falta", "da", "suficiente", "qual", "tem"] },
+    { id: "fuel", family: "fuel", idioms: ["quanto combustivel", "quanto de combustivel", "quanta gasolina", "quanto de gasolina", "voltas de combustivel", "voltas de gasolina", "da pra terminar", "da para terminar", "combustivel suficiente", "suficiente pra terminar", "meu consumo", "quanto estou gastando", "quanto to gastando", "consumo por volta", "quanto tem no tanque"], subjects: ["combustivel", "gasolina", "fuel", "tanque", "litros", "autonomia", "consumo", "galones", "galoes"], cues: ["quanto", "quanta", "quantas", "resta", "sobra", "falta", "da", "suficiente", "qual", "tem"] },
     { id: "tyreTemp", family: "tyres", idioms: ["temperatura dos pneus", "temperatura do pneu", "temperatura pneus", "pneus quentes", "pneus frios", "pneu quente", "pneu frio", "pneus na temperatura", "temperatura da borracha"] },
     { id: "tyres", family: "tyres", idioms: ["meus pneus", "estado dos pneus", "desgaste dos pneus", "desgaste pneus", "como estao os pneus", "como tao os pneus"], subjects: ["pneus", "pneu", "borracha", "desgaste"], cues: ["estado", "quanto", "como", "qual", "estao"] },
     { id: "forecast", family: "weather", idioms: ["previsao", "previsao do tempo", "vai chover", "a chuva vem", "chuva chegando", "chuva prevista", "risco de chuva", "chance de chuva", "vem chuva", "vai cair chuva"] },
@@ -1299,7 +1300,9 @@ function unlessNegated(cmd: PitCmd, re: RegExp, norm: string, lang: string): Pit
 }
 
 /** Commande du menu des stands dite à la voix, ou null. */
-export function parsePitCommand(norm: string, lang: string): PitCmd | null {
+export function parsePitCommand(said: string, lang: string): PitCmd | null {
+  // Gallons lus comme des litres ; la quantité est convertie à l'exécution, sur la phrase dite.
+  const norm = gallonsAsLitres(said, lang);
   const rx = routeLex(lang);
   const slavic = OWN[lng(lang)];
   if (rx.asking.test(` ${norm} `)) {

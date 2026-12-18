@@ -573,7 +573,7 @@ export function sentenceFaults(sentence: string, srcNums: number[], facts?: Guar
 
 // ── Voiture visée ───────────────────────────────────────────────────────────
 
-const CAR_NO = /(?:^|[^\p{L}\d])(?:la|le|el|il|o|a|the|car|voiture|numero|number|nummer|coche|auto|wagen|vettura|macchina|carro|#) ?(\d{1,3})(?![\d.,:]|\s?(?:%|s\b|sec|e\b|er\b|re\b|eme|tours?|laps?|l\b|litres?|liters?|km|°))/giu;
+const CAR_NO = /(?:^|[^\p{L}\d])(?:la|le|el|il|o|a|the|car|voiture|numero|number|nummer|coche|auto|wagen|vettura|macchina|carro|#) ?(\d{1,3})(?![\d.,:]|\s?(?:%|s\b|sec|e\b|er\b|re\b|eme|tours?|laps?|l\b|litres?|liters?|gal|mph|ft\b|feet|km|°))/giu;
 
 /**
  * Numéros de voiture cités (« la 7 », « car 12 », « #51 », « номер 14 », « numer 14 »).

@@ -66,7 +66,7 @@ const NUM = "(\\d{1,3}|vingt|trente|quarante|cinquante|twenty|thirty|forty|fifty
 const BARE_NUMBER = new RegExp(`\\b${NUM}\\b`);
 /** L'unité juste après le nombre, ou une cible (« la 7 », « P3 », « tour 12 »). */
 const UNIT = new RegExp(
-  `\\b${NUM} ?(litres?|liters?|l|tours?|laps?|vueltas?|runden?|giri|voltas?|%|pour ?cent|percent|crans?|clicks?|minutes?|min|secondes?|sec|litr|litra|litrov|litry|litrow|krug|kruga|krugov|okrazenie|okrazenia|okrazen|kolek|protsent|protsenta|protsentov|procent|schelchka|schelchkov|klika|klikov|kliki|klikow|minuty|minut|sekundy|sekund|bara|ronden?|rondes|rondjes|klik|klikken|graden|minuut)\\b|\\b(la|le|the|car|el|il|o|p|tour|lap|vuelta|runde|giro|volta|nomer|mashina|krug|pozitsiya|numer|auto|okrazenie|pozycja|bocht|ronde) ?\\d|\\b(?:met|naar|achter|voor|van|is|en) (?:de |auto |wagen |nummer )+\\d`,
+  `\\b${NUM} ?(litres?|liters?|l|gal|gall?ons?|gallone[ns]?|galloni|galones?|galao|galoes|galony|galonow|gallona|gallonov|tours?|laps?|vueltas?|runden?|giri|voltas?|%|pour ?cent|percent|crans?|clicks?|minutes?|min|secondes?|sec|litr|litra|litrov|litry|litrow|krug|kruga|krugov|okrazenie|okrazenia|okrazen|kolek|protsent|protsenta|protsentov|procent|schelchka|schelchkov|klika|klikov|kliki|klikow|minuty|minut|sekundy|sekund|bara|ronden?|rondes|rondjes|klik|klikken|graden|minuut)\\b|\\b(la|le|the|car|el|il|o|p|tour|lap|vuelta|runde|giro|volta|nomer|mashina|krug|pozitsiya|numer|auto|okrazenie|pozycja|bocht|ronde) ?\\d|\\b(?:met|naar|achter|voor|van|is|en) (?:de |auto |wagen |nummer )+\\d`,
 );
 const TWO_ASKS = /\b(et aussi|et puis|puis|and also|and then|y tambien|y luego|und auch|und dann|e anche|e poi|e tambem|e depois|i esche|a esche|a takzhe|i potom|i jeszcze|a takze|a potem|i potem|en ook|en dan|en daarna|en verder)\b/;
 

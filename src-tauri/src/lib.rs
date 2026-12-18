@@ -367,6 +367,7 @@ pub fn run() {
             commands::regie::regie_status,
             commands::regie::regie_set_theme,
             commands::regie::regie_set_map_north_up,
+            commands::regie::regie_set_units,
             commands::regie::regie_set_pit_writes,
             commands::regie::regie_set_pit_order,
             commands::regie::regie_forget_devices,

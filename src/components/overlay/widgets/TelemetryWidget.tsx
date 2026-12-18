@@ -3,6 +3,7 @@
  * Vmax / Vmin du tour (ex-widget « Vitesse »).
  */
 
+import { unitName, unitNum } from "@/lib/units";
 import { useEffect, useRef } from "react";
 import { Zap } from "lucide-react";
 import { Panel, PanelHeader, VBar } from "@/components/overlay/ui";
@@ -89,9 +90,9 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
           {content.speed !== false && (
             <div className="flex items-baseline gap-1">
               <span className="font-mono text-3xl font-bold tabular-nums leading-none">
-                {tel ? Math.round(tel.speed_kmh) : "—"}
+                {tel ? unitNum("speed", tel.speed_kmh) : "—"}
               </span>
-              <span className="text-[10px] text-white/45">km/h</span>
+              <span className="text-[10px] text-white/45">{unitName("speed")}</span>
             </div>
           )}
           {content.gear !== false && (
@@ -157,16 +158,16 @@ export function TelemetryWidget({ data, content, accent, t }: WidgetProps) {
           <span>
             <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.topSpeed")}</span>
             <span style={{ color: toneColor(look, "throttle", "#4ade80") }}>
-              {maxRef.current > 0 ? Math.round(maxRef.current) : "—"}
+              {maxRef.current > 0 ? unitNum("speed", maxRef.current) : "—"}
             </span>
           </span>
           <span>
             <span className="mr-1 text-[9px] uppercase tracking-wide text-white/45">{t("overlays.elements.minSpeed")}</span>
             <span style={{ color: toneColor(look, "brake", "#f87171") }}>
-              {Number.isFinite(minRef.current) ? Math.round(minRef.current) : "—"}
+              {Number.isFinite(minRef.current) ? unitNum("speed", minRef.current) : "—"}
             </span>
           </span>
-          <span className="text-[9px] text-white/45">km/h</span>
+          <span className="text-[9px] text-white/45">{unitName("speed")}</span>
         </div>
       )}
 

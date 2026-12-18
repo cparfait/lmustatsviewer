@@ -367,10 +367,6 @@ export function RadioPresetAndExtras() {
   const muteGame = useAppStore((s) => s.muteGameVoices);
   const unit = useAppStore((s) => s.pressureUnit);
   const unitChoice = useAppStore((s) => s.pressureUnitChoice);
-  // Unité du jeu relue à l'ouverture (changée dans LMU entre-temps ?).
-  useEffect(() => {
-    void useAppStore.getState().refreshGamePressureUnit();
-  }, []);
   const st = useAppStore.getState;
   return (
     <>

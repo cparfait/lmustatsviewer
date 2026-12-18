@@ -3,6 +3,19 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (app) — Métrique ou impérial partout (D-97)
+
+- ✅ Demande de Cris, d'après un joueur. Configuration › Affichage › Unités : Comme dans LMU (défaut), Métrique ou Impérial. Pages, overlays, widgets OBS/VR, régie tablette, saisies de la Stratégie, notes de piste, radio (10 langues), ordres au stand et Coach IA.
+- ✅ Calculs, base et envois à la communauté restent en métrique. En métrique, aucune réponse de l'ingénieur ne change (73 848 questions rejouées).
+- ❌ Défaut trouvé et corrigé : avec le jeu en impérial, la consommation lue dans la table du jeu (gallons) était perdue. Test Rust ajouté.
+- ✅ Nouvelle suite `units.suite.ts` : phrases des dix langues, gallons, voix assemblée, texte envoyé à l'IA.
+- ✅ Vu au navigateur : bascule en direct de cinq widgets, champs de la Stratégie (0,85 gal saisi = 3,218 L gardés), ligne « Unités » de la Configuration.
+- ⚠️ Pas essayé en piste, ni la télémétrie, le Live et la régie tablette à l'écran. Libellés du menu des stands en gallons non observés dans le jeu.
+- ⏳ Paquets de voix préenregistrés sans les phrases impériales : voix locale de repli jusqu'à leur régénération. Site communautaire non converti (page verrouillée).
+- ⏳ Ni commité ni publié.
+
+📋 Prochaine étape : rouler avec le jeu réglé en impérial, demander « ajoute 10 gallons », puis régénérer les paquets de voix.
+
 ### 2026-12-18 (administration) — `/cris` : estimation des utilisateurs sans partage
 
 - ✅ Demande de Cris. Carte « Sans partage (estimation) » : installeurs téléchargés (GitHub) moins joueurs vus sur cette version ou une plus récente, sur les deux dernières versions stables d'au moins 10 jours. `cris.js?v=2`.

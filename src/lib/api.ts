@@ -63,6 +63,8 @@ export interface GameVoiceStatus {
   spotterVolume: number | null;
   /** `Measurement Units` du jeu : 0 métrique (kPa), 1 impérial (psi). */
   measurementUnits?: number | null;
+  /** `Speed Units` du jeu : vrai = km/h, faux = mph. */
+  speedKph?: boolean | null;
 }
 
 /** Résultat de la détection du jeu (`config::DetectResult`). */

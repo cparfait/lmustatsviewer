@@ -3,6 +3,8 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { agreeCounts } from "@/lib/slavicAgreement";
+import { unitsProcessor } from "@/lib/unitPhrases";
+import { onUnitsChange } from "@/lib/units";
 import { appLang, loadDictForI18n } from "./dicts";
 
 /**
@@ -68,6 +70,7 @@ async function applyInstallerLanguage(): Promise<void> {
 // dictionnaires de démarrage sont chargés.
 export const i18nReady = i18n
   .use(lazyDicts)
+  .use(unitsProcessor)
   .use(slavicCounts)
   .use(LanguageDetector)
   .use(initReactI18next)
@@ -82,7 +85,10 @@ export const i18nReady = i18n
     // sens pour le public international. Une clé absente en pt-PT reprend le
     // brésilien avant l'anglais.
     fallbackLng: { "pt-PT": ["pt", "en"], default: ["en"] },
-    postProcess: ["slavicCounts"],
+    // Unités d'abord : l'accord slave porte sur le nombre converti.
+    postProcess: ["units", "slavicCounts"],
+    // Changement d'unités (D-97) : tous les écrans se redessinent, comme pour la langue.
+    react: { bindI18n: "languageChanged unitsChanged" },
     interpolation: {
       escapeValue: false,
     },
@@ -96,5 +102,7 @@ export const i18nReady = i18n
     },
   })
   .then(applyInstallerLanguage);
+
+onUnitsChange(() => i18n.emit("unitsChanged"));
 
 export default i18n;

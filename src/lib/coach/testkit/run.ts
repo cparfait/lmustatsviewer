@@ -76,6 +76,7 @@ import { run as runDutchAi } from "./suites/dutchAi.suite";
 import { run as runFiveIdeas } from "./suites/fiveIdeas.suite";
 import { run as runLiveCoach } from "./suites/liveCoach.suite";
 import { run as runRadioHabits } from "./suites/radioHabits.suite";
+import { run as runUnits } from "./suites/units.suite";
 
 runPure();
 runCoach();
@@ -140,6 +141,7 @@ runSlavicCounts();
 void (async () => {
   await runPostRace();
   await runVoice();
+  await runUnits();
   await runFreeAi();
   await runRadioFlow();
   await runAskReplay();

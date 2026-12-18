@@ -29,6 +29,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { EMPTY_LIVE_DATA, useOverlayData } from "./useOverlayData";
 import { WIDGETS } from "./widgets";
 import { lookClasses, OverlayLookContext } from "./look";
+import { useServedUnits } from "@/lib/useUnitsSync";
 
 interface KneeboardApi {
   SetPreferredPixelSize?: (width: number, height: number) => unknown;
@@ -39,6 +40,7 @@ function useServedConfig(): boolean {
   const { i18n } = useTranslation();
   const applyRemote = useOverlaysStore((s) => s.applyRemote);
   const [online, setOnline] = useState(true);
+  useServedUnits();
   useEffect(() => {
     const offs = [
       widgetLink.onConfig((c) => applyRemote((c ?? {}) as OverlaysConfig)),

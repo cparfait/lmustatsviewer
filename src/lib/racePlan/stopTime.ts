@@ -12,6 +12,7 @@
  * régression ne sert plus que de repli.
  */
 
+import { GALLON_RX, litresFromGallons } from "@/lib/units";
 import type { RestPitRules } from "@/lib/api";
 
 export interface StopSample {
@@ -59,8 +60,10 @@ export const KEEP_SAMPLES = 40;
 
 const clamp = (x: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, x));
 
-/** Litres demandés d'après le libellé du menu (« 45.0L », « +20 L », « 45 litres »). */
+/** Litres demandés d'après le libellé du menu (« 45.0L », « +20 L », « 45 litres », « 11.9gal »). */
 export function litresFromText(text: string): number | null {
+  const gal = GALLON_RX.exec(text);
+  if (gal) return litresFromGallons(Number(gal[1].replace(",", ".")));
   const m = /(\d+(?:[.,]\d+)?)\s*(?:l\b|litres?|liters?)/i.exec(text);
   return m ? Number(m[1].replace(",", ".")) : null;
 }

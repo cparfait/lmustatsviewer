@@ -19,6 +19,7 @@ import {
   type OverlayId,
   type OverlaySessionKind,
 } from "@/lib/overlays";
+import { METRIC, type Units } from "@/lib/units";
 import { DEFAULT_LOOK, mergeLook, type OverlayLook } from "@/components/overlay/look";
 
 const CONFIG_KEY = "overlays_config";
@@ -72,6 +73,8 @@ export interface OverlaysConfig {
   activeProfile: string;
   /** Apparence de tous les overlays (style Classique par défaut). */
   look: OverlayLook;
+  /** Unités de l'app (D-97), suivies par la fenêtre des overlays et les widgets OBS / VR. */
+  units: Units;
 }
 
 /** Réglages du masquage auto au format attendu par `overlayHidden`. */
@@ -109,6 +112,7 @@ function defaults(): OverlaysConfig {
     profiles: {},
     activeProfile: "",
     look: DEFAULT_LOOK,
+    units: METRIC,
   };
 }
 
@@ -161,6 +165,7 @@ function merge(stored: Partial<OverlaysConfig> | null): OverlaysConfig {
     profiles: stored.profiles ?? {},
     activeProfile: stored.activeProfile ?? "",
     look: mergeLook(stored.look),
+    units: { mph: stored.units?.mph === true, imperial: stored.units?.imperial === true },
   };
 }
 
@@ -224,6 +229,8 @@ interface OverlaysStore {
   /** Charge un profil ; `""` le désactive (widgets coupés, profil gardé). */
   loadProfile: (name: string) => Promise<void>;
   deleteProfile: (name: string) => void;
+  /** Unités de l'app, diffusées aux fenêtres d'overlays. */
+  setUnits: (units: Units) => void;
   /** Applique une config reçue d'une autre fenêtre (pas de re-broadcast). */
   applyRemote: (cfg: OverlaysConfig) => void;
   /** Force la persistance immédiate (avant d'ouvrir la fenêtre overlay). */
@@ -428,6 +435,12 @@ export const useOverlaysStore = create<OverlaysStore>((set, get) => ({
     } catch {
       /* ignore */
     }
+  },
+
+  setUnits: (units) => {
+    const cfg = get().cfg;
+    if (cfg.units.mph === units.mph && cfg.units.imperial === units.imperial) return;
+    mutate(set, get, { ...cfg, units });
   },
 
   deleteProfile: (name) => {

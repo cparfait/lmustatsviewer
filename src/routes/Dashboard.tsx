@@ -1,3 +1,4 @@
+import { unitName, unitNum } from "@/lib/units";
 import { lazy, Suspense, useEffect, useMemo, useState, useCallback } from "react";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "react-i18next";
@@ -771,7 +772,7 @@ function DashboardGroup({
                   {t("dashboard.optimal")}
                 </TableHead>
                 <TableHead className="font-medium text-right">
-                  {t("dashboard.maxSpeed")} (km/h)
+                  {t("dashboard.maxSpeed")} ({unitName("speed")})
                 </TableHead>
                 <TableHead className="font-medium text-center border-l border-border/55">
                   {t("sessions.colFinish")}
@@ -956,7 +957,7 @@ function DashboardRow({
       </TableCell>
       {/* Vmax */}
       <TableCell className="px-2 py-1 text-right font-mono text-muted-foreground whitespace-nowrap">
-        {l.vmax != null ? `${l.vmax.toFixed(2)}` : "—"}
+        {l.vmax != null ? unitNum("speed", l.vmax, 2) : "—"}
       </TableCell>
       {/* Position arrivée */}
       <TableCell className={cn("px-2 py-1 text-center font-mono", GROUP_SEP)}>

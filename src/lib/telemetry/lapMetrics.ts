@@ -317,7 +317,7 @@ export function summarizeLapMetrics(m: LapMetrics, namer?: CornerNamer | null): 
       `brake max ${c.maxBrake}%`,
       c.timeAtMaxBrakeMs > 0 ? `${c.timeAtMaxBrakeMs}ms at peak` : "",
       `release ${c.brakeReleaseMs}ms${c.trail ? " (trail)" : ""}`,
-      `entry ${c.entrySpeed}→apex ${c.minSpeed.toFixed(0)} km/h`,
+      `entry ${c.entrySpeed} km/h→apex ${c.minSpeed.toFixed(0)} km/h`,
       c.steerCorrections > 1 ? `${c.steerCorrections} steer corrections` : "",
       c.throttle0to100Ms != null ? `throttle 20→100% in ${c.throttle0to100Ms}ms` : "",
       c.tcEvents > 0 ? `${c.tcEvents} TC` : "",

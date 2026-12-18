@@ -40,13 +40,13 @@ export function LanguageSelect({ align = "end", className }: { align?: "center" 
           variant="outline"
           size="sm"
           aria-label={`${t("config.language")} : ${label(current.code)}`}
-          className={cn("h-8 w-56 justify-between gap-2 font-normal", className)}
+          className={cn("h-8 w-44 justify-between gap-2 border-input bg-background px-2.5 text-sm font-normal hover:border-foreground/30 hover:bg-background", className)}
         >
-          <span className="flex items-center gap-2">
-            <img src={current.flag} alt="" className="h-3.5 w-auto rounded-[2px]" />
-            {label(current.code)}
+          <span className="flex min-w-0 items-center gap-2">
+            <img src={current.flag} alt="" className="h-3.5 w-auto shrink-0 rounded-[2px]" />
+            <span className="truncate">{label(current.code)}</span>
           </span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

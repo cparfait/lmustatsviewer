@@ -5,6 +5,7 @@
  * situer est compté « non situé », jamais posé au hasard.
  */
 
+import { fmtUnit } from "@/lib/units";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MapPin } from "lucide-react";
@@ -174,7 +175,7 @@ export function ContactMap({
                           lap: c.lap ?? "?",
                           force: Math.round(c.force),
                           who,
-                          where: c.corner ?? `≈ ${((c.dist as number) / 1000).toFixed(2)} km`,
+                          where: c.corner ?? `≈ ${fmtUnit("km", (c.dist as number) / 1000, 2)}`,
                         })}
                       </title>
                     </circle>
@@ -197,7 +198,7 @@ export function ContactMap({
                     {zones.map((z, i) => (
                       <li key={i}>
                         {t("contactMap.zone", {
-                          where: z.corner ?? `≈ ${(z.dist / 1000).toFixed(2)} km`,
+                          where: z.corner ?? `≈ ${fmtUnit("km", z.dist / 1000, 2)}`,
                           n: z.count,
                         })}
                       </li>

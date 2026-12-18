@@ -15,6 +15,7 @@
  * `pitRequest.nl.ts`).
  */
 
+import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
 import { PIT_RU } from "./pitRequest.ru";
@@ -815,7 +816,8 @@ const BARE_REPAIR =
  */
 export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const L = lexOf(lang);
-  const said = polite(rawNorm);
+  // « 10 gallons » se lit comme « 10 litres », converti à la fin.
+  const said = polite(gallonsAsLitres(rawNorm, lang));
   const normIn = slavicOf(lang)?.prep(said) ?? said;
   if (!normIn || L.notOrder.test(normIn) || asksAbout(normIn)) return null;
   const order: PitOrder = {};
@@ -838,7 +840,7 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   push(lastAt(norm, L.none), { kind: "none" });
   const lit = lastMatch(norm, L.litres);
   const litV = numberIn(lit);
-  if (lit && litV != null) push(lit.index, { kind: "litres", value: litV });
+  if (lit && litV != null) push(lit.index, { kind: "litres", value: spokenLitres(litV, rawNorm) });
   const pct = lastMatch(norm, L.pct);
   const pctV = numberIn(pct);
   if (pct && pctV != null && pctV > 0 && pctV <= 100) push(pct.index, { kind: "pct", value: pctV });
@@ -957,9 +959,9 @@ export function mentionsPit(norm: string, lang?: string): boolean {
 /**
  * Réponse JSON de l'IA (secours) → ordre, ou null. Même schéma que la consigne
  * (`acte`, `carburant`, `pneus`, `reparation`, `box`) ; tout champ douteux est ignoré
- * et seul un « ordre » est retenu.
+ * et seul un « ordre » est retenu. `norm` : la phrase du pilote (gallons à convertir).
  */
-export function parsePitOrderJson(raw: string): PitOrder | null {
+export function parsePitOrderJson(raw: string, norm = ""): PitOrder | null {
   const m = /\{[\s\S]*\}/.exec(raw ?? "");
   if (!m) return null;
   let v: Record<string, unknown>;
@@ -983,7 +985,7 @@ export function parsePitOrderJson(raw: string): PitOrder | null {
       order.fuel = { kind: "end" };
       break;
     case "litres":
-      if (val != null && val <= 200) order.fuel = { kind: "litres", value: val };
+      if (val != null && val <= 200) order.fuel = { kind: "litres", value: spokenLitres(val, norm) };
       break;
     case "pct":
       if (val != null && val <= 100) order.fuel = { kind: "pct", value: val };
@@ -1010,7 +1012,7 @@ Reply with ONE JSON object only, no text around it:
 Rules:
 - "acte" is "ordre" only if the driver ORDERS something for HIS OWN next stop. A question (even without "?"), a statement or story in the past, a condition ("if", "it depends"), a vague wish, or a sentence about another driver: set every other field to null.
 - box true if the driver says he is coming in (box this lap, je rentre, entro, ich komme rein, rientro, to entrando).
-- carburant: plein = fill up / 100 %; zero = no fuel / everything but fuel; litres + valeur; pct + valeur (half tank = 50, a quarter = 25); tours + number of laps; fin = enough to finish. On a correction ("20 no 25") keep the LAST value. Numbers in words become digits.
+- carburant: plein = fill up / 100 %; zero = no fuel / everything but fuel; litres + valeur (gallons too: same field, keep the number he said, never convert); pct + valeur (half tank = 50, a quarter = 25); tours + number of laps; fin = enough to finish. On a correction ("20 no 25") keep the LAST value. Numbers in words become digits.
 - pneus: changer (all or part, a named compound, new tyres); garder (no tyres, keep them, same tyres). essieu only if he names front or rear. gomme only if he names a compound.
 - reparation: oui / non (no repairs, leave the damage). Merely mentioning damage is not an order.
 - Anything not said: null. Never invent.`;

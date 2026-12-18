@@ -5,6 +5,7 @@
  * qui s'épuise en premier.
  */
 
+import { toUnit, unitDigits, unitName, unitNum } from "@/lib/units";
 import { Fuel } from "lucide-react";
 import { lapsBehindLeader } from "@/lib/strategy";
 import { Panel, PanelHeader, Stat } from "@/components/overlay/ui";
@@ -57,7 +58,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
       ? veLimits && veUse
         ? { rows: saverTargets(ve * 100, veUse * 100), unit: "%", digits: 1 }
         : tel && tel.fuel_consumption > 0
-          ? { rows: saverTargets(tel.fuel, tel.fuel_consumption), unit: "L", digits: 2 }
+          ? { rows: saverTargets(toUnit("perLap", tel.fuel), toUnit("perLap", tel.fuel_consumption)), unit: unitName("vol"), digits: unitDigits("perLap", 2) }
           : null
       : null;
   // État pour finir : sûr (≥ 1 tour de marge), juste, insuffisant.
@@ -77,13 +78,13 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 p-3">
         <Stat
           label={t("overlays.elements.fuel")}
-          value={tel ? tel.fuel.toFixed(1) : "—"}
-          unit="L"
+          value={tel ? unitNum("vol", tel.fuel, 1) : "—"}
+          unit={unitName("vol")}
         />
         {content.consumption !== false && (
           <Stat
             label={t("overlays.elements.consumption")}
-            value={tel && tel.fuel_consumption > 0 ? tel.fuel_consumption.toFixed(2) : "—"}
+            value={tel && tel.fuel_consumption > 0 ? unitNum("perLap", tel.fuel_consumption, 2) : "—"}
             unit={t("overlays.elements.litresPerLap")}
           />
         )}
@@ -98,8 +99,8 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
             label={t("overlays.elements.toAdd")}
             // Seuil « OK » = 0.05 L, cohérent avec la page Live et le Coach IA
             // (strategy.ts) — évite d'afficher « OK » à carburant pile-poil.
-            value={calc ? (calc.fuelToAdd > 0.05 ? `+${calc.fuelToAdd.toFixed(1)}` : "OK") : "—"}
-            unit={calc && calc.fuelToAdd > 0.05 ? "L" : undefined}
+            value={calc ? (calc.fuelToAdd > 0.05 ? `+${unitNum("vol", calc.fuelToAdd, 1)}` : "OK") : "—"}
+            unit={calc && calc.fuelToAdd > 0.05 ? unitName("vol") : undefined}
             color={calc ? (calc.fuelToAdd > 0.05 ? bad : good) : undefined}
           />
         )}
@@ -121,7 +122,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
             value={
               ve > 0 && veUse
                 ? ((ve * 100) / sessionLeft).toFixed(1)
-                : (tel.fuel / sessionLeft).toFixed(2)
+                : unitNum("perLap", tel.fuel / sessionLeft, 2)
             }
             unit={ve > 0 && veUse ? `%/${t("overlays.elements.lapUnit")}` : t("overlays.elements.litresPerLap")}
             color={limitLaps != null && limitLaps >= sessionLeft ? good : undefined}

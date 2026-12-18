@@ -1191,6 +1191,13 @@
   }
 
   // ── Gabarits ─────────────────────────────────────────────────────────────
+  // Unités du pilote (réglage de l'app, D-97) : les trames restent en métrique.
+  const uT = (c) => Math.round(last && last.ui_imperial ? (c || 0) * 1.8 + 32 : c || 0);
+  const uTu = () => (last && last.ui_imperial ? "°F" : "°C");
+  const uV = (k) => Math.round(last && last.ui_mph ? (k || 0) / 1.609344 : k || 0);
+  const uVu = () => (last && last.ui_mph ? "mph" : "km/h");
+  const uL = (l, n) => last && last.ui_imperial ? ((l || 0) * 0.264172).toFixed(n) + " gal" : (l || 0).toFixed(n) + " L";
+  const uP = (k) => last && last.ui_imperial ? ((k || 0) / 6.894757).toFixed(1) + " psi" : Math.round(k || 0) + " kPa";
   const me = (d) => (d.standings || []).find((s) => s.is_player);
   const classOrder = (d) => { const seen = []; for (const s of d.standings || []) if (!seen.includes(s.vehicle_class)) seen.push(s.vehicle_class); return seen; };
   // Temps restant : celui du jeu (`mSessionTimeRemaining`) s'il est publié, sinon calculé.
@@ -1228,7 +1235,7 @@
     const p = me(d); const tel = d.telemetry; const w = d.weather || {}; const x = d.extended || {};
     if (!p || !tel) return `<div class="empty">${T.noPlayer}</div>`;
     const cls = classMates(d, p); const i = cls.indexOf(p); const a = cls[i - 1], b = cls[i + 1];
-    const wheels = (tel.wheels || []).map((wh, k) => `<div><div class="lbl">${["FL","FR","RL","RR"][k]}</div><div class="mono txt">${Math.round(wh.temp)}°C · ${Math.round(wh.wear)}%</div><div class="bar"><i style="width:${Math.max(0, Math.min(100, wh.wear))}%"></i></div></div>`).join("");
+    const wheels = (tel.wheels || []).map((wh, k) => `<div><div class="lbl">${["FL","FR","RL","RR"][k]}</div><div class="mono txt">${uT(wh.temp)}${uTu()} · ${Math.round(wh.wear)}%</div><div class="bar"><i style="width:${Math.max(0, Math.min(100, wh.wear))}%"></i></div></div>`).join("");
     const v = d.rest && d.rest.vehicle && d.rest.vehicle.state === "fresh" ? d.rest.vehicle.data : null;
     const pads = v && v.brake_condition && v.brake_condition.length === 4 ? v.brake_condition.map((q) => Math.round(Math.min(1, q) * 100) + "%").join(" · ") : T.none;
     return `<div class="page eng">
@@ -1236,11 +1243,11 @@
       <div class="card"><div class="lbl">${T.remaining}</div><div class="big mono">${remaining(d)}</div><div class="meta">${T.lap} ${p.total_laps}</div></div>
       <div class="card"><div class="lbl">${T.ahead}</div><div class="big mono">${a ? "−" + Math.max(0, p.time_behind_leader - a.time_behind_leader).toFixed(1) : T.none}</div><div class="meta ell">${a ? esc(a.driver) : ""}</div></div>
       <div class="card"><div class="lbl">${T.behind}</div><div class="big mono">${b ? "+" + Math.max(0, b.time_behind_leader - p.time_behind_leader).toFixed(1) : T.none}</div><div class="meta ell">${b ? esc(b.driver) : ""}</div></div>
-      <div class="card"><div class="lbl">${T.fuel}</div><div class="big mono">${(tel.fuel || 0).toFixed(1)} L</div><div class="meta">${tel.fuel_laps_remaining > 0 ? tel.fuel_laps_remaining.toFixed(1) + " " + T.lapsLeft : T.none}</div>${gauge(tel.fuel_capacity > 0 ? tel.fuel / tel.fuel_capacity : null)}</div>
+      <div class="card"><div class="lbl">${T.fuel}</div><div class="big mono">${uL(tel.fuel, 1)}</div><div class="meta">${tel.fuel_laps_remaining > 0 ? tel.fuel_laps_remaining.toFixed(1) + " " + T.lapsLeft : T.none}</div>${gauge(tel.fuel_capacity > 0 ? tel.fuel / tel.fuel_capacity : null)}</div>
       <div class="card"><div class="lbl">${T.energy}</div><div class="big mono">${x.virtual_energy > 0 ? Math.round(x.virtual_energy * 100) + "%" : T.none}</div><div class="meta">${T.pads} ${pads}</div>${gauge(x.virtual_energy > 0 ? x.virtual_energy : null)}</div>
       <div class="card"><div class="lbl">${T.last} / ${T.best}</div><div class="big mono"><span class="${lapCls(p, p.last_lap_time)}">${lapT(p.last_lap_time)}</span></div><div class="meta mono"><span class="${p.is_class_best_lap ? "sb" : ""}">${lapT(p.best_lap_time)}</span></div>
         <div class="meta sects">${[1, 2, 3].map((n) => `<span class="${secCls(p, n, d)}">S${n} ${(p["last_s" + n] || 0) > 0 ? p["last_s" + n].toFixed(2) : T.none}</span>`).join("")}</div></div>
-      <div class="card"><div class="lbl">${T.weather}</div><div class="mono txt">${T.air} ${Math.round(w.air_temp || 0)}° · ${T.track} ${Math.round(w.track_temp || 0)}°</div><div class="mono txt">${T.rain} ${Math.round((w.rain || 0) * 100)}%</div></div>
+      <div class="card"><div class="lbl">${T.weather}</div><div class="mono txt">${T.air} ${uT(w.air_temp)}° · ${T.track} ${uT(w.track_temp)}°</div><div class="mono txt">${T.rain} ${Math.round((w.rain || 0) * 100)}%</div></div>
       <div class="card tyc"><div class="lbl">${T.tyres}</div><div class="wheels">${wheels}</div></div>
     </div>`;
   }
@@ -1271,7 +1278,7 @@
     const phase = f.yellow_flag_state > 0 ? `<span class="flag" style="background:#facc15">FCY</span>` : `<span class="flag" style="background:#22c55e">GREEN</span>`;
     const leaders = classOrder(d).map((c) => (d.standings || []).find((s) => s.vehicle_class === c && s.class_position === 1)).filter(Boolean);
     return `<div class="page tv"><div class="card"><div class="lbl">${T.remaining}</div><div class="huge mono">${remaining(d)}</div><div style="margin-top:.4rem">${phase}</div>
-      <div class="meta" style="margin-top:.4rem">${T.air} ${Math.round(w.air_temp || 0)}° · ${T.track} ${Math.round(w.track_temp || 0)}° · ${T.rain} ${Math.round((w.rain || 0) * 100)}%</div></div>
+      <div class="meta" style="margin-top:.4rem">${T.air} ${uT(w.air_temp)}° · ${T.track} ${uT(w.track_temp)}° · ${T.rain} ${Math.round((w.rain || 0) * 100)}%</div></div>
       <div class="card"><div class="lbl">${T.leader}</div>${leaders.map((s) => `<div class="leadrow">${clsTag(s.vehicle_class)} <b>${esc(s.driver)}</b> <span class="meta">${esc(s.vehicle_name)}</span></div>`).join("")}</div>
       <div class="card mapslot"></div></div>`;
   }
@@ -1328,7 +1335,7 @@
     const fast = mine.in_pits && pitKmh > 0 && tel.speed_kmh > pitKmh + 0.5;
     const pit = d.rest && d.rest.pit && d.rest.pit.state === "fresh" ? d.rest.pit.data : null;
     const menu = pit && Array.isArray(pit.pit_menu) ? pit.pit_menu.slice(0, 10) : [];
-    const perLap = pit && pit.energy_per_lap > 0 ? `${Math.round(pit.energy_per_lap * 1000) / 10}% ${T.perLap}` : pit && pit.fuel_per_lap > 0 ? `${pit.fuel_per_lap.toFixed(2)} L ${T.perLap}` : "";
+    const perLap = pit && pit.energy_per_lap > 0 ? `${Math.round(pit.energy_per_lap * 1000) / 10}% ${T.perLap}` : pit && pit.fuel_per_lap > 0 ? `${uL(pit.fuel_per_lap, 2)} ${T.perLap}` : "";
     return `<div class="page flg">
       <div class="flagbig ${fi.cls}">${esc(fi.txt)}${ys ? `<div class="sub">${esc(ys)}</div>` : ""}</div>
       <div class="card"><div class="lbl">${T.penalties}</div><div class="big mono" style="${pen > 0 ? "color:var(--bad)" : ""}">${pen}</div>
@@ -1337,8 +1344,8 @@
         ${msg ? `<div class="lbl" style="margin-top:.6rem">${T.lastMsg}</div><div class="mono">${esc(msg)}</div>` : ""}</div>
       <div class="card"><div class="lbl">${T.pit}</div>
         <div class="kv" style="align-items:center;margin:.35rem 0"><span class="pill" style="background:${lim ? "var(--ok)" : "var(--line)"};color:${lim ? "#000" : "var(--fg)"}">${T.limiter} ${lim ? T.on : T.off}</span>
-          ${pitKmh ? `<span class="mono">${T.pitLimit} ${pitKmh} km/h</span>` : ""}</div>
-        ${mine.in_pits ? `<div class="big mono" style="${fast ? "color:var(--bad)" : ""}">${Math.round(tel.speed_kmh || 0)} km/h</div>` : ""}
+          ${pitKmh ? `<span class="mono">${T.pitLimit} ${uV(pitKmh)} ${uVu()}</span>` : ""}</div>
+        ${mine.in_pits ? `<div class="big mono" style="${fast ? "color:var(--bad)" : ""}">${uV(tel.speed_kmh)} ${uVu()}</div>` : ""}
         <div class="kv mono" style="margin:.3rem 0"><span>${esc(T["ps" + (p.pit_state || 0)] || T.ps0)}</span>${y >= 2 && y <= 4 ? `<span>${esc(T["y" + y])}</span>` : ""}<span>${T.pits} ${p.num_pitstops || 0}</span></div>
         ${pit && pit.pit_stop_length_s != null ? `<div class="kv mono"><span>${T.stopLen} ${Math.round(pit.pit_stop_length_s)} s</span>${perLap ? `<span>${perLap}</span>` : ""}</div>` : ""}
         ${menu.length ? `<div class="lbl" style="margin-top:.6rem">${T.pitMenu}</div><table class="mono menu">${menu.map((m) => `<tr><td>${esc(m.name)}</td><td class="r">${esc(m.text)}</td></tr>`).join("")}</table>` : ""}</div>
@@ -1352,7 +1359,7 @@
     return `<div class="page ped">
       <div class="card pbars">${bar("c", T.clutch, "var(--clutch)")}${bar("b", T.brake, "var(--bad)")}${bar("t", T.throttle, "var(--ok)")}</div>
       <div class="card"><div class="gear mono" id="pi-g">N</div>
-        <div class="big mono" style="text-align:center"><span id="pi-v">0</span> <span class="meta">km/h</span></div>
+        <div class="big mono" style="text-align:center"><span id="pi-v">0</span> <span class="meta" id="pi-vu">${uVu()}</span></div>
         <div class="lbl" style="margin-top:.6rem">${T.rpm} <span class="mono" id="pi-r"></span></div><div class="rpm"><i id="pi-rb"></i></div>
         <div class="lbl" style="margin-top:.6rem">${T.steering} <span class="mono" id="pi-s"></span></div><div class="steer"><i id="pi-sb"></i></div>
         <div class="kv mono meta" style="margin-top:.7rem" id="pi-aids"></div></div>
@@ -1368,7 +1375,7 @@
     const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
     for (const [k, v] of [["c", t.clutch], ["b", t.brake], ["t", t.throttle]]) { $("pb-" + k).style.transform = `scaleY(${Math.max(0, Math.min(1, v || 0)).toFixed(3)})`; set("pv-" + k, pct(v) + "%"); }
     set("pi-g", t.gear < 0 ? "R" : t.gear === 0 ? "N" : String(t.gear));
-    set("pi-v", Math.round(t.speed_kmh || 0));
+    set("pi-v", uV(t.speed_kmh)); set("pi-vu", uVu());
     const rr = t.max_rpm > 0 ? Math.min(1, (t.rpm || 0) / t.max_rpm) : 0;
     set("pi-r", Math.round(t.rpm || 0) + (t.max_rpm > 0 ? " / " + Math.round(t.max_rpm) : ""));
     const rb = $("pi-rb"); rb.style.transform = `scaleX(${rr.toFixed(3)})`; rb.style.background = rr > 0.97 ? "var(--bad)" : rr > 0.9 ? "var(--acc)" : "var(--ok)";
@@ -1396,7 +1403,7 @@
       <div class="dbar vh" id="gd-d"><i class="dn"></i><i class="dp"></i><span id="gd-dv"></span></div>
       <span class="gtag hidden" id="gd-f"></span>
       <div class="gbig mono" id="gd-g">N</div>
-      <div class="gfoot"><div class="gv g-spd"><span class="gnum mono" id="gd-v">0</span><span class="lbl">km/h</span></div>
+      <div class="gfoot"><div class="gv g-spd"><span class="gnum mono" id="gd-v">0</span><span class="lbl" id="gd-vu">${uVu()}</span></div>
         <div class="gv g-rpm"><span class="gnum mono" id="gd-r">0</span><span class="lbl">${T.rpmUnit}</span></div></div>
       <span class="pill limtag hidden" id="gd-lim" style="background:#3b82f6;color:#fff">${T.limTag}</span>
     </div></div>`;
@@ -1406,7 +1413,7 @@
     const t = (inp && inp.telemetry) || (last && last.telemetry);
     if (!t) return;
     $("gd-g").textContent = t.gear < 0 ? "R" : t.gear === 0 ? "N" : String(t.gear);
-    $("gd-v").textContent = Math.round(t.speed_kmh || 0);
+    $("gd-v").textContent = uV(t.speed_kmh); $("gd-vu").textContent = uVu();
     $("gd-r").textContent = Math.round(t.rpm || 0);
     const rr = t.max_rpm > 0 ? (t.rpm || 0) / t.max_rpm : 0;
     const start = [0.75, 0.8, 0.85, 0.9].includes(+P.ledStart) ? +P.ledStart : 0.8;
@@ -1452,13 +1459,13 @@
     if (!tel || !Array.isArray(tel.wheels) || tel.wheels.length < 4) return `<div class="empty">${T.noPlayer}</div>`;
     const v = d.rest && d.rest.vehicle && d.rest.vehicle.state === "fresh" ? d.rest.vehicle.data : null;
     const pads = v && Array.isArray(v.brake_condition) && v.brake_condition.length === 4 ? v.brake_condition : null;
-    const cell = (t) => `<span style="background:${tempBg(t)};color:${t > 110 ? "#fff" : t > 0 ? "#000" : "var(--mute)"}">${t > 0 ? Math.round(t) : T.none}</span>`;
+    const cell = (t) => `<span style="background:${tempBg(t)};color:${t > 110 ? "#fff" : t > 0 ? "#000" : "var(--mute)"}">${t > 0 ? uT(t) : T.none}</span>`;
     return `<div class="page car4">` + tel.wheels.slice(0, 4).map((wh, k) => {
       const wear = Math.max(0, Math.min(100, wh.wear || 0));
       return `<div class="card"><div class="lbl">${["FL", "FR", "RL", "RR"][k]} · ${esc(k < 2 ? tel.front_compound : tel.rear_compound)}</div>
         <div class="t3 mono">${(wh.temp3 || [0, 0, 0]).map(cell).join("")}</div>
-        <div class="kv mono txt"><span>${T.carcass} ${Math.round(wh.temp || 0)}°</span><span>${T.pressure} ${Math.round(wh.pressure || 0)} kPa</span></div>
-        <div class="kv mono txt"><span>${T.wear} ${Math.round(wear)}%</span><span>${T.brake} ${wh.brake_temp > 0 ? Math.round(wh.brake_temp) + "°" : T.none}</span>${pads ? `<span>${T.pads} ${Math.round(Math.min(1, pads[k]) * 100)}%</span>` : ""}</div>
+        <div class="kv mono txt"><span>${T.carcass} ${uT(wh.temp)}°</span><span>${T.pressure} ${uP(wh.pressure)}</span></div>
+        <div class="kv mono txt"><span>${T.wear} ${Math.round(wear)}%</span><span>${T.brake} ${wh.brake_temp > 0 ? uT(wh.brake_temp) + "°" : T.none}</span>${pads ? `<span>${T.pads} ${Math.round(Math.min(1, pads[k]) * 100)}%</span>` : ""}</div>
         <div class="bar" style="margin-top:.35rem"><i style="width:${wear}%;background:${wear < 30 ? "var(--bad)" : wear < 60 ? "var(--amber)" : "var(--ok)"}"></i></div>
         ${wh.flat ? `<div class="pill" style="margin-top:.4rem;background:var(--bad);color:#fff">${T.flat}</div>` : ""}${wh.detached ? `<div class="pill" style="margin-top:.4rem;background:var(--bad);color:#fff">${T.detached}</div>` : ""}</div>`;
     }).join("") + `</div>`;

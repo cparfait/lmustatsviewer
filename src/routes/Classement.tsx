@@ -4,6 +4,7 @@
  * de ses meilleurs tours locaux. Classements ouverts à tous : la page fonctionne même
  * si le joueur ne partage pas ses tours (il n'y apparaît simplement pas).
  */
+import { fmtUnit, unitNum } from "@/lib/units";
 import { classLabel, courseName, isUnofficialTrack, unofficialLast } from "@/lib/staticData";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -435,7 +436,7 @@ function DriverCompare({
       numRow(t("leaderboard.cmpOptimal"), optimalOf, formatTime),
       numRow(t("leaderboard.cmpMedian"), (r) => r.median_lap, formatTime),
       numRow(t("leaderboard.cmpSpread"), spread, (v) => `+${fmtGap(v)} s`),
-      numRow(t("leaderboard.cmpVmax"), (r) => r.top_speed, (v) => `${v.toFixed(1)} km/h`, "high", (d) => `−${d.toFixed(1)}`),
+      numRow(t("leaderboard.cmpVmax"), (r) => r.top_speed, (v) => fmtUnit("speed", v, 1), "high", (d) => `−${unitNum("speed", d, 1)}`),
     ].filter(Boolean);
     const contextRows = [
       textRow(t("leaderboard.cmpTyres"), tyres),

@@ -1,3 +1,4 @@
+import { converts, fmtUnit, fromUnit, toUnit, unitDigits, unitName } from "@/lib/units";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, Circle, CircleHelp, ClipboardCheck, Download, Fuel, Moon, RotateCcw, Save, Trash2, Users, Wrench } from "lucide-react";
@@ -114,6 +115,27 @@ const emptyForm = (): SheetForm => ({
   perDriver: "2",
   maxDrive: "",
 });
+
+/** Carburant à mettre, arrondi au-dessus (litre, ou dixième de gallon). */
+const ceilVol = (litres: number): string =>
+  converts("vol") ? `${(Math.ceil(toUnit("vol", litres) * 10) / 10).toFixed(1)} ${unitName("vol")}` : fmtUnit("vol", Math.ceil(litres));
+
+/** Champ converti : la frappe reste telle quelle, la valeur relue ne s'affiche qu'à la sortie. */
+function VolumeInput({ shown, example, className, onValue }: { shown: string; example: string; className?: string; onValue: (raw: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      value={draft ?? shown}
+      placeholder={example}
+      className={cn("placeholder:italic placeholder:text-muted-foreground/50", className)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onValue(e.target.value);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
 
 /** Feuille relue du disque : champs inconnus ou abîmés au défaut, date passée ramenée à aujourd'hui. */
 function reviveForm(stored: SheetForm): SheetForm {
@@ -849,6 +871,22 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
       )}
     />
   );
+  /** Volume : saisi et montré dans l'unité du pilote, gardé en litres dans la feuille (D-97). */
+  const volInput = (k: "fuel" | "tank", litres: number, digits: number) => {
+    if (!converts("vol")) return input(k, String(litres));
+    const l = parseNum(form[k]);
+    return (
+      <VolumeInput
+        shown={l != null && isFinite(l) ? String(Number(toUnit("vol", l).toFixed(digits))) : form[k]}
+        example={t("strategy.example", { v: Number(toUnit("vol", litres).toFixed(digits)) })}
+        className={cn(missing.includes(k) && "border-dashed border-amber-500/70", errors[k] && "border-destructive focus-visible:ring-destructive")}
+        onValue={(raw) => {
+          const v = parseNum(raw);
+          edit(k, v != null && isFinite(v) ? String(Number(fromUnit("vol", v).toFixed(3))) : raw);
+        }}
+      />
+    );
+  };
   /** Bloc de réglages repliable (ouvert par défaut, sauf l'équipe quand on roule seul). */
   const group = (title: string, children: ReactNode, open = true) => (
     <details open={open} className="group rounded-lg border border-border">
@@ -943,8 +981,8 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                   })
                 : form.loss.trim() || !sheet.storeLoss ? t("strategy.pitLossHint") : t("strategy.pitLossDefault", { v: Math.round(sheet.storeLoss) }))}
             {field("tyreEvery", t("strategy.tyreEvery"), <Select value={form.tyreEvery} onValueChange={(v) => edit("tyreEvery", v)} options={small} />)}
-            {field("fuel", t("strategy.fuel"), input("fuel", "3.2"))}
-            {field("tank", t("strategy.tank"), input("tank", "90"))}
+            {field("fuel", t("strategy.fuel"), volInput("fuel", 3.2, 2))}
+            {field("tank", t("strategy.tank"), volInput("tank", 90, 1))}
             {field("energy", t("strategy.energy"), input("energy"), t("strategy.energyHint"))}
             {field("wear", t("strategy.wear"), input("wear", "1.5"), t("strategy.wearHint"))}
             {field(
@@ -1005,7 +1043,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                 [t("strategy.sumStints"), String(plan.stints.length)],
                 [t("strategy.sumStops"), String(plan.stops)],
                 [t("strategy.sumLaps"), `≈ ${plan.totalLaps}`],
-                [t("strategy.sumFuel"), plan.fuelTotalL != null ? `≈ ${nf(plan.fuelTotalL, 0)} L` : "—"],
+                [t("strategy.sumFuel"), plan.fuelTotalL != null ? `≈ ${nf(toUnit("vol", plan.fuelTotalL), unitDigits("vol", 0))} ${unitName("vol")}` : "—"],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-md bg-muted/40 px-3 py-2">
                   <div className="text-xs text-muted-foreground">{k}</div>
@@ -1067,7 +1105,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
                       <td className="py-1 pr-3 text-right tabular-nums">{s.laps}</td>
                       {fuelCol && (
                         <td className="py-1 pr-3 text-right tabular-nums">
-                          {sheet.hasEnergy && s.energy != null ? `${Math.ceil(s.energy * 100)} %` : s.fuelL != null ? `${Math.ceil(s.fuelL)} L` : "—"}
+                          {sheet.hasEnergy && s.energy != null ? `${Math.ceil(s.energy * 100)} %` : s.fuelL != null ? ceilVol(s.fuelL) : "—"}
                         </td>
                       )}
                       <td className="py-1 pr-3 text-center">
@@ -1183,7 +1221,7 @@ function PitCard({ pit, sheet, gameWrites, footer }: { pit: PitState; sheet: She
     ? sheet.hasEnergy && next.energy != null
       ? `${Math.ceil(next.energy * 100)} %`
       : next.fuelL != null
-        ? `${Math.ceil(next.fuelL)} L`
+        ? ceilVol(next.fuelL)
         : t("strategy.stopFuelUnknown")
     : "";
 

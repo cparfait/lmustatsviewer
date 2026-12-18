@@ -13,6 +13,7 @@
 
 import i18n from "@/i18n";
 import { config } from "@/lib/api";
+import { unitSegmentText } from "@/lib/unitPhrases";
 import { isSegmentTemplateKey, type SegmentEntry } from "@/lib/cloudVoiceSegments";
 import { dictLang, loadDict, loadedDict, setDictPatcher } from "@/i18n/dicts";
 
@@ -582,7 +583,17 @@ export function segmentTemplates(lang: string): SegmentEntry[] {
   return Object.keys(live)
     .filter((k) => typeof live[k] === "string" && isSegmentTemplateKey(k))
     .map((key) => ({ key, text: getMessageText(lang, key) }))
-    .filter((e) => typeof e.text === "string" && e.text !== "");
+    .filter((e) => typeof e.text === "string" && e.text !== "")
+    .map((e) => ({ key: e.key, text: unitSegmentText(e.key, e.text, lang) }));
+}
+
+/** Gabarits des deux systèmes d'unités (D-97) : pour fabriquer les paquets de voix. */
+export function segmentTemplatesAllUnits(lang: string): SegmentEntry[] {
+  const all = segmentTemplates(lang);
+  const imperial = all
+    .map((e) => ({ key: e.key, text: unitSegmentText(e.key, e.text, lang, { mph: true, imperial: true }) }))
+    .filter((e, i) => e.text !== all[i].text);
+  return [...all, ...imperial];
 }
 
 /** Texte courant (personnalisé si présent, sinon défaut). */

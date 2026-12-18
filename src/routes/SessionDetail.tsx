@@ -1,3 +1,4 @@
+import { fmtUnit, unitNum } from "@/lib/units";
 import { SessionMoments } from "@/components/SessionMoments";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { SessionDebrief } from "@/components/SessionDebrief";
@@ -710,7 +711,7 @@ function SessionView({ data }: { data: SessionDetailData }) {
                 label={t("sessionDetail.fTrackLength")}
                 value={
                   session.track_length > 0
-                    ? `${(session.track_length / 1000).toFixed(3)} km`
+                    ? fmtUnit("km", session.track_length / 1000, 3)
                     : "—"
                 }
               />
@@ -849,14 +850,14 @@ function SessionView({ data }: { data: SessionDetailData }) {
                 label={t("sessionDetail.mTopSpeed")}
                 value={
                   playerPerf.topSpeed != null
-                    ? `${playerPerf.topSpeed.toFixed(2)} km/h`
+                    ? fmtUnit("speed", playerPerf.topSpeed, 2)
                     : "—"
                 }
                 accent="text-amber-500"
               />
               <PerfMetric
                 label={t("sessionDetail.mAvgSpeed")}
-                value={`${playerPerf.avgSpeed.toFixed(1)} km/h`}
+                value={fmtUnit("speed", playerPerf.avgSpeed, 1)}
               />
               <PerfMetric
                 label={t("sessionDetail.mFuelPerLap")}
@@ -1458,7 +1459,7 @@ function ClassificationTab({
                           isVmax && "text-primary font-semibold"
                         )}
                       >
-                        {r.vmax != null ? `${r.vmax.toFixed(2)}` : "—"}
+                        {r.vmax != null ? unitNum("speed", r.vmax, 2) : "—"}
                       </TableCell>
                       <TableCell className="text-right font-mono">
                         {r.start_fuel != null
@@ -1817,7 +1818,7 @@ function LapsTab({
                         </TableCell>
                         <TableCell className="text-right font-mono text-muted-foreground">
                           {l.top_speed != null
-                            ? l.top_speed.toFixed(1)
+                            ? unitNum("speed", l.top_speed, 1)
                             : "—"}
                         </TableCell>
                         <TableCell className="text-right font-mono text-amber-500">
@@ -1963,7 +1964,7 @@ function BestLapsTab({ results }: { results: ResultRow[] }) {
                     {formatTime(r.optimal_lap)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-muted-foreground">
-                    {r.vmax != null ? r.vmax.toFixed(2) : "—"}
+                    {r.vmax != null ? unitNum("speed", r.vmax, 2) : "—"}
                   </TableCell>
                 </TableRow>
               );
@@ -2550,7 +2551,7 @@ function TrackLimitsTab({
                 ? loc.corner ??
                   [
                     loc.sector ? `S${loc.sector}` : "",
-                    loc.dist != null && loc.method !== "lap" ? `≈ ${(loc.dist / 1000).toFixed(2)} km` : "",
+                    loc.dist != null && loc.method !== "lap" ? `≈ ${fmtUnit("km", loc.dist / 1000, 2)}` : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")
@@ -2832,7 +2833,7 @@ function ComparisonTab({
       label: t("sessionDetail.statVmax"),
       value: (r) => r.vmax ?? 0,
       render: (r) =>
-        r.vmax != null ? `${r.vmax.toFixed(2)} km/h` : "N/A",
+        r.vmax != null ? fmtUnit("speed", r.vmax, 2) : "N/A",
     },
     {
       key: "pitstops",

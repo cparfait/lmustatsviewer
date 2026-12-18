@@ -32,7 +32,7 @@ import { cloudPhraseKey } from "@/lib/cloudVoice";
 import { getCloudVoiceProvider, providerDefaultVoice } from "@/lib/cloudVoiceProviders";
 import { arrivalTrackNames } from "@/lib/engineer/trackRecall";
 import { localPronunciation, normalizeForTts, setCloudSegmentSource } from "@/lib/voice";
-import { segmentTemplates } from "@/lib/voiceMessages";
+import { segmentTemplatesAllUnits } from "@/lib/voiceMessages";
 import { onboardingClipFingerprint, TOUR_BUNDLED_CLIPS } from "@/lib/onboardingNarration";
 
 /** Version du format du paquet (manifeste) ; l'app refuse un format inconnu. */
@@ -119,7 +119,7 @@ async function main() {
   await i18n.loadLanguages(args.langs);
   // Gabarits des annonces chiffrées (comme `stores/app.ts`) : sans eux, aucun morceau
   // (nombres, unités, parties fixes) n'entre dans la liste et rien ne se recolle.
-  setCloudSegmentSource(segmentTemplates);
+  setCloudSegmentSource(segmentTemplatesAllUnits);
   const key = process.env.CARTESIA_API_KEY ?? "";
   const provider = getCloudVoiceProvider("cartesia");
   const model = provider.defaultModel;

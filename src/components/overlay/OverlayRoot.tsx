@@ -29,6 +29,7 @@ import { OverlayFrame } from "./OverlayFrame";
 import { WIDGETS } from "./widgets";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { lookClasses, OverlayLookContext } from "./look";
+import { useServedUnits } from "@/lib/useUnitsSync";
 
 export function OverlayRoot() {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export function OverlayRoot() {
   const loaded = useOverlaysStore((s) => s.loaded);
   const load = useOverlaysStore((s) => s.load);
   const applyRemote = useOverlaysStore((s) => s.applyRemote);
+  useServedUnits();
   const [editMode, setEditMode] = useState(false);
   // Mode Édition : widget sélectionné (flèches), panneau de réglages ouvert, menu « Ajouter ».
   const [selected, setSelected] = useState<OverlayId | null>(null);

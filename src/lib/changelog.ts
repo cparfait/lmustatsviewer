@@ -96,6 +96,17 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "added",
         items: [
           {
+            theme: "app",
+            text: {
+              en: "Metric or imperial: mph, feet, °F, gallons and psi in every page, the overlays, the radio and the AI Coach. Follows the game, or pick it in Settings › Display.",
+              fr: "Métrique ou impérial : mph, pieds, °F, gallons et psi dans les pages, les overlays, la radio et le Coach IA. Suit le jeu, ou au choix dans Configuration › Affichage.",
+              es: "Métrico o imperial: mph, pies, °F, galones y psi en las páginas, los overlays, la radio y el Coach IA. Sigue al juego, o elígelo en Configuración › Pantalla.",
+              de: "Metrisch oder imperial: mph, Fuß, °F, Gallonen und psi auf allen Seiten, in Overlays, Funk und KI-Coach. Wie im Spiel oder wählbar in den Einstellungen › Anzeige.",
+              it: "Metrico o imperiale: mph, piedi, °F, galloni e psi in pagine, overlay, radio e Coach IA. Segue il gioco, oppure scegli in Configurazione › Schermo.",
+              pt: "Métrico ou imperial: mph, pés, °F, galões e psi nas páginas, nos overlays, no rádio e no Coach IA. Segue o jogo, ou escolha em Configuração › Tela.",
+            },
+          },
+          {
             theme: "engineer",
             text: {
               en: "Corner names: the engineer says the real name (Tosa, Arnage…), or the number if there is none. Ask him about a corner by name or number.",

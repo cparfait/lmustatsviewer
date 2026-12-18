@@ -3,6 +3,7 @@
  * pression (kPa ou psi), freins ; composé avant / arrière en tête.
  */
 
+import { converts, fmtUnit, unitNum } from "@/lib/units";
 import { CircleDot } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { wheelLabels } from "@/components/overlay/format";
@@ -46,7 +47,8 @@ function Tyre({
   content: Record<string, boolean>;
   t: WidgetProps["t"];
 }) {
-  const psi = content.psi === true;
+  // Option du widget, ou unités du pilote (D-97).
+  const psi = content.psi === true && !converts("pressure");
   // Fenêtre réelle du jeu si connue (option « optimalTemp », active par défaut).
   const opt = content.optimalTemp !== false ? w.optimal_temp ?? null : null;
   const tempColor = (v: number) => tyreTempColor(v, opt);
@@ -60,16 +62,16 @@ function Tyre({
       </span>
       {content.temps !== false && (
         <span className="font-mono text-sm font-bold" style={{ color: tempColor(w.temp) }}>
-          {Math.round(w.temp)}°
+          {unitNum("temp", w.temp)}°
           {opt != null && (
-            <span className="ml-1 text-[9px] font-normal text-white/40">/{Math.round(opt)}°</span>
+            <span className="ml-1 text-[9px] font-normal text-white/40">/{unitNum("temp", opt)}°</span>
           )}
         </span>
       )}
       {content.temp3 === true && w.temp3 && (
         <span className="flex gap-1 font-mono text-[9px]">
           {w.temp3.map((v, i) => (
-            <span key={i} style={{ color: tempColor(v) }}>{Math.round(v)}</span>
+            <span key={i} style={{ color: tempColor(v) }}>{unitNum("temp", v)}</span>
           ))}
         </span>
       )}
@@ -83,12 +85,12 @@ function Tyre({
       )}
       {content.pressure !== false && (
         <span className="font-mono text-[9px] text-white/45">
-          {psi ? `${(w.pressure / KPA_PER_PSI).toFixed(1)} psi` : `${w.pressure.toFixed(0)} kPa`}
+          {psi ? `${(w.pressure / KPA_PER_PSI).toFixed(1)} psi` : fmtUnit("pressure", w.pressure)}
         </span>
       )}
       {content.brakes !== false && w.brake_temp >= 0 && (
         <span className="font-mono text-[9px] text-orange-300/80">
-          {Math.round(w.brake_temp)}° {t("overlays.elements.brakes")}
+          {unitNum("temp", w.brake_temp)}° {t("overlays.elements.brakes")}
         </span>
       )}
     </div>

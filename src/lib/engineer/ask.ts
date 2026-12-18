@@ -24,6 +24,7 @@ import { effectivePitLoss } from "@/lib/lmuRest";
 import { announceAnswer, announceLocal, cancelSpeech, repeatLast } from "@/lib/voice";
 import { INSULT_WARN_AT, countInsult, hasRequest, isInsult, resetInsults, withoutInsults } from "@/lib/engineer/insults";
 import { getProvider } from "@/lib/ai/providers";
+import { aiUnitText } from "@/lib/ai/aiUnits";
 import { askCoachVoice, classifyIntent, errorMessage, extractPitOrder, friendlyError } from "@/lib/ai/coach";
 import { sampleLiveData } from "@/components/overlay/sampleData";
 import { ANSWER_MAX_S, answerStale, type SessionKey } from "./answerFreshness";
@@ -1029,7 +1030,7 @@ What the driver said: "${free}"`,
   if (!gone()) announceAnswer(t(`coach.voiceAck${1 + Math.floor(Math.random() * 3)}`), lang);
   if (!o.dryRun && !r.intent && mentionsPit(norm, lang)) {
     const raw = await withTimeout(extractPitOrder({ provider: p, model, apiKey, question: free }), AI_STEP_MS).catch(() => "");
-    const order = parsePitOrderJson(raw);
+    const order = parsePitOrderJson(raw, norm);
     if (order) {
       // Nouvelle question entre-temps, ou réponse trop tardive : pas d'ordre ouvert en silence.
       if (gone()) return { text: "", via: "command" };
@@ -1155,7 +1156,7 @@ What the driver said: "${free}"` : free,
     // Encore les mots de l'IA, sans correction : ses repères pourront être relus plus tard.
     let asWritten = !!answer && hasSlots(written);
     if (st0.aiVoiceGuard && answer) {
-      const input = { answer, sources: `${ctx}\n${Object.values(values).join("\n")}`, question: free, lang };
+      const input = { answer, sources: `${ctx}\n${aiUnitText(ctx)}\n${Object.values(values).join("\n")}`, question: free, lang };
       const verdict = checkVoiceAnswer(input);
       if (verdict) {
         asWritten = false;

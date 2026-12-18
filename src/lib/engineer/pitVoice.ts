@@ -13,6 +13,8 @@
  * trouve pas son élément répond « pas trouvé » plutôt que de régler autre chose.
  */
 
+import { activeUnits, GALLON_RX, litresFromGallons } from "@/lib/units";
+import { gallonsAsLitres, spokenLitres } from "./gallons";
 import type { TFunction } from "i18next";
 import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
@@ -134,7 +136,10 @@ const items = (menu: PitMenuItem[], re: RegExp) => menu.filter((m) => re.test(m.
 /** Nombre en tête d'un libellé (« 75l/37 laps » → 75, « + 20.0L » → 20). */
 export function leadingNumber(text: string): number | null {
   const m = /([+-]?\s*\d+(?:[.,]\d+)?)/.exec(text);
-  return m ? Number(m[1].replace(/\s/g, "").replace(",", ".")) : null;
+  if (!m) return null;
+  const v = Number(m[1].replace(/\s/g, "").replace(",", "."));
+  // Jeu en impérial : menu en gallons, toujours compté en litres ici (D-97).
+  return GALLON_RX.test(text) ? litresFromGallons(v) : v;
 }
 
 /** Plus petite option numérique ≥ `need`, sinon la plus haute. */
@@ -472,9 +477,10 @@ export function describeMenu(menu: PitMenuItem[], t: TFunction): string {
 }
 
 /** Nombre cité dans la commande (« ajoute 20 litres », « énergie 85 »). */
-export function amountFrom(norm: string): number | null {
+export function amountFrom(raw: string): number | null {
+  const norm = gallonsAsLitres(raw, "en");
   const m = / (\d{1,3}(?:[.,]\d+)?) ?(?:l|litres?|liters?|litri|liter|litr\w*|%|pour ?cent|percent|por ?ciento|prozent|per ?cento|protsent\w*|procent\w*)? /.exec(` ${norm} `);
-  return m ? Number(m[1].replace(",", ".")) : null;
+  return m ? spokenLitres(Number(m[1].replace(",", ".")), raw) : null;
 }
 
 /**
@@ -694,8 +700,8 @@ export function spokenPitLabel(label: string): string {
 }
 
 const COMPOUND_KEY = { soft: "Soft", medium: "Medium", hard: "Hard", wet: "Wet" } as const;
-/** « 121l/26 tours », « 40l/18 laps », « + 10.0L » (carburant). */
-const FUEL_LABEL = /^\+?\s*(\d+(?:[.,]\d+)?)\s*l(?![a-z])\s*(?:\/\s*(\d+(?:[.,]\d+)?))?/i;
+/** « 121l/26 tours », « 40l/18 laps », « + 10.0L », « 10.6gal/18 laps » (carburant). */
+const FUEL_LABEL = /^\+?\s*(\d+(?:[.,]\d+)?)\s*(?:l|g|gal(?:lons?)?)(?![a-z])\s*(?:\/\s*(\d+(?:[.,]\d+)?))?/i;
 /** « 100% 28 tours », « 40% 8.1 laps » (énergie virtuelle). */
 const ENERGY_LABEL = /^\+?\s*(\d+(?:[.,]\d+)?)\s*%\s*(?:(\d+(?:[.,]\d+)?)\s*\p{L})?/iu;
 
@@ -719,7 +725,11 @@ export function spokenPitChange(c: PitChange, t: TFunction): string {
   }
   if (/FUEL|ENERGY/i.test(c.name) && !/RATIO/i.test(c.name)) {
     const f = FUEL_LABEL.exec(label);
-    if (f) return f[2] ? t("live.pitSayFuel", { n: num(f[1]), laps: num(f[2]) }) : t("live.pitSayFuelOnly", { n: num(f[1]) });
+    if (f) {
+      // Menu en gallons : le dixième de litre est gardé, sinon la conversion inverse décale la valeur.
+      const n = GALLON_RX.test(label) ? (activeUnits().imperial ? leadingNumber(label)!.toFixed(1) : Math.round(leadingNumber(label)!)) : num(f[1]);
+      return f[2] ? t("live.pitSayFuel", { n, laps: num(f[2]) }) : t("live.pitSayFuelOnly", { n });
+    }
     const e = ENERGY_LABEL.exec(label);
     if (e) return e[2] ? t("live.pitSayEnergy", { n: num(e[1]), laps: num(e[2]) }) : t("live.pitSayEnergyOnly", { n: num(e[1]) });
   }

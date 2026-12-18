@@ -4,6 +4,7 @@
  * Les notes se saisissent dans les réglages du widget (page Overlays).
  */
 
+import { fmtUnit } from "@/lib/units";
 import { useEffect, useState } from "react";
 import { StickyNote } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
@@ -48,7 +49,7 @@ export function TrackNotesWidget({ data, content, accent, t, sample }: WidgetPro
             </span>
             {content.distance !== false && (
               <span className="shrink-0 font-mono text-[12px] tabular-nums text-white/55">
-                {next.inM > 0 ? `${Math.round(next.inM)} m` : "▶"}
+                {next.inM > 0 ? fmtUnit("dist", next.inM) : "▶"}
               </span>
             )}
           </>

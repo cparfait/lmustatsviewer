@@ -1,3 +1,4 @@
+import { converts, fmtUnit, toUnit, unitDigits, unitName, unitNum, type UnitKind } from "@/lib/units";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -143,9 +144,11 @@ const CHART_DEFS: {
   refColor: string;
   scale: string;
   unit: string;
+  /** Grandeur à montrer dans les unités du pilote (D-97). */
+  kind?: Exclude<UnitKind, "perVol">;
   yRange?: { min: number; max: number };
 }[] = [
-  { key: "speed", ch: "Ground Speed", color: "#38bdf8", refColor: "#fb7185", scale: "speed", unit: "km/h" },
+  { key: "speed", ch: "Ground Speed", color: "#38bdf8", refColor: "#fb7185", scale: "speed", unit: "km/h", kind: "speed" },
   { key: "throttle", ch: "Throttle Pos", color: "#22c55e", refColor: "#f472b6", scale: "thr", unit: "%", yRange: { min: 0, max: 100 } },
   { key: "brake", ch: "Brake Pos", color: "#ef4444", refColor: "#60a5fa", scale: "brk", unit: "%", yRange: { min: 0, max: 100 } },
   { key: "steering", ch: "Steering Pos", color: "#f59e0b", refColor: "#818cf8", scale: "steer", unit: "%", yRange: { min: -100, max: 100 } },
@@ -607,21 +610,29 @@ export function TelemetryView() {
     return `${(100 - rear).toFixed(1)} : ${rear.toFixed(1)}`;
   };
 
+  const units = useAppStore((s) => s.units);
+  const stat = (kind: Exclude<UnitKind, "perVol">, v: number | undefined, digits = 0) =>
+    v != null && isFinite(v) ? fmtUnit(kind, v, digits, units) : "—";
+  const mul36 = (v: number | undefined) => (v == null ? undefined : v * 3.6);
   // ── Séries des graphes (mémoïsées → stables pendant la lecture) ───────────────
   const charts = useMemo(() => {
     if (!data) return [];
     const get = (d: TelemetryChannelData, name: string) =>
       d.channels.find((c) => c.name === name)?.values[0];
-    return CHART_DEFS.map((def) => {
-      const main = get(data, def.ch);
-      if (!main) return null;
+    return CHART_DEFS.map((d) => {
+      const kind = d.kind;
+      const def = kind ? { ...d, unit: unitName(kind, units) } : d;
+      const shown = (vals: number[]) => (kind && converts(kind, units) ? vals.map((v) => toUnit(kind, v, units)) : vals);
+      const raw = get(data, def.ch);
+      if (!raw) return null;
+      const main = shown(raw);
       const series: TelemetrySeries[] = [
         { label: def.key, values: main, color: def.color, scale: def.scale, unit: def.unit, width: 1.5 },
       ];
       if (comparing && compare && compare.map[def.ch]) {
         series.push({
           label: `${def.key} ${t("telemetry.refTag")}`,
-          values: compare.map[def.ch],
+          values: shown(compare.map[def.ch]),
           color: def.refColor,
           scale: def.scale,
           unit: def.unit,
@@ -644,15 +655,16 @@ export function TelemetryView() {
       series: TelemetrySeries[];
       yRange?: { scale: string; min: number; max: number };
     }[];
-  }, [data, comparing, compare, t]);
+  }, [data, comparing, compare, t, units]);
 
   // Voies châssis / pneus (opt-in) : une courbe par essieu, référence en pointillés.
   const lanes = useMemo(() => {
     if (!lanesOn || !data) return [];
     const defs = [
-      { key: "laneRide", ch: "RideHeights", factor: RIDE_TO_MM, scale: "ride", unit: "mm" },
-      { key: "laneTyre", ch: "TyresTempCentre", factor: 1, scale: "tyreT", unit: "°C" },
-    ];
+      { key: "laneRide", ch: "RideHeights", factor: RIDE_TO_MM, scale: "ride", kind: "mm" as const },
+      { key: "laneTyre", ch: "TyresTempCentre", factor: 1, scale: "tyreT", kind: "temp" as const },
+    ].map((d) => ({ ...d, unit: unitName(d.kind, units) }));
+    const shown = (vals: number[], kind: "mm" | "temp") => (converts(kind, units) ? vals.map((v) => toUnit(kind, v, units)) : vals);
     const axles = [
       { axle: "front" as const, label: t("telemetry.laneFront"), color: "#38bdf8", refColor: "#fb7185" },
       { axle: "rear" as const, label: t("telemetry.laneRear"), color: "#f59e0b", refColor: "#818cf8" },
@@ -663,18 +675,19 @@ export function TelemetryView() {
       const series: TelemetrySeries[] = [];
       const pair: number[][] = [];
       for (const a of axles) {
-        const main = axleLane(cur, a.axle, def.factor);
-        if (!main) return [];
+        const lane = axleLane(cur, a.axle, def.factor);
+        if (!lane) return [];
+        const main = shown(lane, def.kind);
         pair.push(main);
         series.push({ label: a.label, values: main, color: a.color, scale: def.scale, unit: def.unit, width: 1.5 });
         const r = axleLane(ref, a.axle, def.factor);
         if (r) {
-          series.push({ label: `${a.label} ${t("telemetry.refTag")}`, values: r, color: a.refColor, scale: def.scale, unit: def.unit, dash: [4, 4] });
+          series.push({ label: `${a.label} ${t("telemetry.refTag")}`, values: shown(r, def.kind), color: a.refColor, scale: def.scale, unit: def.unit, dash: [4, 4] });
         }
       }
-      return [{ key: def.key, unit: def.unit, title: t(`telemetry.${def.key}`), series, pair }];
+      return [{ key: def.key, unit: def.unit, digits: unitDigits(def.kind, 1, units), title: t(`telemetry.${def.key}`), series, pair }];
     });
-  }, [lanesOn, data, comparing, compare, t]);
+  }, [lanesOn, data, comparing, compare, t, units]);
 
   // Série du graphe de delta — mémoïsée (sinon recréée à chaque frame → uPlot
   // reconstruit le graphe en boucle pendant la lecture = scintillement).
@@ -1152,7 +1165,7 @@ export function TelemetryView() {
             <InfoRow label={t("telemetry.weather")} value={meta.info.weather} />
             <InfoRow
               label={t("telemetry.trackTemp")}
-              value={`${(at(scal("Track Temperature")) ?? 0).toFixed(0)} °C`}
+              value={fmtUnit("temp", at(scal("Track Temperature")) ?? 0)}
             />
             <InfoRow
               label={t("telemetry.sessionTime")}
@@ -1271,7 +1284,7 @@ export function TelemetryView() {
                 </span>
               )}
               <span className="tabular-nums">
-                {t("telemetry.axisDistanceShort")}: {(curDist / 1000).toFixed(2)} km
+                {t("telemetry.axisDistanceShort")}: {fmtUnit("km", curDist / 1000, 2)}
               </span>
             </div>
             {!hasGps ? (
@@ -1463,7 +1476,8 @@ export function TelemetryView() {
         {/* Graphes principaux (repliables, valeur live conservée) */}
         {charts.map((c) => {
           const isCollapsed = collapsed.has(c.key);
-          const cur = at(scal(c.ch));
+          const raw = at(scal(c.ch));
+          const cur = raw != null && c.key === "speed" ? toUnit("speed", raw, units) : raw;
           return (
             <Card key={c.key}>
               <CardContent className="p-2">
@@ -1511,7 +1525,7 @@ export function TelemetryView() {
           const isCollapsed = collapsed.has(c.key);
           const val = (arr: number[]) => {
             const v = at(arr);
-            return v != null && isFinite(v) ? v.toFixed(1) : "—";
+            return v != null && isFinite(v) ? v.toFixed(c.digits) : "—";
           };
           return (
             <Card key={c.key}>
@@ -1688,7 +1702,7 @@ export function TelemetryView() {
                                 title={t("telemetry.weakSpeedHint")}
                               >
                                 {c.speedDelta > 0 ? "+" : ""}
-                                {c.speedDelta.toFixed(0)} km/h
+                                {fmtUnit("speed", c.speedDelta)}
                               </span>
                             )}
                             <span className="ml-auto shrink-0 font-mono text-micro font-semibold tabular-nums text-red-500">
@@ -1831,9 +1845,9 @@ export function TelemetryView() {
                     {t("telemetry.slowestPoint")}
                   </span>
                   <span className="tabular-nums">
-                    {analysis.slowest.speed.toFixed(0)} km/h
+                    {fmtUnit("speed", analysis.slowest.speed)}
                     <span className="ml-1.5 text-micro text-muted-foreground">
-                      @ {(analysis.slowest.dist / 1000).toFixed(2)} km
+                      @ {fmtUnit("km", analysis.slowest.dist / 1000, 2)}
                     </span>
                   </span>
                 </button>
@@ -1876,7 +1890,7 @@ export function TelemetryView() {
                       )}
                     </span>
                     <span className="shrink-0 text-micro text-muted-foreground tabular-nums">
-                      {(c.brakeDist / 1000).toFixed(2)} km
+                      {fmtUnit("km", c.brakeDist / 1000, 2)}
                     </span>
                     {phaseKey && (
                       <span className="shrink-0 rounded bg-red-500/15 px-1 text-nano uppercase tracking-wide text-red-400">
@@ -1884,8 +1898,8 @@ export function TelemetryView() {
                       </span>
                     )}
                     <span className="ml-auto tabular-nums">
-                      {c.minSpeed.toFixed(0)}
-                      <span className="text-micro text-muted-foreground"> km/h</span>
+                      {unitNum("speed", c.minSpeed)}
+                      <span className="text-micro text-muted-foreground"> {unitName("speed")}</span>
                       {c.speedDelta != null && Math.abs(c.speedDelta) >= 0.5 && (
                         <span
                           className={cn(
@@ -1894,7 +1908,7 @@ export function TelemetryView() {
                           )}
                         >
                           {c.speedDelta > 0 ? "+" : ""}
-                          {c.speedDelta.toFixed(0)}
+                          {unitNum("speed", c.speedDelta)}
                         </span>
                       )}
                     </span>
@@ -1952,9 +1966,9 @@ export function TelemetryView() {
 
         {/* Moteur */}
         <DashCard title={t("telemetry.engine")}>
-          <Stat label={t("telemetry.water")} value={fmtNum(at(scal("Engine Water Temp")), 0, "°C")} />
-          <Stat label={t("telemetry.oil")} value={fmtNum(at(scal("Engine Oil Temp")), 0, "°C")} />
-          <Stat label={t("telemetry.turbo")} value={fmtNum(divK(at(scal("Turbo Boost Pressure"))), 0, "kPa")} />
+          <Stat label={t("telemetry.water")} value={stat("temp", at(scal("Engine Water Temp")))} />
+          <Stat label={t("telemetry.oil")} value={stat("temp", at(scal("Engine Oil Temp")))} />
+          <Stat label={t("telemetry.turbo")} value={stat("pressure", divK(at(scal("Turbo Boost Pressure"))))} />
         </DashCard>
 
         {/* Hybride (si présent) */}
@@ -1971,13 +1985,13 @@ export function TelemetryView() {
           <Stat label="G Long" value={fmtNum(at(scal("G Force Long")), 2, "G")} />
           <Stat label="G Lat" value={fmtNum(at(scal("G Force Lat")), 2, "G")} />
           <Stat label="FFB" value={fmtNum(at(scal("Steering Shaft Torque")), 0, "Nm")} />
-          <Stat label={t("telemetry.ambient")} value={fmtNum(at(scal("Ambient Temperature")), 0, "°C")} />
-          <Stat label={t("telemetry.wind")} value={fmtNum(at(scal("Wind Speed")), 1, "m/s")} />
+          <Stat label={t("telemetry.ambient")} value={stat("temp", at(scal("Ambient Temperature")))} />
+          <Stat label={t("telemetry.wind")} value={units.mph ? stat("speed", mul36(at(scal("Wind Speed")))) : fmtNum(at(scal("Wind Speed")), 1, "m/s")} />
         </DashCard>
 
         {/* Carburant */}
         <DashCard title={t("telemetry.fuel")}>
-          <Stat label={t("telemetry.fuel")} value={fmtNum(at(scal("Fuel Level")), 1, "L")} />
+          <Stat label={t("telemetry.fuel")} value={stat("vol", at(scal("Fuel Level")), 1)} />
         </DashCard>
 
         {/* Électronique — valeurs LIVE (suivent les changements faits en jeu) */}

@@ -10,6 +10,10 @@ export interface TtsWords {
   point: string;
   seconds: string;
   kmh: string;
+  /** Unités impériales écrites en symboles (« 132 mph », « 50 ft », « 5 gal »). */
+  mph: string;
+  feet: string;
+  gallons: string;
   plus: string;
   minus: string;
   degrees: string;
@@ -17,17 +21,17 @@ export interface TtsWords {
 }
 
 export const TTS_WORDS: Record<string, TtsWords> = {
-  fr: { point: "point", decimal: "virgule", seconds: "secondes", kmh: "kilomètres heure", plus: "plus", minus: "moins", degrees: "degrés", percent: "pour cent" },
-  en: { point: "point", decimal: "point", seconds: "seconds", kmh: "kilometers per hour", plus: "plus", minus: "minus", degrees: "degrees", percent: "percent" },
-  es: { point: "punto", decimal: "coma", seconds: "segundos", kmh: "kilómetros por hora", plus: "más", minus: "menos", degrees: "grados", percent: "por ciento" },
-  de: { point: "Punkt", decimal: "Komma", seconds: "Sekunden", kmh: "Kilometer pro Stunde", plus: "plus", minus: "minus", degrees: "Grad", percent: "Prozent" },
-  it: { point: "punto", decimal: "virgola", seconds: "secondi", kmh: "chilometri orari", plus: "più", minus: "meno", degrees: "gradi", percent: "per cento" },
-  pt: { point: "ponto", decimal: "vírgula", seconds: "segundos", kmh: "quilômetros por hora", plus: "mais", minus: "menos", degrees: "graus", percent: "por cento" },
+  fr: { point: "point", decimal: "virgule", seconds: "secondes", kmh: "kilomètres heure", mph: "miles à l'heure", feet: "pieds", gallons: "gallons", plus: "plus", minus: "moins", degrees: "degrés", percent: "pour cent" },
+  en: { point: "point", decimal: "point", seconds: "seconds", kmh: "kilometers per hour", mph: "miles per hour", feet: "feet", gallons: "gallons", plus: "plus", minus: "minus", degrees: "degrees", percent: "percent" },
+  es: { point: "punto", decimal: "coma", seconds: "segundos", kmh: "kilómetros por hora", mph: "millas por hora", feet: "pies", gallons: "galones", plus: "más", minus: "menos", degrees: "grados", percent: "por ciento" },
+  de: { point: "Punkt", decimal: "Komma", seconds: "Sekunden", kmh: "Kilometer pro Stunde", mph: "Meilen pro Stunde", feet: "Fuß", gallons: "Gallonen", plus: "plus", minus: "minus", degrees: "Grad", percent: "Prozent" },
+  it: { point: "punto", decimal: "virgola", seconds: "secondi", kmh: "chilometri orari", mph: "miglia orarie", feet: "piedi", gallons: "galloni", plus: "più", minus: "meno", degrees: "gradi", percent: "per cento" },
+  pt: { point: "ponto", decimal: "vírgula", seconds: "segundos", kmh: "quilômetros por hora", mph: "milhas por hora", feet: "pés", gallons: "galões", plus: "mais", minus: "menos", degrees: "graus", percent: "por cento" },
   // Formes par défaut : décimales pour les secondes (« 0,5 секунды »), grands entiers ailleurs.
   // Nombre connu : `unitWord` donne la forme accordée.
-  ru: { point: "точка", decimal: "запятая", seconds: "секунды", kmh: "километров в час", plus: "плюс", minus: "минус", degrees: "градусов", percent: "процентов" },
-  pl: { point: "kropka", decimal: "przecinek", seconds: "sekundy", kmh: "kilometrów na godzinę", plus: "plus", minus: "minus", degrees: "stopni", percent: "procent" },
-  nl: { point: "punt", decimal: "komma", seconds: "seconden", kmh: "kilometer per uur", plus: "plus", minus: "min", degrees: "graden", percent: "procent" },
+  ru: { point: "точка", decimal: "запятая", seconds: "секунды", kmh: "километров в час", mph: "миль в час", feet: "футов", gallons: "галлонов", plus: "плюс", minus: "минус", degrees: "градусов", percent: "процентов" },
+  pl: { point: "kropka", decimal: "przecinek", seconds: "sekundy", kmh: "kilometrów na godzinę", mph: "mil na godzinę", feet: "stóp", gallons: "galonów", plus: "plus", minus: "minus", degrees: "stopni", percent: "procent" },
+  nl: { point: "punt", decimal: "komma", seconds: "seconden", kmh: "kilometer per uur", mph: "mijl per uur", feet: "voet", gallons: "gallon", plus: "plus", minus: "min", degrees: "graden", percent: "procent" },
 };
 
 /** Mots de liaison de `lang` (code 2 lettres ou BCP-47), anglais par défaut. */

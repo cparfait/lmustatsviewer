@@ -77,16 +77,16 @@ export function slavicHundreds(h: number, lang: "ru" | "pl", form: NumForm): str
 /** Noms qui imposent l'accord du nombre qui les précède. */
 export const SLAVIC_NOUN_GENDER: Record<"ru" | "pl", Partial<Record<NumForm, RegExp>>> = {
   ru: {
-    femAcc: /^(минуту|секунду|десятую|сотую|тысячную|позицию|машину|остановку|шину|аварию|попытку)$/i,
-    fem: /^(минут[аы]?|секунд[аы]?|десят(ая|ой|ые|ых)|сот(ая|ой|ые|ых)|тысячн(ая|ой|ые|ых)|позици[яий]|машин[аы]?|останов(ка|ки|ок)|шин[аы]?|авари[яий]|попыт(ка|ки|ок)|точ(ка|ки|ек))$/i,
+    femAcc: /^(минуту|секунду|десятую|сотую|тысячную|позицию|машину|остановку|шину|аварию|попытку|милю)$/i,
+    fem: /^(минут[аы]?|секунд[аы]?|десят(ая|ой|ые|ых)|сот(ая|ой|ые|ых)|тысячн(ая|ой|ые|ых)|позици[яий]|машин[аы]?|останов(ка|ки|ок)|шин[аы]?|авари[яий]|попыт(ка|ки|ок)|точ(ка|ки|ек)|мил[яьи])$/i,
     neut: /^(мест(о|а)?|предупреждени[еяй]|очк(о|а|ов)|нарушени[еяй]|повреждени[еяй]|столкновени[еяй]|касани[еяй]|отличи[еяй])$/i,
-    masc: /^(круг(а|ов)?|литр(а|ов)?|градус(а|ов)?|процент(а|ов)?|метр(а|ов)?|километр(а|ов)?|час(а|ов)?|раз(а)?|пит|стинт(а|ов)?|сектор(а|ов)?|поворот(а|ов)?|штраф(а|ов)?|балл(а|ов)?|пункт(а|ов)?|щелч(ок|ка|ков)|клик(а|ов)?)$/i,
+    masc: /^(круг(а|ов)?|литр(а|ов)?|галлон(а|ов)?|фут(а|ов)?|градус(а|ов)?|процент(а|ов)?|метр(а|ов)?|километр(а|ов)?|час(а|ов)?|раз(а)?|пит|стинт(а|ов)?|сектор(а|ов)?|поворот(а|ов)?|штраф(а|ов)?|балл(а|ов)?|пункт(а|ов)?|щелч(ок|ка|ков)|клик(а|ов)?)$/i,
   },
   pl: {
-    femAcc: /^(minutę|sekundę|dziesiątą|setną|tysięczną|pozycję|godzinę|oponę|karę|próbę)$/i,
-    fem: /^(minut[ay]?|sekund[ay]?|dziesiąt(a|ej|e|ych)|setn(a|ej|e|ych)|tysięczn(a|ej|e|ych)|pozycj[aei]|godzin[ay]?|opon[ay]?|kar[ay]?|prób[ay]?|różnic[aey]?)$/i,
+    femAcc: /^(minutę|sekundę|dziesiątą|setną|tysięczną|pozycję|godzinę|oponę|karę|próbę|milę|stopę)$/i,
+    fem: /^(minut[ay]?|sekund[ay]?|dziesiąt(a|ej|e|ych)|setn(a|ej|e|ych)|tysięczn(a|ej|e|ych)|pozycj[aei]|godzin[ay]?|opon[ay]?|kar[ay]?|prób[ay]?|różnic[aey]?|mil[aei]?|stop[ay]|stóp)$/i,
     neut: /^(okrążeni[ea]|okrążeń|kół(ko|ka|ek)|miejsc[ea]?|ostrzeżeni[ea]|ostrzeżeń|uszkodzeni[ea]|uszkodzeń|zderzeni[ea]|zderzeń)$/i,
-    masc: /^(litr(a|y|ów)?|stop(ień|nie|ni|nia)|procent(y|ów)?|metr(y|ów)?|kilometr(y|ów)?|punkt(y|ów)?|raz(y)?|pit|stint(y|ów)?|zakręt(y|ów)?|sektor(y|ów)?|samochod(u|y|ów)|samochód|postój|posto(ju|je|jów)|klik(i|ów)?)$/i,
+    masc: /^(litr(a|y|ów)?|galon(a|y|ów)?|stop(ień|nie|ni|nia)|procent(y|ów)?|metr(y|ów)?|kilometr(y|ów)?|punkt(y|ów)?|raz(y)?|pit|stint(y|ów)?|zakręt(y|ów)?|sektor(y|ów)?|samochod(u|y|ów)|samochód|postój|posto(ju|je|jów)|klik(i|ów)?)$/i,
   },
 };
 
@@ -102,7 +102,7 @@ export function slavicOrdinalAfter(after: string, lang: string): boolean {
 /** Texte qui suit un nombre, symboles d'unité écrits en lettres (« % » → « процентов »). */
 function unitsSpelled(next: string, lang: "ru" | "pl"): string {
   const w = ttsWords(lang);
-  return next.replace(/^\s?%/, ` ${w.percent}`).replace(/^\s?°\s?C(?![a-z])/, ` ${w.degrees}`);
+  return next.replace(/^\s?%/, ` ${w.percent}`).replace(/^\s?°\s?[CF](?![a-z])/, ` ${w.degrees}`);
 }
 
 /** `next` accordé avec `num`, placé entre `prev` et lui (même règle que l'affichage et la voix). */

@@ -4,6 +4,7 @@
  * « Limites de piste », mémoire native LMU).
  */
 
+import { unitName, unitNum } from "@/lib/units";
 import { useEffect, useRef, useState } from "react";
 import { Flag } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
@@ -59,7 +60,7 @@ function PitSpeed({ data, t }: Pick<WidgetProps, "data" | "t">) {
     >
       <span className="text-[10px] font-semibold uppercase tracking-wider">{t("overlays.extras.pitLimit")}</span>
       <span className="font-mono text-[14px] font-bold tabular-nums">
-        {v.speedKmh} / {v.limitKmh} km/h
+        {unitNum("speed", v.speedKmh)} / {unitNum("speed", v.limitKmh)} {unitName("speed")}
       </span>
     </div>
   );

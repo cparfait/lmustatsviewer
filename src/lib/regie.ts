@@ -13,6 +13,7 @@ import { applyRegiePitSet, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { announceAnswer } from "@/lib/voice";
 import { toast } from "@/stores/dialogs";
 import { REGIE_KNOWN_KEY } from "@/lib/optInDefaults";
+import type { Units } from "@/lib/units";
 import { useAppStore } from "@/stores/app";
 
 export interface RegieStatus {
@@ -66,6 +67,8 @@ export const regie = {
   setTheme: (theme: "dark" | "light") => invoke<void>("regie_set_theme", { theme }),
   /** Réglage « Cartes : nord en haut », repris par la carte de la tablette. */
   setMapNorthUp: (northUp: boolean) => invoke<void>("regie_set_map_north_up", { northUp }),
+  /** Unités de l'app (D-97), reprises par la tablette. */
+  setUnits: (u: Units) => invoke<void>("regie_set_units", { mph: u.mph, imperial: u.imperial }),
   /** Affiche cet écran sur une tablette (`device`) ou sur toutes (une fois par envoi). */
   pushScreen: (screen: RegieScreen, device?: string) => invoke<void>("regie_push_screen", { screen, device: device ?? null }),
   /** Oublie les appareils connectés : chacun devra retaper le code. */
@@ -155,7 +158,11 @@ export function regiePort(v: string | null): number {
 export function useRegieAutostart(): void {
   // Orientation commune des cartes : suivie même régie arrêtée (gardée pour le démarrage).
   const northUp = useAppStore((s) => s.mapNorthUp);
+  const units = useAppStore((s) => s.units);
   const configLoaded = useAppStore((s) => s.configLoaded);
+  useEffect(() => {
+    if (isTauri()) void regie.setUnits(units).catch(() => {});
+  }, [units]);
   useEffect(() => {
     if (isTauri()) void regie.setMapNorthUp(northUp).catch(() => {});
   }, [northUp]);

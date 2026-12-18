@@ -16,6 +16,7 @@ import { stripThinking, ThinkingStreamFilter } from "./thinking";
 import { aiErrorKind } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
+import { aiUnitMessages } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 
 /**
@@ -71,11 +72,12 @@ export async function chat(
   provider: AIProvider,
   model: string,
   apiKey: string,
-  messages: AIMessage[],
+  source: AIMessage[],
   maxTokens: number,
   noFallback = false,
   opts?: ChatOptions,
 ): Promise<string> {
+  const messages = opts?.units === "off" ? source : aiUnitMessages(source, opts?.units === "keep");
   if (noFallback) return chatOnce(provider, model, apiKey, messages, maxTokens, opts);
   return withFreeFallback({ provider, model, apiKey }, (tg) =>
     chatOnce(tg.provider, tg.model, tg.apiKey, messages, maxTokens, opts),
@@ -265,7 +267,7 @@ export async function classifyIntent(args: {
     },
     { role: "user", content: `Intents:\n${list}\n\nQuestion: ${question.trim()}` },
   ];
-  const raw = await chat(provider, model, apiKey, messages, 16);
+  const raw = await chat(provider, model, apiKey, messages, 16, false, { units: "off" });
   const word = raw.trim().split(/\s+/)[0]?.replace(/[^A-Za-z]/g, "").toLowerCase() ?? "";
   return ids.find((id) => id.toLowerCase() === word) ?? null;
 }
@@ -279,7 +281,7 @@ export async function extractPitOrder(args: { provider: AIProvider; model: strin
     { role: "system", content: PIT_ORDER_AI_PROMPT },
     { role: "user", content: args.question.trim().slice(0, 400) },
   ];
-  return chat(args.provider, args.model, args.apiKey, messages, 200);
+  return chat(args.provider, args.model, args.apiKey, messages, 200, false, { units: "off" });
 }
 
 /**
@@ -329,7 +331,7 @@ export async function converseStream(args: {
     tail[last] = { ...tail[last], content: `${tail[last].content}\n\n${languageLock(lang)}` };
   }
   const system = resolveSystem(lang, systemOverride, args.vars ?? { pilote: args.driverName ?? "" }) + driverNameNote(args.driverName);
-  const messages: AIMessage[] = [{ role: "system", content: system }, ...tail];
+  const messages = aiUnitMessages([{ role: "system", content: system }, ...tail]);
   // Limite gratuite atteinte avant le moindre texte : rejoué chez un autre
   // fournisseur gratuit configuré. Une coupure en cours de flux garde le texte reçu.
   return withFreeFallback({ provider, model, apiKey }, (tg) =>

@@ -1531,7 +1531,11 @@ export function normalizeForTts(text: string, lang: string): string {
   }
   // Unités.
   s = s.replace(/\bkm\/h\b/gi, w.kmh);
-  s = s.replace(/°\s?C\b/g, ` ${w.degrees}`);
+  s = s.replace(/°\s?[CF]\b/g, ` ${w.degrees}`);
+  // Impérial (D-97) : symboles écrits par l'IA ou une note (« 132 mph », « 50 ft », « 5 gal »).
+  s = s.replace(/\bmph\b/gi, w.mph);
+  s = s.replace(/(\d)\s?ft\b/g, `$1 ${w.feet}`);
+  s = s.replace(/(\d)\s?gal\b/g, `$1 ${w.gallons}`);
   // « % » seul est refusé par la voix en ligne (que de la ponctuation) : en toutes lettres.
   s = s.replace(/\s?%/g, ` ${w.percent}`);
   // Numéros de version : « point », pas « virgule ». Trois nombres ou plus (« 1.4.2 »), ou

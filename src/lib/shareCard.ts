@@ -8,6 +8,7 @@
  * ou dans un fichier choisi par l'utilisateur.
  */
 
+import { fmtUnit } from "@/lib/units";
 import type { LapRow, SessionDetail } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { formatTime, formatSectorSeconds } from "@/lib/utils";
@@ -122,7 +123,7 @@ export function buildShareCard(
       value: delta == null ? "—" : Math.abs(delta) < 0.0005 ? t("share.isBest") : `${delta > 0 ? "+" : ""}${delta.toFixed(3)}`,
     },
   ];
-  if (lap.top_speed != null && lap.top_speed > 0) stats.push({ label: t("share.topSpeed"), value: `${Math.round(lap.top_speed)} km/h` });
+  if (lap.top_speed != null && lap.top_speed > 0) stats.push({ label: t("share.topSpeed"), value: fmtUnit("speed", lap.top_speed) });
   if (lap.position > 0) stats.push({ label: t("share.position"), value: `P${lap.position}` });
   if (lap.fcompound) stats.push({ label: t("share.tyres"), value: lap.fcompound });
   if (!lap.is_valid) stats.push({ label: t("share.validity"), value: t("share.invalid") });

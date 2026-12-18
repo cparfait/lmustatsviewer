@@ -1,3 +1,5 @@
+import { unitName, unitNum } from "@/lib/units";
+
 interface GaugeProps {
   speed: number; // km/h
   rpm: number;
@@ -85,10 +87,10 @@ export function Gauge({ speed, rpm, gear, throttle, brake, theme }: GaugeProps) 
         SPEED
       </text>
       <text x={CX} y="104" textAnchor="middle" className="fill-foreground" style={{ fontSize: 44, fontWeight: 800 }}>
-        {speed.toFixed(0)}
+        {unitNum("speed", speed)}
       </text>
       <text x={CX} y="120" textAnchor="middle" style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1 }} fill={SPEED_LABEL}>
-        KM/H
+        {unitName("speed").toUpperCase()}
       </text>
       {/* Régime */}
       <text x={CX} y="146" textAnchor="middle" className="fill-foreground" style={{ fontSize: 16, fontWeight: 700 }}>

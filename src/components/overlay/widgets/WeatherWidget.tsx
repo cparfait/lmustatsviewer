@@ -1,5 +1,6 @@
 /** Overlay Weather : températures air/piste, vent, pluie, prévision du jeu (option). */
 
+import { fmtUnit, unitNum } from "@/lib/units";
 import { Cloud, CloudRain, Thermometer, Wind, Droplets } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import type { LiveData } from "@/lib/api";
@@ -44,7 +45,7 @@ export function WeatherWidget({ data, content, accent, t }: WidgetProps) {
             <span className="flex items-center gap-1.5 text-white/60">
               <Thermometer className="h-3.5 w-3.5" /> {t("overlays.elements.air")}
             </span>
-            <span className="font-mono font-semibold">{w ? `${w.air_temp.toFixed(1)}°` : "—"}</span>
+            <span className="font-mono font-semibold">{w ? `${unitNum("temp", w.air_temp, 1)}°` : "—"}</span>
           </div>
         )}
         {content.temps !== false && (
@@ -52,7 +53,7 @@ export function WeatherWidget({ data, content, accent, t }: WidgetProps) {
             <span className="flex items-center gap-1.5 text-white/60">
               <Thermometer className="h-3.5 w-3.5" /> {t("overlays.elements.track")}
             </span>
-            <span className="font-mono font-semibold">{w ? `${w.track_temp.toFixed(1)}°` : "—"}</span>
+            <span className="font-mono font-semibold">{w ? `${unitNum("temp", w.track_temp, 1)}°` : "—"}</span>
           </div>
         )}
         {content.wind !== false && (
@@ -60,7 +61,7 @@ export function WeatherWidget({ data, content, accent, t }: WidgetProps) {
             <span className="flex items-center gap-1.5 text-white/60">
               <Wind className="h-3.5 w-3.5" /> {t("overlays.elements.wind")}
             </span>
-            <span className="font-mono font-semibold">{w ? `${w.wind_speed.toFixed(1)} km/h` : "—"}</span>
+            <span className="font-mono font-semibold">{w ? fmtUnit("speed", w.wind_speed, 1) : "—"}</span>
           </div>
         )}
         {content.rain !== false && (
@@ -99,7 +100,7 @@ function ForecastRow({ data, t }: { data: LiveData; t: WidgetProps["t"] }) {
               <div className="font-mono font-semibold" style={{ color: p.rain >= 40 ? "#60a5fa" : undefined }}>
                 {p.rain}%
               </div>
-              <div className="font-mono text-[10px] text-white/60">{p.temp.toFixed(0)}°</div>
+              <div className="font-mono text-[10px] text-white/60">{unitNum("temp", p.temp)}°</div>
             </div>
           ))}
         </div>

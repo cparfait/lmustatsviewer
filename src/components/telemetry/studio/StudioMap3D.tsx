@@ -28,6 +28,7 @@
  * par un décalage de vue de la caméra, jamais sous les panneaux.
  */
 
+import { toUnit, unitName, unitNum } from "@/lib/units";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -627,7 +628,7 @@ function Animator({
       ge.style.display = text ? "" : "none";
       ge.style.background = lockF || lockR ? "#dc2626" : spin ? "#ea580c" : "#7c3aed";
     }
-    if (speedEl.current) speedEl.current.textContent = String(Math.round(valAt(speed, fi)));
+    if (speedEl.current) speedEl.current.textContent = unitNum("speed", valAt(speed, fi));
     if (gearEl.current) gearEl.current.textContent = gearLabel(gear[Math.round(fi)]);
     // Ombre portée : lumière qui suit la voiture (cadre d'ombre serré, net).
     const l = light.current;
@@ -1142,7 +1143,7 @@ export function StudioMap3D(props: StudioMap3DProps) {
             <Html position={[0, 2.8, 0]} center zIndexRange={[7, 0]} style={{ pointerEvents: "none" }}>
               <span className="flex items-baseline gap-1 whitespace-nowrap rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300 shadow">
                 <span ref={speedEl} className="tabular-nums" />
-                <span className="text-[9px] text-white/60">km/h</span>
+                <span className="text-[9px] text-white/60">{unitName("speed")}</span>
                 <span ref={gearEl} className="text-white" />
               </span>
               <span
@@ -1259,8 +1260,8 @@ export function StudioMap3D(props: StudioMap3DProps) {
           className="pointer-events-none absolute bottom-6 flex items-baseline gap-2 rounded-xl bg-black/65 px-4 py-2 font-mono text-white shadow-lg"
           style={{ left: `calc(${props.insetLeft}px + (100% - ${props.insetLeft + props.insetRight}px) / 2)`, transform: "translateX(-50%)" }}
         >
-          <span className="text-3xl font-bold tabular-nums">{Math.round(valAt(props.speed, idx))}</span>
-          <span className="text-xs text-white/70">km/h</span>
+          <span className="text-3xl font-bold tabular-nums">{unitNum("speed", valAt(props.speed, idx))}</span>
+          <span className="text-xs text-white/70">{unitName("speed")}</span>
           <span className="ml-2 text-2xl font-bold">{gearLabel(Math.round(valAt(props.gear, idx)))}</span>
         </div>
       )}

@@ -38,7 +38,7 @@ export function buildTyreInsights(data: LiveData): string {
   const coldest = temps.indexOf(Math.min(...temps));
   const spread = temps[hottest] - temps[coldest];
   lines.push(
-    `Carcass temps °C: FL ${temps[0].toFixed(0)} · FR ${temps[1].toFixed(0)} · RL ${temps[2].toFixed(0)} · RR ${temps[3].toFixed(0)} (avg ${avg.toFixed(0)})`,
+    `Carcass temps: FL ${temps[0].toFixed(0)}°C · FR ${temps[1].toFixed(0)}°C · RL ${temps[2].toFixed(0)}°C · RR ${temps[3].toFixed(0)}°C (avg ${avg.toFixed(0)}°C)`,
   );
   const bal: string[] = [];
   if (Math.abs(frontAvg - rearAvg) >= 10)

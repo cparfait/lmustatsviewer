@@ -10,6 +10,8 @@
  * lecture) vient de `TelemetryView` : cette vue n'est qu'une autre mise en page.
  */
 
+import { useAppStore } from "@/stores/app";
+import { converts, fmtUnit, toUnit, unitName, unitNum } from "@/lib/units";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronLeft, Repeat, ChevronRight, Ghost, LayoutGrid, Map as MapIcon, Navigation, PanelRightClose, PanelRightOpen, Pause, Play, Loader2 } from "lucide-react";
@@ -287,10 +289,11 @@ export function TelemetryStudio(p: StudioProps) {
 
   // ── Courbes du panneau ────────────────────────────────────────────────────
   const x = axis === "dist" ? data.dist : data.time;
+  const units = useAppStore((s) => s.units);
   const CH = [
     { key: "throttle", ch: "Throttle Pos", color: "#22c55e", unit: "%", range: { min: 0, max: 100 } },
     { key: "brake", ch: "Brake Pos", color: "#ef4444", unit: "%", range: { min: 0, max: 100 } },
-    { key: "speed", ch: "Ground Speed", color: "#38bdf8", unit: "km/h" },
+    { key: "speed", ch: "Ground Speed", color: "#38bdf8", unit: unitName("speed", units) },
     { key: "steering", ch: "Steering Pos", color: "#f59e0b", unit: "%", range: { min: -100, max: 100 } },
     { key: "gear", ch: "Gear", color: "#e2e8f0", unit: "" },
   ];
@@ -305,18 +308,19 @@ export function TelemetryStudio(p: StudioProps) {
       });
     }
     for (const c of CH) {
-      const main = ch(data, c.ch);
+      const shown = (vals: number[]) => (c.key === "speed" && converts("speed", units) ? vals.map((v) => toUnit("speed", v, units)) : vals);
+      const main = shown(ch(data, c.ch));
       if (!main.length) continue;
       const series: TelemetrySeries[] = [
         { label: c.key, values: main, color: c.color, scale: c.key, unit: c.unit, width: 1.6, fill: c.key === "gear" || c.key === "steering" ? undefined : `${c.color}2e` },
       ];
       const r = compare?.map[c.ch];
-      if (r) series.push({ label: `${c.key} ref`, values: r, color: p.theme === "dark" ? "#e2e8f0" : "#334155", scale: c.key, unit: c.unit, dash: [2, 3], width: 1.2 });
+      if (r) series.push({ label: `${c.key} ref`, values: shown(r), color: p.theme === "dark" ? "#e2e8f0" : "#334155", scale: c.key, unit: c.unit, dash: [2, 3], width: 1.2 });
       out.push({ key: c.key, ch: c.ch, unit: c.unit, series, range: c.range });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, compare, deltaRel, p.theme]);
+  }, [data, compare, deltaRel, p.theme, units]);
 
   // ── Synthèse (onglet Analyse) ─────────────────────────────────────────────
   const radar = useMemo(
@@ -412,8 +416,8 @@ export function TelemetryStudio(p: StudioProps) {
           {bar(thr, "#22c55e")}
           <span className="w-7 text-right">{Math.round(brk ?? 0)}%</span>
           {bar(brk, "#ef4444")}
-          <span className="ml-auto font-semibold">{spd != null ? Math.round(spd) : "—"}</span>
-          <span className="text-muted-foreground">km/h</span>
+          <span className="ml-auto font-semibold">{spd != null ? unitNum("speed", spd) : "—"}</span>
+          <span className="text-muted-foreground">{unitName("speed")}</span>
           <span className="font-semibold">{gearLabel(gear ?? undefined)}</span>
           <span className="text-muted-foreground">{rpm != null ? t("studio.rpm", { v: Math.round(rpm) }) : ""}</span>
         </div>
@@ -462,7 +466,7 @@ export function TelemetryStudio(p: StudioProps) {
         ? `${sign(delta)} s`
         : null
       : gapM != null
-        ? `${gapM > 0 ? "+" : ""}${Math.round(gapM)} m`
+        ? `${gapM > 0 ? "+" : ""}${fmtUnit("dist", gapM)}`
         : null;
 
   return (
@@ -683,7 +687,7 @@ export function TelemetryStudio(p: StudioProps) {
               className="flex-1 accent-primary"
               aria-label={t("studio.zoom")}
             />
-            <span className="w-12 text-right tabular-nums">{Math.round(viewMeters)} m</span>
+            <span className="w-12 text-right tabular-nums">{fmtUnit("dist", viewMeters)}</span>
           </div>
           {view3d && (
             <div className="mt-1.5 flex flex-col gap-1 text-micro text-muted-foreground">
@@ -917,7 +921,7 @@ export function TelemetryStudio(p: StudioProps) {
                     {t("studio.delta")} <span className={cn("font-mono font-semibold", lossColor(delta))}>{sign(delta)}</span>
                   </span>
                   <span className="text-xs text-muted-foreground" title={t("studio.gapHint")}>
-                    ↔ <span className={cn("font-mono font-semibold", lossColor(gapM))}>{gapM != null ? `${gapM > 0 ? "+" : ""}${Math.round(gapM)} m` : "—"}</span>
+                    ↔ <span className={cn("font-mono font-semibold", lossColor(gapM))}>{gapM != null ? `${gapM > 0 ? "+" : ""}${fmtUnit("dist", gapM)}` : "—"}</span>
                   </span>
                   <button
                     type="button"
@@ -940,7 +944,7 @@ export function TelemetryStudio(p: StudioProps) {
                   )}
                 </>
               )}
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{(curDist / 1000).toFixed(2)} km</span>
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{fmtUnit("km", curDist / 1000, 2)}</span>
               <div className="flex overflow-hidden rounded-md border border-border text-xs">
                 {(["time", "dist"] as const).map((a) => (
                   <button

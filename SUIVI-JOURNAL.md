@@ -9,9 +9,10 @@
 - ✅ Vu au navigateur (serveur local, `community-site`) : accueil, page Setups et pied de page.
 - ✅ Déployé (18/12 20:21, `deploy.sh`, version `bf2b3c7+modifié`, API « healthy ») ; lien présent en ligne sur `/`, `/setups.html` et `site.js?v=101`. Seules ces modifications du site étaient en attente dans `community/`.
 
-- ✅ Puis, demande de Cris : logo Discord (#5865F2) sur les boutons Discord (accueil, page Setups) et dans le pied de page. Fond violet essayé puis abandonné (« laisse comme ça finalement ») : boutons inchangés, seul le logo s'ajoute. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=98`, `site.js?v=102`. Vu au navigateur, pas encore déployé.
+- ✅ Puis, demande de Cris : logo Discord (#5865F2) sur les boutons Discord (accueil, page Setups) et dans le pied de page. Fond violet essayé puis abandonné (« laisse comme ça finalement ») : boutons inchangés, seul le logo s'ajoute. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=98`, `site.js?v=102`. Vu au navigateur.
+- ✅ Déployé (18/12 20:28, version `bcfec2e`) ; logo vérifié en ligne sur `/` et `/setups.html` (page vue traduite, logo gardé).
 
-📋 Prochaine étape : déployer le site (boutons Discord).
+📋 Prochaine étape : pousser `main` quand Cris le demande.
 
 ### 2026-12-18 (setups) — Le partage de setups suit le partage de classement (D-91)
 

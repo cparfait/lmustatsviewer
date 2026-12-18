@@ -7,6 +7,7 @@
  * d'invention : étiquettes EN compactes, sections omises si données absentes.
  */
 
+import { energyPerLap } from "@/lib/engineer/liveRange";
 import { formatTime } from "../../utils";
 import { lapsBehindLeader } from "@/lib/strategy";
 import { computeStrategy, strategyToText } from "../../strategy";
@@ -274,14 +275,26 @@ export function buildLiveContext(data: LiveData): string {
   // Pneus mesurés : usure par roue et par tour, chauffe après un arrêt.
   const per = engineer.tyreWear.perLap();
   const myCls = data.standings.find((s) => s.is_player)?.vehicle_class;
-  const warm = myCls ? (engineer.warmup.median(myCls) ?? engineer.warmupPrior[`${data.session?.track}::${myCls}`]) : null;
+  const warm = myCls ? engineer.warmupFor(data.session?.track ?? "", myCls) : null;
+  const ORIGIN = {
+    practice: "driver's own practice, not measured in this session",
+    community: "estimate from other drivers of the app, NOT measured by this driver",
+  };
   if (per.some((x) => x != null) || warm != null) {
     lines.push("");
-    lines.push("## Tyre strategy (measured)");
+    const src = engineer.tyreWear.expectedSource();
+    const known = engineer.tyreWear.measuredPerLap().some((x) => x != null);
+    lines.push(`## Tyre strategy (${known ? "measured" : src ? ORIGIN[src] : "default estimate, not measured"})`);
     if (per.some((x) => x != null))
       lines.push(`Wear per lap (% of rubber, FL/FR/RL/RR): ${per.map((x) => (x == null ? "?" : x.toFixed(2))).join(" / ")}`);
-    if (warm != null) lines.push(`Cold-tyre warm-up cost after a stop (this class, measured): ~${warm.toFixed(1)} s`);
+    if (warm != null) lines.push(`Cold-tyre warm-up cost after a stop (this class, ${warm.community ? ORIGIN.community : "measured"}): ~${warm.s.toFixed(1)} s`);
   }
+  // Conso pas encore mesurée : valeur attendue, avec son origine.
+  const x = engineer.expected;
+  if (x.fuel && !((data.telemetry?.fuel_consumption ?? 0) > 0))
+    lines.push(`Expected fuel use: ~${x.fuel.perLap.toFixed(2)} L/lap (${ORIGIN[x.fuel.source]})`);
+  if (x.energy && (data.extended?.virtual_energy ?? 0) > 0 && energyPerLap(data) == null)
+    lines.push(`Expected virtual energy use: ~${(x.energy.perLap * 100).toFixed(1)} %/lap (${ORIGIN[x.energy.source]})`);
 
   return lines.join("\n");
 }

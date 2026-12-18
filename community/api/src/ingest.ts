@@ -261,6 +261,11 @@ export async function exportInstall(db: Db, install: Install) {
     "select week::text as week, rival_id is not null as paired from rival_pairs where install_id = $1 order by week desc",
     [install.id],
   );
+  const live_measures = await db.query(
+    `select track_course, car_class, car_model, game_minor, measured_on::text as measured_on, lane_s, warmup_s, energy_per_lap
+     from live_measures where install_id = $1 order by measured_on desc`,
+    [install.id],
+  );
   return {
     install_id: install.id,
     tag: install.tag,
@@ -272,6 +277,7 @@ export async function exportInstall(db: Db, install: Install) {
     avatar: profile?.avatar ?? null,
     rival_opt_in: profile?.rival_opt_in ?? false,
     rival_weeks,
+    live_measures,
     sessions,
   };
 }

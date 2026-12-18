@@ -2223,6 +2223,22 @@ const BUNDLED_TRACKS: &[(&str, &str)] = &[
         "michelin_raceway_road_atlanta",
         include_str!("../data/tracks/michelin_raceway_road_atlanta.json"),
     ),
+    (
+        "aut_dromo_jos_carlos_pace",
+        include_str!("../data/tracks/aut_dromo_jos_carlos_pace.json"),
+    ),
+    (
+        "circuit_de_la_sarthe",
+        include_str!("../data/tracks/circuit_de_la_sarthe.json"),
+    ),
+    (
+        "circuit_de_spa_francorchamps_endurance",
+        include_str!("../data/tracks/circuit_de_spa_francorchamps_endurance.json"),
+    ),
+    (
+        "weathertech_raceway_laguna_seca",
+        include_str!("../data/tracks/weathertech_raceway_laguna_seca.json"),
+    ),
 ];
 
 /// Ajoute les points d'un tracé JSON dans la carte de buckets (écrase les

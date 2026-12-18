@@ -57,11 +57,11 @@ import { engineer } from "@/lib/engineer/state";
 import { rowAmount, rowPhraseKey } from "@/lib/coach/conditionsDiff";
 
 /**
- * Numéro officiel (et nom) du virage à la place du numéro du coach, quand le
- * circuit a une fiche officielle qui colle au tracé (réglage « noms de virages »).
+ * Numéro du circuit à la place du numéro de détection du coach, le même que sur la
+ * carte et en télémétrie ; le nom suit si le réglage « noms de virages » est actif.
  */
 function withCornerName<T extends { corner_uid: string; vars: Record<string, string | number> }>(msg: T): T {
-  if (!useAppStore.getState().radioExtras.cornerNames || !("n" in msg.vars)) return msg;
+  if (!("n" in msg.vars)) return msg;
   const label = cornerNamer.forUid(msg.corner_uid);
   return label ? { ...msg, vars: { ...msg.vars, n: label } } : msg;
 }

@@ -182,6 +182,8 @@ interface AppState {
   pitLossHistoryByCombo: Record<string, number>;
   /** Perte au stand de la communauté par combo (3e niveau, D-93). */
   pitLossCommunityByCombo: Record<string, number>;
+  /** Temps de voie de la communauté par combo : seulement sans mesure ni historique. */
+  pitLaneCommunityByCombo: Record<string, number>;
   /** Temps de voie mesuré (perte − durée de l'arrêt) par combo. */
   pitLaneLossByCombo: Record<string, number>;
   /** Temps de voie du combo courant (null = inconnu). */
@@ -456,7 +458,7 @@ interface AppState {
   recordPitLoss: (combo: string, seconds: number | null, laneSeconds?: number | null) => Promise<void>;
   /** Garde la perte tirée de l'historique pour un combo, appliquée sans mesure directe. */
   recordHistoryPitLoss: (combo: string, seconds: number) => Promise<void>;
-  recordCommunityPitLoss: (combo: string, seconds: number) => Promise<void>;
+  recordCommunityPitLoss: (combo: string, seconds: number | null, laneSeconds: number | null) => Promise<void>;
   /** Applique la perte mesurée d'un combo à `pitLossSeconds` si connue (T13 #152). */
   applyPitLossForCombo: (combo: string) => void;
   setFuelReserveLaps: (v: number) => Promise<void>;
@@ -590,6 +592,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pitLossByCombo: {},
   pitLossHistoryByCombo: {},
   pitLossCommunityByCombo: {},
+  pitLaneCommunityByCombo: {},
   pitLaneLossByCombo: {},
   pitLaneLoss: null,
   fuelReserveLaps: 1,
@@ -910,6 +913,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       pitLossCommunityByCombo: ((): Record<string, number> => {
         try {
           const m = JSON.parse(cfg.pit_loss_community_map || "{}");
+          return m && typeof m === "object" ? (m as Record<string, number>) : {};
+        } catch {
+          return {};
+        }
+      })(),
+      pitLaneCommunityByCombo: ((): Record<string, number> => {
+        try {
+          const m = JSON.parse(cfg.pit_lane_community_map || "{}");
           return m && typeof m === "object" ? (m as Record<string, number>) : {};
         } catch {
           return {};
@@ -1388,16 +1399,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     const map = { ...get().pitLossHistoryByCombo, [combo]: n };
     await config.set("pit_loss_history_map", JSON.stringify(map));
     set({ pitLossHistoryByCombo: map });
-    if (get().pitLossByCombo[combo] == null) set({ pitLossSeconds: n });
+    if (get().pitLossByCombo[combo] == null) set({ pitLossSeconds: n, pitLaneLoss: get().pitLaneLossByCombo[combo] ?? null });
   },
 
-  recordCommunityPitLoss: async (combo, seconds) => {
-    const n = Math.round(seconds);
-    if (!(n > 0) || get().pitLossCommunityByCombo[combo] === n) return;
-    const map = { ...get().pitLossCommunityByCombo, [combo]: n };
-    await config.set("pit_loss_community_map", JSON.stringify(map));
-    set({ pitLossCommunityByCombo: map });
-    if (get().pitLossByCombo[combo] == null && get().pitLossHistoryByCombo[combo] == null) set({ pitLossSeconds: n });
+  recordCommunityPitLoss: async (combo, seconds, laneSeconds) => {
+    const own = () => get().pitLossByCombo[combo] != null || get().pitLossHistoryByCombo[combo] != null;
+    const n = Math.round(seconds ?? 0);
+    if (n > 0 && get().pitLossCommunityByCombo[combo] !== n) {
+      const map = { ...get().pitLossCommunityByCombo, [combo]: n };
+      await config.set("pit_loss_community_map", JSON.stringify(map));
+      set({ pitLossCommunityByCombo: map });
+      if (!own()) set({ pitLossSeconds: n });
+    }
+    const lane = Math.round((laneSeconds ?? 0) * 10) / 10;
+    if (lane > 0 && get().pitLaneCommunityByCombo[combo] !== lane) {
+      const map = { ...get().pitLaneCommunityByCombo, [combo]: lane };
+      await config.set("pit_lane_community_map", JSON.stringify(map));
+      set({ pitLaneCommunityByCombo: map });
+      if (!own() && get().pitLaneLossByCombo[combo] == null) set({ pitLaneLoss: lane });
+    }
   },
 
   applyPitLossForCombo: (combo) => {
@@ -1405,7 +1425,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     const v = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo] ?? get().pitLossCommunityByCombo[combo];
     if (v && v > 0 && v !== get().pitLossSeconds) set({ pitLossSeconds: v });
     // Temps de voie : propre au combo (jamais celui d'un autre circuit).
-    set({ pitLaneLoss: get().pitLaneLossByCombo[combo] ?? null });
+    // Celui de la communauté ne passe jamais devant une perte à toi, mesurée ou d'historique.
+    const own = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo];
+    set({ pitLaneLoss: get().pitLaneLossByCombo[combo] ?? (own == null ? get().pitLaneCommunityByCombo[combo] : null) ?? null });
   },
 
   setFuelReserveLaps: async (v) => {

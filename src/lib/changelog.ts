@@ -75,6 +75,22 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-18",
     dev: true,
     localized: true,
+    headline: {
+      en: "Good figures from the first lap",
+      fr: "Les bons chiffres dès le premier tour",
+      es: "Los datos correctos desde la primera vuelta",
+      de: "Die richtigen Werte ab der ersten Runde",
+      it: "I dati giusti dal primo giro",
+      pt: "Os dados certos desde a primeira volta",
+    },
+    intro: {
+      en: "Your races, your practice and the community help the engineer before anything has been measured.",
+      fr: "Tes courses, tes essais et la communauté aident l'ingénieur avant même la première mesure.",
+      es: "Tus carreras, tus entrenos y la comunidad ayudan al ingeniero antes de la primera medición.",
+      de: "Deine Rennen, dein Training und die Community helfen dem Ingenieur schon vor der ersten Messung.",
+      it: "Le tue gare, le tue prove e la community aiutano l'ingegnere prima ancora della prima misura.",
+      pt: "Suas corridas, seus treinos e a comunidade ajudam o engenheiro antes mesmo da primeira medição.",
+    },
     sections: [
       {
         kind: "added",
@@ -88,6 +104,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Renndaten der Community: Boxenverlust, Verbrauch und Verschleiß anderer Fahrer, wenn du noch keine hast. Gesendet mit dem Ranglisten-Teilen.",
               it: "Dati di gara della community: perdita ai box, consumi e usura degli altri piloti se non ne hai. Inviati con la condivisione della classifica.",
               pt: "Dados de corrida da comunidade: perda no pit, consumo e desgaste de outros pilotos se você não tem. Enviados com o ranking compartilhado.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "Fuel, energy and tyre questions answered from the first lap: your practice, else the community, and the engineer says which.",
+              fr: "Carburant, énergie et pneus : l'ingénieur répond dès le premier tour avec tes essais, sinon la communauté, et dit d'où vient le chiffre.",
+              es: "Combustible, energía y neumáticos: respuesta desde la primera vuelta con tus entrenos o la comunidad, y el ingeniero dice cuál.",
+              de: "Sprit, Energie und Reifen: Antworten ab der ersten Runde aus deinem Training, sonst aus der Community, und der Ingenieur sagt, woher.",
+              it: "Carburante, energia e gomme: risposta dal primo giro con le tue prove, altrimenti la community, e l'ingegnere dice la fonte.",
+              pt: "Combustível, energia e pneus: resposta desde a primeira volta com seus treinos ou a comunidade, e o engenheiro diz a origem.",
             },
           },
         ],
@@ -111,6 +138,17 @@ export const CHANGELOG: ChangelogEntry[] = [
       {
         kind: "fixed",
         items: [
+          {
+            theme: "telemetry",
+            text: {
+              en: "Corner numbers: the same in telemetry, on the Live map and from the engineer. Official numbers on 16 tracks, now including Indianapolis.",
+              fr: "Numéros de virages : les mêmes en télémétrie, sur la carte Live et à la radio. Numéros officiels sur 16 circuits, dont Indianapolis.",
+              es: "Números de curva: los mismos en telemetría, en el mapa Live y por radio. Números oficiales en 16 circuitos, incluido Indianápolis.",
+              de: "Kurvennummern: gleich in Telemetrie, Live-Karte und Funk. Offizielle Nummern auf 16 Strecken, jetzt auch Indianapolis.",
+              it: "Numeri delle curve: gli stessi in telemetria, sulla mappa Live e via radio. Numeri ufficiali su 16 circuiti, tra cui Indianapolis.",
+              pt: "Números das curvas: os mesmos na telemetria, no mapa Live e no rádio. Números oficiais em 16 pistas, incluindo Indianápolis.",
+            },
+          },
           {
             theme: "strategy",
             text: {

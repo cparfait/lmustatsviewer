@@ -1046,6 +1046,8 @@ export interface LiveData {
   rest?: LmuRestLive | null;
   /** Ajouté côté front par `enrichLive` : d'où viennent les chiffres corrigés. */
   rest_used?: RestUsed;
+  /** Énergie attendue par tour, posée sur une copie pour répondre à une question (`engineer/expected.ts`). */
+  expected_energy_per_lap?: number;
   /** Règlement de piste (voiture de sécurité, ordre figé), si le plugin le publie. */
   rules?: LiveRules | null;
   /** État des sources de données (absent des anciennes trames). */

@@ -29,6 +29,9 @@ const DEFAULT_URL: &str = "https://lmu.cparfait.ovh";
 const K_ENABLED: &str = "community_enabled";
 const K_ENABLED_AT: &str = "community_enabled_at";
 const K_HISTORY: &str = "community_history";
+/// Mesures en direct gardées par l'app (`src/lib/liveMeasures.ts`), et heure des dernières envoyées.
+const K_MEASURES: &str = "live_measures_map";
+const K_MEASURES_SENT: &str = "community_measures_sent";
 const K_INSTALL: &str = "community_install_id";
 const K_TAG: &str = "community_tag";
 const K_TOKEN: &str = "community_token_enc";
@@ -735,7 +738,7 @@ fn restore_from_vault(db: &DbState) -> Result<bool, AppError> {
 
 /// Oublie l'identité (base + coffre).
 fn forget_identity(db: &DbState) -> Result<(), AppError> {
-    for k in [K_INSTALL, K_TAG, K_TOKEN, K_STEAM, K_AVATAR_OFF, K_AVATAR_READY, K_NATION_SENT, K_PROFILE_SYNCED] {
+    for k in [K_INSTALL, K_TAG, K_TOKEN, K_STEAM, K_AVATAR_OFF, K_AVATAR_READY, K_NATION_SENT, K_PROFILE_SYNCED, K_MEASURES_SENT] {
         db::config_set(db, k, "")?;
     }
     vault::clear();
@@ -767,10 +770,12 @@ pub fn community_status(db: State<'_, DbState>) -> Result<CommunityStatus, AppEr
 /// consultable AVANT d'activer le partage).
 #[tauri::command]
 pub fn community_preview(db: State<'_, DbState>) -> Result<String, AppError> {
+    let measures: Vec<Value> = load_pending_measures(&db)?.into_iter().map(|(_, _, m)| m).collect();
     let conn = db::get_conn(&db)?;
     let all = candidates(&conn, 0).map_err(|e| AppError::Database(e.to_string()))?;
     for c in all.iter().rev() {
         if let Some(v) = build_summary(&conn, c, "(empreinte calculée à l'envoi)").map_err(|e| AppError::Database(e.to_string()))? {
+            let v = if measures.is_empty() { v } else { json!({ "sessions": [v], "measures": measures }) };
             return serde_json::to_string_pretty(&v).map_err(|e| AppError::Internal(e.to_string()));
         }
     }
@@ -1168,6 +1173,112 @@ fn apply_ack(db: &DbState, keys: &[String], ack: &Value, report: &mut SyncReport
     Ok(settled.len())
 }
 
+/// Livrée sans son suffixe de version (« Team WRT 2026 #32:LM » → « team wrt 2026 #32 »).
+fn bare_livery(s: &str) -> String {
+    let s = s.trim();
+    let s = match s.rsplit_once(':') {
+        Some((a, b)) if !b.is_empty() && b.chars().all(|c| c.is_ascii_alphanumeric()) => a,
+        _ => s,
+    };
+    s.trim().to_lowercase()
+}
+
+/// Écart maximal entre une mesure et la séance qui donne sa version du jeu (s).
+const MEASURE_LINK_S: i64 = 24 * 3600;
+
+/// Mesures en direct pas encore envoyées : `(clé locale, heure, mesure)`. La version du jeu, le
+/// tracé et le modèle viennent de la séance du joueur la plus proche, sur ce circuit et avec
+/// cette livrée ; sans séance à moins d'un jour, la mesure attend (rien n'est deviné).
+fn pending_measures(conn: &Connection, map: &Value, sent: &Value, since: i64) -> rusqlite::Result<Vec<(String, i64, Value)>> {
+    let mut out = Vec::new();
+    let Some(map) = map.as_object() else { return Ok(out) };
+    let mut stmt = conn.prepare(
+        "SELECT s.track, s.track_course, s.game_version, r.car_class, r.unique_car_name, r.veh_name
+         FROM sessions s JOIN results r ON r.session_id = s.id AND r.is_player = 1
+         WHERE s.timestamp BETWEEN ?1 - ?2 AND ?1 + ?2
+         ORDER BY ABS(s.timestamp - ?1)",
+    )?;
+    for (key, m) in map {
+        let (Some(at), Some(track), Some(vehicle)) = (m["at"].as_i64(), m["track"].as_str(), m["vehicle"].as_str()) else {
+            continue;
+        };
+        if at < since || sent[key.as_str()].as_i64().is_some_and(|s| s >= at) {
+            continue;
+        }
+        let (lt, livery) = (track.trim().to_lowercase(), bare_livery(vehicle));
+        let rows = stmt.query_map(params![at, MEASURE_LINK_S], |r| {
+            Ok([r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?])
+        })?;
+        for row in rows {
+            let [venue, course, version, class, model, veh] = row?;
+            let course = if course.trim().is_empty() { venue } else { course };
+            if course.trim().to_lowercase() != lt
+                || bare_livery(&veh) != livery
+                || !valid_game_version(&version)
+                || class.trim().is_empty()
+                || model.trim().is_empty()
+            {
+                continue;
+            }
+            let num = |k: &str, lo: f64, hi: f64| m[k].as_f64().filter(|v| (lo..=hi).contains(v));
+            let (lane, warm, energy) = (num("lane", 3.0, 90.0), num("warm", 0.1, 60.0), num("energy", 0.0001, 0.9999));
+            if lane.is_some() || warm.is_some() || energy.is_some() {
+                let day = chrono::DateTime::from_timestamp(at, 0)
+                    .map(|d| d.date_naive().format("%Y-%m-%d").to_string())
+                    .unwrap_or_default();
+                out.push((
+                    key.clone(),
+                    at,
+                    json!({
+                        "game_version": version,
+                        "measured_on": day,
+                        "track_course": truncate(&course, 120),
+                        "car_class": truncate(&class, 32),
+                        "car_model": truncate(&model, 120),
+                        "lane_s": lane,
+                        "warmup_s": warm,
+                        "energy_per_lap": energy,
+                    }),
+                ));
+            }
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn cfg_json(db: &DbState, key: &str) -> Result<Value, AppError> {
+    Ok(cfg(db, key)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or(Value::Null))
+}
+
+fn load_pending_measures(db: &DbState) -> Result<Vec<(String, i64, Value)>, AppError> {
+    let (map, sent, from) = (cfg_json(db, K_MEASURES)?, cfg_json(db, K_MEASURES_SENT)?, since(db)?);
+    let conn = db::get_conn(db)?;
+    pending_measures(&conn, &map, &sent, from).map_err(|e| AppError::Database(e.to_string()))
+}
+
+/// Envoie les mesures en direct (D-93). Accessoire : un échec (coupure, serveur pas encore à
+/// jour) ne gêne pas l'envoi des séances, on retentera à la prochaine synchro.
+async fn push_measures(db: &DbState, tok: &str) -> Result<(), AppError> {
+    let all = load_pending_measures(db)?;
+    for chunk in all.chunks(BATCH) {
+        let body = json!({ "measures": chunk.iter().map(|(_, _, m)| m).collect::<Vec<_>>() });
+        let (code, _) = post_signed(db, tok, "measures", &body).await?;
+        if code != 200 {
+            break;
+        }
+        let mut sent = cfg_json(db, K_MEASURES_SENT)?;
+        if !sent.is_object() {
+            sent = json!({});
+        }
+        for (key, at, _) in chunk {
+            sent[key.as_str()] = json!(at);
+        }
+        db::config_set(db, K_MEASURES_SENT, &sent.to_string())?;
+    }
+    Ok(())
+}
+
 async fn sync_inner(db: &DbState) -> Result<SyncReport, AppError> {
     let mut report = SyncReport::default();
     let (Some(install), Some(tok)) = (cfg(db, K_INSTALL)?, token(db)?) else {
@@ -1248,6 +1359,9 @@ async fn sync_inner(db: &DbState) -> Result<SyncReport, AppError> {
         if settled == 0 || report.error.is_some() {
             break;
         }
+    }
+    if report.error.is_none() {
+        let _ = push_measures(db, &tok).await;
     }
     report.pending = pending_payloads(db, &install, 0)?.1;
     Ok(report)
@@ -1770,6 +1884,32 @@ mod tests {
         assert_eq!(p["wear_per_lap"], 0.8);
         assert!(p["fuel_mult"].is_null(), "multiplicateur inconnu (0) : non envoyé");
         assert_eq!(p["green_laps"], 6);
+    }
+
+    #[test]
+    fn live_measures_take_version_from_the_session() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (id INTEGER, timestamp INTEGER, track TEXT, track_course TEXT, game_version TEXT);
+             CREATE TABLE results (session_id INTEGER, is_player INTEGER, car_class TEXT, unique_car_name TEXT, veh_name TEXT);
+             INSERT INTO sessions VALUES (1, 150000, 'Spa', 'Spa', '1.4200'), (2, 200000, 'Spa', 'Spa', '1.5000'), (3, 200300, 'Monza', 'Monza', '1.5000');
+             INSERT INTO results VALUES (1,1,'GT3','BMW M4 LMGT3','Team WRT 2026 #32:LM'), (2,1,'GT3','BMW M4 LMGT3','Team WRT 2026 #32:LM'),
+               (2,0,'GT3','Ferrari','Autre #1:LM'), (3,1,'GT3','BMW M4 LMGT3','Team WRT 2026 #32:LM');",
+        )
+        .unwrap();
+        let m = json!({
+            "a": { "track": "SPA", "vehicle": "Team WRT 2026 #32:ELMS", "at": 200300, "lane": 24.5, "energy": 0.05 },
+            "autre livree": { "track": "Spa", "vehicle": "Autre #1:LM", "at": 200300, "lane": 24.5 },
+            "trop loin": { "track": "Spa", "vehicle": "Team WRT 2026 #32:LM", "at": 900000, "lane": 24.5 },
+            "hors bornes": { "track": "Spa", "vehicle": "Team WRT 2026 #32:LM", "at": 200300, "lane": 500.0 },
+        });
+        let got = pending_measures(&conn, &m, &Value::Null, 0).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].2["game_version"], "1.5000", "la séance la plus proche, sur ce circuit");
+        assert_eq!(got[0].2["car_model"], "BMW M4 LMGT3");
+        assert!(got[0].2["warmup_s"].is_null());
+        assert!(pending_measures(&conn, &m, &json!({ "a": 200300 }), 0).unwrap().is_empty(), "déjà envoyée");
+        assert!(pending_measures(&conn, &m, &Value::Null, 200301).unwrap().is_empty(), "avant l'activation du partage");
     }
 
     #[test]

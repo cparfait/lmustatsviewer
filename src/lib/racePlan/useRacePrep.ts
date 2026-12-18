@@ -11,6 +11,7 @@ import { useAppStore } from "@/stores/app";
 import { engineer } from "@/lib/engineer/state";
 import { TyreWearTracker, wheelWear } from "@/lib/engineer/tyres";
 import { energyPerLap } from "@/lib/engineer/answers";
+import { noteMeasure } from "@/lib/liveMeasures";
 import { emptyPrep, mergeMeasures, migratePrepMap, PrepTracker, sessionMult, type PrepState } from "./prep";
 
 interface PrepStore {
@@ -125,6 +126,10 @@ export function useRacePrep(): void {
             pitLossS: pitLoss,
           });
           if (m !== out.m) out = { ...out, m };
+          // Énergie par tour : mesurée à la ligne, sur le sec, elle manque aux fichiers de résultats.
+          const perE = engineer.energy.perLap();
+          if (lapDone && perE && perE > 0 && !d.game_replay && (d.weather?.path_wetness_avg ?? 0) <= 0.1)
+            noteMeasure(track, car, { energy: perE / fuelMultOf(d) });
         }
         if (out !== state) store.set(combo, out);
       });

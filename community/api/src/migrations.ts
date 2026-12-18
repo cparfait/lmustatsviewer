@@ -255,6 +255,26 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    id: 12,
+    name: "live_measures",
+    sql: `
+      -- Mesures en direct (D-93) : une ligne par joueur, tracé, voiture et version du jeu.
+      create table live_measures (
+        install_id uuid not null references installs(id) on delete cascade,
+        track_course text not null,
+        car_class text not null,
+        car_model text not null,
+        game_minor text not null,
+        measured_on date not null,
+        lane_s real,
+        warmup_s real,
+        energy_per_lap real,
+        primary key (install_id, track_course, car_class, car_model, game_minor)
+      );
+      create index live_measures_combo_idx on live_measures (lower(track_course), car_class);
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

@@ -16,10 +16,11 @@ interface PitLossConfig {
   historyByCombo: Record<string, number>;
   /** Perte de la communauté (D-93), sans mesure ni historique. */
   communityByCombo: Record<string, number>;
+  communityLaneByCombo: Record<string, number>;
   laneByCombo: Record<string, number>;
 }
 
-const DEFAULT: PitLossConfig = { seconds: 25, byCombo: {}, historyByCombo: {}, communityByCombo: {}, laneByCombo: {} };
+const DEFAULT: PitLossConfig = { seconds: 25, byCombo: {}, historyByCombo: {}, communityByCombo: {}, communityLaneByCombo: {}, laneByCombo: {} };
 /** Relecture périodique : la perte mesurée change après un arrêt. */
 const REFRESH_MS = 20_000;
 
@@ -52,11 +53,12 @@ export function usePitLossSetting(data: LiveData, sample = false): { loss: numbe
         appSetting("pit_lane_loss_map"),
         appSetting("pit_loss_history_map"),
         appSetting("pit_loss_community_map"),
+        appSetting("pit_lane_community_map"),
       ])
-        .then(([s, m, l, h, c]) => {
+        .then(([s, m, l, h, c, cl]) => {
           if (!alive) return;
           const n = Number(s);
-          setCfg({ seconds: n > 0 ? n : 25, byCombo: parseMap(m), historyByCombo: parseMap(h), communityByCombo: parseMap(c), laneByCombo: parseMap(l) });
+          setCfg({ seconds: n > 0 ? n : 25, byCombo: parseMap(m), historyByCombo: parseMap(h), communityByCombo: parseMap(c), communityLaneByCombo: parseMap(cl), laneByCombo: parseMap(l) });
         })
         .catch(() => {});
     load();
@@ -68,6 +70,7 @@ export function usePitLossSetting(data: LiveData, sample = false): { loss: numbe
   }, [sample]);
   const combo = pitCombo(data);
   const stored = (combo && (cfg.byCombo[combo] || cfg.historyByCombo[combo] || cfg.communityByCombo[combo])) || cfg.seconds;
-  const lane = combo ? (cfg.laneByCombo[combo] ?? null) : null;
+  const own = combo && (cfg.byCombo[combo] || cfg.historyByCombo[combo]);
+  const lane = combo ? (cfg.laneByCombo[combo] ?? (own ? null : cfg.communityLaneByCombo[combo]) ?? null) : null;
   return { loss: effectivePitLoss(data, stored, lane), lane };
 }

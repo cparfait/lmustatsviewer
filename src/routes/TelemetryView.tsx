@@ -5,6 +5,7 @@ import { TelemetryLabPanel } from "@/components/TelemetryLabPanel";
 import { TelemetryLoading } from "@/components/telemetry/TelemetryLoading";
 import { TelemetrySetupCard } from "@/components/telemetry/TelemetrySetupCard";
 import { Loader2, ArrowLeft, Play, Pause, ChevronDown, ChevronUp, LocateFixed, AlertTriangle, Link2, Clapperboard } from "lucide-react";
+import { cornerLabels, cornersFromLap, gpsOutline } from "@/lib/telemetry/cornerNumbers";
 import { TelemetryStudio } from "@/components/telemetry/studio/TelemetryStudio";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
@@ -710,6 +711,15 @@ export function TelemetryView() {
     const fixed = applyCornerReference(cornerRef.ref, get("Ground Speed"), get("Brake Pos"), data.dist);
     return fixed.length > 0 ? fixed : detectedCorners;
   }, [data, lap, cornerRef.ref, detectedCorners]);
+  // Numéros du circuit (les mêmes que l'ingénieur et la carte Live), lus sur le GPS du tour.
+  const cornerNames = useMemo(() => {
+    if (!data) return new Map<number, string>();
+    const ch = (n: string) => data.channels.find((c) => c.name === n)?.values[0] ?? [];
+    const outline = gpsOutline(ch("GPS Latitude"), ch("GPS Longitude"), data.dist);
+    const lapLen = data.dist[data.dist.length - 1] ?? 0;
+    return cornerLabels(corners, cornersFromLap([meta?.info.track_layout, meta?.info.track], outline, lapLen), lapLen);
+  }, [data, corners, meta]);
+  const cornerName = (n: number) => cornerNames.get(n) ?? `T${n}`;
   const freezeCorners = () => {
     if (!data || lap === null || !meta) return;
     const why = referenceRefusal(detectedCorners, data.dist, { valid: meta.laps.find((l) => l.lap === lap)?.valid });
@@ -1038,6 +1048,7 @@ export function TelemetryView() {
   if (studio) {
     return (
       <TelemetryStudio
+        cornerName={cornerName}
         meta={meta}
         refMeta={refMeta}
         data={data}
@@ -1279,7 +1290,7 @@ export function TelemetryView() {
                       ? undefined
                       : (analysis?.corners ?? corners).map((c) => ({
                           index: c.apexIdx,
-                          label: `T${c.n}`,
+                          label: cornerName(c.n),
                           focus: "focusRank" in c && c.focusRank != null,
                         }))
                   }
@@ -1416,7 +1427,7 @@ export function TelemetryView() {
                     )}
                     title={focus ? t("telemetry.cornerZoomFocus") : undefined}
                   >
-                    T{c.n}
+                    {cornerName(c.n)}
                   </button>
                 );
               })}
@@ -1547,7 +1558,7 @@ export function TelemetryView() {
         {bubbleOn && cornerBubble && (
           <Card>
             <CardContent className="space-y-1 p-2 px-3">
-              <div className={SECTION_TITLE}>{t("telemetry.bubbleTitle", { n: cornerBubble.n })}</div>
+              <div className={SECTION_TITLE}>{t("telemetry.bubbleTitle", { n: cornerName(cornerBubble.n) })}</div>
               <p className="text-sm">
                 {t(`telemetry.bubble_${cornerBubble.advice.verdict}`, { s: Math.abs(cornerBubble.advice.deltaS).toFixed(2) })}
                 {cornerBubble.advice.facts.map((f) => (
@@ -1654,7 +1665,7 @@ export function TelemetryView() {
                             <span className="w-6 shrink-0 text-micro font-semibold tabular-nums text-red-500">
                               #{c.focusRank}
                             </span>
-                            <span className="w-9 shrink-0 font-semibold">T{c.n}</span>
+                            <span className="min-w-9 shrink-0 font-semibold">{cornerName(c.n)}</span>
                             {phaseKey && (
                               <span className="shrink-0 rounded bg-red-500/15 px-1 text-nano uppercase tracking-wide text-red-400">
                                 {t(`telemetry.phase_${phaseKey}`)}
@@ -1852,8 +1863,8 @@ export function TelemetryView() {
                     )}
                     title={t("telemetry.cornerZoomSeek")}
                   >
-                    <span className="flex w-9 shrink-0 items-center gap-1 font-semibold">
-                      T{c.n}
+                    <span className="flex min-w-9 shrink-0 items-center gap-1 font-semibold">
+                      {cornerName(c.n)}
                       {c.focusRank != null && (
                         <span className="text-red-500" aria-hidden>
                           🔥

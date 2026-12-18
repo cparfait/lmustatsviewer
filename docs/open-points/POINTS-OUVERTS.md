@@ -171,8 +171,8 @@
   - ⚠️ La version **installée** et la version de dev partagent `{appdata}/tracks/` (écrasements croisés) et le profil WebView2 : fermer l'une pour tester l'autre.
   - ⏳ Non vérifié : `pitStopLength` avec carburant + pneus, `pit_lane_loss_map` (arrêt réel), alertes plaquettes + question « plaquettes ? » (STT absent du build de dev), formation avec le correctif (`rest_used.sessionEnd` = « game »), chance de pluie ≠ 0, carte dès la sortie des stands en roulant.
 - **Virages officiels sur les cartes (2026-10-16)** : table `src/data/cornerNames.ts`, une fiche
-  par circuit avec ses sources officielles ; affichage **tout ou rien** (compte détecté sur le tracé
-  du jeu = compte officiel). Ajouter un circuit = source officielle numéro → nom, sinon numéros seuls,
+  par circuit avec ses sources officielles ; chaque virage posé à sa distance-tour, sens contrôlé
+  sur le tracé (D-94). Ajouter un circuit = source officielle numéro → nom, sinon numéros seuls,
   sinon rien. Liste des circuits écartés et des raisons en tête du fichier.
 - Live : plugin shared memory rF2 (`$rFactor2SMMP_Telemetry$` / `$rFactor2SMMP_Scoring$`) — l'utilisateur doit l'installer dans `<LMU>/Plugins/`.
 - ~~**À faire — badge Online/Solo**~~ : **abandonné** (2026-06-03). Redondant : la distinction est déjà visible via le type de réglage « En ligne » (Multiplayer) vs « Week-end de course » (Race Weekend) affiché dans les tableaux.

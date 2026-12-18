@@ -4,12 +4,13 @@
  *
  * Détection : cap de la route mesuré sur ±40 m ; un virage = zone où la route
  * tourne (rayon < 250 m) et cumule au moins 10° ; zones de même sens à moins de
- * 40 m fusionnées ; repère = point de courbure maximale. Réglage retenu sur le
- * tracé réel de Road Atlanta : 13 virages détectés = 13 repères officiels
- * (1-9, 10A, 10B, 11, 12) ; seuils plus serrés manquent les courbes rapides et
- * les coudes de la ligne arrière (6 à 11 virages). Les numéros officiels ne
- * sont affichés **que si le nombre de virages détectés est exactement celui de
- * la table** (règle du projet : jamais de donnée qui ne colle pas au tracé).
+ * 40 m fusionnées ; repère = point de courbure maximale. Sert au repli « ordre du
+ * tour » des circuits sans fiche.
+ *
+ * Numéros officiels : posés à la **position** de la fiche (`at`), après contrôle du
+ * sens du virage sur le tracé réel (D-94). Compter les virages détectés ne prouvait
+ * rien. Si le tracé ne colle pas, aucun numéro (règle du projet : jamais de donnée
+ * qui ne colle pas au tracé).
  */
 
 import type { Pt } from "@/lib/trackMapGeom";
@@ -115,6 +116,7 @@ export function cornerTableFor(track: string, table: CornerTable[] = CORNER_TABL
   let best: CornerTable | null = null;
   let bestLen = 0;
   for (const c of table) {
+    if (c.exclude?.some((m) => t.includes(norm(m)))) continue;
     for (const m of c.match) {
       const f = norm(m);
       if (f && t.includes(f) && f.length > bestLen) {
@@ -132,15 +134,73 @@ export interface CornerLabel {
   name: string | null;
 }
 
+/** Écart de longueur toléré entre le tour et la fiche (variante du circuit au-delà). */
+const LENGTH_TOLERANCE = 0.025;
+/** Part des virages placés qui doivent tourner du bon côté. */
+const MIN_AGREEMENT = 0.8;
+const DEFAULT_SHIFT_M = 60;
+
+/** Le tracé couvre-t-il tout le tour, sans grand trou (tracé en cours d'apprentissage) ? */
+export function outlineComplete(dists: number[], lapLen: number): boolean {
+  const n = dists.length;
+  if (n < 30 || dists[0] > 100 || (lapLen > 0 && dists[n - 1] < lapLen - 100)) return false;
+  for (let i = 1; i < n; i++) if (dists[i] - dists[i - 1] > 100) return false;
+  return true;
+}
+
+/** Changement de cap (rad, + = gauche) sur ±40 m autour de chaque point. */
+function turnAt(pts: Pt[], dists: number[]): number[] {
+  const n = pts.length;
+  const span = Math.max(1, Math.round(40 / ((dists[n - 1] - dists[0]) / (n - 1))));
+  return pts.map((b, i) => wrapAngle(heading(b, pts[(i + span) % n]) - heading(pts[(i - span + n) % n], b)));
+}
+
 /**
- * Étiquettes officielles : seulement si le compte détecté égale le compte
- * officiel (sinon tableau vide — rien plutôt que faux). Les virages sont
- * numérotés dans l'ordre du tour depuis la ligne.
+ * Étiquettes officielles posées sur le tracé, dans l'ordre du tour. La fiche est
+ * mise à l'échelle du tour puis calée (petit décalage de ligne de départ) là où les
+ * sens collent le mieux. Vide si le tracé est incomplet, d'une autre longueur, ou
+ * si moins de 80 % des virages tournent du bon côté : rien plutôt que faux.
  */
-export function officialCornerLabels(track: string, pts: Pt[], dists: number[], table: CornerTable[] = CORNER_TABLE): CornerLabel[] {
+export function officialCornerLabels(
+  track: string,
+  pts: Pt[],
+  dists: number[],
+  table: CornerTable[] = CORNER_TABLE,
+  lapLen = 0,
+): CornerLabel[] {
   const fiche = cornerTableFor(track, table);
-  if (!fiche) return [];
-  const found = detectTrackCorners(pts, dists).sort((a, b) => a.dist - b.dist);
-  if (found.length !== fiche.corners.length) return [];
-  return found.map((c, i) => ({ idx: c.idx, n: fiche.corners[i].n, name: fiche.corners[i].name }));
+  if (!fiche || pts.length !== dists.length || !outlineComplete(dists, lapLen)) return [];
+  const len = lapLen > 0 ? lapLen : dists[dists.length - 1] + 10;
+  const scale = len / fiche.measuredM;
+  if (Math.abs(scale - 1) > LENGTH_TOLERANCE) return [];
+  const placed = fiche.corners.filter((c) => c.at != null && c.dir != null);
+  if (!placed.length) return [];
+  const turn = turnAt(pts, dists);
+  const indexAt = (d: number) => {
+    const x = ((d % len) + len) % len;
+    let lo = 0;
+    let hi = dists.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dists[mid] < x) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo > 0 && x - dists[lo - 1] < dists[lo] - x ? lo - 1 : lo;
+  };
+  const max = fiche.maxShiftM ?? DEFAULT_SHIFT_M;
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let shift = -max; shift <= max; shift += 10) {
+    let score = -Math.abs(shift) * 1e-4;
+    for (const c of placed) score += Math.max(-0.5, Math.min(0.5, turn[indexAt((c.at as number) * scale + shift)] * (c.dir as number)));
+    if (score > bestScore) {
+      bestScore = score;
+      best = shift;
+    }
+  }
+  const agree = placed.filter((c) => turn[indexAt((c.at as number) * scale + best)] * (c.dir as number) > 0.02).length;
+  if (agree / placed.length < MIN_AGREEMENT) return [];
+  return placed
+    .map((c) => ({ idx: indexAt((c.at as number) * scale + best), n: c.n, name: c.name }))
+    .sort((a, b) => a.idx - b.idx);
 }

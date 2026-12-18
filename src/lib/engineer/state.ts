@@ -6,6 +6,7 @@
  * fenêtre d'arrêt, les mêmes tendances d'écart, les mêmes alertes posées.
  */
 
+import type { ExpectedUse } from "./expected";
 import { ClosingTracker } from "./closing";
 import { EnergyTracker, PitWindowTracker } from "./pitWindow";
 import { WatchList } from "./watches";
@@ -63,6 +64,19 @@ class EngineerState {
   warmup = new WarmupTracker();
   /** Coûts de chauffe mémorisés (`circuit::classe` → s), chargés au démarrage. */
   warmupPrior: Record<string, number> = {};
+  /** Coût de chauffe de la communauté pour le circuit et la classe en cours (D-93). */
+  warmupCommunity: { key: string; s: number } | null = null;
+  /** Conso et énergie attendues avant mesure (D-93), pour les réponses seulement. */
+  expected: ExpectedUse = { fuel: null, energy: null };
+
+  /** Coût de chauffe : séance, sinon retenu d'avant, sinon communauté. */
+  warmupFor(track: string, cls: string): { s: number; community: boolean } | null {
+    const key = `${track}::${cls}`;
+    const own = this.warmup.median(cls) ?? this.warmupPrior[key];
+    if (own != null) return { s: own, community: false };
+    return this.warmupCommunity?.key === key ? { s: this.warmupCommunity.s, community: true } : null;
+  }
+
   /** Préférences radio apprises (chronos par type de séance), persistées. */
   lapPrefs: LapPrefs = { prefs: {}, asked: [] };
   /** Branché par la boucle de l'ingénieur : persiste `lapPrefs` après un changement. */

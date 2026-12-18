@@ -65,6 +65,32 @@ export const RaceDataSchema = z
 
 export type RaceData = z.infer<typeof RaceDataSchema>;
 
+/**
+ * Mesures faites en direct par l'app, absentes des fichiers de résultats (D-93) : une
+ * ligne par voiture, tracé et version du jeu, la dernière mesure remplace la précédente.
+ */
+export const LiveMeasureSchema = z
+  .object({
+    game_version: z.string().regex(/^\d{1,2}\.\d{1,4}$/),
+    measured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    track_course: text(120),
+    car_class: text(32),
+    car_model: text(120),
+    /** Temps perdu dans la voie des stands, sans le temps à l'arrêt (s). */
+    lane_s: z.number().finite().min(3).max(90).nullable(),
+    /** Coût de chauffe des pneus neufs après un arrêt, dans la classe (s). */
+    warmup_s: z.number().finite().gt(0).max(60).nullable(),
+    /** Énergie virtuelle par tour (fraction), ramenée en x1. */
+    energy_per_lap: z.number().finite().gt(0).lt(1).nullable(),
+  })
+  .strict()
+  .refine((m) => m.lane_s != null || m.warmup_s != null || m.energy_per_lap != null, "empty");
+
+export type LiveMeasure = z.infer<typeof LiveMeasureSchema>;
+
+/** Chaque élément est validé à part : une mesure fausse n'empêche pas les autres. */
+export const MeasureBatchSchema = z.object({ measures: z.array(z.unknown()).min(1).max(MAX_BATCH) }).strict();
+
 export const SessionSummarySchema = z
   .object({
     schema: z.literal(SESSION_SCHEMA_VERSION),

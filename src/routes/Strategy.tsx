@@ -168,6 +168,7 @@ async function fromCommunity(d: LiveData): Promise<Partial<SheetForm>> {
   const out: Partial<SheetForm> = {};
   const tank = d.telemetry?.fuel_capacity ?? 0;
   if (car.fuel_per_lap && tank > 0 && !((d.extended?.virtual_energy ?? 0) > 0)) out.fuel = round(car.fuel_per_lap.value * tank * fuelMultOf(d), 2);
+  if (car.energy_per_lap && (d.extended?.virtual_energy ?? 0) > 0) out.energy = round(Math.min(1, car.energy_per_lap.value * fuelMultOf(d)) * 100, 1);
   const wear = (d.weather?.path_wetness_avg ?? 0) > 0.1 ? null : wearFor(car, d.telemetry?.front_compound);
   if (wear) out.wear = round(wear * wearMultOf(d), 2);
   return out;

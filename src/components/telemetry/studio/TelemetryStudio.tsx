@@ -37,6 +37,8 @@ import { usePageState } from "@/lib/usePageState";
 type Phase = "braking" | "mid" | "exit";
 
 export interface StudioProps {
+  /** Étiquette d'un virage détecté : numéro du circuit (« T8-9 »), le même que dit l'ingénieur. */
+  cornerName: (n: number) => string;
   meta: TelemetryMeta;
   refMeta: TelemetryMeta | null;
   data: TelemetryChannelData;
@@ -226,7 +228,7 @@ export function TelemetryStudio(p: StudioProps) {
   const totalGap = compare && compare.delta.length > 1 ? compare.delta[compare.delta.length - 1] - compare.delta[0] : null;
   const navItems =
     navMode === "corners"
-      ? corners.map((c) => ({ key: `T${c.n}`, loss: c.timeLost, win: cornerWindow(data.dist, c), start: c.brakeIdx, corner: c }))
+      ? corners.map((c) => ({ key: p.cornerName(c.n), loss: c.timeLost, win: cornerWindow(data.dist, c), start: c.brakeIdx, corner: c }))
       : sectors.map((s) => ({
           key: `S${s.n}`,
           loss: compare ? (compare.delta[s.to] ?? 0) - (compare.delta[s.from] ?? 0) : null,
@@ -419,7 +421,7 @@ export function TelemetryStudio(p: StudioProps) {
 
   const cornerMarks = corners.map((c) => ({
     idx: c.apexIdx,
-    label: `T${c.n}`,
+    label: p.cornerName(c.n),
     focus: c.focusRank != null,
     active: cur?.corner?.n === c.n,
   }));
@@ -444,12 +446,12 @@ export function TelemetryStudio(p: StudioProps) {
       labelled?.n !== b.n
         ? null
         : b.gap == null
-          ? t("studio.brakeMine", { n: b.n })
+          ? t("studio.brakeMine", { n: p.cornerName(b.n) })
           : b.gap <= -3
-            ? t("studio.brakeEarly", { n: b.n, m: -b.gap })
+            ? t("studio.brakeEarly", { n: p.cornerName(b.n), m: -b.gap })
             : b.gap >= 3
-              ? t("studio.brakeLate", { n: b.n, m: b.gap })
-              : t("studio.brakeSame", { n: b.n }),
+              ? t("studio.brakeLate", { n: p.cornerName(b.n), m: b.gap })
+              : t("studio.brakeSame", { n: p.cornerName(b.n) }),
   }));
   const sectorStarts = useMemo(() => sectors.slice(1).map((s) => s.from), [sectors]);
   const ghostLabel =
@@ -626,7 +628,7 @@ export function TelemetryStudio(p: StudioProps) {
         {cur?.corner && (
           <div className={cn(glass, "p-3 text-xs")}>
             <div className="flex items-center gap-2">
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">T{cur.corner.n}</span>
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">{p.cornerName(cur.corner.n)}</span>
               {p.dominantPhase(cur.corner.phaseLoss) && (
                 <span className="font-semibold">{t(`telemetry.phase_${p.dominantPhase(cur.corner.phaseLoss)}`)}</span>
               )}
@@ -832,7 +834,7 @@ export function TelemetryStudio(p: StudioProps) {
                             className="rounded-lg border border-border/60 p-2 text-left text-xs hover:bg-accent/40"
                           >
                             <div className="flex items-center">
-                              <span className="font-bold text-primary">T{z.n}</span>
+                              <span className="font-bold text-primary">{p.cornerName(z.n)}</span>
                               <span className="ml-auto font-mono font-semibold text-red-500">{sign(z.timeLost)} s</span>
                             </div>
                             <ul className="mt-1 space-y-0.5 text-muted-foreground">
@@ -859,7 +861,7 @@ export function TelemetryStudio(p: StudioProps) {
                               <div>
                                 <div className="font-semibold">{t(`studio.focus_${g.phase}`)}</div>
                                 <div className="text-muted-foreground">
-                                  {t("studio.where")} <span className="text-primary">{g.corners.map((c) => `T${c}`).join(", ")}</span>
+                                  {t("studio.where")} <span className="text-primary">{g.corners.map((c) => p.cornerName(c)).join(", ")}</span>
                                   {" · "}
                                   {t("studio.lossPerLap")} <span className="font-mono text-red-500">{g.loss.toFixed(3)} s</span>
                                 </div>

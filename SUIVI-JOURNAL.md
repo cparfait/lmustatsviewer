@@ -3,6 +3,31 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (ingénieur) — Chiffres attendus dès le premier tour, mesures en direct partagées (D-93)
+
+- ✅ Demande de Cris : « Complète l'ingénieur ». D-93, points 8 et 9.
+- ✅ Serveur : migration 12 `live_measures`, `POST /measures`, `GET /combos/race` complété (`pit_lane`, `warmup`, `energy_per_lap`), export `GET /me`.
+- ✅ App : temps de voie, chauffe et énergie par tour gardés (`liveMeasures.ts`) puis envoyés à la synchro, rattachés à une séance du jeu. Aperçu de l'envoi et textes du partage (10 langues, FAQ du site `i18n.js?v=95`) complétés.
+- ✅ Ingénieur : carburant, fenêtre, arrêts, relais et pneus répondus avant toute mesure (essais, sinon communauté), origine dite (10 langues, 3 tournures). Jamais pour les alertes ni le menu des stands. Contexte de l'IA : origine exacte au lieu de « measured ».
+- ❌ Corrigé : l'usure de la communauté n'arrivait qu'après le premier tour bouclé ; elle est là dès l'entrée en piste (`useCommunityPriors.ts`).
+- ✅ App 34 956 / 0, serveur 100 / 0, Rust `community` 16 / 0, typage OK. `check-regressions` : 0 réponse changée ; 2 anciens tests de Road Atlanta en écart, voulu par D-94 (numérotation corrigée).
+- ⚠️ Rien de déployé ; rien essayé en jeu ni avec un vrai serveur.
+
+📋 Prochaine étape : déployer le serveur **avant** la 1.2.1 (migrations 11 et 12), puis vérifier un envoi réel ; en piste, demander « combien d'essence ? » au tour de sortie.
+
+### 2026-12-18 (retour joueur) — Numéros de virages : les mêmes partout ; carte Live vide
+
+- ✅ Retour d'un joueur : Indianapolis, 14 virages sur la carte, 6 en télémétrie, « virage 7 » dit par l'ingénieur. Cause : la télémétrie comptait les creux de vitesse, la radio la forme de la piste. Cris : « il faut faire ça pour tous les circuits », « valide avant de prendre bêtement ».
+- ✅ **D-94** : `cornerNames.ts` porte position (`at`) et sens (`dir`) ; `officialCornerLabels` contrôle longueur, tracé complet et sens (≥ 80 %), avec un petit calage de la ligne de départ. `circuitCorners` (`cornerVoice.ts`) sert la radio, la carte Live et la télémétrie (`cornerNumbers.ts`, GPS du tour). Fiches ajoutées : Indianapolis, Portimão, Silverstone ELMS (départ avant Copse).
+- ❌ Faux numéros trouvés en validant : Spa (Les Combes = « 7, Malmedy »), Road Atlanta (5 à 8). Corrigés, tests ajoutés.
+- ✅ Positions mesurées sur nos tracés, notre télémétrie et OpenStreetMap (Indianapolis). Sans relevé à nous, à recontrôler en roulant : Monza, COTA, Bahreïn, Barcelone, Lusail, Daytona, Silverstone, Portimão, Imola. Sens et ordre comparés à la carte officielle : Imola (carte du circuit), Portimão (FIA WEC), Indianapolis (carte du joueur). Pour les autres, ordre et sens viennent de la numérotation connue, sans carte rouverte aujourd'hui.
+- ⏳ Sans numéro officiel : Le Mans, Fuji (17 pour le circuit, 16 pour la F1), Paul Ricard, Watkins Glen. Virages non placés : Lusail 8, 9, 11 ; Daytona 2, 7 à 12 ; Sebring 2, 4, 6, 8, 9, 12 ; Interlagos 13 à 15 ; Barcelone 11 ; Laguna 7 ; Long Beach 3, 7 ; Road Atlanta 8, 11 ; Imola 1, 8, 16, 20, 21.
+- ✅ Carte Live vide (Cris : « on a perdu le tracé ») : code intact, mais le dossier de données de l'app a été recréé le 18/12 à 18:28 et les tracés appris avec. Cris confirme que le tracé se redessine en roulant. Quatre tracés de plus livrés (`BUNDLED_TRACKS`). Cause de la recréation du dossier non établie.
+- ℹ️ Pages non vues à l'écran ; essayé sur de vrais tours enregistrés (Spa, Sebring).
+- ✅ `npm test` 34 901 / 0, typage OK, `cargo test live::` 24 / 0. `test:regressions` : 73 302 questions sans changement ; 2 anciens tests échouent, voulu : ils exigeaient l'ancienne règle de comptage (13 numéros à Road Atlanta, « tout ou rien » à Long Beach), remplacée par D-94.
+
+📋 Prochaine étape : rouler à Indianapolis, vérifier que la radio, la carte et la télémétrie disent le même numéro ; puis récupérer les tracés appris pour les livrer.
+
 ### 2026-12-18 (communauté) — Données de course partagées : arrêts, conso, usure (D-93)
 
 - ✅ Demande de Cris : se servir des données de la communauté pour l'ingénieur et la stratégie, sans télémétrie brute, toutes versions du jeu tant que les chiffres ne bougent pas. Décision D-93.

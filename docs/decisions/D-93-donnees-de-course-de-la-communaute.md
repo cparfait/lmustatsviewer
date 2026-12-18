@@ -20,9 +20,17 @@
    « communauté »). Conso non proposée aux voitures à énergie virtuelle : c'est l'énergie qui les limite.
 7. **Ordre de mise en ligne** : serveur d'abord. Un serveur pas à jour refuse le champ `race` : l'app garde la
    séance et réessaie, rien n'est perdu.
+8. **Mesures en direct** (ajouté le 2026-12-18) : temps de voie seul, chauffe des pneus, énergie virtuelle par tour,
+   absents des fichiers de résultats. Une ligne par joueur, tracé, voiture et version du jeu. La version, le tracé
+   et le modèle viennent de la séance du joueur la plus proche (24 h au plus, même livrée) : sans elle, la mesure
+   attend. Pas en replay ; chauffe et énergie sur le sec. Chauffe : 2 mesures au moins, 20 % d'écart admis.
+9. **Réponses de l'ingénieur** : mesure > table du jeu > essais > communauté. Conso et énergie attendues servent
+   **seulement à répondre** (carburant, fenêtre, arrêts, relais, pneus), et l'ingénieur dit d'où vient le chiffre.
+   Les alertes et l'énergie automatique du menu des stands n'en dépendent jamais. Le temps de voie de la
+   communauté ne sert que sans perte mesurée ni historique du joueur.
 
 Code : `community/api/src/racedata.ts`, migration 11 `race_data`, `GET /api/v1/combos/race?course=&class=` ;
-`community.rs` (`race_summary`) ; `src/lib/communityRace.ts`.
+`community.rs` (`race_summary`, `pending_measures`) ; `src/lib/communityRace.ts`. Mesures en direct : migration 12
+`live_measures`, `POST /api/v1/measures`, `src/lib/liveMeasures.ts`, `useCommunityPriors.ts`, `engineer/expected.ts`.
 
-Pas fait : temps de voie seul (mesuré en direct, absent des fichiers de résultats), mise en température des
-pneus, pressions, dangers du circuit, chiffres par virage.
+Pas fait : pressions, dangers du circuit, chiffres par virage.

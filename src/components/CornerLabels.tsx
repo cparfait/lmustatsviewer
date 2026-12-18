@@ -1,17 +1,18 @@
 /**
- * Numéros (et noms en infobulle) officiels des virages sur la carte Live.
- * Rien n'est affiché si la fiche du circuit manque ou si le nombre de virages
- * détectés sur le tracé ne correspond pas à la numérotation officielle.
+ * Numéros (et noms en infobulle) des virages sur la carte Live : officiels, sinon
+ * ordre du tour. Les mêmes que dit l'ingénieur. Rien tant que le tracé est incomplet.
  */
 
 import { useMemo } from "react";
 import type { Pt } from "@/lib/trackMapGeom";
-import { officialCornerLabels } from "@/lib/trackCorners";
+import { circuitCorners } from "@/lib/engineer/cornerVoice";
+import { nearestIndex } from "@/lib/trackMapGeom";
 
 export function CornerLabels({
   track,
   pts,
   dists,
+  lapLen,
   project,
 }: {
   track: string;
@@ -21,7 +22,10 @@ export function CornerLabels({
   project: (p: Pt) => Pt;
 }) {
   // Le tracé change peu : on ne recalcule qu'au changement de taille.
-  const labels = useMemo(() => officialCornerLabels(track, pts, dists), [track, pts.length, dists.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const labels = useMemo(
+    () => circuitCorners([track], pts, dists, lapLen).map((c) => ({ ...c, idx: nearestIndex(dists, c.dist) })).filter((c) => c.idx >= 0),
+    [track, pts.length, dists.length, lapLen],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
   if (!labels.length) return null;
   return (
     <g pointerEvents="none">

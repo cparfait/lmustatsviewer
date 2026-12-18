@@ -21,6 +21,7 @@ import { MAX_TOTAL_S, PitLaneTracker } from "@/lib/pitLoss";
 import { toast } from "@/stores/dialogs";
 import { historyPitLoss } from "@/lib/engineer/trackRecall";
 import { communityPitLoss } from "@/lib/communityRace";
+import { noteMeasure } from "@/lib/liveMeasures";
 
 const median = (xs: number[]): number => {
   const v = [...xs].sort((a, b) => a - b);
@@ -64,7 +65,7 @@ export function usePitLoss() {
             if (v != null) return void useAppStore.getState().recordHistoryPitLoss(forCombo, v);
             // Rien dans tes courses : la communauté sur ce tracé × classe.
             const c = await communityPitLoss(track, me.vehicle_class);
-            if (!disposed && c != null && lastCombo === forCombo) void useAppStore.getState().recordCommunityPitLoss(forCombo, c);
+            if (!disposed && lastCombo === forCombo) void useAppStore.getState().recordCommunityPitLoss(forCombo, c.total, c.lane);
           });
         }
         if (!combo || data.game_replay) return;
@@ -89,6 +90,7 @@ export function usePitLoss() {
           const totals = ev.measures.filter((m) => m.total <= MAX_TOTAL_S).map((m) => m.total);
           const total = totals.length ? median(totals) : null;
           void useAppStore.getState().recordPitLoss(combo, total, lane);
+          noteMeasure(track, carModel, { lane });
           toast(
             total != null
               ? tt("live.pitLossMeasured", { s: Math.round(total), lane: Math.round(lane) })

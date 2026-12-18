@@ -62,7 +62,7 @@ import { consistentWithLive, parseWet, pickWetFile, wetSession } from "./forecas
 import { isOnlineSession } from "./forecastGuard";
 import { engineer } from "./state";
 import { brakeAvgLimits } from "./brakes";
-import { communityWearSync } from "@/lib/communityRace";
+import { noteMeasure } from "@/lib/liveMeasures";
 import { defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
 import { carNumber, radioClass, radioName } from "./text";
 import { spotterBeforeGreen } from "@/lib/spotter";
@@ -939,8 +939,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       useMutedCorners.getState().seeTrack(sc.track);
       noteMutedCornerFrame(sc.track, tel.lap_dist_est || tel.lap_dist, sc.track_length, tel.speed_kmh / 3.6);
     }
-    if (extras.cornerNames) cornerNamer.update(sc.track, data.track_points, data.track_dists, sc.track_length);
-    else cornerNamer.update("", [], [], 0);
+    cornerNamer.update(sc.track, data.track_points, data.track_dists, sc.track_length, extras.cornerNames);
 
     // ── Concentration : freinages appris + état de pilotage pour la file vocale ─
     if (tel) engineer.noteDriving(tel, sc.track, sc.track_length, lapNow, now);
@@ -1451,17 +1450,18 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           const wet = (data.weather?.path_wetness_avg ?? 0) > 0.1;
           const cls = playerStanding?.vehicle_class ?? "";
           engineer.tyreWear.setFallback(defaultWearPrior(cls, tel.front_compound, sc.track, wet));
-          // Usure de la communauté (sur le sec, même voiture, même gomme), avant l'estimation.
-          engineer.tyreWear.setCommunity(
-            wet ? null : communityWearSync(sc.track, cls, playerStanding?.vehicle_name || player.vehicle || "", tel.front_compound),
-          );
         }
       }
 
       // ── Pneus : chauffe mesurée sur tout le plateau, pluie ou slicks ─────
       const green = sc.game_phase === 5;
       for (const m of engineer.warmup.push(data, green)) {
-        if (m.cls === playerStanding?.vehicle_class) saveWarmup(sc.track, m.cls, engineer.warmup.median(m.cls) ?? m.seconds);
+        if (m.cls !== playerStanding?.vehicle_class) continue;
+        const median = engineer.warmup.median(m.cls);
+        saveWarmup(sc.track, m.cls, median ?? m.seconds);
+        // Partagé seulement sur le sec et avec au moins deux mesures dans la classe.
+        if (median != null && !data.game_replay && (data.weather?.path_wetness_avg ?? 0) <= 0.1)
+          noteMeasure(sc.track, playerStanding.vehicle_name || player.vehicle || "", { warm: median });
       }
       if (data.weather) engineer.wetness.push(sc.session_time, data.weather.path_wetness_avg);
       const onWets = isWetCompound(tel?.front_compound) || isWetCompound(tel?.rear_compound);

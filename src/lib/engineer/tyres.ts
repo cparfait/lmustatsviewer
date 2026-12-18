@@ -137,6 +137,12 @@ export class TyreWearTracker {
     return p != null ? p * this.mult : null;
   }
 
+  /** D'où vient l'usure tant que rien n'est mesuré ; null si mesurée, ou simple estimation. */
+  expectedSource(): "practice" | "community" | null {
+    if (this.measuredPerLap().some((x) => x != null)) return null;
+    return this.prior != null ? "practice" : this.community != null ? "community" : null;
+  }
+
   setPrior(perLap: number | null): void {
     this.prior = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
   }

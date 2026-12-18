@@ -2,15 +2,14 @@
  * Noms de virages pour la voix (module pur).
  *
  * Le coach numérote ses virages lui-même (ordre de détection sur ses mesures),
- * les cartes affichent la numérotation **officielle** (`trackCorners.ts`, « tout
- * ou rien » : seulement si le nombre de virages détectés sur le tracé égale celui
- * de la fiche officielle). Ici on rapproche les deux par la distance : le sommet
+ * les cartes affichent la numérotation **officielle** (`trackCorners.ts` : positions
+ * de la fiche, contrôlées sur le tracé réel). Ici on rapproche les deux par la distance : le sommet
  * d'un virage du coach (identifiant `c<distance>`) est rattaché au repère
  * officiel le plus proche, à moins de `MATCH_M`. On peut alors dire « virage 1,
  * La Source » au lieu de « virage 3 ».
  */
 
-import { detectTrackCorners, officialCornerLabels } from "@/lib/trackCorners";
+import { detectTrackCorners, officialCornerLabels, outlineComplete } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
 
 /** Écart maximal sommet du coach ↔ repère officiel (m). */
@@ -23,8 +22,8 @@ export interface NamedCorner {
 }
 
 /** Repères officiels avec leur distance-tour (vide si le circuit ne colle pas). */
-export function officialCornerDists(track: string, pts: Pt[], dists: number[]): NamedCorner[] {
-  return officialCornerLabels(track, pts, dists).map((l) => ({ dist: dists[l.idx], n: l.n, name: l.name }));
+export function officialCornerDists(track: string, pts: Pt[], dists: number[], lapLen = 0): NamedCorner[] {
+  return officialCornerLabels(track, pts, dists, undefined, lapLen).map((l) => ({ dist: dists[l.idx], n: l.n, name: l.name }));
 }
 
 /** Distance du sommet d'après l'identifiant de virage du coach (`c1234`). */
@@ -74,6 +73,20 @@ export function trackOrderCorners(pts: Pt[], dists: number[]): NamedCorner[] {
 }
 
 /**
+ * Virages d'un circuit, les mêmes partout (radio, carte Live, télémétrie) : fiche
+ * officielle si elle colle au tracé, sinon ordre du tour. Vide tant que le tracé est
+ * incomplet : compter sur un tour à moitié appris donnerait des numéros qui bougent.
+ */
+export function circuitCorners(names: readonly (string | null | undefined)[], pts: Pt[], dists: number[], lapLen: number): NamedCorner[] {
+  if (pts.length !== dists.length || !outlineComplete(dists, lapLen)) return [];
+  for (const name of names) {
+    const list = name ? officialCornerDists(name, pts, dists, lapLen) : [];
+    if (list.length) return list;
+  }
+  return trackOrderCorners(pts, dists);
+}
+
+/**
  * Registre partagé des repères du circuit courant, mis à jour par l'ingénieur
  * (qui reçoit le tracé live) et lu par le coach au moment de parler. Sans fiche
  * officielle, la voix prend l'ordre du tour sur le tracé (comme les notes vocales)
@@ -86,15 +99,18 @@ class CornerNamer {
   private list: NamedCorner[] = [];
   private fallback: NamedCorner[] = [];
   private lapLen = 0;
+  private names = true;
 
-  update(track: string, pts: Pt[], dists: number[], lapLen: number) {
+  /** `names` : dire les noms et situer les annonces (réglage « noms des virages »). Les numéros sont toujours ceux du circuit. */
+  update(track: string, pts: Pt[], dists: number[], lapLen: number, names = true) {
+    this.names = names;
     // Recalcul seulement si le circuit change ou si le tracé a grossi.
     if (track === this.track && pts.length === this.count) return;
     this.track = track;
     this.count = pts.length;
     this.lapLen = lapLen;
-    this.list = track && pts.length >= 30 ? officialCornerDists(track, pts, dists) : [];
-    this.fallback = !this.list.length && pts.length >= 30 && dists.length === pts.length ? trackOrderCorners(pts, dists) : [];
+    this.list = track && pts.length >= 30 ? officialCornerDists(track, pts, dists, lapLen) : [];
+    this.fallback = this.list.length ? [] : circuitCorners([], pts, dists, lapLen);
   }
 
   /** Repères dits à la radio : officiels, sinon l'ordre du tour sur le tracé. */
@@ -107,7 +123,7 @@ class CornerNamer {
     const d = apexFromUid(uid);
     if (d == null || !this.spoken.length) return null;
     const c = nearestCorner(this.spoken, d, this.lapLen);
-    return c ? spokenCorner(c) : null;
+    return c ? (this.names ? spokenCorner(c) : c.n) : null;
   }
 
   /** Numéro seul (« 1 », « 10A ») du virage du coach, pour la pastille du widget ; null si inconnu. */
@@ -127,7 +143,7 @@ class CornerNamer {
 
   /** Libellé parlé du repère officiel à moins de `maxM` d'une distance-tour, ou null. */
   near(dist: number, maxM = 150): string | null {
-    if (!this.spoken.length) return null;
+    if (!this.names || !this.spoken.length) return null;
     let best: NamedCorner | null = null;
     let bestGap = maxM;
     for (const c of this.spoken) {

@@ -20,7 +20,7 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { z } from "zod";
-import { SessionBatchSchema, fixDoubleUtf8 } from "../../shared/src/session.js";
+import { MeasureBatchSchema, SessionBatchSchema, fixDoubleUtf8 } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
 import {
   DEFAULT_INGEST,
@@ -49,7 +49,7 @@ import {
   type ComboKey,
   type Filters,
 } from "./stats.js";
-import { raceFigures } from "./racedata.js";
+import { raceFigures, saveMeasures } from "./racedata.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
 import { applyMeta, comboMeta, injectHead, isIndexedPage, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
 import {
@@ -631,6 +631,23 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const report = NotchReportSchema.safeParse(got.body);
       if (!report.success) return c.json({ error: "bad_request" }, 400);
       return c.json({ stored: await reportNotches(db, c.get("install").id, report.data) });
+    },
+  );
+
+  // Mesures en direct (D-93) : temps de voie, chauffe des pneus, énergie par tour.
+  v1.post(
+    "/measures",
+    bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: "payload_too_large" }, 413) }),
+    auth,
+    limit("writePerInstall", (c) => c.get("install").id),
+    limit("writePerIp", clientIp),
+    steamRequired,
+    async (c) => {
+      const got = await verifiedJson(c);
+      if (got instanceof Response) return got;
+      const p = MeasureBatchSchema.safeParse(got.body);
+      if (!p.success) return c.json({ error: "bad_request" }, 400);
+      return c.json({ stored: await saveMeasures(db, c.get("install").id, p.data.measures) });
     },
   );
 

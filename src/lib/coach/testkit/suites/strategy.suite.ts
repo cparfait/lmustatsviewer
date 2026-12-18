@@ -15,6 +15,8 @@ import { factsBlock } from "@/lib/ai/facts";
 import { answerIntent } from "@/lib/engineer/answers";
 import { buildAnswer } from "@/lib/spotter";
 import { engineer } from "@/lib/engineer/state";
+import { expectedUse, withExpected } from "@/lib/engineer/expected";
+import { mergeMeasure, MEASURE_FRESH_S } from "@/lib/liveMeasures";
 import { RadioPolicy, qualiFlyingLap, type PolicyCtx } from "@/lib/engineer/policy";
 import { RadioArbiter, type Candidate } from "@/lib/engineer/arbiter";
 import { applyLapPref, lapBudgetExempt, parseLapPrefs, questionDue, sessionKind } from "@/lib/engineer/prefs";
@@ -372,6 +374,75 @@ export function run(): void {
     eq(answerIntent("fuel", hyper(22), t, o), 'live.spEnergyToEnd{"n":2}', "énergie : 10 tours pour 8 restants");
     eq(answerIntent("fuel", hyper(21, 1), t, o), 'live.spEnergyToEnd{"n":2}', "attardé d'un tour : un tour de moins à faire");
     eq(answerIntent("fuel", hyper(15), t, o), 'live.spEnergyShort{"pct":25}', "énergie courte : 25 % à ajouter");
+  }
+
+  section("radio.expected (D-93)");
+  {
+    // Avant toute mesure : essais, sinon communauté, et la réponse dit d'où vient le chiffre.
+    const saved = engineer.expected;
+    engineer.energy.reset();
+    const car = (x: Record<string, unknown>) =>
+      data([st({ driver: "Me", is_player: true, total_laps: 0 })], {
+        session: { track: "Spa", session: 10, session_time: 60, end_et: 0, max_laps: 30, num_vehicles: 1, track_length: 7000, game_phase: 5 },
+        player: { driver: "Me", position: 1, total_laps: 0, best_lap_time: 0, last_lap_time: 0, last_sectors: [0, 0, 0], best_sectors: [0, 0, 0], lap_delta: 0, num_pitstops: 0, num_penalties: 0, pit_state: 0, flag: 0 },
+        telemetry: { fuel: 60, fuel_capacity: 100, fuel_consumption: 0, fuel_laps_remaining: 0 },
+        ...x,
+      } as unknown as Partial<LiveData>);
+    const o = { pitLossSec: 60, fuelReserveLaps: 1 };
+    const gt = car({});
+    engineer.expected = { fuel: null, energy: null };
+    const without = answerIntent("fuel", gt, t, o);
+    ok(!without.includes("spFrom"), "rien d'attendu : pas d'origine annoncée");
+    engineer.expected = expectedUse({}, { fuelPerLap: 3 });
+    const com = answerIntent("fuel", gt, t, o);
+    ok(com.includes("live.spFromCommunity") && com !== without, "communauté : réponse et origine");
+    engineer.expected = expectedUse({ fuelPerLap: 3 }, { fuelPerLap: 4 });
+    ok(answerIntent("fuel", gt, t, o).includes("live.spFromPractice"), "les essais passent avant la communauté");
+    ok(answerIntent("stops", gt, t, o).includes("live.spFromPractice"), "nombre d'arrêts : origine dite aussi");
+    ok(!answerIntent("position", gt, t, o).includes("spFrom"), "autre question : rien d'ajouté");
+    eq(withExpected(gt, engineer.expected)?.data.telemetry?.fuel_laps_remaining, 20, "autonomie calculée sur la copie");
+    eq(gt.telemetry?.fuel_consumption, 0, "la trame du direct n'est jamais modifiée (alertes, commandes de stand)");
+    const measured = car({ telemetry: { fuel: 60, fuel_capacity: 100, fuel_consumption: 2.5, fuel_laps_remaining: 24 } });
+    ok(withExpected(measured, engineer.expected) === null, "conso mesurée : l'attendu ne sert plus");
+    // Voiture à énergie virtuelle, sans mesure ni table du jeu.
+    const hyper = car({ extended: { virtual_energy: 0.9, boost_state: 1, state_of_charge: 50 }, telemetry: { fuel: 60, fuel_capacity: 100, fuel_consumption: 3, fuel_laps_remaining: 20 } });
+    engineer.expected = expectedUse({}, { energyPerLap: 0.05 });
+    const e = answerIntent("fuel", hyper, t, o);
+    ok(e.includes("Energy") && e.includes("live.spFromCommunity"), "énergie attendue : réponse et origine");
+    const table = { ...hyper, rest: { pit: { state: "fresh", age_ms: 0, data: { energy_per_lap: 0.04 } } } } as unknown as LiveData;
+    ok(withExpected(table, engineer.expected) === null, "la table du jeu passe avant");
+    engineer.expected = saved;
+
+    // Chauffe : séance, sinon retenue d'avant, sinon communauté (même circuit et même classe).
+    const prior = engineer.warmupPrior;
+    engineer.warmup.reset();
+    engineer.warmupPrior = {};
+    engineer.warmupCommunity = { key: "Spa::GT3", s: 6 };
+    eq(engineer.warmupFor("Spa", "GT3")?.community, true, "chauffe de la communauté");
+    eq(engineer.warmupFor("Monza", "GT3"), null, "pas pour un autre circuit");
+    engineer.warmupPrior = { "Spa::GT3": 4 };
+    eq(engineer.warmupFor("Spa", "GT3")?.s, 4, "la tienne passe avant");
+    engineer.warmupPrior = prior;
+    engineer.warmupCommunity = null;
+
+    const w = new TyreWearTracker();
+    eq(w.expectedSource(), null, "usure : estimation par défaut, sans origine");
+    w.setCommunity(0.8);
+    eq(w.expectedSource(), "community", "usure de la communauté dès le départ");
+    w.setPrior(1);
+    eq(w.expectedSource(), "practice", "usure des essais d'abord");
+    for (const x of [100, 99, 98, 97]) w.push([x, x, x, x]);
+    eq(w.expectedSource(), null, "usure mesurée : plus d'origine annoncée");
+
+    // Mesures gardées pour l'envoi : écrites seulement quand elles changent.
+    const m1 = mergeMeasure(undefined, "Spa", "BMW #32:LM", { lane: 24 }, 1000);
+    eq(m1?.lane, 24, "première mesure");
+    ok(mergeMeasure(m1, "Spa", "BMW #32:LM", { lane: 24.2 }, 1100) === m1, "écart minime : rien à écrire");
+    const m2 = mergeMeasure(m1, "Spa", "BMW #32:LM", { energy: 0.05 }, 1200);
+    ok(m2?.lane === 24 && m2?.energy === 0.05 && m2?.at === 1200, "les mesures s'ajoutent");
+    const m3 = mergeMeasure(m2, "Spa", "BMW #32:LM", { warm: 5 }, 1200 + MEASURE_FRESH_S);
+    ok(m3?.lane === undefined && m3?.warm === 5, "trop vieux : on repart à neuf");
+    ok(mergeMeasure(m2, "Spa", "BMW #32:LM", { lane: Number.NaN }, 1300) === m2, "valeur invalide ignorée");
   }
 
   section("ai.knowledge");

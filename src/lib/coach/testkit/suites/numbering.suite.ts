@@ -20,6 +20,7 @@ import { buildTelemetryContext } from "@/lib/ai/context/telemetry-context";
 import type { TelemetryMeta } from "@/lib/api";
 import { formatRecentDiagnostics, RADIO_CORNERS_NOTE } from "@/lib/engineer/recentDiag";
 import { cornerNamer, listLabel, trackOrderCorners } from "@/lib/engineer/cornerVoice";
+import { cornerLabels, gpsOutline } from "@/lib/telemetry/cornerNumbers";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import { radioSystemPrompt } from "@/lib/ai/prompts/radio";
 
@@ -114,7 +115,25 @@ export function run(): void {
     eq(cornerNamer.numberForUid(`c${third}`), "3", "pastille du widget : même numéro");
     eq(cornerNamer.labelForUid(`c${third}`), null, "contexte IA : pas de faux numéro officiel");
     eq(cornerNamer.known.length, 0, "liste officielle vide");
+    cornerNamer.update("Circuit inconnu", pts.slice(0, 60), dists.slice(0, 60), lapLen);
+    eq(cornerNamer.forUid(`c${third}`), null, "tracé incomplet : pas de numéro qui bougerait ensuite");
     cornerNamer.update("", [], [], 0);
+  }
+
+  section("Numérotation : la télémétrie reprend les virages du circuit");
+  {
+    const circuit = [
+      { dist: 660, n: "1", name: null },
+      { dist: 1275, n: "5", name: null },
+      { dist: 1310, n: "6", name: null },
+      { dist: 2095, n: "7", name: null },
+    ];
+    const got = cornerLabels([{ n: 1, apexDist: 670 }, { n: 2, apexDist: 1300 }, { n: 3, apexDist: 1700 }, { n: 4, apexDist: 2110 }], circuit, 3912);
+    eq([1, 2, 3, 4].map((n) => got.get(n)), ["T1", "T5-6", "C3", "T7"], "numéro du circuit, virages regroupés, creux sans virage");
+    eq(cornerLabels([{ n: 1, apexDist: 10 }], [], 0).get(1), "T1", "circuit inconnu : numéro de détection");
+    const lat = [0, 0, 0.001];
+    const g = gpsOutline(lat, [0, 0.001, 0.001], [0, 111, 222]);
+    ok(g.pts.length === 11 && g.dists[0] === 10 && g.pts[10][1] > 90, "tracé GPS : un point tous les 20 m, nord vers le haut");
   }
 
   section("Coach télémétrie : setup lié et note de numérotation");

@@ -23,6 +23,8 @@ export interface CommunityCar {
   car: string;
   /** Carburant par tour, en fraction du réservoir, en x1. */
   fuel_per_lap: CommunityFigure | null;
+  /** Énergie virtuelle par tour (fraction), en x1. */
+  energy_per_lap?: CommunityFigure | null;
   /** Usure par tour du pneu le plus sollicité (%), en x1, par gomme. */
   wear: ({ compound: string } & CommunityFigure)[];
 }
@@ -30,6 +32,10 @@ export interface CommunityCar {
 export interface CommunityRace {
   version: string | null;
   pit_loss: CommunityFigure | null;
+  /** Temps de voie seul, sans l'arrêt (s). */
+  pit_lane?: CommunityFigure | null;
+  /** Coût de chauffe des pneus après un arrêt (s). */
+  warmup?: CommunityFigure | null;
   cars: CommunityCar[];
 }
 
@@ -76,9 +82,10 @@ export function communityRaceSync(course: string, cls: string): CommunityRace | 
   return resolved.get(k) ?? null;
 }
 
-/** Perte au stand de la communauté sur ce tracé × classe (s), ou null. */
-export async function communityPitLoss(course: string, cls: string): Promise<number | null> {
-  return (await communityRace(course, cls))?.pit_loss?.value ?? null;
+/** Perte au stand et temps de voie de la communauté sur ce tracé × classe (s). */
+export async function communityPitLoss(course: string, cls: string): Promise<{ total: number | null; lane: number | null }> {
+  const r = await communityRace(course, cls);
+  return { total: r?.pit_loss?.value ?? null, lane: r?.pit_lane?.value ?? null };
 }
 
 /**
@@ -126,10 +133,10 @@ export function wearFor(car: CommunityCar | null, compound: string | null | unde
   return hit?.value ?? null;
 }
 
-/** Usure de la communauté pour la voiture du direct (sans attendre), ou null. */
-export function communityWearSync(course: string, cls: string, vehicleName: string, compound: string | null | undefined): number | null {
+/** Chiffres de la communauté pour la voiture du direct (sans attendre), ou null. */
+export function communityCarSync(course: string, cls: string, vehicleName: string): CommunityCar | null {
   if (!liveries && isTauri()) void ownLiveries().then((l) => (liveriesNow = l));
-  return wearFor(pickCommunityCar(communityRaceSync(course, cls), vehicleName, liveriesNow), compound);
+  return pickCommunityCar(communityRaceSync(course, cls), vehicleName, liveriesNow);
 }
 
 /** Vide le cache (tests). */

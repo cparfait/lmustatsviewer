@@ -25,6 +25,7 @@ import { fromGameNodes, nextRain, pickForecast, rainEnd, wetSession, type WetNod
 import { brakePads, gameForecast, pitScreen, plannedStopSeconds, rivalEnergyLaps, rivalState } from "@/lib/lmuRest";
 import { stopBriefing, stopWorkText } from "./stopBriefing";
 import { energyLaps, energyPerLap } from "./liveRange";
+import { withExpected, type ExpectedSource } from "./expected";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import { chargePct, type WatchCond } from "./watches";
 import { coachCornerLosses } from "@/lib/coach/service";
@@ -72,7 +73,12 @@ const clockS = () => (typeof performance !== "undefined" ? performance.now() : D
 
 /** Fenêtre de température « de travail » des pneus (°C, générique). */
 
+/** Questions auxquelles on répond avec la conso attendue (essais, communauté) tant que rien n'est mesuré. */
+const EXPECTED_INTENTS: ReadonlySet<string> = new Set(["fuel", "pitWindow", "stops", "extendStint", "tyreChange"]);
+
 export interface AnswerOpts {
+  /** Interne : d'où vient la conso attendue posée sur la trame (`withExpected`). */
+  expected?: ExpectedSource;
   entities?: Entities;
   /** Question normalisée (résolution d'un nom de pilote cité). */
   norm?: string;
@@ -423,8 +429,20 @@ export function carPickAnswer(what: CarPickWhat, data: LiveData | null, no: stri
   return tv(t, "live.spCarTyres", { car: name, laps: ty.laps, changed: ty.changed });
 }
 
+/** Réponse suivie de l'origine du chiffre, quand il ne vient pas d'une mesure de la séance. */
+const withSource = (t: Tr, text: string, src: ExpectedSource) =>
+  `${text.replace(/[.\s]+$/, "")}. ${tv(t, src === "practice" ? "live.spFromPractice" : "live.spFromCommunity")}`;
+
 export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr, o: AnswerOpts): string {
   if (!inSession(data)) return t(noSessionKey(data));
+  if (!o.expected && EXPECTED_INTENTS.has(intent)) {
+    const x = withExpected(data, engineer.expected);
+    if (x) {
+      const text = answerIntent(intent, x.data, t, { ...o, expected: x.source });
+      // Pneus : la réponse ajoute elle-même l'origine (elle peut ne parler que de la pluie).
+      return intent === "tyreChange" || text === t("live.spNoData") ? text : withSource(t, text, x.source);
+    }
+  }
   const d = data;
   const p = d.player!;
   const me = meOf(d);
@@ -728,6 +746,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const wear = wheelWear(tel?.wheels);
       if (!tel || !wear) return noData;
       const parts: string[] = [];
+      let src: ExpectedSource | null = null;
+      const done = (text: string) => (src ? withSource(t, text, src) : text);
       const onWets = isWetCompound(tel.front_compound) || isWetCompound(tel.rear_compound);
       const call = engineer.wetness.call(onWets, d.weather?.rain ?? 0);
       if (call) parts.push(t(call === "toWets" ? "live.spTyresToWets" : "live.spTyresToSlicks"));
@@ -738,19 +758,24 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
           const { strat, info } = currentPitWindow(d);
           const stint = nextStintLaps(d, info?.limitedBy === "energy") ?? info?.rangeLaps ?? null;
           if (stint == null) return noData;
+          const wearSrc = engineer.tyreWear.expectedSource();
+          src = wearSrc === "community" || o.expected === "community" ? "community" : (wearSrc ?? o.expected ?? null);
           const plan = tyreChangePlan(wear, per, stint, strat?.sessionLapsLeft ?? null, cliffFor(d.telemetry?.front_compound));
           const wheel = (id: WheelId) => t(`live.spWheel${id[0].toUpperCase()}${id[1]}`);
           if (!plan.change.length) parts.push(t(plan.toFinish ? "live.spTyreChangeFinish" : "live.spTyreChangeNone"));
           else if (plan.change.length === 4) parts.push(t("live.spTyreChangeAll"));
           else parts.push(t("live.spTyreChangeSome", { list: plan.change.map(wheel).join(t("live.spAnd")) }));
-          if (!plan.change.length) return parts.join(". ");
+          if (!plan.change.length) return done(parts.join(". "));
         }
       }
       const me2 = meOf(d);
       const cls = me2?.vehicle_class ?? "";
-      const warm = engineer.warmup.median(cls) ?? engineer.warmupPrior[`${d.session!.track}::${cls}`] ?? null;
-      if (warm != null && warm >= 1) parts.push(t("live.spTyreWarmup", { s: Math.round(warm) }));
-      return parts.join(", ");
+      const warm = engineer.warmupFor(d.session!.track, cls);
+      if (warm && warm.s >= 1) {
+        parts.push(t("live.spTyreWarmup", { s: Math.round(warm.s) }));
+        if (warm.community) src = "community";
+      }
+      return done(parts.join(", "));
     }
 
     case "pressures": {
@@ -972,7 +997,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const behind = me ? classNeighbor(d, me, 1) : null;
       const gapTo = (s: LiveStanding) => Math.abs(s.time_behind_leader - (me?.time_behind_leader ?? 0));
       const cls = me?.vehicle_class ?? "";
-      const warm = engineer.warmup.median(cls) ?? engineer.warmupPrior[`${d.session!.track}::${cls}`] ?? null;
+      const warm = engineer.warmupFor(d.session!.track, cls)?.s ?? null;
       const a = cutAdvice({
         stopAhead: !!info?.required,
         ahead: ahead && !ahead.in_pits && ahead.laps_behind_leader === me?.laps_behind_leader ? { driver: ahead.driver, gap: gapTo(ahead) } : null,

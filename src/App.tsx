@@ -25,6 +25,7 @@ import { useLaunchIntroPlaying } from "@/stores/launchIntro";
 import { fetchBenchmarks } from "@/lib/ohne_speed";
 import { useSpotter } from "@/lib/useSpotter";
 import { usePitLoss } from "@/lib/usePitLoss";
+import { useCommunityPriors } from "@/lib/useCommunityPriors";
 import { useRacePrep } from "@/lib/racePlan/useRacePrep";
 import { useLiveEvents } from "@/lib/useLiveEvents";
 import { useNeutralSetupCapture } from "@/lib/useNeutralSetupCapture";
@@ -122,6 +123,7 @@ export default function App() {
   useSpotter();
   // Benchmark automatique du temps perdu au stand (T13 #152) → alimente #151.
   usePitLoss();
+  useCommunityPriors();
   useRegieAutostart();
   useRegiePit();
   useToolLauncher();

@@ -17,6 +17,9 @@ import { classSolidColor } from "@/lib/staticData";
 import { route } from "@/lib/engineer/router";
 import atlanta from "../../../../../src-tauri/src/data/tracks/michelin_raceway_road_atlanta.json";
 import longBeach from "../../../../../src-tauri/src/data/tracks/grand_prix_of_long_beach.json";
+import spaTrack from "../../../../../src-tauri/src/data/tracks/circuit_de_spa_francorchamps_endurance.json";
+import lagunaTrack from "../../../../../src-tauri/src/data/tracks/weathertech_raceway_laguna_seca.json";
+import interlagosTrack from "../../../../../src-tauri/src/data/tracks/aut_dromo_jos_carlos_pace.json";
 
 /** Tracé embarqué (bucket → point) → points + distances, dans l'ordre. */
 function bundled(map: Record<string, [number, number]>): { pts: Pt[]; dists: number[] } {
@@ -301,13 +304,38 @@ export function run(): void {
     const fiche = cornerTableFor("Michelin Raceway Road Atlanta");
     eq(fiche?.corners.length, 13, "fiche Road Atlanta : 13 repères");
     const labels = officialCornerLabels("Michelin Raceway Road Atlanta", pts, dists);
-    eq(labels.map((l) => l.n).join(" "), "1 2 3 4 5 6 7 8 9 10A 10B 11 12", "numéros officiels posés");
+    // 8 et 11 : trop peu marqués pour être placés, donc absents.
+    eq(labels.map((l) => l.n).join(" "), "1 2 3 4 5 6 7 9 10A 10B 12", "numéros officiels posés");
+    const at = (n: string) => dists[labels.find((l) => l.n === n)!.idx];
+    approx(at("5"), 1410, 60, "virage 5 au bout des Esses (le compte des virages le mettait à 1 110 m)");
+    approx(at("7"), 2145, 60, "virage 7 à l'entrée de la ligne arrière (le compte le mettait à 1 990 m)");
+    eq(officialCornerLabels("Michelin Raceway Road Atlanta", pts.map(([x, y]) => [-x, y] as Pt), dists), [], "tracé en miroir : aucun numéro");
+    eq(officialCornerLabels("Michelin Raceway Road Atlanta", pts.slice(0, 120), dists.slice(0, 120)), [], "tracé à moitié appris : aucun numéro");
+    eq(officialCornerLabels("Autodromo Nazionale Monza", pts, dists), [], "autre circuit, autre longueur : aucun numéro");
     eq(officialCornerLabels("Circuit inconnu", pts, dists), [], "circuit sans fiche : rien");
     const lb = bundled(longBeach as unknown as Record<string, [number, number]>);
     const lbFound = detectTrackCorners(lb.pts, lb.dists).length;
     console.log(`  · Long Beach : ${lbFound} virages détectés (carte officielle : 11)`);
     const lbLabels = officialCornerLabels("Grand Prix of Long Beach", lb.pts, lb.dists);
-    ok(lbLabels.length === 0 || lbLabels.length === 11, "Long Beach : tout ou rien");
+    eq(lbLabels.map((l) => l.n).join(" "), "1 2 4 5 6 8 9 10 11", "Long Beach : virages posés malgré 9 détectés sur 11");
+    const spa = bundled(spaTrack as unknown as Record<string, [number, number]>);
+    const spaLabels = officialCornerLabels("Circuit de Spa-Francorchamps Endurance", spa.pts, spa.dists);
+    const combes = spaLabels.find((l) => l.name === "Les Combes")!;
+    approx(spa.dists[combes.idx], 2300, 40, "Spa : Les Combes à 2 300 m (s'appelait « 7, Malmedy »)");
+    eq(spaLabels.length, 19, "Spa : 19 virages");
+    const lag = bundled(lagunaTrack as unknown as Record<string, [number, number]>);
+    eq(officialCornerLabels("WeatherTech Raceway Laguna Seca", lag.pts, lag.dists).length, 11, "Laguna Seca : 11 placés");
+    const inter = bundled(interlagosTrack as unknown as Record<string, [number, number]>);
+    eq(officialCornerLabels("Autódromo José Carlos Pace", inter.pts, inter.dists).length, 12, "Interlagos : 12 placés");
+    for (const c of CORNER_TABLE) {
+      const placed = c.corners.filter((k) => k.at != null).map((k) => k.at as number);
+      ok(placed.every((d, i) => d < c.measuredM && (i === 0 || d > placed[i - 1])), `${c.match[0]} : positions dans l'ordre du tour`);
+    }
+    for (const variant of ["Monza Curva Grande Circuit", "Bahrain Outer Circuit", "Sebring School Circuit", "Silverstone National Circuit"])
+      eq(cornerTableFor(variant), null, `${variant} : pas la fiche du grand tracé`);
+    eq(cornerTableFor("Silverstone Grand Prix Circuit - ELMS")?.corners[0].n, "9", "Silverstone ELMS : départ avant Copse");
+    eq(cornerTableFor("Silverstone Grand Prix Circuit - WEC")?.corners[0].n, "1", "Silverstone WEC : départ avant Abbey");
+    eq(cornerTableFor("Indianapolis Road Course")?.corners.length, 14, "Indianapolis : 14");
     eq(cornerTableFor("Autodromo Nazionale Monza")?.corners.length, 11, "Monza : 11");
     eq(cornerTableFor("Circuit de la Sarthe"), null, "Le Mans écarté (pas de numérotation officielle)");
     ok(CORNER_TABLE.every((c) => c.sources.length > 0), "chaque fiche cite ses sources");

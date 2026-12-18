@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { capPerDriver, pooledLoss, versionsDesc, walkBack, type Sample } from "../src/racedata.js";
-import { register, send, session, setup } from "./helpers.js";
+import { digest, register, send, session, setup } from "./helpers.js";
 
 const RACE = "course=michelin%20raceway%20road%20atlanta&class=GT3";
 
@@ -120,6 +120,40 @@ describe("données de course : réception et lecture", () => {
     const r = (await (await ctx.app.request(`/api/v1/combos/race?course=X&class=GT3`)).json()) as { pit_loss: unknown; cars: unknown[] };
     assert.equal(r.pit_loss, null);
     assert.deepEqual(r.cars, []);
+  });
+
+  test("mesures en direct : voie, chauffe, énergie ; dernière valeur gardée, effacées avec l'installation", async () => {
+    const m = (over: Record<string, unknown> = {}) => ({
+      game_version: "1.5000", measured_on: "2026-09-20", track_course: "Bahrain Outer Circuit", car_class: "GT3",
+      car_model: "Porsche 911 GT3 R LMGT3", lane_s: 20, warmup_s: 4, energy_per_lap: 0.05, ...over,
+    });
+    const post = (token: string, measures: unknown[]) => {
+      const body = JSON.stringify({ measures });
+      return ctx.app.request("/api/v1/measures", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "content-digest": digest(body), "x-real-ip": "10.9.5.1" },
+        body,
+      });
+    };
+    const read = async () =>
+      (await (await ctx.app.request("/api/v1/combos/race?course=Bahrain%20Outer%20Circuit&class=GT3")).json()) as {
+        pit_lane: { value: number; drivers: number } | null; warmup: { value: number } | null; cars: { energy_per_lap: { value: number } | null }[];
+      };
+    const inst = [];
+    for (let i = 0; i < 3; i++) inst.push(await register(ctx.app, `10.9.4.${i}`));
+    assert.deepEqual(await (await post(inst[0].token, [m({ lane_s: 25 }), m({ lane_s: 999 }), {}])).json(), { stored: 1 }, "mesure fausse ignorée, l'autre gardée");
+    await post(inst[0].token, [m({ lane_s: 21, warmup_s: null })]);
+    await post(inst[1].token, [m({ lane_s: 22, warmup_s: 5 })]);
+    assert.equal((await read()).pit_lane, null, "2 pilotes : pas encore de valeur");
+    await post(inst[2].token, [m({ lane_s: 23, warmup_s: 6, energy_per_lap: 0.052 })]);
+    const r = await read();
+    assert.equal(r.pit_lane?.value, 22);
+    assert.equal(r.pit_lane?.drivers, 3);
+    assert.equal(r.warmup?.value, 5, "chauffe du 1er pilote gardée (4) malgré l'envoi sans valeur");
+    assert.equal(r.cars[0].energy_per_lap?.value, 0.05);
+    assert.equal((await ctx.app.request("/api/v1/measures", { method: "POST", body: "{}" })).status, 401);
+    await ctx.app.request("/api/v1/me", { method: "DELETE", headers: { authorization: `Bearer ${inst[2].token}` } });
+    assert.equal((await read()).pit_lane, null, "données effacées avec l'installation");
   });
 
   test("classe exigée", async () => {

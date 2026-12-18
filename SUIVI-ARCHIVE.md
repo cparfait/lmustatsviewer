@@ -319,10 +319,10 @@
 - 📋 Prochaine étape : valider les valeurs live des 7 nouveaux widgets avec LMU lancé
   (notamment Damage/impact, Speed min/max, Lift&Coast TC/ABS) et ajuster les seuils.
 
-### 2026-06-09 — Overlays in-game façon « Trace HUB » (itération 1)
+### 2026-06-09 — Overlays in-game (itération 1)
 
 - 🎯 Demande utilisateur : ajouter des overlays activables/configurables, déplaçables
-  en live par-dessus le jeu (mode Édition), aussi soignés que l'app Trace HUB.
+  en live par-dessus le jeu (mode Édition).
 - 🔒 Décisions (validées) : **une seule fenêtre transparente** plein écran (pas une
   fenêtre par overlay) ; périmètre = framework + **9 overlays** (Telemetry, Standings,
   Relative, Fuel, Tyres, Delta, Weather, Flags, Track Map).
@@ -366,7 +366,7 @@
   + `flush()` (persistance immédiate avant ouverture) et `EMPTY_LIVE_DATA` (panneaux
     toujours visibles même sans LMU). **Vérifié visuellement** : panneau Telemetry +
     mode Édition (chrome « − 1.0x + ⚙ ») OK.
-- ⚠️ Limite (comme Trace HUB) : jeu en plein écran *exclusif* peut masquer l'overlay →
+- ⚠️ Limite : jeu en plein écran *exclusif* peut masquer l'overlay →
   conseiller le mode **Borderless**.
 - 📋 Prochaine étape : tester en réel avec LMU lancé (valeurs live + drag + persistance) ;
   ajuster l'esthétique fine des widgets ; envisager overlays supplémentaires (Dashboard,

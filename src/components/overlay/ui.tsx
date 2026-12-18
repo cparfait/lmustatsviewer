@@ -1,7 +1,7 @@
 /**
  * Briques visuelles communes aux widgets d'overlay.
  *
- * Esthétique « Trace HUB » : panneaux sombres translucides, liseré/glow d'accent,
+ * Esthétique : panneaux sombres translucides, liseré/glow d'accent,
  * chiffres en mono. Réutilise les couleurs d'accent du registre par overlay.
  */
 

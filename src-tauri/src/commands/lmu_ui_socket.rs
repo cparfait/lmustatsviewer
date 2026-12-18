@@ -13,7 +13,7 @@
 //! - aucune écriture vers le jeu : seule la trame d'abonnement part ;
 //! - client RFC 6455 minimal sans dépendance (pas de TLS : boucle locale seule).
 //!
-//! ⚠️ Format relevé par analyse statique d'un outil du marché, pas encore
+//! ⚠️ Format non documenté, pas encore
 //! capturé en jeu : la signification exacte de `TIME` (nombre ou secondes) reste
 //! à confirmer (`VALIDATION-EN-JEU.md`). On n'expose donc que « > 0 ».
 

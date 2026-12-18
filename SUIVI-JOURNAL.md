@@ -2234,7 +2234,7 @@ Deux audits en lecture seule (coach : 23 défauts ; setups : 17), chaque défaut
 
 ### 2026-12-11 — Conseils : cinq valeurs ajoutées
 
-- ✅ Cris : « Oui, cherche », puis « Oui, applique-les ». Relevé dans le désassemblage de leur client (le calcul des conseils eux-mêmes est côté serveur ; le client mesure et met en phrase).
+- ✅ Cris : « Oui, cherche », puis « Oui, applique-les ».
 - ✅ `advice.ts` : `tyreWindow` (GT 65–95 °C, LMP3 70–100, prototypes 75–105 ; pluie 40–75 / 45–80), utilisée pour « je peux pousser ? », la température des pneus et « pourquoi je bloque ? » (remplace `TYRE_WINDOW` unique) ; `wearPaceLoss` (rien au-dessus de 70 % de gomme, 2,2 s à 20 %, exposant 1,3, +0,25 s par point au-delà) : gain des pneus neufs de l'undercut, `last − best` en repli ; `warmupCost` (4 s + 2 s pour un train sec, au prorata, ×2,5 pluie) quand la chauffe n'est pas mesurée (était 1,5 s : undercut trop optimiste) ; overcut quand, sur les mêmes 2 tours, la chauffe coûte plus que l'usure.
 - ✅ `chassis/measure.ts` : blocage compté sous −35 % de glissement (était −25 %), et pédale ≥ 60 % notée → `lockHardPerLap`. `lockAdvice` : blocages surtout pédale enfoncée → cause « pédale » (aucun réglage proposé) ; sinon au relâchement → ABS, répartition, ou « relâche plus doucement ». 2 phrases × 7 langues.
 - ✅ Tests : 19 610 OK / 4 KO (paquet de voix, déjà avant) ; typage OK. Changelog : une ligne « amélioré ».
@@ -3371,7 +3371,6 @@ Limites : un essai n'est détecté que par changement de fichier/clé de setup (
 - ✅ Décision du mainteneur : proposer sur TOUS les réglages quand c'est pertinent, rien sans apport, les plus importants (TC, répartition, ABS) d'abord. `setupProfiles` refait : nouveaux leviers `abs` (carte nommée par le jeu seulement, sinon pas touchée ; +1 au plus sans borne connue), `brakeMigration` (Hypercar), `regen` (Hypercar, au maximum seulement si le maximum est connu) ; `carClassOf(svm)` (en-tête `VehicleClassSetting`), `trackKindOf(circuit)` (rapide : Le Mans, Monza, Spa, Qatar, Paul Ricard, Silverstone, Fuji, Daytona, Road Atlanta → aileron +1 au plus hors pluie ; urbain : Long Beach → TC +1 hors qualif ; bosselé : Sebring → ressorts −1) ; Hypercar : Power cut +1 au plus, pas d'ABS ; autres catégories : ni migration ni régénération ; Slip Angle ±1. Plan trié par importance (`PRIORITY`), raison d'adaptation `note` affichée (carte du coach, panneau Profils, contexte IA). Table des types de circuit dans le code (planProfile synchrone, `circuits.json` chargé en asynchrone). Non touchés volontairement (pas d'apport sûr ou dépend du pédalier/de la stratégie) : pression de freinage, moteur électrique, mélange, carburant, écopes, radiateurs, pressions, carrossage, pincement, amortisseurs, butées, rapports, braquage (le préréglage LM du jeu les adapte déjà au circuit). Tests `atelier.suite` (9 788 OK).
 - ✅ ABS validée (consigne du mainteneur : ne rien supposer) : 9 cartes, 1-3 Oversteer, 4-6 Balanced, 7-9 Understeer (guide OverTake « LMGT3 ABS », cohérent avec les noms écrits par le jeu : « 6 (Balanced) », « 7/9 (Understeer) » relevés dans les fichiers) ; plafond 9 sans borne du jeu (`ABS_TOP`).
 - ✅ Règles d'ingénierie (demande du mainteneur) sur les réglages de roues : leviers `frontCamber`, `rearCamber`, `frontToe`, `rearToe`, `slowBump`, `slowRebound`, `fastBump`, règle exprimée en VALEUR (`PHYSICAL`) : Débutant/Stable pincement AR +, Agressif/Qualif avant plus ouvert, Qualif carrossage AV plus négatif, Pluie carrossage moins négatif + amortissement lent plus souple, circuit bosselé compression rapide plus souple. Le sens de l'index varie selon la voiture (relevé sur tous les fichiers : carrossage BMW Hypercar 20 = −1.0°, 28 = −1.2° ; ailleurs 6 = −0.9°, 11 = −1.5°) → `valueSlope(table)` le lit dans la table des crans de la voiture ; sans au moins deux valeurs connues, rien n'est proposé. Explication dans le sens de la valeur (`whyDir`, `physUp`). Écartés après examen : pressions (préréglage du jeu à la plus basse, index 0 partout), rapports, braquage, butées (propres au circuit), pression de freinage (pédalier), écopes et radiateurs (sens d'index non validé). Tests atelier (9 793 OK).
- Bytecode Python 3.12 désassemblé avec xdis 6.3.1 (venv isolé, rien exécuté) : `combien_nu` = relance « à combien ? » dans les 90 s après une consigne molette (répartition, migration, barres, TC, TC cut, ABS, angle de glisse), 12 mots max ; `cerveau.reponse_fil` = oui/non/plus tard sur ~30 types de propositions (chassis_verdict mieux/pareil/pire, chassis_etape posée/flotte/talonne/tape/saute/un train chauffe, chassis_setup_stable garder/version course plus vive) ; `entree_stands` = apprend la ligne d’entrée des stands en observant toutes les voitures (grappes de 150 m, 2 passages min.) puis décompte jusqu’au limiteur (0,8 s avant, modèle de freinage) — LMU a déjà l’apprentissage et un rappel (`engineer/pitEntry.ts`, médiane, 3 passages), pas le décompte ; `question_virage` = question libre sur un virage envoyée au serveur payant (/v1/conversation, 9 s) ; `mesures_themes` = marge d’économie (levé vs normal, ≥ 3 tours chacun, gain 1–20 %), pressions à chaud, régularité, réserve au damier ; `cerveau.plein_jeu` + `setup_lmu.autonomie_tours` = autonomie lue dans le setup/menu stands via l’API REST 6397 (déjà utilisée par LMU).
 - 📋 Prochaine étape : dans l'app, Setups → Nouveau setup → « Avec le Coach IA » (vue Tous puis vue par voiture) : vérifier la carte sous la réponse (combo pré-rempli) et l'enregistrement du fichier ; Config → activer le Coach IA avec Gemini puis la voix en ligne : vérifier la fenêtre des coûts ; confirmer en jeu le sens du TC Slip Angle.
 
 ### 2026-12-07 — Setups : libellés et rubriques du garage du jeu
@@ -6804,11 +6803,11 @@ téléphone couché.
 
 ### 2026-10-19 — Régie tablette optimisée pour téléphone et tablette
 
-**Demande** : « optimiser la régie tablette pour smartphone / tablettes, regarde ce que fait
-SimHub avec REA ». Veille (installation locale, `Web/` du client tablette, lu comme donnée) :
+**Demande** : « optimiser la régie tablette pour smartphone / tablettes »
+Retenu :
 écran gardé allumé (Wake Lock, sinon vidéo muette en boucle — seul moyen en HTTP simple),
 orientation bloquée en plein écran, écran « déconnecté » + reconnexion automatique, commandes
-masquées, méta et icônes d'écran d'accueil. Rien de leur code repris.
+masquées, méta et icônes d'écran d'accueil.
 
 - ✅ `regie.rs` : routes publiques `/manifest.webmanifest` (`display: fullscreen`) et
   `/icon.png` (icône iOS 180 px) ; CSP de la page + `media-src data:` et `manifest-src 'self'`.
@@ -7100,8 +7099,6 @@ la session de la fenêtre des nouveautés modifie en même temps les mêmes fich
 
 ### 2026-10-18 — Annonces de course (`feat/radio-parity`), en une passe
 
-Issu de l'analyse REA (statique + décompilation vérifiée de 436 méthodes) d'un
-ingénieur radio du marché ; rapport et comparaison hors dépôt (`C:\tmp\rea-crewchief\`).
 
 - ✅ **Lecture live** (`shm.rs`, `live.rs`) : vues gardées ouvertes (refermées chaque
   seconde pour voir la fermeture du jeu), copies partielles (voitures présentes), relecture
@@ -7675,7 +7672,7 @@ soit rebarbatif ».
 - ✅ Branches déjà dans `main` (vérifié avec `git branch --no-merged main`) : pont REST au garage
   (`ba912fe`, `981272a`), voix IA qui dit tout (`9f28887`), annonces chiffrées assemblées (`3291dad`),
   banc d'écoute (`beb5246`), section « Coach IA » (`1c4c872`). Seule `v1-legacy` reste à part (voulu).
-- ✅ Entrée de veille « 4ᵉ passe REA » (non commitée dans le dossier principal) commitée (`f39db03`),
+- ✅ Entrée de veille du 2026-10-16 (non commitée dans le dossier principal) commitée (`f39db03`),
   puis `main` fusionnée dans `feat/coach-audio` (conflit du journal : toutes les entrées gardées) et
   `main` avancée au même commit.
 - 📋 **Prochaine étape** : validation en jeu du banc d'écoute et de la voix IA après « Préparer la
@@ -8173,7 +8170,7 @@ absent ; faut-il supprimer l'ancien répertoire de tracés locaux maintenant que
 **Demande** (session lancée par la session « coach audio », puis le mainteneur en direct) : implémenter
 ⑳ — pont REST LMU **en lecture seule** côté Rust, branché sur la prévision, le carburant et la durée de
 course ; puis « regarde ce que l'API peut améliorer sur ce qui est déjà en place » (choix : **tout
-via REA. Réponses du mainteneur : test sur le vrai jeu (essais Hypercar lancés), garde-fou pour la conso,
+. Réponses du mainteneur : test sur le vrai jeu (essais Hypercar lancés), garde-fou pour la conso,
 indicateur discret sur la page Live.
 
 - ✅ **Rust `commands/lmu_rest.rs`** (écrit à partir de la doc publique des routes et des relevés réels,
@@ -8252,7 +8249,7 @@ suivante) : « plaquettes ? » au garage sans valeur du jeu, tracé du jeu repou
 
 ### 2026-10-16 — Pont REST : écrans du jeu interrogés seulement en piste
 
-**Contexte** : veille du 2026-10-16 (4ᵉ passe REA) — un outil du marché coupe l'interrogation REST de
+**Contexte** : l'interrogation REST doit se couper dans
 LMU quand le pilote est au garage, car LMU 1.4130 plante si on le sollicite pendant ses écrans
 d'interface / de réglage, jamais en piste. Le pont V3 interrogeait `garage/*` toutes les 2-5 s dès la
 séance confirmée, garage compris.

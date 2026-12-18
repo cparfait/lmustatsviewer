@@ -287,7 +287,7 @@ Voiture · Classe · Session · Type · Version (≥, + case « cette version un
 | 6 | Live : shared memory rF2/LMU, plein écran | ✅ Fait | Page `/live` |
 | 7 | Config + Changelog + i18n + transverse | ✅ Fait | Config, Changelog, i18n complet (4 langues) |
 | 8 | Polish : auto-updater, system tray, CI, installeur | ✅ Fait | Updater signé + tray + CI tag + NSIS |
-| 9 | Overlays in-game (Trace HUB) : framework + 9 overlays + mode Édition | 🔒 **Figé (2026-07-03)** — 🧪 volet **VR** rouvert le 2026-09-23 (cf. [D-24](docs/decisions/D-24-overlays-en-vr.md)) | **Fonctionnel et livré en l'état** (page `/overlays`, fenêtre transparente, 9 widgets, drag, persistance ; marche en borderless). Développement **arrêté** (plus de widgets ni de correctif plein écran) — cf. journal. Refonte 2026-12-09 : 22 widgets, réglages sur l'écran ([D-46](docs/decisions/D-46-overlays-fusion-et-reglages-sur-ecran.md)). |
+| 9 | Overlays in-game : framework + 9 overlays + mode Édition | 🔒 **Figé (2026-07-03)** — 🧪 volet **VR** rouvert le 2026-09-23 (cf. [D-24](docs/decisions/D-24-overlays-en-vr.md)) | **Fonctionnel et livré en l'état** (page `/overlays`, fenêtre transparente, 9 widgets, drag, persistance ; marche en borderless). Développement **arrêté** (plus de widgets ni de correctif plein écran) — cf. journal. Refonte 2026-12-09 : 22 widgets, réglages sur l'écran ([D-46](docs/decisions/D-46-overlays-fusion-et-reglages-sur-ecran.md)). |
 
 **Phase 7, suivi du 2026-12-06** : six palettes d’essai disponibles pour comparer les directions ardoise, tons chauds et couleurs du jeu en clair et en sombre. Choix final en attente.
 

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light" data-app-theme="lmu-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>Tableau de bord | LMU Stats Viewer</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icon-32.png?v=76">
+<link rel="stylesheet" href="/assets/site.css?v=99">
+<link rel="stylesheet" href="/assets/css/cris.css?v=1">
+<script src="/assets/boot.js?v=80"></script>
+</head>
+<body class="adm">
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="LMU Stats Viewer">
+      <svg class="brand-wordmark" width="154" height="32" viewBox="21 14 327 68" aria-hidden="true" focusable="false">
+        <use class="brand-monogram" href="/assets/lmu-wordmark.svg#monogram"></use>
+        <use href="/assets/lmu-wordmark.svg#lettering"></use>
+      </svg>
+    </a>
+    <span class="adm-title">Tableau de bord</span>
+    <div class="adm-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="theme">Thème</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="logout" hidden>Se déconnecter</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="wrap adm-gate" id="gate" hidden>
+    <h1>Accès réservé</h1>
+    <p class="adm-error" id="gateError" role="alert" hidden></p>
+    <p class="lead">Seul le compte Steam de l'administrateur peut ouvrir cette page.</p>
+    <a class="btn btn-primary btn-lg" href="/api/v1/cris/login">Se connecter avec Steam</a>
+  </section>
+  <div class="wrap adm-page" id="page" hidden></div>
+  <p class="wrap adm-loading" id="loading" role="status">Chargement…</p>
+</main>
+<div class="adm-tip" id="tip" role="status" hidden></div>
+<noscript><p class="wrap">Cette page a besoin de JavaScript.</p></noscript>
+<script src="/assets/js/cris.js?v=1"></script>
+</body>
+</html>

@@ -7,10 +7,11 @@ import { pgDb } from "./db.js";
 import { purgeDemo, seedDemo } from "./demo.js";
 import { deleteInstall } from "./ingest.js";
 import { steamHashOf } from "./steam.js";
-import { globalStats } from "./stats.js";
+import { appVersions, globalStats } from "./stats.js";
 
 const HELP = `Commandes :
   stats                     chiffres globaux
+  versions                  version de l'app de chaque joueur du classement
   homonyms                  installations signalées comme homonymes
   hide-install <id>         masque une installation (bannissement silencieux)
   unhide-install <id>       annule le masquage
@@ -40,6 +41,8 @@ async function run(): Promise<unknown> {
   switch (cmd) {
     case "stats":
       return globalStats(db);
+    case "versions":
+      return appVersions(db);
     case "homonyms":
       return db.query(
         "select id, tag, display_name, created_at from installs where homonym order by created_at",

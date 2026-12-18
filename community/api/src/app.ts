@@ -32,6 +32,7 @@ import {
   type IngestOptions,
   type Install,
 } from "./ingest.js";
+import { mountAdmin } from "./adminweb.js";
 import { avatarImage, steamAvatarFetcher, type AvatarFetcher } from "./avatar.js";
 import { RateLimiter, type Limit } from "./ratelimit.js";
 import { SteamGuard, confirmSteam, finishSteam, pickLang, pollSteam, startSteam, steamReturnPage, verifyWithSteam, type SteamVerifier } from "./steam.js";
@@ -129,6 +130,8 @@ export interface AppOptions {
    * pour les tests et la pile locale (`REQUIRE_STEAM=0`), jamais en production.
    */
   requireSteam?: boolean;
+  /** SteamID64 autorisés sur `/cris` (`ADMIN_STEAM_IDS`). Vide = pas de page d'administration. */
+  adminSteamIds?: string[];
   /** Journal d'une ligne par requête (JSON). Par défaut : stdout. */
   log?: (line: Record<string, unknown>) => void;
 }
@@ -442,6 +445,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const r = await pollSteam(db, id.data);
     c.header("Cache-Control", "no-store");
     return c.json(r);
+  });
+
+  // ── Page d'administration (lecture seule, compte Steam déclaré) ─────────────
+  mountAdmin(v1, db, {
+    ids: opts.adminSteamIds ?? [],
+    publicUrl,
+    verify: steamVerify,
+    limitLogin: limit("steam", clientIp),
+    limitRead: limit("read", clientIp),
   });
 
   // ── Lectures publiques (agrégats uniquement) ─────────────────────────────
@@ -786,6 +798,16 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       await next();
       if ((c.res.headers.get("content-type") ?? "").startsWith("text/html")) c.header("Cache-Control", "no-cache");
     });
+    // Administration : la page ne contient aucune donnée (elle les demande à l'API après
+    // connexion). Absente sans administrateur déclaré, jamais indexée.
+    const adminPage = serveStatic<Env>({ root: opts.siteDir, path: "cris.html" });
+    const admin: MiddlewareHandler<Env> = async (c, next) => {
+      if (!opts.adminSteamIds?.length) return c.notFound();
+      c.header("X-Robots-Tag", "noindex, nofollow");
+      return adminPage(c, next);
+    };
+    app.get("/cris", admin);
+    app.get("/cris.html", admin);
     app.use("/*", serveStatic({ root: opts.siteDir }));
   }
 

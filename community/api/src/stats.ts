@@ -573,3 +573,44 @@ export async function driverProfile(db: Db, tag: string) {
   out.sort((a, b) => a.top_pct - b.top_pct);
   return { name: inst.name, tag: inst.tag, homonym: inst.homonym, country: inst.country, avatar: inst.avatar, combos: out };
 }
+
+export interface AppVersionRow {
+  driver: string | null;
+  tag: string;
+  anonymous: boolean;
+  /** Version de l'app à son dernier envoi (une mise à jour sans envoi depuis ne se voit pas). */
+  app_version: string;
+  last_sent: string;
+  last_seen: string;
+  first_sent: string;
+  sessions: number;
+  country: string | null;
+  /** A envoyé au moins une session sur 7 / 30 jours. */
+  sent_7d: boolean;
+  sent_30d: boolean;
+}
+
+/** Version de l'app de chaque joueur du classement, les plus récemment vus d'abord (administration). */
+export async function appVersions(db: Db): Promise<{ versions: { app_version: string; drivers: number; active_7d: number }[]; drivers: AppVersionRow[] }> {
+  const rows = await db.query<AppVersionRow & { active: boolean }>(
+    `select i.display_name as driver, i.tag, i.anonymous, l.app_version, l.sent::text as last_sent,
+            i.last_seen_at::date::text as last_seen, n.first_sent::text as first_sent, n.sessions,
+            i.nationality as country, n.last_at > now() - interval '7 days' as sent_7d,
+            n.last_at > now() - interval '30 days' as sent_30d, i.last_seen_at > now() - interval '7 days' as active
+     from installs i
+     join (select distinct on (install_id) install_id, app_version, received_at::date as sent
+           from sessions where status <> 'hidden' order by install_id, received_at desc, id desc) l on l.install_id = i.id
+     join (select install_id, count(*)::int as sessions, min(received_at)::date as first_sent, max(received_at) as last_at
+           from sessions where status <> 'hidden' group by 1) n on n.install_id = i.id
+     where not i.hidden
+     order by i.last_seen_at desc`,
+  );
+  const by = new Map<string, { app_version: string; drivers: number; active_7d: number }>();
+  for (const r of rows) {
+    const v = by.get(r.app_version) ?? { app_version: r.app_version, drivers: 0, active_7d: 0 };
+    v.drivers++;
+    if (r.active) v.active_7d++;
+    by.set(r.app_version, v);
+  }
+  return { versions: [...by.values()].sort((a, b) => b.drivers - a.drivers), drivers: rows.map(({ active: _, ...r }) => r) };
+}

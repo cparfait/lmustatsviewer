@@ -217,9 +217,19 @@ modifiée (on en ajoute une).
 
 ## Administration / modération
 
+**Page `/cris`** (D-95) : graphiques d'activité, versions de l'app, liste des joueurs. Lecture seule, ouverte par
+connexion Steam aux comptes déclarés dans `.env`, puis `docker compose up -d api` :
+
+```sh
+ADMIN_STEAM_IDS=7656119…          # SteamID64, séparés par des virgules ; vide = pas de page (404)
+```
+
+Les actions restent en ligne de commande :
+
 ```sh
 docker compose exec api node dist/api/src/admin.js help
 docker compose exec api node dist/api/src/admin.js stats
+docker compose exec api node dist/api/src/admin.js versions             # version de l'app de chaque joueur
 docker compose exec api node dist/api/src/admin.js homonyms
 docker compose exec api node dist/api/src/admin.js hide-install <id>     # bannissement silencieux
 docker compose exec api node dist/api/src/admin.js hide-session <session_key>

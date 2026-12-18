@@ -3,6 +3,23 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (administration) — Page `/cris` : graphiques et liste des joueurs (D-95)
+
+- ✅ Demande de Cris. Page du site (pas de l'app), à l'adresse `/cris` et non `/admin`, ouverte par connexion Steam aux seuls `ADMIN_STEAM_IDS`. `adminweb.ts`, `cris.html`, `cris.js`, `cris.css`.
+- ✅ Joueurs actifs (dont nouveaux), versions, total et sessions par jour / semaine / mois ; heures de présence ; parc de versions, téléchargements GitHub, dernière visite ; circuits, voitures, pays ; liste triable avec recherche et filtres.
+- ✅ Serveur 105 / 0 (dont 4 nouveaux : accès, rejeu, autre compte, calculs), typage OK. Page vue au navigateur avec des joueurs inventés : clair, sombre, mobile, clavier, nom piégé.
+- ⚠️ Ni commitée ni déployée. Jamais vue avec les vraies données, ni avec la vraie connexion Steam.
+
+📋 Prochaine étape : mettre le SteamID64 de Cris dans `ADMIN_STEAM_IDS` (`.env` du serveur), déployer, ouvrir `/cris`.
+
+### 2026-12-18 (administration) — Version de l'app de chaque joueur
+
+- ✅ Demande de Cris. Commande `admin.js versions` (`appVersions`, `stats.ts`) : version au dernier envoi de chaque joueur, total par version, actifs sur 7 jours.
+- ✅ Relevé du 18/12 (lecture seule, 184 joueurs) : 1.0.9 109, 1.0.10 62, 1.0.8 7, 1.0.7 3, 1.2.0 2, bêta 1. Liste nominative hors git (`docs/prive/`).
+- ✅ Serveur 101 / 0, typage OK. ⚠️ Commande non commitée ni déployée.
+
+📋 Prochaine étape : voir la page `/cris` ci-dessus.
+
 ### 2026-12-18 (Coach IA) — Ta course face à la communauté (D-93)
 
 - ✅ Demande de Cris : « Fais la comparaison ». `ai/context/community-race.ts` : conso, usure et arrêts de la séance face aux autres pilotes (même voiture ; arrêts : même classe), verdict calculé par l'app, joint au contexte d'après-course. D-93, point 10.
@@ -11,7 +28,9 @@
 - ✅ App 34 972 / 0, Rust `community` 16 / 0, typage OK. Base de Cris : mêmes valeurs dans l'app et dans l'envoi.
 - ⚠️ Pas essayé avec un vrai modèle ni un vrai serveur : la section reste vide tant que 3 pilotes n'ont pas envoyé leurs données sur le tracé.
 
-📋 Prochaine étape : déployer le serveur **avant** la 1.2.1 (migrations 11 et 12), puis relire une réponse du Coach IA avec la section remplie.
+- ✅ Poussé, puis déployé à la demande de Cris (18/12 22:05, `deploy.sh`, version `f9b15be`, API « healthy ») : migrations 11 et 12 en place, `GET /combos/race` répond (vide pour l'instant), `POST /measures` sans jeton → 401, 184 pilotes et 81 870 séances intacts, FAQ à jour.
+
+📋 Prochaine étape : lancer une synchro depuis l'app de développement et vérifier que les données de course arrivent ; puis relire une réponse du Coach IA avec la section remplie.
 
 ### 2026-12-18 (ingénieur) — Chiffres attendus dès le premier tour, mesures en direct partagées (D-93)
 

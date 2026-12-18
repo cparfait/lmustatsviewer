@@ -73,6 +73,19 @@ export async function steamHashOf(db: Db, steamId64: string): Promise<string> {
   return createHmac("sha256", await steamSecret(db)).update(steamId64).digest("hex");
 }
 
+/** Page de connexion officielle de Steam, qui reviendra sur `returnTo`. */
+export function steamLoginUrl(publicUrl: string, returnTo: string): string {
+  const q = new URLSearchParams({
+    "openid.ns": OPENID_NS,
+    "openid.mode": "checkid_setup",
+    "openid.return_to": returnTo,
+    "openid.realm": publicUrl,
+    "openid.identity": SELECT_ID,
+    "openid.claimed_id": SELECT_ID,
+  });
+  return `${STEAM_OPENID}?${q}`;
+}
+
 /** Commence une connexion : URL Steam à ouvrir + identifiant secret à interroger. */
 export async function startSteam(db: Db, mode: SteamMode, installId: string | null, publicUrl: string) {
   await db.query("delete from steam_logins where created_at < now() - interval '1 hour'");
@@ -82,15 +95,7 @@ export async function startSteam(db: Db, mode: SteamMode, installId: string | nu
     "insert into steam_logins (poll_hash, state, mode, install_id) values ($1, $2, $3, $4)",
     [sha256(pollId), state, mode, installId],
   );
-  const q = new URLSearchParams({
-    "openid.ns": OPENID_NS,
-    "openid.mode": "checkid_setup",
-    "openid.return_to": returnUrl(publicUrl, state),
-    "openid.realm": publicUrl,
-    "openid.identity": SELECT_ID,
-    "openid.claimed_id": SELECT_ID,
-  });
-  return { state, login: { url: `${STEAM_OPENID}?${q}`, poll_id: pollId, expires_in: TTL_MS / 1000 } };
+  return { state, login: { url: steamLoginUrl(publicUrl, returnUrl(publicUrl, state)), poll_id: pollId, expires_in: TTL_MS / 1000 } };
 }
 
 /**
@@ -160,7 +165,7 @@ export async function finishSteam(
   const mode = await modeOf(db, state);
   let confirmKey: string | undefined;
   const outcome = await finishOutcome(db, state, avatars, async () => {
-    const steamId = await assertedSteamId(query, state, publicUrl, verify);
+    const steamId = await assertedSteamId(query, returnUrl(publicUrl, state), verify);
     if (!steamId || guard.sameOrigin(state, ip)) return steamId;
     confirmKey = guard.hold(state, steamId);
     return "confirm";
@@ -177,14 +182,14 @@ export async function confirmSteam(db: Db, key: string, avatars: AvatarFetcher |
 }
 
 /** SteamID64 de l'assertion, confirmée par Steam ; `null` si elle n'est pas valable. */
-async function assertedSteamId(query: Record<string, string>, state: string, publicUrl: string, verify: SteamVerifier): Promise<string | null> {
+export async function assertedSteamId(query: Record<string, string>, returnTo: string, verify: SteamVerifier): Promise<string | null> {
   const params = Object.fromEntries(Object.entries(query).filter(([k]) => k.startsWith("openid.")));
   const m = CLAIMED_ID.exec(params["openid.claimed_id"] ?? "");
   const shapeOk =
     m != null &&
     params["openid.mode"] === "id_res" &&
     params["openid.op_endpoint"] === STEAM_OPENID &&
-    params["openid.return_to"] === returnUrl(publicUrl, state);
+    params["openid.return_to"] === returnTo;
   return m && shapeOk && (await verify(params).catch(() => false)) ? m[1] : null;
 }
 

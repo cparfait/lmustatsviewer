@@ -154,6 +154,21 @@ export function run(): void {
     const gar2 = sim([{ t: 100 }, { t: 100 }, { t: 100 }, { t: 100, pit: [[90, 115]] }, { t: 100, garage: true }, { t: 100 }]);
     ok(measured(gar2).length === 0 && gar2.some((e) => e.kind === "skipped" && e.garage), "passage fini au garage : ignoré");
 
+    // Arrêt sous neutralisation : pas de chiffre (rythme du peloton faussé).
+    {
+      const tr = new PitLaneTracker();
+      const evs: PitLaneEvent[] = [];
+      let lap = 0;
+      for (let i = 0; i <= 5000; i++) {
+        const et = i * 0.1;
+        lap = Math.floor(et / 100);
+        const inPits = et >= 340 && et < 370;
+        const e = tr.push({ et, inPits, inGarage: false, caution: et >= 300 && et < 400, speedKmh: 60, totalLaps: lap });
+        if (e) evs.push(e);
+      }
+      ok(measured(evs).length === 0 && evs.some((e) => e.kind === "skipped"), "arrêt sous drapeau jaune : non mesuré");
+    }
+
     // Aucun passage aux stands → rien.
     eq(sim([{ t: 100 }, { t: 100 }, { t: 100 }]).length, 0, "pas d'arrêt → aucun événement");
     approx(referenceLap([100, 101, 99, 130])!, 100, 1e-9, "tour normal : tour lent écarté, médiane");

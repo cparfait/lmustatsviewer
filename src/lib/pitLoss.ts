@@ -9,8 +9,8 @@
  *   temps à l'arrêt = voiture immobile (< 2 km/h) dans la voie
  *   temps de voie = perte totale − temps à l'arrêt
  *
- * Tour normal = médiane des 5 derniers tours propres (sans stands ni garage, hors
- * premier tour de la séance, pas plus de 7 % au-dessus du plus rapide d'entre eux).
+ * Tour normal = médiane des 5 derniers tours propres (sans stands, garage ni
+ * neutralisation, hors premier tour de la séance, pas plus de 7 % au-dessus du plus rapide d'entre eux).
  *
  * Pourquoi l'horloge et pas autre chose (vérifié sur les données du jeu, 18/12/2026) :
  * - la distance sur le tour vaut **0 dans la voie** (télémétrie LMU enregistrée) :
@@ -48,6 +48,8 @@ export interface PitLaneSample {
   inPits: boolean;
   /** Dans son box du garage (Échap, retour au stand). */
   inGarage: boolean;
+  /** Neutralisation (drapeau jaune sur tout le circuit, voiture de sécurité) : facultatif. */
+  caution?: boolean;
   /** Vitesse (km/h) ; `NaN` si la télémétrie manque. */
   speedKmh: number;
   totalLaps: number;
@@ -103,6 +105,8 @@ export class PitLaneTracker {
   private lapStart = -1;
   private lapPits = false;
   private lapGarage = false;
+  private lapCaution = false;
+  private chainCaution = false;
   private clean: number[] = [];
   private chain: Chain | null = null;
   private chainBroken = false;
@@ -114,6 +118,8 @@ export class PitLaneTracker {
     this.lapStart = -1;
     this.lapPits = false;
     this.lapGarage = false;
+    this.lapCaution = false;
+    this.chainCaution = false;
     this.clean = [];
     this.chain = null;
     this.chainBroken = false;
@@ -134,6 +140,7 @@ export class PitLaneTracker {
       this.lapStart = -1;
       this.chain = null;
       this.chainBroken = false;
+      this.chainCaution = false;
       this.inLane = s.inPits;
       return null;
     }
@@ -155,6 +162,7 @@ export class PitLaneTracker {
     }
     if (s.inPits) this.lapPits = true;
     if (s.inGarage) this.lapGarage = true;
+    if (s.caution) this.lapCaution = true;
 
     // ── Passage de la ligne ──
     if (s.totalLaps > prev.totalLaps) {
@@ -164,12 +172,14 @@ export class PitLaneTracker {
         if (this.chain) event = { kind: "skipped", garage: true };
         this.chain = null;
         this.chainBroken = false;
+        this.chainCaution = false;
       } else if (this.lapPits || this.chain) {
         if (this.chain) {
           if (known) this.chain.laps.push(lapTime);
           else this.chainBroken = true;
+          if (this.lapCaution) this.chainCaution = true;
         }
-      } else if (known && prev.totalLaps >= 1) {
+      } else if (known && prev.totalLaps >= 1 && !this.lapCaution) {
         // Tour propre (le premier tour de la séance n'est jamais représentatif).
         this.clean.push(lapTime);
         if (this.clean.length > REF_LAPS) this.clean.shift();
@@ -179,8 +189,11 @@ export class PitLaneTracker {
         const c = this.chain;
         this.chain = null;
         if (this.chainBroken) event = null;
+        // Sous neutralisation, tout le peloton ralentit : la perte n'est pas comparable.
+        else if (this.chainCaution) event = { kind: "skipped", garage: false };
         else event = this.settle(c);
         this.chainBroken = false;
+        this.chainCaution = false;
       }
       // Blocs en attente : chiffrés dès qu'un tour normal existe.
       const ref = referenceLap(this.clean);
@@ -192,6 +205,7 @@ export class PitLaneTracker {
       this.lapStart = s.et;
       this.lapPits = s.inPits;
       this.lapGarage = s.inGarage;
+      this.lapCaution = !!s.caution;
     }
     return event;
   }

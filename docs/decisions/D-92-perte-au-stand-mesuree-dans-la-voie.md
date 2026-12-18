@@ -1,16 +1,24 @@
-# D-92 — Perte au stand mesurée directement dans la voie (2026-12-18)
+# D-92 — Perte au stand mesurée à l'horloge de la séance (2026-12-18)
 
-**Décidé le 2026-12-18 par le mainteneur** (« Mesure directe »), après le retour d'un testeur : 3-4 arrêts
-(carburant/VE, pneus, simple passage), rien d'appris.
+**Décidé le 2026-12-18 par le mainteneur** (« Mesure directe », puis « il faut que ça soit bon à 100 % »),
+après le retour d'un testeur : 3-4 arrêts (carburant/VE, pneus, simple passage), rien d'appris.
 
 1. **Avant.** Perte = S3 du tour d'entrée + S1 du tour de sortie − meilleurs secteurs. Il fallait un tour
-   propre avant, le tour de sortie bouclé ; un arrêt sur deux était raté s'ils s'enchaînaient ; sans tour
+   propre avant et le tour de sortie bouclé ; un arrêt sur deux était raté s'ils s'enchaînaient ; sans tour
    propre, valeurs fausses ; aucun message en cas d'échec.
-2. **Maintenant** (`src/lib/pitLoss.ts`, `PitLaneTracker`) : entre l'entrée et la sortie de la voie,
-   temps à l'arrêt = voiture sous 2 km/h ; temps de voie = temps dans la voie − arrêt − temps normal sur la
-   même distance, lu sur le profil temps / distance du dernier tour propre (≤ 107 % du meilleur tour
-   propre) ; perte totale = voie + arrêt. Plus besoin du menu du jeu pour séparer voie et arrêt.
-3. **Sans tour propre**, l'arrêt est noté en attente et chiffré au premier tour propre (6 au plus).
-4. **Garde-fous.** Voie entre 3 et 90 s ; passage par le garage ignoré sans message ; perte totale
-   au-delà de 150 s (réparations) : seul le temps de voie est gardé.
-5. **Messages** dans l'app : mesurée (perte et voie), notée en attente, ou non mesurée.
+2. **Vérifié sur les données du jeu** : dans la télémétrie enregistrée par LMU (`UserData/Telemetry/*.duckdb`,
+   Sebring), la distance sur le tour **vaut 0 dans la voie** : rien ne peut se fonder sur la position. Dans
+   les résultats (Spa, 08/06/2026), le temps du tour de sortie manque (« --.---- ») alors que l'horloge le donne.
+3. **Maintenant** (`src/lib/pitLoss.ts`, `PitLaneTracker`) : les tours touchés par la voie sont chronométrés à
+   l'horloge de la séance au passage de la ligne. Perte = Σ tours touchés − nombre × tour normal ; tour normal =
+   médiane des 5 derniers tours propres (sans stands, garage ni neutralisation, hors premier tour, ≤ 107 % du plus
+   rapide). Temps à l'arrêt = voiture sous 2 km/h ; temps de voie = perte − arrêt. Vérifié sur Monza (26/10/2025) :
+   124,01 + 179,83 − 2 × 112,05 = 79,7 s.
+4. **Arrêts enchaînés** : un bloc de tours touchés, temps de voie partagé entre ses arrêts. **Sans tour propre**,
+   le bloc attend le premier (6 au plus).
+5. **Rien de faux plutôt qu'un chiffre douteux** : garage pendant le bloc, neutralisation (phase 6), horloge
+   interrompue, vitesse inconnue, voie hors 3-90 s → pas de valeur. Perte > 150 s (réparations) : seul le temps
+   de voie est gardé.
+6. **Limite assumée** : le « tour normal » est une estimation (médiane de tes tours), à ± quelques dixièmes ;
+   le tour de sortie pneus froids compte dans la perte, comme en vrai.
+7. **Messages** dans l'app : mesurée (perte et voie), notée en attente, ou non mesurée.

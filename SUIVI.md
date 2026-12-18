@@ -141,7 +141,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-89 | Notes de version courtes, par thème, même format dans l'app, sur GitHub et sur le site, contrôlé par un test (2026-12-17) | [D-89-notes-de-version-courtes.md](docs/decisions/D-89-notes-de-version-courtes.md) |
 | D-90 | Coach en direct : chiffres remplis au moment de parler, trois conseils aux pédales, mémoire par circuit, remarques spontanées de l'IA coupées par défaut (2026-12-17) | [D-90-coach-ia-en-direct.md](docs/decisions/D-90-coach-ia-en-direct.md) |
 | D-91 | Partage de setups actif avec le partage de classement, plus d'option à part (2026-12-18) | [D-91-partage-de-setups-avec-le-classement.md](docs/decisions/D-91-partage-de-setups-avec-le-classement.md) |
-| D-92 | Perte au stand mesurée directement dans la voie, à chaque arrêt, sans tour de référence avant (2026-12-18) | [D-92-perte-au-stand-mesuree-dans-la-voie.md](docs/decisions/D-92-perte-au-stand-mesuree-dans-la-voie.md) |
+| D-92 | Perte au stand mesurée à l'horloge de la séance sur les tours touchés par l'arrêt, à chaque arrêt, même enchaînés (2026-12-18) | [D-92-perte-au-stand-mesuree-dans-la-voie.md](docs/decisions/D-92-perte-au-stand-mesuree-dans-la-voie.md) |
 
 ---
 

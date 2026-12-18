@@ -414,12 +414,9 @@ a.pill { text-decoration: none; }
 /* Offrir un café (même jaune que l'app) */
 .btn-coffee { display: inline-flex; align-items: center; gap: 6px; background: #FFDD00; color: #0A0E1A !important; font-weight: 700; border: 0; }
 .btn-coffee:hover { background: #FFCC00; }
-/* Discord : bouton à la couleur de Discord (#5865F2) avec son logo ; lien du pied de page avec le logo. */
-.discord-btn { display: inline-flex; align-items: center; gap: 10px; background: #5865F2; color: #fff !important; border: 0; }
-.discord-btn:hover { background: #4752C4; color: #fff; }
-/* Accueil : même forme que le bouton YouTube (rectangle à contour blanc), fond Discord. */
-.acc-final .acc-btn.ghost.discord-btn { background: #5865F2; }
-.acc-final .acc-btn.ghost.discord-btn:hover { background: #4752C4; }
+/* Discord : logo Discord (#5865F2) devant le texte, bouton inchangé ; même chose dans le pied de page. */
+.discord-btn { display: inline-flex; align-items: center; gap: 10px; }
+.discord-btn .discord-logo { color: #5865F2; }
 .discord-link { display: inline-flex; align-items: center; gap: 7px; }
 .discord-link .discord-logo { color: #5865F2; width: 18px; height: 14px; }
 .discord-logo { flex: none; }

@@ -98,12 +98,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "strategy",
             text: {
-              en: "Pit loss: measured in the pit lane on every stop, even back-to-back stops with no clean lap before.",
-              fr: "Perte au stand : mesurée dans la voie à chaque arrêt, même enchaînés et sans tour propre avant.",
-              es: "Pérdida en boxes: medida en el pit lane en cada parada, incluso seguidas y sin vuelta limpia antes.",
-              de: "Boxenverlust: bei jedem Stopp in der Boxengasse gemessen, auch bei Stopps direkt hintereinander.",
-              it: "Perdita ai box: misurata in corsia box a ogni sosta, anche consecutive e senza un giro pulito prima.",
-              pt: "Perda no pit: medida no pit lane em cada parada, mesmo seguidas e sem volta limpa antes.",
+              en: "Pit loss: now learned on every stop, even back-to-back stops with no clean lap before.",
+              fr: "Perte au stand : apprise à chaque arrêt, même enchaînés et sans tour propre avant.",
+              es: "Pérdida en boxes: se aprende en cada parada, incluso seguidas y sin vuelta limpia antes.",
+              de: "Boxenverlust: wird bei jedem Stopp gelernt, auch bei Stopps direkt hintereinander.",
+              it: "Perdita ai box: appresa a ogni sosta, anche consecutive e senza un giro pulito prima.",
+              pt: "Perda no pit: aprendida em cada parada, mesmo seguidas e sem volta limpa antes.",
             },
           },
         ],

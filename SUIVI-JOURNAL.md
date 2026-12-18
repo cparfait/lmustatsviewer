@@ -9,7 +9,7 @@
 - ✅ Vu au navigateur (serveur local, `community-site`) : accueil, page Setups et pied de page.
 - ✅ Déployé (18/12 20:21, `deploy.sh`, version `bf2b3c7+modifié`, API « healthy ») ; lien présent en ligne sur `/`, `/setups.html` et `site.js?v=101`. Seules ces modifications du site étaient en attente dans `community/`.
 
-- ✅ Puis, demande de Cris : boutons Discord à la couleur de Discord (#5865F2) avec le logo (accueil, page Setups), logo aussi dans le pied de page. Accueil : forme gardée (rectangle à contour blanc, comme YouTube), fond violet. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=97`, `site.js?v=102`. Vu au navigateur, pas encore déployé.
+- ✅ Puis, demande de Cris : logo Discord (#5865F2) sur les boutons Discord (accueil, page Setups) et dans le pied de page. Fond violet essayé puis abandonné (« laisse comme ça finalement ») : boutons inchangés, seul le logo s'ajoute. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=98`, `site.js?v=102`. Vu au navigateur, pas encore déployé.
 
 📋 Prochaine étape : déployer le site (boutons Discord).
 
@@ -29,11 +29,13 @@
 - ✅ Diagnostic, rien de modifié. `PitLossTracker` (`pitLoss.ts`) : perte = S3 du tour d'entrée + S1 du tour de sortie − meilleurs secteurs ; résultat seulement quand le tour de sortie est bouclé, sans aucun message en cas d'échec. Simulation (copie du module) : un arrêt en course → 73,8 s, juste ; arrêts enchaînés → un sur deux seulement ; sans tour propre (garage puis arrêts) → 10 et 16,8 s, faux (les meilleurs secteurs de `live.rs` comptent aussi les tours passés par les stands). Résultats LMU de Cris : le jeu donne bien S3 d'entrée et S1 de sortie.
 - ℹ️ Le « Pit lane » du widget Arrêt au stand demande en plus la durée d'arrêt lue dans le menu du jeu (pont REST, `laneLossFrom`) : sans elle, il reste vide même si la perte totale est mesurée.
 
-- ✅ Cris : « Mesure directe ». **D-92** : `pitLoss.ts` réécrit (`PitLaneTracker`) : temps dans la voie − temps immobile (< 2 km/h) − temps normal sur la même distance (profil du dernier tour propre, ligne franchie comprise) ; perte = voie + arrêt. Sans tour propre, arrêts gardés en attente et chiffrés au premier tour propre. Garage ignoré ; perte > 150 s : seul le temps de voie est gardé (`recordPitLoss` accepte une perte `null`). Ne dépend plus du menu du jeu pour séparer voie et arrêt.
-- ✅ `usePitLoss.ts` rebranché ; messages : mesurée (perte et voie), notée en attente, non mesurée (`live.pitLaneMeasured`, `pitLossPending`, `pitLossSkipped`, 10 langues). Ancienne mesure par secteurs et ses tests retirés.
-- ✅ Tests `spotter.suite` (simulation) : arrêt de 30 s → voie 15 s, perte 45 s ; simple passage → 15 s ; garage puis trois arrêts enchaînés → en attente puis chiffrés ; garage ignoré. Typage OK, app 34 784 / 0.
+- ✅ Cris : « Mesure directe ». Première version (temps normal lu sur la distance du tour) **abandonnée** après « il faut que ça soit bon à 100 % » : vérifié dans la télémétrie enregistrée par LMU (`UserData/Telemetry/*.duckdb`, Sebring), la distance sur le tour vaut **0 dans la voie**.
+- ✅ **D-92** (réécrite) : `pitLoss.ts` (`PitLaneTracker`) chronomètre à l'horloge de la séance les tours touchés par la voie ; perte = Σ − nombre × tour normal (médiane des 5 derniers tours propres, hors stands, garage, neutralisation et premier tour, ≤ 107 % du plus rapide) ; arrêt = temps sous 2 km/h ; voie = perte − arrêt. Arrêts enchaînés : un bloc, voie partagée. Sans tour propre : en attente du premier. Pas de valeur si garage, neutralisation (phase 6), horloge interrompue, vitesse inconnue ou voie hors 3-90 s ; perte > 150 s : voie seule (`recordPitLoss` accepte une perte `null`). Ne dépend ni du menu du jeu ni du temps au tour du jeu (absent du tour de sortie à Spa le 08/06).
+- ✅ Validé sur des courses réelles (résultats du jeu) : Monza 26/10/2025 → 124,01 + 179,83 − 2 × 112,05 = 79,7 s ; Spa 08/06/2026 → 36,3 s. Tests `spotter.suite` : ces deux courses, ligne hors de la voie, garage puis trois arrêts enchaînés, arrêts dos à dos, garage, neutralisation.
+- ✅ `usePitLoss.ts` rebranché ; messages : mesurée, en attente, non mesurée (`live.pitLaneMeasured`, `pitLossPending`, `pitLossSkipped`, 10 langues). Ancienne mesure par secteurs et ses tests retirés.
+- ✅ Autres outils (demande de Cris) : comparatif dans `docs/prive/COMPARATIFS.md` (hors git). Un outil concurrent suit la même famille de méthode (tours chronométrés contre tours propres, neutralisation exclue) : exclusion de la neutralisation reprise ici.
 - ✅ Changelog : entrée **1.2.1** (`dev: true`), une ligne « Corrigé » (6 langues).
-- ℹ️ Non essayé en jeu. Hypothèse à vérifier : `lap_dist` du joueur suit la piste dans la voie des stands (sinon temps normal faux, valeur rejetée hors 3-90 s).
+- ℹ️ Non essayé en jeu.
 
 📋 Prochaine étape : essai en jeu (un arrêt en course, puis arrêts enchaînés en essais) et envoi d'une bêta au testeur. Rien de commité.
 

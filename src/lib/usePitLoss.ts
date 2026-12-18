@@ -60,6 +60,8 @@ export function usePitLoss() {
           et: sess.session_time,
           inPits: me.in_pits,
           inGarage: !!(data.player_in_garage_stall || me.in_garage),
+          // Phase 6 : drapeau jaune sur tout le circuit (voiture de sécurité comprise).
+          caution: sess.game_phase === 6,
           speedKmh: data.telemetry?.speed_kmh ?? Number.NaN,
           totalLaps: p.total_laps,
         });

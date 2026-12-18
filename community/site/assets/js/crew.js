@@ -69,7 +69,7 @@
     var id = ++seq;
     if (!ctx) ctx = new AC();
     if (ctx.state === "suspended") ctx.resume();
-    load("/assets/audio/" + voiceLang() + "-" + who + ".mp3").then(function (buf) {
+    load("/assets/audio/" + voiceLang() + "-" + who + ".mp3?v=2").then(function (buf) {
       if (id !== seq) return;
       var src = ctx.createBufferSource(), analyser = ctx.createAnalyser();
       var hp = filter("highpass", 250), lp = filter("lowpass", 4200);

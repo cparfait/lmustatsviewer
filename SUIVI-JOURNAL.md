@@ -10,7 +10,14 @@
 - ✅ Vérifié : le hook compile avec le `makensis` de Tauri ; sur ce poste, test de détection seul : ancienne clé → vide, nouvelle → `"C:\Program Files (x86)\LMU_Stats_Viewer\unins000.exe"`. Désinstallation réelle non lancée.
 - ✅ Changelog 1.2.0, « Corrigé » : ligne Installation (5 langues).
 
-📋 Prochaine étape : Cris relance un installeur 1.2 (fabriqué avec ce hook) en interactif : la question « Ancienne version détectée » doit apparaître, puis la 0.9.3 disparaître de la liste après confirmation Windows. Puis release `v1.2.0` comme prévu ci-dessous.
+- ✅ Accord de Cris : `main` poussé (`272bf5f`), tag `v1.2.0` déplacé de `b74c4d5` vers `272bf5f` (annoté), nouvelle fabrication « Release » lancée. L'ancienne (run 50336059927, ancien tag, 39 min) annulée à sa demande ; aucun brouillon laissé.
+- ✅ **Bêta fabriquée** : build LOCAL non signé, `src-tauri/target/release/bundle/nsis/LMU Stats Viewer_1.2.0-beta.2_x64-setup.exe` (101 Mo, sha256 `8b19306e940f2797993536fe27f4b70c4251270ccd6ce60da12f221b0e5ead94`). Version lue sur l'installeur et le programme : 1.2.0-beta.2. `installer.nsi` inclut le `hooks.nsi` corrigé. Erreur de signature finale attendue (pas de clé privée en local). Fichiers de version remis à 1.2.0 (`git checkout`). Tests non relancés (seuls le hook et le changelog ont changé depuis la beta.1). Installeur ni ouvert ni installé par l'assistant.
+
+- ✅ Essayé par Cris (« ça fonctionne ») : la 1.2.0-beta.2 lancée à la main propose bien de désinstaller la 0.9.3, qui disparaît. Refait après réinstallation de la 0.9.3 : idem.
+- ✅ Essayé par Cris, 1.0.10 → 1.2.0-beta.2 (« tout fonctionne ») : données reprises, fenêtre des nouveautés et choix de l'ingénieur. Un essai précédent avait montré l'écran d'accueil (aucune config trouvée) : données supprimées à la désinstallation de la beta, pas par la V1 (son désinstalleur ne touche que `Roaming\LMU_Stats_Viewer`).
+- ℹ️ Depuis la session Claude, `AppData\Roaming\com.cparfait.lmustatsviewer` montre une copie privée (virtualisation de l'app Claude, journal arrêté au 17/12 en v1.0.11) : ne pas s'en servir pour juger l'app installée.
+
+📋 Prochaine étape : finir la release `v1.2.0` (CI « Release » sur `272bf5f`, brouillon, notes, publication), `release:announce`, site redéployé. Pour mémoire, le test fait : 1.2.0-beta.2 lancée à la main (double-clic, pas la mise à jour auto) : la question « Ancienne version détectée » doit apparaître, puis la 0.9.3 disparaître de la liste après confirmation Windows. Puis release `v1.2.0` comme prévu ci-dessous.
 
 ### 2026-12-18 (sortie 1.2) — Voix publiées en version 2, extraits refaits, sortie de la 1.2
 
@@ -23,7 +30,13 @@
 - ℹ️ Extraits du site (fr, en, es, de, it, pt) faits avec les anciennes voix : non refaits.
 - ✅ Premier essai du tag `v1.2.0` : CI rouge avant l'installeur (« checks » et « rust »). Cause : `catalog.suite.ts` importait `OFFICIAL_TRACKS` de `community/api/src/stats` (commit 86ef679), ce qui faisait compiler `community/api` (module `pg`) par `tsc -b`, absent de la CI de l'app ; en local, `community/node_modules` masquait le défaut. Le test lit maintenant la liste comme texte. `tsc -b` OK, app 34 782 / 0. Aucune release créée : tag supprimé et reposé sur le dernier commit (overlays de l'autre session compris, 7ab0275).
 
-📋 Prochaine étape : release `v1.2.0` (tag, CI, brouillon, notes, publication), `release:announce`, site redéployé ; Cris : vidéo YouTube en public puis posts.
+- ✅ Deuxième construction annulée en cours : une autre session a déplacé le tag `v1.2.0` sur 272bf5f (installeur : détecte la 0.9.3 et propose de la désinstaller). Troisième construction verte (contrôles, Rust, communauté, installeur signé).
+- ✅ **1.2.0 publiée** le 18/12 à 18 h 34 (Cris : « fait la publication de la v1.2 ») : https://github.com/cparfait/lmustatsviewer/releases/tag/v1.2.0, marquée « Latest » ; `.exe` (106 Mo), `.sig`, `latest.json` (1.2.0, signature présente). Notes : `scripts/release-notes.mjs 1.2.0` (6 langues) + bloc « Installation Windows » de la CI.
+- ✅ `release:announce -- --yes` : ancien dépôt `lmustatsviewer/lmustatsviewer` (`version.json`, `version_dev.json`) et `latest_version` d'ici passés à 1.2.0 (e6fbb07, poussé).
+- ✅ Site redéployé (`2026-12-18_1835 e6fbb07`) : plus de bandeau « Bientôt en V1.2 », boutons de téléchargement vers l'installeur 1.2.0.
+- ℹ️ Non faits : captures du site avec l'app publiée (`RELEASE.md` §A.6), extraits du site fr/en/es/de/it/pt avec les nouvelles voix.
+
+📋 Prochaine étape : Cris passe la vidéo YouTube CO_eGw2xpOc en public, puis poste les annonces de `docs/releases/ANNONCES-1.2.md` (Discord, forum LMU, OverTake). Supprimer l'ancienne vidéo WvUChEpK9Rw depuis le compte « Christophe PARFAIT ».
 
 ### 2026-12-18 (voix pour la 1.2) — Toutes les voix à 850 étapes ou plus, nouvelles versions retenues
 

@@ -9,13 +9,18 @@ import { section, eq, ok } from "../assert";
 import { courseName, matchesUnofficial, pickCarModel, unofficialLast } from "@/lib/staticData";
 import { wheelSlugFor } from "@/lib/steeringWheels";
 import { tracksInQuestion } from "@/lib/ai/context/general-context";
-import { OFFICIAL_TRACKS } from "../../../../../community/api/src/stats";
+// Liste du serveur lue comme texte : l'importer ferait compiler tout `community/api` (module `pg`)
+// par `tsc -b`, absent de la CI de l'app.
+const OFFICIAL_TRACKS: string[] = [
+  ...(readFileSync("community/api/src/stats.ts", "utf8").match(/export const OFFICIAL_TRACKS = \[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g),
+].map((m) => m[1]);
 
 export function run(): void {
   const cars = JSON.parse(readFileSync("public/data/cars.json", "utf8")).cars;
   const circuits = JSON.parse(readFileSync("public/data/circuits.json", "utf8"));
 
   section("Catalogue : circuits non officiels");
+  ok(OFFICIAL_TRACKS.length >= 15, `liste des circuits officiels lue (${OFFICIAL_TRACKS.length})`);
   const isMod = (x: string) => matchesUnofficial(x, circuits.unofficial);
   for (const x of ["Nordschleife3", "Nordschleife3 24H Nurburgring", "Nurburgring 24h", "Mount Panorama (Bathurst)"]) ok(isMod(x), `${x} : non officiel`);
   for (const x of [...OFFICIAL_TRACKS, ...circuits.circuits]) ok(!isMod(x), `${x} : officiel`);

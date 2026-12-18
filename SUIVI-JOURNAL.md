@@ -12,6 +12,7 @@
 - ✅ Annonces 1.2 (`ANNONCES-1.2.md`) : vidéo `CO_eGw2xpOc`, « quatre nouvelles langues » au lieu du seul portugais. Bandeaux « Bientôt en V1.2 » retirés du site (`index.html`), à déployer à la publication.
 - ℹ️ Paquets de phrases Piper : non refaits, `PIPER_PACKS` est vide dans `assets.rs` (rien n'est téléchargé par l'app).
 - ℹ️ Extraits du site (fr, en, es, de, it, pt) faits avec les anciennes voix : non refaits.
+- ✅ Premier essai du tag `v1.2.0` : CI rouge avant l'installeur (« checks » et « rust »). Cause : `catalog.suite.ts` importait `OFFICIAL_TRACKS` de `community/api/src/stats` (commit 86ef679), ce qui faisait compiler `community/api` (module `pg`) par `tsc -b`, absent de la CI de l'app ; en local, `community/node_modules` masquait le défaut. Le test lit maintenant la liste comme texte. `tsc -b` OK, app 34 782 / 0. Aucune release créée : tag supprimé et reposé sur le dernier commit (overlays de l'autre session compris, 7ab0275).
 
 📋 Prochaine étape : release `v1.2.0` (tag, CI, brouillon, notes, publication), `release:announce`, site redéployé ; Cris : vidéo YouTube en public puis posts.
 

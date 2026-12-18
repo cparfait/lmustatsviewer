@@ -39,6 +39,8 @@ type Phase = "braking" | "mid" | "exit";
 export interface StudioProps {
   /** Étiquette d'un virage détecté : numéro du circuit (« T8-9 »), le même que dit l'ingénieur. */
   cornerName: (n: number) => string;
+  /** Même virage avec son nom devant : « Tosa (T7) ». */
+  cornerTitle: (n: number) => string;
   meta: TelemetryMeta;
   refMeta: TelemetryMeta | null;
   data: TelemetryChannelData;
@@ -628,7 +630,7 @@ export function TelemetryStudio(p: StudioProps) {
         {cur?.corner && (
           <div className={cn(glass, "p-3 text-xs")}>
             <div className="flex items-center gap-2">
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">{p.cornerName(cur.corner.n)}</span>
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">{p.cornerTitle(cur.corner.n)}</span>
               {p.dominantPhase(cur.corner.phaseLoss) && (
                 <span className="font-semibold">{t(`telemetry.phase_${p.dominantPhase(cur.corner.phaseLoss)}`)}</span>
               )}
@@ -834,7 +836,7 @@ export function TelemetryStudio(p: StudioProps) {
                             className="rounded-lg border border-border/60 p-2 text-left text-xs hover:bg-accent/40"
                           >
                             <div className="flex items-center">
-                              <span className="font-bold text-primary">{p.cornerName(z.n)}</span>
+                              <span className="font-bold text-primary">{p.cornerTitle(z.n)}</span>
                               <span className="ml-auto font-mono font-semibold text-red-500">{sign(z.timeLost)} s</span>
                             </div>
                             <ul className="mt-1 space-y-0.5 text-muted-foreground">

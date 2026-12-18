@@ -17,6 +17,9 @@ import { classSolidColor } from "@/lib/staticData";
 import { route } from "@/lib/engineer/router";
 import atlanta from "../../../../../src-tauri/src/data/tracks/michelin_raceway_road_atlanta.json";
 import longBeach from "../../../../../src-tauri/src/data/tracks/grand_prix_of_long_beach.json";
+import lemansTrack from "../../../../../src-tauri/src/data/tracks/circuit_de_la_sarthe.json";
+import { circuitCorners } from "@/lib/engineer/cornerVoice";
+import { citedCorner } from "@/lib/engineer/cornerMute";
 import spaTrack from "../../../../../src-tauri/src/data/tracks/circuit_de_spa_francorchamps_endurance.json";
 import lagunaTrack from "../../../../../src-tauri/src/data/tracks/weathertech_raceway_laguna_seca.json";
 import interlagosTrack from "../../../../../src-tauri/src/data/tracks/aut_dromo_jos_carlos_pace.json";
@@ -327,6 +330,24 @@ export function run(): void {
     eq(officialCornerLabels("WeatherTech Raceway Laguna Seca", lag.pts, lag.dists).length, 11, "Laguna Seca : 11 placés");
     const inter = bundled(interlagosTrack as unknown as Record<string, [number, number]>);
     eq(officialCornerLabels("Autódromo José Carlos Pace", inter.pts, inter.dists).length, 12, "Interlagos : 12 placés");
+    eq(officialCornerLabels("Autódromo José Carlos Pace", inter.pts, inter.dists).find((l) => l.n === "10")?.name, "Bico de Pato", "Interlagos : noms des virages");
+    // Le Mans : pas de numéro officiel, mais les noms de l'ACO à leur place.
+    const lm = bundled(lemansTrack as unknown as Record<string, [number, number]>);
+    const mans = circuitCorners(["Circuit de la Sarthe"], lm.pts, lm.dists, 13640);
+    approx(mans.find((c) => c.name === "Arnage")?.dist ?? 0, 10170, 40, "Le Mans : Arnage à sa place");
+    eq(new Set(mans.map((c) => c.name).filter(Boolean)).size, 11, "Le Mans : les 11 noms posés");
+    // Question sur un virage : le nom et le numéro désignent le même endroit.
+    const interC = circuitCorners(["Autódromo José Carlos Pace"], inter.pts, inter.dists, 4273);
+    for (const [lang, byName, byNum] of [["fr", "je perds quoi au bico de pato", "je perds quoi au virage 10"], ["en", "how am i at bico de pato", "how am i in turn 10"], ["de", "was ist mit bico de pato", "was ist in kurve 10"], ["es", "y en bico de pato", "y en la curva 10"], ["it", "e al bico de pato", "e alla curva 10"], ["pt", "e no bico de pato", "e na curva 10"], ["nl", "en bij bico de pato", "en in bocht 10"]]) {
+      const a = citedCorner(byName, lang, interC);
+      const b = citedCorner(byNum, lang, interC);
+      ok(a?.corners[0]?.n === "10" && b?.corners[0]?.dist === a.corners[0].dist, `${lang} : nom et numéro = même virage`);
+    }
+    eq(citedCorner("combien de tours d essence", "fr", interC), null, "aucun virage cité");
+    eq(citedCorner("et a tosa", "fr", interC), null, "nom d'un autre circuit : ignoré");
+    eq(citedCorner("et au virage 42", "fr", interC)?.corners.length, 0, "numéro inconnu : liste vide");
+    eq(citedCorner("comment je suis a arnage", "fr", mans)?.corners[0]?.name, "Arnage", "Le Mans : par le nom");
+    ok(circuitCorners(["Circuit inconnu"], lm.pts, lm.dists, 13640).every((c) => c.name === null), "circuit inconnu : numéros seuls");
     for (const c of CORNER_TABLE) {
       const placed = c.corners.filter((k) => k.at != null).map((k) => k.at as number);
       ok(placed.every((d, i) => d < c.measuredM && (i === 0 || d > placed[i - 1])), `${c.match[0]} : positions dans l'ordre du tour`);
@@ -335,6 +356,17 @@ export function run(): void {
       eq(cornerTableFor(variant), null, `${variant} : pas la fiche du grand tracé`);
     eq(cornerTableFor("Silverstone Grand Prix Circuit - ELMS")?.corners[0].n, "9", "Silverstone ELMS : départ avant Copse");
     eq(cornerTableFor("Silverstone Grand Prix Circuit - WEC")?.corners[0].n, "1", "Silverstone WEC : départ avant Abbey");
+    const senses = (name: string) => cornerTableFor(name)?.corners.map((c) => (c.dir === 1 ? "G" : c.dir === -1 ? "D" : "-")).join("");
+    eq(senses("Indianapolis Road Course"), "DGDDGDGDGDDDGD", "Indianapolis : sens de la carte officielle");
+    eq(senses("Sebring International Raceway"), "GDGDGDDDGDGDDGDDD", "Sebring : 17 placés, 5 à gauche, 15 à droite (carte IMSA)");
+    eq(cornerTableFor("Daytona International Speedway Road Course")?.corners.find((c) => c.name === "Le Mans Chicane")?.n, "7", "Daytona : la chicane est le virage 7 (briefing IMSA)");
+    eq(senses("Watkins Glen International"), "DDGDDGDGDDGGD", "Watkins Glen : carte IMSA");
+    eq(cornerTableFor("Watkins Glen Short"), null, "Watkins Glen court : pas la fiche du grand tracé");
+    eq(cornerTableFor("Paul Ricard - ELMS")?.corners.length, 15, "Paul Ricard ELMS : 15");
+    eq(cornerTableFor("Paul Ricard - 1A-V2")?.corners.map((c) => c.n).join(" "), "1 2 3 4 5 6 7 10 11 12 13 14 15", "Paul Ricard sans chicane : 8 et 9 sautés (carte SRO)");
+    eq(cornerTableFor("Paul Ricard - 1A-V2-Short"), null, "Paul Ricard court : aucune fiche");
+    eq(senses("Fuji Speedway"), "DDGDDGDDDDG-D-GD", "Fuji : 16 virages, 13 à droite");
+    eq(cornerTableFor("Fuji Speedway Classic"), null, "Fuji Classic : pas la fiche du tracé actuel");
     eq(cornerTableFor("Indianapolis Road Course")?.corners.length, 14, "Indianapolis : 14");
     eq(cornerTableFor("Autodromo Nazionale Monza")?.corners.length, 11, "Monza : 11");
     eq(cornerTableFor("Circuit de la Sarthe"), null, "Le Mans écarté (pas de numérotation officielle)");

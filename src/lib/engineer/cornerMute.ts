@@ -17,7 +17,7 @@
  * (garde de la file vocale, `mutedCornerStore.ts`).
  */
 
-import { CORNER_TABLE } from "@/data/cornerNames";
+import { CORNER_LANDMARKS, CORNER_TABLE } from "@/data/cornerNames";
 import { detectTrackCorners, officialCornerLabels } from "@/lib/trackCorners";
 import type { Pt } from "@/lib/trackMapGeom";
 import { latinRx, latinize } from "@/lib/latinize";
@@ -150,7 +150,7 @@ const SHORT_NO = new Set(["prima", "le mans", "cota", "sunset"]);
 /** Nom dit (sans accents) → nom officiel, les plus longs d'abord. */
 const SPOKEN_NAMES: [string, string][] = (() => {
   const out = new Map<string, string>(Object.entries(NICKNAMES));
-  for (const c of CORNER_TABLE.flatMap((tbl) => tbl.corners)) {
+  for (const c of [...CORNER_TABLE, ...CORNER_LANDMARKS].flatMap((tbl) => tbl.corners)) {
     if (!c.name) continue;
     const full = fold(c.name);
     out.set(full, c.name);
@@ -276,6 +276,29 @@ const lng = (lang: string) => {
   const l = (lang || "en").slice(0, 2).toLowerCase();
   return l in CORNER_WORD ? l : "en";
 };
+
+/**
+ * Virage cité dans une question, par son numéro (« au virage 7 », « turn 10a ») ou par
+ * son nom (« à Tosa ») : les repères du circuit qu'il désigne. `null` = aucun virage cité ;
+ * liste vide = numéro absent de ce circuit. Un nom d'un autre circuit est ignoré.
+ */
+export function citedCorner<T extends { n: string; name: string | null }>(norm: string, lang: string, list: readonly T[]): { said: string; corners: T[] } | null {
+  const l = lng(lang);
+  let n = ` ${dutchOrdinals(slavicOrdinals(norm, l), l)} `;
+  if (l === "ru" || l === "pl") for (const [re, name] of SLAVIC_NAMES) n = n.replace(re, name);
+  for (const [said, name] of SPOKEN_NAMES) {
+    if (!n.includes(` ${said} `)) continue;
+    const corners = list.filter((c) => c.name === name);
+    if (corners.length) return { said: name, corners };
+  }
+  const word = CORNER_WORD[l];
+  const num =
+    new RegExp(`\\b${word} (?:(?:n|no|numero|number|nummer|nr|num|nomer|numer)\\s)?(\\d{1,2}[ab]?)(?![a-z0-9])`).exec(n) ??
+    new RegExp(`\\b(\\d{1,2})(?:e|eme|er|ere|st|nd|rd|th|o|a|te|ten| m| go| y| ym)? ${word}\\b`).exec(n);
+  if (!num || !list.length) return null;
+  const at = num[1].toUpperCase();
+  return { said: at, corners: list.filter((c) => c.n.toUpperCase() === at) };
+}
 
 /**
  * Commande « virage muet » dans un texte normalisé (`router.normalize`), ou null.

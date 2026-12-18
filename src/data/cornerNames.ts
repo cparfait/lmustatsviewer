@@ -16,14 +16,12 @@
  * Écartés (2026-10-16) :
  * - Circuit de la Sarthe : l'ACO ne numérote pas les virages (sections
  *   nommées seulement), les numérotations T1..Tn des sites tiers se contredisent ;
- * - Fuji : 17 virages pour le circuit (6 gauches, 11 droites), 16 pour la F1, et
- *   aucune carte numérotée : le tracé ne départage pas ;
- * - Watkins Glen : la fiche officielle donne les rayons, pas les numéros du tracé long ;
- * - Circuit Paul Ricard : numérotation du circuit non séquentielle sur le tracé
- *   du jeu (T8/T9 sautés), variante « V2 » ambiguë.
+ * Endurance d'abord : le nombre de virages du dossier de presse WEC 2026 est le nôtre à Imola,
+ * Interlagos, COTA, Lusail, Barcelone et Bahreïn (2025). Seul écart : Spa, 20 pour le WEC,
+ * 19 ici (F1), sans carte numérotée du WEC ; nos numéros sont ceux du briefing des 24 Heures de Spa (GT3) et de la carte FIA 2025.
  * Partiels (numéro seul quand le rattachement numéro → nom n'est pas officiel) :
  * Sebring, Interlagos, Imola (carte du circuit : 21 virages, ≠ F1 : 19),
- * Daytona (numéros NASCAR.com, propriétaire du circuit ; seul nom IMSA gardé).
+ * Daytona (numéros IMSA).
  * Long Beach : numéros seuls (noms de sponsors annuels). Numéros seuls (aucun nom officiel) : Lusail,
  * Road Atlanta, Barcelone (noms de sponsors sans source officielle).
  */
@@ -95,6 +93,7 @@ export const CORNER_TABLE: CornerTable[] = [
     ),
     sources: [
       "https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs",
+      "https://www.gt-world-challenge-europe.com/documents/notice/8367/Briefing+Notes+Spa+24Hrs.pdf",
       "https://www.spa-francorchamps.be/en/news/96_the-corners-of-the-spa-francorchamps-circuit",
     ],
   },
@@ -201,7 +200,7 @@ export const CORNER_TABLE: CornerTable[] = [
     exclude: ["short"],
     corners: place(
       seq(Array.from({ length: 16 }, () => null)),
-      "R775 L1098 R1340 R1765 R1860 L2195 R2640 - - L3250 - R3785 R3935 R4240 L4505 R4982",
+      "R775 L1098 R1340 R1765 R1860 L2195 R2640 L2788 R2970 L3250 - R3785 R3935 R4240 L4505 R4982",
     ),
     sources: [
       "https://www.fia.com/system/files/decision-document/2025_qatar_grand_prix_-_event_notes_-_circuit_map._pit_lane_drawing_emergency_exits_map_ers_battery_containment_area_red_zones_map.pdf",
@@ -209,6 +208,7 @@ export const CORNER_TABLE: CornerTable[] = [
   },
   {
     // ACO (numéros explicites), IMSA, circuit ; Fangio « entre 8 et 9 » → numéros seuls.
+    // Sens et places : carte officielle IMSA 2025 et tracé du jeu.
     match: ["sebring"],
     lengthKm: 6.019,
     measuredM: 5820,
@@ -233,7 +233,7 @@ export const CORNER_TABLE: CornerTable[] = [
         "Le Mans Curve",
         "Sunset Bend",
       ]),
-      "L525 - L928 - R1135 - R1980 - - R2753 L2910 - R3267 L3720 L4020 R4250 R5420",
+      "L525 R775 L928 R998 L1119 R1234 R1980 R2117 L2453 R2753 L2910 R3070 R3267 L3720 R4020 R4250 R5420",
     ),
     sources: [
       "https://www.24h-lemans.com/en/news/12-hours-of-sebring-legendary-race-track-6374",
@@ -242,7 +242,7 @@ export const CORNER_TABLE: CornerTable[] = [
     ],
   },
   {
-    // Numéros FIA (15) ; noms seulement là où une source officielle les numérote.
+    // Numéros FIA (15) ; noms numérotés un par un par Mercedes F1.
     match: ["interlagos", "carlospace", "josecarlospace"],
     lengthKm: 4.309,
     measuredM: 4273,
@@ -250,25 +250,26 @@ export const CORNER_TABLE: CornerTable[] = [
       seq([
         "S do Senna",
         "S do Senna",
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
+        "Curva do Sol",
+        "Descida do Lago",
+        "Descida do Lago",
+        "Ferradura",
+        "Ferradura",
+        "Laranjinha",
+        "Pinheirinho",
+        "Bico de Pato",
+        "Mergulho",
         "Junção",
-        null,
-        null,
-        null,
+        "Café",
+        "Subida dos Boxes",
+        "Arquibancadas",
       ]),
       "L383 R475 L610 L1435 L1585 R2080 R2150 R2372 L2500 R2768 L2970 L3270 - - -",
     ),
     sources: [
       "https://www.fia.com/sites/default/files/decision-document/2022%20Brazilian%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map,%20Pit%20Lane%20Drawing%20and%20Red%20Zone.pdf",
       "https://www.formula1.com/en/latest/article/need-to-know-brazil.2txdrfSt3S8ekYIGkS6QOK",
+      "https://www.mercedesamgf1.com/news/how-the-interlagos-corners-got-their-names",
     ],
   },
   {
@@ -284,24 +285,24 @@ export const CORNER_TABLE: CornerTable[] = [
   },
   {
     // Carte officielle du circuit (« Tracciato auto », 2025) : 21 virages.
-    // Noms gardés seulement là où le rattachement est sans ambiguïté.
+    // Noms écrits sur cette même carte, à côté des virages qu'ils désignent.
     match: ["imola", "enzoedino"],
     lengthKm: 4.909,
     measuredM: 4901,
     corners: place(
       seq([
         null,
-        null,
-        null,
-        null,
-        null,
-        null,
+        "Variante Tamburello",
+        "Variante Tamburello",
+        "Variante Tamburello",
+        "Variante Villeneuve",
+        "Variante Villeneuve",
         "Tosa",
         null,
         "Piratella",
         null,
-        null,
-        null,
+        "Acque Minerali",
+        "Acque Minerali",
         null,
         "Curva Gresini",
         "Curva Gresini",
@@ -368,27 +369,29 @@ export const CORNER_TABLE: CornerTable[] = [
     ],
   },
   {
-    // Carte officielle GPLB : 1 à 11 (noms de sponsors non retenus).
+    // Carte officielle GPLB : 1 à 11 (noms de sponsors non retenus) ; fontaine et épingle : IndyCar.
     match: ["longbeach"],
     lengthKm: 3.167,
     measuredM: 3187,
     corners: place(
-      seq(Array.from({ length: 11 }, () => null)),
+      seq([null, "Fountain", "Fountain", null, null, null, null, null, null, null, "Hairpin"]),
       "L732 R910 - R1055 R1212 L1645 - R1900 R2543 L2722 R2815",
     ),
-    sources: ["https://gplb.com/circuit-map"],
+    sources: ["https://gplb.com/circuit-map", "https://www.indycar.com/News/2024/04/04-19-Rossi-TrackWalk-LB"],
   },
   {
-    // Tracé IMSA 1 à 12 (NASCAR.com) ; « Le Mans Chicane » (IMSA, 2022) = 9-10.
+    // Briefing IMSA 2026 : la Le Mans Chicane est le virage 7 entier (NASCAR la compte 9-10) et
+    // les virages de l'ovale gardent leurs noms « Speedway ». Places : tracé du jeu.
     match: ["daytona"],
     lengthKm: 5.729,
     measuredM: 5734,
     corners: place(
-      seq([null, null, null, null, null, null, null, null, "Le Mans Chicane", "Le Mans Chicane", null, null]),
-      "L465 - R960 L1450 R1805 L2225 - - - - - -",
+      seq([null, null, "International Horseshoe", null, null, null, "Le Mans Chicane"]),
+      "L465 - R960 L1450 R1805 L2225 R3895",
     ),
     sources: [
       "https://www.nascar.com/news-media/2020/08/12/daytona-road-course-turn-by-turn-analysis/",
+      "https://imsa.results.alkamelcloud.com/Results_NoticeBoard/26-2026/02_Rolex%2024%20-%20Daytona%20International%20Speedway/09_Briefing%20Photos/01_IWSC%20DRIVER%20BRIEFING.pdf",
       "https://www.imsa.com/news/2022/01/28/chicanes-at-daytona-le-mans-renamed-in-symbol-of-unity/",
     ],
   },
@@ -430,6 +433,113 @@ export const CORNER_TABLE: CornerTable[] = [
     sources: [
       "https://www.fiawec.com/en/news/two-weeks-until-portimao-the-track-explained/7613",
       "https://global.honda/en/F1/circuit/autodromo-internacional-do-algarve/",
+    ],
+  },
+  {
+    // Carte officielle IMSA 2025 : 11 virages, 5 / 5A / 5B pour l'Inner Loop et le Carousel.
+    // Places et sens : tracé du jeu, dont la ligne de départ n'est pas sûre (d'où `maxShiftM`).
+    match: ["watkinsglen"],
+    lengthKm: 5.552,
+    measuredM: 5406,
+    maxShiftM: 250,
+    exclude: ["short"],
+    corners: place(
+      ["1", "2", "3", "4", "5", "5A", "5B", "6", "7", "8", "9", "10", "11"].map((n) => ({ n, name: null })),
+      "R355 R740 L985 R1255 R1900 L2020 R2295 L2835 R3300 R3975 L4270 L4720 R4985",
+    ),
+    sources: [
+      "https://imsa.results.alkamelcloud.com/Results_NoticeBoard/25_2025/14_Watkins%20Glen%20International/01_Event%20Maps.pdf",
+    ],
+  },
+  {
+    // Tracé ELMS avec chicane : 15 virages (jeu et Honda), Signes = 10. Places et sens : tracé du jeu.
+    match: ["ricardelms"],
+    lengthKm: 5.842,
+    measuredM: 5798,
+    corners: place(
+      seq([null, null, null, null, null, null, null, null, null, "Signes", null, null, null, null, null]),
+      "L650 R781 R1332 L1412 R1518 R1655 L1841 L2957 R3022 R3911 R4501 L4840 R4941 L5374 R5470",
+    ),
+    sources: ["https://global.honda/en/F1/circuit/circuit-paul-ricard/"],
+  },
+  {
+    // Sans chicane (« 1aV2 » de la carte SRO) : les numéros 8 et 9, ceux de la chicane, sont sautés.
+    match: ["paulricard1a"],
+    lengthKm: 5.771,
+    measuredM: 5758,
+    exclude: ["short"],
+    corners: place(
+      ["1", "2", "3", "4", "5", "6", "7", "10", "11", "12", "13", "14", "15"].map((n) => ({ n, name: n === "10" ? "Signes" : null })),
+      "L651 R782 R1332 L1413 R1519 R1655 L1842 R3871 R4466 L4799 R4900 L5334 R5430",
+    ),
+    sources: [
+      "https://www.gt-world-challenge-europe.com/documents/notice/8148/Team+Manager+&+Briefing+Presentation+Paul+Ricard.pdf",
+    ],
+  },
+  {
+    // Noms : plan officiel du circuit, qui appelle aussi un virage « 13 ». Les autres numéros en
+    // découlent : 16 virages au WEC, 6 gauches et 10 droites. 12 et 14 : pas de place sûre.
+    match: ["fujispeedway"],
+    lengthKm: 4.563,
+    measuredM: 4536,
+    exclude: ["classic"],
+    corners: place(
+      seq(["TGR", null, "Coca-Cola", "100R", "100R", "Advan", "300R", "300R", "300R", "Dunlop", "Dunlop", "Dunlop", null, "GR Supra", "GR Supra", "Panasonic"]),
+      "R789 R985 L1345 R1600 R1769 L2032 R2290 R2420 R2570 R2866 L2916 - R3139 - L3422 R3690",
+    ),
+    sources: [
+      "https://www.fsw.tv/freeinfo/pdf-cms/SF_test_map.pdf",
+      "https://www.fiawec.com/assets/fileuploads/5d/8a/5d8a3c3596e5d.pdf",
+      "https://press.fiawec.com/assets/fileuploads/69/f3/69f36281048a5.pdf",
+    ],
+  },
+];
+
+/**
+ * Noms seuls, pour les circuits SANS numérotation officielle : le numéro reste celui
+ * de l'ordre du tour, le nom s'y ajoute quand un virage du bon sens se trouve à sa
+ * place. Positions relevées sur le tracé appris dans le jeu.
+ */
+export const CORNER_LANDMARKS: CornerTable[] = [
+  {
+    // Noms et ordre : ACO ; chicanes 1 et 2 = celles des Hunaudières. La Maison Blanche et le Raccordement ne sont pas placés.
+    match: ["sarthe", "lemans"],
+    lengthKm: 13.626,
+    measuredM: 13640,
+    exclude: ["mulsanne"],
+    corners: place(
+      [
+        "Courbe Dunlop",
+        "Chicane Dunlop",
+        "Chicane Dunlop",
+        "Esses de la Forêt",
+        "Esses de la Forêt",
+        "Tertre Rouge",
+        "Chicane 1",
+        "Chicane 1",
+        "Chicane 1",
+        "Chicane 2",
+        "Chicane 2",
+        "Chicane 2",
+        "Mulsanne",
+        "Indianapolis",
+        "Indianapolis",
+        "Arnage",
+        "Virages Porsche",
+        "Virages Porsche",
+        "Virages Porsche",
+        "Virages Porsche",
+        "Virages Porsche",
+        "Chicane Ford",
+        "Chicane Ford",
+        "Chicane Ford",
+        "Chicane Ford",
+      ].map((name) => ({ n: "", name })),
+      "R630 L830 R910 L1470 R1590 R1910 R4050 L4110 R4230 L6010 R6090 L6210 R7730 R9670 L9850 R10170 R11530 L11790 L11990 R12230 L12390 L13250 R13310 L13390 R13450",
+    ),
+    sources: [
+      "https://www.24h-lemans.com/en/news/a-tough-yet-exhilarating-circuit-49101",
+      "https://www.24h-lemans.com/en/news/24-hours-of-le-mans-the-legendary-spots-on-the-circuit-de-la-sarthe-19372",
     ],
   },
 ];

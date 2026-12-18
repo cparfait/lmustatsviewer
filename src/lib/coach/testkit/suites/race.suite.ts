@@ -626,7 +626,7 @@ function coexistAndCorners() {
   eq(nearestCorner(list, 340, 5000)?.n, "1", "repère le plus proche");
   eq(nearestCorner(list, 20, 5000)?.n, "19", "à travers la ligne");
   eq(nearestCorner(list, 2000, 5000), null, "trop loin : rien");
-  eq(spokenCorner(list[0]), "1, La Source", "numéro et nom");
+  eq(spokenCorner(list[0]), "La Source", "le nom seul quand il existe (choix de Cris, 2026-12-18)");
   eq(spokenCorner(list[1]), "19", "numéro seul");
   // Bug relevé en comparant aux repères d'un autre outil : « carlos pace »
   // contient « spa » → Interlagos prenait la fiche de Spa.

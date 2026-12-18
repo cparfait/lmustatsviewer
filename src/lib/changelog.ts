@@ -96,6 +96,17 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "added",
         items: [
           {
+            theme: "engineer",
+            text: {
+              en: "Corner names: the engineer says the real name (Tosa, Arnage…), or the number if there is none. Ask him about a corner by name or number.",
+              fr: "Noms de virages : l'ingénieur dit le vrai nom (Tosa, Arnage…), sinon le numéro. Interroge-le sur un virage par son nom ou son numéro.",
+              es: "Nombres de curvas: el ingeniero dice el nombre real (Tosa, Arnage…) o, si no hay, el número. Pregúntale por nombre o por número.",
+              de: "Kurvennamen: Der Ingenieur nennt den echten Namen (Tosa, Arnage…), sonst die Nummer. Frag ihn nach Name oder Nummer.",
+              it: "Nomi delle curve: l'ingegnere dice il nome vero (Tosa, Arnage…), altrimenti il numero. Chiedigli di una curva per nome o numero.",
+              pt: "Nomes das curvas: o engenheiro diz o nome real (Tosa, Arnage…) ou, se não houver, o número. Pergunte pelo nome ou pelo número.",
+            },
+          },
+          {
             theme: "strategy",
             text: {
               en: "Community race data: pit loss, fuel and tyre wear from other drivers when you have none yet. Sent with leaderboard sharing.",
@@ -117,6 +128,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               pt: "Combustível, energia e pneus: resposta desde a primeira volta com seus treinos ou a comunidade, e o engenheiro diz a origem.",
             },
           },
+          {
+            theme: "coach",
+            text: {
+              en: "AI Coach after a race, with sharing on: your fuel use, tyre wear and pit stops compared with other drivers in the same car.",
+              fr: "Coach IA après une course, si tu partages : ta conso, ton usure et tes arrêts comparés aux autres pilotes sur la même voiture.",
+              es: "Coach IA tras una carrera, si compartes: tu consumo, tu desgaste y tus paradas comparados con otros pilotos del mismo coche.",
+              de: "KI-Coach nach dem Rennen, bei aktivem Teilen: Verbrauch, Reifenverschleiß und Stopps im Vergleich mit anderen Fahrern im gleichen Auto.",
+              it: "Coach IA dopo la gara, se condividi: consumi, usura e soste confrontati con gli altri piloti sulla stessa auto.",
+              pt: "Coach IA após a corrida, se você compartilha: seu consumo, desgaste e paradas comparados com outros pilotos no mesmo carro.",
+            },
+          },
         ],
       },
       {
@@ -131,17 +153,6 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Setups teilen: aktiv, sobald das Ranglisten-Teilen aktiv ist, ohne eigenen Schalter. Nichts wird ohne deinen Klick auf Teilen veröffentlicht.",
               it: "Condivisione setup: attiva appena lo è la classifica condivisa, senza opzione a parte. Nulla parte senza il tuo clic su Condividi.",
               pt: "Compartilhar setups: ativo assim que o ranking compartilhado estiver, sem opção separada. Nada é publicado sem seu clique em Compartilhar.",
-            },
-          },
-          {
-            theme: "coach",
-            text: {
-              en: "AI Coach after a race, with sharing on: your fuel use, tyre wear and pit stops compared with other drivers in the same car.",
-              fr: "Coach IA après une course, si tu partages : ta conso, ton usure et tes arrêts comparés aux autres pilotes sur la même voiture.",
-              es: "Coach IA tras una carrera, si compartes: tu consumo, tu desgaste y tus paradas comparados con otros pilotos del mismo coche.",
-              de: "KI-Coach nach dem Rennen, bei aktivem Teilen: Verbrauch, Reifenverschleiß und Stopps im Vergleich mit anderen Fahrern im gleichen Auto.",
-              it: "Coach IA dopo la gara, se condividi: consumi, usura e soste confrontati con gli altri piloti sulla stessa auto.",
-              pt: "Coach IA após a corrida, se você compartilha: seu consumo, desgaste e paradas comparados com outros pilotos no mesmo carro.",
             },
           },
         ],

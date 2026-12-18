@@ -713,13 +713,16 @@ export function TelemetryView() {
   }, [data, lap, cornerRef.ref, detectedCorners]);
   // Numéros du circuit (les mêmes que l'ingénieur et la carte Live), lus sur le GPS du tour.
   const cornerNames = useMemo(() => {
-    if (!data) return new Map<number, string>();
+    if (!data) return { short: new Map<number, string>(), full: new Map<number, string>() };
     const ch = (n: string) => data.channels.find((c) => c.name === n)?.values[0] ?? [];
     const outline = gpsOutline(ch("GPS Latitude"), ch("GPS Longitude"), data.dist);
     const lapLen = data.dist[data.dist.length - 1] ?? 0;
-    return cornerLabels(corners, cornersFromLap([meta?.info.track_layout, meta?.info.track], outline, lapLen), lapLen);
+    const circuit = cornersFromLap([meta?.info.track_layout, meta?.info.track], outline, lapLen);
+    return { short: cornerLabels(corners, circuit, lapLen), full: cornerLabels(corners, circuit, lapLen, true) };
   }, [data, corners, meta]);
-  const cornerName = (n: number) => cornerNames.get(n) ?? `T${n}`;
+  const cornerName = (n: number) => cornerNames.short.get(n) ?? `T${n}`;
+  /** Nom devant quand il existe : « Tosa (T7) », pour retrouver ce que dit l'ingénieur. */
+  const cornerTitle = (n: number) => cornerNames.full.get(n) ?? `T${n}`;
   const freezeCorners = () => {
     if (!data || lap === null || !meta) return;
     const why = referenceRefusal(detectedCorners, data.dist, { valid: meta.laps.find((l) => l.lap === lap)?.valid });
@@ -1049,6 +1052,7 @@ export function TelemetryView() {
     return (
       <TelemetryStudio
         cornerName={cornerName}
+        cornerTitle={cornerTitle}
         meta={meta}
         refMeta={refMeta}
         data={data}
@@ -1425,7 +1429,7 @@ export function TelemetryView() {
                           ? "border-[#ef4444]/50 text-[#ef4444] hover:bg-accent/60"
                           : "border-border text-muted-foreground hover:bg-accent/60"
                     )}
-                    title={focus ? t("telemetry.cornerZoomFocus") : undefined}
+                    title={focus ? `${cornerTitle(c.n)} · ${t("telemetry.cornerZoomFocus")}` : cornerTitle(c.n)}
                   >
                     {cornerName(c.n)}
                   </button>
@@ -1558,7 +1562,7 @@ export function TelemetryView() {
         {bubbleOn && cornerBubble && (
           <Card>
             <CardContent className="space-y-1 p-2 px-3">
-              <div className={SECTION_TITLE}>{t("telemetry.bubbleTitle", { n: cornerName(cornerBubble.n) })}</div>
+              <div className={SECTION_TITLE}>{t("telemetry.bubbleTitle", { n: cornerTitle(cornerBubble.n) })}</div>
               <p className="text-sm">
                 {t(`telemetry.bubble_${cornerBubble.advice.verdict}`, { s: Math.abs(cornerBubble.advice.deltaS).toFixed(2) })}
                 {cornerBubble.advice.facts.map((f) => (
@@ -1665,7 +1669,7 @@ export function TelemetryView() {
                             <span className="w-6 shrink-0 text-micro font-semibold tabular-nums text-red-500">
                               #{c.focusRank}
                             </span>
-                            <span className="min-w-9 shrink-0 font-semibold">{cornerName(c.n)}</span>
+                            <span className="min-w-9 max-w-40 truncate font-semibold" title={cornerTitle(c.n)}>{cornerTitle(c.n)}</span>
                             {phaseKey && (
                               <span className="shrink-0 rounded bg-red-500/15 px-1 text-nano uppercase tracking-wide text-red-400">
                                 {t(`telemetry.phase_${phaseKey}`)}
@@ -1863,8 +1867,8 @@ export function TelemetryView() {
                     )}
                     title={t("telemetry.cornerZoomSeek")}
                   >
-                    <span className="flex min-w-9 shrink-0 items-center gap-1 font-semibold">
-                      {cornerName(c.n)}
+                    <span className="flex min-w-9 items-center gap-1 font-semibold">
+                      <span className="max-w-40 truncate" title={cornerTitle(c.n)}>{cornerTitle(c.n)}</span>
                       {c.focusRank != null && (
                         <span className="text-red-500" aria-hidden>
                           🔥

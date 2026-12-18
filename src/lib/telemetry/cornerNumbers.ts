@@ -15,11 +15,14 @@ import { circuitCorners, type NamedCorner } from "@/lib/engineer/cornerVoice";
 export const ATTACH_M = 150;
 const STEP_M = 20;
 
-/** Étiquettes par numéro de détection : « T8-9 », « T10A », « C3 ». */
+/** Étiquettes par numéro de détection : « T8-9 », « T10A », « C3 ».
+ * `full` ajoute le nom devant : « Tosa (T7) ».
+ */
 export function cornerLabels(
   detected: readonly { n: number; apexDist?: number }[],
   circuit: readonly NamedCorner[],
   lapLen: number,
+  full = false,
 ): Map<number, string> {
   const out = new Map<number, string>();
   // Circuit inconnu : numéro de détection, comme avant.
@@ -48,7 +51,11 @@ export function cornerLabels(
   for (const c of detected) {
     const own = held.get(c.n);
     if (!own) out.set(c.n, `C${c.n}`);
-    else out.set(c.n, own.length === 1 ? `T${own[0].n}` : `T${own[0].n}-${own[own.length - 1].n}`);
+    else {
+      const n = own.length === 1 ? `T${own[0].n}` : `T${own[0].n}-${own[own.length - 1].n}`;
+      const names = full ? [...new Set(own.map((k) => k.name).filter(Boolean))].join(" / ") : "";
+      out.set(c.n, names ? `${names} (${n})` : n);
+    }
   }
   return out;
 }

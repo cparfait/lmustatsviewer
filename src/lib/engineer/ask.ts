@@ -65,7 +65,7 @@ const RATING_OF: Record<string, Rating> = {
   rateLate: "late",
   rateWrong: "wrong",
 };
-import { answerIntent, currentPitWindow, findCited, registerWatch } from "@/lib/engineer/answers";
+import { answerIntent, citedCornerAnswer, lossesAt, currentPitWindow, findCited, registerWatch } from "@/lib/engineer/answers";
 import { FOLLOW_UP_S, followUp, hasPronoun, splitQuestions, type LastAsk } from "@/lib/engineer/dialogue";
 import { buildLiveCoachContext } from "@/lib/ai/context/records-context";
 import { coachRecentDiagnostics } from "@/lib/coach";
@@ -91,10 +91,10 @@ import { engineer } from "@/lib/engineer/state";
 import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
 import { cancelHeldAnswer, holdAnswer, shouldHold } from "@/lib/engineer/answerHold";
 import { saveNoteHere } from "@/lib/useVoiceNotes";
-import { cornerHere, findCorner, metresToExit, nextCorner, parseCornerCommand, trackCornerList, type TrackCorner } from "@/lib/engineer/cornerMute";
+import { citedCorner, cornerHere, findCorner, metresToExit, nextCorner, parseCornerCommand, trackCornerList, type TrackCorner } from "@/lib/engineer/cornerMute";
 import { useMutedCorners } from "@/lib/engineer/mutedCornerStore";
 import { cornerNamesBlock } from "@/lib/ai/knowledge/corner-names";
-import { cornerNamer, officialCornerDists } from "@/lib/engineer/cornerVoice";
+import { circuitCorners, cornerNamer } from "@/lib/engineer/cornerVoice";
 import { formatRecentDiagnostics } from "@/lib/engineer/recentDiag";
 import { usesRadioPrompt } from "@/lib/ai/prompts/radio";
 import { askedCar, checkVoiceAnswer, pastLapAsked, repairVoiceAnswer, trimToWords, type GuardReason } from "@/lib/ai/voiceGuard";
@@ -344,6 +344,17 @@ function commandLabel(t: TFunction, id: string): string {
   return label === key ? id : label.split(" (")[0];
 }
 
+/** Virage cité par le pilote, pour l'IA : lequel, ce que le coach y a mesuré, comment le nommer. */
+function citedCornerBlock(spot: { said: string; corners: { n: string; name: string | null; dist: number }[] }, lapLen: number): string {
+  const which = [...new Set(spot.corners.map((c) => c.name ?? `number ${c.n}`))].join(", ");
+  const loss = lossesAt(spot.corners, lapLen)[0];
+  return [
+    `The driver asks about this corner: ${which}.`,
+    loss ? `Measured there: ${loss.meanDt.toFixed(2)} s per lap against the reference (+ = slower).` : "No measured passes there yet: do not invent any.",
+    "Say the corner's name, or its number if it has no name, never both.",
+  ].join(" ");
+}
+
 /** Silence passager jusqu'à la sortie du premier virage de `goals` devant la voiture. */
 function quietUntilCorner(goals: TrackCorner[], label: (c: TrackCorner) => string, data: LiveData | null, t: TFunction): string {
   const tel = data?.telemetry;
@@ -366,10 +377,10 @@ function cornerMuteReply(norm: string, lang: string, data: LiveData | null, t: T
   const store = useMutedCorners.getState();
   // Virage cité par son nom : fiche officielle du circuit (un nom peut couvrir deux virages).
   if (cmd.name) {
-    const all = officialCornerDists(track, data?.track_points ?? [], data?.track_dists ?? []).filter((c) => c.name === cmd.name);
+    const all = circuitCorners([track], data?.track_points ?? [], data?.track_dists ?? [], data?.session?.track_length ?? 0).filter((c) => c.name === cmd.name);
     if (!all.length) return t("live.spCornerUnknown", { n: cmd.name });
-    const n = `${all.map((c) => c.n).join(t("live.spAnd"))}, ${cmd.name}`;
-    if (cmd.until) return quietUntilCorner(all, (c) => `${c.n}, ${cmd.name}`, data, t);
+    const n = cmd.name;
+    if (cmd.until) return quietUntilCorner(all, () => n, data, t);
     if (!cmd.mute) return t(all.map((c) => store.unmute(track, c.n)).some(Boolean) ? "live.spCornerUnmuted" : "live.spCornerNotMuted", { n });
     for (const c of all) store.mute(track, c);
     return t("live.spCornerMuted", { n });
@@ -907,6 +918,14 @@ What the driver said: "${free}"`,
       opts.entities = extractEntities(opts.norm, lang);
     }
   }
+  // Virage cité par son nom ou son numéro (« je perds quoi à Tosa ? », « et au virage 7 ? ») :
+  // réponse du coach pour CE virage. Les autres questions le passent à l'IA (plus bas).
+  const lapLen = data?.session?.track_length ?? 0;
+  const spot = data?.session?.track
+    ? citedCorner(norm, lang, circuitCorners([data.session.track], data.track_points ?? [], data.track_dists ?? [], lapLen))
+    : null;
+  if (spot && localPath && (r.intent === "whereLose" || r.intent === "coachMe" || (!r.intent && !r.ambiguous && !aiReady)))
+    return say(citedCornerAnswer(spot, lapLen, t), "local");
   // Numéro seul (« la 7 ? ») sans question à reprendre : l'ingénieur demande quoi.
   {
     const no = r.intent ? null : carOnly(norm, lang);
@@ -1074,7 +1093,7 @@ What the driver said: "${free}"`,
     const facts = factsBlock(r.candidates, data, t, opts, KIND_FACTS[kind] ?? [], detail ? 6 : MAX_FACTS);
     // Liste fermée des noms de virage du circuit (+ ce que désignent les mots du pilote).
     const track = liveData?.session?.track ?? "";
-    const corners = track ? cornerNamesBlock(track, track, free) : "";
+    const corners = [track ? cornerNamesBlock(track, track, free) : "", spot?.corners.length ? citedCornerBlock(spot, lapLen) : ""].filter(Boolean).join("\n");
     const thread = radioThreadBlock();
     // Ce que l'app sait de ce tracé (record, dernière course, perte au stand mesurée).
     const history = trackHistoryBlock(lastTrackHistory(), track);

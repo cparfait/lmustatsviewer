@@ -55,6 +55,16 @@
 - ℹ️ Pages non vues à l'écran ; essayé sur de vrais tours enregistrés (Spa, Sebring).
 - ✅ `npm test` 34 901 / 0, typage OK, `cargo test live::` 24 / 0. `test:regressions` : 73 302 questions sans changement ; 2 anciens tests échouent, voulu : ils exigeaient l'ancienne règle de comptage (13 numéros à Road Atlanta, « tout ou rien » à Long Beach), remplacée par D-94.
 
+- ✅ Noms de virages (Cris : « on peut prendre les noms si ce sont les vrais ? ») : Interlagos au complet, Imola (carte du circuit), Le Mans (ACO, 11 noms), Long Beach (fontaine, épingle), Daytona (International Horseshoe). Comparés à une autre liste, pour contrôle : même ordre partout.
+- ✅ Voix : le nom, sinon le numéro, jamais les deux (choix de Cris ; test de `race.suite.ts` changé pour ça). Questions comprises par le nom ou le numéro (`citedCorner`).
+- ✅ Numéros comparés aux documents WEC et IMSA (Cris : « tracés hypercar / gt, pas F1 »). Plus aucun grand tracé d'endurance sans fiche, sauf Le Mans (noms seuls).
+- ✅ 41 tracés lus dans le jeu au menu principal (`/rest/sessions/getTracksAll`, `/rest/race/track/{id}/trackmap`, lecture seule) : 237 positions sur 238 confirmées à ± 30 m. La ligne de départ de ces tracés n'est pas celle du tour.
+- ❌ Corrigé : Daytona, la Le Mans Chicane est le virage 7 (briefing IMSA 2026), pas 9-10 (NASCAR). ✅ Sebring complet, 17 sur 17. ✅ Spa confirmé à 19 par le briefing des 24 Heures de Spa (entrée des stands = T19).
+- ✅ Fuji : 16 virages, 14 placés. Noms et « 13 » du plan officiel, le reste déduit du compte WEC (6 gauches, 10 droites) ; 7-8-9 répartis dans le long 300R. ✅ Paul Ricard 1A et 1A-V2 : carte SRO, 8 et 9 sautés.
+- ℹ️ Le jeu ne donne qu'un total de virages (Spa 20, Fuji 16, Sebring 17, Daytona 13, IMSA : 12), ni numéro ni carte : API, fiche et interface vérifiées. Spa reste à 19 : toutes les cartes numérotées trouvées, et les notes FIA (« Turn 19 Exit »), s'arrêtent à 19.
+- ❌ Corrigé : Sebring 5 (gauche) et 15 (droite) avaient le sens inverse. ✅ Ajoutés : Sebring 4, 6, 8, 9 ; Lusail 8, 9 ; chicane de Daytona ; Watkins Glen (11, carte IMSA) ; Paul Ricard ELMS (15).
+- ❌ Corrigé : « où je perds ? » et « coache-moi » disaient le numéro de détection du coach, pas celui du circuit (`lossCorner`, `answers.ts`).
+
 📋 Prochaine étape : rouler à Indianapolis, vérifier que la radio, la carte et la télémétrie disent le même numéro ; puis récupérer les tracés appris pour les livrer.
 
 ### 2026-12-18 (communauté) — Données de course partagées : arrêts, conso, usure (D-93)

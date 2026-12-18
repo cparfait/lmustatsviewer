@@ -28,7 +28,8 @@ import { energyLaps, energyPerLap } from "./liveRange";
 import { withExpected, type ExpectedSource } from "./expected";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import { chargePct, type WatchCond } from "./watches";
-import { coachCornerLosses } from "@/lib/coach/service";
+import { coachCornerLosses, type CornerLoss } from "@/lib/coach/service";
+import { apexFromUid, cornerNamer } from "@/lib/engineer/cornerVoice";
 import { cliffFor, isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
 import { sessionKind, type LapPref } from "./prefs";
 import { BRAKE_COLD_C, brakeAvgLimits } from "./brakes";
@@ -335,6 +336,42 @@ const SECTOR_OFF_S = 8;
 
 /** Perte moyenne en deçà de laquelle un virage n'est pas cité (s). */
 const LOSS_MIN_S = 0.05;
+
+const tenths = (s: number) => Math.max(1, Math.round(s * 10));
+
+/** Virage d'une perte mesurée : le nom ou le numéro que dit la radio, pas celui du coach. */
+const lossCorner = (l: CornerLoss) => cornerNamer.forUid(l.uid) ?? l.n;
+
+/** Une perte en une phrase : le conseil chiffré s'il y en a un, sinon le virage seul. */
+function lossLine(t: Tr, l: CornerLoss): string {
+  const n = lossCorner(l);
+  return l.tip
+    ? // Gabarit à variantes « A | B » : la 1re formulation suffit dans une réponse.
+      t("live.aCoachMeTip", { tip: splitVariants(t(`live.${l.tip.suffix}`, "n" in l.tip.vars ? { ...l.tip.vars, n } : l.tip.vars))[0] ?? "", d: tenths(l.meanDt) })
+    : t("live.aCoachMeItem", { n, d: tenths(l.meanDt) });
+}
+
+/** Distance maximale entre un virage cité et le passage mesuré par le coach (m). */
+const CITED_M = 150;
+
+/** Pertes mesurées aux virages cités (nom ou numéro), la plus coûteuse d'abord. */
+export function lossesAt(corners: readonly { dist: number }[], lapLen: number): CornerLoss[] {
+  return coachCornerLosses().filter((l) => {
+    const d = apexFromUid(l.uid);
+    return d != null && corners.some((c) => {
+      const gap = Math.abs(c.dist - d);
+      return Math.min(gap, lapLen > 0 ? Math.abs(lapLen - gap) : gap) <= CITED_M;
+    });
+  });
+}
+
+/** « Et à Tosa ? », « je perds quoi au virage 7 ? » : ce que le coach y a mesuré. */
+export function citedCornerAnswer(cited: { said: string; corners: readonly { dist: number }[] }, lapLen: number, t: Tr): string {
+  if (!cited.corners.length) return t("live.spCornerUnknown", { n: cited.said });
+  const found = lossesAt(cited.corners, lapLen);
+  if (!found.length) return t("live.aCoachNone");
+  return found[0].meanDt >= LOSS_MIN_S ? lossLine(t, found[0]) : tv(t, "live.aCoachCornerOk", { n: cited.said });
+}
 
 /** Formulations des conseils : une tournure différente à chaque réponse (gabarits « a | b | c »). */
 const advicePicker = new VariantPicker();
@@ -1254,19 +1291,10 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "whereLose": {
       const losses = coachCornerLosses().filter((l) => l.meanDt >= LOSS_MIN_S);
       if (!losses.length) return t("live.aCoachNone");
-      const tenths = (s: number) => Math.max(1, Math.round(s * 10));
       if (intent === "whereLose") {
-        return t("live.aWhereLose", { n: losses[0].n, d: tenths(losses[0].meanDt) });
+        return t("live.aWhereLose", { n: lossCorner(losses[0]), d: tenths(losses[0].meanDt) });
       }
-      const items = losses.slice(0, 2).map((l) =>
-        l.tip
-          ? t("live.aCoachMeTip", {
-              // Gabarit à variantes « A | B » : la 1re formulation suffit dans une réponse.
-              tip: splitVariants(t(`live.${l.tip.suffix}`, l.tip.vars))[0] ?? "",
-              d: tenths(l.meanDt),
-            })
-          : t("live.aCoachMeItem", { n: l.n, d: tenths(l.meanDt) }),
-      );
+      const items = losses.slice(0, 2).map((l) => lossLine(t, l));
       return t("live.aCoachMe", { list: items.join(". ") });
     }
 

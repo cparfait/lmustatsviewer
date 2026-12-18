@@ -19,7 +19,7 @@ import { computeLapMetrics, summarizeLapMetrics } from "../../telemetry/lapMetri
 import { compareToBestApex, summarizeTheoreticalBest } from "../../telemetry/theoreticalBest";
 import { cachedConfigFlag, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_TELEM_LINK, readConfigFlag } from "../../configFlag";
 import { fastestOfficialLap, lapStatuses } from "../../telemetry/officialLaps";
-import { officialCornerDists } from "../../engineer/cornerVoice";
+import { circuitCorners } from "../../engineer/cornerVoice";
 import { DETECTED_CORNERS_NOTE, makeCornerNamer, type CornerNamer } from "../knowledge/corner-numbering";
 import { buildSetupSummary } from "./setup-context";
 
@@ -129,8 +129,7 @@ export function loadCornerNamer(track: string, course?: string): Promise<CornerN
         .then((o) => o ?? (track && track !== c ? tracks.outline(track) : null))
         .catch(() => null);
       if (!outline || outline.dists.length < 30) return null;
-      let list = officialCornerDists(c, outline.points, outline.dists);
-      if (!list.length && track && track !== c) list = officialCornerDists(track, outline.points, outline.dists);
+      const list = circuitCorners([c, track], outline.points, outline.dists, 0);
       return makeCornerNamer(list, outline.dists[outline.dists.length - 1] + 10);
     })().catch(() => null);
     namerCache.set(key, p);

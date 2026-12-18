@@ -14,6 +14,7 @@ import { useAppStore } from "@/stores/app";
 import { usePageState } from "@/lib/usePageState";
 import { GOALS, OPTIONAL, REQUIRED, emptyPrep, fuelAtMult, isDone, ready, sheetWear, wearAtMult, type PrepMeasures, type PrepState, type PrepTask } from "@/lib/racePlan/prep";
 import { fuelMultOf, usePrepStore, wearMultOf } from "@/lib/racePlan/useRacePrep";
+import { communityRace, ownLiveries, pickCommunityCar, wearFor } from "@/lib/communityRace";
 import { clock, fullStintLaps, hm, planStints, type Plan, type TyreSet } from "@/lib/racePlan/stintPlan";
 import { savePlannedStops } from "@/lib/racePlan/planStore";
 import { cleanPlanName, findPlan, sameSheet, useSavedPlans, type SheetSnapshot } from "@/lib/racePlan/savedPlans";
@@ -91,7 +92,7 @@ interface SheetForm {
 }
 type FieldKey = keyof SheetForm;
 /** D'où vient la valeur d'un champ pré-rempli (badge à côté du libellé). */
-type Origin = "game" | "prep";
+type Origin = "game" | "prep" | "community";
 
 const emptyForm = (): SheetForm => ({
   duration: "",
@@ -149,6 +150,26 @@ function fromGame(d: LiveData): Partial<SheetForm> {
   const { byCombo, current } = usePrepStore.getState();
   if (d.session?.track && current.split("::")[0] === d.session.track) Object.assign(out, wearFields(byCombo[current]?.m, wearMultOf(d)));
   if (d.session && d.session.session >= 10 && d.session.end_et > 0) out.duration = hm(d.session.end_et);
+  return out;
+}
+
+/**
+ * Conso et usure de la communauté pour la voiture de la séance (D-93), quand ni le jeu
+ * ni les essais ne les donnent encore. La conso arrive en fraction du réservoir : il faut
+ * connaître le réservoir. Toutes deux sont en x1 : ramenées aux multiplicateurs de la séance.
+ */
+async function fromCommunity(d: LiveData): Promise<Partial<SheetForm>> {
+  const me = d.standings.find((s) => s.is_player);
+  const track = d.session?.track ?? "";
+  if (!me || !track) return {};
+  const [r, own] = await Promise.all([communityRace(track, me.vehicle_class), ownLiveries()]);
+  const car = pickCommunityCar(r, me.vehicle_name || d.player?.vehicle || "", own);
+  if (!car) return {};
+  const out: Partial<SheetForm> = {};
+  const tank = d.telemetry?.fuel_capacity ?? 0;
+  if (car.fuel_per_lap && tank > 0 && !((d.extended?.virtual_energy ?? 0) > 0)) out.fuel = round(car.fuel_per_lap.value * tank * fuelMultOf(d), 2);
+  const wear = (d.weather?.path_wetness_avg ?? 0) > 0.1 ? null : wearFor(car, d.telemetry?.front_compound);
+  if (wear) out.wear = round(wear * wearMultOf(d), 2);
   return out;
 }
 
@@ -224,7 +245,12 @@ function useStintSheet() {
       if (!d?.session) return false;
       // Feuille gardée pour un autre circuit : ne pas y mêler les mesures de cette séance.
       if (!force && form.track && form.track !== d.session.track) return true;
-      apply(fromGame(d), "game", force);
+      const game = fromGame(d);
+      apply(game, "game", force);
+      // Ce que ni le jeu ni les essais ne donnent encore : la communauté, sans rien écraser.
+      const comm = await fromCommunity(d).catch(() => ({}) as Partial<SheetForm>);
+      for (const k of Object.keys(game) as FieldKey[]) delete comm[k];
+      apply(comm, "community", false);
       return true;
     },
     [apply, form.track],
@@ -800,7 +826,7 @@ function StintSheet({ sheet, gameTrack, footer }: { sheet: Sheet; gameTrack: str
         )}
         {origin[k] && (
           <span className="rounded bg-primary/10 px-1 py-px text-[10px] font-medium text-primary">
-            {t(origin[k] === "game" ? "strategy.fromGame" : "strategy.fromPrep")}
+            {t(origin[k] === "game" ? "strategy.fromGame" : origin[k] === "community" ? "strategy.fromCommunity" : "strategy.fromPrep")}
           </span>
         )}
       </span>

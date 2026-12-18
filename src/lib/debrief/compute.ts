@@ -96,6 +96,8 @@ export interface Debrief {
   lastStintLaps: number;
   /** Temps perdu par arrêt (s) : tours d'entrée + de sortie − 2 × tour propre médian. */
   pitLossS: number | null;
+  /** Une perte par bloc d'arrêts dans la bande plausible (s), pour regrouper plusieurs courses. */
+  stopLossesS: number[];
   trackLimits: number;
   penalties: number;
   contacts: number;
@@ -271,25 +273,97 @@ export function lastStintWear(myLaps: LapRow[]): { pct: number | null; laps: num
  * 2 × tour propre médian ; médiane des arrêts dans la bande plausible, sinon null.
  */
 export function pitLoss(myLaps: LapRow[]): number | null {
-  const losses = [...stopLosses(myLaps).values()].filter(
+  return median(plausibleStopLosses(myLaps));
+}
+
+/** Pertes des arrêts dans la bande plausible (s), dans l'ordre des tours. */
+export function plausibleStopLosses(myLaps: LapRow[]): number[] {
+  return [...stopLosses(myLaps).values()].filter(
     (loss): loss is number => loss != null && loss >= PIT_LOSS_BAND[0] && loss <= PIT_LOSS_BAND[1],
   );
-  return median(losses);
+}
+
+/**
+ * Une perte par bloc d'arrêts (arrêts dos à dos = un seul échantillon : ils partagent la
+ * même mesure), dans la bande plausible. Pour regrouper plusieurs courses.
+ */
+export function blockStopLosses(myLaps: LapRow[]): number[] {
+  const out: number[] = [];
+  let prevLap = -2;
+  for (const [lap, loss] of [...stopLosses(myLaps).entries()].sort((a, b) => a[0] - b[0])) {
+    const sameBlock = lap === prevLap + 1;
+    prevLap = lap;
+    if (sameBlock || loss == null || loss < PIT_LOSS_BAND[0] || loss > PIT_LOSS_BAND[1]) continue;
+    out.push(loss);
+  }
+  return out;
+}
+
+/** Arrêts gardés autour de la médiane (× 0,6 à × 1,5) : au-delà, réparations ou pénalité. */
+const POOL_BAND: [number, number] = [0.6, 1.5];
+/** Deux arrêts seulement : gardés s'ils s'accordent à 20 % ou 8 s près. */
+const POOL_PAIR_SPREAD = 0.2;
+const POOL_PAIR_SPREAD_S = 8;
+
+/**
+ * Perte type de plusieurs arrêts (s) : médiane des arrêts proches de la médiane, un arrêt
+ * hors norme (réparations, pénalité) écarté. Il faut au moins 2 arrêts qui s'accordent ;
+ * sinon `null` (on ne sait pas lequel des deux est le bon).
+ */
+export function pooledPitLoss(losses: number[]): number | null {
+  const xs = losses.filter((x) => Number.isFinite(x) && x >= PIT_LOSS_BAND[0] && x <= PIT_LOSS_BAND[1]);
+  if (xs.length < 2) return null;
+  const m = median(xs)!;
+  const kept = xs.filter((x) => x >= m * POOL_BAND[0] && x <= m * POOL_BAND[1]);
+  if (kept.length < 2) return null;
+  if (kept.length === 2) {
+    const gap = Math.abs(kept[0] - kept[1]);
+    if (gap > POOL_PAIR_SPREAD_S && gap > POOL_PAIR_SPREAD * Math.min(kept[0], kept[1])) return null;
+  }
+  return median(kept);
 }
 
 /**
  * Temps perdu à chaque arrêt, brut (s), par numéro du tour d'entrée : tour d'entrée +
- * tour de sortie − 2 × tour propre médian. `null` si un des deux tours n'a pas de
- * temps ou sans tour propre de référence. Pas de bande ici : à l'appelant de juger.
+ * tour de sortie − 2 × tour propre médian. Pas de bande ici : à l'appelant de juger.
+ *
+ * - Durée d'un tour : son temps, sinon l'écart d'horloge avec le tour suivant (`et`) ;
+ *   le jeu ne note parfois pas le tour de sortie (« --.---- », Spa 08/06/2026, D-92).
+ * - Arrêts dos à dos (le tour de sortie est aussi un tour d'entrée) : un bloc, du
+ *   premier tour d'entrée au tour de sortie du dernier, perte partagée entre ses arrêts
+ *   (sinon le tour commun compterait deux fois).
+ * `null` si un tour du bloc n'a pas de durée, si le bloc part du 1er tour (départ),
+ * ou sans tour propre de référence.
  */
 export function stopLosses(myLaps: LapRow[]): Map<number, number | null> {
   const out = new Map<number, number | null>();
   const ref = median(cleanLaps(myLaps).map((l) => l.lap_time));
   const byNum = new Map(myLaps.map((l) => [l.lap_num, l]));
-  for (const l of myLaps) {
-    if (!l.is_pit) continue;
-    const next = byNum.get(l.lap_num + 1);
-    out.set(l.lap_num, ref == null || !l.lap_time || !next?.lap_time ? null : l.lap_time + next.lap_time - 2 * ref);
+  const duration = (n: number): number | null => {
+    const l = byNum.get(n);
+    if (!l) return null;
+    if (l.lap_time != null && l.lap_time > 0) return l.lap_time;
+    const next = byNum.get(n + 1);
+    const d = l.et != null && next?.et != null ? next.et - l.et : null;
+    return d != null && d > 0 ? d : null;
+  };
+  const pits = myLaps.filter((l) => l.is_pit).map((l) => l.lap_num).sort((a, b) => a - b);
+  for (let i = 0; i < pits.length; ) {
+    let j = i;
+    while (j + 1 < pits.length && pits[j + 1] === pits[j] + 1) j++;
+    const block = pits.slice(i, j + 1);
+    let sum = 0;
+    // Arrêt au 1er tour : départ de course (grille, voie des stands), sans tour normal à comparer.
+    let ok = ref != null && block[0] > 1;
+    for (let n = block[0]; n <= block[block.length - 1] + 1 && ok; n++) {
+      const d = duration(n);
+      if (d == null) ok = false;
+      else sum += d;
+    }
+    const laps = block.length + 1;
+    const each = ok ? (sum - laps * ref!) / block.length : null;
+    for (const n of block) out.set(n, each);
+    i = j + 1;
   }
   return out;
 }
@@ -356,6 +430,7 @@ export function computeDebrief(detail: SessionDetail): Debrief | null {
     lastStintWearPct: wear.pct,
     lastStintLaps: wear.laps,
     pitLossS: me.pitstops > 0 ? pitLoss(myLaps) : null,
+    stopLossesS: me.pitstops > 0 ? blockStopLosses(myLaps) : [],
     trackLimits: ev.limits,
     penalties: ev.penalties,
     contacts: ev.contacts,

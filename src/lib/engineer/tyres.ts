@@ -112,7 +112,9 @@ export class TyreWearTracker {
   private prior: number | null = null;
   /** Multiplicateur d'usure de la séance (x1 = normal) : l'a priori est rangé en x1. */
   private mult = 1;
-  /** À défaut d'essais : estimation par classe, gomme et circuit. */
+  /** À défaut d'essais : usure relevée par la communauté sur cette voiture et cette gomme (D-93). */
+  private community: number | null = null;
+  /** À défaut de tout : estimation par classe, gomme et circuit. */
   private fallback: number | null = null;
 
   reset(): void {
@@ -131,12 +133,17 @@ export class TyreWearTracker {
 
   /** A priori (essais, sinon estimation) ramené au multiplicateur de la séance. */
   private scaledPrior(): number | null {
-    const p = this.prior ?? this.fallback;
+    const p = this.prior ?? this.community ?? this.fallback;
     return p != null ? p * this.mult : null;
   }
 
   setPrior(perLap: number | null): void {
     this.prior = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
+  }
+
+  /** Usure de la communauté (x1), utilisée sans usure d'essais, avant l'estimation de repli. */
+  setCommunity(perLap: number | null): void {
+    this.community = perLap != null && perLap > 0 && perLap < 20 ? perLap : null;
   }
 
   /** Estimation de repli (classe × gomme × circuit), utilisée sans usure d'essais. */

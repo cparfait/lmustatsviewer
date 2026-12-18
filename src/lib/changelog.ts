@@ -77,6 +77,22 @@ export const CHANGELOG: ChangelogEntry[] = [
     localized: true,
     sections: [
       {
+        kind: "added",
+        items: [
+          {
+            theme: "strategy",
+            text: {
+              en: "Community race data: pit loss, fuel and tyre wear from other drivers when you have none yet. Sent with leaderboard sharing.",
+              fr: "Données de course de la communauté : perte au stand, conso et usure des autres pilotes si tu n'as rien. Envoyées avec le partage de classement.",
+              es: "Datos de carrera de la comunidad: pérdida en boxes, consumo y desgaste de otros pilotos si no tienes. Se envían al compartir la clasificación.",
+              de: "Renndaten der Community: Boxenverlust, Verbrauch und Verschleiß anderer Fahrer, wenn du noch keine hast. Gesendet mit dem Ranglisten-Teilen.",
+              it: "Dati di gara della community: perdita ai box, consumi e usura degli altri piloti se non ne hai. Inviati con la condivisione della classifica.",
+              pt: "Dados de corrida da comunidade: perda no pit, consumo e desgaste de outros pilotos se você não tem. Enviados com o ranking compartilhado.",
+            },
+          },
+        ],
+      },
+      {
         kind: "changed",
         items: [
           {
@@ -98,12 +114,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "strategy",
             text: {
-              en: "Pit loss: now learned on every stop, even back-to-back stops with no clean lap before.",
-              fr: "Perte au stand : apprise à chaque arrêt, même enchaînés et sans tour propre avant.",
-              es: "Pérdida en boxes: se aprende en cada parada, incluso seguidas y sin vuelta limpia antes.",
-              de: "Boxenverlust: wird bei jedem Stopp gelernt, auch bei Stopps direkt hintereinander.",
-              it: "Perdita ai box: appresa a ogni sosta, anche consecutive e senza un giro pulito prima.",
-              pt: "Perda no pit: aprendida em cada parada, mesmo seguidas e sem volta limpa antes.",
+              en: "Pit loss: known from your past races at the track, then learned on every stop, even back-to-back.",
+              fr: "Perte au stand : connue dès l'arrivée grâce à tes courses passées, puis apprise à chaque arrêt, même enchaînés.",
+              es: "Pérdida en boxes: conocida desde tus carreras anteriores en el circuito y aprendida en cada parada, incluso seguidas.",
+              de: "Boxenverlust: aus deinen früheren Rennen auf der Strecke bekannt, dann bei jedem Stopp gelernt, auch direkt hintereinander.",
+              it: "Perdita ai box: nota dalle tue gare passate sul circuito, poi appresa a ogni sosta, anche consecutive.",
+              pt: "Perda no pit: conhecida pelas suas corridas anteriores na pista e aprendida em cada parada, mesmo seguidas.",
             },
           },
         ],

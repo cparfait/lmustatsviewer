@@ -41,6 +41,30 @@ export const BestLapSchema = z
   })
   .strict();
 
+/**
+ * Données de course d'une séance (D-93), calculées chez le joueur à partir du fichier de
+ * résultats du jeu : jamais de télémétrie brute. Facultatives : une ancienne app n'en
+ * envoie pas, une séance de qualification non plus.
+ */
+export const RaceDataSchema = z
+  .object({
+    /** Perte de chaque arrêt (s) : arrêts dos à dos = une seule valeur. Service compris. */
+    stops: z.array(z.number().finite().min(8).max(120)).max(12),
+    /** Carburant par tour propre, en fraction du réservoir (médiane), au multiplicateur de la séance. */
+    fuel_per_lap: z.number().finite().gt(0).lt(0.5).nullable(),
+    /** Usure par tour propre du pneu le plus sollicité, en % (médiane), au multiplicateur de la séance. */
+    wear_per_lap: z.number().finite().gt(0).lt(20).nullable(),
+    fuel_mult: z.number().finite().min(0).max(10).nullable(),
+    tire_mult: z.number().finite().min(0).max(10).nullable(),
+    /** Tours propres qui ont servi aux médianes. */
+    green_laps: z.number().int().min(0).max(10000),
+    /** Gomme des tours propres (la plus roulée). */
+    compound: z.string().max(40).nullable(),
+  })
+  .strict();
+
+export type RaceData = z.infer<typeof RaceDataSchema>;
+
 export const SessionSummarySchema = z
   .object({
     schema: z.literal(SESSION_SCHEMA_VERSION),
@@ -66,6 +90,7 @@ export const SessionSummarySchema = z
     median_lap: lapTime.nullable(),
     wet: z.boolean(),
     has_telemetry: z.boolean(),
+    race: RaceDataSchema.optional(),
   })
   .strict()
   .superRefine((s, ctx) => {

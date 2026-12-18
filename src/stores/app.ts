@@ -177,7 +177,12 @@ interface AppState {
   pitLossSeconds: number;
   /** Pertes au stand **mesurées** par combo `track::car` (T13 #152) — persistées. */
   pitLossByCombo: Record<string, number>;
-  /** Temps de voie mesuré (perte − durée de l'arrêt lue dans le jeu) par combo. */
+  /** Perte au stand tirée des courses passées (tracé × classe), par combo : point de
+   *  départ tant qu'aucun arrêt n'est mesuré en direct (D-92). */
+  pitLossHistoryByCombo: Record<string, number>;
+  /** Perte au stand de la communauté par combo (3e niveau, D-93). */
+  pitLossCommunityByCombo: Record<string, number>;
+  /** Temps de voie mesuré (perte − durée de l'arrêt) par combo. */
   pitLaneLossByCombo: Record<string, number>;
   /** Temps de voie du combo courant (null = inconnu). */
   pitLaneLoss: number | null;
@@ -449,6 +454,9 @@ interface AppState {
   /** Enregistre une perte au stand mesurée (T13 #152) pour un combo + l'applique
    *  (perte totale `null` : arrêt hors norme, seul le temps de voie est gardé). */
   recordPitLoss: (combo: string, seconds: number | null, laneSeconds?: number | null) => Promise<void>;
+  /** Garde la perte tirée de l'historique pour un combo, appliquée sans mesure directe. */
+  recordHistoryPitLoss: (combo: string, seconds: number) => Promise<void>;
+  recordCommunityPitLoss: (combo: string, seconds: number) => Promise<void>;
   /** Applique la perte mesurée d'un combo à `pitLossSeconds` si connue (T13 #152). */
   applyPitLossForCombo: (combo: string) => void;
   setFuelReserveLaps: (v: number) => Promise<void>;
@@ -580,6 +588,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   spotterPttMode: "hold",
   pitLossSeconds: 25,
   pitLossByCombo: {},
+  pitLossHistoryByCombo: {},
+  pitLossCommunityByCombo: {},
   pitLaneLossByCombo: {},
   pitLaneLoss: null,
   fuelReserveLaps: 1,
@@ -884,6 +894,22 @@ export const useAppStore = create<AppState>((set, get) => ({
       pitLossByCombo: ((): Record<string, number> => {
         try {
           const m = JSON.parse(cfg.pit_loss_map || "{}");
+          return m && typeof m === "object" ? (m as Record<string, number>) : {};
+        } catch {
+          return {};
+        }
+      })(),
+      pitLossHistoryByCombo: ((): Record<string, number> => {
+        try {
+          const m = JSON.parse(cfg.pit_loss_history_map || "{}");
+          return m && typeof m === "object" ? (m as Record<string, number>) : {};
+        } catch {
+          return {};
+        }
+      })(),
+      pitLossCommunityByCombo: ((): Record<string, number> => {
+        try {
+          const m = JSON.parse(cfg.pit_loss_community_map || "{}");
           return m && typeof m === "object" ? (m as Record<string, number>) : {};
         } catch {
           return {};
@@ -1356,8 +1382,27 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  recordHistoryPitLoss: async (combo, seconds) => {
+    const n = Math.round(seconds);
+    if (!(n > 0) || get().pitLossHistoryByCombo[combo] === n) return;
+    const map = { ...get().pitLossHistoryByCombo, [combo]: n };
+    await config.set("pit_loss_history_map", JSON.stringify(map));
+    set({ pitLossHistoryByCombo: map });
+    if (get().pitLossByCombo[combo] == null) set({ pitLossSeconds: n });
+  },
+
+  recordCommunityPitLoss: async (combo, seconds) => {
+    const n = Math.round(seconds);
+    if (!(n > 0) || get().pitLossCommunityByCombo[combo] === n) return;
+    const map = { ...get().pitLossCommunityByCombo, [combo]: n };
+    await config.set("pit_loss_community_map", JSON.stringify(map));
+    set({ pitLossCommunityByCombo: map });
+    if (get().pitLossByCombo[combo] == null && get().pitLossHistoryByCombo[combo] == null) set({ pitLossSeconds: n });
+  },
+
   applyPitLossForCombo: (combo) => {
-    const v = get().pitLossByCombo[combo];
+    // Mesure directe d'abord, sinon l'historique de ce tracé, sinon la communauté.
+    const v = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo] ?? get().pitLossCommunityByCombo[combo];
     if (v && v > 0 && v !== get().pitLossSeconds) set({ pitLossSeconds: v });
     // Temps de voie : propre au combo (jamais celui d'un autre circuit).
     set({ pitLaneLoss: get().pitLaneLossByCombo[combo] ?? null });

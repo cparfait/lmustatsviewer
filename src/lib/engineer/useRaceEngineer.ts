@@ -62,6 +62,7 @@ import { consistentWithLive, parseWet, pickWetFile, wetSession } from "./forecas
 import { isOnlineSession } from "./forecastGuard";
 import { engineer } from "./state";
 import { brakeAvgLimits } from "./brakes";
+import { communityWearSync } from "@/lib/communityRace";
 import { defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
 import { carNumber, radioClass, radioName } from "./text";
 import { spotterBeforeGreen } from "@/lib/spotter";
@@ -1446,10 +1447,15 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           }
         }
         engineer.tyreWear.setMultiplier(data.extended?.tire_mult);
-        if (tel)
-          engineer.tyreWear.setFallback(
-            defaultWearPrior(playerStanding?.vehicle_class ?? "", tel.front_compound, sc.track, (data.weather?.path_wetness_avg ?? 0) > 0.1),
+        if (tel) {
+          const wet = (data.weather?.path_wetness_avg ?? 0) > 0.1;
+          const cls = playerStanding?.vehicle_class ?? "";
+          engineer.tyreWear.setFallback(defaultWearPrior(cls, tel.front_compound, sc.track, wet));
+          // Usure de la communauté (sur le sec, même voiture, même gomme), avant l'estimation.
+          engineer.tyreWear.setCommunity(
+            wet ? null : communityWearSync(sc.track, cls, playerStanding?.vehicle_name || player.vehicle || "", tel.front_compound),
           );
+        }
       }
 
       // ── Pneus : chauffe mesurée sur tout le plateau, pluie ou slicks ─────

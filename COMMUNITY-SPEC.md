@@ -54,7 +54,7 @@ construction.
    fonction consiste précisément à envoyer ses tours. Dans le même lot que l'opt-in, la vitrine
    devient par exemple « 0 donnée envoyée sans votre accord », et la FAQ (« Mes données
    sont-elles envoyées quelque part ? ») répond : « Non, sauf si vous activez le partage de vos
-   meilleurs tours : seuls vos temps partent, sous le nom que vous choisissez (ou
+   meilleurs tours : seuls vos temps et un résumé de vos courses partent, sous le nom que vous choisissez (ou
    anonymement), et vous pouvez tout effacer depuis l'app. » Sans case cochée, l'app n'envoie toujours rien ; consulter les classements reste un
    simple téléchargement d'agrégats, comme la feuille ohne_speed aujourd'hui.
 
@@ -112,6 +112,8 @@ Unité = **résumé de session**, une par session où le joueur a au moins un to
   des percentiles « sec ». Piste humide en slicks non détectable (question ouverte §12).
 - `has_telemetry` : sert à mesurer, dès l'étape 1, combien de contributeurs pourraient
   alimenter l'étape 2.
+
+- `race` (facultatif, D-93) : résumé des arrêts, de la conso et de l'usure, calculé sur le PC.
 
 ## 4. Validation et anti-abus (serveur)
 
@@ -185,6 +187,7 @@ Implémentée au lot 1 (`community/api`, détail dans `community/README.md`) :
 | GET | `/api/v1/stats` | Chiffres globaux (pilotes, sessions, tracés, tendances 7 j) |
 | GET | `/api/v1/combos` | Liste des combos (version la plus récente de chacun) |
 | GET | `/api/v1/combos/detail?track=&course=&class=[&version=&aids=clean\|all&conditions=dry\|wet]` | n pilotes, `ranked` (n ≥ 20), meilleur, p1…p90, histogramme (pas 0,5 s), par voiture, versions, tours valides |
+| GET | `/api/v1/combos/race?course=&class=` | Données de course (D-93) : perte au stand, conso et usure par voiture, 3 pilotes au moins |
 | GET | `/api/v1/combos/leaderboard?…&limit=&offset=` | Classement (rang « compétition »), pilote `{ name \| null, tag, homonym }` |
 | GET | `/api/v1/combos/position?…&time=` | Rang, top %, écarts au meilleur et à la médiane d'un temps |
 | GET | `/api/v1/combos/compare?…&tags=#a,#b` | Comparaison de 1 à 4 pilotes (fenêtre ouverte d'un clic sur un pseudo) : ligne du classement + meilleurs secteurs de la session, vitesse de pointe, rythme médian, pneus, type de session, sessions et tours sur le combo. **Aides de pilotage non publiées.** |

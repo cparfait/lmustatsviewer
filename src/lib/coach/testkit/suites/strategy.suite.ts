@@ -161,6 +161,17 @@ export function run(): void {
     for (let lap = 0; lap < 5; lap++) r.push([90 - 4 * lap, 90, 90, 90]);
     ok(Math.abs(r.measuredPerLap()[0]! - 4) < 1e-9, "usure forte et régulière gardée");
 
+    // A priori d'usure (D-93) : essais, sinon communauté, sinon estimation ; ramené au multiplicateur.
+    const pr = new TyreWearTracker();
+    pr.setFallback(1.5);
+    eq(pr.perLap()[0], 1.5, "rien : estimation par classe et gomme");
+    pr.setCommunity(0.8);
+    eq(pr.perLap()[0], 0.8, "la communauté passe devant l'estimation");
+    pr.setMultiplier(2);
+    eq(pr.perLap()[0], 1.6, "communauté (x1) ramenée au multiplicateur x2");
+    pr.setPrior(0.6);
+    eq(pr.perLap()[0], 1.2, "tes essais passent devant la communauté");
+
     // 20 tours de relais : AVG 70 − 3×20 = 10 (falaise), AVD 70 − 40 = 30 (tient).
     const plan = tyreChangePlan([70, 70, 80, 85], [3, 2, 1, 1], 20, null);
     eq(plan.change, ["fl"], "seul l'avant gauche passe sous la falaise");

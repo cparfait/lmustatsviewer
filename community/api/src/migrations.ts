@@ -237,6 +237,24 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       where track like '%Ã%' or track_course like '%Ã%';
     `,
   },
+  {
+    id: 11,
+    name: "race_data",
+    sql: `
+      -- Données de course d'une séance (D-93) : arrêts, conso, usure. Calculées chez le
+      -- joueur ; effacées avec la séance (et donc avec l'installation).
+      create table race_data (
+        session_id bigint primary key references sessions(id) on delete cascade,
+        stops real[] not null,
+        fuel_per_lap real,
+        wear_per_lap real,
+        fuel_mult real,
+        tire_mult real,
+        green_laps integer not null,
+        compound text
+      );
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

@@ -13,6 +13,7 @@
 
 import { queries, type BestLapRow, type CareerRace } from "@/lib/api";
 import { debriefOf } from "@/lib/debrief/load";
+import { pooledPitLoss } from "@/lib/debrief/compute";
 import { KNOWN_TRACK_NAMES } from "@/lib/ohne_speed";
 import { latinize } from "@/lib/latinize";
 import { loadCommunityBest } from "./paceTiers";
@@ -118,6 +119,36 @@ function bestSectorsOf(rows: BestLapRow[]): Sectors | null {
 
 let last: TrackHistory | null = null;
 
+/** Courses de ce tracé et de cette classe, de la plus ancienne à la plus récente. */
+function racesHere(races: CareerRace[], track: string, cls: string): CareerRace[] {
+  return races
+    .filter((r) => sameCourse(track, r) && radioClass(r.car_class) === cls && r.laps >= MIN_LAPS)
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/** Courses relues au plus pour la perte au stand de l'historique. */
+const HISTORY_RACES = 10;
+/** Arrêts regroupés au plus (les plus récents). */
+const HISTORY_STOPS = 20;
+
+/**
+ * Perte au stand de tes courses passées sur ce tracé avec cette classe : chaque arrêt
+ * des 10 dernières courses (20 arrêts au plus, les plus récents), regroupés par
+ * `pooledPitLoss` : arrêt hors norme (réparations, pénalité) écarté, au moins 2 arrêts
+ * qui s'accordent. Point de départ tant qu'aucun arrêt n'est mesuré en direct (D-92) ;
+ * `null` si ce n'est pas assez sûr.
+ */
+export async function historyPitLoss(track: string, carClass: string): Promise<number | null> {
+  const races = await queries.getCareerRaces().catch(() => [] as CareerRace[]);
+  const stops: number[] = [];
+  for (const r of racesHere(races, track, radioClass(carClass)).reverse().slice(0, HISTORY_RACES)) {
+    const x = await debriefOf(r.session_id).catch(() => null);
+    stops.push(...(x?.stopLossesS ?? []));
+    if (stops.length >= HISTORY_STOPS) break;
+  }
+  return pooledPitLoss(stops.slice(0, HISTORY_STOPS));
+}
+
 /**
  * Historique du tracé pour cette classe (null si rien n'est connu).
  * `readable` : la base a répondu, donc un historique vide veut bien dire « jamais roulé ici ».
@@ -137,9 +168,7 @@ async function readHistory(
     queries.getCareerRaces().catch(() => unreadable([] as CareerRace[])),
     queries.getBestLaps().catch(() => unreadable([] as BestLapRow[])),
   ]);
-  const here = races
-    .filter((r) => sameCourse(track, r) && radioClass(r.car_class) === cls && r.laps >= MIN_LAPS)
-    .sort((a, b) => a.timestamp - b.timestamp);
+  const here = racesHere(races, track, cls);
   const recs = bests.filter((b) => sameCourse(track, b) && radioClass(b.car_class) === cls && b.best_lap > 0);
   const record = recs.length ? Math.min(...recs.map((b) => b.best_lap)) : null;
   const model = carModelOf(vehicleName, bests);

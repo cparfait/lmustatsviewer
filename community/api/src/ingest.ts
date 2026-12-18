@@ -3,6 +3,7 @@
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+  type RaceData,
   SessionSummarySchema,
   fixDoubleUtf8,
   gameMinor,
@@ -126,6 +127,16 @@ export async function ingestSessions(
         continue;
       }
 
+      // Déjà reçue de cette installation (renvoi après une coupure, ou renvoi pour ajouter
+      // ses données de course) : confirmée sans repasser les bornes, qui ont pu bouger.
+      const owned = await tx.query<{ id: string }>("select id from sessions where session_key = $1 and install_id = $2", [s.session_key, install.id]);
+      if (owned.length > 0) {
+        if (s.race) await saveRaceData(tx, owned[0].id, s.race);
+        result.duplicates++;
+        result.received.push(s.session_key);
+        continue;
+      }
+
       const combo: ComboKey = {
         track: s.track,
         course: s.track_course,
@@ -165,9 +176,9 @@ export async function ingestSessions(
         ],
       );
       if (inserted.length === 0) {
-        // Déjà reçue (renvoi après une coupure) : on la confirme, sans doublon.
-        const owned = await tx.query("select 1 from sessions where session_key = $1 and install_id = $2", [s.session_key, install.id]);
-        if (owned.length > 0) {
+        // Reçue entre-temps (deux envois simultanés) : on la confirme, sans doublon.
+        const again = await tx.query("select 1 from sessions where session_key = $1 and install_id = $2", [s.session_key, install.id]);
+        if (again.length > 0) {
           result.duplicates++;
           result.received.push(s.session_key);
         } else {
@@ -176,6 +187,7 @@ export async function ingestSessions(
         }
         continue;
       }
+      if (s.race) await saveRaceData(tx, (inserted[0] as { id: string }).id, s.race);
       result.accepted++;
       result.received.push(s.session_key);
       if (!latest || s.played_on >= latest.played_on) latest = s;
@@ -185,6 +197,18 @@ export async function ingestSessions(
   });
 
   return result;
+}
+
+/** Données de course d'une séance : la dernière version reçue remplace la précédente. */
+async function saveRaceData(db: Db, sessionId: string, r: RaceData): Promise<void> {
+  await db.query(
+    `insert into race_data (session_id, stops, fuel_per_lap, wear_per_lap, fuel_mult, tire_mult, green_laps, compound)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
+     on conflict (session_id) do update set stops = excluded.stops, fuel_per_lap = excluded.fuel_per_lap,
+       wear_per_lap = excluded.wear_per_lap, fuel_mult = excluded.fuel_mult, tire_mult = excluded.tire_mult,
+       green_laps = excluded.green_laps, compound = excluded.compound`,
+    [sessionId, r.stops.map((x) => Math.round(x * 10) / 10), r.fuel_per_lap, r.wear_per_lap, r.fuel_mult, r.tire_mult, r.green_laps, r.compound],
+  );
 }
 
 function round3(v: number): number;
@@ -222,7 +246,10 @@ export async function exportInstall(db: Db, install: Install) {
             session_type, setting, track, track_course, car_class, car_model, driver_name,
             aids_raw, tc, brake_help, steer_help, auto_shift, best_time, s1, s2, s3, lap_num,
             top_speed, fuel, compound_f, compound_r, best_s1, best_s2, best_s3, valid_laps,
-            median_lap, wet, has_telemetry, status
+            median_lap, wet, has_telemetry, status,
+            (select json_build_object('stops', r.stops, 'fuel_per_lap', r.fuel_per_lap, 'wear_per_lap', r.wear_per_lap,
+                    'fuel_mult', r.fuel_mult, 'tire_mult', r.tire_mult, 'green_laps', r.green_laps, 'compound', r.compound)
+             from race_data r where r.session_id = sessions.id) as race
      from sessions where install_id = $1 order by played_on desc, id desc`,
     [install.id],
   );

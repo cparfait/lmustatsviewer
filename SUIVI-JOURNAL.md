@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (communauté) — Données de course partagées : arrêts, conso, usure (D-93)
+
+- ✅ Demande de Cris : se servir des données de la communauté pour l'ingénieur et la stratégie, sans télémétrie brute, toutes versions du jeu tant que les chiffres ne bougent pas. Décision D-93.
+- ✅ Serveur : champ `race` facultatif, migration 11 `race_data`, `racedata.ts` (remontée des versions, 5 séances par joueur, 3 pilotes), `GET /combos/race`, export `GET /me` complété. Un renvoi est reconnu avant les bornes anti-triche.
+- ✅ App : `race_summary` (`community.rs`) ; séances déjà partagées renvoyées une fois ; refus d'un serveur pas à jour = nouvel essai. `communityRace.ts` : perte au stand (3e niveau, app et overlay), usure attendue (`TyreWearTracker.setCommunity`), feuille de relais (étiquette « communauté »).
+- ✅ Accord séparé écrit puis retiré (choix de Cris : on envoie dès que le joueur partage). Textes du partage (10 langues) et FAQ du site (9 langues, `i18n.js?v=94`) mis à jour.
+- ✅ App 34 835 / 0, serveur 99 / 0, Rust `community` 15 / 0, typage OK. Base de Cris : 143 séances acceptées par le format du serveur, 47 avec données de course.
+- ⚠️ Rien de commité ni déployé, rien essayé en jeu ni avec un vrai serveur. Conso non proposée aux voitures à énergie virtuelle. Pas faits : temps de voie seul, mise en température.
+
+📋 Prochaine étape : déployer le serveur **avant** la 1.2.1, puis vérifier un envoi réel et `GET /combos/race`.
+
 ### 2026-12-18 (site) — Lien de la chaîne YouTube à côté de Discord
 
 - ✅ Demande de Cris : lien `https://www.youtube.com/@LMUSTATSVIEWER` avec le logo, à côté de Discord. Pied de page de toutes les pages (`site.js`, `YT_SVG`), bande finale de l'accueil (`index.html`), bloc « Bientôt disponible » de `setups.html`. Classe `.yt-link` (`site.css`). Cache : `site.css?v=96`, `site.js?v=101`.
@@ -42,6 +53,7 @@
 - ✅ Changelog : entrée **1.2.1** (`dev: true`), une ligne « Corrigé » (6 langues).
 - ✅ Cris : « Oui, ajoute-le » → **perte tirée de tes courses passées** comme point de départ : `historyPitLoss` (`trackRecall.ts`, médiane du bilan des 5 dernières courses avec arrêt, tracé × classe), `recordHistoryPitLoss` (store, `pit_loss_history_map`, appliquée sans mesure directe), relue par les overlays (`usePitLossSetting`).
 - ✅ `stopLosses` (`debrief/compute.ts`, sert aussi au bilan et aux relais) corrigé : tour sans temps → écart d'horloge ; arrêts dos à dos en un bloc ; arrêt au 1er tour écarté. Sur la base de Cris (25 dernières courses avec arrêt) : Spa dos à dos 186 → 97 s, plusieurs arrêts jusque-là sans chiffre désormais mesurés. Tests `stints.suite` (Spa et Monza réels, dos à dos, 1er tour). Typage OK, app 34 812 / 0.
+- ✅ Historique sans minimum corrigé (question de Cris « comment corriger ça ») : `historyPitLoss` regroupe les arrêts eux-mêmes (10 dernières courses, 20 arrêts au plus) par `pooledPitLoss` (`debrief/compute.ts`) : arrêts dos à dos = un échantillon (`blockStopLosses`), écart à la médiane hors × 0,6-1,5 écarté (réparations, pénalité), au moins 2 arrêts qui s'accordent (deux seuls : à 20 % ou 8 s près), sinon rien. Base de Cris : Monza GT3 [26, 32] → 29 s ; Spa GT3 [97, 105] → 101 s ; Algarve [51, 117] et Sebring (1 arrêt) → rien (Algarve donnait 117 s). App 34 820 / 0, typage OK.
 - ℹ️ Testeur : « je faisais un tour de sortie, je rentrais, puis je ne bouclais pas le tour » → aucun tour complet, rien de mesurable par aucune méthode.
 - ℹ️ Non essayé en jeu.
 

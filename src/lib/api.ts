@@ -2617,6 +2617,7 @@ export type CommunityRoute =
   | "combos/leaderboard"
   | "combos/position"
   | "combos/compare"
+  | "combos/race"
   | "tiers"
   | "cars"
   | "patch"

@@ -90,3 +90,4 @@
 | D-89 | Notes de version courtes, par thème, même format dans l'app, sur GitHub et sur le site, contrôlé par un test (2026-12-17) | [D-89-notes-de-version-courtes.md](D-89-notes-de-version-courtes.md) |
 | D-90 | Coach en direct : chiffres remplis au moment de parler, trois conseils aux pédales, mémoire par circuit, remarques spontanées de l'IA coupées par défaut (2026-12-17) | [D-90-coach-ia-en-direct.md](D-90-coach-ia-en-direct.md) |
 | D-92 | Perte au stand mesurée à l'horloge de la séance sur les tours touchés par l'arrêt, à chaque arrêt, même enchaînés (2026-12-18) | [D-92-perte-au-stand-mesuree-dans-la-voie.md](D-92-perte-au-stand-mesuree-dans-la-voie.md) |
+| D-93 | Données de course de la communauté : arrêts, conso et usure en résumé, dernier recours après les mesures du joueur (2026-12-18) | [D-93-donnees-de-course-de-la-communaute.md](D-93-donnees-de-course-de-la-communaute.md) |

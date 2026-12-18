@@ -22,3 +22,14 @@ après le retour d'un testeur : 3-4 arrêts (carburant/VE, pneus, simple passage
 6. **Limite assumée** : le « tour normal » est une estimation (médiane de tes tours), à ± quelques dixièmes ;
    le tour de sortie pneus froids compte dans la perte, comme en vrai.
 7. **Messages** dans l'app : mesurée (perte et voie), notée en attente, ou non mesurée.
+8. **Point de départ : tes courses passées** (accord du mainteneur, « Oui, ajoute-le »). Sans mesure directe pour
+   le combo, `historyPitLoss` (`trackRecall.ts`) prend la médiane des pertes du bilan de course (`pitLoss`) des
+   5 dernières courses avec arrêt sur ce tracé et cette classe ; rangée à part (`pit_loss_history_map`), jamais
+   prise pour une mesure. Même formule que la mesure directe, corrigée dans `stopLosses` : durée d'un tour sans
+   temps = écart d'horloge (`et`) ; arrêts dos à dos en un bloc ; arrêt au 1er tour écarté. Sur les courses de
+   Cris : Spa dos à dos 186 s (tour commun compté deux fois) → 97 s ; arrêts au tour de sortie sans temps
+   désormais chiffrés.
+9. **Minimum pour l'historique** : les arrêts eux-mêmes sont regroupés (`pooledPitLoss`, 10 courses, 20 arrêts) :
+   dos à dos = un échantillon, hors × 0,6-1,5 de la médiane écarté, au moins 2 arrêts qui s'accordent (deux
+   seuls : à 20 % ou 8 s près) ; sinon pas de valeur, on passe au niveau suivant. Même règle prévue pour la
+   communauté.

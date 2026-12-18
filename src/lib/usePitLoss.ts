@@ -6,7 +6,9 @@
  * totale sont **enregistrés par combo circuit×voiture** ; la perte devient
  * l'estimation `pitLossSeconds` (prédiction de sortie des stands, #151), le temps
  * de voie s'ajoute à la durée d'arrêt prévue par le jeu (`effectivePitLoss`).
- * Au changement de combo, les valeurs connues sont ré-appliquées.
+ * Au changement de combo, les valeurs connues sont ré-appliquées ; sans mesure
+ * directe, la perte de tes courses passées sur ce tracé sert de point de départ, et à
+ * défaut celle de la communauté (D-93).
  *
  * Monté une seule fois (App.tsx). Passif et léger.
  */
@@ -17,6 +19,8 @@ import { useAppStore } from "@/stores/app";
 import { isTauri, live, type LiveData } from "@/lib/api";
 import { MAX_TOTAL_S, PitLaneTracker } from "@/lib/pitLoss";
 import { toast } from "@/stores/dialogs";
+import { historyPitLoss } from "@/lib/engineer/trackRecall";
+import { communityPitLoss } from "@/lib/communityRace";
 
 const median = (xs: number[]): number => {
   const v = [...xs].sort((a, b) => a - b);
@@ -53,6 +57,15 @@ export function usePitLoss() {
           lastCombo = combo;
           useAppStore.getState().applyPitLossForCombo(combo);
           tracker.reset();
+          // Point de départ : tes courses passées sur ce tracé avec cette classe.
+          const forCombo = combo;
+          void historyPitLoss(track, me.vehicle_class).then(async (v) => {
+            if (disposed || lastCombo !== forCombo) return;
+            if (v != null) return void useAppStore.getState().recordHistoryPitLoss(forCombo, v);
+            // Rien dans tes courses : la communauté sur ce tracé × classe.
+            const c = await communityPitLoss(track, me.vehicle_class);
+            if (!disposed && c != null && lastCombo === forCombo) void useAppStore.getState().recordCommunityPitLoss(forCombo, c);
+          });
         }
         if (!combo || data.game_replay) return;
 

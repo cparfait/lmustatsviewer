@@ -150,6 +150,8 @@ struct Candidate {
     car_class: String,
     car_model: String,
     aids: String,
+    fuel_mult: f64,
+    tire_mult: f64,
 }
 
 struct Lap {
@@ -219,7 +221,8 @@ fn median(sorted: &[f64]) -> f64 {
 fn candidates(conn: &Connection, since: i64) -> rusqlite::Result<Vec<Candidate>> {
     let mut stmt = conn.prepare(
         "SELECT s.timestamp, s.session_type, s.setting, s.track, s.track_course, s.game_version,
-                x.filename, r.id, r.driver_name, r.car_class, r.unique_car_name, r.control_aids
+                x.filename, r.id, r.driver_name, r.car_class, r.unique_car_name, r.control_aids,
+                x.fuel_mult, x.tire_mult
          FROM sessions s
          JOIN xml_index x ON x.id = s.xml_id
          JOIN results r ON r.session_id = s.id AND r.is_player = 1
@@ -240,6 +243,8 @@ fn candidates(conn: &Connection, since: i64) -> rusqlite::Result<Vec<Candidate>>
             car_class: r.get(9)?,
             car_model: r.get(10)?,
             aids: r.get(11)?,
+            fuel_mult: r.get(12)?,
+            tire_mult: r.get(13)?,
         })
     })?;
     rows.collect()
@@ -264,6 +269,159 @@ fn valid_laps(conn: &Connection, result_id: i64) -> rusqlite::Result<Vec<Lap>> {
         })
     })?;
     rows.collect()
+}
+
+// ── Données de course (D-93) ─────────────────────────────────────────────────
+// Calculées ici, à partir du fichier de résultats du jeu ; seul le résumé part.
+
+/// Tour du joueur, tel que le fichier de résultats le donne (tours d'arrêt compris).
+struct RaceLap {
+    lap_num: i64,
+    time: Option<f64>,
+    et: Option<f64>,
+    is_pit: bool,
+    is_valid: bool,
+    fuel_used: Option<f64>,
+    /// Gomme restante des 4 roues (fraction), à la fin du tour.
+    wear: [Option<f64>; 4],
+    compound: String,
+}
+
+fn race_laps(conn: &Connection, result_id: i64) -> rusqlite::Result<Vec<RaceLap>> {
+    let mut stmt = conn.prepare(
+        "SELECT lap_num, lap_time, et, is_pit, is_valid, fuel_used, twfl, twfr, twrl, twrr, fcompound
+         FROM laps WHERE result_id = ?1 ORDER BY lap_num",
+    )?;
+    let rows = stmt.query_map(params![result_id], |r| {
+        Ok(RaceLap {
+            lap_num: r.get(0)?,
+            time: r.get(1)?,
+            et: r.get(2)?,
+            is_pit: r.get::<_, i64>(3)? != 0,
+            is_valid: r.get::<_, i64>(4)? != 0,
+            fuel_used: r.get(5)?,
+            wear: [r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?],
+            compound: r.get(10)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Bande plausible d'une perte au stand (s), service compris (`PIT_LOSS_BAND` de l'app).
+const STOP_BAND: (f64, f64) = (8.0, 120.0);
+/// Tours propres minimum pour envoyer conso et usure sans arrêt.
+const RACE_MIN_GREEN: usize = 5;
+
+fn median_of(mut xs: Vec<f64>) -> Option<f64> {
+    if xs.is_empty() {
+        return None;
+    }
+    xs.sort_by(f64::total_cmp);
+    Some(median(&xs))
+}
+
+/// Tours propres : valides, hors arrêt, hors 1er tour, à 107 % du meilleur au plus.
+fn clean_laps(laps: &[RaceLap]) -> Vec<&RaceLap> {
+    let ok: Vec<&RaceLap> = laps
+        .iter()
+        .filter(|l| l.is_valid && !l.is_pit && l.lap_num > 1 && l.time.is_some_and(|t| t > 0.0))
+        .collect();
+    let Some(best) = ok.iter().filter_map(|l| l.time).min_by(f64::total_cmp) else {
+        return Vec::new();
+    };
+    ok.into_iter().filter(|l| l.time.unwrap_or(f64::MAX) <= best * 1.07).collect()
+}
+
+/// Perte de chaque bloc d'arrêts (même calcul que `stopLosses` / `blockStopLosses` de
+/// l'app) : tours touchés par l'arrêt, moins autant de tours propres. Arrêts dos à dos =
+/// un bloc, une valeur. Bloc au 1er tour (départ des stands) ou tour sans durée : écarté.
+fn block_stop_losses(laps: &[RaceLap]) -> Vec<f64> {
+    let Some(reference) = median_of(clean_laps(laps).iter().filter_map(|l| l.time).collect()) else {
+        return Vec::new();
+    };
+    let by_num: std::collections::HashMap<i64, &RaceLap> = laps.iter().map(|l| (l.lap_num, l)).collect();
+    let duration = |n: i64| -> Option<f64> {
+        let l = by_num.get(&n)?;
+        if let Some(t) = l.time.filter(|t| *t > 0.0) {
+            return Some(t);
+        }
+        let next = by_num.get(&(n + 1))?;
+        Some(next.et? - l.et?).filter(|d| *d > 0.0)
+    };
+    let mut pits: Vec<i64> = laps.iter().filter(|l| l.is_pit).map(|l| l.lap_num).collect();
+    pits.sort_unstable();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < pits.len() {
+        let mut j = i;
+        while j + 1 < pits.len() && pits[j + 1] == pits[j] + 1 {
+            j += 1;
+        }
+        let (first, last, k) = (pits[i], pits[j], (j - i + 1) as f64);
+        if first > 1 {
+            let sum: Option<f64> = (first..=last + 1).map(duration).sum();
+            if let Some(sum) = sum {
+                let each = (sum - (k + 1.0) * reference) / k;
+                if (STOP_BAND.0..=STOP_BAND.1).contains(&each) {
+                    out.push(r3(each));
+                }
+            }
+        }
+        i = j + 1;
+    }
+    out
+}
+
+/// Données de course d'une séance (`RaceDataSchema` du serveur). `None` en qualification,
+/// ou sans arrêt mesuré ni assez de tours propres.
+fn race_summary(laps: &[RaceLap], session_type: &str, fuel_mult: f64, tire_mult: f64) -> Option<Value> {
+    if session_type.to_lowercase().starts_with("qual") {
+        return None;
+    }
+    let mut stops = block_stop_losses(laps);
+    stops.truncate(12);
+    let clean = clean_laps(laps);
+    let fuel = median_of(clean.iter().filter_map(|l| l.fuel_used).filter(|f| *f > 0.0 && *f < 0.5).collect());
+    // Usure du tour : écart de gomme avec le tour d'avant, pneu le plus sollicité (en %).
+    let by_num: std::collections::HashMap<i64, &RaceLap> = laps.iter().map(|l| (l.lap_num, l)).collect();
+    let wear = median_of(
+        clean
+            .iter()
+            .filter_map(|l| {
+                let prev = by_num.get(&(l.lap_num - 1))?;
+                let mut worst: f64 = 0.0;
+                for w in 0..4 {
+                    let d = (prev.wear[w]? - l.wear[w]?) * 100.0;
+                    if !(0.0..20.0).contains(&d) {
+                        return None;
+                    }
+                    worst = worst.max(d);
+                }
+                (worst > 0.0).then_some(worst)
+            })
+            .collect(),
+    );
+    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for l in &clean {
+        if let Some(c) = compound_name(&l.compound) {
+            *counts.entry(c).or_default() += 1;
+        }
+    }
+    let compound = counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|(c, _)| c);
+    let green = clean.len();
+    if stops.is_empty() && (green < RACE_MIN_GREEN || (fuel.is_none() && wear.is_none())) {
+        return None;
+    }
+    let mult = |m: f64| (m > 0.0 && m <= 10.0).then_some(m);
+    Some(json!({
+        "stops": stops,
+        "fuel_per_lap": if green >= RACE_MIN_GREEN { fuel.map(|f| (f * 100000.0).round() / 100000.0) } else { None },
+        "wear_per_lap": if green >= RACE_MIN_GREEN { wear.map(r3) } else { None },
+        "fuel_mult": mult(fuel_mult),
+        "tire_mult": mult(tire_mult),
+        "green_laps": green.min(10000),
+        "compound": compound,
+    }))
 }
 
 /// Clé d'idempotence : stable pour une installation et un fichier de session, même
@@ -313,8 +471,9 @@ fn build_summary(conn: &Connection, c: &Candidate, key: &str) -> rusqlite::Resul
     let compound_f = compound_name(&best.compound_f);
     let compound_r = compound_name(&best.compound_r);
     let wet = compound_f.as_deref().is_some_and(is_wet) || compound_r.as_deref().is_some_and(is_wet);
+    let race = race_summary(&race_laps(conn, c.result_id)?, &c.session_type, c.fuel_mult, c.tire_mult);
 
-    Ok(Some(json!({
+    let mut out = json!({
         "schema": 1,
         "session_key": key,
         "app_version": env!("CARGO_PKG_VERSION"),
@@ -342,7 +501,11 @@ fn build_summary(conn: &Connection, c: &Candidate, key: &str) -> rusqlite::Resul
         "median_lap": r3(median(&times)),
         "wet": wet,
         "has_telemetry": false,
-    })))
+    });
+    if let Some(r) = race {
+        out["race"] = r;
+    }
+    Ok(Some(out))
 }
 
 /// Point de départ des sessions à partager : tout l'historique si demandé, sinon
@@ -409,22 +572,34 @@ fn pending_payloads(db: &DbState, install_id: &str, limit: usize) -> Result<(Vec
     let mut due: Vec<bool> = Vec::new();
     for c in candidates(&conn, from).map_err(|e| AppError::Database(e.to_string()))? {
         let key = session_key(install_id, &c.filename);
-        let row: Option<(String, i64)> = conn
+        let row: Option<(String, i64, Option<String>)> = conn
             .query_row(
-                "SELECT state, next_try_at FROM community_outbox WHERE session_key = ?1",
+                "SELECT state, next_try_at, reason FROM community_outbox WHERE session_key = ?1",
                 params![key],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .map_err(|e| AppError::Database(e.to_string()))?;
-        match &row {
-            Some((state, _)) if state == "sent" || state == "rejected" => continue,
-            _ => {}
-        }
+        // Envoyée avant les données de course (D-93) : renvoyée une fois si elle en a.
+        let resend = match &row {
+            Some((state, _, _)) if state == "rejected" => continue,
+            Some((state, _, reason)) if state == "sent" => {
+                if reason.as_deref() == Some(RACE_SENT) {
+                    continue;
+                }
+                true
+            }
+            _ => false,
+        };
         let Some(summary) = build_summary(&conn, &c, &key).map_err(|e| AppError::Database(e.to_string()))? else {
             continue;
         };
-        due.push(row.map_or(true, |(_, next)| next <= t));
+        if resend && summary.get("race").is_none() {
+            conn.execute("UPDATE community_outbox SET reason = ?2 WHERE session_key = ?1", params![key, RACE_SENT])
+                .map_err(|e| AppError::Database(e.to_string()))?;
+            continue;
+        }
+        due.push(resend || row.map_or(true, |(_, next, _)| next <= t));
         items.push((c.timestamp, summary));
     }
     let total = items.len();
@@ -922,9 +1097,13 @@ pub struct SyncReport {
     pub error: Option<String>,
 }
 
-/// Refus définitifs (jamais renvoyés) vs transitoires (retentés plus tard).
-fn is_transient(reason: &str) -> bool {
-    reason == "daily_quota"
+/// Marque d'une séance envoyée avec ses données de course (D-93) : jamais renvoyée.
+const RACE_SENT: &str = "race1";
+
+/// Refus définitifs (jamais renvoyés) vs transitoires (retentés plus tard). Un serveur
+/// pas encore à jour refuse le champ `race` : on retentera, sans perdre la séance.
+fn is_transient(reason: &str, detail: &str) -> bool {
+    reason == "daily_quota" || (reason == "invalid" && detail.contains("race"))
 }
 
 /// Envoie les sessions en attente par lots. Sans effet si le partage est désactivé.
@@ -962,7 +1141,7 @@ fn apply_ack(db: &DbState, keys: &[String], ack: &Value, report: &mut SyncReport
     let mut settled = std::collections::HashSet::new();
     for k in ack["received"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         if keys.iter().any(|x| x == k) {
-            mark(&conn, k, "sent", None, None).map_err(dbe)?;
+            mark(&conn, k, "sent", Some(RACE_SENT), None).map_err(dbe)?;
             settled.insert(k.to_string());
         }
     }
@@ -971,7 +1150,7 @@ fn apply_ack(db: &DbState, keys: &[String], ack: &Value, report: &mut SyncReport
         if !keys.iter().any(|x| x == k) || settled.contains(k) {
             continue;
         }
-        if is_transient(reason) {
+        if is_transient(reason, rj["detail"].as_str().unwrap_or_default()) {
             mark(&conn, k, "pending", Some(reason), Some(6 * 3600)).map_err(dbe)?;
             report.error = Some(reason.to_string());
         } else {
@@ -1077,9 +1256,11 @@ async fn sync_inner(db: &DbState) -> Result<SyncReport, AppError> {
 // ── Lectures publiques (page « Classement », lot 4) ──────────────────────────
 
 /// Routes publiques autorisées (agrégats seulement ; aucune donnée personnelle).
-const PUBLIC_ROUTES: [&str; 13] = [
+const PUBLIC_ROUTES: [&str; 14] = [
     "stats",
     "combos",
+    // Données de course de la communauté (D-93) : perte au stand, conso, usure.
+    "combos/race",
     "combos/detail",
     "combos/leaderboard",
     "combos/position",
@@ -1530,6 +1711,73 @@ fn my_combos_inner(db: &DbState, f: &MyCombosFilter) -> Result<Vec<MyCombo>, App
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rl(n: i64, time: Option<f64>, et: f64, pit: bool, fuel: f64, wear: f64) -> RaceLap {
+        RaceLap {
+            lap_num: n,
+            time,
+            et: Some(et),
+            is_pit: pit,
+            is_valid: !pit,
+            fuel_used: Some(fuel),
+            wear: [Some(wear); 4],
+            compound: "0,Medium".into(),
+        }
+    }
+
+    /// Course de Spa du 2026-08 (fichier de résultats de Cris) : arrêt au tour 3, tour 4 sans temps.
+    fn spa() -> Vec<RaceLap> {
+        let mut v = vec![
+            rl(1, None, 69.6425, false, 0.035, 0.992),
+            rl(2, Some(151.1036), 236.3983, false, 0.031, 0.984),
+            rl(3, Some(168.1108), 387.5018, true, 0.031, 0.969),
+            rl(4, None, 555.6126, false, 0.031, 0.957),
+            rl(5, Some(149.2262), 725.9468, false, 0.035, 0.945),
+        ];
+        v[0].is_valid = false;
+        v[3].is_valid = false;
+        v
+    }
+
+    #[test]
+    fn stop_loss_matches_app() {
+        // (168,11 + 170,34) − 2 × 150,16 (médiane des tours propres 151,10 et 149,23)
+        let s = block_stop_losses(&spa());
+        assert_eq!(s.len(), 1);
+        assert!((s[0] - (168.1108 + (725.9468 - 555.6126) - (151.1036 + 149.2262))).abs() < 0.01, "{s:?}");
+        // Arrêt au 1er tour (départ des stands) : écarté.
+        let mut first = spa();
+        first[0].is_pit = true;
+        first[2].is_pit = false;
+        first[2].is_valid = true;
+        assert!(block_stop_losses(&first).is_empty());
+    }
+
+    #[test]
+    fn race_summary_rules() {
+        let r = race_summary(&spa(), "Race", 1.0, 2.0).expect("un arrêt mesuré");
+        assert_eq!(r["stops"].as_array().unwrap().len(), 1);
+        // 2 tours propres seulement : ni conso ni usure.
+        assert!(r["fuel_per_lap"].is_null());
+        assert_eq!(r["tire_mult"], 2.0);
+        assert_eq!(r["compound"], "Medium");
+        assert!(race_summary(&spa(), "Qualify1", 1.0, 1.0).is_none());
+        // Essais sans arrêt, 6 tours propres : conso et usure (pneu le plus sollicité, en %).
+        let mut laps: Vec<RaceLap> = (1..=7).map(|n| rl(n, Some(100.0 + n as f64 * 0.1), n as f64 * 100.0, false, 0.03, 1.0 - n as f64 * 0.008)).collect();
+        laps[4].wear[2] = Some(laps[4].wear[2].unwrap() - 0.004);
+        let p = race_summary(&laps, "Practice1", 0.0, 1.0).expect("6 tours propres");
+        assert_eq!(p["fuel_per_lap"], 0.03);
+        assert_eq!(p["wear_per_lap"], 0.8);
+        assert!(p["fuel_mult"].is_null(), "multiplicateur inconnu (0) : non envoyé");
+        assert_eq!(p["green_laps"], 6);
+    }
+
+    #[test]
+    fn old_server_refusing_race_is_transient() {
+        assert!(is_transient("invalid", "race: Unrecognized key(s) in object: 'race'"));
+        assert!(!is_transient("invalid", "best_lap.time: Number must be greater than 20"));
+        assert!(is_transient("daily_quota", ""));
+    }
 
     #[test]
     fn base64_rfc4648_vectors() {

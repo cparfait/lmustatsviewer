@@ -7,7 +7,8 @@
 import { section, eq, ok, approx } from "../assert";
 import type { LapRow, ResultRow } from "@/lib/api";
 import { compoundName, computeSessionStints, splitStints } from "@/lib/sessionStints";
-import { pitLoss } from "@/lib/debrief/compute";
+import { blockStopLosses, pitLoss, pooledPitLoss, stopLosses } from "@/lib/debrief/compute";
+import { loadCommunityRace, pickCommunityCar, wearFor, type CommunityRace } from "@/lib/communityRace";
 
 const lap = (n: number, time: number, o: Partial<LapRow> = {}): LapRow => ({
   driver_name: "Me",
@@ -45,7 +46,45 @@ const row = (o: Partial<ResultRow>): ResultRow =>
     ...o,
   }) as ResultRow;
 
-export function run(): void {
+export async function run(): Promise<void> {
+  section("données de course de la communauté (D-93)");
+  {
+    const fig = (value: number) => ({ value, samples: 12, drivers: 4, from: "1.42", to: "1.50" });
+    const r: CommunityRace = {
+      version: "1.50",
+      pit_loss: fig(60),
+      cars: [
+        { car: "BMW M4 LMGT3", fuel_per_lap: fig(0.027), wear: [{ compound: "Medium", ...fig(0.9) }, { compound: "Hard", ...fig(0.6) }] },
+        { car: "BMW M4 LMGT3 Evo", fuel_per_lap: fig(0.026), wear: [] },
+        { car: "Ferrari 296 LMGT3", fuel_per_lap: null, wear: [{ compound: "Medium", ...fig(1.1) }] },
+      ],
+    };
+    eq(pickCommunityCar(r, "Team WRT 2026 #32:LM", [{ car: "BMW M4 LMGT3", livery: "Team WRT 2026 #32:LM" }])?.car, "BMW M4 LMGT3", "voiture reconnue par la livrée déjà roulée");
+    eq(pickCommunityCar(r, "AF Corse Ferrari 296 LMGT3 #21")?.car, "Ferrari 296 LMGT3", "voiture reconnue par le nom du modèle");
+    eq(pickCommunityCar(r, "Team WRT 2026 #32:LM"), null, "livrée inconnue : rien plutôt qu'une autre voiture");
+    eq(pickCommunityCar(r, "BMW M4 LMGT3 Evo #46")?.car, "BMW M4 LMGT3 Evo", "le modèle le plus précis l'emporte");
+    const bmw = r.cars[0];
+    eq(wearFor(bmw, "Medium"), 0.9, "usure de la gomme roulée");
+    eq(wearFor(bmw, "hard"), 0.6, "gomme sans casse");
+    eq(wearFor(bmw, "Wet"), null, "gomme inconnue de la communauté : rien");
+    eq(pickCommunityCar(null, "x"), null, "pas de données : rien");
+
+    const combos = [
+      { track: "Circuit de la Sarthe", track_course: "Circuit de la Sarthe Mulsanne", car_class: "GT3" },
+      { track: "Circuit de la Sarthe", track_course: "Circuit de la Sarthe", car_class: "GT3" },
+      { track: "Bahrain International Circuit", track_course: "Bahrain Outer Circuit", car_class: "GT3" },
+    ];
+    const asked: unknown[] = [];
+    const get = async <T,>(route: string, q?: Record<string, string | number>): Promise<T | null> => {
+      if (route === "combos") return { combos } as T;
+      asked.push(q);
+      return r as T;
+    };
+    eq((await loadCommunityRace("CIRCUIT DE LA SARTHE", "LMGT3", get))?.pit_loss?.value, 60, "classe et casse du direct reconnues");
+    eq(asked[0], { course: "Circuit de la Sarthe", class: "GT3" }, "demandé sous les noms du serveur, tracé exact");
+    eq(await loadCommunityRace("Bahrain Paddock Circuit", "LMGT3", get), null, "autre variante du circuit : rien");
+  }
+
   section("relais par relais");
 
   eq(compoundName("0,Medium"), "Medium", "gomme lue après la virgule");
@@ -86,6 +125,43 @@ export function run(): void {
   ok(s[0].pitLossPlausible, "perte plausible");
   eq(s[1].pitLossS, null, "pas d'arrêt après le dernier relais");
   approx(pitLoss(laps)!, 51.4, 1e-6, "le débrief garde la même perte");
+
+  // Courses réelles (résultats du jeu). Spa 08/06/2026 : tour de sortie sans temps
+  // (« --.---- »), sa durée vient de l'horloge (et du tour suivant − et du tour).
+  {
+    const t = (n: number, time: number | null, et: number, o: Partial<LapRow> = {}) => lap(n, 0, { lap_time: time, et, ...o });
+    const spa = [
+      t(1, null, 69.6425),
+      t(2, 151.1036, 236.3983),
+      t(3, 168.1108, 387.5018, { is_pit: true }),
+      t(4, null, 555.6126),
+      t(5, 149.2262, 725.9468),
+      t(6, 150.0, 875.1730),
+    ];
+    approx(stopLosses(spa).get(3)!, 168.1108 + (725.9468 - 555.6126) - 2 * 150.0, 1e-6, "Spa : tour de sortie chronométré à l'horloge");
+    // Monza 26/10/2025 : 124,014 + 179,835 − 2 × médiane des tours propres.
+    const monza = [121.2975, 112.0534, 124.014, 179.8349, 113.0573, 112.3435, 115.4453, 112.3651, 112.403, 112.0287, 111.9255].map((x, i) =>
+      lap(i + 1, x, { is_pit: i === 2 }),
+    );
+    const ref = [112.0534, 113.0573, 112.3435, 115.4453, 112.3651, 112.403, 112.0287, 111.9255].sort((x, y) => x - y);
+    approx(stopLosses(monza).get(3)!, 124.014 + 179.8349 - 2 * ((ref[3] + ref[4]) / 2), 1e-6, "Monza : perte ≈ 79,4 s");
+    // Arrêts dos à dos (tours 4 et 5 au stand) : un bloc de 3 tours, perte partagée.
+    const b2b = [100, 100, 100, 130, 150, 125, 100, 100].map((x, i) => lap(i + 1, x, { is_pit: i === 3 || i === 4 }));
+    const l = stopLosses(b2b);
+    approx(l.get(4)!, (130 + 150 + 125 - 300) / 2, 1e-6, "dos à dos : (Σ − 3 × 100) / 2 chacun");
+    eq(l.get(5), l.get(4), "dos à dos : même perte pour les deux arrêts");
+    eq(stopLosses([100, 100, 100].map((x, i) => lap(i + 1, x, { is_pit: i === 0 }))).get(1), null, "arrêt au 1er tour : pas de perte");
+
+    // Regroupement de plusieurs courses : arrêt de réparation écarté, minimum 2 arrêts.
+    eq(pooledPitLoss([60]), null, "un seul arrêt : pas assez sûr");
+    eq(pooledPitLoss([60, 110]), null, "deux arrêts en désaccord : on ne sait pas lequel croire");
+    approx(pooledPitLoss([60, 64])!, 62, 1e-9, "deux arrêts d'accord : médiane");
+    approx(pooledPitLoss([26, 32])!, 29, 1e-9, "deux petits arrêts à 6 s près : d'accord");
+    eq(blockStopLosses(b2b).length, 1, "arrêts dos à dos : un seul échantillon");
+    approx(pooledPitLoss([58, 62, 60, 115])!, 60, 1e-9, "réparations (115 s) écartées");
+    approx(pooledPitLoss([45, 70, 58, 62])!, 60, 1e-9, "plein seul et plein + pneus gardés");
+    eq(pooledPitLoss([3, 200, 60]), null, "hors bande 8-120 s ignorés, il en reste un");
+  }
   eq(new Set(s.map((x) => x.driver)).size, 1, "un seul pilote");
 
   // Course en ligne : ni carburant ni usure → null, la ligne reste.

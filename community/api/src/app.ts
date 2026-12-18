@@ -49,6 +49,7 @@ import {
   type ComboKey,
   type Filters,
 } from "./stats.js";
+import { raceFigures } from "./racedata.js";
 import { briefing, carIndex, patchEffect, rivalStatus, tierReferences, TIER_TOP_N } from "./insights.js";
 import { applyMeta, comboMeta, injectHead, isIndexedPage, readMetaTexts, robotsTxt, seoHeadLinks, sitemapXml, type MetaTexts } from "./seo.js";
 import {
@@ -159,6 +160,12 @@ const comboQuery = z.object({
   car: z.string().min(1).max(120).optional(),
   session: z.enum(["race", "qualify", "practice"]).optional(),
   mode: z.enum(["online", "offline"]).optional(),
+});
+
+/** Données de course : le tracé (nom donné par le jeu en direct) et la classe suffisent. */
+const raceQuery = z.object({
+  course: z.string().min(1).max(120).transform(fixDoubleUtf8),
+  class: z.string().min(1).max(32),
 });
 
 function parseCombo(c: Context): { key: ComboKey; f: Filters } | null {
@@ -467,6 +474,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!p) return c.json({ error: "bad_request" }, 400);
     const d = await comboDetail(db, p.key, p.f);
     return d ? c.json(d) : c.json({ error: "not_found" }, 404);
+  });
+
+  // Données de course de la communauté (D-93) : perte au stand, conso et usure par voiture.
+  v1.get("/combos/race", publicRead, async (c) => {
+    const q = raceQuery.safeParse(c.req.query());
+    if (!q.success) return c.json({ error: "bad_request" }, 400);
+    return c.json(await raceFigures(db, { course: q.data.course, carClass: q.data.class }));
   });
 
   v1.get("/combos/leaderboard", publicRead, async (c) => {

@@ -37,7 +37,7 @@
 - ℹ️ Non faits : captures du site avec l'app publiée (`RELEASE.md` §A.6), extraits du site fr/en/es/de/it/pt avec les nouvelles voix.
 
 - ✅ Site (Cris : « mets à jour le site web ») : extraits Derek et Nina fr, en, es, de, it, pt refaits avec les voix de la 1.2 (Derek es et Felipe inchangés, gardés), même méthode que ru/pl/nl ; adresse des sons en `.mp3?v=2`, `crew.js?v=3` ; déployé (`2026-12-18_1840 0bb5b13`), fichiers en ligne vérifiés. Page Nouveautés : lit GitHub, affiche la 1.2 sans intervention.
-- ✅ Vidéo YouTube CO_eGw2xpOc **passée en publique** (Cris : « mets la video en publique sur youtube »), enregistré. ⚠️ Sa description dit encore « 7 languages » et liste les pistes sans néerlandais, polonais, russe (exact pour la vidéo, plus pour l'app).
+- ✅ Vidéo YouTube CO_eGw2xpOc **passée en publique** (Cris : « mets la video en publique sur youtube »), enregistré. Description corrigée (Cris : « Oui, corrige-la ») : « 🌍 10 languages, on screen and on the radio » en anglais et dans les six traductions (de, es, fr, it, pt-BR, pt-PT), enregistrées puis relues après rechargement ; `brag-output/v12/youtube/textes.json` aligné. La ligne des pistes audio et sous-titres (7 langues) est restée : elle décrit la vidéo.
 
 📋 Prochaine étape : Cris poste les annonces de `docs/releases/ANNONCES-1.2.md` (Discord, forum LMU, OverTake). Supprimer l'ancienne vidéo WvUChEpK9Rw depuis le compte « Christophe PARFAIT ».
 

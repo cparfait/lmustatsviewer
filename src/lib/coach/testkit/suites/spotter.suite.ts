@@ -5,7 +5,7 @@
 
 import { section, ok, eq, approx } from "../assert";
 import { predictPitExit, spotterBeforeGreen } from "@/lib/spotter";
-import { computePitLoss, PitLossTracker, type PitLossSample } from "@/lib/pitLoss";
+import { PitLaneTracker, referenceLap, type PitLaneEvent } from "@/lib/pitLoss";
 import { nearestRival, classRelation, sectorEdge, buildRivalInfo } from "@/lib/rival";
 import { fuelToEnd, paceLapTime, type StrategySnapshot } from "@/lib/strategy";
 import { inCriticalZone } from "@/lib/driving";
@@ -50,27 +50,113 @@ export function run(): void {
   ok(predictPitExit(data, 0) === null, "perte ≤ 0 → null");
 
   // ── #152 benchmark temps d'arrêt ──
-  section("pitLoss.computePitLoss");
-  eq(computePitLoss(55, 50, 34, 29), 42, "(55-34)+(50-29) = 42");
-  ok(computePitLoss(35, 30, 34, 29) === null, "perte 2 s < min → null");
-  ok(computePitLoss(0, 50, 34, 29) === null, "secteur manquant → null");
-  ok(computePitLoss(200, 50, 34, 29) === null, "aberrant > max → null");
-
-  section("pitLoss.tracker");
+  section("pitLoss (horloge de la séance)");
   {
-    const tr = new PitLossTracker();
-    const s = (o: Partial<PitLossSample>): PitLossSample => ({
-      inPits: false, totalLaps: 5, lastS1: 30, lastS3: 35, bestS1: 29, bestS3: 34, ...o,
-    });
-    ok(tr.push(s({})) === null, "tour normal → null");
-    ok(tr.push(s({ inPits: true })) === null, "entrée stands → null");
-    ok(tr.push(s({ inPits: true, totalLaps: 6, lastS3: 55 })) === null, "clôture in-lap (S3=55) → null");
-    const loss = tr.push(s({ inPits: false, totalLaps: 7, lastS1: 50 }));
-    ok(loss !== null, "clôture out-lap → perte mesurée");
-    approx(loss!, 42, 1e-6, "perte = (55-34)+(50-29) = 42 s");
-    // Sans arrêt, jamais de mesure.
-    const tr2 = new PitLossTracker();
-    ok(tr2.push(s({})) === null && tr2.push(s({ totalLaps: 6 })) === null, "pas d'arrêt → null");
+    // Chaque tour : durée, passages dans la voie [début, fin] et arrêts [début, fin]
+    // en secondes depuis le début du tour (une fin au-delà du tour déborde sur le
+    // suivant : ligne franchie dans la voie), garage éventuel.
+    type Lap = { t: number; pit?: [number, number][]; stop?: [number, number][]; garage?: boolean };
+    const sim = (laps: Lap[]) => {
+      const pit: [number, number][] = [];
+      const stop: [number, number][] = [];
+      const gar: [number, number][] = [];
+      const ends: number[] = [];
+      let t0 = 0;
+      for (const l of laps) {
+        for (const [a, b] of l.pit ?? []) pit.push([t0 + a, t0 + b]);
+        for (const [a, b] of l.stop ?? []) stop.push([t0 + a, t0 + b]);
+        if (l.garage) gar.push([t0, t0 + 5]);
+        t0 += l.t;
+        ends.push(t0);
+      }
+      const inside = (xs: [number, number][], t: number) => xs.some(([a, b]) => t >= a && t < b);
+      const tr = new PitLaneTracker();
+      const evs: PitLaneEvent[] = [];
+      for (let i = 0; i * 0.05 <= t0 + 1; i++) {
+        const et = i * 0.05;
+        const g = inside(gar, et);
+        const e = tr.push({
+          et,
+          inPits: g || inside(pit, et),
+          inGarage: g,
+          speedKmh: inside(stop, et) || g ? 0 : 60,
+          totalLaps: ends.filter((x) => x <= et + 1e-9).length,
+        });
+        if (e) evs.push(e);
+      }
+      return evs;
+    };
+    const measured = (evs: PitLaneEvent[]) => evs.flatMap((e) => (e.kind === "measured" ? e.measures : []));
+
+    // Monza, course réelle (résultats du jeu, 26/10/2025) : 1er tour 121,30 (écarté),
+    // 112,05, entrée 124,01, sortie 179,83 (ligne dans la voie), 113,06.
+    // Perte = 124,01 + 179,83 − 2 × 112,05 = 79,74 s ; arrêt supposé de 55 s.
+    const monza = measured(
+      sim([
+        { t: 121.3 },
+        { t: 112.05 },
+        { t: 124.01, pit: [[116, 124.01 + 80]] },
+        { t: 179.83, stop: [[3, 58]] },
+        { t: 113.06 },
+      ]),
+    );
+    eq(monza.length, 1, "Monza : arrêt mesuré");
+    approx(monza[0].total, 79.74, 0.15, "Monza : perte ≈ 79,7 s");
+    approx(monza[0].stopped, 55, 0.15, "Monza : arrêt ≈ 55 s");
+    approx(monza[0].lane, 24.74, 0.2, "Monza : voie ≈ 24,7 s");
+
+    // Spa, course réelle (08/06/2026) : temps du tour de sortie absent dans le jeu,
+    // l'horloge le donne (725,95 − 555,61 = 170,34). Simple passage.
+    const spa = measured(
+      sim([{ t: 69.64 }, { t: 151.1 }, { t: 168.11, pit: [[160, 185]] }, { t: 170.34 }, { t: 149.23 }]),
+    );
+    approx(spa[0].total, 168.11 + 170.34 - 2 * 151.1, 0.15, "Spa : perte ≈ 36,3 s sans temps au tour du jeu");
+
+    // Ligne hors de la voie : un seul tour touché.
+    const one = measured(sim([{ t: 100 }, { t: 100 }, { t: 100 }, { t: 130, pit: [[40, 75]], stop: [[50, 60]] }, { t: 100 }]));
+    approx(one[0].total, 30, 0.15, "un seul tour touché : perte 30 s");
+    approx(one[0].lane, 20, 0.2, "voie 20 s");
+
+    // Sortie du garage puis trois arrêts enchaînés, sans tour propre : en attente,
+    // chiffrés au premier tour propre (voie 20 s par arrêt, tour normal 100 s).
+    const chain = sim([
+      { t: 100, garage: true },
+      { t: 140, pit: [[40, 75]], stop: [[50, 70]] },
+      { t: 145, pit: [[40, 75]], stop: [[50, 75]] },
+      { t: 120, pit: [[40, 75]] },
+      { t: 100 },
+      { t: 100 },
+    ]);
+    eq(chain.filter((e) => e.kind === "pending").length, 3, "trois arrêts notés en attente");
+    const late = measured(chain);
+    eq(late.length, 3, "les trois chiffrés au premier tour propre");
+    ok(late.every((m) => Math.abs(m.lane - 20) < 0.3), "chacun : voie ≈ 20 s");
+    approx(late[1].total, 45, 0.3, "2e arrêt : 20 + 25 s");
+
+    // Arrêts dos à dos, ligne dans la voie : le tour de sortie est le tour d'entrée suivant.
+    const b2b = measured(
+      sim([
+        { t: 100 },
+        { t: 100 },
+        { t: 100 },
+        { t: 110, pit: [[90, 140]] },
+        { t: 150, stop: [[5, 25]], pit: [[140, 165]] },
+        { t: 110 },
+        { t: 100 },
+      ]),
+    );
+    eq(b2b.length, 2, "dos à dos : les deux arrêts mesurés");
+    ok(b2b.every((m) => Math.abs(m.lane - 25) < 0.3), "dos à dos : (370 − 300 − 20) / 2 = 25 s de voie chacun");
+
+    // Retour au garage pendant l'arrêt : ignoré, sans chiffre.
+    const gar = sim([{ t: 100 }, { t: 100 }, { t: 100 }, { t: 130, pit: [[40, 75]], garage: false }, { t: 100, garage: true }, { t: 100 }]);
+    ok(gar.every((e) => e.kind !== "measured" || e.measures.every((m) => Math.abs(m.total - 30) < 0.3)), "garage : jamais de chiffre faux");
+    const gar2 = sim([{ t: 100 }, { t: 100 }, { t: 100 }, { t: 100, pit: [[90, 115]] }, { t: 100, garage: true }, { t: 100 }]);
+    ok(measured(gar2).length === 0 && gar2.some((e) => e.kind === "skipped" && e.garage), "passage fini au garage : ignoré");
+
+    // Aucun passage aux stands → rien.
+    eq(sim([{ t: 100 }, { t: 100 }, { t: 100 }]).length, 0, "pas d'arrêt → aucun événement");
+    approx(referenceLap([100, 101, 99, 130])!, 100, 1e-9, "tour normal : tour lent écarté, médiane");
   }
 
   // ── #148 attack/defend + #149 multiclasse ──

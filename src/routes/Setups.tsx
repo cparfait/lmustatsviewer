@@ -95,7 +95,7 @@ export function Setups() {
     persist: true,
     allowed: ["car", "global", "circuit", "community"],
   });
-  // Vue « Communauté » : seulement avec l'option Atelier › Partage de setups.
+  // Vue « Communauté » : seulement avec le partage de classement activé (D-91).
   const shareOn = useConfigFlag(FLAG_SETUP_SHARING);
   const view = savedView === "community" && !shareOn ? "global" : savedView;
   // Mes setups publiés (circuit + nom → dernière version), repère « Partagé » de la liste.

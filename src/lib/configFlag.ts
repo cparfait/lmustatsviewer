@@ -81,7 +81,11 @@ export const FLAG_PLATFORM_WATCH = "lab_platform_watch";
 export const FLAG_FIXED_SETUP = "lab_fixed_setup";
 export const FLAG_DRIVER_STYLE = "lab_driver_style";
 export const FLAG_SETUP_PLATES = "lab_setup_plates";
-export const FLAG_SETUP_SHARING = "lab_setup_sharing";
+/**
+ * Partage de setups : suit le partage de classement (même clé `community_enabled`, posée par
+ * `community_enable` / `community_disable`), plus d'interrupteur à part (D-91, 2026-12-18).
+ */
+export const FLAG_SETUP_SHARING = "community_enabled";
 export const FLAG_RADIO_SPLIT = "lab_radio_split";
 export const FLAG_STREAM_EVENTS = "lab_stream_events";
 export const FLAG_ACHIEVEMENTS = "lab_achievements";

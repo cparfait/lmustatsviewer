@@ -1125,15 +1125,12 @@ async fn public_inner(db: &DbState, route: &str, query: &[(String, String)]) -> 
     }
 }
 
-// ── Partage des setups (Config › Atelier, désactivé par défaut) ─────────────
+// ── Partage des setups (actif avec le partage de classement, D-91) ──────────
 
-/// Interrupteur « Partage de setups » de l'Atelier (même clé que `FLAG_SETUP_SHARING`).
-const K_SETUP_SHARING: &str = "lab_setup_sharing";
-
-/// Jeton si le partage des setups est permis : interrupteur de l'Atelier ET partage
-/// communautaire activé (installation enregistrée). Sinon rien ne part.
+/// Jeton si le partage des setups est permis : partage communautaire activé (installation
+/// enregistrée). Plus d'interrupteur à part depuis le 2026-12-18 (D-91). Sinon rien ne part.
 fn sharing_token(db: &DbState) -> Result<Option<String>, AppError> {
-    if !cfg_bool(db, K_SETUP_SHARING)? || !cfg_bool(db, K_ENABLED)? {
+    if !cfg_bool(db, K_ENABLED)? {
         return Ok(None);
     }
     token(db)

@@ -3,6 +3,40 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (site) — Lien de la chaîne YouTube à côté de Discord
+
+- ✅ Demande de Cris : lien `https://www.youtube.com/@LMUSTATSVIEWER` avec le logo, à côté de Discord. Pied de page de toutes les pages (`site.js`, `YT_SVG`), bande finale de l'accueil (`index.html`), bloc « Bientôt disponible » de `setups.html`. Classe `.yt-link` (`site.css`). Cache : `site.css?v=96`, `site.js?v=101`.
+- ✅ Vu au navigateur (serveur local, `community-site`) : accueil, page Setups et pied de page.
+- ✅ Déployé (18/12 20:21, `deploy.sh`, version `bf2b3c7+modifié`, API « healthy ») ; lien présent en ligne sur `/`, `/setups.html` et `site.js?v=101`. Seules ces modifications du site étaient en attente dans `community/`.
+
+- ✅ Puis, demande de Cris : boutons Discord à la couleur de Discord (#5865F2) avec le logo (accueil, page Setups), logo aussi dans le pied de page. Accueil : forme gardée (rectangle à contour blanc, comme YouTube), fond violet. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=97`, `site.js?v=102`. Vu au navigateur, pas encore déployé.
+
+📋 Prochaine étape : déployer le site (boutons Discord).
+
+### 2026-12-18 (setups) — Le partage de setups suit le partage de classement (D-91)
+
+- ✅ Constat de Cris : la page Setups du site affiche « Bientôt disponible » et rien dans l'app ne permet de partager. Cause : en 1.2.0, l'option « Partage de setups (communauté) » de Config › Setups est coupée par défaut, donc aucun setup n'est publié (le site bascule seul au premier, `setups.js`).
+- ✅ Demande de Cris : « ça doit s'activer dès que l'on active le partage de classement ». `FLAG_SETUP_SHARING` = `community_enabled` (`configFlag.ts`) ; `sharing_token` (`community.rs`) ne lit plus `lab_setup_sharing` ; ligne retirée de `LabSettings.tsx` ; `community.enable/disable/deleteData` (`api.ts`) préviennent les pages ouvertes. Publier demande toujours le clic sur Partager.
+- ✅ Changelog 1.2.1, « Modifié » : ligne Partage de setups (6 langues). Décision D-91.
+- ✅ `npm test` 34 799 / 0, `cargo check` OK. Typage : 4 erreurs `pitLoss` venant du travail en cours d'une autre session, aucune dans ces fichiers. Rien essayé dans l'app.
+- ℹ️ Clés `lab.settings.shareTitle` / `shareDesc` (`lab.ts`) laissées, plus affichées.
+
+📋 Prochaine étape : dans l'app, activer le partage de classement et vérifier que l'onglet Partager et la vue Communauté apparaissent sans relancer ; publier un premier setup pour ouvrir la page du site.
+
+### 2026-12-18 (retour testeur) — La perte au stand ne s'apprend pas
+
+- ✅ Retour du testeur (via Cris) : 3-4 arrêts (carburant/VE ; pneus + carburant/VE ; simple passage), rien d'enregistré ; une autre app d'overlays a le même souci.
+- ✅ Diagnostic, rien de modifié. `PitLossTracker` (`pitLoss.ts`) : perte = S3 du tour d'entrée + S1 du tour de sortie − meilleurs secteurs ; résultat seulement quand le tour de sortie est bouclé, sans aucun message en cas d'échec. Simulation (copie du module) : un arrêt en course → 73,8 s, juste ; arrêts enchaînés → un sur deux seulement ; sans tour propre (garage puis arrêts) → 10 et 16,8 s, faux (les meilleurs secteurs de `live.rs` comptent aussi les tours passés par les stands). Résultats LMU de Cris : le jeu donne bien S3 d'entrée et S1 de sortie.
+- ℹ️ Le « Pit lane » du widget Arrêt au stand demande en plus la durée d'arrêt lue dans le menu du jeu (pont REST, `laneLossFrom`) : sans elle, il reste vide même si la perte totale est mesurée.
+
+- ✅ Cris : « Mesure directe ». **D-92** : `pitLoss.ts` réécrit (`PitLaneTracker`) : temps dans la voie − temps immobile (< 2 km/h) − temps normal sur la même distance (profil du dernier tour propre, ligne franchie comprise) ; perte = voie + arrêt. Sans tour propre, arrêts gardés en attente et chiffrés au premier tour propre. Garage ignoré ; perte > 150 s : seul le temps de voie est gardé (`recordPitLoss` accepte une perte `null`). Ne dépend plus du menu du jeu pour séparer voie et arrêt.
+- ✅ `usePitLoss.ts` rebranché ; messages : mesurée (perte et voie), notée en attente, non mesurée (`live.pitLaneMeasured`, `pitLossPending`, `pitLossSkipped`, 10 langues). Ancienne mesure par secteurs et ses tests retirés.
+- ✅ Tests `spotter.suite` (simulation) : arrêt de 30 s → voie 15 s, perte 45 s ; simple passage → 15 s ; garage puis trois arrêts enchaînés → en attente puis chiffrés ; garage ignoré. Typage OK, app 34 784 / 0.
+- ✅ Changelog : entrée **1.2.1** (`dev: true`), une ligne « Corrigé » (6 langues).
+- ℹ️ Non essayé en jeu. Hypothèse à vérifier : `lap_dist` du joueur suit la piste dans la voie des stands (sinon temps normal faux, valeur rejetée hors 3-90 s).
+
+📋 Prochaine étape : essai en jeu (un arrêt en course, puis arrêts enchaînés en essais) et envoi d'une bêta au testeur. Rien de commité.
+
 ### 2026-12-18 (installeur) — La 0.9.3 n'était pas proposée à la désinstallation
 
 - ✅ Constat de Cris : après la 1.2.0-beta.1, « LMU Stats Viewer version 0.9.3 » (Cris Tof, `C:\Program Files (x86)\LMU_Stats_Viewer`) reste dans la liste des programmes. Cause : `hooks.nsi` ne cherchait que la clé `{A3F8C2D1-…}_is1` (AppId fixe posé après la 0.9.3). La 0.9.3 n'avait pas d'AppId fixe, sa clé est `LMU Stats Viewer_is1` (HKLM, vue 32 bits, vérifié dans le registre). La V1 le savait déjà (`zOLD_V1/setup.iss`, `FindInKey`).

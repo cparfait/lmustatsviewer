@@ -446,8 +446,9 @@ interface AppState {
   ) => Promise<void>;
   setSpotterPttMode: (mode: "hold" | "toggle") => Promise<void>;
   setPitLossSeconds: (v: number) => Promise<void>;
-  /** Enregistre une perte au stand mesurée (T13 #152) pour un combo + l'applique. */
-  recordPitLoss: (combo: string, seconds: number, laneSeconds?: number | null) => Promise<void>;
+  /** Enregistre une perte au stand mesurée (T13 #152) pour un combo + l'applique
+   *  (perte totale `null` : arrêt hors norme, seul le temps de voie est gardé). */
+  recordPitLoss: (combo: string, seconds: number | null, laneSeconds?: number | null) => Promise<void>;
   /** Applique la perte mesurée d'un combo à `pitLossSeconds` si connue (T13 #152). */
   applyPitLossForCombo: (combo: string) => void;
   setFuelReserveLaps: (v: number) => Promise<void>;
@@ -1340,11 +1341,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   recordPitLoss: async (combo, seconds, laneSeconds) => {
-    const n = Math.round(seconds);
-    const map = { ...get().pitLossByCombo, [combo]: n };
-    await config.set("pit_loss_map", JSON.stringify(map));
-    await config.set("pit_loss_seconds", String(n));
-    set({ pitLossByCombo: map, pitLossSeconds: n });
+    if (seconds != null && seconds > 0) {
+      const n = Math.round(seconds);
+      const map = { ...get().pitLossByCombo, [combo]: n };
+      await config.set("pit_loss_map", JSON.stringify(map));
+      await config.set("pit_loss_seconds", String(n));
+      set({ pitLossByCombo: map, pitLossSeconds: n });
+    }
     if (laneSeconds != null && laneSeconds > 0) {
       const lane = Math.round(laneSeconds * 10) / 10;
       const lanes = { ...get().pitLaneLossByCombo, [combo]: lane };

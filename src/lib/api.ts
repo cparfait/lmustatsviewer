@@ -2471,17 +2471,28 @@ export interface CommunitySyncReport {
   error: string | null;
 }
 
+/**
+ * Le partage de setups suit `community_enabled` (`FLAG_SETUP_SHARING`) : prévient les pages
+ * déjà ouvertes (évènement `lmusv:config-flag` de `configFlag.ts`, non importé ici pour
+ * éviter une dépendance circulaire).
+ */
+function notifyCommunityFlag(s: CommunityStatus): CommunityStatus {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent("lmusv:config-flag", { detail: { key: "community_enabled", on: !!s.enabled } }));
+  return s;
+}
+
 export const community = {
   status: () => invoke<CommunityStatus>("community_status"),
   /** JSON lisible de ce qui partirait pour la session la plus récente ("" si aucune). */
   preview: () => invoke<string>("community_preview"),
   enable: (history: boolean, anonymous: boolean) =>
-    invoke<CommunityStatus>("community_enable", { history, anonymous }),
-  disable: () => invoke<CommunityStatus>("community_disable"),
+    invoke<CommunityStatus>("community_enable", { history, anonymous }).then(notifyCommunityFlag),
+  disable: () => invoke<CommunityStatus>("community_disable").then(notifyCommunityFlag),
   setAnonymous: (anonymous: boolean) =>
     invoke<CommunityStatus>("community_set_anonymous", { anonymous }),
   /** Efface toutes les données du joueur sur le serveur puis l'état local. */
-  deleteData: () => invoke<CommunityStatus>("community_delete"),
+  deleteData: () => invoke<CommunityStatus>("community_delete").then(notifyCommunityFlag),
   /** Envoie les sessions en attente (sans effet si le partage est désactivé). */
   sync: () => invoke<CommunitySyncReport>("community_sync"),
   /**
@@ -2515,8 +2526,7 @@ export const community = {
   /** Inscription au rival de la semaine (désactivée par défaut). */
   setRival: (on: boolean) => invoke<boolean>("community_set_rival", { on }),
   /**
-   * Partage des setups (Config › Atelier, désactivé par défaut ; exige le partage
-   * communautaire). Table de crans d'une voiture : `false` = rien envoyé.
+   * Partage des setups (actif avec le partage de classement, D-91). Table de crans d'une voiture : `false` = rien envoyé.
    */
   notchesPush: (carKey: string, table: unknown) => invoke<boolean>("community_notches_push", { carKey, table }),
   /** Publie un setup (action du pilote) ; le contenu est relu en base côté Rust. */

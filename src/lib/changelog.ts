@@ -71,6 +71,46 @@ export { APP_VERSION } from "./appVersion";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.1",
+    date: "2026-12-18",
+    dev: true,
+    localized: true,
+    sections: [
+      {
+        kind: "changed",
+        items: [
+          {
+            theme: "setups",
+            text: {
+              en: "Setup sharing: on as soon as leaderboard sharing is on, no separate switch. Nothing is published until you click Share.",
+              fr: "Partage de setups : actif dès que le partage de classement l'est, plus d'option à part. Rien ne part sans ton clic sur Partager.",
+              es: "Compartir setups: activo en cuanto lo está la clasificación compartida, sin opción aparte. Nada se publica sin tu clic en Compartir.",
+              de: "Setups teilen: aktiv, sobald das Ranglisten-Teilen aktiv ist, ohne eigenen Schalter. Nichts wird ohne deinen Klick auf Teilen veröffentlicht.",
+              it: "Condivisione setup: attiva appena lo è la classifica condivisa, senza opzione a parte. Nulla parte senza il tuo clic su Condividi.",
+              pt: "Compartilhar setups: ativo assim que o ranking compartilhado estiver, sem opção separada. Nada é publicado sem seu clique em Compartilhar.",
+            },
+          },
+        ],
+      },
+      {
+        kind: "fixed",
+        items: [
+          {
+            theme: "strategy",
+            text: {
+              en: "Pit loss: measured in the pit lane on every stop, even back-to-back stops with no clean lap before.",
+              fr: "Perte au stand : mesurée dans la voie à chaque arrêt, même enchaînés et sans tour propre avant.",
+              es: "Pérdida en boxes: medida en el pit lane en cada parada, incluso seguidas y sin vuelta limpia antes.",
+              de: "Boxenverlust: bei jedem Stopp in der Boxengasse gemessen, auch bei Stopps direkt hintereinander.",
+              it: "Perdita ai box: misurata in corsia box a ogni sosta, anche consecutive e senza un giro pulito prima.",
+              pt: "Perda no pit: medida no pit lane em cada parada, mesmo seguidas e sem volta limpa antes.",
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-17",
     localized: true,

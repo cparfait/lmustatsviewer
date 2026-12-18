@@ -266,7 +266,7 @@ export function run(): void {
   eq(nextInvite({ stage: "done" }), null, "partage activé ou refusé deux fois : plus jamais");
 
   section("Langue du premier lancement");
-  for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "en"], ["ja", "en"], ["", "en"]])
+  for (const [sys, app] of [["fr-FR", "fr"], ["fr-CA", "fr"], ["pt-BR", "pt"], ["pt-PT", "pt-PT"], ["ru-RU", "ru"], ["pl-PL", "pl"], ["nl-NL", "nl"], ["nl-BE", "nl"], ["ja", "en"], ["", "en"]])
     ok(appLang(sys) === app, `système « ${sys} » : app en « ${app} »`);
 
   section("Sélecteur de langue : un seul nom, dans la langue affichée");

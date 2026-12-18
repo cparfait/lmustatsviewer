@@ -58,36 +58,38 @@ pub(crate) fn default_voice_id(lang: &str) -> &str {
 
 /// Seules voix de l'app (D-58) : affinées par nous depuis une voix Piper medium de la langue.
 /// Licences des voix de départ : Siwis CC BY 4.0, Ryan et hfc_female CC BY-NC-SA 4.0 (dérivés
-/// publiés sous la même licence), Thorsten, Kerstin, DaveFX, Paola, Faber et Tugão CC0.
+/// publiés sous la même licence), Thorsten, Kerstin, DaveFX, Paola, Faber et Tugão CC0 ;
+/// russe, polonais et néerlandais (D-85) : Dmitri, Darkman, Denis, Gosia, Pim et Ronnie CC0.
 const TTS_VOICES: &[TtsVoice] = &[
-    TtsVoice { id: "fr_FR-derek", lang: "fr", label: "Derek", version: 1, size: 63_516_051, sha256: "ad964961ab09194a7f28f72c2b0d9422dbededee4b78ed36a376f3c81c9e57c6" },
-    TtsVoice { id: "en_US-derek", lang: "en", label: "Derek", version: 1, size: 63_516_051, sha256: "a2356b1b6bbb6b8052d079b2b33037c88c60c46c409311a638f5e75d885c3796" },
+    TtsVoice { id: "fr_FR-derek", lang: "fr", label: "Derek", version: 2, size: 63_516_051, sha256: "c49bb9e87835d5e2593c8c49fcacb0efaeb74a4f7de6b081def5e78eb98adb02" },
+    TtsVoice { id: "en_US-derek", lang: "en", label: "Derek", version: 2, size: 63_516_051, sha256: "af0b32dc545e403ad16da192d18fa01f1925a5d19944b401b1cdfb6f35dc14f4" },
     TtsVoice { id: "es_ES-derek", lang: "es", label: "Derek", version: 1, size: 63_516_051, sha256: "b01b2259c2bfeafd5adfb81d7f7dd512c143dc3bc3df1d3395ff32e75e217e25" },
-    TtsVoice { id: "de_DE-derek", lang: "de", label: "Derek", version: 1, size: 63_516_051, sha256: "dbf468ea7174eb642dfe514c0c1273d75dc1d765426660522eb7de88033b0eef" },
-    TtsVoice { id: "it_IT-derek", lang: "it", label: "Derek", version: 1, size: 63_516_051, sha256: "7e92a52584eaed9500a225e65be77f54ddad5a06765d9408b177b62970b48c95" },
+    TtsVoice { id: "de_DE-derek", lang: "de", label: "Derek", version: 2, size: 63_516_051, sha256: "34a04d0d80139cdf3c16815fb14ba604ea6e2be130f0f1537aafc28c1e3bd5ce" },
+    TtsVoice { id: "it_IT-derek", lang: "it", label: "Derek", version: 2, size: 63_516_051, sha256: "81fb6eda1ed2d1302e58b09ab595ce9228f66efd3cd317ead121a2d779dfb735" },
     TtsVoice { id: "pt_BR-felipe", lang: "pt", label: "Felipe", version: 1, size: 63_516_051, sha256: "9027e485f9c922185c84d360cda8a98e162c29904ec590c24b7f626d624d93dd" },
-    TtsVoice { id: "pt_PT-derek", lang: "pt", label: "Tiago", version: 1, size: 63_516_051, sha256: "b2ad39d8e9e5be277254e68bdc2e0e0ccf14d5ba69542971c8beb491c8fe2358" },
+    TtsVoice { id: "pt_PT-derek", lang: "pt", label: "Tiago", version: 2, size: 63_516_051, sha256: "68aa87729f44b8471a887d5b87bc907ac8674ae91bbc5b0a9bc3e15a600b447f" },
     // Nina (D-60) : voix féminine, choisie à la place de Derek (une par langue, deux en portugais).
-    TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 1, size: 63_516_051, sha256: "6151fdd499e32fa6f20b0524323428227af4b5da806b77ee9e7e2538b9a51e71" },
-    TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 1, size: 63_516_051, sha256: "8617fe3058bd1c2b84159fe020f6c787adeca3af7201cf0a4ae9ca1351476c8d" },
-    TtsVoice { id: "es_ES-nina", lang: "es", label: "Nina", version: 1, size: 63_516_051, sha256: "b04bbf73395bd425628d849e51be7110b9f60d058b4f650e71e5f8ce03b274f6" },
-    TtsVoice { id: "de_DE-nina", lang: "de", label: "Nina", version: 1, size: 63_516_051, sha256: "de4db7bc27d1decfdcee3a6f1aa44eed724efa55d7d40acf0a71edeef2e9e31d" },
-    TtsVoice { id: "it_IT-nina", lang: "it", label: "Nina", version: 1, size: 63_516_051, sha256: "79a39db2cd0d7fe8324ce1a59acfae587224d18ce31e10659c6b4618ade2629f" },
-    TtsVoice { id: "pt_BR-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "f44ff57bde72078d87ad3b630ace8dd0a1ceac73bc45986bf7acaf44aaf3726b" },
-    TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 1, size: 63_516_051, sha256: "2b49279adb59e78cd571a4e3c5851c0841751e3a5285fb4a3cda97f87e983233" },
+    TtsVoice { id: "fr_FR-nina", lang: "fr", label: "Nina", version: 2, size: 63_516_051, sha256: "bc1715b56047c8d00ee2694d61130595fd037ab0372910465bc0610f555d8c28" },
+    TtsVoice { id: "en_US-nina", lang: "en", label: "Nina", version: 2, size: 63_516_051, sha256: "c80b7c28d3864c33777f0ff571fc7c4dd9e20ba5876353d30771b113aa022f19" },
+    TtsVoice { id: "es_ES-nina", lang: "es", label: "Nina", version: 2, size: 63_516_051, sha256: "7a1eac0e7bd4b9111613f1f963654c7ea5da625c2b3a2589060f1ec2385d5ffc" },
+    TtsVoice { id: "de_DE-nina", lang: "de", label: "Nina", version: 2, size: 63_516_051, sha256: "6e4c3f01848cb5837d9ee0dd7922381d7c74aed4fa369bd587f826f7f1994a48" },
+    TtsVoice { id: "it_IT-nina", lang: "it", label: "Nina", version: 2, size: 63_516_051, sha256: "edacb182d6097d93141655a9ea28b29807db62a4b7fd1680a7670aca53cfe5a6" },
+    TtsVoice { id: "pt_BR-nina", lang: "pt", label: "Nina", version: 2, size: 63_516_051, sha256: "9bd3b5ae265f58e020275459b9712eba7008aa6e5df6bd7eb50d81f3c4284bde" },
+    TtsVoice { id: "pt_PT-nina", lang: "pt", label: "Nina", version: 2, size: 63_516_051, sha256: "a8830f5a0af695727fb65e0c24b69de508071a03c1b66137a731cf2fe76babc2" },
+    // Russe, polonais et néerlandais (D-85), ouverts avec la 1.2 : exports à 850 époques du 17-18/12.
+    TtsVoice { id: "ru_RU-derek", lang: "ru", label: "Derek", version: 1, size: 63_516_051, sha256: "d523ede665469ee777c2cce52447981a29134e9dd64ed22c9955f740b0c78052" },
+    TtsVoice { id: "ru_RU-nina", lang: "ru", label: "Nina", version: 1, size: 63_516_051, sha256: "2de2d7ccf1521fa3b120f08d3d4b76c41fce506a02b61ddf0475cd5059315ecb" },
+    TtsVoice { id: "pl_PL-derek", lang: "pl", label: "Derek", version: 1, size: 63_516_051, sha256: "5ab76952a18be36b6fab92879fe93d980f0dd2f138414e4a46c8ed0f4da3d208" },
+    TtsVoice { id: "pl_PL-nina", lang: "pl", label: "Nina", version: 1, size: 63_516_051, sha256: "6c60562cc659b168acfac15eb35e5416f65e179f5487a53427dbfd1f6d441309" },
+    TtsVoice { id: "nl_NL-derek", lang: "nl", label: "Derek", version: 1, size: 63_516_051, sha256: "c7ae8cb07076b84f7cefcecf4a5782a33b68ad3cd9940954fda6163a7d872bf4" },
+    TtsVoice { id: "nl_NL-nina", lang: "nl", label: "Nina", version: 1, size: 63_516_051, sha256: "415a9e2bc964637e20b1c004105431dceb4e7b74d1333efac8039492c69f3cae" },
 ];
 
 /// Voix entraînées mais pas encore en ligne (D-85) : `(id, langue, prénom)`. Lues si leur fichier
 /// est sur le PC (`resources/tts/voices`, posé par `scripts/voice-train/brancher.mjs`), jamais
 /// proposées au téléchargement. À la publication, la ligne passe dans `TTS_VOICES`.
-const UNPUBLISHED_VOICES: &[(&str, &str, &str)] = &[
-    ("ru_RU-derek", "ru", "Derek"),
-    ("ru_RU-nina", "ru", "Nina"),
-    ("pl_PL-derek", "pl", "Derek"),
-    ("pl_PL-nina", "pl", "Nina"),
-    ("nl_NL-derek", "nl", "Derek"),
-    ("nl_NL-nina", "nl", "Nina"),
-];
+/// Vide depuis l'ouverture du russe, du polonais et du néerlandais (1.2).
+const UNPUBLISHED_VOICES: &[(&str, &str, &str)] = &[];
 
 /// Vrai si `id` est une voix de l'app pour la langue `lang` (code à 2 lettres).
 pub(crate) fn is_catalog_voice(id: &str, lang: &str) -> bool {

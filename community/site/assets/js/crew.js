@@ -16,7 +16,7 @@
   var g = canvas.getContext("2d");
   var buttons = Array.prototype.slice.call(root.querySelectorAll(".crew-play"));
   // Langues qui ont leurs extraits ; les autres entendent l'anglais (texte anglais affiché).
-  var VOICES = ["fr", "en", "es", "de", "it", "pt"];
+  var VOICES = ["fr", "en", "es", "de", "it", "pt", "ru", "pl", "nl"];
   var LEAD = 0.16;            // la voix part après le bip d'ouverture
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

@@ -6,7 +6,7 @@
 Liens utilisés :
 - Téléchargement : https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe
 - Page de la version : https://github.com/cparfait/lmustatsviewer/releases/tag/v1.2.0
-- Vidéo : https://youtu.be/WvUChEpK9Rw (encore privée : la rendre publique avant de poster)
+- Vidéo : https://youtu.be/CO_eGw2xpOc (encore privée : Cris la rend publique avant de poster)
 - Site : https://lmustatsviewer.cparfait.ovh/
 - Classements : https://lmu.cparfait.ovh
 - Discord : https://discord.gg/G9ng9GdvSU
@@ -38,10 +38,10 @@ Ton ingénieur a trouvé sa voix 🎙️
 🧠 **Coach IA** : conseils en direct, virage par virage
 🔧 **Setups** : un clic les charge dans le garage du jeu
 🎬 **Replays** : d'un incident à l'autre, depuis l'app
-🖥️ **Overlays** : profils tout faits, nouveaux widgets, scènes OBS en un clic
-🎨 **Nouveau look**, et l'app parle portugais 🇧🇷 🇵🇹
+🖥️ **Overlays** : nouveaux widgets, scènes OBS en un clic
+🎨 **Nouveau look**, et quatre nouvelles langues : néerlandais, polonais, portugais, russe 🇳🇱 🇵🇱 🇧🇷 🇵🇹 🇷🇺
 
-▶️ La vidéo : <https://youtu.be/WvUChEpK9Rw>
+▶️ La vidéo : <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Proposée au lancement de l'app, sinon : <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Stand à la voix et setups en un clic : active « Autoriser les écritures dans le jeu (expérimental) » dans Config
 💬 Alors, Derek ou Nina ?
@@ -58,10 +58,10 @@ Your engineer has found his voice 🎙️
 🧠 **AI Coach**: live tips, corner by corner
 🔧 **Setups**: one click loads them into the game's garage
 🎬 **Replays**: jump from one incident to the next, from the app
-🖥️ **Overlays**: ready-made profiles, new widgets, OBS scenes in one click
-🎨 **New look**, and the app now speaks Portuguese 🇧🇷 🇵🇹
+🖥️ **Overlays**: new widgets, OBS scenes in one click
+🎨 **New look**, and four new languages: Dutch, Polish, Portuguese, Russian 🇳🇱 🇵🇱 🇧🇷 🇵🇹 🇷🇺
 
-▶️ The video: <https://youtu.be/WvUChEpK9Rw>
+▶️ The video: <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Offered when you start the app, or: <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Voice pit stops and one-click setups: turn on "Allow writing to the game (experimental)" in Config
 💬 So, Derek or Nina?
@@ -78,10 +78,10 @@ Tu ingeniero ha encontrado su voz 🎙️
 🧠 **Coach IA**: consejos en directo, curva a curva
 🔧 **Setups**: un clic los carga en el garaje del juego
 🎬 **Repeticiones**: de un incidente a otro, desde la app
-🖥️ **Overlays**: perfiles listos, nuevos widgets, escenas de OBS con un clic
-🎨 **Nuevo aspecto**, y la app ahora habla portugués 🇧🇷 🇵🇹
+🖥️ **Overlays**: nuevos widgets, escenas de OBS con un clic
+🎨 **Nuevo aspecto**, y cuatro idiomas nuevos: neerlandés, polaco, portugués, ruso 🇳🇱 🇵🇱 🇧🇷 🇵🇹 🇷🇺
 
-▶️ El vídeo: <https://youtu.be/WvUChEpK9Rw>
+▶️ El vídeo: <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Se ofrece al abrir la app, o: <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Boxes por voz y setups en un clic: activa «Permitir escrituras en el juego (experimental)» en Config
 💬 Entonces, ¿Derek o Nina?
@@ -98,10 +98,10 @@ Dein Ingenieur hat seine Stimme gefunden 🎙️
 🧠 **KI-Coach**: Live-Tipps, Kurve für Kurve
 🔧 **Setups**: ein Klick lädt sie in die Garage des Spiels
 🎬 **Replays**: von Vorfall zu Vorfall, direkt aus der App
-🖥️ **Overlays**: fertige Profile, neue Widgets, OBS-Szenen mit einem Klick
-🎨 **Neuer Look**, und die App spricht jetzt Portugiesisch 🇧🇷 🇵🇹
+🖥️ **Overlays**: neue Widgets, OBS-Szenen mit einem Klick
+🎨 **Neuer Look**, und vier neue Sprachen: Niederländisch, Polnisch, Portugiesisch, Russisch 🇳🇱 🇵🇱 🇧🇷 🇵🇹 🇷🇺
 
-▶️ Das Video: <https://youtu.be/WvUChEpK9Rw>
+▶️ Das Video: <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Wird beim App-Start angeboten, oder: <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Boxenstopps per Sprache und Setups per Klick: „Schreiben ins Spiel erlauben (experimentell)“ in den Einstellungen aktivieren
 💬 Also, Derek oder Nina?
@@ -118,10 +118,10 @@ Il tuo ingegnere ha trovato la sua voce 🎙️
 🧠 **Coach IA**: consigli dal vivo, curva per curva
 🔧 **Setup**: un clic li carica nel garage del gioco
 🎬 **Replay**: da un incidente all'altro, dall'app
-🖥️ **Overlay**: profili pronti, nuovi widget, scene OBS con un clic
-🎨 **Nuovo look**, e ora l'app parla portoghese 🇧🇷 🇵🇹
+🖥️ **Overlay**: nuovi widget, scene OBS con un clic
+🎨 **Nuovo look**, e quattro nuove lingue: olandese, polacco, portoghese, russo 🇳🇱 🇵🇱 🇧🇷 🇵🇹 🇷🇺
 
-▶️ Il video: <https://youtu.be/WvUChEpK9Rw>
+▶️ Il video: <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Proposto all'avvio dell'app, oppure: <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Box a voce e setup con un clic: attiva «Consenti la scrittura nel gioco (sperimentale)» in Config
 💬 Allora, Derek o Nina?
@@ -140,10 +140,10 @@ E agora em português 🇧🇷 🇵🇹
 🧠 **Coach de IA**: dicas ao vivo, curva a curva
 🔧 **Setups**: um clique carrega na garagem do jogo
 🎬 **Replays**: de um incidente para o outro, pelo app
-🖥️ **Overlays**: perfis prontos, novos widgets, cenas do OBS com um clique
+🖥️ **Overlays**: novos widgets, cenas do OBS com um clique
 🎨 **Visual novo**
 
-▶️ O vídeo: <https://youtu.be/WvUChEpK9Rw>
+▶️ O vídeo: <https://youtu.be/CO_eGw2xpOc>
 ⬇️ Oferecida ao abrir o app, ou: <https://github.com/cparfait/lmustatsviewer/releases/download/v1.2.0/LMU.Stats.Viewer_1.2.0_x64-setup.exe>
 ⚙️ Boxes por voz e setups com um clique: ative "Permitir escrita no jogo (experimental)" em Config
 💬 Alguma tradução estranha? Conte aqui!
@@ -162,7 +162,7 @@ Hi everyone,
 
 LMU Stats Viewer 1.2 is out. For those who don't know it: it's a free Windows app for Le Mans Ultimate with your stats, records, telemetry, overlays and a voice race engineer. No account needed.
 
-Video (1 min): https://youtu.be/WvUChEpK9Rw
+Video (1 min): https://youtu.be/CO_eGw2xpOc
 
 Race engineer
 - Two natural voices, Derek and Nina. They run on your PC, no internet needed once downloaded.
@@ -179,9 +179,9 @@ Setups, replays, strategy
 - Stint-by-stint strategy table, with the expected tyre wear at the end of each stint.
 
 Overlays
-- Ready-made profiles, new widgets, and OBS scenes created in one click.
+- New widgets, and OBS scenes created in one click.
 
-Also new: a Pit screen for tablet and phone, a contact map with a safety score, a new look, and Portuguese (Brazil and Portugal).
+Also new: a Pit screen for tablet and phone, a contact map with a safety score, a new look, and four new languages: Dutch, Polish, Portuguese and Russian.
 
 Note: pit stops by voice and setup loading need "Allow writing to the game (experimental)", off by default in Config.
 
@@ -202,7 +202,7 @@ Bonjour à tous,
 
 La version 1.2 de LMU Stats Viewer est disponible. Pour ceux qui ne connaissent pas : c'est une application Windows gratuite pour Le Mans Ultimate, avec vos statistiques, vos records, votre télémétrie, des overlays et un ingénieur de course vocal. Aucun compte n'est nécessaire.
 
-La vidéo (1 min) : https://youtu.be/WvUChEpK9Rw
+La vidéo (1 min) : https://youtu.be/CO_eGw2xpOc
 
 Ingénieur de course
 - Deux voix naturelles, Derek et Nina. Elles tournent sur votre PC, sans internet une fois téléchargées.
@@ -219,9 +219,9 @@ Setups, replays, stratégie
 - Tableau de stratégie relais par relais, avec l'usure des pneus prévue à la fin de chaque relais.
 
 Overlays
-- Profils tout faits, nouveaux widgets, et scènes OBS créées en un clic.
+- Nouveaux widgets, et scènes OBS créées en un clic.
 
-Et aussi : un écran Stand pour tablette et téléphone, une carte des contacts avec un score de sécurité, un nouveau look, et le portugais (Brésil et Portugal).
+Et aussi : un écran Stand pour tablette et téléphone, une carte des contacts avec un score de sécurité, un nouveau look, et quatre nouvelles langues : néerlandais, polonais, portugais et russe.
 
 À savoir : les arrêts au stand à la voix et le chargement d'un setup demandent « Autoriser les écritures dans le jeu (expérimental) », coupé par défaut dans Config.
 
@@ -242,7 +242,7 @@ Ciao a tutti,
 
 È disponibile LMU Stats Viewer 1.2. Per chi non la conosce: è un'app gratuita per Windows dedicata a Le Mans Ultimate, con statistiche, record, telemetria, overlay e un ingegnere di pista vocale. Non serve alcun account.
 
-Il video (1 min): https://youtu.be/WvUChEpK9Rw
+Il video (1 min): https://youtu.be/CO_eGw2xpOc
 
 Ingegnere di pista
 - Due voci naturali, Derek e Nina. Funzionano sul vostro PC, senza internet una volta scaricate.
@@ -259,9 +259,9 @@ Setup, replay, strategia
 - Tabella della strategia stint per stint, con l'usura prevista delle gomme alla fine di ogni stint.
 
 Overlay
-- Profili pronti, nuovi widget e scene OBS create con un clic.
+- Nuovi widget e scene OBS create con un clic.
 
-Inoltre: schermata Box per tablet e telefono, mappa dei contatti con punteggio di sicurezza, nuovo look e portoghese (Brasile e Portogallo).
+Inoltre: schermata Box per tablet e telefono, mappa dei contatti con punteggio di sicurezza, nuovo look e quattro nuove lingue: olandese, polacco, portoghese e russo.
 
 Nota: le soste a voce e il caricamento dei setup richiedono «Consenti la scrittura nel gioco (sperimentale)», disattivato per impostazione predefinita in Config.
 

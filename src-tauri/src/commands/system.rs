@@ -30,7 +30,7 @@ fn installer_lang_code(lcid: &str) -> Option<&'static str> {
         "1040" => "it",
         "1046" => "pt",
         "2070" => "pt-PT",
-        // Bêta à dix langues seulement (D-85) ; ailleurs, l'app ramène ces codes à l'anglais.
+        // Russe, polonais et néerlandais (D-85), ouverts avec la 1.2.
         "1049" => "ru",
         "1045" => "pl",
         "1043" => "nl",

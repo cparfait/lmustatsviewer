@@ -34,3 +34,10 @@ aussi les voix et la reconnaissance ».
 10. **Choix de la langue** : une seule liste, `components/LanguageSelect.tsx` (en-tête, réglages,
     premier lancement), triée par nom affiché. Un seul nom par langue, dans la langue affichée,
     premier lancement compris (Cris, 2026-12-17) ; les deux portugais portent leur pays.
+11. **Ouverture avec la 1.2** (Cris, 2026-12-18 : « il faut changer ça et vérifier que ces langues
+    sont bien intégrées ») : liste `SOON` vidée ; `Russian`, `Polish`, `Dutch` (et `nsis/Polish.nsh`)
+    repris dans `tauri.conf.json` ; les six voix passent de `UNPUBLISHED_VOICES` à `TTS_VOICES`
+    (exports à 850 époques, version 1). Vérifié : dictionnaires complets (0 clé manquante), tests
+    de l'app et Rust verts, modèles Vosk en ligne. **Avant la sortie** : déposer les douze fichiers
+    `brag-output/voix-a-deposer/` dans `lmu.cparfait.ovh/packs/` ; relecture native toujours pas faite
+    (point 8) ; page Nouveautés en anglais pour ces langues (point 7).

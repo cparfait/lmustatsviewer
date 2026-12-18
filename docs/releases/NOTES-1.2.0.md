@@ -30,7 +30,7 @@ Des voix naturelles, les arrêts au stand à la voix, et une app qui fait peau n
 
 ### Overlays
 
-- **Overlays refondus** : profils tout faits, nouveaux widgets, et scènes OBS créées en un clic.
+- **Overlays refondus** : nouveaux widgets, et scènes OBS créées en un clic.
 
 ### Régie tablette
 
@@ -81,7 +81,7 @@ Natural voices, pit stops by voice, and a whole new look.
 
 ### Overlays
 
-- **Overlays reworked**: ready-made profiles, new widgets, and OBS scenes created in one click.
+- **Overlays reworked**: new widgets, and OBS scenes created in one click.
 
 ### Tablet race control
 
@@ -132,7 +132,7 @@ Voces naturales, paradas en boxes por voz y un aspecto totalmente nuevo.
 
 ### Overlays
 
-- **Overlays renovados**: perfiles listos, nuevos widgets y escenas de OBS creadas con un clic.
+- **Overlays renovados**: nuevos widgets y escenas de OBS creadas con un clic.
 
 ### Control de carrera en tablet
 
@@ -183,7 +183,7 @@ Natürliche Stimmen, Boxenstopps per Sprache und ein ganz neuer Look.
 
 ### Overlays
 
-- **Overlays überarbeitet**: fertige Profile, neue Widgets und OBS-Szenen mit einem Klick.
+- **Overlays überarbeitet**: neue Widgets und OBS-Szenen mit einem Klick.
 
 ### Tablet-Rennleitung
 
@@ -234,7 +234,7 @@ Voci naturali, soste ai box a voce e un look tutto nuovo.
 
 ### Overlay
 
-- **Overlay rinnovati**: profili pronti, nuovi widget e scene OBS create con un clic.
+- **Overlay rinnovati**: nuovi widget e scene OBS create con un clic.
 
 ### Regia su tablet
 
@@ -285,7 +285,7 @@ Vozes naturais, paradas nos boxes por voz e um visual totalmente novo.
 
 ### Overlays
 
-- **Overlays reformulados**: perfis prontos, novos widgets e cenas do OBS criadas com um clique.
+- **Overlays reformulados**: novos widgets e cenas do OBS criadas com um clique.
 
 ### Controle de corrida no tablet
 

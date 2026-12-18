@@ -23,8 +23,9 @@ export type Lang = (typeof LANGS)[number];
  * choisies d'office dans l'app publiée. Vider la liste pour les ouvrir à tous.
  * À l'ouverture : reprendre dans `tauri.conf.json` les langues de `tauri.langs.conf.json`
  * (messages et codes de l'installateur déjà prêts) et traduire les libellés de l'app cités par le site.
+ * Russe, polonais et néerlandais ouverts avec la 1.2 (Cris, 2026-12-18) : liste vide.
  */
-const SOON: readonly string[] = ["ru", "pl", "nl"];
+const SOON: readonly string[] = [];
 
 /**
  * Vrai si la langue peut être proposée au joueur. `VITE_ALL_LANGS=1` à la fabrication : bêta de

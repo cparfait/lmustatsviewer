@@ -42,6 +42,9 @@ desktop.ini
 # Samples LMU — contiennent des noms de pilotes réels.
 # Décommenter cette ligne pour inclure les samples (penser à anonymiser).
 samples/
+# Sauf les extraits « Écouter » des voix (D-60), livrés avec l'app : sans eux, l'installeur
+# fabriqué par la CI n'avait pas ces boutons.
+!/src/assets/voices/samples/
 
 # Tauri (futur)
 src-tauri/target/

@@ -28,6 +28,13 @@
    **seulement à répondre** (carburant, fenêtre, arrêts, relais, pneus), et l'ingénieur dit d'où vient le chiffre.
    Les alertes et l'énergie automatique du menu des stands n'en dépendent jamais. Le temps de voie de la
    communauté ne sert que sans perte mesurée ni historique du joueur.
+10. **Coach IA d'après-course** : conso, usure et arrêts de la séance face à la communauté (`ai/context/community-race.ts`),
+    même calcul que le résumé envoyé, verdict calculé par l'app. « Comme les autres » en deçà de 5 % (conso), 20 %
+    (usure) et 3 s (arrêt) : c'est la variation d'un même pilote d'une course à l'autre. Pluie : arrêts seulement.
+    **Seulement si le pilote partage ses données** (choix du mainteneur) : partage coupé = aucune comparaison.
+11. **Moyenne, pas médiane, pour conso et usure d'une séance** : le jeu les écrit sur 256 niveaux (pas de 0,4 %), la
+    médiane par tour se trompait jusqu'à 8 %. Usure : moyenne par roue, puis la roue la plus sollicitée. Un tour
+    au-delà de 2,5 fois la médiane (blocage, contact) est écarté. Corrigé avant tout envoi réel.
 
 Code : `community/api/src/racedata.ts`, migration 11 `race_data`, `GET /api/v1/combos/race?course=&class=` ;
 `community.rs` (`race_summary`, `pending_measures`) ; `src/lib/communityRace.ts`. Mesures en direct : migration 12

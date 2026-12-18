@@ -91,7 +91,6 @@ runStrategy();
 runPlan();
 runSavedPlans();
 runRace();
-runPostRace();
 runWhatsNew();
 runCatalog();
 runObsPlan();
@@ -139,6 +138,7 @@ runSlavicAi();
 runDutchAi();
 runSlavicCounts();
 void (async () => {
+  await runPostRace();
   await runVoice();
   await runFreeAi();
   await runRadioFlow();

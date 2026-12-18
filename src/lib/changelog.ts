@@ -133,6 +133,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               pt: "Compartilhar setups: ativo assim que o ranking compartilhado estiver, sem opção separada. Nada é publicado sem seu clique em Compartilhar.",
             },
           },
+          {
+            theme: "coach",
+            text: {
+              en: "AI Coach after a race, with sharing on: your fuel use, tyre wear and pit stops compared with other drivers in the same car.",
+              fr: "Coach IA après une course, si tu partages : ta conso, ton usure et tes arrêts comparés aux autres pilotes sur la même voiture.",
+              es: "Coach IA tras una carrera, si compartes: tu consumo, tu desgaste y tus paradas comparados con otros pilotos del mismo coche.",
+              de: "KI-Coach nach dem Rennen, bei aktivem Teilen: Verbrauch, Reifenverschleiß und Stopps im Vergleich mit anderen Fahrern im gleichen Auto.",
+              it: "Coach IA dopo la gara, se condividi: consumi, usura e soste confrontati con gli altri piloti sulla stessa auto.",
+              pt: "Coach IA após a corrida, se você compartilha: seu consumo, desgaste e paradas comparados com outros pilotos no mesmo carro.",
+            },
+          },
         ],
       },
       {

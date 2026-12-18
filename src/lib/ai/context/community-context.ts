@@ -15,6 +15,7 @@
 import { community } from "../../api";
 import type { CommunityLeaderboard, CommunityPosition, SessionDetail } from "../../api";
 import { formatTime, formatSectorSeconds } from "../../utils";
+import { buildCommunityRaceText } from "./community-race";
 import { addHrefLink, communityComboHref, type LapLinks } from "../lapLinks";
 
 /** Premiers du combo nommés dans le contexte. */
@@ -147,8 +148,14 @@ export function summarizeCommunityReference(args: {
   return lines.join("\n");
 }
 
-/** Section « référence communautaire » du contexte post-course ; "" si indisponible. */
+/** Références de la communauté après une séance : classement, puis conso, usure et arrêts. */
 export async function buildCommunityReferenceText(detail: SessionDetail): Promise<string> {
+  // Chacune sans l'autre si besoin : une course sans tour valide a quand même des arrêts.
+  const parts = await Promise.all([lapReferenceText(detail), buildCommunityRaceText(detail)].map((p) => p.catch(() => "")));
+  return parts.filter(Boolean).join("\n\n");
+}
+
+async function lapReferenceText(detail: SessionDetail): Promise<string> {
   const player = detail.results.find((r) => r.is_player);
   if (!player?.best_lap || player.best_lap <= 0 || !player.car_class) return "";
   return communityReferenceFor({

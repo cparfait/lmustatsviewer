@@ -8,6 +8,7 @@ import { section, eq, ok } from "../assert";
 import { buildPostRaceContext, buildPlayerEventsText } from "@/lib/ai/context/postrace-context";
 import { parseTelemetryFilename, pickSessionTelemetry, sessionLetter } from "@/lib/ai/context/session-telemetry";
 import { summarizeCommunityReference } from "@/lib/ai/context/community-context";
+import { buildCommunityRaceText, ownRaceFigures, summarizeCommunityRace } from "@/lib/ai/context/community-race";
 import { systemPrompt } from "@/lib/ai/prompts/system";
 import {
   ollamaProvider,
@@ -135,7 +136,7 @@ const tFile = (filename: string, o: Partial<TelemetryFileInfo> = {}): TelemetryF
   ...o,
 });
 
-export function run(): void {
+export async function run(): Promise<void> {
   section("post-course — unités et régularité");
   const few = buildPostRaceContext(detail([lap(1, 163.771), lap(2, null, { valid: false }), lap(4, 146.707)])).text;
   ok(few.includes("Track length: 6.982 km"), "longueur en km (mètres / 1000)");
@@ -291,6 +292,41 @@ export function run(): void {
     pickSessionTelemetry(files, { track: "Sebring International Raceway", session_type: "Race", timestamp: ts, car, best_lap: 128.4 });
   eq(pick("BMW M4 LMGT3")?.filename, "Sebring International Raceway_R_2026-06-08T19_23_48Z.duckdb", "même course, meilleur tour le plus proche");
   eq(pick("Ferrari 296 LMGT3"), null, "autre voiture → rien");
+
+  section("post-course — conso, usure et arrêts face à la communauté (D-93)");
+  {
+    const lap = (n: number, o: Record<string, unknown> = {}) =>
+      ({ driver_name: "Me", lap_num: n, lap_time: 100, is_pit: false, is_valid: true, et: n * 100, fuel_used: 0.06, fuel: 1, fcompound: "0,Medium", rcompound: "0,Medium",
+        twfl: 1 - n * 0.012, twfr: 1 - n * 0.01, twrl: 1 - n * 0.01, twrr: 1 - n * 0.01, ...o }) as never;
+    const laps = [1, 2, 3, 4, 5, 6, 7].map((n) => lap(n)).concat([lap(8, { is_pit: true, lap_time: 110 }), lap(9, { lap_time: 160 }), lap(10)]);
+    const own = ownRaceFigures(laps);
+    eq(own.fuelPerLap?.toFixed(6), "0.060000", "conso : moyenne des tours propres");
+    const steps = [0.024, 0.024, 0.02, 0.024, 0.02, 0.024, 0.02].map((fuel_used, i) => lap(i + 1, { fuel_used }));
+    eq(ownRaceFigures(steps).fuelPerLap?.toFixed(4), "0.0220", "arrondi du jeu (1/255) : la moyenne, pas le palier");
+    ok(Math.abs((own.wearPerLap ?? 0) - 1.2) < 1e-9, "usure : pneu le plus sollicité");
+    eq(own.stops.map(Math.round).join(), "70", "perte de l'arrêt");
+    const f = (value: number) => ({ value, samples: 9, drivers: 4, from: "1.42", to: "1.50" });
+    const race = { version: "1.50", pit_loss: f(62), cars: [{ car: "BMW M4 LMGT3", fuel_per_lap: f(0.025), wear: [{ compound: "Medium", ...f(1.18) }] }] };
+    const txt = summarizeCommunityRace(own, { fuel_mult: 2, tire_mult: 1 }, race, "BMW M4 LMGT3");
+    ok(txt.includes("you 6.00% · community 5.00% (4 drivers, game 1.42–1.50) → 20% MORE"), "conso ramenée au multiplicateur de la séance");
+    ok(/Wear.*IN LINE/.test(txt), "usure à 2 % près : comme les autres");
+    ok(txt.includes("8s LONGER per stop"), "arrêt plus long");
+    const other = summarizeCommunityRace(own, { fuel_mult: 2, tire_mult: 1 }, race, "Ferrari 296 LMGT3");
+    ok(!other.includes("Fuel per") && !other.includes("Wear per") && other.includes("pit stop"), "autre voiture : arrêts seulement");
+    ok(!summarizeCommunityRace(own, { fuel_mult: 0, tire_mult: 1 }, race, "BMW M4 LMGT3").includes("Fuel per"), "multiplicateur inconnu : conso non comparée");
+    eq(summarizeCommunityRace(own, { fuel_mult: 1, tire_mult: 1 }, null, "BMW M4 LMGT3"), "", "pas de données : rien");
+    const rain = ownRaceFigures(laps.map((l) => ({ ...(l as object), fcompound: "3,Wet" }) as never));
+    ok(rain.fuelPerLap == null && rain.wearPerLap == null && rain.stops.length === 1, "pluie : arrêts seulement");
+    ok(ownRaceFigures(laps.slice(0, 4)).fuelPerLap == null, "trop peu de tours : rien");
+    // Partage coupé ou statut illisible : aucune comparaison, et rien n'est demandé au serveur.
+    const detail = { session: { session_type: "Race", track: "Spa", track_course: "Spa", fuel_mult: 2, tire_mult: 1 }, results: [{ is_player: true, driver_name: "Me", car_class: "GT3", unique_car_name: "BMW M4 LMGT3" }], laps } as never;
+    let asked = 0;
+    const load = async () => (asked++, race);
+    eq(await buildCommunityRaceText(detail, async () => false, load), "", "partage coupé : pas de comparaison");
+    eq(await buildCommunityRaceText(detail, () => Promise.reject(new Error("x")), load), "", "statut illisible : pas de comparaison");
+    eq(asked, 0, "partage coupé : serveur non interrogé");
+    ok((await buildCommunityRaceText(detail, async () => true, load)).includes("20% MORE"), "partage actif : comparaison");
+  }
 
   section("post-course — référence communautaire");
   const row = (rank: number, time: number, tag: string, car = "Porsche 911 GT3 R LMGT3") => ({

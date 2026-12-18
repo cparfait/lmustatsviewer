@@ -375,6 +375,25 @@ fn block_stop_losses(laps: &[RaceLap]) -> Vec<f64> {
     out
 }
 
+/// Moyenne sans les tours à part (au-delà de 2,5 fois la médiane : blocage, contact).
+fn steady_mean(xs: &[f64]) -> Option<f64> {
+    let m = median_of(xs.to_vec())?;
+    let kept: Vec<f64> = xs.iter().copied().filter(|x| m <= 0.0 || *x <= m * 2.5).collect();
+    Some(kept.iter().sum::<f64>() / kept.len() as f64)
+}
+
+/// Usure par tour de la roue la plus sollicitée, sans les tours à part ; 3 tours au moins.
+fn worst_wheel(drops: &[[f64; 4]]) -> Option<f64> {
+    let top = |d: &[f64; 4]| d.iter().copied().fold(0.0, f64::max);
+    let m = median_of(drops.iter().map(top).collect())?;
+    let kept: Vec<&[f64; 4]> = drops.iter().filter(|d| m <= 0.0 || top(d) <= m * 2.5).collect();
+    if kept.len() < 3 {
+        return None;
+    }
+    let mean = |w: usize| kept.iter().map(|d| d[w]).sum::<f64>() / kept.len() as f64;
+    Some((0..4).map(mean).fold(0.0, f64::max)).filter(|v| *v > 0.0)
+}
+
 /// Données de course d'une séance (`RaceDataSchema` du serveur). `None` en qualification,
 /// ou sans arrêt mesuré ni assez de tours propres.
 fn race_summary(laps: &[RaceLap], session_type: &str, fuel_mult: f64, tire_mult: f64) -> Option<Value> {
@@ -384,26 +403,6 @@ fn race_summary(laps: &[RaceLap], session_type: &str, fuel_mult: f64, tire_mult:
     let mut stops = block_stop_losses(laps);
     stops.truncate(12);
     let clean = clean_laps(laps);
-    let fuel = median_of(clean.iter().filter_map(|l| l.fuel_used).filter(|f| *f > 0.0 && *f < 0.5).collect());
-    // Usure du tour : écart de gomme avec le tour d'avant, pneu le plus sollicité (en %).
-    let by_num: std::collections::HashMap<i64, &RaceLap> = laps.iter().map(|l| (l.lap_num, l)).collect();
-    let wear = median_of(
-        clean
-            .iter()
-            .filter_map(|l| {
-                let prev = by_num.get(&(l.lap_num - 1))?;
-                let mut worst: f64 = 0.0;
-                for w in 0..4 {
-                    let d = (prev.wear[w]? - l.wear[w]?) * 100.0;
-                    if !(0.0..20.0).contains(&d) {
-                        return None;
-                    }
-                    worst = worst.max(d);
-                }
-                (worst > 0.0).then_some(worst)
-            })
-            .collect(),
-    );
     let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for l in &clean {
         if let Some(c) = compound_name(&l.compound) {
@@ -411,6 +410,27 @@ fn race_summary(laps: &[RaceLap], session_type: &str, fuel_mult: f64, tire_mult:
         }
     }
     let compound = counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|(c, _)| c);
+    // Le jeu écrit conso et gomme sur 256 niveaux (pas de 0,4 %) : la médiane par tour tombe
+    // sur un palier (jusqu'à 8 % d'erreur), la moyenne des tours propres retrouve la valeur.
+    let fuel = steady_mean(&clean.iter().filter_map(|l| l.fuel_used).filter(|f| *f > 0.0 && *f < 0.5).collect::<Vec<_>>());
+    // Usure (en %) : moyenne roue par roue sur la gomme principale, puis la roue la plus sollicitée.
+    let by_num: std::collections::HashMap<i64, &RaceLap> = laps.iter().map(|l| (l.lap_num, l)).collect();
+    let drops: Vec<[f64; 4]> = clean
+        .iter()
+        .filter(|l| compound_name(&l.compound) == compound)
+        .filter_map(|l| {
+            let prev = by_num.get(&(l.lap_num - 1))?;
+            let mut d = [0.0; 4];
+            for w in 0..4 {
+                d[w] = (prev.wear[w]? - l.wear[w]?) * 100.0;
+                if !(0.0..20.0).contains(&d[w]) {
+                    return None;
+                }
+            }
+            Some(d)
+        })
+        .collect();
+    let wear = worst_wheel(&drops);
     let green = clean.len();
     if stops.is_empty() && (green < RACE_MIN_GREEN || (fuel.is_none() && wear.is_none())) {
         return None;
@@ -1882,6 +1902,18 @@ mod tests {
         let p = race_summary(&laps, "Practice1", 0.0, 1.0).expect("6 tours propres");
         assert_eq!(p["fuel_per_lap"], 0.03);
         assert_eq!(p["wear_per_lap"], 0.8);
+        // Le jeu arrondit à 1/255 : la moyenne retrouve la vraie conso, pas le palier ; un tour
+        // avec un blocage de roue ne compte pas.
+        let mut laps = laps;
+        for (i, f) in [0.024, 0.024, 0.02, 0.024, 0.02, 0.024, 0.02].into_iter().enumerate() {
+            laps[i].fuel_used = Some(f);
+        }
+        for l in laps.iter_mut().skip(5) {
+            l.wear[0] = l.wear[0].map(|w| w - 0.05);
+        }
+        let q = race_summary(&laps, "Practice1", 1.0, 1.0).unwrap();
+        assert_eq!(q["fuel_per_lap"], 0.022);
+        assert!(q["wear_per_lap"].as_f64().unwrap() < 1.0, "{q}");
         assert!(p["fuel_mult"].is_null(), "multiplicateur inconnu (0) : non envoyé");
         assert_eq!(p["green_laps"], 6);
     }

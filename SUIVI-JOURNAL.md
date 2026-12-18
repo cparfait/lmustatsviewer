@@ -3,6 +3,16 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (Coach IA) — Ta course face à la communauté (D-93)
+
+- ✅ Demande de Cris : « Fais la comparaison ». `ai/context/community-race.ts` : conso, usure et arrêts de la séance face aux autres pilotes (même voiture ; arrêts : même classe), verdict calculé par l'app, joint au contexte d'après-course. D-93, point 10.
+- ✅ Cris : pas de comparaison si le partage n'est pas activé. Le serveur n'est alors pas interrogé non plus.
+- ❌ Défaut trouvé sur les vraies courses et corrigé aussi dans l'envoi (`race_summary`) : le jeu écrit conso et gomme sur 256 niveaux, la médiane par tour se trompait jusqu'à 8 %. Moyenne à la place, usure roue par roue. D-93, point 11.
+- ✅ App 34 972 / 0, Rust `community` 16 / 0, typage OK. Base de Cris : mêmes valeurs dans l'app et dans l'envoi.
+- ⚠️ Pas essayé avec un vrai modèle ni un vrai serveur : la section reste vide tant que 3 pilotes n'ont pas envoyé leurs données sur le tracé.
+
+📋 Prochaine étape : déployer le serveur **avant** la 1.2.1 (migrations 11 et 12), puis relire une réponse du Coach IA avec la section remplie.
+
 ### 2026-12-18 (ingénieur) — Chiffres attendus dès le premier tour, mesures en direct partagées (D-93)
 
 - ✅ Demande de Cris : « Complète l'ingénieur ». D-93, points 8 et 9.

@@ -11,9 +11,12 @@
 
 - ✅ Puis, demande de Cris : logo Discord (#5865F2) sur les boutons Discord (accueil, page Setups) et dans le pied de page. Fond violet essayé puis abandonné (« laisse comme ça finalement ») : boutons inchangés, seul le logo s'ajoute. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=98`, `site.js?v=102`. Vu au navigateur.
 - ✅ Déployé (18/12 20:28, version `bcfec2e`) ; logo vérifié en ligne sur `/` et `/setups.html` (page vue traduite, logo gardé).
-- ✅ Puis, choix de Cris (« comme l'accueil ») : les trois boutons du bloc « Bientôt disponible » de `setups.html` prennent le style de l'accueil (coins droits, majuscules italiques condensées, « Installer l'app » en biseau, Discord et YouTube à contour). Règles `.su-coming-cta .btn` dans `site.css` (accueil.css n'est pas chargé sur cette page). `site.css?v=99`. Vu au navigateur, thèmes clair et sombre ; pas encore déployé.
+- ✅ Puis, choix de Cris (« comme l'accueil ») : les trois boutons du bloc « Bientôt disponible » de `setups.html` prennent le style de l'accueil (coins droits, majuscules italiques condensées, « Installer l'app » en biseau, Discord et YouTube à contour). Règles `.su-coming-cta .btn` dans `site.css` (accueil.css n'est pas chargé sur cette page). `site.css?v=99`. Vu au navigateur, thèmes clair et sombre.
+- ✅ Puis, demande de Cris : le bloc ne dit plus « arrive bientôt » mais « Aucun setup partagé pour l'instant » (pastille « Disponible dans la 1.2 », texte : activer le partage de classement, ouvrir un setup, Partager). Neuf langues (`su.soonK/T/D`, `site.js?v=103`).
+- ✅ Déployé (18/12 20:47, version `3416093+modifié` : le nouveau texte, non commité, est parti avec) ; texte vérifié en ligne.
+- ⚠️ Sur la 1.2.0 publiée, le partage de classement ne suffit pas : il faut encore l'option de Config › Setups jusqu'à la 1.2.1 (D-91).
 
-📋 Prochaine étape : déployer le site (boutons de la page Setups).
+📋 Prochaine étape : sortir la 1.2.1 pour que le texte du site soit vrai sans l'option de Config › Setups.
 
 ### 2026-12-18 (setups) — Le partage de setups suit le partage de classement (D-91)
 

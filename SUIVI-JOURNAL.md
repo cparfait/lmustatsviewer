@@ -11,8 +11,9 @@
 
 - ✅ Puis, demande de Cris : logo Discord (#5865F2) sur les boutons Discord (accueil, page Setups) et dans le pied de page. Fond violet essayé puis abandonné (« laisse comme ça finalement ») : boutons inchangés, seul le logo s'ajoute. La traduction passe sur le `<span>` du bouton pour ne pas effacer le logo. `site.css?v=98`, `site.js?v=102`. Vu au navigateur.
 - ✅ Déployé (18/12 20:28, version `bcfec2e`) ; logo vérifié en ligne sur `/` et `/setups.html` (page vue traduite, logo gardé).
+- ✅ Puis, choix de Cris (« comme l'accueil ») : les trois boutons du bloc « Bientôt disponible » de `setups.html` prennent le style de l'accueil (coins droits, majuscules italiques condensées, « Installer l'app » en biseau, Discord et YouTube à contour). Règles `.su-coming-cta .btn` dans `site.css` (accueil.css n'est pas chargé sur cette page). `site.css?v=99`. Vu au navigateur, thèmes clair et sombre ; pas encore déployé.
 
-📋 Prochaine étape : pousser `main` quand Cris le demande.
+📋 Prochaine étape : déployer le site (boutons de la page Setups).
 
 ### 2026-12-18 (setups) — Le partage de setups suit le partage de classement (D-91)
 
@@ -36,6 +37,9 @@
 - ✅ `usePitLoss.ts` rebranché ; messages : mesurée, en attente, non mesurée (`live.pitLaneMeasured`, `pitLossPending`, `pitLossSkipped`, 10 langues). Ancienne mesure par secteurs et ses tests retirés.
 - ✅ Autres outils (demande de Cris) : comparatif dans `docs/prive/COMPARATIFS.md` (hors git). Un outil concurrent suit la même famille de méthode (tours chronométrés contre tours propres, neutralisation exclue) : exclusion de la neutralisation reprise ici.
 - ✅ Changelog : entrée **1.2.1** (`dev: true`), une ligne « Corrigé » (6 langues).
+- ✅ Cris : « Oui, ajoute-le » → **perte tirée de tes courses passées** comme point de départ : `historyPitLoss` (`trackRecall.ts`, médiane du bilan des 5 dernières courses avec arrêt, tracé × classe), `recordHistoryPitLoss` (store, `pit_loss_history_map`, appliquée sans mesure directe), relue par les overlays (`usePitLossSetting`).
+- ✅ `stopLosses` (`debrief/compute.ts`, sert aussi au bilan et aux relais) corrigé : tour sans temps → écart d'horloge ; arrêts dos à dos en un bloc ; arrêt au 1er tour écarté. Sur la base de Cris (25 dernières courses avec arrêt) : Spa dos à dos 186 → 97 s, plusieurs arrêts jusque-là sans chiffre désormais mesurés. Tests `stints.suite` (Spa et Monza réels, dos à dos, 1er tour). Typage OK, app 34 812 / 0.
+- ℹ️ Testeur : « je faisais un tour de sortie, je rentrais, puis je ne bouclais pas le tour » → aucun tour complet, rien de mesurable par aucune méthode.
 - ℹ️ Non essayé en jeu.
 
 📋 Prochaine étape : essai en jeu (un arrêt en course, puis arrêts enchaînés en essais) et envoi d'une bêta au testeur. Rien de commité.

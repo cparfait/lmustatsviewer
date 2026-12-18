@@ -14,7 +14,7 @@ Des voix naturelles, les arrêts au stand à la voix, et une app qui fait peau n
 
 ### Coach
 
-- **Coach IA** : conseils en direct virage par virage, et « retiens que… » à la radio, gardé pour chaque circuit.
+- **Coach IA (bêta)** : il crée un setup complet, enregistré dans le jeu en un clic, et te conseille en direct virage par virage.
 
 ### Télémétrie
 
@@ -43,9 +43,10 @@ Des voix naturelles, les arrêts au stand à la voix, et une app qui fait peau n
 
 ### Application
 
-- **Portugais** : Brésil et Portugal, dans l'app et pour l'ingénieur.
+- **Nouvelles langues** : néerlandais, polonais, portugais, russe.
 - **Nouveau look** : tableaux plus lisibles, quatre familles de thèmes, et Ctrl+K pour aller à n'importe quelle page ou réglage.
 - **Éteints tant que tu ne les actives pas** : Coach IA, régie tablette, et écritures dans le jeu (stand à la voix, chargement des setups).
+- **Installation** : l'ancienne version 0.9.3 est maintenant détectée, et l'installeur propose de la désinstaller.
 
 ---
 
@@ -65,7 +66,7 @@ Natural voices, pit stops by voice, and a whole new look.
 
 ### Coach
 
-- **AI Coach**: live tips corner by corner, and “remember that…” on the radio, kept for each track.
+- **AI Coach (beta)**: it builds a complete setup, saved in the game in one click, and coaches you live corner by corner.
 
 ### Telemetry
 
@@ -94,9 +95,10 @@ Natural voices, pit stops by voice, and a whole new look.
 
 ### Application
 
-- **Portuguese**: Brazil and Portugal, in the app and for the engineer.
+- **New languages**: Dutch, Polish, Portuguese, Russian.
 - **New look**: clearer tables, four theme families, and Ctrl+K to reach any page or setting.
 - **Off until you turn them on**: AI Coach, tablet dashboard, and writing to the game (pit stops by voice, setup loading).
+- **Installation**: the old 0.9.3 version is now detected, and the installer offers to uninstall it.
 
 ---
 
@@ -116,7 +118,7 @@ Voces naturales, paradas en boxes por voz y un aspecto totalmente nuevo.
 
 ### Coach
 
-- **Coach IA**: consejos en directo curva a curva, y «recuerda que…» por radio, guardado para cada circuito.
+- **Coach IA (beta)**: crea un setup completo, guardado en el juego con un clic, y te aconseja en directo curva a curva.
 
 ### Telemetría
 
@@ -145,9 +147,10 @@ Voces naturales, paradas en boxes por voz y un aspecto totalmente nuevo.
 
 ### Aplicación
 
-- **Portugués**: Brasil y Portugal, en la app y para el ingeniero.
+- **Nuevos idiomas**: neerlandés, polaco, portugués, ruso.
 - **Nuevo aspecto**: tablas más legibles, cuatro familias de temas y Ctrl+K para ir a cualquier página o ajuste.
 - **Apagados hasta que los actives**: Coach IA, panel para tableta y escritura en el juego (boxes por voz, carga de setups).
+- **Instalación**: ahora se detecta la antigua versión 0.9.3 y el instalador propone desinstalarla.
 
 ---
 
@@ -167,7 +170,7 @@ Natürliche Stimmen, Boxenstopps per Sprache und ein ganz neuer Look.
 
 ### Coach
 
-- **KI-Coach**: Live-Tipps Kurve für Kurve und „merk dir, dass…“ über Funk, für jede Strecke gespeichert.
+- **KI-Coach (Beta)**: Er erstellt ein komplettes Setup, mit einem Klick im Spiel gespeichert, und berät dich live Kurve für Kurve.
 
 ### Telemetrie
 
@@ -196,9 +199,10 @@ Natürliche Stimmen, Boxenstopps per Sprache und ein ganz neuer Look.
 
 ### Anwendung
 
-- **Portugiesisch**: Brasilien und Portugal, in der App und beim Ingenieur.
+- **Neue Sprachen**: Niederländisch, Polnisch, Portugiesisch, Russisch.
 - **Neuer Look**: besser lesbare Tabellen, vier Themenfamilien und Strg+K für jede Seite oder Einstellung.
 - **Aus, bis du sie einschaltest**: KI-Coach, Tablet-Dashboard und Schreiben ins Spiel (Boxenstopp per Sprache, Setups laden).
+- **Installation**: Die alte Version 0.9.3 wird jetzt erkannt, und das Setup bietet an, sie zu deinstallieren.
 
 ---
 
@@ -218,7 +222,7 @@ Voci naturali, soste ai box a voce e un look tutto nuovo.
 
 ### Coach
 
-- **Coach IA**: consigli dal vivo curva per curva e «ricorda che…» via radio, salvato per ogni pista.
+- **Coach IA (beta)**: crea un setup completo, salvato nel gioco con un clic, e ti consiglia dal vivo curva per curva.
 
 ### Telemetria
 
@@ -247,9 +251,10 @@ Voci naturali, soste ai box a voce e un look tutto nuovo.
 
 ### Applicazione
 
-- **Portoghese**: Brasile e Portogallo, nell'app e per l'ingegnere.
+- **Nuove lingue**: olandese, polacco, portoghese, russo.
 - **Nuovo look**: tabelle più leggibili, quattro famiglie di temi e Ctrl+K per raggiungere qualsiasi pagina o impostazione.
 - **Spenti finché non li attivi**: Coach IA, pannello per tablet e scrittura nel gioco (box a voce, caricamento dei setup).
+- **Installazione**: la vecchia versione 0.9.3 ora viene rilevata e il programma di installazione propone di disinstallarla.
 
 ---
 
@@ -269,7 +274,7 @@ Vozes naturais, paradas nos boxes por voz e um visual totalmente novo.
 
 ### Coach
 
-- **Coach de IA**: dicas ao vivo curva a curva e “lembra que…” pelo rádio, guardado para cada pista.
+- **Coach de IA (beta)**: cria um setup completo, salvo no jogo com um clique, e te orienta ao vivo curva a curva.
 
 ### Telemetria
 
@@ -298,9 +303,10 @@ Vozes naturais, paradas nos boxes por voz e um visual totalmente novo.
 
 ### Aplicativo
 
-- **Português**: Brasil e Portugal, no app e para o engenheiro.
+- **Novos idiomas**: neerlandês, polonês, português, russo.
 - **Visual novo**: tabelas mais legíveis, quatro famílias de temas e Ctrl+K para ir a qualquer página ou ajuste.
 - **Desligados até você ativá-los**: Coach de IA, painel do tablet e escrita no jogo (boxes por voz, carregar setups).
+- **Instalação**: a antiga versão 0.9.3 agora é detectada e o instalador propõe desinstalá-la.
 
 ---
 

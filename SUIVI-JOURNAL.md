@@ -36,7 +36,10 @@
 - ✅ Site redéployé (`2026-12-18_1835 e6fbb07`) : plus de bandeau « Bientôt en V1.2 », boutons de téléchargement vers l'installeur 1.2.0.
 - ℹ️ Non faits : captures du site avec l'app publiée (`RELEASE.md` §A.6), extraits du site fr/en/es/de/it/pt avec les nouvelles voix.
 
-📋 Prochaine étape : Cris passe la vidéo YouTube CO_eGw2xpOc en public, puis poste les annonces de `docs/releases/ANNONCES-1.2.md` (Discord, forum LMU, OverTake). Supprimer l'ancienne vidéo WvUChEpK9Rw depuis le compte « Christophe PARFAIT ».
+- ✅ Site (Cris : « mets à jour le site web ») : extraits Derek et Nina fr, en, es, de, it, pt refaits avec les voix de la 1.2 (Derek es et Felipe inchangés, gardés), même méthode que ru/pl/nl ; adresse des sons en `.mp3?v=2`, `crew.js?v=3` ; déployé (`2026-12-18_1840 0bb5b13`), fichiers en ligne vérifiés. Page Nouveautés : lit GitHub, affiche la 1.2 sans intervention.
+- ✅ Vidéo YouTube CO_eGw2xpOc **passée en publique** (Cris : « mets la video en publique sur youtube »), enregistré. ⚠️ Sa description dit encore « 7 languages » et liste les pistes sans néerlandais, polonais, russe (exact pour la vidéo, plus pour l'app).
+
+📋 Prochaine étape : Cris poste les annonces de `docs/releases/ANNONCES-1.2.md` (Discord, forum LMU, OverTake). Supprimer l'ancienne vidéo WvUChEpK9Rw depuis le compte « Christophe PARFAIT ».
 
 ### 2026-12-18 (voix pour la 1.2) — Toutes les voix à 850 étapes ou plus, nouvelles versions retenues
 

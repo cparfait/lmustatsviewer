@@ -282,6 +282,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               pt: "Engenheiro: menos avisos repetidos e ordens nos boxes mais bem entendidas, mesmo com o jogo em outro idioma.",
             },
           },
+          {
+            theme: "app",
+            text: {
+              en: "Installation: the old 0.9.3 version is now detected, and the installer offers to uninstall it.",
+              fr: "Installation : l'ancienne version 0.9.3 est maintenant détectée, et l'installeur propose de la désinstaller.",
+              es: "Instalación: ahora se detecta la antigua versión 0.9.3 y el instalador propone desinstalarla.",
+              de: "Installation: Die alte Version 0.9.3 wird jetzt erkannt, und das Setup bietet an, sie zu deinstallieren.",
+              it: "Installazione: la vecchia versione 0.9.3 ora viene rilevata e il programma di installazione propone di disinstallarla.",
+              pt: "Instalação: a antiga versão 0.9.3 agora é detectada e o instalador propõe desinstalá-la.",
+            },
+          },
         ],
       },
     ],

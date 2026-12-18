@@ -13,10 +13,29 @@
 ; Il est supprimé de $INSTDIR à la fin du hook (inutile pour l'appli elle-même).
 ; ─────────────────────────────────────────────────────────────────────────────
 
-; AppId InnoSetup de la V1 (setup.iss, inchangé sur toute la série 0.9.x).
-; InnoSetup suffixe la clé de désinstallation par « _is1 ».
-!define LSV_V1_UNINST_KEY \
-  "Software\Microsoft\Windows\CurrentVersion\Uninstall\{A3F8C2D1-5E7B-4A90-B3F6-8D2E1C4F9A03}_is1"
+; Clés de désinstallation InnoSetup de la V1 (InnoSetup suffixe l'AppId par « _is1 »).
+; - AppId fixe {A3F8C2D1-…}, posé après la 0.9.3 (setup.iss) ;
+; - 0.9.3 et avant : pas d'AppId fixe, InnoSetup reprend alors AppName → « LMU Stats Viewer_is1 ».
+;   Clé vue sur un poste réel (HKLM, vue 32 bits). La chercher aussi, sinon la 0.9.3 reste installée.
+!define LSV_UNINST_ROOT "Software\Microsoft\Windows\CurrentVersion\Uninstall"
+!define LSV_V1_UNINST_KEY "${LSV_UNINST_ROOT}\{A3F8C2D1-5E7B-4A90-B3F6-8D2E1C4F9A03}_is1"
+!define LSV_V093_UNINST_KEY "${LSV_UNINST_ROOT}\LMU Stats Viewer_is1"
+
+; Cherche UninstallString sous KEY dans HKLM 64 bits, HKLM 32 bits puis HKCU, si OUT est encore vide.
+!macro lsvFindV1 OUT KEY
+  ${If} ${OUT} == ""
+    SetRegView 64
+    ReadRegStr ${OUT} HKLM "${KEY}" "UninstallString"
+    ${If} ${OUT} == ""
+      SetRegView 32
+      ReadRegStr ${OUT} HKLM "${KEY}" "UninstallString"
+    ${EndIf}
+    ${If} ${OUT} == ""
+      ReadRegStr ${OUT} HKCU "${KEY}" "UninstallString"
+    ${EndIf}
+    SetRegView default
+  ${EndIf}
+!macroend
 
 ; Fenêtre de choix : toutes les langues, sur tous les Windows. Sans cette ligne, NSIS cache celles
 ; d'un autre jeu de caractères (russe et polonais sur un Windows français, et inversement).
@@ -210,25 +229,25 @@
         ; ── Recherche de l'ancienne installation ───────────────────────────
         ; La V1 s'installait en admin (HKLM) mais l'utilisateur pouvait
         ; basculer en installation par utilisateur (HKCU) : on teste les
-        ; trois vues du registre.
-        SetRegView 64
-        ReadRegStr $R0 HKLM "${LSV_V1_UNINST_KEY}" "UninstallString"
-        ${If} $R0 == ""
-          SetRegView 32
-          ReadRegStr $R0 HKLM "${LSV_V1_UNINST_KEY}" "UninstallString"
-        ${EndIf}
-        ${If} $R0 == ""
-          ReadRegStr $R0 HKCU "${LSV_V1_UNINST_KEY}" "UninstallString"
-        ${EndIf}
-        SetRegView default
+        ; trois vues du registre, pour les deux clés possibles.
+        StrCpy $R0 ""
+        !insertmacro lsvFindV1 $R0 "${LSV_V1_UNINST_KEY}"
+        !insertmacro lsvFindV1 $R0 "${LSV_V093_UNINST_KEY}"
 
         ${If} $R0 != ""
           !insertmacro lsvOld $R2
           MessageBox MB_YESNO|MB_ICONQUESTION "$R2" IDNO lsv_keep_v1
 
-          ; UninstallString est deja entre guillemets ; on ajoute les
-          ; drapeaux silencieux d'InnoSetup.
-          ExecWait '$R0 /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          ; UninstallString est entre guillemets : on les retire pour ExecShellWait.
+          StrCpy $R2 $R0 1
+          ${If} $R2 == '"'
+            StrCpy $R0 $R0 "" 1
+            StrCpy $R0 $R0 -1
+          ${EndIf}
+          ; ExecShellWait (ShellExecute) et non ExecWait (CreateProcess) : la V1 installée en
+          ; admin demande l'élévation, que CreateProcess refuse sans rien dire depuis cet
+          ; installateur par utilisateur. Drapeaux silencieux d'InnoSetup.
+          ExecShellWait "" "$R0" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
 
           lsv_keep_v1:
         ${EndIf}

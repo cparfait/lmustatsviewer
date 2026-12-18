@@ -3,6 +3,15 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-18 (installeur) — La 0.9.3 n'était pas proposée à la désinstallation
+
+- ✅ Constat de Cris : après la 1.2.0-beta.1, « LMU Stats Viewer version 0.9.3 » (Cris Tof, `C:\Program Files (x86)\LMU_Stats_Viewer`) reste dans la liste des programmes. Cause : `hooks.nsi` ne cherchait que la clé `{A3F8C2D1-…}_is1` (AppId fixe posé après la 0.9.3). La 0.9.3 n'avait pas d'AppId fixe, sa clé est `LMU Stats Viewer_is1` (HKLM, vue 32 bits, vérifié dans le registre). La V1 le savait déjà (`zOLD_V1/setup.iss`, `FindInKey`).
+- ✅ `hooks.nsi` : macro `lsvFindV1` (HKLM 64, HKLM 32, HKCU) appelée pour les deux clés. Désinstalleur lancé par `ExecShellWait` (guillemets retirés) au lieu d'`ExecWait` : la 0.9.3 installée en admin demande l'élévation, que `CreateProcess` refuse depuis l'installateur par utilisateur.
+- ✅ Vérifié : le hook compile avec le `makensis` de Tauri ; sur ce poste, test de détection seul : ancienne clé → vide, nouvelle → `"C:\Program Files (x86)\LMU_Stats_Viewer\unins000.exe"`. Désinstallation réelle non lancée.
+- ✅ Changelog 1.2.0, « Corrigé » : ligne Installation (5 langues).
+
+📋 Prochaine étape : Cris relance un installeur 1.2 (fabriqué avec ce hook) en interactif : la question « Ancienne version détectée » doit apparaître, puis la 0.9.3 disparaître de la liste après confirmation Windows. Puis release `v1.2.0` comme prévu ci-dessous.
+
 ### 2026-12-18 (sortie 1.2) — Voix publiées en version 2, extraits refaits, sortie de la 1.2
 
 - ✅ Cris : « on refait les voix des menus ? » puis « Oui, publie-les » : les 12 voix qui changent passent en `version: 2` dans `assets.rs` (empreintes des exports de `voice-train/out` ; Derek et Nina fr à 1 000, fin de Nina à 17 h 00). Derek es et Felipe restent en v1. Extraits « Écouter » des 12 refaits avec le `piper.exe` de l'app (même phrase « Box box box… » que `voix-feminines.mjs`, Opus 40 kb/s, comme `brancher.mjs`) : un peu plus longs (pauses entre phrases), anciens gardés dans le dossier temporaire de la session. `.onnx.json` nettoyés comme ceux en ligne (phonèmes de plusieurs caractères retirés).

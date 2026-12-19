@@ -7,7 +7,7 @@
  * Gallons américains et °F : mêmes conversions que l'interface du jeu.
  */
 
-/** Réglage du joueur : celui du jeu (défaut), ou imposé. */
+/** Réglage du joueur, pour la vitesse et pour le reste : celui du jeu (défaut), ou imposé. */
 export type UnitChoice = "game" | "metric" | "imperial";
 
 /** Unités en service. */
@@ -71,11 +71,17 @@ export interface GameUnits {
   measurement: number | null | undefined;
 }
 
-export function resolveUnits(choice: UnitChoice, game: GameUnits | null): Units {
-  if (choice === "metric") return METRIC;
-  if (choice === "imperial") return { mph: true, imperial: true };
-  return { mph: game?.speedKph === false, imperial: game?.measurement === 1 };
-}
+/** Unités du jeu ; un réglage illisible garde la dernière valeur connue. */
+export const gameUnits = (g: GameUnits, last: Units): Units => ({
+  mph: g.speedKph == null ? last.mph : !g.speedKph,
+  imperial: g.measurement == null ? last.imperial : g.measurement === 1,
+});
+
+/** Unités en service : deux choix séparés, comme dans LMU (vitesse, et tout le reste). */
+export const resolveUnits = (speed: UnitChoice, rest: UnitChoice, game: Units): Units => ({
+  mph: speed === "game" ? game.mph : speed === "imperial",
+  imperial: rest === "game" ? game.imperial : rest === "imperial",
+});
 
 /** Cette grandeur est-elle convertie avec ces unités ? */
 export const converts = (kind: UnitKind, u: Units = active): boolean => (kind === "speed" ? u.mph : u.imperial);

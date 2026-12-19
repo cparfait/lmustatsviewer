@@ -1071,6 +1071,8 @@ pub struct LiveTelemetry {
     pub last_impact_magnitude: f32,
     pub damage_total: f32,
     pub damage_zones: [u8; 8],
+    /// Élément de carrosserie détaché, hors roues (`mDetached`).
+    pub part_detached: bool,
     pub wheels: [LiveWheel; 4],
     /// Vitesse de lacet (rad/s, valeur absolue) : rotation de la voiture sur
     /// elle-même. Comparée au braquage, elle dit l'équilibre (mesures châssis).
@@ -2796,6 +2798,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             last_impact_magnitude: t.m_last_impact_magnitude as f32,
             damage_total,
             damage_zones: dent,
+            part_detached: t.m_detached != 0,
             wheels,
             yaw_rate: t.m_local_rot.y.abs() as f32,
             body_slip: slip_angle_deg(t.m_local_vel.x, t.m_local_vel.z),

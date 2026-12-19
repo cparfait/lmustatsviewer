@@ -19,6 +19,7 @@ export const CONFIG_SEARCH: ConfigSearchEntry[] = [
   { k: "config.theme", tip: "config.themeTip", cat: "display" },
   { k: "config.displayScale", tip: "config.displayScaleTip", cat: "display" },
   { k: "config.language", tip: "config.languageTip", cat: "display" },
+  { k: "config.speedUnit", tip: "config.speedUnitTip", cat: "display" },
   { k: "config.units", tip: "config.unitsTip", cat: "display" },
   { k: "config.timezone", tip: "config.timezoneTip", cat: "display" },
   { k: "config.systemTray", tip: "config.systemTrayTip", cat: "display" },

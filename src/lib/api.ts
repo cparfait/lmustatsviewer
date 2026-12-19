@@ -731,6 +731,8 @@ export interface LiveTelemetry {
   last_impact_magnitude: number;
   damage_total: number;
   damage_zones: number[];
+  /** Élément de carrosserie détaché, hors roues. Absent des anciennes captures. */
+  part_detached?: boolean;
   wheels: [LiveWheel, LiveWheel, LiveWheel, LiveWheel];
   /** Vitesse de lacet (rad/s, valeur absolue). Absent des anciennes captures. */
   yaw_rate?: number;

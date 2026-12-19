@@ -251,14 +251,20 @@ export function damagedSuspensions(rest: LmuRestLive | null | undefined, thresho
 }
 
 /**
- * Dégâts aéro (0-1) d'après l'écran des stands, ou null. Relevé réel
- * (2026-10-16, Road Atlanta) : la valeur dépasse 1 après un gros choc (1,89,
- * suspension AR D cassée) → bornée à 1 pour ne jamais annoncer « 189 % ».
+ * Dégâts aéro d'après l'écran des stands, ou null. Échelle propre au jeu, **pas un
+ * pourcentage** : 0 = intact, 1,68 après un petit choc avec un élément arraché (2026-12-19,
+ * Bahreïn), 1,89 après un gros choc (2026-10-16, Road Atlanta). Ne jamais dire « x % ».
  */
 export function aeroDamage(rest: LmuRestLive | null | undefined): number | null {
   const a = pitScreen(rest)?.aero_damage;
-  return a != null && isFinite(a) && a >= 0 ? Math.min(1, a) : null;
+  return a != null && isFinite(a) && a >= 0 ? a : null;
 }
+
+/** Au-delà, l'aéro est « nettement » touchée (estimation : le jeu ne donne pas son échelle). */
+export const AERO_CLEAR = 0.5;
+
+/** Phrase radio des dégâts aéro. */
+export const aeroPhrase = (aero: number) => (aero >= AERO_CLEAR ? "live.vAeroHeavy" : "live.vAeroLight");
 
 /** Durée prévue du prochain arrêt avec le menu actuel (s), ou null. */
 export function plannedStopSeconds(rest: LmuRestLive | null | undefined): number | null {
@@ -322,7 +328,7 @@ export function restContextLines(d: LiveData): string[] {
   if (susp.length || (aero != null && aero > 0.02)) {
     const parts: string[] = [];
     if (susp.length) parts.push(`suspension damaged ${susp.map((i) => WHEELS[i]).join("/")}`);
-    if (aero != null && aero > 0.02) parts.push(`aero damage ${Math.round(aero * 100)}%`);
+    if (aero != null && aero > 0.02) parts.push(`aero damage ${aero >= AERO_CLEAR ? "significant" : "light"}`);
     out.push(`Damage detail (game): ${parts.join(", ")}`);
   }
   const pit = pitScreen(rest);

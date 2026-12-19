@@ -9,8 +9,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/overlay/ui";
 import { isTauri, live, type RestSettingBound } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
-import { cachedStepLabels, stepLabel, type StepId } from "@/lib/stepLabels";
-import { loadStepLabels, stepLabelCar } from "@/lib/useStepLabelLearning";
+import { stepLabel, type StepId } from "@/lib/stepLabels";
+import { stepLabelCar, useStepLabels } from "@/lib/useStepLabelLearning";
 import type { WidgetProps } from "./types";
 
 /**
@@ -100,12 +100,14 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const bbFront = 100 - bbRear;
 
   const garage = useGarageSettings(content.migration !== false || content.regen !== false);
+  // Libellés du jeu appris au garage (« P3 », « 1.5 %F ») à la place de « 3/5 ».
+  const labels = useStepLabels(data);
   // Migration : libellé du garage si connu, sinon cran au volant (mémoire du jeu).
   const migration =
     content.migration !== false
       ? (garageText(garage, "VM_BRAKE_MIGRATION") ??
         (ext && (ext.migration_max ?? 0) > 0
-          ? (stepLabel(cachedStepLabels(), stepLabelCar(data), "migration", ext.migration, ext.migration_max) ??
+          ? (stepLabel(labels, stepLabelCar(data), "migration", ext.migration, ext.migration_max) ??
             step(ext.migration, ext.migration_max))
           : null))
       : null;
@@ -114,14 +116,9 @@ export function AidsWidget({ data, content, accent, t }: WidgetProps) {
   const showArbR = content.arb !== false && !!ext && (ext.rear_arb_max ?? 0) > 0;
   const regen = content.regen !== false ? garageText(garage, "VM_REGEN_LEVEL") : null;
 
-  // Libellés du jeu appris au garage (« P3 », « 1.5 %F ») à la place de « 3/5 ».
-  const [, setLabelsReady] = useState(false);
-  useEffect(() => {
-    void loadStepLabels().then(() => setLabelsReady(true));
-  }, []);
   const car = stepLabelCar(data);
   const named = (id: StepId, v: number | undefined, max: number | undefined, fallback: string) =>
-    fallback === "—" ? fallback : (stepLabel(cachedStepLabels(), car, id, v, max) ?? fallback);
+    fallback === "—" ? fallback : (stepLabel(labels, car, id, v, max) ?? fallback);
 
   return (
     <Panel accent={accent} style={{ width: 360 }}>

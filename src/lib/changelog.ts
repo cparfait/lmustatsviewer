@@ -183,6 +183,17 @@ export const CHANGELOG: ChangelogEntry[] = [
         kind: "fixed",
         items: [
           {
+            theme: "engineer",
+            text: {
+              en: "Damage: the engineer no longer says “100%” after a small hit. He says light or significant, and tells you if a part came off.",
+              fr: "Dégâts : l'ingénieur n'annonce plus « 100 % » après un petit choc. Il dit léger ou net, et signale un élément arraché.",
+              es: "Daños: el ingeniero ya no dice «100 %» tras un golpe pequeño. Dice leve o claro, y avisa si se ha soltado una pieza.",
+              de: "Schäden: Der Ingenieur meldet nach einem kleinen Treffer nicht mehr „100 %“, sondern leicht oder deutlich, und sagt, ob ein Teil fehlt.",
+              it: "Danni: l'ingegnere non dice più «100 %» dopo un piccolo urto. Dice leggero o evidente, e avvisa se si è staccato un pezzo.",
+              pt: "Danos: o engenheiro não diz mais “100%” após uma batida leve. Diz leve ou claro, e avisa se uma peça se soltou.",
+            },
+          },
+          {
             theme: "telemetry",
             text: {
               en: "Corner numbers: the same in telemetry, on the Live map and from the engineer. Official numbers on 16 tracks, now including Indianapolis.",

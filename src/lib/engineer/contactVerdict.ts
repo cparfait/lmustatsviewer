@@ -18,7 +18,7 @@ export const VERDICT_MAX_S = 12;
 export const VERDICT_COOLDOWN_S = 30;
 /** Carrosserie : hausse minimale (points, 0-100) ; un cran d'une zone vaut 6,25. */
 export const DENT_MIN = 1;
-/** Aéro : hausse minimale, et hausse sérieuse (0-1). */
+/** Aéro : hausse minimale, et hausse sérieuse (échelle du jeu). */
 export const AERO_MIN = 0.02;
 export const AERO_HEAVY = 0.1;
 
@@ -27,7 +27,7 @@ export interface DamageState {
   dent: number;
   /** Roues à la suspension touchée ; null si inconnu. */
   suspension: number[] | null;
-  /** Dégâts aéro (0-1) ; null si inconnu. */
+  /** Dégâts aéro (échelle du jeu, 0 = intact) ; null si inconnu. */
   aero: number | null;
   /** Roues crevées ou perdues. */
   wheels: number;

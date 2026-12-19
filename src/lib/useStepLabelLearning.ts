@@ -2,7 +2,7 @@
  *  dernière lecture du garage déjà faite par l'app (`question = false` : jamais de
  *  requête au jeu) et la range dans `config` quand elle apporte du neuf. */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { config, isTauri, live, type LiveData } from "@/lib/api";
 import { fresh } from "@/lib/lmuRest";
 import {
@@ -11,6 +11,7 @@ import {
   learnStepLabels,
   parseStepLabels,
   setCachedStepLabels,
+  type StepLabelTable,
 } from "@/lib/stepLabels";
 
 const EVERY_MS = 10_000;
@@ -25,6 +26,36 @@ export async function loadStepLabels(): Promise<void> {
   if (cachedStepLabels() || !isTauri()) return;
   const raw = await config.get(STEP_LABELS_CONFIG_KEY).catch(() => null);
   if (!cachedStepLabels()) setCachedStepLabels(parseStepLabels(raw));
+}
+
+/**
+ * Table à jour pour une fenêtre d'overlay : relue toutes les 10 s, complétée par la dernière
+ * lecture du garage (unité de charge changée dans LMU). Ne l'enregistre pas : c'est la page Live.
+ */
+export function useStepLabels(data: LiveData | null | undefined): StepLabelTable | null {
+  const [table, setTable] = useState<StepLabelTable | null>(null);
+  const latest = useRef(data);
+  latest.current = data;
+  useEffect(() => {
+    if (!isTauri()) return;
+    let stop = false;
+    const tick = async () => {
+      const [raw, bounds] = await Promise.all([
+        config.get(STEP_LABELS_CONFIG_KEY).catch(() => null),
+        live.garageBounds(false).then(fresh).catch(() => null),
+      ]);
+      if (stop) return;
+      // Sans le cran mémoire : il a pu bouger au volant depuis le garage, le décalage serait faux.
+      setTable(learnStepLabels(parseStepLabels(raw), stepLabelCar(latest.current), null, bounds));
+    };
+    void tick();
+    const id = window.setInterval(() => void tick(), EVERY_MS);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, []);
+  return table;
 }
 
 export function useStepLabelLearning(data: LiveData | null): void {

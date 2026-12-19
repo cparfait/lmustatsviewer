@@ -5,14 +5,20 @@
 
 ### 2026-12-18 (app) — Métrique ou impérial partout (D-97)
 
-- ✅ Demande de Cris, d'après un joueur. Configuration › Affichage › Unités : Comme dans LMU (défaut), Métrique ou Impérial. Pages, overlays, widgets OBS/VR, régie tablette, saisies de la Stratégie, notes de piste, radio (10 langues), ordres au stand et Coach IA.
+- ✅ Demande de Cris, d'après un joueur. Configuration › Affichage : deux réglages comme dans LMU, vitesse (km/h, mph) et unités (métrique, impérial), « Comme dans LMU » par défaut, lus en direct dans le jeu et affichés en vert. Pages, overlays, widgets OBS/VR, régie tablette, saisies de la Stratégie, notes de piste, radio (10 langues), ordres au stand et Coach IA.
 - ✅ Calculs, base et envois à la communauté restent en métrique. En métrique, aucune réponse de l'ingénieur ne change (73 848 questions rejouées).
 - ❌ Défaut trouvé et corrigé : avec le jeu en impérial, la consommation lue dans la table du jeu (gallons) était perdue. Test Rust ajouté.
+- ✅ « Unités de charge » de LMU (% ou kW) : aucun réglage ajouté, seul le texte de la carto du moteur électrique en dépend. Les textes de l'ancienne unité sont oubliés dès qu'un texte dans la nouvelle est lu au garage (`stepLabels.ts`), et l'overlay Aides relit la table toutes les 10 s au lieu d'une seule fois. Pas essayé en piste ; forme exacte du texte en % non observée.
+- ✅ Page Overlays : les états (overlays masqués, masquer hors piste, casque VR) sont sur la ligne « Tous / Actifs », plus sur une ligne en dessous qui ajoutait un espace.
+- ❌ Défaut trouvé en jeu et corrigé : l'ingénieur annonçait « 100 % » de dégâts aéro. La valeur du jeu (1,68 relevé) n'est pas un pourcentage ; il dit maintenant « légèrement » ou « nettement » touchée (seuil 0,5, estimation) et signale un élément détaché. Overlay Dégâts et Coach IA : carrosserie multipliée par 100 une fois de trop, corrigé.
+- ❌ Textes des crans (« 50kW », « P4 ») absents sans la page Live : le maximum du garage est un cran trop haut, pris en compte. Textes vus en jeu (Alpine A424, Bahreïn).
+- ✅ Unité de charge passée en % dans LMU : l'overlay montrait encore « 50kW » et « 170kW », voiture à l'arrêt. Après un retour au garage, LMU envoie toujours `50kW` / `170kW` (`getPlayerGarageData`) avec `GAMEOPT_kw` = Percentage : l'app montre bien ce que le jeu donne. Pareil dans une nouvelle séance : LMU envoie ces textes en kW quel que soit le réglage. On garde les kW.
+- ✅ Questions rejouées sans le jeu, en métrique et en impérial (FR, EN) : « Il te faut 7.4 gallons de plus pour finir » pour 28.2 litres, dégâts sans pourcentage. Pas encore essayé en piste en impérial ; libellés du menu des stands en gallons non observés.
 - ✅ Nouvelle suite `units.suite.ts` : phrases des dix langues, gallons, voix assemblée, texte envoyé à l'IA.
 - ✅ Vu au navigateur : bascule en direct de cinq widgets, champs de la Stratégie (0,85 gal saisi = 3,218 L gardés), ligne « Unités » de la Configuration.
 - ⚠️ Pas essayé en piste, ni la télémétrie, le Live et la régie tablette à l'écran. Libellés du menu des stands en gallons non observés dans le jeu.
 - ⏳ Paquets de voix préenregistrés sans les phrases impériales : voix locale de repli jusqu'à leur régénération. Site communautaire non converti (page verrouillée).
-- ⏳ Ni commité ni publié.
+- ⏳ Commité, pas publié dans une version.
 
 📋 Prochaine étape : rouler avec le jeu réglé en impérial, demander « ajoute 10 gallons », puis régénérer les paquets de voix.
 

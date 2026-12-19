@@ -17,7 +17,7 @@ import { cloudVoiceSnapshot, initCloudVoice } from "@/lib/cloudVoice";
 import { initPronunciations } from "@/lib/pronunciation";
 import { initVoicePersona } from "@/lib/voicePersona";
 import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
-import { METRIC, parseUnitChoice, resolveUnits, setUnits, type UnitChoice, type Units } from "@/lib/units";
+import { METRIC, gameUnits, parseUnitChoice, resolveUnits, setUnits, type UnitChoice, type Units } from "@/lib/units";
 import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
 import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, type RadioStyle } from "@/lib/radioFx";
@@ -69,14 +69,16 @@ function applyUnits(units: Units, pressure: PressureUnitChoice) {
 /** Unités au démarrage : choix du joueur, ou dernières lues dans le jeu (relues juste après). */
 function bootUnits(cfg: Record<string, string>) {
   const unitChoice = parseUnitChoice(cfg.unit_system);
+  const speedChoice = parseUnitChoice(cfg.unit_speed);
   let last: Partial<Units> | null = null;
   try {
     last = JSON.parse(cfg.units_game_last || "null");
   } catch {
     /* valeur illisible : métrique en attendant la lecture du jeu */
   }
-  const units = unitChoice === "game" ? { mph: last?.mph === true, imperial: last?.imperial === true } : resolveUnits(unitChoice, null);
-  return { unitChoice, ...applyUnits(units, parsePressureUnitChoice(cfg.pressure_unit)) };
+  const unitsGame: Units = { mph: last?.mph === true, imperial: last?.imperial === true };
+  const units = resolveUnits(speedChoice, unitChoice, unitsGame);
+  return { unitChoice, speedChoice, unitsGame, ...applyUnits(units, parsePressureUnitChoice(cfg.pressure_unit)) };
 }
 
 /**
@@ -127,7 +129,13 @@ interface AppState {
   /** Cartes « nord en haut » (repère brut) au lieu de la rotation automatique. */
   mapNorthUp: boolean;
   /** Réglage « Unités » : celles du jeu (défaut), métrique ou impérial (D-97). */
+  /** Choix pour tout sauf la vitesse, et choix pour la vitesse : deux réglages, comme dans LMU. */
   unitChoice: UnitChoice;
+  speedChoice: UnitChoice;
+  /** Dernières unités lues dans LMU. */
+  unitsGame: Units;
+  /** Les unités en service viennent d'être lues dans LMU (repère vert de la Configuration). */
+  unitsRead: boolean;
   /** Unités en service, déduites de `unitChoice` et des réglages du jeu. */
   units: Units;
   /** L'app peut écrire dans le jeu (menu des stands) — expérimental, coupé par défaut. */
@@ -523,7 +531,7 @@ interface AppState {
   setGameDuckLevel: (v: number) => Promise<void>;
   setPressureUnit: (v: PressureUnitChoice) => Promise<void>;
   /** Relit l'unité du jeu (`Settings.JSON`) quand le choix est « game ». */
-  setUnitChoice: (v: UnitChoice) => Promise<void>;
+  setUnitChoice: (what: "speed" | "rest", v: UnitChoice) => Promise<void>;
   /** Relit les unités du jeu (changées dans LMU entre-temps ?). */
   refreshGameUnits: () => Promise<void>;
   setPressureWindows: (v: Record<string, PressureWindow>) => Promise<void>;
@@ -585,6 +593,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   mapIncidents: true,
   mapNorthUp: false,
   unitChoice: "game",
+  speedChoice: "game",
+  unitsGame: METRIC,
+  unitsRead: false,
   units: METRIC,
   gameWrites: false,
   pitAutoEnergy: false,
@@ -1639,24 +1650,29 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ pressureUnitChoice: v, pressureUnit: v === "game" ? autoPressureUnit(get().units.imperial) : v });
   },
 
-  setUnitChoice: async (v) => {
-    await config.set("unit_system", v);
-    set({ unitChoice: v });
-    if (v === "game") await get().refreshGameUnits();
-    else set(applyUnits(resolveUnits(v, null), get().pressureUnitChoice));
+  setUnitChoice: async (what, v) => {
+    await config.set(what === "speed" ? "unit_speed" : "unit_system", v);
+    set(what === "speed" ? { speedChoice: v } : { unitChoice: v });
+    const s = get();
+    set(applyUnits(resolveUnits(s.speedChoice, s.unitChoice, s.unitsGame), s.pressureUnitChoice));
+    if (v === "game") await s.refreshGameUnits();
   },
 
   refreshGameUnits: async () => {
-    const { unitChoice, lmuPath } = get();
-    if (unitChoice !== "game" || !lmuPath || !isTauri()) return;
+    const { lmuPath } = get();
+    if (!lmuPath || !isTauri()) return;
     const s = await config.gameVoiceStatus(lmuPath).catch(() => null);
     // Réglage illisible (profil absent) : on garde les dernières unités connues.
-    if (!s || (s.measurementUnits == null && s.speedKph == null) || get().unitChoice !== "game") return;
-    const units = resolveUnits("game", { speedKph: s.speedKph, measurement: s.measurementUnits });
-    const now = get().units;
-    if (units.mph === now.mph && units.imperial === now.imperial) return;
-    set(applyUnits(units, get().pressureUnitChoice));
-    await config.set("units_game_last", JSON.stringify(units)).catch(() => {});
+    const read = !!s && (s.measurementUnits != null || s.speedKph != null);
+    if (get().unitsRead !== read) set({ unitsRead: read });
+    if (!s || !read) return;
+    const { unitsGame: last, speedChoice, unitChoice, units: now, pressureUnitChoice } = get();
+    const game = gameUnits({ speedKph: s.speedKph, measurement: s.measurementUnits }, last);
+    const units = resolveUnits(speedChoice, unitChoice, game);
+    if (units.mph !== now.mph || units.imperial !== now.imperial) set(applyUnits(units, pressureUnitChoice));
+    if (game.mph === last.mph && game.imperial === last.imperial) return;
+    set({ unitsGame: game });
+    await config.set("units_game_last", JSON.stringify(game)).catch(() => {});
   },
 
   setPressureWindows: async (v) => {

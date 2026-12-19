@@ -356,7 +356,7 @@ export function Overlays() {
   return (
     <div>
       {/* Barre d'actions : profil, affichage, apparence, mode Édition (action principale). */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {/* Plus de titre ni de compteur ici : le nom de la page est déjà dans la
               barre de navigation et le compte vit dans l'onglet « Actifs (n) ». */}
@@ -378,6 +378,30 @@ export function Overlays() {
             >
               <PowerOff className="h-3.5 w-3.5" /> {t("overlays.disableAll")}
             </button>
+          )}
+          {/* Pourquoi rien n'apparaît : sur la même ligne, jamais en dessous (pas d'espace ajouté). */}
+          {!cfg.masterEnabled && (
+            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-500/15 px-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+              <EyeOff className="h-3.5 w-3.5" /> {t("overlays.hidden")}
+            </span>
+          )}
+          {cfg.autoHide && (
+            <span
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2 text-xs text-muted-foreground"
+              title={`${t("overlays.autoHide")} — ${t("overlays.autoHideHint")}`}
+            >
+              <Flag className="h-3.5 w-3.5" />
+              <span className="sr-only 2xl:not-sr-only">{t("overlays.autoHide")}</span>
+            </span>
+          )}
+          {vrMode && (
+            <span
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2 text-xs text-muted-foreground"
+              title={t("overlays.vr.title")}
+            >
+              <Glasses className="h-3.5 w-3.5" />
+              <span className="sr-only 2xl:not-sr-only">{t("overlays.vr.title")}</span>
+            </span>
           )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -473,27 +497,6 @@ export function Overlays() {
           </div>
         </div>
       </div>
-
-      {/* État d'affichage résumé : on voit d'un coup d'œil pourquoi rien n'apparaît. */}
-      {(!cfg.masterEnabled || cfg.autoHide || vrMode) && (
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-        {!cfg.masterEnabled && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400">
-            <EyeOff className="h-3.5 w-3.5" /> {t("overlays.hidden")}
-          </span>
-        )}
-        {cfg.autoHide && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground" title={t("overlays.autoHideHint")}>
-            <Flag className="h-3.5 w-3.5" /> {t("overlays.autoHide")}
-          </span>
-        )}
-        {vrMode && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-            <Glasses className="h-3.5 w-3.5" /> {t("overlays.vr.title")}
-          </span>
-        )}
-      </div>
-      )}
 
       {vrMode && <VrBanner base={vr.base} error={vr.error} />}
 

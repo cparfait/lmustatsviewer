@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { section, ok, eq, approx } from "../assert";
 import {
-  aeroDamage,
+  aeroDamage, aeroPhrase,
   brakePads,
   effectivePitLoss,
   enrichLive,
@@ -254,7 +254,8 @@ export function run(): void {
     tr.push(1);
     eq(tr.perLap(), null, "plaquettes changées : repart de zéro");
     // Relevé réel 2026-10-16 : 1,89 après un gros choc.
-    eq(aeroDamage(rest({ pit: field(pit({ aero_damage: 1.888 })) })), 1, "dégâts aéro > 1 bornés à 100 %");
+    eq(aeroDamage(rest({ pit: field(pit({ aero_damage: 1.888 })) })), 1.888, "dégâts aéro : échelle du jeu, pas un pourcentage");
+    eq([aeroPhrase(0.2), aeroPhrase(1.68)], ["live.vAeroLight", "live.vAeroHeavy"], "aéro dite sans chiffre");
     eq(aeroDamage(rest({ pit: field(pit({ aero_damage: 0.25 })) })), 0.25, "dégâts aéro normaux");
   }
 

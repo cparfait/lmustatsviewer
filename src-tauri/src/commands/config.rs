@@ -275,8 +275,8 @@ pub(crate) fn voice_status_from_options(v: &serde_json::Value) -> Option<GameVoi
         race_director_audio,
         spotter_detail: cur("GAMEOPT_spotter_detail"),
         spotter_volume: cur("SOUNDOPT_spotter_vol"),
-        measurement_units: None,
-        speed_kph: None,
+        measurement_units: cur("GAMEOPT_units"),
+        speed_kph: cur("GAMEOPT_kph").map(|n| n != 0.0),
     })
 }
 
@@ -290,7 +290,11 @@ fn read_game_voice_status(lmu_path: &str) -> GameVoiceStatus {
         .and_then(|c| fetch_json(&c, &loopback_base(LMU_REST_PORT), "/rest/options/settings").ok())
         .and_then(|v| voice_status_from_options(&v));
     match live {
-        Some(l) => GameVoiceStatus { measurement_units: file.measurement_units, speed_kph: file.speed_kph, ..l },
+        Some(l) => GameVoiceStatus {
+            measurement_units: l.measurement_units.or(file.measurement_units),
+            speed_kph: l.speed_kph.or(file.speed_kph),
+            ..l
+        },
         None => file,
     }
 }
@@ -614,6 +618,17 @@ mod player_name_tests {
         assert_eq!(v.spotter_detail, Some(0.0));
         assert!((v.spotter_volume.unwrap() - 0.7).abs() < 1e-6);
         assert_eq!(voice_status_of("{}").race_director_audio, None);
+    }
+
+    #[test]
+    fn unites_du_jeu_lues_en_direct() {
+        let v = serde_json::json!({
+            "GAMEOPT_race_director_audio": {"currentValue": 2},
+            "GAMEOPT_units": {"currentValue": 1, "stringValue": "imperial"},
+            "GAMEOPT_kph": {"currentValue": 0, "stringValue": "mph"}
+        });
+        let s = voice_status_from_options(&v).unwrap();
+        assert_eq!((s.measurement_units, s.speed_kph), (Some(1.0), Some(false)));
     }
 
     #[test]

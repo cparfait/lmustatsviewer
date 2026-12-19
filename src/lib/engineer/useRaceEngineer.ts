@@ -36,7 +36,7 @@ import {
 import { inCriticalZone } from "@/lib/driving";
 import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 import { adjust as adjustRated, radioLog } from "./radioFeedback";
-import { aeroDamage, brakePads, damagedSuspensionsOrNull, effectivePitLoss, fresh as restFresh, pitScreen, plannedStopSeconds, privateSession, WHEELS } from "@/lib/lmuRest";
+import { aeroDamage, AERO_CLEAR, brakePads, damagedSuspensionsOrNull, effectivePitLoss, fresh as restFresh, pitScreen, plannedStopSeconds, privateSession, WHEELS } from "@/lib/lmuRest";
 import { AlertLatch } from "./alertLatch";
 import { useAppStore } from "@/stores/app";
 import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "./arbiter";
@@ -1057,11 +1057,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       say("mech:suspension", t("live.vSuspensionDamage", { wheels }), "normal", { score: 60, retryS: 20 });
     }
     const aero = aeroDamage(data.rest);
-    // Hystérésis : annonce ≥ 10 %, réarmement < 2 %, entre les deux inchangé.
+    // Hystérésis : annonce ≥ 0,1, réarmement < 0,02, entre les deux inchangé.
     const aeroActive = aero == null ? null : aero >= 0.1 ? true : aero < 0.02 ? false : null;
     if (dmgLatch.current.aero.update(aeroActive, now) && warmedUp && aero != null) {
       contactVerdict.current.noteAlert();
-      say("mech:aero", t("live.vAeroDamage", { pct: Math.round(aero * 100) }), "normal", { score: 50, retryS: 20 });
+      say("mech:aero", t(aero >= AERO_CLEAR ? "live.vAeroHeavy" : "live.vAeroLight"), "normal", { score: 50, retryS: 20 });
     }
 
     const inPits = playerStanding?.in_pits ?? false;

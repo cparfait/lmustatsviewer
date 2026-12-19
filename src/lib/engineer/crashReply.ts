@@ -12,7 +12,7 @@
 
 import type { Tr as TFunction } from "@/i18n";
 import type { LiveData } from "@/lib/api";
-import { aeroDamage, damagedSuspensionsOrNull } from "@/lib/lmuRest";
+import { aeroDamage, aeroPhrase, damagedSuspensionsOrNull } from "@/lib/lmuRest";
 import { latinize } from "@/lib/latinize";
 import { VariantPicker } from "./variants";
 
@@ -130,7 +130,9 @@ export interface DamageFacts {
   detached: number[];
   /** Suspensions touchées ; null si le jeu ne le dit pas. */
   suspension: number[] | null;
-  /** Dégâts aéro (0-1) ; null si inconnu. */
+  /** Élément de carrosserie détaché (hors roues). */
+  part: boolean;
+  /** Dégâts aéro (échelle du jeu, 0 = intact) ; null si inconnu. */
   aero: number | null;
 }
 
@@ -140,6 +142,7 @@ export function damageFacts(data: LiveData | null | undefined): DamageFacts {
   return {
     flat: wheels.flatMap((w, i) => (w.flat ? [i] : [])),
     detached: wheels.flatMap((w, i) => (w.detached ? [i] : [])),
+    part: data?.telemetry?.part_detached === true,
     suspension: damagedSuspensionsOrNull(data?.rest),
     aero: aeroDamage(data?.rest),
   };
@@ -147,7 +150,7 @@ export function damageFacts(data: LiveData | null | undefined): DamageFacts {
 
 /** Aucun dégât connu ? null si on ne sait rien (ni suspension ni aéro). */
 export function noDamage(f: DamageFacts): boolean | null {
-  if (f.flat.length || f.detached.length || (f.suspension?.length ?? 0) > 0 || (f.aero ?? 0) >= 0.02) return false;
+  if (f.flat.length || f.detached.length || f.part || (f.suspension?.length ?? 0) > 0 || (f.aero ?? 0) >= 0.02) return false;
   if (f.suspension == null && f.aero == null) return null;
   return true;
 }
@@ -161,8 +164,9 @@ export function damageReport(data: LiveData | null | undefined, t: TFunction, ad
   const parts: string[] = [];
   for (const i of f.detached) parts.push(say(t, "live.vWheelDetachedWheel", { wheel: wheel(i) }));
   for (const i of f.flat) if (!f.detached.includes(i)) parts.push(say(t, "live.vPunctureWheel", { wheel: wheel(i) }));
+  if (f.part) parts.push(say(t, "live.spPartDetached"));
   if (f.suspension?.length) parts.push(say(t, "live.vSuspensionDamage", { wheels: f.suspension.map(wheel).join(", ") }));
-  if (f.aero != null && f.aero >= 0.02) parts.push(say(t, "live.vAeroDamage", { pct: Math.round(f.aero * 100) }));
+  if (f.aero != null && f.aero >= 0.02) parts.push(say(t, aeroPhrase(f.aero)));
   const none = noDamage(f);
   if (none === true) parts.push(say(t, "live.spDamageNone"));
   else if (none === null) parts.push(say(t, "live.spDamageUnknown"));

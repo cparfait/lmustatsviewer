@@ -133,7 +133,7 @@ export function buildLiveContext(data: LiveData): string {
       lines.push(`Tyre temp (carcass): ${temp}`);
       lines.push(`Tyre pressure: ${pres}`);
     }
-    if (tel.damage_total > 0) lines.push(`Damage: ${n(tel.damage_total * 100)}%`);
+    if (tel.damage_total > 0) lines.push(`Damage: ${n(tel.damage_total)}%`);
 
     // ── Carburant + bilan stratégie (déterministe, calculé en code) ──
     lines.push("");

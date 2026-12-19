@@ -5,9 +5,10 @@
 
 1. **Le métrique reste la seule unité interne** : calculs, base, échanges avec le jeu et envois à la communauté ne
    changent pas. Seul ce qui est montré, saisi ou dit est converti (`src/lib/units.ts`).
-2. **Réglage** Configuration › Affichage › Unités : « Comme dans LMU » (défaut), Métrique ou Impérial. LMU règle la vitesse à
-   part du reste (`Speed Units`, `Measurement Units`) : ce choix suit les deux séparément. Profil illisible : métrique.
-   Relu au démarrage, quand le jeu se lance, toutes les 20 s tant qu'il tourne, à sa fermeture et au retour sur l'app.
+2. **Deux réglages** dans Configuration › Affichage, comme dans LMU : « Unité de vitesse » et « Unités » (tout le
+   reste). Chacun : « Comme dans LMU » (défaut) ou imposé. Profil illisible : dernières unités connues.
+   Valeurs en direct du jeu (`GAMEOPT_kph`, `GAMEOPT_units`), sinon fichier du profil ; affichées en vert.
+   Relu au démarrage, quand le jeu se lance ou se ferme, au retour sur l'app et à l'ouverture de la page Affichage.
 3. **Impérial** = mph, pieds, miles, pouces, °F, gallons américains et psi. Une unité plus grande garde des décimales
    en plus (0,85 gal). Les pieds dits à la radio sont arrondis (5 puis 10).
 4. **Phrases** : les dix dictionnaires restent écrits en métrique. Une liste fermée (`unitPhrases.ts`) donne la

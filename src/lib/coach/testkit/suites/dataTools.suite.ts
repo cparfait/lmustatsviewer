@@ -147,6 +147,22 @@ export function run() {
     eq(stepText(null, "BMW", "migration", { migration: 3, migration_max: 5 }), "3/5", "repli « 3/5 »");
     eq(learnStepLabels(u, "BMW", {}, [b("VM_BRAKE_MIGRATION", 2, "N/A")]), u, "« N/A » ignoré");
 
+    // Unité de charge passée de kW à % dans LMU : les anciens textes ne restent pas.
+    const mm = (value: number, text: string) => [b("VM_ELECTRIC_MOTOR_MAP", value, text, 0, 5)];
+    let k = learnStepLabels(emptyStepLabels(), "BMW", { motor_map: 0 }, mm(0, "Off"));
+    k = learnStepLabels(k, "BMW", { motor_map: 3 }, mm(3, "30 kW"));
+    k = learnStepLabels(k, "BMW", { motor_map: 5 }, mm(5, "50 kW"));
+    const pc = learnStepLabels(k, "BMW", { motor_map: 2 }, mm(5, "25%"));
+    eq(pc.cars.bmw?.motor_map?.labels, { 0: "Off", 5: "25%" }, "kW oubliés, « Off » gardé");
+    eq(pc.cars.bmw?.motor_map?.offsets, { 0: 3 }, "décalage intact malgré le cran changé au volant");
+    eq(stepLabel(pc, "BMW", "motor_map", 3, 5), null, "cran pas encore relu : pas d'ancien texte");
+    eq(learnStepLabels(pc, "BMW", { motor_map: 5 }, mm(5, "50 kW")).cars.bmw?.motor_map?.labels, { 0: "Off", 5: "50 kW" }, "retour en kW");
+    const al = learnStepLabels(emptyStepLabels(), "Alpine", null, [b("VM_ELECTRIC_MOTOR_MAP", 5, "50kW", 0, 6)]);
+    eq(stepLabel(al, "Alpine", "motor_map", 5, 5), "50kW", "maximum du garage un cran trop haut (relevé réel)");
+    const ov = learnStepLabels(emptyStepLabels(), "BMW", null, mm(5, "50 kW"));
+    eq(stepLabel(ov, "BMW", "motor_map", 3, 5), null, "overlay seul, cran changé au volant : pas de texte d'un autre cran");
+    eq(stepLabel(ov, "BMW", "motor_map", 5, 5), "50 kW", "overlay seul, cran du garage : texte lu");
+
     eq(interpolateLabel({ 0: "30 kW", 2: "50 kW" }, 1), "40 kW", "kW interpolés");
     eq(interpolateLabel({ 0: "A-P1", 1: "B-P1" }, 2), null, "forme irrégulière : rien d'inventé");
     eq(interpolateLabel({ 0: "10 kW", 1: "20 kW", 2: "40 kW" }, 3), null, "pas irrégulier : rien d'inventé");

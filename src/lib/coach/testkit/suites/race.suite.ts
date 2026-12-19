@@ -1229,6 +1229,8 @@ function watch1202() {
     const tt = ((k: string) => k) as never;
     ok(damageReport({ telemetry: { wheels: [wheel({ flat: true }), wheel(), wheel(), wheel()] } } as unknown as LiveData, tt).includes("live.vPunctureWheel"), "point des dégâts : la crevaison");
     ok(damageReport({ telemetry: { wheels: [wheel(), wheel(), wheel(), wheel()] } } as unknown as LiveData, tt).includes("live.spDamageUnknown"), "point des dégâts : donnée absente dite");
+    const torn = damageReport({ telemetry: { part_detached: true, wheels: [wheel(), wheel(), wheel(), wheel()] } } as unknown as LiveData, tt);
+    ok(torn.includes("live.spPartDetached") && !torn.includes("spDamageNone"), "élément détaché : dit, jamais « aucun dégât »");
     eq(questionOfKey("crash:check"), "crashCheck", "« ça va ? » ouvre une question");
   }
 

@@ -21,7 +21,7 @@ function severity(
 export function DamageWidget({ data, content, accent, t }: WidgetProps) {
   const tel = data.telemetry;
   const wheelL = wheelLabels(t);
-  const dmg = tel?.damage_total ?? 0; // 0 = intact
+  const dmg = (tel?.damage_total ?? 0) / 100; // 0 = intact, 1 = partout (le jeu donne 0-100)
   const wheels = tel?.wheels;
   const avgWear = wheels
     ? wheels.reduce((s, w) => s + w.wear, 0) / wheels.length

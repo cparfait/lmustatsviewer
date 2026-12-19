@@ -15,7 +15,7 @@ import pl from "@/i18n/pl";
 import nl from "@/i18n/nl";
 import lab from "@/i18n/lab";
 import { loadDict } from "@/i18n/dicts";
-import { METRIC, fmtUnit, fromUnit, parseUnitChoice, resolveUnits, setUnits, toUnit, type UnitKind, type Units } from "@/lib/units";
+import { METRIC, fmtUnit, fromUnit, gameUnits, parseUnitChoice, resolveUnits, setUnits, toUnit, type UnitKind, type Units } from "@/lib/units";
 import { UNIT_KEYS, unitKeyOf, unitPhrase, unitTemplate } from "@/lib/unitPhrases";
 import { aiUnitMessages, aiUnitText } from "@/lib/ai/aiUnits";
 import { checkVoiceAnswer } from "@/lib/ai/voiceGuard";
@@ -59,10 +59,12 @@ export async function run(): Promise<void> {
   for (const k of ["speed", "dist", "km", "mm", "temp", "dtemp", "vol", "pressure"] as UnitKind[]) {
     approx(fromUnit(k, toUnit(k, 37.5, IMP), IMP), 37.5, 1e-9, `aller-retour ${k}`);
   }
-  eq(resolveUnits("game", { speedKph: false, measurement: 0 }).mph, true, "le jeu règle la vitesse à part");
-  eq(resolveUnits("game", { speedKph: false, measurement: 0 }).imperial, false, "mph, le reste en métrique");
-  eq(resolveUnits("metric", { speedKph: false, measurement: 1 }).mph, false, "métrique imposé");
-  eq(resolveUnits("game", null).imperial, false, "profil du jeu illisible : métrique");
+  const ukGame = gameUnits({ speedKph: false, measurement: 0 }, METRIC);
+  eq(`${ukGame.mph} ${ukGame.imperial}`, "true false", "jeu en mph, le reste en métrique");
+  eq(gameUnits({ speedKph: null, measurement: null }, IMP).mph, true, "jeu illisible : dernières unités connues");
+  eq(resolveUnits("game", "imperial", ukGame).imperial, true, "reste imposé, vitesse du jeu");
+  eq(resolveUnits("metric", "game", ukGame).mph, false, "vitesse imposée en km/h");
+  eq(resolveUnits("imperial", "metric", METRIC).imperial, false, "mph avec le reste en métrique");
   eq(parseUnitChoice("n'importe quoi"), "game", "réglage abîmé : celui du jeu");
 
   section("Unités — aucune phrase à unité oubliée, dix langues");

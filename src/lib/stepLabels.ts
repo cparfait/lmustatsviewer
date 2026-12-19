@@ -76,6 +76,11 @@ function usable(text: string | undefined): string | null {
   return s && !/^n\/a$/i.test(s) ? s : null;
 }
 
+/** « 50 kW » et « 25 % » : même cran, unité de charge changée dans LMU. Un texte sans nombre (« Off ») va avec les deux. */
+function chargeUnitChanged(a: string, b: string): boolean {
+  return /\d/.test(a) && /\d/.test(b) && /kw$/i.test(a) !== /kw$/i.test(b);
+}
+
 /**
  * Apprend depuis une lecture du garage et l'instantané mémoire du même moment.
  * Renvoie la même table si rien n'a changé (comparaison par référence possible).
@@ -104,6 +109,9 @@ export function learnStepLabels(
     entry.min = b.min;
     entry.max = b.max;
     let touched = false;
+    // Unité de charge changée : les textes de l'ancienne unité sont oubliés.
+    const stale = Object.keys(entry.labels).filter((k) => chargeUnitChanged(entry.labels[k], text));
+    for (const k of stale) delete entry.labels[k];
     if (entry.labels[idx] !== text) {
       entry.labels[idx] = text;
       touched = true;
@@ -115,7 +123,8 @@ export function learnStepLabels(
     if (entry.last !== sig) {
       entry.last = sig;
       touched = true;
-      if (typeof mem === "number" && Number.isFinite(mem)) {
+      // Texte changé par l'unité, pas par un setup : le cran mémoire a pu bouger depuis.
+      if (!stale.length && typeof mem === "number" && Number.isFinite(mem)) {
         const off = String(idx - mem);
         entry.offsets[off] = (entry.offsets[off] ?? 0) + 1;
       }
@@ -138,6 +147,7 @@ export function stepOffset(entry: StepLabelEntry, memMax?: number | null): numbe
   const count = entry.max - entry.min + 1;
   if (memMax != null && memMax > 0) {
     if (count === memMax + 1) return entry.min; // crans 0..max
+    if (count === memMax + 2) return entry.min; // idem, maximum du garage un cran trop haut (relevé du 2026-12-19)
     if (count === memMax) return entry.min - 1; // crans 1..max
   }
   return null;

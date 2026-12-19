@@ -5,12 +5,13 @@ import { useAppStore } from "@/stores/app";
 import { useLmuRunning } from "@/stores/lmuRunning";
 import { useOverlaysStore } from "@/stores/overlays";
 
-/** Relecture des unités du jeu : délai minimal au retour sur l'app, et cadence pendant qu'il tourne (ms). */
+/** Délai minimal entre deux relectures des unités du jeu au retour sur l'app (ms). */
 const REREAD_MS = 20_000;
 
 /**
  * Unités de l'app (D-97), monté une fois dans la fenêtre principale : relit celles du jeu quand il
- * se lance, pendant qu'il tourne, quand il se ferme et au retour sur l'app, puis les diffuse aux overlays (fenêtre, OBS, VR).
+ * se lance, quand il se ferme et au retour sur l'app (et à l'ouverture de Configuration ›
+ * Affichage), puis les diffuse aux overlays (fenêtre, OBS, VR). Pas de relecture en boucle.
  */
 export function useUnitsSync(): void {
   const units = useAppStore((s) => s.units);
@@ -23,14 +24,10 @@ export function useUnitsSync(): void {
     else useOverlaysStore.getState().setUnits(units);
   }, [units, ready, overlaysLoaded]);
 
-  // L'app est souvent lancée avant le jeu, et l'option peut changer en pleine partie.
+  // L'app est souvent lancée avant le jeu.
   const running = useLmuRunning();
   useEffect(() => {
-    if (!ready) return;
-    void useAppStore.getState().refreshGameUnits();
-    if (!running) return;
-    const id = setInterval(() => void useAppStore.getState().refreshGameUnits(), REREAD_MS);
-    return () => clearInterval(id);
+    if (ready) void useAppStore.getState().refreshGameUnits();
   }, [ready, running]);
 
   useEffect(() => {

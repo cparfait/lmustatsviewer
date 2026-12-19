@@ -102,7 +102,7 @@ import {
   Film,
   Pencil,
 } from "lucide-react";
-import { type UnitChoice } from "@/lib/units";
+import { unitName, type UnitChoice } from "@/lib/units";
 import { useAppStore } from "@/stores/app";
 import { VoiceDownloads } from "@/components/VoiceDownloads";
 import { SpeechModels } from "@/components/onboarding/SpeechModels";
@@ -447,6 +447,13 @@ export function ConfigV2() {
   const mapIncidents = useAppStore((s) => s.mapIncidents);
   const mapNorthUp = useAppStore((s) => s.mapNorthUp);
   const unitChoice = useAppStore((s) => s.unitChoice);
+  const speedChoice = useAppStore((s) => s.speedChoice);
+  const unitsGame = useAppStore((s) => s.unitsGame);
+  const unitsRead = useAppStore((s) => s.unitsRead);
+  // Page Affichage ouverte : les unités montrées sont celles du jeu à cet instant.
+  useEffect(() => {
+    if (cat === "display") void useAppStore.getState().refreshGameUnits();
+  }, [cat]);
   const gameWrites = useAppStore((s) => s.gameWrites);
   const pitAutoEnergy = useAppStore((s) => s.pitAutoEnergy);
   const overlayTargetTier = useAppStore((s) => s.overlayTargetTier);
@@ -1348,25 +1355,40 @@ export function ConfigV2() {
                     <LanguageSelect />
                   </SettingRow>
                   <Separator />
-                  <SettingRow
-                    icon={<Ruler className="h-4 w-4" />}
-                    label={t("config.units")}
-                    desc={t("config.unitsDesc")}
-                    tip={t("config.unitsTip")}
-                  >
-                    <Select
-                      value={unitChoice}
-                      onValueChange={(v) => void useAppStore.getState().setUnitChoice(v as UnitChoice)}
-                      ariaLabel={t("config.units")}
-                      className="h-8 w-44 px-2.5"
-                      options={[
-                        { value: "game", label: t("config.unitsGame") },
-                        { value: "metric", label: t("config.unitsMetric") },
-                        { value: "imperial", label: t("config.unitsImperial") },
-                      ]}
-                    />
-                  </SettingRow>
-                  <Separator />
+                  {/* Deux réglages, comme dans LMU : la vitesse, et tout le reste. */}
+                  {(
+                    [
+                      { what: "speed", icon: Gauge, choice: speedChoice, label: "config.speedUnit", desc: "config.speedUnitDesc", read: unitName("speed", unitsGame), metric: "km/h", imperial: "mph" },
+                      { what: "rest", icon: Ruler, choice: unitChoice, label: "config.units", desc: "config.unitsDesc", read: t(unitsGame.imperial ? "config.unitsImperial" : "config.unitsMetric"), metric: t("config.unitsMetric"), imperial: t("config.unitsImperial") },
+                    ] as const
+                  ).map((u) => (
+                    <Fragment key={u.what}>
+                      <SettingRow icon={<u.icon className="h-4 w-4" />} label={t(u.label)} desc={t(u.desc)} tip={t(`${u.label}Tip`)}>
+                        {/* Ce qui vient d'être lu dans le jeu, pour en être sûr. */}
+                        {u.choice === "game" &&
+                          (unitsRead ? (
+                            <span className="ml-auto flex items-center gap-1 text-xs font-medium text-success">
+                              <Check className="h-3.5 w-3.5 shrink-0" />
+                              {t("config.unitsRead", { units: u.read })}
+                            </span>
+                          ) : (
+                            <span className="ml-auto text-xs text-muted-foreground">{t("config.unitsUnread")}</span>
+                          ))}
+                        <Select
+                          value={u.choice}
+                          onValueChange={(v) => void useAppStore.getState().setUnitChoice(u.what, v as UnitChoice)}
+                          ariaLabel={t(u.label)}
+                          className="h-8 w-44 px-2.5"
+                          options={[
+                            { value: "game", label: t("config.unitsGame") },
+                            { value: "metric", label: u.metric },
+                            { value: "imperial", label: u.imperial },
+                          ]}
+                        />
+                      </SettingRow>
+                      <Separator />
+                    </Fragment>
+                  ))}
                   <SettingRow
                     icon={<span className="text-sm">🕐</span>}
                     label={t("config.timezone")}

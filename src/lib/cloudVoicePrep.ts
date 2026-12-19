@@ -75,6 +75,8 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vBatterySaturated",
   "vPostureAttack",
   "vEngineTemp",
+  "vAeroLight",
+  "vAeroHeavy",
   "vRainStart",
   "vRainStop",
   "vRainHeavier",

@@ -4,6 +4,7 @@
  * métrique, l'état étant partagé avec les autres suites.
  */
 import { section, ok, eq, approx } from "../assert";
+import { formatGap } from "@/lib/utils";
 import fr from "@/i18n/fr";
 import en from "@/i18n/en";
 import es from "@/i18n/es";
@@ -23,6 +24,7 @@ import { normalize } from "@/lib/engineer/router";
 import { parsePitOrder } from "@/lib/engineer/pitRequest";
 import { litresFromText } from "@/lib/racePlan/stopTime";
 import { segmentTemplates, segmentTemplatesAllUnits } from "@/lib/voiceMessages";
+import { factParams, type CareerFact } from "@/lib/careerFacts";
 
 const IMP: Units = { mph: true, imperial: true };
 const DICTS: Record<string, unknown> = { fr, en, es, de, it, pt, ru, pl, nl };
@@ -145,4 +147,19 @@ export async function run(): Promise<void> {
   const guard = (answer: string) => checkVoiceAnswer({ answer, sources: `${ctx}\n${aiUnitText(ctx, IMP)}`, question: "my tyres?", lang: "en" });
   eq(guard("Your tyres are at 185 degrees."), null, "valeur convertie reconnue par le garde-fou");
   eq(guard("Your tyres are at 240 degrees.")?.reason, "number", "valeur inventée toujours refusée");
+
+  section("Unités — audit du 2026-12-19 (U-1 à U-7)");
+  const KMH_IMP: Units = { mph: false, imperial: true };
+  eq(unitTemplate("à 100 km/h, 3 km plus loin", "fr", KMH_IMP), "à 100 km/h, 2 mi plus loin", "U-1 : vitesse laissée en km/h, « km » seul converti");
+  eq(unitTemplate("100 километров в час", "ru", KMH_IMP, true), "100 километров в час", "U-1 : russe à la voix, vitesse laissée");
+  eq(unitTemplate("above 200 km/h", "en", IMP), "above 124 mph", "U-2 : vitesse écrite en dur convertie une fois");
+  const fact = (kind: CareerFact["kind"], value: number, value2: number) => ({ kind, value, value2, track: "", text: "", timestamp: 0 }) as unknown as CareerFact;
+  eq(String(factParams(fact("distance", 12346, 10), "en", IMP).km), "7,671", "U-3 : distance convertie avant les milliers");
+  eq(String(factParams(fact("distance", 12346, 10), "en", METRIC).km), "12,346", "U-3 : métrique inchangé");
+  eq(ai("Fuel: 45.2 L / 90.0 L"), "Fuel: 11.9 gal / 23.8 gal", "U-4 : carburant à bord converti");
+  eq(ai("hottest FL (+12°C vs avg)"), "hottest FL (+22°F vs avg)", "U-7 : écart de température sans le +32");
+  ok(!/53/.test(ai("+12°C vs avg")), "U-7 : écart non traité en température absolue");
+  section("Audit I-6 — retenue de minute");
+  eq(formatGap(59.9996), "1:00.000", "59,9996 s : « 1:00.000 », jamais « 60.000s »");
+  eq(formatGap(59.9994), "59.999s", "juste sous la minute");
 }

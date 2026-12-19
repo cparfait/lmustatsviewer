@@ -128,7 +128,7 @@ export function refToLapBuffer(ref: CoachRef): LapBuffer {
 
 /** Construit les fenêtres exploitables d'une réf, triées par entrée. */
 export function windowsFromRef(ref: CoachRef): CoachWindow[] {
-  return ref.corners
+  const ws = ref.corners
     .map((c: CoachCornerRow) => ({
       corner_uid: c.corner_uid,
       n: c.n,
@@ -143,6 +143,18 @@ export function windowsFromRef(ref: CoachRef): CoachWindow[] {
       refFullThrottleDist: c.full_throttle_dist,
     }))
     .sort((a, b) => a.startDist - b.startDist);
+  // Deux virages proches (chicane) : chaque fenêtre s'arrête où commence la suivante, au
+  // plus tard à son freinage, jamais avant l'apex du premier. Sans cela, le second virage
+  // reprenait le freinage, la vitesse mini et l'apex du premier (audit 2026-12-19, T-2).
+  for (let k = 1; k < ws.length; k++) {
+    const a = ws[k - 1];
+    const b = ws[k];
+    if (a.endDist <= b.startDist) continue;
+    const cut = Math.max(a.apexDist, Math.min(b.brakeDist, (a.apexDist + b.apexDist) / 2));
+    a.endDist = Math.min(a.endDist, cut);
+    b.startDist = Math.max(b.startDist, cut);
+  }
+  return ws;
 }
 
 // ── Auto-détection (tour bouclé) ─────────────────────────────────────────────

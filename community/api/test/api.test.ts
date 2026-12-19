@@ -295,9 +295,15 @@ describe("agrégats publics", () => {
     const lb = await (await ctx.app.request(`/api/v1/combos/leaderboard?${RA}&limit=3&offset=1`)).json();
     assert.deepEqual(lb.rows.map((r: { rank: number }) => r.rank), [2, 3, 4]);
     assert.equal(lb.drivers, 25);
+    // Audit X-8 : secteurs violets sur tous les pilotes, même hors de la page (ici le 1er, à 78 s).
+    assert.equal(lb.best_sectors.s1, Math.round(78 * 0.3165 * 1000) / 1000);
+    assert.equal(lb.best_sectors.s2, Math.round(78 * 0.396 * 1000) / 1000);
     const pos = await (await ctx.app.request(`/api/v1/combos/position?${RA}&time=80.1`)).json();
     assert.equal(pos.rank, 10); // 78 … 79,75 plus rapides (9 pilotes)
-    assert.equal(pos.top_pct, 40);
+    // Audit 2026-12-19 (X-4) : le temps demandé n'est pas au classement, il compte dans
+    // l'effectif (26 et non 25) : 10 / 26 → top 39 %, plus 40 %.
+    assert.equal(pos.drivers, 26);
+    assert.equal(pos.top_pct, 39);
   });
 
   test("liste des combos et chiffres globaux", async () => {
@@ -547,6 +553,12 @@ describe("versions multiples et recherche de pilotes", () => {
     assert.equal(prof.name, "Pilote 0");
     assert.equal(prof.combos[0].rank, 1);
     assert.equal(prof.combos[0].drivers, 3);
+    // Audit X-7 : une séance sous la pluie (autre classe) ne gonfle pas le compte de la recherche.
+    await send(ctx.app, a.token, [session({ wet: true, car_class: "LMP2", car_model: "Oreca 07", driver_name: "Pilote 0" }, { time: 75 })]);
+    const again = await (await ctx.app.request("/api/v1/drivers?q=pilote%200")).json();
+    const prof2 = await (await ctx.app.request(`/api/v1/drivers/profile?tag=${encodeURIComponent(a.tag)}`)).json();
+    assert.equal(again.drivers[0].combos, prof2.combos.length);
+    assert.equal(again.drivers[0].combos, 1);
     assert.equal((await ctx.app.request(`/api/v1/drivers/profile?tag=${encodeURIComponent(b.tag)}`)).status, 404);
     await ctx.close();
   });

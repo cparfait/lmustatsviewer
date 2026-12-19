@@ -55,6 +55,8 @@ export const UNIT_KEYS: Record<string, Params> = {
   "live.spTyreOk": TEMP,
   "live.spPushHot": TEMP,
   "live.spBrakeTemp": { f: "temp", r: "temp" },
+  "live.spBrakeTempFront": { f: "temp" },
+  "live.spBrakeTempRear": { r: "temp" },
   "live.spBrakeTempCold": TEMP,
   "live.spBrakeTempHot": TEMP,
   "live.spWeatherDry": { air: "temp", track: "temp" },
@@ -68,8 +70,9 @@ export const UNIT_KEYS: Record<string, Params> = {
   "live.vmWhen.vFoCatchUp": {},
   "live.vmWhen.vOffTrackAhead": {},
   // Écrans.
-  "career.facts.cleanStreak": { km: "km" },
-  "career.facts.distance": { km: "km" },
+  // Distance déjà convertie et mise en forme par `factParams`.
+  "career.facts.cleanStreak": {},
+  "career.facts.distance": {},
   "chassis.aero": { f: "mm", r: "mm", rake: "mm", range: "mm" },
   "chassis.aeroContact": {},
   "chassis.at": M,
@@ -137,11 +140,15 @@ const w = (src: string) => new RegExp(`${L}(?:${src})${R}`, "giu");
 /** Symbole, casse exacte (« m », « L »). */
 const s = (src: string) => new RegExp(`${L}(?:${src})(?![\\p{L}\\p{M}'’])`, "gu");
 
-/** Symboles communs ; « L/tour » → « gal/tour ». Les vitesses d'abord (« km/h » avant « km »). */
+/**
+ * Symboles communs ; « L/tour » → « gal/tour ». Les vitesses d'abord (« km/h » avant « km »).
+ * « km » ne prend jamais le début de « km/h » : vitesse laissée en km/h, ou déjà convertie
+ * (audit 2026-12-19, U-1 et U-2).
+ */
 const SYMBOLS: Word[] = [
   ["speed", s("km/h"), "mph"],
-  ["mm", s("mm"), "in"],
-  ["km", s("km"), "mi"],
+  ["mm", s("mm(?!/)"), "in"],
+  ["km", s("km(?!/)"), "mi"],
   ["dist", s("m"), "ft"],
   ["vol", s("[Ll]"), "gal"],
   ["pressure", s("kPa"), "psi"],
@@ -194,8 +201,8 @@ const WORDS: Record<string, Word[]> = {
     ["speed", w("километр(?:а|ов)? в час"), "миль в час"],
     ["speed", s("км/ч"), "миль/ч"],
     ["mm", s("мм"), "дюйм."],
-    ["km", s("км"), "миль"],
-    ["km", w("километров"), "миль"],
+    ["km", s("км(?!/)"), "миль"],
+    ["km", w("километров(?! в час)"), "миль"],
     ["dist", w("метров"), "футов"],
     ["dist", w("метра"), "фута"],
     ["dist", w("метрах"), "футах"],

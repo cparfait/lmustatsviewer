@@ -162,7 +162,7 @@ pub fn ld_date_time(recording: &str) -> (String, String) {
 
 /// Rééchantillonne une colonne sur `npts` points de `t_start` à pas `dt`. NaN → dernière
 /// valeur valide (0 au début) : MoTeC i2 trace mal les NaN.
-fn resample(col: &[f64], ts: Option<&[f64]>, t0: f64, duration: f64, t_start: f64, dt: f64, npts: usize) -> Vec<f32> {
+fn resample(col: &[f64], ts: Option<&[f64]>, gps: Option<&[f64]>, t0: f64, duration: f64, t_start: f64, dt: f64, npts: usize) -> Vec<f32> {
     let n = col.len();
     let mut out = Vec::with_capacity(npts);
     let mut last = 0.0f32;
@@ -178,8 +178,8 @@ fn resample(col: &[f64], ts: Option<&[f64]>, t0: f64, duration: f64, t_start: f6
             };
             col[idx.min(n - 1)]
         } else {
-            let f = if duration > 0.0 { n as f64 / duration } else { 0.0 };
-            col[(((t - t0) * f).round() as isize).clamp(0, n as isize - 1) as usize]
+            // Horloge GPS : un trou d'enregistrement ne décale plus la suite (audit T-3).
+            col[(super::telemetry::sample_pos(gps, t, t0, duration, n).round() as isize).clamp(0, n as isize - 1) as usize]
         };
         if v.is_finite() {
             last = v as f32;
@@ -193,7 +193,7 @@ fn resample(col: &[f64], ts: Option<&[f64]>, t0: f64, duration: f64, t_start: f6
 /// (chemin rendu par la boîte « Enregistrer sous » de l'app). Renvoie le nombre de canaux.
 #[tauri::command(async)]
 pub async fn export_telemetry_ld(path: String, lap: Option<i64>, out_path: String, hz: Option<u16>) -> Result<usize, AppError> {
-    use super::telemetry::{gps_time_bounds, open_ro, read_channel, read_metadata, segment_laps, table_names};
+    use super::telemetry::{gps_time_bounds, load_gps_clock, open_ro, read_channel, read_metadata, segment_laps, table_names};
 
     if !out_path.to_lowercase().ends_with(".ld") {
         return Err(AppError::Unsupported("Extension attendue : .ld".to_string()));
@@ -204,6 +204,7 @@ pub async fn export_telemetry_ld(path: String, lap: Option<i64>, out_path: Strin
         let tables = table_names(&conn)?;
         let meta = read_metadata(&conn)?;
         let (t0, duration) = gps_time_bounds(&conn)?;
+        let gps = load_gps_clock(&conn);
         let t_end_all = t0 + duration;
         let (t_start, t_end) = match lap {
             Some(n) => segment_laps(&conn, &tables, t0, t_end_all)
@@ -260,7 +261,7 @@ pub async fn export_telemetry_ld(path: String, lap: Option<i64>, out_path: Strin
                     name: label,
                     unit: unit.clone(),
                     freq: hz,
-                    data: resample(col, ts, t0, duration, t_start, dt, npts),
+                    data: resample(col, ts, gps.as_deref(), t0, duration, t_start, dt, npts),
                 });
             }
         }
@@ -371,10 +372,14 @@ mod tests {
     #[test]
     fn resample_steps_events_and_fills_nan() {
         // Canal événementiel : escalier.
-        let v = resample(&[1.0, 2.0], Some(&[0.0, 1.0]), 0.0, 2.0, 0.0, 0.5, 5);
+        let v = resample(&[1.0, 2.0], Some(&[0.0, 1.0]), None, 0.0, 2.0, 0.0, 0.5, 5);
         assert_eq!(v, vec![1.0, 1.0, 2.0, 2.0, 2.0]);
         // Canal continu à 2 Hz sur 2 s, NaN remplacé par la valeur précédente.
-        let v = resample(&[0.0, f64::NAN, 2.0, 3.0], None, 0.0, 2.0, 0.0, 0.5, 4);
+        let v = resample(&[0.0, f64::NAN, 2.0, 3.0], None, None, 0.0, 2.0, 0.0, 0.5, 4);
         assert_eq!(v, vec![0.0, 0.0, 2.0, 3.0]);
+        // Audit T-3 : horloge GPS avec un trou de 1 s entre le 2e et le 3e échantillon.
+        let gps = [0.0, 0.5, 1.5, 2.0];
+        let v = resample(&[10.0, 11.0, 12.0, 13.0], None, Some(&gps), 0.0, 2.0, 1.5, 0.5, 2);
+        assert_eq!(v, vec![12.0, 13.0]);
     }
 }

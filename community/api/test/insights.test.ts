@@ -42,6 +42,27 @@ describe("paliers calculés sur la base", () => {
   });
 });
 
+describe("paliers juste après un patch (D-104)", () => {
+  let ctx: Ctx;
+  before(async () => {
+    ctx = await setup();
+    await populate(ctx.app, 6, 78, 0.25);
+    // Un seul pilote sur la nouvelle version : il ne fixe pas la référence.
+    const inst = await register(ctx.app, "10.9.0.1");
+    const res = await send(ctx.app, inst.token, [session({ driver_name: "Seul", game_version: "1.5000" }, { time: 77 })]);
+    assert.equal(res.status, 200);
+  });
+  after(() => ctx.close());
+
+  test("version retenue : celle qui compte le plus de pilotes tant qu'aucune n'en a 20", async () => {
+    const body = (await (await ctx.app.request("/api/v1/tiers")).json()) as { references: { car_class: string; version: string; reference: number }[] };
+    const ra = body.references.find((r) => r.car_class === "GT3");
+    assert.ok(ra);
+    assert.equal(ra.version, "1.42");
+    assert.equal(ra.reference, 78.5);
+  });
+});
+
 describe("index des voitures", () => {
   let ctx: Ctx;
   before(async () => {

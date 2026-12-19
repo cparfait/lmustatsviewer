@@ -13,6 +13,7 @@
  * source de ces chiffres) et au défaut récurrent (`recurring.ts`).
  */
 
+import { cleanRegularityLaps } from "@/lib/regularity";
 import type { LapRow, ResultRow, SessionDetail, StreamEventRow } from "@/lib/api";
 import { computeRegularity } from "@/lib/regularity";
 import { isContactOf, isPenaltyOf } from "@/lib/streamEvents";
@@ -151,14 +152,9 @@ function median(xs: number[]): number | null {
 
 const pos = (n: number | null | undefined) => (n != null && n > 0 ? n : null);
 
-/** Tours propres : valides, hors stands, hors 1er tour, ≤ 107 % du meilleur. */
+/** Tours propres : la définition unique de `regularity.ts` (valides, hors stands, hors tour 1, ≤ 107 %). */
 export function cleanLaps(laps: LapRow[]): (LapRow & { lap_time: number })[] {
-  const ok = laps.filter(
-    (l): l is LapRow & { lap_time: number } => l.is_valid && !l.is_pit && l.lap_num > 1 && l.lap_time != null && l.lap_time > 0,
-  );
-  if (!ok.length) return [];
-  const best = Math.min(...ok.map((l) => l.lap_time));
-  return ok.filter((l) => l.lap_time <= best * 1.07);
+  return cleanRegularityLaps(laps);
 }
 
 /** Pertes par secteur (médiane des tours propres − meilleur secteur), la plus grosse d'abord. */
@@ -177,14 +173,21 @@ export function sectorLosses(laps: LapRow[]): SectorLoss[] {
 
 /**
  * Position **en classe** à la fin de chaque tour, depuis l'heure de fin de tour de
- * chaque voiture de la classe (`et` + chrono). Un tour sans heure connue est sauté.
+ * chaque voiture de la classe (`et` + chrono, ou départ du tour suivant pour un tour sans
+ * chrono). Un tour sans heure connue est sauté.
  */
 export function classPositionsByLap(laps: LapRow[], classDrivers: Set<string>, me: string): Map<number, number> {
   const done = new Map<number, { driver: string; at: number }[]>();
+  // Heure de départ de chaque tour, par pilote : un tour sans chrono (invalidé, à 0) finit
+  // quand le suivant commence. L'ignorer faisait gagner ou perdre des places à tort (audit T-6).
+  const startOf = new Map<string, number>();
+  for (const l of laps) if (l.et != null) startOf.set(`${l.driver_name}|${l.lap_num}`, l.et);
   for (const l of laps) {
-    if (!classDrivers.has(l.driver_name) || l.et == null || l.lap_time == null || l.lap_time <= 0) continue;
+    if (!classDrivers.has(l.driver_name) || l.et == null) continue;
+    const at = l.lap_time != null && l.lap_time > 0 ? l.et + l.lap_time : startOf.get(`${l.driver_name}|${l.lap_num + 1}`);
+    if (at == null) continue;
     const arr = done.get(l.lap_num) ?? [];
-    arr.push({ driver: l.driver_name, at: l.et + l.lap_time });
+    arr.push({ driver: l.driver_name, at });
     done.set(l.lap_num, arr);
   }
   const out = new Map<number, number>();

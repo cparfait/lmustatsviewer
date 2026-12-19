@@ -76,7 +76,8 @@ export function TrackNotesEditor() {
 
   const add = () => {
     // Saisie dans l'unité montrée, notes enregistrées en mètres.
-    const d = dist.trim() ? Math.round(fromUnit("dist", Number(dist))) : 0;
+    // Au décimètre : « 100 ft » arrondi au mètre reviendrait en « 98 ft » (U-8).
+    const d = dist.trim() ? Math.round(fromUnit("dist", Number(dist)) * 10) / 10 : 0;
     if (!track || !text.trim() || !Number.isFinite(d) || d < 0) return;
     setList(addTrackNote(notes[track] ?? [], { dist: d, text }));
     setText("");

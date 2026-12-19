@@ -703,7 +703,9 @@ function voiceKeyForPositive(
   tenths: number,
   corner: number,
 ): { suffix: string; vars: Record<string, string | number>; kind: CoachMsgKind } {
-  return tenths > 0
+  // Un seul dixième : phrase au singulier, pas « 1 dixièmes » (audit des messages, M-10).
+  if (tenths === 1) return { suffix: "vCornerResolvedOne", vars: { n: corner }, kind: "resolved" };
+  return tenths > 1
     ? { suffix: "vCornerResolved", vars: { n: corner, d: tenths }, kind: "resolved" }
     : { suffix: "vCornerClean", vars: { n: corner }, kind: "clean" };
 }

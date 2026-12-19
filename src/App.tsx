@@ -41,8 +41,8 @@ import { useChassisMeasure } from "@/lib/chassis/useChassisMeasure";
 import { useRaceInsights } from "@/lib/insights/useRaceInsights";
 import { RaceEngineerHost } from "@/components/RaceEngineerHost";
 import { useRegieAutostart, useRegiePit } from "@/lib/regie";
-import { CostNoticeDialog } from "@/components/CostNoticeDialog";
 import { useUnitsSync } from "@/lib/useUnitsSync";
+import { CostNoticeDialog } from "@/components/CostNoticeDialog";
 import { listenerBag } from "@/lib/listenerBag";
 import { useToolLauncher } from "@/lib/toolLauncher";
 import { useWidgetServerAutostart } from "@/lib/widgetServer";
@@ -126,8 +126,8 @@ export default function App() {
   // Benchmark automatique du temps perdu au stand (T13 #152) → alimente #151.
   usePitLoss();
   useCommunityPriors();
-  useRegieAutostart();
   useUnitsSync();
+  useRegieAutostart();
   useRegiePit();
   useToolLauncher();
   useWidgetServerAutostart();

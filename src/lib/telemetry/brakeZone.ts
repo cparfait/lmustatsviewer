@@ -47,14 +47,19 @@ function speedAt(t: LapTrace, d: number): number | null {
   return i >= 0 && Number.isFinite(t.speed[i]) ? t.speed[i] : null;
 }
 
-/** Début du freinage de la référence dans la fenêtre [`from`, `to`] ; null s'il n'y en a pas. */
+/**
+ * Début du freinage de la référence dans la fenêtre [`from`, `to`] ; null s'il n'y en a pas.
+ * Même définition que pour le tour courant (`detectCorners`) : début du dernier appui avant
+ * l'apex, pas le premier front montant de la fenêtre (audit 2026-12-19, T-12).
+ */
 function brakeOnset(t: LapTrace, from: number, to: number): number | null {
   const a = indexAt(t.dist, Math.max(from, t.dist[0] ?? 0));
   if (a < 0) return null;
+  let onset: number | null = null;
   for (let i = Math.max(a, 1); i < t.dist.length && t.dist[i] <= to; i++) {
-    if (t.brake[i] >= BRAKE_ON_PCT && t.brake[i - 1] < BRAKE_ON_PCT) return t.dist[i];
+    if (t.brake[i] >= BRAKE_ON_PCT && t.brake[i - 1] < BRAKE_ON_PCT) onset = t.dist[i];
   }
-  return null;
+  return onset;
 }
 
 /** Preuves d'un virage (`brakeDist`, `apexDist`, `minSpeed` du tour courant). */

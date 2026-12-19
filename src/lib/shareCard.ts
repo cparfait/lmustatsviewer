@@ -12,7 +12,7 @@ import { fmtUnit } from "@/lib/units";
 import type { LapRow, SessionDetail } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { formatTime, formatSectorSeconds } from "@/lib/utils";
-import { consistencyPct } from "@/lib/regularity";
+import { computeRegularity, consistencyPct } from "@/lib/regularity";
 
 export type ShareMode = "session" | "lap";
 
@@ -81,7 +81,9 @@ export function buildShareCard(
 
   if (mode === "session") {
     const avg = clean.length ? clean.reduce((a, l) => a + l.lap_time!, 0) / clean.length : 0;
-    const cons = consistencyPct(me.std_dev, avg);
+    // Constance sur les tours propres seulement, comme la page de séance (audit S-1).
+    const reg = computeRegularity(mine);
+    const cons = reg ? consistencyPct(reg.stdDev, reg.mean) : null;
     const pos = me.position > 0 ? `P${me.position}` : "—";
     const headline: ShareStat = isRace
       ? { label: t("share.result"), value: pos }

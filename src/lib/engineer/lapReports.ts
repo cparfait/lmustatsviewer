@@ -36,8 +36,8 @@ export type LapReportCmd =
 
 /** « Arrête de me donner l'écart à chaque tour » : retirer ce point, pas l'ajouter. */
 const STOP: Record<string, RegExp> = {
-  fr: /(^| )(arrete|arretes|stop|cesse|plus besoin|ne me (donne|dis) plus|plus de)( |$)/,
-  en: /(^| )(stop|quit|no more|don t|dont|no need)( |$)/,
+  fr: /(^| )(arrete|arretes|stop|cesse|plus besoin|ne me (donne|dis) plus|plus de|ca suffit|laisse tomber|c est bon pour|j ai compris pour)( |$)/,
+  en: /(^| )(stop|quit|no more|don t|dont|no need|enough|drop|forget)( |$)/,
   es: /(^| )(deja de|para de|basta de|no me (des|digas) mas|ya no)( |$)/,
   de: /(^| )(hor auf|hoer auf|keine? .* mehr|nicht mehr)( |$)/,
   it: /(^| )(smetti|basta|non (darmi|dirmi) piu)( |$)/,
@@ -100,13 +100,59 @@ export function everyLaps(norm: string, lang: string): number | null {
   return each.test(norm) ? 1 : null;
 }
 
-/** Commande de point régulier lue dans la phrase, selon l'intention déjà reconnue. */
-export function parseLapReport(norm: string, lang: string, intent: string | null): LapReportCmd | null {
+/**
+ * Un seul côté nommé avec l'écart (« l'écart derrière à chaque tour ») : le point porte sur
+ * cette voiture-là, pas sur les deux écarts. Les deux côtés, ou aucun : l'écart général.
+ */
+const SIDE: Record<string, { ahead: RegExp; behind: RegExp }> = {
+  fr: { ahead: /(^| )(devant|precede)( |$)/, behind: /(^| )(derriere|me suit|poursuivant)( |$)/ },
+  en: { ahead: /(^| )(ahead|in front)( |$)/, behind: /(^| )(behind|chasing)( |$)/ },
+  es: { ahead: /(^| )(delante|adelante)( |$)/, behind: /(^| )(detras|atras)( |$)/ },
+  de: { ahead: /(^| )(vor mir|vorne|vordermann)( |$)/, behind: /(^| )(hinter mir|hinten|hintermann)( |$)/ },
+  it: { ahead: /(^| )(davanti)( |$)/, behind: /(^| )(dietro)( |$)/ },
+  pt: { ahead: /(^| )(frente)( |$)/, behind: /(^| )(atras)( |$)/ },
+  nl: { ahead: /(^| )(voor me|voor mij|voorligger)( |$)/, behind: /(^| )(achter me|achter mij|achterligger)( |$)/ },
+};
+
+/** Côté demandé par la phrase, ou null (aucun, ou les deux). */
+export function gapSide(norm: string, lang: string): "ahead" | "behind" | null {
+  const s = SIDE[langOf(lang)];
+  if (!s) return null;
+  const a = s.ahead.test(norm);
+  const b = s.behind.test(norm);
+  return a === b ? null : a ? "ahead" : "behind";
+}
+
+/** Sujets qu'un « arrête avec les écarts » peut viser, du plus précis au plus large. */
+export function stopCandidates(topic: LapReportTopic): LapReportTopic[] {
+  if (topic === "gap") return ["gap", "ahead", "behind"];
+  if (topic === "ahead" || topic === "behind") return [topic, "gap"];
+  return [topic];
+}
+
+/**
+ * Commande de point régulier lue dans la phrase, selon l'intention déjà reconnue.
+ * `has` (points en cours) : « arrête avec les écarts », sans « à chaque tour », ne retire
+ * un point que s'il y en a un sur ce sujet ; sinon la phrase reste une question.
+ */
+export function parseLapReport(
+  norm: string,
+  lang: string,
+  intent: string | null,
+  has?: (topic: LapReportTopic) => boolean,
+): LapReportCmd | null {
   if ((CLEAR[langOf(lang)] ?? CLEAR.fr).test(norm)) return { kind: "clear" };
   if (!intent || !(LAP_REPORT_TOPICS as readonly string[]).includes(intent)) return null;
+  const side = intent === "gap" ? gapSide(norm, lang) : null;
+  const topic = (side ?? intent) as LapReportTopic;
   const every = everyLaps(norm, lang);
-  if (every && (STOP[langOf(lang)] ?? STOP.fr).test(norm)) return { kind: "remove", topic: intent as LapReportTopic };
-  return every ? { kind: "add", topic: intent as LapReportTopic, every } : null;
+  const stop = (STOP[langOf(lang)] ?? STOP.fr).test(norm);
+  if (every && stop) return { kind: "remove", topic };
+  if (!every && stop && has) {
+    const running = stopCandidates(topic).find(has);
+    return running ? { kind: "remove", topic: running } : null;
+  }
+  return every ? { kind: "add", topic, every } : null;
 }
 
 /**

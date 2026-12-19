@@ -121,5 +121,8 @@ export function run() {
     approx(lapsAfterFill(10, 60, 65, 3.25)!, 20, 0.001, "plein plafonné au réservoir");
     approx(lapsAfterFill(10, null, null, 2.5)!, 4, 0.001, "sans plein : carburant actuel");
     eq(lapsAfterFill(10, 20, null, 0), null, "sans conso connue : rien");
+    // C-5 (audit 2026-12-19) : menu en niveau visé — 10 L à bord, menu 40 L, 6,5 L/tour → 6,2 tours.
+    approx(lapsAfterFill(10, 40, null, 6.5, false)!, 40 / 6.5, 0.001, "C-5 : niveau visé, pas un ajout");
+    approx(lapsAfterFill(50, 40, null, 6.5, false)!, 50 / 6.5, 0.001, "C-5 : niveau sous l'essence à bord, pas de vidange");
   }
 }

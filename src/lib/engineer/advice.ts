@@ -189,6 +189,8 @@ export interface StintInput {
   rangeLaps: number | null;
   limitedBy: "fuel" | "energy";
   tyres: TyreState | null;
+  /** Part du tour en cours déjà faite (0-1) : l'autonomie part d'ici. */
+  lapFrac?: number;
 }
 
 export type StintAdvice =
@@ -205,13 +207,15 @@ export type StintAdvice =
 export function stintAdvice(i: StintInput): StintAdvice {
   if (i.rangeLaps == null || !(i.rangeLaps > 0)) return { verdict: "unknown" };
   if (i.lapsLeft != null && i.rangeLaps >= i.lapsLeft) return { verdict: "noStop", marginLaps: r1(i.rangeLaps - i.lapsLeft) };
-  const fuelLap = i.lap + Math.floor(i.rangeLaps);
+  const f = Math.max(0, Math.min(1, i.lapFrac ?? 0));
+  // Tour en cours déjà entamé : l'autonomie ne recule pas d'un tour en cours de tour (C-9).
+  const fuelLap = i.lap + Math.floor(i.rangeLaps + f + 1e-9);
   const lim = tyreLimit(i.tyres);
-  const tyreLap = lim ? i.lap + Math.floor(lim.laps) : null;
+  const tyreLap = lim ? i.lap + Math.floor(lim.laps + f + 1e-9) : null;
   if (lim && tyreLap != null && tyreLap < fuelLap) return { verdict: "tyres", lastLap: tyreLap, fuelLap, wheel: lim.wheel };
   // L'économie allonge jusqu'aux pneus au plus, et jamais au-delà de l'arrivée.
   const saved = Math.min(
-    i.lap + Math.floor(i.rangeLaps / (1 - STINT_SAVE_PCT / 100)),
+    i.lap + Math.floor(i.rangeLaps / (1 - STINT_SAVE_PCT / 100) + f + 1e-9),
     tyreLap ?? Infinity,
     i.lapsLeft != null ? i.lap + Math.floor(i.lapsLeft) : Infinity,
   );
@@ -514,8 +518,8 @@ export const WEAR_LOSS_START_PCT = 70;
 /** Perte au tour à la falaise (s) et forme de la courbe jusque-là. */
 export const WEAR_LOSS_AT_CLIFF_S = 2.2;
 export const WEAR_LOSS_EXP = 1.3;
-/** Gomme restante (%) où la courbe atteint sa perte de falaise. */
-export const WEAR_LOSS_CLIFF_PCT = 20;
+/** Gomme restante (%) où la courbe atteint sa perte de falaise : la même que les alertes (D-105). */
+export const WEAR_LOSS_CLIFF_PCT = CLIFF_PCT;
 /** Au-delà de la falaise : perte supplémentaire par point de gomme (s). */
 export const WEAR_LOSS_PAST_CLIFF_S = 0.25;
 

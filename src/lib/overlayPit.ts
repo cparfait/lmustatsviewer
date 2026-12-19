@@ -29,7 +29,9 @@ export function lapsLeft(data: LiveData): number | null {
   let best: number | null = null;
   const fuelPerLap = pit?.fuel_per_lap ?? (tel && tel.fuel_consumption > 0 ? tel.fuel_consumption : null);
   if (tel && fuelPerLap && fuelPerLap > 0) best = tel.fuel / fuelPerLap;
-  const ve = data.extended?.virtual_energy ?? pit?.energy_fraction ?? null;
+  // Le Rust envoie 0,0 (pas null) sans énergie virtuelle lue : repli sur l'écran des stands (C-13).
+  const xve = data.extended?.virtual_energy;
+  const ve = xve != null && xve > 0 ? xve : (pit?.energy_fraction ?? null);
   const vePerLap = pit?.energy_per_lap ?? null;
   if (ve != null && ve > 0 && vePerLap && vePerLap > 0) {
     const l = ve / vePerLap;
@@ -192,6 +194,19 @@ export function trafficView(data: LiveData, maxLaps = TRAFFIC_MAX_LAPS): Traffic
 
 // ── Arrêt au stand ──────────────────────────────────────────────────────────
 
+/** Le texte d'une ligne de menu carburant est un ajout (« +40 L ») plutôt qu'un niveau visé. */
+export const isRelativeFuelText = (text: string): boolean => /^\s*\+/.test(text);
+
+/** Tours tenus après l'arrêt en énergie virtuelle : niveau visé du menu (« 55% ») / conso. */
+export function energyLapsAfterStop(data: LiveData): number | null {
+  const pit = pitScreen(data.rest);
+  const item = pit?.pit_menu.find((m) => /energy/i.test(m.name));
+  const per = pit?.energy_per_lap ?? null;
+  const m = item ? /(\d{1,3}(?:[.,]\d+)?)\s*%/.exec(item.text) : null;
+  if (!m || !per || !(per > 0)) return null;
+  return Number(m[1].replace(",", ".")) / 100 / per;
+}
+
 /** Voitures dans la voie des stands (hors garage) et arrêtées à leur stand. */
 export function pitOccupancy(data: LiveData): { inLane: number; stopped: number } {
   let inLane = 0;
@@ -204,15 +219,20 @@ export function pitOccupancy(data: LiveData): { inLane: number; stopped: number 
   return { inLane, stopped };
 }
 
-/** Tours tenus après le plein : carburant à la sortie (plafonné au réservoir) / conso. */
+/**
+ * Tours tenus après le plein : carburant à la sortie (plafonné au réservoir) / conso.
+ * `relative` : le menu donne un ajout (« +40 L ») ; sinon c'est le niveau visé (« 40l/6 laps »),
+ * comme dans les relevés LMU, et l'essence déjà à bord n'est pas retirée (audit 2026-12-19, C-5).
+ */
 export function lapsAfterFill(
   current: number,
   added: number | null,
   maxFuel: number | null,
   perLap: number,
+  relative = true,
 ): number | null {
   if (!(perLap > 0) || !(current >= 0)) return null;
-  let after = current + Math.max(0, added ?? 0);
+  let after = relative ? current + Math.max(0, added ?? 0) : Math.max(current, added ?? 0);
   if (maxFuel != null && maxFuel > 0) after = Math.min(after, maxFuel);
   return after / perLap;
 }

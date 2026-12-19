@@ -57,6 +57,34 @@ export function outcomeOf(delta: number): TrialOutcome {
   return "same";
 }
 
+/** Essai en cours : tours propres déjà faits avec l'ancien et le nouveau réglage. */
+export interface TrialProgress {
+  from: string;
+  to: string;
+  lapsBefore: number;
+  lapsAfter: number;
+  /** Tours propres qu'il manque encore avec le nouveau réglage. */
+  needAfter: number;
+  /** Tours propres qui ont manqué avec l'ancien réglage : jamais rattrapés, pas de verdict au chrono. */
+  needBefore: number;
+}
+
+/** Dernier changement de setup et tours propres de chaque côté, même sans verdict. */
+export function trialProgress(laps: LapRecord[]): TrialProgress | null {
+  if (laps.length < 2) return null;
+  const ordered = [...laps].sort((a, b) => a.lap - b.lap);
+  const to = ordered[ordered.length - 1].setup;
+  let i = ordered.length - 1;
+  while (i >= 0 && ordered[i].setup === to) i--;
+  if (i < 0) return null;
+  const from = ordered[i].setup;
+  let j = i;
+  while (j >= 0 && ordered[j].setup === from) j--;
+  const after = cleanTimes(ordered.slice(i + 1)).length;
+  const before = cleanTimes(ordered.slice(j + 1, i + 1)).length;
+  return { from, to, lapsBefore: before, lapsAfter: after, needAfter: Math.max(0, LAPS_PER_SIDE - after), needBefore: Math.max(0, LAPS_PER_SIDE - before) };
+}
+
 /** Verdict du dernier changement de setup, ou null s'il manque des tours. */
 export function trialVerdict(laps: LapRecord[]): TrialVerdict | null {
   if (laps.length < 2) return null;

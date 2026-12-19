@@ -7,7 +7,7 @@
  */
 import { normalizeName } from "../../shared/src/session.js";
 import type { Db } from "./db.js";
-import { DEFAULT_FILTERS, percentile, publicDriver, type Filters } from "./stats.js";
+import { DEFAULT_FILTERS, percentile, publicDriver, RANKED_MIN_DRIVERS, type Filters } from "./stats.js";
 
 /** Nombre de meilleurs pilotes moyennés pour la référence d'un combo. */
 export const TIER_TOP_N = 5;
@@ -80,9 +80,20 @@ function groupBy<T>(rows: T[], keyOf: (r: T) => string): Map<string, T[]> {
   return m;
 }
 
-/** Version retenue pour un combo : la plus récente qui a des temps. */
+/**
+ * Version retenue pour un combo (D-104) : la plus récente qui compte au moins
+ * `RANKED_MIN_DRIVERS` pilotes, le seuil d'un combo classé ; sinon celle qui en compte le
+ * plus (la plus récente à égalité). Juste après un patch, un seul envoi sur la nouvelle
+ * version fixait la référence et un tour moyen sortait « Alien » (audit 2026-12-19, X-1).
+ * Une ligne par pilote et par version (`bestsByVersion`).
+ */
 function latestOf<T extends { game_minor: string }>(rows: T[]): string {
-  return rows.reduce((v, r) => (r.game_minor > v ? r.game_minor : v), "");
+  const count = new Map<string, number>();
+  for (const r of rows) count.set(r.game_minor, (count.get(r.game_minor) ?? 0) + 1);
+  const versions = [...count.keys()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+  const ranked = versions.find((v) => (count.get(v) ?? 0) >= RANKED_MIN_DRIVERS);
+  if (ranked) return ranked;
+  return versions.reduce((best, v) => ((count.get(v) ?? 0) > (count.get(best) ?? 0) ? v : best), versions[0] ?? "");
 }
 
 export interface TierReference {
@@ -436,7 +447,8 @@ export async function rivalStatus(db: Db, installId: string, today: string) {
   if (!me?.rival_opt_in) return { ...base, rival: null, current: null, history: [], points: 0 };
   await ensureRivalPairs(db, week, installId);
   const pairs = await db.query<{ week: string; rival_id: string | null }>(
-    "select week::text as week, rival_id from rival_pairs where install_id = $1 and week > $2::date - 7 * $3::int order by week desc",
+    // `>=` : la semaine en cours plus RIVAL_WEEKS semaines terminées (11 seulement avec `>`, audit X-5).
+    "select week::text as week, rival_id from rival_pairs where install_id = $1 and week >= $2::date - 7 * $3::int order by week desc",
     [installId, week, RIVAL_WEEKS],
   );
   const cur = pairs.find((p) => p.week === week);

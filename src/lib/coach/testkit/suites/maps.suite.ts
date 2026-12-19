@@ -422,7 +422,8 @@ export function run(): void {
     const proj = makeProjection([0, 48.0, 48.001], [0, 2.0, 2.0])!;
     eq(proj.lat0, 48.0, "1er point valide (GPS à 0 ignoré)");
     const pts = projectPoints(proj, [48.0, 48.001], [2.0, 2.0]);
-    ok(Math.abs(pts[1].y + 110.54) < 0.01 && Math.abs(pts[1].x) < 1e-9, "0,001° de latitude ≈ 110 m vers le nord (y négatif)");
+    // Audit 2026-12-19 (T-15) : même constante que la carte (111 320 m par degré).
+    ok(Math.abs(pts[1].y + 111.32) < 0.01 && Math.abs(pts[1].x) < 1e-9, "0,001° de latitude ≈ 111 m vers le nord (y négatif)");
     const east = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
     eq(Math.round(chaseRotationDeg(headingAt(east, 1, 1))), -90, "cap est → rotation −90° (vers le haut)");
     eq(indexAtOrAfter([0, 1, 2, 3], 2.5), 3, "recherche dichotomique");

@@ -185,6 +185,7 @@ export function useLiveDelta(data: LiveData | null): LiveDelta {
         resetCurrentLap();
         lastLapNum.current = lapNum;
         lastDist.current = 0;
+        tainted.current = true; // combo découvert en cours de tour (L-3)
         // Charge le meilleur tour persisté de ce combo (asynchrone).
         loadPersistedRef(key).then((r) => {
           if (comboKey.current !== key || !r) return;
@@ -219,6 +220,8 @@ export function useLiveDelta(data: LiveData | null): LiveDelta {
     // ── Franchissement de ligne (nouveau tour) ──
     if (lastLapNum.current < 0) {
       lastLapNum.current = lapNum;
+      // Tour pris en route : jamais une référence, comme `DeltaRefRecorder` (audit 2026-12-19, L-3).
+      tainted.current = true;
     } else if (lapNum > lastLapNum.current) {
       finalizeLap(p.last_lap_time);
       lastLapNum.current = lapNum;

@@ -36,6 +36,8 @@ function convertNum(raw: string, kind: UnitKind, scale: number, u: Units): strin
 export function aiUnitText(text: string, u: Units = activeUnits()): string {
   if (!u.mph && !u.imperial) return text;
   let out = text;
+  // Écart signé (« +12°C vs avg ») : converti sans le +32 de la température absolue (U-7).
+  if (u.imperial) out = out.replace(/(?<![\p{L}\d.,:])([+±])(\d+(?:[.,]\d+)?)(\s?)°C(?![\p{L}\d])/gu, (_a, sign: string, n: string, gap: string) => `${sign}${convertNum(n, "dtemp", 1, u)}${gap}°F`);
   for (const [kind, unit, name, scale = 1] of RULES) {
     if (kind === "speed" ? !u.mph : !u.imperial) continue;
     // Nombre seul, ou suite (« 320→100 », « 25–50 ») qui partage l'unité.

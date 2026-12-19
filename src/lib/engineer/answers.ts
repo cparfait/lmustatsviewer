@@ -12,11 +12,11 @@
 import type { LiveData, LiveStanding } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
-import { TOPIC_WORDS, quietUntilLap, topicOf, untilEnd } from "./radioTopics";
+import { TOPIC_WORDS, quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTopics";
 import { asksEveryTime, clampGap, onlyThisSession } from "./radioHabits";
 import { phonetic } from "@/lib/ai/knowledge/corner-names";
 import { damageReport } from "./crashReply";
-import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
+import { computeStrategy, finishVerdict, lapsBehindLeader, playerLapFraction, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
 import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
@@ -28,7 +28,7 @@ import { energyLaps, energyPerLap } from "./liveRange";
 import { withExpected, type ExpectedSource } from "./expected";
 import { normalize, type AnswerIntent, type Entities, type WatchSpec } from "./router";
 import { chargePct, type WatchCond } from "./watches";
-import { coachCornerLosses, type CornerLoss } from "@/lib/coach/service";
+import { coachCornerLosses, coachTrafficMutes, type CornerLoss } from "@/lib/coach/service";
 import { apexFromUid, cornerNamer } from "@/lib/engineer/cornerVoice";
 import { cliffFor, isWetCompound, tyreChangePlan, wheelWear, type WheelId } from "./tyres";
 import { sessionKind, type LapPref } from "./prefs";
@@ -59,6 +59,7 @@ import {
   type TyreState,
 } from "./advice";
 import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
+import { trialAnswer } from "./setupTrial";
 import { coachRecentDiagnostics } from "@/lib/coach/service";
 import { paceOf } from "./endgame";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
@@ -128,7 +129,12 @@ function relGap(t: Tr, me: LiveStanding, s: LiveStanding, directional = false): 
   const dt = s.time_behind_leader - me.time_behind_leader;
   const ahead = dl < 0 || (dl === 0 && dt < 0);
   const side = directional ? (ahead ? "Ahead" : "Behind") : "";
-  if (dl !== 0) return t(`live.spRelLaps${side}`, { count: Math.abs(dl) });
+  // Un tour au compteur mais moins d'un tour en temps : les voitures sont de part et d'autre
+  // de la ligne, l'écart se dit en secondes, comme dans le classement (audit I-2, L-11).
+  const back = dl > 0 ? s : me;
+  const ref = back.best_lap_time > 0 ? back.best_lap_time : back.last_lap_time;
+  const split = Math.abs(dl) === 1 && ref > 0 && Number.isFinite(dt) && Math.abs(dt) > 0 && Math.abs(dt) < ref && Math.sign(dt) === Math.sign(dl);
+  if (dl !== 0 && !split) return t(`live.spRelLaps${side}`, { count: Math.abs(dl) });
   return t(`live.spRelSec${side}`, { time: Math.abs(dt).toFixed(1) });
 }
 
@@ -264,14 +270,16 @@ function editDistance(a: string, b: string): number {
 // Autonomie en énergie virtuelle : `liveRange.ts` (partagé avec le coach).
 export { energyPerLap } from "./liveRange";
 
-/** Longueur d'un relais à plein (tours) : énergie virtuelle ou réservoir. */
-function nextStintLaps(d: LiveData, energy: boolean): number | null {
+/**
+ * Longueur d'un relais à plein (tours) : la plus courte entre le réservoir plein et 100 %
+ * d'énergie, quelle que soit la ressource qui limite maintenant (audit 2026-12-19, C-4).
+ */
+function nextStintLaps(d: LiveData, _energy?: boolean): number | null {
   const tel = d.telemetry;
-  if (energy) {
-    const per = energyPerLap(d);
-    return per ? 1 / per : null;
-  }
-  return tel && tel.fuel_consumption > 0 && tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : null;
+  const per = energyPerLap(d);
+  const byEnergy = per ? 1 / per : null;
+  const byFuel = tel && tel.fuel_consumption > 0 && tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : null;
+  return byEnergy != null && byFuel != null ? Math.min(byEnergy, byFuel) : (byEnergy ?? byFuel);
 }
 
 /** Fenêtre d'arrêt courante (carburant + énergie virtuelle). */
@@ -281,7 +289,9 @@ export function currentPitWindow(d: LiveData) {
   const strat = computeStrategy(d.session, p, tel, lapsBehindLeader(d), d.standings);
   return {
     strat,
-    info: pitWindow(p.total_laps, tel?.fuel_laps_remaining ?? 0, energyLaps(d), strat?.lapsToCover ?? null),
+    // Arrêt décidé sur la vraie distance, sans la marge de sécurité (D-103).
+    info: pitWindow(p.total_laps, tel?.fuel_laps_remaining ?? 0, energyLaps(d), stopLapsToCover(strat), playerLapFraction(d)),
+    lapFrac: playerLapFraction(d),
   };
 }
 
@@ -344,11 +354,15 @@ const lossCorner = (l: CornerLoss) => cornerNamer.forUid(l.uid) ?? l.n;
 
 /** Une perte en une phrase : le conseil chiffré s'il y en a un, sinon le virage seul. */
 function lossLine(t: Tr, l: CornerLoss): string {
+  const tip = tipText(t, l);
+  return tip ? t("live.aCoachMeTip", { tip, d: tenths(l.meanDt) }) : t("live.aCoachMeItem", { n: lossCorner(l), d: tenths(l.meanDt) });
+}
+
+/** Conseil chiffré du virage, en une formulation (gabarit « A | B » : la 1re suffit), ou "". */
+function tipText(t: Tr, l: CornerLoss): string {
+  if (!l.tip) return "";
   const n = lossCorner(l);
-  return l.tip
-    ? // Gabarit à variantes « A | B » : la 1re formulation suffit dans une réponse.
-      t("live.aCoachMeTip", { tip: splitVariants(t(`live.${l.tip.suffix}`, "n" in l.tip.vars ? { ...l.tip.vars, n } : l.tip.vars))[0] ?? "", d: tenths(l.meanDt) })
-    : t("live.aCoachMeItem", { n, d: tenths(l.meanDt) });
+  return splitVariants(t(`live.${l.tip.suffix}`, "n" in l.tip.vars ? { ...l.tip.vars, n } : l.tip.vars))[0] ?? "";
 }
 
 /** Distance maximale entre un virage cité et le passage mesuré par le coach (m). */
@@ -368,9 +382,49 @@ export function lossesAt(corners: readonly { dist: number }[], lapLen: number): 
 /** « Et à Tosa ? », « je perds quoi au virage 7 ? » : ce que le coach y a mesuré. */
 export function citedCornerAnswer(cited: { said: string; corners: readonly { dist: number }[] }, lapLen: number, t: Tr): string {
   if (!cited.corners.length) return t("live.spCornerUnknown", { n: cited.said });
-  const found = lossesAt(cited.corners, lapLen);
-  if (!found.length) return t("live.aCoachNone");
-  return found[0].meanDt >= LOSS_MIN_S ? lossLine(t, found[0]) : tv(t, "live.aCoachCornerOk", { n: cited.said });
+  return citedLossLine(t, cited.said, lossesAt(cited.corners, lapLen), coachCornerLosses(), coachTrafficMutes());
+}
+
+/**
+ * Réponse sur un virage cité (pure) : sa perte, ou s'il est bon, la perte principale
+ * ailleurs. `found` = pertes mesurées à ce virage, `all` = toutes, `traffic` = passages
+ * écartés par le trafic.
+ */
+export function citedLossLine(t: Tr, said: string, found: readonly CornerLoss[], all: readonly CornerLoss[], traffic: number): string {
+  if (!found.length) return all.length ? t("live.aCoachNone") : noLossLine(t, [], traffic);
+  if (found[0].meanDt >= LOSS_MIN_S) return lossLine(t, found[0]);
+  // Virage cité bon : dire où part le temps, plutôt que « rien à signaler » seul.
+  const elsewhere = all.find((l) => l.meanDt >= LOSS_MIN_S && !found.some((f) => f.uid === l.uid));
+  return elsewhere
+    ? tv(t, "live.aCoachCornerOkElse", { n: said, m: lossCorner(elsewhere), d: tenths(elsewhere.meanDt) })
+    : tv(t, "live.aCoachCornerOk", { n: said });
+}
+
+/**
+ * « Où je perds ? » (pure) : la perte principale, avec sa cause mesurée (freinage,
+ * vitesse mini, gaz…) quand le coach en a une. `all` est trié du plus coûteux au moins.
+ */
+export function whereLoseLine(t: Tr, all: readonly CornerLoss[], traffic: number): string {
+  const top = all.find((l) => l.meanDt >= LOSS_MIN_S);
+  if (!top) return noLossLine(t, all, traffic);
+  const tip = tipText(t, top);
+  return tip
+    ? tv(t, "live.aWhereLoseTip", { tip, d: tenths(top.meanDt) })
+    : tv(t, "live.aWhereLose", { n: lossCorner(top), d: tenths(top.meanDt) });
+}
+
+/** Passages mis en silence par le trafic au-delà desquels « pas assez de mesures » serait faux. */
+const TRAFFIC_MUTES_MIN = 3;
+
+/**
+ * Aucune perte à citer. Trois cas distincts : des passages mesurés mais aucun virage ne
+ * coûte un demi-dixième (`all` non vide), des passages écartés par le trafic, ou pas
+ * encore assez de passages.
+ */
+function noLossLine(t: Tr, all: readonly CornerLoss[], traffic: number): string {
+  if (all.length) return tv(t, "live.aCoachNothingCosts");
+  if (traffic >= TRAFFIC_MUTES_MIN) return tv(t, "live.aCoachTraffic");
+  return t("live.aCoachNone");
 }
 
 /** Formulations des conseils : une tournure différente à chaque réponse (gabarits « a | b | c »). */
@@ -402,7 +456,8 @@ function pushInput(d: LiveData, o: AnswerOpts): PushInput {
   const { strat, info } = currentPitWindow(d);
   const lapsLeft = strat?.lapsToCover ?? null;
   const perStint = info ? nextStintLaps(d, info.limitedBy === "energy") : null;
-  const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec) : null;
+  // Fraction du tour comprise, comme « combien d'arrêts ? » : même effort annoncé (audit M-8).
+  const alt = info ? saveAlternative(lapsLeft, info.rangeLaps, perStint, o.pitLossSec, playerLapFraction(d)) : null;
   return {
     lapsLeft,
     rangeLaps: info?.rangeLaps ?? null,
@@ -502,7 +557,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const short = need - tel.fuel;
       return short > 0.1
         ? t("live.spFuelHorizonShort", { laps: h, need: need.toFixed(1), short: short.toFixed(1) })
-        : t("live.spFuelHorizonOk", { laps: h, spare: Math.max(0, Math.floor(tel.fuel / tel.fuel_consumption - h)) });
+        : t("live.spFuelHorizonOk", { laps: h, count: Math.max(0, Math.floor(tel.fuel / tel.fuel_consumption - h)) });
     }
   }
 
@@ -513,12 +568,15 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     const per = energyPerLap(d);
     const fuelLaps = d.telemetry?.fuel_laps_remaining ?? 0;
     if (eLaps != null && per && (!(fuelLaps > 0) || eLaps < fuelLaps)) {
-      const left = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d), d.standings)?.lapsToCover ?? null;
-      if (left != null) {
-        const margin = eLaps - left;
-        return margin >= 0
-          ? t("live.spEnergyToEnd", { n: Math.floor(margin) })
-          : t("live.spEnergyShort", { pct: Math.ceil(-margin * per * 100) });
+      const es = computeStrategy(d.session, p, d.telemetry, lapsBehindLeader(d), d.standings);
+      const left = es?.lapsToCover ?? null;
+      // Même verdict que l'essence et la fenêtre d'arrêt (D-99) : il manque (énergie à
+      // remettre, réserve comprise), ça passe sous la réserve, ou la marge.
+      const v = finishVerdict(eLaps, left, o.fuelReserveLaps, es?.finishMarginLaps);
+      if (v) {
+        if (v.kind === "short") return t("live.spEnergyShort", { pct: Math.ceil(v.toReserveLaps * per * 100 - 1e-9) });
+        if (v.kind === "tight") return tv(t, "live.spEnergyTight");
+        return t("live.spEnergyToEnd", { count: Math.floor(v.marginLaps) });
       }
       return t("live.spEnergyLaps", { n: Math.floor(eLaps), pct: Math.round((d.extended?.virtual_energy ?? 0) * 100) });
     }
@@ -644,7 +702,13 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
           : max > hi
             ? t("live.spBrakeTempHot", { hi })
             : t("live.spBrakeTempOk");
-      return `${t("live.spBrakeTemp", { f, r })}, ${verdict}`;
+      // Un essieu sans mesure n'est pas dit « 0 degré » (audit 2026-12-19, I-12).
+      const head = !front.length
+        ? t("live.spBrakeTempRear", { r })
+        : !rear.length
+          ? t("live.spBrakeTempFront", { f })
+          : t("live.spBrakeTemp", { f, r });
+      return `${head}, ${verdict}`;
     }
 
     case "brakeWear": {
@@ -718,14 +782,14 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     }
 
     case "stops": {
-      const { strat, info } = currentPitWindow(d);
+      const { strat, info, lapFrac } = currentPitWindow(d);
       if (!info || strat?.lapsToCover == null) return noData;
       const perStint = nextStintLaps(d, info.limitedBy === "energy");
-      const n = stopsNeeded(strat.lapsToCover, info.rangeLaps, perStint);
+      const n = stopsNeeded(strat.lapsToCover, info.rangeLaps, perStint, lapFrac);
       if (n == null) return noData;
       if (n === 0) return t("live.spNoStopNeeded");
       // Alternative « économie » : un arrêt de moins en levant le pied.
-      const alt = saveAlternative(strat.lapsToCover, info.rangeLaps, perStint, o.pitLossSec);
+      const alt = saveAlternative(strat.lapsToCover, info.rangeLaps, perStint, o.pitLossSec, lapFrac);
       const base = t("live.spStops", { count: n });
       return alt && alt.maxCostS >= 0.1
         ? `${base} ${t(alt.stops === 0 ? "live.spStopsSaveNone" : "live.spStopsSave", { pct: alt.pct, count: alt.stops, s: alt.maxCostS.toFixed(1) })}`
@@ -740,7 +804,9 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "rivalStops": {
       if (!me) return noData;
       const n = ` ${o.norm ?? ""} `;
-      const cls = me.vehicle_class;
+      // Nom radio : `findAtPosition` compare `radioClass(...)` ; la classe brute (« Hyper »)
+      // ne trouvait pas le leader (« Hypercar ») (audit 2026-12-19, I-3).
+      const cls = radioClass(me.vehicle_class);
       const car =
         e?.carNo || e?.pos
           ? (findCited(d, e, o.norm) ?? (e.pos ? findAtPosition(d, e.pos, targetClass(d, me, e, o.classPositions ?? true)) : null))
@@ -792,12 +858,14 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         const per = engineer.tyreWear.perLap();
         if (per.every((x) => x == null)) parts.push(t("live.spTyreChangeUnknown"));
         else {
-          const { strat, info } = currentPitWindow(d);
+          const { strat, info, lapFrac } = currentPitWindow(d);
           const stint = nextStintLaps(d, info?.limitedBy === "energy") ?? info?.rangeLaps ?? null;
           if (stint == null) return noData;
           const wearSrc = engineer.tyreWear.expectedSource();
           src = wearSrc === "community" || o.expected === "community" ? "community" : (wearSrc ?? o.expected ?? null);
-          const plan = tyreChangePlan(wear, per, stint, strat?.sessionLapsLeft ?? null, cliffFor(d.telemetry?.front_compound));
+          // Tours d'ici l'arrêt : jusqu'au dernier tour que permet l'autonomie.
+          const toStop = info ? Math.max(0, info.lastLap - p.total_laps - lapFrac) : 0;
+          const plan = tyreChangePlan(wear, per, stint, strat?.lapsToCover ?? null, cliffFor(d.telemetry?.front_compound), toStop);
           const wheel = (id: WheelId) => t(`live.spWheel${id[0].toUpperCase()}${id[1]}`);
           if (!plan.change.length) parts.push(t(plan.toFinish ? "live.spTyreChangeFinish" : "live.spTyreChangeNone"));
           else if (plan.change.length === 4) parts.push(t("live.spTyreChangeAll"));
@@ -894,7 +962,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const n = ` ${o.norm ?? ""} `;
       const car =
         (e?.pos ? findAtPosition(d, e.pos, targetClass(d, me, e, o.classPositions ?? true)) : null) ??
-        (/ (leader|lider|fuhrenden?|premier) /.test(n) ? findAtPosition(d, 1, me.vehicle_class) : null) ??
+        (/ (leader|lider|fuhrenden?|premier) /.test(n) ? findAtPosition(d, 1, radioClass(me.vehicle_class)) : null) ??
         (AHEAD_RX.test(n) ? classNeighbor(d, me, -1) : BEHIND_RX.test(n) ? classNeighbor(d, me, 1) : null) ??
         findCited(d, e, o.norm) ??
         classNeighbor(d, me, -1) ??
@@ -1137,8 +1205,9 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     }
 
     case "extendStint": {
-      const { strat, info } = currentPitWindow(d);
+      const { strat, info, lapFrac } = currentPitWindow(d);
       const a = stintAdvice({
+        lapFrac,
         lap: p.total_laps,
         lapsLeft: strat?.lapsToCover ?? null,
         rangeLaps: info?.rangeLaps ?? null,
@@ -1279,6 +1348,8 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       }
       engineer.policy.setRegime("quiet", p.total_laps, p.num_pitstops, until);
       if (end) return tv(t, "live.aRadioQuietEnd");
+      // « Jusqu'à nouvel ordre » : le silence sans fin, dit comme tel (levé par « reprends »).
+      if (!until && untilFurtherNotice(norm, o.lang ?? "fr")) return tv(t, "live.aRadioQuietFurther");
       return until ? t("live.aRadioQuietUntil", { n: until }) : t("live.aRadioQuiet");
     }
     case "radioNormal":
@@ -1289,13 +1360,18 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     // ── Coaching de pilotage (mesures du coach par virage) ───────────────────
     case "coachMe":
     case "whereLose": {
-      const losses = coachCornerLosses().filter((l) => l.meanDt >= LOSS_MIN_S);
-      if (!losses.length) return t("live.aCoachNone");
-      if (intent === "whereLose") {
-        return t("live.aWhereLose", { n: lossCorner(losses[0]), d: tenths(losses[0].meanDt) });
-      }
+      const all = coachCornerLosses();
+      if (intent === "whereLose") return whereLoseLine(t, all, coachTrafficMutes());
+      const losses = all.filter((l) => l.meanDt >= LOSS_MIN_S);
+      if (!losses.length) return noLossLine(t, all, coachTrafficMutes());
       const items = losses.slice(0, 2).map((l) => lossLine(t, l));
       return t("live.aCoachMe", { list: items.join(". ") });
+    }
+
+    // « Le nouveau réglage marche ? » : verdict de l'essai, ou ce qu'il manque.
+    case "setupTrial": {
+      const ch = useChassisStore.getState();
+      return advicePicker.pick("live.setupTrial", trialAnswer(t, ch.trial, ch.progress, ch.effects));
     }
 
     // Notes radio : traitées dans `ask.ts` (elles n'ont pas besoin des données live).

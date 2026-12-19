@@ -66,3 +66,15 @@ export function fastestOfficialLap(laps: TelemetryLapInfo[]): TelemetryLapInfo |
 export function hasOfficialTimes(laps: TelemetryLapInfo[]): boolean {
   return laps.some((l) => l.valid != null);
 }
+
+/**
+ * Segments qui sont des tours entiers : ni le dernier (coupé à la fin), ni un bout de moins
+ * de 30 s, ni le premier sauf si son chrono officiel colle à sa durée — l'enregistrement
+ * démarre souvent en cours de tour, et un bout de 15,67 s à Spa passait pour le meilleur
+ * tour (audit 2026-12-19, T-1).
+ */
+export function completeLaps(laps: TelemetryLapInfo[]): TelemetryLapInfo[] {
+  return laps.filter(
+    (l, i) => i < laps.length - 1 && l.duration > 30 && (i > 0 || (l.game_time != null && Math.abs(l.game_time - l.duration) <= 1)),
+  );
+}

@@ -11,6 +11,18 @@ const PAD = 12;
 const R = SIZE / 2 - PAD;
 const G_MAX = 3; // ±3 g pleine échelle
 
+/**
+ * Décalage du point (x vers la droite, y vers le bas de l'écran, en fraction du rayon) pour
+ * une force latérale et longitudinale déjà normalisées. Force ressentie (défaut) : le pilote
+ * est poussé à l'opposé de l'accélération, donc freinage en haut et virage à gauche à
+ * droite. Sinon, sens de l'accélération de la voiture : accélération en haut, virage vers
+ * l'intérieur (diagramme G-G de télémétrie).
+ */
+export function gDotOffset(lat: number, lon: number, felt: boolean): { x: number; y: number } {
+  const dir = felt ? -1 : 1;
+  return { x: dir * lat, y: -dir * lon };
+}
+
 export function GForceWidget({ data, content, accent, t }: WidgetProps) {
   const look = useOverlayLook();
   const tel = data.telemetry;
@@ -32,8 +44,9 @@ export function GForceWidget({ data, content, accent, t }: WidgetProps) {
 
   const c = SIZE / 2;
   const clampG = (g: number) => Math.max(-G_MAX, Math.min(G_MAX, g));
-  const dotX = c + (clampG(gLat) / G_MAX) * R;
-  const dotY = c - (clampG(gLon) / G_MAX) * R; // accélération (+) vers le haut
+  const d = gDotOffset(clampG(gLat) / G_MAX, clampG(gLon) / G_MAX, content.feltForce !== false);
+  const dotX = c + d.x * R;
+  const dotY = c + d.y * R;
   const peakR = (Math.min(peakRef.current, G_MAX) / G_MAX) * R;
 
   return (

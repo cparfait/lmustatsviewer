@@ -136,7 +136,6 @@ function nightShare(startS: number, endS: number, startHour: number, sun: { rise
 
 export function planStints(i: PlanInput): Plan | null {
   if (!(i.raceS > 0 && i.lapS > 0 && i.stintLaps >= 1) || !i.drivers.length) return null;
-  const stintS = i.stintLaps * i.lapS;
   const per = Math.max(1, Math.round(i.perDriver));
   const stints: Stint[] = [];
   const driveS: Record<string, number> = Object.fromEntries(i.drivers.map((d) => [d, 0]));
@@ -149,10 +148,13 @@ export function planStints(i: PlanInput): Plan | null {
   let rubber = [100, 100, 100, 100];
   while (t < i.raceS && stints.length < MAX_STINTS) {
     const idx = stints.length;
-    const end = Math.min(t + stintS, i.raceS);
+    // Tour de formation : il se roule sur l'essence du premier relais, qui a donc un tour de
+    // course de moins quand le réservoir ou l'énergie ne tiendraient pas (audit 2026-12-19, C-7).
+    const ownLaps = idx === 0 && i.formationLap && formationOverflows(i) ? Math.max(1, i.stintLaps - 1) : i.stintLaps;
+    const end = Math.min(t + ownLaps * i.lapS, i.raceS);
     const last = end >= i.raceS;
     // Le dernier relais finit au premier passage de ligne après le temps écoulé.
-    const laps = last ? Math.ceil((end - t) / i.lapS) : i.stintLaps;
+    const laps = last ? Math.ceil((end - t) / i.lapS) : ownLaps;
     let driver: string;
     if (i.pins?.[idx]) driver = i.pins[idx];
     else if (i.mode === "rotate") driver = i.drivers[Math.floor(idx / per) % i.drivers.length];
@@ -184,11 +186,30 @@ export function planStints(i: PlanInput): Plan | null {
     lossBefore = i.stopLoss ? i.stopLoss(addL, nextTyres, addE) : i.pitLossS;
     t = end + lossBefore;
   }
+  // Temps écoulé pendant le dernier arrêt : la voiture ressort et boucle encore un tour pour
+  // passer le drapeau (audit 2026-12-19, C-10).
+  const tail = stints[stints.length - 1];
+  if (tail && !tail.last && stints.length < MAX_STINTS) {
+    const fuelL = need(1, i.fuelPerLap, i.fuelCap ?? null);
+    const energy = need(1, i.energyPerLap, 1);
+    const tyres = tyreSetAt(i, stints.length);
+    if (wear) rubber = rubber.map((r, w) => Math.max(0, (CHANGED[tyres][w] ? 100 : r) - wear[w]));
+    driveS[tail.driver] = (driveS[tail.driver] ?? 0) + i.lapS;
+    stints.push({ index: stints.length, driver: tail.driver, startS: t, endS: t + i.lapS, laps: 1, newTyres: tyres !== "none", tyres, night: tail.night, last: true, fuelL, energy, stopBeforeS: lossBefore, tyreLeft: wear ? rubber : null });
+  }
   const overLimit = i.maxDriveS != null ? Object.keys(driveS).filter((d) => driveS[d] > i.maxDriveS!) : [];
   const totalLaps = stints.reduce((a, s) => a + s.laps, 0);
   const burnTotal = totalLaps + (i.formationLap && stints.length ? 1 : 0);
   const fuelTotalL = i.fuelPerLap && i.fuelPerLap > 0 ? burnTotal * i.fuelPerLap : null;
   return { stints, stops: Math.max(0, stints.length - 1), driveS, overLimit, totalLaps, fuelTotalL };
+}
+
+/** Le premier relais plus le tour de formation dépasse le réservoir ou 100 % d'énergie. */
+function formationOverflows(i: PlanInput): boolean {
+  const n = i.stintLaps + 1;
+  const fuel = i.fuelPerLap && i.fuelPerLap > 0 && i.fuelCap && i.fuelCap > 0 ? n * i.fuelPerLap > i.fuelCap + 1e-9 : false;
+  const energy = i.energyPerLap && i.energyPerLap > 0 ? n * i.energyPerLap > 1 + 1e-9 : false;
+  return fuel || energy;
 }
 
 /** Roues de l'arrêt avant le relais `idx` : choix à la main, sinon tous les N relais. */

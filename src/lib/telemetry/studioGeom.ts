@@ -13,7 +13,11 @@ export interface Pt {
   y: number;
 }
 
-const M_PER_DEG_LAT = 110_540;
+// Même constante que la carte, les virages et la surface de piste (trackSurface.ts) : avec
+// 110 540 ici, le Studio 3D aplatissait le tracé de 0,7 % par rapport aux autres écrans
+// (audit 2026-12-19, T-15). 111 320 est aussi plus près de la valeur réelle aux latitudes
+// des circuits (≈ 110 900 à 111 250 m par degré).
+const M_PER_DEG_LAT = 111_320;
 const M_PER_DEG_LON = 111_320;
 
 export interface Projection {

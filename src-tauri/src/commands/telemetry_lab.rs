@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use super::telemetry::{gps_time_bounds, open_ro, read_channel, segment_laps, table_names, ChannelRaw, LapInfo};
+use super::telemetry::{gps_time_bounds, load_gps_clock, open_ro, read_channel, sample_pos, segment_laps, table_names, ChannelRaw, LapInfo};
 use crate::error::AppError;
 
 /// Largeur d'une case de zone (m).
@@ -31,21 +31,29 @@ const EFFECT_LAPS: usize = 2;
 /// Au-delà, un pic de G latéral est un choc, pas un appui en virage.
 const MAX_LAT_G: f64 = 6.0;
 
-/// Canal continu : échantillon `i` au temps `t0 + i / f`.
+/// Canal continu : échantillon `i` au temps `t0 + i / f`, ou à sa place dans l'horloge
+/// `GPS Time` quand elle est connue (trous d'enregistrement, audit 2026-12-19 T-3).
 pub(crate) struct Series {
     pub t0: f64,
     pub f: f64,
     pub data: Vec<f64>,
+    pub gps: Option<std::sync::Arc<[f64]>>,
 }
 
 impl Series {
-    fn from_raw(raw: &ChannelRaw, dim: usize, t0: f64, duration: f64) -> Option<Self> {
+    fn from_raw(raw: &ChannelRaw, dim: usize, t0: f64, duration: f64, gps: Option<std::sync::Arc<[f64]>>) -> Option<Self> {
         let data = raw.data.get(dim)?.clone();
         if raw.is_event || data.is_empty() || duration <= 0.0 {
             return None;
         }
         let f = data.len() as f64 / duration;
-        Some(Self { t0, f, data })
+        Some(Self { t0, f, data, gps })
+    }
+
+    /// Index fractionnaire de l'instant `t`.
+    fn pos(&self, t: f64) -> f64 {
+        let n = self.data.len();
+        sample_pos(self.gps.as_deref(), t, self.t0, if self.f > 0.0 { n as f64 / self.f } else { 0.0 }, n)
     }
 
     fn at(&self, t: f64) -> Option<f64> {
@@ -53,7 +61,7 @@ impl Series {
         if n == 0 {
             return None;
         }
-        let i = (((t - self.t0) * self.f).round() as isize).clamp(0, n - 1) as usize;
+        let i = (self.pos(t).round() as isize).clamp(0, n - 1) as usize;
         let v = self.data[i];
         v.is_finite().then_some(v)
     }
@@ -61,8 +69,8 @@ impl Series {
     /// Valeurs finies sur `[a, b)`.
     fn window(&self, a: f64, b: f64) -> impl Iterator<Item = f64> + '_ {
         let n = self.data.len();
-        let i0 = (((a - self.t0) * self.f).ceil().max(0.0) as usize).min(n);
-        let i1 = (((b - self.t0) * self.f).ceil().max(0.0) as usize).min(n);
+        let i0 = (self.pos(a).ceil().max(0.0) as usize).min(n);
+        let i1 = (self.pos(b).ceil().max(0.0) as usize).min(n);
         self.data[i0..i1.max(i0)].iter().copied().filter(|v| v.is_finite())
     }
 }
@@ -228,7 +236,9 @@ pub(crate) fn analyze(input: &LabInput) -> LabTelemetryReport {
                 lap: l.lap,
                 start: a,
                 duration: round3(l.duration),
-                clean: i + 1 < n && !in_pits,
+                // Ni le dernier segment (coupé), ni un premier segment pris en route : son
+                // chrono officiel ne correspond pas à sa durée (audit 2026-12-19, T-1).
+                clean: !(i == 0 && l.game_time.is_some_and(|g| (g - l.duration).abs() > 1.0)) && i + 1 < n && !in_pits,
                 in_pits,
                 abs_s: abs_iv.as_ref().map(|iv| round3(overlap(iv, a, b))),
                 tc_s: tc_iv.as_ref().map(|iv| round3(overlap(iv, a, b))),
@@ -327,10 +337,11 @@ pub async fn analyze_telemetry_lab(path: String) -> Result<LabTelemetryReport, A
     let t_end = t0 + duration;
     let raw = |name: &str| if tables.contains(name) { read_channel(&conn, name).ok() } else { None };
     let events = |name: &str| raw(name).as_ref().and_then(Events::from_raw);
-    let series = |name: &str| raw(name).as_ref().and_then(|r| Series::from_raw(r, 0, t0, duration));
+    let gps = load_gps_clock(&conn);
+    let series = |name: &str| raw(name).as_ref().and_then(|r| Series::from_raw(r, 0, t0, duration, gps.clone()));
     let wheels = |name: &str| -> Vec<Series> {
         raw(name)
-            .map(|r| (0..r.dims.min(4)).filter_map(|d| Series::from_raw(&r, d, t0, duration)).collect())
+            .map(|r| (0..r.dims.min(4)).filter_map(|d| Series::from_raw(&r, d, t0, duration, gps.clone())).collect())
             .unwrap_or_default()
     };
     let input = LabInput {
@@ -371,7 +382,7 @@ mod tests {
         LabInput {
             t_end: 400.0,
             laps: vec![lap(0, 0.0, 100.0), lap(1, 100.0, 200.0), lap(2, 200.0, 300.0), lap(3, 300.0, 400.0)],
-            lap_dist: Some(Series { t0, f, data: dist }),
+            lap_dist: Some(Series { t0, f, data: dist, gps: None }),
             ..Default::default()
         }
     }
@@ -454,10 +465,10 @@ mod tests {
         let f = 10.0;
         let mut rear: Vec<f64> = vec![0.05; 4000];
         rear[1500] = 0.09; // tour 1
-        i.rear_3rd = Some(Series { t0: 0.0, f, data: rear });
-        i.ride = (0..4).map(|k| Series { t0: 0.0, f, data: vec![0.05 + k as f64 * 0.001; 4000] }).collect();
-        i.brake = (0..4).map(|k| Series { t0: 0.0, f, data: vec![if k < 2 { 2.0 } else { 1.0 }; 4000] }).collect();
-        i.lat_g = Some(Series { t0: 0.0, f, data: vec![-2.5; 4000] });
+        i.rear_3rd = Some(Series { t0: 0.0, f, data: rear, gps: None });
+        i.ride = (0..4).map(|k| Series { t0: 0.0, f, data: vec![0.05 + k as f64 * 0.001; 4000], gps: None }).collect();
+        i.brake = (0..4).map(|k| Series { t0: 0.0, f, data: vec![if k < 2 { 2.0 } else { 1.0 }; 4000], gps: None }).collect();
+        i.lat_g = Some(Series { t0: 0.0, f, data: vec![-2.5; 4000], gps: None });
         let r = analyze(&i);
         assert_eq!(r.laps[1].rear_3rd_max, Some(0.09));
         assert_eq!(r.laps[0].rear_3rd_max, Some(0.05));

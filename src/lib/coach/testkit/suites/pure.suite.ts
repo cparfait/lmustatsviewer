@@ -407,6 +407,19 @@ export function run(): void {
     st = stepLapRate(st, 4, 1);
     eq(ratePerLap(st), null, "conso : plein → remise à zéro");
 
+    // Audit 2026-12-19 : premier relevé en cours de tour (L-4), essais (L-5), ligne entre deux voitures (L-11).
+    let half = stepLapRate(EMPTY_LAP_RATE, 7, 0.6); // app lancée à mi-tour
+    half = stepLapRate(half, 8, 0.575); // demi-tour seulement
+    eq(ratePerLap(half), null, "L-4 : le premier relevé en route ne compte pas");
+    half = stepLapRate(half, 9, 0.525);
+    approx(ratePerLap(half)!, 0.05, 1e-9, "L-4 : 5 %/tour mesurés de ligne à ligne");
+    eq(relativeView([me, ahead, behind, wrap], 1000, 3, false)[0].lapDiff, 0, "L-5 : pas de tours d'écart en essais");
+    const split = standingsView(
+      [car({ position: 1, best_lap_time: 100 }), car({ position: 2, laps_behind_leader: 1, time_behind_leader: 12, best_lap_time: 100, is_player: true })],
+      { max: 5, classOnly: false, classNumbers: false },
+    );
+    eq(split.lines[1].interval?.kind, "time", "L-11 : 12 s d'écart, pas « +1L »");
+
     // Panneau de réglage : toujours entier sur l'écran du widget.
     const screens = [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1920, y: 0, w: 1920, h: 1080 }];
     const panel = { w: 300, h: 400 };
@@ -468,12 +481,15 @@ export function run(): void {
     feed(6, 140, 0, true);
     eq(s.laps[2].pit, true, "tour d'entrée marqué stand");
     approx(stintStats(s.laps).avg, 125, 1e-9, "tour d'entrée hors moyenne");
-    feed(6, 140, 1, true); // arrêt compté
-    eq(s.stint, 2, "arrêt : relais suivant");
-    eq(s.laps.length, 0, "arrêt : liste vidée");
+    feed(6, 140, 1, true); // arrêt compté, encore dans la voie
+    // Audit 2026-12-19 (L-12) : le relais change à la sortie de la voie, plus à l'arrêt compté.
+    eq(s.stint, 1, "arrêt compté dans la voie : relais gardé jusqu'à la sortie");
+    feed(6, 140, 1, false); // sortie des stands
+    eq(s.stint, 2, "sortie : relais suivant");
+    eq(s.laps.length, 0, "sortie : liste vidée");
     eq(s.previous[0]?.laps, 3, "relais précédent : 3 tours");
     approx(s.previous[0]?.avg ?? 0, 125, 1e-9, "relais précédent : moyenne gardée");
-    feed(6, 140, 1, false); // sortie des stands
+    feed(6, 140, 1, false);
     eq(s.stint, 2, "sortie après un arrêt compté : pas de relais en double");
     feed(7, 150, 1, false);
     eq(s.laps[0].pit, true, "tour de sortie marqué stand");
@@ -493,6 +509,16 @@ export function run(): void {
     const same = s;
     feed(0, 0, 0, true, "Spa|5");
     ok(s === same, "trame sans changement : même état (pas de rendu)");
+    // L-12 : ligne dans la voie après le stand — arrêt compté, puis passage de la ligne dans la voie.
+    s = createStintLaps();
+    feed(3, 130, 0, false);
+    feed(4, 125, 0, false);
+    feed(4, 125, 0, true);
+    feed(4, 125, 1, true); // arrêt compté avant la ligne
+    feed(5, 160, 1, true); // ligne passée dans la voie : tour d'entrée
+    feed(5, 160, 1, false);
+    eq(s.previous[0]?.laps, 2, "L-12 : le tour d'entrée reste dans son relais");
+    eq(s.laps.length, 0, "L-12 : pas de relais fantôme d'un tour");
   }
 
   section("Overlay Chat du jeu : nom, tri, effacement");

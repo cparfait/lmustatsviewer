@@ -15,8 +15,13 @@
 
 import type { LiveData, LiveWheel } from "@/lib/api";
 
-/** Seuil de falaise : sous ce % de gomme, le rythme s'effondre. */
-export const CLIFF_PCT = 25;
+/**
+ * Seuil de falaise (gomme medium) : sous ce % de gomme, le rythme s'effondre. Un seul seuil
+ * pour les alertes, la stratégie et la courbe de perte (`WEAR_LOSS_CLIFF_PCT`) ; avant, 25 %
+ * d'un côté et 20 % de l'autre (audit I-12, D-105). Le jeu ne publie pas sa courbe (fichiers
+ * de pneus chiffrés) ; 20 / 22 / 18 % est la valeur des outils de télémétrie pour LMU.
+ */
+export const CLIFF_PCT = 20;
 
 /**
  * Falaise selon la gomme : la tendre décroche plus tôt, la dure plus tard (± 2 points
@@ -229,8 +234,10 @@ export interface TyreChangePlan {
 }
 
 /**
- * Roues à changer pour couvrir `stintLaps` tours après l'arrêt.
- * Une roue sans pente mesurée est jugée sur sa gomme actuelle seulement.
+ * Roues à changer pour couvrir `stintLaps` tours après l'arrêt, qui a lieu dans
+ * `lapsToStop` tours : l'usure d'ici l'arrêt compte aussi (audit 2026-12-19, C-8).
+ * `lapsToFinish` part de maintenant. Une roue sans pente mesurée est jugée sur sa
+ * gomme actuelle seulement.
  */
 export function tyreChangePlan(
   wear: number[],
@@ -238,11 +245,14 @@ export function tyreChangePlan(
   stintLaps: number,
   lapsToFinish: number | null,
   cliff = CLIFF_PCT,
+  lapsToStop = 0,
 ): TyreChangePlan {
-  const laps = lapsToFinish != null ? Math.min(stintLaps, lapsToFinish) : stintLaps;
+  const toStop = Math.max(0, lapsToFinish != null ? Math.min(lapsToStop, lapsToFinish) : lapsToStop);
+  const after = lapsToFinish != null ? Math.max(0, lapsToFinish - toStop) : null;
+  const laps = toStop + (after != null ? Math.min(stintLaps, after) : stintLaps);
   const order = WHEELS.map((id, i) => ({ id, i, end: wear[i] - (perLap[i] ?? 0) * laps })).sort((a, b) => a.end - b.end);
   const change = order.filter((w) => w.end < cliff).map((w) => w.id);
-  return { change, toFinish: lapsToFinish != null && lapsToFinish <= stintLaps };
+  return { change, toFinish: after != null && after <= stintLaps };
 }
 
 // ── Pluie / slicks ───────────────────────────────────────────────────────────

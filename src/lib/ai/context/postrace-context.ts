@@ -89,8 +89,10 @@ function formatOf(minutes: number, laps: number): string {
 
 /** « 1:05.3 » depuis un temps de session (s). */
 function sessionClock(et: number): string {
-  const m = Math.floor(et / 60);
-  const s = et - m * 60;
+  // Arrondi au dixième AVANT de séparer les minutes : 59,96 s donnait « 0:60.0 » (audit I-6).
+  const tenths = Math.round(et * 10);
+  const m = Math.floor(tenths / 600);
+  const s = (tenths % 600) / 10;
   return `${m}:${s.toFixed(1).padStart(4, "0")}`;
 }
 

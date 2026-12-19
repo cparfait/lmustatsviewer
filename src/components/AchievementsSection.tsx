@@ -10,6 +10,7 @@ import { evaluateAchievements, type AchievementGroup, type AchievementInput } fr
 import { FLAG_ACHIEVEMENTS, useConfigFlag } from "@/lib/configFlag";
 import { SectionHead } from "@/components/ProfileOverview";
 import { cn } from "@/lib/utils";
+import { toUnit } from "@/lib/units";
 
 const GROUPS: AchievementGroup[] = ["explore", "drive", "results", "records", "habits"];
 const TIER_COLOR = ["text-muted-foreground/40", "text-amber-700", "text-slate-400", "text-yellow-500"];
@@ -50,8 +51,9 @@ export function AchievementsSection(props: Omit<AchievementInput, "records" | "a
                           <div className="h-full rounded-full bg-foreground/85" style={{ width: `${Math.round(s.progress * 100)}%` }} />
                         </div>
                         <span className="text-micro tabular-nums text-muted-foreground">
-                          {s.value}
-                          {s.next != null ? ` / ${s.next}` : ""}
+                          {/* Compteur de distance dans l'unité du palier, converti par la phrase (U-6). */}
+                          {s.def.id === "distance" ? Math.round(toUnit("km", s.value)) : s.value}
+                          {s.next != null ? ` / ${s.def.id === "distance" ? Math.round(toUnit("km", s.next)) : s.next}` : ""}
                         </span>
                       </div>
                     </div>

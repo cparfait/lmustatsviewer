@@ -176,8 +176,10 @@ export function computeSessionStints(results: ResultRow[], laps: readonly StintL
       const pct = (avgWear(a) - avgWear(b)) * 100;
       const n = b.lap_num - a.lap_num;
       if (pct >= 0 && n > 0) {
-        wearPct = pct;
         wearPerLapPct = pct / n;
+        // Les relevés sont pris en fin de tour : le premier tour du relais n'est pas mesuré.
+        // Usure du relais = rythme × tours du relais (10 tours à 1 % → 10 %, pas 9 %, audit S-12).
+        wearPct = wearPerLapPct * (b.lap_num - stint[0].lap_num + 1);
       }
     }
 

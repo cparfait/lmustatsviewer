@@ -11,6 +11,8 @@ export interface RegularityLap {
   s3: number | null;
   is_pit: boolean | number;
   is_valid: boolean | number;
+  /** Numéro du tour : le tour 1 (départ) n'est pas un tour propre. */
+  lap_num?: number;
 }
 
 export interface Regularity {
@@ -48,15 +50,28 @@ function std(xs: number[]): number {
 }
 
 /**
- * `null` sous 3 tours valides. Les tours plus lents que 107 % du meilleur (drapeau
- * jaune, incident, trafic) sont écartés : ils ne disent rien de la régularité.
+ * **Tours propres**, définition unique de l'app (page de séance, débrief, carte partagée,
+ * Coach IA, anecdotes de carrière) : valides (4 chronos), hors stands, hors tour 1 (départ),
+ * à 107 % du meilleur au plus (drapeau jaune, incident, trafic écartés). Audit 2026-12-19,
+ * S-1, S-3 et S-7 : trois définitions coexistaient.
+ */
+export function cleanRegularityLaps<L extends RegularityLap>(laps: readonly L[]): (L & { lap_time: number })[] {
+  const ok = laps.filter(
+    (l): l is L & { lap_time: number } => !!l.is_valid && !l.is_pit && (l.lap_num == null || l.lap_num > 1) && l.lap_time != null && l.lap_time > 0,
+  );
+  if (!ok.length) return [];
+  const best = Math.min(...ok.map((l) => l.lap_time));
+  return ok.filter((l) => l.lap_time <= best * SLOW_FACTOR);
+}
+
+/**
+ * Régularité sur les tours propres (`cleanRegularityLaps`) ; `null` sous 3 tours.
+ * Écart-type d'échantillon (÷ n−1), partout le même.
  */
 export function computeRegularity(laps: RegularityLap[]): Regularity | null {
-  const valid = laps.filter((l) => !!l.is_valid && !l.is_pit && l.lap_time != null && l.lap_time > 0) as (RegularityLap & { lap_time: number })[];
-  if (valid.length < 3) return null;
-  const best = Math.min(...valid.map((l) => l.lap_time));
-  const kept = valid.filter((l) => l.lap_time <= best * SLOW_FACTOR);
+  const kept = cleanRegularityLaps(laps);
   if (kept.length < 3) return null;
+  const best = Math.min(...kept.map((l) => l.lap_time));
   const times = kept.map((l) => l.lap_time).sort((a, b) => a - b);
   const mean = times.reduce((a, b) => a + b, 0) / times.length;
   const mid = Math.floor(times.length / 2);

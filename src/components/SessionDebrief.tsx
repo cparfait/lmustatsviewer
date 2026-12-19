@@ -170,7 +170,12 @@ export function SessionDebrief({
                 ? t("debrief.safety", {
                     s: d.safety.score,
                     c: Math.round(d.safety.contactsDeduction),
-                    l: Math.round(d.safety.cutsDeduction),
+                    // Le reste après les contacts et les pénalités : les retraits additionnés
+                    // redonnent le score (« −13, −13 » pour 75 avant, audit I-12).
+                    l:
+                      d.safety.score > 0
+                        ? Math.max(0, 100 - d.safety.score - Math.round(d.safety.contactsDeduction) - d.safety.penaltiesDeduction)
+                        : Math.round(d.safety.cutsDeduction),
                     p: d.safety.penaltiesDeduction,
                   })
                 : t(`debrief.safetyMissing_${d.safety.missing}`)}

@@ -206,6 +206,8 @@ interface AppState {
   spotterPttMode: "hold" | "toggle";
   /** Perte estimée au stand (s) — base de la prédiction « sortie stands » du spotter (T13 #151). */
   pitLossSeconds: number;
+  /** Perte au stand saisie à la main (s), repli d'un combo sans mesure ; null = 25 s. */
+  pitLossManual: number | null;
   /** Pertes au stand **mesurées** par combo `track::car` (T13 #152) — persistées. */
   pitLossByCombo: Record<string, number>;
   /** Perte au stand tirée des courses passées (tracé × classe), par combo : point de
@@ -627,6 +629,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   spotterKeyCoach: "Alt+C",
   spotterPttMode: "hold",
   pitLossSeconds: 25,
+  pitLossManual: null,
   pitLossByCombo: {},
   pitLossHistoryByCombo: {},
   pitLossCommunityByCombo: {},
@@ -932,6 +935,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       overlayToggleKey: cfg.overlay_toggle_key || "",
       spotterPttMode: cfg.spotter_ptt_mode === "toggle" ? "toggle" : "hold",
       pitLossSeconds: Number(cfg.pit_loss_seconds) > 0 ? Number(cfg.pit_loss_seconds) : 25,
+      pitLossManual: Number(cfg.pit_loss_manual) > 0 ? Number(cfg.pit_loss_manual) : null,
       pitLossByCombo: ((): Record<string, number> => {
         try {
           const m = JSON.parse(cfg.pit_loss_map || "{}");
@@ -1411,7 +1415,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPitLossSeconds: async (v) => {
     const n = Number.isFinite(v) && v > 0 ? Math.round(v) : 25;
     await config.set("pit_loss_seconds", String(n));
-    set({ pitLossSeconds: n });
+    // Gardée à part : c'est elle, et non 25 s, qui sert sur un combo sans mesure (revue 2026-12-19).
+    await config.set("pit_loss_manual", String(n));
+    set({ pitLossSeconds: n, pitLossManual: n });
   },
 
   recordPitLoss: async (combo, seconds, laneSeconds) => {
@@ -1460,7 +1466,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   applyPitLossForCombo: (combo) => {
     // Mesure directe d'abord, sinon l'historique de ce tracé, sinon la communauté.
     const v = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo] ?? get().pitLossCommunityByCombo[combo];
-    if (v && v > 0 && v !== get().pitLossSeconds) set({ pitLossSeconds: v });
+    // Rien de connu sur ce combo : la valeur saisie à la main, sinon 25 s — jamais la perte
+    // mesurée sur le circuit précédent (audit 2026-12-19, C-11).
+    const next = v && v > 0 ? v : (get().pitLossManual ?? 25);
+    if (next !== get().pitLossSeconds) set({ pitLossSeconds: next });
     // Temps de voie : propre au combo (jamais celui d'un autre circuit).
     // Celui de la communauté ne passe jamais devant une perte à toi, mesurée ou d'historique.
     const own = get().pitLossByCombo[combo] ?? get().pitLossHistoryByCombo[combo];

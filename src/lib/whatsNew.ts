@@ -40,6 +40,10 @@ function isNewer(version: string, seen: string): boolean {
  * Entrées à montrer, de la plus récente à la plus ancienne : celles postérieures à
  * `lastSeen` et jusqu'à la version installée comprise. `lastSeen` vide (installation
  * mise à jour depuis une version sans ce suivi) → la version installée seule.
+ *
+ * Versions correctives (`patch`, D-98) : montrées seulement au joueur qui n'a rien d'autre à
+ * voir (il vient de la version complète qui précède). Les autres voient la version complète
+ * telle quelle, sans la corrective par-dessus.
  */
 export function pendingEntries(
   lastSeen: string,
@@ -47,12 +51,18 @@ export function pendingEntries(
   changelog: ChangelogEntry[] = CHANGELOG,
 ): ChangelogEntry[] {
   if (!isUpgrade(lastSeen, appVersion)) return [];
+  const recent = (list: ChangelogEntry[]) => [...list].sort((a, b) => compareVersions(b.version, a.version));
   const upTo = changelog.filter((e) => compareVersions(e.version, appVersion) <= 0);
   const fresh = lastSeen
     ? // Bêta : le journal ne connaît que la version finale, remontrée à chaque nouvelle bêta.
       upTo.filter((e) => isNewer(e.version, lastSeen))
     : upTo.filter((e) => compareVersions(e.version, appVersion) === 0);
-  return [...fresh].sort((a, b) => compareVersions(b.version, a.version)).slice(0, MAX_ENTRIES);
+  const full = fresh.filter((e) => !e.patch);
+  if (full.length) return recent(full).slice(0, MAX_ENTRIES);
+  if (lastSeen || !fresh.length) return recent(fresh).slice(0, MAX_ENTRIES);
+  // Dernière vue inconnue et version corrective installée : la version complète qui la précède.
+  const base = recent(upTo.filter((e) => !e.patch))[0];
+  return base ? [base] : recent(fresh);
 }
 
 /** Vrai si la version installée est plus récente que la dernière vue. */
@@ -95,6 +105,27 @@ export function digestEntry(entry: ChangelogEntry, maxPlain = MAX_PLAIN_ITEMS): 
     if (n) rest[s.kind] = (rest[s.kind] ?? 0) + n;
   }
   return { highlights, plain, rest };
+}
+
+/**
+ * Résumé d'une version corrective (`patch`, D-98) : ses quelques ajouts, toutes ses corrections,
+ * le reste compté par type.
+ */
+export function fixesDigest(entry: ChangelogEntry): {
+  added: ChangelogItem[];
+  fixes: ChangelogItem[];
+  rest: EntryDigest["rest"];
+} {
+  const added: ChangelogItem[] = [];
+  const fixes: ChangelogItem[] = [];
+  const rest: EntryDigest["rest"] = {};
+  for (const kind of KIND_ORDER)
+    for (const s of entry.sections.filter((x) => x.kind === kind)) {
+      if (kind === "fixed") fixes.push(...s.items);
+      else if (kind === "added") added.push(...s.items);
+      else if (s.items.length) rest[kind] = (rest[kind] ?? 0) + s.items.length;
+    }
+  return { added, fixes, rest };
 }
 
 /**

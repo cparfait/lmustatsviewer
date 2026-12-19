@@ -284,6 +284,60 @@ pub(super) fn read_channel(conn: &Connection, table: &str) -> Result<ChannelRaw,
 // Segmentation des tours + bornes temporelles
 // ===========================================================================
 
+/// Horloge réelle de l'enregistrement : valeurs du canal `GPS Time` (100 Hz, horloge
+/// maître), si elles sont croissantes. `None` : repli sur `t0 + i · durée / n`.
+pub(crate) fn load_gps_clock(conn: &Connection) -> Option<std::sync::Arc<[f64]>> {
+    let raw = read_channel(conn, "GPS Time").ok()?;
+    if raw.is_event {
+        return None;
+    }
+    let col = raw.data.into_iter().next()?;
+    if col.len() < 2 || !col.iter().all(|v| v.is_finite()) || !col.windows(2).all(|w| w[1] >= w[0]) {
+        return None;
+    }
+    Some(col.into())
+}
+
+/// Index fractionnaire, dans un canal continu de `n` échantillons, de l'instant `t`.
+/// Avec l'horloge GPS, l'échantillon suit la position de `t` dans `GPS Time` : un trou
+/// de 0,5 s dans l'enregistrement ne décale plus tout le reste du fichier (jusqu'à 1 s
+/// d'erreur, audit 2026-12-19 T-3). Sans elle : `(t − t0) · n / durée`.
+pub(crate) fn sample_pos(gps: Option<&[f64]>, t: f64, t0: f64, duration: f64, n: usize) -> f64 {
+    if let Some(g) = gps {
+        let m = g.len();
+        let p = if t <= g[0] {
+            0.0
+        } else if t >= g[m - 1] {
+            (m - 1) as f64
+        } else {
+            let j = g.partition_point(|&x| x <= t);
+            let (a, b) = (g[j - 1], g[j]);
+            (j - 1) as f64 + if b > a { (t - a) / (b - a) } else { 0.0 }
+        };
+        return p * n as f64 / m as f64;
+    }
+    if duration > 0.0 {
+        (t - t0) * n as f64 / duration
+    } else {
+        0.0
+    }
+}
+
+/// Valeur interpolée linéairement à l'index fractionnaire `x`, sauf saut plus grand que
+/// `max_step` (passage de la ligne pour la distance) : point le plus proche.
+fn lerp_at(col: &[f64], x: f64, max_step: f64) -> f64 {
+    let n = col.len();
+    let x = x.clamp(0.0, (n - 1) as f64);
+    let i = x.floor() as usize;
+    let j = (i + 1).min(n - 1);
+    let (a, b) = (col[i], col[j]);
+    let f = x - i as f64;
+    if !(a.is_finite() && b.is_finite()) || (b - a).abs() > max_step {
+        return if f < 0.5 { a } else { b };
+    }
+    a + (b - a) * f
+}
+
 /// `t0` (première valeur GPS Time) et durée totale enregistrée.
 pub(super) fn gps_time_bounds(conn: &Connection) -> Result<(f64, f64), AppError> {
     let (min, max): (f64, f64) = conn
@@ -516,15 +570,25 @@ fn build_file_info(path: &PathBuf, meta: &HashMap<String, String>) -> TelemetryF
     }
 }
 
-/// Meilleur temps au tour à partir des tours segmentés : minimum des durées en
-/// excluant le **dernier** segment (toujours partiel : il s'arrête à `t_end`, pas
-/// à un passage sur la ligne). Un plancher écarte le bruit (double événement de
-/// tour). `None` s'il n'y a pas de tour complet exploitable.
+/// Meilleur temps au tour à partir des tours segmentés. Le chrono officiel du jeu
+/// (`Lap Time`) fait foi quand il existe. Sinon, minimum des durées en excluant le
+/// **premier** segment (l'enregistrement démarre en cours de tour : Sebring donnait
+/// 118,26 s au lieu de 130,46, audit 2026-12-19 T-1) et le **dernier** (il s'arrête à
+/// `t_end`). Un plancher écarte le bruit (double événement de tour). `None` s'il n'y a
+/// pas de tour complet exploitable.
 fn best_lap_time(laps: &[LapInfo]) -> Option<f64> {
-    if laps.len() < 2 {
+    let official = laps
+        .iter()
+        .filter_map(|l| l.game_time)
+        .filter(|&d| d > 20.0)
+        .fold(None, |acc: Option<f64>, d| Some(acc.map_or(d, |a| a.min(d))));
+    if official.is_some() {
+        return official;
+    }
+    if laps.len() < 3 {
         return None;
     }
-    laps[..laps.len() - 1]
+    laps[1..laps.len() - 1]
         .iter()
         .map(|l| l.duration)
         .filter(|&d| d > 20.0)
@@ -865,7 +929,11 @@ pub async fn get_telemetry_channels(
         time.push((dt * k as f64) as f32);
     }
 
-    // Distance : on échantillonne le canal "Lap Dist" (continu) sur la grille.
+    let gps = load_gps_clock(&conn);
+    let gps = gps.as_deref();
+
+    // Distance : on échantillonne le canal "Lap Dist" (continu) sur la grille, interpolée
+    // entre deux échantillons à 10 Hz (paliers de 5 à 8 m au plus proche, audit T-4).
     let mut dist: Vec<f32> = if tables.contains("Lap Dist") {
         match read_channel(&conn, "Lap Dist") {
             // `!ld.data[0].is_empty()` est indispensable : un canal `Lap Dist`
@@ -876,12 +944,10 @@ pub async fn get_telemetry_channels(
             Ok(ld) if !ld.is_event && !ld.data.is_empty() && !ld.data[0].is_empty() => {
                 let col = &ld.data[0];
                 let n = col.len();
-                let f = if duration > 0.0 { n as f64 / duration } else { 0.0 };
                 (0..npts)
                     .map(|k| {
                         let t = t_start + dt * k as f64;
-                        let idx = (((t - t0) * f).round() as isize).clamp(0, n as isize - 1) as usize;
-                        col[idx] as f32
+                        lerp_at(col, sample_pos(gps, t, t0, duration, n), 200.0) as f32
                     })
                     .collect()
             }
@@ -927,10 +993,10 @@ pub async fn get_telemetry_channels(
                 for k in 0..npts {
                     let t = t_start + dt * k as f64;
                     if peak {
-                        series.push(bucket_max(col, (t - dt / 2.0 - t0) * f, (t + dt / 2.0 - t0) * f) as f32);
+                        series.push(bucket_max(col, sample_pos(gps, t - dt / 2.0, t0, duration, n), sample_pos(gps, t + dt / 2.0, t0, duration, n)) as f32);
                         continue;
                     }
-                    let idx = (((t - t0) * f).round() as isize).clamp(0, n as isize - 1) as usize;
+                    let idx = (sample_pos(gps, t, t0, duration, n).round() as isize).clamp(0, n as isize - 1) as usize;
                     series.push(col[idx] as f32);
                 }
             }
@@ -970,7 +1036,7 @@ fn bucket_max(col: &[f64], a: f64, b: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::unwrap_lap_distance;
+    use super::{best_lap_time, unwrap_lap_distance, LapInfo};
 
     fn lap(start: f32, end_extra: &[f32]) -> Vec<f32> {
         // Tour de 5000 m échantillonné tous les 10 m, avec des bords parasites.
@@ -982,6 +1048,21 @@ mod tests {
 
     fn is_increasing(d: &[f32]) -> bool {
         d.windows(2).all(|w| w[1] >= w[0])
+    }
+
+    fn seg(duration: f64, game_time: Option<f64>) -> LapInfo {
+        LapInfo { duration, game_time, ..Default::default() }
+    }
+
+    #[test]
+    fn best_lap_skips_partial_first_segment() {
+        // Audit 2026-12-19, T-1 : Sebring, enregistrement pris à mi-tour.
+        let laps = [seg(118.26, None), seg(130.46, None), seg(131.2, None), seg(40.0, None)];
+        assert_eq!(best_lap_time(&laps), Some(130.46));
+        assert_eq!(best_lap_time(&[seg(118.26, None), seg(40.0, None)]), None);
+        // Le chrono officiel du jeu fait foi quand il existe.
+        let official = [seg(118.26, Some(130.468)), seg(131.0, Some(131.0)), seg(10.0, None)];
+        assert_eq!(best_lap_time(&official), Some(130.468));
     }
 
     #[test]

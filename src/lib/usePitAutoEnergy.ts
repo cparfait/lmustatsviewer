@@ -15,7 +15,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { isTauri, live, type LiveData } from "@/lib/api";
 import { useAppStore } from "@/stores/app";
-import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
 import { energyPerLap } from "@/lib/engineer/answers";
 import { chooseEnergy, energyItem, EnergyWatch, energyNeed, energyOptions } from "@/lib/pitMenu";
 import { toast, toastError } from "@/stores/dialogs";
@@ -58,7 +58,11 @@ export function usePitAutoEnergy(): void {
       if (!per || lapsLeft == null) return;
       const range = ve / per;
       if (range > AUTO_ENERGY_RANGE_LAPS || lapsLeft <= range) return; // pas d'arrêt à préparer
-      const need = energyNeed(Math.max(0, lapsLeft - Math.floor(range)), per);
+      // Le menu fixe un niveau absolu : on le règle pour un arrêt à la fin de ce tour-ci, et
+      // il est recalculé à chaque tour. Supposer l'arrêt au dernier tour d'autonomie laissait
+      // trop peu d'énergie à qui rentre plus tôt (audit 2026-12-19, C-2).
+      // Réserve du pilote, comme l'ordre vocal « mets l'énergie pour finir » (D-99, audit M-9).
+      const need = energyNeed(Math.max(0, lapsLeft - (1 - playerLapFraction(d))), per, useAppStore.getState().fuelReserveLaps);
       if (need == null) return;
       const choice = chooseEnergy(energyOptions(item), need);
       if (!choice || choice.index === item.current) return;

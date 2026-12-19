@@ -925,7 +925,8 @@ function watch1202() {
     pw.plan(13);
     eq(pw.update({ ...info, rangeLaps: 2 }, 11, 0, false), [], "arrêt prévu : rappels « se ferme » tus");
     eq(pw.update({ ...info, rangeLaps: 1.8 }, 12, 0, false), ["planned"], "début du tour prévu : « box ce tour, comme prévu »");
-    eq(pw.update({ ...info, rangeLaps: 1.2 }, 12, 0, false), ["box"], "le box critique reste");
+    // 1,2 tour au tour 12 : le dernier tour bouclable est le 13 (le « box » se compte depuis `lastLap`, M-2).
+    eq(pw.update({ ...info, rangeLaps: 1.2, lastLap: 13 }, 12, 0, false), ["box"], "le box critique reste");
     const pw2 = new PitWindowTracker();
     pw2.update(info, 10, 0, false);
     pw2.plan(12);

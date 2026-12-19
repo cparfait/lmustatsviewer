@@ -59,7 +59,7 @@ export function run(): void {
   eq(pushAdvice({ ...base, rangeLaps: 10, savePct: 6 }).verdict, "push", "6 % d'économie : trop cher, on peut pousser");
   eq(pushAdvice({ ...base, rangeLaps: 10 }), { verdict: "push", toFinish: false, reason: "free", rival: null }, "arrêt prévu : oui jusqu'à l'arrêt");
   const worn = { wear: [45, 90, 90, 90], perLap: [1, 1, 1, 1] };
-  eq(pushAdvice({ ...base, tyres: worn }), { verdict: "tyresLimit", wheel: "fl", laps: 17, toFinish: true }, "avant gauche à 45 % : ne finira pas en poussant");
+  eq(pushAdvice({ ...base, tyres: worn }), { verdict: "tyresLimit", wheel: "fl", laps: 21, toFinish: true }, "avant gauche à 45 % : ne finira pas en poussant (falaise 20 %, D-105)");
   eq(pushAdvice({ ...base, rangeLaps: 10, tyres: worn }).verdict, "push", "le même pneu tient jusqu'à l'arrêt (10 tours)");
   eq(pushAdvice({ ...base, temps: [90, 114, 88, 88] }), { verdict: "tyresHot", wheel: "fr", temp: 114 }, "avant droit à 114 °C : pas tout de suite");
   eq(pushAdvice({ ...base, temps: [90, 108, 88, 88] }).verdict, "push", "108 °C : chaud mais dans la tolérance");
@@ -72,7 +72,7 @@ export function run(): void {
   eq(pushAdvice({ ...base, rangeLaps: null, lapsLeft: null, tyres: null }).verdict, "unknown", "rien de mesuré : inconnu");
 
   section("Pneus : tour de la falaise");
-  eq(tyreLimit({ wear: [50, 60, 70, 80], perLap: [1, 1, null, 1] }), { wheel: "fl", laps: 25 }, "la roue la plus pressée");
+  eq(tyreLimit({ wear: [50, 60, 70, 80], perLap: [1, 1, null, 1] }), { wheel: "fl", laps: 30 }, "la roue la plus pressée (50 − 20 % de falaise)");
   eq(tyreLimit({ wear: [90, 90, 90, 90], perLap: [null, null, null, null] }), null, "pas d'usure mesurée : pas de limite");
 
   section("Conseil « mon rythme est bon ? »");
@@ -93,7 +93,7 @@ export function run(): void {
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 20, limitedBy: "fuel", tyres: fresh }), { verdict: "fuel", lastLap: 30, saveLap: null, energy: false }, "20 tours d'autonomie : tour 30, l'économie ne gagne pas un tour entier");
   const s = stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 33, limitedBy: "fuel", tyres: { wear: [95, 95, 95, 95], perLap: [0.5, 0.5, 0.5, 0.5] } });
   eq(s, { verdict: "fuel", lastLap: 43, saveLap: 44, energy: false }, "33 tours d'autonomie, 3 % d'économie : un tour de plus");
-  eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "fuel", tyres: { wear: [45, 95, 95, 95], perLap: [1, 1, 1, 1] } }), { verdict: "tyres", lastLap: 30, fuelLap: 35, wheel: "fl" }, "les pneus avant l'essence");
+  eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "fuel", tyres: { wear: [40, 95, 95, 95], perLap: [1, 1, 1, 1] } }), { verdict: "tyres", lastLap: 30, fuelLap: 35, wheel: "fl" }, "les pneus avant l'essence");
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "energy", tyres: null }).verdict === "fuel" && (stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: 25, limitedBy: "energy", tyres: null }) as { energy: boolean }).energy, true, "énergie : dite comme limite");
   eq(stintAdvice({ lap: 10, lapsLeft: 40, rangeLaps: null, limitedBy: "fuel", tyres: fresh }).verdict, "unknown", "conso inconnue");
 
@@ -238,10 +238,10 @@ export function run(): void {
   approx(tw.perLap()[0]!, (4 * 2 + 3 * 3) / 7, 1e-3, "3 tours mesurés : mélange 4/7 estimation, 3/7 mesure");
 
   section("Falaise selon la gomme");
-  eq(cliffFor("Soft"), 27, "Tendre : 27 %");
-  eq(cliffFor("Medium"), 25, "Medium : 25 %");
-  eq(cliffFor("Hard"), 23, "Dure : 23 %");
-  eq(cliffFor("Wet"), 25, "Pluie : base");
+  eq(cliffFor("Soft"), 22, "Tendre : 22 % (D-105)");
+  eq(cliffFor("Medium"), 20, "Medium : 20 %");
+  eq(cliffFor("Hard"), 18, "Dure : 18 %");
+  eq(cliffFor("Wet"), 20, "Pluie : base");
   eq(tyreLimit({ wear: [45, 50, 50, 50], perLap: [2, 2, 2, 2], cliff: 27 }), { wheel: "fl", laps: 9 }, "Tendre : falaise atteinte un tour plus tôt");
   eq(tyreChangePlan([30, 30, 30, 30], [0.5, 0.5, 0.5, 0.5], 10, null, 23).change, [], "Dure : 25 % en fin de relais, on garde");
   eq(tyreChangePlan([30, 30, 30, 30], [0.5, 0.5, 0.5, 0.5], 10, null, 27).change.length, 4, "Tendre : à changer");

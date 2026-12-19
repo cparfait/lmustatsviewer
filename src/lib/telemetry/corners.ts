@@ -147,12 +147,20 @@ export function detectCorners(
       brakeDist: dist[bp],
       apexIdx: apex,
       apexDist: dist[apex],
-      minSpeed: rawSpeed[apex],
+      // Minimum brut autour de l'apex lissé, comparable aux minimums bruts ailleurs (T-11).
+      minSpeed: rawMinAround(rawSpeed, apex, 5),
     };
   });
 }
 
 const MAX_CORNERS = 24;
+
+/** Vitesse brute minimale à `±half` points de `i`. */
+function rawMinAround(v: readonly number[], i: number, half: number): number {
+  let m = v[i];
+  for (let k = Math.max(0, i - half); k <= Math.min(v.length - 1, i + half); k++) if (Number.isFinite(v[k]) && v[k] < m) m = v[k];
+  return m;
+}
 
 /**
  * Résumé textuel des virages pour le contexte du coach. Numérotation « C… »

@@ -3,7 +3,8 @@
  * les nouveautés de la (ou des) version(s) installée(s), tirées du journal
  * (`lib/changelog.ts`). Elle souhaite la bienvenue, puis liste quelques nouveautés par leur
  * titre court (demande de Cris : pas de détail) ; le reste est compté par type, avec un lien
- * vers le journal complet.
+ * vers le journal complet. Version corrective (`patch`, D-98) : ses corrections seules, avec un
+ * merci à la communauté, pour le joueur déjà sur la version complète qui précède.
  *
  * `WhatsNewHost` décide de l'ouverture (version installée plus récente que la
  * dernière vue, réglage actif, ni onboarding ni Live) ; fermer la fenêtre marque la
@@ -23,14 +24,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Check, Download, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Download, Heart, Loader2, Sparkles, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalCard, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { DISCORD_URL } from "@/lib/links";
 import { APP_VERSION, CHANGELOG, normalizeItem, pickLang, type ChangelogEntry, type ChangelogItem } from "@/lib/changelog";
 import { SECTION_META, leadSep, splitItem } from "@/lib/changelogView";
-import { afterUpdateStep, digestEntry, isUpgrade, pendingEntries } from "@/lib/whatsNew";
+import { afterUpdateStep, digestEntry, fixesDigest, isUpgrade, pendingEntries } from "@/lib/whatsNew";
 import { autoRunUpdateTasks, pendingUpdateTasks, runUpdateTask, usePostUpdateRuns, type UpdateTask } from "@/lib/postUpdate";
 import { toastError, toastSuccess } from "@/stores/dialogs";
 import { useAppStore } from "@/stores/app";
@@ -127,8 +128,16 @@ function WhatsNewModal() {
     useWhatsNewStore.getState().close();
   };
 
-  const shownVersion = entries[0]?.version ?? APP_VERSION;
-  const title = preview ? t("whatsNew.title", { version: shownVersion }) : `${t("onboarding.welcome")} ${shownVersion}`;
+  // Version corrective seule à l'écran : petite page des corrections (D-98).
+  const fixesOnly = entries.length > 0 && entries.every((e) => e.patch);
+  // Au lancement, la version installée : un joueur venu de plus loin lit la version complète
+  // qui précède la corrective, pas son numéro.
+  const shownVersion = preview || fixesOnly ? (entries[0]?.version ?? APP_VERSION) : APP_VERSION.split("-")[0];
+  const title = fixesOnly
+    ? t("whatsNew.fixesTitle", { version: shownVersion })
+    : preview
+      ? t("whatsNew.title", { version: shownVersion })
+      : `${t("onboarding.welcome")} ${shownVersion}`;
 
   // Prénom jamais saisi : on le demande ici (les installations antérieures n'ont pas
   // vu la question de l'accueil). Figé à l'ouverture : le bloc reste pendant la saisie.
@@ -149,7 +158,7 @@ function WhatsNewModal() {
     <Modal label={title} onClose={close} speech={false} className="p-4">
       <ModalCard size="lg">
         <ModalHeader
-          icon={Sparkles}
+          icon={fixesOnly ? Wrench : Sparkles}
           eyebrow={t(preview ? "whatsNew.kickerPreview" : "whatsNew.kicker")}
           title={title}
           onClose={close}
@@ -165,9 +174,13 @@ function WhatsNewModal() {
           )}
           {tasks.length > 0 && <UpdateTasks tasks={tasks} lang={lang} />}
           {entries.length === 0 && <p className="text-sm text-muted-foreground">{t("whatsNew.empty")}</p>}
-          {entries.map((entry) => (
-            <EntryBlock key={entry.version} entry={entry} lang={lang} showVersion={entries.length > 1} onNavigate={close} />
-          ))}
+          {entries.map((entry) =>
+            entry.patch ? (
+              <FixesBlock key={entry.version} entry={entry} lang={lang} showVersion={entries.length > 1} onNavigate={close} />
+            ) : (
+              <EntryBlock key={entry.version} entry={entry} lang={lang} showVersion={entries.length > 1} onNavigate={close} />
+            ),
+          )}
         </div>
 
         {/* Pied */}
@@ -331,9 +344,85 @@ function EntryBlock({
   );
 }
 
+/** Version corrective (D-98) : ses quelques ajouts (titres courts), ses corrections, un merci à la communauté, le reste compté. */
+function FixesBlock({
+  entry,
+  lang,
+  showVersion,
+  onNavigate,
+}: {
+  entry: ChangelogEntry;
+  lang: string;
+  showVersion: boolean;
+  onNavigate: () => void;
+}) {
+  const { t } = useTranslation();
+  const { added, fixes, rest } = fixesDigest(entry);
+  const restParts = (Object.keys(rest) as (keyof typeof rest)[]).map((kind) =>
+    t(`whatsNew.rest_${kind}`, { count: rest[kind] ?? 0 }),
+  );
+
+  return (
+    <section className="flex flex-col gap-3">
+      {showVersion && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="rounded bg-primary/15 px-1.5 py-0.5 font-bold text-primary">v{entry.version}</span>
+          <span className="font-mono">{entry.date}</span>
+        </div>
+      )}
+      {added.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {added.map((it, i) => (
+            <li key={i} className="flex gap-2 text-sm text-foreground/90">
+              <span className={cn("select-none", SECTION_META.added.color)}>{SECTION_META.added.icon}</span>
+              <LeadText text={pickLang(normalizeItem(it).text, lang)} lang={lang} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {fixes.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {fixes.map((it, i) => (
+            <li key={i} className="flex gap-2 text-sm text-foreground/90">
+              <span className={cn("select-none", SECTION_META.fixed.color)}>{SECTION_META.fixed.icon}</span>
+              <LeadText text={pickLang(normalizeItem(it).text, lang)} lang={lang} full />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">
+        <Heart className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <span>{t("whatsNew.fixesThanks")}</span>
+      </p>
+      {restParts.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("whatsNew.andAlso", { list: restParts.join(" · ") })}{" "}
+          <Link to="/changelog" onClick={onNavigate} className="font-medium text-primary hover:underline">
+            {t("whatsNew.seeAll")}
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** « Sujet : titre court », sujet en gras ; le texte entier est au survol et dans le journal. */
-function LeadText({ text, lang, accent = false }: { text: string; lang: string; accent?: boolean }) {
-  const { lead, title } = splitItem(text);
+function LeadText({
+  text,
+  lang,
+  accent = false,
+  full = false,
+}: {
+  text: string;
+  lang: string;
+  accent?: boolean;
+  /** Ligne entière après le sujet (page des corrections : peu de lignes, aucune coupée). */
+  full?: boolean;
+}) {
+  const split = splitItem(text);
+  const { lead } = split;
+  const whole = lead ? text.slice(text.indexOf(lead) + lead.length).replace(/^\s*:\s*/, "") : text;
+  const title = full ? whole.charAt(0).toUpperCase() + whole.slice(1) : split.title;
   return (
     <span className="text-foreground/90" title={text}>
       {lead && (

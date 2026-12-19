@@ -48,7 +48,9 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
   // Ressource limitante : celle qui tient le moins de tours.
   const limitLaps =
     veLaps != null && fuelLaps != null ? Math.min(veLaps, fuelLaps) : (veLaps ?? fuelLaps);
-  const sessionLeft = calc?.lapsLeft ?? null;
+  // Même distance que « À ajouter » (depuis la place en piste), comparée à une autonomie
+  // qui part elle aussi d'ici : le widget ne dit plus « +0,9 L » et « Sans arrêt » ensemble (C-6).
+  const sessionLeft = calc?.toCover ?? null;
   const good = toneColor(look, "gain", "#4ade80");
   const bad = toneColor(look, "loss", "#f87171");
   // Économie : cibles pour tenir 1, 2, 3 tours de plus, sur la ressource limitante.
@@ -71,6 +73,8 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
           : "short"
       : null;
   const warn = toneColor(look, "reference", "#fbbf24");
+  // Unité de la conso dans l'unité du pilote (« gal/tour » en impérial, L-13).
+  const perLapUnit = `${unitName("vol")}/${t("overlays.elements.lapUnit")}`;
 
   return (
     <Panel accent={accent} style={{ width: 320 }}>
@@ -85,7 +89,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
           <Stat
             label={t("overlays.elements.consumption")}
             value={tel && tel.fuel_consumption > 0 ? unitNum("perLap", tel.fuel_consumption, 2) : "—"}
-            unit={t("overlays.elements.litresPerLap")}
+            unit={perLapUnit}
           />
         )}
         {content.lapsLeft !== false && (
@@ -124,7 +128,7 @@ export function FuelWidget({ data, content, accent, t }: WidgetProps) {
                 ? ((ve * 100) / sessionLeft).toFixed(1)
                 : unitNum("perLap", tel.fuel / sessionLeft, 2)
             }
-            unit={ve > 0 && veUse ? `%/${t("overlays.elements.lapUnit")}` : t("overlays.elements.litresPerLap")}
+            unit={ve > 0 && veUse ? `%/${t("overlays.elements.lapUnit")}` : perLapUnit}
             color={limitLaps != null && limitLaps >= sessionLeft ? good : undefined}
           />
         )}

@@ -7,7 +7,8 @@
  * d'invention : étiquettes EN compactes, sections omises si données absentes.
  */
 
-import { energyPerLap } from "@/lib/engineer/liveRange";
+import { energyLaps, energyPerLap } from "@/lib/engineer/liveRange";
+import { useAppStore } from "@/stores/app";
 import { formatTime } from "../../utils";
 import { lapsBehindLeader } from "@/lib/strategy";
 import { computeStrategy, strategyToText } from "../../strategy";
@@ -138,11 +139,19 @@ export function buildLiveContext(data: LiveData): string {
     // ── Carburant + bilan stratégie (déterministe, calculé en code) ──
     lines.push("");
     lines.push("## Fuel & strategy");
-    lines.push(`Fuel: ${n(tel.fuel, 1, "L")} / ${n(tel.fuel_capacity, 1, "L")}`);
+    // Litres écrits avec une espace : « 45.2L » serait pris pour un écart en tours et laissé en litres (U-4).
+    lines.push(`Fuel: ${n(tel.fuel, 1, " L")} / ${n(tel.fuel_capacity, 1, " L")}`);
     const strat = computeStrategy(s, p, tel, lapsBehindLeader(data), data.standings);
     if (strat) {
       lines.push("--- STRATEGY COMPUTER (trust these numbers, do not re-derive them) ---");
-      lines.push(strategyToText(strat));
+      // Même verdict que la radio : réserve du pilote et énergie virtuelle (D-99).
+      lines.push(
+        strategyToText(strat, {
+          reserveLaps: useAppStore.getState().fuelReserveLaps,
+          energyLaps: energyLaps(data),
+          energyPerLap: energyPerLap(data),
+        }),
+      );
     } else {
       lines.push("Consumption not measured yet (needs 2 flying lap crossings).");
     }

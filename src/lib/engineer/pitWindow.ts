@@ -5,9 +5,11 @@
  * et, pour les voitures WEC, l'**énergie virtuelle** (mesurée tour après tour ici,
  * car c'est souvent elle qui limite une Hypercar). Si elle ne suffit pas pour
  * finir, un arrêt est requis et l'ingénieur le cadre :
- *  - « fenêtre ouverte » quand il reste ≤ `WINDOW_LAPS` tours d'autonomie ;
- *  - « ta fenêtre se ferme » à ≤ `CLOSING_LAPS` tours ;
- *  - « box box » (sécurité) à ≤ `BOX_CRITICAL_LAPS` tour.
+ *  - « fenêtre ouverte » quand il reste ≤ `WINDOW_LAPS` passages de ligne avant `lastLap` ;
+ *  - « ta fenêtre se ferme » à ≤ `CLOSING_LAPS` ;
+ *  - « box box » (sécurité) quand le tour en cours est le dernier qu'on peut boucler.
+ * Tout se compte depuis `lastLap`, le tour que la réponse « quand je rentre ? » annonce
+ * (audit des messages, M-2) : annonces et réponse disent le même tour.
  * Chaque message une fois par relais. Si le pilote accuse réception, les rappels
  * se taisent `ACK_SILENCE_LAPS` tours ; s'il annonce qu'il reste dehors,
  * `STAYOUT_SILENCE_LAPS` tours — le « box box » de sécurité, lui, part toujours.
@@ -31,13 +33,15 @@ export interface PitWindowInfo {
 
 /**
  * `totalLaps` = tours bouclés ; `fuelLaps` / `energyLaps` = autonomie (tours,
- * ≤ 0 ou null si inconnue) ; `sessionLapsLeft` = tours restants (null si inconnu).
+ * ≤ 0 ou null si inconnue) ; `sessionLapsLeft` = tours restants (null si inconnu) ;
+ * `lapFrac` = part du tour en cours déjà faite (l'autonomie part d'ici).
  */
 export function pitWindow(
   totalLaps: number,
   fuelLaps: number,
   energyLaps: number | null,
   sessionLapsLeft: number | null,
+  lapFrac = 0,
 ): PitWindowInfo | null {
   let range = fuelLaps > 0 ? fuelLaps : Infinity;
   let by: PitWindowInfo["limitedBy"] = "fuel";
@@ -49,22 +53,35 @@ export function pitWindow(
   return {
     required: sessionLapsLeft != null && range < sessionLapsLeft,
     rangeLaps: range,
-    lastLap: totalLaps + Math.floor(range),
+    // Le tour en cours est déjà entamé : l'autonomie va jusqu'à `lapFrac + range` (C-9).
+    lastLap: totalLaps + lastWholeLap(range, lapFrac),
     limitedBy: by,
   };
 }
 
-/** Arrêts encore nécessaires pour finir (0 si l'autonomie suffit), ou null. */
+/** Tours entiers qu'on peut encore boucler avec `range` tours d'autonomie, `lapFrac` déjà fait. */
+export function lastWholeLap(range: number, lapFrac = 0): number {
+  return Math.max(0, Math.floor(range + Math.max(0, Math.min(1, lapFrac)) + 1e-9));
+}
+
+/**
+ * Arrêts encore nécessaires pour finir (0 si l'autonomie suffit), ou null. On ne rentre
+ * qu'en fin de tour : le relais en cours s'arrête au dernier tour entier qu'il permet, et
+ * chaque relais suivant compte ses tours entiers (audit 2026-12-19, C-3).
+ */
 export function stopsNeeded(
   sessionLapsLeft: number | null,
   rangeLaps: number,
   lapsPerStint: number | null,
+  lapFrac = 0,
 ): number | null {
   if (sessionLapsLeft == null || rangeLaps <= 0) return null;
-  const missing = sessionLapsLeft - rangeLaps;
-  if (missing <= 0) return 0;
+  if (sessionLapsLeft - rangeLaps <= 0) return 0;
   if (!lapsPerStint || lapsPerStint <= 0) return null;
-  return Math.ceil(missing / lapsPerStint);
+  const perStint = Math.floor(lapsPerStint + 1e-9);
+  if (perStint < 1) return null;
+  const first = lastWholeLap(rangeLaps, lapFrac) - Math.max(0, Math.min(1, lapFrac));
+  return Math.max(1, Math.ceil((sessionLapsLeft - first) / perStint - 1e-9));
 }
 
 export type PitWindowEvent = "open" | "closing" | "box" | "planned";
@@ -156,14 +173,15 @@ export class PitWindowTracker {
       return ["planned"];
     }
     if (!info || !info.required) return [];
-    if (info.rangeLaps <= BOX_CRITICAL_LAPS) {
+    // Passages de ligne avant `lastLap` (tour en cours compris) : 1 = ce tour est le dernier.
+    const margin = info.lastLap - lap;
+    if (margin <= 1) {
       if (this.said.box) return [];
       this.said.box = true;
       return ["box"];
     }
     if (lap < this.ackUntil || lap < this.stayOutUntil) return [];
     if (this.plannedLap > 0) return [];
-    const margin = Math.floor(info.rangeLaps);
     if (margin <= CLOSING_LAPS && !this.said.closing) {
       this.said.closing = true;
       this.said.open = true;
@@ -227,12 +245,13 @@ export function saveAlternative(
   rangeLaps: number,
   lapsPerStint: number | null,
   pitLossS: number,
+  lapFrac = 0,
 ): { pct: number; stops: number; maxCostS: number } | null {
-  const n = stopsNeeded(sessionLapsLeft, rangeLaps, lapsPerStint);
+  const n = stopsNeeded(sessionLapsLeft, rangeLaps, lapsPerStint, lapFrac);
   if (!n || sessionLapsLeft == null || !(pitLossS > 0)) return null;
   for (let pct = 1; pct <= SAVE_MAX_PCT; pct++) {
     const k = 1 / (1 - pct / 100);
-    const m = stopsNeeded(sessionLapsLeft, rangeLaps * k, lapsPerStint != null ? lapsPerStint * k : null);
+    const m = stopsNeeded(sessionLapsLeft, rangeLaps * k, lapsPerStint != null ? lapsPerStint * k : null, lapFrac);
     if (m != null && m < n) return { pct, stops: m, maxCostS: Math.round((pitLossS / sessionLapsLeft) * 10) / 10 };
   }
   return null;

@@ -44,6 +44,8 @@ export const RADIO_EXTRAS = [
   "riskyDrivers",
   // Notes de piste écrites (widget « Notes de piste ») lues par l'ingénieur (2026-12-14).
   "trackNotes",
+  // Verdict d'un essai de réglage dit à la radio, hors course (2026-12-19) : information pure.
+  "setupTrial",
 ] as const;
 export type RadioExtra = (typeof RADIO_EXTRAS)[number];
 

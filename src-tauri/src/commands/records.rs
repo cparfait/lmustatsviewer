@@ -459,12 +459,18 @@ pub async fn get_track_car_summary(
     let conn = get_conn(&db)?;
     // Places en course : en ligne seulement (serveurs publics et privés = `Multiplayer`).
     // Une course hors ligne contre l'IA ne dit rien du niveau du pilote (P1 facile).
-    let race = "s.session_type = 'Race' AND s.setting = 'Multiplayer' AND r.class_position > 0";
+    // Une place ne compte que pour une arrivée normale (§3.2), comme la progression (audit S-9).
+    let race = "s.session_type = 'Race' AND s.setting = 'Multiplayer' AND r.class_position > 0 \
+                AND r.finish_status = 'Finished Normally'";
+    // Meilleur tour : sur le tracé de la séance analysée seulement (Fuji et Fuji Classic ne se
+    // comparent pas, audit S-9) ; tous tracés quand aucune séance n'est donnée.
+    let same_course = "(NOT EXISTS (SELECT 1 FROM sessions sx WHERE sx.id = ?2) \
+                        OR s.track_course = (SELECT sx.track_course FROM sessions sx WHERE sx.id = ?2))";
     let sql = format!(
         "SELECT r.unique_car_name, MAX(r.car_class), COUNT(*),
                 SUM(CASE WHEN {race} THEN 1 ELSE 0 END),
                 MIN(s.timestamp), MAX(s.timestamp),
-                MIN(CASE WHEN r.best_lap > 0 THEN r.best_lap END),
+                MIN(CASE WHEN r.best_lap > 0 AND {same_course} THEN r.best_lap END),
                 AVG(CASE WHEN {race} THEN r.class_position END),
                 MIN(CASE WHEN {race} THEN r.class_position END),
                 SUM(CASE WHEN {race} AND r.class_position <= 3 THEN 1 ELSE 0 END),
@@ -472,6 +478,8 @@ pub async fn get_track_car_summary(
                 (SELECT s2.id FROM results r2 JOIN sessions s2 ON s2.id = r2.session_id
                   WHERE r2.is_player = 1 AND s2.track = ?1 AND s2.id <> ?2
                     AND r2.unique_car_name = r.unique_car_name AND r2.best_lap > 0
+                    AND (NOT EXISTS (SELECT 1 FROM sessions sx WHERE sx.id = ?2)
+                         OR s2.track_course = (SELECT sx.track_course FROM sessions sx WHERE sx.id = ?2))
                   ORDER BY r2.best_lap ASC, s2.timestamp ASC LIMIT 1)
          FROM results r JOIN sessions s ON s.id = r.session_id
          WHERE r.is_player = 1 AND s.track = ?1 AND s.id <> ?2

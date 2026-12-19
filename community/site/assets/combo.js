@@ -276,7 +276,8 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
       $("c-top").innerHTML = `<span class="${st.cls}">${esc(st.label)}</span> <small>${esc(t("calc.of", { n: fmtNum(pos.drivers) }))}</small>`;
       $("c-rank").textContent = `${pos.rank} / ${pos.drivers}`;
       $("c-gap").textContent = `+${pos.gap_best.toFixed(3)} s`;
-      $("c-med").textContent = `${pos.gap_median <= 0 ? "−" : "+"}${Math.abs(pos.gap_median).toFixed(3)} s`;
+      const gm = Math.round(pos.gap_median * 1000) / 1000;
+      $("c-med").textContent = `${gm < 0 ? "−" : gm > 0 ? "+" : ""}${Math.abs(gm).toFixed(3)} s`;
       svg.querySelector(`.bar[data-i="${Math.floor((time - start) / width)}"]`)?.classList.add("lit");
       if (time >= start && time <= hi) {
         $("youMark").innerHTML = `<line class="you" x1="${sx(time)}" x2="${sx(time)}" y1="${T + 10}" y2="${H - B}"/><text class="you-l" x="${sx(time)}" y="${T + 6}" text-anchor="middle">▼</text>`;
@@ -296,7 +297,9 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     $("findInfo").textContent = nameFilter ? (lb.matches ? t("find.matches", { n: lb.matches }) : t("find.none")) : "";
     if (!nameFilter) lb.matches = lb.drivers;
     rows.push(...lb.rows);
-    for (const r of rows) ["s1", "s2", "s3"].forEach((k, i) => { if (r[k] != null && r[k] < bestS[i]) bestS[i] = r[k]; });
+    // Meilleurs secteurs de tous les pilotes (serveur) ; à défaut, ceux des lignes chargées.
+    if (lb.best_sectors) ["s1", "s2", "s3"].forEach((k, i) => { bestS[i] = lb.best_sectors[k] ?? Infinity; });
+    else for (const r of rows) ["s1", "s2", "s3"].forEach((k, i) => { if (r[k] != null && r[k] < bestS[i]) bestS[i] = r[k]; });
     offset += lb.rows.length;
     const ctx = { q, me, bestTime: detail.best.time, bestS };
     $("lbBody").innerHTML = rows.map((r) => lbRowHtml(r, ctx)).join("");

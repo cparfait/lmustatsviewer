@@ -577,12 +577,22 @@ pub struct XmlLap {
     pub valid: bool,
     /// Durées des trois secteurs (0 si absentes).
     pub sectors: [f64; 3],
+    /// Tour passé par les stands.
+    pub pit: bool,
 }
 
 impl XmlLap {
-    /// Tour complet et propre : chrono, trois secteurs, non invalidé par le jeu.
+    /// Tour complet et propre : chrono, trois secteurs, non invalidé par le jeu (règle du
+    /// meilleur tour, §3.2).
     pub fn clean(&self) -> bool {
         self.valid && self.time.is_some() && self.sectors.iter().all(|s| *s > 0.0)
+    }
+
+    /// Tour qui dit le rythme : propre, hors stands et hors tour 1. Le tour de stand et le
+    /// départ comptaient dans le rythme avant / après un conseil, et un gain réel de 0,2 s
+    /// pouvait ressortir à +7,8 s (audit 2026-12-19, S-6 ; même règle que `community.rs`).
+    pub fn pace(&self) -> bool {
+        self.clean() && !self.pit && self.num > 1
     }
 }
 
@@ -597,7 +607,7 @@ fn player_laps(conn: &Connection, session_id: i64) -> Result<(i64, XmlLaps), App
         .map_err(|e| AppError::Database(format!("setup usage session: {e}")))?;
     let mut stmt = conn
         .prepare(
-            "SELECT l.lap_num, l.lap_time, l.is_valid, l.s1, l.s2, l.s3 FROM laps l JOIN results r ON r.id = l.result_id
+            "SELECT l.lap_num, l.lap_time, l.is_valid, l.s1, l.s2, l.s3, l.is_pit FROM laps l JOIN results r ON r.id = l.result_id
              WHERE l.session_id = ?1 AND r.is_player = 1 ORDER BY l.lap_num",
         )
         .map_err(|e| AppError::Database(format!("setup usage laps prepare: {e}")))?;
@@ -610,6 +620,7 @@ fn player_laps(conn: &Connection, session_id: i64) -> Result<(i64, XmlLaps), App
                 time: t.filter(|x| *x > 0.0),
                 valid: r.get::<_, i64>(2)? != 0,
                 sectors: [sec(3)?, sec(4)?, sec(5)?],
+                pit: r.get::<_, i64>(6)? != 0,
             })
         })
         .map_err(|e| AppError::Database(format!("setup usage laps: {e}")))?
@@ -1108,7 +1119,7 @@ pub fn clean_lap_times(conn: &Connection) -> Result<HashMap<i64, f64>, AppError>
         let matched = match_laps(&pairs, &uses);
         for lap in &xml {
             let (Some(ui), Some(t)) = (matched.get(&lap.num), lap.time) else { continue };
-            if lap.clean() {
+            if lap.pace() {
                 out.insert(uses[*ui].id, t);
             }
         }
@@ -1197,6 +1208,15 @@ mod tests {
         let xml = vec![(1, Some(100.0)), (2, Some(101.0)), (3, None)];
         let uses = vec![u(1, Some(98.0), "a"), u(2, Some(99.5), "a"), u(3, None, "a")];
         assert!(match_laps(&xml, &uses).is_empty());
+    }
+
+    #[test]
+    fn pace_laps_skip_start_and_pit() {
+        // Audit 2026-12-19 (S-6) : ni tour 1 ni tour de stand dans le rythme avant / après.
+        let l = |num, pit| XmlLap { num, time: Some(100.0), valid: true, sectors: [30.0, 30.0, 40.0], pit };
+        assert!(l(2, false).pace());
+        assert!(!l(1, false).pace() && l(1, false).clean(), "tour 1 : propre mais pas un rythme");
+        assert!(!l(5, true).pace(), "tour de stand");
     }
 
     #[test]

@@ -977,17 +977,21 @@ function ComboDetail({
   useEffect(() => {
     community.get<CommunityDetail>("combos/detail", q).then(setDetail).catch((e) => logError("classement.detail", e));
     const rank = myRank ?? 1;
+    // Classe choisie : le serveur classe dans la classe (meilleur tour de chaque pilote DANS
+    // cette classe). Filtrer « toutes classes » côté app oubliait les pilotes dont le meilleur
+    // tour est dans une autre classe (audit 2026-12-19, X-3).
+    const lq = cls ? { ...q, class: cls } : q;
     (async () => {
       // Tous les pilotes, page par page (100 par requête, limite du serveur) ; au-delà de
       // 1000 lignes, vos voisins après un « ⋯ ».
       const rows: (LbRow | null)[] = [];
       for (let offset = 0; offset < 1000; offset += 100) {
-        const page = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 100, offset });
+        const page = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...lq, limit: 100, offset });
         rows.push(...(page?.rows ?? []));
         if (!page || page.rows.length < 100) break;
       }
       if (rank > rows.length && rows.length >= 1000) {
-        const near = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...q, limit: 11, offset: Math.max(1000, rank - 6) });
+        const near = await community.get<CommunityLeaderboard>("combos/leaderboard", { ...lq, limit: 11, offset: Math.max(1000, rank - 6) });
         const nearRows = (near?.rows ?? []).filter((r) => r.rank > 1000);
         if (nearRows.length && nearRows[0].rank > 1001) rows.push(null);
         rows.push(...nearRows);
@@ -1001,25 +1005,13 @@ function ComboDetail({
     });
     // `qKey` : même combo = pas de nouvelle requête (l'objet `q` est recréé à chaque rendu).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qKey, myRank, attempt]);
+  }, [qKey, myRank, attempt, cls]);
 
   const isMe = (r: LbRow) => (myTag ? r.driver.tag === myTag : !!playerName && r.driver.name === playerName);
   const all = useMemo(() => (lb ?? []).filter((r): r is LbRow => !!r), [lb]);
-  // Filtre par classe : places et écarts recalculés dans la classe (ex-æquo au même rang).
-  // Fait une fois par changement de données, pas à chaque rendu : la place d'un temps est
-  // sa première position dans la liste triée (= nombre de temps strictement meilleurs + 1).
-  const rows = useMemo(() => {
-    if (!cls) return all;
-    const same = all.filter((r) => r.car_class === cls);
-    const rankOf = new Map<number, number>();
-    same
-      .map((r) => r.time)
-      .sort((a, b) => a - b)
-      .forEach((time, i) => {
-        if (!rankOf.has(time)) rankOf.set(time, i + 1);
-      });
-    return same.map((r) => ({ ...r, rank: rankOf.get(r.time) ?? r.rank }));
-  }, [all, cls]);
+  // Places et écarts déjà calculés dans la classe par le serveur ; le filtre ne garde que les
+  // lignes de la classe pendant le rechargement.
+  const rows = useMemo(() => (cls ? all.filter((r) => r.car_class === cls) : all), [all, cls]);
   const list: (LbRow | null)[] | null = lb === null ? null : cls ? rows : lb;
   const me = rows.find(isMe) ?? null;
   const best = rows[0]?.time ?? null;

@@ -11,6 +11,7 @@ import { trackStint } from "@/components/overlay/stintTracker";
 import type { LiveData } from "@/lib/api";
 import type { WidgetProps } from "./types";
 import { finishEstimate } from "@/lib/overlayExtras";
+import { lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
 
 /** « 1:23:45 » / « 12:05 ». */
 function fmtClock(sec: number): string {
@@ -27,7 +28,8 @@ function remaining(data: LiveData, t: WidgetProps["t"]): string | null {
   if (!sc) return null;
   if (sc.end_et > 0 && sc.end_et > sc.session_time) return fmtClock(sc.end_et - sc.session_time);
   if (sc.max_laps > 0 && sc.max_laps < 1000 && data.player) {
-    return t("overlays.elements.lapsCount", { count: Math.max(0, sc.max_laps - data.player.total_laps) });
+    // Tours de retard compris : la course finit quand le leader boucle le dernier (audit L-10).
+    return t("overlays.elements.lapsCount", { count: Math.max(0, raceLapsLeft(sc, data.player.total_laps, lapsBehindLeader(data)) ?? 0) });
   }
   return null;
 }

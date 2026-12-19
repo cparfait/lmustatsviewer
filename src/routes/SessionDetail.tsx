@@ -91,7 +91,7 @@ import { AICoachPanel } from "@/components/AICoachPanel";
 import { VideoGuideCard } from "@/components/VideoGuideCard";
 import { getVideoGuide } from "@/lib/ai/knowledge/video-guides";
 import { useAppStore } from "@/stores/app";
-import { consistencyPct } from "@/lib/regularity";
+import { computeRegularity, consistencyPct } from "@/lib/regularity";
 import type { Tr } from "@/i18n";
 import {
   incidentObjectKey,
@@ -411,9 +411,12 @@ function SessionView({ data }: { data: SessionDetailData }) {
     const avg = sum / times.length;
     const worst = Math.max(...times);
     // Absent sur une séance à un seul tour : ni « 0.000s » ni « 100 % » inventés.
-    const stdDev = playerResult.std_dev;
-    // Consistency = 100 - (CV %). Plus la dispersion est faible, plus c'est haut.
-    const consistency = consistencyPct(stdDev, avg);
+    // Consistency = 100 - (CV %), sur les tours propres (hors stands et tour 1) : l'écart-type
+    // de tous les tours rapporté à la moyenne des tours propres affichait 63,6 % au lieu de
+    // 96,1 % après un arrêt (audit 2026-12-19, S-1).
+    const reg = computeRegularity(playerLaps);
+    const consistency = reg ? consistencyPct(reg.stdDev, reg.mean) : null;
+    const stdDev = reg ? reg.stdDev : null;
     // Vitesse moyenne = distance / temps. track_length en mètres → diviser par 1000.
     const distanceKm = (session.track_length / 1000) * valid.length;
     const avgSpeed = sum > 0 ? distanceKm / (sum / 3600) : 0;

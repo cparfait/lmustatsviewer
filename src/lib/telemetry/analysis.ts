@@ -205,7 +205,9 @@ export function lapLossHeatColors(a: LapAnalysis, n: number): (string | null)[] 
 /** « — mostly braking (65%) » à partir de la décomposition par phase. */
 function dominantPhase(pl: CornerAnalysis["phaseLoss"]): string {
   if (!pl) return "";
-  const total = pl.braking + pl.mid + pl.exit;
+  // Part calculée sur les seules pertes : un gain dans une phase faisait dépasser 100 %
+  // (« mostly braking (200%) », audit 2026-12-19 T-10).
+  const total = Math.max(0, pl.braking) + Math.max(0, pl.mid) + Math.max(0, pl.exit);
   if (total <= 0.02) return "";
   const entries: [string, number][] = [
     ["braking", pl.braking],

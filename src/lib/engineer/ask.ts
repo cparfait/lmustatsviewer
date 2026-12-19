@@ -86,7 +86,7 @@ import {
 } from "@/lib/engineer/pitVoice";
 import { mentionsPit, orderSize, parsePitOrder, parsePitOrderJson } from "@/lib/engineer/pitRequest";
 import { plannedPitLap } from "@/lib/engineer/pitWindow";
-import { MAX_LAP_REPORTS, parseLapReport } from "@/lib/engineer/lapReports";
+import { MAX_LAP_REPORTS, parseLapReport, stopCandidates } from "@/lib/engineer/lapReports";
 import { parseAlarm } from "@/lib/engineer/alarm";
 import { engineer } from "@/lib/engineer/state";
 import { openPitOrder, resolvePitOrder } from "@/lib/engineer/pitOrderFlow";
@@ -715,14 +715,17 @@ What the driver said: "${free}"`,
 
   // Points réguliers (réglage) : « mon écart à chaque tour », « arrête les rappels ».
   if (st0.radioExtras.lapReports && !o.dryRun) {
-    const lr = parseLapReport(norm, lang, r.intent);
+    const lr = parseLapReport(norm, lang, r.intent, (tp) => engineer.lapReports.has(tp));
     if (lr?.kind === "clear") {
       engineer.habits.clearReports(kindOf(data));
       return say(t(engineer.lapReports.clear() > 0 ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
     }
     if (lr?.kind === "remove") {
-      engineer.habits.dropReport(kindOf(data), lr.topic);
-      return say(t(engineer.lapReports.remove(lr.topic) ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
+      // « Arrête l'écart derrière » quand le point porte sur les deux écarts (ou l'inverse) :
+      // le sujet voisin est retiré à sa place.
+      const gone = stopCandidates(lr.topic).filter((tp) => engineer.lapReports.has(tp)).slice(0, 1);
+      for (const tp of gone.length ? gone : [lr.topic]) engineer.habits.dropReport(kindOf(data), tp);
+      return say(t(gone.some((tp) => engineer.lapReports.remove(tp)) ? "live.spLapReportsOff" : "live.spLapReportsNone"), "command");
     }
     if (lr?.kind === "add") {
       engineer.lapReports.add(lr.topic, lr.every, data?.player?.total_laps ?? 0);

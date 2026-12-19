@@ -917,15 +917,18 @@ function cloudSegmentsSuite() {
     const lex = buildLexicon(lang, list, (s) => s);
     const inv = new Set(segmentInventory(lex));
     // Plafond relevé avec le résumé de reprise du volant et les réponses des virages muets,
-    // puis avec les trois conseils aux pédales (gaz relâchés, roue libre, frein peu appuyé).
-    ok(inv.size > 200 && inv.size < 1_250, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
+    // puis avec les trois conseils aux pédales (gaz relâchés, roue libre, frein peu appuyé),
+    // puis avec le verdict des essais de réglage (dixièmes, tours qui manquent, effet mesuré).
+    ok(inv.size > 200 && inv.size < 1_300, `${lang} : inventaire raisonnable (${inv.size} morceaux)`);
     const chars = [...inv].reduce((k, x) => k + x.length, 0);
     // Plafond relevé avec les annonces du ratio carburant, les réponses chiffrées du stand (1.0.11),
     // puis les 6 formulations du coach par virage (D-49), puis jusqu'à 8 formulations (D-50),
     // puis les 3 tournures des conseils locaux (pousser, rythme, relais, puis TC, ABS,
     // répartition, blocages, dépassement, undercut, boîte), puis le résumé de reprise du
-    // volant et les virages muets, puis le verdict du virage travaillé et les prévisions vérifiées (D-87).
-    ok(chars < 26_000, `${lang} : préparation bon marché (${chars} caractères)`);
+    // volant et les virages muets, puis le verdict du virage travaillé et les prévisions vérifiées (D-87),
+    // puis la fenêtre d'arrêt au tour annoncé, « box box » énergie et le dixième au singulier (audit des messages),
+    // puis le verdict des essais de réglage.
+    ok(chars < 28_500, `${lang} : préparation bon marché (${chars} caractères)`);
     ok([...inv].every((x) => x && !/\d/.test(x) && !x.includes("{{") && !x.includes("|")), `${lang} : morceaux sans chiffre ni variable`);
     const when = b.live.inLaps.replace(/\{\{\s*n\s*\}\}/, "2");
     let covered = 0;

@@ -18,7 +18,7 @@ import { detectCorners, summarizeCorners, type Corner } from "../../telemetry/co
 import { computeLapMetrics, summarizeLapMetrics } from "../../telemetry/lapMetrics";
 import { compareToBestApex, summarizeTheoreticalBest } from "../../telemetry/theoreticalBest";
 import { cachedConfigFlag, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_TELEM_LINK, readConfigFlag } from "../../configFlag";
-import { fastestOfficialLap, lapStatuses } from "../../telemetry/officialLaps";
+import { completeLaps, fastestOfficialLap, lapStatuses } from "../../telemetry/officialLaps";
 import { circuitCorners } from "../../engineer/cornerVoice";
 import { DETECTED_CORNERS_NOTE, makeCornerNamer, type CornerNamer } from "../knowledge/corner-numbering";
 import { buildSetupSummary } from "./setup-context";
@@ -94,12 +94,31 @@ export function pickSessionTelemetry(
   return [...candidates].sort((a, b) => gap(a) - gap(b) || b.size_bytes - a.size_bytes)[0];
 }
 
+/**
+ * Roue la plus lente à chaque point (valeur absolue) : un blocage se voit sur n'importe
+ * laquelle des quatre, pas seulement l'avant gauche (audit 2026-12-19, T-7).
+ */
+function slowestWheel(wheels: number[][]): number[] {
+  if (!wheels.length) return [];
+  const n = wheels[0].length;
+  const out = new Array<number>(n);
+  for (let k = 0; k < n; k++) {
+    let m = Infinity;
+    for (const w of wheels) {
+      const v = Math.abs(w[k]);
+      if (Number.isFinite(v) && v < m) m = v;
+    }
+    out[k] = Number.isFinite(m) ? m : NaN;
+  }
+  return out;
+}
+
 const fastestLap = (meta: TelemetryMeta) => {
   if (cachedConfigFlag(FLAG_OFFICIAL_LAPS)) {
     const best = fastestOfficialLap(meta.laps);
     if (best) return { ...best, duration: best.game_time ?? best.duration };
   }
-  const laps = meta.laps.filter((l) => l.duration > 0);
+  const laps = completeLaps(meta.laps);
   return laps.length ? laps.reduce((a, b) => (b.duration < a.duration ? b : a)) : null;
 };
 
@@ -189,7 +208,7 @@ export async function loadFastestLapTexts(meta: TelemetryMeta): Promise<{ corner
         brake,
         throttle: get("Throttle Pos"),
         steering: get("Steering Pos"),
-        wheelSpeed: get("Wheel Speed"),
+        wheelSpeed: slowestWheel(d.channels.find((c) => c.name === "Wheel Speed")?.values ?? []),
         soc: get("SoC"),
         regen: get("Regen Rate"),
         virtualEnergy: get("Virtual Energy"),
@@ -205,7 +224,7 @@ export async function loadFastestLapTexts(meta: TelemetryMeta): Promise<{ corner
 
 /** Meilleure vitesse d'apex par virage sur les tours propres (meilleur théorique « self »). */
 export async function loadTheoreticalBestText(meta: TelemetryMeta): Promise<string> {
-  let laps = meta.laps.filter((l) => l.duration > 0);
+  let laps = completeLaps(meta.laps);
   if (cachedConfigFlag(FLAG_OFFICIAL_LAPS)) {
     // Tours valides et bouclés seulement, comparés à leur chrono officiel.
     const st = lapStatuses(meta.laps);

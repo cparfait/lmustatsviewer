@@ -65,6 +65,8 @@ export function summarizeCommunityReference(args: {
   pos: CommunityPosition;
   rows: Row[];
   ownTag?: string | null;
+  /** Meilleurs secteurs de tous les pilotes (serveur), le pilote compris ; absent = lignes reçues. */
+  bestSectors?: { s1: number | null; s2: number | null; s3: number | null } | null;
 }): string {
   const { best, mine, car, pos, ownTag } = args;
   const rows = args.rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
@@ -126,9 +128,31 @@ export function summarizeCommunityReference(args: {
     lines.push("You hold the community best on this combo: no driver ahead to compare with.");
   }
 
-  // Meilleurs secteurs de la communauté (tous pilotes) : plafond, pas une cible immédiate.
-  const withSec = rows.filter(hasSectors);
-  if (withSec.length > 0) {
+  // Meilleurs secteurs de la communauté : plafond, pas une cible immédiate. Le serveur les
+  // calcule sur tous les pilotes, le pilote compris : un secteur qui est le sien est dit tel
+  // quel (« yours »), jamais donné comme objectif (audit 2026-12-19, X-8).
+  const bs = args.bestSectors;
+  const keys = ["s1", "s2", "s3"] as const;
+  if (bs && keys.every((k) => bs[k] != null && (bs[k] as number) > 0)) {
+    const own = ownTag ? args.rows.find((r) => r.driver.tag === ownTag) : undefined;
+    const yours = keys.map((k, i) => {
+      const b = bs[k] as number;
+      const m = mine[i];
+      const o = own?.[k];
+      return (m != null && m > 0 && m <= b + 0.0005) || (o != null && o > 0 && o <= b + 0.0005);
+    });
+    const part = (i: number) =>
+      `S${i + 1} ${formatSectorSeconds(bs[keys[i]] as number)}${yours[i] ? " (yours: you hold this community best)" : ""}`;
+    lines.push(
+      `Community best sectors (all drivers, ceiling not a short-term target): ${part(0)} · ${part(1)} · ${part(2)} · ideal ${formatTime((bs.s1 as number) + (bs.s2 as number) + (bs.s3 as number))}`,
+    );
+    if (yours.some(Boolean)) {
+      lines.push(
+        `When a community best sector is yours, say so plainly ("you hold the community best in S${yours.findIndex(Boolean) + 1}") and never give it to the driver as a target to reach.`,
+      );
+    }
+  } else if (rows.some(hasSectors)) {
+    const withSec = rows.filter(hasSectors);
     const bestS = (["s1", "s2", "s3"] as const).map((k) => Math.min(...withSec.map((r) => r[k] as number)));
     lines.push(
       `Community best sectors (any driver, ceiling not a short-term target): S1 ${formatSectorSeconds(bestS[0])} · S2 ${formatSectorSeconds(bestS[1])} · S3 ${formatSectorSeconds(bestS[2])} · ideal ${formatTime(bestS[0] + bestS[1] + bestS[2])}`,
@@ -165,6 +189,15 @@ async function lapReferenceText(detail: SessionDetail): Promise<string> {
     best: player.best_lap,
     sectors: [player.best_lap_s1, player.best_lap_s2, player.best_lap_s3],
     car: player.unique_car_name || player.car_type,
+    // Meilleur tour en pneus pluie : classement pluie, comme l'envoi à la communauté
+    // (`community.rs`, gomme « wet »/« rain ») ; il était rangé contre le sec (audit I-10).
+    wet: detail.laps.some(
+      (l) =>
+        l.driver_name === player.driver_name &&
+        l.lap_time != null &&
+        Math.abs(l.lap_time - player.best_lap!) < 0.0005 &&
+        /wet|rain/i.test(`${l.fcompound} ${l.rcompound}`),
+    ),
   });
 }
 
@@ -183,6 +216,8 @@ export interface CommunityRefArgs {
   best: number;
   sectors: [number | null, number | null, number | null];
   car: string;
+  /** Tour sous la pluie : classement pluie. */
+  wet?: boolean;
   /** Rend cliquable le meilleur temps de la communauté (→ classement du combo). */
   links?: LapLinks;
 }
@@ -198,7 +233,7 @@ export interface CommunityRefData {
 export async function communityReferenceData(args: CommunityRefArgs): Promise<CommunityRefData | null> {
   const { best, sectors, car } = args;
   if (!best || best <= 0 || !args.carClass) return null;
-  const q = { track: args.track, course: args.course, class: args.carClass };
+  const q = { track: args.track, course: args.course, class: args.carClass, ...(args.wet ? { conditions: "wet" } : {}) };
   const pos = await community.get<CommunityPosition>("combos/position", { ...q, time: best });
   if (!pos || pos.drivers < 2) return null;
   if (args.links) {
@@ -230,6 +265,7 @@ export async function communityReferenceData(args: CommunityRefArgs): Promise<Co
     pos,
     rows,
     ownTag,
+    bestSectors: top?.best_sectors ?? null,
   });
   const own = rows.filter((r) => !ownTag || r.driver.tag !== ownTag);
   return { text, pos, step: nextStepOf(best, sectors, own) };

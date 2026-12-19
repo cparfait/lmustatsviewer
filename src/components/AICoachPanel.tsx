@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/app";
 import { setups, live, ai } from "@/lib/api";
 import type { SessionDetail, TelemetryMeta, CoachNote } from "@/lib/api";
-import { fetchBenchmarks, findBenchmark, computeTier } from "@/lib/ohne_speed";
+import { fetchBenchmarks, findBenchmark, computeTier, OHNE_CLASS } from "@/lib/ohne_speed";
 import { formatTime } from "@/lib/utils";
 import { getProvider } from "@/lib/ai/providers";
 import { findOllamaModel, ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
@@ -1536,12 +1536,12 @@ export function AICoachPanel({
     fetchBenchmarks()
       .then((benchmarks) => {
         if (cancelled) return;
-        const bm = findBenchmark(
-          benchmarks,
-          detail.session.track,
-          player.car_class,
-          detail.session.track_course,
-        );
+        // Classe mappée comme partout ailleurs (`OHNE_CLASS`) : la classe brute ne trouvait
+        // rien en Hypercar ni en LMP2 (audit 2026-12-19, I-4).
+        const ohneClass = OHNE_CLASS[player.car_class];
+        const bm = ohneClass
+          ? findBenchmark(benchmarks, detail.session.track, ohneClass, detail.session.track_course)
+          : null;
         if (!bm) {
           setAlienText("");
           return;
@@ -1551,7 +1551,9 @@ export function AICoachPanel({
         setAlienText(
           [
             "## Alien reference (ohne_speed, community — lap-time level only)",
-            `Class ${player.car_class} · alien hotlap ${formatTime(bm.hotlapTimeMs / 1000)}`,
+            // Temps affiché = celui de l'écart (rythme de course alien), plus le hotlap : +0,140 s
+            // affiché pour +0,730 s réel (audit I-4).
+            `Class ${player.car_class} · alien race pace ${formatTime(bm.racePaceMs.alien / 1000)} (hotlap ${formatTime(bm.hotlapTimeMs / 1000)})`,
             `Your best ${formatTime(player.best_lap!)} → ${deltaMs >= 0 ? "+" : ""}${(deltaMs / 1000).toFixed(3)}s (${percent.toFixed(1)}% of alien, tier: ${tier === "Offline" ? "Offline = slower than the tail-ender band" : tier})`,
           ].join("\n"),
         );

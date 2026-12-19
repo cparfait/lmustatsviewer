@@ -34,7 +34,7 @@ import {
   type VoicePriority,
 } from "@/lib/voice";
 import { inCriticalZone } from "@/lib/driving";
-import { computeStrategy, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader, playerLapFraction, raceLapsLeft } from "@/lib/strategy";
 import { adjust as adjustRated, radioLog } from "./radioFeedback";
 import { aeroDamage, AERO_CLEAR, brakePads, damagedSuspensionsOrNull, effectivePitLoss, fresh as restFresh, pitScreen, plannedStopSeconds, privateSession, WHEELS } from "@/lib/lmuRest";
 import { AlertLatch } from "./alertLatch";
@@ -63,7 +63,7 @@ import { isOnlineSession } from "./forecastGuard";
 import { engineer } from "./state";
 import { brakeAvgLimits } from "./brakes";
 import { noteMeasure } from "@/lib/liveMeasures";
-import { defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
+import { cliffFor, defaultWearPrior, isWetCompound, wheelWear } from "./tyres";
 import { carNumber, radioClass, radioName } from "./text";
 import { spotterBeforeGreen } from "@/lib/spotter";
 import { isMulticlass, scopedPosition } from "@/lib/livePosition";
@@ -135,6 +135,8 @@ import { fillSlots, slotValues } from "@/lib/ai/voiceSlots";
 import { coexistFilter, gameVoicesFilter } from "./coexist";
 import { useGameVoicesWatch } from "@/stores/gameVoices";
 import { useInsightsStore } from "@/lib/insights/useRaceInsights";
+import { useChassisStore } from "@/lib/chassis/useChassisMeasure";
+import { TrialAnnouncer } from "./setupTrial";
 import { useVoiceChatHold } from "@/lib/voiceChatHold";
 
 export type FlagKind = "green" | "yellow" | "fcy" | "stopped" | "over" | "none";
@@ -164,9 +166,11 @@ export function greenIsNews(prev: FlagKind, isRace: boolean, sessionReset: boole
  *  (« une minute 23.5 ») — un muret ne lit pas les millièmes à la radio. */
 export function fmtLapVoice(s: number, t: Tr, tenth = false): string {
   if (!s || s <= 0 || !isFinite(s)) return "";
-  if (tenth) s = Math.round(s * 10) / 10;
-  const m = Math.floor(s / 60);
-  const sec = (s - m * 60).toFixed(tenth ? 1 : 3);
+  // Arrondi avant de séparer les minutes, sinon « 1:60.0 » (audit 2026-12-19, I-6).
+  const unit = tenth ? 10 : 1000;
+  const q = Math.round(s * unit);
+  const m = Math.floor(q / (60 * unit));
+  const sec = ((q % (60 * unit)) / unit).toFixed(tenth ? 1 : 3);
   return lapVoiceText(m, sec, t as never);
 }
 
@@ -257,6 +261,7 @@ const PREWARM_KEYS = [
   "live.vFcyCount",
   "live.vFlagStopped",
   "live.vBoxBox",
+  "live.vBoxBoxEnergy",
   "live.vPuncture",
   "live.vPitLaneLimiter",
   "live.vLimiterForgotten",
@@ -453,6 +458,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
   const lateSays = useRef<{ key: string; text: string; prio: VoicePriority; score: number; ttlMs?: number; fill?: (d: LiveData) => string }[]>([]);
   /** Remarques spontanées du coach IA (réglage, coupé par défaut). */
   const remarks = useRef(new RemarkWatch());
+  // Verdict d'un essai de réglage, dit une fois par essai (`setupTrial.ts`).
+  const trialSay = useRef(new TrialAnnouncer());
   const lastAnnouncedPb = useRef(0);
   const lapsSinceLapCallout = useRef(99);
   const formationSaid = useRef(false);
@@ -883,6 +890,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       limitsPaceSaid.current = false;
       lateSays.current = [];
       remarks.current.reset();
+      trialSay.current.reset();
       engineer.resetSession();
       engineer.restoreHabits(sessionKind(sc.session), player?.total_laps ?? 0);
       callCheck.current.reset();
@@ -1011,7 +1019,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       }
     }
 
-    // ── Usure pneus — alerte sous 20 % de gomme restante, mais SEULEMENT après
+    // ── Usure pneus — alerte sous la falaise de la gomme (`cliffFor` : 20 %, 18 % en dur,
+    // 22 % en tendre), le seuil du plan « change tes pneus » (audit M-7), mais SEULEMENT après
     // avoir vu des pneus neufs (≥ 50 %, évite la fausse alerte au démarrage).
     // Réarmement UNIQUEMENT quand les pneus redeviennent frais (≥ 50 % = passage
     // aux stands) — pas à 30 % : un pneu en fin de relais oscille dans la zone
@@ -1021,9 +1030,9 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       tyreSeenFresh.current = true;
       tyreWarned.current = false; // pneus (re)frais → on pourra ré-alerter au prochain relais
     }
-    // Debounce : l'usure doit rester sous 20 % pendant ≥ 4 s avant l'annonce.
+    // Debounce : l'usure doit rester sous la falaise pendant ≥ 4 s avant l'annonce.
     const wearLow =
-      warmedUp && tyreSeenFresh.current && minWear > 0 && minWear < 20;
+      warmedUp && tyreSeenFresh.current && minWear > 0 && minWear < cliffFor(tel?.front_compound);
     if (sustainedAlert(tyreLow.current, wearLow, now, 4000, 0) && !tyreWarned.current) {
       say("tyres:wear", t("live.vTyreWear"), "normal", { score: 55, retryS: 20 });
       tyreWarned.current = true;
@@ -1994,6 +2003,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           rangeLaps: pw?.rangeLaps ?? 0,
           lapsLeft: strat?.lapsToCover ?? null,
           fullStintLaps: fullStint,
+          lapFrac: playerLapFraction(data),
         });
         if (advice) say("sc:advice", t(advice === "box" ? "live.vCautionBox" : "live.vCautionStay"), "normal", { score: 85 });
       }
@@ -2047,10 +2057,11 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       // ── Fenêtre d'arrêt (carburant / énergie virtuelle) ──────────────────
       if (warmedUp && isRace) {
         for (const ev of engineer.pit.update(pw, player.total_laps, player.num_pitstops, inPits)) {
-          if (ev === "box") say("pit:box", t("live.vBoxBox"), "critical");
+          // La ressource qui limite est nommée, comme dans la réponse (audit M-3).
+          if (ev === "box") say("pit:box", t(pw?.limitedBy === "energy" ? "live.vBoxBoxEnergy" : "live.vBoxBox"), "critical");
           else if (ev === "planned") say("pit:planned", t("live.vBoxPlanned"), "normal", { score: 85, retryS: 20 });
           else if (ev === "closing")
-            say("pit:closing", t("live.vPitWindowClosing", { when: whenLaps(t, Math.floor(pw!.rangeLaps)) }), "normal", {
+            say("pit:closing", t("live.vPitWindowClosing", { lap: pw!.lastLap }), "normal", {
               score: 70,
               retryS: 20,
             });
@@ -2553,6 +2564,13 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
           });
           if (text) say(`sub:${topic}`, text, "normal", { score: 65, retryS: 15 });
         }
+      }
+
+      // ── Essai de réglage : verdict au tour où il tombe, hors course (réglage « setupTrial ») ─
+      if (extras.setupTrial && lapDone && warmedUp && !inPits && !isRace) {
+        const ch = useChassisStore.getState();
+        const text = trialSay.current.next(t, ch.trial, ch.effects);
+        if (text) say("setupTrial", text, "normal", { score: 60, retryS: 20 });
       }
 
       // ── Le coach IA parle de lui-même (réglage) : à la ligne, sur un fait mesuré ─

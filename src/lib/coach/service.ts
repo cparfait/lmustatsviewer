@@ -104,7 +104,7 @@ import {
   type RiskState,
   type RiskAdvisory,
 } from "./risk";
-import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader, playerLapFraction, stopLapsToCover } from "@/lib/strategy";
 import { pitWindow } from "@/lib/engineer/pitWindow";
 import { energyLaps } from "@/lib/engineer/liveRange";
 import { calibrateDriverLevel } from "./calibration";
@@ -842,9 +842,13 @@ function flushSession(track: string, carModel: string, speak: boolean): void {
  */
 function classBestSectors(): (number | null)[] {
   const data = lastData;
-  const out: (number | null)[] = [null, null, null];
-  if (!data) return out;
+  if (!data) return [null, null, null];
   const myClass = data.standings.find((s) => s.is_player)?.vehicle_class ?? "";
+  // Meilleurs secteurs gardés sur la séance : le jeu ne donne que les derniers des rivaux,
+  // et mon meilleur secteur était comparé à leur dernier (audit 2026-12-19, T-13).
+  const key = `${data.session?.track ?? ""}|${data.session?.session ?? ""}|${myClass}`;
+  if (key !== classBest.key) classBest = { key, best: [null, null, null] };
+  const out = classBest.best;
   for (const s of data.standings) {
     if (s.is_player || s.vehicle_class !== myClass) continue;
     const secs = [s.last_s1, s.last_s2, s.last_s3];
@@ -852,8 +856,11 @@ function classBestSectors(): (number | null)[] {
       if (secs[i] > 0 && (out[i] == null || secs[i] < (out[i] as number))) out[i] = secs[i];
     }
   }
-  return out;
+  return out.slice();
 }
+
+/** Meilleurs secteurs des rivaux de la classe, cumulés sur la séance en cours. */
+let classBest: { key: string; best: (number | null)[] } = { key: "", best: [null, null, null] };
 
 /** Extrait les maps TC/ABS des métadonnées de réf (péremption des verdicts §6). */
 function parseRefMaps(metaJson: string | undefined): { tc?: number; abs?: number } {
@@ -1055,7 +1062,7 @@ function onLive(data: LiveData): void {
     const lapsLeft = strat?.lapsToCover ?? null;
     const pw =
       data.player && data.telemetry
-        ? pitWindow(data.player.total_laps, data.telemetry.fuel_laps_remaining, energyLaps(data), lapsLeft)
+        ? pitWindow(data.player.total_laps, data.telemetry.fuel_laps_remaining, energyLaps(data), stopLapsToCover(strat), playerLapFraction(data))
         : null;
     const marginLaps = liftCoastMargin(lapsLeft, pw?.rangeLaps ?? null);
     const fuel = fuelAdvice(stint, {
@@ -1533,4 +1540,9 @@ export function coachCornerLosses(): CornerLoss[] {
 
 export function coachRecentDiagnostics(): RecentDiag[] {
   return recentDiags;
+}
+
+/** Passages mis en silence par le trafic (devant ou derrière) depuis le dernier diagnostic. */
+export function coachTrafficMutes(): number {
+  return (silence.muted["traffic-ahead"] ?? 0) + (silence.muted["traffic-behind"] ?? 0);
 }

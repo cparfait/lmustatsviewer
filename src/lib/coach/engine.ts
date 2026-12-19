@@ -462,6 +462,17 @@ function resetLap(state: CoachEngineState, inPits: boolean): void {
   state.lapInvalidated = false;
 }
 
+/** Distance après la sortie où l'on cherche encore la reprise du plein gaz (m). */
+const THROTTLE_LOOKAHEAD_M = 120;
+
+/** Fin de la recherche du plein gaz : un peu après la sortie, jamais dans la fenêtre suivante. */
+function throttleSearchEnd(state: CoachEngineState, w: CoachWindow): number {
+  const k = state.windows.indexOf(w);
+  const next = k >= 0 ? state.windows[k + 1] : undefined;
+  if (!next) return w.endDist;
+  return Math.max(w.endDist, Math.min(w.endDist + THROTTLE_LOOKAHEAD_M, next.startDist));
+}
+
 /**
  * Mesure une fenêtre `[i0, i1]` du tampon vs réf. `i0/i1` bornés au tampon.
  * `covered` = la fenêtre est entièrement couverte par le tampon (sinon tainted).
@@ -508,9 +519,12 @@ function measureWindow(
     }
   }
 
-  // Réaccélération : 1re distance à plein gaz soutenu après l'apex.
-  let fullThrottleDist = buf.dist[i1];
-  for (let k = apexIdx; k <= i1; k++) {
+  // Réaccélération : 1re distance à plein gaz soutenu après l'apex, cherchée au-delà de la
+  // sortie de la référence — elle s'y arrêtait, et un plein gaz tardif n'était jamais vu
+  // (audit 2026-12-19, T-5).
+  const iT = Math.min(N - 1, idxAtDist(buf.dist, throttleSearchEnd(state, w)));
+  let fullThrottleDist = buf.dist[iT];
+  for (let k = apexIdx; k <= iT; k++) {
     if (buf.throttle[k] >= FULL_THROTTLE_PCT) {
       fullThrottleDist = buf.dist[k];
       break;
@@ -935,10 +949,10 @@ export function stepCoach(
     c.edge.push(frame.trackEdge ?? NaN);
   }
 
-  // ── Clôture des fenêtres franchies (sortie ≤ distance courante) ──
+  // ── Clôture des fenêtres franchies (sortie + recherche du plein gaz ≤ distance courante) ──
   while (
     state.nextWin < state.windows.length &&
-    d >= state.windows[state.nextWin].endDist
+    d >= throttleSearchEnd(state, state.windows[state.nextWin])
   ) {
     const w = state.windows[state.nextWin];
     state.nextWin++;

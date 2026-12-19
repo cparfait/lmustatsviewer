@@ -138,7 +138,9 @@ export const RULES: Rule[] = [
   { id: "rearBrake", theme: "brakes", section: ANY, key: /^RearBrakeSetting$/, measure: "frontShare", axes: { brakeStab: -1, uEntry: -0.5 } },
   { id: "brakePressure", theme: "brakes", section: ANY, key: /^BrakePressureSetting$/, measure: "number", axes: { brakePower: 1, brakeStab: -0.3 } },
   { id: "brakeMigration", theme: "brakes", section: ANY, key: /^BrakeMigrationSetting$/, measure: "number", axes: {} },
-  { id: "brakeDuct", theme: "brakes", section: ANY, key: /^BrakeDuct(Rear)?Setting$/, measure: "number", axes: { topSpeed: -0.2 } },
+  // Cran 0 = conduit ouvert (« Open », « 0% Closed », textes du jeu) ; monter ferme le conduit,
+  // moins de traînée : même sens que `setupAudit.ts` (audit 2026-12-19, I-5).
+  { id: "brakeDuct", theme: "brakes", section: ANY, key: /^BrakeDuct(Rear)?Setting$/, measure: "number", axes: { topSpeed: 0.2 } },
   { id: "handbrake", theme: "brakes", section: ANY, key: /^Hand(front)?brakePressSetting$/, measure: "number", axes: {} },
   { id: "brakeHw", theme: "brakes", section: ANY, key: /^Brake(Disc|Pad)Setting$/, measure: "number", axes: {} },
   // Différentiel

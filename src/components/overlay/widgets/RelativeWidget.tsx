@@ -22,7 +22,7 @@ export function RelativeWidget({ data, content, accent, t, rows: side = 3 }: Wid
   const instrument = look.style === "instrument";
   // Multiclasse : numéro = position dans la classe (désactivable → générale).
   const classNumbers = content.classPosition !== false && isMulticlass(data.standings);
-  const rows = relativeView(data.standings, data.session?.track_length ?? 0, side);
+  const rows = relativeView(data.standings, data.session?.track_length ?? 0, side, (data.session?.session ?? 0) >= 10);
   const lapColors = content.lapColors !== false;
 
   return (

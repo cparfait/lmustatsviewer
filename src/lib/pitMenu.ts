@@ -33,11 +33,12 @@ export const ENERGY_MARGIN_LAPS = 0.5;
 
 /**
  * Niveau d'énergie à demander pour l'arrêt : de quoi finir (+ marge) si c'est
- * le dernier relais, sinon le plein.
+ * le dernier relais, sinon le plein. `lapsLeft` = tours à faire **après** l'arrêt ;
+ * `marginLaps` = réserve du pilote (D-99), sinon `ENERGY_MARGIN_LAPS`.
  */
-export function energyNeed(lapsLeft: number | null, perLap: number | null): number | null {
+export function energyNeed(lapsLeft: number | null, perLap: number | null, marginLaps = ENERGY_MARGIN_LAPS): number | null {
   if (lapsLeft == null || !perLap || perLap <= 0) return null;
-  return Math.min(1, (lapsLeft + ENERGY_MARGIN_LAPS) * perLap);
+  return Math.min(1, (lapsLeft + Math.max(0, marginLaps)) * perLap);
 }
 
 /**

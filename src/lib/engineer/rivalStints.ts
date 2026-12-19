@@ -20,6 +20,8 @@
 
 import type { LiveData, LiveStanding } from "@/lib/api";
 import { rivalEnergyLaps, rivalState } from "@/lib/lmuRest";
+import { stopsNeeded as stopsToFinish } from "./pitWindow";
+import { timedRaceLaps } from "@/lib/strategy";
 
 /** Relais plus courts ignorés (arrêt pour dégâts, pénalité, splash) : tours. */
 export const MIN_STINT_LAPS = 3;
@@ -87,7 +89,11 @@ export function stintsOf(c: CarStints): number[] {
 export function lapsLeftFor(d: LiveData, s: LiveStanding): number | null {
   const sc = d.session;
   if (!sc) return null;
+  if (s.finish_status) return 0; // arrivée jugée : plus rien à couvrir
   if (sc.max_laps > 0 && sc.max_laps < 1000) return Math.max(0, sc.max_laps - s.total_laps - Math.max(0, s.laps_behind_leader ?? 0));
+  // Course au temps : même calcul que pour le joueur (drapeau du leader), sinon l'estimation simple (C-14).
+  const timed = timedRaceLaps(sc, d.standings, 0, s);
+  if (timed) return timed.lapsLeft;
   const ref = s.best_lap_time > 0 ? s.best_lap_time : s.last_lap_time;
   if (!(sc.end_et > 0) || !(ref > 0)) return null;
   const left = sc.end_et - sc.session_time;
@@ -198,7 +204,10 @@ export class StintRegistry {
     if (range != null && game?.energy_per_lap_pct) {
       const fullStint = stint ?? Math.floor(100 / game.energy_per_lap_pct);
       const remaining = lapsLeftFor(d, s);
-      const stopsNeeded = remaining == null ? null : remaining <= range ? 0 : Math.ceil((remaining - range) / fullStint);
+      // Arrêts en fin de tour seulement, comme pour le joueur (C-3).
+      const len = d.session?.track_length ?? 0;
+      const frac = len > 0 ? Math.max(0, Math.min(1, s.lap_dist / len)) : 0;
+      const stopsNeeded = remaining == null ? null : stopsToFinish(Math.max(0, remaining - frac), range, fullStint, frac);
       return { ...base, stintLaps: fullStint, lapsToNext: range, stopsLeft: stopsNeeded, fromGame: true };
     }
     if (stint == null || !c) return base;

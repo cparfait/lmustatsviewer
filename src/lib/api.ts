@@ -2778,6 +2778,11 @@ export interface CommunityLeaderboard {
     game_version?: string;
     played_on?: string;
   }[];
+  /**
+   * Meilleur de chaque secteur sur TOUS les pilotes classés (le demandeur compris), pas
+   * seulement sur la page (audit X-8). Absent des serveurs antérieurs.
+   */
+  best_sectors?: { s1: number | null; s2: number | null; s3: number | null };
 }
 
 /**

@@ -77,8 +77,14 @@ import { run as runFiveIdeas } from "./suites/fiveIdeas.suite";
 import { run as runLiveCoach } from "./suites/liveCoach.suite";
 import { run as runRadioHabits } from "./suites/radioHabits.suite";
 import { run as runUnits } from "./suites/units.suite";
+import { run as runAuditCalc } from "./suites/auditCalc.suite";
+import { run as runAskFixes } from "./suites/askFixes.suite";
+import { run as runSetupTrial } from "./suites/setupTrial.suite";
 
 runPure();
+runAuditCalc();
+runAskFixes();
+runSetupTrial();
 runCoach();
 runLine();
 runSpotter();

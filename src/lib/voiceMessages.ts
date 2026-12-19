@@ -331,8 +331,9 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vPitDone", vars: [] },
       { key: "vStopTyreMissed", vars: ["wheels"], sample: { wheels: "avant gauche, avant droite" } },
       { key: "vPitWindowOpen", vars: ["lap"], sample: { lap: 26 } },
-      { key: "vPitWindowClosing", vars: ["when"], sample: { when: "dans 2 tours" } },
+      { key: "vPitWindowClosing", vars: ["lap"], sample: { lap: 26 } },
       { key: "vBoxBox", vars: [] },
+      { key: "vBoxBoxEnergy", vars: [] },
       { key: "vPitLaneLimiter", vars: [] },
       { key: "vLimiterForgotten", vars: [] },
       { key: "vPitEntryLimiter", vars: [] },
@@ -464,6 +465,7 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       { key: "vCornerExitUnused", vars: ["n", "d"], sample: { n: 4, d: 3 } },
       // Renforcement positif §1.4 (P2.4) : {{d}} = dixièmes repris.
       { key: "vCornerResolved", vars: ["n", "d"], sample: { n: 3, d: 2 } },
+      { key: "vCornerResolvedOne", vars: ["n"], sample: { n: 3 } },
       { key: "vCornerClean", vars: ["n"], sample: { n: 3 } },
       // Coach rigoureux : conseil retiré (il a empiré le passage) + annonce de
       // la vérification ajoutée au conseil la 1ʳᵉ fois.

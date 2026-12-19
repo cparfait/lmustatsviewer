@@ -18,7 +18,7 @@ import { gallonsAsLitres, spokenLitres } from "./gallons";
 import type { TFunction } from "i18next";
 import { appLog, live, type LiveData, type PitMenuItem } from "@/lib/api";
 import { chooseEnergy, energyItem, energyNeed, energyOptions } from "@/lib/pitMenu";
-import { computeStrategy, lapsBehindLeader } from "@/lib/strategy";
+import { computeStrategy, lapsBehindLeader, playerLapFraction } from "@/lib/strategy";
 import { energyPerLap } from "./answers";
 import { orderSize, parsePitOrder, pressUnitOf, type AdjustOrder, type AdjustPart, type PitOrder, type PressUnit, type Wheel } from "./pitRequest";
 import { VariantPicker } from "./variants";
@@ -387,7 +387,8 @@ export function planPitCommand(cmd: PitCmd, menu: PitMenuItem[], ctx: PitCtx = {
       if (!fuel) return { error: "noItem" };
       if (ctx.fuelNeedL == null) return { error: "noData" };
       const relative = fuel.options.some((o) => /^\s*\+/.test(o));
-      const target = relative ? ctx.fuelNeedL : ctx.fuelNeedL + (ctx.fuelNow ?? 0);
+      // Niveau absolu : ce qu'il faudra à bord en quittant le box, pas maintenant (audit M-9).
+      const target = relative ? ctx.fuelNeedL : ctx.fuelNeedL + (ctx.fuelAtBox ?? ctx.fuelNow ?? 0);
       return done([atLeast(fuel, target)]);
     }
     case "pitFuelAdd": {
@@ -520,7 +521,11 @@ export function pitCtxFrom(data: LiveData | null, norm: string, reserveLaps: num
   }
   const per = energyPerLap(data);
   ctx.energyPerLap = per;
-  ctx.energyNeed = energyNeed(lapsLeft, per);
+  // Niveau d'énergie visé au box : les tours qui restent après la fin de ce tour, réserve
+  // du pilote comprise, comme l'énergie automatique (audit M-9, D-99).
+  const me0 = data.standings?.find((s) => s.is_player);
+  const restOfLap = me0 && !me0.in_pits ? 1 - playerLapFraction(data) : 0;
+  ctx.energyNeed = energyNeed(lapsLeft != null ? Math.max(0, lapsLeft - restOfLap) : null, per, reserveLaps);
   // Ratio mesuré en piste pour cette voiture sur ce circuit (même clé que l'annonce).
   const me = data.standings?.find((s) => s.is_player);
   const k = loadRatio(`${me?.vehicle_name ?? ""}|${data.session.track}`);
@@ -581,7 +586,7 @@ let deferred: PitChange[] = [];
 /** Éléments du menu à ne jamais vider (la purge elle-même, ratio, pilote). */
 const KEEP_RX = /penal|ratio|driver|pilote/i;
 /** Première option « aucun changement » d'un élément (ou « 0 L », « 0 % »). */
-const NO_CHANGE_RX: Matcher = { test: (o) => NO_CHANGE.test(o) || /^\s*\+?\s*0(?:[.,]0+)?\s*(?:l|%)?\s*$/i.test(o) };
+const NO_CHANGE_RX: Matcher = { test: (o) => NO_CHANGE.test(o) || /^\s*\+?\s*0(?:[.,]0+)?\s*(?:l|gal|%)?\s*$/i.test(o) };
 
 /** Remet chaque élément du menu sur « aucun changement », en gardant l'ordre de côté. */
 export async function deferMenuOrder(menu: PitMenuItem[]): Promise<number> {

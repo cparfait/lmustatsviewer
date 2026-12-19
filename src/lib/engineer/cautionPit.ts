@@ -31,6 +31,8 @@ export interface CautionPitInput {
   lapsLeft: number | null;
   /** Longueur d'un relais à plein (tours), si connue. */
   fullStintLaps: number | null;
+  /** Part du tour en cours déjà faite (0-1). */
+  lapFrac?: number;
 }
 
 export function cautionPitAdvice(i: CautionPitInput): CautionAdvice | null {
@@ -39,8 +41,9 @@ export function cautionPitAdvice(i: CautionPitInput): CautionAdvice | null {
   if (i.rangeLaps <= BOX_CRITICAL_LAPS) return "box";
   if (!i.fullStintLaps || i.fullStintLaps <= 0) return null;
   // Arrêts au total si on rentre maintenant (celui-ci compris) ou si on attend.
-  const ifNow = Math.max(1, Math.ceil(i.lapsLeft / i.fullStintLaps));
-  const ifLater = stopsNeeded(i.lapsLeft, i.rangeLaps, i.fullStintLaps);
+  // Relais à plein comptés en tours entiers : on ne rentre qu'en fin de tour (C-3).
+  const ifNow = Math.max(1, Math.ceil(i.lapsLeft / Math.max(1, Math.floor(i.fullStintLaps + 1e-9)) - 1e-9));
+  const ifLater = stopsNeeded(i.lapsLeft, i.rangeLaps, i.fullStintLaps, i.lapFrac ?? 0);
   if (ifLater == null) return null;
   return ifNow <= ifLater ? "box" : "stay";
 }

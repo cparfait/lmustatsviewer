@@ -118,7 +118,8 @@ export function formatGap(seconds: number | null | undefined): string {
   if (seconds == null || !isFinite(seconds)) return "—";
   const sign = seconds < 0 ? "-" : "";
   const abs = Math.abs(seconds);
-  if (abs < 60) return `${sign}${abs.toFixed(3)}s`;
+  // Seuil sur la valeur arrondie : 59,9996 s affichait « 60.000s » (audit I-6).
+  if (Math.round(abs * 1000) < 60000) return `${sign}${abs.toFixed(3)}s`;
   // Arrondir au ms avant de répartir min/sec (évite "1:60.000", cf. formatTime).
   const totalMs = Math.round(abs * 1000);
   const min = Math.floor(totalMs / 60000);

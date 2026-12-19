@@ -356,7 +356,8 @@ export function Overlays() {
   return (
     <div>
       {/* Barre d'actions : profil, affichage, apparence, mode Édition (action principale). */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Collée sous l'en-tête (h-14) au défilement, comme la barre de SessionDetail. */}
+      <div className="sticky top-14 z-30 -mx-4 -mt-2 mb-2 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-4 py-2 backdrop-blur">
         <div className="flex items-center gap-3">
           {/* Plus de titre ni de compteur ici : le nom de la page est déjà dans la
               barre de navigation et le compte vit dans l'onglet « Actifs (n) ». */}

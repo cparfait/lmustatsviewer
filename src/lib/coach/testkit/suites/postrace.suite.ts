@@ -351,6 +351,24 @@ export async function run(): Promise<void> {
   ok(txt.includes("avg of the 3 driver(s) just ahead"), "palier : pilotes devant, sa ligne exclue");
   ok(/biggest: S\d/.test(txt), "secteur où gagner le plus");
   ok(txt.includes("Best with the same car (BMW M4 LMGT3): 2:23.500"), "même voiture");
+  // Audit X-8 : meilleurs secteurs de TOUS les pilotes (serveur), le pilote compris.
+  {
+    const base = {
+      best: 146.707,
+      mine: [39.39, 66.237, 41.08] as [number, number, number],
+      car: "BMW M4 LMGT3",
+      pos: { version: "1.42", drivers: 30, rank: 4, top_pct: 14, gap_best: 3.2, gap_median: -1.5 },
+      rows: [row(1, 143.5, "#0001", "BMW M4 LMGT3"), row(4, 146.707, "#me00")],
+      ownTag: "#me00",
+    };
+    const far = summarizeCommunityReference({ ...base, bestSectors: { s1: 37.5, s2: 63.9, s3: 41.0 } });
+    ok(far.includes("Community best sectors (all drivers") && far.includes("S1 37.500"), "secteurs du serveur, même hors des lignes reçues");
+    ok(!far.includes("yours"), "aucun secteur à lui : rien de dit");
+    const mineS3 = summarizeCommunityReference({ ...base, bestSectors: { s1: 37.5, s2: 63.9, s3: 41.08 } });
+    ok(mineS3.includes("S3 41.080 (yours: you hold this community best)"), "son secteur : dit comme le sien");
+    ok(mineS3.includes('"you hold the community best in S3"') && mineS3.includes("never give it to the driver as a target"), "jamais donné comme objectif");
+    ok(!summarizeCommunityReference(base).includes("yours"), "serveur ancien : calcul sur les lignes, inchangé");
+  }
   ok(txt.includes("- 1. anonymous, BMW M4 LMGT3, 2:23.500 (S1 38.100 / S2 64.200 / S3 41.200), you +3.207s (S1 +1.290s / S2 +2.037s / S3 -0.120s)"), "tête du classement : secteurs et écarts du pilote");
   const named = summarizeCommunityReference({
     best: 146.707,

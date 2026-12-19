@@ -65,7 +65,7 @@ import { formatGap, formatDateTime, formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { sessionTypeLabel } from "@/lib/sessionLabels";
 import { FLAG_CHASSIS_LANES, FLAG_CORNER_BUBBLE, FLAG_EVIDENCE_CARDS, FLAG_FINE_CORNERS, FLAG_OFFICIAL_LAPS, FLAG_PEAK_PEDALS, FLAG_TELEM_LINK, useConfigFlag } from "@/lib/configFlag";
-import { fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
+import { completeLaps, fastestOfficialLap, lapStatuses } from "@/lib/telemetry/officialLaps";
 import { brakeZoneEvidence } from "@/lib/telemetry/brakeZone";
 import { axleLane, RIDE_TO_MM } from "@/lib/telemetry/chassisLanes";
 import { cornerAdvice } from "@/lib/telemetry/cornerAdvice";
@@ -184,17 +184,10 @@ const WEAK_COUNTS = Array.from(
   (_, k) => FOCUS_COUNT_MIN + k,
 );
 
-/**
- * Tour le plus rapide d'un fichier : hors dernier segment (toujours partiel) et
- * hors tours de moins de 30 s (bouts de tour / sorties des stands).
- * `null` si aucun tour complet.
- */
+/** Tour entier le plus rapide d'un fichier (`completeLaps`, audit T-1), ou `null`. */
 function fastestLap(laps: TelemetryLapInfo[]): TelemetryLapInfo | null {
   let best: TelemetryLapInfo | null = null;
-  for (let i = 0; i < laps.length - 1; i++) {
-    const l = laps[i];
-    if (l.duration > 30 && (!best || l.duration < best.duration)) best = l;
-  }
+  for (const l of completeLaps(laps)) if (!best || l.duration < best.duration) best = l;
   return best;
 }
 
@@ -560,6 +553,10 @@ export function TelemetryView() {
     if (!data) return [];
     return data.dist.length > 0 ? data.dist : data.time;
   }, [data]);
+  // Axe affiché dans l'unité du pilote (pieds en impérial) ; le zoom reste en mètres (U-5).
+  const axisK = data && data.dist.length > 0 && converts("dist") ? toUnit("dist", 1) : 1;
+  const shownX = useMemo(() => (axisK === 1 ? chartX : chartX.map((v) => v * axisK)), [chartX, axisK]);
+  const shownZoom = useMemo<[number, number] | null>(() => (zoom && axisK !== 1 ? [zoom[0] * axisK, zoom[1] * axisK] : zoom), [zoom, axisK]);
   const n = data?.time.length ?? 0;
   const i = Math.min(Math.max(0, Math.round(idx)), Math.max(0, n - 1));
   // Index effectif des overlays : le survol (graphe ou carte) prime sur la lecture.
@@ -951,6 +948,7 @@ export function TelemetryView() {
     }
   };
   // Zoom déclenché par glisser sur un graphe → efface la sélection de virage.
+  const onAxisZoom = (z: [number, number] | null) => onChartZoom(z && axisK !== 1 ? [z[0] / axisK, z[1] / axisK] : z);
   const onChartZoom = (z: [number, number] | null) => {
     setZoom(z);
     setFocusCorner(null);
@@ -1284,7 +1282,7 @@ export function TelemetryView() {
                 </span>
               )}
               <span className="tabular-nums">
-                {t("telemetry.axisDistanceShort")}: {fmtUnit("km", curDist / 1000, 2)}
+                {t("studio.axis_dist")}: {fmtUnit("km", curDist / 1000, 2)}
               </span>
             </div>
             {!hasGps ? (
@@ -1501,15 +1499,15 @@ export function TelemetryView() {
                 {!isCollapsed && (
                   <div className="mt-1">
                     <TelemetryChart
-                      x={chartX}
+                      x={shownX}
                       series={c.series}
                       xLabel={t("telemetry.axisDistanceShort")}
                       height={160}
                       syncKey="tlmview"
                       yRange={c.yRange}
                       cursorIdx={dispIdx}
-                      zoom={zoom}
-                      onZoom={onChartZoom}
+                      zoom={shownZoom}
+                      onZoom={onAxisZoom}
                       onHoverIdx={setHoverIdx}
                       theme={theme}
                     />
@@ -1548,14 +1546,14 @@ export function TelemetryView() {
                 {!isCollapsed && (
                   <div className="mt-1">
                     <TelemetryChart
-                      x={chartX}
+                      x={shownX}
                       series={c.series}
                       xLabel={t("telemetry.axisDistanceShort")}
                       height={160}
                       syncKey="tlmview"
                       cursorIdx={dispIdx}
-                      zoom={zoom}
-                      onZoom={onChartZoom}
+                      zoom={shownZoom}
+                      onZoom={onAxisZoom}
                       onHoverIdx={setHoverIdx}
                       theme={theme}
                     />
@@ -1601,14 +1599,14 @@ export function TelemetryView() {
                 {t("telemetry.deltaTitle")}
               </div>
               <TelemetryChart
-                x={chartX}
+                x={shownX}
                 series={deltaSeries}
                 xLabel={t("telemetry.axisDistanceShort")}
                 height={130}
                 syncKey="tlmview"
                 cursorIdx={dispIdx}
-                zoom={zoom}
-                onZoom={onChartZoom}
+                zoom={shownZoom}
+                onZoom={onAxisZoom}
                 onHoverIdx={setHoverIdx}
                 theme={theme}
               />

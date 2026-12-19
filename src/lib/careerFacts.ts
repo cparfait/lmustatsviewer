@@ -6,6 +6,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { OnlineFilter } from "@/lib/career";
+import { activeUnits, toUnit, type Units } from "@/lib/units";
 
 export type CareerFactKind =
   | "mostRegular"
@@ -60,15 +61,19 @@ export function sortFacts(facts: CareerFact[]): CareerFact[] {
   return [...facts].sort((a, b) => rank(a.kind) - rank(b.kind));
 }
 
-/** Paramètres de la phrase `career.facts.<kind>` (nombres arrondis, date locale). */
-export function factParams(f: CareerFact, lang: string): Record<string, string | number> {
+/**
+ * Paramètres de la phrase `career.facts.<kind>` (nombres arrondis, date locale). Les distances sont
+ * converties ici, avant la mise en forme : une fois les milliers séparés (« 12 346 »), le nombre ne
+ * se relit plus (audit 2026-12-19, U-3).
+ */
+export function factParams(f: CareerFact, lang: string, u: Units = activeUnits()): Record<string, string | number> {
   const nf = (x: number, d = 0) => x.toLocaleString(lang, { maximumFractionDigits: d, minimumFractionDigits: d });
   const date = f.timestamp > 0 ? new Date(f.timestamp * 1000).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" }) : "";
   switch (f.kind) {
     case "mostRegular":
       return { track: f.track, date, pct: nf(f.value, 1), laps: f.value2 };
     case "cleanStreak":
-      return { count: f.value, laps: f.value, km: nf(f.value2) };
+      return { count: f.value, laps: f.value, km: nf(toUnit("km", f.value2, u)) };
     case "bestComeback":
       return { track: f.track, date, from: f.value, to: f.value2, places: f.value - f.value2 };
     case "favoriteTrack":
@@ -76,7 +81,7 @@ export function factParams(f: CareerFact, lang: string): Record<string, string |
     case "favoriteCar":
       return { car: f.text, count: f.value, laps: f.value, sessions: f.value2 };
     case "distance":
-      return { km: nf(f.value), hours: nf(f.value2, 1), count: Math.round(f.value) };
+      return { km: nf(toUnit("km", f.value, u)), hours: nf(f.value2, 1), count: Math.round(f.value) };
     case "busiestDay":
       return { date, count: f.value, laps: f.value };
     default:

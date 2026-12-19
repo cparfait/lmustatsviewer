@@ -41,8 +41,13 @@ export function nearestRival(
   if (!me) return null;
   const ahead = data.standings.find((s) => s.position === me.position - 1);
   const behind = data.standings.find((s) => s.position === me.position + 1);
-  const gapAhead = ahead && me.time_behind_next > 0 ? me.time_behind_next : Infinity;
-  const gapBehind = behind && behind.time_behind_next > 0 ? behind.time_behind_next : Infinity;
+  // Une voiture à un tour ou plus (progression comptée sur la piste) n'est pas un rival à
+  // « 1,8 s » : l'écart du jeu ne dit pas le tour (audit 2026-12-19, L-6).
+  const len = data.session?.track_length ?? 0;
+  const prog = (s: LiveStanding) => s.total_laps + (len > 0 ? Math.max(0, Math.min(1, s.lap_dist / len)) : 0);
+  const sameLap = (a: LiveStanding, b: LiveStanding) => len <= 0 || Math.abs(prog(a) - prog(b)) < 1;
+  const gapAhead = ahead && me.time_behind_next > 0 && sameLap(ahead, me) ? me.time_behind_next : Infinity;
+  const gapBehind = behind && behind.time_behind_next > 0 && sameLap(behind, me) ? behind.time_behind_next : Infinity;
 
   const cands: { standing: LiveStanding; side: RivalSide; gap: number }[] = [];
   if (ahead && gapAhead <= maxGapSec) cands.push({ standing: ahead, side: "ahead", gap: gapAhead });
@@ -62,7 +67,8 @@ export function classRelation(myClass: string, rivalClass: string): ClassRel {
   };
   const a = rank(myClass);
   const b = rank(rivalClass);
-  if (a === 99 || b === 99) return "other";
+  // Même rang (LMP2 et LMP2_ELMS) : ni plus rapide ni plus lente (audit I-9).
+  if (a === 99 || b === 99 || a === b) return "other";
   return b < a ? "faster" : "slower"; // rang plus petit = catégorie plus rapide
 }
 

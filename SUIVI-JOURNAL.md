@@ -3,6 +3,197 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-19 (réglages) — Verdict d'un essai de réglage dit à la radio (D-107)
+
+- ✅ Demande de Cris : « Oui, le verdict » (verdict au chrono de `chassis/trial.ts`, jusqu'ici jamais dit), puis « valable pour tous les reglages ? ».
+- ✅ `chassis/effect.ts` (nouveau, pur) : effet du changement par essieu, talonnage qui apparaît ou disparaît, rebonds sur vibreurs divisés ou doublés. `trialProgress` (`trial.ts`) : tours propres qui manquent de chaque côté.
+- ✅ `ChassisSession` garde le bilan du setup d'avant au changement, publie `progress` et `effects` (`useChassisStore`).
+- ✅ `engineer/setupTrial.ts` : phrase du verdict (effet cité seulement dans le sens du chrono), réponse à la demande, annonce une fois par essai. Annoncé au tour du verdict, hors course et hors stands, réglage radio `setupTrial` (groupe Coach, actif par défaut).
+- ✅ Intention `setupTrial` (« le nouveau réglage marche ? », « on garde ce setup ? »…) en 9 langues ; textes en 10 langues, 3 variantes, pluriels (`count`).
+- ✅ Tests : `setupTrial.suite.ts`. Plafonds de « radio — annonces chiffrées assemblées » relevés (1 300 morceaux, 28 500 caractères) : les 8 échecs notés dans l'entrée « nouveautés » venaient de ces nouvelles phrases. `npm test` 36 286 / 0, typage OK.
+- ✅ Changelog 1.2.1 : ligne « Essais de réglage » (ajouts, thème setups) ; les deux lignes séances (débrief, régularité) fusionnées pour rester à 22.
+- 📋 Réponse à « valable pour tous les réglages ? » : non. Repéré : changement de fichier de setup et 1ʳᵉ retouche non enregistrée. Manqué : 2ᵉ retouche non enregistrée (même clé `fichier*`), réglages du volant (répartition, TC, ABS, cartes), menu des stands.
+- ⏳ Empreinte des valeurs de `getPlayerGarageData` pour repérer chaque retouche : à vérifier en jeu (le commentaire du code dit les valeurs figées au chargement, la route a déjà répondu 404).
+- ✅ Demande de Cris : « une fois fini prepare la version 1.2.1 ». `version.json` à 1.2.1 (`latest_version` reste 1.2.0 jusqu'à la publication, comme pour la 1.0.11), entrée 1.2.1 datée du 19/12 et `dev: false`, notes `docs/releases/NOTES-1.2.1.md` générées (`release-notes.mjs`). Ligne « Noms de virages » remise au format « Sujet : … » pour le gras des notes.
+- ⏳ Reste à faire par Cris : commit, tag `v1.2.1`, push, workflow Release, publication du brouillon, `npm run release:announce`, captures du site. Revue des sources créditées (§A.6 de `RELEASE.md`) pas faite.
+
+**Prochaine étape** : en jeu, changer un setup en essais et rouler 3 tours propres de chaque côté pour entendre le verdict ; vérifier si `getPlayerGarageData` suit les retouches du garage.
+
+### 2026-12-19 (nouveautés) — Unités dans la page de la 1.2, ajouts sur la page de la 1.2.1 (D-98)
+
+- ✅ Demandes de Cris : « ajoute aux nouveautés de la page qui était en place pour la 1.2 l'ajout de la gestion des systèmes métriques », « la page qui s'affiche à la mise à jour », « comme ça ceux qui installent la 1.2.1 auront l'info aussi », « et le passage 1.2 à 1.2.1 juste les qq ajouts ».
+- ✅ Entrée 1.2.0 (`changelog.ts`) : ligne « Nouvelles langues » devenue « Langues et unités » (métrique ou impérial, comme dans le jeu), 6 langues. Fusionnée car le thème app était à 4 lignes (D-89). Mise en avant, 7ᵉ et dernière montrée. La ligne d'origine reste dans la 1.2.1.
+- ✅ Page 1.2.0 → 1.2.1 (`fixesDigest`, `FixesBlock`) : les 6 ajouts en titres courts, puis les 14 corrections, puis « Et aussi : 2 changements ». D-98 point 2 et point 6.
+- ✅ Tests : `whatsnew.suite.ts` (ajouts montrés, unités dans la page 1.2.0). `npm test` 36 278 / 8 : les 8 échecs sont dans « radio — annonces chiffrées assemblées » (inventaire, coût de préparation), sans rapport. Typage OK.
+- ✅ Changelog : rien de plus (c'est la fenêtre du journal elle-même ; la 1.2.1 est à 22 lignes).
+- ✅ Titre « · les corrections » de la page 1.2.1 gardé, même avec les ajouts (Cris : « Garde-le »).
+- ⚠️ Pas vu à l'écran dans l'app. Rien de commité.
+
+📋 Prochaine étape : ouvrir l'aperçu de la fenêtre (1.2.0 → 1.2.1 et 1.0.10 → 1.2.1) pour la relire, puis voir les 8 échecs radio « annonces chiffrées ».
+
+### 2026-12-19 (base) — Sauvegarde automatique avant migration et réindexation (D-106)
+
+- ✅ Demandes de Cris : « Oui, ajoute-la », puis « il faut la supprimer ensuite si tout va bien ». **D-106**.
+- ✅ Copie `VACUUM INTO` dans `backups/` avant une migration (base remplie en retard sur l'app) et avant `reset_index`. Migration réussie : copie effacée aussitôt ; réindexation : effacée par la prochaine indexation réussie (`release_pending_backup` dans `sync_index_in`). Échec ou arrêt : gardée, 3 au plus.
+- ✅ Test `database_is_backed_up_and_copy_dropped_on_success`. `cargo test --lib` 482 / 0, typage OK.
+- ✅ Changelog : rien (invisible pour le joueur tant que tout va bien).
+- ⚠️ Pas essayé avec une vraie mise à jour de version. Rien de commité.
+
+📋 Prochaine étape : à la première installation de la 1.2.1, vérifier dans le journal de l'app « base sauvegardée avant migration » puis « sauvegarde de la base effacée ».
+
+### 2026-12-19 (phrases) — « C'est qui devant », silence jusqu'à nouvel ordre, « où je perds » avec la cause
+
+- ✅ Demande de Cris : « regarde vraiment ce qui est possible avec nos données / calculs actuels », puis « Oui, vas-y » (défauts du routeur et réponses « où je perds »), et « ajoute des variantes si besoin ». Relevé de veille hors dépôt.
+- ✅ Routeur (`router.ts`) : « c'est qui devant / derrière », « qui c'est devant », « je perds où », « où je perds le plus », « mon écart » (fr, en, es, de, it, pt). Tournures « quelle écurie devant » volontairement pas ajoutées : la réponse ne dit pas encore l'écurie.
+- ✅ Silence « jusqu'à nouvel ordre », « jusqu'à ce que je te le dise », « until further notice », 9 langues (`untilFurtherNotice`, `radioTopics.ts`) : régime silence sans fin, levé par « reprends les annonces ». Phrase dite `aRadioQuietFurther`.
+- ✅ Points réguliers (`lapReports.ts`) : « l'écart derrière à chaque tour » suit la voiture de derrière (`gapSide`), plus les deux écarts. « Arrête avec les écarts », « c'est bon pour l'écart derrière » (sans « à chaque tour ») retire le point s'il tourne (`parseLapReport` reçoit `has`), sinon reste une question. Le sujet voisin est retiré à défaut (`stopCandidates`).
+- ✅ « Où je perds » (`answers.ts`, `whereLoseLine` et `citedLossLine`, pures) : la cause mesurée (dernier diagnostic du virage : freinage, vitesse mini, gaz…) au lieu du virage seul ; « rien qui coûte un demi-dixième » au lieu de « pas assez de passages » (c'était faux) ; « trafic, redemande piste libre » quand ≥ 3 passages ont été écartés pour trafic (`coachTrafficMutes`, `service.ts`) ; virage cité bon → la perte principale ailleurs.
+- ✅ Textes : `aWhereLose` (3 variantes), `aWhereLoseTip`, `aCoachNothingCosts`, `aCoachTraffic`, `aCoachCornerOkElse`, `aRadioQuietFurther`, 10 langues, 3 variantes chacun.
+- ✅ Tests : `askFixes.suite.ts`. `npm test` 35 883 / 0, typage OK. `test:regressions` : 0 réponse changée, 8 questions nouvellement comprises ; 20 anciens tests en échec, tous hors de ces fichiers (pneus, énergie, overlays : corrections d'audit non commitées du jour).
+- ✅ Changelog 1.2.1 : ligne « Noms de virages » fusionnée (22 lignes, plein).
+- ⚠️ Pas essayé en piste. Rien de commité.
+
+📋 Prochaine étape : en piste, demander « où je perds ? » (avec et sans trafic), « tais-toi jusqu'à nouvel ordre » puis « reprends les annonces », « l'écart derrière à chaque tour » puis « arrête avec les écarts ». Ensuite : verdict de réglage dit à la voix (`chassis/trial.ts` + effets mesurés).
+
+### 2026-12-19 (base) — 1.2.1 sans réindexage ; base locale de Cris abîmée, récupérée
+
+- ✅ Demande de Cris : corriger les agrégats déjà enregistrés pour les joueurs qui passent en 1.2.1, sans leur imposer « Tout relire ». **Migration 7** (`db.rs`) : `avg_best_5` recalculée depuis `laps` sur les tours à 4 chronos (S-4) ; `start_fuel` à 50 % pile → NULL (D-100). Ce sont les deux seuls calculs de l'indexeur changés en 1.2.1 ; `INDEX_LOGIC_VERSION` (`stores/app.ts`) reste à "2" : pas de réindexage complet forcé (il efface tout et ne retrouve pas une séance dont le fichier a été supprimé). Test `migration_recomputes_best_five_and_placeholder_start_fuel` ; `cargo test --lib` 481 / 0.
+- ❌ Incident : la base de Cris (`%APPDATA%\com.cparfait.lmustatsviewer\lmu_cache.db`) était « malformed » (3 351 pages libres sur 3 353), constaté vers 08:19 pendant l'app de dev, confirmé app fermée (Python 3.40, Node, sqlite3 3.55). Copie lue avant que la migration 7 soit validée déjà abîmée : la migration n'est pas en cause. L'autre session n'a fait que lire. Piste : la config récupérée portait `index_logic_version` = "1" → réindexage complet à chaque démarrage de l'app de dev (08:15:47, 08:17:53), instances coupées en cours par les recompilations et par Ctrl-C ; Cris a aussi installé beaucoup de versions. Cause non prouvée.
+- ✅ Récupération : sauvegarde `backup-2026-12-19-avant-verif\` (db, wal, shm) ; ancien fichier renommé `lmu_cache.db.corrupt-2026-12-19` ; `sqlite3 .recover` (sqlite-tools 3.55.0, empreinte SHA3 vérifiée sur sqlite.org) : 33 clés de config gardées (overlays, compte communautaire, tables de crans…), séances vidées puis relues depuis les 164 fichiers de résultats. Résultat : 164 séances, 3 638 résultats, 17 123 tours, `quick_check` ok.
+- ⚠️ Perdus : historique des setups et liens séance, notes et références du coach, `corner_history`, file d'envoi communautaire, réglages au-delà des 33 retrouvés (valeurs par défaut).
+
+📋 Prochaine étape : si une base se corrompt encore, relever l'heure et les derniers démarrages de l'app ; envisager une sauvegarde automatique de `lmu_cache.db` avant migration ou réindexage complet.
+
+### 2026-12-19 (overlays 2) — Barre d'outils de la page Overlays fixe au défilement
+
+- ✅ Demande de Cris (capture de la barre Tous / Actifs / Masquer hors piste / Profil / En jeu / Apparence / Placer à l'écran) : « peut on laisser ça fixe au scroll de la page ? ».
+- ✅ `Overlays.tsx` : barre en `sticky top-14 z-30`, fond `bg-background/95` + flou, sous l'en-tête (h-14, z-40), même principe que la barre de `SessionDetail`. Bords étendus (`-mx-4 px-4`) pour que les cartes ne transparaissent pas sur les côtés.
+- ✅ Changelog 1.2.1 : ligne « Page Overlays » (rubrique Modifié, 6 langues). Typage OK.
+- ⚠️ Pas vu dans l'app (Tauri, pas de serveur de prévisualisation). Rien de commité.
+
+📋 Prochaine étape : ouvrir la page Overlays, faire défiler, vérifier que la barre reste collée sous l'en-tête sans chevauchement (et avec un bandeau de mise à jour affiché).
+
+### 2026-12-19 (overlays) — Overlay G-Force : force ressentie par défaut
+
+- ✅ Essai de Cris en jeu (app de dev, correctif L-7) : freinage → point en bas, virage à gauche → point à gauche. Sens de l'accélération de la voiture, cohérent sur les deux axes ; Cris attendait le sens inverse, celui de la force ressentie (« c'est pas l'inverse ? », puis « ok » à la proposition).
+- ✅ Nouvel élément `feltForce` de l'overlay G-Force, coché par défaut : point dans le sens de la force ressentie (freinage en haut, virage à gauche à droite), comme un G-mètre de tableau de bord. Décoché : accélération de la voiture (diagramme G-G). Calcul dans `gDotOffset` (`GForceWidget.tsx`), libellé `overlays.elements.feltForce` (10 langues). Valeurs LAT / LON inchangées (absolues).
+- ✅ Test : `auditCalc.suite.ts`, section « Overlay G-Force ». Typage OK, `npm test` 35 720 / 0.
+- ✅ Changelog 1.2.1 : ligne « Overlay Force G » complétée (thème plein, 22 lignes).
+- ⚠️ Pas revu en piste avec l'option. Rien de commité.
+
+📋 Prochaine étape : revoir l'overlay en piste (freinage en haut, virage à gauche à droite), puis décocher l'option pour vérifier l'autre sens.
+
+### 2026-12-19 (audit 2) — Revue du code non commité, décisions tranchées sur les données du jeu
+
+- ✅ Demande de Cris : « attends la fin des sessions, relance un audit et corrige tout d'une traite » ; « si des décisions sont à prendre, prends-les, au plus juste des données du jeu, vérifier ».
+- ✅ Revue du diff : 4 défauts corrigés et testés (`auditCalc.suite.ts`, section « Revue du 19/12 ») : tour de formation compté dans la distance (`isPreGreenRace`, `playerLapFraction` = 0 avant le vert) ; drapeau déjà sorti en course au temps (`timedRaceLaps`, `finish_status`) et rivaux arrivés (`lapsLeftFor`) ; perte au stand saisie à la main gardée sur un combo sans mesure (`pitLossManual`, clé `pit_loss_manual`).
+- ✅ Décisions D-100 à D-104 écrites (`docs/decisions/`, §2, INDEX ; §3.7 et D-73 mis à jour) :
+  - D-100 carburant de départ : en ligne, le jeu écrit `fuel + fuelUsed` = 0,500 pile (649 courses en ligne sur 818, 0 sur 934 hors ligne) → départ inconnu (`is_placeholder_start_fuel`, indexer). Recalculé au prochain réindexage.
+  - D-101 (S-8) : la meilleure progression reste sur les arrivées normales (§3.2) ; « abandons compris » de D-73 est caduc.
+  - D-102 abandons : statut « DNF » du jeu seul (base : 24 DNF, 3 DQ, 1 Driver Swap, 2 sans statut) ; `isDnf` dans `career.ts`.
+  - D-103 marge de fin de course au temps : comptée dans ce qu'on remet, jamais seule cause d'un arrêt (`finishMarginLaps`, `stopLapsToCover`, `finishVerdict` 4e argument).
+  - D-104 paliers : version la plus récente avec ≥ 20 pilotes (`RANKED_MIN_DRIVERS`), sinon la plus fournie (`latestOf`, serveur ; test « paliers juste après un patch »).
+- ✅ Vérifié en jeu (lecture GET unique `garage/getPlayerGarageData`, joueur en piste) : 170 réglages, aucun avec `minValue` ≠ 0 → I-11 sans objet ; écopes de frein cran 0 = « Open » → sens I-5 confirmé.
+- ✅ I-12 freins : essieu sans mesure plus dit « 0 degré » (`live.spBrakeTempFront/Rear`, 10 langues). S-10 : courbe des Records renommée « Mon meilleur dans la classe » (10 langues). X-3 : classement filtré par classe demandé au serveur (classe en paramètre).
+- ✅ L-7 force G latérale **en miroir, confirmé** : capture LMU (60 relevés, 17 voitures), braquage à droite → `accel.x` < 0 sur 244 mesures sur 245 → x = gauche. `g_lat = −accel.x / g` (positif à droite) et défaut du spotter `x = gauche` avant calibration (`live.rs`, test `calib_default_matches_lmu_capture`). Le reste (châssis, coach) lit la valeur absolue ou calibre lui-même. Les télémétries déjà enregistrées gardent l'ancien signe.
+- ⚠️ Pages verrouillées (Classements app, combo et pilote du site) : X-3 (classe demandée au serveur), X-7 (compte de combos de la recherche aligné sur la fiche : sec, sans aides) et X-8 (secteurs violets sur tous les pilotes, `best_sectors` du classement ; « −0.000 » → « 0.000 ») sont faits et testés, **validés par Cris** (« corrige x3, 7 et 8 ») ; mise en page inchangée. Changelog : ligne Classement de la communauté complétée. X-6 (meilleur tour local sans filtre d'aides) **classé sans suite par Cris** : « un meilleur tour est un meilleur tour », aucune modification.
+- ✅ D-105 falaise des pneus : un seul seuil, 20 % (22 tendre, 18 dur) pour les alertes, le conseil et la courbe de perte. Jeu : courbe chiffrée dans les `.mas`, illisible ; base : 9 tours sur 13 903 sous 45 % de gomme, insuffisant ; valeur retenue = outil de référence (analyse privée). Changelog : ajouté à la ligne « Carburant, énergie et pneus » ; lignes Dégâts et Aides fusionnées pour rester à 22 (la ligne « Page Overlays » d'une autre session faisait 23).
+- ✅ Coach IA, meilleurs secteurs (suite X-8) : `best_sectors` du serveur (tous les pilotes, lui compris) ; un secteur qui est le sien est dit « yours », jamais donné comme objectif (décision de Cris). Serveur ancien : calcul sur les lignes reçues, inchangé. Test : `postrace.suite.ts`.
+- ✅ Typage OK ; `npm test` 35 716 / 0 ; `cargo test` 480 / 0 ; serveur 108 / 0 ; `test:regressions` : 0 réponse changée, 13 anciens tests différents, tous réécrits exprès. Changelog 1.2.1 : 22 lignes (Force G, résultats de course). Rien de commité, pas essayé en piste.
+
+📋 Prochaine étape : vérifier en piste le point de l'overlay Force G en virage.
+
+### 2026-12-19 (audit) — Audit des calculs : corrections
+
+- ✅ Demandes de Cris : « corrige tout et explique moi les decisions à prendre », puis « corrige tout d'une traite ». Rapport : [`docs/audits/AUDIT-2026-12-19-CALCULS.md`](docs/audits/AUDIT-2026-12-19-CALCULS.md).
+- ✅ Unités U-1 à U-8 : « 1 km/h » et « km » d'une vitesse plus pris pour une distance, anecdotes de distance converties une seule fois, axe des graphes en pieds, écart de température sans le +32, gallons reconnus à la voix.
+- ✅ Stratégie C-1 à C-14 : distance restante depuis la position (fraction du tour), arrêts et dernier tour en tours entiers (`lastWholeLap`), énergie automatique sans le tour en cours, niveau visé au stand, relais du plan avec tour de formation et drapeau pendant l'arrêt, perte au stand par défaut, horloge à zéro en course au temps, arrêts des rivaux.
+- ✅ Live L-1 à L-13 (sauf L-7) : chrono du tour en cours depuis la télémétrie, tour pris en route exclu de la conso, borne 40 L, vitesse en norme 3D, delta et rythme sans premier relevé, écarts d'un tour en secondes, rival à moins d'un tour, relais clos à la sortie des stands.
+- ✅ Télémétrie T-1 à T-15 : premier segment partiel exclu du meilleur tour (Rust et TS, `completeLaps`), horloge GPS partagée et distance interpolée (T-3, T-4), fenêtres de virage sans chevauchement, plein gaz cherché 120 m après l'apex, position en classe avec tours sans chrono, blocages sur les 4 roues, déploiement hybride sur une pente de 0,5 s, mini-secteurs autour de la ligne, duel par zones au même tour, phase dominante sans part > 100 %, vitesse mini brute, début de freinage de la référence comme le tour courant, meilleurs secteurs de classe cumulés, 111 320 m par degré partout.
+- ✅ Stats S-1, S-3, S-4, S-6, S-7, S-9, S-11 à S-14 : une seule définition des tours propres (`cleanRegularityLaps`, aussi en Rust `clean_times`), régularité de la page de séance et de la carte sur ces tours, moyenne des 5 sur les tours à 4 chronos, rythme avant/après un conseil sans stand ni tour 1 (`XmlLap::pace`, le meilleur tour du setup garde la règle §3.2), bilan par voiture sur arrivées normales et même tracé, favoris comme le Dashboard, usure du relais avec son premier tour, tri numérique des versions, écart-type ÷(n−1).
+- ✅ Ingénieur I-1 à I-10 : plage de réglage du Coach IA au dernier cran atteignable, écart d'un tour dit en secondes, leader de classe par nom radio, référence alien en rythme de course et classe mappée, sens des écopes de frein aligné sur `setupAudit`, retenue de minute (5 formateurs), duel de secteurs sur l'écart exact, seuil aéro unique, classes de même rang, tour sous la pluie classé contre la pluie. Retraits du score de sécurité additionnés = score.
+- ✅ Serveur X-2, X-4, X-5 : bornes d'envoi dans les conditions de la séance, rang compté avec le temps demandé, 12 semaines de rival terminées.
+- ⏳ Non faits, à décider ou à vérifier : S-2, S-5, S-8, X-1 (décisions du §5) ; X-3, X-6, X-7, X-8 (page Classements et site, verrouillés : à proposer) ; L-7 (signe de la force G), I-11 (`restTop` quand min ≠ 0) et I-12 falaise de la courbe (20 %) contre l'alerte (25 %) : changer la courbe casse 5 tests calibrés, à valider en jeu ; température de frein d'un essieu sans donnée (clé i18n à créer) ; S-10 (deux notions de « meilleur de classe », libellés).
+- ✅ Tests : nouvelle suite `auditCalc.suite.ts` + sections dans `units`, `strategy`, `overlayPit`, `plan`, `pure`, `coach` ; Rust : `best_lap_skips_partial_first_segment`, trou GPS MoTeC, `clean_times`, `pace_laps_skip_start_and_pit`. Anciens tests modifiés, chacun commenté : `lapsToCover` 30 → 29,6 (C-1, l'ancien figeait le bug) ; overlay Tours du relais, relais changé à la sortie des stands (L-12) ; plage « 0–45 » → « 0–44 » (I-1) ; Studio 110,54 → 111,32 m (T-15) ; usure du relais 4 → 5 % (S-12) ; Rust `avg_best_5` 92 → 91 et `None` sans tour à 4 chronos (S-4) ; serveur `top_pct` 40 → 39 avec 26 pilotes (X-4).
+- ✅ Typage OK. `npm test` 35 648 / 0. `cargo test --lib` 477 / 0 (11 ignorés). Serveur 107 / 0. `test:regressions` : 0 réponse changée sur 74 232 questions ; 13 anciens tests différents, tous voulus (8 ci-dessus, 5 de la session ingénieur : D-99 et M-2).
+- ✅ Changelog 1.2.1 : ligne « course au nombre de tours » complétée, 4 lignes (régularité, télémétrie, overlays, classement communautaire), 20 lignes.
+- ⚠️ `avg_best_5`, favoris et régularité des anecdotes : valeurs stockées recalculées au prochain réindexage seulement. Pas essayé en piste. Rien de commité.
+
+📋 Prochaine étape : trancher les 5 décisions du §5 de l'audit (carburant de départ, D-73, version de référence des paliers, définition des abandons, marge de fin de course au temps), puis valider L-1, L-7 et T-3 en jeu.
+
+### 2026-12-19 (ingénieur) — Audit des messages : M-2 à M-10 corrigés
+
+- ✅ Demandes de Cris : « Oui, M-2 et M-3 », puis « corrige tout d'une traite ». Suite donnée dans le rapport (§6 de `AUDIT-2026-12-19-MESSAGES.md`).
+- ✅ M-2 : annonces de fenêtre comptées depuis `lastLap`, le tour de la réponse « quand je rentre ? ». « Ta fenêtre se ferme : rentre au plus tard au tour {{lap}} » (10 langues, 2 tournures) au lieu de « dans N tours » ; « box box » au début du dernier tour qu'on peut boucler (à 90 % du tour avec 1,4 tour, plus de « rentre ce tour » quand la réponse dit le tour suivant).
+- ✅ M-3 : `vBoxBoxEnergy` « Box, box ! Rentre ce tour, énergie critique » quand l'énergie limite (10 langues, préparée d'avance, description de la page Messages).
+- ✅ M-7 : « usure pneus critique » sous la falaise de la gomme (`cliffFor` : 25 %, 23 % en dur, 27 % en tendre) au lieu de 20 %, le seuil du plan « change tes pneus ».
+- ✅ M-8 : « je peux pousser ? » calcule l'économie avec la fraction du tour, comme « combien d'arrêts ? ».
+- ✅ M-9 : ordre vocal « énergie pour finir » et énergie automatique visent le même niveau (tours après la fin de ce tour, réserve du pilote) ; carburant en niveau absolu calé sur ce qu'il restera au box. D-99 complétée (point 5).
+- ✅ M-10 : « un dixième repris » au singulier (`vCornerResolvedOne`, 10 langues, 3 tournures).
+- ✅ M-5 : réglé par le correctif L-4 de la session de l'audit des calculs ; widget Carburant laissé à une marge fixe d'un tour (la réserve n'est pas lue par les overlays, c'est sa valeur par défaut).
+- ✅ Typage OK, `npm test` 35 578 / 0. `test:regressions` : 0 réponse changée sur 74 232 questions. Écarts voulus : énergie courte 30 % (D-99) ; fixture « le box critique reste » (`lastLap` maintenant cohérent avec l'autonomie) ; plafond de préparation des voix relevé de 26 000 à 26 500 caractères (fr à 26 084 avec les nouvelles phrases). Les autres écarts viennent de la session de l'audit des calculs.
+- ✅ Changelog 1.2.1 : ligne « Fenêtre d'arrêt » de l'ingénieur complétée (même tour, « Box box » énergie), pas de nouvelle ligne (thème plein). M-7, M-9, M-10 : journal seulement (D-89).
+- ⚠️ Pas essayé en piste. Paquets de voix préenregistrés à régénérer (nouvelle forme de « se ferme », « box box » énergie, dixième au singulier). Rien de commité.
+
+📋 Prochaine étape : rouler une course courte avec une Hypercar pour entendre « fenêtre ouverte », « se ferme » et « box box, énergie critique », puis régénérer les paquets de voix.
+
+### 2026-12-19 (ingénieur) — Réserve de carburant : un seul verdict (D-99)
+
+- ✅ Décision de Cris, option A : la réserve ne déclenche jamais d'arrêt. **D-99**. Corrige M-1 et M-4 de l'audit des messages.
+- ✅ `finishVerdict` (`strategy.ts`) : il manque (= `pitWindow().required`), sous la réserve, ou assez. Réponse « essence » (`spotter.ts`), réponse énergie (`answers.ts`) et Coach IA (`strategyToText`, appelé avec la réserve et l'énergie dans `live-context.ts`) en dépendent.
+- ✅ Sous la réserve : « Assez pour finir sans t'arrêter, mais sous ta réserve : lève un peu le pied » (clés `live.spFuelTight`, `live.spEnergyTight`, 10 langues, 2 à 3 variantes). Il manque : litres ou énergie à remettre, réserve comprise. Coach IA : verdict sur la ressource limitante, « do NOT call a pit stop » sous la réserve, jamais « retire de l'essence » quand l'énergie limite.
+- ✅ Sonde de l'audit rejouée : « essence ? », « quand je rentre ? » et le Coach IA disent la même chose dans les trois cas.
+- ✅ Typage OK, `npm test` 35 453 / 0 (16 nouveaux, section « Réserve de carburant »). `test:regressions` : 0 réponse changée sur 74 232 questions ; écart voulu : énergie courte dite 30 % au lieu de 25 % (réserve d'un tour comprise, comme les litres). Les autres écarts (`count` au lieu de `n`, overlay Tours du relais, fin de course au temps) viennent de la session de l'audit des calculs.
+- ✅ Changelog 1.2.1 : une ligne stratégie (6 langues), 16 lignes.
+- ⚠️ Pas essayé en piste. Non couverts : widget Carburant (marge fixe d'un tour) et énergie automatique (0,5 tour), M-5 et M-9.
+
+📋 Prochaine étape : M-2 et M-3 (annonces de fenêtre comptées depuis le tour annoncé, variante énergie de « Box box »).
+
+### 2026-12-19 (audit) — Cohérence des messages ingénieur et coach
+
+- ✅ Demande de Cris : audit complémentaire à celui des calculs, pour voir si les messages de l'ingénieur et du coach sont cohérents entre eux. Rapport : [`docs/audits/AUDIT-2026-12-19-MESSAGES.md`](docs/audits/AUDIT-2026-12-19-MESSAGES.md). Aucun fichier de code modifié.
+- ✅ Sonde jetable (hors dépôt) sur les vrais modules et les textes français, rejouée après les correctifs C-1, C-3, C-9 en cours dans une autre session : constats inchangés.
+- ❌ 10 constats, dont 2 graves. M-1 : « Il te faut 1.5 litres de plus pour finir » et « Pas d'arrêt nécessaire » au même instant (la réserve n'est comptée que par la réponse « essence »), et le Coach IA reçoit les deux comme faits « qui font autorité ». M-4 : contexte du Coach IA sans verdict énergie, il peut conseiller de retirer de l'essence quand l'énergie limite.
+- ❌ Aussi : « jusqu'au tour 13 » et « rentre au plus tard dans 2 tours » au même instant (C-9 corrigé dans la réponse, pas dans les annonces) ; « Box, box ! carburant critique » quand c'est l'énergie qui limite ; autonomie en énergie différente entre overlay et radio.
+- ✅ Cohérents : distance à couvrir (une seule source), coach et ingénieur sur le lift and coast, écarts au même tour, pluie, messages critiques jamais filtrés.
+- ⚠️ L-2 (conso d'un tour pris en route) n'est amorti par la table du jeu qu'au-delà de 40 % du tour manqué. Rien essayé en jeu, aucun vrai modèle d'IA interrogé. `npm test` non lancé (aucun code modifié).
+- ⏳ Une décision à prendre : la réserve de carburant doit-elle déclencher la fenêtre d'arrêt, ou seulement la réponse ?
+
+📋 Prochaine étape : trancher la réserve, puis M-1 et M-4 (un seul verdict essence et énergie), puis M-2 et M-3 avant de publier C-1 et C-9.
+
+### 2026-12-19 (nouveautés) — 1.2.1 : lignes des corrections de l'audit
+
+- ✅ Demande de Cris : « créé les messages audit qui manque pour la 1.2.1 ». Deux corrections au changelog 1.2.1 (6 langues) : course au nombre de tours, tour en cours plus compté en entier, plus de faux « Box box » (C-1) ; arrêts restants et « rentre au plus tard au tour N » en tours entiers (C-3, C-9). 15 lignes, stratégie 3, ingénieur 4.
+- ✅ Écartés, règle D-98 : U-1 à U-8 et L-13, défauts de l'impérial seul, nouveau en 1.2.1, jamais vus en 1.2.0. C-2 pas encore corrigé, donc pas listé.
+- ✅ Typage OK. `npm test` 35 399 / 1 : `overlayExtras — course aux tours : inchangée` attend `[30,30]`, reçoit `[30,29.6]`. Effet voulu du correctif C-1 (autre session, `strategy.ts`), test à mettre à jour par elle ; rien à voir avec le changelog.
+- ⚠️ Rien de commité.
+- ✅ Cris précisait en fait les messages audio : seuls sont générés ceux dits avant l'installation de Derek ou Nina et ceux de la visite guidée (`public/voice/onboarding/`), pas de paquets de phrases (trop gros). Relevé `voice-pack/build.mjs --onboarding` sans clé, 10 langues : 29 pistes par langue, toutes à jour avec les textes actuels, 0 à générer, aucun fichier touché. Extraits « Écouter » déjà refaits avec les voix de la 1.2 (entrée du 18/12).
+
+📋 Prochaine étape : ajuster le test `overlayExtras` à C-1, puis ajouter une ligne pour C-2 une fois corrigé. Relancer le relevé des voix de l'assistant si un texte du premier lancement ou de la visite change.
+
+### 2026-12-19 (nouveautés) — 1.2.1 : petite page des corrections, merci à la communauté (D-98)
+
+- ✅ Demande de Cris : les joueurs déjà en 1.2.0 voient, au passage en 1.2.1, une petite page avec les corrections seules ; les autres gardent la page de la 1.2.0 telle quelle. « On ajoute merci aux pilotes de la communauté pour leur aide. »
+- ✅ **D-98** : entrée du journal marquée `patch` ; `pendingEntries` écarte les correctives pour qui a une version complète à voir, `fixesDigest` et `FixesBlock` (`WhatsNewModal.tsx`) montrent les corrections en entier, le merci, puis « Et aussi : 6 ajouts · 1 changement ». Titre « LMU Stats Viewer 1.2.1 · les corrections » et merci en 10 langues.
+- ✅ Changelog 1.2.1 : trois corrections ajoutées aux trois existantes (6 langues) : overlay Dégâts (carrosserie multipliée par 100), overlay Aides (textes des crans sans la page Live), Débrief (arrêts enchaînés comptés en double). 13 lignes.
+- ✅ Écartés de la liste : défauts des seules nouveautés de la 1.2.1 (gallons en impérial, usure de la communauté en retard, moyenne de conso dans l'envoi), jamais vus en 1.2.0.
+- ✅ Typage OK, `npm test` 35 366 / 0 (16 nouveaux : 1.2.0 → 1.2.1, deux correctives, venu de la 1.0.10, d'une bêta, dernière vue inconnue). Fenêtre vue au navigateur par une page d'aperçu temporaire (retirée) : 1.2.1 en français et en allemand, 1.2.0 inchangée, aucune erreur.
+- ⚠️ `test:regressions` : 0 réponse changée ; 2 anciens tests `radio.fuelEnergy` en écart (`count` au lieu de `n`), dus aux modifications en cours d'une autre session (`answers.ts`, `spotter.ts`), pas à ce travail.
+- ⚠️ Pas vu dans l'app elle-même au lancement réel d'une 1.2.1 (la version est encore 1.2.0). Rien de commité.
+
+📋 Prochaine étape : au passage en 1.2.1, lancer l'app avec « dernière version vue » = 1.2.0 et vérifier la petite page.
+
+### 2026-12-19 — Audit des modes de calcul
+
+- ✅ Demande de Cris. Sept passes de lecture (statistiques, unités, carburant et stratégie, live, télémétrie et coach, ingénieur et setups, serveur et site). Rapport : [`docs/audits/AUDIT-2026-12-19-CALCULS.md`](docs/audits/AUDIT-2026-12-19-CALCULS.md). Aucun fichier de code modifié.
+- ✅ Typage OK, `npm test` 35 280 / 0. `cargo test` et `test:regressions` non lancés.
+- ✅ Justes : règles §3.2 à 3.7, facteurs de conversion, structures de la mémoire partagée, médianes, D-57, D-69, D-92, D-93, D-96.
+- ❌ 85 constats, dont 13 graves : faux « Box box » en fin de course au nombre de tours, énergie automatique trop basse au dernier arrêt, tour pris en route compté comme un tour complet (conso, delta, taux), meilleur tour de télémétrie pris sur un segment partiel, régularité faussée par les tours de stand, carburant de départ à 50 % en ligne, « km/h » changé en « mi/h » sans conversion, paliers calés sur un seul pilote après un patch.
+- ⚠️ Un seul constat relu après les passes (`strategy.ts`, course au nombre de tours). Rien essayé en jeu. Cinq décisions à prendre (§5 du rapport).
+- ⏳ Aucune correction faite.
+
+📋 Prochaine étape : corriger C-1 et C-2 (stratégie), puis les défauts d'unités U-1 à U-4 avant de publier D-97.
+
 ### 2026-12-18 (app) — Métrique ou impérial partout (D-97)
 
 - ✅ Demande de Cris, d'après un joueur. Configuration › Affichage : deux réglages comme dans LMU, vitesse (km/h, mph) et unités (métrique, impérial), « Comme dans LMU » par défaut, lus en direct dans le jeu et affichés en vert. Pages, overlays, widgets OBS/VR, régie tablette, saisies de la Stratégie, notes de piste, radio (10 langues), ordres au stand et Coach IA.
@@ -14,6 +205,7 @@
 - ❌ Textes des crans (« 50kW », « P4 ») absents sans la page Live : le maximum du garage est un cran trop haut, pris en compte. Textes vus en jeu (Alpine A424, Bahreïn).
 - ✅ Unité de charge passée en % dans LMU : l'overlay montrait encore « 50kW » et « 170kW », voiture à l'arrêt. Après un retour au garage, LMU envoie toujours `50kW` / `170kW` (`getPlayerGarageData`) avec `GAMEOPT_kw` = Percentage : l'app montre bien ce que le jeu donne. Pareil dans une nouvelle séance : LMU envoie ces textes en kW quel que soit le réglage. On garde les kW.
 - ✅ Questions rejouées sans le jeu, en métrique et en impérial (FR, EN) : « Il te faut 7.4 gallons de plus pour finir » pour 28.2 litres, dégâts sans pourcentage. Pas encore essayé en piste en impérial ; libellés du menu des stands en gallons non observés.
+- ✅ « marge 1 tours » corrigé en « marge 1 tour » : singulier et pluriel (carburant, énergie, « pour 20 tours ») dans les dix langues.
 - ✅ Nouvelle suite `units.suite.ts` : phrases des dix langues, gallons, voix assemblée, texte envoyé à l'IA.
 - ✅ Vu au navigateur : bascule en direct de cinq widgets, champs de la Stratégie (0,85 gal saisi = 3,218 L gardés), ligne « Unités » de la Configuration.
 - ⚠️ Pas essayé en piste, ni la télémétrie, le Live et la régie tablette à l'écran. Libellés du menu des stands en gallons non observés dans le jeu.
@@ -30,8 +222,9 @@
 - ⚠️ Ordre de grandeur : doubles téléchargements et versions anciennes gardées ne se voient pas.
 - ✅ Demandes de Cris : un clic sur une barre de « Version de l'app » ou « Dernière visite » affiche ses joueurs dans la liste (nouveau filtre « Dernière visite », bouton « Tout afficher ») ; pas de temps « Année » (`periods.year`, 10 ans au plus). `cris.js?v=3`, `cris.css?v=2`.
 - ℹ️ « Téléchargements par version » n'est pas cliquable : GitHub ne dit pas qui télécharge.
+- ✅ Poussé (`1daafc4`, `e29f2ca`) et déployé (18/12 23:14, API « healthy ») depuis une copie propre du commit : les modifications non commitées de `community/` (zones de freinage, migration) ne sont pas parties.
 
-📋 Prochaine étape : pousser et déployer le site, après accord de Cris.
+📋 Prochaine étape : Cris regarde `/cris` avec sa connexion Steam.
 
 ### 2026-12-18 (site et app) — Zones de freinage de la communauté (D-96)
 

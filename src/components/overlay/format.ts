@@ -80,12 +80,14 @@ export function computeFuelToFinish(
   tel: LiveData["telemetry"],
   lapsBehind = 0,
   standings: LiveData["standings"] = [],
-): { lapsLeft: number; fuelNeeded: number; fuelToAdd: number } | null {
+): { lapsLeft: number; toCover: number; fuelNeeded: number; fuelToAdd: number } | null {
   const s = computeStrategy(sc, player, tel, lapsBehind, standings);
   if (!s || s.sessionLapsLeft == null || s.fuelNeeded == null || s.fuelToAdd == null)
     return null;
   return {
     lapsLeft: s.sessionLapsLeft,
+    // Distance à couvrir depuis la place en piste (marge comprise au temps) : celle de « À ajouter ».
+    toCover: s.lapsToCover ?? s.sessionLapsLeft,
     fuelNeeded: s.fuelNeeded,
     fuelToAdd: s.fuelToAdd,
   };

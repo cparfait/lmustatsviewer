@@ -1,3 +1,4 @@
+import { AERO_CLEAR } from "@/lib/lmuRest";
 /**
  * Verdict après un contact (module pur, horloge en paramètre).
  *
@@ -18,9 +19,13 @@ export const VERDICT_MAX_S = 12;
 export const VERDICT_COOLDOWN_S = 30;
 /** Carrosserie : hausse minimale (points, 0-100) ; un cran d'une zone vaut 6,25. */
 export const DENT_MIN = 1;
-/** Aéro : hausse minimale, et hausse sérieuse (échelle du jeu). */
+/** Aéro : hausse minimale (échelle du jeu). */
 export const AERO_MIN = 0.02;
-export const AERO_HEAVY = 0.1;
+/**
+ * Aéro sérieusement touchée : le même seuil de niveau que la phrase radio (`AERO_CLEAR`).
+ * Une hausse de 0,1 donnait « contact sérieux » puis « aéro légèrement touchée » (audit I-8).
+ */
+export const AERO_HEAVY = AERO_CLEAR;
 
 export interface DamageState {
   /** Carrosserie (0-100, mémoire partagée). */
@@ -92,7 +97,7 @@ export class ContactVerdict {
     const newSusp = (s.suspension ?? []).filter((i) => !(b.suspension ?? []).includes(i)).length;
     const aeroUp = s.aero != null && b.aero != null ? s.aero - b.aero : 0;
     const dentUp = s.dent - b.dent;
-    const heavy = s.wheels > b.wheels || newSusp > 0 || aeroUp >= AERO_HEAVY || dentUp > 10;
+    const heavy = s.wheels > b.wheels || newSusp > 0 || (aeroUp >= AERO_MIN && (s.aero ?? 0) >= AERO_HEAVY) || dentUp > 10;
     const light = dentUp >= DENT_MIN || aeroUp >= AERO_MIN;
     if (!heavy && !light && !known && nowS - this.firstAt < VERDICT_MAX_S) return null;
     const alerted = this.alerted;

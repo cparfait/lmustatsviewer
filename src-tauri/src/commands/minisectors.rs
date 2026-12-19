@@ -61,6 +61,10 @@ impl MiniSectors {
         let zl = self.zone_len();
         let lap = self.lap_len;
         let car = self.cars.entry(id).or_insert_with(|| Car { times: vec![0.0; zones], ..Default::default() });
+        // Distance légèrement négative juste avant la ligne : encore la fin du tour. La rejeter
+        // effaçait la mesure, et la première et la dernière zone n'étaient jamais mises à jour
+        // (audit 2026-12-19, T-9).
+        let lap_dist = if lap_dist < 0.0 && lap_dist > -MAX_STEP_M { lap_dist + lap } else { lap_dist };
         if !valid || !(0.0..=lap).contains(&lap_dist) {
             car.last = None;
             car.entry = None;

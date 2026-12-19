@@ -15,7 +15,11 @@ import type { LiveData } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import type { Intent } from "@/lib/spotterCommands";
 import { buildRivalInfo } from "@/lib/rival";
-import { computeStrategy, fuelToEnd, paceLapTime, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
+import { computeStrategy, finishVerdict, fuelRangeLaps, paceLapTime, lapsBehindLeader, raceLapsLeft } from "@/lib/strategy";
+import { VariantPicker } from "@/lib/engineer/variants";
+
+/** Formulations tournantes des réponses à plusieurs variantes. */
+const picker = new VariantPicker();
 import { scopedPosition, type ScopedPosition } from "@/lib/livePosition";
 import { radioClass } from "@/lib/engineer/text";
 import { lapVoiceText } from "@/lib/lapVoiceText";
@@ -29,8 +33,10 @@ const RIVAL_MAX_GAP = 3;
  *  parlée localisée (`vMinOne`) — en français le TTS disait « un minute ». */
 export function lapVoice(s: number, t: Tr): string {
   if (!s || s <= 0 || !isFinite(s)) return "";
-  const m = Math.floor(s / 60);
-  const sec = (s - m * 60).toFixed(3);
+  // Millièmes arrondis avant les minutes : 59,9996 s disait « 60.000 secondes » (audit I-6).
+  const ms = Math.round(s * 1000);
+  const m = Math.floor(ms / 60000);
+  const sec = ((ms % 60000) / 1000).toFixed(3);
   return lapVoiceText(m, sec, t as never);
 }
 
@@ -215,14 +221,15 @@ export function buildAnswer(
     }
 
     case "fuel": {
-      // « Carburant pour finir » avec réserve si les tours restants sont connus (T13 #157),
-      // sinon repli sur l'autonomie brute (tours d'essence).
+      // « Carburant pour finir » (D-99) : même verdict que la fenêtre d'arrêt. Il manque
+      // → litres à remettre, réserve comprise ; sous la réserve → ça passe sans arrêt,
+      // lever le pied ; sinon la marge. Repli sur l'autonomie brute (tours d'essence).
       const strat = computeStrategy(sc, p, data.telemetry, lapsBehindLeader(data), data.standings);
-      const fte = strat ? fuelToEnd(strat, fuelReserveLaps) : null;
-      if (fte) {
-        return fte.toAdd > 0.1
-          ? t("live.spFuelShort", { n: fte.toAdd.toFixed(1) })
-          : t("live.spFuelToEnd", { n: Math.max(0, Math.floor(fte.marginLaps)) });
+      const v = strat ? finishVerdict(fuelRangeLaps(strat), strat.lapsToCover, fuelReserveLaps, strat.finishMarginLaps) : null;
+      if (strat && v) {
+        if (v.kind === "short") return t("live.spFuelShort", { n: (v.toReserveLaps * strat.fuelPerLap).toFixed(1) });
+        if (v.kind === "tight") return picker.pick("live.spFuelTight", t("live.spFuelTight"));
+        return t("live.spFuelToEnd", { count: Math.max(0, Math.floor(v.marginLaps)) });
       }
       const fuelLaps = data.telemetry?.fuel_laps_remaining ?? 0;
       return fuelLaps > 0

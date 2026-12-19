@@ -17,6 +17,11 @@ export interface CareerFilter {
 }
 
 export const isFinished = (r: CareerRace) => /finished/i.test(r.finish_status);
+/**
+ * Abandon = statut « DNF » du jeu seul (D-102), comme le profil (`queries.rs`). Une
+ * disqualification, un changement de pilote ou une course sans statut n'en sont pas.
+ */
+export const isDnf = (r: CareerRace) => r.finish_status === "DNF";
 
 export function filterRaces(races: CareerRace[], f: CareerFilter): CareerRace[] {
   return races.filter(
@@ -105,7 +110,7 @@ export type Recurring = { kind: "dnf"; share: number } | { kind: "lostPlaces"; s
 
 export function recurring(races: CareerRace[]): Recurring | null {
   if (races.length < RECURRING_MIN_RACES) return null;
-  const dnf = races.filter((r) => !isFinished(r)).length / races.length;
+  const dnf = races.filter(isDnf).length / races.length;
   if (dnf >= RECURRING_SHARE) return { kind: "dnf", share: dnf };
   const fin = races.filter((r) => isFinished(r) && r.class_grid_pos > 0 && r.class_position > 0);
   if (fin.length >= RECURRING_MIN_RACES) {

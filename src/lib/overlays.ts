@@ -355,6 +355,10 @@ export const OVERLAY_DEFS: OverlayDef[] = [
       { key: "peak" },
       { key: "inputs" },
       { key: "values" },
+      // Point du cercle dans le sens de la force ressentie (freinage en haut, virage à
+      // gauche → à droite), comme un G-mètre de tableau de bord. Décoché : sens de
+      // l'accélération de la voiture (diagramme G-G de télémétrie).
+      { key: "feltForce", default: true },
     ],
   },
   {

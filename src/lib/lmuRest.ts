@@ -444,7 +444,10 @@ export function garageBoundsText(bounds: RestSettingBound[] | null, max = 60): s
     .slice(0, max)
     .map((b) => {
       const name = b.key.replace(/^(VM|WM)_/, "");
-      return `${name}: step ${Math.round(b.value)} in ${Math.round(b.min)}–${Math.round(b.max)}${b.text ? ` (${b.text})` : ""}`;
+      // Dernier cran atteignable : `max` du jeu est un cran de trop quand la plage part de 0
+      // (même règle que `restTop` de l'assistant de setup, audit 2026-12-19 I-1).
+      const top = b.min === 0 ? b.max - 1 : b.max;
+      return `${name}: step ${Math.round(b.value)} in ${Math.round(b.min)}–${Math.round(top)}${b.text ? ` (${b.text})` : ""}`;
     });
   if (!rows.length) return null;
   return [

@@ -352,7 +352,8 @@ export function run(): void {
       { key: "VM_BRAKE_BALANCE", value: 14, min: 0, max: 45, text: "53.7:46.3" },
       { key: "VM_ANTILOCK_BRAKES", value: 0, min: 0, max: 1, text: "N/A" },
     ]);
-    ok(!!txt && txt.includes("BRAKE_BALANCE: step 14 in 0–45 (53.7:46.3)"), "plage lisible");
+    // Audit 2026-12-19 (I-1) : 46 crans de 0 à 45 → dernier cran 44 (`restTop`), plus 45.
+    ok(!!txt && txt.includes("BRAKE_BALANCE: step 14 in 0–44 (53.7:46.3)"), "plage lisible, dernier cran atteignable");
     ok(!!txt && !txt.includes("ANTILOCK"), "réglage non ajustable omis");
   }
   ok(isSetupQuestion("je règle quoi sur l'aileron ?"), "question de réglage (FR)");

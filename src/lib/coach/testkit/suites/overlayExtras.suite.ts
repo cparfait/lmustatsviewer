@@ -222,7 +222,8 @@ export function run(): void {
     const solo = car({ position: 1, is_player: true, lap_dist: 300, last_lap_time: 100.1, best_lap_time: 100.1 });
     eq(strat(260, [solo])?.sessionLapsLeft, 3, "je suis leader : lignes à 70, 170, 270 → 3 tours");
     eq(strat(260, [])?.sessionLapsLeft, 4, "positions inconnues : ancien calcul prudent");
-    eq([strat(260, [leader, me], { max_laps: 30 })?.sessionLapsLeft, strat(260, [leader, me], { max_laps: 30 })?.lapsToCover], [30, 30], "course aux tours : inchangée");
+    // Course aux tours : 30 passages, mais 0,4 tour déjà fait — la distance part d'ici (audit 2026-12-19, C-1).
+    eq([strat(260, [leader, me], { max_laps: 30 })?.sessionLapsLeft, strat(260, [leader, me], { max_laps: 30 })?.lapsToCover], [30, 29.6], "course aux tours : distance depuis la place en piste");
     eq(finishEstimate({ session: { ...session, max_laps: 30 }, standings: [leader, me], telemetry: tel }), null, "course aux tours : rien");
     eq(finishEstimate({ session: { ...session, session: 5 }, standings: [leader, me], telemetry: tel }), null, "qualif : rien");
   }

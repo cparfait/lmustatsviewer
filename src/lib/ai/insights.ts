@@ -51,7 +51,7 @@ export function buildTyreInsights(data: LiveData): string {
     bal.push(leftAvg > rightAvg ? "left side hotter" : "right side hotter");
   if (spread >= 12)
     bal.push(
-      `hottest ${W[hottest]} (+${(temps[hottest] - avg).toFixed(0)} vs avg), coldest ${W[coldest]}`,
+      `hottest ${W[hottest]} (+${(temps[hottest] - avg).toFixed(0)}°C vs avg), coldest ${W[coldest]}`,
     );
   lines.push(
     bal.length ? `Temp balance: ${bal.join("; ")}.` : "Temp balance: even.",

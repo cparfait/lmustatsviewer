@@ -812,7 +812,8 @@ pub(crate) fn sessions_list(
              r.progression {dir}"
         ),
         "Pitstops" => format!("ORDER BY r.pitstops {dir}"),
-        "GameVersion" => format!("ORDER BY s.game_version {dir}"),
+        // Tri numérique, comme le filtre : « 1.10 » après « 1.9 » (audit S-14).
+        "GameVersion" => format!("ORDER BY CAST(s.game_version AS REAL) {dir}, s.game_version {dir}"),
         "Class" => format!("ORDER BY {} {dir}", class_order_sql("r.car_class")),
         _ => format!("ORDER BY s.event_id {dir}"),
     };

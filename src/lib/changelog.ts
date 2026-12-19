@@ -37,6 +37,9 @@ export interface ChangelogEntry {
   date: string;
   /** Version encore en développement (badge distinct). */
   dev?: boolean;
+  /** Version corrective (D-98) : la fenêtre des nouveautés n'en montre que les corrections, et
+   *  seulement au joueur déjà passé par la version complète qui précède ; les autres voient celle-ci. */
+  patch?: boolean;
   /** Entrée déjà traduite dans les langues de l'app → masque le bouton « Traduire ». */
   localized?: boolean;
   /** Titre court de la version (« La radio au bon moment »), en tête de la fenêtre
@@ -72,8 +75,9 @@ export { APP_VERSION } from "./appVersion";
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "1.2.1",
-    date: "2026-12-18",
-    dev: true,
+    date: "2026-12-19",
+    dev: false,
+    patch: true,
     localized: true,
     headline: {
       en: "Good figures from the first lap",
@@ -120,12 +124,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Corner names: the engineer says the real name (Tosa, Arnage…), or the number if there is none. Ask him about a corner by name or number.",
-              fr: "Noms de virages : l'ingénieur dit le vrai nom (Tosa, Arnage…), sinon le numéro. Interroge-le sur un virage par son nom ou son numéro.",
-              es: "Nombres de curvas: el ingeniero dice el nombre real (Tosa, Arnage…) o, si no hay, el número. Pregúntale por nombre o por número.",
-              de: "Kurvennamen: Der Ingenieur nennt den echten Namen (Tosa, Arnage…), sonst die Nummer. Frag ihn nach Name oder Nummer.",
-              it: "Nomi delle curve: l'ingegnere dice il nome vero (Tosa, Arnage…), altrimenti il numero. Chiedigli di una curva per nome o numero.",
-              pt: "Nomes das curvas: o engenheiro diz o nome real (Tosa, Arnage…) ou, se não houver, o número. Pergunte pelo nome ou pelo número.",
+              en: "Corner names: Tosa, Arnage… else the number. “Where am I losing?” now gives the cause and says when traffic hides it. Also understood: “who’s that ahead”, “quiet until further notice”.",
+              fr: "Noms de virages : Tosa, Arnage… sinon le numéro. « Où je perds ? » donne la cause et dit si c'est le trafic. Compris aussi : « c'est qui devant », « silence jusqu'à nouvel ordre ».",
+              es: "Nombres de curvas: Tosa, Arnage… o el número. «¿Dónde pierdo?» da la causa y avisa si es el tráfico. También entiende «quién es el de delante», «silencio hasta nuevo aviso».",
+              de: "Kurvennamen: Tosa, Arnage… sonst die Nummer. „Wo verliere ich?“ nennt die Ursache und sagt, wenn der Verkehr stört. Neu verstanden: „wer ist das vor mir“, „Ruhe bis auf Weiteres“.",
+              it: "Nomi delle curve: Tosa, Arnage… altrimenti il numero. «Dove perdo?» dà la causa e dice se è il traffico. Capisce anche «chi è quello davanti», «silenzio fino a nuovo ordine».",
+              pt: "Nomes das curvas: Tosa, Arnage… ou o número. “Onde eu perco?” dá a causa e avisa se é o tráfego. Também entende “quem é esse na frente”, “silêncio até nova ordem”.",
             },
           },
           {
@@ -142,12 +146,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "Fuel, energy and tyre questions answered from the first lap: your practice, else the community, and the engineer says which.",
-              fr: "Carburant, énergie et pneus : l'ingénieur répond dès le premier tour avec tes essais, sinon la communauté, et dit d'où vient le chiffre.",
-              es: "Combustible, energía y neumáticos: respuesta desde la primera vuelta con tus entrenos o la comunidad, y el ingeniero dice cuál.",
-              de: "Sprit, Energie und Reifen: Antworten ab der ersten Runde aus deinem Training, sonst aus der Community, und der Ingenieur sagt, woher.",
-              it: "Carburante, energia e gomme: risposta dal primo giro con le tue prove, altrimenti la community, e l'ingegnere dice la fonte.",
-              pt: "Combustível, energia e pneus: resposta desde a primeira volta com seus treinos ou a comunidade, e o engenheiro diz a origem.",
+              en: "Fuel, energy and tyre questions answered from the first lap: your practice, else the community, and the engineer says which. One tyre cliff everywhere: 20 % (22 soft, 18 hard).",
+              fr: "Carburant, énergie et pneus : l'ingénieur répond dès le premier tour avec tes essais, sinon la communauté, et dit d'où vient le chiffre. Falaise des pneus unique : 20 % (22 tendre, 18 dur).",
+              es: "Combustible, energía y neumáticos: respuesta desde la primera vuelta con tus entrenos o la comunidad, y el ingeniero dice cuál. Límite de neumático único: 20 % (22 blando, 18 duro).",
+              de: "Sprit, Energie und Reifen: Antworten ab der ersten Runde aus deinem Training, sonst aus der Community, und der Ingenieur sagt, woher. Eine Reifenklippe: 20 % (22 weich, 18 hart).",
+              it: "Carburante, energia e gomme: risposta dal primo giro con le tue prove, altrimenti la community, e l'ingegnere dice la fonte. Un solo limite gomme: 20 % (22 morbida, 18 dura).",
+              pt: "Combustível, energia e pneus: resposta desde a primeira volta com seus treinos ou a comunidade, e o engenheiro diz a origem. Um só limite de pneu: 20 % (22 macio, 18 duro).",
             },
           },
           {
@@ -159,6 +163,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "KI-Coach nach dem Rennen, bei aktivem Teilen: Verbrauch, Reifenverschleiß und Stopps im Vergleich mit anderen Fahrern im gleichen Auto.",
               it: "Coach IA dopo la gara, se condividi: consumi, usura e soste confrontati con gli altri piloti sulla stessa auto.",
               pt: "Coach IA após a corrida, se você compartilha: seu consumo, desgaste e paradas comparados com outros pilotos no mesmo carro.",
+            },
+          },
+          {
+            theme: "setups",
+            text: {
+              en: "Setup trials: after a setup change in practice, the engineer says if it is faster on your best laps, with the effect on the car (bottoming, kerb bounce). Ask \"is the new setup better?\".",
+              fr: "Essais de réglage : après un changement de setup en essais, l'ingénieur dit si c'est mieux sur tes meilleurs tours, avec l'effet sur la voiture (talonnage, rebonds). « Le réglage marche ? »",
+              es: "Pruebas de reglaje: tras un cambio de setup en entrenos, el ingeniero dice si vas más rápido en tus mejores vueltas, con el efecto en el coche (toques, rebotes). «¿El reglaje funciona?»",
+              de: "Setup-Tests: Nach einer Setup-Änderung im Training sagt der Ingenieur, ob deine besten Runden schneller sind, mit dem Effekt (Aufsetzen, Springen). „Ist das neue Setup besser?“",
+              it: "Prove di setup: dopo un cambio di setup in prova, l'ingegnere dice se vai più forte sui giri migliori, con l'effetto sull'auto (tocchi a terra, rimbalzi). «Il nuovo setup funziona?»",
+              pt: "Testes de acerto: após mudar o setup no treino, o engenheiro diz se ficou mais rápido nas melhores voltas, com o efeito no carro (toques no chão, pulos). «O novo acerto é melhor?»",
             },
           },
         ],
@@ -175,6 +190,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Setups teilen: aktiv, sobald das Ranglisten-Teilen aktiv ist, ohne eigenen Schalter. Nichts wird ohne deinen Klick auf Teilen veröffentlicht.",
               it: "Condivisione setup: attiva appena lo è la classifica condivisa, senza opzione a parte. Nulla parte senza il tuo clic su Condividi.",
               pt: "Compartilhar setups: ativo assim que o ranking compartilhado estiver, sem opção separada. Nada é publicado sem seu clique em Compartilhar.",
+            },
+          },
+          {
+            theme: "overlays",
+            text: {
+              en: "Overlays page: the toolbar (filters, profile, Appearance, Place on screen) stays at the top while you scroll.",
+              fr: "Page Overlays : la barre d'outils (filtres, profil, Apparence, Placer à l'écran) reste en haut quand tu fais défiler.",
+              es: "Página Overlays: la barra de herramientas (filtros, perfil, Apariencia, Colocar en pantalla) se queda arriba al desplazarte.",
+              de: "Overlays-Seite: Die Werkzeugleiste (Filter, Profil, Aussehen, Auf dem Bildschirm platzieren) bleibt beim Scrollen oben.",
+              it: "Pagina Overlay: la barra strumenti (filtri, profilo, Aspetto, Posiziona sullo schermo) resta in alto quando scorri.",
+              pt: "Página Overlays: a barra de ferramentas (filtros, perfil, Aparência, Posicionar na tela) fica no topo ao rolar.",
             },
           },
         ],
@@ -213,6 +239,116 @@ export const CHANGELOG: ChangelogEntry[] = [
               de: "Boxenverlust: aus deinen früheren Rennen auf der Strecke bekannt, dann bei jedem Stopp gelernt, auch direkt hintereinander.",
               it: "Perdita ai box: nota dalle tue gare passate sul circuito, poi appresa a ogni sosta, anche consecutive.",
               pt: "Perda no pit: conhecida pelas suas corridas anteriores na pista e aprendida em cada parada, mesmo seguidas.",
+            },
+          },
+          {
+            theme: "strategy",
+            text: {
+              en: "Lap-count races: the lap in progress no longer counts in full for fuel, auto energy or pit stops, so no false “Box box” near the end.",
+              fr: "Course au nombre de tours : le tour en cours ne compte plus en entier, ni pour l'essence, ni pour l'énergie automatique, ni pour les arrêts. Plus de faux « Box box ».",
+              es: "Carreras por vueltas: la vuelta en curso ya no cuenta entera para gasolina, energía automática ni paradas. Sin falso «Box box» al final.",
+              de: "Rennen nach Runden: Die laufende Runde zählt nicht mehr ganz für Sprit, Auto-Energie und Stopps. Kein falsches „Box box“ kurz vor Schluss.",
+              it: "Gare a giri: il giro in corso non conta più intero per benzina, energia automatica e soste. Niente falso «Box box» nel finale.",
+              pt: "Corridas por voltas: a volta em andamento não conta mais inteira para combustível, energia automática e paradas. Sem falso “Box box” no final.",
+            },
+          },
+          {
+            theme: "strategy",
+            text: {
+              en: "Fuel: no more “you need X litres” while no stop is needed. Below your reserve, the engineer says it makes it and to lift. The AI Coach now judges energy too.",
+              fr: "Carburant : plus de « il te faut X litres » quand aucun arrêt n'est nécessaire. Sous ta réserve, l'ingénieur dit que ça passe et de lever le pied. Le Coach IA juge aussi l'énergie.",
+              es: "Combustible: ya no dice «te faltan X litros» si no hace falta parar. Bajo tu reserva, el ingeniero dice que llegas y que levantes. El Coach IA juzga también la energía.",
+              de: "Sprit: kein „dir fehlen X Liter“ mehr, wenn kein Stopp nötig ist. Unter deiner Reserve sagt der Ingenieur, dass es reicht, und lupfen. Der KI-Coach prüft auch die Energie.",
+              it: "Carburante: niente più «ti servono X litri» se non serve fermarsi. Sotto la riserva, l'ingegnere dice che arrivi e di alzare il piede. Il Coach IA valuta anche l'energia.",
+              pt: "Combustível: não diz mais “faltam X litros” quando não é preciso parar. Abaixo da reserva, o engenheiro diz que dá e para aliviar. O Coach IA avalia também a energia.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "Pit window: stops left and last lap counted in whole laps, calls and answers give the same lap, and “Box box” says energy when energy is short.",
+              fr: "Fenêtre d'arrêt : arrêts restants et dernier tour en tours entiers, annonces et réponses sur le même tour, et « Box box » dit « énergie » quand c'est elle qui manque.",
+              es: "Ventana de parada: paradas restantes y última vuelta en vueltas enteras, avisos y respuestas con la misma vuelta, y «Box box» dice energía cuando falta energía.",
+              de: "Boxenfenster: verbleibende Stopps und letzte Runde in ganzen Runden, Ansagen und Antworten mit derselben Runde, und „Box box“ nennt die Energie, wenn sie fehlt.",
+              it: "Finestra di sosta: soste rimanenti e ultimo giro in giri interi, avvisi e risposte con lo stesso giro, e «Box box» dice energia quando manca l'energia.",
+              pt: "Janela de pit: paradas restantes e última volta em voltas inteiras, avisos e respostas com a mesma volta, e “Box box” diz energia quando falta energia.",
+            },
+          },
+          {
+            theme: "overlays",
+            text: {
+              en: "Damage and Aids overlays: bodywork damage is no longer 100 times too high (AI Coach too), and step labels (“50kW”, “P4”) show without opening the Live page.",
+              fr: "Overlays Dégâts et Aides : la carrosserie n'est plus multipliée par 100 (Coach IA aussi), et les textes des crans (« 50kW », « P4 ») s'affichent sans ouvrir la page Live.",
+              es: "Overlays Daños y Ayudas: la carrocería ya no sale multiplicada por 100 (Coach IA también) y los textos de los pasos («50kW», «P4») aparecen sin abrir la página Live.",
+              de: "Overlays Schaden und Hilfen: Karosserieschaden nicht mehr 100-fach zu hoch (auch im KI-Coach), Stufentexte („50kW“, „P4“) ohne die Live-Seite zu öffnen.",
+              it: "Overlay Danni e Aiuti: la carrozzeria non è più moltiplicata per 100 (anche nel Coach IA) e i testi dei livelli («50kW», «P4») compaiono senza aprire la pagina Live.",
+              pt: "Overlays Danos e Ajudas: a carroceria não aparece mais multiplicada por 100 (Coach IA também) e os textos dos níveis (“50kW”, “P4”) aparecem sem abrir a página Live.",
+            },
+          },
+          {
+            theme: "sessions",
+            text: {
+              en: "Debrief: back-to-back stops no longer counted twice, a stop with no lap time measured. Consistency on clean laps only, the same everywhere (session, share card, career facts).",
+              fr: "Débrief : arrêts enchaînés plus comptés en double, arrêt sans temps de tour mesuré. Régularité sur les tours propres seuls, la même partout (séance, carte partagée, anecdotes).",
+              es: "Debrief: paradas seguidas ya no cuentan doble, y se mide una parada sin tiempo de vuelta. Regularidad solo con vueltas limpias, la misma en todas partes (sesión, tarjeta, anécdotas).",
+              de: "Debrief: Stopps direkt hintereinander zählen nicht doppelt, Stopp ohne Rundenzeit gemessen. Konstanz nur aus sauberen Runden, überall gleich (Sitzung, Teilen-Karte, Karriere-Fakten).",
+              it: "Debrief: soste consecutive non più contate due volte, sosta senza tempo misurata. Costanza solo sui giri puliti, uguale ovunque (sessione, scheda condivisa, curiosità).",
+              pt: "Debriefing: paradas seguidas não contam mais em dobro, parada sem tempo de volta medida. Regularidade só nas voltas limpas, a mesma em todo lugar (sessão, cartão, curiosidades).",
+            },
+          },
+          {
+            theme: "telemetry",
+            text: {
+              en: "Telemetry: a partial lap at the start of a recording no longer passes for the best lap. Distances and curves line up, lockups seen on all four wheels.",
+              fr: "Télémétrie : un bout de tour au début de l'enregistrement ne passe plus pour le meilleur tour. Distances et courbes alignées, blocages vus sur les 4 roues.",
+              es: "Telemetría: un trozo de vuelta al inicio de la grabación ya no pasa por la mejor vuelta. Distancias y curvas alineadas, bloqueos en las 4 ruedas.",
+              de: "Telemetrie: Ein Rundenstück am Aufnahmebeginn gilt nicht mehr als beste Runde. Distanzen und Kurven passen, Blockierer an allen 4 Rädern.",
+              it: "Telemetria: un pezzo di giro all'inizio della registrazione non passa più per il giro migliore. Distanze e curve allineate, bloccaggi su 4 ruote.",
+              pt: "Telemetria: um pedaço de volta no início da gravação não passa mais pela melhor volta. Distâncias e curvas alinhadas, travamentos nas 4 rodas.",
+            },
+          },
+          {
+            theme: "overlays",
+            text: {
+              en: "Fuel and Relative overlays: distance left counted from your position, a lap joined mid-way no longer used for consumption, lapped cars shown in seconds.",
+              fr: "Overlays Carburant et Relatif : distance qui reste comptée depuis ta position, tour pris en route ignoré pour la conso, retardataires affichés en secondes.",
+              es: "Overlays Combustible y Relativo: distancia restante desde tu posición, vuelta empezada a medias ignorada en el consumo, doblados en segundos.",
+              de: "Overlays Sprit und Relativ: Restdistanz ab deiner Position, angefangene Runde zählt nicht zum Verbrauch, Überrundete in Sekunden.",
+              it: "Overlay Carburante e Relativo: distanza residua dalla tua posizione, giro preso a metà ignorato nei consumi, doppiati in secondi.",
+              pt: "Overlays Combustível e Relativo: distância restante a partir da sua posição, volta pega no meio ignorada no consumo, retardatários em segundos.",
+            },
+          },
+          {
+            theme: "overlays",
+            text: {
+              en: "G-force overlay: lateral force is no longer mirrored, and the dot now shows the force you feel (braking up, left turn to the right). Car acceleration as an option.",
+              fr: "Overlay Force G : force latérale remise dans le bon sens, et le point suit la force ressentie (freinage en haut, virage à gauche à droite). Accélération de la voiture en option.",
+              es: "Overlay Fuerza G: fuerza lateral ya no invertida, y el punto sigue la fuerza percibida (frenada arriba, curva a la izquierda a la derecha). Aceleración del coche como opción.",
+              de: "Overlay G-Kraft: Querkraft nicht mehr gespiegelt, der Punkt zeigt die gefühlte Kraft (Bremsen oben, Linkskurve rechts). Fahrzeugbeschleunigung als Option.",
+              it: "Overlay Forza G: forza laterale non più a specchio, e il punto segue la forza percepita (frenata in alto, curva a sinistra a destra). Accelerazione dell'auto come opzione.",
+              pt: "Overlay Força G: força lateral não está mais espelhada, e o ponto segue a força sentida (frenagem para cima, curva à esquerda para a direita). Aceleração do carro como opção.",
+            },
+          },
+          {
+            theme: "sessions",
+            text: {
+              en: "Race results: online starting fuel shows — instead of a fake 50 %. Only the game's DNF counts as a retirement, not a DQ or a driver swap.",
+              fr: "Résultats de course : carburant de départ en ligne affiché « — » au lieu d'un faux 50 %. Seul le DNF du jeu compte comme abandon, pas une DQ ni un relais.",
+              es: "Resultados: el combustible de salida online se muestra « — » en vez de un falso 50 %. Solo el DNF del juego cuenta como abandono, no una DQ ni un relevo.",
+              de: "Rennergebnisse: Startsprit online zeigt „—“ statt falscher 50 %. Nur das DNF des Spiels zählt als Ausfall, keine DQ und kein Fahrerwechsel.",
+              it: "Risultati di gara: carburante di partenza online mostrato « — » invece di un falso 50 %. Solo il DNF del gioco conta come ritiro, non una DQ né un cambio pilota.",
+              pt: "Resultados: combustível de largada online mostrado « — » em vez de um falso 50 %. Só o DNF do jogo conta como abandono, não uma DQ nem uma troca de piloto.",
+            },
+          },
+          {
+            theme: "community",
+            text: {
+              en: "Community leaderboard: your rank counts your own time, wet sessions are judged against wet laps, the class filter ranks every driver, purple sectors cover all drivers (AI Coach too).",
+              fr: "Classement de la communauté : ton rang compte ton propre temps, la pluie est jugée avec la pluie, le filtre de classe classe tout le monde, secteurs violets sur tous les pilotes (Coach IA aussi).",
+              es: "Clasificación de la comunidad: tu puesto cuenta tu tiempo, el mojado se juzga con mojado, el filtro de clase clasifica a todos y sectores morados de todos los pilotos (Coach IA también).",
+              de: "Community-Rangliste: Dein Platz zählt deine Zeit, Nässe wird mit Nässe verglichen, der Klassenfilter wertet alle Fahrer, violette Sektoren über alle Fahrer (auch KI-Coach).",
+              it: "Classifica della community: il tuo posto conta il tuo tempo, il bagnato si confronta col bagnato, il filtro classe classifica tutti, settori viola su tutti i piloti (anche Coach IA).",
+              pt: "Ranking da comunidade: sua posição conta o seu tempo, chuva é comparada com chuva, o filtro de classe classifica todos e setores roxos de todos os pilotos (Coach IA também).",
             },
           },
         ],
@@ -374,12 +510,12 @@ export const CHANGELOG: ChangelogEntry[] = [
             featured: true,
             theme: "app",
             text: {
-              en: "New languages: Dutch, Polish, Portuguese, Russian.",
-              fr: "Nouvelles langues : néerlandais, polonais, portugais, russe.",
-              es: "Nuevos idiomas: neerlandés, polaco, portugués, ruso.",
-              de: "Neue Sprachen: Niederländisch, Polnisch, Portugiesisch, Russisch.",
-              it: "Nuove lingue: olandese, polacco, portoghese, russo.",
-              pt: "Novos idiomas: neerlandês, polonês, português, russo.",
+              en: "Languages and units: Dutch, Polish, Portuguese, Russian, and metric or imperial (mph, °F, gallons, psi) like in the game.",
+              fr: "Langues et unités : néerlandais, polonais, portugais, russe, et métrique ou impérial (mph, °F, gallons, psi) comme dans le jeu.",
+              es: "Idiomas y unidades: neerlandés, polaco, portugués, ruso, y métrico o imperial (mph, °F, galones, psi) como en el juego.",
+              de: "Sprachen und Einheiten: Niederländisch, Polnisch, Portugiesisch, Russisch, und metrisch oder imperial (mph, °F, Gallonen, psi) wie im Spiel.",
+              it: "Lingue e unità: olandese, polacco, portoghese, russo, e metrico o imperiale (mph, °F, galloni, psi) come nel gioco.",
+              pt: "Idiomas e unidades: neerlandês, polonês, português, russo, e métrico ou imperial (mph, °F, galões, psi) como no jogo.",
             },
           },
         ],

@@ -94,7 +94,10 @@ fn sync_index_in(db: &DbState, progress: &mut dyn FnMut(usize, usize)) -> Result
     let results_dir = db::config_get(db, "results_dir")?
         .ok_or_else(|| AppError::Config("results_dir non configuré".into()))?;
     let player_name = db::config_get(db, "player_name")?.unwrap_or_default();
-    sync_results_with(db, Path::new(&results_dir), &player_name, progress)
+    let report = sync_results_with(db, Path::new(&results_dir), &player_name, progress)?;
+    // Fichiers relus après une réindexation complète : sa copie de sécurité est inutile.
+    db::release_pending_backup();
+    Ok(report)
 }
 
 /// Vide le cache d'indexation (la prochaine sync relira tous les fichiers).
@@ -1144,6 +1147,11 @@ struct Aggregates {
     avg_best_5: Option<f64>,
 }
 
+/// D-100 : départ fictif écrit par le jeu en ligne (`fuel + fuelUsed` = 0,500 au premier tour).
+fn is_placeholder_start_fuel(pct: f64) -> bool {
+    (pct - 50.0).abs() < 0.05
+}
+
 fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     let mut best_lap: Option<f64> = None;
     let (mut bl_s1, mut bl_s2, mut bl_s3) = (None, None, None);
@@ -1156,6 +1164,8 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     let mut start_fuel: Option<f64> = None;
     let mut finish_fuel: Option<f64> = None;
     let mut valid_times: Vec<f64> = Vec::new();
+    // Tours à 4 chronos (règle du meilleur tour, §3.2) : base de la moyenne des 5 meilleurs.
+    let mut full_times: Vec<f64> = Vec::new();
 
     for lap in &d.laps {
         if lap.position == 1 {
@@ -1166,6 +1176,7 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
         if is_lap_valid(lap.lap_time, lap.s1, lap.s2, lap.s3) {
             total_laps_valid += 1;
             total_lap_time += lap.lap_time;
+            full_times.push(lap.lap_time);
             if best_lap.map_or(true, |b| lap.lap_time < b) {
                 best_lap = Some(lap.lap_time);
                 bl_s1 = lap.s1;
@@ -1199,7 +1210,10 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
         if lap.lap_time > 0.0 {
             if start_fuel.is_none() {
                 if let (Some(f), Some(fu)) = (lap.fuel, lap.fuel_used) {
-                    start_fuel = Some((f + fu) * 100.0);
+                    // D-100 : en ligne, le jeu écrit souvent un départ fictif de 50 %
+                    // (`fuel + fuelUsed` = 0,500 pile, `fuelUsed` parfois négatif) :
+                    // 649 courses en ligne sur 818, aucune hors ligne. Départ inconnu.
+                    start_fuel = Some((f + fu) * 100.0).filter(|s| !is_placeholder_start_fuel(*s));
                 }
             }
             if let Some(f) = lap.fuel {
@@ -1248,9 +1262,12 @@ fn compute_aggregates(d: &ParsedDriver, session_type: &str) -> Aggregates {
     } else {
         None
     };
-    let avg_best_5 = if n > 0 {
-        let k = n.min(5);
-        Some(valid_times[..k].iter().sum::<f64>() / k as f64)
+    // Moyenne des 5 meilleurs sur les tours à 4 chronos, comme `best_lap` : un tour sans
+    // secteurs (tronqué) la mettait sous le meilleur tour (124,709 contre 130,754, audit S-4).
+    full_times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let avg_best_5 = if !full_times.is_empty() {
+        let k = full_times.len().min(5);
+        Some(full_times[..k].iter().sum::<f64>() / k as f64)
     } else {
         None
     };
@@ -2014,8 +2031,19 @@ mod tests {
         // Temps > 0 : 90, 91, 92, 95.
         approx(a.median_lap, 91.5);
         approx(a.std_dev, 3.5f64.sqrt());
-        approx(a.avg_best_5, 92.0);
+        // Audit 2026-12-19 (S-4) : moyenne des 5 meilleurs sur les tours à 4 chronos
+        // (90, 91, 92), comme best_lap ; le tour de 95 s sans secteurs n'y entre plus (92 avant).
+        approx(a.avg_best_5, 91.0);
         assert_eq!(a.progression, Some(3));
+    }
+
+    #[test]
+    fn start_fuel_placeholder_is_unknown() {
+        // D-100 : 0,945 + (−0,445) = 0,500, valeur relevée dans un vrai résultat en ligne.
+        assert!(is_placeholder_start_fuel((0.945 - 0.445) * 100.0));
+        assert!(is_placeholder_start_fuel((0.4 + 0.1) * 100.0));
+        assert!(!is_placeholder_start_fuel(73.3));
+        assert!(!is_placeholder_start_fuel(49.8));
     }
 
     #[test]
@@ -2036,9 +2064,12 @@ mod tests {
     fn average_of_five_best_and_single_lap() {
         let laps = (0..7).map(|i| lap(i + 1, 106.0 - i as f64, None, false)).collect();
         let a = compute_aggregates(&driver(laps), "Practice1");
-        approx(a.avg_best_5, 102.0);
+        // Audit S-4 : sans tour à 4 chronos, pas de moyenne des 5 (102 avant, sous aucun best_lap).
+        assert_eq!(a.avg_best_5, None);
         approx(a.median_lap, 103.0);
         assert_eq!(a.best_lap, None, "aucun tour à 4 chronos");
+        let laps = (0..7).map(|i| lap(i + 1, 106.0 - i as f64, Some((30.0, 30.0, 46.0 - i as f64)), false)).collect();
+        approx(compute_aggregates(&driver(laps), "Practice1").avg_best_5, 102.0);
 
         let a = compute_aggregates(&driver(vec![lap(1, 100.0, None, false)]), "Practice1");
         approx(a.median_lap, 100.0);

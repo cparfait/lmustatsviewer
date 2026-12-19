@@ -145,7 +145,10 @@ export async function ingestSessions(
       };
       // Bornes du combo, seulement quand assez de pilotes pour qu'elles aient un sens.
       let status: "ok" | "slow" = "ok";
-      const st = await comboStats(tx, combo, { aids: "all", conditions: "dry", excludeInstall: install.id });
+      // Bornes prises dans les mêmes conditions que la séance : un tour pluie jugé sur la
+      // médiane du sec sortait « slow » et manquait au classement pluie (audit X-2,
+      // COMMUNITY-SPEC §3-4).
+      const st = await comboStats(tx, combo, { aids: "all", conditions: s.wet ? "wet" : "dry", excludeInstall: install.id });
       if (st.drivers >= opts.boundsMinDrivers && st.p01 != null && st.median != null) {
         if (s.best_lap.time < st.p01 * opts.tooFastRatio) {
           result.rejected.push({ index, session_key: s.session_key, reason: "too_fast" });

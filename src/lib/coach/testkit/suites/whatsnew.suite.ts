@@ -6,7 +6,7 @@
 import { section, ok, eq } from "../assert";
 import { appLang, byLangLabel, langLabel } from "@/i18n/dicts";
 import { coachWasUsed, optInDefault } from "@/lib/optInDefaults";
-import { afterUpdateStep, digestEntry, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
+import { afterUpdateStep, digestEntry, fixesDigest, isUpgrade, pendingEntries, MAX_ENTRIES } from "@/lib/whatsNew";
 import { CHANGELOG, normalizeItem, pickLang, type ChangelogEntry } from "@/lib/changelog";
 import { INVITE_ROUND, nextInvite } from "@/lib/shareInvite";
 import { outdatedDownloads } from "@/lib/postUpdate";
@@ -78,6 +78,35 @@ export function run(): void {
   const d2 = digestEntry(entry("2.0.1", 0, 3, 4), 5);
   eq(d2.plain.length, 5, "sans mise en avant : les 5 premiers items");
   eq(d2.rest, { fixed: 2 }, "le reste compté");
+
+  section("Version corrective : corrections seules pour qui a déjà la version complète (D-98)");
+  const patchLog: ChangelogEntry[] = [
+    { ...entry("1.2.2", 0, 1, 2), patch: true },
+    { ...entry("1.2.1", 1, 2, 3), patch: true },
+    entry("1.2.0", 3, 2, 1),
+    entry("1.0.10", 1, 1, 1),
+  ];
+  const seenTo = (seen: string, app: string) => pendingEntries(seen, app, patchLog).map((e) => e.version);
+  eq(seenTo("1.2.0", "1.2.1"), ["1.2.1"], "déjà en 1.2.0 : la corrective seule");
+  eq(seenTo("1.2.0", "1.2.2"), ["1.2.2", "1.2.1"], "deux correctives sautées : les deux");
+  eq(seenTo("1.2.1", "1.2.2"), ["1.2.2"], "corrective suivante : elle seule");
+  eq(seenTo("1.0.10", "1.2.1"), ["1.2.0"], "venu de la 1.0.10 : la 1.2.0 telle quelle, sans la corrective");
+  eq(seenTo("1.0.9", "1.2.1"), ["1.2.0", "1.0.10"], "venu de plus loin : les versions complètes seulement");
+  eq(seenTo("", "1.2.1"), ["1.2.0"], "dernière vue inconnue : la version complète qui précède");
+  eq(seenTo("1.2.0-beta.3", "1.2.1"), ["1.2.0"], "venu d'une bêta de la 1.2.0 : la 1.2.0");
+  eq(seenTo("1.2.1", "1.2.1"), [], "même version : rien");
+  const fx = fixesDigest(patchLog[1]);
+  eq(fx.fixes.length, 3, "toutes les corrections montrées");
+  eq(fx.added.length, 3, "les ajouts montrés");
+  eq(fx.rest, {}, "rien d'autre à compter");
+  const v120 = digestEntry(CHANGELOG.find((e) => e.version === "1.2.0")!);
+  ok(
+    v120.highlights.some((h) => /imperial/.test(pickLang(normalizeItem(h).text, "en"))),
+    "1.2.0 : métrique ou impérial dans la fenêtre de mise à jour",
+  );
+  const real = CHANGELOG.find((e) => e.version === "1.2.1");
+  ok(!!real?.patch && fixesDigest(real).fixes.length >= 6, "1.2.1 du journal : corrective, six corrections au moins");
+  ok(!CHANGELOG.find((e) => e.version === "1.2.0")?.patch, "1.2.0 du journal : version complète");
 
   section("Après une mise à jour : téléchargements périmés");
   const asset = (kind: AssetInfo["kind"], id: string, installed: boolean, update_to?: number): AssetInfo => ({

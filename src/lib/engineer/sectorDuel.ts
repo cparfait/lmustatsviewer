@@ -31,14 +31,17 @@ export function compareSectors(me: LiveStanding, rival: LiveStanding): Omit<Sect
   const a = sectors(me);
   const b = sectors(rival);
   if (![...a, ...b].every((x) => x > 0)) return null;
-  let gain: SectorDuel["gain"] = null;
-  let loss: SectorDuel["loss"] = null;
+  // Comparaison sur l'écart exact, arrondi en dixièmes seulement à la fin : 0,24 s (S1) puis
+  // 0,21 s (S2) annonçait le secteur 2, car 2,1 > 2 (arrondi) (audit 2026-12-19, I-7).
+  let gain: { s: number; d: number } | null = null;
+  let loss: { s: number; d: number } | null = null;
   for (let i = 0; i < 3; i++) {
     const d = b[i] - a[i]; // positif : le joueur est plus rapide
-    if (d >= MIN_DIFF_S && (!gain || d * 10 > gain.tenths)) gain = { s: i + 1, tenths: Math.round(d * 10) };
-    if (-d >= MIN_DIFF_S && (!loss || -d * 10 > loss.tenths)) loss = { s: i + 1, tenths: Math.round(-d * 10) };
+    if (d >= MIN_DIFF_S && (!gain || d > gain.d)) gain = { s: i + 1, d };
+    if (-d >= MIN_DIFF_S && (!loss || -d > loss.d)) loss = { s: i + 1, d: -d };
   }
-  return gain || loss ? { gain, loss } : null;
+  const out = (x: { s: number; d: number } | null) => (x ? { s: x.s, tenths: Math.round(x.d * 10) } : null);
+  return gain || loss ? { gain: out(gain), loss: out(loss) } : null;
 }
 
 /** Rival direct le plus proche (même classe, même tour, ±1 place, moins de MAX_GAP_S). */

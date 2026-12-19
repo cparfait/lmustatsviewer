@@ -16,8 +16,12 @@ export type Gap = { kind: "time"; v: number } | { kind: "laps"; v: number } | nu
 function gapFrom(ahead: LiveStanding, behind: LiveStanding): Gap {
   if (ahead === behind) return null;
   const laps = behind.laps_behind_leader - ahead.laps_behind_leader;
-  if (laps > 0) return { kind: "laps", v: laps };
   const v = behind.time_behind_leader - ahead.time_behind_leader;
+  // Un tour de différence au compteur mais moins d'un tour d'écart en temps : les deux
+  // voitures sont de part et d'autre de la ligne, l'écart reste en secondes (audit L-11).
+  const ref = behind.best_lap_time > 0 ? behind.best_lap_time : behind.last_lap_time;
+  const split = laps === 1 && ref > 0 && Number.isFinite(v) && v > 0 && v < ref;
+  if (laps > 0 && !split) return { kind: "laps", v: laps };
   return { kind: "time", v: Number.isFinite(v) ? Math.max(0, v) : 0 };
 }
 
@@ -107,6 +111,7 @@ export function relativeView(
   standings: LiveStanding[],
   trackLen: number,
   side: number,
+  race = true,
 ): RelativeLine[] {
   const me = standings.find((s) => s.is_player);
   if (!me) return [];
@@ -123,7 +128,8 @@ export function relativeView(
       return {
         s,
         gap: s === me ? 0 : (-d / trackLen) * ref,
-        lapDiff: s === me ? 0 : Math.round(prog - progMe - d / trackLen),
+        // Tours d'écart en course seulement : en essais, le compteur ne dit rien (audit L-5).
+        lapDiff: s === me || !race ? 0 : Math.round(prog - progMe - d / trackLen),
       };
     });
   } else {
@@ -200,8 +206,11 @@ export function stepLapRate(
 ): LapRateState {
   if (!Number.isFinite(value)) return st;
   if (lap === st.lap) return st;
+  // Premier relevé ou compteur revenu en arrière : on est en cours de tour, pas sur la ligne.
+  // Le relevé suivant, lui, tombe sur un passage (audit 2026-12-19, L-4).
+  if (st.lap < 0 || lap < st.lap) return { lap, samples: [] };
   const last = st.samples[st.samples.length - 1];
-  if (lap < st.lap || (last != null && value > last + 1e-6)) return { lap, samples: [value] };
+  if (last != null && value > last + 1e-6) return { lap, samples: [value] };
   return { lap, samples: [...st.samples, value].slice(-(keep + 1)) };
 }
 

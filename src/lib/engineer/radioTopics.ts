@@ -117,6 +117,25 @@ export function untilEnd(norm: string, lang: string): boolean {
   return (UNTIL_END[(lang || "en").slice(0, 2).toLowerCase()] ?? UNTIL_END.en).test(` ${norm} `);
 }
 
+/**
+ * « Jusqu'à nouvel ordre », « until further notice », « until I say so » : silence sans
+ * limite, levé par « reprends les annonces ». Le régime « silence » sans tour de fin le fait déjà.
+ */
+const UNTIL_FURTHER: Record<string, RegExp> = {
+  fr: / (?:jusqu (?:a|au) (?:nouvel ordre|ce que je (?:te |le |l )*(?:dise|redise|demande))|tant que je (?:ne )?(?:te |le |l )*(?:dis|demande) pas|sans nouvel ordre|d ici nouvel ordre) /,
+  en: / (?:until|till|til) (?:further notice|(?:i|we) (?:say so|say otherwise|tell you|ask(?: you)?(?: again)?)) /,
+  es: / hasta (?:nuevo aviso|nueva orden|que (?:yo )?(?:te )?(?:lo )?(?:diga|pida)) /,
+  de: / (?:bis auf weiteres|bis ich (?:es )?(?:dir )?(?:sage|bescheid gebe)) /,
+  it: / fino a (?:nuovo ordine|nuovo avviso|quando (?:te )?(?:lo )?dico io|che (?:non )?te lo dico) /,
+  pt: / ate (?:nova ordem|segunda ordem|novo aviso|eu (?:te )?(?:mandar|disser|falar)) /,
+  ru: latinRx(" (?:до (?:особого распоряжения|новых указаний|дальнейших указаний)|пока я не скажу) "),
+  pl: / (?:do odwolania|az (?:ci )?powiem) /,
+  nl: / (?:tot nader order|tot ik (?:het )?zeg|tot ik iets zeg) /,
+};
+export function untilFurtherNotice(norm: string, lang: string): boolean {
+  return (UNTIL_FURTHER[(lang || "en").slice(0, 2).toLowerCase()] ?? UNTIL_FURTHER.en).test(` ${norm} `);
+}
+
 /** « Jusqu'à la fin du tour », « until the end of the lap » : le tour en cours. */
 const END_OF_LAP = / (?:fin (?:du|de ce) tour|end of (?:the|this) lap|final de (?:la|esta) vuelta|ende (?:der|dieser) runde|fine (?:del|di questo) giro|(?:fim|final) (?:da|desta|dessa) volta) /;
 

@@ -13,7 +13,8 @@ import { createCoachVoiceState, isCalmWindow, unsayTip } from "../../voice";
 import { createDrillState, recordDrillPass, setDrillTargets } from "../../drill";
 import { nextCapMs } from "../../report";
 import { createPredictiveState, setPredictiveTargets, stepPredictive } from "../../predictive";
-import type { CoachWindow } from "../../windows";
+import { windowsFromRef, type CoachWindow } from "../../windows";
+import type { CoachRef } from "@/lib/api";
 import { synthMeasurement, synthSession, noiseSpeed, duplicateFrames, shiftByOne } from "../synth";
 import { replayEngine, refFromLapFrames } from "../replay";
 import { limitsGainedOn } from "../../engine";
@@ -346,5 +347,13 @@ export function run(): void {
     );
     // Mode Découverte : aucune fenêtre → aucune contrainte de freinage.
     ok(isCalmWindow(at(950), [], 0, LAP_M), "sans fenêtre → calme si gaz au plancher");
+  }
+
+  section("coach.windows — chicane (audit 2026-12-19, T-2)");
+  {
+    const row = (n: number, brake: number, apex: number, exit: number) => ({ corner_uid: `c${n}`, n, entry_dist: brake, brake_dist: brake, apex_dist: apex, exit_dist: exit, vmin: 80, ventry: 200, vexit: 150, full_throttle_dist: exit });
+    const ws = windowsFromRef({ corners: [row(1, 700, 800, 1000), row(2, 880, 960, 1100)] } as unknown as CoachRef);
+    ok(ws[0].endDist <= ws[1].startDist, "fenêtres sans chevauchement");
+    ok(ws[0].endDist >= 800 && ws[1].startDist <= 880, "chacune garde son apex et son freinage");
   }
 }

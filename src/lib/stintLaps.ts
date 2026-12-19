@@ -134,8 +134,10 @@ export function stepStintLaps(prev: StintLapsState, f: StintFrame): StintLapsSta
     patch({ laps: [...s.laps, lap], lastTotal: f.totalLaps, pitLap: f.inPits });
   }
 
-  // Fin de relais : arrêt compté par le jeu, ou sortie des stands.
-  const stopped = f.numPitstops !== s.lastPits;
+  // Fin de relais : sortie des stands, ou arrêt compté par le jeu hors de la voie. Un arrêt
+  // compté dans la voie attend la sortie : la ligne y passe souvent après le stand, et le tour
+  // d'entrée ouvrait sinon un relais fantôme d'un tour (audit 2026-12-19, L-12).
+  const stopped = f.numPitstops !== s.lastPits && !f.inPits;
   const left = s.lastInPits && !f.inPits;
   if (stopped || left) {
     s = closeStint(s);

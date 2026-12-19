@@ -4,7 +4,12 @@
  * associées. Tout est pur → rejouable sans le jeu.
  */
 
-import { section, ok, eq } from "../assert";
+import { section, ok, eq, approx } from "../assert";
+import { computeStrategy, finishVerdict, strategyToText } from "@/lib/strategy";
+import { pitWindow, stopsNeeded, PitWindowTracker } from "@/lib/engineer/pitWindow";
+import { energyNeed } from "@/lib/pitMenu";
+import { pitCtxFrom } from "@/lib/engineer/pitVoice";
+import { stintAdvice } from "@/lib/engineer/advice";
 import type { LiveData, LiveStanding } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { StintRegistry, stintsOf, lapsLeftFor } from "@/lib/engineer/rivalStints";
@@ -373,9 +378,11 @@ export function run(): void {
         rest: { pit: { state: "fresh", age_ms: 0, data: { energy_per_lap: 0.05 } } },
       } as unknown as Partial<LiveData>);
     const o = { pitLossSec: 60, fuelReserveLaps: 1 };
-    eq(answerIntent("fuel", hyper(22), t, o), 'live.spEnergyToEnd{"n":2}', "énergie : 10 tours pour 8 restants");
-    eq(answerIntent("fuel", hyper(21, 1), t, o), 'live.spEnergyToEnd{"n":2}', "attardé d'un tour : un tour de moins à faire");
-    eq(answerIntent("fuel", hyper(15), t, o), 'live.spEnergyShort{"pct":25}', "énergie courte : 25 % à ajouter");
+    eq(answerIntent("fuel", hyper(22), t, o), 'live.spEnergyToEnd{"count":2}', "énergie : 10 tours pour 8 restants");
+    eq(answerIntent("fuel", hyper(21, 1), t, o), 'live.spEnergyToEnd{"count":2}', "attardé d'un tour : un tour de moins à faire");
+    // D-99 : l'énergie à remettre comprend la réserve du pilote (1 tour = 5 %), comme les litres.
+    eq(answerIntent("fuel", hyper(15), t, o), 'live.spEnergyShort{"pct":30}', "énergie courte : 25 % pour finir + 5 % de réserve");
+    eq(answerIntent("fuel", hyper(20), t, o), "live.spEnergyTight", "énergie : 10 tours pour 10, sous la réserve, pas d'arrêt");
   }
 
   section("radio.expected (D-93)");
@@ -592,5 +599,100 @@ export function run(): void {
     ok(!ans(null).includes("spRubber"), "gomme inconnue : rien");
     ok(!ans(9).includes("spRubber"), "hors bornes : rien");
     ok(!ans(3, 0.5).includes("spRubber"), "sous la pluie : la pluie seulement");
+  }
+
+  section("Stratégie — audit du 2026-12-19 (C-1, C-3, C-8, C-9)");
+  {
+    // C-1 : 20 tours, 19 bouclés, mi-tour, 1,8 L à 3,0 L/tour → il manque 0, marge 0,3 L.
+    const sc = { session: 10, max_laps: 20, end_et: 0, session_time: 500, track_length: 1000 } as LiveData["session"];
+    const me = { is_player: true, position: 1, lap_dist: 500 } as LiveStanding;
+    const st = computeStrategy(sc, { total_laps: 19 } as LiveData["player"], { fuel_consumption: 3, fuel: 1.8, fuel_laps_remaining: 0.6 } as LiveData["telemetry"], 0, [me]);
+    eq(st?.sessionLapsLeft, 1, "C-1 : un passage de ligne reste");
+    approx(st?.lapsToCover ?? 0, 0.5, 1e-9, "C-1 : un demi-tour à couvrir");
+    approx(st?.fuelToAdd ?? 0, -0.3, 1e-9, "C-1 : marge de 0,3 L, pas d'arrêt");
+    // C-3 : 30 tours, autonomie 5,9, relais 12,4 → 5 + 12 + 12 = 29 < 30 → 3 arrêts.
+    eq(stopsNeeded(30, 5.9, 12.4), 3, "C-3 : on ne rentre qu'en fin de tour");
+    eq(stopsNeeded(29.5, 5.9, 12.4, 0.5), 2, "C-3 : mi-tour, le relais en cours va jusqu'au 6e passage (5,5 tours)");
+    eq(stopsNeeded(10, 12, 20), 0, "C-3 : autonomie suffisante");
+    // C-9 : 12 bouclés, mi-tour, 1,6 tour d'autonomie → le tour 14 est encore bouclé.
+    eq(pitWindow(12, 1.6, null, 20)?.lastLap, 13, "C-9 : sur la ligne, tour 13");
+    eq(pitWindow(12, 1.6, null, 20, 0.5)?.lastLap, 14, "C-9 : à mi-tour, tour 14");
+    eq((stintAdvice({ lap: 12, lapsLeft: 20, rangeLaps: 1.6, limitedBy: "fuel", tyres: null, lapFrac: 0.5 }) as { lastLap: number }).lastLap, 14, "C-9 : conseil de relais aligné");
+    // C-8 : 60 %, 2 %/tour, arrêt dans 8 tours, relais suivant 12 → 20 %, sous la falaise.
+    eq(tyreChangePlan([60, 60, 60, 60], [2, 2, 2, 2], 12, null, 25, 8).change.length, 4, "C-8 : usure d'ici l'arrêt comptée");
+    eq(tyreChangePlan([60, 60, 60, 60], [2, 2, 2, 2], 12, null, 25).change.length, 0, "C-8 : arrêt maintenant, on garde");
+  }
+
+  section("Réserve de carburant — un seul verdict (D-99)");
+  {
+    // Course au tour : 20 tours, 10 bouclés ; conso 3 L/tour ; réserve 1 tour.
+    const race = (fuel: number, lapDist = 0) =>
+      data([st({ driver: "Me", is_player: true, total_laps: 10, lap_dist: lapDist })], {
+        session: { track: "Spa", session: 10, session_time: 600, end_et: 0, max_laps: 20, num_vehicles: 1, track_length: 7000, game_phase: 5 },
+        player: { driver: "Me", position: 1, total_laps: 10, best_lap_time: 100, last_lap_time: 100, last_sectors: [0, 0, 0], best_sectors: [0, 0, 0], lap_delta: 0, num_pitstops: 0, num_penalties: 0, pit_state: 0, flag: 0 },
+        telemetry: { fuel, fuel_consumption: 3, fuel_capacity: 100, fuel_laps_remaining: fuel / 3 },
+      } as unknown as Partial<LiveData>);
+    const o = { pitLossSec: 30, fuelReserveLaps: 1, expected: "practice" as const };
+    engineer.energy.reset();
+    // Audit M-1 : 10,5 tours pour 10 → plus de « il te faut 1,5 L » à côté de « pas d'arrêt ».
+    const tight = race(31.5);
+    eq(buildAnswer("fuel", tight, t, 30, 1), "live.spFuelTight", "sous la réserve : ça passe, sans arrêt");
+    eq(answerIntent("pitWindow", tight, t, o), "live.spNoStopNeeded", "fenêtre : pas d'arrêt");
+    ok(strategyToText(computeStrategy(tight.session, tight.player, tight.telemetry, 0, tight.standings)!, { reserveLaps: 1 }).includes("do NOT call a pit stop"), "Coach IA : même verdict, sans arrêt");
+    // Mi-tour, 9,5 tours pour 9,5 : toujours sans arrêt, sous la réserve.
+    eq(buildAnswer("fuel", race(28.5, 3500), t, 30, 1), "live.spFuelTight", "mi-tour, marge nulle : sous la réserve");
+    // Assez avec la réserve : la marge.
+    eq(buildAnswer("fuel", race(36), t, 30, 1), 'live.spFuelToEnd{"count":2}', "12 tours pour 10 : marge 2");
+    // Il manque : litres à remettre, réserve comprise ; la fenêtre demande l'arrêt.
+    const short = race(27);
+    eq(buildAnswer("fuel", short, t, 30, 1), 'live.spFuelShort{"n":"6.0"}', "9 tours pour 10 : 3 L + 3 L de réserve");
+    ok(answerIntent("pitWindow", short, t, o).startsWith("live.spPitWindow"), "fenêtre : arrêt nécessaire");
+    ok(strategyToText(computeStrategy(short.session, short.player, short.telemetry, 0, short.standings)!, { reserveLaps: 1 }).includes("ADD 6.0 L"), "Coach IA : mêmes litres que la radio");
+    // Réserve à 0 : jamais « sous la réserve ».
+    eq(buildAnswer("fuel", tight, t, 30, 0), 'live.spFuelToEnd{"count":0}', "réserve 0 : marge dite");
+    eq(finishVerdict(10.5, 10, 1)?.kind, "tight", "verdict : sous la réserve");
+    eq(finishVerdict(9.9, 10, 1)?.kind, "short", "verdict : il manque, comme pitWindow.required");
+    eq(finishVerdict(null, 10, 1), null, "autonomie inconnue : null");
+    // Audit M-4 : énergie limitante → le Coach IA juge l'énergie, pas l'essence.
+    const txt = strategyToText(computeStrategy(short.session, short.player, { fuel: 90, fuel_consumption: 3, fuel_laps_remaining: 30 } as LiveData["telemetry"], 0, short.standings)!, { reserveLaps: 1, energyLaps: 8, energyPerLap: 0.05 });
+    ok(txt.includes("Limiting resource: VIRTUAL ENERGY") && txt.includes("ENERGY SHORT") && !txt.includes("OVER-FUELED"), "Coach IA : énergie courte, pas « trop d'essence »");
+    ok(txt.includes("~15 %"), "Coach IA : énergie à remettre, réserve comprise (2 + 1 tours × 5 %)");
+  }
+
+  section("Fenêtre d'arrêt : annonces et réponse sur le même tour (audit M-2)");
+  {
+    // Tour 10 bouclé, mi-tour, 2,7 tours d'autonomie : on boucle encore les tours 11, 12 et 13.
+    const info = pitWindow(10, 2.7, null, 11, 0.5)!;
+    eq(info.lastLap, 13, "réponse : jusqu'au tour 13");
+    eq(new PitWindowTracker().update(info, 10, 0, false), ["open"], "3 passages de ligne : « ouverte jusqu'au tour 13 », plus « dans 2 tours »");
+    eq(new PitWindowTracker().update(pitWindow(11, 1.7, null, 10, 0.5)!, 11, 0, false), ["closing"], "2 passages : « se ferme, au plus tard au tour 13 »");
+    // 90 % du tour, 1,4 tour : le tour suivant se boucle encore, pas de « rentre ce tour ».
+    const tr = new PitWindowTracker();
+    eq(tr.update(pitWindow(10, 1.4, null, 11, 0.9)!, 10, 0, false), ["closing"], "pas de « box » quand la réponse dit tour 12");
+    eq(tr.update(pitWindow(11, 1.3, null, 10, 0)!, 11, 0, false), ["box"], "« box » au début du dernier tour bouclable");
+    // Sur la ligne, 1,9 tour : seul le tour en cours se boucle encore → box tout de suite.
+    eq(new PitWindowTracker().update(pitWindow(20, 1.9, null, 10, 0)!, 20, 0, false), ["box"], "1,9 tour sur la ligne : ce tour est le dernier");
+    eq(pitWindow(20, 1.9, null, 10, 0, )?.limitedBy, "fuel", "ressource nommée : essence");
+    eq(pitWindow(20, 5, 1.9, 10, 0)?.limitedBy, "energy", "ressource nommée : énergie (« Box box, énergie critique »)");
+  }
+
+  section("Ordres « pour finir » : même niveau que l'énergie automatique (audit M-9, D-99)");
+  {
+    approx(energyNeed(9, 0.05, 1)!, 0.5, 1e-9, "réserve d'un tour : 9 + 1 tours à 5 %");
+    approx(energyNeed(9, 0.05)!, 0.475, 1e-9, "sans réserve donnée : ½ tour, comme avant");
+    engineer.energy.reset();
+    // 20 tours, 10 bouclés, mi-tour ; 3 L/tour, 20 L à bord ; énergie 5 %/tour.
+    const d = data([st({ driver: "Me", is_player: true, total_laps: 10, lap_dist: 3500 })], {
+      session: { track: "Spa", session: 10, session_time: 600, end_et: 0, max_laps: 20, num_vehicles: 1, track_length: 7000, game_phase: 5 },
+      player: { driver: "Me", position: 1, total_laps: 10, best_lap_time: 100, last_lap_time: 100, last_sectors: [0, 0, 0], best_sectors: [0, 0, 0], lap_delta: 0, num_pitstops: 0, num_penalties: 0, pit_state: 0, flag: 0 },
+      telemetry: { fuel: 20, fuel_consumption: 3, fuel_capacity: 100, fuel_laps_remaining: 20 / 3 },
+      extended: { virtual_energy: 0.3, boost_state: 1, state_of_charge: 50 },
+      rest: { pit: { state: "fresh", age_ms: 0, data: { energy_per_lap: 0.05 } } },
+    } as unknown as Partial<LiveData>);
+    const ctx = pitCtxFrom(d, "", 1);
+    // 9,5 tours à couvrir, dont le demi-tour avant le box : 9 tours après, + 1 de réserve.
+    approx(ctx.energyNeed ?? 0, 0.5, 1e-9, "énergie visée au box : tours après l'arrêt + réserve");
+    approx(ctx.fuelNeedL ?? 0, 11.5, 1e-9, "litres à ajouter : (9,5 + 1) × 3 − 20");
+    approx((ctx.fuelNeedL ?? 0) + (ctx.fuelAtBox ?? 0), 30, 1e-9, "niveau absolu : (9 + 1) × 3, pas un demi-tour de trop");
   }
 }

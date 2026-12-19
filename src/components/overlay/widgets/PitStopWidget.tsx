@@ -11,7 +11,7 @@ import { usePitLossSetting } from "@/components/overlay/usePitLossSetting";
 import { pitScreen, plannedStopSeconds } from "@/lib/lmuRest";
 import { litresFromText } from "@/lib/racePlan/stopTime";
 import { predictPitExit } from "@/lib/spotter";
-import { lapsAfterFill, carPace, pitOccupancy } from "@/lib/overlayPit";
+import { lapsAfterFill, carPace, pitOccupancy, isRelativeFuelText, energyLapsAfterStop } from "@/lib/overlayPit";
 import type { WidgetProps } from "./types";
 
 /** Au-delà, l'arrêt est long (réparations) : affiché en alerte. */
@@ -33,11 +33,14 @@ export function PitStopWidget({ data, content, accent, t, sample }: WidgetProps)
   const fuelItem = pit?.pit_menu.find((m) => /FUEL/i.test(m.name));
   const added = fuelItem ? litresFromText(fuelItem.text) : null;
   const perLap = pit?.fuel_per_lap ?? (tel && tel.fuel_consumption > 0 ? tel.fuel_consumption : null);
-  const afterLaps = sample
+  const fuelAfter = sample
     ? SAMPLE.after
     : tel && perLap
-      ? lapsAfterFill(tel.fuel, added, pit?.max_fuel ?? null, perLap)
+      ? lapsAfterFill(tel.fuel, added, pit?.max_fuel ?? null, perLap, isRelativeFuelText(fuelItem?.text ?? "+"))
       : null;
+  // Voiture à énergie virtuelle : la ressource qui tient le moins après l'arrêt (C-5).
+  const energyAfter = sample ? null : energyLapsAfterStop(data);
+  const afterLaps = energyAfter != null && (fuelAfter == null || energyAfter < fuelAfter) ? energyAfter : fuelAfter;
   const me = data.standings.find((s) => s.is_player);
   const pace = me ? carPace(me) : 0;
   const afterMins = sample ? SAMPLE.mins : afterLaps != null && pace > 0 ? (afterLaps * pace) / 60 : null;

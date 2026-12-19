@@ -51,11 +51,23 @@ export class DuelZones {
   private rivalKey: string | number | null = null;
   private laps: number[][] = [];
   private lastLap = -1;
+  /** Mon tour bouclé devant le rival : comparé quand il boucle le même (audit T-9). */
+  private pending: { mine: number[]; rivalLaps: number } | null = null;
 
   reset(): void {
     this.rivalKey = null;
     this.laps = [];
     this.lastLap = -1;
+    this.pending = null;
+  }
+
+  private push(mine: readonly number[], theirs: readonly number[]): void {
+    if (mine.length !== theirs.length) return;
+    const diff = mine.map((x, i) => (x > 0 && theirs[i] > 0 ? x - theirs[i] : NaN));
+    if (diff.some(Number.isFinite)) {
+      this.laps.push(diff);
+      if (this.laps.length > KEEP_LAPS) this.laps.shift();
+    }
   }
 
   /**
@@ -73,13 +85,17 @@ export class DuelZones {
     if (key !== this.rivalKey) {
       this.rivalKey = key;
       this.laps = [];
+      this.pending = null;
     }
-    if (lapDone && me.mini && r.car.mini && me.mini.length === r.car.mini.length) {
-      const diff = me.mini.map((x, i) => (x > 0 && r.car.mini![i] > 0 ? x - r.car.mini![i] : NaN));
-      if (diff.some(Number.isFinite)) {
-        this.laps.push(diff);
-        if (this.laps.length > KEEP_LAPS) this.laps.shift();
-      }
+    // Rival derrière : son tour n'est pas fini quand je boucle le mien. Mon tour attend le
+    // sien, au lieu d'être comparé à son tour précédent (audit 2026-12-19, T-9).
+    if (this.pending && r.car.total_laps > this.pending.rivalLaps && r.car.mini) {
+      this.push(this.pending.mine, r.car.mini);
+      this.pending = null;
+    }
+    if (lapDone && me.mini && r.car.mini) {
+      if (r.ahead) this.push(me.mini, r.car.mini);
+      else this.pending = { mine: me.mini.slice(), rivalLaps: r.car.total_laps };
     }
     return this.verdict(r, zoneLen);
   }

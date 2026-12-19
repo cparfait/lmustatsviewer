@@ -22,7 +22,7 @@ export interface LapChannels {
   brake: number[]; // %
   throttle: number[]; // %
   steering: number[]; // % (négatif = gauche)
-  wheelSpeed?: number[]; // m/s (canal unique)
+  wheelSpeed?: number[]; // m/s : roue la plus lente des quatre à chaque point
   soc?: number[]; // %
   regen?: number[]; // kW
   virtualEnergy?: number[]; // % (énergie virtuelle endurance)
@@ -219,13 +219,20 @@ export function computeLapMetrics(
   const isHyper = /hyper|lmh|lmdh/i.test(opts?.carClass ?? "");
   if (ch.soc && ch.soc.length && isHyper) {
     const soc = ch.soc.map((x) => (isFinite(x) ? x : 0));
+    const socHalf = Math.max(1, Math.round(0.25 / (dt > 0 ? dt : 0.01)));
     let high = 0;
     let deploy = 0;
     let regenT = 0;
     let regenKWh = 0;
     for (let k = 0; k < soc.length; k++) {
       if (soc[k] > 90) high++;
-      if (k > 0 && soc[k] - soc[k - 1] < -0.02) deploy++;
+      // Pente sur ±0,25 s : sur la grille à 100 Hz, le SoC (20 Hz) ne bouge qu'un point sur
+      // cinq, et un écart point à point plafonnait le déploiement à 20 % (audit T-8).
+      // Seuil : 0,02 % par pas de 20 Hz = 0,4 %/s.
+      const a = soc[Math.max(0, k - socHalf)];
+      const b = soc[Math.min(soc.length - 1, k + socHalf)];
+      const span = (Math.min(soc.length - 1, k + socHalf) - Math.max(0, k - socHalf)) * dt;
+      if (span > 0 && (b - a) / span < -0.4) deploy++;
       const r = ch.regen?.[k] ?? 0;
       if (r > 1) regenT++;
       regenKWh += Math.max(0, r) * dt;

@@ -75,7 +75,8 @@ export function drivingRadar(i: RadarInput): Record<RadarAxis, number | null> {
   let consistency: number | null = null;
   if (laps.length >= 3) {
     const mean = laps.reduce((a, b) => a + b, 0) / laps.length;
-    const sd = Math.sqrt(laps.reduce((a, b) => a + (b - mean) ** 2, 0) / laps.length);
+    // Écart-type d'échantillon (÷ n−1), comme `regularity.ts` (audit S-13).
+    const sd = Math.sqrt(laps.reduce((a, b) => a + (b - mean) ** 2, 0) / (laps.length - 1));
     // Écart-type de 1 % du tour → 80 ; 5 % → 0.
     consistency = clamp(100 - (sd / mean) * 2000);
   }

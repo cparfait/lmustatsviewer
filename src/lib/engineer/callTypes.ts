@@ -30,7 +30,7 @@ export const CALL_TYPE_EXTRAS: Record<CallType, readonly RadioExtra[]> = {
   weather: [],
   traffic: ["trafficPredict", "riskyDrivers"],
   penalties: ["penaltyDetail", "penaltyMenu", "trackLimits", "limitsPace"],
-  coach: ["cornerNames"],
+  coach: ["cornerNames", "setupTrial"],
   safety: ["safetyCar", "gameWarnings", "hazards", "crashCheck"],
   style: ["rivalNames", "roundedNumbers", "lapReports", "voiceNotes", "trackNotes", "driverSwap"],
 };

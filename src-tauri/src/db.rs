@@ -604,6 +604,80 @@ pub fn db_quarantine_identity_kept() -> bool {
     IDENTITY_KEPT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Sauvegardes automatiques gardées : les plus récentes, les autres sont effacées.
+const AUTO_BACKUPS_KEPT: usize = 3;
+/// Dossier des sauvegardes automatiques, à côté de la base.
+pub const AUTO_BACKUP_DIR: &str = "backups";
+
+/// Base remplie (au moins un réglage) dont le rang est derrière les migrations de l'app.
+fn needs_migration(conn: &Connection) -> bool {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap_or(0);
+    if version >= MIGRATIONS.len() as i64 {
+        return false;
+    }
+    conn.query_row("SELECT EXISTS (SELECT 1 FROM config)", [], |r| r.get::<_, bool>(0)).unwrap_or(false)
+}
+
+/// Copie cohérente de la base (`VACUUM INTO`) dans `backups/`, avant une opération qui
+/// réécrit ou efface beaucoup de lignes (migration, réindexation complète). Incident du
+/// 2026-12-19 : une base abîmée sans aucune copie, réglages et historique des setups perdus.
+/// La copie est effacée quand l'opération réussit ; seules restent celles d'une opération
+/// échouée ou interrompue (3 au plus). Un échec de copie est journalisé et n'empêche pas
+/// l'opération. Renvoie le chemin de la copie.
+pub(crate) fn auto_backup(conn: &Connection, reason: &str) -> Option<std::path::PathBuf> {
+    let db_path = conn.path().filter(|p| !p.is_empty())?;
+    let dir = std::path::Path::new(db_path).parent()?.join(AUTO_BACKUP_DIR);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        crate::app_warn!("sauvegarde de la base impossible ({reason}) : {e}");
+        return None;
+    }
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
+    let target = dir.join(format!("lmu_cache-{stamp}-{reason}.db"));
+    if let Err(e) = conn.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()]) {
+        crate::app_warn!("sauvegarde de la base impossible ({reason}) : {e}");
+        let _ = std::fs::remove_file(&target);
+        return None;
+    }
+    crate::app_info!("base sauvegardée avant {reason} : {}", target.display());
+    prune_auto_backups(&dir);
+    Some(target)
+}
+
+/// Copie faite avant une réindexation complète, en attente de la relecture des fichiers.
+static PENDING_BACKUP: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// Indexation réussie après une réindexation complète : la copie n'est plus utile.
+pub fn release_pending_backup() {
+    if let Some(b) = PENDING_BACKUP.lock().ok().and_then(|mut p| p.take()) {
+        drop_backup(&b);
+    }
+}
+
+/// Efface une copie devenue inutile (l'opération s'est bien passée).
+fn drop_backup(path: &std::path::Path) {
+    match std::fs::remove_file(path) {
+        Ok(()) => crate::app_info!("sauvegarde de la base effacée, tout s'est bien passé : {}", path.display()),
+        Err(e) => crate::app_warn!("sauvegarde de la base non effacée ({}) : {e}", path.display()),
+    }
+}
+
+/// Garde les `AUTO_BACKUPS_KEPT` copies les plus récentes (le nom commence par la date).
+fn prune_auto_backups(dir: &std::path::Path) {
+    let Ok(read) = std::fs::read_dir(dir) else { return };
+    let mut names: Vec<std::path::PathBuf> = read
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("lmu_cache-") && n.ends_with(".db"))
+        })
+        .collect();
+    names.sort();
+    let extra = names.len().saturating_sub(AUTO_BACKUPS_KEPT);
+    for old in names.into_iter().take(extra) {
+        let _ = std::fs::remove_file(old);
+    }
+}
+
 /// Nom du fichier mis de côté à ce démarrage (écran d'accueil : réglages à refaire).
 #[tauri::command]
 pub fn db_quarantine_notice() -> Option<String> {
@@ -639,9 +713,16 @@ fn open_db_file(db_path: &std::path::Path) -> Result<Connection, DbOpenError> {
 
     check_file(&conn)?;
 
+    // Base existante qui va changer de version : copie de sécurité d'abord, effacée une
+    // fois la migration réussie (gardée si elle échoue).
+    let backup = if needs_migration(&conn) { auto_backup(&conn, "migration") } else { None };
+
     conn.execute_batch(SCHEMA).map_err(|e| classify_db_error("schema", e))?;
 
     run_migrations(&conn, MIGRATIONS).map_err(DbOpenError::Other)?;
+    if let Some(b) = backup {
+        drop_backup(&b);
+    }
 
     Ok(conn)
 }
@@ -733,6 +814,21 @@ const MIGRATIONS: &[&[&str]] = &[
     &[
         "ALTER TABLE corner_history ADD COLUMN brake_m REAL",
         "ALTER TABLE corner_history ADD COLUMN vmin REAL",
+    ],
+    // 7 — 1.2.1, audit des calculs : deux agrégats enregistrés recalculés depuis la base,
+    // sans relire les fichiers (un fichier supprimé depuis garde sa séance).
+    // - Moyenne des 5 meilleurs sur les tours à 4 chronos seulement, comme le meilleur
+    //   tour (audit S-4) : un tour sans secteurs la mettait sous le meilleur tour.
+    // - Carburant de départ à 50 % pile : valeur fictive écrite par le jeu en ligne,
+    //   inconnue (D-100, `is_placeholder_start_fuel`).
+    &[
+        "UPDATE results SET avg_best_5 = (
+            SELECT AVG(t) FROM (
+                SELECT l.lap_time AS t FROM laps l
+                 WHERE l.result_id = results.id AND l.lap_time > 0
+                   AND COALESCE(l.s1, 0) > 0 AND COALESCE(l.s2, 0) > 0 AND COALESCE(l.s3, 0) > 0
+                 ORDER BY l.lap_time LIMIT 5))",
+        "UPDATE results SET start_fuel = NULL WHERE start_fuel IS NOT NULL AND ABS(start_fuel - 50.0) < 0.05",
     ],
 ];
 
@@ -896,6 +992,15 @@ pub fn restore_setup_links(conn: &Connection) -> Result<(), AppError> {
 
 pub fn reset_index(db: &DbState) -> Result<(), AppError> {
     let conn = get_conn(db)?;
+    // Tout est effacé puis relu : une séance dont le fichier a disparu ne reviendrait pas.
+    // La copie est effacée par la prochaine indexation réussie (`release_pending_backup`).
+    if let Some(b) = auto_backup(&conn, "reindex") {
+        if let Ok(mut p) = PENDING_BACKUP.lock() {
+            if let Some(old) = p.replace(b) {
+                drop_backup(&old);
+            }
+        }
+    }
     // Tout ou rien : un vidage interrompu (erreur, arrêt de l'app) laisserait des
     // fichiers encore listés dans `xml_index` sans leurs tours, et la synchronisation
     // suivante les sauterait (date de modification inchangée).
@@ -929,6 +1034,59 @@ mod open_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// Incident du 2026-12-19 : copie avant migration et avant réindexation, effacée quand
+    /// tout s'est bien passé, gardée sinon (3 au plus).
+    #[test]
+    fn database_is_backed_up_and_copy_dropped_on_success() {
+        let dir = temp_dir("autobackup");
+        let path = dir.join("lmu_cache.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(SCHEMA).unwrap();
+            run_migrations(&conn, &MIGRATIONS[..MIGRATIONS.len() - 1]).unwrap();
+            conn.execute("INSERT INTO config (key, value) VALUES ('player_name', 'Moi')", []).unwrap();
+        }
+        let bdir = dir.join(AUTO_BACKUP_DIR);
+        let backups = || -> Vec<String> {
+            let mut v: Vec<String> = std::fs::read_dir(&bdir)
+                .map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .unwrap_or_default();
+            v.sort();
+            v
+        };
+        // Migration réussie : la copie a été faite (le dossier existe) puis effacée.
+        let conn = open_db_file(&path).unwrap();
+        assert!(bdir.is_dir(), "copie faite avant la migration");
+        assert!(backups().is_empty(), "migration réussie : copie effacée");
+
+        // Copie lisible, avec les réglages.
+        let b = auto_backup(&conn, "test").unwrap();
+        let copy = Connection::open(&b).unwrap();
+        let v: String = copy.query_row("SELECT value FROM config WHERE key = 'player_name'", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, "Moi");
+        drop(copy);
+        std::fs::remove_file(&b).unwrap();
+
+        // Réindexation : copie gardée jusqu'à l'indexation réussie, puis effacée.
+        let db = state_from(conn);
+        reset_index(&db).unwrap();
+        assert_eq!(backups().len(), 1, "copie gardée tant que les fichiers ne sont pas relus");
+        assert!(backups()[0].ends_with("-reindex.db"));
+        release_pending_backup();
+        assert!(backups().is_empty(), "indexation réussie : copie effacée");
+
+        // Copies d'opérations interrompues : 3 au plus.
+        let conn = get_conn(&db).unwrap();
+        for _ in 0..5 {
+            auto_backup(&conn, "kept");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(backups().len(), AUTO_BACKUPS_KEPT);
+        drop(conn);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1054,6 +1212,36 @@ mod open_tests {
         run_migrations(&conn, MIGRATIONS).unwrap();
         let after: i64 = conn.query_row("SELECT total_changes()", [], |r| r.get(0)).unwrap();
         assert_eq!(before, after, "déjà à jour : rien n'est rejoué");
+    }
+
+    /// Migration 7 (1.2.1) : moyenne des 5 sur les tours à 4 chronos, départ à 50 % pile effacé.
+    #[test]
+    fn migration_recomputes_best_five_and_placeholder_start_fuel() {
+        let conn = open_test_db();
+        run_migrations(&conn, &MIGRATIONS[..6]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO xml_index (id, filename, file_path, mtime, timestamp) VALUES (1, 'a.xml', 'a.xml', 0, 0);
+             INSERT INTO sessions (id, xml_id, session_type, timestamp, track) VALUES (1, 1, 'Race', 0, 'Spa');
+             INSERT INTO results (id, session_id, driver_name, is_player, avg_best_5, start_fuel) VALUES
+               (1, 1, 'A', 1, 124.709, 50.0), (2, 1, 'B', 0, 99.0, 87.3), (3, 1, 'C', 0, 100.0, NULL);
+             INSERT INTO laps (result_id, session_id, driver_name, lap_num, lap_time, s1, s2, s3) VALUES
+               (1, 1, 'A', 1, 118.0, NULL, NULL, NULL),
+               (1, 1, 'A', 2, 130.754, 40.0, 45.0, 45.754),
+               (1, 1, 'A', 3, 131.0, 40.0, 45.0, 46.0),
+               (2, 1, 'B', 1, 99.0, 30.0, 30.0, 39.0),
+               (3, 1, 'C', 1, 100.0, 30.0, NULL, 40.0);",
+        )
+        .unwrap();
+        run_migrations(&conn, MIGRATIONS).unwrap();
+        let row = |id: i64| -> (Option<f64>, Option<f64>) {
+            conn.query_row("SELECT avg_best_5, start_fuel FROM results WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+        };
+        let (avg, fuel) = row(1);
+        assert!((avg.unwrap() - (130.754 + 131.0) / 2.0).abs() < 1e-9, "le tour sans secteurs n'y entre plus");
+        assert_eq!(fuel, None, "50 % pile : inconnu");
+        assert_eq!(row(2), (Some(99.0), Some(87.3)), "valeurs justes inchangées");
+        assert_eq!(row(3).0, None, "aucun tour à 4 chronos : pas de moyenne");
     }
 
     /// Une erreur de migration remonte, sans rien laisser d'à moitié fait : le

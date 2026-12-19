@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { buildRefPayload, type CaptureMeta } from "./capture";
 import { detectAllCorners, type LapBuffer } from "./windows";
+import { completeLaps } from "@/lib/telemetry/officialLaps";
 import type { CompletedLap, LapEligibility } from "./engine";
 
 /** Combo cible d'un import ghost. */
@@ -111,10 +112,10 @@ export function buildLapBufferFromChannels(
   return { buf, lapTime };
 }
 
-/** Numéro du tour le plus rapide (durée mini > 0) d'un fichier, ou `null`. */
+/** Numéro du tour entier le plus rapide d'un fichier (sans bout de tour, T-1), ou `null`. */
 export function pickBestLap(meta: TelemetryMeta): number | null {
   let best: { lap: number; d: number } | null = null;
-  for (const l of meta.laps) {
+  for (const l of completeLaps(meta.laps)) {
     if (l.duration > 0 && (!best || l.duration < best.d)) {
       best = { lap: l.lap, d: l.duration };
     }

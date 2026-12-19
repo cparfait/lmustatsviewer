@@ -29,6 +29,8 @@ pub struct FactLap {
     pub lap_time: Option<f64>,
     pub position: i64,
     pub is_valid: bool,
+    /// Tour passé par les stands.
+    pub is_pit: bool,
 }
 
 /// Une séance du joueur, avec ses tours et l'heure de ses incidents.
@@ -87,6 +89,15 @@ pub fn consistency(times: &[f64]) -> Option<f64> {
     Some((100.0 - var.sqrt() / mean * 100.0).clamp(0.0, 100.0))
 }
 
+/// Chronos des **tours propres**, même définition que l'app (`cleanRegularityLaps`) :
+/// valides, hors stands, hors tour 1, à 107 % du meilleur au plus. Les tours de stand
+/// comptaient ici et pas sur la page de séance (audit 2026-12-19, S-3).
+pub fn clean_times(laps: &[FactLap]) -> Vec<f64> {
+    let ok: Vec<f64> = laps.iter().filter(|l| l.is_valid && !l.is_pit && l.lap_num > 1).filter_map(timed).collect();
+    let Some(best) = ok.iter().copied().reduce(f64::min) else { return ok };
+    ok.into_iter().filter(|t| *t <= best * 1.07).collect()
+}
+
 /// Un tour a-t-il connu un incident du joueur ? `None` si on ne peut pas le dire
 /// (heure de début inconnue).
 fn lap_had_incident(laps: &[FactLap], i: usize, incidents: &[f64]) -> Option<bool> {
@@ -105,7 +116,7 @@ pub fn build_facts(sessions: &[FactSession]) -> Vec<CareerFact> {
     // ── Course la plus régulière (tours valides hors stand, tour 1 exclu) ──
     let mut regular: Option<(f64, usize, &FactSession)> = None;
     for s in list.iter().filter(|s| is_race(s)) {
-        let times: Vec<f64> = s.laps.iter().filter(|l| l.is_valid && l.lap_num > 1).filter_map(timed).collect();
+        let times = clean_times(&s.laps);
         if times.len() < REGULAR_MIN_LAPS {
             continue;
         }
@@ -179,15 +190,17 @@ pub fn build_facts(sessions: &[FactSession]) -> Vec<CareerFact> {
         });
     }
 
-    // ── Circuit favori (séances) et voiture favorite (tours) ──
+    // ── Circuit favori et voiture favorite : le plus de tours valides (4 chronos), même
+    // périmètre que le Dashboard (§3.4). Le circuit se classait au nombre de séances et
+    // les tours sans secteurs comptaient (audit 2026-12-19, S-11).
     let mut tracks: HashMap<&str, (i64, i64)> = HashMap::new();
     let mut cars: HashMap<&str, (i64, i64)> = HashMap::new();
     for s in &list {
-        let laps = s.laps.iter().filter(|l| timed(l).is_some()).count() as i64;
+        let laps = s.laps.iter().filter(|l| l.is_valid && timed(l).is_some()).count() as i64;
         if !s.track.is_empty() {
             let t = tracks.entry(s.track.as_str()).or_default();
-            t.0 += 1;
-            t.1 += laps;
+            t.0 += laps;
+            t.1 += 1;
         }
         if !s.car.is_empty() {
             let c = cars.entry(s.car.as_str()).or_default();
@@ -199,7 +212,7 @@ pub fn build_facts(sessions: &[FactSession]) -> Vec<CareerFact> {
     let top = |m: &HashMap<&str, (i64, i64)>| {
         m.iter().max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0))).map(|(k, v)| (k.to_string(), *v))
     };
-    if let Some((track, (n, laps))) = top(&tracks).filter(|(_, (n, _))| *n >= 2) {
+    if let Some((track, (laps, n))) = top(&tracks).filter(|(_, (_, n))| *n >= 2) {
         out.push(CareerFact { track, value: n as f64, value2: laps as f64, ..fact("favoriteTrack") });
     }
     if let Some((car, (laps, n))) = top(&cars).filter(|(_, (laps, _))| *laps > 0) {
@@ -282,7 +295,7 @@ pub fn load_fact_sessions(conn: &Connection, f: &FactFilter) -> Result<Vec<FactS
         .collect::<Result<_, _>>()
         .map_err(db)?;
     let mut laps_q = conn
-        .prepare_cached("SELECT lap_num, et, lap_time, position, is_valid FROM laps WHERE result_id = ?1 ORDER BY lap_num")
+        .prepare_cached("SELECT lap_num, et, lap_time, position, is_valid, is_pit FROM laps WHERE result_id = ?1 ORDER BY lap_num")
         .map_err(db)?;
     let mut inc_q = conn
         .prepare_cached(
@@ -299,6 +312,7 @@ pub fn load_fact_sessions(conn: &Connection, f: &FactFilter) -> Result<Vec<FactS
                     lap_time: r.get(2)?,
                     position: r.get(3)?,
                     is_valid: r.get::<_, i64>(4)? != 0,
+                    is_pit: r.get::<_, i64>(5)? != 0,
                 })
             })
             .map_err(db)?
@@ -336,7 +350,7 @@ mod tests {
     use crate::db::open_test_db;
 
     fn lap(n: i64, et: f64, t: f64, pos: i64) -> FactLap {
-        FactLap { lap_num: n, et: Some(et), lap_time: Some(t), position: pos, is_valid: true }
+        FactLap { lap_num: n, et: Some(et), lap_time: Some(t), position: pos, is_valid: true, is_pit: false }
     }
 
     fn race(id: i64, ts: i64, track: &str, times: &[f64], positions: &[i64], fin: i64) -> FactSession {
@@ -418,6 +432,15 @@ mod tests {
         let f = build_facts(&[a, b, dnf]);
         let c = get(&f, "bestComeback").unwrap();
         assert_eq!((c.session_id, c.value, c.value2), (Some(1), 12.0, 6.0));
+    }
+
+    #[test]
+    fn clean_times_skip_start_pit_and_slow_laps() {
+        // Audit 2026-12-19 (S-3) : même définition que la page de séance.
+        let mut laps = vec![lap(1, 0.0, 110.0, 1), lap(2, 110.0, 100.0, 1), lap(3, 210.0, 100.5, 1), lap(4, 310.0, 130.0, 1)];
+        laps[3].is_pit = true;
+        laps.push(lap(5, 440.0, 120.0, 1)); // > 107 % : écarté
+        assert_eq!(clean_times(&laps), vec![100.0, 100.5]);
     }
 
     #[test]

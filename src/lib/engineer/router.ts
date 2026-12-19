@@ -22,7 +22,7 @@ import { gallonsAsLitres } from "./gallons";
 import type { Intent } from "@/lib/spotterCommands";
 import { DEFAULTS, type WatchCond } from "./watches";
 import type { PitCmd } from "./pitVoice";
-import { quietUntilLap, topicOf, untilEnd } from "./radioTopics";
+import { quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTopics";
 import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
@@ -74,6 +74,8 @@ export type AnswerIntent =
   // Coaching de pilotage, répondu depuis les mesures du coach par virage.
   | "coachMe"
   | "whereLose"
+  // « Le nouveau réglage marche ? » : verdict de l'essai de setup (`setupTrial.ts`).
+  | "setupTrial"
   // Réponse courte à la dernière question de l'ingénieur (`questions.ts`).
   | "yes"
   | "no"
@@ -424,9 +426,9 @@ interface Def {
 const T: Record<string, Def[]> = {
   fr: [
     { id: "status", family: "status", idioms: ["ou j en suis", "fais le point", "le point", "resume", "situation"] },
-    { id: "ahead", family: "gap", idioms: ["qui est devant", "qui est juste devant", "devant moi", "voiture devant", "pilote devant", "il est ou devant", "qui j ai devant"] },
-    { id: "behind", family: "gap", idioms: ["qui est derriere", "qui est juste derriere", "derriere moi", "voiture derriere", "pilote derriere", "qui me suit", "qui me pousse", "qui j ai derriere"] },
-    { id: "gap", family: "gap", idioms: ["quel ecart", "combien d avance", "mon avance", "combien de retard", "mon retard", "l ecart", "mes ecarts"], subjects: ["ecart", "ecarts", "gap"], cues: ["combien", "quel", "devant", "derriere", "avec", "sur"] },
+    { id: "ahead", family: "gap", idioms: ["qui est devant", "qui est juste devant", "devant moi", "voiture devant", "pilote devant", "il est ou devant", "qui j ai devant", "c est qui devant", "qui c est devant", "c est qui la devant", "c est quoi la voiture devant"] },
+    { id: "behind", family: "gap", idioms: ["qui est derriere", "qui est juste derriere", "derriere moi", "voiture derriere", "pilote derriere", "qui me suit", "qui me pousse", "qui j ai derriere", "c est qui derriere", "qui c est derriere", "c est qui la derriere", "c est quoi la voiture derriere"] },
+    { id: "gap", family: "gap", idioms: ["quel ecart", "combien d avance", "mon avance", "combien de retard", "mon retard", "l ecart", "mes ecarts", "mon ecart"], subjects: ["ecart", "ecarts", "gap"], cues: ["combien", "quel", "devant", "derriere", "avec", "sur"] },
     { id: "closing", family: "rival", idioms: ["je reviens", "est ce que je reviens", "je le rattrape", "je rattrape", "il revient", "il se rapproche", "je me rapproche", "il s echappe", "je decroche", "il me rattrape", "je le rejoins", "je le reprends"] },
     { id: "rival", family: "rival", idioms: ["mon rival", "la bagarre", "ma bagarre", "mon adversaire", "le duel", "avec qui je me bats"] },
     { id: "position", family: "position", idioms: ["quelle position", "on est en tete", "je suis en tete", "on mene", "je mene", "on est premier", "je suis premier", "ma position", "quelle place", "je suis quel", "je suis combien", "tu es combien", "on est combien", "je suis ou au classement", "mon classement"], subjects: ["position", "place", "classement"], cues: ["quelle", "combien", "ou", "ma"] },
@@ -477,7 +479,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["chronos comme avant", "chronos comme d habitude", "chronos normaux"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["comme maintenant", "comme avant"] },
     { id: "coachMe", family: "coach", idioms: ["coach moi", "coache moi", "fais moi progresser", "aide moi a progresser", "donne moi un conseil de pilotage", "comment aller plus vite"] },
-    { id: "whereLose", family: "coach", idioms: ["ou je perds", "ou est ce que je perds", "ou je perds du temps", "ou est ce que je perds du temps", "mon point faible", "quel virage je perds"] },
+    { id: "whereLose", family: "coach", idioms: ["ou je perds", "ou est ce que je perds", "ou je perds du temps", "ou est ce que je perds du temps", "mon point faible", "quel virage je perds", "je perds ou", "je perds du temps ou", "ou je perds le plus", "ou est ce que je perds le plus", "je perds le plus ou"] },
+    { id: "setupTrial", family: "coach", idioms: ["le reglage marche", "le nouveau reglage marche", "ca marche le reglage", "le reglage fonctionne", "c est mieux avec ce reglage", "c est mieux avec le nouveau reglage", "c est mieux avec ce setup", "le nouveau setup marche", "le setup marche", "on garde ce reglage", "on garde le reglage", "on garde ce setup", "on garde le setup", "le reglage est mieux", "ce reglage est mieux", "le nouveau reglage est mieux", "verdict du reglage", "il donne quoi le reglage", "ca donne quoi le reglage", "le reglage a change quoi"] },
     { id: "pressures", family: "pressure", idioms: ["pression des pneus", "pressions des pneus", "mes pressions", "les pressions", "pressions avant", "pressions arriere", "pression avant", "pression arriere", "quelles pressions"] },
     { id: "lapValid", family: "penalty", idioms: ["mon tour est valide", "mon tour est il valide", "mon tour est bon", "mon tour compte", "est ce que mon tour compte", "ce tour compte", "ce tour est valide", "il est annule mon tour", "mon tour est annule"] },
     { id: "lapValid", family: "penalty", exact: ["tour valide", "tour annule ou pas"] },
@@ -508,9 +511,9 @@ const T: Record<string, Def[]> = {
   ],
   en: [
     { id: "status", family: "status", idioms: ["where am i", "give me a summary", "summary", "status", "situation report"] },
-    { id: "ahead", family: "gap", idioms: ["who is ahead", "who s ahead", "who is in front", "car ahead", "driver ahead", "in front of me", "who is directly ahead"] },
-    { id: "behind", family: "gap", idioms: ["who is behind", "who s behind", "car behind", "driver behind", "behind me", "who is chasing", "who is following"] },
-    { id: "gap", family: "gap", idioms: ["what s the gap", "how far ahead", "how far behind", "my lead", "how much of a lead", "what is the gap", "the gap", "my gaps"], subjects: ["gap", "gaps", "interval"], cues: ["how", "what", "ahead", "behind", "to"] },
+    { id: "ahead", family: "gap", idioms: ["who is ahead", "who s ahead", "who is in front", "car ahead", "driver ahead", "in front of me", "who is directly ahead", "who s that ahead", "who s in front", "what car is ahead", "who s the car ahead"] },
+    { id: "behind", family: "gap", idioms: ["who is behind", "who s behind", "car behind", "driver behind", "behind me", "who is chasing", "who is following", "who s that behind", "what car is behind", "who s the car behind"] },
+    { id: "gap", family: "gap", idioms: ["what s the gap", "how far ahead", "how far behind", "my lead", "how much of a lead", "what is the gap", "the gap", "my gaps", "my gap"], subjects: ["gap", "gaps", "interval"], cues: ["how", "what", "ahead", "behind", "to"] },
     { id: "closing", family: "rival", idioms: ["am i catching", "catching him", "is he catching", "am i closing", "closing in", "pulling away", "is he pulling away", "am i gaining", "gaining on"] },
     { id: "rival", family: "rival", idioms: ["my rival", "the battle", "who am i racing", "my opponent", "the fight"] },
     { id: "position", family: "position", idioms: ["what position", "are we leading", "am i leading", "are we first", "am i first", "are we in the lead", "my position", "what place", "where am i in the standings", "am i in"], subjects: ["position", "place", "standings"], cues: ["what", "my", "which"] },
@@ -561,7 +564,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["lap times as before", "lap times as usual", "normal lap times"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["as before", "as usual", "like now"] },
     { id: "coachMe", family: "coach", idioms: ["coach me", "help me improve", "make me faster", "give me driving advice", "driving tip", "how to go faster"] },
-    { id: "whereLose", family: "coach", idioms: ["where am i losing", "where do i lose", "where am i losing time", "where do i lose time", "my weak spot", "which corner am i losing"] },
+    { id: "whereLose", family: "coach", idioms: ["where am i losing", "where do i lose", "where am i losing time", "where do i lose time", "my weak spot", "which corner am i losing", "where do i lose the most", "where am i losing the most"] },
+    { id: "setupTrial", family: "coach", idioms: ["is the new setup better", "is the setup better", "is this setup better", "does the setup work", "does the new setup work", "is the new setup working", "is the setup working", "do we keep this setup", "do we keep the setup", "should we keep this setup", "keep this setup", "setup verdict", "how is the new setup", "what did the setup change"] },
     { id: "pressures", family: "pressure", idioms: ["tyre pressures", "tire pressures", "my pressures", "front pressures", "rear pressures", "the pressures", "what are my pressures"] },
     { id: "lapValid", family: "penalty", idioms: ["is my lap valid", "is this lap valid", "is the lap valid", "does this lap count", "does my lap count", "is my lap good", "is my lap deleted", "was my lap deleted", "is my lap cancelled", "is my lap invalid"] },
     { id: "lapValid", family: "penalty", exact: ["lap valid"] },
@@ -592,8 +596,8 @@ const T: Record<string, Def[]> = {
   ],
   es: [
     { id: "status", family: "status", idioms: ["donde estoy", "resumen", "situacion"] },
-    { id: "ahead", family: "gap", idioms: ["quien va delante", "quien esta delante", "coche de delante", "piloto de delante", "delante de mi"] },
-    { id: "behind", family: "gap", idioms: ["quien va detras", "quien esta detras", "coche de detras", "piloto de detras", "detras de mi", "quien me sigue"] },
+    { id: "ahead", family: "gap", idioms: ["quien va delante", "quien esta delante", "coche de delante", "piloto de delante", "delante de mi", "quien es el de delante"] },
+    { id: "behind", family: "gap", idioms: ["quien va detras", "quien esta detras", "coche de detras", "piloto de detras", "detras de mi", "quien me sigue", "quien es el de detras"] },
     { id: "gap", family: "gap", idioms: ["que diferencia", "cuanta ventaja", "mi ventaja", "cuanto retraso", "la diferencia", "mis diferencias"], subjects: ["diferencia", "distancia", "gap"], cues: ["cuanto", "cual", "delante", "detras", "con"] },
     { id: "closing", family: "rival", idioms: ["le estoy alcanzando", "me estoy acercando", "me alcanza", "se escapa", "se acerca", "le alcanzo", "estoy recortando"] },
     { id: "rival", family: "rival", idioms: ["mi rival", "la batalla", "mi adversario", "el duelo", "con quien peleo"] },
@@ -645,7 +649,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["tiempos como antes", "tiempos normales"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["como antes", "como ahora"] },
     { id: "coachMe", family: "coach", idioms: ["entrename", "ayudame a mejorar", "hazme mas rapido", "dame un consejo de pilotaje", "como ir mas rapido"] },
-    { id: "whereLose", family: "coach", idioms: ["donde pierdo", "donde pierdo tiempo", "donde estoy perdiendo", "mi punto debil", "en que curva pierdo"] },
+    { id: "whereLose", family: "coach", idioms: ["donde pierdo", "donde pierdo tiempo", "donde estoy perdiendo", "mi punto debil", "en que curva pierdo", "donde pierdo mas"] },
+    { id: "setupTrial", family: "coach", idioms: ["el reglaje funciona", "el nuevo reglaje funciona", "es mejor el nuevo reglaje", "es mejor este reglaje", "nos quedamos con este reglaje", "el setup funciona", "es mejor el nuevo setup", "nos quedamos con este setup", "que tal el nuevo reglaje"] },
     { id: "pressures", family: "pressure", idioms: ["presion de los neumaticos", "presiones de los neumaticos", "mis presiones", "las presiones", "presiones delanteras", "presiones traseras"] },
     { id: "lapValid", family: "penalty", idioms: ["mi vuelta es valida", "es valida mi vuelta", "es valida la vuelta", "esta vuelta es valida", "esta vuelta cuenta", "cuenta esta vuelta", "cuenta mi vuelta", "mi vuelta esta anulada"] },
     { id: "lapValid", family: "penalty", exact: ["vuelta valida", "vuelta anulada"] },
@@ -676,8 +681,8 @@ const T: Record<string, Def[]> = {
   ],
   de: [
     { id: "status", family: "status", idioms: ["wo stehe ich", "zusammenfassung", "lage", "status"] },
-    { id: "ahead", family: "gap", idioms: ["wer ist vor mir", "wer ist vorne", "auto vor mir", "fahrer vor mir", "vor mir"] },
-    { id: "behind", family: "gap", idioms: ["wer ist hinter mir", "wer ist hinten", "auto hinter mir", "fahrer hinter mir", "hinter mir", "wer folgt mir"] },
+    { id: "ahead", family: "gap", idioms: ["wer ist vor mir", "wer ist vorne", "auto vor mir", "fahrer vor mir", "vor mir", "wer ist das vor mir"] },
+    { id: "behind", family: "gap", idioms: ["wer ist hinter mir", "wer ist hinten", "auto hinter mir", "fahrer hinter mir", "hinter mir", "wer folgt mir", "wer ist das hinter mir"] },
     { id: "gap", family: "gap", idioms: ["wie gross ist der abstand", "wie viel vorsprung", "mein vorsprung", "wie viel ruckstand", "der abstand", "meine abstande"], subjects: ["abstand", "lucke", "gap"], cues: ["wie", "welcher", "vorne", "hinten", "zu", "auf"] },
     { id: "closing", family: "rival", idioms: ["hole ich auf", "komme ich ran", "holt er auf", "kommt er ran", "fahrt er weg", "zieht er weg", "ich hole auf"] },
     { id: "rival", family: "rival", idioms: ["mein rivale", "der kampf", "mein gegner", "das duell"] },
@@ -729,7 +734,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["rundenzeiten wie vorher", "rundenzeiten wie immer", "normale rundenzeiten"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["wie vorher", "wie immer"] },
     { id: "coachMe", family: "coach", idioms: ["coache mich", "hilf mir besser zu werden", "mach mich schneller", "gib mir einen fahrtipp", "wie werde ich schneller"] },
-    { id: "whereLose", family: "coach", idioms: ["wo verliere ich", "wo verliere ich zeit", "meine schwachstelle", "in welcher kurve verliere ich"] },
+    { id: "whereLose", family: "coach", idioms: ["wo verliere ich", "wo verliere ich zeit", "meine schwachstelle", "in welcher kurve verliere ich", "wo verliere ich am meisten"] },
+    { id: "setupTrial", family: "coach", idioms: ["ist das setup besser", "ist das neue setup besser", "funktioniert das setup", "funktioniert das neue setup", "behalten wir das setup", "behalten wir dieses setup", "ist die abstimmung besser", "funktioniert die abstimmung", "wie ist das neue setup"] },
     { id: "pressures", family: "pressure", idioms: ["reifendruck", "reifendrucke", "luftdruck", "meine drucke", "druck vorne", "druck hinten"] },
     { id: "lapValid", family: "penalty", idioms: ["ist meine runde gultig", "ist die runde gultig", "ist diese runde gultig", "zahlt die runde", "zahlt meine runde", "zahlt diese runde", "meine runde gestrichen", "ist meine runde ungultig"] },
     { id: "lapValid", family: "penalty", exact: ["runde gultig", "runde gestrichen"] },
@@ -760,8 +766,8 @@ const T: Record<string, Def[]> = {
   ],
   it: [
     { id: "status", family: "status", idioms: ["dove sono", "a che punto sono", "fai il punto", "riepilogo", "riassunto", "situazione"] },
-    { id: "ahead", family: "gap", idioms: ["chi ho davanti", "chi c e davanti", "chi e davanti", "chi sta davanti", "davanti a me", "macchina davanti", "auto davanti", "pilota davanti", "chi mi precede"] },
-    { id: "behind", family: "gap", idioms: ["chi ho dietro", "chi c e dietro", "chi e dietro", "chi sta dietro", "dietro di me", "macchina dietro", "auto dietro", "pilota dietro", "chi mi segue", "chi mi insegue"] },
+    { id: "ahead", family: "gap", idioms: ["chi ho davanti", "chi c e davanti", "chi e davanti", "chi sta davanti", "davanti a me", "macchina davanti", "auto davanti", "pilota davanti", "chi mi precede", "chi e quello davanti"] },
+    { id: "behind", family: "gap", idioms: ["chi ho dietro", "chi c e dietro", "chi e dietro", "chi sta dietro", "dietro di me", "macchina dietro", "auto dietro", "pilota dietro", "chi mi segue", "chi mi insegue", "chi e quello dietro"] },
     { id: "gap", family: "gap", idioms: ["che distacco", "quanto vantaggio", "il mio vantaggio", "quanto ritardo", "quale distacco", "quanto distacco", "il distacco", "i distacchi", "distacco davanti", "distacco dietro"], subjects: ["distacco", "distacchi", "gap", "margine"], cues: ["quanto", "quale", "che", "davanti", "dietro", "da", "con"] },
     { id: "closing", family: "rival", idioms: ["lo sto prendendo", "lo prendo", "sto recuperando", "recupero su", "lo riprendo", "mi avvicino", "mi sto avvicinando", "si avvicina", "mi sta prendendo", "mi sta recuperando", "sta scappando", "si allontana", "sto guadagnando"] },
     { id: "rival", family: "rival", idioms: ["il mio rivale", "mio rivale", "la battaglia", "il duello", "il mio avversario", "con chi lotto", "con chi sto lottando"] },
@@ -813,7 +819,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["tempi come prima", "tempi normali"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["come prima", "come ora"] },
     { id: "coachMe", family: "coach", idioms: ["allenami", "aiutami a migliorare", "fammi andare piu veloce", "dammi un consiglio di guida", "come andare piu veloce"] },
-    { id: "whereLose", family: "coach", idioms: ["dove perdo", "dove perdo tempo", "dove sto perdendo", "il mio punto debole", "in che curva perdo"] },
+    { id: "whereLose", family: "coach", idioms: ["dove perdo", "dove perdo tempo", "dove sto perdendo", "il mio punto debole", "in che curva perdo", "dove perdo di piu"] },
+    { id: "setupTrial", family: "coach", idioms: ["il setup funziona", "il nuovo setup funziona", "il nuovo setup e meglio", "e meglio il nuovo setup", "teniamo questo setup", "teniamo il setup", "l assetto funziona", "il nuovo assetto e meglio", "teniamo questo assetto", "com e il nuovo setup"] },
     { id: "pressures", family: "pressure", idioms: ["pressione delle gomme", "pressioni delle gomme", "pressione gomme", "le mie pressioni", "le pressioni", "pressioni anteriori", "pressioni posteriori"] },
     { id: "lapValid", family: "penalty", idioms: ["il mio giro e valido", "il giro e valido", "questo giro e valido", "e valido il giro", "e valido il mio giro", "questo giro conta", "conta questo giro", "il mio giro e annullato"] },
     { id: "lapValid", family: "penalty", exact: ["giro valido", "giro annullato"] },
@@ -846,7 +853,7 @@ const T: Record<string, Def[]> = {
   // accents déjà retirés par la normalisation (« combustível » → « combustivel »).
   pt: [
     { id: "status", family: "status", idioms: ["como estou", "como estamos", "como esta a corrida", "como ta a corrida", "faz um resumo", "me da um resumo", "resumo", "situacao", "panorama geral", "como ta a situacao"] },
-    { id: "ahead", family: "gap", idioms: ["quem esta na frente", "quem ta na frente", "quem esta na minha frente", "quem ta na minha frente", "na minha frente", "carro da frente", "carro na frente", "piloto da frente", "piloto na frente", "quem vem na frente", "quem e o da frente"] },
+    { id: "ahead", family: "gap", idioms: ["quem esta na frente", "quem ta na frente", "quem esta na minha frente", "quem ta na minha frente", "na minha frente", "carro da frente", "carro na frente", "piloto da frente", "piloto na frente", "quem vem na frente", "quem e o da frente", "quem e esse na frente"] },
     { id: "behind", family: "gap", idioms: ["quem esta atras", "quem ta atras", "quem esta atras de mim", "quem ta atras de mim", "atras de mim", "carro de tras", "carro atras", "piloto de tras", "piloto atras", "quem vem atras", "quem me segue", "quem ta me seguindo", "quem esta me pressionando", "quem ta me pressionando"] },
     { id: "gap", family: "gap", idioms: ["qual a diferenca", "quanta vantagem", "minha vantagem", "quanto atraso", "qual e a diferenca", "qual diferenca", "quanto de diferenca", "a diferenca", "as diferencas", "diferenca pro da frente", "diferenca pro de tras", "diferenca para o da frente", "diferenca para o de tras", "qual o gap", "o gap", "qual a distancia"], subjects: ["diferenca", "diferencas", "gap", "distancia", "vantagem", "margem"], cues: ["quanto", "qual", "frente", "tras", "atras", "para", "pro"] },
     { id: "closing", family: "rival", idioms: ["to chegando", "estou chegando", "to alcancando", "estou alcancando", "to pegando ele", "estou pegando ele", "to tirando a diferenca", "estou tirando a diferenca", "ele ta chegando", "ele esta chegando", "ele esta se aproximando", "ele ta se aproximando", "estou me aproximando", "to me aproximando", "ele esta fugindo", "ele ta fugindo", "ele esta abrindo", "ele ta abrindo", "to ganhando tempo", "estou ganhando tempo"] },
@@ -899,7 +906,8 @@ const T: Record<string, Def[]> = {
     { id: "lapPrefAuto", family: "lapPref", idioms: ["tempos como antes", "tempos normais"] },
     { id: "lapPrefAuto", family: "lapPref", exact: ["como antes", "como agora"] },
     { id: "coachMe", family: "coach", idioms: ["me treina", "me ajuda a melhorar", "me faz andar mais rapido", "me da uma dica de pilotagem", "dica de pilotagem", "como andar mais rapido", "como ser mais rapido"] },
-    { id: "whereLose", family: "coach", idioms: ["onde eu perco", "onde perco", "onde perco tempo", "onde estou perdendo", "onde to perdendo", "meu ponto fraco", "em que curva eu perco", "em qual curva eu perco"] },
+    { id: "whereLose", family: "coach", idioms: ["onde eu perco", "onde perco", "onde perco tempo", "onde estou perdendo", "onde to perdendo", "meu ponto fraco", "em que curva eu perco", "em qual curva eu perco", "onde eu perco mais"] },
+    { id: "setupTrial", family: "coach", idioms: ["o acerto funciona", "o novo acerto funciona", "o novo acerto e melhor", "esse acerto e melhor", "ficamos com esse acerto", "o setup funciona", "o novo setup e melhor", "ficamos com esse setup", "como esta o novo acerto"] },
     { id: "pressures", family: "pressure", idioms: ["pressao dos pneus", "pressoes dos pneus", "pressao pneus", "minhas pressoes", "as pressoes", "pressao dianteira", "pressao traseira", "pressoes dianteiras", "pressoes traseiras", "calibragem"] },
     { id: "lapValid", family: "penalty", idioms: ["minha volta e valida", "a minha volta e valida", "minha volta ta valida", "minha volta esta valida", "essa volta vale", "esta volta vale", "essa volta conta", "esta volta conta", "minha volta foi anulada", "a volta e valida"] },
     { id: "lapValid", family: "penalty", exact: ["volta valida", "volta anulada"] },
@@ -1580,6 +1588,7 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
   brakeTemp: "brake temperatures front / rear vs the working window of the car's discs",
   coachMe: "driving coaching: the corners where I lose the most time and what to change",
   whereLose: "where on the lap I lose the most time",
+  setupTrial: "whether the setup change made during this session is better, worse or the same (lap times and measured car behaviour)",
   brakeWear: "brake pad wear (game data)",
   rivalStops: "pit stops of the class leader or of a given rival: stops made, stint length, next stop, stops left",
   lapPrefEvery: "radio preference: say my lap time every lap",
@@ -1654,7 +1663,7 @@ const LESS_RX = /\b(moins|parle moins|less|fewer|menos|weniger|meno)\b/;
  */
 export function radioQuietRequest(norm: string, lang: string): "radioQuiet" | "radioEssential" | null {
   if (!(QUIET_RX[lng(lang)] ?? QUIET_RX.en).test(norm)) return null;
-  if (!topicOf(norm) && quietUntilLap(norm, 0) == null && !untilEnd(norm, lang)) return null;
+  if (!topicOf(norm) && quietUntilLap(norm, 0) == null && !untilEnd(norm, lang) && !untilFurtherNotice(norm, lang)) return null;
   return routeLex(lang).less.test(norm) ? "radioEssential" : "radioQuiet";
 }
 

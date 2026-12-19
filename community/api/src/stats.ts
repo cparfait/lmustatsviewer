@@ -289,7 +289,15 @@ export async function leaderboard(
     ? ranked.filter((r) => r.driver.name != null && r.driver.name.toLowerCase().includes(needle))
     : ranked;
   const me = tag ? (ranked.find((r) => r.driver.tag === tag) ?? null) : undefined;
-  return { version: versions.join(","), drivers: rows.length, matches: list.length, rows: list.slice(offset, offset + limit), me };
+  // Secteurs violets : le meilleur de chaque secteur sur TOUS les pilotes classés, pas
+  // seulement sur la page chargée (audit 2026-12-19, X-8).
+  const minOf = (k: "s1" | "s2" | "s3") => {
+    let m: number | null = null;
+    for (const r of rows) if (r[k] != null && (m == null || (r[k] as number) < m)) m = r[k] as number;
+    return m;
+  };
+  const best_sectors = { s1: minOf("s1"), s2: minOf("s2"), s3: minOf("s3") };
+  return { version: versions.join(","), drivers: rows.length, matches: list.length, rows: list.slice(offset, offset + limit), me, best_sectors };
 }
 
 /**
@@ -361,11 +369,14 @@ export async function position(db: Db, key: ComboKey, f: Filters, time: number) 
   if (times.length === 0) return null;
   const faster = times.filter((t) => t < time).length;
   const rank = faster + 1;
+  // Le temps demandé compte dans l'effectif s'il n'y est pas déjà (temps pas encore envoyé) :
+  // « 21 / 20 » et un top 105 % sinon (audit 2026-12-19, X-4).
+  const drivers = times.some((t) => Math.abs(t - time) < 0.0005) ? times.length : times.length + 1;
   return {
     version: versions.join(","),
-    drivers: times.length,
+    drivers,
     rank,
-    top_pct: Math.max(1, Math.ceil((rank / times.length) * 100)),
+    top_pct: Math.max(1, Math.ceil((rank / drivers) * 100)),
     gap_best: r3(time - times[0]),
     gap_median: r3(time - (percentile(times, 0.5) as number)),
   };
@@ -525,7 +536,10 @@ export async function searchDrivers(db: Db, q: string) {
   const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
   return db.query<{ name: string; tag: string; homonym: boolean; country: string | null; avatar: string | null; combos: number }>(
     `select i.display_name as name, i.tag, i.homonym, i.nationality as country, i.avatar,
-            count(distinct (s.track, s.track_course, s.car_class))::int as combos
+            -- Même compte que la fiche (sec, sans aides) : la recherche n'annonce pas plus de
+            -- combos que la fiche n'en montre (audit 2026-12-19, X-7). Le pilote reste trouvable.
+            (count(distinct (s.track, s.track_course, s.car_class))
+               filter (where not s.wet and not s.brake_help and not s.steer_help))::int as combos
      from installs i join sessions s on s.install_id = i.id and s.status = 'ok'
      where not i.anonymous and not i.hidden and i.display_name ilike $1
      group by i.id, i.display_name, i.tag, i.homonym, i.nationality, i.avatar

@@ -46,6 +46,18 @@ export function run(): void {
     ok(isNight(23, june) && !isNight(12, june) && isNight(26, june), "nuit / jour (heures > 24 comprises)");
   }
 
+  section("plan.stints — audit du 2026-12-19 (C-7, C-10)");
+  {
+    // C-7 : 90 L, 8,5 L/tour, 10 tours + formation = 93,5 L : le premier relais perd un tour.
+    const f = planStints({ ...base, fuelPerLap: 8.5, fuelCap: 90, formationLap: true })!;
+    eq(f.stints[0].laps, 9, "C-7 : formation comprise, 9 tours de course au premier relais");
+    eq(planStints({ ...base, fuelPerLap: 8, fuelCap: 90, formationLap: true })!.stints[0].laps, 10, "C-7 : 88 L tiennent, relais entier");
+    // C-10 : course de 2 150 s, relais de 1 000 s, arrêts de 100 s → drapeau pendant le 2e arrêt (2 100-2 200 s).
+    const e = planStints({ ...base, raceS: 2150, pitLossS: 100 })!;
+    eq(e.stints.filter((x) => x.last).length, 1, "C-10 : un relais marqué dernier");
+    eq(e.stints[e.stints.length - 1].laps, 1, "C-10 : un tour pour passer le drapeau après l'arrêt");
+  }
+
   section("plan.stints");
   {
     const p = planStints(base)!;

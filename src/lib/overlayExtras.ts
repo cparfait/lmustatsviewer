@@ -483,8 +483,10 @@ export interface FinishEstimate {
  */
 export function finishEstimate(data: Pick<LiveData, "session" | "standings" | "telemetry">): FinishEstimate | null {
   const sc = data.session;
+  // Widget de fin de course : il disparaît quand l'horloge est à zéro, comme avant.
+  if (!sc || sc.end_et <= sc.session_time) return null;
   const laps = timedRaceLaps(sc, data.standings);
-  if (!sc || !laps) return null;
+  if (!laps) return null;
   const naive = Math.ceil((sc.end_et - sc.session_time) / laps.myPace);
   const fpl = data.telemetry?.fuel_consumption ?? 0;
   const fuelNeeded = fpl > 0 ? laps.distance * fpl : null;

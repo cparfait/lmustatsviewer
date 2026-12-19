@@ -117,7 +117,8 @@ export async function run(): Promise<void> {
   approx(s[0].fuelPerLapPct!, 3, 1e-6, "conso relais 1 sans le tour d'entrée");
   approx(s[1].fuelPerLapPct!, 4, 1e-6, "conso relais 2 sans le tour de sortie (plein)");
   eq(s[0].vePerLapPct, null, "énergie virtuelle absente du fichier");
-  approx(s[1].wearPct!, 4, 1e-6, "usure du relais 2 (% de gomme)");
+  // Audit 2026-12-19 (S-12) : 1 % par tour sur les 5 tours du relais (le 1er tour n'est pas relevé) = 5 %, plus 4 %.
+  approx(s[1].wearPct!, 5, 1e-6, "usure du relais 2 (% de gomme), premier tour compris");
   approx(s[1].wearPerLapPct!, 1, 1e-6, "usure par tour");
   ok(s[0].endsWithStop && !s[1].endsWithStop, "seul le 1er relais finit par un arrêt");
   // Médiane des tours propres de la séance = 100,8 → 125 + 128 − 201,6 = 51,4.

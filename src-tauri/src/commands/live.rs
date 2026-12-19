@@ -1763,10 +1763,10 @@ impl SpotterCalib {
     }
 
     /// (signe avant de z, signe droite de x). Valeurs provisoires par défaut
-    /// (z = arrière, x = droite — hypothèse déjà utilisée pour g_long/g_lat)
+    /// (z = arrière, x = gauche, relevés sur une capture LMU, audit L-7)
     /// tant que la calibration n'a pas conclu.
     fn signs(&self) -> (f64, f64) {
-        (self.forward.sign_or(-1.0), self.right.sign_or(1.0))
+        (self.forward.sign_or(-1.0), self.right.sign_or(-1.0))
     }
 }
 
@@ -1970,6 +1970,11 @@ struct PollState {
     lap_fuel_history: Vec<f64>,
     /// Le tour en cours est passé par les stands (limiteur, ravitaillement) : non mesuré.
     lap_touched_pits: bool,
+    /// La trame précédente avait la télémétrie du joueur : un changement de tour est alors
+    /// un vrai passage de ligne, pas une reprise en route (lancement de l'app, retour au garage).
+    lap_seen: bool,
+    /// La référence carburant a été posée sur la ligne : le prochain passage livre un tour entier.
+    fuel_from_line: bool,
     best_s1: f64,
     best_s2: f64,
     best_s3: f64,
@@ -2053,6 +2058,8 @@ impl PollState {
             fuel_at_lap_start: 0.0,
             lap_fuel_history: Vec::new(),
             lap_touched_pits: false,
+            lap_seen: false,
+            fuel_from_line: false,
             best_s1: 0.0,
             best_s2: 0.0,
             best_s3: 0.0,
@@ -2647,7 +2654,10 @@ fn extract_frame(state: &mut PollState) -> LiveData {
 
     // ── Bloc télémétrie ──────────────────────────────────────────────────────
     let telemetry = player_tele.map(|t| {
-        let speed_kmh = (t.m_local_vel.z.abs() * 3.6) as f32;
+        // Norme de la vitesse, pas sa seule composante avant : en glisse, |v_z| sous-estime
+        // (144 km/h au lieu de 161, audit L-8). L'estimation de distance garde v_z (le long du tour).
+        let v = &t.m_local_vel;
+        let speed_kmh = ((v.x * v.x + v.y * v.y + v.z * v.z).sqrt() * 3.6) as f32;
 
         // Consommation carburant : médiane des 5 derniers tours mesurés. La
         // référence `fuel_at_lap_start` n'est posée qu'au franchissement de ligne :
@@ -2663,9 +2673,13 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             state.lap_touched_pits = true;
         }
         if lap > state.last_lap_num {
-            if state.fuel_at_lap_start > 0.0 && !state.lap_touched_pits {
+            // Un tour pris en route (app lancée à mi-tour, télémétrie revenue) n'est pas
+            // un tour complet : il arme seulement la mesure (audit 2026-12-19, L-2).
+            if state.fuel_from_line && state.fuel_at_lap_start > 0.0 && !state.lap_touched_pits {
                 let used = state.fuel_at_lap_start - fuel;
-                if used > 0.5 && used < 10.0 && fuel_lap_plausible(&state.lap_fuel_history, used) {
+                // Borne haute large : multiplicateur de carburant ×2 ou plus sur un long circuit
+                // (audit L-9) ; la médiane écarte déjà les tours aberrants.
+                if used > 0.5 && used < 40.0 && fuel_lap_plausible(&state.lap_fuel_history, used) {
                     state.lap_fuel_history.push(used);
                     if state.lap_fuel_history.len() > 5 {
                         state.lap_fuel_history.remove(0);
@@ -2673,8 +2687,10 @@ fn extract_frame(state: &mut PollState) -> LiveData {
                 }
             }
             state.fuel_at_lap_start = fuel;
+            state.fuel_from_line = state.lap_seen;
             state.lap_touched_pits = in_pits;
         }
+        state.lap_seen = true;
         let avg_conso = median_f64(&state.lap_fuel_history);
         let laps_left = if avg_conso > 0.0 { fuel / avg_conso } else { 0.0 };
 
@@ -2789,11 +2805,13 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             front_compound: c_str(&t.m_front_tire_compound_name),
             rear_compound: c_str(&t.m_rear_tire_compound_name),
             // m_local_accel est en m/s² dans le repère local rF2/LMU
-            // (x = droite, y = haut, z = ARRIÈRE). On convertit en g (÷ 9.80665)
-            // et on inverse le longitudinal pour que l'accélération soit
-            // positive (freinage négatif), comme attendu par l'affichage/overlay.
+            // (x = GAUCHE, y = haut, z = ARRIÈRE). On convertit en g (÷ 9.80665)
+            // et on inverse les deux axes : accélération positive (freinage négatif),
+            // latéral positif vers la droite. Vérifié sur une capture LMU du
+            // 2026-12-19 : braquage à droite → accel.x < 0 sur 244 mesures sur 245
+            // (audit L-7 ; avant, la force G latérale était en miroir).
             g_long: (-t.m_local_accel.z / 9.80665) as f32,
-            g_lat: (t.m_local_accel.x / 9.80665) as f32,
+            g_lat: (-t.m_local_accel.x / 9.80665) as f32,
             g_vert: (t.m_local_accel.y / 9.80665) as f32,
             last_impact_magnitude: t.m_last_impact_magnitude as f32,
             damage_total,
@@ -2807,6 +2825,15 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         }
     });
     state.last_lap_num = player_tele.map(|t| t.m_lap_number).unwrap_or(0);
+    if player_tele.is_none() {
+        state.lap_seen = false;
+    }
+
+    // Chrono du tour à la cadence de la télémétrie (≈ 20 Hz), apparié à la distance du
+    // même bloc ; celui du scoring (≈ 5 Hz) décalait le delta jusqu'à 0,2 s (audit L-1).
+    let tele_lap_time = player_tele
+        .map(|t| if t.m_lap_start_et > 0.0 && t.m_elapsed_time > t.m_lap_start_et { t.m_elapsed_time - t.m_lap_start_et } else { 0.0 })
+        .unwrap_or(0.0);
 
     // ── Joueur (bloc scoring) ────────────────────────────────────────────────
     let player = player_scor.map(|p| {
@@ -2855,7 +2882,9 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             // Temps écoulé sur le tour en cours = ET courant − ET de début de tour.
             // (mTimeIntoLap de rF2 est peu fiable pour le joueur et garde une valeur
             // résiduelle au départ ; m_lap_start_et donne le vrai chrono du tour.)
-            current_lap_time: if p.m_lap_start_et > 0.0 && current_et > p.m_lap_start_et {
+            current_lap_time: if tele_lap_time > 0.0 {
+                tele_lap_time as f32
+            } else if p.m_lap_start_et > 0.0 && current_et > p.m_lap_start_et {
                 (current_et - p.m_lap_start_et) as f32
             } else {
                 0.0
@@ -2918,6 +2947,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         state.fuel_at_lap_start = 0.0;
         state.lap_fuel_history.clear();
         state.lap_touched_pits = false;
+        state.fuel_from_line = false;
         // Nouvelle session → on recalibre le spotter (autre voiture possible).
         state.spotter = SpotterCalib::default();
         state.trail.clear();
@@ -4047,6 +4077,13 @@ mod spotter_tests {
         assert_eq!(c.forward.sign(), Some(1.0));
         assert_eq!(c.right, AxisVote::default());
         assert!(!c.calibrated());
+    }
+
+    #[test]
+    fn calib_default_matches_lmu_capture() {
+        // Audit L-7 : capture LMU du 2026-12-19, braquage à droite → accel.x < 0
+        // (244 mesures sur 245) : x = gauche, z = arrière, avant toute calibration.
+        assert_eq!(SpotterCalib::default().signs(), (-1.0, -1.0));
     }
 }
 

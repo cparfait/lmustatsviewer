@@ -27,6 +27,12 @@ export interface StrategySnapshot {
    * pour toute décision d'arrêt ou de plein ; `sessionLapsLeft` sert à compter les tours.
    */
   lapsToCover: number | null;
+  /**
+   * Part de marge de sécurité dans `lapsToCover` (tours) : `FINISH_MARGIN_LAPS` en course au
+   * temps, 0 sinon. Elle compte dans ce qu'on remet au stand, jamais pour décider d'un arrêt
+   * (D-103) : `stopLapsToCover` = `lapsToCover − finishMarginLaps`.
+   */
+  finishMarginLaps?: number;
   /** Litres nécessaires pour couvrir `lapsToCover` — null si inestimable. */
   fuelNeeded: number | null;
   /** Litres à ajouter pour finir (négatif = marge restante) — null si inestimable. */
@@ -42,6 +48,27 @@ export function lapsBehindLeader(d: Pick<LiveData, "standings"> | null | undefin
   const me = d?.standings.find((s) => s.is_player);
   return Math.max(0, me?.laps_behind_leader ?? 0);
 }
+
+/**
+ * Part du tour en cours déjà faite par le joueur (0-1), d'après sa place en piste ;
+ * 0 si inconnue. L'autonomie (tours) part d'ici, pas de la ligne.
+ */
+export function playerLapFraction(d: Pick<LiveData, "standings" | "session"> | null | undefined): number {
+  const me = d?.standings.find((s) => s.is_player);
+  const len = d?.session?.track_length ?? 0;
+  // Avant le vert d'une course (grille, tour de formation) : le tour en cours n'est pas un
+  // tour de course, rien n'est encore fait sur la distance (revue 2026-12-19).
+  if (d?.session && isPreGreenRace(d.session)) return 0;
+  return me && len > 0 ? Math.max(0, Math.min(1, me.lap_dist / len)) : 0;
+}
+
+/** Course pas encore lancée : phases rF2 1 à 4 (reconnaissance, grille, formation, décompte). */
+export function isPreGreenRace(sc: Pick<NonNullable<LiveData["session"]>, "session" | "game_phase">): boolean {
+  return sc.session >= 10 && sc.game_phase >= 1 && sc.game_phase <= 4;
+}
+
+/** Phase rF2 du tour de formation : il se roule sur l'essence de la course. */
+const FORMATION_PHASE = 3;
 
 /**
  * Tours restants d'une course au nombre de tours, pour une voiture qui a fait
@@ -83,18 +110,25 @@ const ceilLaps = (x: number) => Math.max(0, Math.ceil(x - 1e-6));
  * les nôtres ; `extraS` repousse la fin du temps. Null hors course au temps, ou sans
  * rythme ou position connus.
  */
-export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveStanding[], extraS = 0): TimedRaceLaps | null {
-  if (!sc || sc.session < 10 || !(sc.end_et > 0) || sc.end_et <= sc.session_time) return null;
+export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveStanding[], extraS = 0, car?: LiveStanding): TimedRaceLaps | null {
+  // Horloge à zéro : le leader finit son tour, puis chacun le sien — il reste 1 à 2 tours,
+  // comptés comme si le temps venait de s'arrêter (audit 2026-12-19, C-12).
+  if (!sc || sc.session < 10 || !(sc.end_et > 0)) return null;
   if (sc.max_laps > 0 && sc.max_laps < 1000) return null; // course aux tours
   const lapLen = sc.track_length;
-  const me = standings.find((s) => s.is_player);
+  // `car` : une autre voiture que la nôtre (relais des rivaux, même calcul).
+  const me = car ?? standings.find((s) => s.is_player);
   const leader = standings.find((s) => s.position === 1);
   if (!me || !leader || !(lapLen > 0)) return null;
   const leaderPace = paceLapTime(leader.last_lap_time, leader.best_lap_time);
   const myPace = paceLapTime(me.last_lap_time, me.best_lap_time);
   if (!(leaderPace > 0) || !(myPace > 0)) return null;
-  const T = sc.end_et - sc.session_time + extraS;
+  const T = Math.max(0, sc.end_et - sc.session_time) + extraS;
   const left = (s: LiveStanding) => 1 - Math.max(0, Math.min(1, s.lap_dist / lapLen));
+  // Arrivées déjà jugées (rF2 `mFinishStatus` ≠ 0) : la voiture a fini, ou le drapeau est
+  // déjà sorti et elle n'a plus que son tour en cours (revue 2026-12-19).
+  if (me.finish_status) return { lapsLeft: 0, distance: 0, leaderLapsLeft: 0, tight: false, myPace, leaderPace };
+  if (leader.finish_status === 1) return { lapsLeft: 1, distance: left(me), leaderLapsLeft: 0, tight: false, myPace, leaderPace };
 
   // Passages du leader : 1er à la fin de son tour, puis un par tour ; drapeau au premier après T.
   const first = left(leader) * leaderPace;
@@ -111,7 +145,7 @@ export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveS
  * un peu plus rapide que prévu (un tour de plus quand c'est serré) + `FINISH_MARGIN_LAPS`.
  */
 function timedLapsToCover(sc: NonNullable<LiveData["session"]>, standings: readonly LiveStanding[], t: TimedRaceLaps): number {
-  const drift = Math.min(DRIFT_MAX_LAPS * t.leaderPace, Math.max(DRIFT_MIN_LAPS * t.leaderPace, PACE_DRIFT * (sc.end_et - sc.session_time)));
+  const drift = Math.min(DRIFT_MAX_LAPS * t.leaderPace, Math.max(DRIFT_MIN_LAPS * t.leaderPace, PACE_DRIFT * Math.max(0, sc.end_et - sc.session_time)));
   return Math.max(t.distance, timedRaceLaps(sc, standings, drift)?.distance ?? 0) + FINISH_MARGIN_LAPS;
 }
 
@@ -132,18 +166,30 @@ export function computeStrategy(
   // max_laps >= 1000 = sentinelle « course au temps ».
   let sessionLapsLeft: number | null = null;
   let lapsToCover: number | null = null;
+  let finishMarginLaps = 0;
   if (sc.max_laps > 0 && sc.max_laps < 1000) {
     const left = sc.max_laps - (player?.total_laps ?? 0) - Math.max(0, lapsBehind);
-    if (left > 0) sessionLapsLeft = left;
-  } else if (sc.end_et > 0 && sc.end_et > sc.session_time) {
+    if (left > 0) {
+      sessionLapsLeft = left;
+      // Distance réelle : le tour en cours est déjà entamé, et l'autonomie part d'ici
+      // (audit 2026-12-19, C-1). Sans place en piste connue, le tour entier, par prudence.
+      const me = standings.find((x) => x.is_player);
+      const frac = me && sc.track_length > 0 ? Math.max(0, Math.min(1, me.lap_dist / sc.track_length)) : 0;
+      // Tour de formation : pas un tour de course, et ce qu'il en reste se roule encore sur
+      // cette essence ; grille et décompte : la course entière (revue 2026-12-19).
+      const done = isPreGreenRace(sc) ? (sc.game_phase === FORMATION_PHASE && me ? -(1 - frac) : 0) : frac;
+      lapsToCover = Math.max(0, left - done);
+    }
+  } else if (sc.end_et > 0 && (sc.end_et > sc.session_time || (sc.session >= 10 && !(player?.finish_status ?? 0)))) {
     const timed = timedRaceLaps(sc, standings);
     const lapTime = paceLapTime(player?.last_lap_time ?? 0, player?.best_lap_time ?? 0);
     if (timed) {
       sessionLapsLeft = timed.lapsLeft;
       lapsToCover = timedLapsToCover(sc, standings, timed);
+      finishMarginLaps = FINISH_MARGIN_LAPS;
     } else if (lapTime > 0) {
       // Essais, qualif, ou leader sans chrono : notre seul rythme, +1 pour le tour entamé.
-      sessionLapsLeft = Math.ceil((sc.end_et - sc.session_time) / lapTime) + 1;
+      sessionLapsLeft = Math.ceil(Math.max(0, sc.end_et - sc.session_time) / lapTime) + 1;
     }
   }
 
@@ -155,9 +201,16 @@ export function computeStrategy(
     fuelLapsRemaining: tel.fuel_laps_remaining,
     sessionLapsLeft,
     lapsToCover,
+    finishMarginLaps,
     fuelNeeded,
     fuelToAdd: fuelNeeded != null ? fuelNeeded - tel.fuel : null,
   };
+}
+
+/** Distance qui décide d'un arrêt : `lapsToCover` sans la marge de sécurité (D-103). */
+export function stopLapsToCover(s: Pick<StrategySnapshot, "lapsToCover" | "finishMarginLaps"> | null | undefined): number | null {
+  if (s?.lapsToCover == null) return null;
+  return Math.max(0, s.lapsToCover - (s.finishMarginLaps ?? 0));
 }
 
 /** Au-delà de ce rapport au meilleur tour, le dernier tour n'est pas un tour de course. */
@@ -200,36 +253,110 @@ export function fuelToEnd(s: StrategySnapshot, reserveLaps: number): FuelToEnd |
 }
 
 /**
+ * Verdict « assez pour finir » (D-99), le même pour la radio, la fenêtre d'arrêt et le
+ * Coach IA. `rangeLaps` = autonomie de la ressource jugée (essence ou énergie), depuis
+ * la place en piste ; `lapsToCover` = distance à couvrir (`StrategySnapshot`).
+ *  - `short` : il en manque pour finir → arrêt nécessaire (= `pitWindow().required`) ;
+ *  - `tight` : ça passe sans arrêt, mais sous la réserve du pilote → pas d'arrêt pour ça,
+ *    lever le pied ;
+ *  - `ok` : ça passe avec la réserve.
+ * La réserve ne déclenche jamais d'arrêt ; elle s'ajoute à ce qu'on remet au stand.
+ */
+export interface FinishVerdict {
+  kind: "short" | "tight" | "ok";
+  /** Autonomie − distance à couvrir (tours ; négatif = manque). */
+  marginLaps: number;
+  /** Tours à remettre pour finir **avec** la réserve (0 si inutile). */
+  toReserveLaps: number;
+}
+
+export function finishVerdict(rangeLaps: number | null, lapsToCover: number | null, reserveLaps: number, finishMarginLaps = 0): FinishVerdict | null {
+  if (lapsToCover == null || rangeLaps == null || !(rangeLaps > 0)) return null;
+  const marginLaps = rangeLaps - lapsToCover;
+  const reserve = Math.max(0, reserveLaps);
+  // Dans la marge de sécurité de fin de course au temps : ça passe sans arrêt, on lève le
+  // pied ; l'arrêt n'est demandé que pour la vraie distance (D-103).
+  const stopMargin = Math.max(0, finishMarginLaps);
+  return {
+    kind: marginLaps < -stopMargin ? "short" : marginLaps < reserve ? "tight" : "ok",
+    marginLaps,
+    toReserveLaps: Math.max(0, reserve - marginLaps),
+  };
+}
+
+/** Autonomie en essence (tours) d'un bilan : celle du flux, sinon carburant / conso. */
+export function fuelRangeLaps(s: StrategySnapshot): number | null {
+  if (s.fuelLapsRemaining > 0) return s.fuelLapsRemaining;
+  if (s.fuelNeeded == null || s.fuelToAdd == null || !(s.fuelPerLap > 0)) return null;
+  const fuel = s.fuelNeeded - s.fuelToAdd;
+  return fuel > 0 ? fuel / s.fuelPerLap : null;
+}
+
+/** Réserve et énergie pour le résumé du Coach IA (D-99). */
+export interface StrategyTextOpts {
+  /** Réserve du pilote (tours), réglage `fuelReserveLaps`. */
+  reserveLaps?: number;
+  /** Autonomie en énergie virtuelle (tours), si la voiture en a une et qu'elle est mesurée. */
+  energyLaps?: number | null;
+  /** Conso d'énergie virtuelle (fraction / tour). */
+  energyPerLap?: number | null;
+}
+
+/**
  * Résumé compact (anglais) pour le contexte du Coach IA, sous le marqueur
  * `--- STRATEGY COMPUTER ---` : le prompt indique au modèle de faire confiance
- * à ces chiffres plutôt que de les déduire.
+ * à ces chiffres plutôt que de les déduire. Verdict de `finishVerdict`, le même que
+ * la radio : ressource limitante (essence ou énergie) et réserve du pilote (D-99).
  */
-export function strategyToText(s: StrategySnapshot): string {
+export function strategyToText(s: StrategySnapshot, o: StrategyTextOpts = {}): string {
+  const reserve = Math.max(0, o.reserveLaps ?? 1);
+  const fuelRange = fuelRangeLaps(s);
   const lines: string[] = [];
   lines.push(
-    `Avg consumption: ${s.fuelPerLap.toFixed(2)} L/lap · fuel range: ~${s.fuelLapsRemaining.toFixed(1)} laps`,
+    `Avg consumption: ${s.fuelPerLap.toFixed(2)} L/lap · fuel range: ~${(fuelRange ?? s.fuelLapsRemaining).toFixed(1)} laps`,
   );
   if (s.sessionLapsLeft != null) {
     lines.push(`Session laps remaining: ~${s.sessionLapsLeft}`);
   }
-  if (s.fuelNeeded != null && s.fuelToAdd != null) {
-    const excess = -s.fuelToAdd; // litres en trop (>0 = excédent embarqué)
-    // Marge de sécurité « normale » = ~1 tour de conso (min 1 L).
-    const safety = Math.max(s.fuelPerLap, 1);
-    if (s.fuelToAdd > 0.05) {
+  if (s.lapsToCover != null) {
+    lines.push(`Distance still to cover (from the car's position, safety margin included): ~${s.lapsToCover.toFixed(1)} laps`);
+  }
+  const energy = o.energyLaps != null && o.energyLaps > 0 && (fuelRange == null || o.energyLaps < fuelRange);
+  if (energy) {
+    const v = finishVerdict(o.energyLaps!, s.lapsToCover, reserve, s.finishMarginLaps);
+    lines.push(`Limiting resource: VIRTUAL ENERGY (~${o.energyLaps!.toFixed(1)} laps of energy, ~${(fuelRange ?? 0).toFixed(1)} laps of fuel) — judge the stint on energy, not on fuel.`);
+    if (v) {
+      const pct = o.energyPerLap ? Math.ceil(v.toReserveLaps * o.energyPerLap * 100 - 1e-9) : null;
+      if (v.kind === "short")
+        lines.push(`Verdict: ENERGY SHORT — a pit stop is required${pct != null ? `; energy to add with the driver's ${reserve}-lap reserve: ~${pct} %` : ""}. Do not advise removing fuel.`);
+      else if (v.kind === "tight")
+        lines.push(`Verdict: energy enough to finish WITHOUT stopping, but below the driver's ${reserve}-lap reserve (margin ${v.marginLaps.toFixed(1)} laps) — advise saving energy (lift and coast), do NOT call a pit stop for it.`);
+      else lines.push(`Verdict: energy sufficient to the end (margin ${v.marginLaps.toFixed(1)} laps).`);
+    }
+    return lines.join("\n");
+  }
+  const v = finishVerdict(fuelRange, s.lapsToCover, reserve, s.finishMarginLaps);
+  if (v) {
+    const litres = (laps: number) => (laps * s.fuelPerLap).toFixed(1);
+    if (v.kind === "short") {
       lines.push(
-        `Verdict: FUEL SHORT — need ${s.fuelNeeded.toFixed(1)} L total, ADD ${s.fuelToAdd.toFixed(1)} L (or save fuel)`,
+        `Verdict: FUEL SHORT — a pit stop is required: ADD ${litres(v.toReserveLaps)} L (driver's ${reserve}-lap reserve included), or save fuel`,
       );
-    } else if (excess > safety * 2) {
-      // Sur-remplissage notable : surpoids inutile → conseiller d'alléger.
-      const couldDrop = excess - safety; // on garde ~1 tour de marge
+    } else if (v.kind === "tight") {
       lines.push(
-        `Verdict: OVER-FUELED — carrying ~${excess.toFixed(1)} L more than needed for the remaining ${s.sessionLapsLeft} laps. Recommend removing ~${couldDrop.toFixed(1)} L to save weight (keep ~1 lap safety margin). This is NOT "fine" — excess fuel = dead weight and lost lap time.`,
+        `Verdict: fuel enough to finish WITHOUT stopping, but below the driver's ${reserve}-lap reserve (margin ${v.marginLaps.toFixed(1)} laps, ${litres(v.marginLaps)} L) — advise lift and coast, do NOT call a pit stop for it.`,
       );
     } else {
-      lines.push(
-        `Verdict: fuel sufficient to the end (healthy margin ${excess.toFixed(1)} L)`,
-      );
+      // Sur-remplissage notable : surpoids inutile → conseiller d'alléger, réserve gardée.
+      const excess = v.marginLaps * s.fuelPerLap;
+      const keep = Math.max(reserve * s.fuelPerLap, Math.max(s.fuelPerLap, 1));
+      if (excess > keep + Math.max(s.fuelPerLap, 1)) {
+        lines.push(
+          `Verdict: OVER-FUELED — carrying ~${excess.toFixed(1)} L more than needed to finish. Recommend removing ~${(excess - keep).toFixed(1)} L to save weight (keep the driver's ${reserve}-lap reserve). This is NOT "fine" — excess fuel = dead weight and lost lap time.`,
+        );
+      } else {
+        lines.push(`Verdict: fuel sufficient to the end, reserve included (margin ${v.marginLaps.toFixed(1)} laps, ${excess.toFixed(1)} L)`);
+      }
     }
   }
   return lines.join("\n");

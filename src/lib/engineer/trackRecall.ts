@@ -368,7 +368,10 @@ export function arrivalPhrase(a: TrackArrival, t: Tr, lapVoice: (s: number) => s
 /** Bloc joint au coach vocal : ce que l'app sait de ce tracé (chiffres mesurés). */
 export function trackHistoryBlock(h: TrackHistory | null, track: string): string {
   if (!h || plain(h.track) !== plain(track)) return "";
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0")}`;
+  const fmt = (s: number) => {
+    const ms = Math.round(s * 1000); // retenue de minute : jamais « 1:60.000 » (audit I-6)
+    return `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
+  };
   const L = [`## History on this track (${h.carClass}, measured by the app)`];
   if (h.record != null) L.push(`Personal record here: ${fmt(h.record)}`);
   if (h.carRecord != null) L.push(`Personal record here with this car: ${fmt(h.carRecord)}`);

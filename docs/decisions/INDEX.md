@@ -95,3 +95,13 @@
 | D-95 | Page d'administration du site à l'adresse `/cris` : connexion Steam réservée, lecture seule (2026-12-18) | [D-95-page-d-administration-du-site.md](D-95-page-d-administration-du-site.md) |
 | D-96 | Zones de freinage de la communauté : quelques nombres par virage sur le meilleur tour, jamais la télémétrie (2026-12-18) | [D-96-zones-de-freinage-de-la-communaute.md](D-96-zones-de-freinage-de-la-communaute.md) |
 | D-97 | Métrique ou impérial partout : tout reste calculé et envoyé en métrique, conversion à l'affichage, à la saisie et à la voix (2026-12-18) | [D-97-metrique-ou-imperial.md](D-97-metrique-ou-imperial.md) |
+| D-98 | Version corrective : petite page des corrections pour qui a déjà la version complète, les autres voient celle-ci telle quelle (2026-12-19) | [D-98-version-corrective-page-des-corrections.md](D-98-version-corrective-page-des-corrections.md) |
+| D-99 | Réserve de carburant : un seul verdict « assez pour finir », la réserve ne déclenche jamais d'arrêt (2026-12-19) | [D-99-reserve-de-carburant-sans-arret.md](D-99-reserve-de-carburant-sans-arret.md) |
+| D-100 | Carburant de départ : inconnu quand le jeu écrit 50 % pile en ligne, jamais deviné (2026-12-19) | [D-100-carburant-de-depart-inconnu-en-ligne.md](D-100-carburant-de-depart-inconnu-en-ligne.md) |
+| D-101 | Meilleure progression sur les arrivées normales seules ; « abandons compris » de D-73 retiré (2026-12-19) | [D-101-progression-sur-arrivees-normales.md](D-101-progression-sur-arrivees-normales.md) |
+| D-102 | Un abandon, c'est le statut « DNF » du jeu, et rien d'autre (2026-12-19) | [D-102-abandon-dnf-du-jeu.md](D-102-abandon-dnf-du-jeu.md) |
+| D-103 | Marge de fin de course au temps : comptée dans ce qu'on remet, jamais seule cause d'un arrêt (2026-12-19) | [D-103-marge-de-fin-sans-arret.md](D-103-marge-de-fin-sans-arret.md) |
+| D-104 | Paliers : version du jeu la plus récente avec au moins 20 pilotes, sinon la plus fournie (2026-12-19) | [D-104-version-de-reference-des-paliers.md](D-104-version-de-reference-des-paliers.md) |
+| D-105 | Falaise des pneus : un seul seuil, 20 % (22 % tendre, 18 % dur), alertes et calcul d'arrêt (2026-12-19) | [D-105-falaise-des-pneus-unique.md](D-105-falaise-des-pneus-unique.md) |
+| D-106 | Sauvegarde de la base avant une migration ou une réindexation complète, effacée si tout va bien (2026-12-19) | [D-106-sauvegarde-de-la-base-avant-migration.md](D-106-sauvegarde-de-la-base-avant-migration.md) |
+| D-107 | Verdict d'un essai de réglage dit à la radio, hors course, avec l'effet mesuré sur la voiture (2026-12-19) | [D-107-verdict-essai-de-reglage.md](D-107-verdict-essai-de-reglage.md) |

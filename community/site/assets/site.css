@@ -440,6 +440,9 @@ a.pill { text-decoration: none; }
 .me-card .me-side { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .me-card.me-empty { border: 1px solid var(--border); background: var(--surface); font-size: .9rem; color: var(--muted); }
 tr.is-me td { background: color-mix(in srgb, var(--amber) 16%, transparent) !important; font-weight: 700; }
+/* Pilote de la fiche dans un classement déplié : bleu, pour ne pas le confondre avec vous (orange). */
+tr.is-focus td { background: color-mix(in srgb, var(--blue) 18%, transparent) !important; font-weight: 700; }
+tr.is-focus td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 .me-card .car { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
 .me-card .car img { width: 64px; height: 28px; object-fit: contain; }
 
@@ -753,6 +756,7 @@ h1.skeleton, .kpi b.skeleton { display: inline-block; min-width: 55%; }
 .lb-dense .car img.brand-img { width: 18px !important; height: 18px !important; opacity: .85; }
 .lb-dense .ver { font-size: .7rem; padding: 1px 6px; }
 .lb-dense tr.is-me td.perf { background: color-mix(in srgb, var(--amber) 16%, transparent) !important; }
+.lb-dense tr.is-focus td.perf { background: color-mix(in srgb, var(--blue) 18%, transparent) !important; }
 /* Panneaux du bas : bandeau de titre teinté, comme les cartes circuit. */
 .grid-2 { gap: 14px; margin-top: 14px; }
 .pcard { position: relative; }

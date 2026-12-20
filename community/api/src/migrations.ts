@@ -298,6 +298,20 @@ const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       create index brake_laps_combo_idx on brake_laps (lower(track_course), car_class);
     `,
   },
+  {
+    id: 14,
+    name: "installs_app_version",
+    sql: `
+      -- Version de l'app à sa dernière visite (en-tête User-Agent), et non plus à son dernier
+      -- envoi de session : une mise à jour sans nouvelle session se voit aussi. Départ : la
+      -- version du dernier envoi, remplacée à la prochaine visite.
+      alter table installs add column app_version text;
+      update installs i set app_version = l.app_version
+      from (select distinct on (install_id) install_id, app_version
+            from sessions order by install_id, received_at desc, id desc) l
+      where l.install_id = i.id;
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

@@ -132,7 +132,7 @@ chrome();
                <td class="perf"><b class="${st.cls}">${esc(st.label)}</b></td>
                <td class="perf"><span class="gauge"><i style="left:${c.drivers <= 1 ? 0 : Math.round(((c.rank - 1) / (c.drivers - 1)) * 100)}%"></i></span></td>
                <td class="perf r mono gap${c.rank === 1 ? "" : gapCls(c.gap_best, c.time - c.gap_best)}">${c.rank === 1 ? "—" : "+" + c.gap_best.toFixed(3)}</td>`;
-          return `<tr class="row-link" data-href="${esc(url)}">
+          return `<tr class="row-link" data-href="${esc(url)}" data-focus="${esc(p.tag)}">
           <td class="c go-cell">${detailLink(url)}</td>
           <td>${classBadge(c.car_class)}</td>
           <td><div class="car"><span class="logo-slot">${carImg(c.car_model)}</span><span class="car-txt"><span>${esc(c.car_model)}</span></span></div></td>

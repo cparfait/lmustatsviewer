@@ -269,8 +269,18 @@ export const OVERLAY_DEFS: OverlayDef[] = [
     defaultY: 160,
     width: 280,
     // Feux de départ et limite de la voie des stands : visibles seulement au départ
-    // et dans la voie.
-    elements: [{ key: "banner" }, { key: "sectors" }, { key: "trackLimits" }, { key: "startLights" }, { key: "pitSpeed" }],
+    // et dans la voie ; distance jusqu'au stand, voitures lentes ou arrêtées devant et
+    // retour en piste : seulement quand ça sert (mêmes seuils que l'ingénieur).
+    elements: [
+      { key: "banner" },
+      { key: "sectors" },
+      { key: "trackLimits" },
+      { key: "startLights" },
+      { key: "pitSpeed" },
+      { key: "pitBox" },
+      { key: "slowAhead" },
+      { key: "rejoin" },
+    ],
   },
   {
     // Notes de piste : texte écrit par le pilote, lié à une distance du tour,

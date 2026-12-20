@@ -20,7 +20,7 @@ import { initVoiceOverrides, segmentTemplates } from "@/lib/voiceMessages";
 import { METRIC, gameUnits, parseUnitChoice, resolveUnits, setUnits, type UnitChoice, type Units } from "@/lib/units";
 import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
-import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, type RadioStyle } from "@/lib/radioFx";
+import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, MAX_BEEP_VOLUME, setBeepVolume, type RadioStyle } from "@/lib/radioFx";
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
 import { getProvider } from "@/lib/ai/providers";
@@ -186,6 +186,8 @@ interface AppState {
   voiceRate: number;
   /** Volume des annonces (0–1, défaut 0.8) — pour l'équilibrer avec le jeu. */
   voiceVolume: number;
+  /** Volume des bips et du souffle par rapport à la voix (0–3, défaut 1). */
+  beepVolume: number;
   /** Effet radio/talkie (bips + souffle) autour des annonces (défaut on). */
   voiceRadio: boolean;
   /** Spotter à la demande (raccourcis globaux Statut/Mute/Répète). Défaut off. */
@@ -478,6 +480,7 @@ interface AppState {
   setPiperSpeaker: (lang: string, speaker: number) => Promise<void>;
   setVoiceRate: (v: number) => Promise<void>;
   setVoiceVolume: (v: number) => Promise<void>;
+  setBeepVolume: (v: number) => Promise<void>;
   setVoiceRadio: (v: boolean) => Promise<void>;
   setSpotterEnabled: (v: boolean) => Promise<void>;
   setSpotterKey: (
@@ -620,6 +623,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   piperSpeakerByLang: {},
   voiceRate: 1.05,
   voiceVolume: 1,
+  beepVolume: 1,
   voiceRadio: true,
   spotterEnabled: false,
   spotterKeyStatus: "Alt+S",
@@ -783,6 +787,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       cfg.voice_volume != null && Number(cfg.voice_volume) >= 0
         ? Math.min(MAX_VOICE_VOLUME, Number(cfg.voice_volume))
         : 1;
+    const beepVolume =
+      cfg.beep_volume != null && Number(cfg.beep_volume) >= 0
+        ? Math.min(MAX_BEEP_VOLUME, Number(cfg.beep_volume))
+        : 1;
     const voiceRadio = cfg.voice_radio !== "false";
     // « Radio stand » par défaut ; « Classique » seulement si choisi explicitement.
     const radioStyle: RadioStyle = toRadioStyle(cfg.voice_radio_style);
@@ -870,6 +878,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       rate: voiceRate,
       volume: voiceVolume,
     });
+    setBeepVolume(beepVolume);
     setRadioEnabled(voiceRadio);
     setRadioStyle(radioStyle);
     setSpeechReplay(cfg.voice_replay !== "false");
@@ -925,6 +934,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       piperSpeakerByLang,
       voiceRate,
       voiceVolume,
+      beepVolume,
       voiceRadio,
       spotterEnabled: cfg.spotter_enabled === "true",
       spotterKeyStatus: cfg.spotter_key_status || "Alt+S",
@@ -1369,6 +1379,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     configureVoice({ volume: v });
     await config.set("voice_volume", String(v));
     set({ voiceVolume: v });
+  },
+
+  setBeepVolume: async (v) => {
+    setBeepVolume(v);
+    await config.set("beep_volume", String(v));
+    set({ beepVolume: v });
   },
 
   setVoiceRadio: async (v) => {

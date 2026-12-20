@@ -3,6 +3,282 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-20 — Livrées : bande centrale uniforme + gros ECG central (56 livrées)
+
+- ✅ Correction des 56 `design.py` : suppression de l'élargissement de la bande navy sur le capot (`hw = 0.075 + 0.125 * clip((X - 0.69) / 0.05)` → `hw = 0.075`), donc même largeur sur le capot, le toit et l'arrière.
+- ✅ Les deux lignes cardiaques fines du dessus sont remplacées par un seul grand battement de cœur blanc central (`heartbeat_long(4200, 420, WHITE, 60, beats=6)`, largeur 0,90 W), avec un badge navy derrière le logo du site (ajouté aux logos sans badge, forcé pour les designs CFG) ; la ligne arrière et les petites lignes cardiaques latérales sont conservées. Les 56 livrées ont été régénérées.
+- ✅ Archives v1 (v3 pour la BMW de base) synchronisées ; TGA/PNG et planches mis à jour ; LISEZMOI : SHA TGA complets et note de mise à jour ; les 10 LISEZMOI historiques sans SHA complet (9 préfixes abrégés + BMW sans bloc Vérifications) ont été complétés ; `customskin_region.png` ajouté à l'archive BMW. Planche récapitulative et aperçu régénérés (4470×3008) ; comparaison avant/après BMW.
+- ⚠️ Le tracé reste sous les calques officiels : sur les coques dont le centre est officiel (Isotta chrome, Ligier aileron fixe non peint, une partie du toit BMW/Lambo/McLaren), il peut être masqué. Les stickers/plaques officiels sont conservés ; proposition de le passer par-dessus ces zones si Cris le souhaite.
+- ⏳ Innovative toujours en attente de l'archive Décalco (objectif bloqué).
+
+**Prochaine étape** : si Cris le demande, repasser l'ECG par-dessus les calques officiels des coques concernées ; sinon valider la correction en jeu.
+
+### 2026-12-20 — Overlay Direction de course : stand, voitures lentes devant, retour en piste
+
+- ✅ Séance LMU qui ne démarrait pas (19/12 soir, avec un autre outil d'overlays ouvert) : le clic « Début du week-end de course » relisait les réglages sans rien charger, aucune erreur dans `trace_*.txt` ; résolu en relançant le jeu, cause inconnue. Rien dans notre app.
+- ✅ Demande de Cris après un comparatif d'overlays (privé, `docs/prive/analyses/overlays-comparatif-2026-12-19.md`) : pistes 1, 2 et 3. D-46 respecté : **aucun nouveau widget**, trois éléments de l'overlay `flags` (« Direction de course », profils course/endurance/stream), visibles seulement quand ils servent.
+- ✅ `pitBox` : distance jusqu'à notre emplacement pendant qu'on s'y rend (`pit_state` 2), sous la limite de vitesse, barre sur les 300 derniers mètres (portée du décompte vocal). Emplacement du jeu (`mPitLapDist`), sinon celui appris par l'ingénieur (`pit_boxes`), même calcul `distToBox`. `pitBoxDistance` / `pitSpeedView(data, learnedBox)` (`overlayExtras.ts`), `useLearnedPitBox`.
+- ✅ `slowAhead` : voitures à moins de 60 km/h (« lente ») ou immobiles 3 s (« arrêtée ») jusqu'à 1 500 m devant, 3 au plus, hors piste signalé. Nouvelle lecture seule `HazardWatch.slowAhead` (mêmes seuils que « voiture arrêtée devant ») ; drapeau vert ou neutralisation, pas en séance privée à fantômes (comme l'ingénieur).
+- ✅ `rejoin` : « ATTENDS, X arrive dans N s » / « VOIE LIBRE, VAS-Y » une fois arrêté ou au ralenti depuis 2 s. Nouvel état lisible `RejoinWatch.view`, calculé au même endroit que « attends » / « vas-y ».
+- ✅ Ingénieur : instances propres à la fenêtre d'overlay (`components/overlay/useTrackAlerts.ts`), annonces inchangées. Test : `slowAhead` ne consomme pas l'annonce « arrêtée » ; `update` de `RejoinWatch` rend les mêmes valeurs.
+- ✅ Coach IA (`live-context.ts`) : ligne « Pit lane: speed, limit (SPEEDING), own pit box N m ahead » quand on est dans la voie (emplacement du jeu seul : le contexte est un instantané). Les voitures lentes ne peuvent pas y aller (vitesse des autres = deux trames).
+- ✅ Textes 10 langues (`overlays.elements.*`, `overlays.extras.*`), changelog 1.2.2 (une ligne « overlays »). Tests dans `overlayExtras.suite.ts`. Typage OK ; `npm test` 36 317 / 0 ; `npm run test:regressions` : 0 réponse changée, anciens tests 36 292 / 0.
+- ⚠️ Pas vu en jeu ni dans l'app. Rien de commité. Une autre session modifiait `changelog.ts` en même temps (ligne « Volume des bips »).
+
+**Prochaine étape** : en séance, vérifier la distance au stand (premier arrêt sans `mPitLapDist` : rien avant apprentissage), une voiture arrêtée devant (« lente » puis « arrêtée »), un tête-à-queue avec une voiture qui arrive.
+
+### 2026-12-20 — Volume des bips séparé de la voix (retour joueur)
+
+- ✅ Demande d'un joueur : la voix est forte, et en baissant « Volume des annonces » on n'entend plus les bips (un seul gain maître pour tout).
+- ✅ `radioFx.ts` : nouveau nœud `fx` (gain des bips et du souffle) → gain maître. Y passent les bips radio, le squelch, le souffle, les bips de record, de freinage, de rapports, d'angle mort et du push-to-talk ; la voix reste sur le maître. `setBeepVolume`, plafond `MAX_BEEP_VOLUME` = 300 % (relatif à la voix, le limiteur de sortie protège).
+- ✅ Store : `beepVolume` (clé de config `beep_volume`, défaut 1 → rien ne change pour les autres). Curseur « Volume des bips » sous « Volume des annonces » (étape Son et effet radio), bip de freinage joué au relâchement pour tester. Entrée dans l'index de recherche des réglages, libellés dans les 10 langues, changelog 1.2.2 (section ajouts).
+- ⏳ Pas testé en jeu ni dans l'app lancée : typage seulement.
+
+**Prochaine étape** : écouter le curseur dans l'app (voix à 40 %, bips à 200 %) et répondre au joueur à la sortie de la 1.2.2.
+
+### 2026-12-20 — Planche récapitulative des 56 livrées
+
+- ✅ `docs/prive/livrees/planche-livrees-2026.png` (4470×3008) + aperçu `planche-livrees-2026-preview.jpg` : 56 tuiles en 8×7, une vue 3/4 par livrée, classées LMGT3 (27), LMP2 (3), LMP3 (4), Hypercar (22), avec puces de catégorie, nom + variante, wordmark du site, compteur et note « Innovative en attente de l'archive Décalco ». Planche contrôlée (tuiles, libellés, catégories).
+- ⏳ Rappel : l'objectif reste bloqué sur l'Innovative, faute d'archive voiture dans Décalco.
+
+### 2026-12-20 — Hypercar 22/22 et total 56 livrées vérifiées ; Innovative bloquée
+
+- ✅ Dernier groupe Hypercar : Peugeot 9X8 2023, 2024, 2026 et Porsche 963, 963 2025 — 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, 0 anomalie ; planches relues. Wordmark lisible, coques/cardiaques/prénoms placés, carbone/stickers officiels conservés.
+- ✅ Les **22/22 Hypercar** sont terminées et vérifiées (Alpine 2, Aston/BMW 3, Cadillac/Ferrari 4, Genesis/Glickenhaus/Isotta/Lamborghini 4, Peugeot/Porsche 5, Toyota/Vanwall 4), soit **56 livrées** au total : 27 LMGT3 + 3 LMP2 + 4 LMP3 + 22 Hypercar. Brief temporaire `_HYPERCAR_BRIEF.md` supprimé.
+- ❌ Innovative (Chevrolet Camaro ZL1) : toujours absente des 60 voitures proposées par Décalco (site : 60 voitures ; engine local : 60 dossiers, aucun IC_/Camaro/ZL1). Vérification approfondie : la page publique ne contient aucune entrée Innovative/Camaro, et le moteur local n'est qu'un installateur d'archives envoyées par la page (`POST /voitures/installer?id=…`), pas un catalogue ou une API de téléchargement. Le choix de Cris « l'installer dans Décalco » est donc impossible pour l'instant. Seul le PSD LMU `Template_IC_CamaroZL1_2023.psd` existe ; les données de gabarit Décalco (stats/fields/région) manquent. Aucune version PSD seule produite sans nouvelle décision. **Objectif marqué bloqué : en attente de l'archive ou de l'accord pour tenter la méthode PSD LMU seule.**
+
+**Prochaine étape** : dès que l'Innovative est installée/fournie dans Décalco, produire la livrée avec le même pipeline.
+
+### 2026-12-20 — Hypercar : groupe Genesis/Glickenhaus/Isotta/Lamborghini vérifié (17/22)
+
+- ✅ `genesis-gmr001-hypercar`, `glickenhaus-scg007-hypercar`, `isotta-fraschini-tipo6-hypercar` et `lamborghini-sc63-hypercar` : 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, LISEZMOI complets, 0 anomalie ; planches relues.
+- ✅ Placements : Genesis logo de coque sur l'aile arrière droite (X≈0,30 / Y≈0,70, badge navy) ; Glickenhaus logo centré (X≈0,50 / Y≈0,50) traversé par de petites pièces natives non peintes mais lisible, wordmark décalé à X≈0,44 ; Isotta logo sur le côté peint droit (X≈0,30 / Y≈0,62), cardiaques Y≈0,34/0,64, cœur arrière descendu à Z≈0,38, chrome officiel conservé dans `calques.png` ; Lamborghini sans carbone officiel (rouge = 0), avatar X≈0,40/Z≈0,55.
+- ⏳ Dernier groupe Hypercar en cours : Peugeot/Porsche (5 voitures).
+
+**Prochaine étape** : contrôler Peugeot/Porsche, puis l'Innovative.
+
+### 2026-12-20 — Hypercar : groupe Cadillac/Ferrari vérifié (13/22)
+
+- ✅ `cadillac-v-series-r-hypercar`, `cadillac-v-series-r-evo-2026-hypercar`, `ferrari-499p-hypercar` et `ferrari-499p-2025-hypercar` : 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, LISEZMOI complets, 0 anomalie ; planches relues.
+- ✅ Particularités : Cadillac Evo sans carbone officiel (rouge = 0, aucun ajout) ; Ferrari 499P à centre de coque carbone officiel → logo du site décalé sur le pont arrière peint gauche (X≈0,42 / Y≈0,29) avec badge navy, cardiaques Y≈0,36/0,64, prénoms de coque Y≈0,20/0,80 ; prénoms de dérives peints par la vue de côté (pas d'îlots UV isolés) ; wordmark latéral X≈0,48 / Z≈0,389 entièrement lisible sur les 8 flancs.
+- ⏳ 2 groupes Hypercar restants (Genesis/Glickenhaus/Isotta/Lamborghini, Peugeot/Porsche).
+
+**Prochaine étape** : contrôler les 2 groupes Hypercar restants, puis l'Innovative.
+
+### 2026-12-20 — Hypercar : groupe Aston/BMW vérifié (9/22)
+
+- ✅ `aston-martin-valkyrie-hypercar`, `bmw-m-hybrid-v8-hypercar` et `bmw-m-hybrid-v8-evo-hypercar` : 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, LISEZMOI complets, 0 anomalie ; planches relues.
+- ✅ Précision SHA : le `customskin.tga` BMW M Hybrid V8 réel se termine par `…D8A820EF9B` (la table du message du sous-agent finissait par `…EF9F` par coquille) ; le fichier et le LISEZMOI portent bien `…EF9B`.
+- ✅ Placements : Aston wordmark X≈0,30/Z≈0,42, avatar X≈0,29/Z≈0,66 ; BMW/EVO wordmark X≈0,48/Z≈0,389, avatar X≈0,30/Z≈0,66 ; prénoms sur dérives (Aston 20/1, BMW 48/16, EVO 47/14) ; triangles d'avertissement EVO conservés.
+- ⏳ 3 groupes Hypercar restants (Cadillac/Ferrari, Genesis/Glickenhaus/Isotta/Lamborghini, Peugeot/Porsche).
+
+**Prochaine étape** : contrôler les 3 groupes Hypercar restants, puis l'Innovative.
+
+### 2026-12-20 — Hypercar : groupe Alpine vérifié (6/22)
+
+- ✅ `alpine-a424-hypercar` et `alpine-a424-2026-hypercar` : 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, LISEZMOI complets, 0 anomalie ; planches relues.
+- ✅ Wordmark déplacé sur le panneau arrière (X≈0,32 / Z≈0,51, largeur 0,085, badge navy, après calques) car la prise d'air latérale coupait « VIEWER » ; avatar projeté depuis les vues Left/Right avant calques ; verrière/cockpit peinte en navy (aucun masque vitres disponible dans ces PSD) ; TGA base `F34941FF…`, 2026 `54A47060…`, régions `707941DA…`.
+- ⏳ 4 groupes Hypercar restants en cours (Aston/BMW, Cadillac/Ferrari, Genesis/Glickenhaus/Isotta/Lamborghini, Peugeot/Porsche).
+
+**Prochaine étape** : contrôler les groupes Hypercar restants, puis l'Innovative.
+
+### 2026-12-20 — Hypercar : groupe Toyota/Vanwall vérifié (4/22)
+
+- ✅ `toyota-gr010-hypercar`, `toyota-gr010-2025-hypercar`, `toyota-tr010-2026-hypercar` et `vanwall-680-hypercar` : 15 fichiers par archive, TGA/region à 50 331 692 o, SHA-256 conformes, archives identiques à `sortie/`, LISEZMOI complets, 0 anomalie ; planches relues.
+- ✅ Wordmark latéral X≈0,48 / Z≈0,389, largeur 0,085, badge navy et redessiné après le calque officiel ; prénoms sur dérives (îles 10/29 GR010, 1/36 TR010, 2/57 Vanwall) ; Vanwall : logo de coque décalé à X≈0,35, cardiaques/prénoms sur les ailes.
+- ⏳ 5 autres groupes Hypercar en cours (Alpine, Aston/BMW, Cadillac/Ferrari, Genesis/Glickenhaus/Isotta/Lamborghini, Peugeot/Porsche).
+
+**Prochaine étape** : contrôler les groupes Hypercar restants, puis l'Innovative.
+
+### 2026-12-20 — LMP3 : 4 voitures terminées et vérifiées ; lancement Hypercar (22)
+
+- ✅ LMP3 : ADESS AD25 (`adess-ad25-lmp3`), Duqueine D09 (`duqueine-d09-lmp3`), Ginetta G61 Evo (`ginetta-g61-evo-lmp3`) et Ligier JS P325 (`ligier-js-p325-lmp3`) créées par le sous-agent, archivées et auditées (15 fichiers par archive, TGA 50 331 692 o, SHA-256 conformes, 0 anomalie) ; planches relues.
+- ✅ Wordmark latéral commun X≈0,48 / Z≈0,389, largeur 0,085, badge navy et redessiné après le calque officiel (lisible sur les 4) ; prénoms sur les dérives après calque officiel. TGA : ADESS `1BD54C95…`, Duqueine `00BC8C08…`, Ginetta `C430B140…`, Ligier `9524481E…`.
+- ✅ Adaptations notables : Ginetta et Ligier sans carbone officiel (rouge = 0, aucun carbone ajouté) ; Ligier à aileron fixe central non peint (logo de coque placé sur l'aile droite, cardiaques sur les deux ailes) ; régions blanches 341 535 / 442 764 / 364 074 / 272 424.
+- ⏳ Hypercar : 6 sous-agents lancés en parallèle pour les 22 voitures (Alpine, Aston Martin/BMW, Cadillac/Ferrari, Genesis/Glickenhaus/Isotta/Lamborghini, Peugeot/Porsche, Toyota/Vanwall) ; contrôle final à faire.
+- ⏳ Innovative (Camaro ZL1) toujours absente des 60 voitures Décalco.
+
+**Prochaine étape** : contrôler les 22 Hypercar, puis traiter l'Innovative si l'archive est disponible.
+
+### 2026-12-20 — LMP2 : 3 Oreca 07 terminées et vérifiées ; lancement LMP3
+
+- ✅ LMP2 Oreca 07 : base (`oreca-07-lmp2`), 2025 (`oreca-07-lmp2-2025`) et ELMS 2025 (`oreca-07-lmp2-2025-elms`) créées par le sous-agent, archivées et auditées (15 fichiers par archive, TGA 50 331 692 o, SHA-256 conformes, 0 anomalie).
+- ✅ Correction après relecture native : le wordmark latéral « LMU STATS VIEWER » était coupé par le bord de panneau et les pinceaux blancs (placement X≈0,52 / Z≈0,427, largeur 0,105). Il est désormais plus bas et plus compact (X≈0,48 / Z≈0,389, largeur 0,085), avec un badge navy discret, et **redessiné après le calque officiel** pour être entièrement lisible ; planches revérifiées.
+- ✅ Nouveaux TGA LMP2 : base `C508185B…`, 2025 `6EC588E7…`, ELMS 2025 `5AFFCB02…` ; régions inchangées (`0CA598F1…`, `0CA598F1…`, `5AF115AE…`) ; LISEZMOI, archives et hashes mis à jour.
+- ⏳ LMP3 : sous-agent `lmp3` lancé pour les 4 voitures (ADESS AD25, Duqueine D09, Ginetta G61 Evo, Ligier JS P325) ; contrôle final avant les Hypercar.
+
+**Prochaine étape** : vérifier les 4 LMP3, puis lancer les 22 Hypercar et enfin l'Innovative.
+
+### 2026-12-20 — LMGT3 : 27/27 terminées et vérifiées ; lancement LMP2
+
+- ✅ Les 13 livrées des sous-agents sont archivées et contrôlées : Corvette Z06 (base, 2025, ELMS), Ford Mustang (base, 2025, Evo), Lamborghini Huracán, Lexus RCF (base, 2025), McLaren 720S (base, 2025, ELMS) et BMW M4 LMGT3 2025.
+- ✅ Audit automatique des 13 versions : TGA/region à 50 331 692 octets, SHA-256 conformes aux rapports, archives identiques à `sortie/`, LISEZMOI complets, aucun `__pycache__` — 0 anomalie. Planches relues : vitres, logos, wordmark, prénoms et stickers officiels conformes.
+- ✅ Les **27 variantes LMGT3 Décalco** sont donc couvertes (BMW 2, Mercedes 2, Ferrari 4, Porsche 4, Aston Martin 3, Corvette 3, Ford 3, Lamborghini 1, Lexus 2, McLaren 3).
+- ⏳ LMP2 : sous-agent `lmp2` lancé pour l'Oreca 07 base, 2025 et ELMS 2025 (dossiers `oreca-07-lmp2*`) ; contrôle final à faire avant de passer aux LMP3.
+- ⏳ Innovative (Camaro ZL1) toujours absente des 60 voitures Décalco ; à traiter après les Hypercar.
+
+**Prochaine étape** : contrôler les livrées LMP2, puis lancer les LMP3, les Hypercar et enfin l'Innovative.
+
+### 2026-12-20 — Porsche : vitres teintées + retours des sous-agents LMGT3
+
+- ✅ Les 4 Porsche (base, 2025, 2025 ELMS, 2026) ont leurs vitres latérales et zones non peintes repeintes en verre teinté navy (#081122) : extraction du calque PSD `Mask(Disable for export)` dans `sortie/masque_vitres.png` par `build_region.py`, application dans `design.py` sur les texels masqués au-dessus de Z 0,60 ; logo du toit, lignes cardiaques, wordmark, prénoms et stickers officiels conservés. Planches revérifiées.
+- ✅ Archives `versions/v1-2026-12-19/` des 4 Porsche mises à jour (scripts, TGA/PNG, planches, `masque_vitres.png`, LISEZMOI + nouveaux hashes). `design.py` et `build_region.py` racine modifiés de la même façon.
+- ✅ Nouveaux TGA : base `D4ECD4A3…`, 2025 `F48C2F0B…`, 2025 ELMS `04A45700…`, 2026 `1D6CDC8A…` ; 2026 copiée dans LMU et affichée en vue de flanc (vitre arrière sombre).
+- ⏳ Sous-agents LMGT3 : BMW M4 LMGT3 2025, McLaren (base/2025/ELMS), Ford Mustang (base/2025/Evo), Lamborghini Huracán et Lexus RCF (base/2025) ont rendu leurs dossiers ; contrôle final des planches/hashes à faire. Corvette encore en cours.
+
+**Prochaine étape** : relire et vérifier les dossiers des sous-agents, puis clore le lot LMGT3 avant d'entamer les LMP2.
+
+### 2026-12-20 — Suite demandée : LMP2, LMP3 puis Hypercar
+
+- ✅ Demande de Cris : « enchaîne sur les LMP2, LMP3 puis hypercar quand tu as tout fait » — après toutes les LMGT3, produire toutes les LMP2, puis toutes les LMP3, puis toutes les Hypercar, avec la même méthode et le même archivage.
+- ⏳ Nouvelle voiture Innovative (Chevrolet Camaro ZL1, « ZL1 Custom Team 2023 #397 ») : présente dans LMU, PSD `Template_IC_CamaroZL1_2023.psd` présent, mais absente des 60 voitures Décalco (site et engine local) ; le pipeline exact demande l'archive voiture. Question posée à Cris : l'installer dans Décalco, tenter une version PSD seule, ou la mettre en attente.
+- ⏳ Ordre : finir les LMGT3 restantes (sous-agents en cours : Corvette, Ford, Lamborghini/Lexus, McLaren, BMW 2025), puis LMP2 (Oreca 07, Oreca 07 2025, Oreca 07 2025 ELMS), puis LMP3 (ADESS AD25, Duqueine D09, Ginetta G61 Evo, Ligier JS P325), puis Hypercar (22 voitures du site Décalco).
+- ? Ne pas démarrer les LMP2 avant que toutes les LMGT3 soient archivées et vérifiées. Même pipeline `geo.py` → `build_stats.py` → `build_fields.py` → `build_region.py` → `design.py` → `versions/v1-2026-12-19/` + `LISEZMOI.md`.
+
+**Prochaine étape** : relire les planches des sous-agents et clore le lot LMGT3.
+
+### 2026-12-19 (livrée) — Aston Martin Vantage LMGT3, base, 2025 et 2025 ELMS
+
+- ✅ Les trois Aston Martin sont faites et archivées dans `docs/prive/livrees/aston-martin-vantage-lmgt3*/` (racine + `versions/v1-2026-12-19/`, TGA, PNG, planche, LISEZMOI, hashes).
+- ✅ Mêmes îles pour les trois : dérives 17 (NINA) et 18 (DEREK) ; aileron/supports carbone 2, 3, 4, 5, 6, 7, 14, 16, 44-49, 52, 53, 80, 81 (groupes carbon + plastic). Wordmark sur le bas de porte, sous les stickers officiels (DHL/23, ELMS, ASTON MARTIN RACING).
+- ✅ Régions : base 379 759 px blancs, 2025 580 036, ELMS 365 667. TGA : base `00BD4160…`, 2025 `E2498AD4…`, ELMS `28FA1BC7…`.
+- ⏳ Corvette, Ford, Lamborghini, Lexus, McLaren et BMW 2025 : sous-agents lancés en parallèle (dossiers séparés, sans toucher au journal).
+
+**Prochaine étape** : relire les planches des sous-agents, corriger si besoin et journaliser le lot.
+
+### 2026-12-19 (livrée) — Porsche 911 LMGT3 R, variantes 2025, 2025 ELMS et 2026
+
+- ✅ Variantes Porsche produites et archivées dans `docs/prive/livrees/porsche-911-lmgt3-r-*/` (racine + `versions/v1-2026-12-19/`, TGA, PNG, planche, LISEZMOI, hashes).
+- ✅ 2025 : dérives 5/8 ; supports 3, 4, 9, 11, 12, 31, 32 ; région 459 805 px blancs. 2025 ELMS : mêmes îles ; région 379 887 px blancs. 2026 (67 îles) : dérives 5/7 ; aileron/supports 3, 4, 8, 9, 48, 49 ; région 534 205 px blancs.
+- ✅ Wordmark sur le quart arrière (X≈0,27, Z≈0,55) avec monogramme navy sur les quatre, pour éviter la plaque 23 / LM GT3 ; personnage sur la porte ; bandeau PORSCHE et plaques officiels conservés.
+- ✅ Empreintes : 2025 `27FE9CB8…` / région `5C90564D…` ; 2025 ELMS `A596712C…` / `BFD96EDD…` ; 2026 `0F9661EF…` / `708947DF…`.
+- ⏳ Restent Aston Martin (stats/fields/région prêts, design à finir), Corvette, Ford, Lamborghini, Lexus, McLaren.
+
+**Prochaine étape** : finir l'Aston Martin Vantage LMGT3, puis Corvette, Ford, Lamborghini, Lexus et McLaren.
+
+### 2026-12-19 (livrée) — Porsche 911 LMGT3 R, V1
+
+- ✅ Base `GT3_Porsche911LMGT3R` produite : 39 îles seulement ; dérives 5 (NINA, côté droit) et 8 (DEREK, côté gauche) libres ; aileron et supports en carbone (îles 3, 4, 9, 11, 12, 30, 31).
+- ✅ Adaptation : la porte est prise par la plaque 2h/23 et le sticker LM GT3 ; le wordmark est déplacé sur le quart arrière (X≈0,27, Z≈0,55) avec monogramme navy ; le personnage reste sur la porte. Région PSD 480 509 px blancs.
+- ✅ Archive dans `docs/prive/livrees/porsche-911-lmgt3-r/` (racine + `versions/v1-2026-12-19/`) ; TGA `11C1F592…`, région `E4BE3AB8…` ; planche et flanc haute résolution relus.
+- ⏳ Variantes Porsche 2025, 2025 ELMS et 2026, puis Aston Martin (stats/fields/région prêts) et les autres constructeurs.
+
+**Prochaine étape** : Porsche 911 LMGT3 R 2025.
+
+### 2026-12-19 (livrée) — Ferrari 296 LMGT3, variantes 2025, 2025 ELMS et Evo 2026
+
+- ✅ Variantes Ferrari produites avec la même chaîne et la même base de design : 2025 (dérives 30/41), 2025 ELMS (dérives 30/41), Evo 2026 (dérives 51/50 ; aileron 2/12 et supports 33, 34, 45, 46, 64 en carbone). Chacune archivée dans `docs/prive/livrees/ferrari-296-lmgt3-*/` (racine + `versions/v1-2026-12-19/`, LISEZMOI, hashes).
+- ✅ Planches relues : wordmark sur le bas de porte sous les plaques DHL/397 ou ELMS, personnage sur la porte, prénoms sur les dérives, bandeau pare-soleil jaune Ferrari conserve.
+- ⚠️ Ferrari 296 LMGT3 Evo 2026 ELMS : le PSD LMU existe (`Template_GT3_Ferrari296LMGT3_EVO_2026_ELMS.psd`) mais Décalco ne propose pas cette voiture (4 Ferrari LMGT3 sur le site) ; dossier incomplet supprimé, aucune livrée faite.
+- ⏳ Porsche 911 LMGT3 R (base, 2025, 2025 ELMS, 2026) ensuite, puis Aston Martin (stats/fields/région déjà générés) et les autres constructeurs.
+
+**Prochaine étape** : la Porsche 911 LMGT3 R.
+
+### 2026-12-19 (livrée) — Ferrari 296 LMGT3, V1
+
+- ✅ Priorité demandée par Cris : Ferrari avant Porsche. Base `GT3_Ferrari296LMGT3` produite et archivée dans `docs/prive/livrees/ferrari-296-lmgt3/` (racine + `versions/v1-2026-12-19/`).
+- ✅ Adaptations Ferrari : dérives libres (île 34/NINA à droite, 51/DEREK à gauche) ; bandeau pare-soleil jaune Ferrari et plaque 397 officiels conservés ; wordmark sur le bas de porte sous la plaque ; supports en carbone (îles 29, 33, 24, 35, 52, 50, 128, 110, 96) ; région PSD 665 447 px blancs.
+- ✅ Vérifié : TGA 50 331 692 octets ; SHA-256 `B4DD466D…` / région `E35974E3…` ; planche et flanc haute résolution relus.
+- ⏳ Variantes Ferrari (2025, 2025 ELMS, EVO 2026, EVO 2026 ELMS) puis Porsche 911 LMGT3 R ; Aston Martin Vantage a ses stats/fields/région mais attend son design.
+- ⚠️ Rien de commité ; la Ferrari n'est pas copiée dans LMU (LMU affiche la Mercedes 2025).
+
+**Prochaine étape** : les variantes Ferrari, en commençant par la 2025.
+
+### 2026-12-19 (livrée) — Mercedes-AMG LMGT3 2025 ELMS, V1
+
+- ✅ Variante ELMS produite avec la même chaîne et les mêmes réglages de design que la 2025 : géométrie propre (`stats.npz` et `fields.npz` régénérés), mêmes îles d'aileron (13/14 pour NINA/DEREK, 8/9/71/23 pour les supports).
+- ✅ Archive dans `docs/prive/livrees/mercedes-amg-lmgt3-elms/` (racine + `versions/v1-2026-12-19/`) : TGA, PNG, planche, `LISEZMOI.md`. TGA `41CF483D…`, région `E964A00D…`.
+- ✅ Carte de région ELMS sans groupe `Display Panel Position` (400 725 px blancs) ; wordmark sous les stickers ELMS, prénoms dans la bande libre sous le logo AMG des dérives.
+- ⚠️ Rien de commité ; la livrée ELMS n'est pas copiée dans LMU (LMU affiche la Mercedes 2025).
+
+**Prochaine étape** : les autres LMGT3 (une nouvelle carrosserie, Aston Martin ou Corvette, pour généraliser le pipeline).
+
+### 2026-12-19 (livrée) — Mercedes-AMG LMGT3 2025, V1
+
+- ✅ Demande de Cris : « créer les autres livrées LMGT3 sur le même modèle que celui-ci », toutes les LMGT3 en commençant par la Mercedes. Toutes les voitures du site Décalco sont installées dans `%LOCALAPPDATA%\Decalco Engine\voitures` ; la Mercedes-AMG LMGT3 2025 est faite.
+- ✅ Travail hors dépôt dans `_lmgt3_work/mercedes-amg-lmgt3/`, puis copié dans `docs/prive/livrees/mercedes-amg-lmgt3/` (racine : scripts + `fields.npz` + `stats.npz` + `sortie/` ; `versions/v1-2026-12-19/` : scripts, TGA, PNG, planche, `LISEZMOI.md`). Rien de commité.
+- ✅ Chaîne : `build_stats.py` (vues Décalco) → `build_fields.py` (P/X/Y/Z, échelle relative reprise de la BMW) → `build_region.py` (calques PSD : carbone en rouge, plaques/stickers/panneau d'affichage en blanc) → `design.py` (texture, prénoms dessinés après le calque officiel, planche). `design.py` appelle `build_region.py` si la carte manque.
+- ✅ Adaptations Mercedes : wordmark du site sur le bas de porte, sous les stickers officiels DHL/397/LM GT3/GOODYEAR ; personnage sur la porte ; dérives avec logo AMG officiel → prénoms NINA/DEREK dans la bande libre dessous ; supports d'aileron (îles 8, 9, 71, 23) en carbone.
+- ✅ Vérifié : `customskin.tga` et `customskin_region.tga` = 50 331 692 octets ; SHA-256 `B55B579A…` / `4CCA9F0F…` ; planche 6 vues relue. `LISEZMOI.md` dans la version.
+- ✅ Livrée Mercedes copiée dans `UserData\Liveries` et affichée dans LMU (éditeur ouvert sur « Mercedes AMG Custom Team 2025 #397 ») ; l'ancienne livrée BMW a été sauvegardée dans `_lmu_backup_avant_mercedes/`.
+- ⏳ Mercedes-AMG LMGT3 2025 ELMS : `stats.npz`, `fields.npz` et carte de région générés dans `docs/prive/livrees/mercedes-amg-lmgt3-elms/` ; reste l'adaptation du design et l'archivage.
+- ⏳ Restent les 25 autres variantes LMGT3 du site Décalco (dont la Mercedes-AMG 2025 ELMS) ; généraliser les paramètres de placement et le PSD par voiture.
+- ⚠️ Écritures sous `docs\` refusées en mode restreint lors de l'archivage ; copie faite avec l'accès complet accordé pour la commande (la politique est maintenant en accès complet).
+
+**Prochaine étape** : créer la variante Mercedes-AMG LMGT3 2025 ELMS, puis les autres LMGT3 ; relire chaque planche avant archivage.
+
+### 2026-12-19 (livrée) — Archive V3 alignée sur la livrée finale dans LMU
+
+- ✅ Vérification de la livrée BMW M4 LMGT3, V3 : les fichiers de `versions\v3-2026-12-19\` sont complets ; `sauvegarde-20261219-213142\` contient bien le skin d'avant la première livrée.
+- ✅ Écart constaté : l'archive (21:57:58) gardait le logo de capot que le `design.py` racine (21:59:00) n'a plus ; le fichier dans LMU (21:59:26) est celui de `sortie\`, sans ce logo (39 434 pixels de différence, uniquement sur le capot).
+- ✅ Choix de Cris : aligner l'archive sur le fichier de LMU (B). `customskin.tga`, `customskin.png`, `planche.png` et `design.py` remplacés par la version de 21:59 ; `LISEZMOI.md` corrigé (sans logo de capot, heure 21 h 59, lancement depuis `bmw-m4-lmgt3`).
+- ✅ Empreinte : `customskin.tga` de l'archive = celle de LMU (`DF166662…`) ; `customskin_region.tga` était déjà identique.
+- ⚠️ Livrée hors dépôt, rien de commité. Écritures sous `docs\` refusées en mode workspace-write ; diagnostic ACL sans manque de droit ni entrée de paquet (rapport dans `docs/prive/livrees/acl-recovery/`) ; mise à jour faite avec l'accès complet accordé pour l'occasion.
+- ⏳ Question de Cris : « obligé d'avoir un abonnement RaceControl pour utiliser des livrées ? » Oui : **Pro** ou **Pro+** (Lite gratuit exclu), y compris en solo Race Weekend, essais et serveurs hébergés ; l'édition dans le showroom reste possible sans abonnement. À rappeler sur la future page du site : le téléchargement seul ne suffit pas.
+
+**Prochaine étape** : regarder la V3 en jeu, puis décider comment proposer les livrées sur le site (format de téléchargement, page, mention de l'abonnement RaceControl Pro requis) et passer à la voiture suivante.
+
+### 2026-12-19 (livrées) — Livrée LMU Stats Viewer pour la BMW M4 LMGT3, V1
+
+- ✅ Demande de Cris : des livrées aux couleurs de l'app, à proposer plus tard sur le site ; on commence par la BMW M4 LMGT3. Concept retenu : « moitié-moitié » (n° 4), Derek en rose sur le flanc gauche, Nina en cyan sur le flanc droit, à adapter aux vraies formes de la voiture.
+- ✅ Travail entièrement dans `docs/prive/livrees/bmw-m4-lmgt3/` (hors dépôt). Les scripts Python lisent le gabarit 4096 et les vues de l'outil de livrées installé : coordonnées 3D par texel, vues recalées entre elles, donc aucune cassure aux raccords de panneaux. Logo = `community/site/assets/lmu-wordmark.svg` (LMU en `#FF5475`, texte blanc), avatars = `community/site/assets/img/crew/*-open.webp`, palette navy `#081122` / rose `#FF5475` / cyan `#00B4D8`.
+- ✅ Demandes de Cris : pas de slogan en bas de porte (déplacé sous les feux arrière) ; plus de place pour les persos (agrandis, logo compact contre la plaque).
+- ✅ Constats sur le gabarit : la caméra « Left » de l'outil filme le flanc **droit** ; l'aileron est en carbone (pas d'URL dessus) ; le numéro n'est pas peint, la plaque officielle le reçoit du jeu.
+- ✅ Envoi dans LMU (`UserData\Liveries`) après sauvegarde du skin précédent (`sauvegarde-20261219-213142/`).
+- ✅ Retours de Cris en jeu, appliqués : logo du capot lisible depuis l'habitacle ; logo du toit centré, sans l'URL ; prénoms du toit lisibles depuis chaque portière ; lignes cardiaques sur toute la longueur du toit ; traits « agressifs » sur les flancs, puis refonte complète d'après la maquette (bleu nuit sur portière et custode, coups de pinceau effilochés, vague basse, chevrons) ; aucune couleur croisée sur un flanc ; « LMU » de la couleur du flanc ; prénoms sur les dérives, supports d'aileron en carbone ; palette stricte (Navy, Rose, Teal, Blanc, carbone) ; arrière réduit à une ligne cardiaque.
+- ✅ Demande de Cris : « sauvegarde ça ». Version archivée dans `docs/prive/livrees/bmw-m4-lmgt3/versions/v3-2026-12-19/` (scripts, TGA, PNG, planche, `LISEZMOI.md`), identique au fichier dans LMU.
+- ⚠️ Rien de commité (tout est hors dépôt, sauf ce journal).
+
+**Prochaine étape** : regarder la V3 en jeu, puis décider comment proposer les livrées sur le site (format de téléchargement, page) et passer à la voiture suivante.
+
+### 2026-12-19 (classements) — Niveau OhneSpeed de nouveau sur la feuille OhneSpeed (D-108)
+
+- ✅ Retour d'un joueur : « régression sur les références OhneSpeed » (capture : « Alien » en 29/35, 71/113). Deux causes : la source par défaut des paliers était la base communautaire depuis le 12/12 (demande de Cris à l'époque), sous un titre « Niveau OhneSpeed » ; et le faux « Alien » juste après un patch, corrigé côté API par D-104 (déployé ce jour).
+- ✅ Demande de Cris : « il faut laisser le niveau OhneSpeed sur les données OhneSpeed ». `tier_source` absente = `ohne` (`ohne_speed.ts`, `ClassementOptions.tsx`) ; un « community » enregistré reste respecté. D-108.
+- ✅ Demande de Cris : le titre suit le choix. `benchmarkSource` (`ohne_speed.ts`) dit la source réellement servie (repli compris) ; colonne « Niveau OhneSpeed » / « Niveau communauté » (« Niveau » pendant le chargement), onglet et page Références idem, crédit OhneSpeed masqué sur les temps communautaires. Sous-titre des Références (« base communautaire OhneSpeed ») et aide de l'option Références corrigés. 5 clés, 10 langues.
+- ✅ Demande de Cris : colonne des niveaux déplacée après « Où vous êtes », avant « Version », avec un trait de séparation. « Où vous êtes » gardé (jauge de la position communautaire, Cris : « on laisse »).
+- ✅ Changelog : entrée 1.2.2 (`dev: true`, `patch: true`), une ligne « Modifié », 6 langues.
+- ✅ Typage OK ; `npm test` 36 262 / 0 (après raccourci de la ligne 1.2.2 sous 200 caractères, D-89).
+- ✅ Réponse à « je ne trouve pas Configuration → Options » : le réglage est dans Configuration › Affichage › Analyse des sessions et de la télémétrie (liste repliée « 7 réglages ») › Niveaux des pilotes › Source des paliers.
+- ⚠️ Pas vu dans l'app. Rien de commité.
+
+**Prochaine étape** : dans l'app, vérifier la colonne déplacée et son titre (« Niveau OhneSpeed », puis « Niveau communauté » en changeant la source), l'onglet et la page Références ; publier la 1.2.2.
+
+### 2026-12-19 (API) — Administration : version de l'app à la dernière visite
+
+- ✅ Question de Cris : « pourquoi je suis vu avec la 1.0.7 ? » (dernière visite 19/12, dernier envoi 27/09). La colonne Version de l'administration reprenait la version du **dernier envoi de session** : une mise à jour sans nouvelle session ne se voyait pas. Demande : « je veux la version actuelle ».
+- ✅ L'app envoie déjà `User-Agent: LMU-Stats-Viewer/<version>` à chaque appel. `ingest.ts` : `appVersionFromAgent` la lit, `findInstallByToken` l'enregistre avec `last_seen_at` (en-tête étranger : version gardée). Les trois appels de `app.ts` passent l'en-tête.
+- ✅ Migration 14 `installs_app_version` : colonne `installs.app_version`, remplie au départ avec la version du dernier envoi. `appVersions` (`stats.ts`) lit `coalesce(i.app_version, version du dernier envoi)`. Le graphique par semaine (`adminweb.ts`) garde la version des sessions de la semaine.
+- ✅ Test ajouté dans `versions.test.ts`. API : typage OK, `npm test` 109 / 0.
+- ⚠️ Changement de l'administration seule, pas de ligne au changelog de l'app. Rien de commité ni déployé : la version affichée ne changera qu'après déploiement de l'API puis la prochaine visite de chaque app. À part : aucun envoi de session de Cris depuis le 27/09, à vérifier s'il a joué depuis.
+
+- ✅ Demande de Cris : « Déployer l'API ». `deploy.sh --smoke` : image reconstruite, API « healthy », test de bout en bout tout OK (version `2026-12-19_1433 2772a9c+modifié`). En base : migration 14 appliquée ; deux installations déjà passées en 1.2.1 dans les minutes qui suivent. Celle de Cris (#7dd4) reste en 1.0.7 jusqu'au prochain appel de son app.
+
+- ⚠️ Cris : « j'ai relancé l'app », toujours 1.0.7. En base, sa dernière visite reste à 07:32 UTC : au lancement, l'app n'appelle le serveur avec son jeton que si elle a des sessions ou des mesures à envoyer (`sync_inner`). Sans rien en attente, aucune visite, donc aucune version.
+- ✅ API : `POST /api/v1/hello` (jeton exigé, limite `writePerInstall`, réponse 204). Le middleware `auth` note la visite et la version. Test dans `versions.test.ts` ; API : typage OK, `npm test` 110 / 0.
+- ✅ App (`community.rs`) : `sync_inner` envoie `/hello` une fois par lancement (`HELLO_SENT`), même sans rien à envoyer ; en cas d'échec, nouvel essai à la synchro suivante. `cargo check` OK (2 avertissements déjà présents, ailleurs).
+- ⚠️ Ne vaut qu'à partir de la prochaine version de l'app : une 1.2.1 sans session à envoyer n'apparaît toujours pas. Nouvelle route pas encore déployée.
+
+- ✅ API redéployée (`deploy.sh --smoke`, version `2026-12-19_1500 2772a9c+modifié`), test de bout en bout tout OK ; `POST /api/v1/hello` sans jeton répond 401 en ligne (la route existe).
+
+**Prochaine étape** : commiter ; la prochaine version de l'app enverra `/hello` à chaque lancement.
+
+### 2026-12-19 (site) — Fiche pilote : sa ligne teintée dans le classement déplié
+
+- ✅ Demande de Cris (page de classement verrouillée, c'est sa demande) : « qd on selectionne qqun sur le site on devrait avoir sa ligne en couleur pour le repérer ».
+- ✅ `site.js` : `lbRowHtml` pose `is-focus` sur la ligne du pilote suivi (`ctx.focus`), `toggleInlineBoard` le lit dans `data-focus` de la ligne cliquée. `pilote.js` met le tag du pilote sur chaque ligne de combo.
+- ✅ `site.css` : `tr.is-focus` en bleu (18 %) avec un filet à gauche ; l'orange `is-me` (vous) reste prioritaire. Caches montés (site.css v101, site.js v105, pilote.js v78).
+- ✅ Vu dans le navigateur (site local, API en ligne) : Giorgio Burgio, Paul Ricard 3A LMGT3, 8ᵉ, ligne bleue.
+- ✅ Demande de Cris : « Oui, aussi là » (page d'un combo). `combo.js` : `focus` = `?cmp=` à l'arrivée, puis le pilote dont on clique l'icône de comparaison ; la ligne reste teintée après fermeture de la fenêtre. `renderRows()` factorise le rendu du tableau. Cache combo.js v90.
+- ✅ Vu dans le navigateur : arrivée avec `cmp=#a45a` (Giorgio Burgio teinté, fenêtre ouverte), puis clic sur Benni Schaefer (la teinte passe sur lui).
+- ⚠️ Seuls les 50 premiers sont affichés dans le classement déplié : au-delà, pas de ligne à teinter. Pas de ligne au changelog de l'app (changement du site seul). Rien de commité ni déployé.
+
+- ✅ Demande de Cris : « prepare aussi le changement de telechargemet en v1.2.1 sur les liens du site ». Rien à changer : aucun numéro en dur. `app.js` (accueil) et `changelog.js` lisent la liste des releases GitHub et prennent l'`.exe` de la dernière publiée hors préversion (aujourd'hui `v1.2.0`) ; le HTML et le bouton de l'en-tête pointent sur `/releases` ou `/releases/latest`. Les liens passeront seuls en 1.2.1 dès la publication de la release (cache navigateur : 10 min). `latest_version` de `version.json` reste à 1.2.0 jusqu'à `npm run release:announce`, comme prévu par `RELEASE.md`.
+
+- ✅ Demande de Cris : « deploi les ajouts du site ». `deploy.sh --smoke` : contrôles locaux, image reconstruite, API « healthy », test de bout en bout tout OK (version `2026-12-19_1011 95e8401+modifié`). En ligne : pilote.html sert site.css v101, site.js v105, pilote.js v78 ; combo.js v90 contient `renderRows`. Rien de commité.
+
+**Prochaine étape** : commiter les ajouts du site ; publier la release v1.2.1 (les liens de téléchargement suivront).
+
 ### 2026-12-19 (réglages) — Verdict d'un essai de réglage dit à la radio (D-107)
 
 - ✅ Demande de Cris : « Oui, le verdict » (verdict au chrono de `chassis/trial.ts`, jusqu'ici jamais dit), puis « valable pour tous les reglages ? ».

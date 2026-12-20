@@ -45,11 +45,17 @@ export async function registerInstall(db: Db, steamHash: string | null = null): 
   return { install_id: id, token, tag };
 }
 
-export async function findInstallByToken(db: Db, token: string): Promise<Install | null> {
+/** Version de l'app lue dans son en-tête `User-Agent: LMU-Stats-Viewer/<version>` ; `null` sinon. */
+export function appVersionFromAgent(agent: string | undefined): string | null {
+  return /^LMU-Stats-Viewer\/([0-9A-Za-z.+-]{1,32})$/.exec(agent ?? "")?.[1] ?? null;
+}
+
+/** Retrouve l'installation du jeton et note la visite, avec la version de l'app qui appelle. */
+export async function findInstallByToken(db: Db, token: string, agent?: string): Promise<Install | null> {
   const rows = await db.query<Install>(
-    `update installs set last_seen_at = now() where token_hash = $1
+    `update installs set last_seen_at = now(), app_version = coalesce($2, app_version) where token_hash = $1
      returning id, tag, anonymous, display_name, homonym, hidden, steam_hash is not null as steam_linked`,
-    [hashToken(token)],
+    [hashToken(token), appVersionFromAgent(agent)],
   );
   return rows[0] ?? null;
 }

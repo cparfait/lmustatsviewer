@@ -12,6 +12,7 @@
 
 import type { ApproachCar, LiveData, LiveFlags, LiveStanding } from "@/lib/api";
 import { timedRaceLaps } from "@/lib/strategy";
+import { distToBox } from "@/lib/engineer/pitBox";
 
 // ── Feux de départ ───────────────────────────────────────────────────────────
 
@@ -54,14 +55,27 @@ export interface PitSpeedView {
   speedKmh: number;
   /** Au-dessus de la limite (tolérance 0,5 km/h). */
   over: boolean;
+  /**
+   * Distance (m) jusqu'à notre emplacement, quand on s'y rend (`pit_state` 2) et qu'il
+   * est connu : donné par le jeu (`mPitLapDist`), sinon appris au premier arrêt par
+   * l'ingénieur (`pit_boxes`, même source que son décompte « trois, deux, un, box »).
+   */
+  boxM: number | null;
 }
+
+/** Au-delà (m), la distance au stand n'est pas montrée : l'emplacement est encore loin. */
+export const PIT_BOX_SHOW_M = 1000;
 
 /**
  * Limite de vitesse de la voie des stands (`extended.pit_speed_limit`, m/s),
  * affichée seulement quand on y est ou qu'on y entre (`pit_state` ≥ 2 ou
  * `in_pits`). Null sinon, ou si le jeu ne donne pas la limite.
+ * `learnedBox` : emplacement appris pour ce circuit (m sur le tour), si le jeu ne le donne pas.
  */
-export function pitSpeedView(data: Pick<LiveData, "extended" | "telemetry" | "player" | "standings">): PitSpeedView | null {
+export function pitSpeedView(
+  data: Pick<LiveData, "extended" | "telemetry" | "player" | "standings"> & { session?: LiveData["session"] },
+  learnedBox: number | null = null,
+): PitSpeedView | null {
   const limit = data.extended?.pit_speed_limit ?? 0;
   if (!(limit > 0)) return null;
   const me = data.standings.find((s) => s.is_player);
@@ -69,7 +83,26 @@ export function pitSpeedView(data: Pick<LiveData, "extended" | "telemetry" | "pl
   if (!inLane || me?.in_garage) return null;
   const limitKmh = limit * 3.6;
   const speed = data.telemetry?.speed_kmh ?? 0;
-  return { limitKmh: Math.round(limitKmh), speedKmh: Math.round(speed), over: speed > limitKmh + 0.5 };
+  return { limitKmh: Math.round(limitKmh), speedKmh: Math.round(speed), over: speed > limitKmh + 0.5, boxM: pitBoxDistance(data, learnedBox) };
+}
+
+/**
+ * Distance (m) jusqu'à notre emplacement au stand, en avant sur le tour, pendant qu'on
+ * s'y rend (`pit_state` 2). Null s'il est inconnu, derrière, ou à plus de `PIT_BOX_SHOW_M`.
+ * Même calcul que le décompte vocal de l'ingénieur (`distToBox`, `engineer/pitBox.ts`).
+ */
+export function pitBoxDistance(
+  data: Pick<LiveData, "player" | "standings"> & { session?: LiveData["session"] },
+  learnedBox: number | null = null,
+): number | null {
+  if ((data.player?.pit_state ?? 0) !== 2) return null;
+  const me = data.standings.find((s) => s.is_player);
+  const L = data.session?.track_length ?? 0;
+  const gameBox = data.player?.pit_lap_dist ?? 0;
+  const box = gameBox > 0 ? gameBox : learnedBox != null && learnedBox > 0 ? learnedBox : null;
+  if (box == null || !me || !(L > 0)) return null;
+  const d = distToBox(me.lap_dist, box, L);
+  return d >= 0 && d <= PIT_BOX_SHOW_M ? Math.round(d) : null;
 }
 
 // ── Gomme de chaque voiture ─────────────────────────────────────────────────

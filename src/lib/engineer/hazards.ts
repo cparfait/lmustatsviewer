@@ -88,6 +88,24 @@ export interface HazardCar {
   track_edge?: number;
 }
 
+/** Portée de `slowAhead` (m), et au plus un demi-tour. */
+export const SLOW_RANGE_M = 1500;
+/** Suivi minimal avant de juger une voiture lente (s). */
+export const SLOW_KNOWN_S = 1;
+
+/** Voiture lente ou arrêtée devant (`HazardWatch.slowAhead`). */
+export interface SlowCar {
+  driver: string;
+  cls?: string;
+  aheadM: number;
+  speedKmh: number;
+  /** Immobile depuis `STOPPED_S`. */
+  stopped: boolean;
+  offTrack: boolean | null;
+  lateral?: number;
+  edge?: number;
+}
+
 export type HazardKind = "stopped" | "offTrack" | "crash" | "clear";
 
 export interface HazardEvent {
@@ -130,6 +148,10 @@ interface Track {
   /** Gros contact en attente (heure du contact). */
   hitAt: number | null;
   inPits: boolean;
+  /** Première trame vue (s) : sa vitesse n'est connue qu'après. */
+  bornAt: number;
+  /** Dernière ligne du classement vue (lecture seule, overlay `slowAhead`). */
+  car: HazardCar;
 }
 
 interface Zone {
@@ -185,6 +207,7 @@ export class HazardWatch {
         tr = {
           dist: c.lap_dist, since: nowS, lastDist: c.lap_dist, lastAt: nowS, speedMs: 0, fastSince: null, seenAt: nowS,
           said: false, saidCount: 0, rolledM: 0, offSince: null, offBackSince: null, offArmed: true, offCount: 0, hitAt: null, inPits: c.in_pits,
+          bornAt: nowS, car: c,
         };
         this.cars.set(key, tr);
         continue;
@@ -202,6 +225,7 @@ export class HazardWatch {
       }
       tr.seenAt = nowS;
       tr.inPits = c.in_pits;
+      tr.car = c;
       if (tr.speedMs >= ROLLING_MS) tr.fastSince ??= nowS;
       else tr.fastSince = null;
       if (tr.said && tr.rolledM >= REARM_ROLL_M && tr.saidCount < MAX_STOPPED_PER_CAR) tr.said = false;
@@ -348,6 +372,39 @@ export class HazardWatch {
       out.push({ kind: "offTrack", driver: off.c.driver, cls: off.c.vehicle_class, aheadM: off.ahead, atDist: off.c.lap_dist, count: 1, ...lateralOf(off.c) });
     }
     return out;
+  }
+
+  /**
+   * Voitures lentes ou arrêtées devant, de la plus proche à la plus loin (overlay
+   * « Direction de course »). Lecture seule de l'état tenu par `update` : aucune annonce
+   * n'est consommée ni réarmée. Une voiture n'est jugée qu'après `SLOW_KNOWN_S` de suivi
+   * (sa vitesse n'est pas connue à la première trame).
+   */
+  slowAhead(nowS: number, playerLapDist: number, trackLength: number, rangeM = SLOW_RANGE_M, max = 3): SlowCar[] {
+    const L = trackLength;
+    if (!(L > 0)) return [];
+    const range = Math.min(rangeM, L / 2);
+    const out: SlowCar[] = [];
+    for (const tr of this.cars.values()) {
+      const c = tr.car;
+      if (c.is_player || tr.inPits || c.finish_status !== 0) continue;
+      if (nowS - tr.seenAt > GONE_S || nowS - tr.bornAt < SLOW_KNOWN_S) continue;
+      if (tr.speedMs >= ROLLING_MS) continue;
+      let ahead = c.lap_dist - playerLapDist;
+      if (ahead < 0) ahead += L;
+      if (ahead <= 0 || ahead > range) continue;
+      const off = beyondEdge(c);
+      out.push({
+        driver: c.driver,
+        cls: c.vehicle_class,
+        aheadM: ahead,
+        speedKmh: tr.speedMs * 3.6,
+        stopped: nowS - tr.since >= STOPPED_S,
+        offTrack: off == null ? null : off > STOPPED_OFF_M,
+        ...lateralOf(c),
+      });
+    }
+    return out.sort((a, b) => a.aheadM - b.aheadM).slice(0, max);
   }
 
   /**

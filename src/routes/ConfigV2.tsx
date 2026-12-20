@@ -127,7 +127,7 @@ import {
   announceAnswer,
   speechSupported,
 } from "@/lib/voice";
-import { MAX_VOICE_VOLUME, pttBeep } from "@/lib/radioFx";
+import { MAX_BEEP_VOLUME, MAX_VOICE_VOLUME, brakeCue, pttBeep } from "@/lib/radioFx";
 import { VoiceMessagesModal } from "@/components/VoiceMessagesModal";
 import { VoiceIntroModal } from "@/components/VoiceIntroModal";
 import { SpotterCommandsModal } from "@/components/SpotterCommandsModal";
@@ -479,6 +479,7 @@ export function ConfigV2() {
   const voiceLangCode = (i18n.language || "fr").slice(0, 2).toLowerCase();
   const voiceRate = useAppStore((s) => s.voiceRate);
   const voiceVolume = useAppStore((s) => s.voiceVolume);
+  const beepVolume = useAppStore((s) => s.beepVolume);
   const voiceRadio = useAppStore((s) => s.voiceRadio);
   const spotterEnabled = useAppStore((s) => s.spotterEnabled);
   const spotterKeyStatus = useAppStore((s) => s.spotterKeyStatus);
@@ -1739,6 +1740,36 @@ export function ConfigV2() {
                               {Math.round(voiceVolume * 100)}%
                             </span>
                             <VoiceTestButton />
+                          </div>
+                        </div>
+                        <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium leading-tight">
+                              <HelpTip content={t("config.beepVolumeTip")}>{t("config.beepVolume")}</HelpTip>
+                            </div>
+                            <div className="cfg-desc text-xs text-muted-foreground/80 mt-0.5">
+                              {t("config.beepVolumeDesc")}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <input
+                              type="range"
+                              min={0}
+                              max={MAX_BEEP_VOLUME}
+                              step={0.05}
+                              value={beepVolume}
+                              onChange={(e) =>
+                                useAppStore
+                                  .getState()
+                                  .setBeepVolume(Number(e.target.value))
+                              }
+                              onPointerUp={() => brakeCue("brake")}
+                              onKeyUp={() => brakeCue("brake")}
+                              className="w-32 accent-primary cursor-pointer"
+                            />
+                            <span className="text-xs tabular-nums w-10 text-right text-muted-foreground">
+                              {Math.round(beepVolume * 100)}%
+                            </span>
                           </div>
                         </div>
                         <div className="cfg-row flex items-center justify-between gap-3 rounded-md border border-border p-3">

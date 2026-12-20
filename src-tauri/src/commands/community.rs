@@ -61,6 +61,8 @@ const MAX_BACKOFF_SECS: i64 = 6 * 3600;
 
 /// Une seule synchronisation à la fois (déclencheurs multiples : indexation, minuterie).
 static SYNCING: AtomicBool = AtomicBool::new(false);
+/// Présence déjà annoncée au serveur depuis le lancement (`POST /hello`, une fois).
+static HELLO_SENT: AtomicBool = AtomicBool::new(false);
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────
 
@@ -1410,6 +1412,15 @@ async fn sync_inner(db: &DbState) -> Result<SyncReport, AppError> {
     }
     if report.error.is_none() {
         let _ = push_measures(db, &tok).await;
+    }
+    // Une fois par lancement : le serveur note la visite et la version de l'app (User-Agent),
+    // même quand il n'y a rien à envoyer. Accessoire : un échec sera retenté à la synchro suivante.
+    if !HELLO_SENT.swap(true, Ordering::SeqCst) {
+        let ok = http.post(format!("{base}/hello")).bearer_auth(&tok).send().await
+            .is_ok_and(|r| r.status().is_success());
+        if !ok {
+            HELLO_SENT.store(false, Ordering::SeqCst);
+        }
     }
     report.pending = pending_payloads(db, &install, 0)?.1;
     Ok(report)

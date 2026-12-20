@@ -274,7 +274,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   const auth: MiddlewareHandler<Env> = async (c, next) => {
     const m = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(c.req.header("authorization") ?? "");
-    const install = m ? await findInstallByToken(db, m[1]) : null;
+    const install = m ? await findInstallByToken(db, m[1], c.req.header("user-agent")) : null;
     if (!install) return c.json({ error: "unauthorized" }, 401);
     c.set("install", install);
     c.header("Cache-Control", "no-store");
@@ -394,6 +394,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     },
   );
 
+  // Présence : l'app s'annonce une fois par lancement, même sans session à envoyer. `auth`
+  // note la visite et la version lue dans le User-Agent (colonne Version de l'administration).
+  v1.post("/hello", auth, limit("writePerInstall", (c) => c.get("install").id), (c) => c.body(null, 204));
+
   // Rival de la semaine : duel en cours et bilan des semaines passées.
   v1.get("/rival", auth, limit("writePerInstall", (c) => c.get("install").id), async (c) =>
     c.json(await rivalStatus(db, c.get("install").id, (ingestOpts.today ?? (() => new Date().toISOString().slice(0, 10)))())),
@@ -417,7 +421,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (body.data.mode === "link" || body.data.mode === "avatar") {
       // Lier / afficher l'avatar : seul le détenteur du jeton agit sur son installation.
       const m = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(c.req.header("authorization") ?? "");
-      const install = m ? await findInstallByToken(db, m[1]) : null;
+      const install = m ? await findInstallByToken(db, m[1], c.req.header("user-agent")) : null;
       if (!install) return c.json({ error: "unauthorized" }, 401);
       installId = install.id;
     }
@@ -709,7 +713,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const q = idQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: "bad_request" }, 400);
     const m = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(c.req.header("authorization") ?? "");
-    const app = m ? await findInstallByToken(db, m[1]) : null;
+    const app = m ? await findInstallByToken(db, m[1], c.req.header("user-agent")) : null;
     if (m && !app) return c.json({ error: "unauthorized" }, 401);
     const s = await getSetup(db, q.data.id, !!app && q.data.download === "1");
     if (!s) return c.json({ error: "not_found" }, 404);

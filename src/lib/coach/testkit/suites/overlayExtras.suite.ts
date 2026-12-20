@@ -19,12 +19,15 @@ import {
   spokenNoteDue,
   inView,
   parseTrackNotes,
+  pitBoxDistance,
   pitSpeedView,
   startLightsView,
   tyreTempColor,
   upcomingNote,
   zoomProject,
 } from "@/lib/overlayExtras";
+import { HazardWatch } from "@/lib/engineer/hazards";
+import { RejoinWatch, type RejoinCar } from "@/lib/engineer/rejoin";
 
 const car = (o: Partial<LiveStanding>): LiveStanding =>
   ({
@@ -236,5 +239,81 @@ export function run(): void {
     eq(tyreTempColor(110, 85), "#f87171", "+25 °C : trop chaud");
     eq(tyreTempColor(100, null), "#facc15", "sans donnée : échelle fixe");
     eq(tyreTempColor(50, 0), "#60a5fa", "optimum nul ignoré");
+  }
+
+  section("overlayExtras — distance jusqu'au stand");
+  {
+    const lane = (o: { pit_state?: number; pit_lap_dist?: number; lap_dist?: number; L?: number }) => ({
+      extended: { pit_speed_limit: 60 / 3.6 } as LiveData["extended"],
+      telemetry: { speed_kmh: 58 } as LiveData["telemetry"],
+      player: { pit_state: o.pit_state ?? 2, pit_lap_dist: o.pit_lap_dist ?? 0 } as LiveData["player"],
+      standings: [car({ is_player: true, lap_dist: o.lap_dist ?? 4800 })],
+      session: { track_length: o.L ?? 5000 } as LiveData["session"],
+    });
+    eq(pitBoxDistance(lane({ pit_lap_dist: 4950 })), 150, "emplacement du jeu, 150 m devant");
+    eq(pitBoxDistance(lane({ pit_lap_dist: 100 })), 300, "emplacement par-delà la ligne");
+    eq(pitBoxDistance(lane({}), 4900), 100, "sans le jeu : emplacement appris par l'ingénieur");
+    eq(pitBoxDistance(lane({ pit_lap_dist: 4950 }), 4900), 150, "le jeu passe avant l'appris (comme le décompte vocal)");
+    eq(pitBoxDistance(lane({})), null, "emplacement inconnu : rien");
+    eq(pitBoxDistance(lane({ pit_lap_dist: 4700 })), null, "emplacement dépassé : rien");
+    eq(pitBoxDistance(lane({ pit_lap_dist: 1500, lap_dist: 200, L: 13600 })), null, "à plus de 1 000 m : rien");
+    eq(pitBoxDistance(lane({ pit_state: 4, pit_lap_dist: 4950 })), null, "en sortie : rien");
+    eq(pitSpeedView(lane({ pit_lap_dist: 4950 }))?.boxM, 150, "vue de la voie : distance jointe");
+    eq(pitSpeedView(lane({ pit_lap_dist: 4950 }))?.limitKmh, 60, "limite inchangée");
+  }
+
+  section("overlayExtras — voitures lentes ou arrêtées devant (HazardWatch.slowAhead)");
+  {
+    const hc = (id: number, lap_dist: number, o: Partial<{ is_player: boolean; in_pits: boolean; finish_status: number }> = {}) => ({
+      id, driver: `d${id}`, vehicle_class: "GT3", is_player: false, in_pits: false, finish_status: 0, lap_dist, ...o,
+    });
+    const me = hc(0, 1000, { is_player: true });
+    const w = new HazardWatch();
+    // d1 arrêtée à 400 m, d2 lente (10 m/s) à 900 m, d3 rapide, d4 aux stands, d5 derrière.
+    const frame = (tS: number) => [me, hc(1, 1400), hc(2, 1900 + 10 * tS), hc(3, 2500 + 70 * tS), hc(4, 1300, { in_pits: true }), hc(5, 800)];
+    w.update(0, frame(0), 5000, 60);
+    eq(w.slowAhead(0, 1000, 5000), [], "première vue : vitesse inconnue, rien");
+    w.update(0.5, frame(0.5), 5000, 60);
+    w.update(1.5, frame(1.5), 5000, 60);
+    const v = w.slowAhead(1.5, 1000, 5000);
+    eq(v.map((c) => c.driver), ["d1", "d2"], "arrêtée puis lente, de la plus proche à la plus loin");
+    eq(v[0].stopped, false, "immobile depuis 1,5 s : lente, pas encore arrêtée");
+    approx(v[1].speedKmh, 36, 0.5, "vitesse de la lente");
+    w.update(3.5, frame(3.5), 5000, 60);
+    eq(w.slowAhead(3.5, 1000, 5000)[0]?.stopped, true, "immobile 3 s : arrêtée (même seuil que l'annonce)");
+    eq(w.slowAhead(3.5, 1000, 5000, 300), [], "portée réduite : rien");
+    // Lecture seule : l'annonce de l'ingénieur reste due après plusieurs lectures.
+    const a = new HazardWatch();
+    a.update(0, [me, hc(1, 1400)], 5000, 60);
+    a.update(2, [me, hc(1, 1401)], 5000, 60);
+    a.slowAhead(2, 1000, 5000);
+    a.slowAhead(2, 1000, 5000);
+    eq(a.update(3.5, [me, hc(1, 1401)], 5000, 60)[0]?.kind, "stopped", "slowAhead ne consomme pas l'annonce vocale");
+  }
+
+  section("overlayExtras — retour en piste (RejoinWatch.view)");
+  {
+    const L = 5000;
+    const cars = (other: number): RejoinCar[] => [
+      { id: 1, driver: "Moi", is_player: true, in_pits: false, finish_status: 0, lap_dist: 500 },
+      { id: 2, driver: "Lui", is_player: false, in_pits: false, finish_status: 0, lap_dist: other },
+    ];
+    const w = new RejoinWatch();
+    w.update(0, cars(200), 5, L);
+    eq(w.view, null, "arrêté depuis peu : rien");
+    w.update(1, cars(250), 5, L);
+    eq(w.update(2.5, cars(325), 5, L), true, "voix : attends (inchangé)");
+    eq(w.view?.kind, "wait", "écran : attends");
+    if (w.view?.kind === "wait") {
+      eq(w.view.driver, "Lui", "voiture qui arrive");
+      approx(w.view.etaS ?? 0, 175 / (50 - 5), 0.05, "arrivée prévue (s)");
+    }
+    w.update(4, cars(400), 30, L);
+    eq(w.view, null, "reparti : rien");
+    const calm = new RejoinWatch();
+    calm.update(0, cars(4000), 5, L);
+    calm.update(1, cars(4050), 5, L);
+    eq(calm.update(3, cars(4150), 5, L), false, "voix : rien (inchangé)");
+    eq(calm.view?.kind, "clear", "écran : voie libre");
   }
 }

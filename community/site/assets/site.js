@@ -1252,7 +1252,7 @@ const lbHeadHtml = () =>
 
 /**
  * Une ligne du classement. `ctx` : `q` (classe affichée), `me` (repère « c'est moi »),
- * `bestTime` (temps du 1er), `bestS` (meilleurs secteurs, en violet), `cmpHref(tag)` : lien
+ * `focus` (pilote de la fiche, teinté en bleu), `bestTime` (temps du 1er), `bestS` (meilleurs secteurs, en violet), `cmpHref(tag)` : lien
  * de comparaison (classement ouvert sur place) — sinon bouton (fenêtre de la page du combo).
  */
 function lbRowHtml(r, ctx) {
@@ -1265,7 +1265,7 @@ function lbRowHtml(r, ctx) {
       ? `<a class="drv-btn" href="${esc(ctx.cmpHref(r.driver.tag))}" title="${esc(t("cmp.tip"))}">${driverName(r.driver, false)}</a>`
       : `<button type="button" class="drv-btn" data-tag="${esc(r.driver.tag)}" title="${esc(t("cmp.tip"))}">${driverName(r.driver, false)}</button>`;
   return `
-      <tr class="${ctx.me && r.driver.tag === ctx.me ? "is-me" : ""}" data-rank="${r.rank}">
+      <tr class="${ctx.me && r.driver.tag === ctx.me ? "is-me" : ctx.focus && r.driver.tag === ctx.focus ? "is-focus" : ""}" data-rank="${r.rank}">
         <td class="pos c">${r.rank <= 3 ? `<span class="medal m${r.rank}">${r.rank}</span>` : r.rank}</td>
         <td class="marks">${driverMarks(r.driver)}</td>
         <td class="drv">${name}</td>
@@ -1347,7 +1347,8 @@ async function toggleInlineBoard(tr) {
   const lead = rows[0]?.rank === 1 ? rows[0] : null;
   const bestS = [Infinity, Infinity, Infinity];
   for (const r of rows) ["s1", "s2", "s3"].forEach((k, i) => { if (r[k] != null && r[k] < bestS[i]) bestS[i] = r[k]; });
-  const ctx = { q, me, bestTime: lead?.time ?? null, bestS, cmpHref: (tag) => `${url}&${new URLSearchParams({ cmp: tag })}` };
+  // Pilote suivi (fiche pilote) : sa ligne est teintée pour le repérer, comme la vôtre.
+  const ctx = { q, me, focus: tr.dataset.focus || "", bestTime: lead?.time ?? null, bestS, cmpHref: (tag) => `${url}&${new URLSearchParams({ cmp: tag })}` };
   box.innerHTML = `
     ${inlineBannerHtml(q, url, mine?.me ?? null, lead, lb.drivers, knownName)}
     <div class="lb-scroll"><table class="lb lb-dense">${lbHeadHtml()}<tbody>${rows.map((r) => lbRowHtml(r, ctx)).join("")}</tbody></table></div>

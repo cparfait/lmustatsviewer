@@ -39,7 +39,7 @@ import { cn, formatSector, formatTime } from "@/lib/utils";
 import { readPersisted, usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import { useAppStore } from "@/stores/app";
 import { TierBadge } from "@/components/TierBadge";
-import { fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
+import { benchmarkSource, fetchBenchmarks, type PaceBenchmark } from "@/lib/ohne_speed";
 import { References } from "@/routes/References";
 import { CarIndexTab, PatchTab, RivalTab } from "@/routes/ClassementInsights";
 import { AvatarFetch } from "@/components/CommunitySettings";
@@ -1341,6 +1341,14 @@ export function Classement() {
   ];
   // Sans `?tab=` (entrée par le menu), on rouvre le dernier onglet consulté.
   const [lastTab, setLastTab] = usePageState<ClassementTab>("classement.tab", "position");
+  // Onglet des références : son nom suit la source réellement servie (D-108).
+  const [refsCommunity, setRefsCommunity] = useState(false);
+  useEffect(() => {
+    if (!showOhneSpeed) return;
+    fetchBenchmarks()
+      .then((b) => setRefsCommunity(benchmarkSource(b) === "community"))
+      .catch(() => setRefsCommunity(false));
+  }, [showOhneSpeed]);
   const wanted = (params.get("tab") ?? lastTab) as ClassementTab;
   const tab: ClassementTab = available.includes(wanted) ? wanted : "position";
   const setTab = (v: ClassementTab) => {
@@ -1365,7 +1373,7 @@ export function Classement() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {t(TAB_LABEL[v])}
+              {t(v === "references" && refsCommunity ? "leaderboard.tabRefsCommunity" : TAB_LABEL[v])}
             </button>
           ))}
         </div>
@@ -1554,6 +1562,12 @@ export function preloadMyPositions(): void {
   const version = readPersisted(localStorage, VERSION_KEY, "") || null;
   const versionExact = readPersisted(localStorage, VERSION_EXACT_KEY, false) ?? false;
   void loadMyPositions({ dataVersion, session: "", mode: "", version, versionExact }).catch(() => {});
+}
+
+/** Titre de la colonne des niveaux : la source réellement servie (D-108) ; « Niveau » tant qu'elle est inconnue. */
+function levelTitleKey(benchmarks: PaceBenchmark[] | null): string {
+  const src = benchmarkSource(benchmarks);
+  return src === "community" ? "leaderboard.colLevelCommunity" : src === "ohne" ? "leaderboard.colLevel" : "leaderboard.colLevelAny";
 }
 
 function MyPosition({ showOhne }: { showOhne: boolean }) {
@@ -2052,9 +2066,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                     <col className="w-[80px]" />
                     <col className="w-[110px]" />
                     <col className="w-[100px]" />
-                    {showOhne && <col className="w-[130px]" />}
                     <col className="w-[190px] contrast:w-[118px]" />
                     <col className="w-[180px] contrast:w-[116px]" />
+                    {showOhne && <col className="w-[130px]" />}
                     <col className="w-[80px] contrast:w-[64px]" />
                   </colgroup>
                   <TableHeader className="contrast:[&_tr]:border-border contrast:[&_tr]:bg-rail">
@@ -2071,9 +2085,9 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                       ))}
                       <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent contrast:text-personal-time", GROUP_SEP, PERF_HEAD)}>{t("leaderboard.colTime")}</TableHead>
                       <TableHead className={cn(POSITION_HEAD, "text-right contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colGap")}</TableHead>
-                      {showOhne && <TableHead className={cn(POSITION_HEAD, "contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colLevel")}</TableHead>}
                       <TableHead className={cn(POSITION_HEAD, "text-left contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colRank")}</TableHead>
                       <TableHead className={cn(POSITION_HEAD, "text-left contrast:bg-transparent", PERF_HEAD)}>{t("leaderboard.colWhere")}</TableHead>
+                      {showOhne && <TableHead className={cn(POSITION_HEAD, "contrast:bg-transparent", GROUP_SEP, PERF_HEAD)}>{t(levelTitleKey(benchmarks))}</TableHead>}
                       <TableHead className={POSITION_HEAD}>{t("leaderboard.colVersion")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -2253,17 +2267,6 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                                   </Link>
                                 ) : r.pos ? (r.pos.rank === 1 ? "—" : `+${r.pos.gap_best.toFixed(3)}`) : ""}
                               </TableCell>
-                              {showOhne && (
-                                <TableCell className={cn("px-2 py-1.5 text-center", PERF_CELL)}>
-                                  <TierBadge
-                                    benchmarks={benchmarks}
-                                    track={r.combo.track}
-                                    layout={courseName(track, r.combo.track_course)}
-                                    carClass={r.combo.car_class}
-                                    lapSeconds={r.other ? null : r.combo.best}
-                                  />
-                                </TableCell>
-                              )}
                               {r.pos ? (
                                 <>
                                   {/* Position et « Top » réunis : « 5 / 7 · Dernier ». */}
@@ -2285,6 +2288,18 @@ function MyPosition({ showOhne }: { showOhne: boolean }) {
                               ) : (
                                 <TableCell colSpan={2} className={cn("px-2 py-1.5 text-xs text-muted-foreground", PERF_CELL)}>
                                   {offline ? "—" : r.other ? t("leaderboard.noTime") : t("leaderboard.noData")}
+                                </TableCell>
+                              )}
+                              {/* Niveau OhneSpeed après la communauté : ce n'est pas le classement (demande de Cris, D-108). */}
+                              {showOhne && (
+                                <TableCell className={cn("px-2 py-1.5 text-center", GROUP_SEP, PERF_CELL)}>
+                                  <TierBadge
+                                    benchmarks={benchmarks}
+                                    track={r.combo.track}
+                                    layout={courseName(track, r.combo.track_course)}
+                                    carClass={r.combo.car_class}
+                                    lapSeconds={r.other ? null : r.combo.best}
+                                  />
                                 </TableCell>
                               )}
                               {/* Version du jeu du classement (la plus récente, ou celle du filtre). */}

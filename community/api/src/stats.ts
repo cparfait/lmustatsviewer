@@ -592,7 +592,7 @@ export interface AppVersionRow {
   driver: string | null;
   tag: string;
   anonymous: boolean;
-  /** Version de l'app à son dernier envoi (une mise à jour sans envoi depuis ne se voit pas). */
+  /** Version de l'app à sa dernière visite ; à défaut, celle de son dernier envoi. */
   app_version: string;
   last_sent: string;
   last_seen: string;
@@ -607,7 +607,7 @@ export interface AppVersionRow {
 /** Version de l'app de chaque joueur du classement, les plus récemment vus d'abord (administration). */
 export async function appVersions(db: Db): Promise<{ versions: { app_version: string; drivers: number; active_7d: number }[]; drivers: AppVersionRow[] }> {
   const rows = await db.query<AppVersionRow & { active: boolean }>(
-    `select i.display_name as driver, i.tag, i.anonymous, l.app_version, l.sent::text as last_sent,
+    `select i.display_name as driver, i.tag, i.anonymous, coalesce(i.app_version, l.app_version) as app_version, l.sent::text as last_sent,
             i.last_seen_at::date::text as last_seen, n.first_sent::text as first_sent, n.sessions,
             i.nationality as country, n.last_at > now() - interval '7 days' as sent_7d,
             n.last_at > now() - interval '30 days' as sent_30d, i.last_seen_at > now() - interval '7 days' as active

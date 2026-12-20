@@ -260,12 +260,22 @@ function parseCSV(text: string): PaceBenchmark[] {
 }
 
 let cachedBenchmarks: PaceBenchmark[] | null = null;
+/** Source réellement servie pour chaque liste rendue par `fetchBenchmarks` (repli compris). */
+const servedFrom = new WeakMap<PaceBenchmark[], TierSource>();
 
 /**
- * Source des paliers : la base communautaire (défaut depuis le 2026-12-12 ; référence =
- * moyenne des 5 meilleurs pilotes du combo sur la version la plus récente, recalée seule
- * après chaque patch) ou la feuille ohne_speed (gardée si choisie explicitement).
- * Clé `tier_source` : absente = base communautaire.
+ * D'où viennent ces paliers : feuille ohne_speed ou base communautaire (D-108). C'est la source
+ * réellement servie, pas le réglage : base choisie mais injoignable → « ohne ». `null` : inconnue.
+ */
+export function benchmarkSource(list: PaceBenchmark[] | null | undefined): TierSource | null {
+  return list ? (servedFrom.get(list) ?? null) : null;
+}
+
+/**
+ * Source des paliers : la feuille ohne_speed (défaut, revenu le 2026-12-19 : la colonne
+ * « Niveau OhneSpeed » doit montrer les temps OhneSpeed) ou la base communautaire
+ * (référence = moyenne des 5 meilleurs pilotes du combo, gardée si choisie explicitement).
+ * Clé `tier_source` : absente = feuille ohne_speed.
  */
 export type TierSource = "ohne" | "community";
 export const TIER_SOURCE_KEY = "tier_source";
@@ -311,7 +321,7 @@ async function currentTierSource(): Promise<TierSource> {
   // Fenêtres de l'app : configuration ; widget par adresse : réglage transmis par le serveur
   // de widgets, à la connexion (un changement est vu au prochain chargement de la page).
   const v = await appSetting(TIER_SOURCE_KEY).catch(() => null);
-  tierSource = v === "ohne" ? "ohne" : "community";
+  tierSource = v === "community" ? "community" : "ohne";
   return tierSource;
 }
 
@@ -379,6 +389,7 @@ export async function fetchBenchmarks(): Promise<PaceBenchmark[]> {
     // Base injoignable ou vide : repli sur la feuille, pour ne jamais perdre les paliers.
     const fromBase = await fetchCommunityBenchmarks().catch(() => []);
     if (fromBase.length > 0) {
+      servedFrom.set(fromBase, "community");
       // Source changée pendant la lecture : le résultat sert à l'appelant, pas au cache.
       if (tierSource === src) cachedBenchmarks = fromBase;
       return fromBase;
@@ -389,6 +400,7 @@ export async function fetchBenchmarks(): Promise<PaceBenchmark[]> {
   if (!res.ok) throw new Error(`ohne_speed fetch failed: ${res.status}`);
   const text = await res.text();
   const fromSheet = parseCSV(text);
+  servedFrom.set(fromSheet, "ohne");
   if (tierSource === src) cachedBenchmarks = fromSheet;
   return fromSheet;
 }

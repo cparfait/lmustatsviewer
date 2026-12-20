@@ -290,6 +290,13 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
   let nameFilter = "";
   const bestS = [Infinity, Infinity, Infinity];
   const rows = [];
+  // Pilote choisi (arrivée par « Comparer » depuis sa fiche, ou icône de comparaison) : sa
+  // ligne est teintée pour le repérer, comme la vôtre.
+  let focus = params.get("cmp") || "";
+  const renderRows = () => {
+    const ctx = { q, me, focus, bestTime: detail.best.time, bestS };
+    $("lbBody").innerHTML = rows.map((r) => lbRowHtml(r, ctx)).join("");
+  };
   async function loadMore(reset = false) {
     if (reset) { offset = 0; rows.length = 0; }
     const lb = await api("combos/leaderboard", { ...q, version, limit: PAGE, offset, name: nameFilter }).catch(() => null);
@@ -301,8 +308,7 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     if (lb.best_sectors) ["s1", "s2", "s3"].forEach((k, i) => { bestS[i] = lb.best_sectors[k] ?? Infinity; });
     else for (const r of rows) ["s1", "s2", "s3"].forEach((k, i) => { if (r[k] != null && r[k] < bestS[i]) bestS[i] = r[k]; });
     offset += lb.rows.length;
-    const ctx = { q, me, bestTime: detail.best.time, bestS };
-    $("lbBody").innerHTML = rows.map((r) => lbRowHtml(r, ctx)).join("");
+    renderRows();
     $("more").hidden = offset >= lb.matches;
   }
   $("more").addEventListener("click", () => loadMore());
@@ -330,6 +336,8 @@ const unskel = () => document.querySelectorAll("#combo .skeleton").forEach((e) =
     const tag = b.dataset.tag;
     const i = rows.findIndex((r) => r.driver.tag === tag);
     cmpTags = [(me === tag ? (rows[i - 1] ?? rows[i + 1])?.driver.tag : cmpLeft(tag)) || "", tag];
+    focus = tag;
+    renderRows();
     renderCompare();
   });
   function cmpShell() {

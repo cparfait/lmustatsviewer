@@ -63,6 +63,33 @@ function master(c: AudioContext): GainNode {
   return masterGain;
 }
 
+/**
+ * Gain des **bips et du souffle** (radio, freinage, rapports, angle mort, record,
+ * push-to-talk), appliqué avant le gain maître. 1 = niveau d'origine. Il permet de
+ * baisser la voix sans perdre les bips (retour joueur, déc. 2026).
+ */
+let fxGain: GainNode | null = null;
+let fxVolume = 1;
+
+/** Plafond du volume des bips : 300 % de leur niveau d'origine. */
+export const MAX_BEEP_VOLUME = 3;
+
+/** Nœud des bips et du souffle (créé à la volée) → gain maître. */
+function fx(c: AudioContext): GainNode {
+  if (!fxGain) {
+    fxGain = c.createGain();
+    fxGain.gain.value = fxVolume;
+    fxGain.connect(master(c));
+  }
+  return fxGain;
+}
+
+/** Règle le volume des bips par rapport à la voix (0 – `MAX_BEEP_VOLUME`). */
+export function setBeepVolume(v: number) {
+  fxVolume = Math.max(0, Math.min(MAX_BEEP_VOLUME, v));
+  if (fxGain) fxGain.gain.value = fxVolume;
+}
+
 /** Règle le volume des annonces (0 – `MAX_VOICE_VOLUME`). */
 export function setMasterVolume(v: number) {
   masterVolume = Math.max(0, Math.min(MAX_VOICE_VOLUME, v));
@@ -185,7 +212,7 @@ function beep(c: AudioContext, freq: number, at: number, dur: number, vol = 0.12
   osc.frequency.value = freq;
   osc.connect(g);
   g.connect(bp);
-  bp.connect(master(c));
+  bp.connect(fx(c));
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(vol, at + 0.006);
   g.gain.setValueAtTime(vol, at + dur - 0.015);
@@ -205,7 +232,7 @@ function noiseBurst(c: AudioContext, at: number, dur: number, vol: number) {
   bp.Q.value = 0.6;
   src.connect(bp);
   bp.connect(g);
-  g.connect(master(c));
+  g.connect(fx(c));
   g.gain.setValueAtTime(vol, at);
   g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
   src.start(at);
@@ -234,7 +261,7 @@ function startStatic(c: AudioContext, at: number, level: number) {
   src.connect(bp);
   bp.connect(hp);
   hp.connect(g);
-  g.connect(master(c));
+  g.connect(fx(c));
   g.gain.setValueAtTime(0.0001, at);
   g.gain.linearRampToValueAtTime(level, at + 0.06);
   src.start(at);
@@ -526,7 +553,7 @@ export function recordBeeps(count: 1 | 2 | 3) {
     osc.type = "sine";
     osc.frequency.value = 1320;
     osc.connect(g);
-    g.connect(master(c));
+    g.connect(fx(c));
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(0.28, t0 + 0.006);
     g.gain.setValueAtTime(0.28, t0 + dur - 0.008);
@@ -543,7 +570,7 @@ function cueNote(c: AudioContext, t0: number, freq: number, dur: number, type: O
   osc.type = type;
   osc.frequency.value = freq;
   osc.connect(g);
-  g.connect(master(c));
+  g.connect(fx(c));
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(gain, t0 + 0.005);
   g.gain.setValueAtTime(gain, t0 + dur - 0.008);
@@ -585,7 +612,7 @@ export function pttBeep(kind: "open" | "send") {
   osc.type = "sine";
   osc.frequency.value = kind === "open" ? 1000 : 700;
   osc.connect(g);
-  g.connect(master(c));
+  g.connect(fx(c));
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(0.25, t0 + 0.006);
   g.gain.setValueAtTime(0.25, t0 + dur - 0.006);

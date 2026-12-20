@@ -30,6 +30,7 @@ import { formatTime } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { usePageState, useDropStaleChoice } from "@/lib/usePageState";
 import {
+  benchmarkSource,
   fetchBenchmarks,
   mapTrackName,
   OHNE_CLASS,
@@ -87,6 +88,7 @@ export function References() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [benchmarks, setBenchmarks] = useState<PaceBenchmark[] | null>(null);
+  const fromCommunity = benchmarkSource(benchmarks) === "community";
   const [bestLaps, setBestLaps] = useState<BestLapRow[]>([]);
   const [error, setError] = useState(false);
   const [filter, setFilter] = usePageState("references.track", "", { persist: true }); // circuit (sélection exacte)
@@ -197,22 +199,31 @@ export function References() {
     <div className="flex flex-col gap-6">
       {/* En-tête */}
       <div>
+        {/* Titre et crédit selon la source réellement servie (D-108) : pas de crédit OhneSpeed sur les temps de la communauté. */}
         <h1 className="font-garage text-3xl font-semibold uppercase tracking-wide">
-          {t("references.title")} <span className="text-primary">OhneSpeed</span>
+          {fromCommunity ? (
+            t("leaderboard.tabRefsCommunity")
+          ) : (
+            <>
+              {t("references.title")} <span className="text-primary">OhneSpeed</span>
+            </>
+          )}
         </h1>
-        <p className="text-sm text-muted-foreground">{t("references.subtitle")}</p>
-        <p className="mt-1 text-xs text-muted-foreground/70">
-          {t("references.source")}{" "}
-          <a
-            href={SHEET_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
-          >
-            {t("references.openSource")}
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        </p>
+        <p className="text-sm text-muted-foreground">{t(fromCommunity ? "references.subtitleCommunity" : "references.subtitle")}</p>
+        {!fromCommunity && (
+          <p className="mt-1 text-xs text-muted-foreground/70">
+            {t("references.source")}{" "}
+            <a
+              href={SHEET_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {t("references.openSource")}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </p>
+        )}
       </div>
 
       {/* Barre d'outils */}

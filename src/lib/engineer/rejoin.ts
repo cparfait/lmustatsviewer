@@ -49,6 +49,11 @@ export interface RejoinCar {
  */
 const JUMP_M = 60;
 
+/** Retour en piste vu par l'overlay : attendre (voiture qui arrive) ou voie libre. */
+export type RejoinView =
+  | { kind: "wait"; driver: string; behindM: number | null; etaS: number | null }
+  | { kind: "clear" };
+
 export class RejoinWatch {
   private cars = new Map<string, { dist: number; t: number; v: number }>();
   private slowSince: number | null = null;
@@ -60,6 +65,13 @@ export class RejoinWatch {
   private goSaid = false;
   /** Vrai à la trame où il faut dire « c'est bon, vas-y » (lu après `update`). */
   goNow = false;
+  /**
+   * État pour l'overlay (lecture seule, mis à jour par `update`) : null tant que le
+   * joueur roule ; une fois arrêté ou au ralenti depuis `OFF_HOLD_S`, « attends » avec la
+   * voiture qui arrive (ou celle déjà annoncée, encore derrière), sinon « voie libre ».
+   * Mêmes seuils que la voix : l'écran et l'ingénieur disent la même chose.
+   */
+  view: RejoinView | null = null;
   /** Voiture qui a déclenché la dernière alerte (journal). */
   last: { driver: string; behindM: number; closingMs: number; lapDist: number } | null = null;
 
@@ -81,6 +93,7 @@ export class RejoinWatch {
     const L = trackLength;
     const me = cars.find((c) => c.is_player);
     this.goNow = false;
+    this.view = null;
     // Vitesse des autres voitures (lissée), mise à jour à chaque trame.
     for (const c of cars) {
       if (c.is_player) continue;
@@ -128,6 +141,9 @@ export class RejoinWatch {
       const closing = (this.cars.get(keyOf(c))?.v ?? 0) - speedMs;
       if (!threat && closing >= CLOSING_MS && behind / closing <= WARN_ETA_S) threat = { c, behind, closing };
     }
+    if (threat) this.view = { kind: "wait", driver: threat.c.driver, behindM: threat.behind, etaS: threat.behind / threat.closing };
+    else if (warnedBehind) this.view = { kind: "wait", driver: this.last?.driver ?? "", behindM: null, etaS: null };
+    else this.view = { kind: "clear" };
     if (!this.said) {
       if (!threat) return false;
       this.said = true;

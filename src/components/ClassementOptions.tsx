@@ -16,15 +16,15 @@ import { setTierSource, TIER_SOURCE_KEY, type TierSource } from "@/lib/ohne_spee
 
 export function TierSourceSelect() {
   const { t } = useTranslation();
-  const [src, setSrc] = useState<TierSource>("community");
+  const [src, setSrc] = useState<TierSource>("ohne");
 
   useEffect(() => {
     if (!isTauri()) return;
-    void config.get(TIER_SOURCE_KEY).then((v) => setSrc(v === "ohne" ? "ohne" : "community"));
+    void config.get(TIER_SOURCE_KEY).then((v) => setSrc(v === "community" ? "community" : "ohne"));
   }, []);
 
   const change = (v: string) => {
-    const next: TierSource = v === "ohne" ? "ohne" : "community";
+    const next: TierSource = v === "community" ? "community" : "ohne";
     setSrc(next);
     setTierSource(next);
     void config.set(TIER_SOURCE_KEY, next).catch(() => {});

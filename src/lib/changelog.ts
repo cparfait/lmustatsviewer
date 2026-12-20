@@ -74,6 +74,58 @@ export { APP_VERSION } from "./appVersion";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.2",
+    date: "2026-12-19",
+    dev: true,
+    patch: true,
+    localized: true,
+    sections: [
+      {
+        kind: "added",
+        items: [
+          {
+            theme: "voice",
+            text: {
+              en: "Beep volume: new slider in Engineer / spotter › Sound and radio effect. Turn the voice down and still hear braking, shift and blind-spot beeps.",
+              fr: "Volume des bips : nouveau curseur dans Ingénieur / spotter › Son et effet radio. Baisse la voix, les bips de freinage, de rapports et d'angle mort restent audibles.",
+              es: "Volumen de los pitidos: nuevo control en Ingeniero / spotter › Sonido y efecto de radio. Baja la voz y sigue oyendo los pitidos de frenada, marchas y ángulo muerto.",
+              de: "Lautstärke der Pieptöne: neuer Regler unter Ingenieur / Spotter › Klang und Funkeffekt. Stimme leiser, Brems-, Schalt- und Toter-Winkel-Töne bleiben hörbar.",
+              it: "Volume dei bip: nuovo cursore in Ingegnere / spotter › Suono ed effetto radio. Abbassa la voce e senti ancora i bip di frenata, cambiata e angolo cieco.",
+              pt: "Volume dos bipes: novo controle em Engenheiro / spotter › Som e efeito de rádio. Abaixe a voz e continue ouvindo os bipes de frenagem, marchas e ponto cego.",
+            },
+          },
+          {
+            theme: "overlays",
+            text: {
+              en: "Race control overlay: distance to your pit box, slow or stopped cars ahead, and wait or go when rejoining after an off. Same alerts as the engineer.",
+              fr: "Overlay Direction de course : distance jusqu'à ton stand, voitures lentes ou arrêtées devant, attendre ou repartir après une sortie. Les mêmes alertes que l'ingénieur.",
+              es: "Overlay Dirección de carrera: distancia hasta tu box, coches lentos o parados delante, esperar o salir tras una salida de pista. Las mismas alertas que el ingeniero.",
+              de: "Overlay Rennleitung: Abstand zur Box, langsame oder stehende Autos voraus, warten oder losfahren nach einem Ausritt. Dieselben Warnungen wie der Ingenieur.",
+              it: "Overlay Direzione gara: distanza dal box, auto lente o ferme davanti, aspettare o ripartire dopo un'uscita. Gli stessi avvisi dell'ingegnere.",
+              pt: "Overlay Direção de prova: distância até o seu box, carros lentos ou parados à frente, esperar ou sair após uma escapada. Os mesmos alertas do engenheiro.",
+            },
+          },
+        ],
+      },
+      {
+        kind: "changed",
+        items: [
+          {
+            theme: "community",
+            text: {
+              en: "OhneSpeed levels: OhneSpeed times again by default, after your community position. Community times in Settings › Display › Driver levels: titles then say so.",
+              fr: "Niveaux OhneSpeed : temps OhneSpeed par défaut, après ta position communautaire. Temps communautaires dans Configuration › Affichage › Niveaux des pilotes, titres à l'appui.",
+              es: "Niveles OhneSpeed: tiempos OhneSpeed por defecto, tras tu posición. Tiempos de la comunidad en Configuración › Visualización › Niveles de pilotos, con su título.",
+              de: "OhneSpeed-Stufen: wieder OhneSpeed-Zeiten, nach deiner Community-Position. Community-Zeiten unter Einstellungen › Anzeige › Fahrerniveaus, mit passendem Titel.",
+              it: "Livelli OhneSpeed: tempi OhneSpeed predefiniti, dopo la tua posizione. Tempi della community in Configurazione › Visualizzazione › Livelli dei piloti, col titolo giusto.",
+              pt: "Níveis OhneSpeed: tempos OhneSpeed por padrão, após sua posição. Tempos da comunidade em Configuração › Exibição › Níveis de piloto, com o título certo.",
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.2.1",
     date: "2026-12-19",
     dev: false,

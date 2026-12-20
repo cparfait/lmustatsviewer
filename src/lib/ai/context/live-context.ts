@@ -20,6 +20,7 @@ import { engineer } from "../../engineer/state";
 import { fmtLimitPoints, trackLimitPoints } from "../../engineer/penalties";
 import { coachConditionsNow } from "../../coach/service";
 import { cachedStepLabels, stepLabel, type StepId } from "../../stepLabels";
+import { pitSpeedView } from "@/lib/overlayExtras";
 
 function sessionTypeLabel(s: number): string {
   if (s === 0) return "Test";
@@ -98,6 +99,15 @@ export function buildLiveContext(data: LiveData): string {
     if (me?.in_pits) {
       lines.push(
         "Status: IN THE PITS / GARAGE — the car is not on a flying lap; live fuel and tyre readings describe the stationary car, not a running stint.",
+      );
+    }
+    // Voie des stands : vitesse face à la limite et distance au stand (même calcul que
+    // l'overlay « Direction de course » et le décompte de l'ingénieur ; emplacement du jeu seul).
+    const lane = pitSpeedView(data);
+    if (lane) {
+      lines.push(
+        `Pit lane: speed ${lane.speedKmh} km/h, limit ${lane.limitKmh} km/h${lane.over ? " (SPEEDING)" : ""}` +
+          (lane.boxM != null ? ` · own pit box ${lane.boxM} m ahead` : ""),
       );
     }
     if (me && cp?.multiclass) {

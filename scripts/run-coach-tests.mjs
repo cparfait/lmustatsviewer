@@ -32,5 +32,7 @@ try {
   code = e.status ?? 1;
 } finally {
   rmSync(out, { force: true });
+  // Feuille de style extraite par esbuild à côté du bundle.
+  rmSync(out.replace(/\.cjs$/, ".css"), { force: true });
 }
 process.exit(code);

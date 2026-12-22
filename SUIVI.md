@@ -157,6 +157,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-105 | Falaise des pneus : un seul seuil, 20 % (22 % tendre, 18 % dur), alertes et calcul d'arrêt (2026-12-19) | [D-105-falaise-des-pneus-unique.md](docs/decisions/D-105-falaise-des-pneus-unique.md) |
 | D-106 | Sauvegarde de la base avant une migration ou une réindexation complète, effacée si tout va bien (2026-12-19) | [D-106-sauvegarde-de-la-base-avant-migration.md](docs/decisions/D-106-sauvegarde-de-la-base-avant-migration.md) |
 | D-107 | Verdict d'un essai de réglage dit à la radio, hors course, avec l'effet mesuré sur la voiture (2026-12-19) | [D-107-verdict-essai-de-reglage.md](docs/decisions/D-107-verdict-essai-de-reglage.md) |
+| D-108 | Course au temps : les arrêts à venir du leader et du joueur sont déduits du temps restant (2026-12-22) | [D-108-arrets-a-venir-course-au-temps.md](docs/decisions/D-108-arrets-a-venir-course-au-temps.md) |
 
 ---
 

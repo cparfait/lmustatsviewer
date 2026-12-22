@@ -76,6 +76,8 @@ export const VOICE_MESSAGE_GROUPS: VoiceMsgGroup[] = [
       // Neutralisation : rentrer ou rester dehors (réglage).
       { key: "vCautionBox", vars: [] },
       { key: "vCautionStay", vars: [] },
+      { key: "vCautionTyres", vars: [] },
+      { key: "vCautionSaved", vars: ["n"], sample: { n: 3 } },
     ],
   },
   {

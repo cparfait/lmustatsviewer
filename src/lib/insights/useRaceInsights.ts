@@ -14,7 +14,7 @@ import { isTauri, live, type LiveData } from "@/lib/api";
 import { pitScreen } from "@/lib/lmuRest";
 import { cornerNamer } from "@/lib/engineer/cornerVoice";
 import { wheelWear } from "@/lib/engineer/tyres";
-import { analyzeStint, type DegLap, type DegResult } from "./degradation";
+import { analyzeStint, fuelSPerL, type DegLap, type DegResult } from "./degradation";
 import { SpinCauseDetector, type SpinEvent } from "./spinCause";
 import { StopChecker, expectedChanges } from "./stopCheck";
 import { DuelZones, type DuelVerdict } from "./duelZones";
@@ -224,7 +224,7 @@ export class InsightsSession {
     }
     return {
       combo: this.combo,
-      deg: this.stintLaps.length >= 3 ? analyzeStint(this.stintLaps) : null,
+      deg: this.stintLaps.length >= 3 ? analyzeStint(this.stintLaps, fuelSPerL(sc.track_length)) : null,
       stint: this.stintNo,
       spins: this.spins,
       stop: this.stop,

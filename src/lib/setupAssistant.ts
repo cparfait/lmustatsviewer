@@ -61,7 +61,12 @@ export type LeverId =
   | "frontSprings"
   | "rearSprings"
   | "frontRide"
-  | "rearRide";
+  | "rearRide"
+  | "packers"
+  | "front3rd"
+  | "rear3rd"
+  | "radiator"
+  | "brakeDuct";
 
 interface LeverSpec {
   /** Section du `.svm` (regex) et clé (regex) ; plusieurs = toutes changées (roues). */
@@ -107,6 +112,13 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
   rearSprings: { match: [{ section: REAR, key: /^SpringSetting$/ }], rest: ["REAR_SPRING"] },
   frontRide: { match: [{ section: FRONT, key: /^RideHeightSetting$/ }], rest: ["FRONT_RIDE", "FRONT_HEIGHT"] },
   rearRide: { match: [{ section: REAR, key: /^RideHeightSetting$/ }], rest: ["REAR_RIDE", "REAR_HEIGHT"] },
+  // Butées et 3ᵉ éléments (voitures qui en ont) : tiennent la caisse à haute vitesse (A-04).
+  packers: { match: [{ section: ANY, key: /^(Front3rd|Rear3rd)?PackerSetting$/ }], rest: [] },
+  front3rd: { match: [{ section: ANY, key: /^Front3rdSpringSetting$/ }], rest: [] },
+  rear3rd: { match: [{ section: ANY, key: /^Rear3rdSpringSetting$/ }], rest: [] },
+  // Refroidissement : cran 0 = ouvert, monter ferme (`setupAudit.ts`) → moins de traînée (A-05).
+  radiator: { match: [{ section: ANY, key: /^(Water|Oil)RadiatorSetting$/ }], rest: [] },
+  brakeDuct: { match: [{ section: ANY, key: /^BrakeDuct(Rear)?Setting$/ }], rest: [] },
 };
 
 /** Chaîne ordonnée : [réglage, sens (+1 = monter l'index)]. */
@@ -146,11 +158,14 @@ const TABLE: Record<Symptom, Partial<Record<Phase, Record<TableRegime, Chain>>> 
   frontLocking: { any: { slow: [["rearBrake", 1], ["brakePressure", -1]], fast: [["rearBrake", 1], ["brakePressure", -1]] } },
   // Les deux essieux bloquent : la répartition ne ferait que déplacer le problème.
   wheelLocking: { any: { slow: [["brakePressure", -1]], fast: [["brakePressure", -1]] } },
-  bottoming: { any: { slow: [["frontRide", 1], ["rearRide", 1], ["frontSprings", 1], ["rearSprings", 1]], fast: [["frontRide", 1], ["rearRide", 1], ["frontSprings", 1], ["rearSprings", 1]] } },
+  bottoming: { any: { slow: [["frontRide", 1], ["rearRide", 1], ["frontSprings", 1], ["rearSprings", 1], ["packers", 1]], fast: [["frontRide", 1], ["rearRide", 1], ["packers", 1], ["front3rd", 1], ["rear3rd", 1], ["frontSprings", 1], ["rearSprings", 1]] } },
   kerbs: { any: { slow: [["frontArb", -1], ["rearArb", -1], ["frontSprings", -1], ["frontRide", 1]], fast: [["frontArb", -1], ["rearArb", -1], ["rearSprings", -1]] } },
-  topSpeed: { any: { slow: [["rearWing", -1], ["frontWing", -1]], fast: [["rearWing", -1], ["frontWing", -1]] } },
+  topSpeed: { any: { slow: [["rearWing", -1], ["frontWing", -1], ["radiator", 1], ["brakeDuct", 1]], fast: [["rearWing", -1], ["frontWing", -1], ["radiator", 1], ["brakeDuct", 1]] } },
   lowGrip: { any: { slow: [["frontArb", -1], ["rearArb", -1], ["diffPreload", -1]], fast: [["rearWing", 1], ["frontWing", 1]] } },
 };
+
+/** Réglages qui ferment le refroidissement : gain à ne garder que si les températures tiennent. */
+export const COOLING_LEVERS: ReadonlySet<LeverId> = new Set(["radiator", "brakeDuct"]);
 
 /** Les symptômes qui dépendent de la phase du virage. */
 export const PHASED: Symptom[] = ["understeer", "oversteer"];

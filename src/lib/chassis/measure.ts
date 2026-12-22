@@ -8,7 +8,7 @@
  *    et part de contre-braquage (survirage). Phase (entrée / milieu / sortie) et type
  *    de virage (lent / moyen / rapide) déduits du freinage, des gaz et de la vitesse ;
  *  - **électronique** par tour : patinages (glissement arrière ≥ 8 % sous les gaz),
- *    blocages avant / arrière (glissement ≤ −25 % au freinage), dérives de caisse ≥ 7° ;
+ *    blocages avant / arrière (glissement ≤ −35 % au freinage), dérives de caisse ≥ 7° ;
  *  - **talonnage** : hauteur de caisse ≤ 3 mm à l'avant ou à l'arrière, par zone ;
  *  - **vibreurs** : la voiture rebondit (≥ 3 rebonds de 3 mm dans la seconde) ou
  *    touche le sol en sortant d'un vibreur.
@@ -43,6 +43,10 @@ const COUNTER_SHARE_STRONG = 0.3;
 const SLOW_KMH = 110;
 const FAST_KMH = 170;
 
+/**
+ * Patinage : glissement arrière. Proche de l'adhérence maximale d'un pneu (~0,08 à 0,12) : à
+ * vérifier sur captures avant de le relever (audit 2026-12-22, M-02, à trancher en jeu).
+ */
 const SPIN_SLIP = 0.08;
 const SPIN_FRAMES = 2;
 const SPIN_LONG_FRAMES = 6;

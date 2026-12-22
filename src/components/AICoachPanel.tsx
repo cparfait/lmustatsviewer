@@ -88,7 +88,7 @@ import {
   POST_RACE_MAX_TOKENS,
   type PostRaceMode,
 } from "@/lib/ai/prompts/postrace";
-import { capContext } from "@/lib/ai/context/budget";
+import { capContext, contextLimit } from "@/lib/ai/context/budget";
 import { buildContactDossiersText } from "@/lib/contactDossier";
 import { eventsForSession } from "@/lib/liveEvents";
 import { loadEvents, useEventsStore } from "@/lib/useLiveEvents";
@@ -673,7 +673,7 @@ export function CoachPanel({
     try {
       // Plafond : le contexte post-course peut dépasser la fenêtre d'Ollama, qui
       // couperait alors le DÉBUT (les règles du coach).
-      const context = capContext(await resolveContext());
+      const context = capContext(await resolveContext(), contextLimit(provider));
       const first: Turn = {
         role: "user",
         content: `${postRacePrompt(mode, i18n.language)}\n\n---\n${context}`,
@@ -695,7 +695,7 @@ export function CoachPanel({
         isFirst ? resolveContext() : Promise.resolve(""),
         preset.extraContext ? preset.extraContext().catch(() => "") : Promise.resolve(""),
       ]);
-      const data = capContext([context, extra].filter(Boolean).join("\n\n"));
+      const data = capContext([context, extra].filter(Boolean).join("\n\n"), contextLimit(provider));
       const user: Turn = {
         role: "user",
         content: data ? `${preset.prompt}\n\n--- ${isFirst ? "Session data" : "Additional data"} ---\n${data}` : preset.prompt,
@@ -753,7 +753,7 @@ export function CoachPanel({
       const user: Turn = {
         role: "user",
         content: isFirst
-          ? `${q}\n\n--- Session data ---\n${capContext([context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n"))}`
+          ? `${q}\n\n--- Session data ---\n${capContext([context, chassisText, insightsText, setupText].filter(Boolean).join("\n\n"), contextLimit(provider))}`
           : extra
             ? `${q}\n\n--- Additional data ---\n${extra}`
             : q,

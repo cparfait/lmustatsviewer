@@ -53,7 +53,6 @@ import {
   namePieces,
   segmentInventory,
   spokenNumbers,
-  stripEdges,
   trimSilence,
   words99,
   type SegmentEntry,

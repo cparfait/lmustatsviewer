@@ -19,10 +19,12 @@ import type { SessionDetail, LapRow, ResultRow, StreamEventRow } from "../../api
 import { computeRegularity } from "../../regularity";
 import { isContactOf, isPenaltyOf } from "../../streamEvents";
 import { describeLocation } from "../../trackLimitsLocate";
+import { computeSessionStints, type SessionStint } from "../../sessionStints";
 import { trackLimitLap, type EventLocator } from "../../eventLocator";
 
-// 40 tours × ~90 caractères + le reste du contexte dépassaient la fenêtre d'Ollama.
-// 24 tours suffisent à voir la tendance ; les stats couvrent déjà l'ensemble.
+// 40 tours × ~90 caractères + le reste du contexte dépassaient la fenêtre d'Ollama. Au-delà
+// de 24 tours : résumé par relais (toute la course) et tours marquants, jamais « les 24
+// premiers » qui cachaient la fin de course (audit 2026-12-22, C-12).
 const MAX_LAPS_IN_TABLE = 24;
 /** Événements de piste listés au plus (incidents les plus forts, limites de piste). */
 const MAX_EVENTS = 12;
@@ -75,6 +77,49 @@ function lapLine(l: LapRow): string {
   else if (usableFuelUse(l.fuel_used) != null) fuel += ` (used ${(l.fuel_used! * 100).toFixed(1)}%)`;
   const flags = [l.is_pit ? "PIT" : "", l.is_valid ? "" : "invalid"].filter(Boolean).join(" ");
   return `L${l.lap_num}: ${t} | S1 ${s1} S2 ${s2} S3 ${s3} | fuel ${fuel}${flags ? ` | ${flags}` : ""}`;
+}
+
+/** Une ligne par relais (`computeSessionStints`) ; ce qui n'est pas mesuré est omis. */
+function stintLine(s: SessionStint, me: string): string {
+  const parts = [
+    `L${s.fromLap}–L${s.toLap} (${s.laps} laps${s.driver !== me ? `, driver ${s.driver}` : ""})`,
+    s.compound ? `tyres ${s.compound}${s.rearCompound ? `/${s.rearCompound}` : ""}` : "",
+    s.paceS != null ? `median ${formatTime(s.paceS)} over ${s.cleanLaps} clean laps` : "no clean-lap pace",
+    s.trendSPerLap != null && s.trendReliable ? `trend ${s.trendSPerLap >= 0 ? "+" : ""}${s.trendSPerLap.toFixed(3)} s/lap` : "",
+    s.fuelPerLapPct != null ? `fuel ${s.fuelPerLapPct.toFixed(1)}%/lap` : "",
+    s.wearPct != null ? `tyre wear ${s.wearPct.toFixed(0)}%` : "",
+    s.endsWithStop ? `then pit stop${s.pitLossS != null && s.pitLossPlausible ? ` (${s.pitLossS.toFixed(0)} s lost)` : ""}` : "",
+  ];
+  return `Stint ${s.index}: ${parts.filter(Boolean).join(" · ")}`;
+}
+
+/**
+ * Tours montrés un par un : tous s'ils tiennent ; sinon début, fin, tours autour des
+ * arrêts, les plus rapides et les plus lents, puis un échantillon régulier.
+ */
+export function notableLaps(laps: LapRow[], max = MAX_LAPS_IN_TABLE): LapRow[] {
+  if (laps.length <= max) return laps;
+  const keep = new Set<number>();
+  const add = (i: number) => {
+    if (i >= 0 && i < laps.length && keep.size < max) keep.add(i);
+  };
+  [0, 1, laps.length - 2, laps.length - 1].forEach(add);
+  const timed = laps.map((l, i) => ({ i, t: l.lap_time ?? 0, l })).filter((x) => x.t > 0);
+  const fast = timed.filter((x) => x.l.is_valid && !x.l.is_pit).sort((a, b) => a.t - b.t);
+  fast.slice(0, 3).forEach((x) => add(x.i));
+  // Lents hors stands : un incident, pas un arrêt.
+  const slow = timed.filter((x) => !x.l.is_pit && !laps[x.i - 1]?.is_pit && x.i > 0).sort((a, b) => b.t - a.t);
+  slow.slice(0, 4).forEach((x) => add(x.i));
+  // Tours autour des arrêts : la moitié de la table au plus (course à nombreux arrêts).
+  const cap = keep.size + Math.floor(max / 3);
+  laps.forEach((l, i) => {
+    if (!l.is_pit) return;
+    if (keep.size < cap) add(i);
+    if (keep.size < cap) add(i + 1);
+  });
+  const step = laps.length / (max - keep.size + 1);
+  for (let x = step; x < laps.length; x += step) add(Math.floor(x));
+  return [...keep].sort((a, b) => a - b).map((i) => laps[i]);
 }
 
 /** « 10 min », « 12 laps », « 10 min or 12 laps » (INT_MAX = pas de limite de tours). */
@@ -283,14 +328,24 @@ export function buildPostRaceContext(
     }
   }
 
+  // Relais : la course entière en quelques lignes.
+  const stints = computeSessionStints(detail.results, detail.laps);
+  if (stints.length > 1 || myLaps.length > MAX_LAPS_IN_TABLE) {
+    lines.push("");
+    lines.push("## Stints (your car, whole race — computed by the app)");
+    for (const st of stints) lines.push(stintLine(st, player.driver_name));
+  }
+
   // Tours du joueur (bornés)
   if (myLaps.length > 0) {
     lines.push("");
     lines.push("## Lap-by-lap (yours)");
-    const shown = myLaps.slice(0, MAX_LAPS_IN_TABLE);
+    const shown = notableLaps(myLaps);
     for (const l of shown) lines.push(lapLine(l));
-    if (myLaps.length > MAX_LAPS_IN_TABLE) {
-      lines.push(`… (${myLaps.length - MAX_LAPS_IN_TABLE} more laps omitted)`);
+    if (shown.length < myLaps.length) {
+      lines.push(
+        `(${shown.length} notable laps of ${myLaps.length}: start, finish, laps around stops, fastest, slowest and a regular sample. The stint table covers the whole race.)`,
+      );
     }
     // Usure pneus du dernier tour (si dispo)
     const last = myLaps[myLaps.length - 1];

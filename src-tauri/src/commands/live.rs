@@ -1955,6 +1955,12 @@ fn median_f64(v: &[f64]) -> f64 {
     if s.len() % 2 == 1 { s[m] } else { (s[m - 1] + s[m]) / 2.0 }
 }
 
+/// Neutralisation en cours (phase rF2 6 : FCY ou voiture de sécurité). Un tour touché ne
+/// mesure pas la consommation : il brûle bien moins qu'un tour au vert.
+fn is_neutralised(game_phase: u8) -> bool {
+    game_phase == 6
+}
+
 /// Tour de consommation crédible : dès 3 mesures, entre la moitié et le double de la médiane.
 fn fuel_lap_plausible(history: &[f64], used: f64) -> bool {
     if history.len() < 3 {
@@ -1970,6 +1976,8 @@ struct PollState {
     lap_fuel_history: Vec<f64>,
     /// Le tour en cours est passé par les stands (limiteur, ravitaillement) : non mesuré.
     lap_touched_pits: bool,
+    /// Le tour en cours a vu une neutralisation : non mesuré, la conso au vert d'avant reste.
+    lap_neutralised: bool,
     /// La trame précédente avait la télémétrie du joueur : un changement de tour est alors
     /// un vrai passage de ligne, pas une reprise en route (lancement de l'app, retour au garage).
     lap_seen: bool,
@@ -2058,6 +2066,7 @@ impl PollState {
             fuel_at_lap_start: 0.0,
             lap_fuel_history: Vec::new(),
             lap_touched_pits: false,
+            lap_neutralised: false,
             lap_seen: false,
             fuel_from_line: false,
             best_s1: 0.0,
@@ -2665,17 +2674,26 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         // Tour passé par les stands, même un instant, ignoré (limiteur et
         // ravitaillement faussent la mesure : le tour de sortie consomme peu). Dès 3
         // mesures, un tour à plus du double ou moins de la moitié de la médiane
-        // (drapeau jaune, sortie, voiture de sécurité) est écarté.
+        // (sortie de piste, erreur) est écarté. Tour sous neutralisation : jamais compté, même
+        // à 60 % de la conso normale, que ce garde-fou laissait passer (audit 2026-12-22, C-02).
         let lap = t.m_lap_number;
         let fuel = t.m_fuel;
         let in_pits = player_scor.map(|p| p.m_in_pits != 0).unwrap_or(false);
         if in_pits {
             state.lap_touched_pits = true;
         }
+        let neutralised = is_neutralised(scor_info.m_game_phase);
+        if neutralised {
+            state.lap_neutralised = true;
+        }
         if lap > state.last_lap_num {
             // Un tour pris en route (app lancée à mi-tour, télémétrie revenue) n'est pas
             // un tour complet : il arme seulement la mesure (audit 2026-12-19, L-2).
-            if state.fuel_from_line && state.fuel_at_lap_start > 0.0 && !state.lap_touched_pits {
+            if state.fuel_from_line
+                && state.fuel_at_lap_start > 0.0
+                && !state.lap_touched_pits
+                && !state.lap_neutralised
+            {
                 let used = state.fuel_at_lap_start - fuel;
                 // Borne haute large : multiplicateur de carburant ×2 ou plus sur un long circuit
                 // (audit L-9) ; la médiane écarte déjà les tours aberrants.
@@ -2689,6 +2707,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
             state.fuel_at_lap_start = fuel;
             state.fuel_from_line = state.lap_seen;
             state.lap_touched_pits = in_pits;
+            state.lap_neutralised = neutralised;
         }
         state.lap_seen = true;
         let avg_conso = median_f64(&state.lap_fuel_history);
@@ -2947,6 +2966,7 @@ fn extract_frame(state: &mut PollState) -> LiveData {
         state.fuel_at_lap_start = 0.0;
         state.lap_fuel_history.clear();
         state.lap_touched_pits = false;
+        state.lap_neutralised = false;
         state.fuel_from_line = false;
         // Nouvelle session → on recalibre le spotter (autre voiture possible).
         state.spotter = SpotterCalib::default();
@@ -4270,6 +4290,13 @@ mod tests {
         assert_eq!(compound_kind(3), Some(3));
         assert_eq!(compound_kind(4), None);
         assert_eq!(compound_kind(u8::MAX), None);
+    }
+
+    #[test]
+    fn only_full_course_neutralisation_skips_the_lap() {
+        assert!(is_neutralised(6));
+        assert!(!is_neutralised(5));
+        assert!(!is_neutralised(7));
     }
 
     #[test]

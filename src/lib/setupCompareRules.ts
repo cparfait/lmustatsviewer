@@ -104,8 +104,11 @@ export const RULES: Rule[] = [
   // Ressorts, 3ᵉ éléments, butées
   { id: "frontSprings", theme: "springs", section: FRONT, key: /^SpringSetting$/, measure: "number", axes: { uEntry: 0.5, uMid: 0.5, response: 0.5, bumps: -1 } },
   { id: "rearSprings", theme: "springs", section: REAR, key: /^SpringSetting$/, measure: "number", axes: { uMid: -0.5, uExit: -0.5, traction: -0.5, bumps: -1 } },
-  { id: "front3rd", theme: "springs", section: ANY, key: /^Front3rdSpringSetting$/, measure: "number", axes: { uFast: -0.5, bumps: -0.5 } },
-  { id: "rear3rd", theme: "springs", section: ANY, key: /^Rear3rdSpringSetting$/, measure: "number", axes: { uFast: 0.5, bumps: -0.5 } },
+  // 3ᵉ élément plus raide : cet essieu s'enfonce moins sous l'appui. À l'avant, moins d'assiette
+  // donc plus de sous-virage en rapide ; à l'arrière, l'inverse. Même sens que `frontRide` et
+  // `rearRide` (audit 2026-12-22, C-07).
+  { id: "front3rd", theme: "springs", section: ANY, key: /^Front3rdSpringSetting$/, measure: "number", axes: { uFast: 0.5, bumps: -0.5 } },
+  { id: "rear3rd", theme: "springs", section: ANY, key: /^Rear3rdSpringSetting$/, measure: "number", axes: { uFast: -0.5, bumps: -0.5 } },
   { id: "frontPacker", theme: "springs", section: FRONT, key: /^PackerSetting$/, measure: "number", axes: { bumps: -0.5 } },
   { id: "frontPacker", theme: "springs", section: ANY, key: /^Front3rdPackerSetting$/, measure: "number", axes: { bumps: -0.5 } },
   { id: "rearPacker", theme: "springs", section: REAR, key: /^PackerSetting$/, measure: "number", axes: { bumps: -0.5 } },
@@ -127,8 +130,10 @@ export const RULES: Rule[] = [
   { id: "frontRide", theme: "ride", section: FRONT, key: /^RideHeightSetting$/, measure: "number", axes: { uFast: 0.5, bumps: 0.5 } },
   { id: "rearRide", theme: "ride", section: REAR, key: /^RideHeightSetting$/, measure: "number", axes: { uFast: -0.5, uEntry: -0.3, bumps: 0.5 } },
   // Pneus
-  { id: "frontPressure", theme: "tyres", section: FRONT, key: /^PressureSetting$/, measure: "number", axes: { response: 0.5, uMid: 0.5, tyreTemp: 0.5 } },
-  { id: "rearPressure", theme: "tyres", section: REAR, key: /^PressureSetting$/, measure: "number", axes: { uMid: -0.5, traction: -0.5, tyreTemp: 0.5 } },
+  // Pas d'effet annoncé sur la température : un pneu plus gonflé s'écrase moins (carcasse plus
+  // froide) mais glisse sur une surface plus petite. À mesurer en jeu (audit 2026-12-22, C-09).
+  { id: "frontPressure", theme: "tyres", section: FRONT, key: /^PressureSetting$/, measure: "number", axes: { response: 0.5, uMid: 0.5 } },
+  { id: "rearPressure", theme: "tyres", section: REAR, key: /^PressureSetting$/, measure: "number", axes: { uMid: -0.5, traction: -0.5 } },
   { id: "frontCamber", theme: "tyres", section: FRONT, key: /^CamberSetting$/, measure: "abs", axes: { uMid: -0.5, brakeStab: -0.2, tyreTemp: 0.3 } },
   { id: "rearCamber", theme: "tyres", section: REAR, key: /^CamberSetting$/, measure: "abs", axes: { uMid: 0.3, traction: -0.3 } },
   { id: "frontToe", theme: "tyres", section: ANY, key: /^FrontToeInSetting$/, measure: "number", axes: { response: -0.5, uEntry: 0.3 } },

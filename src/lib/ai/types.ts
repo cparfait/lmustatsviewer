@@ -27,7 +27,12 @@ export interface AIMessage {
  */
 export type StreamChunk =
   /** Fragment de texte à concaténer. */
-  | { kind: "text"; text: string }
+  | {
+      kind: "text";
+      text: string;
+      /** Fin anticipée portée par le même morceau (Gemini joint souvent les deux). */
+      stop?: string;
+    }
   /** Erreur signalée **dans** le flux : la génération s'arrête là. */
   | { kind: "error"; message: string }
   /** Fin anticipée (`max_tokens`, filtre de sécurité…) : le texte est tronqué. */
@@ -139,6 +144,12 @@ export interface AIProvider {
 
   /** Extrait le texte de la réponse chat (non-streaming). */
   parseResponse(raw: unknown): string;
+  /**
+   * Réponse non-streaming refusée, filtrée, coupée ou en erreur dans un corps 200 :
+   * même lecture que `parseStreamChunk`. `null` = fin normale. Sans elle, un refus
+   * donnait une réponse vide sans explication (audit 2026-12-22, C-14).
+   */
+  parseStop?(raw: unknown): StreamChunk | null;
   /**
    * Décode une ligne de flux (SSE/NDJSON) : texte, erreur, ou fin anticipée.
    * `null` pour les lignes sans intérêt (`event:`, `[DONE]`, keep-alive…).

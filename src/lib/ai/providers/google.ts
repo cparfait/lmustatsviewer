@@ -102,7 +102,7 @@ export const googleProvider: AIProvider = {
     // l'analyse rapide), un modèle « thinking » (toute la génération 3) peut
     // tout consommer et renvoyer une réponse VIDE. On ajoute donc une marge :
     // c'est un plafond, pas une cible — la longueur reste dictée par le prompt.
-    const THINKING_HEADROOM = 1024;
+    const THINKING_HEADROOM = 4096;
     const systemText = messages
       .filter((m) => m.role === "system")
       .map((m) => m.content)
@@ -125,6 +125,14 @@ export const googleProvider: AIProvider = {
     return answerText(r.candidates?.[0]?.content?.parts ?? []).trim();
   },
 
+  parseStop: (raw) => {
+    const r = raw as GeminiResponse;
+    const blocked = r.promptFeedback?.blockReason;
+    if (blocked) return { kind: "stop", reason: `invite bloquée (${blocked})` };
+    const finish = r.candidates?.[0]?.finishReason;
+    return finish && finish !== "STOP" ? { kind: "stop", reason: finish } : null;
+  },
+
   parseStreamChunk: (line) => {
     if (!line.startsWith("data:")) return null;
     try {
@@ -135,10 +143,11 @@ export const googleProvider: AIProvider = {
       const cand = r.candidates?.[0];
       const parts = cand?.content?.parts ?? [];
       const text = answerText(parts);
-      if (text) return { kind: "text", text };
       // Fin anticipée : plafond de sortie atteint ou réponse filtrée.
       const finish = cand?.finishReason;
-      if (finish && finish !== "STOP") return { kind: "stop", reason: finish };
+      const cut = finish && finish !== "STOP" ? finish : undefined;
+      if (text) return { kind: "text", text, ...(cut ? { stop: cut } : {}) };
+      if (finish && cut) return { kind: "stop", reason: finish };
       return null;
     } catch {
       return null;

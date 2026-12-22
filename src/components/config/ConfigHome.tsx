@@ -79,11 +79,10 @@ const ROW_SWITCH =
   `h-4 w-7 shrink-0 ${STATE_SWITCH} [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-3`;
 
 export function ConfigHome({ onOpen }: { onOpen: (cat: CatId, anchor?: string) => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const voiceOn = useAppStore((s) => s.voiceAnnouncements);
   const aiOn = useAppStore((s) => s.aiCoachEnabled);
   const aiProviderId = useAppStore((s) => s.aiProvider);
-  const aiModel = useAppStore((s) => s.aiModel);
   const aiProviders = useAppStore((s) => s.aiProviderList.length + s.aiCustomProviders.length);
   const { choice } = useVoiceChoice();
   const navigate = useNavigate();

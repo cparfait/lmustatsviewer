@@ -80,11 +80,15 @@ import { run as runUnits } from "./suites/units.suite";
 import { run as runAuditCalc } from "./suites/auditCalc.suite";
 import { run as runAskFixes } from "./suites/askFixes.suite";
 import { run as runSetupTrial } from "./suites/setupTrial.suite";
+import { run as runRaceSim } from "./suites/raceSim.suite";
+import { run as runAudit2212 } from "./suites/audit2212.suite";
 
 runPure();
 runAuditCalc();
 runAskFixes();
 runSetupTrial();
+runRaceSim();
+runAudit2212();
 runCoach();
 runLine();
 runSpotter();

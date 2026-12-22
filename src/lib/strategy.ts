@@ -7,15 +7,16 @@
  * la page Live (KV + alertes vocales) et par le contexte du Coach IA — le LLM
  * reçoit ces chiffres calculés en code et ne doit PAS les recalculer.
  *
- * Conventions : conso = moyenne glissante 5 tours (backend `live.rs`) ; course au
+ * Conventions : conso = médiane glissante des 5 derniers tours au vert (backend `live.rs`) ; course au
  * temps = tours comptés jusqu'au drapeau du leader (`timedRaceLaps`), la marge de
  * sécurité étant à part (`lapsToCover`).
  */
 
-import type { LiveData, LiveStanding } from "@/lib/api";
+import type { LiveData, LiveStanding, RaceStops } from "@/lib/api";
+import { stopsNeeded } from "@/lib/engineer/pitWindow";
 
 export interface StrategySnapshot {
-  /** Conso moyenne (L/tour, moyenne glissante 5 tours côté backend). */
+  /** Conso (L/tour, médiane glissante de 5 tours au vert côté backend). */
   fuelPerLap: number;
   /** Autonomie courante en tours (carburant restant / conso). */
   fuelLapsRemaining: number;
@@ -104,13 +105,58 @@ export interface TimedRaceLaps {
 /** Arrondi supérieur tolérant : 3,0000001 reste 3 (le leader et nous au même rythme). */
 const ceilLaps = (x: number) => Math.max(0, Math.ceil(x - 1e-6));
 
+/** Plus petit nombre de tours `n` tel que `n × pace + arrêts(n)` couvre `time` secondes. */
+function lapsUntil(time: number, pace: number, stopS: (laps: number) => number): number {
+  let n = ceilLaps(time / pace);
+  while (n > 0 && (n - 1) * pace + stopS(n - 1) >= time - 1e-6 * pace) n--;
+  return n;
+}
+
+/** Durée d'un relais à plein du joueur (s), référence pour les voitures dont on ne sait rien. */
+function myStintS(stops: RaceStops | null | undefined, standings: readonly LiveStanding[], pace: number): number | null {
+  const me = standings.find((s) => s.is_player);
+  const own = me ? paceLapTime(me.last_lap_time, me.best_lap_time) : pace;
+  return stops && stops.stint_laps >= 1 && own > 0 ? stops.stint_laps * own : null;
+}
+
+/**
+ * Relais d'une voiture : autonomie restante et relais à plein (tours). Le joueur : mesuré.
+ * Une autre : même durée de relais que nous, ramenée entre les bornes que donnent ses
+ * arrêts déjà faits (`n` arrêts en `L` tours → relais entre L/(n+1) et L/n).
+ */
+function carStint(
+  stops: RaceStops | null | undefined,
+  s: LiveStanding,
+  pace: number,
+  stintS: number | null,
+): { range: number; stint: number; lossS: number } | null {
+  if (!stops || !(stops.loss_s > 0) || stintS == null) return null;
+  if (s.is_player) return stops.range_laps > 0 ? { range: stops.range_laps, stint: stops.stint_laps, lossS: stops.loss_s } : null;
+  const n = Math.max(0, s.num_pitstops || 0);
+  const done = Math.max(0, s.total_laps || 0);
+  let stint = Math.max(1, stintS / pace, done / (n + 1));
+  if (n >= 2) stint = Math.max(1, Math.min(stint, done / n));
+  const used = Math.max(0, Math.min(stint, done - n * stint));
+  return { range: Math.max(0.01, stint - used), stint, lossS: stops.loss_s };
+}
+
 /**
  * Course au temps : quand le temps s'arrête, le leader finit son tour, puis chacun finit
  * le sien. Passages de ligne restants d'après la place en piste et le rythme du leader et
  * les nôtres ; `extraS` repousse la fin du temps. Null hors course au temps, ou sans
  * rythme ou position connus.
+ *
+ * Le temps des arrêts à venir (`sc.race_stops`, D-108) est retiré, pour le leader comme pour
+ * nous : sans lui, 6 h de course comptaient 3 tours de trop. `spareLeaderStops` arrêts du
+ * leader ne sont pas comptés (prudence : ses relais sont estimés, pas connus).
  */
-export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveStanding[], extraS = 0, car?: LiveStanding): TimedRaceLaps | null {
+export function timedRaceLaps(
+  sc: LiveData["session"],
+  standings: readonly LiveStanding[],
+  extraS = 0,
+  car?: LiveStanding,
+  spareLeaderStops = 0,
+): TimedRaceLaps | null {
   // Horloge à zéro : le leader finit son tour, puis chacun le sien — il reste 1 à 2 tours,
   // comptés comme si le temps venait de s'arrêter (audit 2026-12-19, C-12).
   if (!sc || sc.session < 10 || !(sc.end_et > 0)) return null;
@@ -132,21 +178,29 @@ export function timedRaceLaps(sc: LiveData["session"], standings: readonly LiveS
 
   // Passages du leader : 1er à la fin de son tour, puis un par tour ; drapeau au premier après T.
   const first = left(leader) * leaderPace;
-  const k = ceilLaps((T - first) / leaderPace);
-  const flag = first + k * leaderPace;
+  const stopTime = (s: LiveStanding, pace: number, spare = 0) => {
+    const st = carStint(sc.race_stops, s, pace, myStintS(sc.race_stops, standings, myPace));
+    const frac = 1 - left(s);
+    return (laps: number) => (st ? Math.max(0, (stopsNeeded(left(s) + laps, st.range, st.stint, frac) ?? 0) - spare) * st.lossS : 0);
+  };
+  // Nos propres arrêts sont mesurés : pas de prudence à ajouter quand c'est nous qui menons.
+  const leaderStops = stopTime(leader, leaderPace, leader.is_player ? 0 : spareLeaderStops);
+  const k = lapsUntil(T - first, leaderPace, leaderStops);
+  const flag = first + k * leaderPace + leaderStops(k);
   const tight = Math.min(flag - T, T - (flag - leaderPace)) < 0.05 * leaderPace;
   // Nous : arrivée à notre premier passage après le drapeau du leader.
-  const j = ceilLaps((flag - left(me) * myPace) / myPace);
+  const j = lapsUntil(flag - left(me) * myPace, myPace, me === leader ? leaderStops : stopTime(me, myPace));
   return { lapsLeft: j + 1, distance: left(me) + j, leaderLapsLeft: k + 1, tight, myPace, leaderPace };
 }
 
 /**
  * Distance à couvrir pour finir une course au temps, marge comprise : celle d'un leader
- * un peu plus rapide que prévu (un tour de plus quand c'est serré) + `FINISH_MARGIN_LAPS`.
+ * un peu plus rapide que prévu (un tour de plus quand c'est serré), qui s'arrêterait une
+ * fois de moins que nous l'estimons, + `FINISH_MARGIN_LAPS`.
  */
 function timedLapsToCover(sc: NonNullable<LiveData["session"]>, standings: readonly LiveStanding[], t: TimedRaceLaps): number {
   const drift = Math.min(DRIFT_MAX_LAPS * t.leaderPace, Math.max(DRIFT_MIN_LAPS * t.leaderPace, PACE_DRIFT * Math.max(0, sc.end_et - sc.session_time)));
-  return Math.max(t.distance, timedRaceLaps(sc, standings, drift)?.distance ?? 0) + FINISH_MARGIN_LAPS;
+  return Math.max(t.distance, timedRaceLaps(sc, standings, drift, undefined, 1)?.distance ?? 0) + FINISH_MARGIN_LAPS;
 }
 
 /**

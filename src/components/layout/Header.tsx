@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { Globe, User, Check, Moon, Sun } from "lucide-react";
 

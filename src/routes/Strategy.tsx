@@ -1,3 +1,4 @@
+import { FUEL_S_PER_L } from "@/lib/insights/degradation";
 import { converts, fmtUnit, fromUnit, toUnit, unitDigits, unitName } from "@/lib/units";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -380,6 +381,7 @@ function useStintSheet() {
             pins,
             tyreSets,
             fuelPerLap: fuel && fuel > 0 ? fuel : null,
+            fuelSPerL: FUEL_S_PER_L,
             fuelCap: tank && tank > 0 ? tank : null,
             energyPerLap: energyPct && energyPct > 0 ? energyPct / 100 : null,
             wearPerLap: sheetWear(wearN, form.wearWheels),

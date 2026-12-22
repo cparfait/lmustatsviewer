@@ -10,7 +10,6 @@
  * où la V2 est adoptée, on supprime l'ancienne page et la duplication disparaît.
  */
 
-import { getMessageText } from "@/lib/voiceMessages";
 import { PROMPT_VAR_NAMES } from "@/lib/ai/prompts/briefs";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { AiAnswer } from "@/components/AiAnswer";
@@ -61,7 +60,6 @@ import {
   Heart,
   ClipboardList,
   Info,
-  FileText,
   Database,
   Zap,
   Sparkles,
@@ -74,7 +72,6 @@ import {
   Ruler,
   Globe,
   Brain,
-  Cpu,
   Monitor,
   LayoutGrid,
   ExternalLink,

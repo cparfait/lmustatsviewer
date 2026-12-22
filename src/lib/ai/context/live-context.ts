@@ -65,8 +65,9 @@ export function buildLiveContext(data: LiveData): string {
   lines.push("## Live session" + (data.paused ? " (PAUSED)" : ""));
   if (s) {
     lines.push(`Track: ${s.track} — ${sessionTypeLabel(s.session)}`);
-    if (s.max_laps > 0) lines.push(`Laps: ${s.max_laps} planned`);
-    if (s.end_et > 0) lines.push(`Timed race, ends at ${formatTime(s.end_et)} (elapsed ${formatTime(s.session_time)})`);
+    // ≥ 1000 : sentinelle du jeu « pas de limite de tours » (audit 2026-12-22, C-10).
+    if (s.max_laps > 0 && s.max_laps < 1000) lines.push(`Laps: ${s.max_laps} planned`);
+    if (s.end_et > 0) lines.push(`Timed ${s.session >= 10 ? "race" : "session"}, ends at ${formatTime(s.end_et)} (elapsed ${formatTime(s.session_time)})`);
     lines.push(`Cars on track: ${s.num_vehicles}`);
   }
 
@@ -157,7 +158,7 @@ export function buildLiveContext(data: LiveData): string {
     }
 
     // Verdicts pneus/freins déterministes (déséquilibres calculés en code).
-    const tyreInsights = buildTyreInsights(data);
+    const tyreInsights = buildTyreInsights(data, engineer.tyreTemps.value());
     if (tyreInsights) {
       lines.push("");
       lines.push(tyreInsights);
@@ -263,6 +264,20 @@ export function buildLiveContext(data: LiveData): string {
     lines.push("");
     lines.push("## Weather");
     lines.push(`Air ${n(w.air_temp)}°C · track ${n(w.track_temp)}°C · rain ${n(w.rain * 100)}% · wind ${n(w.wind_speed, 0, " km/h")}`);
+    // Piste : la pluie qui tombe ne dit pas si la trajectoire est mouillée (C-11).
+    const trend = engineer.wetness.slopePerMin();
+    const wet = w.path_wetness_avg;
+    lines.push(
+      `Racing line wetness ${n(wet * 100)}% (wettest point ${n(w.path_wetness_max * 100)}%)` +
+        (trend == null || (wet < 0.01 && Math.abs(trend) < 0.005)
+          ? ""
+          : Math.abs(trend) < 0.005
+            ? ", steady"
+            : trend > 0
+              ? `, getting wetter (+${(trend * 100).toFixed(1)} points per minute)`
+              : `, drying (${(trend * 100).toFixed(1)} points per minute)`) +
+        ".",
+    );
   }
 
   // Données lues dans le jeu (pont REST) : seulement si fraîches.

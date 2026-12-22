@@ -74,6 +74,173 @@ export { APP_VERSION } from "./appVersion";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.2",
+    date: "2026-12-22",
+    dev: true,
+    patch: true,
+    localized: true,
+    headline: {
+      en: "Safer calls, right to the flag",
+      fr: "Des conseils plus sûrs, jusqu'au drapeau",
+      es: "Consejos más seguros, hasta la bandera",
+      de: "Sicherere Ansagen bis zur Zielflagge",
+      it: "Consigli più sicuri, fino alla bandiera",
+      pt: "Conselhos mais seguros, até a bandeira",
+    },
+    intro: {
+      en: "A full check of the calculations, the race engineer and the AI Coach.",
+      fr: "Une vérification complète des calculs, de l'ingénieur et du Coach IA.",
+      es: "Una revisión completa de los cálculos, del ingeniero y del Coach IA.",
+      de: "Eine vollständige Prüfung der Berechnungen, des Renningenieurs und des KI-Coachs.",
+      it: "Una verifica completa dei calcoli, dell'ingegnere e del Coach IA.",
+      pt: "Uma verificação completa dos cálculos, do engenheiro e do Coach IA.",
+    },
+    sections: [
+      {
+        kind: "improved",
+        items: [
+          {
+            theme: "coach",
+            text: {
+              en: "AI race analysis: the whole race is read, with a table per stint, not only the first 24 laps.",
+              fr: "Analyse IA d'après-course : toute la course est lue, avec un tableau par relais, et plus seulement les 24 premiers tours.",
+              es: "Análisis IA tras la carrera: se lee toda la carrera, con una tabla por relevo, no solo las 24 primeras vueltas.",
+              de: "KI-Rennanalyse: Das ganze Rennen wird gelesen, mit einer Tabelle pro Stint, nicht nur die ersten 24 Runden.",
+              it: "Analisi IA dopo gara: legge tutta la gara, con una tabella per stint, non solo i primi 24 giri.",
+              pt: "Análise IA pós-corrida: a corrida inteira é lida, com uma tabela por stint, não só as 24 primeiras voltas.",
+            },
+          },
+          {
+            theme: "coach",
+            text: {
+              en: "AI Coach knowledge: cards for LMP3, GTE (no ABS) and six more tracks, including Silverstone, Barcelona and Paul Ricard.",
+              fr: "Connaissances du Coach IA : fiches LMP3, GTE (sans ABS) et six circuits de plus, dont Silverstone, Barcelone et Paul Ricard.",
+              es: "Conocimientos del Coach IA: fichas LMP3, GTE (sin ABS) y seis circuitos más, como Silverstone, Barcelona y Paul Ricard.",
+              de: "Wissen des KI-Coachs: Karten für LMP3, GTE (ohne ABS) und sechs weitere Strecken, darunter Silverstone, Barcelona und Paul Ricard.",
+              it: "Conoscenze del Coach IA: schede LMP3, GTE (senza ABS) e altri sei circuiti, tra cui Silverstone, Barcellona e Paul Ricard.",
+              pt: "Conhecimento do Coach IA: fichas LMP3, GTE (sem ABS) e mais seis pistas, como Silverstone, Barcelona e Paul Ricard.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "Few laps measured: the engineer says so when a figure rests on one or two laps.",
+              fr: "Peu de tours mesurés : l'ingénieur le dit quand un chiffre repose sur un ou deux tours.",
+              es: "Pocas vueltas medidas: el ingeniero lo dice cuando un dato se basa en una o dos vueltas.",
+              de: "Wenige gemessene Runden: Der Ingenieur sagt es, wenn ein Wert auf ein oder zwei Runden beruht.",
+              it: "Pochi giri misurati: l'ingegnere lo dice quando un dato si basa su uno o due giri.",
+              pt: "Poucas voltas medidas: o engenheiro avisa quando um dado se baseia em uma ou duas voltas.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "“I'll box on lap 17”, “box in three laps”: understood in every voice language, reminders included.",
+              fr: "« Je rentre au tour 17 », « box dans trois tours » : compris dans toutes les langues de la voix, rappels compris.",
+              es: "«Entro en la vuelta 17», «box en tres vueltas»: se entiende en todos los idiomas de la voz, avisos incluidos.",
+              de: "„Ich komme in Runde 17 rein“, „Box in drei Runden“: in allen Sprachen der Sprachsteuerung verstanden, samt Erinnerungen.",
+              it: "«Rientro al giro 17», «box fra tre giri»: capito in tutte le lingue della voce, promemoria compresi.",
+              pt: "“Entro na volta 17”, “box em três voltas”: entendido em todos os idiomas da voz, com lembretes.",
+            },
+          },
+          {
+            theme: "setups",
+            text: {
+              en: "Setup assistant: packers and third springs against bottoming, radiator and brake ducts for top speed, with a temperature warning.",
+              fr: "Assistant de réglage : butées et 3ᵉ élément contre le talonnage, radiateur et écopes pour la vitesse de pointe, avec alerte de température.",
+              es: "Asistente de setup: topes y tercer muelle contra el fondo, radiador y tomas de freno para la velocidad punta, con aviso de temperatura.",
+              de: "Setup-Assistent: Packer und drittes Federelement gegen Aufsetzen, Kühler und Bremsschächte für Topspeed, mit Temperaturhinweis.",
+              it: "Assistente setup: packer e terzo elemento contro lo spanciamento, radiatore e prese freni per la velocità, con avviso temperature.",
+              pt: "Assistente de setup: batentes e terceira mola contra raspar, radiador e dutos de freio para a velocidade final, com aviso de temperatura.",
+            },
+          },
+        ],
+      },
+      {
+        kind: "fixed",
+        items: [
+          {
+            theme: "engineer",
+            text: {
+              en: "Safety car: the engineer no longer says “stay out” when a stop now gets you to the end, and also counts worn tyres.",
+              fr: "Safety car : l'ingénieur ne dit plus « reste dehors » quand un arrêt suffit pour finir, et tient compte des pneus usés.",
+              es: "Safety car: el ingeniero ya no dice «quédate fuera» cuando una parada basta para terminar, y cuenta los neumáticos gastados.",
+              de: "Safety Car: Der Ingenieur sagt nicht mehr „bleib draußen“, wenn ein Stopp bis ins Ziel reicht, und berücksichtigt abgenutzte Reifen.",
+              it: "Safety car: l'ingegnere non dice più «resta fuori» quando una sosta basta per arrivare, e conta le gomme usurate.",
+              pt: "Safety car: o engenheiro não diz mais “fique na pista” quando uma parada basta para terminar, e conta os pneus gastos.",
+            },
+          },
+          {
+            theme: "engineer",
+            text: {
+              en: "Range after a neutralisation: slow laps no longer make your fuel and energy range look longer.",
+              fr: "Autonomie après une neutralisation : les tours lents ne gonflent plus l'autonomie en essence et en énergie.",
+              es: "Autonomía tras una neutralización: las vueltas lentas ya no inflan la autonomía de gasolina y energía.",
+              de: "Reichweite nach einer Neutralisation: Langsame Runden lassen Sprit- und Energiereichweite nicht mehr zu groß erscheinen.",
+              it: "Autonomia dopo una neutralizzazione: i giri lenti non gonfiano più l'autonomia di benzina ed energia.",
+              pt: "Autonomia após uma neutralização: voltas lentas não aumentam mais a autonomia de combustível e energia.",
+            },
+          },
+          {
+            theme: "strategy",
+            text: {
+              en: "Timed races: stops still to come are now counted, so the number of laps and stops is right from the start.",
+              fr: "Course au temps : les arrêts à venir sont comptés, le nombre de tours et d'arrêts est juste dès le départ.",
+              es: "Carreras por tiempo: se cuentan las paradas pendientes; vueltas y paradas correctas desde la salida.",
+              de: "Zeitrennen: Noch ausstehende Stopps zählen mit, Runden- und Stoppzahl stimmen ab dem Start.",
+              it: "Gare a tempo: le soste ancora da fare sono contate, giri e soste giusti dalla partenza.",
+              pt: "Corridas por tempo: as paradas futuras são contadas; voltas e paradas certas desde a largada.",
+            },
+          },
+          {
+            theme: "strategy",
+            text: {
+              en: "Tyre wear on long tracks: fuel weight now depends on lap length, so Le Mans no longer shows tyres getting faster.",
+              fr: "Usure des pneus sur les longs circuits : le poids d'essence dépend de la longueur du tour. Au Mans, les pneus ne semblent plus s'améliorer.",
+              es: "Desgaste en circuitos largos: el peso de la gasolina depende de la longitud de la vuelta. En Le Mans los neumáticos ya no parecen mejorar.",
+              de: "Reifenverschleiß auf langen Strecken: Das Spritgewicht hängt von der Rundenlänge ab. In Le Mans wirken Reifen nicht mehr schneller.",
+              it: "Usura sui circuiti lunghi: il peso della benzina dipende dalla lunghezza del giro. A Le Mans le gomme non sembrano più migliorare.",
+              pt: "Desgaste em pistas longas: o peso do combustível depende do tamanho da volta. Em Le Mans os pneus não parecem mais melhorar.",
+            },
+          },
+          {
+            theme: "setups",
+            text: {
+              en: "Setup comparison: stiffer third springs now give the right effect on high-speed balance.",
+              fr: "Comparaison de setups : un 3ᵉ élément plus raide donne maintenant le bon effet sur l'équilibre à haute vitesse.",
+              es: "Comparación de setups: un tercer muelle más duro indica ahora el efecto correcto en el equilibrio a alta velocidad.",
+              de: "Setup-Vergleich: Ein steiferes drittes Federelement zeigt jetzt die richtige Wirkung auf die Balance bei hohem Tempo.",
+              it: "Confronto setup: un terzo elemento più rigido ora indica l'effetto giusto sul bilanciamento in velocità.",
+              pt: "Comparação de setups: uma terceira mola mais rígida agora indica o efeito certo no equilíbrio em alta velocidade.",
+            },
+          },
+          {
+            theme: "coach",
+            text: {
+              en: "AI Coach, live: a wet racing line is seen even after the rain, and a hot rear axle is no longer called oversteer.",
+              fr: "Coach IA en direct : la piste mouillée est vue même après la pluie, et un arrière chaud n'est plus appelé survirage.",
+              es: "Coach IA en directo: ve la pista mojada incluso tras la lluvia, y un eje trasero caliente ya no se llama sobreviraje.",
+              de: "KI-Coach live: Eine nasse Ideallinie wird auch nach dem Regen erkannt, eine heiße Hinterachse gilt nicht mehr als Übersteuern.",
+              it: "Coach IA dal vivo: vede la pista bagnata anche dopo la pioggia, e un posteriore caldo non è più chiamato sovrasterzo.",
+              pt: "Coach IA ao vivo: vê a pista molhada mesmo após a chuva, e um eixo traseiro quente não é mais chamado de sobre-esterço.",
+            },
+          },
+          {
+            theme: "coach",
+            text: {
+              en: "AI Coach: a refused, empty or cut answer now gives a clear message.",
+              fr: "Coach IA : une réponse refusée, vide ou coupée donne maintenant un message clair.",
+              es: "Coach IA: una respuesta rechazada, vacía o cortada da ahora un mensaje claro.",
+              de: "KI-Coach: Eine verweigerte, leere oder abgeschnittene Antwort ergibt jetzt eine klare Meldung.",
+              it: "Coach IA: una risposta rifiutata, vuota o tagliata ora dà un messaggio chiaro.",
+              pt: "Coach IA: uma resposta recusada, vazia ou cortada agora dá uma mensagem clara.",
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "1.2.1",
     date: "2026-12-19",
     dev: false,

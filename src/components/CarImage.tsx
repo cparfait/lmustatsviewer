@@ -100,6 +100,8 @@ export function CarImage({
     return () => {
       alive = false;
     };
+    // `initial` ne dépend que de `slug` et `carName`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, carName]);
 
   const onError = () => {

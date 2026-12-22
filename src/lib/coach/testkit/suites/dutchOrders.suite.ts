@@ -265,7 +265,7 @@ const NOT_ORDERS = [
   "Wissel van rijder", "Medium tempo", "Bedankt voor de zachte banden", "Zachte bocht", "Harde klap gehad", "Auto links voor me", "Het regent hard", "Wie ligt er vooraan", "Vol gas",
   "Ik push voor 3 ronden", "Linksvoor is lek", "Praat zachter",
   "Verhoog de bandenspanning niet", "Verlaag de vleugel niet", "Doe de radiator niet dicht", "Niet meer vleugel", "De druk niet verhogen", "Geen extra vleugel",
-  "Ik twijfel tussen zacht en medium", "Brandstof genoeg tot het einde?", "Auto rechtsachter", "Ik kom in ronde 12 binnen", "Tank 20 liter minder", "Stop met repareren",
+  "Ik twijfel tussen zacht en medium", "Brandstof genoeg tot het einde?", "Auto rechtsachter", "Tank 20 liter minder", "Stop met repareren",
 ];
 
 export function run(): void {

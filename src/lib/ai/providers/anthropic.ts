@@ -11,12 +11,27 @@
  * `anthropic-dangerous-direct-browser-access`.
  */
 
-import type { AIProvider, ModelInfo } from "../types";
+import type { AIProvider, ModelInfo, StreamChunk } from "../types";
 
 const VERSION = "2023-06-01";
 
-/** Marge de tokens pour la réflexion du modèle (cf. `buildBody`). */
-const THINKING_HEADROOM = 1024;
+/**
+ * Marge de tokens pour la réflexion du modèle (cf. `buildBody`). Sur les modèles actuels
+ * la réflexion ne se coupe pas : 1 024 suffisait rarement et la réponse revenait vide.
+ */
+const THINKING_HEADROOM = 4096;
+
+/** Au-dessous, appel court (radio, aiguillage) : effort de réflexion réduit. */
+const QUICK_TOKENS = 500;
+
+/** Modèles qui règlent leur réflexion par `output_config.effort` (génération 5). */
+const hasEffort = (model: string) => /^claude-(?:opus|sonnet|haiku|fable)-5(?:-|$)/.test(model);
+
+/** Fin anormale d'une réponse. `end_turn` et `stop_sequence` : fin normale. */
+function stopChunk(reason: string | null | undefined): StreamChunk | null {
+  if (!reason || reason === "end_turn" || reason === "stop_sequence") return null;
+  return { kind: "stop", reason };
+}
 
 interface ClaudeContentBlock {
   type?: string;
@@ -24,6 +39,7 @@ interface ClaudeContentBlock {
 }
 interface ClaudeResponse {
   content?: ClaudeContentBlock[];
+  stop_reason?: string | null;
 }
 interface ClaudeModel {
   id?: string;
@@ -70,9 +86,20 @@ export const anthropicProvider: AIProvider = {
       // revenait VIDE. Plafond, pas cible : la longueur reste dictée par le prompt.
       max_tokens: maxTokens + THINKING_HEADROOM,
       stream,
-      ...(system ? { system } : {}),
+      // Radio et aiguillage : peu de réflexion, la réponse doit venir vite.
+      ...(!stream && maxTokens <= QUICK_TOKENS && hasEffort(model) ? { output_config: { effort: "low" } } : {}),
+      // Prompt système identique d'une question à l'autre : mis en cache (5 min), relu bien
+      // moins cher et plus vite. Trop court pour le modèle : l'API l'ignore sans erreur.
+      ...(system ? { system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }] } : {}),
       messages: convo,
     };
+  },
+
+  // Modèle qui refuse l'effort : relance sans l'option.
+  fallbackBody: (body) => {
+    if (!body || typeof body !== "object" || !("output_config" in body)) return null;
+    const { output_config: _dropped, ...rest } = body as Record<string, unknown>;
+    return rest;
   },
 
   parseResponse: (raw) => {
@@ -83,6 +110,8 @@ export const anthropicProvider: AIProvider = {
       .join("")
       .trim();
   },
+
+  parseStop: (raw) => stopChunk((raw as ClaudeResponse).stop_reason),
 
   parseStreamChunk: (line) => {
     // SSE Anthropic : lignes `event: ...` (ignorées) + `data: {...}`.
@@ -105,10 +134,8 @@ export const anthropicProvider: AIProvider = {
           message: ev.error.message ?? ev.error.type ?? "erreur du fournisseur",
         };
       }
-      // Fin anticipée : budget de sortie épuisé (souvent la réflexion du modèle).
-      if (ev.type === "message_delta" && ev.delta?.stop_reason === "max_tokens") {
-        return { kind: "stop", reason: "max_tokens" };
-      }
+      // Fin anticipée : budget épuisé, refus du modèle, fenêtre de contexte pleine.
+      if (ev.type === "message_delta") return stopChunk(ev.delta?.stop_reason);
       return null;
     } catch {
       return null;
@@ -127,12 +154,12 @@ export const anthropicProvider: AIProvider = {
   },
 
   // Repli best-effort (la liste réelle vient de l'API quand la clé est valide).
-  // Génération courante (2026-08) : Opus 5 remplace Opus 4.8 au même tarif.
+  // Génération courante (2026-12).
   // Ordre = du plus capable au plus rapide/économique.
   fallbackModels: [
-    { id: "claude-opus-5", label: "Claude Opus 5" },
-    { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
-    { id: "claude-haiku-4-5", label: "Claude Haiku 4.5" },
+    { id: "claude-opus-5-6", label: "Claude Opus 5.6" },
+    { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6" },
+    { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
   ],
   docsUrl: "https://docs.claude.com/en/docs/about-claude/models/overview",
 };

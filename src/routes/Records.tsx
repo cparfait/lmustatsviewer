@@ -34,7 +34,6 @@ import {
 } from "recharts";
 import {
   ArrowLeft,
-  Loader2,
   Trophy,
   Search,
   BarChart3,

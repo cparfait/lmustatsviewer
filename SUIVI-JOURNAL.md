@@ -3,6 +3,24 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-22 (audit) — Audit complet, puis corrections (D-108)
+
+- ✅ Demandes : « fais un audit complet de mon application », « Corrigé tout », puis « Fini 1 » (finir l'audit, sans toucher à la gestion des virages). Rapport et état point par point : `docs/audits/AUDIT-2026-12-22.md`. 41 points sur 45 corrigés.
+- ✅ Course : arrêt sous neutralisation sans compter deux fois le tour entamé, avec les pneus (C-01, M-01) ; conso au vert et neutralisée séparées, `live.rs` compris (C-02, A-07) ; arrêts à venir déduits (C-03, **D-108**) ; « je rentre au tour N » dans les 9 langues de la voix (C-04, A-15).
+- ✅ Mesures : poids d'essence selon la longueur du circuit (C-05), appris quand les données le permettent (A-08 : il faut un arrêt sans changement de pneus ou des pleins différents) ; réserve dite sous 3 tours mesurés (A-09) ; relais plus léger dans la feuille (M-05).
+- ✅ Réglages : sens des 3ᵉ éléments (C-07) ; butées, 3ᵉ éléments, radiateur et écopes dans l'assistant (A-04, A-05) ; test de cohérence assistant / comparateur (A-14).
+- ✅ Coach IA : contexte (C-10 à C-13, A-10), refus et réponses vides dits (C-14), températures moyennées (C-15, A-06), fiches LMP3, GTE et six circuits (C-06, C-08, A-01 à A-03), marges de réflexion, cache et modèles de secours (M-07 à M-10).
+- ✅ Banc de questions de référence : `npm run ai:bench` (A-11), 7 questions en 3 langues. Essayé avec un faux serveur local seulement.
+- ✅ Code : `calloutRules.ts` sorti de `useRaceEngineer.ts` (M-13, début) ; lint 59 → 19 avertissements, tous `react-refresh` (M-14) ; README à jour (M-12).
+- ✅ Dépendances Rust (M-15) : 44 vulnérabilités connues → 0 hors `zip` ancien, tiré par trois crates tierces (7 avis en exception justifiée). `cargo audit` devient bloquant en CI.
+- ✅ Tests : `audit2212.suite.ts`, `raceSim.suite.ts` (simulateur de course, A-13). `npm test` 36 738 / 0, typage OK. `cargo check --tests` OK pour la cible Windows GNU ; **tests Rust non lancés** (pas de Windows).
+- ✅ `test:regressions` : 0 réponse changée, 3 questions nouvellement comprises. Cinq anciens tests changent, c'est voulu : deux arrêts sous neutralisation (C-01 : l'ancien test comptait le tour entamé après l'arrêt) ; trois phrases ru, pl, nl « je rentre dans N tours », avant ignorées, maintenant des ordres (C-04).
+- ✅ Changelog : entrée 1.2.2 en développement, 12 lignes. `version.json` pas touché.
+- ⚠️ Sévérités d'usure de sept circuits (M-04) : estimations, à remplacer par des relevés.
+- 📋 Gestion des virages : comparée à un autre logiciel, rien changé. À voir plus tard.
+
+📋 Prochaine étape : en jeu, vérifier un arrêt sous safety car, l'effet de la pression sur la température (C-09) et le seuil de patinage (M-02) ; sous Windows, `cargo test --lib` ; puis `npm run ai:bench` sur les modèles utilisés.
+
 ### 2026-12-19 (réglages) — Verdict d'un essai de réglage dit à la radio (D-107)
 
 - ✅ Demande de Cris : « Oui, le verdict » (verdict au chrono de `chassis/trial.ts`, jusqu'ici jamais dit), puis « valable pour tous les reglages ? ».

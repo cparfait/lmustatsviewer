@@ -4,7 +4,7 @@
 //! serveur HTTP/1.1 sur un thread dédié, en **lecture seule** :
 //! - `GET /` : page autonome (`data/regie.html`, sans dépendance, plusieurs
 //!   gabarits au choix sur la tablette) ;
-//! - `POST /api/login` : code à 6 chiffres → jeton de session (mémoire seule) ;
+//! - `POST /api/login` : code à 6 chiffres → jeton d'appareil (gardé dans `regie_devices.json`) ;
 //! - `GET /api/live` : dernière trame live allégée (sans tracé) ;
 //! - `GET /api/track` : tracé, voie des stands, bornes de secteurs ;
 //! - `GET /api/inputs` : pédales, volant, rapport, régime (écran Pédales, ~15 Hz) ;
@@ -18,7 +18,9 @@
 //! Garde-fous : écoute sur l'adresse du réseau local (pas `0.0.0.0`), code
 //! comparé en temps constant, 5 essais ratés par adresse → 60 s de blocage,
 //! en-tête `Host` limité à une adresse IP ou `localhost` (anti DNS rebinding),
-//! corps de requête ≤ 4 Ko, aucune autre route d'écriture (jamais de setup). Le code et les jetons changent à chaque démarrage.
+//! corps de requête ≤ 4 Ko, aucune autre route d'écriture (jamais de setup).
+//! Le code change à chaque démarrage ; les jetons des appareils déjà connectés sont
+//! gardés sans expiration (choix du 2026-12-09) jusqu'à « Oublier les appareils ».
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};

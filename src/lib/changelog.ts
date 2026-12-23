@@ -236,6 +236,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               pt: "Coach IA: uma resposta recusada, vazia ou cortada agora dá uma mensagem clara.",
             },
           },
+          {
+            theme: "telemetry",
+            text: {
+              en: "Telemetry: the list opens at once after the first time and says when the game folder is missing, and a corner taken without braking no longer takes the time lost in the corner before it.",
+              fr: "Télémétrie : la liste s'ouvre tout de suite après la première fois et dit si le dossier du jeu manque, et un virage pris sans freiner ne prend plus le temps perdu dans le virage d'avant.",
+              es: "Telemetría: la lista se abre al instante tras la primera vez y avisa si falta la carpeta del juego, y una curva tomada sin frenar ya no se queda con el tiempo perdido en la curva anterior.",
+              de: "Telemetrie: Die Liste öffnet sich nach dem ersten Mal sofort und meldet einen fehlenden Spielordner, und eine Kurve ohne Bremsen bekommt nicht mehr den Zeitverlust der Kurve davor.",
+              it: "Telemetria: la lista si apre subito dopo la prima volta e avvisa se manca la cartella del gioco, e una curva fatta senza frenare non prende più il tempo perso nella curva precedente.",
+              pt: "Telemetria: a lista abre na hora depois da primeira vez e avisa se falta a pasta do jogo, e uma curva feita sem frear não fica mais com o tempo perdido na curva anterior.",
+            },
+          },
         ],
       },
     ],

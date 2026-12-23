@@ -125,21 +125,27 @@ export function detectCorners(
 
   // Pour chaque apex : point de freinage (début d'appui frein avant l'apex,
   // sinon entrée = max de vitesse précédent pour les virages sans freinage).
+  // Jamais avant le sommet du virage précédent : sinon le temps perdu dans le
+  // virage d'avant est compté dans celui-ci (Fuji : entrée à 571 m au lieu de
+  // 1 617 m, étude du 22/12). Un freinage commun à deux virages (chicane) est
+  // coupé au point le plus rapide entre les deux sommets.
   const BRAKE_BACK = scale(40);
   const ENTRY_BACK = scale(200);
+  const fastestBetween = (from: number, to: number) => {
+    let e = to;
+    for (let m = to; m > from; m--) if (sp[m] > sp[e]) e = m;
+    return e;
+  };
   return merged.map((apex, idx) => {
+    const floor = idx > 0 ? merged[idx - 1] : 0;
     let bp = apex;
     let k = apex;
-    while (k > 0 && brake[k] < 5 && apex - k < BRAKE_BACK) k--;
+    while (k > floor && brake[k] < 5 && apex - k < BRAKE_BACK) k--;
     if (brake[k] >= 5) {
-      while (k > 0 && brake[k] >= 5) k--;
-      bp = k + 1;
+      while (k > floor && brake[k] >= 5) k--;
+      bp = k > floor || brake[k] < 5 ? k + 1 : fastestBetween(floor, apex);
     } else {
-      let e = apex;
-      for (let m = apex; m > 0 && apex - m < ENTRY_BACK; m--) {
-        if (sp[m] > sp[e]) e = m;
-      }
-      bp = e;
+      bp = fastestBetween(Math.max(floor, apex - ENTRY_BACK), apex);
     }
     return {
       n: idx + 1,

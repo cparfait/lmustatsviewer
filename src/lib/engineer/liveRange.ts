@@ -5,7 +5,7 @@
  */
 
 import type { LiveData } from "@/lib/api";
-import { guardPerLap, officialEnergyPerLap } from "@/lib/lmuRest";
+import { guardPerLap, officialEnergyPerLap, setEnergySource } from "@/lib/lmuRest";
 import { engineer } from "./state";
 
 /**
@@ -24,3 +24,6 @@ export function energyLaps(d: LiveData): number | null {
   const per = energyPerLap(d);
   return ve > 0 && per ? ve / per : null;
 }
+
+// Relais et autonomie comptés dans les courses au temps (`enrichLive`, D-109).
+setEnergySource(energyPerLap);

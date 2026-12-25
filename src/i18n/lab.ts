@@ -691,12 +691,12 @@ const fr = {
       basic: { changed: "Réglage simplifié du jeu modifié (mode de base) : il agit sur plusieurs réglages à la fois." },
       generic: "Valeur modifiée ; le sens de l'écart ne se mesure pas ici : vérifie la valeur au garage.",
       front3rd: {
-        up: "3ᵉ élément avant plus raide : l'avant s'écrase moins à haute vitesse et garde son appui, mais il est plus sec sur les bosses.",
-        down: "3ᵉ élément avant plus souple : plus de confort sur les bosses, l'avant descend davantage à haute vitesse.",
+        up: "3ᵉ élément avant plus raide : l'avant s'écrase moins à haute vitesse ; assiette plus stable, mais un peu plus de sous-virage dans les virages rapides, et plus sec sur les bosses.",
+        down: "3ᵉ élément avant plus souple : l'avant descend davantage à haute vitesse et prend plus d'appui (il tourne mieux en rapide), plus de confort sur les bosses ; attention au talonnage.",
       },
       rear3rd: {
-        up: "3ᵉ élément arrière plus raide : l'arrière est mieux tenu à haute vitesse (plus stable), mais plus sec sur les bosses.",
-        down: "3ᵉ élément arrière plus souple : plus de confort, l'arrière s'écrase davantage à haute vitesse.",
+        up: "3ᵉ élément arrière plus raide : l'arrière s'écrase moins à haute vitesse ; la voiture tourne mieux dans les virages rapides mais elle est moins stable, et plus sèche sur les bosses.",
+        down: "3ᵉ élément arrière plus souple : l'arrière s'écrase davantage à haute vitesse ; plus stable en rapide, un peu plus sous-vireur, plus de confort.",
       },
       frontPacker: {
         up: "Butées avant plus épaisses : l'avant talonne moins, mais la suspension durcit plus tôt.",
@@ -723,12 +723,12 @@ const fr = {
         down: "Détente arrière plus souple : arrière plus calme au freinage, moins de rotation à l'entrée.",
       },
       frontPressure: {
-        up: "Pneus avant plus gonflés : direction plus vive, surface de contact plus petite (un peu moins d'adhérence à l'avant), chauffe plus rapide.",
-        down: "Pneus avant moins gonflés : plus de surface de contact et d'adhérence à l'avant, direction plus douce, chauffe plus lente.",
+        up: "Pneus avant plus gonflés : direction plus vive, surface de contact plus petite (un peu moins d'adhérence à l'avant).",
+        down: "Pneus avant moins gonflés : plus de surface de contact et d'adhérence à l'avant, direction plus douce.",
       },
       rearPressure: {
-        up: "Pneus arrière plus gonflés : moins de surface de contact à l'arrière, motricité et stabilité un peu réduites, chauffe plus rapide.",
-        down: "Pneus arrière moins gonflés : plus de motricité et de stabilité à l'arrière, chauffe plus lente.",
+        up: "Pneus arrière plus gonflés : moins de surface de contact à l'arrière, motricité et stabilité un peu réduites.",
+        down: "Pneus arrière moins gonflés : plus de motricité et de stabilité à l'arrière.",
       },
       frontCamber: {
         up: "Plus de carrossage avant : plus d'adhérence en appui, un peu moins au freinage, usure de l'intérieur du pneu.",
@@ -1590,12 +1590,12 @@ const en: LabStrings = {
       basic: { changed: "Game's simplified setting changed (basic mode): it acts on several settings at once." },
       generic: "Value changed; the direction of the change cannot be measured here: check the value in the garage.",
       front3rd: {
-        up: "Stiffer front third element: the front squats less at high speed and keeps its downforce, but is harsher over bumps.",
-        down: "Softer front third element: more comfort over bumps, the front drops more at high speed.",
+        up: "Stiffer front third element: the front squats less at high speed; steadier platform, but a bit more understeer in fast corners, and harsher over bumps.",
+        down: "Softer front third element: the front drops more at high speed and gains downforce (turns better in fast corners), more comfort over bumps; watch for bottoming.",
       },
       rear3rd: {
-        up: "Stiffer rear third element: the rear is better held at high speed (more stable), but harsher over bumps.",
-        down: "Softer rear third element: more comfort, the rear squats more at high speed.",
+        up: "Stiffer rear third element: the rear squats less at high speed; the car turns better in fast corners but is less stable, and harsher over bumps.",
+        down: "Softer rear third element: the rear squats more at high speed; more stable in fast corners, slightly more understeer, more comfort.",
       },
       frontPacker: {
         up: "Thicker front packers: the front bottoms out less, but the suspension stiffens earlier.",
@@ -1622,12 +1622,12 @@ const en: LabStrings = {
         down: "Softer rear rebound: a calmer rear under braking, less rotation on entry.",
       },
       frontPressure: {
-        up: "Higher front tyre pressure: sharper steering, smaller contact patch (a bit less front grip), faster warm-up.",
-        down: "Lower front tyre pressure: larger contact patch and more front grip, gentler steering, slower warm-up.",
+        up: "Higher front tyre pressure: sharper steering, smaller contact patch (a bit less front grip).",
+        down: "Lower front tyre pressure: larger contact patch and more front grip, gentler steering.",
       },
       rearPressure: {
-        up: "Higher rear tyre pressure: smaller rear contact patch, slightly less traction and stability, faster warm-up.",
-        down: "Lower rear tyre pressure: more rear traction and stability, slower warm-up.",
+        up: "Higher rear tyre pressure: smaller rear contact patch, slightly less traction and stability.",
+        down: "Lower rear tyre pressure: more rear traction and stability.",
       },
       frontCamber: {
         up: "More front camber: more grip mid-corner, a little less under braking, wear on the inside of the tyre.",
@@ -2485,12 +2485,12 @@ const es: LabStrings = {
       basic: { changed: "Ajuste simplificado del juego modificado (modo básico): actúa sobre varios ajustes a la vez." },
       generic: "Valor modificado; el sentido de la diferencia no se puede medir aquí: comprueba el valor en el garaje.",
       front3rd: {
-        up: "Tercer elemento delantero más duro: el morro se hunde menos a alta velocidad y conserva la carga, pero es más seco en los baches.",
-        down: "Tercer elemento delantero más blando: más confort en baches, el morro baja más a alta velocidad.",
+        up: "Tercer elemento delantero más duro: el morro se hunde menos a alta velocidad; plataforma más estable, pero algo más de subviraje en las curvas rápidas, y más seco en los baches.",
+        down: "Tercer elemento delantero más blando: el morro baja más a alta velocidad y gana carga (gira mejor en las rápidas), más confort en baches; cuidado con los golpes contra el suelo.",
       },
       rear3rd: {
-        up: "Tercer elemento trasero más duro: la trasera va mejor sujeta a alta velocidad (más estable), pero más seca en los baches.",
-        down: "Tercer elemento trasero más blando: más confort, la trasera se hunde más a alta velocidad.",
+        up: "Tercer elemento trasero más duro: la trasera se hunde menos a alta velocidad; el coche gira mejor en las curvas rápidas pero es menos estable, y más seco en los baches.",
+        down: "Tercer elemento trasero más blando: la trasera se hunde más a alta velocidad; más estable en las rápidas, algo más subvirador, más confort.",
       },
       frontPacker: {
         up: "Topes delanteros más gruesos: el morro toca menos el suelo, pero la suspensión se endurece antes.",
@@ -2517,12 +2517,12 @@ const es: LabStrings = {
         down: "Extensión trasera más blanda: trasera más tranquila en frenada, menos rotación a la entrada.",
       },
       frontPressure: {
-        up: "Neumáticos delanteros más inflados: dirección más viva, huella más pequeña (algo menos de agarre delante), calientan antes.",
-        down: "Neumáticos delanteros menos inflados: más huella y agarre delante, dirección más suave, calientan más despacio.",
+        up: "Neumáticos delanteros más inflados: dirección más viva, huella más pequeña (algo menos de agarre delante).",
+        down: "Neumáticos delanteros menos inflados: más huella y agarre delante, dirección más suave.",
       },
       rearPressure: {
-        up: "Neumáticos traseros más inflados: menos huella detrás, algo menos de tracción y estabilidad, calientan antes.",
-        down: "Neumáticos traseros menos inflados: más tracción y estabilidad detrás, calientan más despacio.",
+        up: "Neumáticos traseros más inflados: menos huella detrás, algo menos de tracción y estabilidad.",
+        down: "Neumáticos traseros menos inflados: más tracción y estabilidad detrás.",
       },
       frontCamber: {
         up: "Más caída delantera: más agarre en apoyo, algo menos en frenada, desgaste del interior del neumático.",
@@ -3381,12 +3381,12 @@ const de: LabStrings = {
       basic: { changed: "Vereinfachte Einstellung des Spiels geändert (Basismodus): sie wirkt auf mehrere Einstellungen zugleich." },
       generic: "Wert geändert; die Richtung lässt sich hier nicht messen: prüfe den Wert in der Garage.",
       front3rd: {
-        up: "Härteres drittes Element vorne: die Front taucht bei hohem Tempo weniger ein und hält ihren Abtrieb, ist aber härter auf Bodenwellen.",
-        down: "Weicheres drittes Element vorne: mehr Komfort auf Bodenwellen, die Front sinkt bei hohem Tempo stärker ab.",
+        up: "Härteres drittes Element vorne: die Front taucht bei hohem Tempo weniger ein; ruhigere Plattform, aber etwas mehr Untersteuern in schnellen Kurven und härter auf Bodenwellen.",
+        down: "Weicheres drittes Element vorne: die Front sinkt bei hohem Tempo stärker ab und gewinnt Abtrieb (lenkt in schnellen Kurven besser ein), mehr Komfort auf Bodenwellen; auf Aufsetzen achten.",
       },
       rear3rd: {
-        up: "Härteres drittes Element hinten: das Heck ist bei hohem Tempo besser abgestützt (stabiler), aber härter auf Bodenwellen.",
-        down: "Weicheres drittes Element hinten: mehr Komfort, das Heck sinkt bei hohem Tempo stärker ein.",
+        up: "Härteres drittes Element hinten: das Heck sinkt bei hohem Tempo weniger ein; das Auto dreht in schnellen Kurven besser, ist aber weniger stabil und härter auf Bodenwellen.",
+        down: "Weicheres drittes Element hinten: das Heck sinkt bei hohem Tempo stärker ein; stabiler in schnellen Kurven, etwas mehr Untersteuern, mehr Komfort.",
       },
       frontPacker: {
         up: "Dickere Packer vorne: die Front setzt weniger auf, die Federung verhärtet aber früher.",
@@ -3413,12 +3413,12 @@ const de: LabStrings = {
         down: "Weichere Zugstufe hinten: ruhigeres Heck beim Bremsen, weniger Rotation am Eingang.",
       },
       frontPressure: {
-        up: "Höherer Reifendruck vorne: direktere Lenkung, kleinere Aufstandsfläche (etwas weniger Grip vorne), schnellere Erwärmung.",
-        down: "Niedrigerer Reifendruck vorne: größere Aufstandsfläche und mehr Grip vorne, sanftere Lenkung, langsamere Erwärmung.",
+        up: "Höherer Reifendruck vorne: direktere Lenkung, kleinere Aufstandsfläche (etwas weniger Grip vorne).",
+        down: "Niedrigerer Reifendruck vorne: größere Aufstandsfläche und mehr Grip vorne, sanftere Lenkung.",
       },
       rearPressure: {
-        up: "Höherer Reifendruck hinten: kleinere Aufstandsfläche hinten, etwas weniger Traktion und Stabilität, schnellere Erwärmung.",
-        down: "Niedrigerer Reifendruck hinten: mehr Traktion und Stabilität hinten, langsamere Erwärmung.",
+        up: "Höherer Reifendruck hinten: kleinere Aufstandsfläche hinten, etwas weniger Traktion und Stabilität.",
+        down: "Niedrigerer Reifendruck hinten: mehr Traktion und Stabilität hinten.",
       },
       frontCamber: {
         up: "Mehr Sturz vorne: mehr Grip in der Kurve, etwas weniger beim Bremsen, Verschleiß an der Reifeninnenseite.",
@@ -4277,12 +4277,12 @@ const it: LabStrings = {
       basic: { changed: "Regolazione semplificata del gioco modificata (modalità base): agisce su più regolazioni insieme." },
       generic: "Valore modificato; il verso della differenza non si misura qui: controlla il valore ai box.",
       front3rd: {
-        up: "Terzo elemento anteriore più rigido: l'anteriore si abbassa meno ad alta velocità e mantiene il carico, ma è più rigido sulle sconnessioni.",
-        down: "Terzo elemento anteriore più morbido: più comfort sulle sconnessioni, l'anteriore scende di più ad alta velocità.",
+        up: "Terzo elemento anteriore più rigido: l'anteriore si abbassa meno ad alta velocità; assetto più stabile, ma un po' più di sottosterzo nelle curve veloci, e più rigido sulle sconnessioni.",
+        down: "Terzo elemento anteriore più morbido: l'anteriore scende di più ad alta velocità e guadagna carico (gira meglio nel veloce), più comfort sulle sconnessioni; attenzione ai tocchi a terra.",
       },
       rear3rd: {
-        up: "Terzo elemento posteriore più rigido: il posteriore è più sostenuto ad alta velocità (più stabile), ma più rigido sulle sconnessioni.",
-        down: "Terzo elemento posteriore più morbido: più comfort, il posteriore si abbassa di più ad alta velocità.",
+        up: "Terzo elemento posteriore più rigido: il posteriore si abbassa meno ad alta velocità; l'auto gira meglio nelle curve veloci ma è meno stabile, e più rigida sulle sconnessioni.",
+        down: "Terzo elemento posteriore più morbido: il posteriore si abbassa di più ad alta velocità; più stabile nel veloce, un po' più sottosterzante, più comfort.",
       },
       frontPacker: {
         up: "Tamponi anteriori più spessi: l'anteriore tocca meno il suolo, ma la sospensione si irrigidisce prima.",
@@ -4309,12 +4309,12 @@ const it: LabStrings = {
         down: "Estensione posteriore più morbida: posteriore più calmo in frenata, meno rotazione in ingresso.",
       },
       frontPressure: {
-        up: "Gomme anteriori più gonfie: sterzo più vivace, impronta più piccola (un po' meno grip davanti), riscaldamento più rapido.",
-        down: "Gomme anteriori meno gonfie: impronta più ampia e più grip davanti, sterzo più dolce, riscaldamento più lento.",
+        up: "Gomme anteriori più gonfie: sterzo più vivace, impronta più piccola (un po' meno grip davanti).",
+        down: "Gomme anteriori meno gonfie: impronta più ampia e più grip davanti, sterzo più dolce.",
       },
       rearPressure: {
-        up: "Gomme posteriori più gonfie: impronta più piccola dietro, un po' meno trazione e stabilità, riscaldamento più rapido.",
-        down: "Gomme posteriori meno gonfie: più trazione e stabilità dietro, riscaldamento più lento.",
+        up: "Gomme posteriori più gonfie: impronta più piccola dietro, un po' meno trazione e stabilità.",
+        down: "Gomme posteriori meno gonfie: più trazione e stabilità dietro.",
       },
       frontCamber: {
         up: "Più campanatura anteriore: più grip in appoggio, un po' meno in frenata, usura del lato interno della gomma.",
@@ -5173,12 +5173,12 @@ const pt: LabStrings = {
       basic: { changed: "Ajuste simplificado do jogo alterado (modo básico): ele atua em vários ajustes ao mesmo tempo." },
       generic: "Valor alterado; o sentido da mudança não pode ser medido aqui: confira o valor na garagem.",
       front3rd: {
-        up: "Terceiro elemento dianteiro mais duro: a dianteira abaixa menos em alta velocidade e mantém o downforce, mas fica mais seca nas ondulações.",
-        down: "Terceiro elemento dianteiro mais macio: mais conforto nas ondulações, a dianteira abaixa mais em alta velocidade.",
+        up: "Terceiro elemento dianteiro mais duro: a dianteira abaixa menos em alta velocidade; plataforma mais estável, mas um pouco mais de subesterço nas curvas rápidas, e mais seca nas ondulações.",
+        down: "Terceiro elemento dianteiro mais macio: a dianteira abaixa mais em alta velocidade e ganha downforce (vira melhor nas rápidas), mais conforto nas ondulações; cuidado com o fundo batendo.",
       },
       rear3rd: {
-        up: "Terceiro elemento traseiro mais duro: a traseira fica mais segura em alta velocidade (mais estável), mas mais seca nas ondulações.",
-        down: "Terceiro elemento traseiro mais macio: mais conforto, a traseira abaixa mais em alta velocidade.",
+        up: "Terceiro elemento traseiro mais duro: a traseira abaixa menos em alta velocidade; o carro vira melhor nas curvas rápidas, mas é menos estável, e mais seco nas ondulações.",
+        down: "Terceiro elemento traseiro mais macio: a traseira abaixa mais em alta velocidade; mais estável nas rápidas, um pouco mais de subesterço, mais conforto.",
       },
       frontPacker: {
         up: "Packers dianteiros mais grossos: a dianteira raspa menos o fundo, mas a suspensão endurece mais cedo.",
@@ -5205,12 +5205,12 @@ const pt: LabStrings = {
         down: "Retorno traseiro mais macio: traseira mais calma na frenagem, menos rotação na entrada.",
       },
       frontPressure: {
-        up: "Pressão maior nos pneus dianteiros: direção mais precisa, área de contato menor (um pouco menos de aderência dianteira), aquecimento mais rápido.",
-        down: "Pressão menor nos pneus dianteiros: área de contato maior e mais aderência dianteira, direção mais suave, aquecimento mais lento.",
+        up: "Pressão maior nos pneus dianteiros: direção mais precisa, área de contato menor (um pouco menos de aderência dianteira).",
+        down: "Pressão menor nos pneus dianteiros: área de contato maior e mais aderência dianteira, direção mais suave.",
       },
       rearPressure: {
-        up: "Pressão maior nos pneus traseiros: área de contato traseira menor, um pouco menos de tração e estabilidade, aquecimento mais rápido.",
-        down: "Pressão menor nos pneus traseiros: mais tração e estabilidade na traseira, aquecimento mais lento.",
+        up: "Pressão maior nos pneus traseiros: área de contato traseira menor, um pouco menos de tração e estabilidade.",
+        down: "Pressão menor nos pneus traseiros: mais tração e estabilidade na traseira.",
       },
       frontCamber: {
         up: "Mais cambagem dianteira: mais aderência no meio da curva, um pouco menos na frenagem, desgaste no lado interno do pneu.",
@@ -6068,12 +6068,12 @@ const ptPT: LabStrings = {
       basic: { changed: "Ajuste simplificado do jogo alterado (modo básico): atua em vários ajustes ao mesmo tempo." },
       generic: "Valor alterado; o sentido da alteração não pode ser medido aqui: confere o valor na garagem.",
       front3rd: {
-        up: "Terceiro elemento dianteiro mais duro: a dianteira baixa menos a alta velocidade e mantém o downforce, mas fica mais seca nas ondulações.",
-        down: "Terceiro elemento dianteiro mais macio: mais conforto nas ondulações, a dianteira baixa mais a alta velocidade.",
+        up: "Terceiro elemento dianteiro mais duro: a dianteira baixa menos a alta velocidade; plataforma mais estável, mas um pouco mais de subviragem nas curvas rápidas, e mais seca nas ondulações.",
+        down: "Terceiro elemento dianteiro mais macio: a dianteira baixa mais a alta velocidade e ganha downforce (vira melhor nas rápidas), mais conforto nas ondulações; cuidado com o fundo a bater.",
       },
       rear3rd: {
-        up: "Terceiro elemento traseiro mais duro: a traseira fica mais segura a alta velocidade (mais estável), mas mais seca nas ondulações.",
-        down: "Terceiro elemento traseiro mais macio: mais conforto, a traseira baixa mais a alta velocidade.",
+        up: "Terceiro elemento traseiro mais duro: a traseira baixa menos a alta velocidade; o carro vira melhor nas curvas rápidas, mas é menos estável, e mais seco nas ondulações.",
+        down: "Terceiro elemento traseiro mais macio: a traseira baixa mais a alta velocidade; mais estável nas rápidas, um pouco mais de subviragem, mais conforto.",
       },
       frontPacker: {
         up: "Packers dianteiros mais grossos: a dianteira raspa menos o fundo, mas a suspensão endurece mais cedo.",
@@ -6100,12 +6100,12 @@ const ptPT: LabStrings = {
         down: "Extensão traseira mais macia: traseira mais calma na travagem, menos rotação na entrada.",
       },
       frontPressure: {
-        up: "Pressão maior nos pneus dianteiros: direção mais precisa, área de contacto menor (um pouco menos de aderência dianteira), aquecimento mais rápido.",
-        down: "Pressão menor nos pneus dianteiros: área de contacto maior e mais aderência dianteira, direção mais suave, aquecimento mais lento.",
+        up: "Pressão maior nos pneus dianteiros: direção mais precisa, área de contacto menor (um pouco menos de aderência dianteira).",
+        down: "Pressão menor nos pneus dianteiros: área de contacto maior e mais aderência dianteira, direção mais suave.",
       },
       rearPressure: {
-        up: "Pressão maior nos pneus traseiros: área de contacto traseira menor, um pouco menos de tração e estabilidade, aquecimento mais rápido.",
-        down: "Pressão menor nos pneus traseiros: mais tração e estabilidade na traseira, aquecimento mais lento.",
+        up: "Pressão maior nos pneus traseiros: área de contacto traseira menor, um pouco menos de tração e estabilidade.",
+        down: "Pressão menor nos pneus traseiros: mais tração e estabilidade na traseira.",
       },
       frontCamber: {
         up: "Mais camber dianteiro: mais aderência a meio da curva, um pouco menos na travagem, desgaste no lado interior do pneu.",

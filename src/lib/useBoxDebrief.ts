@@ -15,7 +15,6 @@ import i18n from "@/i18n";
 import { isTauri, live, setups as setupsApi, type LiveData, type SetupEntry, type SvmFile } from "@/lib/api";
 import { analyzeBalance, carMatches, circuitMatches, type BalanceReport, type ProbeLap, type ProbeSample } from "@/lib/balanceProbe";
 import { FLAG_BOX_DEBRIEF, useConfigFlag } from "@/lib/configFlag";
-import { fresh } from "@/lib/lmuRest";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
 import { applyStep, recommend, type Recommendation } from "@/lib/setupAssistant";
 import { adviceFollowList, losingMoves, recordSetupAdvice } from "@/lib/setupAdvice";

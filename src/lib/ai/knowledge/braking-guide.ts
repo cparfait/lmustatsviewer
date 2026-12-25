@@ -102,7 +102,10 @@ export function buildBrakingGuideText(args: {
   const lines: string[] = [];
   // Classe inconnue : on montre la référence Hypercar, mais en le disant (sinon
   // l'IA prendrait ces chiffres pour ceux de la voiture du pilote).
-  const label = cls ? cls.label : "Hypercar values — the driver's class is unknown, use them only as a rough order";
+  // GTE : fiche GT3 faute de mieux, mais sans ABS (audit 2026-12-22, C-08).
+  const label = /gte/i.test(carClass)
+    ? "GT3 values — the driver's GTE has NO ABS, expect different braking markers"
+    : cls ? cls.label : "Hypercar values — the driver's class is unknown, use them only as a rough order";
   lines.push(`## Ideal braking reference — ${gt.name} (${label}) [source: ${gt.source ?? "ApexPoints"}]`);
   lines.push(
     "Per-corner reference braking markers (community guide). Compare with the driver's data; this is a generic macro reference, not absolute truth (depends on car/setup/conditions).",

@@ -96,6 +96,15 @@ const WEAR_TRACK: [RegExp, number][] = [
   [/silverstone/i, 1.5],
   [/barcelon|catalun/i, 1.56],
   [/sarthe|le mans/i, 1.59],
+  // ESTIMATIONS, non mesurées (longueur du tour et type de tracé, audit 2026-12-22, M-04) :
+  // à remplacer par des relevés. Sans elles, ces circuits valaient tous 1.
+  [/sebring/i, 1.25],
+  [/americas|cota|austin/i, 1.2],
+  [/watkins|glen/i, 1.15],
+  [/road atlanta/i, 0.9],
+  [/daytona/i, 0.9],
+  [/laguna|seca/i, 0.8],
+  [/long beach/i, 0.65],
 ];
 
 const pick = (table: [RegExp, number][], s: string, dflt: number) => table.find(([re]) => re.test(s))?.[1] ?? dflt;
@@ -289,6 +298,12 @@ export class WetnessTrend {
     if (this.pts.length < 2) return "stable";
     const d = this.pts[this.pts.length - 1].w - this.pts[0].w;
     return d > TREND_EPS ? "rising" : d < -TREND_EPS ? "falling" : "stable";
+  }
+
+  /** Pente de l'humidité (fraction par minute) ; null sous 30 s de mesure. */
+  slopePerMin(): number | null {
+    const [a, b] = [this.pts[0], this.pts[this.pts.length - 1]];
+    return a && b.t - a.t >= 30 ? ((b.w - a.w) / (b.t - a.t)) * 60 : null;
   }
 
   /** Recommandation pour la gomme montée, ou null si elle convient. */

@@ -19,6 +19,7 @@ import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
 import { PIT_RU } from "./pitRequest.ru";
+import { announcesLaterStop, withoutLapMention } from "./pitWindow";
 
 export type FuelOrder =
   | { kind: "full" }
@@ -819,7 +820,10 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   // « 10 gallons » se lit comme « 10 litres », converti à la fin.
   const said = polite(gallonsAsLitres(rawNorm, lang));
   const normIn = slavicOf(lang)?.prep(said) ?? said;
-  if (!normIn || L.notOrder.test(normIn) || asksAbout(normIn)) return null;
+  const later = announcesLaterStop(normIn, lang);
+  // Le tour annoncé ne compte pas pour juger la phrase (« over 3 ronden » passait pour un constat).
+  const judged = later ? withoutLapMention(normIn) : normIn;
+  if (!normIn || L.notOrder.test(judged) || asksAbout(judged)) return null;
   const order: PitOrder = {};
   // Aileron, grille, écopes, ratio : lus d'abord, puis retirés de la phrase pour que
   // « ouvre les écopes à l'avant » ne devienne pas « pneus avant ».
@@ -914,7 +918,8 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   else if (BARE_REPAIR.test(norm)) order.repair = "all";
 
   if (L.penalty.test(norm)) order.penalty = true;
-  if (L.box.test(norm)) order.box = true;
+  // « Je rentre », ou un arrêt annoncé pour plus tard (« box au tour 17 »).
+  if (L.box.test(norm) || later) order.box = true;
 
   // « Tout sauf X » : le reste au complet, X exclu (sauf mention contraire déjà là).
   const ex = L.except.exec(norm);

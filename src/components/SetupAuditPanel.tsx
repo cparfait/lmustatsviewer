@@ -13,10 +13,9 @@ import type { TFunction } from "i18next";
 import { ArrowDown, ArrowUp, Check, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { garageBoundsFor } from "@/lib/setupBounds";
-import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
+import { isTauri, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { chat, friendlyError } from "@/lib/ai/coach";
 import { analysisTarget, useAnalysisReady } from "@/lib/ai/analysisTarget";
-import { fresh } from "@/lib/lmuRest";
 import { paramLabel } from "@/lib/setupParams";
 import { unknownLevers } from "@/lib/setupAssistant";
 import { UnknownNotchesNote } from "@/components/UnknownNotchesNote";
@@ -98,7 +97,7 @@ export function SetupAuditPanel({
     return () => {
       alive = false;
     };
-  }, [svm, entry.car]);
+  }, [svm, entry.car, entry.source]);
 
   const settings = useMemo(() => auditSettings(svm, bounds, table), [svm, bounds, table]);
   const byId = useMemo(() => new Map(settings.map((s) => [s.id, s])), [settings]);

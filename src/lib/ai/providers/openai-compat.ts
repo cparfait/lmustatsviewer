@@ -9,7 +9,9 @@
 import type { AIProvider, FreeTierInfo, ModelInfo } from "../types";
 
 interface OAChatResponse {
-  choices?: { message?: { content?: string } }[];
+  choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string | null }[];
+  /** Erreur renvoyée dans un corps HTTP 200 (certaines passerelles). */
+  error?: { message?: string };
 }
 interface OAStreamChunk {
   choices?: { delta?: { content?: string }; finish_reason?: string | null }[];
@@ -34,8 +36,15 @@ interface OAModelsResponse {
 const NON_CHAT =
   /embedding|whisper|tts|dall|moderation|audio|realtime|image|vision-?embed|rerank|(?:^|\/)bge-|guard|content-safety|stable-diffusion|sdxl/i;
 
-/** Marge pour les tokens de raisonnement (cf. commentaire de `buildBody`). */
+/**
+ * Marge pour les tokens de raisonnement (cf. commentaire de `buildBody`). Restée basse par
+ * défaut : les offres gratuites décomptent le plafond demandé de leur quota par minute et
+ * certains modèles refusent un plafond trop haut. Plus large pour un modèle qui raisonne.
+ */
 const THINKING_HEADROOM = 1024;
+const REASONING_HEADROOM = 4096;
+/** Modèles qui raisonnent toujours, chez les fournisseurs payants d'origine. */
+const REASONS = /^(?:o\d|gpt-5|deepseek-reasoner|magistral)/i;
 
 interface OpenAICompatConfig {
   id: string;
@@ -107,7 +116,7 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
     buildBody: (messages, model, maxTokens, stream = false) => ({
       model,
       messages, // rôles system/user/assistant acceptés tels quels
-      [cfg.maxTokensField ?? "max_tokens"]: maxTokens + THINKING_HEADROOM,
+      [cfg.maxTokensField ?? "max_tokens"]: maxTokens + (REASONS.test(model) ? REASONING_HEADROOM : THINKING_HEADROOM),
       stream,
       ...(cfg.quickNoReasoning && !stream ? { reasoning: { effort: "none" } } : {}),
     }),
@@ -133,6 +142,14 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
       return (r.choices?.[0]?.message?.content ?? "").trim();
     },
 
+    parseStop: (raw) => {
+      const r = raw as OAChatResponse;
+      if (r.error) return { kind: "error", message: r.error.message ?? "erreur du fournisseur" };
+      const c = r.choices?.[0];
+      if (c?.message?.refusal) return { kind: "stop", reason: "refusal" };
+      return c?.finish_reason && c.finish_reason !== "stop" ? { kind: "stop", reason: c.finish_reason } : null;
+    },
+
     parseStreamChunk: (line) => {
       if (!line.startsWith("data:")) return null;
       const payload = line.slice(5).trim();
@@ -147,9 +164,9 @@ export function makeOpenAICompatProvider(cfg: OpenAICompatConfig): AIProvider {
         }
         const choice = c.choices?.[0];
         const text = choice?.delta?.content;
-        if (text) return { kind: "text", text };
         // Fin anticipée : plafond de sortie atteint, ou filtrage du fournisseur.
         const finish = choice?.finish_reason;
+        if (text) return { kind: "text", text, ...(finish && finish !== "stop" ? { stop: finish } : {}) };
         if (finish && finish !== "stop") return { kind: "stop", reason: finish };
         return null;
       } catch {

@@ -86,8 +86,45 @@ export function stopsNeeded(
 
 export type PitWindowEvent = "open" | "closing" | "box" | "planned";
 
-const LAP_WORD = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?)";
-const ORD = "(?:e|eme|er|ᵉ|th|st|nd|rd|te|ter|o|a|º|ª)?";
+// Néerlandais, polonais et russe (latinisé) compris : le tour était perdu dans ces langues.
+const LAP_WORD = "(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?|ronden?|rondes|toer(?:en)?|okrazen\\w*|krug\\w*)";
+const ORD = "(?:e|eme|er|ᵉ|th|st|nd|rd|te|ter|ten|ste|de|o|a|º|ª|m|om|y|ym|i)?";
+/** « Dans N tours », dans les neuf langues reconnues à la voix. */
+const IN_LAPS = `(?:dans|in|en|dentro de|tra|fra|em|daqui a|over|za|cherez) (\\d{1,2}) ${LAP_WORD}`;
+/** « Au tour N » : « lap 17 » ou « 17e tour ». */
+const AT_LAP = `(?:${LAP_WORD} \\d{1,3}|\\d{1,3} ?${ORD} ${LAP_WORD})`;
+
+/** Annonce d'un arrêt à un tour donné, par langue : le pilote parle de **lui** (début de phrase). */
+const LATER_STOP: Record<string, string> = {
+  fr: "(?:je|on) (?:rentre|box|m arrete|s arrete|stoppe|passe au stand|fais (?:mon|un) arret)|box|arret|stop",
+  en: "(?:i|we) ?(?:ll|m|re|will|am|are)? (?:be )?(?:box|boxing|pit|pitting|come in|coming in|stop|stopping)|box|pit|pit stop|stop",
+  es: "(?:entro|entramos|paro|paramos|voy a (?:boxes|entrar|parar)|box|boxes|parada)",
+  de: "(?:ich|wir) (?:komme|kommen|boxe|boxen|stoppe|stoppen|gehe|gehen|fahre|fahren)|box|boxenstopp|stopp",
+  it: "(?:rientro|rientriamo|mi fermo|ci fermiamo|entro|vado ai box|box|sosta)",
+  pt: "(?:eu )?(?:entro|entramos|paro|paramos|vou (?:entrar|parar|aos boxes|pro box|para o box|para os boxes)|box|boxes|parada)",
+  nl: "(?:ik|we) (?:kom|komen|ga|gaan|stop|stoppen|box|boxen|pit|pitten|duik)|box|pitstop|pit stop|pit|stop",
+  pl: "(?:zjezdzam|zjezdzamy|zjade|zjedziemy|wjezdzam|wjade|staje|jade do (?:boksu|boksow|alei)|boks|box|pit stop|postoj)",
+  ru: "(?:ya )?(?:zaezzhayu|zaezzhaem|zaedu|zakhozhu|ostanovlyus|ostanavlivayus|(?:edu|idu|poedu) (?:v|na) (?:boksy|boks|pity|pit|pit stop)|boks|pit stop|pit)",
+};
+/** La phrase sans la mention du tour. */
+export function withoutLapMention(norm: string): string {
+  return ` ${norm} `.replace(new RegExp(` (?:${IN_LAPS}|${AT_LAP})(?= )`), " ").replace(/\s+/g, " ").trim();
+}
+
+/** Refus ou retrait : « ik kom niet binnen in ronde 17 ». */
+const LATER_NOT = / (?:pas|plus|not|don t|won t|no|nicht|kein|keinen|non|nao|niet|geen|nie|ne|net) /;
+
+/**
+ * « Box au tour 17 », « ik kom over 3 ronden binnen », « еду в боксы через 3 круга » : le
+ * pilote annonce son arrêt à un tour donné. Le verbe ouvre la phrase et le tour le suit de
+ * près, pour ne pas prendre une phrase sur un autre pilote ou une question.
+ */
+export function announcesLaterStop(norm: string, lang: string): boolean {
+  const verb = LATER_STOP[(lang || "en").slice(0, 2).toLowerCase()];
+  if (!verb) return false;
+  const m = new RegExp(`^(?:(?:ok|oke|okay|bon|donc|well|so|allora|dus|vale|gut|dobra|khorosho) )?(?:${verb})(?= )((?: \\S+){0,4}?) (?:${IN_LAPS}|${AT_LAP})(?= |$)`).exec(norm);
+  return !!m && !LATER_NOT.test(` ${m[0]} `);
+}
 
 /**
  * Tour d'arrêt annoncé par le pilote (« je rentre au tour 17 », « au 17e tour »,
@@ -96,7 +133,7 @@ const ORD = "(?:e|eme|er|ᵉ|th|st|nd|rd|te|ter|o|a|º|ª)?";
  */
 export function plannedPitLap(norm: string, completedLaps: number): number | null {
   const n = ` ${norm} `;
-  const rel = new RegExp(` (?:dans|in|en|tra|fra|em|daqui a) (\\d{1,2}) ${LAP_WORD} `).exec(n);
+  const rel = new RegExp(` ${IN_LAPS} `).exec(n);
   if (rel) {
     const k = Number(rel[1]);
     return k > 0 ? completedLaps + 1 + k : null;
@@ -196,38 +233,91 @@ export class PitWindowTracker {
 }
 
 /**
- * Autonomie en énergie virtuelle, mesurée à la ligne : consommation moyenne des
- * derniers tours (fraction/tour). Un bond vers le haut (ravitaillement) repart
- * de zéro.
+ * Autonomie en énergie virtuelle, mesurée à la ligne : consommation moyenne des derniers
+ * tours **au vert** (fraction/tour). Un tour touché par une neutralisation consomme bien
+ * moins : il ne compte pas, la conso au vert d'avant reste (audit 2026-12-22, C-02). Un
+ * bond vers le haut (ravitaillement) repart de zéro.
  */
 export class EnergyTracker {
-  private samples: number[] = [];
+  /** Dernier niveau relevé à la ligne. */
+  private level: number | null = null;
+  /** Conso des derniers tours au vert, et sous neutralisation. */
+  private green: number[] = [];
+  private caution: number[] = [];
 
   reset(): void {
-    this.samples = [];
+    this.level = null;
+    this.green = [];
+    this.caution = [];
   }
 
-  /** Tour bouclé : énergie virtuelle restante (0-1). */
-  push(ve: number): void {
+  /** Tour bouclé : énergie virtuelle restante (0-1) ; `neutralised` = FCY ou voiture de sécurité pendant le tour. */
+  push(ve: number, neutralised = false): void {
     if (!(ve > 0)) return;
-    const last = this.samples[this.samples.length - 1];
-    if (last != null && ve > last + 0.02) this.samples = [];
-    this.samples.push(ve);
-    if (this.samples.length > 4) this.samples.shift();
+    const last = this.level;
+    this.level = ve;
+    if (last == null) return;
+    if (ve > last + 0.02) {
+      this.green = [];
+      this.caution = [];
+      return;
+    }
+    const list = neutralised ? this.caution : this.green;
+    list.push(last - ve);
+    if (list.length > 3) list.shift();
   }
 
-  /** Consommation moyenne (fraction/tour), ou null (moins de 2 tours mesurés). */
+  /** Consommation moyenne au vert (fraction/tour), ou null (moins de 2 tours mesurés). */
   perLap(): number | null {
-    if (this.samples.length < 3) return null;
-    let sum = 0;
-    for (let i = 1; i < this.samples.length; i++) sum += this.samples[i - 1] - this.samples[i];
-    const mean = sum / (this.samples.length - 1);
-    return mean > 0.001 ? mean : null;
+    return meanUse(this.green);
+  }
+
+  /** Idem sous neutralisation. */
+  cautionPerLap(): number | null {
+    return meanUse(this.caution);
   }
 
   lapsRemaining(ve: number): number | null {
     const per = this.perLap();
     return per && ve > 0 ? ve / per : null;
+  }
+}
+
+function meanUse(xs: number[]): number | null {
+  if (xs.length < 2) return null;
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+  return mean > 0.001 ? mean : null;
+}
+
+/** En dessous (tours), l'autonomie gagnée sous neutralisation ne vaut pas une annonce. */
+export const CAUTION_SAVED_MIN_LAPS = 2;
+
+/**
+ * Autonomie gagnée pendant une neutralisation (A-07) : à la relance, tours couverts depuis
+ * le début + autonomie au rythme du vert − autonomie d'alors. Rien après un passage aux stands.
+ */
+export class CautionSaving {
+  private start: { at: number; range: number } | null = null;
+
+  reset(): void {
+    this.start = null;
+  }
+
+  /** `at` = position (tours bouclés + fraction). Tours entiers gagnés à la relance, sinon null. */
+  update(neutralised: boolean, inPits: boolean, at: number, rangeLaps: number | null): number | null {
+    if (inPits) {
+      this.start = null;
+      return null;
+    }
+    if (neutralised) {
+      if (!this.start && rangeLaps != null) this.start = { at, range: rangeLaps };
+      return null;
+    }
+    const s = this.start;
+    if (!s || rangeLaps == null) return null;
+    this.start = null;
+    const saved = Math.floor(at - s.at + rangeLaps - s.range + 1e-9);
+    return saved >= CAUTION_SAVED_MIN_LAPS ? saved : null;
   }
 }
 

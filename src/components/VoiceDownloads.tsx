@@ -32,12 +32,10 @@ import { confirmDialog, toastError, toastSuccess } from "@/stores/dialogs";
 import { langLabel } from "@/i18n/dicts";
 import { takeActivationConsent } from "@/lib/voiceAsk";
 import { updateDownload } from "@/lib/postUpdate";
-import { useAppStore } from "@/stores/app";
 import { useTourStore } from "@/stores/tour";
 import { useShareInviteStore } from "@/stores/shareInvite";
 import { piperTarget, resetPiperAvailability } from "@/lib/voice";
 import { missingVoiceRow } from "@/lib/voicePolicy";
-import { piperPhrases, planPiperPrep, preparePiperPhrases } from "@/lib/piperPrep";
 
 /** État commun à tous les rendus (bandeau, liste, fenêtre d'accueil de la voix). */
 const useDownloads = create<{
@@ -241,17 +239,14 @@ export function VoiceDownloads({
 
   const download = useCallback(async (a: AssetInfo, automatic = false) => {
     if (useDownloads.getState().busy[kind]) return;
-    const hadVoice = catalog.some((r) => r.kind === kind && r.lang === lang && r.installed);
-    let installed = false;
     try {
       await install(kind, a, catalog);
       if (!automatic) toastSuccess(t("config.assetDlDone"));
       onInstalled?.();
-      installed = true;
     } catch (e) {
       toastError(t("config.assetDlError", { msg: String(e) }));
     }
-  }, [catalog, kind, lang, onInstalled, t]);
+  }, [catalog, kind, onInstalled, t]);
 
   useEffect(() => {
     if (variant !== "automatic" || windowOnly || !defaultVoice || busyId) return;

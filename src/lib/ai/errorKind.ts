@@ -3,10 +3,21 @@
  * message détaillé de l'écran, l'ingénieur une phrase radio courte.
  */
 
-export type AiErrorKind = "model" | "key" | "quota" | "rate" | "server" | "network" | "other";
+export type AiErrorKind = "model" | "key" | "quota" | "rate" | "server" | "network" | "refusal" | "empty" | "other";
+
+/** Préfixes posés par `coach.ts` : réponse refusée ou vide malgré un appel réussi. */
+export const REFUSED = "AI_REFUSED";
+export const EMPTY = "AI_EMPTY";
+
+/** Raison d'arrêt qui veut dire « refusé ou filtré » (et non « budget épuisé »). */
+export function isRefusalReason(reason: string): boolean {
+  return /refusal|content_filter|safety|blocklist|prohibited|recitation|spii|bloqu/i.test(reason);
+}
 
 /** Classe le message brut du proxy (`HTTP 404: …`, erreur réseau…). */
 export function aiErrorKind(msg: string): { kind: AiErrorKind; code?: string } {
+  if (msg.includes(REFUSED)) return { kind: "refusal" };
+  if (msg.includes(EMPTY)) return { kind: "empty" };
   // Modèle inconnu, retiré ou hors périmètre de la clé : 404 chez Google comme
   // chez OpenAI, parfois 400 avec un libellé explicite (« no longer available
   // to new users » pour les Gemini 2.5). Sans ce cas, l'utilisateur voyait le

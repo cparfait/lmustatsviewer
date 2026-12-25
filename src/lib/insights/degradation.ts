@@ -4,7 +4,7 @@
  * Le chrono d'un tour mêle deux effets qui se compensent : la voiture s'allège en
  * brûlant son carburant (plus rapide) et les pneus s'usent (plus lent). Pour voir
  * l'usure seule, on ramène chaque tour au poids du réservoir le plus bas du relais :
- * chrono corrigé = chrono − `fuelSPerL` × (carburant au départ du tour − minimum).
+ * chrono corrigé = chrono − effet par litre (`fuelSPerL`) × (carburant au départ du tour − minimum).
  *
  * Puis :
  *  - tours écartés : tour de sortie (1ᵉʳ du relais), tours par les stands, sans temps,
@@ -49,9 +49,16 @@ export interface DegResult {
 
 /**
  * Effet du poids du carburant sur le chrono (s par litre) : ordre de grandeur classique
- * de 0,03 s par kg et par tour, × 0,74 kg/L d'essence.
+ * de 0,03 s par kg et par tour, × 0,74 kg/L d'essence, sur un circuit de 5 km. L'effet se
+ * paie à chaque mètre : il suit la longueur du tour (audit 2026-12-22, C-05).
  */
 export const FUEL_S_PER_L = 0.022;
+const FUEL_REF_M = 5000;
+
+/** Effet du carburant sur un circuit donné (s/L par tour) ; longueur inconnue : 5 km. */
+export function fuelSPerL(trackM: number | null | undefined): number {
+  return trackM != null && trackM > 500 && trackM < 30_000 ? (FUEL_S_PER_L * trackM) / FUEL_REF_M : FUEL_S_PER_L;
+}
 export const SPIKE_S = 1.0;
 export const CLIFF_S = 0.6;
 export const LINEAR_SHARE = 0.6;
@@ -73,12 +80,12 @@ function regression(xs: number[], ys: number[]): { a: number; b: number } | null
   return { a, b: my - a * mx };
 }
 
-export function analyzeStint(laps: readonly DegLap[], fuelSPerL = FUEL_S_PER_L): DegResult {
+export function analyzeStint(laps: readonly DegLap[], sPerL = FUEL_S_PER_L): DegResult {
   const out: DegResult = { n: laps.length, clean: 0, reliable: false, rate: null, rmse: null, cliffLap: null, cliffWear: null, cliffLossS: null };
   const fuels = laps.map((l) => l.fuel).filter((f): f is number => f != null && f >= 0);
   const minFuel = fuels.length ? Math.min(...fuels) : null;
   const pts = laps.map((l, i) => {
-    const corr = l.time > 0 ? l.time - (minFuel != null && l.fuel != null ? fuelSPerL * (l.fuel - minFuel) : 0) : null;
+    const corr = l.time > 0 ? l.time - (minFuel != null && l.fuel != null ? sPerL * (l.fuel - minFuel) : 0) : null;
     return { i, lap: l.lap, y: corr, wear: l.wear ?? null, ok: corr != null && !l.pit && i > 0 };
   });
   const cand = pts.filter((p) => p.ok);

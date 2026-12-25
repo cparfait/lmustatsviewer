@@ -122,6 +122,7 @@ export const CLOUD_PREP_KEYS: readonly string[] = [
   "vPenMenuRestored",
   "vCautionBox",
   "vCautionStay",
+  "vCautionTyres",
   "vFuelBeforeEnergy",
   "vTrackLimitsPace",
   "vLapInvalidated",

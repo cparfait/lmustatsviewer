@@ -4,17 +4,6 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { COLOR_SCHEMES, FAMILY_IDS, THEME_FAMILIES, familyOf, useTheme, type Theme, type ThemeFamily } from "@/stores/theme";
 
-const labels = {
-  light: "config.themeLight",
-  dark: "config.themeDark",
-  contrast: "config.themeContrast",
-  "light-contrast": "config.themeLightContrast",
-  graphite: "config.themeGraphite",
-  ivory: "config.themeIvory",
-  "lmu-dark": "config.themeLmuDark",
-  "lmu-light": "config.themeLmuLight",
-} as const;
-
 const icons = {
   light: Sun,
   dark: Moon,

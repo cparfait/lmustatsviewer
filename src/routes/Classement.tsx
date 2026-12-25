@@ -6,7 +6,7 @@
  */
 import { fmtUnit, unitNum } from "@/lib/units";
 import { classLabel, courseName, isUnofficialTrack, unofficialLast } from "@/lib/staticData";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
@@ -25,7 +25,6 @@ import { openExternal } from "@/lib/widgetServer";
 import { Select } from "@/components/ui/select";
 import {
   community,
-  config,
   isTauri,
   type CommunityCompare,
   type CommunityDetail,

@@ -5,10 +5,9 @@ import { ArrowDown, ArrowUp, CheckCircle2, FlaskConical, Loader2, Lock } from "l
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { garageBoundsFor } from "@/lib/setupBounds";
-import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
-import { fresh } from "@/lib/lmuRest";
+import { isTauri, setups as setupsApi, type RestSettingBound, type SetupEntry, type SetupSessionMatch, type SvmFile } from "@/lib/api";
 import { paramLabel } from "@/lib/setupParams";
-import { applyStep, appliedDelta, PHASED, recommend, stepsFor, unknownLevers, type LosingMoves, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
+import { applyStep, appliedDelta, COOLING_LEVERS, PHASED, recommend, stepsFor, unknownLevers, type LosingMoves, type Phase, type Recommendation, type Regime, type Severity, type Symptom } from "@/lib/setupAssistant";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { usePageState } from "@/lib/usePageState";
 import { applyToWorkingVersion, parentId } from "@/lib/setupVersion";
@@ -69,7 +68,7 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
     return () => {
       alive = false;
     };
-  }, [svm, entry.car, bounds]);
+  }, [svm, entry.car, entry.source, bounds]);
 
   // Réglages déjà essayés ici et plus lents : proposés après les autres.
   useEffect(() => {
@@ -196,6 +195,9 @@ export function SetupAssistantPanel({ entry, svm, notes, onNotes }: { entry: Set
                   {r.values.map((v) => `${paramLabel(v.key)} ${v.index}${v.display ? ` (${v.display})` : ""}${r.max != null ? ` / ${r.max}` : ""}`).join(" · ")}
                   {r.inferred && <span title={t("setupAssistant.inferredHint")}> · {t("setupAssistant.inferred")}</span>}
                 </div>
+                {COOLING_LEVERS.has(r.lever) && r.dir > 0 && (
+                  <div className="text-xs text-amber-600">{t("setupAssistant.coolingHint")}</div>
+                )}
                 {r.lostS != null && (
                   <div className="text-xs text-amber-600">{t("setupAssistant.alreadyLost", { gain: signedGain(r.lostS, i18n.language) })}</div>
                 )}

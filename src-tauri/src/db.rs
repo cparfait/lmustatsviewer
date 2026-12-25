@@ -269,6 +269,18 @@ CREATE TABLE IF NOT EXISTS live_pit_stops (
 );
 CREATE INDEX IF NOT EXISTS idx_live_pit_stops_time ON live_pit_stops(recorded_at);
 
+-- Résumé des fichiers de télémétrie déjà lus (liste Télémétrie). Un fichier dont le chemin,
+-- la taille et la date n'ont pas changé n'est pas rouvert : la liste s'affiche sans relire
+-- chaque .duckdb (156 s avec beaucoup d'enregistrements). `version` = format du résumé :
+-- une autre valeur est ignorée et le fichier relu. Simple cache : peut être vidé sans perte.
+CREATE TABLE IF NOT EXISTS telemetry_file_cache (
+    path        TEXT PRIMARY KEY,
+    size_bytes  INTEGER NOT NULL,
+    mtime       INTEGER NOT NULL,
+    version     INTEGER NOT NULL,
+    info        TEXT NOT NULL
+);
+
 -- Fichiers XML purgés volontairement par l'utilisateur (« purger sessions vides »).
 -- La sync delta saute ces fichiers tant que leur `mtime` est inchangé : sans cela,
 -- le scan filesystem les détecterait comme « nouveaux » et les réindexerait à
@@ -830,6 +842,14 @@ const MIGRATIONS: &[&[&str]] = &[
                  ORDER BY l.lap_time LIMIT 5))",
         "UPDATE results SET start_fuel = NULL WHERE start_fuel IS NOT NULL AND ABS(start_fuel - 50.0) < 0.05",
     ],
+    // 8 — liste Télémétrie : résumé des fichiers déjà lus, pour ne pas rouvrir chaque .duckdb.
+    &["CREATE TABLE IF NOT EXISTS telemetry_file_cache (
+            path        TEXT PRIMARY KEY,
+            size_bytes  INTEGER NOT NULL,
+            mtime       INTEGER NOT NULL,
+            version     INTEGER NOT NULL,
+            info        TEXT NOT NULL
+        )"],
 ];
 
 /// Applique les migrations au-delà de `user_version`, chacune dans sa

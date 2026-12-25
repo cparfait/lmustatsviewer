@@ -13,6 +13,7 @@
     "test:coach": "node scripts/run-coach-tests.mjs",
     "test:regressions": "node scripts/check-regressions.mjs",
     "replay": "node scripts/replay-session.mjs",
+    "ai:bench": "node scripts/ai-bench.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

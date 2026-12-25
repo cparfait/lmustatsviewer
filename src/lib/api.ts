@@ -851,6 +851,18 @@ export interface LiveSession {
   game_phase: number;
   /** Mode de jeu rF2 (0 = hors ligne, 1 = serveur, 2 = client, 3 = serveur et client). */
   game_mode?: number;
+  /** Arrêts à venir du joueur, posés par `enrichLive` (D-109) ; absent = durée des arrêts ignorée. */
+  race_stops?: RaceStops | null;
+}
+
+/** De quoi compter le temps des arrêts à venir dans une course au temps. */
+export interface RaceStops {
+  /** Perte d'un arrêt (s). */
+  loss_s: number;
+  /** Autonomie actuelle (tours). */
+  range_laps: number;
+  /** Relais à plein (tours). */
+  stint_laps: number;
 }
 
 export interface LiveWeather {

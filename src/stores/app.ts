@@ -22,6 +22,7 @@ import { initCommandOverrides } from "@/lib/spotterCommands";
 import { setAsciiSetupNames } from "@/lib/setupVersion";
 import { setRadioEnabled, setRadioStyle, toRadioStyle, MAX_VOICE_VOLUME, MAX_BEEP_VOLUME, setBeepVolume, type RadioStyle } from "@/lib/radioFx";
 import { resetRecordsDigestCache } from "@/lib/ai/context/records-context";
+import { setRaceStopSource } from "@/lib/lmuRest";
 import { setFreeFallbackSource } from "@/lib/ai/freeFallback";
 import { getProvider } from "@/lib/ai/providers";
 import { coachWasUsed, hasKnownRegieDevice, optInDefault } from "@/lib/optInDefaults";
@@ -1940,4 +1941,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 setFreeFallbackSource(() => {
   const st = useAppStore.getState();
   return { enabled: st.aiFreeFallback, configured: st.aiProviderList, keys: st.aiProviderKeys };
+});
+
+// Arrêts à venir d'une course au temps (D-109) : même détour, `lmuRest` n'importe pas le store.
+setRaceStopSource(() => {
+  const st = useAppStore.getState();
+  return { lossS: st.pitLossSeconds, laneLossS: st.pitLaneLoss };
 });

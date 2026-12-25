@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use duckdb::{AccessMode, Config, Connection};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::db::{self, DbState};
@@ -32,8 +32,8 @@ use crate::error::AppError;
 // Structures sérialisées vers le frontend
 // ===========================================================================
 
-/// Résumé d'un fichier télémétrie (vue liste).
-#[derive(Debug, Clone, Serialize)]
+/// Résumé d'un fichier télémétrie (vue liste). Rangé tel quel dans `telemetry_file_cache`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TelemetryFileInfo {
     /// Chemin absolu (clé pour les commandes de détail).
     pub path: String,
@@ -531,8 +531,9 @@ fn meta_get<'a>(m: &'a HashMap<String, String>, key: &str) -> &'a str {
     m.get(key).map(|s| s.as_str()).unwrap_or("")
 }
 
-fn build_file_info(path: &PathBuf, meta: &HashMap<String, String>) -> TelemetryFileInfo {
-    let (size_bytes, mtime) = std::fs::metadata(path)
+/// Taille (octets) et date de modification (epoch secondes) d'un fichier ; `(0, 0)` si illisible.
+fn file_stamp(path: &PathBuf) -> (u64, i64) {
+    std::fs::metadata(path)
         .map(|m| {
             let size = m.len();
             let mtime = m
@@ -543,7 +544,11 @@ fn build_file_info(path: &PathBuf, meta: &HashMap<String, String>) -> TelemetryF
                 .unwrap_or(0);
             (size, mtime)
         })
-        .unwrap_or((0, 0));
+        .unwrap_or((0, 0))
+}
+
+fn build_file_info(path: &PathBuf, meta: &HashMap<String, String>) -> TelemetryFileInfo {
+    let (size_bytes, mtime) = file_stamp(path);
 
     TelemetryFileInfo {
         path: path.to_string_lossy().to_string(),
@@ -658,9 +663,135 @@ pub(super) fn telemetry_dir(db: &DbState) -> Result<PathBuf, AppError> {
 // Commandes Tauri
 // ===========================================================================
 
+/// Format du résumé rangé dans `telemetry_file_cache`. À augmenter quand le calcul du
+/// résumé change (meilleur tour, chronos…) : les anciens résumés sont alors relus.
+const LIST_CACHE_VERSION: i64 = 1;
+/// Fichiers ouverts en même temps à la première lecture (DuckDB parallélise déjà chaque requête).
+const LIST_MAX_WORKERS: usize = 4;
+
+/// Résumé d'un fichier : métadonnées, durée et chronos. Ouvre le `.duckdb` (lent : il
+/// parcourt `GPS Time`). `None` si le fichier est illisible (corrompu, en cours d'écriture).
+fn read_file_summary(path: &PathBuf) -> Option<TelemetryFileInfo> {
+    let conn = open_ro(&path.to_string_lossy()).ok()?;
+    let meta = read_metadata(&conn).ok()?;
+    let mut info = build_file_info(path, &meta);
+    // Meilleur tour : segmentation légère (table `Lap` + bornes GPS). Silencieux
+    // si indisponible → la liste reste affichée sans le temps.
+    if let (Ok(tables), Ok((t0, dur))) = (table_names(&conn), gps_time_bounds(&conn)) {
+        let laps = segment_laps(&conn, &tables, t0, t0 + dur);
+        info.best_lap = best_lap_time(&laps);
+        info.duration_s = Some(dur);
+        (info.lap_times, info.best_game_lap) = official_lap_times(&laps);
+    }
+    Some(info)
+}
+
+/// Résumés de plusieurs fichiers, lus par quelques fils en parallèle, dans l'ordre donné.
+fn read_file_summaries(paths: &[PathBuf]) -> Vec<Option<TelemetryFileInfo>> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(1, LIST_MAX_WORKERS)
+        .min(paths.len());
+    let next = AtomicUsize::new(0);
+    let mut out: Vec<Option<TelemetryFileInfo>> = vec![None; paths.len()];
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= paths.len() {
+                            break;
+                        }
+                        done.push((i, read_file_summary(&paths[i])));
+                    }
+                    done
+                })
+            })
+            .collect();
+        for h in handles {
+            // Un fil qui panique (fichier piégé) laisse ses fichiers sans résumé, pas la liste vide.
+            if let Ok(done) = h.join() {
+                for (i, info) in done {
+                    out[i] = info;
+                }
+            }
+        }
+    });
+    out
+}
+
+/// Résumés rangés, par chemin : `(taille, date, résumé)`. Vide si la table manque ou est illisible.
+fn load_list_cache(conn: &rusqlite::Connection) -> HashMap<String, (u64, i64, TelemetryFileInfo)> {
+    let mut map = HashMap::new();
+    let Ok(mut stmt) = conn.prepare("SELECT path, size_bytes, mtime, info FROM telemetry_file_cache WHERE version = ?1") else {
+        return map;
+    };
+    let Ok(rows) = stmt.query_map([LIST_CACHE_VERSION], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))
+    }) else {
+        return map;
+    };
+    for (path, size, mtime, info) in rows.flatten() {
+        if let Ok(info) = serde_json::from_str::<TelemetryFileInfo>(&info) {
+            map.insert(path, (size.max(0) as u64, mtime, info));
+        }
+    }
+    map
+}
+
+/// Range les résumés neufs et oublie les fichiers qui ne sont plus dans le dossier. Erreurs ignorées :
+/// le cache ne sert qu'à aller vite.
+fn save_list_cache(conn: &rusqlite::Connection, fresh: &[TelemetryFileInfo], present: &HashSet<String>) {
+    let Ok(tx) = conn.unchecked_transaction() else { return };
+    if let Ok(mut stmt) = tx.prepare("SELECT path FROM telemetry_file_cache") {
+        let stale: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map(|rows| rows.flatten().filter(|p| !present.contains(p)).collect())
+            .unwrap_or_default();
+        drop(stmt);
+        for p in stale {
+            let _ = tx.execute("DELETE FROM telemetry_file_cache WHERE path = ?1", [p]);
+        }
+    }
+    for info in fresh {
+        if let Ok(json) = serde_json::to_string(info) {
+            let _ = tx.execute(
+                "INSERT OR REPLACE INTO telemetry_file_cache (path, size_bytes, mtime, version, info)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![info.path, info.size_bytes as i64, info.mtime, LIST_CACHE_VERSION, json],
+            );
+        }
+    }
+    let _ = tx.commit();
+}
+
+/// Sépare les fichiers du dossier en résumés déjà connus (même taille, même date) et fichiers à lire.
+fn split_cached(
+    files: Vec<(PathBuf, u64, i64)>,
+    cache: &mut HashMap<String, (u64, i64, TelemetryFileInfo)>,
+) -> (Vec<TelemetryFileInfo>, Vec<PathBuf>) {
+    let mut known = Vec::new();
+    let mut to_read = Vec::new();
+    for (path, size, mtime) in files {
+        let key = path.to_string_lossy().to_string();
+        match cache.remove(&key) {
+            Some((s, m, info)) if s == size && m == mtime => known.push(info),
+            _ => to_read.push(path),
+        }
+    }
+    (known, to_read)
+}
+
 /// Liste les fichiers de télémétrie (`*.duckdb`) du dossier `UserData/Telemetry`,
-/// les plus récents en premier. Lit uniquement la table `metadata` de chaque
-/// fichier (rapide).
+/// les plus récents en premier. Un fichier déjà lu, inchangé (taille et date), est repris
+/// de `telemetry_file_cache` sans être rouvert ; les autres sont lus en parallèle.
 #[tauri::command]
 pub async fn list_telemetry_files(db: State<'_, DbState>) -> Result<Vec<TelemetryFileInfo>, AppError> {
     let dir = telemetry_dir(&db)?;
@@ -672,7 +803,7 @@ pub async fn list_telemetry_files(db: State<'_, DbState>) -> Result<Vec<Telemetr
     // Carte équipe/livrée → vrai modèle, construite une fois pour toute la liste.
     let model_map = car_model_map(&db);
 
-    let mut out: Vec<TelemetryFileInfo> = Vec::new();
+    let mut files: Vec<(PathBuf, u64, i64)> = Vec::new();
     for entry in std::fs::read_dir(&dir).map_err(AppError::Io)?.flatten() {
         let path = entry.path();
         if !path.is_file()
@@ -683,31 +814,31 @@ pub async fn list_telemetry_files(db: State<'_, DbState>) -> Result<Vec<Telemetr
         {
             continue;
         }
-        let path_str = path.to_string_lossy().to_string();
-        // Un fichier corrompu / en cours d'écriture ne doit pas casser la liste.
-        let conn = match open_ro(&path_str) {
-            Ok(c) => c,
-            Err(_) => continue,
-        };
-        let meta = match read_metadata(&conn) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        let mut info = build_file_info(&path, &meta);
-        if let Some(model) = model_map.get(&info.car_name) {
-            info.car_model = model.clone();
-        }
-        // Meilleur tour : segmentation légère (table `Lap` + bornes GPS). Silencieux
-        // si indisponible → la liste reste affichée sans le temps.
-        if let (Ok(tables), Ok((t0, dur))) = (table_names(&conn), gps_time_bounds(&conn)) {
-            let laps = segment_laps(&conn, &tables, t0, t0 + dur);
-            info.best_lap = best_lap_time(&laps);
-            info.duration_s = Some(dur);
-            (info.lap_times, info.best_game_lap) = official_lap_times(&laps);
-        }
-        out.push(info);
+        let (size, mtime) = file_stamp(&path);
+        files.push((path, size, mtime));
     }
+    let present: HashSet<String> = files.iter().map(|(p, _, _)| p.to_string_lossy().to_string()).collect();
 
+    // La base n'est verrouillée que le temps de lire le cache, pas pendant la lecture des fichiers.
+    let mut cache = db::get_conn(&db).map(|c| load_list_cache(&c)).unwrap_or_default();
+    let (mut out, to_read) = split_cached(files, &mut cache);
+
+    // Un fichier corrompu / en cours d'écriture ne casse pas la liste ; il n'est pas rangé
+    // et sera retenté à la prochaine ouverture.
+    let fresh: Vec<TelemetryFileInfo> = tauri::async_runtime::spawn_blocking(move || read_file_summaries(&to_read))
+        .await
+        .map_err(|e| AppError::Config(format!("lecture télémétrie : {e}")))?
+        .into_iter()
+        .flatten()
+        .collect();
+    if let Ok(c) = db::get_conn(&db) {
+        save_list_cache(&c, &fresh, &present);
+    }
+    out.extend(fresh);
+
+    for info in out.iter_mut() {
+        info.car_model = model_map.get(&info.car_name).cloned().unwrap_or_default();
+    }
     out.sort_by(|a, b| b.mtime.cmp(&a.mtime));
     Ok(out)
 }
@@ -1157,5 +1288,138 @@ mod tests {
         col[47] = 80.0;
         assert_eq!(super::bucket_max(&col, 40.0, 60.0), 80.0);
         assert_eq!(super::bucket_max(&col, 0.0, 10.0), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod list_cache_tests {
+    use super::{
+        load_list_cache, read_file_summaries, save_list_cache, split_cached, TelemetryFileInfo, LIST_CACHE_VERSION,
+    };
+    use std::collections::{HashMap, HashSet};
+    use std::path::PathBuf;
+
+    fn info(path: &str, size: u64, mtime: i64) -> TelemetryFileInfo {
+        TelemetryFileInfo {
+            path: path.into(),
+            filename: path.rsplit('/').next().unwrap_or(path).into(),
+            track: "Fuji".into(),
+            track_layout: String::new(),
+            car_name: "Team #7".into(),
+            car_model: String::new(),
+            car_class: "Hyper".into(),
+            session_type: "Practice".into(),
+            driver: String::new(),
+            weather: String::new(),
+            recording_time: String::new(),
+            size_bytes: size,
+            mtime,
+            best_lap: Some(91.5),
+            duration_s: Some(600.0),
+            lap_times: vec![92.0, 91.5],
+            best_game_lap: Some(91.5),
+        }
+    }
+
+    fn cache_db() -> rusqlite::Connection {
+        let c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE telemetry_file_cache (path TEXT PRIMARY KEY, size_bytes INTEGER NOT NULL,
+             mtime INTEGER NOT NULL, version INTEGER NOT NULL, info TEXT NOT NULL)",
+        )
+        .unwrap();
+        c
+    }
+
+    /// Un fichier inchangé est repris du cache ; changé (taille ou date) ou inconnu, il est relu.
+    #[test]
+    fn unchanged_files_come_from_cache() {
+        let mut cache: HashMap<String, (u64, i64, TelemetryFileInfo)> = HashMap::new();
+        cache.insert("a.duckdb".into(), (10, 100, info("a.duckdb", 10, 100)));
+        cache.insert("b.duckdb".into(), (20, 200, info("b.duckdb", 20, 200)));
+        cache.insert("c.duckdb".into(), (30, 300, info("c.duckdb", 30, 300)));
+        let files = vec![
+            (PathBuf::from("a.duckdb"), 10, 100), // inchangé
+            (PathBuf::from("b.duckdb"), 21, 200), // taille changée (enregistrement en cours)
+            (PathBuf::from("c.duckdb"), 30, 301), // date changée
+            (PathBuf::from("d.duckdb"), 40, 400), // nouveau
+        ];
+        let (known, to_read) = split_cached(files, &mut cache);
+        assert_eq!(known.iter().map(|i| i.path.as_str()).collect::<Vec<_>>(), vec!["a.duckdb"]);
+        assert_eq!(to_read, vec![PathBuf::from("b.duckdb"), PathBuf::from("c.duckdb"), PathBuf::from("d.duckdb")]);
+    }
+
+    /// Rangé puis relu à l'identique ; un fichier disparu du dossier est oublié ; un autre format est ignoré.
+    #[test]
+    fn cache_round_trip_and_cleanup() {
+        let c = cache_db();
+        let present: HashSet<String> = ["a.duckdb".to_string(), "b.duckdb".to_string()].into();
+        save_list_cache(&c, &[info("a.duckdb", 10, 100), info("b.duckdb", 20, 200)], &present);
+        let back = load_list_cache(&c);
+        assert_eq!(back.len(), 2);
+        let (size, mtime, a) = &back["a.duckdb"];
+        assert_eq!((*size, *mtime), (10, 100));
+        assert_eq!(a.lap_times, vec![92.0, 91.5]);
+        assert_eq!(a.best_game_lap, Some(91.5));
+
+        // b supprimé du dossier : oublié au rangement suivant.
+        let only_a: HashSet<String> = ["a.duckdb".to_string()].into();
+        save_list_cache(&c, &[], &only_a);
+        assert_eq!(load_list_cache(&c).len(), 1);
+
+        // Résumé d'un ancien format : relu, pas repris.
+        c.execute("UPDATE telemetry_file_cache SET version = ?1", [LIST_CACHE_VERSION - 1]).unwrap();
+        assert!(load_list_cache(&c).is_empty());
+    }
+
+    /// Lecture en parallèle : un résultat par fichier, dans l'ordre ; un fichier illisible donne `None`.
+    #[test]
+    fn parallel_read_keeps_order_and_skips_unreadable() {
+        let dir = std::env::temp_dir().join(format!("lsv-telem-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let good = dir.join("good.duckdb");
+        let _ = std::fs::remove_file(&good);
+        {
+            let c = duckdb::Connection::open(&good).unwrap();
+            c.execute_batch(
+                "CREATE TABLE metadata (key VARCHAR, value VARCHAR);
+                 INSERT INTO metadata VALUES ('TrackName', 'Fuji Speedway'), ('CarName', 'Team #7');
+                 CREATE TABLE \"GPS Time\" (value DOUBLE);
+                 INSERT INTO \"GPS Time\" VALUES (100.0), (160.0), (700.0);",
+            )
+            .unwrap();
+        }
+        let bad = dir.join("bad.duckdb");
+        std::fs::write(&bad, b"pas une base").unwrap();
+        let paths = vec![bad.clone(), good.clone(), dir.join("absent.duckdb"), good.clone()];
+        let out = read_file_summaries(&paths);
+        assert_eq!(out.len(), 4);
+        assert!(out[0].is_none());
+        assert!(out[2].is_none());
+        for i in [1, 3] {
+            let info = out[i].as_ref().expect("fichier lisible");
+            assert_eq!(info.duration_s, Some(600.0));
+            assert!(info.path.ends_with("good.duckdb"));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Essai manuel sur un dossier réel : `LSV_TELEM_DIR=<dossier> cargo test --lib real_folder_timing -- --ignored --nocapture`.
+#[cfg(test)]
+mod real_folder_timing {
+    #[test]
+    #[ignore]
+    fn real_folder_timing() {
+        let dir = std::env::var("LSV_TELEM_DIR").expect("LSV_TELEM_DIR");
+        let paths: Vec<std::path::PathBuf> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path())
+            .filter(|p| p.extension().map(|e| e == "duckdb").unwrap_or(false)).collect();
+        let t = std::time::Instant::now();
+        let out = super::read_file_summaries(&paths);
+        let ok: Vec<_> = out.iter().flatten().collect();
+        println!("{} fichiers, {} lus en {:.2} s", paths.len(), ok.len(), t.elapsed().as_secs_f64());
+        for f in ok.iter().take(3) {
+            println!("{} | {} | {} | durée {:?} | chronos {} | meilleur {:?}", f.track, f.car_name, f.session_type, f.duration_s, f.lap_times.len(), f.best_lap);
+        }
     }
 }

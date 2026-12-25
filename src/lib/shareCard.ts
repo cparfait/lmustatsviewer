@@ -80,7 +80,6 @@ export function buildShareCard(
   const classSize = results.filter((r) => r.car_class === me.car_class).length;
 
   if (mode === "session") {
-    const avg = clean.length ? clean.reduce((a, l) => a + l.lap_time!, 0) / clean.length : 0;
     // Constance sur les tours propres seulement, comme la page de séance (audit S-1).
     const reg = computeRegularity(mine);
     const cons = reg ? consistencyPct(reg.stdDev, reg.mean) : null;

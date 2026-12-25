@@ -9,11 +9,11 @@ import { fillPromptVars, type PromptVars } from "./prompts/briefs";
 import { listen } from "@tauri-apps/api/event";
 import { ai } from "../api";
 import type { Tr } from "../../i18n";
-import type { AIMessage, AIProvider, ChatOptions } from "./types";
+import type { AIMessage, AIProvider, ChatOptions, StreamChunk } from "./types";
 import { systemPrompt } from "./prompts/system";
 import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } from "./prompts/radio";
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
-import { aiErrorKind } from "./errorKind";
+import { aiErrorKind, EMPTY, isRefusalReason, REFUSED } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
 import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 import { aiUnitMessages } from "./aiUnits";
@@ -52,6 +52,10 @@ export function friendlyError(e: unknown, t: Tr, provider?: AIProvider, model?: 
       return t("coach.errServer", { code });
     case "network":
       return t("coach.errNetwork");
+    case "refusal":
+      return t("coach.errRefusal");
+    case "empty":
+      return t("coach.warnEmptyCut");
     default:
       return msg;
   }
@@ -143,7 +147,22 @@ async function chatOnce(
       body = next;
     }
   }
-  return stripThinking(provider.parseResponse(raw)).trim();
+  return finishAnswer(stripThinking(provider.parseResponse(raw)).trim(), provider.parseStop?.(raw) ?? null, !!opts?.json);
+}
+
+/**
+ * Réponse non-streaming terminée anormalement (audit 2026-12-22, C-14) : erreur dans un
+ * corps 200, refus ou texte vide → erreur claire ; texte coupé → arrêté à la dernière
+ * phrase complète (la radio lisait une moitié de phrase). JSON : rendu tel quel.
+ */
+export function finishAnswer(text: string, stop: StreamChunk | null, json = false): string {
+  if (!stop || stop.kind === "text") return text;
+  if (stop.kind === "error") throw new Error(stop.message);
+  if (isRefusalReason(stop.reason)) throw new Error(`${REFUSED}: ${stop.reason}`);
+  if (!text) throw new Error(`${EMPTY}: ${stop.reason}`);
+  if (json) return text;
+  const whole = /^[\s\S]*[.!?…](?=\s|$)/.exec(text)?.[0];
+  return whole?.trim() || text;
 }
 
 /**
@@ -172,6 +191,7 @@ export async function testConnection(
     );
     return { ok: true };
   } catch (e) {
+    if (aiErrorKind(errorMessage(e)).kind === "empty") return { ok: true };
     return { ok: false, error: friendlyError(e, t, provider, model) };
   }
 }
@@ -365,6 +385,7 @@ async function streamOnce(
     if (!chunk) return;
     if (chunk.kind === "text") {
       full += chunk.text;
+      if (chunk.stop) truncated = chunk.stop;
       const visible = thinking.push(chunk.text);
       if (visible) onToken(visible);
     } else if (chunk.kind === "error") {
@@ -388,6 +409,8 @@ async function streamOnce(
   // franc ; avec du texte, la réponse est simplement incomplète.
   if (streamError && !stripThinking(full)) throw new Error(streamError);
   if (streamError) truncated = truncated ?? streamError;
+  // Refus sans un mot : message clair, au lieu d'une réponse vide.
+  if (truncated && isRefusalReason(truncated) && !stripThinking(full)) throw new Error(`${REFUSED}: ${truncated}`);
 
   onTruncated?.(truncated);
   return stripThinking(full);

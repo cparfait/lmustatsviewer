@@ -7,7 +7,6 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { SourceBadge } from "@/components/SourceBadge";
 import {
-  live,
   queries,
   type RestSettingBound,
   setups as setupsApi,
@@ -52,7 +51,6 @@ import { basicGarage, classifyParam, garageCarOf, groupByGarage, type GarageRow 
 import { GarageTable } from "@/components/GarageTable";
 import { GarageCarTop } from "@/components/GarageCarTop";
 import { inertParams } from "@/lib/setupAudit";
-import { fresh } from "@/lib/lmuRest";
 import { SetupAssistantPanel } from "@/components/SetupAssistantPanel";
 import { SetupAuditPanel } from "@/components/SetupAuditPanel";
 import { SetupProfilesPanel } from "@/components/SetupProfilesPanel";

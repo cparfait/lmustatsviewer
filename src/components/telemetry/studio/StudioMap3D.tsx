@@ -28,7 +28,7 @@
  * par un décalage de vue de la caméra, jamais sous les panneaux.
  */
 
-import { toUnit, unitName, unitNum } from "@/lib/units";
+import { unitName, unitNum } from "@/lib/units";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";

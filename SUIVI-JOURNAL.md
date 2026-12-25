@@ -3,6 +3,41 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-23 (virages) — Banc d'essai des virages, entrée bornée au virage précédent ; liste Télémétrie en cache
+
+- ✅ Demandes de Cris : « on va faire une étude de la gestion des virages pour optimiser pour ne pas recommencer tout le temps », puis « télécharge-les et commence l'étape 1 », « il faut comparer avec d'autres outils ». Étude (hors dépôt) : `C:\tmp\_DEV\LMU\ETUDE-GESTION-VIRAGES-2026-12-22.md` (une carte des virages par circuit, 5 étapes ; ici l'étape 1).
+- ✅ Banc d'essai (`cornerBench.ts`, `cornerBench.suite.ts`) : 95 vrais tours LMU, 29 tracés, du dépôt public MIT `vasco-duarte-oikosofy/lap-telemetry` (`testkit/data/corner-bench/`, 2,4 Mo, licence et README à côté). Vérité : virages officiels calés sur le tracé du tour (`officialCornerLabels`) ; 18 circuits notés, les autres n'ont pas de fiche qui colle (variantes, Le Mans, ancien Spa de 7 003 m).
+- ✅ Scores de départ, gardés comme seuils (`BASELINE`) : vitesse 56,0 % trouvés / 0,24 en trop / 63,6 % stables ; fine 59,4 / 0,27 / 77,3 ; tracé 79,1 / 0,74 / 84,8. Autres outils, réécrits d'après leur principe : creux 10 km/h (AOR) 60,3 / 0,24 / 71,2 ; creux 18 km/h (julianmackrel) 54,8 / 0,18 / 71,2 ; arcs < 400 m (Jimmyn0, RaceIQ) 83,0 / 1,09 / 75,8 ; mixte (simdash) 78,5 / 0,70 / 72,7. Détail par circuit : `CORNER_BENCH=1 npm test`.
+- ❌ Corrigé : `detectCorners` (`corners.ts`) cherchait l'entrée d'un virage sans freinage jusqu'à 1 200 m en arrière, au-delà du virage précédent. Avant : 16 entrées (défaut) et 17 (fine) avant le sommet précédent ; en fine, 4 comparaisons sur 46 fausses d'au moins 0,10 s (pire 1,40 s), pire virage faux 4 fois. Après : 0 et 0 ; 1 comparaison à 0,20 s (écart entre « début du freinage » et « point le plus rapide », pas un défaut), pire virage juste. Un freinage commun à deux virages est coupé au point le plus rapide entre les deux. Virages trouvés inchangés (les sommets ne bougent pas).
+- ✅ Demande de Cris (capture : « Lecture de tes enregistrements… (156 s) ») : « peut on faire qq chose pour optimiser l'ouverture de la liste ? », puis « Oui, fais-le ». Cause : `list_telemetry_files` rouvrait chaque `.duckdb` à chaque ouverture (métadonnées, parcours complet de `GPS Time`, tours). Désormais : résumé rangé dans `telemetry_file_cache` (schéma + **migration 8**), repris sans rouvrir le fichier si chemin, taille et date sont inchangés ; fichiers nouveaux ou changés lus par 4 fils au plus ; fichiers disparus oubliés ; `LIST_CACHE_VERSION` à augmenter si le calcul du résumé change. La base n'est verrouillée que pour lire et écrire le cache. Trois tests Rust (`list_cache_tests`).
+- ✅ Rust : bibliothèques vocales récupérées (`fetch-sherpa.ps1`, `fetch-vosk.ps1` sans les modèles : les deux scripts échouent au nettoyage de `%TEMP%` sur ce PC, chemin court `C1645~1.PAR`), Piper en dossier vide comme la CI. `cargo test --lib` : 486 / 0 (11 ignorés), dont les 3 `list_cache_tests`. Compilé sans informations de débogage (`CARGO_PROFILE_DEV_DEBUG=0`) : disque presque plein.
+- ⚠️ Gain non mesuré sur un vrai dossier : ouvrir la liste deux fois dans l'app.
+- ❌ Corrigé (défaut ancien, vu par Cris dans l'app de dev : « Lecture… (427 s) ») : quand `list_telemetry_files` échoue (dossier du jeu non configuré), `Telemetry.tsx` gardait l'erreur sans l'afficher et tournait sans fin. Message « dossier du jeu non configuré » ou erreur brute, avec un bouton vers la Configuration (`telemetry.listError`, `telemetry.openConfig`, 10 langues).
+- ❌ Corrigé : la Configuration exigeait le dossier du jeu pour enregistrer quoi que ce soit ; on ne pouvait pas régler un dossier de télémétrie seul. Sans dossier du jeu, « Enregistrer » écrit maintenant `telemetry_dir` seul, sans indexation ni confirmation (`ConfigV2.tsx`, `config.telemetrySaved`, 10 langues).
+- 🧪 Dossier d'essai sans rouler : `src-tauri/examples/make_test_telemetry.rs` écrit des `.duckdb` au format du jeu à partir des séances lap-telemetry (MIT) exportées en JSON. 46 fichiers (185 Mo) dans `C:\tmp\_DEV\LMU\dl\telemetry-test`, lus par `read_file_summaries` en 1,3 s (build debug, 4 fils). Test ignoré `real_folder_timing` (`LSV_TELEM_DIR=… cargo test --lib real_folder_timing -- --ignored --nocapture`) pour chronométrer un vrai dossier.
+- ✅ Changelog 1.2.2 : ligne Télémétrie (liste rapide + virages, 13 lignes).
+- ⚠️ Les découpages déjà figés par circuit (`corner_ref:*`) et les fenêtres du coach en direct déjà rangées gardent les anciennes entrées : à refaire à l'étape 3 de l'étude. Rien essayé en jeu.
+
+📋 Prochaine étape : étape 2 de l'étude, module `src/lib/corners/` (carte des virages par circuit : construction, rangement, réapplication), notée par ce banc.
+
+### 2026-12-22 (audit) — Audit complet, puis corrections (D-109)
+
+- ✅ Demandes : « fais un audit complet de mon application », « Corrigé tout », puis « Fini 1 » (finir l'audit, sans toucher à la gestion des virages). Rapport et état point par point : `docs/audits/AUDIT-2026-12-22.md`. 41 points sur 45 corrigés.
+- ✅ Course : arrêt sous neutralisation sans compter deux fois le tour entamé, avec les pneus (C-01, M-01) ; conso au vert et neutralisée séparées, `live.rs` compris (C-02, A-07) ; arrêts à venir déduits (C-03, **D-109**) ; « je rentre au tour N » dans les 9 langues de la voix (C-04, A-15).
+- ✅ Mesures : poids d'essence selon la longueur du circuit (C-05), appris quand les données le permettent (A-08 : il faut un arrêt sans changement de pneus ou des pleins différents) ; réserve dite sous 3 tours mesurés (A-09) ; relais plus léger dans la feuille (M-05).
+- ✅ Réglages : sens des 3ᵉ éléments (C-07) ; butées, 3ᵉ éléments, radiateur et écopes dans l'assistant (A-04, A-05) ; test de cohérence assistant / comparateur (A-14).
+- ✅ Coach IA : contexte (C-10 à C-13, A-10), refus et réponses vides dits (C-14), températures moyennées (C-15, A-06), fiches LMP3, GTE et six circuits (C-06, C-08, A-01 à A-03), marges de réflexion, cache et modèles de secours (M-07 à M-10).
+- ✅ Banc de questions de référence : `npm run ai:bench` (A-11), 7 questions en 3 langues. Essayé avec un faux serveur local seulement.
+- ✅ Code : `calloutRules.ts` sorti de `useRaceEngineer.ts` (M-13, début) ; lint 59 → 19 avertissements, tous `react-refresh` (M-14) ; README à jour (M-12).
+- ✅ Dépendances Rust (M-15) : 44 vulnérabilités connues → 0 hors `zip` ancien, tiré par trois crates tierces (7 avis en exception justifiée). `cargo audit` devient bloquant en CI.
+- ✅ Tests : `audit2212.suite.ts`, `raceSim.suite.ts` (simulateur de course, A-13). `npm test` 36 738 / 0, typage OK. `cargo check --tests` OK pour la cible Windows GNU ; **tests Rust non lancés** (pas de Windows).
+- ✅ `test:regressions` : 0 réponse changée, 3 questions nouvellement comprises. Cinq anciens tests changent, c'est voulu : deux arrêts sous neutralisation (C-01 : l'ancien test comptait le tour entamé après l'arrêt) ; trois phrases ru, pl, nl « je rentre dans N tours », avant ignorées, maintenant des ordres (C-04).
+- ✅ Changelog : entrée 1.2.2 en développement, 12 lignes. `version.json` pas touché.
+- ⚠️ Sévérités d'usure de sept circuits (M-04) : estimations, à remplacer par des relevés.
+- 📋 Gestion des virages : comparée à un autre logiciel, rien changé. À voir plus tard.
+
+📋 Prochaine étape : en jeu, vérifier un arrêt sous safety car, l'effet de la pression sur la température (C-09) et le seuil de patinage (M-02) ; sous Windows, `cargo test --lib` ; puis `npm run ai:bench` sur les modèles utilisés.
+
 ### 2026-12-20 — Livrées : bande centrale uniforme + gros ECG central (56 livrées)
 
 - ✅ Correction des 56 `design.py` : suppression de l'élargissement de la bande navy sur le capot (`hw = 0.075 + 0.125 * clip((X - 0.69) / 0.05)` → `hw = 0.075`), donc même largeur sur le capot, le toit et l'arrière.

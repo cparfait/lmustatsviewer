@@ -26,6 +26,7 @@ import { quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTop
 import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
+import { announcesLaterStop, withoutLapMention } from "./pitWindow";
 import { OPINION, asksAbout, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 import { parseCornerCommand } from "./cornerMute";
 import { latinize } from "@/lib/latinize";
@@ -1313,11 +1314,13 @@ export function parsePitCommand(said: string, lang: string): PitCmd | null {
   const norm = gallonsAsLitres(said, lang);
   const rx = routeLex(lang);
   const slavic = OWN[lng(lang)];
-  if (rx.asking.test(` ${norm} `)) {
+  // « Ik kom over 3 ronden binnen » : la mention du tour passait pour un constat.
+  const judged = announcesLaterStop(norm, lang) ? withoutLapMention(norm) : norm;
+  if (rx.asking.test(` ${judged} `)) {
     // « Какой план на пит-стоп ? » : relire le plan reste permis, jamais le changer.
     return slavic?.pit.some(([cmd, re]) => cmd === "pitPlan" && re.test(norm)) ? "pitPlan" : null;
   }
-  if (rx.statement.test(norm)) return null;
+  if (rx.statement.test(judged)) return null;
   let legacy: PitCmd | null = null;
   for (const [cmd, re] of PIT_RX[lng(lang)] ?? PIT_RX.en)
     if (re.test(norm)) {
@@ -1329,7 +1332,7 @@ export function parsePitCommand(said: string, lang: string): PitCmd | null {
   if (legacy === "pitPlan" && applyPlan) return "pitNextStop";
   if (legacy === "pitPlan" || legacy === "pitUndo") return legacy;
   // Question, condition, constat, autre pilote : jamais un ordre.
-  if (notAnOrder(norm, lang)) return applyPlan ? "pitNextStop" : null;
+  if (notAnOrder(judged, lang)) return applyPlan ? "pitNextStop" : null;
   const order = parsePitOrder(norm, lang);
   // « Prépare le prochain arrêt » : seulement si la phrase ne dit pas quoi y faire
   // (« mets des mediums au prochain arrêt » reste un ordre de pneus).

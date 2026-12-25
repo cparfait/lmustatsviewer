@@ -19,6 +19,7 @@ import type {
   RestRival,
   RestSettingBound,
   RestUsed,
+  RaceStops,
 } from "@/lib/api";
 import { NO_CHANGE, NOT_AVAILABLE } from "@/lib/pitMenuText";
 import { fromGameNodes } from "@/lib/engineer/forecast";
@@ -165,8 +166,43 @@ export function enrichLive(d: LiveData): LiveData {
 
   guardGameForecast(d, used);
 
+  // Une seule source pour tous ceux qui comptent les tours d'une course au temps (D-109).
+  if (d.session) d.session = { ...d.session, race_stops: raceStops(d) };
+
   d.rest_used = used;
   return d;
+}
+
+/** Perte au stand réglée ou mesurée, et conso d'énergie mesurée (fraction/tour). */
+export interface RaceStopSource {
+  lossS: number;
+  laneLossS: number | null;
+}
+let raceStopSource: () => RaceStopSource | null = () => null;
+let energySource: (d: LiveData) => number | null = (d) => officialEnergyPerLap(d.rest);
+
+/** Branché par le store (il ne peut pas être importé ici : cycle d'imports). */
+export function setRaceStopSource(f: () => RaceStopSource | null): void {
+  raceStopSource = f;
+}
+/** Branché par l'ingénieur : conso d'énergie mesurée à la ligne. */
+export function setEnergySource(f: (d: LiveData) => number | null): void {
+  energySource = f;
+}
+
+/** Arrêts à venir du joueur : perte, autonomie et relais à plein (essence et énergie). */
+export function raceStops(d: LiveData): RaceStops | null {
+  const src = raceStopSource();
+  const tel = d.telemetry;
+  if (!src || !tel || !(tel.fuel_consumption > 0)) return null;
+  const perE = energySource(d);
+  const ve = d.extended?.virtual_energy ?? 0;
+  const min = (a: number, b: number) => (a > 0 && b > 0 ? Math.min(a, b) : Math.max(a, b));
+  const hasEnergy = !!perE && perE > 0 && ve > 0;
+  const range = min(tel.fuel_laps_remaining, hasEnergy ? ve / perE : 0);
+  const stint = min(tel.fuel_capacity > 0 ? tel.fuel_capacity / tel.fuel_consumption : 0, hasEnergy ? 1 / perE : 0);
+  const loss = effectivePitLoss(d, src.lossS, src.laneLossS);
+  return range > 0 && stint >= 1 && loss > 0 ? { loss_s: loss, range_laps: range, stint_laps: stint } : null;
 }
 
 const forecastWatch = new ForecastWatch();

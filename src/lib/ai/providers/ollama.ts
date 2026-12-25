@@ -145,6 +145,12 @@ export const ollamaProvider: AIProvider = {
     return (r.message?.content ?? "").trim();
   },
 
+  parseStop: (raw) => {
+    const r = raw as OllamaChatResponse;
+    if (r.error) return { kind: "error", message: r.error };
+    return r.done_reason && r.done_reason !== "stop" ? { kind: "stop", reason: r.done_reason } : null;
+  },
+
   parseStreamChunk: (line) => {
     // NDJSON : chaque ligne est un objet complet { message: { content }, done }.
     try {

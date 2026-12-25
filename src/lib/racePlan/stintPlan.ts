@@ -52,6 +52,12 @@ export interface PlanInput {
   tyreSets?: Record<number, TyreSet>;
   /** Conso de carburant (L/tour), si connue : carburant de chaque relais. */
   fuelPerLap?: number | null;
+  /**
+   * Effet du poids d'essence sur le chrono (s/L par tour), avec `fuelPerLap` : le tour de
+   * référence vaut pour un relais plein, un relais court tourne plus vite (audit 2026-12-22,
+   * M-05). Absent : même tour partout (ancien calcul).
+   */
+  fuelSPerL?: number | null;
   /** Capacité du réservoir (L), plafond du carburant d'un relais. */
   fuelCap?: number | null;
   /** Conso d'énergie virtuelle (fraction/tour), si la voiture en a. */
@@ -134,6 +140,20 @@ function nightShare(startS: number, endS: number, startHour: number, sun: { rise
   return tot ? n / tot : 0;
 }
 
+/** Tour moyen d'un relais de `laps` tours : moins d'essence embarquée qu'un relais plein. */
+function stintLapS(i: PlanInput, laps: number): number {
+  const perLap = i.fuelPerLap ?? 0;
+  if (!(i.fuelSPerL && i.fuelSPerL > 0 && perLap > 0) || laps >= i.stintLaps) return i.lapS;
+  return i.lapS - (((i.stintLaps - laps) * perLap) / 2) * i.fuelSPerL;
+}
+
+/** Tours du dernier relais : premier passage de ligne après le temps restant. */
+function lastStintLaps(i: PlanInput, leftS: number): number {
+  let laps = Math.max(1, Math.ceil(leftS / i.lapS));
+  while (laps < i.stintLaps && laps * stintLapS(i, laps) < leftS - 1e-6) laps++;
+  return laps;
+}
+
 export function planStints(i: PlanInput): Plan | null {
   if (!(i.raceS > 0 && i.lapS > 0 && i.stintLaps >= 1) || !i.drivers.length) return null;
   const per = Math.max(1, Math.round(i.perDriver));
@@ -154,7 +174,7 @@ export function planStints(i: PlanInput): Plan | null {
     const end = Math.min(t + ownLaps * i.lapS, i.raceS);
     const last = end >= i.raceS;
     // Le dernier relais finit au premier passage de ligne après le temps écoulé.
-    const laps = last ? Math.ceil((end - t) / i.lapS) : ownLaps;
+    const laps = last ? lastStintLaps(i, end - t) : ownLaps;
     let driver: string;
     if (i.pins?.[idx]) driver = i.pins[idx];
     else if (i.mode === "rotate") driver = i.drivers[Math.floor(idx / per) % i.drivers.length];

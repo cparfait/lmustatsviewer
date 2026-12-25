@@ -6,6 +6,7 @@
  * fenêtre d'arrêt, les mêmes tendances d'écart, les mêmes alertes posées.
  */
 
+import { TyreTempAverage } from "@/lib/ai/insights";
 import type { ExpectedUse } from "./expected";
 import { ClosingTracker } from "./closing";
 import { EnergyTracker, PitWindowTracker } from "./pitWindow";
@@ -60,6 +61,8 @@ class EngineerState {
   tyreWear = new TyreWearTracker();
   /** Humidité de la trajectoire (tendance) : pluie ou slicks. */
   wetness = new WetnessTrend();
+  /** Températures de pneus moyennées sur ~1 tour (contexte du Coach IA). */
+  tyreTemps = new TyreTempAverage();
   /** Coût de chauffe des pneus mesuré sur tout le plateau. */
   warmup = new WarmupTracker();
   /** Coûts de chauffe mémorisés (`circuit::classe` → s), chargés au démarrage. */
@@ -180,6 +183,7 @@ class EngineerState {
     this.stints.reset();
     this.tyreWear.reset();
     this.wetness.reset();
+    this.tyreTemps.reset();
     this.warmup.reset();
     this.watches.clear();
     this.forecastValid = false;

@@ -16,7 +16,7 @@ import { HelpTip } from "@/components/ui/tooltip";
 import { useBriefingSetting } from "@/lib/briefing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, X, AlertTriangle, Trophy, Link2, Volume2, VolumeX } from "lucide-react";
+import { Check, Eye, Loader2, Send, ShieldCheck, Trash2, AlertTriangle, Trophy, Link2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal as ModalShell, ModalBody, ModalCard, ModalHeader } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";

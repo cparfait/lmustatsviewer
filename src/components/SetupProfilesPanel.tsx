@@ -10,8 +10,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, CloudRain, Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { garageBoundsFor } from "@/lib/setupBounds";
-import { isTauri, live, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
-import { fresh } from "@/lib/lmuRest";
+import { isTauri, setups as setupsApi, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { paramLabel } from "@/lib/setupParams";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { unknownLevers } from "@/lib/setupAssistant";
@@ -51,7 +50,7 @@ export function SetupProfilesPanel({ entry, svm, notes }: { entry: SetupEntry; s
     return () => {
       alive = false;
     };
-  }, [svm, entry.car, entry.circuit]);
+  }, [svm, entry.car, entry.circuit, entry.source]);
 
   const plan = useMemo(() => planProfile(svm, profile, wet, bounds, table, { circuit: entry.circuit }), [svm, profile, wet, bounds, table, entry.circuit]);
   const effective = plan.filter((c) => c.applied !== 0);

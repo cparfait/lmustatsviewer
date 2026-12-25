@@ -106,3 +106,4 @@
 | D-106 | Sauvegarde de la base avant une migration ou une réindexation complète, effacée si tout va bien (2026-12-19) | [D-106-sauvegarde-de-la-base-avant-migration.md](D-106-sauvegarde-de-la-base-avant-migration.md) |
 | D-107 | Verdict d'un essai de réglage dit à la radio, hors course, avec l'effet mesuré sur la voiture (2026-12-19) | [D-107-verdict-essai-de-reglage.md](D-107-verdict-essai-de-reglage.md) |
 | D-108 | Niveau OhneSpeed : la feuille OhneSpeed par défaut, la base communautaire au choix (2026-12-19) | [D-108-niveau-ohnespeed-sur-la-feuille.md](D-108-niveau-ohnespeed-sur-la-feuille.md) |
+| D-109 | Course au temps : les arrêts à venir du leader et du joueur sont déduits du temps restant (2026-12-22) | [D-109-arrets-a-venir-course-au-temps.md](D-109-arrets-a-venir-course-au-temps.md) |

@@ -36,7 +36,6 @@ import {
   Trophy,
   Car,
   Award,
-  Loader2,
   Eye,
   BarChart3,
   ChevronDown,

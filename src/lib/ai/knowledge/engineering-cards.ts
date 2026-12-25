@@ -155,7 +155,7 @@ const BASE_CARDS: EngineeringCard[] = [
     confidence: "medium",
     keywords: ["repartition", "repartiteur", "brake bias", "balance de frein", "reparto de frenada", "bremsbalance", "ripartizione di frenata", "bloque", "lock up", "lockup", "blocca", "blockier", "balanco de freio", "distribuicao de freio", "travando", "trava a roda"],
     detail:
-      "Brake bias: forward = more stability but front lock-ups and entry understeer; rearward = more rotation but rear instability. Adjust in 0.5% steps. Front lock-ups on the same corner = bias too forward or too much pedal pressure late in the zone. Optimal bias moves rearward as fuel burns and tyres wear (less rear load). Car-specific: always compare to the car's default value.",
+      "Brake bias: forward = more stability but front lock-ups and entry understeer; rearward = more rotation but rear instability. Adjust in 0.5% steps. Front lock-ups on the same corner = bias too forward or too much pedal pressure late in the zone. As fuel burns the rear gets lighter and does less of the braking, so the optimal bias drifts FORWARD (most cars carry fuel behind the driver); worn rear tyres push it forward too, worn front tyres push it back. Car-specific: always compare to the car's default value.",
   },
   {
     id: "undercut_overcut",

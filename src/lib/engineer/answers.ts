@@ -81,6 +81,8 @@ const EXPECTED_INTENTS: ReadonlySet<string> = new Set(["fuel", "pitWindow", "sto
 export interface AnswerOpts {
   /** Interne : d'où vient la conso attendue posée sur la trame (`withExpected`). */
   expected?: ExpectedSource;
+  /** Interne : réponse déjà signalée « peu de tours mesurés ». */
+  fewLaps?: boolean;
   entities?: Entities;
   /** Question normalisée (résolution d'un nom de pilote cité). */
   norm?: string;
@@ -521,6 +523,9 @@ export function carPickAnswer(what: CarPickWhat, data: LiveData | null, no: stri
   return tv(t, "live.spCarTyres", { car: name, laps: ty.laps, changed: ty.changed });
 }
 
+/** Sous ce nombre de tours mesurés, une réponse de conso ou d'arrêt dit qu'elle peut bouger. */
+const FEW_LAPS = 3;
+
 /** Réponse suivie de l'origine du chiffre, quand il ne vient pas d'une mesure de la séance. */
 const withSource = (t: Tr, text: string, src: ExpectedSource) =>
   `${text.replace(/[.\s]+$/, "")}. ${tv(t, src === "practice" ? "live.spFromPractice" : "live.spFromCommunity")}`;
@@ -533,6 +538,12 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       const text = answerIntent(intent, x.data, t, { ...o, expected: x.source });
       // Pneus : la réponse ajoute elle-même l'origine (elle peut ne parler que de la pluie).
       return intent === "tyreChange" || text === t("live.spNoData") ? text : withSource(t, text, x.source);
+    }
+    // Mesuré, mais sur un ou deux tours : le dire (audit 2026-12-22, A-09).
+    const n = engineer.fuelPace.count();
+    if (!o.fewLaps && intent !== "tyreChange" && n > 0 && n < FEW_LAPS && (data.telemetry?.fuel_consumption ?? 0) > 0) {
+      const text = answerIntent(intent, data, t, { ...o, fewLaps: true });
+      return text === t("live.spNoData") ? text : `${text.replace(/[.\s]+$/, "")}. ${tv(t, "live.spFewLaps")}`;
     }
   }
   const d = data;
@@ -1110,7 +1121,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
         last: p.last_lap_time,
         best: p.best_lap_time,
         warmupS: warm,
-        massPenalty: engineer.fuelPace.massPenalty(),
+        massPenalty: engineer.fuelPace.massPenalty(d.session?.track_length),
         wearPct: (() => {
           const w = wheelWear(d.telemetry?.wheels);
           return w ? w.reduce((x, y) => x + y, 0) / 4 : null;
@@ -1182,7 +1193,7 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
             .map(paceOf)
             .filter((x): x is number => x != null)
         : [];
-      const a = paceAdvice({ last: p.last_lap_time, best: p.best_lap_time, classPaces, massPenalty: engineer.fuelPace.massPenalty() });
+      const a = paceAdvice({ last: p.last_lap_time, best: p.best_lap_time, classPaces, massPenalty: engineer.fuelPace.massPenalty(d.session?.track_length) });
       const off = "offBest" in a && a.offBest != null && a.verdict !== "slowLap" && a.verdict !== "ownOnly"
         ? `, ${t("live.spPaceOffBest", { d: a.offBest.toFixed(1) })}`
         : "";

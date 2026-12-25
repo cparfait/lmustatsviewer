@@ -10,10 +10,14 @@
 
 import { matchBrakingClass, matchBrakingTrackId } from "./braking-guide";
 
-export type ClassId = "hypercar" | "lmp2" | "gt3";
+export type ClassId = "hypercar" | "lmp2" | "lmp3" | "gte" | "gt3";
 
 /** Classe LMU d'une voiture (classe DB, `VehicleClassSetting` ou nom). */
 export function lmuClassOf(raw: string): ClassId | null {
+  // LMP3 et GTE d'abord : le guide de freinage n'a pas de fiche à elles et range la GTE avec
+  // la GT3, alors qu'elle n'a pas d'ABS (audit 2026-12-22, C-08).
+  if (/p3/i.test(raw)) return "lmp3";
+  if (/gte/i.test(raw)) return "gte";
   const id = matchBrakingClass(raw)?.id;
   return id === "hypercar" || id === "lmp2" || id === "gt3" ? id : null;
 }
@@ -30,6 +34,16 @@ const CLASS_TEXT: Record<ClassId, string> = {
     "Class: LMP2 (spec prototype, no hybrid). Real downforce on a lighter car than a Hypercar: very sensitive to ride height, rake " +
     "and wing; stable aero platform first. No ABS: lock-ups are managed with brake bias and brake pressure, so a rearward bias " +
     "is risky. Mechanical balance (bars, springs, dampers) fine-tunes low-speed corners.",
+  lmp3:
+    "Class: LMP3 (entry-level closed prototype, no hybrid). Light car with a flat-floor style aero package: less downforce than an LMP2, " +
+    "so mechanical balance counts as much as wing and ride height. No ABS: lock-ups are managed with brake bias, brake pressure " +
+    "and a progressive release. Modest power: carrying speed through corners matters more than traction. If traction control is not in the " +
+    "setup given, do not advise it.",
+  gte:
+    "Class: LMGTE (previous-generation GT, replaced by LMGT3 after 2023). NO ABS, unlike LMGT3: never advise an ABS map; lock-ups are " +
+    "managed with brake bias, brake pressure and trail-braking release. Traction control is available. More downforce and a bigger " +
+    "diffuser than a GT3, so rake and rear ride height count more; mechanical grip (bars, springs, dampers, camber) sets the " +
+    "low-speed balance. Differential and dampers are usually adjustable: use only what the setup shows.",
   gt3:
     "Class: LMGT3 (production-based GT, BoP). Less downforce than prototypes and more weight: mechanical grip (anti-roll bars, " +
     "springs, dampers, camber, pressures) matters more than aero, but rear wing still trims high-speed balance. ABS and TC are " +
@@ -90,12 +104,34 @@ const TRACK_TEXT: Record<string, string> = {
   "long-beach":
     "Long Beach: street circuit between walls, bumpy, slow corners and a hairpin: mechanical grip, braking stability and traction " +
     "first; softer and a bit higher to ride bumps; downforce more useful than top speed. Mistakes end in the wall: a forgiving car wins.",
+  silverstone:
+    "Silverstone: fast and flowing, long high-load corners (Copse, Maggotts-Becketts-Chapel, Stowe): aero stability and quick direction " +
+    "changes first, high-medium downforce. Slow Village-Loop, Brooklands-Luffield and Vale need front bite and traction. Mostly " +
+    "right-handers at speed: the front-left tyre works hardest. Wind changes the balance.",
+  barcelona:
+    "Barcelona-Catalunya: long loaded right-handers (Turn 3, Turn 9, the last corners) that punish the front-left tyre; high downforce, a car " +
+    "without mid-corner understeer. Long main straight then heavy braking into Turn 1; Turn 10 braking. Abrasive: protect the tyres.",
+  "paul-ricard":
+    "Paul Ricard (Le Castellet): smooth and flat with wide run-off, long Mistral straight (one or two parts depending on the layout), fast Signes then the long " +
+    "Beausset right-hander that loads the front-left. Compromise between top speed and high-speed stability; the slow last sector needs rotation. Hot and windy.",
+  daytona:
+    "Daytona road course: two long flat-out stretches on the banking, so drag matters most: low wing. Banking compresses the car: ride " +
+    "height, packers and springs must hold it. Heavy braking from top speed into Turn 1 and the Bus Stop chicane (kerbs); two slow " +
+    "infield horseshoes need rotation and traction. Low mechanical load on the tyres, cold at night.",
+  "laguna-seca":
+    "Laguna Seca: short, hilly, low-grip and dusty surface; medium-speed corners, few straights: downforce and mechanical grip over top speed. Double-apex " +
+    "Andretti Hairpin after a downhill braking zone, uphill braking into the Corkscrew then a blind drop: braking stability and a compliant car. Rear tyres slide on exit.",
+  "watkins-glen":
+    "Watkins Glen: fast and flowing with barriers close; uphill Esses at very high speed then a long straight into the Inner Loop chicane (kerbs), long loaded " +
+    "Outer Loop and the Boot. High-speed stability and medium downforce; kerb compliance in the chicane.",
 };
 
 function trackId(track: string): string | null {
   const id = matchBrakingTrackId(track);
   if (id) return id;
-  return /lusail|losail|qatar/i.test(track) ? "lusail" : null;
+  if (/lusail|losail|qatar/i.test(track)) return "lusail";
+  if (/silverstone/i.test(track)) return "silverstone";
+  return /barcelon|catalun/i.test(track) ? "barcelona" : null;
 }
 
 export function trackSetupText(track: string): string {
@@ -127,7 +163,7 @@ export const SETUP_DOCTRINE_TEXT = [
   "- Dampers: slow bump/rebound shape the weight transfer (response, pitch, roll); fast bump/rebound handle kerbs and bumps (softer fast bump = rides kerbs better).",
   "- Packers: thicker = earlier travel limit, holds the aero platform, harsher on kerbs and bumps.",
   "- Camber: more negative = more cornering grip, less braking/traction contact and more inner wear. Toe-in at the rear = stability; toe-out at the front = sharper turn-in.",
-  "- Tyre pressure: higher = less contact patch, quicker response, more heat; lower = more grip, slower response. Index 0 is often already the minimum.",
+  "- Tyre pressure: higher = smaller contact patch, quicker response, less carcass flex; lower = larger contact patch, more grip up to a point, slower response, more carcass flex. Do NOT claim it warms or cools the tyre: check the measured carcass and surface temperatures. Index 0 is often already the minimum.",
   "- Cooling (radiators, brake ducts): more open = cooler, more drag. Change them only for temperatures (hot race, overheating brakes or engine) or cold brakes.",
   "- Tyre pressures and cooling need data: change them only when the driver talks about tyres, temperatures or wear.",
   "- Change the fewest settings that address the complaint; never push two settings against each other.",

@@ -29,9 +29,8 @@ concurrency:
 
 jobs:
   # Vulnérabilités connues des dépendances livrées. npm : bloquant à partir de
-  # « high ». Rust : informatif (`continue-on-error`) tant que la liste des avis
-  # n'a pas été triée une première fois — un avis nouveau ne doit pas bloquer
-  # une release par surprise.
+  # « high ». Rust : bloquant aussi ; les exceptions, relues et justifiées une par
+  # une, sont dans `src-tauri/.cargo/audit.toml`.
   audit:
     runs-on: ubuntu-latest
     steps:
@@ -47,10 +46,11 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
       - name: cargo audit
-        continue-on-error: true
+        # Depuis `src-tauri` : c'est là que cargo-audit lit `.cargo/audit.toml`.
+        working-directory: src-tauri
         run: |
           cargo install cargo-audit --locked
-          cargo audit --file src-tauri/Cargo.lock
+          cargo audit
 
   checks:
     runs-on: ubuntu-latest

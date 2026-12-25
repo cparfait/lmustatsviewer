@@ -211,6 +211,21 @@ export function Telemetry() {
     navigate(`/telemetry/view?path=${encodeURIComponent(f.path)}`);
 
   // ── Rendu ────────────────────────────────────────────────────────────────────
+  // Liste en échec (dossier du jeu non configuré, dossier illisible) : le dire. Sans ce
+  // cas, `files` restait vide et la page tournait sur « Lecture… » indéfiniment.
+  if (files === null && error) {
+    const noPath = /lmu_path/.test(error);
+    return (
+      <div className="mx-auto max-w-2xl py-16 text-center" role="alert">
+        <FileWarning className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+        <h1 className="mb-2 font-garage text-3xl font-semibold uppercase tracking-wide">{t("telemetry.title")}</h1>
+        <p className="mb-4 text-sm text-muted-foreground">{noPath ? t("news.diagNoPath") : t("telemetry.listError")}</p>
+        {!noPath && <p className="mx-auto mb-4 max-w-xl break-all font-mono text-xs text-destructive">{error}</p>}
+        <Button onClick={() => navigate("/config")}>{t("telemetry.openConfig")}</Button>
+      </div>
+    );
+  }
+
   if (files === null) {
     return (
       <TelemetryLoading what="list" />

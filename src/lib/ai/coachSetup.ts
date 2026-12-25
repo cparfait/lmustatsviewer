@@ -22,8 +22,7 @@
  */
 
 import { garageBoundsFor } from "@/lib/setupBounds";
-import { live, neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
-import { fresh } from "@/lib/lmuRest";
+import { neutralSetups, setups as setupsApi, type NeutralBase, type RestSettingBound, type SetupEntry, type SvmFile } from "@/lib/api";
 import { getLmuCars, getLmuCircuits, getLmuTrackFolders, isInnovativeClass, isNascarCar, mentionsNascar, mergeTrackFolders } from "@/lib/staticData";
 import { learnableEntries, learnForCar, svmOfEntry, type NotchTable } from "@/lib/setupNotches";
 import { planProfile, profileForStyle, profilePatches, whyDir, type PlannedChange, type SetupProfile } from "@/lib/setupProfiles";

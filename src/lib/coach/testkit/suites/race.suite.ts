@@ -696,13 +696,15 @@ function watch1202() {
   const base = { pitsClosed: false, required: true, rangeLaps: 6, lapsLeft: 20, fullStintLaps: 20 };
   eq(cautionPitAdvice(base), "box", "un arrêt dû, le plein va au bout : rentre");
   eq(cautionPitAdvice({ ...base, lapsLeft: 30 }), "box", "même nombre d'arrêts en rentrant maintenant : rentre");
-  eq(cautionPitAdvice({ ...base, lapsLeft: 41 }), "stay", "rentrer maintenant coûterait un arrêt de plus");
+  // 41 tours : un tour pour rentrer, puis 40 = deux pleins ; attendre coûte aussi deux arrêts (audit 2026-12-22, C-01).
+  eq(cautionPitAdvice({ ...base, lapsLeft: 41 }), "box", "le tour de rentrée ne compte pas dans le plein");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 42 }), "stay", "rentrer maintenant coûterait un arrêt de plus");
   eq(cautionPitAdvice({ ...base, required: false, rangeLaps: 25 }), "stay", "autonomie suffisante : reste");
   eq(cautionPitAdvice({ ...base, pitsClosed: true }), null, "stands fermés : rien");
   eq(cautionPitAdvice({ ...base, fullStintLaps: null }), null, "relais à plein inconnu : rien");
   eq(cautionPitAdvice({ ...base, lapsLeft: null }), null, "tours restants inconnus : rien");
   eq(cautionPitAdvice({ ...base, lapsLeft: 21, rangeLaps: 1.2 }), "box", "carburant critique : jamais « reste dehors » après « box box »");
-  eq(cautionPitAdvice({ ...base, lapsLeft: 21, rangeLaps: 3 }), "stay", "autonomie confortable : le calcul d'arrêts décide");
+  eq(cautionPitAdvice({ ...base, lapsLeft: 22, rangeLaps: 3 }), "stay", "autonomie confortable : le calcul d'arrêts décide");
 
   section("radio — bouton, micro, rivaux, dialogue, spotter");
   ok(PttGuard.accidental(120), "appui de 120 ms : accidentel");

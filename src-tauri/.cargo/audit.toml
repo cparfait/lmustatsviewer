@@ -1,0 +1,19 @@
+# Exceptions de `cargo audit` (CI, étape bloquante). Une exception = un avis relu, avec sa
+# raison. À revoir à chaque mise à jour de sherpa-onnx, duckdb ou tauri-plugin-updater : dès
+# que ces trois crates passent à zip 9, tout ce bloc doit disparaître.
+#
+# Le projet lui-même utilise zip 9. Les versions 2.4.2, 4.6.1 et 6.0.0 viennent de :
+#  - sherpa-onnx-sys (2.4.2) et libduckdb-sys (6.0.0) : scripts de build seulement, jamais
+#    dans l'application livrée ;
+#  - tauri-plugin-updater (4.6.1) : ouvre seulement l'archive de mise à jour, après
+#    vérification de sa signature (`verify_signature`, dans `download`).
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0367", # zip : bits SUID/SGID gardés à l'extraction (Unix)
+  "RUSTSEC-2026-0368", # zip : liens symboliques hors du dossier d'extraction
+  "RUSTSEC-2026-0369", # zip : droits Unix appliqués à travers un lien
+  "RUSTSEC-2026-0429", # zip : arrêt du programme sur un lien de taille démesurée
+  "RUSTSEC-2026-0545", # zip : entrées AES rendues sans contrôle d'authenticité
+  "RUSTSEC-2026-0547", # zip : anciens formats (Shrink, Reduce, Implode), mémoire réservée d'avance
+  "RUSTSEC-2026-0548", # zip : `ZipStreamReader`, noms d'entrées différents
+]

@@ -10,7 +10,6 @@
  * où la V2 est adoptée, on supprime l'ancienne page et la duplication disparaît.
  */
 
-import { getMessageText } from "@/lib/voiceMessages";
 import { PROMPT_VAR_NAMES } from "@/lib/ai/prompts/briefs";
 import { spokenDriverName, writtenDriverName } from "@/lib/driverName";
 import { AiAnswer } from "@/components/AiAnswer";
@@ -61,7 +60,6 @@ import {
   Heart,
   ClipboardList,
   Info,
-  FileText,
   Database,
   Zap,
   Sparkles,
@@ -74,7 +72,6 @@ import {
   Ruler,
   Globe,
   Brain,
-  Cpu,
   Monitor,
   LayoutGrid,
   ExternalLink,
@@ -850,7 +847,11 @@ export function ConfigV2() {
     draftLmu.trim() !== lmuPath ||
     draftResults.trim() !== resultsDir ||
     draftTelemetry.trim() !== telemetryDir;
-  const canSave = dirty && draftPlayer.trim() !== "" && draftLmu.trim() !== "";
+  // Sans dossier du jeu, seul le dossier de télémétrie peut être enregistré (pas
+  // d'indexation des résultats) : la page Télémétrie lit ce réglage en priorité.
+  const telemetryOnly =
+    draftLmu.trim() === "" && draftTelemetry.trim() !== "" && draftTelemetry.trim() !== telemetryDir;
+  const canSave = (dirty && draftPlayer.trim() !== "" && draftLmu.trim() !== "") || telemetryOnly;
 
   const normPath = (p: string) =>
     p.trim().replace(/[\\/]+/g, "/").replace(/\/+$/, "").toLowerCase();
@@ -927,6 +928,18 @@ export function ConfigV2() {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const selected = await open({ directory: true, multiple: false, title });
     if (typeof selected === "string" && selected) setter(selected);
+  }
+
+  async function saveTelemetryOnly() {
+    setSaveError(null);
+    try {
+      const dir = draftTelemetry.trim();
+      await configApi.set("telemetry_dir", dir);
+      useAppStore.setState({ telemetryDir: dir });
+      toastSuccess(t("config.telemetrySaved"));
+    } catch (e) {
+      setSaveError(String(e));
+    }
   }
 
   async function confirmSave() {
@@ -1293,7 +1306,8 @@ export function ConfigV2() {
                       disabled={!canSave || indexing}
                       onClick={() => {
                         setSaveError(null);
-                        setShowConfirm(true);
+                        if (telemetryOnly) void saveTelemetryOnly();
+                        else setShowConfirm(true);
                       }}
                     >
                       {indexing ? (

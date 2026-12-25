@@ -24,8 +24,9 @@ export function CornerLabels({
   // Le tracé change peu : on ne recalcule qu'au changement de taille.
   const labels = useMemo(
     () => circuitCorners([track], pts, dists, lapLen).map((c) => ({ ...c, idx: nearestIndex(dists, c.dist) })).filter((c) => c.idx >= 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [track, pts.length, dists.length, lapLen],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   if (!labels.length) return null;
   return (
     <g pointerEvents="none">

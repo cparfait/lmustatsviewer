@@ -3,7 +3,7 @@
  *
  * 95 vrais tours LMU, 29 tracés, tirés du dépôt public `vasco-duarte-oikosofy/lap-telemetry`
  * (licence MIT, `data/corner-bench/LICENSE-lap-telemetry.txt`). Nos méthodes sont notées à côté
- * de méthodes d'autres outils, réécrites d'après leur principe (aucun code repris).
+ * de méthodes alternatives, écrites ici (aucun code repris).
  *
  * Garde-fous : nos scores ne doivent pas baisser sous `BASELINE` ; aucune entrée de virage ne
  * doit être placée avant le sommet du virage précédent. Un changement voulu qui baisse un score
@@ -48,7 +48,7 @@ const lsvTrack: ApexMethod = (l) => {
   return detectTrackCorners(o.pts, o.dists).map((c) => c.dist);
 };
 
-// ── Méthodes d'autres outils, réécrites d'après leur principe ───────────────
+// ── Méthodes alternatives, pour comparer ─────────────────────────────────
 /** Lissage de la vitesse sur ±`halfM`. */
 function smooth(v: number[], dist: number[], halfM: number): number[] {
   const step = (dist[1] ?? 1) - (dist[0] ?? 0);
@@ -90,13 +90,13 @@ function speedDips(dropKmh: number, winM: number, mergeM: number): ApexMethod {
   };
 }
 
-/** Courbure du tracé avec un rayon plus large (principe Jimmyn0 / RaceIQ : arcs < 400 m). */
+/** Courbure du tracé avec un rayon plus large (arcs < 400 m). */
 const arcs400: ApexMethod = (l) => {
   const o = lapOutline(l);
   return detectTrackCorners(o.pts, o.dists, { maxRadiusM: 400 }).map((c) => c.dist);
 };
 
-/** Mixte vitesse + courbure (principe simdash) : union, doublons à moins de 70 m fusionnés. */
+/** Mixte vitesse + courbure : union, doublons à moins de 70 m fusionnés. */
 const mixed: ApexMethod = (l) => {
   const speed = lsvFine(l);
   const all = [...speed, ...lsvTrack(l).filter((g) => !speed.some((s) => Math.abs(s - g) < 70))];
@@ -107,10 +107,10 @@ const METHODS: { name: string; ours: boolean; fn: ApexMethod }[] = [
   { name: "LSV vitesse (défaut)", ours: true, fn: lsvSpeed },
   { name: "LSV vitesse (fine)", ours: true, fn: lsvFine },
   { name: "LSV tracé", ours: true, fn: lsvTrack },
-  { name: "Creux 10 km/h, fusion 110 m (AOR)", ours: false, fn: speedDips(10, 150, 110) },
-  { name: "Creux 18 km/h, fusion 80 m (julianmackrel)", ours: false, fn: speedDips(18, 150, 80) },
-  { name: "Arcs rayon < 400 m (Jimmyn0, RaceIQ)", ours: false, fn: arcs400 },
-  { name: "Mixte vitesse + tracé (simdash)", ours: false, fn: mixed },
+  { name: "Creux 10 km/h, fusion 110 m", ours: false, fn: speedDips(10, 150, 110) },
+  { name: "Creux 18 km/h, fusion 80 m", ours: false, fn: speedDips(18, 150, 80) },
+  { name: "Arcs rayon < 400 m", ours: false, fn: arcs400 },
+  { name: "Mixte vitesse + tracé", ours: false, fn: mixed },
 ];
 
 /**

@@ -8,6 +8,7 @@ import {
   AMBIENCE_RATE,
   PASSES,
   SCENES,
+  TrackMoodTracker,
   ambienceFits,
   drawPass,
   nextScene,
@@ -62,20 +63,64 @@ export function run(): void {
   const seen = new Set<string>();
   for (let n = 0; n < 200; n++) {
     const rnd = seeded(n);
-    for (const scene of SCENES) {
-      const plan = planAmbience(12, scene, rnd);
+    for (const scene of SCENES.busy) {
+      const plan = planAmbience(12, scene, "busy", rnd);
       ok(plan.every((e) => e.at < 12 && e.level > 0 && e.level <= 1 && e.pick >= 0 && e.pick < 1), "dans la durée, tirage borné");
-      ok(planAmbience(7, scene, rnd).some((e) => e.kind === "pass"), "message de 7 s (« Tester ») : toujours une voiture");
-      ok(nextScene(scene, rnd) !== scene, "jamais deux fois la même scène de suite");
+      ok(planAmbience(7, scene, "busy", rnd).some((e) => e.kind === "pass"), "message de 7 s (« Tester ») : toujours une voiture");
+      ok(nextScene(scene, "busy", rnd) !== scene, "jamais deux fois la même scène de suite");
       seen.add(JSON.stringify(plan));
     }
   }
   eq(seen.size, 800, "aucun fond identique sur 800 messages");
-  const pack = planAmbience(6, "pack", seeded(4)).filter((e) => e.kind === "pass");
+  const pack = planAmbience(6, "pack", "busy", seeded(4)).filter((e) => e.kind === "pass");
   ok(pack.length >= 2 && pack[1].at - pack[0].at < 2, "paquet : les voitures se suivent");
-  ok(planAmbience(8, "garage", seeded(4)).some((e) => e.kind === "gun"), "arrêt au stand : pistolet à roues");
+  ok(planAmbience(8, "garage", "busy", seeded(4)).some((e) => e.kind === "gun"), "arrêt au stand : pistolet à roues");
   const cars = new Set(Array.from({ length: 100 }, (_, i) => Math.round(drawPass(seeded(i)).rpm)));
   ok(cars.size > 80, `voitures variées (${cars.size} régimes sur 100 tirages)`);
+
+  section("Ambiance du stand : moment de la séance");
+  /** Deux trames à 1 s d'écart, `cars` voitures à `speed` m/s (hors joueur, qui roule vite). */
+  const moodAt = (phase: number, cars: number, speed: number, extra: { in_pits?: boolean; paused?: boolean } = {}, nowMs = 1000) => {
+    const tr = new TrackMoodTracker();
+    for (const t of [0, 1])
+      tr.push(
+        {
+          connected: true,
+          paused: extra.paused,
+          session: { game_phase: phase, session_time: 100 + t, track_length: 5000 },
+          standings: Array.from({ length: cars + 1 }, (_, i) => ({
+            id: i,
+            driver: `P${i}`,
+            is_player: i === 0,
+            in_pits: i > 0 && !!extra.in_pits,
+            lap_dist: (4980 + t * (i ? speed : 70)) % 5000,
+          })),
+        },
+        t * 1000,
+      );
+    return tr.mood(nowMs);
+  };
+  for (const phase of [0, 1, 2, 3, 4]) eq(moodAt(phase, 20, 60), "quiet", `avant le départ (phase ${phase}) : pas de voiture`);
+  eq(moodAt(5, 20, 60), "busy", "course au vert : du monde (ligne franchie comprise)");
+  eq(moodAt(5, 3, 60), "few", "trois voitures : pas de paquet");
+  eq(moodAt(5, 0, 0), "quiet", "seul en piste : rien");
+  eq(moodAt(5, 20, 60, { in_pits: true }), "quiet", "tous au stand : rien");
+  eq(moodAt(5, 20, 10), "quiet", "au vert mais au pas : rien");
+  eq(moodAt(6, 20, 22), "neutral", "neutralisation : personne à pleine vitesse");
+  eq(moodAt(7, 20, 60), "quiet", "séance arrêtée");
+  eq(moodAt(8, 20, 60), "quiet", "séance finie");
+  eq(moodAt(5, 20, 60, { paused: true }), "quiet", "jeu en pause");
+  eq(moodAt(5, 20, 60, {}, 9000), "quiet", "plus de données : rien");
+  eq(new TrackMoodTracker().mood(0), "quiet", "hors séance : rien");
+  for (let n = 0; n < 100; n++) {
+    const rnd = seeded(n);
+    for (const mood of ["quiet", "neutral"] as const) {
+      const plan = planAmbience(40, nextScene(null, mood, rnd), mood, rnd);
+      ok(plan.every((e) => e.kind !== "pass"), `${mood} : jamais une voiture`);
+      if (mood === "quiet") eq(plan.length, 0, "calme : la rumeur seule");
+    }
+    ok(nextScene(null, "few", rnd) !== "pack", "peu de monde : pas de paquet");
+  }
 
   section("Ambiance du stand : signal");
   const bed = renderBed(seeded(3));

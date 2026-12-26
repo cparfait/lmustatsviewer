@@ -39,6 +39,7 @@ import { adjust as adjustRated, radioLog } from "./radioFeedback";
 import { aeroDamage, AERO_CLEAR, brakePads, damagedSuspensionsOrNull, effectivePitLoss, fresh as restFresh, pitScreen, plannedStopSeconds, privateSession, WHEELS } from "@/lib/lmuRest";
 import { AlertLatch } from "./alertLatch";
 import { useAppStore } from "@/stores/app";
+import { trackMood } from "@/lib/pitAmbience";
 import { RadioArbiter, TEXT_REPEAT_LAPS, type Candidate } from "./arbiter";
 import { classOf, qualiFlyingLap, type PolicyCtx } from "./policy";
 import { driverBusy } from "./focus";
@@ -600,6 +601,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       cancelSpeech();
       return;
     }
+    // Ambiance du stand (D-113) : des voitures en fond seulement s'il en roule.
+    if (data) trackMood.push(data, Date.now());
     // Accueil au circuit : préparé dès que le tracé et la voiture sont connus, même jeu en
     // pause ou horloge arrêtée, audio compris. Il partira sans délai quand la séance tourne.
     if (data?.connected && data.session?.track) {

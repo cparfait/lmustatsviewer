@@ -294,9 +294,10 @@ export interface SpeakOpts {
   patient?: boolean;
   /**
    * Ambiance du stand sous la voix (D-113) : `true` / `false` l'impose ; sinon toute
-   * annonce qui n'est ni critique ni du spotter y a droit.
+   * annonce qui n'est ni critique ni du spotter y a droit. `"demo"` (bouton « Tester ») :
+   * avec des voitures, même hors séance.
    */
-  ambience?: boolean;
+  ambience?: boolean | "demo";
   /** Voix locale seulement (bouton « Tester » de la voix Piper / système). */
   localOnly?: boolean;
   /** Enregistrement embarqué, diffusé avec les mêmes réglages qu'une annonce. */
@@ -653,7 +654,7 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
 
 /** Durée d'ambiance à prévoir pour cette annonce ; 0 = sans ambiance. */
 function ambienceSeconds(item: QueueItem, seconds: number): number {
-  return ambienceFits(item.priority, item.opts?.ambience) ? seconds + 1 : 0;
+  return ambienceFits(item.priority, item.opts?.ambience === "demo" || item.opts?.ambience) ? seconds + 1 : 0;
 }
 
 /** Lecture via Web Speech (repli ou moteur « système »). */
@@ -706,7 +707,7 @@ function playSpeech(item: QueueItem) {
   };
   current = pb;
   // Durée inconnue d'avance : large, le fondu de fin coupe de toute façon.
-  radioStart(true, ambienceSeconds(item, item.text.length * 0.12));
+  radioStart(true, ambienceSeconds(item, item.text.length * 0.12), item.opts?.ambience === "demo");
   window.speechSynthesis.speak(u);
 }
 
@@ -792,7 +793,7 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, item: QueueItem) {
     pump();
   };
   current = pb;
-  radioStart(!pw, ambienceSeconds(item, buffer.duration));
+  radioStart(!pw, ambienceSeconds(item, buffer.duration), item.opts?.ambience === "demo");
   // Démarre après le bip d'ouverture (~130 ms) pour l'enchaînement « bip → voix » ;
   // sans habillage radio, il n'y a pas de bip à attendre.
   src.start(ctx.currentTime + (radio ? 0.13 : 0));
@@ -1723,5 +1724,5 @@ export function repeatLast(): boolean {
  * test de la voix locale, même quand la voix en ligne dit aussi les alertes.
  */
 export function previewVoice(text: string, lang: string, opts?: { localOnly?: boolean }) {
-  announce(text, lang, undefined, { localOnly: opts?.localOnly === true, ambience: true });
+  announce(text, lang, undefined, { localOnly: opts?.localOnly === true, ambience: "demo" });
 }

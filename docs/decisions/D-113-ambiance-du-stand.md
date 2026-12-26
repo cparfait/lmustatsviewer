@@ -16,5 +16,9 @@
   l'enregistrement sert de mesure, il n'est ni livré ni versé au dépôt. Pas de sons pris sur YouTube.
 - **Jamais le même fond** (demande de Cris) : quatre scènes (voiture au loin, une seule, paquet, arrêt au stand), jamais
   deux fois la même de suite ; chaque voiture est tirée au hasard et une neuve remplace la plus ancienne après chaque message.
+- **Le fond suit la piste, pas le message** (demande de Cris) : des voitures seulement au vert, si d'autres roulent à plus
+  de 90 km/h hors des stands. Avant le départ, tour de chauffe, séance finie ou arrêtée, piste vide : rumeur seule.
+  Neutralisation : rumeur et pistolet à roues, sans voiture. Vaut aussi pour les messages enregistrés : le fond est ajouté
+  à la lecture, jamais dans le fichier. « Tester » joue toujours avec des voitures.
 - Niveau mesuré à 100 % : 13 à 17 dB sous la voix, 5 à 12 dB au plus fort d'un passage.
 - Si le rendu paraît trop synthétique : de vrais enregistrements libres de droits, avec le même réglage.

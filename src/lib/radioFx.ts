@@ -19,6 +19,7 @@ import {
   nextScene,
   playAmbience,
   refreshAmbienceBank,
+  trackMood,
   type AmbienceBank,
   type AmbiencePlayback,
   type AmbienceScene,
@@ -359,7 +360,7 @@ function radioBand(): { low: number; high: number } {
   return { low: 90, high: Math.min(2600, style === "classic" ? 2700 : PROFILES[style].high) };
 }
 
-function startAmbience(c: AudioContext, seconds: number) {
+function startAmbience(c: AudioContext, seconds: number, demo: boolean) {
   ambience?.stop();
   ambience = null;
   if (!ambienceOn || ambienceVolume <= 0) return;
@@ -372,8 +373,10 @@ function startAmbience(c: AudioContext, seconds: number) {
     ambienceGain.gain.value = ambienceVolume;
     ambienceGain.connect(master(c));
   }
-  ambienceScene = nextScene(ambienceScene);
-  ambience = playAmbience(c, ambienceBank, ambienceGain, c.currentTime, seconds, radioBand(), ambienceScene);
+  // Pas de voiture lancée derrière un message d'avant-course : on suit ce qui roule vraiment.
+  const mood = demo ? "busy" : trackMood.mood(Date.now());
+  ambienceScene = nextScene(ambienceScene, mood);
+  ambience = playAmbience(c, ambienceBank, ambienceGain, c.currentTime, seconds, radioBand(), ambienceScene, mood);
 }
 
 function fadeAmbience(when: number) {
@@ -390,9 +393,10 @@ function fadeAmbience(when: number) {
  * Début de transmission : clic + bip d'ouverture + souffle entrant. `withStatic`
  * à false (profil « Radio stand », souffle déjà dans le tampon de voix) : bips
  * seuls, sans lit de souffle. `ambienceSeconds` : durée prévue du message, avec
- * l'ambiance du stand dessous si elle est activée (0 = jamais, message urgent).
+ * l'ambiance du stand dessous si elle est activée (0 = jamais, message urgent) ;
+ * `demo` : essai des réglages, avec des voitures même hors séance.
  */
-export function radioStart(withStatic = true, ambienceSeconds = 0) {
+export function radioStart(withStatic = true, ambienceSeconds = 0, demo = false) {
   if (!enabled) return;
   const c = ac();
   if (!c) return;
@@ -402,7 +406,7 @@ export function radioStart(withStatic = true, ambienceSeconds = 0) {
   // Lit de souffle discret sous la voix (le « côté casque ») — niveau bas pour ne
   // pas couvrir la parole ; démarre avec la voix (~130 ms après le bip).
   if (withStatic) startStatic(c, t0 + 0.13, 0.02);
-  if (ambienceSeconds > 0) startAmbience(c, ambienceSeconds);
+  if (ambienceSeconds > 0) startAmbience(c, ambienceSeconds, demo);
 }
 
 /** Fin de transmission : « roger beep » double + fondu du souffle. */

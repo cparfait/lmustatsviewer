@@ -10,6 +10,76 @@ export const AMBIENCE_RATE = 24_000;
 
 type Rnd = () => number;
 
+// ── Ce qui roule en ce moment ────────────────────────────────────────────────
+
+/**
+ * Ce que le micro du stand peut capter maintenant : `busy` = du monde lancé en piste,
+ * `few` = quelques voitures, `neutral` = tout le monde au ralenti (drapeau jaune général,
+ * voiture de sécurité), `quiet` = personne à pleine vitesse (avant le départ, tour de
+ * chauffe, séance finie ou arrêtée, piste vide).
+ */
+export type TrackMood = "busy" | "few" | "neutral" | "quiet";
+
+interface MoodFrame {
+  connected: boolean;
+  paused?: boolean;
+  game_replay?: boolean;
+  session: { game_phase: number; session_time: number; track_length: number } | null;
+  standings: readonly { id?: number; driver: string; is_player: boolean; in_pits: boolean; in_garage?: boolean; lap_dist: number }[];
+}
+
+/** En dessous (m/s), une voiture ne s'entend pas « passer » : 90 km/h. */
+const FAST_MS = 25;
+/** Sans trame depuis ce délai, on ne sait plus rien de la piste. */
+const MOOD_STALE_MS = 5000;
+
+/** Suit la séance et la vitesse des autres voitures, déduite de leur avancée sur le tour. */
+export class TrackMoodTracker {
+  private at = -Infinity;
+  private phase = -1;
+  private et = NaN;
+  private live = false;
+  private dist = new Map<string, number>();
+  private fast = 0;
+
+  push(d: MoodFrame, nowMs: number): void {
+    this.at = nowMs;
+    const s = d.session;
+    this.live = d.connected && !d.paused && !d.game_replay && !!s;
+    if (!s) return;
+    this.phase = s.game_phase;
+    const dt = s.session_time - this.et;
+    if (dt >= 0 && dt < 0.5) return; // assez d'écart pour une vitesse fiable
+    const next = new Map<string, number>();
+    let fast = 0;
+    for (const c of d.standings) {
+      if (c.is_player || c.in_pits || c.in_garage) continue;
+      const key = c.id !== undefined ? String(c.id) : c.driver;
+      next.set(key, c.lap_dist);
+      const before = this.dist.get(key);
+      if (before === undefined || !(dt > 0 && dt < 5)) continue;
+      let gone = c.lap_dist - before;
+      if (gone < 0 && s.track_length > 0) gone += s.track_length; // ligne franchie
+      const v = gone / dt;
+      if (v >= FAST_MS && v < 120) fast++;
+    }
+    this.et = s.session_time;
+    this.dist = next;
+    this.fast = fast;
+  }
+
+  mood(nowMs: number): TrackMood {
+    if (!this.live || nowMs - this.at > MOOD_STALE_MS) return "quiet";
+    if (this.phase === 6) return "neutral";
+    // Phase 5 = piste au vert : avant, grille et tour de chauffe ; après, arrêt ou arrivée.
+    if (this.phase !== 5 || this.fast === 0) return "quiet";
+    return this.fast >= 6 ? "busy" : "few";
+  }
+}
+
+/** Alimenté à chaque trame par l'ingénieur, lu à l'ouverture du micro (`radioFx.ts`). */
+export const trackMood = new TrackMoodTracker();
+
 /** Niveau du fond avant le filtre radio (réglage à 100 %). */
 const BED_LEVEL = 0.09;
 const PASS_LEVEL = 0.2;
@@ -347,12 +417,20 @@ export function refreshAmbienceBank(c: BaseAudioContext, bank: AmbienceBank, rnd
 }
 
 /** Ce qui se passe au stand pendant un message. */
-export const SCENES = ["far", "single", "pack", "garage"] as const;
-export type AmbienceScene = (typeof SCENES)[number];
+export type AmbienceScene = "far" | "single" | "pack" | "garage" | "box" | "calm";
 
-/** Scène suivante : jamais deux fois la même de suite. */
-export function nextScene(last: AmbienceScene | null, rnd: Rnd = Math.random): AmbienceScene {
-  const left = SCENES.filter((x) => x !== last);
+/** Scènes possibles selon ce qui roule ; `box` = pistolet sans voiture, `calm` = rumeur seule. */
+export const SCENES: Record<TrackMood, readonly AmbienceScene[]> = {
+  busy: ["far", "single", "pack", "garage"],
+  few: ["far", "single", "garage"],
+  neutral: ["box", "calm"],
+  quiet: ["calm"],
+};
+
+/** Scène suivante : jamais deux fois la même de suite quand il y a le choix. */
+export function nextScene(last: AmbienceScene | null, mood: TrackMood, rnd: Rnd = Math.random): AmbienceScene {
+  const all = SCENES[mood];
+  const left = all.length > 1 ? all.filter((x) => x !== last) : all;
   return left[Math.min(left.length - 1, Math.floor(rnd() * left.length))];
 }
 
@@ -370,7 +448,12 @@ export interface AmbienceEvent {
  * Ce qu'on entendra pendant `seconds`, en commençant par `scene` : une voiture au loin, une
  * seule, un paquet (les voitures se suivent, comme dans le jeu) ou un arrêt au stand.
  */
-export function planAmbience(seconds: number, scene: AmbienceScene, rnd: Rnd = Math.random): AmbienceEvent[] {
+export function planAmbience(
+  seconds: number,
+  scene: AmbienceScene,
+  mood: TrackMood,
+  rnd: Rnd = Math.random,
+): AmbienceEvent[] {
   const events: AmbienceEvent[] = [];
   let car = rnd();
   const pass = (at: number, level: number) => {
@@ -390,17 +473,17 @@ export function planAmbience(seconds: number, scene: AmbienceScene, rnd: Rnd = M
         pass(at, (0.5 + rnd() * 0.3) * (i ? 0.85 : 1));
         at += 0.5 + rnd() * 1.4;
       }
-    } else {
-      // Arrêt au stand : deux à quatre roues à la suite, une voiture au loin derrière.
+    } else if (now !== "calm") {
+      // Arrêt au stand : deux à quatre roues à la suite, et une voiture au loin si ça roule.
       const wheels = 2 + Math.floor(rnd() * 3);
       let at = Math.max(0, t) + 0.3 + rnd() * 1.2;
       for (let i = 0; i < wheels; i++) {
         events.push({ kind: "gun", at, pick: rnd(), rate: 0.94 + rnd() * 0.12, level: 0.5 + rnd() * 0.5 });
         at += 1.5 + rnd();
       }
-      pass(t + 1 + rnd() * 2, 0.25 + rnd() * 0.2);
+      if (now === "garage") pass(t + 1 + rnd() * 2, 0.25 + rnd() * 0.2);
     }
-    now = nextScene(now, rnd);
+    now = nextScene(now, mood, rnd);
     t += 7 + rnd() * 5;
   }
   return events.filter((e) => e.at < seconds);
@@ -422,6 +505,7 @@ export function playAmbience(
   seconds: number,
   band: { low: number; high: number },
   scene: AmbienceScene,
+  mood: TrackMood,
   rnd: Rnd = Math.random,
 ): AmbiencePlayback {
   const hp = c.createBiquadFilter();
@@ -452,7 +536,7 @@ export function playAmbience(
   const bed = add(bank.bed, BED_LEVEL * (0.6 + rnd() * 0.6), 0.92 + rnd() * 0.16);
   bed.loop = true;
   bed.start(at, rnd() * bank.bed.duration);
-  for (const e of planAmbience(seconds, scene, rnd)) {
+  for (const e of planAmbience(seconds, scene, mood, rnd)) {
     const family = e.kind === "pass" ? bank.passes : bank.guns;
     const buffer = family[Math.min(family.length - 1, Math.floor(e.pick * family.length))];
     const src = add(buffer, e.level * (e.kind === "pass" ? PASS_LEVEL : GUN_LEVEL), e.rate);

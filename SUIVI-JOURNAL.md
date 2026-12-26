@@ -3,6 +3,17 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-26 (ambiance du stand, moment de la séance) — Pas de voiture en fond avant le départ (D-113)
+
+- ✅ Remarque de Cris : des messages d'avant-course ou de tour de chauffe avaient des voitures en fond. Le fond ne regardait que le type de message.
+- ✅ `TrackMoodTracker` (`pitAmbience.ts`) : phase de la séance et vitesse des autres voitures. Voitures seulement au vert et si d'autres roulent ; pistolet seul en neutralisation ; rumeur seule sinon.
+- ✅ Valable pour les phrases enregistrées comme pour les autres. « Tester » garde des voitures.
+- ✅ Ambiance commitée et poussée sur `main` avant cet ajout (`8ffa082`) ; app de dev lancée pour Cris.
+- ✅ `npm test` 0 échec, typage et lint OK.
+- ⚠️ Pas vérifié en piste : grille, tour de chauffe, départ, drapeau jaune général.
+
+**Prochaine étape** : Cris fait un départ de course hors ligne avec l'ambiance activée : rien pendant la chauffe, voitures après le vert.
+
 ### 2026-12-26 (ambiance du stand, calage sur le jeu) — Timbre mesuré dans un replay, fond toujours différent (D-113)
 
 - ✅ Demandes de Cris : des sons de LMU pris sur YouTube (refusé : droits du studio et de l'auteur), puis « lance le replay » et « il faut varier ».

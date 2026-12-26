@@ -178,12 +178,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "engineer",
             text: {
-              en: "“I'll box on lap 17”, “box in three laps”: understood in every voice language, reminders included.",
-              fr: "« Je rentre au tour 17 », « box dans trois tours » : compris dans toutes les langues de la voix, rappels compris.",
-              es: "«Entro en la vuelta 17», «box en tres vueltas»: se entiende en todos los idiomas de la voz, avisos incluidos.",
-              de: "„Ich komme in Runde 17 rein“, „Box in drei Runden“: in allen Sprachen der Sprachsteuerung verstanden, samt Erinnerungen.",
-              it: "«Rientro al giro 17», «box fra tre giri»: capito in tutte le lingue della voce, promemoria compresi.",
-              pt: "“Entro na volta 17”, “box em três voltas”: entendido em todos os idiomas da voz, com lembretes.",
+              en: "“Two more laps then I box” is understood. “The front is sliding” and “is 47% enough?” are answered from the measurements; “only call cars alongside” sets the spotter.",
+              fr: "« Encore 2 tours et je box » est compris. « L'avant glisse » et « 47 %, ça suffit ? » ont une réponse mesurée ; « annonce seulement les voitures à côté » règle le spotter.",
+              es: "«2 vueltas más y entro» se entiende. «El tren delantero desliza» y «¿basta con el 47 %?» tienen respuesta medida; «avísame solo de los coches al lado» ajusta el spotter.",
+              de: "„Noch 2 Runden, dann Box“ wird verstanden. „Die Vorderachse rutscht“ und „reichen 47 %?“ werden aus Messungen beantwortet; „melde nur die Autos neben mir“ stellt den Spotter ein.",
+              it: "«Ancora 2 giri e rientro» è capito. «L'anteriore scivola» e «basta il 47%?» hanno una risposta misurata; «annuncia solo le macchine di fianco» regola lo spotter.",
+              pt: "“Mais 2 voltas e entro” é entendido. “A dianteira escorrega” e “47% chega?” têm resposta medida; “avisa só os carros do lado” ajusta o spotter.",
             },
           },
           {

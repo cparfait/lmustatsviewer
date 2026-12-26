@@ -3,6 +3,98 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-26 (phrases, suite) — Trois vraies réponses locales, sans IA
+
+- ✅ Demande de Cris : « corrige ça » (les deux ⚠️ de l'entrée « phrases » ci-dessous). Dans les neuf langues de la voix, réponses en 3 tournures, dix dictionnaires.
+- ✅ « 47 %, ça suffit pour 20 minutes ? » (`enough.ts`, intention `fuelEnough`) : tours que couvre la quantité, face aux tours, aux minutes ou à l'arrivée. Pour cent = énergie si la voiture en a, sinon réservoir. La quantité est comptée seule, sans ce qui reste à bord. Conso inconnue : il le dit.
+- ✅ « 40 litres, ça suffit », sans distance : une question (jusqu'à l'arrivée), plus un ordre. La réponse rappelle la phrase d'ordre (« mets 40 litres »), ou le pour cent sur une voiture à énergie.
+- ✅ « Le train avant flotte » (`carFeel.ts`, `carFeel`) : comparé à « Mesuré en piste », puis pneus de l'essieu hors plage, puis un réglage à essayer si le défaut est mesuré, que le pilotage n'en est pas la cause et que le setup chargé le permet. Un essieu qui bloque va au diagnostic existant (`whyLock`).
+- ✅ « Annonce seulement les voitures à côté » (`spotterSides`) : le spotter garde gauche / droite, les autres annonces de trafic se taisent ; drapeaux, drapeau bleu et essence restent. « N'annonce plus… » coupe le spotter, « remets le spotter » rend tout. Valable pour la séance.
+- ⚠️ Non couverts : vibrations, « pourquoi l'avant glisse ? » (fiches ou IA, inchangé).
+- ✅ `npm test` 37 169 / 0, typage et lint OK. `test:regressions` : les 8 mêmes changements voulus. Rien essayé à la voix en jeu.
+
+**Prochaine étape** : essayer ces phrases à la voix en jeu ; puis « mes pneus tiennent jusqu'au bout ? ». L'essai du chargement Ollama en vrai et la carte des virages restent à faire.
+
+### 2026-12-26 (virages, suite) — Numérotation officielle des variantes : aucune retenue, rien modifié
+
+- ✅ Demande de Cris : chercher les cartes officielles des variantes sans fiche. Détail et PDF dans `docs/prive/`. Aucun code changé.
+- ❌ Bahreïn Outer : seule carte trouvée, celle de la F1 (2020). Refusée par Cris : « Pas de F1 ou autre », seulement les courses compatibles avec le jeu. Règle ajoutée à D-94, point 7.
+- ⚠️ Fiches existantes sans source d'endurance ni du circuit : Silverstone (deux tracés), Lusail, Interlagos, Bahreïn, Paul Ricard ELMS (F1) et Indianapolis (IndyCar). Spa et Monza citent la F1 mais aussi le circuit ; Portimão la F1 et le WEC ; Daytona la NASCAR et l'IMSA ; Long Beach l'IndyCar et le circuit ; Barcelone une page du circuit sur la F1. Rien retiré : à remplacer.
+- ✅ Paul Ricard 1A-V2 : la fiche 1A vient déjà de sa carte SRO, et le tracé du jeu n'a pas la chicane du Mistral. Rien à corriger.
+- ⚠️ Sans numérotation officielle retenue : Bahrain Outer, Endurance et Paddock, COTA National, Fuji Classic, Monza Curva Grande, Lusail Short, Sebring School, Silverstone International et National, Watkins Glen Short, Paul Ricard 3A et 1A-V2-Short. Le Mans : des noms, pas de numéros (règle D-94 inchangée).
+- 📋 Pour ces variantes : numéroter dans l'ordre du tour, une fois pour toutes, et l'indiquer comme non officiel.
+
+**Prochaine étape** : si Cris est d'accord, chercher une source WEC, ELMS, IMSA ou du circuit pour ces 7 fiches ; puis nettoyer le banc et faire la carte des virages par circuit, en commençant par la page Télémétrie.
+
+### 2026-12-26 (voix) — Essai de Supertonic 3 face à Derek (Piper), rien modifié dans l'app
+
+- ✅ Demande de Cris : « Télécharge et compare ». 12 phrases radio en français et en anglais (les 10 de `scripts/voice-eval/corpus.json` et 2 longues), mêmes 2 cœurs et priorité basse pour les deux moteurs. Page d'écoute hors git : `brag-output/comparatif-supertonic/index.html`.
+- ✅ Délai médian en français, phrase courte : Derek 166 ms, Supertonic 1 265 ms (8 étapes) ou 897 ms (5 étapes). Phrases longues : 0,3 à 0,5 s contre 3,3 à 3,8 s (8 étapes). Première mesure, machine plus chargée : même écart.
+- ✅ Mémoire : ≈ 110 Mo contre ≈ 505 à 530 Mo (Python compris). Modèle : 383 Mo pour toutes les langues.
+- ✅ Erreurs de caractères (Whisper large-v3) : fr 1,8 % pour Derek, 1,6 à 3,8 % selon la voix Supertonic ; en 1,1 % contre 0 à 1,1 %.
+- ⚠️ Projet Supertonic archivé, son outil officiel de création de voix est fermé ; Derek n'y existerait que par un outil non officiel, non essayé. Naturel à juger à l'oreille ; pas d'essai pendant une course.
+
+- ✅ Après écoute, Cris : « Non, on garde Derek ». Décision D-110, modèle et environnement d'essai supprimés.
+
+**Prochaine étape** : rien à faire côté voix. Le reste inchangé (pousser `LICENSE`, carte des virages par circuit).
+
+### 2026-12-26 (licence) — Fichier `LICENSE` MIT remis
+
+- ✅ Demande de Cris : « Remets la licence MIT ». Le README annonçait MIT, mais `main` n'avait pas de fichier `LICENSE` ; il n'existait que sur `v1-legacy`. Repris de là, texte inchangé (« Copyright (c) 2025 Cris Tof »). Aucun code changé.
+- ⚠️ GitHub n'affichera la licence qu'une fois le fichier poussé sur `main`.
+
+**Prochaine étape** : pousser `LICENSE` sur `main`. Pour l'app, inchangée (carte des virages par circuit, si Cris est d'accord).
+
+### 2026-12-26 (virages) — Étude des projets suivis pour la gestion des virages, rien modifié
+
+- ✅ Demande de Cris : voir si notre gestion des virages peut s'améliorer d'après les projets suivis. Détail dans les notes privées (`docs/prive/analyses/`). Aucun code changé.
+- ✅ Constat : la bonne voie est une carte fixe par circuit (début, corde, fin), pas un meilleur détecteur. Mesuré sur 18 circuits avec fiche : deux tours du même circuit ne donnent la même liste de virages que dans 17 % des cas (28 paires sur 164) ; 41 % des virages officiels ont leur propre ligne. Nos fiches concordent avec une table publique indépendante pour 146 virages sur 162.
+- ⚠️ Banc d'essai : 8 tours sur 95 ont des positions fausses (4 de Spa à 7 003 m sont un tracé artificiel, 2 de Spa et 2 d'Imola ne suivent pas la distance). L'« ancien Spa » noté le 23/12 n'existe pas. Scores par circuit inchangés ; comparaisons d'entrées 42 au lieu de 46, toujours 0 erreur.
+- ⚠️ Sans numéro officiel à 80 m, la voix garde le numéro de détection : 7 cas sur 556 où il désigne un autre endroit (Lusail, Daytona). Simulé, pas entendu en jeu.
+- ⚠️ Circuits sans fiche : en télémétrie, les numéros viennent du GPS du tour affiché et peuvent changer d'un tour à l'autre (Paul Ricard 3A : 8 ou 9 virages).
+- 📋 À placer : Interlagos 13 et 14, Lusail 11 (assez marqués sur les tours du banc).
+
+**Prochaine étape** : si Cris est d'accord, nettoyer le banc puis faire l'étape 2 (carte des virages par circuit), en commençant par la page Télémétrie.
+
+### 2026-12-26 (livrées V4) — V4 pilote de la BMW M4 LMGT3 et de la Porsche 911 LMGT3 R 2026
+
+- ✅ Demande de Cris : « Prépare la V4 ». Archivées hors dépôt (`docs/prive/livrees/<voiture>/versions/v4-2026-12-26/`), moteur commun dans `docs/prive/livrees/_v4/`. Versions précédentes gardées ; rien copié dans le jeu.
+- ✅ Dessin : une grande ligne à double filet, plus de bleu nuit, logo agrandi sur la porte de la BMW, supports d'aileron en carbone. Personnages retirés des flancs (Cris : « c'est moche les persos comme ça ») ; Derek et Nina restent par leur prénom et leur couleur. Vitres laissées en verre noir (Cris : « ne colore pas les vitres non plus »).
+- ❌ Corrigé : les vues de côté et de dessus étaient mélangées texel par texel (écart de 0,6 % de la longueur sur les ailes arrière, 0,01 % après) ; bords lissés.
+- ✅ Contrôle automatique (logos, plaques officielles, fichiers) : les deux voitures passent ; un logo masqué exprès est refusé.
+- ⚠️ Rien vu en jeu. La carte à 5 matières est en option, à essayer à part.
+
+**Prochaine étape** : juger les deux V4 en jeu, puis la carte à 5 matières, avant d'étendre aux 54 autres. Pour l'app, inchangée.
+
+### 2026-12-26 (livrées) — Analyse des 56 livrées aux couleurs de l'app, rien modifié
+
+- ✅ Demande de Cris : « analyse et propose des améliorations pour rendre les livrées très pro ». Planches des 56 voitures, scripts, cartes des matières et captures du jeu relus. Aucune livrée changée.
+- ⚠️ Défauts vus : personnages masqués par des plaques ou du carbone (Porsche 911, Aston Vantage) ; logo coupé (« STATS » seul sur l'aile des Porsche) ; taches sur les capots moteur de plusieurs prototypes ; bords dessinés sans lissage ; 3 matières utilisées sur 5.
+- 📋 Proposé : corriger le placement et le lissage, simplifier le dessin, ajouter des finitions, valider sur deux voitures pilotes avant les 56.
+
+**Prochaine étape** : si Cris est d'accord, V4 pilote sur la BMW M4 LMGT3 et la Porsche 911 LMGT3 R 2026, à juger en jeu. Pour l'app, inchangée (quatre phrases mal comprises, essai du chargement Ollama).
+
+### 2026-12-26 (phrases) — Quatre phrases mal comprises corrigées, dans les neuf langues
+
+- ✅ Demande de Cris : « Corrige-les » (les quatre phrases de l'entrée « veille » ci-dessous). Mesuré avant : le défaut touchait presque toutes les langues, pas seulement le français.
+- ❌ Corrigé, `pitWindow.ts` : « encore 2 tours et je box » (tour dit avant le verbe) retient le tour, compté comme « dans 2 tours ». Un refus ou « il reste 2 tours » ne prévoit rien.
+- ❌ Corrigé, `pitRequest.ts` : un ressenti (« le train avant flotte », « the front left is locking ») ne commande plus de pneus ; « je box, l'avant glisse » garde l'arrêt seul. « 47 pour cent ça suffit pour 20 minutes ? » n'est plus un ordre ; « mets 40 litres, ça suffit pour finir » en reste un.
+- ❌ Corrigé, `router.ts` : « annonce seulement les voitures à côté » n'est plus la question « quelqu'un à côté ? ».
+- ⚠️ Ces ressentis, la plupart des questions de quantité et ce réglage du spotter n'ont pas de réponse locale : l'IA répond si elle est configurée, sinon l'ingénieur dit qu'il n'a pas compris.
+- ⚠️ « 40 litres ça suffit », sans « pour… », reste un ordre (relu avant d'être écrit).
+- ✅ Tests `phrases2612.suite.ts` ; `npm test` 36 976 / 0, typage et lint OK. `test:regressions` : 8 réponses changées, toutes voulues (« l'avant bloque → reculer la répartition » donnait un changement de pneus). Rien essayé en jeu.
+- ✅ Changelog 1.2.2 : ligne « Je rentre au tour 17 » complétée (pas de ligne en plus, thème déjà à 4).
+
+**Prochaine étape** : essayer ces phrases à la voix en jeu ; puis donner une réponse locale chiffrée à « 47 % ça suffit pour 20 minutes ? » et « mes pneus tiennent jusqu'au bout ? ». L'essai du chargement Ollama en vrai reste à faire.
+
+### 2026-12-26 (veille) — Phrases posées au routeur de l'ingénieur, rien modifié
+
+- ✅ 45 phrases françaises posées à `route()` et `parsePitOrder()`. Détail dans les notes privées (`docs/prive/analyses/`). Aucun code changé, rien essayé en jeu.
+- ⚠️ Quatre phrases mal comprises : « encore 2 tours et je box » → arrêt demandé, les 2 tours perdus (« je box dans 2 tours » est bon) ; « le train avant flotte » → ordre de changer les pneus avant ; « 47 pour cent ça suffit pour 20 minutes ? » → ordre de 47 % d'essence ; « annonce seulement les voitures à côté » → question sur les voitures à côté.
+- 📋 Une vingtaine de phrases courantes sans réponse locale (« je peux le rattraper ? », « mes pneus tiennent jusqu'au bout ? », « combien de minutes tient mon essence ? », « spotter moins bavard »).
+
+**Prochaine étape** : corriger les quatre phrases mal comprises si Cris est d'accord ; sinon inchangée (essai du chargement Ollama en vrai).
+
 ### 2026-12-26 (Discord) — Lien Discord de l'app corrigé
 
 - ❌ Corrigé (signalé par Cris) : `src/lib/links.ts` pointait vers une autre invitation que le site, le README et les annonces. `DISCORD_URL` = `https://discord.gg/G9ng9GdvSU`, utilisé par le pied de page et la fenêtre des nouveautés.

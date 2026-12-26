@@ -27,7 +27,9 @@ import { radioHabitIntent, type RadioHabitIntent } from "./radioHabits";
 import { parseAlarm } from "./alarm";
 import { isRadioCheck, isThanks } from "./courtesy";
 import { announcesLaterStop, withoutLapMention } from "./pitWindow";
-import { OPINION, asksAbout, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
+import { parseEnough } from "./enough";
+import { parseFeel } from "./carFeel";
+import { OPINION, asksAbout, asksEnough, dropCorrections, lexOf, notAnOrder, orderSize, parsePitOrder, type PitOrder } from "./pitRequest";
 import { parseCornerCommand } from "./cornerMute";
 import { latinize } from "@/lib/latinize";
 import { foldNumbers, type RouteLex, type SlavicLex, type WatchLex } from "./router.slavic";
@@ -68,6 +70,12 @@ export type AnswerIntent =
   | "coachMore"
   | "spotterOn"
   | "spotterStart"
+  // « Annonce seulement les voitures à côté » : les autres annonces de trafic se taisent.
+  | "spotterSides"
+  // « 40 litres, ça suffit ? » : autonomie de la quantité citée (`enough.ts`).
+  | "fuelEnough"
+  // « Le train avant flotte » : ressenti comparé aux mesures (`carFeel.ts`).
+  | "carFeel"
   // « J'ai des dégâts ? » : point des dégâts connus du jeu.
   | "damage"
   // « Combien de temps pour réparer ? » : durée prévue du prochain arrêt (menu des stands).
@@ -151,6 +159,7 @@ export const RADIO_COMMANDS = new Set<AnswerIntent>([
   "coachLess",
   "coachMore",
   "spotterStart",
+  "spotterSides",
 ]);
 
 export interface Entities {
@@ -1498,6 +1507,35 @@ const SIDE_WHO_FIRST = new Set(["qui", "who", "whos", "quien", "wer", "chi", "qu
 /** « Wie » : « qui » en néerlandais, mais « comment » en allemand. */
 const asksWho = (word: string, lang: string) => SIDE_WHO_FIRST.has(word) || (word === "wie" && lng(lang) === "nl");
 
+/** « Annonce seulement les voitures à côté » : verbe d'annonce ET limite → réglage du spotter. */
+const SIDE_TELL =
+  / (annonce\w*|signale\w*|dis|parle|previens|avertis|call|calling|tell|telling|announce|announcing|warn|report|reporting|avis[ae]\w*|anunci[ae]\w*|dime|habla|sag|sage|melde|meld|warne|annuncia\w*|avvisa\w*|dimmi|segnala\w*|fala|diga|zeg|waarschuw|mow|zglaszaj|govori|soobschay) /;
+const SIDE_LIMIT =
+  / (seulement|uniquement|juste|que les|plus les|plus des|only|just|stop|no more|don t|solo|solamente|nur|keine|soltanto|so os|so carros|apenas|somente|alleen|enkel|geen|tylko|tolko) /;
+/** La phrase demande bien si quelqu'un est là (« dis-moi juste si j'ai une voiture à côté »). */
+const SIDE_ASKS =
+  / (si|s il|y a|quelqu 1|quelqu un|j ai|if|whether|is there|there s|anyone|anybody|someone|somebody|hay|alguien|tengo|ob|jemand|se|c e|qualcuno|tem|alguem|als|iemand|czy|ktos|est li|kto to) /;
+/** « N'annonce plus les voitures à côté » : le spotter se tait. */
+const SIDE_STOP =
+  / (plus (?:les|des|de)|stop|no more|don t|keine|nicht|geen|niet|no (?:me|anuncies|avises|digas)|non|nao|pare|nie|ne (?:govori|soobschay|nazyvay)) /;
+const SIDE_STOP_NOT = / (seulement|uniquement|que les|only|just|solo|solamente|nur|soltanto|apenas|somente|alleen|enkel|tylko|tolko) /;
+/** « Spotter seulement pour les voitures à côté ». */
+const SPOTTER_LIMIT = / spotter\w* (?:seulement|uniquement|only|solo|solamente|nur|soltanto|so|apenas|somente|alleen|enkel|tylko|tolko) /;
+
+/** « pour 20 tours », « for 45 minutes » : la distance que lit `fuelHorizonLaps`. */
+const FUEL_HORIZON = / (?:pour|for|para|fur|per|durante) \d{1,3} ?(?:tours?|laps?|vueltas?|runden?|giri|giro|voltas?|min\w*|heures?|hours?|h|horas?|stunden?|ore) /;
+
+/** Réglage du spotter sur les voitures à côté : elles seules, ou plus du tout ; null si ce n'en est pas un. */
+export function sideSetting(norm: string, lang: string): "spotterSides" | "spotterOff" | null {
+  const rx = SIDE_RX[lng(lang)] ?? SIDE_RX.en;
+  const n = ` ${norm} `;
+  if (norm.split(" ").length > 10 || SIDE_ASKS.test(n) || !rx.side.test(n)) return null;
+  if (SPOTTER_LIMIT.test(n)) return "spotterSides";
+  if (!SIDE_TELL.test(n)) return null;
+  if (SIDE_STOP.test(n) && !SIDE_STOP_NOT.test(n)) return "spotterOff";
+  return SIDE_LIMIT.test(n) ? "spotterSides" : null;
+}
+
 /**
  * Question « quelqu'un à côté ? » : 2 à 9 mots, aucun chiffre dans la dictée, pas une
  * question d'identité (« qui… »), côté + présence ou tournure complète.
@@ -1509,6 +1547,7 @@ export function isSideCheck(raw: string, norm: string, lang: string): boolean {
   if (words.length < 2 || words.length > 9 || (asksWho(words[0], lang) && !rx.whoOk?.test(norm))) return false;
   const n = ` ${norm} `;
   if (rx.not.test(n)) return false;
+  if (SIDE_TELL.test(n) && SIDE_LIMIT.test(n) && !SIDE_ASKS.test(n)) return false;
   return rx.alone.test(n) || (rx.side.test(n) && rx.who.test(n));
 }
 
@@ -1619,6 +1658,8 @@ export const INTENT_HELP: Partial<Record<AnswerIntent, string>> = {
   adviseBias: "advice: move the brake bias forward or rearward (front vs rear lock-ups)",
   adviseMap: "advice: which engine map (fuel or energy margin)",
   adviseWheel: "advice: what to change on the steering wheel (TC, ABS, brake bias)",
+  fuelEnough: "is a quoted amount of fuel or energy (litres, percent) enough for N laps, N minutes or the finish",
+  carFeel: "advice: the driver describes the car (front floating, rear sliding): what is measured about it",
   whyLock: "advice: why I lock the wheels, which axle, which corner and what to change",
   canOvertake: "advice: can I overtake the car ahead (pace edge, gap, laps to catch)",
   undercut: "advice: undercut or overcut on the car ahead (fresh tyre gain vs warm-up and gap)",
@@ -1738,6 +1779,9 @@ export function route(text: string, lang: string): Route {
   if (isWatchRequest(norm, lang)) {
     return { ...empty, intent: "watch", candidates: ["watch"], watch: parseWatch(norm, entities, lang) };
   }
+  // « Annonce seulement les voitures à côté » : un réglage, pas une question.
+  const sides = sideSetting(norm, lang);
+  if (sides) return { ...empty, intent: sides, candidates: [sides] };
   // « J'ai quelqu'un à gauche ? » : sécurité, motif strict, avant tout le reste.
   if (isSideCheck(text, norm, lang)) return { ...empty, intent: "sideCheck", candidates: ["sideCheck"] };
   // Politesses entourées de mots d'adresse (« merci chef », « super, merci beaucoup »,
@@ -1768,8 +1812,19 @@ export function route(text: string, lang: string): Route {
   const cmd = isKnownQuestion(norm, lang) ? null : parsePitCommand(norm, lang);
   const pit = cmd !== "pitPlan" && writtenQuestion(text, norm, OWN[lng(lang)]) ? null : cmd;
   if (pit) return { ...empty, intent: pit, candidates: [pit] };
-  // « Combien d'énergie il reste à celui devant / à la 7 ? » : sa jauge, pas son écart.
   const nn = ` ${norm} `;
+  // « 47 %, ça suffit pour 20 minutes ? » : l'autonomie de la quantité citée.
+  if (asksEnough(norm) && parseEnough(norm)) return { ...empty, intent: "fuelEnough", candidates: ["fuelEnough"], guess: "fuelEnough" };
+  // « C'est assez pour 20 tours ? » : ce qu'il y a à bord, sur cette distance.
+  if (asksEnough(norm) && FUEL_HORIZON.test(nn) && !rx.tyreWord.test(nn) && !/ (freins?|brakes?|frenos?|bremsen|freni|freios?) /.test(nn))
+    return { ...empty, intent: "fuel", candidates: ["fuel"], guess: "fuel" };
+  // « Le train avant flotte » : un ressenti ; un blocage a déjà son diagnostic.
+  const feel = entities.carNo || entities.pos ? null : parseFeel(norm);
+  if (feel) {
+    const id = feel === "lock" ? "whyLock" : "carFeel";
+    return { ...empty, intent: id, candidates: [id], guess: id };
+  }
+  // « Combien d'énergie il reste à celui devant / à la 7 ? » : sa jauge, pas son écart.
   if (wx.energy.test(nn) && (entities.carNo || entities.pos || wx.ahead.test(nn) || wx.behind.test(nn) || wx.leader.test(nn)))
     return { ...empty, intent: "battery", candidates: ["battery"], guess: "battery" };
   // « L'usure des 4 pneus », phrase courte sur ma voiture : l'état des pneus, pas un changement.

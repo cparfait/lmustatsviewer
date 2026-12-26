@@ -9,14 +9,14 @@
  * en clair, pseudo nettoyé.
  */
 
-import type { LiveData, LiveStanding } from "@/lib/api";
+import type { LiveData, LiveStanding, SvmFile } from "@/lib/api";
 import type { Tr } from "@/i18n";
 import { buildAnswer, lapVoice } from "@/lib/spotter";
 import { TOPIC_WORDS, quietUntilLap, topicOf, untilEnd, untilFurtherNotice } from "./radioTopics";
 import { asksEveryTime, clampGap, onlyThisSession } from "./radioHabits";
 import { phonetic } from "@/lib/ai/knowledge/corner-names";
 import { damageReport } from "./crashReply";
-import { computeStrategy, finishVerdict, lapsBehindLeader, playerLapFraction, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
+import { computeStrategy, finishVerdict, lapsBehindLeader, paceLapTime, playerLapFraction, raceLapsLeft, stopLapsToCover } from "@/lib/strategy";
 import { engineer } from "./state";
 import { carNumber, classRank, radioClass, radioName } from "./text";
 import { pitWindow, saveAlternative, stopsNeeded } from "./pitWindow";
@@ -64,6 +64,9 @@ import { coachRecentDiagnostics } from "@/lib/coach/service";
 import { paceOf } from "./endgame";
 import { SIDE_ANSWER_KEYS, sideAnswer, sideClockS, sideReader } from "./sideCheck";
 import { gearboxFixed } from "./gearing";
+import { enoughVerdict, parseEnough } from "./enough";
+import { checkFeel, feelTyres, parseFeel } from "./carFeel";
+import { recommend } from "@/lib/setupAssistant";
 import { carTyres, type CarPickWhat } from "./carPick";
 import { fmtLimitPoints, trackLimitPoints } from "./penalties";
 import { compareSectors } from "./sectorDuel";
@@ -76,7 +79,7 @@ const clockS = () => (typeof performance !== "undefined" ? performance.now() : D
 /** Fenêtre de température « de travail » des pneus (°C, générique). */
 
 /** Questions auxquelles on répond avec la conso attendue (essais, communauté) tant que rien n'est mesuré. */
-const EXPECTED_INTENTS: ReadonlySet<string> = new Set(["fuel", "pitWindow", "stops", "extendStint", "tyreChange"]);
+const EXPECTED_INTENTS: ReadonlySet<string> = new Set(["fuel", "pitWindow", "stops", "extendStint", "tyreChange", "fuelEnough"]);
 
 export interface AnswerOpts {
   /** Interne : d'où vient la conso attendue posée sur la trame (`withExpected`). */
@@ -94,6 +97,8 @@ export interface AnswerOpts {
   pressureUnit?: PressureUnit;
   /** Boîte non réglable d'après le setup chargé (`.svm` lu) ; absent : selon la classe. */
   gearFixed?: boolean;
+  /** Setup chargé (`.svm` lu) : réglages possibles sur cette voiture. */
+  setup?: SvmFile | null;
   /** Langue de la question (« jusqu'à la fin »). */
   lang?: string;
 }
@@ -521,6 +526,59 @@ export function carPickAnswer(what: CarPickWhat, data: LiveData | null, no: stri
   if (!ty) return tv(t, "live.spCarTyresUnknown", { car: name, stops: car.num_pitstops });
   if (ty.laps == null) return tv(t, "live.spCarTyresChanged", { car: name, changed: ty.changed });
   return tv(t, "live.spCarTyres", { car: name, laps: ty.laps, changed: ty.changed });
+}
+
+/** « 47 %, ça suffit pour 20 minutes ? » : les tours que couvre la quantité, face au besoin. */
+function enoughText(d: LiveData, t: Tr, o: AnswerOpts): string {
+  const ask = parseEnough(o.norm ?? "");
+  if (!ask) return t("live.spNoData");
+  const me = meOf(d);
+  const strat = computeStrategy(d.session!, d.player!, d.telemetry, lapsBehindLeader(d), d.standings);
+  const hasEnergy = (d.extended?.virtual_energy ?? 0) > 0;
+  const v = enoughVerdict(ask, {
+    hasEnergy,
+    energyPerLap: energyPerLap(d),
+    fuelPerLap: d.telemetry?.fuel_consumption ?? 0,
+    capacityL: d.telemetry?.fuel_capacity ?? 0,
+    lapS: paceLapTime(me?.last_lap_time ?? 0, me?.best_lap_time ?? 0),
+    lapsToCover: strat?.lapsToCover ?? null,
+    reserveLaps: o.fuelReserveLaps,
+    finishMarginLaps: strat?.finishMarginLaps ?? 0,
+  });
+  if (v.verdict === "unknown") return o.expected || o.fewLaps ? t("live.spNoData") : tv(t, "live.spStintUnknown");
+  const litres = ask.unit === "litres";
+  const n = String(ask.value);
+  const q = t(litres ? "live.spEnoughL" : hasEnergy ? "live.spEnoughE" : "live.spEnoughT", { n });
+  const key = { yes: "live.spEnoughYes", no: "live.spEnoughNo", tight: "live.spEnoughTight", range: "live.spEnoughRange" }[v.verdict];
+  const parts = [tv(t, key, { what: q, laps: v.laps, need: "need" in v ? v.need : 0 })];
+  if (litres && hasEnergy) parts.push(t("live.pitReqEnergyPct"));
+  // « 40 litres, ça suffit », sans dire pour quoi : si c'était un ordre, la phrase à dire.
+  else if (ask.bare) parts.push(t(litres ? "live.spEnoughSayL" : "live.spEnoughSayPct", { n }));
+  return parts.join(". ");
+}
+
+/** « Le train avant flotte » : ce que les mesures en disent, les pneus de l'essieu, le réglage à essayer. */
+function feelText(d: LiveData, t: Tr, o: AnswerOpts): string {
+  const feel = parseFeel(o.norm ?? "");
+  if (!feel || feel === "lock") return t("live.spNoData");
+  const parts: string[] = [];
+  const c = checkFeel(feel, useChassisStore.getState().report);
+  const label = (s: string) => t(`setupAssistant.symptom.${s}`).split(" (")[0];
+  if (c.verdict === "seen") {
+    const s = c.symptom;
+    const phase = s.symptom === "understeer" || s.symptom === "oversteer" ? `, ${t(`setupAssistant.phase.${s.phase}`)}, ${t(`setupAssistant.regime.${s.regime}`)}` : "";
+    parts.push(tv(t, "live.spFeelSeen", { what: `${label(s.symptom)}${phase}` }));
+    if (s.driver) parts.push(t(`chassis.driver.${s.driver}`));
+  } else if (c.verdict === "clean") parts.push(tv(t, "live.spFeelClean", { laps: c.laps }));
+  const wet = wetTrack(d);
+  const tyres = feelTyres(feel, (d.telemetry?.wheels ?? []).map((w) => w.temp), tyreWindow(meOf(d)?.vehicle_class, wet));
+  if (tyres) parts.push(t(`live.spFeel${tyres.cold ? "Cold" : "Hot"}${tyres.front ? "Front" : "Rear"}`, { temp: tyres.temp }));
+  // Un réglage seulement si le défaut est mesuré, que le pilotage n'en est pas la cause et que les pneus sont bons.
+  if (c.verdict === "seen" && !c.symptom.driver && !tyres && o.setup) {
+    const r = recommend(o.setup, c.symptom.symptom, c.symptom.phase, c.symptom.regime).find((x) => !x.atLimit);
+    if (r) parts.push(t("live.spFeelTry", { what: `${t(`setupAssistant.lever.${r.lever}`)}, ${t(r.dir > 0 ? "setupAssistant.up" : "setupAssistant.down")}` }));
+  }
+  return parts.length ? parts.join(". ") : tv(t, "live.spFeelUnknown");
 }
 
 /** Sous ce nombre de tours mesurés, une réponse de conso ou d'arrêt dit qu'elle peut bouger. */
@@ -1008,6 +1066,11 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
       return aidLine(t, intent === "adviseTc" ? "Tc" : "Abs", a) ?? tv(t, "live.spAidUnknown");
     }
 
+    case "fuelEnough":
+      return enoughText(d, t, o);
+    case "carFeel":
+      return feelText(d, t, o);
+
     case "adviseBias": {
       const rear = d.telemetry?.rear_brake_bias ?? null;
       return biasLine(t, biasAdvice(electronics(), rear)) ?? tv(t, "live.spAidUnknown");
@@ -1299,6 +1362,9 @@ export function answerIntent(intent: AnswerIntent, data: LiveData | null, t: Tr,
     case "spotterStart":
       engineer.spotterMode = "start";
       return t("live.aSpotterStart");
+    case "spotterSides":
+      engineer.spotterMode = "sides";
+      return t("live.aSpotterSides");
     case "thanks":
       return tv(t, "live.spThanks");
     case "radioCheck":

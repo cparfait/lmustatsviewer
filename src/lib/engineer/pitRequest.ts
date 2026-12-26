@@ -15,6 +15,7 @@
  * `pitRequest.nl.ts`).
  */
 
+import { QUANTITY } from "./enough";
 import { gallonsAsLitres, spokenLitres } from "./gallons";
 import { PIT_NL } from "./pitRequest.nl";
 import { PIT_PL } from "./pitRequest.pl";
@@ -706,10 +707,35 @@ const WEAR = /(^| )(usure|uses|wear|worn|desgaste|desgastados?|gastos?|verschlei
 const SWAP =
   /(^| )(change|changer|changez|mets|mettre|monte|remplace|replace|fit|put|swap|cambia|cambiar|pon|poner|monta|montar|wechsel|wechsle|wechseln|montier|montiere|aufziehen|cambiare|metti|troca|trocar|coloca|colocar|bota|poe|pomenya[yt]\w*|menya[yt]\w*|smeni|smenit|zameni|postavit?|stav|zmien|zmienic|wymien|wymienic|zaloz|zalozyc|wissel|wisselen|vervang|vervangen|monteer|zet|doe)( |$)/;
 
-/** Question d'avis ou d'usure : les mots de pneus n'y commandent rien. */
-export function asksAbout(norm: string): boolean {
-  return OPINION.test(norm) || (WEAR.test(norm) && !SWAP.test(norm));
+/** « … suffit pour 20 minutes ? », « enough to finish », « reichen 40 Liter ? ». */
+const SUFFICE =
+  "(?:suffit|suffisent|suffira|suffiront|suffirait|suffisante?s?|(?:c est|est ce|ce sera) assez|enough|sufficient|bastan?|bastara|bastano|bastera|sufficient[ei]|suficientes?|chegam?|reicht|reichen|genug|genoeg|wystarcz\\w+|starczy|khvatit)";
+const ENOUGH = new RegExp(
+  `(^| )${SUFFICE} (?:pour|for|to|until|till|para|pra|ate|hasta|fur|bis|um|per|fino|voor|tot|om|na|do) |^(?:is|are|will|would|sind|ist|reichen|reicht|suffit|suffisent) .*${SUFFICE}( |$)|^(?:reichen|reicht) |^(?:will|would|does|do|can) .* last( |$)`,
+);
+/** « 40 litres, ça suffit », « 47 Prozent, reicht das? » : une quantité et « assez », sans verbe de plein. */
+const ENOUGH_WORD = new RegExp(`(^| )(?:${SUFFICE}|assez|abbastanza|bastante)( |$)`);
+/** Quantité demandée : « mets 40 litres, ça suffit pour finir » reste un ordre. */
+const FILL_UP =
+  /(^| )(mettez|remets|ajoute|ajoutes|ajouter|rajoute|rajoutes|fais|remplis|verse|donne|je veux|add|fill|give|i want|i need|anade|echa|llena|dame|quiero|tank|tanke|tanken|nachtanken|auffullen|ich will|ich brauche|mettere|aggiungi|fai|dammi|voglio|bota|adiciona|enche|abastece|quero|gooi|vul|vullen|bijvullen|geef|ik wil|zatankuj|tankuj|tankujemy|wlej|dolej|nalej|zalej|dodaj|daj|chce|zapravl?\w*|zale[iy]\w*|dole[iy]\w*|nale[iy]\w*|dobav\w*|dai|davai|khochu)( |$)/;
+
+/** « 47 pour cent, ça suffit pour 20 minutes ? » : une question sur la quantité, pas un ordre. */
+export function asksEnough(norm: string): boolean {
+  return (ENOUGH.test(norm) || (QUANTITY.test(norm) && ENOUGH_WORD.test(norm))) && /\d/.test(norm) && !FILL_UP.test(norm) && !SWAP.test(norm);
 }
+
+/** Question d'avis, d'usure ou de quantité : les mots de pneus et d'essence n'y commandent rien. */
+export function asksAbout(norm: string): boolean {
+  return OPINION.test(norm) || (WEAR.test(norm) && !SWAP.test(norm)) || asksEnough(norm);
+}
+
+/** Ressenti du pilote (« le train avant flotte », « the rear is sliding »). Russe, polonais, néerlandais : `STATE`. */
+const FEELING =
+  /(^| )(flotte|flottent|glisse|glissent|decroche|decrochent|derape|derapent|bloque|bloquent|vibre|vibrent|sautille|rebondit|instable|nerveux|nerveuse|chasse|sous vire|survire|floats?|floating|slides?|sliding|slips?|slipping|locks?|locking|locked|loose|unstable|bounc(?:es|ing)|vibrat(?:es|ing)|washing|understeer\w*|oversteer\w*|flotan?|deslizan?|resbalan?|patinan?|bloquean?|suelt[oa]s?|inestable|vibran?|rebotan?|schwimmt|schwimmen|rutscht|rutschen|bricht|blockiert|blockieren|instabil|vibriert|vibrieren|galleggia|galleggiano|scivola|scivolano|slitta|slittano|blocca|bloccano|vibrano|saltella|instabile|flutua\w*|deslizando|escorrega\w*|trava|travam|travando|bloqueiam?|instavel|solt[oa]s?|quica\w*)( |$)/;
+/** Des pneus demandés sans verbe de `SWAP` (« pneus neufs, ça glisse », « passe en durs »). */
+const WANTS_TYRES = /(^| )(neufs?|nouveaux|passe|passer|chausse|new|fresh|nuev[oa]s|neue[nr]?|nuov[aeio]|nov[oa]s)( |$)/;
+/** La phrase décrit le comportement de la voiture : l'essieu cité n'est pas à changer. */
+const feels = (norm: string): boolean => FEELING.test(norm) && !SWAP.test(norm) && !WANTS_TYRES.test(norm);
 
 /** La phrase n'est pas un ordre (question, condition, constat, autre pilote). */
 export function notAnOrder(norm: string, lang: string): boolean {
@@ -891,7 +917,8 @@ export function parsePitOrder(rawNorm: string, lang: string): PitOrder | null {
   const leftAt = lastAt(sides, L.left);
   const rightAt = lastAt(sides, L.right);
   const where = Math.max(frontAt, rearAt, leftAt, rightAt);
-  const tyreTalk = changeAt >= 0 || ((where >= 0 || wheels.length > 0) && keepAt < 0);
+  // « Le train avant flotte » : un ressenti, pas des pneus à changer.
+  const tyreTalk = !feels(norm) && (changeAt >= 0 || ((where >= 0 || wheels.length > 0) && keepAt < 0));
   if ((keepAt >= 0 && keepAt >= changeAt) || (negChange && changeAt < 0)) order.tyres = { kind: "keep", axle: "all" };
   else if (tyreTalk) {
     const axle: TyreOrder["axle"] =

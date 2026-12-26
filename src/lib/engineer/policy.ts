@@ -80,6 +80,8 @@ export interface PolicyCtx {
   qualiFlying?: boolean;
   /** Course, tour de sortie après mon arrêt : le pilote chauffe et rejoint, le confort attend. */
   raceOutLap?: boolean;
+  /** « Annonce seulement les voitures à côté » : les autres annonces de trafic se taisent. */
+  sidesOnly?: boolean;
   /** Voiture hors d'état de se battre (gros dégâts, `crippled.ts`) : l'essentiel seul. */
   crippled?: boolean;
 }
@@ -419,7 +421,7 @@ export class RadioPolicy {
     // Un incident = un constat + un bilan : au-delà, ses annonces non critiques se taisent.
     if (this.incidentCapped(c, ctx)) return false;
     // Le préavis de trafic est la seule famille « sécurité » que le pilote peut couper.
-    if (c.prio !== "critical" && starts(c.key, TOPIC_KEYS.traffic) && this.topicMuted(c.key, ctx.lap)) return false;
+    if (c.prio !== "critical" && starts(c.key, TOPIC_KEYS.traffic) && (ctx.sidesOnly || this.topicMuted(c.key, ctx.lap))) return false;
     if (cls === "safety") return true;
 
     // 1. Régime choisi par le pilote, puis sujets coupés à la voix.

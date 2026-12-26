@@ -94,6 +94,20 @@ const IN_LAPS = `(?:dans|in|en|dentro de|tra|fra|em|daqui a|over|za|cherez) (\\d
 /** « Au tour N » : « lap 17 » ou « 17e tour ». */
 const AT_LAP = `(?:${LAP_WORD} \\d{1,3}|\\d{1,3} ?${ORD} ${LAP_WORD})`;
 
+/** « Encore N tours, puis… » (« 2 more laps then », « noch 2 Runden, dann ») : le nombre est capturé. */
+const MORE_BEFORE = "(?:encore|another|otr[ao]s?|noch|ancora|altr[io]|mais|nog|jeszcze|esche)";
+const MORE_AFTER = "(?:more|further|de plus|mas|mais|altr[io]|in piu|meer|extra)";
+const THEN = "(?:et|puis|ensuite|apres|and|then|after that|y|luego|despues|und|dann|danach|e|poi|depois|en|dan|daarna|i|a|potem|potom|zatem)";
+const LAPS_THEN =
+  `(?:${MORE_BEFORE} (\\d{1,2}) (?:${MORE_AFTER} )?${LAP_WORD}|(\\d{1,2}) ${MORE_AFTER} ${LAP_WORD}|(\\d{1,2}) ${LAP_WORD} ${MORE_AFTER})(?: ${MORE_AFTER})?(?: ${THEN})+`;
+/** Verbe après « dann / dan » (sujet inversé) et « в боксы » : en plus de `LATER_STOP`. */
+const THEN_STOP: Record<string, string> = {
+  de: "(?:komme|kommen|boxe|boxen|stoppe|stoppen|gehe|gehen|fahre|fahren) (?:ich|wir)",
+  nl: "(?:kom|komen|ga|gaan|stop|stoppen|box|boxen|pit|pitten|duik) (?:ik|we)",
+  ru: "(?:v|na) (?:boksy|boks|pity|pit|pit stop)",
+  pl: "do (?:boksu|boksow|alei)",
+};
+
 /** Annonce d'un arrêt à un tour donné, par langue : le pilote parle de **lui** (début de phrase). */
 const LATER_STOP: Record<string, string> = {
   fr: "(?:je|on) (?:rentre|box|m arrete|s arrete|stoppe|passe au stand|fais (?:mon|un) arret)|box|arret|stop",
@@ -106,9 +120,13 @@ const LATER_STOP: Record<string, string> = {
   pl: "(?:zjezdzam|zjezdzamy|zjade|zjedziemy|wjezdzam|wjade|staje|jade do (?:boksu|boksow|alei)|boks|box|pit stop|postoj)",
   ru: "(?:ya )?(?:zaezzhayu|zaezzhaem|zaedu|zakhozhu|ostanovlyus|ostanavlivayus|(?:edu|idu|poedu) (?:v|na) (?:boksy|boks|pity|pit|pit stop)|boks|pit stop|pit)",
 };
-/** La phrase sans la mention du tour. */
+/** La phrase sans la mention du tour (« dan kom ik binnen » redevient « ik kom binnen », sinon lu comme une question). */
 export function withoutLapMention(norm: string): string {
-  return ` ${norm} `.replace(new RegExp(` (?:${IN_LAPS}|${AT_LAP})(?= )`), " ").replace(/\s+/g, " ").trim();
+  return ` ${norm} `
+    .replace(new RegExp(` ${LAPS_THEN} (?:(kom|komen|ga|gaan|stop|stoppen|box|boxen|pit|pitten|duik) (ik|we))?(?= |$)`), (_m, ...g: (string | undefined)[]) => (g[3] ? ` ${g[4]} ${g[3]}` : " "))
+    .replace(new RegExp(` (?:${IN_LAPS}|${AT_LAP})(?= )`), " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Refus ou retrait : « ik kom niet binnen in ronde 17 ». */
@@ -122,13 +140,19 @@ const LATER_NOT = / (?:pas|plus|not|don t|won t|no|nicht|kein|keinen|non|nao|nie
 export function announcesLaterStop(norm: string, lang: string): boolean {
   const verb = LATER_STOP[(lang || "en").slice(0, 2).toLowerCase()];
   if (!verb) return false;
+  // « Encore 2 tours et je box », « noch 2 Runden, dann komme ich rein » : le tour d'abord.
+  const own = THEN_STOP[(lang || "en").slice(0, 2).toLowerCase()];
+  const then = new RegExp(
+    `^(?:(?:ok|oke|okay|bon|donc|well|so|allora|dus|vale|gut|dobra|khorosho|(?:je|on) (?:fais|fait|roule)|(?:i|we) ?(?:ll)? (?:do|stay out)|faccio|facciamo|hago|faco|ich fahre|ik rij|ik doe) )?${LAPS_THEN} (?:${own ? `${own}|` : ""}${verb})(?= |$)`,
+  ).test(norm);
+  if (then) return !LATER_NOT.test(` ${norm} `);
   const m = new RegExp(`^(?:(?:ok|oke|okay|bon|donc|well|so|allora|dus|vale|gut|dobra|khorosho) )?(?:${verb})(?= )((?: \\S+){0,4}?) (?:${IN_LAPS}|${AT_LAP})(?= |$)`).exec(norm);
   return !!m && !LATER_NOT.test(` ${m[0]} `);
 }
 
 /**
  * Tour d'arrêt annoncé par le pilote (« je rentre au tour 17 », « au 17e tour »,
- * « dans 3 tours »), en numéro de tour absolu, ou null. `completedLaps` = tours
+ * « dans 3 tours », « encore 3 tours et je box »), en numéro de tour absolu, ou null. `completedLaps` = tours
  * bouclés : le tour en cours est `completedLaps + 1` ; « dans 1 tour » = le suivant.
  */
 export function plannedPitLap(norm: string, completedLaps: number): number | null {
@@ -136,6 +160,11 @@ export function plannedPitLap(norm: string, completedLaps: number): number | nul
   const rel = new RegExp(` ${IN_LAPS} `).exec(n);
   if (rel) {
     const k = Number(rel[1]);
+    return k > 0 ? completedLaps + 1 + k : null;
+  }
+  const then = new RegExp(` ${LAPS_THEN} `).exec(n);
+  if (then && !LATER_NOT.test(n)) {
+    const k = Number(then[1] ?? then[2] ?? then[3]);
     return k > 0 ? completedLaps + 1 + k : null;
   }
   const abs = new RegExp(` ${LAP_WORD} (\\d{1,3}) `).exec(n) ?? new RegExp(` (\\d{1,3}) ?${ORD} ${LAP_WORD} `).exec(n);

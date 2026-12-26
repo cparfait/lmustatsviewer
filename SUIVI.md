@@ -159,6 +159,7 @@ Construire la **V3** de LMU Stats Viewer :
 | D-107 | Verdict d'un essai de réglage dit à la radio, hors course, avec l'effet mesuré sur la voiture (2026-12-19) | [D-107-verdict-essai-de-reglage.md](docs/decisions/D-107-verdict-essai-de-reglage.md) |
 | D-108 | Niveau OhneSpeed : la feuille OhneSpeed par défaut, la base communautaire au choix (2026-12-19) | [D-108-niveau-ohnespeed-sur-la-feuille.md](docs/decisions/D-108-niveau-ohnespeed-sur-la-feuille.md) |
 | D-109 | Course au temps : les arrêts à venir du leader et du joueur sont déduits du temps restant (2026-12-22) | [D-109-arrets-a-venir-course-au-temps.md](docs/decisions/D-109-arrets-a-venir-course-au-temps.md) |
+| D-110 | Supertonic 3 essayé et écarté : Derek sous Piper reste la voix (2026-12-26) | [D-110-supertonic-3-ecarte.md](docs/decisions/D-110-supertonic-3-ecarte.md) |
 
 ---
 

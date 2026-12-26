@@ -111,7 +111,7 @@ class EngineerState {
   pitstops = 0;
   /** Régimes radio posés à la voix, phases de course, budgets. */
   /** Spotter de proximité réglé à la voix : actif, coupé, ou seulement au départ (1er tour). */
-  spotterMode: "on" | "off" | "start" = "on";
+  spotterMode: "on" | "off" | "start" | "sides" = "on";
   policy = new RadioPolicy(typeof window !== "undefined" ? window.localStorage : null);
   /** Voiture hors d'état de se battre après de gros dégâts (trafic et spotter se taisent). */
   cripple = new CrippleWatch();

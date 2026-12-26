@@ -83,6 +83,7 @@ import { run as runCornerBench } from "./suites/cornerBench.suite";
 import { run as runSetupTrial } from "./suites/setupTrial.suite";
 import { run as runRaceSim } from "./suites/raceSim.suite";
 import { run as runAudit2212 } from "./suites/audit2212.suite";
+import { run as runPhrases2612 } from "./suites/phrases2612.suite";
 
 runPure();
 runAuditCalc();
@@ -91,6 +92,7 @@ runCornerBench();
 runSetupTrial();
 runRaceSim();
 runAudit2212();
+runPhrases2612();
 runCoach();
 runLine();
 runSpotter();

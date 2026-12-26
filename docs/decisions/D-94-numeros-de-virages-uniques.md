@@ -24,6 +24,8 @@ pour tous les circuits », « valide avant ».
    officiels : ses noms (`CORNER_LANDMARKS`) se posent sur les virages comptés dans l'ordre du tour.
    **Référence : l'endurance (WEC, IMSA), pas la F1** (Cris, 2026-12-18). Dossier de presse WEC 2026 : même
    nombre de virages que nous, sauf Spa (20, total sans carte ; 19 pour le briefing des 24 Heures et la FIA).
+   **Précisé le 2026-12-26 (Cris)** : seulement les courses compatibles avec le jeu, « pas de F1 ou autre ». Les fiches
+   qui ne citent que la F1 ou l'IndyCar restent en place, leur source est à remplacer.
 8. **Questions par nom ou par numéro** : `citedCorner` (`cornerMute.ts`) ramène « Tosa » et « virage 7 » au même
    endroit, en neuf langues. « Où je perds » répond pour ce virage ; les autres questions passent à l'IA avec le
    virage et la mesure du coach. Un nom d'un autre circuit est ignoré.

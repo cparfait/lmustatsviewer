@@ -533,7 +533,8 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
     // Réglé à la voix : coupé, ou seulement au départ (jusqu'à la fin du 1er tour).
     if (engineer.spotterMode === "off") return;
     // Type « Trafic et spotter » coupé dans le menu des annonces (ou à la voix).
-    if (engineer.policy.mutedTopicList().includes("traffic")) return;
+    // « Annonce seulement les voitures à côté » le rouvre : le pilote vient de le demander.
+    if (engineer.spotterMode !== "sides" && engineer.policy.mutedTopicList().includes("traffic")) return;
     if (engineer.spotterMode === "start" && (data.player?.total_laps ?? 0) >= 1) return;
     // Course avant le drapeau vert (grille, tour de formation, décompte) : voitures
     // côte à côte en file, rien à signaler ; le spotter reprend au vert.
@@ -2989,6 +2990,7 @@ export function useVoiceCallouts(data: LiveData | null, enabled: boolean, lang: 
       budgets: !full && budgets,
       // Qualif : tour lancé (ni stands, ni tour de sortie, la ligne passée de 400 m).
       crippled: engineer.cripple.active,
+      sidesOnly: engineer.spotterMode === "sides",
       raceOutLap: isRace && !inPits && outLap.current,
       qualiFlying: qualiFlyingLap({
         session: sc.session,

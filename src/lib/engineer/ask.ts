@@ -125,7 +125,7 @@ import { coachNotes, notesBlock, parseNoteCommand, spokenNotes, type NoteCommand
 import { fillSlots, hasSlots, slotsBlock, slotValues } from "@/lib/ai/voiceSlots";
 import { gearboxFixed } from "@/lib/engineer/gearing";
 import { carNumber, radioClass } from "@/lib/engineer/text";
-import { setups as setupsApi, type SetupEntry } from "@/lib/api";
+import { setups as setupsApi, type SetupEntry, type SvmFile } from "@/lib/api";
 import { findLoadedEntry, loadedSetup } from "@/lib/loadedSetup";
 import { svmOfEntry } from "@/lib/setupNotches";
 import { onSpeechEvent } from "@/lib/voice";
@@ -136,17 +136,19 @@ onSpeechEvent((e) => {
   if (e.type === "start") spokenHistory.add(e.text, Date.now());
 });
 
-/**
- * Boîte non réglable d'après le setup chargé (fichier `.svm` relu), sinon `undefined`
- * (la classe décide alors, `gearboxFixed`). Jamais d'erreur : hors jeu, rien n'est lu.
- */
-async function loadedGearFixed(data: LiveData | null): Promise<boolean | undefined> {
+/** Setup chargé (fichier `.svm` relu), sinon null. Jamais d'erreur : hors jeu, rien n'est lu. */
+async function loadedSvm(data: LiveData | null): Promise<SvmFile | null> {
   const loaded = loadedSetup(data?.rest)?.setup;
-  if (!loaded?.folder) return undefined;
+  if (!loaded?.folder) return null;
   const all = await setupsApi.entries().catch(() => [] as SetupEntry[]);
   const entry = Array.isArray(all) ? findLoadedEntry(all, loaded) : null;
-  if (!entry) return undefined;
-  const svm = (await setupsApi.getContent(entry.id).catch(() => null)) ?? svmOfEntry(entry);
+  if (!entry) return null;
+  return (await setupsApi.getContent(entry.id).catch(() => null)) ?? svmOfEntry(entry);
+}
+
+/** Boîte non réglable d'après le setup chargé, sinon `undefined` (la classe décide alors, `gearboxFixed`). */
+async function loadedGearFixed(data: LiveData | null): Promise<boolean | undefined> {
+  const svm = await loadedSvm(data);
   if (!svm) return undefined;
   const me = data?.standings.find((s) => s.is_player);
   return gearboxFixed(radioClass(me?.vehicle_class ?? ""), svm);
@@ -666,6 +668,8 @@ What the driver said: "${free}"`,
 
   // Boîte de vitesses : le setup lu dit si les rapports sont réglables.
   if ((r.intent === "gearing" || r.guess === "gearing") && data) opts.gearFixed = await loadedGearFixed(data);
+  // Ressenti : le réglage à essayer dépend de ce que le setup chargé permet.
+  if (r.intent === "carFeel" && data) opts.setup = await loadedSvm(data);
 
   // « Répète ce que tu as dit sur les pneus » : la phrase dite la plus récente sur ce
   // sujet (10 min), jamais inventée. « Répète » seul garde son chemin (dernière phrase).

@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { ai, isTauri } from "@/lib/api";
 import { getProvider } from "@/lib/ai/providers";
-import { findOllamaModel, ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
+import { findOllamaModel, ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { useModelList } from "@/lib/ai/useModelList";
 import { AiModelPicker } from "@/components/AiModelPicker";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ export function CoachModelStatus({ onOpenConfig }: { onOpenConfig?: () => void }
 
   const load = () => {
     setLoading(true);
-    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model, keep_alive: "10m" })
+    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaLoadBody(model))
       .then(() => setInMemory(true))
       .catch(() => setInMemory(false))
       .finally(() => setLoading(false));

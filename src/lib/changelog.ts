@@ -271,12 +271,12 @@ export const CHANGELOG: ChangelogEntry[] = [
           {
             theme: "coach",
             text: {
-              en: "AI Coach: a refused, empty or cut answer now gives a clear message.",
-              fr: "Coach IA : une réponse refusée, vide ou coupée donne maintenant un message clair.",
-              es: "Coach IA: una respuesta rechazada, vacía o cortada da ahora un mensaje claro.",
-              de: "KI-Coach: Eine verweigerte, leere oder abgeschnittene Antwort ergibt jetzt eine klare Meldung.",
-              it: "Coach IA: una risposta rifiutata, vuota o tagliata ora dà un messaggio chiaro.",
-              pt: "Coach IA: uma resposta recusada, vazia ou cortada agora dá uma mensagem clara.",
+              en: "AI Coach: a local model (Ollama) loads when the app starts and stays ready during your session. A refused, empty or cut answer gives a clear message.",
+              fr: "Coach IA : un modèle local (Ollama) se charge au lancement de l'app et reste prêt pendant la séance. Une réponse refusée, vide ou coupée donne un message clair.",
+              es: "Coach IA: un modelo local (Ollama) se carga al abrir la app y sigue listo durante la sesión. Una respuesta rechazada, vacía o cortada da un mensaje claro.",
+              de: "KI-Coach: Ein lokales Modell (Ollama) lädt beim App-Start und bleibt die Session über bereit. Verweigerte, leere oder abgeschnittene Antworten melden sich klar.",
+              it: "Coach IA: un modello locale (Ollama) si carica all'avvio dell'app e resta pronto per la sessione. Una risposta rifiutata, vuota o tagliata dà un messaggio chiaro.",
+              pt: "Coach IA: um modelo local (Ollama) carrega ao abrir o app e fica pronto durante a sessão. Uma resposta recusada, vazia ou cortada dá uma mensagem clara.",
             },
           },
           {

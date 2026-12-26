@@ -57,6 +57,28 @@ export function setOllamaThink(on: boolean): void {
   think = on;
 }
 
+/** Fenêtre de contexte des prochains appels, chargement compris (voir `OLLAMA_NUM_CTX`). */
+export function ollamaNumCtx(): number {
+  return think ? OLLAMA_NUM_CTX_THINK : OLLAMA_NUM_CTX;
+}
+
+/**
+ * Durée pendant laquelle Ollama garde le modèle en mémoire après un appel. Sans
+ * elle, Ollama le retire après 5 min sans question : pendant un relais, le Coach IA
+ * repartait à froid (retour joueur, 2026-12-25). Envoyée au chargement **et** à
+ * chaque question, sinon la question suivante rabat le délai à 5 min.
+ */
+export const OLLAMA_KEEP_ALIVE = "2h";
+
+/**
+ * Corps du chargement sans génération (`/api/generate` sans prompt). Même fenêtre
+ * de contexte que les questions : avec la fenêtre par défaut, Ollama rechargeait le
+ * modèle à la première question.
+ */
+export function ollamaLoadBody(model: string) {
+  return { model, keep_alive: OLLAMA_KEEP_ALIVE, options: { num_ctx: ollamaNumCtx() } };
+}
+
 /** Modèles actuellement en mémoire (`GET /api/ps`). */
 export const ollamaLoadedUrl = () => `${base()}/api/ps`;
 /** Chargement d'un modèle sans rien générer (`POST /api/generate` sans prompt). */
@@ -119,13 +141,14 @@ export const ollamaProvider: AIProvider = {
       model,
       messages, // Ollama accepte le rôle "system" tel quel.
       stream,
+      keep_alive: OLLAMA_KEEP_ALIVE,
       // Option active : champ omis (et non `think: true`, refusé par les modèles
       // qui ne réfléchissent pas) → le modèle réfléchit s'il sait le faire.
       ...(reflect ? {} : { think: false }),
       ...(opts?.json ? { format: "json" } : {}),
       options: {
         num_predict: maxTokens + (reflect ? OLLAMA_THINK_HEADROOM : 1024),
-        num_ctx: think ? OLLAMA_NUM_CTX_THINK : OLLAMA_NUM_CTX,
+        num_ctx: ollamaNumCtx(),
         // JSON (audit) : température basse, des propositions stables d'un essai à l'autre.
         ...(opts?.json ? { temperature: 0.3 } : {}),
       },

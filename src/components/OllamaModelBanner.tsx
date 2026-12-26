@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ai, isTauri } from "@/lib/api";
-import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
+import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { useAppStore } from "@/stores/app";
 
 export function OllamaModelBanner({ busy = false }: { busy?: boolean }) {
@@ -44,7 +44,7 @@ export function OllamaModelBanner({ busy = false }: { busy?: boolean }) {
   if (!active || (loaded !== "no" && loaded !== "loading")) return null;
   const load = () => {
     setLoaded("loading");
-    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model, keep_alive: "10m" })
+    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaLoadBody(model))
       .then(() => setLoaded("yes"))
       .catch(() => setLoaded("no"));
   };

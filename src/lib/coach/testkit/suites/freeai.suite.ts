@@ -19,7 +19,16 @@ import {
 } from "@/lib/ai/providers/free";
 import { openaiProvider, openrouterProvider } from "@/lib/ai/providers/openai-compat";
 import { googleProvider } from "@/lib/ai/providers/google";
-import { findOllamaModel, OLLAMA_DEFAULT_PORT, ollamaProvider, parseOllamaPort, setOllamaPort } from "@/lib/ai/providers/ollama";
+import {
+  findOllamaModel,
+  OLLAMA_DEFAULT_PORT,
+  OLLAMA_KEEP_ALIVE,
+  ollamaLoadBody,
+  ollamaProvider,
+  parseOllamaPort,
+  setOllamaPort,
+  setOllamaThink,
+} from "@/lib/ai/providers/ollama";
 import { friendlyError } from "@/lib/ai/coach";
 import { fetchModels } from "@/lib/ai/models";
 import { ai, config } from "@/lib/api";
@@ -65,6 +74,22 @@ export async function run(): Promise<void> {
   eq(findOllamaModel(installed, "gemma-4-26b-a4b-it"), undefined, "Ollama : ancien identifiant Google absent");
   eq(findOllamaModel(installed, "gemma4"), undefined, "Ollama : ne substitue pas un autre tag au tag latest");
   eq(ollamaProvider.parseModels({ models: [] }), [], "Ollama : catalogue vide valide");
+
+  // Retour joueur (2026-12-25) : le modèle repartait à froid pendant une séance.
+  type OllamaBody = { keep_alive?: string; options?: { num_ctx?: number } };
+  const msgs = [{ role: "user" as const, content: "x" }];
+  for (const th of [false, true]) {
+    setOllamaThink(th);
+    const load = ollamaLoadBody("gemma4:12b") as OllamaBody;
+    const ask = ollamaProvider.buildBody(msgs, "gemma4:12b", 1200) as OllamaBody;
+    const radio = ollamaProvider.buildBody(msgs, "gemma4:12b", 200, true) as OllamaBody;
+    const tag = th ? "réflexion" : "sans réflexion";
+    eq(load.options?.num_ctx, ask.options?.num_ctx, `Ollama (${tag}) : chargement et question, même fenêtre (pas de rechargement)`);
+    eq(radio.options?.num_ctx, ask.options?.num_ctx, `Ollama (${tag}) : radio et analyse, même fenêtre`);
+    eq(load.keep_alive, OLLAMA_KEEP_ALIVE, `Ollama (${tag}) : chargement gardé en mémoire`);
+    eq(ask.keep_alive, OLLAMA_KEEP_ALIVE, `Ollama (${tag}) : chaque question prolonge la garde`);
+  }
+  setOllamaThink(false);
 
   const { listModels } = ai;
   const { get: getConfig } = config;

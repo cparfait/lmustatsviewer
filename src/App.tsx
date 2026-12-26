@@ -26,6 +26,7 @@ import { fetchBenchmarks } from "@/lib/ohne_speed";
 import { useSpotter } from "@/lib/useSpotter";
 import { usePitLoss } from "@/lib/usePitLoss";
 import { useCommunityPriors } from "@/lib/useCommunityPriors";
+import { useOllamaPreload } from "@/lib/ai/useOllamaPreload";
 import { useRacePrep } from "@/lib/racePlan/useRacePrep";
 import { useLiveEvents } from "@/lib/useLiveEvents";
 import { useNeutralSetupCapture } from "@/lib/useNeutralSetupCapture";
@@ -126,6 +127,8 @@ export default function App() {
   // Benchmark automatique du temps perdu au stand (T13 #152) → alimente #151.
   usePitLoss();
   useCommunityPriors();
+  // Coach IA sur Ollama : modèle mis en mémoire au lancement.
+  useOllamaPreload();
   useUnitsSync();
   useRegieAutostart();
   useRegiePit();

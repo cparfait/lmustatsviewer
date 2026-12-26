@@ -3,6 +3,19 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-26 (Coach IA) — Modèle Ollama gardé en mémoire et chargé au lancement
+
+- ✅ Retour d'un joueur (Discord) : « pourquoi faut-il toujours charger le modèle Ollama, même dans la même séance ? ». Demande de Cris : « Oui, corrige-le ».
+- ❌ Corrigé, trois causes : (1) le chargement (`/api/generate`) partait sans `num_ctx`, avec la fenêtre par défaut d'Ollama, et la première question (16 384) forçait un rechargement ; (2) le chargement gardait le modèle 10 min, mais les questions n'envoyaient pas de `keep_alive`, donc 5 min par défaut ; (3) rien ne se chargeait au lancement.
+- ✅ `ollama.ts` : `ollamaNumCtx()`, `OLLAMA_KEEP_ALIVE = "2h"` envoyé au chargement et à chaque question, `ollamaLoadBody()` utilisé par les quatre chargements (Coach, bandeau, Configuration, `ensureOllamaModel`).
+- ✅ `useOllamaPreload.ts` (monté dans `App.tsx`) : 5 s après le lancement, modèle chargé en tâche de fond si le Coach IA est activé sur Ollama ; module du coach chargé à la demande.
+- ✅ Tests `ai.ollama` : même fenêtre au chargement, en question et à la radio, avec et sans réflexion ; `keep_alive` partout. Changelog 1.2.2 : ligne Coach IA complétée (pas de ligne en plus, thème déjà à 4).
+- ⚠️ Un `keep_alive` envoyé remplace le `OLLAMA_KEEP_ALIVE` réglé par le joueur (10 h pour BoothJoseph → 2 h). Le modèle occupe la mémoire vidéo pendant ce temps, à côté du jeu.
+- ⚠️ Pas essayé avec un vrai Ollama : vérifier dans `ollama ps` qu'il n'y a qu'un chargement et une expiration à 2 h.
+- 📋 Réponse au joueur rédigée (ingénieur coupé par défaut, plugin de mémoire partagée, touche « Talk »).
+
+**Prochaine étape** : essayer avec Ollama en vrai (`ollama ps` après le lancement puis après une question), puis envoyer la réponse au joueur.
+
 ### 2026-12-23 (virages) — Banc d'essai des virages, entrée bornée au virage précédent ; liste Télémétrie en cache
 
 - ✅ Demandes de Cris : « on va faire une étude de la gestion des virages pour optimiser pour ne pas recommencer tout le temps », puis « télécharge-les et commence l'étape 1 », « il faut comparer avec d'autres outils ». Étude (hors dépôt) : `C:\tmp\_DEV\LMU\ETUDE-GESTION-VIRAGES-2026-12-22.md` (une carte des virages par circuit, 5 étapes ; ici l'étape 1).
@@ -37,6 +50,15 @@
 - 📋 Gestion des virages : comparée à un autre logiciel, rien changé. À voir plus tard.
 
 📋 Prochaine étape : en jeu, vérifier un arrêt sous safety car, l'effet de la pression sur la température (C-09) et le seuil de patinage (M-02) ; sous Windows, `cargo test --lib` ; puis `npm run ai:bench` sur les modèles utilisés.
+
+### 2026-12-20 — Livrées : ECG central affiné (trait fin, 56 livrées)
+
+- ✅ Les 56 `design.py` passent de `heartbeat_long(4200, 420, WHITE, 60, beats=6)` à `heartbeat_long(4200, 260, WHITE, 10, beats=6)` : amplitude réduite et trait fin, comme une vraie trace de fréquence cardiaque.
+- ✅ 56 livrées rerendues ; archives v1 (v3 pour la BMW de base) synchronisées ; TGA/PNG et planches mis à jour ; LISEZMOI : SHA TGA et note « grand battement de cœur blanc fin » mis à jour ; planche récapitulative et comparaison avant/après BMW rafraîchies.
+- ⚠️ Le tracé reste sous les calques officiels : sur les coques dont le centre est officiel (Isotta chrome, Ligier aileron fixe non peint, une partie du toit BMW/Lambo/McLaren), il peut être masqué par endroits ; stickers/plaques officiels conservés.
+- ⏳ Innovative toujours en attente de l'archive Décalco (objectif bloqué).
+
+**Prochaine étape** : valider le rendu en jeu ou, si Cris le demande, repasser l'ECG par-dessus les calques officiels des coques concernées.
 
 ### 2026-12-20 — Livrées : bande centrale uniforme + gros ECG central (56 livrées)
 

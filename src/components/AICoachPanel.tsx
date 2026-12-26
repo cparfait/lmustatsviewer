@@ -40,7 +40,7 @@ import type { SessionDetail, TelemetryMeta, CoachNote } from "@/lib/api";
 import { fetchBenchmarks, findBenchmark, computeTier, OHNE_CLASS } from "@/lib/ohne_speed";
 import { formatTime } from "@/lib/utils";
 import { getProvider } from "@/lib/ai/providers";
-import { findOllamaModel, ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
+import { findOllamaModel, ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "@/lib/ai/providers/ollama";
 import { converseStream, friendlyError } from "@/lib/ai/coach";
 import { buildPostRaceContext } from "@/lib/ai/context/postrace-context";
 import { computeDebrief, debriefContextText } from "@/lib/debrief/compute";
@@ -366,7 +366,7 @@ export function CoachPanel({
   }, [isOllama, reach, checkLoaded]);
   const loadModel = () => {
     setLoaded("loading");
-    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model: aiModel, keep_alive: "10m" })
+    ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaLoadBody(aiModel))
       .then(() => setLoaded("yes"))
       .catch(() => setLoaded("no"));
   };

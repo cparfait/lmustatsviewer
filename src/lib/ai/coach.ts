@@ -15,7 +15,7 @@ import { languageLock, radioSystemPrompt, usesRadioPrompt, voiceUserMessage } fr
 import { stripThinking, ThinkingStreamFilter } from "./thinking";
 import { aiErrorKind, EMPTY, isRefusalReason, REFUSED } from "./errorKind";
 import { withFreeFallback, type AiTarget } from "./freeFallback";
-import { ollamaIsLoaded, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
+import { ollamaIsLoaded, ollamaLoadBody, ollamaLoadUrl, ollamaLoadedUrl } from "./providers/ollama";
 import { aiUnitMessages } from "./aiUnits";
 import { PIT_ORDER_AI_PROMPT } from "@/lib/engineer/pitRequest";
 
@@ -108,7 +108,7 @@ export async function ensureOllamaModel(provider: AIProvider, model: string): Pr
     try {
       const raw = await ai.listModels(ollamaLoadedUrl(), []);
       if (!ollamaIsLoaded(raw, model)) {
-        await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], { model, keep_alive: "10m" });
+        await ai.chat(ollamaLoadUrl(), [["Content-Type", "application/json"]], ollamaLoadBody(model));
       }
       ollamaWarm.set(model, Date.now());
     } catch {

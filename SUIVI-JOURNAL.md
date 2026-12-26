@@ -3,6 +3,14 @@
 > Historique **verbatim**, du plus récent au plus ancien. L'état courant et la « prochaine étape »
 > restent dans `SUIVI.md`. Entrées antérieures au 21/06/2026 : `SUIVI-ARCHIVE.md`.
 
+### 2026-12-26 (Discord) — Lien Discord de l'app corrigé
+
+- ❌ Corrigé (signalé par Cris) : `src/lib/links.ts` pointait vers une autre invitation que le site, le README et les annonces. `DISCORD_URL` = `https://discord.gg/G9ng9GdvSU`, utilisé par le pied de page et la fenêtre des nouveautés.
+- ✅ Changelog 1.2.2 : une ligne (thème communauté).
+- ⚠️ Les versions déjà installées gardent l'ancien lien jusqu'à la mise à jour.
+
+**Prochaine étape** : inchangée, essayer le chargement du modèle avec Ollama en vrai (`ollama ps` après le lancement puis après une question), puis envoyer la réponse au joueur.
+
 ### 2026-12-26 (Coach IA) — Modèle Ollama gardé en mémoire et chargé au lancement
 
 - ✅ Retour d'un joueur (Discord) : « pourquoi faut-il toujours charger le modèle Ollama, même dans la même séance ? ». Demande de Cris : « Oui, corrige-le ».

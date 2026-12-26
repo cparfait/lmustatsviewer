@@ -290,6 +290,17 @@ export const CHANGELOG: ChangelogEntry[] = [
               pt: "Telemetria: a lista abre na hora depois da primeira vez e avisa se falta a pasta do jogo, e uma curva feita sem frear não fica mais com o tempo perdido na curva anterior.",
             },
           },
+          {
+            theme: "community",
+            text: {
+              en: "Discord: the app's link now opens the right server.",
+              fr: "Discord : le lien de l'app ouvre maintenant le bon serveur.",
+              es: "Discord: el enlace de la app abre ahora el servidor correcto.",
+              de: "Discord: Der Link in der App öffnet jetzt den richtigen Server.",
+              it: "Discord: il link dell'app ora apre il server giusto.",
+              pt: "Discord: o link do app agora abre o servidor certo.",
+            },
+          },
         ],
       },
     ],
